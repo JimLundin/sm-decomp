@@ -2,10 +2,9 @@
 //! (docs/architecture/assets.md §5). Each reads the player's ROM once and writes our own
 //! formats, which `data` holds; `game` never depends on this crate.
 
-mod art;
-pub use art::ColourError;
 pub mod actors;
 mod address_map;
+mod art;
 pub mod audio;
 pub mod blocks;
 mod compression;
@@ -15,6 +14,7 @@ pub mod enemy;
 pub mod explosion;
 pub mod flashback;
 pub mod flight;
+pub mod frames;
 pub mod hud;
 pub mod intro;
 pub mod landing_site;
@@ -24,6 +24,7 @@ pub mod palette;
 pub mod playback;
 mod plm;
 pub mod projectile;
+pub mod reader;
 pub mod ridley_flyby;
 pub mod ridley_picture;
 pub mod ridley_ribs;

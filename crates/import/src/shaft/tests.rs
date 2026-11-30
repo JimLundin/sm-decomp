@@ -25,6 +25,9 @@ fn station_assets_preserve_order_and_signed_coefficients() {
     assert_eq!(shaft.overlay[0], 0x42);
     assert_eq!(
         import(Lorom::new(&image[..image.len() - 1])),
-        Err(AddressError::PastEnd(OVERLAY))
+        Err(Refused::new(
+            "shaft overlay strip",
+            crate::reader::Why::Outside
+        ))
     );
 }

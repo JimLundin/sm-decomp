@@ -7,7 +7,8 @@
 
 use std::num::NonZeroU16;
 
-use crate::rom::{AddressError, Lorom, RomAddress};
+use crate::reader::{Place, Reader, Refused, Why};
+use crate::rom::Lorom;
 use data::assets::flight::{
     Angle, Drift, Drifter, Keystroke, LabelPlace, LabelStep, Look, PieceOffset, RushSpeed, Scene,
     SceneSetup, SceneTurn, SpriteArt, SpriteLooks, SpritePictures, SpritePlacement, SpriteWrap,
@@ -15,33 +16,6 @@ use data::assets::flight::{
 };
 use data::spritemap::Spritemap;
 use enum_map::EnumMap;
-
-/// Why the flight's scene cannot be imported. Errors carry no content bytes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ImportError {
-    /// A placement, a drift or the label is outside the image.
-    Address(AddressError),
-    /// The instruction that carries a placement or a drift is not the one expected there.
-    Code(RomAddress),
-    /// The setup's zoom is over 32,767.
-    Zoom,
-    /// A flight drawing or its palette selection is invalid.
-    Drawing,
-    /// A step of the label holds for no frames.
-    Hold,
-    /// A step of the label draws something other than one letter of the label's font.
-    Letter,
-    /// The label's list holds an instruction the label doesn't use.
-    Instruction,
-    /// The label's list runs on past its bank, or past any label's length.
-    Unended,
-}
-
-impl From<AddressError> for ImportError {
-    fn from(error: AddressError) -> Self {
-        Self::Address(error)
-    }
-}
 
 /// The code bank the flight runs in, and the bank of its label's list and tiles.
 const CODE: u8 = 0x8b;
@@ -145,50 +119,58 @@ pub fn letter(word: u16) -> Option<char> {
 /// A placement, drift or label outside the image, other code where one is read, a zoom out of
 /// range, a label step that holds for no frames or draws other than one letter, and the
 /// sprites' drawings as [`sprite_pictures`] refuses them.
-pub fn import(rom: Lorom<'_>) -> Result<Scene, ImportError> {
-    let zoom = Zoom::new(load(rom, SETUP_ZOOM)?).ok_or(ImportError::Zoom)?;
+pub fn import(rom: Lorom<'_>) -> Result<Scene, Refused> {
+    let read = Reader::new(rom, "Ceres flight setup");
+    let zoom = Zoom::new(load(read, SETUP_ZOOM)?).ok_or_else(|| read.refused(Why::Range))?;
     let setup = SceneSetup {
-        angle: angle(rom, SETUP_ANGLE)?,
+        angle: angle(read, SETUP_ANGLE)?,
         zoom,
-        plane: place(rom, SETUP_PLANE)?,
-        stars: place(rom, STARS_PLACE)?,
-        speed: RushSpeed(load(rom, STARS_SPEED)?.cast_signed()),
+        plane: place(read, SETUP_PLANE)?,
+        stars: place(read, STARS_PLACE)?,
+        speed: RushSpeed(load(read, STARS_SPEED)?.cast_signed()),
     };
+    let read = read.record("Ceres flight turn");
     let mut turn = SceneTurn {
-        angle: angle(rom, TURN_ANGLE)?,
-        plane: place(rom, TURN_PLANE)?,
+        angle: angle(read, TURN_ANGLE)?,
+        plane: place(read, TURN_PLANE)?,
         sprites: EnumMap::default(),
-        vortex: Some(placement(rom, VORTEX_PLACE, VORTEX_DRIFT)?),
+        vortex: Some(placement(
+            read.record("Ceres flight vortex"),
+            VORTEX_PLACE,
+            VORTEX_DRIFT,
+        )?),
     };
     for (kind, sprite) in &mut turn.sprites {
         if let Some(placed) = PLACED.iter().find(|placed| placed.kind == kind) {
-            *sprite = Some(placement(rom, placed.place, placed.drift)?);
+            let name = format!("Ceres flight {kind:?}");
+            *sprite = Some(placement(read.record(&name), placed.place, placed.drift)?);
         }
     }
     Ok(Scene {
         setup,
         turn,
-        label: label(rom)?,
-        looks: looks(&sprite_pictures(rom)?)?,
+        label: label(read.record("Ceres flight label"))?,
+        looks: looks(read.record("Ceres flight drawings"), &sprite_pictures(rom)?)?,
     })
 }
 
 /// A sprite the turn places, from the loads of its place and its drift's routine.
-fn placement(rom: Lorom<'_>, at: [u16; 2], routine: u16) -> Result<SpritePlacement, ImportError> {
+fn placement(read: Reader<'_>, at: [u16; 2], routine: u16) -> Result<SpritePlacement, Refused> {
     Ok(SpritePlacement {
-        place: place(rom, at)?,
-        drift: drift(rom, routine)?,
-        wrap: wrap(rom, routine)?,
+        place: place(read, at)?,
+        drift: drift(read, routine)?,
+        wrap: wrap(read, routine)?,
     })
 }
 
 /// Each sprite's look: its drawing's pieces, each by its offset, in the drawing's order.
-fn looks(pictures: &SpritePictures) -> Result<SpriteLooks, ImportError> {
-    let look = |map: &Spritemap| -> Result<Look, ImportError> {
+fn looks(read: Reader<'_>, pictures: &SpritePictures) -> Result<SpriteLooks, Refused> {
+    let look = |map: &Spritemap| -> Result<Look, Refused> {
         map.entries
             .iter()
             .map(|entry| {
-                PieceOffset::new(entry.x, entry.y.cast_signed()).ok_or(ImportError::Drawing)
+                PieceOffset::new(entry.x, entry.y.cast_signed())
+                    .ok_or_else(|| read.refused(Why::Layout))
             })
             .collect::<Result<_, _>>()
             .map(Look)
@@ -212,66 +194,76 @@ fn looks(pictures: &SpritePictures) -> Result<SpriteLooks, ImportError> {
 ///
 /// # Errors
 /// The image does not contain the expected maps or palette operands.
-pub fn sprite_pictures(rom: Lorom<'_>) -> Result<SpritePictures, ImportError> {
-    let load_map = |list, offset| {
-        let pointer = word(rom, at(CODE, list), offset)?;
-        let map = crate::spritemap::load(rom, at(LABEL, pointer))?;
+pub fn sprite_pictures(rom: Lorom<'_>) -> Result<SpritePictures, Refused> {
+    let read = Reader::new(rom, "Ceres flight drawings");
+    let load_map = |read: Reader<'_>, list, offset| {
+        let pointer = read.word(read.advance(Place::new(CODE, list), offset)?)?;
+        let map = read.spritemap(Place::new(LABEL, pointer))?;
         if map.entries.is_empty() || map.entries.len() > 128 {
-            return Err(ImportError::Drawing);
+            return Err(read.refused(Why::Layout));
         }
         Ok(map)
     };
-    let art = |list, palette_address| {
-        let bits = load(rom, palette_address)?;
+    let art = |record, list, palette_address| {
+        let read = read.record(record);
+        let bits = load(read, palette_address)?;
         if bits & !0x0e00 != 0 {
-            return Err(ImportError::Drawing);
+            return Err(read.refused(Why::Layout));
         }
         Ok(SpriteArt {
-            map: load_map(list, 2)?,
+            map: load_map(read, list, 2)?,
             palette: bits.to_le_bytes()[1] >> 1,
         })
     };
     Ok(SpritePictures {
-        rushing: art(0xcda3, 0xbe95)?,
-        large_asteroids: art(0xce4b, 0xbf2e)?,
-        station: art(0xcc47, 0xbf58)?,
-        small_asteroids: art(0xcc4f, 0xbf82)?,
-        vortex: art(0xcc57, 0xbfbf)?,
-        distant_stars: art(0xcda3, 0xbeae)?,
-        alternate_vortex: load_map(0xcc57, 6)?,
+        rushing: art("Ceres flight rushing", 0xcda3, 0xbe95)?,
+        large_asteroids: art("Ceres flight large asteroids", 0xce4b, 0xbf2e)?,
+        station: art("Ceres flight station", 0xcc47, 0xbf58)?,
+        small_asteroids: art("Ceres flight small asteroids", 0xcc4f, 0xbf82)?,
+        vortex: art("Ceres flight vortex", 0xcc57, 0xbfbf)?,
+        distant_stars: art("Ceres flight distant stars", 0xcda3, 0xbeae)?,
+        alternate_vortex: load_map(read.record("Ceres flight alternate vortex"), 0xcc57, 6)?,
     })
 }
 
 /// The steps of the label's list, the English text's: each letter at its place or a pause,
 /// with its hold.
-fn label(rom: Lorom<'_>) -> Result<Vec<LabelStep>, ImportError> {
-    let mut at = RomAddress::new(LABEL, word(rom, at(CODE, LABEL_OBJECT), LIST_AT)?);
+fn label(read: Reader<'_>) -> Result<Vec<LabelStep>, Refused> {
+    let mut at = Place::new(
+        LABEL,
+        read.word(read.advance(Place::new(CODE, LABEL_OBJECT), LIST_AT)?)?,
+    );
     let mut steps = Vec::new();
     while steps.len() < MAX_STEPS {
-        match word(rom, at, 0)? {
+        match read.word(at)? {
             FINISH => return Ok(steps),
-            SKIP_IF_ENGLISH => at = on(at, 2 + STEP)?,
+            SKIP_IF_ENGLISH => at = read.advance(at, 2 + STEP)?,
             hold if hold & 0x8000 == 0 => {
                 steps.push(LabelStep {
-                    keystroke: keystroke(rom, word(rom, at, 2)?, word(rom, at, 4)?)?,
-                    hold: NonZeroU16::new(hold).ok_or(ImportError::Hold)?,
+                    keystroke: keystroke(
+                        read,
+                        read.word(read.advance(at, 2)?)?,
+                        read.word(read.advance(at, 4)?)?,
+                    )?,
+                    hold: NonZeroU16::new(hold).ok_or_else(|| read.refused(Why::Range))?,
                 });
-                at = on(at, STEP)?;
+                at = read.advance(at, STEP)?;
             }
-            _ => return Err(ImportError::Instruction),
+            _ => return Err(read.refused(Why::Unknown)),
         }
     }
-    Err(ImportError::Unended)
+    Err(read.refused(Why::Layout))
 }
 
 /// What a step types: nothing, or the one letter its block of tiles draws, at the step's place:
 /// its column in the low byte, its row in the high.
-fn keystroke(rom: Lorom<'_>, place: u16, drawing: u16) -> Result<Keystroke, ImportError> {
-    let drawing = at(LABEL, drawing);
-    match word(rom, drawing, 0)? {
+fn keystroke(read: Reader<'_>, place: u16, drawing: u16) -> Result<Keystroke, Refused> {
+    let drawing = Place::new(LABEL, drawing);
+    match read.word(drawing)? {
         DRAW_NOTHING => Ok(Keystroke::Pause),
-        DRAW_TILES if word(rom, drawing, 2)? == 0x0101 => {
-            let letter = letter(word(rom, drawing, 4)?).ok_or(ImportError::Letter)?;
+        DRAW_TILES if read.word(read.advance(drawing, 2)?)? == 0x0101 => {
+            let letter = letter(read.word(read.advance(drawing, 4)?)?)
+                .ok_or_else(|| read.refused(Why::Unknown))?;
             let [column, row] = place.to_le_bytes();
             Ok(Keystroke::Letter(TypedLetter {
                 letter,
@@ -281,81 +273,52 @@ fn keystroke(rom: Lorom<'_>, place: u16, drawing: u16) -> Result<Keystroke, Impo
                 },
             }))
         }
-        _ => Err(ImportError::Letter),
+        _ => Err(read.refused(Why::Unknown)),
     }
 }
 
 /// The operand of the load at `offset` in the flight's bank.
-fn load(rom: Lorom<'_>, offset: u16) -> Result<u16, ImportError> {
-    let place = at(CODE, offset);
-    if byte(rom, place)? != LOAD {
-        return Err(ImportError::Code(place));
-    }
-    word(rom, place, 1)
+fn load(read: Reader<'_>, offset: u16) -> Result<u16, Refused> {
+    read.operand(Place::new(CODE, offset), LOAD)
 }
 
 /// An angle, the low byte of its load.
-fn angle(rom: Lorom<'_>, offset: u16) -> Result<Angle, ImportError> {
-    let [low, _] = load(rom, offset)?.to_le_bytes();
+fn angle(read: Reader<'_>, offset: u16) -> Result<Angle, Refused> {
+    let [low, _] = load(read, offset)?.to_le_bytes();
     Ok(Angle(low))
 }
 
 /// A whole-pixel place, from the loads of its x and y.
-fn place(rom: Lorom<'_>, [x, y]: [u16; 2]) -> Result<WholePlace, ImportError> {
+fn place(read: Reader<'_>, [x, y]: [u16; 2]) -> Result<WholePlace, Refused> {
     Ok(WholePlace {
-        x: load(rom, x)?.cast_signed(),
-        y: load(rom, y)?.cast_signed(),
+        x: load(read, x)?.cast_signed(),
+        y: load(read, y)?.cast_signed(),
     })
 }
 
 /// A drift, in 65,536ths: the fraction its routine adds or subtracts each frame.
-fn drift(rom: Lorom<'_>, offset: u16) -> Result<Drift, ImportError> {
-    let place = at(CODE, offset);
-    let code = rom.read(place, 2)?;
-    let step = i32::from(word(rom, place, 2)?);
+fn drift(read: Reader<'_>, offset: u16) -> Result<Drift, Refused> {
+    let place = Place::new(CODE, offset);
+    let code = read.bytes(place, 2)?;
+    let step = i32::from(read.word(read.advance(place, 2)?)?);
     if code == ADD {
         Ok(Drift(step))
     } else if code == SUBTRACT {
         Ok(Drift(step.saturating_neg()))
     } else {
-        Err(ImportError::Code(place))
+        Err(read.refused(Why::Unknown))
     }
 }
 
 /// Whether the routine at `offset` masks the sprite's x to 512 px after its drift, or stores it
 /// as it is; other code there is refused.
-fn wrap(rom: Lorom<'_>, offset: u16) -> Result<SpriteWrap, ImportError> {
-    let after = on(at(CODE, offset), WRAP_AT)?;
-    match byte(rom, after)? {
-        MASK if word(rom, after, 1)? == WRAP_MASK => Ok(SpriteWrap::Wraps),
+fn wrap(read: Reader<'_>, offset: u16) -> Result<SpriteWrap, Refused> {
+    let after = read.advance(Place::new(CODE, offset), WRAP_AT)?;
+    match read.byte(after)? {
+        MASK if read.word(read.advance(after, 1)?)? == WRAP_MASK => Ok(SpriteWrap::Wraps),
         STORE => Ok(SpriteWrap::RunsOn),
-        _ => Err(ImportError::Code(after)),
+        _ => Err(read.refused(Why::Unknown)),
     }
-}
-
-const fn at(bank: u8, offset: u16) -> RomAddress {
-    RomAddress::new(bank, offset)
-}
-
-fn on(place: RomAddress, count: usize) -> Result<RomAddress, ImportError> {
-    place.advance(count).ok_or(ImportError::Unended)
-}
-
-fn byte(rom: Lorom<'_>, place: RomAddress) -> Result<u8, ImportError> {
-    rom.read(place, 1)?
-        .first()
-        .copied()
-        .ok_or(ImportError::Address(AddressError::PastEnd(place)))
-}
-
-/// The little-endian word `offset` bytes past `place`.
-fn word(rom: Lorom<'_>, place: RomAddress, offset: usize) -> Result<u16, ImportError> {
-    let place = on(place, offset)?;
-    let bytes: [u8; 2] = rom
-        .read(place, 2)?
-        .try_into()
-        .map_err(|_| ImportError::Address(AddressError::PastEnd(place)))?;
-    Ok(u16::from_le_bytes(bytes))
 }
 
 // ROM sources for the data above, kept out of the public docs (the original's bank addresses):

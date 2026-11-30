@@ -1,7 +1,6 @@
 //! Samus's palette tables, and the Ceres doors' two colour sets.
 
-use crate::ColourError;
-use crate::art::read_colours;
+use crate::reader::{Reader, Refused};
 use crate::rom::{Lorom, RomAddress};
 use data::assets::actors::CeresDoorColours;
 use data::assets::art::Colour;
@@ -29,9 +28,11 @@ impl VisorColours {
     ///
     /// # Errors
     ///
-    /// [`ColourError`] when the table is outside the image.
-    pub fn load(rom: Lorom<'_>) -> Result<Self, ColourError> {
-        read_colours(rom, VISOR_CYCLE).map(Self)
+    /// [`Refused`] when the table is outside the image.
+    pub fn load(rom: Lorom<'_>) -> Result<Self, Refused> {
+        Reader::new(rom, "Samus visor colours")
+            .colours(VISOR_CYCLE)
+            .map(Self)
     }
 }
 
@@ -40,10 +41,13 @@ const CERES_DOORS_CALM: RomAddress = RomAddress::new(0xa6, 0xf4ee);
 const CERES_DOORS_ESCAPE: RomAddress = RomAddress::new(0xa6, 0xf50e);
 
 /// The two colour sets the Ceres doors' palette takes when a room places them.
-pub(crate) fn ceres_doors(rom: Lorom<'_>) -> Result<CeresDoorColours, ColourError> {
+pub(crate) fn ceres_doors(rom: Lorom<'_>) -> Result<CeresDoorColours, Refused> {
+    let read = Reader::new(rom, "Ceres calm door colours");
     Ok(CeresDoorColours {
-        calm: read_colours(rom, CERES_DOORS_CALM)?,
-        escape: read_colours(rom, CERES_DOORS_ESCAPE)?,
+        calm: read.colours(CERES_DOORS_CALM)?,
+        escape: read
+            .record("Ceres escape door colours")
+            .colours(CERES_DOORS_ESCAPE)?,
     })
 }
 

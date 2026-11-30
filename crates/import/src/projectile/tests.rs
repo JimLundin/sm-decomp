@@ -1,5 +1,14 @@
 use super::*;
 use crate::rom::Rom;
+use data::assets::samus::SpriteId;
+
+fn source_word(rom: Lorom<'_>, bank: u8, at: u16) -> Result<u16, Refused> {
+    Reader::new(rom, "projectile proof").word(Place::new(bank, at))
+}
+
+fn advance(at: u16, offset: u16) -> Option<u16> {
+    at.checked_add(offset)
+}
 
 const DIRECTIONS: [Heading; 10] = [
     Heading::UpFacingRight,
@@ -187,14 +196,54 @@ fn invented_content_keeps_heading_offsets_holds_pictures_and_unsigned_lift() {
 #[test]
 fn malformed_content_is_refused_by_kind() {
     let cases = [
-        (0x90, 0x9000, 1, ImportError::NonEmptyPowerTrail),
-        (0x90, 0x9002, 1, ImportError::NonEmptyPowerTrail),
-        (0x93, 0x9000, 0x8000, ImportError::Damage),
-        (0x93, 0x9200, 0x8001, ImportError::Control),
-        (0x93, 0x9200, 0x822f, ImportError::EmptyClip),
-        (0x93, 0x920a, 0x9201, ImportError::RepeatTarget),
-        (0x93, 0x9206, 1, ImportError::Identifier),
-        (0x93, 0x9210, 0x8239, ImportError::RepeatTarget),
+        (
+            0x90,
+            0x9000,
+            1,
+            Refused::new("power beam trail", Why::Layout),
+        ),
+        (
+            0x90,
+            0x9002,
+            1,
+            Refused::new("power beam trail", Why::Layout),
+        ),
+        (
+            0x93,
+            0x9000,
+            0x8000,
+            Refused::new("power beam damage", Why::Range),
+        ),
+        (
+            0x93,
+            0x9200,
+            0x8001,
+            Refused::new("power beam flight UpFacingRight", Why::Unknown),
+        ),
+        (
+            0x93,
+            0x9200,
+            0x822f,
+            Refused::new("power beam flight UpFacingRight", Why::Layout),
+        ),
+        (
+            0x93,
+            0x920a,
+            0x9201,
+            Refused::new("power beam flight UpFacingRight", Why::Unknown),
+        ),
+        (
+            0x93,
+            0x9206,
+            1,
+            Refused::new("power beam flight UpFacingRight", Why::Unknown),
+        ),
+        (
+            0x93,
+            0x9210,
+            0x8239,
+            Refused::new("power beam flight UpRight", Why::Unknown),
+        ),
     ];
     for (bank, address, value, error) in cases {
         let mut image = fixture();
@@ -206,7 +255,7 @@ fn malformed_content_is_refused_by_kind() {
     put_word(&mut image, 0x93, 0x9412, 0x9400);
     assert!(matches!(
         import(Lorom::new(&image)),
-        Err(ImportError::RepeatingImpact)
+        Err(error) if error == Refused::new("power beam impact", Why::Layout)
     ));
     image.truncate(
         0x13_usize
@@ -217,7 +266,7 @@ fn malformed_content_is_refused_by_kind() {
     );
     assert!(matches!(
         import(Lorom::new(&image)),
-        Err(ImportError::Address(_))
+        Err(error) if error.why == Why::Outside
     ));
 }
 
@@ -238,7 +287,7 @@ fn every_heading_and_aim_descriptor_is_named() {
         "invented field equality"
     );
     assert!(
-        muzzle_aim(0x0a) == Err(ImportError::Aim),
+        muzzle_aim(0x0a) == Err(Refused::new("power beam muzzle aim", Why::Unknown)),
         "invented field equality"
     );
 }
@@ -248,31 +297,31 @@ fn owned_content_validation_checks_references_and_complete_pose_coverage() {
     let mut content = import(Lorom::new(&fixture())).unwrap().content;
     content.power.flight.right.end = ClipEnd::RepeatFrom(FrameNumber(1));
     assert!(
-        validate(&content) == Err(ImportError::RepeatTarget),
+        validate(&content) == Err(Refused::new("power beam flight Right", Why::Unknown)),
         "invented field equality"
     );
     content.power.flight.right.end = ClipEnd::RepeatFrom(FrameNumber(0));
     content.power.flight.right.frames[0].picture = SpriteId(u16::MAX);
     assert!(
-        validate(&content) == Err(ImportError::Identifier),
+        validate(&content) == Err(Refused::new("power beam flight Right", Why::Unknown)),
         "invented field equality"
     );
     content.power.flight.right.frames[0].picture = SpriteId(0);
     content.power.flight.right.frames[0].trail_appearance = TrailAppearanceId(u16::MAX);
     assert!(
-        validate(&content) == Err(ImportError::Identifier),
+        validate(&content) == Err(Refused::new("power beam flight Right", Why::Unknown)),
         "invented field equality"
     );
     content.power.flight.right.frames[0].trail_appearance = TrailAppearanceId(0);
     content.muzzles.push(content.muzzles[0].clone());
     assert!(
-        validate(&content) == Err(ImportError::PoseConflict),
+        validate(&content) == Err(Refused::new("power beam muzzle", Why::Layout)),
         "invented field equality"
     );
     content.muzzles.pop();
     content.muzzles.pop();
     assert!(
-        validate(&content) == Err(ImportError::Identifier),
+        validate(&content) == Err(Refused::new("power beam muzzle", Why::Unknown)),
         "invented field equality"
     );
 }
@@ -308,7 +357,7 @@ fn impact_has_no_trail_selector_and_pose_dress_conflicts_are_refused() {
     );
     assert!(matches!(
         import(Lorom::new(&image)),
-        Err(ImportError::PoseConflict)
+        Err(error) if error == Refused::new("power beam muzzle", Why::Layout)
     ));
 }
 
@@ -333,10 +382,10 @@ fn vanilla_import_reconstructs_every_imported_field_without_printing_content() {
     let rom = cartridge.lorom();
     let imported = import(rom).unwrap();
     let power = &imported.content.power;
-    let descriptor = word(rom, 0x93, 0x83c1).unwrap();
+    let descriptor = source_word(rom, 0x93, 0x83c1).unwrap();
     assert!(imported.places.clips.len() == 11, "complete clip coverage");
     assert!(
-        power.damage.points() == word(rom, 0x93, descriptor).unwrap(),
+        power.damage.points() == source_word(rom, 0x93, descriptor).unwrap(),
         "damage"
     );
     check_clips(rom, &imported, descriptor);
@@ -349,13 +398,13 @@ fn check_clips(rom: Lorom<'_>, imported: &Imported, descriptor: u16) {
     for places in &imported.places.clips {
         let clip = power.clip(places.id);
         let expected_start = match places.id {
-            ClipId::Impact => word(rom, 0x93, 0x867b).unwrap(),
+            ClipId::Impact => source_word(rom, 0x93, 0x867b).unwrap(),
             ClipId::Flight(heading) => {
                 let index = DIRECTIONS
                     .iter()
                     .position(|&direction| direction == heading)
                     .unwrap();
-                word(
+                source_word(
                     rom,
                     0x93,
                     advance(
@@ -376,7 +425,7 @@ fn check_clips(rom: Lorom<'_>, imported: &Imported, descriptor: u16) {
         );
         assert!(clip.frames.len() == places.frames.len(), "frame coverage");
         for (frame, &pointer) in clip.frames.iter().zip(&places.frames) {
-            let source = rom.read(RomAddress::new(0x93, pointer), 8).unwrap();
+            let source = rom.read(Place::new(0x93, pointer), 8).unwrap();
             let picture = imported.places.pictures[usize::from(frame.picture.0)];
             let rebuilt = [
                 frame.hold.updates().to_le_bytes()[0],
@@ -401,16 +450,16 @@ fn check_clips(rom: Lorom<'_>, imported: &Imported, descriptor: u16) {
         }
         match clip.end {
             ClipEnd::Remove => assert!(
-                word(rom, 0x93, places.end).unwrap() == 0x822f,
+                source_word(rom, 0x93, places.end).unwrap() == 0x822f,
                 "remove ending"
             ),
             ClipEnd::RepeatFrom(from) => {
                 assert!(
-                    word(rom, 0x93, places.end).unwrap() == 0x8239,
+                    source_word(rom, 0x93, places.end).unwrap() == 0x8239,
                     "repeat ending"
                 );
                 assert!(
-                    word(rom, 0x93, advance(places.end, 2).unwrap()).unwrap()
+                    source_word(rom, 0x93, advance(places.end, 2).unwrap()).unwrap()
                         == places.frames[usize::from(from.0)],
                     "repeat target"
                 );
@@ -423,18 +472,18 @@ fn check_trail(rom: Lorom<'_>, trail: TrailAppearance, id: ClipId) {
     match id {
         ClipId::Impact => assert!(trail == TrailAppearance::Inactive, "impact appearance"),
         ClipId::Flight(heading) => {
-            let table = word(rom, 0x9b, 0xa4b3).unwrap();
+            let table = source_word(rom, 0x9b, 0xa4b3).unwrap();
             let index = DIRECTIONS
                 .iter()
                 .position(|&direction| direction == heading)
                 .unwrap();
-            let pointer = word(
+            let pointer = source_word(
                 rom,
                 0x9b,
                 advance(table, u16::try_from(index.checked_mul(2).unwrap()).unwrap()).unwrap(),
             )
             .unwrap();
-            let bytes = rom.read(RomAddress::new(0x9b, pointer), 4).unwrap();
+            let bytes = rom.read(Place::new(0x9b, pointer), 4).unwrap();
             let expected = TrailAppearance::PowerBeam(TrailOffsets {
                 left: Offset {
                     x: i16::from(i8::from_le_bytes([bytes[0]]))
@@ -479,14 +528,14 @@ fn check_muzzles(rom: Lorom<'_>, content: &Content) {
             ] {
                 assert!(
                     actual.x.to_le_bytes()
-                        == word(rom, 0x90, advance(x, offset).unwrap())
+                        == source_word(rom, 0x90, advance(x, offset).unwrap())
                             .unwrap()
                             .to_le_bytes(),
                     "muzzle x"
                 );
                 assert!(
                     actual.y.to_le_bytes()
-                        == word(rom, 0x90, advance(y, offset).unwrap())
+                        == source_word(rom, 0x90, advance(y, offset).unwrap())
                             .unwrap()
                             .to_le_bytes(),
                     "muzzle y"
@@ -503,11 +552,11 @@ fn check_pictures(rom: Lorom<'_>, imported: &Imported) {
         .iter()
         .zip(&imported.content.power.sheet.sprites)
     {
-        let count = usize::from(word(rom, 0x93, pointer).unwrap());
+        let count = usize::from(source_word(rom, 0x93, pointer).unwrap());
         assert!(count == picture.entries.len(), "picture coverage");
         let source = rom
             .read(
-                RomAddress::new(0x93, advance(pointer, 2).unwrap()),
+                Place::new(0x93, advance(pointer, 2).unwrap()),
                 count.checked_mul(5).unwrap(),
             )
             .unwrap();

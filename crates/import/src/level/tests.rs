@@ -37,14 +37,20 @@ fn the_length_says_whether_layer_2_is_there() {
 
 #[test]
 fn level_data_of_another_length_is_an_error() {
-    assert_eq!(decode(&[4]), Err(LevelError::NoSize));
-    assert_eq!(decode(&[3, 0, 0, 0, 0]), Err(LevelError::OddSize(3)));
+    assert_eq!(decode(&[4]), Err(Refused::new("level size", Why::Layout)));
+    assert_eq!(
+        decode(&[3, 0, 0, 0, 0]),
+        Err(Refused::new("level size", Why::Range))
+    );
     let mut long = level(2, 0, 0, None);
     long.push(0);
-    assert_eq!(decode(&long), Err(LevelError::Length { blocks: 2, len: 9 }));
+    assert_eq!(
+        decode(&long),
+        Err(Refused::new("level blocks", Why::Layout))
+    );
     assert_eq!(
         decode(&[4, 0, 0, 0]),
-        Err(LevelError::Length { blocks: 2, len: 4 })
+        Err(Refused::new("level blocks", Why::Layout))
     );
 }
 

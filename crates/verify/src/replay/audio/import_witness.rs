@@ -5,7 +5,8 @@ use data::assets::audio::ResidentAudio;
 use data::assets::world::rooms::{
     CERES_ELEVATOR_ROOM, DEAD_SCIENTIST_ROOM, MAGNET_STAIRS_ROOM, MORPH_BALL_ROOM,
 };
-use import::audio::{ImportError, resident_ceres};
+use import::audio::resident_ceres;
+use import::reader::{Refused, Why};
 use import::rom::Rom;
 use std::path::PathBuf;
 
@@ -39,7 +40,10 @@ fn opening_ceres_rom_content_matches_resident_observations() {
     }
     assert_eq!(
         resident_ceres(&rom, MORPH_BALL_ROOM).err(),
-        Some(ImportError::RoomSelection(MORPH_BALL_ROOM))
+        Some(Refused::new(
+            &format!("room {} opening music", MORPH_BALL_ROOM.0),
+            Why::Unknown
+        ))
     );
 
     let index = Index::parse(include_str!("../../../../../scenarios/replay/index.toml")).unwrap();

@@ -7,8 +7,8 @@ use data::assets::audio::{
     PitchMotion, SoundGroup,
 };
 
-use super::ImportError;
 use super::source::{Reader, Region, Resources, Upload};
+use crate::reader::{Refused, Why};
 
 #[derive(Clone, Copy)]
 struct CueSource {
@@ -63,28 +63,30 @@ pub(super) fn decode(
     common: &Upload<'_>,
     area: &Upload<'_>,
     resources: &mut Resources<'_, '_>,
-) -> Result<(BTreeMap<CueId, EffectClip>, Vec<CueAlias>), ImportError> {
+) -> Result<(BTreeMap<CueId, EffectClip>, Vec<CueAlias>), Refused> {
     let mut clips = BTreeMap::new();
     let mut aliases = Vec::new();
     let mut used = Vec::new();
     let mut ports = BTreeSet::new();
     for definition in CUES {
         let alias = definition.alias;
+        let in_cue = |error: Refused| error.in_record(&format!("sound cue {:?}", alias.cue));
         if !ports.insert((alias.group, alias.byte)) || clips.contains_key(&alias.cue) {
-            return Err(ImportError::Cue);
+            return Err(in_cue(cue_fault()));
         }
         let library = library(alias.group);
         if area.overlaps(&library.range) {
-            return Err(ImportError::Cue);
+            return Err(in_cue(cue_fault()));
         }
-        let region = common.slice(library.range)?;
+        let region = common.slice(library.range).map_err(in_cue)?;
         let clip = clip(
             region,
             library.directory_end,
             definition,
             resources,
             &mut used,
-        )?;
+        )
+        .map_err(in_cue)?;
         clips.insert(alias.cue, clip);
         aliases.push(alias);
     }
@@ -97,28 +99,22 @@ fn clip(
     definition: CueSource,
     resources: &mut Resources<'_, '_>,
     used: &mut Vec<Range<usize>>,
-) -> Result<EffectClip, ImportError> {
-    let index = usize::from(
-        definition
-            .alias
-            .byte
-            .checked_sub(1)
-            .ok_or(ImportError::Cue)?,
-    );
+) -> Result<EffectClip, Refused> {
+    let index = usize::from(definition.alias.byte.checked_sub(1).ok_or_else(cue_fault)?);
     let entry = region.start.saturating_add(index.saturating_mul(2));
     let directory = region.slice(region.start..directory_end)?;
-    let list = directory.word(entry)?;
+    let list = directory.offset(entry)?;
     let region = region.slice(directory_end..region.end())?;
     let head = list.saturating_add(definition.parts.saturating_mul(2));
     let roots = (0..definition.parts)
-        .map(|part| region.word(list.saturating_add(part.saturating_mul(2))))
+        .map(|part| region.offset(list.saturating_add(part.saturating_mul(2))))
         .collect::<Result<Vec<_>, _>>()?;
     if roots.first() != Some(&head)
         || roots
             .windows(2)
             .any(|pair| matches!(pair, [first, second] if first >= second))
     {
-        return Err(ImportError::Cue);
+        return Err(cue_fault());
     }
 
     let mut end = head;
@@ -128,7 +124,7 @@ fn clip(
         .zip(roots.iter().copied().skip(1).chain([region.end()]))
         .map(|(root, limit)| {
             if root != end {
-                return Err(ImportError::Cue);
+                return Err(cue_fault());
             }
             let reader = Reader {
                 region: region.slice(root..limit)?,
@@ -140,7 +136,7 @@ fn clip(
         })
         .collect::<Result<_, _>>()?;
     if used.iter().any(|old| list < old.end && old.start < end) {
-        return Err(ImportError::Cue);
+        return Err(cue_fault());
     }
     used.push(list..end);
     Ok(EffectClip { parts })
@@ -149,7 +145,7 @@ fn clip(
 fn part(
     mut reader: Reader<'_>,
     resources: &mut Resources<'_, '_>,
-) -> Result<(EffectPartContent, usize), ImportError> {
+) -> Result<(EffectPartContent, usize), Refused> {
     let mut spans = Vec::new();
     let mut loop_point = None;
     let mut motion: Option<PitchMotion> = None;
@@ -164,7 +160,7 @@ fn part(
             0xf5 if motion.is_none() && spans.is_empty() => {
                 let [speed, target] = reader.take()?;
                 motion = Some(PitchMotion {
-                    speed: NonZeroU8::new(speed).ok_or(ImportError::Effect)?,
+                    speed: NonZeroU8::new(speed).ok_or_else(effect_fault)?,
                     target: pitch(target)?,
                 });
             }
@@ -175,27 +171,35 @@ fn part(
                     .as_ref()
                     .is_some_and(|slide| slide.target.get() <= pitch.get())
                 {
-                    return Err(ImportError::Effect);
+                    return Err(effect_fault());
                 }
                 spans.push(EffectSpan {
-                    duration: EffectTurns(NonZeroU8::new(duration).ok_or(ImportError::Effect)?),
+                    duration: EffectTurns(NonZeroU8::new(duration).ok_or_else(effect_fault)?),
                     pitch,
                     timbre: resources.instrument(opcode)?,
                     motion: motion.clone(),
                 });
             }
-            _ => return Err(ImportError::Effect),
+            _ => return Err(effect_fault()),
         }
     };
     if spans.is_empty() || loop_start.is_some_and(|index| index >= spans.len()) {
-        return Err(ImportError::Effect);
+        return Err(effect_fault());
     }
     Ok((EffectPartContent { spans, loop_start }, reader.at))
 }
 
-fn pitch(value: u8) -> Result<EffectPitch, ImportError> {
-    EffectPitch::new(value & 0x7f).ok_or(ImportError::Effect)
+fn pitch(value: u8) -> Result<EffectPitch, Refused> {
+    EffectPitch::new(value & 0x7f).ok_or_else(effect_fault)
 }
 
 #[cfg(test)]
 mod tests;
+
+fn cue_fault() -> Refused {
+    Refused::new("definition", Why::Layout)
+}
+
+fn effect_fault() -> Refused {
+    Refused::new("effect span", Why::Unknown)
+}

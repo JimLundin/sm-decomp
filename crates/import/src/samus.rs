@@ -11,10 +11,9 @@ pub mod rom_tables;
 use std::collections::BTreeMap;
 use std::collections::HashMap;
 
-use self::rom_tables::animation::AnimationError;
-use self::rom_tables::spritemaps::SpritemapError;
-use self::rom_tables::{POSE_COUNT, PoseError};
-use crate::rom::{AddressError, Lorom};
+use self::rom_tables::POSE_COUNT;
+use crate::reader::{Refused, Why};
+use crate::rom::Lorom;
 use data::assets::samus::map;
 use data::assets::samus::{
     Chest, Clip, ClipEnd, Frame, FrameNumber, FrameTiles, Hold, SamusAssets, SpriteId, SpriteSheet,
@@ -41,25 +40,6 @@ pub struct Tables {
     pub graphics: Graphics,
 }
 
-/// Why the assets don't import.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ImportError {
-    /// The pose definitions don't decode.
-    Poses(PoseError),
-    /// The delay lists don't decode.
-    Animation(AnimationError),
-    /// The spritemaps don't decode.
-    Spritemaps(SpritemapError),
-    /// A table or the graphics aren't in the image.
-    Address(AddressError),
-    /// One of her poses has no definition, or no delay list.
-    Missing(PoseId),
-    /// One of her poses's delay list has no end a clip can name.
-    Unended(PoseId),
-    /// A frame uploads graphics that aren't in the image.
-    Graphics(TileDefinitionId),
-}
-
 // The chest sprite is an immediate of the power suit's facing-forward bottom-half handler
 // (bank `$90` log, `$90:868D`): tile $21, palette 4, priority 3, 7 pixels left of her and
 // 17 up.
@@ -81,8 +61,8 @@ const FIRST_TRANSITION: u16 = 0x35;
 ///
 /// # Errors
 ///
-/// [`ImportError`] if a table doesn't decode or the graphics aren't in the image.
-pub fn import(rom: Lorom<'_>) -> Result<SamusAssets, ImportError> {
+/// [`Refused`] if a table doesn't decode or the graphics aren't in the image.
+pub fn import(rom: Lorom<'_>) -> Result<SamusAssets, Refused> {
     from_tables(&read_tables(rom)?)
 }
 
@@ -91,10 +71,10 @@ pub fn import(rom: Lorom<'_>) -> Result<SamusAssets, ImportError> {
 /// # Errors
 ///
 /// Returns an error when any table fails to decode or a graphics bank is outside the image.
-pub fn read_tables(rom: Lorom<'_>) -> Result<Tables, ImportError> {
-    let poses = rom_tables::poses(rom).map_err(ImportError::Poses)?;
-    let delays = rom_tables::animation::delays(rom, &poses).map_err(ImportError::Animation)?;
-    let spritemaps = rom_tables::spritemaps::load(rom).map_err(ImportError::Spritemaps)?;
+pub fn read_tables(rom: Lorom<'_>) -> Result<Tables, Refused> {
+    let poses = rom_tables::poses(rom)?;
+    let delays = rom_tables::animation::delays(rom, &poses)?;
+    let spritemaps = rom_tables::spritemaps::load(rom)?;
     let (tiles, graphics) = tile_uploads_from_tables(rom, &poses, &delays)?;
     Ok(Tables {
         poses,
@@ -108,10 +88,10 @@ pub fn read_tables(rom: Lorom<'_>) -> Result<Tables, ImportError> {
 /// Import the animation frame definitions and the ROM sources read by the strip DMA.
 ///
 /// # Errors
-/// [`ImportError`] if a pose, animation or source table is malformed.
-pub fn tile_uploads(rom: Lorom<'_>) -> Result<(SamusTiles, Graphics), ImportError> {
-    let poses = rom_tables::poses(rom).map_err(ImportError::Poses)?;
-    let delays = rom_tables::animation::delays(rom, &poses).map_err(ImportError::Animation)?;
+/// [`Refused`] if a pose, animation or source table is malformed.
+pub fn tile_uploads(rom: Lorom<'_>) -> Result<(SamusTiles, Graphics), Refused> {
+    let poses = rom_tables::poses(rom)?;
+    let delays = rom_tables::animation::delays(rom, &poses)?;
     tile_uploads_from_tables(rom, &poses, &delays)
 }
 
@@ -119,10 +99,9 @@ fn tile_uploads_from_tables(
     rom: Lorom<'_>,
     poses: &Poses,
     delays: &AnimationDelays,
-) -> Result<(SamusTiles, Graphics), ImportError> {
-    let tiles = rom_tables::tiles::load(rom, delays, poses).map_err(ImportError::Address)?;
-    let graphics = rom_tables::tiles::graphics(rom, rom_tables::tiles::GRAPHICS_BANKS)
-        .map_err(ImportError::Address)?;
+) -> Result<(SamusTiles, Graphics), Refused> {
+    let tiles = rom_tables::tiles::load(rom, delays, poses)?;
+    let graphics = rom_tables::tiles::graphics(rom, rom_tables::tiles::GRAPHICS_BANKS)?;
     Ok((tiles, graphics))
 }
 
@@ -130,9 +109,9 @@ fn tile_uploads_from_tables(
 ///
 /// # Errors
 ///
-/// [`ImportError`] if one of her poses has no definition or delay list, or a frame's
+/// [`Refused`] if one of her poses has no definition or delay list, or a frame's
 /// graphics aren't there.
-pub fn from_tables(tables: &Tables) -> Result<SamusAssets, ImportError> {
+pub fn from_tables(tables: &Tables) -> Result<SamusAssets, Refused> {
     let mut pools = Pools::default();
     let clips = map::MAP
         .iter()
@@ -143,15 +122,14 @@ pub fn from_tables(tables: &Tables) -> Result<SamusAssets, ImportError> {
                 worn: entry.worn,
                 frames,
                 end: end(
-                    tables
-                        .delays
-                        .of(entry.id)
-                        .ok_or(ImportError::Missing(entry.id))?,
+                    tables.delays.of(entry.id).ok_or_else(|| {
+                        pose_fault(entry.id, "definition or delays", Why::Unknown)
+                    })?,
                     entry.id,
                 )?,
             })
         })
-        .collect::<Result<_, ImportError>>()?;
+        .collect::<Result<_, Refused>>()?;
     // The poses outside her domain that have a definition and a delay list to draw from.
     let unkeyed = (0..POSE_COUNT)
         .filter_map(|id| u16::try_from(id).ok().map(PoseId))
@@ -166,7 +144,7 @@ pub fn from_tables(tables: &Tables) -> Result<SamusAssets, ImportError> {
                 frames: frames(tables, id, &mut pools)?,
             })
         })
-        .collect::<Result<_, ImportError>>()?;
+        .collect::<Result<_, Refused>>()?;
     Ok(SamusAssets {
         sheet: SpriteSheet {
             sprites: pools.sprites,
@@ -203,11 +181,13 @@ impl Pools {
         &mut self,
         tables: &Tables,
         definition: TileDefinitionId,
-    ) -> Result<TilesId, ImportError> {
+    ) -> Result<TilesId, Refused> {
         if let Some(&id) = self.upload_ids.get(&definition) {
             return Ok(id);
         }
-        let upload = upload(tables, definition).ok_or(ImportError::Graphics(definition))?;
+        let upload = upload(tables, definition).ok_or_else(|| {
+            Refused::new(&format!("Samus tile upload {}", definition.0), Why::Outside)
+        })?;
         let id = TilesId(u16::try_from(self.uploads.len()).unwrap_or(u16::MAX));
         self.uploads.push(upload);
         self.upload_ids.insert(definition, id);
@@ -250,7 +230,7 @@ fn holds(list: &DelayList) -> impl Iterator<Item = Hold> + '_ {
 
 /// What a clip does after its last shown frame: the instruction that ends its delay list,
 /// walked from the start as the list is laid out, an instruction and its operands at a time.
-fn end(list: &DelayList, id: PoseId) -> Result<ClipEnd, ImportError> {
+fn end(list: &DelayList, id: PoseId) -> Result<ClipEnd, Refused> {
     let mut at = 0_u16;
     while let Some(item) = list.at(AnimationFrame(at)) {
         let (size, end) = match item {
@@ -289,13 +269,19 @@ fn end(list: &DelayList, id: PoseId) -> Result<ClipEnd, ImportError> {
             return Ok(end);
         }
     }
-    Err(ImportError::Unended(id))
+    Err(pose_fault(id, "clip ending", Why::Layout))
 }
 
 /// Pose `id`'s frames, one per byte of its delay list.
-fn frames(tables: &Tables, id: PoseId, pools: &mut Pools) -> Result<Vec<Frame>, ImportError> {
-    let definition = tables.poses.get(id).ok_or(ImportError::Missing(id))?;
-    let list = tables.delays.of(id).ok_or(ImportError::Missing(id))?;
+fn frames(tables: &Tables, id: PoseId, pools: &mut Pools) -> Result<Vec<Frame>, Refused> {
+    let definition = tables
+        .poses
+        .get(id)
+        .ok_or_else(|| pose_fault(id, "definition or delays", Why::Unknown))?;
+    let list = tables
+        .delays
+        .of(id)
+        .ok_or_else(|| pose_fault(id, "definition or delays", Why::Unknown))?;
     holds(list)
         .enumerate()
         .map(|(at, hold)| {
@@ -339,6 +325,10 @@ fn frames(tables: &Tables, id: PoseId, pools: &mut Pools) -> Result<Vec<Frame>, 
             })
         })
         .collect()
+}
+
+fn pose_fault(id: PoseId, part: &str, why: Why) -> Refused {
+    Refused::new(&format!("Samus pose {} {part}", id.0), why)
 }
 
 /// A frame number the original compares as a signed word.

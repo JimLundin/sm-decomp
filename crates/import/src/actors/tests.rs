@@ -1,7 +1,6 @@
 use super::*;
 use crate::rom::Rom;
 use data::assets::actors::SPECIES;
-use data::assets::art::{Colour, ROW_COLOURS, RowColours};
 
 /// The ROM, from `SM_ROM` or the checkout's `rom/sm.smc`; `None` where it isn't present.
 fn rom() -> Option<Rom> {
@@ -60,24 +59,22 @@ fn a_graphics_set_with_an_unknown_species_or_a_row_past_the_eight_is_refused() {
     let unknown = image(at, &[0x34, 0x12, 0x00, 0x00, 0xff, 0xff]);
     assert_eq!(
         graphics_set(Lorom::new(&unknown), at),
-        Err(ActorsError::Unregistered(RomAddress::new(
-            SPECIES_BANK,
-            0x1234
-        )))
+        Err(Refused::new("enemy graphics set", Why::Unknown))
     );
     let past = image(at, &[0x3f, 0xe2, 0x08, 0x00, 0xff, 0xff]);
     assert_eq!(
         graphics_set(Lorom::new(&past), at),
-        Err(ActorsError::Row(RomAddress::new(SPECIES_BANK, 0xe23f)))
+        Err(Refused::new("enemy graphics set", Why::Range))
     );
 }
 
 #[test]
 fn a_palette_row_is_sixteen_little_endian_words() {
-    let mut bytes = [0; 2 * ROW_COLOURS];
+    let mut bytes = [0; ROW_BYTES];
     bytes[2] = 0x1f;
-    bytes[2 * ROW_COLOURS - 1] = 0x7c;
-    let palette = RowColours(crate::art::colours(&bytes).unwrap());
+    bytes[ROW_BYTES - 1] = 0x7c;
+    let read = Reader::new(Lorom::new(&bytes), "test palette");
+    let palette = read.palette(RomAddress::new(0x80, 0x8000)).unwrap();
     assert_eq!(palette.0[1], Colour::new(0x001f).unwrap());
     assert_eq!(palette.0[ROW_COLOURS - 1], Colour::new(0x7c00).unwrap());
 }
@@ -169,7 +166,7 @@ fn ridleys_eye_steps_hold_the_sets_they_name_and_his_body_its_sixteen_sets() {
         image[offset..][..2].copy_from_slice(&steps);
         assert_eq!(
             ceres_ridley_colours(Lorom::new(&image)),
-            Err(ActorsError::EyeSteps)
+            Err(Refused::new("Ceres Ridley eye steps", Why::Layout))
         );
     }
     // Steps naming sets with no end byte before the eye's sets are refused, though the
@@ -181,7 +178,7 @@ fn ridleys_eye_steps_hold_the_sets_they_name_and_his_body_its_sixteen_sets() {
     image[after] = END_OF_STEPS;
     assert_eq!(
         ceres_ridley_colours(Lorom::new(&image)),
-        Err(ActorsError::EyeSteps)
+        Err(Refused::new("Ceres Ridley eye steps", Why::Layout))
     );
 }
 
@@ -200,7 +197,7 @@ fn ridleys_tail_worth_is_his_set_ups_load_and_other_code_there_is_refused() {
         let rom = image(TAIL_WORTH_LOAD, &other);
         assert_eq!(
             ceres_tail_worth(Lorom::new(&rom)),
-            Err(ActorsError::TailWorth)
+            Err(Refused::new("Ceres Ridley tail hit worth", Why::Unknown))
         );
     }
     let mut other = code.clone();
@@ -208,13 +205,17 @@ fn ridleys_tail_worth_is_his_set_ups_load_and_other_code_there_is_refused() {
     let rom = image(TAIL_WORTH_LOAD, &other);
     assert_eq!(
         ceres_tail_worth(Lorom::new(&rom)),
-        Err(ActorsError::TailWorth)
+        Err(Refused::new("Ceres Ridley tail hit worth", Why::Unknown))
     );
 
     // A worth up to the most whole energy is his tail's; one past it is refused.
     for (low, high, worth) in [
         (0xff, 0x7f, Ok(0x7fff)),
-        (0x00, 0x80, Err(ActorsError::TailWorth)),
+        (
+            0x00,
+            0x80,
+            Err(Refused::new("Ceres Ridley tail hit worth", Why::Range)),
+        ),
     ] {
         let mut other = code.clone();
         other[1] = low;

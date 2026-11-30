@@ -1,4 +1,5 @@
-use super::{ImportError, import, room};
+use super::{import, room};
+use crate::reader::{Refused, Why};
 use crate::rom::{Lorom, RomAddress};
 use data::assets::intro::{Cue, GridSize, Picture, Shows, Step, StepAt, TextPlace};
 use data::level::Block;
@@ -131,7 +132,7 @@ fn an_instruction_the_intro_does_not_use_is_refused() {
     image.put(0x8c, 0x9000, &[0xb19c]);
     assert!(matches!(
         import(Lorom::new(&image.0)),
-        Err(ImportError::Instruction(_))
+        Err(error) if error == Refused::new("intro page five", Why::Unknown)
     ));
 }
 
@@ -139,15 +140,18 @@ fn an_instruction_the_intro_does_not_use_is_refused() {
 fn a_room_load_outside_its_grid_is_refused() {
     let size = |columns, rows| GridSize { columns, rows };
     let cells = |count| vec![Block::default(); count];
-    assert!(room(size(16, 16), cells(16 * 14)).is_ok());
-    assert!(room(size(32, 16), cells(32 * 16)).is_ok());
+    assert!(room("test room", size(16, 16), cells(16 * 14)).is_ok());
+    assert!(room("test room", size(32, 16), cells(32 * 16)).is_ok());
     for (size, count) in [
         (size(16, 16), 16 * 14 + 1),
         (size(16, 2), 16 * 3),
         (size(32, 17), 32 * 17),
         (size(0, 16), 0),
     ] {
-        assert_eq!(room(size, cells(count)), Err(ImportError::RoomShape));
+        assert_eq!(
+            room("test room", size, cells(count)),
+            Err(Refused::new("test room", Why::Layout))
+        );
     }
 }
 
@@ -157,6 +161,6 @@ fn a_repeat_with_no_count_set_ahead_is_refused() {
     image.put(0x8b, 0x9000, &[0x94c3]);
     assert!(matches!(
         import(Lorom::new(&image.0)),
-        Err(ImportError::Loop(_))
+        Err(error) if error == Refused::new("intro baby", Why::Layout)
     ));
 }

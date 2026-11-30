@@ -8,30 +8,24 @@
 
 use data::spritemap::{SpriteAttributes, SpriteSize, Spritemap, SpritemapEntry};
 
-use crate::rom::{AddressError, Lorom, RomAddress};
+use crate::reader::{Reader, Refused};
+use crate::rom::{Lorom, RomAddress};
 
 /// Bytes of one spritemap entry.
-const ENTRY_BYTES: usize = 5;
+pub(crate) const ENTRY_BYTES: usize = 5;
 
 /// The spritemap at `address`.
 ///
 /// # Errors
 ///
-/// [`AddressError`] if its count or entries aren't in the image.
-pub fn load(rom: Lorom<'_>, address: RomAddress) -> Result<Spritemap, AddressError> {
-    let count = rom.read(address, 2)?;
-    let count = usize::from(u16::from_le_bytes([
-        count.first().copied().unwrap_or_default(),
-        count.get(1).copied().unwrap_or_default(),
-    ]));
-    let start = address.advance(2).ok_or(AddressError::PastEnd(address))?;
-    let bytes = rom.read(start, count.saturating_mul(ENTRY_BYTES))?;
-    Ok(decode(bytes))
+/// [`Refused`] if its count or entries aren't in the image.
+pub fn load(rom: Lorom<'_>, address: RomAddress) -> Result<Spritemap, Refused> {
+    Reader::new(rom, "spritemap").spritemap(address)
 }
 
 /// The entries of `bytes`, five bytes each; a partial entry at the end is dropped.
 #[must_use]
-fn decode(bytes: &[u8]) -> Spritemap {
+pub(crate) fn decode(bytes: &[u8]) -> Spritemap {
     let entries = bytes
         .as_chunks::<ENTRY_BYTES>()
         .0

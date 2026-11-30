@@ -1,9 +1,9 @@
 //! The importer of the new game's start: the room it begins in and her place across it, the
 //! only code that knows where the original keeps them.
 
-use crate::ColourError;
-use crate::art::palette;
-use crate::rom::{AddressError, Lorom, RomAddress};
+use crate::reader::{Reader, Refused, Why};
+use crate::rom::{Lorom, RomAddress};
+use data::assets::art::Cell;
 use data::assets::start::NewGame;
 use data::room::RoomKey;
 
@@ -29,25 +29,28 @@ const STATION: u16 = 0;
 /// The new game's start: the first of the Ceres station's.
 ///
 /// # Errors
-/// A table or start past the end of the image, or an invalid colour word.
-pub fn import(rom: Lorom<'_>) -> Result<NewGame, ColourError> {
-    let list = word(rom, AREAS, CERES * 2)?;
+/// A table or start past the end of the image.
+pub fn import(rom: Lorom<'_>) -> Result<NewGame, Refused> {
+    let read = Reader::new(rom, "new game starting station");
+    let list = read.word(read.advance(AREAS, CERES * 2)?)?;
     let first = RomAddress::new(0x80, list);
-    let start = first
-        .advance(usize::from(STATION) * ENTRY)
-        .ok_or(AddressError::PastEnd(first))?;
-    let view = (word(rom, start, VIEW_X)?, word(rom, start, VIEW_Y)?);
+    let start = read.advance(first, usize::from(STATION) * ENTRY)?;
+    let view = (
+        read.word(read.advance(start, VIEW_X)?)?,
+        read.word(read.advance(start, VIEW_Y)?)?,
+    );
     Ok(NewGame {
-        room: RoomKey::from_room_pointer(word(rom, start, ROOM)?),
+        room: RoomKey::from_room_pointer(read.word(read.advance(start, ROOM)?)?),
         view,
         her: (
             view.0
                 .wrapping_add(MIDDLE)
-                .wrapping_add(word(rom, start, OFFSET_X)?),
-            view.1.wrapping_add(word(rom, start, OFFSET_Y)?),
+                .wrapping_add(read.word(read.advance(start, OFFSET_X)?)?),
+            view.1
+                .wrapping_add(read.word(read.advance(start, OFFSET_Y)?)?),
         ),
         station: STATION,
-        her_row: palette(rom, HER_ROW)?,
+        her_row: read.record("new game Samus palette").palette(HER_ROW)?,
     })
 }
 
@@ -55,16 +58,10 @@ pub fn import(rom: Lorom<'_>) -> Result<NewGame, ColourError> {
 ///
 /// # Errors
 /// The source pointer and the full tile strip must be readable.
-pub fn beam_tiles(rom: Lorom<'_>) -> Result<(data::dma::BusAddress, Vec<u16>), AddressError> {
-    let source = RomAddress::new(0x9a, word(rom, RomAddress::new(0x90, 0xc3b1), 0)?);
-    let words = rom
-        .read(source, 0x100)?
-        .as_chunks::<2>()
-        .0
-        .iter()
-        .copied()
-        .map(u16::from_le_bytes)
-        .collect();
+pub fn beam_tiles(rom: Lorom<'_>) -> Result<(data::dma::BusAddress, Vec<u16>), Refused> {
+    let read = Reader::new(rom, "new game beam tiles");
+    let source = RomAddress::new(0x9a, read.word(RomAddress::new(0x90, 0xc3b1))?);
+    let words = read.words(source, 0x80)?;
     Ok((
         data::dma::BusAddress {
             bank: source.bank,
@@ -72,16 +69,6 @@ pub fn beam_tiles(rom: Lorom<'_>) -> Result<(data::dma::BusAddress, Vec<u16>), A
         },
         words,
     ))
-}
-
-/// The little-endian word `offset` bytes past `at`.
-fn word(rom: Lorom<'_>, at: RomAddress, offset: usize) -> Result<u16, AddressError> {
-    let place = at.advance(offset).ok_or(AddressError::PastEnd(at))?;
-    let bytes: &[u8; 2] = rom
-        .read(place, 2)?
-        .try_into()
-        .map_err(|_| AddressError::PastEnd(place))?;
-    Ok(u16::from_le_bytes(*bytes))
 }
 
 // ROM sources for the data above, kept out of the public docs (the original's bank addresses):
@@ -95,74 +82,68 @@ fn word(rom: Lorom<'_>, at: RomAddress, offset: usize) -> Result<u16, AddressErr
 #[cfg(test)]
 mod tests;
 
-/// A malformed opening HUD or an unsupported starting room's setup.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum HudError {
-    /// An address from the image could not be read.
-    Address(AddressError),
-    /// The fresh room's load recipe is outside Ceres's supported startup.
-    Room,
-    /// The room data could not be decoded.
-    RoomData,
-    /// The opening art or map window is malformed.
-    Art,
-}
-
-impl From<AddressError> for HudError {
-    fn from(error: AddressError) -> Self {
-        Self::Address(error)
-    }
-}
-
-/// Import the opening frame and first mini-map window from the selected load station.
+/// Import the opening frame and first mini-map window for a supported Ceres load recipe.
+///
+/// Returns `None` if the station uses a different recipe.
 ///
 /// # Errors
-/// The start is outside the supported Ceres load recipe, or its content is malformed.
-pub fn hud(rom: Lorom<'_>, start: &NewGame) -> Result<data::assets::start::Hud, HudError> {
-    let loaded = crate::room::decode(rom, start.room).map_err(|_| HudError::RoomData)?;
+/// Refuses unreadable or malformed room, frame or map content.
+pub fn hud(rom: Lorom<'_>, start: &NewGame) -> Result<Option<data::assets::start::Hud>, Refused> {
+    let loaded =
+        crate::room::decode(rom, start.room).map_err(|error| error.in_record("opening HUD"))?;
     if loaded.area != data::room::Area::Ceres {
-        return Err(HudError::Room);
+        return Ok(None);
     }
-    Ok(data::assets::start::Hud {
-        frame: opening_frame(rom)?,
-        preview: preview(rom, &loaded, start, map_masks(rom, &loaded.default)?)?,
-    })
+    let read = Reader::new(rom, "opening HUD frame");
+    let frame = opening_frame(read)?;
+    let Some(masks) = map_masks(read.record("opening HUD preview masks"), &loaded.default)? else {
+        return Ok(None);
+    };
+    Ok(Some(data::assets::start::Hud {
+        frame,
+        preview: preview(rom, &loaded, start, masks)?,
+    }))
 }
 
 /// Each of the three preview rows reads the five highest mask bits left to right.
-fn map_masks(rom: Lorom<'_>, state: &crate::room::RoomState) -> Result<[u16; 3], HudError> {
+fn map_masks(
+    read: Reader<'_>,
+    state: &crate::room::RoomState,
+) -> Result<Option<[u16; 3]>, Refused> {
     // The elevator FX table entry registers its effect in the HDMA bank, which becomes
     // the high byte of the first mask. Its registration is the supported load recipe.
     const ELEVATOR_FX: u8 = 0x2a;
     const FX_SCRIPT_BANK: RomAddress = RomAddress::new(0x89, 0xac45);
     const FX_ENTRIES: RomAddress = RomAddress::new(0x83, 0xac18);
     const REGISTER_FX: [u8; 4] = [0x22, 0x35, 0x84, 0x88];
-    let fx_type = byte(rom, state.fx, 9)?;
+    let fx_type = read.byte(read.advance(state.fx, 9)?)?;
     if fx_type != ELEVATOR_FX {
-        return Err(HudError::Room);
+        return Ok(None);
     }
-    let bank = byte(rom, FX_SCRIPT_BANK, 0)?;
-    let entry = RomAddress::new(bank, word(rom, FX_ENTRIES, usize::from(fx_type))?);
-    if rom.read(entry, REGISTER_FX.len())? != REGISTER_FX {
-        return Err(HudError::Room);
+    let bank = read.byte(FX_SCRIPT_BANK)?;
+    let entry = RomAddress::new(
+        bank,
+        read.word(read.advance(FX_ENTRIES, usize::from(fx_type))?)?,
+    );
+    if read.bytes(entry, REGISTER_FX.len())? != REGISTER_FX {
+        return Ok(None);
     }
 
     // The graphics set leaves its last enemy's graphics bank and the terminator's offset.
     let mut graphics = state.enemy_set;
     let mut last_bank = None;
     loop {
-        let enemy = word(rom, graphics, 0)?;
+        let enemy = read.word(graphics)?;
         if enemy == u16::MAX {
             break;
         }
-        last_bank = Some(byte(rom, RomAddress::new(0xa0, enemy), 0x38)?);
-        graphics = graphics.advance(4).ok_or(HudError::Room)?;
+        last_bank = Some(read.byte(read.advance(RomAddress::new(0xa0, enemy), 0x38)?)?);
+        let Some(next) = graphics.advance(4) else {
+            return Ok(None);
+        };
+        graphics = next;
     }
-    Ok([
-        u16::from(bank) << 8,
-        u16::from(last_bank.ok_or(HudError::Room)?),
-        graphics.offset,
-    ])
+    Ok(last_bank.map(|last_bank| [u16::from(bank) << 8, u16::from(last_bank), graphics.offset]))
 }
 
 fn preview(
@@ -170,18 +151,20 @@ fn preview(
     loaded: &crate::room::Room,
     start: &NewGame,
     masks: [u16; 3],
-) -> Result<data::assets::start::MapPreview, HudError> {
+) -> Result<data::assets::start::MapPreview, Refused> {
     use data::map::{MAP_ROWS, PAGE_COLUMNS};
 
-    let map = crate::map::load(rom)?
+    let read = Reader::new(rom, "opening HUD map preview");
+    let map = crate::map::load(rom)
+        .map_err(|error| error.in_record("opening HUD"))?
         .0
         .into_iter()
         .find(|map| map.area == loaded.area)
-        .ok_or(HudError::Art)?;
+        .ok_or_else(|| read.refused(Why::Layout))?;
     let left = usize::from(loaded.map_position.x)
         .saturating_add(usize::from(start.her.0 / 256))
         .checked_sub(2)
-        .ok_or(HudError::Art)?;
+        .ok_or_else(|| read.refused(Why::Layout))?;
     // The padding row in the center's Y cancels the shift to the preview's top row.
     let top = usize::from(loaded.map_position.y).saturating_add(usize::from(start.her.1 / 256));
     let columns = usize::from(PAGE_COLUMNS);
@@ -192,43 +175,27 @@ fn preview(
                 let x = left.saturating_add(x);
                 let y = top.saturating_add(y);
                 if x >= columns || y >= usize::from(MAP_ROWS) {
-                    return Err(HudError::Art);
+                    return Err(read.refused(Why::Layout));
                 }
                 let index = y.saturating_mul(columns).saturating_add(x);
-                let value = map.tiles.get(index).ok_or(HudError::Art)?;
-                *cell = Some(crate::hud::look(*value).ok_or(HudError::Art)?);
+                let value = map
+                    .tiles
+                    .get(index)
+                    .ok_or_else(|| read.refused(Why::Layout))?;
+                *cell = Some(crate::hud::look(*value).ok_or_else(|| read.refused(Why::Layout))?);
             }
         }
     }
     Ok(preview)
 }
 
-fn opening_frame(rom: Lorom<'_>) -> Result<[[data::assets::art::Cell; 32]; 4], HudError> {
+fn opening_frame(read: Reader<'_>) -> Result<[[Cell; 32]; 4], Refused> {
     const FRAME: RomAddress = RomAddress::new(0x80, 0x988b);
-    let mut rows = Vec::new();
-    for bytes in rom.read(FRAME, 4 * 64)?.as_chunks::<64>().0 {
-        let cells = bytes
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .map(|&bytes| {
-                let cell = crate::art::cell(u16::from_le_bytes(bytes));
-                // The output encoder sets priority for every HUD cell.
-                if !cell.priority {
-                    return Err(HudError::Art);
-                }
-                Ok(cell)
-            })
-            .collect::<Result<Vec<_>, _>>()?;
-        rows.push(cells.try_into().map_err(|_| HudError::Art)?);
+    let cells = read.cells(FRAME, 4 * 32)?;
+    // The opening HUD puts every cell in front.
+    if cells.iter().any(|cell| !cell.priority) {
+        return Err(read.refused(Why::Layout));
     }
-    rows.try_into().map_err(|_| HudError::Art)
-}
-
-fn byte(rom: Lorom<'_>, at: RomAddress, offset: usize) -> Result<u8, AddressError> {
-    let at = at.advance(offset).ok_or(AddressError::PastEnd(at))?;
-    rom.read(at, 1)?
-        .first()
-        .copied()
-        .ok_or(AddressError::PastEnd(at))
+    let (rows, _) = cells.as_chunks::<32>();
+    rows.try_into().map_err(|_| read.refused(Why::Layout))
 }

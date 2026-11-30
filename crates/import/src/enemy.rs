@@ -6,7 +6,8 @@
 //! header; that pointer is the species' stable key, and [`SpeciesMap`] gives each
 //! loaded species its dense [`SpeciesId`].
 
-use crate::rom::{AddressError, Lorom, RomAddress};
+use crate::reader::{Reader, Refused};
+use crate::rom::{Lorom, RomAddress};
 use data::id::SpeciesId;
 
 /// Species headers.
@@ -207,26 +208,6 @@ pub struct Population {
     pub kill_quota: u8,
 }
 
-/// Why an enemy record didn't decode.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum EnemyError {
-    /// A read outside the image.
-    Address(AddressError),
-    /// A record runs past its bank's end.
-    BankEnd(RomAddress),
-}
-
-impl From<AddressError> for EnemyError {
-    fn from(error: AddressError) -> Self {
-        Self::Address(error)
-    }
-}
-
-/// The `N` bytes at `at`.
-fn take<const N: usize>(rom: Lorom<'_>, at: RomAddress) -> Result<[u8; N], EnemyError> {
-    <[u8; N]>::try_from(rom.read(at, N)?).map_err(|_| EnemyError::BankEnd(at))
-}
-
 /// The little-endian words of `bytes`.
 fn words<const N: usize, const W: usize>(bytes: [u8; N]) -> [u16; W] {
     std::array::from_fn(|index| {
@@ -246,15 +227,16 @@ fn words<const N: usize, const W: usize>(bytes: [u8; N]) -> [u16; W] {
 ///
 /// # Errors
 ///
-/// [`EnemyError`] if a placement or the terminator is outside the image or its bank.
-pub fn population(rom: Lorom<'_>, at: RomAddress) -> Result<Population, EnemyError> {
+/// [`Refused`] if a placement or the terminator is outside the image or its bank.
+pub fn population(rom: Lorom<'_>, at: RomAddress) -> Result<Population, Refused> {
+    let read = Reader::new(rom, "enemy population");
     let mut placements = Vec::new();
     let mut cursor = at;
     loop {
-        let [species] = words::<2, 1>(take(rom, cursor)?);
+        let species = read.word(cursor)?;
         if species == END_OF_POPULATION {
-            let quota_at = cursor.advance(2).ok_or(EnemyError::BankEnd(cursor))?;
-            let [kill_quota] = take(rom, quota_at)?;
+            let quota_at = read.advance(cursor, 2)?;
+            let kill_quota = read.byte(quota_at)?;
             return Ok(Population {
                 at,
                 placements,
@@ -270,7 +252,7 @@ pub fn population(rom: Lorom<'_>, at: RomAddress) -> Result<Population, EnemyErr
             extra_properties,
             parameter_1,
             parameter_2,
-        ] = words::<PLACEMENT_BYTES, 8>(take(rom, cursor)?);
+        ] = words::<PLACEMENT_BYTES, 8>(read.array(cursor)?);
         placements.push(Placement {
             species: SpeciesKey(species),
             x,
@@ -281,9 +263,7 @@ pub fn population(rom: Lorom<'_>, at: RomAddress) -> Result<Population, EnemyErr
             parameter_1,
             parameter_2,
         });
-        cursor = cursor
-            .advance(PLACEMENT_BYTES)
-            .ok_or(EnemyError::BankEnd(cursor))?;
+        cursor = read.advance(cursor, PLACEMENT_BYTES)?;
     }
 }
 
@@ -291,9 +271,10 @@ pub fn population(rom: Lorom<'_>, at: RomAddress) -> Result<Population, EnemyErr
 ///
 /// # Errors
 ///
-/// [`EnemyError`] if the header is outside the image or its bank.
-pub fn species(rom: Lorom<'_>, key: SpeciesKey) -> Result<Species, EnemyError> {
-    let bytes: [u8; HEADER_BYTES] = take(rom, key.address())?;
+/// [`Refused`] if the header is outside the image or its bank.
+pub fn species(rom: Lorom<'_>, key: SpeciesKey) -> Result<Species, Refused> {
+    let read = Reader::new(rom, "enemy species header");
+    let bytes: [u8; HEADER_BYTES] = read.array(key.address())?;
     let word: [u16; 32] = words(bytes);
     let at = |index: usize| word.get(index).copied().unwrap_or_default();
     let byte = |offset: usize| bytes.get(offset).copied().unwrap_or_default();
@@ -344,8 +325,8 @@ impl SpeciesTable {
     ///
     /// # Errors
     ///
-    /// [`EnemyError`] if a header doesn't decode.
-    pub fn load(rom: Lorom<'_>, map: SpeciesMap) -> Result<Self, EnemyError> {
+    /// [`Refused`] if a header doesn't decode.
+    pub fn load(rom: Lorom<'_>, map: SpeciesMap) -> Result<Self, Refused> {
         let species = map
             .iter()
             .map(|(key, _, _)| species(rom, key))

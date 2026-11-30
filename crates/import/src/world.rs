@@ -14,8 +14,9 @@
 use std::collections::BTreeMap;
 
 use crate::plm::ScrollLists;
-use crate::rom::{AddressError, Lorom, RomAddress};
-use crate::room::{self, BossBits, RoomError, RoomState};
+use crate::reader::{Reader, Refused, Why};
+use crate::rom::{Lorom, RomAddress};
+use crate::room::{self, BossBits, RoomState};
 use crate::tileset::TilesetIndex;
 use data::assets::tilesets::{
     BRINSTAR, CERES, CERES_ELEVATOR, CERES_ELEVATOR_ESCAPE, CERES_ESCAPE, CERES_RIDLEY,
@@ -34,8 +35,8 @@ use data::assets::world::rooms::{
     MORPH_BALL_ROOM,
 };
 use data::assets::world::{
-    self, Arrival, Back, Conditional, DoorRule, Doorway, Heading, Inconsistent, Item, MapPlace,
-    Pair, Room, RoomSetup, ScreenCoordinate, Version, World,
+    self, Arrival, Back, Conditional, DoorRule, Doorway, Heading, Item, MapPlace, Pair, Room,
+    RoomSetup, ScreenCoordinate, Version, World,
 };
 use data::id::{DoorwayId, RoomId, TilesetId};
 use data::room::{RoomKey, Screens};
@@ -101,79 +102,6 @@ pub const LOADED: [RoomId; 7] = [
     CERES_RIDLEY_ROOM,
 ];
 
-/// Why the world doesn't import.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum WorldError {
-    /// The registry has no room with this id.
-    Unregistered(RoomId),
-    /// The rooms and their doorways don't make a world: an id repeats.
-    Inconsistent(Inconsistent),
-    /// A room doesn't decode.
-    Room {
-        /// The room.
-        room: RoomId,
-        /// Why.
-        error: RoomError,
-    },
-    /// A door of the room leads to a room the registry has no id for.
-    UnregisteredDestination {
-        /// The room.
-        room: RoomId,
-        /// The door's place in the room's door list.
-        door: usize,
-    },
-    /// A door of the room has its header in work RAM, so it leads wherever the RAM says.
-    DoorHeaderInRam {
-        /// The room.
-        room: RoomId,
-        /// The door's place in the room's door list.
-        door: usize,
-    },
-    /// A door of the room leads through, or a version of it is chosen by, a doorway the
-    /// registry has no id for.
-    UnregisteredDoorway(RoomId),
-    /// A version of the room draws from a tileset the registry has no id for.
-    UnregisteredTileset(RoomId),
-    /// A version of the room is chosen by a boss bit that names no boss kind.
-    UnknownBoss(RoomId),
-    /// A version of the room loads a graphics set that doesn't import.
-    Enemies {
-        /// The room.
-        room: RoomId,
-        /// Why.
-        error: crate::actors::ActorsError,
-    },
-    /// A version of the room places its enemies from a population that doesn't decode.
-    Population {
-        /// The room.
-        room: RoomId,
-        /// Why.
-        error: crate::enemy::EnemyError,
-    },
-    /// A version of the room places a station actor with an unknown first parameter.
-    CeresActor {
-        /// The room.
-        room: RoomId,
-        /// The parameter.
-        parameter: u16,
-    },
-    /// A version of the room has a level of another size than the room's screens hold.
-    LevelSize(RoomId),
-    /// A version of the room has fewer scroll areas than the room has screens.
-    ScrollSize(RoomId),
-    /// A version of the room runs setup code no `RoomSetup` stands for.
-    UnknownSetup(RoomId),
-    /// Passing through the doorway runs door code no `DoorRule` stands for.
-    UnknownDoorRule(DoorwayId),
-    /// A doorway's arrival record isn't fully present in the image.
-    Arrival {
-        /// The doorway.
-        doorway: DoorwayId,
-        /// The failed read.
-        error: AddressError,
-    },
-}
-
 /// Where the original keeps room `id`: its header, the key the decoders and the work RAM's
 /// room pointer name it by (verification only, K1).
 #[must_use]
@@ -231,8 +159,8 @@ pub struct VersionPlaces {
 ///
 /// # Errors
 ///
-/// [`WorldError`] if the room isn't registered or doesn't decode.
-pub fn version_places(rom: Lorom<'_>, id: RoomId) -> Result<Vec<VersionPlaces>, WorldError> {
+/// [`Refused`] if the room isn't registered or doesn't decode.
+pub fn version_places(rom: Lorom<'_>, id: RoomId) -> Result<Vec<VersionPlaces>, Refused> {
     let decoded = decode(rom, id)?;
     Ok(decoded
         .states()
@@ -244,35 +172,32 @@ pub fn version_places(rom: Lorom<'_>, id: RoomId) -> Result<Vec<VersionPlaces>, 
 }
 
 /// Registered room `id`, decoded.
-fn decode(rom: Lorom<'_>, id: RoomId) -> Result<room::Room, WorldError> {
-    let key = key(id).ok_or(WorldError::Unregistered(id))?;
-    room::decode(rom, key).map_err(|error| WorldError::Room { room: id, error })
+fn decode(rom: Lorom<'_>, id: RoomId) -> Result<room::Room, Refused> {
+    let key = key(id).ok_or_else(|| room_refusal(id, "registry", Why::Unknown))?;
+    room::decode(rom, key).map_err(|error| error.in_record(&format!("world room {}", id.0)))
 }
 
 /// The rooms `ids`, in order, from `rom`, with the doorways their doors lead through.
 ///
 /// # Errors
 ///
-/// [`WorldError`] if an id isn't registered or repeats, or its room doesn't decode or names a
+/// [`Refused`] if an id isn't registered or repeats, or its room doesn't decode or names a
 /// room, a doorway, a tileset or a boss we have no id for.
-pub fn import(rom: Lorom<'_>, ids: &[RoomId]) -> Result<World, WorldError> {
+pub fn import(rom: Lorom<'_>, ids: &[RoomId]) -> Result<World, Refused> {
     let mut doorways = BTreeMap::new();
     let rooms = ids
         .iter()
         .map(|&id| from_decoded(rom, id, decode(rom, id)?, &mut doorways))
         .collect::<Result<Vec<_>, _>>()?;
-    World::new(rooms, doorways.into_values().collect()).map_err(WorldError::Inconsistent)
+    World::new(rooms, doorways.into_values().collect())
+        .map_err(|error| Refused::new(&format!("world {error:?}"), Why::Layout))
 }
 
 /// The door header of the door at `place` in `list`: the list holds a word a door.
 fn door_header(rom: Lorom<'_>, list: &room::DoorList, place: usize) -> Option<RomAddress> {
     let at = list.at.advance(place.checked_mul(2)?)?;
-    let word = rom.read(at, 2).ok()?;
-    let (pair, _) = word.as_chunks::<2>();
-    Some(RomAddress::new(
-        DOOR_BANK,
-        u16::from_le_bytes(*pair.first()?),
-    ))
+    let read = Reader::new(rom, "door header");
+    Some(RomAddress::new(DOOR_BANK, read.word(at).ok()?))
 }
 
 /// The original's door code, by its pointer in the room bank, for each `DoorRule`; no code is 0.
@@ -291,19 +216,18 @@ const SETUPS: [(u16, RoomSetup); 5] = [
     (0xc97b, RoomSetup::CeresRidleyHaze),
 ];
 
-/// The rule of the door header at `at`: its last word names the door's code. `None` where the
-/// word is outside the image or names code no rule stands for.
-fn door_rule(rom: Lorom<'_>, at: RomAddress) -> Option<DoorRule> {
-    let word = rom.read(at.advance(10)?, 2).ok()?;
-    let pointer = u16::from_le_bytes(*word.as_chunks::<2>().0.first()?);
+/// The last word of a door header names the rule that runs for the doorway.
+fn door_rule(read: Reader<'_>, at: RomAddress) -> Result<DoorRule, Refused> {
+    let pointer = read.word(read.advance(at, 10)?)?;
     DOOR_RULES
         .iter()
         .find_map(|&(known, rule)| (known == pointer).then_some(rule))
+        .ok_or_else(|| read.refused(Why::Unknown))
 }
 
 /// The passage's content in a door header: direction, destination screens and speed in
 /// 1/256 pixels per frame. A negative speed leaves the passage's own speed in use.
-fn arrival(rom: Lorom<'_>, at: RomAddress) -> Result<Arrival, AddressError> {
+fn arrival(read: Reader<'_>, at: RomAddress) -> Result<Arrival, Refused> {
     let [
         _,
         _,
@@ -315,7 +239,7 @@ fn arrival(rom: Lorom<'_>, at: RomAddress) -> Result<Arrival, AddressError> {
         screen_y,
         speed_low,
         speed_high,
-    ] = *<&[u8; 10]>::try_from(rom.read(at, 10)?).map_err(|_| AddressError::PastEnd(at))?;
+    ] = read.array(at)?;
     // Only the low two bits choose the way; the closing cap is a separate owner's flag.
     let way = match (direction & 1 != 0, direction & 2 != 0) {
         (false, false) => Heading::Right,
@@ -343,7 +267,7 @@ fn from_decoded(
     id: RoomId,
     decoded: room::Room,
     doorways: &mut BTreeMap<DoorwayId, Doorway>,
-) -> Result<Room, WorldError> {
+) -> Result<Room, Refused> {
     let doors = decoded
         .doors
         .doors
@@ -351,30 +275,38 @@ fn from_decoded(
         .enumerate()
         .map(|(place, &door)| match door {
             room::Door::ToRoom(key) => {
-                let destination = self::id(key).ok_or(WorldError::UnregisteredDestination {
-                    room: id,
-                    door: place,
+                let destination = self::id(key).ok_or_else(|| {
+                    room_refusal(id, &format!("door {place} destination"), Why::Unknown)
                 })?;
-                let at = door_header(rom, &decoded.doors, place)
-                    .ok_or(WorldError::UnregisteredDoorway(id))?;
-                let doorway = doorway(at).ok_or(WorldError::UnregisteredDoorway(id))?;
+                let at = door_header(rom, &decoded.doors, place).ok_or_else(|| {
+                    room_refusal(id, &format!("door {place} doorway"), Why::Unknown)
+                })?;
+                let doorway = doorway(at).ok_or_else(|| {
+                    room_refusal(id, &format!("door {place} doorway"), Why::Unknown)
+                })?;
                 doorways.insert(
                     doorway,
                     Doorway {
                         id: doorway,
                         room: destination,
-                        arrival: arrival(rom, at)
-                            .map_err(|error| WorldError::Arrival { doorway, error })?,
-                        rule: door_rule(rom, at).ok_or(WorldError::UnknownDoorRule(doorway))?,
+                        arrival: arrival(
+                            Reader::new(rom, &format!("doorway {} arrival", doorway.0)),
+                            at,
+                        )?,
+                        rule: door_rule(
+                            Reader::new(rom, &format!("doorway {} rule", doorway.0)),
+                            at,
+                        )?,
                     },
                 );
                 Ok(world::Door::To(doorway))
             }
             room::Door::Nowhere => Ok(world::Door::Nowhere),
-            room::Door::HeaderInRam(_) => Err(WorldError::DoorHeaderInRam {
-                room: id,
-                door: place,
-            }),
+            room::Door::HeaderInRam(_) => Err(room_refusal(
+                id,
+                &format!("door {place} header"),
+                Why::Layout,
+            )),
         })
         .collect::<Result<Vec<_>, _>>()?;
     let conditional = decoded
@@ -414,16 +346,16 @@ const fn item_lighting(cre: u8) -> world::ItemLighting {
 }
 
 /// The record's condition for room `room`'s decoded `condition`.
-fn condition(room: RoomId, condition: room::Condition) -> Result<world::Condition, WorldError> {
+fn condition(room: RoomId, condition: room::Condition) -> Result<world::Condition, Refused> {
     let defeated = |bits: BossBits| {
         bits.kinds()
             .map(world::Condition::Defeated)
-            .ok_or(WorldError::UnknownBoss(room))
+            .ok_or_else(|| room_refusal(room, "boss condition", Why::Unknown))
     };
     match condition {
         room::Condition::Door(at) => doorway(at)
             .map(world::Condition::EnteredBy)
-            .ok_or(WorldError::UnregisteredDoorway(room)),
+            .ok_or_else(|| room_refusal(room, "doorway condition", Why::Unknown)),
         room::Condition::MainAreaBossDead => defeated(BossBits::MAIN_BOSS),
         room::Condition::Event(event) => Ok(world::Condition::Happened(event)),
         room::Condition::BossDead(bits) => defeated(bits),
@@ -440,65 +372,57 @@ fn version(
     room: RoomId,
     size: Screens,
     state: RoomState,
-) -> Result<Version, WorldError> {
+) -> Result<Version, Refused> {
     let index = TilesetIndex(state.tileset);
     let tileset = TILESETS
         .iter()
         .find_map(|&(id, known)| (known == index).then_some(id))
-        .ok_or(WorldError::UnregisteredTileset(room))?;
+        .ok_or_else(|| room_refusal(room, "tileset", Why::Unknown))?;
     let back = if state.layers.layer2.is_some() {
         Back::Level
     } else {
         Back::Background
     };
     if state.layers.layer1.len() != size.blocks() {
-        return Err(WorldError::LevelSize(room));
+        return Err(room_refusal(room, "level size", Why::Layout));
     }
     if state.scroll_areas.len() < usize::from(size.width).wrapping_mul(usize::from(size.height)) {
-        return Err(WorldError::ScrollSize(room));
+        return Err(room_refusal(room, "scroll size", Why::Layout));
     }
-    let ceres_actor = |error| match error {
-        crate::actors::CeresActorsError::Population(error) => {
-            WorldError::Population { room, error }
-        }
-        crate::actors::CeresActorsError::Kind(parameter) => {
-            WorldError::CeresActor { room, parameter }
-        }
-    };
+    let in_room = |error: Refused| error.in_record(&format!("room {}", room.0));
     let setup = SETUPS
         .iter()
         .find_map(|&(pointer, setup)| {
             (RomAddress::new(ROOM_BANK, pointer) == state.setup_code).then_some(setup)
         })
-        .ok_or(WorldError::UnknownSetup(room))?;
+        .ok_or_else(|| room_refusal(room, "setup", Why::Unknown))?;
     Ok(Version {
         level: state.layers.layer1,
         scrolls: state.scroll_areas,
         tileset,
         back,
         plms: state.plms,
-        enemies: crate::actors::graphics_set(image, state.enemy_set)
-            .map_err(|error| WorldError::Enemies { room, error })?,
+        enemies: crate::actors::graphics_set(image, state.enemy_set).map_err(in_room)?,
         starting_enemy_tiles: if room == CERES_ELEVATOR_ROOM {
-            crate::actors::starting_enemy_tiles(image, state.enemy_set)
-                .map_err(|error| WorldError::Enemies { room, error })?
+            crate::actors::starting_enemy_tiles(image, state.enemy_set).map_err(in_room)?
         } else {
             Vec::new()
         },
         door_enemy_tiles: if room == CERES_RIDLEY_ROOM {
-            crate::actors::door_enemy_tiles(image, state.enemy_set)
-                .map_err(|error| WorldError::Enemies { room, error })?
+            crate::actors::door_enemy_tiles(image, state.enemy_set).map_err(in_room)?
         } else {
             Vec::new()
         },
-        ceres_doors: crate::actors::ceres_doors(image, state.enemy_population)
-            .map_err(ceres_actor)?,
+        ceres_doors: crate::actors::ceres_doors(image, state.enemy_population).map_err(in_room)?,
         ceres_ridley: crate::actors::ceres_ridley(image, state.enemy_population)
-            .map_err(ceres_actor)?,
-        ceres_vents: crate::actors::ceres_vents(image, state.enemy_population)
-            .map_err(ceres_actor)?,
+            .map_err(in_room)?,
+        ceres_vents: crate::actors::ceres_vents(image, state.enemy_population).map_err(in_room)?,
         setup,
     })
+}
+
+fn room_refusal(room: RoomId, record: &str, why: Why) -> Refused {
+    Refused::new(&format!("room {} {record}", room.0), why)
 }
 
 #[cfg(test)]

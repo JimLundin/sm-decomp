@@ -1,92 +1,76 @@
 //! Read discovery's finite animation, signed particle paths, sprite maps and sound offers.
 
-use crate::rom::{AddressError, Lorom, RomAddress};
-use core::num::NonZeroU16;
-use data::{
-    assets::discovery::{Clip, Coord, Flight, Frame, Offset, Pair, RoomPoint, Scene},
-    spritemap::Spritemap,
-};
+use crate::frames::{FrameList, SheetBuilder};
+use crate::reader::{Place, Reader, Refused, Why};
+use crate::rom::Lorom;
+use data::assets::discovery::{Clip, Coord, Flight, Frame, Offset, Pair, RoomPoint, Scene};
 
-/// Incomplete or invalid discovery content.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Error {
-    /// A required table or picture lies outside the image.
-    Address(AddressError),
-    /// A named scene relation or value is invalid.
-    Invalid(&'static str),
+const LIST_BANK: u8 = 0x8b;
+const ART_BANK: u8 = 0x8c;
+
+struct SceneReader<'a> {
+    read: Reader<'a>,
+    drawings: SheetBuilder<'a>,
 }
 
-impl From<AddressError> for Error {
-    fn from(error: AddressError) -> Self {
-        Self::Address(error)
-    }
-}
-
-struct Reader<'a> {
-    rom: Lorom<'a>,
-    drawings: Vec<(u16, Spritemap)>,
-}
-
-impl Reader<'_> {
-    fn word(&self, at: u16) -> Result<u16, Error> {
-        let bytes = self.rom.read(RomAddress::new(0x8b, at), 2)?;
-        Ok(u16::from_le_bytes(
-            bytes.try_into().map_err(|_| Error::Invalid("word"))?,
-        ))
+impl<'a> SceneReader<'a> {
+    fn value(&self, at: u16) -> Result<u16, Refused> {
+        self.read.word(Place::new(LIST_BANK, at))
     }
 
-    fn picture(&mut self, at: u16) -> Result<u16, Error> {
-        let address = self.word(at)?;
-        let index = if let Some(index) = self.drawings.iter().position(|(old, _)| *old == address) {
-            index
-        } else {
-            let map = crate::spritemap::load(self.rom, RomAddress::new(0x8c, address))?;
-            if !(1..=128).contains(&map.entries.len()) {
-                return Err(Error::Invalid("sprite map"));
-            }
-            let index = self.drawings.len();
-            self.drawings.push((address, map));
-            index
-        };
-        u16::try_from(index).map_err(|_| Error::Invalid("drawing count"))
+    fn picture(&mut self, at: u16) -> Result<u16, Refused> {
+        let address = Place::new(ART_BANK, self.value(at)?);
+        Ok(self.drawings.drawing(address, self.read.name())?.0)
     }
 
-    fn frame(&mut self, at: u16) -> Result<Frame, Error> {
-        let duration = self.word(at)?;
-        let hold = NonZeroU16::new(duration)
-            .filter(|n| n.get() < 0x8000)
-            .ok_or(Error::Invalid("picture hold"))?;
-        Ok(Frame {
-            picture: self.picture(at.wrapping_add(2))?,
-            hold,
-        })
+    fn frame(&mut self, at: u16) -> Result<Frame, Refused> {
+        let mut list = self.frame_list(at);
+        self.read_frame(&mut list)
     }
 
-    fn clip(&mut self, at: u16, count: u16) -> Result<Clip, Error> {
-        let first = self.frame(at)?;
+    const fn frame_list(&self, at: u16) -> FrameList<'a> {
+        FrameList::new(self.read, Place::new(LIST_BANK, at), 0, ART_BANK)
+    }
+
+    fn read_frame(&mut self, list: &mut FrameList<'_>) -> Result<Frame, Refused> {
+        let frame = list.frame()?;
+        let hold = frame.duration(self.read)?;
+        let picture = self.drawings.drawing(frame.picture, self.read.name())?.0;
+        Ok(Frame { picture, hold })
+    }
+
+    fn clip(&mut self, at: u16, count: u16) -> Result<Clip, Refused> {
+        let mut list = self.frame_list(at);
+        let first = self.read_frame(&mut list)?;
         let rest = (1..count)
-            .map(|i| self.frame(at.wrapping_add(i.wrapping_mul(4))))
+            .map(|_| self.read_frame(&mut list))
             .collect::<Result<_, _>>()?;
         let clip = Clip { first, rest };
-        duration(&clip)?;
+        duration(self.read, &clip)?;
         Ok(clip)
     }
 
     // The data between the closed and spent loops is finite. Expand only the
     // authored rocking group, retaining its actual repeat count and the scatter cue.
-    fn hatch(&mut self) -> Result<(Clip, u16), Error> {
+    fn hatch(&mut self) -> Result<(Clip, u16), Refused> {
         let first = self.frame(0xcb3b)?;
-        if self.word(0xcb3f)? != 0x94d6
-            || self.word(0xcb53)? != 0x94c3
-            || self.word(0xcb55)? != 0xcb43
-            || self.word(0xcb73)? != 0xa918
-            || self.word(0xcb91)? != 0xb33e
+        if self.value(0xcb3f)? != 0x94d6
+            || self.value(0xcb53)? != 0x94c3
+            || self.value(0xcb55)? != 0xcb43
+            || self.value(0xcb73)? != 0xa918
+            || self.value(0xcb91)? != 0xb33e
         {
-            return Err(Error::Invalid("hatch markers"));
+            return Err(self
+                .read
+                .record("discovery hatch markers")
+                .refused(Why::Layout));
         }
-        let repeats = self.word(0xcb41)?;
+        let repeats = self.value(0xcb41)?;
         if !(1..=128).contains(&repeats) {
-            return Err(Error::Invalid("rocking repeats"));
+            return Err(self
+                .read
+                .record("discovery rocking repeats")
+                .refused(Why::Range));
         }
         let mut rest = Vec::new();
         let rocking = (0xcb43..0xcb53)
@@ -100,52 +84,55 @@ impl Reader<'_> {
             rest.push(self.frame(at)?);
         }
         let mut hatch = Clip { first, rest };
-        let release = duration(&hatch)?;
+        let release = duration(self.read, &hatch)?;
         for at in (0xcb75..0xcb91).step_by(4) {
             hatch.rest.push(self.frame(at)?);
         }
-        if release >= duration(&hatch)? {
-            return Err(Error::Invalid("release outside hatch"));
+        if release >= duration(self.read, &hatch)? {
+            return Err(self
+                .read
+                .record("discovery release outside hatch")
+                .refused(Why::Range));
         }
         Ok((hatch, release))
     }
 
-    fn offset(&self, at: u16) -> Result<Offset, Error> {
-        let whole = self.word(at)?;
-        let fraction = self.word(at.wrapping_add(2))?;
+    fn offset(&self, at: u16) -> Result<Offset, Refused> {
+        let whole = self.value(at)?;
+        let fraction = self.value(at.wrapping_add(2))?;
         Ok(Offset(
             (i32::from(whole.cast_signed()) << 16) | i32::from(fraction),
         ))
     }
 
-    fn path(&self, at: u16, steps: u16) -> Result<Vec<Offset>, Error> {
+    fn path(&self, at: u16, steps: u16) -> Result<Vec<Offset>, Refused> {
         (0..steps)
             .map(|i| self.offset(at.wrapping_add(i.wrapping_mul(4))))
             .collect()
     }
 
-    fn point(&self, x: u16, y: u16) -> Result<RoomPoint, Error> {
+    fn point(&self, x: u16, y: u16) -> Result<RoomPoint, Refused> {
         Ok(Pair {
-            x: Coord(i32::from(self.word(x)?.cast_signed()) << 16),
-            y: Coord(i32::from(self.word(y)?.cast_signed()) << 16),
+            x: Coord(i32::from(self.value(x)?.cast_signed()) << 16),
+            y: Coord(i32::from(self.value(y)?.cast_signed()) << 16),
         })
     }
 }
 
-fn duration(clip: &Clip) -> Result<u16, Error> {
+fn duration(read: Reader<'_>, clip: &Clip) -> Result<u16, Refused> {
     clip.rest
         .iter()
         .try_fold(clip.first.hold.get(), |sum, frame| {
             sum.checked_add(frame.hold.get())
-                .ok_or(Error::Invalid("clip duration"))
+                .ok_or_else(|| read.record("discovery clip duration").refused(Why::Range))
         })
 }
 
-fn shifted(point: RoomPoint, offset: RoomPoint) -> Result<RoomPoint, Error> {
+fn shifted(read: Reader<'_>, point: RoomPoint, offset: RoomPoint) -> Result<RoomPoint, Refused> {
     let axis = |at: Coord, by: Coord| {
         at.0.checked_add(by.0)
             .map(Coord)
-            .ok_or(Error::Invalid("anchor"))
+            .ok_or_else(|| read.record("discovery anchor").refused(Why::Range))
     };
     Ok(Pair {
         x: axis(point.x, offset.x)?,
@@ -153,10 +140,11 @@ fn shifted(point: RoomPoint, offset: RoomPoint) -> Result<RoomPoint, Error> {
     })
 }
 
-fn check_flight(start: RoomPoint, flight: &Flight) -> Result<(), Error> {
+fn check_flight(read: Reader<'_>, start: RoomPoint, flight: &Flight) -> Result<(), Refused> {
     let mut at = start;
     for step in &flight.path {
         at = shifted(
+            read,
             at,
             Pair {
                 x: Coord(flight.drift.0),
@@ -171,14 +159,18 @@ fn check_flight(start: RoomPoint, flight: &Flight) -> Result<(), Error> {
 ///
 /// # Errors
 /// Refuses invalid picture data, durations, markers or motion outside the room coordinate range.
-pub fn load(rom: Lorom<'_>) -> Result<Scene, Error> {
-    let mut read = Reader {
-        rom,
-        drawings: Vec::new(),
+pub fn load(rom: Lorom<'_>) -> Result<Scene, Refused> {
+    let read = Reader::new(rom, "discovery");
+    let mut read = SceneReader {
+        read,
+        drawings: SheetBuilder::new(read),
     };
     let home = read.point(0xa8d6, 0xa8dc)?;
     if home != read.point(0xba4c, 0xba52)? {
-        return Err(Error::Invalid("egg and baby home"));
+        return Err(read
+            .read
+            .record("discovery egg and baby home")
+            .refused(Why::Layout));
     }
     let (hatch, release_at) = read.hatch()?;
     let closed = read.picture(0xcb35)?;
@@ -190,6 +182,7 @@ pub fn load(rom: Lorom<'_>) -> Result<Scene, Error> {
     for i in 0..6_u16 {
         let entry = i.wrapping_mul(4);
         let anchor = shifted(
+            read.read,
             read.point(
                 0xa97c_u16.wrapping_add(entry),
                 0xa97e_u16.wrapping_add(entry),
@@ -201,7 +194,7 @@ pub fn load(rom: Lorom<'_>) -> Result<Scene, Error> {
             drift: read.offset(0xa9ea_u16.wrapping_add(entry))?,
             path: read.path(0xaa02, 38)?,
         };
-        check_flight(anchor, &flight)?;
+        check_flight(read.read, anchor, &flight)?;
         fragments.push((anchor, flight));
     }
     let mut drops = Vec::new();
@@ -213,16 +206,23 @@ pub fn load(rom: Lorom<'_>) -> Result<Scene, Error> {
             path: read.path(at, steps)?,
         };
         if flight.path.last().is_none_or(|step| step.0 <= 0) {
-            return Err(Error::Invalid("droplet descent"));
+            return Err(read
+                .read
+                .record("discovery droplet descent")
+                .refused(Why::Range));
         }
-        check_flight(home, &flight)?;
+        check_flight(read.read, home, &flight)?;
         drops.push(flight);
     }
-    let palette = u8::try_from(read.word(0xa976)? >> 9).map_err(|_| Error::Invalid("palette"))?;
+    let palette = u8::try_from(read.value(0xa976)? >> 9)
+        .map_err(|_| read.read.record("discovery palette").refused(Why::Range))?;
     if palette > 7 {
-        return Err(Error::Invalid("palette"));
+        return Err(read.read.record("discovery palette").refused(Why::Range));
     }
-    let sound = |at| u8::try_from(read.word(at)?).map_err(|_| Error::Invalid("sound"));
+    let sound = |at| {
+        u8::try_from(read.value(at)?)
+            .map_err(|_| read.read.record("discovery sound").refused(Why::Range))
+    };
     let hatch_sound = sound(0xa950)?;
     let cry = sound(0xbaa0)?;
     Ok(Scene {
@@ -238,6 +238,6 @@ pub fn load(rom: Lorom<'_>) -> Result<Scene, Error> {
         palette,
         hatch_sound,
         cry,
-        drawings: read.drawings.into_iter().map(|(_, map)| map).collect(),
+        drawings: read.drawings.finish().0.sprites,
     })
 }

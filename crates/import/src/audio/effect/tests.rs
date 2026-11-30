@@ -31,13 +31,13 @@ fn physical_parts_and_cue_aliases_belong_to_their_own_list() {
     let duplicate = cue(SoundGroup::Contact, 2, CueId::Door, 2);
     assert_eq!(
         clip(region, 0x104, duplicate, &mut resources, &mut used),
-        Err(ImportError::Cue)
+        Err(cue_fault())
     );
 
     let wrong_arity = cue(SoundGroup::Contact, 1, CueId::Land, 1);
     assert_eq!(
         clip(region, 0x104, wrong_arity, &mut resources, &mut Vec::new()),
-        Err(ImportError::Cue)
+        Err(cue_fault())
     );
 
     let mut unsupported = source;
@@ -47,7 +47,7 @@ fn physical_parts_and_cue_aliases_belong_to_their_own_list() {
     let broken = upload.block(0x100).unwrap();
     assert_eq!(
         clip(broken, 0x104, definition, &mut resources, &mut Vec::new()),
-        Err(ImportError::Effect)
+        Err(effect_fault())
     );
 }
 
@@ -61,7 +61,7 @@ fn selected_library_cannot_be_read_from_the_common_upload_if_the_area_replaces_i
     let mut resources = Resources::new(&common, &area);
     assert_eq!(
         decode(&common, &area, &mut resources),
-        Err(ImportError::Cue)
+        Err(cue_fault().in_record("sound cue Footstep"))
     );
 }
 
@@ -78,6 +78,6 @@ fn cue_directory_slots_cannot_supply_part_lists() {
     let cue = cue(SoundGroup::Action, 1, CueId::Beam, 1);
     assert_eq!(
         clip(region, 0x10c, cue, &mut resources, &mut Vec::new()),
-        Err(ImportError::Pointer)
+        Err(Refused::new("audio upload pointer", Why::Unknown))
     );
 }

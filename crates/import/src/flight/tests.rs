@@ -1,4 +1,5 @@
-use super::{ImportError, import};
+use super::import;
+use crate::reader::{Refused, Why};
 use crate::rom::Lorom;
 use data::assets::flight::{Drifter, Keystroke, SpriteWrap, VortexLook};
 
@@ -111,7 +112,7 @@ fn other_code_where_a_placement_is_read_is_refused() {
     image.put(0x8b, 0xbe35, &[0xea]);
     assert!(matches!(
         import(Lorom::new(&image.0)),
-        Err(ImportError::Code(_))
+        Err(error) if error == Refused::new("Ceres flight turn", Why::Unknown)
     ));
 }
 
@@ -121,7 +122,7 @@ fn other_code_after_a_drift_is_refused() {
     image.put(0x8b, 0xbfd6, &[0xea]);
     assert!(matches!(
         import(Lorom::new(&image.0)),
-        Err(ImportError::Code(_))
+        Err(error) if error == Refused::new("Ceres flight vortex", Why::Unknown)
     ));
 }
 
@@ -129,5 +130,8 @@ fn other_code_after_a_drift_is_refused() {
 fn a_step_that_holds_for_no_frames_is_refused() {
     let mut image = scene();
     image.put(0x8c, 0x9000, &[0x00, 0x00]);
-    assert_eq!(import(Lorom::new(&image.0)), Err(ImportError::Hold));
+    assert_eq!(
+        import(Lorom::new(&image.0)),
+        Err(Refused::new("Ceres flight label", Why::Range))
+    );
 }

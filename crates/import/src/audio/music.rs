@@ -5,8 +5,8 @@ use data::assets::audio::{
 use std::num::NonZeroU8;
 use std::ops::Range;
 
-use super::ImportError;
 use super::source::{Reader, Region, Resources, Upload};
+use crate::reader::{Refused, Why};
 
 const ARTICULATION: usize = 0x5800;
 // The Ceres upload supplies four area tracks after the shared track entries.
@@ -28,16 +28,16 @@ pub(super) fn decode(
     area: &Upload<'_>,
     track: u8,
     resources: &mut Resources<'_, '_>,
-) -> Result<(Vec<TrackContent>, u8), ImportError> {
+) -> Result<(Vec<TrackContent>, u8), Refused> {
     let song = area.block(AREA_TRACKS)?;
     let tables = area.slice(ARTICULATION..ARTICULATION.saturating_add(24))?;
     let slot = usize::from(
         track
             .checked_sub(FIRST_AREA_TRACK)
-            .ok_or(ImportError::Arrangement)?,
+            .ok_or_else(arrangement_fault)?,
     );
     let directory = song.slice(AREA_TRACKS..AREA_DIRECTORY_END)?;
-    let arrangement = directory.word(AREA_TRACKS.saturating_add(slot.saturating_mul(2)))?;
+    let arrangement = directory.offset(AREA_TRACKS.saturating_add(slot.saturating_mul(2)))?;
     let mut reader = Reader {
         region: song.slice(AREA_DIRECTORY_END..song.end())?,
         at: arrangement,
@@ -56,14 +56,14 @@ pub(super) fn decode(
     if [repeat, high, end_lo, end_hi] != [0xff, 0, 0, 0]
         || word(target_lo, target_hi) != arrangement
     {
-        return Err(ImportError::Arrangement);
+        return Err(arrangement_fault());
     }
     let table = word(table_lo, table_hi);
     if table < reader.at {
-        return Err(ImportError::Arrangement);
+        return Err(arrangement_fault());
     }
     let [a_lo, a_hi, b_lo, b_hi, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] = song.get(table)? else {
-        return Err(ImportError::Arrangement);
+        return Err(arrangement_fault());
     };
     let event_start = table.saturating_add(16);
     let mut decoder = Tracks {
@@ -76,7 +76,7 @@ pub(super) fn decode(
         .into_iter()
         .map(|root| decoder.track(root, resources))
         .collect::<Result<_, _>>()?;
-    Ok((tracks, decoder.echo_delay.ok_or(ImportError::Music)?))
+    Ok((tracks, decoder.echo_delay.ok_or_else(track_fault)?))
 }
 
 struct Tracks<'rom> {
@@ -91,7 +91,7 @@ impl Tracks<'_> {
         &mut self,
         root: usize,
         resources: &mut Resources<'_, '_>,
-    ) -> Result<TrackContent, ImportError> {
+    ) -> Result<TrackContent, Refused> {
         let mut targets = Vec::new();
         let first = self.phrase(root, Some(&mut targets), resources)?;
         let mut phrases = vec![first];
@@ -106,7 +106,7 @@ impl Tracks<'_> {
         start: usize,
         mut targets: Option<&mut Vec<usize>>,
         resources: &mut Resources<'_, '_>,
-    ) -> Result<Vec<MusicEvent>, ImportError> {
+    ) -> Result<Vec<MusicEvent>, Refused> {
         let mut reader = Reader {
             region: self.song,
             at: start,
@@ -119,15 +119,15 @@ impl Tracks<'_> {
                 0 => MusicEvent::Complete,
                 1..=0x7f => self.timing(opcode, &mut reader)?,
                 0x80..=0xc7 => {
-                    MusicEvent::Tone(MusicalPitch::new(opcode & 0x7f).ok_or(ImportError::Music)?)
+                    MusicEvent::Tone(MusicalPitch::new(opcode & 0x7f).ok_or_else(track_fault)?)
                 }
                 0xc8 => MusicEvent::Sustain,
                 0xef => {
                     let [lo, hi, count] = reader.take()?;
                     let target = usize::from(u16::from_le_bytes([lo, hi]));
-                    let calls = targets.as_deref_mut().ok_or(ImportError::Music)?;
+                    let calls = targets.as_deref_mut().ok_or_else(track_fault)?;
                     if !timed || target == start {
-                        return Err(ImportError::Music);
+                        return Err(track_fault());
                     }
                     let phrase = calls
                         .iter()
@@ -138,14 +138,14 @@ impl Tracks<'_> {
                         });
                     MusicEvent::Repeat {
                         phrase: phrase.saturating_add(1),
-                        count: NonZeroU8::new(count).ok_or(ImportError::Music)?,
+                        count: NonZeroU8::new(count).ok_or_else(track_fault)?,
                     }
                 }
                 _ => self.control(opcode, &mut reader, resources)?,
             };
             let sounding = matches!(event, MusicEvent::Tone(_) | MusicEvent::Sustain);
             if matches!(events.last(), Some(MusicEvent::Timing { .. })) && !sounding {
-                return Err(ImportError::Music);
+                return Err(track_fault());
             }
             timed |= sounding;
             let complete = event == MusicEvent::Complete;
@@ -160,13 +160,13 @@ impl Tracks<'_> {
                 .iter()
                 .any(|old| start < old.end && old.start < reader.at)
         {
-            return Err(ImportError::Music);
+            return Err(track_fault());
         }
         self.used.push(start..reader.at);
         Ok(events)
     }
 
-    fn timing(&self, opcode: u8, reader: &mut Reader<'_>) -> Result<MusicEvent, ImportError> {
+    fn timing(&self, opcode: u8, reader: &mut Reader<'_>) -> Result<MusicEvent, Refused> {
         let [next] = reader.region.get(reader.at)?;
         let articulation = if next < 0x80 {
             reader.take::<1>()?;
@@ -183,7 +183,7 @@ impl Tracks<'_> {
             None
         };
         Ok(MusicEvent::Timing {
-            duration: MusicTurns(NonZeroU8::new(opcode).ok_or(ImportError::Music)?),
+            duration: MusicTurns(NonZeroU8::new(opcode).ok_or_else(track_fault)?),
             articulation,
         })
     }
@@ -193,12 +193,12 @@ impl Tracks<'_> {
         opcode: u8,
         reader: &mut Reader<'_>,
         resources: &mut Resources<'_, '_>,
-    ) -> Result<MusicEvent, ImportError> {
+    ) -> Result<MusicEvent, Refused> {
         let event = match opcode {
             0xe0 => {
                 let [instrument] = reader.take()?;
                 if instrument == 0 {
-                    return Err(ImportError::Music);
+                    return Err(track_fault());
                 }
                 MusicEvent::Timbre(resources.instrument(instrument)?)
             }
@@ -213,7 +213,7 @@ impl Tracks<'_> {
             0xee => {
                 let [turns, target] = reader.take()?;
                 MusicEvent::Ramp {
-                    turns: NonZeroU8::new(turns).ok_or(ImportError::Music)?,
+                    turns: NonZeroU8::new(turns).ok_or_else(track_fault)?,
                     target,
                 }
             }
@@ -221,7 +221,7 @@ impl Tracks<'_> {
             0xf5 => {
                 let [members, left, right] = reader.take()?;
                 if (left | right) & 0x80 != 0 {
-                    return Err(ImportError::Music);
+                    return Err(track_fault());
                 }
                 let voices = VOICES
                     .into_iter()
@@ -241,7 +241,7 @@ impl Tracks<'_> {
                     || filter != 0
                     || *self.echo_delay.get_or_insert(delay) != delay
                 {
-                    return Err(ImportError::Music);
+                    return Err(track_fault());
                 }
                 MusicEvent::EchoSpace {
                     delay,
@@ -253,7 +253,7 @@ impl Tracks<'_> {
                 let [percussion] = reader.take()?;
                 MusicEvent::Percussion(u16::from(percussion))
             }
-            _ => return Err(ImportError::Music),
+            _ => return Err(track_fault()),
         };
         Ok(event)
     }
@@ -261,3 +261,11 @@ impl Tracks<'_> {
 
 #[cfg(test)]
 mod tests;
+
+fn arrangement_fault() -> Refused {
+    Refused::new("Ceres music arrangement", Why::Layout)
+}
+
+fn track_fault() -> Refused {
+    Refused::new("Ceres music track", Why::Unknown)
+}

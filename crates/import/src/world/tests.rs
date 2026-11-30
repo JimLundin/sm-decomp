@@ -59,7 +59,7 @@ fn an_unregistered_room_is_refused() {
     let unregistered = RoomId(10);
     assert_eq!(
         import(Lorom::new(&[]), &[unregistered]),
-        Err(WorldError::Unregistered(unregistered))
+        Err(room_refusal(unregistered, "registry", Why::Unknown))
     );
 }
 
@@ -74,7 +74,7 @@ fn arrival_names_each_way_and_keeps_screen_coordinates_and_fractional_speed() {
     ] {
         for cap in [0, 4] {
             let header = [0, 0, 0, direction | cap, 0, 0, 7, 13, 0x45, 0x23];
-            let found = arrival(Lorom::new(&header), at).unwrap();
+            let found = arrival(Reader::new(Lorom::new(&header), "test arrival"), at).unwrap();
             assert_eq!(found.way, way);
             assert_eq!(found.view.x.pixels().0, 7 * 256);
             assert_eq!(found.view.y.pixels().0, 13 * 256);
@@ -94,7 +94,7 @@ fn arrival_distinguishes_zero_speed_from_the_passages_default() {
     ] {
         let [low, high] = speed.to_le_bytes();
         let header = [0, 0, 0, 3, 0, 0, 0xff, 0, low, high];
-        let found = arrival(Lorom::new(&header), at).unwrap();
+        let found = arrival(Reader::new(Lorom::new(&header), "test arrival"), at).unwrap();
         assert_eq!(found.speed.map(|speed| speed.0), expected);
         assert_eq!(found.view.x.pixels().0, 0xff00);
         assert_eq!(found.view.y.pixels().0, 0);
@@ -106,8 +106,11 @@ fn a_partial_arrival_record_is_refused() {
     let at = RomAddress::new(0x80, 0x8000);
     for length in 0..10 {
         assert_eq!(
-            arrival(Lorom::new(&[0; 10][..length]), at),
-            Err(AddressError::PastEnd(at))
+            arrival(
+                Reader::new(Lorom::new(&[0; 10][..length]), "test arrival"),
+                at
+            ),
+            Err(Refused::new("test arrival", Why::Outside))
         );
     }
 }
@@ -192,10 +195,7 @@ fn a_door_to_an_unregistered_room_is_refused() {
     };
     assert!(matches!(
         import(cartridge.lorom(), &[GREEN_HILL_ZONE]),
-        Err(WorldError::UnregisteredDestination {
-            room: GREEN_HILL_ZONE,
-            ..
-        })
+        Err(error) if error.why == Why::Unknown && error.record.starts_with(&format!("room {} door ", GREEN_HILL_ZONE.0)) && error.record.ends_with(" destination")
     ));
 }
 
@@ -218,11 +218,11 @@ fn a_condition_names_progress_terms_and_refuses_what_has_no_id() {
     );
     assert_eq!(
         condition(room, room::Condition::BossDead(BossBits(8))),
-        Err(WorldError::UnknownBoss(room))
+        Err(room_refusal(room, "boss condition", Why::Unknown))
     );
     assert_eq!(
         condition(room, room::Condition::Door(RomAddress::new(0x83, 0x8000))),
-        Err(WorldError::UnregisteredDoorway(room))
+        Err(room_refusal(room, "doorway condition", Why::Unknown))
     );
     let through = RomAddress::new(DOOR_BANK, DOORWAYS[0].1);
     assert_eq!(
@@ -297,9 +297,13 @@ fn each_room_holds_what_the_decoder_reads() {
     }
     assert_eq!(
         import(cartridge.lorom(), &[MORPH_BALL_ROOM, MORPH_BALL_ROOM]),
-        Err(WorldError::Inconsistent(Inconsistent::RepeatedRoom(
-            MORPH_BALL_ROOM
-        )))
+        Err(Refused::new(
+            &format!(
+                "world {:?}",
+                world::Inconsistent::RepeatedRoom(MORPH_BALL_ROOM)
+            ),
+            Why::Layout
+        ))
     );
 }
 
@@ -371,15 +375,15 @@ fn a_version_short_of_blocks_or_scroll_areas_or_with_unknown_setup_code_is_refus
         import(|state| {
             state.layers.layer1.pop();
         }),
-        Err(WorldError::LevelSize(id))
+        Err(room_refusal(id, "level size", Why::Layout))
     );
     assert_eq!(
         import(|state| state.scroll_areas.clear()),
-        Err(WorldError::ScrollSize(id))
+        Err(room_refusal(id, "scroll size", Why::Layout))
     );
     assert_eq!(
         import(|state| state.setup_code = RomAddress::new(ROOM_BANK, 0x8000)),
-        Err(WorldError::UnknownSetup(id))
+        Err(room_refusal(id, "setup", Why::Unknown))
     );
 }
 
@@ -400,7 +404,7 @@ fn each_doorway_names_the_rule_its_door_code_runs() {
     }
     let header = RomAddress::new(DOOR_BANK, DOORWAYS[0].1);
     assert_eq!(
-        door_rule(cartridge.lorom(), header),
-        Some(DoorRule::Nothing)
+        door_rule(Reader::new(cartridge.lorom(), "test door rule"), header),
+        Ok(DoorRule::Nothing)
     );
 }

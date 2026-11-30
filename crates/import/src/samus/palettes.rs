@@ -5,11 +5,9 @@
 //! first, then ice, spazer and plasma; no combination with both the spazer and the plasma
 //! beam has an entry.
 
-use crate::rom::{AddressError, Lorom, RomAddress};
+use crate::reader::{Reader, Refused};
+use crate::rom::{Lorom, RomAddress};
 use data::assets::samus::palettes::{Beam, BeamPalette, SamusPalettes, Set, Suits};
-
-use crate::ColourError;
-use crate::art::palette;
 
 /// Her suits' palettes.
 const POWER: RomAddress = RomAddress::new(0x9b, 0x9400);
@@ -30,32 +28,31 @@ const COMBINATIONS: u8 = 12;
 ///
 /// # Errors
 ///
-/// [`ColourError`] for an incomplete palette or a word wider than 15 bits.
-pub fn import(rom: Lorom<'_>) -> Result<SamusPalettes, ColourError> {
+/// [`Refused`] when a palette or the pointer table is outside the image.
+pub fn import(rom: Lorom<'_>) -> Result<SamusPalettes, Refused> {
+    let read = Reader::new(rom, "Samus beam palettes");
     let beams = (0..COMBINATIONS)
         .map(|bits| {
-            let entry = BEAM_POINTERS
-                .advance(usize::from(bits) * 2)
-                .ok_or(AddressError::PastEnd(BEAM_POINTERS))?;
-            let pointer: &[u8; 2] = rom
-                .read(entry, 2)?
-                .try_into()
-                .map_err(|_| AddressError::PastEnd(entry))?;
-            let at = RomAddress::new(BEAM_POINTERS.bank, u16::from_le_bytes(*pointer));
+            let name = format!("Samus beam palette {bits}");
+            let read = read.record(&name);
+            let entry = read.advance(BEAM_POINTERS, usize::from(bits) * 2)?;
+            let at = RomAddress::new(BEAM_POINTERS.bank, read.word(entry)?);
             Ok(BeamPalette {
                 beams: beams(bits),
-                palette: palette(rom, at)?,
+                palette: read.palette(at)?,
             })
         })
-        .collect::<Result<_, ColourError>>()?;
+        .collect::<Result<_, Refused>>()?;
     Ok(SamusPalettes {
         suits: Suits {
-            power: palette(rom, POWER)?,
-            varia: palette(rom, VARIA)?,
-            gravity: palette(rom, GRAVITY)?,
+            power: read.record("Samus power suit palette").palette(POWER)?,
+            varia: read.record("Samus varia suit palette").palette(VARIA)?,
+            gravity: read.record("Samus gravity suit palette").palette(GRAVITY)?,
         },
-        hurt: palette(rom, HURT)?,
-        cinematic_grey: palette(rom, CINEMATIC_GREY)?,
+        hurt: read.record("Samus hurt palette").palette(HURT)?,
+        cinematic_grey: read
+            .record("Samus cinematic grey palette")
+            .palette(CINEMATIC_GREY)?,
         beams,
     })
 }

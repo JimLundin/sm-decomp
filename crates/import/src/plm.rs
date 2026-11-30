@@ -7,7 +7,8 @@
 //! The scroll PLM's room argument points at its scroll changes: byte pairs,
 //! a screen and its new scroll area, ended by a byte with bit 7 set.
 
-use crate::rom::{AddressError, Lorom, RomAddress};
+use crate::reader::{Reader, Refused, Why};
+use crate::rom::{Lorom, RomAddress};
 use data::level::ScrollArea;
 use data::plm::{
     DOWN_EXTENSION, Extension, ItemPlm, LEFT_EXTENSION, MORPH_BALL, PlmEntry, PlmKind,
@@ -37,52 +38,29 @@ impl ScrollLists {
     }
 }
 
-/// Why a population doesn't decode.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PlmError {
-    /// A read outside the image.
-    Address(AddressError),
-    /// The list runs past its bank's end.
-    BankEnd(RomAddress),
-    /// More scroll change lists than a [`ScrollChangesId`] counts.
-    TooManyLists,
-}
-
-impl From<AddressError> for PlmError {
-    fn from(error: AddressError) -> Self {
-        Self::Address(error)
-    }
-}
-
-/// `N` bytes at `at`, and the address after them.
-fn take<const N: usize>(rom: Lorom<'_>, at: RomAddress) -> Result<([u8; N], RomAddress), PlmError> {
-    let bytes = rom.read(at, N)?;
-    let array = <[u8; N]>::try_from(bytes).map_err(|_| PlmError::BankEnd(at))?;
-    let next = at.advance(N).ok_or(PlmError::BankEnd(at))?;
-    Ok((array, next))
-}
-
 /// The scroll change list at `at`: each screen and the area it takes, to its end. The original
 /// writes whatever byte a change holds, so one that is no area stays [`ScrollArea::Unknown`].
 ///
 /// # Errors
 ///
-/// [`PlmError`] if the list is outside the image.
+/// [`Refused`] if the list is outside the image.
 // The list's reader is `$84:8B68`.
-pub fn scroll_changes(rom: Lorom<'_>, at: RomAddress) -> Result<Vec<ScrollChange>, PlmError> {
+pub fn scroll_changes(rom: Lorom<'_>, at: RomAddress) -> Result<Vec<ScrollChange>, Refused> {
+    let read = Reader::new(rom, "scroll changes");
     let mut changes = Vec::new();
     let mut cursor = at;
     loop {
-        let ([screen], after_screen) = take::<1>(rom, cursor)?;
+        let screen = read.byte(cursor)?;
+        let after_screen = read.advance(cursor, 1)?;
         if screen & END_OF_CHANGES != 0 {
             return Ok(changes);
         }
-        let ([value], next) = take::<1>(rom, after_screen)?;
+        let value = read.byte(after_screen)?;
         changes.push(ScrollChange {
             screen,
             area: ScrollArea::from(value),
         });
-        cursor = next;
+        cursor = read.advance(after_screen, 1)?;
     }
 }
 
@@ -90,21 +68,20 @@ pub fn scroll_changes(rom: Lorom<'_>, at: RomAddress) -> Result<Vec<ScrollChange
 ///
 /// # Errors
 ///
-/// [`PlmError`] if the population or one of its scroll change lists is outside the image.
-pub fn population(
-    rom: Lorom<'_>,
-    at: RomAddress,
-) -> Result<(PlmPopulation, ScrollLists), PlmError> {
+/// [`Refused`] if the population or one of its scroll change lists is outside the image.
+pub fn population(rom: Lorom<'_>, at: RomAddress) -> Result<(PlmPopulation, ScrollLists), Refused> {
+    let read = Reader::new(rom, "PLM population");
     let mut decoded = PlmPopulation::default();
     let mut lists = ScrollLists::default();
     let mut cursor = at;
     loop {
-        let ([id_low, id_high], after_id) = take::<2>(rom, cursor)?;
-        let id = u16::from_le_bytes([id_low, id_high]);
+        let id = read.word(cursor)?;
+        let after_id = read.advance(cursor, 2)?;
         if id == 0 {
             return Ok((decoded, lists));
         }
-        let ([x, y, argument_low, argument_high], next) = take::<4>(rom, after_id)?;
+        let [x, y, argument_low, argument_high] = read.array(after_id)?;
+        let next = read.advance(after_id, 4)?;
         let argument = u16::from_le_bytes([argument_low, argument_high]);
         let kind = match id {
             SCROLL => {
@@ -112,7 +89,8 @@ pub fn population(
                 if let Some(known) = lists.id(list) {
                     PlmKind::Scroll(known)
                 } else {
-                    let index = u16::try_from(lists.0.len()).map_err(|_| PlmError::TooManyLists)?;
+                    let index =
+                        u16::try_from(lists.0.len()).map_err(|_| read.refused(Why::Range))?;
                     decoded.scroll_changes.push(scroll_changes(rom, list)?);
                     lists.0.push(list);
                     PlmKind::Scroll(ScrollChangesId(index))

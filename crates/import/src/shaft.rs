@@ -2,7 +2,8 @@
 
 pub mod vent;
 
-use crate::rom::{AddressError, Lorom, RomAddress};
+use crate::reader::{Reader, Refused};
+use crate::rom::{Lorom, RomAddress};
 use data::assets::shaft::{OVERLAY_BYTES, ROTATION_SAMPLES, RotationSample, Shaft};
 use data::spritemap::Spritemap;
 
@@ -18,21 +19,18 @@ const ROTATION: RomAddress = RomAddress::new(0x89, 0xad5f);
 /// Read the overlay strip, both platform looks and the signed rotation samples.
 ///
 /// # Errors
-/// An incomplete asset returns an address error.
-pub fn import(rom: Lorom<'_>) -> Result<Shaft, AddressError> {
-    let overlay = rom
-        .read(OVERLAY, OVERLAY_BYTES)?
-        .try_into()
-        .map_err(|_| AddressError::PastEnd(OVERLAY))?;
-    let platform = *rom
-        .read(PLATFORM, 8)?
-        .as_chunks::<4>()
-        .0
-        .first_chunk::<2>()
-        .ok_or(AddressError::PastEnd(PLATFORM))?;
+/// An incomplete asset is refused.
+pub fn import(rom: Lorom<'_>) -> Result<Shaft, Refused> {
+    let read = Reader::new(rom, "shaft overlay strip");
+    let overlay = read.array::<OVERLAY_BYTES>(OVERLAY)?;
+    let bytes: [u8; 8] = read.record("shaft platform looks").array(PLATFORM)?;
+    let (platform, _) = bytes.as_chunks::<4>();
 
     let mut rotation = [RotationSample::default(); ROTATION_SAMPLES];
-    let (samples, _) = rom.read(ROTATION, ROTATION_SAMPLES * 6)?.as_chunks::<6>();
+    let (samples, _) = read
+        .record("shaft rotation track")
+        .bytes(ROTATION, ROTATION_SAMPLES * 6)?
+        .as_chunks::<6>();
     for (
         sample,
         &[
@@ -55,12 +53,10 @@ pub fn import(rom: Lorom<'_>) -> Result<Shaft, AddressError> {
     Ok(Shaft {
         overlay,
         figure: overlay_figure(rom)?,
-        overlay_radius: u16::from_le_bytes(
-            rom.read(OVERLAY_RADIUS, 2)?
-                .try_into()
-                .map_err(|_| AddressError::PastEnd(OVERLAY_RADIUS))?,
-        ),
-        platform,
+        overlay_radius: read.record("shaft overlay radius").word(OVERLAY_RADIUS)?,
+        platform: platform
+            .try_into()
+            .map_err(|_| read.refused(crate::reader::Why::Layout))?,
         rotation,
     })
 }
@@ -68,9 +64,9 @@ pub fn import(rom: Lorom<'_>) -> Result<Shaft, AddressError> {
 /// Read the stationary figure shown during the overlay's rumble.
 ///
 /// # Errors
-/// An incomplete spritemap returns an address error.
-pub fn overlay_figure(rom: Lorom<'_>) -> Result<Spritemap, AddressError> {
-    crate::spritemap::load(rom, FIGURE)
+/// An incomplete spritemap is refused.
+pub fn overlay_figure(rom: Lorom<'_>) -> Result<Spritemap, Refused> {
+    Reader::new(rom, "shaft overlay figure").spritemap(FIGURE)
 }
 
 #[cfg(test)]

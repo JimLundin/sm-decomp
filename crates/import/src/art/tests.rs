@@ -1,9 +1,37 @@
-use super::*;
+use super::Depth;
+use crate::reader::{Place, Reader, Refused, Why};
+use crate::rom::Lorom;
+use data::assets::art::ROW_COLOURS;
+
+const START: Place = Place::new(0, 0x8000);
 
 #[test]
 fn a_model_palette_refuses_a_colour_word_wider_than_15_bits() {
-    let at = RomAddress::new(0, 0x8000);
     let mut bytes = [0; ROW_COLOURS * 2];
     bytes[1] = 0x80;
-    assert_eq!(palette(Lorom::new(&bytes), at), Err(ColourError::Bits(at)));
+    let read = Reader::new(Lorom::new(&bytes), "test palette");
+    assert_eq!(
+        read.palette(START),
+        Err(Refused::new("test palette", Why::Range))
+    );
+}
+
+#[test]
+fn sheets_read_two_plane_tiles_and_mode_7_pixels_in_picture_order() {
+    let mut planar = [0; 16];
+    planar[0] = 0x80;
+    planar[1] = 0x40;
+    let read = Reader::new(Lorom::new(&planar), "test planar tile");
+    let picture = read.sheet(START, Depth::Two, 1).unwrap();
+    assert_eq!(picture.0[0].0[0], [1, 2, 0, 0, 0, 0, 0, 0]);
+    assert_eq!(
+        read.sheet(START, Depth::Four, 1),
+        Err(read.refused(Why::Outside))
+    );
+
+    let chunky: [u8; 64] = std::array::from_fn(|index| u8::try_from(index).unwrap());
+    let read = Reader::new(Lorom::new(&chunky), "test Mode 7 tile");
+    let picture = read.sheet(START, Depth::Eight, 1).unwrap();
+    assert_eq!(picture.0[0].0[0], [0, 1, 2, 3, 4, 5, 6, 7]);
+    assert_eq!(picture.0[0].0[7], [56, 57, 58, 59, 60, 61, 62, 63]);
 }

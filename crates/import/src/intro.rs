@@ -6,37 +6,12 @@
 //! read. Apart from the scene, `list_places` gives where each step's list stands in the original
 //! once the step has begun, which only the verifier reads.
 
-use crate::rom::{AddressError, Lorom, RomAddress};
+use crate::reader::{Place, Reader, Refused, Why};
+use crate::rom::Lorom;
 use data::assets::intro::{
-    BACKED_CELLS, Colour, Cue, DissolveSets, GridSize, Palette, Picture, Scene, Shows, Step,
-    StepAt, TextPlace,
+    BACKED_CELLS, Cue, DissolveSets, GridSize, Palette, Picture, Scene, Shows, Step, StepAt,
+    TextPlace,
 };
-
-/// Why the intro's scene cannot be imported. Errors carry no content bytes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ImportError {
-    /// A list, a drawing or a colour is outside the image.
-    Address(AddressError),
-    /// A list holds an instruction the intro doesn't use.
-    Instruction(RomAddress),
-    /// A step draws something the intro doesn't show.
-    Drawing(RomAddress),
-    /// A list goes to a step it hasn't reached, or repeats without a count set ahead of it.
-    Loop(RomAddress),
-    /// A list runs on past any script's length.
-    Unended,
-    /// A colour has its sixteenth bit set.
-    Colour,
-    /// A room's loaded cells aren't whole rows of its grid, have more rows than its height, or
-    /// more cells than the backed cells.
-    RoomShape,
-}
-
-impl From<AddressError> for ImportError {
-    fn from(error: AddressError) -> Self {
-        Self::Address(error)
-    }
-}
 
 /// The banks of the sprite objects (the baby, the caret) and of the text objects (the pages,
 /// the eyes), each holding its objects' lists and drawings.
@@ -62,7 +37,7 @@ const CARET_BLINKING: u16 = 0xcc03;
 /// The scene's colours at their full, and the caret's, with the index of its first.
 const FULL_COLOURS: u16 = 0xe3e9;
 const CARET_COLOURS: u16 = 0xe5a9;
-const CARET_COLOUR_COUNT: u8 = 7;
+const CARET_COLOUR_COUNT: usize = 7;
 const FIRST_CARET_COLOUR: u8 = 0xe0;
 /// The caret's home, px.
 const CARET_HOME: [u16; 2] = [8, 0x18];
@@ -169,23 +144,35 @@ pub struct Places {
 
 /// The scene's scripts in import order: pages 1, 2, 5 and 6, blinking and staring eyes,
 /// the baby, and the steady and blinking caret.
-fn lists(rom: Lorom<'_>) -> Result<[(Vec<Step>, ListPlaces); 12], ImportError> {
-    let header = |bank, object| -> Result<RomAddress, ImportError> {
-        Ok(at(bank, word(rom, at(SPRITES, object), LIST_AT)?))
+fn lists(rom: Lorom<'_>) -> Result<[(Vec<Step>, ListPlaces); 12], Refused> {
+    let read = Reader::new(rom, "intro");
+    let object = |name, bank, object, list| {
+        let read = read.record(name);
+        let header = read.advance(Place::new(SPRITES, object), LIST_AT)?;
+        let start = Place::new(bank, read.word(header)?);
+        script(read, start, list)
     };
     Ok([
-        script(rom, header(TEXT, PAGE_ONE)?, List::Text)?,
-        script(rom, header(TEXT, PAGE_TWO)?, List::Text)?,
-        script(rom, header(TEXT, PAGE_THREE)?, List::Text)?,
-        script(rom, header(TEXT, PAGE_FOUR)?, List::Text)?,
-        script(rom, header(TEXT, PAGE_FIVE)?, List::Text)?,
-        script(rom, header(TEXT, PAGE_SIX)?, List::Text)?,
-        script(rom, header(TEXT, EYES)?, List::Text)?,
-        script(rom, at(TEXT, EYES_STARING), List::Text)?,
-        script(rom, header(SPRITES, BABY)?, List::Sprite)?,
-        script(rom, header(SPRITES, DELIVERY)?, List::Sprite)?,
-        script(rom, header(SPRITES, CARET)?, List::Sprite)?,
-        script(rom, at(SPRITES, CARET_BLINKING), List::Sprite)?,
+        object("intro page one", TEXT, PAGE_ONE, List::Text)?,
+        object("intro page two", TEXT, PAGE_TWO, List::Text)?,
+        object("intro page three", TEXT, PAGE_THREE, List::Text)?,
+        object("intro page four", TEXT, PAGE_FOUR, List::Text)?,
+        object("intro page five", TEXT, PAGE_FIVE, List::Text)?,
+        object("intro page six", TEXT, PAGE_SIX, List::Text)?,
+        object("intro eyes blinking", TEXT, EYES, List::Text)?,
+        script(
+            read.record("intro eyes staring"),
+            Place::new(TEXT, EYES_STARING),
+            List::Text,
+        )?,
+        object("intro baby", SPRITES, BABY, List::Sprite)?,
+        object("intro delivery", SPRITES, DELIVERY, List::Sprite)?,
+        object("intro caret steady", SPRITES, CARET, List::Sprite)?,
+        script(
+            read.record("intro caret blinking"),
+            Place::new(SPRITES, CARET_BLINKING),
+            List::Sprite,
+        )?,
     ])
 }
 
@@ -194,7 +181,7 @@ fn lists(rom: Lorom<'_>) -> Result<[(Vec<Step>, ListPlaces); 12], ImportError> {
 ///
 /// # Errors
 /// As [`import`]'s, for the lists.
-pub fn list_places(rom: Lorom<'_>) -> Result<Places, ImportError> {
+pub fn list_places(rom: Lorom<'_>) -> Result<Places, Refused> {
     let [
         page_one,
         page_two,
@@ -225,7 +212,7 @@ pub fn list_places(rom: Lorom<'_>) -> Result<Places, ImportError> {
 /// # Errors
 /// A list, drawing or colour outside the image, an instruction or a drawing the intro doesn't
 /// use, a list that loops forward or runs on, and a colour over 15 bits.
-pub fn import(rom: Lorom<'_>) -> Result<Scene, ImportError> {
+pub fn import(rom: Lorom<'_>) -> Result<Scene, Refused> {
     let [
         page_one,
         page_two,
@@ -240,17 +227,14 @@ pub fn import(rom: Lorom<'_>) -> Result<Scene, ImportError> {
         caret_steady,
         caret_blinking,
     ] = lists(rom)?.map(|(steps, _)| steps);
-    let mut full = Palette([Colour::BLACK; 256]);
-    for (colour, index) in full.0.iter_mut().zip(0_usize..) {
-        *colour = colour_at(rom, FULL_COLOURS, index)?;
-    }
-    let mut caret_colours = Vec::new();
-    for n in 0..CARET_COLOUR_COUNT {
-        caret_colours.push((
-            FIRST_CARET_COLOUR.wrapping_add(n),
-            colour_at(rom, CARET_COLOURS, usize::from(n))?,
-        ));
-    }
+    let read = Reader::new(rom, "intro full palette");
+    let full = Palette(read.colours(Place::new(TEXT, FULL_COLOURS))?);
+    let caret_colours = (FIRST_CARET_COLOUR..)
+        .zip(
+            read.record("intro caret colours")
+                .colours::<CARET_COLOUR_COUNT>(Place::new(TEXT, CARET_COLOURS))?,
+        )
+        .collect();
     let indices = |ranges: &[core::ops::Range<u8>]| -> Vec<u8> {
         ranges.iter().flat_map(Clone::clone).collect()
     };
@@ -300,20 +284,21 @@ pub fn import(rom: Lorom<'_>) -> Result<Scene, ImportError> {
 /// # Errors
 /// The room words must be present in the cartridge, and each load must have the shape
 /// `room` checks.
-pub fn room_cells(rom: Lorom<'_>) -> Result<data::assets::intro::RoomCells, ImportError> {
-    let load = |offset, columns: u16, rows: u16, loaded_rows: u16| {
+pub fn room_cells(rom: Lorom<'_>) -> Result<data::assets::intro::RoomCells, Refused> {
+    let load = |record, offset, columns: u16, rows: u16, loaded_rows: u16| {
+        let read = Reader::new(rom, record);
         let count = usize::from(columns).saturating_mul(usize::from(loaded_rows));
         let cells = (0..count)
             .map(|index| {
-                word(rom, at(TEXT, offset), index.saturating_mul(2))
+                read.word(read.advance(Place::new(TEXT, offset), index.saturating_mul(2))?)
                     .map(|word| data::level::Block::new(word, 0))
             })
             .collect::<Result<Vec<_>, _>>()?;
-        room(GridSize { columns, rows }, cells)
+        room(record, GridSize { columns, rows }, cells)
     };
     Ok(data::assets::intro::RoomCells {
-        fight: load(0xbec3, 16, 16, 14)?,
-        discovery: load(0xc083, 32, 16, 12)?,
+        fight: load("intro fight room", 0xbec3, 16, 16, 14)?,
+        discovery: load("intro discovery room", 0xc083, 32, 16, 12)?,
     })
 }
 
@@ -322,14 +307,15 @@ pub fn room_cells(rom: Lorom<'_>) -> Result<data::assets::intro::RoomCells, Impo
 /// They must be whole rows of the grid's width, no more rows than its height and no more cells
 /// than the backed cells.
 fn room(
+    record: &str,
     size: GridSize,
     cells: Vec<data::level::Block>,
-) -> Result<data::assets::intro::IntroRoom, ImportError> {
+) -> Result<data::assets::intro::IntroRoom, Refused> {
     let columns = usize::from(size.columns);
     let whole_rows = columns != 0 && cells.len().is_multiple_of(columns);
     let within_grid = cells.len() <= columns.saturating_mul(usize::from(size.rows));
     if !whole_rows || !within_grid || cells.len() > BACKED_CELLS {
-        return Err(ImportError::RoomShape);
+        return Err(Refused::new(record, Why::Layout));
     }
     Ok(data::assets::intro::IntroRoom { size, cells })
 }
@@ -344,35 +330,31 @@ enum List {
 
 /// A list's steps from `start` to its end or its last go to, and where it stands after each
 /// step that shows.
-fn script(
-    rom: Lorom<'_>,
-    start: RomAddress,
-    list: List,
-) -> Result<(Vec<Step>, ListPlaces), ImportError> {
+fn script(read: Reader<'_>, start: Place, list: List) -> Result<(Vec<Step>, ListPlaces), Refused> {
     let mut steps = Vec::new();
     let mut addresses = Vec::new();
     let mut after = Vec::new();
     let mut count: Option<(u16, u16)> = None;
     let mut here = start;
-    let index_of = |addresses: &[u16], target: u16| -> Result<usize, ImportError> {
+    let index_of = |addresses: &[u16], target: u16| -> Result<usize, Refused> {
         addresses
             .iter()
             .position(|&address| address == target)
-            .ok_or_else(|| ImportError::Loop(at(start.bank, target)))
+            .ok_or_else(|| read.refused(Why::Layout))
     };
     while steps.len() < MAX_STEPS {
-        let first = word(rom, here, 0)?;
+        let first = read.word(here)?;
         let (step, length) = if first & INSTRUCTION == 0 {
             let length = match list {
                 List::Text => 6,
                 List::Sprite => 4,
             };
             let shows = match list {
-                List::Text => text_drawing(rom, here)?,
-                List::Sprite => sprite_picture(rom, here)?,
+                List::Text => text_drawing(read, here)?,
+                List::Sprite => sprite_picture(read, here)?,
             };
             let step = Step::Show { shows, hold: first };
-            after.push((offset_after(here, length)?, steps.len()));
+            after.push((read.advance(here, length)?.offset, steps.len()));
             (Some(step), length)
         } else {
             match (list, first) {
@@ -391,26 +373,26 @@ fn script(
                 (List::Text, FINISH) => (Some(Step::Cue(Cue::Finish)), 2),
                 (List::Text, DELETE) => (Some(Step::End), 2),
                 (List::Text, TEXT_GO_TO) | (List::Sprite, SPRITE_GO_TO) => {
-                    let to = index_of(&addresses, word(rom, here, 2)?)?;
+                    let to = index_of(&addresses, read.word(read.advance(here, 2)?)?)?;
                     (Some(Step::Back(to)), 4)
                 }
                 (List::Sprite, SET_COUNT) => {
-                    count = Some((here.offset, word(rom, here, 2)?));
+                    count = Some((here.offset, read.word(read.advance(here, 2)?)?));
                     (None, 4)
                 }
                 (List::Sprite, COUNT_DOWN_AND_GO_TO) => {
-                    let target = word(rom, here, 2)?;
+                    let target = read.word(read.advance(here, 2)?)?;
                     // The count must be set ahead of the stretch it counts, once.
                     let times = match count {
                         Some((set_at, times)) if set_at < target => times,
-                        _ => return Err(ImportError::Loop(here)),
+                        _ => return Err(read.refused(Why::Layout)),
                     };
                     let from = index_of(&addresses, target)?;
                     (Some(Step::Repeat { from, times }), 4)
                 }
                 (List::Sprite, START_PAGE_FOUR) => (Some(Step::Cue(Cue::PageFour)), 2),
                 (List::Sprite, START_PAGE_FIVE) => (Some(Step::Cue(Cue::PageFive)), 2),
-                _ => return Err(ImportError::Instruction(here)),
+                _ => return Err(read.refused(Why::Unknown)),
             }
         };
         let ends = matches!(step, Some(Step::End | Step::Back(_)));
@@ -425,19 +407,20 @@ fn script(
             };
             return Ok((steps, places));
         }
-        here = on(here, length)?;
+        here = read.advance(here, length)?;
     }
-    Err(ImportError::Unended)
+    Err(read.refused(Why::Layout))
 }
 
 /// What a text step at `step` shows: nothing, a letter at the step's place, or the eyes.
-fn text_drawing(rom: Lorom<'_>, step: RomAddress) -> Result<Shows, ImportError> {
-    let [column, row] = word(rom, step, 2)?.to_le_bytes();
-    let drawing = at(TEXT, word(rom, step, 4)?);
-    match word(rom, drawing, 0)? {
+fn text_drawing(read: Reader<'_>, step: Place) -> Result<Shows, Refused> {
+    let [column, row] = read.word(read.advance(step, 2)?)?.to_le_bytes();
+    let drawing = Place::new(TEXT, read.word(read.advance(step, 4)?)?);
+    match read.word(drawing)? {
         DRAW_NOTHING => Ok(Shows::Nothing),
         DRAW_LETTER => Ok(Shows::Letter {
-            glyph: glyph(word(rom, drawing, 4)?).ok_or(ImportError::Drawing(drawing))?,
+            glyph: glyph(read.word(read.advance(drawing, 4)?)?)
+                .ok_or_else(|| read.refused(Why::Unknown))?,
             at: TextPlace {
                 column: column.into(),
                 row: row.into(),
@@ -447,14 +430,14 @@ fn text_drawing(rom: Lorom<'_>, step: RomAddress) -> Result<Shows, ImportError> 
             .iter()
             .find(|(of, _)| *of == drawing.offset)
             .map(|&(_, picture)| Shows::Picture(picture))
-            .ok_or(ImportError::Drawing(drawing)),
-        _ => Err(ImportError::Drawing(drawing)),
+            .ok_or_else(|| read.refused(Why::Unknown)),
+        _ => Err(read.refused(Why::Unknown)),
     }
 }
 
 /// What a sprite step at `step` shows: nothing, or one of the scene's sprite pictures.
-fn sprite_picture(rom: Lorom<'_>, step: RomAddress) -> Result<Shows, ImportError> {
-    let picture = word(rom, step, 2)?;
+fn sprite_picture(read: Reader<'_>, step: Place) -> Result<Shows, Refused> {
+    let picture = read.word(read.advance(step, 2)?)?;
     if picture == NO_SPRITE {
         return Ok(Shows::Nothing);
     }
@@ -462,7 +445,7 @@ fn sprite_picture(rom: Lorom<'_>, step: RomAddress) -> Result<Shows, ImportError
         .iter()
         .find(|(of, _)| *of == picture)
         .map(|&(_, picture)| Shows::Picture(picture))
-        .ok_or_else(|| ImportError::Drawing(at(SPRITES, picture)))
+        .ok_or_else(|| read.refused(Why::Unknown))
 }
 
 /// The letter a tile of the font shows.
@@ -472,34 +455,6 @@ fn glyph(tile: u16) -> Option<char> {
         EXCLAMATION_TILE => Some('!'),
         _ => FONT.chars().nth(usize::from(tile.checked_sub(FONT_FIRST)?)),
     }
-}
-
-/// The `index`th colour of the table at `table` in the text bank.
-fn colour_at(rom: Lorom<'_>, table: u16, index: usize) -> Result<Colour, ImportError> {
-    Colour::new(word(rom, at(TEXT, table), index.saturating_mul(2))?).ok_or(ImportError::Colour)
-}
-
-const fn at(bank: u8, offset: u16) -> RomAddress {
-    RomAddress::new(bank, offset)
-}
-
-fn on(place: RomAddress, count: usize) -> Result<RomAddress, ImportError> {
-    place.advance(count).ok_or(ImportError::Unended)
-}
-
-/// The offset in its bank just after the `length` bytes at `place`.
-fn offset_after(place: RomAddress, length: usize) -> Result<u16, ImportError> {
-    Ok(on(place, length)?.offset)
-}
-
-/// The little-endian word `offset` bytes past `place`.
-fn word(rom: Lorom<'_>, place: RomAddress, offset: usize) -> Result<u16, ImportError> {
-    let place = on(place, offset)?;
-    let bytes: [u8; 2] = rom
-        .read(place, 2)?
-        .try_into()
-        .map_err(|_| ImportError::Address(AddressError::PastEnd(place)))?;
-    Ok(u16::from_le_bytes(bytes))
 }
 
 // ROM sources for the data above, kept out of the public docs (the original's bank addresses):
