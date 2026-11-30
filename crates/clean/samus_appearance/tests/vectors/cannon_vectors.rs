@@ -1,8 +1,9 @@
 use samus_appearance::{
     AppearanceState, CannonDelay, ControlEligibility, Frame, FramePart, HurtCount,
-    ItemControlAnswer, ItemControls, Rules, SelectedItem,
+    ItemControlAnswer, ItemControls, Rules,
 };
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer};
+use types::supplies::{Ammo, Selectable};
 use types::{Action, Set, set_of};
 
 use super::{
@@ -43,8 +44,8 @@ enum UnrelatedEvent {
 #[serde(deny_unknown_fields)]
 struct HistoryStep {
     kind: Operation,
-    item_before: Option<SelectedItem>,
-    item_after: Option<SelectedItem>,
+    item_before: Option<SelectionName>,
+    item_after: Option<SelectionName>,
     eligible: Option<bool>,
     one_shot_before: Option<bool>,
     one_shot_after: Option<bool>,
@@ -55,15 +56,48 @@ struct HistoryStep {
     expected_may_follow: bool,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct SelectionName(Option<Selectable>);
+
+impl<'de> Deserialize<'de> for SelectionName {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let name = String::deserialize(deserializer)?;
+        let item = match name.as_str() {
+            "None" => None,
+            "Missiles" => Some(Selectable::Ammo(Ammo::Missiles)),
+            "SuperMissiles" => Some(Selectable::Ammo(Ammo::SuperMissiles)),
+            "PowerBombs" => Some(Selectable::Ammo(Ammo::PowerBombs)),
+            "Grapple" => Some(Selectable::GrappleBeam),
+            "Xray" => Some(Selectable::XRayScope),
+            other => {
+                return Err(serde::de::Error::unknown_variant(
+                    other,
+                    &[
+                        "None",
+                        "Missiles",
+                        "SuperMissiles",
+                        "PowerBombs",
+                        "Grapple",
+                        "Xray",
+                    ],
+                ));
+            }
+        };
+        Ok(Self(item))
+    }
+}
+
 impl HistoryStep {
     fn answer(&self) -> ItemControlAnswer {
         ItemControlAnswer {
             before: self
                 .item_before
-                .expect("expected the identity the controls start from"),
+                .expect("expected the identity the controls start from")
+                .0,
             after: self
                 .item_after
-                .expect("expected the identity the controls leave"),
+                .expect("expected the identity the controls leave")
+                .0,
             eligibility: if self
                 .eligible
                 .expect("expected whether the controls may switch")

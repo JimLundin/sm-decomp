@@ -4,8 +4,9 @@ use save_files::{SaveCut, SaveFormat, WriteStage};
 use types::file_select::Slot;
 use types::save_files::{
     BatteryImage, Binding, CheckPair, Control, Destination, EncodedRun, IMAGE_BYTES,
-    MenuInspection, OpaqueValue, PendingAction, RunSnapshot, SaveFilesState, StoredArea,
+    MenuInspection, OpaqueValue, PendingAction, RunSnapshot, SaveFilesState, Stored, StoredArea,
 };
+use types::supplies::{Ammo, Selectable};
 use types::{Area, ControllerButton, StationId};
 
 #[test]
@@ -57,18 +58,25 @@ fn checkpoint_wire_preserves_the_save_state() {
     let mut run = format.decode(&EncodedRun::zeroed());
     run.restart.destination = Destination::Unrecognized(OpaqueValue::Word(0x9234));
     run.restart.area = StoredArea::Unrecognized(OpaqueValue::Byte(0xcd));
-    state.cartridge.run = Some(run);
-    for pending in [
-        PendingAction::Idle,
-        PendingAction::Choice(Slot::Second),
-        PendingAction::Write {
-            slot: Slot::Second,
-            pair: CheckPair {
-                sum: 0x9876,
-                complement: 0x6789,
+    for (pending, weapon) in [
+        (PendingAction::Idle, Stored::Known(None)),
+        (
+            PendingAction::Choice(Slot::Second),
+            Stored::Known(Some(Selectable::Ammo(Ammo::Missiles))),
+        ),
+        (
+            PendingAction::Write {
+                slot: Slot::Second,
+                pair: CheckPair {
+                    sum: 0x9876,
+                    complement: 0x6789,
+                },
             },
-        },
+            Stored::Unrecognized(OpaqueValue::Word(0x8134)),
+        ),
     ] {
+        run.profile.weapon = weapon;
+        state.cartridge.run = Some(run.clone());
         state.cartridge.pending = pending;
         let model = Box::new(state.clone());
         let bytes = canonical::to_bytes(&model);

@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::room_cell::RoomCell;
-use crate::save_files::SelectedWeapon;
+use crate::supplies::Selectable;
 use crate::{Buttons, Position};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -45,6 +45,6 @@ impl DemoPad {
 pub struct IntroActor {
     pub centre: Position,
     pub previous: Position,
-    pub selection: SelectedWeapon,
+    pub selection: Option<Selectable>,
     pub pad: DemoPad,
 }

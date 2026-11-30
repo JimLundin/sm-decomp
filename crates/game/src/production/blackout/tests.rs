@@ -6,16 +6,17 @@ use types::ceres_blackout::{
     StatusBarStock, TimerSprite, WaitPasses,
 };
 use types::save_files::{BatteryImage, EncodedRun};
+use types::supplies::{ReserveMode, Stock};
 
 pub(in crate::production) fn ordinary() -> OrdinaryHudInputs {
     let energy = types::WholeEnergy::new(99).unwrap();
     OrdinaryHudInputs {
         capacity: energy,
         reserve: types::WholeEnergy::ZERO,
-        reserve_mode: types::save_files::ReserveMode::Manual,
-        ammunition: enum_map::EnumMap::from_fn(|_| types::save_files::Supply {
-            current: 0,
-            maximum: 0,
+        reserve_mode: ReserveMode::Manual,
+        ammunition: enum_map::EnumMap::from_fn(|_| Stock {
+            count: 0,
+            capacity: 0,
         }),
         stock: StatusBarStock(0),
         facing: types::Facing::Screen,

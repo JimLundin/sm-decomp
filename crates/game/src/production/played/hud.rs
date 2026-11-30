@@ -97,12 +97,12 @@ impl super::State {
             types::ceres_blackout::RoomName,
         ),
     ) -> Option<types::ceres_blackout::OrdinaryHudInputs> {
-        use types::save_files::{Ammunition, ReserveMode, Supply};
+        use types::supplies::{Ammo, ReserveMode, Stock};
         let supply = |ammo| {
             let stock = frame.ammunition.of(ammo);
-            Supply {
-                current: stock.count,
-                maximum: stock.capacity,
+            Stock {
+                count: stock.count,
+                capacity: stock.capacity,
             }
         };
         let at = self.samus.movement.position;
@@ -114,9 +114,9 @@ impl super::State {
                 interface_hud::ReserveMode::Manual => ReserveMode::Manual,
             },
             ammunition: enum_map::enum_map! {
-                Ammunition::Missiles => supply(interface_hud::Ammo::Missiles),
-                Ammunition::SuperMissiles => supply(interface_hud::Ammo::SuperMissiles),
-                Ammunition::PowerBombs => supply(interface_hud::Ammo::PowerBombs),
+                Ammo::Missiles => supply(interface_hud::Ammo::Missiles),
+                Ammo::SuperMissiles => supply(interface_hud::Ammo::SuperMissiles),
+                Ammo::PowerBombs => supply(interface_hud::Ammo::PowerBombs),
             },
             stock,
             facing: self.samus.movement.pose.facing,

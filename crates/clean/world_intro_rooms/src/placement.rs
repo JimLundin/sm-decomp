@@ -1,12 +1,12 @@
 use core::num::Wrapping;
 
 use types::intro_rooms::{DemoPad, IntroActor, RoomStart};
-use types::save_files::SelectedWeapon;
+use types::supplies::{Ammo, Selectable};
 use types::{Pair, Parts, Position, Px, fixed};
 
 struct Spot {
     centre: Pair<Px>,
-    selection: SelectedWeapon,
+    selection: Option<Selectable>,
 }
 
 const FIGHT_SPOT: Spot = Spot {
@@ -14,7 +14,7 @@ const FIGHT_SPOT: Spot = Spot {
         x: Wrapping(155),
         y: Wrapping(115),
     },
-    selection: SelectedWeapon::Missiles,
+    selection: Some(Selectable::Ammo(Ammo::Missiles)),
 };
 
 const DISCOVERY_SPOT: Spot = Spot {
@@ -22,7 +22,7 @@ const DISCOVERY_SPOT: Spot = Spot {
         x: Wrapping(376),
         y: Wrapping(147),
     },
-    selection: SelectedWeapon::Nothing,
+    selection: None,
 };
 
 const fn spot(start: RoomStart) -> Spot {

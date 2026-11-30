@@ -1,17 +1,22 @@
 use data::map::MapCells;
-use interface_hud::{Ammo, HudState, SelectableItem, Selection};
-use run_progress::Supply as Stock;
-use types::save_files::{Ammunition, ExploredCells, Gear, RunSnapshot, SelectedWeapon, Supply};
+use interface_hud::{self as hud, HudState, SelectableItem, Selection};
+use run_progress::Supply;
+use types::save_files::{ExploredCells, Gear, RunSnapshot, Stored};
+use types::supplies::{Ammo, Selectable, Stock};
 use types::{Area, Pair, StationId};
 
-pub(super) const fn selected_weapon(selection: Selection) -> SelectedWeapon {
+pub(super) const fn selected_item(selection: Selection) -> Option<Selectable> {
     match selection.item() {
-        None => SelectedWeapon::Nothing,
-        Some(SelectableItem::Ammo(Ammo::Missiles)) => SelectedWeapon::Missiles,
-        Some(SelectableItem::Ammo(Ammo::SuperMissiles)) => SelectedWeapon::SuperMissiles,
-        Some(SelectableItem::Ammo(Ammo::PowerBombs)) => SelectedWeapon::PowerBombs,
-        Some(SelectableItem::GrappleBeam) => SelectedWeapon::GrappleBeam,
-        Some(SelectableItem::XRayScope) => SelectedWeapon::XRayScope,
+        None => None,
+        Some(SelectableItem::Ammo(hud::Ammo::Missiles)) => Some(Selectable::Ammo(Ammo::Missiles)),
+        Some(SelectableItem::Ammo(hud::Ammo::SuperMissiles)) => {
+            Some(Selectable::Ammo(Ammo::SuperMissiles))
+        }
+        Some(SelectableItem::Ammo(hud::Ammo::PowerBombs)) => {
+            Some(Selectable::Ammo(Ammo::PowerBombs))
+        }
+        Some(SelectableItem::GrappleBeam) => Some(Selectable::GrappleBeam),
+        Some(SelectableItem::XRayScope) => Some(Selectable::XRayScope),
     }
 }
 
@@ -31,9 +36,9 @@ pub fn capture(
     let mut run = selected.clone();
     let progress = &room.progress;
     let inventory = &progress.inventory;
-    let stock = |kind| Supply {
-        current: inventory.held.0[kind].0,
-        maximum: inventory.capacity.0[kind].0,
+    let stock = |kind| Stock {
+        count: inventory.held.0[kind].0,
+        capacity: inventory.capacity.0[kind].0,
     };
     run.profile.owned = Gear {
         items: inventory.items,
@@ -45,19 +50,19 @@ pub fn capture(
         beams: inventory.beams_switched_on,
         unnamed: selected.profile.in_use.unnamed,
     };
-    run.profile.energy = Supply {
-        current: room.health.energy.whole.get(),
-        ..stock(Stock::Energy)
+    run.profile.energy = Stock {
+        count: room.health.energy.whole.get(),
+        ..stock(Supply::Energy)
     };
-    run.profile.reserves = stock(Stock::Reserve);
+    run.profile.reserves = stock(Supply::Reserve);
     for (ammo, kind) in [
-        (Ammunition::Missiles, Stock::Missiles),
-        (Ammunition::SuperMissiles, Stock::SuperMissiles),
-        (Ammunition::PowerBombs, Stock::PowerBombs),
+        (Ammo::Missiles, Supply::Missiles),
+        (Ammo::SuperMissiles, Supply::SuperMissiles),
+        (Ammo::PowerBombs, Supply::PowerBombs),
     ] {
         run.profile.ammunition[ammo] = stock(kind);
     }
-    run.profile.weapon = selected_weapon(room.hud.selection);
+    run.profile.weapon = Stored::Known(selected_item(room.hud.selection));
     run.profile.play_time = room.play_time;
     run.progress.events = progress.events;
     run.progress.bosses = progress.defeated;

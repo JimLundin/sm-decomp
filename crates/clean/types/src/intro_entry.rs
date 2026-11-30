@@ -4,14 +4,15 @@ use enum_map::EnumMap;
 use serde::{Deserialize, Serialize};
 
 use crate::options::Settings;
-use crate::save_files::{Ammunition, ControlBindings, SelectedWeapon, Supply};
+use crate::save_files::ControlBindings;
+use crate::supplies::{Ammo, Selectable, Stock};
 use crate::{Facing, Pair, Position, Radius, ZERO};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Supplies {
     pub energy_capacity: u16,
-    pub ammunition: EnumMap<Ammunition, Supply>,
-    pub reserves: Supply,
+    pub ammunition: EnumMap<Ammo, Stock>,
+    pub reserves: Stock,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -30,7 +31,7 @@ pub enum ControlMapChoice {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EquipmentChange {
-    pub missiles: Supply,
+    pub missiles: Stock,
     pub map: ControlMapChoice,
 }
 
@@ -64,7 +65,7 @@ impl Creation {
 
     pub const FACING: Facing = Facing::Screen;
 
-    pub const SELECTION: SelectedWeapon = SelectedWeapon::Nothing;
+    pub const SELECTION: Option<Selectable> = None;
 
     pub const RADIUS: Radius = Pair {
         x: Wrapping(0),

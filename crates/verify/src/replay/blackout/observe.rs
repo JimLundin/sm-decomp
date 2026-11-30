@@ -196,7 +196,7 @@ pub(in crate::replay) fn actual(
         u16::from(clock.hours.get()),
         o.random.number.0,
         o.health.energy.whole.get(),
-        o.run.profile.energy.maximum,
+        o.run.profile.energy.capacity,
     ]);
     let raw = oam_bytes(&state.video.memory.oam);
     let mut drawing = timer_oam(&raw)?;

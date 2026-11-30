@@ -14,7 +14,8 @@ use types::ceres_blackout::{
     TimerCentiseconds, TimerSprite, WaitPasses, WorkPass,
 };
 use types::options::Language;
-use types::save_files::{ExploredCells, ReserveMode, Supply};
+use types::save_files::ExploredCells;
+use types::supplies::{ReserveMode, Stock};
 use types::{Colour, Facing, PALETTE_SLOTS, Pair, Palette, WholeEnergy};
 
 const INVENTED_TIME: u32 = 4_321;
@@ -137,13 +138,10 @@ fn palette(name: &str) -> Palette {
 fn ordinary_hud(ordinary: Option<&Ordinary>) -> OrdinaryHudInputs {
     let given = ordinary.cloned().unwrap_or_default();
     let [count, most] = given.missiles.unwrap_or([0, 0]);
-    let mut ammunition = EnumMap::from_fn(|_| Supply {
-        current: 0,
-        maximum: 0,
-    });
-    ammunition[types::save_files::Ammunition::Missiles] = Supply {
-        current: count,
-        maximum: most,
+    let mut ammunition = EnumMap::from_fn(|_| Stock::EMPTY);
+    ammunition[types::supplies::Ammo::Missiles] = Stock {
+        count,
+        capacity: most,
     };
     let [x, y] = given.position.unwrap_or([0, 0]);
     OrdinaryHudInputs {
@@ -169,7 +167,7 @@ fn ordinary_hud(ordinary: Option<&Ordinary>) -> OrdinaryHudInputs {
 }
 
 fn check_ordinary(id: &str, want: &Ordinary, got: &OrdinaryHudInputs) {
-    let missiles = got.ammunition[types::save_files::Ammunition::Missiles];
+    let missiles = got.ammunition[types::supplies::Ammo::Missiles];
     check(id, "hud capacity", want.capacity, &got.capacity.get());
     check(id, "hud reserve", want.reserve, &got.reserve.get());
     check(
@@ -182,7 +180,7 @@ fn check_ordinary(id: &str, want: &Ordinary, got: &OrdinaryHudInputs) {
         id,
         "hud missiles",
         want.missiles,
-        &[missiles.current, missiles.maximum],
+        &[missiles.count, missiles.capacity],
     );
     check(
         id,

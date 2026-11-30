@@ -470,7 +470,7 @@ pub(super) fn opening_fields(
     actors: &game::production::played::front_end::Actors,
     wram: &[u8],
 ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
-    use types::save_files::Ammunition;
+    use types::supplies::Ammo;
 
     let raw = |address| raw_word(wram, address, "intro actor entry");
     let quantity = Observation::quantity;
@@ -505,7 +505,7 @@ pub(super) fn opening_fields(
         ));
         actual.extend(actor_fields(
             &room.actor,
-            actors.ammunition(Ammunition::Missiles).current,
+            actors.ammunition(Ammo::Missiles).count,
         )?);
         actual.push(quantity(
             "intro-actor.cannon-delay",
@@ -519,31 +519,31 @@ pub(super) fn opening_fields(
     let health = actors
         .energy()
         .ok_or_else(|| data_failure(None, "intro actor energy"))?;
-    let missiles = actors.ammunition(Ammunition::Missiles);
-    let super_missiles = actors.ammunition(Ammunition::SuperMissiles);
-    let power_bombs = actors.ammunition(Ammunition::PowerBombs);
+    let missiles = actors.ammunition(Ammo::Missiles);
+    let super_missiles = actors.ammunition(Ammo::SuperMissiles);
+    let power_bombs = actors.ammunition(Ammo::PowerBombs);
     let reserves = actors.reserves();
     let [owned_items, owned_beams] = game::exact::save_files::gear_words(&actors.owned);
     let [equipped_items, equipped_beams] = game::exact::save_files::gear_words(&actors.gear);
     for (field, address, value) in [
-        ("intro-actor.current-energy", 0x09c2, health.current),
-        ("intro-actor.energy-capacity", 0x09c4, health.maximum),
-        ("intro-actor.current-missiles", 0x09c6, missiles.current),
-        ("intro-actor.missile-capacity", 0x09c8, missiles.maximum),
-        ("intro-actor.super-missiles", 0x09ca, super_missiles.current),
+        ("intro-actor.current-energy", 0x09c2, health.count),
+        ("intro-actor.energy-capacity", 0x09c4, health.capacity),
+        ("intro-actor.current-missiles", 0x09c6, missiles.count),
+        ("intro-actor.missile-capacity", 0x09c8, missiles.capacity),
+        ("intro-actor.super-missiles", 0x09ca, super_missiles.count),
         (
             "intro-actor.super-missile-capacity",
             0x09cc,
-            super_missiles.maximum,
+            super_missiles.capacity,
         ),
-        ("intro-actor.power-bombs", 0x09ce, power_bombs.current),
+        ("intro-actor.power-bombs", 0x09ce, power_bombs.count),
         (
             "intro-actor.power-bomb-capacity",
             0x09d0,
-            power_bombs.maximum,
+            power_bombs.capacity,
         ),
-        ("intro-actor.reserve-energy", 0x09d6, reserves.current),
-        ("intro-actor.reserve-capacity", 0x09d4, reserves.maximum),
+        ("intro-actor.reserve-energy", 0x09d6, reserves.count),
+        ("intro-actor.reserve-capacity", 0x09d4, reserves.capacity),
         ("intro-actor.owned-items", 0x09a4, owned_items),
         ("intro-actor.equipped-items", 0x09a2, equipped_items),
         ("intro-actor.owned-beams", 0x09a8, owned_beams),
