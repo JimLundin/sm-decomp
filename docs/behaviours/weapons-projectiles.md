@@ -168,18 +168,18 @@ the item selection alone does not decide it. Active grapple suppresses this inpu
 Those decisions are caller inputs, not something inferred from velocity or raw pose numbers.
 
 `World` receives the shot slot, heading, axis, centre, radii, leading boundary, perpendicular
-start, cell count and ordinal within that span. Radii are part of the reported contact receipt.
-The answers are `Blocks`, `Passes` or a typed refusal with the World's reason. Horizontal
-edges visit top to bottom and vertical edges left to right. An ordinary missile asks a point question with the slot, integer
-centre and axis and receives the same set of answers. The room gives
-width/height in screens as words. World owns mapping this geometry into its content, including
-the named `ContactContinuation` contract: aliases caused by limited row/width range and contact
-past the level preserve the original's responses and reaction order wherever W2 supports them.
-An unsupported continuation is a refusal of that question. W1 supplies geometry in pixels
-with a zero-based cell ordinal. W2 owns its address mapping. Stage the effects of answered
-queries for the whole attempted frame. Later questions see earlier reactions. If a question
-is refused, its caller discards the staged World effects along with that frame's weapons
-outputs.
+start, cell count and ordinal within that span. Radii are part of the reported contact
+receipt. The answers are `Blocks`, `Passes` or a typed refusal with the World's reason.
+Horizontal edges visit top to bottom and vertical edges left to right. An ordinary missile
+asks a point question with the slot, integer centre and axis and receives the same set of
+answers. The room gives width/height in screens as words. World owns mapping this geometry
+into its content, including the named `ContactContinuation` contract: aliases caused by
+limited row/width range and contact past the level preserve the original's responses and
+reaction order wherever W2 supports them. An unsupported continuation is a refusal of that
+question. W1 supplies geometry in pixels with a zero-based cell ordinal. W2 owns its address
+mapping. Stage the effects of answered queries for the whole attempted frame. Later questions
+see earlier reactions. If a question is refused, its caller discards the staged World effects
+along with that frame's weapons outputs.
 
 ## Order that matters
 
