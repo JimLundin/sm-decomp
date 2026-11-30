@@ -537,41 +537,36 @@ impl Production {
     }
 
     pub fn save(&self) -> Result<SavedProduction, SaveFault> {
-        Ok(match &self.state {
-            OwnedState::Playback(phase) => self.encode_save(*phase),
-            OwnedState::SaveFiles(state) => self.encode_save(state.clone()),
-            OwnedState::Escape(state) => self.encode_save(state.clone()),
-            OwnedState::Blackout(state) => self.encode_save(state.clone()),
-            OwnedState::Departure(state) => self.encode_save(state.clone()),
-            OwnedState::LandingSite(state) => self.encode_save(state.clone()),
-            OwnedState::Connected(state) => self.encode_save(state.clone()),
-            OwnedState::IntroRooms(state) => self.encode_save(state.clone()),
-            OwnedState::Flashback(state) => self.encode_save(state.clone()),
-            OwnedState::Discovery(state) => self.encode_save(state.clone()),
-            OwnedState::HealthTail(state) => self.encode_save(state.clone()),
-            OwnedState::Zebes(state) => self.encode_save(state.clone()),
-            OwnedState::Movement(state) => self.encode_save(*state),
-            OwnedState::Audio(state) => self.encode_save(state.clone()),
-            OwnedState::MovementTouchdown(state) => self.encode_save(state.clone()),
-            OwnedState::WeaponsContact(state) => self.encode_save(state.clone()),
-            OwnedState::IntroMissiles(state) => self.encode_save(state.clone()),
-            OwnedState::Systems { world, selection } => SavedProduction {
-                state: canonical::to_bytes(world),
-                selection: Some(*selection),
-                context: Arc::clone(&self.context),
-            },
+        let (state, selection) = match &self.state {
+            OwnedState::Playback(phase) => (canonical::to_bytes(phase), None),
+            OwnedState::SaveFiles(state) => (canonical::to_bytes(state), None),
+            OwnedState::Escape(state) => (canonical::to_bytes(state), None),
+            OwnedState::Blackout(state) => (canonical::to_bytes(state), None),
+            OwnedState::Departure(state) => (canonical::to_bytes(state), None),
+            OwnedState::LandingSite(state) => (canonical::to_bytes(state), None),
+            OwnedState::Connected(state) => (canonical::to_bytes(state), None),
+            OwnedState::IntroRooms(state) => (canonical::to_bytes(state), None),
+            OwnedState::Flashback(state) => (canonical::to_bytes(state), None),
+            OwnedState::Discovery(state) => (canonical::to_bytes(state), None),
+            OwnedState::HealthTail(state) => (canonical::to_bytes(state), None),
+            OwnedState::Zebes(state) => (canonical::to_bytes(state), None),
+            OwnedState::Movement(state) => (canonical::to_bytes(state), None),
+            OwnedState::Audio(state) => (canonical::to_bytes(state), None),
+            OwnedState::MovementTouchdown(state) => (canonical::to_bytes(state), None),
+            OwnedState::WeaponsContact(state) => (canonical::to_bytes(state), None),
+            OwnedState::IntroMissiles(state) => (canonical::to_bytes(state), None),
+            OwnedState::Systems { world, selection } => {
+                (canonical::to_bytes(world), Some(*selection))
+            }
             OwnedState::Intro(_) | OwnedState::Progress(_) => {
                 return Err(SaveFault::Unsupported(self.scope()));
             }
+        };
+        Ok(SavedProduction {
+            state,
+            selection,
+            context: Arc::clone(&self.context),
         })
-    }
-
-    fn encode_save<S: serde::Serialize>(&self, state: S) -> SavedProduction {
-        SavedProduction {
-            state: canonical::to_bytes(&state),
-            selection: None,
-            context: self.context.clone(),
-        }
     }
 
     pub fn restore(
