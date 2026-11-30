@@ -296,6 +296,9 @@ fn pattern(read: Reader<'_>, at: u16) -> Result<Vec<PatternCell>, Refused> {
         let header = read.word(Place::new(PLM_BANK, cursor))?;
         let column = header & COLUMN != 0;
         let [count, _] = header.to_le_bytes();
+        if count == 0 {
+            return Err(read.refused(Why::Layout));
+        }
         cursor = cursor.wrapping_add(2);
         for index in 0..i16::from(count) {
             let block = read.word(Place::new(PLM_BANK, cursor))?;
@@ -337,6 +340,22 @@ fn pattern(read: Reader<'_>, at: u16) -> Result<Vec<PatternCell>, Refused> {
     }
 }
 
+fn checked_wait(read: Reader<'_>, wait: u16) -> Result<u16, Refused> {
+    if (1..=MOST_FRAMES).contains(&wait) {
+        Ok(wait)
+    } else {
+        Err(read.refused(Why::Range))
+    }
+}
+
+fn first_wait(read: Reader<'_>, source: Option<u16>) -> Result<u16, Refused> {
+    let wait = match source {
+        Some(at) => read.word(Place::new(PLM_BANK, at))?,
+        None => SPAWN_WAIT,
+    };
+    checked_wait(read, wait)
+}
+
 fn script(read: Reader<'_>, at: u16) -> Result<(Vec<Step>, Vec<Vec<u16>>), Refused> {
     let mut steps = Vec::new();
     let mut positions = Vec::new();
@@ -369,13 +388,11 @@ fn script(read: Reader<'_>, at: u16) -> Result<(Vec<Step>, Vec<Vec<u16>>), Refus
         } else if instruction == op::END {
             (Step::End, 2)
         } else if instruction < INSTRUCTION {
-            if !(1..=MOST_FRAMES).contains(&instruction) {
-                return Err(read.refused(Why::Range));
-            }
+            let frames = checked_wait(read, instruction)?;
             let draw = read.word(Place::new(PLM_BANK, cursor.wrapping_add(2)))?;
             let step = Step::Show {
                 pattern: pattern(read, draw)?,
-                frames: instruction,
+                frames,
             };
             (step, 4)
         } else {
@@ -534,10 +551,14 @@ pub fn load_with_places(rom: Lorom<'_>) -> Result<(Reactions, Places), Refused> 
             ),
             None => None,
         };
-        let first_wait = match entry.setup.first_wait {
-            Some(at) => read.word(Place::new(PLM_BANK, at))?,
-            None => SPAWN_WAIT,
-        };
+        let first_wait = first_wait(read, entry.setup.first_wait)?;
+        if whole_look.is_none()
+            && [&broken, &touched, &revealed]
+                .into_iter()
+                .any(|steps| steps.contains(&Step::Regrow))
+        {
+            return Err(read.refused(Why::Layout));
+        }
         all.push(Reaction {
             name: entry.name,
             family: entry.setup.family,
