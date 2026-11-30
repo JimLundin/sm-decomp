@@ -1,6 +1,5 @@
 use serde::{Deserialize, Serialize};
-
-use crate::light::{Level, ScreenLight};
+use types::light::{Level, ScreenLight};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HoldFrames(pub u16);
