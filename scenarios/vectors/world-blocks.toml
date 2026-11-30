@@ -4121,3 +4121,70 @@ cells = []
 places = []
 screens = ["CCC", "OOO"]
 screens_after = "OOSCSCSCSCSCSCSCSCSCSCSCSCSCSCSCSCSCSCSCSCSC"
+
+# Authored rooms. Keys are zero-based room or catalog entries. Unlisted door entries have
+# no passage, and unlisted terrain entries are absent. Each action is applied to the live room
+# in order. A restore uses the same room content, starts without the live edit and loads it.
+# Contacts pairs each asked cell's movement answer with its doorway, if any.
+
+[[authored]]
+id = "C-door-wide"
+source = "constructed"
+entries = ["DoorCells"]
+size = [21, 10]
+placements = [
+  { key = 128, footprint = [[18, 6], [18, 7], [18, 8]], exit = 41 },
+  { key = 2, footprint = [[19, 7]], exit = "NoPassage" },
+]
+arrivals = [{ doorway = 41, way = "Left" }, { doorway = 73, way = "Up" }]
+asks = [[18, 6], [18, 7], [18, 8], [19, 7]]
+contacts = [["Air", 41], ["Air", 41], ["Air", 41], ["Solid"]]
+actions = [
+  { redirect = { key = 128, exit = 73 }, contacts = [["Air", 73], ["Air", 73], ["Air", 73], ["Solid"]] },
+  { seal = [18, 7], contacts = [["Air", 73], ["Solid"], ["Air", 73], ["Solid"]] },
+  { arrival = "Up" },
+  { save = true },
+  { restore = true, contacts = [["Air", 73], ["Solid"], ["Air", 73], ["Solid"]] },
+  { unseal = [18, 7], contacts = [["Air", 73], ["Air", 73], ["Air", 73], ["Solid"]] },
+]
+
+[[authored]]
+id = "C-terrain-wide"
+source = "constructed"
+entries = ["SlopeCells"]
+size = [6, 1]
+terrain = [
+  { key = 32, depths = [15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0], factor = 193 },
+  { key = 5, square = [true, false, true, true] },
+]
+cells = [
+  { at = [0, 0], shape = 32, flip = "" },
+  { at = [1, 0], shape = 32, flip = "x" },
+  { at = [2, 0], shape = 32, flip = "y" },
+  { at = [3, 0], shape = 32, flip = "xy" },
+  { at = [4, 0], shape = 5, flip = "" },
+  { at = [5, 0], shape = 5, flip = "x" },
+]
+asks = [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [5, 0]]
+geometry = [
+  { floor = [15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0], factor = 193 },
+  { floor = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], factor = 193 },
+  { ceiling = [15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0], factor = 193 },
+  { ceiling = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], factor = 193 },
+  { stepped = [true, false, true, true] },
+  { stepped = [false, true, true, true] },
+]
+actions = [
+  { replace = { at = [0, 0], stepped = [false, true, false, false] }, meets = { stepped = [false, true, false, false] } },
+  { save = true },
+  { restore = true, at = [0, 0], meets = { stepped = [false, true, false, false] } },
+]
+
+[[authored]]
+id = "C-terrain-missing"
+source = "constructed"
+entries = ["SlopeCells"]
+size = [1, 1]
+terrain = [{ key = 32, square = [true, false, true, true] }]
+cells = [{ at = [0, 0], shape = 33, flip = "" }]
+refused = true

@@ -942,6 +942,54 @@ inputs = { reached = [{ cell = [8, 7], way = "Right" }, { cell = [8, 8], way = "
 after = { phase = "Quieting", asked = false, door = { doorway = 6, items_dark = false }, her = ["0080.4000", "0094.FFFF"], seen = ["0080", "0094"], camera = ["0000.8000", "0000.2400"], runs = [], calls = [], sounds = [], her_sounds = [], finished = true, restart = false }
 
 [[vector]]
+# active cell 1 of the same three-cell placement
+id = "touch-authored-active"
+source = "constructed"
+entries = ["TheTouch"]
+before = { phase = "Play" }
+her = ["0080.4000", "0094.FFFF"]
+seen = ["0080", "0094"]
+camera = ["0000.8000", "0000.2400"]
+inputs = { reached = [{ cell = [18, 6], way = "Right" }], doors = [{ cell = [18, 6], doorway = 73 }, { cell = [18, 7], doorway = 73 }, { cell = [18, 8], doorway = 73 }] }
+after = { phase = "Quieting", asked = false, door = { doorway = 73, items_dark = false }, her = ["0080.4000", "0094.FFFF"], seen = ["0080", "0094"], camera = ["0000.8000", "0000.2400"], runs = [], calls = [], sounds = [], her_sounds = [], finished = true, restart = false }
+
+[[vector]]
+# active cell 2 of the same three-cell placement
+id = "touch-authored-active-2"
+source = "constructed"
+entries = ["TheTouch"]
+before = { phase = "Play" }
+her = ["0080.4000", "0094.FFFF"]
+seen = ["0080", "0094"]
+camera = ["0000.8000", "0000.2400"]
+inputs = { reached = [{ cell = [18, 7], way = "Right" }], doors = [{ cell = [18, 6], doorway = 73 }, { cell = [18, 7], doorway = 73 }, { cell = [18, 8], doorway = 73 }] }
+after = { phase = "Quieting", asked = false, door = { doorway = 73, items_dark = false }, her = ["0080.4000", "0094.FFFF"], seen = ["0080", "0094"], camera = ["0000.8000", "0000.2400"], runs = [], calls = [], sounds = [], her_sounds = [], finished = true, restart = false }
+
+[[vector]]
+# active cell 3 of the same three-cell placement
+id = "touch-authored-active-3"
+source = "constructed"
+entries = ["TheTouch"]
+before = { phase = "Play" }
+her = ["0080.4000", "0094.FFFF"]
+seen = ["0080", "0094"]
+camera = ["0000.8000", "0000.2400"]
+inputs = { reached = [{ cell = [18, 8], way = "Right" }], doors = [{ cell = [18, 6], doorway = 73 }, { cell = [18, 7], doorway = 73 }, { cell = [18, 8], doorway = 73 }] }
+after = { phase = "Quieting", asked = false, door = { doorway = 73, items_dark = false }, her = ["0080.4000", "0094.FFFF"], seen = ["0080", "0094"], camera = ["0000.8000", "0000.2400"], runs = [], calls = [], sounds = [], her_sounds = [], finished = true, restart = false }
+
+[[vector]]
+# the middle cell is sealed and gives no door contact
+id = "touch-authored-sealed"
+source = "constructed"
+entries = ["TheTouch"]
+before = { phase = "Play" }
+her = ["0080.4000", "0094.FFFF"]
+seen = ["0080", "0094"]
+camera = ["0000.8000", "0000.2400"]
+inputs = { reached = [{ cell = [18, 7], way = "Right" }], doors = [{ cell = [18, 6], doorway = 73 }, { cell = [18, 8], doorway = 73 }] }
+after = { phase = "Play", her = ["0080.4000", "0094.FFFF"], seen = ["0080", "0094"], camera = ["0000.8000", "0000.2400"], runs = [], calls = [], sounds = [], her_sounds = [], finished = true, restart = false }
+
+[[vector]]
 # the room she is in keeps the items dark: the door holds them dark
 id = "touch-dark-here"
 source = "constructed"

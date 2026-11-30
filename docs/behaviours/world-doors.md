@@ -8,6 +8,8 @@ moving as she was. Written behaviour first, from the oracle's records over time.
 
 ## Header
 
+Mechanisms: types::palette
+
 **Scope: the first of the domain's pieces.** The plan's R1, doors and elevators between rooms,
 is specced in pieces. This piece is the passage from one room to the next by a door: from the
 frame after she touches the door until the frame play goes on in the new room. Its doors lead
@@ -20,17 +22,16 @@ play, in the order they reach them, each with its way (samus-movement's `Touched
 passage reads which of them are door cells and which door wins (`TheTouch`, `LastDoorWins`).
 Her position, `P.S` on both axes, as the frame of the touch left it.
 
-**What it reads from the world (our `World` records, AF1).** The room's door cells: each cell
-of the room that is a door, and where it leads, a doorway or nowhere (§1.3). For a doorway, its
+**What it reads from the world (our `World` records, AF1).** The live door cells and the exits
+of their placements, each a doorway or no passage (§1.3). For a doorway, its
 arrival (§1.3): the way she leaves by, the view's place in the next room, and how fast the
 passage carries her, if the doorway sets it; whether the doorway's room keeps the items dark;
 and the next room, which the room's loading (R2) loads. Whether the room she is in keeps the
 items dark (a room's own flag).
 
-**What it reads from the blocks (W2, world-blocks).** Nothing at run time. A door cell's
-answer to her motion is world-blocks' (#1021): `Air` where it leads to a doorway, `Solid` where
-it leads nowhere. That answer decides whether her move goes on into the door; this domain
-decides whether the touch starts a passage.
+**What it reads from the blocks (W2, world-blocks).** [DoorCells](world-blocks.md#doorcells)
+gives movement its collision answer. The passage reads the active door contacts presented by
+the room and decides which touch starts a passage.
 
 **What it reads from the camera (CAM).** The camera's position, `P.S`, as the frame of the touch
 left it. The passage then sets it (§1.4); the camera doesn't run during the passage.
@@ -175,8 +176,12 @@ R2 owns what each does and in what order; the passage owns when.
 - A cell a look reaches counts as one a move reaches [touch-look]
 - The door holds the items dark when the room she is in keeps them dark, or the doorway's room
   does; otherwise not [touch-dark-here, touch-dark-there, touch]
+- Reaching any active cell of a placed door selects its one exit, as world-blocks'
+  [DoorCells](world-blocks.md#doorcells) states. The destination's arrival gives the direction
+  of travel [touch-authored-active, touch-authored-active-2, touch-authored-active-3, slide-up].
 - A frame of play in which every door cell she reaches leads nowhere → it starts no passage
   [touch-nowhere]
+- Reaching a sealed cell gives no door contact [touch-authored-sealed].
 - A cell that stands for a door cell, reached → it is a reach of that door: her motion follows a
   stand-in to the cell it stands for, and reports that cell [touch-stand-in]
 - A frame of play in which she reaches no door cell → nothing [touch-no-door, touch-none]

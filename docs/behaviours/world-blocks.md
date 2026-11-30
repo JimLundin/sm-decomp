@@ -14,6 +14,8 @@ entries of §6 have their own section at its end.
 
 ## Header
 
+Mechanisms: types::bounded, types::program, types::room_cell
+
 **Scope: the first of four parts.** The plan's W2, blocks that react, is too large for one spec
 (about five rounds), so it is split into four parts, each one verifiable on its own:
 
@@ -42,9 +44,12 @@ replaces world_blocks' own script runner: the walk in `Running::advance` (`place
 script's step `Step` and the wait `Frames` with its bound `MOST_FRAMES` (`reactions.rs`), and the
 first step's index `FirstStep::index` (`rules.rs`). Nothing in `game`, `verify` or `data` changes.
 
-**Shared checked ranges.** The program counts and the room-cell indices `DoorPlace` and
-`ShapeNumber` use [checked ranges](../cleanroom/MECHANISMS.md#checked-ranges).
-`DoorCells` and `SlopeCells` state how the room reads each index.
+**Shared room cells.** [Shared checked ranges](../cleanroom/MECHANISMS.md#checked-ranges)
+describe the program counts. `DoorCells` and `SlopeCells` describe live room cells.
+Movement reads their answers through the shared `GridCell`, `Span` and `World` interface.
+Room loading supplies placed doors and oriented terrain. The live grid replaces the shape lookup
+and orientation in world-blocks' `motion::slope`. The room's `door_cells` supplies door contacts
+from that same grid.
 
 **What samus-movement must add.** One output: each cell she is inside (`TouchedCells`) comes with
 its point, her top edge, her centre or her bottom edge, a stand-in already resolved to the cell it
@@ -138,10 +143,9 @@ reads them back gets every mark as it gave it. By the kind (§9.1):
 - `Air`, `PlainAir`, `Solid`: a number, 0 to 255, that nothing in this spec reads; kept.
 - `AirWithSpikes`, `GrappleBlock`, `Spikes`: a number, 0 to 255, that their part reads (part 3);
   kept.
-- `Door`: its `DoorPlace` (`DoorCells`), and a flag, `bool`, that
-  this spec doesn't read; kept.
-- `Slope`: its `ShapeNumber`; whether it is flipped across and whether down, two `bool`s
-  (`SlopeCells`); and a flag, `bool`, that nothing reads; kept.
+- `Door`: its placed door's room-local key (`DoorCells`), and a flag kept with the cell.
+- `Slope`: its oriented collision geometry (`SlopeCells`). The room keeps the supplied flag
+  independently of collision.
 - `StandInAcross`, `StandInDown`: its reach, −128 to 127 cells (`StandIns`).
 - The six reacting kinds: the room's number for the mark, 0 to 255, kept, and what the mark is,
   which the room's loading gives with it (R2) and the rest of this section states.
@@ -174,6 +178,8 @@ caller can build each part at any value this spec allows and read each part back
 `before` builds it and its `after` reads it. A scroll reaction's touch and a hold until the run both
 last to the next run that isn't paused, so a paused frame carries them to the next frame
 (`TheScriptsRun`, `ScrollCells`).
+The checkpoint carries the live door and terrain cells, including a cell changed since room
+load. The caller restores them with the same room content (`DoorCells`, `SlopeCells`).
 
 A running reaction holds where its script stands as a program's cursor does (§2): before a step or
 on the step that holds, the frames it still holds, and the count left of a repeat it is in, or
@@ -206,8 +212,8 @@ The blocks' content repeats nothing, so the count is none in every vector.
 | the view | the screen's top-left in the room, `(x, y)` in pixels, 0 or more, as the camera left it the frame before | `LinesInView` |
 | the other parts' transfers | a count: the transfers the frame's other parts queue before the run | `QueueLimits` |
 | the other parts' draws | each frame, for each place that holds another part's reaction and takes transfers or blocks in the run, the transfers and the blocks it takes at its place in the run: the place; a count, 0 or more, of the transfers it queues there other than its lines; and the lines its reaction draws, in order, each as a step's line (first cell, way, looks), none or more. A frame gives at most one draw for a place, and only for a place that holds another part's reaction; a frame that gives any other is refused (`DrawsByPlace`) | `LinesInView`, `OutOfViewEndsTheDraw`, `QueueLimits`, `DrawBuffer`, `DrawsByPlace` |
-| the room's doors | for each place among the room's doors, whether its door leads to another room (R1) | `DoorCells` |
-| the room's slope shapes | the imported shapes (`SlopeCells`), one per shape a slope cell's mark can name | `SlopeCells` |
+| the room's doors | for each place among the room's doors, the placement's exit or no passage (R1) | `DoorCells` |
+| terrain shapes | the shapes used by placed cells, resolved at room loading (R2) | `SlopeCells` |
 | her motion's questions | spans of her body: each its first cell `(x, y)`, each 0 to 4,095; the way it steps, `Down` (down a column), `Left` (leftward along a row) or `Right` (rightward along a row); and its length, 1 or more cells (`PastTheEdges`) | `WhatHerMotionMeets`, `PastTheEdges` |
 | the room's size | 1 to 255 cells across, 1 or more down, at most 12,800 cells | `PastTheEdges`, `StandIns` |
 
@@ -999,7 +1005,7 @@ the camera brings the cell into view again.
   reaction of the room, is refused there.
 - **Room loading and the doors (R1, R2):** when the run is paused; whether each door leads to
   another room.
-- **Room loading (R2), §9:** the slope shapes, imported; a room whose slope cell names no shape,
+- **Room loading (R2), §9:** resolved terrain geometry. A room whose terrain cell names no shape,
   whose stand-in names a cell outside it or whose stand-ins loop, is refused there. A room that
   places another part's placement no part yet takes is the caller's typed Unsupported
   ([gaps](world-blocks.gaps.md)).
@@ -1035,12 +1041,12 @@ this domain doesn't name is another part's, which this domain keeps as the room 
 | `AirWithSpikes` | air with spikes in it | another part's (part 3) | air |
 | `BombAir` | air her bombs act on | `ReactingAir` | air |
 | `BombBlock` | a block her bombs break | `Block` | answered per touch |
-| `Door` | a door's cell; its mark names its door, by its place in the room's doors | another part's (part 2) | `DoorCells` |
+| `Door` | a door's cell; its mark names its placed door | another part's (part 2) | `DoorCells` |
 | `GrappleBlock` | a block her grapple holds | another part's (part 3) | solid |
 | `PlainAir` | a second kind of open air, which nothing in the game tells from `Air` (below) | another part's | air |
 | `ShotAir` | air her shots act on | `ReactingAir` | air |
 | `ShotBlock` | a block her shots break, a door's cap among them | `Block` | solid |
-| `Slope` | a sloped or stepped cell; its mark names its shape and its flips | another part's (samus-movement) | `SlopeCells` |
+| `Slope` | a sloped or stepped cell; its geometry gives the depth profile or solid quarters | another part's (samus-movement) | `SlopeCells` |
 | `Solid` | a plain solid block | `Solid` | solid |
 | `Spikes` | a solid block with spikes | another part's (part 3) | solid |
 | `StandInAcross` | a cell that stands for another along the room's rows; its mark is its reach | `StandInAcross` | `StandIns` |
@@ -1076,43 +1082,50 @@ the rule below, and the gaps record that no observation tells it from `Air`.
 
 ### DoorCells
 - kind: mechanic.
-- summary: a door's cell is open to her when its door leads to another room, and stops her
-  otherwise.
+- summary: each active cell of a placed door selects that door's exit.
 - params: none.
 - switch: none.
-- A `Door` cell whose door leads to another room → air [C-door-leads]
-- A `Door` cell whose door leads nowhere → solid [C-door-nowhere]; such a door is an elevator's,
-  and the signal it gives the elevator as she meets it is R1's (§8)
-- A `Door` cell whose mark names a place past the room's doors → it stops her, a difference
-  [LEGACY](../LEGACY.md) names [C-door-past-the-list]
-- `DoorPlace` is a zero-based door index from 0 to 127. The room's door lookup (R1) reads it.
-  Place 127 selects the 128th door when present. A shorter list has no door at that place
-  [C-door-past-the-list].
-- checked: oracle (the harness's cases); constructed.
+- A placement owns its footprint in the source room and one exit. Each active cell in that
+  footprint names the placement by its room-local key. Door contact reads the key.
+  The key is a zero-based `DoorPlace` and can address the 129th entry [C-door-wide].
+- An active cell whose door leads to a doorway → air to movement and that doorway to passage.
+  Changing the placement's exit changes the doorway selected from every active cell
+  [C-door-leads, C-door-wide].
+- An active cell whose door has no passage → solid and no passage. An elevator's signal when
+  she meets it is R1's (§8) [C-door-nowhere].
+- A cell replaced with solid → solid and no door contact. Other cells of the placement keep
+  their exit. Replacing the sealed cell with its door cell makes it active again [C-door-wide].
+- A source mark outside its room's door list → the production contact path
+  refuses it. A scoped movement observation of the missing door answers solid
+  ([LEGACY](../LEGACY.md), [C-door-past-the-list]).
+- Restoring a current-build checkpoint restores the live cells that determine door contact.
+  The same subsequent questions and inputs give the same collision and passage at the
+  following cuts [C-door-wide].
+- checked: oracle (listed doors in the harness's cases); constructed.
 
 ### SlopeCells
 - kind: mechanic.
-- summary: a slope cell meets her motion as its shape, mirrored by its flips.
-- params: the room's slope shapes, imported content like the reactions (§2): each is either a
-  **square**, four 8 px quarters (upper left, upper right, lower left, lower right), each solid or
-  open; or a **surface**: for each of its 16 pixel columns, the first at its left edge, its depth
-  from the open side in pixels, 0 to 31, and a walk factor in 1/256ths.
+- summary: a terrain cell gives movement the geometry resolved for its live placement.
+- params: the room's terrain shapes, each either a square of four 8 px quarters or a surface
+  with a depth in pixels at each of 16 columns and a walk factor in 1/256ths.
 - switch: none.
-- `ShapeNumber` is a zero-based slope shape index from 0 to 31. The room's slope shape lookup
-  reads it. The 32 shapes follow numeric order. Shape 31 selects the last shape.
-- A slope cell's mark gives whether it is flipped across, down, both or neither.
-- A square shape → a stepped cell: each quarter solid as the shape's quarter at the mirrored
-  place, flipped across swapping left and right and flipped down swapping upper and lower
-  [C-slope-stepped, C-slope-stepped-flipped]
-- A surface not flipped down → a sloped floor; flipped down → a sloped ceiling with the same
-  depths [C-slope-floor, C-slope-ceiling]
-- A surface flipped across → its depths in reverse column order [C-slope-across]
-- A depth of 17 or more → 17, a column far past the cell (samus-movement's `Slope`); 16 is an
-  empty column [C-slope-deep]
-- The walk factor → the shape's [C-slope-floor, C-slope-ceiling]
-- A mark that names no shape of the room's: the room's loading refuses the room (R2), so this
-  domain never meets one.
-- checked: oracle (the harness's cases); constructed (the flips).
+- Room loading resolves a placed shape and its orientation. An authored shape reference is a
+  key in the terrain catalog. Room loading reads it and can resolve the 33rd entry
+  [C-terrain-wide].
+- A square → four solid or open quarters in upper-left, upper-right, lower-left, lower-right
+  order. Mirroring across swaps left and right. Mirroring down swaps upper and lower
+  [C-slope-stepped, C-slope-stepped-flipped, C-terrain-wide].
+- A surface placed as a floor or ceiling → that face with 16 depths from its open side, in
+  left-to-right column order. Mirroring across reverses the depths. Mirroring down exchanges
+  floor and ceiling and preserves the depths. The walk factor follows the shape
+  [C-slope-floor, C-slope-ceiling, C-slope-across, C-terrain-wide].
+- A depth of 17 or more → 17, a column far past the cell. A depth of 16 is an empty column
+  [C-slope-deep].
+- A cell replaced with new geometry → the next movement query gives that geometry. Restoring
+  a current-build checkpoint restores the live geometry and the subsequent movement cuts for
+  the same inputs [C-terrain-wide].
+- A reference with no catalog entry → room loading refuses it (R2) [C-terrain-missing].
+- checked: oracle (listed shapes in the harness's cases); constructed.
 
 ### StandIns
 - kind: mechanic.
