@@ -1,13 +1,12 @@
 use crate::intent::{SpriteDraw, on_screen};
 use data::assets::flashback::Scene;
-use screens_flashback::Art;
+use screens_flashback::{Art, BurstSize};
 pub use screens_flashback::{
-    Effects, HurtColours, IntroRequest, ReturnDissolve, RingKnockback, RoomPlay, Rules,
-    ShotCandidate, ShotId, ShotKind,
+    Effects, FlashRow, IntroRequest, ReturnDissolve, RingKnockback, RoomPlay, Rules, ShotCandidate,
+    ShotId, ShotKind,
 };
-use types::flashback::BurstPlace;
 pub use types::flashback::{EncounterState, RoomBackgroundY};
-use types::{Colour, Pair, Palette, Parity, Px, ROW_COLOURS, RowColours};
+use types::{Pair, Palette, Parity, Px, ROW_COLOURS, RowColours};
 
 pub const fn start(state: &mut EncounterState, background_y: RoomBackgroundY) {
     screens_flashback::admit_start(state, background_y);
@@ -19,8 +18,9 @@ pub fn turn(
     parity: Parity,
     dissolve: ReturnDissolve,
     play: &RoomPlay,
+    normal: RowColours,
 ) -> Effects {
-    screens_flashback::beat(state, rules, parity, dissolve, play)
+    screens_flashback::beat(state, rules, parity, dissolve, play, normal)
 }
 
 #[must_use]
@@ -30,16 +30,10 @@ pub fn draw(state: &EncounterState, art: &Scene, camera: Pair<Px>) -> SpriteDraw
         let clip = match picture.art {
             Art::MotherBrain => art.brain.as_slice(),
             Art::Ring(_) => art.ring.as_slice(),
-            Art::Burst(BurstPlace::Near | BurstPlace::Low | BurstPlace::High) => {
-                art.small_burst.as_slice()
-            }
-            Art::Burst(
-                BurstPlace::Centre
-                | BurstPlace::UpperRight
-                | BurstPlace::LowerLeft
-                | BurstPlace::UpperLeft
-                | BurstPlace::LowerRight,
-            ) => art.large_burst.as_slice(),
+            Art::Burst { size, .. } => match size {
+                BurstSize::Small => art.small_burst.as_slice(),
+                BurstSize::Large => art.large_burst.as_slice(),
+            },
         };
         if let Some(map) = clip.get(usize::from(picture.image.0).wrapping_sub(1)) {
             let next = draw.pieces.len();
@@ -58,17 +52,13 @@ pub fn draw(state: &EncounterState, art: &Scene, camera: Pair<Px>) -> SpriteDraw
     draw
 }
 
-#[must_use]
-pub const fn flash_colours(art: &Scene, flash: HurtColours) -> RowColours {
-    match flash {
-        HurtColours::White => RowColours([Colour::from_channels([31; 3]); ROW_COLOURS]),
-        HurtColours::Normal => art.normal_boss,
-    }
-}
-
-pub const fn publish_flash(palette: &mut Palette, row: RowColours) {
-    if let Some(boss) = palette.0.as_chunks_mut::<ROW_COLOURS>().0.last_mut() {
-        *boss = row.0;
+pub fn publish_flash(palette: &mut Palette, flash: FlashRow) {
+    let rows = palette.0.as_chunks_mut::<ROW_COLOURS>().0.iter_mut();
+    if let Some(row) = rows
+        .skip(crate::production::room_loading::SPRITE_ROW)
+        .nth(usize::from(flash.sprite.0))
+    {
+        *row = flash.row_colours().0;
     }
 }
 
@@ -92,7 +82,6 @@ pub struct Cut<'a> {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Publication {
     pub effects: Option<Effects>,
-    pub colours: Option<RowColours>,
     pub draw: Option<SpriteDraw>,
     pub background_y: Option<RoomBackgroundY>,
 }
@@ -112,14 +101,11 @@ pub(in crate::production) fn advance(
             parity,
             dissolve,
             play,
-        } => Some(turn(state, rules, parity, dissolve, play)),
+        } => Some(turn(state, rules, parity, dissolve, play, art.normal_boss)),
         Phase::Held => None,
     };
     Publication {
         effects,
-        colours: effects
-            .and_then(|effects| effects.palette)
-            .map(|flash| flash_colours(art, flash)),
         draw: cut.drawing.map(|camera| draw(state, art, camera)),
         background_y: cut.drawing.map(|_| state.background_y),
     }
