@@ -639,7 +639,9 @@ pub(super) fn assert_checkpoint_holds_the_admitted_picture(
     else {
         panic!("Zebes returns its held picture");
     };
-    assert!(held.scene.picture == finished.scene.picture);
+    let picture_held = held.scene.picture == finished.scene.picture;
+    assert!(picture_held, "the lag cut holds its finished picture");
     assert_eq!(held.scene.requests, screens_zebes::Requests::NONE);
-    assert!(restored.state() == live.state());
+    let state_held = restored.state() == live.state();
+    assert!(state_held, "the lag cut holds its finished state");
 }
