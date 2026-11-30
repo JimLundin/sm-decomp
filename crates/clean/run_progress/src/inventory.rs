@@ -1,65 +1,55 @@
-use core::num::Wrapping;
-
-use enum_map::{Enum, EnumMap, enum_map};
-use types::{Beam, Item, Set};
-
-pub type Count = Wrapping<u16>;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
-pub enum Supply {
-    Energy,
-    Reserve,
-    Missiles,
-    SuperMissiles,
-    PowerBombs,
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum ReserveMode {
-    #[default]
-    NoTank,
-    Automatic,
-    Manual,
-}
+use enum_map::{EnumMap, enum_map};
+use serde::{Deserialize, Serialize};
+use types::supplies::{Reserve, ReserveMode, Stock, Supplies, Supply};
+use types::{Beam, Item, Set, WholeEnergy};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Pickup {
     Item(Item),
     Beam(Beam),
-    Tank { supply: Supply, amount: Count },
+    Tank { supply: Supply, amount: u16 },
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Supplies(pub EnumMap<Supply, Count>);
+const STARTING_CAPACITY: u16 = 99;
+const NEW_FILE_ENERGY: WholeEnergy =
+    WholeEnergy::new(STARTING_CAPACITY).expect("new file energy fits");
 
-impl Default for Supplies {
-    fn default() -> Self {
-        Self(enum_map! {
-            Supply::Energy => NEW_FILE_ENERGY,
-            Supply::Reserve => EMPTY,
-            Supply::Missiles => EMPTY,
-            Supply::SuperMissiles => EMPTY,
-            Supply::PowerBombs => EMPTY,
-        })
-    }
-}
-
-const NEW_FILE_ENERGY: Count = Wrapping(99);
-const EMPTY: Count = Wrapping(0);
-
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Inventory {
     pub items: Set<Item>,
     pub items_switched_on: Set<Item>,
     pub beams: Set<Beam>,
     pub beams_switched_on: Set<Beam>,
-    pub capacity: Supplies,
-    pub held: Supplies,
-    pub reserve_mode: ReserveMode,
+    /// Current main energy belongs to Health; only its capacity is stored here.
+    pub supplies: Supplies,
+}
+
+impl Default for Inventory {
+    fn default() -> Self {
+        Self {
+            items: Set::default(),
+            items_switched_on: Set::default(),
+            beams: Set::default(),
+            beams_switched_on: Set::default(),
+            supplies: Supplies {
+                energy_capacity: NEW_FILE_ENERGY,
+                reserve: Reserve {
+                    energy: WholeEnergy::ZERO,
+                    capacity: WholeEnergy::ZERO,
+                    mode: ReserveMode::NoTank,
+                },
+                ammunition: enum_map! { _ => Stock::EMPTY },
+            },
+        }
+    }
 }
 
 impl Inventory {
-    pub(crate) fn take(&mut self, pickup: Pickup, switches_off: &EnumMap<Beam, Vec<Beam>>) {
+    pub(crate) fn take(
+        &mut self,
+        pickup: Pickup,
+        switches_off: &EnumMap<Beam, Vec<Beam>>,
+    ) -> Option<WholeEnergy> {
         // Spec: TakingItems.
         match pickup {
             Pickup::Item(item) => {
@@ -73,21 +63,35 @@ impl Inventory {
                 self.beams[beam] = true;
                 self.beams_switched_on[beam] = true;
             }
-            Pickup::Tank { supply, amount } => self.take_tank(supply, amount),
+            Pickup::Tank { supply, amount } => return self.take_tank(supply, amount),
         }
+        None
     }
 
-    fn take_tank(&mut self, supply: Supply, amount: Count) {
-        self.capacity.0[supply] += amount;
+    fn take_tank(&mut self, supply: Supply, amount: u16) -> Option<WholeEnergy> {
+        let supplies = &mut self.supplies;
         match supply {
-            Supply::Energy => self.held.0[supply] = self.capacity.0[supply],
-            Supply::Reserve if self.reserve_mode == ReserveMode::NoTank => {
-                self.reserve_mode = ReserveMode::Automatic;
+            Supply::Energy => {
+                supplies.energy_capacity = grow_capacity(supplies.energy_capacity, amount);
+                return Some(supplies.energy_capacity);
             }
-            Supply::Reserve => {}
-            Supply::Missiles | Supply::SuperMissiles | Supply::PowerBombs => {
-                self.held.0[supply] += amount;
+            Supply::Reserve => {
+                let reserve = &mut supplies.reserve;
+                reserve.capacity = grow_capacity(reserve.capacity, amount);
+                if reserve.mode == ReserveMode::NoTank {
+                    reserve.mode = ReserveMode::Automatic;
+                }
+            }
+            Supply::Ammo(ammo) => {
+                let stock = &mut supplies.ammunition[ammo];
+                stock.capacity = stock.capacity.wrapping_add(amount);
+                stock.count = stock.count.wrapping_add(amount);
             }
         }
+        None
     }
+}
+
+fn grow_capacity(capacity: WholeEnergy, amount: u16) -> WholeEnergy {
+    WholeEnergy::new(capacity.get().saturating_add(amount)).unwrap_or(WholeEnergy::MAX)
 }

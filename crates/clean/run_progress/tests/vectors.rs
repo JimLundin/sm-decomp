@@ -2,9 +2,14 @@
 
 mod support;
 
+use core::num;
 use std::fmt::Debug;
 
-use run_progress::{Condition, EnteredRoom, Progress, RoomStates, Rules, Version};
+use enum_map::enum_map;
+
+use run_progress::{
+    Asked, Condition, EnteredRoom, Progress, RoomStates, Rules, Version, WholeEnergy,
+};
 use support::{Answers, Asks, Check, Named, State, Vector, VectorFile};
 use types::{Area, Entrance};
 
@@ -36,7 +41,7 @@ fn answer(asks: &Asks, progress: &Progress, area: Area, rules: &Rules) -> Answer
         room_state: asks.room_states().map(room_state),
         percentage: asks
             .percentage
-            .then(|| progress.inventory.item_percentage(rules).0),
+            .then(|| progress.inventory.item_percentage(rules)),
         emptied: asks.emptied().map(|q| {
             q.into_iter()
                 .map(|l| progress.emptied.contains(l))
@@ -50,7 +55,7 @@ fn answer(asks: &Asks, progress: &Progress, area: Area, rules: &Rules) -> Answer
                 .map(|&Named(a)| progress.maps[a].is_known())
                 .collect()
         }),
-        zebetites: asks.zebetites.then_some(progress.zebetites.0),
+        zebetites: asks.zebetites.then_some(progress.zebetites.get()),
     }
 }
 
@@ -73,9 +78,21 @@ fn differences(actual: &Progress, expected: &Progress) -> Vec<String> {
         &a.beams_switched_on,
         &e.beams_switched_on,
     );
-    differ(&mut out, "capacity", &a.capacity, &e.capacity);
-    differ(&mut out, "held", &a.held, &e.held);
-    differ(&mut out, "reserve_mode", &a.reserve_mode, &e.reserve_mode);
+    differ(
+        o,
+        "energy_capacity",
+        &a.supplies.energy_capacity,
+        &e.supplies.energy_capacity,
+    );
+    differ(o, "reserve", &a.supplies.reserve, &e.supplies.reserve);
+    for (ammo, stock) in &a.supplies.ammunition {
+        differ(
+            o,
+            &format!("ammunition.{ammo:?}"),
+            stock,
+            &e.supplies.ammunition[ammo],
+        );
+    }
     let (a, e) = (actual, expected);
     differ(&mut out, "events", &a.events, &e.events);
     differ(&mut out, "zebetites", &a.zebetites, &e.zebetites);
@@ -94,10 +111,16 @@ fn differences(actual: &Progress, expected: &Progress) -> Vec<String> {
 fn run(vector: &Vector) -> Vec<String> {
     let (before, rules) = (vector.before.progress(), vector.rules());
     match vector.check() {
-        Check::Frame { reports, after } => {
+        Check::Frame {
+            reports,
+            after,
+            asked,
+        } => {
             let mut progress = before;
-            progress.apply(&rules, &reports);
-            differences(&progress, &after)
+            let actual = progress.apply(&rules, &reports);
+            let mut out = differences(&progress, &after);
+            differ(&mut out, "fill_energy", &actual, &asked);
+            out
         }
         Check::Asks { asks, answers } => {
             let mut out = Vec::new();
@@ -134,6 +157,27 @@ fn a_new_file_is_the_headers_start() {
     let header = State::default().progress();
     let failures = differences(&Progress::default(), &header);
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn percentages_do_not_wrap_at_a_word() {
+    let rules = Rules {
+        divisors: enum_map! { _ => num::NonZeroU16::MIN },
+        ..Rules::reference()
+    };
+    let mut inventory = Progress::default().inventory;
+    inventory.supplies.energy_capacity = WholeEnergy::MAX;
+    inventory.supplies.reserve.capacity = WholeEnergy::MAX;
+    for stock in inventory.supplies.ammunition.values_mut() {
+        stock.capacity = u16::MAX;
+    }
+    assert_eq!(inventory.item_percentage(&rules), 262_139);
+}
+
+#[test]
+fn an_empty_batch_requests_nothing() {
+    let mut progress = Progress::default();
+    assert_eq!(progress.apply(&Rules::reference(), &[]), Asked::Nothing);
 }
 
 fn frame(before: &str, reports: &str) -> String {
