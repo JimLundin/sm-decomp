@@ -833,5 +833,6 @@ decoding.
 The authored ramp also feeds two movement probes through the live room. The horizontal
 move in samus-movement's `C-slope-turn-walk` requests 0.C000 px. At factor 193/256 it moves
 0.90C0 px, so x goes from 0145.4000 to 0145.D0C0. The ceiling probe uses
-`C-slope-ceiling-push` with the ascending column order. At local column 15 the depth is
-15 px. This gives the same downward correction as the standalone movement vector.
+`C-slope-ceiling-push` with the descending column order. At local column 15 the depth
+from the open side is zero. The traditional ceiling vector describes that same face as
+surface height 15. Both yield the same downward correction.
