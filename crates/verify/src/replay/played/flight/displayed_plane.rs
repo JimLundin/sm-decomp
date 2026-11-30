@@ -50,13 +50,16 @@ fn selection(registers: &Registers) -> [Observation; 6] {
     ]
 }
 
-fn affine(registers: &Registers) -> [Observation; 4] {
+fn affine(registers: &Registers) -> [Observation; 6] {
     let [m7a, m7b, m7c, m7d] = registers.mode7.matrix;
+    let [bg1, ..] = registers.scroll;
     [
         Observation::quantity("flight.displayed-plane.a", m7a.into()),
         Observation::quantity("flight.displayed-plane.b", m7b.into()),
         Observation::quantity("flight.displayed-plane.c", m7c.into()),
         Observation::quantity("flight.displayed-plane.d", m7d.into()),
+        Observation::quantity("flight.displayed-plane.bg1-hofs", bg1.x.into()),
+        Observation::quantity("flight.displayed-plane.bg1-vofs", bg1.y.into()),
     ]
 }
 

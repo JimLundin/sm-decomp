@@ -22,8 +22,7 @@ at cut 32 in `flight.music`. Audio supplies the reply about whether a track is w
 After setup, the played run compares the display mode, main-screen layers,
 brightness, plane overflow and drawing origin with the oracle's PPU registers.
 At visible Mode 7 cuts 84 through 467 it also checks the four committed matrix
-coefficients. Cut 468 selects tiled Mode 1. The oracle records ordinary BG1
-scroll in ten bits. Dedicated Mode 7 offsets and pixel composition are
+coefficients and the ten-bit BG1 scroll registers. Cut 468 selects tiled Mode 1. Dedicated Mode 7 offsets and pixel composition are
 outside these comparisons.
 
 At cut 803, movie frame 8,315, the flight turns the dark screen over to arrival during a
