@@ -16,12 +16,13 @@
 # hud_finished what the bar read as its energy, frame count and count of
 # finished frames, and hud_held whether it read the elevator holding her.
 # ordinary in a before snapshot is what the last ordinary frame left the
-# HUD's carried inputs; hud_carried is what the bar read of them, and
-# hud_events the HUD events it read, none listed meaning none at all.
+# HUD's carried inputs; hud_carried is what the bar read of them.
+# supplies and hud_supplies give the current and displayed tank fields.
+# hud_events gives the HUD events it read, none listed meaning none at all.
 # colours in a before snapshot names the colours the last publication left;
-# carried.colours is that name. hud_count is the status bar frame count. energy, capacity and language in a
-# before snapshot are her current energy, her capacity and the chosen
-# language. carried is what the dispatch hands the explosion, its listed fields
+# carried.colours is that name. hud_count is the status bar frame count.
+# energy and language are her whole energy and the chosen language.
+# carried is what the dispatch hands the explosion, its listed fields
 # asserted; its sprites are the published picture's timer pieces.
 # Recorded vectors name their row and cut; their values are the record's.
 
@@ -193,25 +194,25 @@ after = { phase = "Hold", hold = 9, finished = 6, room_work = 1, random_draws = 
 id = "B-locked-picture"
 source = "constructed"
 entries = ["LockedRoomPass", "LockedStatusBar", "PlatformWait"]
-before = { phase = "Fade", light = 9, published_light = 9, finished = 300, hud_count = 43, energy = 31, ordinary = { capacity = 299, reserve = 57, reserve_automatic = true, missiles = [7, 15], position = [131, 75], room = "Shaft" } }
+before = { phase = "Fade", light = 9, published_light = 9, finished = 300, hud_count = 43, energy = 31, supplies = { capacity = 299, reserve = 57, reserve_capacity = 100, reserve_automatic = true, missiles = [7, 15] }, ordinary = { position = [131, 75], room = "Shaft" } }
 takes = ["Begin", "Publish"]
-after = { phase = "Fade", light = 8, published_light = 8, finished = 301, hud_count = 44, room_work = 1, random_draws = 1, play_frames = 1, clock = "Frozen", sprite_order = ["Timer", "Body"], hud_drawn = true, hud_held = true, hud_energy = 31, hud_frame = 43, hud_finished = 300, hud_carried = { capacity = 299, reserve = 57, reserve_automatic = true, missiles = [7, 15], position = [131, 75], room = "Shaft" }, hud_events = [], events = ["ContinueRoom"] }
+after = { phase = "Fade", light = 8, published_light = 8, finished = 301, hud_count = 44, room_work = 1, random_draws = 1, play_frames = 1, clock = "Frozen", sprite_order = ["Timer", "Body"], hud_drawn = true, hud_held = true, hud_energy = 31, hud_frame = 43, hud_finished = 300, hud_supplies = { capacity = 299, reserve = 57, reserve_capacity = 100, reserve_automatic = true, missiles = [7, 15] }, hud_carried = { position = [131, 75], room = "Shaft" }, hud_events = [], events = ["ContinueRoom"] }
 
 [[vector]]
 id = "B-carry"
 source = "constructed"
 entries = ["DepartureHandoff"]
-before = { phase = "Explosion", target = "ZebesFlight", light = 0, published_light = 0, timer_visible = false, shaft_rotates = false, finished = 517, final_room_published = true, displayed_timer_pieces = [51, 52, 53], colours = "Colours-77", energy = 61, capacity = 299, language = "Japanese" }
+before = { phase = "Explosion", target = "ZebesFlight", light = 0, published_light = 0, timer_visible = false, shaft_rotates = false, finished = 517, final_room_published = true, displayed_timer_pieces = [51, 52, 53], colours = "Colours-77", language = "Japanese" }
 takes = ["Begin"]
-after = { phase = "Dispatched", random_draws = 0, play_frames = 0, events = ["DispatchExplosion"], carried = { finished = 517, energy = 61, capacity = 299, subtitles = "WithJapanese", destination = "LandingSite", sprites = [51, 52, 53], colours = "Colours-77" } }
+after = { phase = "Dispatched", random_draws = 0, play_frames = 0, events = ["DispatchExplosion"], carried = { finished = 517, subtitles = "WithJapanese", destination = "LandingSite", sprites = [51, 52, 53], colours = "Colours-77" } }
 
 [[vector]]
 id = "B-carry-english"
 source = "constructed"
 entries = ["DepartureHandoff"]
-before = { phase = "Explosion", target = "ZebesFlight", light = 0, published_light = 0, timer_visible = false, shaft_rotates = false, finished = 9, final_room_published = true, energy = 5, capacity = 99, language = "English" }
+before = { phase = "Explosion", target = "ZebesFlight", light = 0, published_light = 0, timer_visible = false, shaft_rotates = false, finished = 9, final_room_published = true, language = "English" }
 takes = ["Begin"]
-after = { phase = "Dispatched", events = ["DispatchExplosion"], carried = { finished = 9, energy = 5, capacity = 99, subtitles = "EnglishOnly", destination = "LandingSite" } }
+after = { phase = "Dispatched", events = ["DispatchExplosion"], carried = { finished = 9, subtitles = "EnglishOnly", destination = "LandingSite" } }
 
 [[vector]]
 id = "R-reach-164"
@@ -258,9 +259,9 @@ after = { phase = "Explosion", final_room_published = true, timer = 4914, timer_
 id = "R-dispatch-242"
 source = "recorded: chain-any-0011-DF45 cut 241 to 242"
 entries = ["CutsMakeWork", "DepartureHandoff"]
-before = { phase = "Explosion", target = "ZebesFlight", light = 0, published_light = 0, timer = 4914, timer_visible = false, shaft_rotates = false, finished = 12033, final_room_published = true, energy = 24, capacity = 99, language = "English" }
+before = { phase = "Explosion", target = "ZebesFlight", light = 0, published_light = 0, timer = 4914, timer_visible = false, shaft_rotates = false, finished = 12033, final_room_published = true, language = "English" }
 takes = ["Begin"]
-after = { phase = "Dispatched", room_work = 0, play_frames = 0, events = ["DispatchExplosion"], carried = { finished = 12033, energy = 24, capacity = 99, subtitles = "EnglishOnly", destination = "LandingSite" } }
+after = { phase = "Dispatched", room_work = 0, play_frames = 0, events = ["DispatchExplosion"], carried = { finished = 12033, subtitles = "EnglishOnly", destination = "LandingSite" } }
 
 [[vector]]
 id = "B-begin-awaiting"
