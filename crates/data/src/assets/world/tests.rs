@@ -34,7 +34,12 @@ fn room(id: RoomId) -> Room {
             down: 0xa0,
         },
         item_lighting: ItemLighting::Lit,
-        doors: vec![Door::Nowhere, Door::To(doorways::ELEVATOR_TO_FALLING_TILE)],
+        doors: [Door::Nowhere, Door::To(doorways::ELEVATOR_TO_FALLING_TILE)]
+            .map(|exit| PlacedDoor {
+                exit,
+                footprint: Vec::new(),
+            })
+            .to_vec(),
         conditional: vec![Conditional {
             condition: Condition::PowerBombs,
             version: version(),
@@ -84,7 +89,7 @@ fn destination_lighting_is_independent_of_source_and_import_order() {
                 let world = World::new(records, vec![INTO_FALLING_TILE]).unwrap();
                 let leaving = world.room(source.id).unwrap();
                 let arriving = world
-                    .room(world.leads_to(leaving.doors[1]).unwrap())
+                    .room(world.leads_to(leaving.doors[1].exit).unwrap())
                     .unwrap();
                 assert_eq!(leaving.item_lighting, source_policy);
                 assert_eq!(arriving.item_lighting, destination_policy);
@@ -118,7 +123,7 @@ fn a_door_leads_into_its_doorways_room_and_a_world_holds_every_doorway_once() {
     assert_eq!(
         doors
             .iter()
-            .map(|&door| world.leads_to(door))
+            .map(|door| world.leads_to(door.exit))
             .collect::<Vec<_>>(),
         [None, Some(rooms::FALLING_TILE_ROOM)]
     );
@@ -130,4 +135,42 @@ fn a_door_leads_into_its_doorways_room_and_a_world_holds_every_doorway_once() {
         World::new(Vec::new(), vec![INTO_FALLING_TILE, INTO_FALLING_TILE]),
         Err(Inconsistent::RepeatedDoorway(INTO_FALLING_TILE.id))
     );
+}
+
+#[test]
+fn doors_can_share_cells_across_versions_but_footprints_cannot_overlap() {
+    let mut source = room(rooms::MORPH_BALL_ROOM);
+    source.conditional[0].version.level = vec![Block::default(); source.size.blocks()];
+    source.default.level = source.conditional[0].version.level.clone();
+    let at = DoorCellPlacement {
+        version: 0,
+        cell: types::Cell { x: 0, y: 0 },
+        flag: true,
+    };
+    source.doors[0].footprint.push(at);
+    source.doors[1]
+        .footprint
+        .push(DoorCellPlacement { version: 1, ..at });
+    let first = &source.level(0).unwrap()[0];
+    let second = &source.level(1).unwrap()[0];
+    assert_eq!(first.kind, BlockKind::Door(DoorIndex(128)));
+    assert_eq!(second.kind, BlockKind::Door(DoorIndex(129)));
+    assert!(World::new(vec![source.clone()], vec![INTO_FALLING_TILE]).is_ok());
+
+    let refused = Err(Inconsistent::DoorFootprint(source.id));
+    let mut bypass = source.clone();
+    bypass.default.level[1].kind = BlockKind::Door(DoorIndex(0));
+    assert_eq!(World::new(vec![bypass], vec![INTO_FALLING_TILE]), refused);
+    for malformed in [
+        at,
+        DoorCellPlacement { version: 2, ..at },
+        DoorCellPlacement {
+            cell: types::Cell { x: 16, y: 0 },
+            ..at
+        },
+    ] {
+        let mut source = source.clone();
+        source.doors[1].footprint.push(malformed);
+        assert_eq!(World::new(vec![source], vec![INTO_FALLING_TILE]), refused);
+    }
 }

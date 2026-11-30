@@ -163,9 +163,9 @@ fn a_door_names_the_room_it_leads_to_by_id() {
             .unwrap()
             .doors
             .iter()
-            .map(|&door| {
+            .map(|door| {
                 world
-                    .leads_to(door)
+                    .leads_to(door.exit)
                     .map_or("nowhere", |to| name(to).unwrap())
             })
             .collect();
@@ -247,10 +247,10 @@ fn each_room_holds_what_the_decoder_reads() {
         assert_eq!(room.scrollers, decoded.scrollers);
         assert_eq!(room.item_lighting, item_lighting(decoded.cre));
         assert_eq!(room.doors.len(), decoded.doors.doors.len());
-        for (&ours, &theirs) in room.doors.iter().zip(&decoded.doors.doors) {
-            match (ours, theirs) {
+        for (ours, &theirs) in room.doors.iter().zip(&decoded.doors.doors) {
+            match (ours.exit, theirs) {
                 (world::Door::To(through), room::Door::ToRoom(at)) => {
-                    let into = world.leads_to(ours).unwrap();
+                    let into = world.leads_to(ours.exit).unwrap();
                     assert_eq!(key(into), Some(at));
                     assert_eq!(
                         doorway_name(through),
@@ -267,6 +267,10 @@ fn each_room_holds_what_the_decoder_reads() {
         for ((place, (index, state)), held) in decoded.states().enumerate().zip(&places) {
             assert_eq!(usize::from(index.0), place);
             let version = room.version(place).unwrap();
+            assert!(
+                room.level(place).unwrap() == state.layers.layer1,
+                "{id:?}: version {place} level",
+            );
             assert_eq!(&version.plms, &state.plms);
             assert_eq!(
                 tileset_index(version.tileset),

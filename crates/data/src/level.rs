@@ -81,6 +81,17 @@ impl DoorIndex {
     const PLACE: u8 = 0x7f;
 
     #[must_use]
+    pub fn from_place(place: usize, flag: bool) -> Option<Self> {
+        let place = u8::try_from(place).ok()?;
+        (place <= Self::PLACE).then_some(Self(place | if flag { !Self::PLACE } else { 0 }))
+    }
+
+    #[must_use]
+    pub const fn flag(self) -> bool {
+        self.0 & !Self::PLACE != 0
+    }
+
+    #[must_use]
     pub fn place(self) -> usize {
         usize::from(self.0 & Self::PLACE)
     }

@@ -235,14 +235,16 @@ pub fn room(
     rooms: &Rooms,
     before: &[types::ScreenKind; world_blocks::SCREEN_COUNT],
 ) -> Result<Room, LoadFault> {
-    let version = version(rooms, through, run.progress)?;
     let room = entered(rooms, through)?;
-    built(room, Some(through), version, rooms, before)
+    let (place, version) = version_of(room, Some(types::Entrance(through.0)), run.progress)?
+        .ok_or(LoadFault::Room(through))?;
+    built(room, Some(through), place, version, rooms, before)
 }
 
 fn built(
     room: &world::Room,
     entered_through: Option<DoorwayId>,
+    version_place: usize,
     version: &world::Version,
     rooms: &Rooms,
     before: &[types::ScreenKind; world_blocks::SCREEN_COUNT],
@@ -257,7 +259,8 @@ fn built(
         return Err(LoadFault::UnplacedPart);
     }
     let width = room.size.blocks_across();
-    let cells = cells(&version.level, width, room.place.area, &rooms.reactions)?;
+    let level = room.level(version_place).ok_or(LoadFault::Geometry)?;
+    let cells = cells(&level, width, room.place.area, &rooms.reactions)?;
     let size = world_blocks::ScreensSize::new(room.size.width, room.size.height)
         .ok_or(LoadFault::Geometry)?;
     let at_start = screens_at_start(&version.scrolls, size)?;
@@ -273,7 +276,7 @@ fn built(
     blocks
         .start_room(&at_start, &placements)
         .map_err(LoadFault::Placement)?;
-    let leads = room.doors.iter().map(|door| match door {
+    let leads = room.doors.iter().map(|door| match door.exit {
         Door::To(_) => world_blocks::DoorLeads::ToAnotherRoom,
         Door::Nowhere => world_blocks::DoorLeads::Nowhere,
     });
@@ -450,8 +453,8 @@ pub fn door_cells(
         let BlockKind::Door(door) = block.kind else {
             continue;
         };
-        let leads = match room.doors.get(door.place()) {
-            Some(&Door::To(through)) => Leads::Doorway {
+        let leads = match room.doors.get(door.place()).map(|door| door.exit) {
+            Some(Door::To(through)) => Leads::Doorway {
                 doorway: types::DoorwayId(through.0),
                 items_dark: items_dark(world, entered_room(world, through)?)?,
             },
@@ -527,7 +530,7 @@ pub fn start(
     random: &mut RandomSequence,
 ) -> Result<Started, LoadFault> {
     let room = rooms.world.room(room).ok_or(LoadFault::Start)?;
-    let version = version_of(room, None, run.progress)?.ok_or(LoadFault::Start)?;
+    let (place, version) = version_of(room, None, run.progress)?.ok_or(LoadFault::Start)?;
     let mut palette = Palette {
         screen: *goal,
         goal: *goal,
@@ -535,7 +538,7 @@ pub fn start(
     tileset_colours(rooms, version.tileset, &mut palette.goal)?;
     contents(version, run, rooms, &mut palette, ActorFetch::Place)?;
     Ok(Started {
-        room: built(room, None, version, rooms, before)?,
+        room: built(room, None, place, version, rooms, before)?,
         actors: actors_of(version, run, false, random)?,
         goal: palette.goal,
         enemy_tiles: version.starting_enemy_tiles.clone(),
@@ -714,7 +717,7 @@ pub fn tileset_of(
     progress: &Progress,
 ) -> Result<Option<data::id::TilesetId>, LoadFault> {
     version_of(room, entrance.map(|door| types::Entrance(door.0)), progress)
-        .map(|version| version.map(|version| version.tileset))
+        .map(|version| version.map(|(_, version)| version.tileset))
 }
 
 pub(super) fn door_enemy_tiles<'a>(
@@ -731,14 +734,16 @@ fn version<'a>(
     progress: &Progress,
 ) -> Result<&'a world::Version, LoadFault> {
     let room = entered(rooms, through)?;
-    version_of(room, Some(types::Entrance(through.0)), progress)?.ok_or(LoadFault::Room(through))
+    version_of(room, Some(types::Entrance(through.0)), progress)?
+        .map(|(_, version)| version)
+        .ok_or(LoadFault::Room(through))
 }
 
 fn version_of<'a>(
     room: &'a world::Room,
     entered_by: Option<types::Entrance>,
     progress: &Progress,
-) -> Result<Option<&'a world::Version>, LoadFault> {
+) -> Result<Option<(usize, &'a world::Version)>, LoadFault> {
     let conditions: Vec<_> = room
         .conditional
         .iter()
@@ -748,16 +753,15 @@ fn version_of<'a>(
         area: area(room.place.area)?,
         entered_by,
     };
-    Ok(
-        match (RoomStates {
-            conditional: &conditions,
-        })
-        .choose(progress, entered)
-        {
-            Version::Conditional(place) => room.version(place),
-            Version::Default => Some(&room.default),
-        },
-    )
+    let place = match (RoomStates {
+        conditional: &conditions,
+    })
+    .choose(progress, entered)
+    {
+        Version::Conditional(place) => place,
+        Version::Default => room.conditional.len(),
+    };
+    Ok(room.version(place).map(|version| (place, version)))
 }
 
 const fn condition(condition: world::Condition) -> run_progress::Condition {

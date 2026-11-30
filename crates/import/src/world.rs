@@ -26,6 +26,7 @@ use data::assets::world::{
     RoomSetup, ScreenCoordinate, Version, World,
 };
 use data::id::{DoorwayId, RoomId, TilesetId};
+use data::level::{Block, BlockKind};
 use data::room::{RoomKey, Screens};
 
 const PLACES: [(RoomId, u16); 10] = [
@@ -214,7 +215,7 @@ fn from_decoded(
     decoded: room::Room,
     doorways: &mut BTreeMap<DoorwayId, Doorway>,
 ) -> Result<Room, Refused> {
-    let doors = decoded
+    let mut doors = decoded
         .doors
         .doors
         .iter()
@@ -254,8 +255,14 @@ fn from_decoded(
                 Why::Layout,
             )),
         })
+        .map(|exit| {
+            exit.map(|exit| world::PlacedDoor {
+                exit,
+                footprint: Vec::new(),
+            })
+        })
         .collect::<Result<Vec<_>, _>>()?;
-    let conditional = decoded
+    let mut conditional = decoded
         .conditional
         .into_iter()
         .map(|entry| {
@@ -265,6 +272,17 @@ fn from_decoded(
             })
         })
         .collect::<Result<Vec<_>, _>>()?;
+    let mut default = version(rom, id, decoded.size, decoded.default)?;
+    let width = usize::from(decoded.size.blocks_across());
+    for (place, version) in conditional
+        .iter_mut()
+        .map(|entry| &mut entry.version)
+        .chain(std::iter::once(&mut default))
+        .enumerate()
+    {
+        door_footprints(&mut version.level, &mut doors, width, place)
+            .ok_or_else(|| room_refusal(id, "door footprint", Why::Layout))?;
+    }
     Ok(Room {
         id,
         place: MapPlace {
@@ -277,8 +295,33 @@ fn from_decoded(
         item_lighting: item_lighting(decoded.cre),
         doors,
         conditional,
-        default: version(rom, id, decoded.size, decoded.default)?,
+        default,
     })
+}
+
+fn door_footprints(
+    level: &mut [Block],
+    doors: &mut [world::PlacedDoor],
+    width: usize,
+    version: usize,
+) -> Option<()> {
+    for (index, block) in level.iter_mut().enumerate() {
+        let BlockKind::Door(mark) = block.kind else {
+            continue;
+        };
+        let door = doors.get_mut(mark.place())?;
+        let cell = types::Cell {
+            x: u16::try_from(index.checked_rem(width)?).ok()?,
+            y: u16::try_from(index.checked_div(width)?).ok()?,
+        };
+        door.footprint.push(world::DoorCellPlacement {
+            version,
+            cell,
+            flag: mark.flag(),
+        });
+        block.kind = BlockKind::default();
+    }
+    Some(())
 }
 
 const fn item_lighting(cre: u8) -> world::ItemLighting {

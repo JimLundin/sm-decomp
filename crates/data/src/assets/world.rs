@@ -5,7 +5,7 @@ pub use types::{BossKind, Event, Fixed, Heading, Item, Pair, Px, Set, Side};
 
 use crate::assets::actors::{DoorEnemyTiles, EnemyGraphics, EnemyTilePatch};
 use crate::id::{DoorwayId, RoomId, TilesetId};
-use crate::level::{Block, ScrollArea};
+use crate::level::{Block, BlockKind, DoorIndex, ScrollArea};
 use crate::plm::PlmPopulation;
 use crate::room::{Area, Screens, Scrollers};
 
@@ -13,6 +13,20 @@ use crate::room::{Area, Screens, Scrollers};
 pub enum Door {
     To(DoorwayId),
     Nowhere,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PlacedDoor {
+    pub exit: Door,
+    pub footprint: Vec<DoorCellPlacement>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DoorCellPlacement {
+    // Conditional versions are kept in evaluation order and the default follows them.
+    pub version: usize,
+    pub cell: types::Cell,
+    pub flag: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -156,7 +170,7 @@ pub struct Room {
     pub size: Screens,
     pub scrollers: Scrollers,
     pub item_lighting: ItemLighting,
-    pub doors: Vec<Door>,
+    pub doors: Vec<PlacedDoor>,
     pub conditional: Vec<Conditional>,
     pub default: Version,
 }
@@ -168,6 +182,38 @@ impl Room {
             .get(place)
             .map(|entry| &entry.version)
             .or_else(|| (place == self.conditional.len()).then_some(&self.default))
+    }
+
+    #[must_use]
+    pub fn level(&self, version: usize) -> Option<Vec<Block>> {
+        let mut level = self.version(version)?.level.clone();
+        // An unresolved cartridge mark can stay in the level only while it is out of reach of all placements.
+        if level.iter().any(
+            |block| matches!(block.kind, BlockKind::Door(mark) if mark.place() < self.doors.len()),
+        ) {
+            return None;
+        }
+        let width = usize::from(self.size.blocks_across());
+        let blocks = self.size.blocks();
+        for (place, door) in self.doors.iter().enumerate() {
+            for placement in door.footprint.iter().filter(|cell| cell.version == version) {
+                let x = usize::from(placement.cell.x);
+                let y = usize::from(placement.cell.y);
+                if x >= width {
+                    return None;
+                }
+                let index = y.checked_mul(width)?.checked_add(x)?;
+                if index >= blocks {
+                    return None;
+                }
+                let block = level.get_mut(index)?;
+                if matches!(block.kind, BlockKind::Door(_)) {
+                    return None;
+                }
+                block.kind = BlockKind::Door(DoorIndex::from_place(place, placement.flag)?);
+            }
+        }
+        Some(level)
     }
 }
 
@@ -182,6 +228,7 @@ pub enum Inconsistent {
     RepeatedRoom(RoomId),
     RepeatedDoorway(DoorwayId),
     MissingDoorway(RoomId),
+    DoorFootprint(RoomId),
 }
 
 fn repeated<T, K: PartialEq>(items: &[T], key: impl Fn(&T) -> K) -> Option<K> {
@@ -207,10 +254,19 @@ impl World {
         let missing = rooms.iter().find(|room| {
             room.doors
                 .iter()
-                .any(|&door| matches!(door, Door::To(id) if !held(id)))
+                .any(|door| matches!(door.exit, Door::To(id) if !held(id)))
         });
         if let Some(room) = missing {
             return Err(Inconsistent::MissingDoorway(room.id));
+        }
+        if let Some(room) = rooms.iter().find(|room| {
+            room.doors
+                .iter()
+                .flat_map(|door| &door.footprint)
+                .any(|cell| cell.version > room.conditional.len())
+                || (0..=room.conditional.len()).any(|version| room.level(version).is_none())
+        }) {
+            return Err(Inconsistent::DoorFootprint(room.id));
         }
         Ok(Self { rooms, doorways })
     }
