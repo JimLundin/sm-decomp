@@ -8,12 +8,14 @@
 #   (the area of the room she is in this frame, the new room's in a frame a door takes her into
 #   another area: "Brinstar", "Ceres", "Crateria", "Maridia", "Norfair", "Tourian" or
 #   "WreckedShip"; listed alphabetically, the order means nothing).
+# - fill_energy: the whole-energy capacity requested of Health after the frame. If omitted,
+#   the model must return no request. This is a result of reports, separate from after.
 # - before: the progress at the frame's start (spec §1). A field left out, in before or after, is
 #   at its start-of-game value (spec §1, The start of a run), and a reader fills it from this
 #   list, never from a model's own start:
 #   items = [], equipped = [], beams = [], beams_equipped = [],
 #   capacity = { energy = 99, reserve = 0, missiles = 0, super_missiles = 0, power_bombs = 0 },
-#   energy = 99, reserve_energy = 0, missiles = 0, super_missiles = 0, power_bombs = 0,
+#   reserve_energy = 0, missiles = 0, super_missiles = 0, power_bombs = 0,
 #   reserve_mode = "None" (no reserve tank, the spec's `NoTank`), events = [], zebetites = 0,
 #   defeated = {}, emptied = [], opened = [], maps = {}, stations = {}, items_placed = 0.
 #   A capacity left out of a given capacity table is filled the same way.
@@ -21,8 +23,9 @@
 #     alphabetically. The key `equipped` means switched on.
 #   - beams, beams_equipped: the beams that are hers, and those switched on (Beams).
 #   - capacity = { energy, reserve, missiles, super_missiles, power_bombs }: the most each can
-#     hold; energy, reserve_energy, missiles, super_missiles, power_bombs: what she holds now,
-#     the key `reserve_energy` being the reserve.
+#     hold; energy and reserve capacities are whole energy (0 through 32767).
+#   - reserve_energy: whole units in her reserve. The ammunition keys hold each stock
+#     count, paired with its capacity above. Health holds her current energy.
 #   - reserve_mode: "None" (no reserve tank yet, the spec's `NoTank`), "Automatic" or "Manual".
 #   - events: the events that have happened (spec §1.1, Events); zebetites: how many of
 #     Tourian's zebetites are destroyed, 0 to 4.
@@ -89,7 +92,7 @@
 [[vector]]
 # a new file, and the gunship first lands. Its entry is the gunship's station; what it checks
 # besides is the start of a run (spec §1.1), which no entry owns: before is left out, so a reader fills it with the
-# header's start-of-game values; after spells every one of them out (energy and its capacity 99,
+# header's start-of-game values; after spells every one of them out (energy capacity 99,
 # everything else none or 0, but the station), so a start other than the header's fails here
 id = "C-new-file"
 source = "constructed"
@@ -97,7 +100,7 @@ entries = ["StationsSavedAt"]
 area = "Crateria"
 before = {  }
 reports = [{ report = "Saved", station = 0 }]
-after = { items = [], equipped = [], beams = [], beams_equipped = [], capacity = { energy = 99, reserve = 0, missiles = 0, super_missiles = 0, power_bombs = 0 }, energy = 99, reserve_energy = 0, missiles = 0, super_missiles = 0, power_bombs = 0, reserve_mode = "None", events = [], zebetites = 0, defeated = {  }, emptied = [], opened = [], maps = {  }, stations = { Crateria = [0] }, items_placed = 0 }
+after = { items = [], equipped = [], beams = [], beams_equipped = [], capacity = { energy = 99, reserve = 0, missiles = 0, super_missiles = 0, power_bombs = 0 }, reserve_energy = 0, missiles = 0, super_missiles = 0, power_bombs = 0, reserve_mode = "None", events = [], zebetites = 0, defeated = {  }, emptied = [], opened = [], maps = {  }, stations = { Crateria = [0] }, items_placed = 0 }
 
 [[vector]]
 # an event happens and stays happened
@@ -250,14 +253,78 @@ reports = [{ report = "Taken", item = "Plasma", location = 52 }]
 after = { beams = ["Plasma", "Spazer", "Wave"], beams_equipped = ["Plasma", "Wave"], emptied = [52] }
 
 [[vector]]
-# an energy tank: the capacity grows by its amount and she is filled
+# an energy tank: the capacity grows by its amount and Health is asked to fill to it
 id = "C-energy-tank"
 source = "constructed"
 entries = ["Tanks"]
 area = "Brinstar"
-before = { capacity = { energy = 199 }, energy = 30 }
+before = { capacity = { energy = 199 } }
 reports = [{ report = "Taken", item = "EnergyTank", amount = 50, location = 15 }]
-after = { capacity = { energy = 249 }, energy = 249, emptied = [15] }
+after = { capacity = { energy = 249 }, emptied = [15] }
+fill_energy = 249
+
+[[vector]]
+# An oversized amount cannot wrap an energy capacity. A later nonenergy report keeps the fill.
+id = "C-energy-tank-bound"
+source = "constructed"
+entries = ["Tanks"]
+area = "Brinstar"
+before = { capacity = { energy = 32760 } }
+reports = [{ report = "Taken", item = "EnergyTank", amount = 65535, location = 63 }, { report = "DoorOpened", door = 4 }]
+after = { capacity = { energy = 32767 }, emptied = [63], opened = [4] }
+fill_energy = 32767
+
+[[vector]]
+# The later energy tank names the cumulative capacity, even with a reserve report between them.
+id = "C-energy-tanks-in-order"
+source = "constructed"
+entries = ["Tanks"]
+area = "Norfair"
+before = { capacity = { energy = 499 } }
+reports = [{ report = "Taken", item = "EnergyTank", amount = 25, location = 65 }, { report = "Taken", item = "ReserveTank", amount = 40, location = 66 }, { report = "Taken", item = "EnergyTank", amount = 75, location = 67 }]
+after = { capacity = { energy = 599, reserve = 40 }, reserve_mode = "Automatic", emptied = [65, 66, 67] }
+fill_energy = 599
+
+[[vector]]
+# Taking an energy tank at the capacity bound still asks Health to fill.
+id = "C-energy-tank-at-bound"
+source = "constructed"
+entries = ["Tanks"]
+area = "Norfair"
+before = { capacity = { energy = 32767 } }
+reports = [{ report = "Taken", item = "EnergyTank", amount = 25 }]
+after = { capacity = { energy = 32767 } }
+fill_energy = 32767
+
+[[vector]]
+# A reserve capacity saturates. Reserve energy and the existing mode both stay as they were.
+id = "C-reserve-tank-bound"
+source = "constructed"
+entries = ["Tanks"]
+area = "Brinstar"
+before = { capacity = { reserve = 32760 }, reserve_energy = 4, reserve_mode = "Automatic" }
+reports = [{ report = "Taken", item = "ReserveTank", amount = 65535, location = 64 }]
+after = { capacity = { reserve = 32767 }, reserve_energy = 4, reserve_mode = "Automatic", emptied = [64] }
+
+[[vector]]
+# A missile stock's capacity wraps independently of its count, which can exceed its capacity.
+id = "C-missile-tank-wrap"
+source = "constructed"
+entries = ["Tanks"]
+area = "Norfair"
+before = { capacity = { missiles = 65534 }, missiles = 3 }
+reports = [{ report = "Taken", item = "MissileTank", amount = 5 }]
+after = { capacity = { missiles = 3 }, missiles = 8 }
+
+[[vector]]
+# A super missile stock's count wraps independently of its capacity.
+id = "C-super-tank-wrap"
+source = "constructed"
+entries = ["Tanks"]
+area = "Norfair"
+before = { capacity = { super_missiles = 10 }, super_missiles = 65534 }
+reports = [{ report = "Taken", item = "SuperMissileTank", amount = 5 }]
+after = { capacity = { super_missiles = 15 }, super_missiles = 3 }
 
 [[vector]]
 # the first reserve tank: the reserves refill automatically from now on, and stay empty
@@ -265,9 +332,9 @@ id = "C-reserve-first"
 source = "constructed"
 entries = ["Tanks"]
 area = "Brinstar"
-before = { capacity = { energy = 299 }, energy = 299 }
+before = { capacity = { energy = 299 } }
 reports = [{ report = "Taken", item = "ReserveTank", amount = 75, location = 21 }]
-after = { capacity = { energy = 299, reserve = 75 }, energy = 299, reserve_mode = "Automatic", emptied = [21] }
+after = { capacity = { energy = 299, reserve = 75 }, reserve_mode = "Automatic", emptied = [21] }
 
 [[vector]]
 # a reserve tank when she set them to manual: they stay manual, and the energy in them doesn't grow
@@ -275,9 +342,9 @@ id = "C-reserve-manual"
 source = "constructed"
 entries = ["Tanks"]
 area = "Norfair"
-before = { capacity = { energy = 599, reserve = 100 }, energy = 599, reserve_energy = 60, reserve_mode = "Manual" }
+before = { capacity = { energy = 599, reserve = 100 }, reserve_energy = 60, reserve_mode = "Manual" }
 reports = [{ report = "Taken", item = "ReserveTank", amount = 25, location = 70 }]
-after = { capacity = { energy = 599, reserve = 125 }, energy = 599, reserve_energy = 60, reserve_mode = "Manual", emptied = [70] }
+after = { capacity = { energy = 599, reserve = 125 }, reserve_energy = 60, reserve_mode = "Manual", emptied = [70] }
 
 [[vector]]
 # a missile tank when she has fired some: the count grows by its amount, 4, not to the capacity
@@ -480,9 +547,9 @@ id = "C-item-second"
 source = "constructed"
 entries = ["EmptiedLocations", "TakingItems"]
 area = "Crateria"
-before = { items = ["MorphBall"], equipped = ["MorphBall"], capacity = { missiles = 5 }, energy = 69, events = ["PlanetAwake"], defeated = { Ceres = ["MainBoss"] }, emptied = [12, 19], opened = [4, 9], stations = { Crateria = [0] }, items_placed = 5 }
+before = { items = ["MorphBall"], equipped = ["MorphBall"], capacity = { missiles = 5 }, events = ["PlanetAwake"], defeated = { Ceres = ["MainBoss"] }, emptied = [12, 19], opened = [4, 9], stations = { Crateria = [0] }, items_placed = 5 }
 reports = [{ report = "Taken", item = "Bombs", location = 3 }]
-after = { items = ["Bombs", "MorphBall"], equipped = ["Bombs", "MorphBall"], capacity = { missiles = 5 }, energy = 69, events = ["PlanetAwake"], defeated = { Ceres = ["MainBoss"] }, emptied = [3, 12, 19], opened = [4, 9], stations = { Crateria = [0] }, items_placed = 5 }
+after = { items = ["Bombs", "MorphBall"], equipped = ["Bombs", "MorphBall"], capacity = { missiles = 5 }, events = ["PlanetAwake"], defeated = { Ceres = ["MainBoss"] }, emptied = [3, 12, 19], opened = [4, 9], stations = { Crateria = [0] }, items_placed = 5 }
 
 [[vector]]
 # a missile tank late in a run, every other count below its capacity: only the missiles' capacity
@@ -491,9 +558,9 @@ id = "C-missile-tank-stocked"
 source = "constructed"
 entries = ["EmptiedLocations", "Tanks"]
 area = "Norfair"
-before = { items = ["Bombs", "MorphBall", "VariaSuit"], equipped = ["Bombs", "MorphBall", "VariaSuit"], beams = ["Charge"], beams_equipped = ["Charge"], capacity = { energy = 399, reserve = 100, missiles = 30, super_missiles = 10, power_bombs = 5 }, energy = 350, reserve_energy = 4, missiles = 5, super_missiles = 7, power_bombs = 1, reserve_mode = "Automatic", events = ["PlanetAwake"], defeated = { Brinstar = ["MainBoss"], Ceres = ["MainBoss"] }, emptied = [3, 12, 19, 44], opened = [4, 9], stations = { Crateria = [0] }, items_placed = 30 }
+before = { items = ["Bombs", "MorphBall", "VariaSuit"], equipped = ["Bombs", "MorphBall", "VariaSuit"], beams = ["Charge"], beams_equipped = ["Charge"], capacity = { energy = 399, reserve = 100, missiles = 30, super_missiles = 10, power_bombs = 5 }, reserve_energy = 4, missiles = 5, super_missiles = 7, power_bombs = 1, reserve_mode = "Automatic", events = ["PlanetAwake"], defeated = { Brinstar = ["MainBoss"], Ceres = ["MainBoss"] }, emptied = [3, 12, 19, 44], opened = [4, 9], stations = { Crateria = [0] }, items_placed = 30 }
 reports = [{ report = "Taken", item = "MissileTank", location = 61, amount = 4 }]
-after = { items = ["Bombs", "MorphBall", "VariaSuit"], equipped = ["Bombs", "MorphBall", "VariaSuit"], beams = ["Charge"], beams_equipped = ["Charge"], capacity = { energy = 399, reserve = 100, missiles = 34, super_missiles = 10, power_bombs = 5 }, energy = 350, reserve_energy = 4, missiles = 9, super_missiles = 7, power_bombs = 1, reserve_mode = "Automatic", events = ["PlanetAwake"], defeated = { Brinstar = ["MainBoss"], Ceres = ["MainBoss"] }, emptied = [3, 12, 19, 44, 61], opened = [4, 9], stations = { Crateria = [0] }, items_placed = 30 }
+after = { items = ["Bombs", "MorphBall", "VariaSuit"], equipped = ["Bombs", "MorphBall", "VariaSuit"], beams = ["Charge"], beams_equipped = ["Charge"], capacity = { energy = 399, reserve = 100, missiles = 34, super_missiles = 10, power_bombs = 5 }, reserve_energy = 4, missiles = 9, super_missiles = 7, power_bombs = 1, reserve_mode = "Automatic", events = ["PlanetAwake"], defeated = { Brinstar = ["MainBoss"], Ceres = ["MainBoss"] }, emptied = [3, 12, 19, 44, 61], opened = [4, 9], stations = { Crateria = [0] }, items_placed = 30 }
 
 [[vector]]
 # a door opened among those already open
@@ -852,9 +919,9 @@ id = "R-ceres-boss"
 source = "samus-ceres-push:1586"
 entries = ["BossesDefeated"]
 area = "Ceres"
-before = { energy = 24 }
+before = {  }
 reports = [{ report = "Defeated", boss = "MainBoss" }]
-after = { energy = 24, defeated = { Ceres = ["MainBoss"] } }
+after = { defeated = { Ceres = ["MainBoss"] } }
 
 [[vector]]
 id = "R-gunship-save"
@@ -871,6 +938,6 @@ id = "R-planet-awake"
 source = "e01:152"
 entries = ["EventsHappen"]
 area = "Crateria"
-before = { items = ["MorphBall"], equipped = ["MorphBall"], capacity = { missiles = 5 }, energy = 69, missiles = 3, defeated = { Ceres = ["MainBoss"] }, emptied = [26, 34], stations = { Crateria = [0] }, items_placed = 4 }
+before = { items = ["MorphBall"], equipped = ["MorphBall"], capacity = { missiles = 5 }, missiles = 3, defeated = { Ceres = ["MainBoss"] }, emptied = [26, 34], stations = { Crateria = [0] }, items_placed = 4 }
 reports = [{ report = "Happened", event = "PlanetAwake" }, { report = "Happened", event = "PlanetAwake" }]
-after = { items = ["MorphBall"], equipped = ["MorphBall"], capacity = { missiles = 5 }, energy = 69, missiles = 3, events = ["PlanetAwake"], defeated = { Ceres = ["MainBoss"] }, emptied = [26, 34], stations = { Crateria = [0] }, items_placed = 4 }
+after = { items = ["MorphBall"], equipped = ["MorphBall"], capacity = { missiles = 5 }, missiles = 3, events = ["PlanetAwake"], defeated = { Ceres = ["MainBoss"] }, emptied = [26, 34], stations = { Crateria = [0] }, items_placed = 4 }
