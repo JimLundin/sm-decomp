@@ -61,8 +61,7 @@ the stage as it is, so the departure keeps reading the stage.
 
 The hand-on values on the HandedOff cut are game's `explosion::State` at that cut: `$05B6`
 (12,738 on 1004, not the dispatch's 12,034, because setup counts two frames on 283, the count
-screens-explosion G1 leaves to T1), Health, the capacity (`maximum`, Run Progress's, which
-samus-health names as a `WholeEnergy` count), the subtitle choice, the palette and OAM it last
+screens-explosion G1 leaves to T1), Health, the subtitle choice, the palette and OAM it last
 published, the colour effects' places (`effects`, with `E1B8` running, as screens-explosion's
 gaps hand them to the flight), and its destination (`BackToCeres` in the spec is game's
 `CeresStart`). The explosion's spec says the scheduler carries the destination through both
@@ -101,6 +100,10 @@ integrator refuses it. A scene cut while Loading is refused in game by the fligh
   play as the load begins is Health's `PlayStarts` at the load's moment. Until the load states
   that moment, game refuses every loader cut after the open (`Fault::LandingSiteStart`), so
   replay reaches D-loader-opens' Continue arms only through the vectors.
+
+Run Progress stays with the run through the station and flight. The production flight
+refill reads its capacity there. The scoped replay compares the resulting energy independently
+of the station handoff projection.
 
 ## Verifier source reference
 

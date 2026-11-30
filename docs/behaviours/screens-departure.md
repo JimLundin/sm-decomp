@@ -1,6 +1,6 @@
 # From the elevator to the Landing Site
 
-Mechanisms: types::colour_effects, types::palette, types::whole_energy
+Mechanisms: types::colour_effects, types::palette
 
 Vectors: [screens-departure.toml](../../scenarios/vectors/screens-departure.toml).
 
@@ -23,11 +23,11 @@ cut finishes is T1's, two on the station's setup cut
 The station takes one step on that cut, so this domain reads only whether it finished. On the
 cut that begins with the station handed off it reads what the station hands on: the finished
 frame count as the station's cuts left it, her Health ([samus-health](samus-health.md)'s
-State) and her energy capacity, a `WholeEnergy` count, the subtitle choice, the palette and
-sprites the station last published, the colour effects' places with the navigation light
-running in them, and the destination. The flight starts with those values; this domain keeps
-only the destination, for the load. It reads the room she left once, from the blackout's
-dispatch, and keeps only its entry door.
+State), the subtitle choice, the last published palette and sprites, the colour effects'
+places with the navigation light running, and the destination. The flight starts with these
+values. Departure keeps the destination for the load. [Run Progress](run-progress.md) stays
+with the run and supplies capacity when the flight refills Health. At dispatch Departure
+reads the room Samus left and keeps its entry door.
 
 This domain now decides the cinematics' random draws and the entry door, which the station's
 gaps left to the engine in
@@ -64,7 +64,7 @@ cut is refused [D-loader-waits], is a state a caller can set but a run never rea
   R-setup-283].
 - the first cut that begins with the station handed off, its destination LandingSite → the
   flight starts with the values the station hands on that cut: the finished frame count, her
-  Health and capacity, the subtitle choice, its last palette and sprites, the colour effects'
+  Health, the subtitle choice, its last palette and sprites, the colour effects'
   places, and the destination, which this domain keeps. The flight takes that cut as its first
   [R-flight-1005, D-flight-starts].
 - the station hands off with the destination BackToCeres → refused: no flight starts, the cut

@@ -6,7 +6,7 @@
 # false, new_work true, door Entered, load_opened false. turns lists who took
 # each cut: Station, Flight, LoaderOpens, LoaderContinues or Refused. draws
 # counts the random draws across the takes. flight is what the flight starts
-# with: finished frames, energy, capacity, subtitles, the colour effects'
+# with: finished frames, energy, subtitles, the colour effects'
 # places, destination and the colours and sprites it inherits, named by the
 # scene they come from. places names the running effects by what runs in which
 # place: LightInPlace3 is the navigation light alone in place 3; unstated,
@@ -73,8 +73,8 @@ id = "R-flight-1005"
 source = "recorded: chain-any-0011-DF45 cut 1005"
 entries = ["SceneTakesTheCut", "CinematicRandomDraws"]
 before = { scene = "Station", new_work = true, door = "None" }
-takes = [{ finished = false, station = "HandedOff", hands_on = { finished = 12738, energy = 24, capacity = 99, subtitles = "EnglishOnly", destination = "LandingSite" } }]
-after = { scene = "Flight", destination = "LandingSite", new_work = false, door = "None", draws = 1, turns = ["Flight"], flight = { finished = 12738, energy = 24, capacity = 99, subtitles = "EnglishOnly", destination = "LandingSite", colours = "Station", sprites = "Station" } }
+takes = [{ finished = false, station = "HandedOff", hands_on = { finished = 12738, energy = 24, subtitles = "EnglishOnly", destination = "LandingSite" } }]
+after = { scene = "Flight", destination = "LandingSite", new_work = false, door = "None", draws = 1, turns = ["Flight"], flight = { finished = 12738, energy = 24, subtitles = "EnglishOnly", destination = "LandingSite", colours = "Station", sprites = "Station" } }
 
 [[vector]]
 id = "R-flight-1014"
@@ -105,8 +105,8 @@ id = "D-flight-starts"
 source = "constructed"
 entries = ["SceneTakesTheCut", "EntryDoorForgotten"]
 before = { scene = "Station", new_work = true, door = "None" }
-takes = [{ finished = true, station = "HandedOff", hands_on = { finished = 700, energy = 61, capacity = 299, subtitles = "WithJapanese", places = "LightInPlace3", destination = "LandingSite" } }, { finished = true }]
-after = { scene = "Flight", destination = "LandingSite", new_work = true, door = "None", draws = 2, turns = ["Flight", "Flight"], flight = { finished = 700, energy = 61, capacity = 299, subtitles = "WithJapanese", places = "LightInPlace3", destination = "LandingSite", colours = "Station", sprites = "Station" } }
+takes = [{ finished = true, station = "HandedOff", hands_on = { finished = 700, energy = 61, subtitles = "WithJapanese", places = "LightInPlace3", destination = "LandingSite" } }, { finished = true }]
+after = { scene = "Flight", destination = "LandingSite", new_work = true, door = "None", draws = 2, turns = ["Flight", "Flight"], flight = { finished = 700, energy = 61, subtitles = "WithJapanese", places = "LightInPlace3", destination = "LandingSite", colours = "Station", sprites = "Station" } }
 
 [[vector]]
 id = "D-station-stall"
@@ -153,7 +153,7 @@ id = "D-back-to-ceres-refused"
 source = "constructed"
 entries = ["SceneTakesTheCut"]
 before = { scene = "Station", new_work = true, door = "None" }
-takes = [{ finished = true, station = "HandedOff", hands_on = { finished = 700, energy = 61, capacity = 299, subtitles = "EnglishOnly", destination = "BackToCeres" } }]
+takes = [{ finished = true, station = "HandedOff", hands_on = { finished = 700, energy = 61, subtitles = "EnglishOnly", destination = "BackToCeres" } }]
 after = { scene = "Station", new_work = true, draws = 0, turns = ["Refused"] }
 
 [[vector]]
