@@ -3,7 +3,7 @@ use super::word;
 use crate::replay::compare::Observation;
 use crate::replay::{data_failure, result::Outcome};
 use crate::source;
-use game::production::played::front_end::{Platform, Screen, Screens, Sound};
+use game::production::played::front_end::{ModeKind, Platform, Screen, Screens, Sound};
 use oracle_record::FrameRecord;
 use screens_intro::{MusicRequest, TrackReply, Tune};
 use types::file_select::{
@@ -299,6 +299,20 @@ impl Pairs {
 pub(super) struct Asked {
     pub(super) expected: Vec<[u8; 3]>,
     pub(super) played: Vec<[u8; 3]>,
+}
+
+pub(super) fn expected_mode(wram: &[u8], booting: bool) -> Result<ModeKind, Outcome> {
+    let mode = match word(wram, GAME_STATE)? {
+        TITLE => ModeKind::Title,
+        FILE_SELECT => ModeKind::FileSelect,
+        OPTIONS => ModeKind::Options,
+        INTRO if super::flight::starts(wram)? => ModeKind::FlightToCeres,
+        INTRO => ModeKind::Intro,
+        // The phase word can still contain power-on RAM before the title takes over.
+        _ if booting => ModeKind::PowerOn,
+        _ => return Err(data_failure(None, "recorded front-end mode")),
+    };
+    Ok(mode)
 }
 
 pub(super) fn compared(

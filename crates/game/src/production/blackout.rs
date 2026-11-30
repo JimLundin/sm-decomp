@@ -10,7 +10,7 @@ pub use body::StandingFrame;
 use data::assets::countdown::Figures;
 pub use hud::{HudContent, LockedHud};
 use interface_hud::{Countdown, CountdownInputs, CountdownPicture, FinishedFrames};
-pub use live_room::{LiveRoom, TransferFault};
+pub use live_room::{LiveRoom, ReadyForBlank, TransferFault};
 pub use picture::Platform;
 use screens_blackout::{Cut as Part, PassSprite, Reach, RoomPass, Surroundings};
 pub use screens_blackout::{Request, RoomWork, SoundChannel};

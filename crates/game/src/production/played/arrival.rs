@@ -1,6 +1,8 @@
 use super::passage::Passing;
 use super::{Content, Fault, Outputs, Rules, frame};
+use crate::production::scene_mode;
 use boss_ceres_ridley::PadAndCover;
+use game_mode::ModeKind;
 use screens_arrival::{LoadingNews, Start, SuitColours};
 use serde::{Deserialize, Serialize};
 use types::arrival::{ArrivalStage, ArrivalState, StatusBarWait};
@@ -171,17 +173,27 @@ impl super::State {
         ))
     }
 
-    pub(super) fn after_play(&mut self, content: &Content, rules: &Rules) {
-        if self.arrival.arrival.stage == ArrivalStage::FadingIn {
-            screens_arrival::step(
-                &mut self.arrival.arrival,
-                types::Set::default(),
-                &content.start,
-                &suit(content, &self.progress.inventory),
-                &types::Palette(self.palette.goal),
-                rules.arrival,
-            );
+    pub(super) fn after_play(
+        &mut self,
+        content: &Content,
+        rules: &Rules,
+    ) -> Result<Option<ModeKind>, Fault> {
+        if self.arrival.arrival.stage != ArrivalStage::FadingIn {
+            return Ok(None);
         }
+        let mut arrival = self.arrival.arrival;
+        let report = screens_arrival::step(
+            &mut arrival,
+            types::Set::default(),
+            &content.start,
+            &suit(content, &self.progress.inventory),
+            &types::Palette(self.palette.goal),
+            rules.arrival,
+        );
+        let mode =
+            scene_mode::arrival_mode(report.play_begins).map_err(|_| Fault::ArrivalHandoff)?;
+        self.arrival.arrival = arrival;
+        Ok(mode)
     }
 
     fn prepare_graphics(
