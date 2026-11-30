@@ -1,12 +1,12 @@
 use data::map::MapCells;
 use types::Colour;
 use types::brightness::{Blanking, Brightness as Shown, Level};
-use types::landing_load::{
+use types::{Picture, Set};
+use world_landing_load::{
     BackgroundMode, Bg3Placement, Bytes, CellPriority, ColourRow, DisplaySettings,
     Layer as ModelLayer, MapCell, MapSquare, Mosaic as ModelMosaic, MosaicSize, ObjectSizes,
     Scanning, TileSize, UploadDestination, Use,
 };
-use types::{Picture, Set};
 
 use crate::state::video::{
     BgMode, Brightness, ColourMath, ColourWrite, DisplaySettings as Setini, FixedColour, Layer,
