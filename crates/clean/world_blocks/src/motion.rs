@@ -1,10 +1,14 @@
 use core::num;
 
-use types::room_cell::{CellKind, Mark, ReactingBody, ReactingKind, ReactsTo, StandInWay};
-use types::{Block, Cell, Flip, GridCell, Pair, Slope, SlopeFaces};
+pub use types::SpanWay;
+use types::room_cell::{
+    CellKind, Mark, ReactingBody, ReactingKind, ReactsTo, StandInWay, TerrainGeometry,
+};
+use types::{Block, Cell, DoorwayId, GridCell, Hitbox, Pair, Span, Way, World};
 
 use crate::cells::RoomCells;
-use crate::content::{DoorLeads, RoomContent, SlopeShape};
+use crate::content::RoomContent;
+use crate::door_cells::{DoorContact, DoorRefusal};
 
 const LAST_QUESTION_CELL: u16 = 4_095;
 
@@ -13,8 +17,6 @@ const ROWS_COUNTED: u32 = 256;
 const COUNT_RANGE: u32 = 32_768;
 
 const ONE_BACK: u32 = 32_767;
-
-const FAR_PAST: u8 = 17;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SpanStart(Pair<u16>);
@@ -36,13 +38,6 @@ impl SpanStart {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SpanWay {
-    Down,
-    Left,
-    Right,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BodySpan {
     pub first: SpanStart,
     pub way: SpanWay,
@@ -58,22 +53,30 @@ pub enum CellMet {
 impl RoomCells {
     #[must_use]
     pub fn meets(&self, content: &RoomContent, span: BodySpan) -> Vec<CellMet> {
-        let first = span.first.get();
+        self.span_counts(span.first.get(), span.way, span.length.get())
+            .map(|count| self.met_at(content, count))
+            .collect()
+    }
+
+    fn span_counts(
+        &self,
+        first: Cell,
+        way: SpanWay,
+        length: u16,
+    ) -> impl Iterator<Item = u32> + use<> {
         let start = (u32::from(first.y) % ROWS_COUNTED)
             .saturating_mul(u32::from(self.width()))
             .saturating_add(u32::from(first.x))
             % COUNT_RANGE;
-        let step = match span.way {
+        let step = match way {
             SpanWay::Right => 1,
             SpanWay::Left => ONE_BACK,
             SpanWay::Down => u32::from(self.width()),
         };
-        core::iter::successors(Some(start), |count| {
+        core::iter::successors(Some(start), move |count| {
             Some(count.saturating_add(step) % COUNT_RANGE)
         })
-        .take(usize::from(span.length.get()))
-        .map(|count| self.met_at(content, count))
-        .collect()
+        .take(usize::from(length))
     }
 
     fn met_at(&self, content: &RoomContent, count: u32) -> CellMet {
@@ -84,10 +87,32 @@ impl RoomCells {
     }
 
     pub(crate) fn met(&self, content: &RoomContent, count: usize) -> Option<Block> {
-        let cell = self.cells().get(count)?;
-        Some(match cell.kind {
-            CellKind::Door => door(content, &cell.mark),
-            CellKind::Slope => slope(content, &cell.mark),
+        self.live_block(content, count)
+            .unwrap_or(Some(Block::Solid))
+    }
+
+    fn live_block(
+        &self,
+        content: &RoomContent,
+        count: usize,
+    ) -> Result<Option<Block>, DoorRefusal> {
+        let Some(cell) = self.cells().get(count) else {
+            return Ok(None);
+        };
+        Ok(Some(match cell.kind {
+            CellKind::Door => match DoorContact::at(cell, content)? {
+                DoorContact::Passage { .. } => Block::Air,
+                DoorContact::NoPassage(_) | DoorContact::NotDoor => Block::Solid,
+            },
+            CellKind::Slope => match cell.mark {
+                Mark::Slope(mark) => match mark.geometry {
+                    TerrainGeometry::Quarters(quarters) => Block::Stepped(quarters),
+                    TerrainGeometry::Surface(surface) => Block::Slope(surface),
+                },
+                Mark::Number(_) | Mark::Door(_) | Mark::Reach(_) | Mark::Reacting(_) => {
+                    Block::Solid
+                }
+            },
             CellKind::StandIn(way) => Block::StandsFor(
                 self.stands_for(count, way, &cell.mark)
                     .and_then(|target| GridCell::new(target.x, target.y)),
@@ -99,7 +124,7 @@ impl RoomCells {
             | CellKind::Reacting(_)
             | CellKind::Solid
             | CellKind::Spikes => by_kind(cell.kind),
-        })
+        }))
     }
 
     fn stands_for(&self, count: usize, way: StandInWay, mark: &Mark) -> Option<Cell> {
@@ -147,49 +172,53 @@ pub const fn by_kind(kind: CellKind) -> Block {
     }
 }
 
-fn door(content: &RoomContent, mark: &Mark) -> Block {
-    let Mark::Door(mark) = mark else {
-        return Block::Solid;
-    };
-    match content.door(mark.door) {
-        Some(DoorLeads::ToAnotherRoom) => Block::Air,
-        Some(DoorLeads::Nowhere) | None => Block::Solid,
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MotionRefusal {
+    Outside,
+    Door(DoorRefusal),
+    MissingTouchAnswer(Cell),
+}
+
+pub struct RoomWorld<'a, F> {
+    pub cells: &'a RoomCells,
+    pub content: &'a RoomContent,
+    pub enemies: &'a [Hitbox],
+    pub answer_touch: F,
+}
+
+impl<F> RoomWorld<'_, F> {
+    pub fn door_passage(
+        &self,
+        reached: impl IntoIterator<Item = Cell>,
+    ) -> Result<Option<DoorwayId>, DoorRefusal> {
+        self.cells.door_passage(self.content, reached)
     }
 }
 
-fn slope(content: &RoomContent, mark: &Mark) -> Block {
-    let Mark::Slope(mark) = mark else {
-        return Block::Solid;
-    };
-    let across = matches!(mark.flip, Flip::Across | Flip::Both);
-    let down = matches!(mark.flip, Flip::Down | Flip::Both);
-    match content.slope(mark.shape) {
-        Some(SlopeShape::Square(quarters)) => {
-            Block::Stepped(mirrored(quarters, down).map(|row| mirrored(row, across)))
-        }
-        Some(SlopeShape::Surface { depths, factor }) => {
-            let mut depth = depths.map(|depth| num::Wrapping(u16::from(depth.get().min(FAR_PAST))));
-            if across {
-                depth.reverse();
-            }
-            Block::Slope(Slope {
-                faces: if down {
-                    SlopeFaces::Ceiling
-                } else {
-                    SlopeFaces::Floor
-                },
-                depth,
-                factor,
-            })
-        }
-        None => Block::Solid,
-    }
-}
+impl<F: Fn(Cell, Way) -> Result<bool, MotionRefusal>> World for RoomWorld<'_, F> {
+    type Reason = MotionRefusal;
 
-const fn mirrored<T: Copy>([first, second]: [T; 2], flipped: bool) -> [T; 2] {
-    if flipped {
-        [second, first]
-    } else {
-        [first, second]
+    fn span(&self, span: Span) -> impl FnMut() -> Result<Block, Self::Reason> {
+        let mut counts = self
+            .cells
+            .span_counts(span.first.into(), span.way, span.length.get());
+        move || {
+            let count = counts
+                .next()
+                .and_then(|count| usize::try_from(count).ok())
+                .ok_or(MotionRefusal::Outside)?;
+            self.cells
+                .live_block(self.content, count)
+                .map_err(MotionRefusal::Door)?
+                .ok_or(MotionRefusal::Outside)
+        }
+    }
+
+    fn lets_through(&self, cell: Cell, way: Way) -> Result<bool, Self::Reason> {
+        (self.answer_touch)(cell, way)
+    }
+
+    fn solid_enemies(&self) -> &[Hitbox] {
+        self.enemies
     }
 }

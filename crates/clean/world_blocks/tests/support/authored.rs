@@ -1,0 +1,834 @@
+use core::num;
+use std::collections::BTreeMap;
+
+use crate::{
+    MetRow, SlopeRow, SquareRow, SurfaceRow, True, cell, differ, flip, met, plain, slope_shape,
+};
+use serde::{Deserialize, Serialize};
+use types::room_cell::{CellKind, DoorPlace, Mark, ShapeNumber, SlopeMark, TerrainGeometry};
+use types::{
+    Block, Cell, DoorwayId, Fixed, GridCell, Heading, Pair, Parts, Span, SpanLength, SpanWay, Way,
+    World, ZERO, fixed,
+};
+use world_blocks::{
+    CellMet, DoorContact, DoorLeads, DoorRefusal, MissingShape, MotionRefusal, PlacedDoor,
+    RoomCells, RoomContent, RoomWorld, SlopeShapes,
+};
+
+type At = (u16, u16);
+
+#[derive(Deserialize)]
+#[serde(tag = "kind", deny_unknown_fields)]
+pub enum Authored {
+    AuthoredDoor(Box<DoorsRow>),
+    AuthoredTerrain(Box<TerrainRoomRow>),
+}
+
+impl Authored {
+    pub(crate) fn id(&self) -> &str {
+        match self {
+            Self::AuthoredDoor(row) => &row.id,
+            Self::AuthoredTerrain(row) => &row.id,
+        }
+    }
+
+    pub(crate) fn source(&self) -> &str {
+        match self {
+            Self::AuthoredDoor(row) => &row.source,
+            Self::AuthoredTerrain(row) => &row.source,
+        }
+    }
+
+    pub(crate) fn check(&self) -> Vec<String> {
+        match self {
+            Self::AuthoredDoor(row) => row.check(),
+            Self::AuthoredTerrain(row) => row.check(),
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DoorsRow {
+    id: String,
+    source: String,
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
+    size: (u8, u16),
+    version: String,
+    placements: Vec<PlacementRow>,
+    arrivals: Vec<ArrivalRow>,
+    asks: Vec<At>,
+    contacts: Vec<ContactRow>,
+    approaches: Vec<ApproachRow>,
+    #[serde(rename = "move")]
+    movement: DoorMove,
+    stage: Vec<DoorStage>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PlacementRow {
+    key: u16,
+    version: String,
+    footprint: Vec<At>,
+    exit: ExitRow,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum ExitRow {
+    Passage(u16),
+    NoPassage(NoPassage),
+}
+
+#[derive(Deserialize)]
+enum NoPassage {
+    NoPassage,
+}
+
+impl ExitRow {
+    const fn exit(&self) -> DoorLeads {
+        match *self {
+            Self::Passage(exit) => DoorLeads::ToAnotherRoom(DoorwayId(exit)),
+            Self::NoPassage(NoPassage::NoPassage) => DoorLeads::Nowhere,
+        }
+    }
+}
+
+#[derive(Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ArrivalRow {
+    doorway: u16,
+    room: String,
+    position: At,
+    way: Heading,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum ContactRow {
+    Passage((String, u16)),
+    NoExit((String,)),
+}
+
+impl ContactRow {
+    fn answer(&self) -> (&str, Option<DoorwayId>) {
+        match self {
+            Self::Passage((block, exit)) => (block, Some(DoorwayId(*exit))),
+            Self::NoExit((block,)) => (block, None),
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ApproachRow {
+    name: String,
+    position: At,
+    body: types::Body,
+    action: DoorAction,
+    radius: At,
+}
+
+#[derive(Deserialize, PartialEq, Eq, Debug)]
+enum DoorAction {
+    Rolling,
+    Running,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DoorMove {
+    speed_x: String,
+    facing: Heading,
+    pad: Vec<String>,
+    jump_pressed: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DoorStage {
+    redirect: Option<RedirectRow>,
+    contacts: Option<Vec<ContactRow>>,
+    transition: Vec<TransitionRow>,
+    seal: Option<At>,
+    save: Option<True>,
+    fresh: Option<FreshDoors>,
+    restore: Option<True>,
+    unseal: Option<At>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RedirectRow {
+    key: u16,
+    exit: u16,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FreshDoors {
+    contacts: Vec<ContactRow>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TransitionRow {
+    approach: String,
+    reached: Vec<At>,
+    doorway: Option<u16>,
+    room: Option<String>,
+    position: Option<At>,
+    travel: Option<Heading>,
+    passage: Option<bool>,
+}
+
+struct Reach {
+    cells: Vec<Cell>,
+    blocked: bool,
+}
+
+fn empty(size: (u8, u16)) -> RoomCells {
+    RoomCells::new(
+        size.0,
+        vec![
+            plain();
+            usize::from(size.0)
+                .checked_mul(usize::from(size.1))
+                .unwrap()
+        ],
+    )
+    .unwrap()
+}
+
+fn world<'a>(
+    cells: &'a RoomCells,
+    content: &'a RoomContent,
+) -> RoomWorld<'a, impl Fn(Cell, Way) -> Result<bool, MotionRefusal> + 'a> {
+    RoomWorld {
+        cells,
+        content,
+        enemies: &[],
+        answer_touch: |at, _| Err(MotionRefusal::MissingTouchAnswer(at)),
+    }
+}
+
+fn live_block(cells: &RoomCells, content: &RoomContent, at: At) -> CellMet {
+    let room = world(cells, content);
+    CellMet::Room(room.span(Span::one(GridCell::try_from(cell(at)).unwrap()))().unwrap())
+}
+
+#[derive(Serialize, Deserialize)]
+struct SavedCells {
+    cells: RoomCells,
+}
+
+fn save(cells: &RoomCells) -> String {
+    toml::to_string(&SavedCells {
+        cells: cells.clone(),
+    })
+    .unwrap()
+}
+
+fn restore(fresh: &mut RoomCells, saved: &str) {
+    fresh.clone_from(&toml::from_str::<SavedCells>(saved).unwrap().cells);
+}
+
+fn fixed_value(value: &str) -> Fixed {
+    let negative = value.starts_with('-');
+    let (whole, sub) = value
+        .trim_start_matches(['+', '-'])
+        .split_once('.')
+        .unwrap();
+    let word = |s| u16::from_str_radix(s, 16).unwrap();
+    let magnitude = fixed(core::num::Wrapping(word(whole)), word(sub));
+    if negative { -magnitude } else { magnitude }
+}
+
+impl DoorsRow {
+    fn content(&self) -> RoomContent {
+        RoomContent {
+            reactions: BTreeMap::new(),
+            doors: self
+                .placements
+                .iter()
+                .filter(|row| row.version == self.version)
+                .map(|row| PlacedDoor {
+                    key: DoorPlace(row.key),
+                    footprint: row.footprint.iter().copied().map(cell).collect(),
+                    exit: row.exit.exit(),
+                })
+                .collect(),
+        }
+    }
+
+    fn prepare(&self, content: &RoomContent) -> RoomCells {
+        let mut cells = empty(self.size);
+        cells.place_doors(content).unwrap();
+        cells
+    }
+
+    fn contacts(
+        &self,
+        cells: &RoomCells,
+        content: &RoomContent,
+        expected: &[ContactRow],
+        out: &mut Vec<String>,
+    ) {
+        assert_eq!(self.asks.len(), expected.len());
+        for (&at, want) in self.asks.iter().zip(expected) {
+            let (block, exit) = want.answer();
+            let block = if block == "Air" {
+                Block::Air
+            } else {
+                assert_eq!(block, "Solid");
+                Block::Solid
+            };
+            differ(
+                &format!("collision {at:?}"),
+                &live_block(cells, content, at),
+                &CellMet::Room(block),
+                out,
+            );
+            let placement = content
+                .doors
+                .iter()
+                .find(|door| door.footprint.contains(&cell(at)));
+            let contact = match (exit, block, placement) {
+                (Some(exit), _, Some(door)) => DoorContact::Passage {
+                    place: door.key,
+                    exit,
+                },
+                (None, Block::Solid, Some(door)) if door.exit == DoorLeads::Nowhere => {
+                    DoorContact::NoPassage(door.key)
+                }
+                (None, _, _) => DoorContact::NotDoor,
+                _ => panic!("passage requires a placement"),
+            };
+            differ(
+                &format!("contact {at:?}"),
+                &cells.door_contact(content, cell(at)),
+                &Ok(contact),
+                out,
+            );
+        }
+    }
+
+    fn check_unlisted(cells: &RoomCells, content: &RoomContent) {
+        let door = content.doors.first().unwrap();
+        let at = door.footprint[0];
+        let mut unlisted = content.clone();
+        unlisted.doors.retain(|placed| placed.key != door.key);
+        let live = world(cells, &unlisted);
+        let span = Span::one(GridCell::try_from(at).unwrap());
+        let refusal = DoorRefusal::Unlisted(door.key);
+        assert_eq!(live.span(span)(), Err(MotionRefusal::Door(refusal)));
+        assert_eq!(live.door_passage([at]), Err(refusal));
+    }
+
+    fn leading_edge(&self, approach: &ApproachRow) -> Span {
+        let movement = &self.movement;
+        assert_eq!(movement.facing, Heading::Right);
+        assert_eq!(movement.pad, ["right"]);
+        assert!(!movement.jump_pressed);
+        match approach.action {
+            DoorAction::Rolling => assert_eq!(approach.body, types::Body::SpringBall),
+            DoorAction::Running => assert_eq!(approach.body, types::Body::Upright),
+        }
+        let ((x, y), (wide, high)) = (approach.position, approach.radius);
+        let edge = (types::px(num::Wrapping(x) + num::Wrapping(wide))
+            + fixed_value(&movement.speed_x))
+        .pixel();
+        let top = num::Wrapping(y) - num::Wrapping(high);
+        // Observe only the in-room part of the leading edge; the tall approach extends below the fixture.
+        let room_bottom = self.size.1.checked_mul(16).unwrap().checked_sub(1).unwrap();
+        let bottom = (num::Wrapping(y) + num::Wrapping(high) - num::Wrapping(1))
+            .min(num::Wrapping(room_bottom));
+        Span {
+            first: GridCell::holding(Pair { x: edge, y: top }),
+            way: SpanWay::Down,
+            length: SpanLength::across(top, bottom),
+        }
+    }
+
+    fn reached(&self, live: &impl World<Reason = MotionRefusal>, approach: &ApproachRow) -> Reach {
+        let span = self.leading_edge(approach);
+        let mut answer = live.span(span);
+        let mut reach = Reach {
+            cells: Vec::new(),
+            blocked: false,
+        };
+        for offset in 0..span.length.get() {
+            reach.cells.push(Cell {
+                x: span.first.x(),
+                y: span.first.y().checked_add(offset).unwrap(),
+            });
+            match answer().expect("an approach within the authored room") {
+                Block::Air => (),
+                Block::Solid => {
+                    reach.blocked = true;
+                    break;
+                }
+                other @ (Block::Answered
+                | Block::Slope(_)
+                | Block::Stepped(_)
+                | Block::StandsFor(_)) => panic!("door approach met {other:?}"),
+            }
+        }
+        reach
+    }
+
+    fn transitions(
+        &self,
+        room: &RoomCells,
+        content: &RoomContent,
+        rows: &[TransitionRow],
+        out: &mut Vec<String>,
+    ) {
+        let live = world(room, content);
+        for row in rows {
+            let approach = self
+                .approaches
+                .iter()
+                .find(|a| a.name == row.approach)
+                .unwrap();
+            let reach = self.reached(&live, approach);
+            differ(
+                &format!("{} blocked", row.approach),
+                &reach.blocked,
+                &row.doorway.is_none(),
+                out,
+            );
+            let footprint: Vec<_> = reach
+                .cells
+                .iter()
+                .filter(|at| content.doors.iter().any(|door| door.footprint.contains(at)))
+                .map(|at| (at.x, at.y))
+                .collect();
+            differ(
+                &format!("{} reached footprint", row.approach),
+                &footprint,
+                &row.reached,
+                out,
+            );
+            let exit = live.door_passage(reach.cells.iter().copied()).unwrap();
+            differ(
+                &format!("{} doorway", row.approach),
+                &exit,
+                &row.doorway.map(DoorwayId),
+                out,
+            );
+            self.arrival(exit, row, out);
+            check_reverse(&live, &reach.cells);
+        }
+    }
+
+    fn arrival(&self, exit: Option<DoorwayId>, row: &TransitionRow, out: &mut Vec<String>) {
+        let actual =
+            exit.and_then(|id| self.arrivals.iter().find(|arrival| arrival.doorway == id.0));
+        let want = row
+            .room
+            .as_ref()
+            .map(|name| (name, row.position.unwrap(), row.travel.unwrap()));
+        if row.doorway.is_none() {
+            assert_eq!(row.passage, Some(false));
+        }
+        differ(
+            &format!("{} arrival", row.approach),
+            &actual.map(|a| (&a.room, a.position, a.way)),
+            &want,
+            out,
+        );
+    }
+
+    fn check(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        let mut content = self.content();
+        let mut edited = self.prepare(&content);
+        let mut restored = None;
+        let mut checkpoint = None;
+        self.contacts(&edited, &content, &self.contacts, &mut out);
+        Self::check_unlisted(&edited, &content);
+        for stage in &self.stage {
+            if let Some(redirect) = &stage.redirect {
+                content
+                    .doors
+                    .iter_mut()
+                    .find(|door| door.key == DoorPlace(redirect.key))
+                    .unwrap()
+                    .exit = DoorLeads::ToAnotherRoom(DoorwayId(redirect.exit));
+            }
+            if let Some(at) = stage.seal {
+                edited.get_mut(cell(at)).unwrap().kind = CellKind::Solid;
+            }
+            if stage.save.is_some() {
+                checkpoint = Some(save(&edited));
+            }
+            if let Some(fresh) = &stage.fresh {
+                let mut room = self.prepare(&content);
+                self.contacts(&room, &content, &fresh.contacts, &mut out);
+                if stage.restore.is_some() {
+                    restore(&mut room, checkpoint.as_deref().unwrap());
+                }
+                restored = Some(room);
+            }
+            if let Some(at) = stage.unseal {
+                let original = self.prepare(&content);
+                for room in core::iter::once(&mut edited).chain(restored.iter_mut()) {
+                    *room.get_mut(cell(at)).unwrap() = original.get(cell(at)).unwrap().clone();
+                }
+            }
+            for room in core::iter::once(&edited).chain(restored.iter()) {
+                if let Some(contacts) = &stage.contacts {
+                    self.contacts(room, &content, contacts, &mut out);
+                }
+                self.transitions(room, &content, &stage.transition, &mut out);
+            }
+        }
+        out
+    }
+}
+
+fn check_reverse<F>(live: &RoomWorld<'_, F>, reached: &[Cell]) {
+    let first =
+        reached.iter().find_map(
+            |&at| match live.cells.door_contact(live.content, at).unwrap() {
+                DoorContact::Passage { exit, .. } => Some(exit),
+                DoorContact::NotDoor | DoorContact::NoPassage(_) => None,
+            },
+        );
+    assert_eq!(live.door_passage(reached.iter().rev().copied()), Ok(first));
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TerrainRoomRow {
+    id: String,
+    source: String,
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
+    size: (u8, u16),
+    #[serde(rename = "version")]
+    _version: String,
+    terrain: Vec<TerrainRow>,
+    cells: Vec<TerrainCell>,
+    #[serde(default)]
+    asks: Vec<At>,
+    #[serde(default)]
+    geometry: Vec<MetRow>,
+    refused: Option<True>,
+    #[serde(default)]
+    probe: Vec<ProbeRow>,
+    movement: Option<TerrainMove>,
+    #[serde(default)]
+    stage: Vec<TerrainStage>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum TerrainRow {
+    Square(TerrainSquare),
+    Surface(TerrainSurface),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TerrainSquare {
+    key: u16,
+    square: [bool; 4],
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TerrainSurface {
+    key: u16,
+    depths: [u8; 16],
+    factor: u16,
+}
+
+impl TerrainRow {
+    fn shape(&self) -> (ShapeNumber, world_blocks::SlopeShape) {
+        let (key, row) = match self {
+            Self::Square(row) => (row.key, SlopeRow::Square(SquareRow { square: row.square })),
+            Self::Surface(row) => (
+                row.key,
+                SlopeRow::Surface(SurfaceRow {
+                    depths: row.depths,
+                    factor: row.factor,
+                }),
+            ),
+        };
+        (ShapeNumber(key), slope_shape(&row))
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TerrainCell {
+    at: At,
+    shape: u16,
+    flip: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TerrainStage {
+    replace: Option<ReplaceTerrain>,
+    at: Option<At>,
+    meets: MetRow,
+    movement: Option<True>,
+    save: Option<True>,
+    fresh: Option<FreshTerrain>,
+    restore: Option<True>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FreshTerrain {
+    meets: MetRow,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ReplaceTerrain {
+    at: At,
+    stepped: [bool; 4],
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ProbeRow {
+    at: At,
+    before: BeforeMove,
+    pose: TerrainPose,
+    pad: Vec<String>,
+    #[serde(default)]
+    pressed: Vec<String>,
+    jump_pressed: bool,
+    after: ProbeCut,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BeforeMove {
+    position: [String; 2],
+    speed_x: Option<String>,
+    speed_y: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TerrainPose {
+    body: types::Body,
+    action: TerrainAction,
+    facing: types::Facing,
+    radius: At,
+    turn: Option<types::Turn>,
+    landed_from: Option<types::LandedFrom>,
+}
+
+#[derive(Deserialize, PartialEq, Eq, Debug)]
+enum TerrainAction {
+    Turning,
+    Spinning,
+    Falling,
+    Landing,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ProbeCut {
+    x: String,
+    y: String,
+    speed_x: Option<String>,
+    speed_y: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TerrainMove {
+    before: BeforeMove,
+    pose: TerrainPose,
+    next_pose: TerrainPose,
+    pad: Vec<String>,
+    jump_pressed: bool,
+    after: BeforeMove,
+}
+
+impl TerrainRoomRow {
+    fn prepare(&self) -> Result<RoomCells, MissingShape> {
+        let mut cells = empty(self.size);
+        let shapes = SlopeShapes(self.terrain.iter().map(TerrainRow::shape).collect());
+        for row in &self.cells {
+            let target = cells.get_mut(cell(row.at)).unwrap();
+            shapes.place(target, ShapeNumber(row.shape), flip(&row.flip), false)?;
+        }
+        Ok(cells)
+    }
+
+    fn check(&self) -> Vec<String> {
+        let room = self.prepare();
+        if self.refused.is_some() {
+            assert_eq!(
+                room.unwrap_err(),
+                MissingShape(ShapeNumber(self.cells[0].shape))
+            );
+            return Vec::new();
+        }
+        let mut room = room.unwrap();
+        let content = RoomContent {
+            doors: Vec::new(),
+            reactions: BTreeMap::new(),
+        };
+        assert_eq!(self.asks.len(), self.geometry.len());
+        let mut out = Vec::new();
+        for (&at, want) in self.asks.iter().zip(&self.geometry) {
+            differ(
+                &format!("geometry {at:?}"),
+                &live_block(&room, &content, at),
+                &met(want),
+                &mut out,
+            );
+        }
+        for probe in &self.probe {
+            probe.check(&room, &content);
+        }
+        let mut checkpoint = None;
+        for stage in &self.stage {
+            let at = stage.apply(&mut room);
+            if let Some(fresh) = &stage.fresh {
+                room = self.prepare().unwrap();
+                differ(
+                    "fresh geometry",
+                    &live_block(&room, &content, at),
+                    &met(&fresh.meets),
+                    &mut out,
+                );
+            }
+            if stage.restore.is_some() {
+                restore(&mut room, checkpoint.as_deref().unwrap());
+            }
+            differ(
+                "live geometry",
+                &live_block(&room, &content, at),
+                &met(&stage.meets),
+                &mut out,
+            );
+            if stage.movement.is_some() {
+                self.movement.as_ref().unwrap().check(&room, &content);
+            }
+            if stage.save.is_some() {
+                checkpoint = Some(save(&room));
+            }
+        }
+        out
+    }
+}
+
+impl TerrainStage {
+    fn apply(&self, room: &mut RoomCells) -> At {
+        let Some(row) = &self.replace else {
+            return self.at.unwrap();
+        };
+        let [a, b, c, d] = row.stepped;
+        let target = room.get_mut(cell(row.at)).unwrap();
+        let Mark::Slope(mark) = target.mark else {
+            panic!("expected terrain")
+        };
+        target.mark = Mark::Slope(SlopeMark {
+            geometry: TerrainGeometry::Quarters([[a, b], [c, d]]),
+            ..mark
+        });
+        row.at
+    }
+}
+
+impl ProbeRow {
+    fn check(&self, room: &RoomCells, content: &RoomContent) {
+        let CellMet::Room(Block::Slope(surface)) = live_block(room, content, self.at) else {
+            panic!("expected surface")
+        };
+        let [x, y] = self
+            .before
+            .position
+            .each_ref()
+            .map(|value| fixed_value(value));
+        assert!(!self.jump_pressed);
+        assert_eq!(self.pose.body, types::Body::Upright);
+        match &self.pose.action {
+            TerrainAction::Turning => {
+                assert_eq!(self.pose.turn, Some(types::Turn::Ground));
+                assert_eq!(self.pose.facing, types::Facing::Right);
+                assert_eq!(self.pad, ["run", "right", "aim_down"]);
+                assert_eq!(self.pressed, ["aim_down"]);
+                assert_eq!(surface.faces, types::SlopeFaces::Floor);
+                let speed = fixed_value(self.after.speed_x.as_deref().unwrap());
+                let scaled =
+                    num::Wrapping(speed.0.checked_mul(u32::from(surface.factor.0)).unwrap() / 256);
+                assert_eq!(x + scaled, fixed_value(&self.after.x));
+            }
+            TerrainAction::Spinning => {
+                assert_eq!(self.pose.facing, types::Facing::Left);
+                assert_eq!(self.pad, ["left", "jump"]);
+                assert_eq!(self.pressed, <[String; 0]>::default());
+                assert_eq!(surface.faces, types::SlopeFaces::Ceiling);
+                let moved = x + fixed_value(self.before.speed_x.as_deref().unwrap());
+                assert_eq!(moved, fixed_value(&self.after.x));
+                let column = usize::from(moved.pixel().0 % 16);
+                assert_eq!(surface.depth[column].0, 15);
+                assert_eq!(fixed_value(&self.after.y) - y, types::PIXEL);
+                assert_eq!(fixed_value(self.before.speed_y.as_deref().unwrap()), ZERO);
+                assert!(!fixed_value(self.after.speed_y.as_deref().unwrap()).negative());
+            }
+            other @ (TerrainAction::Falling | TerrainAction::Landing) => {
+                panic!("unexpected probe pose {other:?}")
+            }
+        }
+    }
+}
+
+impl TerrainMove {
+    fn check(&self, room: &RoomCells, content: &RoomContent) {
+        assert_eq!(self.pose.action, TerrainAction::Falling);
+        assert_eq!(self.next_pose.action, TerrainAction::Landing);
+        assert_eq!(self.next_pose.landed_from, Some(types::LandedFrom::Jump));
+        assert_eq!(self.pad, <[String; 0]>::default());
+        assert!(!self.jump_pressed);
+        let [x, y] = self
+            .before
+            .position
+            .each_ref()
+            .map(|value| fixed_value(value));
+        let speed = fixed_value(self.before.speed_y.as_deref().unwrap());
+        let foot = y + speed + types::px(core::num::Wrapping(self.pose.radius.1));
+        let first = GridCell::holding(Pair {
+            x: x.pixel(),
+            y: foot.pixel(),
+        });
+        let CellMet::Room(Block::Stepped(quarters)) =
+            live_block(room, content, (first.x(), first.y()))
+        else {
+            panic!("expected stepped terrain")
+        };
+        let (column, row) = (
+            usize::from(x.pixel().0 % 16 / 8),
+            usize::from(foot.pixel().0 % 16 / 8),
+        );
+        assert!(quarters[row][column]);
+        let surface = foot.pixel().0 & !7;
+        let landing = fixed(
+            num::Wrapping(surface) - num::Wrapping(self.pose.radius.1),
+            u16::MAX,
+        );
+        assert_eq!(
+            [x, landing],
+            self.after
+                .position
+                .each_ref()
+                .map(|value| fixed_value(value))
+        );
+        assert_eq!(fixed_value(self.after.speed_y.as_deref().unwrap()), ZERO);
+        assert_eq!(fixed_value(self.after.speed_x.as_deref().unwrap()), ZERO);
+    }
+}

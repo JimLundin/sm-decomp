@@ -10,8 +10,7 @@ use serde::{Deserialize, Deserializer};
 use types::program::{self, At, Cursor, Frames, Program, StepIndex};
 use types::room_cell::{
     CellKind, DoorMark, DoorPlace, Inside, Mark, MarkMeaning, OtherMetAs, ReactingBody,
-    ReactingKind, ReactingMark, ReactionName, ReactsTo, RoomCell, SHAPE_COUNT, ShapeNumber,
-    SlopeMark, StandInWay,
+    ReactingKind, ReactingMark, ReactionName, ReactsTo, RoomCell, SlopeMark, StandInWay,
 };
 use types::{
     Block, Cell, Family, Flip, GridCell, Heading, HitBy, Look, MetAs, Motion, Pair, Picture, Point,
@@ -22,9 +21,14 @@ use world_blocks::{
     Frame, HitRule, HoldUntilRun, Line, Meeting, OtherDraw, OtherParts, OwnStep, PLACE_COUNT,
     PatternCell, PatternLine, Place, PlaceNumber, Placement, Places, Reaction, Refused, Report,
     Request, RoomCells, RoomContent, Row, Rules, Run, Running, SCREEN_COUNT, ScreenChange, Screens,
-    ScreensAtStart, ScreensSize, ScrollReaction, SlopeShape, SlopeShapes, SoundRequest, SpanStart,
-    SpanWay, Start, Starter, State, SurfaceDepth, TouchRule, Touched, View,
+    ScreensAtStart, ScreensSize, ScrollReaction, SlopeShape, SoundRequest, SpanStart, SpanWay,
+    Start, Starter, State, SurfaceDepth, TouchRule, Touched, View,
 };
+
+mod support {
+    pub mod authored;
+}
+use support::authored;
 
 const HEX: u32 = 16;
 
@@ -41,6 +45,7 @@ enum VectorRow {
     Blocks(Box<Vector>),
     Drawing(Box<DrawingVector>),
     Motion(Box<MotionVector>),
+    Authored(authored::Authored),
 }
 
 #[derive(Deserialize)]
@@ -211,7 +216,7 @@ struct CellRow {
     inside: Option<String>,
     number: Option<u8>,
     reach: Option<i8>,
-    door: Option<u8>,
+    door: Option<u16>,
     flag: Option<bool>,
     shape: Option<String>,
     flip: Option<String>,
@@ -546,6 +551,7 @@ impl VectorRow {
             Self::Blocks(vector) => &vector.id,
             Self::Drawing(vector) => &vector.id,
             Self::Motion(vector) => &vector.id,
+            Self::Authored(vector) => vector.id(),
         }
     }
 
@@ -554,6 +560,7 @@ impl VectorRow {
             Self::Blocks(vector) => &vector.source,
             Self::Drawing(vector) => &vector.source,
             Self::Motion(vector) => &vector.source,
+            Self::Authored(vector) => vector.source(),
         }
     }
 
@@ -561,7 +568,7 @@ impl VectorRow {
         match self {
             Self::Blocks(vector) => vector.rules.as_ref(),
             Self::Drawing(vector) => vector.rules.as_ref(),
-            Self::Motion(_) => None,
+            Self::Motion(_) | Self::Authored(_) => None,
         }
     }
 }
@@ -857,13 +864,10 @@ fn reactions(file: &VectorFile) -> Reactions {
         .collect()
 }
 
-const NO_SHAPE: SlopeShape = SlopeShape::Square([[false; 2]; 2]);
-
 fn content(reactions: &Reactions) -> RoomContent {
     RoomContent {
         reactions: reactions.clone(),
         doors: Vec::new(),
-        slopes: SlopeShapes([NO_SHAPE; SHAPE_COUNT]),
     }
 }
 
@@ -977,7 +981,7 @@ fn named(reactions: &Reactions, name: &str) -> ReactionName {
 
 struct Names<'a> {
     reactions: &'a Reactions,
-    shapes: BTreeMap<String, ShapeNumber>,
+    shapes: BTreeMap<String, SlopeShape>,
 }
 
 fn meaning(names: &Names, row: &CellRow) -> Option<MarkMeaning> {
@@ -1009,8 +1013,7 @@ fn inside(name: Option<&str>) -> Inside {
 fn slope_mark(names: &Names, row: &CellRow) -> Option<Mark> {
     let shape = row.shape.as_deref()?;
     Some(Mark::Slope(SlopeMark {
-        shape: names.shapes[shape],
-        flip: flip(row.flip.as_deref().unwrap_or_default()),
+        geometry: names.shapes[shape].oriented(flip(row.flip.as_deref().unwrap_or_default())),
         flag: row.spare.unwrap_or(false),
     }))
 }
@@ -1042,7 +1045,7 @@ fn mark(names: &Names, row: &CellRow) -> Mark {
         }),
         ((false, Some(reach), None, false), None) => Mark::Reach(reach),
         ((false, None, Some(door), false), None) => Mark::Door(DoorMark {
-            door: DoorPlace::new(door).expect("a door's place, 0 to 127"),
+            door: DoorPlace(door),
             flag: row.flag.unwrap_or(false),
         }),
         ((false, None, None, true), None) => slope_mark(names, row).expect("a slope's shape"),
@@ -1647,29 +1650,33 @@ fn slope_shape(row: &SlopeRow) -> SlopeShape {
 fn motion_content(
     reactions: &Reactions,
     room: &MotionRoomRow,
-) -> (RoomContent, BTreeMap<String, ShapeNumber>) {
+) -> (RoomContent, BTreeMap<String, SlopeShape>) {
     let mut content = content(reactions);
     content.doors = room
         .doors
         .iter()
         .flatten()
-        .map(|&leads| {
-            if leads {
-                DoorLeads::ToAnotherRoom
+        .enumerate()
+        .map(|(key, &leads)| {
+            let key = u16::try_from(key).expect("a room-local door key");
+            let exit = if leads {
+                DoorLeads::ToAnotherRoom(types::DoorwayId(key))
             } else {
                 DoorLeads::Nowhere
+            };
+            world_blocks::PlacedDoor {
+                key: DoorPlace(key),
+                footprint: Vec::new(),
+                exit,
             }
         })
         .collect();
-    let mut shapes = BTreeMap::new();
-    for (number, (name, row)) in room.slopes.iter().flatten().enumerate() {
-        let number = u8::try_from(number).expect("few shapes");
-        shapes.insert(
-            name.clone(),
-            ShapeNumber::new(number).expect("a shape, 0 to 31"),
-        );
-        content.slopes.0[usize::from(number)] = slope_shape(row);
-    }
+    let shapes = room
+        .slopes
+        .iter()
+        .flatten()
+        .map(|(name, row)| (name.clone(), slope_shape(row)))
+        .collect();
     (content, shapes)
 }
 
@@ -1811,6 +1818,47 @@ fn saved_and_loaded(state: &State) -> State {
         .state
 }
 
+fn run_vector(vector: &VectorRow, reactions: &Reactions) -> Vec<String> {
+    let id = vector.id();
+    assert_eq!(vector.source(), "constructed", "{id}: unknown source");
+    let rules = rules(vector.rules());
+    match vector {
+        VectorRow::Blocks(vector) => check(&rules, reactions, vector),
+        VectorRow::Drawing(vector) => check_drawing(&rules, vector),
+        VectorRow::Motion(vector) => check_motion(reactions, vector),
+        VectorRow::Authored(vector) => vector.check(),
+    }
+}
+
+fn run_selected(id: &str) {
+    let file = parse();
+    let rows: Vec<_> = file.vector.iter().filter(|row| row.id() == id).collect();
+    let [row] = rows.as_slice() else {
+        panic!("expected exactly one authored row for {id}");
+    };
+    assert!(
+        matches!(row, VectorRow::Authored(_)),
+        "{id} is not authored"
+    );
+    let differences = run_vector(row, &reactions(&file));
+    assert!(differences.is_empty(), "{id}:\n{}", differences.join("\n"));
+}
+
+#[test]
+fn c_door_wide() {
+    run_selected("C-door-wide");
+}
+
+#[test]
+fn c_terrain_wide() {
+    run_selected("C-terrain-wide");
+}
+
+#[test]
+fn c_terrain_missing() {
+    run_selected("C-terrain-missing");
+}
+
 #[test]
 fn every_vector_passes() {
     let file = parse();
@@ -1818,13 +1866,7 @@ fn every_vector_passes() {
     let mut failures = Vec::new();
     for vector in &file.vector {
         let id = vector.id();
-        assert_eq!(vector.source(), "constructed", "{id}: unknown source");
-        let rules = rules(vector.rules());
-        let differences = match vector {
-            VectorRow::Blocks(vector) => check(&rules, &reactions, vector),
-            VectorRow::Drawing(vector) => check_drawing(&rules, vector),
-            VectorRow::Motion(vector) => check_motion(&reactions, vector),
-        };
+        let differences = run_vector(vector, &reactions);
         if !differences.is_empty() {
             failures.push(format!("{id}\n{}", differences.join("\n")));
         }
