@@ -1345,7 +1345,7 @@ file = "crates/game/src/production/played/front_end/intro_actor.rs"
 before = '''        flashback::turn(
             &mut self.encounter,'''
 after = '''        let mut discarded_encounter = self.encounter.clone();
-        let target = if self.encounter.start == types::flashback::PendingStart::Pending {
+        let target = if self.encounter.start == screens_flashback::PendingStart::Pending {
             &mut self.encounter
         } else {
             &mut discarded_encounter
