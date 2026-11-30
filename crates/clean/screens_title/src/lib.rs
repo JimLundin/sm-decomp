@@ -14,7 +14,6 @@ pub use types::power_on::{Level, ScreenLight};
 pub use types::title::{DemoCountdown, DemoWait, DimDelay, LeavePace, TitleStage, TitleState};
 pub use types::{ControllerButton, FrameEnd};
 
-pub use catalogue::{Behaviour, BehaviourId, catalogue};
 pub use frame::{FrameReport, TuneRequest, Unsupported};
 pub use rules::{FastStep, Rules};
 pub use title::end_frame;
@@ -334,115 +333,6 @@ mod title {
     }
 }
 
-/// The catalogue: one behaviour per spec entry.
-mod catalogue {
-    use enum_map::{Enum, EnumMap};
-    use types::{Checked, Kind, Switch};
-
-    /// A spec entry of the title.
-    #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
-    pub enum BehaviourId {
-        /// The first finished frame is the title's; then it loads.
-        TitleBegins,
-        /// Black while loading; then the opening lights and asks for its tunes.
-        TitleLoads,
-        /// A skip button starts the opening's fast fade-out at once.
-        OpeningSkipped,
-        /// The skipped opening darkens by the fast step; at dark the title tune is asked for.
-        SkipDims,
-        /// One dark frame sets the title screen up.
-        TitlePrepared,
-        /// The title screen brightens by the fast step up to full.
-        TitleBrightens,
-        /// The title screen counts down to the demos; a skip button leaves for file select.
-        TitleWaits,
-        /// The left title screen dims a level every leaving pace; at dark file select begins.
-        TitleLeaves,
-    }
-
-    /// One behaviour of the catalogue.
-    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-    pub struct Behaviour {
-        /// Its spec entry.
-        pub id: BehaviourId,
-        /// What the player sees.
-        pub summary: &'static str,
-        /// What kind of behaviour it is.
-        pub kind: Kind,
-        /// How it can be adjusted.
-        pub switch: Switch,
-        /// How the spec checks it.
-        pub checked: Checked,
-    }
-
-    /// The catalogue's rows, each naming its entry.
-    const ROWS: [Behaviour; 8] = [
-        Behaviour {
-            id: BehaviourId::TitleBegins,
-            summary: "the first frame that finishes after the game settles is the title's; then it loads",
-            kind: Kind::Mechanic,
-            switch: Switch::Fixed,
-            checked: Checked::ByVectors,
-        },
-        Behaviour {
-            id: BehaviourId::TitleLoads,
-            summary: "black while the title's pictures load; when the load's frame finishes, the opening lights at full and asks for its tunes",
-            kind: Kind::Mechanic,
-            switch: Switch::Fixed,
-            checked: Checked::ByVectors,
-        },
-        Behaviour {
-            id: BehaviourId::OpeningSkipped,
-            summary: "a skip button pressed while the opening shows starts its fast fade-out at once",
-            kind: Kind::Mechanic,
-            switch: Switch::Fixed,
-            checked: Checked::ByVectors,
-        },
-        Behaviour {
-            id: BehaviourId::SkipDims,
-            summary: "the skipped opening darkens by the fast step on each finished frame; at dark it asks for the title tune",
-            kind: Kind::Mechanic,
-            switch: Switch::Parameter,
-            checked: Checked::ByVectors,
-        },
-        Behaviour {
-            id: BehaviourId::TitlePrepared,
-            summary: "one dark frame sets the title screen up; it then brightens",
-            kind: Kind::Mechanic,
-            switch: Switch::Fixed,
-            checked: Checked::ByVectors,
-        },
-        Behaviour {
-            id: BehaviourId::TitleBrightens,
-            summary: "the title screen brightens by the fast step on each finished frame, up to full",
-            kind: Kind::Mechanic,
-            switch: Switch::Parameter,
-            checked: Checked::ByVectors,
-        },
-        Behaviour {
-            id: BehaviourId::TitleWaits,
-            summary: "the title screen counts down to the demos; a skip button pressed first leaves for file select",
-            kind: Kind::Mechanic,
-            switch: Switch::Parameter,
-            checked: Checked::ByVectors,
-        },
-        Behaviour {
-            id: BehaviourId::TitleLeaves,
-            summary: "leaving, the title screen dims one level every leaving pace of finished frames; at dark file select begins",
-            kind: Kind::Mechanic,
-            switch: Switch::Parameter,
-            checked: Checked::ByVectors,
-        },
-    ];
-
-    /// The catalogue, one behaviour per spec entry.
-    #[must_use]
-    pub fn catalogue() -> EnumMap<BehaviourId, Behaviour> {
-        types::by_member(ROWS, |row| row.id)
-    }
-}
-
-/// Every vector of `scenarios/vectors/screens-title.toml`, run through the model, and the
-/// catalogue checked against them.
+/// Every vector of `scenarios/vectors/screens-title.toml`, run through the model.
 #[cfg(test)]
 mod tests;

@@ -28,9 +28,7 @@
     clippy::similar_names,
     reason = "Shot state and its stable slot are distinct spec concepts consistently named shot and slot"
 )]
-mod catalogue;
 mod domain;
-pub use catalogue::*;
 pub use domain::*;
 use types::weapons::UpdateMode;
 

@@ -8,9 +8,9 @@ description = "The screens-zebes model, built from its behaviour spec"
 
 [dependencies]
 types = { path = "../types" }
-enum-map.workspace = true
 
 [dev-dependencies]
+enum-map.workspace = true
 serde = { workspace = true, features = ["derive"] }
 toml.workspace = true
 vector_file = { path = "../../vector_file" }

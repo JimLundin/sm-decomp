@@ -8,7 +8,6 @@
 //! `AfterTheLastSample`).
 
 mod advance;
-pub mod catalogue;
 mod refused;
 mod requests;
 mod rules;

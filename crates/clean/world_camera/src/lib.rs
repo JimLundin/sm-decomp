@@ -21,8 +21,7 @@
 //! `Camera` with `Camera::initialise` for fresh Samus or `Camera::restore` for retained state,
 //! and steps it once an ordinary following frame with `Camera::step`, reading
 //! `Camera::position`. A frame it doesn't follow on which a room is built changes the lead
-//! setting with `Camera::change_lead`. `Rules::REFERENCE` is the original's tuning; `CATALOGUE` names every
-//! behaviour.
+//! setting with `Camera::change_lead`. `Rules::REFERENCE` is the original's tuning.
 #![expect(
     clippy::doc_markdown,
     reason = "the docs name a spec entry in plain words, as Spec: Name, and keep backticks for \
@@ -35,13 +34,11 @@
 )]
 
 mod axis;
-mod catalogue;
 mod follow;
 mod input;
 mod room;
 mod rules;
 
-pub use catalogue::{Behaviour, BehaviourId, CATALOGUE};
 pub use input::{
     Frame, LeadChanges, LeadSetting, Motion, MotionOutputs, Reading, Samus, TurnsRound,
 };

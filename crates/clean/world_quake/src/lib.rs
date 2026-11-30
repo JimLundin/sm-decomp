@@ -6,11 +6,8 @@
 //! ([`start_or_stop`]), Drawing's query for the actors' projectiles ([`drawn_offset`]), then the
 //! room's update ([`step`]).
 
-mod catalogue;
-
 use core::num;
 
-pub use catalogue::{Behaviour, BehaviourId, CATALOGUE, Check, Kind, Switch};
 use types::Pair;
 pub use types::quake::{
     QuakeDirection, QuakeDuration, QuakeKind, QuakePhase, QuakeReach, QuakeSize,

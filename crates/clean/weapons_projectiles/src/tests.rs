@@ -1346,12 +1346,10 @@ fn compare_complete(expected: &Value, actual: &Value, path: &str) -> Result<(), 
     compare_partial(actual, expected, path)
 }
 #[test]
-fn supplied_vectors_and_catalogue() -> Result<(), String> {
+fn supplied_vectors() -> Result<(), String> {
     let suite: Suite =
         toml::from_str(&vector_file::read("weapons-projectiles")?).map_err(|e| e.to_string())?;
     assert_eq!(suite.vector.len(), SUPPLIED_CASES);
-    let catalogue = catalogue();
-    let mut seen = EnumMap::<BehaviourId, bool>::default();
     let mut failures = vec![];
     let mut scenarios = BTreeMap::<String, (u16, Value)>::new();
     for case in &suite.vector {
@@ -1362,14 +1360,6 @@ fn supplied_vectors_and_catalogue() -> Result<(), String> {
                 "{}: recorded source {row}:{cut} outside the created vectors",
                 case.id
             ));
-        }
-        for name in &case.entries {
-            let id = catalogue
-                .iter()
-                .find(|(_, b)| format!("{:?}", b.id) == *name)
-                .map(|(id, _)| id)
-                .ok_or_else(|| format!("unknown entry {name}"))?;
-            seen[id] = true;
         }
         let mut rules = Rules::REFERENCE;
         if let Some(o) = &case.rules {
@@ -1407,10 +1397,6 @@ fn supplied_vectors_and_catalogue() -> Result<(), String> {
             Err(e) => failures.push(format!("{} adapter {e}", case.id)),
         }
     }
-    assert!(
-        seen.values().all(|v| *v),
-        "every catalogue entry has vector evidence"
-    );
     if failures.is_empty() {
         Ok(())
     } else {

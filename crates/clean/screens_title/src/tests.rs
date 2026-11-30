@@ -13,7 +13,8 @@ struct VectorFile {
 struct Vector {
     id: String,
     source: String,
-    entries: Vec<String>,
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
     #[serde(default)]
     rules: RuleOverrides,
     before: Before,
@@ -229,30 +230,4 @@ fn every_vector_passes() {
         "failing vectors:\n{}",
         failures.join("\n")
     );
-}
-
-fn behaviour_id(name: &str) -> BehaviourId {
-    catalogue()
-        .values()
-        .map(|behaviour| behaviour.id)
-        .find(|id| format!("{id:?}") == name)
-        .unwrap_or_else(|| panic!("unknown entry {name}"))
-}
-
-#[test]
-fn the_catalogue_names_each_entry_once() {
-    assert!(catalogue().iter().all(|(id, behaviour)| behaviour.id == id));
-}
-
-#[test]
-fn every_entry_checked_by_vectors_has_a_vector() {
-    let named: Vec<BehaviourId> = vectors()
-        .iter()
-        .flat_map(|vector| vector.entries.iter().map(|name| behaviour_id(name)))
-        .collect();
-    for (id, behaviour) in catalogue() {
-        if behaviour.checked == types::Checked::ByVectors {
-            assert!(named.contains(&id), "{id:?} has no vector");
-        }
-    }
 }
