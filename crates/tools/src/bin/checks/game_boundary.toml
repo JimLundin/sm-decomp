@@ -229,7 +229,7 @@ leaks = [
 ]
 
 ["crates/game/src/production/played/passage.rs"]
-decisions = 51
+decisions = 50
 
 ["crates/game/src/production/played/play_time.rs"]
 decisions = 1
@@ -368,7 +368,7 @@ leaks = [
 decisions = 4
 
 ["crates/game/src/production/shaft_entry.rs"]
-decisions = 29
+decisions = 22
 
 ["crates/game/src/production/sprite_budget.rs"]
 decisions = 17
