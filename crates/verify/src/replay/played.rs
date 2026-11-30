@@ -1190,3 +1190,24 @@ fn comparison_failure(cut: u64, fault: CompareFault) -> Outcome {
 
 #[cfg(test)]
 pub(super) mod tests;
+
+#[cfg(test)]
+pub(super) fn authored_play() -> (
+    played::State,
+    played::Content,
+    played::Rules,
+    game::production::connected::inputs::Inputs,
+    played::HudFrame,
+) {
+    let sources = tests::sources();
+    let lock = read_lock(&sources).unwrap();
+    let mut rows = open_rows(&sources, &lock, "chain-any-0009-DFD7").unwrap();
+    let content = connected::Content {
+        movement: movement::Content::load(&sources.rom).unwrap(),
+        appearance: appearance::Content::load(&sources.rom).unwrap(),
+    };
+    let seed = rows.record(0).unwrap();
+    let run = Run::admit(&seed, &content).unwrap();
+    let hud = hud::frame(&run.room.hud, seed_controller(&seed).unwrap(), None);
+    (run.state, run.played, run.rules, run.room.inputs, hud)
+}
