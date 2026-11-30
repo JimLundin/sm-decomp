@@ -3,8 +3,8 @@ lazy from collections.abc import Sequence
 
 from ordered import FrozenList
 
-USAGE = """usage: worktree add <branch> <path> <base> (--issue N... | --no-issue) | seed | status | usage
-       | prune [--dry-run]
+USAGE = """usage: worktree add <branch> <path> <base> (--issue N... [--unblocked REASON] | --no-issue)
+       | seed | status | usage | prune [--dry-run]
 
 add: a lane worktree on a new branch, its target/ taking the build of the seed, one worktree at
 $SM_SEED_DIR (default $TEMP/sm-seed) built at main the way lanes build. The build is hard-linked
@@ -14,9 +14,11 @@ commit are touched, so only what they feed rebuilds. When a build configuration 
 as a Cargo.toml, Cargo.lock or build.rs, every tracked file is touched, as mtimes restore does.
 It names the checkout of the standards its pin names, fetched under $TEMP/sm-standards.
 It claims the issue each --issue names, one per issue the lane works on: it assigns the issue to
-the gh account (@me) and sets its Status on the sm-decomp board to In progress. A gh failure or
-timeout prints CLAIM FAILED with the issue and how to claim it by hand, and the lane keeps its
-worktree. --no-issue starts a lane no issue owns, such as a landing.
+the gh account (@me) and sets its Status on the sm-decomp board to In progress. Before creating
+the worktree, add checks every issue's blocked-by links. An open blocker or a failed check stops
+add. --unblocked REASON allows open blockers and prints the reason for the coordination log.
+A failure to assign the issue or set its Status prints CLAIM FAILED and leaves the worktree in
+place. --no-issue starts a lane no issue owns, such as a landing.
 
 seed: builds the one seed at origin/main with the Rust checks a lane runs (the root, off-hours).
 
@@ -91,6 +93,7 @@ STATUS_FIELD = "PVTSSF_lAHOBXamYs4BtuOizhr2SXA"
 IN_PROGRESS = "c447b4f3"
 NO_ISSUE = "--no-issue"
 ISSUE = "--issue"
+UNBLOCKED = "--unblocked"
 
 
 @dataclass(frozen=True, slots=True)
@@ -128,18 +131,34 @@ def checkouts(listing: str) -> FrozenList[Checkout]:
     return FrozenList(found)
 
 
-def issues_of(flags: Sequence[str]) -> FrozenList[int] | None:
+@dataclass(frozen=True, slots=True)
+class LaneClaims:
+    issues: FrozenList[int]
+    reason: str | None = None
+
+
+def claims_of(flags: Sequence[str]) -> LaneClaims | None:
     if tuple(flags) == (NO_ISSUE,):
-        return FrozenList()
-    pairs = tuple(zip(flags[::2], flags[1::2], strict=False))
-    if (
-        not flags
-        or len(flags) % 2
-        or any(flag != ISSUE or not number.isdigit() for flag, number in pairs)
-    ):
+        return LaneClaims(FrozenList())
+    if not flags or len(flags) % 2:
         return None
-    numbers = FrozenList(dict.fromkeys(int(number) for _, number in pairs))
-    return numbers if all(numbers) else None
+    numbers: list[int] = []
+    reason = None
+    for flag, value in zip(flags[::2], flags[1::2], strict=True):
+        if flag == ISSUE and value.isascii() and value.isdecimal():
+            numbers.append(int(value))
+        elif (
+            flag == UNBLOCKED
+            and reason is None
+            and value.strip()
+            and value not in {ISSUE, NO_ISSUE, UNBLOCKED}
+        ):
+            reason = value
+        else:
+            return None
+    if not numbers or not all(numbers):
+        return None
+    return LaneClaims(FrozenList(dict.fromkeys(numbers)), reason)
 
 
 def recorded(text: str) -> FrozenList[int]:

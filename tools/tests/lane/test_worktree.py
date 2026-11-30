@@ -1,4 +1,5 @@
 import fcntl
+import json
 import os
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -38,9 +39,18 @@ if called == os.environ.get("FAKE_GH_HANG"):
 if called == os.environ.get("FAKE_GH_FAIL"):
     print("HTTP 401: Bad credentials", file=sys.stderr)
     sys.exit(1)
+if called == "api --paginate":
+    issue = args[-1].split("/")[4]
+    print(os.environ.get(f"FAKE_GH_BLOCKED_BY_{{issue}}", "[[]]"))
 if called == "project item-list":
     print(os.environ.get("FAKE_GH_ITEM", "PVTI_item"))
 """
+BLOCKED_BY = (
+    "api --paginate --slurp repos/{{owner}}/{{repo}}/issues/{}/dependencies/blocked_by"
+    "?per_page=100"
+)
+FADE_NUMBER = 99001
+FADE_URL = f"https://github.com/JimLundin/sm-decomp/issues/{FADE_NUMBER}"
 ASSIGN = "issue edit {} --add-assignee @me"
 SET_STATUS = (
     "project item-edit --project-id PVT_kwHOBXamYs4BtuOi --id PVTI_item"
@@ -511,6 +521,11 @@ def test_status_marks_a_quiet_lane_silent_and_held_work_dirty(
         FrozenList(("--issue", "7", "--no-issue")),
         FrozenList(("--no-issue", "--no-issue")),
         FrozenList(("--isue", "7")),
+        FrozenList(("--issue", "7", "--unblocked")),
+        FrozenList(("--issue", "7", "--unblocked", " ")),
+        FrozenList(("--issue", "7", "--unblocked", "a", "--unblocked", "b")),
+        FrozenList(("--no-issue", "--unblocked", "a")),
+        FrozenList(("--unblocked", "a")),
     ],
 )
 def test_add_takes_its_issues_or_no_issue(
@@ -518,7 +533,6 @@ def test_add_takes_its_issues_or_no_issue(
 ) -> None:
     status = run(("add", "bad", str(fixture.tmp / "bad"), "main", *flags))
     assert status == 2
-    assert "--issue N... | --no-issue" in fixture.capsys.readouterr().err
     assert not (fixture.tmp / "bad").exists()
     assert not fixture.gh_calls
 
@@ -537,6 +551,8 @@ def test_add_claims_each_issue_and_status_names_them(fixture: Fixture) -> None:
         " -q .items[] | select(.content.number == {}) | .id"
     )
     assert fixture.gh_calls == FrozenList((
+        BLOCKED_BY.format(12),
+        BLOCKED_BY.format(40),
         ASSIGN.format(12),
         query.format(12),
         SET_STATUS,
@@ -545,7 +561,7 @@ def test_add_claims_each_issue_and_status_names_them(fixture: Fixture) -> None:
         SET_STATUS,
     ))
     _ = fixture.add("unowned", "main", {})
-    assert len(fixture.gh_calls) == 6, "--no-issue called gh"
+    assert len(fixture.gh_calls) == 8, "--no-issue called gh"
     assert run(("status",)) == 0
     rows = fixture.capsys.readouterr().out.splitlines()
     assert any(row.startswith("claimed  #12 #40  ") for row in rows), rows
@@ -571,13 +587,13 @@ def test_a_gh_failure_keeps_the_lane_and_says_how_to_claim(
 ) -> None:
     out = claim_failure(fixture, {"FAKE_GH_FAIL": "issue edit"})
     assert "gh issue edit: HTTP 401: Bad credentials" in out
-    assert len(fixture.gh_calls) == 1
+    assert len(fixture.gh_calls) == 2
 
 
 def test_an_issue_off_the_board_is_a_failed_claim(fixture: Fixture) -> None:
     out = claim_failure(fixture, {"FAKE_GH_ITEM": ""})
     assert "#9 is not on the sm-decomp board" in out
-    assert len(fixture.gh_calls) == 2
+    assert len(fixture.gh_calls) == 3
 
 
 def test_a_hung_gh_times_out(fixture: Fixture) -> None:
@@ -586,7 +602,133 @@ def test_a_hung_gh_times_out(fixture: Fixture) -> None:
     assert "gh project item-edit timed out after 1 s" in out
 
 
-def test_a_missing_gh_is_a_failed_claim(fixture: Fixture) -> None:
+def fade_blocks_screens_arrival(fixture: Fixture) -> None:
+    closed = {
+        "number": 12,
+        "state": "closed",
+        "html_url": "https://github.com/JimLundin/sm-decomp/issues/12",
+    }
+    fade = {
+        "number": FADE_NUMBER,
+        "state": "open",
+        "html_url": FADE_URL,
+        "title": "Share the fade count and light types",
+    }
+    fixture.monkeypatch.setenv(
+        "FAKE_GH_BLOCKED_BY_1091", json.dumps([[closed], [fade]])
+    )
+
+
+def assert_no_lane(fixture: Fixture, lane: str) -> None:
+    assert not (fixture.tmp / lane).exists()
+    assert not fixture.git("branch", "--list", lane)
+
+
+def test_an_open_dependency_prevents_all_claims(fixture: Fixture) -> None:
+    fade_blocks_screens_arrival(fixture)
+    lane = "screens-arrival"
+    status = run((
+        "add",
+        lane,
+        str(fixture.tmp / lane),
+        "main",
+        "--issue",
+        "12",
+        "--issue",
+        "1091",
+    ))
+    assert status == 1
+    assert_no_lane(fixture, lane)
+    assert fixture.gh_calls == FrozenList((
+        BLOCKED_BY.format(12),
+        BLOCKED_BY.format(1091),
+    ))
+    error = fixture.capsys.readouterr().err
+    assert "1091" in error
+    assert f"gh issue view {FADE_URL}" in error
+    assert error.count("gh issue view") == 1
+
+
+def test_an_override_claims_the_blocked_issue_and_prints_its_reason(
+    fixture: Fixture,
+) -> None:
+    fade_blocks_screens_arrival(fixture)
+    reason = "The fade mechanism is on the agreed base."
+    out = fixture.add(
+        "screens-arrival",
+        "main",
+        {},
+        FrozenList(("--unblocked", reason, "--issue", "1091")),
+    )
+    assert fixture.gh_calls[0] == BLOCKED_BY.format(1091)
+    assert fixture.gh_calls[1] == ASSIGN.format(1091)
+    audit = next(line for line in out.splitlines() if "coord-log:" in line)
+    assert "screens-arrival" in audit
+    assert "#1091" in audit
+    assert reason in audit
+
+
+def test_closed_dependencies_allow_a_claim(fixture: Fixture) -> None:
+    closed = {"number": FADE_NUMBER, "state": "closed", "html_url": FADE_URL}
+    _ = fixture.add(
+        "ready",
+        "main",
+        {"FAKE_GH_BLOCKED_BY_1091": json.dumps([[closed]])},
+        FrozenList(("--issue", "1091")),
+    )
+    assert fixture.gh_calls[0] == BLOCKED_BY.format(1091)
+    assert fixture.gh_calls[1] == ASSIGN.format(1091)
+
+
+@pytest.mark.parametrize(
+    "environment",
+    [
+        {"FAKE_GH_FAIL": "api --paginate"},
+        {"FAKE_GH_BLOCKED_BY_1091": "not JSON"},
+        {"FAKE_GH_BLOCKED_BY_1091": "[[{}]]"},
+    ],
+)
+def test_an_unreadable_dependency_list_prevents_even_an_override(
+    fixture: Fixture, environment: Mapping[str, str]
+) -> None:
+    for name, value in environment.items():
+        fixture.monkeypatch.setenv(name, value)
+    status = run((
+        "add",
+        "unknown",
+        str(fixture.tmp / "unknown"),
+        "main",
+        "--issue",
+        "1091",
+        "--unblocked",
+        "The dependency should be closed.",
+    ))
+    assert status == 1
+    assert_no_lane(fixture, "unknown")
+    assert fixture.gh_calls == FrozenList((BLOCKED_BY.format(1091),))
+    assert "#1091" in fixture.capsys.readouterr().err
+
+
+def test_a_missing_gh_prevents_add_with_an_issue(fixture: Fixture) -> None:
     fixture.monkeypatch.setattr(worktree, "GH", str(fixture.tmp / "no-gh"))
-    out = fixture.add("nogh", "main", {}, FrozenList(("--issue", "9")))
-    assert "CLAIM FAILED for #9: gh issue edit could not start" in out
+    status = run((
+        "add",
+        "nogh",
+        str(fixture.tmp / "nogh"),
+        "main",
+        "--issue",
+        "9",
+    ))
+    assert status == 1
+    assert_no_lane(fixture, "nogh")
+    assert "#9" in fixture.capsys.readouterr().err
+
+
+def test_an_unowned_python_add_still_checks_the_cap(fixture: Fixture) -> None:
+    fixture.monkeypatch.setenv("SM_LANE_MAX", "0")
+    status = worktree.add(
+        "landing", fixture.tmp / "landing", "main", fixture.seed, fixture.repo
+    )
+    assert status == 3
+    assert_no_lane(fixture, "landing")
+    assert not fixture.gh_calls

@@ -13,6 +13,11 @@ lazy from collections.abc import Generator, Sequence
 from ordered import FrozenList, FrozenOrderedSet
 
 from sm_tools.ci.shell.mtimes import date_since
+from sm_tools.lane.core.dependencies import (
+    DependencyError,
+    blocked,
+    open_dependencies,
+)
 from sm_tools.lane.core.land import RUST_CHECKS, LandingError
 from sm_tools.lane.core.worktree import (
     ADD_LOCK,
@@ -36,11 +41,12 @@ from sm_tools.lane.core.worktree import (
     BuildUsage,
     Checkout,
     Lane,
+    LaneClaims,
     checkouts,
     claim_failed,
     claimed,
+    claims_of,
     cold,
-    issues_of,
     item_query,
     pruned_line,
     recorded,
@@ -630,11 +636,55 @@ def seed_dir() -> Path:
     return Path(os.environ.get("SM_SEED_DIR") or scratch() / SEED_FOLDER)
 
 
-def add_lane(branch: str, path: Path, base: str, issues: Sequence[int]) -> int:
+def blockers_for(repo: Path, issues: Sequence[int]) -> FrozenList[str]:
+    lines: list[str] = []
+    for number in issues:
+        try:
+            endpoint = f"repos/{{owner}}/{{repo}}/issues/{number}/dependencies/blocked_by"
+            payload = gh(
+                repo, "api", "--paginate", "--slurp", f"{endpoint}?per_page=100"
+            )
+            lines.extend(
+                blocked(number, issue) for issue in open_dependencies(payload)
+            )
+        except (ClaimError, DependencyError) as error:
+            message = (
+                f"could not check blocked-by issues for #{number}: {error}"
+            )
+            raise ClaimError(message) from error
+    return FrozenList(lines)
+
+
+def claim_refusal(
+    path: Path, repo: Path, seed: Path, claims: LaneClaims
+) -> int:
+    if refused := capped(path, repo, seed):
+        print(refused, file=sys.stderr)
+        return 3
+    try:
+        blockers = blockers_for(repo, claims.issues)
+    except ClaimError as error:
+        print(f"worktree: {error}", file=sys.stderr)
+        return 1
+    if not blockers or claims.reason is not None:
+        return 0
+    for line in blockers:
+        print(f"worktree: {line}", file=sys.stderr)
+    return 1
+
+
+def add_lane(branch: str, path: Path, base: str, claims: LaneClaims) -> int:
     repo = Path.cwd()
-    if added := add(branch, path, base, seed_dir(), repo):
+    seed = seed_dir()
+    if claims.issues and (refused := claim_refusal(path, repo, seed, claims)):
+        return refused
+    if added := add(branch, path, base, seed, repo):
         return added
-    claim_all(path, issues, repo)
+    if claims.reason is not None:
+        issues = ", ".join(f"#{number}" for number in claims.issues)
+        audit = f"{branch} used --unblocked for {issues} with reason {claims.reason!r}"
+        print(f"worktree: coord-log: {audit}")
+    claim_all(path, claims.issues, repo)
     if place := standards(path):
         print(f"worktree: the standards for its checks are at {place}")
     return 0
@@ -643,9 +693,9 @@ def add_lane(branch: str, path: Path, base: str, issues: Sequence[int]) -> int:
 def run(arguments: Sequence[str]) -> int:
     match tuple(arguments):
         case ("add", branch, path, base, *flags) if (
-            issues := issues_of(flags)
+            claims := claims_of(flags)
         ) is not None:
-            return add_lane(branch, Path(path), base, issues)
+            return add_lane(branch, Path(path), base, claims)
         case ("seed",):
             return build_seed(seed_dir())
         case ("prune", *flags) if tuple(flags) in PRUNE_FLAGS:
