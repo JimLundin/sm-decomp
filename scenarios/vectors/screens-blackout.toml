@@ -194,9 +194,9 @@ after = { phase = "Hold", hold = 9, finished = 6, room_work = 1, random_draws = 
 id = "B-locked-picture"
 source = "constructed"
 entries = ["LockedRoomPass", "LockedStatusBar", "PlatformWait"]
-before = { phase = "Fade", light = 9, published_light = 9, finished = 300, hud_count = 43, energy = 31, supplies = { capacity = 299, reserve = 57, reserve_capacity = 100, reserve_automatic = true, missiles = [7, 15] }, ordinary = { position = [131, 75], room = "Shaft" } }
+before = { phase = "Fade", light = 9, published_light = 9, finished = 300, hud_count = 43, energy = 31, supplies = { capacity = 299, reserve = 57, reserve_capacity = 100, reserve_automatic = true, missiles = [7, 15], super_missiles = [3, 11], power_bombs = [2, 9] }, ordinary = { position = [131, 75], room = "Shaft" } }
 takes = ["Begin", "Publish"]
-after = { phase = "Fade", light = 8, published_light = 8, finished = 301, hud_count = 44, room_work = 1, random_draws = 1, play_frames = 1, clock = "Frozen", sprite_order = ["Timer", "Body"], hud_drawn = true, hud_held = true, hud_energy = 31, hud_frame = 43, hud_finished = 300, hud_supplies = { capacity = 299, reserve = 57, reserve_capacity = 100, reserve_automatic = true, missiles = [7, 15] }, hud_carried = { position = [131, 75], room = "Shaft" }, hud_events = [], events = ["ContinueRoom"] }
+after = { phase = "Fade", light = 8, published_light = 8, finished = 301, hud_count = 44, room_work = 1, random_draws = 1, play_frames = 1, clock = "Frozen", sprite_order = ["Timer", "Body"], hud_drawn = true, hud_held = true, hud_energy = 31, hud_frame = 43, hud_finished = 300, hud_supplies = { capacity = 299, reserve = 57, reserve_capacity = 100, reserve_automatic = true, missiles = [7, 15], super_missiles = [3, 11], power_bombs = [2, 9] }, hud_carried = { position = [131, 75], room = "Shaft" }, hud_events = [], events = ["ContinueRoom"] }
 
 [[vector]]
 id = "B-carry"

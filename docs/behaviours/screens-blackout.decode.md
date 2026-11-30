@@ -208,3 +208,14 @@ For the integrator. A reach reported again during the wait makes game skip the l
 bar and her standing picture for that pass (`fresh_locked` needs `reached: false`, and `room`
 needs `!reached` for the HUD). The original never reports a reach outside ordinary shaft work,
 and the spec draws both (B-duplicate). The integration deletes game's variant.
+
+## Saved shape witness
+
+Use the constructed B-save-restore state immediately after save starts and before publication
+of the prepared blank picture. Set different pending and published timer sprites and colours.
+Include nonzero finished and HUD counts and the Zebes flight route. Encode the scene against
+the pre-move owner and retain those bytes as the compatibility fixture. Decode them using the
+new owner. Compare the pending and published pictures, both counts, route and phase, then
+compare the re-encoded bytes with the fixture and continue to dispatch once. A same-version
+round trip still checks restore on every existing vector. The old-shape fixture guards the
+relocation against a matching mistake in both the new reader and writer.
