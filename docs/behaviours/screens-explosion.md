@@ -330,7 +330,8 @@ offset from the drawing's origin, in signed whole pixels. A column offset is −
   - `SceneDrawOrder` (`DrawingAt<'_>::placed`, `FIRST_ROW_BELOW`, `HIGHEST_SHOWN_ROW`, module,
     `OriginOutsideRows`, `SPRITE_PLANE_COLUMNS`, `SceneDraw::budget`, `draws`, `piece_place`)
 - [src/frame.rs](../../crates/clean/screens_explosion/src/frame.rs)
-  - `SceneDrawOrder` (`FrameReport::picture`, `PublishedPicture`, `pictures_run`, `step`)
+  - `SceneDrawOrder` (`FrameReport::picture`, `FrameReport::plane`, `PublishedPicture`,
+    `pictures_run`, `step`)
   - `SpaceDrifts` (`pictures_run`)
 - [src/opening.rs](../../crates/clean/screens_explosion/src/opening.rs)
   - `NavigationLightStarts` (`start_navigation_light`)
@@ -357,5 +358,3 @@ offset from the drawing's origin, in signed whole pixels. A column offset is −
   - `SpaceDrifts` (`PictureAge`)
   - `SpaceHolds` (`HoldFrames`)
   - `StationBrightens` (`BRIGHTEST`, `Light::brighter`)
-- [verify/src/replay/explosion.rs](../../crates/verify/src/replay/explosion.rs)
-  - `SceneStartsDark` (`DARK_FRAMES`)

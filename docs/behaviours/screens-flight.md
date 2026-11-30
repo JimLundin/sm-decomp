@@ -23,13 +23,15 @@ the sprites it draws in their order, the label's letters), the music requests it
 
 The flight holds the [shared plane pose](plane.md#values). Its frame report gives the
 matrix and whole-pixel scroll together as `PlaneTransform`, from the pose after the
-stage and sprite motion. The flight has no plane origin input.
+stage and sprite motion. The drawing origin comes from the scene content and stays separate
+from the transform.
 
 **What it reads.**
 - **Whether a track waits to play in audio's queue of tracks** (U1, borrowed): the flight waits in the dark
   while one does.
 - **The scene** (content, the flight's scene in our format): how it is made ready (the plane's
-  angle, zoom and place, the rushing stars' place and speed), how it turns (the plane's angle
+  angle, zoom and place, the gunship drawing's origin in whole pixels, and the rushing stars'
+place and speed), how it turns (the plane's angle
   and place, and the sprites placed, at most one of each kind, each with its place, drift and
   whether it wraps),
   and the label (its steps in order, each a letter or none with its place on the label's layer
@@ -341,9 +343,19 @@ of them in any value this spec allows, read them back, carry them and restore th
 
 ## 7. The plane's transformation
 
-Every finished frame reports [`PlaneTransforms`](plane.md#planetransforms) from the
-resulting pose. This applies to every stage, including the cleared pose on the final cut
-[R-setup, R-rush-mid, R-turn, R-away-fast, R-station, C-done].
+### PlaneTransforms
+
+- kind: mechanic.
+- summary: each finished flight frame publishes the transform of its resulting pose.
+- params: the [shared plane rule](plane.md#planetransforms).
+- switch: Fixed.
+- A finished frame in any stage → publish the shared transform after the stage and sprite
+  motion, including the cleared pose on the final cut
+  [R-setup, R-rush-mid, R-turn, R-away-fast, R-station, C-done].
+- checked: oracle; constructed.
+
+Each finished frame also reports the [flight's display selection](screens-flight-display.md)
+and the imported drawing origin in whole pixels. Both are separate from the transform.
 
 ## 8. The sprites drawn
 
@@ -497,10 +509,8 @@ resulting pose. This applies to every stage, including the cleared pose on the f
   - `FlightEnds` (`FrameReport::done`, `hands_on`)
   - `FlightIsMadeReady` (`FrameReport::music`)
   - `LabelIsTyped` (`FrameReport::typed`)
-  - `PlaneTransforms` (`FrameReport::scroll`, `FrameReport::transform`)
+  - `PlaneTransforms` (`FrameReport::plane`)
   - `SpritesDrawFrontToBack` (`FrameReport::budget`, `FrameReport::sprites`)
-- [src/plane.rs](../../crates/clean/screens_flight/src/plane.rs)
-  - `PlaneTransforms` (module, `transform`)
 - [src/rules.rs](../../crates/clean/screens_flight/src/rules.rs)
   - `PictureDarkens` (`Rules::rhythm`)
 - [src/sprites.rs](../../crates/clean/screens_flight/src/sprites.rs)

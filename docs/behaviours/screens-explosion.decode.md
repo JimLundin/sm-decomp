@@ -154,3 +154,6 @@ C-sky-wrap pin fractional motion and the 512 px wrap. R-drift pins fractional dr
 both axes of every live burst in that vector, including blank samples. Keep the
 vector file byte-identical. The explosion receipt compares fractional burst anchors,
 asteroid positions and their drawn whole pixels with the existing baseline.
+
+The [explosion replay comparison](../../crates/verify/src/replay/explosion.rs) checks
+`SceneStartsDark` with `DARK_FRAMES`.
