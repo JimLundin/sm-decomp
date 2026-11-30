@@ -123,3 +123,9 @@ fn movement_uses_the_loaded_and_restored_terrain() {
     terrain::run(&case("C-terrain-wide"));
     terrain::run(&case("C-terrain-missing"));
 }
+
+#[test]
+#[ignore = "player ROM supplies the graphics and palettes for the authored rooms"]
+fn played_passage_preserves_sealed_doors_and_samus_placement_across_restore() {
+    doors::run_live(&case("C-door-wide"));
+}

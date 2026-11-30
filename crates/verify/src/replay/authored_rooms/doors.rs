@@ -1,3 +1,5 @@
+mod live;
+
 use super::movement::{self, Pad};
 use core::num::Wrapping;
 use data::assets::{Rooms, world};
@@ -376,6 +378,14 @@ impl Approach {
         world: &MovementWorld,
         motion: &Motion,
     ) -> (samus_movement::Samus, Vec<Touch>) {
+        let samus = self.samus(motion);
+        let [x, y] = self.radius.map(Wrapping);
+        let mut grounded = world.clone();
+        grounded.set_enemies(vec![self.support()]);
+        movement::advance(samus, Pair { x, y }, None, &motion.pad, &grounded)
+    }
+
+    fn samus(&self, motion: &Motion) -> samus_movement::Samus {
         let mut samus =
             samus_movement::Samus::appears(position(self.position), motion.facing).samus;
         samus.pose.body = self.body;
@@ -387,10 +397,7 @@ impl Approach {
             types::Side::Right
         };
         samus.run.speed = movement::fixed_value(motion.speed_x.trim_start_matches('-'));
-        let [x, y] = self.radius.map(Wrapping);
-        let mut grounded = world.clone();
-        grounded.set_enemies(vec![self.support()]);
-        movement::advance(samus, Pair { x, y }, None, &motion.pad, &grounded)
+        samus
     }
 
     fn support(&self) -> types::Hitbox {
@@ -467,4 +474,8 @@ pub(super) fn run(case: &DoorCase) {
             saved_cuts = Some(cuts);
         }
     }
+}
+
+pub(super) fn run_live(case: &DoorCase) {
+    live::run(case);
 }
