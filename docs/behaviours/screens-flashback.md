@@ -41,6 +41,8 @@ Vectors use a zero-based animation step and count holds in beats.
 
 ## Memory
 
+The flashback model owns `EncounterState` and its encounter, animation and draw quantities.
+
 | Quantity | Units and domain type | Read by |
 | --- | --- | --- |
 | Start pending | `PendingStart`, whether startup is ready for its first beat. Inherited Y is stored as `RoomBackgroundY` | EncounterStarts, EncounterBeats |
