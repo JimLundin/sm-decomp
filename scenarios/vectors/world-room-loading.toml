@@ -15,7 +15,7 @@ id = "C-clearing"
 source = "constructed"
 entries = ["RoomContents"]
 before = { visible_shots = "gray", goal_common = "gray", goal_suit = "gray" }
-input = { phase = "Clearing", beam = "blue", flash = "white", common = "green", enemy_common = "red", gravity = true, gravity_colour = "purple" }
+input = { phase = "Clearing", beam = "blue", flash = "white", common = "green", enemy_common = "red" }
 after = { visible_shots = "blue", goal_beam = "blue", goal_flash = "white", goal_common = "green", goal_suit = "gray" }
 
 [[vector]]
@@ -23,7 +23,7 @@ id = "C-graphics"
 source = "constructed"
 entries = ["RoomContents"]
 before = { goal_suit = "gray" }
-input = { phase = "Graphics", beam = "blue", flash = "white", common = "green", enemy_common = "red", gravity = true, gravity_colour = "purple" }
+input = { phase = "Graphics", beam = "blue", flash = "white", common = "green", enemy_common = "red" }
 after = { visible_shots = "blue", goal_beam = "blue", goal_flash = "white", goal_common = "red", goal_suit = "gray" }
 
 [[vector]]
@@ -31,7 +31,7 @@ id = "C-place"
 source = "constructed"
 entries = ["RoomContents"]
 before = { goal_doors = ["black", "gray"], goal_suit = "gray" }
-input = { phase = "Place", beam = "blue", flash = "white", common = "green", enemy_common = "red", enemy_suit = "white", door_shade = "orange", gravity = true, gravity_colour = "purple", varia = true, varia_colour = "yellow" }
+input = { phase = "Place", beam = "blue", flash = "white", common = "green", enemy_common = "red", enemy_suit = "white", door_shade = "orange", current_suit = "Gravity", suit_colour = "purple" }
 after = { visible_shots = "blue", goal_beam = "blue", goal_flash = "white", goal_common = "red", goal_doors = ["black", "orange"], goal_suit = "purple" }
 
 [[vector]]
@@ -39,8 +39,8 @@ id = "C-dispatch"
 source = "constructed"
 entries = ["RoomCalls", "RoomContents"]
 # One passage trace across calls. A missing effect is absent on this cut.
-input = { held = [false, true, true, true, true, true, true, true], calls = ["LeaveRoom", "LeaveRoom", "DrawTopRow", "BuildRoom", "FetchContents", "AnimateTiles", "PlayMusic", "ReadLiquid"], deferred = true, phase = "Clearing" }
-after = { effects = [[], ["ReleaseLineEffects"], [], ["InstallRoom", "RoomBuilt"], ["ApplyRoomView", "CloseCells", "LoadColours"], ["LoadColours"], ["LoadColours"], ["LoadColours"]], pending = [false, false, false, false, true, true, true, true] }
+input = { held = [false, true, true, true, true, true, true, true, true], calls = ["LeaveRoom", "LeaveRoom", "DrawTopRow", "BuildRoom", "FetchContents", "AnimateTiles", "PlayMusic", "ReadLiquid", "None"], deferred = true, phase = "Clearing" }
+after = { effects = [[], ["ReleaseLineEffects"], [], ["InstallRoom", "RoomBuilt"], ["ApplyRoomView", "CloseCells", "LoadColours"], ["LoadColours"], ["LoadColours"], ["LoadColours"], ["LoadColours"]], pending = [false, false, false, false, true, true, true, true, true] }
 
 [[vector]]
 id = "C-finish"
@@ -49,3 +49,51 @@ entries = ["FinishRoomLoad"]
 before = { room = "old", playing = false, pending = true, map_origin = [4, 6] }
 input = { room = "new", playing = true, run_blocks = true, phase = "Place", completed = true, map_origin = [8, 10], screens = [2, 3] }
 after = { room = "new", run_blocks_on = "new", pending = false, map_origin = [8, 11], map_blocks = [32, 48] }
+
+[[vector]]
+id = "C-first"
+source = "constructed"
+entries = ["FirstRoomLoad"]
+input = { room = "start", sheet = "brick", tileset = ["teal"], initial = ["green", "blue"], initial_actor_art = ["beetle"], map_origin = [2, 3], screens = [1, 2], beam = "orange" }
+after = { room = "start", screen = ["green", "blue"], goal = ["teal", "blue"], visible_shots = "orange", actor_art = ["beetle"], map_origin = [2, 4], map_blocks = [16, 32], pending = false }
+
+[[vector]]
+id = "C-station"
+source = "constructed"
+entries = ["StationPlacements"]
+input = { affine = true, escape = true, through_shaft = true, has_track = true, doors = ["door-right", "wall-left", "ridley", "shaft", "overlay"], vents = ["down", "mounted-right"], vent_slots = [2, 5], next_draws = [31, 47] }
+after = { doors = ["door-right", "wall-left", "ridley-right", "shaft-left"], overlay = true, vent_faces = ["down", "right"], mounts = [5], draws = 2 }
+
+[[vector]]
+id = "C-station-refused"
+source = "constructed"
+entries = ["StationPlacements"]
+input = { affine = true, escape = true, through_shaft = true, has_track = false, doors = ["overlay"], vents = ["down", "mounted-left"], vent_slots = [2, 5], next_draws = [31, 47] }
+after = { refused = true, draws = 0 }
+
+[[vector]]
+id = "C-video"
+source = "constructed"
+entries = ["RoomVideoEffects"]
+# Each case is one cut. Record effect order where several effects are due.
+input = { cuts = [
+  { overlay = true, line = "Reset", fetch_tiles = true, affine = true, background_changed = true, held = true, actor_art = true, raster_finished = true, red = true, split = true },
+  { line = "Finished", ridley_room = true, affine = true, background_changed = true, raster_finished = true, red = true, split = false },
+  { line = "Finished", ridley_room = false, affine = false, background_changed = true, held = false, actor_art = true, raster_finished = true, red = false, split = true },
+  { fetch_tiles = true, held = false, affine = true, background_changed = true },
+] }
+after = { effects = [
+  ["PublishOverlay", "ResetRidleyLayer", "InstallTiles", "InstallActorArt", "PublishRaster"],
+  ["FinishRidleyLayer", "AdvanceBackground"],
+  [],
+  [],
+] }
+
+
+[[vector]]
+id = "C-finish-staged"
+source = "constructed"
+entries = ["FinishRoomLoad"]
+before = { room = "old", map_origin = [4, 6] }
+input = { room = "new", playing = false, cuts = [{ phase = "Clearing", first_live = 3 }, { phase = "Graphics" } ] }
+after = { room = "new", pending = true, map_origin = [4, 6], clearing = [{ before_slot = 3 }, { whole = true }] }

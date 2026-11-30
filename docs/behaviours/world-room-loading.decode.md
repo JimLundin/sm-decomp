@@ -34,5 +34,31 @@ identify the room dimensions, cells, marks and view in those windows.
 Cut classification and completion of room work are borrowed timing facts. A lag cut
 can interrupt a write. Use a complete work cut for comparison of the selected palette
 or tile effect and check NMI publication independently. The constructed vectors supply
-actor phases explicitly. The station slot and map mappings still need independent
-record confirmation before the first spec gate.
+actor phases explicitly. The slot and map mappings below permit narrow record checks.
+
+## Cached cuts
+
+The station population's slot identifier is at `$7E:0F78 + 40h × slot`. Compare populated
+slots and their positions only when the supplied phase completes placement. Match individual
+door fields via [Station doors](boss-ceres-ridley.decode.md). Affine mounts and overlay art
+are compared separately with the shaft's view.
+
+In `chain-any-0001-DF45`, the map header changes at 296, the target palette at 322,
+and the population and both palettes at 325. In `chain-any-0010-DF8D` the corresponding
+cuts are 160, 215 and 222. Its population changes again at 223. In
+`chain-any-0006-E0B5` the population changes at 1690 and 1693. The target palette changes at
+1690, 1691 and 1693. These are change observations. Individual row and slot answers still
+need comparison against the decoded content when they are used to gate integration.
+
+
+## Migration
+
+This spec replaces the rules in game's `production/room_loading.rs` for `contents`,
+`suit`, `load`, `placed`, `actors_of` and `map_room`. In
+`production/played/passage.rs` it replaces the decisions in `load`, `place_actors`,
+`publish_tileset`, `passed` and `finish_passage`. Video executes the selected tile,
+palette and layer operations on its platform.
+
+The [HUD room mapping](interface-hud.decode.md#inputs) gives its origin and dimensions.
+The recorded header changes during the build. The first HUD update using the new map
+must be checked independently of that header change.
