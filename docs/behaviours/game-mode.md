@@ -150,8 +150,9 @@ are distinct typed values. A report is available once, at the producer's hand-on
 
 A scene's report changes the active owner before the next work that belongs to the receiver.
 The report cut can still contain the outgoing owner's work. The boot's settling cut admits
-the title's initial state. The title and file select finish their exit cuts before the next
-menu plays a frame. Options and the intro admit their successors at the exit cut, before
+the title's initial state, and the title plays its first finished frame on that same cut. The
+title and file select finish their exit cuts before the next menu plays a frame.
+Options and the intro admit their successors at the exit cut, before
 either successor's next frame. Ceres arrival starts on the opportunity after the flight's
 last cut. The arrival fade's last step and the elevator's reach are work of their outgoing
 owners. The blackout dispatches at the start of new work after publishing the last room
