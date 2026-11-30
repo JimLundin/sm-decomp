@@ -191,7 +191,7 @@ leaks = [
 ]
 
 ["crates/game/src/production/played/front_end/intro_cannon.rs"]
-decisions = 19
+decisions = 9
 
 ["crates/game/src/production/played/front_end/intro_discovery.rs"]
 decisions = 8

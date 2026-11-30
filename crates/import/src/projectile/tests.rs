@@ -10,17 +10,17 @@ fn advance(at: u16, offset: u16) -> Option<u16> {
     at.checked_add(offset)
 }
 
-const DIRECTIONS: [Heading; 10] = [
-    Heading::UpFacingRight,
-    Heading::UpRight,
-    Heading::Right,
-    Heading::DownRight,
-    Heading::DownFacingRight,
-    Heading::DownFacingLeft,
-    Heading::DownLeft,
-    Heading::Left,
-    Heading::UpLeft,
-    Heading::UpFacingLeft,
+const DIRECTIONS: [FiringDirection; 10] = [
+    FiringDirection::UpFacingRight,
+    FiringDirection::UpRight,
+    FiringDirection::Right,
+    FiringDirection::DownRight,
+    FiringDirection::DownFacingRight,
+    FiringDirection::DownFacingLeft,
+    FiringDirection::DownLeft,
+    FiringDirection::Left,
+    FiringDirection::UpLeft,
+    FiringDirection::UpFacingLeft,
 ];
 
 fn put(image: &mut [u8], bank: u8, address: u16, bytes: &[u8]) {

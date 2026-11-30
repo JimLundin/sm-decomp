@@ -1,12 +1,14 @@
 use crate::frames::{Entry, FrameList, SheetBuilder};
 use crate::reader::{Place, Reader, Refused, Why};
 use crate::rom::Lorom;
+use crate::samus::rom_tables::records::Shot;
 use crate::samus::rom_tables::{POSE_COUNT, POSE_DEFINITIONS};
 use data::assets::projectile::{
-    Clip, ClipEnd, ClipId, Content, Damage, Frame, Heading, Headings, Hold, Muzzle, MuzzleAim,
-    Offset, PowerBeam, Radius, TrailAppearance, TrailAppearanceId, TrailOffsets,
+    Clip, ClipEnd, ClipId, Content, Damage, Frame, Headings, Hold, Muzzle, MuzzleAim, Offset,
+    PowerBeam, Radius, TrailAppearance, TrailAppearanceId, TrailOffsets,
 };
 use data::assets::samus::{FrameNumber, map};
+use types::FiringDirection;
 
 const SHOTS: u8 = 0x93;
 const TRAIL_CODE: u8 = 0x90;
@@ -165,54 +167,34 @@ fn validate_clip(power: &PowerBeam, clip: &Clip, record: &str) -> Result<(), Ref
 }
 
 fn headings<T>(
-    mut make: impl FnMut(Heading) -> Result<T, Refused>,
+    mut make: impl FnMut(FiringDirection) -> Result<T, Refused>,
 ) -> Result<Headings<T>, Refused> {
     Ok(Headings {
-        up_facing_right: make(Heading::UpFacingRight)?,
-        up_right: make(Heading::UpRight)?,
-        right: make(Heading::Right)?,
-        down_right: make(Heading::DownRight)?,
-        down_facing_right: make(Heading::DownFacingRight)?,
-        down_facing_left: make(Heading::DownFacingLeft)?,
-        down_left: make(Heading::DownLeft)?,
-        left: make(Heading::Left)?,
-        up_left: make(Heading::UpLeft)?,
-        up_facing_left: make(Heading::UpFacingLeft)?,
+        up_facing_right: make(FiringDirection::UpFacingRight)?,
+        up_right: make(FiringDirection::UpRight)?,
+        right: make(FiringDirection::Right)?,
+        down_right: make(FiringDirection::DownRight)?,
+        down_facing_right: make(FiringDirection::DownFacingRight)?,
+        down_facing_left: make(FiringDirection::DownFacingLeft)?,
+        down_left: make(FiringDirection::DownLeft)?,
+        left: make(FiringDirection::Left)?,
+        up_left: make(FiringDirection::UpLeft)?,
+        up_facing_left: make(FiringDirection::UpFacingLeft)?,
     })
 }
 
-const fn direction_code(heading: Heading) -> u16 {
-    match heading {
-        Heading::UpFacingRight => 0,
-        Heading::UpRight => 1,
-        Heading::Right => 2,
-        Heading::DownRight => 3,
-        Heading::DownFacingRight => 4,
-        Heading::DownFacingLeft => 5,
-        Heading::DownLeft => 6,
-        Heading::Left => 7,
-        Heading::UpLeft => 8,
-        Heading::UpFacingLeft => 9,
-    }
+fn direction_code(heading: FiringDirection) -> u16 {
+    u16::from(u8::from(Shot::Fires(heading)))
 }
 
 fn muzzle_aim(byte: u8) -> Result<MuzzleAim, Refused> {
-    let heading = match byte {
-        0 => Heading::UpFacingRight,
-        1 => Heading::UpRight,
-        2 => Heading::Right,
-        3 => Heading::DownRight,
-        4 => Heading::DownFacingRight,
-        5 => Heading::DownFacingLeft,
-        6 => Heading::DownLeft,
-        7 => Heading::Left,
-        8 => Heading::UpLeft,
-        9 => Heading::UpFacingLeft,
-        0x10 => return Ok(MuzzleAim::PreviousAim),
-        0x11..=0xff => return Ok(MuzzleAim::Forbidden),
-        0x0a..=0x0f => return Err(Refused::new("power beam muzzle aim", Why::Unknown)),
-    };
-    Ok(MuzzleAim::Aimed(heading))
+    let shot =
+        Shot::try_from(byte).map_err(|_| Refused::new("power beam muzzle aim", Why::Unknown))?;
+    match shot {
+        Shot::Fires(heading) => Ok(MuzzleAim::Aimed(heading)),
+        Shot::Withheld(0x10) => Ok(MuzzleAim::PreviousAim),
+        Shot::Withheld(_) => Ok(MuzzleAim::Forbidden),
+    }
 }
 
 fn offsets(read: Reader<'_>, x: u16, y: u16) -> Result<Headings<Offset>, Refused> {

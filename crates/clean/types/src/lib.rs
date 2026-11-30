@@ -247,7 +247,7 @@ pub mod title {
 mod random;
 pub use random::{RandomNumber, RandomSequence};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum FiringDirection {
     Left,
     Right,

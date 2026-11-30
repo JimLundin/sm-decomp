@@ -1,5 +1,6 @@
 use data::pose::PoseId;
 use serde::{Deserialize, Serialize};
+use types::FiringDirection;
 
 pub mod animation;
 pub mod spritemap;
@@ -143,43 +144,28 @@ impl From<PoseFacing> for u8 {
     }
 }
 
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub enum ShotDirection {
-    UpFacingRight,
-    UpRight,
-    #[default]
-    Right,
-    DownRight,
-    DownFacingRight,
-    DownFacingLeft,
-    DownLeft,
-    Left,
-    UpLeft,
-    UpFacingLeft,
-}
-
-const SHOT_DIRECTIONS: [ShotDirection; 10] = [
-    ShotDirection::UpFacingRight,
-    ShotDirection::UpRight,
-    ShotDirection::Right,
-    ShotDirection::DownRight,
-    ShotDirection::DownFacingRight,
-    ShotDirection::DownFacingLeft,
-    ShotDirection::DownLeft,
-    ShotDirection::Left,
-    ShotDirection::UpLeft,
-    ShotDirection::UpFacingLeft,
+const SHOT_DIRECTIONS: [FiringDirection; 10] = [
+    FiringDirection::UpFacingRight,
+    FiringDirection::UpRight,
+    FiringDirection::Right,
+    FiringDirection::DownRight,
+    FiringDirection::DownFacingRight,
+    FiringDirection::DownFacingLeft,
+    FiringDirection::DownLeft,
+    FiringDirection::Left,
+    FiringDirection::UpLeft,
+    FiringDirection::UpFacingLeft,
 ];
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Shot {
-    Fires(ShotDirection),
+    Fires(FiringDirection),
     Withheld(u8),
 }
 
 impl Default for Shot {
     fn default() -> Self {
-        Self::Fires(ShotDirection::default())
+        Self::Fires(FiringDirection::Right)
     }
 }
 
@@ -201,16 +187,16 @@ impl From<Shot> for u8 {
     fn from(shot: Shot) -> Self {
         match shot {
             Shot::Fires(direction) => match direction {
-                ShotDirection::UpFacingRight => 0,
-                ShotDirection::UpRight => 1,
-                ShotDirection::Right => 2,
-                ShotDirection::DownRight => 3,
-                ShotDirection::DownFacingRight => 4,
-                ShotDirection::DownFacingLeft => 5,
-                ShotDirection::DownLeft => 6,
-                ShotDirection::Left => 7,
-                ShotDirection::UpLeft => 8,
-                ShotDirection::UpFacingLeft => 9,
+                FiringDirection::UpFacingRight => 0,
+                FiringDirection::UpRight => 1,
+                FiringDirection::Right => 2,
+                FiringDirection::DownRight => 3,
+                FiringDirection::DownFacingRight => 4,
+                FiringDirection::DownFacingLeft => 5,
+                FiringDirection::DownLeft => 6,
+                FiringDirection::Left => 7,
+                FiringDirection::UpLeft => 8,
+                FiringDirection::UpFacingLeft => 9,
             },
             Shot::Withheld(byte) => byte,
         }

@@ -8,8 +8,8 @@ use data::pose::PoseId;
 use game::production::world::MovementWorld;
 use game::production::{MovementContent, PoseContent};
 use import::rom::Rom;
+use import::samus::rom_tables::records::Shot;
 use import::samus::rom_tables::records::animation::AnimationFrame;
-use import::samus::rom_tables::records::{Shot, ShotDirection};
 use samus_movement::{
     Bounces, Carry, Choices, Dashing, FrameBefore, JumpHeld, Knockback, Phase, Push, PushFrames,
     Run, Samus, Seat, Vertical,
@@ -60,7 +60,10 @@ impl Content {
                         x: Wrapping(5),
                         y: Wrapping(u16::from(definition.y_radius)),
                     },
-                    cannon_heading: heading(definition.shot),
+                    cannon_heading: match definition.shot {
+                        Shot::Fires(direction) => Some(direction),
+                        Shot::Withheld(_) => None,
+                    },
                 })
             })
             .collect::<Result<Vec<_>, Outcome>>()?;
@@ -79,25 +82,6 @@ impl Content {
             reactions,
             rom,
         })
-    }
-}
-
-const fn heading(shot: Shot) -> Option<types::FiringDirection> {
-    use types::FiringDirection as F;
-    match shot {
-        Shot::Withheld(_) => None,
-        Shot::Fires(direction) => Some(match direction {
-            ShotDirection::Left => F::Left,
-            ShotDirection::Right => F::Right,
-            ShotDirection::DownLeft => F::DownLeft,
-            ShotDirection::DownRight => F::DownRight,
-            ShotDirection::UpLeft => F::UpLeft,
-            ShotDirection::UpRight => F::UpRight,
-            ShotDirection::DownFacingLeft => F::DownFacingLeft,
-            ShotDirection::DownFacingRight => F::DownFacingRight,
-            ShotDirection::UpFacingLeft => F::UpFacingLeft,
-            ShotDirection::UpFacingRight => F::UpFacingRight,
-        }),
     }
 }
 

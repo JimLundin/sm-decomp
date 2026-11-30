@@ -3,6 +3,7 @@ use data::assets::samus::map;
 use data::pose::PoseId;
 use enum_map::EnumMap;
 use std::collections::BTreeMap;
+use types::FiringDirection;
 use weapons_projectiles as beam;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,34 +29,34 @@ impl PartialEq for PowerContent {
 impl Eq for PowerContent {}
 
 #[must_use]
-pub const fn heading(value: asset::Heading) -> beam::Heading {
+pub const fn heading(value: FiringDirection) -> beam::Heading {
     match value {
-        asset::Heading::UpFacingRight => beam::Heading::UpFacingRight,
-        asset::Heading::UpRight => beam::Heading::UpRight,
-        asset::Heading::Right => beam::Heading::Right,
-        asset::Heading::DownRight => beam::Heading::DownRight,
-        asset::Heading::DownFacingRight => beam::Heading::DownFacingRight,
-        asset::Heading::DownFacingLeft => beam::Heading::DownFacingLeft,
-        asset::Heading::DownLeft => beam::Heading::DownLeft,
-        asset::Heading::Left => beam::Heading::Left,
-        asset::Heading::UpLeft => beam::Heading::UpLeft,
-        asset::Heading::UpFacingLeft => beam::Heading::UpFacingLeft,
+        FiringDirection::UpFacingRight => beam::Heading::UpFacingRight,
+        FiringDirection::UpRight => beam::Heading::UpRight,
+        FiringDirection::Right => beam::Heading::Right,
+        FiringDirection::DownRight => beam::Heading::DownRight,
+        FiringDirection::DownFacingRight => beam::Heading::DownFacingRight,
+        FiringDirection::DownFacingLeft => beam::Heading::DownFacingLeft,
+        FiringDirection::DownLeft => beam::Heading::DownLeft,
+        FiringDirection::Left => beam::Heading::Left,
+        FiringDirection::UpLeft => beam::Heading::UpLeft,
+        FiringDirection::UpFacingLeft => beam::Heading::UpFacingLeft,
     }
 }
 
 #[must_use]
-pub const fn asset_heading(value: beam::Heading) -> asset::Heading {
+pub const fn firing_direction(value: beam::Heading) -> FiringDirection {
     match value {
-        beam::Heading::UpFacingRight => asset::Heading::UpFacingRight,
-        beam::Heading::UpRight => asset::Heading::UpRight,
-        beam::Heading::Right => asset::Heading::Right,
-        beam::Heading::DownRight => asset::Heading::DownRight,
-        beam::Heading::DownFacingRight => asset::Heading::DownFacingRight,
-        beam::Heading::DownFacingLeft => asset::Heading::DownFacingLeft,
-        beam::Heading::DownLeft => asset::Heading::DownLeft,
-        beam::Heading::Left => asset::Heading::Left,
-        beam::Heading::UpLeft => asset::Heading::UpLeft,
-        beam::Heading::UpFacingLeft => asset::Heading::UpFacingLeft,
+        beam::Heading::UpFacingRight => FiringDirection::UpFacingRight,
+        beam::Heading::UpRight => FiringDirection::UpRight,
+        beam::Heading::Right => FiringDirection::Right,
+        beam::Heading::DownRight => FiringDirection::DownRight,
+        beam::Heading::DownFacingRight => FiringDirection::DownFacingRight,
+        beam::Heading::DownFacingLeft => FiringDirection::DownFacingLeft,
+        beam::Heading::DownLeft => FiringDirection::DownLeft,
+        beam::Heading::Left => FiringDirection::Left,
+        beam::Heading::UpLeft => FiringDirection::UpLeft,
+        beam::Heading::UpFacingLeft => FiringDirection::UpFacingLeft,
     }
 }
 
@@ -76,7 +77,7 @@ impl PowerContent {
     pub fn new(assets: asset::Content) -> Result<Self, Fault> {
         let source = &assets.power;
         let mut clips = BTreeMap::new();
-        let kinds = asset::Heading::ALL
+        let kinds = asset::FLIGHT_HEADINGS
             .into_iter()
             .map(asset::ClipId::Flight)
             .chain([asset::ClipId::Impact]);
@@ -124,7 +125,7 @@ impl PowerContent {
         }
         let model = beam::PowerBeam {
             damage: beam::Damage::new(source.damage.points()).ok_or(Fault::Content)?,
-            flying_clips: EnumMap::from_fn(|h| clip_id(asset::ClipId::Flight(asset_heading(h)))),
+            flying_clips: EnumMap::from_fn(|h| clip_id(asset::ClipId::Flight(firing_direction(h)))),
             impact_clip: clip_id(asset::ClipId::Impact),
             clips,
         };
@@ -233,7 +234,7 @@ impl PowerContent {
         };
         let offsets = |values: &asset::Headings<asset::Offset>| {
             EnumMap::from_fn(|h| {
-                let offset = values.get(asset_heading(h));
+                let offset = values.get(firing_direction(h));
                 beam::Offset {
                     x: i64::from(offset.x),
                     y: i64::from(offset.y),
