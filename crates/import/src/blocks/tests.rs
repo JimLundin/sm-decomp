@@ -37,7 +37,9 @@ fn invented() -> Vec<u8> {
     put(
         &mut image,
         0x9200,
-        &words(&[0x0002, 0x0412, 0xb013, 0x0100, 0x0001, 0x5014, DRAW_END]),
+        &words(&[
+            0x0002, 0x0412, 0xb013, 0xff00, 0x8002, 0xd014, 0xcc15, DRAW_END,
+        ]),
     );
     image
 }
@@ -49,41 +51,53 @@ fn a_list_reads_as_its_steps_its_go_to_followed() {
         script(Reader::new(Lorom::new(&image), "test block script"), 0x9000).unwrap();
     let picture = |index| Picture::new(index).unwrap();
     let pattern = vec![
-        PatternCell {
+        PatternLine {
             offset: Pair { x: 0, y: 0 },
-            becomes: Becomes::Air,
-            look: Look {
-                picture: picture(0x12),
-                flip: Flip::Across,
-            },
+            direction: Direction::Across,
+            cells: vec![
+                PatternCell {
+                    becomes: Becomes::Air,
+                    look: Look {
+                        picture: picture(0x12),
+                        flip: Flip::Across,
+                    },
+                },
+                PatternCell {
+                    becomes: Becomes::Block(ReactsTo::Touches),
+                    look: Look::unflipped(picture(0x13)),
+                },
+            ],
         },
-        PatternCell {
-            offset: Pair { x: 1, y: 0 },
-            becomes: Becomes::Block,
-            look: Look {
-                picture: picture(0x13),
-                flip: Flip::None,
-            },
-        },
-        PatternCell {
-            offset: Pair { x: 0, y: 1 },
-            becomes: Becomes::StandInAcross,
-            look: Look {
-                picture: picture(0x14),
-                flip: Flip::None,
-            },
+        PatternLine {
+            offset: Pair { x: 0, y: -1 },
+            direction: Direction::Down,
+            cells: vec![
+                PatternCell {
+                    becomes: Becomes::StandIn(StandInWay::Down),
+                    look: Look::unflipped(picture(0x14)),
+                },
+                PatternCell {
+                    becomes: Becomes::Block(ReactsTo::Shots),
+                    look: Look {
+                        picture: picture(0x15),
+                        flip: Flip::Both,
+                    },
+                },
+            ],
         },
     ];
     assert_eq!(
-        steps,
+        steps.0,
         [
-            Step::Sound(Sound {
-                library: 2,
-                number: 0x2a,
+            Step::Signal(SoundRequest {
+                sound: "library 2 sound 2A".into(),
                 queue_limit: 1,
             }),
-            Step::Show { pattern, frames: 3 },
-            Step::Regrow,
+            Step::Show {
+                shows: pattern,
+                hold: Frames::new(3).unwrap()
+            },
+            Step::Family(OwnStep::Regrow),
             Step::End,
         ]
     );
@@ -119,14 +133,14 @@ fn imported_first_wait_uses_the_same_range_as_a_show() {
     let mut image = invented();
     for (wait, expected) in [
         (0, Err(Refused::new("test first wait", Why::Range))),
-        (1, Ok(1)),
-        (32767, Ok(32767)),
+        (1, Ok(Frames::ONE)),
+        (32767, Ok(Frames::new(32767).unwrap())),
         (32768, Err(Refused::new("test first wait", Why::Range))),
     ] {
         put(&mut image, address, &words(&[wait]));
         let read = Reader::new(Lorom::new(&image), "test first wait");
         assert_eq!(first_wait(read, Some(address)), expected);
-        assert_eq!(first_wait(read, None), Ok(1));
+        assert_eq!(first_wait(read, None), Ok(Frames::ONE));
     }
 }
 
@@ -151,11 +165,19 @@ fn the_games_reactions_import_with_their_marks() {
     for (reaction, index) in reactions.all().iter().zip(0_u16..) {
         let id = ReactionId(index);
         assert_eq!(reactions.named(reaction.name), Some(id));
-        assert!(matches!(reaction.broken.last(), Some(Step::End)));
-        let touched = reaction.family == Family::Bomb;
-        assert_eq!(!reaction.touched.is_empty(), touched, "{}", reaction.name);
+        assert!(matches!(
+            reaction.rows.scripts[Script::Broken].0.last(),
+            Some(Step::End)
+        ));
+        let touched = reaction.rows.family == Family::Bomb;
+        assert_eq!(
+            !reaction.rows.scripts[Script::Touched].0.is_empty(),
+            touched,
+            "{}",
+            reaction.name
+        );
         for script in [Script::Broken, Script::Touched, Script::Revealed] {
-            let steps = reaction.script(script);
+            let steps = &reaction.rows.scripts[script].0;
             for step in 0..steps.len() {
                 let position = places.position_of(id, script, step).unwrap();
                 assert_eq!(places.step_at(id, script, position), Some(step));
@@ -165,7 +187,7 @@ fn the_games_reactions_import_with_their_marks() {
         assert_eq!(places.runs(plm), Some(Runs::Script(id, Script::Broken)));
     }
     let crumble = reactions.named("crumble-1x1-regrows").unwrap();
-    assert_eq!(reactions.get(crumble).unwrap().first_wait, 4);
+    assert_eq!(reactions.get(crumble).unwrap().rows.first_wait.get(), 4);
     assert_eq!(
         reactions.mark(BlockKind::Special(PlmChoice::Common(0)), Area::Crateria),
         Ok(Some(Mark::Reaction(crumble)))

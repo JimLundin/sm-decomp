@@ -11,70 +11,10 @@ const AREA_TABLE: u8 = 0x80;
 )]
 pub struct ReactionId(pub u16);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Sound {
-    pub library: u8,
-    pub number: u8,
-    pub queue_limit: u16,
-}
-
-impl Sound {
-    #[must_use]
-    pub fn name(self) -> String {
-        match (self.library, self.number) {
-            (2, 0x0a) => "BlockCrumbles".to_owned(),
-            (2, 0x06) => "BlockBreaksOnContact".to_owned(),
-            (library, number) => format!("library {library} sound {number:02X}"),
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Becomes {
-    Air,
-    Block,
-    StandInAcross,
-    StandInDown,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct PatternCell {
-    pub offset: Pair<i16>,
-    pub becomes: Becomes,
-    pub look: Look,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Step {
-    Sound(Sound),
-    Show {
-        pattern: Vec<PatternCell>,
-        frames: u16,
-    },
-    Regrow,
-    End,
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Reaction {
     pub name: &'static str,
-    pub family: Family,
-    pub whole_look: Option<Picture>,
-    pub first_wait: u16,
-    pub broken: Vec<Step>,
-    pub touched: Vec<Step>,
-    pub revealed: Vec<Step>,
-}
-
-impl Reaction {
-    #[must_use]
-    pub fn script(&self, script: Script) -> &[Step] {
-        match script {
-            Script::Broken => &self.broken,
-            Script::Revealed => &self.revealed,
-            Script::Touched => &self.touched,
-        }
-    }
+    pub rows: types::block_program::Reaction,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
