@@ -261,6 +261,11 @@ importer follows each of the game's go-ons to its step and writes none, and the 
 repeats nothing. A vector's script has no go on from or repeat step either, so the cases under
 "The shared steps' cases" check those steps.
 
+The shared program's `Frames` and `Times` each use a
+[checked range](../cleanroom/MECHANISMS.md#checked-ranges). They hold positive words for,
+respectively, frames of a hold and repetitions. A hold of 1 is spent by the next run. A
+repeat with 1 left goes on without a count (`TheScriptsRun`).
+
 **The content's bound.** The model takes any hold of 1 to 65,535 frames. 1 to 32,767 frames is
 the bound of the blocks' content, for a show's frames and a first wait. The vector file's reader
 keeps it on both, refusing a wait, a first wait or a show's frames outside it, as the file's

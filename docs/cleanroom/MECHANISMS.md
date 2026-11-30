@@ -23,6 +23,36 @@ A domain's own State belongs in its own crate. The domain modules at the end of 
 one domain's State or content that another domain reads today; they shrink as their domains move
 them home, and none is added.
 
+## Checked ranges
+
+`Bounded<Storage, MIN, MAX>` gives a quantity an inclusive range. A value can be made only
+when the minimum is at most the maximum and both endpoints fit the storage. Its checked
+constructor accepts only values in that range, and its getter returns the stored number.
+Named constants follow the same bounds. A checked step down returns one less within the range
+and no value at the minimum. Each quantity keeps its own type and its own rules for what
+happens there.
+
+For a saved quantity, the canonical codec writes its scalar as one byte or a little-endian
+word. Loading checks the same bounds as construction. Positive word counts use
+`NonZeroU16`, which lets `Option` use zero for absence in memory.
+
+| Quantity | Unit and inclusive range | Storage | Rule |
+| --- | --- | --- | --- |
+| `program::Frames` | frames, 1 to 65,535 | positive word | [TheScriptsRun][program] |
+| `program::Times` | repetitions, 1 to 65,535 | positive word | [TheScriptsRun][program] |
+| `light::Level` | brightness level, 0 to 15 | byte | [LightFades][light] |
+| `light::Levels` | levels per step, 1 to 15 | byte | [The fade table][fade-table] |
+| `light::FadeCount` | frames, 0 to 32,768 | word | [LightFades][light] |
+| `options::BlockSize` | pixels per side minus 1, 0 to 15 | byte | [Dissolve][dissolve] |
+
+`light::Levels` is a checked fade row input. The saved light has a `Level` and the saved fade
+count has a `FadeCount`. The `CountLeftAtBlack` row still leaves 255 when it reads a count of 0.
+
+[program]: ../behaviours/world-blocks.md#thescriptsrun
+[light]: ../behaviours/screen-light.md#lightfades
+[fade-table]: ../behaviours/screen-light.md#the-fade-table
+[dissolve]: ../behaviours/screens-options.md#dissolve
+
 ## Shared mechanisms
 
 | Mechanism | What it holds | How a spec states its rows | Specs that use it |

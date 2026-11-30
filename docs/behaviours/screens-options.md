@@ -79,6 +79,10 @@ allows, read it back, carry it forward and restore it. As the menu begins, the S
 `Loading` at step 0, the screen `Blank(0)` (file select always hands over dark) and the chosen
 file's settings.
 
+The dissolve's `BlockSize` uses the
+[shared checked range](../cleanroom/MECHANISMS.md#checked-ranges) for a byte from 0 to 15.
+The dissolve grows or shrinks it as `Dissolve` specifies.
+
 ## Rules
 
 ### OptionsBegins

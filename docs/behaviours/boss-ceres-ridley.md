@@ -101,7 +101,7 @@ in hex (`0123`). A door's position is the centre of its box. Frames are frames t
 | its facing | `Facing`: `Left` or `Right`: the way it opens, the side its figures are drawn for | which figures it shows | every entry that takes a figure |
 | its position | x, y: px, 16-bit | where it is drawn and where its box is; how near she is | `SheIsNear`; output (drawing, solid contact) |
 | its phase | `Phase` (below) | whether it is shown, solid, opening or closing | every entry |
-| its wait | frames, 1 to the largest of the poll, the hold, the slam's hold and 2: the frames before its next step; no run ends with a wait of 0 | when it next looks for her or shows its next figure | `Waiting` |
+| its wait | `Wait`, 1 to 65,535 frames before its next step | when it next looks for her or shows its next figure | `Waiting` |
 
 Its box is 16 px wide and 64 px tall, centred on its position: 8 px to its left and right, 32 px
 up and down. The box is fixed (the doors' content); only whether it is solid changes (`Solid`).
@@ -167,6 +167,11 @@ figure, whether it is shown and whether it is solid follow from its phase and fa
 the engine carries from one frame to the next, saves and restores, and sets when play starts
 part-way, so a caller can build a door in any phase with any wait this spec allows and read both
 back: a vector's `before` builds it and its `after` reads it.
+
+`Wait` uses a [checked range](../cleanroom/MECHANISMS.md#checked-ranges). It loads as a
+positive word, so a caller can restore any wait from 1 to 65,535. The waits the door starts
+are at most the largest of the poll, the hold, the slam's hold and 2. A wait of 1 runs out
+on the next run (`Waiting`).
 
 ### 1.3 What it reads (Inputs)
 
