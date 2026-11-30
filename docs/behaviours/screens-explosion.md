@@ -1,6 +1,6 @@
 # The station explosion
 
-Mechanisms: types::colour_effects, types::sprite_budget
+Mechanisms: types::colour_effects, types::plane, types::sprite_budget
 
 F4 owns the cinematic after the escape elevator blacks out and saves. It takes
 `BeginStationExplosion` from the scheduler and sends `BeginZebesFlight` on the cut
@@ -24,8 +24,6 @@ runs the navigation light when the scene asks. The scene names the light by worl
 own `ColourEffectRef`, so its start request carries that effect.
 E3 owns the line-window presentation and draws the station flash on request. State
 and outputs use imported `ExplosionScene` content.
-
-Mechanisms: types::colour_effects, types::plane, types::sprite_budget
 
 ## Values
 

@@ -1,6 +1,6 @@
 # The gunship's flight to Ceres: behaviour spec
 
-Mechanisms: types::brightness, types::palette, types::sprite_budget
+Mechanisms: types::brightness, types::palette, types::plane, types::sprite_budget
 
 What the player sees after the intro's last page: the screen is dark while the flight is made
 ready and its music loads; then the gunship appears, seen from the front and turned, and rushes
@@ -20,8 +20,6 @@ the label's step, the screen's brightness and the fade's count, from the State i
 and what it hands the renderer each frame (the plane's transformation, the scroll, the flash,
 the sprites it draws in their order, the label's letters), the music requests it hands to audio
 (U1) and the random draw each of its frames makes.
-
-Mechanisms: types::brightness, types::palette, types::plane, types::sprite_budget
 
 The flight holds the [shared plane pose](plane.md#values). Its frame report gives the
 matrix and whole-pixel scroll together as `PlaneTransform`, from the pose after the
