@@ -70,6 +70,7 @@ const INTO_FALLING_TILE: Doorway = Doorway {
             y: ScreenCoordinate(3),
         },
         speed: None,
+        spawn: None,
     },
     rule: DoorRule::Nothing,
 };

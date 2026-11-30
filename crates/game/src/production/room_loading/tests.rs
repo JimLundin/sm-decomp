@@ -107,6 +107,7 @@ fn rooms_of(chosen: Version, default: Version) -> Rooms {
                 y: ScreenCoordinate(0),
             },
             speed: None,
+            spawn: None,
         },
         rule: DoorRule::Nothing,
     };

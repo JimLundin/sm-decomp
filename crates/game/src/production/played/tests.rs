@@ -232,6 +232,7 @@ pub(super) fn world() -> data::assets::world::World {
                 y: ScreenCoordinate(0),
             },
             speed: None,
+            spawn: None,
         },
         rule: DoorRule::Nothing,
     };

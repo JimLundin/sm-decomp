@@ -124,6 +124,7 @@ fn every_loaded_doorway_preserves_its_arrival_content() {
     for (id, pointer) in DOORWAYS {
         let header = image.read(RomAddress::new(DOOR_BANK, pointer), 10).unwrap();
         let held = world.doorway(id).unwrap().arrival;
+        assert_eq!(held.spawn, None, "{id:?}: authored spawn");
         let direction = match held.way {
             Heading::Right => 0,
             Heading::Left => 1,
