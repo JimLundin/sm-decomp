@@ -3,7 +3,6 @@ use crate::lock::{Lock, RowId, Sha256};
 use crate::replay::{Outcome, Sources, data_failure, read_lock};
 use audio_transport::{ReleaseHistory, Request, SenderProgress, SenderState, SoundGroup, State};
 use data::assets::audio::CueAliases;
-use data::assets::world::rooms::MAGNET_STAIRS_ROOM;
 use game::production::{ProductionContent, ProductionSeed, audio};
 use serde::Deserialize;
 
@@ -68,8 +67,7 @@ pub(in crate::replay) fn admit(
     let image = std::fs::read(&sources.rom).map_err(|_| data_failure(None, "opening Ceres ROM"))?;
     let rom = import::rom::Rom::new(image)
         .map_err(|_| data_failure(None, "opening Ceres ROM identity"))?;
-    let bank = import::audio::resident_ceres(&rom, MAGNET_STAIRS_ROOM)
-        .map_err(|_| data_failure(None, "opening Ceres room audio import"))?;
+    let bank = crate::replay::cartridge::from_rom(&rom)?.sound.clone();
     if bank.content != tape.content
         || bank.music_reply != tape.seed.resident_music_reply
         || bank.echo_delay != tape.seed.song.mix.echo_delay
