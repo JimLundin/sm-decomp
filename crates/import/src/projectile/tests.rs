@@ -1,5 +1,6 @@
 use super::*;
 use crate::rom::Rom;
+use data::assets::projectile::FLIGHT_HEADINGS;
 use data::assets::samus::SpriteId;
 
 fn source_word(rom: Lorom<'_>, bank: u8, at: u16) -> Result<u16, Refused> {
@@ -9,19 +10,6 @@ fn source_word(rom: Lorom<'_>, bank: u8, at: u16) -> Result<u16, Refused> {
 fn advance(at: u16, offset: u16) -> Option<u16> {
     at.checked_add(offset)
 }
-
-const DIRECTIONS: [FiringDirection; 10] = [
-    FiringDirection::UpFacingRight,
-    FiringDirection::UpRight,
-    FiringDirection::Right,
-    FiringDirection::DownRight,
-    FiringDirection::DownFacingRight,
-    FiringDirection::DownFacingLeft,
-    FiringDirection::DownLeft,
-    FiringDirection::Left,
-    FiringDirection::UpLeft,
-    FiringDirection::UpFacingLeft,
-];
 
 fn put(image: &mut [u8], bank: u8, address: u16, bytes: &[u8]) {
     let offset = usize::from(bank & 0x7f)
@@ -46,7 +34,7 @@ fn fixture() -> Vec<u8> {
     put_word(&mut image, 0x93, 0x9000, 0);
     put_word(&mut image, 0x93, 0x867b, 0x9400);
     put_word(&mut image, 0x9b, 0xa4b3, 0x9100);
-    for (index, _) in DIRECTIONS.iter().enumerate() {
+    for (index, _) in FLIGHT_HEADINGS.iter().enumerate() {
         let index = u16::try_from(index).unwrap();
         let clip = advance(0x9200, index.checked_mul(16).unwrap()).unwrap();
         let picture = advance(0x9500, index.checked_mul(8).unwrap()).unwrap();
@@ -140,7 +128,7 @@ fn invented_content_keeps_heading_offsets_holds_pictures_and_unsigned_lift() {
         power.impact.end == ClipEnd::Remove,
         "invented field equality"
     );
-    for (index, heading) in DIRECTIONS.iter().copied().enumerate() {
+    for (index, heading) in FLIGHT_HEADINGS.iter().copied().enumerate() {
         let clip = power.flight.get(heading);
         assert!(
             clip.frames[0].hold.updates() == 0,
@@ -270,7 +258,7 @@ fn malformed_content_is_refused_by_kind() {
 
 #[test]
 fn every_heading_and_aim_descriptor_is_named() {
-    for (code, heading) in DIRECTIONS.iter().copied().enumerate() {
+    for (code, heading) in FLIGHT_HEADINGS.iter().copied().enumerate() {
         assert!(
             muzzle_aim(u8::try_from(code).unwrap()) == Ok(MuzzleAim::Aimed(heading)),
             "invented field equality"
@@ -398,7 +386,7 @@ fn check_clips(rom: Lorom<'_>, imported: &Imported, descriptor: u16) {
         let expected_start = match places.id {
             ClipId::Impact => source_word(rom, 0x93, 0x867b).unwrap(),
             ClipId::Flight(heading) => {
-                let index = DIRECTIONS
+                let index = FLIGHT_HEADINGS
                     .iter()
                     .position(|&direction| direction == heading)
                     .unwrap();
@@ -471,7 +459,7 @@ fn check_trail(rom: Lorom<'_>, trail: TrailAppearance, id: ClipId) {
         ClipId::Impact => assert!(trail == TrailAppearance::Inactive, "impact appearance"),
         ClipId::Flight(heading) => {
             let table = source_word(rom, 0x9b, 0xa4b3).unwrap();
-            let index = DIRECTIONS
+            let index = FLIGHT_HEADINGS
                 .iter()
                 .position(|&direction| direction == heading)
                 .unwrap();
@@ -518,7 +506,7 @@ fn check_muzzles(rom: Lorom<'_>, content: &Content) {
             .unwrap();
         assert!(muzzle.aim == muzzle_aim(source[3]).unwrap(), "pose aim");
         assert!(muzzle.lift == source[4], "unsigned pose lift");
-        for (index, heading) in DIRECTIONS.iter().copied().enumerate() {
+        for (index, heading) in FLIGHT_HEADINGS.iter().copied().enumerate() {
             let offset = u16::try_from(index.checked_mul(2).unwrap()).unwrap();
             for (actual, x, y) in [
                 (muzzle.stationary.get(heading), 0xc204, 0xc218),
