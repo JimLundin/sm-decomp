@@ -399,7 +399,7 @@ form the vector file's header states.
 - A spawn → the owner is asked to start what it names, and the next step runs at once [PR-spawn]
 - "Go on from step `k`" → step `k` runs at once [PR-go-on]
 - "Repeat from step `k`, `n` times in all", its count left `c` (`n` if none yet) over 1 → the
-  count `c − 1`, and step `k` runs at once [PR-repeat-first, PR-repeat-again, PR-repeat-no-hold]
+  count `c − 1`, and step `k` runs at once [PR-repeat-starts, PR-repeat-again, PR-repeat-no-hold]
 - "Repeat from step `k`", its count left 1 → the count none, and the step after it runs at once
   [PR-repeat-last, PR-repeat-once]
 - The family's own step → the owner carries it out once and answers, and the script:
@@ -458,7 +458,7 @@ name it.
 | PR-go-on-past-end | 0 show `A` 1; 1 go on from 5 | on 0, 1, none | any | ended | nothing | 0 |
 | PR-past-last | 0 show `A` 1 | on 0, 1, none | any | ended | nothing | 0 |
 | PR-never-holds | 0 show `A` 1; 1 go on from 2; 2 go on from 1 | on 0, 1, none | any | ended | nothing | 0 |
-| PR-repeat-first | R: 0 show `A` 1; 1 signal `s`; 2 repeat from 0, 3 times; 3 show `B` 4 | on 0, 1, none | any | on 0, 1, 2 | `s`, `A@0` | 0 |
+| PR-repeat-starts | R: 0 show `A` 1; 1 signal `s`; 2 repeat from 0, 3 times; 3 show `B` 4 | on 0, 1, none | any | on 0, 1, 2 | `s`, `A@0` | 0 |
 | PR-repeat-again | R | on 0, 1, 2 | any | on 0, 1, 1 | `s`, `A@0` | 0 |
 | PR-repeat-last | R | on 0, 1, 1 | any | on 3, 4, none | `s`, `B@3` | 0 |
 | PR-repeat-once | 0 show `A` 1; 1 repeat from 0, 1 time; 2 show `B` 4 | on 0, 1, none | any | on 2, 4, none | `B@2` | 0 |
@@ -479,7 +479,7 @@ Worked by hand:
   step 0 shows `A` and holds 2. The go-on keeps the count 1.
 - **PR-go-on-past-end, PR-past-last:** the walk reaches step 5, or step 1, past the last: ended.
 - **PR-never-holds:** steps 1 and 2 go on from each other for ever: ended, and nothing was handed.
-- **R** plays steps 0 to 2 three times in all. **PR-repeat-first:** after step 0, `s`; the repeat
+- **R** plays steps 0 to 2 three times in all. **PR-repeat-starts:** after step 0, `s`; the repeat
   finds no count, takes `n` = 3, leaves 2 and goes on from 0, which shows `A`.
   **PR-repeat-again:** `s`; the count 2 is over 1, so it leaves 1 and goes on from 0.
   **PR-repeat-last:** `s`; the count 1: the count none, on to step 3, which shows `B` for 4.
