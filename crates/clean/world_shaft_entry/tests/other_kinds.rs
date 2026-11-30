@@ -2,14 +2,14 @@
 
 use std::collections::BTreeMap;
 
-use types::shaft_entry::{CellKind, CellMark, OtherCellKind, RoomCell};
+use types::room_cell::{CellKind, Mark, RoomCell, StandInWay};
 use types::{Cell, Flip, Look, Picture};
 use world_shaft_entry::door::{
     CLOSING_PLACEMENT_TOP, FirstBlockScriptTurn, RoomGrid, RoomSetup, ShaftVersion,
     start_room_setup,
 };
 
-const CONVEYOR: CellKind = CellKind::Other(OtherCellKind(0x0B));
+const ACROSS: CellKind = CellKind::StandIn(StandInWay::Across);
 
 const ROWS: u16 = 48;
 
@@ -19,7 +19,7 @@ struct Grid(BTreeMap<[u16; 2], RoomCell>);
 
 impl RoomGrid for Grid {
     fn cell(&self, at: Cell) -> RoomCell {
-        self.0[&[at.x, at.y]]
+        self.0[&[at.x, at.y]].clone()
     }
 }
 
@@ -30,7 +30,7 @@ fn cell_of(kind: CellKind, row: u16) -> RoomCell {
             picture: Picture::new(row).expect("a picture"),
             flip: Flip::Down,
         },
-        mark: CellMark(0x42),
+        mark: Mark::Reach(-2),
     }
 }
 
@@ -39,7 +39,7 @@ fn grid() -> Grid {
     Grid(
         columns
             .into_iter()
-            .flat_map(|x| (0..ROWS).map(move |y| ([x, y], cell_of(CONVEYOR, y))))
+            .flat_map(|x| (0..ROWS).map(move |y| ([x, y], cell_of(ACROSS, y))))
             .collect(),
     )
 }
@@ -83,7 +83,7 @@ fn a_door_cell_of_another_kind_turns_solid_and_keeps_the_rest() {
     for (at, cell) in before.0.iter().filter(|(at, _)| is_door_cell(**at)) {
         let expected = RoomCell {
             kind: CellKind::Solid,
-            ..*cell
+            ..cell.clone()
         };
         assert_eq!(after.0[at], expected, "{at:?}");
     }
@@ -91,7 +91,8 @@ fn a_door_cell_of_another_kind_turns_solid_and_keeps_the_rest() {
 
 #[test]
 fn another_kind_survives_saving() {
-    let text = toml::to_string(&cell_of(CONVEYOR, 3)).expect("a saved cell");
+    let cell = cell_of(ACROSS, 3);
+    let text = toml::to_string(&cell).expect("a saved cell");
     let back: RoomCell = toml::from_str(&text).expect("a restored cell");
-    assert_eq!(back, cell_of(CONVEYOR, 3));
+    assert_eq!(back, cell);
 }

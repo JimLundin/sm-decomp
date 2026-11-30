@@ -5,9 +5,10 @@ use std::num::Wrapping;
 
 use serde::Deserialize;
 use types::ceres_shaft::ShaftView;
+use types::room_cell::{CellKind, Mark, RoomCell};
 use types::shaft_entry::{
-    AffineView, CellKind, CellMark, DoorPlacement, HoldTurns, RoomCell, RoomView,
-    RotationDirection, RotationSample, RotationSeed, ScreenLines, ScreenMode, ViewSplit,
+    AffineView, DoorPlacement, HoldTurns, RoomView, RotationDirection, RotationSample,
+    RotationSeed, ScreenLines, ScreenMode, ViewSplit,
 };
 use types::{Cell, Flip, Look, Pair, Picture};
 use world_shaft_entry::door::{
@@ -154,7 +155,14 @@ struct CellRecord {
     kind: CellKind,
     look: u16,
     flips: [bool; 2],
-    mark: u8,
+    mark: MarkRecord,
+}
+
+#[derive(Deserialize, Debug, Clone)]
+#[serde(untagged)]
+enum MarkRecord {
+    Number(u8),
+    Typed(Mark),
 }
 
 impl CellRecord {
@@ -171,7 +179,10 @@ impl CellRecord {
                 picture: Picture::new(self.look).expect("a picture"),
                 flip,
             },
-            mark: CellMark(self.mark),
+            mark: match &self.mark {
+                MarkRecord::Number(number) => Mark::Number(*number),
+                MarkRecord::Typed(mark) => mark.clone(),
+            },
         }
     }
 }
@@ -188,7 +199,7 @@ struct Grid(BTreeMap<[u16; 2], RoomCell>);
 
 impl RoomGrid for Grid {
     fn cell(&self, at: Cell) -> RoomCell {
-        self.0[&[at.x, at.y]]
+        self.0[&[at.x, at.y]].clone()
     }
 }
 
@@ -202,7 +213,7 @@ impl Grid {
         )
     }
 
-    fn change(&mut self, changes: &[CellChange]) {
+    fn change(&mut self, changes: [CellChange; 4]) {
         for change in changes {
             self.0.insert([change.at.x, change.at.y], change.cell);
         }
@@ -268,7 +279,7 @@ fn run_door(vector: &Vector) {
                 placement: next,
                 haze: _,
             } => {
-                grid.change(&cells);
+                grid.change(cells);
                 placement = next;
                 haze = Some(HazeRecord::Placed);
             }
@@ -353,7 +364,7 @@ impl ShaftInTheGetaway {
                     RoomCell {
                         kind,
                         look,
-                        mark: CellMark(0),
+                        mark: Mark::Number(0),
                     },
                 );
             }
@@ -427,7 +438,7 @@ fn every_observation_holds() {
                 else {
                     panic!("the escape version seals the door");
                 };
-                shaft.grid.change(&cells);
+                shaft.grid.change(cells);
                 placement = next;
                 haze = HazeRecord::Placed;
             }
