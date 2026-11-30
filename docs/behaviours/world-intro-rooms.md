@@ -1,6 +1,6 @@
 # The intro's playable rooms
 
-Mechanisms: none
+Mechanisms: types::room_cell
 
 Room loading supplies the collision geometry for the Zebes fight and the baby's discovery, and
 places Samus in the room it opens. The intro selects the room. The [block owner](world-blocks.md)
@@ -12,6 +12,9 @@ placement in her pose history; whether her clip starts or keeps is samus-appeara
 [PlacedStandingLeft](samus-appearance.md#placedstandingleft). This covers the collision grid handoff
 and her placement within [room loading](../architecture/domains.md#rooms).
 
+The grid uses the shared `types::room_cell::RoomCell`. The room content supplies the loaded
+cells' kinds and looks. The opening rule determines the marks.
+
 Positions are signed 16.16 pixels. The two halves of a position are its whole pixel and its
 fraction.
 
@@ -19,8 +22,8 @@ fraction.
 | --- | --- | --- |
 | Room start | Which flashback opens: the Zebes fight or the discovery | ShowIntroRoom, PlaceSamusInIntroRoom |
 | Room size | Grid width and height in 16 px cells | ShowIntroRoom, movement |
-| Collision cells | Row-major sequence of room blocks, with their kinds and tile looks, over every backed cell | ShowIntroRoom, movement |
-| Cell marks | One mark per backed cell, which says how a cell meets Samus or a shot | ShowIntroRoom, movement |
+| Collision cells | Row-major sequence of `RoomCell` values over every backed cell | ShowIntroRoom, movement |
+| Cell marks | `room_cell::Mark` per backed cell, which says how a cell meets Samus or a shot | ShowIntroRoom, movement |
 | Intro room content | Grid size and a sequence of collision cells from the room's top left | ShowIntroRoom |
 | Her centre and previous centre | Two positions in pixels | movement, output |
 | Her selected item | Selection in the item owner's type | samus-appearance, weapons, output |
@@ -28,7 +31,8 @@ fraction.
 
 Cells: width and height count columns and rows. Each block represents one cell. The room keeps a
 fixed number of backed cells, at least as many as any grid it opens. A neutral mark has the room's
-default collision detail and no response to a touch or shot.
+default collision detail and no response to a touch or shot. The neutral mark in this grid is
+`Mark::Number(0)`.
 
 The room start names the flashback, and each flashback has its own rule for the marks and its
 own placement. The intro room content holds what the flashback's geometry is. Its loaded cells
@@ -42,13 +46,14 @@ the backed cells. Content outside that shape is refused where it is imported, no
 - params: the room size and its collision cells are content.
 - switch: Fixed.
 - The Zebes fight starts → set the grid to the content's size and place its collision cells
-  row by row from the top left, row `r` starting at cell `r × width` of the new width. Clear
-  every backed cell's mark. Preserve the collision cells beyond the loaded area
-  [C-fight-room, C-fight-resizes].
+  row by row from the top left, row `r` starting at cell `r × width` of the new width. Copy
+  the loaded kinds and looks. Clear every backed cell's mark to neutral. Keep the kinds and
+  looks beyond the loaded area [C-fight-room, C-fight-resizes, C-fight-keeps-tail-kinds].
 - The discovery starts → set the grid to the content's size and place its collision cells
   row by row from the top left, row `r` starting at cell `r × width` of the new width.
-  Preserve the marks and the collision cells beyond the loaded area
-  [C-discovery-room, C-discovery-rows].
+  Copy the loaded kinds and looks. Keep every backed cell's mark as it was at that position,
+  including marks inside the loaded area. Keep the kinds and looks beyond the loaded area
+  [C-discovery-room, C-discovery-rows, C-discovery-keeps-typed-marks].
 - A room turn or a cut between turns without a start keeps the room loading state
   [C-room-kept].
 - checked: oracle (the room starts at `any-intro-2219:0` and `any-intro-2219:1298`), constructed.

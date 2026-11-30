@@ -1,6 +1,6 @@
 # Entering the Ceres shaft during the escape
 
-Mechanisms: none
+Mechanisms: types::room_cell
 
 [Room loading](../architecture/domains.md#rooms) prepares the destination passage,
 the collision cells at the door, and the shaft's first view. It also turns the view back
@@ -9,7 +9,8 @@ when she leaves the shaft. It uses the doorway chosen by
 owns the short-lived placement that closes the door. [Ceres haze](world-haze.md)
 owns the haze once the room places it, and chooses its colour.
 [Out of scope](#out-of-scope-and-who-supplies-it) names what other domains supply, including
-the transform the screen shows.
+the transform the screen shows. The shaft reads and writes the shared
+`types::room_cell::RoomCell` supplied by the live room grid.
 
 | Quantity | Type and units | Read by |
 | --- | --- | --- |
@@ -20,7 +21,7 @@ the transform the screen shows.
 | Pivot | Whole pixels from the room transform's origin, x then y | The display |
 | First rotation sample | The centred sample, with the next sample toward clockwise rotation | The room's rotation |
 | First hold | Whole turns before the first rotation table sample, counted down once rotation starts | The room's rotation |
-| Door cells | Four neighbouring cells vertically, starting at the placement's anchor | Movement, world blocks |
+| Door cells | Four `RoomCell` values vertically, starting at the placement's anchor | Movement, world blocks |
 | Temporary placement | The pending door placement, which lives until the first block-script turn | World blocks |
 
 Cells: the room grid counts cells of 16 px and starts at its top left. The four door
@@ -72,8 +73,9 @@ the split, and every room it builds starts with the affine view disabled.
 - params: the placement's top cell is supplied by room content.
 - switch: Fixed.
 - The escape version starts its room setup → make the four door cells solid, whatever
-  kind each had, and place a haze. Keep a temporary placement for the four cells
-  [C-seal-door].
+  kind each had. Keep each changed cell's complete look and mark. Keep every cell outside
+  the four-cell placement as it was. Place a haze and keep a temporary placement for the
+  four cells [C-seal-door, C-seal-keeps-typed-marks].
 - The temporary placement takes its first block-script turn → retire it with
   the four cells still solid [C-seal-placement-retires].
 - The ordinary version starts its room setup → the cells and the placement are unchanged
