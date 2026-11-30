@@ -69,3 +69,10 @@ the shared signed 16.16 position, and each whole pixel is the floor of its axis.
   C-half-maximum, C-zero-zoom]
 - Cleared pose → all four matrix entries and both scroll coordinates are zero. [R-zebes-clear]
 - checked: oracle; constructed.
+
+## Source references
+
+- [clean/types/src/plane.rs](../../crates/clean/types/src/plane.rs)
+  - `PlaneTransforms` (`PlaneAngle::sine`, `PlaneAngle::cosine`, `PlanePose::whole_pixels`,
+    `PlaneTransform`, `transform`)
+  - `PlaneZoomStaysInRange` (`PlaneZoom::new`, `PlaneZoom::shifted`)

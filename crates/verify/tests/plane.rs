@@ -1,0 +1,108 @@
+use std::num::Wrapping;
+
+use canonical::{DecodeError, from_bytes, to_bytes};
+use serde::Deserialize;
+use types::plane::{PlaneAngle, PlaneMatrix, PlanePose, PlaneZoom, transform};
+use types::{Fixed, Pair};
+const VECTORS: &str = include_str!("../../../scenarios/vectors/plane.toml");
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Cases {
+    vector: Vec<TransformCase>,
+    zoom: Vec<ZoomCase>,
+}
+
+#[derive(Deserialize)]
+struct TransformCase {
+    id: String,
+    pose: (u8, u16, i32, i32),
+    matrix: [i16; 4],
+    scroll: [i16; 2],
+}
+
+#[derive(Deserialize)]
+struct ZoomCase {
+    id: String,
+    input: u16,
+    shift: Option<i16>,
+    accepted: Option<bool>,
+    result: Option<u16>,
+}
+
+#[test]
+fn the_shared_plane_obeys_its_spec() -> Result<(), String> {
+    let cases: Cases = toml::from_str(VECTORS).map_err(|error| error.to_string())?;
+    for case in &cases.vector {
+        case.check()?;
+    }
+    for case in &cases.zoom {
+        case.check()?;
+    }
+    Ok(())
+}
+
+impl TransformCase {
+    fn check(&self) -> Result<(), String> {
+        let (angle, zoom, x, y) = self.pose;
+        let zoom = PlaneZoom::new(zoom).ok_or_else(|| format!("{} invalid pose zoom", self.id))?;
+        let (matrix, scroll) = transformed(angle, zoom, x, y);
+        assert!(matrix == self.matrix, "{} matrix", self.id);
+        assert!(scroll == self.scroll, "{} scroll", self.id);
+        Ok(())
+    }
+}
+
+fn transformed(angle: u8, zoom: PlaneZoom, x: i32, y: i32) -> ([i16; 4], [i16; 2]) {
+    let fixed = |bits: i32| -> Fixed { Wrapping(bits.cast_unsigned()) };
+    let output = transform(PlanePose {
+        angle: PlaneAngle(angle),
+        zoom,
+        scroll: Pair {
+            x: fixed(x),
+            y: fixed(y),
+        },
+    });
+    let PlaneMatrix {
+        a: m7a,
+        b: m7b,
+        c: m7c,
+        d: m7d,
+    } = output.matrix;
+    ([m7a, m7b, m7c, m7d], [output.scroll.x, output.scroll.y])
+}
+
+impl ZoomCase {
+    fn check(&self) -> Result<(), String> {
+        let id = &self.id;
+        let checked =
+            || PlaneZoom::new(self.input).ok_or_else(|| format!("{id} invalid input zoom"));
+        match (self.shift, self.accepted, self.result) {
+            (Some(shift), None, Some(expected)) => {
+                let actual = checked()?.shifted(shift);
+                assert_eq!(actual.get(), expected, "{id} shifted zoom");
+            }
+            (None, Some(true), Some(expected)) => {
+                let zoom = checked()?;
+                assert_eq!(zoom.get(), expected, "{id} checked zoom");
+                let bytes = self.input.to_le_bytes();
+                assert_eq!(to_bytes(&zoom), bytes, "{id} saved zoom");
+                assert_eq!(
+                    from_bytes::<PlaneZoom>(&bytes),
+                    Ok(zoom),
+                    "{id} restored zoom"
+                );
+            }
+            (None, Some(false), None) => {
+                assert_eq!(PlaneZoom::new(self.input), None, "{id} checked zoom");
+                assert_eq!(
+                    from_bytes::<PlaneZoom>(&self.input.to_le_bytes()),
+                    Err(DecodeError::Refused),
+                    "{id} restored zoom"
+                );
+            }
+            _ => return Err(format!("{id} has an invalid zoom case")),
+        }
+        Ok(())
+    }
+}
