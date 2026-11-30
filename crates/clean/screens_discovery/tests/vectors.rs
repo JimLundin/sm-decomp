@@ -619,14 +619,12 @@ fn run_constructed(vector: &Vector, encounter: &Encounter, names: &Names) -> Vec
     found
 }
 
-/// Older motion-only rows omit the order even though they describe an active scene.
 fn make_legacy_encounter_visible(vector: &Vector, state: &mut DiscoveryState) {
     if vector.before.draw.is_none() && state.egg != Egg::Absent {
         state.order = DiscoveryOrder::SceneFirst;
     }
 }
 
-/// Recorded snapshots omit the input and art needed to run the cut itself.
 fn room_replay(id: &str) -> &str {
     match id {
         "R-placement" => "C-start",

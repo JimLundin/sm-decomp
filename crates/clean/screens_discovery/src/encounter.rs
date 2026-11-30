@@ -16,7 +16,6 @@ pub enum IntroRequest {
     FinishDiscovery,
 }
 
-/// Completion of one cut. A batched `types::FrameEnd` is handled one cut at a time.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Cut {
     Finished,
@@ -48,11 +47,6 @@ impl Encounter {
         }
     }
 
-    /// Place before deciding room work, take the room turn before motion, and publish last.
-    ///
-    /// # Errors
-    /// Returns the provider's room turn error without changing the encounter snapshot
-    /// or requesting figures.
     pub fn step<R: DiscoveryRoom>(
         &self,
         state: &mut DiscoveryState,
@@ -90,7 +84,6 @@ impl Encounter {
         Ok(report)
     }
 
-    /// Whether an interrupted cut has a room turn to resume, using only carried visibility.
     #[must_use]
     pub const fn room_turn_pending(state: &DiscoveryState) -> bool {
         matches!(
@@ -120,7 +113,6 @@ impl Encounter {
         Publication::Visible { scroll, groups }
     }
 
-    /// Inspect encounter drawings in a snapshot without publishing a picture or requesting room work.
     #[must_use]
     pub fn drawings(&self, state: &DiscoveryState) -> Vec<Drawing> {
         drawing::drawings(state, &self.scene)
