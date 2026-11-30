@@ -4,6 +4,8 @@ The first user is the [shaft's stationary bursts](enemy-interactions.md#effectsl
 The [enemy-interactions decode](enemy-interactions.decode.md) names the records and fields for
 EffectSlots, EffectClip and ShaftPictureOrder. Hall cuts 241 and 256 witness an arriving burst
 entering its first figure on the same advancing pass and slot 16 being drawn after slot 17.
+Hall cut 265 witnesses slot 17 keeping its occupant while advancing from the first figure
+to the second. A pass that discards the surviving burst's updated State fails this field.
 Shaft cut 18 witnesses a finished burst disappearing. Shaft cut 31 witnesses an arrival
 dropped by the lifetime window before drawing.
 
@@ -22,7 +24,7 @@ and the live shaft adapter supplies at most one arrival each frame. Its planted 
 discard that arrival. Ordered batches and arrivals during a pass are covered by constructed
 vectors.
 
-Bank 86 at 810D through 8120 visits the native burst slots in descending order. The first user
-retains its existing ascending advance because each turn uses only its own State and
-the fixed pass inputs. The native runner checks live occupancy at each visit. The shared
+Bank 86 at 810D through 8120 visits the native burst slots in descending order. The first-user
+policy follows that order. The old engine pass advanced in ascending order. Both produce
+the same pool because each turn uses only its own State and the fixed pass inputs. The native runner checks live occupancy at each visit. The shared
 contract for arrivals handed over inside a turn is exercised by invented occupants.

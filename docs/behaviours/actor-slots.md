@@ -10,7 +10,7 @@ A room can hold a family of actors or effects in stable numbered slots. Each fam
 supplies the capacity, placement order and turn order. The first family is the shaft's
 stationary bursts. [Enemy interactions](enemy-interactions.md#effectslots) supplies the
 bursts' 18 slots, highest-free placement, clip and lifetime rules, and descending picture
-order. The burst turns advance in ascending slot order. Each uses only its own state and the
+order. The burst turns advance in descending slot order. Each uses only its own state and the
 same frame inputs, so the advance order has no separate visible witness in this family.
 
 This contract takes over the placement and lifetime traversal of the burst pool. The burst's
@@ -49,8 +49,10 @@ invented occupants.
 - switch: Fixed.
 - begin a pass → visit the slots occupied at its start in the family's turn order. A
   pre-pass arrival is already present when this list is taken [C-slot-highest, C-slot-lowest].
-- a turn stays → keep its resulting State in the same slot. A turn leaves → free its slot
-  immediately, before considering that turn's arrivals [C-slot-turn-arrivals, C-slot-stay-state].
+- a turn stays → keep its resulting State in the same slot [C-slot-stay-state]. The shaft's
+  R-effect-change exercises this rule when the burst changes figure but keeps its slot.
+- a turn leaves → free its slot immediately, before considering that turn's arrivals
+  [C-slot-turn-arrivals].
 - a turn hands over arrivals → place them in the given order, using PlaceInASlot. They take
   their first turns on the following pass even if their slots would have come later in this
   pass [C-slot-turn-arrivals, C-slot-arrival-waits].
