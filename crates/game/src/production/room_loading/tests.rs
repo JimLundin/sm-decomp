@@ -9,8 +9,8 @@ use data::assets::art::{Colour, PaletteSet, RowColours as Row};
 use data::assets::samus::palettes::{BeamPalette, SamusPalettes, Suits};
 use data::assets::tilesets::{Tileset, Tilesets};
 use data::assets::world::{
-    Arrival, CeresDoorKind, Conditional, Door, DoorRule, Doorway, Heading, ItemLighting, MapPlace,
-    Pair, Room, RoomSetup, ScreenCoordinate, Version, World,
+    Arrival, CeresDoorKind, Conditional, Door, DoorCellPlacement, DoorRule, Doorway, Heading,
+    ItemLighting, MapPlace, Pair, PlacedDoor, Room, RoomSetup, ScreenCoordinate, Version, World,
 };
 use data::id::{DoorwayId, RoomId, SpeciesId, TilesetId};
 use data::level::slope::{COLUMNS, Shape, Slopes, Square, Surface};
@@ -32,7 +32,6 @@ const OTHER: DoorwayId = DoorwayId(2);
 fn version(tileset: u16) -> Version {
     let block = |at: usize| match at {
         1 => Block::new(0x8000, 0),
-        17 => Block::new(0x9000, 0),
         18 => Block::new(0x9000, 5),
         _ => Block::default(),
     };
@@ -78,6 +77,25 @@ fn rooms() -> Rooms {
     rooms_of(version(1), version(0))
 }
 
+fn fixture_doors() -> Vec<PlacedDoor> {
+    vec![
+        PlacedDoor {
+            exit: Door::To(CHOSEN),
+            footprint: [0, 1]
+                .map(|version| DoorCellPlacement {
+                    version,
+                    cell: types::Cell { x: 1, y: 1 },
+                    flag: false,
+                })
+                .to_vec(),
+        },
+        PlacedDoor {
+            exit: Door::To(OTHER),
+            footprint: Vec::new(),
+        },
+    ]
+}
+
 fn rooms_of(chosen: Version, default: Version) -> Rooms {
     let doorway = |id| Doorway {
         id,
@@ -108,7 +126,7 @@ fn rooms_of(chosen: Version, default: Version) -> Rooms {
             down: 0xa0,
         },
         item_lighting: ItemLighting::Lit,
-        doors: vec![Door::To(CHOSEN), Door::To(OTHER)],
+        doors: fixture_doors(),
         conditional: vec![Conditional {
             condition: data::assets::world::Condition::EnteredBy(CHOSEN),
             version: chosen,
@@ -381,6 +399,84 @@ fn building_the_room_gives_its_blocks_its_doors_by_cell_and_its_screens() {
             heights: [0x70, 0xa0],
         }
     );
+}
+
+#[test]
+fn an_authored_footprint_routes_its_active_cells_through_one_exit() {
+    let mut rooms = rooms();
+    let mut source = rooms.world.room(ROOM).unwrap().clone();
+    let destination = RoomId(2);
+    let mut away = source.clone();
+    away.id = destination;
+    source.conditional[0].version.level[18] = Block::default();
+    let placed = |cell| DoorCellPlacement {
+        version: 0,
+        cell,
+        flag: false,
+    };
+    let cells = [1, 2, 3].map(|y| types::Cell { x: 1, y });
+    let nowhere = types::Cell { x: 2, y: 1 };
+    source.doors[0].footprint = cells.map(placed).to_vec();
+    source.doors.push(PlacedDoor {
+        exit: Door::Nowhere,
+        footprint: vec![
+            placed(nowhere),
+            DoorCellPlacement {
+                version: 1,
+                ..placed(cells[0])
+            },
+        ],
+    });
+    let first = *rooms.world.doorway(CHOSEN).unwrap();
+    let mut other = *rooms.world.doorway(OTHER).unwrap();
+    other.room = destination;
+    other.arrival.way = Heading::Left;
+    other.arrival.view.x = ScreenCoordinate(2);
+    let join = |source| World::new(vec![source, away.clone()], vec![first, other]).unwrap();
+    rooms.world = join(source.clone());
+    let built_before = built(&rooms).unwrap();
+
+    let reached = |world: &World, entry: &super::shaft_entry::State, cell| {
+        let doors = door_cells(world, ROOM, entry).unwrap();
+        world_doors::FrameOfPlay {
+            reached: &[types::Touch {
+                cell,
+                way: types::Way::Move(Heading::Right),
+            }],
+            door_cells: &doors,
+            here_dark: false,
+        }
+        .door_gone_through()
+        .map(|door| DoorwayId(door.doorway.0))
+    };
+    for cell in cells {
+        assert_eq!(
+            reached(&rooms.world, &built_before.entry, cell),
+            Some(CHOSEN)
+        );
+    }
+
+    source.doors[0].exit = Door::To(OTHER);
+    rooms.world = join(source);
+    let mut after = built(&rooms).unwrap();
+    for cell in cells {
+        assert_eq!(after.geometry.one(cell), Ok(types::Block::Air));
+        let through = reached(&rooms.world, &after.entry, cell).unwrap();
+        assert_eq!(through, OTHER);
+        assert_eq!(super::entered_room(&rooms.world, through), Ok(destination));
+        let arrival = super::arrival(&rooms.world, through).unwrap();
+        assert_eq!(arrival.way, Heading::Left);
+        assert_eq!(arrival.view.x, Wrapping(512));
+    }
+    assert_eq!(after.geometry.one(nowhere), Ok(types::Block::Solid));
+    assert_eq!(reached(&rooms.world, &after.entry, nowhere), None);
+
+    after.entry.cells[33] = Block::new(0x8000, 0);
+    let checkpoint = canonical::to_bytes(&after.entry);
+    let restored = canonical::from_bytes(&checkpoint).unwrap();
+    assert_eq!(reached(&rooms.world, &restored, cells[0]), Some(OTHER));
+    assert_eq!(reached(&rooms.world, &restored, cells[1]), None);
+    assert_eq!(reached(&rooms.world, &restored, cells[2]), Some(OTHER));
 }
 
 fn no_actors() -> super::CeresActors {

@@ -251,7 +251,11 @@ pub(super) fn return_fetch(
     if here != Some(through.room) || read(0x093f)? != 2 {
         return Err(bad());
     }
-    if !from.doors.contains(&world::Door::To(RIDLEY_TO_ESCAPE_58)) {
+    if !from
+        .doors
+        .iter()
+        .any(|door| door.exit == world::Door::To(RIDLEY_TO_ESCAPE_58))
+    {
         return Err(bad());
     }
     let door = world_doors::Door {
