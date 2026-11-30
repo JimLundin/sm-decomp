@@ -208,7 +208,7 @@ impl RoomVideo {
         sprites: ShaftSprites,
         content: &Content,
     ) -> Result<(), Fault> {
-        let art = content.shaft_overlay_art.as_ref().ok_or(Fault::Escape)?;
+        let art = &content.graphics.as_deref().ok_or(Fault::Escape)?.shaft;
         let vent_art = content.shaft_vent_art.as_ref().ok_or(Fault::Escape)?;
         let effects = content.shaft_burst_art.as_ref().ok_or(Fault::Escape)?;
         if self.video.memory.vram.len() != VRAM_WORDS {

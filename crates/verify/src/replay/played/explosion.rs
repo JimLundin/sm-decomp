@@ -341,7 +341,7 @@ pub(in crate::replay) fn seed(
     path: &Path,
     record: &FrameRecord,
 ) -> Result<(ProductionSeed, Content), Outcome> {
-    let content = departure_content(&crate::replay::cartridge::load(path)?.scenes);
+    let content = departure_content(crate::replay::cartridge::load(path)?);
     let station = explosion::seed_state(record, &content.station)?;
     let (carry, departure) = carry::origin(&station, record)?;
     let run = Run {
@@ -352,11 +352,11 @@ pub(in crate::replay) fn seed(
     Ok((ProductionSeed::Departure(Box::new(run)), content))
 }
 
-fn departure_content(scenes: &data::assets::Scenes) -> Content {
+fn departure_content(assets: &data::assets::Content) -> Content {
     Content {
-        station: scenes.explosion.clone(),
-        flight: scenes.zebes.clone(),
-        landing: scenes.landing.clone(),
+        station: assets.scenes.explosion.clone(),
+        flight: assets.scenes.zebes.clone(),
+        landing: assets.ceres.graphics.standard.clone(),
     }
 }
 
@@ -376,8 +376,10 @@ pub(super) fn live_content(
 
     let figures = content.clock_figures.clone();
     let programs = content
-        .shaft_raster
-        .ok_or_else(|| data_failure(None, "departure shaft raster programs"))?;
+        .graphics
+        .as_deref()
+        .ok_or_else(|| data_failure(None, "departure shaft raster programs"))?
+        .shaft_raster;
     Ok(escape_departure::Content {
         shaft: blackout::Content {
             figures,
@@ -389,7 +391,7 @@ pub(super) fn live_content(
             ordinary: Some(ordinary),
         },
         raster_opening: shaft_opening(programs),
-        departure: departure_content(&assets.scenes),
+        departure: departure_content(assets),
     })
 }
 

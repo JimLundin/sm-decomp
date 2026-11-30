@@ -252,16 +252,10 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
         clock_figures: clock_figures(),
         standing: None,
         shaft_track: None,
-        shaft_overlay_art: None,
+        graphics: None,
         wall_jump_dust_art: None,
         shaft_vent_art: None,
         shaft_burst_art: None,
-        shaft_effects: Vec::new(),
-        shaft_raster: None,
-        ridley_main_screen: None,
-        arrival_graphics: None,
-        arrival_beam_tiles: None,
-        arrival_overlay: None,
         movement: MovementContent::new(
             poses
                 .clone()

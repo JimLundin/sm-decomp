@@ -99,7 +99,7 @@ impl State {
         let (Some(shaft), Some(turn)) = (&mut enemies.shaft, enemies.shaft_actors) else {
             return Ok(());
         };
-        let art = content.shaft_overlay_art.as_ref().ok_or(Fault::Escape)?;
+        let art = &content.graphics.as_deref().ok_or(Fault::Escape)?.shaft;
         let effects = content.shaft_burst_art.as_ref().ok_or(Fault::Escape)?;
         let view = Pair {
             x: frame.view.x.pixel(),

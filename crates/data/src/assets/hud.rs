@@ -5,10 +5,7 @@ pub type Icon<const ACROSS: usize> = [[Look; ACROSS]; 2];
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ItemIcons {
     pub missiles: Icon<3>,
-    pub super_missiles: Icon<2>,
-    pub power_bombs: Icon<2>,
-    pub grapple_beam: Icon<2>,
-    pub x_ray_scope: Icon<2>,
+    pub other: [Icon<2>; 4],
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

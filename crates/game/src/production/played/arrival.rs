@@ -193,8 +193,9 @@ impl super::State {
         match readiness {
             Readiness::StandardBackground { accepted } => {
                 let graphics = content
-                    .arrival_graphics
-                    .as_ref()
+                    .graphics
+                    .as_deref()
+                    .map(|graphics| &graphics.standard)
                     .ok_or(Fault::ArrivalGraphics)?;
                 self.room_video
                     .standard_graphics(graphics, accepted)
@@ -205,8 +206,9 @@ impl super::State {
             }
             Readiness::StandardObjectsFinished => {
                 let graphics = content
-                    .arrival_graphics
-                    .as_ref()
+                    .graphics
+                    .as_deref()
+                    .map(|graphics| &graphics.standard)
                     .ok_or(Fault::ArrivalGraphics)?;
                 self.room_video
                     .finish_standard_objects(&graphics.sprites)
@@ -214,8 +216,9 @@ impl super::State {
             }
             Readiness::BeamGraphics if work_done => {
                 let (from, words) = content
-                    .arrival_beam_tiles
-                    .as_ref()
+                    .graphics
+                    .as_deref()
+                    .map(|graphics| &graphics.beam)
                     .ok_or(Fault::ArrivalGraphics)?;
                 self.room_video.queue_beam_tiles(*from, words);
                 self.room_video.publish(None)?;
@@ -235,8 +238,9 @@ impl super::State {
             Readiness::EnemyActors if work_done => {
                 if self.station.shaft_overlay() {
                     let bytes = content
-                        .arrival_overlay
+                        .graphics
                         .as_deref()
+                        .map(|graphics| &graphics.shaft.overlay)
                         .ok_or(Fault::ArrivalGraphics)?;
                     self.room_video.queue_overlay_tiles(bytes);
                     self.room_video.publish(None)?;

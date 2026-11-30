@@ -73,7 +73,11 @@ const COLOUR_QUEUE: [usize; 3] = [0x74, 0x75, 0x76];
 const MIRRORS: [usize; 10] = [0x51, 0x52, 0x55, 0x57, 0x58, 0x59, 0x5a, 0x5c, 0x5d, 0x5e];
 
 pub(super) fn graphics(sources: &Sources) -> Result<Graphics, Outcome> {
-    Ok(super::cartridge::load(&sources.rom)?.scenes.landing.clone())
+    Ok(super::cartridge::load(&sources.rom)?
+        .ceres
+        .graphics
+        .standard
+        .clone())
 }
 
 pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {

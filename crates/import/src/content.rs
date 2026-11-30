@@ -1,5 +1,5 @@
 use data::assets::{
-    Ceres, Content, Looks, Rooms, Scenes, Screens, world::rooms::MAGNET_STAIRS_ROOM,
+    Ceres, Content, Looks, RoomGraphics, Rooms, Scenes, Screens, world::rooms::MAGNET_STAIRS_ROOM,
 };
 
 use crate::rom::{Lorom, Rom};
@@ -41,6 +41,7 @@ pub fn content(image: &Rom) -> Result<(Content, Places), Refused> {
     let samus = samus::read_tables(rom)?;
     let samus_clips =
         samus::clips::Clips::from_lists(&samus.delays, &samus::rom_tables::animation::paces(rom)?)?;
+    let (samus_body, standing_samus) = samus::art_from_tables(&samus)?;
     let content = Content {
         rooms: rooms(rom)?,
         screens: Screens {
@@ -57,20 +58,23 @@ pub fn content(image: &Rom) -> Result<(Content, Places), Refused> {
             flight: flight::import(rom)?,
             explosion: explosion::import(rom)?,
             zebes: zebes::import(rom)?,
-            landing: landing_site::import(rom)?,
             discovery: discovery::load(rom)?,
             flashback: flashback::load(rom)?,
             demo: playback::import(rom)?,
         },
-        samus: samus::art_from_tables(&samus)?,
+        samus_body,
+        standing_samus,
         ceres: Ceres {
-            beam: start::beam_tiles(rom)?,
-            shaft: shaft::import(rom)?,
+            graphics: std::sync::Arc::new(RoomGraphics {
+                standard: landing_site::import(rom)?,
+                beam: start::beam_tiles(rom)?,
+                shaft: shaft::import(rom)?,
+                shaft_effects: countdown::shaft_effects(rom)?,
+                shaft_raster: countdown::shaft_raster(rom)?,
+                ridley_main_screen: countdown::ridley_main_screen(rom)?,
+            }),
             wall_jump_dust: samus::dust::import(rom)?,
             shaft_burst: room_effects::shaft_burst(rom)?,
-            shaft_effects: countdown::shaft_effects(rom)?,
-            shaft_raster: countdown::shaft_raster(rom)?,
-            ridley_main_screen: countdown::ridley_main_screen(rom)?,
             flyby: ridley_flyby::import(rom)?,
             warning: ridley_warning::import(rom)?,
         },

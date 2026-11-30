@@ -60,10 +60,12 @@ pub fn load(rom: Lorom<'_>) -> Result<HudPictures, Refused> {
         reserve_sign: rows(read.record("HUD reserve sign"), RESERVE_SIGN)?,
         icons: ItemIcons {
             missiles: rows(read.record("HUD missiles icon"), MISSILES_ICON)?,
-            super_missiles: rows(read.record("HUD super missiles icon"), SUPER_MISSILES_ICON)?,
-            power_bombs: rows(read.record("HUD power bombs icon"), POWER_BOMBS_ICON)?,
-            grapple_beam: rows(read.record("HUD grapple beam icon"), GRAPPLE_BEAM_ICON)?,
-            x_ray_scope: rows(read.record("HUD x-ray scope icon"), X_RAY_SCOPE_ICON)?,
+            other: [
+                rows(read.record("HUD super missiles icon"), SUPER_MISSILES_ICON)?,
+                rows(read.record("HUD power bombs icon"), POWER_BOMBS_ICON)?,
+                rows(read.record("HUD grapple beam icon"), GRAPPLE_BEAM_ICON)?,
+                rows(read.record("HUD x-ray scope icon"), X_RAY_SCOPE_ICON)?,
+            ],
         },
         map_blank: one(read.record("HUD map blank"), MAP_BLANK)?,
         diagonal: one(read.record("HUD diagonal"), DIAGONAL)?.picture,

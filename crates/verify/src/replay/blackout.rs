@@ -96,7 +96,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
                 &previous,
                 &mut state,
                 rom.lorom(),
-                assets.samus.standing.clone(),
+                assets.standing_samus.clone(),
                 late,
             )
         })

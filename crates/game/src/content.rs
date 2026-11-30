@@ -29,7 +29,7 @@ impl Content {
     ) -> Result<Self, ImportFault> {
         let ceres = &assets.ceres;
         let looks = &assets.looks;
-        let shaft = &ceres.shaft;
+        let shaft = &ceres.graphics.shaft;
         let ridley = ridley::content(&assets.rooms.actors.ceres_ridley, &ceres.flyby)
             .map_err(|ridley::ColourFault| ImportFault::Ridley)?;
         let warning = match intake.language {
@@ -41,21 +41,15 @@ impl Content {
         };
         Ok(Self {
             clock_figures: looks.clock.clone(),
-            standing: Some(assets.samus.standing.clone()),
+            standing: Some(assets.standing_samus.clone()),
+            graphics: Some(ceres.graphics.clone()),
             shaft_track: Some(shaft::track(shaft)),
-            shaft_overlay_art: Some(shaft.clone()),
             wall_jump_dust_art: Some(ceres.wall_jump_dust),
             shaft_vent_art: Some(looks.shaft_vents.clone()),
             shaft_burst_art: Some(shaft::BurstArt::new(ceres.shaft_burst.clone())),
-            shaft_effects: ceres.shaft_effects.clone(),
-            arrival_beam_tiles: Some(ceres.beam.clone()),
-            arrival_overlay: Some(Box::new(shaft.overlay)),
-            arrival_graphics: Some(assets.scenes.landing.clone()),
-            shaft_raster: Some(ceres.shaft_raster),
-            ridley_main_screen: Some(ceres.ridley_main_screen),
             movement: intake.movement,
             appearance: intake.appearance,
-            samus_body_art: Some(BodyArt::new(assets.samus.body.clone())),
+            samus_body_art: Some(BodyArt::new(assets.samus_body.clone())),
             ridley_picture: Some(looks.ridley.clone()),
             colour_groups: intake.colour_groups,
             rooms: assets.rooms.clone(),
@@ -76,36 +70,39 @@ impl Content {
 fn opening(
     asset: &data::assets::start::Hud,
 ) -> Result<(interface_hud::OpeningFrame, interface_hud::OpeningPreview), ImportFault> {
-    use interface_hud::{ColourSet, HudGrid, OpeningFrame, Place, PreviewCell, Tile};
-    let bad = || ImportFault::Hud;
-    let tile = |cell: data::assets::art::Cell| -> Result<Tile, ImportFault> {
-        Ok(Tile::new(
-            cell.look().ok_or_else(bad)?,
-            ColourSet::new(cell.palette.0).ok_or_else(bad)?,
-        ))
+    use interface_hud::{ColourSet, HudGrid, OpeningFrame, PreviewCell, Tile};
+
+    let tile = |cell: data::assets::art::Cell| {
+        let colours = ColourSet::try_from(cell.palette.0).ok()?;
+        cell.look().map(|look| Tile::new(look, colours))
     };
-    let [upper, lower @ ..] = &asset.frame;
-    let upper_row = upper
-        .iter()
-        .copied()
+    let [upper, lower @ ..] = asset.frame;
+    let upper_row: interface_hud::UpperRow = upper
+        .into_iter()
         .map(tile)
-        .collect::<Result<Vec<_>, _>>()?
-        .try_into()
-        .map_err(|_| bad())?;
-    let [[first, ..], ..] = lower;
-    let mut lower_rows = HudGrid::filled(tile(*first)?);
-    for (y, row) in (0..).zip(lower) {
-        for (x, &cell) in (0..).zip(row) {
-            lower_rows.set(Place { x, y }, tile(cell)?);
-        }
+        .collect::<Option<Vec<_>>>()
+        .and_then(|row| row.try_into().ok())
+        .ok_or(ImportFault::Hud)?;
+    let [first, ..] = upper_row;
+    let mut grid = HudGrid::filled(first);
+    for (place, cell) in (0..).zip(lower).flat_map(|(y, row)| {
+        (0..)
+            .zip(row)
+            .map(move |(x, cell)| (types::Pair { x, y }, cell))
+    }) {
+        grid.set(place, tile(cell).ok_or(ImportFault::Hud)?);
     }
+    let preview = asset.preview.map(|row| {
+        row.map(|look| match look {
+            Some(picture) => PreviewCell::Shows(picture),
+            None => PreviewCell::Empty,
+        })
+    });
     Ok((
         OpeningFrame {
             upper_row,
-            lower_rows,
+            lower_rows: grid,
         },
-        asset
-            .preview
-            .map(|row| row.map(|look| look.map_or(PreviewCell::Empty, PreviewCell::Shows))),
+        preview,
     ))
 }
