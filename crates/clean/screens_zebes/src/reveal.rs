@@ -1,11 +1,12 @@
 use types::Pair;
 use types::plane::{PlaneAngle, PlanePose, PlaneZoom};
-use types::zebes::{
-    Brightness, CaptionAge, FadeWait, FlightView, MosaicWidth, PictureMotion, PlacedPictures,
-    QuarterBeat, ScenePicture, ZebesScene, ZebesStage, ZebesState,
-};
+use types::zebes::ZebesScene;
 
 use crate::report::{ColourEffectRequest, Requests, StartingPalette};
+use crate::state::{
+    Brightness, CaptionAge, FadeWait, FlightView, MosaicWidth, PictureMotion, PlacedPictures,
+    QuarterBeat, ScenePicture, ZebesStage, ZebesState,
+};
 
 const SETUP_POSE: PlanePose =
     PlanePose::at(PlaneAngle::SQUARE, PlaneZoom::AT_SIZE, Pair { x: 0, y: 0 });
