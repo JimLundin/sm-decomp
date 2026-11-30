@@ -117,7 +117,8 @@ pub(super) fn advance(
             .ok_or(ProductionFault::Unsupported(
                 Unsupported::MissingSystemInput(System::Movement),
             ))?;
-        return connected::frame(world, content, rules, frame).map_err(ProductionFault::Connected);
+        return connected::frame(world, selection, content, rules, frame)
+            .map_err(ProductionFault::Connected);
     }
     let mut bus = Bus::default();
     for system in ORDER.iter().copied().filter(|system| selection[*system]) {

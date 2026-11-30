@@ -135,26 +135,45 @@ name = "connected-playhead-reseed"
 rule = "samus-appearance/ClipPlays"
 responsibility = "appearance"
 file = "crates/game/src/production/connected.rs"
-before = '''        let playing = self.playing;'''
-after = '''        self.appearance.animation.playhead = samus_appearance::Playhead { step: samus_appearance::Step::FIRST, time_left: samus_appearance::Frames::NONE };
-        let playing = self.playing;'''
+before = '''    let appearance = state.appearance.as_mut().ok_or(Fault::Figure)?;'''
+after = '''    let appearance = state.appearance.as_mut().ok_or(Fault::Figure)?;
+    appearance.animation.playhead = samus_appearance::Playhead { step: samus_appearance::Step::FIRST, time_left: samus_appearance::Frames::NONE };'''
 case = "connected-ordinary/carried-running-camera"
 
 [[fault]]
 name = "early-map-reads-end-position"
 responsibility = "hud"
 file = "crates/game/src/production/connected.rs"
-before = '''owner.play(outcome.position_after_moves, premises)'''
-after = '''owner.play(samus.position, premises)'''
+before = '''let position = outcome.position_after_moves;'''
+after = '''let position = movement.position;'''
 case = "connected-ordinary/early-mini-map"
 
 [[fault]]
 name = "connected-wrap-omitted"
 responsibility = "appearance"
 file = "crates/game/src/production/connected.rs"
-before = '''        let mut camera = self.camera;'''
-after = '''        if appearance.animation.playhead.step < self.appearance.animation.playhead.step { appearance.animation.playhead.step = self.appearance.animation.playhead.step; }
-        let mut camera = self.camera;'''
+before = '''    let shown = animation::play(
+        appearance,
+        appearance_content,
+        &rules.appearance,
+        &animation::frame_of_play(
+            super::played::animation_inputs(playing, selected, &outcome, input, input.energy),
+            None,
+        ),
+    )
+    .map_err(|_| Fault::Figure)?;'''
+after = '''    let previous_step = appearance.animation.playhead.step;
+    let shown = animation::play(
+        appearance,
+        appearance_content,
+        &rules.appearance,
+        &animation::frame_of_play(
+            super::played::animation_inputs(playing, selected, &outcome, input, input.energy),
+            None,
+        ),
+    )
+    .map_err(|_| Fault::Figure)?;
+    if appearance.animation.playhead.step < previous_step { appearance.animation.playhead.step = previous_step; }'''
 case = "connected-ordinary/carried-running-camera"
 
 [[fault]]
@@ -171,17 +190,17 @@ name = "connected-motion-placement-omitted"
 rule = "samus-movement/MovesAsShePosed"
 responsibility = "movement"
 file = "crates/game/src/production/connected.rs"
-before = '''        if let (Some(owner), Some(premises)) = (&mut self.early_map, map) {'''
-after = '''        samus.position = previous.position;
-        if let (Some(owner), Some(premises)) = (&mut self.early_map, map) {'''
+before = '''    if let (Some(hud), Some(premises)) = (&mut state.hud, map) {'''
+after = '''    movement.position = previous.position;
+    if let (Some(hud), Some(premises)) = (&mut state.hud, map) {'''
 case = "connected-ordinary/carried-running-camera"
 
 [[fault]]
 name = "connected-playing-publication-omitted"
 responsibility = "appearance"
 file = "crates/game/src/production/connected.rs"
-before = '''        self.playing = selected;'''
-after = '''        let _ = selected;'''
+before = '''    state.playing = Some(selected);'''
+after = '''    let _ = selected;'''
 case = "connected-ordinary/carried-running-camera"
 
 [[fault]]
@@ -198,8 +217,8 @@ name = "connected-stale-run"
 rule = "samus-movement/Dash"
 responsibility = "movement"
 file = "crates/game/src/production/connected.rs"
-before = "                pad: input.held,"
-after = "                pad: types::Buttons(input.held.0 | types::button::RUN.0),"
+before = "            pad: input.held,"
+after = "            pad: types::Buttons(input.held.0 | types::button::RUN.0),"
 case = "connected-ordinary/run-release-floor-aim"
 
 [[fault]]
