@@ -25,22 +25,16 @@ bounded_quantity! {
     pub struct Level(Bounded<u8, 0, FULL_LEVEL>) as u8;
 }
 
-impl Level {
-    /// Black: level 0.
-    pub const BLACK: Self = Self(Bounded::LOWEST);
-    /// Full: level 15.
-    pub const FULL: Self = Self(Bounded::HIGHEST);
-
-    /// One level brighter, stopping at full.
-    #[must_use]
-    pub const fn brighter(self) -> Self {
-        Self(self.0.saturating_successor())
-    }
-
-    /// One level darker, stopping at black.
-    #[must_use]
-    pub const fn darker(self) -> Self {
-        Self(self.0.saturating_predecessor())
+bounded_end_steps! {
+    impl Level {
+        /// Black: level 0.
+        pub const BLACK = LOWEST;
+        /// Full: level 15.
+        pub const FULL = HIGHEST;
+        /// One level brighter, stopping at full.
+        pub fn brighter = ONE_ABOVE;
+        /// One level darker, stopping at black.
+        pub fn darker = ONE_BELOW;
     }
 }
 

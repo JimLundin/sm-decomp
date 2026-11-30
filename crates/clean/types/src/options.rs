@@ -5,7 +5,6 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::bounded::Bounded;
 use crate::light::ScreenLight;
 
 /// Spec: `Dissolve`. The largest block size, 15.
@@ -17,22 +16,16 @@ bounded_quantity! {
     pub struct BlockSize(Bounded<u8, 0, LARGEST_BLOCK_SIZE>) as u8;
 }
 
-impl BlockSize {
-    /// Blocks of one pixel: where every dissolve starts.
-    pub const SMALLEST: Self = Self(Bounded::LOWEST);
-    /// Blocks of sixteen pixels: the size 15.
-    pub const LARGEST: Self = Self(Bounded::HIGHEST);
-
-    /// Spec: `Dissolve`. One size larger as the screen darkens, `min(15, n + 1)`.
-    #[must_use]
-    pub const fn grown(self) -> Self {
-        Self(self.0.saturating_successor())
-    }
-
-    /// Spec: `Dissolve`. One size smaller as the screen brightens, `max(0, n - 1)`.
-    #[must_use]
-    pub const fn shrunk(self) -> Self {
-        Self(self.0.saturating_predecessor())
+bounded_end_steps! {
+    impl BlockSize {
+        /// Blocks of one pixel: where every dissolve starts.
+        pub const SMALLEST = LOWEST;
+        /// Blocks of sixteen pixels: the size 15.
+        pub const LARGEST = HIGHEST;
+        /// Spec: `Dissolve`. One size larger as the screen darkens, `min(15, n + 1)`.
+        pub fn grown = ONE_ABOVE;
+        /// Spec: `Dissolve`. One size smaller as the screen brightens, `max(0, n - 1)`.
+        pub fn shrunk = ONE_BELOW;
     }
 }
 
