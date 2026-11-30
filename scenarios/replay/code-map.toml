@@ -1367,6 +1367,14 @@ targets = [
 ]
 
 [[rule]]
+id = "screens-explosion/StationBursts"
+targets = [
+  { role = "model", path = "crates/clean/screens_explosion/src/bursts.rs" },
+  { role = "adapter", path = "crates/import/src/explosion.rs" },
+  { role = "navigation", path = "crates/verify/src/replay/explosion/scoped.rs" },
+]
+
+[[rule]]
 id = "screens-explosion/SceneStartsDark"
 targets = [
   { role = "model", path = "crates/clean/screens_explosion/src/opening.rs" },

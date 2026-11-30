@@ -1788,7 +1788,7 @@ kind = "scoped"
 row = "chain-any-0011-DF45"
 start = { source = "cache-cut", frame = 241 }
 end = { cut_inclusive = 1004 }
-rules = ["screens-explosion/SceneStartsDark", "screens-explosion/NavigationLightStarts", "screens-explosion/SceneDrawOrder"]
+rules = ["screens-explosion/SceneStartsDark", "screens-explosion/NavigationLightStarts", "screens-explosion/SceneDrawOrder", "screens-explosion/StationBursts"]
 profile = "reference"
 responsibilities = ["explosion"]
 content = "player-rom-import"

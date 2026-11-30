@@ -2287,3 +2287,65 @@ before = '''    let end = scene_mode::intro_end(before, report.as_ref().map(|(re
 after = '''    let _ = scene_mode::intro_end(before, report.as_ref().map(|(report, _)| report));
     let end = (before == IntroStage::Done).then_some(game_mode::SceneEnd::IntroFinished);'''
 case = "played any-power-on 0 15196"
+
+[[fault]]
+name = "station-burst-first-show-held"
+rule = "screens-explosion/StationBursts"
+responsibility = "explosion"
+file = "crates/game/src/production/played/explosion.rs"
+before = '''        let report = screens_explosion::step(
+            &mut next.scene,
+            completion,
+            music,
+            &content.scene,
+            rules.scene,
+        )
+        .map_err(Fault::Origin)?;'''
+after = '''        let mut scene = content.scene.clone();
+        let track = &mut scene.tracks[types::explosion::BurstGroup::First].program;
+        if let Some(types::program::Step::Show { hold, .. }) = track.0.first_mut() {
+            if let Some(longer) = types::program::Frames::new(hold.get().saturating_add(1)) {
+                *hold = longer;
+            }
+        }
+        let report = screens_explosion::step(
+            &mut next.scene,
+            completion,
+            music,
+            &scene,
+            rules.scene,
+        )
+        .map_err(Fault::Origin)?;'''
+case = "explosion/dark-light-and-draws"
+
+[[fault]]
+name = "station-burst-middle-pass-omitted"
+rule = "screens-explosion/StationBursts"
+responsibility = "explosion"
+file = "crates/game/src/production/played/explosion.rs"
+before = '''        let report = screens_explosion::step(
+            &mut next.scene,
+            completion,
+            music,
+            &content.scene,
+            rules.scene,
+        )
+        .map_err(Fault::Origin)?;'''
+after = '''        let mut scene = content.scene.clone();
+        let track = &mut scene.tracks[types::explosion::BurstGroup::Middle].program;
+        for row in &mut track.0 {
+            if let types::program::Step::Repeat { times, .. } = row {
+                if let Some(fewer) = types::program::Times::new(times.get().saturating_sub(1)) {
+                    *times = fewer;
+                }
+            }
+        }
+        let report = screens_explosion::step(
+            &mut next.scene,
+            completion,
+            music,
+            &scene,
+            rules.scene,
+        )
+        .map_err(Fault::Origin)?;'''
+case = "explosion/dark-light-and-draws"

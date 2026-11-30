@@ -3,14 +3,15 @@ use crate::reader::{Place, Reader, Refused, Why};
 use crate::rom::Lorom;
 use core::num::{NonZeroU8, Wrapping};
 use data::assets::explosion::{
-    ArtSet, AsteroidContent, AsteroidField, BackdropContent, BackdropFrame, BurstGroup, BurstTrack,
-    ColumnOffset, DrawingReference, ExplosionScene, MapDrawing, Pair, Palette, PictureColours,
-    PieceOffset, SampleLook, SkyContent, SpacePalette, SpriteDrawing, Station, StationFlashStyle,
-    TrackSample,
+    ArtSet, AsteroidContent, AsteroidField, BackdropContent, BackdropFrame, BurstGroup, BurstShow,
+    BurstTrack, ColumnOffset, DrawingReference, ExplosionScene, MapDrawing, Pair, Palette,
+    PictureColours, PieceOffset, SkyContent, SpacePalette, SpriteDrawing, Station,
+    StationFlashStyle,
 };
 use data::assets::zebes::EffectContent;
 use data::spritemap::Spritemap;
 use enum_map::enum_map;
+use types::program::{Frames, Program, Step, StepIndex, Times};
 
 const SCENE: u8 = 0x8b;
 const ART_BANK: u8 = 0x8c;
@@ -85,7 +86,7 @@ impl Drawings<'_> {
         } else {
             NonZeroU8::MIN
         };
-        let mut samples = Vec::new();
+        let mut steps = Vec::new();
         let first = at;
         let mut duration = 0u32;
         let mut list = FrameList::new(read, at, 0, ART_BANK);
@@ -93,14 +94,18 @@ impl Drawings<'_> {
             let frames = positive(read, frame.hold)?;
             duration = duration.saturating_add(u32::from(frames.get()));
             let look = if frame.picture.offset == 0 {
-                SampleLook::Blank
+                BurstShow::Blank
             } else {
-                SampleLook::Drawing(
-                    self.drawing(format!("{name}-{}", samples.len()), frame.picture.offset)?,
+                BurstShow::Drawing(
+                    self.drawing(format!("{name}-{}", steps.len()), frame.picture.offset)?,
                 )
             };
-            samples.push(TrackSample { frames, look });
-            if samples.len() > 128 {
+            steps.push(Step::Show {
+                shows: look,
+                hold: Frames::new(u16::from(frames.get()))
+                    .ok_or_else(|| read.refused(Why::Range))?,
+            });
+            if steps.len() > 128 {
                 return Err(read.refused(Why::Range));
             }
         }
@@ -111,15 +116,22 @@ impl Drawings<'_> {
             }
             at = read.advance(at, 4)?;
         }
-        if samples.is_empty()
+        if steps.is_empty()
             || duration.saturating_mul(u32::from(passes.get())) > 32_767
             || read.word(at)? != 0x9438
         {
             return Err(read.refused(Why::Layout));
         }
+        if repeats {
+            steps.push(Step::Repeat {
+                from: StepIndex(0),
+                times: Times::new(u16::from(passes.get()))
+                    .ok_or_else(|| read.refused(Why::Range))?,
+            });
+        }
+        steps.push(Step::End);
         Ok(BurstTrack {
-            samples,
-            passes,
+            program: Program(steps),
             palette: PictureColours("bursts".into()),
         })
     }
