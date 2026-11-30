@@ -1,19 +1,12 @@
-use core::num::Wrapping;
-
 use types::flashback::{
     BreathStep, BurstPlace, BurstStep, DrawRank, EncounterState, RingPath, RingStep,
 };
 use types::{Pair, Parts, Px};
 
-pub const BRAIN_ORIGIN: Pair<Px> = Pair {
-    x: Wrapping(56),
-    y: Wrapping(111),
-};
+use crate::brain::BRAIN_ORIGIN;
+use crate::bursts::BurstSize;
+use crate::palette::{BOSS_PALETTE, ImagePalette};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ImagePalette(pub u8);
-
-pub const BOSS_PALETTE: ImagePalette = ImagePalette(7);
 const BURST_PALETTE: ImagePalette = ImagePalette(5);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -23,7 +16,7 @@ pub struct ClipImage(pub u8);
 pub enum Art {
     MotherBrain,
     Ring(RingPath),
-    Burst(BurstPlace),
+    Burst { place: BurstPlace, size: BurstSize },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -81,7 +74,10 @@ pub fn pictures(state: &EncounterState) -> Vec<Drawing> {
     let bursts = state.bursts.iter().filter_map(|(place, burst)| {
         let burst = (*burst)?;
         let drawing = Drawing {
-            art: Art::Burst(place),
+            art: Art::Burst {
+                place,
+                size: BurstSize::at(place),
+            },
             at: burst.at,
             image: burst_image(burst.clip.step)?,
             palette: BURST_PALETTE,
