@@ -43,15 +43,28 @@ fn early_map_restores_between_frames_and_refuses_a_missing_map() {
     let AdvanceInput::Systems(mut frame) = inputs.input(first).unwrap() else {
         panic!("early Map advance")
     };
-    frame.borrowed.connected.as_mut().unwrap().map = None;
+    let mut missing_map = frame;
+    missing_map.borrowed.connected.as_mut().unwrap().map = None;
     let before = restored.clone();
     assert!(matches!(
-        restored.advance(AdvanceInput::Systems(frame)),
+        restored.advance(AdvanceInput::Systems(missing_map)),
         Err(game::production::ProductionFault::Connected(
             production::Fault::HudMap
         )),
     ));
     assert!(PartialEq::eq(&restored, &before));
+
+    let connected = frame.borrowed.connected.as_mut().unwrap();
+    let mut bad_camera = connected.inputs.clone();
+    bad_camera.camera.size = [0, 0];
+    connected.inputs = &bad_camera;
+    assert!(matches!(
+        restored.advance(AdvanceInput::Systems(frame)),
+        Err(game::production::ProductionFault::Connected(
+            production::Fault::Camera
+        )),
+    ));
+    assert_eq!(restored.save().unwrap(), before.save().unwrap());
 
     for cut in window.cuts {
         inputs.advance(&mut direct, cut).unwrap();

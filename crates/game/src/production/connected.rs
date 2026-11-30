@@ -65,12 +65,13 @@ pub(super) fn validate(world: &World, content: &Content) -> Result<(), Fault> {
 
 pub(super) fn frame(
     state: &mut World,
+    selection: Selection,
     content: &Content,
     rules: &Rules,
     frame: FrameInput<'_>,
 ) -> Result<Bus, Fault> {
     let FrameInput { inputs: input, map } = frame;
-    if state.hud.is_some() != map.is_some() {
+    if selection[System::Hud] != map.is_some() {
         return Err(Fault::HudMap);
     }
     if input.activity != inputs::Activity::Inactive
@@ -83,7 +84,6 @@ pub(super) fn frame(
     let playing = state.playing.ok_or(Fault::Figure)?;
     let movement = state.movement.as_mut().ok_or(Fault::Movement)?;
     let appearance = state.appearance.as_mut().ok_or(Fault::Figure)?;
-    let camera = state.camera.as_mut().ok_or(Fault::Camera)?;
     let previous = *movement;
     running(playing, appearance_content)?;
     if playing.pose != previous.pose {
@@ -136,15 +136,17 @@ pub(super) fn frame(
     )
     .map_err(|_| Fault::Figure)?;
 
-    super::camera_semantic::follow(
-        camera,
-        &previous,
-        movement,
-        &outcome,
-        &input.camera,
-        input.camera_frame,
-        &rules.camera,
-    )?;
+    if selection[System::Camera] {
+        super::camera_semantic::follow(
+            state.camera.as_mut().ok_or(Fault::Camera)?,
+            &previous,
+            movement,
+            &outcome,
+            &input.camera,
+            input.camera_frame,
+            &rules.camera,
+        )?;
+    }
 
     state.playing = Some(selected);
     Ok(Bus {
