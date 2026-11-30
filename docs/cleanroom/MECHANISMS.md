@@ -175,7 +175,6 @@ mechanism and removes the copy.
 | `types::passage_fade` | world-doors | boss-ceres-ridley | |
 | `types::pitch` | audio-transport | none yet | |
 | `types::playback` | screens-playback | samus-intro-turns | |
-| `types::power_on` | screens-boot | screens-file-select, screens-options, screens-title | its light repeats `types::brightness` |
 | `types::save_files` | save-files | samus-intro-entry, world-intro-rooms | |
 | `types::shaft_entry` | world-shaft-entry | the engine | |
 | `types::title` (root) | screens-title | screens-file-select | its dim delay repeats the light's pace |
