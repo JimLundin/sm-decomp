@@ -1,6 +1,6 @@
 # File select: the three files, the cursor and the choice
 
-Mechanisms: types::button
+Mechanisms: types::button, types::light
 
 What the player sees from the dark frame that ends the title until the options menu begins:
 black while file select loads, the menu (three files, copy, clear and exit) fading in, the
@@ -62,7 +62,7 @@ that matters).
 | screen | `ScreenLight` (the [screen-light spec](screen-light.md)'s type); `Lit(0)` to `Lit(14)` while `Brightening`, `Lit(1)` to `Lit(15)` while `Confirming` and `Leaving`, `Lit(15)` while `Choosing` | `MenuLoads`, `MenuBrightens`, `MenuDims`, output |
 | cursor | `MenuItem`: `SlotA`, `SlotB`, `SlotC`, `Copy`, `Clear`, `Exit`; from the load's fourth finished frame | `CursorMoves`, `ItemPressed`, output |
 | copy and clear offered | `bool`: some slot holds a file; from the load's fourth finished frame | `CursorMoves` |
-| fade wait | `FadeWait`, finished frames before the next level, 0 to the menu pace less one; from the load's fourth finished frame | `MenuBrightens`, `MenuDims` |
+| fade wait | `FadeCount`, finished frames before the next level, 0 to 32,768; ordinarily 0 to the menu pace less one from the load's fourth finished frame | `MenuBrightens`, `MenuDims` |
 | file chosen | `Slot`: `First`, `Second` or `Third`, the top three items, only while `Confirming`; `ItemPressed` reports it to save memory's owner, which holds it from then on | output |
 | turn left | `TurnLeft`, frames of work left of the chosen helmet's turn, 1 to the helmet turn, only while `Confirming` | `HelmetTurns` |
 | sounds asked for | `MenuSound` list, oldest first, for the frame end (the first finished frame's before the second's): `MenuOpens`, `CursorMoved`, `ChoiceMade` | output |
@@ -115,7 +115,8 @@ title's screen (`Blank(0)`) and `Loading` at step 0.
 - `Loading` at step `s`, a finished frame, `s + 1` below 5 → step `s + 1`; at step 1 the screen
   `Blank(0)` and the frame goes on [R-load-first]; at step 2 asks for `MenuOpens`
   [R-load-second]; at step 3 nothing more [R-load-third]; at step 4 `Lit(0)` with the fade wait
-  at the menu pace less one, and the frame goes on [R-load-unblanks, A-pace-3-unblanks].
+  at the `menu_brightens` row's restart, the menu pace less one, and the frame goes on
+  [R-load-unblanks, A-pace-3-unblanks].
 - `Loading` at step 4, a finished frame → `Brightening` [R-load-last].
 - `Loading`, a frame end with no frame finished → no change [R-load-busy].
 - `Loading`, a frame end that finished two → two steps in turn, by the arms above: from step 1,
@@ -147,6 +148,10 @@ title's screen (`Blank(0)`) and `Loading` at step 0.
 - summary: the menu brightens one level every menu pace of finished frames, up to full.
 - params: menu pace `p`, finished frames per level, 1 to 256 (`menu_pace`, reference 2)
 - switch: parameter
+- Each finished frame of `Brightening` runs the [screen-light spec](screen-light.md)'s
+  `menu_brightens` row. The row brightens one level at a count of 0, restarts at `p - 1` and
+  keeps that restart at full. Counts above `p - 1` can be restored and count down one per
+  finished frame.
 - `Brightening` with a fade wait `w` above 0, a finished frame → `w - 1` [R-brighten-waits].
 - `Brightening` with the fade wait at 0, a finished frame → one level up, the fade wait back to
   `p - 1`; at 15 → `Choosing` [R-brighten-step, R-brighten-full, A-pace-1-brightens].
@@ -228,10 +233,14 @@ title's screen (`Blank(0)`) and `Loading` at step 0.
   options menu begins.
 - params: the menu pace `p` of `MenuBrightens`
 - switch: parameter
+- Each finished frame of `Leaving` runs the [screen-light spec](screen-light.md)'s
+  `menu_dims` row. The row darkens one level at a count of 0, restarts at `p - 1` and keeps
+  that restart at black. Counts above `p - 1` count down as in `MenuBrightens`.
 - `Leaving` with a fade wait `w` above 0, a finished frame → `w - 1` [R-leave-waits].
 - `Leaving` with the fade wait at 0, a finished frame, level `l` above 1 → `Lit(l - 1)`, the
   fade wait back to `p - 1` [R-leave-step, A-pace-3-waits].
-- The same at level 1 → `Blank(0)`, `OptionsBegin` [R-leave-dark, A-pace-3-dims].
+- The same at level 1 → `Blank(0)`, the fade wait back to `p - 1`, and `OptionsBegin`
+  [R-leave-dark, A-pace-3-dims].
 - `Leaving`, a frame end with no frame finished → no change [C-leaving-busy].
 - `Leaving`, a frame end that finished two → the two in turn: a level down then a wait
   [C-two-dims]; dark on the second → `OptionsBegin` [C-two-dark-second]. Dark on the first →
