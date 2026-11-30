@@ -119,6 +119,7 @@ fn encoding_is_byte_exact() {
     assert_eq!(to_bytes(&samus), [0xfe, 0xff, 2, 0x23, 0x01, 4]);
     assert_eq!(to_bytes(&vec![Some(true), None]), [2, 0, 0, 0, 1, 1, 0]);
     assert_eq!(to_bytes(&Marker), [0u8; 0]);
+    assert_eq!(to_bytes(&std::marker::PhantomData::<u16>), [0u8; 0]);
 }
 
 #[test]

@@ -6,11 +6,11 @@ the domain a gap belongs to.
 
 ## The scene in the engine
 
-`game::production::played::explosion` runs the model. The departure holds its State as
-`Model<ScenePin>`, beside the display's palette and the colour effects' State as
-`Model<ColoursPin>`, and steps a copy of both each cut, committing them with the cut's outputs only
-once every consumer accepts. Each cut gives the scene T1's completion and U1's music reply as a
-`MusicBusy` value. The scene's `StopColourEffects` and `StartColourEffect` go to
+`game::production::played::explosion` runs the model. The departure holds the scene's State beside
+the display's palette and the colour effects' State, and steps a copy of both each cut, committing
+them with the cut's outputs only once every consumer accepts. Each cut gives the scene T1's
+completion and U1's music reply as a `MusicBusy` value. The scene's `StopColourEffects` and
+`StartColourEffect` go to
 `world_palette_effects::play_cut` in the order the scene asks, the start carrying the
 `ColourEffectRef` the scene's content names, then one advance for each frame the cut finished. The
 engine publishes the picture the step reports. On a cut whose picture is its draws, they go to the
