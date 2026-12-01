@@ -2,10 +2,11 @@ import sys
 import tempfile
 from pathlib import Path
 
-from ordered import FrozenOrderedDict
+from checks.core.cargo import closure
+from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+lazy from checks.core.cargo import CargoMetadata
 
 from sm_tools.ci.core.volume import (
-    BINARY,
     USAGE,
     WORKTREE,
     counted,
@@ -14,6 +15,7 @@ from sm_tools.ci.core.volume import (
     report,
 )
 from sm_tools.repository.shell.inventory import (
+    graph,
     inventory,
     output,
     pinned_scc,
@@ -22,15 +24,25 @@ from sm_tools.repository.shell.inventory import (
 from sm_tools.shell.process import git
 
 type Counts = FrozenOrderedDict[str, int]
+EDGES = FrozenOrderedSet(("normal", "build"))
+
+
+def binary(metadata: CargoMetadata) -> FrozenList[str]:
+    return crates(
+        FrozenList(
+            package.path
+            for package in closure(metadata, FrozenOrderedSet(("app",)), EDGES)
+        )
+    )
 
 
 def counts(checkout: Path, scc: str, revision: str | None = None) -> Counts:
     root = checkout.resolve()
-    binary = crates(output(BINARY, root), str(root))
-    if refused := no_app(binary, str(root)):
+    found = binary(graph(root))
+    if refused := no_app(found, str(root)):
         raise SystemExit(refused)
     repository = inventory(root, scc, worktree_paths(root), revision)
-    return counted(repository["files"], binary)
+    return counted(repository["files"], found)
 
 
 def at(revision: str, root: Path, scc: str) -> Counts:

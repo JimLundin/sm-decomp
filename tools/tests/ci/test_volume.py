@@ -1,22 +1,56 @@
+import json
 lazy from pathlib import Path
 
 import pytest
-from checks.core.cargo import Package
+from checks.core.cargo import Package, read_metadata
 from ordered import FrozenOrderedDict
+lazy from checks.core.cargo import CargoMetadata
 
-from sm_tools.ci.core.volume import change, counted, crates, no_app, report
-from sm_tools.ci.shell.volume import counts
+from sm_tools.ci.core.volume import change, counted, no_app, report
+from sm_tools.ci.shell.volume import binary, counts
 from sm_tools.repository.files import pinned, tagged, wrong_scc
 from sm_tools.repository.shell.inventory import worktree_paths
 from sm_tools.shell.process import run
 lazy from sm_tools.repository.files import Counts
 
-TREE = """app v0.1.0 (/repo/crates/app)
-game v0.1.0 (/repo/crates/game)
-types v0.1.0 (/repo/crates/clean/types)
-game v0.1.0 (/repo/crates/game) (*)
-serde v1.0.229
-"""
+
+def graph(root: str) -> CargoMetadata:
+    members = {
+        "app": ("crates/app", (("game", None), ("vectors", "dev"))),
+        "game": ("crates/game", (("types", None), ("serde", None))),
+        "types": ("crates/clean/types", ()),
+        "vectors": ("crates/vectors", (("game", None),)),
+    }
+    packages = [
+        {
+            "name": name,
+            "id": name,
+            "version": "0.1.0",
+            "manifest_path": f"/repo/{path}/Cargo.toml",
+        }
+        for name, (path, _) in members.items()
+    ]
+    nodes = [
+        {
+            "id": name,
+            "deps": [
+                {"pkg": other, "dep_kinds": [{"kind": kind}]}
+                for other, kind in edges
+            ],
+        }
+        for name, (_, edges) in members.items()
+    ]
+    serde = {"name": "serde", "id": "serde", "version": "1.0.229"}
+    return read_metadata(
+        json.dumps({
+            "workspace_root": root,
+            "workspace_members": list(members),
+            "packages": [*packages, {**serde, "source": "registry"}],
+            "resolve": {"nodes": [*nodes, {"id": "serde"}]},
+        })
+    )
+
+
 FILES = (
     ("crates/game/src/lib.rs", 10),
     ("crates/game/src/production.rs", 25),
@@ -28,8 +62,8 @@ FILES = (
 )
 
 
-def test_the_crates_are_the_workspace_paths_cargo_tree_lists_once() -> None:
-    assert crates(TREE, "/repo") == (
+def test_the_crates_are_the_app_s_normal_and_build_workspace_closure() -> None:
+    assert binary(graph("/repo")) == (
         "crates/app",
         "crates/clean/types",
         "crates/game",
@@ -153,7 +187,7 @@ def test_worktree_paths_include_new_files_and_skip_deleted_and_redirected_files(
 def test_a_set_without_the_app_refuses() -> None:
     assert no_app(("crates/app", "crates/game"), "/repo") is None
     assert no_app((), "/repo") is not None
-    assert no_app(crates(TREE, "/elsewhere"), "/elsewhere") is not None
+    assert no_app(binary(graph("/elsewhere")), "/elsewhere") is not None
 
 
 def test_only_the_pinned_scc_runs() -> None:
