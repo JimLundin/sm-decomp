@@ -15,8 +15,8 @@ fn fail(message: impl core::fmt::Display) -> ! {
     std::process::exit(2)
 }
 
-fn room_seeds(path: &Path) -> Vec<RoomSeed> {
-    RoomSeeds::read(path)
+fn room_seeds(path: &Path, directory: &Path) -> Vec<RoomSeed> {
+    RoomSeeds::read_for(path, directory)
         .unwrap_or_else(|error| fail(error))
         .seed
 }
@@ -123,10 +123,10 @@ fn movie(arguments: &[String]) -> Result<(), requests::RequestError> {
         std::fs::read(&rom).unwrap_or_else(|error| fail(format!("{}: {error}", rom.display())));
     let pads = crate::inputs::read(&inputs).unwrap_or_else(|error| fail(error));
     let frames = frames.unwrap_or(pads.len());
-    let seeds = seeds.map(|(table, directory)| (room_seeds(&table), directory));
+    let seeds = seeds.map(|(table, directory)| (room_seeds(&table, &directory), directory));
     let native: Vec<_> = native
         .into_iter()
-        .map(|(table, directory)| (room_seeds(&table), directory))
+        .map(|(table, directory)| (room_seeds(&table, &directory), directory))
         .collect();
     let lag_log = lag_log.map(|path| read_lag_log(&path));
     let mut lag_mismatches = 0;
