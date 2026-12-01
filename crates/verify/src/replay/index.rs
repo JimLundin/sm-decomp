@@ -414,8 +414,6 @@ pub struct Index {
     pub engine_api: String,
     pub observation_schema: String,
     pub lock: PathBuf,
-    #[serde(rename = "borrowed")]
-    operations: Operations,
     #[serde(rename = "case")]
     pub cases: Vec<Case>,
 }
@@ -501,7 +499,6 @@ impl TryFrom<IndexDocument> for Index {
             engine_api: doc.engine_api,
             observation_schema: doc.observation_schema,
             lock: doc.lock,
-            operations: doc.operations,
             cases,
         })
     }
