@@ -1,0 +1,51 @@
+lazy from collections.abc import Mapping, Sequence
+lazy from pathlib import Path
+
+from ordered import FrozenList, FrozenOrderedDict
+
+from sm_tools.ci.core.replay_data import PINS, ROM_LINK
+from sm_tools.ci.shell.replay_data import current
+from sm_tools.shell.engine_runner import Job, Selection, run_selection
+from sm_tools.shell.process import git_out
+lazy from sm_tools.core.engine_runner import Receipt
+
+
+def installed_inputs(
+    root: Path, environment: Mapping[str, str]
+) -> FrozenOrderedDict[str, str]:
+    cache = environment.get("SM_CACHE")
+    if not cache:
+        return FrozenOrderedDict()
+    install = (root / cache).resolve().parent
+    if current(install) is not None:
+        return FrozenOrderedDict()
+    inputs: dict[str, str] = {}
+    rom = environment.get("SM_ROM")
+    native = environment.get("SM_AUDIO_NATIVE")
+    if rom and (root / rom).resolve() == (install / ROM_LINK).resolve():
+        inputs["rom_sha256"] = PINS.rom
+    if native and (root / native).resolve() == install / "native":
+        inputs["asset_sha256"] = PINS.asset
+    return FrozenOrderedDict(inputs)
+
+
+def execute(
+    name: str,
+    jobs: Sequence[Job],
+    *,
+    root: Path,
+    environment: Mapping[str, str],
+    inputs: Mapping[str, str] | None = None,
+) -> Receipt:
+    receipt = environment.get("SM_RUN_RECEIPT")
+    output = root / (receipt or f"target/engine-runs/{name}.toml")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    selection = Selection(
+        git_out("rev-parse", "HEAD", cwd=root).strip(),
+        name,
+        installed_inputs(root, environment)
+        if inputs is None
+        else FrozenOrderedDict(inputs),
+        FrozenList(jobs),
+    )
+    return run_selection(selection, output, print, environment=environment)
