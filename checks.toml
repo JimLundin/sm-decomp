@@ -164,7 +164,7 @@ packages = ["tools", "verify"]
 paths = [
     "tools/src/sm_tools/ci/*/replay.py",
     "tools/src/sm_tools/ci/*/check_replay_transition.py",
-    "tools/src/sm_tools/ci/*/required_witnesses.py",
+    "tools/src/sm_tools/ci/*/witnesses.py",
     "tools/src/sm_tools/core/**",
     "tools/src/sm_tools/repository/data.py",
     "tools/src/sm_tools/shell/repository_data.py",

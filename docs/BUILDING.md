@@ -88,7 +88,7 @@ receipt an unsharded check writes.
 Locally, `uv run --locked --project tools replay-data run replay case ID` builds the verifier
 from the checkout and checks the case. Set `SM_REPLAY_BIN` to use a prebuilt
 `replay` binary. The command `uv run --locked --project tools replay-data run
-required-witnesses TEST` runs one library test. `replay-data run` gives the command the
+run witnesses TEST` runs one library test. `replay-data run` gives the command the
 [witness environment](#setting-up-on-linux).
 
 ## Run the replay faults

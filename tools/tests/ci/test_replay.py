@@ -30,7 +30,7 @@ def after(flag):
     return args[args.index(flag) + 1]
 
 
-if role == "required-witnesses":
+if role == "run":
     print("witness log")
     sys.exit(status("WITNESS_STATUS"))
 if args[0] == "list":
@@ -80,7 +80,7 @@ def inputs(root: Path) -> FrozenList[str]:
 def fakes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, transition_status: int = 0
 ) -> Path:
-    for role in ("replay", "required-witnesses"):
+    for role in ("replay", "run"):
         fake = tmp_path / role
         _ = fake.write_text(FAKE)
         fake.chmod(0o755)

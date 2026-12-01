@@ -1,14 +1,16 @@
 import sys
 lazy from collections.abc import Sequence
 
-lazy from sm_tools.ci.shell import content
+lazy from sm_tools.ci.shell import content, witnesses
 lazy from sm_tools.cleanroom.shell import adjusted_vectors_run
 
-USAGE = """usage: run vectors [DOMAIN ...] | content"""
+USAGE = """usage: run witnesses [TEST] | vectors [DOMAIN ...] | content"""
 
 
 def dispatch(arguments: Sequence[str]) -> int:
     match arguments:
+        case ["witnesses", *args]:
+            command = witnesses.run
         case ["vectors", *args]:
             command = adjusted_vectors_run.run_vectors
         case ["content", *args]:

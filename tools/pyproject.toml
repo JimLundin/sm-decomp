@@ -29,7 +29,6 @@ replay = "sm_tools.ci.shell.replay:main"
 replay-data = "sm_tools.ci.shell.replay_data:main"
 run = "sm_tools.shell.run:main"
 rust-comments = "sm_tools.ci.shell.rust_comments:main"
-required-witnesses = "sm_tools.ci.shell.required_witnesses:main"
 volume = "sm_tools.ci.shell.volume:main"
 worktree = "sm_tools.lane.shell.worktree:main"
 

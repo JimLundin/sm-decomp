@@ -69,24 +69,14 @@ rule = "subprocess-without-shell-equals-true"
 reason = "runs openssl and curl with argument lists the core builds, and the command `run` names, never through a shell"
 
 [[exception]]
-path = "src/sm_tools/ci/shell/required_witnesses.py"
+path = "src/sm_tools/ci/shell/witnesses.py"
 rule = "banned-api"
 reason = "the witnesses' shell runs cargo and the verify test binary and writes failures to stderr"
 
 [[exception]]
-path = "src/sm_tools/ci/shell/required_witnesses.py"
+path = "src/sm_tools/ci/shell/witnesses.py"
 rule = "print"
 reason = "the witnesses' shell prints each test's verdict and the count passed, never the test's own output"
-
-[[exception]]
-path = "src/sm_tools/ci/shell/required_witnesses.py"
-rule = "suspicious-subprocess-import"
-reason = "runs cargo by name and the test binary cargo reports, with argument lists the core builds"
-
-[[exception]]
-path = "src/sm_tools/ci/shell/required_witnesses.py"
-rule = "subprocess-without-shell-equals-true"
-reason = "runs cargo by name and the test binary cargo reports, with argument lists the core builds"
 
 [[exception]]
 path = "src/sm_tools/shell/process.py"

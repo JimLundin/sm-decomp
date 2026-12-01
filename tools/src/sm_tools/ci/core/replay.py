@@ -20,7 +20,7 @@ SHARDS = 3
 BUILT_REPLAY = "target/verify/replay"
 DEFAULT_ROM = "rom/sm.smc"
 REQUIRED = FrozenList(("SM_CACHE", "SM_ROM", "SM_AUDIO_NATIVE"))
-WITNESSES = FrozenList(("required-witnesses",))
+WITNESSES = FrozenList(("run", "witnesses"))
 HEAD = FrozenList(("git", "rev-parse", "HEAD"))
 
 
