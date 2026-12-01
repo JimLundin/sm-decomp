@@ -19,15 +19,16 @@ from sm_tools.cleanroom.core.box_relay import (
     SCAN_SESSION_FILES,
     Auth,
     allowed_target,
-    auth_of,
     betas,
-    refusal,
 )
 from sm_tools.cleanroom.shell.box_relay import (
+    auth_of,
     command,
     orphaned,
+    refusal,
     relay_for,
     relay_server,
+    scan_files,
 )
 
 PREFIX = FrozenList(("lms", "proxy", "anthropic"))
@@ -101,6 +102,10 @@ def refused(body: object) -> str | None:
 def test_a_body_that_is_not_a_json_object_is_refused() -> None:
     for body in (b"not json", b"", b"[]", b'"text"', b"\xff"):
         assert refusal(body) is not None
+
+
+def test_content_block_kind_must_be_text() -> None:
+    assert refused(user({"type": []})) is not None
 
 
 def test_a_repeated_member_is_refused() -> None:
@@ -587,6 +592,18 @@ def test_an_answer_that_holds_more_than_counts_and_lines_never_reaches_the_box(
     )
     assert reply.startswith(b"HTTP/1.1 500"), reply
     assert b"quux" not in reply
+
+
+def test_scan_rows_have_exactly_a_text_path_and_head() -> None:
+    path = b'path = "crates/clean/a/src/lib.rs"\n'
+    for body in (
+        b"file = false\n",
+        b"[[file]]\n" + path,
+        b"[[file]]\n" + path + b"head = false\n",
+        b"[[file]]\n" + path + b'head = "text"\nextra = true\n',
+        b"extra = true\n[[file]]\n" + path + b'head = "text"\n',
+    ):
+        assert scan_files(body) is None
 
 
 def test_a_request_that_is_not_a_scan_is_refused(scanning: Rig) -> None:
