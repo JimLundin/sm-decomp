@@ -42,9 +42,11 @@ fn indexes_declare_every_played_witness_table() {
 
 #[test]
 fn unrelated_current_recipes_can_omit_the_shared_played_witnesses() {
-    let mut index = Index::parse(INDEX).unwrap();
-    index
-        .cases
-        .retain(|case| case.id.0 == "audio/native-control");
-    assert!(Index::parse(&toml::to_string(&index).unwrap()).is_ok());
+    let mut document: toml::Table = toml::from_str(INDEX).unwrap();
+    document["case"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|case| case["id"].as_str() == Some("audio/native-control"));
+    document.remove("played_witnesses").unwrap();
+    assert!(Index::parse(&toml::to_string(&document).unwrap()).is_ok());
 }
