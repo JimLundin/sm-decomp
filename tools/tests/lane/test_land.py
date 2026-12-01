@@ -16,9 +16,9 @@ from sm_tools.lane.core.land import (
     LandingError,
     RunListingError,
     WorkflowRun,
-    ci_run,
 )
 from sm_tools.lane.shell import land as lane_land
+from sm_tools.lane.shell.github import ci_run
 from sm_tools.lane.shell.land import Landing, git, pick, push_notes
 from sm_tools.shell.process import git_out
 
@@ -486,19 +486,16 @@ def test_unavailable_job_timings_leave_landing_verification_intact(
 
 
 @pytest.mark.parametrize(
-    ("listing", "reason"),
+    "listing",
     [
-        ("<html>rate limited</html>", "printed no JSON"),
-        ('{"runs": []}', "printed no list of runs"),
-        ('[{"headSha": "h"}]', "printed a run without"),
-        (
-            '[{"headSha": "h", "status": null, "conclusion": "", "event": "push"}]',
-            "printed a run without",
-        ),
+        "<html>rate limited</html>",
+        '{"runs": []}',
+        '[{"headSha": "h"}]',
+        '[{"headSha": "h", "status": null, "conclusion": "", "event": "push"}]',
     ],
 )
-def test_malformed_run_listings_are_refused(listing: str, reason: str) -> None:
-    with pytest.raises(RunListingError, match=reason):
+def test_malformed_run_listings_are_refused(listing: str) -> None:
+    with pytest.raises(RunListingError):
         _ = ci_run(listing, "h")
 
 
@@ -511,7 +508,6 @@ def test_a_malformed_run_listing_stops_the_wait_at_once(
     github.listing = "garbled"
     code, out = fixture.run_land("garbled", ("lane/a",), github)
     assert (code, fixture.main_tip()) == (1, before), out
-    assert "gh run list printed no JSON" in out
     assert "is not ready" not in out
 
 

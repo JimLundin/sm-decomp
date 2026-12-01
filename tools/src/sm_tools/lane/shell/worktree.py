@@ -10,14 +10,10 @@ import time
 from pathlib import Path
 lazy from collections.abc import Generator, Sequence
 
+from msgspec import DecodeError
 from ordered import FrozenList, FrozenOrderedSet
 
 from sm_tools.ci.shell.mtimes import date_since
-from sm_tools.lane.core.dependencies import (
-    DependencyError,
-    blocked,
-    open_dependencies,
-)
 from sm_tools.lane.core.land import RUST_CHECKS, LandingError
 from sm_tools.lane.core.worktree import (
     ADD_LOCK,
@@ -58,6 +54,7 @@ from sm_tools.lane.core.worktree import (
     status_row,
     usage_row,
 )
+from sm_tools.lane.shell.github import blockers
 from sm_tools.lane.shell.scratch import scratch
 from sm_tools.shell.process import git, git_out
 
@@ -644,10 +641,8 @@ def blockers_for(repo: Path, issues: Sequence[int]) -> FrozenList[str]:
             payload = gh(
                 repo, "api", "--paginate", "--slurp", f"{endpoint}?per_page=100"
             )
-            lines.extend(
-                blocked(number, issue) for issue in open_dependencies(payload)
-            )
-        except (ClaimError, DependencyError) as error:
+            lines.extend(blockers(number, payload))
+        except (ClaimError, DecodeError) as error:
             message = (
                 f"could not check blocked-by issues for #{number}: {error}"
             )
