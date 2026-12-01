@@ -23,7 +23,7 @@ button, select, summary { cursor: pointer; }
 :focus-visible { outline: 3px solid #aa631c; outline-offset: 3px; }
 .digits, td, dd, .axis, .metric { font-variant-numeric: tabular-nums; }
 .brand, .eyebrow, .axis, .sample, code, .value { font-family: 'IBM Plex Mono',ui-monospace,monospace; }
-header, nav, .topline, .heading, .choice, .legend, .engine-numbers, .crumbs, .field-list dt { display: flex; align-items: center; flex-wrap: wrap; }
+header, nav, .topline, .choice, .legend, .field-list dt { display: flex; align-items: center; flex-wrap: wrap; }
 header { justify-content: space-between; gap: .7rem 1.5rem; padding: 1.05rem 0; border-bottom: 1px solid var(--line); }
 .brand { font-weight: 650; letter-spacing: -.05em; text-decoration: none; }
 nav { gap: 1.25rem; }
@@ -37,7 +37,7 @@ main { margin-top: clamp(1.65rem,4vw,3.5rem); }
 .hero { border-top: 2px solid var(--ink); padding-top: 1.2rem; }
 .intro { margin: .65rem 0 1.35rem; color: var(--muted); }
 .choice { gap: .45rem; }
-.choice button, .crumbs button { border: 1px solid var(--line); border-radius: .3rem; background: transparent; padding: .4rem .7rem; }
+.choice button { border: 1px solid var(--line); border-radius: .3rem; background: transparent; padding: .4rem .7rem; }
 .choice button[aria-pressed="true"] { background: var(--forest); border-color: var(--forest); color: white; }
 .hero-data { margin-top: 1.3rem; display: grid; grid-template-columns: minmax(0,1.7fr) minmax(13rem,1fr); background: var(--forest); color: #f3f7ed; }
 .frontier, .stop { padding: clamp(1.1rem,3vw,2rem); }
@@ -49,7 +49,6 @@ main { margin-top: clamp(1.65rem,4vw,3.5rem); }
 .frontier .meter { height: .5rem; background: #48705e; margin: .6rem 0 .45rem; }
 .frontier .meter span { display: block; height: 100%; background: var(--mint); }
 .panel { border-top: 1px solid var(--line); padding-top: 1.2rem; margin-top: clamp(2.1rem,5vw,3.7rem); scroll-margin-top: 1rem; min-width: 0; }
-.heading { justify-content: space-between; align-items: start; gap: .6rem 1rem; }
 .question { color: var(--muted); margin: .4rem 0 1rem; }
 .legend { gap: .5rem 1.25rem; color: var(--muted); font-size: .8rem; }
 .legend span { display: inline-flex; align-items: center; gap: .4rem; }
@@ -73,7 +72,6 @@ main { margin-top: clamp(1.65rem,4vw,3.5rem); }
 .span.stopped::after { position: absolute; content: ''; right: -.1rem; top: -.18rem; bottom: -.18rem; width: 3px; background: var(--gold); }
 .run-row[aria-pressed="true"] .span { outline: 2px solid var(--ink); outline-offset: 2px; }
 .detail { border-left: 3px solid var(--green); background: var(--wash); padding: .6rem .9rem; margin: .75rem 0 0; min-height: 2.7rem; font-size: .9rem; }
-.split { display: grid; grid-template-columns: 1.25fr 1fr; gap: clamp(1.5rem,4vw,3.5rem); }
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; }
 th, td { padding: .6rem .3rem; text-align: right; border-bottom: 1px solid var(--line); }
@@ -82,35 +80,43 @@ th:first-child, td:first-child { text-align: left; }
 td { font-size: .86rem; }
 th[scope="row"] { font-size: .88rem; color: var(--ink); }
 td a { white-space: nowrap; }
-.engine-numbers { align-items: start; gap: .8rem 2rem; margin: .3rem 0 .7rem; }
-.engine-numbers dt { font-size: .78rem; color: var(--muted); }
-.engine-numbers dd { font: 550 1.45rem/1.35 Inter,system-ui,sans-serif; margin: 0; }
 select { min-height: 2.4rem; background: white; border: 1px solid var(--line); border-radius: .25rem; padding: .3rem .5rem; }
-.crumbs { gap: .25rem; min-height: 2.6rem; }
-.crumbs button { padding: .2rem .4rem; }
-#map-list, #languages-list { list-style: none; margin: 0; padding: 0; }
-.file-row { display: flex; justify-content: space-between; gap: .6rem; align-items: baseline; border-bottom: 1px solid var(--line); padding: .48rem 0; }
-.file-row button { background: none; border: 0; border-bottom: 1px solid currentColor; padding: 0; font: inherit; color: var(--forest); }
-.file-row small { font-size: .78rem; color: var(--muted); }
-.value { font-size: .8rem; text-align: right; white-space: nowrap; }
 .field-list { padding: .6rem 0; }
 .field-list dt { font-weight: 600; }
 .field-list dd { margin: .1rem 0 .75rem; color: var(--muted); font-size: .86rem; overflow-wrap: anywhere; }
 summary { font-weight: 600; }
 footer { padding-top: 1.5rem; color: var(--muted); font-size: .78rem; }
-@media(max-width: 52rem) { .split { grid-template-columns: minmax(0,1fr); gap: 0; } }
 @media(max-width: 35rem) {
   nav { gap: .65rem; } .hero-data { grid-template-columns: minmax(0,1fr); }
   .stop { border-left: 0; border-top: 1px solid #56816e; } .chart-row { grid-template-columns: 5.5rem minmax(0,1fr); }
   .frontier, .stop { padding: 1rem; } td, th { padding-left: .14rem; padding-right: .14rem; }
 }
+#trends {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(12rem,100%),1fr)); gap:1px; background:var(--line); border:1px solid var(--line)}
+.trend {background:#fafbf6; padding:1rem; display:grid; gap:.35rem}
+.trend strong {font:500 1.8rem/1.1 Georgia,serif}
+.trend canvas {width:100%; height:3.2rem; display:block}
+details {margin-top:.9rem}
+.filters {display:flex; flex-wrap:wrap; gap:.75rem 1.2rem}
+.filters label {display:grid; gap:.15rem; font-size:.85rem}
+#graph {position:relative; height:clamp(19rem,38vw,26rem); margin:.8rem 0; background-color:#edf2e9; background-image:radial-gradient(#c4cfc2 1px,transparent 1px); background-size:14px 14px; border:1px solid var(--line)}
+#graph canvas,#nodes {position:absolute; inset:0; width:100%; height:100%}
+.node {position:absolute; transform:translate(-50%,-50%); background:transparent; border:0; padding:0; display:grid; place-items:center}
+.node i {display:block; border-radius:50%; border:1px solid #25463c}
+.node b {position:absolute; top:100%; font:600 .8rem/1.4 ui-monospace,monospace; background:#edf2e9; padding:0 .2rem; white-space:nowrap}
+#graph-key i {border-radius:50%; width:.85rem; height:.85rem}
+#tokens {display:grid; gap:.85rem; margin-top:.8rem}
+.language {padding:.85rem 1rem; background:#fafbf6; border:1px solid var(--line)}
+.bar {display:flex; height:.7rem; margin:.6rem 0}
+.token-list {display:flex; flex-wrap:wrap; gap:.3rem 1rem; font-size:.85rem}
+.token-list span {display:inline-flex; align-items:center; gap:.35rem}
+.token-list i {width:.65rem; height:.65rem}
 </style>
 </head>
 <body>
   <header>
     <a class="brand" href="#frontier">sm-decomp</a>
     <nav aria-label="Dashboard">
-      <a href="#timeline">Timeline</a><a href="#engine">Engine</a><a href="#code-map">Code map</a><a href="#fields">Report fields</a>
+      <a href="#timeline">Timeline</a><a href="#history">History</a><a href="#code-map">Dependencies</a><a href="#languages">Tokens</a><a href="#fields">Report fields</a>
     </nav>
   </header>
   <main>
@@ -138,6 +144,13 @@ footer { padding-top: 1.5rem; color: var(--muted); font-size: .78rem; }
         </div>
       </div>
     </section>
+    <section class="panel" id="history">
+      <h2>Main history</h2><p class="question">How have replay coverage, source volume, game decisions and release size changed?</p>
+      <div id="trends"></div>
+      <details><summary>Measurements by commit</summary>
+        <div class="table-wrap"><table><thead><tr><th>Revision</th><th>Frames</th><th>Engine lines</th><th>Game decisions</th><th>Release bytes</th></tr></thead><tbody id="measurements"></tbody></table></div>
+      </details>
+    </section>
     <section class="panel" id="timeline" aria-labelledby="timeline-title">
       <h2 id="timeline-title">Movie timeline</h2><p class="question">Which frames did each run reach, and where did it stop?</p>
       <div class="legend">
@@ -159,8 +172,7 @@ footer { padding-top: 1.5rem; color: var(--muted); font-size: .78rem; }
         <figcaption class="detail" id="run-detail" aria-live="polite"></figcaption>
       </figure>
     </section>
-    <div class="split">
-      <section class="panel" id="stretches">
+    <section class="panel" id="stretches">
         <h2>Movie stretches</h2><p class="question">How much of each stretch has a run covered from power-on or from any start?</p>
         <div class="table-wrap">
           <table>
@@ -174,52 +186,25 @@ footer { padding-top: 1.5rem; color: var(--muted); font-size: .78rem; }
           </table>
         </div>
       </section>
-      <section class="panel" id="engine">
-        <h2>Engine volume and size</h2><p class="question">How much source does the app include, and how much linked code belongs to each crate?</p>
-        <dl class="engine-numbers">
-          <div>
-            <dt>Clean source lines</dt><dd id="clean-lines"></dd>
-          </div>
-          <div>
-            <dt>App closure lines</dt><dd id="app-lines"></dd>
-          </div>
-        </dl>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Crate</th><th scope="col">Source lines</th><th scope="col">Code bytes</th>
-              </tr>
-            </thead>
-            <tbody id="crate-rows">
-            </tbody>
-          </table>
-        </div>
-      </section>
-    </div>
-    <div class="split">
-      <section class="panel" id="code-map">
-        <div class="heading">
-          <h2>Code map</h2>
-          <div class="role-filter">
-            <label for="role">Role</label>
-            <select id="role">
-              <option value="all">All roles</option><option>src</option><option>test</option><option>doc</option><option>data</option><option>tooling</option>
-            </select>
-          </div>
-        </div>
-        <p class="question">Where are the counted files for this role?</p>
-        <nav class="crumbs" id="crumbs" aria-label="Directory">
-        </nav>
-        <ul id="map-list">
-        </ul>
-      </section>
-      <section class="panel" id="languages">
-        <h2>Languages</h2><p class="question">Which languages account for the lines in this directory and role?</p><p id="language-scope" class="sample" aria-live="polite"></p>
-        <ul id="languages-list">
-        </ul>
-      </section>
-    </div>
+    <section id="code-map" class="panel">
+      <h2>Dependency graph</h2>
+      <p class="question">Which crates are large or tightly coupled, and where do findings cluster?</p>
+      <div class="filters">
+        <label>Crate <select id="crate"><option value="">All crates</option></select></label>
+        <label>Role <select id="role"><option value="">All roles</option><option>src</option><option>test</option><option>doc</option></select></label>
+        <label>Node area <select id="size"><option value="lines">Source lines</option><option value="bytes">Linked code bytes</option></select></label>
+        <label>Node colour <select id="signal"><option value="findings">Rule findings</option><option value="clones">Clone families</option></select></label>
+      </div>
+      <div id="graph"><canvas aria-hidden="true"></canvas><div id="nodes"></div></div>
+      <div class="legend" id="graph-key"></div>
+      <p id="graph-detail" class="detail" aria-live="polite"></p>
+      <details><summary>Dependencies and weights</summary><ul id="edges"></ul></details>
+    </section>
+    <section id="languages" class="panel">
+      <h2>Language composition</h2>
+      <p class="question">How many lines belong to each language, and which tokens make up its files?</p>
+      <p class="sample" id="scope"></p><div id="tokens"></div>
+    </section>
     <section class="panel" id="fields">
       <details>
         <summary>Report fields used by each section</summary>
@@ -227,9 +212,9 @@ footer { padding-top: 1.5rem; color: var(--muted); font-size: .78rem; }
           <dt>Replay frontier</dt><dd><code>milestones[].name, end</code> and the continuous power-on run's <code>last, stop.frame, stop.reason, stop.issue</code>.</dd>
 <dt>Movie timeline</dt><dd><code>movieFrames</code>, stretch boundaries, and <code>runs[].name, start, seed, last, stop</code>. A seed is a starting cut. The following frame is the first newly covered frame.</dd>
 <dt>Movie stretches</dt><dd><code>stretches[].name, first, last, issue</code> and the union of run intervals from <code>runs[].start, seed, last</code> within each stretch. Overlapping frames count once.</dd>
-<dt>Engine volume and size</dt><dd><code>crates[]</code> lists packages in the app closure. Join <code>files[].crate</code> to <code>crates[].name</code> and sum <code>files[].code</code> for Rust source by crate and clean status. <code>codeBytes</code> is its binary measurement. This measures attributed linked code.</dd>
-<dt>Code map</dt><dd><code>files[].path, role, language, lines</code>. Directory totals use the selected role.</dd>
-<dt>Languages</dt><dd><code>files[].language, lines</code> grouped over the code map's selected directory and role.</dd>
+<dt>Main history</dt><dd><code>history[].rev, note</code>. Each commit note supplies continuous frames, engine source lines, game decisions and release binary bytes in order. A missing note leaves a gap.</dd>
+<dt>Dependency graph</dt><dd><code>modules[].crate, name, role, lines, bytes, findings, clones</code> and <code>dependencies[]</code> with importer, imported module and reference count. A crate counts each clone family once.</dd>
+<dt>Language composition</dt><dd><code>modules[].crate, role, language, lines, tokens</code>. Counts use each language parser's token classes and the graph's crate and role filters.</dd>
         </dl>
       </details>
     </section>
@@ -258,24 +243,30 @@ const report = {
     {name: 'The escape', first: 11773, last: 13236, issue: 757},
     {name: 'Flight to Zebes', first: 13237, last: 15196, issue: 757}
   ],
-  crates: [
-    {name: 'game', clean: false, codeBytes: 66560}, {name: 'samus_movement', clean: true, codeBytes: 38912},
-    {name: 'types', clean: true, codeBytes: 20480}, {name: 'app', clean: false, codeBytes: 14336}
+  history: [
+    {rev:'0a37c21', note:[8315, 49100, 93, 2099200]},
+    {rev:'190cf32', note:[8538, 49850, 91, 2185216]},
+    {rev:'2bac601', note:[8538, 49425, 76, 2117632]},
+    {rev:'35eb800', note:null},
+    {rev:'4a620cb', note:[9210, 50870, 72, 2209792]},
+    {rev:'59378de', note:[9624, 50504, 63, 2195456]}
   ],
-  files: [
-    {path: 'crates/game/src/production.rs', crate: 'game', role: 'src', language: 'Rust', lines: 460, code: 400},
-    {path: 'crates/game/src/state.rs', crate: 'game', role: 'src', language: 'Rust', lines: 240, code: 204},
-    {path: 'crates/game/src/production/tests.rs', crate: 'game', role: 'test', language: 'Rust', lines: 130},
-    {path: 'crates/clean/samus_movement/src/travel.rs', crate: 'samus_movement', role: 'src', language: 'Rust', lines: 340, code: 302},
-    {path: 'crates/clean/samus_movement/src/lib.rs', crate: 'samus_movement', role: 'src', language: 'Rust', lines: 140, code: 120},
-    {path: 'crates/clean/types/src/lib.rs', crate: 'types', role: 'src', language: 'Rust', lines: 200, code: 180},
-    {path: 'crates/app/src/main.rs', crate: 'app', role: 'src', language: 'Rust', lines: 120, code: 96},
-    {path: 'docs/STATUS.md', role: 'doc', language: 'Markdown', lines: 260},
-    {path: 'docs/BUILDING.md', role: 'doc', language: 'Markdown', lines: 140},
-    {path: 'scenarios/replay/played.toml', role: 'data', language: 'TOML', lines: 180},
-    {path: 'scenarios/replay/stretches.toml', role: 'data', language: 'TOML', lines: 60},
-    {path: 'tools/src/sm_tools/ci/shell/codebase.py', role: 'tooling', language: 'Python', lines: 210},
-    {path: 'tools/tests/ci/test_codebase.py', role: 'test', language: 'Python', lines: 90}
+  modules: [
+    {crate:'app', name:'shell', role:'src', lines:280, bytes:15520, findings:0, clones:[], language:'Rust', tokens:[85,220,1200,360,785]},
+    {crate:'app', name:'display', role:'src', lines:180, bytes:8580, findings:4, clones:['a'], language:'Rust', tokens:[29,210,832,305,640]},
+    {crate:'game', name:'production', role:'src', lines:830, bytes:69120, findings:6, clones:['b','c'], language:'Rust', tokens:[88,770,4652,1198,2840]},
+    {crate:'game', name:'state', role:'src', lines:460, bytes:29320, findings:1, clones:['b'], language:'Rust', tokens:[63,390,2100,510,1120]},
+    {crate:'game', name:'replay_tests', role:'test', lines:195, bytes:0, findings:1, clones:['d'], language:'Rust', tokens:[23,342,1004,260,807]},
+    {crate:'types', name:'geometry', role:'src', lines:310, bytes:10340, findings:0, clones:['a'], language:'Rust', tokens:[132,450,1492,601,890]},
+    {crate:'types', name:'sprite', role:'src', lines:220, bytes:9240, findings:1, clones:[], language:'Rust', tokens:[54,242,1123,385,606]},
+    {crate:'tools', name:'inventory', role:'src', lines:340, bytes:0, findings:2, clones:['c'], language:'Python', tokens:[62,310,1302,419,877]},
+    {crate:'tools', name:'guide', role:'doc', lines:165, bytes:0, findings:0, clones:[], language:'Markdown', tokens:[22,154,32,68]}
+  ],
+  dependencies: [
+    ['app/shell','app/display',6], ['app/shell','game/production',13],
+    ['app/display','types/geometry',4], ['game/production','game/state',19],
+    ['game/production','types/geometry',12], ['game/state','types/sprite',7],
+    ['game/replay_tests','game/production',5], ['types/sprite','types/geometry',4]
   ]
 };
 const root = id => document.getElementById(id);
@@ -326,8 +317,11 @@ for (const milestone of report.milestones) {
   root('milestones').append(button(milestone.name, () => showMilestone(milestone)));
 }
 showMilestone(report.milestones[0]);
+function firstFrame(run) {
+  return run.seed + 1;
+}
 function runDetail(run) {
-  const reached = `Frames ${fmt(run.seed + 1)}–${fmt(run.last)}.`;
+  const reached = `Frames ${fmt(firstFrame(run))}–${fmt(run.last)}.`;
   const end = run.stop ? `Stopped at ${fmt(run.stop.frame)}. ${run.stop.reason}.` : 'Reached the requested end.';
   return `${run.name} · ${reached} ${end}`;
 }
@@ -352,8 +346,9 @@ for (const run of report.runs) {
   row.title = runDetail(run);
   row.setAttribute('aria-label',row.title);
   const bar = element('span', undefined, `span ${run.start === 'seed' ? 'seed' : ''} ${run.stop ? 'stopped' : ''}`);
-  bar.style.left = `${100 * run.seed / report.movieFrames}%`;
-  bar.style.width = `${100 * (run.last - run.seed) / report.movieFrames}%`;
+  const start = firstFrame(run) - 1;
+  bar.style.left = `${100 * start / report.movieFrames}%`;
+  bar.style.width = `${100 * (run.last - start) / report.movieFrames}%`;
   const track = element('span', undefined, 'track');
   track.append(bar);
   row.append(element('span', run.name, 'chart-label'), track);
@@ -361,7 +356,7 @@ for (const run of report.runs) {
 }
 selectRun(powerOn, root('runs').querySelector('button'));
 function coveredFrames(stretch, runs) {
-  const intervals = runs.map(run => [Math.max(stretch.first, run.seed + 1), Math.min(stretch.last, run.last)])
+  const intervals = runs.map(run => [Math.max(stretch.first, firstFrame(run)), Math.min(stretch.last, run.last)])
     .filter(([first,last]) => first <= last).sort((a,b) => a[0] - b[0]);
   let covered = 0;
   let next = stretch.first;
@@ -396,64 +391,215 @@ for (const stretch of report.stretches) {
   label.append(element('small', `${fmt(stretch.first)}–${fmt(stretch.last)}`, 'table-note'));
   tableRow(root('stretch-rows'), label, [...cells, issueLink(stretch.issue)]);
 }
-const volumes = report.crates.map(crate => {
-  const files = report.files.filter(file => file.crate === crate.name && file.role === 'src' && file.language === 'Rust');
-  return {...crate, lines: sum(files.map(file => file.code))};
-});
-root('clean-lines').textContent = fmt(sum(volumes.filter(crate => crate.clean).map(crate => crate.lines)));
-root('app-lines').textContent = fmt(sum(volumes.map(crate => crate.lines)));
-for (const crate of volumes) tableRow(root('crate-rows'), crate.name, [fmt(crate.lines), fmt(crate.codeBytes)]);
-let directory = '';
-function listRow(list, label, count) {
-  const row = element('li', undefined, 'file-row');
-  row.append(label, element('span', `${fmt(count)} lines`, 'value'));
-  list.append(row);
+const metrics = ['Continuous frames', 'Engine source lines', 'Game decisions', 'Release binary bytes'];
+for (const commit of report.history) {
+  tableRow(root('measurements'), commit.rev, metrics.map((_, i) => commit.note ? fmt(commit.note[i]) : 'Unmeasured'));
 }
-function showDirectory(path, focusCrumb = false) {
-  directory = path;
-  const role = root('role').value;
-  const crumbs = root('crumbs');
-  crumbs.replaceChildren();
-  const parts = path.split('/').filter(Boolean);
-  for (const [index, segment] of ['Repository', ...parts].entries()) {
-    const prefix = parts.slice(0, index).join('/');
-    if (index > 0) crumbs.append(' / ');
-    if (index === parts.length) {
-      const current = element('span', segment);
-      current.setAttribute('aria-current','location');
-      current.tabIndex = -1;
-      crumbs.append(current);
-      if (focusCrumb) current.focus();
-    } else {
-      crumbs.append(button(segment, () => showDirectory(prefix, true)));
+function drawing(canvas) {
+  const {width, height} = canvas.getBoundingClientRect();
+  const scale = window.devicePixelRatio || 1;
+  canvas.width = Math.round(width * scale);
+  canvas.height = Math.round(height * scale);
+  const ctx = canvas.getContext('2d');
+  ctx.scale(scale, scale);
+  return {ctx, width, height};
+}
+function drawTrend(canvas, values) {
+  const {ctx, width, height} = drawing(canvas);
+  const measured = values.filter(value => value !== null);
+  const low = Math.min(...measured);
+  const range = Math.max(...measured) - low || 1;
+  let previous;
+  values.forEach((value, i) => {
+    const x = 6 + (width - 12) * i / (values.length - 1);
+    if (value === null) {
+      ctx.fillStyle = '#e3e6dc';
+      ctx.fillRect(x - 4, 1, 8, height - 2);
+      previous = null;
+      return;
     }
-  }
-  const prefix = path ? `${path}/` : '';
-  const files = report.files.filter(file => file.path.startsWith(prefix) && (role === 'all' || file.role === role));
-  const entries = new Map();
-  const languages = new Map();
-  for (const file of files) {
-    const rest = file.path.slice(prefix.length);
-    const [name] = rest.split('/');
-    const entry = entries.get(name) ?? {folder: rest.includes('/'), lines: 0};
-    entry.lines += file.lines;
-    entries.set(name, entry);
-    languages.set(file.language, (languages.get(file.language) ?? 0) + file.lines);
-  }
-  const map = root('map-list');
-  const languageList = root('languages-list');
-  map.replaceChildren();
-  languageList.replaceChildren();
-  root('language-scope').textContent = `${path || 'Repository'} · ${role === 'all' ? 'All roles' : role} · ${fmt(sum([...languages.values()]))} lines`;
-  for (const [name, entry] of [...entries].sort((a,b) => a[0].localeCompare(b[0]))) {
-    const label = entry.folder ? button(`${name}/`, () => showDirectory(prefix + name, true)) : element('span',name);
-    listRow(map, label, entry.lines);
-  }
-  for (const [name, lines] of [...languages].sort((a,b) => b[1] - a[1])) listRow(languageList, element('span',name), lines);
-  if (!files.length) map.append(element('li', 'No files match this role in this directory.', 'detail'));
+    const y = height - 6 - (height - 12) * (value - low) / range;
+    if (previous) {
+      ctx.beginPath();
+      ctx.moveTo(...previous);
+      ctx.lineTo(x, y);
+      ctx.strokeStyle = '#33735c';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.arc(x, y, 3, 0, Math.PI * 2);
+    ctx.fillStyle = '#194b3c';
+    ctx.fill();
+    previous = [x, y];
+  });
 }
-root('role').addEventListener('change', () => showDirectory(directory));
-showDirectory('');
+metrics.forEach((label, i) => {
+  const values = report.history.map(commit => commit.note?.[i] ?? null);
+  const first = values.findIndex(value => value !== null);
+  const latest = values.at(-1);
+  let change = 'Latest commit unmeasured';
+  if (latest !== null && first >= 0) {
+    const delta = latest - values[first];
+    change = (delta > 0 ? '+' : '') + fmt(delta) + ' since ' + report.history[first].rev;
+  }
+  const card = element('div', undefined, 'trend');
+  const chart = element('canvas');
+  chart.setAttribute('aria-hidden', 'true');
+  card.append(element('span', label), element('strong', latest === null ? 'Unmeasured' : fmt(latest)), chart,
+    element('small', change));
+  root('trends').append(card);
+  new ResizeObserver(() => drawTrend(chart, values)).observe(chart);
+});
+root('trends').after(element('p', 'Oldest commit at left. Grey bands mark commits without a measurement.', 'sample'));
+
+const crateNames = [...new Set(report.modules.map(module => module.crate))];
+for (const name of crateNames) root('crate').add(new Option(name, name));
+const healthColours = ['#82bfa3', '#e4af55', '#d57357'];
+const tokenColours = ['#326c56', '#a46537', '#54799a', '#907192', '#898451'];
+const codeClasses = ['Comments', 'Literals', 'Identifiers', 'Keywords', 'Punctuation'];
+const classes = {Rust:codeClasses, Python:codeClasses, Markdown:['Headings', 'Text', 'Links', 'Code spans']};
+function composition(modules) {
+  root('tokens').replaceChildren();
+  for (const [language, labels] of Object.entries(classes)) {
+    const files = modules.filter(module => module.language === language);
+    if (!files.length) continue;
+    const counts = labels.map((_, i) => sum(files.map(file => file.tokens[i])));
+    const total = sum(counts);
+    const card = element('article', undefined, 'language');
+    const bar = element('div', undefined, 'bar');
+    bar.setAttribute('aria-hidden','true');
+    const list = element('div', undefined, 'token-list');
+    labels.forEach((label, i) => {
+      const part = element('span');
+      part.style.width = (100 * counts[i] / total) + '%';
+      part.style.background = tokenColours[i];
+      bar.append(part);
+      const row = element('span');
+      const key = element('i');
+      key.style.background = tokenColours[i];
+      row.append(key, label + ' ' + fmt(counts[i]) + ' · ' + percent(counts[i], total));
+      list.append(row);
+    });
+    card.append(element('h3', language), element('span',
+      fmt(sum(files.map(file => file.lines))) + ' lines · ' + fmt(total) + ' tokens', 'sample'), bar, list);
+    root('tokens').append(card);
+  }
+  if (!modules.length) root('tokens').append(element('p', 'No files in this selection.'));
+}
+function dependencies(visible) {
+  const weights = new Map();
+  for (const [from, to, count] of report.dependencies) {
+    const source = visible.get(from);
+    const target = visible.get(to);
+    if (!source || !target || source === target) continue;
+    const key = source + '/' + target;
+    weights.set(key, (weights.get(key) || 0) + count);
+  }
+  return [...weights].map(([pair, count]) => {
+    const [source, target] = pair.split('/');
+    return {source, target, count};
+  });
+}
+function drawEdges(edges, positions) {
+  const {ctx, width, height} = drawing(root('graph').querySelector('canvas'));
+  for (const {source, target, count} of edges) {
+    const a = positions.get(source);
+    const b = positions.get(target);
+    const dx = (b.x - a.x) * width;
+    const dy = (b.y - a.y) * height;
+    const length = Math.hypot(dx, dy);
+    const ux = dx / length;
+    const uy = dy / length;
+    const x = b.x * width - ux * (b.r + 2);
+    const y = b.y * height - uy * (b.r + 2);
+    ctx.beginPath();
+    ctx.moveTo(a.x * width + ux * a.r, a.y * height + uy * a.r);
+    ctx.lineTo(x - ux * 5, y - uy * 5);
+    ctx.lineWidth = Math.sqrt(count);
+    ctx.strokeStyle = '#637f71';
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x - ux * 11 + uy * 5, y - uy * 11 - ux * 5);
+    ctx.lineTo(x - ux * 11 - uy * 5, y - uy * 11 + ux * 5);
+    ctx.fillStyle = '#486556';
+    ctx.fill();
+  }
+}
+let graphEdges = [];
+let positions = new Map();
+function showScope() {
+  const crate = root('crate').value;
+  const role = root('role').value;
+  const size = root('size').value;
+  const signal = root('signal').value;
+  const modules = report.modules.filter(m => (!crate || m.crate === crate) && (!role || m.role === role));
+  const groupKey = module => crate ? module.name : module.crate;
+  const visible = new Map(modules.map(m => [m.crate + '/' + m.name, groupKey(m)]));
+  const grouped = Map.groupBy(modules, groupKey);
+  const groups = Array.from(grouped, ([name, members]) => {
+    return {name, lines:sum(members.map(m => m.lines)), bytes:sum(members.map(m => m.bytes)),
+      findings:sum(members.map(m => m.findings)), clones:new Set(members.flatMap(m => m.clones)).size};
+  });
+  const scope = (crate || 'All crates') + ' · ' + (role || 'All roles');
+  root('scope').textContent = scope;
+  composition(modules);
+  root('nodes').replaceChildren();
+  root('edges').replaceChildren();
+  positions = new Map();
+  graphEdges = dependencies(visible);
+  for (const {source, target, count} of graphEdges) {
+    root('edges').append(element('li', source + ' imports ' + target + ' · ' + fmt(count) + ' references'));
+  }
+  if (!graphEdges.length) root('edges').append(element('li', 'No dependencies between visible nodes.'));
+  const unit = signal === 'clones' ? 'clone families' : 'rule findings';
+  root('graph-key').replaceChildren();
+  ['0', '1–2', '3+'].forEach((label, i) => {
+    const key = element('span');
+    const swatch = element('i');
+    swatch.style.background = healthColours[i];
+    key.append(swatch, label + ' ' + unit);
+    root('graph-key').append(key);
+  });
+  root('graph-key').append('Wider arrows mean more references. An open circle marks zero size.');
+  root('graph-detail').textContent = groups.length ? scope + ' · ' +
+    (crate ? 'Select a module for its counts.' : 'Select a crate to inspect its modules.') : 'No modules in this selection.';
+  const maximum = Math.max(1, ...groups.map(group => group[size]));
+  groups.forEach((group, index) => {
+    const angle = 2 * Math.PI * index / groups.length - Math.PI / 2;
+    const x = groups.length === 1 ? .5 : .5 + .31 * Math.cos(angle);
+    const y = groups.length === 1 ? .45 : .45 + .26 * Math.sin(angle);
+    const r = group[size] ? 37 * Math.sqrt(group[size] / maximum) : 5;
+    const counts = group.name + ' · ' + fmt(group.lines) + ' source lines · ' + fmt(group.bytes) +
+      ' linked bytes · ' + group.findings + (group.findings === 1 ? ' rule finding · ' : ' rule findings · ') + group.clones + (group.clones === 1 ? ' clone family' : ' clone families');
+    const node = button('', () => {
+      if (!crate) {
+        root('crate').value = group.name;
+        showScope();
+        root('crate').focus();
+      }
+      root('graph-detail').textContent = counts;
+    });
+    node.title = counts;
+    node.setAttribute('aria-label', counts);
+    node.className = 'node';
+    node.style.left = (x * 100) + '%';
+    node.style.top = (y * 100) + '%';
+    const circle = element('i');
+    circle.style.width = circle.style.height = (2 * r) + 'px';
+    const colour = healthColours[group[signal] === 0 ? 0 : group[signal] <= 2 ? 1 : 2];
+    circle.style.background = group[size] ? colour : 'transparent';
+    circle.style.borderColor = group[size] ? '#25463c' : colour;
+    node.append(circle, element('b', group.name));
+    root('nodes').append(node);
+    positions.set(group.name, {x, y, r});
+  });
+  drawEdges(graphEdges, positions);
+}
+for (const id of ['crate', 'role', 'size', 'signal']) root(id).addEventListener('change', showScope);
+showScope();
+new ResizeObserver(() => drawEdges(graphEdges, positions)).observe(root('graph'));
 </script>
 </body>
 </html>
