@@ -1,15 +1,20 @@
 import sys
 lazy from collections.abc import Sequence
 
-lazy from sm_tools.ci.shell import content, witnesses
+lazy from sm_tools.ci.shell import content, replay_selection, witnesses
 lazy from sm_tools.cleanroom.shell import adjusted_vectors_run
 lazy from sm_tools.lane.shell import played_selection
 
-USAGE = """usage: run played [ROW ...] | witnesses [TEST] | vectors [DOMAIN ...] | content"""
+USAGE = """usage: run baseline RECEIPT | case ID [ARG ...] | played [ROW ...]
+           | witnesses [TEST] | vectors [DOMAIN ...] | content"""
 
 
 def dispatch(arguments: Sequence[str]) -> int:
     match arguments:
+        case ["baseline", *args]:
+            command = replay_selection.baseline
+        case ["case", *args]:
+            command = replay_selection.case
         case ["played", *args]:
             command = played_selection.run
         case ["witnesses", *args]:

@@ -1,0 +1,88 @@
+lazy from collections.abc import Mapping, Sequence
+lazy from pathlib import PurePath
+
+from ordered import FrozenList
+
+INDEX = "scenarios/replay/index.toml"
+BASELINE = "scenarios/replay/baseline.toml"
+SHARDS = 3
+DEFAULT_ROM = "rom/sm.smc"
+REQUIRED = FrozenList(("SM_CACHE", "SM_ROM", "SM_AUDIO_NATIVE"))
+
+
+def compare(
+    env: Mapping[str, str],
+    binary: str,
+    selection: Sequence[str],
+    extra: Sequence[str],
+    *,
+    raw: bool = False,
+) -> FrozenList[str]:
+    if raw:
+        return FrozenList((binary, "run", INDEX, *selection, *extra))
+    return FrozenList((
+        binary,
+        "check",
+        INDEX,
+        *selection,
+        "--baseline",
+        BASELINE,
+        "--cache",
+        env.get("SM_CACHE", ""),
+        "--rom",
+        env.get("SM_ROM") or DEFAULT_ROM,
+        "--native",
+        env.get("SM_AUDIO_NATIVE", ""),
+        "--bundle",
+        env.get("SM_BUNDLE", ""),
+        *extra,
+    ))
+
+
+def missing_input(env: Mapping[str, str]) -> str | None:
+    for name in REQUIRED:
+        if not env.get(name):
+            return f"replay: {name} is required"
+    return None
+
+
+def shard_receipt(logs: PurePath, shard: int) -> str:
+    return str(logs / f"shard-{shard}.toml")
+
+
+def shards(env: Mapping[str, str], cases: int) -> int:
+    chosen = env.get("SM_REPLAY_SHARDS", "")
+    try:
+        count = int(chosen) if chosen.isdecimal() else SHARDS
+    except ValueError:
+        count = SHARDS
+    count = count or SHARDS
+    return min(count, cases)
+
+
+def part_report(label: str, status: int, log: str) -> str:
+    lines = log.splitlines()
+    if status == 0:
+        return "\n".join((f"::group::{label} passed", *lines, "::endgroup::"))
+    return "\n".join((f"::error::{label} failed with exit {status}", *lines))
+
+
+def merge(
+    binary: str, logs: PurePath, receipt: str, count: int
+) -> FrozenList[str]:
+    receipts = FrozenList(
+        argument
+        for shard in range(count)
+        for argument in ("--receipt", shard_receipt(logs, shard))
+    )
+    return FrozenList((
+        binary,
+        "merge",
+        INDEX,
+        "--all",
+        "--baseline",
+        BASELINE,
+        *receipts,
+        "--write",
+        receipt,
+    ))

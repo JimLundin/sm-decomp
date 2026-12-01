@@ -80,14 +80,27 @@ gh workflow run ci.yml --ref BRANCH -f target=replay::native_search::tests::nati
 
 CI installs the pinned fixtures and checks the selected case against its reviewed baseline,
 or runs exactly one matching library test, including ignored tests. A failing job prints the
-command to rerun it on the same commit. An empty target runs full CI, where
-`uv run --locked --project tools replay baseline` runs the required witnesses beside three shards of
-the indexed check and `replay merge` joins the shard receipts into the one
-receipt an unsharded check writes.
+command to rerun it on the same commit. An empty target runs full CI.
+`uv run --locked --project tools replay-data run run baseline target/replay-receipt.toml` runs
+the required witnesses beside three shards of the indexed check. The runner merges the shard
+receipts into the same TOML an unsharded check writes. Set `SM_REPLAY_SHARDS` to change the shard
+count within the number of indexed cases.
 
-Locally, `uv run --locked --project tools replay-data run replay case ID` builds the verifier
-from the checkout and checks the case. Set `SM_REPLAY_BIN` to use a prebuilt
-`replay` binary. The command `uv run --locked --project tools replay-data run
+Each selection writes its build and job outcomes under `target/engine-runs/`. Set
+`SM_RUN_RECEIPT` to a separate file for each run whose result you want to keep. Detailed
+receipts live beside that file in its `.details` directory, named by their SHA-256 digest.
+
+Locally, `uv run --locked --project tools replay-data run run case ID` builds the verifier
+from the checkout and checks the case. Use `--write FILE` to keep the observed case receipt,
+including when baseline comparison fails. Set `SM_REPLAY_BIN` to use a prebuilt
+`replay` binary. A raw diagnostic uses explicit sources.
+
+```sh
+uv run --locked --project tools run case ID --raw \
+  --cache CACHE --rom ROM --native NATIVE --bundle BUNDLE
+```
+
+The command `uv run --locked --project tools replay-data run
 run witnesses TEST` runs one library test. `replay-data run` gives the command the
 [witness environment](#setting-up-on-linux).
 

@@ -29,24 +29,14 @@ rule = "banned-api"
 reason = "the inventory shell locates the pinned scc on PATH"
 
 [[exception]]
-path = "src/sm_tools/ci/shell/replay.py"
+path = "src/sm_tools/ci/shell/replay_selection.py"
 rule = "banned-api"
-reason = "the replay shell reads argv and the SM_ variables, runs the verifier, the witnesses and git by name and writes their logs for the core"
+reason = "the replay commands read the environment and write verifier logs"
 
 [[exception]]
-path = "src/sm_tools/ci/shell/replay.py"
+path = "src/sm_tools/ci/shell/replay_selection.py"
 rule = "print"
-reason = "the replay shell prints the reproduce line, each part's labelled log and its usage"
-
-[[exception]]
-path = "src/sm_tools/ci/shell/replay.py"
-rule = "suspicious-subprocess-import"
-reason = "runs git, the verifier and required-witnesses with argument lists the core builds, never through a shell"
-
-[[exception]]
-path = "src/sm_tools/ci/shell/replay.py"
-rule = "subprocess-without-shell-equals-true"
-reason = "runs git, the verifier and required-witnesses with argument lists the core builds, never through a shell"
+reason = "the replay commands print reproduction instructions and each part's labelled log"
 
 [[exception]]
 path = "src/sm_tools/ci/shell/replay_data.py"
