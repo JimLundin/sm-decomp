@@ -17,7 +17,7 @@ from sm_tools.core.decoded import (
     texts,
     toml,
 )
-lazy from sm_tools.core.manifests import BaselineCase, IndexCase
+lazy from sm_tools.repository.data import BaselineCase, IndexCase
 
 PLAYED = "played "
 PLAYED_LOCK = "scenarios/locks/lsnes.toml"
@@ -199,15 +199,22 @@ def catalogue_rules(specs: Mapping[str, str]) -> FrozenList[str]:
 
 
 def coverage(
-    index: FrozenList[IndexCase],
-    baseline: FrozenList[BaselineCase],
+    index: Sequence[IndexCase],
+    baseline: Sequence[BaselineCase],
     rules: FrozenList[str],
 ) -> Coverage:
     cases = FrozenOrderedDict(
-        (case.id, ReplayCase(case.responsibilities, case.rules))
+        (
+            case["id"],
+            ReplayCase(
+                FrozenList(case["responsibilities"]), FrozenList(case["rules"])
+            ),
+        )
         for case in index
     )
-    supported = FrozenOrderedSet(case.id for case in baseline if case.passing)
+    supported = FrozenOrderedSet(
+        case["id"] for case in baseline if case["expected"]["status"] == "pass"
+    )
     return Coverage(cases, supported, rules)
 
 

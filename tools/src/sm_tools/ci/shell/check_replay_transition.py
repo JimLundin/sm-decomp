@@ -8,7 +8,7 @@ from sm_tools.ci.core.check_replay_transition import (
     checked,
     failed,
 )
-from sm_tools.shell.manifests import baseline
+from sm_tools.shell.repository_data import baseline
 
 ROOT = Path(__file__).resolve().parents[5]
 
@@ -22,7 +22,7 @@ def outcome(root: Path) -> Outcome:
     try:
         prior = (directory / "prior-claims.toml").read_bytes().decode()
         transition = (directory / "transition.toml").read_bytes().decode()
-        cases = baseline(root, Path("scenarios/replay/baseline.toml"))
+        cases = baseline(directory / "baseline.toml")
     except (OSError, ValueError, KeyError, TypeError) as error:
         return failed(error)
     return checked(prior, transition, cases)

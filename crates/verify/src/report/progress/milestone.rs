@@ -9,13 +9,6 @@ pub(in crate::report) const PLAN: &str = "docs/architecture/domains.toml";
 #[derive(Deserialize)]
 pub(in crate::report) struct Plan {
     pub(in crate::report) milestone: Option<Milestone>,
-    #[serde(default)]
-    pub(in crate::report) model: Vec<Model>,
-}
-
-#[derive(Deserialize)]
-pub(in crate::report) struct Model {
-    pub(in crate::report) name: String,
 }
 
 impl Plan {

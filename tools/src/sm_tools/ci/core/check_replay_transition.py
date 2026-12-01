@@ -1,7 +1,7 @@
 import hashlib
 from dataclasses import dataclass
 from string import hexdigits
-lazy from collections.abc import Iterator, Mapping
+lazy from collections.abc import Iterator, Mapping, Sequence
 
 from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
@@ -16,7 +16,7 @@ from sm_tools.core.decoded import (
     texts,
     toml,
 )
-from sm_tools.core.manifests import BaselineCase
+lazy from sm_tools.repository.data import BaselineCase
 
 DESCRIPTION = (
     "Check the historical claim ledger, without executing any game or replay."
@@ -300,7 +300,8 @@ def check_claim(
         require(
             f"replacement without passing behaviour: {label}",
             holds=any(
-                floors[witness].claim == "behaviour" and floors[witness].passing
+                floors[witness]["claim"] == "behaviour"
+                and floors[witness]["expected"]["status"] == "pass"
                 for witness in witnesses
             ),
         )
@@ -326,18 +327,8 @@ def check_claim(
             )
 
 
-def by_id[Row: (BaselineCase, DevelopmentCheck)](
-    rows: FrozenList[Row], identity: str
-) -> FrozenOrderedDict[str, Row]:
-    keyed = FrozenOrderedDict((row.id, row) for row in rows)
-    require(identity, holds=len(keyed) == len(rows))
-    return keyed
-
-
 def validate(
-    prior: PriorClaims,
-    transition: Transition,
-    baseline: FrozenList[BaselineCase],
+    prior: PriorClaims, transition: Transition, baseline: Sequence[BaselineCase]
 ) -> int:
     require("transition format", holds=transition.format == 1)
     require("historical source", holds=transition.source == prior.source)
@@ -347,8 +338,12 @@ def validate(
     )
     require("review receipt pin", holds=valid_sha256(transition.review_sha256))
     atoms = prior_atoms(prior)
-    floors = by_id(baseline, "duplicate replacement case")
-    internal = by_id(transition.checks, "duplicate content check")
+    floors = FrozenOrderedDict((row["id"], row) for row in baseline)
+    require("duplicate replacement case", holds=len(floors) == len(baseline))
+    internal = FrozenOrderedDict((row.id, row) for row in transition.checks)
+    require(
+        "duplicate content check", holds=len(internal) == len(transition.checks)
+    )
     seen: dict[Key, None] = {}
     for claim in transition.claims:
         key = claim.claim.key
@@ -368,7 +363,7 @@ def validate(
 
 
 def checked(
-    prior: str, transition: str, baseline: FrozenList[BaselineCase]
+    prior: str, transition: str, baseline: Sequence[BaselineCase]
 ) -> Outcome:
     try:
         count = validate(
