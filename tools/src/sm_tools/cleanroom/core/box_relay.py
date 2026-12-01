@@ -1,15 +1,11 @@
 import hashlib
 import json
 import re
-import tomllib
 import urllib.parse
 from dataclasses import dataclass, field
-from typing import cast
 lazy from collections.abc import Mapping, Sequence
 
 from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-
-from sm_tools.core.decoded import is_list, is_table, toml
 
 USAGE = """The API path out of `cleanroom run`'s box.
 
@@ -100,33 +96,6 @@ CLI_BETAS = FrozenOrderedSet((
     "effort-2025-11-24",
     "thinking-display-updates-2026-08-18",
 ))
-MEMBERS = FrozenOrderedSet((
-    "model",
-    "messages",
-    "system",
-    "tools",
-    "tool_choice",
-    "metadata",
-    "max_tokens",
-    "thinking",
-    "context_management",
-    "output_config",
-    "stream",
-    "temperature",
-    "top_p",
-    "top_k",
-    "stop_sequences",
-))
-BLOCKS = FrozenOrderedSet((
-    "text",
-    "image",
-    "tool_use",
-    "tool_result",
-    "thinking",
-    "redacted_thinking",
-))
-RESULT_BLOCKS = FrozenOrderedSet(("text", "image"))
-SYSTEM_BLOCKS = FrozenOrderedSet(("text",))
 HELPER_SECONDS = 300
 MAX_BODY = 64 << 20
 SCAN_TARGET = "/cleanroom/scan"
@@ -138,7 +107,6 @@ SCAN_FILES = 64
 SCAN_SESSION_FILES = 1024
 SCAN_LINES = 200
 SCAN_PATH = re.compile(r"crates/clean/[A-Za-z0-9_./-]+")
-SCAN_ANSWER = re.compile(r"(\S+)\t([0-9]+)\t([0-9]+(?:,[0-9]+)*)?\t([0-9]+)")
 SCANNER_EXITS = FrozenOrderedSet((0, 1))
 OK = 200
 BAD_REQUEST = 400
@@ -216,47 +184,11 @@ class Forwarded:
     dropped: FrozenList[str]
 
 
-type JsonValue = (
-    bool | int | float | str | list[JsonValue] | dict[str, JsonValue] | None
-)
-
-
-@dataclass(frozen=True, slots=True)
-class Request:
-    tools: JsonValue
-    system: JsonValue
-    messages: JsonValue
-
-
-class RepeatedMemberError(ValueError):
-    def __init__(self, member: str) -> None:
-        super().__init__(member)
-        self.member: str = member
-
-
-def scan_file(value: object) -> ScanFile | None:
-    if not is_table(value) or sorted(value) != ["head", "path"]:
-        return None
-    path = value["path"]
-    head = value["head"]
-    if not isinstance(path, str) or not isinstance(head, str):
-        return None
-    if not SCAN_PATH.fullmatch(path) or ".." in path.split("/"):
-        return None
-    return ScanFile(path, head)
-
-
-def scan_files(body: bytes) -> FrozenList[ScanFile] | None:
-    try:
-        request = toml(body.decode("utf-8"))
-    except UnicodeDecodeError, tomllib.TOMLDecodeError:
-        return None
-    files = request.get("file")
-    if list(request) != ["file"] or not is_list(files):
-        return None
-    found = FrozenList(scan_file(item) for item in files)
-    valid = FrozenList(item for item in found if item is not None)
-    return valid if len(valid) == len(found) else None
+def scan_paths_valid(files: Sequence[ScanFile]) -> bool:
+    return all(
+        SCAN_PATH.fullmatch(file.path) and ".." not in file.path.split("/")
+        for file in files
+    )
 
 
 def asked(file: ScanFile) -> str:
@@ -270,15 +202,16 @@ def hit_line_prefixes(model: str) -> FrozenList[str]:
     return FrozenList((f"{root}/src/", f"{root}/tests/"))
 
 
-def admitted(call: int, body: bytes) -> FrozenList[ScanFile] | ScanReply:
-    files = scan_files(body)
+def admitted(
+    call: int, files: FrozenList[ScanFile] | None
+) -> FrozenList[ScanFile] | ScanReply:
     if call > SCAN_CALLS:
         return ScanReply(
             TOO_MANY,
             f"the name scan answers {SCAN_CALLS} calls a session",
             f"call {call}: refused, over {SCAN_CALLS} a session",
         )
-    if files is None:
+    if files is None or not scan_paths_valid(files):
         return ScanReply(
             BAD_REQUEST,
             "not a scan request",
@@ -293,37 +226,23 @@ def admitted(call: int, body: bytes) -> FrozenList[ScanFile] | ScanReply:
     return files
 
 
-def scanner_answers(
+def checked_answers(
     call: int,
     files: Sequence[ScanFile],
     returncode: int,
-    stdout: bytes,
-    stderr: bytes,
+    answers: FrozenList[ScanAnswer] | None,
+    stderr: str,
 ) -> FrozenList[ScanAnswer] | ScanReply:
-    lines = stdout.decode("utf-8", "replace").splitlines()
-    matched = FrozenList(
-        found for line in lines if (found := SCAN_ANSWER.fullmatch(line))
-    )
-    answers = FrozenList(
-        ScanAnswer(
-            found.group(1),
-            found.group(2),
-            found.group(3) or "",
-            int(found.group(4)),
-        )
-        for found in matched
-    )
     paths = FrozenList(file.path for file in files)
     if (
         returncode not in SCANNER_EXITS
-        or len(matched) != len(lines)
+        or answers is None
         or FrozenList(answer.path for answer in answers) != paths
     ):
-        failure = stderr.decode("utf-8", "replace")[:200]
         return ScanReply(
             FAILED,
             "the name scan failed",
-            f"call {call}: the scanner failed: {failure}",
+            f"call {call}: the scanner failed: {stderr}",
         )
     return answers
 
@@ -417,111 +336,6 @@ def scan_reply(
         if answer.hits != "0":
             note.append(hit_lines(file, answer))
     return ScanReply(OK, "".join(reply), "\n".join(note))
-
-
-def blocks_refusal(
-    blocks: object, allowed: FrozenOrderedSet[str]
-) -> str | None:
-    if not is_list(blocks):
-        return "content that is not a list"
-    for block in blocks:
-        kind = block.get("type") if is_table(block) else None
-        if kind not in allowed:
-            return f"the content block {kind!r}"
-        if not is_table(block):
-            continue
-        source = block.get("source")
-        if kind == "image" and not (
-            is_table(source) and source.get("type") == "base64"
-        ):
-            return "an image that is not inline"
-        content = block.get("content")
-        if (
-            kind == "tool_result"
-            and not isinstance(content, str)
-            and content is not None
-            and (why := blocks_refusal(content, RESULT_BLOCKS))
-        ):
-            return why
-    return None
-
-
-def unique(pairs: Sequence[tuple[str, JsonValue]]) -> dict[str, JsonValue]:
-    keys = FrozenList(key for key, _ in pairs)
-    if len(FrozenOrderedSet(keys)) != len(keys):
-        raise RepeatedMemberError(next(k for k in keys if keys.count(k) > 1))
-    return dict(pairs)
-
-
-def tools_refusal(tools: object) -> str | None:
-    if not is_list(tools):
-        return "tools that are not a list"
-    for tool in tools:
-        kind = tool.get("type", "custom") if is_table(tool) else None
-        if kind != "custom":
-            return f"the tool type {kind!r}"
-    return None
-
-
-def messages_refusal(messages: object) -> str | None:
-    if not is_list(messages):
-        return "messages that are not a list"
-    for message in messages:
-        content = message.get("content") if is_table(message) else None
-        if not isinstance(content, str) and (
-            why := blocks_refusal(content, BLOCKS)
-        ):
-            return why
-    return None
-
-
-def request_of(body: bytes) -> Request | str:
-    try:
-        request = cast("JsonValue", json.loads(body, object_pairs_hook=unique))
-    except RepeatedMemberError as repeated:
-        return f"the repeated member {repeated.member!r}"
-    except ValueError:
-        return "a body that is not JSON"
-    if not isinstance(request, dict):
-        return "a body that is not a JSON object"
-    if extra := sorted(key for key in request if key not in MEMBERS):
-        return f"the request member {extra[0]!r}"
-    return Request(
-        request.get("tools", []),
-        request.get("system"),
-        request.get("messages", []),
-    )
-
-
-def refusal(body: bytes) -> str | None:
-    request = request_of(body)
-    if isinstance(request, str):
-        return request
-    if why := tools_refusal(request.tools):
-        return why
-    system = request.system
-    if (
-        not isinstance(system, str)
-        and system is not None
-        and (why := blocks_refusal(system, SYSTEM_BLOCKS))
-    ):
-        return why
-    return messages_refusal(request.messages)
-
-
-def auth_of(settings: object, process_key: str | None) -> Auth | str:
-    if not is_table(settings):
-        return f"{NAME}: AUTH is not a JSON object"
-    env = settings.get("env", {})
-    helper = settings.get("apiKeyHelper")
-    if not is_table(env):
-        return f"{NAME}: AUTH's env is not an object"
-    if helper is not None and not isinstance(helper, str):
-        return f"{NAME}: AUTH's apiKeyHelper is not a string"
-    lines = {key: str(value) for key, value in env.items()}
-    if API_KEY not in lines and process_key:
-        lines[API_KEY] = process_key
-    return Auth(FrozenOrderedDict(lines), helper)
 
 
 def upstream(env: Mapping[str, str]) -> Upstream | str:
@@ -679,15 +493,3 @@ def relayed_response_headers(
 
 def layer_id(tar: bytes) -> str:
     return f"sha256:{hashlib.sha256(tar).hexdigest()}"
-
-
-def root_image_matches(inspected: str, layer: str) -> bool:
-    layers, _, config = inspected.partition("\n")
-    settings = cast("JsonValue", json.loads(config or "null"))
-    root_layers = cast("JsonValue", json.loads(layers or "null"))
-    if not isinstance(root_layers, list) or len(root_layers) != 1:
-        return False
-    empty = not settings or (
-        isinstance(settings, dict) and not any(settings.values())
-    )
-    return root_layers[0] == layer and empty

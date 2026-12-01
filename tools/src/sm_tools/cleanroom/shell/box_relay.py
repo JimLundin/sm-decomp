@@ -2,19 +2,22 @@ import http.client
 import io
 import json
 import os
+import re
 import socketserver
 import subprocess
 import sys
 import tarfile
 import threading
 import time
+import tomllib
 from dataclasses import dataclass, replace
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
-from typing import ClassVar, cast, override
+from typing import ClassVar, TypedDict, cast, override
 lazy from collections.abc import Mapping, Sequence
 
-from ordered import FrozenList
+import msgspec
+from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.cleanroom.core.box_relay import (
     API_KEY,
@@ -26,15 +29,17 @@ from sm_tools.cleanroom.core.box_relay import (
     SCAN_TARGET,
     USAGE,
     Auth,
+    ScanAnswer,
+    ScanFile,
     ScanReply,
     ScanSession,
     Upstream,
     admitted,
     allowed_target,
-    auth_of,
     base_prefix,
     box_env,
     charge,
+    checked_answers,
     credential_headers,
     custom_headers,
     explicit_length,
@@ -43,15 +48,40 @@ from sm_tools.cleanroom.core.box_relay import (
     hit_line_prefixes,
     kept_line,
     layer_id,
-    refusal,
     relayed_response_headers,
-    root_image_matches,
     scan_reply,
-    scanner_answers,
     upstream,
     with_credential,
 )
 
+MEMBERS = FrozenOrderedSet((
+    "model",
+    "messages",
+    "system",
+    "tools",
+    "tool_choice",
+    "metadata",
+    "max_tokens",
+    "thinking",
+    "context_management",
+    "output_config",
+    "stream",
+    "temperature",
+    "top_p",
+    "top_k",
+    "stop_sequences",
+))
+BLOCKS = FrozenOrderedSet((
+    "text",
+    "image",
+    "tool_use",
+    "tool_result",
+    "thinking",
+    "redacted_thinking",
+))
+RESULT_BLOCKS = FrozenOrderedSet(("text", "image"))
+SYSTEM_BLOCKS = FrozenOrderedSet(("text",))
+SCAN_ANSWER = re.compile(r"(\S+)\t([0-9]+)\t([0-9]+(?:,[0-9]+)*)?\t([0-9]+)")
 METHODS = FrozenList((
     "GET",
     "POST",
@@ -74,6 +104,167 @@ SCANNER_SECONDS = 300
 PARENT_POLL_SECONDS = 1
 
 
+class ScanFileWire(TypedDict):
+    path: str
+    head: str
+
+
+class ScanRequestWire(TypedDict):
+    file: Sequence[ScanFileWire]
+
+
+def scan_files(body: bytes) -> FrozenList[ScanFile] | None:
+    try:
+        request = tomllib.loads(body.decode("utf-8"))
+        rows = msgspec.convert(
+            request.get("file"), type=list[dict[str, object]], strict=True
+        )
+        if tuple(request) != ("file",) or any(
+            tuple(sorted(row)) != ("head", "path") for row in rows
+        ):
+            return None
+        wire = msgspec.convert(request, type=ScanRequestWire, strict=True)
+    except UnicodeDecodeError, tomllib.TOMLDecodeError, msgspec.ValidationError:
+        return None
+    return FrozenList(
+        ScanFile(row["path"], row["head"]) for row in wire["file"]
+    )
+
+
+def scanner_answers(stdout: bytes) -> FrozenList[ScanAnswer] | None:
+    answers: list[ScanAnswer] = []
+    for line in stdout.decode("utf-8", "replace").splitlines():
+        if not (found := SCAN_ANSWER.fullmatch(line)):
+            return None
+        answers.append(
+            ScanAnswer(
+                found.group(1),
+                found.group(2),
+                found.group(3) or "",
+                int(found.group(4)),
+            )
+        )
+    return FrozenList(answers)
+
+
+class MessageRequestWire(TypedDict, total=False):
+    tools: object
+    system: object
+    messages: object
+
+
+class RepeatedMemberError(ValueError):
+    def __init__(self, member: str) -> None:
+        super().__init__(member)
+        self.member: str = member
+
+
+def unique(pairs: Sequence[tuple[str, object]]) -> dict[str, object]:
+    keys = FrozenList(key for key, _ in pairs)
+    if len(FrozenOrderedSet(keys)) != len(keys):
+        raise RepeatedMemberError(next(k for k in keys if keys.count(k) > 1))
+    return dict(pairs)
+
+
+def request_of(body: bytes) -> MessageRequestWire | str:
+    try:
+        value = cast("object", json.loads(body, object_pairs_hook=unique))
+    except RepeatedMemberError as repeated:
+        return f"the repeated member {repeated.member!r}"
+    except ValueError:
+        return "a body that is not JSON"
+    if not isinstance(value, dict):
+        return "a body that is not a JSON object"
+    request = cast("dict[str, object]", value)
+    if extra := sorted(key for key in request if key not in MEMBERS):
+        return f"the request member {extra[0]!r}"
+    return msgspec.convert(request, type=MessageRequestWire, strict=True)
+
+
+def image_inline(value: object) -> bool:
+    try:
+        source = msgspec.convert(value, type=dict[str, object], strict=True)
+    except msgspec.ValidationError:
+        return False
+    return source.get("type") == "base64"
+
+
+def blocks_refusal(value: object, allowed: FrozenOrderedSet[str]) -> str | None:
+    try:
+        blocks = msgspec.convert(value, type=list[object], strict=True)
+    except msgspec.ValidationError:
+        return "content that is not a list"
+    for item in blocks:
+        try:
+            block = msgspec.convert(item, type=dict[str, object], strict=True)
+        except msgspec.ValidationError:
+            return "the content block None"
+        kind = block.get("type")
+        if not isinstance(kind, str) or kind not in allowed:
+            return f"the content block {kind!r}"
+        if kind == "image" and not image_inline(block.get("source")):
+            return "an image that is not inline"
+        content = block.get("content")
+        if (
+            kind == "tool_result"
+            and not isinstance(content, str)
+            and content is not None
+            and (why := blocks_refusal(content, RESULT_BLOCKS))
+        ):
+            return why
+    return None
+
+
+def tools_refusal(value: object) -> str | None:
+    try:
+        tools = msgspec.convert(value, type=list[object], strict=True)
+    except msgspec.ValidationError:
+        return "tools that are not a list"
+    for item in tools:
+        try:
+            tool = msgspec.convert(item, type=dict[str, object], strict=True)
+        except msgspec.ValidationError:
+            return "the tool type None"
+        kind = tool.get("type", "custom")
+        if kind != "custom":
+            return f"the tool type {kind!r}"
+    return None
+
+
+def messages_refusal(value: object) -> str | None:
+    try:
+        messages = msgspec.convert(value, type=list[object], strict=True)
+    except msgspec.ValidationError:
+        return "messages that are not a list"
+    for item in messages:
+        try:
+            message = msgspec.convert(item, type=dict[str, object], strict=True)
+        except msgspec.ValidationError:
+            return "content that is not a list"
+        content = message.get("content")
+        if not isinstance(content, str) and (
+            why := blocks_refusal(content, BLOCKS)
+        ):
+            return why
+    return None
+
+
+def refusal(body: bytes) -> str | None:
+    request = request_of(body)
+    if isinstance(request, str):
+        return request
+    if why := tools_refusal(request.get("tools", [])):
+        return why
+    system = request.get("system")
+    if (
+        not isinstance(system, str)
+        and system is not None
+        and (why := blocks_refusal(system, SYSTEM_BLOCKS))
+    ):
+        return why
+    return messages_refusal(request.get("messages", []))
+
+
 class Scanner:
     def __init__(self, exe: str, repo: str, model: str, lane: str) -> None:
         self.exe: str = exe
@@ -88,7 +279,7 @@ class Scanner:
         with self.lock:
             self.session = replace(self.session, calls=self.session.calls + 1)
             call = self.session.calls
-        files = admitted(call, body)
+        files = admitted(call, scan_files(body))
         if isinstance(files, ScanReply):
             return self.noted(files)
         done = subprocess.run(
@@ -99,8 +290,12 @@ class Scanner:
             timeout=SCANNER_SECONDS,
             check=False,
         )
-        answers = scanner_answers(
-            call, files, done.returncode, done.stdout, done.stderr
+        answers = checked_answers(
+            call,
+            files,
+            done.returncode,
+            scanner_answers(done.stdout),
+            done.stderr.decode("utf-8", "replace")[:200],
         )
         if isinstance(answers, ScanReply):
             return self.noted(answers)
@@ -304,6 +499,26 @@ class Server(socketserver.ThreadingUnixStreamServer):
     daemon_threads: bool = True
 
 
+def auth_of(settings: object, process_key: str | None) -> Auth | str:
+    try:
+        wire = msgspec.convert(settings, type=dict[str, object], strict=True)
+    except msgspec.ValidationError:
+        return f"{NAME}: AUTH is not a JSON object"
+    try:
+        env = msgspec.convert(
+            wire.get("env", {}), type=dict[str, object], strict=True
+        )
+    except msgspec.ValidationError:
+        return f"{NAME}: AUTH's env is not an object"
+    helper = wire.get("apiKeyHelper")
+    if helper is not None and not isinstance(helper, str):
+        return f"{NAME}: AUTH's apiKeyHelper is not a string"
+    lines = {key: str(value) for key, value in env.items()}
+    if API_KEY not in lines and process_key:
+        lines[API_KEY] = process_key
+    return Auth(FrozenOrderedDict(lines), helper)
+
+
 def load_auth(path: str) -> Auth | str:
     text = sys.stdin.read() if path == "-" else Path(path).read_text("utf-8")
     settings = cast("object", json.loads(text))
@@ -399,6 +614,20 @@ def root_tar() -> bytes:
             info.type = tarfile.SYMTYPE
             tar.addfile(info.replace(linkname=f"usr/{link}"))
     return data.getvalue()
+
+
+def root_image_matches(inspected: str, layer: str) -> bool:
+    layers, _, config = inspected.partition("\n")
+    settings = cast("object", json.loads(config or "null"))
+    raw_layers = cast("object", json.loads(layers or "null"))
+    try:
+        root_layers = msgspec.convert(raw_layers, type=list[str], strict=True)
+        if not settings:
+            return root_layers == [layer]
+        values = msgspec.convert(settings, type=dict[str, object], strict=True)
+    except msgspec.ValidationError:
+        return False
+    return root_layers == [layer] and not any(values.values())
 
 
 def image_ok(name: str, layer: str) -> bool:
