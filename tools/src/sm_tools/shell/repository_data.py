@@ -43,14 +43,7 @@ def baseline(path: Path) -> Sequence[BaselineCase]:
 
 
 def index(path: Path) -> Sequence[IndexCase]:
-    document = read(path, ReplayIndex)
-    if (
-        document["engine_api"] != "production-v1"
-        or document["observation_schema"] != "semantic-v1"
-    ):
-        message = f"{path}: unsupported replay index schema"
-        raise RepositoryDataError(message)
-    cases = document["case"]
+    cases = read(path, ReplayIndex)["case"]
     unique_ids(path, (case["id"] for case in cases))
     for case in cases:
         owners = case["responsibilities"]
