@@ -12,20 +12,20 @@ the shard receipts into RECEIPT, byte for byte the receipt one unsharded check w
 part runs to its end and prints its log under its own label; any failing part fails the check.
 Needs SM_CACHE, SM_ROM and SM_AUDIO_NATIVE.
 
-case: checks one indexed diagnostic case, building the verifier from the checkout unless SM_TOOLS
-names one; ARGs go to `tools replay check`."""
+case: checks one indexed diagnostic case, building the verifier from the checkout unless
+SM_REPLAY_BIN names one. ARGs go to `replay check`."""
 INDEX = "scenarios/replay/index.toml"
 BASELINE = "scenarios/replay/baseline.toml"
 SHARDS = 3
-BUILT_TOOLS = "target/verify/tools"
+BUILT_REPLAY = "target/verify/replay"
 DEFAULT_ROM = "rom/sm.smc"
 REQUIRED = FrozenList(("SM_CACHE", "SM_ROM", "SM_AUDIO_NATIVE"))
 WITNESSES = FrozenList(("required-witnesses",))
 HEAD = FrozenList(("git", "rev-parse", "HEAD"))
 
 
-def tools(env: Mapping[str, str]) -> str:
-    return env.get("SM_TOOLS") or BUILT_TOOLS
+def replay_binary(env: Mapping[str, str]) -> str:
+    return env.get("SM_REPLAY_BIN") or BUILT_REPLAY
 
 
 def check(
@@ -36,7 +36,6 @@ def check(
 ) -> FrozenList[str]:
     return FrozenList((
         *checker,
-        "replay",
         "check",
         INDEX,
         *selection,
@@ -55,8 +54,8 @@ def check(
 
 
 def verifier(env: Mapping[str, str]) -> FrozenList[str]:
-    if env.get("SM_TOOLS"):
-        return FrozenList((tools(env),))
+    if env.get("SM_REPLAY_BIN"):
+        return FrozenList((replay_binary(env),))
     return FrozenList((
         env.get("CARGO") or "cargo",
         "run",
@@ -65,9 +64,9 @@ def verifier(env: Mapping[str, str]) -> FrozenList[str]:
         "--profile",
         "verify",
         "-p",
-        "tools",
+        "verify",
         "--bin",
-        "tools",
+        "replay",
         "--",
     ))
 
@@ -97,7 +96,7 @@ def shard_receipt(logs: PurePath, shard: int) -> str:
 
 
 def listing(env: Mapping[str, str]) -> FrozenList[str]:
-    return FrozenList((tools(env), "replay", "list", INDEX))
+    return FrozenList((replay_binary(env), "list", INDEX))
 
 
 def shards(env: Mapping[str, str], cases: int) -> int:
@@ -114,7 +113,7 @@ def parts(
             f"shard-{shard}",
             check(
                 env,
-                (tools(env),),
+                (replay_binary(env),),
                 ("--all",),
                 (
                     "--shard",
@@ -145,8 +144,7 @@ def merge(
         for argument in ("--receipt", shard_receipt(logs, shard))
     )
     return FrozenList((
-        tools(env),
-        "replay",
+        replay_binary(env),
         "merge",
         INDEX,
         "--all",

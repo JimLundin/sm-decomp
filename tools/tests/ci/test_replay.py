@@ -33,26 +33,25 @@ def after(flag):
 if role == "required-witnesses":
     print("witness log")
     sys.exit(status("WITNESS_STATUS"))
-if args[1] == "list":
+if args[0] == "list":
     print("\\n".join(f"case-{{n}}" for n in range(int(os.environ["FAKE_CASES"]))))
     sys.exit(status("LIST_STATUS"))
-if args[1] == "check" and "--shard" in args:
+if args[0] == "check" and "--shard" in args:
     shard = after("--shard")
     Path(after("--write")).write_text(shard + "\\n")
     print(f"shard {{shard}} log")
     sys.exit(17 if shard == os.environ.get("FAILING_SHARD") else 0)
-if args[1] == "check":
+if args[0] == "check":
     sys.exit(status("REPLAY_STATUS"))
-if args[1] == "merge":
+if args[0] == "merge":
     receipts = [Path(args[i + 1]).read_text() for i, arg in enumerate(args) if arg == "--receipt"]
     Path(after("--write")).write_text("".join(receipts))
     sys.exit(0)
 sys.exit(87)
 """
 TRANSITION = FrozenList(("transition",))
-CHECK = FrozenList(("tools", "replay", "check", "scenarios/replay/index.toml"))
+CHECK = FrozenList(("replay", "check", "scenarios/replay/index.toml"))
 MERGE = FrozenList((
-    "tools",
     "replay",
     "merge",
     "scenarios/replay/index.toml",
@@ -81,7 +80,7 @@ def inputs(root: Path) -> FrozenList[str]:
 def fakes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, transition_status: int = 0
 ) -> Path:
-    for role in ("tools", "required-witnesses"):
+    for role in ("replay", "required-witnesses"):
         fake = tmp_path / role
         _ = fake.write_text(FAKE)
         fake.chmod(0o755)
@@ -90,7 +89,7 @@ def fakes(
     _ = (tmp_path / INSTALLED).write_text(stamp(PINS), encoding="utf-8")
     monkeypatch.setenv("PATH", str(tmp_path), prepend=os.pathsep)
     for name, value in (
-        ("SM_TOOLS", str(tmp_path / "tools")),
+        ("SM_REPLAY_BIN", str(tmp_path / "replay")),
         ("FAKE_LOG", str(log)),
         ("SM_CACHE", str(tmp_path / "recorded-cache")),
         ("SM_ROM", "player-rom"),
@@ -266,5 +265,5 @@ def test_a_failed_listing_starts_nothing(
     monkeypatch.setenv("LIST_STATUS", "29")
     receipt = tmp_path / "receipt"
     assert run_baseline(str(receipt)) == 29
-    assert calls(log) == (TRANSITION, ("tools", "replay", "list", CHECK[3]))
+    assert calls(log) == (TRANSITION, ("replay", "list", CHECK[2]))
     assert not receipt.exists()

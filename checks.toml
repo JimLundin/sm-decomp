@@ -150,7 +150,7 @@ packages = ["app", "tools"]
 
 [[suite]]
 name = "replay"
-command = "cargo build --locked -q --profile verify -p tools && uv run -q --locked --project tools replay-data run replay baseline target/replay-receipt.toml"
+command = "cargo build --locked -q --profile verify -p verify --bin replay && uv run -q --locked --project tools replay-data run replay baseline target/replay-receipt.toml"
 [[suite.when]]
 tier = "step"
 packages = ["tools", "verify"]

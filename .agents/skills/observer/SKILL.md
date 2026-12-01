@@ -10,7 +10,7 @@ will ever know of the game, so it has to be complete, exact and written in a **p
 This is step 1 of [the round](../../../docs/cleanroom/PROCESS.md#a-round).
 
 **You read:** the [bank logs](https://patrickjohnston.org/bank/), the ROM, the oracle's records
-(the record caches, `oracle`, and indexed `tools replay run` results), the existing specs, the
+(the record caches, `oracle`, and indexed `replay run` results), the existing specs, the
 mechanisms the models share ([MECHANISMS](../../../docs/cleanroom/MECHANISMS.md)), the engine
 design doc in `docs/architecture` and the engine's current code for your domain.
 

@@ -37,7 +37,7 @@ struct Mapping {
 }
 
 #[derive(Debug, PartialEq, Eq)]
-pub(super) enum Fault {
+pub enum Fault {
     Arguments,
     Missing,
     Syntax,
@@ -262,7 +262,7 @@ struct Report<'a> {
     index_lock: &'a Path,
     case: Vec<CaseView<'a>>,
 }
-pub(super) fn run(args: &[String]) -> Result<String, Fault> {
+pub fn run(args: &[String]) -> Result<String, Fault> {
     let [index_path, rest @ ..] = args else {
         return Err(Fault::Arguments);
     };

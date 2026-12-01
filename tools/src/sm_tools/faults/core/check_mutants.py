@@ -55,7 +55,7 @@ RUST_PANIC = 101
 REPORTED_EXITS = FrozenList((0, 1))
 CHANGED_INPUTS = "worktree inputs changed; coordinator must reconcile"
 CATALOGUE_ENTRY = re.compile(r"###\s*([^\W\d_]\w*)")
-PLAYED_STATUS = re.compile(r"(?: stop=At\(|^tools: replay played: )(\w+) ")
+PLAYED_STATUS = re.compile(r"(?: stop=At\(|^replay: played: )(\w+) ")
 WORD_START = re.compile(r"(?<!^)(?=[A-Z])")
 SECONDS = r" seconds=\d+\.\d{6}\n"
 INPUT_CHECK = rf"(?:TIMING input-check{SECONDS})?"
@@ -315,11 +315,11 @@ def reported_executable(output: str) -> str:
         row.executable
         for row in messages(output)
         if isinstance(row, Artifact)
-        and row.name == "tools"
+        and row.name == "replay"
         and row.kind == ("bin",)
     )
     if len(executables) != 1:
-        message = "build must report exactly one tools executable"
+        message = "build must report exactly one replay executable"
         raise ValueError(message)
     return executables[0]
 
@@ -328,10 +328,10 @@ def replay_command(
     case: str, executable: str, environment: Mapping[str, str]
 ) -> FrozenList[str]:
     if case.startswith(PLAYED):
-        command = (executable, "replay", *case.split(), "--lock", PLAYED_LOCK)
+        command = (executable, *case.split(), "--lock", PLAYED_LOCK)
         sources = (("--cache", "SM_CACHE"), ("--rom", "SM_ROM"))
     else:
-        command = (executable, "replay", "run", INDEX, "--case", case)
+        command = (executable, "run", INDEX, "--case", case)
         sources = (
             ("--cache", "SM_CACHE"),
             ("--rom", "SM_ROM"),
@@ -365,7 +365,7 @@ def played_receipt(output: str, case: str) -> Receipt | None:
         for line in output.splitlines()
         if line.startswith((
             f"PLAYED_ALONE row={row} start={start} ",
-            "tools: replay played: ",
+            "replay: played: ",
         ))
     )
     if len(lines) != 1:
@@ -386,12 +386,12 @@ def played_receipt(output: str, case: str) -> Receipt | None:
 def receipt(output: str, case: str) -> Receipt | None:
     if case.startswith(PLAYED):
         return played_receipt(output, case)
-    for prefix in ("format = 1", "tools: format = 1"):
+    for prefix in ("format = 1", "replay: format = 1"):
         start = output.find(prefix)
         if start < 0:
             continue
         try:
-            parsed = toml(output[start:].removeprefix("tools: "))
+            parsed = toml(output[start:].removeprefix("replay: "))
         except tomllib.TOMLDecodeError:
             continue
         cases = parsed.get("cases")

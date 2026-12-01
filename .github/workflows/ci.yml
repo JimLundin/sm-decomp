@@ -224,7 +224,7 @@ jobs:
         if: inputs.target == 'played'
         run: |
           for start in 0 6; do
-            cargo run --quiet --locked --profile verify -p tools --bin tools -- replay played \
+            cargo run --quiet --locked --profile verify -p verify --bin replay -- played \
               chain-any-0003-DFD7 "$start" 344 --cache "$SM_REPLAY_DATA/cache" --rom rom/sm.smc \
               --lock scenarios/locks/lsnes.toml
           done

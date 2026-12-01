@@ -16,7 +16,7 @@ the enemy projectile and PLM slots, the HDMA objects, her handlers, pose, positi
 Ridley's slot (function, position, properties) and the music track. The bank logs
 (https://patrickjohnston.org/bank/: 80, 82, 84, 86, 88, 89, 8B, 8F, 90 and A6; local copies
 `$TEMP/collab/escape-survey/ref/`) then named the steps. The played runner
-(`tools replay played`) was run from each row's seed.
+(`replay played`) was run from each row's seed.
 
 **Frames.** A row's cut `c` is movie frame `seed + c`, as `scenarios/replay/stretches.toml`
 counts them: `chain-any-0006-E0B5` 10,163, `0007-E06B` 11,940, `0008-E021` 12,199,

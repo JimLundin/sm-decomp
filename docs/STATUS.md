@@ -16,12 +16,12 @@ behaviour obligations require completed comparisons, and boundary obligations th
 Unsupported result.
 
 ```sh
-TOOLS=target/verify/tools
+REPLAY=target/verify/replay
 INDEX=scenarios/replay/index.toml
-$TOOLS replay list "$INDEX" --rule samus-movement/TravelledDistances
-$TOOLS replay run "$INDEX" --case movement/D-inherited-cut \
+$REPLAY list "$INDEX" --rule samus-movement/TravelledDistances
+$REPLAY run "$INDEX" --case movement/D-inherited-cut \
   --cache "$CACHE" --bundle "$BUNDLE" --rom "$ROM" --native "$NATIVE"
-$TOOLS replay check "$INDEX" --all --baseline scenarios/replay/baseline.toml \
+$REPLAY check "$INDEX" --all --baseline scenarios/replay/baseline.toml \
   --cache "$CACHE" --bundle "$BUNDLE" --rom "$ROM" --native "$NATIVE"
 ```
 
@@ -332,7 +332,7 @@ leap together where the camera tells exactly one of them from either of them; th
 test of the camera's going backwards holds that.
 
 ```sh
-$TOOLS replay played chain-any-0003-DFD7 0 344 \
+$REPLAY played chain-any-0003-DFD7 0 344 \
   --cache "$CACHE" --rom "$ROM" --lock scenarios/locks/lsnes.toml
 ```
 
@@ -797,14 +797,14 @@ flowchart LR
     E[Borrowed stimuli and scope limits] --> C
 ```
 
-Run from the repository root, using the `TOOLS` and `INDEX` above:
+Run from the repository root, using the `REPLAY` and `INDEX` above:
 
 ```sh
-$TOOLS replay map "$INDEX"
-$TOOLS replay map "$INDEX" --case movement/W15
-$TOOLS replay map "$INDEX" --rule samus-movement/TravelledDistances
-$TOOLS replay map "$INDEX" --path crates/clean/samus_movement/src/travel.rs
-$TOOLS replay map "$INDEX" --mapping scenarios/replay/code-map.toml \
+$REPLAY map "$INDEX"
+$REPLAY map "$INDEX" --case movement/W15
+$REPLAY map "$INDEX" --rule samus-movement/TravelledDistances
+$REPLAY map "$INDEX" --path crates/clean/samus_movement/src/travel.rs
+$REPLAY map "$INDEX" --mapping scenarios/replay/code-map.toml \
   --baseline scenarios/replay/baseline.toml --repo . --case audio/native-control
 ```
 

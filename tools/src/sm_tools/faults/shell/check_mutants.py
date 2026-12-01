@@ -137,9 +137,9 @@ def build_executable(
         "--profile",
         "verify",
         "-p",
-        "tools",
+        "verify",
         "--bin",
-        "tools",
+        "replay",
         "--message-format=json",
         "--config",
         "build.rustflags = ['--cap-lints=warn']",
@@ -162,7 +162,7 @@ def build_executable(
         raise process.CommandError(command, built.status)
     executable = (root / reported_executable(output)).resolve()
     if not executable.is_file():
-        message = "reported tools executable is missing"
+        message = "reported replay executable is missing"
         raise ValueError(message)
     return executable
 
@@ -181,7 +181,7 @@ def replay_dependencies(tree: Path, *, locked: bool) -> FrozenOrderedSet[str]:
         cargo(),
         "tree",
         "-p",
-        "tools",
+        "verify",
         "--edges",
         "normal,build",
         "--prefix",
