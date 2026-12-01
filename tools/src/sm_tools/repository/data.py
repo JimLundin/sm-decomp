@@ -95,10 +95,6 @@ class Stretch(TypedDict):
     issue: int
 
 
-class Stretches(TypedDict):
-    stretch: Sequence[Stretch]
-
-
 class RunOutcome(TypedDict):
     status: Literal["pass", "difference", "unsupported"]
     cut: NotRequired[Frame]
@@ -114,8 +110,9 @@ class PlayedRun(TypedDict):
     power_on: bool
 
 
-class Played(TypedDict):
+class MovieProgress(TypedDict):
     run: Sequence[PlayedRun]
+    stretch: Sequence[Stretch]
 
 
 class LockRow(TypedDict):

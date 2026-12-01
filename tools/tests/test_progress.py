@@ -88,13 +88,7 @@ room = "0000"
 movie_frame = 8
 capture.any-example = { room_index = 2 }
 """,
-        "scenarios/replay/stretches.toml": """movie = "any"
-[[stretch]]
-name = "First"
-frames = [1, 8]
-issue = 1
-""",
-        "scenarios/replay/played.toml": """movie = "any"
+        "scenarios/replay/movie-progress.toml": """movie = "any"
 [[run]]
 row = "any-power-on"
 start = 0
@@ -104,6 +98,11 @@ seed_frame = 0
 power_on = true
 frames = [1, 5]
 outcome = { status = "unsupported", cut = 6, dependency = "example" }
+
+[[stretch]]
+name = "First"
+frames = [1, 8]
+issue = 1
 """,
     }
     for name, content in documents.items():

@@ -1,11 +1,14 @@
-# The reviewed played runs of the milestone's movie: each a lock row of
-# scenarios/locks/lsnes.toml played by the engine alone from a seed cut, with the movie's pads and
-# nothing fed back, compared at every frame cut (verify::replay::played). `tools report` turns
-# them into the dashboard's progress in movie frames (verify::report::progress); its tests fail when a
-# run disagrees with the lock. An integrator whose work moves a run changes it here, and the root
-# reviews it at landing.
+# The milestone's movie as the engine plays it: the reviewed played runs, which are proof over
+# frame cuts, and the stretches being worked, which are display intervals. Only a run from
+# power-on advances the frontier: a stretch names frames and proves nothing.
 #
-# [[run]]: `row` the lock row; `start` the seed cut; `end` the last cut asked for; `held` the
+# [[run]]: a lock row of scenarios/locks/lsnes.toml played by the engine alone from a seed cut,
+# with the movie's pads and nothing fed back, compared at every frame cut
+# (verify::replay::played). `tools report` turns the runs into the dashboard's progress in movie
+# frames (verify::report::progress); its tests fail when a run disagrees with the lock. An
+# integrator whose work moves a run changes it here, and the root reviews it at landing.
+#
+# `row` the lock row; `start` the seed cut; `end` the last cut asked for; `held` the
 # cuts after the seed whose compared fields all matched; `outcome` with status "pass" when
 # every cut through `end` held, or status "difference" or "unsupported" with the exact cut
 # and field or dependency where the run stopped.
@@ -15,6 +18,17 @@
 # after the previous row's last cut. `seed_frame` is the seed cut's frame, `frames` the first and
 # last frame the run held, and `power_on` whether it starts from the console's power-on, frame 0;
 # the report's tests check all three against the lock.
+#
+# [[stretch]]: the stretches in movie order. The dashboard draws each where it lies in the movie,
+# with a bar of its frames that pass in the headline's marks or a tick once all of them do, and
+# its work issue, the first one not yet whole in bold. The stretches cover the milestone's frames
+# back to back, frame 1 to the frame of the seed that ends it, and the report fails when they
+# leave a gap or overlap. Adding a scoped piece of the movie is splitting a row.
+#
+# `name` what the player sees, as the dashboard shows it; `frames` its first and last movie
+# frame as the dashboard counts them, frame f being the cut compared once the movie's frame
+# before it has played, so frame 0 is power-on and docs/architecture/domains.md §4's frames,
+# counted as the frames played, are one less; `issue` the work issue that plays it.
 
 movie = "any"
 
@@ -364,3 +378,55 @@ outcome = { status = "pass" }
 seed_frame = 11432
 frames = [11433, 13311]
 power_on = false
+
+[[stretch]]
+# From power-on: its cut c is frame c, and the title begins at cut 271.
+name = "Boot"
+frames = [1, 270]
+issue = 752
+
+[[stretch]]
+name = "The title and menus"
+frames = [271, 568]
+issue = 752
+
+# From seed any-opening:1.
+[[stretch]]
+name = "The intro"
+frames = [569, 7512]
+issue = 756
+
+# From seed any-opening:5.
+[[stretch]]
+name = "The flight to Ceres"
+frames = [7513, 8315]
+issue = 756
+
+# From seed any-opening:6.
+[[stretch]]
+name = "Her arrival"
+frames = [8316, 8538]
+issue = 756
+
+# From seed any-boundary:1.
+[[stretch]]
+name = "Rooms 1 to 5"
+frames = [8539, 10162]
+issue = 748
+
+# From seed any-boundary:6: Ridley waking and his fight, until the escape's timer starts.
+[[stretch]]
+name = "Ridley's room"
+frames = [10163, 11772]
+issue = 753
+
+[[stretch]]
+name = "The escape"
+frames = [11773, 13236]
+issue = 757
+
+# Through seed any-opening:7, the milestone's end.
+[[stretch]]
+name = "The explosion and the flight to Zebes"
+frames = [13237, 15196]
+issue = 757

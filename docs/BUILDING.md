@@ -259,7 +259,7 @@ and model for routine mirroring. Rebuild the salted scanner data with
 
 1. The two runners above pass, and `uv run --locked --project tools pytest tools/tests/lane`
    passes.
-2. The played selection checks every declaration in `scenarios/replay/played.toml`. Each
+2. The played selection checks every run in `scenarios/replay/movie-progress.toml`. Each
    `PLAYED` line shows the observed and reviewed counts and stops. The command exits
    successfully when every declaration holds.
 
@@ -293,9 +293,9 @@ read the tree with `JSON.parse(document.getElementById("repository").textContent
 
 `cargo run --locked -q -p tools --bin tools -- report` prints the replay progress used by the
 page. It reads the milestone in [domains.toml](architecture/domains.toml), the reviewed
-[played runs](../scenarios/replay/played.toml), the lock and the
-[stretches](../scenarios/replay/stretches.toml). The headline shows frames held from power-on,
-frames held from a later seed and frames still open. A stretch earns a tick when a single run
+played runs and stretches of [movie-progress.toml](../scenarios/replay/movie-progress.toml)
+and the lock. The headline shows frames held from power-on, frames held from a later seed and
+frames still open. A stretch earns a tick when a single run
 from power-on covers it. The `progress-report` suite checks the inputs at landing.
 
 ## Credits and licence

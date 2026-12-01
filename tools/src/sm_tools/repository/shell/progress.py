@@ -1,6 +1,6 @@
 lazy from pathlib import Path
 
-from sm_tools.repository.data import Domains, MovieSeeds, Played, Stretches
+from sm_tools.repository.data import Domains, MovieProgress, MovieSeeds
 from sm_tools.repository.progress import measure
 from sm_tools.shell.repository_data import RepositoryDataError, read
 lazy from sm_tools.repository.data import Milestone
@@ -25,9 +25,7 @@ def read_progress(root: Path) -> Progress:
     if milestone is None:
         message = f"{path}: missing milestone"
         raise RepositoryDataError(message)
+    movie = read(root / "scenarios/replay/movie-progress.toml", MovieProgress)
     return measure(
-        milestone,
-        _end_frame(root, milestone),
-        read(root / "scenarios/replay/stretches.toml", Stretches)["stretch"],
-        read(root / "scenarios/replay/played.toml", Played)["run"],
+        milestone, _end_frame(root, milestone), movie["stretch"], movie["run"]
     )
