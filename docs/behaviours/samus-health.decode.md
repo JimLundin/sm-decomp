@@ -349,7 +349,7 @@ production Maintenance supplies the carried Health result.
 
 ## The whole-frame step
 
-MODEL §1 decisions 35 and 36 leave intra-frame timing to T1. The spec now states
+MODEL §1 decision 35 leaves intra-frame timing to T1. The spec now states
 Health as one step per frame: the frame's tail impact and admission in, Health's
 State as the frame leaves it, the warning sound and protection while drawn out. The
 staged surface it replaces had three caller-sequenced entries within one frame (the
