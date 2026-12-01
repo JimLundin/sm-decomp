@@ -66,7 +66,7 @@ design doc in `docs/architecture` and the engine's current code for your domain.
    a routine, an enum ordered like a RAM code, a word the lexicon flags, and a rule or a shape
    another landed spec already states. Run
    `cargo cleanroom scan` on the spec and vectors,
-   `"$STANDARDS/rust/check.sh" commit --checks=doc-links --suites= .`, and
+   `"$STANDARDS_AUDIT/rust/check.sh" commit --checks=doc-links --suites= .`, and
    `cargo checks mechanisms BASE` against the spec's base. Done when all three pass.
 8. **Commit** and push your branch. Report: scope, units, the mechanisms the spec states rows of and
    any mechanism item for the root, the vectors (recorded and constructed), the reference model's

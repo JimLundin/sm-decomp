@@ -98,9 +98,10 @@ landing.
    `crates/game`'s net change and the engine's: a net gain the integration doesn't explain is a
    finding for the integrator, and each piece of wiring a shared type or a model output would
    remove is named. When the engine grows, write the landing body's `Engine growth:` line in the
-   verdict: the feature or the readability gain those lines buy. Run `cargo checks clones
-   origin/main` on the branch; each family it names is a finding for the change that adds it. The
-   root decides whether a cut is worthwhile after your report; your verdict covers the behavioural,
+   verdict: the feature or the readability gain those lines buy. Run the Rust runner's
+   duplication unit against `origin/main` as described in [BUILDING](../../../docs/BUILDING.md).
+   Each new clone it reports is a finding for the change that adds it. The root decides
+   whether a cut is worthwhile after your report; your verdict covers the behavioural,
    barrier and engineering requirements.
 7. **The blind review**, when it ran. Compare the reviewer's "what the code does" with the spec,
    and turn each misreading into a finding about a name, a doc or a shape. Say whether the next

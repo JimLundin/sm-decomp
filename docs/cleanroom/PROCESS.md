@@ -304,7 +304,7 @@ Each step names its owner, what it waits for, and its done-condition.
     change back ([root](../../.agents/skills/root/SKILL.md#landing)). The landing body gives the
     round's line change for the model, game's wiring and the tests apart, and the gate's
     `Engine growth:` line when the engine grows: the land tool stops a growing landing without
-    one. The `clones` suite refuses a block the engine holds in more places than `main`.
+    one. The Rust runner's duplication unit flags new Rust clones against `origin/main`.
 12. **Queue** (root). Every gap goes to the observer, and every shape finding to the next brief.
     A finding that names a shape another domain also holds is a mechanism item: the root runs it
     as its own round in `types` before the next behaviour round of either domain, and lists the

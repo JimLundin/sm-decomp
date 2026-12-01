@@ -9,28 +9,43 @@ Credits and licences for the tools and data the project uses are [below](#credit
 cargo build --release -p app             # the production application: target/release/super-metroid
 cargo build --profile verify -p verify --bin replay  # indexed replay: target/verify/replay
 cargo build --profile verify -p tools     # project reports: target/verify/tools
-"$STANDARDS/rust/check.sh" step --checks=format,lint,test,workflows,doc-links .  # the Rust units and every suite
-"$STANDARDS_PYTHON/python/check.sh" step tools                       # the tools' Python units
+"$STANDARDS/rust/check.sh" step --checks=format,lint,test,workflows .
+"$STANDARDS_AUDIT/rust/check.sh" step --checks=doc-links,duplication --suites= \
+  --duplication-base=origin/main .
+"$STANDARDS/python/check.sh" step tools
 uv run --locked --project tools volume [REV] # the code lines in the app binary, and their change
 ```
 
 ## The checks
 
 The [standards](https://github.com/JimLundin/standards)' runners run every check locally and in
-CI. In `tools/pyproject.toml`, `tool.sm_tools.standards.rust` pins the Rust runner. The
-`ordered` dependency pins the Python runner. `worktree add` and
-`uv run --locked --project tools worktree standards` fetch and print both checkouts under
-`$TEMP/sm-standards/<rev>`. Set `STANDARDS` to the Rust checkout and `STANDARDS_PYTHON` to the
-Python checkout. The `step` tier runs only where the owner allows it, which the devbox does with
-`STANDARDS_LOCAL_TIERS=1`. Standards runs take no machine lock, so lanes and landings run their
-checks side by side.
+CI. In `tools/pyproject.toml`, the `ordered` dependency pins the main Rust and Python runner.
+`tool.sm_tools.standards.audit` pins the runner for Markdown links and Rust duplication.
+`worktree add` and `uv run --locked --project tools worktree standards` fetch and print both
+checkouts under `$TEMP/sm-standards/<rev>`. Set `STANDARDS` to the main checkout and
+`STANDARDS_AUDIT` to the checkout for the two checks. The `step` tier runs where the owner
+allows it. On the devbox set `STANDARDS_LOCAL_TIERS=1`. Each Rust runner checks its own version
+of `rust-decisions` when it is on `PATH`. Omit it from the check environment for these
+commands. Standards runs take no machine lock, so lanes and landings run their checks side
+by side.
 
 The repository root is a Rust project for the runner. It runs the format, lint and test units of
-each package, with cargo-nextest at the standards' `NEXTEST` pin for tests. The runner also checks
-workflows and doc links, then runs the suites of
-[`checks.toml`](../checks.toml): the dependency rules (`cargo deny`), the crate, clone, copy,
-literal, game-boundary, mechanism and clean-room checks, the shared Rust comment check,
-replay progress, the planted faults' manifest and the adjusted vectors. The `step` tier
+each package and the tests with cargo-nextest at the standards' `NEXTEST` pin. The audit runner
+checks Markdown links and anchors and uses jscpd to find new Rust clones against the base.
+The detector covers Rust throughout the repository, including tests, and requires a match of
+at least 70 tokens across eight lines. CI uses the pull request's base
+commit or the previous tip on pushes to main. Scheduled runs scan the scheduled main
+commit against itself. Manual runs compare against `origin/main`.
+To run only the duplication unit locally, fetch `origin/main` and run:
+
+```sh
+"$STANDARDS_AUDIT/rust/check.sh" commit --checks=duplication --suites= --duplication-base=origin/main .
+```
+
+The main Rust runner also runs the suites of [`checks.toml`](../checks.toml): the dependency rules
+(`cargo deny`), the crate, copy, literal, game-boundary, mechanism and clean-room checks,
+the shared Rust comment check, replay progress, the planted faults' manifest and the
+adjusted vectors. The `step` tier
 adds the adjusted vectors' probes, the engine's size,
 replay, the content tests and the faults. `tools/` is a Python project of its own, held to the
 Python standard with its tests. Only shell modules take entries in `tools/exceptions.toml`.

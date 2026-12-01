@@ -1,18 +1,18 @@
 name: Python tools
 description: >-
-  Checks out the pinned Rust and Python standards runners. Installs the Python runner's uv and
-  Python pins. Exports STANDARDS, STANDARDS_PYTHON and the Rust runner's NEXTEST pin.
+  Checks out the pinned standards and audit runners. Installs the main runner's uv and Python
+  pins. Exports STANDARDS, STANDARDS_AUDIT and the main runner's tool pins.
 runs:
   using: composite
   steps:
     - name: Check out the pinned standards runners
       shell: bash
       run: |
-        read -r rust_rev python_rev <<<"$(python3 - <<'PYTHON'
+        read -r full_rev audit_rev <<<"$(python3 - <<'PYTHON'
         import tomllib
         with open("tools/pyproject.toml", "rb") as config:
             tools = tomllib.load(config)["tool"]
-        print(tools["sm_tools"]["standards"]["rust"], tools["uv"]["sources"]["ordered"]["rev"])
+        print(tools["uv"]["sources"]["ordered"]["rev"], tools["sm_tools"]["standards"]["audit"])
         PYTHON
         )"
         checkout_runner() {
@@ -20,14 +20,13 @@ runs:
           git -C "$1" fetch -q --depth 1 https://github.com/JimLundin/standards "$2"
           git -C "$1" checkout -q FETCH_HEAD
         }
-        rust="$RUNNER_TEMP/standards-rust"
-        python="$RUNNER_TEMP/standards-python"
-        checkout_runner "$rust" "$rust_rev"
-        checkout_runner "$python" "$python_rev"
-        grep -Ev '^(#|NEXTEST=)' "$python/tools.env" >>"$GITHUB_ENV"
-        grep '^NEXTEST=' "$rust/tools.env" >>"$GITHUB_ENV"
-        echo "STANDARDS=$rust" >>"$GITHUB_ENV"
-        echo "STANDARDS_PYTHON=$python" >>"$GITHUB_ENV"
+        full="$RUNNER_TEMP/standards"
+        audit="$RUNNER_TEMP/standards-audit"
+        checkout_runner "$full" "$full_rev"
+        checkout_runner "$audit" "$audit_rev"
+        grep -v '^#' "$full/tools.env" >>"$GITHUB_ENV"
+        echo "STANDARDS=$full" >>"$GITHUB_ENV"
+        echo "STANDARDS_AUDIT=$audit" >>"$GITHUB_ENV"
     - uses: astral-sh/setup-uv@v7
       with:
         version: ${{ env.UV }}

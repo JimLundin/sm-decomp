@@ -8,13 +8,12 @@ import tempfile
 import time
 from pathlib import Path
 lazy from collections.abc import Generator, Sequence
-lazy from typing import Literal
 
 from msgspec import DecodeError
 from ordered import FrozenList, FrozenOrderedSet
 
 from sm_tools.ci.shell.mtimes import date_since
-from sm_tools.lane.core.land import RUST_CHECKS, LandingError
+from sm_tools.lane.core.land import RUST_CHECKS, LandingError, audit_command
 from sm_tools.lane.core.worktree import (
     ADD_LOCK,
     BOARD_ID,
@@ -481,11 +480,18 @@ def build_seed(seed: Path) -> int:
             "worktree", "add", "-q", "--detach", str(seed), "origin/main"
         )
     (seed / SEEDED).unlink(missing_ok=True)
-    place = standards(seed, "rust")
+    place = standards(seed)
     if place is None:
         return 1
     rust = (str(place / "rust/check.sh"), "step", RUST_CHECKS, ".")
     _ = subprocess.run(rust, cwd=seed, check=True)
+    if read(seed / "tools/pyproject.toml", Pyproject).tool.sm_tools is not None:
+        audit = standards(seed, audit=True)
+        if audit is None:
+            return 1
+        _ = subprocess.run(
+            audit_command(str(audit), "origin/main"), cwd=seed, check=True
+        )
     _ = subprocess.run(
         SEED_BUILD,
         cwd=seed,
@@ -521,8 +527,8 @@ def fetch_standards(rev: str, place: Path) -> None:
         shutil.rmtree(building)
 
 
-def standards(top: Path, language: Literal["rust", "python"]) -> Path | None:
-    variable = "STANDARDS" if language == "rust" else "STANDARDS_PYTHON"
+def standards(top: Path, *, audit: bool = False) -> Path | None:
+    variable = "STANDARDS_AUDIT" if audit else "STANDARDS"
     if chosen := os.environ.get(variable):
         place = Path(chosen)
     else:
@@ -530,32 +536,33 @@ def standards(top: Path, language: Literal["rust", "python"]) -> Path | None:
         try:
             tool = read(config, Pyproject).tool
         except (OSError, RepositoryDataError) as error:
-            print(
-                f"could not read the {language} standards pin: {error}; set {variable}"
-            )
+            print(f"could not read the standards pin: {error}. Set {variable}.")
             return None
-        rust = tool.sm_tools
+        if audit and tool.sm_tools is None:
+            return None
         rev = (
-            rust.standards.rust
-            if language == "rust" and rust is not None
+            tool.sm_tools.standards.audit
+            if audit and tool.sm_tools is not None
             else tool.uv.sources.ordered.rev
         )
         place = scratch() / "sm-standards" / rev
-        if not (place / language / "check.sh").is_file():
+        if not (place / "rust/check.sh").is_file():
             fetch_standards(rev, place)
-    if (place / language / "check.sh").is_file():
+    if (place / "rust/check.sh").is_file() and (
+        audit or (place / "python/check.sh").is_file()
+    ):
         return place
-    print(f"no {language} standards runner at {place}; set {variable}")
+    print(f"no standards runner at {place}. Set {variable}.")
     return None
 
 
 def show_standards(top: Path) -> int:
-    rust = standards(top, "rust")
-    python = standards(top, "python")
-    if rust is None or python is None:
+    full = standards(top)
+    if full is None:
         return 1
-    print(f"worktree: Rust standards (STANDARDS) are at {rust}")
-    print(f"worktree: Python standards (STANDARDS_PYTHON) are at {python}")
+    print(f"worktree: standards (STANDARDS) are at {full}")
+    if audit := standards(top, audit=True):
+        print(f"worktree: audit standards (STANDARDS_AUDIT) are at {audit}")
     return 0
 
 

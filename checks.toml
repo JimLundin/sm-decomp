@@ -40,12 +40,6 @@ command = "cargo checks copies origin/main"
 tier = "commit"
 
 [[suite]]
-name = "clones"
-command = "cargo checks clones origin/main"
-[[suite.when]]
-tier = "commit"
-
-[[suite]]
 name = "literals"
 command = "cargo checks literals origin/main"
 [[suite.when]]

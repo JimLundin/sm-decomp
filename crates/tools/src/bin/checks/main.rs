@@ -1,5 +1,4 @@
 mod changes;
-mod clones;
 mod copies;
 mod crate_rules;
 mod game_boundary;
@@ -11,7 +10,7 @@ use std::path::Path;
 use std::process::ExitCode;
 
 const USAGE: &str = "usage: checks crate-rules\n       \
-                     checks copies BASE\n       checks clones BASE|--list\n       \
+                     checks copies BASE\n       \
                      checks literals BASE|--write\n       \
                      checks game-boundary BASE|--write\n       checks mechanisms BASE";
 
@@ -19,8 +18,6 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result = match args.as_slice() {
         [command] if command == "crate-rules" => crate_rules::run(Path::new(".")),
-        [command, flag] if command == "clones" && flag == "--list" => clones::list(Path::new(".")),
-        [command, base] if command == "clones" => clones::run(Path::new("."), base),
         [command, base] if command == "copies" => copies::run(Path::new("."), base),
         [command, flag] if command == "literals" && flag == "--write" => {
             literals::write(Path::new("."))

@@ -510,12 +510,12 @@ def land(
 
 
 def checks_in(worktree: Path, landing_base: str) -> FrozenList[FrozenList[str]]:
-    rust = standards(worktree, "rust")
-    python = standards(worktree, "python")
-    if rust is None or python is None:
+    full = standards(worktree)
+    audit = standards(worktree, audit=True)
+    if full is None or audit is None:
         message = "no standards checkout to run the checks with"
         raise LandingError(message)
-    return proving(str(rust), str(python), landing_base)
+    return proving(str(full), str(audit), landing_base)
 
 
 def parser() -> argparse.ArgumentParser:

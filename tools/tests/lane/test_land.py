@@ -696,22 +696,42 @@ def test_a_notes_push_origin_keeps_rejecting_fails_by_name(
     assert pauses == sorted(pauses)
 
 
-def test_landing_proves_and_verifies_with_each_languages_runner(
+def test_landing_proves_and_verifies_only_the_audit_units_with_its_new_runner(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    rust = tmp_path / "rust-standards"
-    python = tmp_path / "python-standards"
-    for runner in (rust / "rust/check.sh", python / "python/check.sh"):
+    full = tmp_path / "standards"
+    audit = tmp_path / "audit"
+    for runner in (
+        full / "rust/check.sh",
+        full / "python/check.sh",
+        audit / "rust/check.sh",
+    ):
         runner.parent.mkdir(parents=True)
         _ = runner.write_text("")
-    monkeypatch.setenv("STANDARDS", str(rust))
-    monkeypatch.setenv("STANDARDS_PYTHON", str(python))
+    monkeypatch.setenv("STANDARDS", str(full))
+    monkeypatch.setenv("STANDARDS_AUDIT", str(audit))
 
-    rust_proof, python_proof, _, rust_verify, python_verify = (
+    rust, audit_proof, python, _, rust_verify, audit_verify, python_verify = (
         lane_land.checks_in(tmp_path, "origin/main")
     )
-    assert rust_proof[0] == rust_verify[0] == str(rust / "rust/check.sh")
-    assert (
-        python_proof[0] == python_verify[0] == str(python / "python/check.sh")
+    assert tuple(rust) == (
+        str(full / "rust/check.sh"),
+        "step",
+        "--checks=format,lint,test,workflows",
+        ".",
     )
-    assert "doc-links" in rust_proof[2].removeprefix("--checks=").split(",")
+    assert tuple(audit_proof) == (
+        str(audit / "rust/check.sh"),
+        "step",
+        "--checks=doc-links,duplication",
+        "--suites=",
+        "--duplication-base=origin/main",
+        ".",
+    )
+    assert tuple(python) == (str(full / "python/check.sh"), "step", "tools")
+    for proof, verify in zip(
+        (rust, audit_proof, python),
+        (rust_verify, audit_verify, python_verify),
+        strict=True,
+    ):
+        assert tuple(verify) == (*proof[:2], "--verify", *proof[2:])

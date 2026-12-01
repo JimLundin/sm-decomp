@@ -47,7 +47,7 @@ checks = { git = "https://github.com/JimLundin/standards", subdirectory = "check
 ordered = { git = "https://github.com/JimLundin/standards", subdirectory = "python/ordered", rev = "055a7fa79763809581e7402bf783be0cb33b0391" }
 
 [tool.sm_tools.standards]
-rust = "bcd394b386c29cad9bb862c909a6e98f67756ec3"
+audit = "bcd394b386c29cad9bb862c909a6e98f67756ec3"
 
 [tool.importlinter]
 root_package = "sm_tools"
