@@ -359,6 +359,8 @@ path = "src/sm_tools/repository/data.py"
 rule = "unused"
 names = [
     "CaptureSeedRow.room_index",
+    "PlayedRun.power_on",
+    "PlayedRun.seed_frame",
     "ReplayBaseline.format",
     "ReplayIndex.engine_api",
     "ReplayIndex.format",
@@ -366,6 +368,17 @@ names = [
     "ReplayLock.format",
 ]
 reason = "msgspec reads these TypedDict fields by name to enforce repository data schemas"
+
+[[exception]]
+path = "src/sm_tools/repository/progress.py"
+rule = "unused"
+names = ["RunProgress.power_on", "RunProgress.seed_frame", "RunProgress.stop_frame"]
+reason = "the report consumer reads the run fields by key"
+[[exception]]
+path = "src/sm_tools/repository/shell/progress.py"
+rule = "unused"
+names = ["read_progress"]
+reason = "public query for the report document"
 
 [[exception]]
 path = "src/sm_tools/shell/engine_runner.py"

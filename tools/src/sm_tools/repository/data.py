@@ -74,8 +74,48 @@ class Model(TypedDict):
     name: str
 
 
+Frame = Annotated[int, Meta(ge=0)]
+FrameSpan = tuple[Frame, Frame]
+
+
+class Milestone(TypedDict):
+    name: str
+    movie: str
+    ends: Annotated[str, Meta(pattern=r"^[^:]+:[0-9]+\Z")]
+
+
 class Domains(TypedDict):
     model: NotRequired[Sequence[Model]]
+    milestone: NotRequired[Milestone]
+
+
+class Stretch(TypedDict):
+    name: str
+    frames: FrameSpan
+    issue: int
+
+
+class Stretches(TypedDict):
+    stretch: Sequence[Stretch]
+
+
+class RunOutcome(TypedDict):
+    status: Literal["pass", "difference", "unsupported"]
+    cut: NotRequired[Frame]
+
+
+class PlayedRun(TypedDict):
+    row: str
+    start: Frame
+    end: Frame
+    held: Frame
+    outcome: RunOutcome
+    seed_frame: Frame
+    power_on: bool
+
+
+class Played(TypedDict):
+    run: Sequence[PlayedRun]
 
 
 class LockRow(TypedDict):
