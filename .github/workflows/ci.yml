@@ -218,7 +218,7 @@ jobs:
         run: uv run --project tools --locked replay-data fetch --sealed-rom rom/payload.enc rom/sm.smc "$SM_REPLAY_DATA"
       - name: Run one verification library test
         if: contains(inputs.target, '::')
-        run: uv run --project tools --locked replay-data run required-witnesses "$TARGET"
+        run: uv run --project tools --locked replay-data run run witnesses "$TARGET"
       - name: Play the M0 room alone from its seed
         # Diagnostic: prints the cuts held and where the run stopped, by cut and field name only.
         if: inputs.target == 'played'

@@ -1,0 +1,272 @@
+import argparse
+import os
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from functools import partial
+from pathlib import Path
+from typing import Annotated, cast
+lazy from collections.abc import Callable, Mapping, Sequence
+
+import msgspec
+from ordered import FrozenList, FrozenOrderedSet
+
+from sm_tools.ci.core.witnesses import (
+    DESCRIPTION,
+    NAME,
+    NAME_ERROR,
+    TEST_HELP,
+    available,
+    discovery_failure,
+    inclusion,
+    missing,
+    passed,
+    required,
+    single_test,
+    verdict_without_output,
+)
+from sm_tools.core.engine_runner import (
+    BuildContext,
+    BuildRequest,
+    CargoTarget,
+    Outcome,
+    Receipt,
+    quote,
+)
+from sm_tools.shell import process
+from sm_tools.shell.engine_runner import Job, JobResult, workspace_packages
+from sm_tools.shell.repository_data import read
+from sm_tools.shell.run_context import execute
+
+ROOT = Path(__file__).resolve().parents[5]
+MANIFEST = "required-witnesses.toml"
+
+
+class Arguments(argparse.Namespace):
+    test: str | None = None
+
+
+def witness_names(path: Path) -> FrozenList[str]:
+    schema = cast(
+        "type[dict[str, list[str]]]",
+        Annotated[
+            dict[
+                str,
+                Annotated[
+                    list[
+                        Annotated[
+                            str, msgspec.Meta(pattern=rf"\A{NAME.pattern}\Z")
+                        ]
+                    ],
+                    msgspec.Meta(min_length=1),
+                ],
+            ],
+            msgspec.Meta(min_length=1),
+        ],
+    )
+    groups = read(path, schema)
+    try:
+        return required(
+            FrozenList(name for group in groups.values() for name in group)
+        )
+    except ValueError as error:
+        message = f"{path}: {error}"
+        raise ValueError(message) from error
+
+
+def libtest(
+    binary: Path, cwd: Path, environment: Mapping[str, str], *args: str
+) -> process.Finished:
+    return process.run((str(binary), *args), cwd=cwd, environment=environment)
+
+
+@dataclass(frozen=True, slots=True)
+class Witnesses:
+    target: str
+    log: Callable[[str], None]
+    environment: Mapping[str, str]
+    on_missing: Callable[[], None] = lambda: None
+
+    def discover(self, binary: Path, verify: Path) -> FrozenOrderedSet[str]:
+        listing = libtest(
+            binary,
+            verify,
+            self.environment,
+            "--list",
+            inclusion(selected=bool(self.target)),
+        )
+        if listing.status:
+            raise ValueError(discovery_failure(listing.status))
+        return available(listing.stdout.decode("utf-8", errors="replace"))
+
+    def run_one(
+        self, binary: Path, verify: Path, name: str
+    ) -> tuple[Outcome, FrozenList[str]]:
+        try:
+            finished = libtest(
+                binary,
+                verify,
+                self.environment,
+                *single_test(name, inclusion(selected=bool(self.target))),
+            )
+            done = verdict_without_output(
+                name,
+                finished.status,
+                finished.stdout.decode("utf-8", errors="replace"),
+            )
+        except (OSError, ValueError) as error:
+            return "incomplete", FrozenList((
+                f"INFRASTRUCTURE FAILURE: {error}",
+            ))
+        return ("passed" if done.passed else "failed"), done.lines
+
+    def execute(
+        self, binary: Path, verify: Path, scratch: Path, names: FrozenList[str]
+    ) -> JobResult:
+        try:
+            listed = self.discover(binary, verify)
+        except (OSError, ValueError) as error:
+            self.log(f"INFRASTRUCTURE FAILURE: {error}")
+            return JobResult("incomplete")
+
+        absent = missing(names, listed, selected=bool(self.target))
+        if absent:
+            self.on_missing()
+            for line in absent:
+                self.log(line)
+            results = FrozenList[Outcome](
+                "incomplete" if name in listed else "failed" for name in names
+            )
+        else:
+            results = self.run_all(binary, verify, names)
+
+        output = scratch / "witnesses.toml"
+        _ = output.write_text(detail(names, results), encoding="utf-8")
+        return JobResult(
+            "failed" if absent else aggregate(results), FrozenList((output,))
+        )
+
+    def run_all(
+        self, binary: Path, verify: Path, names: FrozenList[str]
+    ) -> FrozenList[Outcome]:
+        results: list[Outcome] = []
+        with ThreadPoolExecutor(os.process_cpu_count()) as pool:
+            for outcome, lines in pool.map(
+                partial(self.run_one, binary, verify), names
+            ):
+                for line in lines:
+                    self.log(line)
+                results.append(outcome)
+
+        if "incomplete" not in results:
+            self.log(
+                passed(
+                    FrozenList(result == "passed" for result in results),
+                    selected=bool(self.target),
+                )
+            )
+        return FrozenList(results)
+
+    def job(self, checkout: Path, package: str) -> Job:
+        verify = checkout / "crates/verify"
+        names = (
+            FrozenList((self.target,))
+            if self.target
+            else witness_names(verify / MANIFEST)
+        )
+        request = BuildRequest(
+            BuildContext(
+                checkout,
+                Path(self.environment.get("CARGO_TARGET_DIR") or "target"),
+                "verify",
+                cargo=self.environment.get("CARGO") or "cargo",
+            ),
+            CargoTarget(package, "verify", "lib", test=True),
+        )
+
+        def selected(
+            paths: Mapping[BuildRequest, Path], scratch: Path
+        ) -> JobResult:
+            return self.execute(paths[request], verify, scratch, names)
+
+        return Job("witnesses", FrozenList((request,)), selected)
+
+
+def detail(names: FrozenList[str], results: FrozenList[Outcome]) -> str:
+    return "\n".join(
+        line
+        for name, result in zip(names, results, strict=True)
+        for line in (
+            "[[witness]]",
+            f"name = {quote(name)}",
+            f"outcome = {quote(result)}",
+            "",
+        )
+    )
+
+
+def aggregate(results: FrozenList[Outcome]) -> Outcome:
+    if "incomplete" in results:
+        return "incomplete"
+    if "failed" in results:
+        return "failed"
+    return "passed"
+
+
+def job(
+    checkout: Path,
+    package: str,
+    target: str,
+    log: Callable[[str], None],
+    *,
+    environment: Mapping[str, str],
+) -> Job:
+    return Witnesses(target, log, environment).job(checkout, package)
+
+
+def exit_status(receipt: Receipt, *, missing_test: bool) -> int:
+    if any(build.outcome == "failed" for build in receipt.builds):
+        return 2
+    if receipt.jobs[0].outcome == "incomplete":
+        return 3
+    if missing_test:
+        return 4
+    return 0 if receipt.passed else 5
+
+
+def run(args: Sequence[str]) -> int:
+    parser = argparse.ArgumentParser(
+        prog="run witnesses", description=DESCRIPTION
+    )
+    _ = parser.add_argument("test", nargs="?", help=TEST_HELP)
+    target = parser.parse_args(args, namespace=Arguments()).test or ""
+    if target and not NAME.fullmatch(target):
+        parser.error(NAME_ERROR)
+    missing_test = False
+
+    def mark_missing() -> None:
+        nonlocal missing_test
+        missing_test = True
+
+    environment = os.environ
+    try:
+        packages = workspace_packages(ROOT, environment.get("CARGO") or "cargo")
+        selected = Witnesses(
+            target, partial(print, flush=True), environment, mark_missing
+        )
+        receipt = execute(
+            f"witnesses {target}" if target else "witnesses",
+            (selected.job(ROOT, packages[ROOT / "crates/verify"]),),
+            root=ROOT,
+            environment=environment,
+        )
+    except (
+        OSError,
+        TypeError,
+        ValueError,
+        KeyError,
+        process.CommandError,
+    ) as error:
+        print(f"INFRASTRUCTURE FAILURE: {error}", file=sys.stderr)
+        return 3
+    return exit_status(receipt, missing_test=missing_test)

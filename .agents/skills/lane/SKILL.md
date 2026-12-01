@@ -79,7 +79,7 @@ role skill your brief names. For engineering work, follow the task route in AGEN
     (`replay::movement_touchdown::tests::…` in `crates/verify/src/replay/movement_touchdown`).
     Grep those modules for each type, field and function the lane changed, for example
     `grep -rlw World crates/verify/src/replay`, and run each match by its exact name:
-    `uv run --locked --project tools replay-data run required-witnesses NAME`. The tool takes
+    `uv run --locked --project tools replay-data run run witnesses NAME`. The tool takes
     one name, or none for all of them. `--affected` names only the whole replay suite here.
 
   `$STANDARDS` is the standards checkout at the commit

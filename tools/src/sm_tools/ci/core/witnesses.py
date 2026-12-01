@@ -14,18 +14,6 @@ SUMMARY = re.compile(
     re.MULTILINE,
 )
 LIST_SUMMARY = re.compile(r"^(\d+) tests?, \d+ benchmarks?$", re.MULTILINE)
-BUILD = FrozenList((
-    "cargo",
-    "test",
-    "--locked",
-    "--profile",
-    "verify",
-    "-p",
-    "verify",
-    "--lib",
-    "--no-run",
-    "--message-format=json-render-diagnostics",
-))
 LISTED = ": test"
 
 
@@ -58,10 +46,6 @@ def required(names: FrozenList[str]) -> FrozenList[str]:
 
 def inclusion(*, selected: bool) -> str:
     return "--include-ignored" if selected else "--ignored"
-
-
-def build_failure(status: int) -> str:
-    return f"BUILD FAILURE (cargo exit {status})"
 
 
 def discovery_failure(status: int) -> str:
@@ -100,7 +84,7 @@ def verdict_without_output(name: str, status: int, stdout: str) -> Completion:
             and f"test {name} ... {verdict.summary}" in stdout.splitlines()
         ):
             reproduce = FrozenList((
-                f"Reproduce with uv run --locked --project tools required-witnesses {name}",
+                f"Reproduce with uv run --locked --project tools replay-data run run witnesses {name}",
             ))
             return Completion(
                 passed=status == 0,
