@@ -155,7 +155,7 @@ fn superseded_missing_input_is_replaced_by_the_effective_input() {
     assert_eq!(table, effective);
     assert_eq!(destination, PathBuf::from("used"));
     assert!(!missing.exists());
-    assert_eq!(super::room_seeds(&table).len(), 1);
+    assert_eq!(super::room_seeds(&table, &destination).len(), 1);
     std::fs::remove_file(effective).unwrap();
     std::fs::remove_dir(directory).unwrap();
 }
