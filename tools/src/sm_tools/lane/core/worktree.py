@@ -21,7 +21,7 @@ class UvConfig:
 
 @dataclass(frozen=True, slots=True)
 class StandardsPins:
-    rust: str
+    audit: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,7 +49,7 @@ $SM_SEED_DIR (default $TEMP/sm-seed) built at main the way lanes build. The buil
 are copied. The lane's tracked files are dated 2000-01-01 and those that differ from the seed's
 commit are touched, so only what they feed rebuilds. When a build configuration file differs, such
 as a Cargo.toml, Cargo.lock or build.rs, every tracked file is touched, as mtimes restore does.
-It names the Rust and Python standards checkouts under $TEMP/sm-standards.
+It names the main and audit standards checkouts under $TEMP/sm-standards.
 It claims the issue each --issue names, one per issue the lane works on: it assigns the issue to
 the gh account (@me) and sets its Status on the sm-decomp board to In progress. Before creating
 the worktree, add checks every issue's blocked-by links. An open blocker or a failed check stops
@@ -57,7 +57,7 @@ add. --unblocked REASON allows open blockers and prints the reason for the coord
 A failure to assign the issue or set its Status prints CLAIM FAILED and leaves the worktree in
 place. --no-issue starts a lane no issue owns, such as a landing.
 
-standards: fetch and print the Rust and Python runner paths for the current checkout.
+standards: fetch and print the main and audit runner paths for the current checkout.
 
 seed: the root builds the shared seed at origin/main while lane setup and tests are idle.
 

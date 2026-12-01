@@ -21,7 +21,8 @@ HEAD_PREFIX = "branch refs/heads/"
 WORKTREE_PREFIX = "worktree "
 IGNORED = "!! "
 RUN_FIELDS = "headSha,status,conclusion,event,databaseId,attempt"
-RUST_CHECKS = "--checks=format,lint,test,workflows,doc-links"
+RUST_CHECKS = "--checks=format,lint,test,workflows"
+AUDIT_CHECKS = "--checks=doc-links,duplication"
 PREREVIEW = FrozenList((
     "uv",
     "run",
@@ -128,17 +129,31 @@ def conflict(
     )
 
 
-def proving(
-    rust_standards: str, python_standards: str, base: str
-) -> FrozenList[FrozenList[str]]:
-    rust = (f"{rust_standards}/rust/check.sh", "step")
-    python = (f"{python_standards}/python/check.sh", "step")
+def audit_command(standards: str, base: str) -> FrozenList[str]:
     return FrozenList((
-        FrozenList((*rust, RUST_CHECKS, ".")),
-        FrozenList((*python, "tools")),
+        f"{standards}/rust/check.sh",
+        "step",
+        AUDIT_CHECKS,
+        "--suites=",
+        f"--duplication-base={base}",
+        ".",
+    ))
+
+
+def proving(
+    standards: str, audit_standards: str, base: str
+) -> FrozenList[FrozenList[str]]:
+    rust = (f"{standards}/rust/check.sh", "step", RUST_CHECKS, ".")
+    audit = audit_command(audit_standards, base)
+    python = (f"{standards}/python/check.sh", "step", "tools")
+    commands = (rust, audit, python)
+    return FrozenList((
+        *(FrozenList(command) for command in commands),
         FrozenList((*PREREVIEW, base)),
-        FrozenList((*rust, "--verify", RUST_CHECKS, ".")),
-        FrozenList((*python, "--verify", "tools")),
+        *(
+            FrozenList((*command[:2], "--verify", *command[2:]))
+            for command in commands
+        ),
     ))
 
 
