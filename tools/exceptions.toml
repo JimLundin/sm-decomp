@@ -1,4 +1,14 @@
 [[exception]]
+path = "src/sm_tools/ci/shell/content.py"
+rule = "banned-api"
+reason = "the content shell reads the pinned fixture environment and writes a missing ROM diagnostic"
+
+[[exception]]
+path = "src/sm_tools/ci/shell/content.py"
+rule = "print"
+reason = "the content shell tells the operator when the pinned ROM is missing"
+
+[[exception]]
 path = "src/sm_tools/ci/shell/check_replay_transition.py"
 rule = "banned-api"
 reason = "the replay transition check's shell reads the three ledger files and writes the core's verdict to stdout or stderr"
@@ -393,12 +403,6 @@ reason = "the runner shell pins executables across filesystems and measures Carg
 
 [[exception]]
 path = "src/sm_tools/shell/engine_runner.py"
-rule = "unused"
-names = ["run_selection"]
-reason = "the selection entry point is exercised in unit tests before verification modes adopt it"
-
-[[exception]]
-path = "src/sm_tools/shell/engine_runner.py"
 rule = "blind-except"
 reason = "jobs can raise distinct exceptions, whose types the runner records before continuing with independent jobs"
 
@@ -430,3 +434,14 @@ path = "src/sm_tools/oracle/shell/relock.py"
 rule = "unused"
 names = ["CaptureSeedRow.room_index"]
 reason = "msgspec reads the capture's room index through this schema field"
+
+
+[[exception]]
+path = "src/sm_tools/shell/run.py"
+rule = "banned-api"
+reason = "the command dispatcher reads argv and writes its usage to stderr"
+
+[[exception]]
+path = "src/sm_tools/shell/run.py"
+rule = "print"
+reason = "the run command prints its usage"

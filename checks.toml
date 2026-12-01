@@ -177,12 +177,19 @@ paths = [
 
 [[suite]]
 name = "content-tests"
-command = "uv run -q --locked --project tools replay-data run cargo nextest run --locked --no-fail-fast --hide-progress-bar -p data -p import"
+command = "uv run -q --locked --project tools replay-data run run content"
 [[suite.when]]
 tier = "step"
 packages = ["data", "import"]
 paths = [
+    ".config/nextest.toml",
+    "tools/src/sm_tools/ci/*/content.py",
     "tools/src/sm_tools/ci/*/replay_data.py",
+    "tools/src/sm_tools/core/engine_runner.py",
+    "tools/src/sm_tools/shell/engine_runner.py",
+    "tools/src/sm_tools/shell/process.py",
+    "tools/src/sm_tools/shell/run_context.py",
+    "tools/src/sm_tools/shell/run.py",
     "tools/src/sm_tools/lane/shell/scratch.py",
     "tools/pyproject.toml",
     "tools/uv.lock",
