@@ -45,10 +45,10 @@ return a typed Unsupported and report a finding that goes back to a clean round.
    input provenance and unproved dependencies. Integrated claims require actual selected producers.
 4. **Prove them.** Run each required case through its declared end, including the null control and
    available complete checkpoint continuations. Use role-authorised fault tooling to demonstrate
-   the exact first failing cut and field. Play every reviewed played run in one call,
-   `uv run --locked --project tools played` (or name the runs: `<row>` or `<row>/<start>-<end>`):
-   one build, one load, each run's held cuts and stop checked against
-   `scenarios/replay/played.toml`, and a nonzero exit naming any that differs. When your work moves
+   the exact first failing cut and field. Run `uv run --locked --project tools replay-data run
+   run played` to check every reviewed run, or append `ROW` or `ROW/START-END` to select runs.
+   One test process checks each run's held cuts and stop against `scenarios/replay/played.toml`.
+   The command names runs that differ and exits with an error. When your work moves
    a run, change its `held` and `stop` there in your own commit (Jim, 2026-11-25): the replay
    suite, locally or in CI, holds every run to the file, and the root reviews the figures at
    landing. Record measured results for
