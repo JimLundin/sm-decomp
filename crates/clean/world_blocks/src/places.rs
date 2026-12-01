@@ -1,3 +1,4 @@
+use types::bounded::Bounded;
 use types::program::{self, At, Cursor, Flow, Frames, Owner, StepIndex};
 use types::room_cell::{ReactingKind, ReactionName, RoomCell};
 use types::serde::{Deserialize, Serialize};
@@ -19,37 +20,38 @@ struct Room<'a> {
     drawing: Drawing,
 }
 
-pub const PLACE_COUNT: usize = 40;
+const REACTION_CAPACITY: u8 = 40;
+pub const PLACE_COUNT: usize = widen(REACTION_CAPACITY);
 
-#[derive(Deserialize)]
-#[serde(crate = "types::serde", rename = "PlaceNumber")]
-struct SavedPlaceNumber(usize);
+type PlaceRange = Bounded<u8, 0, { u16::from_le_bytes([REACTION_CAPACITY, 0]) - 1 }>;
+
+const fn widen(byte: u8) -> usize {
+    let mut bytes = [0; size_of::<usize>()];
+    let [low, ..] = &mut bytes;
+    *low = byte;
+    usize::from_le_bytes(bytes)
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-#[serde(crate = "types::serde", try_from = "SavedPlaceNumber")]
-pub struct PlaceNumber(usize);
+#[serde(crate = "types::serde", transparent)]
+pub struct PlaceNumber(PlaceRange);
 
 impl PlaceNumber {
     #[must_use]
     pub const fn new(number: usize) -> Option<Self> {
-        if number < PLACE_COUNT {
-            Some(Self(number))
-        } else {
-            None
+        if number >= PLACE_COUNT {
+            return None;
+        }
+        let [low, ..] = number.to_le_bytes();
+        match PlaceRange::new(low) {
+            Some(place) => Some(Self(place)),
+            None => None,
         }
     }
 
     #[must_use]
     pub const fn get(self) -> usize {
-        self.0
-    }
-}
-
-impl TryFrom<SavedPlaceNumber> for PlaceNumber {
-    type Error = &'static str;
-
-    fn try_from(saved: SavedPlaceNumber) -> Result<Self, Self::Error> {
-        Self::new(saved.0).ok_or("a place's number is 0 to 39")
+        widen(self.0.get())
     }
 }
 
@@ -67,8 +69,8 @@ pub struct OtherDraw {
 }
 
 impl OtherParts {
-    fn at(&self, number: usize) -> Option<&OtherDraw> {
-        self.draws.iter().find(|draw| draw.place.get() == number)
+    fn at(&self, index: usize) -> Option<&OtherDraw> {
+        self.draws.iter().find(|draw| draw.place.get() == index)
     }
 }
 
@@ -181,10 +183,12 @@ impl Places {
             report,
             drawing,
         };
-        for (number, place) in self.0.iter_mut().enumerate().rev() {
+        for (index, place) in self.0.iter_mut().enumerate().rev() {
             match place {
                 Place::Free => {}
-                Place::OtherPart => room.others_draw(others.at(number)),
+                Place::OtherPart => {
+                    room.others_draw(others.at(index));
+                }
                 Place::HeldUntilRun => *place = Place::Free,
                 Place::Scroll(scroll) => scroll.run(screens),
                 Place::Running(running) => {
