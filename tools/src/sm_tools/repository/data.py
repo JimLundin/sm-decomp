@@ -65,8 +65,8 @@ class IndexCase(TypedDict):
 
 class ReplayIndex(TypedDict):
     format: Literal[2]
-    engine_api: str
-    observation_schema: str
+    engine_api: Literal["production-v1"]
+    observation_schema: Literal["semantic-v1"]
     case: Annotated[Sequence[IndexCase], Meta(min_length=1)]
 
 

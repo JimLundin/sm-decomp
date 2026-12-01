@@ -378,3 +378,9 @@ reason = "markdown-it calls inline parser rules with the silent flag as a positi
 path = "src/sm_tools/lane/core/prereview.py"
 rule = "PUR001:sm_tools.repository.markdown"
 reason = "the shared parser derives Markdown tokens and source positions entirely from the text passed to it"
+
+[[exception]]
+path = "src/sm_tools/repository/data.py"
+rule = "unused"
+names = ["ReplayIndex.engine_api", "ReplayIndex.observation_schema"]
+reason = "msgspec reads these TypedDict fields by name to enforce the supported replay index schema"
