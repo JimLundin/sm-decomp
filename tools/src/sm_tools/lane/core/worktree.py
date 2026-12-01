@@ -3,8 +3,45 @@ lazy from collections.abc import Sequence
 
 from ordered import FrozenList
 
+
+@dataclass(frozen=True, slots=True)
+class DependencyPin:
+    rev: str
+
+
+@dataclass(frozen=True, slots=True)
+class UvSources:
+    ordered: DependencyPin
+
+
+@dataclass(frozen=True, slots=True)
+class UvConfig:
+    sources: UvSources
+
+
+@dataclass(frozen=True, slots=True)
+class StandardsPins:
+    rust: str
+
+
+@dataclass(frozen=True, slots=True)
+class SmToolsConfig:
+    standards: StandardsPins
+
+
+@dataclass(frozen=True, slots=True)
+class ToolConfig:
+    uv: UvConfig
+    sm_tools: SmToolsConfig | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Pyproject:
+    tool: ToolConfig
+
+
 USAGE = """usage: worktree add <branch> <path> <base> (--issue N... [--unblocked REASON] | --no-issue)
-       | seed | status | usage | prune [--dry-run]
+       | seed | standards | status | usage | prune [--dry-run]
 
 add: a lane worktree on a new branch, its target/ taking the build of the seed, one worktree at
 $SM_SEED_DIR (default $TEMP/sm-seed) built at main the way lanes build. The build is hard-linked
@@ -12,13 +49,15 @@ $SM_SEED_DIR (default $TEMP/sm-seed) built at main the way lanes build. The buil
 are copied. The lane's tracked files are dated 2000-01-01 and those that differ from the seed's
 commit are touched, so only what they feed rebuilds. When a build configuration file differs, such
 as a Cargo.toml, Cargo.lock or build.rs, every tracked file is touched, as mtimes restore does.
-It names the checkout of the standards its pin names, fetched under $TEMP/sm-standards.
+It names the Rust and Python standards checkouts under $TEMP/sm-standards.
 It claims the issue each --issue names, one per issue the lane works on: it assigns the issue to
 the gh account (@me) and sets its Status on the sm-decomp board to In progress. Before creating
 the worktree, add checks every issue's blocked-by links. An open blocker or a failed check stops
 add. --unblocked REASON allows open blockers and prints the reason for the coordination log.
 A failure to assign the issue or set its Status prints CLAIM FAILED and leaves the worktree in
 place. --no-issue starts a lane no issue owns, such as a landing.
+
+standards: fetch and print the Rust and Python runner paths for the current checkout.
 
 seed: the root builds the shared seed at origin/main while lane setup and tests are idle.
 

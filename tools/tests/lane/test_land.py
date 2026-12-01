@@ -694,3 +694,24 @@ def test_a_notes_push_origin_keeps_rejecting_fails_by_name(
         push_notes(racers.ours, pauses.append)
     assert len(pauses) == NOTES_TRIES - 1
     assert pauses == sorted(pauses)
+
+
+def test_landing_proves_and_verifies_with_each_languages_runner(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rust = tmp_path / "rust-standards"
+    python = tmp_path / "python-standards"
+    for runner in (rust / "rust/check.sh", python / "python/check.sh"):
+        runner.parent.mkdir(parents=True)
+        _ = runner.write_text("")
+    monkeypatch.setenv("STANDARDS", str(rust))
+    monkeypatch.setenv("STANDARDS_PYTHON", str(python))
+
+    rust_proof, python_proof, _, rust_verify, python_verify = (
+        lane_land.checks_in(tmp_path, "origin/main")
+    )
+    assert rust_proof[0] == rust_verify[0] == str(rust / "rust/check.sh")
+    assert (
+        python_proof[0] == python_verify[0] == str(python / "python/check.sh")
+    )
+    assert "doc-links" in rust_proof[2].removeprefix("--checks=").split(",")

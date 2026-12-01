@@ -70,12 +70,6 @@ command = "cargo cleanroom check"
 tier = "commit"
 
 [[suite]]
-name = "doc-links"
-command = "cargo checks doc-links"
-[[suite.when]]
-tier = "commit"
-
-[[suite]]
 name = "progress-report"
 command = "cargo run --locked -q -p tools --bin tools -- report --check"
 [[suite.when]]

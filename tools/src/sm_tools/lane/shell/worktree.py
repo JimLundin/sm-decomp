@@ -1,7 +1,6 @@
 import contextlib
 import fcntl
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -9,6 +8,7 @@ import tempfile
 import time
 from pathlib import Path
 lazy from collections.abc import Generator, Sequence
+lazy from typing import Literal
 
 from msgspec import DecodeError
 from ordered import FrozenList, FrozenOrderedSet
@@ -38,6 +38,7 @@ from sm_tools.lane.core.worktree import (
     Checkout,
     Lane,
     LaneClaims,
+    Pyproject,
     checkouts,
     claim_failed,
     claimed,
@@ -57,10 +58,10 @@ from sm_tools.lane.core.worktree import (
 from sm_tools.lane.shell.github import blockers
 from sm_tools.lane.shell.scratch import scratch
 from sm_tools.shell.process import git, git_out
+from sm_tools.shell.repository_data import RepositoryDataError, read
 
 GH = "gh"
 STANDARDS_URL = "https://github.com/JimLundin/standards"
-PINNED = re.compile(r'^ordered = \{.*\brev = "([0-9a-f]+)"', re.MULTILINE)
 
 
 def link_debug(seed: Path, target: Path) -> bool:
@@ -480,7 +481,7 @@ def build_seed(seed: Path) -> int:
             "worktree", "add", "-q", "--detach", str(seed), "origin/main"
         )
     (seed / SEEDED).unlink(missing_ok=True)
-    place = standards(seed)
+    place = standards(seed, "rust")
     if place is None:
         return 1
     rust = (str(place / "rust/check.sh"), "step", RUST_CHECKS, ".")
@@ -520,25 +521,42 @@ def fetch_standards(rev: str, place: Path) -> None:
         shutil.rmtree(building)
 
 
-def standards(top: Path) -> Path | None:
-    if chosen := os.environ.get("STANDARDS"):
+def standards(top: Path, language: Literal["rust", "python"]) -> Path | None:
+    variable = "STANDARDS" if language == "rust" else "STANDARDS_PYTHON"
+    if chosen := os.environ.get(variable):
         place = Path(chosen)
-        rev = None
     else:
-        pyproject = (top / "tools/pyproject.toml").read_text("utf-8")
-        found = PINNED.search(pyproject)
-        rev = found.group(1) if found else None
-        place = scratch() / "sm-standards" / str(rev)
-        if rev and not (place / "python/check.sh").is_file():
+        config = top / "tools/pyproject.toml"
+        try:
+            tool = read(config, Pyproject).tool
+        except (OSError, RepositoryDataError) as error:
+            print(
+                f"could not read the {language} standards pin: {error}; set {variable}"
+            )
+            return None
+        rust = tool.sm_tools
+        rev = (
+            rust.standards.rust
+            if language == "rust" and rust is not None
+            else tool.uv.sources.ordered.rev
+        )
+        place = scratch() / "sm-standards" / rev
+        if not (place / language / "check.sh").is_file():
             fetch_standards(rev, place)
-    if (place / "python/check.sh").is_file():
+    if (place / language / "check.sh").is_file():
         return place
-    missing = (
-        f"no standards checkout at {place} for the rev {rev} that"
-        " tools/pyproject.toml pins `ordered` to; set STANDARDS to one"
-    )
-    print(missing)
+    print(f"no {language} standards runner at {place}; set {variable}")
     return None
+
+
+def show_standards(top: Path) -> int:
+    rust = standards(top, "rust")
+    python = standards(top, "python")
+    if rust is None or python is None:
+        return 1
+    print(f"worktree: Rust standards (STANDARDS) are at {rust}")
+    print(f"worktree: Python standards (STANDARDS_PYTHON) are at {python}")
+    return 0
 
 
 class ClaimError(Exception):
@@ -680,8 +698,7 @@ def add_lane(branch: str, path: Path, base: str, claims: LaneClaims) -> int:
         audit = f"{branch} used --unblocked for {issues} with reason {claims.reason!r}"
         print(f"worktree: coord-log: {audit}")
     claim_all(path, claims.issues, repo)
-    if place := standards(path):
-        print(f"worktree: the standards for its checks are at {place}")
+    _ = show_standards(path)
     return 0
 
 
@@ -691,14 +708,15 @@ def run(arguments: Sequence[str]) -> int:
             claims := claims_of(flags)
         ) is not None:
             return add_lane(branch, Path(path), base, claims)
+        case ("standards",):
+            return show_standards(Path.cwd())
         case ("seed",):
             return build_seed(seed_dir())
         case ("prune", *flags) if tuple(flags) in PRUNE_FLAGS:
             return prune(Path.cwd(), seed_dir(), dry_run=bool(flags))
-        case ("usage",):
-            return usage(Path.cwd(), seed_dir())
-        case ("status",):
-            return status(Path.cwd(), seed_dir())
+        case ("usage" | "status" as command,):
+            report = usage if command == "usage" else status
+            return report(Path.cwd(), seed_dir())
         case _:
             print(USAGE, file=sys.stderr)
             return 2

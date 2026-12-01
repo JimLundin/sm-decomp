@@ -2,7 +2,6 @@ mod changes;
 mod clones;
 mod copies;
 mod crate_rules;
-mod doc_links;
 mod game_boundary;
 mod literals;
 mod mechanisms;
@@ -11,7 +10,7 @@ use std::io::Write as _;
 use std::path::Path;
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: checks crate-rules\n       checks doc-links [FILE.md...]\n       \
+const USAGE: &str = "usage: checks crate-rules\n       \
                      checks copies BASE\n       checks clones BASE|--list\n       \
                      checks literals BASE|--write\n       \
                      checks game-boundary BASE|--write\n       checks mechanisms BASE";
@@ -20,7 +19,6 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result = match args.as_slice() {
         [command] if command == "crate-rules" => crate_rules::run(Path::new(".")),
-        [command, files @ ..] if command == "doc-links" => doc_links::run(Path::new("."), files),
         [command, flag] if command == "clones" && flag == "--list" => clones::list(Path::new(".")),
         [command, base] if command == "clones" => clones::run(Path::new("."), base),
         [command, base] if command == "copies" => copies::run(Path::new("."), base),
