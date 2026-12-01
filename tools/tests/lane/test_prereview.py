@@ -54,7 +54,8 @@ def test_table_rows_and_link_only_lines_may_be_long() -> None:
         f"[ref]: {url}",
     )
     assert [line for line in lines if line_findings("a.md:1", line)] == []
-    assert len(line_findings("a.md:1", f"See [{LONG}]({url})")) == 1
+    for prefix in ("See ", "# ", "> "):
+        assert len(line_findings("a.md:1", f"{prefix}[{LONG}]({url})")) == 1
 
 
 def test_a_dash_in_a_commit_message_is_refused() -> None:
@@ -115,6 +116,37 @@ def test_front_matter_and_tilde_fences_are_skipped() -> None:
         "~~~\n`tools/w.sh`\n"
     )
     assert backticked_paths(text, TOP) == (Mention(9, "tools/w.sh"),)
+
+
+def test_markdown_spans_keep_their_source_lines() -> None:
+    text = (
+        r"- A paragraph with an escaped \`tools/literal.sh\`"
+        "\n"
+        "  then ``tools/continued.sh`` and `tools/later.sh` (planned).\n"
+        "\n"
+        "  ````sh\n"
+        "  ```\n"
+        "  echo `tools/example.sh`\n"
+        "  ````\n"
+        "\n"
+        "| Example |\n"
+        "| --- |\n"
+        "| `tools/table.sh` |\n"
+        "\n"
+        "![Example\n"
+        " `tools/alt.sh`](image.png) and [`tools/link.sh`](page.md).\n"
+        "\n"
+        "<details>\n"
+        "<summary>`tools/details.sh`</summary>\n"
+        "</details>\n"
+    )
+    assert backticked_paths(text, TOP) == (
+        Mention(2, "tools/continued.sh"),
+        Mention(11, "tools/table.sh"),
+        Mention(14, "tools/alt.sh"),
+        Mention(14, "tools/link.sh"),
+        Mention(17, "tools/details.sh"),
+    )
 
 
 def test_quotes_and_possessives_are_stripped() -> None:

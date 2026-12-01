@@ -363,3 +363,13 @@ reason = "the fault core imports only the immutable Rust syntax records for in-m
 path = "src/sm_tools/ci/shell/rust_comments.py"
 rule = "print"
 reason = "the Rust comment check shell writes locations and its verdict to stdout"
+
+[[exception]]
+path = "src/sm_tools/repository/markdown.py"
+rule = "boolean-type-hint-positional-argument"
+reason = "markdown-it calls inline parser rules with the silent flag as a positional argument"
+
+[[exception]]
+path = "src/sm_tools/lane/core/prereview.py"
+rule = "PUR001:sm_tools.repository.markdown"
+reason = "the shared parser derives Markdown tokens and source positions entirely from the text passed to it"
