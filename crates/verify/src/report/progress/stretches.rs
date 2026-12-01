@@ -14,7 +14,7 @@ const CELLS: u64 = 20;
 struct Listed {
     movie: String,
     #[serde(rename = "run")]
-    _runs: IgnoredAny,
+    _runs: Option<IgnoredAny>,
     stretch: Vec<Stretch>,
 }
 

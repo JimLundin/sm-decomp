@@ -4,14 +4,11 @@ use super::index::{Borrowed, Case, InputProvider, Responsibility, Start};
 use super::intro_sources::{Join, Room};
 use super::save_files::SaveSource;
 use game::production::played::intro_rooms::Start as Scene;
-use serde::{Deserialize, Serialize};
-use std::{collections::BTreeMap, sync::Arc};
+use serde::Deserialize;
+use std::{collections::BTreeMap, fmt, sync::Arc};
 
-#[derive(Clone, Debug, Default, Deserialize, Serialize)]
-#[serde(
-    from = "BTreeMap<String, Operation>",
-    into = "BTreeMap<String, Operation>"
-)]
+#[derive(Clone, Default, Deserialize)]
+#[serde(from = "BTreeMap<String, Operation>")]
 pub struct Operations(Arc<BTreeMap<String, Operation>>);
 
 impl From<BTreeMap<String, Operation>> for Operations {
@@ -20,17 +17,17 @@ impl From<BTreeMap<String, Operation>> for Operations {
     }
 }
 
-impl From<Operations> for BTreeMap<String, Operation> {
-    fn from(operations: Operations) -> Self {
-        Arc::unwrap_or_clone(operations.0)
+impl fmt::Debug for Operations {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_set().entries(self.0.keys()).finish()
     }
 }
 
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Operation {
     readers: Vec<InputProvider>,
-    #[serde(default, skip_serializing_if = "Selection::is_all")]
+    #[serde(default)]
     selection: Selection,
     dependency: String,
     provider: Provider,
@@ -38,7 +35,7 @@ struct Operation {
     phase: String,
 }
 
-#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[derive(Default, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 enum Selection {
     #[default]
@@ -52,10 +49,6 @@ enum Selection {
 }
 
 impl Selection {
-    const fn is_all(&self) -> bool {
-        matches!(self, Self::All)
-    }
-
     fn applies(&self, case: &Case, origin: Option<escape::Origin>) -> bool {
         match self {
             Self::All => true,
@@ -74,20 +67,20 @@ impl Selection {
     }
 }
 
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Deserialize)]
 #[serde(untagged, deny_unknown_fields)]
 enum Provider {
     Fixed(String),
     Selected {
         packet: Packet,
-        #[serde(default, skip_serializing_if = "String::is_empty")]
+        #[serde(default)]
         prefix: String,
-        #[serde(default, skip_serializing_if = "String::is_empty")]
+        #[serde(default)]
         suffix: String,
     },
 }
 
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Deserialize)]
 #[serde(rename_all = "kebab-case")]
 enum Packet {
     SenderInputs,

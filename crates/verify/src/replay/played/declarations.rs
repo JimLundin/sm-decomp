@@ -14,7 +14,7 @@ pub struct Listed {
     pub(crate) movie: String,
     pub(crate) run: Vec<Listing>,
     #[serde(rename = "stretch")]
-    _stretches: IgnoredAny,
+    _stretches: Option<IgnoredAny>,
 }
 
 impl Listed {
