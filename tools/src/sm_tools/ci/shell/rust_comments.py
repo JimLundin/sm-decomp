@@ -2,39 +2,21 @@ import re
 from dataclasses import replace
 from pathlib import Path
 
-import tree_sitter_rust
 from checks.core.comment_rule import comment_issues, file_issues
 from checks.core.comments import Source, sources
 from checks.core.exceptions import COMMENT, Exceptions, Issue, load, validate
 from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from tree_sitter import Language, Node, Parser
 
+from sm_tools.repository import rust
 from sm_tools.shell.process import checked
 
 CLEAN = Path("crates/clean")
-RUST = Language(tree_sitter_rust.language())
 ENTRY = re.compile(r"^### ([A-Za-z0-9]+)\s*$", re.MULTILINE)
 MARKER = re.compile(r"// Spec: ([A-Za-z0-9]+)\.")
 FIXTURES = FrozenOrderedSet((
     "tools/cleanroom/rule_fixtures/**/*.rs",
     "tools/cleanroom/scan_fixtures/*.rs",
 ))
-
-
-def opening_markers(node: Node) -> FrozenList[Node]:
-    if node.type == "function_item" and any(
-        child.type == "visibility_modifier" for child in node.named_children
-    ):
-        body = node.child_by_field_name("body")
-        if body is not None and body.named_children:
-            first = body.named_children[0]
-            if first.type == "line_comment":
-                return FrozenList((first,))
-    return FrozenList(
-        marker
-        for child in node.named_children
-        for marker in opening_markers(child)
-    )
 
 
 def permitted_marker_lines(path: Path, source: Source) -> FrozenOrderedSet[int]:
@@ -45,12 +27,12 @@ def permitted_marker_lines(path: Path, source: Source) -> FrozenOrderedSet[int]:
     if not spec.is_file():
         return FrozenOrderedSet()
     entries = FrozenOrderedSet(ENTRY.findall(spec.read_text(encoding="utf-8")))
-    tree = Parser(RUST).parse(source.text.encode())
+    syntax = rust.parse(source.text.encode())
     lines = FrozenList(source.text.splitlines())
     return FrozenOrderedSet(
-        node.start_point.row + 1
-        for node in opening_markers(tree.root_node)
-        if (found := MARKER.fullmatch(lines[node.start_point.row].strip()))
+        line
+        for line in rust.visible_opening_comment_lines(syntax)
+        if (found := MARKER.fullmatch(lines[line - 1].strip()))
         and found[1] in entries
     )
 

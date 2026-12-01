@@ -1,14 +1,32 @@
+from dataclasses import dataclass
+lazy from collections.abc import Iterator
+
 import tree_sitter_rust
 from ordered import FrozenList
 from tree_sitter import Language, Node, Parser
 
-from sm_tools.faults.core.selectable_faults import (
-    RustFunction,
-    RustSyntax,
-    Span,
-)
-
 RUST = Language(tree_sitter_rust.language())
+
+
+@dataclass(frozen=True, slots=True)
+class Span:
+    start: int
+    end: int
+
+
+@dataclass(frozen=True, slots=True)
+class RustFunction:
+    span: Span
+    body: Span | None
+    name: str
+    const: Span | None
+    opening_comment_line: int | None
+
+
+@dataclass(frozen=True, slots=True)
+class RustSyntax:
+    has_error: bool
+    functions: FrozenList[RustFunction]
 
 
 def span(node: Node | None) -> Span | None:
@@ -21,15 +39,26 @@ def child(node: Node | None, kind: str) -> Node | None:
     return next((found for found in node.children if found.type == kind), None)
 
 
+def opening_comment_line(node: Node, body: Node | None) -> int | None:
+    if child(node, "visibility_modifier") is None or body is None:
+        return None
+    first = next(iter(body.named_children), None)
+    if first is None or first.type != "line_comment":
+        return None
+    return first.start_point.row + 1
+
+
 def function(source: bytes, node: Node) -> RustFunction:
     name = node.child_by_field_name("name")
+    body = node.child_by_field_name("body")
     return RustFunction(
         Span(node.start_byte, node.end_byte),
-        span(node.child_by_field_name("body")),
+        span(body),
         ""
         if name is None
         else source[name.start_byte : name.end_byte].decode(),
         span(child(child(node, "function_modifiers"), "const")),
+        opening_comment_line(node, body),
     )
 
 
@@ -49,3 +78,12 @@ def parse(source: bytes) -> RustSyntax:
     return RustSyntax(
         tree.root_node.has_error, functions(source, tree.root_node)
     )
+
+
+def visible_opening_comment_lines(syntax: RustSyntax) -> Iterator[int]:
+    enclosing_function_end = 0
+    for function in syntax.functions:
+        line = function.opening_comment_line
+        if line is not None and function.span.start >= enclosing_function_end:
+            enclosing_function_end = function.span.end
+            yield line

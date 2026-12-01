@@ -16,6 +16,7 @@ paths = [
     "tools/pyproject.toml",
     "tools/uv.lock",
     "tools/src/sm_tools/ci/shell/rust_comments.py",
+    "tools/src/sm_tools/repository/rust.py",
     "tools/src/sm_tools/shell/process.py",
 ]
 
@@ -89,6 +90,7 @@ packages = ["tools", "verify"]
 paths = [
     "tools/mutants.toml",
     "tools/src/sm_tools/faults/**",
+    "tools/src/sm_tools/repository/rust.py",
     "tools/src/sm_tools/core/**",
     "tools/src/sm_tools/shell/manifests.py",
     "tools/src/sm_tools/shell/process.py",
@@ -194,6 +196,7 @@ paths = [
     "scenarios/locks/lsnes.toml",
     "tools/mutants.toml",
     "tools/src/sm_tools/faults/**",
+    "tools/src/sm_tools/repository/rust.py",
     "tools/src/sm_tools/core/**",
     "tools/src/sm_tools/shell/manifests.py",
     "tools/src/sm_tools/shell/process.py",

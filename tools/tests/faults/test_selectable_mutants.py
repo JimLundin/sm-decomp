@@ -27,7 +27,7 @@ from sm_tools.faults.shell.check_mutants import (
     replay_selectable,
     scratch_files,
 )
-from sm_tools.faults.shell.rust_syntax import parse
+from sm_tools.repository.rust import parse
 from sm_tools.shell import process
 from tests.faults.outcomes import outcome
 
