@@ -3,7 +3,6 @@ from dataclasses import dataclass
 
 from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
-from sm_tools.core.cargo_messages import Artifact, messages
 from sm_tools.core.decoded import is_list, texts, toml
 
 DESCRIPTION = (
@@ -87,18 +86,6 @@ def inclusion(*, selected: bool) -> str:
 
 def build_failure(status: int) -> str:
     return f"BUILD FAILURE (cargo exit {status})"
-
-
-def executable(cargo_messages: str) -> str:
-    executables = FrozenList(
-        row.executable
-        for row in messages(cargo_messages)
-        if isinstance(row, Artifact) and row.name == "verify" and row.test
-    )
-    if len(executables) != 1:
-        message = "cargo did not report exactly one verify test executable"
-        raise ValueError(message)
-    return executables[0]
 
 
 def discovery_failure(status: int) -> str:

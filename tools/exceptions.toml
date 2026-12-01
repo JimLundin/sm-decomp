@@ -350,9 +350,9 @@ rule = "PUR001:sm_tools.repository.data"
 reason = "shared TypedDicts describe the fields consumers read from repository data"
 
 [[exception]]
-path = "src/sm_tools/*/core/*.py"
-rule = "PUR001:sm_tools.core.cargo_messages"
-reason = "shared pure schema decodes Cargo's build messages"
+path = "src/sm_tools/faults/core/selectable_faults.py"
+rule = "PUR001:sm_tools.core.engine_runner"
+reason = "fault attribution reads the runner's immutable Cargo error and primary span"
 
 [[exception]]
 path = "src/sm_tools/faults/core/selectable_faults.py"
@@ -384,3 +384,19 @@ path = "src/sm_tools/repository/data.py"
 rule = "unused"
 names = ["ReplayIndex.engine_api", "ReplayIndex.observation_schema"]
 reason = "msgspec reads these TypedDict fields by name to enforce the supported replay index schema"
+
+[[exception]]
+path = "src/sm_tools/shell/engine_runner.py"
+rule = "banned-api"
+reason = "the runner shell pins executables across filesystems and measures Cargo for the run log"
+
+[[exception]]
+path = "src/sm_tools/shell/engine_runner.py"
+rule = "unused"
+names = ["run_selection"]
+reason = "the selection entry point is exercised in unit tests before verification modes adopt it"
+
+[[exception]]
+path = "src/sm_tools/shell/engine_runner.py"
+rule = "blind-except"
+reason = "jobs can raise distinct exceptions, whose types the runner records before continuing with independent jobs"

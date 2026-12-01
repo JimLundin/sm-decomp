@@ -25,10 +25,8 @@ from sm_tools.cleanroom.core.adjusted_vectors_run import (
     RunProbe,
     Verdict,
     Verdicts,
-    artifacts,
     build_command,
     build_groups,
-    built_crates,
     check_owners,
     completed_test,
     crate_of,
@@ -38,11 +36,17 @@ from sm_tools.cleanroom.core.adjusted_vectors_run import (
     report,
     step,
     test_command,
-    unbuilt,
     without_vector_file,
 )
 from sm_tools.cleanroom.core.adjusted_vectors_run import (
     test_target as target_of,
+)
+from sm_tools.core.engine_runner import CargoTarget
+from sm_tools.shell import process
+from sm_tools.shell.engine_runner import (
+    messages,
+    reported_executable,
+    workspace_packages,
 )
 
 
@@ -73,6 +77,12 @@ def build(root: Path, crates: Sequence[str]) -> Mapping[str, Path]:
         FrozenList((crate, test_target(crate, root)) for crate in crates)
     )
     built: dict[str, Path] = {}
+    if not groups:
+        return FrozenOrderedDict()
+    try:
+        packages = workspace_packages(root)
+    except (OSError, TypeError, ValueError, process.CommandError) as error:
+        raise CannotProbeError(str(error)) from error
     for target, members in groups.items():
         try:
             result = subprocess.run(
@@ -88,14 +98,19 @@ def build(root: Path, crates: Sequence[str]) -> Mapping[str, Path]:
             _ = sys.stderr.buffer.write(result.stderr)
             message = "the vector tests don't build"
             raise CannotProbeError(message)
-        built.update(
-            (crate, Path(executable))
-            for crate, executable in built_crates(
-                artifacts(result.stdout)
-            ).items()
-        )
-    if (refusal := unbuilt(crates, built)) is not None:
-        raise CannotProbeError(refusal)
+        try:
+            report = messages(result.stdout.decode("utf-8"))
+            for crate in members:
+                name, kind = (
+                    (crate.replace("-", "_"), "lib")
+                    if target == ("--lib",)
+                    else ("vectors", "test")
+                )
+                package = packages[root.resolve() / CLEAN_CRATES / crate]
+                requested = CargoTarget(package, name, kind, test=True)
+                built[crate] = reported_executable(root, report, requested)
+        except (KeyError, ValueError) as error:
+            raise CannotProbeError(str(error)) from error
     return FrozenOrderedDict((crate, built[crate]) for crate in crates)
 
 
@@ -184,10 +199,7 @@ def check_domains(root: Path, names: Sequence[str]) -> int:
         )
         for found, passed in zip(loaded, baselines, strict=True):
             if not passed:
-                message = (
-                    f"{found.name}: the vector test fails on the committed"
-                    " vectors"
-                )
+                message = f"{found.name}: the vector test fails on the committed vectors"
                 raise CannotProbeError(message)
         for found in loaded:
             check_owners(found.text, found.entries, found.owners)

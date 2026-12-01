@@ -14,6 +14,7 @@ from pathlib import Path, PurePosixPath
 from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.ci.shell.replay_data import check_cache
+from sm_tools.core.engine_runner import BuildError, CargoTarget
 from sm_tools.faults.core.check_mutants import (
     ADAPTERS,
     BASELINE,
@@ -31,7 +32,6 @@ from sm_tools.faults.core.check_mutants import (
     Receipt,
     Replay,
     baseline_verdict,
-    build_errors,
     catalogue_rules,
     check_inputs,
     coverage,
@@ -39,7 +39,6 @@ from sm_tools.faults.core.check_mutants import (
     manifest,
     owned_source,
     replay_command,
-    reported_executable,
     rule_coverage,
     source_path,
     timing,
@@ -55,6 +54,11 @@ from sm_tools.faults.core.selectable_faults import (
 )
 from sm_tools.repository import rust
 from sm_tools.shell import process, repository_data
+from sm_tools.shell.engine_runner import (
+    messages,
+    reported_executable,
+    workspace_packages,
+)
 
 ROOT = Path(__file__).resolve().parents[5]
 REPLAY_CRASH_SIGNALS = (
@@ -149,9 +153,11 @@ def build_executable(
     built = process.run(command, cwd=root)
     elapsed = time.perf_counter() - started
     print(timing("compilation", elapsed), flush=True)
-    output = built.stdout.decode("utf-8", errors="replace")
+    report = messages(built.stdout.decode("utf-8", errors="replace"))
     if built.status:
-        errors = build_errors(output)
+        errors = FrozenList(
+            row for row in report if isinstance(row, BuildError)
+        )
         sources = FrozenOrderedDict(
             (error.file, (root / error.file).read_bytes())
             for error in errors
@@ -160,11 +166,11 @@ def build_executable(
         for error in errors:
             print(named_error(error, sources, faults), file=sys.stderr)
         raise process.CommandError(command, built.status)
-    executable = (root / reported_executable(output)).resolve()
-    if not executable.is_file():
-        message = "reported replay executable is missing"
-        raise ValueError(message)
-    return executable
+    packages = workspace_packages(root, cargo())
+    requested = CargoTarget(
+        packages[root.resolve() / "crates/verify"], "replay", "bin", test=False
+    )
+    return reported_executable(root, report, requested)
 
 
 def run_case(
