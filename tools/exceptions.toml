@@ -341,11 +341,6 @@ reason = "runs git by name from PATH with fixed arguments to list, compare and f
 
 [[exception]]
 path = "src/sm_tools/*/core/*.py"
-rule = "PUR001:sm_tools.core.decoded"
-reason = "shared pure validators decode in-memory data for the tools"
-
-[[exception]]
-path = "src/sm_tools/*/core/*.py"
 rule = "PUR001:sm_tools.repository.data"
 reason = "shared TypedDicts describe the fields consumers read from repository data"
 
@@ -382,8 +377,14 @@ reason = "the shared parser derives Markdown tokens and source positions entirel
 [[exception]]
 path = "src/sm_tools/repository/data.py"
 rule = "unused"
-names = ["ReplayIndex.engine_api", "ReplayIndex.observation_schema"]
-reason = "msgspec reads these TypedDict fields by name to enforce the supported replay index schema"
+names = [
+    "ReplayBaseline.format",
+    "ReplayIndex.engine_api",
+    "ReplayIndex.format",
+    "ReplayIndex.observation_schema",
+    "ReplayLock.format",
+]
+reason = "msgspec reads these TypedDict fields by name to enforce replay manifest schemas"
 
 [[exception]]
 path = "src/sm_tools/shell/engine_runner.py"
@@ -400,3 +401,32 @@ reason = "the selection entry point is exercised in unit tests before verificati
 path = "src/sm_tools/shell/engine_runner.py"
 rule = "blind-except"
 reason = "jobs can raise distinct exceptions, whose types the runner records before continuing with independent jobs"
+
+
+[[exception]]
+path = "src/sm_tools/ci/shell/check_replay_transition.py"
+rule = "unused"
+names = [
+    "CheckRow.receipt_sha256",
+    "ClaimRow.lost_observations",
+    "ClaimRow.test_ids",
+    "ClaimRow.witness_case_ids",
+    "HistoricalRow.before_values",
+    "HistoricalRow.source_sha256",
+    "TransitionDocument.development_check",
+    "TransitionDocument.format",
+    "TransitionDocument.review_sha256",
+]
+reason = "msgspec reads the historical claims and transition ledger through these schema fields"
+
+[[exception]]
+path = "src/sm_tools/faults/shell/check_mutants.py"
+rule = "unused"
+names = ["FaultDocument.fault", "FaultDocument.runtime_callers", "ReplayReceipt.format"]
+reason = "msgspec reads these schema fields to check the fault manifest and replay receipt"
+
+[[exception]]
+path = "src/sm_tools/oracle/shell/relock.py"
+rule = "unused"
+names = ["CaptureSeedRow.room_index"]
+reason = "msgspec reads the capture's room index through this schema field"

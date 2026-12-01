@@ -1,42 +1,40 @@
-import json
 import sys
 from pathlib import Path
-from typing import cast
 lazy from collections.abc import Callable, Mapping, Sequence
 
 import pytest
+from msgspec.json import decode
 from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.cleanroom.core.adjusted_vectors_run import (
     CannotProbeError,
     Owners,
     Proven,
-    TomlTable,
     Unadjusted,
     Unproven,
     Verdict,
-    candidates,
     completed_test,
     parameter_entries,
-    parsed,
-    probe,
-    probe_test,
-    rule_owners,
-    vectors,
 )
 from sm_tools.cleanroom.shell import adjusted_vectors_run as shell
 from sm_tools.cleanroom.shell.adjusted_vectors_run import (
+    TomlTable,
+    candidates,
     check_domain_owners,
     check_domains,
     file_runs,
+    parsed,
     passes,
+    probe,
+    probe_test,
     prove,
+    rule_owners,
     run,
+    vectors,
 )
 from sm_tools.cleanroom.shell.adjusted_vectors_run import (
     test_target as target_of,
 )
-from sm_tools.core.decoded import is_list
 
 FIXTURES = (
     Path(__file__).resolve().parents[2]
@@ -141,12 +139,8 @@ def fake_test(
 def receipts(receipt: Path) -> FrozenList[tuple[FrozenList[str], str]]:
     found: list[tuple[FrozenList[str], str]] = []
     for line in receipt.read_text(encoding="utf-8").splitlines():
-        decoded = cast("object", json.loads(line))
-        assert is_list(decoded)
-        arguments, text = decoded
-        assert is_list(arguments)
-        assert isinstance(text, str)
-        found.append((FrozenList(str(a) for a in arguments), text))
+        arguments, text = decode(line, type=tuple[list[str], str])
+        found.append((FrozenList(arguments), text))
     return FrozenList(found)
 
 

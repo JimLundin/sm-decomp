@@ -1,21 +1,12 @@
 import hashlib
 import json
 import re
-import tomllib
 from dataclasses import dataclass
 from pathlib import PurePath, PurePosixPath
 lazy from collections.abc import Container, Mapping, Sequence
 
 from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
-from sm_tools.core.decoded import (
-    is_list,
-    is_table,
-    optional_tables,
-    text,
-    texts,
-    toml,
-)
 lazy from sm_tools.repository.data import BaselineCase, IndexCase
 
 PLAYED = "played "
@@ -37,22 +28,11 @@ INDEX = "scenarios/replay/index.toml"
 BASELINE = "scenarios/replay/baseline.toml"
 DOMAINS = "docs/architecture/domains.toml"
 BEHAVIOURS = "docs/behaviours"
-FAULT_FIELDS = FrozenList((
-    "name",
-    "responsibility",
-    "file",
-    "before",
-    "after",
-    "case",
-))
-FAULT_KEYS = FrozenList((*FAULT_FIELDS, "rule"))
 DETECTIONS = FrozenList(("difference", "data-failure", "checkpoint-failure"))
 RUST_PANIC = 101
 REPORTED_EXITS = FrozenList((0, 1))
 CHANGED_INPUTS = "worktree inputs changed; coordinator must reconcile"
 CATALOGUE_ENTRY = re.compile(r"###\s*([^\W\d_]\w*)")
-PLAYED_STATUS = re.compile(r"(?: stop=At\(|^replay: played: )(\w+) ")
-WORD_START = re.compile(r"(?<!^)(?=[A-Z])")
 SECONDS = r" seconds=\d+\.\d{6}\n"
 INPUT_CHECK = rf"(?:TIMING input-check{SECONDS})?"
 COMPILATION = rf"(?:TIMING compilation{SECONDS})?"
@@ -89,21 +69,21 @@ class Coverage:
 
 
 @dataclass(frozen=True, slots=True)
-class Replay:
-    status: int
-    output: str
-    seconds: float = 0.0
-
-
-@dataclass(frozen=True, slots=True)
 class Receipt:
     canonical: str
-    status: str | None
+    status: str
     passed: bool
 
     @property
     def digest(self) -> str:
         return hashlib.sha256(self.canonical.encode()).hexdigest()
+
+
+@dataclass(frozen=True, slots=True)
+class Replay:
+    status: int
+    receipt: Receipt | None
+    seconds: float = 0.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -136,46 +116,19 @@ def owned_source[P: PurePath](
     return path
 
 
-def fault(row: Mapping[str, object]) -> Fault:
-    unknown = FrozenList(key for key in row if key not in FAULT_KEYS)
-    if unknown:
-        message = f"fault rows have unknown fields {list(unknown)}"
+def manifest(
+    roster: FrozenList[Fault], callers: FrozenOrderedDict[str, FrozenList[str]]
+) -> Manifest:
+    names = FrozenOrderedSet(entry.name for entry in roster)
+    if len(names) != len(roster):
+        message = "fault names must be unique"
         raise ValueError(message)
-    rule = row.get("rule")
-    if rule is not None and not isinstance(rule, str):
-        message = "a fault's rule must be a string"
-        raise ValueError(message)
-    name, responsibility, file, before, after, case = (
-        text(row.get(key)) for key in FAULT_FIELDS
-    )
-    return Fault(name, responsibility, file, before, after, case, rule)
-
-
-def runtime_callers(raw: object) -> FrozenOrderedDict[str, FrozenList[str]]:
-    if not is_table(raw):
-        message = "runtime_callers must be a table"
-        raise ValueError(message)
-    for file, names in raw.items():
-        if (
-            not is_list(names)
-            or not names
-            or any(not isinstance(name, str) or not name for name in names)
-            or len(names) != len(FrozenOrderedSet(names))
-        ):
-            message = "runtime_callers must list distinct function names per Rust file"
+    for file, functions in callers.items():
+        if len(functions) != len(FrozenOrderedSet(functions)):
+            message = f"{file}: runtime callers must name distinct functions"
             raise ValueError(message)
         _ = source_path(file)
-    return FrozenOrderedDict((file, texts(raw, file)) for file in raw)
-
-
-def manifest(source: str) -> Manifest:
-    data = toml(source)
-    roster = FrozenList(fault(row) for row in optional_tables(data, "fault"))
-    names = FrozenOrderedSet(entry.name for entry in roster)
-    if not roster or "" in names or len(names) != len(roster):
-        message = "fault names must be nonempty and unique"
-        raise ValueError(message)
-    return Manifest(roster, runtime_callers(data.get("runtime_callers", {})))
+    return Manifest(roster, callers)
 
 
 def catalogue_rules(specs: Mapping[str, str]) -> FrozenList[str]:
@@ -331,75 +284,23 @@ def replay_command(
     ))
 
 
-def receipt_of(observed: Mapping[str, object]) -> Receipt:
-    outcome = observed.get("outcome")
-    status = outcome.get("status") if is_table(outcome) else None
-    return Receipt(
-        json.dumps(observed, sort_keys=True, separators=(",", ":")),
-        status if isinstance(status, str) else None,
-        is_table(outcome) and outcome == {"status": "pass"},
-    )
-
-
-def played_receipt(output: str, case: str) -> Receipt | None:
-    _, row, start, _ = case.split()
-    lines = FrozenList(
-        line
-        for line in output.splitlines()
-        if line.startswith((
-            f"PLAYED_ALONE row={row} start={start} ",
-            "replay: played: ",
-        ))
-    )
-    if len(lines) != 1:
-        return None
-    [line] = lines
-    status = "other"
-    if " stop=End " in line:
-        status = "pass"
-    elif found := PLAYED_STATUS.search(line):
-        status = WORD_START.sub("-", found[1]).lower()
-    return receipt_of({
-        "id": case,
-        "report": line,
-        "outcome": {"status": status},
-    })
-
-
-def receipt(output: str, case: str) -> Receipt | None:
-    if case.startswith(PLAYED):
-        return played_receipt(output, case)
-    for prefix in ("format = 1", "replay: format = 1"):
-        start = output.find(prefix)
-        if start < 0:
-            continue
-        try:
-            parsed = toml(output[start:].removeprefix("replay: "))
-        except tomllib.TOMLDecodeError:
-            continue
-        cases = parsed.get("cases")
-        if parsed.get("format") == 1 and is_list(cases) and len(cases) == 1:
-            observed = cases[0]
-            if is_table(observed) and observed.get("id") == case:
-                return receipt_of(observed)
-    return None
-
-
 def replay_timing(case: str, replay: Replay) -> str:
     return timing(f"replay case={case}", replay.seconds)
 
 
 def crash_receipt(case: str, status: int) -> Receipt:
-    return receipt_of({
-        "id": case,
-        "outcome": {"status": "crash", "exit": status},
-    })
+    canonical = json.dumps(
+        {"id": case, "outcome": {"status": "crash", "exit": status}},
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    return Receipt(canonical, "crash", passed=False)
 
 
 def detected(
     entry: Fault, replay: Replay, crashes: Sequence[int]
 ) -> Logged[Receipt | None]:
-    observed = receipt(replay.output, entry.case)
+    observed = replay.receipt
     status = observed.status if observed is not None else None
     code = replay.status
     if code in crashes:
@@ -426,7 +327,7 @@ def detected(
 def restored_pass(
     entry: Fault, replay: Replay, baseline: Receipt, faulty: Receipt | None
 ) -> Logged[bool]:
-    restored = receipt(replay.output, entry.case)
+    restored = replay.receipt
     if (
         replay.status
         or restored is None
@@ -448,7 +349,7 @@ def restored_pass(
 
 
 def baseline_verdict(case: str, replay: Replay) -> Logged[Receipt | None]:
-    baseline = receipt(replay.output, case)
+    baseline = replay.receipt
     started = replay_timing(case, replay)
     if replay.status or baseline is None or not baseline.passed:
         return Logged(None, FrozenList((started, f"BASELINE FAILED {case}")))

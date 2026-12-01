@@ -4,7 +4,9 @@ import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import Annotated, cast
 
+import msgspec
 from ordered import FrozenList
 
 from sm_tools.ci.core.required_witnesses import (
@@ -30,6 +32,7 @@ from sm_tools.shell.engine_runner import (
     reported_executable,
     workspace_packages,
 )
+from sm_tools.shell.repository_data import read
 
 ROOT = Path(__file__).resolve().parents[5]
 VERIFY = ROOT / "crates/verify"
@@ -51,13 +54,37 @@ def libtest(binary: str, *args: str) -> subprocess.CompletedProcess[str]:
     )
 
 
+def witness_names(path: Path) -> FrozenList[str]:
+    schema = cast(
+        "type[dict[str, list[str]]]",
+        Annotated[
+            dict[
+                str,
+                Annotated[
+                    list[
+                        Annotated[
+                            str, msgspec.Meta(pattern=rf"\A{NAME.pattern}\Z")
+                        ]
+                    ],
+                    msgspec.Meta(min_length=1),
+                ],
+            ],
+            msgspec.Meta(min_length=1),
+        ],
+    )
+    groups = read(path, schema)
+    try:
+        return required(
+            FrozenList(name for group in groups.values() for name in group)
+        )
+    except ValueError as error:
+        message = f"{path}: {error}"
+        raise ValueError(message) from error
+
+
 def run(target: str) -> int:
     selected = bool(target)
-    names = (
-        FrozenList((target,))
-        if selected
-        else required(MANIFEST.read_text(encoding="utf-8"))
-    )
+    names = FrozenList((target,)) if selected else witness_names(MANIFEST)
     included = inclusion(selected=selected)
     built = subprocess.run(
         BUILD, cwd=ROOT, encoding="utf-8", stdout=subprocess.PIPE, check=False
