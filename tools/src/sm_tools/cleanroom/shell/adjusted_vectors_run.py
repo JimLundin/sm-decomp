@@ -2,9 +2,7 @@ import functools
 import json
 import os
 import re
-import subprocess
 import sys
-import tempfile
 import tomllib
 from concurrent.futures import ProcessPoolExecutor
 from datetime import date, datetime, time
@@ -34,8 +32,6 @@ from sm_tools.cleanroom.core.adjusted_vectors_run import (
     RunProbe,
     Verdict,
     Verdicts,
-    build_command,
-    build_groups,
     check_owners,
     completed_test,
     crate_of,
@@ -47,16 +43,9 @@ from sm_tools.cleanroom.core.adjusted_vectors_run import (
     test_command,
     without_vector_file,
 )
-from sm_tools.cleanroom.core.adjusted_vectors_run import (
-    test_target as target_of,
-)
-from sm_tools.core.engine_runner import CargoTarget
-from sm_tools.shell import process
-from sm_tools.shell.engine_runner import (
-    messages,
-    reported_executable,
-    workspace_packages,
-)
+from sm_tools.core.engine_runner import BuildContext, BuildRequest, CargoTarget
+from sm_tools.shell import engine_runner, process, run_context
+from sm_tools.shell.engine_runner import Job, JobResult
 
 RULES_TABLE = "[vector.rules]"
 VECTOR_TABLE = "[[vector]]"
@@ -369,54 +358,14 @@ def prove(
     return found
 
 
-def test_target(crate: str, root: Path) -> FrozenList[str]:
+def test_target(crate: str, root: Path, package: str) -> CargoTarget:
     tests = root / CLEAN_CRATES / crate / "tests"
     dedicated = (tests / "vectors.rs").is_file() or (
         tests / "vectors/main.rs"
     ).is_file()
-    return target_of(dedicated=dedicated)
-
-
-def build(root: Path, crates: Sequence[str]) -> Mapping[str, Path]:
-    groups = build_groups(
-        FrozenList((crate, test_target(crate, root)) for crate in crates)
-    )
-    built: dict[str, Path] = {}
-    if not groups:
-        return FrozenOrderedDict()
-    try:
-        packages = workspace_packages(root)
-    except (OSError, TypeError, ValueError, process.CommandError) as error:
-        raise CannotProbeError(str(error)) from error
-    for target, members in groups.items():
-        try:
-            result = subprocess.run(
-                build_command(members, target),
-                cwd=root,
-                capture_output=True,
-                check=False,
-            )
-        except OSError as error:
-            message = "cargo could not be launched"
-            raise CannotProbeError(message) from error
-        if result.returncode != 0:
-            _ = sys.stderr.buffer.write(result.stderr)
-            message = "the vector tests don't build"
-            raise CannotProbeError(message)
-        try:
-            report = messages(result.stdout.decode("utf-8"))
-            for crate in members:
-                name, kind = (
-                    (crate.replace("-", "_"), "lib")
-                    if target == ("--lib",)
-                    else ("vectors", "test")
-                )
-                package = packages[root.resolve() / CLEAN_CRATES / crate]
-                requested = CargoTarget(package, name, kind, test=True)
-                built[crate] = reported_executable(root, report, requested)
-        except (KeyError, ValueError) as error:
-            raise CannotProbeError(str(error)) from error
-    return FrozenOrderedDict((crate, built[crate]) for crate in crates)
+    if dedicated:
+        return CargoTarget(package, "vectors", "test", test=True)
+    return CargoTarget(package, crate.replace("-", "_"), "lib", test=True)
 
 
 def passes(
@@ -429,18 +378,14 @@ def passes(
     if vector_file is not None:
         env[VECTOR_FILE] = str(vector_file)
     try:
-        result = subprocess.run(
-            test_command(str(executable), selection),
-            cwd=cwd,
-            env=env,
-            capture_output=True,
-            check=False,
+        result = process.run(
+            test_command(str(executable), selection), cwd=cwd, environment=env
         )
     except OSError as error:
         message = "the test runner could not be launched"
         raise CannotProbeError(message) from error
     return completed_test(
-        result.stdout, result.returncode, LIBTEST_FAILED, selection
+        result.stdout, result.status, LIBTEST_FAILED, selection
     )
 
 
@@ -492,30 +437,28 @@ def load(root: Path, name: str) -> Domain:
 
 
 def verdicts_of(
-    root: Path, name: str, cwd: Path, executable: Path
+    root: Path, name: str, cwd: Path, executable: Path, scratch: Path
 ) -> FrozenList[tuple[str, Verdict]]:
     loaded = load(root, name)
-    with tempfile.TemporaryDirectory() as scratch:
-        run = file_runs(executable, cwd, loaded.selected, Path(scratch))
-        try:
-            found = prove(loaded.text, loaded.entries, loaded.owners, run)
-        except CannotProbeError as error:
-            message = f"{loaded.name}: {error}"
-            raise CannotProbeError(message) from None
+    scratch.mkdir()
+    run = file_runs(executable, cwd, loaded.selected, scratch)
+    try:
+        found = prove(loaded.text, loaded.entries, loaded.owners, run)
+    except CannotProbeError as error:
+        message = f"{loaded.name}: {error}"
+        raise CannotProbeError(message) from None
     return FrozenList(found.items())
 
 
-def check_domains(root: Path, names: Sequence[str]) -> int:
-    loaded = FrozenList(load(root, name) for name in names)
+def run_domains(
+    root: Path,
+    loaded: Sequence[Domain],
+    executables: Sequence[Path],
+    scratch: Path,
+) -> int:
     cwds = FrozenList(root / CLEAN_CRATES / found.crate for found in loaded)
-    executables = build(root, FrozenList(found.crate for found in loaded))
     with ProcessPoolExecutor() as pool:
-        baselines = pool.map(
-            passes,
-            [executables[found.crate] for found in loaded],
-            cwds,
-            [None] * len(loaded),
-        )
+        baselines = pool.map(passes, executables, cwds, [None] * len(loaded))
         for found, passed in zip(loaded, baselines, strict=True):
             if not passed:
                 message = f"{found.name}: the vector test fails on the committed vectors"
@@ -524,9 +467,16 @@ def check_domains(root: Path, names: Sequence[str]) -> int:
             check_owners(found.candidates, found.entries, found.owners)
         proofs = FrozenList(
             pool.submit(
-                verdicts_of, root, found.name, cwd, executables[found.crate]
+                verdicts_of,
+                root,
+                found.name,
+                cwd,
+                executable,
+                scratch / str(index),
             )
-            for found, cwd in zip(loaded, cwds, strict=True)
+            for index, (found, cwd, executable) in enumerate(
+                zip(loaded, cwds, executables, strict=True)
+            )
         )
         unproven = 0
         for found, proof in zip(loaded, proofs, strict=True):
@@ -534,6 +484,76 @@ def check_domains(root: Path, names: Sequence[str]) -> int:
             print("\n".join(done.lines))
             unproven += done.unproven
         return unproven
+
+
+def check_domains(root: Path, names: Sequence[str]) -> int:
+    if not names:
+        return 0
+    root = root.resolve()
+    loaded = FrozenList(load(root, name) for name in names)
+    target_dir = Path(
+        os.environ.get("CARGO_TARGET_DIR")
+        or os.environ.get("CARGO_BUILD_TARGET_DIR")
+        or "target"
+    )
+    context = BuildContext(root, target_dir, "test")
+    try:
+        packages = engine_runner.workspace_packages(root)
+        requests = FrozenList(
+            BuildRequest(
+                context,
+                test_target(
+                    found.crate,
+                    root,
+                    packages[root / CLEAN_CRATES / found.crate],
+                ),
+            )
+            for found in loaded
+        )
+    except (
+        KeyError,
+        OSError,
+        TypeError,
+        ValueError,
+        process.CommandError,
+    ) as error:
+        raise CannotProbeError(str(error)) from error
+
+    results: list[int | CannotProbeError] = []
+
+    def verify(
+        available: Mapping[BuildRequest, Path], scratch: Path
+    ) -> JobResult:
+        try:
+            unproven = run_domains(
+                root,
+                loaded,
+                FrozenList(available[request] for request in requests),
+                scratch,
+            )
+        except CannotProbeError as error:
+            results.append(error)
+            return JobResult("failed")
+        results.append(unproven)
+        return JobResult("failed" if unproven else "passed")
+
+    try:
+        receipt = run_context.execute(
+            "vectors",
+            FrozenList((Job(NAME, requests, verify),)),
+            root=root,
+            environment=os.environ,
+            inputs={"domains": ",".join(names)},
+        )
+    except (OSError, ValueError, process.CommandError) as error:
+        raise CannotProbeError(str(error)) from error
+    result = results[0] if results else 0
+    if isinstance(result, CannotProbeError):
+        raise result
+    if not receipt.passed and not result:
+        message = "the vector tests could not complete"
+        raise CannotProbeError(message)
+    return result
 
 
 def domains(root: Path) -> FrozenList[str]:
@@ -600,6 +620,10 @@ def run(arguments: Sequence[str], root: Path) -> int:
     except CannotProbeError as error:
         return refuse(str(error))
     return 1 if unproven else 0
+
+
+def run_vectors(arguments: Sequence[str]) -> int:
+    return run(arguments, Path.cwd())
 
 
 def main() -> int:

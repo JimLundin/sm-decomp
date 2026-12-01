@@ -259,16 +259,6 @@ rule = "print"
 reason = "the adjusted vectors' shell prints each domain's verdicts and the refusals the core makes"
 
 [[exception]]
-path = "src/sm_tools/cleanroom/shell/adjusted_vectors_run.py"
-rule = "suspicious-subprocess-import"
-reason = "runs cargo by name from PATH and the vector test executables cargo built, with arguments the core makes"
-
-[[exception]]
-path = "src/sm_tools/cleanroom/shell/adjusted_vectors_run.py"
-rule = "subprocess-without-shell-equals-true"
-reason = "runs cargo by name from PATH and the vector test executables cargo built, with arguments the core makes"
-
-[[exception]]
 path = "src/sm_tools/cleanroom/shell/box.py"
 rule = "banned-api"
 reason = "the box's first process reads argv, listens on a loopback socket, forwards each connection to the relay's Unix socket on threads, runs the session and writes stderr"

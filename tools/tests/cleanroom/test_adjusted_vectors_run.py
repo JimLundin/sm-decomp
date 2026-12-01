@@ -1,4 +1,5 @@
 import sys
+import tomllib
 from pathlib import Path
 lazy from collections.abc import Callable, Mapping, Sequence
 
@@ -35,6 +36,8 @@ from sm_tools.cleanroom.shell.adjusted_vectors_run import (
 from sm_tools.cleanroom.shell.adjusted_vectors_run import (
     test_target as target_of,
 )
+from sm_tools.core.engine_runner import BuildGroup, CargoTarget
+from sm_tools.shell import engine_runner, run_context
 
 FIXTURES = (
     Path(__file__).resolve().parents[2]
@@ -347,6 +350,24 @@ def test_exact_selection_requires_one_named_nonignored_completed_test() -> None:
             _ = completed_test(output, 0, 101, "direct")
 
 
+def patch_runner(
+    monkeypatch: pytest.MonkeyPatch,
+    root: Path,
+    build: Callable[[BuildGroup, Mapping[str, str]], FrozenList[Path]],
+) -> None:
+    def packages(_root: Path) -> Mapping[Path, str]:
+        return {root / "crates/clean/demo": "demo"}
+
+    def revision(*_arguments: str, cwd: Path | None = None) -> str:
+        assert cwd == root
+        return "test-revision"
+
+    monkeypatch.delenv("SM_RUN_RECEIPT", raising=False)
+    monkeypatch.setattr(engine_runner, "build", build)
+    monkeypatch.setattr(engine_runner, "workspace_packages", packages)
+    monkeypatch.setattr(run_context, "git_out", revision)
+
+
 def test_one_build_answers_every_probe_of_its_vectors(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -362,14 +383,16 @@ def test_one_build_answers_every_probe_of_its_vectors(
     receipt = tmp_path / "receipt"
     builds: list[bytes] = []
 
-    def build(_root: Path, crates: Sequence[str]) -> Mapping[str, Path]:
-        assert crates == ("demo",)
+    def build(
+        group: BuildGroup, _environment: Mapping[str, str]
+    ) -> FrozenList[Path]:
+        assert [target.name for target in group.targets] == ["demo"]
         builds.append(path.read_bytes())
         built = tmp_path / f"build-{len(builds)}"
         built.mkdir()
-        return {"demo": fake_test(built, path, receipt)}
+        return FrozenList((fake_test(built, path, receipt),))
 
-    monkeypatch.setattr(shell, "build", build)
+    patch_runner(monkeypatch, tmp_path, build)
     assert check_domains(tmp_path, ("demo",)) == 0
     assert (
         "adjusted: demo: Step depends on its rules in adjusted"
@@ -377,6 +400,10 @@ def test_one_build_answers_every_probe_of_its_vectors(
     )
     assert path.read_bytes() == text.encode()
     assert builds == [text.encode()]
+    aggregate = tmp_path / "target/engine-runs/vectors.toml"
+    assert (
+        tomllib.loads(aggregate.read_text(encoding="utf-8"))["passed"] is True
+    )
     runs = receipts(receipt)
     assert [arguments for arguments, _ in runs] == [
         (),
@@ -663,12 +690,14 @@ def test_reference_only_crash_or_launch_failure_cannot_prove_a_parameter(
     path = demo(tmp_path, text, None)
     receipt = tmp_path / "receipt"
 
-    def build(_root: Path, _crates: Sequence[str]) -> Mapping[str, Path]:
+    def build(
+        _group: BuildGroup, _environment: Mapping[str, str]
+    ) -> FrozenList[Path]:
         built = tmp_path / f"build-{len(list(tmp_path.glob('build-*')))}"
         built.mkdir()
-        return {"demo": fake_test(built, path, receipt, "crash")}
+        return FrozenList((fake_test(built, path, receipt, "crash"),))
 
-    monkeypatch.setattr(shell, "build", build)
+    patch_runner(monkeypatch, tmp_path, build)
     with pytest.raises(CannotProbeError):
         _ = check_domains(tmp_path, ("demo",))
     assert ["rules" in vectors(t)[-1] for _, t in receipts(receipt)] == [
@@ -677,11 +706,17 @@ def test_reference_only_crash_or_launch_failure_cannot_prove_a_parameter(
         False,
     ]
     assert path.read_text(encoding="utf-8") == text
+    aggregate = tmp_path / "target/engine-runs/vectors.toml"
+    assert (
+        tomllib.loads(aggregate.read_text(encoding="utf-8"))["passed"] is False
+    )
 
-    def unlaunchable(_root: Path, _crates: Sequence[str]) -> Mapping[str, Path]:
-        return {"demo": tmp_path / "missing"}
+    def unlaunchable(
+        _group: BuildGroup, _environment: Mapping[str, str]
+    ) -> FrozenList[Path]:
+        return FrozenList((tmp_path / "missing",))
 
-    monkeypatch.setattr(shell, "build", unlaunchable)
+    monkeypatch.setattr(engine_runner, "build", unlaunchable)
     with pytest.raises(CannotProbeError):
         _ = check_domains(tmp_path, ("demo",))
     assert path.read_text(encoding="utf-8") == text
@@ -692,15 +727,21 @@ def test_linux_selects_dedicated_vectors_or_library_adapter(
 ) -> None:
     tests = tmp_path / "crates/clean/demo/tests"
     tests.mkdir(parents=True)
-    assert target_of("demo", tmp_path) == ("--lib",)
+    assert target_of("demo", tmp_path, "demo-id") == CargoTarget(
+        "demo-id", "demo", "lib", test=True
+    )
     _ = (tests / "other.rs").write_text(
         "// Invented target.\n", encoding="utf-8"
     )
-    assert target_of("demo", tmp_path) == ("--lib",)
+    assert target_of("demo", tmp_path, "demo-id") == CargoTarget(
+        "demo-id", "demo", "lib", test=True
+    )
     _ = (tests / "vectors.rs").write_text(
         "// Invented vector adapter.\n", encoding="utf-8"
     )
-    assert target_of("demo", tmp_path) == ("--test", "vectors")
+    assert target_of("demo", tmp_path, "demo-id") == CargoTarget(
+        "demo-id", "vectors", "test", test=True
+    )
 
 
 def test_nested_vectors_select_the_integration_target(tmp_path: Path) -> None:
@@ -709,7 +750,9 @@ def test_nested_vectors_select_the_integration_target(tmp_path: Path) -> None:
     _ = (tests / "main.rs").write_text(
         "// Invented vector adapter.\n", encoding="utf-8"
     )
-    assert target_of("demo", tmp_path) == ("--test", "vectors")
+    assert target_of("demo", tmp_path, "demo-id") == CargoTarget(
+        "demo-id", "vectors", "test", test=True
+    )
 
 
 def every_domain(_root: Path) -> FrozenList[str]:
