@@ -41,3 +41,51 @@ fn the_binary_holds_no_route_hash() {
         .find(|word| hashes.binary_search(word).is_ok());
     assert_eq!(held, None, "the binary holds a route marker's hash");
 }
+
+#[test]
+fn the_host_relay_keeps_the_name_scan_protocol() {
+    use std::fs;
+    use std::io::Write as _;
+    use std::process::{Command, Stdio};
+
+    let root = std::env::temp_dir().join(format!("relay-names-{}", std::process::id()));
+    let lexicon = root.join("tools/cleanroom/scan_lexicon");
+    let lane = root.join("fixture.lane");
+    fs::create_dir_all(&lexicon).unwrap();
+    fs::create_dir_all(&lane).unwrap();
+    fs::write(lane.join("export-root"), "fixture\n").unwrap();
+    fs::write(lexicon.join("salt"), "fixture\n").unwrap();
+    fs::write(
+        lexicon.join("names"),
+        format!("{:016x}\n", salted::hash("fixture", "u:sprocket")),
+    )
+    .unwrap();
+    for name in ["addresses", "codes", "fields", "routes"] {
+        fs::write(lexicon.join(name), "").unwrap();
+    }
+    fs::write(root.join("tools/cleanroom/scan_allow.txt"), "").unwrap();
+    let invoke = |command: &str, head: &str| {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_cleanroom"))
+            .arg(command)
+            .arg(&lane)
+            .current_dir(&root)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let request = format!("[[file]]\npath = 'fixture.md'\nhead = '{head}'\n");
+        let _ = child.stdin.take().unwrap().write_all(request.as_bytes());
+        child.wait_with_output().unwrap()
+    };
+    let clean = invoke("--relay-names", "socket");
+    let hit = invoke("--relay-names", "sprocket");
+    let removed = invoke("names", "sprocket");
+    fs::remove_dir_all(root).unwrap();
+
+    assert_eq!(clean.status.code(), Some(0));
+    assert_eq!(clean.stdout, b"fixture.md\t0\t\t7\n");
+    assert_eq!(hit.status.code(), Some(1));
+    assert_eq!(hit.stdout, b"fixture.md\t1\t1\t9\n");
+    assert_eq!(removed.status.code(), Some(2));
+}

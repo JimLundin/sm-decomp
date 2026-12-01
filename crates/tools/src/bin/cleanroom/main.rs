@@ -2,7 +2,6 @@ mod export;
 mod import;
 mod launch;
 mod lexicon;
-mod mirror;
 mod process;
 mod refusal;
 mod rules;
@@ -21,7 +20,7 @@ use std::io::{Read as _, Write as _};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use lexicon::{Lexicon, Plain};
+use lexicon::Lexicon;
 use scan::{Allow, Class, Finding};
 
 const USAGE: &str = "usage: cleanroom export [--commit COMMIT] [--review] DOMAIN BRIEF\n       \
@@ -30,11 +29,8 @@ const USAGE: &str = "usage: cleanroom export [--commit COMMIT] [--review] DOMAIN
                      cleanroom run --probe NAME\n       \
                      cleanroom import NAME\n       \
                      cleanroom test\n       \
-                     cleanroom names LANE\n       \
                      cleanroom check [ROOT]\n       \
-                     cleanroom scan [--lexicon DIR] [--allow FILE] PATH...\n       \
-                     cleanroom mirror [--lexicon DIR] SPEC DECODE MODEL...\n       \
-                     cleanroom lexicon LOGS_DIR... -- WORDS ROUTES";
+                     cleanroom scan [--lexicon DIR] [--allow FILE] PATH...";
 
 const DEFAULT_LEXICON: &str = "tools/cleanroom/scan_lexicon";
 const DEFAULT_ALLOW: &str = "tools/cleanroom/scan_allow.txt";
@@ -176,114 +172,6 @@ fn run_scan(args: &[String]) -> Result<(String, bool), String> {
     Ok((out, !findings.is_empty()))
 }
 
-fn run_mirror(args: &[String]) -> Result<(String, bool), String> {
-    let (opts, rest) = options(args, &["--lexicon"])?;
-    let [spec, decode, model @ ..] = rest else {
-        return Err(USAGE.to_owned());
-    };
-    let lex = Lexicon::load(Path::new(option(&opts, "--lexicon", DEFAULT_LEXICON)))?;
-    let decode = if decode == "-" {
-        String::new()
-    } else {
-        read(decode)?
-    };
-    let mut sources = Vec::new();
-    for path in model {
-        let mut list = Vec::new();
-        files(Path::new(path), &mut list)?;
-        for file in list
-            .into_iter()
-            .filter(|f| f.extension().is_some_and(|e| e == "rs"))
-        {
-            sources.push((
-                file.display().to_string(),
-                read(&file.display().to_string())?,
-            ));
-        }
-    }
-    let mut failed = false;
-    let (findings, summary) =
-        mirror::check(&lex, spec, &read(spec)?, &decode, &sources, &mut failed);
-    let mut out = String::new();
-    report(&findings, &mut out);
-    out.push_str(&summary);
-    Ok((out, failed))
-}
-
-fn sorted(mut paths: Vec<PathBuf>) -> Vec<PathBuf> {
-    paths.sort_by_key(|path| path.display().to_string());
-    paths
-}
-
-fn salt() -> Result<String, String> {
-    let mut bytes = [0_u8; 8];
-    fs::File::open("/dev/urandom")
-        .and_then(|mut random| random.read_exact(&mut bytes))
-        .map_err(|e| format!("/dev/urandom: {e}"))?;
-    Ok(bytes.iter().fold(String::new(), |mut hex, byte| {
-        let _ = write!(hex, "{byte:02x}");
-        hex
-    }))
-}
-
-fn run_lexicon(args: &[String]) -> Result<(String, bool), String> {
-    let Some(split) = args.iter().position(|arg| arg == "--") else {
-        return Err(USAGE.to_owned());
-    };
-    let (log_dirs, inputs) = args.split_at(split);
-    let [_, words, routes] = inputs else {
-        return Err(USAGE.to_owned());
-    };
-    let mut plain = Plain::default();
-    for dir in log_dirs {
-        let mut found = Vec::new();
-        files(Path::new(dir), &mut found)?;
-        found.retain(|path| path.extension().is_some_and(|e| e == "txt"));
-        for log in sorted(found) {
-            plain.bank_log(&read(&log.display().to_string())?);
-        }
-    }
-    let sources = Path::new("crates").join("verify").join("src");
-    let mut verify = Vec::new();
-    files(&sources, &mut verify)?;
-    verify.retain(|path| {
-        path.extension().is_some_and(|e| e == "rs")
-            && path.file_name().is_some_and(|n| n != "source.rs")
-    });
-    let rust = std::iter::once(sources.join("source.rs"))
-        .chain(sorted(verify))
-        .chain(std::iter::once(PathBuf::from("crates/data/src/pose.rs")));
-    for file in rust {
-        plain.observer_rust(&read(&file.display().to_string())?);
-    }
-    let mut notes = directory_entries(
-        fs::read_dir("docs/behaviours")
-            .map_err(|e| format!("docs/behaviours: {e}"))?
-            .map(|entry| entry.map(|entry| entry.path())),
-    )
-    .map_err(|e| format!("docs/behaviours: {e}"))?;
-    notes.retain(|path| {
-        path.extension().is_some_and(|e| e == "md")
-            && path
-                .file_stem()
-                .and_then(|stem| Path::new(stem).extension())
-                .is_some_and(|e| e == "decode")
-    });
-    for note in sorted(notes) {
-        plain.decode_notes(&read(&note.display().to_string())?);
-    }
-    read(words)?
-        .lines()
-        .map(|l| l.split('#').next().unwrap_or_default().trim())
-        .filter(|w| !w.is_empty())
-        .for_each(|w| plain.distinctive(w));
-    read(routes)?
-        .lines()
-        .filter(|l| !l.is_empty())
-        .for_each(|marker| plain.route(marker));
-    Ok((plain.write(Path::new(DEFAULT_LEXICON), &salt()?)?, false))
-}
-
 fn vocabulary(root: &Path) -> Result<(Lexicon, Allow), String> {
     let lex = Lexicon::load(&root.join(DEFAULT_LEXICON))?;
     let allow_path = root.join(DEFAULT_ALLOW);
@@ -369,13 +257,11 @@ fn main() -> ExitCode {
         [command, name, brief] if command == "run" => run::run(name, Some(Path::new(brief))),
         [command, name] if command == "import" => import::run(name),
         [command] if command == "test" => run::test(),
-        [command, lane] if command == "names" => {
+        [command, lane] if command == "--relay-names" => {
             read("-").and_then(|r| run::names(&r, Path::new("."), Path::new(lane)))
         }
         [command, rest @ ..] if command == "check" => run_check(rest),
         [command, rest @ ..] if command == "scan" => run_scan(rest),
-        [command, rest @ ..] if command == "mirror" => run_mirror(rest),
-        [command, rest @ ..] if command == "lexicon" => run_lexicon(rest),
         _ => Err(USAGE.to_owned()),
     };
     match result {

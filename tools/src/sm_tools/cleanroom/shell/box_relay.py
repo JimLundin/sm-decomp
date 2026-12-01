@@ -283,7 +283,7 @@ class Scanner:
         if isinstance(files, ScanReply):
             return self.noted(files)
         done = subprocess.run(
-            (self.exe, "names", self.lane),
+            (self.exe, "--relay-names", self.lane),
             cwd=self.repo,
             input=body,
             capture_output=True,

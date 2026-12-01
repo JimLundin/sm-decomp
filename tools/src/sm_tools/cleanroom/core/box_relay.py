@@ -33,7 +33,7 @@ could read either otherwise than the relay does.
                               object of Claude Code's top-level settings members (apiKeyHelper,
                               env); this process's ANTHROPIC_API_KEY counts too.
                               It exits when PARENT (a PID) does. With --scan it answers a POST of
-                              /cleanroom/scan itself, never forwarding it: `SCANNER names LANE`
+                              /cleanroom/scan itself, never forwarding it: `SCANNER --relay-names LANE`
                               runs in REPO on the request, with LANE the folder of SOCKET, and the
                               box gets each file's hit count alone, never the lexicon's words, and
                               the first SCAN_LINES hit lines of a file under MODEL's src/ or

@@ -1,3 +1,4 @@
+#[cfg(test)]
 use std::collections::BTreeSet;
 
 const STOPWORDS: &[&str] = &[
@@ -201,6 +202,7 @@ pub fn one_identifier(run: &[Word]) -> bool {
         .is_some_and(|t| run.iter().all(|w| w.compound == Some(t)))
 }
 
+#[cfg(test)]
 pub fn name_ngrams(name: &str) -> BTreeSet<String> {
     ngrams(&words(name))
         .into_iter()

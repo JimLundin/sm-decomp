@@ -183,7 +183,7 @@ impl Sandbox {
     }
 }
 
-fn tools_python(repo: &Path) -> Result<PathBuf, String> {
+pub fn tools_python(repo: &Path) -> Result<PathBuf, String> {
     let path = output(
         Command::new("uv")
             .env("UV_PROJECT_ENVIRONMENT", repo.join(RELAY_ENVIRONMENT))
