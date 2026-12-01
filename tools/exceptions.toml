@@ -79,11 +79,6 @@ rule = "subprocess-without-shell-equals-true"
 reason = "runs cargo by name and the test binary cargo reports, with argument lists the core builds"
 
 [[exception]]
-path = "src/sm_tools/shell/manifests.py"
-rule = "banned-api"
-reason = "the manifest command honours the caller's CARGO executable"
-
-[[exception]]
 path = "src/sm_tools/shell/process.py"
 rule = "banned-api"
 reason = "the tools' one runner of processes, which runs git by name from PATH and the commands the fault runner and its tests compose, never through a shell"
@@ -351,8 +346,8 @@ reason = "shared pure validators decode in-memory data for the tools"
 
 [[exception]]
 path = "src/sm_tools/*/core/*.py"
-rule = "PUR001:sm_tools.core.manifests"
-reason = "shared pure schema decodes projections from Rust's manifest readers"
+rule = "PUR001:sm_tools.repository.data"
+reason = "shared TypedDicts describe the fields consumers read from repository data"
 
 [[exception]]
 path = "src/sm_tools/*/core/*.py"

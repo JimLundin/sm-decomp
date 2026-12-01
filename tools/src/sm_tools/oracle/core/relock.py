@@ -7,7 +7,6 @@ lazy from ordered import OrderedSet
 
 from sm_tools.core.decoded import integer, tables, text, toml
 from sm_tools.oracle.core.scenario_seeds import SCENARIOS, planned_words
-lazy from sm_tools.core.manifests import LockRow
 
 USAGE = """usage: relock plan NATIVE LADDERS
        relock cut PLAN OUT LOGS [cut|realign|derive|check|all] [MOVIE-RUNG...]
@@ -226,21 +225,21 @@ def plan_line(
 
 
 def plan(
-    rows: Sequence[LockRow],
+    starts: Mapping[str, Seed],
     held: OrderedSet[Seed],
     seeds: Mapping[str, Mapping[int, TableSeed]],
     ladders: Mapping[str, str],
 ) -> FrozenList[str]:
-    starts = FrozenOrderedSet(row.seed for row in rows if row.seed is not None)
+    seeds_to_plan = FrozenOrderedSet(starts.values())
     bases = FrozenOrderedSet(
         (derivation.base, derivation.base_index)
-        for capture, number in starts
+        for capture, number in seeds_to_plan
         if (derivation := scenario_derivation(capture))
         and (capture, number) not in held
     )
     lines = FrozenList(
         line
-        for start in starts | bases
+        for start in seeds_to_plan | bases
         if (line := plan_line(start, held, seeds, ladders)) is not None
     )
     return FrozenList(sorted(lines, key=plan_order))
@@ -496,10 +495,9 @@ def check_summary(seeds: int, compared: int, failures: int) -> str:
     )
 
 
-def lock_start(rows: Sequence[LockRow], row: str, lock_path: str) -> Seed:
-    for found in rows:
-        if found.id == row and found.seed is not None:
-            return found.seed
+def lock_start(starts: Mapping[str, Seed], row: str, lock_path: str) -> Seed:
+    if row in starts:
+        return starts[row]
     message = f"{row}: no seed start in {lock_path}"
     raise RefusedError(message)
 
@@ -546,10 +544,7 @@ def recut_count(targets: Sequence[tuple[str, str]]) -> str:
 
 def record_refusal(name: str, before: bytes, after: bytes) -> str | None:
     if len(after) != len(before) + PPU_PART:
-        return (
-            f"FAIL {name} record of {len(after)} bytes, old {len(before)}"
-            f" + {PPU_PART}"
-        )
+        return f"FAIL {name} record of {len(after)} bytes, old {len(before)} + {PPU_PART}"
     if after[: len(before)] != before:
         return (
             f"FAIL {name} record differs from the old within its"

@@ -17,7 +17,7 @@ from sm_tools.ci.core.check_replay_transition import (
     checked,
     validate,
 )
-from sm_tools.core.manifests import BaselineCase
+lazy from sm_tools.repository.data import BaselineCase
 
 TEXT = "movement first 4\nmovement second 0\n"
 DIGEST = hashlib.sha256(TEXT.encode()).hexdigest()
@@ -75,11 +75,11 @@ def transition(
 
 def baseline(*, boundary: bool = False) -> FrozenList[BaselineCase]:
     return FrozenList((
-        BaselineCase(
-            "movement/case",
-            "boundary" if boundary else "behaviour",
-            not boundary,
-        ),
+        {
+            "id": "movement/case",
+            "claim": "boundary" if boundary else "behaviour",
+            "expected": {"status": "unsupported" if boundary else "pass"},
+        },
     ))
 
 

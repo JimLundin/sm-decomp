@@ -68,7 +68,7 @@ from sm_tools.oracle.core.relock import (
     window_order,
     window_tables,
 )
-from sm_tools.shell import manifests
+from sm_tools.shell import repository_data
 
 ROOT = Path(__file__).resolve().parents[5]
 LOCK = ROOT / "scenarios/locks/lsnes.toml"
@@ -112,7 +112,7 @@ def ladder_texts(ladders: Path) -> FrozenOrderedDict[str, str]:
 
 def plan_seeds(native: Path, ladders: Path) -> FrozenList[str]:
     return plan(
-        manifests.lock(ROOT, LOCK),
+        repository_data.seed_starts(ROOT / LOCK),
         held_seeds(native),
         room_tables(),
         ladder_texts(ladders),
@@ -424,7 +424,7 @@ def ppu_recut(
         (path.parent.name, path.stem)
         for path in (old / "seeds").rglob("*.record")
     )
-    lock = manifests.lock(ROOT, LOCK)
+    lock = repository_data.seed_starts(ROOT / LOCK)
     wanted = FrozenOrderedSet(lock_start(lock, row, str(LOCK)) for row in rows)
     targets = recut_targets(records, wanted)
     print(recut_count(targets))

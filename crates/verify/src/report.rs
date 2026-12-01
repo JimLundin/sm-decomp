@@ -13,14 +13,6 @@ fn read(path: &Path) -> Result<String, String> {
     fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))
 }
 
-pub fn model_names(path: &Path) -> Result<Vec<String>, String> {
-    Ok(progress::milestone::Plan::read(path)?
-        .model
-        .into_iter()
-        .map(|model| model.name)
-        .collect())
-}
-
 pub fn run(args: &[String]) -> Result<String, String> {
     let root = Path::new(".");
     match args {

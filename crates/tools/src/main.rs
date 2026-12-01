@@ -1,14 +1,12 @@
 mod engine_size;
-mod manifests;
 
 use std::io::Write;
 use std::process::ExitCode;
 
 fn usage() -> String {
     format!(
-        "usage: {}\n       {}\n       {}",
+        "usage: {}\n       {}",
         engine_size::USAGE,
-        manifests::USAGE,
         verify::report::USAGE
     )
 }
@@ -16,7 +14,6 @@ fn usage() -> String {
 fn run(args: &[String]) -> Result<String, String> {
     match args {
         [command, rest @ ..] if command == "engine-size" => engine_size::run(rest),
-        [command, rest @ ..] if command == "manifest" => manifests::run(rest),
         [command, rest @ ..] if command == "report" => verify::report::run(rest),
         _ => Err(usage()),
     }

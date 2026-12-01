@@ -54,7 +54,7 @@ from sm_tools.faults.core.selectable_faults import (
     selectable_sources,
 )
 from sm_tools.repository import rust
-from sm_tools.shell import manifests, process
+from sm_tools.shell import process, repository_data
 
 ROOT = Path(__file__).resolve().parents[5]
 REPLAY_CRASH_SIGNALS = (
@@ -196,14 +196,14 @@ def replay_dependencies(tree: Path, *, locked: bool) -> FrozenOrderedSet[str]:
 
 def coverage_inputs(root: Path) -> Coverage:
     return coverage(
-        manifests.index(root, Path(INDEX)),
-        manifests.baseline(root, Path(BASELINE)),
+        repository_data.index(root / INDEX),
+        repository_data.baseline(root / BASELINE),
         catalogue_rules(catalogue_specs(root)),
     )
 
 
 def catalogue_specs(root: Path) -> FrozenOrderedDict[str, str]:
-    domains = manifests.domains(root, Path(DOMAINS))
+    domains = repository_data.domains(root / DOMAINS)
     specs = (root / BEHAVIOURS / f"{domain}.md" for domain in domains)
     return FrozenOrderedDict(
         (str(spec), spec.read_text(encoding="utf-8")) for spec in specs

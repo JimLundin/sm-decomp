@@ -39,7 +39,7 @@ from sm_tools.faults.shell.check_mutants import (
     scratch_files,
     sync_tree,
 )
-from sm_tools.shell import manifests, process
+from sm_tools.shell import process, repository_data
 from tests.faults.outcomes import outcome
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -629,8 +629,8 @@ def test_a_baseline_case_without_an_expected_outcome_stops_validation(
     baseline = tmp_path / "baseline.toml"
     committed = ROOT / "scenarios/replay/baseline.toml"
     write(baseline, committed.read_text() + '[[case]]\nid = "audio/other"\n')
-    with pytest.raises(manifests.ManifestError):
-        _ = manifests.baseline(tmp_path, baseline)
+    with pytest.raises(repository_data.RepositoryDataError):
+        _ = repository_data.baseline(baseline)
 
 
 def played_report(stop: str, row: str = "row-1") -> str:
