@@ -1,5 +1,7 @@
 use std::fmt::Write as _;
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
+use std::process::ExitCode;
 use std::time::Instant;
 use verify::replay::{
     self, Sources,
@@ -9,7 +11,7 @@ use verify::replay::{
 
 mod map;
 
-pub const USAGE: &str = "tools replay map INDEX [--mapping FILE] [--baseline FILE] [--repo ROOT] [--case ID ...] [--rule RULE] [--path FILE]\n       tools replay list INDEX [--rule RULE] [--scope scoped|integrated]\n       tools replay run INDEX [--all | --case ID ... | --rule RULE] [SOURCES] [--write RECEIPT]\n       tools replay check INDEX --baseline BASELINE [--all | --case ID ... | --rule RULE] [SOURCES] [--shard I/N] [--write RECEIPT]\n       tools replay merge INDEX --baseline BASELINE [--all | --case ID ... | --rule RULE] --receipt SHARD ... [--write RECEIPT]\n       tools replay benchmark INDEX [--all | --case ID ... | --rule RULE] [SOURCES]\n       tools replay played ROW START END --cache CACHE --rom ROM --lock LOCK (END may pass ROW into the rows that continue it)\n       SOURCES: --cache CACHE --rom ROM --native NATIVE [--bundle BUNDLE]";
+const USAGE: &str = "replay map INDEX [--mapping FILE] [--baseline FILE] [--repo ROOT] [--case ID ...] [--rule RULE] [--path FILE]\n       replay list INDEX [--rule RULE] [--scope scoped|integrated]\n       replay run INDEX [--all | --case ID ... | --rule RULE] [SOURCES] [--write RECEIPT]\n       replay check INDEX --baseline BASELINE [--all | --case ID ... | --rule RULE] [SOURCES] [--shard I/N] [--write RECEIPT]\n       replay merge INDEX --baseline BASELINE [--all | --case ID ... | --rule RULE] --receipt SHARD ... [--write RECEIPT]\n       replay benchmark INDEX [--all | --case ID ... | --rule RULE] [SOURCES]\n       replay played ROW START END --cache CACHE --rom ROM --lock LOCK (END may pass ROW into the rows that continue it)\n       SOURCES: --cache CACHE --rom ROM --native NATIVE [--bundle BUNDLE]";
 
 struct Options {
     ids: Vec<CaseId>,
@@ -110,10 +112,10 @@ enum Operation {
     Benchmark,
 }
 
-pub fn run(args: &[String]) -> Result<String, String> {
+fn run(args: &[String]) -> Result<String, String> {
     match args {
         [command, rest @ ..] if command == "map" => {
-            return map::run(rest).map_err(|fault| format!("replay map: {fault:?}"));
+            return map::run(rest).map_err(|fault| format!("map: {fault:?}"));
         }
         [command, rest @ ..] if command == "played" => return played(rest),
         _ => {}
@@ -349,7 +351,7 @@ fn played(args: &[String]) -> Result<String, String> {
         return Err(USAGE.to_owned());
     }
     let report = replay::played::play(&sources, row, start, end)
-        .map_err(|outcome| format!("replay played: {outcome:?}"))?;
+        .map_err(|outcome| format!("played: {outcome:?}"))?;
     Ok(format!(
         "PLAYED_ALONE row={} start={} held={} stop={:?} seed_held={:?} borrowed={:?} masked={:?}\n",
         report.row,
@@ -360,6 +362,27 @@ fn played(args: &[String]) -> Result<String, String> {
         report.borrowed,
         report.masked,
     ))
+}
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match run(&args) {
+        Ok(report) => {
+            if std::io::stdout()
+                .lock()
+                .write_all(report.as_bytes())
+                .is_ok()
+            {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            }
+        }
+        Err(message) => {
+            let _ = writeln!(std::io::stderr().lock(), "replay: {message}");
+            ExitCode::FAILURE
+        }
+    }
 }
 
 #[cfg(test)]

@@ -255,7 +255,7 @@ Run from the worktree root. Build the `oracle` and `cache-check` binaries with
 | `oracle measure ROM LOCK BUNDLE ID...`, `oracle trace ROM LOCK BUNDLE ID FROM TO` | measurements and frame traces |
 | `oracle ladder-check`, `oracle ladder-rung`, `oracle derive-seed` | ladders and derived seeds |
 | `uv run --locked --project tools relock plan`, `cut`, `ppu-recut` | cutting seeds |
-| `tools replay list`, `tools replay run`, `tools replay check` | indexed production replay against independent observations ([STATUS](STATUS.md)) |
+| `replay list`, `replay run`, `replay check` | indexed production replay against independent observations ([STATUS](STATUS.md)) |
 | `cache-check LOCK [BUNDLE CACHE ROW [[--carry-watches] WATCH_PCS]]` | checks that a cached row has the lock's pins, was recorded by the lsnes the oracle would run and the lock's server, and watched the addresses |
 | `uv run --locked --project tools replay-data pack SOURCE ROM OUT` | packs `SOURCE/cache` and `SOURCE/native` as the replay data for ci-data |
 

@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
-description = "Commands for indexed production replay and project reports"
+description = "Project reports, clean-room tools and repository checks"
 
 [features]
 default = ["engine-cli"]

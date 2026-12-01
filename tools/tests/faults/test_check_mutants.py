@@ -205,7 +205,7 @@ def test_build_shares_the_selectable_build_and_replays_nothing(
     monkeypatch.delenv("SM_CACHE", raising=False)
     raw = (ROOT / MANIFEST).read_bytes()
     frozen = FrozenInputs(FrozenOrderedDict({ROOT / MANIFEST: raw}))
-    made = Build(ROOT, ROOT / "tools", {})
+    made = Build(ROOT, ROOT / "replay", {})
     builds: list[Path] = []
     replays: list[int] = []
 
@@ -245,7 +245,7 @@ def test_build_shares_the_selectable_build_and_replays_nothing(
 def artifact(executable: Path) -> Mapping[str, object]:
     return {
         "reason": "compiler-artifact",
-        "target": {"name": "tools", "kind": ["bin"]},
+        "target": {"name": "replay", "kind": ["bin"]},
         "executable": str(executable),
     }
 
@@ -265,7 +265,7 @@ def finishing(
 def test_build_failure_cannot_execute_a_stale_artifact(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    stale = tmp_path / "tools"
+    stale = tmp_path / "replay"
     _ = stale.write_bytes(b"stale executable")
     finishing(monkeypatch, 101, (artifact(stale),))
     with pytest.raises(process.CommandError):
@@ -275,7 +275,7 @@ def test_build_failure_cannot_execute_a_stale_artifact(
 def test_cargo_reported_artifact_is_required_and_respects_its_location(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    executable = tmp_path / "custom-target" / "tools"
+    executable = tmp_path / "custom-target" / "replay"
     executable.parent.mkdir()
     _ = executable.write_bytes(b"executable")
     built = artifact(executable)
@@ -409,7 +409,7 @@ def exercise(
     monkeypatch.setattr(check_mutants, "run_case", replay)
     frozen = capture(tmp_path, scratch_files)
     return replay_selectable(
-        Build(tmp_path, tmp_path / "tools", {}), (fault,), frozen, 1
+        Build(tmp_path, tmp_path / "replay", {}), (fault,), frozen, 1
     )
 
 
@@ -436,7 +436,7 @@ def test_any_reported_difference_data_failure_or_crash_kills(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     for result in (
-        Replay(1, "tools: " + outcome("difference")),
+        Replay(1, "replay: " + outcome("difference")),
         Replay(1, outcome("data-failure")),
         Replay(1, outcome("checkpoint-failure")),
         Replay(101, outcome("pass")),
@@ -661,8 +661,7 @@ def test_a_played_run_kills_on_any_difference_or_data_failure() -> None:
         (Replay(0, stopped), True),
         (
             Replay(
-                1,
-                'tools: replay played: DataFailure { cut: None, source: "pad" }',
+                1, 'replay: played: DataFailure { cut: None, source: "pad" }'
             ),
             True,
         ),
@@ -700,9 +699,7 @@ def test_a_played_startup_result_other_than_a_data_failure_is_invalid() -> None:
         "stale.held",
         "played row-1 0 9",
     )
-    startup = (
-        'tools: replay played: Unsupported { cut: None, dependency: "pad" }'
-    )
+    startup = 'replay: played: Unsupported { cut: None, dependency: "pad" }'
     found = detected(fault, Replay(1, startup), CRASHES)
     assert found.value is None
     assert found.lines[0].startswith("INVALID stale: "), found.lines

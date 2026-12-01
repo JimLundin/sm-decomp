@@ -62,7 +62,7 @@ A scoped entry does not imply boot, general actor dispatch, room loading or CPU 
 ## 4. Packages and ownership
 
 `game` owns production admission, carried clean State and advancement; `verify` owns input
-admission, observations and comparison; `tools` owns CLI selection. Independent capture stays
+admission, observations, comparison and the `replay` command. Independent capture stays
 in `oracle`/`oracle_record`. [The crate table](../../crates/README.md) lists dependencies.
 Concrete production recipes call existing clean entries in the order a clean schedule gives.
 Domain traits answer environment queries; they cannot supply a second gameplay dispatcher.

@@ -7,7 +7,8 @@ Credits and licences for the tools and data the project uses are [below](#credit
 
 ```sh
 cargo build --release -p app             # the production application: target/release/super-metroid
-cargo build --profile verify -p tools     # the verifiers: target/verify/tools
+cargo build --profile verify -p verify --bin replay  # indexed replay: target/verify/replay
+cargo build --profile verify -p tools     # project reports: target/verify/tools
 "$STANDARDS/rust/check.sh" step --checks=format,lint,test,workflows .  # the Rust units and every suite
 "$STANDARDS/python/check.sh" step tools                       # the tools' Python units
 uv run --locked --project tools volume [REV] # the code lines in the app binary, and their change
@@ -81,11 +82,12 @@ CI installs the pinned fixtures and checks the selected case against its reviewe
 or runs exactly one matching library test, including ignored tests. A failing job prints the
 command to rerun it on the same commit. An empty target runs full CI, where
 `uv run --locked --project tools replay baseline` runs the required witnesses beside three shards of
-the indexed check and `tools replay merge` joins the shard receipts into the one
+the indexed check and `replay merge` joins the shard receipts into the one
 receipt an unsharded check writes.
 
 Locally, `uv run --locked --project tools replay-data run replay case ID` builds the verifier
-from the checkout and checks the case, and `uv run --locked --project tools replay-data run
+from the checkout and checks the case. Set `SM_REPLAY_BIN` to use a prebuilt
+`replay` binary. The command `uv run --locked --project tools replay-data run
 required-witnesses TEST` runs one library test. `replay-data run` gives the command the
 [witness environment](#setting-up-on-linux).
 
