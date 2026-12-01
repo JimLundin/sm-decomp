@@ -1,4 +1,5 @@
 import re
+from pathlib import PurePosixPath
 lazy from collections.abc import Mapping, Sequence
 
 from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
@@ -8,37 +9,20 @@ lazy from sm_tools.repository.files import File
 USAGE = """usage: volume [REV]
 
 The code lines of all code that ends up in the app binary (MODEL decision 38): crates/app and
-every crate `cargo tree -p app -e normal,build` lists, counted by scc in each crate's src/, test
+every workspace crate it reaches through normal and build dependencies in Cargo's resolved graph, counted by scc in each crate's src/, test
 files (tests/ folders, tests.rs and <name>_tests.rs) left out. With REV it counts that revision
 too, in a temporary worktree, and prints each crate's change and the engine's. A report: it
 exits 0 whatever the change. It refuses an scc other than the standards' SCC pin, a set
 without crates/app and a failed command, naming the cause, and exits 1."""
 APP = "crates/app"
-PATH = re.compile(r"\((/[^)]+)\)")
 CHANGE = re.compile(r"^engine change ([+-]\d+) since \S+$", re.MULTILINE)
 CLEAN = "crates/clean/"
-BINARY = FrozenList((
-    "cargo",
-    "tree",
-    "--locked",
-    "--prefix",
-    "none",
-    "--format",
-    "{p}",
-    "-p",
-    "app",
-    "-e",
-    "normal,build",
-))
 WORKTREE = FrozenList(("git", "worktree", "add", "-q", "--detach"))
 
 
-def crates(listing: str, root: str) -> FrozenList[str]:
-    prefix = root.rstrip("/") + "/"
+def crates(paths: Sequence[str | None]) -> FrozenList[str]:
     found = (
-        match.group(1).removeprefix(prefix)
-        for line in listing.splitlines()
-        if (match := PATH.search(line)) and match.group(1).startswith(prefix)
+        path for path in paths if path and not PurePosixPath(path).is_absolute()
     )
     return FrozenList(sorted(FrozenOrderedSet(found)))
 
@@ -46,7 +30,7 @@ def crates(listing: str, root: str) -> FrozenList[str]:
 def no_app(binary: Sequence[str], root: str) -> str | None:
     if APP in binary:
         return None
-    return f"volume: cargo tree lists no {APP} under {root}"
+    return f"volume: Cargo's graph reaches no {APP} under {root}"
 
 
 def counted(
