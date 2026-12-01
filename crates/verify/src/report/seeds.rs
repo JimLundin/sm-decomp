@@ -1,46 +1,46 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, btree_map::Entry};
 use std::path::Path;
 
 use crate::lock::{Lock, Row, Start};
-use oracle_record::room_seeds::RoomSeeds;
+use oracle_record::room_seeds::MovieSeeds;
 
-fn table_path(capture: &str) -> String {
-    format!("movies/room-seeds-{capture}.toml")
+fn table_path(movie: &str) -> String {
+    format!("movies/room-seeds-{movie}.toml")
 }
 
 pub struct Seeds<'a> {
     root: &'a Path,
-    frames: BTreeMap<String, BTreeMap<u32, u64>>,
+    tables: BTreeMap<String, MovieSeeds>,
 }
 
 impl<'a> Seeds<'a> {
     pub const fn new(root: &'a Path) -> Self {
         Self {
             root,
-            frames: BTreeMap::new(),
+            tables: BTreeMap::new(),
         }
-    }
-
-    fn of(&mut self, capture: &str) -> Result<&BTreeMap<u32, u64>, String> {
-        if !self.frames.contains_key(capture) {
-            let table = RoomSeeds::read(&self.root.join(table_path(capture)))?;
-            let frames = table
-                .seed
-                .iter()
-                .map(|seed| (seed.room_index, seed.movie_frame))
-                .collect();
-            self.frames.insert(capture.to_owned(), frames);
-        }
-        self.frames
-            .get(capture)
-            .ok_or_else(|| format!("{}: not read", table_path(capture)))
     }
 
     pub fn frame(&mut self, capture: &str, wanted: u32) -> Result<u64, String> {
-        self.of(capture)?
-            .get(&wanted)
-            .copied()
-            .ok_or_else(|| format!("{}: missing seed {wanted}", table_path(capture)))
+        self.find_frame(capture, wanted)?
+            .ok_or_else(|| format!("capture {capture}: missing seed {wanted}"))
+    }
+
+    fn find_frame(&mut self, capture: &str, index: u32) -> Result<Option<u64>, String> {
+        let name = movie(capture).ok_or_else(|| format!("missing movie for {capture}"))?;
+        let table = match self.tables.entry(name.to_owned()) {
+            Entry::Occupied(table) => table.into_mut(),
+            Entry::Vacant(slot) => {
+                slot.insert(MovieSeeds::read(&self.root.join(table_path(name)))?)
+            }
+        };
+        let seeds = table
+            .capture(capture)
+            .ok_or_else(|| format!("{}: missing capture {capture}", table_path(name)))?;
+        Ok(seeds
+            .iter()
+            .find(|seed| seed.room_index == index)
+            .map(|seed| seed.movie_frame))
     }
 
     pub fn first_frame(&mut self, row: &Row) -> Result<u64, String> {
@@ -62,7 +62,7 @@ impl<'a> Seeds<'a> {
             else {
                 continue;
             };
-            if movie(own) != played || self.of(own)?.get(index) != Some(&next) {
+            if movie(own) != played || self.find_frame(own, *index)? != Some(next) {
                 continue;
             }
             if let Some(first) = found.replace(candidate) {

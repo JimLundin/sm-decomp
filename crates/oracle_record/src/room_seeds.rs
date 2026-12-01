@@ -1,5 +1,5 @@
 use serde::Deserialize;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 #[derive(Debug, PartialEq, Eq, Deserialize)]
@@ -15,6 +15,29 @@ pub struct RoomSeed {
     pub room: Room,
     pub movie_frame: u64,
     pub nmi: Option<u16>,
+}
+
+pub struct MovieSeeds(BTreeMap<String, Vec<RoomSeed>>);
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MovieTable {
+    seed: Vec<SharedSeed>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SharedSeed {
+    room: Room,
+    movie_frame: u64,
+    capture: BTreeMap<String, CaptureSeed>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CaptureSeed {
+    room_index: u32,
+    nmi: Option<u16>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -37,25 +60,88 @@ impl TryFrom<String> for Room {
     }
 }
 
-impl RoomSeeds {
+fn check_indices(seeds: &[RoomSeed]) -> Result<(), String> {
+    let mut indices = BTreeSet::new();
+    if let Some(seed) = seeds.iter().find(|seed| !indices.insert(seed.room_index)) {
+        return Err(format!("seed {} given twice", seed.room_index));
+    }
+    Ok(())
+}
+
+fn read<T>(path: &Path, parse: impl FnOnce(&str) -> Result<T, String>) -> Result<T, String> {
+    std::fs::read_to_string(path)
+        .map_err(|error| error.to_string())
+        .and_then(|text| parse(&text))
+        .map_err(|error| format!("{}: {error}", path.display()))
+}
+
+impl MovieSeeds {
     pub fn parse(text: &str) -> Result<Self, String> {
-        let table: Self = toml::from_str(text).map_err(|error| error.to_string())?;
-        let mut indices = BTreeSet::new();
-        if let Some(seed) = table
-            .seed
-            .iter()
-            .find(|seed| !indices.insert(seed.room_index))
-        {
-            return Err(format!("seed {} given twice", seed.room_index));
+        let table: MovieTable = toml::from_str(text).map_err(|error| error.to_string())?;
+        let mut captures = BTreeMap::<_, Vec<_>>::new();
+        for seed in table.seed {
+            if seed.capture.is_empty() {
+                return Err(format!(
+                    "seed at frame {} has no captures",
+                    seed.movie_frame
+                ));
+            }
+            for (name, entry) in seed.capture {
+                captures.entry(name).or_default().push(RoomSeed {
+                    room_index: entry.room_index,
+                    room: seed.room,
+                    movie_frame: seed.movie_frame,
+                    nmi: entry.nmi,
+                });
+            }
         }
-        Ok(table)
+        for (name, seeds) in &captures {
+            check_indices(seeds).map_err(|error| format!("capture {name}: {error}"))?;
+        }
+        Ok(Self(captures))
     }
 
     pub fn read(path: &Path) -> Result<Self, String> {
-        std::fs::read_to_string(path)
-            .map_err(|error| error.to_string())
-            .and_then(|text| Self::parse(&text))
-            .map_err(|error| format!("{}: {error}", path.display()))
+        read(path, Self::parse)
+    }
+
+    pub fn capture(&self, name: &str) -> Option<&[RoomSeed]> {
+        self.0.get(name).map(Vec::as_slice)
+    }
+
+    pub fn into_captures(self) -> BTreeMap<String, Vec<RoomSeed>> {
+        self.0
+    }
+}
+
+impl RoomSeeds {
+    pub fn parse(text: &str) -> Result<Self, String> {
+        let table: Self = toml::from_str(text).map_err(|error| error.to_string())?;
+        check_indices(&table.seed)?;
+        Ok(table)
+    }
+
+    pub fn read_for(path: &Path, directory: &Path) -> Result<Self, String> {
+        read(path, |text| {
+            let legacy_error = match Self::parse(text) {
+                Ok(table) => return Ok(table),
+                Err(error) => error,
+            };
+            let mut captures = MovieSeeds::parse(text)
+                .map_err(|error| {
+                    format!("capture table: {error}; standalone table: {legacy_error}")
+                })?
+                .into_captures();
+            let seed = match captures.len() {
+                1 => captures.into_values().next(),
+                _ => directory
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .and_then(|name| captures.remove(name)),
+            }
+            .ok_or_else(|| format!("no capture for directory {}", directory.display()))?;
+            Ok(Self { seed })
+        })
     }
 }
 

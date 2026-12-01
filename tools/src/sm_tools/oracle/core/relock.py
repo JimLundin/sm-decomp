@@ -5,7 +5,7 @@ lazy from collections.abc import Mapping, Sequence
 from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 lazy from ordered import OrderedSet
 
-from sm_tools.core.decoded import integer, tables, text, toml
+from sm_tools.core.decoded import integer, table, tables, text, toml
 from sm_tools.oracle.core.scenario_seeds import SCENARIOS, planned_words
 
 USAGE = """usage: relock plan NATIVE LADDERS
@@ -122,24 +122,31 @@ def seed_name(index: int) -> str:
     return f"{index:04d}"
 
 
-def table_seeds(source: str) -> FrozenOrderedDict[int, TableSeed]:
+def table_seeds(
+    source: str,
+) -> FrozenOrderedDict[str, FrozenOrderedDict[int, TableSeed]]:
+    captures: dict[str, dict[int, TableSeed]] = {}
+    for seed in tables(toml(source), "seed"):
+        room = text(seed["room"])
+        frame = integer(seed["movie_frame"])
+        for name, value in table(seed["capture"]).items():
+            entry = table(value)
+            index = integer(entry["room_index"])
+            nmi = integer(entry["nmi"]) if "nmi" in entry else None
+            rows = captures.setdefault(name, {})
+            if index in rows:
+                message = f"capture {name}: seed {index} given twice"
+                raise RefusedError(message)
+            rows[index] = TableSeed(room, frame, nmi)
     return FrozenOrderedDict(
-        (
-            integer(seed["room_index"]),
-            TableSeed(
-                text(seed["room"]),
-                integer(seed["movie_frame"]),
-                None if seed.get("nmi") is None else integer(seed["nmi"]),
-            ),
-        )
-        for seed in tables(toml(source), "seed")
+        (name, FrozenOrderedDict(captures[name])) for name in sorted(captures)
     )
 
 
-def seed_toml(index: int, room: str, frame: int) -> str:
+def seed_toml(capture: str, index: int, room: str, frame: int) -> str:
     return (
-        f'[[seed]]\nroom_index = {index}\nroom = "{room}"\n'
-        f"movie_frame = {frame}\n\n"
+        f'[[seed]]\nroom = "{room}"\nmovie_frame = {frame}\n'
+        f'capture."{capture}" = {{ room_index = {index} }}\n\n'
     )
 
 
@@ -308,7 +315,7 @@ def window_tables(window: Window) -> FrozenOrderedDict[str, str]:
         (
             capture,
             "".join(
-                seed_toml(c.index, c.room, c.frame)
+                seed_toml(c.capture, c.index, c.room, c.frame)
                 for c in window.cuts
                 if c.capture == capture
             ),

@@ -151,10 +151,12 @@ uv run --locked --project tools movie-inputs movies/super-metroid-any-3653.lsmv 
   --rom rom/sm.smc
 ```
 
-`movies/room-seeds-*.toml` list the room captures each movie's seeds come from
-(`oracle_record::room_seeds`, read by `relock`, `oracle --seeds` and the dashboard
-report). An lsnes capture writes its own as `rooms.toml`, with the frame counter at each capture as
-`nmi`. Movies, inputs, states and logs are ROM-derived and stay local (`.gitignore`) or in encrypted
+`movies/room-seeds-<movie>.toml` holds the room and movie frame for each seed, with its index
+and optional `nmi` frame counter under each capture that includes it. For a table with several
+captures, `oracle movie --seeds TABLE DIR` and `--native-seeds TABLE DIR` select the capture
+named by the last component of `DIR`. A table with one capture works with any directory.
+The oracle also accepts the standalone `rooms.toml` list written by lsnes.
+Movies, inputs, states and logs are ROM-derived and stay local (`.gitignore`) or in encrypted
 bundles. The Mother Brain phase rows start from the `100-mb-phases` captures (her form word
 `$7E:7800` changing), one per form.
 

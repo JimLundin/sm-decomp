@@ -94,11 +94,11 @@ def held_seeds(directory: Path) -> FrozenOrderedSet[Seed]:
 
 def room_tables() -> FrozenOrderedDict[str, FrozenOrderedDict[int, TableSeed]]:
     return FrozenOrderedDict(
-        (
-            path.stem.removeprefix(TABLE_PREFIX),
-            table_seeds(path.read_text(encoding="utf-8")),
-        )
+        (capture, seeds)
         for path in sorted(MOVIE_TABLES.glob(f"{TABLE_PREFIX}*.toml"))
+        for capture, seeds in table_seeds(
+            path.read_text(encoding="utf-8")
+        ).items()
     )
 
 
@@ -267,7 +267,9 @@ class Relock:
             table = (
                 self.logs / "tables" / f"realign-{cut.capture}-{cut.index}.toml"
             )
-            _ = table.write_text(seed_toml(cut.index, cut.room, cut.frame + 1))
+            _ = table.write_text(
+                seed_toml(cut.capture, cut.index, cut.room, cut.frame + 1)
+            )
             realigned = self.logs / "realign"
             realigned.mkdir(exist_ok=True)
             command = realign_command(
