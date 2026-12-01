@@ -57,16 +57,16 @@ role skill your brief names. For engineering work, follow the task route in AGEN
   worktree:
 
   ```sh
-  "$STANDARDS/rust/check.sh" step --affected --checks=format,lint,test,workflows .
-  "$STANDARDS/rust/check.sh" step --checks=format,lint,test,workflows --suite=NAME .
+  "$STANDARDS/rust/check.sh" step --affected --checks=format,lint,test,workflows,doc-links .
+  "$STANDARDS/rust/check.sh" step --checks=format,lint,test,workflows,doc-links --suite=NAME .
   uv run --locked --project tools prereview origin/main
   ```
 
   `--affected` runs nothing: it names the packages and suites without a pass. `--suite=NAME`
   runs the named checks, where a package with a recorded pass prints `passed (recorded)`, and
   that one suite; `--checks= --suite=NAME` runs the suite alone. Run each affected suite this
-  way, the Python runner (`"$STANDARDS/python/check.sh" step tools`) when `tools/` changed, and
-  the affected crates' tests and replay cases below, and the played runs or the faults only
+  way. Run the Python runner (`"$STANDARDS_PYTHON/python/check.sh" step tools`) when `tools/`
+  changed, and run the affected crates' tests and replay cases below. Run played runs or faults only
   when the change touches them. Every lane also runs:
   - prereview against its base, which takes seconds and holds spec and decode lines to 100
     columns;
@@ -82,14 +82,14 @@ role skill your brief names. For engineering work, follow the task route in AGEN
     `uv run --locked --project tools replay-data run run witnesses NAME`. The tool takes
     one name, or none for all of them. `--affected` names only the whole replay suite here.
 
-  `$STANDARDS` is the standards checkout at the commit
-  `tools/pyproject.toml` pins, which `worktree add` fetches and names. A stacked branch runs
+  `worktree add` fetches and names the Rust checkout for `$STANDARDS` and the Python checkout for
+  `$STANDARDS_PYTHON`. Both pins are in `tools/pyproject.toml`. A stacked branch runs
   prereview against the branch it builds on. A gated lane hands its narrow-proved head to the
   gate, takes the gate's fixes in, runs the narrow checks those fixes touch, and hands over.
 - The landing runs the full proof: the Rust runner's format, lint and test units of each package,
-  then the suites of `checks.toml` (the shared Rust comment check, dependency, crate, copy,
-  literal, game-boundary, mechanism,
-  clean-room, doc-link and progress-report checks, the planted faults' manifest, the adjusted
+  the workflow and doc-link units, then the suites of `checks.toml` (the shared Rust comment
+  check, dependency, crate, copy, literal, game-boundary, mechanism, clean-room and progress-report
+  checks, the planted faults' manifest, the adjusted
   vectors, the engine's size, the replay baseline with its required played witnesses, the
   content tests and the full fault run), and the Python runner. Each pass is a note on
   `refs/notes/checks`, so a unit whose inputs haven't changed prints `passed (recorded)`, and CI

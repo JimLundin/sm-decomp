@@ -9,25 +9,28 @@ Credits and licences for the tools and data the project uses are [below](#credit
 cargo build --release -p app             # the production application: target/release/super-metroid
 cargo build --profile verify -p verify --bin replay  # indexed replay: target/verify/replay
 cargo build --profile verify -p tools     # project reports: target/verify/tools
-"$STANDARDS/rust/check.sh" step --checks=format,lint,test,workflows .  # the Rust units and every suite
-"$STANDARDS/python/check.sh" step tools                       # the tools' Python units
+"$STANDARDS/rust/check.sh" step --checks=format,lint,test,workflows,doc-links .  # the Rust units and every suite
+"$STANDARDS_PYTHON/python/check.sh" step tools                       # the tools' Python units
 uv run --locked --project tools volume [REV] # the code lines in the app binary, and their change
 ```
 
 ## The checks
 
-The [standards](https://github.com/JimLundin/standards)' runners run every check, locally and in
-CI, from the standards checkout at the commit `tools/pyproject.toml` takes `ordered` from.
-`worktree add` fetches it under `$TEMP/sm-standards/<rev>` and names it; set `STANDARDS` to that
-path. The `step` tier runs only where the owner allows it, which the devbox does with
+The [standards](https://github.com/JimLundin/standards)' runners run every check locally and in
+CI. In `tools/pyproject.toml`, `tool.sm_tools.standards.rust` pins the Rust runner. The
+`ordered` dependency pins the Python runner. `worktree add` and
+`uv run --locked --project tools worktree standards` fetch and print both checkouts under
+`$TEMP/sm-standards/<rev>`. Set `STANDARDS` to the Rust checkout and `STANDARDS_PYTHON` to the
+Python checkout. The `step` tier runs only where the owner allows it, which the devbox does with
 `STANDARDS_LOCAL_TIERS=1`. Standards runs take no machine lock, so lanes and landings run their
 checks side by side.
 
 The repository root is a Rust project for the runner. It runs the format, lint and test units of
-each package, the tests with cargo-nextest at the standards' `NEXTEST` pin, and then the suites of
+each package, with cargo-nextest at the standards' `NEXTEST` pin for tests. The runner also checks
+workflows and doc links, then runs the suites of
 [`checks.toml`](../checks.toml): the dependency rules (`cargo deny`), the crate, clone, copy,
-literal, game-boundary, mechanism and clean-room checks, the shared Rust comment check, doc
-links, replay progress, the planted faults' manifest and the adjusted vectors. The `step` tier
+literal, game-boundary, mechanism and clean-room checks, the shared Rust comment check,
+replay progress, the planted faults' manifest and the adjusted vectors. The `step` tier
 adds the adjusted vectors' probes, the engine's size,
 replay, the content tests and the faults. `tools/` is a Python project of its own, held to the
 Python standard with its tests. Only shell modules take entries in `tools/exceptions.toml`.

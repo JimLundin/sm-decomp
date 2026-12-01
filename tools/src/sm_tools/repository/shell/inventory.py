@@ -133,7 +133,7 @@ def inventory(
 
 
 def pinned_scc(root: Path) -> str:
-    place = standards(root)
+    place = standards(root, "python")
     if place is None:
         raise SystemExit(1)
     pin = pinned((place / "tools.env").read_text(encoding="utf-8"))

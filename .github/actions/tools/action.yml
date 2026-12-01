@@ -1,20 +1,33 @@
 name: Python tools
 description: >-
-  Checks out the standards at the commit tools/pyproject.toml pins `ordered` to, and installs the
-  uv and Python its tools.env pins, with uv's cache keyed by tools/uv.lock. Every later step gets
-  the pins in its environment and the standards' checkout as STANDARDS.
+  Checks out the pinned Rust and Python standards runners. Installs the Python runner's uv and
+  Python pins. Exports STANDARDS, STANDARDS_PYTHON and the Rust runner's NEXTEST pin.
 runs:
   using: composite
   steps:
-    - name: Check out the pinned standards
+    - name: Check out the pinned standards runners
       shell: bash
       run: |
-        rev=$(python3 -c 'import tomllib; print(tomllib.load(open("tools/pyproject.toml", "rb"))["tool"]["uv"]["sources"]["ordered"]["rev"])')
-        git init -q "$RUNNER_TEMP/standards"
-        git -C "$RUNNER_TEMP/standards" fetch -q --depth 1 https://github.com/JimLundin/standards "$rev"
-        git -C "$RUNNER_TEMP/standards" checkout -q FETCH_HEAD
-        grep -v '^#' "$RUNNER_TEMP/standards/tools.env" >>"$GITHUB_ENV"
-        echo "STANDARDS=$RUNNER_TEMP/standards" >>"$GITHUB_ENV"
+        read -r rust_rev python_rev <<<"$(python3 - <<'PYTHON'
+        import tomllib
+        with open("tools/pyproject.toml", "rb") as config:
+            tools = tomllib.load(config)["tool"]
+        print(tools["sm_tools"]["standards"]["rust"], tools["uv"]["sources"]["ordered"]["rev"])
+        PYTHON
+        )"
+        checkout_runner() {
+          git init -q "$1"
+          git -C "$1" fetch -q --depth 1 https://github.com/JimLundin/standards "$2"
+          git -C "$1" checkout -q FETCH_HEAD
+        }
+        rust="$RUNNER_TEMP/standards-rust"
+        python="$RUNNER_TEMP/standards-python"
+        checkout_runner "$rust" "$rust_rev"
+        checkout_runner "$python" "$python_rev"
+        grep -Ev '^(#|NEXTEST=)' "$python/tools.env" >>"$GITHUB_ENV"
+        grep '^NEXTEST=' "$rust/tools.env" >>"$GITHUB_ENV"
+        echo "STANDARDS=$rust" >>"$GITHUB_ENV"
+        echo "STANDARDS_PYTHON=$python" >>"$GITHUB_ENV"
     - uses: astral-sh/setup-uv@v7
       with:
         version: ${{ env.UV }}

@@ -138,9 +138,11 @@ def fixture(
     monkeypatch.setenv("SM_LANE_RESERVE_GB", "0")
     monkeypatch.setenv("SM_LANE_BUILD_GB", "0")
     standards = tmp_path / "standards"
-    (standards / "python").mkdir(parents=True)
-    _ = (standards / "python/check.sh").write_text("")
+    for language in ("rust", "python"):
+        (standards / language).mkdir(parents=True)
+        _ = (standards / language / "check.sh").write_text("")
     monkeypatch.setenv("STANDARDS", str(standards))
+    monkeypatch.setenv("STANDARDS_PYTHON", str(standards))
     fake_gh = tmp_path / "bin/gh"
     fake_gh.parent.mkdir()
     _ = fake_gh.write_text(FAKE_GH, "utf-8")
@@ -573,7 +575,8 @@ def claim_failure(fixture: Fixture, environment: Mapping[str, str]) -> str:
         "unclaimed", "main", environment, FrozenList(("--issue", "9"))
     )
     assert (fixture.tmp / "unclaimed/.git").exists()
-    assert "worktree: the standards for its checks are at" in out
+    assert "worktree: Rust standards (STANDARDS) are at" in out
+    assert "worktree: Python standards (STANDARDS_PYTHON) are at" in out
     assert "worktree: CLAIM FAILED for #9: " in out
     assert "Claim it by hand: gh issue edit 9 --add-assignee @me" in out
     assert run(("status",)) == 0
@@ -732,3 +735,43 @@ def test_an_unowned_python_add_still_checks_the_cap(fixture: Fixture) -> None:
     assert status == 3
     assert_no_lane(fixture, "landing")
     assert not fixture.gh_calls
+
+
+@pytest.mark.parametrize("rust_pin", ["112233", ""])
+def test_standards_uses_the_configured_checkouts(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    rust_pin: str,
+) -> None:
+    python_pin = "aabbcc"
+    config = tmp_path / "tools/pyproject.toml"
+    config.parent.mkdir()
+    _ = config.write_text(
+        f"""[tool.uv.sources]
+ordered = {{ rev = "{python_pin}" }}
+"""
+        + (
+            f"""
+[tool.sm_tools.standards]
+
+rust = "{rust_pin}"
+"""
+            if rust_pin
+            else ""
+        )
+    )
+    rust = tmp_path / "sm-standards" / (rust_pin or python_pin)
+    python = tmp_path / "sm-standards" / python_pin
+    for runner in (rust / "rust/check.sh", python / "python/check.sh"):
+        runner.parent.mkdir(parents=True)
+        _ = runner.write_text("")
+    monkeypatch.setenv("TEMP", str(tmp_path))
+    monkeypatch.delenv("STANDARDS", raising=False)
+    monkeypatch.delenv("STANDARDS_PYTHON", raising=False)
+    monkeypatch.chdir(tmp_path)
+
+    assert run(("standards",)) == 0
+    output = capsys.readouterr().out
+    assert f"Rust standards (STANDARDS) are at {rust}" in output
+    assert f"Python standards (STANDARDS_PYTHON) are at {python}" in output

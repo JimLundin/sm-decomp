@@ -21,7 +21,7 @@ HEAD_PREFIX = "branch refs/heads/"
 WORKTREE_PREFIX = "worktree "
 IGNORED = "!! "
 RUN_FIELDS = "headSha,status,conclusion,event,databaseId,attempt"
-RUST_CHECKS = "--checks=format,lint,test,workflows"
+RUST_CHECKS = "--checks=format,lint,test,workflows,doc-links"
 PREREVIEW = FrozenList((
     "uv",
     "run",
@@ -128,9 +128,11 @@ def conflict(
     )
 
 
-def proving(standards: str, base: str) -> FrozenList[FrozenList[str]]:
-    rust = (f"{standards}/rust/check.sh", "step")
-    python = (f"{standards}/python/check.sh", "step")
+def proving(
+    rust_standards: str, python_standards: str, base: str
+) -> FrozenList[FrozenList[str]]:
+    rust = (f"{rust_standards}/rust/check.sh", "step")
+    python = (f"{python_standards}/python/check.sh", "step")
     return FrozenList((
         FrozenList((*rust, RUST_CHECKS, ".")),
         FrozenList((*python, "tools")),
