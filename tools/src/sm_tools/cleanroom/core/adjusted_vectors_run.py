@@ -5,13 +5,9 @@ import tomllib
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, time
-from pathlib import PurePosixPath
 from typing import cast
 
 from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-
-from sm_tools.core.cargo_messages import Artifact as CargoArtifact
-from sm_tools.core.cargo_messages import messages
 
 USAGE = """Require each Parameter entry's adjusted vector to depend on the value it adjusts.
 
@@ -135,12 +131,6 @@ type Verdicts = FrozenOrderedDict[str, Verdict]
 @dataclass(frozen=True, slots=True)
 class RunProbe:
     text: str
-
-
-@dataclass(frozen=True, slots=True)
-class Artifact:
-    manifest: PurePosixPath
-    executable: PurePosixPath
 
 
 @dataclass(frozen=True, slots=True)
@@ -523,16 +513,6 @@ def test_target(*, dedicated: bool) -> FrozenList[str]:
     return DEDICATED_TARGET if dedicated else LIBRARY_TARGET
 
 
-def artifacts(output: bytes) -> FrozenList[Artifact]:
-    return FrozenList(
-        Artifact(
-            PurePosixPath(row.manifest_path), PurePosixPath(row.executable)
-        )
-        for row in messages(output.decode("utf-8"))
-        if isinstance(row, CargoArtifact) and row.manifest_path is not None
-    )
-
-
 def build_groups(
     targets: Sequence[tuple[str, FrozenList[str]]],
 ) -> FrozenOrderedDict[FrozenList[str], FrozenList[str]]:
@@ -556,24 +536,6 @@ def build_command(
         *(word for crate in members for word in ("-p", crate)),
         *target,
     ))
-
-
-def built_crates(
-    artifacts_found: Sequence[Artifact],
-) -> FrozenOrderedDict[str, PurePosixPath]:
-    return FrozenOrderedDict(
-        (found.manifest.parent.name, found.executable)
-        for found in artifacts_found
-    )
-
-
-def unbuilt(crates: Sequence[str], built: Mapping[str, object]) -> str | None:
-    missing = FrozenList(crate for crate in crates if crate not in built)
-    return (
-        f"cargo built no vector test for {', '.join(missing)}"
-        if missing
-        else None
-    )
 
 
 def test_command(executable: str, selection: str | None) -> FrozenList[str]:

@@ -15,7 +15,6 @@ from sm_tools.cleanroom.core.adjusted_vectors_run import (
     Unadjusted,
     Unproven,
     Verdict,
-    artifacts,
     candidates,
     completed_test,
     parameter_entries,
@@ -424,17 +423,6 @@ def test_a_probe_reaches_the_test_through_its_own_file(
         probed.rstrip(),
     ]
     assert path.read_text(encoding="utf-8") == committed
-
-
-def test_cargo_messages_name_each_executable_and_its_package() -> None:
-    output = b"\n".join([
-        b'{"reason":"compiler-artifact","manifest_path":"/r/crates/clean/demo/Cargo.toml","executable":"/r/target/debug/deps/vectors-1"}',
-        b'{"reason":"compiler-artifact","manifest_path":"/r/crates/clean/types/Cargo.toml","executable":null}',
-        b'{"reason":"build-finished","success":true}',
-    ])
-    assert [
-        (a.manifest.parent.name, a.executable.name) for a in artifacts(output)
-    ] == [("demo", "vectors-1")]
 
 
 def test_linked_files_require_valid_reviewed_test_selection() -> None:

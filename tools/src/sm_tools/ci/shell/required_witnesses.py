@@ -16,13 +16,19 @@ from sm_tools.ci.core.required_witnesses import (
     available,
     build_failure,
     discovery_failure,
-    executable,
     inclusion,
     missing,
     passed,
     required,
     single_test,
     verdict_without_output,
+)
+from sm_tools.core.engine_runner import CargoTarget
+from sm_tools.shell import process
+from sm_tools.shell.engine_runner import (
+    messages,
+    reported_executable,
+    workspace_packages,
 )
 
 ROOT = Path(__file__).resolve().parents[5]
@@ -59,7 +65,11 @@ def run(target: str) -> int:
     if built.returncode:
         print(build_failure(built.returncode), file=sys.stderr)
         return 2
-    binary = executable(built.stdout)
+    packages = workspace_packages(ROOT)
+    target_artifact = CargoTarget(packages[VERIFY], "verify", "lib", test=True)
+    binary = str(
+        reported_executable(ROOT, messages(built.stdout), target_artifact)
+    )
     listing = libtest(binary, "--list", included)
     if listing.returncode:
         raise ValueError(discovery_failure(listing.returncode))
@@ -92,6 +102,12 @@ def main() -> int:
         parser.error(NAME_ERROR)
     try:
         return run(target)
-    except (OSError, ValueError, KeyError) as error:
+    except (
+        OSError,
+        TypeError,
+        ValueError,
+        KeyError,
+        process.CommandError,
+    ) as error:
         print(f"INFRASTRUCTURE FAILURE: {error}", file=sys.stderr)
         return 3

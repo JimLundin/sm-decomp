@@ -9,6 +9,7 @@ import pytest
 from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.ci.core.replay_data import INSTALLED, PINS, stamp
+from sm_tools.core.engine_runner import ArtifactSelectionError
 from sm_tools.faults.core.check_mutants import (
     MANIFEST,
     PLAYED_RUNNER,
@@ -242,9 +243,11 @@ def test_build_shares_the_selectable_build_and_replays_nothing(
     assert len(replays) == 1
 
 
-def artifact(executable: Path) -> Mapping[str, object]:
+def artifact(root: Path, executable: Path) -> Mapping[str, object]:
     return {
         "reason": "compiler-artifact",
+        "package_id": f"path+{(root / 'crates/verify').as_uri()}#0.1.0",
+        "profile": {"test": False},
         "target": {"name": "replay", "kind": ["bin"]},
         "executable": str(executable),
     }
@@ -255,8 +258,19 @@ def finishing(
 ) -> None:
     stdout = "\n".join(json.dumps(row) for row in rows).encode()
 
-    def finished(_command: Sequence[str], *, cwd: Path) -> process.Finished:
+    def finished(command: Sequence[str], *, cwd: Path) -> process.Finished:
         assert cwd.is_dir()
+        if command[1] == "metadata":
+            package = cwd / "crates/verify"
+            metadata = {
+                "packages": [
+                    {
+                        "manifest_path": str(package / "Cargo.toml"),
+                        "id": f"path+{package.as_uri()}#0.1.0",
+                    }
+                ]
+            }
+            return process.Finished(0, json.dumps(metadata).encode(), b"")
         return process.Finished(status, stdout, b"")
 
     monkeypatch.setattr(process, "run", finished)
@@ -267,7 +281,7 @@ def test_build_failure_cannot_execute_a_stale_artifact(
 ) -> None:
     stale = tmp_path / "replay"
     _ = stale.write_bytes(b"stale executable")
-    finishing(monkeypatch, 101, (artifact(stale),))
+    finishing(monkeypatch, 101, (artifact(tmp_path, stale),))
     with pytest.raises(process.CommandError):
         _ = build_executable(tmp_path, target=tmp_path / "build")
 
@@ -278,14 +292,14 @@ def test_cargo_reported_artifact_is_required_and_respects_its_location(
     executable = tmp_path / "custom-target" / "replay"
     executable.parent.mkdir()
     _ = executable.write_bytes(b"executable")
-    built = artifact(executable)
+    built = artifact(tmp_path, executable)
     for rows in (
         (),
         (built, built),
         ({**built, "executable": str(tmp_path / "missing")},),
     ):
         finishing(monkeypatch, 0, rows)
-        with pytest.raises(ValueError, match="executable"):
+        with pytest.raises(ArtifactSelectionError):
             _ = build_executable(tmp_path, target=tmp_path / "build")
     finishing(monkeypatch, 0, (built,))
     found = build_executable(tmp_path, target=tmp_path / "build")

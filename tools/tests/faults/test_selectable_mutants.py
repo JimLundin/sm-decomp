@@ -6,7 +6,7 @@ lazy from pathlib import Path
 import pytest
 from ordered import FrozenList
 
-from sm_tools.core.cargo_messages import BuildError
+from sm_tools.core.engine_runner import BuildError
 from sm_tools.faults.core.check_mutants import (
     Fault,
     Replay,

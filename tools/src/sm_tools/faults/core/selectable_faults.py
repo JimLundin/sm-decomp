@@ -11,7 +11,7 @@ from sm_tools.faults.core.check_mutants import (
     require_unique_anchor,
     source_path,
 )
-lazy from sm_tools.core.cargo_messages import BuildError
+lazy from sm_tools.core.engine_runner import BuildError
 lazy from sm_tools.repository.rust import RustFunction, RustSyntax, Span
 
 SELECTOR_VERSION = "0.8.0"

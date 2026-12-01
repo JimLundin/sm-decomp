@@ -8,7 +8,6 @@ lazy from collections.abc import Container, Mapping, Sequence
 
 from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
-from sm_tools.core.cargo_messages import Artifact, BuildError, messages
 from sm_tools.core.decoded import (
     is_list,
     is_table,
@@ -30,10 +29,7 @@ ADAPTERS = FrozenOrderedSet((
     PurePosixPath(PLAYED_RUNNER),
 ))
 OWNER_FOLDERS = FrozenList((PRODUCTION, EXACT, PLAYED_RUNNER_OWNERS))
-OUTSIDE = (
-    "fault source is outside game's production or exact code, or verify's"
-    " played runner"
-)
+OUTSIDE = "fault source is outside game's production or exact code, or verify's played runner"
 NOT_RUST = "fault source must be Rust"
 MANIFEST = "tools/mutants.toml"
 SELECTABLE = "target/selectable-faults"
@@ -309,26 +305,6 @@ def check_inputs[P](
         current.get(path) != original for path, original in frozen.items()
     ):
         raise ValueError(CHANGED_INPUTS)
-
-
-def build_errors(output: str) -> FrozenList[BuildError]:
-    return FrozenList(
-        row for row in messages(output) if isinstance(row, BuildError)
-    )
-
-
-def reported_executable(output: str) -> str:
-    executables = FrozenList(
-        row.executable
-        for row in messages(output)
-        if isinstance(row, Artifact)
-        and row.name == "replay"
-        and row.kind == ("bin",)
-    )
-    if len(executables) != 1:
-        message = "build must report exactly one replay executable"
-        raise ValueError(message)
-    return executables[0]
 
 
 def replay_command(
