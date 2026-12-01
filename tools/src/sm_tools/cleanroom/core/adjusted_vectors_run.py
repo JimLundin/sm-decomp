@@ -34,8 +34,8 @@ unknown ownership refuses a probe. If multiple owners of an overridden rule co-o
 a candidate's entries, that witness is ambiguous and is refused. Separate witnesses can
 prove entries that share a parameter. This proves entry adjustability, not each knob.
 
-When linked cases inherit ordinary vectors, adjusted_probe_tests.toml names the reviewed
-exact direct-vector test. The committed complete suite and selected test must both pass
+When linked cases inherit ordinary vectors, the same file names the reviewed exact
+direct-vector test: [probe], test = "NAME". A changed selection leaves [owners] as reviewed. The committed complete suite and selected test must both pass
 before any mutation. Both probes then run only that exact test: dependent assertions
 cannot credit an override ignored by its ordinary vector. A selected run must complete
 exactly one nonignored test with the declared name. Linked files lacking selection refuse
@@ -58,7 +58,6 @@ SWITCH = re.compile(r"^- switch: *\**parameter", re.IGNORECASE)
 PROBE_SUFFIX = "-probe"
 VECTOR_FILE = "SM_VECTOR_FILE"
 OWNERS_FOLDER = "tools/cleanroom/adjusted_rule_owners"
-PROBE_TESTS = "tools/cleanroom/adjusted_probe_tests.toml"
 SPECS = "docs/behaviours"
 VECTORS = "scenarios/vectors"
 CLEAN_CRATES = "crates/clean"

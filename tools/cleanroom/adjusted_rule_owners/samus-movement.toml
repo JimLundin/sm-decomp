@@ -1,3 +1,8 @@
+# The exact ordinary-vector test both probes run. Dependent continuation and composition
+# tests stay in the committed suite, but cannot supply adjusted-parameter proof.
+[probe]
+test = "every_vector"
+
 # Reviewed ownership of vector-format rule subtrees by Parameter entry.
 # Remove the whole subtree to restore reference semantics at the vector adapter.
 [owners]
