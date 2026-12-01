@@ -4,14 +4,33 @@ use super::index::{Borrowed, Case, InputProvider, Responsibility, Start};
 use super::intro_sources::{Join, Room};
 use super::save_files::SaveSource;
 use game::production::played::intro_rooms::Start as Scene;
-use serde::{Deserialize, Deserializer};
-use std::{collections::BTreeMap, sync::LazyLock};
+use serde::{Deserialize, Serialize};
+use std::{collections::BTreeMap, sync::Arc};
 
-#[derive(Deserialize)]
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(
+    from = "BTreeMap<String, Operation>",
+    into = "BTreeMap<String, Operation>"
+)]
+pub struct Operations(Arc<BTreeMap<String, Operation>>);
+
+impl From<BTreeMap<String, Operation>> for Operations {
+    fn from(operations: BTreeMap<String, Operation>) -> Self {
+        Self(Arc::new(operations))
+    }
+}
+
+impl From<Operations> for BTreeMap<String, Operation> {
+    fn from(operations: Operations) -> Self {
+        Arc::unwrap_or_clone(operations.0)
+    }
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct Operation {
     readers: Vec<InputProvider>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Selection::is_all")]
     selection: Selection,
     dependency: String,
     provider: Provider,
@@ -19,9 +38,9 @@ struct Operation {
     phase: String,
 }
 
-#[derive(Default, Deserialize)]
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(rename_all = "kebab-case")]
-pub(super) enum Selection {
+enum Selection {
     #[default]
     All,
     Movement,
@@ -33,7 +52,11 @@ pub(super) enum Selection {
 }
 
 impl Selection {
-    pub(super) fn applies(&self, case: &Case, origin: Option<escape::Origin>) -> bool {
+    const fn is_all(&self) -> bool {
+        matches!(self, Self::All)
+    }
+
+    fn applies(&self, case: &Case, origin: Option<escape::Origin>) -> bool {
         match self {
             Self::All => true,
             Self::Movement => case.responsibilities == [Responsibility::Movement],
@@ -51,20 +74,20 @@ impl Selection {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(untagged, deny_unknown_fields)]
 enum Provider {
     Fixed(String),
     Selected {
         packet: Packet,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "String::is_empty")]
         prefix: String,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "String::is_empty")]
         suffix: String,
     },
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "kebab-case")]
 enum Packet {
     SenderInputs,
@@ -86,60 +109,48 @@ impl Packet {
     }
 }
 
-static OPERATIONS: LazyLock<Option<BTreeMap<String, Operation>>> = LazyLock::new(|| {
-    toml::from_str(include_str!(
-        "../../../../scenarios/replay/borrowed-inputs.toml"
-    ))
-    .ok()
-});
-
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Reference {
+pub(super) struct Reference {
     operation: String,
     provider: Option<String>,
     #[serde(default)]
     claim: String,
 }
 
-pub(super) fn resolve(
-    operation: &str,
-    provider: Option<String>,
-    claim: String,
-) -> Option<Borrowed> {
-    let source = OPERATIONS.as_ref()?.get(operation)?;
-    let provider = match (&source.provider, provider) {
-        (Provider::Fixed(fixed), None) => fixed.clone(),
-        (Provider::Selected { .. }, Some(packet)) => packet,
-        _ => return None,
-    };
-    Some(Borrowed {
-        dependency: source.dependency.clone(),
-        fields: source.fields.clone(),
-        phase: source.phase.clone(),
-        provider,
-        claim,
-    })
-}
-
 #[derive(Deserialize)]
 #[serde(untagged)]
-enum Declaration {
+pub(super) enum Declaration {
     Operation(Reference),
     Published(Borrowed),
 }
 
-pub(super) fn read<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<Borrowed>, D::Error> {
-    Vec::<Declaration>::deserialize(deserializer)?
-        .into_iter()
-        .map(|entry| match entry {
-            Declaration::Published(input) => Ok(input),
-            Declaration::Operation(binding) => {
-                resolve(&binding.operation, binding.provider, binding.claim)
-                    .ok_or_else(|| serde::de::Error::custom("invalid borrowed input operation"))
-            }
+impl Operations {
+    fn resolve(&self, binding: Reference) -> Option<Borrowed> {
+        let source = self.0.get(&binding.operation)?;
+        let provider = match (&source.provider, binding.provider) {
+            (Provider::Fixed(fixed), None) => fixed.clone(),
+            (Provider::Selected { .. }, Some(packet)) => packet,
+            _ => return None,
+        };
+        Some(Borrowed {
+            dependency: source.dependency.clone(),
+            fields: source.fields.clone(),
+            phase: source.phase.clone(),
+            provider,
+            claim: binding.claim,
         })
-        .collect()
+    }
+
+    pub(super) fn borrowed(&self, declared: Vec<Declaration>) -> Option<Vec<Borrowed>> {
+        declared
+            .into_iter()
+            .map(|entry| match entry {
+                Declaration::Published(input) => Some(input),
+                Declaration::Operation(binding) => self.resolve(binding),
+            })
+            .collect()
+    }
 }
 
 impl Borrowed {
@@ -183,10 +194,9 @@ pub(super) fn valid(case: &Case) -> bool {
 }
 
 fn valid_for(case: &Case, origin: Option<escape::Origin>) -> bool {
-    let Some(operations) = OPERATIONS.as_ref() else {
-        return false;
-    };
-    let required: Vec<_> = operations
+    let required: Vec<_> = case
+        .operations
+        .0
         .values()
         .filter(|op| op.readers.contains(&case.inputs) && op.selection.applies(case, origin))
         .collect();

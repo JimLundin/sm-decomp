@@ -3,9 +3,9 @@ use crate::replay::{
     index::{Case, InputProvider, Responsibility},
     result::Outcome,
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub(in crate::replay) enum Origin {
     Reach,
