@@ -47,8 +47,9 @@ return a typed Unsupported and report a finding that goes back to a clean round.
    available complete checkpoint continuations. Use role-authorised fault tooling to demonstrate
    the exact first failing cut and field. Run `uv run --locked --project tools replay-data run
    run played` to check every reviewed run, or append `ROW` or `ROW/START-END` to select runs.
-   One test process checks each run's held cuts and stop against `scenarios/replay/played.toml`.
-   The command names runs that differ and exits with an error. When your work moves
+   One test process checks each run's held cuts and stop against
+   `scenarios/replay/movie-progress.toml`. The command names runs that differ and exits with an
+   error. When your work moves
    a run, change its `held` and `stop` there in your own commit (Jim, 2026-11-25): the replay
    suite, locally or in CI, holds every run to the file, and the root reviews the figures at
    landing. Record measured results for
@@ -65,7 +66,7 @@ return a typed Unsupported and report a finding that goes back to a clean round.
    head to the round gate. Take the gate's small findings in when you are resumed with them, run
    the narrow checks they touch, and hand the head over: the full proof, with the complete
    indexed replay baseline, the played runs and the full fault run, runs once at landing. When
-   `played.toml` moves, check its figures with `tools report`. Done when the
+   `movie-progress.toml` moves, check its figures with `tools report`. Done when the
    narrow checks and every affected case hold.
 7. **Report.** Give the production interface, per-case outcomes and compared observations, null
    evidence, continuations, first divergences, fault proof, explicit coverage losses and missing

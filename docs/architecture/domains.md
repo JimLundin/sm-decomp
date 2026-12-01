@@ -306,8 +306,8 @@ Ridley shares Ridley's code; B9 may reuse B8's model, not the reverse). The Land
 content is the next milestone's: W2's door caps and scroll PLM, R3's rain, R4's rain tiles,
 lightning and the gunship's glow, F4's gunship. The dashboard counts the milestone's frames that
 pass, from `[milestone]` in [domains.toml](domains.toml) and the reviewed played runs of
-[played.toml](../../scenarios/replay/played.toml): every frame some run holds, and the frames
-held back to back from power-on.
+[movie-progress.toml](../../scenarios/replay/movie-progress.toml): every frame some run holds,
+and the frames held back to back from power-on.
 
 **The ladder** (MODEL §1 decision 18). The milestone's number can't move until the opening's
 cinematics, the CPU side of sound and modelled lag exist, so shorter stretches of the same movie
@@ -432,4 +432,4 @@ doesn't fall, root integration and review, not implementation, set the pace.
 
 The plan's domains, their waves and their progress are data in [domains.toml](domains.toml),
 from which `verify::report` draws the dashboard's milestone. Its stretches come from
-[stretches.toml](../../scenarios/replay/stretches.toml).
+[movie-progress.toml](../../scenarios/replay/movie-progress.toml).

@@ -1,10 +1,9 @@
 use std::fmt::{self, Display, Write as _};
 
-use serde::Deserialize;
+use serde::{Deserialize, de::IgnoredAny};
 
 use super::{MOVIE, cell_frames, power_on_bar};
-
-pub(super) const STRETCHES: &str = "scenarios/replay/stretches.toml";
+pub(super) use crate::replay::played::declarations::PATH as STRETCHES;
 
 const ISSUES: &str = "https://github.com/JimLundin/sm-decomp/issues";
 
@@ -14,6 +13,8 @@ const CELLS: u64 = 20;
 #[serde(deny_unknown_fields)]
 struct Listed {
     movie: String,
+    #[serde(rename = "run")]
+    _runs: IgnoredAny,
     stretch: Vec<Stretch>,
 }
 
