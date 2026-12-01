@@ -1,5 +1,5 @@
 from typing import Annotated, Literal, NotRequired, TypedDict
-lazy from collections.abc import Sequence
+lazy from collections.abc import Mapping, Sequence
 
 from msgspec import Meta
 
@@ -86,3 +86,18 @@ class LockRow(TypedDict):
 class ReplayLock(TypedDict):
     format: Literal[2]
     row: NotRequired[Sequence[LockRow]]
+
+
+class CaptureSeedRow(TypedDict):
+    room_index: int
+    nmi: NotRequired[int]
+
+
+class RoomSeedRow(TypedDict):
+    room: str
+    movie_frame: int
+    capture: Mapping[str, CaptureSeedRow]
+
+
+class MovieSeeds(TypedDict):
+    seed: Sequence[RoomSeedRow]
