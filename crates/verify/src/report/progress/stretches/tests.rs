@@ -132,7 +132,7 @@ fn the_stretches_start_after_the_seeds_that_open_them() {
 
 fn three() -> Vec<Stretch> {
     stretches(
-        "movie = \"any\"\n\
+        "movie = \"any\"\nrun = []\n\
              [[stretch]]\nname = \"Boot\"\nframes = [1, 100]\nissue = 1\n\
              [[stretch]]\nname = \"Title\"\nframes = [101, 105]\nissue = 2\n\
              [[stretch]]\nname = \"Intro\"\nframes = [106, 400]\nissue = 3\n",

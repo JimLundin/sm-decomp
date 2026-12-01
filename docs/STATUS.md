@@ -388,7 +388,7 @@ keeps is gone the next frame (samus-movement's backward leap let go). He takes o
 lands both airborne hits. Room 6 plays 1,270 cuts from its seed. At cut 1,262
 the flyby requests the shove after Samus moves. The locked door releases
 leftward movement on 1,264 and the first ordinary turn lands on 1,265.
-The reviewed runs in `scenarios/replay/played.toml`, this one among them, are a required
+The reviewed runs in `scenarios/replay/movie-progress.toml`, this one among them, are a required
 witness. CI's replay job runs `replay::played::tests::reviewed_runs_hold`, which fails when a
 run's held cuts or its stop differ from the list. Dispatched with the target `played`, CI also
 prints the M0 row's run from its seed and from cut 6.

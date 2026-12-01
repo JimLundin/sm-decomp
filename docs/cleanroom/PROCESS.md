@@ -294,7 +294,7 @@ Each step names its owner, what it waits for, and its done-condition.
 11. **Land** (root): the spec, the import and the integration of the round together, each
     as its own commits. On the round's branch the root moves a plan domain's `status` in
     [`docs/architecture/domains.toml`](../architecture/domains.toml) when its work starts or
-    ends. The integration carries `played.toml` for any run it moved. The root reviews those
+    ends. The integration carries `movie-progress.toml` for any run it moved. The root reviews those
     figures with `tools report`. The round then lands like any
     other branch ([landing](../../.agents/skills/root/SKILL.md#landing)), handed over as it is
     unless `git merge-tree` finds a conflict with `origin/main`. The landing's runners on the

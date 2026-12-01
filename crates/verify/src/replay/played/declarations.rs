@@ -2,17 +2,19 @@ pub mod lock;
 
 use std::path::Path;
 
-use serde::Deserialize;
+use serde::{Deserialize, de::IgnoredAny};
 
 use super::Outcome;
 
-pub const PATH: &str = "scenarios/replay/played.toml";
+pub const PATH: &str = "scenarios/replay/movie-progress.toml";
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Listed {
     pub(crate) movie: String,
     pub(crate) run: Vec<Listing>,
+    #[serde(rename = "stretch")]
+    _stretches: IgnoredAny,
 }
 
 impl Listed {
