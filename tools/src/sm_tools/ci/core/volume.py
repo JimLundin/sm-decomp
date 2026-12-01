@@ -3,6 +3,8 @@ lazy from collections.abc import Mapping, Sequence
 
 from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
+lazy from sm_tools.repository.files import File
+
 USAGE = """usage: volume [REV]
 
 The code lines of all code that ends up in the app binary (MODEL decision 38): crates/app and
@@ -12,7 +14,6 @@ too, in a temporary worktree, and prints each crate's change and the engine's. A
 exits 0 whatever the change. It refuses an scc other than the standards' SCC pin, a set
 without crates/app and a failed command, naming the cause, and exits 1."""
 APP = "crates/app"
-PIN = re.compile(r"^SCC=(\S+)$", re.MULTILINE)
 PATH = re.compile(r"\((/[^)]+)\)")
 CHANGE = re.compile(r"^engine change ([+-]\d+) since \S+$", re.MULTILINE)
 CLEAN = "crates/clean/"
@@ -30,14 +31,6 @@ BINARY = FrozenList((
     "normal,build",
 ))
 WORKTREE = FrozenList(("git", "worktree", "add", "-q", "--detach"))
-SCC = FrozenList((
-    "--include-ext",
-    "rs",
-    "--exclude-dir",
-    "tests",
-    "--not-match",
-    r"(^|_)tests\.rs$",
-))
 
 
 def crates(listing: str, root: str) -> FrozenList[str]:
@@ -50,22 +43,6 @@ def crates(listing: str, root: str) -> FrozenList[str]:
     return FrozenList(sorted(FrozenOrderedSet(found)))
 
 
-def pinned(tools_env: str) -> str | None:
-    found = PIN.search(tools_env)
-    return found.group(1) if found else None
-
-
-def wrong_scc(version: str, pin: str | None) -> str | None:
-    words = version.split()
-    found = words[-1] if words else "missing"
-    if pin is not None and found == pin:
-        return None
-    return (
-        f"volume: scc {found} on PATH, but the standards pin SCC={pin};"
-        " install the pin as BUILDING says"
-    )
-
-
 def no_app(binary: Sequence[str], root: str) -> str | None:
     if APP in binary:
         return None
@@ -73,19 +50,20 @@ def no_app(binary: Sequence[str], root: str) -> str | None:
 
 
 def counted(
-    files: Sequence[tuple[str, int]], directories: Sequence[str]
+    files: Mapping[str, File], directories: Sequence[str]
 ) -> FrozenOrderedDict[str, int]:
-    return FrozenOrderedDict(
-        (
-            directory,
-            sum(
-                code
-                for path, code in files
-                if path.startswith(f"{directory}/src/")
-            ),
-        )
-        for directory in directories
-    )
+    totals = dict.fromkeys(directories, 0)
+    for file in files.values():
+        crate, counts = file["crate"], file["counts"]
+        if (
+            crate is not None
+            and crate.path in totals
+            and file["role"] == "src"
+            and file["language"] == "Rust"
+            and counts is not None
+        ):
+            totals[crate.path] += counts["code"]
+    return FrozenOrderedDict(totals)
 
 
 def signed(now: int, was: int) -> str:

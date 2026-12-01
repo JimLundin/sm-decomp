@@ -1,19 +1,15 @@
 lazy from pathlib import Path
 
 import pytest
+from checks.core.cargo import Package
 from ordered import FrozenOrderedDict
 
-from sm_tools.ci.core.volume import (
-    change,
-    counted,
-    crates,
-    no_app,
-    pinned,
-    report,
-    wrong_scc,
-)
+from sm_tools.ci.core.volume import change, counted, crates, no_app, report
 from sm_tools.ci.shell.volume import counts
+from sm_tools.repository.files import pinned, tagged, wrong_scc
+from sm_tools.repository.shell.inventory import worktree_paths
 from sm_tools.shell.process import run
+lazy from sm_tools.repository.files import Counts
 
 TREE = """app v0.1.0 (/repo/crates/app)
 game v0.1.0 (/repo/crates/game)
@@ -26,6 +22,9 @@ FILES = (
     ("crates/game/src/production.rs", 25),
     ("crates/clean/types/src/lib.rs", 7),
     ("crates/gamepad/src/lib.rs", 9),
+    ("crates/game/src/tests.rs", 20),
+    ("crates/game/src/test_target.rs", 20),
+    ("crates/game/tests/entry.rs", 20),
 )
 
 
@@ -38,7 +37,22 @@ def test_the_crates_are_the_workspace_paths_cargo_tree_lists_once() -> None:
 
 
 def test_each_crate_sums_its_own_src_files_only() -> None:
-    lines = counted(FILES, ("crates/app", "crates/clean/types", "crates/game"))
+    directories = ("crates/app", "crates/clean/types", "crates/game")
+    packages = tuple(Package(path.split("/")[-1], path) for path in directories)
+    measurements: dict[str, tuple[str, Counts]] = {
+        path: (
+            "Rust",
+            {"lines": code, "code": code, "comments": 0, "blanks": 0},
+        )
+        for path, code in FILES
+    }
+    files = tagged(
+        tuple(measurements),
+        measurements,
+        packages,
+        ("crates/game/src/test_target.rs",),
+    )
+    lines = counted(files, directories)
     assert lines == FrozenOrderedDict({
         "crates/app": 0,
         "crates/clean/types": 7,
@@ -100,6 +114,8 @@ def workspace(root: Path) -> None:
     except FileNotFoundError:
         pytest.skip("cargo is not installed")
     assert locked.status == 0, locked.output()
+    created = run(("git", "init", "--quiet"), cwd=root)
+    assert created.status == 0, created.output()
 
 
 def test_a_checkout_reached_through_a_symlink_finds_its_crates(
@@ -110,6 +126,28 @@ def test_a_checkout_reached_through_a_symlink_finds_its_crates(
     link = tmp_path / "link"
     link.symlink_to(real, target_is_directory=True)
     assert tuple(counts(link, "true")) == ("crates/app", "crates/game")
+
+
+def test_worktree_paths_include_new_files_and_skip_deleted_and_redirected_files(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "workspace"
+    workspace(root)
+    actual = root / "crates/app/src"
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    _ = (outside / "main.rs").write_text("fn main() {}")
+    added = run(("git", "add", "."), cwd=root)
+    assert added.status == 0, added.output()
+    (actual / "main.rs").unlink()
+    actual.rmdir()
+    actual.symlink_to(outside, target_is_directory=True)
+    (root / "crates/game/src/lib.rs").unlink()
+    _ = (root / "changed.rs").write_text("fn changed() {}")
+    paths = worktree_paths(root)
+    assert "changed.rs" in paths
+    assert "crates/app/src/main.rs" not in paths
+    assert "crates/game/src/lib.rs" not in paths
 
 
 def test_a_set_without_the_app_refuses() -> None:

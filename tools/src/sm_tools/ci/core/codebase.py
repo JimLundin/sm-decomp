@@ -1,37 +1,35 @@
 import json
 from pathlib import PurePosixPath
-from typing import NamedTuple
-lazy from collections.abc import Sequence
+
+lazy from sm_tools.repository.files import Repository
+
+COUNT_FIELDS = ("lines", "code", "comments", "blanks")
+
+type Tree = dict[str, Tree | tuple[str | None, int, int, int, int]]
 
 
-class FileLines(NamedTuple):
-    path: str
-    language: str
-    lines: int
-    code: int
-    comments: int
-    blanks: int
-
-
-type Tree = dict[str, Tree | tuple[str, int, int, int, int]]
-
-
-def embedded_tree(files: Sequence[FileLines], revision: str) -> str:
+def embedded_tree(repository: Repository) -> str:
     root: Tree = {}
-    for file in files:
-        parts = PurePosixPath(file.path).parts
+    for file in repository["files"].values():
+        counts = file["counts"]
+        if counts is None:
+            continue
+        parts = PurePosixPath(file["path"]).parts
         directory = root
         for part in parts[:-1]:
             child = directory.setdefault(part, {})
             if not isinstance(child, dict):
-                msg = f"file used as a directory in the report: {file.path}"
+                msg = f"file used as a directory in the report: {file['path']}"
                 raise TypeError(msg)
             directory = child
-        directory[parts[-1]] = file[1:]
+        lines, code, comments, blanks = (
+            counts[field] for field in COUNT_FIELDS
+        )
+        directory[parts[-1]] = file["language"], lines, code, comments, blanks
     return json.dumps(
         {
-            "revision": revision,
-            "fileFields": FileLines._fields[1:],
+            "revision": repository["revision"],
+            "fileFields": ("language", *COUNT_FIELDS),
             "tree": root,
         },
         separators=(",", ":"),
