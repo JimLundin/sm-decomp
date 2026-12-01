@@ -81,14 +81,26 @@ def lean_record() -> bytes:
 
 
 @pytest.fixture(scope="module")
-def tools() -> str:
-    return cache_reader(AMBIENT)
+def checker_override(tmp_path_factory: pytest.TempPathFactory) -> str:
+    (checker,) = cache_reader(FrozenOrderedDict({**AMBIENT, "SM_TOOLS": ""}))
+    override = tmp_path_factory.mktemp("cache-reader") / "tools"
+    _ = override.write_text(
+        f"""#!{sys.executable}
+import os, sys
+
+if sys.argv[1] != "cache-check":
+    raise SystemExit(1)
+os.execv({checker!r}, [{checker!r}, *sys.argv[2:]])
+"""
+    )
+    override.chmod(0o755)
+    return str(override)
 
 
 @dataclass(frozen=True, slots=True)
 class Rig:
     root: Path
-    tools: str
+    checker_override: str
     server: str = digest(b"")
     pads: bytes = b"synthetic pad"
     records: bytes = lean_record()
@@ -168,11 +180,12 @@ frames = 1
         self, watches: str, env: Mapping[str, str]
     ) -> FrozenOrderedDict[str, str]:
         return FrozenOrderedDict({
+            **AMBIENT,
             "ORACLE": str(self.stub),
             "CALLS": str(self.calls),
             "WATCH_PCS": watches,
             "SM_LOCK": str(self.lock),
-            "SM_TOOLS": self.tools,
+            "SM_TOOLS": self.checker_override,
             "SM_LSNES": str(self.lsnes),
             "FIXTURES": str(self.fixtures),
             "FINAL_CACHE": str(self.cache),
@@ -207,8 +220,8 @@ frames = 1
 
 
 @pytest.fixture
-def rig(tmp_path: Path, tools: str) -> Rig:
-    made = Rig(tmp_path, tools)
+def rig(tmp_path: Path, checker_override: str) -> Rig:
+    made = Rig(tmp_path, checker_override)
     (made.bundle / "pads").mkdir(parents=True)
     made.state.parent.mkdir(parents=True)
     _ = made.state.write_bytes(b"synthetic seed")
@@ -255,6 +268,7 @@ def test_warm_reuse_requires_records_and_requested_watches(rig: Rig) -> None:
     _ = (directory / "hits.txt").write_text("# watched 0080aa\n")
     rig.assert_recorded("warm", watches="828080")
     rig.assert_recorded("warm", watches="82:8080,$+00:80AA")
+    assert rig.run_batch("warm", watches="82:8080", env={"SM_TOOLS": ""}) == 0
     assert rig.called() == ("warm",) * 4
 
 

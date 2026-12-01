@@ -100,8 +100,9 @@ lsnes rejects a state given on its command line with this ROM and hangs.
 **Crate layout.** `crates/oracle/src`: `lib.rs` (`Start`, `Streams`, `OracleId`, `OracleError`),
 `lsnes.rs` (open a start, step one video frame with a pad, request a save, record streams),
 `seed.rs` (lsnes room captures' work RAM), `corpus.rs` (row inputs and playback),
-`cache.rs` (the record cache's writer), `ladder.rs`, `measure.rs`, `cli.rs` and `bin/oracle.rs`.
-The lock's reader is `oracle_record::lock`, shared by capture and replay.
+`cache.rs` (the record cache writer), `ladder.rs`, `measure.rs`, `cli.rs`, `bin/oracle.rs` and
+`bin/cache-check.rs`. Capture and replay share the lock reader in `oracle_record::lock`.
+`oracle_record::cache` reads the record cache for `cache-check` and replay.
 `crates/oracle_record`: `FrameRecord`, its codec, the lsnes raw record decoder, `oracle_record::game::WAIT_SITES`
 and `inputs.rs`. No crates.io dependency, and no test needs lsnes.
 
@@ -244,7 +245,8 @@ are the `seed_record` pins, so only the `bundles` line changes.
 
 ## 6. Commands
 
-Run from the worktree root; `oracle` is `crates/oracle`'s binary (`cargo build --profile verify -p oracle`).
+Run from the worktree root. Build the `oracle` and `cache-check` binaries with
+`cargo build --profile verify -p oracle`.
 
 | Command | Does |
 | --- | --- |
@@ -254,7 +256,7 @@ Run from the worktree root; `oracle` is `crates/oracle`'s binary (`cargo build -
 | `oracle ladder-check`, `oracle ladder-rung`, `oracle derive-seed` | ladders and derived seeds |
 | `uv run --locked --project tools relock plan`, `cut`, `ppu-recut` | cutting seeds |
 | `tools replay list`, `tools replay run`, `tools replay check` | indexed production replay against independent observations ([STATUS](STATUS.md)) |
-| `tools cache-check LOCK [BUNDLE CACHE ROW [[--carry-watches] WATCH_PCS]]` | checks that a cached row has the lock's pins, was recorded by the lsnes the oracle would run and the lock's server, and watched the addresses |
+| `cache-check LOCK [BUNDLE CACHE ROW [[--carry-watches] WATCH_PCS]]` | checks that a cached row has the lock's pins, was recorded by the lsnes the oracle would run and the lock's server, and watched the addresses |
 | `uv run --locked --project tools replay-data pack SOURCE ROM OUT` | packs `SOURCE/cache` and `SOURCE/native` as the replay data for ci-data |
 
 For these commands, `LOCK` is `scenarios/locks/lsnes.toml` and `BUNDLE` is the unpacked
@@ -268,24 +270,25 @@ The **record cache** (`--cache OUT`) holds one directory per row. `OUT/<row>/lea
 each record with its five memories as the bytes that changed since the frame before, whole every
 256th frame, about 2 KB a frame. `oracle_record::lean` holds that codec. `lean.txt` holds the
 lock pins, the SHA-256 of the lsnes executable and of the server script that recorded the row,
-and one `frame offset length cut` line per frame. `verify::cache` refuses a cache whose pins
+and one `frame offset length cut` line per frame. `oracle_record::cache` refuses a cache whose pins
 differ from the lock row, and one whose index is in an older format, which has to be recorded
-again. `tools cache-check` also refuses one recorded by an lsnes other than the one the oracle
+again. `cache-check` also refuses one recorded by an lsnes other than the one the oracle
 would run, or by a server other than the one the lock pins, so a drifted oracle records the row
 again. A row
 recorded with `--watch-pcs` also has `hits.txt`: `# watched` and the
 addresses, then `frame pc line dot peek` per hit. The hits stay out of `lean.bin`, so a row
 recorded again with watches has the same records byte for byte, and
-`verify::cache::Cache::record` puts each frame's hits back.
+`oracle_record::cache::Cache::record` puts each frame's hits back.
 
 **Making the record cache.** `oracle corpus ROM LOCK BUNDLE --cache CACHE --only ROW` plays
 the row's frame pads from its native seed and writes `lean.txt` last.
 `uv run --locked --project tools record-caches ROWS BUNDLE ROM CACHE [JOBS]` runs the capture for a
-list of rows with eight lsnes processes by default. It builds the default `tools` cache reader and
-skips a row when `tools cache-check` accepts the existing cache for the lsnes the oracle would
+list of rows with eight lsnes processes by default. It builds `cache-check` and
+skips a row when `cache-check` accepts the existing cache for the lsnes the oracle would
 run, found as section 2 says. A row another batch is recording waits for it. Set `WATCH_PCS`
 to record the `hits.txt` read by independent causal input providers. `ORACLE` names the oracle
-command, `SM_TOOLS` overrides the cache reader and `SM_LOCK` overrides the lock.
+command, and `SM_LOCK` overrides the lock. For the cache reader, `SM_TOOLS` names an executable
+that accepts `cache-check` as its first argument.
 
 The three retired scenario rows used the `golden-input-phase:1` start from a capture without
 a native seed in the format-2 bundle. They have no indexed replay cases.

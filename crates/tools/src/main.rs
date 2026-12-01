@@ -1,4 +1,3 @@
-mod cache_check;
 mod engine_size;
 mod manifests;
 mod replay;
@@ -8,9 +7,8 @@ use std::process::ExitCode;
 
 fn usage() -> String {
     format!(
-        "usage: {}\n       {}\n       {}\n       {}\n       {}",
+        "usage: {}\n       {}\n       {}\n       {}",
         replay::USAGE,
-        cache_check::USAGE,
         engine_size::USAGE,
         manifests::USAGE,
         verify::report::USAGE
@@ -19,7 +17,6 @@ fn usage() -> String {
 
 fn run(args: &[String]) -> Result<String, String> {
     match args {
-        [command, rest @ ..] if command == "cache-check" => cache_check::run(rest),
         [command, rest @ ..] if command == "engine-size" => engine_size::run(rest),
         [command, rest @ ..] if command == "manifest" => manifests::run(rest),
         [command, rest @ ..] if command == "report" => verify::report::run(rest),

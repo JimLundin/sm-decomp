@@ -374,6 +374,12 @@ fn row(mut section: Section) -> Result<Row, LockError> {
 }
 
 impl Lock {
+    pub fn read(path: &std::path::Path) -> Result<Self, String> {
+        let text = std::fs::read_to_string(path)
+            .map_err(|error| format!("{}: {error}", path.display()))?;
+        Self::parse(&text).map_err(|error| format!("{}: {error:?}", path.display()))
+    }
+
     pub fn parse(text: &str) -> Result<Self, LockError> {
         let mut head = Section::new(0);
         let mut rows: Vec<Section> = Vec::new();

@@ -1,6 +1,6 @@
 use super::*;
 use crate::lock::{RowId, Start};
-use oracle_record::{CpuRegisters, Pad, PpuRegisters};
+use crate::{CpuRegisters, Pad, PpuRegisters};
 use std::fmt::Write as _;
 
 const SHA: &str = "36f9967524b6959d84129fe8fc770ce83127c08b51bfaf8dd066208e9383a172";
@@ -82,7 +82,7 @@ fn the_records_read_in_order_and_out_of_it() {
     let key = u64::try_from(lean::KEY_INTERVAL).unwrap_or(u64::MAX);
     let frames = key.saturating_add(40);
     let row = row(frames).expect("invented row pins");
-    let root = std::env::temp_dir().join(format!("verify-lean-tier-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("oracle-record-lean-tier-{}", std::process::id()));
     lean_tier(&root, &row, frames).expect("invented records");
     let cache = Cache::open(&root, &row).expect("the cache opens");
     let in_order: Vec<FrameRecord> = cache

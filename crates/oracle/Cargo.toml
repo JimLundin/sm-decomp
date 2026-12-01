@@ -1,5 +1,6 @@
 [package]
 name = "oracle"
+default-run = "oracle"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

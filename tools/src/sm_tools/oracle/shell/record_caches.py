@@ -58,7 +58,7 @@ class Batch:
     cache: Path
     lock: Path
     oracle: FrozenList[str]
-    checker: str
+    checker: FrozenList[str]
     environment: Mapping[str, str]
 
     def recording(self) -> Recording:
@@ -175,16 +175,16 @@ def record_locked(batch: Batch, row: str) -> bool:
     return False
 
 
-def cache_reader(environment: Mapping[str, str]) -> str:
+def cache_reader(environment: Mapping[str, str]) -> FrozenList[str]:
     artifacts = Path(environment.get("CARGO_TARGET_DIR") or ROOT / "target")
     if checker := environment.get("SM_TOOLS"):
-        return checker
+        return FrozenList((checker, "cache-check"))
     _ = subprocess.run(
         build_command(str(ROOT / "Cargo.toml"), str(artifacts)),
         check=True,
         env=environment,
     )
-    return str(artifacts / "verify/tools")
+    return FrozenList((str(artifacts / "verify/cache-check"),))
 
 
 def missing_input(bundle: Path, rom: Path) -> str | None:
@@ -195,10 +195,11 @@ def missing_input(bundle: Path, rom: Path) -> str | None:
 
 
 def reader_refusal(
-    checker: str, lock: Path, environment: Mapping[str, str]
+    checker: FrozenList[str], lock: Path, environment: Mapping[str, str]
 ) -> str | None:
-    if not shutil.which(checker, path=environment.get("PATH")):
-        return reader_unavailable(checker)
+    executable = checker[0]
+    if not shutil.which(executable, path=environment.get("PATH")):
+        return reader_unavailable(executable)
     listed = subprocess.run(
         lock_rows_command(checker, str(lock)),
         stdout=subprocess.PIPE,
@@ -207,7 +208,7 @@ def reader_refusal(
         env=environment,
     )
     if not lists_lock_rows(listed.returncode, listed.stdout):
-        return no_lock_rows(checker)
+        return no_lock_rows(executable)
     return None
 
 

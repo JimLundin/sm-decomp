@@ -15,10 +15,10 @@ Each row is `oracle corpus ROM LOCK BUNDLE --cache CACHE --only ROW`. A row whos
 accepts, recorded by this lsnes and server with every requested watch, is kept. Each row reports
 cached, recorded or failed, with the corpus output in CACHE/.logs/<row>.log.
 
-Environment: ORACLE (default target/verify/oracle), SM_TOOLS (the cache reader, default
-target/verify/tools, built first), SM_LOCK (default scenarios/locks/lsnes.toml), SM_LSNES (the
-lsnes the oracle runs), WATCH_PCS (comma-separated addresses for --watch-pcs, so each row also
-gets its hits.txt)."""
+The default cache reader is target/verify/cache-check, built first. SM_TOOLS supplies a
+command that accepts cache-check as its first argument. ORACLE defaults to target/verify/oracle
+and SM_LOCK defaults to scenarios/locks/lsnes.toml. SM_LSNES selects the lsnes executable.
+WATCH_PCS supplies comma-separated addresses for --watch-pcs to write hits.txt for each row."""
 ROW = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 POSITIVE = re.compile(r"[1-9][0-9]*")
 DEFAULT_JOBS = "8"
@@ -68,7 +68,9 @@ def build_command(manifest: str, artifacts: str) -> FrozenList[str]:
         "--target-dir",
         artifacts,
         "-p",
-        "tools",
+        "oracle",
+        "--bin",
+        "cache-check",
     ))
 
 
@@ -84,8 +86,8 @@ def no_lock_rows(checker: str) -> str:
     return f"cache reader returned no lock rows: {checker}"
 
 
-def lock_rows_command(checker: str, lock: str) -> FrozenList[str]:
-    return FrozenList((checker, "cache-check", lock))
+def lock_rows_command(checker: Sequence[str], lock: str) -> FrozenList[str]:
+    return FrozenList((*checker, lock))
 
 
 @dataclass(frozen=True, slots=True)
@@ -96,15 +98,14 @@ class Recording:
 
 
 def cache_check_command(
-    checker: str,
+    checker: Sequence[str],
     recording: Recording,
     cache: str,
     row: str,
     watches: Sequence[str],
 ) -> FrozenList[str]:
     return FrozenList((
-        checker,
-        "cache-check",
+        *checker,
         recording.lock,
         recording.bundle,
         cache,

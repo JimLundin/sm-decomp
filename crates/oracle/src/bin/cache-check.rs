@@ -1,16 +1,13 @@
+use std::io::Write;
 use std::path::Path;
+use std::process::ExitCode;
 
 use oracle::lsnes::{executable, executable_sha256};
 
-use verify::cache::Cache;
-use verify::lock::{Lock, RowId, Sha256, Start};
+use oracle_record::cache::Cache;
+use oracle_record::lock::{Lock, RowId, Sha256, Start};
 
-pub const USAGE: &str = "tools cache-check LOCK [BUNDLE CACHE ROW [[--carry-watches] WATCH_PCS]]";
-
-pub fn read_lock(path: &str) -> Result<Lock, String> {
-    let text = std::fs::read_to_string(path).map_err(|error| format!("{path}: {error}"))?;
-    Lock::parse(&text).map_err(|error| format!("{path}: {error:?}"))
-}
+const USAGE: &str = "cache-check LOCK [BUNDLE CACHE ROW [[--carry-watches] WATCH_PCS]]";
 
 fn require_pin(path: &Path, expected: Sha256) -> Result<(), String> {
     let bytes = std::fs::read(path).map_err(|error| format!("{}: {error}", path.display()))?;
@@ -20,9 +17,9 @@ fn require_pin(path: &Path, expected: Sha256) -> Result<(), String> {
     Ok(())
 }
 
-pub fn run(args: &[String]) -> Result<String, String> {
+fn run(args: &[String]) -> Result<String, String> {
     if let [lock_path] = args {
-        return read_lock(lock_path).map(|lock| format!("{}\n", lock.rows.len()));
+        return Lock::read(Path::new(lock_path)).map(|lock| format!("{}\n", lock.rows.len()));
     }
     let [lock_path, bundle, root, id, options @ ..] = args else {
         return Err(USAGE.to_owned());
@@ -33,7 +30,7 @@ pub fn run(args: &[String]) -> Result<String, String> {
         [option, list] if option == "--carry-watches" => (list.as_str(), true),
         _ => return Err(USAGE.to_owned()),
     };
-    let lock = read_lock(lock_path)?;
+    let lock = Lock::read(Path::new(lock_path))?;
     let row = lock
         .row(&RowId(id.clone()))
         .ok_or_else(|| format!("{id}: not in the lock"))?;
@@ -108,4 +105,18 @@ pub fn run(args: &[String]) -> Result<String, String> {
         return Ok(format!("{}\n", addresses.join(",")));
     }
     Ok(format!("{}\n", row.frames.0))
+}
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match run(&args) {
+        Ok(report) => match std::io::stdout().lock().write_all(report.as_bytes()) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(_) => ExitCode::FAILURE,
+        },
+        Err(message) => {
+            let _ = writeln!(std::io::stderr().lock(), "cache-check: {message}");
+            ExitCode::FAILURE
+        }
+    }
 }
