@@ -12,6 +12,7 @@ from sm_tools.faults.core.check_mutants import (
     source_path,
 )
 lazy from sm_tools.core.cargo_messages import BuildError
+lazy from sm_tools.repository.rust import RustFunction, RustSyntax, Span
 
 SELECTOR_VERSION = "0.8.0"
 SELECTOR = f"cargo-gamma-rt v{SELECTOR_VERSION} []"
@@ -20,26 +21,6 @@ SELECTOR_DEPENDENCY = (
 )
 ORIGINAL_ARM = b"/* original */ _ => "
 ARM = re.compile(rb"/\* (?:fault (\d+)|original) \*/ ")
-
-
-@dataclass(frozen=True, slots=True)
-class Span:
-    start: int
-    end: int
-
-
-@dataclass(frozen=True, slots=True)
-class RustFunction:
-    span: Span
-    body: Span | None
-    name: str
-    const: Span | None
-
-
-@dataclass(frozen=True, slots=True)
-class RustSyntax:
-    has_error: bool
-    functions: FrozenList[RustFunction]
 
 
 @dataclass(frozen=True, slots=True)

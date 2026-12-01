@@ -53,7 +53,7 @@ from sm_tools.faults.core.selectable_faults import (
     named_error,
     selectable_sources,
 )
-from sm_tools.faults.shell import rust_syntax
+from sm_tools.repository import rust
 from sm_tools.shell import manifests, process
 
 ROOT = Path(__file__).resolve().parents[5]
@@ -239,7 +239,7 @@ def selectable_files(
         if data is not None
     )
     syntax = FrozenOrderedDict(
-        (file, rust_syntax.parse(files[source_path(file)]))
+        (file, rust.parse(files[source_path(file)]))
         for file in instrumented_files(loaded)
     )
     return selectable_sources(files, syntax, loaded)
