@@ -1,8 +1,8 @@
+use crate::codec::CodecError;
+use crate::lean::{self, LEAN_HEAD};
 use crate::lock::{Frame, FrameCount, Row, Sha256};
+use crate::{Beam, Cut, FrameRecord, Hit, NmiKind};
 use core::fmt;
-use oracle_record::codec::CodecError;
-use oracle_record::lean::{self, LEAN_HEAD};
-use oracle_record::{Beam, Cut, FrameRecord, Hit, NmiKind};
 use std::collections::BTreeMap;
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};

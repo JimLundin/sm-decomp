@@ -1,4 +1,4 @@
-pub mod cache;
+pub use oracle_record::cache;
 pub mod decode;
 pub mod lock;
 mod ppu;

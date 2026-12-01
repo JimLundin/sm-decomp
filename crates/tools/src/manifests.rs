@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use serde::Serialize;
-use verify::lock::Start;
+use verify::lock::{Lock, Start};
 use verify::replay::{
     baseline::{Baseline, Claim},
     index::{CaseId, IndexSnapshot, Responsibility},
@@ -72,7 +72,7 @@ pub fn run(args: &[String]) -> Result<String, String> {
             serde_json::to_string(&cases)
         }
         "lock" => {
-            let lock = super::cache_check::read_lock(path)?;
+            let lock = Lock::read(manifest)?;
             let rows: Vec<_> = lock
                 .rows
                 .iter()
