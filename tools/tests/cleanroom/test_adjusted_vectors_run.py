@@ -29,6 +29,7 @@ from sm_tools.cleanroom.shell.adjusted_vectors_run import (
     probe,
     probe_test,
     prove,
+    reviewed,
     rule_owners,
     run,
     vectors,
@@ -164,11 +165,8 @@ def demo(root: Path, text: str, selection: str | None) -> Path:
     _ = spec.write_text("### Step\n- switch: Parameter.\n", newline="\n")
     metadata = root / "tools/cleanroom/adjusted_rule_owners/demo.toml"
     metadata.parent.mkdir(parents=True)
-    _ = metadata.write_text('[owners]\nstep = ["Step"]\n', newline="\n")
-    if selection is not None:
-        _ = (metadata.parent.parent / "adjusted_probe_tests.toml").write_text(
-            f'[tests]\ndemo = "{selection}"\n', newline="\n"
-        )
+    probe = "" if selection is None else f'[probe]\ntest = "{selection}"\n'
+    _ = metadata.write_text(f'[owners]\nstep = ["Step"]\n{probe}', newline="\n")
     (root / "crates/clean/demo").mkdir(parents=True)
     path = root / "scenarios/vectors/demo.toml"
     path.parent.mkdir(parents=True)
@@ -448,18 +446,25 @@ def test_a_probe_reaches_the_test_through_its_own_file(
 
 def test_linked_files_require_valid_reviewed_test_selection() -> None:
     text = REFERENCE + '[[dependent]]\nbase = "reference"\n'
+    owners = '[owners]\nstep = ["Step"]\n'
     assert probe_test(None, "demo", REFERENCE) is None
-    with pytest.raises(CannotProbeError):
-        _ = probe_test(None, "demo", text)
-    for metadata in (
-        b'[tests]\ndemo = ""\n',
-        b"[tests]\ndemo = 3\n",
-        b'[tests]\ndemo = "direct --ignored"\n',
+    for unselected in (None, reviewed(owners, "demo")):
+        with pytest.raises(CannotProbeError):
+            _ = probe_test(unselected, "demo", text)
+    for selection in (
+        'test = ""\n',
+        "test = 3\n",
+        'test = "direct --ignored"\n',
+        "",
     ):
         with pytest.raises(CannotProbeError):
-            _ = probe_test(metadata, "demo", text)
-    selected = probe_test(b'[tests]\ndemo = "vectors::direct"\n', "demo", text)
-    assert selected == "vectors::direct"
+            _ = reviewed(f"{owners}[probe]\n{selection}", "demo")
+    selected = reviewed(f'{owners}[probe]\ntest = "vectors::direct"\n', "demo")
+    assert probe_test(selected, "demo", text) == "vectors::direct"
+    assert rule_owners(selected, "demo", required=True) == {"step": STEP}
+    moved = reviewed(f'{owners}[probe]\ntest = "vectors::other"\n', "demo")
+    assert probe_test(moved, "demo", text) == "vectors::other"
+    assert rule_owners(moved, "demo", required=True) == {"step": STEP}
 
 
 def expected_file(
@@ -644,11 +649,15 @@ def test_ownership_metadata_is_required_only_when_adjusted_candidates_exist() ->
     assert rule_owners(None, "demo", required=False) == {}
     with pytest.raises(CannotProbeError):
         _ = rule_owners(None, "demo", required=True)
-    for text in ('[owners]\nstep = "Step"\n', "[owners]\nstep = [3]\n"):
+    for text in (
+        '[owners]\nstep = "Step"\n',
+        "[owners]\nstep = [3]\n",
+        '[probe]\ntest = "direct"\n',
+    ):
         with pytest.raises(CannotProbeError):
-            _ = rule_owners(text, "demo", required=True)
-    found = rule_owners('[owners]\nstep = ["Step"]\n', "demo", required=True)
-    assert found == {"step": STEP}
+            _ = reviewed(text, "demo")
+    found = reviewed('[owners]\nstep = ["Step"]\n', "demo")
+    assert rule_owners(found, "demo", required=True) == {"step": STEP}
 
 
 def test_completed_nonempty_test_results_are_the_only_model_answers() -> None:
@@ -819,7 +828,6 @@ def test_a_toml_error_in_the_owners_or_the_vectors_is_a_refusal(
         None,
         owners,
         "scenarios/vectors/demo.toml",
-        "tools/cleanroom/adjusted_probe_tests.toml",
     )):
         root = tmp_path / str(case)
         for name, text in valid.items():

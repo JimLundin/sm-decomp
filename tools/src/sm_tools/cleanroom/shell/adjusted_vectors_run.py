@@ -20,7 +20,6 @@ from sm_tools.cleanroom.core.adjusted_vectors_run import (
     NAME,
     OWNERS_FOLDER,
     PROBE_SUFFIX,
-    PROBE_TESTS,
     SPECS,
     USAGE,
     VECTOR_FILE,
@@ -271,49 +270,39 @@ def probe(
     return probed
 
 
-class OwnerDocument(TypedDict):
+class ProbeSelection(TypedDict):
+    test: Annotated[str, msgspec.Meta(pattern=SELECTION)]
+
+
+class Reviewed(TypedDict):
     owners: Mapping[str, Sequence[str]]
+    probe: NotRequired[ProbeSelection]
 
 
-class SelectionDocument(TypedDict):
-    tests: NotRequired[
-        Mapping[str, Annotated[str, msgspec.Meta(pattern=SELECTION)]]
-    ]
-
-
-def rule_owners(text: str | None, domain: str, *, required: bool) -> Owners:
+def reviewed(text: str | None, domain: str) -> Reviewed | None:
     if text is None:
-        if not required:
-            return FrozenOrderedDict()
-        message = f"{domain}: missing reviewed rule ownership"
-        raise CannotProbeError(message)
+        return None
     try:
-        data = msgspec.convert(
-            parsed(text, f"{domain}: {domain}.toml"),
-            type=OwnerDocument,
-            strict=True,
+        return msgspec.convert(
+            parsed(text, f"{domain}: {domain}.toml"), type=Reviewed, strict=True
         )
     except msgspec.ValidationError as error:
         message = f"{domain}.toml: {error}"
         raise CannotProbeError(message) from error
+
+
+def rule_owners(
+    document: Reviewed | None, domain: str, *, required: bool
+) -> Owners:
+    if document is None:
+        if not required:
+            return FrozenOrderedDict()
+        message = f"{domain}: missing reviewed rule ownership"
+        raise CannotProbeError(message)
     return FrozenOrderedDict(
         (rule, FrozenOrderedSet(names))
-        for rule, names in data["owners"].items()
+        for rule, names in document["owners"].items()
     )
-
-
-def selections(metadata: bytes | None) -> Mapping[str, str]:
-    try:
-        document = msgspec.convert(
-            tomllib.loads(metadata.decode()) if metadata is not None else {},
-            type=SelectionDocument,
-            strict=True,
-        )
-        tests = document.get("tests", {})
-    except ValueError as error:
-        message = f"{PROBE_TESTS}: {error}"
-        raise CannotProbeError(message) from error
-    return FrozenOrderedDict(tests)
 
 
 def linked(text: str) -> bool:
@@ -324,8 +313,9 @@ def linked(text: str) -> bool:
     )
 
 
-def probe_test(metadata: bytes | None, domain: str, text: str) -> str | None:
-    selected = selections(metadata).get(domain)
+def probe_test(document: Reviewed | None, domain: str, text: str) -> str | None:
+    probe = document.get("probe") if document is not None else None
+    selected = probe["test"] if probe is not None else None
     if linked(text) and selected is None:
         message = f"{domain}: linked vectors need a reviewed direct-vector test"
         raise CannotProbeError(message)
@@ -405,13 +395,8 @@ def text_if_file(path: Path) -> str | None:
     return path.read_text(encoding="utf-8") if path.is_file() else None
 
 
-def rule_owners_text(root: Path, name: str) -> str | None:
+def reviewed_text(root: Path, name: str) -> str | None:
     return text_if_file(root / OWNERS_FOLDER / f"{name}.toml")
-
-
-def probe_tests(root: Path) -> bytes | None:
-    path = root / PROBE_TESTS
-    return path.read_bytes() if path.is_file() else None
 
 
 def vector_candidates(text: str, path: Path) -> FrozenList[Candidate]:
@@ -427,13 +412,10 @@ def load(root: Path, name: str) -> Domain:
     path = root / VECTORS / f"{name}.toml"
     text = path.read_text(encoding="utf-8")
     found = vector_candidates(text, path)
-    selected = probe_test(probe_tests(root), name, text)
-    reviewed = rule_owners(
-        rule_owners_text(root, name), name, required=bool(found)
-    )
-    return Domain(
-        name, parameter_entries(spec), text, reviewed, selected, found
-    )
+    document = reviewed(reviewed_text(root, name), name)
+    selected = probe_test(document, name, text)
+    owners = rule_owners(document, name, required=bool(found))
+    return Domain(name, parameter_entries(spec), text, owners, selected, found)
 
 
 def verdicts_of(
