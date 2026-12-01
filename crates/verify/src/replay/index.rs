@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use super::borrowed::Operations;
 pub use super::native_packets::NativePacket;
 use super::played::witnesses::Witnesses;
 pub use super::save_files::SaveSchedule;
@@ -398,8 +399,10 @@ pub struct Case {
     pub limits: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub qualifications: Vec<String>,
-    #[serde(default, deserialize_with = "super::borrowed::read")]
+    #[serde(default)]
     pub borrowed: Vec<Borrowed>,
+    #[serde(skip)]
+    pub(super) operations: Operations,
     #[serde(default)]
     pub checkpoints: bool,
 }
@@ -411,6 +414,8 @@ pub struct Index {
     pub engine_api: String,
     pub observation_schema: String,
     pub lock: PathBuf,
+    #[serde(rename = "borrowed")]
+    operations: Operations,
     #[serde(rename = "case")]
     pub cases: Vec<Case>,
 }
@@ -428,14 +433,28 @@ struct IndexDocument {
     played_witnesses: Option<Witnesses>,
     #[serde(default)]
     native_packet: Option<Vec<NativePacket>>,
+    #[serde(default, rename = "borrowed")]
+    operations: Operations,
     #[serde(rename = "case")]
-    cases: Vec<Case>,
+    cases: Vec<toml::Table>,
+}
+
+fn case(mut declared: toml::Table, operations: &Operations) -> Option<Case> {
+    let borrowed = match declared.remove("borrowed") {
+        Some(entries) => operations.borrowed(entries.try_into().ok()?)?,
+        None => Vec::new(),
+    };
+    Some(Case {
+        borrowed,
+        operations: operations.clone(),
+        ..declared.try_into().ok()?
+    })
 }
 
 impl TryFrom<IndexDocument> for Index {
     type Error = &'static str;
 
-    fn try_from(mut doc: IndexDocument) -> Result<Self, Self::Error> {
+    fn try_from(doc: IndexDocument) -> Result<Self, Self::Error> {
         let mut by_provider = std::collections::BTreeMap::new();
         for pair in doc.fixture {
             if !pair.valid() || by_provider.insert(pair.provider, pair).is_some() {
@@ -453,7 +472,13 @@ impl TryFrom<IndexDocument> for Index {
             .played_witnesses
             .map(|data| Witnesses::resolve(Some(data)))
             .transpose()?;
-        for case in &mut doc.cases {
+        let mut cases = doc
+            .cases
+            .into_iter()
+            .map(|declared| case(declared, &doc.operations))
+            .collect::<Option<Vec<_>>>()
+            .ok_or("invalid case or borrowed input operation")?;
+        for case in &mut cases {
             if case.inputs.uses_played_witnesses() {
                 case.played_witnesses =
                     Some(match (case.played_witnesses.take(), &shared_witnesses) {
@@ -476,7 +501,8 @@ impl TryFrom<IndexDocument> for Index {
             engine_api: doc.engine_api,
             observation_schema: doc.observation_schema,
             lock: doc.lock,
-            cases: doc.cases,
+            operations: doc.operations,
+            cases,
         })
     }
 }

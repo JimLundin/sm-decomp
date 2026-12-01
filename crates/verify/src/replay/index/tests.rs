@@ -56,7 +56,10 @@ fn native_packets_remain_attached_to_cases_extracted_from_the_index() {
         .iter()
         .find(|case| matches!(case.start, super::Start::NativeSenderOffer { .. }))
         .unwrap();
-    let standalone: super::Case = toml::from_str(&toml::to_string(sender).unwrap()).unwrap();
+    let standalone = super::Case {
+        operations: sender.operations.clone(),
+        ..toml::from_str(&toml::to_string(sender).unwrap()).unwrap()
+    };
     assert!(standalone.native_packet.is_some() && standalone.validate().is_ok());
     let mut constructed = index
         .cases
@@ -129,7 +132,10 @@ fn shared_fixture_pairs_travel_with_selected_cases() {
         .clone();
     assert!(wrong.validate().is_err());
 
-    let standalone: super::Case = toml::from_str(&toml::to_string(&first).unwrap()).unwrap();
+    let standalone = super::Case {
+        operations: first.operations.clone(),
+        ..toml::from_str(&toml::to_string(&first).unwrap()).unwrap()
+    };
     assert!(standalone.validate().is_ok());
     assert_eq!(
         standalone.fixture.unwrap().expected.sha256,

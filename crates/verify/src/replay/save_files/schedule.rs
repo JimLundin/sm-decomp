@@ -71,7 +71,7 @@ struct Step {
 #[serde(transparent)]
 pub struct SaveSchedule(Vec<Step>);
 
-#[derive(Clone, Copy, Deserialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub(in crate::replay) enum SaveSource {
     DiagnosticFrontier,

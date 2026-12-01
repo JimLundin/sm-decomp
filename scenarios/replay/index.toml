@@ -133,6 +133,567 @@ expected = { path = "ceres-health-tail-v1/expected.toml", sha256 = "813b6b8d06f6
 offer_cuts = [993]
 impact_cuts = [993]
 
+# Input adapters consume these dependencies, fields and phases as one operation.
+# Packet-backed operations take the source from the case and verify it against the selected packet.
+
+[borrowed.native-audio-frame]
+readers = ["native-frame-inputs"]
+dependency = "audio.offers-and-cadence"
+provider = "pinned-native-capture"
+fields = ["frame.offers", "frame.cadence"]
+phase = "per frame"
+
+[borrowed.unchanged-camera-neighbours]
+readers = ["preceding-cut-camera-inputs"]
+dependency = "camera.movement-and-room"
+provider = "preceding-cut-unchanged-producer-facts"
+fields = ["movement.physical-centre", "movement.facing", "movement.skid", "movement.moonwalk", "movement.push", "movement.rising", "movement.no-placement", "room.screens", "room.heights", "camera.lead-setting", "clock.time-stopped"]
+phase = "preceding-record-cut"
+
+[borrowed.watched-progress-reports]
+readers = ["observed-fixed-progress-events"]
+dependency = "progress.event-reports"
+provider = "pinned-record-executed-fixed-event-setter-visits"
+fields = ["progress.reports.identity", "progress.reports.order", "progress.reports.count"]
+phase = "observed-interval-execution"
+
+[borrowed.connected-ordinary-opportunity]
+readers = ["connected-ordinary-inputs"]
+provider = { packet = "connected-directory", prefix = "authenticated-" }
+dependency = "unselected current ordinary stimuli"
+fields = ["controls", "items", "parity", "energy", "queue occupancy", "the owners active at her stride and her shot's charge", "geometry and current actors", "camera room settings", "time stopped and a boss's lead at the camera's opportunity, their owners and timing unproved"]
+phase = "actual current source opportunity"
+
+[borrowed.native-sender-ingress]
+readers = ["sender-offers"]
+selection = "native-offer"
+provider = { packet = "sender-inputs" }
+dependency = "sender.offer"
+fields = ["seed.queue", "seed.progress", "offer.group", "offer.cue", "offer.allowance", "offer.suppression"]
+phase = "seed bracket and observed ingress"
+
+[borrowed.constructed-sender-ingress]
+readers = ["sender-offers"]
+selection = "constructed-offer"
+dependency = "sender.offer"
+provider = "constructed-sender-queue"
+fields = ["seed.queue", "offer.group", "offer.cue", "offer.allowance", "offer.permission"]
+phase = "immediately before selected offer"
+
+[borrowed.played-boundaries]
+readers = ["played-ceres-inputs"]
+dependency = "played.platform"
+provider = "preceding pinned record and locked NMI boundaries"
+fields = ["frame of work finished", "audio readiness"]
+phase = "frame boundary"
+
+[borrowed.fight-picture-boundaries]
+readers = ["scoped-ceres-fight-picture"]
+dependency = "played.platform"
+provider = "preceding pinned record and locked NMI boundaries"
+fields = ["frame of work finished", "requested publication", "audio readiness"]
+phase = "frame boundary"
+
+[borrowed.flyby-boundaries]
+readers = ["scoped-ceres-flyby"]
+dependency = "played.platform"
+provider = "preceding pinned record and locked NMI boundaries"
+fields = ["frame of work finished", "audio readiness", "initial flyby display memory"]
+phase = "frame boundary"
+
+[borrowed.warning-boundaries]
+readers = ["scoped-ceres-warning"]
+dependency = "played.platform"
+provider = "preceding pinned record and locked NMI boundaries"
+fields = ["frame of work finished", "audio readiness", "initial room memory"]
+phase = "frame boundary"
+
+# Recorded ordinary inputs and scoped native opportunities.
+
+[borrowed.recorded-movement-animation]
+readers = ["preceding-cut-movement-inputs"]
+selection = "movement"
+dependency = "movement.animation"
+provider = "preceding-cut-appearance-state-and-production-ahead"
+fields = ["appearance.playhead", "appearance.figure", "appearance.boost"]
+phase = "before-movement"
+
+[borrowed.recorded-movement-frame]
+readers = ["preceding-cut-movement-inputs"]
+selection = "movement"
+dependency = "movement.world-and-controller"
+provider = "preceding-cut-independent-observations"
+fields = ["world.blocks", "world.interactive_roster", "world.observed_solid_geometry", "controller.held", "controller.pressed", "progress.equipment", "mode.cinematic", "clock.parity", "elevator.moving"]
+phase = "preceding-record-cut"
+
+[borrowed.preceding-cannon-and-world]
+readers = ["preceding-cut-weapons-contact-inputs"]
+dependency = "weapons.cannon-and-world"
+provider = "preceding-cut-recorded-ordinary-weapons-inputs"
+fields = ["controller.held", "controller.pressed", "controller.previous_pressed", "pose.current", "pose.previous", "pose.pending_aim", "muzzle.centre", "movement.directional_travel", "camera.origin", "camera.vertical_fraction", "world.blocks", "world.bts", "world.dimensions", "mode.time_stopped"]
+phase = "preceding-record-cut"
+
+[borrowed.watched-door-opportunities]
+readers = ["preceding-cut-weapons-contact-inputs"]
+dependency = "contact.actor-opportunities"
+provider = "independent-watched-m0-door-membership"
+fields = ["actor.processing_order", "actor.permissions", "actor.geometry", "actor.protection", "actor.figure", "actor.tangibility"]
+phase = "before-each-door-contact"
+
+[borrowed.watched-cannon-and-world]
+readers = ["scoped-shot-drawing-inputs"]
+dependency = "weapons.cannon-and-world"
+provider = "preceding-cut-records-and-independent-shot-contact-watch"
+fields = ["mapped.controller", "pose.current", "pose.previous", "pose.pending-aim", "muzzle.centre", "movement.directional-travel", "camera.update-origin", "camera.vertical-fraction", "world.terrain", "mode.time-stopped"]
+phase = "before-ordinary-power-update"
+
+[borrowed.watched-shot-contacts]
+readers = ["scoped-shot-drawing-inputs"]
+dependency = "contact.actor-opportunities"
+provider = "independent-shot-contact-watch"
+fields = ["actor.identity", "actor.processing-order", "actor.geometry", "actor.permissions"]
+phase = "before-each-door-contact"
+
+[borrowed.watched-drawing-insertion]
+readers = ["scoped-shot-drawing-inputs"]
+dependency = "weapons.drawing-insertion"
+provider = "independent-shot-contact-watch"
+fields = ["camera.drawing-origin", "drawing.counter-parity", "drawing.incoming-cursor"]
+phase = "before-flying-picture-insertion"
+
+[borrowed.standing-appearance-neighbours]
+readers = ["preceding-cut-appearance-inputs"]
+dependency = "appearance.movement-equipment-liquid-and-controller"
+provider = "preceding-cut-standing-interval"
+fields = ["appearance.figure", "movement.standing_restart", "controller.held", "controller.bindings", "progress.equipment", "progress.energy", "liquid.slowdown", "sound.queue_count", "appearance.activities (cinematic, boss, special colour time)", "appearance.charge", "controller.shoot_held"]
+phase = "preceding-record-cut"
+
+[borrowed.native-opportunity-seed]
+readers = ["native-search-inputs"]
+dependency = "movement seed and ordinary opportunity"
+provider = "selected native opportunity packet"
+fields = ["inputs/seed.bin", "ordinary opportunity"]
+phase = "selected seed before ordinary movement"
+
+[borrowed.native-opportunity-frame-world]
+readers = ["native-search-inputs"]
+dependency = "Frame and opportunity-time World"
+provider = "selected native opportunity packet and imported movement content"
+fields = ["inputs/frame.bin", "inputs/world.bin", "imported content"]
+phase = "Frame before normal input and World after actor selection"
+
+[borrowed.early-map-opportunity]
+readers = ["early-map-inputs"]
+dependency = "unselected current ordinary and Map producers"
+provider = { packet = "fixture-directory", prefix = "authenticated-" }
+fields = ["locked controls and bindings", "current equipment, liquid, the owners active at her stride, her shot's charge, energy and queue occupancy", "origin terrain and current eligible actor boxes in search order", "Camera room settings", "Map area, room, clock, power and event predicates"]
+phase = "each actual input use from controller through the first Camera carry and second early Map"
+
+[borrowed.early-map-hud-neighbours]
+readers = ["early-map-inputs"]
+dependency = "hud.frame-neighbours"
+provider = "pinned-record-cache"
+fields = ["stock-at-start", "status", "mute", "can-switch", "main-gameplay-countdown"]
+phase = "record N for her stock as the frame begins; record N+1 for the rest"
+
+[borrowed.touchdown-movement-entry]
+readers = ["native-touchdown-inputs"]
+dependency = "movement.entry"
+provider = { packet = "fixture-inputs", prefix = "locked predecessor cut and " }
+fields = ["preceding movement state and committed figure", "held and pressed pad", "Ahead", "items", "elevator", "cinematic", "parity", "terrain", "two current solid actors in native order"]
+phase = "ordinary Movement entry"
+
+[borrowed.touchdown-sender-ingress]
+readers = ["native-touchdown-inputs"]
+dependency = "sender.ingress and appearance.area"
+provider = { packet = "sender-inputs", suffix = " and the locked Magnet Stairs area" }
+fields = ["Contact queue and progress", "Contact suppression owners", "dry touchdown graphics arm"]
+phase = "before the Contact offer and at the later graphics opportunity"
+
+[borrowed.tail-actor-impact]
+readers = ["native-health-tail-inputs"]
+dependency = "health.tail-impact"
+provider = "independent-scoped-ceres-tail-actor-offer"
+fields = ["tail-impact-per-frame"]
+phase = "each-frame"
+
+[borrowed.health-frame-opportunity]
+readers = ["native-health-tail-inputs"]
+dependency = "health.frame-admission"
+provider = "independent-native-health-opportunity"
+fields = ["running-time", "equipped-varia", "equipped-gravity"]
+phase = "each-frame"
+
+[borrowed.health-hud-neighbours]
+readers = ["native-health-tail-inputs"]
+dependency = "hud.tail-neighbours"
+provider = "independent-native-hud-tail-opportunities"
+fields = ["hud-clock", "quiet-item-controls", "stock-at-start", "powered-off-map-dispatch", "energy-capacity", "reserve", "ammunition", "no-hud-event-writers", "main-gameplay-countdown"]
+phase = "each frame, after Health"
+
+# Elevator, station and shaft readers. Native origins qualify the conditional operations.
+
+[borrowed.elevator-reach]
+readers = ["blackout"]
+selection = { escape = ["reach"] }
+dependency = "shaft.elevator"
+provider = "reach at the scoped intake"
+fields = ["after-motion elevator reached"]
+phase = "end of the ordinary room turn"
+
+[borrowed.suspended-room-work]
+readers = ["blackout"]
+selection = { escape = ["reach", "locked", "suspended", "suspended-standing"] }
+dependency = "platform.work"
+provider = "recorded NMI kind and interrupted work site"
+fields = ["end of vblank", "cartridge write completion", "requested commit"]
+phase = "suspended work and NMI return"
+
+[borrowed.loader-transfer-progress]
+readers = ["landing-site-timing"]
+dependency = "platform.work-and-transfer"
+provider = "pinned NMI and direct DMA channel receipts"
+fields = ["work-open", "accepted-byte-count", "selected-read"]
+phase = "work opening through the selected read before NMI-off vblank"
+
+[borrowed.prior-flight-and-shaft-owners]
+readers = ["landing-site-timing"]
+dependency = "prior-room-and-video"
+provider = "pinned shaft map storage and pinned flight departure OAM, placement, live registers and shadow tilemaps"
+fields = ["stored Crateria map", "active map", "physical OAM", "room", "player placement", "live display", "tilemap tails"]
+phase = "before opening the receiving load"
+
+[borrowed.flight-finished-frames]
+readers = ["flight-finished-frames"]
+dependency = "platform.work-completion"
+provider = "the cut's requested NMI: one finished frame or none"
+fields = ["finished frame"]
+phase = "before the flight's scene and colour effects"
+
+[borrowed.station-light-at-the-seed]
+readers = ["flight-finished-frames"]
+dependency = "screens-explosion.navigation-light"
+provider = "pinned palette effect object slots at the seed"
+fields = ["places"]
+phase = "the seed only"
+
+[borrowed.station-finished-frames]
+readers = ["station-finished-frames", "departure-cuts"]
+dependency = "platform.work-completion"
+provider = "the cut's requested NMI, and the finished-frame counter's advance over it"
+fields = ["finished frames"]
+phase = "before the station's scene and colour effects"
+
+[borrowed.station-music-reply]
+readers = ["station-finished-frames", "departure-cuts"]
+dependency = "audio.music-queue"
+provider = "pinned music queue timers after audio service"
+fields = ["music busy"]
+phase = "after audio service, before the scene"
+
+[borrowed.station-elevator-carry]
+readers = ["station-finished-frames", "departure-cuts"]
+dependency = "screens-blackout.handoff"
+provider = "pinned elevator blackout, Health, destination, caption, palette, OAM, colour effect places, room, maps, RNG and video memory at the seed"
+fields = ["the departure's carried owners"]
+phase = "the seed only"
+
+[borrowed.getaway-boss-pass]
+readers = ["scoped-getaway-inputs"]
+dependency = "ridley.getaway-pass"
+provider = "preceding pinned boss mode and flyby picture cursor"
+fields = ["side-free pass request"]
+phase = "after ordinary movement and pose reaction"
+
+[borrowed.getaway-room-neighbours]
+readers = ["scoped-getaway-inputs"]
+dependency = "room.samus-neighbours"
+provider = "preceding pinned record and imported pose and terrain content"
+fields = ["solid blocks and actor boxes", "front layer view left", "horizontal slowdown and room carry", "held and fresh buttons", "equipment", "frame parity", "appearance neighbours"]
+phase = "before movement and appearance"
+
+[borrowed.locked-standing-draw]
+readers = ["blackout"]
+selection = { escape = ["standing"] }
+dependency = "shaft.standing-drawing"
+provider = "locked room owners at the reach cut and early view from the preceding cut"
+fields = ["movement.pose", "appearance.clip-step", "movement.room-centre", "shaft.pivot", "shaft.carried-view", "camera.layer-origin"]
+phase = "pose, clip and room positions at reach, view before each late shaft turn"
+
+[borrowed.standing-room-work]
+readers = ["blackout"]
+selection = { escape = ["standing"] }
+dependency = "platform.work"
+provider = "recorded NMI kind and interrupted work site"
+fields = ["end of vblank", "cartridge write completion", "requested commit"]
+phase = "room preparation, suspended work and NMI return"
+
+[borrowed.shaft-cpu-acknowledgements]
+readers = ["played-shaft-sound"]
+dependency = "shaft-sound.reply"
+provider = "pinned CPU cue and clear acknowledgement edges"
+fields = ["Ambient reply read", "finished work opportunity"]
+phase = "CPU sound service after actor turns"
+
+[borrowed.shaft-sender-room-work]
+readers = ["played-shaft-sound"]
+dependency = "played.platform"
+provider = "locked movie pad and played work boundaries"
+fields = ["controller", "actor fetch", "lag and publication", "sound queue and music readiness", "passage random draws outside owned turns"]
+phase = "played frame and suspended room work"
+
+[borrowed.shaft-picture-scheduling]
+readers = ["shaft-pictures"]
+dependency = "played.platform"
+provider = "preceding pinned controller pad and locked NMI boundaries"
+fields = ["movie pad", "work finished", "NMI publication", "platform and bus opportunities"]
+phase = "per cut"
+
+# Intro scenes, cartridge requests and passage draws.
+
+[borrowed.intro-work-completion]
+readers = ["scoped-intro-inputs"]
+dependency = "platform.work"
+provider = "current NMI return"
+fields = ["work finished"]
+phase = "at the frame cut"
+
+[borrowed.intro-polled-buttons]
+readers = ["scoped-intro-inputs", "scoped-intro-delivery-inputs"]
+dependency = "controller.buttons"
+provider = "movie pad and polling NMI"
+fields = ["origin held and fresh latch", "movie buttons", "controller polled"]
+phase = "at the origin and each poll before the next work frame"
+
+[borrowed.intro-track-wait]
+readers = ["scoped-intro-inputs"]
+dependency = "audio"
+provider = "pinned preceding music queue"
+fields = ["track waits"]
+phase = "beginning of work"
+
+[borrowed.intro-zebes-return]
+readers = ["scoped-intro-inputs"]
+dependency = "Zebes encounter"
+provider = "pinned boss hold count and callback"
+fields = ["ready to return"]
+phase = "after room play"
+
+[borrowed.intro-room-fight-start]
+readers = ["intro-room-join"]
+selection = { intro-room = "fight" }
+dependency = "intro-rooms.start"
+provider = "intro_join.scene"
+fields = ["start fight"]
+phase = "at interrupted room setup"
+
+[borrowed.intro-room-completion]
+readers = ["intro-room-join"]
+dependency = "platform.work"
+provider = "two locked NMI returns"
+fields = ["work finished"]
+phase = "at interrupted setup and the completed first turn"
+
+[borrowed.intro-room-demo]
+readers = ["intro-room-join"]
+dependency = "playback.buttons"
+provider = "scoped neutral demo pad"
+fields = ["demo held", "demo fresh"]
+phase = "at the first room turn"
+
+[borrowed.intro-room-appearance]
+readers = ["intro-room-join"]
+dependency = "appearance.neighbours"
+provider = "locked page origin"
+fields = ["equipped items", "charge", "sound occupancy"]
+phase = "at the first room turn"
+
+[borrowed.intro-room-discovery-start]
+readers = ["intro-room-join"]
+selection = { intro-room = "discovery" }
+dependency = "intro-rooms.start"
+provider = "intro_join.scene"
+fields = ["start discovery"]
+phase = "at interrupted room setup"
+
+[borrowed.flashback-page-handoff]
+readers = ["flashback-segments"]
+dependency = "intro.setup"
+provider = "intro_join.handoff"
+fields = ["inherited room background Y"]
+phase = "at the interrupted fight setup"
+
+[borrowed.flashback-stage-timing]
+readers = ["flashback-segments"]
+dependency = "intro.stage"
+provider = "current cinematic counter and return dissolve"
+fields = ["counter parity", "dissolve reaches zero"]
+phase = "on a reached actor turn after the intro stage"
+
+[borrowed.flashback-actor-opportunity]
+readers = ["flashback-segments"]
+dependency = "platform.completion-and-actor-phase"
+provider = "recorded NMI completion and cinematic counter"
+fields = ["finished", "actor phase reached in work frame"]
+phase = "each NMI cut"
+
+[borrowed.flashback-room-play]
+readers = ["flashback-segments"]
+dependency = "room.after-motion-play"
+provider = "current Samus centre and preceding actor turn weapon slots"
+fields = ["Samus whole X", "ordered missile candidates from flight or ammunition debit"]
+phase = "after movement and weapon advance"
+
+[borrowed.flashback-publication-camera]
+readers = ["flashback-segments"]
+dependency = "camera.origin"
+provider = "current finished record"
+fields = ["camera X", "camera Y"]
+phase = "on finished presentation cuts"
+
+[borrowed.playback-room-entry]
+readers = ["cinematic-actor-segments"]
+dependency = "intro.scene-start"
+provider = "adjacent cinematic actor gates and current entry placement"
+fields = ["actor gate opening", "entry whole X"]
+phase = "at room setup"
+
+[borrowed.playback-actor-opportunity]
+readers = ["cinematic-actor-segments"]
+dependency = "intro.actor-turn"
+provider = "preceding actor gate and adjacent cinematic counters"
+fields = ["actors enabled", "counter advanced", "current crossfade count"]
+phase = "after stage work, before the scene-object hide"
+
+[borrowed.playback-before-motion-x]
+readers = ["cinematic-actor-segments"]
+dependency = "samus"
+provider = "preceding pinned record"
+fields = ["samus.whole-x"]
+phase = "before motion on the next reached actor opportunity"
+
+[borrowed.scheduled-cartridge-request]
+readers = ["save-file-schedule"]
+dependency = "cartridge.request"
+provider = "save_steps.request"
+fields = ["ordered cartridge request"]
+phase = "at each scheduled movie coordinate"
+
+[borrowed.scheduled-boot-frontier]
+readers = ["save-file-schedule"]
+selection = { save = "diagnostic-frontier" }
+dependency = "platform.boot"
+provider = "save_steps.request.diagnostic"
+fields = ["clear frontier", "mirror test frontier", "restore frontier", "file erase frontier"]
+phase = "at a scheduled diagnostic request"
+
+[borrowed.save-arrival-capture]
+readers = ["save-file-schedule"]
+selection = { save = "arrival-capture" }
+dependency = "cartridge.arrival"
+provider = "locked predecessor of the arrival request"
+fields = ["profile settings", "persistent progress", "remembered maps", "live explored grid"]
+phase = "on the movie frame before the arrival write"
+
+[borrowed.save-escape-capture]
+readers = ["save-file-schedule"]
+selection = { save = "escape-capture" }
+dependency = "cartridge.escape"
+provider = "locked predecessor of the escape request"
+fields = ["working profile", "persistent progress", "remembered maps", "live explored grid", "area", "station"]
+phase = "on the movie frame before the escape write"
+
+[borrowed.intro-missile-cannon]
+readers = ["intro-missile-inputs"]
+dependency = "intro.cannon-and-shot-phase"
+provider = "authored ROM demo controls and pinned lean record"
+fields = ["work opportunity", "cannon mode and eligibility", "fresh and held demo buttons", "prior fresh movie shoot", "muzzle pose", "centre and inherited motion"]
+phase = "before weapons"
+
+[borrowed.intro-missile-contact]
+readers = ["intro-missile-inputs"]
+dependency = "encounter.late-hit"
+provider = "independently observed preceding boss phase and reference contact rule"
+fields = ["boss can take hits", "reference contact line"]
+phase = "after flight"
+
+[borrowed.intro-missile-terrain]
+readers = ["intro-missile-inputs"]
+dependency = "room.terrain"
+provider = "locked demo origin"
+fields = ["room dimensions in blocks", "terrain cells and block marks"]
+phase = "once at the origin, before flight"
+
+[borrowed.intro-missile-room]
+readers = ["intro-missile-inputs"]
+dependency = "room.view"
+provider = "preceding locked record"
+fields = ["camera origin", "room width and height in screens"]
+phase = "before the weapon update"
+
+[borrowed.intro-missile-presentation]
+readers = ["intro-missile-inputs"]
+dependency = "platform.publication"
+provider = "adjacent NMI cuts and current drawing gate"
+fields = ["work opportunity", "NMI completion", "actors visible", "current view origin"]
+phase = "after the weapon update and at publication"
+
+[borrowed.intro-delivery-work]
+readers = ["scoped-intro-delivery-inputs"]
+dependency = "platform.work"
+provider = "current NMI return"
+fields = ["interrupted start", "resumed room turn", "work finished"]
+phase = "at the setup cut, its successor and each later frame cut"
+
+[borrowed.intro-discovery-start-track]
+readers = ["scoped-intro-delivery-inputs"]
+dependency = "audio"
+provider = "scoped discovery start"
+fields = ["no track waits"]
+phase = "at interrupted discovery setup"
+
+[borrowed.intro-delivery-track-wait]
+readers = ["scoped-intro-delivery-inputs"]
+dependency = "audio"
+provider = "music queue at the last finished cut"
+fields = ["track waits"]
+phase = "at the start of subsequent completed work frames"
+
+[borrowed.intro-egg-reply]
+readers = ["scoped-intro-delivery-inputs"]
+dependency = "discovery encounter"
+provider = "pinned egg instruction and hold"
+fields = ["ready for page 3"]
+phase = "after room play"
+
+[borrowed.discovery-stage-request]
+readers = ["discovery-segments"]
+dependency = "intro.stage-and-return"
+provider = "locked lean records"
+fields = ["intro discovery setup stage", "post-stage page-three dissolve count"]
+phase = "before the room turn and at the encounter's late finish"
+
+[borrowed.discovery-frame-completion]
+readers = ["discovery-segments"]
+dependency = "platform.finished-frame"
+provider = "locked lean records"
+fields = ["completed frame count"]
+phase = "each NMI cut"
+
+[borrowed.discovery-after-motion]
+readers = ["discovery-segments"]
+dependency = "room.movement"
+provider = "current locked record"
+fields = ["whole Samus centre"]
+phase = "after room movement, before the discovery turn"
+
+[borrowed.discovery-publication-camera]
+readers = ["discovery-segments"]
+dependency = "camera.origin"
+provider = "current locked record"
+fields = ["camera scroll"]
+phase = "at finished drawing publication"
+
 [[case]]
 id = "movement/D-inherited-cut"
 kind = "scoped"
