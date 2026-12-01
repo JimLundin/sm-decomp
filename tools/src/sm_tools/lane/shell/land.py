@@ -27,13 +27,11 @@ from sm_tools.lane.core.land import (
     LandingError,
     RunListingError,
     WorkflowRun,
-    ci_run,
     conflict,
     failed_check,
     growth_hint,
     growth_refused,
     held,
-    job_timings,
     landed_comment,
     notes_rejected,
     on,
@@ -42,6 +40,7 @@ from sm_tools.lane.core.land import (
     worktrees,
 )
 from sm_tools.lane.core.worktree import GH_SECONDS
+from sm_tools.lane.shell.github import ci_run, job_timings
 from sm_tools.lane.shell.scratch import scratch
 from sm_tools.lane.shell.worktree import add, identity, seed_dir, standards
 from sm_tools.shell.process import git as run_git

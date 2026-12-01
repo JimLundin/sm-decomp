@@ -1,13 +1,9 @@
-import json
 from dataclasses import dataclass
-from datetime import datetime
 from pathlib import PurePath
-from typing import cast
 lazy from collections.abc import Sequence
+lazy from datetime import datetime
 
 from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-
-from sm_tools.core.decoded import is_list, is_table
 
 PR_TRIES = 6
 POLL_SECONDS = 15
@@ -63,52 +59,6 @@ class WorkflowRun:
     attempt: int | None = None
 
 
-def positive_int(value: object) -> int | None:
-    return value if type(value) is int and value > 0 else None
-
-
-def workflow_run(row: object) -> WorkflowRun:
-    if is_table(row):
-        match row:
-            case {
-                "headSha": str() as head,
-                "status": str() as status,
-                "conclusion": str() as conclusion,
-                "event": str() as event,
-            }:
-                return WorkflowRun(
-                    head,
-                    status,
-                    conclusion,
-                    event,
-                    positive_int(row.get("databaseId")),
-                    positive_int(row.get("attempt")),
-                )
-            case _:
-                pass
-    message = f"gh run list printed a run without headSha, status, conclusion, event: {row!r}"
-    raise RunListingError(message)
-
-
-def workflow_runs(text: str) -> FrozenList[WorkflowRun]:
-    try:
-        decoded = cast("object", json.loads(text))
-    except json.JSONDecodeError as error:
-        message = f"gh run list printed no JSON: {error}"
-        raise RunListingError(message) from error
-    if not is_list(decoded):
-        message = f"gh run list printed no list of runs: {text[:200]!r}"
-        raise RunListingError(message)
-    return FrozenList(workflow_run(row) for row in decoded)
-
-
-def ci_run(runs: str, head: str) -> WorkflowRun | None:
-    for run in workflow_runs(runs):
-        if run.head == head and run.event == "pull_request":
-            return run
-    return None
-
-
 @dataclass(frozen=True, slots=True)
 class JobTiming:
     name: str
@@ -119,53 +69,6 @@ class JobTiming:
     @property
     def queued(self) -> float:
         return (self.started - self.created).total_seconds()
-
-
-def timestamp(value: object) -> datetime | None:
-    if not isinstance(value, str):
-        return None
-    try:
-        stamp = datetime.fromisoformat(value)
-    except ValueError:
-        return None
-    return stamp if stamp.tzinfo is not None else None
-
-
-def job_timing(row: object) -> JobTiming | None:
-    if not is_table(row) or row.get("conclusion") == "skipped":
-        return None
-    name = row.get("name")
-    created = timestamp(row.get("created_at"))
-    started = timestamp(row.get("started_at"))
-    if (
-        not isinstance(name, str)
-        or created is None
-        or started is None
-        or started < created
-    ):
-        return None
-    completed = timestamp(row.get("completed_at"))
-    if completed is not None and completed < started:
-        completed = None
-    return JobTiming(name, created, started, completed)
-
-
-def job_timings(text: str) -> FrozenList[JobTiming]:
-    try:
-        pages = cast("object", json.loads(text))
-    except json.JSONDecodeError:
-        return FrozenList()
-    if not is_list(pages):
-        return FrozenList()
-    timings: list[JobTiming] = []
-    for page in pages:
-        rows = page.get("jobs") if is_table(page) else None
-        if not is_list(rows):
-            return FrozenList()
-        timings.extend(
-            timing for row in rows if (timing := job_timing(row)) is not None
-        )
-    return FrozenList(timings)
 
 
 def queue_summary(jobs: Sequence[JobTiming]) -> str:
