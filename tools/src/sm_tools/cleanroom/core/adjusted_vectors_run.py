@@ -23,8 +23,8 @@ that ignores an adjusted value fails that entry's vector in the domain's test.
 The vector test reads its vector file when it runs, through crates/vector_file, which reads the
 file SM_VECTOR_FILE names in its place. The runner builds every domain's test once and runs it
 whole on the committed file. Each probe is then written to a file of its own, and the same
-executable runs on it. The build takes one cargo run per kind of test target, over all domains
-together, and the domains' tests run one process per CPU.
+executable runs on it. The runner builds the selected targets together, and each domain's
+tests run in their own worker process.
 
 tools/cleanroom/adjusted_rule_owners/DOMAIN.toml maps each vector-format rule subtree to
 its reviewed Parameter entry owners: [owners], rule = ["Entry"]. Ownership means the
@@ -41,8 +41,11 @@ cannot credit an override ignored by its ordinary vector. A selected run must co
 exactly one nonignored test with the declared name. Linked files lacking selection refuse
 probing. No dependent reference, expectation or override is edited.
 
-Usage: adjusted-vectors-run [--owners | --missing] [DOMAIN...], from the repository root;
-with no DOMAIN, every spec with a vector file and a clean crate. --owners checks only the
+Usage from the repository root:
+  uv run --locked --project tools run vectors [DOMAIN...]
+  uv run --locked --project tools adjusted-vectors-run --owners [DOMAIN...]
+  uv run --locked --project tools adjusted-vectors-run --missing [DOMAIN...]
+With no DOMAIN, select every spec with a vector file and a clean crate. --owners checks only the
 ownership and test selection a probe needs, and runs no test. --missing lists each Parameter
 entry no vector adjusts, reading the vector files alone. Exit 1 when an entry has adjusted
 vectors and none depends on its rules, or under --missing when an entry has none; 2 when a
@@ -60,8 +63,6 @@ SPECS = "docs/behaviours"
 VECTORS = "scenarios/vectors"
 CLEAN_CRATES = "crates/clean"
 LIBTEST_FAILED = 101
-DEDICATED_TARGET = FrozenList(("--test", "vectors"))
-LIBRARY_TARGET = FrozenList(("--lib",))
 SUMMARY = re.compile(
     r"^test result: (ok|FAILED)\. (\d+) passed; (\d+) failed; (\d+) ignored; (\d+) measured; (\d+) filtered out; finished in .+$",
     re.MULTILINE,
@@ -297,35 +298,6 @@ def completed_test(
         return False
     message = "test completion and process status disagree"
     raise CannotProbeError(message)
-
-
-def test_target(*, dedicated: bool) -> FrozenList[str]:
-    return DEDICATED_TARGET if dedicated else LIBRARY_TARGET
-
-
-def build_groups(
-    targets: Sequence[tuple[str, FrozenList[str]]],
-) -> FrozenOrderedDict[FrozenList[str], FrozenList[str]]:
-    groups: dict[FrozenList[str], list[str]] = {}
-    for crate, target in targets:
-        groups.setdefault(target, []).append(crate)
-    return FrozenOrderedDict(
-        (target, FrozenList(members)) for target, members in groups.items()
-    )
-
-
-def build_command(
-    members: Sequence[str], target: Sequence[str]
-) -> FrozenList[str]:
-    return FrozenList((
-        "cargo",
-        "test",
-        "--locked",
-        "--no-run",
-        "--message-format=json-render-diagnostics",
-        *(word for crate in members for word in ("-p", crate)),
-        *target,
-    ))
 
 
 def test_command(executable: str, selection: str | None) -> FrozenList[str]:

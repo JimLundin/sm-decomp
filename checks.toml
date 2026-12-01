@@ -126,7 +126,7 @@ paths = [
 
 [[suite]]
 name = "adjusted-vectors"
-command = "uv run -q --locked --project tools adjusted-vectors-run"
+command = "uv run -q --locked --project tools run vectors"
 [[suite.when]]
 tier = "step"
 paths = [
@@ -141,6 +141,9 @@ paths = [
     "tools/src/sm_tools/cleanroom/**",
     "tools/src/sm_tools/core/engine_runner.py",
     "tools/src/sm_tools/shell/engine_runner.py",
+    "tools/src/sm_tools/shell/run_context.py",
+    "tools/src/sm_tools/shell/run.py",
+    ".cargo/config.toml",
     "tools/pyproject.toml",
     "tools/uv.lock",
 ]

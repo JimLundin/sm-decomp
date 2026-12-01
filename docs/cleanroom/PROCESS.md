@@ -144,9 +144,9 @@ Each step names its owner, what it waits for, and its done-condition.
      vector's `rules` table), so adjusting the behaviour is proven, not assumed.
      The `adjusted-missing` suite holds every domain to this rule, through
      `uv run --locked --project tools adjusted-vectors-run --missing`.
-     Once the model exists, `adjusted-vectors-run` checks that each such vector depends on its
-     rules. It builds the vector test once and runs it on probes of the file, each passed in
-     `SM_VECTOR_FILE`;
+     Once the model exists, `uv run --locked --project tools run vectors` checks that each
+     such vector depends on its rules. It builds the vector test once and passes each probe
+     to that test through `SM_VECTOR_FILE`;
    - `docs/behaviours/<domain>.decode.md` holds the sources and the harness note;
    - the observer's reference model agrees with every vector;
    - `cargo cleanroom scan` finds 0 on the spec and vectors;
