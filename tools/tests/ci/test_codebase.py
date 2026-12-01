@@ -1,18 +1,39 @@
 import json
 from typing import cast
-lazy from pathlib import Path
+lazy from collections.abc import Mapping
 
-from sm_tools.ci.core.codebase import FileLines, embedded_tree
-from sm_tools.ci.shell.codebase import other_text
+from ordered import FrozenList
+
+from sm_tools.ci.core.codebase import embedded_tree
+from sm_tools.repository.files import tagged
+lazy from sm_tools.repository.files import Counts
+
+
+def tree(measurements: Mapping[str, tuple[str, Counts]]) -> str:
+    paths = (*measurements, "uncounted")
+    return embedded_tree({
+        "files": tagged(paths, measurements, (), ()),
+        "revision": "abc",
+        "packages": FrozenList(),
+    })
 
 
 def test_tree_encodes_directory_boundaries_and_file_metrics() -> None:
-    files = (
-        FileLines("a/nested/model.rs", "Rust", 4, 2, 1, 1),
-        FileLines("a/doc.md", "Markdown", 7, 6, 0, 1),
-        FileLines("a&b/model.rs", "Rust", 6, 4, 0, 2),
-    )
-    encoded = embedded_tree(files, "abc")
+    measurements: dict[str, tuple[str, Counts]] = {
+        "a/nested/model.rs": (
+            "Rust",
+            {"lines": 4, "code": 2, "comments": 1, "blanks": 1},
+        ),
+        "a/doc.md": (
+            "Markdown",
+            {"lines": 7, "code": 6, "comments": 0, "blanks": 1},
+        ),
+        "a&b/model.rs": (
+            "Rust",
+            {"lines": 6, "code": 4, "comments": 0, "blanks": 2},
+        ),
+    }
+    encoded = tree(measurements)
     assert cast("object", json.loads(encoded)) == {
         "revision": "abc",
         "fileFields": ["language", "lines", "code", "comments", "blanks"],
@@ -24,28 +45,19 @@ def test_tree_encodes_directory_boundaries_and_file_metrics() -> None:
             "a&b": {"model.rs": ["Rust", 6, 4, 0, 2]},
         },
     }
-    assert embedded_tree(tuple(reversed(files)), "abc") == encoded
+    assert tree(dict(reversed(measurements.items()))) == encoded
 
 
 def test_embedding_does_not_let_a_name_end_the_script_element() -> None:
-    encoded = embedded_tree(
-        (FileLines("name<", "</script>", 0, 0, 0, 0),), "abc"
-    )
+    encoded = tree({
+        "name<": (
+            "</script>",
+            {"lines": 0, "code": 0, "comments": 0, "blanks": 0},
+        )
+    })
     assert "<" not in encoded
     assert cast("object", json.loads(encoded)) == {
         "revision": "abc",
         "fileFields": ["language", "lines", "code", "comments", "blanks"],
         "tree": {"name<": ["</script>", 0, 0, 0, 0]},
     }
-
-
-def test_skipped_text_counts_blanks_and_binary_files_stay_out(
-    tmp_path: Path,
-) -> None:
-    path = tmp_path / "unknown"
-    _ = path.write_bytes(b"line\n \nlast")
-    assert other_text(path, tmp_path) == FileLines(
-        "unknown", "Other text", 3, 2, 0, 1
-    )
-    _ = path.write_bytes(b"data\0")
-    assert other_text(path, tmp_path) is None

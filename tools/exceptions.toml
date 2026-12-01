@@ -6,12 +6,17 @@ reason = "the replay transition check's shell reads the three ledger files and w
 [[exception]]
 path = "src/sm_tools/ci/shell/volume.py"
 rule = "banned-api"
-reason = "the volume shell reads argv and the standards' tools.env, finds scc on PATH, runs cargo tree and scc in the checkout or a temporary worktree and writes the core's report"
+reason = "the volume shell reads argv and writes the core's report"
 
 [[exception]]
 path = "src/sm_tools/ci/shell/volume.py"
 rule = "print"
 reason = "the volume shell prints the core's report and its usage"
+
+[[exception]]
+path = "src/sm_tools/repository/shell/inventory.py"
+rule = "banned-api"
+reason = "the inventory shell locates the pinned scc on PATH"
 
 [[exception]]
 path = "src/sm_tools/ci/shell/replay.py"
@@ -358,6 +363,11 @@ reason = "shared pure schema decodes Cargo's build messages"
 path = "src/sm_tools/faults/core/selectable_faults.py"
 rule = "PUR001:sm_tools.repository.rust"
 reason = "the fault core imports only the immutable Rust syntax records for in-memory source"
+
+[[exception]]
+path = "src/sm_tools/ci/core/*.py"
+rule = "PUR001:sm_tools.repository.files"
+reason = "the report cores read the repository's pure file and count records"
 
 [[exception]]
 path = "src/sm_tools/ci/shell/rust_comments.py"
