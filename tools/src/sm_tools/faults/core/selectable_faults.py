@@ -249,24 +249,12 @@ def selectable_sources(
     return FrozenOrderedDict(files) | instrumented | manifests
 
 
-def dependencies(output: str) -> FrozenOrderedSet[str]:
-    return FrozenOrderedSet(
-        line.removesuffix(" (*)") for line in output.splitlines()
-    )
-
-
 def check_selector_dependencies(
-    root: str,
-    tree: str,
-    normal: FrozenOrderedSet[str],
-    selectable: FrozenOrderedSet[str],
+    normal: FrozenOrderedSet[str], selectable: FrozenOrderedSet[str]
 ) -> None:
-    copied = FrozenOrderedSet(
-        package.replace(f"({root}/", f"({tree}/") for package in normal
-    )
-    if any(package.startswith("cargo-gamma-rt v") for package in copied):
+    if any(package.startswith("cargo-gamma-rt v") for package in normal):
         message = "normal replay already links the fault selector"
         raise ValueError(message)
-    if selectable != copied | FrozenOrderedSet((SELECTOR,)):
+    if selectable != normal | FrozenOrderedSet((SELECTOR,)):
         message = "the selectable build changed another dependency or feature"
         raise ValueError(message)

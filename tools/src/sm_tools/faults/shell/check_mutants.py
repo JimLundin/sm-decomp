@@ -16,6 +16,7 @@ from pathlib import Path, PurePosixPath
 from typing import Annotated, Literal, NotRequired, TypedDict, cast
 
 import msgspec
+from checks.core.cargo import Resolved, closure
 from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.ci.shell.replay_data import check_cache
@@ -53,12 +54,12 @@ from sm_tools.faults.core.check_mutants import (
 )
 from sm_tools.faults.core.selectable_faults import (
     check_selector_dependencies,
-    dependencies,
     instrumented_files,
     named_error,
     selectable_sources,
 )
 from sm_tools.repository import rust
+from sm_tools.repository.shell.inventory import graph
 from sm_tools.shell import process, repository_data
 from sm_tools.shell.engine_runner import (
     messages,
@@ -67,6 +68,8 @@ from sm_tools.shell.engine_runner import (
 )
 
 ROOT = Path(__file__).resolve().parents[5]
+REPLAY_PACKAGES = FrozenOrderedSet(("verify",))
+REPLAY_EDGES = FrozenOrderedSet(("normal", "build"))
 REPLAY_CRASH_SIGNALS = (
     signal.SIGSEGV,
     signal.SIGABRT,
@@ -317,22 +320,19 @@ def run_case(
     )
 
 
+def described(package: Resolved) -> str:
+    folder = f" ({package.path})" if package.path is not None else ""
+    features = ",".join(package.features)
+    return f"{package.name} v{package.version}{folder} [{features}]"
+
+
 def replay_dependencies(tree: Path, *, locked: bool) -> FrozenOrderedSet[str]:
-    command = (
-        cargo(),
-        "tree",
-        "-p",
-        "verify",
-        "--edges",
-        "normal,build",
-        "--prefix",
-        "none",
-        "--format",
-        "{p} [{f}]",
-        *(("--locked",) if locked else ()),
+    return FrozenOrderedSet(
+        map(
+            described,
+            closure(graph(tree, locked=locked), REPLAY_PACKAGES, REPLAY_EDGES),
+        )
     )
-    listed = process.checked(command, cwd=tree, capture_stderr=False)
-    return dependencies(listed.decode())
 
 
 def coverage_inputs(root: Path) -> Coverage:
@@ -411,8 +411,6 @@ def sync_tree(
 
 def check_dependencies(root: Path, tree: Path) -> None:
     check_selector_dependencies(
-        str(root),
-        str(tree),
         replay_dependencies(root, locked=True),
         replay_dependencies(tree, locked=False),
     )
