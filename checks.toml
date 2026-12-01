@@ -157,18 +157,20 @@ packages = ["app", "tools"]
 
 [[suite]]
 name = "replay"
-command = "cargo build --locked -q --profile verify -p verify --bin replay && uv run -q --locked --project tools replay-data run replay baseline target/replay-receipt.toml"
+command = "uv run -q --locked --project tools replay-data run run baseline target/replay-receipt.toml"
 [[suite.when]]
 tier = "step"
 packages = ["tools", "verify"]
 paths = [
-    "tools/src/sm_tools/ci/*/replay.py",
+    "tools/src/sm_tools/ci/*/replay_selection.py",
     "tools/src/sm_tools/ci/*/check_replay_transition.py",
     "tools/src/sm_tools/ci/*/witnesses.py",
     "tools/src/sm_tools/core/**",
     "tools/src/sm_tools/repository/data.py",
     "tools/src/sm_tools/shell/repository_data.py",
     "tools/src/sm_tools/shell/engine_runner.py",
+    "tools/src/sm_tools/shell/run.py",
+    "tools/src/sm_tools/shell/run_context.py",
     "scenarios/replay/**",
     "movies/room-seeds-*.toml",
     "scenarios/locks/lsnes.toml",

@@ -1,17 +1,28 @@
+import hashlib
 import os
 import sys
+import tomllib
+lazy from collections.abc import Callable, Mapping
 lazy from pathlib import Path
 
 import pytest
 from ordered import FrozenList
 
-from sm_tools.ci.core.replay import shards
 from sm_tools.ci.core.replay_data import INSTALLED, PINS, stamp
-from sm_tools.ci.shell import check_replay_transition
-from sm_tools.ci.shell.replay import run_baseline, run_case
+from sm_tools.ci.core.replay_selection import shards
+from sm_tools.ci.shell import (
+    check_replay_transition,
+    replay_selection,
+    witnesses,
+)
+from sm_tools.ci.shell.replay_selection import run_baseline, run_case
+from sm_tools.shell import process
+from sm_tools.shell.engine_runner import Job, JobResult
+lazy from sm_tools.core.engine_runner import BuildRequest
 
 SEPARATOR = "\x1f"
 FAKE = f"""#!{sys.executable}
+import json
 import os
 import sys
 lazy from pathlib import Path
@@ -30,7 +41,24 @@ def after(flag):
     return args[args.index(flag) + 1]
 
 
-if role == "run":
+if role == "cargo":
+    package = "verify"
+    if args[0] == "metadata":
+        print(json.dumps({{"packages": [{{
+            "manifest_path": str(Path.cwd() / "crates/verify/Cargo.toml"),
+            "id": package,
+        }}]}}))
+    else:
+        print(json.dumps({{
+            "reason": "compiler-artifact",
+            "package_id": package,
+            "executable": os.environ["FAKE_EXECUTABLE"],
+            "target": {{"name": "replay", "kind": ["bin"]}},
+            "profile": {{"test": False}},
+        }}))
+    sys.exit(0)
+
+if role == "required-witnesses":
     print("witness log")
     sys.exit(status("WITNESS_STATUS"))
 if args[0] == "list":
@@ -41,7 +69,9 @@ if args[0] == "check" and "--shard" in args:
     Path(after("--write")).write_text(shard + "\\n")
     print(f"shard {{shard}} log")
     sys.exit(17 if shard == os.environ.get("FAILING_SHARD") else 0)
-if args[0] == "check":
+if args[0] in ("check", "run"):
+    if "--write" in args:
+        Path(after("--write")).write_text("observed\\n")
     sys.exit(status("REPLAY_STATUS"))
 if args[0] == "merge":
     receipts = [Path(args[i + 1]).read_text() for i, arg in enumerate(args) if arg == "--receipt"]
@@ -78,9 +108,13 @@ def inputs(root: Path) -> FrozenList[str]:
 
 
 def fakes(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, transition_status: int = 0
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    transition_status: int = 0,
+    *,
+    actual_build: bool = False,
 ) -> Path:
-    for role in ("replay", "run"):
+    for role in ("replay", "required-witnesses", "cargo"):
         fake = tmp_path / role
         _ = fake.write_text(FAKE)
         fake.chmod(0o755)
@@ -95,6 +129,10 @@ def fakes(
         ("SM_ROM", "player-rom"),
         ("SM_AUDIO_NATIVE", "recorded-native"),
         ("FAKE_CASES", "77"),
+        ("SM_RUN_RECEIPT", str(tmp_path / "run.toml")),
+        ("FAKE_EXECUTABLE", str(tmp_path / "replay")),
+        ("CARGO", str(tmp_path / "cargo")),
+        ("CARGO_TARGET_DIR", str(tmp_path / "build")),
     ):
         monkeypatch.setenv(name, value)
     monkeypatch.delenv("SM_BUNDLE", raising=False)
@@ -105,6 +143,34 @@ def fakes(
         return transition_status
 
     monkeypatch.setattr(check_replay_transition, "check", transition)
+
+    def package(_checkout: Path, _environment: Mapping[str, str]) -> str:
+        return "verify"
+
+    def fake_witness(
+        _checkout: Path,
+        _package: str,
+        _target: str,
+        log: Callable[[str], None],
+        *,
+        environment: Mapping[str, str],
+    ) -> Job:
+        def execute(
+            _artifacts: Mapping[BuildRequest, Path], _scratch: Path
+        ) -> JobResult:
+            result = process.run(
+                ("required-witnesses",), environment=environment
+            )
+            log((result.stdout + result.stderr).decode("utf-8"))
+            return JobResult("failed" if result.status else "passed")
+
+        return Job("witnesses", FrozenList(), execute)
+
+    if actual_build:
+        monkeypatch.delenv("SM_REPLAY_BIN")
+    else:
+        monkeypatch.setattr(replay_selection, "verify_package", package)
+    monkeypatch.setattr(witnesses, "job", fake_witness)
     return log
 
 
@@ -120,10 +186,9 @@ def test_checks_one_case_after_the_transition_claims(
 ) -> None:
     log = fakes(tmp_path, monkeypatch)
     assert run_case(CASE, FrozenList[str]()) == 0
-    assert calls(log) == (
-        TRANSITION,
-        (*CHECK, "--case", CASE, *inputs(tmp_path)),
-    )
+    first, check = calls(log)
+    assert first == TRANSITION
+    assert check[:-1] == (*CHECK, "--case", CASE, *inputs(tmp_path), "--write")
 
 
 def test_propagates_the_check_status(
@@ -217,7 +282,7 @@ def test_a_failed_witness_fails_with_its_log(
     receipt = tmp_path / "receipt"
     assert run_baseline(str(receipt)) != 0
     lines = capsys.readouterr().out.splitlines()
-    assert "::error::witnesses failed with exit 23" in lines
+    assert any(line.startswith("::error::witnesses ") for line in lines)
     assert "witness log" in lines
     assert not receipt.exists()
 
@@ -267,3 +332,59 @@ def test_a_failed_listing_starts_nothing(
     assert run_baseline(str(receipt)) == 29
     assert calls(log) == (TRANSITION, ("replay", "list", CHECK[2]))
     assert not receipt.exists()
+
+
+def test_runner_retains_a_failing_cases_observed_receipt(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _ = fakes(tmp_path, monkeypatch)
+    monkeypatch.setenv("REPLAY_STATUS", "19")
+    observed = tmp_path / "observed.toml"
+    receipt = tmp_path / "run.toml"
+    assert run_case(CASE, FrozenList(("--write", str(observed)))) == 19
+    assert observed.read_text() == "observed\n"
+    aggregate = tomllib.loads(receipt.read_text())
+    assert aggregate["passed"] is False
+    digest = hashlib.sha256(b"observed\n").hexdigest()
+    assert aggregate["job"] == [
+        {"name": CASE, "outcome": "failed", "receipts": [digest]}
+    ]
+    assert (
+        tmp_path / "run.toml.details" / f"{digest}.toml"
+    ).read_text() == "observed\n"
+
+
+def test_raw_case_uses_explicit_sources_without_the_reviewed_baseline(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    log = fakes(tmp_path, monkeypatch, transition_status=23)
+    options = FrozenList((
+        "--cache",
+        "debug-cache",
+        "--rom",
+        "debug-rom",
+        "--native",
+        "debug-native",
+        "--bundle",
+        "debug-bundle",
+    ))
+    assert run_case(CASE, options, raw=True) == 0
+    (command,) = calls(log)
+    assert command[:-2] == ("replay", "run", CHECK[2], "--case", CASE, *options)
+    assert command[-2] == "--write"
+
+
+def test_case_builds_and_uses_the_selected_artifact(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    log = fakes(tmp_path, monkeypatch, actual_build=True)
+    assert run_case(CASE, FrozenList()) == 0
+    preflight, metadata, build, check = calls(log)
+    assert preflight == TRANSITION
+    assert metadata[:2] == ("cargo", "metadata")
+    assert build[:2] == ("cargo", "build")
+    assert build[build.index("--profile") + 1] == "verify"
+    assert build[build.index("--bin") + 1] == "replay"
+    assert check[:5] == (*CHECK, "--case", CASE)
+    receipt = tomllib.loads((tmp_path / "run.toml").read_text())
+    assert receipt["passed"] is True
