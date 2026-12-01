@@ -355,6 +355,11 @@ rule = "PUR001:sm_tools.core.cargo_messages"
 reason = "shared pure schema decodes Cargo's build messages"
 
 [[exception]]
+path = "src/sm_tools/faults/core/selectable_faults.py"
+rule = "PUR001:sm_tools.repository.rust"
+reason = "the fault core imports only the immutable Rust syntax records for in-memory source"
+
+[[exception]]
 path = "src/sm_tools/ci/shell/rust_comments.py"
 rule = "print"
 reason = "the Rust comment check shell writes locations and its verdict to stdout"
