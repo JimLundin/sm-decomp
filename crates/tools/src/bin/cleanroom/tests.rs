@@ -1,8 +1,7 @@
 use std::path::Path;
 
 use super::{
-    DEFAULT_ALLOW, DEFAULT_LEXICON, directory_entries, files, options, run_lexicon, run_scan, scan,
-    source_text,
+    DEFAULT_ALLOW, DEFAULT_LEXICON, directory_entries, files, options, run_scan, scan, source_text,
 };
 use crate::lexicon::Lexicon;
 use crate::scan::{Allow, Class};
@@ -206,14 +205,6 @@ fn options_require_operands() {
     ] {
         let args: Vec<String> = args.into_iter().map(str::to_owned).collect();
         assert!(options(&args, &["--lexicon", "--allow"]).is_err());
-    }
-    for args in [
-        vec!["logs"],
-        vec!["logs", "--", "words"],
-        vec!["--", "words", "routes", "more"],
-    ] {
-        let args: Vec<String> = args.into_iter().map(str::to_owned).collect();
-        assert!(run_lexicon(&args).is_err());
     }
 }
 

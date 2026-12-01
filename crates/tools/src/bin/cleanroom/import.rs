@@ -1,5 +1,6 @@
 use std::fmt::Write as _;
 use std::fs;
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
@@ -7,8 +8,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use crate::process::{Lane, git, host_git, inode, output, repo};
 use crate::run::{self, Sandbox};
-use crate::scan::Class;
-use crate::{export, mirror, refusal, rules, scan, vocabulary};
+use crate::{export, refusal, rules, scan, vocabulary};
 
 const CAPABILITY: &[&str] = &[
     "-A",
@@ -596,28 +596,37 @@ impl Import {
                 .to_string(),
         )
         .unwrap_or_default();
-        let (lex, _) = vocabulary(&self.repo)?;
-        let entry_points = |rev: &str| -> Result<Vec<(String, String)>, String> {
-            let mut failed = false;
-            let (found, _) = mirror::check(
-                &lex,
-                &spec_path,
-                &spec,
-                &decode,
-                &self.model_sources(rev)?,
-                &mut failed,
-            );
-            Ok(found
-                .into_iter()
-                .filter(|f| f.class == Class::EntryPoint)
-                .map(|f| (f.path, f.detail))
-                .collect())
-        };
-        let start = entry_points(&self.root)?;
-        let new: Vec<_> = entry_points("main")?
-            .into_iter()
-            .filter(|f| !start.contains(f))
-            .collect();
+        let request = serde_json::json!({
+            "spec_path": spec_path,
+            "spec": spec,
+            "decode": decode,
+            "before": self.model_sources(&self.root)?,
+            "after": self.model_sources("main")?,
+        });
+        let python = run::tools_python(&self.repo)?;
+        let mut child = Command::new(python)
+            .args(["-I", "-m", "sm_tools.cleanroom.shell.import_mirror"])
+            .current_dir(&self.repo)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .map_err(|e| e.to_string())?;
+        child
+            .stdin
+            .take()
+            .ok_or("the mirror scan gave no stdin")?
+            .write_all(request.to_string().as_bytes())
+            .map_err(|e| e.to_string())?;
+        let result = child.wait_with_output().map_err(|e| e.to_string())?;
+        if !result.status.success() {
+            return Err(format!(
+                "the mirror scan failed: {}",
+                String::from_utf8_lossy(&result.stderr)
+            ));
+        }
+        let new: Vec<(String, String)> =
+            serde_json::from_slice(&result.stdout).map_err(|e| e.to_string())?;
         for (path, detail) in &new {
             let _ = writeln!(out, "mirror: {path}: {detail}");
         }

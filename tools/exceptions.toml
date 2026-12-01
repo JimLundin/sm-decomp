@@ -432,3 +432,23 @@ reason = "the oracle dispatcher reads argv, standard input and the environment a
 path = "src/sm_tools/shell/oracle.py"
 rule = "print"
 reason = "the oracle dispatcher prints its help and usage"
+
+[[exception]]
+path = "src/sm_tools/cleanroom/shell/cleanroom.py"
+rule = "banned-api"
+reason = "the cleanroom command reads argv and stdin and writes diagnostics to stderr"
+
+[[exception]]
+path = "src/sm_tools/cleanroom/shell/cleanroom.py"
+rule = "print"
+reason = "the command writes its report or usage"
+
+[[exception]]
+path = "src/sm_tools/cleanroom/shell/import_mirror.py"
+rule = "banned-api"
+reason = "the host import sends the mirror request through stdin and reads stdout and stderr"
+
+[[exception]]
+path = "src/sm_tools/cleanroom/shell/import_mirror.py"
+rule = "print"
+reason = "the bridge writes diagnostics to stderr"

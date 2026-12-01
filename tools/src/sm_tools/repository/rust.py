@@ -21,6 +21,7 @@ class RustFunction:
     name: str
     const: Span | None
     opening_comment_line: int | None
+    visible_line: int | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,6 +52,8 @@ def opening_comment_line(node: Node, body: Node | None) -> int | None:
 def function(source: bytes, node: Node) -> RustFunction:
     name = node.child_by_field_name("name")
     body = node.child_by_field_name("body")
+    keyword = child(node, "fn")
+    public = child(node, "visibility_modifier") is not None
     return RustFunction(
         Span(node.start_byte, node.end_byte),
         span(body),
@@ -59,6 +62,7 @@ def function(source: bytes, node: Node) -> RustFunction:
         else source[name.start_byte : name.end_byte].decode(),
         span(child(child(node, "function_modifiers"), "const")),
         opening_comment_line(node, body),
+        keyword.start_point.row + 1 if public and keyword is not None else None,
     )
 
 
@@ -87,3 +91,48 @@ def visible_opening_comment_lines(syntax: RustSyntax) -> Iterator[int]:
         if line is not None and function.span.start >= enclosing_function_end:
             enclosing_function_end = function.span.end
             yield line
+
+
+def rust_tokens(src: str) -> list[str]:
+    source = src.encode()
+    pending = [Parser(RUST).parse(source).root_node]
+    tokens: list[str] = []
+    while pending:
+        node = pending.pop()
+        if node.type in {"line_comment", "block_comment", "char_literal"}:
+            continue
+        if node.type in {"string_literal", "raw_string_literal"}:
+            tokens.append('""')
+        elif node.child_count:
+            pending.extend(reversed(node.children))
+        else:
+            text = source[node.start_byte : node.end_byte].decode()
+            if text:
+                tokens.extend(
+                    text
+                    if text in {"::", "..", "..=", "=>", "&&", "||", "<<", ">>"}
+                    else (text,)
+                )
+    return tokens
+
+
+def mirror_functions(
+    source: bytes, line_offset: int = 0
+) -> Iterator[tuple[int, str, str]]:
+    root = Parser(RUST).parse(source).root_node
+    pending = [root]
+    while pending:
+        node = pending.pop()
+        if node.type == "function_item":
+            item = function(source, node)
+            if item.visible_line is not None and item.body is not None:
+                body = source[item.body.start : item.body.end].decode()
+                yield item.visible_line + line_offset, item.name, body
+        if node.type == "token_tree":
+            fragment = source[node.start_byte : node.end_byte]
+            if b"fn" in fragment and len(fragment) < len(source):
+                yield from mirror_functions(
+                    fragment, line_offset + node.start_point.row
+                )
+        else:
+            pending.extend(reversed(node.children))
