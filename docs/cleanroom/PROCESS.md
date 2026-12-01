@@ -17,7 +17,8 @@ who sees what. The rules it relies on live elsewhere, and are linked where they 
 [MODEL §1 decisions 32 and 33](../architecture/MODEL.md#1-the-goal-and-what-is-exact) are the
 source of truth for indexed production replay and removal policy. The one-time replacement
 of previous acceptance definitions is recorded in `scenarios/replay/transition.toml`, with
-exact prior claims in `scenarios/replay/prior-claims.toml`.
+exact prior claims in `scenarios/replay/prior-claims.toml`. Both ledgers are pruned once the
+witness-shaped frame cases retire.
 
 A replacement of production or acceptance requires a bounded work plan and independent review of:
 
@@ -515,12 +516,9 @@ three parts:
 3. **Review.** New scope stops in the last part of the session. The root completes the work already
    in flight under the rule below and writes the session's review on the plan's issue: what landed,
    the figures before and after, what the gates found, and what the next session should take up.
-   Report the behaviour share of the session's commit lines (MODEL §1 decision 36). Count the lines
-   added and removed under `crates/clean/` and the played loop
-   (`crates/game/src/production/played*`), against all other lines under `crates/` and `tools/`,
-   from `git diff --numstat` over the session's range. Report the engine's change with `uv
-   run --locked --project tools volume <rev>` against the last session review's revision: the
-   engine's change, and `crates/game` and the clean crates before and after (decision 38).
+   Report the engine's change with `uv run --locked --project tools volume <rev>` against the
+   last session review's revision: the engine's change, and `crates/game` and the clean crates
+   before and after (decision 38).
    Update each selected work issue with its actual outcome, evidence and remaining dependency; the
    session review links those issues.
 

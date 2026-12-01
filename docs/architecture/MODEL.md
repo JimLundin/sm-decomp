@@ -237,15 +237,7 @@ Jim's decisions, 2026-11-12, on the review of the project's direction:
     callbacks belong to T1 and are not required until the headline milestone. A port reply
     that changes gameplay is compared on the frame it is read. A lag cut inside a rung is an
     explicit borrowed input until T1.
-36. **Behaviour work leads** (Jim, 2026-11-23). No new decision here and no new process
-    tooling until the frames the engine plays alone from a rung's seed grow over successive
-    sessions; work that an existing decision or work item already requires is not new. Work on
-    a round's cycle time is the exception: a backlog lane always runs beside the rounds
-    (Jim, 2026-11-24; [PROCESS](../cleanroom/PROCESS.md#what-can-run-at-once)), and so is
-    the standing backlog lane's work on workflow cleanup and landing time (Jim, 2026-11-25). Each
-    session review reports the behaviour share of its commit lines
-    ([PROCESS](../cleanroom/PROCESS.md#sessions)). The transition and prior-claim
-    ledgers are pruned once the witness-shaped frame cases retire.
+36. *Retired* (Jim, 2026-12-01).
 37. **Audio is verified at its boundary with gameplay** (Jim, 2026-11-23). The rungs and the
     milestone compare gameplay State and the boundary between gameplay and audio: the sound
     requests each frame makes, and the audio replies the game reads back (a full queue, music
