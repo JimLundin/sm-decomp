@@ -4,7 +4,7 @@ lazy from collections.abc import Sequence
 
 from ordered import FrozenList
 
-USAGE = """usage: record-caches ROWS BUNDLE ROM CACHE [JOBS]
+USAGE = """usage: oracle record-caches ROWS BUNDLE ROM CACHE [JOBS]
 
 Records the lockstep record cache (docs/ORACLE.md section 6) of the rows in ROWS, one row id a
 line, `#` starting a comment, `-` for standard input. BUNDLE is the decrypted relock bundle's

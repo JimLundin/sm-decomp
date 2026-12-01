@@ -262,7 +262,3 @@ def batch(
     if not rows:
         return 0
     return record_rows(arguments, rows, environment)
-
-
-def main() -> int:
-    return batch(sys.argv[1:], sys.stdin, AMBIENT)

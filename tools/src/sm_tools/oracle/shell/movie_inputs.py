@@ -45,8 +45,10 @@ def load(path: Path, rom: Path) -> FrozenList[int]:
     return frames
 
 
-def main(argv: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=DESCRIPTION)
+def run(argv: Sequence[str]) -> int:
+    parser = argparse.ArgumentParser(
+        prog="oracle movie-inputs", description=DESCRIPTION
+    )
     _ = parser.add_argument("movie", type=Path)
     _ = parser.add_argument("output", type=Path)
     _ = parser.add_argument("--rom", type=Path, required=True)

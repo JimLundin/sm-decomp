@@ -1,6 +1,5 @@
 import functools
 import gzip
-import os
 import shutil
 import subprocess
 import sys
@@ -10,7 +9,6 @@ import zipfile
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass
 from pathlib import Path
-from typing import NotRequired, TypedDict
 lazy from collections.abc import Callable, Mapping, Sequence
 
 from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
@@ -69,6 +67,7 @@ from sm_tools.oracle.core.relock import (
     window_order,
     window_tables,
 )
+from sm_tools.repository.data import MovieSeeds
 from sm_tools.shell import repository_data
 
 ROOT = Path(__file__).resolve().parents[5]
@@ -91,21 +90,6 @@ def held_seeds(directory: Path) -> FrozenOrderedSet[Seed]:
         and state.stem == seed_name(int(state.stem))
         and state.is_file()
     )
-
-
-class CaptureSeedRow(TypedDict):
-    room_index: int
-    nmi: NotRequired[int]
-
-
-class RoomSeedRow(TypedDict):
-    room: str
-    movie_frame: int
-    capture: Mapping[str, CaptureSeedRow]
-
-
-class MovieSeeds(TypedDict):
-    seed: Sequence[RoomSeedRow]
 
 
 def table_seeds(
@@ -526,9 +510,9 @@ def dispatch(arguments: Sequence[str], environment: Mapping[str, str]) -> int:
             return 2
 
 
-def main() -> int:
+def run(arguments: Sequence[str], environment: Mapping[str, str]) -> int:
     try:
-        return dispatch(FrozenList(sys.argv[1:]), os.environ)
+        return dispatch(arguments, environment)
     except (RefusedError, ValueError) as error:
         print(f"relock: {error}", file=sys.stderr)
         return 2

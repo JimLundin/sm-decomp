@@ -191,7 +191,7 @@ reason = "the movie import's shell prints how many controller frames it wrote"
 [[exception]]
 path = "src/sm_tools/oracle/shell/record_caches.py"
 rule = "banned-api"
-reason = "the cache recorder's shell reads argv, standard input, the clock and the ORACLE, SM_ and WATCH_PCS variables, finds the cache reader on PATH and runs cargo, the reader and the oracle"
+reason = "the cache recorder's shell reads the clock and the ORACLE, SM_ and WATCH_PCS variables, finds the cache reader on PATH and runs cargo, the reader and the oracle"
 
 [[exception]]
 path = "src/sm_tools/oracle/shell/record_caches.py"
@@ -211,7 +211,7 @@ reason = "runs cargo, the cache reader and the oracle with argument lists the co
 [[exception]]
 path = "src/sm_tools/oracle/shell/relock.py"
 rule = "banned-api"
-reason = "the re-lock's shell reads argv, the clock and its environment, staggers the oracle jobs, runs the oracle and openssl and copies the bundle tree"
+reason = "the relock shell reads the clock and its environment, staggers the oracle jobs, runs the oracle and openssl and copies the bundle tree"
 
 [[exception]]
 path = "src/sm_tools/oracle/shell/relock.py"
@@ -358,13 +358,14 @@ reason = "the shared parser derives Markdown tokens and source positions entirel
 path = "src/sm_tools/repository/data.py"
 rule = "unused"
 names = [
+    "CaptureSeedRow.room_index",
     "ReplayBaseline.format",
     "ReplayIndex.engine_api",
     "ReplayIndex.format",
     "ReplayIndex.observation_schema",
     "ReplayLock.format",
 ]
-reason = "msgspec reads these TypedDict fields by name to enforce replay manifest schemas"
+reason = "msgspec reads these TypedDict fields by name to enforce repository data schemas"
 
 [[exception]]
 path = "src/sm_tools/shell/engine_runner.py"
@@ -400,13 +401,6 @@ names = ["FaultDocument.fault", "FaultDocument.runtime_callers", "ReplayReceipt.
 reason = "msgspec reads these schema fields to check the fault manifest and replay receipt"
 
 [[exception]]
-path = "src/sm_tools/oracle/shell/relock.py"
-rule = "unused"
-names = ["CaptureSeedRow.room_index"]
-reason = "msgspec reads the capture's room index through this schema field"
-
-
-[[exception]]
 path = "src/sm_tools/shell/run.py"
 rule = "banned-api"
 reason = "the command dispatcher reads argv and writes its usage to stderr"
@@ -415,3 +409,13 @@ reason = "the command dispatcher reads argv and writes its usage to stderr"
 path = "src/sm_tools/shell/run.py"
 rule = "print"
 reason = "the run command prints its usage"
+
+[[exception]]
+path = "src/sm_tools/shell/oracle.py"
+rule = "banned-api"
+reason = "the oracle dispatcher reads argv, standard input and the environment and writes usage to stderr"
+
+[[exception]]
+path = "src/sm_tools/shell/oracle.py"
+rule = "print"
+reason = "the oracle dispatcher prints its help and usage"

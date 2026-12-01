@@ -7,9 +7,9 @@ lazy from ordered import OrderedSet
 
 from sm_tools.oracle.core.scenario_seeds import SCENARIOS, planned_words
 
-USAGE = """usage: relock plan NATIVE LADDERS
-       relock cut PLAN OUT LOGS [cut|realign|derive|check|all] [MOVIE-RUNG...]
-       relock ppu-recut OLD PLAN WORK [ROW...]
+USAGE = """usage: oracle relock plan NATIVE LADDERS
+       oracle relock cut PLAN OUT LOGS [cut|realign|derive|check|all] [MOVIE-RUNG...]
+       oracle relock ppu-recut OLD PLAN WORK [ROW...]
 
 The lsnes re-lock's seeds (docs/ORACLE.md section 5).
 
