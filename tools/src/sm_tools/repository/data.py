@@ -21,44 +21,52 @@ class BaselineCase(TypedDict):
 
 
 class ReplayBaseline(TypedDict):
+    format: Annotated[int, Meta(ge=0, le=(1 << 16) - 1)]
     case: Sequence[BaselineCase]
 
 
 class IndexCase(TypedDict):
-    id: str
-    responsibilities: Sequence[
-        Literal[
-            "blackout",
-            "intro",
-            "intro-rooms",
-            "flashback",
-            "playback",
-            "save-files",
-            "discovery",
-            "landing-site",
-            "movement",
-            "audio",
-            "camera",
-            "ceres",
-            "weapons",
-            "contact",
-            "shaft-picture",
-            "hud",
-            "appearance",
-            "progress",
-            "blocks",
-            "doors",
-            "audio-sender",
-            "health",
-            "colour-effects",
-            "explosion",
-            "departure",
-        ]
+    id: Annotated[str, Meta(min_length=1)]
+    inputs: str
+    responsibilities: Annotated[
+        Sequence[
+            Literal[
+                "blackout",
+                "intro",
+                "intro-rooms",
+                "flashback",
+                "playback",
+                "save-files",
+                "discovery",
+                "landing-site",
+                "movement",
+                "audio",
+                "camera",
+                "ceres",
+                "weapons",
+                "contact",
+                "shaft-picture",
+                "hud",
+                "appearance",
+                "progress",
+                "blocks",
+                "doors",
+                "audio-sender",
+                "health",
+                "colour-effects",
+                "explosion",
+                "departure",
+            ]
+        ],
+        Meta(min_length=1),
     ]
     rules: Sequence[str]
 
 
 class ReplayIndex(TypedDict):
+    format: Literal[2]
+    engine_api: Literal["production-v1"]
+    observation_schema: Literal["semantic-v1"]
     case: Annotated[Sequence[IndexCase], Meta(min_length=1)]
 
 
@@ -76,4 +84,5 @@ class LockRow(TypedDict):
 
 
 class ReplayLock(TypedDict):
+    format: Literal[2]
     row: NotRequired[Sequence[LockRow]]

@@ -3,7 +3,7 @@ lazy from collections.abc import Iterable, Sequence
 lazy from pathlib import Path
 
 from msgspec import ValidationError, convert
-from ordered import FrozenList, FrozenOrderedDict
+from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.repository.data import (
     Domains,
@@ -45,6 +45,14 @@ def baseline(path: Path) -> Sequence[BaselineCase]:
 def index(path: Path) -> Sequence[IndexCase]:
     cases = read(path, ReplayIndex)["case"]
     unique_ids(path, (case["id"] for case in cases))
+    for case in cases:
+        owners = case["responsibilities"]
+        if len(FrozenOrderedSet(owners)) != len(owners):
+            message = f"{path}: duplicate responsibility for {case['id']}"
+            raise RepositoryDataError(message)
+        if not case["rules"] and case["inputs"] != "unavailable":
+            message = f"{path}: missing rules for {case['id']}"
+            raise RepositoryDataError(message)
     return cases
 
 
