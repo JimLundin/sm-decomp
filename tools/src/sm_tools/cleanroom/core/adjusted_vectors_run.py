@@ -1,11 +1,6 @@
-import functools
-import json
 import re
-import tomllib
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import date, datetime, time
-from typing import cast
 
 from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
@@ -67,7 +62,6 @@ CLEAN_CRATES = "crates/clean"
 LIBTEST_FAILED = 101
 DEDICATED_TARGET = FrozenList(("--test", "vectors"))
 LIBRARY_TARGET = FrozenList(("--lib",))
-SELECTION = re.compile(r"[A-Za-z_][A-Za-z_0-9]*(?:::[A-Za-z_][A-Za-z_0-9]*)*")
 SUMMARY = re.compile(
     r"^test result: (ok|FAILED)\. (\d+) passed; (\d+) failed; (\d+) ignored; (\d+) measured; (\d+) filtered out; finished in .+$",
     re.MULTILINE,
@@ -76,23 +70,7 @@ RUNNING = re.compile(r"^running (\d+) tests?$", re.MULTILINE)
 TEST_LINE = re.compile(
     r"^test (\S+) \.\.\. (ok|FAILED|ignored).*$", re.MULTILINE
 )
-RULES_TABLE = "[vector.rules]"
-VECTOR_TABLE = "[[vector]]"
-INLINE_RULES = re.compile(r"rules\s*=")
-VECTOR_ID = re.compile(r'^(id\s*=\s*)"[^"]*"')
 
-type TomlValue = (
-    str
-    | bool
-    | int
-    | float
-    | datetime
-    | date
-    | time
-    | TomlTable
-    | list[TomlValue]
-)
-type TomlTable = dict[str, TomlValue]
 type Owners = Mapping[str, FrozenOrderedSet[str]]
 
 
@@ -130,7 +108,8 @@ type Verdicts = FrozenOrderedDict[str, Verdict]
 
 @dataclass(frozen=True, slots=True)
 class RunProbe:
-    text: str
+    candidate: Candidate | None
+    remove_rules: FrozenOrderedSet[str] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -140,6 +119,7 @@ class Domain:
     text: str
     owners: Owners
     selected: str | None
+    candidates: FrozenList[Candidate]
 
     @property
     def crate(self) -> str:
@@ -153,9 +133,9 @@ class Report:
 
 
 class UnansweredProbeError(Exception):
-    def __init__(self, text: str) -> None:
-        super().__init__(text)
-        self.text: str = text
+    def __init__(self, request: RunProbe) -> None:
+        super().__init__()
+        self.request: RunProbe = request
 
 
 def crate_of(domain: str) -> str:
@@ -174,198 +154,10 @@ def parameter_entries(spec: str) -> FrozenList[str]:
     return FrozenList(found)
 
 
-@functools.lru_cache(maxsize=2)
-def parsed(text: str, what: str) -> TomlTable:
-    try:
-        return cast("TomlTable", tomllib.loads(text))
-    except tomllib.TOMLDecodeError as error:
-        message = f"{what} is not TOML: {error}"
-        raise CannotProbeError(message) from None
-
-
-def vectors(text: str) -> FrozenList[TomlTable]:
-    rows = parsed(text, "the vector file").get("vector", [])
-    if not isinstance(rows, list) or not all(
-        isinstance(row, dict) for row in rows
-    ):
-        message = "`vector` is not an array of tables"
-        raise CannotProbeError(message)
-    return FrozenList(row for row in rows if isinstance(row, dict))
-
-
-def strings(value: TomlValue) -> FrozenOrderedSet[str]:
-    items = value if isinstance(value, list) else []
-    return FrozenOrderedSet(item for item in items if isinstance(item, str))
-
-
-def rule_names(row: TomlTable) -> FrozenOrderedSet[str]:
-    rules = row["rules"]
-    if not isinstance(rules, dict):
-        message = f"{row.get('id', '')}: rules is not a table"
-        raise CannotProbeError(message)
-    return FrozenOrderedSet(rules)
-
-
-def candidates(text: str) -> FrozenList[Candidate]:
-    return FrozenList(
-        Candidate(
-            index,
-            str(row.get("id", "")),
-            strings(row.get("entries", [])),
-            rule_names(row),
-        )
-        for index, row in enumerate(vectors(text))
-        if row.get("rules")
-    )
-
-
-def block_bounds(text: str, index: int) -> tuple[int, int]:
-    lines = text.splitlines()
-    starts = [
-        n for n, line in enumerate(lines) if line.startswith(VECTOR_TABLE)
-    ]
-    start = starts[index]
-    end = next(
-        (n for n in range(start + 1, len(lines)) if lines[n].startswith("[[")),
-        len(lines),
-    )
-    return start, end
-
-
-def in_rules_table(table: str) -> bool:
-    return table == RULES_TABLE or table.startswith((
-        "[vector.rules.",
-        "[[vector.rules.",
-    ))
-
-
-def without_rules(lines: Sequence[str]) -> FrozenList[str]:
-    kept: list[str] = []
-    table = ""
-    for line in lines:
-        if line.startswith("["):
-            table = line.strip()
-        inline_rules = table == VECTOR_TABLE and INLINE_RULES.match(line)
-        if in_rules_table(table) or inline_rules:
-            continue
-        kept.append(line)
-    return FrozenList(kept)
-
-
-def inline_toml(value: TomlValue) -> str:
-    if isinstance(value, dict):
-        members = ", ".join(
-            json.dumps(key) + " = " + inline_toml(item)
-            for key, item in value.items()
-        )
-        return "{ " + members + " }"
-    if isinstance(value, list):
-        return "[" + ", ".join(inline_toml(item) for item in value) + "]"
-    if isinstance(value, str):
-        return json.dumps(value, ensure_ascii=False)
-    if isinstance(value, bool):
-        return "true" if value else "false"
-    if isinstance(value, int | float):
-        return repr(value)
-    message = "unsupported rule value"
-    raise CannotProbeError(message)
-
-
-def renamed(lines: Sequence[str], probe_id: str) -> FrozenList[str]:
-    out: list[str] = []
-    table = ""
-    for line in lines:
-        if line.startswith("["):
-            table = line.strip()
-        out.append(
-            VECTOR_ID.sub(lambda m: f'{m.group(1)}"{probe_id}"', line)
-            if table == VECTOR_TABLE
-            else line
-        )
-    return FrozenList(out)
-
-
-def rules_of(row: TomlTable) -> TomlTable:
-    rules = row.get("rules", {})
-    return dict(rules) if isinstance(rules, dict) else {}
-
-
-def remaining_rules(
-    candidate: Candidate, row: TomlTable, removed: FrozenOrderedSet[str] | None
-) -> TomlTable:
-    rules = rules_of(row)
-    for rule in removed if removed is not None else FrozenList(rules):
-        if rule not in rules:
-            message = f"{candidate.id}: unknown override {rule}"
-            raise CannotProbeError(message)
-        del rules[rule]
-    return rules
-
-
-@functools.lru_cache(maxsize=256)
-def probe(
-    text: str,
-    candidate: Candidate,
-    *,
-    keep_rules: bool,
-    remove_rules: FrozenOrderedSet[str] | None = None,
-) -> str:
-    original = parsed(text, "the vector file")
-    rows = vectors(text)
-    probe_id = candidate.id + PROBE_SUFFIX
-    ids = FrozenList(row.get("id") for row in rows)
-    if len(FrozenOrderedSet(ids)) != len(ids) or probe_id in ids:
-        message = f"{candidate.id}: vector ids must stay unique"
-        raise CannotProbeError(message)
-    row = rows[candidate.index]
-    if row.get("id") != candidate.id:
-        message = f"{candidate.id}: candidate doesn't identify its vector"
-        raise CannotProbeError(message)
-    start, end = block_bounds(text, candidate.index)
-    every_line = text.splitlines()
-    lines = FrozenList(every_line[start:end])
-    rules = rules_of(row)
-    if not keep_rules:
-        rules = remaining_rules(candidate, row, remove_rules)
-        stripped = without_rules(lines)
-        lines = (
-            FrozenList((
-                stripped[0],
-                f"rules = {inline_toml(rules)}",
-                *stripped[1:],
-            ))
-            if rules
-            else stripped
-        )
-    probed = (
-        "\n".join((
-            *every_line[:start],
-            *renamed(lines, probe_id),
-            *every_line[end:],
-        ))
-        + "\n"
-    )
-    expected = {**row, "id": probe_id}
-    if not keep_rules:
-        if rules:
-            expected["rules"] = rules
-        else:
-            del expected["rules"]
-    expected_rows: list[TomlValue] = [*rows]
-    expected_rows[candidate.index] = expected
-    if cast("TomlTable", tomllib.loads(probed)) != {
-        **original,
-        "vector": expected_rows,
-    }:
-        message = (
-            f"{candidate.id}: replacement changes the case or unrelated content"
-        )
-        raise CannotProbeError(message)
-    return probed
-
-
-def check_owners(text: str, entries: Sequence[str], owners: Owners) -> None:
-    for candidate in candidates(text):
+def check_owners(
+    candidates: Sequence[Candidate], entries: Sequence[str], owners: Owners
+) -> None:
+    for candidate in candidates:
         for rule in candidate.rules:
             owner = owners.get(rule)
             if not owner or not owner <= FrozenOrderedSet(entries):
@@ -387,21 +179,21 @@ def owned(
 class Proof:
     def __init__(
         self,
-        text: str,
+        candidates: Sequence[Candidate],
         entries: Sequence[str],
         owners: Owners,
         answers: Sequence[bool],
     ) -> None:
-        self.text: str = text
+        self.candidates: Sequence[Candidate] = candidates
         self.entries: FrozenList[str] = FrozenList(entries)
         self.owners: Owners = owners
         self.answers: FrozenList[bool] = FrozenList(answers)
         self.asked: int = 0
         self.depending: dict[tuple[str, str], bool] = {}
 
-    def run(self, probed: str) -> bool:
+    def run(self, request: RunProbe) -> bool:
         if self.asked == len(self.answers):
-            raise UnansweredProbeError(probed)
+            raise UnansweredProbeError(request)
         self.asked += 1
         return self.answers[self.asked - 1]
 
@@ -411,13 +203,8 @@ class Proof:
         if not removed:
             return False
         if key not in self.depending:
-            reference = probe(
-                self.text, candidate, keep_rules=False, remove_rules=removed
-            )
-            fails_at_reference = not self.run(reference)
-            if fails_at_reference and not self.run(
-                probe(self.text, candidate, keep_rules=True)
-            ):
+            fails_at_reference = not self.run(RunProbe(candidate, removed))
+            if fails_at_reference and not self.run(RunProbe(candidate)):
                 message = f"{candidate.id}: the test refuses a copy of it"
                 raise CannotProbeError(message)
             self.depending[key] = fails_at_reference
@@ -449,23 +236,26 @@ class Proof:
         )
 
     def verdicts(self) -> Verdicts:
-        if not self.run(self.text):
+        if not self.run(RunProbe(None)):
             message = "the probed test fails on the committed vectors"
             raise CannotProbeError(message)
-        adjusting = candidates(self.text)
-        check_owners(self.text, self.entries, self.owners)
+        check_owners(self.candidates, self.entries, self.owners)
         return FrozenOrderedDict(
-            (entry, self.verdict(entry, adjusting)) for entry in self.entries
+            (entry, self.verdict(entry, self.candidates))
+            for entry in self.entries
         )
 
 
 def step(
-    text: str, entries: Sequence[str], owners: Owners, answers: Sequence[bool]
+    candidates: Sequence[Candidate],
+    entries: Sequence[str],
+    owners: Owners,
+    answers: Sequence[bool],
 ) -> RunProbe | Verdicts:
     try:
-        return Proof(text, entries, owners, answers).verdicts()
+        return Proof(candidates, entries, owners, answers).verdicts()
     except UnansweredProbeError as pending:
-        return RunProbe(pending.text)
+        return pending.request
 
 
 def completed_test(
@@ -551,74 +341,6 @@ def without_vector_file(
     )
 
 
-def rule_owners(text: str | None, domain: str, *, required: bool) -> Owners:
-    if text is None:
-        if not required:
-            return FrozenOrderedDict()
-        message = f"{domain}: missing reviewed rule ownership"
-        raise CannotProbeError(message)
-    raw = parsed(text, f"{domain}: {domain}.toml").get("owners")
-    if not isinstance(raw, dict) or not all(
-        isinstance(names, list) and all(isinstance(name, str) for name in names)
-        for names in raw.values()
-    ):
-        message = (
-            f"{domain}: owners must map rules to arrays of Parameter entries"
-        )
-        raise CannotProbeError(message)
-    return FrozenOrderedDict(
-        (rule, strings(names)) for rule, names in raw.items()
-    )
-
-
-def selections(metadata: bytes | None) -> Mapping[str, str]:
-    try:
-        document: TomlTable = (
-            cast("TomlTable", tomllib.loads(metadata.decode()))
-            if metadata is not None
-            else {}
-        )
-        tests = document.get("tests", {})
-    except ValueError:
-        message = "invalid direct-vector test selection metadata"
-        raise CannotProbeError(message) from None
-    if not isinstance(tests, dict) or not all(
-        isinstance(value, str) and SELECTION.fullmatch(value)
-        for value in tests.values()
-    ):
-        message = "invalid direct-vector test selection metadata"
-        raise CannotProbeError(message)
-    return FrozenOrderedDict(
-        (domain, value)
-        for domain, value in tests.items()
-        if isinstance(value, str)
-    )
-
-
-def linked(text: str, domain: str) -> bool:
-    return any(
-        isinstance(rows, list)
-        and any(isinstance(row, dict) and "base" in row for row in rows)
-        for rows in parsed(text, f"{domain}: the vector file").values()
-    )
-
-
-def probe_test(metadata: bytes | None, domain: str, text: str) -> str | None:
-    selected = selections(metadata).get(domain)
-    if linked(text, domain) and selected is None:
-        message = f"{domain}: linked vectors need a reviewed direct-vector test"
-        raise CannotProbeError(message)
-    return selected
-
-
-def domain(
-    name: str, spec: str, text: str, owners: str | None, metadata: bytes | None
-) -> Domain:
-    selected = probe_test(metadata, name, text)
-    reviewed = rule_owners(owners, name, required=bool(candidates(text)))
-    return Domain(name, parameter_entries(spec), text, reviewed, selected)
-
-
 def report(domain_name: str, verdicts: Mapping[str, Verdict]) -> Report:
     lines: list[str] = []
     for entry, verdict in verdicts.items():
@@ -655,10 +377,10 @@ def owners_line(name: str) -> str:
     return f"adjusted: {name}: every adjusted vector's overrides have a reviewed owner"
 
 
-def missing(name: str, spec: str, text: str) -> Report:
+def missing(name: str, spec: str, candidates: Sequence[Candidate]) -> Report:
     entries = parameter_entries(spec)
     adjusted = FrozenOrderedSet(
-        entry for candidate in candidates(text) for entry in candidate.entries
+        entry for candidate in candidates for entry in candidate.entries
     )
     without = FrozenList(entry for entry in entries if entry not in adjusted)
     lines = FrozenList((

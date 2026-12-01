@@ -10,6 +10,7 @@ import zipfile
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass
 from pathlib import Path
+from typing import NotRequired, TypedDict
 lazy from collections.abc import Callable, Mapping, Sequence
 
 from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
@@ -41,6 +42,7 @@ from sm_tools.oracle.core.relock import (
     derive_done,
     derived,
     expected_counter,
+    indexed_seeds,
     lock_start,
     movie_command,
     not_decrypted,
@@ -60,7 +62,6 @@ from sm_tools.oracle.core.relock import (
     seed_name,
     seed_toml,
     state_verdict,
-    table_seeds,
     window_done,
     window_frames,
     window_listing,
@@ -92,13 +93,43 @@ def held_seeds(directory: Path) -> FrozenOrderedSet[Seed]:
     )
 
 
+class CaptureSeedRow(TypedDict):
+    room_index: int
+    nmi: NotRequired[int]
+
+
+class RoomSeedRow(TypedDict):
+    room: str
+    movie_frame: int
+    capture: Mapping[str, CaptureSeedRow]
+
+
+class MovieSeeds(TypedDict):
+    seed: Sequence[RoomSeedRow]
+
+
+def table_seeds(
+    path: Path,
+) -> FrozenOrderedDict[str, FrozenOrderedDict[int, TableSeed]]:
+    rows = repository_data.read(path, MovieSeeds)["seed"]
+    return indexed_seeds(
+        FrozenList(
+            (
+                capture,
+                entry["room_index"],
+                TableSeed(row["room"], row["movie_frame"], entry.get("nmi")),
+            )
+            for row in rows
+            for capture, entry in row["capture"].items()
+        )
+    )
+
+
 def room_tables() -> FrozenOrderedDict[str, FrozenOrderedDict[int, TableSeed]]:
     return FrozenOrderedDict(
         (capture, seeds)
         for path in sorted(MOVIE_TABLES.glob(f"{TABLE_PREFIX}*.toml"))
-        for capture, seeds in table_seeds(
-            path.read_text(encoding="utf-8")
-        ).items()
+        for capture, seeds in table_seeds(path).items()
     )
 
 

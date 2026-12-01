@@ -20,9 +20,6 @@ from sm_tools.faults.core.check_mutants import (
     ReplayCase,
     catalogue_rules,
     detected,
-    manifest,
-    receipt,
-    receipt_of,
     rule_coverage,
     source_path,
     validate_coverage,
@@ -36,6 +33,10 @@ from sm_tools.faults.shell.check_mutants import (
     capture,
     catalogue_specs,
     coverage_inputs,
+    fault_manifest,
+    receipt,
+    receipt_of,
+    replay_result,
     replay_selectable,
     scratch_files,
     sync_tree,
@@ -47,7 +48,7 @@ ROOT = Path(__file__).resolve().parents[3]
 
 
 def roster() -> FrozenList[Fault]:
-    return manifest((ROOT / MANIFEST).read_text(encoding="utf-8")).faults
+    return fault_manifest((ROOT / MANIFEST).read_text(encoding="utf-8")).faults
 
 
 def write(path: Path, text: str) -> None:
@@ -176,7 +177,7 @@ def test_full_manifest_uses_the_selectable_runner(
 ) -> None:
     use_current_cache(tmp_path, monkeypatch)
     raw = (ROOT / MANIFEST).read_bytes()
-    loaded = manifest(raw.decode())
+    loaded = fault_manifest(raw.decode())
     frozen = FrozenInputs(FrozenOrderedDict({ROOT / MANIFEST: raw}))
     calls: list[tuple[Path, FrozenInputs, Manifest]] = []
 
@@ -403,6 +404,10 @@ def test_synced_tree_rewrites_only_changed_files_and_drops_the_rest(
     assert (tree / patched).read_bytes() == b"fault 2\n"
 
 
+def replay(status: int, output: str, case: str = "audio/example") -> Replay:
+    return replay_result(status, output, case, 0.0)
+
+
 def exercise(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
@@ -412,15 +417,15 @@ def exercise(
     fault = Fault(
         "zero", "audio", "source.rs", "before", "after", "audio/example"
     )
-    healthy = Replay(0, outcome("pass"))
+    healthy = replay(0, outcome("pass"))
     replays: Iterator[Replay] = iter((healthy, result, restored or healthy))
 
-    def replay(
+    def next_result(
         _root: Path, _case: str, _executable: Path, _env: Mapping[str, str]
     ) -> Replay:
         return next(replays)
 
-    monkeypatch.setattr(check_mutants, "run_case", replay)
+    monkeypatch.setattr(check_mutants, "run_case", next_result)
     frozen = capture(tmp_path, scratch_files)
     return replay_selectable(
         Build(tmp_path, tmp_path / "replay", {}), (fault,), frozen, 1
@@ -450,12 +455,12 @@ def test_any_reported_difference_data_failure_or_crash_kills(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     for result in (
-        Replay(1, "replay: " + outcome("difference")),
-        Replay(1, outcome("data-failure")),
-        Replay(1, outcome("checkpoint-failure")),
-        Replay(101, outcome("pass")),
-        Replay(-11, ""),
-        Replay(-6, ""),
+        replay(1, "replay: " + outcome("difference")),
+        replay(1, outcome("data-failure")),
+        replay(1, outcome("checkpoint-failure")),
+        replay(101, outcome("pass")),
+        replay(-11, ""),
+        replay(-6, ""),
     ):
         assert exercise(monkeypatch, tmp_path, result), result
 
@@ -464,12 +469,12 @@ def test_a_pass_an_unsupported_case_or_another_case_cannot_kill(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     for result in (
-        Replay(0, outcome("pass")),
-        Replay(1, outcome("unsupported")),
-        Replay(1, ""),
-        Replay(1, outcome("difference", case="another/case")),
-        Replay(-9, ""),
-        Replay(-9, outcome("difference")),
+        replay(0, outcome("pass")),
+        replay(1, outcome("unsupported")),
+        replay(1, ""),
+        replay(1, outcome("difference", case="another/case")),
+        replay(-9, ""),
+        replay(-9, outcome("difference")),
     ):
         assert not exercise(monkeypatch, tmp_path, result), result
 
@@ -477,7 +482,7 @@ def test_a_pass_an_unsupported_case_or_another_case_cannot_kill(
 def test_restored_baseline_must_pass(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    difference = Replay(1, outcome("difference"))
+    difference = replay(1, outcome("difference"))
     assert not exercise(monkeypatch, tmp_path, difference, difference)
 
 
@@ -489,8 +494,8 @@ def test_restored_pass_must_keep_receipt_identity(
         ("restorations = 2", "restorations = 1"),
         ('observation_sha256 = "original"', 'observation_sha256 = "changed"'),
     ):
-        restored = Replay(0, outcome("pass").replace(before, after))
-        difference = Replay(1, outcome("difference"))
+        restored = replay(0, outcome("pass").replace(before, after))
+        difference = replay(1, outcome("difference"))
         assert not exercise(monkeypatch, tmp_path, difference, restored), after
 
 
@@ -657,11 +662,14 @@ def test_a_played_run_kills_on_any_difference_or_data_failure() -> None:
     ended = receipt(played_report("End"), case)
     assert ended is not None
     assert ended.passed
-    assert receipt(stopped, case) == receipt_of({
-        "id": case,
-        "report": stopped.strip(),
-        "outcome": {"status": "difference"},
-    })
+    assert receipt(stopped, case) == receipt_of(
+        {
+            "id": case,
+            "report": stopped.strip(),
+            "outcome": {"status": "difference"},
+        },
+        "difference",
+    )
     for output in (
         played_report("End", row="row-2"),
         played_report("End") * 2,
@@ -671,16 +679,20 @@ def test_a_played_run_kills_on_any_difference_or_data_failure() -> None:
     fault = Fault(
         "stale", "played", PLAYED_RUNNER, "controller.held", "stale.held", case
     )
+
+    def played(status: int, output: str) -> Replay:
+        return replay(status, output, case)
+
     for result, killed in (
-        (Replay(0, stopped), True),
+        (played(0, stopped), True),
         (
-            Replay(
+            played(
                 1, 'replay: played: DataFailure { cut: None, source: "pad" }'
             ),
             True,
         ),
         (
-            Replay(
+            played(
                 0,
                 played_report(
                     'At(DataFailure { cut: Some(5), source: "pad" })'
@@ -688,9 +700,9 @@ def test_a_played_run_kills_on_any_difference_or_data_failure() -> None:
             ),
             True,
         ),
-        (Replay(0, played_report("At(CheckpointFailure { cut: 5 })")), True),
+        (played(0, played_report("At(CheckpointFailure { cut: 5 })")), True),
         (
-            Replay(
+            played(
                 0,
                 played_report(
                     'At(Unsupported { cut: Some(5), dependency: "camera.x" })'
@@ -698,7 +710,7 @@ def test_a_played_run_kills_on_any_difference_or_data_failure() -> None:
             ),
             False,
         ),
-        (Replay(0, played_report("End")), False),
+        (played(0, played_report("End")), False),
     ):
         found = detected(fault, result, CRASHES).value is not None
         assert found == killed, result
@@ -714,6 +726,6 @@ def test_a_played_startup_result_other_than_a_data_failure_is_invalid() -> None:
         "played row-1 0 9",
     )
     startup = 'replay: played: Unsupported { cut: None, dependency: "pad" }'
-    found = detected(fault, Replay(1, startup), CRASHES)
+    found = detected(fault, replay(1, startup, fault.case), CRASHES)
     assert found.value is None
     assert found.lines[0].startswith("INVALID stale: "), found.lines

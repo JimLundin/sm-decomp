@@ -1,10 +1,8 @@
 import csv
 import io
-import json
 import shutil
 import tempfile
 from pathlib import Path
-from typing import cast
 lazy from collections.abc import Sequence
 
 from checks.core.cargo import (
@@ -14,9 +12,9 @@ from checks.core.cargo import (
     targets_of,
     workspace,
 )
+from msgspec.json import decode
 from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
-from sm_tools.core.decoded import table
 from sm_tools.lane.shell.worktree import standards
 from sm_tools.repository.files import pinned, tagged, wrong_scc
 from sm_tools.shell.process import run
@@ -100,23 +98,20 @@ def measured(
 def inventory(
     root: Path, scc: str, paths: Sequence[str], revision: str | None = None
 ) -> Repository:
-    metadata = table(
-        cast(
-            "object",
-            json.loads(
-                output(
-                    (
-                        "cargo",
-                        "metadata",
-                        "--locked",
-                        "--no-deps",
-                        "--format-version",
-                        "1",
-                    ),
-                    root,
-                )
+    metadata = decode(
+        output(
+            (
+                "cargo",
+                "metadata",
+                "--locked",
+                "--no-deps",
+                "--format-version",
+                "1",
             ),
-        )
+            root,
+        ),
+        type=dict[str, object],
+        strict=True,
     )
     packages = workspace(metadata)
     tests = FrozenList(

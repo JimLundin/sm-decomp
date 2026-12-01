@@ -2,15 +2,20 @@ import argparse
 import contextlib
 import fcntl
 import functools
+import json
 import os
+import re
 import signal
 import sys
 import time
+import tomllib
 from collections.abc import Callable, Generator, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
+from typing import Annotated, Literal, NotRequired, TypedDict, cast
 
+import msgspec
 from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.ci.shell.replay_data import check_cache
@@ -23,6 +28,7 @@ from sm_tools.faults.core.check_mutants import (
     INDEX,
     MANIFEST,
     OWNER_FOLDERS,
+    PLAYED,
     RUST_PANIC,
     SELECTABLE,
     Coverage,
@@ -76,6 +82,127 @@ SELECTOR_VARIABLES = ("GAMMA_ACTIVE", "GAMMA_REACH")
 REPLAY_SOURCES = ("SM_ROM", "SM_CACHE", "SM_AUDIO_NATIVE")
 
 type Listing = Callable[[Path], FrozenOrderedSet[Path]]
+
+
+class FaultRow(msgspec.Struct, forbid_unknown_fields=True):
+    name: Annotated[str, msgspec.Meta(min_length=1)]
+    responsibility: str
+    file: str
+    before: str
+    after: str
+    case: str
+    rule: str | None = None
+
+
+class FaultDocument(TypedDict):
+    fault: Annotated[Sequence[FaultRow], msgspec.Meta(min_length=1)]
+    runtime_callers: NotRequired[
+        Mapping[
+            str,
+            Annotated[
+                Sequence[Annotated[str, msgspec.Meta(min_length=1)]],
+                msgspec.Meta(min_length=1),
+            ],
+        ]
+    ]
+
+
+class ReplayOutcome(TypedDict):
+    status: str
+
+
+class ReplayCaseRow(TypedDict):
+    id: str
+    outcome: ReplayOutcome
+
+
+class ReplayReceipt(TypedDict):
+    format: Literal[1]
+    cases: Annotated[
+        Sequence[ReplayCaseRow], msgspec.Meta(min_length=1, max_length=1)
+    ]
+
+
+PLAYED_STATUS = re.compile(r"(?: stop=At\(|^replay: played: )(\w+) ")
+WORD_START = re.compile(r"(?<!^)(?=[A-Z])")
+
+
+def fault_manifest(source: str) -> Manifest:
+    try:
+        data = msgspec.convert(
+            tomllib.loads(source), type=FaultDocument, strict=True
+        )
+        roster = FrozenList(
+            Fault(
+                row.name,
+                row.responsibility,
+                row.file,
+                row.before,
+                row.after,
+                row.case,
+                row.rule,
+            )
+            for row in data["fault"]
+        )
+        callers = FrozenOrderedDict(
+            (path, FrozenList(names))
+            for path, names in data.get("runtime_callers", {}).items()
+        )
+        return manifest(roster, callers)
+    except ValueError as error:
+        message = f"{MANIFEST}: {error}"
+        raise ValueError(message) from error
+
+
+def receipt_of(observed: Mapping[str, object], status: str) -> Receipt:
+    return Receipt(
+        json.dumps(observed, sort_keys=True, separators=(",", ":")),
+        status,
+        observed.get("outcome") == {"status": "pass"},
+    )
+
+
+def played_receipt(output: str, case: str) -> Receipt | None:
+    _, row, start, _ = case.split()
+    lines = FrozenList(
+        line
+        for line in output.splitlines()
+        if line.startswith((
+            f"PLAYED_ALONE row={row} start={start} ",
+            "replay: played: ",
+        ))
+    )
+    if len(lines) != 1:
+        return None
+    [line] = lines
+    status = "other"
+    if " stop=End " in line:
+        status = "pass"
+    elif found := PLAYED_STATUS.search(line):
+        status = WORD_START.sub("-", found[1]).lower()
+    return receipt_of(
+        {"id": case, "report": line, "outcome": {"status": status}}, status
+    )
+
+
+def receipt(output: str, case: str) -> Receipt | None:
+    if case.startswith(PLAYED):
+        return played_receipt(output, case)
+    for prefix in ("format = 1", "replay: format = 1"):
+        start = output.find(prefix)
+        if start < 0:
+            continue
+        try:
+            parsed = tomllib.loads(output[start:].removeprefix("replay: "))
+            [observed] = msgspec.convert(
+                parsed, type=ReplayReceipt, strict=True
+            )["cases"]
+            [raw] = cast("Sequence[Mapping[str, object]]", parsed["cases"])
+        except ValueError:
+            continue
+        if observed["id"] == case:
+            return receipt_of(raw, observed["outcome"]["status"])
+    return None
 
 
 class Arguments(argparse.Namespace):
@@ -173,13 +300,21 @@ def build_executable(
     return reported_executable(root, report, requested)
 
 
+def replay_result(
+    status: int, output: str, case: str, seconds: float
+) -> Replay:
+    return Replay(status, receipt(output, case), seconds)
+
+
 def run_case(
     root: Path, case: str, executable: Path, environment: Mapping[str, str]
 ) -> Replay:
     command = replay_command(case, str(executable), environment)
     started = time.perf_counter()
     done = process.run(command, cwd=root, environment=environment)
-    return Replay(done.status, done.output(), time.perf_counter() - started)
+    return replay_result(
+        done.status, done.output(), case, time.perf_counter() - started
+    )
 
 
 def replay_dependencies(tree: Path, *, locked: bool) -> FrozenOrderedSet[str]:
@@ -454,7 +589,7 @@ def run(arguments: Sequence[str], root: Path) -> int:
     ):
         return status
     raw = (root / MANIFEST).read_bytes()
-    loaded = manifest(raw.decode())
+    loaded = fault_manifest(raw.decode())
     known = coverage_inputs(root)
     validate_coverage(known, loaded.faults)
     validate_anchors(loaded.faults, sources(root, loaded))

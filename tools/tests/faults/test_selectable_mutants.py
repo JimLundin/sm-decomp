@@ -10,8 +10,7 @@ from sm_tools.core.engine_runner import BuildError
 from sm_tools.faults.core.check_mutants import (
     Fault,
     Replay,
-    receipt,
-    receipt_of,
+    crash_receipt,
     require_unique_anchor,
     rule_coverage,
 )
@@ -24,6 +23,8 @@ from sm_tools.faults.shell import check_mutants
 from sm_tools.faults.shell.check_mutants import (
     Build,
     capture,
+    receipt,
+    replay_result,
     replay_selectable,
     scratch_files,
 )
@@ -32,6 +33,10 @@ from sm_tools.shell import process
 from tests.faults.outcomes import outcome
 
 CASE = "audio/example"
+
+
+def replayed(status: int, output: str, seconds: float = 0.0) -> Replay:
+    return replay_result(status, output, CASE, seconds)
 
 
 def change(source: bytes, ordinal: int, before: str, after: str) -> Replacement:
@@ -90,10 +95,7 @@ fn main() { println!("{}", outer(3)); }
 def test_refuses_edits_outside_a_body_and_overlapping_nested_functions() -> (
     None
 ):
-    source = (
-        b"const N: u8 = 7; fn run() -> u8 {"
-        b" const fn inner() -> u8 { 2 } inner() + 3 }"
-    )
+    source = b"const N: u8 = 7; fn run() -> u8 { const fn inner() -> u8 { 2 } inner() + 3 }"
     for variants, callers, refusal in (
         (
             (change(source, 1, "N: u8 = 7", "N: u8 = 9"),),
@@ -138,8 +140,8 @@ def launches_until_refused(
         if next(launches) == edit_at:
             _ = scenario.write_text("changed")
         if environment.get("GAMMA_ACTIVE"):
-            return Replay(1, outcome("difference"))
-        return Replay(0, outcome("pass"))
+            return replayed(1, outcome("difference"))
+        return replayed(0, outcome("pass"))
 
     monkeypatch.setattr(check_mutants, "run_case", replay)
     with pytest.raises(ValueError, match=f"^{phase}: worktree inputs changed"):
@@ -184,8 +186,8 @@ def test_shared_executable_restores_in_a_fresh_process_and_credits_each_rule(
         selected = environment.get("GAMMA_ACTIVE")
         requests.append((executable, selected))
         if selected:
-            return Replay(1, outcome("difference"), 0.1)
-        return Replay(0, outcome("pass"), 0.1)
+            return replayed(1, outcome("difference"), 0.1)
+        return replayed(0, outcome("pass"), 0.1)
 
     monkeypatch.setattr(check_mutants, "run_case", replay)
     executable = tmp_path / "immutable"
@@ -213,10 +215,10 @@ def test_parallel_faults_report_each_verdict_whole_in_manifest_order(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     results = {
-        "1": Replay(1, outcome("difference")),
-        "2": Replay(0, outcome("pass")),
-        "3": Replay(1, outcome("unsupported")),
-        "4": Replay(-11, ""),
+        "1": replayed(1, outcome("difference")),
+        "2": replayed(0, outcome("pass")),
+        "3": replayed(1, outcome("unsupported")),
+        "4": replayed(-11, ""),
     }
     faults = FrozenList(
         Fault(name, "audio", "source.rs", "old", "new", CASE)
@@ -236,8 +238,8 @@ def test_parallel_faults_report_each_verdict_whole_in_manifest_order(
             waited.append(last_fault_ran.result(timeout=30))
         if selected == "4":
             _ = last_fault_ran.set_result(True)
-        found = results[selected] if selected else Replay(0, outcome("pass"))
-        return Replay(found.status, found.output, float(selected or 0))
+        found = results[selected] if selected else replayed(0, outcome("pass"))
+        return Replay(found.status, found.receipt, float(selected or 0))
 
     monkeypatch.setattr(check_mutants, "run_case", replay)
     frozen = capture(tmp_path, scratch_files)
@@ -256,10 +258,7 @@ def test_parallel_faults_report_each_verdict_whole_in_manifest_order(
     assert passed is not None
     assert difference is not None
     digest = passed.digest
-    crash = receipt_of({
-        "id": CASE,
-        "outcome": {"status": "crash", "exit": -11},
-    }).digest
+    crash = crash_receipt(CASE, -11).digest
     assert lines == (
         started(None),
         f"BASELINE PASS {CASE}",

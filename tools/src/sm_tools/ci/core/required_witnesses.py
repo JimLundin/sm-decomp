@@ -1,9 +1,7 @@
 import re
 from dataclasses import dataclass
 
-from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-
-from sm_tools.core.decoded import is_list, texts, toml
+from ordered import FrozenList, FrozenOrderedSet
 
 DESCRIPTION = (
     "Run the required ignored witnesses or one exact verification library test."
@@ -51,29 +49,7 @@ class Completion:
     lines: FrozenList[str]
 
 
-def witness_groups(manifest: str) -> FrozenOrderedDict[str, FrozenList[str]]:
-    groups = toml(manifest)
-    if not groups or any(
-        not is_list(group) or not group for group in groups.values()
-    ):
-        message = "required witness groups must be nonempty arrays"
-        raise ValueError(message)
-    try:
-        names = FrozenOrderedDict((key, texts(groups, key)) for key in groups)
-    except TypeError as error:
-        message = "required witnesses must be exact libtest names"
-        raise ValueError(message) from error
-    if any(
-        not NAME.fullmatch(name) for group in names.values() for name in group
-    ):
-        message = "required witnesses must be exact libtest names"
-        raise ValueError(message)
-    return names
-
-
-def required(manifest: str) -> FrozenList[str]:
-    groups = witness_groups(manifest)
-    names = FrozenList(name for group in groups.values() for name in group)
+def required(names: FrozenList[str]) -> FrozenList[str]:
     if len(names) != len(FrozenOrderedSet(names)):
         message = "duplicate required witness"
         raise ValueError(message)

@@ -120,7 +120,6 @@ paths = [
     "tools/src/sm_tools/cleanroom/**",
     "tools/src/sm_tools/core/engine_runner.py",
     "tools/src/sm_tools/shell/engine_runner.py",
-    "tools/src/sm_tools/core/decoded.py",
     "tools/pyproject.toml",
     "tools/uv.lock",
 ]
@@ -142,7 +141,6 @@ paths = [
     "tools/src/sm_tools/cleanroom/**",
     "tools/src/sm_tools/core/engine_runner.py",
     "tools/src/sm_tools/shell/engine_runner.py",
-    "tools/src/sm_tools/core/decoded.py",
     "tools/pyproject.toml",
     "tools/uv.lock",
 ]
