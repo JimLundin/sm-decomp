@@ -12,12 +12,12 @@ use types::room_cell::{
     ReactingMark, ReactionName, ReactsTo, RoomCell, StandInWay,
 };
 use types::{Cell, ScreenKind, Script};
-use types::{DoorwayId, Family, Look, Pair, Picture};
+use types::{DoorwayId, Family, Heading, Look, Pair, Picture, Set, Way};
 use world_blocks::{
-    Becomes, Blocks, Direction, DoorExit, DoorLeads, OwnStep, PLACE_COUNT, PatternCell,
-    PatternLine, Place, PlaceNumber, Places, Reaction, RoomCells, RoomContent, Running,
-    SCREEN_COUNT, ScreenChange, Screens, ScreensSize, ScrollReaction, SoundRequest, State,
-    SurfaceDepth, Touched,
+    Answer, Becomes, Blocks, Direction, DoorExit, DoorLeads, Frame, Meeting, OtherParts, OwnStep,
+    PLACE_COUNT, PatternCell, PatternLine, Place, PlaceNumber, Places, Reaction, Report, Request,
+    RoomCells, RoomContent, Rules, Run, Running, SCREEN_COUNT, ScreenChange, Screens, ScreensSize,
+    ScrollReaction, SoundRequest, State, SurfaceDepth, Touched, View,
 };
 
 #[derive(Debug, PartialEq, Serialize, Deserialize)]
@@ -246,6 +246,109 @@ fn a_state_round_trips() {
 }
 
 #[test]
+fn a_full_pool_reuses_the_ended_scripts_place_on_the_next_frame_after_restore() {
+    let target = Cell { x: 1, y: 0 };
+    let name = ReactionName("crumble".into());
+    let whole_picture = Picture::new(0x052).expect("the whole picture");
+    let crumble = Reaction {
+        family: Family::Crumble,
+        whole_look: Some(whole_picture),
+        first_wait: Frames::new(2).expect("two frames before the script runs"),
+        scripts: enum_map! {
+            Script::Broken => Program(vec![Step::End]),
+            Script::Revealed | Script::Touched => Program(Vec::new()),
+        },
+    };
+    let content = RoomContent {
+        reactions: BTreeMap::from([(name.clone(), crumble)]),
+        doors: Vec::new(),
+    };
+    let ending = Running {
+        reaction: name.clone(),
+        script: Script::Broken,
+        grows_back_as: None,
+        cell: Cell { x: 0, y: 0 },
+        cursor: Cursor {
+            at: At::Before(StepIndex(0)),
+            hold: Frames::ONE,
+            counter: None,
+        },
+    };
+    let block = RoomCell {
+        kind: CellKind::Reacting(ReactingKind {
+            reacts_to: ReactsTo::Touches,
+            body: ReactingBody::Block,
+        }),
+        mark: Mark::Reacting(ReactingMark {
+            number: 3,
+            means: MarkMeaning::Reaction(name),
+            inside: Inside::HoldsNoPlace,
+        }),
+        look: Look::default(),
+    };
+    let mut ended_cell = solid(0x052);
+    ended_cell.mark = block.mark.clone();
+    let mut live = State {
+        cells: RoomCells::new(2, vec![ended_cell, block]).expect("a whole row"),
+        places: Places(core::array::from_fn(|_| Place::OtherPart)),
+        screens: screens(),
+    };
+    let freed = PlaceNumber::new(17).expect("a place inside the pool");
+    live.places.0[freed.get()] = Place::Running(ending.clone());
+    let mut restored = round_trip(live.clone());
+    assert_eq!(restored, live);
+
+    let frame = Frame {
+        requests: &[Request::Meets {
+            cell: target,
+            meeting: Meeting::Touch(Way::Move(Heading::Down)),
+        }],
+        moving: Set::default(),
+        run: Run::Runs,
+        view: View(Pair { x: 0, y: 0 }),
+        others: &OtherParts {
+            transfers_before: 0,
+            draws: Vec::new(),
+        },
+    };
+    let rules = Rules::default();
+    let step = |state: &mut State| state.step(&rules, &content, frame).expect("a valid frame");
+
+    let mut expected = live.clone();
+    expected.places.0[freed.get()] = Place::Free;
+    let refused_start = step(&mut live);
+    assert_eq!(
+        refused_start,
+        Report {
+            answers: vec![Answer::Air],
+            ..Report::default()
+        }
+    );
+    assert_eq!(step(&mut restored), refused_start);
+    assert_eq!(live, expected);
+    assert_eq!(restored, expected);
+
+    let cell = expected.cells.get_mut(target).expect("the requested block");
+    cell.kind = CellKind::Solid;
+    cell.look = Look::unflipped(whole_picture);
+    expected.places.0[freed.get()] = Place::Running(Running {
+        cell: target,
+        ..ending
+    });
+    let accepted_start = step(&mut live);
+    assert_eq!(
+        accepted_start,
+        Report {
+            answers: vec![Answer::Solid],
+            ..Report::default()
+        }
+    );
+    assert_eq!(step(&mut restored), accepted_start);
+    assert_eq!(live, expected);
+    assert_eq!(restored, expected);
+}
+
+#[test]
 fn a_room_size_in_screens_loads_only_through_its_check() {
     let largest = ScreensSize::new(5, 10).expect("50 screens");
     assert_eq!(round_trip(largest), largest);
@@ -256,11 +359,27 @@ fn a_room_size_in_screens_loads_only_through_its_check() {
 }
 
 #[test]
-fn a_place_number_loads_only_through_its_check() {
-    let last = PlaceNumber::new(PLACE_COUNT - 1).expect("the highest place");
-    assert_eq!(round_trip(last), last);
-    assert!(loads::<PlaceNumber>("value = 0"));
+fn a_place_number_constructs_and_loads_at_both_ends() {
+    const FIRST: PlaceNumber = PlaceNumber::new(0).expect("the first place");
+    const LAST: PlaceNumber = PlaceNumber::new(PLACE_COUNT - 1).expect("the last place");
+    const LAST_INDEX: usize = LAST.get();
+    assert_eq!(FIRST.get(), 0);
+    assert_eq!(LAST_INDEX, PLACE_COUNT - 1);
+    for (place, text) in [(FIRST, "value = 0"), (LAST, "value = 39")] {
+        assert_eq!(saved(place).trim(), text);
+        assert_eq!(round_trip(place), place);
+    }
+}
+
+#[test]
+fn a_place_number_refuses_numbers_past_the_pool_without_wrapping() {
+    const PAST_LAST: Option<PlaceNumber> = PlaceNumber::new(PLACE_COUNT);
+    assert_eq!(PAST_LAST, None);
+    assert_eq!(PlaceNumber::new(256), None);
+    assert_eq!(PlaceNumber::new(295), None);
     assert!(!loads::<PlaceNumber>("value = 40"));
+    assert!(!loads::<PlaceNumber>("value = 256"));
+    assert!(!loads::<PlaceNumber>("value = 295"));
 }
 
 fn saved_places(count: usize) -> String {
