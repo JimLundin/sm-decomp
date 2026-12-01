@@ -5,15 +5,9 @@ import tempfile
 from pathlib import Path
 lazy from collections.abc import Sequence
 
-from checks.core.cargo import (
-    kinds,
-    packages_of,
-    relative,
-    targets_of,
-    workspace,
-)
-from msgspec.json import decode
+from checks.core.cargo import read_metadata, relative, workspace
 from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+lazy from checks.core.cargo import CargoMetadata
 
 from sm_tools.lane.shell.worktree import standards
 from sm_tools.repository.files import pinned, tagged, wrong_scc
@@ -95,30 +89,29 @@ def measured(
     return FrozenOrderedDict(rows)
 
 
+def metadata(root: Path, *options: str) -> CargoMetadata:
+    return read_metadata(
+        output(("cargo", "metadata", "--format-version", "1", *options), root)
+    )
+
+
+def graph(root: Path, *, locked: bool = True) -> CargoMetadata:
+    host = output(("rustc", "--print", "host-tuple"), root).strip()
+    return metadata(
+        root, *(("--locked",) if locked else ()), "--filter-platform", host
+    )
+
+
 def inventory(
     root: Path, scc: str, paths: Sequence[str], revision: str | None = None
 ) -> Repository:
-    metadata = decode(
-        output(
-            (
-                "cargo",
-                "metadata",
-                "--locked",
-                "--no-deps",
-                "--format-version",
-                "1",
-            ),
-            root,
-        ),
-        type=dict[str, object],
-        strict=True,
-    )
-    packages = workspace(metadata)
+    members = metadata(root, "--locked", "--no-deps")
+    packages = workspace(members)
     tests = FrozenList(
-        relative(str(target["src_path"]), str(root))
-        for package in packages_of(metadata)
-        for target in targets_of(package)
-        if "test" in kinds(target)
+        relative(target.source, str(root))
+        for package in members.packages
+        for target in package.targets
+        if "test" in target.kinds and target.source is not None
     )
     regular = FrozenList(
         path
