@@ -1,0 +1,190 @@
+import argparse
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+lazy from collections.abc import Mapping, Sequence
+lazy from typing import IO
+
+from ordered import FrozenList
+
+from sm_tools.ci.core.replay_data import LOCK
+from sm_tools.ci.core.witnesses import single_test, verdict_without_output
+from sm_tools.core.engine_runner import BuildContext, BuildRequest, CargoTarget
+from sm_tools.shell import process, run_context
+from sm_tools.shell.engine_runner import Job, JobResult, workspace_packages
+
+TEST = "replay::played::tests::reviewed_runs_hold"
+RANGE = re.compile(r"([^/\s]+)/([0-9]+)-([0-9]+)")
+REQUIRED = ("SM_CACHE", "SM_ROM")
+
+
+class Arguments(argparse.Namespace):
+    diagnostic: bool = False
+    selectors: Sequence[str] = ()
+
+
+def output(
+    command: Sequence[str], checkout: Path, environment: Mapping[str, str]
+) -> tuple[int, str]:
+    lines: list[str] = []
+    with subprocess.Popen(
+        command,
+        cwd=checkout,
+        env=environment,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        encoding="utf-8",
+        errors="replace",
+    ) as child:
+        stdout: IO[str] | None = child.stdout
+        for line in stdout or ():
+            print(line, end="", flush=True)
+            lines.append(line)
+    return child.returncode, "".join(lines)
+
+
+def reviewed_job(
+    request: BuildRequest,
+    verify: Path,
+    selectors: Sequence[str],
+    environment: Mapping[str, str],
+) -> Job:
+    test_environment = dict(environment) | {"SM_PLAYED": " ".join(selectors)}
+
+    def reviewed(
+        paths: Mapping[BuildRequest, Path], _scratch: Path
+    ) -> JobResult:
+        status, text = output(
+            (
+                str(paths[request]),
+                *single_test(TEST, "--ignored"),
+                "--nocapture",
+            ),
+            verify,
+            test_environment,
+        )
+        try:
+            result = verdict_without_output(TEST, status, text)
+        except ValueError:
+            print(
+                f"played: {TEST} did not complete as the one test",
+                file=sys.stderr,
+            )
+            return JobResult("incomplete")
+        return JobResult("passed" if result.passed else "failed")
+
+    return Job("reviewed", FrozenList((request,)), reviewed)
+
+
+def diagnostic_job(
+    request: BuildRequest,
+    root: Path,
+    selector: str,
+    environment: Mapping[str, str],
+) -> Job:
+    match = RANGE.fullmatch(selector)
+    if match is None:
+        message = "a diagnostic selector must be ROW/START-END"
+        raise ValueError(message)
+    row, start, end = match.groups()
+    arguments = (
+        "played",
+        row,
+        start,
+        end,
+        "--cache",
+        environment["SM_CACHE"],
+        "--rom",
+        environment["SM_ROM"],
+        "--lock",
+        environment["SM_LOCK"],
+    )
+
+    def diagnostic(
+        paths: Mapping[BuildRequest, Path], _scratch: Path
+    ) -> JobResult:
+        status, _ = output((str(paths[request]), *arguments), root, environment)
+        return JobResult("failed" if status else "passed")
+
+    return Job(f"diagnostic {selector}", FrozenList((request,)), diagnostic)
+
+
+def played_jobs(
+    root: Path,
+    selectors: Sequence[str],
+    environment: Mapping[str, str],
+    *,
+    diagnostic: bool,
+) -> FrozenList[Job]:
+    verify = root / "crates/verify"
+    package = workspace_packages(root)[verify]
+    context = BuildContext(
+        root, root / (environment.get("CARGO_TARGET_DIR") or "target"), "verify"
+    )
+    if diagnostic:
+        request = BuildRequest(
+            context, CargoTarget(package, "replay", "bin", test=False)
+        )
+        return FrozenList(
+            diagnostic_job(request, root, selector, environment)
+            for selector in selectors
+        )
+    request = BuildRequest(
+        context, CargoTarget(package, "verify", "lib", test=True)
+    )
+    return FrozenList((reviewed_job(request, verify, selectors, environment),))
+
+
+def run(arguments: Sequence[str]) -> int:
+    parser = argparse.ArgumentParser(
+        prog="run played",
+        description="Compare played runs with their declarations or play explicit cuts.",
+    )
+    _ = parser.add_argument(
+        "--diagnostic",
+        action="store_true",
+        help="play explicit ROW/START-END cuts without a reviewed claim",
+    )
+    _ = parser.add_argument("selectors", nargs="*", metavar="ROW[/START-END]")
+    args = parser.parse_args(arguments, namespace=Arguments())
+    if args.diagnostic and (
+        not args.selectors
+        or not all(RANGE.fullmatch(row) for row in args.selectors)
+    ):
+        parser.error(
+            "--diagnostic requires one or more ROW/START-END selectors"
+        )
+    for name in REQUIRED:
+        if not os.environ.get(name):
+            print(f"played: set {name}", file=sys.stderr)
+            return 2
+    root = Path(process.git_out("rev-parse", "--show-toplevel").strip())
+    environment = os.environ | {
+        "SM_LOCK": os.environ.get("SM_LOCK") or str(root / LOCK)
+    }
+    jobs = played_jobs(
+        root, args.selectors, environment, diagnostic=args.diagnostic
+    )
+    mode = "diagnostic" if args.diagnostic else "reviewed"
+    receipt = run_context.execute(
+        "played",
+        jobs,
+        root=root,
+        environment=environment,
+        inputs={
+            **run_context.installed_inputs(root, environment),
+            "mode": mode,
+            "selectors": " ".join(args.selectors),
+        },
+    )
+    if receipt.passed:
+        return 0
+    if (
+        mode == "reviewed"
+        and receipt.jobs[0].outcome == "incomplete"
+        and all(result.outcome == "passed" for result in receipt.builds)
+    ):
+        return 4
+    return 1 if args.diagnostic else 101

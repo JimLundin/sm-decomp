@@ -224,13 +224,17 @@ box. The relay is the tools project's `box-relay`, which the tool runs on a Pyth
 
 1. The two runners above pass, and `uv run --locked --project tools pytest tools/tests/lane`
    passes.
-2. The played runs reproduce `scenarios/replay/played.toml`: `uv run --locked --project tools
-   played` plays them all on the replay data. Each `PLAYED` line shows the observed and reviewed
-   counts and outcomes. The test passes when every run holds:
+2. The played selection checks every declaration in `scenarios/replay/played.toml`. Each
+   `PLAYED` line shows the observed and reviewed counts and stops. The command exits
+   successfully when every declaration holds.
 
    ```sh
-   uv run --locked --project tools replay-data run played
+   uv run --locked --project tools replay-data run run played
    ```
+
+   Select reviewed runs by appending `ROW` or `ROW/START-END`. With `--diagnostic
+   ROW/START-END`, the runner reports the observed cuts and stop for an explicit range,
+   which may span adjacent lock rows. The receipt identifies diagnostic selections by mode.
 
 ## Project dashboard
 

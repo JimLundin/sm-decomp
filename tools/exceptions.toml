@@ -124,24 +124,24 @@ rule = "start-process-with-partial-path"
 reason = "runs gh by name from PATH, as the owner's shell does"
 
 [[exception]]
-path = "src/sm_tools/lane/shell/played.py"
+path = "src/sm_tools/lane/shell/played_selection.py"
 rule = "banned-api"
-reason = "the played shell reads argv and the environment and streams the cargo test's output to stdout"
+reason = "the played selection reads the replay paths and streams verifier output"
 
 [[exception]]
-path = "src/sm_tools/lane/shell/played.py"
+path = "src/sm_tools/lane/shell/played_selection.py"
 rule = "print"
-reason = "the played shell streams the cargo test's lines and prints its usage and refusals"
+reason = "the played selection prints the verifier's report and invocation errors"
 
 [[exception]]
-path = "src/sm_tools/lane/shell/played.py"
+path = "src/sm_tools/lane/shell/played_selection.py"
 rule = "suspicious-subprocess-import"
-reason = "runs one fixed cargo test by name from PATH"
+reason = "runs the verifier executable selected from Cargo's artifacts"
 
 [[exception]]
-path = "src/sm_tools/lane/shell/played.py"
+path = "src/sm_tools/lane/shell/played_selection.py"
 rule = "subprocess-without-shell-equals-true"
-reason = "runs one fixed cargo test by name from PATH"
+reason = "runs the verifier executable selected from Cargo's artifacts"
 
 [[exception]]
 path = "src/sm_tools/lane/shell/prereview.py"
