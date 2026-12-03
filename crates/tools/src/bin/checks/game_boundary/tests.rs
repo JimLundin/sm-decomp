@@ -84,7 +84,6 @@ fn baseline(entries: &[(&str, usize)]) -> Baseline {
                 (*path).to_owned(),
                 Entry {
                     decisions: *decisions,
-                    leaks: Vec::new(),
                 },
             )
         })
@@ -166,16 +165,17 @@ fn the_baseline_follows_the_code_and_only_shrinks() {
 }
 
 #[test]
-fn the_written_baseline_keeps_each_module_s_leaks() {
-    let mut old = baseline(&[(PLAYED, 5)]);
-    if let Some(entry) = old.get_mut(PLAYED) {
-        entry.leaks.push("the room-play order (#1025)".to_owned());
-    }
-    let text = written(&found(&[(PLAYED, &[3, 9])]), &old);
-    let read = read_baseline(Some(&text)).unwrap();
-    assert_eq!(read.get(PLAYED).map(|e| e.decisions), Some(2));
+fn the_written_baseline_counts_each_module_including_zero() {
+    let text = written(&found(&[(PLAYED, &[3, 9]), (NEW, &[])]));
     assert_eq!(
-        read.get(PLAYED).map(|e| e.leaks.clone()),
-        Some(vec!["the room-play order (#1025)".to_owned()])
+        read_baseline(Some(&text)).unwrap(),
+        baseline(&[(PLAYED, 2), (NEW, 0)])
     );
+}
+
+#[test]
+fn only_the_base_s_ledger_may_carry_another_key() {
+    let text = format!("[\"{PLAYED}\"]\ndecisions = 2\nleaks = [\"x\"]\n");
+    assert!(read_baseline(Some(&text)).is_err());
+    assert_eq!(read_landed(&text).unwrap(), baseline(&[(PLAYED, 2)]));
 }

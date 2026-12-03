@@ -42,8 +42,11 @@ const FIX: &str = "Game holds only its platform: the content loader, the loop ru
 #[serde(deny_unknown_fields)]
 pub struct Entry {
     pub decisions: usize,
-    #[serde(default)]
-    pub leaks: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct Landed {
+    decisions: usize,
 }
 
 pub type Baseline = BTreeMap<String, Entry>;
@@ -241,29 +244,28 @@ pub fn read_baseline(text: Option<&str>) -> Result<Baseline, String> {
     )
 }
 
+fn read_landed(text: &str) -> Result<Baseline, String> {
+    let landed: BTreeMap<String, Landed> =
+        toml::from_str(text).map_err(|e| format!("{BASELINE} at the base: {e}"))?;
+    Ok(landed
+        .into_iter()
+        .map(|(path, Landed { decisions })| (path, Entry { decisions }))
+        .collect())
+}
+
 fn quoted(text: &str) -> String {
     format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\""))
 }
 
-pub fn written(found: &BTreeMap<String, Vec<usize>>, old: &Baseline) -> String {
+pub fn written(found: &BTreeMap<String, Vec<usize>>) -> String {
     let mut out = String::from(
         "# The modules of game outside its platform, with the decisions each holds, as\n\
-         # `cargo checks game-boundary` counts them, and the behaviour the design review of\n\
-         # 2026-11-30 found in each (design-review-game.md, section 4). Each decision is either\n\
-         # behaviour for a clean round or dispatch for the loop runner; the list only shrinks.\n\
-         # `cargo checks game-boundary --write` rewrites it from the working tree and keeps the\n\
-         # leaks of each module it still lists.\n",
+         # `cargo checks game-boundary` counts them. Each decision is either behaviour for a\n\
+         # clean round or dispatch for the loop runner; the list only shrinks.\n\
+         # `cargo checks game-boundary --write` rewrites it from the working tree.\n",
     );
     for (path, lines) in found {
         let _ = write!(out, "\n[{}]\ndecisions = {}\n", quoted(path), lines.len());
-        let leaks = old.get(path).map(|entry| entry.leaks.as_slice());
-        if let Some(leaks) = leaks.filter(|leaks| !leaks.is_empty()) {
-            out.push_str("leaks = [\n");
-            for leak in leaks {
-                let _ = writeln!(out, "    {},", quoted(leak));
-            }
-            out.push_str("]\n");
-        }
     }
     out
 }
@@ -343,7 +345,7 @@ pub fn run(root: &Path, base: &str) -> Result<Vec<String>, String> {
     let current = fs::read_to_string(root.join(BASELINE)).ok();
     let baseline = read_baseline(current.as_deref())?;
     let at_base = changes::file_at(root, &base, BASELINE)?
-        .map(|text| read_baseline(Some(&text)))
+        .map(|text| read_landed(&text))
         .transpose()?;
     Ok(findings(
         &found,
@@ -354,10 +356,7 @@ pub fn run(root: &Path, base: &str) -> Result<Vec<String>, String> {
 }
 
 pub fn write(root: &Path) -> Result<Vec<String>, String> {
-    let found = scan(root)?;
-    let current = fs::read_to_string(root.join(BASELINE)).ok();
-    let old = read_baseline(current.as_deref())?;
-    let text = written(&found, &old);
+    let text = written(&scan(root)?);
     fs::write(root.join(BASELINE), &text).map_err(|e| format!("{BASELINE}: {e}"))?;
     let baseline = read_baseline(Some(&text))?;
     let _ = writeln!(
