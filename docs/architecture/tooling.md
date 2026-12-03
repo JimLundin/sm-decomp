@@ -58,39 +58,55 @@ report. It distinguishes a clean result, findings, and an unreadable input or fa
 
 An absolute rule checks the selected files. A ratcheted rule also takes the merge base and compares
 multisets using its own identity. A move within a file should not create a new finding merely
-because a line number changed. Count clone occurrences per block, game decisions per module,
-and literals at their reviewed item and spelling. A provenance rule can query deleted base text.
-Historical replay claims have an independent, reviewed source and their own comparison.
+because a line number changed. Count game decisions per module and literals at their reviewed item
+and spelling.
 
-| Rule | Decision and failure it catches |
+### What a kept rule needs
+
+A rule or sub-rule stays only with a real catch: a past failure it found that was then fixed in
+code or prose, or a planted fault it alone detects among the guards that run today. Those guards
+are clippy with the workspace lints, the touched crates' tests, `cargo deny` and every other suite
+of `checks.toml`. An adoption sweep when a rule landed, a ledger edit, and the rule's own fixtures
+are not catches. Each fault below was planted at `8a0d343dd`, run against every guard, reverted,
+and then planted again by a second reviewer who tried to show another guard also caught it. A rule
+without that evidence is deleted, and its issue among #1313 to #1321 becomes a deletion. The
+planted fault is also the fault its replacement must fail on.
+
+### Verdicts
+
+| Check | Verdict | Evidence |
+| --- | --- | --- |
+| `crate-rules` | Keep in part: observer names in engine crates (rule 4), SNES address literals and split `BusAddress` or raw WRAM parameters in game and app (rule 5), routine labels (K9), the crate inventory against `crates/README.md`, and `Colour` declared only by its two owners. Keep K8 (no `#[expect]` in data, game and app) until the standards' exceptions unit runs here, then use that unit. Delete rule 6, the `serde_json` route and the build-script rule. | No logged past catch. Planted, each failing crate-rules alone: `pub const fn probe` in game's video state; `0x2100` in game state; `BusAddress { bank: 0x7E, .. }` in exact tilemap code; a slice parameter renamed `wram`; `pub const fn func_80_8b4a`; a new workspace crate without a README row; `pub struct Colour` in data; `#[expect(..., reason)]` in game, which clippy permits. The standards' exceptions unit also flags the `#[expect]`, but the project deselects it while it reports 132 other findings. Rule 6 is subsumed: `rust-comments` refuses every doc comment in data. `deny` bans `serde_json` outside its wrapper, and a `tools` route cannot exist because `tools` has no library. `deny`'s `[bans.build]` refuses a workspace build script, but only once the `deny` suite's paths include `**/build.rs`: today a new `build.rs` in an existing crate skips that suite. Rule 5's raw-WRAM part matches the parameter name only. |
+| `game-boundary` | Keep the per-module decision counts, including zero, and the refusal of a new module outside the platform. Delete the leak descriptions. | No past catch: every ledger change only lowered counts. Planted `if state.count.0 == 0 { return None; }` in the enemy-interactions bridge, and a new `pub mod haze_bridge;` in game: each fails game-boundary alone, and the first still fails after `--write` because the base comparison holds. No code reads the leak strings; the issues under #1205 track each leak. |
+| `literals` | Keep both comparisons: the working ledger per item and spelling, and the per-spelling total against the base. | No past catch; #1207 records a miss that widened the scope. Planted `state.count.0.min(5)` in the enemy-interactions bridge fails literals alone, and still fails after `--write`. |
+| `copies` | Keep in part: non-test production code under game. Delete the data and app scope and test files. | No past catch: the five historical flags (`90f6f4890`, `5cc2e9a7b`, `83daef663`, `2e59f1674`, `0c93dd9d2`) all landed unchanged as false positives. Planted: verify's decision-free `unseen_hud` moved into game's HUD production. Copies alone fails, the standards' duplication unit included. Game-boundary already catches a copy that carries decisions. |
+| `clones` | Gone. The standards' duplication unit runs against the base. | Nothing in the project refers to the deleted check. |
+| `mechanisms` | Keep in part: the types modules and the `MECHANISMS.md` list match both ways, domain modules only shrink, a changed spec has exactly one `Mechanisms:` line, and each item names a listed mechanism. Delete the duplicate-row and missing-file branches. | Planted, each failing mechanisms alone: `pub mod departure_wait` in types with no row; a new domain module with its row; a second `Mechanisms:` line; an unknown mechanism name. One past catch is likely but unproven: `8bc3744ac` gave a spec both `none` and `types::sprite_budget`, and `4fd6c7333` fixed it in the check's own words. The other pairs at landing are split changes, not catches. The weakest kept part is the presence of the line, with a planted fault only. `cargo cleanroom export` already refuses a missing list, and a duplicate row is harmless. |
+| `doc-links` | Gone. The standards' doc-links unit owns it; CI, the landing and the observer select it. | A planted missing target and a missing anchor fail that unit alone: prereview reads backticked paths, not link targets. |
+| Clean-room code and manifest rules | Keep in part: the registry list in `allowed_deps.txt`, the `[lints] workspace = true` key, `#[expect]` naming a workspace-denied lint, the out-of-domain read family (include, macro and attribute paths, std aliases, vector reads), magic literals, layering and variant imports. Delete dep-path, the build and extra-file rules, doctest, argument objects, and the manifest key, section, target, crate-type, proc-macro and edition rules, with their fixtures. | Past catch: layering refused a module-reference cycle at import in an implementer session (#759, #739). Magic-literal and variant-import catches are adoption sweeps. Planted, each failing only this check: an unlisted `sha2` registry dependency (`deny` and crate-rules pass); a removed lints key, after which clippy silently stops applying workspace lints; a reasoned `#[expect]` on a denied lint; an `include!` of another domain's file; a bare number with its named const deleted (with the const kept, dead code fails clippy); a module cycle; a glob variant import. `deny`'s bans cover path dependencies and build scripts, and the import's own path and mode refusal covers extra files. `rust-comments` catches a doc example. The others have neither a catch nor a plant. |
+| Clean-room scan | Keep in part: the known-address and address-form classes and route markers. Delete the name, enum-order and RAM-field classes, and shrink the lexicon to addresses, routes and salt. | Planted: a known address and a route marker in a clean crate's source fail only the scan; crate-rules' address rule covers game and app only. The deleted classes have a record of false positives and no catch (#926, #1139, `844436a2e`, `fdb464ad0`). |
+| Clean-room mirror | Delete, with the import's entry-point refusal and the scan's mirror classes. | Its two findings were resolved without a model change: one by restoring the old row order (`7896835ed`), one by adding a second decode source (`4dd8a58cd`). |
+| `rust-comments` | Keep. It calls the standards' comment rule and adds the project query that permits `// Spec: <Entry>.` at the start of a visible function and requires that marker for a `comment` exception. Use the standards' exceptions unit for the shared rule once that unit can run here. | Past catches after the rule landed, removed from code, not excepted: `885f5c6f4` says it removes flagged comments; `cac6819b7`, `d9bd0c392`, `2b65bb539`, `51a15a901` and `f76078338` follow the same pattern without saying so. Planted: the doc comment `51a15a901` removed from world_doors, and an ordinary comment inside a marker file's function. Both fail rust-comments alone, and the second passes the shared rule and the standards' unit. |
+| `prereview` | Keep the 100-column width, the backticked repository path rule with its planned-path marker, and the Markdown dash rule. Delete the commit-message dash rule. | Width: `d968e5cb8`, `c95dcaa65` and `2bfe207c8` each record prereview refusing long lines, and `b4df5f368` names the width and path rules. Path: `02d35bc42` fixed a backticked path to a removed file, which doc-links cannot see. Planted: a 153-column line, a stale backticked path and an em dash each fail prereview alone. The Markdown dash rule has only the plant. No commit message has carried a dash since well before the rule, so its rule shows no catch. |
+| `check-replay-transition` | Keep in part: a claim's named witness case must still be in the baseline. Delete the passing-witness, snapshot pin and count, classification, disposition vocabulary and internal rules. Transition and prior-claim ledgers shrink to the claims that name witness cases. | No past catch. Planted: `sender-offer/deny-at-six` retired from the index and baseline without a transition row fails this check alone. A witness turned from pass to unsupported is likely also caught by the replay suite, so it is not shown sole. The rest has neither. Shrinking the record changes what MODEL decisions 32 and 33 keep, which is Jim's decision. |
+| `faults-manifest` | Keep in part: each fault's anchor matches its file exactly once. Keep one copy, the commit-tier suite, and drop the pytest duplicate. Delete the witness, catalogue-rule, required-owner and admissible-source rules. | Real anchor repairs (`9285b2759`, `33ba4bdff`, `4a0286e1c`), though none records which copy found them. Planted: a behaviour-preserving edit to the anchored line in weapons production fails the suite at the commit tier while clippy, game's tests and every other suite pass. The witness and catalogue rules are also run by the step-tier faults suite, so they are not sole. The rest has no evidence. |
+| `adjusted-missing` | Keep. | Planted: a world-camera entry switched to Parameter with no vector fails this check alone; the adjusted-vectors suite lists it and passes. The world-blocks gap (#949) came from the same rule while it only listed, and was fixed with eight vectors. |
+
+| Current ledger | Owner |
 | --- | --- |
-| `crate-rules` | Keep the project policies. Check forbidden dependency routes and build scripts, the crate inventory, shared art ownership, observer names, addresses in production and public docs, routine labels and forbidden lint exceptions. Cargo metadata supplies the graph and tree-sitter supplies source locations. |
-| `copies` | Keep. A newly added pair of nearby engine lines can come from verify or import even if the source was removed in the same change. Use base and working-tree origins and exclude text already present in the base engine. |
-| `clones` | Move generic clone detection and base comparison to standards. Select production sources in the app closure here. Check that adding an occurrence of an existing block fails, removing one passes, and test files stay outside this scope. |
-| `literals` | Keep. An added numeric literal in game can encode a model decision. Track item, path and spelling and the base total by spelling. Preserve the current test, exact and state exclusions. |
-| `game-boundary` | Keep. A new module outside the platform or an increase in its decisions needs a model owner. Compare per-module counts, including modules with zero decisions, and preserve the reviewed descriptions of leaks. |
-| `mechanisms` | Keep. Check shared modules against the mechanism catalogue, its shrinking domain-specific entries, and the single valid `Mechanisms:` declaration of a changed spec. |
-| `doc-links` | Move local targets and Markdown anchors to standards. A missing target and a missing heading must each fail. The observer can still select the files it changed. |
-| Clean-room code and manifest rules | Keep. Reject extra files and symlinks, unapproved dependencies, doctests, forbidden lint suppressions and out-of-domain includes. Check literal and variant shapes, argument objects and module layering against trusted policy. Exercise the export and import routes with the existing rule fixtures. |
-| Clean-room scan and mirror | Keep. Check incoming text for original names, known addresses, RAM field and variant order, and route markers. Mirror checks single-routine spec entries and model entry points. Keep the lexicon outside the box and the mirror thresholds in project policy. |
-| `rust-comments` | Use the standards' comment rule. Keep the project query that permits a spec entry marker at the start of a visible function. An ordinary comment elsewhere in the same file must still fail. |
-| `prereview` | Keep project checks on changed prose, commit-message dashes, and backticked paths. Keep the planned-path convention and the exceptions for code and tables. Share Markdown and Git readers. |
-| `check-replay-transition` | Keep. Every pinned historical claim needs one reviewed disposition. Compare digests and counts, require a passing replacement where specified, and require evidence for a loss or an internal content check. |
-| `faults-manifest` | Keep. A fault must target an admissible unique anchor and have the declared rule, owner and witness. A build alone cannot establish those facts. |
-| `adjusted-missing` | Keep. Each Parameter entry needs an adjusted vector. This source-only check takes a spec and vectors, including an explicitly selected draft domain before its crate or ownership metadata exists. |
+| `game_boundary.toml` | Keep the module counts, including zero-decision modules, with the exact match and the base shrink. Drop the leak strings. |
+| `literals.toml` | Keep the path, item, spelling and count table and its base comparison. |
+| Root and `tools/` exception files | Use one root `exceptions.toml` in the standards' format, with paths from the repo root. Keep the `comment` rows for marker files and fixtures. Rows for deleted rules go with them. |
+| `scan_allow.txt` | Delete with the name class. |
+| `allowed_deps.txt` | Keep as the trusted list of clean crates' registry dependencies, read by the check and the import. |
+| `deny.toml` | Keep its build-script and wrapper bans as the only guard for those, once the `deny` suite keys on `**/build.rs`. |
+| The lexicon | Shrink to addresses, routes and salt. |
+| `tools/cleanroom/adjusted_rule_owners/` | Unchanged by these verdicts: `adjusted-missing` does not read it. Its evidence belongs to the adjusted-vectors suite. |
+| `MECHANISMS.md` domain modules | Keep as a shrink-only list. |
 
-| Current ledger | Proposed owner |
-| --- | --- |
-| `game_boundary.toml` | Keep the reviewed module list, counts and leak descriptions together. Current counts must equal the working ledger, including zero-decision modules. The ledger can only shrink relative to its reviewed base. |
-| `literals.toml` | Keep the reviewed path, item, spelling and count table. A relocation changes its rows in the diff. The checker requires an exact count match in the working tree and rejects growth per spelling across the project against base source. |
-| Root and `tools/` exception files | Use one root `exceptions.toml` in the standards' format. Resolve paths from the repo root, including paths formerly relative to `tools/`. Preserve the rule, reason, optional item names, scope and stale-entry checks in both language runners. |
-| `scan_allow.txt` | Keep the reviewed vocabulary for the name scan, including word and phrase matching. The scanner consumes it outside the box. |
-| `allowed_deps.txt` | Keep the trusted positive list for clean crate dependencies. The import and export must both consult it. Cargo manifests own the pinned versions. |
-| `tools/cleanroom/adjusted_rule_owners/` | Keep the reviewed mapping of an override key or terminal mechanism to the Parameter entries that own it. Put the domain's probe selections alongside them as described under Data formats. |
-
-For each replacement, replay its existing positive and negative fixtures and plant the fault that
-the rule claims to catch. Compare rule, location, exit status and scope. Remove a local command
-and update its suite, CI callers and role instructions in the change that installs its replacement.
+For each replacement, replay its existing positive and negative fixtures and the planted fault
+above. Compare rule, location, exit status and scope. Remove a local command and update its suite,
+CI callers and role instructions in the change that installs its replacement or deletes it.
 
 ## Engine runner
 
