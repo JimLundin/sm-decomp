@@ -128,9 +128,6 @@
 "impl RoomVideo::fn uploaded_enemy_tiles" = { "2" = 1 }
 "impl ShaftOverlay::fn publish" = { "2" = 1 }
 
-["crates/game/src/production/played/samus/getaway_tests.rs"]
-"fn floor_and_wall" = { "128" = 1, "16" = 1, "4" = 1, "6" = 1 }
-
 ["crates/game/src/production/played/save_snapshot.rs"]
 "fn explored" = { "64" = 1 }
 

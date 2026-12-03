@@ -201,9 +201,6 @@ decisions = 34
 ["crates/game/src/production/played/samus.rs"]
 decisions = 12
 
-["crates/game/src/production/played/samus/getaway_tests.rs"]
-decisions = 3
-
 ["crates/game/src/production/played/samus_picture.rs"]
 decisions = 7
 

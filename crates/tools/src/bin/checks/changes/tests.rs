@@ -21,3 +21,13 @@ fn a_patch_gives_its_added_lines_numbered_in_the_new_file() {
         ]
     );
 }
+
+#[test]
+fn test_files_are_named_tests_or_end_in_tests_or_sit_under_a_tests_directory() {
+    assert!(test_file("crates/game/src/production/played/tests.rs"));
+    assert!(test_file("crates/game/src/production/tests/weapons.rs"));
+    assert!(test_file(
+        "crates/game/src/production/played/samus/getaway_tests.rs"
+    ));
+    assert!(!test_file("crates/game/src/production/played/contests.rs"));
+}
