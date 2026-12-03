@@ -101,7 +101,6 @@ outputs) and a decision added to a module outside it, against
 carries, to the modules of `types`; its domain modules only shrink.
 
 Cargo checks registry downloads against the checksums in `Cargo.lock`.
-[`deny.toml`](../deny.toml) lists the versions permitted to run a build script.
-[`cargo checks crate-rules`](tools/src/bin/checks/crate_rules.rs) checks that those scripts come
-from crates.io.
+[`deny.toml`](../deny.toml) lists the versions permitted to run a build script; a workspace
+crate's `build.rs` is not among them, so the `deny` suite refuses it.
 Clean-room exports take their locked sources along for offline builds.

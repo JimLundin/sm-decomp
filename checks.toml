@@ -25,7 +25,7 @@ name = "deny"
 command = "cargo deny --locked check bans"
 [[suite.when]]
 tier = "commit"
-paths = ["deny.toml", "Cargo.lock", "**/Cargo.toml"]
+paths = ["deny.toml", "Cargo.lock", "**/Cargo.toml", "**/build.rs"]
 
 [[suite]]
 name = "crate-rules"
