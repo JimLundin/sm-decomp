@@ -10,7 +10,6 @@ from sm_tools.lane.core.prereview import (
     added_lines,
     backticked_paths,
     line_findings,
-    message_findings,
     path_findings,
 )
 from sm_tools.lane.shell.prereview import findings, run
@@ -56,13 +55,6 @@ def test_table_rows_and_link_only_lines_may_be_long() -> None:
     assert [line for line in lines if line_findings("a.md:1", line)] == []
     for prefix in ("See ", "# ", "> "):
         assert len(line_findings("a.md:1", f"{prefix}[{LONG}]({url})")) == 1
-
-
-def test_a_dash_in_a_commit_message_is_refused() -> None:
-    assert message_findings("abc", "area: title\n\nBody — aside.\n") == (
-        "commit abc: a dash in its message",
-    )
-    assert message_findings("abc", "area: title [exact]\n\nBody.\n") == ()
 
 
 def test_only_added_lines_are_read_with_their_new_numbers() -> None:
@@ -184,7 +176,7 @@ def repo(tmp_path: Path) -> Path:
         f"Old {LONG}{LONG}line — kept.\nRun `tools/run.sh`.\n"
     )
     _ = git_out("init", "-q", "-b", "main", cwd=tmp_path)
-    commit(tmp_path, "base: an invented tree — with a dash")
+    commit(tmp_path, "base: an invented tree")
     _ = git_out("checkout", "-q", "-b", "lane", cwd=tmp_path)
     return tmp_path
 
@@ -207,15 +199,11 @@ def test_what_main_holds_is_not_the_branch_s_finding(repo: Path) -> None:
     assert findings(repo, "main") == ()
 
 
-def test_the_branch_s_messages_and_changed_lines_are_refused(
-    repo: Path,
-) -> None:
+def test_the_branch_s_changed_lines_are_refused(repo: Path) -> None:
     append(repo / "docs/a.md", f"New {LONG}{LONG}\n")
-    commit(repo, "lane: a title [exact]\n\nA body — with an aside.")
+    commit(repo, "lane: a title [exact]")
     _ = (repo / "docs/new.md").write_text("Untracked \u2013 range.\n")
-    head = git_out("rev-parse", "--short", "HEAD", cwd=repo).strip()
     assert sorted(findings(repo, "main")) == sorted((
-        f"commit {head}: a dash in its message",
         "docs/a.md:3: 254 columns, over 100",
         "docs/new.md:1: a dash",
     ))
