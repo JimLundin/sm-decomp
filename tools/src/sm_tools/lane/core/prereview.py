@@ -44,14 +44,6 @@ class Mention:
     path: str
 
 
-def message_findings(commit: str, message: str) -> FrozenList[str]:
-    return FrozenList(
-        (f"commit {commit}: a dash in its message",)
-        if any(dash in message for dash in DASHES)
-        else ()
-    )
-
-
 def line_findings(
     where: str, line: str, *, prose: bool = True
 ) -> FrozenList[str]:
@@ -137,15 +129,6 @@ def doc_findings(
         for finding in line_findings(
             f"{path}:{number}", line, prose=number not in non_prose
         )
-    )
-
-
-def commit_findings(log: str) -> FrozenList[str]:
-    fields = log.split("\0")
-    return FrozenList(
-        finding
-        for commit, message in zip(fields[0::2], fields[1::2], strict=False)
-        for finding in message_findings(commit.strip(), message)
     )
 
 

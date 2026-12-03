@@ -8,7 +8,6 @@ from sm_tools.lane.core.prereview import (
     DOCS,
     backticked_paths,
     changed_docs,
-    commit_findings,
     doc_findings,
     is_doc,
     path_findings,
@@ -51,7 +50,6 @@ def mentions(root: Path, doc: str, top: Sequence[str]) -> FrozenList[str]:
 
 def findings(root: Path, base: str) -> FrozenList[str]:
     left = read("merge-base", base, "HEAD", cwd=root).strip()
-    log = read("log", "--format=%h%x00%B%x00", f"{left}..HEAD", cwd=root)
     diff = read(
         "diff",
         "-U0",
@@ -79,7 +77,6 @@ def findings(root: Path, base: str) -> FrozenList[str]:
         "ls-files", "-co", "--exclude-standard", "--", *DOCS, cwd=root
     ).splitlines()
     return FrozenList((
-        *commit_findings(log),
         *(
             finding
             for path, numbers in changed.items()
