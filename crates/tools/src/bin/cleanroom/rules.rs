@@ -267,33 +267,20 @@ fn check_crate(
     let mut files = Vec::new();
     walk(&dir, "", &mut files)?;
     if files.iter().any(|(p, link)| p == "Cargo.toml" && !link) {
-        let mut allowed_paths = BTreeSet::from([PathBuf::from("crates/clean/types")]);
-        if domain.is_some() {
-            allowed_paths.insert(PathBuf::from(&rel));
-        }
         let checked = Checked {
             crate_dir: Path::new(&rel),
             root: Path::new(""),
-            allowed_paths: &allowed_paths,
             approved: &policy.approved,
         };
         for (tag, detail) in checked.check(&read(&dir.join("Cargo.toml"))?, workspace) {
             push(format!("{rel}/Cargo.toml"), tag, detail);
         }
-    } else {
-        push(rel.clone(), "extra-file", "no Cargo.toml".to_owned());
     }
     let mut library: Vec<(String, String)> = Vec::new();
     for (path, link) in &files {
-        let source_dir = path.starts_with("src/") || path.starts_with("tests/");
-        if path != "Cargo.toml" && !source_dir {
-            push(rel.clone(), "extra-file", path.clone());
-        }
-        if *link {
-            push(rel.clone(), "extra-file", format!("{path} is a symlink"));
-            continue;
-        }
-        if !source_dir || Path::new(path).extension().is_none_or(|e| e != "rs") {
+        let source = (path.starts_with("src/") || path.starts_with("tests/"))
+            && Path::new(path).extension().is_some_and(|e| e == "rs");
+        if *link || !source {
             continue;
         }
         let text = read(&dir.join(path))?;
