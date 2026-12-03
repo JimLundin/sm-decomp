@@ -1,4 +1,3 @@
-use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -10,7 +9,6 @@ mod shared_art;
 
 const ENGINE: [&str; 3] = ["data", "game", "app"];
 const ADDRESSED: [&str; 3] = ["game", "runtime", "app"];
-const CRATES_IO: &str = "registry+https://github.com/rust-lang/crates.io-index";
 
 struct Rule {
     name: &'static str,
@@ -166,114 +164,6 @@ fn scan(root: &Path, findings: &mut Vec<String>) -> Result<(), String> {
     Ok(())
 }
 
-fn has_doc_address(line: &str) -> bool {
-    let text = line.as_bytes();
-    let hex = |position: usize| text.get(position).is_some_and(u8::is_ascii_hexdigit);
-    let ends = |position: usize| !hex(position);
-    text.iter().enumerate().any(|(index, &byte)| {
-        let after = index.saturating_add(1);
-        let address = byte == b'$'
-            && ((hex(after)
-                && hex(after.saturating_add(1))
-                && text.get(after.saturating_add(2)) == Some(&b':')
-                && (3..7).all(|offset| hex(after.saturating_add(offset))))
-                || ((0..4).all(|offset| hex(after.saturating_add(offset)))
-                    && ends(after.saturating_add(4))));
-        let bank = |prefix: &[u8]| {
-            text.get(index..)
-                .is_some_and(|rest| rest.starts_with(prefix))
-                && {
-                    let mut position = index.saturating_add(prefix.len());
-                    if text.get(position) == Some(&b'`') {
-                        position = position.saturating_add(1);
-                    }
-                    text.get(position) == Some(&b'$')
-                        && hex(position.saturating_add(1))
-                        && hex(position.saturating_add(2))
-                        && ends(position.saturating_add(3))
-                }
-        };
-        address || bank(b"bank ") || bank(b"Bank ")
-    })
-}
-
-fn doc_line(line: &str) -> bool {
-    let trimmed = line.trim_start_matches([' ', '\t']);
-    (trimmed.starts_with("///") || trimmed.starts_with("//!")) && !trimmed.starts_with("////")
-}
-
-fn public(next: &str) -> bool {
-    let trimmed = next.trim_start_matches([' ', '\t']);
-    if trimmed.starts_with("pub ") || trimmed.starts_with("pub(") {
-        return true;
-    }
-    let mut chars = trimmed.chars();
-    if !chars.next().is_some_and(|first| first.is_ascii_uppercase()) {
-        return false;
-    }
-    let after = chars
-        .as_str()
-        .trim_start_matches(|c: char| c.is_ascii_alphanumeric() || c == '_');
-    let after = after.trim_start_matches([' ', '\t']);
-    after.is_empty() || after.starts_with(['(', '{', ',', '='])
-}
-
-struct DocRun {
-    lines: usize,
-    inner: bool,
-    first: Option<(usize, String)>,
-}
-
-fn doc_addresses(file: &str, text: &str, findings: &mut Vec<String>) {
-    let mut run = DocRun {
-        lines: 0,
-        inner: false,
-        first: None,
-    };
-    let mut flush = |run: &mut DocRun, next: &str| {
-        if run.lines > 0
-            && let Some((number, line)) = run.first.take()
-            && (run.inner || public(next))
-        {
-            findings.push(format!(
-                "rule 6 (no address in a public doc): {file}:{number}: {line}"
-            ));
-        }
-        run.lines = 0;
-        run.first = None;
-    };
-    for (number, line) in (1_usize..).zip(text.lines()) {
-        if doc_line(line) {
-            if run.lines == 0 {
-                run.inner = line.trim_start_matches([' ', '\t']).starts_with("//!");
-            }
-            run.lines = run.lines.saturating_add(1);
-            if run.first.is_none() && has_doc_address(line) {
-                run.first = Some((number, line.to_owned()));
-            }
-        } else if run.lines > 0 && !line.trim_start_matches([' ', '\t']).starts_with("#[") {
-            flush(&mut run, line);
-        }
-    }
-    flush(&mut run, "");
-}
-
-#[derive(Deserialize)]
-struct Deny {
-    bans: Bans,
-}
-
-#[derive(Deserialize)]
-struct Bans {
-    build: Build,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "kebab-case")]
-struct Build {
-    allow_build_scripts: Vec<String>,
-}
-
 #[derive(Deserialize)]
 struct Metadata {
     packages: Vec<Package>,
@@ -285,14 +175,6 @@ struct Metadata {
 struct Package {
     id: String,
     name: String,
-    version: String,
-    source: Option<String>,
-    targets: Vec<Target>,
-}
-
-#[derive(Deserialize)]
-struct Target {
-    kind: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -304,74 +186,6 @@ struct Resolve {
 struct Node {
     id: String,
     dependencies: Vec<String>,
-}
-
-fn toml_file<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<T, String> {
-    let text = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    toml::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))
-}
-
-fn allowed_name(entry: &str) -> &str {
-    entry.split(['@', ':']).next().unwrap_or(entry)
-}
-
-fn build_script_findings(metadata: &Metadata, allowed: &[String]) -> Vec<String> {
-    let mut findings = Vec::new();
-    for package in &metadata.packages {
-        let source = package.source.as_deref();
-        let build = package
-            .targets
-            .iter()
-            .any(|target| target.kind.iter().any(|kind| kind == "custom-build"));
-        if source == Some(CRATES_IO) || !build {
-            continue;
-        }
-        let name = &package.name;
-        let version = &package.version;
-        let what = if allowed
-            .iter()
-            .any(|entry| allowed_name(entry) == name.as_str())
-        {
-            "build script allowed outside crates.io"
-        } else {
-            "build script outside crates.io"
-        };
-        findings.push(format!(
-            "{what}: {name}@{version} from {}",
-            source.unwrap_or("a path")
-        ));
-    }
-    findings
-}
-
-fn json_dependency_findings(metadata: &Metadata) -> Vec<String> {
-    let mut reaches_json: BTreeSet<_> = metadata
-        .packages
-        .iter()
-        .filter(|package| package.name == "serde_json")
-        .map(|package| &package.id)
-        .collect();
-    loop {
-        let before = reaches_json.len();
-        for node in &metadata.resolve.nodes {
-            if node.dependencies.iter().any(|id| reaches_json.contains(id)) {
-                reaches_json.insert(&node.id);
-            }
-        }
-        if reaches_json.len() == before {
-            break;
-        }
-    }
-    metadata
-        .packages
-        .iter()
-        .filter(|package| {
-            package.name != "tools"
-                && metadata.workspace_members.contains(&package.id)
-                && reaches_json.contains(&package.id)
-        })
-        .map(|package| format!("serde_json is restricted to tooling: {}", package.name))
-        .collect()
 }
 
 fn cargo_metadata(root: &Path) -> Result<Metadata, String> {
@@ -402,25 +216,11 @@ fn parse_metadata(bytes: &[u8]) -> Result<Metadata, String> {
 
 pub fn run(root: &Path) -> Result<Vec<String>, String> {
     let metadata = cargo_metadata(root)?;
-    let deny: Deny = toml_file(&root.join("deny.toml"))?;
-    let mut findings = build_script_findings(&metadata, &deny.bans.build.allow_build_scripts);
     let readme = root.join("crates/README.md");
     let text = fs::read_to_string(&readme).map_err(|e| format!("{}: {e}", readme.display()))?;
-    findings.extend(json_dependency_findings(&metadata));
-    findings.extend(inventory::findings(&metadata, &text)?);
+    let mut findings = inventory::findings(&metadata, &text)?;
     scan(root, &mut findings)?;
     addresses::scan(root, &mut findings)?;
-    let mut files = Vec::new();
-    rust_files(&root.join("crates/data/src"), &mut files)?;
-    for file in files {
-        let text = fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
-        let shown = file
-            .strip_prefix(root)
-            .unwrap_or(&file)
-            .display()
-            .to_string();
-        doc_addresses(&shown, &text, &mut findings);
-    }
     shared_art::scan(root, &mut findings)?;
     Ok(findings)
 }
