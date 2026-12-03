@@ -26,7 +26,7 @@ fn plain_lines_are_skipped_and_whitespace_does_not_matter() {
 }
 
 #[test]
-fn a_block_of_lines_only_the_original_holds_is_named_with_its_places() {
+fn a_block_only_the_original_holds_outside_test_files_is_named_outside_test_files() {
     let mut origins = HashMap::new();
     learn(
         &mut origins,
@@ -45,7 +45,13 @@ fn a_block_of_lines_only_the_original_holds_is_named_with_its_places() {
     );
     forget(
         &mut origins,
+        "crates/game/src/shared.rs",
         "fn shared() {\n    let blocks = door.blocks.iter().filter(|b| b.open);\n}\n",
+    );
+    forget(
+        &mut origins,
+        "crates/game/src/shared_tests.rs",
+        "const FACING_THE_SCREEN: PoseId = PoseId(0);\n",
     );
     let added = [
         added(
@@ -60,22 +66,42 @@ fn a_block_of_lines_only_the_original_holds_is_named_with_its_places() {
             "  let samus  = Samus::fresh(FACING_THE_SCREEN);",
         ),
         added(
-            "crates/data/src/b.rs",
+            "crates/game/src/b.rs",
             2,
             "let blocks = door.blocks.iter().filter(|b| b.open);",
         ),
         added(
-            "crates/data/src/b.rs",
+            "crates/game/src/b.rs",
             3,
             "let doors = room.doors.iter().filter(|d| d.shut);",
         ),
         added(
-            "crates/data/src/c.rs",
+            "crates/game/src/c.rs",
             1,
             "let doors = room.doors.iter().filter(|d| d.shut);",
         ),
         added(
-            "crates/data/src/c.rs",
+            "crates/game/src/c.rs",
+            2,
+            "if let Some(step) = step.and_then(Step::next) {",
+        ),
+        added(
+            "crates/game/src/c/tests.rs",
+            1,
+            "let doors = room.doors.iter().filter(|d| d.shut);",
+        ),
+        added(
+            "crates/game/src/c/tests.rs",
+            2,
+            "if let Some(step) = step.and_then(Step::next) {",
+        ),
+        added(
+            "crates/game/src/c_tests.rs",
+            1,
+            "let doors = room.doors.iter().filter(|d| d.shut);",
+        ),
+        added(
+            "crates/game/src/c_tests.rs",
             2,
             "if let Some(step) = step.and_then(Step::next) {",
         ),
@@ -92,10 +118,10 @@ fn a_block_of_lines_only_the_original_holds_is_named_with_its_places() {
                 "copy: crates/game/src/a.rs:10: this is verify's code (crates/verify/src/start.rs:3); {tail}"
             ),
             format!(
-                "copy: crates/data/src/c.rs:1: this is import's code (crates/import/src/doors.rs:2 at 012345678); {tail}"
+                "copy: crates/game/src/c.rs:1: this is import's code (crates/import/src/doors.rs:2 at 012345678); {tail}"
             ),
             format!(
-                "copy: crates/data/src/c.rs:2: this is import's code (crates/import/src/doors.rs:3 at 012345678); {tail}"
+                "copy: crates/game/src/c.rs:2: this is import's code (crates/import/src/doors.rs:3 at 012345678); {tail}"
             ),
         ]
     );

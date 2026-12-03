@@ -35,6 +35,10 @@ fn git(root: &Path, args: &[&str]) -> Result<String, String> {
     String::from_utf8(output.stdout).map_err(|e| format!("git {}: {e}", args.join(" ")))
 }
 
+pub fn test_file(path: &str) -> bool {
+    path.ends_with("/tests.rs") || path.ends_with("_tests.rs") || path.contains("/tests/")
+}
+
 pub fn merge_base(root: &Path, base: &str) -> Result<String, String> {
     Ok(git(root, &["merge-base", base, "HEAD"])?.trim().to_owned())
 }

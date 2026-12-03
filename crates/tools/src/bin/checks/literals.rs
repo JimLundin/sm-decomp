@@ -355,16 +355,12 @@ type Found = BTreeMap<(String, String, String), Vec<usize>>;
 
 type Baseline = BTreeMap<String, BTreeMap<String, BTreeMap<String, usize>>>;
 
-pub fn test_file(path: &str) -> bool {
-    path.ends_with("/tests.rs") || path.contains("/tests/")
-}
-
 fn covered(path: &str) -> bool {
     path.strip_prefix(GAME).is_some_and(|local| {
         !matches!(
             local.split('/').next(),
             Some("exact" | "exact.rs" | "state" | "state.rs")
-        ) && !test_file(path)
+        ) && !changes::test_file(path)
     })
 }
 

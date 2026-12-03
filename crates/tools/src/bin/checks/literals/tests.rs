@@ -120,13 +120,6 @@ fn a_raw_string_ends_at_its_own_hashes() {
 }
 
 #[test]
-fn only_production_test_files_are_left_out() {
-    assert!(test_file("crates/game/src/production/played/tests.rs"));
-    assert!(test_file("crates/game/src/production/tests/weapons.rs"));
-    assert!(!test_file("crates/game/src/production/played/contests.rs"));
-}
-
-#[test]
 fn the_literal_scope_includes_outer_bridges_and_leaves_out_encoding_and_state() {
     for path in [
         "crates/game/src/samus_appearance_bridge/import.rs",

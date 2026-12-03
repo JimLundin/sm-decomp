@@ -88,7 +88,7 @@ the engine, and no routine-label names). The Rust runner's lint unit runs the li
 The Rust runner's duplication unit uses jscpd to flag new Rust clones against
 `origin/main`. The following suites also read what a change adds since that base.
 [`cargo checks copies BASE`](tools/src/bin/checks/copies.rs) refuses a block of lines added to
-`game`, `data` or `app` that `verify` or `import` holds.
+`game`'s non-test code that `verify` or `import` holds.
 [`cargo checks literals BASE`](tools/src/bin/checks/literals.rs) refuses a numeric literal added
 to `game`'s production code unless [its baseline](tools/src/bin/checks/literals.toml) lists it.
 The baseline only shrinks. Production behaviour comes from a clean round through the observer.

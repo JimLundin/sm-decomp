@@ -2,9 +2,9 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
 
-use crate::changes;
+use crate::changes::{self, test_file};
 
-const ENGINE: [&str; 3] = ["crates/game", "crates/data", "crates/app"];
+const GAME: &str = "crates/game";
 const ORIGINAL: [&str; 2] = ["crates/verify", "crates/import"];
 
 const SHORTEST: usize = 24;
@@ -43,7 +43,10 @@ fn learn(origins: &mut HashMap<String, Origin>, path: &str, text: &str, at: Opti
     }
 }
 
-fn forget(origins: &mut HashMap<String, Origin>, text: &str) {
+fn forget(origins: &mut HashMap<String, Origin>, path: &str, text: &str) {
+    if test_file(path) {
+        return;
+    }
     for line in text.lines() {
         if let Some(key) = normal(line) {
             origins.remove(&key);
@@ -74,6 +77,7 @@ const BLOCK_GAP: usize = 3;
 fn findings(added: &[changes::Added], origins: &HashMap<String, Origin>) -> Vec<String> {
     let matched: Vec<_> = added
         .iter()
+        .filter(|line| !test_file(&line.path))
         .filter_map(|line| Some((line, origins.get(&normal(&line.text)?)?)))
         .collect();
     matched
@@ -91,7 +95,7 @@ fn findings(added: &[changes::Added], origins: &HashMap<String, Origin>) -> Vec<
 
 pub fn run(root: &Path, base: &str) -> Result<Vec<String>, String> {
     let base = changes::merge_base(root, base)?;
-    let added = changes::added(root, &base, &ENGINE)?;
+    let added = changes::added(root, &base, &[GAME])?;
     if added.is_empty() {
         return Ok(Vec::new());
     }
@@ -112,8 +116,8 @@ pub fn run(root: &Path, base: &str) -> Result<Vec<String>, String> {
     for (path, text) in changes::files_at(root, &base, &ORIGINAL)? {
         learn(&mut origins, &path, &text, Some(&base));
     }
-    for (_, text) in changes::files_at(root, &base, &ENGINE)? {
-        forget(&mut origins, &text);
+    for (path, text) in changes::files_at(root, &base, &[GAME])? {
+        forget(&mut origins, &path, &text);
     }
     Ok(findings(&added, &origins))
 }

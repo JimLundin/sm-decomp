@@ -8,7 +8,8 @@ use std::path::Path;
 use serde::Deserialize;
 
 use crate::changes;
-use crate::literals::{Token, lex, test_file};
+use crate::changes::test_file;
+use crate::literals::{Token, lex};
 
 const GAME: &str = "crates/game/src";
 pub const BASELINE: &str = "crates/tools/src/bin/checks/game_boundary.toml";
