@@ -362,12 +362,12 @@ fn the_code_rules_read_what_an_attributes_file_would_leave_out_of_an_archive() {
     write(
         &round.lane.export,
         &format!("{MODEL}/.gitattributes"),
-        "build.rs export-ignore\n",
+        "hidden.rs export-ignore\n",
     );
     write(
         &round.lane.export,
-        &format!("{MODEL}/build.rs"),
-        "fn main() {}\n",
+        &format!("{MODEL}/src/hidden.rs"),
+        "include!(\"other.rs\");\n",
     );
     round.commit(TRAILER);
     let mirror = Mirror::of(&round.lane, &round.base.join("mirror.git"), 1024).unwrap();
@@ -386,7 +386,7 @@ fn the_code_rules_read_what_an_attributes_file_would_leave_out_of_an_archive() {
     let refusal = import
         .rules(&round.base.join("head"), &mut out)
         .unwrap_err();
-    assert!(refusal.contains("build.rs"), "{refusal}");
+    assert!(refusal.contains("src/hidden.rs: include-path"), "{refusal}");
 }
 
 #[test]
@@ -406,7 +406,11 @@ fn the_code_rules_run_again_on_the_applied_branch() {
     run(&round.repo, &["add", "-A"]);
     run(&round.repo, &["commit", "-q", "-m", "trusted"]);
     let before = run(&round.repo, &["rev-parse", "HEAD"]);
-    write(&round.repo, &format!("{MODEL}/build.rs"), "fn main() {}\n");
+    write(
+        &round.repo,
+        &format!("{MODEL}/src/extra.rs"),
+        "include!(\"other.rs\");\n",
+    );
     run(&round.repo, &["add", "-A"]);
     run(&round.repo, &["commit", "-q", "-m", "applied"]);
     let applied = run(&round.repo, &["rev-parse", "HEAD"]);
@@ -421,7 +425,7 @@ fn the_code_rules_run_again_on_the_applied_branch() {
     let refusal = import
         .applied(before.trim(), applied.trim(), &mut out)
         .unwrap_err();
-    assert!(refusal.contains("build.rs"), "{refusal}");
+    assert!(refusal.contains("src/extra.rs: include-path"), "{refusal}");
     assert_eq!(run(&round.repo, &["rev-parse", "HEAD"]), before);
 }
 

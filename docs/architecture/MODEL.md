@@ -356,10 +356,14 @@ crates; the crate rules, `cleanroom test` in the box and the import run it. Test
 A clean crate's `include_str!` takes only its domain's spec and the clean crates' sources, and
 `include!` takes nothing. Its vector test reads the vector file when it runs, through
 `vector_file::read("<domain>")` with its own domain's name as a literal, the only use of the
-reader `cleanroom check` allows. The reader is `crates/vector_file`, the one path dependency a
-clean crate may take besides the clean crates, and only for its tests. It reads the file
-`SM_VECTOR_FILE` names, or else `scenarios/vectors/<domain>.toml`, so decision 16's probes run
-the built test on other files.
+reader `cleanroom check` allows. The reader is `crates/vector_file`, a path dependency of the
+clean crates' tests. It reads the file `SM_VECTOR_FILE` names, or else
+`scenarios/vectors/<domain>.toml`, so decision 16's probes run the built test on other files.
+
+Of a clean crate's manifest, `cleanroom check` holds two things: each registry dependency is a
+line of `tools/cleanroom/allowed_deps.txt` at the workspace's exact version, and `[lints]
+workspace = true` is present, without which clippy stops applying the workspace lints.
+`deny.toml`'s bans cover path dependencies and build scripts.
 
 - **A value that holds behaviour is logic** (rule L3). A constant's or static's
   value is data when it is built only from literals (a minus on a literal included), other

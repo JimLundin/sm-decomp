@@ -145,8 +145,6 @@ fn an_inherited_dependency_takes_its_version_and_features_from_the_workspace() {
     ws.member("dependencies", "toml.workspace = true", "")
         .workspace(&pinned("toml"))
         .refuses("dep-registry");
-    ws.workspace("toml = { path = \"crates/tools\" }")
-        .refuses("dep-path");
     ws.workspace("toml = { version = \"=1\", registry = \"other\" }")
         .refuses("dep-git");
     ws.workspace("toml = {").refuses("manifest");

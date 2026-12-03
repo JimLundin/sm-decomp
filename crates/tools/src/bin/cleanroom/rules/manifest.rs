@@ -3,8 +3,6 @@ use std::path::{Component, Path, PathBuf};
 
 use serde::Deserialize;
 
-use super::VECTOR_FILE;
-
 #[derive(Deserialize)]
 #[serde(untagged)]
 pub enum Dep {
@@ -53,28 +51,14 @@ impl Dep {
 }
 
 #[derive(Deserialize)]
-#[serde(untagged)]
-enum Edition {
-    Named(String),
-    Inherited { workspace: bool },
-}
-
-#[derive(Deserialize)]
 struct Package {
     workspace: Option<String>,
-    build: Option<toml::Value>,
-    links: Option<toml::Value>,
-    edition: Option<Edition>,
 }
 
 #[derive(Deserialize)]
 struct Target {
     path: Option<String>,
     doctest: Option<toml::Value>,
-    #[serde(rename = "proc-macro")]
-    proc_macro: Option<toml::Value>,
-    #[serde(rename = "proc_macro")]
-    proc_macro_underscore: Option<toml::Value>,
 }
 
 #[derive(Deserialize)]
@@ -92,10 +76,6 @@ struct Scope {
     dev_dependencies: BTreeMap<String, Dep>,
     #[serde(default, rename = "dev_dependencies")]
     dev_dependencies_underscore: BTreeMap<String, Dep>,
-    #[serde(rename = "build-dependencies")]
-    build_dependencies: Option<toml::Value>,
-    #[serde(rename = "build_dependencies")]
-    build_dependencies_underscore: Option<toml::Value>,
 }
 
 #[derive(Deserialize)]
@@ -107,9 +87,6 @@ struct Lints {
 struct Manifest {
     package: Option<Package>,
     lints: Option<Lints>,
-    workspace: Option<toml::Value>,
-    patch: Option<toml::Value>,
-    replace: Option<toml::Value>,
     lib: Option<Targets>,
     bin: Option<Targets>,
     test: Option<Targets>,
@@ -122,14 +99,7 @@ struct Manifest {
 }
 
 #[derive(Deserialize, Default)]
-struct WorkspacePackage {
-    edition: Option<String>,
-}
-
-#[derive(Deserialize, Default)]
 pub struct Workspace {
-    #[serde(default)]
-    package: WorkspacePackage,
     #[serde(default)]
     pub dependencies: BTreeMap<String, Dep>,
 }
@@ -149,7 +119,6 @@ pub struct Approval {
 pub struct Checked<'a> {
     pub crate_dir: &'a Path,
     pub root: &'a Path,
-    pub allowed_paths: &'a BTreeSet<PathBuf>,
     pub approved: &'a BTreeMap<String, Approval>,
 }
 
@@ -171,89 +140,6 @@ pub fn normal(path: &Path) -> Option<PathBuf> {
 }
 
 type Findings = Vec<(&'static str, String)>;
-
-const TOP_KEYS: &[&str] = &[
-    "package",
-    "lints",
-    "dependencies",
-    "dev-dependencies",
-    "dev_dependencies",
-    "build-dependencies",
-    "build_dependencies",
-    "target",
-    "lib",
-    "bin",
-    "test",
-    "example",
-    "bench",
-    "workspace",
-    "patch",
-    "replace",
-];
-const PACKAGE_KEYS: &[&str] = &[
-    "name",
-    "version",
-    "edition",
-    "license",
-    "publish",
-    "description",
-    "workspace",
-    "build",
-    "links",
-];
-const TARGET_KEYS: &[&str] = &[
-    "name",
-    "path",
-    "test",
-    "doctest",
-    "bench",
-    "harness",
-    "proc-macro",
-    "proc_macro",
-];
-const SCOPE_KEYS: &[&str] = &[
-    "dependencies",
-    "dev-dependencies",
-    "dev_dependencies",
-    "build-dependencies",
-    "build_dependencies",
-];
-const LINTS_KEYS: &[&str] = &["workspace"];
-
-fn keys(manifest: &toml::Table, out: &mut Findings) {
-    let mut unknown = |table: &toml::Table, allowed: &[&str], at: &str| {
-        for key in table.keys() {
-            if matches!(key.as_str(), "crate-type" | "crate_type") {
-                out.push(("crate-type", format!("{at}{key}")));
-            } else if !allowed.contains(&key.as_str()) {
-                out.push(("manifest-key", format!("{at}{key}")));
-            }
-        }
-    };
-    unknown(manifest, TOP_KEYS, "");
-    for (section, allowed) in [("package", PACKAGE_KEYS), ("lints", LINTS_KEYS)] {
-        if let Some(table) = manifest.get(section).and_then(toml::Value::as_table) {
-            unknown(table, allowed, &format!("{section}."));
-        }
-    }
-    for section in ["lib", "bin", "test", "example", "bench"] {
-        let targets = match manifest.get(section) {
-            Some(toml::Value::Array(list)) => list.iter().collect(),
-            Some(one) => vec![one],
-            None => Vec::new(),
-        };
-        for table in targets.into_iter().filter_map(toml::Value::as_table) {
-            unknown(table, TARGET_KEYS, &format!("{section}."));
-        }
-    }
-    if let Some(cfgs) = manifest.get("target").and_then(toml::Value::as_table) {
-        for (cfg, scope) in cfgs {
-            if let Some(table) = scope.as_table() {
-                unknown(table, SCOPE_KEYS, &format!("target.{cfg}."));
-            }
-        }
-    }
-}
 
 fn targets(manifest: &Manifest, out: &mut Findings) {
     if !matches!(
@@ -285,23 +171,50 @@ fn targets(manifest: &Manifest, out: &mut Findings) {
             {
                 out.push(("doctest", format!("{key}.doctest is not false")));
             }
-            if target.proc_macro.is_some() || target.proc_macro_underscore.is_some() {
-                out.push(("proc-macro", key.to_owned()));
-            }
-            if let Some(path) = &target.path {
-                let outside = Path::new(path).is_absolute()
-                    || Path::new(path)
-                        .components()
-                        .any(|c| c == Component::ParentDir);
-                if outside {
-                    out.push(("target-path", path.clone()));
-                }
-                if key == "lib" && path != "src/lib.rs" {
-                    out.push(("doctest", format!("lib.path {path} is not src/lib.rs")));
-                }
+            if let Some(path) = target
+                .path
+                .as_ref()
+                .filter(|p| key == "lib" && *p != "src/lib.rs")
+            {
+                out.push(("doctest", format!("lib.path {path} is not src/lib.rs")));
             }
         }
     }
+}
+
+fn resolve(name: &str, dep: &Dep, workspace: &Workspace, out: &mut Findings) -> Option<DepTable> {
+    let mut table = dep.table();
+    let Some(inherit) = table.workspace else {
+        return Some(table);
+    };
+    let Some(inherited) = workspace.dependencies.get(name).filter(|_| inherit) else {
+        out.push((
+            "dep-workspace",
+            format!("{name}: missing workspace dependency"),
+        ));
+        return None;
+    };
+    let overridden = table.version.is_some()
+        || table.package.is_some()
+        || table.path.is_some()
+        || table.git.is_some()
+        || table.registry.is_some()
+        || table.registry_index.is_some()
+        || table.extra_keys().next().is_some();
+    if overridden {
+        out.push((
+            "dep-registry",
+            format!("{name}: invalid override on an inherited dependency"),
+        ));
+        return None;
+    }
+    let extra = table.features.take().unwrap_or_default();
+    let mut definition = inherited.table();
+    definition
+        .features
+        .get_or_insert_with(Vec::new)
+        .extend(extra);
+    Some(definition)
 }
 
 impl Checked<'_> {
@@ -314,9 +227,6 @@ impl Checked<'_> {
                     .map(|w| (m, w.workspace))
                     .map_err(|e| e.to_string())
             });
-        if let Ok(table) = toml::from_str::<toml::Table>(manifest) {
-            keys(&table, &mut out);
-        }
         match parsed {
             Ok((manifest, workspace)) => self.manifest(&manifest, &workspace, &mut out),
             Err(e) => out.push((
@@ -328,42 +238,15 @@ impl Checked<'_> {
     }
 
     fn manifest(&self, manifest: &Manifest, workspace: &Workspace, out: &mut Findings) {
-        for (name, section) in [
-            ("workspace", &manifest.workspace),
-            ("patch", &manifest.patch),
-            ("replace", &manifest.replace),
-        ] {
-            if section.is_some() {
-                out.push(("manifest-section", format!("[{name}]")));
-            }
-        }
-        if let Some(package) = &manifest.package {
-            if package
-                .workspace
-                .as_ref()
-                .is_some_and(|w| normal(&self.crate_dir.join(w)).as_deref() != Some(self.root))
-            {
-                out.push((
-                    "dep-workspace",
-                    "package selects another workspace".to_owned(),
-                ));
-            }
-            if package.build.is_some() {
-                out.push(("build-key", "package.build".to_owned()));
-            }
-            if package.links.is_some() {
-                out.push(("links-key", "package.links".to_owned()));
-            }
-        }
-        let edition = match manifest.package.as_ref().and_then(|p| p.edition.as_ref()) {
-            Some(Edition::Named(name)) => Some(name.as_str()),
-            Some(Edition::Inherited { workspace: true }) => workspace.package.edition.as_deref(),
-            Some(Edition::Inherited { workspace: false }) | None => None,
-        };
-        if edition != Some("2024") {
+        let elsewhere = manifest
+            .package
+            .as_ref()
+            .and_then(|package| package.workspace.as_ref())
+            .is_some_and(|w| normal(&self.crate_dir.join(w)).as_deref() != Some(self.root));
+        if elsewhere {
             out.push((
-                "edition",
-                format!("expected edition 2024, found {edition:?}"),
+                "dep-workspace",
+                "package selects another workspace".to_owned(),
             ));
         }
         if manifest.lints.as_ref().and_then(|l| l.workspace) != Some(true) {
@@ -371,9 +254,6 @@ impl Checked<'_> {
         }
         targets(manifest, out);
         for scope in std::iter::once(&manifest.scope).chain(manifest.target.values()) {
-            if scope.build_dependencies.is_some() || scope.build_dependencies_underscore.is_some() {
-                out.push(("build-deps", "build dependencies".to_owned()));
-            }
             for (deps, kind) in [
                 (&scope.dependencies, "normal"),
                 (&scope.dev_dependencies, "dev"),
@@ -386,47 +266,6 @@ impl Checked<'_> {
         }
     }
 
-    fn resolve<'b>(
-        &'b self,
-        name: &str,
-        dep: &Dep,
-        workspace: &Workspace,
-        out: &mut Findings,
-    ) -> Option<(DepTable, &'b Path)> {
-        let mut table = dep.table();
-        let Some(inherit) = table.workspace else {
-            return Some((table, self.crate_dir));
-        };
-        let Some(inherited) = workspace.dependencies.get(name).filter(|_| inherit) else {
-            out.push((
-                "dep-workspace",
-                format!("{name}: missing workspace dependency"),
-            ));
-            return None;
-        };
-        let overridden = table.version.is_some()
-            || table.package.is_some()
-            || table.path.is_some()
-            || table.git.is_some()
-            || table.registry.is_some()
-            || table.registry_index.is_some()
-            || table.extra_keys().next().is_some();
-        if overridden {
-            out.push((
-                "dep-registry",
-                format!("{name}: invalid override on an inherited dependency"),
-            ));
-            return None;
-        }
-        let extra = table.features.take().unwrap_or_default();
-        let mut definition = inherited.table();
-        definition
-            .features
-            .get_or_insert_with(Vec::new)
-            .extend(extra);
-        Some((definition, self.root))
-    }
-
     fn dependency(
         &self,
         name: &str,
@@ -435,7 +274,7 @@ impl Checked<'_> {
         workspace: &Workspace,
         out: &mut Findings,
     ) {
-        let Some((table, base)) = self.resolve(name, dep, workspace, out) else {
+        let Some(table) = resolve(name, dep, workspace, out) else {
             return;
         };
         if table.git.is_some() || table.registry.is_some() || table.registry_index.is_some() {
@@ -445,23 +284,7 @@ impl Checked<'_> {
             ));
             return;
         }
-        if let Some(path) = &table.path {
-            let allowed = normal(&base.join(path)).is_some_and(|p| {
-                self.allowed_paths.contains(&p)
-                    || (kind == "dev"
-                        && name == "vector_file"
-                        && table.package.is_none()
-                        && p == Path::new(VECTOR_FILE))
-            });
-            if !allowed {
-                out.push((
-                    "dep-path",
-                    format!(
-                        "{name}: path {path} is neither a clean crate nor {VECTOR_FILE} \
-                         as an unrenamed test dependency"
-                    ),
-                ));
-            }
+        if table.path.is_some() {
             return;
         }
         let package = table.package.as_deref().unwrap_or(name);

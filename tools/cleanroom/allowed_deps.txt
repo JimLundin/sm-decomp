@@ -1,6 +1,6 @@
 # The registry crates a clean crate may depend on (MODEL §1 decision 12). `cleanroom check` refuses
-# any other registry, git or out-of-tree dependency, and on a listed one any key but `version`,
-# `features`, `default-features` and `package`.
+# any other registry or git dependency, and on a listed one any key but `version`, `features`,
+# `default-features` and `package`.
 #
 # The policy: a crate is listed when it is widely used and the standard choice for its job, std
 # doesn't cover that job, it helps model the domain, and it builds on the pinned stable toolchain.

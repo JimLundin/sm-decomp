@@ -221,7 +221,7 @@ value and zero. A captured example or a generated receipt cannot become its own 
 | Game-boundary and literal count tables | Rust `checks` rules and their `--write` modes | Apply the ledger decisions above. Keep reviewable decision and literal counts. |
 | Root and tools exception tables, `checks.toml` | Standards runners and the local Rust comment adapter | One exception file, one suite manifest. Suites describe commands and inputs. Exceptions describe reviewed waivers. |
 | 51 Cargo manifests, Cargo config, nextest config, both Clippy configs, `rustfmt.toml`, `rust-toolchain.toml`, `deny.toml`, `tools/pyproject.toml` | Cargo, nextest, Clippy, rustfmt, rustup, cargo-deny, uv and their configured tools. Cleanroom checks also read manifests as submitted. | Keep each tool's format. A model consumer uses the standards' Cargo graph. The cleanroom admission check inspects manifests before build. |
-| 106 clean-room rule fixture TOMLs | Rust cleanroom fixture tests | Keep the 105 sample Cargo manifests and one Cargo config as test inputs, including intentionally invalid examples. |
+| 87 clean-room rule fixture TOMLs | Rust cleanroom fixture tests | Keep the 87 sample Cargo manifests as test inputs, including intentionally invalid examples. |
 
 **Room-seed equivalence.** `movies/` contains eleven TOMLs including the catalogue. Three 100%
 captures share the same 331 ordered index, room and movie-frame keys. The 336-row phase capture
