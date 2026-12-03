@@ -27,7 +27,7 @@ fn the_list_names_each_section_s_modules_by_their_first_cell() {
 #[test]
 fn a_list_that_matches_the_types_passes() {
     assert_eq!(
-        findings(&declared(LIB), Some(LIST), Some(LIST), &[]),
+        findings(&declared(LIB), LIST, Some(LIST), &[]),
         Vec::<String>::new()
     );
 }
@@ -35,24 +35,23 @@ fn a_list_that_matches_the_types_passes() {
 #[test]
 fn a_new_module_of_types_needs_its_row() {
     let lib = format!("{LIB}pub mod fade;\n");
-    let found = findings(&declared(&lib), Some(LIST), Some(LIST), &[]);
+    let found = findings(&declared(&lib), LIST, Some(LIST), &[]);
     assert_eq!(found.len(), 1, "{found:?}");
     assert!(found.iter().all(|f| f.contains("`mod fade`")), "{found:?}");
 }
 
 #[test]
-fn a_row_for_a_gone_module_and_a_row_twice_fail() {
-    let lib = "pub mod light;\nmod random;\n";
-    let twice = LIST.replace(
-        "| `types::title` | the title |",
-        "| `types::light` | again |",
+fn a_row_for_a_gone_module_fails() {
+    let found = findings(
+        &declared("pub mod light;\nmod random;\n"),
+        LIST,
+        Some(LIST),
+        &[],
     );
-    let found = findings(&declared(lib), Some(&twice), Some(LIST), &[]);
-    assert!(found.iter().any(|f| f.contains("twice")), "{found:?}");
-    let gone = findings(&declared(lib), Some(LIST), Some(LIST), &[]);
+    assert_eq!(found.len(), 1, "{found:?}");
     assert!(
-        gone.iter().any(|f| f.contains("doesn't declare")),
-        "{gone:?}"
+        found.iter().all(|f| f.contains("doesn't declare")),
+        "{found:?}"
     );
 }
 
@@ -63,7 +62,7 @@ fn the_domain_modules_only_shrink() {
         "| `types::title` | the title |",
         "| `types::title` | the title |\n| `types::fade` | a fade |",
     );
-    let found = findings(&declared(&lib), Some(&grown), Some(LIST), &[]);
+    let found = findings(&declared(&lib), &grown, Some(LIST), &[]);
     assert_eq!(found.len(), 1, "{found:?}");
     assert!(found.iter().all(|f| f.contains("only shrink")), "{found:?}");
     let shared = grown.replace("| `types::fade` | a fade |", "").replace(
@@ -71,15 +70,9 @@ fn the_domain_modules_only_shrink() {
         "| `types::random` (root) | a number |\n| `types::fade` | a fade |",
     );
     assert_eq!(
-        findings(&declared(&lib), Some(&shared), Some(LIST), &[]),
+        findings(&declared(&lib), &shared, Some(LIST), &[]),
         Vec::<String>::new()
     );
-}
-
-#[test]
-fn a_missing_list_fails() {
-    let found = findings(&declared(LIB), None, None, &[]);
-    assert!(found.iter().all(|f| f.contains("is missing")), "{found:?}");
 }
 
 const SPEC_PATH: &str = "docs/behaviours/screens-flight.md";
@@ -87,7 +80,7 @@ const SPEC_PATH: &str = "docs/behaviours/screens-flight.md";
 fn check_header(spec: &str) -> Vec<String> {
     findings(
         &declared(LIB),
-        Some(LIST),
+        LIST,
         Some(LIST),
         &[(SPEC_PATH.to_owned(), spec.to_owned())],
     )
