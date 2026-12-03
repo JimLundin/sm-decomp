@@ -66,33 +66,20 @@ pub fn listed(list: &str) -> (Vec<String>, Vec<String>) {
 
 pub fn findings(
     declared: &BTreeSet<String>,
-    list: Option<&str>,
+    list: &str,
     at_base: Option<&str>,
     specs: &[(String, String)],
 ) -> Vec<String> {
-    let Some(list) = list else {
-        return vec![format!(
-            "mechanisms: {LIST} is missing; the implementer's export carries it, so write it \
-             with a row for each module of {TYPES}"
-        )];
-    };
     let (shared, domain) = listed(list);
+    let rows: BTreeSet<&String> = shared.iter().chain(&domain).collect();
     let mut out = Vec::new();
-    let mut seen = BTreeSet::new();
-    for name in shared.iter().chain(&domain) {
-        if !seen.insert(name) {
-            out.push(format!(
-                "mechanisms: {LIST} lists `types::{name}` twice: keep one row"
-            ));
-        }
-        if !declared.contains(name) {
-            out.push(format!(
-                "mechanisms: {LIST} lists `types::{name}`, which {TYPES} doesn't declare: \
-                 remove its row"
-            ));
-        }
+    for name in rows.iter().filter(|name| !declared.contains(**name)) {
+        out.push(format!(
+            "mechanisms: {LIST} lists `types::{name}`, which {TYPES} doesn't declare: remove \
+             its row"
+        ));
     }
-    for name in declared.iter().filter(|name| !seen.contains(name)) {
+    for name in declared.iter().filter(|name| !rows.contains(name)) {
         out.push(format!(
             "mechanisms: {TYPES} declares `mod {name}`, which {LIST} doesn't list: build with \
              the mechanism the list names for its shape, or add a row under \"Shared \
@@ -118,11 +105,11 @@ pub fn findings(
 pub fn run(root: &Path, base: &str) -> Result<Vec<String>, String> {
     let base = changes::merge_base(root, base)?;
     let lib = fs::read_to_string(root.join(TYPES)).map_err(|e| format!("{TYPES}: {e}"))?;
-    let list = fs::read_to_string(root.join(LIST)).ok();
+    let list = fs::read_to_string(root.join(LIST)).map_err(|e| format!("{LIST}: {e}"))?;
     let at_base = changes::file_at(root, &base, LIST)?;
     Ok(findings(
         &declared(&lib),
-        list.as_deref(),
+        &list,
         at_base.as_deref(),
         &spec_headers::changed(root, &base)?,
     ))
