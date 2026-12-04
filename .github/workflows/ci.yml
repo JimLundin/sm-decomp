@@ -76,13 +76,15 @@ jobs:
           fi
           verify="$RUNNER_TEMP/verify.txt"
           : >"$verify"
+          # Both pinned runners print this line for a unit without a pass, the unit's name first.
+          no_pass=' +FAIL +no recorded pass of '
           verify_runner() {
             local runner=$1 status=0 log
             shift
             log="$RUNNER_TEMP/verify-$runner.txt"
             "$@" >"$log" 2>&1 || status=$?
             tee -a "$verify" <"$log"
-            if [ "$status" != 0 ] && ! grep -q '^missing ' "$log"; then
+            if [ "$status" != 0 ] && ! grep -qE "$no_pass" "$log"; then
               echo "::error::$runner --verify failed without naming a missing unit (status $status)"
               return 1
             fi
@@ -91,9 +93,9 @@ jobs:
           verify_runner audit "$STANDARDS_AUDIT/rust/check.sh" step --verify "$AUDIT_CHECKS" \
             --suites= "--duplication-base=$DUPLICATION_BASE" .
           verify_runner python "$STANDARDS/python/check.sh" step --verify tools
-          missing=$(grep -c '^missing ' "$verify" || true)
+          missing=$(grep -cE "$no_pass" "$verify" || true)
           echo "missing=$missing" >>"$GITHUB_OUTPUT"
-          if grep -qE '^missing \S+ (replay|content-tests|faults) ' "$RUNNER_TEMP/verify.txt"; then
+          if grep -qE "^(replay|content-tests|faults)$no_pass" "$verify"; then
             echo "rom=true" >>"$GITHUB_OUTPUT"
           fi
       - if: steps.verify.outputs.missing != '0'
