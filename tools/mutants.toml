@@ -643,7 +643,7 @@ name = "played-title-fast-step-3"
 responsibility = "played"
 file = "crates/verify/src/replay/played/power_on.rs"
 before = "rules: &RULES,"
-after = "rules: &Rules { title: screens_title::Rules { fast_step: screens_title::FastStep::new(3).unwrap(), ..screens_title::Rules::REFERENCE }, ..Rules::REFERENCE },"
+after = "rules: &Rules { title: screens_title::Rules { fast_step: screens_title::Levels::new(3).unwrap(), ..screens_title::Rules::REFERENCE }, ..Rules::REFERENCE },"
 case = "played any-power-on 0 567"
 
 [[fault]]
