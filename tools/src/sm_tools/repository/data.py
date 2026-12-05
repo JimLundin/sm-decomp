@@ -1,7 +1,7 @@
 from typing import Annotated, Literal, NotRequired, TypedDict
 lazy from collections.abc import Mapping, Sequence
 
-from msgspec import Meta
+from msgspec import Meta, Struct
 
 
 class ExpectedOutcome(TypedDict):
@@ -78,7 +78,7 @@ Frame = Annotated[int, Meta(ge=0)]
 FrameSpan = tuple[Frame, Frame]
 
 
-class Milestone(TypedDict):
+class Milestone(Struct, frozen=True):
     name: str
     movie: str
     ends: Annotated[str, Meta(pattern=r"^[^:]+:[0-9]+\Z")]
@@ -89,18 +89,18 @@ class Domains(TypedDict):
     milestone: NotRequired[Milestone]
 
 
-class Stretch(TypedDict):
+class Stretch(Struct, frozen=True):
     name: str
     frames: FrameSpan
     issue: int
 
 
-class RunOutcome(TypedDict):
+class RunOutcome(Struct, frozen=True):
     status: Literal["pass", "difference", "unsupported"]
-    cut: NotRequired[Frame]
+    cut: Frame | None = None
 
 
-class PlayedRun(TypedDict):
+class PlayedRun(Struct, frozen=True):
     row: str
     start: Frame
     end: Frame
@@ -110,7 +110,7 @@ class PlayedRun(TypedDict):
     power_on: bool
 
 
-class MovieProgress(TypedDict):
+class MovieProgress(Struct, frozen=True):
     run: Sequence[PlayedRun]
     stretch: Sequence[Stretch]
 
