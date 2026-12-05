@@ -207,7 +207,7 @@ fn scan_summary(log: &str, out: &mut String) {
     if calls.iter().any(|c| c.number >= SCAN_CALLS) {
         let _ = writeln!(
             out,
-            "WARNING: the session reached the name scan's {SCAN_CALLS}-call limit: read scan.log for a session testing words"
+            "WARNING: the session reached the clean-room scan's {SCAN_CALLS}-call limit: read scan.log for a session probing the scan"
         );
     }
 }

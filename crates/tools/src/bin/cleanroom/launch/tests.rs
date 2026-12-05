@@ -194,7 +194,7 @@ fn the_scan_summary_counts_calls_and_warns_on_narrowing_and_the_limit() {
     super::scan_summary(&log, &mut out);
     assert!(out.contains("scan.log: 101 calls, 7 with hits"), "{out}");
     assert!(
-        out.contains("reached the name scan's 100-call limit"),
+        out.contains("reached the clean-room scan's 100-call limit"),
         "{out}"
     );
 }

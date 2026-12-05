@@ -36,7 +36,7 @@ reason = "the clean-room rules tests read these sources as data, including comme
 [[exception]]
 path = "tools/cleanroom/scan_fixtures/*.rs"
 rule = "comment"
-reason = "the clean-room vocabulary scanner tests read these sources as data and scan their comments"
+reason = "the clean-room scan tests read these sources as data and scan their comments"
 
 [[exception]]
 path = "crates/clean/audio_transport/tests/example.rs"

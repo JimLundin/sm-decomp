@@ -236,7 +236,7 @@ box. The relay is the tools project's `box-relay`, which the tool runs on a Pyth
 `tools/src/sm_tools/cleanroom/shell/box.py`, which the host's `/usr/bin/python3` runs inside it.
 
 Rebuild the salted scanner data with
-`uv run --locked --project tools cleanroom lexicon LOGS_DIR... -- WORDS ROUTES`.
+`uv run --locked --project tools cleanroom lexicon LOGS_DIR... -- ROUTES`.
 
 ### Before any confined session on the box
 

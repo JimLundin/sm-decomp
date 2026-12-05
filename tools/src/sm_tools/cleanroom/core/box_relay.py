@@ -208,7 +208,7 @@ def admitted(
     if call > SCAN_CALLS:
         return ScanReply(
             TOO_MANY,
-            f"the name scan answers {SCAN_CALLS} calls a session",
+            f"the scan answers {SCAN_CALLS} calls a session",
             f"call {call}: refused, over {SCAN_CALLS} a session",
         )
     if files is None or not scan_paths_valid(files):
@@ -241,7 +241,7 @@ def checked_answers(
     ):
         return ScanReply(
             FAILED,
-            "the name scan failed",
+            "the scan failed",
             f"call {call}: the scanner failed: {stderr}",
         )
     return answers
@@ -299,13 +299,13 @@ def over_budget(call: int, charged: Charge) -> ScanReply | None:
     if charged.spent > SCAN_SESSION_BYTES:
         return ScanReply(
             TOO_MANY,
-            f"the name scan reads {SCAN_SESSION_BYTES} bytes of new lines a session",
+            f"the scan reads {SCAN_SESSION_BYTES} bytes of new lines a session",
             f"call {call}: refused, {charged.cost} new bytes, over {SCAN_SESSION_BYTES} a session",
         )
     if charged.counted > SCAN_SESSION_FILES:
         return ScanReply(
             TOO_MANY,
-            f"the name scan reads {SCAN_SESSION_FILES} new files a session",
+            f"the scan reads {SCAN_SESSION_FILES} new files a session",
             f"call {call}: refused, {charged.fresh} new files, over {SCAN_SESSION_FILES} a session",
         )
     return None

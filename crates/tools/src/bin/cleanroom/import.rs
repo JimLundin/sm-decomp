@@ -532,7 +532,7 @@ impl Import {
     }
 
     fn names(&self, out: &mut String) -> Result<(), String> {
-        let (lex, allow) = vocabulary(&self.repo)?;
+        let lex = vocabulary(&self.repo)?;
         let changed = self.mirror.lines(&[
             "diff",
             "--name-only",
@@ -547,7 +547,7 @@ impl Import {
         for path in &changed {
             let head = self.mirror.show("main", path).unwrap_or_default();
             let start = self.mirror.show(&self.root, path);
-            for f in scan::added(&lex, &allow, path, start.as_deref(), &head) {
+            for f in scan::added(&lex, path, start.as_deref(), &head) {
                 let _ = writeln!(
                     out,
                     "scan: {}:{}: {}: {}",
@@ -559,12 +559,12 @@ impl Import {
         if added > 0 {
             refuse(
                 out,
-                &format!("the name scan finds {added} hits the export's start doesn't hold"),
+                &format!("the clean-room scan finds {added} hits the export's start doesn't hold"),
             )?;
         }
         let _ = writeln!(
             out,
-            "import: the name scan finds nothing new in {} changed files",
+            "import: the clean-room scan finds nothing new in {} changed files",
             changed.len()
         );
         Ok(())
