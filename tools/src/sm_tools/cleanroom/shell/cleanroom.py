@@ -28,22 +28,22 @@ def files(path: Path) -> Iterator[Path]:
 
 def add_markers(plain: Plain, words: str, routes: str) -> None:
     for line in lines(words):
-        word = line.partition("#")[0].strip()
-        if word:
-            plain.names[f"u:{normalise(word)}"] = None
-    for line in lines(routes):
-        if line:
-            plain.routes[line.lower()] = None
+        word, _, _ = line.partition("#")
+        if word.strip():
+            plain.names |= {f"u:{normalise(word.strip())}": None}
+    plain.routes |= dict.fromkeys(
+        line.lower() for line in lines(routes) if line
+    )
 
 
-def build_lexicon(
-    logs: Sequence[str], words: Path, routes: Path, salt: str
-) -> str:
-    plain = Plain()
+def bank_logs(plain: Plain, logs: Sequence[str]) -> None:
     for directory in logs:
         for log in sorted(files(Path(directory))):
             if log.suffix == ".txt":
                 plain.bank_log(read(log))
+
+
+def observe_sources(plain: Plain) -> None:
     sources = Path("crates/verify/src")
     original = sources / "source.rs"
     plain.observer_rust(rust.rust_tokens(read(original)))
@@ -51,6 +51,14 @@ def build_lexicon(
         if source.suffix == ".rs" and source.name != original.name:
             plain.observer_rust(rust.rust_tokens(read(source)))
     plain.observer_rust(rust.rust_tokens(read(Path("crates/data/src/pose.rs"))))
+
+
+def build_lexicon(
+    logs: Sequence[str], words: Path, routes: Path, salt: str
+) -> str:
+    plain = Plain()
+    bank_logs(plain, logs)
+    observe_sources(plain)
     for path in sorted(Path("docs/behaviours").glob("*.decode.md")):
         plain.decode_notes(read(path))
     add_markers(plain, read(words), read(routes))

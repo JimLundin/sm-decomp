@@ -2,7 +2,7 @@ from dataclasses import dataclass
 lazy from collections.abc import Iterator
 
 import tree_sitter_rust
-from ordered import FrozenList
+from ordered import FrozenList, FrozenOrderedSet
 from tree_sitter import Language, Node, Parser
 
 RUST = Language(tree_sitter_rust.language())
@@ -30,22 +30,22 @@ class RustSyntax:
 
 
 def span(node: Node | None) -> Span | None:
-    return None if node is None else Span(node.start_byte, node.end_byte)
+    return Span(node.start_byte, node.end_byte) if node is not None else None
 
 
 def child(node: Node | None, kind: str) -> Node | None:
-    if node is None:
-        return None
-    return next((found for found in node.children if found.type == kind), None)
+    children = node.children if node is not None else ()
+    return next((found for found in children if found.type == kind), None)
 
 
 def opening_comment_line(node: Node, body: Node | None) -> int | None:
-    if child(node, "visibility_modifier") is None or body is None:
-        return None
-    first = next(iter(body.named_children), None)
-    if first is None or first.type != "line_comment":
-        return None
-    return first.start_point.row + 1
+    match child(node, "visibility_modifier"), body:
+        case Node(), Node(named_children=[first, *_]) if (
+            first.type == "line_comment"
+        ):
+            return first.start_point.row + 1
+        case _:
+            return None
 
 
 def function(source: bytes, node: Node) -> RustFunction:
@@ -54,9 +54,9 @@ def function(source: bytes, node: Node) -> RustFunction:
     return RustFunction(
         Span(node.start_byte, node.end_byte),
         span(body),
-        ""
-        if name is None
-        else source[name.start_byte : name.end_byte].decode(),
+        source[name.start_byte : name.end_byte].decode()
+        if name is not None
+        else "",
         span(child(child(node, "function_modifiers"), "const")),
         opening_comment_line(node, body),
     )
@@ -89,24 +89,37 @@ def visible_opening_comment_lines(syntax: RustSyntax) -> Iterator[int]:
             yield line
 
 
+SKIPPED = FrozenOrderedSet(("line_comment", "block_comment", "char_literal"))
+STRINGS = FrozenOrderedSet(("string_literal", "raw_string_literal"))
+SPLIT = FrozenOrderedSet(("::", "..", "..=", "=>", "&&", "||", "<<", ">>"))
+
+
+def leaf_tokens(text: str) -> FrozenList[str]:
+    if text in SPLIT:
+        return FrozenList(text)
+    return FrozenList((text,) if text else ())
+
+
+def expanded(
+    node: Node, source: bytes
+) -> tuple[FrozenList[Node], FrozenList[str]]:
+    if node.type in SKIPPED:
+        return FrozenList(), FrozenList()
+    if node.type in STRINGS:
+        return FrozenList(), FrozenList(('""',))
+    if node.child_count:
+        return FrozenList(reversed(node.children)), FrozenList()
+    return FrozenList(), leaf_tokens(
+        source[node.start_byte : node.end_byte].decode()
+    )
+
+
 def rust_tokens(src: str) -> list[str]:
     source = src.encode()
     pending = [Parser(RUST).parse(source).root_node]
     tokens: list[str] = []
     while pending:
-        node = pending.pop()
-        if node.type in {"line_comment", "block_comment", "char_literal"}:
-            continue
-        if node.type in {"string_literal", "raw_string_literal"}:
-            tokens.append('""')
-        elif node.child_count:
-            pending.extend(reversed(node.children))
-        else:
-            text = source[node.start_byte : node.end_byte].decode()
-            if text:
-                tokens.extend(
-                    text
-                    if text in {"::", "..", "..=", "=>", "&&", "||", "<<", ">>"}
-                    else (text,)
-                )
+        children, found = expanded(pending.pop(), source)
+        pending.extend(children)
+        tokens.extend(found)
     return tokens
