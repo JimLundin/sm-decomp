@@ -94,7 +94,7 @@ def findings(root: Path, base: str) -> FrozenList[str]:
 
 
 def run(arguments: Sequence[str]) -> int:
-    base = arguments[0] if arguments else "origin/main"
+    base = next(iter(arguments), "origin/main")
     try:
         root = Path(
             read("rev-parse", "--show-toplevel", cwd=Path.cwd()).strip()

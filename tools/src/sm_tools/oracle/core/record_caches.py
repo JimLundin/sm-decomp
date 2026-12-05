@@ -30,15 +30,14 @@ BUNDLE_PARTS = FrozenList(("pads", "seeds"))
 
 def rows_of(text: str) -> FrozenList[str]:
     rows = (
-        "".join(line.split("#", 1)[0].split()) for line in text.splitlines()
+        "".join(kept.split())
+        for kept, _, _ in (line.partition("#") for line in text.splitlines())
     )
     return FrozenList(dict.fromkeys(row for row in rows if row))
 
 
 def jobs_of(arguments: Sequence[str]) -> str:
-    if len(arguments) > JOBS_ARGUMENT:
-        return arguments[JOBS_ARGUMENT]
-    return DEFAULT_JOBS
+    return next(iter(arguments[JOBS_ARGUMENT:]), DEFAULT_JOBS)
 
 
 def usable_arguments(arguments: Sequence[str]) -> bool:

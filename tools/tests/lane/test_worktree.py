@@ -271,8 +271,8 @@ def test_add_refuses_a_lane_past_the_most_worktrees_with_a_build(
 def test_concurrent_adds_share_the_final_build_slot(fixture: Fixture) -> None:
     (fixture.seed / "target/.seeded").touch()
     fixture.monkeypatch.setenv("SM_LANE_MAX", "1")
-    arrived = Queue[None]()
-    start = Queue[None]()
+    arrived: Queue[None] = Queue()
+    start: Queue[None] = Queue()
     flock = fcntl.flock
 
     def race_for_slot(file: BinaryIO, flags: int) -> None:
@@ -346,7 +346,8 @@ def test_usage_lists_worktrees_and_ranks_reclaimable_builds(
 
     assert run(("usage",)) == 0
     lines = fixture.capsys.readouterr().out.splitlines()
-    assert lines[0].split() == [
+    header, *rows = lines
+    assert header.split() == [
         "TARGET",
         "ON",
         "MAIN",
@@ -355,7 +356,7 @@ def test_usage_lists_worktrees_and_ranks_reclaimable_builds(
         "WORKTREE",
     ]
     assert FrozenOrderedSet(
-        line.split("  ")[-1] for line in lines[1:]
+        path for *_, path in (line.split("  ") for line in rows)
     ) == FrozenOrderedSet(
         map(str, (fixture.repo, fixture.seed, small, large, fresh))
     )
@@ -663,8 +664,9 @@ def test_an_override_claims_the_blocked_issue_and_prints_its_reason(
         {},
         FrozenList(("--unblocked", reason, "--issue", "1091")),
     )
-    assert fixture.gh_calls[0] == BLOCKED_BY.format(1091)
-    assert fixture.gh_calls[1] == ASSIGN.format(1091)
+    first, second, *_ = fixture.gh_calls
+    assert first == BLOCKED_BY.format(1091)
+    assert second == ASSIGN.format(1091)
     audit = next(line for line in out.splitlines() if "coord-log:" in line)
     assert "screens-arrival" in audit
     assert "#1091" in audit
@@ -679,8 +681,9 @@ def test_closed_dependencies_allow_a_claim(fixture: Fixture) -> None:
         {"FAKE_GH_BLOCKED_BY_1091": json.dumps([[closed]])},
         FrozenList(("--issue", "1091")),
     )
-    assert fixture.gh_calls[0] == BLOCKED_BY.format(1091)
-    assert fixture.gh_calls[1] == ASSIGN.format(1091)
+    first, second, *_ = fixture.gh_calls
+    assert first == BLOCKED_BY.format(1091)
+    assert second == ASSIGN.format(1091)
 
 
 @pytest.mark.parametrize(

@@ -18,6 +18,7 @@ from ordered import FrozenList
 
 from sm_tools.oracle.core.record_caches import (
     BUNDLE_PARTS,
+    JOBS_ARGUMENT,
     JOBS_REFUSAL,
     POSITIVE,
     ROW,
@@ -44,8 +45,8 @@ from sm_tools.oracle.core.record_caches import (
     usable_arguments,
     waits,
 )
+from sm_tools.shell.checkout import ROOT
 
-ROOT = Path(__file__).resolve().parents[5]
 RENAME_EXCHANGE = 2
 AT_FDCWD = -100
 AMBIENT = os.environ
@@ -114,9 +115,13 @@ def publish(source: Path, target: Path) -> None:
 
 
 def record(batch: Batch, row: str) -> bool:
-    if not ROW.fullmatch(row):
-        print(invalid_row(row), file=sys.stderr, flush=True)
-        return False
+    if ROW.fullmatch(row):
+        return record_valid(batch, row)
+    print(invalid_row(row), file=sys.stderr, flush=True)
+    return False
+
+
+def record_valid(batch: Batch, row: str) -> bool:
     with (batch.cache / ".locks" / row).open("a", encoding="utf-8") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -127,23 +132,40 @@ def record(batch: Batch, row: str) -> bool:
 
 
 def record_locked(batch: Batch, row: str) -> bool:
-    target = batch.cache / row
-    log = batch.cache / ".logs" / f"{row}.log"
-    if not (batch.bundle / "pads" / f"{row}.pads").is_file():
-        print(no_pads(row), flush=True)
-        return False
+    if (batch.bundle / "pads" / f"{row}.pads").is_file():
+        return record_padded(batch, row)
+    print(no_pads(row), flush=True)
+    return False
+
+
+def held_frames(batch: Batch, row: str, requested: str) -> str | None:
+    if not (batch.cache / row / "lean.txt").is_file():
+        return None
+    return batch.cache_check(batch.cache, row, requested)
+
+
+def carried_watches(batch: Batch, row: str, requested: str) -> str:
+    if not (batch.cache / row / "lean.txt").is_file():
+        return requested
+    combined = batch.cache_check(batch.cache, row, "--carry-watches", requested)
+    return combined if combined is not None else requested
+
+
+def record_padded(batch: Batch, row: str) -> bool:
     requested = batch.environment.get("WATCH_PCS", "")
-    if (target / "lean.txt").is_file():
-        if (
-            frames := batch.cache_check(batch.cache, row, requested)
-        ) is not None:
+    match held_frames(batch, row, requested):
+        case None:
+            return record_fresh(
+                batch, row, carried_watches(batch, row, requested)
+            )
+        case frames:
             print(cached(row, frames), flush=True)
             return True
-        combined = batch.cache_check(
-            batch.cache, row, "--carry-watches", requested
-        )
-        if combined is not None:
-            requested = combined
+
+
+def record_fresh(batch: Batch, row: str, requested: str) -> bool:
+    target = batch.cache / row
+    log = batch.cache / ".logs" / f"{row}.log"
     started = time.monotonic()
     with tempfile.TemporaryDirectory(
         prefix=".record.", dir=batch.cache
@@ -163,16 +185,18 @@ def record_locked(batch: Batch, row: str) -> bool:
             if status != 0:
                 _ = output.write(oracle_exit(status))
         seconds = round(time.monotonic() - started)
-        if (
-            status == 0
-            and (frames := batch.cache_check(staged, row, requested, log=log))
-            is not None
-        ):
+        frames = (
+            batch.cache_check(staged, row, requested, log=log)
+            if status == 0
+            else None
+        )
+        published = frames is not None
+        if published:
             publish(staged / row, target)
             print(recorded(row, frames, seconds), flush=True)
-            return True
-    print(failed(row, seconds, str(log)), flush=True)
-    return False
+    if not published:
+        print(failed(row, seconds, str(log)), flush=True)
+    return published
 
 
 def cache_reader(environment: Mapping[str, str]) -> FrozenList[str]:
@@ -197,7 +221,7 @@ def missing_input(bundle: Path, rom: Path) -> str | None:
 def reader_refusal(
     checker: FrozenList[str], lock: Path, environment: Mapping[str, str]
 ) -> str | None:
-    executable = checker[0]
+    executable, *_ = checker
     if not shutil.which(executable, path=environment.get("PATH")):
         return reader_unavailable(executable)
     listed = subprocess.run(
@@ -246,8 +270,8 @@ def batch(
     if not POSITIVE.fullmatch(jobs):
         print(JOBS_REFUSAL, file=sys.stderr)
         return 2
-    rows_file, bundle = arguments[0], Path(arguments[1])
-    rom, cache = Path(arguments[2]), Path(arguments[3])
+    rows_file, *paths = arguments[:JOBS_ARGUMENT]
+    bundle, rom, cache = (Path(path) for path in paths)
     if missing := missing_input(bundle, rom):
         print(missing, file=sys.stderr)
         return 1

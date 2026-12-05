@@ -25,7 +25,6 @@ from sm_tools.oracle.core.relock import (
     Cut,
     Derivation,
     Player,
-    RefusedError,
     Seed,
     TableSeed,
     Verdict,
@@ -69,8 +68,8 @@ from sm_tools.oracle.core.relock import (
 )
 from sm_tools.repository.data import MovieSeeds
 from sm_tools.shell import repository_data
+from sm_tools.shell.checkout import ROOT
 
-ROOT = Path(__file__).resolve().parents[5]
 LOCK = ROOT / "scenarios/locks/lsnes.toml"
 MOVIE_TABLES = ROOT / "movies"
 TABLE_PREFIX = "room-seeds-"
@@ -95,16 +94,18 @@ def held_seeds(directory: Path) -> FrozenOrderedSet[Seed]:
 def table_seeds(
     path: Path,
 ) -> FrozenOrderedDict[str, FrozenOrderedDict[int, TableSeed]]:
-    rows = repository_data.read(path, MovieSeeds)["seed"]
+    rows = repository_data.read(path, MovieSeeds).get("seed")
     return indexed_seeds(
         FrozenList(
             (
                 capture,
-                entry["room_index"],
-                TableSeed(row["room"], row["movie_frame"], entry.get("nmi")),
+                entry.get("room_index"),
+                TableSeed(
+                    row.get("room"), row.get("movie_frame"), entry.get("nmi")
+                ),
             )
             for row in rows
-            for capture, entry in row["capture"].items()
+            for capture, entry in row.get("capture").items()
         )
     )
 
@@ -176,7 +177,7 @@ class Relock:
         value = self.environment.get(name)
         if not value:
             message = f"set {name}"
-            raise RefusedError(message)
+            raise ValueError(message)
         return value
 
     def staggered(self, tasks: Sequence[Callable[[], None]]) -> None:
@@ -276,31 +277,35 @@ class Relock:
             data = record.read_bytes()
             captured = captured_wram(self.environment, cut.capture, cut.index)
             expected = self.expected(cut, captured)
-            counter = realign_counter(data, expected)
-            if counter is None or expected is None:
-                continue
-            table = (
-                self.logs / "tables" / f"realign-{cut.capture}-{cut.index}.toml"
+            match realign_counter(data, expected), expected:
+                case int() as counter, int() as wanted:
+                    self.realign(cut, stem, counter, wanted)
+                case _:
+                    pass
+
+    def realign(
+        self, cut: Cut, stem: Path, counter: int, expected: int
+    ) -> None:
+        table = self.logs / "tables" / f"realign-{cut.capture}-{cut.index}.toml"
+        _ = table.write_text(
+            seed_toml(cut.capture, cut.index, cut.room, cut.frame + 1)
+        )
+        realigned = self.logs / "realign"
+        realigned.mkdir(exist_ok=True)
+        command = realign_command(
+            self.player(cut.movie),
+            f"{stem}.lss",
+            cut,
+            str(table),
+            str(realigned),
+        )
+        log = self.logs / f"realign-{cut.capture}-{cut.index}.log"
+        _ = logged(command, log, check=True)
+        for suffix in (".lss", ".record"):
+            _ = (realigned / f"{seed_name(cut.index)}{suffix}").replace(
+                stem.with_suffix(suffix)
             )
-            _ = table.write_text(
-                seed_toml(cut.capture, cut.index, cut.room, cut.frame + 1)
-            )
-            realigned = self.logs / "realign"
-            realigned.mkdir(exist_ok=True)
-            command = realign_command(
-                self.player(cut.movie),
-                f"{stem}.lss",
-                cut,
-                str(table),
-                str(realigned),
-            )
-            log = self.logs / f"realign-{cut.capture}-{cut.index}.log"
-            _ = logged(command, log, check=True)
-            for suffix in (".lss", ".record"):
-                _ = (realigned / f"{seed_name(cut.index)}{suffix}").replace(
-                    stem.with_suffix(suffix)
-                )
-            print(realign_done(cut, counter, expected), flush=True)
+        print(realign_done(cut, counter, expected), flush=True)
 
     def check_cut(self, cut: Cut) -> Verdict:
         stem = seed_path(self.out, cut.capture, cut.index)
@@ -407,7 +412,7 @@ def pack(tree: Path, rom: Path) -> None:
         check=True,
     )
     if decrypted.stdout != plain.read_bytes():
-        raise RefusedError(not_decrypted(name))
+        raise ValueError(not_decrypted(name))
     print(pinned(name, sha256(encrypted), str(encrypted)))
 
 
@@ -490,12 +495,12 @@ def dispatch(arguments: Sequence[str], environment: Mapping[str, str]) -> int:
             print("\n".join(plan_seeds(Path(native), Path(ladders))))
             return 0
         case ["cut", plan_path, out, logs, *rest]:
-            phase = rest[0] if rest else ALL_PHASES
+            phase, *windows = rest or (ALL_PHASES,)
             relock = Relock(
                 Path(plan_path),
                 Path(out),
                 Path(logs),
-                FrozenOrderedSet(rest[1:]),
+                FrozenOrderedSet(windows),
                 environment,
                 room_tables(),
             )
@@ -513,6 +518,6 @@ def dispatch(arguments: Sequence[str], environment: Mapping[str, str]) -> int:
 def run(arguments: Sequence[str], environment: Mapping[str, str]) -> int:
     try:
         return dispatch(arguments, environment)
-    except (RefusedError, ValueError) as error:
+    except ValueError as error:
         print(f"relock: {error}", file=sys.stderr)
         return 2

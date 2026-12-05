@@ -66,10 +66,10 @@ def gh(*arguments: str, timeout: int = GH_SECONDS) -> str:
             check=False,
         )
     except subprocess.TimeoutExpired as error:
-        message = f"gh {arguments[0]} {arguments[1]} timed out"
+        message = f"gh {' '.join(arguments[:2])} timed out"
         raise LandingError(message) from error
     if done.returncode != 0:
-        message = f"gh {arguments[0]} {arguments[1]}: {done.stderr.strip()}"
+        message = f"gh {' '.join(arguments[:2])}: {done.stderr.strip()}"
         raise LandingError(message)
     return done.stdout
 
@@ -173,6 +173,10 @@ class Landing:
     @property
     def branch(self) -> str:
         return f"land/{self.name}"
+
+    @property
+    def body(self) -> Path | None:
+        return self.body_file if self.title is not None else None
 
     @property
     def worktree(self) -> Path:
@@ -283,14 +287,15 @@ def measure(landing: Landing, volume: Callable[[Path, str], str]) -> None:
     measured = volume(landing.worktree, landing_base)
     print(measured, end="", flush=True)
     grown = change(measured)
-    if landing.title is None or landing.body_file is None:
-        if hint := growth_hint(grown):
-            print(hint, flush=True)
-        return
-    if refused := growth_refused(
-        grown, body_text(landing.body_file), landing_base
-    ):
-        raise refused
+    match landing.body:
+        case None:
+            if hint := growth_hint(grown):
+                print(hint, flush=True)
+        case body_file:
+            if refused := growth_refused(
+                grown, body_text(body_file), landing_base
+            ):
+                raise refused
 
 
 def open_pr(
@@ -337,6 +342,26 @@ def report_run(github: GitHub, pr: int, run: WorkflowRun) -> None:
     print(f"{label}: {queue_summary(timings)}", flush=True)
 
 
+def polled_ci(
+    landing: Landing, github: GitHub, pr: int, head: str
+) -> WorkflowRun | None:
+    try:
+        return ci_now(landing, github, pr, head)
+    except RunListingError:
+        raise
+    except LandingError as error:
+        print(f"#{pr} is not ready: {error}", flush=True)
+        return None
+
+
+def finished(run: WorkflowRun, head: str) -> None:
+    if run.conclusion != SUCCESS:
+        message = (
+            f"the CI run on {head[:9]} ended {run.conclusion}; read its log"
+        )
+        raise LandingError(message, 4)
+
+
 def wait_for_ci(
     landing: Landing,
     github: GitHub,
@@ -345,21 +370,11 @@ def wait_for_ci(
     wait: Callable[[], None],
 ) -> None:
     for _ in range(POLLS):
-        try:
-            run = ci_now(landing, github, pr, head)
-        except RunListingError:
-            raise
-        except LandingError as error:
-            print(f"#{pr} is not ready: {error}", flush=True)
-            run = None
+        run = polled_ci(landing, github, pr, head)
         if run and run.status == "completed" and run.conclusion != PENDING:
             report_run(github, pr, run)
-            if run.conclusion == SUCCESS:
-                return
-            message = (
-                f"the CI run on {head[:9]} ended {run.conclusion}; read its log"
-            )
-            raise LandingError(message, 4)
+            finished(run, head)
+            return
         wait()
     message = f"#{pr} timed out"
     raise LandingError(message, 5)
@@ -374,15 +389,20 @@ def remove_worktree(repo: Path, path: Path) -> None:
 def clean_local(
     repo: Path, branch: str, path: Path | None, target: str, *, dry_run: bool
 ) -> bool:
-    verb = "would remove" if dry_run else "removed"
     local = tip(repo, f"refs/heads/{branch}")
-    if not local:
-        return True
-    if not on(git(repo, "cherry", target, local)):
+    if local and on(git(repo, "cherry", target, local)):
+        return remove_local(repo, branch, path, local, dry_run=dry_run)
+    if local:
         print(f"kept {branch}: {local[:9]} is not on main", flush=True)
-        return True
-    if path:
-        reason = held(
+    return True
+
+
+def remove_local(
+    repo: Path, branch: str, path: Path | None, local: str, *, dry_run: bool
+) -> bool:
+    verb = "would remove" if dry_run else "removed"
+    reason = (
+        held(
             git(
                 path,
                 "status",
@@ -391,9 +411,13 @@ def clean_local(
                 "--untracked-files=all",
             )
         )
-        if reason:
-            print(f"kept {path}: {reason}", flush=True)
-            return False
+        if path
+        else None
+    )
+    if reason:
+        print(f"kept {path}: {reason}", flush=True)
+        return False
+    if path:
         if not dry_run:
             remove_worktree(repo, path)
         print(f"{verb} worktree {path}", flush=True)
@@ -500,22 +524,25 @@ def land(
     measure(landing, volume)
     head = prove(landing, checks(landing.worktree, base(landing)))
     print(f"CHECKED {head[:9]} {landing.branch}", flush=True)
-    if landing.title is None or landing.body_file is None:
-        planned = f"push {NOTES} and {landing.branch} at {head[:9]}"
-        print(f"dry run: would {planned}, open its PR and land it", flush=True)
-        clean(landing, head, dry_run=True)
-        return
-    merge(landing, github, head, landing.body_file, wait)
-    clean(landing, head, dry_run=False)
+    match landing.body:
+        case None:
+            planned = f"push {NOTES} and {landing.branch} at {head[:9]}"
+            print(
+                f"dry run: would {planned}, open its PR and land it", flush=True
+            )
+            clean(landing, head, dry_run=True)
+        case body_file:
+            merge(landing, github, head, body_file, wait)
+            clean(landing, head, dry_run=False)
 
 
 def checks_in(worktree: Path, landing_base: str) -> FrozenList[FrozenList[str]]:
-    full = standards(worktree)
-    audit = standards(worktree, audit=True)
-    if full is None or audit is None:
-        message = "no standards checkout to run the checks with"
-        raise LandingError(message)
-    return proving(str(full), str(audit), landing_base)
+    match standards(worktree), standards(worktree, audit=True):
+        case Path() as full, Path() as audit:
+            return proving(str(full), str(audit), landing_base)
+        case _:
+            message = "no standards checkout to run the checks with"
+            raise LandingError(message)
 
 
 def parser() -> argparse.ArgumentParser:

@@ -6,14 +6,16 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections import Counter
 from pathlib import Path
-lazy from collections.abc import Generator, Sequence
+lazy from collections.abc import Generator, Iterator, Sequence
 
 from msgspec import DecodeError
-from ordered import FrozenList, FrozenOrderedSet
+from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.ci.shell.mtimes import date_since
 from sm_tools.lane.core.land import RUST_CHECKS, LandingError, audit_command
+from sm_tools.lane.core.pyproject import Pyproject
 from sm_tools.lane.core.worktree import (
     ADD_LOCK,
     BOARD_ID,
@@ -37,7 +39,6 @@ from sm_tools.lane.core.worktree import (
     Checkout,
     Lane,
     LaneClaims,
-    Pyproject,
     checkouts,
     claim_failed,
     claimed,
@@ -100,30 +101,34 @@ def take_build(seed: Path, target: Path) -> str:
     return how
 
 
-def target_sizes(target: Path) -> tuple[int, int]:
-    size = unique = 0
-    links: dict[tuple[int, int], tuple[int, int, int]] = {}
+def file_stats(target: Path) -> Iterator[os.stat_result]:
     for folder, _, names in os.walk(target):
         for name in names:
-            try:
-                found = (Path(folder) / name).lstat()
-            except FileNotFoundError:
-                continue
-            allocated = found.st_blocks * 512
-            if found.st_nlink == 1:
-                size += allocated
-                unique += allocated
-            else:
-                key = (found.st_dev, found.st_ino)
-                count, length, total = links.get(
-                    key, (0, allocated, found.st_nlink)
-                )
-                links[key] = (count + 1, length, total)
+            with contextlib.suppress(FileNotFoundError):
+                yield (Path(folder) / name).lstat()
+
+
+def target_sizes(target: Path) -> tuple[int, int]:
+    stats = FrozenList(file_stats(target))
+    single = sum(
+        found.st_blocks * 512 for found in stats if found.st_nlink == 1
+    )
+    linked = FrozenList(
+        ((found.st_dev, found.st_ino), found.st_blocks * 512, found.st_nlink)
+        for found in stats
+        if found.st_nlink != 1
+    )
+    seen = Counter(key for key, _, _ in linked)
+    first = FrozenOrderedDict(
+        (key, (length, total)) for key, length, total in reversed(linked)
+    )
     return (
-        size + sum(length for _, length, _ in links.values()),
-        unique
+        single + sum(length for length, _ in first.values()),
+        single
         + sum(
-            length for count, length, total in links.values() if count == total
+            length
+            for key, (length, total) in first.items()
+            if seen.get(key) == total
         ),
     )
 
@@ -192,7 +197,7 @@ def landed(checkout: Checkout, repo: Path) -> bool:
             f"refs/heads/{checkout.branch}",
             cwd=repo,
         ).stdout.split()
-        base = created[-1] if created else "origin/main"
+        *_, base = created or ("origin/main",)
         try:
             mine = identity(repo, f"{base}..{checkout.branch}")
             return bool(mine) and mine <= identity(repo, f"{base}..origin/main")
@@ -386,38 +391,47 @@ def capped(path: Path, repo: Path, seed: Path) -> str | None:
 
 
 def prune(repo: Path, seed: Path, *, dry_run: bool) -> int:
-    for checkout in lane_checkouts(repo, seed):
-        if (target := target_of(checkout)) is None:
-            continue
-        on_main = landed(checkout, repo)
-        if blocker := prune_blocker(checkout, repo, on_main=on_main):
-            print(f"kept {target}: {blocker}")
-            continue
-        with gate_available(
-            Path(checkout.path), create=not dry_run
-        ) as available:
-            if not available:
-                print(f"kept {target}: a gate holds its lock")
-                continue
-            if target_of(checkout) is None:
-                continue
-            _, size = target_sizes(target)
-            if not dry_run:
-                path = Path(checkout.path)
-                if (
-                    git_out("rev-parse", "HEAD", cwd=path).strip()
-                    != checkout.head
-                ):
-                    print(f"kept {target}: its head changed")
-                    continue
-                if blocker := prune_blocker(checkout, repo, on_main=on_main):
-                    print(f"kept {target}: {blocker}")
-                    continue
-                if not is_lane(checkout, seed.resolve()):
-                    continue
-                shutil.rmtree(target)
-            print(pruned_line(checkout, size, dry_run=dry_run))
+    for checkout, target in (
+        (checkout, target)
+        for checkout in lane_checkouts(repo, seed)
+        if (target := target_of(checkout)) is not None
+    ):
+        prune_target(checkout, target, repo, seed, dry_run=dry_run)
     return 0
+
+
+def prune_target(
+    checkout: Checkout, target: Path, repo: Path, seed: Path, *, dry_run: bool
+) -> None:
+    on_main = landed(checkout, repo)
+    if blocker := prune_blocker(checkout, repo, on_main=on_main):
+        print(f"kept {target}: {blocker}")
+        return
+    with gate_available(Path(checkout.path), create=not dry_run) as available:
+        if not available:
+            print(f"kept {target}: a gate holds its lock")
+        elif target_of(checkout) is not None:
+            _, size = target_sizes(target)
+            if dry_run or removed(
+                checkout, target, repo, seed, on_main=on_main
+            ):
+                print(pruned_line(checkout, size, dry_run=dry_run))
+
+
+def removed(
+    checkout: Checkout, target: Path, repo: Path, seed: Path, *, on_main: bool
+) -> bool:
+    path = Path(checkout.path)
+    if git_out("rev-parse", "HEAD", cwd=path).strip() != checkout.head:
+        print(f"kept {target}: its head changed")
+        return False
+    if blocker := prune_blocker(checkout, repo, on_main=on_main):
+        print(f"kept {target}: {blocker}")
+        return False
+    lane = is_lane(checkout, seed.resolve())
+    if lane:
+        shutil.rmtree(target)
+    return lane
 
 
 def status(repo: Path, seed: Path) -> int:
@@ -529,31 +543,38 @@ def fetch_standards(rev: str, place: Path) -> None:
 
 def standards(top: Path, *, audit: bool = False) -> Path | None:
     variable = "STANDARDS_AUDIT" if audit else "STANDARDS"
-    if chosen := os.environ.get(variable):
-        place = Path(chosen)
-    else:
-        config = top / "tools/pyproject.toml"
-        try:
-            tool = read(config, Pyproject).tool
-        except (OSError, RepositoryDataError) as error:
-            print(f"could not read the standards pin: {error}. Set {variable}.")
-            return None
-        if audit and tool.sm_tools is None:
-            return None
-        rev = (
-            tool.sm_tools.standards.audit
-            if audit and tool.sm_tools is not None
-            else tool.uv.sources.ordered.rev
-        )
-        place = scratch() / "sm-standards" / rev
-        if not (place / "rust/check.sh").is_file():
-            fetch_standards(rev, place)
+    chosen = os.environ.get(variable)
+    place = (
+        Path(chosen) if chosen else pinned_standards(top, variable, audit=audit)
+    )
+    if place is None:
+        return None
     if (place / "rust/check.sh").is_file() and (
         audit or (place / "python/check.sh").is_file()
     ):
         return place
     print(f"no standards runner at {place}. Set {variable}.")
     return None
+
+
+def pinned_standards(top: Path, variable: str, *, audit: bool) -> Path | None:
+    config = top / "tools/pyproject.toml"
+    try:
+        tool = read(config, Pyproject).tool
+    except (OSError, RepositoryDataError) as error:
+        print(f"could not read the standards pin: {error}. Set {variable}.")
+        return None
+    if audit and tool.sm_tools is None:
+        return None
+    rev = (
+        tool.sm_tools.standards.audit
+        if audit and tool.sm_tools is not None
+        else tool.uv.sources.ordered.rev
+    )
+    place = scratch() / "sm-standards" / rev
+    if not (place / "rust/check.sh").is_file():
+        fetch_standards(rev, place)
+    return place
 
 
 def show_standards(top: Path) -> int:
@@ -567,7 +588,8 @@ def show_standards(top: Path) -> int:
 
 
 class ClaimError(Exception):
-    pass
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
 
 
 def gh(repo: Path, *arguments: str) -> str:

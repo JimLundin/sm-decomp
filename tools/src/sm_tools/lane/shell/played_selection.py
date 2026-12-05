@@ -14,6 +14,7 @@ from sm_tools.ci.core.witnesses import single_test, verdict_without_output
 from sm_tools.core.engine_runner import BuildContext, BuildRequest, CargoTarget
 from sm_tools.shell import process, run_context
 from sm_tools.shell.engine_runner import Job, JobResult, workspace_packages
+lazy from sm_tools.core.engine_runner import Receipt
 
 TEST = "replay::played::tests::reviewed_runs_hold"
 RANGE = re.compile(r"([^/\s]+)/([0-9]+)-([0-9]+)")
@@ -45,6 +46,24 @@ def output(
     return child.returncode, "".join(lines)
 
 
+def workspace_package(root: Path, manifest: Path) -> str:
+    match workspace_packages(root).get(manifest):
+        case None:
+            message = f"{manifest} is not a workspace package"
+            raise ValueError(message)
+        case package:
+            return package
+
+
+def artifact(paths: Mapping[BuildRequest, Path], request: BuildRequest) -> str:
+    match paths.get(request):
+        case None:
+            message = f"no artifact for {request.target.name}"
+            raise ValueError(message)
+        case path:
+            return str(path)
+
+
 def reviewed_job(
     request: BuildRequest,
     verify: Path,
@@ -58,7 +77,7 @@ def reviewed_job(
     ) -> JobResult:
         status, text = output(
             (
-                str(paths[request]),
+                artifact(paths, request),
                 *single_test(TEST, "--ignored"),
                 "--nocapture",
             ),
@@ -95,17 +114,19 @@ def diagnostic_job(
         start,
         end,
         "--cache",
-        environment["SM_CACHE"],
+        environment.get("SM_CACHE", ""),
         "--rom",
-        environment["SM_ROM"],
+        environment.get("SM_ROM", ""),
         "--lock",
-        environment["SM_LOCK"],
+        environment.get("SM_LOCK", ""),
     )
 
     def diagnostic(
         paths: Mapping[BuildRequest, Path], _scratch: Path
     ) -> JobResult:
-        status, _ = output((str(paths[request]), *arguments), root, environment)
+        status, _ = output(
+            (artifact(paths, request), *arguments), root, environment
+        )
         return JobResult("failed" if status else "passed")
 
     return Job(f"diagnostic {selector}", FrozenList((request,)), diagnostic)
@@ -119,7 +140,7 @@ def played_jobs(
     diagnostic: bool,
 ) -> FrozenList[Job]:
     verify = root / "crates/verify"
-    package = workspace_packages(root)[verify]
+    package = workspace_package(root, verify)
     context = BuildContext(
         root, root / (environment.get("CARGO_TARGET_DIR") or "target"), "verify"
     )
@@ -149,17 +170,15 @@ def run(arguments: Sequence[str]) -> int:
     )
     _ = parser.add_argument("selectors", nargs="*", metavar="ROW[/START-END]")
     args = parser.parse_args(arguments, namespace=Arguments())
-    if args.diagnostic and (
-        not args.selectors
-        or not all(RANGE.fullmatch(row) for row in args.selectors)
-    ):
+    if args.diagnostic and not explicit_cuts(args.selectors):
         parser.error(
             "--diagnostic requires one or more ROW/START-END selectors"
         )
-    for name in REQUIRED:
-        if not os.environ.get(name):
-            print(f"played: set {name}", file=sys.stderr)
-            return 2
+    if missing := next(
+        (name for name in REQUIRED if not os.environ.get(name)), None
+    ):
+        print(f"played: set {missing}", file=sys.stderr)
+        return 2
     root = Path(process.git_out("rev-parse", "--show-toplevel").strip())
     environment = os.environ | {
         "SM_LOCK": os.environ.get("SM_LOCK") or str(root / LOCK)
@@ -179,12 +198,20 @@ def run(arguments: Sequence[str]) -> int:
             "selectors": " ".join(args.selectors),
         },
     )
+    return exit_status(receipt, diagnostic=args.diagnostic)
+
+
+def explicit_cuts(selectors: Sequence[str]) -> bool:
+    return bool(selectors) and all(RANGE.fullmatch(row) for row in selectors)
+
+
+def exit_status(receipt: Receipt, *, diagnostic: bool) -> int:
     if receipt.passed:
         return 0
     if (
-        mode == "reviewed"
-        and receipt.jobs[0].outcome == "incomplete"
+        not diagnostic
+        and [job.outcome for job in receipt.jobs[:1]] == ["incomplete"]
         and all(result.outcome == "passed" for result in receipt.builds)
     ):
         return 4
-    return 1 if args.diagnostic else 101
+    return 1 if diagnostic else 101
