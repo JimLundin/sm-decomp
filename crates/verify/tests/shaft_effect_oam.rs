@@ -12,14 +12,14 @@ fn first_smoke_picture_matches_the_prepared_and_published_oam_prefix() {
     let path = |key| PathBuf::from(std::env::var_os(key).unwrap());
     let lock = Lock::parse(&std::fs::read_to_string(path("SM_LOCK")).unwrap()).unwrap();
     let row = lock.row(&RowId("chain-any-0010-DF8D".into())).unwrap();
-    let cache = Cache::open(&path("SM_CACHE"), row).unwrap();
-    let record = |cut| {
-        let entry = cache
+    let mut cache = Cache::open(&path("SM_CACHE"), row).unwrap();
+    let mut record = |cut| {
+        let entry = *cache
             .entries()
             .iter()
             .find(|entry| entry.frame == Frame(cut))
             .unwrap();
-        cache.record(entry).unwrap()
+        cache.record(&entry).unwrap()
     };
     let actor = record(241);
     let published = record(243);

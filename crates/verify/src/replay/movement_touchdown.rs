@@ -200,7 +200,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     };
     let cut = case.end.cut_inclusive;
     let before = record(
-        &super::row_cache(sources, &case.row, case.end.cut_inclusive)?,
+        &mut super::row_cache(sources, &case.row, case.end.cut_inclusive)?,
         start,
     )?;
     let wram = &before.wram;

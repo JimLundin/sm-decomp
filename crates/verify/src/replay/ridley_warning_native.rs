@@ -167,8 +167,8 @@ pub(super) fn strokes(before: &FrameRecord, after: &FrameRecord) -> Result<u8, O
 fn warning_native_admits_both_room_origins() {
     let sources = super::played::tests::sources();
     for row in ["chain-any-0006-E0B5", "samus-ceres-push"] {
-        let cache = super::row_cache(&sources, row, 1270).unwrap();
-        let record = |number| super::readers::record(&cache, number).unwrap();
+        let mut cache = super::row_cache(&sources, row, 1270).unwrap();
+        let mut record = |number| super::readers::record(&mut cache, number).unwrap();
         let origin = record(1270);
         let anchor = state(&origin).unwrap();
         assert_eq!(anchor.phase, Phase::Ready, "{row} admitted phase");
@@ -308,9 +308,9 @@ fn warning_clock_holds_across_the_first_passage_steps() {
     let rom = import::rom::Rom::new(std::fs::read(&sources.rom).unwrap()).unwrap();
     let figures = import::countdown::import(rom.lorom()).unwrap();
     let witness = |row: &str, checks: &[(u64, u8, u8, bool)]| {
-        let cache = super::row_cache(&sources, row, 1612).unwrap();
+        let mut cache = super::row_cache(&sources, row, 1612).unwrap();
         for &(cut, age, hundredths, draws) in checks {
-            let record = super::readers::record(&cache, cut).unwrap();
+            let record = super::readers::record(&mut cache, cut).unwrap();
             let observed = state(&record).unwrap();
             assert_eq!(observed.phase, Phase::Escape, "{row} cut {cut}");
             assert!(observed.main_boss && !observed.locked, "{row} cut {cut}");

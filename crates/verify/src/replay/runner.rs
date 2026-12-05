@@ -26,8 +26,8 @@ fn count(counter: &mut usize, amount: usize) -> Result<(), Outcome> {
 #[cfg(test)]
 pub(super) fn execute(
     case: &Case,
-    inputs: &InputReader,
-    expected: &ExpectedReader,
+    inputs: &mut InputReader,
+    expected: &mut ExpectedReader,
     production: &mut game::production::Production,
     actual: &mut ActualReader,
     cut: u64,
@@ -42,13 +42,13 @@ pub(super) fn execute(
 
 struct CutReader<'a> {
     case: &'a Case,
-    inputs: &'a InputReader,
-    expected: &'a ExpectedReader,
+    inputs: &'a mut InputReader,
+    expected: &'a mut ExpectedReader,
 }
 
 impl CutReader<'_> {
     fn execute(
-        &self,
+        &mut self,
         production: &mut Production,
         actual: &mut ActualReader,
         cut: u64,
@@ -178,17 +178,17 @@ pub(super) fn run(
         mut actual,
         content,
         rules,
-        inputs,
-        expected: expectation,
+        mut inputs,
+        expected: mut expectation,
         schedule,
     } = admitted;
-    let reader = CutReader {
+    let mut origin = origin_checkpoint(case, &inputs, &production, &actual)?;
+    let mut reader = CutReader {
         case,
-        inputs: &inputs,
-        expected: &expectation,
+        inputs: &mut inputs,
+        expected: &mut expectation,
     };
     let mut checkpoints = Vec::new();
-    let mut origin = origin_checkpoint(case, &inputs, &production, &actual)?;
     if matches!(actual, ActualReader::StandingBody) {
         checkpoints.extend(origin.take());
     }
@@ -218,8 +218,8 @@ pub(super) fn run(
         }
     }
     verify_checkpoints(
-        CheckpointProof {
-            reader: &reader,
+        &mut CheckpointProof {
+            reader: &mut reader,
             content: &content,
             rules: &rules,
             production: &production,
@@ -236,9 +236,8 @@ pub(super) fn run(
     Ok(())
 }
 
-#[derive(Clone, Copy)]
-struct CheckpointProof<'a> {
-    reader: &'a CutReader<'a>,
+struct CheckpointProof<'a, 'r> {
+    reader: &'a mut CutReader<'r>,
     content: &'a ProductionContent,
     rules: &'a ProductionRules,
     production: &'a Production,
@@ -247,19 +246,19 @@ struct CheckpointProof<'a> {
 }
 
 fn verify_checkpoints(
-    proof: CheckpointProof<'_>,
+    proof: &mut CheckpointProof<'_, '_>,
     checkpoints: &[CutCheckpoint],
     stop: Option<&(u64, Outcome)>,
     result: &mut Receipt,
 ) -> Result<(), Outcome> {
     let CheckpointProof {
-        reader,
+        ref mut reader,
         content,
         rules,
         production,
         actual,
         schedule,
-    } = proof;
+    } = *proof;
     let mut joined = std::collections::BTreeMap::new();
     for (index, (start, saved, projection)) in checkpoints.iter().enumerate() {
         if let Some(pending) = joined.remove(&index) {
