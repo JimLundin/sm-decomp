@@ -10,12 +10,12 @@ lazy from collections.abc import Mapping
 lazy from pathlib import Path
 
 import pytest
+from checks.git import git
 from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.lane.core.worktree import ADD_LOCK, GB, BuildUsage, Checkout
 from sm_tools.lane.shell import worktree
 from sm_tools.lane.shell.worktree import run
-from sm_tools.shell.process import git_out
 
 IDENTITY = FrozenOrderedDict({
     "GIT_AUTHOR_NAME": "worktree-check",
@@ -85,7 +85,9 @@ class Fixture:
         return FrozenList(text.splitlines())
 
     def git(self, *arguments: str, cwd: Path | None = None) -> str:
-        return git_out(*arguments, cwd=cwd or self.repo).strip()
+        done = git(str(cwd or self.repo), *arguments)
+        done.check_returncode()
+        return done.stdout.strip()
 
     def add(
         self,

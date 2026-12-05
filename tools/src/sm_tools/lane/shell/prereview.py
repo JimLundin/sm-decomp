@@ -2,6 +2,7 @@ import sys
 from pathlib import Path
 lazy from collections.abc import Sequence
 
+from checks.git import git
 from ordered import FrozenList, FrozenOrderedSet
 
 from sm_tools.lane.core.prereview import (
@@ -14,7 +15,6 @@ from sm_tools.lane.core.prereview import (
     reported,
     top_names,
 )
-from sm_tools.shell.process import git
 
 
 class GitError(Exception):
@@ -23,7 +23,7 @@ class GitError(Exception):
 
 
 def read(*arguments: str, cwd: Path) -> str:
-    done = git(*arguments, cwd=cwd)
+    done = git(str(cwd), *arguments)
     if done.returncode != 0:
         raise GitError(arguments, done.stderr)
     return done.stdout
@@ -35,9 +35,8 @@ def missing(root: Path, paths: Sequence[str]) -> FrozenList[str]:
     )
     if not candidates:
         return FrozenList()
-    listed = "\n".join(candidates) + "\n"
     ignored = git(
-        "check-ignore", "--no-index", "--stdin", cwd=root, stdin=listed
+        str(root), "check-ignore", "--no-index", "--", *candidates
     ).stdout.split()
     return FrozenList(path for path in candidates if path not in ignored)
 
