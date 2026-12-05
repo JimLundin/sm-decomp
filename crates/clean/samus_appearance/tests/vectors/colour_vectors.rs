@@ -19,7 +19,7 @@ const PULSING: u8 = 20;
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ColourVectors {
-    observations: toml::Table,
+    observations: Observations,
     invented_palettes: BTreeMap<String, u16>,
     history: Vec<History>,
     boundary: Vec<Boundary>,
@@ -44,19 +44,13 @@ impl ColourVectors {
     fn opportunity(
         &self,
         history: &History,
-        replacement: &toml::Table,
+        replacement: &ObservationChanges,
     ) -> (PaletteOpportunity, HurtCount) {
-        let mut input = self.observations.clone();
-        for (key, value) in history.observed.iter().chain(replacement) {
-            assert!(
-                input.insert(key.clone(), value.clone()).is_some(),
-                "{}: expected a replacement of a shared observation, found {key}",
-                history.id
-            );
-        }
-        let input: Observations = toml::Value::Table(input)
-            .try_into()
-            .expect("expected the observations the file's header names");
+        let input = self
+            .observations
+            .clone()
+            .with(&history.observed)
+            .with(replacement);
         (input.opportunity(), input.hurt_count())
     }
 }
@@ -80,7 +74,7 @@ struct History {
     #[serde(default)]
     items: Vec<String>,
     #[serde(default)]
-    observed: toml::Table,
+    observed: ObservationChanges,
     before: Sequences,
     after: Sequences,
     palettes: [String; 2],
@@ -129,7 +123,7 @@ struct Boundary {
     based_on: String,
     outcome: Outcome,
     applications: usize,
-    replacements: Vec<toml::Table>,
+    replacements: Vec<ObservationChanges>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -147,24 +141,31 @@ impl Outcome {
     }
 }
 
-fn boundary_case(history: &History, replacement: &toml::Table) -> (VectorInputs, toml::Table) {
-    let mut observations = replacement.clone();
-    let pose_after = observations.remove("pose_after").map_or_else(
-        || history.pose_after.clone(),
-        |text| {
-            text.as_str()
-                .expect("expected a boundary pose written as text")
-                .to_owned()
-        },
-    );
-    let items = observations
-        .remove("items")
-        .map_or_else(
-            || Ok(history.items.clone()),
-            toml::Value::try_into::<Vec<String>>,
-        )
-        .expect("expected boundary items written as names");
-    (frame_inputs(&pose_after, &items), observations)
+fn boundary_case(history: &History, replacement: &ObservationChanges) -> VectorInputs {
+    let pose_after = replacement
+        .pose_after
+        .as_ref()
+        .unwrap_or(&history.pose_after);
+    let items = replacement.items.as_ref().unwrap_or(&history.items);
+    frame_inputs(pose_after, items)
+}
+
+#[derive(Deserialize, Default, Debug)]
+#[serde(deny_unknown_fields)]
+struct ObservationChanges {
+    pose_after: Option<String>,
+    items: Option<Vec<String>>,
+    suit: Option<Suit>,
+    room_colours: Option<String>,
+    water_present: Option<bool>,
+    lava_present: Option<bool>,
+    grapple: Option<String>,
+    stored_glow: Option<bool>,
+    weapon_charging: Option<bool>,
+    override_colours: Option<bool>,
+    special_colours: Option<bool>,
+    speed_glow: Option<bool>,
+    hit_colour_pulse: Option<bool>,
 }
 
 #[derive(Deserialize)]
@@ -173,6 +174,7 @@ fn boundary_case(history: &History, replacement: &toml::Table) -> (VectorInputs,
     clippy::struct_excessive_bools,
     reason = "the vector format supplies independent owner facts as flags"
 )]
+#[derive(Clone)]
 struct Observations {
     suit: Suit,
     room_colours: String,
@@ -198,6 +200,32 @@ fn reading<T: DeserializeOwned>(name: &str) -> Reading<T> {
 }
 
 impl Observations {
+    fn with(mut self, changes: &ObservationChanges) -> Self {
+        macro_rules! replace {
+            ($($field:ident),*) => {
+                $(
+                    if let Some(value) = &changes.$field {
+                        self.$field = value.clone();
+                    }
+                )*
+            };
+        }
+        replace!(
+            suit,
+            room_colours,
+            water_present,
+            lava_present,
+            grapple,
+            stored_glow,
+            weapon_charging,
+            override_colours,
+            special_colours,
+            speed_glow,
+            hit_colour_pulse
+        );
+        self
+    }
+
     fn opportunity(&self) -> PaletteOpportunity {
         PaletteOpportunity::Observed(PaletteObservations {
             pulse: PulseObservations {
@@ -334,7 +362,14 @@ fn check_quiet(before: &Kept, after: &Kept, outputs: &FrameOutputs, id: &str) {
 
 fn run_history(vectors: &ColourVectors, history: &History, library: &Library) {
     let id = &history.id;
-    let (opportunity, hurt) = vectors.opportunity(history, &toml::Table::new());
+    let (opportunity, hurt) = {
+        assert!(
+            history.observed.pose_after.is_none() && history.observed.items.is_none(),
+            "{}: expected `observed` to change only shared observations",
+            history.id
+        );
+        vectors.opportunity(history, &ObservationChanges::default())
+    };
     let before = start(vectors, history, hurt);
     let mut expected_palettes = before.palettes.clone();
     for update in &history.palette_updates {
@@ -415,8 +450,8 @@ fn every_refusal_boundary_leaves_everything() {
             .unwrap_or_else(|| panic!("{}: expected a history {}", boundary.id, boundary.based_on));
         for replacement in &boundary.replacements {
             let case = format!("{}: {replacement:?}", boundary.id);
-            let (inputs, observations) = boundary_case(history, replacement);
-            let (opportunity, hurt) = vectors.opportunity(history, &observations);
+            let inputs = boundary_case(history, replacement);
+            let (opportunity, hurt) = vectors.opportunity(history, replacement);
             let before = start(vectors, history, hurt);
             let (after, outputs) =
                 play_frame(before.clone(), &inputs, opportunity, &[], vectors, &library);

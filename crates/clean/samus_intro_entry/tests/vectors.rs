@@ -5,7 +5,7 @@ use std::fmt::Debug;
 
 use enum_map::EnumMap;
 use samus_intro_entry::{IntroEntryState, IntroInput, Rules, receive};
-use toml::{Table, Value};
+use serde::Deserialize;
 use types::intro_entry::{
     ControlMapChoice, Creation, EquipmentChange, IntroFile, Presence, Supplies,
 };
@@ -13,20 +13,6 @@ use types::options::Settings;
 use types::save_files::{Binding, Control, ControlBindings};
 use types::supplies::{Ammo, Selectable, Stock};
 use types::{ControllerButton, Facing, Fixed, Parts, Position};
-
-const VECTOR_KEYS: [&str; 11] = [
-    "id",
-    "entries",
-    "source",
-    "row",
-    "cut",
-    "continues",
-    "event",
-    "input",
-    "before",
-    "after",
-    "rules",
-];
 
 const MAP_ORDER: [Control; 7] = [
     Control::Shoot,
@@ -38,60 +24,138 @@ const MAP_ORDER: [Control; 7] = [
     Control::AimUp,
 ];
 
-fn vectors() -> Vec<Table> {
+type ControlMapNames = [String; 7];
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct VectorFile {
+    vector: Vec<Vector>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Vector {
+    id: String,
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
+    #[serde(rename = "source")]
+    _source: String,
+    #[serde(rename = "row")]
+    _row: Option<String>,
+    #[serde(rename = "cut")]
+    _cut: Option<u32>,
+    continues: Option<String>,
+    event: Event,
+    input: Option<Input>,
+    #[serde(default)]
+    before: StateFields,
+    after: StateFields,
+    #[serde(default)]
+    rules: RuleOverrides,
+}
+
+#[derive(Deserialize, Clone, Copy)]
+#[serde(rename_all = "lowercase")]
+enum Event {
+    File,
+    Lend,
+    Return,
+    Hold,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Input {
+    File(FileInput),
+    Change(ChangeRecord),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FileInput {
+    file: FileRecord,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FileRecord {
+    energy: u16,
+    energy_capacity: u16,
+    missiles: u16,
+    missile_capacity: u16,
+    other_supplies: [u16; 6],
+    bindings: ControlMapNames,
+    moonwalk: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ChangeRecord {
+    missiles: u16,
+    missile_capacity: u16,
+    map: MapName,
+}
+
+#[derive(Deserialize, Clone, Copy)]
+#[serde(rename_all = "lowercase")]
+enum MapName {
+    Default,
+    Players,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+struct RuleOverrides {
+    default_map: Option<ControlMapNames>,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+struct StateFields {
+    actor_started: Option<bool>,
+    energy: Option<u16>,
+    energy_capacity: Option<u16>,
+    missiles: Option<u16>,
+    missile_capacity: Option<u16>,
+    other_supplies: Option<[u16; 6]>,
+    bindings: Option<ControlMapNames>,
+    saved_bindings: Option<ControlMapNames>,
+    moonwalk: Option<bool>,
+    created: Option<Created>,
+}
+
+#[derive(Deserialize, Debug, PartialEq, Eq)]
+#[serde(untagged)]
+enum Created {
+    Nothing(NoneWord),
+    Made(CreatedRecord),
+}
+
+#[derive(Deserialize, Debug, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+enum NoneWord {
+    None,
+}
+
+#[derive(Deserialize, Debug, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+struct CreatedRecord {
+    centre: [u16; 4],
+    pose: String,
+    energy: u16,
+    selection: String,
+    radius: [u16; 2],
+}
+
+fn vectors() -> Vec<Vector> {
     let text = vector_file::read("samus-intro-entry").unwrap();
-    let mut file: Table = toml::from_str(&text).unwrap();
-    let Some(Value::Array(list)) = file.remove("vector") else {
-        panic!("no vectors");
-    };
-    list.into_iter()
-        .map(|v| {
-            let Value::Table(t) = v else {
-                panic!("not a vector: {v}");
-            };
-            t
-        })
-        .collect()
+    toml::from_str::<VectorFile>(&text).unwrap().vector
 }
 
-fn int(v: &Value) -> u16 {
-    u16::try_from(v.as_integer().unwrap()).unwrap()
-}
-
-fn list(v: &Value) -> &[Value] {
-    v.as_array().unwrap()
-}
-
-fn ints(v: &Value) -> Vec<u16> {
-    list(v).iter().map(int).collect()
-}
-
-fn text(v: &Value) -> &str {
-    v.as_str().unwrap()
-}
-
-fn num(n: u16) -> Value {
-    Value::Integer(i64::from(n))
-}
-
-fn word(s: &str) -> Value {
-    Value::String(s.to_owned())
-}
-
-fn nums(ns: impl IntoIterator<Item = u16>) -> Value {
-    Value::Array(ns.into_iter().map(num).collect())
-}
-
-fn button(v: &Value) -> Binding {
-    Binding::Button(ControllerButton::from_name(v.as_str().unwrap()).unwrap())
-}
-
-fn map(v: &Value) -> ControlBindings {
-    let buttons = list(v);
-    assert_eq!(buttons.len(), MAP_ORDER.len(), "a map lists seven buttons");
+fn map(buttons: &ControlMapNames) -> ControlBindings {
     EnumMap::from_fn(|control| {
         let place = MAP_ORDER.iter().position(|c| *c == control).unwrap();
-        button(&buttons[place])
+        Binding::Button(ControllerButton::from_name(&buttons[place]).unwrap())
     })
 }
 
@@ -106,10 +170,10 @@ fn split(f: Fixed) -> [u16; 2] {
     f.words().into()
 }
 
-fn position_value(p: Position) -> Value {
+fn position_words(p: Position) -> [u16; 4] {
     let [x, xf] = split(p.x);
     let [y, yf] = split(p.y);
-    nums([x, xf, y, yf])
+    [x, xf, y, yf]
 }
 
 fn selection_name(selection: Option<Selectable>) -> &'static str {
@@ -124,104 +188,72 @@ fn selection_name(selection: Option<Selectable>) -> &'static str {
     }
 }
 
-fn others(supplies: &Supplies) -> Value {
+fn others(supplies: &Supplies) -> [u16; 6] {
     let s = supplies.ammunition[Ammo::SuperMissiles];
     let p = supplies.ammunition[Ammo::PowerBombs];
     let r = supplies.reserves;
-    nums([
+    [
         s.count, s.capacity, p.count, p.capacity, r.count, r.capacity,
-    ])
+    ]
 }
 
-fn set_others(supplies: &mut Supplies, v: &Value) {
-    let n = ints(v);
-    let pairs: Vec<Stock> = n
-        .chunks(2)
-        .map(|pair| Stock {
-            count: pair[0],
-            capacity: pair[1],
-        })
-        .collect();
-    supplies.ammunition[Ammo::SuperMissiles] = pairs[0];
-    supplies.ammunition[Ammo::PowerBombs] = pairs[1];
-    supplies.reserves = pairs[2];
+const fn stock([count, capacity]: [u16; 2]) -> Stock {
+    Stock { count, capacity }
 }
 
-fn file(v: &Value) -> IntroFile {
-    let f = v.as_table().unwrap();
+fn set_others(supplies: &mut Supplies, [s, sc, p, pc, r, rc]: [u16; 6]) {
+    supplies.ammunition[Ammo::SuperMissiles] = stock([s, sc]);
+    supplies.ammunition[Ammo::PowerBombs] = stock([p, pc]);
+    supplies.reserves = stock([r, rc]);
+}
+
+fn file(f: &FileRecord) -> IntroFile {
     let mut supplies = Supplies {
-        energy_capacity: int(&f["energy_capacity"]),
-        ammunition: EnumMap::default().map(|_, ()| Stock {
-            count: 0,
-            capacity: 0,
-        }),
-        reserves: Stock {
-            count: 0,
-            capacity: 0,
-        },
+        energy_capacity: f.energy_capacity,
+        ammunition: EnumMap::default().map(|_, ()| stock([0, 0])),
+        reserves: stock([0, 0]),
     };
-    supplies.ammunition[Ammo::Missiles] = Stock {
-        count: int(&f["missiles"]),
-        capacity: int(&f["missile_capacity"]),
-    };
-    set_others(&mut supplies, &f["other_supplies"]);
-    let known = [
-        "energy",
-        "energy_capacity",
-        "missiles",
-        "missile_capacity",
-        "other_supplies",
-        "bindings",
-        "moonwalk",
-    ];
-    assert!(f.keys().all(|k| known.contains(&k.as_str())), "{f:?}");
+    supplies.ammunition[Ammo::Missiles] = stock([f.missiles, f.missile_capacity]);
+    set_others(&mut supplies, f.other_supplies);
     IntroFile {
-        energy: int(&f["energy"]),
+        energy: f.energy,
         supplies,
-        controls: map(&f["bindings"]),
+        controls: map(&f.bindings),
         settings: Settings {
-            moonwalk: f["moonwalk"].as_bool().unwrap(),
+            moonwalk: f.moonwalk,
             ..Settings::default()
         },
     }
 }
 
-fn change(v: &Value) -> EquipmentChange {
-    let c = v.as_table().unwrap();
-    assert_eq!(c.len(), 3, "{c:?}");
+const fn change(c: &ChangeRecord) -> EquipmentChange {
     EquipmentChange {
-        missiles: Stock {
-            count: int(&c["missiles"]),
-            capacity: int(&c["missile_capacity"]),
-        },
-        map: match text(&c["map"]) {
-            "default" => ControlMapChoice::Default,
-            "players" => ControlMapChoice::PlayersOwn,
-            other => panic!("unknown map {other}"),
+        missiles: stock([c.missiles, c.missile_capacity]),
+        map: match c.map {
+            MapName::Default => ControlMapChoice::Default,
+            MapName::Players => ControlMapChoice::PlayersOwn,
         },
     }
 }
 
-fn rules(vector: &Table) -> Rules {
+fn rules(vector: &Vector) -> Rules {
     let mut rules = Rules::reference();
-    if let Some(Value::Table(overrides)) = vector.get("rules") {
-        for (key, value) in overrides {
-            assert_eq!(key, "default_map", "unknown rule {key}");
-            rules.default_map = map(value);
-        }
+    if let Some(default_map) = &vector.rules.default_map {
+        rules.default_map = map(default_map);
     }
     rules
 }
 
 fn blank_state() -> IntroEntryState {
-    let blank = file(&Value::Table(
-        toml::from_str(
-            "energy = 0\nenergy_capacity = 0\nmissiles = 0\nmissile_capacity = 0\n\
-             other_supplies = [0, 0, 0, 0, 0, 0]\n\
-             bindings = [\"X\", \"A\", \"B\", \"Y\", \"Select\", \"L\", \"R\"]\nmoonwalk = false",
-        )
-        .unwrap(),
-    ));
+    let blank = file(&FileRecord {
+        energy: 0,
+        energy_capacity: 0,
+        missiles: 0,
+        missile_capacity: 0,
+        other_supplies: [0; 6],
+        bindings: ["X", "A", "B", "Y", "Select", "L", "R"].map(str::to_owned),
+        moonwalk: false,
+    });
     let mut state = IntroEntryState {
         supplies: blank.supplies,
         settings: blank.settings,
@@ -249,57 +281,21 @@ fn players_map(state: &mut IntroEntryState) -> &mut ControlBindings {
     }
 }
 
-fn read(state: &mut IntroEntryState, key: &str) -> Value {
-    let missiles = state.supplies.ammunition[Ammo::Missiles];
-    match key {
-        "actor_started" => Value::Boolean(matches!(state.samus, Presence::Created { .. })),
-        "energy" => num(*waiting_energy(state)),
-        "energy_capacity" => num(state.supplies.energy_capacity),
-        "missiles" => num(missiles.count),
-        "missile_capacity" => num(missiles.capacity),
-        "other_supplies" => others(&state.supplies),
-        "moonwalk" => Value::Boolean(state.settings.moonwalk),
-        other => panic!("unknown key {other}"),
-    }
+fn creation_value(creation: Option<Creation>) -> Created {
+    creation.map_or(Created::Nothing(NoneWord::None), |c| {
+        Created::Made(CreatedRecord {
+            centre: position_words(Creation::CENTRE),
+            pose: facing_name(Creation::FACING).to_owned(),
+            energy: c.energy,
+            selection: selection_name(Creation::SELECTION).to_owned(),
+            radius: [Creation::RADIUS.x.0, Creation::RADIUS.y.0],
+        })
+    })
 }
 
-fn write(state: &mut IntroEntryState, key: &str, v: &Value) {
-    let missiles = &mut state.supplies.ammunition[Ammo::Missiles];
-    match key {
-        "actor_started" => {}
-        "energy" => *waiting_energy(state) = int(v),
-        "energy_capacity" => state.supplies.energy_capacity = int(v),
-        "missiles" => missiles.count = int(v),
-        "missile_capacity" => missiles.capacity = int(v),
-        "other_supplies" => set_others(&mut state.supplies, v),
-        "bindings" => state.controls = map(v),
-        "saved_bindings" => *players_map(state) = map(v),
-        "moonwalk" => state.settings.moonwalk = v.as_bool().unwrap(),
-        other => panic!("unknown or unsettable key {other}"),
-    }
-}
-
-fn creation_value(creation: Option<Creation>) -> Value {
-    let Some(c) = creation else {
-        return word("none");
-    };
-    let mut table = Table::new();
-    table.insert("centre".into(), position_value(Creation::CENTRE));
-    table.insert("pose".into(), word(facing_name(Creation::FACING)));
-    table.insert("energy".into(), num(c.energy));
-    table.insert(
-        "selection".into(),
-        word(selection_name(Creation::SELECTION)),
-    );
-    table.insert(
-        "radius".into(),
-        nums([Creation::RADIUS.x.0, Creation::RADIUS.y.0]),
-    );
-    Value::Table(table)
-}
-
-fn restore(state: &mut IntroEntryState, before: &Table) {
-    match before.get("actor_started").and_then(Value::as_bool) {
+fn restore(state: &mut IntroEntryState, before: &StateFields) {
+    assert!(before.created.is_none(), "a creation is not State to set");
+    match before.actor_started {
         Some(true) => {
             state.samus = Presence::Created {
                 players_map: state.controls,
@@ -308,34 +304,46 @@ fn restore(state: &mut IntroEntryState, before: &Table) {
         Some(false) => state.samus = Presence::Waiting { energy: 0 },
         None => {}
     }
-    for (key, value) in before {
-        write(state, key, value);
+    if let Some(energy) = before.energy {
+        *waiting_energy(state) = energy;
+    }
+    if let Some(capacity) = before.energy_capacity {
+        state.supplies.energy_capacity = capacity;
+    }
+    let missiles = &mut state.supplies.ammunition[Ammo::Missiles];
+    if let Some(count) = before.missiles {
+        missiles.count = count;
+    }
+    if let Some(capacity) = before.missile_capacity {
+        missiles.capacity = capacity;
+    }
+    if let Some(other_supplies) = before.other_supplies {
+        set_others(&mut state.supplies, other_supplies);
+    }
+    if let Some(bindings) = &before.bindings {
+        state.controls = map(bindings);
+    }
+    if let Some(saved) = &before.saved_bindings {
+        *players_map(state) = map(saved);
+    }
+    if let Some(moonwalk) = before.moonwalk {
+        state.settings.moonwalk = moonwalk;
     }
 }
 
-fn run(vector: &Table, start: IntroEntryState) -> (IntroEntryState, Option<Creation>) {
+fn run(vector: &Vector, start: IntroEntryState) -> (IntroEntryState, Option<Creation>) {
     let mut state = start;
-    if let Some(Value::Table(before)) = vector.get("before") {
-        restore(&mut state, before);
-    }
+    restore(&mut state, &vector.before);
     let rules = rules(vector);
-    let input = vector.get("input");
-    let creation = match text(&vector["event"]) {
-        "file" => receive(
-            &mut state,
-            &rules,
-            IntroInput::File(file(&input.unwrap()["file"])),
-        ),
-        "lend" | "return" => receive(
-            &mut state,
-            &rules,
-            IntroInput::Change(change(input.unwrap())),
-        ),
-        "hold" => {
-            assert!(input.is_none(), "a hold has no input");
-            None
+    let creation = match (vector.event, &vector.input) {
+        (Event::File, Some(Input::File(input))) => {
+            receive(&mut state, &rules, IntroInput::File(file(&input.file)))
         }
-        other => panic!("unknown event {other}"),
+        (Event::Lend | Event::Return, Some(Input::Change(input))) => {
+            receive(&mut state, &rules, IntroInput::Change(change(input)))
+        }
+        (Event::Hold, None) => None,
+        _ => panic!("{}: the input doesn't fit the event", vector.id),
     };
     (state, creation)
 }
@@ -344,23 +352,63 @@ fn differ<T: PartialEq + Debug>(expected: &T, actual: &T) -> Option<String> {
     (expected != actual).then(|| format!("expected {expected:?}, got {actual:?}"))
 }
 
+fn check_named_field<T: PartialEq + Debug>(
+    found: &mut Vec<String>,
+    key: &str,
+    expected: Option<&T>,
+    actual: impl FnOnce() -> T,
+) {
+    if let Some(m) = expected.and_then(|expected| differ(expected, &actual())) {
+        found.push(format!("{key}: {m}"));
+    }
+}
+
 fn mismatches(
     state: &mut IntroEntryState,
     creation: Option<Creation>,
-    after: &Table,
+    after: &StateFields,
 ) -> Vec<String> {
-    after
-        .iter()
-        .filter_map(|(key, expected)| {
-            let found = match key.as_str() {
-                "bindings" => differ(&map(expected), &state.controls),
-                "saved_bindings" => differ(&map(expected), players_map(state)),
-                "created" => differ(expected, &creation_value(creation)),
-                _ => differ(expected, &read(state, key)),
-            };
-            found.map(|m| format!("{key}: {m}"))
-        })
-        .collect()
+    let mut found = Vec::new();
+    let f = &mut found;
+    let missiles = state.supplies.ammunition[Ammo::Missiles];
+    check_named_field(f, "actor_started", after.actor_started.as_ref(), || {
+        matches!(state.samus, Presence::Created { .. })
+    });
+    check_named_field(f, "energy_capacity", after.energy_capacity.as_ref(), || {
+        state.supplies.energy_capacity
+    });
+    check_named_field(f, "missiles", after.missiles.as_ref(), || missiles.count);
+    check_named_field(
+        f,
+        "missile_capacity",
+        after.missile_capacity.as_ref(),
+        || missiles.capacity,
+    );
+    check_named_field(f, "other_supplies", after.other_supplies.as_ref(), || {
+        others(&state.supplies)
+    });
+    check_named_field(f, "moonwalk", after.moonwalk.as_ref(), || {
+        state.settings.moonwalk
+    });
+    check_named_field(
+        f,
+        "bindings",
+        after.bindings.as_ref().map(map).as_ref(),
+        || state.controls,
+    );
+    check_named_field(f, "created", after.created.as_ref(), || {
+        creation_value(creation)
+    });
+    check_named_field(f, "energy", after.energy.as_ref(), || {
+        *waiting_energy(state)
+    });
+    check_named_field(
+        f,
+        "saved_bindings",
+        after.saved_bindings.as_ref().map(map).as_ref(),
+        || *players_map(state),
+    );
+    found
 }
 
 #[test]
@@ -368,22 +416,17 @@ fn every_vector_passes() {
     let mut results: HashMap<String, IntroEntryState> = HashMap::new();
     let mut failures = Vec::new();
     for vector in vectors() {
-        assert!(
-            vector.keys().all(|k| VECTOR_KEYS.contains(&k.as_str())),
-            "unknown vector key in {vector:?}"
-        );
-        let id = text(&vector["id"]).to_owned();
         let start = vector
-            .get("continues")
-            .map_or_else(blank_state, |c| results[text(c)]);
+            .continues
+            .as_ref()
+            .map_or_else(blank_state, |c| results[c]);
         let (mut state, creation) = run(&vector, start);
-        let after = vector["after"].as_table().unwrap();
         failures.extend(
-            mismatches(&mut state, creation, after)
+            mismatches(&mut state, creation, &vector.after)
                 .into_iter()
-                .map(|m| format!("{id}: {m}")),
+                .map(|m| format!("{}: {m}", vector.id)),
         );
-        results.insert(id, state);
+        results.insert(vector.id, state);
     }
     assert!(failures.is_empty(), "{failures:#?}");
 }
