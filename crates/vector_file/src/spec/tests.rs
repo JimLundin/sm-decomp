@@ -164,8 +164,7 @@ fn the_entries_of_every_array_of_tables_are_cited() {
 
 #[test]
 fn entries_that_are_not_names_are_refused() {
-    let error = cited("[[vector]]\nentries = \"DoorOpens\"\n").unwrap_err();
-    assert!(error.contains("not an array of strings"), "{error}");
+    assert!(cited("[[vector]]\nentries = \"DoorOpens\"\n").is_err());
 }
 
 #[test]

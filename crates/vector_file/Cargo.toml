@@ -7,6 +7,7 @@ publish.workspace = true
 description = "A clean model's vector file, read by its vector test when the test runs"
 
 [dependencies]
+serde.workspace = true
 toml.workspace = true
 
 [lib]
