@@ -51,18 +51,21 @@ def workspace_packages(
     if finished.status:
         raise process.CommandError(command, finished.status)
     metadata = fields(cast("object", json.loads(finished.stdout)))
-    packages: dict[Path, str] = {}
-    for value in elements(metadata.get("packages")):
-        package = fields(value)
-        path = package.get("manifest_path")
-        identity = package.get("id")
-        if not isinstance(path, str) or not isinstance(identity, str):
+    return FrozenOrderedDict(
+        package_directory(value) for value in elements(metadata.get("packages"))
+    )
+
+
+def package_directory(value: object) -> tuple[Path, str]:
+    package = fields(value)
+    match package.get("manifest_path"), package.get("id"):
+        case str() as path, str() as identity:
+            return Path(path).parent.resolve(), identity
+        case _:
             message = (
                 "cargo metadata reported a package without its manifest or ID"
             )
             raise TypeError(message)
-        packages[Path(path).parent.resolve()] = identity
-    return FrozenOrderedDict(packages)
 
 
 def diagnostic(value: object) -> BuildError | None:
@@ -94,22 +97,19 @@ def artifact(row: Mapping[str, object]) -> Artifact | None:
     executable_path = row.get("executable")
     package_id = row.get("package_id")
     target = fields(row.get("target"))
-    name = target.get("name")
-    kinds = elements(target.get("kind"))
-    if (
-        not isinstance(executable_path, str)
-        or not isinstance(package_id, str)
-        or not isinstance(name, str)
-        or len(kinds) != 1
-        or not isinstance(kind := kinds[0], str)
+    match (
+        executable_path,
+        package_id,
+        target.get("name"),
+        tuple(elements(target.get("kind"))),
+        fields(row.get("profile")).get("test"),
     ):
-        return None
-    profile_test = fields(row.get("profile")).get("test")
-    if not isinstance(profile_test, bool):
-        return None
-    return Artifact(
-        CargoTarget(package_id, name, kind, test=profile_test), executable_path
-    )
+        case (str(), str(), str() as name, (str() as kind,), bool() as test):
+            return Artifact(
+                CargoTarget(package_id, name, kind, test=test), executable_path
+            )
+        case _:
+            return None
 
 
 def messages(output: str) -> FrozenList[Artifact | BuildError]:
@@ -151,16 +151,28 @@ class BuildFailure(process.CommandError):
         self.errors: FrozenList[BuildError] = errors
 
 
+def encoded_rustflags(
+    flags: Sequence[str] | None,
+) -> FrozenList[tuple[str, str]]:
+    if flags is None:
+        return FrozenList()
+    return FrozenList((("CARGO_ENCODED_RUSTFLAGS", "\x1f".join(flags)),))
+
+
 def build(
     group: BuildGroup, environment: Mapping[str, str]
 ) -> FrozenList[Path]:
     context = group.context
     checkout = Path(context.checkout)
     command = group.command()
-    environment = dict(environment)
-    if context.rustflags is not None:
-        environment["CARGO_ENCODED_RUSTFLAGS"] = "\x1f".join(context.rustflags)
-    done = process.run(command, cwd=checkout, environment=environment)
+    done = process.run(
+        command,
+        cwd=checkout,
+        environment=dict((
+            *environment.items(),
+            *encoded_rustflags(context.rustflags),
+        )),
+    )
     report = messages(done.stdout.decode("utf-8", errors="replace"))
     if done.status:
         errors = FrozenList(
@@ -242,7 +254,9 @@ def execute_job(
         scratch.mkdir()
         outcome = job.run(
             FrozenOrderedDict(
-                (request, available[request]) for request in job.builds
+                (request, path)
+                for request in job.builds
+                if (path := available.get(request)) is not None
             ),
             scratch,
         )
@@ -262,8 +276,9 @@ def inherited_flags(
     environment: Mapping[str, str],
 ) -> FrozenList[tuple[str, str]]:
     for name in ("CARGO_ENCODED_RUSTFLAGS", "RUSTFLAGS"):
-        if name in environment:
-            return FrozenList(((name, environment[name]),))
+        value = environment.get(name)
+        if value is not None:
+            return FrozenList(((name, value),))
     return FrozenList(
         (name, value)
         for name, value in sorted(environment.items())
@@ -290,7 +305,7 @@ def build_selected(
     environment: Mapping[str, str],
     log: Callable[[str], None],
 ) -> tuple[FrozenOrderedDict[BuildRequest, Path], FrozenList[Result]]:
-    available: dict[BuildRequest, Path] = {}
+    available = FrozenOrderedDict[BuildRequest, Path]()
     results: list[Result] = []
     groups = build_groups(
         FrozenList(request for job in selection.jobs for request in job.builds)
@@ -311,10 +326,12 @@ def build_selected(
             log(
                 f"build {name} checkout={group.context.checkout} target={group.context.target_dir} seconds={time.perf_counter() - started:.3f}"
             )
-        for target, path in zip(group.targets, built, strict=True):
-            available[BuildRequest(group.context, target)] = path
+        available |= FrozenOrderedDict(
+            (BuildRequest(group.context, target), path)
+            for target, path in zip(group.targets, built, strict=True)
+        )
         results.append(Result(name, "passed"))
-    return FrozenOrderedDict(available), FrozenList(results)
+    return available, FrozenList(results)
 
 
 def publish(output: Path, data: bytes) -> None:

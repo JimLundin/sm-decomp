@@ -22,17 +22,18 @@ FIXTURES = FrozenOrderedSet((
 def permitted_marker_lines(path: Path, source: Source) -> FrozenOrderedSet[int]:
     if not path.is_relative_to(CLEAN):
         return FrozenOrderedSet()
-    domain = path.relative_to(CLEAN).parts[0].replace("_", "-")
+    crate, *_ = path.relative_to(CLEAN).parts
+    domain = crate.replace("_", "-")
     spec = Path("docs/behaviours") / f"{domain}.md"
     if not spec.is_file():
         return FrozenOrderedSet()
     entries = FrozenOrderedSet(ENTRY.findall(spec.read_text(encoding="utf-8")))
     syntax = rust.parse(source.text.encode())
-    lines = FrozenList(source.text.splitlines())
+    lines = FrozenOrderedDict(enumerate(source.text.splitlines(), start=1))
     return FrozenOrderedSet(
         line
         for line in rust.visible_opening_comment_lines(syntax)
-        if (found := MARKER.fullmatch(lines[line - 1].strip()))
+        if (found := MARKER.fullmatch(lines.get(line, "").strip()))
         and found[1] in entries
     )
 

@@ -41,8 +41,11 @@ def counts(checkout: Path, scc: str, revision: str | None = None) -> Counts:
     found = binary(graph(root))
     if refused := no_app(found, str(root)):
         raise SystemExit(refused)
-    repository = inventory(root, scc, worktree_paths(root), revision)
-    return counted(repository["files"], found)
+    match inventory(root, scc, worktree_paths(root), revision):
+        case {"files": files}:
+            return counted(files, found)
+        case repository:
+            raise KeyError(repository)
 
 
 def at(revision: str, root: Path, scc: str) -> Counts:
@@ -66,12 +69,16 @@ def at(revision: str, root: Path, scc: str) -> Counts:
 
 
 def main() -> int:
-    arguments = sys.argv[1:]
-    if len(arguments) > 1:
-        print(USAGE, file=sys.stderr)
-        return 2
+    match sys.argv[1:]:
+        case []:
+            earlier = None
+        case [revision]:
+            earlier = revision
+        case _:
+            print(USAGE, file=sys.stderr)
+            return 2
     root = Path(git("rev-parse", "--show-toplevel").stdout.strip())
     scc = pinned_scc(root)
-    before = (arguments[0], at(arguments[0], root, scc)) if arguments else None
+    before = (earlier, at(earlier, root, scc)) if earlier is not None else None
     print(report(counts(root, scc), before), end="")
     return 0

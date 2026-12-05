@@ -92,7 +92,7 @@ def require(identity: str, *, holds: bool) -> None:
 
 
 def prior_atoms(prior: PriorClaims) -> FrozenOrderedDict[Key, Atom]:
-    atoms: dict[Key, Atom] = {}
+    atoms = FrozenOrderedDict[Key, Atom]()
     for snapshot in prior.snapshots:
         path = snapshot.path
         require(
@@ -109,7 +109,9 @@ def prior_atoms(prior: PriorClaims) -> FrozenOrderedDict[Key, Atom]:
                 f"duplicate historical identity: {path}/{identity}",
                 holds=key not in atoms,
             )
-            atoms[key] = (snapshot.actual_digest, counts)
+            atoms |= FrozenOrderedDict((
+                (key, (snapshot.actual_digest, counts)),
+            ))
     for requirement in prior.requirements:
         claim = requirement.claim
         key = claim.key
@@ -121,9 +123,9 @@ def prior_atoms(prior: PriorClaims) -> FrozenOrderedDict[Key, Atom]:
             "explicit requirement meaning",
             holds=bool(requirement.meaning.strip()),
         )
-        atoms[key] = (claim.digest, claim.counts)
+        atoms |= FrozenOrderedDict(((key, (claim.digest, claim.counts)),))
     require("empty historical claims", holds=bool(atoms))
-    return FrozenOrderedDict(atoms)
+    return atoms
 
 
 def check_claim(
@@ -149,33 +151,64 @@ def check_claim(
         )
     lost = bool(claim.losses)
     if disposition in WITNESSED:
-        require(f"replacement without witness: {label}", holds=bool(witnesses))
-        require(
-            f"replacement without passing behaviour: {label}",
-            holds=any(
-                floors[witness]["claim"] == "behaviour"
-                and floors[witness]["expected"]["status"] == "pass"
-                for witness in witnesses
-            ),
-        )
+        check_witnessed(witnesses, label, floors)
     if disposition in LOSSY:
         require(f"undisclosed loss: {label}", holds=lost)
     if disposition == "preserved":
         require(f"preserved claim with loss: {label}", holds=not lost)
     if disposition == "internal":
+        check_internal(claim, label, internal)
+
+
+def passing_behaviour(case: BaselineCase | None) -> bool:
+    match case:
+        case None:
+            return False
+        case {"claim": claim, "expected": {"status": status}}:
+            return claim == "behaviour" and status == "pass"
+        case _:
+            raise KeyError(case)
+
+
+def baseline_id(case: BaselineCase) -> str:
+    match case:
+        case {"id": identity}:
+            return identity
+        case _:
+            raise KeyError(case)
+
+
+def check_witnessed(
+    witnesses: Sequence[str], label: str, floors: Mapping[str, BaselineCase]
+) -> None:
+    require(f"replacement without witness: {label}", holds=bool(witnesses))
+    require(
+        f"replacement without passing behaviour: {label}",
+        holds=any(
+            passing_behaviour(floors.get(witness)) for witness in witnesses
+        ),
+    )
+
+
+def check_internal(
+    claim: Disposition, label: str, internal: Mapping[str, DevelopmentCheck]
+) -> None:
+    _, identity = claim.claim.key
+    require(
+        f"gameplay claim cannot become a content check: {label}",
+        holds=identity.startswith("content/") and not claim.witnesses,
+    )
+    checks = claim.checks
+    require(
+        f"missing content proof: {label}",
+        holds=bool(checks) and not claim.losses,
+    )
+    for check in checks:
+        found = internal.get(check)
         require(
-            f"gameplay claim cannot become a content check: {label}",
-            holds=claim.claim.key[1].startswith("content/") and not witnesses,
+            f"unmeasured content check: {label}/{check}",
+            holds=found is not None and found.status == "pass",
         )
-        checks = claim.checks
-        require(
-            f"missing content proof: {label}", holds=bool(checks) and not lost
-        )
-        for check in checks:
-            require(
-                f"unmeasured content check: {label}/{check}",
-                holds=check in internal and internal[check].status == "pass",
-            )
 
 
 def validate(
@@ -183,13 +216,13 @@ def validate(
 ) -> int:
     require("historical source", holds=transition.source == prior.source)
     atoms = prior_atoms(prior)
-    floors = FrozenOrderedDict((row["id"], row) for row in baseline)
+    floors = FrozenOrderedDict((baseline_id(row), row) for row in baseline)
     require("duplicate replacement case", holds=len(floors) == len(baseline))
     internal = FrozenOrderedDict((row.id, row) for row in transition.checks)
     require(
         "duplicate content check", holds=len(internal) == len(transition.checks)
     )
-    seen: dict[Key, None] = {}
+    seen = FrozenOrderedSet[Key]()
     for claim in transition.claims:
         key = claim.claim.key
         label = "/".join(key)
@@ -197,11 +230,11 @@ def validate(
             f"unknown or duplicate claim: {label}",
             holds=key in atoms and key not in seen,
         )
-        seen[key] = None
+        seen |= FrozenOrderedSet((key,))
         require(
             f"changed historical claim: {label}",
-            holds=(claim.claim.digest, claim.claim.counts) == atoms[key],
+            holds=(claim.claim.digest, claim.claim.counts) == atoms.get(key),
         )
         check_claim(claim, label, floors, internal)
-    require("unclassified historical claims", holds=seen.keys() == atoms.keys())
+    require("unclassified historical claims", holds=len(seen) == len(atoms))
     return len(seen)
