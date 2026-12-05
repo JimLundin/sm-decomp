@@ -4,30 +4,54 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>sm-decomp · Project dashboard</title>
-<style>
-:root {
-  color-scheme: light dark;
-  --paper: #f5f5ef; --panel: #fffefa; --ink: #172d26; --muted: #52655c;
-  --rule: #d3dcd3; --accent: #09664d; --wash: #e2efe4; --bar: #469370;
-  font: 100%/1.55 "Inter", system-ui, sans-serif; color: var(--ink); background: var(--paper);
+<script>
+"use strict";
+// The chosen theme is a per-viewer preference; without storage the page follows the system.
+function storedTheme() {
+  try { return localStorage.getItem("theme") || "system"; } catch { return "system"; }
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --paper: #101a17; --panel: #19241e; --ink: #e1eee6; --muted: #a6bcad;
-    --rule: #35493e; --accent: #88d8ad; --wash: #283e31; --bar: #77c596;
+function applyTheme(choice) {
+  if (choice === "system") delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = choice;
+  for (const button of document.querySelectorAll("[data-theme-choice]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.themeChoice === choice));
   }
 }
+applyTheme(storedTheme());
+</script>
+<style>
+:root {
+  /* Each colour is light-dark(light, dark). The test holds every text, focus and mark pair to its
+     contrast floor in both. Run types differ by shape as well: seeded spans are hatched and a stop
+     is a bar, so they read apart without relying on colour. The frontier and timeline sections
+     (#1257, #1294) draw with --played, --seeded and --stop. */
+  color-scheme: light dark;
+  --paper: light-dark(#f5f5ef, #0f1714); --panel: light-dark(#fffefa, #17221d);
+  --ink: light-dark(#172d26, #e3efe7); --muted: light-dark(#52655c, #a3b8aa);
+  --rule: light-dark(#d3dcd3, #34473c); --accent: light-dark(#09664d, #8ad9ae);
+  --wash: light-dark(#e2efe4, #243a2e); --bar: light-dark(#3f8a67, #6fbf8f);
+  --focus: light-dark(#a8571a, #f2a65e);
+  --played: light-dark(#2f7353, #6fbf8f); --seeded: light-dark(#6d8f7c, #8fa89a);
+  --stop: light-dark(#a04a1f, #ef8f5a);
+  font: 100%/1.55 "Inter", system-ui, sans-serif; color: var(--ink); background: var(--paper);
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
 * { box-sizing: border-box; }
 body { margin: auto; max-width: 80rem; padding: 0 clamp(.85rem, 4vw, 3.75rem) 3rem; }
 a, button { color: var(--accent); }
 a { text-underline-offset: .18em; }
 a:focus-visible, button:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
-  outline: 3px solid var(--accent); outline-offset: 2px;
+  outline: 3px solid var(--focus); outline-offset: 2px;
 }
 header { padding: 1.1rem 0; border-bottom: 1px solid var(--rule); }
 header, header nav, .crumbs, .totals, .figures { display: flex; flex-wrap: wrap; align-items: center; }
 header { justify-content: space-between; gap: .4rem 1rem; }
 header nav { gap: .15rem 1rem; }
+.theme { display: inline-flex; gap: .25rem; align-items: center; font-size: .85rem; color: var(--muted); }
+.theme button { min-height: 2.75rem; padding: 0 .65rem; border: 1px solid var(--rule); border-radius: .35rem;
+  background: transparent; color: var(--ink); font: inherit; cursor: pointer; }
+.theme button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--panel); }
 header a, .crumbs button { display: inline-flex; align-items: center; min-height: 2.75rem; }
 .project { font: 650 1rem ui-monospace, monospace; color: var(--ink); text-decoration: none; }
 h1, h2, h3, p { margin: 0; }
@@ -98,6 +122,7 @@ button.row .name { color: var(--accent); }
 <header>
   <a class="project" href="https://github.com/JimLundin/sm-decomp">sm-decomp</a>
   <nav aria-label="Sections"><a href="#languages">Languages</a><a href="#map">Code map</a><a href="#progress">Replay progress</a></nav>
+  <div class="theme" role="group" aria-label="Colour theme"><span>Theme</span><button type="button" data-theme-choice="system">System</button><button type="button" data-theme-choice="light">Light</button><button type="button" data-theme-choice="dark">Dark</button></div>
 </header>
 <main>
   <div class="intro">
@@ -227,6 +252,14 @@ revision.href = "https://github.com/JimLundin/sm-decomp/commit/" + encodeURIComp
 document.getElementById("language-rows").append(...Array.from(languages.values()).sort(order)
   .map(entry => breakdown(entry, root.counts.lines)));
 showDirectory();
+for (const button of document.querySelectorAll("[data-theme-choice]")) {
+  button.onclick = () => {
+    const choice = button.dataset.themeChoice;
+    try { localStorage.setItem("theme", choice); } catch { /* the choice lasts this visit only */ }
+    applyTheme(choice);
+  };
+}
+applyTheme(storedTheme());
 </script>
 </body>
 </html>
