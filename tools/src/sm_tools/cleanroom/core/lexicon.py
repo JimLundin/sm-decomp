@@ -17,14 +17,14 @@ def salted_hash(salt: str, item: str) -> int:
 
 
 def lines(text: str) -> Iterator[str]:
-    pieces = text.split("\n")
-    yield from (line.removesuffix("\r") for line in pieces[:-1])
-    if pieces[-1]:
-        yield pieces[-1]
+    *whole, last = text.split("\n")
+    yield from (line.removesuffix("\r") for line in whole)
+    if last:
+        yield last
 
 
 def literal(token: str) -> int | None:
-    value = re.split(r"[ui]", token.replace("_", ""), maxsplit=1)[0]
+    value, *_ = re.split(r"[ui]", token.replace("_", ""), maxsplit=1)
     try:
         numeric = (
             int(value, 0) if value.startswith(("0x", "0b")) else int(value)
@@ -32,6 +32,11 @@ def literal(token: str) -> int | None:
     except ValueError:
         return None
     return numeric if 0 <= numeric <= MAX_U32 else None
+
+
+def quoted_parts(line: str) -> Iterator[str]:
+    for quoted in line.split("`")[1::2]:
+        yield from quoted.split(".")
 
 
 @final
@@ -43,7 +48,7 @@ class Plain:
     def bank_log(self, src: str) -> None:
         bank = next(
             (
-                match[1].upper()
+                match.group(1).upper()
                 for line in lines(src)
                 if (match := re.match(r"^[^$]*\$(..):", line))
             ),
@@ -54,40 +59,43 @@ class Plain:
             if heading != line.lstrip():
                 self.heading(bank, heading)
                 continue
-            self.addresses.update(
-                dict.fromkeys(
-                    f"w:{match[1].upper()}"
-                    for match in re.finditer(r"\[\$7E:(.{4})", line)
-                )
+            self.addresses |= dict.fromkeys(
+                f"w:{match.group(1).upper()}"
+                for match in re.finditer(r"\[\$7E:(.{4})", line)
             )
 
     def heading(self, bank: str, line: str) -> None:
         address, separator, _ = line.partition(": ")
-        offset = address.partition("..")[0].upper()
+        start, _, _ = address.partition("..")
+        offset = start.upper()
         if (
             separator
             and len(offset) == ADDRESS_DIGITS
             and HEX.fullmatch(offset)
         ):
-            self.addresses[f"o:{offset}"] = None
-            if bank:
-                self.addresses[f"r:{bank}{offset}"] = None
+            found = (
+                (f"o:{offset}", f"r:{bank}{offset}")
+                if bank
+                else (f"o:{offset}",)
+            )
+            self.addresses |= dict.fromkeys(found)
 
     def observer_rust(self, tokens: Sequence[str]) -> None:
         for index, token in enumerate(tokens):
             match (token, tokens[index + 1 : index + 3]):
                 case ("offset", [":", number]):
                     if (value := literal(number)) is not None:
-                        self.addresses[f"w:{value:04X}"] = None
+                        self.addresses |= {f"w:{value:04X}": None}
                 case _:
                     pass
 
     def decode_notes(self, src: str) -> None:
-        for line in lines(src):
-            for quoted in line.split("`")[1::2]:
-                for part in quoted.split("."):
-                    if len(part) == ADDRESS_DIGITS and HEX.fullmatch(part):
-                        self.addresses[f"w:{part.upper()}"] = None
+        self.addresses |= dict.fromkeys(
+            f"w:{part.upper()}"
+            for line in lines(src)
+            for part in quoted_parts(line)
+            if len(part) == ADDRESS_DIGITS and HEX.fullmatch(part)
+        )
 
     def contents(self, salt: str) -> tuple[dict[str, str], str]:
         files = {
