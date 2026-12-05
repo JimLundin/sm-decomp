@@ -46,10 +46,6 @@ ASSET_HELP = "a local copy instead of the ci-data release's"
 SEALED_HELP = "decrypt this with SM_ROM_KEY into ROM first"
 PACK_HELP = "encrypt SOURCE/cache and SOURCE/native into OUT"
 CHECK_HELP = "exit 0 when DEST holds the pinned replay data, 3 when it is stale or unstamped"
-RUN_HELP = (
-    "run COMMAND with the witness environment of the install SM_REPLAY_DATA names"
-    " (default $TEMP/collab/replay-data/current); exit 3 when it is stale or holds no ROM"
-)
 INSTALLED = "installed.toml"
 ROM_LINK = "sm.smc"
 LOCK = "scenarios/locks/lsnes.toml"

@@ -4,7 +4,6 @@ import io
 import lzma
 import os
 import re
-import sys
 import tarfile
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
@@ -301,34 +300,48 @@ def test_an_install_links_its_rom(tmp_path: Path) -> None:
     assert (files.destination / "sm.smc").read_bytes() == ROM
 
 
-def test_run_gives_the_command_the_witness_environment(
+def test_the_runner_reads_the_witness_environment_from_the_install(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    files = layout(tmp_path)
+    asset = files.packed()
+    files.fetch(asset)
+    monkeypatch.setenv("SM_REPLAY_DATA", str(files.destination))
+    receipts = tmp_path / "receipts"
+    pins = Pins(PINS.rom, sha256(asset))
+    found = replay_data.witnessed(receipts, pins)
+    assert not isinstance(found, str)
+    assert found.get("SM_CACHE") == str(files.destination.resolve() / "cache")
+    assert found.get("SM_LOCK") == str(ROOT / "scenarios/locks/lsnes.toml")
+    assert found.get("SM_TOUCH_RECEIPT") == str(
+        receipts / "sm_touch_receipt.toml"
+    )
+    assert isinstance(replay_data.witnessed(receipts, PINS), str)
+    (files.destination / "sm.smc").unlink()
+    assert isinstance(replay_data.witnessed(receipts, pins), str)
+
+
+def test_the_runner_refuses_a_stale_install_without_running(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capfd: pytest.CaptureFixture[str],
 ) -> None:
     files = layout(tmp_path)
-    asset = files.packed()
-    files.fetch(asset)
-    _ = capfd.readouterr()
+    files.fetch(files.packed())
     monkeypatch.setenv("SM_REPLAY_DATA", str(files.destination))
-    monkeypatch.setenv("SM_CACHE", "/a/stale/cache")
-    monkeypatch.chdir(tmp_path)
-    shown = (
-        sys.executable,
-        "-c",
-        "import os; print(os.environ['SM_CACHE']); print(os.environ['SM_LOCK'])",
-    )
-    pins = Pins(PINS.rom, sha256(asset))
-    assert replay_data.run_witnessed(shown, pins) == 0
-    cache, lock = capfd.readouterr().out.splitlines()
-    assert cache == str(files.destination.resolve() / "cache")
-    assert lock == str(tmp_path / "scenarios/locks/lsnes.toml")
-    assert replay_data.run_witnessed(shown, PINS) == 3
-    (files.destination / "sm.smc").unlink()
-    assert replay_data.run_witnessed(shown, pins) == 3
+    ran: list[bool] = []
+
+    def command() -> int:
+        ran.append(True)
+        return 0
+
+    _ = capfd.readouterr()
+    assert replay_data.supplied(command, PINS) == 3
+    assert not ran
+    assert "is not stamped" in capfd.readouterr().out
 
 
-def test_run_uses_the_same_install_it_checked(
+def test_the_runner_reads_the_install_it_checked(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capfd: pytest.CaptureFixture[str],
@@ -351,10 +364,10 @@ def test_run_uses_the_same_install_it_checked(
 
     monkeypatch.setattr(replay_data, "stamped", switch_after_reading)
     _ = capfd.readouterr()
-    command = (sys.executable, "-c", "import os; print(os.environ['SM_CACHE'])")
     pins = Pins(PINS.rom, sha256(asset))
-    assert replay_data.run_witnessed(command, pins) == 0
-    assert capfd.readouterr().out.strip() == str(checked / "cache")
+    found = replay_data.witnessed(tmp_path / "receipts", pins)
+    assert not isinstance(found, str)
+    assert found.get("SM_CACHE") == str(checked / "cache")
     assert files.destination.resolve() == next_install
 
 

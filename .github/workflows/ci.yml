@@ -117,7 +117,7 @@ jobs:
           persist-credentials: false
       # The ignored rom folder keeps the ci-data checkout out of the units' keys. replay-data
       # decrypts the ROM and checks it, then installs the record cache and the native fixtures
-      # from their one pinned asset, which `replay-data run` gives the ROM suites.
+      # from their one pinned asset, which the ROM suites' runners read through SM_REPLAY_DATA.
       - name: Decrypt the ROM and install the replay data
         if: steps.verify.outputs.rom == 'true'
         env:
@@ -266,16 +266,16 @@ jobs:
         run: uv run --project tools --locked replay-data fetch --sealed-rom rom/payload.enc rom/sm.smc "$SM_REPLAY_DATA"
       - name: Run one verification library test
         if: contains(inputs.target, '::')
-        run: uv run --project tools --locked replay-data run run witnesses "$TARGET"
+        run: uv run --project tools --locked run witnesses "$TARGET"
       - name: Play the M0 room alone from its seed
         # Diagnostic: prints the cuts held and where the run stopped, by cut and field name only.
         if: inputs.target == 'played'
         run: |
-          uv run --project tools --locked replay-data run run played --diagnostic \
+          uv run --project tools --locked run played --diagnostic \
             chain-any-0003-DFD7/0-344 chain-any-0003-DFD7/6-344
       - name: Check one indexed replay case against the reviewed baseline
         if: inputs.target != 'played' && !contains(inputs.target, '::')
-        run: uv run --project tools --locked replay-data run run case "$TARGET" --write "$RUNNER_TEMP/replay-receipt.toml"
+        run: uv run --project tools --locked run case "$TARGET" --write "$RUNNER_TEMP/replay-receipt.toml"
       - name: Reproduce a verification failure on this revision
         if: failure()
         run: echo "Reproduce $GITHUB_SHA with gh run rerun $GITHUB_RUN_ID --failed"

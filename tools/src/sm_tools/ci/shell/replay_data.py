@@ -9,9 +9,9 @@ import sys
 import tarfile
 import tempfile
 from pathlib import Path
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Callable, Mapping, Sequence
 
-from ordered import FrozenList
+from ordered import FrozenList, FrozenOrderedDict
 
 from sm_tools.ci.core.replay_data import (
     ASSET,
@@ -27,7 +27,6 @@ from sm_tools.ci.core.replay_data import (
     ROM_LINK,
     ROM_SHA256,
     ROW_INDEX,
-    RUN_HELP,
     SEALED_HELP,
     Pins,
     asset_name,
@@ -47,6 +46,7 @@ from sm_tools.ci.core.replay_data import (
     witness,
 )
 from sm_tools.lane.shell.scratch import scratch
+from sm_tools.shell.checkout import ROOT
 
 
 class Arguments(argparse.Namespace):
@@ -57,7 +57,6 @@ class Arguments(argparse.Namespace):
     sealed_rom: Path | None = None
     source: Path = Path()
     out: Path = Path()
-    run: Sequence[str] = ()
 
 
 def sha256(path: Path) -> str:
@@ -219,9 +218,7 @@ def check(destination: Path, pins: Pins = PINS) -> int:
 
 def check_cache(cache: str | None, root: Path) -> int:
     if not cache:
-        print(
-            "SM_CACHE is required; run through replay-data run", file=sys.stderr
-        )
+        print("SM_CACHE is required; run through the runner", file=sys.stderr)
         return 2
     return check((root / cache).parent)
 
@@ -231,19 +228,32 @@ def installed() -> Path:
     return Path(chosen) if chosen else scratch() / "collab/replay-data/current"
 
 
-def run_witnessed(command: Sequence[str], pins: Pins = PINS) -> int:
+def witnessed(
+    receipts: Path, pins: Pins = PINS
+) -> FrozenOrderedDict[str, str] | str:
     destination = installed()
     resolved = destination.resolve()
     if refusal := stale(str(destination), stamped(resolved), pins):
-        print(refusal)
-        return 3
+        return refusal
     if not (resolved / ROM_LINK).is_file():
-        print(no_rom(str(destination)))
-        return 3
+        return no_rom(str(destination))
+    return witness(resolved, ROOT, receipts)
+
+
+def supplied(command: Callable[[], int], pins: Pins = PINS) -> int:
     with tempfile.TemporaryDirectory(prefix="receipts.") as receipts:
-        found = witness(resolved, Path.cwd(), Path(receipts))
-        done = subprocess.run(command, env=os.environ | found, check=False)
-    return done.returncode
+        match witnessed(Path(receipts), pins):
+            case str() as refusal:
+                print(refusal)
+                return 3
+            case found:
+                kept = os.environ.copy()
+                os.environ.update(found)
+                try:
+                    return command()
+                finally:
+                    os.environ.clear()
+                    os.environ.update(kept)
 
 
 def main() -> int:
@@ -256,8 +266,6 @@ def main() -> int:
     _ = fetching.add_argument("--sealed-rom", type=Path, help=SEALED_HELP)
     checking = commands.add_parser("check", help=CHECK_HELP)
     _ = checking.add_argument("destination", type=Path)
-    running = commands.add_parser("run", help=RUN_HELP)
-    _ = running.add_argument("run", nargs=argparse.REMAINDER, metavar="COMMAND")
     packing = commands.add_parser("pack", help=PACK_HELP)
     _ = packing.add_argument("source", type=Path)
     _ = packing.add_argument("rom", type=Path)
@@ -267,8 +275,6 @@ def main() -> int:
         fetch(args.rom, args.destination, args.asset, args.sealed_rom)
     elif args.command == "check":
         return check(args.destination)
-    elif args.command == "run":
-        return run_witnessed(args.run)
     else:
         pack(args.source, args.rom, args.out)
     return 0
