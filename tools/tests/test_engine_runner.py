@@ -7,7 +7,6 @@ import pytest
 from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.core.engine_runner import (
-    ArtifactSelectionError,
     BuildContext,
     BuildRequest,
     CargoTarget,
@@ -52,7 +51,7 @@ def test_uses_the_package_id_target_kind_and_test_mode(tmp_path: Path) -> None:
         ))
     )
     assert executable(report, wanted) == str(tmp_path / "wanted")
-    with pytest.raises(ArtifactSelectionError):
+    with pytest.raises(ValueError, match="executables for vectors"):
         _ = executable(
             report, CargoTarget("absent", "vectors", "test", test=True)
         )

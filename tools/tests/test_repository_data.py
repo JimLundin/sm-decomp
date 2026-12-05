@@ -39,7 +39,7 @@ def test_index_rejects_invalid_consumed_fields(
     _ = path.write_text(INDEX)
     assert len(repository_data.index(path)) == 1
     _ = path.write_text(INDEX.replace(field, replacement))
-    with pytest.raises(repository_data.RepositoryDataError):
+    with pytest.raises(ValueError, match=r"index\.toml"):
         _ = repository_data.index(path)
 
 
@@ -60,7 +60,7 @@ def test_lock_rejects_invalid_consumed_fields(
     _ = path.write_text(
         f'format = {format_number}\n[[row]]\nid = "one"\nstart = "{start}"\n'
     )
-    with pytest.raises(repository_data.RepositoryDataError):
+    with pytest.raises(ValueError, match=r"lock\.toml"):
         _ = repository_data.seed_starts(path)
 
 
@@ -72,5 +72,5 @@ def test_baseline_format_has_the_rust_integer_width(
     _ = path.write_text("format = 65535\ncase = []\n")
     assert not repository_data.baseline(path)
     _ = path.write_text(f"format = {format_number}\ncase = []\n")
-    with pytest.raises(repository_data.RepositoryDataError):
+    with pytest.raises(ValueError, match=r"baseline\.toml"):
         _ = repository_data.baseline(path)

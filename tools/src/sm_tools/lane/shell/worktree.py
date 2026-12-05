@@ -58,7 +58,7 @@ from sm_tools.lane.core.worktree import (
 from sm_tools.lane.shell.github import blockers
 from sm_tools.lane.shell.scratch import scratch
 from sm_tools.shell.process import git, git_out
-from sm_tools.shell.repository_data import RepositoryDataError, read
+from sm_tools.shell.repository_data import read
 
 GH = "gh"
 STANDARDS_URL = "https://github.com/JimLundin/standards"
@@ -561,7 +561,7 @@ def pinned_standards(top: Path, variable: str, *, audit: bool) -> Path | None:
     config = top / "tools/pyproject.toml"
     try:
         tool = read(config, Pyproject).tool
-    except (OSError, RepositoryDataError) as error:
+    except (OSError, ValueError) as error:
         print(f"could not read the standards pin: {error}. Set {variable}.")
         return None
     if audit and tool.sm_tools is None:

@@ -15,7 +15,6 @@ from sm_tools.repository.shell.progress import (
     read_owned,
     read_progress,
 )
-from sm_tools.shell.repository_data import RepositoryDataError
 
 
 def test_progress_counts_overlaps_once_and_preserves_gaps() -> None:
@@ -139,7 +138,7 @@ issues = []
         encoding="utf-8",
     )
 
-    with pytest.raises(RepositoryDataError, match="issues"):
+    with pytest.raises(ValueError, match="issues"):
         _ = read_owned(tmp_path)
 
 

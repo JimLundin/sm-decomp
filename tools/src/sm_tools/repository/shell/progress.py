@@ -4,7 +4,7 @@ lazy from ordered import FrozenList
 
 from sm_tools.repository.data import Domains, MovieProgress, MovieSeeds
 from sm_tools.repository.progress import measure, owned
-from sm_tools.shell.repository_data import RepositoryDataError, read
+from sm_tools.shell.repository_data import read
 lazy from sm_tools.repository.data import Milestone, RoomSeedRow
 lazy from sm_tools.repository.progress import Owned, Progress
 
@@ -34,7 +34,7 @@ def _end_frame(root: Path, milestone: Milestone) -> int:
     )
     if frame is None:
         message = f"{path}: missing seed {milestone.ends}"
-        raise RepositoryDataError(message)
+        raise ValueError(message)
     return frame
 
 
@@ -45,7 +45,7 @@ def read_progress(root: Path) -> Progress:
             pass
         case _:
             message = f"{path}: missing milestone"
-            raise RepositoryDataError(message)
+            raise ValueError(message)
     movie = read(root / MOVIE_PROGRESS, MovieProgress)
     return measure(
         milestone, _end_frame(root, milestone), movie.stretch, movie.run

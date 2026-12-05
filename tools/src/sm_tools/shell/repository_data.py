@@ -20,16 +20,12 @@ lazy from sm_tools.repository.data import (
 MAX_SEED_INDEX = 2**32 - 1
 
 
-class RepositoryDataError(ValueError):
-    pass
-
-
 def read[Document](path: Path, schema: type[Document]) -> Document:
     try:
         return msgspec.toml.decode(path.read_bytes(), type=schema, strict=True)
     except (UnicodeError, msgspec.DecodeError) as error:
         message = f"{path}: {error}"
-        raise RepositoryDataError(message) from error
+        raise ValueError(message) from error
 
 
 def unique_ids(path: Path, ids: Iterable[str]) -> None:
@@ -37,7 +33,7 @@ def unique_ids(path: Path, ids: Iterable[str]) -> None:
     for identity in ids:
         if identity in seen:
             message = f"{path}: duplicate id {identity}"
-            raise RepositoryDataError(message)
+            raise ValueError(message)
         seen |= FrozenOrderedSet((identity,))
 
 
@@ -82,10 +78,10 @@ def check_case(path: Path, case: IndexCase) -> None:
             raise KeyError(case)
     if len(FrozenOrderedSet(owners)) != len(owners):
         message = f"{path}: duplicate responsibility for {identity}"
-        raise RepositoryDataError(message)
+        raise ValueError(message)
     if not rules and inputs != "unavailable":
         message = f"{path}: missing rules for {identity}"
-        raise RepositoryDataError(message)
+        raise ValueError(message)
 
 
 def domains(path: Path) -> FrozenList[str]:
@@ -126,7 +122,7 @@ def seed_start(path: Path, identity: str, start: str) -> tuple[str, int]:
     try:
         index = int(number.lstrip("0") or "0")
     except ValueError as error:
-        raise RepositoryDataError(message) from error
+        raise ValueError(message) from error
     if index > MAX_SEED_INDEX:
-        raise RepositoryDataError(message)
+        raise ValueError(message)
     return (capture, index)

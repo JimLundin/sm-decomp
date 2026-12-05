@@ -30,10 +30,6 @@ class BuildError:
     line: int | None = None
 
 
-class ArtifactSelectionError(ValueError):
-    pass
-
-
 def executable(
     report: Sequence[Artifact | BuildError], target: CargoTarget
 ) -> str:
@@ -49,7 +45,7 @@ def executable(
             message = (
                 f"cargo reported {len(matches)} executables for {target.name}"
             )
-            raise ArtifactSelectionError(message)
+            raise ValueError(message)
 
 
 @dataclass(frozen=True, slots=True)
