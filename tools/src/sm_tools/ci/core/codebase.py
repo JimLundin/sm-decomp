@@ -4,7 +4,12 @@ from pathlib import PurePosixPath
 lazy from collections.abc import Sequence
 
 from sm_tools.repository.progress import count
-lazy from sm_tools.repository.data import FrameSpan, Stretch
+lazy from sm_tools.repository.data import (
+    FrameSpan,
+    ReceiptResult,
+    RunnerReceipt,
+    Stretch,
+)
 lazy from sm_tools.repository.files import Repository
 lazy from sm_tools.repository.progress import Owned, Progress, Tagged
 
@@ -63,6 +68,7 @@ def embedded_tree(repository: Repository) -> str:
 
 
 ISSUES = "https://github.com/JimLundin/sm-decomp/issues"
+COMMITS = "https://github.com/JimLundin/sm-decomp/commit"
 
 ADMITTED_HEADING = (
     "### What the played runs take from the records\n\n"
@@ -208,3 +214,55 @@ def progress_markdown(progress: Progress) -> str:
         f"passes from a later seed · `{UNHELD}` doesn't pass yet\n\n"
     )
     return f"{intro}```text\n{drawn}  {shares}\n```\n\n{legend}{stretch_table(progress)}"
+
+
+RECEIPTS_HEADING = (
+    "### Runner receipts\n\nThe receipts of the last CI run on main that "
+    "uploaded them: each selection the runner ran, the revision it ran at "
+    "and what passed. A selection that fails names its builds and jobs that "
+    "didn't pass.\n\n"
+)
+NO_RECEIPTS = "CI on main has uploaded no runner receipts yet.\n"
+RECEIPTS_TABLE = (
+    "| Selection | Revision | Builds | Jobs | Outcome |\n"
+    "| --- | --- | --- | --- | --- |\n"
+)
+
+
+def _cell_text(text: str) -> str:
+    return text.replace("\\", "\\\\").replace("|", "\\|")
+
+
+def _passed(results: Sequence[ReceiptResult]) -> str:
+    passed = sum(result.outcome == "passed" for result in results)
+    return f"{passed} of {len(results)}"
+
+
+def _outcome(receipt: RunnerReceipt) -> str:
+    if receipt.passed:
+        return "passed"
+    unpassed = ", ".join(
+        f"{_cell_text(result.name)} {result.outcome}"
+        for result in (*receipt.build, *receipt.job)
+        if result.outcome != "passed"
+    )
+    return f"**failed**: {unpassed}" if unpassed else "**failed**: no jobs"
+
+
+def _receipt_row(receipt: RunnerReceipt) -> str:
+    revision = receipt.revision
+    return (
+        f"| {_cell_text(receipt.selection)} | "
+        f"[`{revision[:12]}`]({COMMITS}/{revision}) | "
+        f"{_passed(receipt.build)} | {_passed(receipt.job)} | "
+        f"{_outcome(receipt)} |\n"
+    )
+
+
+def receipts_markdown(receipts: Sequence[RunnerReceipt]) -> str:
+    if not receipts:
+        return RECEIPTS_HEADING + NO_RECEIPTS
+    rows = "".join(
+        map(_receipt_row, sorted(receipts, key=lambda row: row.selection))
+    )
+    return RECEIPTS_HEADING + RECEIPTS_TABLE + rows

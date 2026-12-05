@@ -12,17 +12,37 @@ from sm_tools.ci.core.codebase import (
     admitted_markdown,
     embedded_tree,
     progress_markdown,
+    receipts_markdown,
 )
+from sm_tools.repository.data import RunnerReceipt
 from sm_tools.repository.shell.inventory import inventory, output, pinned_scc
 from sm_tools.repository.shell.progress import (
     read_by_tag,
     read_owned,
     read_progress,
 )
+from sm_tools.shell.repository_data import read
 
 
 class Arguments(argparse.Namespace):
     destination: Path = Path()
+    receipts: Path | None = None
+
+
+def read_receipts(folder: Path | None) -> FrozenList[RunnerReceipt]:
+    if folder is None:
+        return FrozenList()
+    return FrozenList(
+        read(path, RunnerReceipt) for path in sorted(folder.glob("*.toml"))
+    )
+
+
+def sections(source: Path, receipts: Path | None) -> str:
+    return "\n".join((
+        progress_markdown(read_progress(source)),
+        admitted_markdown(read_owned(source), read_by_tag(source)),
+        receipts_markdown(read_receipts(receipts)),
+    ))
 
 
 def archived(
@@ -50,7 +70,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         description="Count the files at HEAD and render the codebase report."
     )
     _ = parser.add_argument("destination", type=Path)
-    destination = parser.parse_args(argv, namespace=Arguments()).destination
+    _ = parser.add_argument(
+        "--receipts",
+        type=Path,
+        help="the folder of runner receipts from main's CI artifact",
+    )
+    arguments = parser.parse_args(argv, namespace=Arguments())
+    destination = arguments.destination
     root = Path(
         output(("git", "rev-parse", "--show-toplevel"), Path.cwd()).strip()
     )
@@ -59,10 +85,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     with tempfile.TemporaryDirectory() as place:
         source, paths = archived(root, Path(place), revision)
         repository = inventory(source, scc, paths, revision)
-        markdown = progress_markdown(read_progress(source))
-        admitted = admitted_markdown(read_owned(source), read_by_tag(source))
+        markdown = sections(source, arguments.receipts)
     renderer = MarkdownIt("commonmark", {"html": False}).enable("table")
-    progress = cast("str", renderer.render(f"{markdown}\n{admitted}"))
+    progress = cast("str", renderer.render(markdown))
     template = (
         Path(__file__).with_name("report.html").read_text(encoding="utf-8")
     )

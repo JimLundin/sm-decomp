@@ -8,7 +8,8 @@ name: CI
 # head its landing checked passes here without a build. Otherwise it restores the build, fetches
 # the ROM only when a ROM suite (replay, content-tests or faults) lacks a pass, runs both runners,
 # which run only the units without a pass and push the passes they record, and prints the failed
-# units' logs. The nightly run takes the release tier with --no-cache, the backstop for a local
+# units' logs. On main it uploads the runner receipts, which the codebase-report job renders. The
+# nightly run takes the release tier with --no-cache, the backstop for a local
 # environment that drifts, and saves main's build cache. A dispatched run with a target runs only
 # that replay case or verify library test.
 on:
@@ -139,6 +140,15 @@ jobs:
         run: |
           read -ra tier <<<"$TIER"
           "$STANDARDS/python/check.sh" "${tier[@]}" tools | tee "$RUNNER_TEMP/python.txt"
+      # The Pages job builds the receipt section from main's latest runner receipts (#1336).
+      - name: Keep main's runner receipts
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.verify.outputs.missing != '0' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: runner-receipts
+          path: target/engine-runs/*.toml
+          if-no-files-found: ignore
+          retention-days: 90
       - name: Print the failed units' logs
         if: failure()
         run: |
@@ -162,6 +172,8 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
+      # Reads main's runner receipts artifact.
+      actions: read
     steps:
       - uses: actions/checkout@v7
         with:
@@ -177,8 +189,22 @@ jobs:
           mkdir -p bin
           tar -xzf scc_Linux_x86_64.tar.gz -C bin scc
           echo "$RUNNER_TEMP/bin" >>"$GITHUB_PATH"
+      # The newest unexpired receipts artifact from main; the section says so when there is none.
+      - name: Download main's latest runner receipts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          receipts="$RUNNER_TEMP/receipts"
+          mkdir -p "$receipts"
+          id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=runner-receipts&per_page=100" \
+            --jq '[.artifacts[] | select((.expired | not) and .workflow_run.head_branch == "main")][0].id // empty')
+          if [ -n "$id" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" >"$RUNNER_TEMP/receipts.zip"
+            unzip -q "$RUNNER_TEMP/receipts.zip" -d "$receipts"
+          fi
+          echo "RECEIPTS=$receipts" >>"$GITHUB_ENV"
       - name: Build the project dashboard
-        run: uv run --project tools --locked codebase-report "$RUNNER_TEMP/site"
+        run: uv run --project tools --locked codebase-report "$RUNNER_TEMP/site" --receipts "$RECEIPTS"
       - uses: actions/upload-artifact@v7
         if: github.ref != 'refs/heads/main'
         with:

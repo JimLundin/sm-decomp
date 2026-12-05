@@ -107,6 +107,8 @@ count within the number of indexed cases.
 Each selection writes its build and job outcomes under `target/engine-runs/`. Set
 `SM_RUN_RECEIPT` to a separate file for each run whose result you want to keep. Detailed
 receipts live beside that file in its `.details` directory, named by their SHA-256 digest.
+CI on main uploads the receipts it writes as the `runner-receipts` artifact, and the dashboard
+shows those from main's latest upload.
 
 Locally, `uv run --locked --project tools replay-data run run case ID` builds the verifier
 from the checkout and checks the case. Use `--write FILE` to keep the observed case receipt,
@@ -283,6 +285,8 @@ uv run --locked --project tools codebase-report target/site
 The report builds without compiling: the replay progress section comes from the committed
 `scenarios/replay/movie-progress.toml`, the milestone in `docs/architecture/domains.toml` and
 the room seeds, which the `progress-report` suite checks against the lock.
+The runner receipts section reads the receipts in the folder `--receipts` names. CI passes the
+folder from main's latest `runner-receipts` artifact; without one the section says there are none.
 
 The report counts tracked text at HEAD. The pinned `scc` classifies lines, including prose and
 configuration. Other UTF-8 text appears under `Other text` with each nonblank line counted as
