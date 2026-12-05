@@ -1,5 +1,4 @@
 import json
-import tomllib
 lazy from collections.abc import Mapping, Sequence
 lazy from pathlib import Path
 
@@ -9,6 +8,7 @@ from ordered import FrozenOrderedDict
 from sm_tools.lane.shell.played_selection import played_jobs
 from sm_tools.shell import process
 from sm_tools.shell.engine_runner import Selection, run_selection
+from tests.receipts import saved_receipt
 lazy from sm_tools.core.engine_runner import Receipt
 
 TEST = "replay::played::tests::reviewed_runs_hold"
@@ -154,6 +154,5 @@ def run(
         logs.append,
         environment=environment,
     )
-    saved = tomllib.loads(output.read_text(encoding="utf-8"))
-    assert saved["passed"] == receipt.passed
+    assert saved_receipt(output).passed == receipt.passed
     return receipt
