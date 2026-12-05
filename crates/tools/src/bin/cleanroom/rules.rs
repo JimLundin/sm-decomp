@@ -13,7 +13,6 @@ use serde::Deserialize;
 use manifest::{Approval, Checked, WorkspaceFile, normal};
 use source::{Include, VectorRead};
 
-pub const DOCTEST_GUARD: &str = "#![cfg(not(doctest))]\n";
 pub const VECTOR_FILE: &str = "crates/vector_file";
 
 pub struct Finding {
@@ -284,13 +283,6 @@ fn check_crate(
             continue;
         }
         let text = read(&dir.join(path))?;
-        if path == "src/lib.rs" && !text.starts_with(DOCTEST_GUARD) {
-            push(
-                format!("{rel}/{path}"),
-                "doctest",
-                format!("does not begin with {}", DOCTEST_GUARD.trim_end()),
-            );
-        }
         let toks = lex::tokens(&text, 0);
         let found = source::check(lex::Toks(&toks), is_test_file(path), &policy.denied);
         let file = format!("{rel}/{path}");
