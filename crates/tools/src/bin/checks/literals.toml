@@ -63,9 +63,6 @@
 "fn flight" = { "0x20" = 1, "0x40" = 1, "0x80" = 1, "4" = 1 }
 "fn select" = { "0x5c" = 1, "0x80" = 1, "6" = 1, "7" = 1 }
 
-["crates/game/src/production/played/departure/progress.rs"]
-"struct Remembered" = { "11" = 2, "18" = 1, "3" = 1, "5" = 4, "7" = 3 }
-
 ["crates/game/src/production/played/discovery.rs"]
 "impl Discovery::fn new" = { "2" = 1, "3" = 1, "6" = 1 }
 
@@ -86,7 +83,7 @@
 ["crates/game/src/production/played/landing_site.rs"]
 "impl State::fn open" = { "4096" = 1 }
 "struct Placement" = { "2" = 2 }
-"struct Run" = { "2" = 1, "8" = 1 }
+"struct Run" = { "8" = 1 }
 
 ["crates/game/src/production/played/room_bg1.rs"]
 "const BLOCK_PIXEL_SHIFT" = { "4" = 1 }
