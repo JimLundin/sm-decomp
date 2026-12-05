@@ -280,6 +280,10 @@ To build a local copy, run this command and open `target/site/index.html` in a b
 uv run --locked --project tools codebase-report target/site
 ```
 
+The report builds without compiling: the replay progress section comes from the committed
+`scenarios/replay/movie-progress.toml`, the milestone in `docs/architecture/domains.toml` and
+the room seeds, which the `progress-report` suite checks against the lock.
+
 The report counts tracked text at HEAD. The pinned `scc` classifies lines, including prose and
 configuration. Other UTF-8 text appears under `Other text` with each nonblank line counted as
 content. The language view uses the repository total. The code map shows each child's share of
