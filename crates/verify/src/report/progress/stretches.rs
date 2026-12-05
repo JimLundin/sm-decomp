@@ -15,6 +15,8 @@ struct Listed {
     movie: String,
     #[serde(rename = "run")]
     _runs: Option<IgnoredAny>,
+    #[serde(rename = "admitted")]
+    _admitted: Option<IgnoredAny>,
     stretch: Vec<Stretch>,
 }
 
