@@ -6,6 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 lazy from collections.abc import Callable, Mapping, Sequence
 
+from checks.git import git
 from ordered import FrozenList
 
 from sm_tools.ci.core.replay_selection import (
@@ -121,7 +122,9 @@ def run_case(name: str, extra: FrozenList[str], *, raw: bool = False) -> int:
         return status
     checkout = Path.cwd()
     environment = dict(os.environ)
-    revision = process.git_out("rev-parse", "HEAD", cwd=checkout).strip()
+    head = git(str(checkout), "rev-parse", "HEAD")
+    head.check_returncode()
+    revision = head.stdout.strip()
     command = reproduction(name, extra, raw=raw)
     print(f"Reproduce on {revision} with {command}", flush=True)
     observed, options = extract_write(extra)
