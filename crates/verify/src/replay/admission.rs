@@ -176,13 +176,13 @@ fn movement(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
     let Start::CacheCut { frame: start } = case.start else {
         return Err(data_failure(None, "movement start contract"));
     };
-    let input_cache = super::row_cache(sources, &case.row, case.end.cut_inclusive)?;
-    let expected_cache = super::row_cache(sources, &case.row, case.end.cut_inclusive)?;
+    let mut input_cache = super::row_cache(sources, &case.row, case.end.cut_inclusive)?;
+    let mut expected_cache = super::row_cache(sources, &case.row, case.end.cut_inclusive)?;
     if let Some(witness) = case.ordinary_witness() {
-        witness.qualify_origin(&expected_cache)?;
+        witness.qualify_origin(&mut expected_cache)?;
     }
     let content = movement::Content::load(&sources.rom)?;
-    let seed = movement::seed(&record(&input_cache, start)?.wram)?;
+    let seed = movement::seed(&record(&mut input_cache, start)?.wram)?;
     let (production, production_content, rules) = admit_movement(seed, content.movement.clone())
         .map_err(|_| data_failure(Some(start), "movement production admission"))?;
     Ok(AdmittedCase {

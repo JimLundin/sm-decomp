@@ -82,10 +82,10 @@ fn a_divergent_checkpoint_runs_its_own_suffix_in_capture_order() {
     let sources = Sources::default();
     let mut admitted = admission::admit(case, &sources).unwrap();
     let other = admission::admit(find("sender-offer/deny-smaller-limit"), &sources).unwrap();
-    let reader = CutReader {
+    let mut reader = CutReader {
         case,
-        inputs: &admitted.inputs,
-        expected: &admitted.expected,
+        inputs: &mut admitted.inputs,
+        expected: &mut admitted.expected,
     };
     let mut checkpoints = Vec::new();
     for cut in 0..3 {
@@ -94,8 +94,8 @@ fn a_divergent_checkpoint_runs_its_own_suffix_in_capture_order() {
             .unwrap();
         checkpoints.push(capture_checkpoint(&admitted.production, &admitted.actual, cut).unwrap());
     }
-    let proof = CheckpointProof {
-        reader: &reader,
+    let mut proof = CheckpointProof {
+        reader: &mut reader,
         content: &admitted.content,
         rules: &admitted.rules,
         production: &admitted.production,
@@ -103,7 +103,7 @@ fn a_divergent_checkpoint_runs_its_own_suffix_in_capture_order() {
         schedule: &[0, 1, 2],
     };
     let mut result = super::Receipt::default();
-    verify_checkpoints(proof, &checkpoints, None, &mut result).unwrap();
+    verify_checkpoints(&mut proof, &checkpoints, None, &mut result).unwrap();
     assert_eq!(result.counts.restorations, 3);
     let original = checkpoints[1].clone();
     for middle in [
@@ -117,7 +117,7 @@ fn a_divergent_checkpoint_runs_its_own_suffix_in_capture_order() {
         checkpoints[1] = middle;
         result.counts = Counts::default();
         assert_eq!(
-            verify_checkpoints(proof, &checkpoints, None, &mut result),
+            verify_checkpoints(&mut proof, &checkpoints, None, &mut result),
             Err(Outcome::Difference {
                 cut: 2,
                 field: "sender.queue".to_owned()
@@ -149,8 +149,8 @@ fn native_expected_mutation_cannot_change_carried_production() {
     for admitted in [&mut reference, &mut altered] {
         execute(
             &case,
-            &admitted.inputs,
-            &admitted.expected,
+            &mut admitted.inputs,
+            &mut admitted.expected,
             &mut admitted.production,
             &mut admitted.actual,
             0,
@@ -173,15 +173,15 @@ fn native_expected_mutation_cannot_change_carried_production() {
     let field = observed.field.clone();
     execute(
         &case,
-        &reference.inputs,
-        &reference.expected,
+        &mut reference.inputs,
+        &mut reference.expected,
         &mut reference.production,
         &mut reference.actual,
         1,
     )
     .unwrap();
     assert!(
-        matches!(execute(&case, &altered.inputs, &altered.expected, &mut altered.production, &mut altered.actual, 1),
+        matches!(execute(&case, &mut altered.inputs, &mut altered.expected, &mut altered.production, &mut altered.actual, 1),
         Err(Outcome::Difference { cut: 1, field: actual }) if actual == field)
     );
     assert!(altered.production.state().eq(reference.production.state()));

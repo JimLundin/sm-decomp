@@ -8,9 +8,9 @@ use types::Parts as _;
 #[ignore = "pinned record cache and player ROM"]
 fn first_locked_turn_reads_the_carried_look() -> Result<(), Outcome> {
     let sources = played::tests::sources();
-    let cache = crate::replay::row_cache(&sources, "chain-any-0011-DF45", 165).unwrap();
-    let prior = record(&cache, 164)?;
-    let current = record(&cache, 165)?;
+    let mut cache = crate::replay::row_cache(&sources, "chain-any-0011-DF45", 165).unwrap();
+    let prior = record(&mut cache, 164)?;
+    let current = record(&mut cache, 165)?;
     let image = Rom::new(std::fs::read(&sources.rom).unwrap()).unwrap();
     let rom = image.lorom();
     let samus = played::samus::seed(&prior.wram, &appearance::Content::load(&sources.rom)?)?;

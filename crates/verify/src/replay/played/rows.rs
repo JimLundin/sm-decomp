@@ -217,7 +217,7 @@ impl<'a> Rows<'a> {
         }
         let cache = self
             .opened
-            .get(place)
+            .get_mut(place)
             .ok_or_else(|| data_failure(Some(cut), "played rows"))?;
         if self
             .required_watch

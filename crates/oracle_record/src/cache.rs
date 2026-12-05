@@ -7,7 +7,6 @@ use std::collections::BTreeMap;
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, PoisonError};
 
 const FILES: (&str, &str) = ("lean.txt", "lean.bin");
 
@@ -114,9 +113,7 @@ pub struct Entry {
 pub struct Cache {
     recorder: Recorder,
     entries: Vec<Entry>,
-    records: Mutex<Records>,
-    records_path: PathBuf,
-    bytes: usize,
+    records: Records,
     watched: Vec<u32>,
     hits: BTreeMap<u64, Vec<Hit>>,
 }
@@ -124,8 +121,31 @@ pub struct Cache {
 #[derive(Debug)]
 struct Records {
     file: File,
+    path: PathBuf,
+    length: usize,
     memories: lean::Memories,
     at: Option<usize>,
+}
+
+impl Records {
+    fn read_bytes(&mut self, entry: &Entry, bytes: &mut Vec<u8>) -> Result<(), CacheError> {
+        let within = entry
+            .offset
+            .checked_add(entry.length)
+            .is_some_and(|end| end <= self.length);
+        let start = u64::try_from(entry.offset)
+            .ok()
+            .filter(|_| within)
+            .ok_or(CacheError::OutOfRange(entry.frame))?;
+        bytes.resize(entry.length, 0);
+        self.file
+            .seek(SeekFrom::Start(start))
+            .and_then(|_| self.file.read_exact(bytes))
+            .map_err(|error| CacheError::Io {
+                path: self.path.clone(),
+                error,
+            })
+    }
 }
 
 type Hits = (Vec<u32>, BTreeMap<u64, Vec<Hit>>);
@@ -311,13 +331,13 @@ impl Cache {
         Ok(Self {
             recorder: index.recorder,
             entries: index.entries,
-            records: Mutex::new(Records {
+            records: Records {
                 file: records,
+                path: records_path,
+                length: bytes,
                 memories: lean::Memories::default(),
                 at: None,
-            }),
-            records_path,
-            bytes,
+            },
             watched,
             hits,
         })
@@ -340,10 +360,10 @@ impl Cache {
 
     #[must_use]
     pub const fn bytes(&self) -> usize {
-        self.bytes
+        self.records.length
     }
 
-    pub fn record(&self, entry: &Entry) -> Result<FrameRecord, CacheError> {
+    pub fn record(&mut self, entry: &Entry) -> Result<FrameRecord, CacheError> {
         let position = self
             .entries
             .binary_search_by_key(&entry.frame, |entry| entry.frame)
@@ -351,31 +371,29 @@ impl Cache {
         self.read(position, &mut Vec::new())
     }
 
-    pub fn records(&self) -> impl Iterator<Item = Result<(Frame, FrameRecord), CacheError>> + '_ {
+    pub fn records(
+        &mut self,
+    ) -> impl Iterator<Item = Result<(Frame, FrameRecord), CacheError>> + '_ {
         let mut bytes = Vec::new();
-        self.entries
-            .iter()
-            .enumerate()
-            .map(move |(position, entry)| {
-                let record = self.read(position, &mut bytes)?;
-                Ok((entry.frame, record))
-            })
+        (0..self.entries.len()).map(move |position| {
+            let record = self.read(position, &mut bytes)?;
+            Ok((Frame(record.index), record))
+        })
     }
 
-    fn read(&self, position: usize, bytes: &mut Vec<u8>) -> Result<FrameRecord, CacheError> {
-        let entry = self
+    fn read(&mut self, position: usize, bytes: &mut Vec<u8>) -> Result<FrameRecord, CacheError> {
+        let entry = *self
             .entries
             .get(position)
             .ok_or(CacheError::OutOfRange(Frame(u64::MAX)))?;
-        let mut records = self.records.lock().unwrap_or_else(PoisonError::into_inner);
-        let Records { file, memories, at } = &mut *records;
-        let follows = at.and_then(|at| at.checked_add(1)) == Some(position);
+        let records = &mut self.records;
+        let follows = records.at.and_then(|at| at.checked_add(1)) == Some(position);
         let first = if follows {
             position
         } else {
             position.saturating_sub(position % lean::KEY_INTERVAL)
         };
-        *at = None;
+        records.at = None;
         let mut last = None;
         for (link, entry) in self
             .entries
@@ -384,40 +402,17 @@ impl Cache {
             .take(position.saturating_add(1))
             .skip(first)
         {
-            self.read_bytes(file, entry, bytes)?;
-            let record = lean::decode(bytes, memories).map_err(|error| CacheError::Record {
-                frame: entry.frame,
-                error,
-            })?;
-            *at = Some(link);
+            records.read_bytes(entry, bytes)?;
+            let record =
+                lean::decode(bytes, &mut records.memories).map_err(|error| CacheError::Record {
+                    frame: entry.frame,
+                    error,
+                })?;
+            records.at = Some(link);
             last = Some(record);
         }
         let record = last.ok_or(CacheError::OutOfRange(entry.frame))?;
-        drop(records);
-        self.checked(entry, record)
-    }
-
-    fn read_bytes(
-        &self,
-        file: &mut File,
-        entry: &Entry,
-        bytes: &mut Vec<u8>,
-    ) -> Result<(), CacheError> {
-        let within = entry
-            .offset
-            .checked_add(entry.length)
-            .is_some_and(|end| end <= self.bytes);
-        let start = u64::try_from(entry.offset)
-            .ok()
-            .filter(|_| within)
-            .ok_or(CacheError::OutOfRange(entry.frame))?;
-        bytes.resize(entry.length, 0);
-        file.seek(SeekFrom::Start(start))
-            .and_then(|_| file.read_exact(bytes))
-            .map_err(|error| CacheError::Io {
-                path: self.records_path.clone(),
-                error,
-            })
+        self.checked(&entry, record)
     }
 
     fn checked(&self, entry: &Entry, record: FrameRecord) -> Result<FrameRecord, CacheError> {

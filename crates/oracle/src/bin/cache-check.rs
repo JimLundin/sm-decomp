@@ -58,7 +58,7 @@ fn run(args: &[String]) -> Result<String, String> {
         return Err(format!("{id}: no lean cache index"));
     }
     let invalid = |error| format!("{id}: {error}");
-    let cache = Cache::open(root, row).map_err(invalid)?;
+    let mut cache = Cache::open(root, row).map_err(invalid)?;
     let lsnes =
         executable_sha256().map_err(|error| format!("{}: {error}", executable().display()))?;
     if cache.recorder().lsnes != lsnes {

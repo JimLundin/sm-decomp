@@ -101,8 +101,8 @@ fn expected_failure(packet: &Path, rom: PathBuf, case_id: &str, complete_name: &
     let mut baseline = admission::admit(&case, &sources).unwrap();
     runner::execute(
         &case,
-        &baseline.inputs,
-        &baseline.expected,
+        &mut baseline.inputs,
+        &mut baseline.expected,
         &mut baseline.production,
         &mut baseline.actual,
         case.end.cut_inclusive,
@@ -138,8 +138,8 @@ fn expected_failure(packet: &Path, rom: PathBuf, case_id: &str, complete_name: &
         let mut admitted = admission::admit(&case, &mutation_sources).unwrap();
         let failure = runner::execute(
             &case,
-            &admitted.inputs,
-            &admitted.expected,
+            &mut admitted.inputs,
+            &mut admitted.expected,
             &mut admitted.production,
             &mut admitted.actual,
             case.end.cut_inclusive,
@@ -280,8 +280,8 @@ fn native_search_null_and_one_cell_omission_are_distinct() {
     .unwrap();
     runner::execute(
         &case,
-        &admitted.inputs,
-        &admitted.expected,
+        &mut admitted.inputs,
+        &mut admitted.expected,
         &mut admitted.production,
         &mut admitted.actual,
         case.end.cut_inclusive,

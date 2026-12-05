@@ -74,12 +74,12 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let Start::CacheCut { frame } = case.start else {
         return Err(data_failure(None, "blackout seed"));
     };
-    let cache = super::row_cache(sources, &case.row, case.end.cut_inclusive)?;
+    let mut cache = super::row_cache(sources, &case.row, case.end.cut_inclusive)?;
     let rom = super::cartridge::open(&sources.rom)?;
     let assets = super::cartridge::from_rom(&rom)?;
     let format = game::exact::save_files::Format(assets.save.clone());
     let figures = assets.looks.clock.clone();
-    let mut previous = record(&cache, frame)?;
+    let mut previous = record(&mut cache, frame)?;
     let body = standing_body(case);
     let origin = origin(case, &previous)?;
     origin.check(case, frame)?;
@@ -121,7 +121,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let mut inputs = Vec::new();
     let mut expected = Vec::new();
     for &cut in &schedule {
-        let current = record(&cache, cut)?;
+        let current = record(&mut cache, cut)?;
         let mut input = work(
             &previous,
             &current,

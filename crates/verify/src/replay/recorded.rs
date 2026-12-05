@@ -81,7 +81,7 @@ impl Witness {
         }
     }
 
-    pub(super) fn qualify_origin(&self, cache: &Cache) -> Result<(), Outcome> {
+    pub(super) fn qualify_origin(&self, cache: &mut Cache) -> Result<(), Outcome> {
         if let Self::CameraFollow { source } | Self::WallCells { source, .. } = self {
             let cut = source
                 .cut
@@ -182,7 +182,7 @@ fn ordinary_recipe(
     case: &Case,
     wram: &[u8],
     sources: &Sources,
-    cache: &Cache,
+    cache: &mut Cache,
 ) -> Result<Recipe, Outcome> {
     let content = Arc::new(super::connected::Content {
         movement: super::movement::Content::load(&sources.rom)?,
@@ -231,7 +231,7 @@ fn weapons_recipe(
     wram: &[u8],
     sources: &Sources,
     case: &Case,
-    cache: &Cache,
+    cache: &mut Cache,
 ) -> Result<Recipe, Outcome> {
     let content = Arc::new(weapons::Content::load(&sources.rom)?);
     let seed = ProductionSeed::WeaponsContact(Box::new(weapons::seed(wram, &content)?));
@@ -284,7 +284,7 @@ fn weapons_recipe(
     })
 }
 
-fn departure_recipe(case: &Case, sources: &Sources, cache: &Cache) -> Result<Recipe, Outcome> {
+fn departure_recipe(case: &Case, sources: &Sources, cache: &mut Cache) -> Result<Recipe, Outcome> {
     if case.inputs != InputProvider::DepartureCuts {
         return Err(data_failure(None, "departure provider contract"));
     }
@@ -323,7 +323,12 @@ fn appearance_recipe(wram: &[u8], sources: &Sources) -> Result<Recipe, Outcome> 
     })
 }
 
-fn recipe(case: &Case, wram: &[u8], sources: &Sources, cache: &Cache) -> Result<Recipe, Outcome> {
+fn recipe(
+    case: &Case,
+    wram: &[u8],
+    sources: &Sources,
+    cache: &mut Cache,
+) -> Result<Recipe, Outcome> {
     if case.responsibilities
         == [
             Responsibility::Movement,
@@ -413,7 +418,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let Start::CacheCut { frame } = case.start else {
         return Err(data_failure(None, "recorded recipe start"));
     };
-    let inputs = Box::new(super::row_cache(
+    let mut inputs = Box::new(super::row_cache(
         sources,
         &case.row,
         case.end.cut_inclusive,
@@ -424,9 +429,9 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         case.end.cut_inclusive,
     )?);
     if let Some(witness) = case.ordinary_witness() {
-        witness.qualify_origin(&inputs)?;
+        witness.qualify_origin(&mut inputs)?;
     }
-    let seed_record = record(&inputs, frame)?;
+    let seed_record = record(&mut inputs, frame)?;
     if case.responsibilities == [Responsibility::Progress] {
         progress::validate_watches(inputs.watched())?;
     }
@@ -436,7 +441,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         seed,
         content,
         rules,
-    } = recipe(case, &seed_record.wram, sources, &inputs)?;
+    } = recipe(case, &seed_record.wram, sources, &mut inputs)?;
     let production = Production::admit(seed, content.clone(), rules.clone())
         .map_err(|_| data_failure(Some(frame), "recorded production admission"))?;
     if case.checkpoints {
@@ -490,7 +495,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     })
 }
 
-fn preceding(cache: &Cache, cut: u64) -> Result<oracle_record::FrameRecord, Outcome> {
+fn preceding(cache: &mut Cache, cut: u64) -> Result<oracle_record::FrameRecord, Outcome> {
     record(
         cache,
         cut.checked_sub(1)
@@ -500,7 +505,7 @@ fn preceding(cache: &Cache, cut: u64) -> Result<oracle_record::FrameRecord, Outc
 
 impl Inputs {
     pub fn advance(
-        &self,
+        &mut self,
         production: &mut Production,
         cut: u64,
     ) -> Result<ProductionOutputs, Outcome> {
@@ -514,7 +519,7 @@ impl Inputs {
                 })
                 .map_err(|fault| production_failure(cut, fault));
         }
-        let prior = preceding(&self.cache, cut)?;
+        let prior = preceding(&mut self.cache, cut)?;
         let outputs = match &self.recipe {
             Context::ConnectedObservations(_)
             | Context::Weapons(_)
@@ -551,7 +556,7 @@ impl Inputs {
                 );
             }
             Context::Camera => {
-                camera::validate_step(&prior.wram, &record(&self.cache, cut)?.wram)?;
+                camera::validate_step(&prior.wram, &record(&mut self.cache, cut)?.wram)?;
                 let input = camera::input(&prior.wram, &camera::Content)?;
                 production.advance(AdvanceInput::Systems(FrameInput {
                     borrowed: Borrowed {
@@ -561,7 +566,7 @@ impl Inputs {
                 }))
             }
             Context::Appearance(content) => {
-                appearance::validate_step(&prior.wram, &record(&self.cache, cut)?.wram)?;
+                appearance::validate_step(&prior.wram, &record(&mut self.cache, cut)?.wram)?;
                 let input = appearance::input(&prior.wram, content)?;
                 production.advance(AdvanceInput::Systems(FrameInput {
                     borrowed: Borrowed {
@@ -571,15 +576,15 @@ impl Inputs {
                 }))
             }
             Context::Progress => {
-                let input = progress::input(&record(&self.cache, cut)?);
+                let input = progress::input(&record(&mut self.cache, cut)?);
                 production.advance(AdvanceInput::Progress(&input))
             }
             Context::ColourEffects(_) => production.advance(AdvanceInput::Zebes(
-                super::zebes::cadence(&record(&self.cache, cut)?),
+                super::zebes::cadence(&record(&mut self.cache, cut)?),
             )),
             Context::Explosion(_) | Context::Departure => production.advance(
                 AdvanceInput::Departure(game::production::played::departure::Input::Scene(
-                    super::explosion::timing(&prior, &record(&self.cache, cut)?)?,
+                    super::explosion::timing(&prior, &record(&mut self.cache, cut)?)?,
                 )),
             ),
         };
@@ -588,8 +593,8 @@ impl Inputs {
 }
 
 impl Expected {
-    pub fn read(&self, case: &Case, cut: u64) -> Result<ExpectedCut, Outcome> {
-        let current = record(&self.cache, cut)?;
+    pub fn read(&mut self, case: &Case, cut: u64) -> Result<ExpectedCut, Outcome> {
+        let current = record(&mut self.cache, cut)?;
         let fields = match &self.recipe {
             Context::ConnectedObservations(content) => {
                 super::connected::expected(&current.wram, &content.appearance)?
@@ -611,8 +616,8 @@ impl Expected {
                 super::colour_effects::expected(&current.wram, content)?
             }
             Context::Explosion(request) => super::explosion::scoped::expected(
-                &record(&self.cache, *request)?,
-                &preceding(&self.cache, cut)?,
+                &record(&mut self.cache, *request)?,
+                &preceding(&mut self.cache, cut)?,
                 &current,
             )?,
             Context::Departure => super::departure::scoped::expected(&current)?,

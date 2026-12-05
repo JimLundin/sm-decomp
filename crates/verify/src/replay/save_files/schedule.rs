@@ -117,7 +117,7 @@ impl SaveSchedule {
         }
         let movie = seeds::row_movie(row);
         let mut cache = open(row)?;
-        let mut previous = record(&cache, 0)?;
+        let mut previous = record(&mut cache, 0)?;
         let origin = battery(std::mem::take(&mut previous.sram).into_vec())?;
         let mut inputs = Vec::with_capacity(self.0.len());
         let mut expected = Vec::with_capacity(self.0.len());
@@ -159,7 +159,7 @@ impl SaveSchedule {
                 None
             };
             inputs.push((step.request, capture));
-            previous = record(&cache, step.cut)?;
+            previous = record(&mut cache, step.cut)?;
             expected.push(observed(battery(
                 std::mem::take(&mut previous.sram).into_vec(),
             )?));
