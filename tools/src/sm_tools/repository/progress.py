@@ -33,6 +33,7 @@ class Progress:
     passing: int
     stretches: Sequence[StretchProgress]
     runs: Sequence[RunProgress]
+    held: Sequence[FrameSpan] = ()
 
 
 def _run_progress(run: PlayedRun) -> RunProgress:
@@ -65,7 +66,7 @@ def _union(runs: Sequence[RunProgress]) -> list[FrameSpan]:
     return merged
 
 
-def _count(spans: Sequence[FrameSpan], first: int, last: int) -> int:
+def count(spans: Sequence[FrameSpan], first: int, last: int) -> int:
     return sum(
         max(0, min(end, last) - max(start, first) + 1) for start, end in spans
     )
@@ -78,7 +79,7 @@ def _stretch_progress(
     return StretchProgress(
         stretch,
         from_power_on=max(0, min(last, from_power_on) - first + 1),
-        passing=_count(passing, first, last),
+        passing=count(passing, first, last),
     )
 
 
@@ -98,13 +99,32 @@ def measure(
         movie=milestone.movie,
         total=total,
         from_power_on=from_power_on,
-        passing=_count(passing, 1, total),
+        passing=count(passing, 1, total),
         stretches=tuple(
             _stretch_progress(stretch, from_power_on, passing)
             for stretch in stretches
         ),
         runs=run_progress,
+        held=tuple(passing),
     )
+
+
+def stretch_gap(stretches: Sequence[Stretch], total: int) -> str | None:
+    following = 1
+    for stretch in stretches:
+        first, last = stretch.frames
+        if first != following or last < first:
+            return (
+                f"{stretch.name} has frames {first} to {last}, not from "
+                f"{following}, the frame after the stretch before"
+            )
+        following = last + 1
+    if following != total + 1:
+        return (
+            f"the stretches end at frame {following - 1}, not the "
+            f"milestone's {total}"
+        )
+    return None
 
 
 @dataclass(frozen=True, slots=True)

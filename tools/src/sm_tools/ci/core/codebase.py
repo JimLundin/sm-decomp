@@ -1,9 +1,12 @@
 import json
+from itertools import starmap
 from pathlib import PurePosixPath
 lazy from collections.abc import Sequence
 
+from sm_tools.repository.progress import count
+lazy from sm_tools.repository.data import FrameSpan, Stretch
 lazy from sm_tools.repository.files import Repository
-lazy from sm_tools.repository.progress import Owned, Tagged
+lazy from sm_tools.repository.progress import Owned, Progress, Tagged
 
 COUNT_FIELDS = ("lines", "code", "comments", "blanks")
 
@@ -92,3 +95,116 @@ def admitted_markdown(
         for group in tags
     )
     return ADMITTED_HEADING + "".join(sections) + "".join(by_tag)
+
+
+MOVIE_CELLS = 40
+STRETCH_CELLS = 20
+UNHELD = "░"
+FROM_POWER_ON = "█"
+FROM_A_SEED = "▓"
+
+
+def cell_frames(cell: int, total: int) -> FrameSpan:
+    return (cell * total // MOVIE_CELLS + 1, (cell + 1) * total // MOVIE_CELLS)
+
+
+def percent(frames: int, total: int) -> str:
+    if frames <= 0 or total <= 0:
+        tenths = 0
+    elif frames >= total:
+        tenths = 1000
+    else:
+        tenths = min(max(frames * 1000 // total, 1), 999)
+    return f"{tenths // 10}.{tenths % 10}%"
+
+
+def bar(frames: int, total: int, cells: int) -> str:
+    if frames <= 0 or total <= 0:
+        full = 0
+    else:
+        full = max(1, min(frames, total) * cells // total)
+    return FROM_POWER_ON * full + UNHELD * (cells - full)
+
+
+def _cell(frames: int, held: int, from_power_on: int) -> str:
+    if held <= frames - held:
+        return UNHELD
+    if from_power_on > held - from_power_on:
+        return FROM_POWER_ON
+    return FROM_A_SEED
+
+
+def headline(held: Sequence[FrameSpan], total: int, from_power_on: int) -> str:
+    counted = [
+        (
+            last - first + 1,
+            count(held, first, last),
+            max(0, min(from_power_on, last) - first + 1),
+        )
+        for first, last in (
+            cell_frames(cell, total) for cell in range(MOVIE_CELLS)
+        )
+    ]
+    cells = "".join(starmap(_cell, counted))
+    if count(held, 1, total) >= total or UNHELD in cells:
+        return cells
+    unheld = [frames - frames_held for frames, frames_held, _ in counted]
+    emptiest = unheld.index(max(unheld))
+    return cells[:emptiest] + UNHELD + cells[emptiest + 1 :]
+
+
+def _place(stretch: Stretch, total: int) -> str:
+    first, last = stretch.frames
+    return "".join(
+        "━" if start <= end and start <= last and first <= end else "·"
+        for start, end in (
+            cell_frames(cell, total) for cell in range(MOVIE_CELLS)
+        )
+    )
+
+
+STRETCH_HEADING = (
+    "### By stretch\n\nA ✓ marks a stretch completed in a single run from "
+    "power-on. The first stretch still in progress from power-on is in "
+    "bold.\n\n| Stretch | In the movie | From power-on | Work |\n"
+    "| --- | --- | --- | --- |\n"
+)
+
+
+def stretch_table(progress: Progress) -> str:
+    rows: list[str] = []
+    bolded = False
+    for part in progress.stretches:
+        first, last = part.stretch.frames
+        frames = last - first + 1
+        complete = part.from_power_on == frames
+        name = part.stretch.name
+        if not complete and not bolded:
+            bolded = True
+            name = f"**{name}**"
+        mark = "&nbsp;✓" if complete else ""
+        issue = part.stretch.issue
+        row = (
+            f"| {name} | `{_place(part.stretch, progress.total)}` | "
+            f"`{bar(part.from_power_on, frames, STRETCH_CELLS)}`{mark} | "
+            f"[#{issue}]({ISSUES}/{issue}) |\n"
+        )
+        rows.append(row)
+    return STRETCH_HEADING + "".join(rows)
+
+
+def progress_markdown(progress: Progress) -> str:
+    total = progress.total
+    drawn = headline(progress.held, total, progress.from_power_on)
+    intro = (
+        f"The milestone is **{progress.name}** in the {progress.movie}% "
+        "movie. A frame passes when the engine, playing alone from a recorded "
+        "seed on the movie's pads, matches every compared field at its "
+        "cut.\n\n"
+    )
+    shares = f"{percent(progress.from_power_on, total)} · {percent(progress.passing, total)}"
+    legend = (
+        f"`{FROM_POWER_ON}` held continuously from power-on · `{FROM_A_SEED}` "
+        f"passes from a later seed · `{UNHELD}` doesn't pass yet\n\n"
+    )
+    return f"{intro}```text\n{drawn}  {shares}\n```\n\n{legend}{stretch_table(progress)}"
