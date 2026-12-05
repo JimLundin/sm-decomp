@@ -1,7 +1,12 @@
 import sys
 lazy from collections.abc import Sequence
 
-lazy from sm_tools.ci.shell import content, replay_selection, witnesses
+lazy from sm_tools.ci.shell import (
+    content,
+    replay_data,
+    replay_selection,
+    witnesses,
+)
 lazy from sm_tools.cleanroom.shell import adjusted_vectors_run
 lazy from sm_tools.lane.shell import played_selection
 
@@ -13,6 +18,8 @@ def dispatch(arguments: Sequence[str]) -> int:
     match arguments:
         case ["baseline", *args]:
             command = replay_selection.baseline
+        case ["case", *args] if "--raw" in args:
+            return replay_selection.case(args)
         case ["case", *args]:
             command = replay_selection.case
         case ["played", *args]:
@@ -20,7 +27,7 @@ def dispatch(arguments: Sequence[str]) -> int:
         case ["witnesses", *args]:
             command = witnesses.run
         case ["vectors", *args]:
-            command = adjusted_vectors_run.run_vectors
+            return adjusted_vectors_run.run_vectors(args)
         case ["content", *args]:
             command = content.run
         case ["--help"] | ["-h"]:
@@ -29,7 +36,7 @@ def dispatch(arguments: Sequence[str]) -> int:
         case _:
             print(USAGE, file=sys.stderr)
             return 2
-    return command(args)
+    return replay_data.supplied(lambda: command(args))
 
 
 def main() -> int:

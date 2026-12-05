@@ -79,7 +79,7 @@ role skill your brief names. For engineering work, follow the task route in AGEN
     (`replay::movement_touchdown::tests::…` in `crates/verify/src/replay/movement_touchdown`).
     Grep those modules for each type, field and function the lane changed, for example
     `grep -rlw World crates/verify/src/replay`, and run each match by its exact name:
-    `uv run --locked --project tools replay-data run run witnesses NAME`. The tool takes
+    `uv run --locked --project tools run witnesses NAME`. The tool takes
     one name, or none for all of them. `--affected` names only the whole replay suite here.
 
   `worktree add` fetches the main checkout for `$STANDARDS` and the checkout for
@@ -94,7 +94,7 @@ role skill your brief names. For engineering work, follow the task route in AGEN
   vectors, the engine's size, the replay baseline with its required played witnesses, the
   content tests and the full fault run), and the Python runner. Each pass is a note on
   `refs/notes/checks`, so a unit whose inputs haven't changed prints `passed (recorded)`, and CI
-  reuses the pass. The ROM suites read the replay data through `replay-data run`
+  reuses the pass. The ROM suites' runners read the installed replay data themselves
   ([BUILDING](../../../docs/BUILDING.md)).
 - Hand the branch over as it is when `git merge-tree --write-tree origin/main HEAD` exits 0: the
   landing picks it onto `main`. Rebase only to resolve a conflict it names, then run the narrow

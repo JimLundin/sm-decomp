@@ -84,7 +84,7 @@ def verdict_without_output(name: str, status: int, stdout: str) -> Completion:
             and f"test {name} ... {verdict.summary}" in stdout.splitlines()
         ):
             reproduce = FrozenList((
-                f"Reproduce with uv run --locked --project tools replay-data run run witnesses {name}",
+                f"Reproduce with uv run --locked --project tools run witnesses {name}",
             ))
             return Completion(
                 passed=status == 0,
