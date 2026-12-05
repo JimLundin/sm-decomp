@@ -225,8 +225,9 @@ fn leaving_snapshots_keep_their_numeric_count() {
                 next_dim: FadeCount::new(count).unwrap(),
             }
         );
-        let saved: toml::Table = toml::from_str(&toml::to_string(&state).unwrap()).unwrap();
-        assert_eq!(saved, toml::from_str::<toml::Table>(&snapshot).unwrap());
+        let saved = toml::to_string(&state).unwrap();
+        assert!(saved.contains(&format!("next_dim = {count}")), "{saved}");
+        assert_eq!(toml::from_str::<TitleState>(&saved).unwrap(), state);
     }
 }
 

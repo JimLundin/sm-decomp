@@ -675,9 +675,10 @@ mod shape {
             let item = text
                 .strip_prefix("Switched:")
                 .ok_or_else(|| format!("unknown event {text}"))?;
-            let item: ItemName = toml::Value::String(item.to_owned())
-                .try_into()
-                .map_err(|_| format!("unknown item in {text}"))?;
+            let item = ItemName::deserialize(
+                serde::de::IntoDeserializer::<serde::de::value::Error>::into_deserializer(item),
+            )
+            .map_err(|_| format!("unknown item in {text}"))?;
             Ok(Self(HudEvent::Switched { item: item.item() }))
         }
     }
@@ -1201,7 +1202,7 @@ mod convert {
         }
         let scene = frame.scene.ok_or("a frame of play has a scene")?;
         inputs.moved_by = moved_by(frame.moved_by);
-        let Some(runs) = model_value::<CountdownRuns>(format!("{scene:?}").into()) else {
+        let Some(runs) = model_value::<CountdownRuns>(&format!("{scene:?}")) else {
             return Ok(None);
         };
         let start = frame
@@ -1420,8 +1421,11 @@ mod convert {
 
     const COUNTDOWN_CAPACITY: u16 = 1499;
 
-    fn model_value<T: DeserializeOwned>(value: toml::Value) -> Option<T> {
-        value.try_into().ok()
+    fn model_value<T: DeserializeOwned>(name: &str) -> Option<T> {
+        T::deserialize(
+            serde::de::IntoDeserializer::<serde::de::value::Error>::into_deserializer(name),
+        )
+        .ok()
     }
 
     #[expect(
