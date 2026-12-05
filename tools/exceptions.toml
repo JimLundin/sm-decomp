@@ -442,13 +442,3 @@ reason = "the cleanroom command reads argv and stdin and writes diagnostics to s
 path = "src/sm_tools/cleanroom/shell/cleanroom.py"
 rule = "print"
 reason = "the command writes its report or usage"
-
-[[exception]]
-path = "src/sm_tools/cleanroom/shell/import_mirror.py"
-rule = "banned-api"
-reason = "the host import sends the mirror request through stdin and reads stdout and stderr"
-
-[[exception]]
-path = "src/sm_tools/cleanroom/shell/import_mirror.py"
-rule = "print"
-reason = "the bridge writes diagnostics to stderr"

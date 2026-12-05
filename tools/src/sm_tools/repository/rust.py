@@ -114,25 +114,3 @@ def rust_tokens(src: str) -> list[str]:
                     else (text,)
                 )
     return tokens
-
-
-def mirror_functions(
-    source: bytes, line_offset: int = 0
-) -> Iterator[tuple[int, str, str]]:
-    root = Parser(RUST).parse(source).root_node
-    pending = [root]
-    while pending:
-        node = pending.pop()
-        if node.type == "function_item":
-            item = function(source, node)
-            if item.visible_line is not None and item.body is not None:
-                body = source[item.body.start : item.body.end].decode()
-                yield item.visible_line + line_offset, item.name, body
-        if node.type == "token_tree":
-            fragment = source[node.start_byte : node.end_byte]
-            if b"fn" in fragment and len(fragment) < len(source):
-                yield from mirror_functions(
-                    fragment, line_offset + node.start_point.row
-                )
-        else:
-            pending.extend(reversed(node.children))

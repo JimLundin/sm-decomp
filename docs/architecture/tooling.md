@@ -188,7 +188,7 @@ that executes it, and native access to lsnes. The Python commands select and cal
 | `cargo checks clones`, `doc-links` | Standards' clone and Markdown checks. The reviewer can list clones. The observer can check an explicit draft file and CI checks tracked Markdown by default. The base checkout dispatches seven named `cargo checks` commands in total. |
 | `cargo cleanroom export`, `launch`, `run`, `import`, `test` | Python cleanroom commands with the same roles. The root supplies `--commit` for an amended spec, `--review` for a blind export, and `run --probe` before a confined session. `test` stays available inside the export. |
 | `cargo cleanroom check`, `scan` | `check cleanroom` applies trusted policy to the supplied root. `cleanroom scan PATH...` calls the name rule on files or stdin. Pass fixture lexicons and allows through the test interface. |
-| `cargo cleanroom lexicon`, `names`, `mirror` | Keep a Python `cleanroom lexicon` for the maintainer rebuilding the salted data and `cleanroom mirror` for the observer's spec and model checks. Make `names` private to the host relay. The confined user receives the existing scan result. |
+| `cargo cleanroom lexicon`, `names` | Keep a Python `cleanroom lexicon` for the maintainer rebuilding the salted data. The mirror is deleted, per its verdict above. Make `names` private to the host relay. The confined user receives the existing scan result. |
 
 Update CI, the suite commands, their input paths and role instructions with each move. Keep the
 public Cargo aliases until their last caller moves. Remove the `tools` package once every command
