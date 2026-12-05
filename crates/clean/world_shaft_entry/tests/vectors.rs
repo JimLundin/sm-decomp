@@ -35,9 +35,32 @@ struct Vector {
     source: String,
     #[serde(rename = "entries")]
     _entries: Vec<String>,
-    before: toml::Value,
+    before: Record,
     input: Input,
-    after: toml::Value,
+    after: Record,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Record {
+    View(ViewRecord),
+    Door(DoorRecord),
+}
+
+impl Record {
+    fn as_view(&self) -> &ViewRecord {
+        match self {
+            Self::View(view) => view,
+            Self::Door(_) => panic!("a view record"),
+        }
+    }
+
+    fn as_door(&self) -> &DoorRecord {
+        match self {
+            Self::Door(door) => door,
+            Self::View(_) => panic!("a door record"),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Deserialize, PartialEq, Eq, Debug)]
@@ -238,8 +261,7 @@ fn view_step(setup: Setup) -> ViewStep {
 }
 
 fn run_view(vector: &Vector) {
-    let before: ViewRecord = vector.before.clone().try_into().expect("a view record");
-    let after: ViewRecord = vector.after.clone().try_into().expect("a view record");
+    let (before, after) = (vector.before.as_view(), vector.after.as_view());
     assert!(vector.input.door_top.is_none() && vector.input.then.is_none());
     let view = view_step(vector.input.setup).apply(before.view());
     assert_eq!(view, after.view(), "{}", vector.id);
@@ -247,8 +269,7 @@ fn run_view(vector: &Vector) {
 }
 
 fn run_door(vector: &Vector) {
-    let before: DoorRecord = vector.before.clone().try_into().expect("a door record");
-    let after: DoorRecord = vector.after.clone().try_into().expect("a door record");
+    let (before, after) = (vector.before.as_door(), vector.after.as_door());
     let mut grid = Grid::of(&before.cells);
     let mut placement = if before.placement {
         DoorPlacement::Pending(cell(before.cells[0].at))

@@ -50,34 +50,58 @@ fn the_whole_progress_checkpoints_in_deterministic_order() {
     assert_eq!(toml::to_string(&reordered).unwrap(), checkpoint);
 }
 
+fn with_integer(checkpoint: &str, tables: &[&str], key: &str, value: i64) -> (String, bool) {
+    let header = format!("[{}]", tables.join("."));
+    let prefix = format!("{key} = ");
+    let mut in_table = tables.is_empty();
+    let mut found = false;
+    let mut lines = Vec::new();
+    for line in checkpoint.lines() {
+        if line.starts_with('[') {
+            in_table = line == header;
+        }
+        if in_table && !found && line.starts_with(&prefix) {
+            found = true;
+            lines.push(format!("{prefix}{value}"));
+        } else {
+            lines.push(line.to_owned());
+        }
+    }
+    (lines.join("\n"), found)
+}
+
 #[test]
 fn checkpoint_loading_checks_energy_and_zebetite_bounds() {
-    use toml::Value;
-
-    let checkpoint = Value::try_from(populated_progress()).unwrap();
+    let checkpoint = toml::to_string(&populated_progress()).unwrap();
     let above_energy = i64::from(WholeEnergy::MAX.get()) + 1;
     let above_zebetites = i64::from(ZebetiteCount::ALL.get()) + 1;
-    for (path, bound) in [
+    for (tables, key, bound) in [
         (
-            &["inventory", "supplies", "energy_capacity"][..],
+            &["inventory", "supplies"][..],
+            "energy_capacity",
             above_energy,
         ),
         (
-            &["inventory", "supplies", "reserve", "capacity"][..],
+            &["inventory", "supplies", "reserve"][..],
+            "capacity",
             above_energy,
         ),
         (
-            &["inventory", "supplies", "reserve", "energy"][..],
+            &["inventory", "supplies", "reserve"][..],
+            "energy",
             above_energy,
         ),
-        (&["zebetites"][..], above_zebetites),
+        (&[][..], "zebetites", above_zebetites),
     ] {
-        let mut invalid = checkpoint.clone();
-        let field = path.iter().fold(&mut invalid, |node, &key| {
-            node.as_table_mut().unwrap().get_mut(key).unwrap()
-        });
-        *field = Value::Integer(bound);
-        assert!(invalid.try_into::<Progress>().is_err(), "accepted {path:?}");
+        let (invalid, found) = with_integer(&checkpoint, tables, key, bound);
+        assert!(
+            found,
+            "no {tables:?} {key} in the checkpoint:\n{checkpoint}"
+        );
+        assert!(
+            toml::from_str::<Progress>(&invalid).is_err(),
+            "accepted {tables:?} {key}"
+        );
     }
 }
 
