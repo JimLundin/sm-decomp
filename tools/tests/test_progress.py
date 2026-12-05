@@ -9,9 +9,10 @@ from sm_tools.repository.data import (
     RunOutcome,
     Stretch,
 )
-from sm_tools.repository.progress import measure, owned
+from sm_tools.repository.progress import by_tag, measure, owned
 from sm_tools.repository.shell.progress import (
     MOVIE_PROGRESS,
+    read_by_tag,
     read_owned,
     read_progress,
 )
@@ -150,3 +151,48 @@ def test_every_reviewed_admitted_item_names_an_issue() -> None:
 
     assert owners
     assert all(owner.borrowed or owner.seed_held for owner in owners)
+
+
+def test_a_masked_item_is_listed_under_its_issues_and_its_tags() -> None:
+    admitted = [
+        Admitted("masked", "OAM: the caret", tags=["E1"]),
+        Admitted("masked", "partial writes during lag", [1049], ["E2"]),
+    ]
+
+    assert [(owner.issue, list(owner.masked)) for owner in owned(admitted)] == [
+        (1049, ["partial writes during lag"])
+    ]
+    assert [(group.tag, list(group.masked)) for group in by_tag(admitted)] == [
+        ("E1", ["OAM: the caret"]),
+        ("E2", ["partial writes during lag"]),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("entry", "why"),
+    [
+        ('kind = "masked"\nitem = "OAM"\n', "no issues and no domain tag"),
+        (
+            'kind = "borrowed"\nitem = "lag"\nissues = [1049]\ntags = ["T1"]\n',
+            "only a masked item",
+        ),
+    ],
+)
+def test_an_admitted_item_needs_its_kind_of_owner(
+    tmp_path: Path, entry: str, why: str
+) -> None:
+    path = tmp_path / MOVIE_PROGRESS
+    path.parent.mkdir(parents=True)
+    _ = path.write_text(
+        f'movie = "any"\nrun = []\nstretch = []\n\n[[admitted]]\n{entry}',
+        encoding="utf-8",
+    )
+
+    with pytest.raises(RepositoryDataError, match=why):
+        _ = read_owned(tmp_path)
+
+
+def test_every_reviewed_masked_field_names_an_issue_or_a_tag() -> None:
+    root = Path(__file__).resolve().parent.parent.parent
+
+    assert read_by_tag(root)

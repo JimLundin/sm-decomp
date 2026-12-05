@@ -48,6 +48,15 @@ pub(super) const BORROWED: &[&str] = &[
     "Landing Site: accepted and selected bytes during direct DMA",
 ];
 
+pub(super) const MASKED: &[&str] = &[
+    "room tiles, sprite pixels, non-weapon sprite attributes and layer mirrors (E1, E2, E3 and E4)",
+    "partly written palette, text and sprite shadow buffers inside an interrupted stage or drawing pass (T1)",
+    "the unproduced retained tail of room memory and the opening palette transfers (T1)",
+    "flight sprites, station lettering, layer mirrors and preparation transfers outside the current rendering checks",
+    "the random number at lag cuts during flight (T1)",
+    "departure cinematics: in-progress setup transfers, flash scanline composition and retained HDMA channels 2 and 3",
+];
+
 pub(super) fn play(
     rows: &mut Rows<'_>,
     rom: &Path,
@@ -62,14 +71,7 @@ pub(super) fn play(
         stop,
         seed_held: &[],
         borrowed: BORROWED,
-        masked: &[
-            "room tiles, sprite pixels, non-weapon sprite attributes and layer mirrors (E1, E2, E3 and E4)",
-            "partly written palette, text and sprite shadow buffers inside an interrupted stage or drawing pass (T1)",
-            "the unproduced retained tail of room memory and the opening palette transfers (T1)",
-            "flight sprites, station lettering, layer mirrors and preparation transfers outside the current rendering checks",
-            "the random number at lag cuts during flight (T1)",
-            "departure cinematics: in-progress setup transfers, flash scanline composition and retained HDMA channels 2 and 3",
-        ],
+        masked: MASKED,
     };
     if start != 0 {
         let later = Outcome::Unsupported {
