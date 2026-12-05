@@ -1,5 +1,4 @@
 import sys
-import tomllib
 from pathlib import Path
 lazy from collections.abc import Callable, Mapping, Sequence
 
@@ -39,6 +38,7 @@ from sm_tools.cleanroom.shell.adjusted_vectors_run import (
 )
 from sm_tools.core.engine_runner import BuildGroup, CargoTarget
 from sm_tools.shell import engine_runner, run_context
+from tests.receipts import saved_receipt
 
 FIXTURES = (
     Path(__file__).resolve().parents[2]
@@ -399,9 +399,7 @@ def test_one_build_answers_every_probe_of_its_vectors(
     assert path.read_bytes() == text.encode()
     assert builds == [text.encode()]
     aggregate = tmp_path / "target/engine-runs/vectors.toml"
-    assert (
-        tomllib.loads(aggregate.read_text(encoding="utf-8"))["passed"] is True
-    )
+    assert saved_receipt(aggregate).passed
     runs = receipts(receipt)
     assert [arguments for arguments, _ in runs] == [
         (),
@@ -716,9 +714,7 @@ def test_reference_only_crash_or_launch_failure_cannot_prove_a_parameter(
     ]
     assert path.read_text(encoding="utf-8") == text
     aggregate = tmp_path / "target/engine-runs/vectors.toml"
-    assert (
-        tomllib.loads(aggregate.read_text(encoding="utf-8"))["passed"] is False
-    )
+    assert not saved_receipt(aggregate).passed
 
     def unlaunchable(
         _group: BuildGroup, _environment: Mapping[str, str]
