@@ -221,7 +221,7 @@ struct HudNeighbours {
 }
 
 impl HudNeighbours {
-    fn read(cache: &Cache, cut: u64) -> Result<Self, Outcome> {
+    fn read(cache: &mut Cache, cut: u64) -> Result<Self, Outcome> {
         let start = record(cache, cut.saturating_sub(1))?;
         let end = record(cache, cut)?;
         Ok(Self {
@@ -281,15 +281,15 @@ const EARLY_FIELDS: usize = 4;
 pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
     let window = case.cache_window()?;
     let (first, second) = (*window.cuts.start(), *window.cuts.end());
-    let cache = super::row_cache(sources, &case.row, case.end.cut_inclusive)?;
-    let origin = record(&cache, window.origin)?;
+    let mut cache = super::row_cache(sources, &case.row, case.end.cut_inclusive)?;
+    let origin = record(&mut cache, window.origin)?;
     let content = connected::Content {
         movement: movement::Content::load(&sources.rom)?,
         appearance: appearance::Content::load(&sources.rom)?,
     };
     let pads = [
         record(
-            &cache,
+            &mut cache,
             window
                 .origin
                 .checked_sub(1)
@@ -298,7 +298,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         .pad
         .0,
         origin.pad.0,
-        record(&cache, first)?.pad.0,
+        record(&mut cache, first)?.pad.0,
     ];
     let read_word = |offset: usize| {
         origin
@@ -323,12 +323,18 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         pads,
     )?;
     let neighbours = [
-        HudNeighbours::read(&cache, first)?,
-        HudNeighbours::read(&cache, second)?,
+        HudNeighbours::read(&mut cache, first)?,
+        HudNeighbours::read(&mut cache, second)?,
     ];
     let hud = hud::Content::load(&sources.rom)?;
     let seed_hud = hud::decode_state(&origin.wram)?;
-    let expected = Expectations::load(&window, &sources.native, &files.expected, &cache, &content)?;
+    let expected = Expectations::load(
+        &window,
+        &sources.native,
+        &files.expected,
+        &mut cache,
+        &content,
+    )?;
     let (appearance, playing) = appearance::running_owner(&origin.wram, &content.appearance)?;
     let mut seed = production::seed(
         movement::seed(&origin.wram)?,
@@ -420,7 +426,7 @@ impl Expectations {
         window: &Window<'_>,
         native: &Path,
         file: &FixtureFile,
-        cache: &Cache,
+        cache: &mut Cache,
         content: &connected::Content,
     ) -> Result<Self, Outcome> {
         let captured: Expected = file.read(native)?;

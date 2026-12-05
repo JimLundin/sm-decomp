@@ -147,18 +147,18 @@ pub(super) struct AdmittedCase {
     pub schedule: Vec<u64>,
 }
 
-pub(super) fn record(cache: &Cache, cut: u64) -> Result<oracle_record::FrameRecord, Outcome> {
-    let entry = cache
+pub(super) fn record(cache: &mut Cache, cut: u64) -> Result<oracle_record::FrameRecord, Outcome> {
+    let entry = *cache
         .entries()
         .iter()
         .find(|entry| entry.frame == crate::lock::Frame(cut))
         .ok_or_else(|| data_failure(Some(cut), "record cut"))?;
-    cache.record(entry).map_err(cache_failure(Some(cut)))
+    cache.record(&entry).map_err(cache_failure(Some(cut)))
 }
 
 impl InputReader {
     pub fn advance(
-        &self,
+        &mut self,
         production: &mut Production,
         cut: u64,
     ) -> Result<ProductionOutputs, Outcome> {
@@ -435,7 +435,7 @@ impl ActualReader {
 }
 
 impl ExpectedReader {
-    pub fn read(&self, case: &Case, cut: u64) -> Result<ExpectedCut, Outcome> {
+    pub fn read(&mut self, case: &Case, cut: u64) -> Result<ExpectedCut, Outcome> {
         match self {
             Self::Intro(expected) => expected.read(cut),
             Self::Blackout(tape) => tape.at(cut).cloned(),

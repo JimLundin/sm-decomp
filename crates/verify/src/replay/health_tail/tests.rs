@@ -103,7 +103,7 @@ fn dormant_off_map_inputs_preserve_the_native_gauge_and_map() {
             rules,
             inputs: InputReader::HealthTail(mut inputs),
             schedule,
-            expected,
+            mut expected,
             mut actual,
             ..
         },
@@ -113,7 +113,7 @@ fn dormant_off_map_inputs_preserve_the_native_gauge_and_map() {
     };
     let mut direct = production.clone();
     let mut direct_actual = actual.clone();
-    let native_inputs = InputReader::HealthTail(inputs.clone());
+    let mut native_inputs = InputReader::HealthTail(inputs.clone());
     let original = owner(&production).unwrap();
     let mut powered_on_hud = original.hud().clone();
     powered_on_hud.mini_map = interface_hud::MiniMapPower::On;
@@ -150,12 +150,12 @@ fn dormant_off_map_inputs_preserve_the_native_gauge_and_map() {
         map.room.blocks = types::Pair { x: 1, y: 1 };
         map.map_collected = !map.map_collected;
     }
-    let dormant_inputs = InputReader::HealthTail(inputs);
+    let mut dormant_inputs = InputReader::HealthTail(inputs);
     for cut in schedule {
         runner::execute(
             &case,
-            &native_inputs,
-            &expected,
+            &mut native_inputs,
+            &mut expected,
             &mut direct,
             &mut direct_actual,
             cut,
@@ -163,8 +163,8 @@ fn dormant_off_map_inputs_preserve_the_native_gauge_and_map() {
         .unwrap();
         runner::execute(
             &case,
-            &dormant_inputs,
-            &expected,
+            &mut dormant_inputs,
+            &mut expected,
             &mut production,
             &mut actual,
             cut,
