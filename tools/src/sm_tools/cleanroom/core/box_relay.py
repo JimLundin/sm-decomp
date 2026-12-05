@@ -282,7 +282,7 @@ def charge(
 def hit_lines(file: ScanFile, answer: ScanAnswer) -> str:
     text = file.head.splitlines()
     hit = "\n".join(
-        f"    {n}: {text[int(n) - 1] if 0 < int(n) <= len(text) else ''}"
+        f"    {n}: {''.join(text[int(n) - 1 : int(n)]) if int(n) > 0 else ''}"
         for n in answer.lines.split(",")
         if n
     )
@@ -360,8 +360,10 @@ def box_env(auth: Auth, base: Upstream, port: int) -> BoxEnv:
             if key not in lines and key not in CREDENTIALS and key != BASE_URL
         )
     )
-    lines[BASE_URL] = f"http://127.0.0.1:{port}{base.path.rstrip('/')}"
-    lines[API_KEY] = PLACEHOLDER_KEY
+    lines.update({
+        BASE_URL: f"http://127.0.0.1:{port}{base.path.rstrip('/')}",
+        API_KEY: PLACEHOLDER_KEY,
+    })
     credential = auth.helper or any(key in env for key in CREDENTIALS)
     refused = (
         None
@@ -380,7 +382,7 @@ def custom_headers(env: Mapping[str, str]) -> FrozenOrderedDict[str, str]:
     for line in env.get(CUSTOM_HEADERS, "").splitlines():
         name, sep, value = line.partition(":")
         if sep and name.strip():
-            found[name.strip()] = value.strip()
+            found.update({name.strip(): value.strip()})
     return FrozenOrderedDict(found)
 
 
@@ -394,10 +396,12 @@ def credential_headers(
             "authorization": f"Bearer {helper_value}",
         })
         return FrozenOrderedDict(out)
-    if BEARER_SETTING in env:
-        out["authorization"] = f"Bearer {env[BEARER_SETTING]}"
-    if API_KEY in env:
-        out["x-api-key"] = env[API_KEY]
+    bearer = env.get(BEARER_SETTING)
+    if bearer is not None:
+        out.update({"authorization": f"Bearer {bearer}"})
+    key = env.get(API_KEY)
+    if key is not None:
+        out.update({"x-api-key": key})
     return FrozenOrderedDict(out)
 
 
@@ -463,7 +467,7 @@ def forwarded(headers: Sequence[tuple[str, str]]) -> Forwarded:
     )
     _ = out.pop(BETA, None)
     if kept:
-        out[BETA] = ",".join(kept)
+        out.update({BETA: ",".join(kept)})
     dropped = FrozenList(
         sorted(
             FrozenOrderedSet(

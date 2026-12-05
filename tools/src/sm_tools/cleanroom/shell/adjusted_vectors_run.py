@@ -126,9 +126,13 @@ def block_bounds(text: str, index: int) -> tuple[int, int]:
     starts = [
         n for n, line in enumerate(lines) if line.startswith(VECTOR_TABLE)
     ]
-    start = starts[index]
+    (start,) = starts[index : index + 1]
     end = next(
-        (n for n in range(start + 1, len(lines)) if lines[n].startswith("[[")),
+        (
+            n
+            for n, line in enumerate(lines[start + 1 :], start + 1)
+            if line.startswith("[[")
+        ),
         len(lines),
     )
     return start, end
@@ -155,22 +159,24 @@ def without_rules(lines: Sequence[str]) -> FrozenList[str]:
 
 
 def inline_toml(value: TomlValue) -> str:
-    if isinstance(value, dict):
-        members = ", ".join(
-            json.dumps(key) + " = " + inline_toml(item)
-            for key, item in value.items()
-        )
-        return "{ " + members + " }"
-    if isinstance(value, list):
-        return "[" + ", ".join(inline_toml(item) for item in value) + "]"
-    if isinstance(value, str):
-        return json.dumps(value, ensure_ascii=False)
-    if isinstance(value, bool):
-        return "true" if value else "false"
-    if isinstance(value, int | float):
-        return repr(value)
-    message = "unsupported rule value"
-    raise CannotProbeError(message)
+    match value:
+        case dict():
+            members = ", ".join(
+                json.dumps(key) + " = " + inline_toml(item)
+                for key, item in value.items()
+            )
+            return "{ " + members + " }"
+        case list():
+            return "[" + ", ".join(inline_toml(item) for item in value) + "]"
+        case str():
+            return json.dumps(value, ensure_ascii=False)
+        case bool():
+            return "true" if value else "false"
+        case int() | float():
+            return repr(value)
+        case _:
+            message = "unsupported rule value"
+            raise CannotProbeError(message)
 
 
 def renamed(lines: Sequence[str], probe_id: str) -> FrozenList[str]:
@@ -200,12 +206,44 @@ def remaining_rules(
     candidate: Candidate, row: TomlTable, removed: FrozenOrderedSet[str] | None
 ) -> TomlTable:
     rules = rules_of(row)
-    for rule in removed if removed is not None else FrozenList(rules):
-        if rule not in rules:
-            message = f"{candidate.id}: unknown override {rule}"
+    dropped = removed if removed is not None else FrozenOrderedSet(rules)
+    unknown = next((rule for rule in dropped if rule not in rules), None)
+    if unknown is not None:
+        message = f"{candidate.id}: unknown override {unknown}"
+        raise CannotProbeError(message)
+    return {key: value for key, value in rules.items() if key not in dropped}
+
+
+def probed_row(
+    rows: Sequence[TomlTable], candidate: Candidate, probe_id: str
+) -> TomlTable:
+    ids = FrozenList(row.get("id") for row in rows)
+    if len(FrozenOrderedSet(ids)) != len(ids) or probe_id in ids:
+        message = f"{candidate.id}: vector ids must stay unique"
+        raise CannotProbeError(message)
+    match rows[candidate.index : candidate.index + 1]:
+        case (row,) if row.get("id") == candidate.id:
+            return row
+        case _:
+            message = f"{candidate.id}: candidate doesn't identify its vector"
             raise CannotProbeError(message)
-        del rules[rule]
-    return rules
+
+
+def with_rules(lines: Sequence[str], rules: TomlTable) -> FrozenList[str]:
+    if not rules:
+        return FrozenList(lines)
+    head, *tail = lines
+    return FrozenList((head, f"rules = {inline_toml(rules)}", *tail))
+
+
+def expected_row(
+    row: TomlTable, probe_id: str, rules: TomlTable, *, keep_rules: bool
+) -> TomlTable:
+    renamed_row: TomlTable = {**row, "id": probe_id}
+    if keep_rules:
+        return renamed_row
+    kept = {key: value for key, value in renamed_row.items() if key != "rules"}
+    return {**kept, "rules": rules} if rules else kept
 
 
 @functools.lru_cache(maxsize=256)
@@ -219,30 +257,17 @@ def probe(
     original = parsed(text, "the vector file")
     rows = vectors(text)
     probe_id = candidate.id + PROBE_SUFFIX
-    ids = FrozenList(row.get("id") for row in rows)
-    if len(FrozenOrderedSet(ids)) != len(ids) or probe_id in ids:
-        message = f"{candidate.id}: vector ids must stay unique"
-        raise CannotProbeError(message)
-    row = rows[candidate.index]
-    if row.get("id") != candidate.id:
-        message = f"{candidate.id}: candidate doesn't identify its vector"
-        raise CannotProbeError(message)
+    row = probed_row(rows, candidate, probe_id)
     start, end = block_bounds(text, candidate.index)
     every_line = text.splitlines()
     lines = FrozenList(every_line[start:end])
-    rules = rules_of(row)
+    rules = (
+        rules_of(row)
+        if keep_rules
+        else remaining_rules(candidate, row, remove_rules)
+    )
     if not keep_rules:
-        rules = remaining_rules(candidate, row, remove_rules)
-        stripped = without_rules(lines)
-        lines = (
-            FrozenList((
-                stripped[0],
-                f"rules = {inline_toml(rules)}",
-                *stripped[1:],
-            ))
-            if rules
-            else stripped
-        )
+        lines = with_rules(without_rules(lines), rules)
     probed = (
         "\n".join((
             *every_line[:start],
@@ -251,14 +276,12 @@ def probe(
         ))
         + "\n"
     )
-    expected = {**row, "id": probe_id}
-    if not keep_rules:
-        if rules:
-            expected["rules"] = rules
-        else:
-            del expected["rules"]
-    expected_rows: list[TomlValue] = [*rows]
-    expected_rows[candidate.index] = expected
+    index = candidate.index
+    expected_rows: list[TomlValue] = [
+        *rows[:index],
+        expected_row(row, probe_id, rules, keep_rules=keep_rules),
+        *rows[index + 1 :],
+    ]
     if cast("TomlTable", tomllib.loads(probed)) != {
         **original,
         "vector": expected_rows,
@@ -301,7 +324,7 @@ def rule_owners(
         raise CannotProbeError(message)
     return FrozenOrderedDict(
         (rule, FrozenOrderedSet(names))
-        for rule, names in document["owners"].items()
+        for rule, names in document.get("owners", {}).items()
     )
 
 
@@ -315,7 +338,7 @@ def linked(text: str) -> bool:
 
 def probe_test(document: Reviewed | None, domain: str, text: str) -> str | None:
     probe = document.get("probe") if document is not None else None
-    selected = probe["test"] if probe is not None else None
+    selected = probe.get("test") if probe is not None else None
     if linked(text) and selected is None:
         message = f"{domain}: linked vectors need a reviewed direct-vector test"
         raise CannotProbeError(message)
@@ -335,14 +358,14 @@ def prove(
         RunProbe,
     ):
         probed = (
-            text
-            if found.candidate is None
-            else probe(
+            probe(
                 text,
                 found.candidate,
                 keep_rules=found.remove_rules is None,
                 remove_rules=found.remove_rules,
             )
+            if found.candidate is not None
+            else text
         )
         answers.append(run(probed))
     return found
@@ -364,9 +387,8 @@ def passes(
     selection: str | None,
     vector_file: Path | None = None,
 ) -> bool:
-    env = dict(without_vector_file(os.environ))
-    if vector_file is not None:
-        env[VECTOR_FILE] = str(vector_file)
+    chosen = {VECTOR_FILE: str(vector_file)} if vector_file is not None else {}
+    env = {**without_vector_file(os.environ), **chosen}
     try:
         result = process.run(
             test_command(str(executable), selection), cwd=cwd, environment=env
@@ -468,11 +490,18 @@ def run_domains(
         return unproven
 
 
-def check_domains(root: Path, names: Sequence[str]) -> int:
-    if not names:
-        return 0
-    root = root.resolve()
-    loaded = FrozenList(load(root, name) for name in names)
+def package_of(packages: Mapping[Path, str], crate_dir: Path) -> str:
+    match packages.get(crate_dir):
+        case str() as package:
+            return package
+        case _:
+            message = f"no workspace package at {crate_dir}"
+            raise CannotProbeError(message)
+
+
+def build_requests(
+    root: Path, loaded: Sequence[Domain]
+) -> FrozenList[BuildRequest]:
     target_dir = Path(
         os.environ.get("CARGO_TARGET_DIR")
         or os.environ.get("CARGO_BUILD_TARGET_DIR")
@@ -481,26 +510,38 @@ def check_domains(root: Path, names: Sequence[str]) -> int:
     context = BuildContext(root, target_dir, "test")
     try:
         packages = engine_runner.workspace_packages(root)
-        requests = FrozenList(
+        return FrozenList(
             BuildRequest(
                 context,
                 test_target(
                     found.crate,
                     root,
-                    packages[root / CLEAN_CRATES / found.crate],
+                    package_of(packages, root / CLEAN_CRATES / found.crate),
                 ),
             )
             for found in loaded
         )
-    except (
-        KeyError,
-        OSError,
-        TypeError,
-        ValueError,
-        process.CommandError,
-    ) as error:
+    except (OSError, TypeError, ValueError, process.CommandError) as error:
         raise CannotProbeError(str(error)) from error
 
+
+def built(
+    available: Mapping[BuildRequest, Path], requests: Sequence[BuildRequest]
+) -> FrozenList[Path]:
+    paths = FrozenList(available.get(request) for request in requests)
+    present = FrozenList(path for path in paths if path is not None)
+    if len(present) != len(paths):
+        message = "a vector test build is missing"
+        raise CannotProbeError(message)
+    return present
+
+
+def check_domains(root: Path, names: Sequence[str]) -> int:
+    if not names:
+        return 0
+    root = root.resolve()
+    loaded = FrozenList(load(root, name) for name in names)
+    requests = build_requests(root, loaded)
     results: list[int | CannotProbeError] = []
 
     def verify(
@@ -508,10 +549,7 @@ def check_domains(root: Path, names: Sequence[str]) -> int:
     ) -> JobResult:
         try:
             unproven = run_domains(
-                root,
-                loaded,
-                FrozenList(available[request] for request in requests),
-                scratch,
+                root, loaded, built(available, requests), scratch
             )
         except CannotProbeError as error:
             results.append(error)
@@ -529,7 +567,7 @@ def check_domains(root: Path, names: Sequence[str]) -> int:
         )
     except (OSError, ValueError, process.CommandError) as error:
         raise CannotProbeError(str(error)) from error
-    result = results[0] if results else 0
+    result = next(iter(results), 0)
     if isinstance(result, CannotProbeError):
         raise result
     if not receipt.passed and not result:
@@ -579,29 +617,30 @@ def refuse(error: str) -> int:
     return 2
 
 
+def checked(root: Path, mode: str, named: Sequence[str]) -> int:
+    chosen = named or domains(root)
+    match mode:
+        case "--missing":
+            return sum(missing_in(root, name) for name in chosen)
+        case "--owners":
+            for name in chosen:
+                check_domain_owners(root, name)
+            return 0
+        case _:
+            return check_domains(root, chosen)
+
+
 def run(arguments: Sequence[str], root: Path) -> int:
     if FrozenList(arguments) in HELP:
         print(USAGE)
         return 0
-    first = arguments[0] if arguments else ""
-    if first == "--missing":
-        named = arguments[1:] or domains(root)
-        try:
-            return 1 if sum(missing_in(root, name) for name in named) else 0
-        except CannotProbeError as error:
-            return refuse(str(error))
-    owners_only = first == "--owners"
-    named = arguments[1:] if owners_only else arguments
-    unproven = 0
+    first, *rest = arguments or ("",)
+    mode = first if first in {"--missing", "--owners"} else ""
+    named = rest if mode else arguments
     try:
-        if owners_only:
-            for name in named or domains(root):
-                check_domain_owners(root, name)
-        else:
-            unproven = check_domains(root, named or domains(root))
+        return 1 if checked(root, mode, named) else 0
     except CannotProbeError as error:
         return refuse(str(error))
-    return 1 if unproven else 0
 
 
 def run_vectors(arguments: Sequence[str]) -> int:

@@ -75,7 +75,8 @@ type Owners = Mapping[str, FrozenOrderedSet[str]]
 
 
 class CannotProbeError(Exception):
-    pass
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
 
 
 @dataclass(frozen=True, slots=True)
@@ -147,7 +148,7 @@ def parameter_entries(spec: str) -> FrozenList[str]:
     entry = ""
     for line in spec.splitlines():
         if line.startswith("### "):
-            entry = line.split()[1]
+            _, entry, *_ = line.split()
         elif entry and SWITCH.match(line):
             found.append(entry)
             entry = ""
@@ -172,7 +173,9 @@ def owned(
     candidate: Candidate, entry: str, owners: Owners
 ) -> FrozenOrderedSet[str]:
     return FrozenOrderedSet(
-        rule for rule in candidate.rules if entry in owners[rule]
+        rule
+        for rule in candidate.rules
+        if entry in owners.get(rule, FrozenOrderedSet())
     )
 
 
@@ -192,23 +195,33 @@ class Proof:
         self.depending: dict[tuple[str, str], bool] = {}
 
     def run(self, request: RunProbe) -> bool:
-        if self.asked == len(self.answers):
+        pending = self.answers[self.asked : self.asked + 1]
+        if not pending:
             raise UnansweredProbeError(request)
         self.asked += 1
-        return self.answers[self.asked - 1]
+        (answer,) = pending
+        return answer
 
     def depends(self, candidate: Candidate, entry: str) -> bool:
-        key = (candidate.id, entry)
         removed = owned(candidate, entry, self.owners)
-        if not removed:
-            return False
+        return bool(removed) and self.remembered(candidate, entry, removed)
+
+    def remembered(
+        self, candidate: Candidate, entry: str, removed: FrozenOrderedSet[str]
+    ) -> bool:
+        key = (candidate.id, entry)
         if key not in self.depending:
-            fails_at_reference = not self.run(RunProbe(candidate, removed))
-            if fails_at_reference and not self.run(RunProbe(candidate)):
-                message = f"{candidate.id}: the test refuses a copy of it"
-                raise CannotProbeError(message)
-            self.depending[key] = fails_at_reference
-        return self.depending[key]
+            self.depending.update({key: self.measured(candidate, removed)})
+        return self.depending.get(key, False)
+
+    def measured(
+        self, candidate: Candidate, removed: FrozenOrderedSet[str]
+    ) -> bool:
+        fails_at_reference = not self.run(RunProbe(candidate, removed))
+        if fails_at_reference and not self.run(RunProbe(candidate)):
+            message = f"{candidate.id}: the test refuses a copy of it"
+            raise CannotProbeError(message)
+        return fails_at_reference
 
     def others(self, candidate: Candidate, entry: str) -> FrozenList[str]:
         return FrozenList(
@@ -258,6 +271,49 @@ def step(
         return pending.request
 
 
+@dataclass(frozen=True, slots=True)
+class SuiteCounts:
+    status: str
+    passed: int
+    failed: int
+    ignored: int
+    measured: int
+
+
+def suite_counts(printed: str) -> SuiteCounts:
+    summaries = FrozenList(SUMMARY.finditer(printed))
+    running = FrozenList(RUNNING.finditer(printed))
+    if len(summaries) != 1 or len(running) != 1:
+        message = "the runner did not complete exactly one test suite"
+        raise CannotProbeError(message)
+    (summary,), (started,) = summaries, running
+    passed, failed, ignored, measured = (
+        int(summary.group(group)) for group in range(2, 6)
+    )
+    total = passed + failed + ignored + measured
+    if passed + failed == 0 or int(started.group(1)) != total:
+        message = "the runner did not execute a nonempty consistent test suite"
+        raise CannotProbeError(message)
+    return SuiteCounts(summary.group(1), passed, failed, ignored, measured)
+
+
+def check_alone(printed: str, counts: SuiteCounts, selected: str) -> None:
+    names = FrozenList(
+        (found.group(1), found.group(2))
+        for found in TEST_LINE.finditer(printed)
+    )
+    verdict = "ok" if counts.status == "ok" else "FAILED"
+    alone = FrozenList(((selected, verdict),))
+    if (
+        counts.passed + counts.failed != 1
+        or counts.ignored
+        or counts.measured
+        or names != alone
+    ):
+        message = "the exact selected direct-vector test did not execute alone"
+        raise CannotProbeError(message)
+
+
 def completed_test(
     output: bytes,
     returncode: int,
@@ -265,38 +321,19 @@ def completed_test(
     selected: str | None = None,
 ) -> bool:
     printed = output.decode("utf-8", errors="replace")
-    summaries = FrozenList(SUMMARY.finditer(printed))
-    running = FrozenList(RUNNING.finditer(printed))
-    if len(summaries) != 1 or len(running) != 1:
-        message = "the runner did not complete exactly one test suite"
-        raise CannotProbeError(message)
-    summary = summaries[0]
-    status = summary.group(1)
-    passed, failed, ignored, measured = (
-        int(summary.group(group)) for group in range(2, 6)
-    )
-    if passed + failed == 0 or int(running[0].group(1)) != (
-        passed + failed + ignored + measured
-    ):
-        message = "the runner did not execute a nonempty consistent test suite"
-        raise CannotProbeError(message)
+    counts = suite_counts(printed)
     if selected is not None:
-        names = FrozenList(
-            (found.group(1), found.group(2))
-            for found in TEST_LINE.finditer(printed)
-        )
-        alone = FrozenList(((selected, "ok" if status == "ok" else "FAILED"),))
-        if passed + failed != 1 or ignored or measured or names != alone:
-            message = (
-                "the exact selected direct-vector test did not execute alone"
-            )
-            raise CannotProbeError(message)
-    if status == "ok" and failed == 0 and returncode == 0:
-        return True
-    if status == "FAILED" and failed > 0 and returncode == failure_code:
-        return False
-    message = "test completion and process status disagree"
-    raise CannotProbeError(message)
+        check_alone(printed, counts, selected)
+    passed = counts.status == "ok" and counts.failed == 0 and returncode == 0
+    failed = (
+        counts.status == "FAILED"
+        and counts.failed > 0
+        and returncode == failure_code
+    )
+    if passed == failed:
+        message = "test completion and process status disagree"
+        raise CannotProbeError(message)
+    return passed
 
 
 def test_command(executable: str, selection: str | None) -> FrozenList[str]:

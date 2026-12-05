@@ -9,11 +9,18 @@ import signal
 import sys
 import time
 import tomllib
-from collections.abc import Callable, Generator, Mapping, Sequence
+from collections.abc import (
+    Callable,
+    Generator,
+    Iterable,
+    Iterator,
+    Mapping,
+    Sequence,
+)
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
-from typing import Annotated, Literal, NotRequired, TypedDict, cast
+from typing import Annotated, Literal
 
 import msgspec
 from checks.core.cargo import Resolved, closure
@@ -57,6 +64,7 @@ from sm_tools.faults.core.selectable_faults import (
     instrumented_files,
     named_error,
     selectable_sources,
+    source_bytes,
 )
 from sm_tools.repository import rust
 from sm_tools.repository.shell.inventory import graph
@@ -67,7 +75,7 @@ from sm_tools.shell.engine_runner import (
     workspace_packages,
 )
 
-ROOT = Path(__file__).resolve().parents[5]
+(ROOT,) = Path(__file__).resolve().parents[5:6]
 REPLAY_PACKAGES = FrozenOrderedSet(("verify",))
 REPLAY_EDGES = FrozenOrderedSet(("normal", "build"))
 REPLAY_CRASH_SIGNALS = (
@@ -97,33 +105,35 @@ class FaultRow(msgspec.Struct, forbid_unknown_fields=True):
     rule: str | None = None
 
 
-class FaultDocument(TypedDict):
+class FaultDocument(msgspec.Struct, frozen=True):
     fault: Annotated[Sequence[FaultRow], msgspec.Meta(min_length=1)]
-    runtime_callers: NotRequired[
-        Mapping[
-            str,
-            Annotated[
-                Sequence[Annotated[str, msgspec.Meta(min_length=1)]],
-                msgspec.Meta(min_length=1),
-            ],
-        ]
-    ]
+    runtime_callers: Mapping[
+        str,
+        Annotated[
+            Sequence[Annotated[str, msgspec.Meta(min_length=1)]],
+            msgspec.Meta(min_length=1),
+        ],
+    ] = FrozenOrderedDict[str, Sequence[str]]()
 
 
-class ReplayOutcome(TypedDict):
+class ReplayOutcome(msgspec.Struct, frozen=True):
     status: str
 
 
-class ReplayCaseRow(TypedDict):
+class ReplayCaseRow(msgspec.Struct, frozen=True):
     id: str
     outcome: ReplayOutcome
 
 
-class ReplayReceipt(TypedDict):
+class ReplayReceipt(msgspec.Struct, frozen=True):
     format: Literal[1]
     cases: Annotated[
         Sequence[ReplayCaseRow], msgspec.Meta(min_length=1, max_length=1)
     ]
+
+
+class RawReceipt(msgspec.Struct, frozen=True):
+    cases: Sequence[Mapping[str, object]]
 
 
 PLAYED_STATUS = re.compile(r"(?: stop=At\(|^replay: played: )(\w+) ")
@@ -145,11 +155,11 @@ def fault_manifest(source: str) -> Manifest:
                 row.case,
                 row.rule,
             )
-            for row in data["fault"]
+            for row in data.fault
         )
         callers = FrozenOrderedDict(
             (path, FrozenList(names))
-            for path, names in data.get("runtime_callers", {}).items()
+            for path, names in data.runtime_callers.items()
         )
         return manifest(roster, callers)
     except ValueError as error:
@@ -199,12 +209,12 @@ def receipt(output: str, case: str) -> Receipt | None:
             parsed = tomllib.loads(output[start:].removeprefix("replay: "))
             [observed] = msgspec.convert(
                 parsed, type=ReplayReceipt, strict=True
-            )["cases"]
-            [raw] = cast("Sequence[Mapping[str, object]]", parsed["cases"])
+            ).cases
+            [raw] = msgspec.convert(parsed, type=RawReceipt, strict=True).cases
         except ValueError:
             continue
-        if observed["id"] == case:
-            return receipt_of(raw, observed["outcome"]["status"])
+        if observed.id == case:
+            return receipt_of(raw, observed.outcome.status)
     return None
 
 
@@ -297,9 +307,12 @@ def build_executable(
             print(named_error(error, sources, faults), file=sys.stderr)
         raise process.CommandError(command, built.status)
     packages = workspace_packages(root, cargo())
-    requested = CargoTarget(
-        packages[root.resolve() / "crates/verify"], "replay", "bin", test=False
-    )
+    match packages.get(root.resolve() / "crates/verify"):
+        case str() as verify:
+            requested = CargoTarget(verify, "replay", "bin", test=False)
+        case _:
+            message = "the workspace has no verify package"
+            raise ValueError(message)
     return reported_executable(root, report, requested)
 
 
@@ -380,15 +393,13 @@ def selectable_files(
         if data is not None
     )
     syntax = FrozenOrderedDict(
-        (file, rust.parse(files[source_path(file)]))
+        (file, rust.parse(source_bytes(files, source_path(file))))
         for file in instrumented_files(loaded)
     )
     return selectable_sources(files, syntax, loaded)
 
 
-def sync_tree(
-    root: Path, tree: Path, files: Mapping[PurePosixPath, bytes]
-) -> None:
+def remove_stale(tree: Path, files: Mapping[PurePosixPath, bytes]) -> None:
     for directory, _, names in os.walk(tree, topdown=False):
         folder = Path(directory)
         for name in names:
@@ -396,6 +407,12 @@ def sync_tree(
                 (folder / name).unlink()
         if folder != tree and not any(folder.iterdir()):
             folder.rmdir()
+
+
+def sync_tree(
+    root: Path, tree: Path, files: Mapping[PurePosixPath, bytes]
+) -> None:
+    remove_stale(tree, files)
     for relative, data in files.items():
         copied = tree / relative
         if (
@@ -462,27 +479,30 @@ def check_phase(tree: Path, frozen: FrozenInputs, phase: str) -> None:
         raise ValueError(message) from error
 
 
+def until_missing(results: Iterable[Receipt | None]) -> Iterator[Receipt]:
+    for result in results:
+        if result is None:
+            return
+        yield result
+
+
 def replay_selectable(
     build: Build, faults: Sequence[Fault], frozen: FrozenInputs, workers: int
 ) -> bool:
     cases = FrozenList(FrozenOrderedSet(entry.case for entry in faults))
-    baselines: dict[str, Receipt] = {}
     baseline_jobs = FrozenList(
         functools.partial(check_baseline, build, case) for case in cases
     )
     with contextlib.closing(in_order(baseline_jobs, workers)) as results:
-        for case, baseline in zip(cases, results, strict=True):
-            if baseline is None:
-                break
-            baselines[case] = baseline
+        found = FrozenList(until_missing(results))
+    baselines = FrozenOrderedDict(zip(cases, found, strict=False))
     check_phase(build.tree, frozen, "baseline phase")
     if len(baselines) != len(cases):
         return False
     fault_jobs = FrozenList(
-        functools.partial(
-            check_fault, build, ordinal, entry, baselines[entry.case]
-        )
+        functools.partial(check_fault, build, ordinal, entry, baseline)
         for ordinal, entry in enumerate(faults, 1)
+        if (baseline := baselines.get(entry.case)) is not None
     )
     verdicts = FrozenList(in_order(fault_jobs, workers))
     check_phase(build.tree, frozen, "fault phase")
@@ -590,7 +610,8 @@ def run(arguments: Sequence[str], root: Path) -> int:
     loaded = fault_manifest(raw.decode())
     known = coverage_inputs(root)
     validate_coverage(known, loaded.faults)
-    validate_anchors(loaded.faults, sources(root, loaded))
+    anchored = sources(root, loaded)
+    validate_anchors(loaded.faults, anchored)
     if parsed.command == "rule-coverage":
         logs = FrozenList(
             log.read_text(encoding="utf-8") for log in parsed.logs
