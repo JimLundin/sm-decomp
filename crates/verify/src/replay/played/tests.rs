@@ -231,7 +231,7 @@ fn warning_defeat_is_carried_by_production() {
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn reviewed_runs_hold() {
-    use super::declarations::{Listed, Listing, PATH};
+    use super::declarations::{Admits, Listed, Listing, PATH};
     use super::{Outcome, Stop};
 
     let root = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
@@ -260,6 +260,19 @@ fn reviewed_runs_hold() {
             Stop::At(run.outcome.clone())
         };
         let played = super::play(&sources, &run.row, run.start, run.end);
+        if let Ok(report) = &played {
+            let unowned = [
+                listed.unowned(Admits::Borrowed, report.borrowed),
+                listed.unowned(Admits::SeedHeld, report.seed_held),
+            ]
+            .concat();
+            assert_eq!(
+                unowned,
+                Vec::<&str>::new(),
+                "{}: items {PATH} names no issue for: {unowned:?}",
+                run.name()
+            );
+        }
         let holds = played.as_ref().is_ok_and(|report| {
             report.held == run.held
                 && report.stop == expected

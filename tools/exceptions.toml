@@ -340,6 +340,11 @@ rule = "PUR001:sm_tools.repository.files"
 reason = "the report cores read the repository's pure file and count records"
 
 [[exception]]
+path = "src/sm_tools/ci/core/codebase.py"
+rule = "PUR001:sm_tools.repository.progress"
+reason = "the report core renders the pure progress records the shell measured"
+
+[[exception]]
 path = "src/sm_tools/ci/shell/rust_comments.py"
 rule = "print"
 reason = "the Rust comment check shell writes locations and its verdict to stdout"
