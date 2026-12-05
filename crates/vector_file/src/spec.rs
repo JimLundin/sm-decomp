@@ -1,4 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt;
+
+use serde::Deserializer;
+use serde::de::{DeserializeSeed, IgnoredAny, MapAccess, SeqAccess, Visitor};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -65,41 +69,82 @@ pub fn check(spec: &str, cited: &[impl AsRef<str>]) -> Result<(), String> {
 }
 
 pub fn cited(vectors: &str) -> Result<Vec<String>, String> {
-    let file: toml::Value = toml::from_str(vectors).map_err(|e| e.to_string())?;
     let mut names = BTreeSet::new();
-    cite(&file, &mut names)?;
+    Citations {
+        names: &mut names,
+        in_array: false,
+    }
+    .deserialize(toml::Deserializer::parse(vectors).map_err(|e| e.to_string())?)
+    .map_err(|e| e.to_string())?;
     Ok(names.into_iter().collect())
 }
 
-fn cite(value: &toml::Value, names: &mut BTreeSet<String>) -> Result<(), String> {
-    match value {
-        toml::Value::Array(items) => items.iter().try_for_each(|item| {
-            if let Some(entries) = item.get("entries") {
-                names.extend(entry_names(entries)?);
-            }
-            cite(item, names)
-        }),
-        toml::Value::Table(table) => table
-            .iter()
-            .filter(|(key, _)| *key != "entries")
-            .try_for_each(|(_, inner)| cite(inner, names)),
-        toml::Value::String(_)
-        | toml::Value::Integer(_)
-        | toml::Value::Float(_)
-        | toml::Value::Boolean(_)
-        | toml::Value::Datetime(_) => Ok(()),
+struct Citations<'n> {
+    names: &'n mut BTreeSet<String>,
+    in_array: bool,
+}
+
+impl<'de> DeserializeSeed<'de> for Citations<'_> {
+    type Value = ();
+
+    fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<(), D::Error> {
+        deserializer.deserialize_any(self)
     }
 }
 
-fn entry_names(entries: &toml::Value) -> Result<Vec<String>, String> {
-    let refused = || format!("entries = {entries}: not an array of strings");
-    let toml::Value::Array(items) = entries else {
-        return Err(refused());
-    };
-    items
-        .iter()
-        .map(|item| item.as_str().map(str::to_owned).ok_or_else(refused))
-        .collect()
+impl<'de> Visitor<'de> for Citations<'_> {
+    type Value = ();
+
+    fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
+        formatter.write_str("a vector file")
+    }
+
+    fn visit_seq<A: SeqAccess<'de>>(self, mut items: A) -> Result<(), A::Error> {
+        while items
+            .next_element_seed(Citations {
+                names: self.names,
+                in_array: true,
+            })?
+            .is_some()
+        {}
+        Ok(())
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, mut table: A) -> Result<(), A::Error> {
+        while let Some(key) = table.next_key::<String>()? {
+            if self.in_array && key == "entries" {
+                self.names.extend(table.next_value::<Vec<String>>()?);
+            } else if key != "entries" {
+                table.next_value_seed(Citations {
+                    names: self.names,
+                    in_array: false,
+                })?;
+            } else {
+                table.next_value::<IgnoredAny>()?;
+            }
+        }
+        Ok(())
+    }
+
+    fn visit_bool<E>(self, _: bool) -> Result<(), E> {
+        Ok(())
+    }
+
+    fn visit_i64<E>(self, _: i64) -> Result<(), E> {
+        Ok(())
+    }
+
+    fn visit_u64<E>(self, _: u64) -> Result<(), E> {
+        Ok(())
+    }
+
+    fn visit_f64<E>(self, _: f64) -> Result<(), E> {
+        Ok(())
+    }
+
+    fn visit_str<E>(self, _: &str) -> Result<(), E> {
+        Ok(())
+    }
 }
 
 struct Block<'a> {
