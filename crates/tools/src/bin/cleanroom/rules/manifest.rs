@@ -55,19 +55,6 @@ struct Package {
     workspace: Option<String>,
 }
 
-#[derive(Deserialize)]
-struct Target {
-    path: Option<String>,
-    doctest: Option<toml::Value>,
-}
-
-#[derive(Deserialize)]
-#[serde(untagged)]
-enum Targets {
-    One(Target),
-    Many(Vec<Target>),
-}
-
 #[derive(Deserialize, Default)]
 struct Scope {
     #[serde(default)]
@@ -87,11 +74,6 @@ struct Lints {
 struct Manifest {
     package: Option<Package>,
     lints: Option<Lints>,
-    lib: Option<Targets>,
-    bin: Option<Targets>,
-    test: Option<Targets>,
-    example: Option<Targets>,
-    bench: Option<Targets>,
     #[serde(default)]
     target: BTreeMap<String, Scope>,
     #[serde(flatten)]
@@ -140,47 +122,6 @@ pub fn normal(path: &Path) -> Option<PathBuf> {
 }
 
 type Findings = Vec<(&'static str, String)>;
-
-fn targets(manifest: &Manifest, out: &mut Findings) {
-    if !matches!(
-        &manifest.lib,
-        Some(Targets::One(Target {
-            doctest: Some(toml::Value::Boolean(false)),
-            ..
-        }))
-    ) {
-        out.push(("doctest", "no `[lib] doctest = false`".to_owned()));
-    }
-    for (key, targets) in [
-        ("lib", &manifest.lib),
-        ("bin", &manifest.bin),
-        ("test", &manifest.test),
-        ("example", &manifest.example),
-        ("bench", &manifest.bench),
-    ] {
-        let list = match targets {
-            Some(Targets::One(t)) => std::slice::from_ref(t),
-            Some(Targets::Many(ts)) => ts.as_slice(),
-            None => &[],
-        };
-        for target in list {
-            if target
-                .doctest
-                .as_ref()
-                .is_some_and(|d| *d != toml::Value::Boolean(false))
-            {
-                out.push(("doctest", format!("{key}.doctest is not false")));
-            }
-            if let Some(path) = target
-                .path
-                .as_ref()
-                .filter(|p| key == "lib" && *p != "src/lib.rs")
-            {
-                out.push(("doctest", format!("lib.path {path} is not src/lib.rs")));
-            }
-        }
-    }
-}
 
 fn resolve(name: &str, dep: &Dep, workspace: &Workspace, out: &mut Findings) -> Option<DepTable> {
     let mut table = dep.table();
@@ -252,7 +193,6 @@ impl Checked<'_> {
         if manifest.lints.as_ref().and_then(|l| l.workspace) != Some(true) {
             out.push(("lints-key", "no `[lints] workspace = true`".to_owned()));
         }
-        targets(manifest, out);
         for scope in std::iter::once(&manifest.scope).chain(manifest.target.values()) {
             for (deps, kind) in [
                 (&scope.dependencies, "normal"),

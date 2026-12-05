@@ -321,22 +321,6 @@ impl<'a> Toks<'a> {
         self.len()
     }
 
-    pub fn after_angles(self, from: usize) -> usize {
-        let mut depth = 0isize;
-        for i in from..self.len() {
-            depth = match self.text(i) {
-                "<" => depth.saturating_add(1),
-                ">" => depth.saturating_sub(1),
-                ">>" => depth.saturating_sub(2),
-                _ => depth,
-            };
-            if depth <= 0 {
-                return i.saturating_add(1);
-            }
-        }
-        self.len()
-    }
-
     pub fn cfg_test_at(self, i: usize) -> bool {
         ["#", "[", "cfg", "(", "test", ")", "]"]
             .iter()

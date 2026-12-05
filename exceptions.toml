@@ -31,7 +31,7 @@ reason = "the clean-room mirror scan reads TheLeadSetting from the start of step
 [[exception]]
 path = "tools/cleanroom/rule_fixtures/**/*.rs"
 rule = "comment"
-reason = "the clean-room rules tests read these sources as data, including comments with denied API names and a prologue above the doctest guard"
+reason = "the clean-room rules tests read these sources as data, including comments with denied API names"
 
 [[exception]]
 path = "tools/cleanroom/scan_fixtures/*.rs"

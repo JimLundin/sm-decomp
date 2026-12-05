@@ -290,7 +290,7 @@ fn scaffold(dest: &Path, name: &str, description: &str, deps: &str) -> Result<()
     write(
         dest,
         &format!("{folder}/src/lib.rs"),
-        &format!("{}//! {description}.\n", rules::DOCTEST_GUARD),
+        &format!("#![cfg(not(doctest))]\n//! {description}.\n"),
     )
 }
 
