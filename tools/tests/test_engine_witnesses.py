@@ -3,7 +3,9 @@ lazy from collections.abc import Mapping
 lazy from pathlib import Path
 
 import pytest
+from checks.process import run as run_process
 from ordered import FrozenList, FrozenOrderedDict
+lazy from checks.process import ProcessResult
 
 from sm_tools.ci.shell import witnesses
 from sm_tools.shell import engine_runner, process, run_context
@@ -108,9 +110,9 @@ def test_witness_selection_retains_completed_results_and_redacts_output(
     def metadata(_root: Path, _cargo: str) -> FrozenOrderedDict[Path, str]:
         return FrozenOrderedDict(((verify, "verify#1"),))
 
-    def revision(*_args: str, cwd: Path) -> str:
-        assert cwd == tmp_path
-        return "revision"
+    def revision(directory: str, *_arguments: str) -> ProcessResult:
+        assert directory == str(tmp_path)
+        return run_process("echo", "revision")
 
     output = tmp_path / "receipt.toml"
     monkeypatch.setenv("SM_RUN_RECEIPT", str(output))
@@ -118,7 +120,7 @@ def test_witness_selection_retains_completed_results_and_redacts_output(
     monkeypatch.setattr(witnesses, "workspace_packages", metadata)
     monkeypatch.setattr(witnesses, "libtest", libtest)
     monkeypatch.setattr(engine_runner, "build", build)
-    monkeypatch.setattr(run_context, "git_out", revision)
+    monkeypatch.setattr(run_context, "git", revision)
     assert witnesses.run((case.target,) if case.target else ()) == case.status
     assert len(built) == 1
     (job,) = saved_receipt(output).job
