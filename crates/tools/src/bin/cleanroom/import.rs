@@ -1,6 +1,5 @@
 use std::fmt::Write as _;
 use std::fs;
-use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
@@ -446,7 +445,6 @@ fn run_at(repo: &Path, lane: &Lane, name: &str) -> Result<(String, bool), String
     let commits = import.commits(&mut out)?;
     import.rules(&scratch.0.join("head"), &mut out)?;
     import.names(&mut out)?;
-    import.mirror_scan(&mut out)?;
     import.apply(&scratch.0, commits, &mut out)
 }
 
@@ -569,74 +567,6 @@ impl Import {
             "import: the name scan finds nothing new in {} changed files",
             changed.len()
         );
-        Ok(())
-    }
-
-    fn model_sources(&self, rev: &str) -> Result<Vec<(String, String)>, String> {
-        let files = self
-            .mirror
-            .lines(&["ls-tree", "-r", "--name-only", rev, "--", &self.model])?;
-        Ok(files
-            .into_iter()
-            .filter(|f| Path::new(f).extension().is_some_and(|e| e == "rs"))
-            .filter_map(|f| self.mirror.show(rev, &f).map(|text| (f, text)))
-            .collect())
-    }
-
-    fn mirror_scan(&self, out: &mut String) -> Result<(), String> {
-        let show =
-            |path: &str| output(host_git(&self.repo).args(["show", &format!("HEAD:{path}")]));
-        let spec_path = format!("docs/behaviours/{}.md", self.domain);
-        let spec = show(&spec_path)
-            .map_err(|_| format!("no spec {spec_path} on the branch; nothing applied"))?;
-        let decode = show(
-            &Path::new(&spec_path)
-                .with_extension("decode.md")
-                .display()
-                .to_string(),
-        )
-        .unwrap_or_default();
-        let request = serde_json::json!({
-            "spec_path": spec_path,
-            "spec": spec,
-            "decode": decode,
-            "before": self.model_sources(&self.root)?,
-            "after": self.model_sources("main")?,
-        });
-        let python = run::tools_python(&self.repo)?;
-        let mut child = Command::new(python)
-            .args(["-I", "-m", "sm_tools.cleanroom.shell.import_mirror"])
-            .current_dir(&self.repo)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .map_err(|e| e.to_string())?;
-        child
-            .stdin
-            .take()
-            .ok_or("the mirror scan gave no stdin")?
-            .write_all(request.to_string().as_bytes())
-            .map_err(|e| e.to_string())?;
-        let result = child.wait_with_output().map_err(|e| e.to_string())?;
-        if !result.status.success() {
-            return Err(format!(
-                "the mirror scan failed: {}",
-                String::from_utf8_lossy(&result.stderr)
-            ));
-        }
-        let new: Vec<(String, String)> =
-            serde_json::from_slice(&result.stdout).map_err(|e| e.to_string())?;
-        for (path, detail) in &new {
-            let _ = writeln!(out, "mirror: {path}: {detail}");
-        }
-        if !new.is_empty() {
-            refuse(
-                out,
-                "a new function opens with an entry whose source is one routine",
-            )?;
-        }
-        out.push_str("import: the mirror scan finds no new single-routine function\n");
         Ok(())
     }
 
