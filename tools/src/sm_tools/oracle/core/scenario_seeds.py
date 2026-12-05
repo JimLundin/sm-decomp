@@ -277,23 +277,38 @@ def resolve(name: str, value: int | str) -> int:
     if isinstance(value, int):
         return value
     if name == "selected_item":
-        return HUD_SELECTION_ORDER[value]
+        return looked_up(HUD_SELECTION_ORDER, value, name)
     if name.endswith("_items"):
-        return sum(ITEM_BITS[item] for item in value.split("+"))
+        return sum(
+            looked_up(ITEM_BITS, item, name) for item in value.split("+")
+        )
     if name.endswith("_beams"):
-        return sum(BEAM_BITS[beam] for beam in value.split("+"))
+        return sum(
+            looked_up(BEAM_BITS, beam, name) for beam in value.split("+")
+        )
     message = f"{name} takes a number"
     raise ValueError(message)
 
 
-def planned_words(scenario: Scenario) -> FrozenOrderedDict[int, int]:
-    words: dict[int, int] = {}
-    for name, value in scenario.edits.items():
-        if name not in WORK_RAM_WORDS:
-            message = f"unknown field {name}"
+def looked_up[Key, Value](
+    table: Mapping[Key, Value], key: Key, name: str
+) -> Value:
+    match table.get(key):
+        case None:
+            message = f"{name}: unknown {key}"
             raise ValueError(message)
-        words[WORK_RAM_WORDS[name]] = resolve(name, value)
-    words.update(scenario.work_ram_words)
+        case found:
+            return found
+
+
+def planned_words(scenario: Scenario) -> FrozenOrderedDict[int, int]:
+    words = FrozenOrderedDict((
+        *(
+            (word_offset(name), resolve(name, value))
+            for name, value in scenario.edits.items()
+        ),
+        *scenario.work_ram_words.items(),
+    ))
     for offset, value in words.items():
         if not 0 <= offset < WORK_RAM_END or not 0 <= value <= WORD_MAX:
             message = f"edit ${offset:05X} = {value:#x} is out of range"
@@ -306,4 +321,13 @@ def planned_words(scenario: Scenario) -> FrozenOrderedDict[int, int]:
                 f"${offset:04X} is checked by the seed loader and cannot change"
             )
             raise ValueError(message)
-    return FrozenOrderedDict(words)
+    return words
+
+
+def word_offset(name: str) -> int:
+    match WORK_RAM_WORDS.get(name):
+        case None:
+            message = f"unknown field {name}"
+            raise ValueError(message)
+        case offset:
+            return offset

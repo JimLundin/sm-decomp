@@ -74,7 +74,7 @@ class FakeGitHub:
         if self.creates_after:
             self.creates_after -= 1
             return
-        self.prs[branch] = len(self.prs) + 1
+        self.prs |= {branch: len(self.prs) + 1}
 
     def pr_head(self, pr: int) -> str:
         if self.failures:
@@ -518,7 +518,8 @@ def test_a_landing_worktree_git_refuses_stops_with_its_reason(
     _ = git(fixture.repo, "branch", "land/taken", "main")
     code, out = fixture.run_land("taken", ("lane/a",), FakeGitHub(fixture.repo))
     assert code == 1, out
-    assert "could not add the landing worktree" in out.splitlines()[-1]
+    *_, last = out.splitlines()
+    assert "could not add the landing worktree" in last
 
 
 def test_waits_through_a_stale_head_and_transient_gh_failures(
@@ -711,9 +712,19 @@ def test_landing_proves_and_verifies_only_the_audit_units_with_its_new_runner(
     monkeypatch.setenv("STANDARDS", str(full))
     monkeypatch.setenv("STANDARDS_AUDIT", str(audit))
 
-    rust, audit_proof, python, _, rust_verify, audit_verify, python_verify = (
-        lane_land.checks_in(tmp_path, "origin/main")
-    )
+    match lane_land.checks_in(tmp_path, "origin/main"):
+        case [
+            rust,
+            audit_proof,
+            python,
+            _,
+            rust_verify,
+            audit_verify,
+            python_verify,
+        ]:
+            pass
+        case checks:
+            pytest.fail(f"unexpected checks: {checks}")
     assert tuple(rust) == (
         str(full / "rust/check.sh"),
         "step",

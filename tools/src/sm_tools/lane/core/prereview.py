@@ -80,8 +80,9 @@ def added_lines(diff: str) -> FrozenList[Added]:
 
 def span_path(token: str, top: Sequence[str]) -> str | None:
     stripped = TRAILING.sub("", token.lstrip("'\""))
-    path = ANCHOR.split(stripped, maxsplit=1)[0].rstrip("/")
-    if NOT_A_PATH.search(token) or path.split("/")[0] not in top:
+    anchored, *_ = ANCHOR.split(stripped, maxsplit=1)
+    path = anchored.rstrip("/")
+    if NOT_A_PATH.search(token) or leading(path) not in top:
         return None
     if "/" in path or PurePosixPath(path).suffix in EXTENSIONS:
         return path
@@ -132,13 +133,18 @@ def doc_findings(
     )
 
 
+def leading(path: str) -> str:
+    name, _, _ = path.partition("/")
+    return name
+
+
 def all_lines(text: str) -> FrozenOrderedSet[int]:
     return FrozenOrderedSet(range(1, len(text.splitlines()) + 1))
 
 
 def top_names(tracked: str, at_base: str) -> FrozenOrderedSet[str]:
     return FrozenOrderedSet((
-        *(path.split("/")[0] for path in tracked.splitlines()),
+        *(leading(path) for path in tracked.splitlines()),
         *at_base.splitlines(),
     ))
 

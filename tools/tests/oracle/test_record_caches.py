@@ -277,7 +277,8 @@ def test_truncated_and_stale_caches_are_regenerated(rig: Rig) -> None:
     directory = rig.cache / "stale"
     rig.assert_recorded("stale")
     index = directory / "lean.txt"
-    _ = index.write_text(index.read_text().rsplit("\n", 2)[0] + "\n")
+    kept, *_ = index.read_text().rsplit("\n", 2)
+    _ = index.write_text(kept + "\n")
     rig.assert_recorded("stale")
     records = directory / "lean.bin"
     _ = records.write_bytes(rig.records[:-1])
@@ -335,7 +336,7 @@ def first_line(running: Future[int], capsys: pytest.CaptureFixture[str]) -> str:
         if "\n" in seen:
             break
         _ = wait((running,), timeout=POLL_SECONDS)
-    return seen.splitlines(keepends=True)[0] if seen else ""
+    return next(iter(seen.splitlines(keepends=True)), "")
 
 
 def test_parallel_requests_keep_both_watch_sets(
