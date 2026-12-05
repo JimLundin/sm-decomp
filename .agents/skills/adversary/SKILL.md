@@ -67,7 +67,7 @@ Your brief names the import and integration branches, the blind review, and the 
 You read the integration at the head its narrow checks passed; its full proof runs once, at
 landing.
 
-1. **Leaks in the code.** Run the scans and the mirror scan on the clean crates, and read for code
+1. **Leaks in the code.** Run the scans on the clean crates, and read for code
    shaped like the original's routines. A function named after a routine, or a list from the ROM
    hand-coded as an enum of positions, is a finding.
 2. **Fitting.** Every literal and branch traces to a spec entry, with its values from `Rules` or

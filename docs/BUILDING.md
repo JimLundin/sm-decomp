@@ -235,8 +235,7 @@ box. The relay is the tools project's `box-relay`, which the tool runs on a Pyth
 `target/cleanroom-relay`, synced to the lock without the dev group. The box's first process is
 `tools/src/sm_tools/cleanroom/shell/box.py`, which the host's `/usr/bin/python3` runs inside it.
 
-Run `uv run --locked --project tools cleanroom mirror SPEC DECODE MODEL...` to check the spec
-and model for routine mirroring. Rebuild the salted scanner data with
+Rebuild the salted scanner data with
 `uv run --locked --project tools cleanroom lexicon LOGS_DIR... -- WORDS ROUTES`.
 
 ### Before any confined session on the box

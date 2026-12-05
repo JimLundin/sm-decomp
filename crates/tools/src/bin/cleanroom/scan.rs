@@ -13,20 +13,16 @@ pub enum Class {
     Name,
     EnumOrder,
     RamField,
-    SingleRoutine,
-    EntryPoint,
     Route,
 }
 
 impl Class {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 6] = [
         Self::AddressForm,
         Self::AddressKnown,
         Self::Name,
         Self::EnumOrder,
         Self::RamField,
-        Self::SingleRoutine,
-        Self::EntryPoint,
         Self::Route,
     ];
 }
@@ -39,8 +35,6 @@ impl fmt::Display for Class {
             Self::Name => "name",
             Self::EnumOrder => "enum-order",
             Self::RamField => "ram-field",
-            Self::SingleRoutine => "single-routine",
-            Self::EntryPoint => "entry-point",
             Self::Route => "route",
         })
     }

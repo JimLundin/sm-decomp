@@ -75,8 +75,8 @@ Every role except the confined two (implementer, blind reviewer) also follows th
 
 The implementer can't configure its own environment, so the engineer maintains it. That
 includes making logic-free, mechanical edits to clean crates: manifests, lint configuration,
-test harness plumbing, crate attributes and comment removal that preserves the mirror scan's
-entry links. Such edits land as an ordinary engineer lane. A change to a model's logic, State,
+test harness plumbing, crate attributes and comment removal that keeps the approved mirror
+markers. Such edits land as an ordinary engineer lane. A change to a model's logic, State,
 Rules or behaviour, or to what a vector test asserts, goes through an implementer round.
 
 Use `gpt-6.2-sol` for lane sub-agents unless Jim selects another model for the task.
@@ -203,11 +203,8 @@ Each step names its owner, what it waits for, and its done-condition.
    `tests/` of the shared types and the model (an attributes file, a build script, cargo
    configuration or a hidden file among them). It then reruns the code rules on the export's head,
    each file read as git stores it, the name scan on each file the commits add or change (a hit that
-   file didn't hold at the export's start is refused; the trunk's own hits don't block), and the
-   mirror scan on the model against the spec and decode notes on the lane branch (a non-private
-   function the export's start didn't have that opens with an entry whose source is one routine is
-   refused). The first matching entry can come from the code or an approved mirror marker at
-   the start of the function body. The root reviews markers under
+   file didn't hold at the export's start is refused; the trunk's own hits don't block). The
+   root reviews the mirror markers at the start of function bodies under
    [K10](../architecture/PRINCIPLES.md#coding-principles) and updates the spec's source references
    from the implementer's report. For a new crate it first commits the export's empty crates with
    their rows in `deny.toml` and the crate's `[[model]]` entry in `domains.toml`. When the spec has
