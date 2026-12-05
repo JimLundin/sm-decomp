@@ -3,6 +3,7 @@ import socket
 import subprocess
 import sys
 import threading
+from typing import cast
 
 USAGE = """usage: box.py box PORT SOCKET SECONDS -- ARGV
 
@@ -15,7 +16,6 @@ LOOPBACK = "127.0.0.1"
 BACKLOG = 64
 CHUNK = 65536
 DEADLINE_PASSED = 124
-COMMAND_WORDS = 5
 
 
 def pump(source: socket.socket, sink: socket.socket) -> None:
@@ -40,7 +40,7 @@ def listening(port: int) -> socket.socket:
 
 def forward(listener: socket.socket, sock_path: str) -> None:
     while True:
-        client = listener.accept()[0]
+        client, _ = cast("tuple[socket.socket, object]", listener.accept())
         relay = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         try:
             relay.connect(sock_path)
@@ -72,11 +72,14 @@ def box(port: int, sock_path: str, seconds: float, *argv: str) -> int:
 
 
 def main() -> int:
-    args = sys.argv[1:]
-    if len(args) > COMMAND_WORDS and args[0] == "box" and args[4] == "--":
-        return box(int(args[1]), args[2], float(args[3]), *args[COMMAND_WORDS:])
-    print(USAGE, file=sys.stderr)
-    return 2
+    match sys.argv[1:]:
+        case ["box", port, sock_path, seconds, "--", command, *arguments]:
+            return box(
+                int(port), sock_path, float(seconds), command, *arguments
+            )
+        case _:
+            print(USAGE, file=sys.stderr)
+            return 2
 
 
 if __name__ == "__main__":

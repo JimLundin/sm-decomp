@@ -361,7 +361,8 @@ class Rig:
         return asyncio.run(exchanged(self.sock_path, raw))
 
     def send(self, raw: bytes) -> int:
-        return int(self.exchange(raw).split(b" ", 2)[1])
+        _, status, *_ = self.exchange(raw).split(b" ", 2)
+        return int(status)
 
     def log(self) -> str:
         return (self.lane / "scan.log").read_text(encoding="utf-8")
@@ -424,13 +425,13 @@ def goes_with_the_key_its_host_and_allowed_headers(rig: Rig) -> None:
         b"POST /lms/proxy/anthropic/v1/messages?beta=true HTTP/1.1\r\nHost: evil.example\r\nContent-Length: 2\r\nX-Api-Key: cleanroom-relay\r\nAnthropic-Version: 1\r\nAnthropic-Beta: claude-code-20250219,files-api-2025-04-14\r\nanthropic-beta: mcp-client-2025-04-04\r\nX-Original-URL: /admin\r\nX-Forwarded-Host: evil.example\r\nForwarded: host=evil\r\nConnection: close\r\n\r\n{}"
     )
     assert status == 200
-    line, headers = rig.seen[0]
+    (line, headers), *_ = rig.seen
     assert line == "POST /lms/proxy/anthropic/v1/messages?beta=true HTTP/1.1"
-    assert headers["host"] == f"127.0.0.1:{rig.api_port}"
-    assert headers["authorization"] == "Bearer SECRET-TOKEN"
-    assert headers["x-gateway-key"] == "gw"
-    assert headers["anthropic-version"] == "1"
-    assert headers["anthropic-beta"] == "claude-code-20250219"
+    assert headers.get("host") == f"127.0.0.1:{rig.api_port}"
+    assert headers.get("authorization") == "Bearer SECRET-TOKEN"
+    assert headers.get("x-gateway-key") == "gw"
+    assert headers.get("anthropic-version") == "1"
+    assert headers.get("anthropic-beta") == "claude-code-20250219"
     for dropped in (
         "x-original-url",
         "x-forwarded-host",
@@ -620,8 +621,9 @@ def test_a_request_that_is_not_a_scan_is_refused(scanning: Rig) -> None:
 def test_a_session_gets_a_capped_number_of_scans(scanning: Rig) -> None:
     request = scan_request(("crates/clean/a/src/lib.rs", "fine\n"))
     statuses = [scanning.send(request) for _ in range(SCAN_CALLS + 1)]
-    assert statuses[:-1] == [200] * SCAN_CALLS
-    assert statuses[-1] == 429
+    *allowed, refused = statuses
+    assert allowed == [200] * SCAN_CALLS
+    assert refused == 429
     assert f"call {SCAN_CALLS + 1}: refused" in scanning.log()
 
 

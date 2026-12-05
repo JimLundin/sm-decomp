@@ -104,12 +104,12 @@ SCANNER_SECONDS = 300
 PARENT_POLL_SECONDS = 1
 
 
-class ScanFileWire(TypedDict):
+class ScanFileWire(msgspec.Struct, frozen=True):
     path: str
     head: str
 
 
-class ScanRequestWire(TypedDict):
+class ScanRequestWire(msgspec.Struct, frozen=True):
     file: Sequence[ScanFileWire]
 
 
@@ -126,9 +126,7 @@ def scan_files(body: bytes) -> FrozenList[ScanFile] | None:
         wire = msgspec.convert(request, type=ScanRequestWire, strict=True)
     except UnicodeDecodeError, tomllib.TOMLDecodeError, msgspec.ValidationError:
         return None
-    return FrozenList(
-        ScanFile(row["path"], row["head"]) for row in wire["file"]
-    )
+    return FrozenList(ScanFile(row.path, row.head) for row in wire.file)
 
 
 def scanner_answers(stdout: bytes) -> FrozenList[ScanAnswer] | None:
@@ -173,11 +171,14 @@ def request_of(body: bytes) -> MessageRequestWire | str:
         return f"the repeated member {repeated.member!r}"
     except ValueError:
         return "a body that is not JSON"
-    if not isinstance(value, dict):
-        return "a body that is not a JSON object"
-    request = cast("dict[str, object]", value)
-    if extra := sorted(key for key in request if key not in MEMBERS):
-        return f"the request member {extra[0]!r}"
+    match value:
+        case dict():
+            request = cast("dict[str, object]", value)
+        case _:
+            return "a body that is not a JSON object"
+    extra = min((key for key in request if key not in MEMBERS), default=None)
+    if extra is not None:
+        return f"the request member {extra!r}"
     return msgspec.convert(request, type=MessageRequestWire, strict=True)
 
 
@@ -189,30 +190,30 @@ def image_inline(value: object) -> bool:
     return source.get("type") == "base64"
 
 
+def block_refusal(item: object, allowed: FrozenOrderedSet[str]) -> str | None:
+    try:
+        block = msgspec.convert(item, type=dict[str, object], strict=True)
+    except msgspec.ValidationError:
+        return "the content block None"
+    kind = block.get("type")
+    if not isinstance(kind, str) or kind not in allowed:
+        return f"the content block {kind!r}"
+    if kind == "image" and not image_inline(block.get("source")):
+        return "an image that is not inline"
+    content = block.get("content")
+    if kind != "tool_result" or isinstance(content, str) or content is None:
+        return None
+    return blocks_refusal(content, RESULT_BLOCKS)
+
+
 def blocks_refusal(value: object, allowed: FrozenOrderedSet[str]) -> str | None:
     try:
         blocks = msgspec.convert(value, type=list[object], strict=True)
     except msgspec.ValidationError:
         return "content that is not a list"
-    for item in blocks:
-        try:
-            block = msgspec.convert(item, type=dict[str, object], strict=True)
-        except msgspec.ValidationError:
-            return "the content block None"
-        kind = block.get("type")
-        if not isinstance(kind, str) or kind not in allowed:
-            return f"the content block {kind!r}"
-        if kind == "image" and not image_inline(block.get("source")):
-            return "an image that is not inline"
-        content = block.get("content")
-        if (
-            kind == "tool_result"
-            and not isinstance(content, str)
-            and content is not None
-            and (why := blocks_refusal(content, RESULT_BLOCKS))
-        ):
-            return why
-    return None
+    return next(
+        (why for item in blocks if (why := block_refusal(item, allowed))), None
+    )
 
 
 def tools_refusal(value: object) -> str | None:
@@ -375,8 +376,9 @@ class RelayHandler(BaseHTTPRequestHandler):
 
     @override
     def log_message(self, format: str, *args: object) -> None:
-        first = str(args[0]).split("?", maxsplit=1)[0] if args else ""
-        logged(f"{first} {args[1] if len(args) > 1 else ''}")
+        first, second, *_ = (*args, "", "")
+        path, _, _ = str(first).partition("?")
+        logged(f"{path} {second}")
 
     @override
     def address_string(self) -> str:
@@ -514,9 +516,10 @@ def auth_of(settings: object, process_key: str | None) -> Auth | str:
     if helper is not None and not isinstance(helper, str):
         return f"{NAME}: AUTH's apiKeyHelper is not a string"
     lines = {key: str(value) for key, value in env.items()}
-    if API_KEY not in lines and process_key:
-        lines[API_KEY] = process_key
-    return Auth(FrozenOrderedDict(lines), helper)
+    fallback = (
+        {API_KEY: process_key} if process_key and API_KEY not in lines else {}
+    )
+    return Auth(FrozenOrderedDict({**lines, **fallback}), helper)
 
 
 def load_auth(path: str) -> Auth | str:

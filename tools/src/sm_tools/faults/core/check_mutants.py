@@ -3,7 +3,7 @@ import json
 import re
 from dataclasses import dataclass
 from pathlib import PurePath, PurePosixPath
-lazy from collections.abc import Container, Mapping, Sequence
+lazy from collections.abc import Container, Iterator, Mapping, Sequence
 
 from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
@@ -131,20 +131,33 @@ def manifest(
     return Manifest(roster, callers)
 
 
+def catalogue_entries(spec: str) -> Iterator[str]:
+    fenced = False
+    for line in (line.strip() for line in spec.splitlines()):
+        if line.startswith("```"):
+            fenced = not fenced
+        elif not fenced and (entry := CATALOGUE_ENTRY.fullmatch(line)):
+            yield entry.group(1)
+
+
 def catalogue_rules(specs: Mapping[str, str]) -> FrozenList[str]:
     rules = FrozenOrderedSet[str]()
     for path, spec in specs.items():
-        fenced = False
-        for line in (line.strip() for line in spec.splitlines()):
-            if line.startswith("```"):
-                fenced = not fenced
-            elif not fenced and (entry := CATALOGUE_ENTRY.fullmatch(line)):
-                rule = f"{PurePosixPath(path).stem}/{entry[1]}"
-                if rule in rules:
-                    message = f"{path}: duplicate catalogue entry {rule}"
-                    raise ValueError(message)
-                rules |= FrozenOrderedSet((rule,))
+        for name in catalogue_entries(spec):
+            rule = f"{PurePosixPath(path).stem}/{name}"
+            if rule in rules:
+                message = f"{path}: duplicate catalogue entry {rule}"
+                raise ValueError(message)
+            rules |= FrozenOrderedSet((rule,))
     return FrozenList(sorted(rules))
+
+
+def expects_pass(case: BaselineCase) -> bool:
+    match case:
+        case {"expected": {"status": "pass"}}:
+            return True
+        case _:
+            return False
 
 
 def coverage(
@@ -154,24 +167,34 @@ def coverage(
 ) -> Coverage:
     cases = FrozenOrderedDict(
         (
-            case["id"],
+            case.get("id"),
             ReplayCase(
-                FrozenList(case["responsibilities"]), FrozenList(case["rules"])
+                FrozenList(case.get("responsibilities")),
+                FrozenList(case.get("rules")),
             ),
         )
         for case in index
     )
     supported = FrozenOrderedSet(
-        case["id"] for case in baseline if case["expected"]["status"] == "pass"
+        case.get("id") for case in baseline if expects_pass(case)
     )
     return Coverage(cases, supported, rules)
+
+
+def case_of(known: Coverage, case_id: str) -> ReplayCase:
+    match known.cases.get(case_id):
+        case ReplayCase() as case:
+            return case
+        case _:
+            message = f"case {case_id} is not in the replay index"
+            raise ValueError(message)
 
 
 def required_owners(known: Coverage) -> FrozenOrderedSet[str]:
     return FrozenOrderedSet(
         owner
         for case in known.supported
-        for owner in known.cases[case].responsibilities
+        for owner in case_of(known, case).responsibilities
     ) | FrozenOrderedSet(("played",))
 
 
@@ -182,7 +205,8 @@ def validate_witness(known: Coverage, entry: Fault) -> None:
             raise ValueError(message)
     elif (
         entry.case not in known.supported
-        or entry.responsibility not in known.cases[entry.case].responsibilities
+        or entry.responsibility
+        not in case_of(known, entry.case).responsibilities
     ):
         message = (
             "fault must witness its responsibility in a reviewed Pass case"
@@ -216,13 +240,11 @@ def validate_coverage(known: Coverage, faults: Sequence[Fault]) -> None:
         )
         raise ValueError(message)
     for case_id, case in known.cases.items():
-        unknown = FrozenList(
-            rule for rule in case.rules if rule not in known.rules
+        unknown = next(
+            (rule for rule in case.rules if rule not in known.rules), None
         )
-        if unknown:
-            message = (
-                f"case {case_id} names unknown catalogue rule {unknown[0]}"
-            )
+        if unknown is not None:
+            message = f"case {case_id} names unknown catalogue rule {unknown}"
             raise ValueError(message)
     for entry in faults:
         validate_rule(known, entry)
@@ -246,7 +268,7 @@ def validate_anchors(
     faults: Sequence[Fault], sources: Mapping[str, bytes]
 ) -> None:
     for entry in faults:
-        _ = require_unique_anchor(entry, sources[entry.file])
+        _ = require_unique_anchor(entry, sources.get(entry.file, b""))
 
 
 def check_inputs[P](

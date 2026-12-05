@@ -238,7 +238,7 @@ def test_parallel_faults_report_each_verdict_whole_in_manifest_order(
             waited.append(last_fault_ran.result(timeout=30))
         if selected == "4":
             _ = last_fault_ran.set_result(True)
-        found = results[selected] if selected else replayed(0, outcome("pass"))
+        found = results.get(selected or "", replayed(0, outcome("pass")))
         return Replay(found.status, found.receipt, float(selected or 0))
 
     monkeypatch.setattr(check_mutants, "run_case", replay)

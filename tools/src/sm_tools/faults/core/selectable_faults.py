@@ -11,8 +11,9 @@ from sm_tools.faults.core.check_mutants import (
     require_unique_anchor,
     source_path,
 )
+from sm_tools.repository.rust import RustSyntax
 lazy from sm_tools.core.engine_runner import BuildError
-lazy from sm_tools.repository.rust import RustFunction, RustSyntax, Span
+lazy from sm_tools.repository.rust import RustFunction, Span
 
 SELECTOR_VERSION = "0.8.0"
 SELECTOR = f"cargo-gamma-rt v{SELECTOR_VERSION} []"
@@ -167,7 +168,7 @@ def arm(ordinal: int) -> bytes:
 
 def fault_at(source: bytes, offset: int) -> int | None:
     arms = FrozenList(ARM.finditer(source, 0, offset))
-    ordinal = arms[-1].group(1) if arms else None
+    ordinal = next((found.group(1) for found in reversed(arms)), None)
     return int(ordinal) if ordinal else None
 
 
@@ -186,11 +187,41 @@ def named_error(
         if source is not None and error.start is not None
         else None
     )
-    if ordinal is None or not 0 < ordinal <= len(faults):
-        return f"error: {located(error)}"
-    return (
-        f"fault {faults[ordinal - 1].name} does not compile: {located(error)}"
+    named = (
+        faults[ordinal - 1 : ordinal]
+        if ordinal is not None and ordinal > 0
+        else ()
     )
+    match named:
+        case (fault,):
+            return f"fault {fault.name} does not compile: {located(error)}"
+        case _:
+            return f"error: {located(error)}"
+
+
+def source_bytes(
+    files: Mapping[PurePosixPath, bytes], path: PurePosixPath
+) -> bytes:
+    match files.get(path):
+        case bytes() as found:
+            return found
+        case _:
+            message = f"{path}: no such source"
+            raise ValueError(message)
+
+
+def syntax_of(syntax: Mapping[str, RustSyntax], file: str) -> RustSyntax:
+    match syntax.get(file):
+        case RustSyntax() as found:
+            return found
+        case _:
+            message = f"{file}: no parsed syntax"
+            raise ValueError(message)
+
+
+def crate_of(file: str) -> str:
+    _, crate, *_ = PurePosixPath(file).parts
+    return crate
 
 
 def instrumented_files(loaded: Manifest) -> FrozenList[str]:
@@ -213,7 +244,9 @@ def selectable_sources(
             FrozenList(
                 Replacement(
                     ordinal,
-                    require_unique_anchor(entry, files[source_path(file)]),
+                    require_unique_anchor(
+                        entry, source_bytes(files, source_path(file))
+                    ),
                     entry.before.encode(),
                     entry.after.encode(),
                 )
@@ -227,8 +260,8 @@ def selectable_sources(
         (
             source_path(file),
             instrument_file(
-                files[source_path(file)],
-                syntax[file],
+                source_bytes(files, source_path(file)),
+                syntax_of(syntax, file),
                 replacements,
                 loaded.callers.get(file, FrozenList[str]()),
             ),
@@ -236,12 +269,10 @@ def selectable_sources(
         for file, replacements in changes.items()
     )
     crates = sorted(
-        FrozenOrderedSet(
-            PurePosixPath(entry.file).parts[1] for entry in loaded.faults
-        )
+        FrozenOrderedSet(crate_of(entry.file) for entry in loaded.faults)
     )
     manifests = FrozenOrderedDict(
-        (path, files[path] + SELECTOR_DEPENDENCY.encode())
+        (path, source_bytes(files, path) + SELECTOR_DEPENDENCY.encode())
         for path in (
             PurePosixPath("crates", crate, "Cargo.toml") for crate in crates
         )

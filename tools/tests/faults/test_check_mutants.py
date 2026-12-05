@@ -44,7 +44,7 @@ from sm_tools.faults.shell.check_mutants import (
 from sm_tools.shell import process, repository_data
 from tests.faults.outcomes import outcome
 
-ROOT = Path(__file__).resolve().parents[3]
+(ROOT,) = Path(__file__).resolve().parents[3:4]
 
 
 def roster() -> FrozenList[Fault]:
@@ -114,6 +114,9 @@ def test_rule_credit_requires_its_assigned_fault_and_complete_receipt() -> None:
 
     contact = kill_block(fault)
     other = kill_block(replace(placement, case="played other 0 200"))
+    (other_restoration,) = other[2:3]
+    (other_resumed,) = other[5:6]
+    *_, contact_pass = contact
     expected = (
         "PuffTouches: unknown",
         "PuffReach: unknown",
@@ -123,12 +126,16 @@ def test_rule_credit_requires_its_assigned_fault_and_complete_receipt() -> None:
     for label, lines in {
         "swapped restoration and resumed case": (
             *contact[:2],
-            other[2],
-            other[5],
-            contact[-1],
+            other_restoration,
+            other_resumed,
+            contact_pass,
         ),
-        "wrong restoration fault": (*contact[:2], other[2], *contact[3:]),
-        "wrong resumed case": (*contact[:5], other[5], *contact[6:]),
+        "wrong restoration fault": (
+            *contact[:2],
+            other_restoration,
+            *contact[3:],
+        ),
+        "wrong resumed case": (*contact[:5], other_resumed, *contact[6:]),
         "wrong kill name": kill_block(replace(fault, name="contacts")),
         "unassigned": kill_block(unassigned),
         "orphaned pass": contact[-1:],
@@ -140,7 +147,7 @@ def test_rule_credit_requires_its_assigned_fault_and_complete_receipt() -> None:
         "duplicate pass": (*contact, *contact[-1:]),
     }.items():
         assert report(("\n".join(lines),)) == expected, label
-    assert report(("\n".join(contact[:-1]), contact[-1])) == expected
+    assert report(("\n".join(contact[:-1]), contact_pass)) == expected
     assert report(("\n".join((*contact, *kill_block(unassigned))),)) == (
         "PuffTouches: killed through contact",
         *expected[1:],
@@ -261,7 +268,8 @@ def finishing(
 
     def finished(command: Sequence[str], *, cwd: Path) -> process.Finished:
         assert cwd.is_dir()
-        if command[1] == "metadata":
+        _, verb, *_ = command
+        if verb == "metadata":
             package = cwd / "crates/verify"
             metadata = {
                 "packages": [
@@ -509,14 +517,15 @@ def test_supported_responsibilities_cannot_lose_faults() -> None:
         )
         with pytest.raises(ValueError, match="production fault"):
             validate_coverage(known, kept)
+    first, *rest = faults
     for changed in (
-        replace(faults[0], responsibility="contact"),
-        replace(faults[0], case="blocks/missing-requests"),
-        replace(faults[0], rule="samus-movement/DoesNotExist"),
-        replace(faults[0], rule="game-random/AdvanceRandom"),
+        replace(first, responsibility="contact"),
+        replace(first, case="blocks/missing-requests"),
+        replace(first, rule="samus-movement/DoesNotExist"),
+        replace(first, rule="game-random/AdvanceRandom"),
     ):
         with pytest.raises(ValueError, match="fault"):
-            validate_coverage(known, (changed, *faults[1:]))
+            validate_coverage(known, (changed, *rest))
 
 
 def test_every_case_rule_is_a_catalogue_entry() -> None:
@@ -728,4 +737,5 @@ def test_a_played_startup_result_other_than_a_data_failure_is_invalid() -> None:
     startup = 'replay: played: Unsupported { cut: None, dependency: "pad" }'
     found = detected(fault, replay(1, startup, fault.case), CRASHES)
     assert found.value is None
-    assert found.lines[0].startswith("INVALID stale: "), found.lines
+    first_line, *_ = found.lines
+    assert first_line.startswith("INVALID stale: "), found.lines

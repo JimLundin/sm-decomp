@@ -8,13 +8,19 @@ from ordered import FrozenList
 from sm_tools.shell.process import run
 
 BOX = (
-    Path(__file__).resolve().parents[2] / "src/sm_tools/cleanroom/shell/box.py"
+    Path(__file__).resolve().parent.parent.parent
+    / "src/sm_tools/cleanroom/shell/box.py"
 )
 BOX_PYTHON = (3, 12)
 IMPORT_ALONE = """import importlib.util, sys
 spec = importlib.util.spec_from_file_location("box", sys.argv[1])
 spec.loader.exec_module(importlib.util.module_from_spec(spec))
 """
+
+
+def top_level(module: str) -> str:
+    package, _, _ = module.partition(".")
+    return package
 
 
 def imported(tree: ast.Module) -> FrozenList[str]:
@@ -42,7 +48,7 @@ def test_the_box_runs_on_python_3_12_with_the_standard_library_alone() -> None:
     outside = FrozenList(
         name
         for name in modules
-        if name.partition(".")[0] not in sys.stdlib_module_names
+        if top_level(name) not in sys.stdlib_module_names
     )
     assert not outside, f"box.py imports {outside}, which the box lacks"
     lazy = FrozenList(
