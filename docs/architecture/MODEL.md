@@ -397,16 +397,12 @@ workspace = true` is present, without which clippy stops applying the workspace 
     deep (`excessive_nesting`, denied in `[workspace.lints]` and off wherever no threshold is
     set), cognitive complexity at most 15. `too-many-arguments-threshold` stays at 7: a lower
     one would make a struct of the arguments a compliance tool.
-  - **G6, `argument-object`** (`cleanroom check`, over a crate's library sources together): a struct taken by exactly one signature and built only in
-    the argument lists of calls to that function, with no `impl` (no methods, no trait), and not
-    a field's or a variant's type, a return type, a constant's or an alias's type or named in a
-    trait. That is a bag of one call's arguments, which a parameter-count rule would reward;
-    the values are passed as they are, or the concept gets a role.
-  - **G7, `layering`** (the same scan): a crate's modules name each other in one direction
-    only. A file's module is its path; a reference is a path through `crate::`, `super::`,
-    `self::` or a child module's name, `use` groups included, and any cycle among them is
-    refused, a child naming its parent while the parent reads the child included. It stops
-    passing a whole owner (`&Samus`) down to a helper module to shorten its signatures.
+  - **G7, `layering`** (`cleanroom check`, over a crate's library sources together): a
+    crate's modules name each other in one direction only. A file's module is its path; a
+    reference is a path through `crate::`, `super::`, `self::` or a child module's name, `use`
+    groups included, and any cycle among them is refused, a child naming its parent while the
+    parent reads the child included. It stops passing a whole owner (`&Samus`) down to a helper
+    module to shorten its signatures.
 - **Three lints**, as `cleanroom check` tags them on the clean crates:
   - **L1, `lint-attr`.** No `#[allow]` (the workspace denies `allow_attributes`), and every
     `#[expect]` carries a `reason = "..."` (`allow_attributes_without_reason` is denied too).
