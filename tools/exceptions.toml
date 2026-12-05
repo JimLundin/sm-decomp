@@ -41,7 +41,7 @@ reason = "the replay commands print reproduction instructions and each part's la
 [[exception]]
 path = "src/sm_tools/ci/shell/replay_data.py"
 rule = "banned-api"
-reason = "the replay data's shell passes PATH to openssl and curl, which it runs by name, removes its staging folder, and runs a command with the witness environment"
+reason = "the replay data's shell passes PATH to openssl and curl, which it runs by name, removes its staging folder, and lays the witness environment over the runner's own"
 
 [[exception]]
 path = "src/sm_tools/ci/shell/replay_data.py"
@@ -51,12 +51,12 @@ reason = "the replay data's shell prints the packed asset's name, digest, size a
 [[exception]]
 path = "src/sm_tools/ci/shell/replay_data.py"
 rule = "suspicious-subprocess-import"
-reason = "runs openssl and curl with argument lists the core builds, and the command `run` names, never through a shell"
+reason = "runs openssl and curl with argument lists the core builds, never through a shell"
 
 [[exception]]
 path = "src/sm_tools/ci/shell/replay_data.py"
 rule = "subprocess-without-shell-equals-true"
-reason = "runs openssl and curl with argument lists the core builds, and the command `run` names, never through a shell"
+reason = "runs openssl and curl with argument lists the core builds, never through a shell"
 
 [[exception]]
 path = "src/sm_tools/ci/shell/witnesses.py"

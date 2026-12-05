@@ -26,7 +26,7 @@ import msgspec
 from checks.core.cargo import Resolved, closure
 from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
-from sm_tools.ci.shell.replay_data import check_cache
+from sm_tools.ci.shell.replay_data import check_cache, supplied
 from sm_tools.core.engine_runner import BuildError, CargoTarget
 from sm_tools.faults.core.check_mutants import (
     ADAPTERS,
@@ -630,4 +630,8 @@ def run(arguments: Sequence[str], root: Path) -> int:
 
 
 def main() -> int:
-    return run(sys.argv[1:], ROOT)
+    arguments = sys.argv[1:]
+    parsed = parser().parse_args(arguments, namespace=Arguments())
+    if parsed.command in {None, "selectable"}:
+        return supplied(lambda: run(arguments, ROOT))
+    return run(arguments, ROOT)
