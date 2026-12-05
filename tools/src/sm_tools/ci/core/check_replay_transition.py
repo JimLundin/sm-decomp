@@ -23,10 +23,6 @@ type Atom = tuple[str, FrozenList[int]]
 type Entry = tuple[str, FrozenList[int]]
 
 
-class InvalidTransitionError(ValueError):
-    pass
-
-
 @dataclass(frozen=True, slots=True)
 class Outcome:
     status: int
@@ -88,7 +84,8 @@ class Transition:
 
 def require(identity: str, *, holds: bool) -> None:
     if not holds:
-        raise InvalidTransitionError(identity)
+        message = f"invalid transition: {identity}"
+        raise ValueError(message)
 
 
 def prior_atoms(prior: PriorClaims) -> FrozenOrderedDict[Key, Atom]:

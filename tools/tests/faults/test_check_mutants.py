@@ -9,7 +9,6 @@ import pytest
 from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.ci.core.replay_data import INSTALLED, PINS, stamp
-from sm_tools.core.engine_runner import ArtifactSelectionError
 from sm_tools.faults.core.check_mutants import (
     MANIFEST,
     PLAYED_RUNNER,
@@ -308,7 +307,7 @@ def test_cargo_reported_artifact_is_required_and_respects_its_location(
         ({**built, "executable": str(tmp_path / "missing")},),
     ):
         finishing(monkeypatch, 0, rows)
-        with pytest.raises(ArtifactSelectionError):
+        with pytest.raises(ValueError, match="executable"):
             _ = build_executable(tmp_path, target=tmp_path / "build")
     finishing(monkeypatch, 0, (built,))
     found = build_executable(tmp_path, target=tmp_path / "build")
@@ -657,7 +656,7 @@ def test_a_baseline_case_without_an_expected_outcome_stops_validation(
     baseline = tmp_path / "baseline.toml"
     committed = ROOT / "scenarios/replay/baseline.toml"
     write(baseline, committed.read_text() + '[[case]]\nid = "audio/other"\n')
-    with pytest.raises(repository_data.RepositoryDataError):
+    with pytest.raises(ValueError, match=r"baseline\.toml"):
         _ = repository_data.baseline(baseline)
 
 

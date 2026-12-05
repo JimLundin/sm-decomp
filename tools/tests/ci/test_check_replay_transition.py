@@ -8,7 +8,6 @@ from ordered import FrozenList
 from sm_tools.ci.core.check_replay_transition import (
     Disposition,
     HistoricalClaim,
-    InvalidTransitionError,
     PriorClaims,
     Snapshot,
     Transition,
@@ -80,18 +79,18 @@ def baseline(*, boundary: bool = False) -> FrozenList[BaselineCase]:
 
 def test_zero_floor_still_requires_a_disposition() -> None:
     assert validate(prior(), transition(claims()), baseline()) == 2
-    with pytest.raises(InvalidTransitionError):
+    with pytest.raises(ValueError, match="invalid transition"):
         _ = validate(prior(), transition(claims()[:1]), baseline())
 
 
 def test_unsupported_is_not_replacement_behaviour_proof() -> None:
-    with pytest.raises(InvalidTransitionError):
+    with pytest.raises(ValueError, match="invalid transition"):
         _ = validate(prior(), transition(claims()), baseline(boundary=True))
 
 
 def test_retirement_requires_an_explicit_loss() -> None:
     retired = [claim("first", 4, "retired"), claim("second", 0)]
-    with pytest.raises(InvalidTransitionError):
+    with pytest.raises(ValueError, match="invalid transition"):
         _ = validate(prior(), transition(retired), baseline())
     disclosed = [
         claim("first", 4, "retired", ("former complete-row coverage",)),
@@ -101,11 +100,11 @@ def test_retirement_requires_an_explicit_loss() -> None:
 
 
 def test_duplicate_and_modified_history_are_rejected() -> None:
-    with pytest.raises(InvalidTransitionError):
+    with pytest.raises(ValueError, match="invalid transition"):
         _ = validate(
             prior(), transition([*claims(), claim("first", 4)]), baseline()
         )
-    with pytest.raises(InvalidTransitionError):
+    with pytest.raises(ValueError, match="invalid transition"):
         _ = validate(
             prior(),
             transition([claim("first", 3), claim("second", 0)]),

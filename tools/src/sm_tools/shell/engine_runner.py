@@ -14,7 +14,6 @@ from ordered import FrozenList, FrozenOrderedDict
 
 from sm_tools.core.engine_runner import (
     Artifact,
-    ArtifactSelectionError,
     BuildError,
     BuildGroup,
     BuildRequest,
@@ -136,7 +135,7 @@ def reported_executable(
     path = checkout / executable(report, target)
     if not path.is_file():
         message = f"reported executable for {target.name} is missing"
-        raise ArtifactSelectionError(message)
+        raise ValueError(message)
     return path.resolve()
 
 
