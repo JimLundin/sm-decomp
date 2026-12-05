@@ -13,6 +13,7 @@ SOURCE_RANGE = "source_range"
 FRONT_MATTER = "---"
 FRONT_MATTER_ENDS = FrozenOrderedSet(("---", "..."))
 PUNCTUATION = FrozenOrderedSet((".", ",", ";", ":"))
+LIST_OPENS = FrozenOrderedSet(("bullet_list_open", "ordered_list_open"))
 
 
 type InlineRule = Callable[[StateInline, bool], bool]
@@ -24,7 +25,8 @@ def with_source_offsets(rule: InlineRule) -> InlineRule:
         count = len(state.tokens)
         matched = rule(state, silent)
         if len(state.tokens) > count:
-            state.tokens[-1].meta[SOURCE_RANGE] = (start, state.pos)
+            *_, last = state.tokens
+            last.meta.update({SOURCE_RANGE: (start, state.pos)})
         return matched
 
     return located
@@ -42,16 +44,18 @@ PARSER = parser()
 
 
 def body_start(lines: Sequence[str]) -> int:
-    if not lines or lines[0] != FRONT_MATTER:
-        return 0
-    return next(
-        (
-            end + 1
-            for end in range(1, len(lines))
-            if lines[end] in FRONT_MATTER_ENDS
-        ),
-        0,
-    )
+    match lines:
+        case [first, *rest] if first == FRONT_MATTER:
+            return next(
+                (
+                    start
+                    for start, line in enumerate(rest, start=2)
+                    if line in FRONT_MATTER_ENDS
+                ),
+                0,
+            )
+        case _:
+            return 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,7 +83,8 @@ class Markdown:
                 line
                 for token in self.tokens
                 if token.type in {"fence", "code_block"} and token.map
-                for line in range(token.map[0] + 1, token.map[1] + 1)
+                for first, last in (token.map,)
+                for line in range(first + 1, last + 1)
             ),
         ))
 
@@ -87,6 +92,7 @@ class Markdown:
 def block_code_spans(block: Token) -> Generator[CodeSpan]:
     if block.map is None:
         return
+    first, _ = block.map
     inlines = (
         PARSER.parseInline(block.content)
         if block.type == "html_block"
@@ -95,7 +101,7 @@ def block_code_spans(block: Token) -> Generator[CodeSpan]:
     for inline in inlines:
         if inline.children:
             yield from inline_code_spans(
-                inline.children, inline.content, block.map[0] + 1
+                inline.children, inline.content, first + 1
             )
 
 
@@ -105,10 +111,10 @@ def inline_code_spans(
     for token in tokens:
         if token.type not in {"code_inline", "image"}:
             continue
-        start, end = cast("tuple[int, int]", token.meta[SOURCE_RANGE])
+        start, end = cast("tuple[int, int]", token.meta.get(SOURCE_RANGE))
         line = first_line + source.count("\n", 0, start)
         if token.type == "code_inline":
-            following = source[end:].partition("\n")[0]
+            following, _, _ = source[end:].partition("\n")
             yield CodeSpan(line, token.content, following)
         elif token.children:
             yield from inline_code_spans(token.children, token.content, line)
@@ -132,26 +138,51 @@ def bare_url(text: str) -> bool:
     )
 
 
-def link_only(line: str) -> bool:
-    tokens = PARSER.parse(line.lstrip())
-    if tokens and tokens[0].type in {"bullet_list_open", "ordered_list_open"}:
-        if tokens[0].markup == ")":
-            return False
-        tokens = tokens[2:-2]
+def list_item_content(tokens: Sequence[Token]) -> Sequence[Token]:
     match tokens:
+        case [opening, *_] if (
+            opening.type in LIST_OPENS and opening.markup == ")"
+        ):
+            return ()
+        case [opening, *_] if opening.type in LIST_OPENS:
+            return tokens[2:-2]
+        case _:
+            return tokens
+
+
+def without_punctuation(children: Sequence[Token]) -> Sequence[Token]:
+    match children:
+        case [*rest, last] if (
+            last.type == "text" and last.content in PUNCTUATION
+        ):
+            return rest
+        case _:
+            return children
+
+
+def link_closes(children: Sequence[Token]) -> bool:
+    match children:
+        case [_, *inner, closing]:
+            return closing.type == "link_close" and all(
+                token.type != "link_open" for token in inner
+            )
+        case _:
+            return False
+
+
+def links_alone(children: Sequence[Token]) -> bool:
+    match children:
+        case [opening, *_] if opening.type == "link_open":
+            return link_closes(without_punctuation(children))
+        case _:
+            return False
+
+
+def link_only(line: str) -> bool:
+    match list_item_content(PARSER.parse(line.lstrip())):
         case [definition] if definition.type == "definition":
             return True
         case [paragraph, block, _] if paragraph.type == "paragraph_open":
-            pass
+            return bare_url(block.content) or links_alone(block.children or ())
         case _:
             return False
-    if bare_url(block.content):
-        return True
-    children = block.children
-    if not children or children[0].type != "link_open":
-        return False
-    if children[-1].type == "text" and children[-1].content in PUNCTUATION:
-        children = children[:-1]
-    return children[-1].type == "link_close" and all(
-        token.type != "link_open" for token in children[1:]
-    )
