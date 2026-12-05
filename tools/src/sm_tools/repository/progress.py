@@ -1,7 +1,9 @@
 from dataclasses import dataclass
 lazy from collections.abc import Sequence
 
-lazy from .data import FrameSpan, Milestone, PlayedRun, Stretch
+from ordered import FrozenList, FrozenOrderedSet
+
+lazy from .data import Admitted, FrameSpan, Milestone, PlayedRun, Stretch
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,4 +104,35 @@ def measure(
             for stretch in stretches
         ),
         runs=run_progress,
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class Owned:
+    issue: int
+    borrowed: Sequence[str]
+    seed_held: Sequence[str]
+
+
+def _items(
+    admitted: Sequence[Admitted], issue: int, kind: str
+) -> FrozenList[str]:
+    return FrozenList(
+        entry.item
+        for entry in admitted
+        if entry.kind == kind and issue in entry.issues
+    )
+
+
+def owned(admitted: Sequence[Admitted]) -> FrozenList[Owned]:
+    issues = sorted(
+        FrozenOrderedSet(issue for entry in admitted for issue in entry.issues)
+    )
+    return FrozenList(
+        Owned(
+            issue,
+            borrowed=_items(admitted, issue, "borrowed"),
+            seed_held=_items(admitted, issue, "seed-held"),
+        )
+        for issue in issues
     )

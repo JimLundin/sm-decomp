@@ -1,4 +1,6 @@
 pub mod lock;
+#[cfg(test)]
+mod tests;
 
 use std::path::Path;
 
@@ -13,6 +15,8 @@ pub const PATH: &str = "scenarios/replay/movie-progress.toml";
 pub struct Listed {
     pub(crate) movie: String,
     pub(crate) run: Vec<Listing>,
+    #[serde(default)]
+    pub(crate) admitted: Vec<Admitted>,
     #[serde(rename = "stretch")]
     _stretches: Option<IgnoredAny>,
 }
@@ -31,8 +35,50 @@ impl Listed {
             run.validate()
                 .map_err(|why| format!("{PATH}: {}: {why}", run.name()))?;
         }
+        for (index, admitted) in listed.admitted.iter().enumerate() {
+            if admitted.item.is_empty() || admitted.issues.is_empty() {
+                return Err(format!("{PATH}: {}: an item names no issue", admitted.item));
+            }
+            if listed
+                .admitted
+                .iter()
+                .take(index)
+                .any(|earlier| earlier.kind == admitted.kind && earlier.item == admitted.item)
+            {
+                return Err(format!("{PATH}: {}: listed twice", admitted.item));
+            }
+        }
         Ok(listed)
     }
+
+    #[cfg(test)]
+    pub(crate) fn unowned<'a>(&self, kind: Admits, items: &[&'a str]) -> Vec<&'a str> {
+        items
+            .iter()
+            .copied()
+            .filter(|item| {
+                !self
+                    .admitted
+                    .iter()
+                    .any(|admitted| admitted.kind == kind && admitted.item == *item)
+            })
+            .collect()
+    }
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum Admits {
+    Borrowed,
+    SeedHeld,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Admitted {
+    pub(crate) kind: Admits,
+    pub(crate) item: String,
+    pub(crate) issues: Vec<u32>,
 }
 
 #[derive(Deserialize)]

@@ -1,10 +1,14 @@
 lazy from pathlib import Path
 
+lazy from ordered import FrozenList
+
 from sm_tools.repository.data import Domains, MovieProgress, MovieSeeds
-from sm_tools.repository.progress import measure
+from sm_tools.repository.progress import measure, owned
 from sm_tools.shell.repository_data import RepositoryDataError, read
 lazy from sm_tools.repository.data import Milestone, RoomSeedRow
-lazy from sm_tools.repository.progress import Progress
+lazy from sm_tools.repository.progress import Owned, Progress
+
+MOVIE_PROGRESS = "scenarios/replay/movie-progress.toml"
 
 
 def _room_index(seed: RoomSeedRow, capture: str) -> int | None:
@@ -42,7 +46,11 @@ def read_progress(root: Path) -> Progress:
         case _:
             message = f"{path}: missing milestone"
             raise RepositoryDataError(message)
-    movie = read(root / "scenarios/replay/movie-progress.toml", MovieProgress)
+    movie = read(root / MOVIE_PROGRESS, MovieProgress)
     return measure(
         milestone, _end_frame(root, milestone), movie.stretch, movie.run
     )
+
+
+def read_owned(root: Path) -> FrozenList[Owned]:
+    return owned(read(root / MOVIE_PROGRESS, MovieProgress).admitted)

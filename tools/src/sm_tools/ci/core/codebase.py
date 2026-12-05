@@ -1,7 +1,9 @@
 import json
 from pathlib import PurePosixPath
+lazy from collections.abc import Sequence
 
 lazy from sm_tools.repository.files import Repository
+lazy from sm_tools.repository.progress import Owned
 
 COUNT_FIELDS = ("lines", "code", "comments", "blanks")
 
@@ -55,3 +57,30 @@ def embedded_tree(repository: Repository) -> str:
         separators=(",", ":"),
         sort_keys=True,
     ).replace("<", "\\u003c")
+
+
+ISSUES = "https://github.com/JimLundin/sm-decomp/issues"
+
+ADMITTED_HEADING = (
+    "### What the played runs take from the records\n\n"
+    "Each input a played run borrows from the records, and each fact its seed "
+    "holds, under the issue that owns removing it. A run plays alone once it "
+    "admits none of them.\n"
+)
+
+
+def _listed(label: str, items: Sequence[str]) -> str:
+    if not items:
+        return ""
+    lines = "".join(f"  - {item}\n" for item in items)
+    return f"- {label}:\n{lines}"
+
+
+def admitted_markdown(owners: Sequence[Owned]) -> str:
+    sections = (
+        f"\n#### [#{owner.issue}]({ISSUES}/{owner.issue})\n\n"
+        + _listed("Borrowed", owner.borrowed)
+        + _listed("Held by the seed", owner.seed_held)
+        for owner in owners
+    )
+    return ADMITTED_HEADING + "".join(sections)
