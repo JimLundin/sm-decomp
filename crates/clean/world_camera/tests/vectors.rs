@@ -210,8 +210,7 @@ impl State {
 #[serde(deny_unknown_fields)]
 #[expect(
     clippy::struct_excessive_bools,
-    reason = "the vector file's shape: skid, moonwalk, push, leap, held and rising are each \
-                  an optional bool key of `samus`"
+    reason = "the vector file's shape: skid, moonwalk, push, leap, held and rising are each an optional bool key of `samus`"
 )]
 struct SamusShape {
     position: [Ps; 2],
