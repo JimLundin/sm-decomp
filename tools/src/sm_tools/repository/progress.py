@@ -112,6 +112,25 @@ class Owned:
     issue: int
     borrowed: Sequence[str]
     seed_held: Sequence[str]
+    masked: Sequence[str] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class Tagged:
+    tag: str
+    masked: Sequence[str]
+
+
+def unowned(entry: Admitted) -> str | None:
+    if entry.kind == "masked":
+        return (
+            None
+            if entry.issues or entry.tags
+            else "a masked item names no issues and no domain tag"
+        )
+    if entry.tags:
+        return "only a masked item may name a domain tag"
+    return None if entry.issues else "an item names no issues"
 
 
 def _items(
@@ -133,6 +152,29 @@ def owned(admitted: Sequence[Admitted]) -> FrozenList[Owned]:
             issue,
             borrowed=_items(admitted, issue, "borrowed"),
             seed_held=_items(admitted, issue, "seed-held"),
+            masked=_items(admitted, issue, "masked"),
         )
         for issue in issues
+    )
+
+
+def by_tag(admitted: Sequence[Admitted]) -> FrozenList[Tagged]:
+    tags = sorted(
+        FrozenOrderedSet(
+            tag
+            for entry in admitted
+            if entry.kind == "masked"
+            for tag in entry.tags
+        )
+    )
+    return FrozenList(
+        Tagged(
+            tag,
+            FrozenList(
+                entry.item
+                for entry in admitted
+                if entry.kind == "masked" and tag in entry.tags
+            ),
+        )
+        for tag in tags
     )

@@ -65,7 +65,7 @@ const FLASHBACK_BORROWED: &[&str] = &[
     "Zebes encounter: the independently located expiry of its explosion hold",
 ];
 
-const FLASHBACK_MASKED: &[&str] = &[
+pub(super) const FLASHBACK_MASKED: &[&str] = &[
     "Zebes room play: demo, collision, movement, equipment, weapons and encounter",
     "the encounter's shake, palette effects, renderers' VRAM, OAM and CGRAM and layer mirrors",
 ];

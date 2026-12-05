@@ -382,9 +382,12 @@ power_on = false
 # [[admitted]]: what a played run takes from the records rather than playing it, as
 # verify::replay::played::Report lists it, each with the issues that own removing it. `kind`
 # "borrowed" for an input read from the records as the run plays, "seed-held" for a fact the
-# seed's state holds; `item` the Report's text, exactly; `issues` its owning issues. The
-# reviewed runs' test fails when a run admits an item listed nowhere here, and the report shows
-# the items under their issues. Masked fields come later.
+# seed's state holds, "masked" for a field the frame comparison leaves out; `item` the Report's
+# text, exactly; `issues` its owning issues. A masked item may name `tags` instead, the Report's
+# domain tags (docs/architecture/domains.md §3), until an issue owns it (Jim, 2026-12-05, #1336);
+# a T1 item names #1049. The reviewed runs' test fails when a run admits an item listed nowhere
+# here, a test over the masked lists fails without the ROM, and the report shows the items under
+# their issues and tags.
 
 [[admitted]]
 kind = "borrowed"
@@ -737,3 +740,167 @@ issue = 757
 name = "The explosion and the flight to Zebes"
 frames = [13237, 15196]
 issue = 757
+
+[[admitted]]
+kind = "masked"
+item = "room tiles, sprite pixels, non-weapon sprite attributes and layer mirrors (E1, E2, E3 and E4)"
+tags = ["E1", "E2", "E3", "E4"]
+
+[[admitted]]
+kind = "masked"
+item = "partly written palette, text and sprite shadow buffers inside an interrupted stage or drawing pass (T1)"
+issues = [1049]
+
+[[admitted]]
+kind = "masked"
+item = "the unproduced retained tail of room memory and the opening palette transfers (T1)"
+issues = [1049]
+
+[[admitted]]
+kind = "masked"
+item = "flight sprites, station lettering, layer mirrors and preparation transfers outside the current rendering checks"
+tags = ["E1", "E2", "E4", "R2"]
+
+[[admitted]]
+kind = "masked"
+item = "the random number at lag cuts during flight (T1)"
+issues = [1049]
+
+[[admitted]]
+kind = "masked"
+item = "departure cinematics: in-progress setup transfers, flash scanline composition and retained HDMA channels 2 and 3"
+tags = ["E3"]
+issues = [1049]
+
+[[admitted]]
+kind = "masked"
+item = "CGRAM: the flight's colours as the setup loads them at cut 32 (T1), and the colours that cycle from the turn on (R4)"
+tags = ["R4"]
+issues = [1049]
+
+[[admitted]]
+kind = "masked"
+item = "before the turn, the low OAM lanes past those the frame drew, which keep what earlier frames left (E1)"
+tags = ["E1"]
+
+[[admitted]]
+kind = "masked"
+item = "VRAM's mode 7 tilemap and tiles, with the picture's swap at the turn (E4)"
+tags = ["E4"]
+
+[[admitted]]
+kind = "masked"
+item = "the BG1 tilemap but for the letters the label types: its emptying at the station, and each letter's palette, priority and flips (E2)"
+tags = ["E2"]
+
+[[admitted]]
+kind = "masked"
+item = "the layers beyond main-screen selection and colour math at the turn (E4)"
+tags = ["E4"]
+
+[[admitted]]
+kind = "masked"
+item = "the random number at lag cuts during flight, where the draw depends on timing (T1)"
+issues = [1049]
+
+[[admitted]]
+kind = "masked"
+item = "the save to cartridge memory as the new game begins (P2)"
+tags = ["P2"]
+
+[[admitted]]
+kind = "masked"
+item = "the preparation's transient room, palettes and actors before their publication (R2, C1)"
+tags = ["R2", "C1"]
+
+[[admitted]]
+kind = "masked"
+item = "partial setup writes during lag (E2 and T1)"
+tags = ["E2"]
+issues = [1049]
+
+[[admitted]]
+kind = "masked"
+item = "off-screen OAM retention and composited pixels"
+tags = ["E1"]
+
+[[admitted]]
+kind = "masked"
+item = "Landing Site room initialization (R2)"
+tags = ["R2"]
+
+[[admitted]]
+kind = "masked"
+item = "in-progress cinematic setup transfers"
+issues = [1049]
+
+[[admitted]]
+kind = "masked"
+item = "E3 flash scanline composition and retained HDMA channels 2 and 3"
+tags = ["E3"]
+
+[[admitted]]
+kind = "masked"
+item = "VRAM: the intro's tiles, the opening's words, page 1's letters and the eyes (E2)"
+tags = ["E2"]
+
+[[admitted]]
+kind = "masked"
+item = "CGRAM: the opening's and page 1's colours, the intro's palettes as its setup loads them (content through T1's load)"
+issues = [1049]
+
+[[admitted]]
+kind = "masked"
+item = "OAM: the caret (E1)"
+tags = ["E1"]
+
+[[admitted]]
+kind = "masked"
+item = "the PPU mirrors the stages write: the layers and scrolls (E3, E4)"
+tags = ["E3", "E4"]
+
+[[admitted]]
+kind = "masked"
+item = "what the intro's first frame sets outside it: her State and her drawing, the equipment lent and the button bindings, the area, the room's size, the door, layer 1's place, the line program and the colour effects (their owners', none in the loop before the battle on Zebes)"
+tags = ["S5", "R2", "E3", "R4"]
+
+[[admitted]]
+kind = "masked"
+item = "VRAM: the scene's tiles, page 5's, and the eyes' and the letters' tile words (E2)"
+tags = ["E2"]
+
+[[admitted]]
+kind = "masked"
+item = "OAM: the baby and the caret (E1)"
+tags = ["E1"]
+
+[[admitted]]
+kind = "masked"
+item = "the colour blend's bands while a dissolve runs, the HDMA object (E3)"
+tags = ["E3"]
+
+[[admitted]]
+kind = "masked"
+item = "the PPU mirrors the stages write: the layers and colour math (E3)"
+tags = ["E3"]
+
+[[admitted]]
+kind = "masked"
+item = "during flight: cycling colours, mode 7 art, sprite pictures, label tile attributes and the random draw during lag"
+tags = ["R4", "E4", "E1", "E2"]
+issues = [1049]
+
+[[admitted]]
+kind = "masked"
+item = "during arrival: the cartridge write and intermediate room setup before HUD publication"
+tags = ["P2", "R2"]
+
+[[admitted]]
+kind = "masked"
+item = "Zebes room play: demo, collision, movement, equipment, weapons and encounter"
+tags = ["F2", "S1", "W1", "C1"]
+
+[[admitted]]
+kind = "masked"
+item = "the encounter's shake, palette effects, renderers' VRAM, OAM and CGRAM and layer mirrors"
+tags = ["R3", "R4", "E1", "E2", "E3"]

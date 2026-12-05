@@ -41,3 +41,23 @@ fn the_reviewed_items_each_name_an_issue() {
     let root = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
     assert!(!Listed::read(root).unwrap().admitted.is_empty());
 }
+
+#[test]
+fn a_masked_item_names_an_issue_or_a_domain_tag() {
+    let tagged = "[[admitted]]\nkind = \"masked\"\nitem = \"OAM\"\ntags = [\"E1\"]\n";
+    assert_eq!(
+        listed(tagged).unwrap().unowned(Admits::Masked, &["OAM"]),
+        Vec::<&str>::new()
+    );
+    let both =
+        "[[admitted]]\nkind = \"masked\"\nitem = \"OAM\"\ntags = [\"E1\"]\nissues = [1049]\n";
+    assert!(listed(both).is_ok());
+    let neither = listed("[[admitted]]\nkind = \"masked\"\nitem = \"OAM\"\n");
+    assert!(neither.is_err_and(|why| why.contains("no issue and no domain tag")));
+    let malformed = listed("[[admitted]]\nkind = \"masked\"\nitem = \"OAM\"\ntags = [\"oam\"]\n");
+    assert!(malformed.is_err_and(|why| why.contains("not a domain tag")));
+    let borrowed_tag = listed(
+        "[[admitted]]\nkind = \"borrowed\"\nitem = \"lag\"\nissues = [1049]\ntags = [\"T1\"]\n",
+    );
+    assert!(borrowed_tag.is_err_and(|why| why.contains("only a masked item")));
+}
