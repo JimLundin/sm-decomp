@@ -128,14 +128,14 @@ runner gives the test the [witness environment](#setting-up-on-linux).
 Run the full manifest locally with one build, on the replay data:
 
 ```sh
-uv run --locked --project tools check-mutants
+uv run --locked --project tools run faults
 ```
 
 CI runs the same full manifest. The checker builds one executable in a private directory.
 Run `uv run --locked --project tools check-mutants validate` to check manifest coverage and source
-anchors without building or running replay, and `check-mutants build` to build the selectable
+anchors without building or running replay, and `run faults build` to build the selectable
 binary without running replay; a failed build names each fault whose edit doesn't compile. The
-`faults-manifest` suite runs `validate` and the `faults` suite `selectable`.
+`faults-manifest` suite runs `check-mutants validate` and the `faults` suite `run faults`.
 Tree-sitter finds the Rust function containing each edit. Every alternative starts with the original
 function body and applies one manifest replacement. Cargo Gamma selects one
 alternative at process startup. The checker counts the fault as killed when the case reports a
@@ -208,8 +208,8 @@ symlink take turns.
 
 **The witness environment** is what the ROM suites and the replay tools read: the ROM, the
 record cache, the native fixtures, the lsnes lock and the receipts' paths. The runner (`run`,
-except `run vectors` and `run case --raw`) and `check-mutants` (bare or `selectable`) supply it
-themselves, every path taken from one install: `SM_REPLAY_DATA`, by default
+except `run vectors`, `run case --raw` and `run faults build`) supplies it
+itself, every path taken from one install: `SM_REPLAY_DATA`, by default
 `$TEMP/collab/replay-data/current`, which holds the ROM `fetch` linked beside the data, and the
 lock of the tools' checkout. It resolves `current` when it starts, so one run reads one
 install throughout, and it refuses an install that `replay-data check` finds stale or that links
