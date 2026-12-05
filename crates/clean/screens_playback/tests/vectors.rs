@@ -1,6 +1,5 @@
 #![cfg(test)]
 
-use core::cell::RefCell;
 use std::collections::HashMap;
 
 use serde::Deserialize;
@@ -290,24 +289,26 @@ fn scene_pad(vector: &Vector, invented: &HashMap<String, ContentRecord>) -> Scen
     }
 }
 
-struct VectorReadings {
+struct VectorReadings<'a> {
+    id: &'a str,
     x: Option<u16>,
     crossfade: Option<u16>,
-    unsupplied: RefCell<Vec<&'static str>>,
 }
 
-impl TurnReadings for VectorReadings {
+impl TurnReadings for VectorReadings<'_> {
     fn samus_x(&self) -> WholeX {
-        WholeX(self.x.unwrap_or_else(|| {
-            self.unsupplied.borrow_mut().push("x");
-            0
-        }))
+        WholeX(
+            self.x
+                .unwrap_or_else(|| panic!("{}: read x, which the vector doesn't supply", self.id)),
+        )
     }
 
     fn crossfade(&self) -> CrossfadeCount {
         CrossfadeCount(self.crossfade.unwrap_or_else(|| {
-            self.unsupplied.borrow_mut().push("crossfade");
-            0
+            panic!(
+                "{}: read crossfade, which the vector doesn't supply",
+                self.id
+            )
         }))
     }
 }
@@ -338,19 +339,14 @@ fn run(vector: &Vector, invented: &HashMap<String, ContentRecord>) -> Vec<String
         StartName::Approach => SceneStart::Discovery,
     });
     let readings = VectorReadings {
+        id,
         x: vector.input.x,
         crossfade: vector.input.crossfade,
-        unsupplied: RefCell::new(Vec::new()),
     };
     let actor_turn: Option<&dyn TurnReadings> = vector.input.actor_turn.then_some(&readings);
     let report = play_turn(&mut state, &scene_pad, start, actor_turn);
 
     let mut failures = Vec::new();
-    for read in readings.unsupplied.borrow().iter() {
-        failures.push(format!(
-            "{id}: read {read}, which the vector doesn't supply"
-        ));
-    }
     let after = phase(id, &vector.after);
     if state != after {
         failures.push(format!("{id}: after {state:?}, expected {after:?}"));
