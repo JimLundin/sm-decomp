@@ -36,9 +36,9 @@ impl Listed {
                 .map_err(|why| format!("{PATH}: {}: {why}", run.name()))?;
         }
         for (index, admitted) in listed.admitted.iter().enumerate() {
-            if admitted.item.is_empty() || admitted.issues.is_empty() {
-                return Err(format!("{PATH}: {}: an item names no issue", admitted.item));
-            }
+            admitted
+                .validate()
+                .map_err(|why| format!("{PATH}: {}: {why}", admitted.item))?;
             if listed
                 .admitted
                 .iter()
@@ -71,6 +71,7 @@ impl Listed {
 pub enum Admits {
     Borrowed,
     SeedHeld,
+    Masked,
 }
 
 #[derive(Deserialize)]
@@ -78,7 +79,40 @@ pub enum Admits {
 pub struct Admitted {
     pub(crate) kind: Admits,
     pub(crate) item: String,
+    #[serde(default)]
     pub(crate) issues: Vec<u32>,
+    #[serde(default)]
+    pub(crate) tags: Vec<String>,
+}
+
+impl Admitted {
+    fn validate(&self) -> Result<(), &'static str> {
+        if self.item.is_empty() {
+            return Err("an item has no text");
+        }
+        if !self.tags.iter().all(|tag| is_domain_tag(tag)) {
+            return Err("a tag is not a domain tag such as E1");
+        }
+        match self.kind {
+            Admits::Masked if self.issues.is_empty() && self.tags.is_empty() => {
+                Err("a masked item names no issue and no domain tag")
+            }
+            Admits::Borrowed | Admits::SeedHeld if !self.tags.is_empty() => {
+                Err("only a masked item may name a domain tag")
+            }
+            Admits::Borrowed | Admits::SeedHeld if self.issues.is_empty() => {
+                Err("an item names no issue")
+            }
+            Admits::Borrowed | Admits::SeedHeld | Admits::Masked => Ok(()),
+        }
+    }
+}
+
+fn is_domain_tag(tag: &str) -> bool {
+    let mut chars = tag.chars();
+    chars.next().is_some_and(|first| first.is_ascii_uppercase())
+        && !chars.as_str().is_empty()
+        && chars.all(|digit| digit.is_ascii_digit())
 }
 
 #[derive(Deserialize)]

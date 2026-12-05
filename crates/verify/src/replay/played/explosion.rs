@@ -12,6 +12,11 @@ use game::production::{
 use oracle_record::FrameRecord;
 use std::path::Path;
 
+pub(super) const MASKED: &[&str] = &[
+    "in-progress cinematic setup transfers",
+    "E3 flash scanline composition and retained HDMA channels 2 and 3",
+];
+
 pub(super) fn play(
     rows: &mut Rows<'_>,
     path: &Path,
@@ -51,10 +56,7 @@ pub(super) fn play(
             "post-service music queue reply",
             "T1 accepted and selected bytes during direct DMA",
         ],
-        masked: &[
-            "in-progress cinematic setup transfers",
-            "E3 flash scanline composition and retained HDMA channels 2 and 3",
-        ],
+        masked: MASKED,
     })
 }
 

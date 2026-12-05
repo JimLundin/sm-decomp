@@ -264,12 +264,13 @@ fn reviewed_runs_hold() {
             let unowned = [
                 listed.unowned(Admits::Borrowed, report.borrowed),
                 listed.unowned(Admits::SeedHeld, report.seed_held),
+                listed.unowned(Admits::Masked, report.masked),
             ]
             .concat();
             assert_eq!(
                 unowned,
                 Vec::<&str>::new(),
-                "{}: items {PATH} names no issue for: {unowned:?}",
+                "{}: items {PATH} names no owner for: {unowned:?}",
                 run.name()
             );
         }
@@ -314,4 +315,23 @@ fn m0_room_three_played_alone() {
             report.row, report.start, report.held, report.stop, report.seed_held, report.borrowed
         ));
     }
+}
+
+#[test]
+fn every_masked_field_names_its_owner() {
+    use super::declarations::{Admits, Listed};
+
+    let root = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
+    let listed = Listed::read(root).unwrap();
+    let masked = [
+        super::power_on::MASKED,
+        super::flight::MASKED,
+        super::zebes::MASKED,
+        super::explosion::MASKED,
+        super::intro::OPENING_MASKED,
+        super::intro::FLASHBACK_MASKED,
+        super::intro::MASKED,
+    ]
+    .concat();
+    assert_eq!(listed.unowned(Admits::Masked, &masked), Vec::<&str>::new());
 }

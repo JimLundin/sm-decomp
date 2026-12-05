@@ -3,7 +3,7 @@ from pathlib import PurePosixPath
 lazy from collections.abc import Sequence
 
 lazy from sm_tools.repository.files import Repository
-lazy from sm_tools.repository.progress import Owned
+lazy from sm_tools.repository.progress import Owned, Tagged
 
 COUNT_FIELDS = ("lines", "code", "comments", "blanks")
 
@@ -63,9 +63,10 @@ ISSUES = "https://github.com/JimLundin/sm-decomp/issues"
 
 ADMITTED_HEADING = (
     "### What the played runs take from the records\n\n"
-    "Each input a played run borrows from the records, and each fact its seed "
-    "holds, under the issue that owns removing it. A run plays alone once it "
-    "admits none of them.\n"
+    "Each input a played run borrows from the records, each fact its seed "
+    "holds, and each field its comparison masks, under the issue that owns "
+    "removing it. A masked field no issue owns yet is listed under its domain "
+    "tag. A run plays alone once it admits none of them.\n"
 )
 
 
@@ -76,11 +77,18 @@ def _listed(label: str, items: Sequence[str]) -> str:
     return f"- {label}:\n{lines}"
 
 
-def admitted_markdown(owners: Sequence[Owned]) -> str:
+def admitted_markdown(
+    owners: Sequence[Owned], tags: Sequence[Tagged] = ()
+) -> str:
     sections = (
         f"\n#### [#{owner.issue}]({ISSUES}/{owner.issue})\n\n"
         + _listed("Borrowed", owner.borrowed)
         + _listed("Held by the seed", owner.seed_held)
+        + _listed("Masked", owner.masked)
         for owner in owners
     )
-    return ADMITTED_HEADING + "".join(sections)
+    by_tag = (
+        f"\n#### Domain {group.tag}\n\n" + _listed("Masked", group.masked)
+        for group in tags
+    )
+    return ADMITTED_HEADING + "".join(sections) + "".join(by_tag)
