@@ -127,6 +127,21 @@ class MovieProgress(Struct, frozen=True):
     admitted: Sequence[Admitted] = ()
 
 
+class ReceiptResult(Struct, frozen=True, forbid_unknown_fields=True):
+    name: str
+    outcome: Literal["passed", "failed", "incomplete"]
+    receipts: Sequence[str] = ()
+
+
+class RunnerReceipt(Struct, frozen=True, forbid_unknown_fields=True):
+    revision: Annotated[str, Meta(pattern=r"^[0-9a-f]{40}\Z")]
+    selection: str
+    passed: bool
+    inputs: Mapping[str, str]
+    build: Sequence[ReceiptResult] = ()
+    job: Sequence[ReceiptResult] = ()
+
+
 class LockRow(TypedDict):
     id: str
     start: Annotated[str, Meta(pattern=r"^(?:power-on|[^:]+:[0-9]+)\Z")]
