@@ -31,7 +31,8 @@ class BuildError:
 
 
 class ArtifactSelectionError(ValueError):
-    pass
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
 
 
 def executable(
