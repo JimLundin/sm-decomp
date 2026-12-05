@@ -40,10 +40,14 @@ def compare(
 
 
 def missing_input(env: Mapping[str, str]) -> str | None:
-    for name in REQUIRED:
-        if not env.get(name):
-            return f"replay: {name} is required"
-    return None
+    return next(
+        (
+            f"replay: {name} is required"
+            for name in REQUIRED
+            if not env.get(name)
+        ),
+        None,
+    )
 
 
 def shard_receipt(logs: PurePath, shard: int) -> str:

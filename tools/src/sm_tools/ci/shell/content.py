@@ -1,7 +1,7 @@
 import argparse
 import os
 import sys
-from pathlib import Path
+lazy from pathlib import Path
 lazy from collections.abc import Mapping, Sequence
 
 from ordered import FrozenList
@@ -9,11 +9,11 @@ from ordered import FrozenList
 from sm_tools.ci.core.replay_data import no_rom
 from sm_tools.ci.shell.replay_data import check_cache
 from sm_tools.shell import process
+from sm_tools.shell.checkout import ROOT
 from sm_tools.shell.engine_runner import Job, JobResult
 lazy from sm_tools.core.engine_runner import BuildRequest
 lazy from sm_tools.shell.run_context import execute
 
-ROOT = Path(__file__).resolve().parents[5]
 NEXTEST = (
     "cargo",
     "nextest",
