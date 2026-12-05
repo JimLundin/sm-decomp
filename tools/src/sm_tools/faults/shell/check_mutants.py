@@ -578,17 +578,10 @@ def build_selectable(root: Path, inputs: FrozenInputs, loaded: Manifest) -> int:
 
 def parser() -> argparse.ArgumentParser:
     made = argparse.ArgumentParser(
-        description="Check replay fault detection and restoration.",
+        description="Check the replay fault manifest and report its rule coverage.",
         allow_abbrev=False,
     )
-    commands = made.add_subparsers(dest="command")
-    _ = commands.add_parser(
-        "selectable", help="run the complete manifest in one selectable build"
-    )
-    _ = commands.add_parser(
-        "build",
-        help="build the selectable replay binary without running replay",
-    )
+    commands = made.add_subparsers(dest="command", required=True)
     _ = commands.add_parser(
         "validate", help="validate the manifest without running replay"
     )
@@ -600,38 +593,63 @@ def parser() -> argparse.ArgumentParser:
     return made
 
 
-def run(arguments: Sequence[str], root: Path) -> int:
-    parsed = parser().parse_args(arguments, namespace=Arguments())
-    if parsed.command in {None, "selectable"} and (
-        status := check_cache(os.environ.get("SM_CACHE"), root)
-    ):
-        return status
-    raw = (root / MANIFEST).read_bytes()
+def faults_parser() -> argparse.ArgumentParser:
+    made = argparse.ArgumentParser(
+        prog="run faults",
+        description="Check replay fault detection and restoration in one selectable build.",
+        allow_abbrev=False,
+    )
+    modes = made.add_subparsers(dest="command")
+    _ = modes.add_parser(
+        "build",
+        help="build the selectable replay binary without running replay",
+    )
+    return made
+
+
+def validated(root: Path, raw: bytes) -> tuple[Manifest, Coverage]:
     loaded = fault_manifest(raw.decode())
     known = coverage_inputs(root)
     validate_coverage(known, loaded.faults)
     anchored = sources(root, loaded)
     validate_anchors(loaded.faults, anchored)
+    return loaded, known
+
+
+def run(arguments: Sequence[str], root: Path) -> int:
+    parsed = parser().parse_args(arguments, namespace=Arguments())
+    raw = (root / MANIFEST).read_bytes()
+    loaded, known = validated(root, raw)
     if parsed.command == "rule-coverage":
         logs = FrozenList(
             log.read_text(encoding="utf-8") for log in parsed.logs
         )
         print("\n".join(rule_coverage(known.rules, loaded.faults, logs)))
-        return 0
-    if parsed.command == "validate":
-        return 0
+    return 0
+
+
+def prepared(root: Path) -> tuple[FrozenInputs, Manifest]:
+    raw = (root / MANIFEST).read_bytes()
+    loaded, _ = validated(root, raw)
     inputs = capture(root)
     if inputs.files.get(root / MANIFEST) != raw:
         message = "fault manifest changed during validation"
         raise ValueError(message)
+    return inputs, loaded
+
+
+def replay_faults(root: Path) -> int:
+    if status := check_cache(os.environ.get("SM_CACHE"), root):
+        return status
+    return run_selectable(root, *prepared(root))
+
+
+def faults(arguments: Sequence[str], root: Path = ROOT) -> int:
+    parsed = faults_parser().parse_args(arguments, namespace=Arguments())
     if parsed.command == "build":
-        return build_selectable(root, inputs, loaded)
-    return run_selectable(root, inputs, loaded)
+        return build_selectable(root, *prepared(root))
+    return supplied(lambda: replay_faults(root))
 
 
 def main() -> int:
-    arguments = sys.argv[1:]
-    parsed = parser().parse_args(arguments, namespace=Arguments())
-    if parsed.command in {None, "selectable"}:
-        return supplied(lambda: run(arguments, ROOT))
-    return run(arguments, ROOT)
+    return run(sys.argv[1:], ROOT)

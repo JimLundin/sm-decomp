@@ -8,10 +8,12 @@ lazy from sm_tools.ci.shell import (
     witnesses,
 )
 lazy from sm_tools.cleanroom.shell import adjusted_vectors_run
+lazy from sm_tools.faults.shell import check_mutants
 lazy from sm_tools.lane.shell import played_selection
 
 USAGE = """usage: run baseline RECEIPT | case ID [ARG ...] | played [ROW ...]
-           | witnesses [TEST] | vectors [DOMAIN ...] | content"""
+           | witnesses [TEST] | faults [build] | vectors [DOMAIN ...]
+           | content"""
 
 
 def dispatch(arguments: Sequence[str]) -> int:
@@ -26,6 +28,8 @@ def dispatch(arguments: Sequence[str]) -> int:
             command = played_selection.run
         case ["witnesses", *args]:
             command = witnesses.run
+        case ["faults", *args]:
+            return check_mutants.faults(args)
         case ["vectors", *args]:
             return adjusted_vectors_run.run_vectors(args)
         case ["content", *args]:
