@@ -8,7 +8,6 @@ mod rules;
 mod run;
 mod salted;
 mod scan;
-mod text;
 
 #[cfg(test)]
 #[path = "../../../tests/cleanroom_binary/routes.rs"]
@@ -21,7 +20,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use lexicon::Lexicon;
-use scan::{Allow, Class, Finding};
+use scan::{Class, Finding};
 
 const USAGE: &str = "usage: cleanroom export [--commit COMMIT] [--review] DOMAIN BRIEF\n       \
                      cleanroom launch [--commit COMMIT] [--review] DOMAIN BRIEF\n       \
@@ -30,10 +29,9 @@ const USAGE: &str = "usage: cleanroom export [--commit COMMIT] [--review] DOMAIN
                      cleanroom import NAME\n       \
                      cleanroom test\n       \
                      cleanroom check [ROOT]\n       \
-                     cleanroom scan [--lexicon DIR] [--allow FILE] PATH...";
+                     cleanroom scan [--lexicon DIR] PATH...";
 
 const DEFAULT_LEXICON: &str = "tools/cleanroom/scan_lexicon";
-const DEFAULT_ALLOW: &str = "tools/cleanroom/scan_allow.txt";
 
 fn files(path: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
     if fs::metadata(path)
@@ -140,16 +138,15 @@ fn report(findings: &[Finding], out: &mut String) {
 }
 
 fn run_scan(args: &[String]) -> Result<(String, bool), String> {
-    let (opts, paths) = options(args, &["--lexicon", "--allow"])?;
+    let (opts, paths) = options(args, &["--lexicon"])?;
     if paths.is_empty() {
         return Err(USAGE.to_owned());
     }
     let lex = Lexicon::load(Path::new(option(&opts, "--lexicon", DEFAULT_LEXICON)))?;
-    let allow = Allow::parse(&read(option(&opts, "--allow", DEFAULT_ALLOW))?);
     let mut findings = Vec::new();
     for path in paths {
         if path == "-" {
-            scan::file(&lex, &allow, "-", &read("-")?, &mut findings);
+            scan::file(&lex, "-", &read("-")?, &mut findings);
             continue;
         }
         let mut list = Vec::new();
@@ -158,13 +155,7 @@ fn run_scan(args: &[String]) -> Result<(String, bool), String> {
             let Some(src) = source_text(&file, file == Path::new(path), fs::read(&file))? else {
                 continue;
             };
-            scan::file(
-                &lex,
-                &allow,
-                &file.display().to_string(),
-                &src,
-                &mut findings,
-            );
+            scan::file(&lex, &file.display().to_string(), &src, &mut findings);
         }
     }
     let mut out = String::new();
@@ -172,19 +163,14 @@ fn run_scan(args: &[String]) -> Result<(String, bool), String> {
     Ok((out, !findings.is_empty()))
 }
 
-fn vocabulary(root: &Path) -> Result<(Lexicon, Allow), String> {
-    let lex = Lexicon::load(&root.join(DEFAULT_LEXICON))?;
-    let allow_path = root.join(DEFAULT_ALLOW);
-    let allow = Allow::parse(
-        &fs::read_to_string(&allow_path).map_err(|e| format!("{}: {e}", allow_path.display()))?,
-    );
-    Ok((lex, allow))
+fn vocabulary(root: &Path) -> Result<Lexicon, String> {
+    Lexicon::load(&root.join(DEFAULT_LEXICON))
 }
 
 fn scan_text(repo: &Path, name: &str, text: &str) -> Result<String, String> {
-    let (lex, allow) = vocabulary(repo)?;
+    let lex = vocabulary(repo)?;
     let mut findings = Vec::new();
-    scan::file(&lex, &allow, name, text, &mut findings);
+    scan::file(&lex, name, text, &mut findings);
     let mut out = String::new();
     for f in &findings {
         let _ = writeln!(out, "{}:{}: {}: {}", f.path, f.line, f.class, f.detail);

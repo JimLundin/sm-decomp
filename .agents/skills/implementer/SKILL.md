@@ -40,8 +40,7 @@ report.
    Keep tables as data and the logic small. Name each quirk the spec states in one place, with a doc
    saying what it reproduces. Every number in the logic comes from `Rules` or a named constant
    holding a number the spec gives ([DESIGN](../../../docs/cleanroom/DESIGN.md) lists what the
-   checks refuse). Write `core::num`'s integer types under their module: `use core::num;`, then
-   `num::` and the type's name at each use. The import's name scan reads the bare name as words.
+   checks refuse).
    Done when the model compiles and every spec entry has code that carries it out.
 4. **Vectors.** Write a test that runs every vector in the vector file through the model, and
    fails on any key it doesn't know. It reads the file with `vector_file::read("<domain>")`.
@@ -51,7 +50,7 @@ report.
    one test target, `tests/spec.rs`, that calls `vector_file::spec::check` with the spec and the
    names the vectors cite, as DESIGN's "Behaviours are named and switchable" shows. Done when it
    passes.
-6. **Check** with `cleanroom test`: the code rules, the name scan on what you changed, fmt,
+6. **Check** with `cleanroom test`: the code rules, the scan on what you changed, fmt,
    clippy and the tests. Done when it prints `TEST OK`. A name hit is a word the original's code
    uses; reword it in the player's terms.
 7. **Read your code as a newcomer would.** Each name says what it is and each function does one

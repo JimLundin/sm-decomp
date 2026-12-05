@@ -153,7 +153,7 @@ Each step names its owner, what it waits for, and its done-condition.
    - the doc links pass.
 2. **Brief** (root), after 1. Done when the brief:
    - names only spec entries and shape findings;
-   - passes the name scan, which `cargo cleanroom export` and `cargo cleanroom run` run before
+   - passes the scan, which `cargo cleanroom export` and `cargo cleanroom run` run before
      they take a brief.
 3. **Spec gate** (adversary), after 1 and 2, on a domain's first spec and on a spec delta that
    adds a mechanism (a new table, interpreter or kind of state) or crosses into another domain
@@ -175,7 +175,7 @@ Each step names its owner, what it waits for, and its done-condition.
 5. **Export and launch** (root): `cargo cleanroom launch --commit COMMIT DOMAIN BRIEF` with the
    spec's commit on the round's branch. It runs the export, the pre-round check
    (`cargo cleanroom run --probe DOMAIN`) and the session (`cargo cleanroom run DOMAIN`), stopping
-   at the first that fails, then reports the session's result and its name scan calls. The probe
+   at the first that fails, then reports the session's result and its scan calls. The probe
    runs the box on the export with a command that writes there and tries to read the checkout,
    the lane folder and the home, then prints the mounted CLI's version. It refuses a CLI other
    than the one the last passing probe recorded beside the lane folders, and `run` refuses to
@@ -184,9 +184,9 @@ Each step names its owner, what it waits for, and its done-condition.
    `<area>-<name>`, its area from `domains.toml`, and its first export creates its
    crate at `crates/clean/<area>_<name>`.
 6. **Implement** (implementer, confined). Done when every vector passes or is listed as a gap,
-   and `cleanroom test` passes: the code rules, the name scan on the changed files, fmt, clippy
+   and `cleanroom test` passes: the code rules, the scan on the changed files, fmt, clippy
    and the tests. The lexicon stays outside the box: `cleanroom test` sends the changed files to
-   the relay, which runs the name scan on the host and answers each file's hit count and line
+   the relay, which runs the scan on the host and answers each file's hit count and line
    numbers, never the words. Each file's start is the export's first commit as the lane folder's
    baseline holds it, never what the box sends, and a scan costs the bytes of the lines that start
    doesn't hold. The relay answers 100 scans a session, within caps on those bytes and on files,
@@ -202,7 +202,7 @@ Each step names its owner, what it waits for, and its done-condition.
    commit, and a commit that touches anything but the manifest and the Rust files under `src/` and
    `tests/` of the shared types and the model (an attributes file, a build script, cargo
    configuration or a hidden file among them). It then reruns the code rules on the export's head,
-   each file read as git stores it, the name scan on each file the commits add or change (a hit that
+   each file read as git stores it, the scan on each file the commits add or change (a hit that
    file didn't hold at the export's start is refused; the trunk's own hits don't block). The
    root reviews the mirror markers at the start of function bodies under
    [K10](../architecture/PRINCIPLES.md#coding-principles) and updates the spec's source references
@@ -220,8 +220,7 @@ Each step names its owner, what it waits for, and its done-condition.
    writable. Done on `IMPORT OK`. A refusal goes back to the same implementer's
    export as a short follow-up session (`cargo cleanroom run DOMAIN BRIEF`): the brief quotes
    each finding (file, line, the rule it breaks) in the coding standards' words, and the import
-   runs again. A scan hit that is a word a player uses may instead become a reviewed entry in
-   `tools/cleanroom/scan_allow.txt`, with its reason, before the import runs again.
+   runs again.
    A clippy failure names the crates and leaves the patches applied:
    - a **mechanical** fix (a parameter by value instead of by reference, a derive, `assert_eq!`
      for `assert!(a == b)`, an import path; no item's logic changed) is the root's own commit,

@@ -226,7 +226,7 @@ behaviour exact. Use enums with data and newtypes, never raw numbers for a mode 
   for a shape two models need; name it in your report, and the root lists it in MECHANISMS.
 - End every commit message with the trailer `Role: implementer`, and use the spec's words and entry
   ids in it.
-- Check with `cleanroom test`: the code rules, the name scan on what you changed, fmt, clippy and
+- Check with `cleanroom test`: the code rules, the scan on what you changed, fmt, clippy and
   the tests.
 - Read only this repository; nothing else is in your workspace.
 - **Use nothing you remember about how the original game is programmed:** its code, its memory

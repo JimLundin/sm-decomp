@@ -44,7 +44,7 @@ symlinks before invoking Cargo on an export.
 Use one tree-sitter Rust parser for item paths, attributes, tokens, comments, module declarations
 and source ranges. The fault anchor finder, comment marker check, literal lexer and clean-room
 rule lexer all need these facts. Preserve the spelling and position needed for diagnostics. The
-name scan also reads ordinary text, including names in comments. Markdown-it supplies headings,
+clean-room scan also reads ordinary text, including comments. Markdown-it supplies headings,
 inline code, links, tables and fenced blocks for prereview, spec entries and the report renderer.
 Use the standards' link resolver for link targets. One shell reader per data format exposes the
 fields a tool consumes. Reading a case, a lock or the list of models takes no engine build.
@@ -97,7 +97,6 @@ planted fault is also the fault its replacement must fail on.
 | `game_boundary.toml` | Keep the module counts, including zero-decision modules, with the exact match and the base shrink. Drop the leak strings. |
 | `literals.toml` | Keep the path, item, spelling and count table and its base comparison. |
 | Root and `tools/` exception files | Use one root `exceptions.toml` in the standards' format, with paths from the repo root. Keep the `comment` rows for marker files and fixtures. Rows for deleted rules go with them. |
-| `scan_allow.txt` | Delete with the name class. |
 | `allowed_deps.txt` | Keep as the trusted list of clean crates' registry dependencies, read by the check and the import. |
 | `deny.toml` | Keep its build-script and wrapper bans as the only guard for those, once the `deny` suite keys on `**/build.rs`. |
 | The lexicon | Shrink to addresses, routes and salt. |
@@ -187,7 +186,7 @@ that executes it, and native access to lsnes. The Python commands select and cal
 | `cargo checks crate-rules`, `copies`, `literals`, `game-boundary`, `mechanisms` | Five `check` rules as described above. The lane supplies a base where the rule compares history. Keep a ledger writer only for the reviewed count data it maintains. |
 | `cargo checks clones`, `doc-links` | Standards' clone and Markdown checks. The reviewer can list clones. The observer can check an explicit draft file and CI checks tracked Markdown by default. The base checkout dispatches seven named `cargo checks` commands in total. |
 | `cargo cleanroom export`, `launch`, `run`, `import`, `test` | Python cleanroom commands with the same roles. The root supplies `--commit` for an amended spec, `--review` for a blind export, and `run --probe` before a confined session. `test` stays available inside the export. |
-| `cargo cleanroom check`, `scan` | `check cleanroom` applies trusted policy to the supplied root. `cleanroom scan PATH...` calls the name rule on files or stdin. Pass fixture lexicons and allows through the test interface. |
+| `cargo cleanroom check`, `scan` | `check cleanroom` applies trusted policy to the supplied root. `cleanroom scan PATH...` calls the address and route rules on files or stdin. Pass fixture lexicons through the test interface. |
 | `cargo cleanroom lexicon`, `names` | Keep a Python `cleanroom lexicon` for the maintainer rebuilding the salted data. The mirror is deleted, per its verdict above. Make `names` private to the host relay. The confined user receives the existing scan result. |
 
 Update CI, the suite commands, their input paths and role instructions with each move. Keep the

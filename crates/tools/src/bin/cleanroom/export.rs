@@ -397,7 +397,7 @@ listings); if you recognise something from such a source, report it.
 - The spec is the catalogue: write no catalogue module. Write the test target
   `tests/spec.rs`, which holds the spec to its vectors with `vector_file::spec::check`, as
   DESIGN.md's \"Behaviours are named and switchable\" shows.
-- Check with `cleanroom test`. It runs the code rules of DESIGN.md, the name scan on the files
+- Check with `cleanroom test`. It runs the code rules of DESIGN.md, the clean-room scan on the files
   you changed, `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings` and
   `cargo test --workspace`, and passes only when all of them do. A name hit is a word the
   original's code uses: reword it in the player's terms.

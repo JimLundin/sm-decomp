@@ -56,14 +56,11 @@ fn the_host_relay_keeps_the_name_scan_protocol() {
     fs::write(lane.join("export-root"), "fixture\n").unwrap();
     fs::write(lexicon.join("salt"), "fixture\n").unwrap();
     fs::write(
-        lexicon.join("names"),
-        format!("{:016x}\n", salted::hash("fixture", "u:sprocket")),
+        lexicon.join("routes"),
+        format!("8 {:016x}\n", salted::hash("fixture", "sprocket")),
     )
     .unwrap();
-    for name in ["addresses", "codes", "fields", "routes"] {
-        fs::write(lexicon.join(name), "").unwrap();
-    }
-    fs::write(root.join("tools/cleanroom/scan_allow.txt"), "").unwrap();
+    fs::write(lexicon.join("addresses"), "").unwrap();
     let invoke = |command: &str, head: &str| {
         let mut child = Command::new(env!("CARGO_BIN_EXE_cleanroom"))
             .arg(command)
