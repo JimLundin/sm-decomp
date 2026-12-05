@@ -1,7 +1,7 @@
 import hashlib
 import os
 import sys
-lazy from collections.abc import Callable, Mapping
+lazy from collections.abc import Callable, Mapping, Sequence
 lazy from pathlib import Path
 
 import pytest
@@ -79,17 +79,27 @@ if args[0] == "merge":
     sys.exit(0)
 sys.exit(87)
 """
-TRANSITION = FrozenList(("transition",))
-CHECK = FrozenList(("replay", "check", "scenarios/replay/index.toml"))
+TRANSITION_CALL = "transition"
+TRANSITION = FrozenList((TRANSITION_CALL,))
+INDEX = "scenarios/replay/index.toml"
+CHECK = FrozenList(("replay", "check", INDEX))
 MERGE = FrozenList((
     "replay",
     "merge",
-    "scenarios/replay/index.toml",
+    INDEX,
     "--all",
     "--baseline",
     "scenarios/replay/baseline.toml",
 ))
 CASE = "blocks/missing-requests"
+
+
+def after(words: Sequence[str], flag: str) -> str:
+    match words[words.index(flag) + 1 :]:
+        case (value, *_):
+            return value
+        case _:
+            raise ValueError(flag)
 
 
 def inputs(root: Path) -> FrozenList[str]:
@@ -139,7 +149,7 @@ def fakes(
 
     def transition(_root: Path) -> int:
         with log.open("a") as written:
-            _ = written.write(f"{TRANSITION[0]}\n")
+            _ = written.write(f"{TRANSITION_CALL}\n")
         return transition_status
 
     monkeypatch.setattr(check_replay_transition, "check", transition)
@@ -215,10 +225,11 @@ def test_merges_every_shard_after_one_transition_check(
     assert run_baseline(str(receipt)) == 0
     assert receipt.read_text() == "0/3\n1/3\n2/3\n"
     made = calls(log)
-    assert made[0] == TRANSITION
+    first, *_ = made
+    assert first == TRANSITION
     assert made.count(TRANSITION) == 1
     checks = [call for call in made if call[:3] == CHECK[:3]]
-    shards = sorted(call[call.index("--shard") + 1] for call in checks)
+    shards = sorted(after(call, "--shard") for call in checks)
     assert shards == ["0/3", "1/3", "2/3"]
     arguments = inputs(tmp_path)
     for call in checks:
@@ -227,9 +238,8 @@ def test_merges_every_shard_after_one_transition_check(
             "--all",
             *arguments,
         )
-    merges = [call for call in made if call[:3] == MERGE[:3]]
-    assert len(merges) == 1
-    assert merges[0][: merges[0].index("--receipt")] == MERGE
+    (merge,) = [call for call in made if call[:3] == MERGE[:3]]
+    assert merge[: merge.index("--receipt")] == MERGE
 
 
 @pytest.mark.parametrize(
@@ -330,7 +340,7 @@ def test_a_failed_listing_starts_nothing(
     monkeypatch.setenv("LIST_STATUS", "29")
     receipt = tmp_path / "receipt"
     assert run_baseline(str(receipt)) == 29
-    assert calls(log) == (TRANSITION, ("replay", "list", CHECK[2]))
+    assert calls(log) == (TRANSITION, ("replay", "list", INDEX))
     assert not receipt.exists()
 
 
@@ -368,8 +378,9 @@ def test_raw_case_uses_explicit_sources_without_the_reviewed_baseline(
     ))
     assert run_case(CASE, options, raw=True) == 0
     (command,) = calls(log)
-    assert command[:-2] == ("replay", "run", CHECK[2], "--case", CASE, *options)
-    assert command[-2] == "--write"
+    *head, flag, _ = command
+    assert tuple(head) == ("replay", "run", INDEX, "--case", CASE, *options)
+    assert flag == "--write"
 
 
 def test_case_builds_and_uses_the_selected_artifact(
@@ -381,7 +392,7 @@ def test_case_builds_and_uses_the_selected_artifact(
     assert preflight == TRANSITION
     assert metadata[:2] == ("cargo", "metadata")
     assert build[:2] == ("cargo", "build")
-    assert build[build.index("--profile") + 1] == "verify"
-    assert build[build.index("--bin") + 1] == "replay"
+    assert after(build, "--profile") == "verify"
+    assert after(build, "--bin") == "replay"
     assert check[:5] == (*CHECK, "--case", CASE)
     assert saved_receipt(tmp_path / "run.toml").passed

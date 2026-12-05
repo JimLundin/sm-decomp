@@ -34,12 +34,16 @@ from sm_tools.core.engine_runner import (
     quote,
 )
 from sm_tools.shell import process
+from sm_tools.shell.checkout import ROOT
 from sm_tools.shell.engine_runner import Job, JobResult, workspace_packages
 from sm_tools.shell.repository_data import read
 from sm_tools.shell.run_context import execute
 
-ROOT = Path(__file__).resolve().parents[5]
 MANIFEST = "required-witnesses.toml"
+SEVERITY: FrozenList[Outcome] = FrozenList(("incomplete", "failed"))
+WitnessName = Annotated[str, msgspec.Meta(pattern=rf"\A{NAME.pattern}\Z")]
+WitnessGroup = Annotated[list[WitnessName], msgspec.Meta(min_length=1)]
+WitnessGroups = Annotated[dict[str, WitnessGroup], msgspec.Meta(min_length=1)]
 
 
 class Arguments(argparse.Namespace):
@@ -47,24 +51,7 @@ class Arguments(argparse.Namespace):
 
 
 def witness_names(path: Path) -> FrozenList[str]:
-    schema = cast(
-        "type[dict[str, list[str]]]",
-        Annotated[
-            dict[
-                str,
-                Annotated[
-                    list[
-                        Annotated[
-                            str, msgspec.Meta(pattern=rf"\A{NAME.pattern}\Z")
-                        ]
-                    ],
-                    msgspec.Meta(min_length=1),
-                ],
-            ],
-            msgspec.Meta(min_length=1),
-        ],
-    )
-    groups = read(path, schema)
+    groups = read(path, cast("type[dict[str, list[str]]]", WitnessGroups))
     try:
         return required(
             FrozenList(name for group in groups.values() for name in group)
@@ -187,7 +174,11 @@ class Witnesses:
         def selected(
             paths: Mapping[BuildRequest, Path], scratch: Path
         ) -> JobResult:
-            return self.execute(paths[request], verify, scratch, names)
+            match paths.get(request):
+                case Path() as built:
+                    return self.execute(built, verify, scratch, names)
+                case _:
+                    raise KeyError(request)
 
         return Job("witnesses", FrozenList((request,)), selected)
 
@@ -206,11 +197,20 @@ def detail(names: FrozenList[str], results: FrozenList[Outcome]) -> str:
 
 
 def aggregate(results: FrozenList[Outcome]) -> Outcome:
-    if "incomplete" in results:
-        return "incomplete"
-    if "failed" in results:
-        return "failed"
+    for outcome in SEVERITY:
+        if outcome in results:
+            return outcome
     return "passed"
+
+
+def verify_package(environment: Mapping[str, str]) -> str:
+    directory = ROOT / "crates/verify"
+    packages = workspace_packages(ROOT, environment.get("CARGO") or "cargo")
+    match packages.get(directory):
+        case str() as package:
+            return package
+        case _:
+            raise KeyError(directory)
 
 
 def job(
@@ -227,7 +227,8 @@ def job(
 def exit_status(receipt: Receipt, *, missing_test: bool) -> int:
     if any(build.outcome == "failed" for build in receipt.builds):
         return 2
-    if receipt.jobs[0].outcome == "incomplete":
+    first, *_ = receipt.jobs
+    if first.outcome == "incomplete":
         return 3
     if missing_test:
         return 4
@@ -250,13 +251,13 @@ def run(args: Sequence[str]) -> int:
 
     environment = os.environ
     try:
-        packages = workspace_packages(ROOT, environment.get("CARGO") or "cargo")
+        verify = verify_package(environment)
         selected = Witnesses(
             target, partial(print, flush=True), environment, mark_missing
         )
         receipt = execute(
             f"witnesses {target}" if target else "witnesses",
-            (selected.job(ROOT, packages[ROOT / "crates/verify"]),),
+            (selected.job(ROOT, verify),),
             root=ROOT,
             environment=environment,
         )

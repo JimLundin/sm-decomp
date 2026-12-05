@@ -21,6 +21,7 @@ from sm_tools.ci.shell import check_replay_transition, witnesses
 from sm_tools.ci.shell.replay_data import check_cache
 from sm_tools.core.engine_runner import BuildContext, BuildRequest, CargoTarget
 from sm_tools.shell import process, run_context
+from sm_tools.shell.checkout import ROOT
 from sm_tools.shell.engine_runner import (
     Job,
     JobResult,
@@ -32,7 +33,7 @@ VERIFY = Path("crates/verify")
 
 
 def transition() -> int:
-    return check_replay_transition.check(check_replay_transition.ROOT)
+    return check_replay_transition.check(ROOT)
 
 
 def replay_build(
@@ -57,19 +58,56 @@ def extract_write(extra: Sequence[str]) -> tuple[Path | None, FrozenList[str]]:
     if "--write" not in extra:
         return None, FrozenList(extra)
     index = extra.index("--write")
-    if index + 1 == len(extra) or "--write" in extra[index + 2 :]:
-        message = "--write requires one output path"
-        raise ValueError(message)
-    return Path(extra[index + 1]), FrozenList((
-        *extra[:index],
-        *extra[index + 2 :],
-    ))
+    match extra[index + 1 :]:
+        case (path, *rest) if "--write" not in rest:
+            return Path(path), FrozenList((*extra[:index], *rest))
+        case _:
+            message = "--write requires one output path"
+            raise ValueError(message)
 
 
 def verify_package(checkout: Path, environment: Mapping[str, str]) -> str:
-    return workspace_packages(checkout, environment.get("CARGO") or "cargo")[
-        checkout / VERIFY
-    ]
+    directory = checkout / VERIFY
+    packages = workspace_packages(checkout, environment.get("CARGO") or "cargo")
+    match packages.get(directory):
+        case str() as package:
+            return package
+        case _:
+            raise KeyError(directory)
+
+
+def built_binary(
+    artifacts: Mapping[BuildRequest, Path], builds: Sequence[BuildRequest]
+) -> str:
+    match FrozenList(artifacts.get(request) for request in builds):
+        case (Path() as path, *_):
+            return str(path)
+        case _:
+            raise KeyError(builds)
+
+
+def preflight(extra: Sequence[str], *, raw: bool) -> int:
+    if not raw:
+        return transition()
+    if "--baseline" in extra:
+        message = "a raw case cannot compare with a baseline"
+        raise ValueError(message)
+    return 0
+
+
+def reproduction(name: str, extra: Sequence[str], *, raw: bool) -> str:
+    return shlex.join((
+        "uv",
+        "run",
+        "--locked",
+        "--project",
+        "tools",
+        "run",
+        "case",
+        name,
+        *(("--raw",) if raw else ()),
+        *extra,
+    ))
 
 
 def output(result: process.Finished) -> int:
@@ -79,27 +117,12 @@ def output(result: process.Finished) -> int:
 
 
 def run_case(name: str, extra: FrozenList[str], *, raw: bool = False) -> int:
-    if not raw and (status := transition()):
+    if status := preflight(extra, raw=raw):
         return status
-    if raw and "--baseline" in extra:
-        message = "a raw case cannot compare with a baseline"
-        raise ValueError(message)
     checkout = Path.cwd()
     environment = dict(os.environ)
     revision = process.git_out("rev-parse", "HEAD", cwd=checkout).strip()
-    mode = ("--raw",) if raw else ()
-    command = shlex.join((
-        "uv",
-        "run",
-        "--locked",
-        "--project",
-        "tools",
-        "run",
-        "case",
-        name,
-        *mode,
-        *extra,
-    ))
+    command = reproduction(name, extra, raw=raw)
     print(f"Reproduce on {revision} with {command}", flush=True)
     observed, options = extract_write(extra)
     override = environment.get("SM_REPLAY_BIN")
@@ -114,7 +137,7 @@ def run_case(name: str, extra: FrozenList[str], *, raw: bool = False) -> int:
         artifacts: Mapping[BuildRequest, Path], scratch: Path
     ) -> JobResult:
         nonlocal status
-        binary = override or str(artifacts[builds[0]])
+        binary = override or built_binary(artifacts, builds)
         detail = scratch / "case.toml"
         command = compare(
             environment,
@@ -214,7 +237,9 @@ def run_baseline(receipt: str) -> int:
         artifacts: Mapping[BuildRequest, Path], scratch: Path
     ) -> JobResult:
         nonlocal status
-        binary = environment.get("SM_REPLAY_BIN") or str(artifacts[builds[0]])
+        binary = environment.get("SM_REPLAY_BIN") or built_binary(
+            artifacts, builds
+        )
         listed = process.run((binary, "list", INDEX), environment=environment)
         if listed.status:
             status = output(listed)

@@ -72,7 +72,9 @@ def test_the_crates_are_the_app_s_normal_and_build_workspace_closure() -> None:
 
 def test_each_crate_sums_its_own_src_files_only() -> None:
     directories = ("crates/app", "crates/clean/types", "crates/game")
-    packages = tuple(Package(path.split("/")[-1], path) for path in directories)
+    packages = tuple(
+        Package(path.rsplit("/", 1).pop(), path) for path in directories
+    )
     measurements: dict[str, tuple[str, Counts]] = {
         path: (
             "Rust",
@@ -125,7 +127,8 @@ def test_the_change_is_read_back_from_the_report() -> None:
 
 def test_without_a_revision_it_names_the_total_alone() -> None:
     text = report(FrozenOrderedDict({"crates/game": 61_000}), None)
-    assert text.splitlines()[-1] == "engine total 61000"
+    *_, last = text.splitlines()
+    assert last == "engine total 61000"
 
 
 def workspace(root: Path) -> None:

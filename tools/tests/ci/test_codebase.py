@@ -1,4 +1,4 @@
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 
 import msgspec
 from ordered import FrozenList
@@ -14,7 +14,7 @@ FIELDS = ("language", "lines", "code", "comments", "blanks")
 
 class Report(msgspec.Struct, frozen=True, rename="camel"):
     revision: str
-    file_fields: tuple[str, ...]
+    file_fields: Sequence[str]
     tree: Mapping[str, Directory | File]
 
 
@@ -48,7 +48,7 @@ def test_tree_encodes_directory_boundaries_and_file_metrics() -> None:
     }
     encoded = tree(measurements)
     report = decoded(encoded)
-    assert (report.revision, report.file_fields) == ("abc", FIELDS)
+    assert (report.revision, tuple(report.file_fields)) == ("abc", FIELDS)
     assert report.tree == {
         "a": {
             "nested": {"model.rs": ("Rust", 4, 2, 1, 1)},
@@ -68,5 +68,5 @@ def test_embedding_does_not_let_a_name_end_the_script_element() -> None:
     })
     assert "<" not in encoded
     report = decoded(encoded)
-    assert (report.revision, report.file_fields) == ("abc", FIELDS)
+    assert (report.revision, tuple(report.file_fields)) == ("abc", FIELDS)
     assert report.tree == {"name<": ("</script>", 0, 0, 0, 0)}

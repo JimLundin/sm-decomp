@@ -5,7 +5,7 @@ from typing import Literal
 lazy from collections.abc import Sequence
 lazy from pathlib import PurePath
 
-from ordered import FrozenList, FrozenOrderedDict
+from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,10 +42,14 @@ def executable(
         for row in report
         if isinstance(row, Artifact) and target == row.target
     )
-    if len(matches) != 1:
-        message = f"cargo reported {len(matches)} executables for {target.name}"
-        raise ArtifactSelectionError(message)
-    return matches[0]
+    match matches:
+        case (found,):
+            return found
+        case _:
+            message = (
+                f"cargo reported {len(matches)} executables for {target.name}"
+            )
+            raise ArtifactSelectionError(message)
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,7 +76,7 @@ class BuildGroup:
 
     def command(self) -> FrozenList[str]:
         context = self.context
-        test = self.targets[0].test
+        test = next(target.test for target in self.targets)
         packages = dict.fromkeys(target.package_id for target in self.targets)
         selectors = dict.fromkeys(selector(target) for target in self.targets)
         return FrozenList((
@@ -104,7 +108,7 @@ class BuildGroup:
             context.default_features,
             list(context.rustflags) if context.rustflags is not None else None,
             context.cargo,
-            list(inherited_flags) if context.rustflags is None else None,
+            None if context.rustflags is not None else list(inherited_flags),
             [
                 (target.package_id, target.kind, target.name, target.test)
                 for target in self.targets
@@ -125,13 +129,21 @@ def selector(target: CargoTarget) -> FrozenList[str]:
 
 
 def build_groups(requests: Sequence[BuildRequest]) -> FrozenList[BuildGroup]:
-    groups: dict[tuple[BuildContext, bool], dict[CargoTarget, None]] = {}
-    for request in requests:
-        members = groups.setdefault((request.context, request.target.test), {})
-        members[request.target] = None
+    keys = FrozenOrderedSet(
+        (request.context, request.target.test) for request in requests
+    )
     return FrozenList(
-        BuildGroup(context, FrozenList(targets))
-        for (context, _), targets in groups.items()
+        BuildGroup(
+            context,
+            FrozenList(
+                FrozenOrderedSet(
+                    request.target
+                    for request in requests
+                    if (request.context, request.target.test) == (context, test)
+                )
+            ),
+        )
+        for context, test in keys
     )
 
 
