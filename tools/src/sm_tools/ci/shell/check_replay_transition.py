@@ -3,7 +3,7 @@ import hashlib
 import sys
 import tomllib
 from pathlib import Path
-from typing import Annotated, Literal, NotRequired, TypedDict
+from typing import Annotated, Literal
 lazy from collections.abc import Mapping, Sequence
 
 import msgspec
@@ -22,10 +22,10 @@ from sm_tools.ci.core.check_replay_transition import (
     Transition,
     validate,
 )
+from sm_tools.shell.checkout import ROOT
 from sm_tools.shell.repository_data import baseline
 lazy from sm_tools.repository.data import BaselineCase
 
-ROOT = Path(__file__).resolve().parents[5]
 SHA256 = r"\A[0-9a-f]{64}\Z"
 
 
@@ -33,51 +33,51 @@ class Arguments(argparse.Namespace):
     root: Path = ROOT
 
 
-class SnapshotRow(TypedDict):
+class SnapshotRow(msgspec.Struct, frozen=True):
     path: str
     text: str
     sha256: Annotated[str, msgspec.Meta(pattern=SHA256)]
     noncomment_lines: int
 
 
-class HistoricalRow(TypedDict):
+class HistoricalRow(msgspec.Struct, frozen=True):
     source_path: str
     identity: str
     source_sha256: Annotated[str, msgspec.Meta(pattern=SHA256)]
     before_values: Sequence[int]
 
 
-class RequirementRow(HistoricalRow):
+class RequirementRow(HistoricalRow, frozen=True):
     meaning: str
 
 
-class PriorDocument(TypedDict):
+class PriorDocument(msgspec.Struct, frozen=True):
     source: str
     snapshot: Sequence[SnapshotRow]
-    requirement: NotRequired[Sequence[RequirementRow]]
+    requirement: Sequence[RequirementRow] = ()
 
 
-class ClaimRow(HistoricalRow):
+class ClaimRow(HistoricalRow, frozen=True):
     disposition: str
     reason: str
     witness_case_ids: Sequence[str]
     lost_observations: Sequence[str]
-    test_ids: NotRequired[Sequence[str]]
+    test_ids: Sequence[str] = ()
 
 
-class CheckRow(TypedDict):
+class CheckRow(msgspec.Struct, frozen=True):
     id: str
     status: str
     receipt_sha256: Annotated[str, msgspec.Meta(pattern=SHA256)]
 
 
-class TransitionDocument(TypedDict):
+class TransitionDocument(msgspec.Struct, frozen=True):
     format: Literal[1]
     source: str
     status: Literal["reviewed"]
     review_sha256: Annotated[str, msgspec.Meta(pattern=SHA256)]
     claim: Sequence[ClaimRow]
-    development_check: NotRequired[Sequence[CheckRow]]
+    development_check: Sequence[CheckRow] = ()
 
 
 def decoded[T](path: str, source: str, schema: type[T]) -> T:
@@ -110,16 +110,17 @@ def snapshot_entries(
 def toml_entries(path: str, source: str) -> FrozenList[Entry]:
     values = decoded(path, source, dict[str, object])
     try:
-        if "row" in values:
+        listed = values.get("row")
+        if listed is not None:
             rows = msgspec.convert(
-                values["row"], type=list[dict[str, object]], strict=True
+                listed, type=list[dict[str, object]], strict=True
             )
             return FrozenList(
                 entry
                 for row in rows
                 for entry in snapshot_entries(
                     {key: value for key, value in row.items() if key != "row"},
-                    f"{msgspec.convert(row['row'], type=str, strict=True)}/",
+                    f"{msgspec.convert(row.get('row'), type=str, strict=True)}/",
                 )
             )
         tables = msgspec.convert(
@@ -135,34 +136,43 @@ def toml_entries(path: str, source: str) -> FrozenList[Entry]:
         raise ValueError(message) from error
 
 
-def line_identity(path: str, parts: FrozenList[str]) -> str:
+def coverage_identity(parts: Sequence[str]) -> str | None:
+    match parts:
+        case (_, "entry", *rest):
+            suffix = tuple(rest[:1])
+        case (_, "field", *_):
+            suffix = (" ".join(parts[4:]),)
+        case (_, _, *_):
+            suffix = ()
+        case _:
+            return None
+    return "/".join((*parts[:2], *suffix))
+
+
+def line_identity(path: str, parts: Sequence[str]) -> str | None:
     if path.endswith("coverage.txt"):
-        match parts[1]:
-            case "entry":
-                suffix = parts[2:3]
-            case "field":
-                suffix = FrozenList((" ".join(parts[4:]),))
-            case _:
-                suffix = FrozenList[str]()
-        return "/".join((*parts[:2], *suffix))
+        return coverage_identity(parts)
     if path.endswith("lockstep.ratchet.txt"):
-        return "/".join(parts[:3] if parts[0] == "diff" else parts[:2])
+        match parts:
+            case ("diff", *_):
+                return "/".join(parts[:3])
+            case _:
+                return "/".join(parts[:2])
     return "/".join(parts[:2])
 
 
 def line_entry(path: str, number: int, line: str) -> Entry:
     parts = FrozenList(line.split())
-    try:
-        identity = line_identity(path, parts)
-    except IndexError as error:
+    identity = line_identity(path, parts)
+    if identity is None:
         message = f"{path}:{number}: missing historical row identity"
-        raise ValueError(message) from error
+        raise ValueError(message)
     counts = FrozenList(int(part) for part in parts[2:] if part.isdecimal())
     return (identity, counts)
 
 
 def snapshot(row: SnapshotRow) -> Snapshot:
-    path, source = row["path"], row["text"]
+    path, source = row.path, row.text
     lines = FrozenList(
         (number, line)
         for number, line in enumerate(source.splitlines(), start=1)
@@ -177,9 +187,9 @@ def snapshot(row: SnapshotRow) -> Snapshot:
     )
     return Snapshot(
         path,
-        row["sha256"],
+        row.sha256,
         hashlib.sha256(source.encode("utf-8")).hexdigest(),
-        row["noncomment_lines"],
+        row.noncomment_lines,
         len(lines),
         entries,
     )
@@ -187,20 +197,20 @@ def snapshot(row: SnapshotRow) -> Snapshot:
 
 def historical_claim(row: HistoricalRow) -> HistoricalClaim:
     return HistoricalClaim(
-        (row["source_path"], row["identity"]),
-        row["source_sha256"],
-        FrozenList(row["before_values"]),
+        (row.source_path, row.identity),
+        row.source_sha256,
+        FrozenList(row.before_values),
     )
 
 
 def prior_claims(path: str, source: str) -> PriorClaims:
     values = decoded(path, source, PriorDocument)
     return PriorClaims(
-        values["source"],
-        FrozenList(snapshot(row) for row in values["snapshot"]),
+        values.source,
+        FrozenList(snapshot(row) for row in values.snapshot),
         FrozenList(
-            Requirement(historical_claim(row), row["meaning"])
-            for row in values.get("requirement", [])
+            Requirement(historical_claim(row), row.meaning)
+            for row in values.requirement
         ),
     )
 
@@ -208,21 +218,21 @@ def prior_claims(path: str, source: str) -> PriorClaims:
 def transition_ledger(path: str, source: str) -> Transition:
     values = decoded(path, source, TransitionDocument)
     return Transition(
-        values["source"],
+        values.source,
         FrozenList(
             Disposition(
                 historical_claim(row),
-                row["disposition"],
-                row["reason"],
-                FrozenList(row["witness_case_ids"]),
-                FrozenList(row["lost_observations"]),
-                FrozenList(row.get("test_ids", [])),
+                row.disposition,
+                row.reason,
+                FrozenList(row.witness_case_ids),
+                FrozenList(row.lost_observations),
+                FrozenList(row.test_ids),
             )
-            for row in values["claim"]
+            for row in values.claim
         ),
         FrozenList(
-            DevelopmentCheck(row["id"], row["status"])
-            for row in values.get("development_check", [])
+            DevelopmentCheck(row.id, row.status)
+            for row in values.development_check
         ),
     )
 

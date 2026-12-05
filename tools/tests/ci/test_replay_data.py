@@ -23,10 +23,11 @@ from sm_tools.ci.core.replay_data import (
 )
 from sm_tools.ci.shell import replay_data
 from sm_tools.ci.shell.replay_data import cipher_env, fetch, pack, run, sha256
+from sm_tools.shell.checkout import ROOT
 
 ROM = b"a test ROM, not the game"
 PINS = Pins(rom=hashlib.sha256(ROM).hexdigest(), asset="")
-LEAN = Path(__file__).parents[3] / "crates/oracle_record/src/lean.rs"
+LEAN = ROOT / "crates/oracle_record/src/lean.rs"
 
 
 @dataclass(frozen=True, slots=True)
@@ -242,12 +243,14 @@ def test_two_fetches_at_once_both_end_with_a_valid_install(
             if not started:
                 started.append(pool.submit(files.fetch, second))
                 with contextlib.suppress(TimeoutError):
-                    started[0].result(timeout=1)
+                    for future in started:
+                        future.result(timeout=1)
             extract(archive, path, filter="data")
 
         monkeypatch.setattr(tarfile.TarFile, "extractall", overlapping)
         files.fetch(first)
-        started[0].result()
+        for future in started:
+            future.result()
     newest = Pins(PINS.rom, sha256(second))
     assert replay_data.check(files.destination, newest) == 0
     record = files.destination / "cache/nested/file.txt"

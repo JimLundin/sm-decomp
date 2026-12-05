@@ -1,8 +1,7 @@
-import tomllib
 lazy from collections.abc import Iterable, Sequence
 lazy from pathlib import Path
 
-from msgspec import ValidationError, convert
+import msgspec
 from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.repository.data import (
@@ -11,7 +10,12 @@ from sm_tools.repository.data import (
     ReplayIndex,
     ReplayLock,
 )
-lazy from sm_tools.repository.data import BaselineCase, IndexCase
+lazy from sm_tools.repository.data import (
+    BaselineCase,
+    IndexCase,
+    LockRow,
+    Model,
+)
 
 MAX_SEED_INDEX = 2**32 - 1
 
@@ -22,60 +26,107 @@ class RepositoryDataError(ValueError):
 
 def read[Document](path: Path, schema: type[Document]) -> Document:
     try:
-        with path.open("rb") as source:
-            return convert(tomllib.load(source), schema, strict=True)
-    except (UnicodeError, tomllib.TOMLDecodeError, ValidationError) as error:
+        return msgspec.toml.decode(path.read_bytes(), type=schema, strict=True)
+    except (UnicodeError, msgspec.DecodeError) as error:
         message = f"{path}: {error}"
         raise RepositoryDataError(message) from error
 
 
 def unique_ids(path: Path, ids: Iterable[str]) -> None:
-    seen: dict[str, None] = {}
+    seen = FrozenOrderedSet[str]()
     for identity in ids:
         if identity in seen:
             message = f"{path}: duplicate id {identity}"
             raise RepositoryDataError(message)
-        seen[identity] = None
+        seen |= FrozenOrderedSet((identity,))
 
 
 def baseline(path: Path) -> Sequence[BaselineCase]:
-    return read(path, ReplayBaseline)["case"]
+    match read(path, ReplayBaseline):
+        case {"case": cases}:
+            return cases
+        case document:
+            raise KeyError(document)
 
 
 def index(path: Path) -> Sequence[IndexCase]:
-    cases = read(path, ReplayIndex)["case"]
-    unique_ids(path, (case["id"] for case in cases))
+    match read(path, ReplayIndex):
+        case {"case": cases}:
+            pass
+        case document:
+            raise KeyError(document)
+    unique_ids(path, (case_id(case) for case in cases))
     for case in cases:
-        owners = case["responsibilities"]
-        if len(FrozenOrderedSet(owners)) != len(owners):
-            message = f"{path}: duplicate responsibility for {case['id']}"
-            raise RepositoryDataError(message)
-        if not case["rules"] and case["inputs"] != "unavailable":
-            message = f"{path}: missing rules for {case['id']}"
-            raise RepositoryDataError(message)
+        check_case(path, case)
     return cases
+
+
+def case_id(case: IndexCase) -> str:
+    match case:
+        case {"id": identity}:
+            return identity
+        case _:
+            raise KeyError(case)
+
+
+def check_case(path: Path, case: IndexCase) -> None:
+    match case:
+        case {
+            "id": identity,
+            "responsibilities": owners,
+            "rules": rules,
+            "inputs": inputs,
+        }:
+            pass
+        case _:
+            raise KeyError(case)
+    if len(FrozenOrderedSet(owners)) != len(owners):
+        message = f"{path}: duplicate responsibility for {identity}"
+        raise RepositoryDataError(message)
+    if not rules and inputs != "unavailable":
+        message = f"{path}: missing rules for {identity}"
+        raise RepositoryDataError(message)
 
 
 def domains(path: Path) -> FrozenList[str]:
     return FrozenList(
-        model["name"] for model in read(path, Domains).get("model", [])
+        model_name(model) for model in read(path, Domains).get("model", [])
     )
 
 
+def model_name(model: Model) -> str:
+    match model:
+        case {"name": name}:
+            return name
+        case _:
+            raise KeyError(model)
+
+
+def lock_start(row: LockRow) -> tuple[str, str]:
+    match row:
+        case {"id": identity, "start": start}:
+            return identity, start
+        case _:
+            raise KeyError(row)
+
+
 def seed_starts(path: Path) -> FrozenOrderedDict[str, tuple[str, int]]:
-    rows = read(path, ReplayLock).get("row", [])
-    unique_ids(path, (row["id"] for row in rows))
-    starts: dict[str, tuple[str, int]] = {}
-    for row in rows:
-        start = row["start"]
-        if start != "power-on":
-            capture, number = start.split(":")
-            message = f"{path}: start index out of range for {row['id']}"
-            try:
-                index = int(number.lstrip("0") or "0")
-            except ValueError as error:
-                raise RepositoryDataError(message) from error
-            if index > MAX_SEED_INDEX:
-                raise RepositoryDataError(message)
-            starts[row["id"]] = (capture, index)
-    return FrozenOrderedDict(starts)
+    rows = FrozenList(map(lock_start, read(path, ReplayLock).get("row", [])))
+    unique_ids(path, (identity for identity, _ in rows))
+    return FrozenOrderedDict(
+        (identity, seed_start(path, identity, start))
+        for identity, start in rows
+        if start != "power-on"
+    )
+
+
+def seed_start(path: Path, identity: str, start: str) -> tuple[str, int]:
+    capture, number = start.split(":")
+    message = f"{path}: start index out of range for {identity}"
+    try:
+        index = int(number.lstrip("0") or "0")
+    except ValueError as error:
+        raise RepositoryDataError(message) from error
+    if index > MAX_SEED_INDEX:
+        raise RepositoryDataError(message)
+    return (capture, index)

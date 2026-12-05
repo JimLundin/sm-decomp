@@ -69,5 +69,5 @@ def test_duplicate_member_fails(tmp_path: Path) -> None:
         zipfile.ZipFile(path, "a") as archive,
         pytest.warns(UserWarning, match="Duplicate name"),
     ):
-        archive.writestr("corestate", MEMBERS["corestate"])
+        archive.writestr("corestate", MEMBERS.get("corestate", b""))
     assert not same_native_state(old(tmp_path), path)

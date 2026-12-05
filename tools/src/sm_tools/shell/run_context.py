@@ -19,14 +19,25 @@ def installed_inputs(
     install = (root / cache).resolve().parent
     if current(install) is not None:
         return FrozenOrderedDict()
-    inputs: dict[str, str] = {}
     rom = environment.get("SM_ROM")
     native = environment.get("SM_AUDIO_NATIVE")
-    if rom and (root / rom).resolve() == (install / ROM_LINK).resolve():
-        inputs["rom_sha256"] = PINS.rom
-    if native and (root / native).resolve() == install / "native":
-        inputs["asset_sha256"] = PINS.asset
-    return FrozenOrderedDict(inputs)
+    return FrozenOrderedDict(
+        (key, pin)
+        for key, pin, installed in (
+            (
+                "rom_sha256",
+                PINS.rom,
+                rom
+                and (root / rom).resolve() == (install / ROM_LINK).resolve(),
+            ),
+            (
+                "asset_sha256",
+                PINS.asset,
+                native and (root / native).resolve() == install / "native",
+            ),
+        )
+        if installed
+    )
 
 
 def execute(
@@ -43,9 +54,9 @@ def execute(
     selection = Selection(
         git_out("rev-parse", "HEAD", cwd=root).strip(),
         name,
-        installed_inputs(root, environment)
-        if inputs is None
-        else FrozenOrderedDict(inputs),
+        FrozenOrderedDict(inputs)
+        if inputs is not None
+        else installed_inputs(root, environment),
         FrozenList(jobs),
     )
     return run_selection(selection, output, print, environment=environment)

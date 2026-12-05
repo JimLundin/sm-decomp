@@ -37,3 +37,308 @@ reason = "the clean-room rules tests read these sources as data, including comme
 path = "tools/cleanroom/scan_fixtures/*.rs"
 rule = "comment"
 reason = "the clean-room scan tests read these sources as data and scan their comments"
+
+[[exception]]
+path = "crates/clean/audio_transport/tests/example.rs"
+rule = "clippy::expect_used"
+reason = "invented example values and saved state must be valid"
+
+[[exception]]
+path = "crates/clean/audio_transport/tests/vectors.rs"
+rule = "clippy::expect_used"
+reason = "malformed invented vectors must fail loudly"
+
+[[exception]]
+path = "crates/clean/audio_transport/tests/vectors.rs"
+rule = "clippy::indexing_slicing"
+reason = "fixture bounds are asserted by vector decoding"
+
+[[exception]]
+path = "crates/clean/boss_ceres_ridley/tests/support/fade.rs"
+rule = "dead_code"
+reason = "the record's row names the cut, for the observer"
+
+[[exception]]
+path = "crates/clean/boss_ceres_ridley/tests/support/picture.rs"
+rule = "dead_code"
+reason = "the record's row names the cut, for the observer"
+
+[[exception]]
+path = "crates/clean/boss_ceres_ridley/tests/support/warning.rs"
+rule = "dead_code"
+reason = "the record's row names the cut, for the observer"
+
+[[exception]]
+path = "crates/clean/boss_ceres_ridley/tests/vectors.rs"
+rule = "dead_code"
+reason = "the record's row names the cut, for the observer"
+
+[[exception]]
+path = "crates/clean/boss_ceres_ridley/tests/vectors.rs"
+rule = "clippy::struct_excessive_bools"
+reason = "the vector file's after holds shown, solid, sound and drawn_with_ridley as bools"
+
+[[exception]]
+path = "crates/clean/enemy_interactions/src/lib.rs"
+rule = "clippy::struct_excessive_bools"
+reason = "the spec declares five independent boolean facts"
+
+[[exception]]
+path = "crates/clean/enemy_interactions/tests/vectors.rs"
+rule = "clippy::struct_excessive_bools"
+reason = "vector mirrors five independent facts"
+
+[[exception]]
+path = "crates/clean/game_sprite_budget/tests/vectors.rs"
+rule = "dead_code"
+reason = "the source says where a vector came from; the run ignores it"
+
+[[exception]]
+path = "crates/clean/interface_hud/tests/persistence.rs"
+rule = "clippy::arithmetic_side_effects"
+reason = "tests assert known invented ranges and serialized shapes, and explicitly discard the original State"
+
+[[exception]]
+path = "crates/clean/interface_hud/tests/persistence.rs"
+rule = "clippy::drop_non_drop"
+reason = "tests assert known invented ranges and serialized shapes, and explicitly discard the original State"
+
+[[exception]]
+path = "crates/clean/interface_hud/tests/persistence.rs"
+rule = "clippy::indexing_slicing"
+reason = "tests assert known invented ranges and serialized shapes, and explicitly discard the original State"
+
+[[exception]]
+path = "crates/clean/interface_hud/tests/persistence.rs"
+rule = "clippy::unwrap_used"
+reason = "tests assert known invented ranges and serialized shapes, and explicitly discard the original State"
+
+[[exception]]
+path = "crates/clean/interface_hud/tests/vectors.rs"
+rule = "clippy::arithmetic_side_effects"
+reason = "invented grid numbers and palettes have known bounded ranges"
+
+[[exception]]
+path = "crates/clean/samus_appearance/tests/vectors/body_vectors.rs"
+rule = "clippy::print_stdout"
+reason = "report the number of supplied body picture vectors executed"
+
+[[exception]]
+path = "crates/clean/samus_appearance/tests/vectors/cannon_vectors.rs"
+rule = "clippy::print_stdout"
+reason = "report the number of supplied cannon histories"
+
+[[exception]]
+path = "crates/clean/samus_appearance/tests/vectors/colour_vectors.rs"
+rule = "clippy::struct_excessive_bools"
+reason = "the vector format supplies independent owner facts as flags"
+
+[[exception]]
+path = "crates/clean/samus_appearance/tests/vectors/colour_vectors.rs"
+rule = "clippy::print_stdout"
+reason = "report the number of supplied palette histories"
+
+[[exception]]
+path = "crates/clean/samus_appearance/tests/vectors/dust_vectors.rs"
+rule = "clippy::print_stdout"
+reason = "report the number of supplied wall-jump dust vectors executed"
+
+[[exception]]
+path = "crates/clean/samus_appearance/tests/vectors/elevator_vectors.rs"
+rule = "clippy::print_stdout"
+reason = "report executable and observation-only elevator vectors"
+
+[[exception]]
+path = "crates/clean/samus_appearance/tests/vectors/flicker_vectors.rs"
+rule = "clippy::print_stdout"
+reason = "report the number of supplied protection flicker vectors executed"
+
+[[exception]]
+path = "crates/clean/samus_appearance/tests/vectors/hurt_vectors.rs"
+rule = "clippy::print_stdout"
+reason = "report the number of supplied hurt colours frames executed"
+
+[[exception]]
+path = "crates/clean/samus_appearance/tests/vectors/main.rs"
+rule = "clippy::print_stdout"
+reason = "report the number of supplied combined frames executed"
+
+[[exception]]
+path = "crates/clean/samus_appearance/tests/vectors/main.rs"
+rule = "clippy::struct_excessive_bools"
+reason = "the vector file gives each of these inputs as a flag of its own"
+
+[[exception]]
+path = "crates/clean/samus_appearance/tests/vectors/reach_vectors.rs"
+rule = "clippy::print_stdout"
+reason = "report the number of supplied recoil vectors executed"
+
+[[exception]]
+path = "crates/clean/samus_appearance/tests/vectors/touchdown_vectors.rs"
+rule = "clippy::print_stdout"
+reason = "report the number of supplied touchdown atmosphere vectors executed"
+
+[[exception]]
+path = "crates/clean/samus_intro_turns/tests/vectors.rs"
+rule = "dead_code"
+reason = "the vector's provenance, read by no check"
+
+[[exception]]
+path = "crates/clean/samus_movement/src/samus.rs"
+rule = "clippy::struct_excessive_bools"
+reason = "each is one of the spec's yes-or-no outputs (§1, §1.4), read apart by other domains"
+
+[[exception]]
+path = "crates/clean/samus_movement/tests/vectors.rs"
+rule = "clippy::struct_excessive_bools"
+reason = "each is one yes-or-no part of her State, compared apart"
+
+[[exception]]
+path = "crates/clean/screens_departure/tests/vectors.rs"
+rule = "dead_code"
+reason = "the source documents the vector; the test doesn't read it"
+
+[[exception]]
+path = "crates/clean/screens_flight/tests/vectors.rs"
+rule = "dead_code"
+reason = "read so the format is checked; the run is the same for both"
+
+[[exception]]
+path = "crates/clean/screens_intro/tests/vectors.rs"
+rule = "dead_code"
+reason = "read only to refuse a source the format doesn't name"
+
+[[exception]]
+path = "crates/clean/weapons_projectiles/src/domain.rs"
+rule = "clippy::struct_excessive_bools"
+reason = "independent neighbouring actions and muzzle selection are specified inputs"
+
+[[exception]]
+path = "crates/clean/weapons_projectiles/src/lib.rs"
+rule = "clippy::similar_names"
+reason = "shot state and its stable slot are distinct spec concepts consistently named shot and slot"
+
+[[exception]]
+path = "crates/clean/world_camera/src/lib.rs"
+rule = "clippy::redundant_pub_crate"
+reason = "an item only the crate's other modules use is marked pub(crate), so the crate's public interface is only what lib.rs exports"
+
+[[exception]]
+path = "crates/clean/world_camera/tests/vectors.rs"
+rule = "clippy::struct_excessive_bools"
+reason = "the vector file's shape: skid, moonwalk, push, leap, held and rising are each an optional bool key of `samus`"
+
+[[exception]]
+path = "crates/clean/world_doors/src/io.rs"
+rule = "clippy::struct_excessive_bools"
+reason = "each is one answer of its own domain, as the spec lists the inputs"
+
+[[exception]]
+path = "crates/clean/world_doors/tests/vectors.rs"
+rule = "dead_code"
+reason = "it only says how she reached the cell: the cell is the one it stands for"
+
+[[exception]]
+path = "crates/clean/world_landing_load/tests/vectors.rs"
+rule = "clippy::needless_pass_by_value"
+reason = "each field's value is built for its one comparison"
+
+[[exception]]
+path = "crates/clean/world_landing_load/tests/vectors.rs"
+rule = "clippy::struct_excessive_bools"
+reason = "the vector file's display record names each setting as a bool"
+
+[[exception]]
+path = "crates/clean/world_palette_effects/tests/vectors.rs"
+rule = "dead_code"
+reason = "the source says where a vector came from, not what it checks"
+
+[[exception]]
+path = "crates/clean/world_shaft_entry/tests/vectors.rs"
+rule = "dead_code"
+reason = "where the vector came from, not something to check"
+
+[[exception]]
+path = "tools/cleanroom/rule_fixtures/**/*.rs"
+rule = "clippy::struct_excessive_bools"
+reason = "the clean-room rules tests read these sources as data, including the lint attributes they check"
+
+[[exception]]
+path = "tools/cleanroom/rule_fixtures/**/*.rs"
+rule = "clippy::arithmetic_side_effects"
+reason = "the clean-room rules tests read these sources as data, including the lint attributes they check"
+
+[[exception]]
+path = "tools/cleanroom/rule_fixtures/**/*.rs"
+rule = "clippy::indexing_slicing"
+reason = "the clean-room rules tests read these sources as data, including the lint attributes they check"
+
+[[exception]]
+path = "tools/cleanroom/rule_fixtures/**/*.rs"
+rule = "clippy::pedantic"
+reason = "the clean-room rules tests read these sources as data, including the lint attributes they check"
+
+[[exception]]
+path = "crates/clean/audio_transport/tests/example.rs"
+rule = "record-format"
+reason = "the clean crate reads its vector file as untyped TOML until the clean crates adopt the standards' data rules"
+
+[[exception]]
+path = "crates/clean/audio_transport/tests/spec.rs"
+rule = "record-format"
+reason = "the clean crate reads its vector file as untyped TOML until the clean crates adopt the standards' data rules"
+
+[[exception]]
+path = "crates/clean/audio_transport/tests/vectors.rs"
+rule = "record-format"
+reason = "the clean crate reads its vector file as untyped TOML until the clean crates adopt the standards' data rules"
+
+[[exception]]
+path = "crates/clean/interface_hud/tests/persistence.rs"
+rule = "record-format"
+reason = "the clean crate reads its vector file as untyped TOML until the clean crates adopt the standards' data rules"
+
+[[exception]]
+path = "crates/clean/interface_hud/tests/vectors.rs"
+rule = "record-format"
+reason = "the clean crate reads its vector file as untyped TOML until the clean crates adopt the standards' data rules"
+
+[[exception]]
+path = "crates/clean/run_progress/tests/checkpoint.rs"
+rule = "record-format"
+reason = "the clean crate reads its vector file as untyped TOML until the clean crates adopt the standards' data rules"
+
+[[exception]]
+path = "crates/clean/samus_appearance/tests/vectors/colour_vectors.rs"
+rule = "record-format"
+reason = "the clean crate reads its vector file as untyped TOML until the clean crates adopt the standards' data rules"
+
+[[exception]]
+path = "crates/clean/samus_appearance/tests/vectors/main.rs"
+rule = "record-format"
+reason = "the clean crate reads its vector file as untyped TOML until the clean crates adopt the standards' data rules"
+
+[[exception]]
+path = "crates/clean/samus_intro_entry/tests/vectors.rs"
+rule = "record-format"
+reason = "the clean crate reads its vector file as untyped TOML until the clean crates adopt the standards' data rules"
+
+[[exception]]
+path = "crates/clean/screens_arrival/src/vectors.rs"
+rule = "record-format"
+reason = "the clean crate reads its vector file as untyped TOML until the clean crates adopt the standards' data rules"
+
+[[exception]]
+path = "crates/clean/screens_discovery/tests/vectors.rs"
+rule = "record-format"
+reason = "the clean crate reads its vector file as untyped TOML until the clean crates adopt the standards' data rules"
+
+[[exception]]
+path = "crates/clean/screens_options/tests/vectors.rs"
+rule = "record-format"
+reason = "the clean crate reads its vector file as untyped TOML until the clean crates adopt the standards' data rules"
+
+[[exception]]
+path = "crates/clean/weapons_projectiles/src/tests.rs"
+rule = "record-format"
+reason = "the clean crate reads its vector file as untyped TOML until the clean crates adopt the standards' data rules"

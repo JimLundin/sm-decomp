@@ -1,5 +1,4 @@
 import json
-import tomllib
 lazy from collections.abc import Mapping, Sequence
 lazy from pathlib import Path
 
@@ -9,6 +8,7 @@ from ordered import FrozenOrderedDict
 from sm_tools.lane.shell.played_selection import played_jobs
 from sm_tools.shell import process
 from sm_tools.shell.engine_runner import Selection, run_selection
+from tests.receipts import saved_receipt
 lazy from sm_tools.core.engine_runner import Receipt
 
 TEST = "replay::played::tests::reviewed_runs_hold"
@@ -122,7 +122,8 @@ def run(
         environment: Mapping[str, str] | None = None,
     ) -> process.Finished:
         assert cwd == root
-        if command[1] == "metadata":
+        _, verb, *_ = command
+        if verb == "metadata":
             metadata = {
                 "packages": [
                     {"id": package, "manifest_path": str(verify / "Cargo.toml")}
@@ -130,7 +131,7 @@ def run(
             }
             return process.Finished(0, json.dumps(metadata).encode(), b"")
         assert environment is not None
-        assert command[1] == ("build" if diagnostic else "test")
+        assert verb == ("build" if diagnostic else "test")
         assert ("--bin" if diagnostic else "--lib") in command
         artifact = {
             "reason": "compiler-artifact",
@@ -154,6 +155,5 @@ def run(
         logs.append,
         environment=environment,
     )
-    saved = tomllib.loads(output.read_text(encoding="utf-8"))
-    assert saved["passed"] == receipt.passed
+    assert saved_receipt(output).passed == receipt.passed
     return receipt

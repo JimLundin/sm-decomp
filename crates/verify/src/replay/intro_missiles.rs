@@ -27,7 +27,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
     let super::index::Start::CacheCut { frame: first } = case.start else {
         return Err(data_failure(None, "missile cache origin"));
     };
-    let cache = super::row_cache(sources, &case.row, case.end.cut_inclusive)?;
+    let mut cache = super::row_cache(sources, &case.row, case.end.cut_inclusive)?;
     let image = super::cartridge::open(&sources.rom)?;
     let rom = image.lorom();
     let assets = super::cartridge::from_rom(&image)?;

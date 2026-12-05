@@ -84,7 +84,7 @@ fn the_records_read_in_order_and_out_of_it() {
     let row = row(frames).expect("invented row pins");
     let root = std::env::temp_dir().join(format!("oracle-record-lean-tier-{}", std::process::id()));
     lean_tier(&root, &row, frames).expect("invented records");
-    let cache = Cache::open(&root, &row).expect("the cache opens");
+    let mut cache = Cache::open(&root, &row).expect("the cache opens");
     let in_order: Vec<FrameRecord> = cache
         .records()
         .map(|record| record.expect("a record").1)
@@ -97,11 +97,11 @@ fn the_records_read_in_order_and_out_of_it() {
             .all(|(read, number)| same(read, &frame(number)))
     );
     for position in [frames.saturating_sub(1), 3, key.saturating_add(1), 0] {
-        let entry = usize::try_from(position)
+        let entry = *usize::try_from(position)
             .ok()
             .and_then(|position| cache.entries().get(position))
             .expect("an entry");
-        let read = cache.record(entry).expect("a record");
+        let read = cache.record(&entry).expect("a record");
         assert!(same(&read, &frame(position)), "frame {position}");
     }
     drop(cache);

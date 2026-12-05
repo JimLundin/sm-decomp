@@ -33,21 +33,33 @@ def no_app(binary: Sequence[str], root: str) -> str | None:
     return f"volume: Cargo's graph reaches no {APP} under {root}"
 
 
+def rust_source_lines(file: File) -> tuple[str, int] | None:
+    match file:
+        case {
+            "crate": crate,
+            "role": "src",
+            "language": "Rust",
+            "counts": {"code": code},
+        } if crate is not None:
+            return crate.path, code
+        case {"crate": _, "role": _, "language": _, "counts": _}:
+            return None
+        case _:
+            raise KeyError(file)
+
+
 def counted(
     files: Mapping[str, File], directories: Sequence[str]
 ) -> FrozenOrderedDict[str, int]:
-    totals = dict.fromkeys(directories, 0)
-    for file in files.values():
-        crate, counts = file["crate"], file["counts"]
-        if (
-            crate is not None
-            and crate.path in totals
-            and file["role"] == "src"
-            and file["language"] == "Rust"
-            and counts is not None
-        ):
-            totals[crate.path] += counts["code"]
-    return FrozenOrderedDict(totals)
+    lines = FrozenList(
+        found
+        for file in files.values()
+        if (found := rust_source_lines(file)) is not None
+    )
+    return FrozenOrderedDict(
+        (directory, sum(code for path, code in lines if path == directory))
+        for directory in directories
+    )
 
 
 def signed(now: int, was: int) -> str:
@@ -76,10 +88,17 @@ def section(
         row(
             name,
             now.get(name, 0),
-            None if was is None else earlier.get(name, 0),
+            earlier.get(name, 0) if was is not None else None,
         )
         for name in names
     )
+
+
+def clean_lines(counts: Mapping[str, int] | None) -> int | None:
+    if counts is None:
+        return None
+    _, lines = clean(counts)
+    return lines
 
 
 def clean(counts: Mapping[str, int]) -> tuple[int, int]:
@@ -105,7 +124,7 @@ def report(
             row(
                 f"crates/clean ({crates_now} crates)",
                 clean_now,
-                None if was_binary is None else clean(was_binary)[1],
+                clean_lines(was_binary),
             ),
             engine,
         ))

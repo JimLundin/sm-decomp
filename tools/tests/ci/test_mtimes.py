@@ -177,11 +177,16 @@ def test_a_fetch_that_hangs_gives_up_and_rebuilds_everything(
         assert found.result() is None
 
 
+def second_word(line: str) -> str:
+    _, word, *_ = line.split()
+    return word
+
+
 def compiled(root: Path) -> FrozenOrderedSet[str]:
     built = run(("cargo", "build", "--offline", "--workspace"), cwd=root)
     assert built.status == 0, built.output()
     return FrozenOrderedSet(
-        line.split()[1]
+        second_word(line)
         for line in built.stderr.decode().splitlines()
         if line.strip().startswith("Compiling")
     )

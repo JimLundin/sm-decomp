@@ -1,6 +1,4 @@
-import tomllib
 from dataclasses import dataclass
-from typing import cast
 lazy from collections.abc import Mapping
 lazy from pathlib import Path
 
@@ -9,10 +7,17 @@ from ordered import FrozenList, FrozenOrderedDict
 
 from sm_tools.ci.shell import witnesses
 from sm_tools.shell import engine_runner, process, run_context
+from tests.receipts import saved_receipt, witness_detail
 lazy from sm_tools.core.engine_runner import BuildGroup
 
 FIRST = "test::first"
 SECOND = "test::second"
+STATUS_OUTCOMES = FrozenOrderedDict[int, str]((
+    (0, "passed"),
+    (3, "incomplete"),
+    (4, "failed"),
+    (5, "failed"),
+))
 
 
 @dataclass(frozen=True)
@@ -74,14 +79,15 @@ def test_witness_selection_retains_completed_results_and_redacts_output(
         _binary: Path, _cwd: Path, _environment: Mapping[str, str], *args: str
     ) -> process.Finished:
         commands.append(FrozenList(args))
-        if args[0] == "--list":
+        first, *_ = args
+        if first == "--list":
             listing = "\n".join(f"{name}: test" for name in case.listed)
             return process.Finished(
                 0,
                 f"{listing}\n\n{len(case.listed)} tests, 0 benchmarks\n".encode(),
                 b"",
             )
-        exit_code = case.libtest_status if args[0] == FIRST else 0
+        exit_code = case.libtest_status if first == FIRST else 0
         verdict = "FAILED" if exit_code else "ok"
         summary = (
             f"test result: {verdict}. {int(exit_code == 0)} passed; "
@@ -89,7 +95,7 @@ def test_witness_selection_retains_completed_results_and_redacts_output(
         )
         return process.Finished(
             exit_code,
-            f"test {args[0]} ... {verdict}\nfixture contents\n{summary}\n".encode(),
+            f"test {first} ... {verdict}\nfixture contents\n{summary}\n".encode(),
             b"fixture contents",
         )
 
@@ -115,21 +121,18 @@ def test_witness_selection_retains_completed_results_and_redacts_output(
     monkeypatch.setattr(run_context, "git_out", revision)
     assert witnesses.run((case.target,) if case.target else ()) == case.status
     assert len(built) == 1
-    jobs = cast(
-        "list[dict[str, object]]",
-        tomllib.loads(output.read_text(encoding="utf-8"))["job"],
-    )
-    assert (
-        jobs[0]["outcome"]
-        == {0: "passed", 3: "incomplete", 4: "failed", 5: "failed"}[case.status]
-    )
-    (digest,) = cast("list[str]", jobs[0]["receipts"])
+    (job,) = saved_receipt(output).job
+    assert job.outcome == STATUS_OUTCOMES.get(case.status)
+    (digest,) = job.receipts
     detail = output.with_name("receipt.toml.details") / f"{digest}.toml"
     contents = detail.read_text(encoding="utf-8")
-    rows = cast("list[dict[str, str]]", tomllib.loads(contents)["witness"])
-    assert FrozenList(row["outcome"] for row in rows) == case.outcomes
+    assert (
+        FrozenList(row.outcome for row in witness_detail(detail).witness)
+        == case.outcomes
+    )
     included = "--include-ignored" if case.target else "--ignored"
-    assert tuple(commands[0]) == ("--list", included)
+    listing, *runs = commands
+    assert tuple(listing) == ("--list", included)
     names = (
         ()
         if case.status == 4
@@ -137,7 +140,7 @@ def test_witness_selection_retains_completed_results_and_redacts_output(
         if case.target
         else (FIRST, SECOND)
     )
-    assert sorted(tuple(args) for args in commands[1:]) == sorted(
+    assert sorted(tuple(args) for args in runs) == sorted(
         (name, "--exact", included, "--color", "never") for name in names
     )
     logs = capsys.readouterr()

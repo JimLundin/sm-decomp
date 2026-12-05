@@ -1,12 +1,25 @@
-import json
-from typing import cast
-lazy from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 
+import msgspec
 from ordered import FrozenList
 
 from sm_tools.ci.core.codebase import embedded_tree
 from sm_tools.repository.files import tagged
 lazy from sm_tools.repository.files import Counts
+
+type File = tuple[str, int, int, int, int]
+type Directory = Mapping[str, Mapping[str, File] | File]
+FIELDS = ("language", "lines", "code", "comments", "blanks")
+
+
+class Report(msgspec.Struct, frozen=True, rename="camel"):
+    revision: str
+    file_fields: Sequence[str]
+    tree: Mapping[str, Directory | File]
+
+
+def decoded(encoded: str) -> Report:
+    return msgspec.json.decode(encoded, type=Report)
 
 
 def tree(measurements: Mapping[str, tuple[str, Counts]]) -> str:
@@ -34,16 +47,14 @@ def test_tree_encodes_directory_boundaries_and_file_metrics() -> None:
         ),
     }
     encoded = tree(measurements)
-    assert cast("object", json.loads(encoded)) == {
-        "revision": "abc",
-        "fileFields": ["language", "lines", "code", "comments", "blanks"],
-        "tree": {
-            "a": {
-                "nested": {"model.rs": ["Rust", 4, 2, 1, 1]},
-                "doc.md": ["Markdown", 7, 6, 0, 1],
-            },
-            "a&b": {"model.rs": ["Rust", 6, 4, 0, 2]},
+    report = decoded(encoded)
+    assert (report.revision, tuple(report.file_fields)) == ("abc", FIELDS)
+    assert report.tree == {
+        "a": {
+            "nested": {"model.rs": ("Rust", 4, 2, 1, 1)},
+            "doc.md": ("Markdown", 7, 6, 0, 1),
         },
+        "a&b": {"model.rs": ("Rust", 6, 4, 0, 2)},
     }
     assert tree(dict(reversed(measurements.items()))) == encoded
 
@@ -56,8 +67,6 @@ def test_embedding_does_not_let_a_name_end_the_script_element() -> None:
         )
     })
     assert "<" not in encoded
-    assert cast("object", json.loads(encoded)) == {
-        "revision": "abc",
-        "fileFields": ["language", "lines", "code", "comments", "blanks"],
-        "tree": {"name<": ["</script>", 0, 0, 0, 0]},
-    }
+    report = decoded(encoded)
+    assert (report.revision, tuple(report.file_fields)) == ("abc", FIELDS)
+    assert report.tree == {"name<": ("</script>", 0, 0, 0, 0)}

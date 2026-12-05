@@ -47,17 +47,16 @@ COUNTER_WORD = 0x05B6
 PPU_PART = 4 + 1 + 58 + 88
 PPU_PART_START = b"OHS1\x04"
 BUNDLE = "relock-v2-lsnes"
-CUT_INDEX_FIELDS = 5
 PHASES = FrozenList(("cut", "realign", "derive", "check"))
 ALL_PHASES = "all"
 RERECORD_HISTORY = FrozenOrderedSet(("rrdata", "rerecords"))
+PHASE_STEPS = FrozenOrderedDict({
+    ALL_PHASES: PHASES,
+    **{phase: FrozenList((phase,)) for phase in PHASES},
+})
 
 type Seed = tuple[str, int]
 type Member = tuple[str, bytes]
-
-
-class RefusedError(Exception):
-    pass
 
 
 @dataclass(frozen=True, slots=True)
@@ -124,15 +123,22 @@ def seed_name(index: int) -> str:
 def indexed_seeds(
     seeds: Sequence[tuple[str, int, TableSeed]],
 ) -> FrozenOrderedDict[str, FrozenOrderedDict[int, TableSeed]]:
-    captures: dict[str, dict[int, TableSeed]] = {}
-    for name, index, seed in seeds:
-        rows = captures.setdefault(name, {})
-        if index in rows:
+    seen: dict[Seed, None] = {}
+    for name, index, _ in seeds:
+        if (name, index) in seen:
             message = f"capture {name}: seed {index} given twice"
-            raise RefusedError(message)
-        rows[index] = seed
+            raise ValueError(message)
+        _ = seen.setdefault((name, index))
     return FrozenOrderedDict(
-        (name, FrozenOrderedDict(captures[name])) for name in sorted(captures)
+        (
+            name,
+            FrozenOrderedDict(
+                (index, seed)
+                for capture, index, seed in seeds
+                if capture == name
+            ),
+        )
+        for name in sorted(FrozenOrderedSet(name for name, _, _ in seeds))
     )
 
 
@@ -147,24 +153,30 @@ def rung_for(ladder: str | None, step: int) -> int:
     if ladder is None:
         return 0
     rungs = FrozenList(
-        int(line.split()[0])
-        for line in ladder.splitlines()
-        if line.strip() and not line.startswith("#")
+        int(rung)
+        for rung, *_ in (
+            line.split()
+            for line in ladder.splitlines()
+            if line.strip() and not line.startswith("#")
+        )
     )
     return max((rung for rung in rungs if rung <= step), default=0)
 
 
 def scenario_derivation(capture: str) -> Derivation | None:
-    name = capture.removeprefix("scenario-")
-    if not capture.startswith("scenario-") or name not in SCENARIOS:
+    if not capture.startswith("scenario-"):
         return None
-    base, index = SCENARIOS[name].base.split(":")
-    words = FrozenList(
-        word
-        for offset, value in sorted(planned_words(SCENARIOS[name]).items())
-        for word in ("--word", f"{offset:04X}={value:04X}")
-    )
-    return Derivation(capture, int(index), base, int(index), words)
+    match SCENARIOS.get(capture.removeprefix("scenario-")):
+        case None:
+            return None
+        case scenario:
+            base, index = scenario.base.split(":")
+            words = FrozenList(
+                word
+                for offset, value in sorted(planned_words(scenario).items())
+                for word in ("--word", f"{offset:04X}={value:04X}")
+            )
+            return Derivation(capture, int(index), base, int(index), words)
 
 
 def numeric(text_field: str) -> int:
@@ -173,16 +185,19 @@ def numeric(text_field: str) -> int:
 
 
 def plan_order(line: str) -> tuple[str, str, int, int, str, int, str]:
-    fields = [*line.split(), *[""] * 7]
-    return (
-        fields[0],
-        fields[1],
-        numeric(fields[2]),
-        numeric(fields[6]),
-        fields[3],
-        numeric(fields[4]),
-        line,
-    )
+    match [*line.split(), *[""] * 7]:
+        case [kind, movie, rung, capture, index, _, frame, *_]:
+            return (
+                kind,
+                movie,
+                numeric(rung),
+                numeric(frame),
+                capture,
+                numeric(index),
+                line,
+            )
+        case _:
+            return ("", "", 0, 0, "", 0, line)
 
 
 def plan_line(
@@ -216,12 +231,23 @@ def plan_line(
     )
     if movie is None:
         return f"skip {capture} {index} no-lsnes-movie"
-    seed = seeds.get(capture, FrozenOrderedDict[int, TableSeed]()).get(index)
-    if seed is None:
-        return f"skip {capture} {index} no-table-seed"
-    frame = seed.movie_frame
-    rung = rung_for(ladders.get(movie), frame - 1)
-    return f"cut {movie} {rung} {capture} {index} {seed.room} {frame}"
+    match table_seed(seeds, capture, index):
+        case None:
+            return f"skip {capture} {index} no-table-seed"
+        case seed:
+            frame = seed.movie_frame
+            rung = rung_for(ladders.get(movie), frame - 1)
+            return f"cut {movie} {rung} {capture} {index} {seed.room} {frame}"
+
+
+def table_seed(
+    seeds: Mapping[str, Mapping[int, TableSeed]], capture: str, index: int
+) -> TableSeed | None:
+    match seeds.get(capture):
+        case None:
+            return None
+        case rows:
+            return rows.get(index)
 
 
 def plan(
@@ -247,18 +273,18 @@ def plan(
 
 def plan_fields(plan_text: str, kind: str) -> FrozenList[FrozenList[str]]:
     return FrozenList(
-        fields
-        for fields in (
-            FrozenList(line.split()) for line in plan_text.splitlines()
-        )
-        if fields and fields[0] == kind
+        FrozenList(fields)
+        for fields in (line.split() for line in plan_text.splitlines())
+        if fields[:1] == [kind]
     )
 
 
 def cuts(plan_text: str, windows: OrderedSet[str]) -> FrozenList[Cut]:
     found = FrozenList(
-        Cut(f[1], int(f[2]), f[3], int(f[4]), f[5], int(f[6]))
-        for f in plan_fields(plan_text, "cut")
+        Cut(movie, int(rung), capture, int(index), room, int(frame))
+        for _, movie, rung, capture, index, room, frame, *_ in plan_fields(
+            plan_text, "cut"
+        )
     )
     return FrozenList(
         cut for cut in found if not windows or cut.window in windows
@@ -272,8 +298,12 @@ def derivations(
         (c.capture, c.index) for c in cuts(plan_text, windows)
     )
     found = FrozenList(
-        Derivation(f[1], int(f[2]), f[3], int(f[4]), FrozenList(f[5:]))
-        for f in plan_fields(plan_text, "derive")
+        Derivation(
+            capture, int(index), base, int(base_index), FrozenList(words)
+        )
+        for _, capture, index, base, base_index, *words in plan_fields(
+            plan_text, "derive"
+        )
     )
     return FrozenList(
         d
@@ -288,15 +318,18 @@ def window_order(found: Sequence[Cut]) -> FrozenList[Window]:
     grouped: dict[tuple[str, int], list[Cut]] = {}
     for cut in found:
         grouped.setdefault((cut.movie, cut.rung), []).append(cut)
-    order = sorted(
-        grouped,
-        key=lambda w: (max(c.frame - c.rung for c in grouped[w]), w),
-        reverse=True,
-    )
+    order = sorted(grouped.items(), key=window_reach, reverse=True)
     return FrozenList(
-        Window(movie, rung, FrozenList(grouped[movie, rung]))
-        for movie, rung in order
+        Window(movie, rung, FrozenList(window_cuts))
+        for (movie, rung), window_cuts in order
     )
+
+
+def window_reach(
+    window: tuple[tuple[str, int], Sequence[Cut]],
+) -> tuple[int, tuple[str, int]]:
+    key, window_cuts = window
+    return max(cut.frame - cut.rung for cut in window_cuts), key
 
 
 def window_listing(windows: Sequence[Window]) -> str:
@@ -372,9 +405,11 @@ def expected_counter(
 ) -> int | None:
     if seed is not None and seed.nmi is not None:
         return seed.nmi
-    if captured is None:
-        return None
-    return int.from_bytes(captured[COUNTER_WORD : COUNTER_WORD + 2], "little")
+    return (
+        int.from_bytes(captured[COUNTER_WORD : COUNTER_WORD + 2], "little")
+        if captured is not None
+        else None
+    )
 
 
 def realign_counter(record: bytes, expected: int | None) -> int | None:
@@ -417,7 +452,7 @@ def realign_done(cut: Cut, counter: int, expected: int) -> str:
 def seed_refusal(
     cut: Cut, name: str, record: bytes, expected: int | None
 ) -> str | None:
-    if len(record) < HEADER + WRAM or record[HEADER - 1] == 0:
+    if len(record) < HEADER + WRAM or record[HEADER - 1 : HEADER] == b"\0":
         return f"FAIL {name} record without memories ({len(record)} bytes)"
     room = f"{word(record, ROOM_WORD):04X}"
     counter = word(record, COUNTER_WORD)
@@ -496,10 +531,12 @@ def check_summary(seeds: int, compared: int, failures: int) -> str:
 
 
 def lock_start(starts: Mapping[str, Seed], row: str, lock_path: str) -> Seed:
-    if row in starts:
-        return starts[row]
-    message = f"{row}: no seed start in {lock_path}"
-    raise RefusedError(message)
+    match starts.get(row):
+        case None:
+            message = f"{row}: no seed start in {lock_path}"
+            raise ValueError(message)
+        case start:
+            return start
 
 
 def recut_targets(
@@ -516,9 +553,11 @@ def recut_targets(
 def recut_lines(plan_text: str) -> FrozenOrderedDict[tuple[str, str], str]:
     lines: dict[tuple[str, str], str] = {}
     for line in plan_text.splitlines():
-        fields = line.split()
-        if len(fields) >= CUT_INDEX_FIELDS and fields[0] == "cut":
-            _ = lines.setdefault((fields[3], seed_name(int(fields[4]))), line)
+        match line.split():
+            case ["cut", _, _, capture, index, *_]:
+                _ = lines.setdefault((capture, seed_name(int(index))), line)
+            case _:
+                pass
     return FrozenOrderedDict(lines)
 
 
@@ -534,8 +573,12 @@ def recut_plan(
     )
     if missing:
         message = f"no cut line in {plan_path} for:\n" + "\n".join(missing)
-        raise RefusedError(message)
-    return "".join(lines[target] + "\n" for target in targets)
+        raise ValueError(message)
+    return "".join(
+        f"{line}\n"
+        for target in targets
+        if (line := lines.get(target)) is not None
+    )
 
 
 def recut_count(targets: Sequence[tuple[str, str]]) -> str:
@@ -580,7 +623,7 @@ def same_state(old: Sequence[Member], new: Sequence[Member]) -> bool:
     before = FrozenOrderedDict(old)
     after = FrozenOrderedDict(new)
     return all(
-        before[name] == after[name]
+        before.get(name) == after.get(name)
         for name in old_names
         if name not in RERECORD_HISTORY
     )
@@ -602,9 +645,9 @@ def not_decrypted(name: str) -> str:
 
 
 def phase_steps(phase: str) -> FrozenList[str]:
-    if phase == ALL_PHASES:
-        return PHASES
-    if phase in PHASES:
-        return FrozenList((phase,))
-    message = f"unknown phase {phase}"
-    raise RefusedError(message)
+    match PHASE_STEPS.get(phase):
+        case None:
+            message = f"unknown phase {phase}"
+            raise ValueError(message)
+        case steps:
+            return steps

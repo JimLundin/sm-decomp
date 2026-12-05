@@ -1,6 +1,5 @@
 import hashlib
 import json
-import tomllib
 lazy from collections.abc import Mapping, Sequence
 lazy from pathlib import Path
 
@@ -25,6 +24,7 @@ from sm_tools.shell.engine_runner import (
     run_selection,
     workspace_packages,
 )
+from tests.receipts import SavedReceipt, SavedResult, saved_receipt
 
 
 def artifact(package: str, name: str, file: Path, *, test: bool = True) -> str:
@@ -121,32 +121,26 @@ def test_builds_compatible_targets_once_and_publishes_a_receipt(
         choice, output, lambda _: None, environment=FrozenOrderedDict()
     )
     assert receipt.passed
-    assert len(commands) == 1
-    assert commands[0].count("-p") == 2
-    assert commands[0].count("--test") == 1
+    (command,) = commands
+    assert command.count("-p") == 2
+    assert command.count("--test") == 1
     assert len(FrozenOrderedSet(scratch_dirs)) == 2
     digest = hashlib.sha256(b"passed = true\n").hexdigest()
     assert all(not scratch.exists() for scratch in scratch_dirs)
     detail = tmp_path / "aggregate.toml.details" / f"{digest}.toml"
     assert detail.read_bytes() == b"passed = true\n"
-    read = tomllib.loads(output.read_text(encoding="utf-8"))
-    assert read == {
-        "revision": "revision",
-        "selection": "vectors",
-        "passed": True,
-        "inputs": {"bundle": "pinned"},
-        "build": [
-            {
-                "name": receipt.builds[0].name,
-                "outcome": "passed",
-                "receipts": [],
-            }
-        ],
-        "job": [
-            {"name": name, "outcome": "passed", "receipts": [digest]}
+    (build,) = receipt.builds
+    assert saved_receipt(output) == SavedReceipt(
+        revision="revision",
+        selection="vectors",
+        passed=True,
+        inputs={"bundle": "pinned"},
+        build=[SavedResult(build.name, "passed", [])],
+        job=[
+            SavedResult(name, "passed", [digest])
             for name in ("first", "second")
         ],
-    }
+    )
 
 
 def test_failed_build_prevents_its_jobs_and_other_jobs_finish(
@@ -226,7 +220,8 @@ def test_failed_build_prevents_its_jobs_and_other_jobs_finish(
         "failed",
     ]
     digest = hashlib.sha256(b"").hexdigest()
-    assert tuple(receipt.jobs[-1].receipts) == (digest,)
+    *_, last = receipt.jobs
+    assert tuple(last.receipts) == (digest,)
     assert (tmp_path / "aggregate.toml.details" / f"{digest}.toml").is_file()
     assert output.read_text(encoding="utf-8") == receipt.toml()
     assert any("src/main.rs:8" in line for line in log)
@@ -262,7 +257,7 @@ def test_isolates_builds_that_write_the_same_executable(
         assert cwd == tmp_path
         assert not environment
         pending = tmp_path / "pending"
-        feature = command[command.index("--features") + 1]
+        _, feature = command[command.index("--features") :][:2]
         _ = pending.write_text(feature, encoding="utf-8")
         _ = pending.replace(binary)
         report = artifact(target.package_id, target.name, binary)
@@ -270,9 +265,8 @@ def test_isolates_builds_that_write_the_same_executable(
 
     def run(paths: Mapping[BuildRequest, Path], _scratch: Path) -> JobResult:
         for request, path in paths.items():
-            assert (
-                path.read_text(encoding="utf-8") == request.context.features[0]
-            )
+            feature, *_ = request.context.features
+            assert path.read_text(encoding="utf-8") == feature
         return JobResult("passed")
 
     monkeypatch.setattr(process, "run", cargo)
@@ -336,6 +330,8 @@ def test_workspace_package_id_comes_from_cargo_metadata(
     monkeypatch.setattr(process, "run", metadata)
     packages = workspace_packages(tmp_path)
     context = BuildContext(tmp_path, tmp_path / "target", "verify")
-    target = CargoTarget(packages[package], "different_name", "lib", test=True)
+    target = CargoTarget(
+        packages.get(package, ""), "different_name", "lib", test=True
+    )
     (group,) = build_groups((BuildRequest(context, target),))
     assert identity in group.command()

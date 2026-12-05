@@ -27,20 +27,28 @@ def files(path: Path) -> Iterator[Path]:
 
 
 def add_routes(plain: Plain, routes: str) -> None:
-    for line in lines(routes):
-        if line:
-            plain.routes[line.lower()] = None
+    plain.routes |= dict.fromkeys(
+        line.lower() for line in lines(routes) if line
+    )
 
 
-def build_lexicon(logs: Sequence[str], routes: Path, salt: str) -> str:
-    plain = Plain()
+def bank_logs(plain: Plain, logs: Sequence[str]) -> None:
     for directory in logs:
         for log in sorted(files(Path(directory))):
             if log.suffix == ".txt":
                 plain.bank_log(read(log))
+
+
+def observe_sources(plain: Plain) -> None:
     for source in sorted(files(Path("crates/verify/src"))):
         if source.suffix == ".rs":
             plain.observer_rust(rust.rust_tokens(read(source)))
+
+
+def build_lexicon(logs: Sequence[str], routes: Path, salt: str) -> str:
+    plain = Plain()
+    bank_logs(plain, logs)
+    observe_sources(plain)
     for path in sorted(Path("docs/behaviours").glob("*.decode.md")):
         plain.decode_notes(read(path))
     add_routes(plain, read(routes))

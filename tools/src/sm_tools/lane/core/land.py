@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from itertools import accumulate
 from pathlib import PurePath
 lazy from collections.abc import Sequence
 lazy from datetime import datetime
@@ -47,7 +48,8 @@ class LandingError(Exception):
 
 
 class RunListingError(LandingError):
-    pass
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
 
 
 @dataclass(frozen=True, slots=True)
@@ -106,14 +108,20 @@ def held(status: str) -> str | None:
 
 
 def worktrees(listing: str) -> FrozenOrderedDict[str, PurePath]:
-    found: dict[str, PurePath] = {}
-    path = None
-    for line in listing.splitlines():
-        if line.startswith(WORKTREE_PREFIX):
-            path = PurePath(line.removeprefix(WORKTREE_PREFIX))
-        elif line.startswith(HEAD_PREFIX) and path:
-            found[line.removeprefix(HEAD_PREFIX)] = path
-    return FrozenOrderedDict(found)
+    lines = listing.splitlines()
+    return FrozenOrderedDict(
+        (line.removeprefix(HEAD_PREFIX), path)
+        for line, path in zip(
+            lines, accumulate(lines, latest_path, initial=None), strict=False
+        )
+        if line.startswith(HEAD_PREFIX) and path is not None
+    )
+
+
+def latest_path(path: PurePath | None, line: str) -> PurePath | None:
+    if line.startswith(WORKTREE_PREFIX):
+        return PurePath(line.removeprefix(WORKTREE_PREFIX))
+    return path
 
 
 def on(cherry: str) -> bool:

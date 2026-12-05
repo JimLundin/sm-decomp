@@ -359,8 +359,6 @@ path = "src/sm_tools/repository/data.py"
 rule = "unused"
 names = [
     "CaptureSeedRow.room_index",
-    "PlayedRun.power_on",
-    "PlayedRun.seed_frame",
     "ReplayBaseline.format",
     "ReplayIndex.engine_api",
     "ReplayIndex.format",
@@ -372,7 +370,7 @@ reason = "msgspec reads these TypedDict fields by name to enforce repository dat
 [[exception]]
 path = "src/sm_tools/repository/progress.py"
 rule = "unused"
-names = ["RunProgress.power_on", "RunProgress.seed_frame", "RunProgress.stop_frame"]
+names = ["RunProgress.stop_frame"]
 reason = "the report consumer reads the run fields by key"
 [[exception]]
 path = "src/sm_tools/repository/shell/progress.py"
@@ -396,12 +394,6 @@ path = "src/sm_tools/ci/shell/check_replay_transition.py"
 rule = "unused"
 names = [
     "CheckRow.receipt_sha256",
-    "ClaimRow.lost_observations",
-    "ClaimRow.test_ids",
-    "ClaimRow.witness_case_ids",
-    "HistoricalRow.before_values",
-    "HistoricalRow.source_sha256",
-    "TransitionDocument.development_check",
     "TransitionDocument.format",
     "TransitionDocument.review_sha256",
 ]
@@ -410,7 +402,7 @@ reason = "msgspec reads the historical claims and transition ledger through thes
 [[exception]]
 path = "src/sm_tools/faults/shell/check_mutants.py"
 rule = "unused"
-names = ["FaultDocument.fault", "FaultDocument.runtime_callers", "ReplayReceipt.format"]
+names = ["ReplayReceipt.format"]
 reason = "msgspec reads these schema fields to check the fault manifest and replay receipt"
 
 [[exception]]

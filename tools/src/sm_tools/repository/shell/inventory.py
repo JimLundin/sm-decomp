@@ -5,6 +5,7 @@ import tempfile
 from pathlib import Path
 lazy from collections.abc import Sequence
 
+import msgspec
 from checks.core.cargo import read_metadata, relative, workspace
 from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 lazy from checks.core.cargo import CargoMetadata
@@ -29,10 +30,20 @@ SCC_OPTIONS = FrozenList((
 ))
 
 
+class SccRow(msgspec.Struct, frozen=True, rename="pascal"):
+    language: str
+    provider: str
+    lines: int
+    code: int
+    comments: int
+    blanks: int
+
+
 def output(command: Sequence[str], root: Path) -> str:
     done = run(command, cwd=root)
     if done.status:
-        message = f"{command[0]} in {root}: {done.output()}"
+        program, *_ = command
+        message = f"{program} in {root}: {done.output()}"
         raise SystemExit(message)
     return done.output()
 
@@ -68,15 +79,15 @@ def measured(
             )
         csv_text = output((scc, *SCC_OPTIONS, "--", *arguments), root)
     rows: list[tuple[str, tuple[str, Counts]]] = []
-    for row in csv.DictReader(io.StringIO(csv_text)):
-        path = row["Provider"]
+    for line in csv.DictReader(io.StringIO(csv_text)):
+        row = msgspec.convert(line, type=SccRow, strict=False)
+        path, language = row.provider, row.language
         counts: Counts = {
-            "lines": int(row["Lines"]),
-            "code": int(row["Code"]),
-            "comments": int(row["Comments"]),
-            "blanks": int(row["Blanks"]),
+            "lines": row.lines,
+            "code": row.code,
+            "comments": row.comments,
+            "blanks": row.blanks,
         }
-        language = row["Language"]
         rows.append((
             CARGO_LOCK if path == countable_lockfile else path,
             (
@@ -131,7 +142,7 @@ def pinned_scc(root: Path) -> str:
         raise SystemExit(1)
     pin = pinned((place / "tools.env").read_text(encoding="utf-8"))
     scc = shutil.which("scc")
-    version = "" if scc is None else output((scc, "--version"), root)
+    version = output((scc, "--version"), root) if scc is not None else ""
     if refused := wrong_scc(version, pin):
         raise SystemExit(refused)
     return str(scc)

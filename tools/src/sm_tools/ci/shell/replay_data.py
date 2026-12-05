@@ -65,12 +65,25 @@ def sha256(path: Path) -> str:
         return hashlib.file_digest(file, "sha256").hexdigest()
 
 
+def required(name: str) -> str:
+    match os.environ.get(name):
+        case str() as value:
+            return value
+        case _:
+            raise KeyError(name)
+
+
 def cipher_env(rom: Path, pin: str = ROM_SHA256) -> dict[str, str]:
     try:
         key = passphrase(rom.read_bytes(), pin)
     except ValueError:
         raise SystemExit(not_the_rom(str(rom))) from None
-    return {"PATH": os.environ["PATH"], "SM_SEED_PASSPHRASE": key}
+    return {"PATH": required("PATH"), "SM_SEED_PASSPHRASE": key}
+
+
+def first_line(text: str) -> str:
+    head, _, _ = text.partition("\n")
+    return head
 
 
 def normalized(info: tarfile.TarInfo) -> tarfile.TarInfo:
@@ -116,7 +129,7 @@ def checked(archive: tarfile.TarFile) -> tarfile.TarFile:
 
 def unseal(sealed: Path, rom: Path) -> None:
     rom.parent.mkdir(parents=True, exist_ok=True)
-    key = {"PATH": os.environ["PATH"], "SM_ROM_KEY": os.environ["SM_ROM_KEY"]}
+    key = {"PATH": required("PATH"), "SM_ROM_KEY": required("SM_ROM_KEY")}
     run(unsealing(str(sealed), str(rom)), key)
 
 
@@ -148,7 +161,10 @@ def fetch(
     with tempfile.TemporaryDirectory() as scratch:
         asset = local or Path(scratch) / ASSET
         if local is None:
-            run(downloading(str(asset)), {"PATH": env["PATH"]})
+            run(
+                downloading(str(asset)),
+                {key: value for key, value in env.items() if key == "PATH"},
+            )
         if refusal := asset_refusal(str(asset), sha256(asset), pins.asset):
             raise SystemExit(refusal)
         plain = Path(scratch) / PLAIN
@@ -167,7 +183,7 @@ def fetch(
                 with tarfile.open(plain, "r:xz") as archive:
                     checked(archive).extractall(install, filter="data")
                 heads = FrozenList(
-                    index.read_text(encoding="utf-8").partition("\n")[0]
+                    first_line(index.read_text(encoding="utf-8"))
                     for index in install.glob(f"cache/*/{ROW_INDEX}")
                 )
                 if refusal := other_format(heads, pins.cache):
