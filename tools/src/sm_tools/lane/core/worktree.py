@@ -3,43 +3,6 @@ lazy from collections.abc import Sequence
 
 from ordered import FrozenList
 
-
-@dataclass(frozen=True, slots=True)
-class DependencyPin:
-    rev: str
-
-
-@dataclass(frozen=True, slots=True)
-class UvSources:
-    ordered: DependencyPin
-
-
-@dataclass(frozen=True, slots=True)
-class UvConfig:
-    sources: UvSources
-
-
-@dataclass(frozen=True, slots=True)
-class StandardsPins:
-    audit: str
-
-
-@dataclass(frozen=True, slots=True)
-class SmToolsConfig:
-    standards: StandardsPins
-
-
-@dataclass(frozen=True, slots=True)
-class ToolConfig:
-    uv: UvConfig
-    sm_tools: SmToolsConfig | None = None
-
-
-@dataclass(frozen=True, slots=True)
-class Pyproject:
-    tool: ToolConfig
-
-
 USAGE = """usage: worktree add <branch> <path> <base> (--issue N... [--unblocked REASON] | --no-issue)
        | seed | standards | status | usage | prune [--dry-run]
 
@@ -112,7 +75,8 @@ def seeded(how: str, commit: str) -> str:
 
 
 def seed_built(commit: str, size: str) -> str:
-    return f"worktree: seed at {commit}, {size.split(maxsplit=1)[0]}"
+    measured = next(iter(size.split()), "")
+    return f"worktree: seed at {commit}, {measured}"
 
 
 GB = 1 << 30
@@ -153,21 +117,33 @@ class Lane:
 
 
 def checkouts(listing: str) -> FrozenList[Checkout]:
-    found: list[Checkout] = []
-    path = head = ""
-    branch: str | None = None
-    for line in listing.split("\0"):
-        if line.startswith("worktree "):
-            path = line.removeprefix("worktree ")
-        elif line.startswith("HEAD "):
-            head = line.removeprefix("HEAD ")
-        elif line.startswith("branch refs/heads/"):
-            branch = line.removeprefix("branch refs/heads/")
-        elif not line and path:
-            found.append(Checkout(path, branch, head))
-            path = head = ""
-            branch = None
-    return FrozenList(found)
+    return FrozenList(
+        checkout
+        for record in listing.split("\0\0")[:-1]
+        if (checkout := listed_checkout(record.split("\0"))) is not None
+    )
+
+
+def field_value(fields: Sequence[str], prefix: str) -> str | None:
+    return next(
+        (
+            field.removeprefix(prefix)
+            for field in reversed(fields)
+            if field.startswith(prefix)
+        ),
+        None,
+    )
+
+
+def listed_checkout(fields: Sequence[str]) -> Checkout | None:
+    path = field_value(fields, "worktree ")
+    if not path:
+        return None
+    return Checkout(
+        path,
+        field_value(fields, "branch refs/heads/"),
+        field_value(fields, "HEAD ") or "",
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -181,23 +157,35 @@ def claims_of(flags: Sequence[str]) -> LaneClaims | None:
         return LaneClaims(FrozenList())
     if not flags or len(flags) % 2:
         return None
-    numbers: list[int] = []
-    reason = None
-    for flag, value in zip(flags[::2], flags[1::2], strict=True):
-        if flag == ISSUE and value.isascii() and value.isdecimal():
-            numbers.append(int(value))
-        elif (
-            flag == UNBLOCKED
-            and reason is None
-            and value.strip()
-            and value not in {ISSUE, NO_ISSUE, UNBLOCKED}
-        ):
-            reason = value
-        else:
-            return None
-    if not numbers or not all(numbers):
+    pairs = FrozenList(zip(flags[::2], flags[1::2], strict=True))
+    numbers = FrozenList(
+        int(value)
+        for flag, value in pairs
+        if flag == ISSUE and value.isascii() and value.isdecimal()
+    )
+    reasons = FrozenList(
+        value
+        for flag, value in pairs
+        if flag == UNBLOCKED
+        and value.strip()
+        and value not in {ISSUE, NO_ISSUE, UNBLOCKED}
+    )
+    if not accepted(numbers, reasons, len(pairs)):
         return None
-    return LaneClaims(FrozenList(dict.fromkeys(numbers)), reason)
+    return LaneClaims(
+        FrozenList(dict.fromkeys(numbers)), next(iter(reasons), None)
+    )
+
+
+def accepted(
+    numbers: Sequence[int], reasons: Sequence[str], flags: int
+) -> bool:
+    return (
+        len(numbers) + len(reasons) == flags
+        and len(reasons) <= 1
+        and all(numbers)
+        and bool(numbers)
+    )
 
 
 def recorded(text: str) -> FrozenList[int]:
@@ -238,7 +226,9 @@ def branch_name(checkout: Checkout) -> str:
 
 def usage_row(build: BuildUsage) -> str:
     on_main = "yes" if build.landed else "no"
-    free = "-" if build.reclaimable is None else gigabytes(build.reclaimable)
+    free = (
+        gigabytes(build.reclaimable) if build.reclaimable is not None else "-"
+    )
     return (
         f"{gigabytes(build.size):>12}  {on_main:>7}  {free:>12}  "
         f"{branch_name(build.checkout)}  {build.checkout.path}"

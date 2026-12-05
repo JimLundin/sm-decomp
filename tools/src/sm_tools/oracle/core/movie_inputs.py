@@ -1,4 +1,6 @@
+import functools
 import hashlib
+from itertools import starmap
 lazy from collections.abc import Sequence
 
 from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
@@ -76,41 +78,70 @@ def check_frames(frames: Sequence[int]) -> None:
 
 
 def parse_lsmv(text: str) -> FrozenList[int]:
-    frames: list[int] = []
-    for number, line in enumerate(text.splitlines(), 1):
-        header, pad = line.split("|", 1)
-        if header not in LSMV_HEADERS or len(pad) != len(LSMV_BUTTONS):
-            message = (
-                f"LSMV line {number}: unsupported reset, subframe or controller"
-            )
-            raise ValueError(message)
-        word = 0
-        for index, (value, button) in enumerate(
-            zip(pad, LSMV_BUTTONS, strict=True)
-        ):
-            if value not in RELEASED and value != button:
-                message = f"LSMV line {number}: invalid button {value!r}"
-                raise ValueError(message)
-            if value == button:
-                word |= 0x8000 >> index
-        frames.append(word)
-    return FrozenList(frames)
+    return FrozenList(starmap(lsmv_word, enumerate(text.splitlines(), 1)))
+
+
+def lsmv_word(number: int, line: str) -> int:
+    header, pad = line.split("|", 1)
+    if header not in LSMV_HEADERS or len(pad) != len(LSMV_BUTTONS):
+        message = (
+            f"LSMV line {number}: unsupported reset, subframe or controller"
+        )
+        raise ValueError(message)
+    buttons = FrozenList(zip(pad, LSMV_BUTTONS, strict=True))
+    invalid = next(
+        (
+            value
+            for value, button in buttons
+            if value not in RELEASED and value != button
+        ),
+        None,
+    )
+    if invalid is not None:
+        message = f"LSMV line {number}: invalid button {invalid!r}"
+        raise ValueError(message)
+    return functools.reduce(
+        int.__or__,
+        (
+            0x8000 >> index
+            for index, (value, button) in enumerate(buttons)
+            if value == button
+        ),
+        0,
+    )
 
 
 def bk2_word(groups: Sequence[Sequence[str]], fields: Sequence[str]) -> int:
-    word = 0
-    for group, field in zip(groups, fields, strict=True):
-        if len(group) != len(field):
-            message = "invalid BK2 button group"
+    return functools.reduce(
+        int.__or__, map(bk2_group, groups, fields, strict=True), 0
+    )
+
+
+def bk2_group(group: Sequence[str], field: str) -> int:
+    if len(group) != len(field):
+        message = "invalid BK2 button group"
+        raise ValueError(message)
+    return functools.reduce(
+        int.__or__,
+        (
+            pressed_bit(name)
+            for name, value in zip(group, field, strict=True)
+            if value not in RELEASED
+        ),
+        0,
+    )
+
+
+def pressed_bit(name: str) -> int:
+    if not name.startswith("P1 "):
+        message = f"active reset, power or extra controller: {name}"
+        raise ValueError(message)
+    match BUTTON_BITS.get(name.removeprefix("P1 ")):
+        case None:
+            message = f"unknown button: {name}"
             raise ValueError(message)
-        for name, value in zip(group, field, strict=True):
-            if value in RELEASED:
-                continue
-            if not name.startswith("P1 "):
-                message = f"active reset, power or extra controller: {name}"
-                raise ValueError(message)
-            word |= BUTTON_BITS[name[3:]]
-    return word
+        case bit:
+            return bit
 
 
 def parse_bk2(text: str) -> FrozenList[int]:

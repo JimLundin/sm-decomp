@@ -25,7 +25,7 @@ def record(
     room: int = ROOM, counter: int = 7839, *, memories: bool = True
 ) -> bytes:
     data = bytearray(HEADER + WRAM)
-    data[HEADER - 1] = int(memories)
+    data[HEADER - 1 : HEADER] = bytes((int(memories),))
     data[HEADER + ROOM_WORD : HEADER + ROOM_WORD + 2] = room.to_bytes(
         2, "little"
     )
@@ -102,15 +102,21 @@ def test_a_seed_needs_its_memories_room_and_frame_counter(
     assert "frame counter 7838, table 7839" in late
 
 
+def flipped(data: bytes, offset: int) -> bytes:
+    return (
+        data[:offset]
+        + bytes(byte ^ 1 for byte in data[offset : offset + 1])
+        + data[offset + 1 :]
+    )
+
+
 def test_work_ram_differs_from_its_capture_only_outside_the_stack_page(
     tmp_path: Path,
 ) -> None:
-    wram = bytearray(record()[HEADER:])
-    wram[0x1F10] ^= 1
-    capture(tmp_path, bytes(wram))
+    wram = flipped(record()[HEADER:], 0x1F10)
+    capture(tmp_path, wram)
     assert outcome(check(tmp_path, record())) == (True, True)
-    wram[0x0010] ^= 1
-    capture(tmp_path, bytes(wram))
+    capture(tmp_path, flipped(wram, 0x0010))
     verdict = check(tmp_path, record())
     assert outcome(verdict) == (False, True)
     assert ": 1 WRAM bytes differ" in verdict.line

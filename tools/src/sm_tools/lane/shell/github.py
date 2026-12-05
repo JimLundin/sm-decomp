@@ -46,9 +46,9 @@ def ci_run(text: str, head: str) -> WorkflowRun | None:
     except msgspec.DecodeError as error:
         message = f"gh run list: {error}"
         raise RunListingError(message) from error
-    for run in runs:
-        if run.head_sha == head and run.event == "pull_request":
-            return WorkflowRun(
+    return next(
+        (
+            WorkflowRun(
                 head,
                 run.status,
                 run.conclusion,
@@ -56,7 +56,11 @@ def ci_run(text: str, head: str) -> WorkflowRun | None:
                 positive_int(run.database_id),
                 positive_int(run.attempt),
             )
-    return None
+            for run in runs
+            if run.head_sha == head and run.event == "pull_request"
+        ),
+        None,
+    )
 
 
 class JobsPage(msgspec.Struct, frozen=True):
@@ -68,12 +72,10 @@ class Job(msgspec.Struct, frozen=True):
     created_at: str
     started_at: str
     conclusion: object = None
-    completed_at: object = None
+    completed_at: str | None = None
 
 
-def timestamp(value: object) -> datetime | None:
-    if not isinstance(value, str):
-        return None
+def timestamp(value: str) -> datetime | None:
     try:
         stamp = datetime.fromisoformat(value)
     except ValueError:
@@ -86,22 +88,23 @@ def job_timing(raw: msgspec.Raw) -> JobTiming | None:
         job = msgspec.json.decode(raw, type=Job)
     except msgspec.DecodeError:
         return None
-    created = timestamp(job.created_at)
-    started = timestamp(job.started_at)
-    if (
-        job.conclusion == "skipped"
-        or created is None
-        or started is None
-        or started < created
-    ):
-        return None
-    completed = timestamp(job.completed_at)
-    return JobTiming(
-        job.name,
-        created,
-        started,
-        completed if completed and completed >= started else None,
-    )
+    match timestamp(job.created_at), timestamp(job.started_at):
+        case datetime() as created, datetime() as started if (
+            job.conclusion != "skipped" and started >= created
+        ):
+            completed = (
+                timestamp(job.completed_at)
+                if job.completed_at is not None
+                else None
+            )
+            return JobTiming(
+                job.name,
+                created,
+                started,
+                completed if completed and completed >= started else None,
+            )
+        case _:
+            return None
 
 
 def job_timings(text: str) -> FrozenList[JobTiming]:

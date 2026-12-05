@@ -122,7 +122,8 @@ def run(
         environment: Mapping[str, str] | None = None,
     ) -> process.Finished:
         assert cwd == root
-        if command[1] == "metadata":
+        _, verb, *_ = command
+        if verb == "metadata":
             metadata = {
                 "packages": [
                     {"id": package, "manifest_path": str(verify / "Cargo.toml")}
@@ -130,7 +131,7 @@ def run(
             }
             return process.Finished(0, json.dumps(metadata).encode(), b"")
         assert environment is not None
-        assert command[1] == ("build" if diagnostic else "test")
+        assert verb == ("build" if diagnostic else "test")
         assert ("--bin" if diagnostic else "--lib") in command
         artifact = {
             "reason": "compiler-artifact",
