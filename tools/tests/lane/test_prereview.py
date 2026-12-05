@@ -1,6 +1,7 @@
 lazy from pathlib import Path
 
 import pytest
+from checks.git import git
 from ordered import FrozenList
 
 from sm_tools.lane.core.prereview import (
@@ -13,7 +14,6 @@ from sm_tools.lane.core.prereview import (
     path_findings,
 )
 from sm_tools.lane.shell.prereview import findings, run
-from sm_tools.shell.process import git_out
 
 TOP = FrozenList(("docs", "tools", "AGENTS.md"))
 LONG = "word " * 25
@@ -150,10 +150,7 @@ def test_quotes_and_possessives_are_stripped() -> None:
 
 
 def test_a_path_marked_planned_is_not_read() -> None:
-    text = (
-        "`tools/later.py` (planned) and `tools/now.py`(planned),"
-        " `tools/here.py`"
-    )
+    text = "`tools/later.py` (planned) and `tools/now.py`(planned), `tools/here.py`"
     assert paths(text) == ("tools/here.py",)
 
 
@@ -175,17 +172,18 @@ def repo(tmp_path: Path) -> Path:
     _ = (tmp_path / "docs/a.md").write_text(
         f"Old {LONG}{LONG}line — kept.\nRun `tools/run.sh`.\n"
     )
-    _ = git_out("init", "-q", "-b", "main", cwd=tmp_path)
+    git(str(tmp_path), "init", "-q", "-b", "main").check_returncode()
     commit(tmp_path, "base: an invented tree")
-    _ = git_out("checkout", "-q", "-b", "lane", cwd=tmp_path)
+    git(str(tmp_path), "checkout", "-q", "-b", "lane").check_returncode()
     return tmp_path
 
 
 def commit(repo: Path, message: str) -> None:
-    _ = git_out("add", "-A", cwd=repo)
-    _ = git_out(
-        *FIXTURE, "commit", "-q", "--allow-empty", "-m", message, cwd=repo
+    git(str(repo), "add", "-A").check_returncode()
+    committed = git(
+        str(repo), *FIXTURE, "commit", "-q", "--allow-empty", "-m", message
     )
+    committed.check_returncode()
 
 
 def append(path: Path, text: str) -> None:

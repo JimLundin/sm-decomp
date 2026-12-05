@@ -10,6 +10,7 @@ from collections import Counter
 from pathlib import Path
 lazy from collections.abc import Generator, Iterator, Sequence
 
+from checks.git import git
 from msgspec import DecodeError
 from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
@@ -57,7 +58,6 @@ from sm_tools.lane.core.worktree import (
 )
 from sm_tools.lane.shell.github import blockers
 from sm_tools.lane.shell.scratch import scratch
-from sm_tools.shell.process import git, git_out
 from sm_tools.shell.repository_data import RepositoryDataError, read
 
 GH = "gh"
@@ -135,11 +135,11 @@ def target_sizes(target: Path) -> tuple[int, int]:
 
 def uncommitted(path: Path) -> FrozenList[str]:
     status = git(
+        str(path),
         "--no-optional-locks",
         "status",
         "--porcelain",
         "--untracked-files=all",
-        cwd=path,
     )
     if status.returncode:
         message = f"git status in {path}: {status.stderr.strip()}"
@@ -153,20 +153,20 @@ def unpushed(path: Path, checkout: Checkout) -> int:
     pushed = f"origin/{checkout.branch}" if checkout.branch else ""
     exists = (
         pushed
-        and not git("rev-parse", "-q", "--verify", pushed, cwd=path).returncode
+        and not git(str(path), "rev-parse", "-q", "--verify", pushed).returncode
     )
     count = git(
+        str(path),
         "rev-list",
         "--count",
         f"{pushed if exists else 'origin/main'}..HEAD",
-        cwd=path,
     )
     text = count.stdout.strip()
     return int(text) if not count.returncode and text.isdigit() else 0
 
 
 def last_activity(path: Path, changed: Sequence[str]) -> float | None:
-    committed = git("log", "-1", "--format=%ct", cwd=path).stdout.strip()
+    committed = git(str(path), "log", "-1", "--format=%ct").stdout.strip()
     times = [float(committed)] if committed.isdigit() else []
     for name in changed:
         with contextlib.suppress(OSError):
@@ -176,11 +176,11 @@ def last_activity(path: Path, changed: Sequence[str]) -> float | None:
 
 def identity(repo: Path, revisions: str) -> FrozenOrderedSet[str]:
     logged = git(
+        str(repo),
         "log",
         "--date=raw",
         "--format=%an%x00%ae%x00%ad%x00%s",
         revisions,
-        cwd=repo,
     )
     if logged.returncode:
         message = f"git log {revisions}: {logged.stderr.strip()}"
@@ -191,11 +191,11 @@ def identity(repo: Path, revisions: str) -> FrozenOrderedSet[str]:
 def landed(checkout: Checkout, repo: Path) -> bool:
     if checkout.branch:
         created = git(
+            str(repo),
             "reflog",
             "show",
             "--format=%H",
             f"refs/heads/{checkout.branch}",
-            cwd=repo,
         ).stdout.split()
         *_, base = created or ("origin/main",)
         try:
@@ -208,13 +208,13 @@ def landed(checkout: Checkout, repo: Path) -> bool:
 
 def head_on_main(checkout: Checkout, repo: Path) -> bool:
     ancestor = git(
-        "merge-base", "--is-ancestor", checkout.head, "origin/main", cwd=repo
+        str(repo), "merge-base", "--is-ancestor", checkout.head, "origin/main"
     )
     return ancestor.returncode == 0
 
 
 def issues_path(path: Path) -> Path:
-    found = git("rev-parse", "--absolute-git-dir", cwd=path).stdout.strip()
+    found = git(str(path), "rev-parse", "--absolute-git-dir").stdout.strip()
     return Path(found) / ISSUES_FILE
 
 
@@ -239,7 +239,9 @@ def lane_of(checkout: Checkout, repo: Path) -> Lane:
 
 
 def worktrees(repo: Path) -> FrozenList[Checkout]:
-    return checkouts(git_out("worktree", "list", "--porcelain", "-z", cwd=repo))
+    listed = git(str(repo), "worktree", "list", "--porcelain", "-z")
+    listed.check_returncode()
+    return checkouts(listed.stdout)
 
 
 def is_lane(checkout: Checkout, seed: Path) -> bool:
@@ -267,18 +269,19 @@ def lanes(repo: Path, seed: Path) -> FrozenList[Lane]:
 def origin_branch_gone(repo: Path, branch: str | None) -> bool:
     if branch is None:
         return False
-    ref = git_out(
+    ref = git(
+        str(repo),
         "for-each-ref",
         "--format=%(upstream:remotename) %(upstream)",
         f"refs/heads/{branch}",
-        cwd=repo,
     )
-    remote, _, upstream = ref.strip().partition(" ")
+    ref.check_returncode()
+    remote, _, upstream = ref.stdout.strip().partition(" ")
     return (
         remote == "origin"
         and bool(upstream)
         and git(
-            "show-ref", "--verify", "--quiet", upstream, cwd=repo
+            str(repo), "show-ref", "--verify", "--quiet", upstream
         ).returncode
         == 1
     )
@@ -286,15 +289,11 @@ def origin_branch_gone(repo: Path, branch: str | None) -> bool:
 
 @contextlib.contextmanager
 def gate_available(path: Path, *, create: bool) -> Generator[bool]:
-    place = Path(
-        git_out(
-            "rev-parse",
-            "--path-format=absolute",
-            "--git-path",
-            GATE_PID,
-            cwd=path,
-        ).strip()
+    found = git(
+        str(path), "rev-parse", "--path-format=absolute", "--git-path", GATE_PID
     )
+    found.check_returncode()
+    place = Path(found.stdout.strip())
     with contextlib.ExitStack() as stack:
         try:
             gate = stack.enter_context(place.open("a+b" if create else "rb"))
@@ -422,7 +421,9 @@ def removed(
     checkout: Checkout, target: Path, repo: Path, seed: Path, *, on_main: bool
 ) -> bool:
     path = Path(checkout.path)
-    if git_out("rev-parse", "HEAD", cwd=path).strip() != checkout.head:
+    head = git(str(path), "rev-parse", "HEAD")
+    head.check_returncode()
+    if head.stdout.strip() != checkout.head:
         print(f"kept {target}: its head changed")
         return False
     if blocker := prune_blocker(checkout, repo, on_main=on_main):
@@ -443,11 +444,11 @@ def status(repo: Path, seed: Path) -> int:
 
 
 def add(branch: str, path: Path, base: str, seed: Path, repo: Path) -> int:
-    common = Path(
-        git_out(
-            "rev-parse", "--path-format=absolute", "--git-common-dir", cwd=repo
-        ).strip()
+    found = git(
+        str(repo), "rev-parse", "--path-format=absolute", "--git-common-dir"
     )
+    found.check_returncode()
+    common = Path(found.stdout.strip())
     with (common / ADD_LOCK).open("a+b") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         return add_and_seed(branch, path, base, seed, repo)
@@ -460,13 +461,13 @@ def add_and_seed(
         print(refused, file=sys.stderr)
         return 3
     added = git(
-        "worktree", "add", "-q", "-b", branch, str(path), base, cwd=repo
+        str(repo), "worktree", "add", "-q", "-b", branch, str(path), base
     )
     if added.returncode != 0:
         print(added.stderr, end="", file=sys.stderr)
         return added.returncode
     commit = (
-        git("rev-parse", "-q", "--verify", "HEAD", cwd=seed)
+        git(str(seed), "rev-parse", "-q", "--verify", "HEAD")
         if seed.is_dir()
         else None
     )
@@ -479,20 +480,20 @@ def add_and_seed(
         return 0
     how = take_build(seed, path / "target")
     dated = date_since(path, commit.stdout.strip())
-    short = git("rev-parse", "--short", "HEAD", cwd=seed).stdout.strip()
+    short = git(str(seed), "rev-parse", "--short", "HEAD").stdout.strip()
     print(seeded(how, short))
     print(dated)
     return 0
 
 
 def build_seed(seed: Path) -> int:
-    _ = git_out("fetch", "-q", "origin")
+    git(".", "fetch", "-q", "origin").check_returncode()
     if seed.is_dir():
-        _ = git_out("checkout", "-q", "--detach", "origin/main", cwd=seed)
+        checkout = ("checkout", "-q", "--detach", "origin/main")
+        git(str(seed), *checkout).check_returncode()
     else:
-        _ = git_out(
-            "worktree", "add", "-q", "--detach", str(seed), "origin/main"
-        )
+        added = ("worktree", "add", "-q", "--detach", str(seed), "origin/main")
+        git(".", *added).check_returncode()
     (seed / SEEDED).unlink(missing_ok=True)
     place = standards(seed)
     if place is None:
@@ -519,7 +520,7 @@ def build_seed(seed: Path) -> int:
         text=True,
         check=True,
     )
-    short = git("rev-parse", "--short", "HEAD", cwd=seed).stdout.strip()
+    short = git(str(seed), "rev-parse", "--short", "HEAD").stdout.strip()
     print(seed_built(short, size.stdout))
     return 0
 
@@ -532,7 +533,7 @@ def fetch_standards(rev: str, place: Path) -> None:
         ("fetch", "-q", "--depth", "1", STANDARDS_URL, rev),
         ("checkout", "-q", "FETCH_HEAD"),
     ):
-        if git(*arguments, cwd=building).returncode != 0:
+        if git(str(building), *arguments).returncode != 0:
             shutil.rmtree(building)
             return
     try:

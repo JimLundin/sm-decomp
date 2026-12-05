@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 lazy from collections.abc import Callable, Sequence
 
+from checks import process
 from ordered import FrozenList
 
 from sm_tools.ci.core.volume import change
@@ -43,7 +44,6 @@ from sm_tools.lane.core.worktree import GH_SECONDS
 from sm_tools.lane.shell.github import ci_run, job_timings
 from sm_tools.lane.shell.scratch import scratch
 from sm_tools.lane.shell.worktree import add, identity, seed_dir, standards
-from sm_tools.shell.process import git as run_git
 
 
 @dataclass(frozen=True, slots=True)
@@ -143,7 +143,7 @@ class Gh:
 
 
 def git(repo: Path, *arguments: str) -> str:
-    done = run_git("-C", str(repo), *arguments)
+    done = process.run("git", "-C", str(repo), *arguments)
     if done.returncode != 0:
         message = f"git {' '.join(arguments)}: {done.stderr.strip()}"
         raise LandingError(message)
@@ -151,12 +151,18 @@ def git(repo: Path, *arguments: str) -> str:
 
 
 def holds(repo: Path, *arguments: str) -> bool:
-    return run_git("-C", str(repo), *arguments).returncode == 0
+    return process.run("git", "-C", str(repo), *arguments).returncode == 0
 
 
 def tip(repo: Path, ref: str) -> str | None:
-    done = run_git(
-        "-C", str(repo), "rev-parse", "-q", "--verify", f"{ref}^{{commit}}"
+    done = process.run(
+        "git",
+        "-C",
+        str(repo),
+        "rev-parse",
+        "-q",
+        "--verify",
+        f"{ref}^{{commit}}",
     )
     return done.stdout.strip() if done.returncode == 0 else None
 
@@ -473,7 +479,9 @@ def push_notes(
             )
             merged = ("merge", "-q", "-s", NOTES_UNION, NOTES_FETCHED)
             _ = git(worktree, "notes", f"--ref={NOTES}", *merged)
-        done = run_git("-C", str(worktree), "push", "-q", "origin", NOTES)
+        done = process.run(
+            "git", "-C", str(worktree), "push", "-q", "origin", NOTES
+        )
         if done.returncode == 0:
             return
         reason = done.stderr.strip()
