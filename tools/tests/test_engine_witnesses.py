@@ -126,8 +126,10 @@ def test_witness_selection_retains_completed_results_and_redacts_output(
     (digest,) = job.receipts
     detail = output.with_name("receipt.toml.details") / f"{digest}.toml"
     contents = detail.read_text(encoding="utf-8")
-    rows = witness_detail(detail).witness
-    assert FrozenList(row.outcome for row in rows) == case.outcomes
+    assert (
+        FrozenList(row.outcome for row in witness_detail(detail).witness)
+        == case.outcomes
+    )
     included = "--include-ignored" if case.target else "--ignored"
     listing, *runs = commands
     assert tuple(listing) == ("--list", included)
