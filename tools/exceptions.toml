@@ -377,11 +377,6 @@ path = "src/sm_tools/repository/progress.py"
 rule = "unused"
 names = ["RunProgress.stop_frame"]
 reason = "the report consumer reads the run fields by key"
-[[exception]]
-path = "src/sm_tools/repository/shell/progress.py"
-rule = "unused"
-names = ["read_progress"]
-reason = "public query for the report document"
 
 [[exception]]
 path = "src/sm_tools/shell/engine_runner.py"

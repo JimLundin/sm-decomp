@@ -4,7 +4,13 @@ lazy from pathlib import Path
 lazy from ordered import FrozenList
 
 from sm_tools.repository.data import Domains, MovieProgress, MovieSeeds
-from sm_tools.repository.progress import by_tag, measure, owned, unowned
+from sm_tools.repository.progress import (
+    by_tag,
+    measure,
+    owned,
+    stretch_gap,
+    unowned,
+)
 from sm_tools.shell.repository_data import RepositoryDataError, read
 lazy from sm_tools.repository.data import Admitted, Milestone, RoomSeedRow
 lazy from sm_tools.repository.progress import Owned, Progress, Tagged
@@ -48,9 +54,12 @@ def read_progress(root: Path) -> Progress:
             message = f"{path}: missing milestone"
             raise RepositoryDataError(message)
     movie = read(root / MOVIE_PROGRESS, MovieProgress)
-    return measure(
-        milestone, _end_frame(root, milestone), movie.stretch, movie.run
-    )
+    total = _end_frame(root, milestone)
+    gap = stretch_gap(movie.stretch, total)
+    if gap is not None:
+        message = f"{root / MOVIE_PROGRESS}: {gap}"
+        raise RepositoryDataError(message)
+    return measure(milestone, total, movie.stretch, movie.run)
 
 
 def read_admitted(root: Path) -> Sequence[Admitted]:
