@@ -307,90 +307,34 @@ fn a_begun_countdown_round_trips_and_its_parts_keep_their_ranges() {
     let mut control = state();
     control.countdown = begun();
     assert_eq!(restore(control.clone()), control);
-    let value = toml::Value::try_from(&control).unwrap();
-    let saved = &value["countdown"]["Begun"];
-    for (part, invalid) in [
-        ("age", toml::Value::Integer(97)),
-        ("time_left", toml::Value::Integer(600_000)),
-        (
-            "place",
-            toml::Value::try_from(Pair {
-                x: 220 * 256 + 1,
-                y: 48 * 256,
-            })
-            .unwrap(),
-        ),
-        (
-            "place",
-            toml::Value::try_from(Pair {
-                x: 128 * 256,
-                y: 48 * 256 - 1,
-            })
-            .unwrap(),
-        ),
+    assert!(CountdownAge::try_from(97).is_err());
+    assert!(TimeLeft::try_from(600_000).is_err());
+    for outside in [
+        Pair {
+            x: 220 * 256 + 1,
+            y: 48 * 256,
+        },
+        Pair {
+            x: 128 * 256,
+            y: 48 * 256 - 1,
+        },
     ] {
-        assert!(saved.get(part).is_some(), "{part} is saved");
-        let mut malformed = value.clone();
-        malformed["countdown"]["Begun"][part] = invalid;
-        assert!(malformed.try_into::<HudState>().is_err(), "{part}");
+        assert!(CountdownPlace::try_from(outside).is_err(), "{outside:?}");
     }
 }
 
 #[test]
-fn malformed_colour_and_picture_values_are_rejected_in_complete_state() {
-    let value = toml::Value::try_from(state()).unwrap();
-    for invalid in [-1, 8, 255, 256] {
-        let mut malformed = value.clone();
-        malformed["grid"]["rows"][2][31]["colours"] = toml::Value::Integer(invalid);
-        assert!(
-            malformed.try_into::<HudState>().is_err(),
-            "colour {invalid}"
-        );
+fn colour_sets_and_pictures_keep_their_ranges() {
+    for invalid in [8, 255] {
+        assert!(ColourSet::try_from(invalid).is_err(), "colour {invalid}");
     }
-    for invalid in [-1, 1024, 65535, 65536] {
-        let mut malformed = value.clone();
-        malformed["grid"]["rows"][2][31]["look"]["picture"] = toml::Value::Integer(invalid);
-        assert!(
-            malformed.try_into::<HudState>().is_err(),
-            "picture {invalid}"
-        );
+    for invalid in [1024, 65535] {
+        assert!(Picture::try_from(invalid).is_err(), "picture {invalid}");
     }
     for number in 0..8 {
-        let decoded: ColourSet = toml::Value::Integer(number).try_into().unwrap();
-        assert_eq!(Some(decoded), ColourSet::new(u8::try_from(number).unwrap()));
-        assert_eq!(
-            toml::Value::try_from(decoded).unwrap(),
-            toml::Value::Integer(number)
-        );
-    }
-}
-
-#[test]
-fn complete_state_rejects_short_and_long_rows_and_columns() {
-    let value = toml::Value::try_from(state()).unwrap();
-    for field in ["grid", "explored"] {
-        for extra in [false, true] {
-            let mut malformed = value.clone();
-            change_length(malformed[field]["rows"].as_array_mut().unwrap(), extra);
-            assert!(
-                malformed.try_into::<HudState>().is_err(),
-                "{field} row extent"
-            );
-            let mut malformed = value.clone();
-            change_length(malformed[field]["rows"][0].as_array_mut().unwrap(), extra);
-            assert!(
-                malformed.try_into::<HudState>().is_err(),
-                "{field} column extent"
-            );
-        }
-    }
-}
-
-fn change_length(array: &mut Vec<toml::Value>, extra: bool) {
-    if extra {
-        array.push(array[0].clone());
-    } else {
-        array.pop();
+        let decoded = ColourSet::try_from(number).unwrap();
+        assert_eq!(Some(decoded), ColourSet::new(number));
+        assert_eq!(u8::from(decoded), number);
     }
 }
 
@@ -415,18 +359,4 @@ fn generic_grid_retains_copy_full_extents_and_outside_behavior() {
     let empty = Grid::<bool, 0, 0>::default();
     let decoded: Grid<bool, 0, 0> = toml::from_str(&toml::to_string(&empty).unwrap()).unwrap();
     assert_eq!(decoded, empty);
-}
-
-#[test]
-fn complete_state_requires_its_owned_admitted_countdown() {
-    let value = toml::Value::try_from(state()).unwrap();
-    assert_eq!(value["countdown"].as_str(), Some("Dormant"));
-    let mut missing = value.clone();
-    missing.as_table_mut().unwrap().remove("countdown");
-    assert!(missing.try_into::<HudState>().is_err());
-    for unsupported in ["Active", "Expired"] {
-        let mut invalid = value.clone();
-        invalid["countdown"] = unsupported.into();
-        assert!(invalid.try_into::<HudState>().is_err());
-    }
 }

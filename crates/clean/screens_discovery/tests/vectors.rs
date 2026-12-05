@@ -662,8 +662,8 @@ fn run_recorded(
         ..vector.after.clone()
     };
     let state = restore(&observation, encounter.scene.home);
-    let saved = toml::Value::try_from(&state).unwrap();
-    let reloaded: DiscoveryState = saved.try_into().unwrap();
+    let saved = toml::to_string(&state).unwrap();
+    let reloaded: DiscoveryState = toml::from_str(&saved).unwrap();
     let mut found = Vec::new();
     if reloaded != state {
         found.push("the saved snapshot reloads differently".to_owned());
