@@ -10,7 +10,7 @@ from ordered import FrozenList
 
 from sm_tools.ci.core.codebase import admitted_markdown, embedded_tree
 from sm_tools.repository.shell.inventory import inventory, output, pinned_scc
-from sm_tools.repository.shell.progress import read_owned
+from sm_tools.repository.shell.progress import read_by_tag, read_owned
 
 
 class Arguments(argparse.Namespace):
@@ -68,11 +68,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             ),
             source,
         )
-        owners = read_owned(source)
+        admitted = admitted_markdown(read_owned(source), read_by_tag(source))
     renderer = MarkdownIt("commonmark", {"html": False}).enable("table")
-    progress = cast(
-        "str", renderer.render(f"{markdown}\n{admitted_markdown(owners)}")
-    )
+    progress = cast("str", renderer.render(f"{markdown}\n{admitted}"))
     template = (
         Path(__file__).with_name("report.html").read_text(encoding="utf-8")
     )
