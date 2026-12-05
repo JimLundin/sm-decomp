@@ -1,8 +1,21 @@
-lazy from pathlib import Path
+from pathlib import Path
 
-from sm_tools.repository.data import Milestone, PlayedRun, RunOutcome, Stretch
-from sm_tools.repository.progress import measure
-from sm_tools.repository.shell.progress import read_progress
+import pytest
+
+from sm_tools.repository.data import (
+    Admitted,
+    Milestone,
+    PlayedRun,
+    RunOutcome,
+    Stretch,
+)
+from sm_tools.repository.progress import measure, owned
+from sm_tools.repository.shell.progress import (
+    MOVIE_PROGRESS,
+    read_owned,
+    read_progress,
+)
+from sm_tools.shell.repository_data import RepositoryDataError
 
 
 def test_progress_counts_overlaps_once_and_preserves_gaps() -> None:
@@ -91,3 +104,49 @@ issue = 1
         5,
         5,
     )
+
+
+def test_admitted_items_are_listed_under_each_owning_issue() -> None:
+    owners = owned([
+        Admitted("borrowed", "lag", [1049]),
+        Admitted("borrowed", "lag and audio", [1049, 1050]),
+        Admitted("seed-held", "the language", [1153]),
+    ])
+
+    assert [
+        (owner.issue, list(owner.borrowed), list(owner.seed_held))
+        for owner in owners
+    ] == [
+        (1049, ["lag", "lag and audio"], []),
+        (1050, ["lag and audio"], []),
+        (1153, [], ["the language"]),
+    ]
+
+
+def test_an_admitted_item_must_name_an_issue(tmp_path: Path) -> None:
+    path = tmp_path / MOVIE_PROGRESS
+    path.parent.mkdir(parents=True)
+    _ = path.write_text(
+        """movie = "any"
+run = []
+stretch = []
+
+[[admitted]]
+kind = "borrowed"
+item = "lag"
+issues = []
+""",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(RepositoryDataError, match="issues"):
+        _ = read_owned(tmp_path)
+
+
+def test_every_reviewed_admitted_item_names_an_issue() -> None:
+    root = Path(__file__).resolve().parent.parent.parent
+
+    owners = read_owned(root)
+
+    assert owners
+    assert all(owner.borrowed or owner.seed_held for owner in owners)

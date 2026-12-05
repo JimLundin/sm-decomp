@@ -110,9 +110,19 @@ class PlayedRun(Struct, frozen=True):
     power_on: bool
 
 
+Issue = Annotated[int, Meta(ge=1)]
+
+
+class Admitted(Struct, frozen=True):
+    kind: Literal["borrowed", "seed-held"]
+    item: Annotated[str, Meta(min_length=1)]
+    issues: Annotated[Sequence[Issue], Meta(min_length=1)]
+
+
 class MovieProgress(Struct, frozen=True):
     run: Sequence[PlayedRun]
     stretch: Sequence[Stretch]
+    admitted: Sequence[Admitted] = ()
 
 
 class LockRow(TypedDict):

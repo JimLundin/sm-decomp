@@ -3,8 +3,10 @@ from collections.abc import Mapping, Sequence
 import msgspec
 from ordered import FrozenList
 
-from sm_tools.ci.core.codebase import embedded_tree
+from sm_tools.ci.core.codebase import admitted_markdown, embedded_tree
+from sm_tools.repository.data import Admitted
 from sm_tools.repository.files import tagged
+from sm_tools.repository.progress import owned
 lazy from sm_tools.repository.files import Counts
 
 type File = tuple[str, int, int, int, int]
@@ -70,3 +72,19 @@ def test_embedding_does_not_let_a_name_end_the_script_element() -> None:
     report = decoded(encoded)
     assert (report.revision, tuple(report.file_fields)) == ("abc", FIELDS)
     assert report.tree == {"name<": ("</script>", 0, 0, 0, 0)}
+
+
+def test_admitted_items_render_under_their_linked_issue() -> None:
+    markdown = admitted_markdown(
+        owned([
+            Admitted("borrowed", "lag", [1049]),
+            Admitted("seed-held", "the language", [1153]),
+        ])
+    )
+
+    assert (
+        "#### [#1049](https://github.com/JimLundin/sm-decomp/issues/1049)\n\n- Borrowed:\n  - lag\n"
+        in markdown
+    )
+    assert "- Held by the seed:\n  - the language\n" in markdown
+    assert "Held by the seed:\n  - lag" not in markdown
