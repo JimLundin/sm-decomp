@@ -111,12 +111,14 @@ class PlayedRun(Struct, frozen=True):
 
 
 Issue = Annotated[int, Meta(ge=1)]
+DomainTag = Annotated[str, Meta(pattern=r"^[A-Z][0-9]+\Z")]
 
 
 class Admitted(Struct, frozen=True):
-    kind: Literal["borrowed", "seed-held"]
+    kind: Literal["borrowed", "seed-held", "masked"]
     item: Annotated[str, Meta(min_length=1)]
-    issues: Annotated[Sequence[Issue], Meta(min_length=1)]
+    issues: Sequence[Issue] = ()
+    tags: Sequence[DomainTag] = ()
 
 
 class MovieProgress(Struct, frozen=True):

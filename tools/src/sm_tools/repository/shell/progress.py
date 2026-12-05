@@ -1,12 +1,13 @@
+lazy from collections.abc import Sequence
 lazy from pathlib import Path
 
 lazy from ordered import FrozenList
 
 from sm_tools.repository.data import Domains, MovieProgress, MovieSeeds
-from sm_tools.repository.progress import measure, owned
+from sm_tools.repository.progress import by_tag, measure, owned, unowned
 from sm_tools.shell.repository_data import RepositoryDataError, read
-lazy from sm_tools.repository.data import Milestone, RoomSeedRow
-lazy from sm_tools.repository.progress import Owned, Progress
+lazy from sm_tools.repository.data import Admitted, Milestone, RoomSeedRow
+lazy from sm_tools.repository.progress import Owned, Progress, Tagged
 
 MOVIE_PROGRESS = "scenarios/replay/movie-progress.toml"
 
@@ -52,5 +53,20 @@ def read_progress(root: Path) -> Progress:
     )
 
 
+def read_admitted(root: Path) -> Sequence[Admitted]:
+    path = root / MOVIE_PROGRESS
+    admitted = read(path, MovieProgress).admitted
+    for entry in admitted:
+        why = unowned(entry)
+        if why is not None:
+            message = f"{path}: {entry.item}: {why}"
+            raise RepositoryDataError(message)
+    return admitted
+
+
 def read_owned(root: Path) -> FrozenList[Owned]:
-    return owned(read(root / MOVIE_PROGRESS, MovieProgress).admitted)
+    return owned(read_admitted(root))
+
+
+def read_by_tag(root: Path) -> FrozenList[Tagged]:
+    return by_tag(read_admitted(root))
