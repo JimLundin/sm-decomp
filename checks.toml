@@ -1,7 +1,7 @@
 # The repository's own checks, run as suites of the standards' runner after the Rust tier's
 # format, lint and test units (docs/BUILDING.md). The Rust comment suite calls the shared
 # comment rule. A suite without paths or packages reads the
-# whole project. The ROM suites read their inputs from `replay-data run`.
+# whole project. The ROM suites' runners supply the installed replay data themselves.
 
 [[suite]]
 name = "rust-comments"
@@ -145,7 +145,7 @@ packages = ["app", "tools"]
 
 [[suite]]
 name = "replay"
-command = "uv run -q --locked --project tools replay-data run run baseline target/replay-receipt.toml"
+command = "uv run -q --locked --project tools run baseline target/replay-receipt.toml"
 [[suite.when]]
 tier = "step"
 packages = ["tools", "verify"]
@@ -170,7 +170,7 @@ paths = [
 
 [[suite]]
 name = "content-tests"
-command = "uv run -q --locked --project tools replay-data run run content"
+command = "uv run -q --locked --project tools run content"
 [[suite.when]]
 tier = "step"
 packages = ["data", "import"]
@@ -190,7 +190,7 @@ paths = [
 
 [[suite]]
 name = "faults"
-command = "uv run -q --locked --project tools replay-data run check-mutants selectable"
+command = "uv run -q --locked --project tools check-mutants selectable"
 [[suite.when]]
 tier = "step"
 packages = ["tools", "verify", "game"]

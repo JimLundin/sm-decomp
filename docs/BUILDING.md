@@ -99,7 +99,7 @@ gh workflow run ci.yml --ref BRANCH -f target=replay::native_search::tests::nati
 CI installs the pinned fixtures and checks the selected case against its reviewed baseline,
 or runs exactly one matching library test, including ignored tests. A failing job prints the
 command to rerun it on the same commit. An empty target runs full CI.
-`uv run --locked --project tools replay-data run run baseline target/replay-receipt.toml` runs
+`uv run --locked --project tools run baseline target/replay-receipt.toml` runs
 the required witnesses beside three shards of the indexed check. The runner merges the shard
 receipts into the same TOML an unsharded check writes. Set `SM_REPLAY_SHARDS` to change the shard
 count within the number of indexed cases.
@@ -110,7 +110,7 @@ receipts live beside that file in its `.details` directory, named by their SHA-2
 CI on main uploads the receipts it writes as the `runner-receipts` artifact, and the dashboard
 shows those from main's latest upload.
 
-Locally, `uv run --locked --project tools replay-data run run case ID` builds the verifier
+Locally, `uv run --locked --project tools run case ID` builds the verifier
 from the checkout and checks the case. Use `--write FILE` to keep the observed case receipt,
 including when baseline comparison fails. Set `SM_REPLAY_BIN` to use a prebuilt
 `replay` binary. A raw diagnostic uses explicit sources.
@@ -120,16 +120,15 @@ uv run --locked --project tools run case ID --raw \
   --cache CACHE --rom ROM --native NATIVE --bundle BUNDLE
 ```
 
-The command `uv run --locked --project tools replay-data run
-run witnesses TEST` runs one library test. `replay-data run` gives the command the
-[witness environment](#setting-up-on-linux).
+The command `uv run --locked --project tools run witnesses TEST` runs one library test. The
+runner gives the test the [witness environment](#setting-up-on-linux).
 
 ## Run the replay faults
 
 Run the full manifest locally with one build, on the replay data:
 
 ```sh
-uv run --locked --project tools replay-data run check-mutants
+uv run --locked --project tools check-mutants
 ```
 
 CI runs the same full manifest. The checker builds one executable in a private directory.
@@ -208,10 +207,11 @@ the install it replaced, for runs still reading it, and deletes the older ones. 
 symlink take turns.
 
 **The witness environment** is what the ROM suites and the replay tools read: the ROM, the
-record cache, the native fixtures, the lsnes lock and the receipts' paths. `replay-data run
-COMMAND` runs a command with it, every path taken from one install: `SM_REPLAY_DATA`, by default
+record cache, the native fixtures, the lsnes lock and the receipts' paths. The runner (`run`,
+except `run vectors` and `run case --raw`) and `check-mutants` (bare or `selectable`) supply it
+themselves, every path taken from one install: `SM_REPLAY_DATA`, by default
 `$TEMP/collab/replay-data/current`, which holds the ROM `fetch` linked beside the data, and the
-lock of the checkout it runs in. It resolves `current` when it starts, so one run reads one
+lock of the tools' checkout. It resolves `current` when it starts, so one run reads one
 install throughout, and it refuses an install that `replay-data check` finds stale or that links
 no ROM. The stamp `fetch` writes holds the asset pin and the record cache's format, and `check`
 refuses an install when either differs from the checkout's. One install serves every lane.
@@ -265,7 +265,7 @@ Rebuild the salted scanner data with
    successfully when every declaration holds.
 
    ```sh
-   uv run --locked --project tools replay-data run run played
+   uv run --locked --project tools run played
    ```
 
    Select reviewed runs by appending `ROW` or `ROW/START-END`. With `--diagnostic
