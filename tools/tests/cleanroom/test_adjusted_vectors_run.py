@@ -41,7 +41,7 @@ from sm_tools.shell import engine_runner, run_context
 from tests.receipts import saved_receipt
 
 FIXTURES = (
-    Path(__file__).resolve().parents[2]
+    Path(__file__).resolve().parent.parent.parent
     / "cleanroom"
     / "adjusted_vectors_fixtures"
 )
@@ -90,7 +90,22 @@ def rules(row: TomlTable) -> TomlTable:
 
 
 def ids(text: str) -> FrozenList[str]:
-    return FrozenList(str(row["id"]) for row in vectors(text))
+    return FrozenList(str(row.get("id")) for row in vectors(text))
+
+
+def first[T](items: Sequence[T]) -> T:
+    item, *_ = items
+    return item
+
+
+def second[T](items: Sequence[T]) -> T:
+    _, item, *_ = items
+    return item
+
+
+def last[T](items: Sequence[T]) -> T:
+    *_, item = items
+    return item
 
 
 def model(step_rule: str = "step", id_ends: str = "") -> Callable[[str], bool]:
@@ -165,7 +180,7 @@ def demo(root: Path, text: str, selection: str | None) -> Path:
     _ = spec.write_text("### Step\n- switch: Parameter.\n", newline="\n")
     metadata = root / "tools/cleanroom/adjusted_rule_owners/demo.toml"
     metadata.parent.mkdir(parents=True)
-    probe = "" if selection is None else f'[probe]\ntest = "{selection}"\n'
+    probe = f'[probe]\ntest = "{selection}"\n' if selection is not None else ""
     _ = metadata.write_text(f'[owners]\nstep = ["Step"]\n{probe}', newline="\n")
     (root / "crates/clean/demo").mkdir(parents=True)
     path = root / "scenarios/vectors/demo.toml"
@@ -407,13 +422,13 @@ def test_one_build_answers_every_probe_of_its_vectors(
         ("direct", "--exact"),
         ("direct", "--exact"),
     ]
-    assert [ids(t)[1] for _, t in runs] == [
+    assert [second(ids(t)) for _, t in runs] == [
         "adjusted",
         "adjusted",
         "adjusted-probe",
         "adjusted-probe",
     ]
-    assert ["rules" in vectors(t)[1] for _, t in runs] == [
+    assert ["rules" in second(vectors(t)) for _, t in runs] == [
         True,
         True,
         False,
@@ -468,17 +483,21 @@ def test_linked_files_require_valid_reviewed_test_selection() -> None:
 def expected_file(
     text: str, *, without: Sequence[str] | None
 ) -> dict[str, object]:
-    rows = [dict(row) for row in vectors(text)]
-    rows[1]["id"] = "adjusted-probe"
+    before, row, *after = vectors(text)
+    renamed: TomlTable = {**row, "id": "adjusted-probe"}
     if without is not None:
-        left = dict(rules(rows[1]))
-        for rule in without or tuple(left):
-            del left[rule]
-        if left:
-            rows[1]["rules"] = left
-        else:
-            del rows[1]["rules"]
-    return {**parsed(text, "the vector file"), "vector": rows}
+        dropped = FrozenOrderedSet(without or tuple(rules(row)))
+        left: TomlTable = {
+            rule: value
+            for rule, value in rules(row).items()
+            if rule not in dropped
+        }
+        kept = {key: value for key, value in renamed.items() if key != "rules"}
+        renamed = {**kept, "rules": left} if left else kept
+    return {
+        **parsed(text, "the vector file"),
+        "vector": [before, renamed, *after],
+    }
 
 
 def test_replacement_preserves_all_other_parsed_content() -> None:
@@ -490,7 +509,7 @@ def test_replacement_preserves_all_other_parsed_content() -> None:
             + rule_lines
             + '[vector.note]\nid = "nested-id"\ntext = "keep"\n[[annotation]]\nid = "between"\n[[vector]]\nid = "later"\nentries = ["Fixed"]\nbefore = 5\nafter = 6\n[[annotation]]\nid = "after"\n'
         )
-        candidate = candidates(text)[0]
+        candidate = first(candidates(text))
         for keep_rules in (False, True):
             probed = probe(text, candidate, keep_rules=keep_rules)
             expected = expected_file(text, without=None if keep_rules else ())
@@ -523,7 +542,7 @@ def test_shared_vector_proves_each_executed_parameter_separately() -> None:
 
     def answer(probed: str) -> bool:
         rows = vectors(probed)
-        probes.append(rules(rows[1]))
+        probes.append(rules(second(rows)))
         return len(rows) == 2 and all(
             integer(row, "after")
             == integer(row, "before")
@@ -632,7 +651,7 @@ def test_selective_replacement_preserves_nested_unrelated_overrides() -> None:
         )
         probed = probe(
             text,
-            candidates(text)[0],
+            first(candidates(text)),
             keep_rules=False,
             remove_rules=FrozenOrderedSet(("step",)),
         )
@@ -707,7 +726,7 @@ def test_reference_only_crash_or_launch_failure_cannot_prove_a_parameter(
     patch_runner(monkeypatch, tmp_path, build)
     with pytest.raises(CannotProbeError):
         _ = check_domains(tmp_path, ("demo",))
-    assert ["rules" in vectors(t)[-1] for _, t in receipts(receipt)] == [
+    assert ["rules" in last(vectors(t)) for _, t in receipts(receipt)] == [
         True,
         True,
         False,
@@ -835,6 +854,6 @@ def test_a_toml_error_in_the_owners_or_the_vectors_is_a_refusal(
             )
         status = run(("--owners", "demo"), root)
         errors = capsys.readouterr().err
-        assert status == (0 if broken is None else 2), errors
+        assert status == (2 if broken is not None else 0), errors
         assert bool(errors) == (broken is not None)
         assert not errors or errors.startswith("adjusted_vectors_run: ")
