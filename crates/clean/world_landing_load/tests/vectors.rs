@@ -108,7 +108,14 @@ enum NoneWord {
 #[serde(untagged)]
 enum RunRecord {
     Kept(usize, KeptWord),
-    Cells(usize, toml::Value, u8, String),
+    Cells(usize, Tile, u8, String),
+}
+
+#[derive(Deserialize, Debug)]
+#[serde(untagged)]
+enum Tile {
+    Named(String),
+    Index(u16),
 }
 
 #[derive(Deserialize, Debug, PartialEq, Eq)]
@@ -183,13 +190,15 @@ fn picture(index: u16) -> Picture {
     Picture::new(index).unwrap()
 }
 
-fn tile_name(tile: &toml::Value) -> Picture {
-    match tile.as_str() {
-        Some("TopBand") => picture(TOP_BAND_TILE),
-        Some("FirstBlank") => picture(FIRST_BLANK_TILE),
-        Some("SecondBlank") => picture(SECOND_BLANK_TILE),
-        Some(other) => panic!("unknown tile {other}"),
-        None => picture(u16::try_from(tile.as_integer().unwrap()).unwrap()),
+fn tile_name(tile: &Tile) -> Picture {
+    match tile {
+        Tile::Named(name) => match name.as_str() {
+            "TopBand" => picture(TOP_BAND_TILE),
+            "FirstBlank" => picture(FIRST_BLANK_TILE),
+            "SecondBlank" => picture(SECOND_BLANK_TILE),
+            other => panic!("unknown tile {other}"),
+        },
+        Tile::Index(index) => picture(*index),
     }
 }
 
