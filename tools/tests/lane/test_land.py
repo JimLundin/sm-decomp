@@ -20,7 +20,6 @@ from sm_tools.lane.core.land import (
 from sm_tools.lane.shell import land as lane_land
 from sm_tools.lane.shell.github import ci_run
 from sm_tools.lane.shell.land import Landing, git, pick, push_notes
-from sm_tools.shell.process import git_out
 
 RECORDING = FrozenList((
     FrozenList(("git", "notes", "--ref=checks", "add", "-f", "-m", "a pass")),
@@ -200,8 +199,8 @@ def fixture(
         monkeypatch.setenv(name, value)
     origin = tmp_path / "origin.git"
     repo = tmp_path / "repo"
-    _ = git_out("init", "-q", "--bare", "-b", "main", str(origin))
-    _ = git_out("init", "-q", "-b", "main", str(repo))
+    _ = git(tmp_path, "init", "-q", "--bare", "-b", "main", str(origin))
+    _ = git(tmp_path, "init", "-q", "-b", "main", str(repo))
     made = Fixture(tmp_path, origin, repo, capsys)
     _ = commit(repo, "base.txt")
     _ = git(repo, "remote", "add", "origin", str(origin))
@@ -653,14 +652,14 @@ def racers(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Racers:
     for name, value in ENVIRONMENT.items():
         monkeypatch.setenv(name, value)
     origin = tmp_path / "origin.git"
-    _ = git_out("init", "-q", "--bare", "-b", "main", str(origin))
+    _ = git(tmp_path, "init", "-q", "--bare", "-b", "main", str(origin))
     seeded = tmp_path / "seeded"
-    _ = git_out("init", "-q", "-b", "main", str(seeded))
+    _ = git(tmp_path, "init", "-q", "-b", "main", str(seeded))
     _ = commit(seeded, "base.txt")
     _ = git(seeded, "push", "-q", str(origin), "main")
     clones = (tmp_path / "ours", tmp_path / "theirs")
     for clone in clones:
-        _ = git_out("clone", "-q", str(origin), str(clone))
+        _ = git(tmp_path, "clone", "-q", str(origin), str(clone))
     return Racers(origin, *clones)
 
 

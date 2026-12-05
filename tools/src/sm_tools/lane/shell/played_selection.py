@@ -7,12 +7,13 @@ from pathlib import Path
 lazy from collections.abc import Mapping, Sequence
 lazy from typing import IO
 
+from checks.git import git
 from ordered import FrozenList
 
 from sm_tools.ci.core.replay_data import LOCK
 from sm_tools.ci.core.witnesses import single_test, verdict_without_output
 from sm_tools.core.engine_runner import BuildContext, BuildRequest, CargoTarget
-from sm_tools.shell import process, run_context
+from sm_tools.shell import run_context
 from sm_tools.shell.engine_runner import Job, JobResult, workspace_packages
 lazy from sm_tools.core.engine_runner import Receipt
 
@@ -179,7 +180,9 @@ def run(arguments: Sequence[str]) -> int:
     ):
         print(f"played: set {missing}", file=sys.stderr)
         return 2
-    root = Path(process.git_out("rev-parse", "--show-toplevel").strip())
+    top = git(".", "rev-parse", "--show-toplevel")
+    top.check_returncode()
+    root = Path(top.stdout.strip())
     environment = os.environ | {
         "SM_LOCK": os.environ.get("SM_LOCK") or str(root / LOCK)
     }

@@ -1,12 +1,12 @@
 lazy from collections.abc import Mapping, Sequence
 lazy from pathlib import Path
 
+from checks.git import git
 from ordered import FrozenList, FrozenOrderedDict
 
 from sm_tools.ci.core.replay_data import PINS, ROM_LINK
 from sm_tools.ci.shell.replay_data import current
 from sm_tools.shell.engine_runner import Job, Selection, run_selection
-from sm_tools.shell.process import git_out
 lazy from sm_tools.core.engine_runner import Receipt
 
 
@@ -51,8 +51,10 @@ def execute(
     receipt = environment.get("SM_RUN_RECEIPT")
     output = root / (receipt or f"target/engine-runs/{name}.toml")
     output.parent.mkdir(parents=True, exist_ok=True)
+    head = git(str(root), "rev-parse", "HEAD")
+    head.check_returncode()
     selection = Selection(
-        git_out("rev-parse", "HEAD", cwd=root).strip(),
+        head.stdout.strip(),
         name,
         FrozenOrderedDict(inputs)
         if inputs is not None

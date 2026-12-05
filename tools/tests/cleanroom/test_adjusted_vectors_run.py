@@ -3,8 +3,10 @@ from pathlib import Path
 lazy from collections.abc import Callable, Mapping, Sequence
 
 import pytest
+from checks.process import run as run_process
 from msgspec.json import decode
 from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+lazy from checks.process import ProcessResult
 
 from sm_tools.cleanroom.core.adjusted_vectors_run import (
     CannotProbeError,
@@ -371,14 +373,14 @@ def patch_runner(
     def packages(_root: Path) -> Mapping[Path, str]:
         return {root / "crates/clean/demo": "demo"}
 
-    def revision(*_arguments: str, cwd: Path | None = None) -> str:
-        assert cwd == root
-        return "test-revision"
+    def revision(directory: str, *_arguments: str) -> ProcessResult:
+        assert directory == str(root)
+        return run_process("echo", "test-revision")
 
     monkeypatch.delenv("SM_RUN_RECEIPT", raising=False)
     monkeypatch.setattr(engine_runner, "build", build)
     monkeypatch.setattr(engine_runner, "workspace_packages", packages)
-    monkeypatch.setattr(run_context, "git_out", revision)
+    monkeypatch.setattr(run_context, "git", revision)
 
 
 def test_one_build_answers_every_probe_of_its_vectors(

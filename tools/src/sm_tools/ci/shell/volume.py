@@ -3,6 +3,7 @@ import tempfile
 from pathlib import Path
 
 from checks.core.cargo import closure
+from checks.git import git
 from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 lazy from checks.core.cargo import CargoMetadata
 
@@ -21,7 +22,6 @@ from sm_tools.repository.shell.inventory import (
     pinned_scc,
     worktree_paths,
 )
-from sm_tools.shell.process import git
 
 type Counts = FrozenOrderedDict[str, int]
 EDGES = FrozenOrderedSet(("normal", "build"))
@@ -65,7 +65,7 @@ def at(revision: str, root: Path, scc: str) -> Counts:
         try:
             return counts(checkout, scc, commit)
         finally:
-            _ = git("worktree", "remove", "--force", str(checkout), cwd=root)
+            _ = git(str(root), "worktree", "remove", "--force", str(checkout))
 
 
 def main() -> int:
@@ -77,7 +77,7 @@ def main() -> int:
         case _:
             print(USAGE, file=sys.stderr)
             return 2
-    root = Path(git("rev-parse", "--show-toplevel").stdout.strip())
+    root = Path(git(".", "rev-parse", "--show-toplevel").stdout.strip())
     scc = pinned_scc(root)
     before = (earlier, at(earlier, root, scc)) if earlier is not None else None
     print(report(counts(root, scc), before), end="")

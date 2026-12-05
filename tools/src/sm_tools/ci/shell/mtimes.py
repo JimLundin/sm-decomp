@@ -3,6 +3,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from checks.git import git
 from ordered import FrozenList
 
 from sm_tools.ci.core.mtimes import (
@@ -18,11 +19,12 @@ from sm_tools.ci.core.mtimes import (
     recorded_line,
     restored,
 )
-from sm_tools.shell.process import git, git_out
 
 
 def tracked(root: Path, *arguments: str) -> FrozenList[str]:
-    return names(git_out(*arguments[:1], "-z", *arguments[1:], cwd=root))
+    done = git(str(root), *arguments[:1], "-z", *arguments[1:])
+    done.check_returncode()
+    return names(done.stdout)
 
 
 def date_since(root: Path, built_from: str) -> str:
@@ -50,7 +52,7 @@ def touch_all(root: Path) -> None:
 
 def has_commit(root: Path, commit: str) -> bool:
     return (
-        git("cat-file", "-e", f"{commit}^{{commit}}", cwd=root).returncode == 0
+        git(str(root), "cat-file", "-e", f"{commit}^{{commit}}").returncode == 0
     )
 
 
@@ -93,7 +95,7 @@ def restore(root: Path) -> int:
 
 
 def record(root: Path) -> int:
-    commit = git("rev-parse", "--verify", "HEAD", cwd=root).stdout.strip()
+    commit = git(str(root), "rev-parse", "--verify", "HEAD").stdout.strip()
     (root / RECORD).parent.mkdir(parents=True, exist_ok=True)
     _ = (root / RECORD).write_text(commit + "\n", encoding="utf-8")
     print(recorded_line(commit))
