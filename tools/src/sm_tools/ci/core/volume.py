@@ -2,7 +2,6 @@ import re
 from pathlib import PurePosixPath
 lazy from collections.abc import Mapping, Sequence
 
-from checks.core.cargo import Package
 from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 lazy from sm_tools.repository.files import File
@@ -37,11 +36,11 @@ def no_app(binary: Sequence[str], root: str) -> str | None:
 def rust_source_lines(file: File) -> tuple[str, int] | None:
     match file:
         case {
-            "crate": Package() as crate,
+            "crate": crate,
             "role": "src",
             "language": "Rust",
             "counts": {"code": code},
-        }:
+        } if crate is not None:
             return crate.path, code
         case {"crate": _, "role": _, "language": _, "counts": _}:
             return None

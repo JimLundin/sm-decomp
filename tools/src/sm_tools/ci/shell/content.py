@@ -1,8 +1,8 @@
 import argparse
 import os
 import sys
-lazy from pathlib import Path
 lazy from collections.abc import Mapping, Sequence
+lazy from pathlib import Path
 
 from ordered import FrozenList
 
