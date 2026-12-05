@@ -4,12 +4,12 @@ from pathlib import Path
 from random import SystemRandom
 lazy from collections.abc import Iterator, Sequence
 
-from sm_tools.cleanroom.core.lexicon import Plain, lines, normalise
+from sm_tools.cleanroom.core.lexicon import Plain, lines
 from sm_tools.repository import rust
 
 LEXICON = Path("tools/cleanroom/scan_lexicon")
 SALT_BYTES = 8
-USAGE = "usage: cleanroom lexicon LOGS_DIR... -- WORDS ROUTES"
+USAGE = "usage: cleanroom lexicon LOGS_DIR... -- ROUTES"
 
 
 def read(path: Path) -> str:
@@ -26,34 +26,24 @@ def files(path: Path) -> Iterator[Path]:
         yield path
 
 
-def add_markers(plain: Plain, words: str, routes: str) -> None:
-    for line in lines(words):
-        word = line.partition("#")[0].strip()
-        if word:
-            plain.names[f"u:{normalise(word)}"] = None
+def add_routes(plain: Plain, routes: str) -> None:
     for line in lines(routes):
         if line:
             plain.routes[line.lower()] = None
 
 
-def build_lexicon(
-    logs: Sequence[str], words: Path, routes: Path, salt: str
-) -> str:
+def build_lexicon(logs: Sequence[str], routes: Path, salt: str) -> str:
     plain = Plain()
     for directory in logs:
         for log in sorted(files(Path(directory))):
             if log.suffix == ".txt":
                 plain.bank_log(read(log))
-    sources = Path("crates/verify/src")
-    original = sources / "source.rs"
-    plain.observer_rust(rust.rust_tokens(read(original)))
-    for source in sorted(files(sources)):
-        if source.suffix == ".rs" and source.name != original.name:
+    for source in sorted(files(Path("crates/verify/src"))):
+        if source.suffix == ".rs":
             plain.observer_rust(rust.rust_tokens(read(source)))
-    plain.observer_rust(rust.rust_tokens(read(Path("crates/data/src/pose.rs"))))
     for path in sorted(Path("docs/behaviours").glob("*.decode.md")):
         plain.decode_notes(read(path))
-    add_markers(plain, read(words), read(routes))
+    add_routes(plain, read(routes))
     outputs, summary = plain.contents(salt)
     LEXICON.mkdir(parents=True, exist_ok=True)
     for name, body in outputs.items():
@@ -63,10 +53,9 @@ def build_lexicon(
 
 def run(args: Sequence[str], *, salt: str | None = None) -> tuple[str, bool]:
     match list(args):
-        case ["lexicon", *logs, "--", words, routes] if "--" not in logs:
+        case ["lexicon", *logs, "--", routes] if "--" not in logs:
             return build_lexicon(
                 logs,
-                Path(words),
                 Path(routes),
                 salt or SystemRandom().randbytes(SALT_BYTES).hex(),
             ), False

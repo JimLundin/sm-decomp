@@ -66,7 +66,6 @@ fn the_probe_records_the_cli_and_refuses_a_changed_one() {
     assert!(refused.is_err());
 }
 use crate::lexicon::Lexicon;
-use crate::scan::Allow;
 
 #[test]
 fn the_cli_loads_no_settings_mcp_servers_or_commands_of_its_own() {
@@ -86,14 +85,15 @@ fn the_cli_loads_no_settings_mcp_servers_or_commands_of_its_own() {
 }
 
 #[test]
-fn the_name_scan_answers_counts_lines_and_new_bytes_and_never_the_words() {
+fn the_scan_answers_counts_lines_and_new_bytes_and_never_the_words() {
     let mut lex = Lexicon::default();
-    lex.names.insert(crate::salted::hash(&lex.salt, "u:quux"));
-    let request = "[[file]]\npath = \"a.rs\"\nhead = \"fn f() {}\\nlet quux = 1;\\n\"\n\n\
-                       [[file]]\npath = \"b.rs\"\nhead = \"quux\\nnew\\n\"\n";
-    let start = |path: &str| (path == "b.rs").then(|| "quux\n".to_owned());
-    let (out, failed) = names_in(&lex, &Allow::parse(""), request, start).unwrap();
-    assert_eq!(out, "a.rs\t1\t2\t24\nb.rs\t0\t\t4\n");
+    lex.addresses
+        .insert(crate::salted::hash(&lex.salt, "w:AB12"));
+    let request = "[[file]]\npath = \"a.rs\"\nhead = \"fn f() {}\\nlet x = 0xAB12;\\n\"\n\n\
+                       [[file]]\npath = \"b.rs\"\nhead = \"0xAB12\\nnew\\n\"\n";
+    let start = |path: &str| (path == "b.rs").then(|| "0xAB12\n".to_owned());
+    let (out, failed) = names_in(&lex, request, start).unwrap();
+    assert_eq!(out, "a.rs\t1\t2\t26\nb.rs\t0\t\t4\n");
     assert!(failed);
 }
 
@@ -104,12 +104,12 @@ fn a_request_cannot_name_a_file_s_start_and_pays_for_every_line_the_export_did_n
     let named = format!(
         "[[file]]\npath = \"crates/clean/a/src/w.rs\"\nstart = '''{w}'''\nhead = '''{w}'''\n"
     );
-    assert!(names_in(&lex, &Allow::parse(""), &named, |_| None).is_err());
+    assert!(names_in(&lex, &named, |_| None).is_err());
     let twice = format!(
         "[[file]]\npath = \"crates/clean/a/src/w.rs\"\nhead = '''{w}'''\n\n\
              [[file]]\npath = \"crates/clean/a/src/w.rs\"\nhead = '''{w}'''\n"
     );
-    let (out, _) = names_in(&lex, &Allow::parse(""), &twice, |_| None).unwrap();
+    let (out, _) = names_in(&lex, &twice, |_| None).unwrap();
     let charged: Vec<usize> = out
         .lines()
         .map(|l| l.rsplit('\t').next().unwrap().parse().unwrap())
@@ -118,7 +118,7 @@ fn a_request_cannot_name_a_file_s_start_and_pays_for_every_line_the_export_did_n
 }
 
 #[test]
-fn the_name_scan_reads_the_start_from_the_lane_s_baseline_alone() {
+fn the_scan_reads_the_start_from_the_lane_s_baseline_alone() {
     let base = std::env::temp_dir().join(format!("cleanroom-baseline-{}", std::process::id()));
     let _ = fs::remove_dir_all(&base);
     let lane = Lane {
@@ -256,9 +256,9 @@ fn the_box_reads_its_export_and_nothing_outside_it() {
         repo.join("docs/behaviours/samus-movement.decode.md"),
         Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml"),
         Path::new("/opt/cleanroom/tools/cleanroom/scan_lexicon/salt").to_owned(),
-        Path::new("/opt/cleanroom/tools/cleanroom/scan_lexicon/names").to_owned(),
+        Path::new("/opt/cleanroom/tools/cleanroom/scan_lexicon/addresses").to_owned(),
         Path::new("/opt/cleanroom/tools/cleanroom/scan_lexicon/routes").to_owned(),
-        repo.join("tools/cleanroom/scan_lexicon/names"),
+        repo.join("tools/cleanroom/scan_lexicon/addresses"),
         repo.join("tools/cleanroom/scan_lexicon/routes"),
     ]
     .iter()

@@ -11,7 +11,6 @@ use serde::{Deserialize, Serialize};
 use crate::import::{GIT_READ_ONLY, git_breaches};
 use crate::lexicon::Lexicon;
 use crate::process::{Lane, exports_root, git, output, repo};
-use crate::scan::Allow;
 use crate::{rules, scan, vocabulary};
 
 pub const IMAGE: &str = "sm-cleanroom-root:1";
@@ -536,7 +535,7 @@ struct ScanRequest {
 }
 
 pub fn names(request: &str, trusted: &Path, lane: &Path) -> Result<(String, bool), String> {
-    let (lex, allow) = vocabulary(trusted)?;
+    let lex = vocabulary(trusted)?;
     let lane = Lane {
         export: PathBuf::new(),
         dir: lane.to_owned(),
@@ -544,7 +543,7 @@ pub fn names(request: &str, trusted: &Path, lane: &Path) -> Result<(String, bool
     let root = fs::read_to_string(lane.export_root())
         .map_err(|e| format!("{}: {e}", lane.export_root().display()))?;
     let baseline = lane.baseline();
-    names_in(&lex, &allow, request, |path| {
+    names_in(&lex, request, |path| {
         let out = git(&baseline)
             .args(["cat-file", "blob", &format!("{}:{path}", root.trim())])
             .stdin(Stdio::null())
@@ -559,7 +558,6 @@ pub fn names(request: &str, trusted: &Path, lane: &Path) -> Result<(String, bool
 
 fn names_in(
     lex: &Lexicon,
-    allow: &Allow,
     request: &str,
     start: impl Fn(&str) -> Option<String>,
 ) -> Result<(String, bool), String> {
@@ -568,7 +566,7 @@ fn names_in(
     let mut total = 0usize;
     for file in &request.file {
         let start = start(&file.path);
-        let found = scan::added(lex, allow, &file.path, start.as_deref(), &file.head);
+        let found = scan::added(lex, &file.path, start.as_deref(), &file.head);
         let mut lines: Vec<usize> = found.iter().map(|f| f.line).collect();
         lines.sort_unstable();
         lines.dedup();
@@ -596,7 +594,7 @@ fn names_in(
 fn scan_remote(socket: &Path, files: Vec<ScanFile>) -> Result<String, String> {
     let body = toml::to_string(&ScanRequest { file: files }).map_err(|e| e.to_string())?;
     let mut stream = UnixStream::connect(socket)
-        .map_err(|e| format!("the name scan's socket {}: {e}", socket.display()))?;
+        .map_err(|e| format!("the clean-room scan's socket {}: {e}", socket.display()))?;
     write!(
         stream,
         "POST /cleanroom/scan HTTP/1.1\r\nHost: relay\r\nContent-Type: application/toml\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
@@ -610,7 +608,7 @@ fn scan_remote(socket: &Path, files: Vec<ScanFile>) -> Result<String, String> {
     let (head, text) = reply.split_once("\r\n\r\n").unwrap_or((&reply, ""));
     if !head.starts_with("HTTP/1.1 200") && !head.starts_with("HTTP/1.0 200") {
         return Err(format!(
-            "the name scan refused: {}",
+            "the clean-room scan refused: {}",
             head.lines().next().unwrap_or_default()
         ));
     }
@@ -657,11 +655,11 @@ fn new_names(socket: &Path, out: &mut String) -> Result<usize, String> {
         let mut fields = line.split('\t');
         let (Some(path), Some(hits), Some(lines)) = (fields.next(), fields.next(), fields.next())
         else {
-            return Err(format!("the name scan answered {line}"));
+            return Err(format!("the clean-room scan answered {line}"));
         };
         let hits: usize = hits
             .parse()
-            .map_err(|_| format!("the name scan answered {line}"))?;
+            .map_err(|_| format!("the clean-room scan answered {line}"))?;
         if hits > 0 {
             let at = if lines.is_empty() {
                 String::new()

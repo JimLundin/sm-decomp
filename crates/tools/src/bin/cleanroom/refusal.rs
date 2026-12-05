@@ -28,7 +28,7 @@ pub fn brief(domain: &str, export_commit: &str, head: &str, refusal: &str) -> St
             *count = count.saturating_add(1);
             let _ = writeln!(out, "- {shown}");
         } else if line.starts_with(SCAN) {
-            let _ = writeln!(out, "- scan: a name scan hit");
+            let _ = writeln!(out, "- scan: a clean-room scan hit");
         } else {
             let _ = writeln!(out, "- {line}");
         }
@@ -36,7 +36,7 @@ pub fn brief(domain: &str, export_commit: &str, head: &str, refusal: &str) -> St
     if !hits.is_empty() {
         let _ = writeln!(
             out,
-            "\nThe name scan's hits, by file (rename what each line names so `cleanroom test` \
+            "\nThe clean-room scan's hits, by file (remove what each line holds so `cleanroom test` \
              reports none):\n"
         );
         for (path, count) in &hits {

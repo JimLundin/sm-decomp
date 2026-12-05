@@ -4,7 +4,7 @@ const REFUSAL: &str = "import: 3 commits\n\
         scan: crates/clean/demo/src/lib.rs:12: routine: InventedWordOne\n\
         scan: crates/clean/demo/src/lib.rs:40: address: InventedWordTwo\n\
         scan: crates/clean/demo/src/state.rs:7: routine: InventedWordThree\n\
-        the name scan finds 3 hits the export's start doesn't hold; nothing applied";
+        the clean-room scan finds 3 hits the export's start doesn't hold; nothing applied";
 
 #[test]
 fn the_brief_drops_what_the_name_scan_found() {
@@ -34,5 +34,5 @@ fn other_findings_stay_as_the_import_reported_them() {
 fn a_scan_line_it_cannot_read_names_no_detail() {
     let text = brief("demo", "a", "b", "scan: garbled InventedWordFour");
     assert!(!text.contains("InventedWordFour"));
-    assert!(text.contains("- scan: a name scan hit\n"));
+    assert!(text.contains("- scan: a clean-room scan hit\n"));
 }
