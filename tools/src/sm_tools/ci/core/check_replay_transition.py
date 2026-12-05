@@ -24,7 +24,8 @@ type Entry = tuple[str, FrozenList[int]]
 
 
 class InvalidTransitionError(ValueError):
-    pass
+    def __init__(self, identity: str) -> None:
+        super().__init__(f"transition does not hold: {identity}")
 
 
 @dataclass(frozen=True, slots=True)

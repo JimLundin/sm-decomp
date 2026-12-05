@@ -21,7 +21,8 @@ MAX_SEED_INDEX = 2**32 - 1
 
 
 class RepositoryDataError(ValueError):
-    pass
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
 
 
 def read[Document](path: Path, schema: type[Document]) -> Document:
