@@ -1,8 +1,7 @@
-import tomllib
 lazy from collections.abc import Iterable, Sequence
 lazy from pathlib import Path
 
-from msgspec import ValidationError, convert
+import msgspec
 from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.repository.data import (
@@ -22,9 +21,8 @@ class RepositoryDataError(ValueError):
 
 def read[Document](path: Path, schema: type[Document]) -> Document:
     try:
-        with path.open("rb") as source:
-            return convert(tomllib.load(source), schema, strict=True)
-    except (UnicodeError, tomllib.TOMLDecodeError, ValidationError) as error:
+        return msgspec.toml.decode(path.read_bytes(), type=schema, strict=True)
+    except (UnicodeError, msgspec.DecodeError) as error:
         message = f"{path}: {error}"
         raise RepositoryDataError(message) from error
 

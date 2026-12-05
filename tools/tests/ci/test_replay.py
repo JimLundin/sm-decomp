@@ -1,7 +1,6 @@
 import hashlib
 import os
 import sys
-import tomllib
 lazy from collections.abc import Callable, Mapping
 lazy from pathlib import Path
 
@@ -18,6 +17,7 @@ from sm_tools.ci.shell import (
 from sm_tools.ci.shell.replay_selection import run_baseline, run_case
 from sm_tools.shell import process
 from sm_tools.shell.engine_runner import Job, JobResult
+from tests.receipts import SavedResult, saved_receipt
 lazy from sm_tools.core.engine_runner import BuildRequest
 
 SEPARATOR = "\x1f"
@@ -343,12 +343,10 @@ def test_runner_retains_a_failing_cases_observed_receipt(
     receipt = tmp_path / "run.toml"
     assert run_case(CASE, FrozenList(("--write", str(observed)))) == 19
     assert observed.read_text() == "observed\n"
-    aggregate = tomllib.loads(receipt.read_text())
-    assert aggregate["passed"] is False
+    aggregate = saved_receipt(receipt)
+    assert not aggregate.passed
     digest = hashlib.sha256(b"observed\n").hexdigest()
-    assert aggregate["job"] == [
-        {"name": CASE, "outcome": "failed", "receipts": [digest]}
-    ]
+    assert aggregate.job == [SavedResult(CASE, "failed", [digest])]
     assert (
         tmp_path / "run.toml.details" / f"{digest}.toml"
     ).read_text() == "observed\n"
@@ -386,5 +384,4 @@ def test_case_builds_and_uses_the_selected_artifact(
     assert build[build.index("--profile") + 1] == "verify"
     assert build[build.index("--bin") + 1] == "replay"
     assert check[:5] == (*CHECK, "--case", CASE)
-    receipt = tomllib.loads((tmp_path / "run.toml").read_text())
-    assert receipt["passed"] is True
+    assert saved_receipt(tmp_path / "run.toml").passed

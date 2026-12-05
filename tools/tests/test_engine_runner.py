@@ -1,6 +1,5 @@
 import hashlib
 import json
-import tomllib
 lazy from collections.abc import Mapping, Sequence
 lazy from pathlib import Path
 
@@ -25,6 +24,7 @@ from sm_tools.shell.engine_runner import (
     run_selection,
     workspace_packages,
 )
+from tests.receipts import SavedReceipt, SavedResult, saved_receipt
 
 
 def artifact(package: str, name: str, file: Path, *, test: bool = True) -> str:
@@ -129,24 +129,18 @@ def test_builds_compatible_targets_once_and_publishes_a_receipt(
     assert all(not scratch.exists() for scratch in scratch_dirs)
     detail = tmp_path / "aggregate.toml.details" / f"{digest}.toml"
     assert detail.read_bytes() == b"passed = true\n"
-    read = tomllib.loads(output.read_text(encoding="utf-8"))
-    assert read == {
-        "revision": "revision",
-        "selection": "vectors",
-        "passed": True,
-        "inputs": {"bundle": "pinned"},
-        "build": [
-            {
-                "name": receipt.builds[0].name,
-                "outcome": "passed",
-                "receipts": [],
-            }
-        ],
-        "job": [
-            {"name": name, "outcome": "passed", "receipts": [digest]}
+    (build,) = receipt.builds
+    assert saved_receipt(output) == SavedReceipt(
+        revision="revision",
+        selection="vectors",
+        passed=True,
+        inputs={"bundle": "pinned"},
+        build=[SavedResult(build.name, "passed", [])],
+        job=[
+            SavedResult(name, "passed", [digest])
             for name in ("first", "second")
         ],
-    }
+    )
 
 
 def test_failed_build_prevents_its_jobs_and_other_jobs_finish(
