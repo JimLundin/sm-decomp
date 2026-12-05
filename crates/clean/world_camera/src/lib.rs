@@ -1,8 +1,7 @@
 #![cfg(not(doctest))]
 #![expect(
     clippy::redundant_pub_crate,
-    reason = "an item only the crate's other modules use is marked pub(crate), so the crate's \
-              public interface is only what lib.rs exports"
+    reason = "an item only the crate's other modules use is marked pub(crate), so the crate's public interface is only what lib.rs exports"
 )]
 
 mod axis;
