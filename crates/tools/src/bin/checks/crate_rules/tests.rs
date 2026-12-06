@@ -9,7 +9,7 @@ fn rule(name: &str) -> &'static Rule {
 
 #[test]
 fn each_scan_finds_its_forms_and_passes_their_neighbours() {
-    let cases: [(&str, &str, bool); 16] = [
+    let cases: [(&str, &str, bool); 20] = [
         ("rule 4", "let probes = 1;", true),
         ("rule 4", "struct Observer;", true),
         ("rule 4", "let probed = 1;", false),
@@ -26,6 +26,10 @@ fn each_scan_finds_its_forms_and_passes_their_neighbours() {
         ("K9", "fn func_80_8000() {}", true),
         ("K9", "fn my_func_808000() {}", false),
         ("K9", "fn loc_8080001() {}", false),
+        ("I7", "use data::rom::Rom;", true),
+        ("I7", "let layout = import::save_files::load(rom)?;", true),
+        ("I7", "use data::room::Area;", false),
+        ("I7", "use world_import::Rows;", false),
     ];
     for (name, line, found) in cases {
         assert_eq!(matches(rule(name), line), found, "{name}: {line}");

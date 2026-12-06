@@ -597,8 +597,8 @@ pub(super) fn actual(
         (None, None) => [movement.position.x.0, movement.position.y.0],
         (None, Some(cut)) => return Err(data_failure(Some(cut), "early Map publication")),
     };
-    let grid = game::production::hud::tilemap(hud)
-        .map_err(|_| data_failure(cut, "early Map tile encoding"))?;
+    let grid =
+        super::hud::tilemap(hud).map_err(|_| data_failure(cut, "early Map tile encoding"))?;
     let window = grid
         .as_chunks::<64>()
         .0
