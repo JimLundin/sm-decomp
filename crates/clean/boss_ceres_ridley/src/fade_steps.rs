@@ -1,4 +1,4 @@
-use types::passage_fade::PassageFade;
+use crate::passage_fade::PassageFade;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FadeSteps(u8);

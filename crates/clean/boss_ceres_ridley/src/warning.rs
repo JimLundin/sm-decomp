@@ -1,9 +1,9 @@
-use types::GameFrames;
-use types::ceres_progress::CeresDefeat;
-use types::ceres_warning::{
+use crate::ceres_progress::CeresDefeat;
+use crate::ceres_warning::{
     HeadingHold, StrokeBeat, SubtitleHold, TypingWait, WarningArtProgress, WarningPhase,
     WarningState, WarningTypingProgress,
 };
+use types::GameFrames;
 use types::options::Language;
 
 use crate::fade_steps::FadeSteps;

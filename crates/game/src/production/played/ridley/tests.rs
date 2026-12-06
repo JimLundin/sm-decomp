@@ -165,7 +165,7 @@ fn a_run_in_an_attack_or_giving_up_is_refused_leaving_the_screen() {
     );
     assert_eq!(
         ran(
-            RidleyPhase::Getaway(types::ceres_getaway::GetawayState::WarningReady),
+            RidleyPhase::Getaway(boss_ceres_ridley::ceres_getaway::GetawayState::WarningReady),
             &mut palette
         ),
         Err(Fault::RidleyWarning)

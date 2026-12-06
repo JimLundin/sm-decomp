@@ -133,8 +133,8 @@ const fn flyby_holds_body(phase: RidleyPhase) -> bool {
     matches!(
         phase,
         RidleyPhase::Getaway(
-            types::ceres_getaway::GetawayState::FlyingPast(_)
-                | types::ceres_getaway::GetawayState::WarningReady
+            boss_ceres_ridley::ceres_getaway::GetawayState::FlyingPast(_)
+                | boss_ceres_ridley::ceres_getaway::GetawayState::WarningReady
         )
     )
 }
@@ -399,7 +399,7 @@ fn phase(wram: &[u8], slot: u16) -> Result<RidleyPhase, Outcome> {
 }
 
 fn getaway(wram: &[u8], code: u16) -> Result<RidleyPhase, Outcome> {
-    use types::ceres_getaway::{
+    use boss_ceres_ridley::ceres_getaway::{
         FlybyBabyBeat, FlybyBeats, FlybyProgress, FlybyTurn, FlybyWingBeat, GetawayState,
     };
     let get = |offset| {
@@ -546,9 +546,15 @@ fn phase_code(phase: RidleyPhase) -> (i64, u16, u8, u16) {
         RidleyPhase::Retreating => (14, 0, 0, 0),
         RidleyPhase::FakeRetreat => (15, 0, 0, 0),
         RidleyPhase::CoastingAbove(runs) => (16, 0, runs.runs(), 0),
-        RidleyPhase::Getaway(types::ceres_getaway::GetawayState::GetawayReady(_)) => (17, 0, 0, 0),
-        RidleyPhase::Getaway(types::ceres_getaway::GetawayState::FlyingPast(_)) => (18, 0, 0, 0),
-        RidleyPhase::Getaway(types::ceres_getaway::GetawayState::WarningReady) => (19, 0, 0, 0),
+        RidleyPhase::Getaway(boss_ceres_ridley::ceres_getaway::GetawayState::GetawayReady(_)) => {
+            (17, 0, 0, 0)
+        }
+        RidleyPhase::Getaway(boss_ceres_ridley::ceres_getaway::GetawayState::FlyingPast(_)) => {
+            (18, 0, 0, 0)
+        }
+        RidleyPhase::Getaway(boss_ceres_ridley::ceres_getaway::GetawayState::WarningReady) => {
+            (19, 0, 0, 0)
+        }
     }
 }
 

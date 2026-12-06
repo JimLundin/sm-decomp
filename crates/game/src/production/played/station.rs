@@ -1,6 +1,7 @@
 use super::passage::Passing;
 use super::{Content, Fault, Rules, ceres_doors, ridley, shaft, warning};
 use crate::production::room_loading::{self, CeresActors};
+use boss_ceres_ridley::ceres_warning::WarningState;
 use boss_ceres_ridley::{
     ActorPosition, ActorsFrame, CeresDoor, CeresRidley, Clearing, FlybyRequests, FrameStart,
     HeadActor, Her, HerPresence, Lights, OverlayTurn, OwnTurns, PadAndCover, PlacedWalls,
@@ -8,7 +9,6 @@ use boss_ceres_ridley::{
     StationProgress, Vent, VentTurn, WarningTurn,
 };
 use enemy_interactions::actor::{ActorClock, Participation};
-use types::ceres_warning::WarningState;
 use types::{Hit, Pair, Parts as _};
 use world_doors::Palette;
 
@@ -294,7 +294,7 @@ impl super::State {
             matches!(
                 ridley.phase,
                 boss_ceres_ridley::RidleyPhase::Getaway(
-                    types::ceres_getaway::GetawayState::WarningReady
+                    boss_ceres_ridley::ceres_getaway::GetawayState::WarningReady
                 )
             )
         });

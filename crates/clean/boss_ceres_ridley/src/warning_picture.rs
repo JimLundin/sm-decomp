@@ -1,6 +1,6 @@
 use types::{Colour, Look, Pair};
 
-use types::ceres_warning::WARNING_GLOW_LOOKS;
+use crate::ceres_warning::WARNING_GLOW_LOOKS;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WarningSheet {

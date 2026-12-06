@@ -1,7 +1,7 @@
+use crate::ceres_fight::RibLook;
 use serde::{Deserialize, Serialize};
 use types::bounded::Bounded;
 use types::bounded_quantity;
-use types::ceres_fight::RibLook;
 
 const REVEAL_PERIOD: u16 = 20;
 
