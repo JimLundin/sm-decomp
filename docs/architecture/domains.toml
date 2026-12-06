@@ -3,8 +3,10 @@
 # changes a domain's `status` in the commit that lands a round when its work starts or its queue
 # empties.
 #
-# [[model]]: a clean-room model crate, `crates/clean/<crate>` (its name with dashes as
-# underscores).
+# [[model]]: a clean-room model, named after its behaviour spec. `crate` is the folder of
+# `crates/clean` and the package that holds it, where one crate holds several models as modules;
+# it defaults to the model's name with dashes as underscores. The tools that go from a model to
+# its crate, or from a crate to its specs, read it here.
 #
 # [[domain]]: a clean-room domain of the plan. `area` is the part of the game it belongs to:
 # samus, weapons, world, enemy, boss, interface, run, game, screens or audio, and the first word of

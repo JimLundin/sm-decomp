@@ -38,3 +38,45 @@ reason = "TakeStep mirror marker"
     assert main() == 1
     output = capsys.readouterr().out
     assert "crates/clean/sample/src/lib.rs:5:" in output
+
+
+def test_a_marker_names_an_entry_of_any_spec_its_crate_holds(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    _ = checked(("git", "init", "-q"))
+    source = tmp_path / "crates/clean/area/src/second.rs"
+    source.parent.mkdir(parents=True)
+    specs = tmp_path / "docs/behaviours"
+    specs.mkdir(parents=True)
+    _ = (specs / "demo-one.md").write_text("### TakeStep\n", encoding="utf-8")
+    _ = (specs / "demo-two.md").write_text("### TakeTurn\n", encoding="utf-8")
+    _ = (tmp_path / "exceptions.toml").write_text(
+        """[[exception]]
+path = "crates/clean/area/src/second.rs"
+rule = "comment"
+reason = "TakeTurn mirror marker"
+""",
+        encoding="utf-8",
+    )
+    _ = source.write_text(
+        "pub(crate) fn turn() {\n    // Spec: TakeTurn.\n}\n", encoding="utf-8"
+    )
+    assert main() == 1
+    _ = capsys.readouterr()
+    plan = tmp_path / "docs/architecture/domains.toml"
+    plan.parent.mkdir(parents=True)
+    _ = plan.write_text(
+        """[[model]]
+name = "demo-one"
+crate = "area"
+
+[[model]]
+name = "demo-two"
+crate = "area"
+""",
+        encoding="utf-8",
+    )
+    assert main() == 0

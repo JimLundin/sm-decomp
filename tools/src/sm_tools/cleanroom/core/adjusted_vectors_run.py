@@ -45,6 +45,11 @@ Usage from the repository root:
   uv run --locked --project tools run vectors [DOMAIN...]
   uv run --locked --project tools adjusted-vectors-run --owners [DOMAIN...]
   uv run --locked --project tools adjusted-vectors-run --missing [DOMAIN...]
+A domain's crate is the `crate` of its [[model]] entry in docs/architecture/domains.toml, or
+else its own name with dashes as underscores. In a crate of another name its vector test is the
+target tests/DOMAIN_vectors.rs or tests/DOMAIN_vectors/main.rs (dashes as underscores), or else
+the crate's library tests; two domains never share one target, since a probe replaces the
+vector file for the whole executable.
 With no DOMAIN, select every spec with a vector file and a clean crate. --owners checks only the
 ownership and test selection a probe needs, and runs no test. --missing lists each Parameter
 entry no vector adjusts, reading the vector files alone. Exit 1 when an entry has adjusted
@@ -61,6 +66,7 @@ OWNERS_FOLDER = "tools/cleanroom/adjusted_rule_owners"
 SPECS = "docs/behaviours"
 VECTORS = "scenarios/vectors"
 CLEAN_CRATES = "crates/clean"
+DOMAINS = "docs/architecture/domains.toml"
 LIBTEST_FAILED = 101
 SUMMARY = re.compile(
     r"^test result: (ok|FAILED)\. (\d+) passed; (\d+) failed; (\d+) ignored; (\d+) measured; (\d+) filtered out; finished in .+$",
@@ -121,10 +127,7 @@ class Domain:
     owners: Owners
     selected: str | None
     candidates: FrozenList[Candidate]
-
-    @property
-    def crate(self) -> str:
-        return crate_of(self.name)
+    crate: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -137,10 +140,6 @@ class UnansweredProbeError(Exception):
     def __init__(self, request: RunProbe) -> None:
         super().__init__()
         self.request: RunProbe = request
-
-
-def crate_of(domain: str) -> str:
-    return domain.replace("-", "_")
 
 
 def parameter_entries(spec: str) -> FrozenList[str]:

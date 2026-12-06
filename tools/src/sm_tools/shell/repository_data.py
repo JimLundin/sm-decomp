@@ -103,6 +103,34 @@ def model_name(model: Model) -> str:
             raise KeyError(model)
 
 
+def own_crate(domain: str) -> str:
+    return domain.replace("-", "_")
+
+
+def model_crate(model: Model) -> str:
+    match model:
+        case {"crate": crate}:
+            return crate
+        case _:
+            return own_crate(model_name(model))
+
+
+def model_crates(path: Path) -> FrozenOrderedDict[str, str]:
+    if not path.is_file():
+        return FrozenOrderedDict()
+    return FrozenOrderedDict(
+        (model_name(model), model_crate(model))
+        for model in read(path, Domains).get("model", [])
+    )
+
+
+def crate_domains(path: Path, crate: str) -> FrozenList[str]:
+    housed = FrozenList(
+        domain for domain, home in model_crates(path).items() if home == crate
+    )
+    return housed or FrozenList((crate.replace("_", "-"),))
+
+
 def lock_start(row: LockRow) -> tuple[str, str]:
     match row:
         case {"id": identity, "start": start}:

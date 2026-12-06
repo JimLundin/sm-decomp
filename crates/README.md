@@ -59,7 +59,10 @@ The rebuild's crates, as planned in
 The clean crates are the folders of `crates/clean/`, one level deep, each a workspace member
 (`crates/clean/*`). A model's package is its domain's name with dashes as underscores, and the
 name starts with the domain's area (`docs/architecture/domains.toml`): samus, weapons, world,
-enemy, boss, interface, run, screens or audio. The shared types are `types`.
+enemy, boss, interface, run, screens or audio. A crate that holds several models as modules is
+named by the `crate` of each model's `[[model]]` entry there, and each of those domains keeps its
+own spec, its own vector file and its own test targets, `tests/<domain>_spec.rs` and
+`tests/<domain>_vectors.rs` with the domain's dashes as underscores. The shared types are `types`.
 
 The dependency column lists direct workspace dependencies, including optional, build and test
 dependencies. `cargo checks crate-rules` compares the table with Cargo metadata. A separate
