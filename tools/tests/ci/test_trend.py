@@ -20,8 +20,9 @@ from sm_tools.ci.core.trend import (
     sparkline,
     trend_markdown,
 )
-from sm_tools.ci.shell.trend import NOTES, main_history, measured
+from sm_tools.ci.shell.trend import main_history, measured
 from sm_tools.lane.shell.land import git
+from sm_tools.repository.notes import NOTES
 
 ROOT = Path(__file__).resolve().parent.parent.parent.parent
 FIXTURE_GIT = FrozenOrderedDict({
