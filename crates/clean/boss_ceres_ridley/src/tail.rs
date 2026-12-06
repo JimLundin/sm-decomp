@@ -1,14 +1,16 @@
 use core::num::Wrapping;
 
+use types::bounded::Bounded;
+use types::bounded_quantity;
 use types::{Hit, Pair, PushFrames, Px, Side};
 
 use crate::her::Her;
 
 const TIP_RIGHT: Px = Wrapping(32);
 const TIP_DOWN: Px = Wrapping(16);
-const CURL_PLACED: u8 = 16;
-const CURL_LEAST: u8 = 8;
-const CURL_MOST: u8 = 23;
+const CURL_PLACED: u16 = 16;
+const CURL_LEAST: u16 = 8;
+const CURL_MOST: u16 = 23;
 const CURL_CHANGES_FROM: u16 = 65_280;
 const CURL_SPREAD: u16 = 16;
 pub const TAIL_DAMAGE: u16 = 15;
@@ -19,25 +21,13 @@ const PUSH: PushFrames = match PushFrames::new(PUSH_FRAMES) {
     None => panic!("the tail's push is within the longest push"),
 };
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct TailCurl(u8);
+bounded_quantity! {
+    pub struct TailCurl(Bounded<u8, CURL_LEAST, CURL_MOST>) as u8;
+}
 
 impl TailCurl {
-    pub const PLACED: Self = Self(CURL_PLACED);
-
-    #[must_use]
-    pub const fn new(curl: u8) -> Option<Self> {
-        if curl >= CURL_LEAST && curl <= CURL_MOST {
-            Some(Self(curl))
-        } else {
-            None
-        }
-    }
-
-    #[must_use]
-    pub const fn get(self) -> u8 {
-        self.0
-    }
+    pub const PLACED: Self = Self(Bounded::constant::<CURL_PLACED>());
+    const LEAST: Self = Self(Bounded::LOWEST);
 
     pub(crate) fn curled(self, random: u16) -> Self {
         if random < CURL_CHANGES_FROM {
@@ -45,8 +35,9 @@ impl TailCurl {
         }
         u8::try_from(random % CURL_SPREAD)
             .ok()
-            .and_then(|spread| CURL_LEAST.checked_add(spread))
-            .map_or(self, Self)
+            .and_then(|spread| Self::LEAST.get().checked_add(spread))
+            .and_then(Self::new)
+            .unwrap_or(self)
     }
 }
 

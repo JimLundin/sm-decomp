@@ -1,3 +1,5 @@
+use types::bounded::Bounded;
+use types::bounded_quantity;
 use types::ceres_fight::WingBeat;
 use types::{Pair, Px, Side};
 
@@ -93,25 +95,11 @@ pub struct WingIntent {
 
 const ANGLES_PER_LOOK: u8 = 16;
 const ROUND_TIP: u16 = 8;
-const RESTING_TIP: u8 = 11;
+const RESTING_TIP: u16 = 11;
+const LAST_TIP_LOOK: u16 = 15;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct TailTipLook(u8);
-
-impl TailTipLook {
-    #[must_use]
-    pub const fn new(look: u8) -> Option<Self> {
-        if look < ANGLES_PER_LOOK {
-            Some(Self(look))
-        } else {
-            None
-        }
-    }
-
-    #[must_use]
-    pub const fn get(self) -> u8 {
-        self.0
-    }
+bounded_quantity! {
+    pub struct TailTipLook(Bounded<u8, 0, LAST_TIP_LOOK>) as u8;
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -125,7 +113,7 @@ impl TailIntent {
     pub const fn resting(place: Pair<Px>) -> Self {
         Self {
             anchors: [place; TAIL_SEGMENTS],
-            tip: TailTipLook(RESTING_TIP),
+            tip: TailTipLook(Bounded::constant::<RESTING_TIP>()),
         }
     }
 
@@ -143,9 +131,13 @@ impl TailIntent {
     ) -> Self {
         places.reverse();
         let sum = penultimate.0.wrapping_add(last.0).wrapping_add(ROUND_TIP);
+        let [low, _] = sum.to_le_bytes();
         Self {
             anchors: places,
-            tip: TailTipLook(sum.to_le_bytes()[0] / ANGLES_PER_LOOK),
+            tip: match TailTipLook::new(low / ANGLES_PER_LOOK) {
+                Some(look) => look,
+                None => TailTipLook(Bounded::HIGHEST),
+            },
         }
     }
 }

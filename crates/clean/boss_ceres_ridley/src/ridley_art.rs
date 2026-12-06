@@ -1,4 +1,6 @@
 use enum_map::{Enum, EnumMap};
+use types::bounded::Bounded;
+use types::bounded_quantity;
 use types::ceres_fight::WingBeat;
 use types::{Pair, Side};
 
@@ -9,35 +11,28 @@ use crate::roar::RidleyLook;
 const LAST_X_WORD: u16 = 511;
 const FIRST_LEFTWARD_WORD: u16 = 256;
 const X_WORDS: u16 = 512;
-const LAST_PIECE_PALETTE: u8 = 7;
+const HIS_DOOR_PALETTE: u16 = 2;
+const LAST_PIECE_PALETTE: u16 = 7;
 
 pub const TIP_LOOKS: usize = 16;
 pub const WING_BEATS: usize = 10;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct PieceX(u16);
+bounded_quantity! {
+    pub struct PieceX(Bounded<u16, 0, LAST_X_WORD>) as u16;
+}
 
 impl PieceX {
     #[must_use]
-    pub const fn new(word: u16) -> Option<Self> {
-        if word <= LAST_X_WORD {
-            Some(Self(word))
-        } else {
-            None
-        }
-    }
-
-    #[must_use]
     pub const fn word(self) -> u16 {
-        self.0
+        self.get()
     }
 
     #[must_use]
     pub const fn offset(self) -> i16 {
-        if self.0 < FIRST_LEFTWARD_WORD {
-            self.0.cast_signed()
+        if self.get() < FIRST_LEFTWARD_WORD {
+            self.get().cast_signed()
         } else {
-            self.0.wrapping_sub(X_WORDS).cast_signed()
+            self.get().wrapping_sub(X_WORDS).cast_signed()
         }
     }
 }
@@ -48,26 +43,18 @@ pub enum PieceSize {
     Large,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct PiecePalette(u8);
+bounded_quantity! {
+    pub struct PiecePalette(Bounded<u8, 0, LAST_PIECE_PALETTE>) as u8;
+}
 
 impl PiecePalette {
-    pub const HURT: Self = Self(0);
-    pub const HIS_DOOR: Self = Self(2);
-    pub const HIS: Self = Self(7);
-
-    #[must_use]
-    pub const fn new(number: u8) -> Option<Self> {
-        if number <= LAST_PIECE_PALETTE {
-            Some(Self(number))
-        } else {
-            None
-        }
-    }
+    pub const HURT: Self = Self(Bounded::LOWEST);
+    pub const HIS_DOOR: Self = Self(Bounded::constant::<HIS_DOOR_PALETTE>());
+    pub const HIS: Self = Self(Bounded::HIGHEST);
 
     #[must_use]
     pub const fn number(self) -> u8 {
-        self.0
+        self.get()
     }
 }
 
