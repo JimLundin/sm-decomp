@@ -122,7 +122,8 @@ def summary() -> int:
             command = checks_command(
                 variable("STANDARDS"), "summary", str(results)
             )
-            _ = run(command, capture_stderr=False)
+            done = run(command, capture_stderr=False)
+            print(done.stdout.decode("utf-8", errors="replace"), end="")
     print(reproduce(variable("GITHUB_SHA"), variable("GITHUB_RUN_ID")))
     return 0
 
