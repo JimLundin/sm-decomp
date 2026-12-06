@@ -250,6 +250,11 @@ rule = "PUR001:standards_rust.rules.cargo"
 reason = "the standards' Cargo model is its own bottom layer: frozen package records and pure path functions over them"
 
 [[exception]]
+path = "src/sm_tools/ci/shell/verify_imports.py"
+rule = "print"
+reason = "the verifier's importer check shell writes each location and its count to stdout"
+
+[[exception]]
 path = "src/sm_tools/ci/shell/rust_comments.py"
 rule = "print"
 reason = "the Rust comment check shell writes locations and its verdict to stdout"

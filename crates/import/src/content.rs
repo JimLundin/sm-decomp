@@ -28,6 +28,7 @@ pub struct Places {
     pub projectile: projectile::Places,
     pub samus_poses: samus::rom_tables::records::Poses,
     pub samus_clips: samus::clips::Clips,
+    pub samus_graphics: data::dma::Graphics,
 }
 
 pub fn content(image: &Rom) -> Result<(Content, Places), Refused> {
@@ -96,6 +97,7 @@ pub fn content(image: &Rom) -> Result<(Content, Places), Refused> {
             projectile,
             samus_poses: samus.poses,
             samus_clips,
+            samus_graphics: samus.graphics,
         },
     ))
 }

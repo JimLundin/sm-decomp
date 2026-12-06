@@ -53,6 +53,20 @@ tier = "commit"
 paths = ["deny.toml", "Cargo.lock", "**/Cargo.toml", "**/build.rs"]
 
 [[suite]]
+name = "verify-imports"
+command = ["uv", "run", "-q", "--locked", "--project", "tools", "verify-imports"]
+tools = ["PYTHON"]
+[[suite.when]]
+tier = "commit"
+paths = [
+    "crates/verify/**/*.rs",
+    "tools/pyproject.toml",
+    "tools/uv.lock",
+    "tools/src/sm_tools/ci/*/verify_imports.py",
+    "tools/src/sm_tools/shell/checkout.py",
+]
+
+[[suite]]
 name = "crate-rules"
 command = ["cargo", "checks", "crate-rules"]
 [[suite.when]]
