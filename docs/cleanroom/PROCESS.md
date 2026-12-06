@@ -12,7 +12,30 @@ who sees what. The rules it relies on live elsewhere, and are linked where they 
 - [MODEL §4](../architecture/MODEL.md#4-gates-and-lints): the gates and
   lints the clean crates are held to.
 
-## Replay transition
+## The clean room is paused
+
+No confined round starts until Jim approves a revised procedure
+([MODEL §1 decision 42](../architecture/MODEL.md#1-the-goal-and-what-is-exact)). The roles, the
+barrier and the round below describe the procedure as it last ran, and they bind no work during
+the pause. The rest of this file still holds: the replay transition, game's platform boundary,
+what can run at once, work items, the design review and sessions.
+
+**A repair lane** is how the clean crates change meanwhile. It is an engineer lane under the
+[lane](../../.agents/skills/lane/SKILL.md) skill, and it:
+
+- reads every clean crate, the specs and the vectors, and never the bank logs, the decode notes
+  or verify's addresses;
+- takes one finding: a mechanism written more than once, near-duplicate types, one domain's
+  State held in `types`, crates that are one crate, or a decision game holds for a clean owner;
+- builds to [DESIGN](DESIGN.md), and writes a shape two crates share once, in the crate that
+  owns it or in `types`;
+- changes no behaviour. Its proof is every clean crate's tests and vectors unchanged, the
+  workspace building, and CI's replay holding each indexed case's outcome, digest and counts;
+- reports the code lines it removed from the clean crates and from game.
+
+A repair that can't keep a vector or a replay digest has found a behaviour question. It stops,
+and the question goes to Jim with the entry, the vector and both values.
+
 
 [MODEL §1 decisions 32 and 33](../architecture/MODEL.md#1-the-goal-and-what-is-exact) are the
 source of truth for indexed production replay and removal policy. The one-time replacement

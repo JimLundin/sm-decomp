@@ -277,6 +277,31 @@ Jim's decisions, 2026-11-12, on the review of the project's direction:
     scheduling rule. Decision 27 still governs session plans and reviews. The root checkpoints
     work that needs to resume after the dev VM deallocates
     ([PROCESS](../cleanroom/PROCESS.md#sessions)).
+42. **The clean room is paused while the clean crates are repaired** (Jim, 2026-12-06). Each
+    confined implementer saw one spec and `types` and no sibling crate, so the rounds wrote the
+    same mechanism many times, near-duplicate types and their conversions, and left behaviour
+    in game. Until Jim approves a revised round procedure, no confined round starts, and §5's
+    export, box, brief scans and `Role: implementer` trailer bind no work.
+    - **Repair lanes change the clean crates.** A repair lane is an ordinary engineer lane that
+      reads every clean crate, the specs and the vectors, and moves, merges and reshapes code
+      across crates to [DESIGN](../cleanroom/DESIGN.md). Moving a decision from game into the
+      clean crate that owns it is a repair too.
+    - **A repair changes no behaviour.** Every clean crate's tests and vectors pass unchanged,
+      and every indexed replay case holds its reviewed outcome, observation digest and counts.
+      A vector or a baseline entry changes only for a rename, never for a value.
+    - **The original stays out.** A repair lane doesn't read the bank logs, the decode notes or
+      verify's addresses, and the clean crates still hold no address or original name. Decisions
+      10 and 23 and §5's leak rule stand, and the commit-tier checks on the clean crates still
+      run.
+    - **The order.** The game boundary comes first: one runner over a clean schedule, with the
+      scenes' hand-written loops gone. Then each mechanism that `main` holds two or more copies
+      of. A mechanism with one instance waits for its second. Lag (T1), the sound replies (U1),
+      the app and every new behaviour wait behind both; for the pause this replaces decision
+      24's needs list.
+    - **The measure.** Beside the frames played alone, each session review reports game's code
+      lines and boundary decisions, the clean crates' code lines and the count of borrowed
+      inputs.
+    - **The pause ends** when Jim approves a round procedure written from what the repair found.
 
 What this rules out: code whose structure is the original's routines. That means a function per
 bank routine, branches in the 65816's order, flags re-derived from `wrapping_sub`, and module docs
