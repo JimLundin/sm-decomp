@@ -1,12 +1,16 @@
-use types::light::ScreenLight;
+use types::light::{Progress, ScreenLight};
 use types::options::{FileBegins, OptionsStage, WayOut};
 
-use crate::fade::{self, Fade};
+use crate::fade;
 
-pub fn darken(screen: &mut ScreenLight, stage: OptionsStage, way_out: WayOut) -> OptionsStage {
-    match fade::darken(screen) {
-        Fade::Partway => stage,
-        Fade::Ended => OptionsStage::HandedOn(way_out),
+pub const fn darken(
+    screen: &mut ScreenLight,
+    stage: OptionsStage,
+    way_out: WayOut,
+) -> OptionsStage {
+    match fade::frame(screen, fade::DARKENS) {
+        Progress::Going => stage,
+        Progress::Done => OptionsStage::HandedOn(way_out),
     }
 }
 

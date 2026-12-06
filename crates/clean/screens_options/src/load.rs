@@ -1,7 +1,7 @@
-use types::light::ScreenLight;
+use types::light::{Progress, ScreenLight};
 use types::options::{LoadStep, OptionsItem, OptionsStage};
 
-use crate::fade::{self, Fade};
+use crate::fade;
 
 pub const fn load(step: LoadStep) -> OptionsStage {
     match step {
@@ -10,9 +10,9 @@ pub const fn load(step: LoadStep) -> OptionsStage {
     }
 }
 
-pub fn brighten(screen: &mut ScreenLight, cursor: OptionsItem) -> OptionsStage {
-    match fade::brighten(screen) {
-        Fade::Partway => OptionsStage::Brightening(cursor),
-        Fade::Ended => OptionsStage::Choosing(cursor),
+pub const fn brighten(screen: &mut ScreenLight, cursor: OptionsItem) -> OptionsStage {
+    match fade::frame(screen, fade::BRIGHTENS) {
+        Progress::Going => OptionsStage::Brightening(cursor),
+        Progress::Done => OptionsStage::Choosing(cursor),
     }
 }
