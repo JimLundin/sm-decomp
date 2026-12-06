@@ -44,7 +44,7 @@ To run only the duplication unit locally, fetch `origin/main` and run:
 
 The main Rust runner also runs the suites of [`checks.toml`](../checks.toml): the dependency rules
 (`cargo deny`), the crate, copy, literal, game-boundary, mechanism and clean-room checks,
-the shared Rust comment check, replay progress, the planted faults' manifest and the
+the shared Rust comment check, the planted faults' manifest and the
 adjusted vectors. The `step` tier
 adds the adjusted vectors' probes, the engine's size,
 replay, the content tests and the faults. `tools/` is a Python project of its own, held to the
@@ -286,7 +286,7 @@ uv run --locked --project tools codebase-report target/site
 
 The report builds without compiling: the replay progress section comes from the committed
 `scenarios/replay/movie-progress.toml`, the milestone in `docs/architecture/domains.toml` and
-the room seeds, which the `progress-report` suite checks against the lock.
+the room seeds, which verify's lock test checks against the lock.
 The runner receipts section reads the receipts in the folder `--receipts` names. CI passes the
 folder from main's latest `runner-receipts` artifact; without one the section says there are none.
 
@@ -300,12 +300,11 @@ The HTML embeds one JSON object in `script#repository`. It records the commit on
 language, physical lines, code, comments and blanks. To try another presentation in a browser,
 read the tree with `JSON.parse(document.getElementById("repository").textContent)`.
 
-`cargo run --locked -q -p tools --bin tools -- report` prints the replay progress used by the
-page. It reads the milestone in [domains.toml](architecture/domains.toml), the reviewed
-played runs and stretches of [movie-progress.toml](../scenarios/replay/movie-progress.toml)
+The replay progress reads the milestone in [domains.toml](architecture/domains.toml), the
+reviewed played runs and stretches of [movie-progress.toml](../scenarios/replay/movie-progress.toml)
 and the lock. The headline shows frames held from power-on, frames held from a later seed and
-frames still open. A stretch earns a tick when a single run
-from power-on covers it. The `progress-report` suite checks the inputs at landing.
+frames still open. A stretch earns a tick when a single run from power-on covers it. The verify
+test `the_committed_runs_agree_with_the_lock` checks the played runs against the lock and seeds.
 
 ## Credits and licence
 

@@ -291,7 +291,7 @@ Each step names its owner, what it waits for, and its done-condition.
     as its own commits. On the round's branch the root moves a plan domain's `status` in
     [`docs/architecture/domains.toml`](../architecture/domains.toml) when its work starts or
     ends. The integration carries `movie-progress.toml` for any run it moved. The root reviews those
-    figures with `tools report`. The round then lands like any
+    figures in the dashboard (`codebase-report`). The round then lands like any
     other branch ([landing](../../.agents/skills/root/SKILL.md#landing)), handed over as it is
     unless `git merge-tree` finds a conflict with `origin/main`. The landing's runners on the
     combined tree are the round's one full proof (decision 39): every unit and suite, the
