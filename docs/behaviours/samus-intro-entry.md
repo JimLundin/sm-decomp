@@ -163,7 +163,7 @@ arrives on the intro's last frame. The count it replaces is what the fight's mis
   - `SamusEntersTheIntro` (`receive`)
 - [src/rules.rs](../../crates/clean/samus_intro_entry/src/rules.rs)
   - `IntroLendsHerEquipment` (`Rules::default_map`)
-- [clean/types/src/intro_entry.rs](../../crates/clean/types/src/intro_entry.rs)
+- [clean/samus_intro_entry/src/intro_entry.rs](../../crates/clean/samus_intro_entry/src/intro_entry.rs)
   - `SamusEntersTheIntro` (`Creation::CENTRE`, `Creation::FACING`, `Creation::RADIUS`,
     `Creation::SELECTION`)
 - [clean/types/src/save_files.rs](../../crates/clean/types/src/save_files.rs)

@@ -164,7 +164,6 @@ mechanism and removes the copy.
 | `types::file_select` | screens-file-select | save-files, screens-options | its fade wait repeats the light's pace |
 | `types::flight` | screens-flight | the engine | its fade's count repeats the arrival's |
 | `types::intro` | screens-intro | the engine | its light and fade's count repeat `types::brightness` |
-| `types::intro_entry` | samus-intro-entry | the engine | |
 | `types::intro_rooms` | world-intro-rooms | the engine | |
 | `types::item_controls` | samus-intro-turns | the engine | |
 | `types::landing_load` | world-landing-load | screens-blackout hands on `Destination` | |
