@@ -72,7 +72,7 @@ name = "world-haze"
 name = "game-time"
 
 [[model]]
-name = "game-random"
+name = "shared-random"
 
 [[model]]
 name = "screens-boot"
@@ -409,7 +409,7 @@ name = "Shared random sequence"
 area = "game"
 wave = 3
 rounds = 1
-model = "game-random"
+model = "shared-random"
 status = "in-progress"
 
 [[domain]]

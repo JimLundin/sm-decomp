@@ -98,7 +98,7 @@ them, and they are simply not compared:
   passed it;
 - the settle's later steps, all within busy cuts: the random seed (set by cut 263), the SRAM
   mapping test (263 to 267), and the save slots checked and written (268 to 270). Their timing
-  is T1's (MODEL decision 35), and their owners are game-random and P2.
+  is T1's (MODEL decision 35), and their owners are shared-random and P2.
 
 Not compared, and why:
 - The logo's picture: OAM (the logo spritemap `$8C:80BB` at (80h, 70h) from cut 18 through
@@ -113,7 +113,7 @@ Not compared, and why:
 - `$05B8` (every NMI counted) and `$05BA`/`$05BB` (the lag counts): no gameplay rule in this
   stretch reads them.
 - SRAM (the mapping test and the slot writes at 263 to 270) and the random seed: inside the
-  exclusion window above; P2's and game-random's.
+  exclusion window above; P2's and shared-random's.
 - The APU port contents: the upload is the audio side's, and only its end is borrowed.
 - The pad: the movie alternates Start and A from frame 0, and the game reads it from cut 18
   (`$8B`, `$8F`). No boot rule acts on it, and the soft-reset combination is never held.

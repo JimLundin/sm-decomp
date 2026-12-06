@@ -558,7 +558,7 @@ def test_supported_responsibilities_cannot_lose_faults() -> None:
         replace(first, responsibility="contact"),
         replace(first, case="blocks/missing-requests"),
         replace(first, rule="samus-movement/DoesNotExist"),
-        replace(first, rule="game-random/AdvanceRandom"),
+        replace(first, rule="shared-random/AdvanceRandom"),
     ):
         with pytest.raises(ValueError, match="fault"):
             validate_coverage(known, (changed, *rest))

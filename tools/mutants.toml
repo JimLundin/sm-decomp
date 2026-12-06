@@ -597,7 +597,7 @@ case = "played chain-any-0006-E0B5 0 300"
 
 [[fault]]
 name = "played-random-not-drawn"
-rule = "game-random/AdvanceRandom"
+rule = "shared-random/AdvanceRandom"
 responsibility = "played"
 file = "crates/game/src/production/played/frame.rs"
 before = "if passing.work_begun {"
@@ -1869,7 +1869,7 @@ name = "landing-random-not-drawn"
 rule = "world-landing-load/LoadSelectsCrateria"
 responsibility = "landing-site"
 file = "crates/game/src/production/played/landing_site.rs"
-before = "        game_random::advance_random(random);"
+before = "        shared_random::advance_random(random);"
 after = "        let _ = random;"
 case = "landing-site/receiving-prefix"
 
@@ -1878,9 +1878,9 @@ name = "landing-random-drawn-twice"
 rule = "world-landing-load/LoadSelectsCrateria"
 responsibility = "landing-site"
 file = "crates/game/src/production/played/landing_site.rs"
-before = "        game_random::advance_random(random);"
-after = '''        game_random::advance_random(random);
-        game_random::advance_random(random);'''
+before = "        shared_random::advance_random(random);"
+after = '''        shared_random::advance_random(random);
+        shared_random::advance_random(random);'''
 case = "landing-site/receiving-prefix"
 
 [[fault]]

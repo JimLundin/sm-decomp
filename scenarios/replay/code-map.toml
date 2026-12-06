@@ -1016,9 +1016,9 @@ targets = [
 ]
 
 [[rule]]
-id = "game-random/AdvanceRandom"
+id = "shared-random/AdvanceRandom"
 targets = [
-  { role = "model", path = "crates/clean/game_random/src/lib.rs" },
+  { role = "model", path = "crates/clean/shared_random/src/lib.rs" },
   { role = "adapter", path = "crates/game/src/production/played/landing_site.rs" },
   { role = "navigation", path = "crates/verify/src/replay/landing_site.rs" },
   { role = "adapter", path = "crates/game/src/production/played/departure.rs" },

@@ -120,7 +120,7 @@ positions, its hits, its effects (shakes, palette, the camera's lead setting).
 | --- | --- | --- | --- | --- | ---: |
 | H2 | **The HUD and the mini-map** | what the HUD shows (values from H1, item selection and its cycling, auto reserve sign), the mini-map and exploration from S1's current position and action | cached | E2 | 2 |
 | G1 | **Play time** | `game-time` advances the carried hours, minutes, seconds and frames during eligible play, reading current whole energy from H1 at the ordinary frame opportunity | retained native frame | H1 | 1 |
-| G2 | **Shared random sequence** | `game-random` advances the current shared number once per completed draw | consecutive Ceres gameplay draws | — | 1 |
+| G2 | **Shared random sequence** | `shared-random` advances the current shared number once per completed draw | consecutive Ceres gameplay draws | — | 1 |
 | G3 | **The sprite budget** | `game-sprite-budget` places each sprite a frame draws in the 128-entry table, in draw order (the next slot, the table's start again, past its end, or nowhere), and says which slots show nothing once the drawing ends | cached; played `any-fly-to-ceres` | none | 1 |
 | H3 | **Message boxes** | item texts, the save prompt's yes and no, their lag waits (C5's waits) | cached (item-morph-ball, samus-square-slope-reserve) | E2 | 2 |
 | P1 | **Progress** | events, boss flags, collected items, map stations, the percentage; which room state a room loads | chains | none | 1 |
@@ -413,7 +413,7 @@ doesn't fall, root integration and review, not implementation, set the pace.
    to them outside the clean room, and the adversary checks the vocabulary once per family (A1)
    before any family uses it.
 5. **One RNG across domains.** Enemies, drops and bosses draw from one sequence in slot order
-   (G2's `game-random`). *Proposal:* watch the RNG step in `hits` (the record already supports
+   (G2's `shared-random`). *Proposal:* watch the RNG step in `hits` (the record already supports
    watched addresses) to give each consumer its draws; the order of consumers is an "order that
    matters" entry, owned by the frame.
 6. **Slowdown and loading time.** Frame counts depend on the original's CPU time (door loads,

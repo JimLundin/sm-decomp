@@ -446,7 +446,7 @@ fn two_frames_finished_as_file_select_begins_play_the_loads_first_two_steps() {
     assert_eq!(file_select.frame, FrameOfWork::Ends);
     assert_eq!(screens.counts.finished_frames, 7);
     let mut once = NewGame.settled_random();
-    game_random::advance_random(&mut once);
+    shared_random::advance_random(&mut once);
     assert_eq!(
         screens.counts.random, once,
         "the first frame's work goes on through the second: one frame of work, one draw"
@@ -504,8 +504,8 @@ fn two_frames_finished_in_the_open_menu_each_draw_and_ask_for_their_sounds() {
     assert_eq!(file_select.frame, FrameOfWork::Ends);
     assert_eq!(screens.counts.finished_frames, 7);
     let mut twice = NewGame.settled_random();
-    game_random::advance_random(&mut twice);
-    game_random::advance_random(&mut twice);
+    shared_random::advance_random(&mut twice);
+    shared_random::advance_random(&mut twice);
     assert_eq!(
         screens.counts.random, twice,
         "each frame ends its work, so each finished frame begins one and draws"

@@ -427,7 +427,7 @@ impl Carry {
         let mut sequence = types::RandomSequence {
             number: types::RandomNumber(self.random),
         };
-        self.random = game_random::advance_random(&mut sequence).0;
+        self.random = shared_random::advance_random(&mut sequence).0;
     }
 
     fn station_page(&mut self, page: &explosion::Pages) -> Result<(), Fault> {
