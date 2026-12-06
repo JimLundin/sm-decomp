@@ -57,7 +57,7 @@ pub(super) struct Enemies {
     pub(super) shaft: Option<shaft::EscapeShaft>,
     pub(super) shaft_actors: Option<OverlayTurn>,
     pub(super) blocking: Vec<types::Hitbox>,
-    pub(super) quake: world_quake::State,
+    pub(super) quake: effects::quake::State,
 }
 
 impl Enemies {
@@ -75,7 +75,7 @@ impl Enemies {
         self.frame.as_ref().and_then(|frame| frame.flyby)
     }
 
-    pub(super) const fn none(quake: world_quake::State) -> Self {
+    pub(super) const fn none(quake: effects::quake::State) -> Self {
         Self {
             actors: None,
             frame: None,
@@ -341,7 +341,7 @@ impl super::State {
         random.number = types::RandomNumber(frame.random);
         let mut quake = self.quake;
         if let Some(under_way) = frame.shake {
-            world_quake::start_or_stop(&mut quake, ceres_doors::order(under_way.start)?);
+            effects::quake::start_or_stop(&mut quake, ceres_doors::order(under_way.start)?);
         }
         if let Some(shaft) = &mut turns.shaft {
             shaft.advance_effects(
@@ -376,7 +376,7 @@ fn answered(
     before: &StationActors,
     actors: StationActors,
     frame: ActorsFrame,
-    quake: world_quake::State,
+    quake: effects::quake::State,
 ) -> Result<Enemies, Fault> {
     let at_start = |at: ActorPosition| {
         at.0.checked_sub(usize::from(before.head.is_some()))
@@ -640,7 +640,7 @@ impl OwnTurns for Turns<'_> {
 
 pub struct FlybyOutput {
     pub picture: boss_ceres_ridley::GetawayEffects,
-    pub quake: world_quake::Effects,
+    pub quake: effects::quake::Effects,
 }
 
 impl super::State {

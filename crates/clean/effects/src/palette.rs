@@ -1,5 +1,3 @@
-#![cfg(not(doctest))]
-
 mod advance;
 mod refused;
 mod requests;

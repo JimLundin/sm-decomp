@@ -105,7 +105,7 @@ pub struct State {
     pub shaft_sound: shaft_sound::State,
     pub palette: Palette,
     pub station: station::State,
-    pub quake: world_quake::State,
+    pub quake: effects::quake::State,
     pub frame: frame::State,
     pub arrival: arrival::State,
 }
@@ -132,7 +132,7 @@ pub struct Outputs {
     pub warning: Option<warning::Output>,
     pub steam_hit: Option<types::Hit>,
     pub ridley_placed: Option<RidleyPlacing>,
-    pub quake: Option<world_quake::Effects>,
+    pub quake: Option<effects::quake::Effects>,
 }
 
 impl Outputs {
@@ -294,7 +294,7 @@ impl State {
         let mut quake = ridley::flyby_effects(&enemies, &mut samus, &mut palette);
         let elevator_reach =
             self.late_shaft_turn(&mut enemies, &mut her, &mut samus, inputs, content)?;
-        let draw_shake = world_quake::drawn_offset(quake, world_quake::Time::Running);
+        let draw_shake = effects::quake::drawn_offset(quake, effects::quake::Time::Running);
         let shaken = quake::update(&mut quake)?;
         let doors = self.passage.in_play(
             &her,
@@ -621,12 +621,12 @@ impl State {
 
     fn passage_quake(
         &mut self,
-        mut quake: world_quake::State,
+        mut quake: effects::quake::State,
         call: Option<RoomCall>,
         ridley: Option<RidleyPlacing>,
         content: &Content,
         rules: &Rules,
-    ) -> world_quake::State {
+    ) -> effects::quake::State {
         if matches!(call, Some(RoomCall::BuildRoom(_))) {
             quake::stop(&mut quake);
         }

@@ -116,8 +116,8 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
             warning: None,
             stage: Stage::Calm,
         },
-        quake: world_quake::State {
-            phase: world_quake::QuakePhase(0),
+        quake: effects::quake::State {
+            phase: effects::quake::QuakePhase(0),
             shake: None,
         },
         frame: frame::State {

@@ -1,6 +1,6 @@
 use super::{stop, update};
 use core::num::NonZeroU16;
-use world_quake::{QuakeDirection, QuakeKind, QuakePhase, QuakeReach, QuakeSize, Shake, State};
+use effects::quake::{QuakeDirection, QuakeKind, QuakePhase, QuakeReach, QuakeSize, Shake, State};
 
 #[test]
 fn a_frame_of_plays_update_moves_what_the_shake_reaches_and_a_stop_ends_it() {

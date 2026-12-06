@@ -460,8 +460,8 @@ impl Run {
             },
             enemy_staging: Some(screens.enemy_staging),
             camera_frame: crate::replay::connected::camera_frame(&record.wram, &record.wram)?,
-            quake: world_quake::State {
-                phase: world_quake::QuakePhase(0),
+            quake: effects::quake::State {
+                phase: effects::quake::QuakePhase(0),
                 shake: None,
             },
         };

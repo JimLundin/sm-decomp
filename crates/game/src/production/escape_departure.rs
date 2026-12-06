@@ -132,7 +132,7 @@ impl Shaft {
     fn dispatch(
         &mut self,
         receipt: &blackout::Dispatch,
-        effects: world_palette_effects::Rules,
+        effects: effects::palette::Rules,
     ) -> Result<Cinematics, departure::Fault> {
         let run = &receipt.run;
         let destination = match run.destination {

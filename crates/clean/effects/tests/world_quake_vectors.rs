@@ -2,11 +2,11 @@ use core::num;
 use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 
-use serde::Deserialize;
-use world_quake::{
+use effects::quake::{
     Effects, Offset, Opportunity, Outcome, QuakeDuration, QuakeKind, QuakePhase, QuakeSize, Shake,
     ShakeOrder, State, Time, drawn_offset, start_or_stop, step,
 };
+use serde::Deserialize;
 
 type TestResult = Result<(), Box<dyn Error>>;
 

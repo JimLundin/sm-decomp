@@ -107,7 +107,7 @@ pub(super) fn flyby_effects(
     enemies: &station::Enemies,
     samus: &mut samus_movement::Samus,
     palette: &mut Palette,
-) -> world_quake::State {
+) -> effects::quake::State {
     let mut quake = enemies.quake;
     if let (Some(requests), Some(effects)) =
         (enemies.flyby(), enemies.ridley.and_then(|run| run.getaway))
@@ -123,13 +123,13 @@ pub(super) fn flyby_effects(
 pub(super) fn flyby_after_moves(
     requests: FlybyRequests,
     effects: &GetawayEffects,
-    quake: &mut world_quake::State,
+    quake: &mut effects::quake::State,
     palette: &mut Palette,
 ) {
     if let Some(request) = requests.shake {
-        world_quake::start_or_stop(
+        effects::quake::start_or_stop(
             quake,
-            world_quake::ShakeOrder::Start {
+            effects::quake::ShakeOrder::Start {
                 kind: request.kind,
                 frames: request.duration,
             },

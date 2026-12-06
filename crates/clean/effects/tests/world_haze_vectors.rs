@@ -1,11 +1,11 @@
 use std::{collections::BTreeMap, error::Error};
 
-use serde::Deserialize;
-use types::Colour;
-use world_haze::{
+use effects::haze::{
     BandIntent, DisplayIntent, HazeBands, HazeChange, HazeColour, HazeFade, HazeLevel, HazePeak,
     HazeState, HazeStep, ThirdBackground, ordinary_opportunity,
 };
+use serde::Deserialize;
+use types::Colour;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

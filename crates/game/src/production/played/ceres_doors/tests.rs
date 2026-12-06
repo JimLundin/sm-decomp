@@ -57,7 +57,7 @@ fn in_the_escape_the_first_door_starts_a_shake_and_the_next_finds_it_under_way()
 #[test]
 fn a_doors_shake_moves_what_its_kind_moves_by_its_strength_diagonally_for_its_length() {
     use boss_ceres_ridley::{Shake, ShakeLayers, ShakeMotion, ShakeStart};
-    use world_quake::{QuakeDirection, QuakeDuration, QuakeReach, ShakeOrder};
+    use effects::quake::{QuakeDirection, QuakeDuration, QuakeReach, ShakeOrder};
     let start = |strength, layers| ShakeStart {
         shake: Shake {
             strength,

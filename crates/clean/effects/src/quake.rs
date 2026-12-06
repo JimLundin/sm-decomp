@@ -1,5 +1,3 @@
-#![cfg(not(doctest))]
-
 use core::num;
 
 use types::Pair;
