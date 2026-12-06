@@ -2,8 +2,8 @@
 
 use enum_map::{EnumMap, enum_map};
 use serde::Deserialize;
-use types::brightness::{Blanking, Brightness, Level};
 use types::landing_load::Destination;
+use types::light::{Level, ScreenLight};
 use types::{Area, Colour, Picture};
 use world_landing_load::{
     BackgroundMode, Bg3Placement, Bytes, CellPriority, ColourRow, Colours, Display,
@@ -262,13 +262,10 @@ const fn use_of(on: bool) -> Use {
 
 fn settings(record: &DisplayRecord) -> DisplaySettings {
     DisplaySettings {
-        brightness: Brightness {
-            level: Level::new(record.brightness).unwrap(),
-            blanking: if record.blank {
-                Blanking::Blanked
-            } else {
-                Blanking::Shown
-            },
+        brightness: if record.blank {
+            ScreenLight::Blank(Level::new(record.brightness).unwrap())
+        } else {
+            ScreenLight::Lit(Level::new(record.brightness).unwrap())
         },
         mode: BackgroundMode(record.mode),
         bg3: if record.bg3_priority {
@@ -303,8 +300,8 @@ fn settings(record: &DisplayRecord) -> DisplaySettings {
 
 fn record_of(settings: &DisplaySettings) -> DisplayRecord {
     DisplayRecord {
-        blank: settings.brightness.blanking == Blanking::Blanked,
-        brightness: settings.brightness.level.get(),
+        blank: matches!(settings.brightness, ScreenLight::Blank(_)),
+        brightness: settings.brightness.level().get(),
         mode: settings.mode.0,
         bg3_priority: settings.bg3 == Bg3Placement::Front,
         tiles: format!("{:?}", settings.tiles),

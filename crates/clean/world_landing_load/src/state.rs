@@ -2,8 +2,8 @@ use std::collections::BTreeSet;
 
 use enum_map::Enum;
 use serde::{Deserialize, Serialize};
-use types::brightness::Brightness;
 use types::landing_load::Destination;
+use types::light::ScreenLight;
 use types::{Area, Colour, Picture, Set};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -250,7 +250,7 @@ pub struct Mosaic {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DisplaySettings {
-    pub brightness: Brightness,
+    pub brightness: ScreenLight,
     pub mode: BackgroundMode,
     pub bg3: Bg3Placement,
     pub tiles: TileSize,
