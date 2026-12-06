@@ -65,6 +65,27 @@ def archived(
     )
 
 
+DOCUMENT_HEADING = "# Replay progress and runner receipts\n\n"
+
+
+def written(destination: Path, markdown: str, tree: str) -> None:
+    renderer = MarkdownIt("commonmark", {"html": False}).enable("table")
+    progress = cast("str", renderer.render(markdown))
+    template = (
+        Path(__file__).with_name("report.html").read_text(encoding="utf-8")
+    )
+    page = template.replace("<!-- replay progress -->", progress).replace(
+        "<!-- repository data -->", tree
+    )
+    destination.mkdir(parents=True, exist_ok=True)
+    _ = (destination / "report.md").write_text(
+        DOCUMENT_HEADING + markdown, encoding="utf-8", newline="\n"
+    )
+    _ = (destination / "index.html").write_text(
+        page, encoding="utf-8", newline="\n"
+    )
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Count the files at HEAD and render the codebase report."
@@ -86,16 +107,5 @@ def main(argv: Sequence[str] | None = None) -> int:
         source, paths = archived(root, Path(place), revision)
         repository = inventory(source, scc, paths, revision)
         markdown = sections(source, arguments.receipts)
-    renderer = MarkdownIt("commonmark", {"html": False}).enable("table")
-    progress = cast("str", renderer.render(markdown))
-    template = (
-        Path(__file__).with_name("report.html").read_text(encoding="utf-8")
-    )
-    page = template.replace("<!-- replay progress -->", progress).replace(
-        "<!-- repository data -->", embedded_tree(repository)
-    )
-    destination.mkdir(parents=True, exist_ok=True)
-    _ = (destination / "index.html").write_text(
-        page, encoding="utf-8", newline="\n"
-    )
+    written(destination, markdown, embedded_tree(repository))
     return 0

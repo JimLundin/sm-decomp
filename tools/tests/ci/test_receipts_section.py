@@ -1,10 +1,15 @@
+from pathlib import Path
 lazy from collections.abc import Sequence
-lazy from pathlib import Path
 
 from ordered import FrozenList, FrozenOrderedDict
 
 from sm_tools.ci.core.codebase import NO_RECEIPTS, receipts_markdown
-from sm_tools.ci.shell.codebase import read_receipts
+from sm_tools.ci.shell.codebase import (
+    DOCUMENT_HEADING,
+    read_receipts,
+    sections,
+    written,
+)
 from sm_tools.core.engine_runner import Receipt, Result
 from sm_tools.repository.data import ReceiptResult, RunnerReceipt
 
@@ -81,3 +86,24 @@ def test_the_section_reads_what_the_runner_writes(tmp_path: Path) -> None:
             job=[ReceiptResult("chain", "failed", [])],
         ),
     ))
+
+
+def test_the_document_and_the_page_hold_the_same_sections(
+    tmp_path: Path,
+) -> None:
+    root = Path(__file__).resolve().parent.parent.parent.parent
+    markdown = sections(root, None)
+
+    written(tmp_path, markdown, '{"tree":{}}')
+
+    document = (tmp_path / "report.md").read_text(encoding="utf-8")
+    page = (tmp_path / "index.html").read_text(encoding="utf-8")
+    assert document == DOCUMENT_HEADING + markdown
+    for heading in (
+        "By stretch",
+        "What the played runs take from the records",
+        "Runner receipts",
+    ):
+        assert f"### {heading}\n" in document
+        assert f"<h3>{heading}</h3>" in page
+    assert '<script type="application/json" id="repository">{"tree":{}}' in page

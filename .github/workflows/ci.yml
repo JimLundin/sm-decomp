@@ -209,7 +209,9 @@ jobs:
         if: github.ref != 'refs/heads/main'
         with:
           name: project-dashboard
-          path: ${{ runner.temp }}/site/index.html
+          path: |
+            ${{ runner.temp }}/site/index.html
+            ${{ runner.temp }}/site/report.md
           if-no-files-found: error
       - uses: actions/upload-pages-artifact@v5
         if: github.ref == 'refs/heads/main'
