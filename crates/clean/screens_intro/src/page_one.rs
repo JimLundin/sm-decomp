@@ -1,8 +1,9 @@
-use crate::intro::{EyesScript, FadeFrames, IntroStage, IntroState, PageScript, ScriptPlace};
+use crate::intro::{EyesScript, IntroStage, IntroState, PageScript, ScriptPlace};
+use types::light::Progress;
 
 use crate::content::IntroContent;
 use crate::dissolve::DISSOLVE_FROM;
-use crate::fade::{FadeWay, Fading, slow_fade};
+use crate::fade::{SLOW_BRIGHTENS, light_fades};
 use crate::music::{TrackReply, Tune, tune_asked_to_follow};
 use crate::pages::{caret_at_home, place_page};
 use crate::report::{IntroEvent, Report};
@@ -22,13 +23,13 @@ pub fn page_one_is_made_ready(state: &mut IntroState, content: &IntroContent, re
 pub const fn page_one_loads(state: &mut IntroState, track: TrackReply) {
     if matches!(track, TrackReply::NoneWaits) {
         state.stage = IntroStage::PageOneBrightens;
-        state.fade = FadeFrames::SLOW_FADE_PACE;
+        state.fade = SLOW_BRIGHTENS.begins();
         place_page(state, PageScript::One);
     }
 }
 
 pub fn page_one_brightens(state: &mut IntroState) {
-    if slow_fade(state, FadeWay::Brightens) == Fading::Done {
+    if light_fades(state, SLOW_BRIGHTENS) == Progress::Done {
         state.stage = IntroStage::Text;
     }
 }

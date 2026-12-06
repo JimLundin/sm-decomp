@@ -6,9 +6,9 @@ use std::collections::BTreeMap;
 
 use enum_map::EnumMap;
 use screens_intro::intro::{
-    Baby, BabyScript, Blanking, Brightness, BrightnessLevel, Caret, CaretScript, ClickTurn,
-    ColourSet, EyesScript, FadeFrames, FadingColours, FightVisibility, Glow, Glows, IntroStage,
-    IntroState, PageScript, Pan, RoomTurnCheckpoint, ScriptPlace, StageWait, TextPlace,
+    Baby, BabyScript, Caret, CaretScript, ClickTurn, ColourSet, EyesScript, FadingColours,
+    FightVisibility, Glow, Glows, IntroStage, IntroState, PageScript, Pan, RoomTurnCheckpoint,
+    ScriptPlace, StageWait, TextPlace,
 };
 use screens_intro::{
     DiscoveryReply, DiscoveryRequest, Dissolve, DissolveSets, Equipment, FightReply,
@@ -17,6 +17,7 @@ use screens_intro::{
     TextTiles, TrackReply, Tune, begin_frame, step,
 };
 use serde::{Deserialize, Serialize};
+use types::light::{FadeCount, Level, ScreenLight};
 use types::program::{At, Cursor, Frames, Program, StepIndex, Times};
 use types::{Colour, PALETTE_SLOTS, Pair, Palette};
 
@@ -96,7 +97,7 @@ struct Part {
     glows: Option<Vec<[u16; 4]>>,
     click: Option<bool>,
     level: Option<u8>,
-    screen: Option<Blanking>,
+    screen: Option<ScreenRow>,
     count: Option<u16>,
 }
 
@@ -382,13 +383,10 @@ fn build(part: &Part) -> IntroState {
         }),
         glows: Glows::new(part.glows.iter().flatten().copied().map(glow).collect()).unwrap(),
         click: click(part.click.unwrap_or(false)),
-        brightness: Brightness {
-            level: part.level.map_or(BrightnessLevel::FULL, |level| {
-                BrightnessLevel::new(level).unwrap()
-            }),
-            blanking: part.screen.unwrap_or(Blanking::Shown),
-        },
-        fade: FadeFrames::new(part.count.unwrap_or(0)).unwrap(),
+        brightness: part.screen.unwrap_or(ScreenRow::Shown).at(part
+            .level
+            .map_or(Level::FULL, |level| Level::new(level).unwrap())),
+        fade: FadeCount::new(part.count.unwrap_or(0)).unwrap(),
     }
 }
 
@@ -646,12 +644,10 @@ fn check_after(failures: &mut Failures, after: &Part, state: &IntroState) {
         (after.glows.as_ref()).map(|glows| glows.iter().copied().map(glow).collect());
     failures.check("glows", glows.as_deref(), state.glows.as_slice());
     failures.check("click", after.click.map(click), state.click);
-    let level = after
-        .level
-        .map(|level| BrightnessLevel::new(level).unwrap());
-    failures.check("level", level, state.brightness.level);
-    failures.check("screen", after.screen, state.brightness.blanking);
-    failures.check("fade count", after.count, state.fade.frames());
+    let level = after.level.map(|level| Level::new(level).unwrap());
+    failures.check("level", level, state.brightness.level());
+    failures.check("screen", after.screen, ScreenRow::of(state.brightness));
+    failures.check("fade count", after.count, state.fade.get());
 }
 
 fn check_gone(failures: &mut Failures, gone: &[Gone], state: &IntroState) {
@@ -837,12 +833,34 @@ fn asked(request: MusicRequest) -> String {
     }
 }
 
+#[derive(Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+enum ScreenRow {
+    Blanked,
+    Shown,
+}
+
+impl ScreenRow {
+    const fn at(self, level: Level) -> ScreenLight {
+        match self {
+            Self::Blanked => ScreenLight::Blank(level),
+            Self::Shown => ScreenLight::Lit(level),
+        }
+    }
+
+    const fn of(light: ScreenLight) -> Self {
+        match light {
+            ScreenLight::Blank(_) => Self::Blanked,
+            ScreenLight::Lit(_) => Self::Shown,
+        }
+    }
+}
+
 fn rules(vector: &Vector) -> Rules {
     vector
         .rules
         .as_ref()
         .map_or(Rules::REFERENCE, |rules| Rules {
-            rhythm: FadeFrames::new(rules.rhythm).unwrap(),
+            rhythm: FadeCount::new(rules.rhythm).unwrap(),
         })
 }
 

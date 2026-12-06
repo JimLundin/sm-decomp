@@ -4,9 +4,8 @@ use core::num::Wrapping;
 
 use enum_map::EnumMap;
 use screens_intro::intro::{
-    Brightness, Caret, CaretScript, ClickTurn, FadeFrames, FadingColours, FightHide,
-    FightVisibility, Glows, IntroStage, IntroState, PageScript, Pan, RoomTurnCheckpoint,
-    ScriptPlace, StageWait, TextPlace,
+    Caret, CaretScript, ClickTurn, FadingColours, FightHide, FightVisibility, Glows, IntroStage,
+    IntroState, PageScript, Pan, RoomTurnCheckpoint, ScriptPlace, StageWait, TextPlace,
 };
 use screens_intro::{
     DiscoveryReply, DiscoveryRequest, DissolveSets, FightReply, FlashbackRequest,
@@ -87,8 +86,8 @@ fn at(stage: IntroStage, dissolve: u16) -> IntroState {
         }),
         glows: Glows::none(),
         click: ClickTurn::Off,
-        brightness: Brightness::FULL,
-        fade: FadeFrames::ZERO,
+        brightness: types::light::ScreenLight::FULL,
+        fade: types::light::FadeCount::ZERO,
     }
 }
 

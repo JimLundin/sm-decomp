@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 
+use types::light::{FadeCount, ScreenLight};
 use types::program::{self, At, Cursor, Frames, NoRow, StepIndex};
 use types::{Pair, Px};
 
@@ -363,132 +364,6 @@ impl ClickTurn {
     }
 }
 
-const FULL_LEVEL: u8 = 15;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "u8", into = "u8")]
-pub struct BrightnessLevel(u8);
-
-impl BrightnessLevel {
-    pub const BLACK: Self = Self(0);
-    pub const FULL: Self = Self(FULL_LEVEL);
-
-    #[must_use]
-    pub const fn new(level: u8) -> Option<Self> {
-        if level <= FULL_LEVEL {
-            Some(Self(level))
-        } else {
-            None
-        }
-    }
-
-    #[must_use]
-    pub const fn number(self) -> u8 {
-        self.0
-    }
-
-    #[must_use]
-    pub const fn darker(self) -> Self {
-        Self(self.0.saturating_sub(1))
-    }
-
-    #[must_use]
-    pub const fn brighter(self) -> Self {
-        if self.0 < FULL_LEVEL {
-            Self(self.0.wrapping_add(1))
-        } else {
-            self
-        }
-    }
-}
-
-impl TryFrom<u8> for BrightnessLevel {
-    type Error = &'static str;
-
-    fn try_from(level: u8) -> Result<Self, Self::Error> {
-        Self::new(level).ok_or("a brightness level is 0 to 15")
-    }
-}
-
-impl From<BrightnessLevel> for u8 {
-    fn from(level: BrightnessLevel) -> Self {
-        level.number()
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Blanking {
-    Blanked,
-    Shown,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Brightness {
-    pub level: BrightnessLevel,
-    pub blanking: Blanking,
-}
-
-impl Brightness {
-    pub const FULL: Self = Self {
-        level: BrightnessLevel::FULL,
-        blanking: Blanking::Shown,
-    };
-    pub const BLANKED: Self = Self {
-        level: BrightnessLevel::BLACK,
-        blanking: Blanking::Blanked,
-    };
-}
-
-const MOST_FADE_FRAMES: u16 = 32_768;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "u16", into = "u16")]
-pub struct FadeFrames(u16);
-
-impl FadeFrames {
-    pub const ZERO: Self = Self(0);
-    pub const REFERENCE_RHYTHM: Self = Self(1);
-    pub const SLOW_FADE_PACE: Self = Self(2);
-    pub const AS_THE_INTRO_BEGINS: Self = Self(3);
-    pub const SLOW_COUNT_BELOW_ZERO: Self = Self(255);
-
-    #[must_use]
-    pub const fn new(frames: u16) -> Option<Self> {
-        if frames <= MOST_FADE_FRAMES {
-            Some(Self(frames))
-        } else {
-            None
-        }
-    }
-
-    #[must_use]
-    pub const fn frames(self) -> u16 {
-        self.0
-    }
-
-    #[must_use]
-    pub const fn fewer(self) -> Option<Self> {
-        match self.0.checked_sub(1) {
-            Some(frames) => Some(Self(frames)),
-            None => None,
-        }
-    }
-}
-
-impl TryFrom<u16> for FadeFrames {
-    type Error = &'static str;
-
-    fn try_from(frames: u16) -> Result<Self, Self::Error> {
-        Self::new(frames).ok_or("the fade's frames are 0 to 32,768")
-    }
-}
-
-impl From<FadeFrames> for u16 {
-    fn from(frames: FadeFrames) -> Self {
-        frames.frames()
-    }
-}
-
 const LONGEST_STAGE_HOLD: u16 = 32_768;
 const WAIT_RAN_OUT_FROM_ZERO: u16 = u16::MAX;
 
@@ -587,6 +462,6 @@ pub struct IntroState {
     pub caret: Option<Caret>,
     pub glows: Glows,
     pub click: ClickTurn,
-    pub brightness: Brightness,
-    pub fade: FadeFrames,
+    pub brightness: ScreenLight,
+    pub fade: FadeCount,
 }

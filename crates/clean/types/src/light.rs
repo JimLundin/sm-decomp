@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::bounded::Bounded;
+use crate::bounded::{Bounded, Holds};
 
 const FULL_LEVEL: u16 = 15;
 const MOST_LEVELS: u16 = 15;
@@ -58,8 +58,16 @@ impl From<u8> for FadeCount {
 
 impl FadeCount {
     pub const ZERO: Self = Self(Bounded::LOWEST);
-    pub const ONE: Self = Self(Bounded::constant::<1>());
+    pub const ONE: Self = Self::constant::<1>();
     const LEFT_BELOW_ZERO: Self = Self(Bounded::constant::<BELOW_ZERO>());
+
+    #[must_use]
+    pub const fn constant<const FRAMES: u16>() -> Self
+    where
+        u16: Holds<FRAMES>,
+    {
+        Self(Bounded::constant::<FRAMES>())
+    }
 
     const fn less_one(self) -> Option<Self> {
         Self::admitted(self.0.predecessor())

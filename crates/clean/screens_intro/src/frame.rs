@@ -1,5 +1,6 @@
 use crate::intro::{Baby, Caret, IntroStage, IntroState, RoomTurnCheckpoint, ScriptPlace};
 use serde::{Deserialize, Serialize};
+use types::light::Progress;
 use types::program::{self, StepIndex};
 use types::{Pair, Px};
 
@@ -8,7 +9,7 @@ use crate::content::IntroContent;
 use crate::delivery::{delivery_begins, examination_begins, page_four_begins};
 use crate::discovery::{DiscoveryReply, discovery_begins, discovery_signals, page_three_begins};
 use crate::dissolve::{Crossing, dissolve_frame};
-use crate::fade::{intro_ends, picture_darkens};
+use crate::fade::{intro_ends, light_fades};
 use crate::flashback::{FightReply, battle_begins, fight_signals, hide_asked_in, page_two_begins};
 use crate::music::TrackReply;
 use crate::opening::{
@@ -241,8 +242,9 @@ fn stage_step(
             }
         }
         IntroStage::FadingOut => {
-            picture_darkens(state, rules);
-            intro_ends(state, report);
+            if light_fades(state, rules.picture_darkens()) == Progress::Done {
+                intro_ends(state, report);
+            }
         }
         IntroStage::Fight
         | IntroStage::Discovery
