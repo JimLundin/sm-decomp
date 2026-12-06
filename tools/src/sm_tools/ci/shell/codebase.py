@@ -11,12 +11,14 @@ from ordered import FrozenList
 from sm_tools.ci.core.codebase import (
     admitted_markdown,
     embedded_tree,
+    frontier_markdown,
     progress_markdown,
     receipts_markdown,
 )
 from sm_tools.repository.data import RunnerReceipt
 from sm_tools.repository.shell.inventory import inventory, output, pinned_scc
 from sm_tools.repository.shell.progress import (
+    read_admitted,
     read_by_tag,
     read_owned,
     read_progress,
@@ -38,8 +40,10 @@ def read_receipts(folder: Path | None) -> FrozenList[RunnerReceipt]:
 
 
 def sections(source: Path, receipts: Path | None) -> str:
+    progress = read_progress(source)
     return "\n".join((
-        progress_markdown(read_progress(source)),
+        frontier_markdown(progress, read_admitted(source)),
+        progress_markdown(progress),
         admitted_markdown(read_owned(source), read_by_tag(source)),
         receipts_markdown(read_receipts(receipts)),
     ))

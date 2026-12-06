@@ -373,12 +373,6 @@ names = [
 reason = "msgspec reads these TypedDict fields by name to enforce repository data schemas"
 
 [[exception]]
-path = "src/sm_tools/repository/progress.py"
-rule = "unused"
-names = ["RunProgress.stop_frame"]
-reason = "the report consumer reads the run fields by key"
-
-[[exception]]
 path = "src/sm_tools/shell/engine_runner.py"
 rule = "banned-api"
 reason = "the runner shell pins executables across filesystems and measures Cargo for the run log"
