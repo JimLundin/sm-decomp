@@ -2,7 +2,6 @@
 
 use screens_options::{FileStart, MenuBegins, MenuSound, begin, step};
 use serde::Deserialize;
-use toml::{Table, Value};
 use types::file_select::{
     self, CopyAndClear, FadeWait, FileSelectStage, MenuItem, MenuPhase, MenuState, Slot,
 };
@@ -12,18 +11,6 @@ use types::options::{
     OptionsStage, OptionsState, Settings, SpecialItem, WayOut,
 };
 use types::{ControllerButton, FrameEnd, Set};
-
-const STATE_KEYS: [&str; 9] = [
-    "stage",
-    "load_step",
-    "screen",
-    "cursor",
-    "mosaic",
-    "begins",
-    "japanese",
-    "moonwalk",
-    "weapon_reset",
-];
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -44,7 +31,26 @@ struct Vector {
     pressed: Vec<Vec<String>>,
     #[serde(default)]
     input: Input,
-    after: Table,
+    after: After,
+}
+
+#[derive(Deserialize, Default, Debug, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+struct After {
+    #[serde(default)]
+    unsupported: bool,
+    begun: Option<bool>,
+    #[serde(default)]
+    requests: Vec<String>,
+    stage: Option<String>,
+    load_step: Option<u8>,
+    screen: Option<(String, u8)>,
+    cursor: Option<String>,
+    mosaic: Option<u8>,
+    begins: Option<String>,
+    japanese: Option<bool>,
+    moonwalk: Option<bool>,
+    weapon_reset: Option<bool>,
 }
 
 #[derive(Deserialize, Default)]
@@ -297,83 +303,80 @@ fn before_stage(before: &Before) -> OptionsStage {
     }
 }
 
-fn text(value: &str) -> Value {
-    Value::String(value.to_owned())
-}
-
-fn number(value: u8) -> Value {
-    Value::Integer(i64::from(value))
-}
-
-fn observed(state: OptionsState) -> Table {
-    let mut table = Table::new();
+fn observed(state: OptionsState) -> After {
     let (light, shown) = match state.screen {
         ScreenLight::Blank(level) => ("blank", level),
         ScreenLight::Lit(level) => ("lit", level),
     };
-    table.insert(
-        "screen".into(),
-        Value::Array(vec![text(light), number(shown.get())]),
-    );
     let settings = state.settings;
-    table.insert(
-        "japanese".into(),
-        Value::Boolean(settings.language == Language::Japanese),
-    );
-    table.insert("moonwalk".into(), Value::Boolean(settings.moonwalk));
-    table.insert("weapon_reset".into(), Value::Boolean(settings.weapon_reset));
+    let mut after = After {
+        screen: Some((light.to_owned(), shown.get())),
+        japanese: Some(settings.language == Language::Japanese),
+        moonwalk: Some(settings.moonwalk),
+        weapon_reset: Some(settings.weapon_reset),
+        ..After::default()
+    };
     let (stage_name, cursor) = match state.stage {
         OptionsStage::Loading(load_step) => {
-            let step = match load_step {
+            after.load_step = Some(match load_step {
                 LoadStep::First => 0,
                 LoadStep::Second => 1,
-            };
-            table.insert("load_step".into(), number(step));
+            });
             ("loading", None)
         }
         OptionsStage::Brightening(item) => ("brightening", Some(options_item_name(item))),
         OptionsStage::Choosing(item) => ("choosing", Some(options_item_name(item))),
         OptionsStage::Special(item) => ("special", Some(special_item_name(item))),
         OptionsStage::DissolvingOut(dissolving) => {
-            table.insert("mosaic".into(), number(dissolving.blocks.get()));
+            after.mosaic = Some(dissolving.blocks.get());
             (
                 "dissolving-out",
                 Some(dissolve_cursor_name(dissolving.cursor)),
             )
         }
         OptionsStage::DissolvingIn(dissolving) => {
-            table.insert("mosaic".into(), number(dissolving.blocks.get()));
+            after.mosaic = Some(dissolving.blocks.get());
             (
                 "dissolving-in",
                 Some(dissolve_cursor_name(dissolving.cursor)),
             )
         }
         OptionsStage::Leaving { cursor, begins } => {
-            table.insert("begins".into(), text(file_begins_name(begins)));
+            after.begins = Some(file_begins_name(begins).to_owned());
             ("leaving", Some(options_item_name(cursor)))
         }
         OptionsStage::Returning(item) => ("returning", Some(options_item_name(item))),
         OptionsStage::HandedOn(way_out) => (way_out_name(way_out), None),
     };
-    table.insert("stage".into(), text(stage_name));
-    if let Some(cursor) = cursor {
-        table.insert("cursor".into(), text(cursor));
-    }
-    table
+    after.stage = Some(stage_name.to_owned());
+    after.cursor = cursor.map(str::to_owned);
+    after
 }
 
-fn sound_names(sounds: &[MenuSound]) -> Value {
-    Value::Array(
-        sounds
-            .iter()
-            .map(|sound| {
-                text(match sound {
-                    MenuSound::CursorMoved => "cursor-moved",
-                    MenuSound::Selected => "selected",
-                })
-            })
-            .collect(),
-    )
+fn sound_names(sounds: &[MenuSound]) -> Vec<String> {
+    sounds
+        .iter()
+        .map(|sound| {
+            match sound {
+                MenuSound::CursorMoved => "cursor-moved",
+                MenuSound::Selected => "selected",
+            }
+            .to_owned()
+        })
+        .collect()
+}
+
+fn compare_named_field<T: PartialEq + core::fmt::Debug>(
+    differences: &mut Vec<String>,
+    key: &str,
+    expected: Option<&T>,
+    actual: Option<&T>,
+) {
+    if let Some(expected) = expected
+        && actual != Some(expected)
+    {
+        differences.push(format!("{key}: expected {expected:?}, got {actual:?}"));
+    }
 }
 
 enum Outcome {
@@ -408,8 +411,9 @@ fn outcome(vector: &Vector) -> Outcome {
 }
 
 fn differences(vector: &Vector) -> Vec<String> {
-    let unsupported = vector.after.get("unsupported") == Some(&Value::Boolean(true));
-    let not_begun = vector.after.get("begun") == Some(&Value::Boolean(false));
+    let after = &vector.after;
+    let unsupported = after.unsupported;
+    let not_begun = after.begun == Some(false);
     let (state, sounds) = match (outcome(vector), unsupported, not_begun) {
         (Outcome::Unsupported, true, false) | (Outcome::NotBegun, false, true) => {
             return Vec::new();
@@ -430,31 +434,44 @@ fn differences(vector: &Vector) -> Vec<String> {
     };
     let observed = observed(state);
     let mut differences = Vec::new();
-    let expected_sounds = vector
-        .after
-        .get("requests")
-        .cloned()
-        .unwrap_or_else(|| Value::Array(Vec::new()));
     let actual_sounds = sound_names(&sounds);
-    if expected_sounds != actual_sounds {
+    if after.requests != actual_sounds {
         differences.push(format!(
-            "requests: expected {expected_sounds}, got {actual_sounds}"
+            "requests: expected {:?}, got {actual_sounds:?}",
+            after.requests
         ));
     }
-    for (key, expected) in &vector.after {
-        if key == "requests" {
-            continue;
-        }
-        assert!(
-            STATE_KEYS.contains(&key.as_str()),
-            "{}: unknown key {key}",
-            vector.id
-        );
-        let actual = observed.get(key);
-        if actual != Some(expected) {
-            differences.push(format!("{key}: expected {expected}, got {actual:?}"));
-        }
-    }
+    let d = &mut differences;
+    let seen = &observed;
+    compare_named_field(d, "stage", after.stage.as_ref(), seen.stage.as_ref());
+    compare_named_field(
+        d,
+        "load_step",
+        after.load_step.as_ref(),
+        seen.load_step.as_ref(),
+    );
+    compare_named_field(d, "screen", after.screen.as_ref(), seen.screen.as_ref());
+    compare_named_field(d, "cursor", after.cursor.as_ref(), seen.cursor.as_ref());
+    compare_named_field(d, "mosaic", after.mosaic.as_ref(), seen.mosaic.as_ref());
+    compare_named_field(d, "begins", after.begins.as_ref(), seen.begins.as_ref());
+    compare_named_field(
+        d,
+        "japanese",
+        after.japanese.as_ref(),
+        seen.japanese.as_ref(),
+    );
+    compare_named_field(
+        d,
+        "moonwalk",
+        after.moonwalk.as_ref(),
+        seen.moonwalk.as_ref(),
+    );
+    compare_named_field(
+        d,
+        "weapon_reset",
+        after.weapon_reset.as_ref(),
+        seen.weapon_reset.as_ref(),
+    );
     differences
 }
 
