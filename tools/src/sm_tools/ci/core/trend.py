@@ -12,8 +12,8 @@ TREND_COMMITS = 100
 LEVELS = "▁▂▃▄▅▆▇█"
 GAP = "·"
 NO_FIGURES = (
-    "### Trend over main\n\nNo commit on main records its figures yet. Each "
-    "landing records them in its commit's note.\n"
+    "### Trend over main\n\nNo commit on main records its figures yet. CI "
+    "records them in the note of each commit pushed to main.\n"
 )
 
 
@@ -115,7 +115,7 @@ def trend_markdown(points: Sequence[Point]) -> str:
     lead = (
         f"### Trend over main\n\nThe {len(shown):,} commits on main's "
         f"first-parent line from `{first[:9]}` to `{last[:9]}`, oldest on the "
-        f"left, each from the figures its landing recorded. `{GAP}` a commit "
+        f"left, each from the figures CI recorded for it. `{GAP}` a commit "
         f"without figures ({gaps:,} of {len(shown):,} unmeasured).\n\n"
         "| Figure | Trend | First | Latest | Range |\n"
         "| --- | --- | --- | --- | --- |\n"

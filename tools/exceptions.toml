@@ -428,3 +428,13 @@ reason = "the cleanroom command reads argv and stdin and writes diagnostics to s
 path = "src/sm_tools/cleanroom/shell/cleanroom.py"
 rule = "print"
 reason = "the command writes its report or usage"
+
+[[exception]]
+path = "src/sm_tools/ci/shell/figures.py"
+rule = "banned-api"
+reason = "the figures shell reads argv, writes its error to stderr and waits between retries of the notes push"
+
+[[exception]]
+path = "src/sm_tools/ci/shell/figures.py"
+rule = "print"
+reason = "the figures shell prints the line it recorded, or that the commit already has one"
