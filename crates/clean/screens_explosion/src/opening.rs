@@ -1,7 +1,8 @@
-use crate::explosion::{
-    DarkFrames, ExplosionScene, ExplosionStage, ExplosionState, FadeWait, Light, PlaneView,
-};
+use crate::explosion::{DarkFrames, ExplosionScene, ExplosionStage, ExplosionState, PlaneView};
 use types::Pair;
+use types::light::{
+    AtEnd, Due, FadeCount, FadeRow, Levels, Pace, Progress, ScreenLight, Way, fade,
+};
 use types::plane::{PlaneAngle, PlanePose, PlaneZoom};
 
 use crate::events::{MusicDelay, MusicRequest, SceneEvent};
@@ -13,6 +14,16 @@ const INITIAL_POSE: PlanePose = PlanePose::at(
     PlaneZoom::AT_SIZE,
     Pair { x: -44, y: -112 },
 );
+
+pub const STATION_BRIGHTENS: FadeRow = FadeRow {
+    way: Way::Brighten,
+    step: Levels::ONE,
+    pace: Pace {
+        restart: FadeCount::ONE,
+        due: Due::AtZero,
+    },
+    at_end: AtEnd::Settles,
+};
 
 const SETUP_MUSIC: [SceneEvent; 3] = [
     SceneEvent::RequestMusic {
@@ -47,8 +58,8 @@ fn prepare(state: &mut ExplosionState, scene: &ExplosionScene) -> Vec<SceneEvent
     state.view = PlaneView::Station;
     state.pose = INITIAL_POSE;
     sky::place(state, &scene.sky);
-    state.light = Light::Blanked;
-    state.fade = FadeWait::OneFrame;
+    state.light = ScreenLight::BLACK;
+    state.fade = STATION_BRIGHTENS.begins();
     state.stage = ExplosionStage::WaitingForMusic;
     let mut events = vec![
         SceneEvent::InstallArt(scene.art.clone()),
@@ -75,15 +86,10 @@ pub const fn await_music(state: &mut ExplosionState, music: MusicBusy) {
 pub fn brighten(state: &mut ExplosionState) {
     plane::drift(&mut state.pose);
     plane::recede(&mut state.pose);
-    if state.fade == FadeWait::OneFrame {
-        state.fade = FadeWait::NoFrame;
-        return;
-    }
-    state.light = state.light.brighter();
-    if state.light == Light::FULL {
-        state.fade = FadeWait::NoFrame;
+    let faded = fade(state.light, state.fade, STATION_BRIGHTENS);
+    state.light = faded.light;
+    state.fade = faded.count;
+    if faded.progress == Progress::Done {
         state.stage = ExplosionStage::Station;
-    } else {
-        state.fade = FadeWait::OneFrame;
     }
 }

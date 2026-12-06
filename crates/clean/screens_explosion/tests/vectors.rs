@@ -8,9 +8,9 @@ use enum_map::enum_map;
 use screens_explosion::explosion::{
     ArtSet, AsteroidContent, AsteroidField, BackdropContent, BackdropFrame, Burst, BurstFamily,
     BurstGroup, BurstId, BurstShow, BurstTrack, ColumnOffset, DarkFrames, DrawingReference,
-    ExplosionScene, ExplosionStage, ExplosionState, FadeWait, HoldFrames, Light, LightLevel,
-    MapDrawing, PictureAge, PictureColours, PieceOffset, PlaneView, SkyContent, SpacePalette,
-    SpriteDrawing, StationFlashStyle,
+    ExplosionScene, ExplosionStage, ExplosionState, HoldFrames, MapDrawing, PictureAge,
+    PictureColours, PieceOffset, PlaneView, SkyContent, SpacePalette, SpriteDrawing,
+    StationFlashStyle,
 };
 use screens_explosion::{
     DrawSubject, FrameCompletion, MapRegion, MusicBusy, MusicDelay, MusicRequest, PiecePlace,
@@ -18,6 +18,7 @@ use screens_explosion::{
 };
 use serde::Deserialize;
 use types::colour_effects::ColourEffectRef;
+use types::light::{FadeCount, Level, ScreenLight};
 use types::plane::{PlaneAngle, PlanePose, PlaneZoom, transform};
 use types::sprite_budget::{Draw, Pieces};
 use types::{Fixed, Pair, program};
@@ -338,21 +339,17 @@ fn dark_of(stage: ExplosionStage) -> Option<u8> {
     }
 }
 
-fn light_of(level: u8) -> Light {
-    LightLevel::new(level).map_or(Light::Blanked, Light::Shown)
-}
-
-fn level_of(light: Light) -> u8 {
-    match light {
-        Light::Blanked => 0,
-        Light::Shown(level) => level.get(),
+fn light_of(level: u8) -> ScreenLight {
+    match Level::new(level).unwrap() {
+        Level::BLACK => ScreenLight::BLACK,
+        shown => ScreenLight::Lit(shown),
     }
 }
 
-fn fade_of(wait: u8) -> FadeWait {
+fn fade_of(wait: u8) -> FadeCount {
     match wait {
-        0 => FadeWait::NoFrame,
-        1 => FadeWait::OneFrame,
+        0 => FadeCount::ZERO,
+        1 => FadeCount::ONE,
         other => panic!("a fade wait of {other}"),
     }
 }
@@ -749,7 +746,7 @@ fn check_after(
         check(gaps, id, "pose", &pose_of(pose), &state.pose);
     }
     if let Some(level) = after.level {
-        check(gaps, id, "level", &level, &level_of(state.light));
+        check(gaps, id, "level", &light_of(level), &state.light);
     }
     if let Some(fade) = after.fade {
         check(gaps, id, "fade", &fade_of(fade), &state.fade);

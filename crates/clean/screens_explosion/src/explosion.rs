@@ -2,13 +2,13 @@ use core::num;
 
 use enum_map::{Enum, EnumMap};
 use serde::{Deserialize, Serialize};
+use types::light::{FadeCount, ScreenLight};
 
 use types::colour_effects::ColourEffectRef;
 use types::plane::PlanePose;
 use types::program;
 use types::{Fixed, Pair, ZERO};
 
-const BRIGHTEST: u8 = 15;
 const OPENING_DARK_FRAMES: u8 = 9;
 const LEFTMOST_COLUMN_OFFSET: i16 = -256;
 const RIGHTMOST_COLUMN_OFFSET: i16 = 255;
@@ -83,79 +83,6 @@ impl HoldFrames {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "u8", into = "u8")]
-pub struct LightLevel(u8);
-
-impl LightLevel {
-    #[must_use]
-    pub const fn new(level: u8) -> Option<Self> {
-        if level >= 1 && level <= BRIGHTEST {
-            Some(Self(level))
-        } else {
-            None
-        }
-    }
-
-    #[must_use]
-    pub const fn get(self) -> u8 {
-        self.0
-    }
-}
-
-impl TryFrom<u8> for LightLevel {
-    type Error = &'static str;
-
-    fn try_from(level: u8) -> Result<Self, Self::Error> {
-        Self::new(level).ok_or("a shown light level must be 1 to 15")
-    }
-}
-
-impl From<LightLevel> for u8 {
-    fn from(level: LightLevel) -> Self {
-        level.get()
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Light {
-    Blanked,
-    Shown(LightLevel),
-}
-
-impl Light {
-    pub const FULL: Self = Self::Shown(LightLevel(BRIGHTEST));
-
-    #[must_use]
-    pub const fn brighter(self) -> Self {
-        let level = match self {
-            Self::Blanked => 0,
-            Self::Shown(level) => level.0,
-        };
-        match LightLevel::new(level.saturating_add(1)) {
-            Some(raised) => Self::Shown(raised),
-            None => Self::FULL,
-        }
-    }
-
-    #[must_use]
-    pub const fn dimmer(self) -> Self {
-        match self {
-            Self::Blanked => Self::Blanked,
-            Self::Shown(level) => match LightLevel::new(level.0.saturating_sub(1)) {
-                Some(lowered) => Self::Shown(lowered),
-                None => Self::Blanked,
-            },
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum FadeWait {
-    NoFrame,
-    OneFrame,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PlaneView {
     Uninstalled,
     Station,
@@ -201,8 +128,8 @@ pub struct Burst {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ExplosionState {
     pub stage: ExplosionStage,
-    pub light: Light,
-    pub fade: FadeWait,
+    pub light: ScreenLight,
+    pub fade: FadeCount,
     pub pose: PlanePose,
     pub view: PlaneView,
     pub age: PictureAge,
@@ -215,8 +142,8 @@ impl ExplosionState {
     pub fn begun() -> Self {
         Self {
             stage: ExplosionStage::Pending(DarkFrames::OPENING),
-            light: Light::Blanked,
-            fade: FadeWait::NoFrame,
+            light: ScreenLight::BLACK,
+            fade: FadeCount::ZERO,
             pose: PlanePose::CLEARED,
             view: PlaneView::Uninstalled,
             age: PictureAge(0),
