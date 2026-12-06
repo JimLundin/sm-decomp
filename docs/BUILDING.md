@@ -43,8 +43,10 @@ STANDARDS_LOCAL_TIERS=1 gate rust release --checks=duplication --suites= --dupli
 
 The Rust gate also runs the suites of [`checks.toml`](../checks.toml): the dependency rules
 (`cargo deny`), the crate, copy, literal, game-boundary, mechanism and clean-room checks,
-the shared Rust comment check, the planted faults' manifest and the
-adjusted vectors. The `step` tier
+the shared Rust comment check, the verifier's importer list (`verify` reads content through
+`import::content`, and the other `import` paths it may name are the address lookups listed in
+[`verify_imports.py`](../tools/src/sm_tools/ci/core/verify_imports.py)), the planted faults'
+manifest and the adjusted vectors. The `step` tier
 adds the adjusted vectors' probes, the engine's size,
 replay, the content tests and the faults. `tools/` is a Python project of its own, held to the
 Python standard with its tests. Only shell modules take entries in `tools/exceptions.toml`.

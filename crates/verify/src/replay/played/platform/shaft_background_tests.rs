@@ -35,7 +35,11 @@ fn shaft_background_carries_across_native_fetch_cuts() {
         return;
     };
     let rom = import::rom::Rom::new(std::fs::read(path).unwrap()).unwrap();
-    let effects = import::countdown::shaft_effects(rom.lorom()).unwrap();
+    let effects = &crate::replay::cartridge::from_rom(&rom)
+        .unwrap()
+        .ceres
+        .graphics
+        .shaft_effects;
     let mut video = game::state::video::Video::default();
     let origin = rows.record(221).unwrap();
     video.memory.vram = origin.vram.to_vec();
@@ -44,7 +48,7 @@ fn shaft_background_carries_across_native_fetch_cuts() {
         let before = background;
         background.advance(shaft_background(&current, fetching));
         if background != before {
-            background.install_background(&mut video, &effects).unwrap();
+            background.install_background(&mut video, effects).unwrap();
         }
         compare_shaft_background(trace, background, &video, &current, cut).unwrap();
         if (225..=227).contains(&cut) {

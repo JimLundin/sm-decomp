@@ -70,7 +70,11 @@ fn ordinary_ribs_object_strips_match_native_reveals() {
     let lock = read_lock(&sources).unwrap();
     let mut rows = open_rows(&sources, &lock, FIGHT).unwrap();
     let rom = Rom::new(std::fs::read(&sources.rom).unwrap()).unwrap();
-    let art = import::ridley_ribs::import(rom.lorom()).unwrap();
+    let art = crate::replay::cartridge::from_rom(&rom)
+        .unwrap()
+        .looks
+        .ridley_ribs
+        .clone();
     let mut video = Video::default();
     for (start, strip) in STRIP_STARTS.into_iter().zip(art.closed) {
         video.memory.vram[span(start)].copy_from_slice(&strip.words);

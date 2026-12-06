@@ -221,7 +221,6 @@ fn ordinary_recipe(
         content: ProductionContent::Systems(Box::new(WorldContent {
             movement: Some(Box::new(content.movement.movement.clone())),
             appearance: Some(Box::new(content.appearance.appearance.clone())),
-            ..WorldContent::default()
         })),
         rules: ProductionRules::Systems(Box::default()),
     })

@@ -24,8 +24,8 @@ fn the_pinned_cartridge_supplies_the_required_content() {
 fn every_selectable_pose_has_a_unique_valid_clip() {
     use samus_appearance::{Control, Instruction};
     let rom = player_rom();
-    let poses = import::samus::rom_tables::poses(rom.lorom()).unwrap();
-    let clips = import::samus::clips::Clips::import(rom.lorom(), &poses).unwrap();
+    let (_, places) = import::content(&rom).unwrap();
+    let clips = places.samus_clips;
     let poses = clips.poses();
     assert_eq!(poses.len(), data::assets::samus::map::MAP.len());
     for (at, imported) in poses.iter().enumerate() {
