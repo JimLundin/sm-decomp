@@ -1,5 +1,6 @@
 #![cfg(not(doctest))]
 
+pub mod intro_rooms;
 pub mod placement;
 pub mod room;
 

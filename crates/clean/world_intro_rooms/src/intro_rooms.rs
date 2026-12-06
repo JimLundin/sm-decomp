@@ -1,8 +1,8 @@
 use serde::{Deserialize, Serialize};
 
-use crate::room_cell::RoomCell;
-use crate::supplies::Selectable;
-use crate::{Buttons, Position};
+use types::room_cell::RoomCell;
+use types::supplies::Selectable;
+use types::{Buttons, Position};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum RoomStart {

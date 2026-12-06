@@ -23,9 +23,9 @@ use game::production::{
 use game::state::owned::OwnedState;
 use import::rom::Rom;
 use interface_hud::{Ammo, SelectableItem, Selection};
-use types::intro_rooms::{CollisionGrid, GridSize};
 use types::{Pair, Pose, Position};
 use weapons_projectiles as beam;
+use world_intro_rooms::intro_rooms::{CollisionGrid, GridSize};
 
 pub(super) const ACTOR_FIELDS: usize = 18;
 
