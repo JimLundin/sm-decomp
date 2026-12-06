@@ -8,11 +8,7 @@ lazy from pathlib import Path
 import pytest
 from ordered import FrozenList, FrozenOrderedDict
 
-from sm_tools.ci.core.trend import Figures, noted
 from sm_tools.lane.core.land import (
-    NOTES,
-    NOTES_BACKOFF_SECONDS,
-    NOTES_TRIES,
     PR_TRIES,
     LandingError,
     RunListingError,
@@ -21,6 +17,7 @@ from sm_tools.lane.core.land import (
 from sm_tools.lane.shell import land as lane_land
 from sm_tools.lane.shell.github import ci_run
 from sm_tools.lane.shell.land import Landing, git, pick, push_notes
+from sm_tools.repository.notes import NOTES, NOTES_BACKOFF_SECONDS, NOTES_TRIES
 
 RECORDING = FrozenList((
     FrozenList(("git", "notes", "--ref=checks", "add", "-f", "-m", "a pass")),
@@ -37,7 +34,6 @@ ENVIRONMENT = FrozenOrderedDict({
     "GIT_CONFIG_NOSYSTEM": "1",
 })
 STALE_HEAD = "0" * 40
-FIGURES = Figures(12, 9, 340)
 SHRINKS = "engine change -2 since 0123456789\n"
 GROWS = "engine change +2 since 0123456789\n"
 
@@ -177,10 +173,7 @@ class Fixture:
                 github.github(),
                 lambda _worktree, _base: chosen.checks,
                 lambda: None,
-                lane_land.Measures(
-                    lambda _worktree, _base: chosen.volume,
-                    lambda _worktree: FIGURES,
-                ),
+                lambda _worktree, _base: chosen.volume,
             )
         except LandingError as error:
             return error.code, f"{self.capsys.readouterr().out}{error}\n"
@@ -625,24 +618,6 @@ def test_the_checks_notes_are_pushed_before_the_pr_opens(
     assert code == 0, out
     assert github.noted_before_pr == [True]
     assert f"CHECKED {fixture.main_tip()[:9]} land/noted" in out
-
-
-def test_a_landing_records_its_figures_in_its_commits_note(
-    fixture: Fixture,
-) -> None:
-    _ = fixture.lane("lane/a", "main", "a.txt")
-    code, out = fixture.run_land(
-        "figured", ("lane/a",), FakeGitHub(fixture.repo)
-    )
-    assert code == 0, out
-    tip = fixture.main_tip()
-    _ = git(fixture.repo, "fetch", "-q", "origin", f"+{NOTES}:{NOTES}")
-    recorded = git(fixture.repo, "notes", f"--ref={NOTES}", "show", tip)
-    assert noted(recorded) == FIGURES
-    assert "a pass" in recorded
-    assert (
-        f"recorded figures held=12 alone=9 decisions=340 for {tip[:9]}" in out
-    )
 
 
 def test_a_dry_run_pushes_no_notes(fixture: Fixture) -> None:

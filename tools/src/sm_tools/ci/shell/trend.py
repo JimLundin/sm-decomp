@@ -5,12 +5,12 @@ lazy from ordered import FrozenList
 
 from sm_tools.ci.core.codebase import held_alone
 from sm_tools.ci.core.trend import RECORD, Figures, history
+from sm_tools.repository.notes import NOTES
 from sm_tools.repository.shell.inventory import output
 from sm_tools.repository.shell.progress import read_admitted, read_progress
 from sm_tools.shell.repository_data import read
 lazy from sm_tools.ci.core.trend import Point
 
-NOTES = "refs/notes/checks"
 GAME_BOUNDARY = "crates/tools/src/bin/checks/game_boundary.toml"
 
 

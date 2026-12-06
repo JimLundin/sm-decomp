@@ -11,15 +11,8 @@ lazy from collections.abc import Callable, Sequence
 from checks import process
 from ordered import FrozenList
 
-from sm_tools.ci.core.trend import Figures, figures_line
 from sm_tools.ci.core.volume import change
-from sm_tools.ci.shell.trend import measured
 from sm_tools.lane.core.land import (
-    NOTES,
-    NOTES_BACKOFF_SECONDS,
-    NOTES_FETCHED,
-    NOTES_TRIES,
-    NOTES_UNION,
     PENDING,
     POLL_SECONDS,
     POLLS,
@@ -46,7 +39,8 @@ from sm_tools.lane.core.worktree import GH_SECONDS
 from sm_tools.lane.shell.github import ci_run, job_timings
 from sm_tools.lane.shell.scratch import scratch
 from sm_tools.lane.shell.worktree import add, identity, seed_dir, standards
-from sm_tools.shell.repository_data import RepositoryDataError
+from sm_tools.repository.notes import NOTES, NOTES_TRIES
+from sm_tools.shell.notes import rejection
 
 
 @dataclass(frozen=True, slots=True)
@@ -473,22 +467,9 @@ def clean(landing: Landing, target: str, *, dry_run: bool) -> None:
 def push_notes(
     worktree: Path, pause: Callable[[float], None] = time.sleep
 ) -> None:
-    reason = ""
-    for attempt in range(NOTES_TRIES):
-        if attempt:
-            pause(NOTES_BACKOFF_SECONDS * attempt)
-            _ = git(
-                worktree, "fetch", "-q", "origin", f"+{NOTES}:{NOTES_FETCHED}"
-            )
-            merged = ("merge", "-q", "-s", NOTES_UNION, NOTES_FETCHED)
-            _ = git(worktree, "notes", f"--ref={NOTES}", *merged)
-        done = process.run(
-            "git", "-C", str(worktree), "push", "-q", "origin", NOTES
-        )
-        if done.returncode == 0:
-            return
-        reason = done.stderr.strip()
-    raise notes_rejected(NOTES_TRIES, reason)
+    reason = rejection(worktree, pause)
+    if reason is not None:
+        raise notes_rejected(NOTES, NOTES_TRIES, reason)
 
 
 def merge(
@@ -511,29 +492,9 @@ def merge(
     _ = git(landing.repo, "push", "-q", "origin", f"{head}:refs/heads/main")
     print(f"landed #{pr} at {head[:9]}", flush=True)
     try:
-        github.comment(pr, landed_comment(head))
+        github.comment(pr, landed_comment(NOTES, head))
     except LandingError as error:
         print(f"could not comment on #{pr}: {error}", flush=True)
-
-
-def landed_figures(worktree: Path) -> Figures:
-    try:
-        return measured(worktree)
-    except (OSError, RepositoryDataError) as error:
-        message = f"could not measure the landing's figures: {error}"
-        raise LandingError(message) from error
-
-
-def record_figures(worktree: Path, head: str, figures: Figures) -> None:
-    line = figures_line(figures)
-    _ = git(worktree, "notes", f"--ref={NOTES}", "append", "-m", line, head)
-    print(f"recorded {line} for {head[:9]}", flush=True)
-
-
-@dataclass(frozen=True, slots=True)
-class Measures:
-    volume: Callable[[Path, str], str]
-    figures: Callable[[Path], Figures]
 
 
 def land(
@@ -541,7 +502,7 @@ def land(
     github: GitHub,
     checks: Callable[[Path, str], Sequence[Sequence[str]]],
     wait: Callable[[], None],
-    measures: Measures,
+    volume: Callable[[Path, str], str],
 ) -> None:
     _ = git(landing.repo, "fetch", "-q", "origin")
     pushed = tip(landing.repo, f"refs/remotes/origin/{landing.branch}")
@@ -552,7 +513,7 @@ def land(
         clean(landing, "origin/main", dry_run=landing.title is None)
         return
     pick(landing)
-    measure(landing, measures.volume)
+    measure(landing, volume)
     head = prove(landing, checks(landing.worktree, base(landing)))
     print(f"CHECKED {head[:9]} {landing.branch}", flush=True)
     match landing.body:
@@ -563,9 +524,6 @@ def land(
             )
             clean(landing, head, dry_run=True)
         case body_file:
-            record_figures(
-                landing.worktree, head, measures.figures(landing.worktree)
-            )
             merge(landing, github, head, body_file, wait)
             clean(landing, head, dry_run=False)
 
@@ -643,13 +601,7 @@ def run(arguments: Sequence[str]) -> int:
         Gh.open_pr, Gh.create_pr, Gh.pr_head, Gh.ci, Gh.comment, Gh.jobs
     )
     try:
-        land(
-            landing,
-            github,
-            checks_in,
-            wait_a_poll,
-            Measures(engine_volume, landed_figures),
-        )
+        land(landing, github, checks_in, wait_a_poll, engine_volume)
     except LandingError as error:
         print(error, file=sys.stderr)
         return error.code
