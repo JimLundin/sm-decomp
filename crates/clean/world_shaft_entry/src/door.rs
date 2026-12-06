@@ -1,5 +1,5 @@
+use crate::shaft_entry::{DoorPlacement, PlaceHaze};
 use types::room_cell::{CellKind, RoomCell};
-use types::shaft_entry::{DoorPlacement, PlaceHaze};
 use types::{Cell, Pair};
 
 const DOOR_ROWS: [u16; 4] = [0, 1, 2, 3];

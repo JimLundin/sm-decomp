@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
-use crate::Cell;
-use crate::ceres_shaft::ShaftView;
+use types::Cell;
+use types::ceres_shaft::ShaftView;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ScreenMode {

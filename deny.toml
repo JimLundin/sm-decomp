@@ -49,7 +49,7 @@ deny = [
   { crate = "world_quake", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
   { crate = "world_haze", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
   { crate = "world_intro_rooms", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
-  { crate = "world_shaft_entry", wrappers = ["game"], reason = "MODEL §5: a model depends on types only" },
+  { crate = "world_shaft_entry", wrappers = ["game", "verify"], reason = "its State types live in the crate, and verify compares that State" },
   { crate = "world_palette_effects", wrappers = ["game"], reason = "MODEL §5: a model depends on types only" },
   { crate = "screens_boot", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
   { crate = "screens_arrival", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
