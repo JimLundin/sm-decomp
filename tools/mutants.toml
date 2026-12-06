@@ -714,7 +714,7 @@ rule = "screens-arrival/PictureBrightens"
 responsibility = "played"
 file = "crates/verify/src/replay/played.rs"
 before = "arrival: screens_arrival::Rules::REFERENCE,"
-after = "arrival: screens_arrival::Rules { rhythm: types::arrival::FadeFrames::NONE },"
+after = "arrival: screens_arrival::Rules { rhythm: screens_arrival::arrival::FadeFrames::NONE },"
 case = "played any-ceres-arrival 0 222"
 
 [[fault]]

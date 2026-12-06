@@ -359,6 +359,6 @@ saved forms. The rhythm uses the same checked quantity as the fade count and is 
   - `PictureBrightens` (`Rules::rhythm`)
 - [src/status_bar.rs](../../crates/clean/screens_arrival/src/status_bar.rs)
   - `TheStatusBarGoesUp` (module, `StatusBarUp`, `the_status_bar_goes_up`)
-- [clean/types/src/arrival.rs](../../crates/clean/types/src/arrival.rs)
+- [clean/screens_arrival/src/arrival.rs](../../crates/clean/screens_arrival/src/arrival.rs)
   - `ANewGameBegins` (`ArrivalState::new_game`)
   - `TheStatusBarGoesUp` (`MUSIC_PAUSE`, `PauseFrames`, `StatusBarWait`)

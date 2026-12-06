@@ -155,7 +155,6 @@ mechanism and removes the copy.
 
 | Module | Its domain | Read by | Repeats |
 | --- | --- | --- | --- |
-| `types::arrival` | screens-arrival | the engine | its fade's count repeats the flight's and the intro's |
 | `types::audio` | audio-transport | the engine | |
 | `types::ceres_blackout` | screens-blackout | screens-departure | finished work pass count |
 | `types::ceres_shaft` | boss-ceres-ridley | world-shaft-entry, the engine | |

@@ -1,5 +1,6 @@
 #![cfg(not(doctest))]
 
+pub mod arrival;
 mod arrive;
 mod fade;
 mod her_block;
@@ -17,7 +18,7 @@ pub use rules::Rules;
 pub use start::{LoadingNews, Start, SuitColours};
 pub use status_bar::StatusBarUp;
 
-use types::arrival::{ArrivalStage, ArrivalState};
+use crate::arrival::{ArrivalStage, ArrivalState};
 use types::{Palette, Set};
 
 pub fn step(

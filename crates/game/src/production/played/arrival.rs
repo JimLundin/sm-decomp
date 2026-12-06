@@ -3,9 +3,9 @@ use super::{Content, Fault, Outputs, Rules, frame};
 use crate::production::scene_mode;
 use boss_ceres_ridley::PadAndCover;
 use game_mode::ModeKind;
+use screens_arrival::arrival::{ArrivalStage, ArrivalState, StatusBarWait};
 use screens_arrival::{LoadingNews, Start, SuitColours};
 use serde::{Deserialize, Serialize};
-use types::arrival::{ArrivalStage, ArrivalState, StatusBarWait};
 use world_doors::Finishing;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -38,7 +38,7 @@ impl State {
         arrival: ArrivalState {
             stage: ArrivalStage::Playing,
             brightness: types::brightness::Brightness::FULLY_UP,
-            count: types::arrival::FadeFrames::NONE,
+            count: screens_arrival::arrival::FadeFrames::NONE,
             status_bar: StatusBarWait::Up,
         },
         preparation: Begun::UnderWay,

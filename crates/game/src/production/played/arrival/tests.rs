@@ -2,8 +2,8 @@ use super::{Begun, Readiness, State};
 use crate::production::played::passage::{PassageAudio, Passing};
 use crate::production::played::tests::{content, hud_frame, inputs, rules, state};
 use core::num::Wrapping;
+use screens_arrival::arrival::{ArrivalStage, ArrivalState, StatusBarWait};
 use types::Parts;
-use types::arrival::{ArrivalStage, ArrivalState, StatusBarWait};
 use types::brightness::{Blanking, Brightness, Level};
 
 const DARK: Brightness = Brightness {

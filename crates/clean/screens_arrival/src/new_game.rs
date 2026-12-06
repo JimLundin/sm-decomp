@@ -1,4 +1,4 @@
-use types::arrival::ArrivalState;
+use crate::arrival::ArrivalState;
 use types::brightness::Brightness;
 use types::{Facing, Pair, Palette, Px, StationId};
 

@@ -1,10 +1,10 @@
 use core::num;
 
+use crate::arrival::{ArrivalStage, ArrivalState, FadeFrames, PauseFrames, StatusBarWait};
 use crate::{
     LoadingNews, NewGameStart, Report, Rules, Start, SuitColours, a_new_game_begins, step,
 };
 use serde::Deserialize;
-use types::arrival::{ArrivalStage, ArrivalState, FadeFrames, PauseFrames, StatusBarWait};
 use types::brightness::{Blanking, Brightness, Level};
 use types::{
     Colour, Facing, PALETTE_SLOTS, Pair, Palette, ROW_COLOURS, RowColours, Set, StationId,
