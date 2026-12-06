@@ -294,7 +294,7 @@ saved forms. The rhythm uses the same checked quantity as the fade count and is 
   start is ready on and which frame the music pause begins on, its fixed waits and its lag frames
   included. The twenty frames of the music pause are the one wait this domain counts, since the
   status bar going up is part of the arrival's own picture.
-- **The random number as the preparation begins (game-random, #1025):** the draw as the
+- **The random number as the preparation begins (shared-random, #1025):** the draw as the
   preparation's frame of work begins.
 - **Loading the start room and placing its enemies (R2, C1):** the station's shaft, its two doors
   and the shaft's overlay; the room's colours written over the goal as it stood when the new game

@@ -1,6 +1,6 @@
 # Shared random sequence decode and harness
 
-Companion to the [shared random sequence](game-random.md). Keep this note
+Companion to the [shared random sequence](shared-random.md). Keep this note
 outside confined exports.
 
 ## Sources and ownership

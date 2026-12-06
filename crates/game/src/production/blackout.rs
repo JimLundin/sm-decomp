@@ -349,7 +349,7 @@ impl State {
                 super::played::play_time::after_work(o.run.profile.play_time, o.health, true);
         }
         for _ in 0..pass.random_draws {
-            game_random::advance_random(&mut o.random);
+            shared_random::advance_random(&mut o.random);
         }
         Ok((reach, timer_sprites))
     }

@@ -251,6 +251,6 @@ cuts 0-99 play from their own seeds. What the integrator wires for the quake:
 open: P1, survey question 1; held from the seed); the countdown's running and
 drawing (interface-hud, round 2 of the survey: `Fault::Hud` until it lands);
 time held (H1 and the x-ray scope: never in these rows); the random number
-the doors read (game-random, already carried); the starts' choices
+the doors read (shared-random, already carried); the starts' choices
 (boss-ceres-ridley's `EscapeShakes`, already modelled); the stop at
 `BuildRoom` (world-doors and room loading).

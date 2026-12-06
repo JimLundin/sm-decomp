@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
-use game_random::{RandomNumber, RandomSequence, advance_random};
 use serde::Deserialize;
+use shared_random::{RandomNumber, RandomSequence, advance_random};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -29,7 +29,7 @@ enum Source {
 }
 
 fn vectors() -> Result<Vec<Vector>, Box<dyn std::error::Error>> {
-    let vectors: Vectors = toml::from_str(&vector_file::read("game-random")?)?;
+    let vectors: Vectors = toml::from_str(&vector_file::read("shared-random")?)?;
     Ok(vectors.vector)
 }
 

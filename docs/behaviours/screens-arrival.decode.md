@@ -118,7 +118,7 @@ start, last pause and status bar report respectively.
   cover, the shaft not yet closing her escape, no Ridley and no warning
   (boss-ceres-ridley). Each is that domain's; neither spec has a new-game entry yet (findings for
   their next rounds).
-- **The preparation's random draw** stays with game-random (#1025).
+- **The preparation's random draw** stays with shared-random (#1025).
 - **Encoding under the forced blank** (root ruling, 2026-11-28). The screen's colours before
   the arrival, the HUD's cells before the status bar goes up, and the per-stage uploads of the
   preparation (the standard BG3 and sprite tiles, the beam tiles, the enemy tiles, the shaft's

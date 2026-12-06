@@ -436,7 +436,7 @@ fn next_random(number: u16) -> u16 {
     let mut sequence = types::RandomSequence {
         number: types::RandomNumber(number),
     };
-    game_random::advance_random(&mut sequence);
+    shared_random::advance_random(&mut sequence);
     sequence.number.0
 }
 
