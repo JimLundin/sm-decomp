@@ -535,5 +535,5 @@ and the imported drawing origin in whole pixels. Both are separate from the tran
   - `PictureDarkens` (`darken`, `fade_out`)
   - `StationComesIntoView` (`station_comes_into_view`)
   - `ViewTurnsAway` (`FLASH_WHITE`, `turn_away`)
-- [clean/types/src/flight.rs](../../crates/clean/types/src/flight.rs)
+- [clean/screens_flight/src/flight.rs](../../crates/clean/screens_flight/src/flight.rs)
   - `FlightBegins` (`State::begins`)

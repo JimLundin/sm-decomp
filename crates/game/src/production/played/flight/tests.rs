@@ -1,13 +1,13 @@
 use super::{Fault, FrameEnd, Journey, Stage, State, played};
+use screens_flight::flight::{
+    Keystroke, MusicRequest, RushSpeed, Scene, SceneSetup, SceneTurn, SpriteLooks, TuneDelay,
+    WholePlace,
+};
 use screens_flight::{MusicQueue, Rules};
 use types::brightness::Brightness;
-use types::flight::{
-    Keystroke, MusicRequest, RushSpeed, Scene, SceneSetup, SceneTurn, SpriteLooks, TuneDelay,
-};
 use types::program::{Frames, Program, Step};
 use types::{
     Pair,
-    flight::WholePlace,
     plane::{PlaneAngle, PlaneZoom},
 };
 
@@ -38,7 +38,7 @@ fn scene() -> Scene {
         ]),
         vortex: Program(vec![Step::End]),
         looks: SpriteLooks {
-            rushing_stars: types::flight::Look::default(),
+            rushing_stars: screens_flight::flight::Look::default(),
             drifting: enum_map::EnumMap::default(),
             vortex: enum_map::EnumMap::default(),
         },

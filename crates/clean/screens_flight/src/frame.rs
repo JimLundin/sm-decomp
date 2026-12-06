@@ -1,6 +1,6 @@
+use crate::flight::{FlightStage, MusicRequest, Scene, State, TypedLetter, WholePlace};
 use types::Colour;
 use types::brightness::Brightness;
-use types::flight::{FlightStage, MusicRequest, Scene, State, TypedLetter, WholePlace};
 use types::plane::{PlaneTransform, transform};
 use types::sprite_budget::Draw;
 

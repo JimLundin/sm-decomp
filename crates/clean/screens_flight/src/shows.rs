@@ -1,4 +1,4 @@
-use types::flight::FlightShows;
+use crate::flight::FlightShows;
 use types::program::{self, At, Cursor, Flow, Frames, StepIndex};
 
 pub const PROGRAM_ENTRY: Cursor = Cursor {

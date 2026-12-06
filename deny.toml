@@ -54,7 +54,7 @@ deny = [
   { crate = "screens_boot", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
   { crate = "screens_arrival", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
   { crate = "shared_random", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
-  { crate = "screens_flight", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
+  { crate = "screens_flight", wrappers = ["game", "verify", "data"], reason = "data holds the model's content in the model's own types" },
   { crate = "screens_intro", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
   { crate = "screens_flashback", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
   { crate = "screens_playback", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },

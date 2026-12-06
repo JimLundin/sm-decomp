@@ -161,7 +161,6 @@ mechanism and removes the copy.
 | `types::discovery` | screens-discovery | the engine | |
 | `types::explosion` | screens-explosion | the engine | its light and fade wait repeat `types::brightness` |
 | `types::file_select` | screens-file-select | save-files, screens-options | its fade wait repeats the light's pace |
-| `types::flight` | screens-flight | the engine | its fade's count repeats the arrival's |
 | `types::intro` | screens-intro | the engine | its light and fade's count repeat `types::brightness` |
 | `types::item_controls` | samus-intro-turns | the engine | |
 | `types::landing_load` | world-landing-load | screens-blackout hands on `Destination` | |

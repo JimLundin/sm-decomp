@@ -1,11 +1,11 @@
 use core::num::Wrapping;
 
-use types::brightness::{Blanking, Brightness, Level};
-use types::flight::{
+use crate::flight::{
     DriftingSprite, FadeFrames, FlightSprites, FlightStage, Keystroke, LabelProgram, MusicRequest,
     Scene, SceneSetup, SpritePlacement, StarRush, State, TuneDelay, TypedLetter, VortexSprite,
     place_at,
 };
+use types::brightness::{Blanking, Brightness, Level};
 use types::plane::{PlaneAngle, PlanePose, PlaneZoom};
 use types::program::{self, Cursor};
 use types::{Colour, Fixed, Pair, Parts};
