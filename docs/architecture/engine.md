@@ -46,7 +46,7 @@ entry here becomes landed.
 | Actor slots, `Slots<P>` | the slot store of one actor family and its spawn and despawn rule | `types::slots` | #1177 | planned | a slot store, pool or spawn list |
 | The actor turn, `ActorTurn` | one actor's turn and its result: touches, shakes, sounds | `types::actor` | #1177 | planned | a turn method, result struct or fold per actor kind |
 | Phase tables, `types::phase` | a chain of phase rows: what each plays and when it exits | `types::phase` | #1175 | planned | a stage or phase enum with its own stepper, or a count per phase |
-| Sound cues, `CueKey` and the cue bank | a cue's key, and its group, protection and clip as a bank row | `types::cue`, `types::audio` | #1173 | planned | a sound enum, channel or queue number, or a per-sound allowance |
+| Sound cues, `CueKey` and the cue bank | a cue's key, and its group, protection and clip as a bank row | `types::cue`, `audio_transport::audio` | #1173 | planned | a sound enum, channel or queue number, or a per-sound allowance |
 | Her supplies, `Supplies` | energy capacity, the reserve and each ammunition's count and capacity | `types::supplies` | #1138 | landed | a copy of her energy, a count and capacity pair, or an ammunition or selection enum |
 | Sets of her poses, `PoseSet` | a set of poses, matched on each of a pose's parts | `types` | #1174 | planned | a pose matcher or a table of pose classes |
 | Her dress, `Dress`, and the medium, `Felt` | her suit and spin from her items, and the medium as her suit feels it | `types::dress`, `types::medium` | #1172 | planned | its own suit or spin from items, or a liquid table |
@@ -142,7 +142,7 @@ slope cell holds its resolved `TerrainGeometry` and its flag. Checkpoints keep t
 ### Sound cues: `CueKey` and the cue bank (#1173)
 
 - **Lives in** crates/clean/types/src/cue.rs (planned) for `CueKey`, `Offer` and the registry
-  of cue names, and `types::audio` for the bank's `CueRow`: a cue's group, protection and clip.
+  of cue names, and `audio_transport::audio` for the bank's `CueRow`: a cue's group, protection and clip.
 - **Holds** one key per cue and one bank row per key. A producer offers a cue with its allowance;
   a cue the bank lacks joins no queue.
 - **Replaces** `CueId`, `CueAllowance`, `QueueAllowance`, the root's `SoundIdentity`,
