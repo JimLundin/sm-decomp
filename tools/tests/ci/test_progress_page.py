@@ -103,9 +103,9 @@ def from_power_on(frames: int) -> PlayedRun:
     )
 
 
-def table(runs: Sequence[PlayedRun]) -> str:
+def table(runs: Sequence[PlayedRun], admitted: Sequence[Admitted] = ()) -> str:
     return stretch_table(
-        measure(Milestone("M", "any", "any:1"), 400, three(), runs)
+        measure(Milestone("M", "any", "any:1"), 400, three(), runs), admitted
     )
 
 
@@ -115,13 +115,14 @@ def test_only_continuous_power_on_completion_earns_a_tick() -> None:
     )
     partial = table([from_power_on(150), seeded])
     boot = next(row for row in partial.splitlines() if row.startswith("| Boot"))
+    assert "`&nbsp;✓<br>100 / 100 (100.0%) |" in boot
     assert boot.endswith(
-        "`&nbsp;✓ | [#1](https://github.com/JimLundin/sm-decomp/issues/1) |"
+        "| [#1](https://github.com/JimLundin/sm-decomp/issues/1) |"
     )
-    assert "| **Title** |" in partial
+    assert "| **Title**<br>101 to 300 |" in partial
     assert partial.count("&nbsp;✓") == 1
     none = table([seeded])
-    assert "| **Boot** |" in none
+    assert "| **Boot**<br>1 to 100 |" in none
     assert "&nbsp;✓" not in none
     whole = table([from_power_on(400)])
     assert "**" not in whole
@@ -143,6 +144,50 @@ def test_a_stretch_is_drawn_where_it_lies_in_the_movie() -> None:
     ]
 
 
+def _counted(cells: Sequence[str]) -> list[str]:
+    match [cell.strip() for cell in cells]:
+        case [_, _, _, power_on, *held, _, _]:
+            _, _, frames = power_on.rpartition("<br>")
+            return [frames, *held]
+        case _:
+            return []
+
+
+def counts(
+    runs: Sequence[PlayedRun], admitted: Sequence[Admitted] = ()
+) -> list[list[str]]:
+    return [
+        _counted(row.split("|"))
+        for row in table(runs, admitted).splitlines()
+        if "/issues/" in row
+    ]
+
+
+def test_each_stretch_counts_overlapping_runs_once_from_any_seed() -> None:
+    runs = [
+        from_power_on(50),
+        PlayedRun("a", 0, 10, 100, RunOutcome("pass"), 120, power_on=False),
+        PlayedRun("b", 0, 10, 120, RunOutcome("pass"), 200, power_on=False),
+    ]
+    assert counts(runs) == [
+        [*["50 / 100 (50.0%)"] * 3, "0 / 100 (0.0%)"],
+        ["0 / 200 (0.0%)", *["180 / 200 (90.0%)"] * 2, "0 / 200 (0.0%)"],
+        ["0 / 100 (0.0%)", *["20 / 100 (20.0%)"] * 2, "0 / 100 (0.0%)"],
+    ]
+
+
+def test_a_stretch_held_with_borrowed_inputs_is_counted_apart() -> None:
+    runs = [from_power_on(150)]
+    none = "0 / 200 (0.0%)"
+    half = "50 / 200 (25.0%)"
+    _, title, _ = counts(runs)
+    assert title == [half, half, half, none]
+    _, title, _ = counts(runs, [LAG, MASKED])
+    assert title == [half, half, none, half]
+    _, title, _ = counts(runs, [MASKED])
+    assert title == [half, half, half, none]
+
+
 @pytest.mark.parametrize(
     ("stretches", "total", "why"),
     [
@@ -162,7 +207,9 @@ def test_the_committed_stretches_render_without_cargo() -> None:
     assert stretch_gap(three(), 400) is None
     progress = read_progress(ROOT)
     assert progress_markdown(progress).startswith("The milestone is **")
-    assert stretch_table(progress).startswith("### By stretch\n")
+    table = stretch_table(progress, read_admitted(ROOT))
+    assert table.startswith("### By stretch\n")
+    assert table.count("/issues/") == len(progress.stretches)
 
 
 def frontier(runs: Sequence[PlayedRun], admitted: Sequence[Admitted]) -> str:
