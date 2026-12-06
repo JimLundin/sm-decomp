@@ -17,6 +17,8 @@ from sm_tools.ci.core.codebase import (
     stretch_table,
     timeline_markdown,
 )
+from sm_tools.ci.core.trend import trend_markdown
+from sm_tools.ci.shell.trend import main_history
 from sm_tools.repository.data import RunnerReceipt
 from sm_tools.repository.shell.inventory import inventory, output, pinned_scc
 from sm_tools.repository.shell.progress import (
@@ -26,6 +28,7 @@ from sm_tools.repository.shell.progress import (
     read_progress,
 )
 from sm_tools.shell.repository_data import read
+lazy from sm_tools.ci.core.trend import Point
 
 
 class Arguments(argparse.Namespace):
@@ -41,11 +44,14 @@ def read_receipts(folder: Path | None) -> FrozenList[RunnerReceipt]:
     )
 
 
-def sections(source: Path, receipts: Path | None) -> str:
+def sections(
+    source: Path, receipts: Path | None, trend: Sequence[Point]
+) -> str:
     progress = read_progress(source)
     admitted = read_admitted(source)
     return "\n".join((
         frontier_markdown(progress, admitted),
+        trend_markdown(trend),
         progress_markdown(progress),
         timeline_markdown(progress, admitted),
         stretch_table(progress, admitted),
@@ -115,6 +121,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     with tempfile.TemporaryDirectory() as place:
         source, paths = archived(root, Path(place), revision)
         repository = inventory(source, scc, paths, revision)
-        markdown = sections(source, arguments.receipts)
+        markdown = sections(
+            source, arguments.receipts, main_history(root, revision)
+        )
     written(destination, markdown, embedded_tree(repository))
     return 0
