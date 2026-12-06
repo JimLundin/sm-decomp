@@ -36,6 +36,8 @@ what can run at once, work items, the design review and sessions.
 A repair that can't keep a vector or a replay digest has found a behaviour question. It stops,
 and the question goes to Jim with the entry, the vector and both values.
 
+## Replay transition
+
 
 [MODEL §1 decisions 32 and 33](../architecture/MODEL.md#1-the-goal-and-what-is-exact) are the
 source of truth for indexed production replay and removal policy. The one-time replacement
