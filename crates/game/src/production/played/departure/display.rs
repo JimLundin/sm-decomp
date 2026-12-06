@@ -47,13 +47,7 @@ pub(super) fn station(video: &mut Video, state: &explosion::State, out: &explosi
         return;
     };
     let regs = &mut video.batch.registers;
-    light(
-        regs,
-        match state.scene.light {
-            screens_explosion::explosion::Light::Blanked => None,
-            screens_explosion::explosion::Light::Shown(level) => Some(level.get()),
-        },
-    );
+    crate::exact::light::write(regs, state.scene.light);
     crate::exact::plane::write(regs, transform, pivot);
     publish(video, &state.colours, &state.oam);
 }

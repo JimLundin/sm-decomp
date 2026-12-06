@@ -1,9 +1,16 @@
-use crate::explosion::{ExplosionStage, ExplosionState, FadeWait, HoldFrames, Light};
+use crate::explosion::{ExplosionStage, ExplosionState, HoldFrames};
 use types::Fixed;
+use types::light::{FadeRow, Progress, ScreenLight, Way, fade};
 use types::plane::fixed_at;
 
 use crate::events::SceneEvent;
+use crate::opening::STATION_BRIGHTENS;
 use crate::rules::Rules;
+
+pub const SCENE_BLACKS_OUT: FadeRow = FadeRow {
+    way: Way::Darken,
+    ..STATION_BRIGHTENS
+};
 
 const DEPARTURE_DRIFT: Fixed = fixed_at(2);
 const DEPARTURE_ZOOM_STEP: i16 = 16;
@@ -24,22 +31,18 @@ pub const fn hold(state: &mut ExplosionState, left: HoldFrames) {
         state.stage = ExplosionStage::Holding(left);
     } else {
         state.stage = ExplosionStage::Dimming;
-        state.light = Light::FULL;
-        state.fade = FadeWait::OneFrame;
+        state.light = ScreenLight::FULL;
+        state.fade = SCENE_BLACKS_OUT.begins();
     }
 }
 
 pub fn black_out(state: &mut ExplosionState) -> Vec<SceneEvent> {
-    if state.fade == FadeWait::OneFrame {
-        state.fade = FadeWait::NoFrame;
-        return Vec::new();
-    }
-    state.light = state.light.dimmer();
-    if state.light == Light::Blanked {
+    let faded = fade(state.light, state.fade, SCENE_BLACKS_OUT);
+    state.light = faded.light;
+    state.fade = faded.count;
+    if faded.progress == Progress::Done {
         state.stage = ExplosionStage::Complete;
-        state.fade = FadeWait::NoFrame;
         return vec![SceneEvent::BeginZebesFlight];
     }
-    state.fade = FadeWait::OneFrame;
     Vec::new()
 }

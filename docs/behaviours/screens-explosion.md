@@ -1,6 +1,6 @@
 # The station explosion
 
-Mechanisms: types::colour_effects, types::plane, types::program, types::sprite_budget
+Mechanisms: types::colour_effects, types::light, types::plane, types::program, types::sprite_budget
 
 F4 owns the cinematic after the escape elevator blacks out and saves. It takes
 `BeginStationExplosion` from the scheduler and sends `BeginZebesFlight` on the cut
@@ -31,8 +31,8 @@ and outputs use imported `ExplosionScene` content.
 | --- | --- | --- |
 | Stage | `ExplosionStage`: Pending, WaitingForMusic, Revealing, Station, Departing, Holding, Dimming, Complete | All rules, the scheduler |
 | Dark wait | `DarkFrames`, finished frames left in the dark, 0 through 9, while Pending | SceneStartsDark, StationPictureArrives, the scheduler |
-| Light | `Brightness`, Blanked or Shown(level) with level 1 through 15 | StationBrightens, SceneBlacksOut, output |
-| Fade wait | 0 or 1 completed frame | StationBrightens, SceneBlacksOut |
+| Light | `ScreenLight` ([screen-light](screen-light.md)): `Blank(0)` (Blanked) or `Lit(level)` (Shown) with level 1 through 15 | StationBrightens, SceneBlacksOut, output |
+| Fade wait | `FadeCount`, 0 or 1 completed frame | StationBrightens, SceneBlacksOut |
 | Pose | `PlanePose`, the [shared pose](plane.md#values) | StationBrightens, StationBreaks, ShipDeparts, E4 |
 | Plane drawing | `Station` or `Gunship` and the imported pivot in whole pixels | StationBreaks, E2, E4 |
 | Picture age | Count of scene frames since pictures were placed, including the placement frame | SpaceDrifts, StationBursts, SceneDrawOrder |
@@ -326,7 +326,7 @@ offset from the drawing's origin, in signed whole pixels. A column offset is −
   - `StationBursts` (`AT_ONCE`, `BURST_DRIFT`, `FIRST_GROUP`, `LAST_GROUP`, `LAST_GROUP_AGE`,
     `MIDDLE_GROUP`, module, `WAVES`, `burst_frame`, `launch_scheduled`, `screen_anchor`, `update`)
 - [src/departure.rs](../../crates/clean/screens_explosion/src/departure.rs)
-  - `SceneBlacksOut` (`black_out`)
+  - `SceneBlacksOut` (`SCENE_BLACKS_OUT`, `black_out`)
   - `ShipDeparts` (`DEPARTURE_DRIFT`, `DEPARTURE_ZOOM_STEP`, `depart`)
   - `SpaceHolds` (`hold`)
 - [src/draws.rs](../../crates/clean/screens_explosion/src/draws.rs)
@@ -340,7 +340,7 @@ offset from the drawing's origin, in signed whole pixels. A column offset is −
   - `NavigationLightStarts` (`start_navigation_light`)
   - `SceneStartsDark` (`wait_in_dark`)
   - `StationAwaitsMusic` (`await_music`)
-  - `StationBrightens` (`brighten`)
+  - `StationBrightens` (`STATION_BRIGHTENS`, `brighten`)
   - `StationPictureArrives` (`INITIAL_POSE`, `SETUP_MUSIC`, `prepare`)
 - [src/owners.rs](../../crates/clean/screens_explosion/src/owners.rs)
   - `StationAwaitsMusic` (`MusicBusy`)
@@ -355,9 +355,7 @@ offset from the drawing's origin, in signed whole pixels. A column offset is −
   - `StationBreaks` (`DEPARTING_ZOOM`, module, `STATION_ZOOM_LIMIT`, `break_up`, `recede_or_break`)
 - [clean/screens_explosion/src/explosion.rs](../../crates/clean/screens_explosion/src/explosion.rs)
   - `NavigationLightStarts` (`ExplosionScene::navigation_light`)
-  - `SceneBlacksOut` (`Light::dimmer`)
   - `SceneDrawOrder` (`ColumnOffset`, `LEFTMOST_COLUMN_OFFSET`, `RIGHTMOST_COLUMN_OFFSET`)
   - `SceneStartsDark` (`DarkFrames`, `ExplosionState::begun`, `OPENING_DARK_FRAMES`)
   - `SpaceDrifts` (`PictureAge`)
   - `SpaceHolds` (`HoldFrames`)
-  - `StationBrightens` (`BRIGHTEST`, `Light::brighter`)

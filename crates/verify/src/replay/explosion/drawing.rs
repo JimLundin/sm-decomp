@@ -7,9 +7,9 @@ use game::production::Production;
 use game::production::played::explosion::{AffinePlane, Output, Pages};
 use screens_explosion::explosion::{
     AsteroidField, BackdropFrame, Burst, BurstGroup, BurstShow, BurstTrack, ExplosionStage,
-    FadeWait, Light,
 };
 use screens_explosion::{MapRegion, MusicRequest, SceneEvent};
+use types::light::{FadeCount, ScreenLight};
 use types::program::{At, Step, StepIndex};
 use types::{Fixed, fixed};
 
@@ -97,8 +97,8 @@ pub(in crate::replay) fn actual(
         quantity(
             "light",
             match scene.light {
-                Light::Blanked => 128,
-                Light::Shown(light) => light.get(),
+                ScreenLight::Blank(_) => 128,
+                ScreenLight::Lit(light) => light.get(),
             },
         ),
         words(
@@ -281,7 +281,7 @@ fn drawn(
                     ExplosionStage::WaitingForMusic
                         | ExplosionStage::Revealing
                         | ExplosionStage::Dimming
-                ) && scene.fade == FadeWait::OneFrame,
+                ) && scene.fade == FadeCount::ONE,
             ),
             hold,
         ],
