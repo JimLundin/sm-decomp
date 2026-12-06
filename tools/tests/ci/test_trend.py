@@ -21,7 +21,7 @@ from sm_tools.ci.core.trend import (
     trend_markdown,
 )
 from sm_tools.ci.shell.trend import main_history, measured
-from sm_tools.lane.shell.land import git
+from sm_tools.lane.shell.land import output
 from sm_tools.repository.notes import NOTES
 
 ROOT = Path(__file__).resolve().parent.parent.parent.parent
@@ -42,15 +42,15 @@ def three_commits(
 ) -> tuple[Path, FrozenList[str]]:
     for name, value in FIXTURE_GIT.items():
         monkeypatch.setenv(name, value)
-    _ = git(tmp_path, "init", "-q", "-b", "main")
+    _ = output(tmp_path, "init", "-q", "-b", "main")
     return tmp_path, FrozenList(
         committed(tmp_path, name) for name in ("one", "two", "three")
     )
 
 
 def committed(repo: Path, name: str) -> str:
-    _ = git(repo, "commit", "-q", "--allow-empty", "-m", name)
-    return git(repo, "rev-parse", "HEAD")
+    _ = output(repo, "commit", "-q", "--allow-empty", "-m", name)
+    return output(repo, "rev-parse", "HEAD")
 
 
 @given(st.integers(0, 10**6), st.integers(0, 10**6), st.integers(0, 10**6))
@@ -71,8 +71,10 @@ def test_a_planted_note_on_one_of_three_commits_leaves_two_gaps(
 ) -> None:
     repo, (first, second, third) = three_commits
     figures = Figures(5, 3, 40)
-    _ = git(repo, "notes", f"--ref={NOTES}", "add", "-m", "rust lint a", first)
-    _ = git(
+    _ = output(
+        repo, "notes", f"--ref={NOTES}", "add", "-m", "rust lint a", first
+    )
+    _ = output(
         repo,
         "notes",
         f"--ref={NOTES}",
@@ -81,7 +83,9 @@ def test_a_planted_note_on_one_of_three_commits_leaves_two_gaps(
         figures_line(figures),
         first,
     )
-    _ = git(repo, "notes", f"--ref={NOTES}", "add", "-m", "rust lint b", third)
+    _ = output(
+        repo, "notes", f"--ref={NOTES}", "add", "-m", "rust lint b", third
+    )
 
     points = main_history(repo, "HEAD")
 

@@ -16,7 +16,7 @@ from sm_tools.lane.core.land import (
 )
 from sm_tools.lane.shell import land as lane_land
 from sm_tools.lane.shell.github import ci_run
-from sm_tools.lane.shell.land import Landing, git, pick, push_notes
+from sm_tools.lane.shell.land import Landing, output, pick, push_notes
 from sm_tools.repository.notes import NOTES, NOTES_BACKOFF_SECONDS, NOTES_TRIES
 
 RECORDING = FrozenList((
@@ -66,7 +66,7 @@ class FakeGitHub:
     def create_pr(self, branch: str, title: str, body_file: Path) -> None:
         assert title
         assert body_file.name
-        notes = git(self.repo, "ls-remote", "origin", "refs/notes/checks")
+        notes = output(self.repo, "ls-remote", "origin", "refs/notes/checks")
         self.noted_before_pr.append(bool(notes))
         if self.creates_after:
             self.creates_after -= 1
@@ -82,12 +82,12 @@ class FakeGitHub:
             self.stale -= 1
             return STALE_HEAD
         branch = next(b for b, n in self.prs.items() if n == pr)
-        return git(self.repo, "rev-parse", f"origin/{branch}")
+        return output(self.repo, "rev-parse", f"origin/{branch}")
 
     def ci(self, branch: str, head: str) -> WorkflowRun | None:
         if self.listing is not None:
             return ci_run(self.listing, head)
-        pushed = git(self.repo, "rev-parse", f"origin/{branch}")
+        pushed = output(self.repo, "rev-parse", f"origin/{branch}")
         return (
             WorkflowRun(head, "completed", self.state, "pull_request")
             if pushed == head and self.state != "pending"
@@ -127,9 +127,9 @@ class Options:
 
 def commit(path: Path, name: str) -> str:
     _ = (path / name).write_text(name + "\n", encoding="utf-8")
-    _ = git(path, "add", name)
-    _ = git(path, "commit", "-q", "-m", name)
-    return git(path, "rev-parse", "HEAD")
+    _ = output(path, "add", name)
+    _ = output(path, "commit", "-q", "-m", name)
+    return output(path, "rev-parse", "HEAD")
 
 
 @dataclass(frozen=True, slots=True)
@@ -141,12 +141,12 @@ class Fixture:
 
     def lane(self, branch: str, start: str, *files: str) -> Path:
         path = self.root / branch.replace("/", "-")
-        _ = git(
+        _ = output(
             self.repo, "worktree", "add", "-q", "-b", branch, str(path), start
         )
         for name in files:
             _ = commit(path, name)
-        _ = git(path, "push", "-q", "origin", branch)
+        _ = output(path, "push", "-q", "origin", branch)
         return path
 
     def run_land(
@@ -180,7 +180,7 @@ class Fixture:
         return 0, self.capsys.readouterr().out
 
     def main_tip(self) -> str:
-        return git(self.origin, "rev-parse", "main")
+        return output(self.origin, "rev-parse", "main")
 
 
 @pytest.fixture
@@ -197,13 +197,13 @@ def fixture(
         monkeypatch.setenv(name, value)
     origin = tmp_path / "origin.git"
     repo = tmp_path / "repo"
-    _ = git(tmp_path, "init", "-q", "--bare", "-b", "main", str(origin))
-    _ = git(tmp_path, "init", "-q", "-b", "main", str(repo))
+    _ = output(tmp_path, "init", "-q", "--bare", "-b", "main", str(origin))
+    _ = output(tmp_path, "init", "-q", "-b", "main", str(repo))
     made = Fixture(tmp_path, origin, repo, capsys)
     _ = commit(repo, "base.txt")
-    _ = git(repo, "remote", "add", "origin", str(origin))
-    _ = git(repo, "push", "-q", "-u", "origin", "main")
-    _ = git(repo, "fetch", "-q", "origin")
+    _ = output(repo, "remote", "add", "origin", str(origin))
+    _ = output(repo, "push", "-q", "-u", "origin", "main")
+    _ = output(repo, "fetch", "-q", "origin")
     return made
 
 
@@ -224,7 +224,7 @@ def test_lands_lanes_and_removes_only_landed_ones(fixture: Fixture) -> None:
         "batch", ("lane/a", "lane/b", "lane/c", "lane/d"), github
     )
     assert code == 0, out
-    landed = git(fixture.origin, "log", "--format=%s", "main").split()
+    landed = output(fixture.origin, "log", "--format=%s", "main").split()
     assert landed == ["d.txt", "c.txt", "b.txt", "a2.txt", "a1.txt", "base.txt"]
     assert github.comments == [1]
     assert not (first.exists())
@@ -233,7 +233,7 @@ def test_lands_lanes_and_removes_only_landed_ones(fixture: Fixture) -> None:
     assert moved.exists()
     assert f"kept {dirty}: it has uncommitted changes" in out
     assert "kept lane/d" in out
-    branches = git(
+    branches = output(
         fixture.repo,
         "for-each-ref",
         "--format=%(refname)",
@@ -256,25 +256,25 @@ def test_a_conflict_stops_and_a_rerun_continues_after_its_resolution(
 ) -> None:
     one = fixture.lane("lane/one", "main", "same.txt")
     _ = (one / "same.txt").write_text("one\n", encoding="utf-8")
-    _ = git(one, "commit", "-qam", "one edits")
-    _ = git(one, "push", "-q", "origin", "lane/one")
+    _ = output(one, "commit", "-qam", "one edits")
+    _ = output(one, "push", "-q", "origin", "lane/one")
     two = fixture.lane("lane/two", "main")
     _ = (two / "same.txt").write_text("two\n", encoding="utf-8")
-    _ = git(two, "add", "same.txt")
-    _ = git(two, "commit", "-qm", "two adds")
+    _ = output(two, "add", "same.txt")
+    _ = output(two, "commit", "-qm", "two adds")
     _ = commit(two, "after.txt")
-    _ = git(two, "push", "-q", "origin", "lane/two")
+    _ = output(two, "push", "-q", "origin", "lane/two")
     github = FakeGitHub(fixture.repo)
     code, out = fixture.run_land("conflict", ("lane/one", "lane/two"), github)
     assert code == 2, out
     assert "same.txt" in out
     worktree = fixture.root / "collab" / "land-conflict"
     _ = (worktree / "same.txt").write_text("both\n", encoding="utf-8")
-    _ = git(worktree, "add", "same.txt")
-    _ = git(worktree, "-c", "core.editor=true", "cherry-pick", "--continue")
+    _ = output(worktree, "add", "same.txt")
+    _ = output(worktree, "-c", "core.editor=true", "cherry-pick", "--continue")
     code, out = fixture.run_land("conflict", ("lane/one", "lane/two"), github)
     assert code == 0, out
-    subjects = git(fixture.origin, "log", "--format=%s", "main").splitlines()
+    subjects = output(fixture.origin, "log", "--format=%s", "main").splitlines()
     assert subjects == [
         "after.txt",
         "two adds",
@@ -294,7 +294,7 @@ def test_a_failed_check_names_its_status_and_pushes_nothing(
     )
     assert code == 1, out
     assert "failed with status 3; nothing was pushed" in out
-    refs = git(fixture.origin, "for-each-ref", "--format=%(refname)")
+    refs = output(fixture.origin, "for-each-ref", "--format=%(refname)")
     assert "refs/heads/land/crash" not in refs.split()
 
 
@@ -323,10 +323,10 @@ def test_a_red_run_or_a_moved_main_lands_nothing(fixture: Fixture) -> None:
     assert (code, fixture.main_tip()) == (4, before), out
     _ = fixture.lane("lane/b", "main", "b.txt")
     github = FakeGitHub(fixture.repo)
-    _ = git(fixture.repo, "fetch", "-q", "origin")
+    _ = output(fixture.repo, "fetch", "-q", "origin")
     pick(Landing(fixture.repo, "moved", FrozenList(("lane/b",)), None))
     moved = fixture.lane("lane/other", "main", "other.txt")
-    _ = git(moved, "push", "-q", "origin", "HEAD:main")
+    _ = output(moved, "push", "-q", "origin", "HEAD:main")
     code, out = fixture.run_land("moved", ("lane/b",), github)
     assert code == 3, out
 
@@ -336,32 +336,32 @@ def test_after_builds_on_an_earlier_landing_and_waits_for_it(
 ) -> None:
     _ = fixture.lane("lane/a", "main", "a.txt")
     _ = fixture.lane("lane/b", "lane/a", "b.txt")
-    _ = git(fixture.repo, "fetch", "-q", "origin")
-    earlier = git(fixture.repo, "rev-parse", "origin/lane/a")
+    _ = output(fixture.repo, "fetch", "-q", "origin")
+    earlier = output(fixture.repo, "rev-parse", "origin/lane/a")
     before = fixture.main_tip()
     code, out = fixture.run_land(
         "stacked", ("lane/b",), FakeGitHub(fixture.repo), Options(after=earlier)
     )
     assert (code, fixture.main_tip()) == (5, before), out
     assert f"waits for {earlier[:9]}" in out
-    _ = git(fixture.repo, "push", "-q", "origin", f"{earlier}:main")
+    _ = output(fixture.repo, "push", "-q", "origin", f"{earlier}:main")
     code, out = fixture.run_land(
         "stacked", ("lane/b",), FakeGitHub(fixture.repo), Options(after=earlier)
     )
     assert code == 0, out
-    assert git(fixture.origin, "log", "-1", "--format=%s", "main") == "b.txt"
+    assert output(fixture.origin, "log", "-1", "--format=%s", "main") == "b.txt"
 
 
 def test_a_dry_run_pushes_nothing_and_names_what_landing_would_remove(
     fixture: Fixture,
 ) -> None:
     _ = fixture.lane("lane/a", "main", "a.txt")
-    before = git(fixture.origin, "for-each-ref")
+    before = output(fixture.origin, "for-each-ref")
     code, out = fixture.run_land(
         "dry", ("lane/a",), FakeGitHub(fixture.repo), Options(dry_run=True)
     )
     assert code == 0, out
-    assert git(fixture.origin, "for-each-ref") == before
+    assert output(fixture.origin, "for-each-ref") == before
     assert "would remove origin/lane/a" in out
     assert (fixture.root / "lane-a").exists()
 
@@ -370,7 +370,7 @@ def test_an_engine_that_grows_lands_only_with_a_growth_line(
     fixture: Fixture,
 ) -> None:
     _ = fixture.lane("lane/a", "main", "a.txt")
-    before = git(fixture.origin, "for-each-ref")
+    before = output(fixture.origin, "for-each-ref")
     code, out = fixture.run_land(
         "grows", ("lane/a",), FakeGitHub(fixture.repo), Options(volume=GROWS)
     )
@@ -378,7 +378,7 @@ def test_an_engine_that_grows_lands_only_with_a_growth_line(
     assert "engine change +2 since 0123456789" in out
     assert "the engine grows by 2 code lines" in out
     assert "Engine growth: " in out
-    assert git(fixture.origin, "for-each-ref") == before
+    assert output(fixture.origin, "for-each-ref") == before
     code, out = fixture.run_land(
         "grows",
         ("lane/a",),
@@ -386,7 +386,7 @@ def test_an_engine_that_grows_lands_only_with_a_growth_line(
         Options(volume=GROWS, body="Engine growth: the fade table's rows.\n"),
     )
     assert code == 0, out
-    assert git(fixture.origin, "log", "-1", "--format=%s", "main") == "a.txt"
+    assert output(fixture.origin, "log", "-1", "--format=%s", "main") == "a.txt"
 
 
 def test_a_dry_run_names_the_growth_line_the_body_needs(
@@ -432,7 +432,7 @@ def test_ci_run_reads_only_the_pull_request_run_on_the_head() -> None:
 
 def test_landing_reports_queues_for_the_verified_run(fixture: Fixture) -> None:
     lane = fixture.lane("lane/a", "main", "a.txt")
-    head = git(lane, "rev-parse", "HEAD")
+    head = output(lane, "rev-parse", "HEAD")
     github = FakeGitHub(fixture.repo)
     github.listing = runs(
         (head, "completed", "success", "push", 11, 1),
@@ -472,7 +472,7 @@ def test_unavailable_job_timings_leave_landing_verification_intact(
     fixture: Fixture, payload: str | None
 ) -> None:
     lane = fixture.lane("lane/a", "main", "a.txt")
-    head = git(lane, "rev-parse", "HEAD")
+    head = output(lane, "rev-parse", "HEAD")
     github = FakeGitHub(fixture.repo)
     github.listing = runs((head, "completed", "success", "pull_request", 12, 2))
     github.jobs_payload = payload
@@ -512,7 +512,7 @@ def test_a_landing_worktree_git_refuses_stops_with_its_reason(
     fixture: Fixture,
 ) -> None:
     _ = fixture.lane("lane/a", "main", "a.txt")
-    _ = git(fixture.repo, "branch", "land/taken", "main")
+    _ = output(fixture.repo, "branch", "land/taken", "main")
     code, out = fixture.run_land("taken", ("lane/a",), FakeGitHub(fixture.repo))
     assert code == 1, out
     *_, last = out.splitlines()
@@ -529,7 +529,7 @@ def test_waits_through_a_stale_head_and_transient_gh_failures(
     assert code == 0, out
     assert "waits for GitHub to show" in out
     assert "is not ready: gh pr view: connection reset" in out
-    assert git(fixture.origin, "log", "-1", "--format=%s", "main") == "a.txt"
+    assert output(fixture.origin, "log", "-1", "--format=%s", "main") == "a.txt"
 
 
 def interrupted(landing: Landing, target: str, *, dry_run: bool) -> None:
@@ -555,22 +555,22 @@ def test_a_rerun_after_landing_goes_straight_to_cleanup(
     assert f"land/again at {landed[:9]} is on main" in out
     assert not path.exists()
     assert not (fixture.root / "collab" / "land-again").exists()
-    assert not git(fixture.repo, "branch", "--list", "lane/a", "land/again")
+    assert not output(fixture.repo, "branch", "--list", "lane/a", "land/again")
 
 
 def test_skips_a_pick_main_already_has(fixture: Fixture) -> None:
     resolved = fixture.lane("lane/z", "main", "z.txt")
-    _ = git(fixture.repo, "cherry-pick", "lane/z")
+    _ = output(fixture.repo, "cherry-pick", "lane/z")
     _ = (fixture.repo / "z.txt").write_text("resolved\n", encoding="utf-8")
-    _ = git(fixture.repo, "commit", "-q", "--amend", "-a", "--no-edit")
-    _ = git(fixture.repo, "push", "-q", "origin", "main")
+    _ = output(fixture.repo, "commit", "-q", "--amend", "-a", "--no-edit")
+    _ = output(fixture.repo, "push", "-q", "origin", "main")
     both, one = fixture.lane("lane/a", "main"), fixture.lane("lane/b", "main")
     for path, names in ((both, ("x.txt", "y.txt")), (one, ("x.txt",))):
         for name in names:
             _ = (path / name).write_text("same\n", encoding="utf-8")
-        _ = git(path, "add", *names)
-        _ = git(path, "commit", "-qm", " ".join(names))
-        _ = git(path, "push", "-q", "origin", path.name.replace("-", "/"))
+        _ = output(path, "add", *names)
+        _ = output(path, "commit", "-qm", " ".join(names))
+        _ = output(path, "push", "-q", "origin", path.name.replace("-", "/"))
     code, out = fixture.run_land(
         "empty", ("lane/z", "lane/a", "lane/b"), FakeGitHub(fixture.repo)
     )
@@ -580,7 +580,7 @@ def test_skips_a_pick_main_already_has(fixture: Fixture) -> None:
     )
     assert "lane/z" not in picked
     assert "lane/b: main already has its change" in out
-    subjects = git(fixture.origin, "log", "--format=%s", "main").splitlines()
+    subjects = output(fixture.origin, "log", "--format=%s", "main").splitlines()
     assert subjects == ["x.txt y.txt", "z.txt", "base.txt"]
     assert resolved.exists()
 
@@ -628,11 +628,11 @@ def test_a_dry_run_pushes_no_notes(fixture: Fixture) -> None:
     )
     assert code == 0, out
     assert "would push refs/notes/checks" in out
-    assert not git(fixture.origin, "ls-remote", ".", "refs/notes/checks")
+    assert not output(fixture.origin, "ls-remote", ".", "refs/notes/checks")
 
 
 def note(clone: Path, message: str) -> None:
-    _ = git(clone, "notes", f"--ref={NOTES}", "add", "-f", "-m", message)
+    _ = output(clone, "notes", f"--ref={NOTES}", "add", "-f", "-m", message)
 
 
 @dataclass(frozen=True, slots=True)
@@ -642,7 +642,7 @@ class Racers:
     theirs: Path
 
     def on_origin(self) -> str:
-        return git(self.origin, "notes", f"--ref={NOTES}", "show", "main")
+        return output(self.origin, "notes", f"--ref={NOTES}", "show", "main")
 
 
 @pytest.fixture
@@ -650,14 +650,14 @@ def racers(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Racers:
     for name, value in ENVIRONMENT.items():
         monkeypatch.setenv(name, value)
     origin = tmp_path / "origin.git"
-    _ = git(tmp_path, "init", "-q", "--bare", "-b", "main", str(origin))
+    _ = output(tmp_path, "init", "-q", "--bare", "-b", "main", str(origin))
     seeded = tmp_path / "seeded"
-    _ = git(tmp_path, "init", "-q", "-b", "main", str(seeded))
+    _ = output(tmp_path, "init", "-q", "-b", "main", str(seeded))
     _ = commit(seeded, "base.txt")
-    _ = git(seeded, "push", "-q", str(origin), "main")
+    _ = output(seeded, "push", "-q", str(origin), "main")
     clones = (tmp_path / "ours", tmp_path / "theirs")
     for clone in clones:
-        _ = git(tmp_path, "clone", "-q", str(origin), str(clone))
+        _ = output(tmp_path, "clone", "-q", str(origin), str(clone))
     return Racers(origin, *clones)
 
 
@@ -666,7 +666,7 @@ def test_a_notes_push_that_loses_a_race_merges_and_keeps_both(
 ) -> None:
     note(racers.theirs, "rust lint .")
     note(racers.ours, "python lint tools")
-    _ = git(racers.theirs, "push", "-q", "origin", NOTES)
+    _ = output(racers.theirs, "push", "-q", "origin", NOTES)
     pauses: list[float] = []
     push_notes(racers.ours, pauses.append)
     assert racers.on_origin().splitlines() == [
@@ -680,7 +680,7 @@ def test_a_notes_push_origin_keeps_rejecting_fails_by_name(
     racers: Racers,
 ) -> None:
     note(racers.theirs, "rust lint .")
-    _ = git(racers.theirs, "push", "-q", "origin", NOTES)
+    _ = output(racers.theirs, "push", "-q", "origin", NOTES)
     hook = racers.origin / "hooks" / "pre-receive"
     _ = hook.write_text("#!/bin/sh\necho busy >&2\nexit 1\n", encoding="utf-8")
     hook.chmod(0o755)
