@@ -1,3 +1,5 @@
+use types::bounded_quantity;
+
 use crate::fade_steps::FadeSteps;
 use crate::look::AlternatingLook;
 use crate::rules::Rules;
@@ -7,22 +9,14 @@ const BEACON_STEPS: u16 = 8;
 const PLATFORM_FRAMES: u16 = 2;
 const PLATFORM_LOOKS: u16 = 2;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct BeaconStep(u16);
+bounded_quantity! {
+    pub struct BeaconStep(Bounded<u16, 0, { BEACON_STEPS - 1 }>) as u16;
+}
 
 impl BeaconStep {
     #[must_use]
-    pub const fn new(place: u16) -> Option<Self> {
-        if place < BEACON_STEPS {
-            Some(Self(place))
-        } else {
-            None
-        }
-    }
-
-    #[must_use]
     pub const fn place(self) -> u16 {
-        self.0
+        self.get()
     }
 }
 
@@ -50,8 +44,10 @@ impl Lights {
 }
 
 fn beacon(inputs: LightsInputs, rules: &Rules) -> Option<BeaconStep> {
-    (!inputs.fade_steps_taken.under_way())
-        .then(|| BeaconStep(inputs.finished_frames / rules.rhythm % BEACON_STEPS))
+    if inputs.fade_steps_taken.under_way() {
+        return None;
+    }
+    BeaconStep::new(inputs.finished_frames / rules.rhythm % BEACON_STEPS)
 }
 
 const fn platform(finished_frames: u16) -> AlternatingLook {

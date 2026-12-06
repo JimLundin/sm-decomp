@@ -1,5 +1,7 @@
 use core::num;
 
+use types::bounded::Bounded;
+use types::bounded_quantity;
 use types::{Pair, Px};
 
 use crate::her::Her;
@@ -12,9 +14,9 @@ pub const TAIL_SEGMENTS: usize = 7;
 const PIXEL: u16 = 256;
 const REST_ANGLE: u16 = 16_384;
 const INITIAL_ANGLE_STEP: u16 = 16;
-const INITIAL_LAG: u8 = 17;
-const MAX_LAG: u8 = 30;
-const LAST_SWISH_RUN: u8 = 15;
+const INITIAL_LAG: u16 = 17;
+const MAX_LAG: u16 = 30;
+const LAST_SWISH_RUN: u16 = 15;
 const FORWARD_LIMIT: TailAngle = TailAngle(16_368);
 const BACK_LIMIT: TailAngle = TailAngle(16_448);
 const RECOVERY_X: u16 = 112;
@@ -70,23 +72,8 @@ pub enum SwingWay {
     Back,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct LagCount(u8);
-
-impl LagCount {
-    #[must_use]
-    pub const fn new(count: u8) -> Option<Self> {
-        if count <= MAX_LAG {
-            Some(Self(count))
-        } else {
-            None
-        }
-    }
-
-    #[must_use]
-    pub const fn get(self) -> u8 {
-        self.0
-    }
+bounded_quantity! {
+    pub struct LagCount(Bounded<u8, 0, MAX_LAG>) as u8;
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -95,30 +82,17 @@ pub enum SwingLag {
     Passed,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct SwishRuns(u8);
+bounded_quantity! {
+    pub struct SwishRuns(Bounded<u8, 0, LAST_SWISH_RUN>) as u8;
+}
 
 impl SwishRuns {
-    #[must_use]
-    pub const fn new(count: u8) -> Option<Self> {
-        if count <= LAST_SWISH_RUN {
-            Some(Self(count))
-        } else {
-            None
-        }
-    }
-
-    #[must_use]
-    pub const fn get(self) -> u8 {
-        self.0
-    }
-
     fn tick(&mut self, pace: SwingPace) -> Option<TailSwish> {
-        let swish = pace == SwingPace::Whip && self.0 == LAST_SWISH_RUN;
+        let swish = pace == SwingPace::Whip && self.0 == Bounded::HIGHEST;
         self.0 = if pace == SwingPace::Whip && !swish {
-            self.0.saturating_add(1)
+            self.0.saturating_successor()
         } else {
-            0
+            Bounded::LOWEST
         };
         swish.then_some(TailSwish)
     }
@@ -174,11 +148,11 @@ impl FlightTail {
         Self {
             pace: SwingPace::Slow,
             mark: None,
-            swish: SwishRuns(0),
+            swish: SwishRuns(Bounded::LOWEST),
             segments: REST_LENGTHS.map(|length| {
                 let segment = TailSegment {
                     swinging: true,
-                    lag: SwingLag::Counting(LagCount(INITIAL_LAG)),
+                    lag: SwingLag::Counting(LagCount(Bounded::constant::<INITIAL_LAG>())),
                     way: SwingWay::Ahead,
                     angle: TailAngle(angle),
                     length: TailLength(length),
@@ -264,7 +238,12 @@ impl TailSegment {
             return true;
         };
         if count.get() < curl.get() {
-            self.lag = SwingLag::Counting(LagCount(count.get().saturating_add(pace.units())));
+            self.lag = SwingLag::Counting(
+                match LagCount::new(count.get().saturating_add(pace.units())) {
+                    Some(count) => count,
+                    None => LagCount(Bounded::HIGHEST),
+                },
+            );
             return false;
         }
         self.lag = SwingLag::Passed;
@@ -295,7 +274,7 @@ impl TailSegment {
         if mark.is_some() && !preceding.is_some_and(|parent| parent.swinging) {
             self.angle = limit;
             self.swinging = false;
-            self.lag = SwingLag::Counting(LagCount(0));
+            self.lag = SwingLag::Counting(LagCount(Bounded::LOWEST));
             return false;
         }
         self.angle = FORWARD_LIMIT;

@@ -1,4 +1,7 @@
-const FIGURES: u8 = 7;
+use types::bounded::Bounded;
+use types::bounded_quantity;
+
+const FIGURES: u16 = 7;
 const FIGURE_HOLD: u8 = 3;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -9,28 +12,15 @@ pub enum VentFacing {
     Up,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct PuffFigure(u8);
+bounded_quantity! {
+    pub struct PuffFigure(Bounded<u8, 1, FIGURES>) as u8;
+}
 
 impl PuffFigure {
-    pub const FIRST: Self = Self(1);
-
-    #[must_use]
-    pub const fn new(figure: u8) -> Option<Self> {
-        if figure >= 1 && figure <= FIGURES {
-            Some(Self(figure))
-        } else {
-            None
-        }
-    }
-
-    #[must_use]
-    pub const fn get(self) -> u8 {
-        self.0
-    }
+    pub const FIRST: Self = Self(Bounded::LOWEST);
 
     const fn next(self) -> Option<Self> {
-        Self::new(self.0.saturating_add(1))
+        Self::new(self.get().saturating_add(1))
     }
 }
 
