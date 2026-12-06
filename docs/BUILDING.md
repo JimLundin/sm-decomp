@@ -275,8 +275,10 @@ Rebuild the salted scanner data with
 ## Project dashboard
 
 CI publishes the dashboard to [GitHub Pages](https://jimlundin.github.io/sm-decomp/) on pushes
-to `main`. Pull requests provide the same HTML as the `project-dashboard` workflow artifact.
-To build a local copy, run this command and open `target/site/index.html` in a browser.
+to `main`. Pull requests provide the same HTML as the `project-dashboard` workflow artifact,
+with `report.md` beside it: the replay progress, admitted items and runner receipts sections
+as Markdown. To build a local copy, run this command and open `target/site/index.html` in a
+browser.
 
 ```sh
 uv run --locked --project tools codebase-report target/site
