@@ -1,11 +1,12 @@
 use enum_map::{Enum, EnumMap};
 use serde::{Deserialize, Serialize};
-use types::Pair;
+use types::bounded::Bounded;
+use types::{Pair, bounded_quantity};
 
 use crate::her_control::MovedBy;
 
 const STILL_FRAMES: u8 = 16;
-const SLIDE_AGE: u8 = 96;
+const SLIDE_AGE: u16 = 96;
 const SUBPIXELS_PER_PIXEL: u16 = 256;
 const MIDDLE: CountdownPlace = CountdownPlace::at_pixels(128, 128);
 const CORNER: CountdownPlace = CountdownPlace::at_pixels(220, 48);
@@ -121,9 +122,9 @@ fn hundredths_taken(finished: FinishedFrames) -> u32 {
     u32::from(RHYTHM[Beat::of(finished)])
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "u8", into = "u8")]
-pub struct CountdownAge(u8);
+bounded_quantity! {
+    pub struct CountdownAge(Bounded<u8, 0, SLIDE_AGE>) as u8;
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Stage {
@@ -133,26 +134,18 @@ enum Stage {
 }
 
 impl CountdownAge {
-    pub const BEGUN: Self = Self(0);
-
-    #[must_use]
-    pub const fn new(frames: u8) -> Option<Self> {
-        if frames <= SLIDE_AGE {
-            Some(Self(frames))
-        } else {
-            None
-        }
-    }
+    pub const BEGUN: Self = Self(Bounded::LOWEST);
+    const SLIDING: Self = Self(Bounded::HIGHEST);
 
     #[must_use]
     pub const fn frames(self) -> u8 {
-        self.0
+        self.get()
     }
 
     const fn stage(self) -> Stage {
-        if self.0 < STILL_FRAMES {
+        if self.get() < STILL_FRAMES {
             Stage::Waiting
-        } else if self.0 < SLIDE_AGE {
+        } else if self.get() < Self::SLIDING.get() {
             Stage::InTheMiddle
         } else {
             Stage::Sliding
@@ -160,25 +153,7 @@ impl CountdownAge {
     }
 
     const fn older(self) -> Self {
-        if self.0 < SLIDE_AGE {
-            Self(self.0.saturating_add(1))
-        } else {
-            self
-        }
-    }
-}
-
-impl TryFrom<u8> for CountdownAge {
-    type Error = &'static str;
-
-    fn try_from(frames: u8) -> Result<Self, Self::Error> {
-        Self::new(frames).ok_or("a countdown's age is at most 96 frames")
-    }
-}
-
-impl From<CountdownAge> for u8 {
-    fn from(age: CountdownAge) -> Self {
-        age.frames()
+        Self(self.0.saturating_successor())
     }
 }
 
