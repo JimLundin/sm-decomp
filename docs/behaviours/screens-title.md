@@ -31,7 +31,7 @@ playing on, the demos, or file select.
 
 **Leaves to others.** The count of finished frames and the shared random number's draws, which
 the game's frame owner carries across the power-on, the title and the menus (one count and one
-draw per finished frame of work; the seed as the game settles is borrowed until game-random
+draw per finished frame of work; the seed as the game settles is borrowed until shared-random
 states the power-on's seeding). The pictures: the opening's and the title screen's backgrounds
 and sprites (the logo, the copyright line, the opening's text), the rotating and zooming picture
 of the creature in its tube, the colour gradient down the title screen, the tube's light and the

@@ -69,7 +69,7 @@ impl Counts {
     pub(super) fn after(self, finished: u16, drawn: u16) -> Self {
         let mut random = self.random;
         for _ in 0..drawn {
-            game_random::advance_random(&mut random);
+            shared_random::advance_random(&mut random);
         }
         Self {
             finished_frames: self.finished_frames.wrapping_add(finished),
@@ -79,7 +79,7 @@ impl Counts {
 }
 
 pub(super) fn draw(mut random: types::RandomSequence) -> types::RandomSequence {
-    game_random::advance_random(&mut random);
+    shared_random::advance_random(&mut random);
     random
 }
 

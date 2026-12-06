@@ -182,7 +182,7 @@ fn carry_flight(
     for cut in seed.saturating_add(1)..=departure {
         let current = rows.successor(cut, &last)?;
         if finished(&last) {
-            game_random::advance_random(&mut random);
+            shared_random::advance_random(&mut random);
         }
         let ProductionOutputs::Zebes(output) = production
             .advance(AdvanceInput::Zebes(super::zebes::cadence(&current)))

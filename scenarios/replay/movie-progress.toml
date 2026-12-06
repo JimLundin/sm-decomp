@@ -486,7 +486,7 @@ issues = [1049]
 
 [[admitted]]
 kind = "borrowed"
-item = "the random number as the game settles (game-random's seeding of the boot), read from the record as the title begins"
+item = "the random number as the game settles (shared-random's seeding of the boot), read from the record as the title begins"
 issues = [1049]
 
 [[admitted]]

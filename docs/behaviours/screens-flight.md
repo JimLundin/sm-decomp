@@ -50,7 +50,7 @@ colour blend; the sprites it draws, front first, each with its place, its look a
 place on the screen or that it is hidden, to the sprite drawing, and each sprite drawn as one
 capped draw of its pieces to the budget of pieces (#1012); each letter as its step begins, to
 the tile writing; the screen's brightness, to the renderer; one draw of the game's random
-number, to game-random. On the first finished frame it asks audio to load and play the Ceres
+number, to shared-random. On the first finished frame it asks audio to load and play the Ceres
 flight tune. The flight reports when it is done, and from then hands on what the new game
 begins with: the screen's brightness as the flight left it, to the new game (screens-arrival).
 Its next frame of work is the new game's.
@@ -129,7 +129,7 @@ of them in any value this spec allows, read them back, carry them and restore th
 | the flash | `(r, g, b)` as it stands | output (the renderer's colour blend) |
 | the sprites drawn | an ordered list, front first (`SpritesDrawFrontToBack`): each sprite drawn this frame with its kind, its whole-pixel place, for the vortex its look, and its look's pieces in order, each `Shown` at `(x, y)` (x 0 to 511, y −32 to 223, whole px) or `Hidden` (`PiecesArePlaced`); a sprite out of range (`OutOfRangeSpritesAreLeftOut`) is left out | output (the sprite drawing) |
 | the budget's draws | one draw per sprite drawn, in the list's order: placed `Capped`, with its count of pieces, hidden ones included | output (the budget, #1012) |
-| the random draws | a count of draws of the game's random number this frame, 0 or 1 (`EachFrameDrawsOnce`) | output (game-random) |
+| the random draws | a count of draws of the game's random number this frame, 0 or 1 (`EachFrameDrawsOnce`) | output (shared-random) |
 | a letter typed | an event: the letter and its place, as its step begins | output (the tile writing) |
 | the screen's brightness | `Brightness`, every frame | output (the renderer) |
 | the music requests | an ordered list of `MusicRequest` events, `LoadCeresFlightTune` and `PlayCeresFlightTune`, each with an unsigned 16-bit delay in frames | output (U1) |
@@ -429,7 +429,7 @@ and the imported drawing origin in whole pixels. Both are separate from the tran
   to its last; the flight reads none of it.
 - params: one draw a frame.
 - switch: Fixed.
-- Any stage as the frame begins but `Done` → one draw (game-random's `AdvanceRandom`) this
+- Any stage as the frame begins but `Done` → one draw (shared-random's `AdvanceRandom`) this
   frame [R-setup, R-wait, R-rush-mid, R-drift, R-label-hold,
   R-fade-last]
 - The stage as the frame begins `Done` → none. The flight's next frame is the new game's, and

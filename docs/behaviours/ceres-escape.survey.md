@@ -104,7 +104,7 @@ original-only.
 | W2 world-blocks | block reactions, scroll cells | the PLM that turns the shaft's door into solid blocks during the escape |
 | S2 samus-movement | knockback | pushed out of Ridley's way (3 frames, 1,262–1,264) |
 | S4, samus-appearance, H1 | the hit worth `d`, knockback, hurt colours | nothing new: the tail's hits at 897 and 993 and the puffs' at 0009 137 and 0010 66 |
-| G2 game-random | `AdvanceRandom` | the steam's and the rumble's extra draws are the consumers' |
+| G2 shared-random | `AdvanceRandom` | the steam's and the rumble's extra draws are the consumers' |
 | F4 | screens-flight (to Ceres), screens-arrival | the elevator's end and blackout, the explosion, the flight to Zebes |
 | P2 | — | the save at 13,313 (the spec is P2's first piece of Ceres) |
 | U1 | audio-transport | the requests of the stretch (getaway, music, explosions, silences), compared at frame cuts |

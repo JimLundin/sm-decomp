@@ -1,7 +1,7 @@
-const SPEC: &str = include_str!("../../../../docs/behaviours/game-random.md");
+const SPEC: &str = include_str!("../../../../docs/behaviours/shared-random.md");
 
 #[test]
 fn each_entry_is_checked_as_the_spec_says() -> Result<(), String> {
-    let vectors = vector_file::read("game-random")?;
+    let vectors = vector_file::read("shared-random")?;
     vector_file::spec::check(SPEC, &vector_file::spec::cited(&vectors)?)
 }

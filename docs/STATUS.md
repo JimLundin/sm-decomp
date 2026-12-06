@@ -229,7 +229,7 @@ the preceding cut, since the original sends the sounds after the frame's work: e
 sound libraries' next index at its start. The escape's passage out of room 4 waits on it, so
 `chain-any-0008-E021` holds all 263 cuts. Treating sounds as always sent fails at cut 105 in
 `doors.colours.screen`. Every
-frame draws the game's random number once (game-random's `AdvanceRandom`) as its work begins,
+frame draws the game's random number once (shared-random's `AdvanceRandom`) as its work begins,
 whenever the last NMI found the last frame's work finished. In play the played State carries the
 number from the seed and every draw is the loop's; it is compared as `random` at every finished
 cut in play. The room loader advances the sequence once for each vent in slot order and carries
