@@ -4,7 +4,7 @@ use screens_flight::flight::{
     WholePlace,
 };
 use screens_flight::{MusicQueue, Rules};
-use types::brightness::Brightness;
+use types::light::ScreenLight;
 use types::program::{Frames, Program, Step};
 use types::{
     Pair,
@@ -92,11 +92,11 @@ fn the_flight_plays_to_its_end_and_then_hands_on() {
             break report.brightness;
         }
     };
-    assert_eq!(brightness, Brightness::DARK);
+    assert_eq!(brightness, ScreenLight::BLACK);
     assert_eq!(step(&mut journey, FrameEnd::Lagged), Ok(None));
     assert_eq!(
         journey.stage,
-        Stage::Arrival(types::light::ScreenLight::BLACK),
+        Stage::Arrival(ScreenLight::BLACK),
         "the lagged handoff hands on the dark screen"
     );
 

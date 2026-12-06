@@ -1,6 +1,6 @@
 use crate::flight::{FlightStage, MusicRequest, Scene, State, TypedLetter, WholePlace};
 use types::Colour;
-use types::brightness::Brightness;
+use types::light::ScreenLight;
 use types::plane::{PlaneTransform, transform};
 use types::sprite_budget::Draw;
 
@@ -59,7 +59,7 @@ pub struct FrameReport {
     pub budget: Vec<Draw>,
     pub random_draws: RandomDraws,
     pub typed: Option<TypedLetter>,
-    pub brightness: Brightness,
+    pub brightness: ScreenLight,
     pub music: Vec<MusicRequest>,
     pub done: bool,
 }
@@ -100,6 +100,6 @@ fn random_draws(stage: FlightStage) -> RandomDraws {
 }
 
 #[must_use]
-pub fn hands_on(state: &State) -> Option<Brightness> {
+pub fn hands_on(state: &State) -> Option<ScreenLight> {
     (state.stage == FlightStage::Done).then_some(state.brightness)
 }

@@ -8,9 +8,8 @@ use screens_explosion::explosion::ExplosionStage;
 use screens_flight::FrameReport;
 use screens_intro::intro::IntroStage;
 use screens_intro::{Equipment, IntroEvent, Report as IntroReport};
-use types::brightness::{Blanking, Brightness};
 use types::file_select::{FileSelectStage, MenuPhase, MenuState, WayOut};
-use types::light::{Level, ScreenLight};
+use types::light::ScreenLight;
 use types::title::TitleStage;
 
 pub(super) fn require(active: ModeKind, end: SceneEnd, incoming: ModeKind) -> Option<ModeKind> {
@@ -44,14 +43,6 @@ pub(super) fn intro_end(before: IntroStage, report: Option<&IntroReport>) -> Opt
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Refused;
 
-fn screen_light(brightness: Brightness) -> Option<ScreenLight> {
-    let level = Level::new(brightness.level.get())?;
-    Some(match brightness.blanking {
-        Blanking::Blanked => ScreenLight::Blank(level),
-        Blanking::Shown => ScreenLight::Lit(level),
-    })
-}
-
 pub(super) fn after_flight(report: Option<&FrameReport>) -> Result<Option<ScreenLight>, Refused> {
     let Some(done) = report.filter(|report| report.done) else {
         return Ok(None);
@@ -61,7 +52,7 @@ pub(super) fn after_flight(report: Option<&FrameReport>) -> Result<Option<Screen
         SceneEnd::CeresFlightFinished,
         ModeKind::Arrival,
     )
-    .map(|_| screen_light(done.brightness))
+    .map(|_| Some(done.brightness))
     .ok_or(Refused)
 }
 

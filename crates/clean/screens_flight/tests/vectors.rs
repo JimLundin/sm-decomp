@@ -4,17 +4,17 @@ use core::num::Wrapping;
 
 use enum_map::{EnumMap, enum_map};
 use screens_flight::flight::{
-    Drift, Drifter, DriftingSprite, FadeFrames, FlightShows, FlightSprites, FlightStage, Keystroke,
-    LabelPlace, Look, MusicRequest, PieceOffset, RushSpeed, Scene, SceneSetup, SceneTurn,
-    SpriteLooks, SpritePlacement, SpriteWrap, StarRush, TuneDelay, TypedLetter, VortexLook,
-    VortexProgram, VortexSprite,
+    Drift, Drifter, DriftingSprite, FlightShows, FlightSprites, FlightStage, Keystroke, LabelPlace,
+    Look, MusicRequest, PieceOffset, RushSpeed, Scene, SceneSetup, SceneTurn, SpriteLooks,
+    SpritePlacement, SpriteWrap, StarRush, TuneDelay, TypedLetter, VortexLook, VortexProgram,
+    VortexSprite,
 };
 use screens_flight::{
     Appearance, DrawnSprite, FlightView, FrameReport, Landing, MusicQueue, PlaneOverflow,
     RandomDraws, Rules, State, hands_on, step,
 };
 use serde::Deserialize;
-use types::brightness::{Blanking, Brightness, Level};
+use types::light::{FadeCount, Level, ScreenLight};
 use types::plane::{PlaneAngle, PlanePose, PlaneZoom, transform};
 use types::program::{At, Cursor, Frames, Program, Step, StepIndex};
 use types::sprite_budget::{Draw, Pieces, Placing};
@@ -52,10 +52,32 @@ struct Vector {
     output: Option<OutputRow>,
 }
 
+#[derive(Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+enum ScreenRow {
+    Blanked,
+    Shown,
+}
+
+impl ScreenRow {
+    const fn at(self, level: Level) -> ScreenLight {
+        match self {
+            Self::Blanked => ScreenLight::Blank(level),
+            Self::Shown => ScreenLight::Lit(level),
+        }
+    }
+
+    const fn of(light: ScreenLight) -> Self {
+        match light {
+            ScreenLight::Blank(_) => Self::Blanked,
+            ScreenLight::Lit(_) => Self::Shown,
+        }
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RulesRow {
-    rhythm: FadeFrames,
+    rhythm: FadeCount,
 }
 
 type PlaceRow = [(i16, String); 2];
@@ -71,8 +93,8 @@ struct StateRow {
     flash: [u16; 3],
     label: Option<LabelRow>,
     level: Level,
-    screen: Blanking,
-    count: FadeFrames,
+    screen: ScreenRow,
+    count: FadeCount,
     vortex_look: Option<VortexLook>,
     vortex_hold: Option<Frames>,
 }
@@ -215,7 +237,7 @@ enum HandsOnRow {
 #[serde(deny_unknown_fields)]
 struct BrightnessRow {
     level: Level,
-    screen: Blanking,
+    screen: ScreenRow,
 }
 
 #[derive(Deserialize)]
@@ -225,12 +247,9 @@ enum NothingRow {
 }
 
 impl HandsOnRow {
-    const fn expected(&self) -> Option<Brightness> {
+    const fn expected(&self) -> Option<ScreenLight> {
         match self {
-            Self::Brightness(row) => Some(Brightness {
-                level: row.level,
-                blanking: row.screen,
-            }),
+            Self::Brightness(row) => Some(row.screen.at(row.level)),
             Self::Nothing(NothingRow::None) => None,
         }
     }
@@ -427,10 +446,7 @@ fn state(row: &StateRow) -> State {
         },
         sprites: sprites(&row.sprites, vortex_cursor(row)),
         flash: Colour::from_channels(row.flash),
-        brightness: Brightness {
-            level: row.level,
-            blanking: row.screen,
-        },
+        brightness: row.screen.at(row.level),
         fade_count: row.count,
     }
 }
@@ -776,14 +792,14 @@ fn check_picture(
     view: FlightView,
     origin: Pair<i16>,
     overflow: PlaneOverflow,
-    blanking: Blanking,
+    blanking: ScreenRow,
 ) {
     assert_eq!(
         (
             report.view,
             report.origin,
             report.view.plane_overflow(),
-            report.brightness.blanking
+            ScreenRow::of(report.brightness)
         ),
         (view, origin, overflow, blanking),
     );
@@ -811,7 +827,7 @@ fn flight_display_selects_picture() {
             FlightView::GunshipPlane,
             origin,
             PlaneOverflow::Transparent,
-            Blanking::Blanked,
+            ScreenRow::Blanked,
         );
     }
     let first_visible = finish(ready);
@@ -820,7 +836,7 @@ fn flight_display_selects_picture() {
         FlightView::GunshipPlane,
         origin,
         PlaneOverflow::Transparent,
-        Blanking::Shown,
+        ScreenRow::Shown,
     );
     let turned = finish(ready);
     check_picture(
@@ -828,7 +844,7 @@ fn flight_display_selects_picture() {
         FlightView::GunshipPlane,
         origin,
         PlaneOverflow::Transparent,
-        Blanking::Shown,
+        ScreenRow::Shown,
     );
     assert_ne!(first_visible.plane.matrix, turned.plane.matrix);
 
@@ -839,7 +855,7 @@ fn flight_display_selects_picture() {
             FlightView::GunshipPlane,
             origin,
             PlaneOverflow::Transparent,
-            Blanking::Shown,
+            ScreenRow::Shown,
         );
     }
     let station = finish(ready);
@@ -848,7 +864,7 @@ fn flight_display_selects_picture() {
         FlightView::StationTiles,
         origin,
         PlaneOverflow::Cleared,
-        Blanking::Shown,
+        ScreenRow::Shown,
     );
     assert_eq!(station.sprites.len(), 1);
     for _ in 0..30 {
@@ -858,7 +874,7 @@ fn flight_display_selects_picture() {
             FlightView::StationTiles,
             origin,
             PlaneOverflow::Cleared,
-            Blanking::Shown,
+            ScreenRow::Shown,
         );
     }
     let last = finish(ready);
@@ -867,7 +883,7 @@ fn flight_display_selects_picture() {
         FlightView::StationTiles,
         origin,
         PlaneOverflow::Cleared,
-        Blanking::Blanked,
+        ScreenRow::Blanked,
     );
     assert!(last.done);
     assert_eq!(last.plane, transform(PlanePose::CLEARED));
@@ -908,7 +924,7 @@ fn station_keeps_the_imported_origin() {
     scene.origin = origin;
     let mut state = State::begins();
     state.stage = FlightStage::FlyingAway;
-    state.brightness = Brightness::FULLY_UP;
+    state.brightness = ScreenLight::FULL;
     state.pose.zoom = PlaneZoom::held(8160);
     let ready = queue_status(false);
     let flying = step(&mut state, &scene, ready, Rules::REFERENCE);
@@ -917,7 +933,7 @@ fn station_keeps_the_imported_origin() {
         FlightView::GunshipPlane,
         origin,
         PlaneOverflow::Transparent,
-        Blanking::Shown,
+        ScreenRow::Shown,
     );
     let station = step(&mut state, &scene, ready, Rules::REFERENCE);
     check_picture(
@@ -925,7 +941,7 @@ fn station_keeps_the_imported_origin() {
         FlightView::StationTiles,
         origin,
         PlaneOverflow::Cleared,
-        Blanking::Shown,
+        ScreenRow::Shown,
     );
     assert_eq!(station.plane.scroll, whole([0, 0]));
 }
