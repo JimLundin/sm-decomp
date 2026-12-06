@@ -6,13 +6,16 @@ from pathlib import Path
 lazy from collections.abc import Sequence
 
 import msgspec
-from checks.core.cargo import read_metadata, relative, workspace
-from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-lazy from checks.core.cargo import CargoMetadata
+from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from standards_rust.gates.rust import read_metadata
+from standards_rust.rules.cargo import relative, workspace
+lazy from standards_rust.rules.cargo import CargoMetadata
 
 from sm_tools.lane.shell.worktree import standards
+from sm_tools.repository.cargo_graph import read_graph
 from sm_tools.repository.files import pinned, tagged, wrong_scc
 from sm_tools.shell.process import run
+lazy from sm_tools.repository.cargo_graph import Graph
 lazy from sm_tools.repository.files import Counts, Repository
 
 CARGO_LOCK = "Cargo.lock"
@@ -106,10 +109,11 @@ def metadata(root: Path, *options: str) -> CargoMetadata:
     )
 
 
-def graph(root: Path, *, locked: bool = True) -> CargoMetadata:
+def graph(root: Path, *, locked: bool = True) -> Graph:
     host = output(("rustc", "--print", "host-tuple"), root).strip()
-    return metadata(
-        root, *(("--locked",) if locked else ()), "--filter-platform", host
+    options = (*(("--locked",) if locked else ()), "--filter-platform", host)
+    return read_graph(
+        output(("cargo", "metadata", "--format-version", "1", *options), root)
     )
 
 

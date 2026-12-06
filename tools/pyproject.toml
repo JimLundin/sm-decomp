@@ -17,6 +17,7 @@ adjusted-vectors-run = "sm_tools.cleanroom.shell.adjusted_vectors_run:main"
 box-relay = "sm_tools.cleanroom.shell.box_relay:main"
 cleanroom = "sm_tools.cleanroom.shell.cleanroom:main"
 check-mutants = "sm_tools.faults.shell.check_mutants:main"
+engine-size = "sm_tools.ci.shell.engine_size:main"
 check-replay-transition = "sm_tools.ci.shell.check_replay_transition:main"
 codebase-report = "sm_tools.ci.shell.codebase:main"
 figures = "sm_tools.ci.shell.figures:main"
@@ -45,11 +46,8 @@ dev = [
 required-version = ">=0.13"
 
 [tool.uv.sources]
-checks = { git = "https://github.com/JimLundin/standards", subdirectory = "checks", rev = "260352f48b8805f733de11eb430b849e6479c3a2" }
-ordered = { git = "https://github.com/JimLundin/standards", subdirectory = "python/ordered", rev = "260352f48b8805f733de11eb430b849e6479c3a2" }
-
-[tool.sm_tools.standards]
-audit = "bcd394b386c29cad9bb862c909a6e98f67756ec3"
+checks = { git = "https://github.com/JimLundin/standards", subdirectory = "checks", rev = "3c3260440e76e3d47e0dfdd7efc42a8c65913db1" }
+ordered = { git = "https://github.com/JimLundin/standards", subdirectory = "python/ordered", rev = "3c3260440e76e3d47e0dfdd7efc42a8c65913db1" }
 
 [tool.importlinter]
 root_package = "sm_tools"

@@ -3,10 +3,10 @@ from pathlib import PurePosixPath
 from typing import Literal, TypedDict
 lazy from collections.abc import Mapping, Sequence
 
-from checks.core.cargo import owner
-from ordered import FrozenOrderedDict, FrozenOrderedSet
-lazy from checks.core.cargo import Package
-lazy from ordered import FrozenList
+from ordered.types import FrozenOrderedDict, FrozenOrderedSet
+from standards_rust.rules.cargo import owner
+lazy from ordered.types import FrozenList
+lazy from standards_rust.rules.cargo import Package
 
 PIN = re.compile(r"^SCC=(\S+)$", re.MULTILINE)
 

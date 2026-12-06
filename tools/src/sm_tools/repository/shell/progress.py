@@ -1,7 +1,7 @@
 lazy from collections.abc import Sequence
 lazy from pathlib import Path
 
-lazy from ordered import FrozenList
+lazy from ordered.types import FrozenList
 
 from sm_tools.repository.data import Domains, MovieProgress, MovieSeeds
 from sm_tools.repository.progress import (

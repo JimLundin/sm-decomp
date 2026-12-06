@@ -4,7 +4,7 @@ from pathlib import PurePath
 lazy from collections.abc import Sequence
 lazy from datetime import datetime
 
-from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 PR_TRIES = 6
 POLL_SECONDS = 15
@@ -22,8 +22,7 @@ HEAD_PREFIX = "branch refs/heads/"
 WORKTREE_PREFIX = "worktree "
 IGNORED = "!! "
 RUN_FIELDS = "headSha,status,conclusion,event,databaseId,attempt"
-RUST_CHECKS = "--checks=format,lint,test,workflows"
-AUDIT_CHECKS = "--checks=doc-links,duplication"
+RUST_CHECKS = "--checks=format,lint,test,workflows,doc-links"
 PREREVIEW = FrozenList((
     "uv",
     "run",
@@ -132,31 +131,46 @@ def conflict(
     )
 
 
-def audit_command(standards: str, base: str) -> FrozenList[str]:
+def gate(standards: str, language: str, *rest: str) -> FrozenList[str]:
     return FrozenList((
-        f"{standards}/rust/check.sh",
+        "uv",
+        "run",
+        "--frozen",
+        "-q",
+        "--project",
+        f"{standards}/checks",
+        "python",
+        "-I",
+        "-m",
+        "checks",
+        "gate",
+        language,
         "step",
-        AUDIT_CHECKS,
-        "--suites=",
-        f"--duplication-base={base}",
-        ".",
+        *rest,
     ))
 
 
-def proving(
-    standards: str, audit_standards: str, base: str
+def gated(
+    standards: str, base: str, *modes: str
 ) -> FrozenList[FrozenList[str]]:
-    rust = (f"{standards}/rust/check.sh", "step", RUST_CHECKS, ".")
-    audit = audit_command(audit_standards, base)
-    python = (f"{standards}/python/check.sh", "step", "tools")
-    commands = (rust, audit, python)
     return FrozenList((
-        *(FrozenList(command) for command in commands),
-        FrozenList((*PREREVIEW, base)),
-        *(
-            FrozenList((*command[:2], "--verify", *command[2:]))
-            for command in commands
+        gate(
+            standards,
+            "rust",
+            *modes,
+            RUST_CHECKS,
+            f"--duplication-base={base}",
+            ".",
         ),
+        gate(standards, "python", *modes, "tools"),
+    ))
+
+
+def proving(standards: str, base: str) -> FrozenList[FrozenList[str]]:
+    return FrozenList((
+        *gated(standards, base),
+        FrozenList((*PREREVIEW, base)),
+        *gated(standards, base, "--verify"),
     ))
 
 

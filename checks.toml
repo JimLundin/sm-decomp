@@ -1,11 +1,36 @@
-# The repository's own checks, run as suites of the standards' runner after the Rust tier's
+# The repository's own checks, run as suites of the standards' Rust gate after its
 # format, lint and test units (docs/BUILDING.md). The Rust comment suite calls the shared
 # comment rule. A suite without paths or packages reads the
 # whole project. The ROM suites' runners supply the installed replay data themselves.
 
+# The Markdown outside docs/: the root files, the agent skills, the crates' guide and the
+# clean-room tools' fixture specs, which their tests read as a project's docs.
+[docs]
+folder = "docs"
+files = [
+    ".agents/skills/adversary/SKILL.md",
+    ".agents/skills/architecture-review/SKILL.md",
+    ".agents/skills/blind-reviewer/SKILL.md",
+    ".agents/skills/coordinator/SKILL.md",
+    ".agents/skills/handoff/SKILL.md",
+    ".agents/skills/implement/SKILL.md",
+    ".agents/skills/implementer/SKILL.md",
+    ".agents/skills/integrator/SKILL.md",
+    ".agents/skills/lane/SKILL.md",
+    ".agents/skills/observer/SKILL.md",
+    ".agents/skills/root/SKILL.md",
+    "AGENTS.md",
+    "README.md",
+    "crates/README.md",
+    "tools/cleanroom/adjusted_vectors_fixtures/docs/behaviours/demo.md",
+    "tools/cleanroom/rule_fixtures/clean/docs/behaviours/demo.md",
+    "tools/cleanroom/rule_fixtures/include-path__other-spec/docs/behaviours/other.md",
+    "tools/cleanroom/scan_fixtures/clean.md",
+]
+
 [[suite]]
 name = "rust-comments"
-command = "uv run --locked --project tools rust-comments"
+command = ["uv", "run", "--locked", "--project", "tools", "rust-comments"]
 tools = ["PYTHON"]
 [[suite.when]]
 tier = "commit"
@@ -22,50 +47,50 @@ paths = [
 
 [[suite]]
 name = "deny"
-command = "cargo deny --locked check bans"
+command = ["cargo", "deny", "--locked", "check", "bans"]
 [[suite.when]]
 tier = "commit"
 paths = ["deny.toml", "Cargo.lock", "**/Cargo.toml", "**/build.rs"]
 
 [[suite]]
 name = "crate-rules"
-command = "cargo checks crate-rules"
+command = ["cargo", "checks", "crate-rules"]
 [[suite.when]]
 tier = "commit"
 
 [[suite]]
 name = "copies"
-command = "cargo checks copies origin/main"
+command = ["cargo", "checks", "copies", "origin/main"]
 [[suite.when]]
 tier = "commit"
 
 [[suite]]
 name = "literals"
-command = "cargo checks literals origin/main"
+command = ["cargo", "checks", "literals", "origin/main"]
 [[suite.when]]
 tier = "commit"
 
 [[suite]]
 name = "game-boundary"
-command = "cargo checks game-boundary origin/main"
+command = ["cargo", "checks", "game-boundary", "origin/main"]
 [[suite.when]]
 tier = "commit"
 
 [[suite]]
 name = "mechanisms"
-command = "cargo checks mechanisms origin/main"
+command = ["cargo", "checks", "mechanisms", "origin/main"]
 [[suite.when]]
 tier = "commit"
 
 [[suite]]
 name = "clean-room"
-command = "cargo cleanroom check"
+command = ["cargo", "cleanroom", "check"]
 [[suite.when]]
 tier = "commit"
 
 [[suite]]
 name = "faults-manifest"
-command = "uv run -q --locked --project tools check-mutants validate"
+command = ["uv", "run", "-q", "--locked", "--project", "tools", "check-mutants", "validate"]
 [[suite.when]]
 tier = "commit"
 packages = ["tools", "verify"]
@@ -91,7 +116,7 @@ paths = [
 
 [[suite]]
 name = "adjusted-missing"
-command = "uv run -q --locked --project tools adjusted-vectors-run --missing"
+command = ["uv", "run", "-q", "--locked", "--project", "tools", "adjusted-vectors-run", "--missing"]
 [[suite.when]]
 tier = "commit"
 paths = [
@@ -108,7 +133,7 @@ paths = [
 
 [[suite]]
 name = "adjusted-vectors"
-command = "uv run -q --locked --project tools run vectors"
+command = ["uv", "run", "-q", "--locked", "--project", "tools", "run", "vectors"]
 [[suite.when]]
 tier = "step"
 paths = [
@@ -132,14 +157,15 @@ paths = [
 
 [[suite]]
 name = "engine-size"
-command = "cargo build --locked -q --release -p app && cargo run --locked -q -p tools --bin tools -- engine-size target/release/super-metroid scenarios/engine-size.toml"
+command = ["uv", "run", "-q", "--locked", "--project", "tools", "engine-size"]
 [[suite.when]]
 tier = "step"
 packages = ["app", "tools"]
+paths = ["tools/src/sm_tools/ci/shell/engine_size.py"]
 
 [[suite]]
 name = "replay"
-command = "uv run -q --locked --project tools run baseline target/replay-receipt.toml"
+command = ["uv", "run", "-q", "--locked", "--project", "tools", "run", "baseline", "target/replay-receipt.toml"]
 [[suite.when]]
 tier = "step"
 packages = ["tools", "verify"]
@@ -164,7 +190,7 @@ paths = [
 
 [[suite]]
 name = "content-tests"
-command = "uv run -q --locked --project tools run content"
+command = ["uv", "run", "-q", "--locked", "--project", "tools", "run", "content"]
 [[suite.when]]
 tier = "step"
 packages = ["data", "import"]
@@ -184,7 +210,7 @@ paths = [
 
 [[suite]]
 name = "faults"
-command = "uv run -q --locked --project tools run faults"
+command = ["uv", "run", "-q", "--locked", "--project", "tools", "run", "faults"]
 [[suite.when]]
 tier = "step"
 packages = ["tools", "verify", "game"]

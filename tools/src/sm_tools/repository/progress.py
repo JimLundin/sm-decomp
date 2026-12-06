@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 lazy from collections.abc import Sequence
 
-from ordered import FrozenList, FrozenOrderedSet
+from ordered.types import FrozenList, FrozenOrderedSet
 
 lazy from .data import (
     Admitted,

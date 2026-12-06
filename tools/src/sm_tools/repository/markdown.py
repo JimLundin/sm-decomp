@@ -5,7 +5,7 @@ lazy from collections.abc import Callable, Generator, Sequence
 from markdown_it import MarkdownIt
 from markdown_it.rules_inline.backticks import backtick
 from markdown_it.rules_inline.image import image
-from ordered import FrozenList, FrozenOrderedSet
+from ordered.types import FrozenList, FrozenOrderedSet
 lazy from markdown_it.rules_inline import StateInline
 lazy from markdown_it.token import Token
 

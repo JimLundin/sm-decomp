@@ -3,10 +3,10 @@ from pathlib import Path
 lazy from collections.abc import Callable, Mapping, Sequence
 
 import pytest
-from checks.process import run as run_process
+from checks.runtime.process import run as run_process
 from msgspec.json import decode
-from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-lazy from checks.process import ProcessResult
+from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+lazy from checks.runtime.process import ProcessResult
 
 from sm_tools.cleanroom.core.adjusted_vectors_run import (
     CannotProbeError,

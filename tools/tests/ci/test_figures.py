@@ -3,7 +3,7 @@ from dataclasses import dataclass
 lazy from pathlib import Path
 
 import pytest
-from ordered import FrozenOrderedDict
+from ordered.types import FrozenOrderedDict
 
 from sm_tools.ci.core.trend import Figures, noted
 from sm_tools.ci.shell.figures import FiguresError, record, run

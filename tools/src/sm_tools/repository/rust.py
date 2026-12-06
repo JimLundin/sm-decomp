@@ -2,7 +2,7 @@ from dataclasses import dataclass
 lazy from collections.abc import Iterator
 
 import tree_sitter_rust
-from ordered import FrozenList, FrozenOrderedSet
+from ordered.types import FrozenList, FrozenOrderedSet
 from tree_sitter import Language, Node, Parser
 
 RUST = Language(tree_sitter_rust.language())

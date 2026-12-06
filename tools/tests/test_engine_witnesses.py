@@ -3,9 +3,9 @@ lazy from collections.abc import Mapping
 lazy from pathlib import Path
 
 import pytest
-from checks.process import run as run_process
-from ordered import FrozenList, FrozenOrderedDict
-lazy from checks.process import ProcessResult
+from checks.runtime.process import run as run_process
+from ordered.types import FrozenList, FrozenOrderedDict
+lazy from checks.runtime.process import ProcessResult
 
 from sm_tools.ci.shell import witnesses
 from sm_tools.shell import engine_runner, process, run_context
