@@ -8,7 +8,9 @@ name: CI
 # head its landing checked passes here without a build. Otherwise it restores the build, fetches
 # the ROM only when a ROM suite (replay, content-tests or faults) lacks a pass, runs both runners,
 # which run only the units without a pass and push the passes they record, and prints the failed
-# units' logs. On main it uploads the runner receipts, which the codebase-report job renders. The
+# units' logs. On main it uploads the runner receipts, which the codebase-report job renders. On
+# each push to main the figures job appends the pushed commit's figures to its note, which the
+# dashboard's trend reads. The
 # nightly run takes the release tier with --no-cache, the backstop for a local
 # environment that drifts, and saves main's build cache. A dispatched run with a target runs only
 # that replay case or verify library test.
@@ -167,8 +169,23 @@ jobs:
         with:
           cache: checks
 
+  # Records the pushed commit's figures (cuts held, cuts held alone, game's decisions) in its note
+  # on refs/notes/checks, merging origin's notes before each retry (#1410). It runs before the
+  # report so the Pages build shows the commit it describes; nothing else records figures.
+  figures:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/tools
+      - name: Record the pushed commit's figures
+        run: uv run --project tools --locked figures "$GITHUB_SHA"
+
   codebase-report:
-    if: inputs.target == '' || inputs.target == 'codebase-report'
+    # Runs after figures on main, and without it everywhere else, where figures is skipped.
+    needs: figures
+    if: ${{ !cancelled() && (inputs.target == '' || inputs.target == 'codebase-report') }}
     runs-on: ubuntu-24.04
     permissions:
       contents: read

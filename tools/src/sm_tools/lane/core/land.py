@@ -34,11 +34,6 @@ PREREVIEW = FrozenList((
 ))
 VOLUME = FrozenList(("uv", "run", "--locked", "--project", "tools", "volume"))
 ENGINE_GROWTH = "Engine growth: "
-NOTES = "refs/notes/checks"
-NOTES_FETCHED = "refs/notes/origin/checks"
-NOTES_UNION = "cat_sort_uniq"
-NOTES_TRIES = 5
-NOTES_BACKOFF_SECONDS = 1.0
 
 
 class LandingError(Exception):
@@ -171,16 +166,16 @@ def failed_check(command: Sequence[str], status: int) -> str:
     )
 
 
-def notes_rejected(tries: int, reason: str) -> LandingError:
+def notes_rejected(notes: str, tries: int, reason: str) -> LandingError:
     return LandingError(
-        f"origin rejected {NOTES} {tries} times, merging its notes before each retry: {reason}; run this again"
+        f"origin rejected {notes} {tries} times, merging its notes before each retry: {reason}; run this again"
     )
 
 
-def landed_comment(head: str) -> str:
+def landed_comment(notes: str, head: str) -> str:
     return (
         f"Landed on main as a fast-forward to `{head[:9]}`, its checks recorded"
-        f" in `{NOTES}`."
+        f" in `{notes}`."
     )
 
 
