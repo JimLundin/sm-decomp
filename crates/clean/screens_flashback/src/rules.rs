@@ -1,59 +1,27 @@
+use types::bounded::Bounded;
+use types::bounded_quantity;
+
 const REFERENCE_CONTACT_LINE: u8 = 84;
-const REFERENCE_HITS: u8 = 4;
-const REFERENCE_TRAVEL: u8 = 4;
-const LONGEST_TRAVEL: u8 = 16;
+const REFERENCE_HITS: u16 = 4;
+const MOST_HITS: u16 = 255;
+const REFERENCE_TRAVEL: u16 = 4;
+const LONGEST_TRAVEL: u16 = 16;
 const REFERENCE_SHAKE_HOLD: u16 = 128;
+const LONGEST_SHAKE_HOLD: u16 = u16::MAX;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ContactLine(pub u8);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct HitThreshold(u8);
-
-impl HitThreshold {
-    #[must_use]
-    pub const fn new(hits: u8) -> Option<Self> {
-        if hits >= 1 { Some(Self(hits)) } else { None }
-    }
-
-    #[must_use]
-    pub const fn get(self) -> u8 {
-        self.0
-    }
+bounded_quantity! {
+    pub struct HitThreshold(Bounded<u8, 1, MOST_HITS>) as u8;
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ShakeTravel(u8);
-
-impl ShakeTravel {
-    #[must_use]
-    pub const fn new(pixels: u8) -> Option<Self> {
-        if pixels <= LONGEST_TRAVEL {
-            Some(Self(pixels))
-        } else {
-            None
-        }
-    }
-
-    #[must_use]
-    pub const fn get(self) -> u8 {
-        self.0
-    }
+bounded_quantity! {
+    pub struct ShakeTravel(Bounded<u8, 0, LONGEST_TRAVEL>) as u8;
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ShakeHold(u16);
-
-impl ShakeHold {
-    #[must_use]
-    pub const fn new(beats: u16) -> Option<Self> {
-        if beats >= 1 { Some(Self(beats)) } else { None }
-    }
-
-    #[must_use]
-    pub const fn get(self) -> u16 {
-        self.0
-    }
+bounded_quantity! {
+    pub struct ShakeHold(Bounded<u16, 1, LONGEST_SHAKE_HOLD>) as u16;
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -73,9 +41,9 @@ impl Rules {
     pub const REFERENCE: Self = Self {
         contact: ContactRules {
             limit: ContactLine(REFERENCE_CONTACT_LINE),
-            hits: HitThreshold(REFERENCE_HITS),
+            hits: HitThreshold(Bounded::constant::<REFERENCE_HITS>()),
         },
-        shake_travel: ShakeTravel(REFERENCE_TRAVEL),
-        shake_hold: ShakeHold(REFERENCE_SHAKE_HOLD),
+        shake_travel: ShakeTravel(Bounded::constant::<REFERENCE_TRAVEL>()),
+        shake_hold: ShakeHold(Bounded::constant::<REFERENCE_SHAKE_HOLD>()),
     };
 }
