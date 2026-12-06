@@ -2,14 +2,14 @@ from pathlib import Path
 
 import pytest
 
-from sm_tools.repository.data import (
+from sm_tools.repository.core.data import (
     Admitted,
     Milestone,
     PlayedRun,
     RunOutcome,
     Stretch,
 )
-from sm_tools.repository.progress import by_tag, measure, owned
+from sm_tools.repository.core.progress import by_tag, measure, owned
 from sm_tools.repository.shell.progress import (
     MOVIE_PROGRESS,
     read_by_tag,

@@ -7,7 +7,7 @@ lazy from collections.abc import Container, Iterator, Mapping, Sequence
 
 from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
-lazy from sm_tools.repository.data import BaselineCase, IndexCase
+lazy from sm_tools.repository.core.data import BaselineCase, IndexCase
 
 PLAYED = "played "
 PLAYED_LOCK = "scenarios/locks/lsnes.toml"

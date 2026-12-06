@@ -4,7 +4,7 @@ lazy from collections.abc import Mapping, Sequence
 
 from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
-lazy from sm_tools.repository.files import File
+lazy from sm_tools.repository.core.files import File
 
 USAGE = """usage: volume [REV]
 

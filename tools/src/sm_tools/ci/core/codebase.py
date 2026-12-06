@@ -3,16 +3,16 @@ from itertools import starmap
 from pathlib import PurePosixPath
 lazy from collections.abc import Sequence
 
-from sm_tools.repository.progress import count
-lazy from sm_tools.repository.data import (
+from sm_tools.repository.core.progress import count
+lazy from sm_tools.repository.core.data import (
     Admitted,
     FrameSpan,
     ReceiptResult,
     RunnerReceipt,
     Stretch,
 )
-lazy from sm_tools.repository.files import Repository
-lazy from sm_tools.repository.progress import (
+lazy from sm_tools.repository.core.files import Repository
+lazy from sm_tools.repository.core.progress import (
     Owned,
     Progress,
     RunProgress,

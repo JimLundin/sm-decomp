@@ -13,7 +13,7 @@ from sm_tools.ci.core.volume import (
     no_app,
     report,
 )
-from sm_tools.repository.cargo_graph import closure
+from sm_tools.repository.core.cargo_graph import closure
 from sm_tools.repository.shell.inventory import (
     graph,
     inventory,
@@ -21,7 +21,7 @@ from sm_tools.repository.shell.inventory import (
     pinned_scc,
     worktree_paths,
 )
-lazy from sm_tools.repository.cargo_graph import Graph
+lazy from sm_tools.repository.core.cargo_graph import Graph
 
 type Counts = FrozenOrderedDict[str, int]
 EDGES = FrozenOrderedSet(("normal", "build"))
