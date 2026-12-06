@@ -1,6 +1,6 @@
 # Her arrival at Ceres as a new game begins: behaviour spec
 
-Mechanisms: types::bounded, types::brightness, types::palette
+Mechanisms: types::bounded, types::light, types::palette
 
 What the player sees as a new game starts: the screen stays dark while the station is made
 ready and the status bar is put up in the dark. Then Samus is standing at the top of the
@@ -92,9 +92,9 @@ lag frame is the platform's and carries nothing of this domain over).
 | Quantity | Units | Why the player can tell | Read by |
 | --- | --- | --- | --- |
 | the arrival's stage | `ArrivalStage`: `Preparing`, `FadingIn` or `Playing` | whether the screen is dark, coming up, or she plays | every entry |
-| the screen's brightness | `Brightness`: a level, 0 to 15, and whether the screen is `Blanked` or `Shown` | how bright the picture is; a blanked screen shows nothing at any level | `PictureBrightens`, `PlayBegins`; output (the renderer) |
-| the fade's count | `FadeFrames`, frames, 0 to 32,768, inclusive: the frames left before the fade's next step | when the picture next brightens | `PictureBrightens`; set by `ANewGameBegins`, `TheStatusBarGoesUp` and `ArrivesAtTheTop` |
-| the fade's rhythm | `FadeFrames`, frames, 0 to 32,768, inclusive. The rule's value is `d` (`PictureBrightens`) | how many frames each level holds | `TheStatusBarGoesUp`, `ArrivesAtTheTop`, `PictureBrightens` |
+| the screen's brightness | `ScreenLight` ([screen-light](screen-light.md)): a level, 0 to 15, and whether the screen is blank (`Blanked` below and in the vectors) or lit (`Shown`) | how bright the picture is; a blanked screen shows nothing at any level | `PictureBrightens`, `PlayBegins`; output (the renderer) |
+| the fade's count | `FadeCount`, frames, 0 to 32,768, inclusive: the frames left before the fade's next step | when the picture next brightens | `PictureBrightens`; set by `ANewGameBegins`, `TheStatusBarGoesUp` and `ArrivesAtTheTop` |
+| the fade's rhythm | `FadeCount`, frames, 0 to 32,768, inclusive. The rule's value is `d` (`PictureBrightens`) | how many frames each level holds | `TheStatusBarGoesUp`, `ArrivesAtTheTop`, `PictureBrightens` |
 | the status bar's wait | `StatusBarWait`: `NotBegun` (the music pause hasn't begun), `Pausing(n)` with `n` a `PauseFrames` count of the frames of the pause so far, 1 to 20 inclusive, or `Up` | the frame the status bar goes up, which sets the phase her cell blinks in on the mini-map once the picture comes up (interface-hud `HerBlink`) | `ANewGameBegins`, `TheStatusBarGoesUp`, `ArrivesAtTheTop` |
 | the pause | frames, 20 (`TheStatusBarGoesUp`): a rule, not State | when the status bar goes up | `TheStatusBarGoesUp` |
 
@@ -113,7 +113,7 @@ saved forms. The rhythm uses the same checked quantity as the fade count and is 
 
 | Input | Type | Read by |
 | --- | --- | --- |
-| the flight hands on | an event, with the screen's `Brightness` as the flight leaves it (screens-flight) | `ANewGameBegins` |
+| the flight hands on | an event, with the screen's `ScreenLight` as the flight leaves it (screens-flight) | `ANewGameBegins` |
 | the pause begins | `bool`: the loader begins the room's music pause this frame, the pause before the status bar goes up (the start's loading, R2, with T1's lag; borrowed) | `TheStatusBarGoesUp` |
 | the start ready | `bool`: the game has made the start ready this frame (the start's loading, R2 and C1, with T1's lag; borrowed) | `StartsInTheDark`, `ArrivesAtTheTop` |
 | the start | content: her place as the start loads her `(x, y)`, px, 16-bit; the view's place `(x, y)`, px, 16-bit; the station she starts from, a station of the start's area; the start's own goal colours for her block, sixteen 15-bit colours (the room is R2's) | `ANewGameBegins`, `TheStatusBarGoesUp`, `ArrivesAtTheTop` |
@@ -130,7 +130,7 @@ saved forms. The rhythm uses the same checked quantity as the fade count and is 
 | she arrives | an event, on the arrival's frame only, with her place `(x, y)`, px, 16-bit, and her pose | samus-movement (her place; she stands still, facing the screen, with no speed); samus-appearance (her pose's look); boss-ceres-ridley (`PadPlaced`, with her place) |
 | the screen's colours | the 256 colours as they stand, on the arrival's frame (`ArrivesAtTheTop`); their goal is left as it is | output (the renderer); world-doors (the colours a later fade starts from) |
 | the mini-map shown | an event, on the arrival's frame | interface-hud |
-| the screen's brightness | `Brightness` (§1.1), every frame | output (the renderer) |
+| the screen's brightness | `ScreenLight` (§1.1), every frame | output (the renderer) |
 | play begins | `bool`: the stage is `Playing` | the caller: from the next frame the game plays as in any room |
 
 ---
@@ -343,8 +343,8 @@ saved forms. The rhythm uses the same checked quantity as the fade count and is 
 - [src/arrive.rs](../../crates/clean/screens_arrival/src/arrive.rs)
   - `ArrivesAtTheTop` (module, `arrives_at_the_top`, `screen_colours`)
 - [src/fade.rs](../../crates/clean/screens_arrival/src/fade.rs)
-  - `PictureBrightens` (module, `picture_brightens`)
-  - `PlayBegins` (module, `play_begins`)
+  - `PictureBrightens` (module, `fade_in_frame`)
+  - `PlayBegins` (module, `fade_in_frame`)
 - [src/lib.rs](../../crates/clean/screens_arrival/src/lib.rs)
   - `ArrivesAtTheTop` (`preparing_frame`)
   - `PictureBrightens` (`step`)
@@ -356,7 +356,7 @@ saved forms. The rhythm uses the same checked quantity as the fade count and is 
 - [src/report.rs](../../crates/clean/screens_arrival/src/report.rs)
   - `ArrivesAtTheTop` (`Arrival`)
 - [src/rules.rs](../../crates/clean/screens_arrival/src/rules.rs)
-  - `PictureBrightens` (`Rules::rhythm`)
+  - `PictureBrightens` (`Rules::picture_brightens`, `Rules::rhythm`)
 - [src/status_bar.rs](../../crates/clean/screens_arrival/src/status_bar.rs)
   - `TheStatusBarGoesUp` (module, `StatusBarUp`, `the_status_bar_goes_up`)
 - [clean/screens_arrival/src/arrival.rs](../../crates/clean/screens_arrival/src/arrival.rs)

@@ -8,7 +8,7 @@ impl State {
     pub fn new_game(
         begins: NewGameBegins<'_>,
         energy: types::WholeEnergy,
-        brightness: types::brightness::Brightness,
+        brightness: types::light::ScreenLight,
         mut frame: frame::State,
         quake: effects::quake::State,
         staging: Option<super::room_video::EnemyStaging>,

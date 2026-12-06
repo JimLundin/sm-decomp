@@ -96,7 +96,7 @@ fn the_flight_plays_to_its_end_and_then_hands_on() {
     assert_eq!(step(&mut journey, FrameEnd::Lagged), Ok(None));
     assert_eq!(
         journey.stage,
-        Stage::Arrival(Brightness::DARK),
+        Stage::Arrival(types::light::ScreenLight::BLACK),
         "the lagged handoff hands on the dark screen"
     );
 

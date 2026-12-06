@@ -1,53 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use types::bounded::Bounded;
-use types::brightness::Brightness;
-
-type FadeRange = Bounded<u16, 0, 32_768>;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "u16", into = "u16")]
-pub struct FadeFrames(FadeRange);
-
-impl FadeFrames {
-    pub const NONE: Self = Self(FadeRange::LOWEST);
-    pub const ONE: Self = Self(FadeRange::constant::<1>());
-
-    #[must_use]
-    pub const fn new(frames: u16) -> Option<Self> {
-        match FadeRange::new(frames) {
-            Some(count) => Some(Self(count)),
-            None => None,
-        }
-    }
-
-    #[must_use]
-    pub const fn get(self) -> u16 {
-        self.0.get()
-    }
-
-    #[must_use]
-    pub const fn counted_down(self) -> Option<Self> {
-        match self.0.predecessor() {
-            Some(count) => Some(Self(count)),
-            None => None,
-        }
-    }
-}
-
-impl TryFrom<u16> for FadeFrames {
-    type Error = &'static str;
-
-    fn try_from(frames: u16) -> Result<Self, Self::Error> {
-        Self::new(frames).ok_or("fade frames must be 0 to 32768")
-    }
-}
-
-impl From<FadeFrames> for u16 {
-    fn from(frames: FadeFrames) -> Self {
-        frames.get()
-    }
-}
+use types::light::{FadeCount, ScreenLight};
 
 type PauseRange = Bounded<u8, 1, 20>;
 
@@ -108,18 +62,18 @@ pub enum ArrivalStage {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ArrivalState {
     pub stage: ArrivalStage,
-    pub brightness: Brightness,
-    pub count: FadeFrames,
+    pub brightness: ScreenLight,
+    pub count: FadeCount,
     pub status_bar: StatusBarWait,
 }
 
 impl ArrivalState {
     #[must_use]
-    pub const fn new_game(brightness: Brightness) -> Self {
+    pub const fn new_game(brightness: ScreenLight) -> Self {
         Self {
             stage: ArrivalStage::Preparing,
             brightness,
-            count: FadeFrames::NONE,
+            count: FadeCount::ZERO,
             status_bar: StatusBarWait::NotBegun,
         }
     }

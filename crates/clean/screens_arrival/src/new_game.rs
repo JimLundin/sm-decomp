@@ -1,5 +1,5 @@
 use crate::arrival::ArrivalState;
-use types::brightness::Brightness;
+use types::light::ScreenLight;
 use types::{Facing, Pair, Palette, Px, StationId};
 
 use crate::start::Start;
@@ -17,7 +17,7 @@ pub struct NewGameStart {
 
 #[must_use]
 pub const fn a_new_game_begins(
-    brightness: Brightness,
+    brightness: ScreenLight,
     goal: Palette,
     start: &Start,
 ) -> (ArrivalState, NewGameStart) {

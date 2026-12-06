@@ -207,7 +207,7 @@ pub(super) fn play(
 
 #[derive(Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 struct ArrivalEntry {
-    brightness: types::brightness::Brightness,
+    brightness: types::light::ScreenLight,
     frame: game::production::played::frame::State,
     controller: super::Controller,
     carry: super::start::Carried,

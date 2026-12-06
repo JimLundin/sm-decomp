@@ -37,8 +37,8 @@ impl State {
     pub const PLAYING: Self = Self {
         arrival: ArrivalState {
             stage: ArrivalStage::Playing,
-            brightness: types::brightness::Brightness::FULLY_UP,
-            count: screens_arrival::arrival::FadeFrames::NONE,
+            brightness: types::light::ScreenLight::FULL,
+            count: types::light::FadeCount::ZERO,
             status_bar: StatusBarWait::Up,
         },
         preparation: Begun::UnderWay,

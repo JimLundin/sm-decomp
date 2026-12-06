@@ -6,7 +6,7 @@ use super::frame;
 use crate::production::scene_mode;
 use screens_flight::flight::{Scene, State};
 use screens_flight::{FrameReport, MusicQueue, RandomDraws, Rules, step};
-use types::brightness::Brightness;
+use types::light::ScreenLight;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FrameEnd {
@@ -19,13 +19,13 @@ pub struct Journey {
     pub stage: Stage,
     pub frame: frame::State,
     setup_already_drew: bool,
-    arrival_on_next_work: Option<Brightness>,
+    arrival_on_next_work: Option<ScreenLight>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Stage {
     Flight(State),
-    Arrival(Brightness),
+    Arrival(ScreenLight),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
