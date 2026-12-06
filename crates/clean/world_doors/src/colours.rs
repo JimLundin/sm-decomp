@@ -1,4 +1,5 @@
 use core::num::{NonZeroU16, Wrapping};
+use serde::{Deserialize, Serialize};
 
 use enum_map::Enum;
 use types::{Colour, Set};
@@ -40,7 +41,7 @@ pub fn light_visor(palette: &mut Palette, groups: &[ColourGroup; COLOURS]) {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FadeTime(pub u16);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

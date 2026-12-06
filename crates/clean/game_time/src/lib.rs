@@ -1,11 +1,12 @@
 #![cfg(not(doctest))]
+use serde::{Deserialize, Serialize};
 
 pub use types::{PlayFrames, PlayHours, PlayMinutes, PlaySeconds, PlayTime};
 
 #[derive(Debug)]
 pub struct QualifiedOpportunity;
 
-#[derive(Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Clock {
     time: PlayTime,
 }

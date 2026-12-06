@@ -79,7 +79,7 @@ pub enum CueAllowance {
     Nine,
     Fifteen,
 }
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum OfferPermission {
     Enabled,
     Disabled,

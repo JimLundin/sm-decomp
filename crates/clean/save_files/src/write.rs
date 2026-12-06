@@ -1,3 +1,4 @@
+use serde::{Deserialize, Serialize};
 use types::save_files::{
     Destination, ExploredCells, PendingAction, RestartPoint, RunSnapshot, StoredArea,
 };
@@ -9,7 +10,7 @@ use crate::read::integrity_pair;
 
 const ARRIVAL_STATION: StationId = StationId(0);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SaveCut {
     CeresArrival,
     CeresEscape { area: Area, station: StationId },
@@ -39,7 +40,7 @@ impl SaveCut {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum WriteStage {
     PayloadWritten,
     ChecksWritten,

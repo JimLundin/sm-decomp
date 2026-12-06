@@ -1,4 +1,5 @@
 #![cfg(not(doctest))]
+use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RunningTurn {
@@ -26,7 +27,7 @@ pub const fn running_frame(early_mini_map: bool) -> &'static [RunningTurn] {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ModeKind {
     PowerOn,
     Title,

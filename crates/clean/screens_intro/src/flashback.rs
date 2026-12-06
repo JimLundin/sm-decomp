@@ -1,3 +1,4 @@
+use serde::{Deserialize, Serialize};
 use types::intro::{FightHide, FightVisibility, IntroStage, IntroState, PageScript};
 
 use crate::content::IntroContent;
@@ -6,7 +7,7 @@ use crate::passage::{text_gives_way, text_returns};
 use crate::report::{FlashbackRequest, IntroEvent, Report};
 use crate::scene::return_cued;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum FightReply {
     Fighting,
     ReadyToReturn,

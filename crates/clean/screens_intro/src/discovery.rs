@@ -1,3 +1,4 @@
+use serde::{Deserialize, Serialize};
 use types::intro::{IntroStage, IntroState, PageScript, Pan};
 
 use crate::content::IntroContent;
@@ -6,7 +7,7 @@ use crate::passage::{text_gives_way, text_returns};
 use crate::report::{DiscoveryRequest, IntroEvent, Report, ScenePicture};
 use crate::scene::return_cued;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum DiscoveryReply {
     Playing,
     ReadyForPageThree,

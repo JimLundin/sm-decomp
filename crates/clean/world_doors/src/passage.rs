@@ -1,14 +1,15 @@
+use serde::{Deserialize, Serialize};
 use types::{DoorwayId, Fixed, Heading, Pair, Position, Px};
 
 use crate::colours::FadeTime;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Doors {
     Play,
     Passing(Passage),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Passage {
     pub phase: Phase,
     pub door: Door,
@@ -28,13 +29,13 @@ impl Passage {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Door {
     pub doorway: DoorwayId,
     pub items_dark: bool,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Phase {
     Arriving { placed: bool, fetching: Fetching },
     BeforeTheSlide(WorkFrames<LAST_BEFORE_THE_SLIDE>),
@@ -46,7 +47,7 @@ pub enum Phase {
     Squaring,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Fetching {
     Contents,
     Done,
@@ -56,8 +57,17 @@ pub enum Fetching {
 pub const LAST_BEFORE_THE_SLIDE: u8 = 2;
 pub const LAST_LANDING: u8 = 1;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "u8")]
 pub struct WorkFrames<const LAST: u8>(u8);
+
+impl<const LAST: u8> TryFrom<u8> for WorkFrames<LAST> {
+    type Error = &'static str;
+
+    fn try_from(n: u8) -> Result<Self, Self::Error> {
+        Self::new(n).ok_or("work frames must not pass the last frame")
+    }
+}
 
 impl<const LAST: u8> WorkFrames<LAST> {
     pub const FIRST: Self = Self(0);
@@ -78,7 +88,7 @@ impl<const LAST: u8> WorkFrames<LAST> {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Arrival {
     pub way: Heading,
     pub view: Pair<Px>,
