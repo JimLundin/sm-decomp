@@ -1,5 +1,6 @@
 use enum_map::EnumMap;
-use types::{BoostStage, ClipEnd};
+use types::bounded::Bounded;
+use types::{BoostStage, ClipEnd, bounded_quantity};
 
 #[derive(
     Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, serde::Serialize, serde::Deserialize,
@@ -36,86 +37,51 @@ impl Frames {
 
     #[must_use]
     pub const fn slowed(self, slowdown: Slowdown) -> Self {
-        Self(self.0.saturating_add(slowdown.0))
+        Self(self.0.saturating_add(slowdown.get()))
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
-#[serde(try_from = "u8")]
-pub struct ShownFrames(pub(crate) u8);
+const MOST_SHOWN: u16 = 126;
+const LONGEST_HOLD: u16 = 127;
+const MOST_SLOWDOWN: u16 = 3;
 
-impl TryFrom<u8> for ShownFrames {
-    type Error = &'static str;
-    fn try_from(value: u8) -> Result<Self, Self::Error> {
-        Self::new(value).ok_or("frames shown must be from 1 to 126")
-    }
+bounded_quantity! {
+    pub struct ShownFrames(Bounded<u8, 1, MOST_SHOWN>) as u8;
 }
 
 impl ShownFrames {
-    pub const MOST: u8 = 126;
-
-    #[must_use]
-    pub fn new(frames: u8) -> Option<Self> {
-        (1..=Self::MOST).contains(&frames).then_some(Self(frames))
+    pub(crate) const fn constant<const N: u16>() -> Self {
+        Self(Bounded::constant::<N>())
     }
 
     #[must_use]
     pub const fn count(self) -> u8 {
-        self.0
+        self.get()
     }
 
     #[must_use]
     pub const fn before_the_run_down(self) -> Frames {
-        Frames(self.0.saturating_add(1))
+        Frames(self.get().saturating_add(1))
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
-#[serde(try_from = "u8")]
-pub struct Hold(pub(crate) u8);
-
-impl TryFrom<u8> for Hold {
-    type Error = &'static str;
-    fn try_from(value: u8) -> Result<Self, Self::Error> {
-        Self::new(value).ok_or("hold must be from 1 to 127 frames")
-    }
+bounded_quantity! {
+    pub struct Hold(Bounded<u8, 1, LONGEST_HOLD>) as u8;
 }
 
 impl Hold {
-    pub const LONGEST: u8 = 127;
-
-    #[must_use]
-    pub fn new(frames: u8) -> Option<Self> {
-        (1..=Self::LONGEST)
-            .contains(&frames)
-            .then_some(Self(frames))
-    }
-
     #[must_use]
     pub const fn frames(self) -> Frames {
-        Frames(self.0)
+        Frames(self.get())
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
-#[serde(try_from = "u8")]
-pub struct Slowdown(u8);
-
-impl TryFrom<u8> for Slowdown {
-    type Error = &'static str;
-    fn try_from(value: u8) -> Result<Self, Self::Error> {
-        Self::new(value).ok_or("slowdown must be from 0 to 3 frames")
-    }
+bounded_quantity! {
+    pub struct Slowdown(Bounded<u8, 0, MOST_SLOWDOWN>) as u8;
 }
 
 impl Slowdown {
-    pub const MOST: u8 = 3;
-    pub const NONE: Self = Self(0);
-
-    #[must_use]
-    pub fn new(frames: u8) -> Option<Self> {
-        (frames <= Self::MOST).then_some(Self(frames))
-    }
+    pub const NONE: Self = Self(Bounded::LOWEST);
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]

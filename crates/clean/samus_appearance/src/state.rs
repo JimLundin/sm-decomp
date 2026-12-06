@@ -1,7 +1,6 @@
-use core::num::NonZeroU8;
-
 use serde::{Deserialize, Serialize};
-use types::{Action, BoostStage, WholeEnergy};
+use types::bounded::Bounded;
+use types::{Action, BoostStage, WholeEnergy, bounded_quantity};
 
 use crate::cannon::CannonDelay;
 use crate::clip::{Clip, Frames, Hold, Instruction, Slowdown, Step};
@@ -48,23 +47,19 @@ impl Playhead {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
-pub struct Laps(NonZeroU8);
+const MOST_LAPS: u16 = 255;
+
+bounded_quantity! {
+    pub struct Laps(Bounded<u8, 1, MOST_LAPS>) as u8;
+}
 
 impl Laps {
-    pub const ONE: Self = Self(NonZeroU8::MIN);
-    pub const TWO: Self = Self(NonZeroU8::MIN.saturating_add(1));
-    #[must_use]
-    pub const fn new(count: u8) -> Option<Self> {
-        match NonZeroU8::new(count) {
-            Some(count) => Some(Self(count)),
-            None => None,
-        }
-    }
+    pub const ONE: Self = Self(Bounded::LOWEST);
+    pub const TWO: Self = Self(Self::ONE.0.saturating_successor());
 
     #[must_use]
     pub const fn count(self) -> u8 {
-        self.0.get()
+        self.get()
     }
 }
 
@@ -75,9 +70,9 @@ pub enum LapsLeft {
 }
 
 impl LapsLeft {
-    pub(crate) fn after_lap(self) -> Option<Laps> {
+    pub(crate) const fn after_lap(self) -> Option<Laps> {
         match self {
-            Self::WithBooster(laps) => less_one(laps.count()).and_then(Laps::new),
+            Self::WithBooster(laps) => Laps::admitted(laps.0.predecessor()),
             Self::WithoutBooster => None,
         }
     }

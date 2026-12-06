@@ -1,53 +1,34 @@
 use enum_map::Enum;
 use serde::{Deserialize, Serialize};
-use types::{Action, Body, Item, LandedFrom, Set, Turn};
+use types::bounded::Bounded;
+use types::{Action, Body, Item, LandedFrom, Set, Turn, bounded_quantity};
 
 use crate::inputs::{Figure, GrappleActivity, Inputs, Suit};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "u8", into = "u8")]
-pub struct HurtCount(u8);
+const MOST_HURT_COUNT: u16 = 59;
 
-impl TryFrom<u8> for HurtCount {
-    type Error = &'static str;
-    fn try_from(frames: u8) -> Result<Self, Self::Error> {
-        Self::new(frames).ok_or("the hurt count must be from 0 to 59")
-    }
-}
-
-impl From<HurtCount> for u8 {
-    fn from(count: HurtCount) -> Self {
-        count.frames()
-    }
+bounded_quantity! {
+    pub struct HurtCount(Bounded<u8, 0, MOST_HURT_COUNT>) as u8;
 }
 
 impl HurtCount {
-    pub const NONE: Self = Self(0);
-    pub const STRUCK: Self = Self(1);
-    pub const MOST: u8 = 59;
-
-    #[must_use]
-    pub const fn new(frames: u8) -> Option<Self> {
-        if frames <= Self::MOST {
-            Some(Self(frames))
-        } else {
-            None
-        }
-    }
+    pub const NONE: Self = Self(Bounded::LOWEST);
+    pub const STRUCK: Self = Self(Bounded::constant::<1>());
+    pub const MOST: u8 = Self(Bounded::HIGHEST).get();
 
     #[must_use]
     pub const fn frames(self) -> u8 {
-        self.0
+        self.get()
     }
 
     #[must_use]
     pub const fn pulsing(self) -> bool {
-        self.0 > Self::NONE.0
+        self.0.predecessor().is_some()
     }
 
     #[must_use]
     pub fn next(self) -> Self {
-        Self::new(self.0.saturating_add(1)).unwrap_or(Self::NONE)
+        Self::new(self.get().saturating_add(1)).unwrap_or(Self::NONE)
     }
 }
 
