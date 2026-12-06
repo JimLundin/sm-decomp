@@ -430,9 +430,13 @@ of each Ceres row hold their own rows. A scoped or integrated case inside that s
 when the played runs compare every field it compared at every cut it compared, under its name or
 as the same record quantity under another. Each of its planted faults then names a played run
 that it stops, or a remaining case that compares the same behaviour on the alternative route.
-`hud/locked-shaft-publication` is the one exception. The played runs compare its HUD and grid at
-cuts 165 to 239, but the tilemap its queued transfer publishes there is compared only by the
-required witness `locked_shaft_publishes_timer_then_standing`. The
+Two cases are exceptions. The played runs compare the HUD and grid of
+`hud/locked-shaft-publication` at cuts 165 to 239, but the tilemap its queued transfer publishes
+there is compared only by the required witness `locked_shaft_publishes_timer_then_standing`. The
+power-on run compares the battery of `save-files/power-on-through-ceres` at every cut the case
+compared except the boot's memory test, cuts 262 to 271, where the played runs borrow the battery.
+The required witness `boot_memory_test_writes_the_battery_the_record_holds` compares those cuts.
+The
 [transition](../scenarios/replay/transition.toml) names each retired case and the runs that
 replace it.
 
@@ -444,7 +448,6 @@ The indexed cases still inside that span each compare something no played run do
   compares whole.
 - The intro, intro room, flashback, discovery and cinematic missile cases compare the scenes'
   events, palette publications, caret, block marks, sounds and pictures.
-- `save-files/power-on-through-ceres` compares the battery during the boot's memory test.
 - `ridley/ordinary-picture` compares the door's append to the fight's OAM.
 - `movement/getaway-shove-door` compares the getaway's own State.
 - `movement/escape-leap-landing` compares the floor response of a backward leap's landing.

@@ -80,4 +80,5 @@ played = [
     "replay::played::tests::alternate_room_from_seed_plays_through_both_airborne_tail_hits",
     "replay::played::tests::retreat_continues_from_observed_checkpoints",
     "replay::played::return_fade::native_return_darkening",
+    "replay::save_files::tests::boot_memory_test_writes_the_battery_the_record_holds",
 ]

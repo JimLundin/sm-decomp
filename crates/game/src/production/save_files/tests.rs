@@ -54,7 +54,6 @@ fn checkpoint_wire_preserves_the_save_state() {
     let mut state = State::new(power_on(&format, &image));
     state.cartridge.menu = MenuInspection::Inspected;
     state.cartridge.active = Some(Slot::Second);
-    state.menu_cursor = Some(Slot::Third);
     let mut run = format.decode(&EncodedRun::zeroed());
     run.restart.destination = Destination::Unrecognized(OpaqueValue::Word(0x9234));
     run.restart.area = StoredArea::Unrecognized(OpaqueValue::Byte(0xcd));
