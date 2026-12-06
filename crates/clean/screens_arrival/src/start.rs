@@ -1,7 +1,8 @@
 use enum_map::Enum;
+use serde::{Deserialize, Serialize};
 use types::{Pair, Px, RowColours, StationId};
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Start {
     pub place: Pair<Px>,
     pub view: Pair<Px>,
