@@ -17,19 +17,8 @@ class UvConfig:
 
 
 @dataclass(frozen=True, slots=True)
-class StandardsPins:
-    audit: str
-
-
-@dataclass(frozen=True, slots=True)
-class SmToolsConfig:
-    standards: StandardsPins
-
-
-@dataclass(frozen=True, slots=True)
 class ToolConfig:
     uv: UvConfig
-    sm_tools: SmToolsConfig | None = None
 
 
 @dataclass(frozen=True, slots=True)

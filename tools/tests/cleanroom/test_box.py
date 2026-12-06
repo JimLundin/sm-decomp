@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from ordered import FrozenList
+from ordered.types import FrozenList
 
 from sm_tools.shell.process import run
 

@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 lazy from collections.abc import Sequence
 
 import msgspec
-from ordered import FrozenList
+from ordered.types import FrozenList
 
 from sm_tools.lane.core.land import JobTiming, RunListingError, WorkflowRun
 

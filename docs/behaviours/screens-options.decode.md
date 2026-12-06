@@ -193,8 +193,8 @@ work done by each frame end (the cut kind).
 
 ## Reference
 
-`$TEMP/collab/title-752/scratch/opmodel.py` runs the spec on every vector, and 37 of 37 agree.
-`oppercut.py` runs it per cut over `any-power-on` 465 to 567 from the hand-over, and all 103 cuts
+$TEMP/collab/title-752/scratch/opmodel.py runs the spec on every vector, and 37 of 37 agree.
+oppercut.py runs it per cut over `any-power-on` 465 to 567 from the hand-over, and all 103 cuts
 agree:
 - screen 103 of 103;
 - finished frames 103 of 103;
@@ -209,7 +209,7 @@ finished frames 0 of 103, random number 0 of 97, block size 37 of 97, settings 4
 
 For #1020 the local `~/scratch/collab/screens-options-1020-obs/ref/opmodel.py` replaces the lost
 model above. It runs the spec with OptionsBegins, OptionsButtons and the arrival at Ceres on every
-vector, and 48 of 48 agree. `percut.py` there predicts which screen runs per cut over
+vector, and 48 of 48 agree. percut.py there predicts which screen runs per cut over
 `any-power-on` 272 to 567. It agrees at 296 of 296 cuts (the options menu first at 465), against
 121 for a do-nothing model. The harness compares no new field: the begin is checked through the
 screen, the load's steps and the settings, as before.
@@ -220,7 +220,7 @@ as one after a way out. It agrees with 71 of 71 vectors (48 before, 21 two-frame
 the language already in force). A model that sets the language to the text chosen, instead of
 switching it, agrees with 68: it fails `C-two-language-then-start`, `C-language-english-on` and
 `C-language-japanese-on`. Of the first 69, played on one finished frame only it agrees with 49, and
-fed the first frame's presses for both with 65. `percut.py` there runs it per cut over
+fed the first frame's presses for both with 65. percut.py there runs it per cut over
 `any-power-on` 465 to 567 from the hand-over at 464, fed the record's finished count and the presses
 latched at the last finished cut, and compares the record's screen (`$51`), block size, settings,
 cursor and sounds. All fields agree at 103 of 103 cuts, against 7 for a do-nothing model (the
@@ -231,4 +231,4 @@ hand-over State frozen):
 - cursor 96 of 96 (do-nothing 0);
 - sounds asked for 103 of 103 (do-nothing 99).
 
-`scanall.py` there is the scan of every cached row for a two-frame or two-NMI cut in the menu.
+scanall.py there is the scan of every cached row for a two-frame or two-NMI cut in the menu.

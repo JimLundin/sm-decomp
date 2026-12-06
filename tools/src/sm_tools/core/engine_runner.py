@@ -5,7 +5,7 @@ from typing import Literal
 lazy from collections.abc import Sequence
 lazy from pathlib import PurePath
 
-from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 
 @dataclass(frozen=True, slots=True)

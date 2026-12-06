@@ -1,7 +1,7 @@
 import re
 from dataclasses import dataclass
 
-from ordered import FrozenList, FrozenOrderedSet
+from ordered.types import FrozenList, FrozenOrderedSet
 
 DESCRIPTION = (
     "Run the required ignored witnesses or one exact verification library test."

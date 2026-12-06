@@ -8,9 +8,9 @@ from dataclasses import dataclass
 from pathlib import Path
 lazy from collections.abc import Callable, Sequence
 
-from checks import process
-from checks.git import git
-from ordered import FrozenList
+from checks.runtime import process
+from checks.runtime.git import git
+from ordered.types import FrozenList
 
 from sm_tools.ci.core.volume import change
 from sm_tools.lane.core.land import (
@@ -56,14 +56,8 @@ class GitHub:
 
 def gh(*arguments: str, timeout: int = GH_SECONDS) -> str:
     try:
-        done = subprocess.run(
-            ("gh", *arguments),
-            capture_output=True,
-            text=True,
-            timeout=timeout,
-            check=False,
-        )
-    except subprocess.TimeoutExpired as error:
+        done = process.run("gh", *arguments, timeout=timeout)
+    except process.TimedOutError as error:
         message = f"gh {' '.join(arguments[:2])} timed out"
         raise LandingError(message) from error
     if done.returncode != 0:
@@ -527,10 +521,10 @@ def land(
 
 
 def checks_in(worktree: Path, landing_base: str) -> FrozenList[FrozenList[str]]:
-    match standards(worktree), standards(worktree, audit=True):
-        case Path() as full, Path() as audit:
-            return proving(str(full), str(audit), landing_base)
-        case _:
+    match standards(worktree):
+        case Path() as full:
+            return proving(str(full), landing_base)
+        case None:
             message = "no standards checkout to run the checks with"
             raise LandingError(message)
 

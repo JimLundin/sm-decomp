@@ -4,7 +4,7 @@ lazy from collections.abc import Mapping
 lazy from pathlib import Path
 
 import pytest
-from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.ci.shell.mtimes import built_from, record, restore, touch_all
 from sm_tools.shell.process import run

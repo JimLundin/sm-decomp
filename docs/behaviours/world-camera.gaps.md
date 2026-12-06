@@ -122,7 +122,7 @@ writers, imported callbacks and restored decompression destinations are bounded.
 
 The partial vertical tail retains the receipt but still finishes Remembering and may move or
 clamp view. Full Camera resume at that tail is unsupported. Door passage also writes remembered
-X/Y pixels at `82:E3D2/E3E2`, preserving fractions. Runtime does not execute that passage yet;
+X/Y pixels at 82:E3D2/E3E2, preserving fractions. Runtime does not execute that passage yet;
 its future room-loading/passage integration must publish both placements immediately into the
 pinned Camera. Receipt-only retention does not retain its entire remembered centre unchanged.
 

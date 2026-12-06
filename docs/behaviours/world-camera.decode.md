@@ -7,10 +7,10 @@ https://patrickjohnston.org/bank/).
 
 ## How the spec was made
 
-Behaviour first: the 32 rows cached in `$TEMP/collab/more-caches/cache` were dumped per frame by
-`$TEMP/collab/camera-spec/dump` (a cdylib over `oracle_record`, run by `dumprun.py`; output in
-`$TEMP/collab/camera-spec/out`) and read over time. The bank logs were then read only to name the
-cases and pin the arithmetic. An observer's reference model, `model.py` in the same directory, runs
+Behaviour first: the 32 rows cached in $TEMP/collab/more-caches/cache were dumped per frame by
+$TEMP/collab/camera-spec/dump (a cdylib over `oracle_record`, run by dumprun.py; output in
+$TEMP/collab/camera-spec/out) and read over time. The bank logs were then read only to name the
+cases and pin the arithmetic. An observer's reference model, model.py in the same directory, runs
 each frame from record N to record N+1 by the original's rules. Over the 14,890 frames that ran
 one frame of gameplay in one room (game state 8 at both, `05B6` advanced by one, the same room
 `079B`, no slow grapple scrolling `0CF8` and no scrolling-finished hook `07E9`), it matches the
@@ -22,8 +22,8 @@ camera measures from (`0B10`-`0B16`) after record N and before the scroll: 113 a
 previous position within 15 px across and 14 px down), and the rest the grapple (`$9B:BB25`..,
 the ±12 px clamp) and the Landing Site's gunship (`$A2:A925`). With the y the camera saw taken as her y at the scroll, the
 113 pose changes match too. Over the 44-row cache (the 12 rows added since: the bosses, the
-items, the event and four chain rows; `camdump3` on `$TEMP/collab/scenes/cache`, then
-`$TEMP/collab/camera-r4/model.py` and `pfpose.py`), it matches 20,289 of 20,558 frames, the null
+items, the event and four chain rows; `camdump3` on $TEMP/collab/scenes/cache, then
+$TEMP/collab/camera-r4/model.py and pfpose.py), it matches 20,289 of 20,558 frames, the null
 model 8,361. The 12 new rows add 5,668 frames, 5,585 matched: 81 of the 83 misses are pose changes
 that match with the seen y taken as her y at the scroll, and 2 are in boss-kraid-defeated
 (records 806 and 850, movement types 0Ah and 3, the camera's x subpixel only, its pixels matching):
@@ -31,15 +31,15 @@ Kraid's body collision moved where the camera saw her on both, and the harness m
 it fires on, by the push back's extra displacement it leaves (below); frame 672, where Kraid's arm's
 touch calls the same push back, stays compared and matches.
 
-`gen.py` picks the recorded vectors (at most two per outcome, from different rows, from frames
+gen.py picks the recorded vectors (at most two per outcome, from different rows, from frames
 the model matches, with `0B10`-`0B16` at N+1 equal to her position `0AF6`-`0AFC`, outside movement
 types 16h, 1Ah and 1Bh: grapple, grabbed by Draygon, shinespark; the one it picked from
-samus-square-slope-reserve was dropped, its row name being a lexicon match), `cons.py` writes the
-constructed ones (the results come from the same model) and `vecrun.py` runs every vector of
-`scenarios/vectors/world-camera.toml` through it: 80 of 80 agree (`$TEMP/collab/camera-r4/vecrun.py`
+samus-square-slope-reserve was dropped, its row name being a lexicon match), cons.py writes the
+constructed ones (the results come from the same model) and vecrun.py runs every vector of
+`scenarios/vectors/world-camera.toml` through it: 80 of 80 agree ($TEMP/collab/camera-r4/vecrun.py
 reads `placed`, adversary 53's O3; camera round 3, adversary 49's O1:
 `below` is one run continuing the room's screens, as the table is, and
-`$TEMP/collab/camera-r3/vecrun.py` appends it to the room's screens unpadded, a screen past its
+$TEMP/collab/camera-r3/vecrun.py appends it to the room's screens unpadded, a screen past its
 end read as `Closed`; round 2's version padded each below row to `w`, which let a short row stand
 before another, a table the game can't hold; round 3 adds adversary 42's D1, D2, D6 and D7 and
 C-push-carries-move, and round 4 adversary 43's D8, C-settle-up-from-below-short, each worked by
@@ -58,7 +58,7 @@ result; and adversary 53's O1, C-edge-down-from-below: from 0150, seen 0200 and 
 speed is 3, `$80:A8DA` keeps 0153 (the aim 0192 is below it), the upper scroll's index 1 is Open,
 so `0933` = 1F and `0937` = 011F; 011F < 0153 takes `$80:A8FA`'s branch to `$80:A91E`, which
 proposes 0153 − 3 − 2 = 014E, and `$80:A928`'s signed compare keeps it over 011F; folding the
-stop into 011F would give 011F). `rise0.py` writes R35, the one
+stop into 011F would give 011F). rise0.py writes R35, the one
 recorded rise at 0 (`0B36` = 1 with `0B2C`/`0B2E` = 0 at the scroll): all 7 such frames are
 shinespark frames (movement type 1Bh), and in samus-shinespark-left 214 the clamp didn't fire
 (the model matches with the previous position as record N left it) and the down scroller decides.
@@ -66,11 +66,11 @@ shinespark frames (movement type 1Bh), and in samus-shinespark-left 214 the clam
 **Invented content** (round 5, MODEL §1 decision 13). The 35 recorded vectors carried the
 game's rooms: their screens, the run below them, their sizes and heights. They left the vector
 file and are harness cases (§The harness cases), each with a constructed twin; the constructed
-vectors' heights were the game's too. `$TEMP/collab/camera-spec-r5/` holds the conversion:
-- `rooms.py` walks the ROM's rooms by their doors from the Landing Site and Ceres (261 rooms, 322
+vectors' heights were the game's too. $TEMP/collab/camera-spec-r5/ holds the conversion:
+- rooms.py walks the ROM's rooms by their doors from the Landing Site and Ceres (261 rooms, 322
   states) and gives each state's screens as the camera reads them, the run after them, its size
   and its heights (the up and down scrollers: 70h/A0h, 90h/A0h, A0h/A0h and 0/0 in the game).
-- `real_rooms.py` is the checker. It hits a vector whose screens, under any relabelling of the
+- real_rooms.py is the checker. It hits a vector whose screens, under any relabelling of the
   three kinds (a constant offset of the kinds), match a real room state of the same size on 90% of
   cells; whose screens match a real room's at any shift, partly outside it allowed, on every
   overlapping cell (6 or more, of two kinds, and 90% of the smaller grid); whose run below the room
@@ -85,7 +85,7 @@ vectors' heights were the game's too. `$TEMP/collab/camera-spec-r5/` holds the c
   of 45 cells changed, and heights moved by a constant (adversary 85, F6). Its known limits: a
   real run below the room with its first screen changed, and heights keeping one real value (as
   112/150); the twins use neither. On the new file: 0.
-- `twins.py` builds each twin: the record's frame moved by whole screens on both axes, so every
+- twins.py builds each twin: the record's frame moved by whole screens on both axes, so every
   screen it reads, every edge and every row and column it reads by are where they were relative to
   the camera; its room cut to the screens round the camera, or padded by an invented column or row
   where the cut leaves the record's size; the screens the frame reads keep the kind it read (the
@@ -95,25 +95,25 @@ vectors' heights were the game's too. `$TEMP/collab/camera-spec-r5/` holds the c
   change, or the rising one's while she rises), so the aim and the speeds are unchanged. A twin is
   kept only when the reference model's result is the record's, moved, and its branch tags are the
   record's. Three twins were then made to keep a sensitivity their records had (adversary 85, F3):
-  the twins of R11 and R25 move by an even number of screens (`regen.py`, `EVEN`), so a mutant that
+  the twins of R11 and R25 move by an even number of screens (regen.py, `EVEN`), so a mutant that
   masks a position to a pair of screens (`& 0xFE00` for `& 0xFF00`, in the move down's floor and
   the right push's edge) fails them as it fails R11 and R25; C-at-aim-across's second screen is
   `O`, not a random `C`, so Ahead's right lead of 95 for 96 fails it as it fails R23.
-  `mutants.py` runs the three mutants: each fails a twin as it fails its record.
-- `build_file.py` writes the file: the constructed vectors on the invented heights the same way
+  mutants.py runs the three mutants: each fails a twin as it fails its record.
+- build_file.py writes the file: the constructed vectors on the invented heights the same way
   (their camera and results unchanged, her y and the seen y moved; C-wrap gains a third row,
-  `SC`, which it doesn't read), then the twins, named and described in `names.toml`.
-- `vecrun.py` (round 4's) agrees with 80 of 80; the camera model at main agrees with 80 of 80
+  `SC`, which it doesn't read), then the twins, named and described in names.toml.
+- vecrun.py (round 4's) agrees with 80 of 80; the camera model at main agrees with 80 of 80
   (`cargo test -p world_camera`).
 
-**The dump's screen table** (camera round 3). `camera-spec/dump` wrote each of the table's 50
-bytes in decimal with no separator, and `model.py` read it a digit a screen. Inside the room the
+**The dump's screen table** (camera round 3). camera-spec/dump wrote each of the table's 50
+bytes in decimal with no separator, and model.py read it a digit a screen. Inside the room the
 table holds only 0, 1 and 2, so the rooms' screens were right, but a byte past the room of 10 or
 more (the bytes the loading copies from after the room's own, `$82:EB28`) became several screens.
-`$TEMP/collab/camera-r3/sdump` writes them in hex, its output is `camera-r3/out3`, and
-`camera-r3/model.py` reads it: the per-frame counts are unchanged (14,704 of 14,890, null 6,271),
+$TEMP/collab/camera-r3/sdump writes them in hex, its output is camera-r3/out3, and
+camera-r3/model.py reads it: the per-frame counts are unchanged (14,704 of 14,890, null 6,271),
 since the screens each frame reads past the room happen to read the same. Two recorded vectors'
-`below` were wrong past those screens and are now the true run, cut by `camera-r3/belowrun.py` to
+`below` were wrong past those screens and are now the true run, cut by camera-r3/belowrun.py to
 the shortest that gives the recorded result (now the harness cases): R3 (area-brinstar 414, table
 bytes past the room `12 01 80 12 00 80 ..`, the frame reads column 5, `80`, Open) "OSOOCO", was
 "SOSSOOSO"; R16 (r01 655, `13 01 80 01 00`, column 3, `01`, Short) "OSOS", was "SOSSOOSC", whose
@@ -194,7 +194,7 @@ unchanged wherever the table is observed; the bridge hands the camera `ScreenKin
 
 **The shared screen kind.** The blocks domain's `types::ScreenKind` (`Closed`, `Open`,
 `Short`) is the camera's: the scroll cells write it and the camera reads it. The camera model
-holds no kind of its own: it reads `types::ScreenKind` (`clean/world_camera/src/axis.rs`).
+holds no kind of its own: it reads `types::ScreenKind` (clean/world_camera/src/axis.rs).
 
 **Switches** (spec, each entry's switch). `Parameter` where `Rules` holds the values:
 `FollowingHer` (`extra`), `LeadingHer` (the four settings' leads), `ClosedScreens` (`push`),
@@ -252,8 +252,8 @@ vectors test's TOML `Value`, a false positive; the root accepts both.
 - **Held frames** (`HeldFrames`). A held frame is one samus-movement's step doesn't run (root,
   2026-11-28): state handler `0A42` = `$90:E8CD`. The elevator's ride (`0A42` = `$90:E713` with
   `0A44` = `$90:E8EC`) runs her movement handler and is samus-movement's `RidingTheElevator`,
-  so it is not held. `$TEMP/collab/world-camera-1022-notes/tools/held.py` and its
-  `$TEMP/collab/world-camera-1022-notes/tools/heldrows.py` count, over every cached row:
+  so it is not held. $TEMP/collab/world-camera-1022-notes/tools/held.py and its
+  $TEMP/collab/world-camera-1022-notes/tools/heldrows.py count, over every cached row:
   - held: 814 frames over 5 rows (`any-ceres-arrival` 1, `any-zebes-arrival` 1,
     `chain-0012-91F8` 610, `chain-any-0001-DF45` 101, `samus-input-poses` 101); her position
     changes on 462 (the pad lowers her) and the camera on 305;
@@ -261,7 +261,7 @@ vectors test's TOML `Value`, a false positive; the root accepts both.
     changes on 904 and the camera on 684.
 
   On every one of both `0B36` = 0, `0A52` = 0, `0B4A` = 0 and the movement type is 0
-  (standing). `$TEMP/collab/world-camera-1022-notes/tools/heldstand.py` checks the rule on
+  (standing). $TEMP/collab/world-camera-1022-notes/tools/heldstand.py checks the rule on
   the held frames: on 811 with a frame of play before them, the rise, the push, the skid,
   the movement type and the pose stand as that frame left them, 0 changed. The scroll reads
   those words as they stand, so the spec states
@@ -284,7 +284,7 @@ vectors test's TOML `Value`, a false positive; the root accepts both.
   to `0941` on frame N aims frame N's follow (C-lead-set-aims). A room is built in a door's
   passage (`$82:E36E`), whose frame runs no enemy, so the two never share a frame.
 - **Per frame over the records, amended.** `rows/rows.py 1022` (in
-  `$TEMP/collab/world-camera-1022-notes`, the camera-edge runner with `GoingBackwards` and
+  $TEMP/collab/world-camera-1022-notes, the camera-edge runner with `GoingBackwards` and
   `HeldFrames` added, held at `$90:E8CD` only) agrees on the camera at 22,493 of 22,502
   eligible frames, 809 of them held, as the landed rule does (the same 9 frames miss under
   both); the do-nothing model agrees at 8,523.
@@ -314,8 +314,8 @@ vectors test's TOML `Value`, a false positive; the root accepts both.
   can be `8000` from the aim it stopped on (C-push-left-far). The spec now states them as the
   original makes them, rather than listing the difference in docs/LEGACY.md: the camera is
   placed by other domains (doors, the room rules), so a camera outside the room is a State the
-  model can be handed, and stating the original costs nothing. `search.py` and `search2.py` in
-  `$TEMP/collab/camera-r2` swap one compare at a time for `before` in `model.py`; each new
+  model can be handed, and stating the original costs nothing. search.py and search2.py in
+  $TEMP/collab/camera-r2 swap one compare at a time for `before` in model.py; each new
   vector differs under exactly its own swap. The two "within `rows`" tests, both down, and the
   settles' clamp can't differ by their compare: they see only values from 0 to the room's far edge
   (the push's test only after the bottom test, the clamp only after the `max` with 0).
@@ -327,7 +327,7 @@ vectors test's TOML `Value`, a false positive; the root accepts both.
   readings agree (a camera on its screen's edge backs off before the edge and is held there),
   which is why it looked unreachable; from a camera right of the room, clamped to the right edge
   at `$80:A54D` while `0939` keeps the unclamped position, they don't: C-settle-back-right-of-room
-  (0150 eases to 014D, not 0100). `search.py` only swaps compares, so it could not find a test
+  (0150 eases to 014D, not 0100). search.py only swaps compares, so it could not find a test
   that shouldn't be there. The spec states the original: the test down only.
 - **The row of a position above the room** (round 3; adversary 42, A2). Every screen read takes
   the row as the high byte of the 16-bit pixel position (`0916`, or `$14` from `0915` after the
@@ -348,7 +348,7 @@ vectors test's TOML `Value`, a false positive; the root accepts both.
   so a move that crosses into the room's last row reads the row below it, from the leftovers. In 2
   rows (the harness cases R3 and R16) the leftovers decide: read as red, 5 frames would differ from
   the record. The model reading them as the table holds matches all.
-- **Past the run** (adversary 51, F2; spec open question 1). `$TEMP/collab/adv51/past50.py` logs
+- **Past the run** (adversary 51, F2; spec open question 1). $TEMP/collab/adv51/past50.py logs
   every table read at index 32h or more over `out3`: 409, all indices 50 and 51 (`$7E:CD52`,
   `$7E:CD53`), in samus-shinespark-left, -right, -up and -up-left, all in Landing Site (w 9, h 5,
   the run 45..49). They are the down settle's read of the screen under a camera on the room's
@@ -373,7 +373,7 @@ vectors test's TOML `Value`, a false positive; the root accepts both.
   Round 2's "only from a camera left of or above the room, which a frame never starts with" missed
   that case. The borrow never shows: it needs `0939` under the speed, and every such push back is
   then before the edge it is compared with, which wins. A fuzz over 300,000 random frames of
-  `model.py` with and without each (`$TEMP/collab/camera-r3/fuzz_borrow.py`) found the borrow
+  model.py with and without each ($TEMP/collab/camera-r3/fuzz_borrow.py) found the borrow
   change nothing and the carry change 503 frames; the spec states the carry as an arm and the
   borrow as a "So" line.
 - **The view's subpixel at a room edge, and her backward leap.** The edges keep the subpixel:
@@ -389,7 +389,7 @@ vectors test's TOML `Value`, a false positive; the root accepts both.
   backwards, the view aims at 40h, moves right 6.C000, and the right edge (the room is one screen
   wide) stops it on 0 with its subpixel C000 kept. During the push (611..613) the game reads
   `0A52` against the leap's `0A1E` and leads by 60h, the way she faces: the push and the leap
-  cancel. §1.3 states it. The reference model (`$TEMP/collab/camera-edge/ref.py`, `rows.py`), fed
+  cancel. §1.3 states it. The reference model ($TEMP/collab/camera-edge/ref.py, rows.py), fed
   the record's facing turned back in the leap poses, matches the camera on all 4,765 compared
   Ceres frames with the leap rule and on 4,719 with going backwards as the push alone (29 misses
   in room 6 from 621, 14 in `chain-any-0010-DF8D`, 3 in `samus-ceres-push`); the null model
@@ -511,7 +511,7 @@ be verified on its own from the records, with her motion's outputs decoded as in
   samus-shinespark-up-left), so they cover what they must.
 - **Null model:** the camera doesn't move (6,271 of 14,890 frames).
 - **The push's 2 px: vectors only** (adversary 49, O3). No recorded frame backs off short of an
-  edge: over the 32 rows, `camera-r3/o3model.py` (`model.py` with a tag for the push down that
+  edge: over the 32 rows, camera-r3/o3model.py (model.py with a tag for the push down that
   wins over the edge) finds no right, left, up or down push and no settle that stops short of its
   edge (the `*-red-back`, `*-red-step` and `*-red-both` tags, 0 each); every push the records
   reach ends on the edge. The push's figure (`ClosedScreens`, `PushCarries`, the settles' ease) is
@@ -523,8 +523,8 @@ be verified on its own from the records, with her motion's outputs decoded as in
   C-below-short-row, and the bank log (`$80:A8A6`..`$80:A8D4`).
 - **Free run:** from a seed frame, carry the camera's own State forward and take only the inputs
   from the records; report the first differing frame per axis. Re-seed at a room change.
-- **Per-behaviour attribution:** `model.py`'s tags name the branch each frame takes; the entries
-  each tag exercises are in `gen.py`'s `entries_of`.
+- **Per-behaviour attribution:** model.py's tags name the branch each frame takes; the entries
+  each tag exercises are in gen.py's `entries_of`.
 
 ## The harness cases
 
@@ -603,7 +603,7 @@ subpixel at a room edge), named for the integrator to wire.
 The importer's screens equal the record's on every case but those listed: R4 and R5 (Glass Tunnel
 `$CEFB`, its table all green; red, blue and red in RAM) and R11 and R12 (`$AA41`, screens 0 and 2
 red in the table, green in RAM). The cases cover every outcome the recorded frames reach, at most
-two each from different rows (§How the spec was made, `gen.py`); the other recorded frames stay
+two each from different rows (§How the spec was made, gen.py); the other recorded frames stay
 checked by the harness's frame counts and floors as before.
 
 ## Retained vertical distance: producer and lifetime
@@ -637,11 +637,11 @@ After `Remembering`, `position()` and `seen()` cannot recover it. The runtime W1
 remains unwired.
 
 **Observed M0 proof.** Private files live in
-`$TEMP/collab/night-20261114/camera-observer/`: `camera_probe.rs`, `camera-server.lua`,
-`camera-boundaries.txt`, `proof.py`, `reference.py`, `camera_model.py`. The private oracle
+$TEMP/collab/night-20261114/camera-observer/: camera_probe.rs, `camera-server.lua`,
+`camera-boundaries.txt`, proof.py, reference.py, camera_model.py. The private oracle
 uses the current pinned native seed/pads in
-`$TEMP/collab/night-20261113/seed-boundary/recut2/relock-v2-lsnes` and the cached row in
-`$TEMP/collab/night-20261113/recovered-cache-20261114/rows`. Read-only callbacks surround
+$TEMP/collab/night-20261113/seed-boundary/recut2/relock-v2-lsnes and the cached row in
+$TEMP/collab/night-20261113/recovered-cache-20261114/rows. Read-only callbacks surround
 ordinary measurement and remembered-centre replacement and observe W1's input. The replay
 matches all 345/345 full WRAM cuts. A callback during shutdown after final cut 344 is excluded.
 No output from the expected cut chooses a route or supplies the pre-follow centre.
@@ -703,7 +703,7 @@ with the far return at stack pointer plus three resolving to `82:897E`. NMI kind
 insufficient. An overrun phase marker is interpreted only after fixed saved-byte layouts and
 every expected caller return reach the documented main-loop tail. Instruction operands and
 unknown chains are defects. The shared gameplay caller certificate requires preceding state `0998=8`, debug index
-`185C` low byte zero, and zero controls `0091/05C5`. NMI has already latched those controls;
+`185C` low byte zero, and zero controls 0091/05C5. NMI has already latched those controls;
 music, random, OAM, enemy-predebug work and source-certified HDMA content do not replace them.
 Imported active HDMA list roots are followed through the finite source VM, including possible
 wake branches, checked argument widths, pre-instruction replacements and external-call
@@ -728,7 +728,7 @@ The room-main word `07DF` remains unchanged between the endpoints and must name 
 route does not perform. Zero and `E524` do nothing; `C116` runs sky VRAM/background work;
 `E525` creates debris; `E571` updates Ridley graphics/palette and installs a later movement
 handler; `E51F` rotates view and can initialise a standing pose without moving physical centre.
-The final graphics far pointer at `178C/178E` must name `A0:804C`, `A6:A2F2`, `A8:804C` or
+The final graphics far pointer at 178C/178E must name `A0:804C`, `A6:A2F2`, `A8:804C` or
 `A8:E86E`: empty hooks, baby/door OAM drawing or palette cycling. Enemy AI selects it before
 following; these hooks and the later tail do not replace it. Hook `07E9` must remain zero.
 Supported static drawing, HUD, background, health/time, shake and timer tails write neither
@@ -748,7 +748,7 @@ has PC `80:8346` and returns S+3=`82:E544`, S+6=`82:E292`, S+10=`82:896E`; its c
 already pulled PHP. Source-adjusted decompressor and VRAM-helper returns account for their
 inline arguments. These grammars establish execution, but do not establish memory-write scope. The supplemental
 receipt proof rejects passage intervals: imported initialization callbacks and restored
-decompression destinations remain unsupported. `E675` also performs following. The real passage writes remembered X/Y pixels at `82:E3D2/E3E2`,
+decompression destinations remain unsupported. `E675` also performs following. The real passage writes remembered X/Y pixels at 82:E3D2/E3E2,
 preserving fractions. Runtime passage integration must publish those placements immediately;
 receipt retention alone does not retain the full Camera unchanged.
 The receipt proof admits ordinary Requested mainwait starts with low byte `0360=0`.

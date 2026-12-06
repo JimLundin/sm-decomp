@@ -127,7 +127,7 @@ Borrowed (named in the runner's `BORROWED`), both under MODEL decisions 35 and 3
 
 ## Reference
 
-`$TEMP/collab/boot-752/scratch/model.py` runs the spec on every vector, and 31 of 31 agree.
+$TEMP/collab/boot-752/scratch/model.py runs the spec on every vector, and 31 of 31 agree.
 Per cut over `any-power-on` 1 to 270, with the borrowed inputs from the record and the
 comparisons above, all 270 cuts agree:
 - blank 17 of 17;

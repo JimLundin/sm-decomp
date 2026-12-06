@@ -23,8 +23,7 @@ from pathlib import Path, PurePosixPath
 from typing import Annotated, Literal
 
 import msgspec
-from checks.core.cargo import Resolved, closure
-from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.ci.shell.replay_data import check_cache, supplied
 from sm_tools.core.engine_runner import BuildError, CargoTarget
@@ -67,6 +66,7 @@ from sm_tools.faults.core.selectable_faults import (
     source_bytes,
 )
 from sm_tools.repository import rust
+from sm_tools.repository.cargo_graph import closure
 from sm_tools.repository.shell.inventory import graph
 from sm_tools.shell import process, repository_data
 from sm_tools.shell.engine_runner import (
@@ -74,6 +74,7 @@ from sm_tools.shell.engine_runner import (
     reported_executable,
     workspace_packages,
 )
+lazy from sm_tools.repository.cargo_graph import Resolved
 
 (ROOT,) = Path(__file__).resolve().parents[5:6]
 REPLAY_PACKAGES = FrozenOrderedSet(("verify",))

@@ -31,10 +31,10 @@ Your brief names the group and its issues in order, bottom first.
    fresh lane. Re-read a wording-only fix to a brief or spec yourself; ask for a re-gate only
    when a fix changes a decision, an interface or a vector.
 3. **Ask the root** for each export, launch, import and refusal follow-up: those cross the
-   barrier and stay the root's. Send the import's `refusal-brief.md` back unedited.
+   barrier and stay the root's. Send the import's refusal-brief.md back unedited.
 4. **Rule inside the group's scope**: which step a finding belongs to, the order of steps, a
    wording fix on a step's branch. Record each ruling in your group's section of the
-   coordination log (`$TEMP/collab/reviews/coord-log.md`): its subject, the question, the answer
+   coordination log ($TEMP/collab/reviews/coord-log.md): its subject, the question, the answer
    and the branch it applied to. A ruling that changes a spec still goes to the observer. A
    question that crosses groups goes to the root, and so does each finding that names a shape
    another domain also holds: the root runs it as a mechanism item

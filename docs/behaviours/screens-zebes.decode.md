@@ -40,7 +40,7 @@ preceding owner's typed content. There are no sound requests issued by the fligh
 | --- | --- |
 | Stage | `1F51` trajectory `C699` pending, `C79C` and `C7CA` both revealing, `A38F` caption, `C9F9` rightward, `CA36` banking, `CA85` leftward, `CAD0` still, `CADE` sliding, `CADF` leaving. Complete is determined by game state `0998` becoming 6, with `1F51` still `CADF`. |
 | Finished frames and mosaic | `05B6` finished-frame count, `1A51 mod 4` mosaic clock, 1-based square width from the high nibble of `0057`. The low nibble selects BG1 for the effect from the setup on. `0051` bit 7 controls forced blank and its low nibble specifies brightness. Fade wait is `0725` in the reveal. |
-| View and plane | `0055` and `0069` distinguish the regular tiled page with sprites, affine plane with sprites, and sprites only. `198D`, `198F` angle and zoom, `1993.1991`, `1997.1995` signed whole and unsigned fractional scroll. `0078..007E` and `00B1/00B3` are the E4 matrix and scroll mirrors. Origin is in `0080` and `0082`. |
+| View and plane | `0055` and `0069` distinguish the regular tiled page with sprites, affine plane with sprites, and sprites only. `198D`, `198F` angle and zoom, `1993.1991`, `1997.1995` signed whole and unsigned fractional scroll. `0078..007E` and 00B1/00B3 are the E4 matrix and scroll mirrors. Origin is in `0080` and `0082`. |
 | Sprite pictures and anchors | Slot index doubled and added to `1A5D` gives its current picture, zero when hidden or removed. Same offset applies to `1A7D.1ADD` and `1A9D.1AFD` for the position and `1B7D` for velocity. Slots 15–10 hold planet, upper left, upper right, lower left, lower right, English caption. Japanese would use 9. The active caption's combined age is the sum of the durations through the current hold, minus its remaining timer at `1B5D` plus its slot offset. Use `1B1D` plus offset to decode its current hold even while hidden. |
 | Setup palette | `1E7D..1E8B` identifies the active palette effects. The only active effect on cut 1,014 is the gunship accent, `E1A8`. Compare inherited CGRAM independently. |
 | End hold and hand-off | `1A49` for the hold. `0998` is the game state. `09C2` and `09C4` give current and maximum energy. `7E:D914` is the retained landing context. Area `079F`, load station `078B`, and room header `079B` still designate the Ceres context at 2,123. |
@@ -99,7 +99,7 @@ vectors select the named pictures relevant to the arm and omit the unrelated act
 | 2,050 / 2,093 / 2,122 | R-slide-first / R-slide-removes / R-last-star |
 | 2,123 | R-handoff |
 
-The scratch model in `$TEMP/collab/screens-zebes-evidence` agrees with 34 vectors, 19
+The scratch model in $TEMP/collab/screens-zebes-evidence agrees with 34 vectors, 19
 recorded and 15 constructed. Both marker vectors fail if the model uses the shipped field
 in place of the imported one. The setup witness matches the palette replacement at cut 1,014
 and detects the three VRAM upload regions. Running the adjusted hold case with the reference rule fails

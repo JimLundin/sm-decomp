@@ -47,7 +47,7 @@ receipt and the played runs don't see either.
 Three producers still refuse a draw by their own count of the table before handing it over:
 `production::weapons::draw_flying` (`Unsupported::BeamDrawing` when the shots would reach slot
 128), `production::blackout::body::prepare` (`Fault::StandingPicture` past 128) and
-`exact/countdown.rs`'s `sprites` (`None` past 128 pieces). Each is its domain's scope limit; its
+exact/countdown.rs's `sprites` (`None` past 128 pieces). Each is its domain's scope limit; its
 round replaces it with the model's answer.
 
 ### G4. Two entries no indexed case witnesses
@@ -57,7 +57,7 @@ round replaces it with the model's answer.
   in 28 rows). No indexed case compares such a cut, and with the begin removed every case and
   played run still holds. A case through an overrun cut where the begin decides the slots would
   witness it.
-- `CappedDrawStopsWhenFull`'s stop: `ridley/ordinary-picture` draws Ridley's door well below a
+- `CappedDrawStopsWhenFull`'s stop: ridley/ordinary-picture draws Ridley's door well below a
   full table, so it compares only the arm below it and doesn't claim the rule. The stop is
   witnessed by the played run `any-fly-to-ceres` 0-802 (fault `sprite-budget-flight-wraps`, first
   difference at cut 116, `flight.physical-oam`).

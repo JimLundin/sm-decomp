@@ -14,7 +14,7 @@ The rebuild's crates, as planned in
 | `verify` | Independent record and input admission, observation projections and the indexed production replay runner, its baseline and the `replay` command. It imports ROM content and uses the shared codec and model types to compare State. | `audio_transport`, `boss_ceres_ridley`, `canonical`, `data`, `enemy_interactions`, `game`, `shared_random`, `game_time`, `import`, `interface_hud`, `oracle_record`, `run_progress`, `samus_appearance`, `samus_health`, `samus_intro_turns`, `samus_movement`, `save_files`, `screens_arrival`, `screens_blackout`, `screens_boot`, `screens_departure`, `screens_discovery`, `screens_explosion`, `screens_file_select`, `screens_flashback`, `screens_flight`, `screens_intro`, `screens_options`, `screens_playback`, `screens_title`, `screens_zebes`, `types`, `weapons_projectiles`, `world_blocks`, `world_camera`, `world_doors`, `world_quake` |
 | `tools` | Project reports, clean-room tools and repository checks. | `verify` |
 | `canonical` | the one binary codec of every State and `data` type, over serde: `to_bytes`, `from_bytes` and `DecodeError` (MODEL §1 decision 29). Its own crate so `data` uses it without depending on `game`. | none |
-| `vector_file` | a clean model's vector file, which its vector test reads when it runs: the file `SM_VECTOR_FILE` names, or else `scenarios/vectors/<domain>.toml` (MODEL §4), and `vector_file::spec`, the one reader of a behaviour spec's entries, which each clean model's `tests/spec.rs` holds to the names its vectors cite (MODEL §3). Only the clean models' tests depend on it. | none |
+| `vector_file` | a clean model's vector file, which its vector test reads when it runs: the file `SM_VECTOR_FILE` names, or else `scenarios/vectors/<domain>.toml` (MODEL §4), and `vector_file::spec`, the one reader of a behaviour spec's entries, which each clean model's tests/spec.rs holds to the names its vectors cite (MODEL §3). Only the clean models' tests depend on it. | none |
 | `types` | the clean room's shared domain types (`crates/clean/types`, MODEL §5): `P.S` quantities, poses, cells, the `World` trait. No address or original name. | none |
 | `samus_movement` | Samus moving through the world (`crates/clean/samus_movement`), built from its spec in the clean room. | `types`, `vector_file` |
 | `world_blocks` | the blocks that break and come back, and the scroll cells (`crates/clean/world_blocks`): the places reactions run in, their scripts, the starts by family and the room's stand-ins, built from its spec in the clean room. | `types`, `vector_file` |
@@ -86,7 +86,7 @@ the engine, and no routine-label names). The Rust runner's lint unit runs the li
 `crate-rules` suite the crate rules.
 
 The Rust runner's duplication unit uses jscpd to flag new Rust clones against
-`origin/main`. The following suites also read what a change adds since that base.
+origin/main. The following suites also read what a change adds since that base.
 [`cargo checks copies BASE`](tools/src/bin/checks/copies.rs) refuses a block of lines added to
 `game`'s non-test code that `verify` or `import` holds.
 [`cargo checks literals BASE`](tools/src/bin/checks/literals.rs) refuses a numeric literal added
@@ -102,5 +102,5 @@ carries, to the modules of `types`; its domain modules only shrink.
 
 Cargo checks registry downloads against the checksums in `Cargo.lock`.
 [`deny.toml`](../deny.toml) lists the versions permitted to run a build script; a workspace
-crate's `build.rs` is not among them, so the `deny` suite refuses it.
+crate's build.rs is not among them, so the `deny` suite refuses it.
 Clean-room exports take their locked sources along for offline builds.

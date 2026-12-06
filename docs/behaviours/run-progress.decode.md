@@ -7,53 +7,53 @@ https://patrickjohnston.org/bank/).
 
 ## How the spec was made
 
-Behaviour first: the 32 rows cached in `$TEMP/collab/more-caches/cache` were dumped by
-`$TEMP/collab/progress-spec/dump` (a cdylib over `oracle_record`, run by `dumprun.py`; output in
+Behaviour first: the 32 rows cached in $TEMP/collab/more-caches/cache were dumped by
+$TEMP/collab/progress-spec/dump (a cdylib over `oracle_record`, run by dumprun.py; output in
 `out/`): each row's progress RAM at its first record, then every byte that changes, with the PLM
 table of the record before. The bank logs were then read to name the cases and pin the rules.
 
-- `allframes.py` decodes the progress of every record and compares neighbours: of the 18,299
+- allframes.py decodes the progress of every record and compares neighbours: of the 18,299
   frame pairs, 10 change what progress holds (the fields this domain owns: not energy and
   ammunition spent or refilled by other domains). The null model (nothing changes) matches the
   other 18,289. Each of the 10 was a recorded vector, and the reference model reproduces it from
   the report the acting domain made. Eight of them carry the game's content (a location or door
   id, a tank's amount, the items a room places) and are harness cases now (§The harness cases);
   the other two stay vectors.
-- `analyse.py` checks the room state choice at every room load in the rows (13) and at every row's
+- analyse.py checks the room state choice at every room load in the rows (13) and at every row's
   first record (26 more, the state the room holds there against the progress then): 39 of 39
-  agree with the rule. `rooms.py` walks the ROM's rooms by their doors from the Landing Site and
+  agree with the rule. rooms.py walks the ROM's rooms by their doors from the Landing Site and
   Ceres (261 rooms; `rooms.txt`) and lists every state condition the game uses.
-- `model.py` is the reference model, in the spec's terms only; `gen.py` decodes the recorded
+- model.py is the reference model, in the spec's terms only; gen.py decodes the recorded
   vectors (the mapping below), writes the constructed ones from the model, and writes
-  `scenarios/vectors/run-progress.toml` with `header.toml`; `vecrun.py` runs the file through the
+  `scenarios/vectors/run-progress.toml` with header.toml; vecrun.py runs the file through the
   model. The two door vectors (`C-door-from-tourian`, `C-door-into-tourian`) and a report's own
-  `area` key were added by hand after; `$TEMP/collab/progress-spec-r5/model.py` is the model
+  `area` key were added by hand after; $TEMP/collab/progress-spec-r5/model.py is the model
   that reads that key (a report's `area`, else the vector's): 65 of 65 agree. The model without
   it fails `C-door-from-tourian` (Tourian's map stays `OnArrival`). The two vectors check the
   area each report takes, not an order: the reports touch different areas, so a model applying
   them in reverse passes all 65. No recorded row leaves an area whose map is `OnArrival`, so
   `LeftArea`'s change is checked by constructed vectors only.
-- `$TEMP/collab/progress-spec-r6/` holds the conversion to invented content (MODEL §1 decision
-  13; §The harness cases): `edit_ids.py` gives the constructed vectors invented location and
-  door ids and invented tank amounts, `tail.toml` holds the rewritten room state, percentage and
-  twin vectors, and `real_lists.py` checks every vector's state list against the lists the ROM's
+- $TEMP/collab/progress-spec-r6/ holds the conversion to invented content (MODEL §1 decision
+  13; §The harness cases): edit_ids.py gives the constructed vectors invented location and
+  door ids and invented tank amounts, tail.toml holds the rewritten room state, percentage and
+  twin vectors, and real_lists.py checks every vector's state list against the lists the ROM's
   rooms use (`rooms.txt`), and their shapes: 13 vectors carried a real list and 6 a real shape
-  before, 0 after. `edit74.py` adds C-new-file, which spells out a new file's start in its
+  before, 0 after. edit74.py adds C-new-file, which spells out a new file's start in its
   `after`, so a start other than the vector header's fails (a mutant model starting at 0 energy
-  fails it, and no other vector). r5's `model.py` agrees with 66 of 66 through `vecrun.py`.
-- `$TEMP/collab/progress-r8/` holds round 8's pass: the order within a frame, questions by id,
+  fails it, and no other vector). r5's model.py agrees with 66 of 66 through vecrun.py.
+- $TEMP/collab/progress-r8/ holds round 8's pass: the order within a frame, questions by id,
   the switch-off table's direction, and a vector at a value other than the game's for each
   `Parameter` entry. `dump/` is the dump cdylib rebuilt over this tree's `oracle_record`, run
-  on the 44 rows of `$TEMP/collab/scenes/cache-v2` (`out/`). `model.py` is r6's model with
+  on the 44 rows of $TEMP/collab/scenes/cache-v2 (`out/`). model.py is r6's model with
   per-vector rules (a `switches_off` table of sets, the divisors) and questions by id;
-  `vecrun.py` runs it, or a mutant, on the vector file: 76 of 76. `frames.py` runs it per frame
+  vecrun.py runs it, or a mutant, on the vector file: 76 of 76. frames.py runs it per frame
   over the cache: the reports are heard from each record's hits (`hits.txt`), the ids and kinds
   that only an argument names stood in from what changed (10 frames), and the progress after
   them compared with record N's on the fields this domain owns (what she holds on a tank's frame
   only; the beams switched on from the hyper beam's frame on, none in these rows): 25,426 of
-  25,426 frame pairs agree, the null model 25,399. `analyse.py` over the same rows: 52 of 52
+  25,426 frame pairs agree, the null model 25,399. analyse.py over the same rows: 52 of 52
   room states (44 rows' first records, 8 loads) agree, the null model (the default) 42.
-  `make_mutants.py` writes ten one-line mutants; each fails the vectors named:
+  make_mutants.py writes ten one-line mutants; each fails the vectors named:
   - the table read backwards (taking a beam switches off the beams whose rows hold it):
     C-switches-off-adjusted, C-switches-off-adjusted-other;
   - the game's table whatever the rules: C-switches-off-adjusted, C-switches-off-adjusted-pair;
@@ -68,7 +68,7 @@ table of the record before. The bank logs were then read to name the cases and p
   - a location asked by id reading emptied when any is: C-asked-locations.
 
   Over the cache every mutant agrees on every frame, as the model does (the last asks a
-  question, which `frames.py` doesn't): the game's table is symmetric, no frame has two reports
+  question, which frames.py doesn't): the game's table is symmetric, no frame has two reports
   whose order shows, no row leaves an area, no row asks the percentage, and the stand-in hears
   event-zebes-awake 152's event once. That is why the vectors carry those rules.
 
@@ -198,7 +198,7 @@ its checksums has its 65Ch bytes of SRAM cleared there (`$81:8085`'s corrupt bra
 and `D91A` before `B2CB` runs. An erased slot (`$81:9CBA`, 65Ch bytes cleared) gives 0 the same
 way. So a new file starts with no events, no bosses defeated and 0 items placed (spec §1.1). The
 one exception is not a new file: the corrupt branch leaves the slot's checksum words
-(`$70:0000/0008/1FF0/1FF8` + slot × 2) as they were, so stale words that happen to be 0 and
+($70:0000/0008/1FF0/1FF8 + slot × 2) as they were, so stale words that happen to be 0 and
 FFFFh would make the cleared slot load as a file. The spec names this P2's.
 
 ## Questions (where the original asks)
@@ -334,7 +334,7 @@ of the same frame, so it is verified on its own with the reports as inputs.
   and a pickup (the one item PLM at N-1 whose list runs the pickup instruction hit) are heard
   from the hits. What only an argument names (the kind of boss, the door opened, the station
   saved at, an event a PLM or the statues mark) is decoded from what changed and the item and
-  door PLMs' state at N-1 (`gen.py` does: the PLM whose room argument the frame's bit is), which
+  door PLMs' state at N-1 (gen.py does: the PLM whose room argument the frame's bit is), which
   is a stand-in, so those frames are reported as unverified, not matched. A peek of A at
   `$80:81A6` and `$80:81FA`, and of `$1DC7,x`, would hear them too. The frame's area is `079F`
   at N, but for `LeftArea`, whose area is `079F` at N-1: `$82:DF99` runs at `$82:E373`, just
@@ -417,7 +417,7 @@ item-charge-beam 296, item-reserve-tank 112 and 658) carry the same rule as R-mi
 case. Record N-1 holds two uncollected missile tank PLMs (room arguments 13h and 12h) whose lists
 both use the missile pickup instruction that ran, so the hit alone can't say which was taken;
 the harness hears none and the frame falls to the stand-in. At 658 the first is emptied and one
-candidate remains, so it is heard; `frames.py` matches all eight because it takes the location
+candidate remains, so it is heard; frames.py matches all eight because it takes the location
 from the newly set bit, the stand-in's own source. A harness option for the integrator (the
 root's call, it needs a re-record): a watched peek of X, or `$1DC7,x`, at `$84:8899` would hear
 it.
@@ -460,7 +460,7 @@ reserve 400, missiles 230, super missiles 50, power bombs 50; with the 11 items 
 record:
 - **Every room.** No importer lists the rooms (the harness reads a room by its pointer), so
   the test walks the doors from the Landing Site (`$91F8`) and from Ceres's first room
-  (`$DF45`), as `rooms.py` does: 261 rooms.
+  (`$DF45`), as rooms.py does: 261 rooms.
 - **The population.** Every item PLM of every state of every room, deduplicated by location
   id (a location holds one kind across its room's states): 100 locations, 14 energy tanks,
   4 reserve tanks, 46 missile tanks, 10 super missile tanks and 10 power bomb tanks (amounts
@@ -476,8 +476,8 @@ C-percent-many carries the rule with invented capacities.
 lists were rewritten over invented lists: C-state-event and C-state-first-holds (the Landing
 Site's), C-state-boss (Bomb Torizo's room's), C-state-boss-other-area (a Brinstar boss room's,
 boss bit 1 and default), C-state-morph-missiles and C-state-missiles-only (`$975C`'s). The
-constructed location and door ids and tank amounts are invented (`edit_ids.py`). No list keeps
-a real room's shape either: `real_lists.py` also compares each list's sequence of condition
+constructed location and door ids and tank amounts are invented (edit_ids.py). No list keeps
+a real room's shape either: real_lists.py also compares each list's sequence of condition
 kinds with the ROM's shapes of three states or more (the Landing Site's and the torizo rooms'
 among them); 6 vectors had one, now 0. A two-state shape (one condition, then the default) is
 the smallest that shows a condition, so it is not counted as a room's.

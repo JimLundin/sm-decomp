@@ -260,7 +260,7 @@ Jim's decisions, 2026-11-12, on the review of the project's direction:
     game's wiring this way, and an integration that grows `crates/game` names why.
 39. **A landing rests on its recorded passes** (Jim, 2026-11-28 and 2026-11-29). CI doesn't
     repeat what already ran locally. The standards' runners run every check, the repository's
-    own as suites of `checks.toml`, and record each pass as a note on `refs/notes/checks` under
+    own as suites of `checks.toml`, and record each pass as a note on refs/notes/checks under
     a key of the files it read, the standards and the tools. The land tool runs them on the
     landing's tree, verifies them and pushes the notes; CI verifies the head against them and
     runs only the units without a pass. A main push to a checked head runs nothing. Each check
@@ -310,7 +310,7 @@ Each domain's catalogue is its spec, `docs/behaviours/<domain>.md`: one entry pe
 the form of §5's spec template. Each entry has an id, a summary of what the player sees,
 one or more kinds (mechanic, quirk, timing for lag and loading, output, encoding), a switch
 (none, toggle or parameter) and how it is checked (by vectors, or on the original only). The clean
-model holds no copy of the entries. Its test target `tests/spec.rs` reads them with
+model holds no copy of the entries. Its test target tests/spec.rs reads them with
 `vector_file::spec`, the one reader of the schema.
 
 The catalogue carries no source. Where each behaviour comes from in the original is recorded only in
@@ -342,7 +342,7 @@ the same way; it just isn't compared.
 
 A behaviour's code reads its parameter from `Rules` and its vanilla data from the `data` tables,
 never from a constant buried in a routine. **The catalogue must have teeth:** each clean crate's
-`tests/spec.rs` calls `vector_file::spec::check`, which fails when an entry checked by vectors has
+tests/spec.rs calls `vector_file::spec::check`, which fails when an entry checked by vectors has
 no vector that cites it, or a vector cites a name the spec lacks. Adding a behaviour means adding
 a spec entry, its vectors, a rule value and its model code (a table row, a variant, an encoder
 rule).
@@ -462,7 +462,7 @@ shares one object store and every ref, so a sparse checkout is not enough. So:
   has no history, no other refs and no remote, and lives outside the home. Results come back
   as patches, applied by `cleanroom import`, which reads the export through a mirror of its
   objects alone, at most `CLEANROOM_MIRROR_MAX_MB` (1024). The box mounts the export's
-  `.git/config`, `.git/info` and `.git/hooks` read-only. Since a session can still move `.git`
+  .git/config, .git/info and .git/hooks read-only. Since a session can still move `.git`
   aside and make another, `export` records the folder's inode and the config's bytes in the
   lane folder, and `run` and `import` refuse an export whose `.git` differs from them or holds
   anything a session's git doesn't leave.
@@ -515,7 +515,7 @@ a spec shaped like them.
 **No fitting to the oracle.**
 - Every literal and every branch in the clean model traces to a spec entry id, and values come
   from `Rules` or `data`.
-- The spec's entries are the catalogue, and the clean crate's `tests/spec.rs` holds them to the
+- The spec's entries are the catalogue, and the clean crate's tests/spec.rs holds them to the
   vectors. The observer adds an entry to the spec; the implementer adds no copy of it.
 - No conditions on frame numbers, positions or room IDs that no spec entry names.
 

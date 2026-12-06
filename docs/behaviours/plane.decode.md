@@ -51,10 +51,10 @@ scene update. A swapped off-diagonal entry on a non-square pose or an off-by-one
 the game's encoder or the played verifier must fail the migrated path's indexed comparison.
 
 - Zebes uses the `chain-any-0011-DF45` receipts for the flight and receiving load, including
-  `colour-effects/flight-to-zebes` and `departure/dispatch-to-load`.
+  colour-effects/flight-to-zebes and departure/dispatch-to-load.
 - Ceres flight uses both `any-fly-to-ceres` receipts and the flight in `any-power-on`.
 - Explosion uses the `chain-any-0011-DF45` receipts for the explosion and following flight,
-  including `explosion/dark-light-and-draws`.
+  including explosion/dark-light-and-draws.
 
 The constructed zoom vectors check the signed shifts from 0 by −1 and from 32,767 by +1.
 Checked entry and restore accept 32,767 and reject 32,768. The recorded cut comparison

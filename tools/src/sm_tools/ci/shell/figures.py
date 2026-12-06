@@ -4,7 +4,7 @@ import time
 from pathlib import Path
 lazy from collections.abc import Callable, Sequence
 
-from checks.git import git
+from checks.runtime.git import git
 
 from sm_tools.ci.core.trend import Figures, figures_line, noted
 from sm_tools.ci.shell.trend import measured

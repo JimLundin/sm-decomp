@@ -75,7 +75,7 @@ The derivative manifest SHA-256 is
 `efceaaf979a3bd55c38024b59af279c42355c77d778f45972f5e75c7c5bbd1bf`.
 Its raw actor trace SHA-256 is
 `14a932cc8a340455837540dab885107fe06626dee4bb73dcb876044a4b938003`.
-The private qualification runs in `$TEMP/collab/tail-geometry-671/`. It verifies
+The private qualification runs in $TEMP/collab/tail-geometry-671/. It verifies
 the operands at their live reads, alongside observed results and call/return
 evidence. Tail-tip publication, actor pose updates and configured damage writers
 remain actor-side dependencies for integrated replay. The independently observed
@@ -212,8 +212,8 @@ The hitter's worth reaches Health unchanged in the original: `$A0:A45E` passes t
 or the species' damage to `$91:DF51`, which subtracts it. Boss-ceres-ridley states the tail's
 15 and the puff's 0, both well inside `0..32767`. Production today carries the worth as a
 16-bit count in boss-ceres-ridley's `FrameHit` (`pub worth: u16`) and converts it in
-`played/station.rs` to Health's `WholeEnergy`, with `Fault::StationActor` above 32767;
-`played/health.rs` then builds `Impact::EligibleHit` from the converted `Contact`. The file's
+played/station.rs to Health's `WholeEnergy`, with `Fault::StationActor` above 32767;
+played/health.rs then builds `Impact::EligibleHit` from the converted `Contact`. The file's
 energy (`types::intro_entry`'s `energy: u16`) and Run Progress's capacity are 16-bit counts
 too. The spec names `WholeEnergy` as Health's interface, the type its inputs take. Each
 hitter's side, and that conversion, stays until its owner adopts the count in its own round
@@ -222,7 +222,7 @@ out-of-range worth is not a vector, as Health's interface can't take one.
 
 ## RAM mapping
 
-All locations below are WRAM words. Fractions count `1/65536` energy. Warning is
+All locations below are WRAM words. Fractions count 1/65536 energy. Warning is
 0 Off and 1 On in qualified records; wider warning codes are not admitted by this
 decode. Keep the model's typed complete State distinct from these encodings.
 
@@ -243,7 +243,7 @@ equipment or time. Other equipment remains Run Progress's responsibility.
 
 **EnergyRefilled (#1019).** `R-flight-refills` is the pair of cuts 2,122 (before) and 2,123
 (after) of `chain-any-0011-DF45`, with the capacity from `$09C4` (99). The reference model in
-`$TEMP/collab/health-refill-1019-evidence` agrees with all 37 vectors (5 recorded, 32
+$TEMP/collab/health-refill-1019-evidence agrees with all 37 vectors (5 recorded, 32
 constructed, 3 of them Unsupported admissions) and, carried per cut from 1,004 with the refill
 at 2,123, on 1,119 of 1,119 cuts from 1,005 to 2,123 over the six State quantities; a do-nothing
 model agrees on 1,118, all but the refill's cut. The fraction, pending loss and protection a
@@ -251,12 +251,12 @@ refill keeps are 0 in the record, so `C-refill-keeps-fraction`, `C-refill-keeps-
 and `C-refill-above-capacity` are constructed from the source's plain store.
 
 Private evidence is retained under
-`$TEMP/collab/retained-time-479/health-spec-565/`: `observe.py`, `create.py`,
-`reference.py`, `record_check.py`, source metadata and RAM mapping. Original text,
+$TEMP/collab/retained-time-479/health-spec-565/: observe.py, create.py,
+reference.py, record_check.py, source metadata and RAM mapping. Original text,
 native records and source receipts remain outside exports. Source prerequisite
-`timer-source-563/manifest.toml` is pinned
+timer-source-563/manifest.toml is pinned
 `8af8a5601abeefb1a17ccfd029014a3a8e27db3a557d83f01ec1b4030380bf9e`;
-its independently reviewed `timer-source-review/REGATE.md` is pinned
+its independently reviewed timer-source-review/REGATE.md is pinned
 `2f1a51e3bb9a89efde92f70e492ec4b05562bc8c0c45b074ac70586f79859986`.
 The observation reconstruction validates the bank pin, 14 executing read groups and
 eight persistent write bytes: two each for current whole/fraction energy and pending
@@ -401,10 +401,10 @@ C-tail-after-expiry), blocked by the 95 frames left. Every tail vector's
 neighbour reads that value. The 16 periodic-loss and warning vectors and the 3
 contrasts are unchanged.
 
-Reference: `$TEMP/collab/health-wf-units/reference.py`, one step per frame on a
+Reference: $TEMP/collab/health-wf-units/reference.py, one step per frame on a
 combined-integer energy, agrees with all 24 model vectors and checks every
 `continues` chain; the do-nothing step matches 6 of 24. Mutants rejected
-(`mutants.py`): ageing before the hit (17 of 24 pass), protection drawn after ageing
+(mutants.py): ageing before the hit (17 of 24 pass), protection drawn after ageing
 (17), the warning judged before the hit (20), and a hit ignoring protection (22).
 
 ## The hit's worth
@@ -426,12 +426,12 @@ leave 12, so the warning goes On with Start; C-hit-worth-most takes 32767 from 3
 and 9 fractional units, leaving 0 whole and keeping the 9. Both grant 96 while drawn
 and leave 95.
 
-Reference: `$TEMP/collab/health-worth/reference.py`, one step per frame on a
+Reference: $TEMP/collab/health-worth/reference.py, one step per frame on a
 combined-integer energy, agrees with all 29 model vectors and checks every
 `continues` chain; the do-nothing step matches 6 of 29. Mutants rejected: a worth
 fixed at 15 (25 of 29 pass), a worth taken as 0 when 0 and 15 otherwise (27; only
 C-hit-worth-40 and C-hit-worth-most reject it), a 0-worth hit granting no protection
-(27) and a 0-worth hit skipped (27). Per frame from each cached record before (`records.py`), with an
+(27) and a 0-worth hit skipped (27). Per frame from each cached record before (records.py), with an
 impact worth 0 at the two puff hits and none elsewhere, it matches 168 of 168 admitted
 pairs in `chain-any-0009-DFD7` 0-168 (do-nothing 136) and 111 of 111 in
 `chain-any-0010-DF8D` 0-111 (do-nothing 3).
@@ -446,13 +446,13 @@ and None. Worked by hand from the source: a start's after is its energy with eve
 quantity 0 or Off, whatever the before; the continuation's frame has 0 whole energy with the
 warning Off, so the warning goes On with Start and nothing else changes.
 
-Reference: `$TEMP/collab/samus-health-1061-obs-ref/` (`model.py`, `check_vectors.py`), one
+Reference: $TEMP/collab/samus-health-1061-obs-ref/ (model.py, check_vectors.py), one
 step per frame on a combined-integer energy, a refill and a start, agrees with all 41 model
 vectors and checks every `continues` chain; the do-nothing step matches 9 of 41.
-`check_records.py` matches the three recorded starts to their cuts and finds the made State
+check_records.py matches the three recorded starts to their cuts and finds the made State
 held on 1,650 of 1,650 cuts 1..1,650 of `any-intro-0568`, 189 of 189 cuts 3..191 of
 `any-ceres-arrival` and 231 of 231 cuts 1..231 of `any-zebes-arrival`. Mutants
-(`mutants.py`) on the six start vectors: keeping the protection, the fraction or the pending
+(mutants.py) on the six start vectors: keeping the protection, the fraction or the pending
 loss passes 5 of 6 (C-start-replaces rejects each), keeping the warning 4, judging the
 warning at the start 5, keeping the old whole energy 3 and a fixed 99 energy 3.
 
@@ -514,12 +514,12 @@ loss and warning are zero. Compare the complete decoded Health State in
 `R-ring-protection-contact` and `R-ring-protection-next`. The late update produces
 State only. The next-cut vector leaves draw protection unobserved.
 
-The scoped `flashback/zebes-encounter` replay checks the contact output. The required witness
+The scoped flashback/zebes-encounter replay checks the contact output. The required witness
 `replay::played::explosion::tests::power_on_reaches_the_landing_site_before_the_rom_bank_boundary`
 compares `intro-actor.protection` via `opening_fields`, including cuts 2387 and 2388.
 Use the indexed cases and the witness through production. No new field mask is required.
 
-The consumer reference at `$TEMP/collab/nov30-ring-spec/reference.py` agrees with all eight
+The consumer reference at $TEMP/collab/nov30-ring-spec/reference.py agrees with all eight
 ring vectors across Health and Movement. It borrows contact from `R-ring-contact` and actor
 opportunities from the lean row. At cuts 0 through 650 it matches all 651 cuts and all 1,953
 values of protection, push hold and push direction. A model that omits the grant but keeps

@@ -5,15 +5,15 @@ confined exports.
 
 ## How it was made
 
-Behaviour first, from CI's lean record cache (`$TEMP/collab/ci-cache/rows`): `any-ceres-arrival`
+Behaviour first, from CI's lean record cache ($TEMP/collab/ci-cache/rows): `any-ceres-arrival`
 cuts 0-222 and `chain-any-0001-DF45` to `chain-any-0005-E06B`, read per frame by a scratch
-reader of the lean tier (`$TEMP/collab/ceres-739/lean.py`, local only): the game state, the
+reader of the lean tier ($TEMP/collab/ceres-739/lean.py, local only): the game state, the
 room, the brightness mirror, the screen fade's delay and counter, her handlers, pose and
 position, the enemy and projectile slots, the palette buffers, the music queue, the random
 number and the count of finished frames. The bank logs (82, 80, 90, 91) were then read to pin
 the fade's arithmetic and the arrival's writes.
 
-The reference model, `$TEMP/collab/intro-756/scratch/model.py` (local only), steps the spec's
+The reference model, $TEMP/collab/intro-756/scratch/model.py (local only), steps the spec's
 rules from record N−1 to N, with the setup done when game state turns from `1Fh` to 7 between
 them and her x the start's, and compares the stage (game state `1Fh` Preparing, 7 FadingIn, 8 to
 `0Bh` Playing), the brightness (`0051`: bit 7 Blanked, the low nibble the level) and the fade's
@@ -30,7 +30,7 @@ count (`0725`, not compared in Preparing, below):
 
 The #1006 amendment (`ANewGameBegins`, `TheStatusBarGoesUp`) was made the same way, from
 `any-fly-to-ceres` cut 802 and `any-ceres-arrival` cuts 0-222. The scratch reader and the
-reference model are `$TEMP/collab/screens-arrival-1006/lean.py` and `model.py` (local only).
+reference model are $TEMP/collab/screens-arrival-1006/lean.py and model.py (local only).
 The reader adds the HUD buffer `7EC608` (0C0h bytes), the working Samus palette `7EC180`, the
 stack page `1E00..1FFF` and Samus's previous position `0B10`/`0B14`. The model results:
 - `model.py vectors`: 30 of 30 agree.
@@ -45,7 +45,7 @@ stack page `1E00..1FFF` and Samus's previous position `0B10`/`0B14`. The model r
   221 of 222 cuts and 29 of 30 vectors.
 
 The #1091 amendment (her facing in `ANewGameBegins`) extends that model to
-`$TEMP/collab/screens-arrival-1091-obs-model/model.py` (local only), which reads her pose
+$TEMP/collab/screens-arrival-1091-obs-model/model.py (local only), which reads her pose
 `0A1C` and pose direction `0A1E` as well:
 - `model.py vectors`: 30 of 30 agree.
 - Her facing as she is made, at cut 3 (the first cut with the start's place): the model's

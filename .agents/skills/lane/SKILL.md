@@ -24,7 +24,7 @@ for startup reading. Engineering tasks do not load the round procedure unless th
    issue and the commands to claim it by hand; run them, then carry on in the worktree it made. A
    landing or other lane no issue owns passes `--no-issue` instead.
 
-   It hard-links the build state of the seed, one worktree at `$TEMP/sm-seed` built at main, so
+   It hard-links the build state of the seed, one worktree at $TEMP/sm-seed built at main, so
    your first build compiles only what your base changes since the seed, and your `target/` costs
    disk only for what you rebuild. Without a seed it says so and your first build is cold. It
    dates your tracked files 2000-01-01; that is how unchanged ones stay built.
@@ -46,7 +46,7 @@ role skill your brief names. For engineering work, follow the task route in AGEN
   work-in-progress and notes commits, so each commit is one coherent change.
 - For Rust changes, follow [Rust style](../../../docs/architecture/PRINCIPLES.md#rust-style).
 - A difference from the original is fixed, or listed in `docs/LEGACY.md` in the same commit.
-- UTF-8 and LF. Data goes in `.toml` or `.rs`, never JSON.
+- UTF-8 and LF. Data goes in .toml or .rs, never JSON.
 - ROM-derived bytes (inputs, seeds, records, dumps) stay in encrypted ci-data bundles. Logs and
   commits carry ids, frames, field names and hashes only. Copy hashes from `git log` output.
 
@@ -57,15 +57,16 @@ role skill your brief names. For engineering work, follow the task route in AGEN
   worktree:
 
   ```sh
-  "$STANDARDS/rust/check.sh" step --affected --checks=format,lint,test,workflows .
-  "$STANDARDS/rust/check.sh" step --checks=format,lint,test,workflows --suite=NAME .
+  gate() { uv run --frozen -q --project "$STANDARDS/checks" python -I -m checks gate "$@"; }
+  gate rust step --affected --checks=format,lint,test,workflows,doc-links .
+  gate rust step --checks=format,lint,test,workflows,doc-links --suite=NAME .
   uv run --locked --project tools prereview origin/main
   ```
 
   `--affected` runs nothing: it names the packages and suites without a pass. `--suite=NAME`
   runs the named checks, where a package with a recorded pass prints `passed (recorded)`, and
   that one suite; `--checks= --suite=NAME` runs the suite alone. Run each affected suite this
-  way. Run the Python runner (`"$STANDARDS/python/check.sh" step tools`) when `tools/`
+  way. Run the Python gate (`gate python step tools`) when `tools/`
   changed, and run the affected crates' tests and replay cases below. Run played runs or faults only
   when the change touches them. Every lane also runs:
   - prereview against its base, which takes seconds and holds spec and decode lines to 100
@@ -82,18 +83,16 @@ role skill your brief names. For engineering work, follow the task route in AGEN
     `uv run --locked --project tools run witnesses NAME`. The tool takes
     one name, or none for all of them. `--affected` names only the whole replay suite here.
 
-  `worktree add` fetches the main checkout for `$STANDARDS` and the checkout for
-  `$STANDARDS_AUDIT`. Both pins are in `tools/pyproject.toml`. Run Markdown links and Rust
-  duplication with the separate command in [BUILDING](../../../docs/BUILDING.md#the-checks).
+  `worktree add` fetches the checkout for `$STANDARDS`, pinned in `tools/pyproject.toml`.
   A stacked branch runs prereview against the branch it builds on. A gated lane hands its
   narrow-proved head to the gate, takes the fixes in and runs the checks those fixes touch.
 - The landing runs the full proof: the Rust runner's format, lint and test units of each package,
-  the workflow, doc-link and duplication units, then the suites of `checks.toml` (the shared Rust
+  the workflow and doc-link units, then the suites of `checks.toml` (the shared Rust
   comment check, dependency, crate, copy, literal, game-boundary, mechanism, clean-room and progress
   report checks, the planted faults' manifest, the adjusted
   vectors, the engine's size, the replay baseline with its required played witnesses, the
   content tests and the full fault run), and the Python runner. Each pass is a note on
-  `refs/notes/checks`, so a unit whose inputs haven't changed prints `passed (recorded)`, and CI
+  refs/notes/checks, so a unit whose inputs haven't changed prints `passed (recorded)`, and CI
   reuses the pass. The ROM suites' runners read the installed replay data themselves
   ([BUILDING](../../../docs/BUILDING.md)).
 - Hand the branch over as it is when `git merge-tree --write-tree origin/main HEAD` exits 0: the

@@ -19,7 +19,7 @@ movies were recorded on; any% stays in sync through every seed checked. It is a 
 the SPC700 and DSP running the game's own sound driver. With a running beam no ROM patch is
 needed, so `OracleId::patches` is empty: the oracle runs the unpatched ROM and shares no code
 with the engine (PRINCIPLES P12). lsnes is a separate GPL process driven by
-`tools/oracle/lsnes_server.lua` (`src/lsnes.rs`); no emulator code is linked or copied.
+`tools/oracle/lsnes_server.lua` (src/lsnes.rs); no emulator code is linked or copied.
 
 ### Which oracle records which stream (D25)
 
@@ -100,8 +100,8 @@ lsnes rejects a state given on its command line with this ROM and hangs.
 **Crate layout.** `crates/oracle/src`: `lib.rs` (`Start`, `Streams`, `OracleId`, `OracleError`),
 `lsnes.rs` (open a start, step one video frame with a pad, request a save, record streams),
 `seed.rs` (lsnes room captures' work RAM), `corpus.rs` (row inputs and playback),
-`cache.rs` (the record cache writer), `ladder.rs`, `measure.rs`, `cli.rs`, `bin/oracle.rs` and
-`bin/cache-check.rs`. Capture and replay share the lock reader in `oracle_record::lock`.
+`cache.rs` (the record cache writer), `ladder.rs`, `measure.rs`, `cli.rs`, bin/oracle.rs and
+bin/cache-check.rs. Capture and replay share the lock reader in `oracle_record::lock`.
 `oracle_record::cache` reads the record cache for `cache-check` and replay.
 `crates/oracle_record`: `FrameRecord`, its codec, the lsnes raw record decoder, `oracle_record::game::WAIT_SITES`
 and `inputs.rs`. No crates.io dependency, and no test needs lsnes.
@@ -116,7 +116,7 @@ it outlasts the frame: N + 1 lines.
 **Starts.**
 - `Start::PowerOn`: work RAM filled with 0x55, as bsnes v085, which recorded the movies, fills it.
 - `Start::State(blob)`: the emulator's own state. **Native seeds** are lsnes states cut from
-  the movies, named `CAPTURE:INDEX` and stored as `DIR/CAPTURE/NNNN.lss` (the state before step
+  the movies, named `CAPTURE:INDEX` and stored as DIR/CAPTURE/NNNN.lss (the state before step
   N) and `NNNN.record` (the raw record of step N-1, always with the memories). A **derived seed**
   adds `NNNN.words`: word edits on a base state, no emulation (`oracle derive-seed`).
 - An lsnes **room capture** (`target/seeds/<capture>/<NNNN>-<ROOM>-<memory>.bin`, one file for each
@@ -125,7 +125,7 @@ it outlasts the frame: N + 1 lines.
 
 **Ladders.** Long emulator runs are the exception. Each movie keeps lsnes states every 10000
 frames (`crates/oracle/src/ladder.rs`), so a cut or a measurement resumes from the nearest rung.
-- `oracle movie ROM movies/NAME.inputs --ladder N DIR` writes `DIR/NAME/FFFFFF.lss`,
+- `oracle movie ROM movies/NAME.inputs --ladder N DIR` writes DIR/NAME/FFFFFF.lss,
   `FFFFFF.record` and `ladder.txt` (each rung's frame and its record's SHA-256).
 - `oracle ladder-check ROM INPUTS DIR [--rungs A..B]` resumes each rung, runs to the next and prints
   `equal` or the differing parts; exit 1 on any difference. Reproduces means the record before the
@@ -155,7 +155,7 @@ uv run --locked --project tools oracle movie-inputs \
 and optional `nmi` frame counter under each capture that includes it. For a table with several
 captures, `oracle movie --seeds TABLE DIR` and `--native-seeds TABLE DIR` select the capture
 named by the last component of `DIR`. A table with one capture works with any directory.
-The oracle also accepts the standalone `rooms.toml` list written by lsnes.
+The oracle also accepts the standalone rooms.toml list written by lsnes.
 Movies, inputs, states and logs are ROM-derived and stay local (`.gitignore`) or in encrypted
 bundles. The Mother Brain phase rows start from the `100-mb-phases` captures (her form word
 `$7E:7800` changing), one per form.
@@ -230,7 +230,7 @@ re-cuts the records of a decrypted bundle, checks each against the old, packs de
 encrypts and prints the new `bundles` line. The native states must have the same members and
 identical contents except for
 `rrdata` and its derived `rerecords` history count. The lsnes manual §§10.22–10.23 defines these as
-load-history metadata; the bundled lsnes source, `src/core/moviedata.cpp`, adds a load ID even on
+load-history metadata; the bundled lsnes source, src/core/moviedata.cpp, adds a load ID even on
 a read-only load. The
 [native-state check](../tools/src/sm_tools/oracle/core/relock.py) keeps `projectid`, inputs and
 every machine-state member exact. The new bundle keeps the old `.lss` files, whose SHA-256 values
@@ -262,7 +262,7 @@ Run from the worktree root. Build the `oracle` and `cache-check` binaries with
 | `uv run --locked --project tools oracle record-caches ROWS BUNDLE ROM CACHE [JOBS]` | records or reuses caches for a list of rows |
 | `replay list`, `replay run`, `replay check` | indexed production replay against independent observations ([STATUS](STATUS.md)) |
 | `cache-check LOCK [BUNDLE CACHE ROW [[--carry-watches] WATCH_PCS]]` | checks that a cached row has the lock's pins, was recorded by the lsnes the oracle would run and the lock's server, and watched the addresses |
-| `uv run --locked --project tools replay-data pack SOURCE ROM OUT` | packs `SOURCE/cache` and `SOURCE/native` as the replay data for ci-data |
+| `uv run --locked --project tools replay-data pack SOURCE ROM OUT` | packs SOURCE/cache and SOURCE/native as the replay data for ci-data |
 
 For these commands, `LOCK` is `scenarios/locks/lsnes.toml` and `BUNDLE` is the unpacked
 `relock-v2-lsnes/` directory. Capture checks each selected row's pad SHA-256 and length, then
@@ -304,9 +304,9 @@ a native seed in the format-2 bundle. They have no indexed replay cases.
 
 ## 7. Data: the ROM, bundles and the cipher
 
-- **ROM:** unheadered, at `rom/sm.smc` (ignored), pinned by `ROM_SHA256` in the
+- **ROM:** unheadered, at rom/sm.smc (ignored), pinned by `ROM_SHA256` in the
   [replay data pins](../tools/src/sm_tools/ci/core/replay_data.py), which the `replay-data` tool
-  checks it against. CI decrypts it from the private `JimLundin/ci-data` repository with
+  checks it against. CI decrypts it from the private JimLundin/ci-data repository with
   `SM_ROM_KEY` (`openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000`).
 - **The cipher of every data bundle:** AES-256-CBC, PBKDF2 with 200000 iterations and SHA-256; the
   passphrase is the hex SHA-256 of `"sm-decomp-seeds-v1"` followed by the ROM's bytes. Bundles are

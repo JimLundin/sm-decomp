@@ -65,19 +65,19 @@ content's `ColourEffectRef` as it stands.
 | --- | --- |
 | Flow and setup | The dark wait has no RAM word. It is counted from cut 241: 9 at the start of 242, 0 after 250. `0998` is game flow. `1F51` progresses through `C11B` pending, `C2E4` music wait, `C2F1` reveal, `C345` station, `C5CA` departure, `C610` hold, `C627` fade and `C699` Zebes pending. `7E:D914` carries the landing destination. |
 | Cadence | `05B6` identifies advanced finished frames after setup. `1A51` gives scene age, with value 2 at cut 283. Cuts 241–250 are blank setup waits with advancing `05B6`. Cuts 251–282 are partial setup, with the first settled snapshot at 283. Cuts 306–332 are borrowed audio-transfer lag, with the scene age fixed. |
-| Light and pose | `0051` bit 7 is forced blank and its low nibble is brightness. `0725` gives a live fade wait. `198D`, `198F`, `1993.1991`, `1997.1995` are angle, zoom and scroll in whole and fractional parts. `0078..007E` are the four matrix entries, `00B1/00B3` integer scroll, `0080/0082` pivot. `1A49` is hold only in Holding. During station bursts the same location belongs to the middle-group clock. |
+| Light and pose | `0051` bit 7 is forced blank and its low nibble is brightness. `0725` gives a live fade wait. `198D`, `198F`, `1993.1991`, `1997.1995` are angle, zoom and scroll in whole and fractional parts. `0078..007E` are the four matrix entries, 00B1/00B3 integer scroll, 0080/0082 pivot. `1A49` is hold only in Holding. During station bursts the same location belongs to the middle-group clock. |
 | Sprites | `1A5D` plus twice the index gives the picture, zero for hidden. Position uses `1A7D.1ADD` and `1A9D.1AFD` with the same offset. `1B1D` and `1B5D` identify the current sequence and its sample time. Read 14 through 2 in descending draw order and retain abstract group and launch occurrence. Before age 273, slot 14 schedules bursts. Omit it from the draws. Slots 15, 1 and 0 are large asteroids, small asteroids and vortex. |
 | Lights and draws | Palette bytes `$DA..$DD` of the record's CGRAM give the two light colours. The record's OAM image (low table `0370..056F`, high `0570..058F`) gives the encoded draws. Draws in order are the slots with a nonzero `1A5D`, from 15 down to 0, at whole-pixel `1A7D`, `1A9D`. |
 | Picture | The OAM low table (`0370..056F`) is unchanged on all 68 cuts the spec publishes no picture (9 dark waits 242 to 250, 32 setup stalls 251 to 282, 27 audio stalls 306 to 332) and changes on all 695 cuts it publishes its draws (283 through 1,004 finished). At 242 the high table's bytes `0574..0575` clear, outside the scene's sprite pass (the low table keeps the elevator's last entries): under forced blank, mask the high table on the dark cuts. Its writer is T1's frame start: the main loop clears the high table at `$82:8953` (`$80:8B1A`) before the game state runs, `$8B:C11B..C123` waits the nine dark frames inside that one pass, and finalise (`$82:8972`, `$80:896E`) runs only after the pass returns at 283. |
-| Music | `0619..0628` and `0629..0638` contain queued requests and delay timers. `0639/063B` give queue write/read positions. Busy is any live queue timer at the post-service sample. At cut 283 the three appended requests are music stop (0), Ceres music data (FF2D), and the Zebes flight track (7), with delays 8, 8 and 14. The remaining stop is the elevator's. `07F3/07F5` give the delivered data and track identities. |
-| Flash and drawing | `0CE2/0CE4` are the flash center. `18B4..` show its active effect channels. `0069` gives the main layers, and `006F/0072` give the two colour math mirrors. `1E7D..1E8B` identifies the current world-palette-effects effect. Check the station and gunship map and flash setup through E2 and the window effect service respectively. |
+| Music | `0619..0628` and `0629..0638` contain queued requests and delay timers. 0639/063B give queue write/read positions. Busy is any live queue timer at the post-service sample. At cut 283 the three appended requests are music stop (0), Ceres music data (FF2D), and the Zebes flight track (7), with delays 8, 8 and 14. The remaining stop is the elevator's. 07F3/07F5 give the delivered data and track identities. |
+| Flash and drawing | 0CE2/0CE4 are the flash center. `18B4..` show its active effect channels. `0069` gives the main layers, and 006F/0072 give the two colour math mirrors. `1E7D..1E8B` identifies the current world-palette-effects effect. Check the station and gunship map and flash setup through E2 and the window effect service respectively. |
 
 Compare the stage and dark wait on cuts 242 to 282, the light request at 283 against
 `1E8B`, the cut's published picture (draws or none) on every cut 242 to 1,004 against the
 OAM low table's change, and the draw list's order and whole-pixel places on every settled cut
 283 to 1,004.
 The light's colours are world-palette-effects' to compare, and the light half of
-`check_records.py` moves to its witness. These vectors lost their `lights` field with the
+check_records.py moves to its witness. These vectors lost their `lights` field with the
 light's move: R-setup, C-setup, R-first-picture, R-backdrop-turn (once R-lights-turn),
 C-complete-holds, C-draws, R-dark-first, R-dark-last, C-dark-waits, C-dark-stall and
 C-setup-waits. R-lights-wrap, C-lights-short and C-lights-wrap went with it. R-setup and
@@ -122,7 +122,7 @@ settled transfer bytes. The flash window and composed pixels require the line-wi
 | 734 / 781 / 782 | R-turn-wrap / R-zero-zoom / R-hold-start |
 | 783 / 974 / 975 / 976 / 1,004 | R-hold-ticks / R-fade-start / R-fade-wait / R-fade-step / R-handoff |
 
-The local reference in `$TEMP/collab/explosion-evidence` matches 24 recorded and
+The local reference in $TEMP/collab/explosion-evidence matches 24 recorded and
 10 constructed vectors, including an adjusted two-frame hold. Using the reference hold
 instead makes that vector fail. The reference matches 722 of 722 settled cuts
 (695 advancing, 27 borrowed) on the scene fields, pose, shared matrix and scroll, sky,
@@ -133,12 +133,12 @@ on all 722 settled cuts and the retained palette at Zebes setup. Both map region
 at 733. The setup changes the affine map, affine graphics and sprite graphics. The queued
 requests and their delays match at 283.
 
-The #1091 reference in `$TEMP/collab/screens-explosion-1091-obs-model` (`check_vectors.py`,
-`check_records.py`) adds the published picture and the light's `ColourEffectRef`. It matches
+The #1091 reference in $TEMP/collab/screens-explosion-1091-obs-model (check_vectors.py,
+check_records.py) adds the published picture and the light's `ColourEffectRef`. It matches
 29 recorded and 23 constructed vectors, and 763 of 763 cuts with the picture checked against
 the OAM low table (68 none, 695 draws). A model that publishes the draws on every cut fails
-C-setup-waits. The #1015 reference in `$TEMP/collab/screens-explosion-1015` (`check_vectors.py`,
-`check_records.py`) matches 29 recorded and 23 constructed vectors. Over cuts 242 to 1,004
+C-setup-waits. The #1015 reference in $TEMP/collab/screens-explosion-1015 (check_vectors.py,
+check_records.py) matches 29 recorded and 23 constructed vectors. Over cuts 242 to 1,004
 (704 finished, 59 stalled) it matches 763 of 763 on the stage and dark wait, the light
 request, and the ordered draws on every settled cut. A light started at age 1 and keyed to
 the picture age gives the recorded colours on all of them. Holding the first settled light

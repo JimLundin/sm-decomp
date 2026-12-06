@@ -223,7 +223,7 @@ still needs a model owner.
 ## Ceres Ridley: hits from Samus's shots
 
 Game supplies zero hits to Ridley's fight while Samus's shots lack a producer for that contact.
-The `ridley/alternate-hover-hit` case reaches the hover that reads this value. The body slot
+The ridley/alternate-hover-hit case reaches the hover that reads this value. The body slot
 witness omits cuts 675 and 867, where the original draws the hurt half of his flash.
 
 ## Ceres station: her body in the getaway

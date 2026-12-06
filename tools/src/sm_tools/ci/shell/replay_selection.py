@@ -6,8 +6,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 lazy from collections.abc import Callable, Mapping, Sequence
 
-from checks.git import git
-from ordered import FrozenList
+from checks.runtime.git import git
+from ordered.types import FrozenList
 
 from sm_tools.ci.core.replay_selection import (
     INDEX,
