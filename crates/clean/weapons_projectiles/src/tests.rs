@@ -1,12 +1,9 @@
 use super::*;
 use core::num;
 use enum_map::{Enum, EnumMap};
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
+use serde::de::value::{Error as NameError, StrDeserializer};
 use std::collections::BTreeMap;
-use toml::Value;
-macro_rules! object {
-    ($($key:literal : $v:expr),* $(,)?) => { Value::Table([$(($key.to_owned(), value($v))),*].into_iter().collect()) };
-}
 const TEST_RADIUS: [u8; 2] = [3, 2];
 const TEST_POSITION: [u32; 2] = [6_553_600, 13_107_200];
 const TEST_DAMAGE: u16 = 12;
@@ -19,23 +16,105 @@ struct Suite {
     vector: Vec<Case>,
 }
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 struct Case {
     id: String,
     source: String,
     entries: Vec<String>,
-    operation: String,
-    before: Value,
-    after: Value,
     rules: Option<Overrides>,
     scenario: Option<String>,
     step: Option<u16>,
+    #[serde(flatten)]
+    operation: Operation,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Overrides {
     acceleration: Option<i16>,
     trail_interval: Option<u16>,
+}
+#[derive(Deserialize)]
+#[serde(tag = "operation", rename_all = "snake_case", deny_unknown_fields)]
+enum Operation {
+    Spacing {
+        before: SpacingBefore,
+        after: SpacingAfter,
+    },
+    Mode {
+        before: SpacingBefore,
+        after: ModeAfter,
+    },
+    Spawn {
+        before: Box<SpawnBefore>,
+        after: Box<SpawnAfter>,
+    },
+    Origin {
+        before: Box<CannonRecord>,
+        after: OriginAfter,
+    },
+    Drift {
+        before: DriftBefore,
+        after: DriftAfter,
+    },
+    Flight {
+        before: Box<BodyRecord>,
+        after: MotionAfter,
+    },
+    Probe {
+        before: Box<ProbeBefore>,
+        after: MotionAfter,
+    },
+    Burst {
+        before: Box<BodyRecord>,
+        after: Box<BodyAfter>,
+    },
+    Contact {
+        before: ContactBefore,
+        after: ContactAfter,
+    },
+    Diagonal {
+        before: Box<DiagonalBefore>,
+        after: Box<BodyAfter>,
+    },
+    Trail {
+        before: Box<BodyRecord>,
+        after: TrailAfter,
+    },
+    View {
+        before: ViewBefore,
+        after: ViewAfter,
+    },
+    End {
+        before: EndBefore,
+        after: EndAfter,
+    },
+    Consume {
+        before: EndBefore,
+        after: EndAfter,
+    },
+    Clip {
+        before: Box<ClipBefore>,
+        after: Box<BodyAfter>,
+    },
+    Update {
+        before: Box<UpdateBefore>,
+        after: Box<UpdateAfter>,
+    },
+    Draw {
+        before: Box<DrawBefore>,
+        after: DrawAfter,
+    },
+    CinematicMissileUpdate {
+        before: Box<IntroUpdateBefore>,
+        after: Box<IntroUpdateAfter>,
+    },
+    CinematicMissileDraw {
+        before: Box<IntroDrawBefore>,
+        after: IntroDrawAfter,
+    },
+    Created {
+        before: Box<CreatedBefore>,
+        after: Box<CreatedAfter>,
+    },
 }
 enum Source {
     Constructed,
@@ -57,46 +136,510 @@ impl Source {
         })
     }
 }
-struct Fields {
-    values: toml::Table,
+trait Expect {
+    fn check(&self, actual: &Self, path: &str) -> Result<(), String>;
 }
-impl Fields {
-    fn new(value: Value) -> Result<Self, String> {
-        if let Value::Table(values) = value {
-            Ok(Self { values })
-        } else {
-            Err("expected table".into())
+macro_rules! exact {
+    ($($t:ty),* $(,)?) => {$(
+        impl Expect for $t {
+            fn check(&self, actual: &Self, path: &str) -> Result<(), String> {
+                if self == actual {
+                    Ok(())
+                } else {
+                    Err(format!("{path} expected {self:?} actual {actual:?}"))
+                }
+            }
         }
-    }
-    fn take<T: serde::de::DeserializeOwned>(&mut self, key: &str) -> Result<Option<T>, String> {
-        self.values
-            .remove(key)
-            .map(|value| {
-                value
-                    .try_into()
-                    .map_err(|e: toml::de::Error| format!("{key}: {e}"))
-            })
-            .transpose()
-    }
-    fn required<T: serde::de::DeserializeOwned>(&mut self, key: &str) -> Result<T, String> {
-        self.take(key)?.ok_or_else(|| format!("missing {key}"))
-    }
-    fn or<T: serde::de::DeserializeOwned>(&mut self, key: &str, fallback: T) -> Result<T, String> {
-        Ok(self.take(key)?.unwrap_or(fallback))
-    }
-    fn finish(self) -> Result<(), String> {
-        if self.values.is_empty() {
-            Ok(())
-        } else {
-            Err(format!(
-                "unknown keys {:?}",
-                self.values.keys().collect::<Vec<_>>()
-            ))
+    )*};
+}
+exact!(
+    bool,
+    u8,
+    u16,
+    u32,
+    usize,
+    i16,
+    i64,
+    String,
+    Heading,
+    PuffRecord,
+    (String, u16, u16)
+);
+impl<T: Expect> Expect for [T] {
+    fn check(&self, actual: &Self, path: &str) -> Result<(), String> {
+        if self.len() != actual.len() {
+            return Err(format!(
+                "{path} expected {} items actual {}",
+                self.len(),
+                actual.len()
+            ));
         }
+        self.iter()
+            .zip(actual)
+            .enumerate()
+            .try_for_each(|(i, (e, a))| e.check(a, &format!("{path}[{i}]")))
     }
 }
-fn value<T: Serialize>(v: T) -> Value {
-    Value::try_from(v).expect("test observations must serialize")
+impl<T: Expect, const N: usize> Expect for [T; N] {
+    fn check(&self, actual: &Self, path: &str) -> Result<(), String> {
+        self.as_slice().check(actual.as_slice(), path)
+    }
+}
+impl<T: Expect> Expect for Vec<T> {
+    fn check(&self, actual: &Self, path: &str) -> Result<(), String> {
+        self.as_slice().check(actual.as_slice(), path)
+    }
+}
+macro_rules! observation {
+    ($name:ident { $($field:ident: $t:ty),* $(,)? }) => {
+        #[derive(Deserialize, Debug, Default, Clone, PartialEq)]
+        #[serde(deny_unknown_fields)]
+        struct $name {
+            $($field: Option<$t>,)*
+        }
+        impl Expect for $name {
+            fn check(&self, actual: &Self, path: &str) -> Result<(), String> {
+                $(if let Some(expected) = &self.$field {
+                    let at = format!("{path}.{}", stringify!($field));
+                    let observed = actual
+                        .$field
+                        .as_ref()
+                        .ok_or_else(|| format!("unknown expected key {at}"))?;
+                    expected.check(observed, &at)?;
+                })*
+                Ok(())
+            }
+        }
+    };
+}
+fn same<T: PartialEq + core::fmt::Debug>(
+    expected: &T,
+    actual: &T,
+    path: &str,
+) -> Result<(), String> {
+    if expected == actual {
+        Ok(())
+    } else {
+        Err(format!("{path} expected {expected:?} actual {actual:?}"))
+    }
+}
+observation!(SpacingAfter { cooldown: u16 });
+observation!(ModeAfter {
+    cooldown: u16,
+    shoot: bool,
+    shots_updated: bool,
+});
+observation!(SpawnAfter {
+    spawned: bool,
+    cooldown: u16,
+    count: u16,
+    slot: usize,
+    heading: Heading,
+    centre: [u16; 2],
+    pending_used: bool,
+    trail: u16,
+    damage: u16,
+    remaining: u16,
+    next: usize,
+    radius: [u8; 2],
+    fire_sound: bool,
+    invincibility: u16,
+});
+observation!(OriginAfter {
+    valid: bool,
+    pending_used: bool,
+    heading: Heading,
+    centre: [u16; 2],
+});
+observation!(DriftAfter { speed: [u16; 2] });
+observation!(MotionAfter {
+    position: [u32; 2],
+    speed: [u16; 2],
+    contact_axes: Vec<String>,
+});
+observation!(BodyAfter {
+    heading: Heading,
+    position: [u32; 2],
+    speed: [u16; 2],
+    radius: [u8; 2],
+    damage: u16,
+    trail: u16,
+    clip: String,
+    remaining: u16,
+    next: usize,
+    picture: String,
+    appearance: String,
+    phase: String,
+    impact_sound: bool,
+    vertical_checked: bool,
+    removed: bool,
+});
+observation!(ContactAfter {
+    leading: u16,
+    start: u16,
+    span: u16,
+    visited: Vec<u16>,
+    blocked: bool,
+});
+observation!(TrailAfter {
+    trail: u16,
+    emitted: bool,
+});
+observation!(ViewAfter { visible: bool });
+observation!(EndAfter {
+    phase: String,
+    consumed: bool,
+    count: u16,
+    trail: u16,
+});
+observation!(IntroShotRecord {
+    slot: usize,
+    kind: String,
+    phase: String,
+    x: u32,
+    y: u32,
+    speed: i16,
+    trail: u16,
+    damage: u16,
+    hold: u16,
+    next_frame: usize,
+    radius: [u8; 2],
+    picture: String,
+});
+observation!(IntroUpdateAfter {
+    ammo: usize,
+    cooldown: u16,
+    count: u16,
+    debit: usize,
+    protection: u16,
+    sounds: Vec<String>,
+    contacts: Vec<[usize; 3]>,
+    candidates: Vec<[usize; 2]>,
+    shots: Vec<IntroShotRecord>,
+    deselect: bool,
+    exhaust: Vec<[usize; 3]>,
+    puffs: Vec<PuffRecord>,
+    hit: usize,
+});
+observation!(IntroDrawAfter {
+    pictures: Vec<(String, u16, u16)>,
+    puffs: Vec<PuffRecord>,
+});
+#[derive(Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+struct SpacingBefore {
+    cooldown: u16,
+    frozen: bool,
+}
+#[derive(Deserialize, Debug, Default, Clone, PartialEq)]
+#[serde(deny_unknown_fields)]
+struct BodyRecord {
+    heading: Option<Heading>,
+    position: Option<[u32; 2]>,
+    speed: Option<[u16; 2]>,
+    radius: Option<[u8; 2]>,
+    damage: Option<u16>,
+    trail: Option<u16>,
+    clip: Option<String>,
+    remaining: Option<u16>,
+    next: Option<usize>,
+    picture: Option<String>,
+    appearance: Option<String>,
+    centre: Option<[u16; 2]>,
+}
+#[derive(Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+struct CannonRecord {
+    aim: Option<String>,
+    previous: Option<String>,
+    pending: Option<Heading>,
+    offset: Option<[i64; 2]>,
+    moving_offset: Option<[i64; 2]>,
+    offsets: Option<EnumMap<Heading, [i64; 2]>>,
+    moving_offsets: Option<EnumMap<Heading, [i64; 2]>>,
+    shoot: Option<bool>,
+    new: Option<bool>,
+    previous_new: Option<bool>,
+    lift: Option<u64>,
+    moving: Option<bool>,
+    centre: Option<[u16; 2]>,
+}
+#[derive(Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+struct InheritanceRecord {
+    whole: Option<[u16; 4]>,
+    fraction: Option<[u16; 4]>,
+    camera_fraction: Option<u16>,
+}
+#[derive(Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+struct InputRecord {
+    consumed_slots: Option<Vec<usize>>,
+    mode: Option<String>,
+    frozen: Option<bool>,
+    camera: Option<[u16; 2]>,
+    room_screens: Option<[u16; 2]>,
+    #[serde(flatten)]
+    cannon: CannonRecord,
+    #[serde(flatten)]
+    inheritance: InheritanceRecord,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SpawnBefore {
+    cooldown: u16,
+    count: u16,
+    damages: [u16; 5],
+    radius: [u8; 2],
+    damage: u16,
+    #[serde(flatten)]
+    cannon: CannonRecord,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DriftBefore {
+    heading: Heading,
+    #[serde(flatten)]
+    inheritance: InheritanceRecord,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ProbeBefore {
+    blocked: Option<bool>,
+    #[serde(flatten)]
+    body: BodyRecord,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ContactBefore {
+    axis: String,
+    centre: u16,
+    perpendicular: u16,
+    radius: u8,
+    perpendicular_radius: u8,
+    speed: u16,
+    screens: u16,
+    responses: Option<Vec<bool>>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DiagonalBefore {
+    stopped_horizontally: bool,
+    #[serde(flatten)]
+    body: BodyRecord,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ViewBefore {
+    centre: [u16; 2],
+    camera: [u16; 2],
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct EndBefore {
+    phase: String,
+    consumed: Option<bool>,
+    count: Option<u16>,
+    trail: Option<u16>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FrameRecord {
+    hold: u16,
+    picture: String,
+    radius: [u8; 2],
+    appearance: String,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ClipRecord {
+    frames: Vec<FrameRecord>,
+    ending: String,
+    repeat: Option<usize>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ClipBefore {
+    #[serde(flatten)]
+    body: BodyRecord,
+    #[serde(flatten)]
+    clip: ClipRecord,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ContentRecord {
+    damage: u16,
+    heading_clips: Option<EnumMap<Heading, String>>,
+    clips: BTreeMap<String, ClipRecord>,
+}
+#[derive(Deserialize, Debug, Clone, PartialEq)]
+#[serde(deny_unknown_fields)]
+struct ShotRecord {
+    phase: String,
+    consumed: Option<bool>,
+    retained_fraction: Option<[u16; 2]>,
+    #[serde(flatten)]
+    body: BodyRecord,
+}
+#[derive(Deserialize, Debug, Clone, PartialEq)]
+#[serde(deny_unknown_fields)]
+struct StateRecord {
+    cooldown: u16,
+    count: u16,
+    slots: Vec<ShotRecord>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct UpdateBefore {
+    state: StateRecord,
+    input: InputRecord,
+    content: ContentRecord,
+    world: Option<Vec<Vec<bool>>>,
+}
+#[derive(Deserialize, Debug, Clone, PartialEq)]
+#[serde(tag = "kind", deny_unknown_fields)]
+enum EventRecord {
+    FireSound {
+        slot: usize,
+    },
+    Protection {
+        updates: u16,
+    },
+    PendingAimConsumed,
+    ImpactSound {
+        slot: usize,
+    },
+    Trail {
+        slot: usize,
+        position: [u32; 2],
+        picture: String,
+        appearance: String,
+    },
+    MissileDebit,
+    ClearSelection,
+    PuffRequest {
+        slot: usize,
+        centre: [u16; 2],
+        appearance: String,
+    },
+}
+#[derive(Deserialize, Debug, PartialEq)]
+#[serde(deny_unknown_fields)]
+struct ContactRecord {
+    slot: usize,
+    heading: Heading,
+    axis: String,
+    centre: [u16; 2],
+    radius: [u8; 2],
+    leading: u16,
+    start: u16,
+    count: u16,
+    visited: Vec<u16>,
+}
+#[derive(Deserialize, Debug, PartialEq)]
+#[serde(deny_unknown_fields)]
+struct UpdateAfter {
+    state: StateRecord,
+    events: Vec<EventRecord>,
+    contacts: Vec<ContactRecord>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DrawSlot {
+    slot: usize,
+    phase: String,
+    consumed: Option<bool>,
+    #[serde(flatten)]
+    body: BodyRecord,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DrawBefore {
+    flicker: String,
+    view_origin: [u16; 2],
+    view: Option<String>,
+    slots: Vec<DrawSlot>,
+    screen_centres: Option<BTreeMap<String, [u16; 2]>>,
+}
+#[derive(Deserialize, Debug, PartialEq)]
+#[serde(deny_unknown_fields)]
+struct IntentRecord {
+    slot: usize,
+    picture: String,
+    screen: [u16; 2],
+}
+#[derive(Deserialize, Debug, PartialEq)]
+#[serde(deny_unknown_fields)]
+struct DrawAfter {
+    flying: Vec<IntentRecord>,
+    impact: Vec<IntentRecord>,
+}
+#[derive(Deserialize, Debug, Clone, PartialEq)]
+#[serde(deny_unknown_fields)]
+struct PuffRecord {
+    slot: usize,
+    x: u16,
+    y: u16,
+    age: i64,
+}
+#[derive(Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+struct IntroStateRecord {
+    count: Option<u16>,
+    cooldown: Option<u16>,
+    shots: Option<Vec<IntroShotRecord>>,
+    puffs: Option<Vec<PuffRecord>>,
+}
+#[derive(Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+struct IntroInputRecord {
+    drift: Option<i16>,
+    muzzle_available: Option<bool>,
+    width_screens: Option<u16>,
+    held: Option<bool>,
+    fresh: Option<bool>,
+    prior: Option<bool>,
+    x: Option<u16>,
+    y: Option<u16>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct IntroUpdateBefore {
+    mode: Option<String>,
+    eligible: Option<bool>,
+    selected: Option<bool>,
+    ammo: Option<u16>,
+    cancel_on_fire: Option<bool>,
+    block: Option<bool>,
+    hit_slot: Option<usize>,
+    #[serde(flatten)]
+    state: IntroStateRecord,
+    #[serde(flatten)]
+    input: IntroInputRecord,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct IntroDrawBefore {
+    view: Option<[u16; 2]>,
+    visits: usize,
+    #[serde(flatten)]
+    state: IntroStateRecord,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CreatedBefore {
+    state: StateRecord,
+    puffs: Vec<PuffRecord>,
+}
+#[derive(Deserialize, Debug, Clone, PartialEq)]
+#[serde(deny_unknown_fields)]
+struct CreatedAfter {
+    state: StateRecord,
+    puffs: Vec<PuffRecord>,
+    events: Vec<EventRecord>,
+}
+fn roundtrip(s: &State) -> Result<State, String> {
+    toml::from_str(&toml::to_string(s).map_err(|e| e.to_string())?).map_err(|e| e.to_string())
 }
 fn axes<T>([x, y]: [T; 2]) -> Axes<T> {
     Axes { x, y }
@@ -117,9 +660,7 @@ fn slot(index: usize) -> Result<ShotSlot, String> {
     .ok_or_else(|| "invalid slot".into())
 }
 fn heading(name: &str) -> Result<Heading, String> {
-    value(name)
-        .try_into()
-        .map_err(|e: toml::de::Error| e.to_string())
+    Heading::deserialize(StrDeserializer::<NameError>::new(name)).map_err(|e| e.to_string())
 }
 fn aim(name: &str) -> Result<MuzzleAim, String> {
     match name {
@@ -127,9 +668,6 @@ fn aim(name: &str) -> Result<MuzzleAim, String> {
         "PreviousAim" => Ok(MuzzleAim::PreviousAim),
         _ => Ok(MuzzleAim::Aimed(heading(name)?)),
     }
-}
-fn heading_name(h: Heading) -> String {
-    format!("{h:?}")
 }
 fn optional_picture(name: String) -> Option<PictureId> {
     if name == "None" {
@@ -151,52 +689,34 @@ fn radius(v: [u8; 2]) -> Axes<Radius> {
 fn offset([x, y]: [i64; 2]) -> Offset {
     Offset { x, y }
 }
-fn offsets(f: &mut Fields, key: &str, flat: Offset) -> Result<EnumMap<Heading, Offset>, String> {
-    let Some(map) = f.take::<BTreeMap<String, [i64; 2]>>(key)? else {
-        return Ok(EnumMap::from_fn(|_| flat));
-    };
-    let mut output = EnumMap::from_fn(|_| flat);
-    let mut seen = EnumMap::<Heading, bool>::default();
-    for (name, v) in map {
-        let h = heading(&name)?;
-        output[h] = offset(v);
-        seen[h] = true;
-    }
-    if seen.values().all(|v| *v) {
-        Ok(output)
-    } else {
-        Err("incomplete offset map".into())
-    }
+fn offsets(map: Option<EnumMap<Heading, [i64; 2]>>, flat: Offset) -> EnumMap<Heading, Offset> {
+    map.map_or_else(|| EnumMap::from_fn(|_| flat), |m| m.map(|_, v| offset(v)))
 }
-fn cannon(f: &mut Fields) -> Result<CannonInput, String> {
-    let current = aim(&f.or("aim", "Right".to_owned())?)?;
-    let previous_muzzle = aim(&f.or("previous", "Forbidden".to_owned())?)?;
-    let pending_aim = f
-        .take::<String>("pending")?
-        .map(|s| heading(&s))
-        .transpose()?;
-    let flat = offset(f.or("offset", [0, 0])?);
-    let moving_flat = offset(f.or("moving_offset", [0, 0])?);
+fn cannon(r: &CannonRecord) -> Result<CannonInput, String> {
+    let current = aim(r.aim.as_deref().unwrap_or("Right"))?;
+    let previous_muzzle = aim(r.previous.as_deref().unwrap_or("Forbidden"))?;
+    let flat = offset(r.offset.unwrap_or([0, 0]));
+    let moving_flat = offset(r.moving_offset.unwrap_or([0, 0]));
     Ok(CannonInput {
-        shoot: f.or("shoot", false)?,
-        new_press: f.or("new", false)?,
-        previous_new_press: f.or("previous_new", false)?,
+        shoot: r.shoot.unwrap_or(false),
+        new_press: r.new.unwrap_or(false),
+        previous_new_press: r.previous_new.unwrap_or(false),
         muzzle: Muzzle {
             aim: current,
-            lift: f.or("lift", 0)?,
-            stationary: offsets(f, "offsets", flat)?,
-            moving: offsets(f, "moving_offsets", moving_flat)?,
+            lift: r.lift.unwrap_or(0),
+            stationary: offsets(r.offsets, flat),
+            moving: offsets(r.moving_offsets, moving_flat),
         },
         previous_muzzle,
-        pending_aim,
-        moving_muzzle: f.or("moving", false)?,
-        centre: SamusCentre(axes(f.or("centre", [0, 0])?)),
+        pending_aim: r.pending,
+        moving_muzzle: r.moving.unwrap_or(false),
+        centre: SamusCentre(axes(r.centre.unwrap_or([0, 0]))),
     })
 }
-fn inheritance(f: &mut Fields) -> Result<Inheritance, String> {
-    let [left, right, up, down]: [u16; 4] = f.or("whole", [0, 0, 0, 0])?;
-    let [lf, rf, uf, df]: [u16; 4] = f.or("fraction", [0, 0, 0, 0])?;
-    Ok(Inheritance {
+fn inheritance(r: &InheritanceRecord) -> Inheritance {
+    let [left, right, up, down] = r.whole.unwrap_or([0, 0, 0, 0]);
+    let [lf, rf, uf, df] = r.fraction.unwrap_or([0, 0, 0, 0]);
+    Inheritance {
         left: MovementDistance {
             whole: left,
             fraction: PixelFraction(lf),
@@ -213,62 +733,42 @@ fn inheritance(f: &mut Fields) -> Result<Inheritance, String> {
             whole: down,
             fraction: PixelFraction(df),
         },
-        camera_vertical_fraction: PixelFraction(f.or("camera_fraction", 0)?),
+        camera_vertical_fraction: PixelFraction(r.camera_fraction.unwrap_or(0)),
+    }
+}
+fn frame(r: &FrameRecord) -> Result<Frame, String> {
+    Ok(Frame {
+        hold: FrameHold::try_from(r.hold).map_err(str::to_owned)?,
+        picture: PictureId(r.picture.clone()),
+        radius: radius(r.radius),
+        trail_appearance: optional_appearance(r.appearance.clone()),
     })
 }
-fn frame(v: Value) -> Result<Frame, String> {
-    let mut f = Fields::new(v)?;
-    let result = Frame {
-        hold: FrameHold::try_from(f.required::<u16>("hold")?).map_err(str::to_owned)?,
-        picture: PictureId(f.required("picture")?),
-        radius: radius(f.required("radius")?),
-        trail_appearance: optional_appearance(f.required("appearance")?),
-    };
-    f.finish()?;
-    Ok(result)
-}
-fn clip(f: &mut Fields) -> Result<Clip, String> {
-    let frames = f
-        .required::<Vec<Value>>("frames")?
-        .into_iter()
-        .map(frame)
-        .collect::<Result<Vec<_>, _>>()?;
+fn clip(r: &ClipRecord) -> Result<Clip, String> {
+    let frames = r.frames.iter().map(frame).collect::<Result<Vec<_>, _>>()?;
     if frames.is_empty() {
         return Err("empty clip".into());
     }
-    let ending = f.required::<String>("ending")?;
-    let repeat = f.or("repeat", 0usize)?;
-    let ending = match ending.as_str() {
+    let ending = match r.ending.as_str() {
         "Remove" => ClipEnding::Remove,
         "RepeatFrom" => ClipEnding::RepeatFrom(
-            ClipFrame::new(repeat, frames.len().saturating_sub(1)).ok_or("invalid repeat")?,
+            ClipFrame::new(r.repeat.unwrap_or(0), frames.len().saturating_sub(1))
+                .ok_or("invalid repeat")?,
         ),
         _ => return Err("unknown clip ending".into()),
     };
     Ok(Clip { frames, ending })
 }
-fn content(v: Value) -> Result<PowerBeam, String> {
-    let mut f = Fields::new(v)?;
-    let damage = Damage::try_from(f.required::<u16>("damage")?).map_err(str::to_owned)?;
-    let mut flying_clips = EnumMap::from_fn(|_| ClipId("Power".into()));
-    if let Some(map) = f.take::<BTreeMap<String, String>>("heading_clips")? {
-        let mut seen = EnumMap::<Heading, bool>::default();
-        for (h, c) in map {
-            let h = heading(&h)?;
-            seen[h] = true;
-            flying_clips[h] = ClipId(c);
-        }
-        if !seen.values().all(|v| *v) {
-            return Err("incomplete clip map".into());
-        }
-    }
+fn content(r: &ContentRecord) -> Result<PowerBeam, String> {
+    let damage = Damage::try_from(r.damage).map_err(str::to_owned)?;
+    let flying_clips = r.heading_clips.as_ref().map_or_else(
+        || EnumMap::from_fn(|_| ClipId("Power".into())),
+        |m| m.clone().map(|_, c| ClipId(c)),
+    );
     let mut clips = BTreeMap::new();
-    for (id, v) in f.required::<BTreeMap<String, Value>>("clips")? {
-        let mut fields = Fields::new(v)?;
-        clips.insert(ClipId(id), clip(&mut fields)?);
-        fields.finish()?;
+    for (id, c) in &r.clips {
+        clips.insert(ClipId(id.clone()), clip(c)?);
     }
-    f.finish()?;
     let result = PowerBeam {
         damage,
         flying_clips,
@@ -399,15 +899,14 @@ fn arsenal(beam: PowerBeam) -> WeaponContent {
         missile: missile_content(),
     }
 }
-fn intro_shot(v: Value) -> Result<(ShotSlot, ShotState), String> {
-    let mut f = Fields::new(v)?;
-    let slot = slot(f.required("slot")?)?;
-    let kind = match f.or("kind", "Missile".to_owned())?.as_str() {
+fn intro_shot(r: &IntroShotRecord) -> Result<(ShotSlot, ShotState), String> {
+    let slot = slot(r.slot.ok_or("missing slot")?)?;
+    let kind = match r.kind.as_deref().unwrap_or("Missile") {
         "Missile" => ShotKind::Missile(MissileLaunch::Launched),
         "Beam" => ShotKind::Beam,
         _ => return Err("unknown kind".into()),
     };
-    let impact = match f.or("phase", "Flying".to_owned())?.as_str() {
+    let impact = match r.phase.as_deref().unwrap_or("Flying") {
         "Flying" => false,
         "Impact" => true,
         _ => return Err("unknown phase".into()),
@@ -422,24 +921,25 @@ fn intro_shot(v: Value) -> Result<(ShotSlot, ShotState), String> {
     let body = ShotBody {
         kind,
         position: Axes {
-            x: FixedPosition(f.or("x", x)?),
-            y: FixedPosition(f.or("y", y)?),
+            x: FixedPosition(r.x.unwrap_or(x)),
+            y: FixedPosition(r.y.unwrap_or(y)),
         },
         heading: Heading::Left,
         speed: Axes {
-            x: BeamSpeed(f.or("speed", MISSILE_SPEED)?),
+            x: BeamSpeed(r.speed.unwrap_or(MISSILE_SPEED)),
             y: BeamSpeed(0),
         },
-        radius: radius(f.or("radius", TEST_RADIUS)?),
-        damage: Damage::try_from(f.or::<u16>("damage", MISSILE_DAMAGE)?).map_err(str::to_owned)?,
-        trail: FrameWord(f.or("trail", MISSILE_TRAIL)?),
+        radius: radius(r.radius.unwrap_or(TEST_RADIUS)),
+        damage: Damage::try_from(r.damage.unwrap_or(MISSILE_DAMAGE)).map_err(str::to_owned)?,
+        trail: FrameWord(r.trail.unwrap_or(MISSILE_TRAIL)),
         clip: ClipId(clip.into()),
-        next_frame: ClipFrame::at(f.or("next_frame", MISSILE_NEXT)?),
-        remaining_hold: FrameWord(f.or("hold", MISSILE_HOLD)?),
-        picture: Some(PictureId(f.or("picture", "Dart".to_owned())?)),
+        next_frame: ClipFrame::at(r.next_frame.unwrap_or(MISSILE_NEXT)),
+        remaining_hold: FrameWord(r.hold.unwrap_or(MISSILE_HOLD)),
+        picture: Some(PictureId(
+            r.picture.clone().unwrap_or_else(|| "Dart".to_owned()),
+        )),
         trail_appearance: Some(TrailAppearanceId(PLUME.into())),
     };
-    f.finish()?;
     let shot = if impact {
         ShotState::Impact { body }
     } else {
@@ -450,16 +950,27 @@ fn intro_shot(v: Value) -> Result<(ShotSlot, ShotState), String> {
     };
     Ok((slot, shot))
 }
-fn intro_shot_value(slot: ShotSlot, shot: &ShotState) -> Option<Value> {
+fn intro_shot_value(slot: ShotSlot, shot: &ShotState) -> Option<IntroShotRecord> {
     let b = shot.body()?;
     let kind = if b.kind == ShotKind::Beam {
         "Beam"
     } else {
         "Missile"
     };
-    Some(
-        object!("slot":slot_number(slot),"kind":kind,"phase":phase(shot),"x":b.position.x.0,"y":b.position.y.0,"speed":b.speed.x.0,"trail":b.trail.0,"damage":b.damage.value(),"hold":b.remaining_hold.0,"next_frame":b.next_frame.index(),"radius":pair(b.radius).map(|v|v.0),"picture":b.picture.as_ref().map_or("None",|p|p.0.as_str())),
-    )
+    Some(IntroShotRecord {
+        slot: Some(slot_number(slot)),
+        kind: Some(kind.into()),
+        phase: Some(phase(shot).into()),
+        x: Some(b.position.x.0),
+        y: Some(b.position.y.0),
+        speed: Some(b.speed.x.0),
+        trail: Some(b.trail.0),
+        damage: Some(b.damage.value()),
+        hold: Some(b.remaining_hold.0),
+        next_frame: Some(b.next_frame.index()),
+        radius: Some(pair(b.radius).map(|v| v.0)),
+        picture: Some(b.picture.as_ref().map_or("None", |p| p.0.as_str()).into()),
+    })
 }
 fn exhaust_clip_position(
     age: i64,
@@ -497,22 +1008,15 @@ fn exhaust_age(puff: &ExhaustPuff, frames: &[ExhaustFrame]) -> i64 {
 fn plume_frames(missile: &MissileContent) -> &[ExhaustFrame] {
     &missile.exhaust[&TrailAppearanceId(PLUME.into())].frames
 }
-fn intro_puff(v: Value, frames: &[ExhaustFrame]) -> Result<(usize, ExhaustSlot), String> {
-    let mut f = Fields::new(v)?;
-    let position: usize = f.required("slot")?;
-    if position >= EXHAUST_POSITIONS {
+fn intro_puff(r: &PuffRecord, frames: &[ExhaustFrame]) -> Result<(usize, ExhaustSlot), String> {
+    if r.slot >= EXHAUST_POSITIONS {
         return Err("invalid exhaust position".into());
     }
-    let at = Axes {
-        x: f.required("x")?,
-        y: f.required("y")?,
-    };
-    let (picture, next, remaining) = exhaust_clip_position(f.required("age")?, frames)?;
-    f.finish()?;
+    let (picture, next, remaining) = exhaust_clip_position(r.age, frames)?;
     Ok((
-        position,
+        r.slot,
         ExhaustSlot::Puff(ExhaustPuff {
-            position: at,
+            position: Axes { x: r.x, y: r.y },
             appearance: TrailAppearanceId(PLUME.into()),
             picture,
             next_frame: ClipFrame::at(next),
@@ -520,45 +1024,48 @@ fn intro_puff(v: Value, frames: &[ExhaustFrame]) -> Result<(usize, ExhaustSlot),
         }),
     ))
 }
-fn puffs_value(s: &State, frames: &[ExhaustFrame]) -> Vec<Value> {
+fn puffs_value(s: &State, frames: &[ExhaustFrame]) -> Vec<PuffRecord> {
     s.exhaust
         .iter()
         .enumerate()
         .filter_map(|(position, e)| match e {
-            ExhaustSlot::Puff(p) => Some(
-                object!("slot":position,"x":p.position.x,"y":p.position.y,"age":exhaust_age(p,frames)),
-            ),
+            ExhaustSlot::Puff(p) => Some(PuffRecord {
+                slot: position,
+                x: p.position.x,
+                y: p.position.y,
+                age: exhaust_age(p, frames),
+            }),
             ExhaustSlot::Free => None,
         })
         .collect()
 }
-fn intro_state(f: &mut Fields, missile: &MissileContent) -> Result<State, String> {
+fn intro_state(r: &IntroStateRecord, missile: &MissileContent) -> Result<State, String> {
     let mut s = empty_state();
-    s.count = ShotCount(f.or("count", 0)?);
-    s.cooldown = FrameWord(f.or("cooldown", 0)?);
-    for v in f.or::<Vec<Value>>("shots", vec![])? {
+    s.count = ShotCount(r.count.unwrap_or(0));
+    s.cooldown = FrameWord(r.cooldown.unwrap_or(0));
+    for v in r.shots.iter().flatten() {
         let (slot, shot) = intro_shot(v)?;
         s.slots[slot] = shot;
     }
-    for v in f.or::<Vec<Value>>("puffs", vec![])? {
+    for v in r.puffs.iter().flatten() {
         let (position, puff) = intro_puff(v, plume_frames(missile))?;
         s.exhaust[position] = puff;
     }
     Ok(s)
 }
-fn intro_input(f: &mut Fields, mode: UpdateMode) -> Result<UpdateInput, String> {
-    let drift = f.or::<i16>("drift", 0)?.cast_unsigned();
+fn intro_input(r: &IntroInputRecord, mode: UpdateMode) -> UpdateInput {
+    let drift = r.drift.unwrap_or(0).cast_unsigned();
     let flat = offset(MISSILE_ORIGIN);
-    let aim = if f.or("muzzle_available", true)? {
+    let aim = if r.muzzle_available.unwrap_or(true) {
         MuzzleAim::Aimed(Heading::Left)
     } else {
         MuzzleAim::Forbidden
     };
-    let width = f.or("width_screens", 1)?;
+    let width = r.width_screens.unwrap_or(1);
     let cannon = CannonInput {
-        shoot: f.or("held", false)?,
-        new_press: f.or("fresh", false)?,
-        previous_new_press: f.or("prior", false)?,
+        shoot: r.held.unwrap_or(false),
+        new_press: r.fresh.unwrap_or(false),
+        previous_new_press: r.prior.unwrap_or(false),
         muzzle: Muzzle {
             aim,
             lift: 0,
@@ -569,41 +1076,40 @@ fn intro_input(f: &mut Fields, mode: UpdateMode) -> Result<UpdateInput, String> 
         moving_muzzle: false,
         pending_aim: None,
         centre: SamusCentre(Axes {
-            x: f.or("x", SAMUS_X)?,
-            y: f.or("y", SAMUS_Y)?,
+            x: r.x.unwrap_or(SAMUS_X),
+            y: r.y.unwrap_or(SAMUS_Y),
         }),
     };
     let mut inheritance = Inheritance::stationary();
     inheritance.left.whole = drift.wrapping_shr(BYTE);
     inheritance.camera_vertical_fraction = PixelFraction((drift & BYTE_MASK).wrapping_shl(BYTE));
-    Ok(UpdateInput {
+    UpdateInput {
         mode,
         time_stopped: false,
         cannon,
         inheritance,
         camera: ScreenOrigin(axes([0, 0])),
         room: RoomScreens(axes([width, width])),
-    })
+    }
 }
-fn intro_update(f: &mut Fields) -> Result<Value, String> {
+fn intro_update(r: &IntroUpdateBefore) -> Result<IntroUpdateAfter, String> {
     let content = arsenal(invented_content(radius(TEST_RADIUS)));
-    let mut s = intro_state(f, &content.missile)?;
-    let mode = match f.or("mode", "CannonAndShots".to_owned())?.as_str() {
+    let mut s = intro_state(&r.state, &content.missile)?;
+    let mode = match r.mode.as_deref().unwrap_or("CannonAndShots") {
         "CannonAndShots" => Some(UpdateMode::CannonAndShots),
         "ShotsOnly" => Some(UpdateMode::ShotsOnly),
         "Hold" => None,
         _ => return Err("unknown mode".into()),
     };
-    let input = intro_input(f, mode.unwrap_or(UpdateMode::ShotsOnly))?;
+    let input = intro_input(&r.input, mode.unwrap_or(UpdateMode::ShotsOnly));
     let supply = MissileSupply {
-        eligible: f.or("eligible", true)?,
-        selected: f.or("selected", true)?,
-        ammo: f.or("ammo", MISSILE_AMMO)?,
-        cancel_after_shot: f.or("cancel_on_fire", false)?,
+        eligible: r.eligible.unwrap_or(true),
+        selected: r.selected.unwrap_or(true),
+        ammo: r.ammo.unwrap_or(MISSILE_AMMO),
+        cancel_after_shot: r.cancel_on_fire.unwrap_or(false),
     };
     let mut world = ScriptedWorld::new(vec![]);
-    world.point_blocks = f.or("block", false)?;
-    let hit_slot = f.take::<usize>("hit_slot")?;
+    world.point_blocks = r.block.unwrap_or(false);
     let outcome = match mode {
         Some(_) => update_intro_fight(
             &mut s,
@@ -618,19 +1124,15 @@ fn intro_update(f: &mut Fields) -> Result<Value, String> {
             candidates: vec![],
         },
     };
-    let hit = match hit_slot {
+    let hit = match r.hit_slot {
         Some(index) => encounter_hit(&mut s, slot(index)?, &content.missile).then_some(index),
         None => None,
     };
-    let restored: State = value(&s)
-        .try_into()
-        .map_err(|e: toml::de::Error| e.to_string())?;
-    assert_eq!(s, restored, "complete State serde roundtrip");
-    let mut out = intro_outcome(&s, &outcome, &world, supply, &content.missile);
-    if let (Value::Table(table), Some(index)) = (&mut out, hit) {
-        table.insert("hit".into(), value(index));
-    }
-    Ok(out)
+    assert_eq!(s, roundtrip(&s)?, "complete State serde roundtrip");
+    Ok(IntroUpdateAfter {
+        hit,
+        ..intro_outcome(&s, &outcome, &world, supply, &content.missile)
+    })
 }
 fn intro_outcome(
     s: &State,
@@ -638,7 +1140,7 @@ fn intro_outcome(
     world: &ScriptedWorld,
     supply: MissileSupply,
     missile: &MissileContent,
-) -> Value {
+) -> IntroUpdateAfter {
     let events = &outcome.events;
     let debit = events.iter().filter(|e| **e == Event::MissileDebit).count();
     let protection = events
@@ -685,110 +1187,132 @@ fn intro_outcome(
         .iter()
         .filter_map(|(slot, shot)| intro_shot_value(slot, shot))
         .collect::<Vec<_>>();
-    let ammo = usize::from(supply.ammo).saturating_sub(debit);
-    object!("ammo":ammo,"cooldown":s.cooldown.0,"count":s.count.0,"debit":debit,"protection":protection,"sounds":sounds,"contacts":contacts,"candidates":candidates,"shots":shots,"deselect":events.contains(&Event::ClearSelection),"exhaust":exhaust,"puffs":puffs_value(s,plume_frames(missile)))
+    IntroUpdateAfter {
+        ammo: Some(usize::from(supply.ammo).saturating_sub(debit)),
+        cooldown: Some(s.cooldown.0),
+        count: Some(s.count.0),
+        debit: Some(debit),
+        protection: Some(protection),
+        sounds: Some(sounds),
+        contacts: Some(contacts),
+        candidates: Some(candidates),
+        shots: Some(shots),
+        deselect: Some(events.contains(&Event::ClearSelection)),
+        exhaust: Some(exhaust),
+        puffs: Some(puffs_value(s, plume_frames(missile))),
+        hit: None,
+    }
 }
-fn intro_draw(f: &mut Fields) -> Result<Value, String> {
+fn intro_draw(r: &IntroDrawBefore) -> Result<IntroDrawAfter, String> {
     let missile = missile_content();
-    let mut s = intro_state(f, &missile)?;
-    let view = ScreenOrigin(axes(f.or("view", [0, 0])?));
-    let visits: usize = f.required("visits")?;
+    let mut s = intro_state(&r.state, &missile)?;
+    let view = ScreenOrigin(axes(r.view.unwrap_or([0, 0])));
     let mut drawn = vec![];
-    for _ in 0..visits {
+    for _ in 0..r.visits {
         let p = intro_pictures(&mut s, view, &missile);
         let missiles = p.missiles.into_iter().map(|i| (i.picture, i.screen));
         let exhaust = p.exhaust.into_iter().map(|i| (i.picture, i.screen));
-        drawn.extend(missiles.chain(exhaust).map(|(picture, screen)| {
-            Value::Array(vec![value(picture.0), value(screen.0.x), value(screen.0.y)])
-        }));
+        drawn.extend(
+            missiles
+                .chain(exhaust)
+                .map(|(picture, screen)| (picture.0, screen.0.x, screen.0.y)),
+        );
     }
-    Ok(object!("pictures":drawn,"puffs":puffs_value(&s,plume_frames(&missile))))
+    Ok(IntroDrawAfter {
+        pictures: Some(drawn),
+        puffs: Some(puffs_value(&s, plume_frames(&missile))),
+    })
 }
-fn body(f: &mut Fields) -> Result<ShotBody, String> {
+fn body(r: &BodyRecord) -> Result<ShotBody, String> {
     let mut body = ShotBody {
         kind: ShotKind::Beam,
-        position: axes(
-            f.or::<[u32; 2]>("position", TEST_POSITION)?
-                .map(FixedPosition),
-        ),
-        heading: heading(&f.or("heading", "Right".to_owned())?)?,
+        position: axes(r.position.unwrap_or(TEST_POSITION).map(FixedPosition)),
+        heading: r.heading.unwrap_or(Heading::Right),
         speed: axes(
-            f.or::<[u16; 2]>("speed", [0, 0])?
+            r.speed
+                .unwrap_or([0, 0])
                 .map(|v| BeamSpeed(v.cast_signed())),
         ),
-        radius: radius(f.or("radius", TEST_RADIUS)?),
-        damage: Damage::try_from(f.or::<u16>("damage", TEST_DAMAGE)?).map_err(str::to_owned)?,
-        trail: FrameWord(f.or("trail", 0)?),
-        clip: ClipId(f.or("clip", "Power".to_owned())?),
-        next_frame: ClipFrame::at(f.or("next", 0)?),
-        remaining_hold: FrameWord(f.or("remaining", 1)?),
-        picture: optional_picture(f.or("picture", "None".to_owned())?),
-        trail_appearance: optional_appearance(f.or("appearance", "None".to_owned())?),
+        radius: radius(r.radius.unwrap_or(TEST_RADIUS)),
+        damage: Damage::try_from(r.damage.unwrap_or(TEST_DAMAGE)).map_err(str::to_owned)?,
+        trail: FrameWord(r.trail.unwrap_or(0)),
+        clip: ClipId(r.clip.clone().unwrap_or_else(|| "Power".to_owned())),
+        next_frame: ClipFrame::at(r.next.unwrap_or(0)),
+        remaining_hold: FrameWord(r.remaining.unwrap_or(1)),
+        picture: optional_picture(r.picture.clone().unwrap_or_else(|| "None".to_owned())),
+        trail_appearance: optional_appearance(
+            r.appearance.clone().unwrap_or_else(|| "None".to_owned()),
+        ),
     };
-    if let Some(centre) = f.take::<[u16; 2]>("centre")? {
+    if let Some(centre) = r.centre {
         body.position = axes(centre.map(|v| FixedPosition::from_parts(v, PixelFraction(0))));
     }
     Ok(body)
 }
-fn shot(v: Value) -> Result<ShotState, String> {
-    let mut f = Fields::new(v)?;
-    let phase = f.required::<String>("phase")?;
-    let result = if phase == "Free" {
-        ShotState::Free {
-            trail: FrameWord(f.or("trail", 0)?),
-            retained_fraction: axes(
-                f.or::<[u16; 2]>("retained_fraction", [0, 0])?
-                    .map(PixelFraction),
-            ),
+fn shot(r: &ShotRecord) -> Result<ShotState, String> {
+    if r.phase == "Free" {
+        let free_keys = BodyRecord {
+            trail: r.body.trail,
+            ..BodyRecord::default()
+        };
+        if r.consumed.is_some() || r.body != free_keys {
+            return Err("a free slot holds only its trail and retained fraction".into());
         }
-    } else {
-        let body = body(&mut f)?;
-        match phase.as_str() {
-            "Flying" => ShotState::Flying {
-                body,
-                consumed: f.or("consumed", false)?,
-            },
-            "Impact" => ShotState::Impact { body },
-            _ => return Err("unknown phase".into()),
-        }
-    };
-    f.finish()?;
-    Ok(result)
+        return Ok(ShotState::Free {
+            trail: FrameWord(r.body.trail.unwrap_or(0)),
+            retained_fraction: axes(r.retained_fraction.unwrap_or([0, 0]).map(PixelFraction)),
+        });
+    }
+    if r.retained_fraction.is_some() {
+        return Err("only a free slot retains a fraction".into());
+    }
+    let body = body(&r.body)?;
+    match r.phase.as_str() {
+        "Flying" => Ok(ShotState::Flying {
+            body,
+            consumed: r.consumed.unwrap_or(false),
+        }),
+        "Impact" if r.consumed.is_none() => Ok(ShotState::Impact { body }),
+        _ => Err(format!("unknown phase {} or fields", r.phase)),
+    }
 }
-fn state(v: Value) -> Result<State, String> {
-    let mut f = Fields::new(v)?;
+fn state(r: &StateRecord) -> Result<State, String> {
     let mut s = empty_state();
-    s.cooldown = FrameWord(f.required("cooldown")?);
-    s.count = ShotCount(f.required("count")?);
-    let slots = f.required::<Vec<Value>>("slots")?;
-    if slots.len() != TEST_SLOTS {
+    s.cooldown = FrameWord(r.cooldown);
+    s.count = ShotCount(r.count);
+    if r.slots.len() != TEST_SLOTS {
         return Err("expected five slots".into());
     }
-    for (i, v) in slots.into_iter().enumerate() {
+    for (i, v) in r.slots.iter().enumerate() {
         s.slots[slot(i)?] = shot(v)?;
     }
-    f.finish()?;
     Ok(s)
 }
 fn empty_state() -> State {
     State::newly_created()
 }
-fn replaced_state(f: &mut Fields) -> Result<State, String> {
-    let missile = missile_content();
-    let mut s = state(f.required("state")?)?;
-    for v in f.required::<Vec<Value>>("puffs")? {
-        let (position, puff) = intro_puff(v, plume_frames(&missile))?;
-        s.exhaust[position] = puff;
-    }
-    Ok(s)
+fn flying_alone(body: ShotBody) -> State {
+    let mut s = empty_state();
+    s.count = ShotCount(1);
+    s.slots[ShotSlot::Slot0] = ShotState::Flying {
+        body,
+        consumed: false,
+    };
+    s
 }
-fn creation(f: &mut Fields) -> Result<Value, String> {
-    let _replaced = replaced_state(f)?;
-    let made = State::newly_created();
+fn creation(r: &CreatedBefore) -> Result<CreatedAfter, String> {
     let missile = missile_content();
-    Ok(
-        object!("state":state_value(&made),"puffs":puffs_value(&made,plume_frames(&missile)),"events":Vec::<Value>::new()),
-    )
+    let mut replaced = state(&r.state)?;
+    for v in &r.puffs {
+        let (position, puff) = intro_puff(v, plume_frames(&missile))?;
+        replaced.exhaust[position] = puff;
+    }
+    let made = State::newly_created();
+    Ok(CreatedAfter {
+        state: state_value(&made),
+        puffs: puffs_value(&made, plume_frames(&missile)),
+        events: vec![],
+    })
 }
 fn validate_state(s: &State, content: &PowerBeam) -> Result<(), String> {
     for shot in s.slots.values() {
@@ -811,60 +1335,110 @@ fn phase(s: &ShotState) -> &'static str {
         ShotState::Impact { .. } => "Impact",
     }
 }
-fn body_value(b: &ShotBody) -> toml::Table {
-    let Value::Table(v) = object!("heading":heading_name(b.heading),"position":pair(b.position).map(|v|v.0),"speed":pair(b.speed).map(|v|v.0.cast_unsigned()),"radius":pair(b.radius).map(|v|v.0),"damage":b.damage.value(),"trail":b.trail.0,"clip":&b.clip.0,"remaining":b.remaining_hold.0,"next":b.next_frame.index(),"picture":b.picture.as_ref().map_or("None",|v|v.0.as_str()),"appearance":b.trail_appearance.as_ref().map_or("None",|v|v.0.as_str()))
-    else {
-        panic!("object macro must create tables");
-    };
-    v
+fn body_value(b: &ShotBody) -> BodyRecord {
+    BodyRecord {
+        heading: Some(b.heading),
+        position: Some(pair(b.position).map(|v| v.0)),
+        speed: Some(pair(b.speed).map(|v| v.0.cast_unsigned())),
+        radius: Some(pair(b.radius).map(|v| v.0)),
+        damage: Some(b.damage.value()),
+        trail: Some(b.trail.0),
+        clip: Some(b.clip.0.clone()),
+        remaining: Some(b.remaining_hold.0),
+        next: Some(b.next_frame.index()),
+        picture: Some(name_or_none(b.picture.as_ref().map(|v| &v.0))),
+        appearance: Some(name_or_none(b.trail_appearance.as_ref().map(|v| &v.0))),
+        centre: None,
+    }
 }
-fn shot_value(s: &ShotState) -> Value {
-    let mut v = s.body().map_or_else(toml::Table::new, body_value);
-    v.insert("phase".into(), value(phase(s)));
+fn name_or_none(name: Option<&String>) -> String {
+    name.map_or_else(|| "None".to_owned(), Clone::clone)
+}
+fn body_after(b: &ShotBody, shot: &ShotState) -> BodyAfter {
+    let r = body_value(b);
+    BodyAfter {
+        heading: r.heading,
+        position: r.position,
+        speed: r.speed,
+        radius: r.radius,
+        damage: r.damage,
+        trail: r.trail,
+        clip: r.clip,
+        remaining: r.remaining,
+        next: r.next,
+        picture: r.picture,
+        appearance: r.appearance,
+        phase: Some(phase(shot).into()),
+        ..BodyAfter::default()
+    }
+}
+fn shot_value(s: &ShotState) -> ShotRecord {
     match s {
         ShotState::Free {
             trail,
             retained_fraction,
-        } => {
-            v.insert("trail".into(), value(trail.0));
-            v.insert(
-                "retained_fraction".into(),
-                value(pair(*retained_fraction).map(|v| v.0)),
-            );
-        }
-        ShotState::Flying { consumed, .. } => {
-            v.insert("consumed".into(), value(consumed));
-        }
-        ShotState::Impact { .. } => {}
+        } => ShotRecord {
+            phase: phase(s).into(),
+            consumed: None,
+            retained_fraction: Some(pair(*retained_fraction).map(|v| v.0)),
+            body: BodyRecord {
+                trail: Some(trail.0),
+                ..BodyRecord::default()
+            },
+        },
+        ShotState::Flying { body, consumed } => ShotRecord {
+            phase: phase(s).into(),
+            consumed: Some(*consumed),
+            retained_fraction: None,
+            body: body_value(body),
+        },
+        ShotState::Impact { body } => ShotRecord {
+            phase: phase(s).into(),
+            consumed: None,
+            retained_fraction: None,
+            body: body_value(body),
+        },
     }
-    Value::Table(v)
 }
-fn state_value(s: &State) -> Value {
-    object!("cooldown":s.cooldown.0,"count":s.count.0,"slots":s.slots.values().map(shot_value).collect::<Vec<_>>())
+fn state_value(s: &State) -> StateRecord {
+    StateRecord {
+        cooldown: s.cooldown.0,
+        count: s.count.0,
+        slots: s.slots.values().map(shot_value).collect(),
+    }
 }
-fn event_value(e: &Event) -> Value {
+fn event_value(e: &Event) -> EventRecord {
     match e {
-        Event::FireSound(s) => object!("kind":"FireSound","slot":slot_number(*s)),
-        Event::Protection(n) => object!("kind":"Protection","updates":n.0),
-        Event::PendingAimConsumed => object!("kind":"PendingAimConsumed"),
-        Event::ImpactSound(s) => object!("kind":"ImpactSound","slot":slot_number(*s)),
+        Event::FireSound(s) => EventRecord::FireSound {
+            slot: slot_number(*s),
+        },
+        Event::Protection(n) => EventRecord::Protection { updates: n.0 },
+        Event::PendingAimConsumed => EventRecord::PendingAimConsumed,
+        Event::ImpactSound(s) => EventRecord::ImpactSound {
+            slot: slot_number(*s),
+        },
         Event::Trail {
             slot,
             position,
             picture,
             appearance,
-        } => {
-            object!("kind":"Trail","slot":slot_number(*slot),"position":pair(*position).map(|v|v.0),"picture":picture.as_ref().map_or("None",|v|v.0.as_str()),"appearance":appearance.as_ref().map_or("None",|v|v.0.as_str()))
-        }
-        Event::MissileDebit => object!("kind":"MissileDebit"),
-        Event::ClearSelection => object!("kind":"ClearSelection"),
+        } => EventRecord::Trail {
+            slot: slot_number(*slot),
+            position: pair(*position).map(|v| v.0),
+            picture: name_or_none(picture.as_ref().map(|v| &v.0)),
+            appearance: name_or_none(appearance.as_ref().map(|v| &v.0)),
+        },
+        Event::MissileDebit => EventRecord::MissileDebit,
+        Event::ClearSelection => EventRecord::ClearSelection,
         Event::PuffRequest {
             slot,
             centre,
             appearance,
-        } => {
-            object!("kind":"PuffRequest","slot":slot_number(*slot),"centre":pair(*centre),"appearance":appearance.as_ref().map_or("None",|v|v.0.as_str()))
-        }
+        } => EventRecord::PuffRequest {
+            slot: slot_number(*slot),
+            centre: pair(*centre),
+            appearance: name_or_none(appearance.as_ref().map(|v| &v.0)),
+        },
     }
 }
 struct ScriptedWorld {
@@ -913,98 +1487,130 @@ impl World for ScriptedWorld {
         }
     }
 }
-fn contact_value((c, visited): &(Contact, Vec<u16>)) -> Value {
-    object!("slot":slot_number(c.slot),"heading":heading_name(c.heading),"axis":format!("{:?}",c.axis),"centre":pair(c.centre),"radius":pair(c.radius).map(|v|v.0),"leading":c.leading_boundary,"start":c.perpendicular_start,"count":c.cell_count,"visited":visited)
+fn contact_value((c, visited): &(Contact, Vec<u16>)) -> ContactRecord {
+    ContactRecord {
+        slot: slot_number(c.slot),
+        heading: c.heading,
+        axis: format!("{:?}", c.axis),
+        centre: pair(c.centre),
+        radius: pair(c.radius).map(|v| v.0),
+        leading: c.leading_boundary,
+        start: c.perpendicular_start,
+        count: c.cell_count,
+        visited: visited.clone(),
+    }
 }
-fn input(f: &mut Fields) -> Result<UpdateInput, String> {
-    let mode = match f.or("mode", "CannonAndShots".to_owned())?.as_str() {
+fn input(r: &InputRecord) -> Result<UpdateInput, String> {
+    let mode = match r.mode.as_deref().unwrap_or("CannonAndShots") {
         "CannonAndShots" => UpdateMode::CannonAndShots,
         "ShotsOnly" => UpdateMode::ShotsOnly,
         _ => return Err("unknown mode".into()),
     };
     Ok(UpdateInput {
         mode,
-        time_stopped: f.or("frozen", false)?,
-        cannon: cannon(f)?,
-        inheritance: inheritance(f)?,
-        camera: ScreenOrigin(axes(f.or("camera", [0, 0])?)),
-        room: RoomScreens(axes(f.or("room_screens", TEST_ROOM)?)),
+        time_stopped: r.frozen.unwrap_or(false),
+        cannon: cannon(&r.cannon)?,
+        inheritance: inheritance(&r.inheritance),
+        camera: ScreenOrigin(axes(r.camera.unwrap_or([0, 0]))),
+        room: RoomScreens(axes(r.room_screens.unwrap_or(TEST_ROOM))),
     })
 }
-fn complete(f: &mut Fields, rules: Rules) -> Result<Value, String> {
-    let mut s = state(f.required("state")?)?;
-    let mut fields = Fields::new(f.required("input")?)?;
-    let consumed = fields.or::<Vec<usize>>("consumed_slots", vec![])?;
-    let i = input(&mut fields)?;
-    fields.finish()?;
-    let c = content(f.required("content")?)?;
+fn complete(r: &UpdateBefore, rules: Rules) -> Result<UpdateAfter, String> {
+    let mut s = state(&r.state)?;
+    let i = input(&r.input)?;
+    let c = content(&r.content)?;
     validate_state(&s, &c)?;
-    let mut world = ScriptedWorld::new(f.or("world", vec![])?);
+    let mut world = ScriptedWorld::new(r.world.clone().unwrap_or_default());
     let events = update(&mut s, &i, &c, rules, &mut world);
-    for index in consumed {
-        s.consume(slot(index)?);
+    for index in r.input.consumed_slots.iter().flatten() {
+        s.consume(slot(*index)?);
     }
-    let restored: State = value(&s)
-        .try_into()
-        .map_err(|e: toml::de::Error| e.to_string())?;
-    assert_eq!(s, restored, "complete State serde roundtrip");
-    Ok(
-        object!("state":state_value(&s),"events":events.iter().map(event_value).collect::<Vec<_>>(),"contacts":world.visits.iter().map(contact_value).collect::<Vec<_>>()),
-    )
+    assert_eq!(s, roundtrip(&s)?, "complete State serde roundtrip");
+    Ok(UpdateAfter {
+        state: state_value(&s),
+        events: events.iter().map(event_value).collect(),
+        contacts: world.visits.iter().map(contact_value).collect(),
+    })
 }
-fn spawning(f: &mut Fields) -> Result<Value, String> {
-    let cinput = cannon(f)?;
+fn spawning(r: &SpawnBefore) -> Result<SpawnAfter, String> {
+    let cinput = cannon(&r.cannon)?;
     let mut state = empty_state();
-    state.cooldown = FrameWord(f.required("cooldown")?);
-    state.count = ShotCount(f.required("count")?);
-    let damages = f.required::<[u16; 5]>("damages")?;
-    let mut content = invented_content(radius(f.required("radius")?));
-    content.damage = Damage::try_from(f.required::<u16>("damage")?).map_err(str::to_owned)?;
-    for (i, d) in damages.into_iter().enumerate() {
+    state.cooldown = FrameWord(r.cooldown);
+    state.count = ShotCount(r.count);
+    let mut content = invented_content(radius(r.radius));
+    content.damage = Damage::try_from(r.damage).map_err(str::to_owned)?;
+    for (i, d) in r.damages.into_iter().enumerate() {
         if d != 0 {
-            let mut fields = Fields::new(object!("damage":d))?;
             state.slots[slot(i)?] = ShotState::Flying {
-                body: body(&mut fields)?,
+                body: body(&BodyRecord {
+                    damage: Some(d),
+                    ..BodyRecord::default()
+                })?,
                 consumed: false,
             };
-            fields.finish()?;
         }
     }
     update_spacing(&mut state.cooldown, UpdateMode::CannonAndShots, false);
     let mut events = vec![];
     let spawned = prepare_shot(&mut state, &cinput, &content, &mut events);
-    let mut out = Fields::new(
-        object!("spawned":spawned.is_some(),"cooldown":state.cooldown.0,"count":state.count.0),
-    )?
-    .values;
-    if let Some(s) = spawned
-        && let Some(b) = state.slots[s].body()
-    {
-        let protection = events
-            .iter()
-            .find_map(|e| {
-                if let Event::Protection(n) = e {
-                    Some(n.0)
-                } else {
-                    None
-                }
-            })
-            .ok_or("missing protection request")?;
-        out.extend(Fields::new(object!("slot":slot_number(s),"heading":heading_name(b.heading),"centre":[b.position.x.integer(),b.position.y.integer()],"pending_used":events.contains(&Event::PendingAimConsumed),"trail":b.trail.0,"damage":b.damage.value(),"remaining":b.remaining_hold.0,"next":b.next_frame.index(),"radius":pair(b.radius).map(|v|v.0),"fire_sound":events.contains(&Event::FireSound(s)),"invincibility":protection))?.values);
+    let out = SpawnAfter {
+        spawned: Some(spawned.is_some()),
+        cooldown: Some(state.cooldown.0),
+        count: Some(state.count.0),
+        ..SpawnAfter::default()
+    };
+    let Some((s, b)) = spawned.and_then(|s| Some((s, state.slots[s].body()?))) else {
+        return Ok(out);
+    };
+    let protection = events
+        .iter()
+        .find_map(|e| {
+            if let Event::Protection(n) = e {
+                Some(n.0)
+            } else {
+                None
+            }
+        })
+        .ok_or("missing protection request")?;
+    Ok(SpawnAfter {
+        slot: Some(slot_number(s)),
+        heading: Some(b.heading),
+        centre: Some([b.position.x.integer(), b.position.y.integer()]),
+        pending_used: Some(events.contains(&Event::PendingAimConsumed)),
+        trail: Some(b.trail.0),
+        damage: Some(b.damage.value()),
+        remaining: Some(b.remaining_hold.0),
+        next: Some(b.next_frame.index()),
+        radius: Some(pair(b.radius).map(|v| v.0)),
+        fire_sound: Some(events.contains(&Event::FireSound(s))),
+        invincibility: Some(protection),
+        ..out
+    })
+}
+fn origin(r: &CannonRecord) -> Result<OriginAfter, String> {
+    let input = cannon(r)?;
+    Ok(cannon_origin(&input).map_or_else(
+        || OriginAfter {
+            valid: Some(false),
+            pending_used: Some(false),
+            ..OriginAfter::default()
+        },
+        |(h, c)| OriginAfter {
+            valid: Some(true),
+            pending_used: Some(input.pending_aim.is_some()),
+            heading: Some(h),
+            centre: Some(pair(c.0)),
+        },
+    ))
+}
+fn drift(r: &DriftBefore) -> DriftAfter {
+    let speed = inherited_motion(r.heading, inheritance(&r.inheritance));
+    DriftAfter {
+        speed: Some(pair(speed).map(|v| v.0.cast_unsigned())),
     }
-    Ok(Value::Table(out))
 }
-fn origin(f: &mut Fields) -> Result<Value, String> {
-    let input = cannon(f)?;
-    Ok(cannon_origin(&input).map_or_else(||object!("valid":false,"pending_used":false),|(h,c)|object!("valid":true,"pending_used":input.pending_aim.is_some(),"heading":heading_name(h),"centre":pair(c.0))))
-}
-fn drift(f: &mut Fields) -> Result<Value, String> {
-    let h = heading(&f.required::<String>("heading")?)?;
-    let speed = inherited_motion(h, inheritance(f)?);
-    Ok(object!("speed":pair(speed).map(|v|v.0.cast_unsigned())))
-}
-fn flight(f: &mut Fields, rules: Rules) -> Result<Value, String> {
-    let mut b = body(f)?;
+fn flight(r: &BodyRecord, rules: Rules) -> Result<MotionAfter, String> {
+    let mut b = body(r)?;
     accelerate(&mut b, rules);
     let aim = b.heading.axes();
     if aim.x != 0 {
@@ -1013,21 +1619,21 @@ fn flight(f: &mut Fields, rules: Rules) -> Result<Value, String> {
     if aim.y != 0 {
         b.position.y.move_by(b.speed.y);
     }
-    Ok(
-        object!("position":pair(b.position).map(|v|v.0),"speed":pair(b.speed).map(|v|v.0.cast_unsigned())),
-    )
+    Ok(MotionAfter {
+        position: Some(pair(b.position).map(|v| v.0)),
+        speed: Some(pair(b.speed).map(|v| v.0.cast_unsigned())),
+        contact_axes: None,
+    })
 }
-fn probe(f: &mut Fields) -> Result<Value, String> {
-    let blocked = f.or("blocked", false)?;
-    let mut b = body(f)?;
+fn probe(r: &ProbeBefore) -> Result<MotionAfter, String> {
+    let blocked = r.blocked.unwrap_or(false);
+    let mut b = body(&r.body)?;
     b.radius = radius([0, 0]);
     let mut shot = ShotState::Flying {
         body: b,
         consumed: false,
     };
-    let mut fields = Fields::new(object!())?;
-    let input = input(&mut fields)?;
-    fields.finish()?;
+    let input = input(&InputRecord::default())?;
     let mut world = ScriptedWorld::new(vec![vec![blocked; 16], vec![blocked; 16]]);
     let content = invented_content(radius([0, 0]));
     muzzle_contact(
@@ -1039,50 +1645,55 @@ fn probe(f: &mut Fields) -> Result<Value, String> {
         &mut vec![],
     );
     let b = shot.body().ok_or("probe lost body")?;
-    Ok(
-        object!("position":pair(b.position).map(|v|v.0),"speed":pair(b.speed).map(|v|v.0.cast_unsigned()),"contact_axes":world.visits.iter().map(|(c,_)|format!("{:?}",c.axis)).collect::<Vec<_>>()),
-    )
+    Ok(MotionAfter {
+        position: Some(pair(b.position).map(|v| v.0)),
+        speed: Some(pair(b.speed).map(|v| v.0.cast_unsigned())),
+        contact_axes: Some(
+            world
+                .visits
+                .iter()
+                .map(|(c, _)| format!("{:?}", c.axis))
+                .collect(),
+        ),
+    })
 }
-fn contact(f: &mut Fields) -> Result<Value, String> {
-    let axis = match f.required::<String>("axis")?.as_str() {
+fn contact(r: &ContactBefore) -> Result<ContactAfter, String> {
+    let axis = match r.axis.as_str() {
         "Horizontal" => Axis::Horizontal,
         "Vertical" => Axis::Vertical,
         _ => return Err("unknown axis".into()),
     };
-    let along = f.required::<u16>("centre")?;
-    let perpendicular = f.required("perpendicular")?;
-    let r = Radius(f.required("radius")?);
-    let across = Radius(f.required("perpendicular_radius")?);
-    let speed = BeamSpeed(f.required::<u16>("speed")?.cast_signed());
-    let screens = f.required("screens")?;
-    let responses = f.or::<Vec<bool>>("responses", vec![])?;
+    let along = r.centre;
+    let perpendicular = r.perpendicular;
+    let rad = Radius(r.radius);
+    let across = Radius(r.perpendicular_radius);
+    let speed = BeamSpeed(r.speed.cast_signed());
+    let screens = r.screens;
     let (centre, radius) = match axis {
         Axis::Horizontal => (
             Axes {
                 x: along,
                 y: perpendicular,
             },
-            Axes { x: r, y: across },
+            Axes { x: rad, y: across },
         ),
         Axis::Vertical => (
             Axes {
                 x: perpendicular,
                 y: along,
             },
-            Axes { x: across, y: r },
+            Axes { x: across, y: rad },
         ),
     };
     let edge = edge_geometry(centre, radius, speed, axis, screens);
-    let mut fields = Fields::new(object!())?;
-    let mut b = body(&mut fields)?;
-    fields.finish()?;
+    let mut b = body(&BodyRecord::default())?;
     b.position = Axes {
         x: FixedPosition::from_parts(centre.x, PixelFraction(0)),
         y: FixedPosition::from_parts(centre.y, PixelFraction(0)),
     };
     b.radius = radius;
     b.speed = Axes { x: speed, y: speed };
-    let mut world = ScriptedWorld::new(vec![responses]);
+    let mut world = ScriptedWorld::new(vec![r.responses.clone().unwrap_or_default()]);
     let blocked = contact_edge(
         &b,
         ShotSlot::Slot0,
@@ -1094,13 +1705,17 @@ fn contact(f: &mut Fields) -> Result<Value, String> {
         .visits
         .first()
         .map_or_else(Vec::new, |(_, v)| v.clone());
-    Ok(
-        object!("leading":edge.leading,"start":edge.start,"span":edge.span_minus_one,"visited":visited,"blocked":blocked),
-    )
+    Ok(ContactAfter {
+        leading: Some(edge.leading),
+        start: Some(edge.start),
+        span: Some(edge.span_minus_one),
+        visited: Some(visited),
+        blocked: Some(blocked),
+    })
 }
-fn bursting(f: &mut Fields) -> Result<Value, String> {
+fn bursting(r: &BodyRecord) -> Result<BodyAfter, String> {
     let mut shot = ShotState::Flying {
-        body: body(f)?,
+        body: body(r)?,
         consumed: false,
     };
     let mut events = vec![];
@@ -1110,17 +1725,14 @@ fn bursting(f: &mut Fields) -> Result<Value, String> {
         &ClipId("Impact".into()),
         &mut events,
     );
-    let mut out = body_value(shot.body().ok_or("burst lost body")?);
-    out.insert("phase".into(), value(phase(&shot)));
-    out.insert(
-        "impact_sound".into(),
-        value(events.contains(&Event::ImpactSound(ShotSlot::Slot0))),
-    );
-    Ok(Value::Table(out))
+    Ok(BodyAfter {
+        impact_sound: Some(events.contains(&Event::ImpactSound(ShotSlot::Slot0))),
+        ..body_after(shot.body().ok_or("burst lost body")?, &shot)
+    })
 }
-fn diagonal(f: &mut Fields, rules: Rules) -> Result<Value, String> {
-    let blocked = f.required("stopped_horizontally")?;
-    let mut b = body(f)?;
+fn diagonal(r: &DiagonalBefore, rules: Rules) -> Result<BodyAfter, String> {
+    let blocked = r.stopped_horizontally;
+    let mut b = body(&r.body)?;
     accelerate(&mut b, rules);
     let mut shot = ShotState::Flying {
         body: b,
@@ -1147,42 +1759,41 @@ fn diagonal(f: &mut Fields, rules: Rules) -> Result<Value, String> {
         &mut world,
         &mut events,
     );
-    let mut out = body_value(shot.body().ok_or("diagonal lost body")?);
-    out.insert("phase".into(), value(phase(&shot)));
-    out.insert(
-        "impact_sound".into(),
-        value(events.contains(&Event::ImpactSound(ShotSlot::Slot0))),
-    );
-    out.insert(
-        "vertical_checked".into(),
-        value(world.visits.iter().any(|(c, _)| c.axis == Axis::Vertical)),
-    );
-    Ok(Value::Table(out))
+    Ok(BodyAfter {
+        impact_sound: Some(events.contains(&Event::ImpactSound(ShotSlot::Slot0))),
+        vertical_checked: Some(world.visits.iter().any(|(c, _)| c.axis == Axis::Vertical)),
+        ..body_after(shot.body().ok_or("diagonal lost body")?, &shot)
+    })
 }
-fn trail(f: &mut Fields, rules: Rules) -> Result<Value, String> {
-    let mut b = body(f)?;
+fn trail(r: &BodyRecord, rules: Rules) -> Result<TrailAfter, String> {
+    let mut b = body(r)?;
     let mut events = vec![];
     update_trail(&mut b, ShotSlot::Slot0, rules, &mut events);
-    Ok(object!("trail":b.trail.0,"emitted":!events.is_empty()))
+    Ok(TrailAfter {
+        trail: Some(b.trail.0),
+        emitted: Some(!events.is_empty()),
+    })
 }
-fn ending(f: &mut Fields, consume: bool) -> Result<Value, String> {
-    let p = f.required::<String>("phase")?;
-    let spent = f.or("consumed", false)?;
-    let count = f.or("count", 1)?;
-    let trail = f.or("trail", 0)?;
-    let mut fields = Fields::new(object!("phase":&p,"consumed":spent,"trail":trail))?;
-    if p != "Flying" {
-        fields.values.remove("consumed");
-    }
+fn ending(r: &EndBefore, consume: bool) -> Result<EndAfter, String> {
+    let flying = r.phase == "Flying";
     let mut s = empty_state();
-    s.count = ShotCount(count);
-    s.slots[ShotSlot::Slot0] = shot(Value::Table(fields.values))?;
+    s.count = ShotCount(r.count.unwrap_or(1));
+    s.slots[ShotSlot::Slot0] = shot(&ShotRecord {
+        phase: r.phase.clone(),
+        consumed: flying.then_some(r.consumed.unwrap_or(false)),
+        retained_fraction: None,
+        body: BodyRecord {
+            trail: Some(r.trail.unwrap_or(0)),
+            ..BodyRecord::default()
+        },
+    })?;
     if consume {
         s.consume(ShotSlot::Slot0);
     } else {
-        let mut fields = Fields::new(object!("mode":"ShotsOnly"))?;
-        let input = input(&mut fields)?;
-        fields.finish()?;
+        let input = input(&InputRecord {
+            mode: Some("ShotsOnly".into()),
+            ..InputRecord::default()
+        })?;
         let _events = update(
             &mut s,
             &input,
@@ -1197,11 +1808,16 @@ fn ending(f: &mut Fields, consume: bool) -> Result<Value, String> {
         ShotState::Free { trail, .. } => trail.0,
         ShotState::Flying { body, .. } | ShotState::Impact { body } => body.trail.0,
     };
-    Ok(object!("phase":phase(current),"consumed":spent,"count":s.count.0,"trail":actual_trail))
+    Ok(EndAfter {
+        phase: Some(phase(current).into()),
+        consumed: Some(spent),
+        count: Some(s.count.0),
+        trail: Some(actual_trail),
+    })
 }
-fn animation(f: &mut Fields) -> Result<Value, String> {
-    let mut b = body(f)?;
-    let c = clip(f)?;
+fn animation(r: &ClipBefore) -> Result<BodyAfter, String> {
+    let mut b = body(&r.body)?;
+    let c = clip(&r.clip)?;
     if b.next_frame.index() > c.frames.len() {
         return Err("invalid next frame".into());
     }
@@ -1209,26 +1825,40 @@ fn animation(f: &mut Fields) -> Result<Value, String> {
     content.clips.insert(b.clip.clone(), c);
     validate_content(&content)?;
     let removed = update_clip(&mut b, &content.clips);
-    let mut out = body_value(&b);
-    out.insert("removed".into(), value(removed));
-    Ok(Value::Table(out))
-}
-fn mode_observation(f: &mut Fields, rules: Rules) -> Result<Value, String> {
-    let mut s = empty_state();
-    s.cooldown = FrameWord(f.required("cooldown")?);
-    s.count = ShotCount(1);
-    let mut fields = Fields::new(object!("remaining":2,"trail":2,"speed":[1024,0]))?;
-    s.slots[ShotSlot::Slot0] = ShotState::Flying {
-        body: body(&mut fields)?,
+    let shot = ShotState::Flying {
+        body: b,
         consumed: false,
     };
-    fields.finish()?;
+    let b = shot.body().ok_or("clip lost body")?;
+    Ok(BodyAfter {
+        phase: None,
+        removed: Some(removed),
+        ..body_after(b, &shot)
+    })
+}
+fn mode_observation(r: &SpacingBefore, rules: Rules) -> Result<ModeAfter, String> {
+    let mut s = empty_state();
+    s.cooldown = FrameWord(r.cooldown);
+    s.count = ShotCount(1);
+    s.slots[ShotSlot::Slot0] = ShotState::Flying {
+        body: body(&BodyRecord {
+            remaining: Some(2),
+            trail: Some(2),
+            speed: Some([1024, 0]),
+            ..BodyRecord::default()
+        })?,
+        consumed: false,
+    };
     let before = s.slots[ShotSlot::Slot0].clone();
-    let mut fields = Fields::new(
-        object!("mode":"ShotsOnly","shoot":true,"frozen":f.required::<bool>("frozen")?),
-    )?;
-    let i = input(&mut fields)?;
-    fields.finish()?;
+    let i = input(&InputRecord {
+        mode: Some("ShotsOnly".into()),
+        frozen: Some(r.frozen),
+        cannon: CannonRecord {
+            shoot: Some(true),
+            ..CannonRecord::default()
+        },
+        ..InputRecord::default()
+    })?;
     let mut world = ScriptedWorld::new(vec![]);
     let events = update(
         &mut s,
@@ -1237,94 +1867,128 @@ fn mode_observation(f: &mut Fields, rules: Rules) -> Result<Value, String> {
         rules,
         &mut world,
     );
-    Ok(
-        object!("cooldown":s.cooldown.0,"shots_updated":s.slots[ShotSlot::Slot0]!=before,"shoot":events.iter().any(|e|matches!(e,Event::FireSound(_)))),
-    )
+    Ok(ModeAfter {
+        cooldown: Some(s.cooldown.0),
+        shots_updated: Some(s.slots[ShotSlot::Slot0] != before),
+        shoot: Some(events.iter().any(|e| matches!(e, Event::FireSound(_)))),
+    })
 }
-fn observe(case: &Case, rules: Rules) -> Result<Value, String> {
-    let mut f = Fields::new(case.before.clone())?;
-    let result = match case.operation.as_str() {
-        "spacing" => {
-            let cooldown = f.required::<u16>("cooldown")?;
-            let frozen = f.required::<bool>("frozen")?;
-            let mut s = empty_state();
-            s.cooldown = FrameWord(cooldown);
-            let mut fields = Fields::new(object!("frozen":frozen))?;
-            let i = input(&mut fields)?;
-            fields.finish()?;
-            let _events = update(
-                &mut s,
-                &i,
-                &invented_content(radius(TEST_RADIUS)),
-                rules,
-                &mut ScriptedWorld::new(vec![]),
-            );
-            object!("cooldown":s.cooldown.0)
-        }
-        "mode" => mode_observation(&mut f, rules)?,
-        "spawn" => spawning(&mut f)?,
-        "origin" => origin(&mut f)?,
-        "drift" => drift(&mut f)?,
-        "flight" => flight(&mut f, rules)?,
-        "probe" => probe(&mut f)?,
-        "burst" => bursting(&mut f)?,
-        "contact" => contact(&mut f)?,
-        "diagonal" => diagonal(&mut f, rules)?,
-        "trail" => trail(&mut f, rules)?,
-        "view" => {
-            let centre = axes(f.required("centre")?);
-            let camera = ScreenOrigin(axes(f.required("camera")?));
-            object!("visible":within_lifetime_view(centre,camera))
-        }
-        "end" => ending(&mut f, false)?,
-        "consume" => ending(&mut f, true)?,
-        "clip" => animation(&mut f)?,
-        "update" => complete(&mut f, rules)?,
-        "draw" => draw(&mut f)?,
-        "cinematic_missile_update" => intro_update(&mut f)?,
-        "cinematic_missile_draw" => intro_draw(&mut f)?,
-        "created" => creation(&mut f)?,
-        _ => return Err(format!("unknown operation {}", case.operation)),
-    };
-    f.finish()?;
-    Ok(result)
+fn spacing(r: &SpacingBefore, rules: Rules) -> Result<SpacingAfter, String> {
+    let mut s = empty_state();
+    s.cooldown = FrameWord(r.cooldown);
+    let i = input(&InputRecord {
+        frozen: Some(r.frozen),
+        ..InputRecord::default()
+    })?;
+    let _events = update(
+        &mut s,
+        &i,
+        &invented_content(radius(TEST_RADIUS)),
+        rules,
+        &mut ScriptedWorld::new(vec![]),
+    );
+    Ok(SpacingAfter {
+        cooldown: Some(s.cooldown.0),
+    })
 }
-fn compare_partial(expected: &Value, actual: &Value, path: &str) -> Result<(), String> {
-    match (expected, actual) {
-        (Value::Table(e), Value::Table(a)) => {
-            for (k, v) in e {
-                let actual = a
-                    .get(k)
-                    .ok_or_else(|| format!("unknown expected key {path}.{k}"))?;
-                compare_partial(v, actual, &format!("{path}.{k}"))?;
-            }
-            Ok(())
-        }
-        (Value::Array(e), Value::Array(a)) => {
-            if e.len() != a.len() {
-                return Err(format!(
-                    "{path} expected {} items actual {}",
-                    e.len(),
-                    a.len()
-                ));
-            }
-            for (i, (e, a)) in e.iter().zip(a).enumerate() {
-                compare_partial(e, a, &format!("{path}[{i}]"))?;
-            }
-            Ok(())
-        }
-        _ => {
-            if expected == actual {
-                Ok(())
-            } else {
-                Err(format!("{path} expected {expected} actual {actual}"))
-            }
-        }
+fn view(r: &ViewBefore) -> ViewAfter {
+    ViewAfter {
+        visible: Some(within_lifetime_view(
+            axes(r.centre),
+            ScreenOrigin(axes(r.camera)),
+        )),
     }
 }
-fn compare_complete(expected: &Value, actual: &Value, path: &str) -> Result<(), String> {
-    compare_partial(expected, actual, path)?;
-    compare_partial(actual, expected, path)
+fn draw_view(r: &DrawBefore, s: &State) -> Result<DrawView, String> {
+    let origin = ScreenOrigin(axes(r.view_origin));
+    match r.view.as_deref().unwrap_or("Normal") {
+        "Normal" => Ok(DrawView::Normal(origin)),
+        "Rotating" => {
+            let mut centres = EnumMap::from_fn(|_| ScreenCentre(axes([0, 0])));
+            let mut seen = EnumMap::<ShotSlot, bool>::default();
+            for (k, v) in r.screen_centres.iter().flatten() {
+                let slot = slot(k.parse::<usize>().map_err(|e| e.to_string())?)?;
+                centres[slot] = ScreenCentre(axes(*v));
+                seen[slot] = true;
+            }
+            if s.slots
+                .iter()
+                .any(|(slot, shot)| shot.body().is_some() && !seen[slot])
+            {
+                return Err("missing transformed centre".into());
+            }
+            Ok(DrawView::Rotating(centres))
+        }
+        _ => Err("unknown view".into()),
+    }
+}
+fn draw(r: &DrawBefore) -> Result<DrawAfter, String> {
+    let flicker = match r.flicker.as_str() {
+        "Even" => FlickerPhase::Even,
+        "Odd" => FlickerPhase::Odd,
+        _ => return Err("unknown phase".into()),
+    };
+    let mut s = empty_state();
+    for v in &r.slots {
+        let b = body(&v.body)?;
+        s.slots[slot(v.slot)?] = match v.phase.as_str() {
+            "Free" => ShotState::Free {
+                trail: FrameWord(0),
+                retained_fraction: axes([PixelFraction(0), PixelFraction(0)]),
+            },
+            "Flying" => ShotState::Flying {
+                body: b,
+                consumed: v.consumed.unwrap_or(false),
+            },
+            "Impact" => ShotState::Impact { body: b },
+            _ => return Err("unknown phase".into()),
+        };
+    }
+    let view = draw_view(r, &s)?;
+    let pictures = pictures(&s, flicker, &view);
+    let intent = |p: PictureIntent| IntentRecord {
+        slot: slot_number(p.slot),
+        picture: p.picture.0,
+        screen: pair(p.screen.0),
+    };
+    Ok(DrawAfter {
+        flying: pictures.flying.into_iter().map(intent).collect(),
+        impact: pictures.impact.into_iter().map(intent).collect(),
+    })
+}
+impl Operation {
+    fn check(&self, rules: Rules) -> Result<Option<StateRecord>, String> {
+        let id = "after";
+        match self {
+            Self::Spacing { before, after } => after.check(&spacing(before, rules)?, id),
+            Self::Mode { before, after } => after.check(&mode_observation(before, rules)?, id),
+            Self::Spawn { before, after } => after.check(&spawning(before)?, id),
+            Self::Origin { before, after } => after.check(&origin(before)?, id),
+            Self::Drift { before, after } => after.check(&drift(before), id),
+            Self::Flight { before, after } => after.check(&flight(before, rules)?, id),
+            Self::Probe { before, after } => after.check(&probe(before)?, id),
+            Self::Burst { before, after } => after.check(&bursting(before)?, id),
+            Self::Contact { before, after } => after.check(&contact(before)?, id),
+            Self::Diagonal { before, after } => after.check(&diagonal(before, rules)?, id),
+            Self::Trail { before, after } => after.check(&trail(before, rules)?, id),
+            Self::View { before, after } => after.check(&view(before), id),
+            Self::End { before, after } => after.check(&ending(before, false)?, id),
+            Self::Consume { before, after } => after.check(&ending(before, true)?, id),
+            Self::Clip { before, after } => after.check(&animation(before)?, id),
+            Self::Draw { before, after } => same(after, &draw(before)?, id),
+            Self::CinematicMissileUpdate { before, after } => {
+                after.check(&intro_update(before)?, id)
+            }
+            Self::CinematicMissileDraw { before, after } => after.check(&intro_draw(before)?, id),
+            Self::Created { before, after } => same(&**after, &creation(before)?, id),
+            Self::Update { before, after } => {
+                let actual = complete(before, rules)?;
+                same(&**after, &actual, id)?;
+                return Ok(Some(actual.state));
+            }
+        }?;
+        Ok(None)
+    }
 }
 #[test]
 fn supplied_vectors() -> Result<(), String> {
@@ -1332,10 +1996,10 @@ fn supplied_vectors() -> Result<(), String> {
         toml::from_str(&vector_file::read("weapons-projectiles")?).map_err(|e| e.to_string())?;
     assert_eq!(suite.vector.len(), SUPPLIED_CASES);
     let mut failures = vec![];
-    let mut scenarios = BTreeMap::<String, (u16, Value)>::new();
+    let mut scenarios = BTreeMap::<String, (u16, StateRecord)>::new();
     for case in &suite.vector {
         if let Source::Recorded { row, cut } = Source::read(&case.source)?
-            && case.operation != "created"
+            && !matches!(case.operation, Operation::Created { .. })
         {
             return Err(format!(
                 "{}: recorded source {row}:{cut} outside the created vectors",
@@ -1355,27 +2019,22 @@ fn supplied_vectors() -> Result<(), String> {
             && let Some((last_step, last_state)) = scenarios.get(scenario)
         {
             assert_eq!(step, last_step.wrapping_add(1));
-            let before = case.before.get("state").ok_or("missing linked state")?;
-            compare_complete(before, last_state, &case.id)?;
+            let Operation::Update { before, .. } = &case.operation else {
+                return Err(format!("{}: missing linked state", case.id));
+            };
+            same(
+                &before.state,
+                last_state,
+                &format!("{}: linked state", case.id),
+            )?;
         }
-        match observe(case, rules) {
-            Ok(actual) => {
-                let comparison = if matches!(case.operation.as_str(), "update" | "draw" | "created")
-                {
-                    compare_complete(&case.after, &actual, &case.id)
-                } else {
-                    compare_partial(&case.after, &actual, &case.id)
-                };
-                if let Err(e) = comparison {
-                    failures.push(format!("{e}; entries {:?}", case.entries));
-                }
-                if let (Some(scenario), Some(step), Some(s)) =
-                    (&case.scenario, case.step, actual.get("state"))
-                {
-                    scenarios.insert(scenario.clone(), (step, s.clone()));
+        match case.operation.check(rules) {
+            Ok(state) => {
+                if let (Some(scenario), Some(step), Some(s)) = (&case.scenario, case.step, state) {
+                    scenarios.insert(scenario.clone(), (step, s));
                 }
             }
-            Err(e) => failures.push(format!("{} adapter {e}", case.id)),
+            Err(e) => failures.push(format!("{}: {e}; entries {:?}", case.id, case.entries)),
         }
     }
     if failures.is_empty() {
@@ -1383,58 +2042,6 @@ fn supplied_vectors() -> Result<(), String> {
     } else {
         Err(failures.join("\n"))
     }
-}
-fn draw(f: &mut Fields) -> Result<Value, String> {
-    let flicker = match f.required::<String>("flicker")?.as_str() {
-        "Even" => FlickerPhase::Even,
-        "Odd" => FlickerPhase::Odd,
-        _ => return Err("unknown phase".into()),
-    };
-    let origin = ScreenOrigin(axes(f.required("view_origin")?));
-    let view_name = f.or("view", "Normal".to_owned())?;
-    let mut s = empty_state();
-    for v in f.required::<Vec<Value>>("slots")? {
-        let mut fields = Fields::new(v)?;
-        let slot = slot(fields.required("slot")?)?;
-        let phase = fields.required::<String>("phase")?;
-        let b = body(&mut fields)?;
-        let consumed = fields.or("consumed", false)?;
-        s.slots[slot] = match phase.as_str() {
-            "Free" => ShotState::Free {
-                trail: FrameWord(0),
-                retained_fraction: axes([PixelFraction(0), PixelFraction(0)]),
-            },
-            "Flying" => ShotState::Flying { body: b, consumed },
-            "Impact" => ShotState::Impact { body: b },
-            _ => return Err("unknown phase".into()),
-        };
-        fields.finish()?;
-    }
-    let view = match view_name.as_str() {
-        "Normal" => DrawView::Normal(origin),
-        "Rotating" => {
-            let mut centres = EnumMap::from_fn(|_| ScreenCentre(axes([0, 0])));
-            let mut seen = EnumMap::<ShotSlot, bool>::default();
-            for (k, v) in f.required::<BTreeMap<String, [u16; 2]>>("screen_centres")? {
-                let slot = slot(k.parse::<usize>().map_err(|e| e.to_string())?)?;
-                centres[slot] = ScreenCentre(axes(v));
-                seen[slot] = true;
-            }
-            if s.slots
-                .iter()
-                .any(|(slot, shot)| shot.body().is_some() && !seen[slot])
-            {
-                return Err("missing transformed centre".into());
-            }
-            DrawView::Rotating(centres)
-        }
-        _ => return Err("unknown view".into()),
-    };
-    let pictures = pictures(&s, flicker, &view);
-    let intent = |p: PictureIntent| object!("slot":slot_number(p.slot),"picture":p.picture.0,"screen":pair(p.screen.0));
-    Ok(
-        object!("flying":pictures.flying.into_iter().map(intent).collect::<Vec<_>>(),"impact":pictures.impact.into_iter().map(intent).collect::<Vec<_>>()),
-    )
 }
 #[test]
 fn intro_fight_lock_shots_only_hit_and_hide() -> Result<(), String> {
@@ -1450,14 +2057,13 @@ fn intro_fight_lock_shots_only_hit_and_hide() -> Result<(), String> {
         ammo: MISSILE_AMMO,
         cancel_after_shot: false,
     };
-    let lock = intro_input(
-        &mut Fields::new(object!("fresh":true,"width_screens":0))?,
-        UpdateMode::CannonAndShots,
-    )?;
-    let shots_only = intro_input(
-        &mut Fields::new(object!("fresh":true,"width_screens":0))?,
-        UpdateMode::ShotsOnly,
-    )?;
+    let pressed = IntroInputRecord {
+        fresh: Some(true),
+        width_screens: Some(0),
+        ..IntroInputRecord::default()
+    };
+    let lock = intro_input(&pressed, UpdateMode::CannonAndShots);
+    let shots_only = intro_input(&pressed, UpdateMode::ShotsOnly);
     let mut world = ScriptedWorld::new(vec![]);
     let mut s = empty_state();
     let mut turn = |s: &mut State, input: &UpdateInput| {
@@ -1527,10 +2133,15 @@ fn intro_fight_lock_shots_only_hit_and_hide() -> Result<(), String> {
 fn fresh_muzzle_impact_outside_view() -> Result<(), String> {
     const FAR_CAMERA: [u16; 2] = [500, 500];
     const TEST_CENTRE: [u16; 2] = [100, 200];
-    let mut fields =
-        Fields::new(object!("shoot": true, "centre": TEST_CENTRE, "camera": FAR_CAMERA))?;
-    let input = input(&mut fields)?;
-    fields.finish()?;
+    let input = input(&InputRecord {
+        camera: Some(FAR_CAMERA),
+        cannon: CannonRecord {
+            shoot: Some(true),
+            centre: Some(TEST_CENTRE),
+            ..CannonRecord::default()
+        },
+        ..InputRecord::default()
+    })?;
     let content = invented_content(radius(TEST_RADIUS));
     let mut state = empty_state();
     let mut world = ScriptedWorld::new(vec![vec![true]]);
@@ -1572,11 +2183,13 @@ fn unusual_restored_state_and_content() -> Result<(), String> {
     const WIDE_LIFT: u64 = 65539;
     const EXPECTED_ORIGIN: [u16; 2] = [107, 202];
     const SAMUS_CENTRE: [u16; 2] = [100, 200];
-    let mut fields = Fields::new(
-        object!("centre": SAMUS_CENTRE, "offset": WIDE_OFFSET, "lift": WIDE_LIFT, "shoot": true),
-    )?;
-    let cannon = cannon(&mut fields)?;
-    fields.finish()?;
+    let cannon = cannon(&CannonRecord {
+        centre: Some(SAMUS_CENTRE),
+        offset: Some(WIDE_OFFSET),
+        lift: Some(WIDE_LIFT),
+        shoot: Some(true),
+        ..CannonRecord::default()
+    })?;
     assert_eq!(
         cannon_origin(&cannon).map(|(_, centre)| pair(centre.0)),
         Some(EXPECTED_ORIGIN)
@@ -1607,38 +2220,38 @@ fn unusual_restored_state_and_content() -> Result<(), String> {
         assert!(!update_clip(body, &content.clips));
         assert_eq!(body.remaining_hold, FrameWord(u16::MAX));
     }
-    let restored: State = value(&state)
-        .try_into()
-        .map_err(|e: toml::de::Error| e.to_string())?;
-    assert_eq!(state, restored);
+    assert_eq!(state, roundtrip(&state)?);
     state.count = ShotCount(REMOVAL_COUNT);
     remove_shot(&mut state.slots[ShotSlot::Slot0], &mut state.count);
     assert_eq!(state.count, ShotCount(CLAMP_BOUNDARY));
+    assert!(toml::from_str::<InputRecord>("unknown_input = true").is_err());
+    assert!(toml::from_str::<ViewAfter>("unknown_output = true").is_err());
+    let seen = ViewAfter {
+        visible: Some(true),
+    };
+    assert!(seen.check(&ViewAfter::default(), "strict").is_err());
+    let partial = SpacingAfter { cooldown: Some(1) };
+    assert!(partial.check(&partial, "partial").is_ok());
     assert!(
-        Fields::new(object!("unknown_input": true))?
-            .finish()
+        partial
+            .check(&SpacingAfter { cooldown: Some(2) }, "partial")
             .is_err()
     );
+    let made = creation(&CreatedBefore {
+        state: state_value(&empty_state()),
+        puffs: vec![],
+    })?;
+    let with_event = CreatedAfter {
+        events: vec![EventRecord::MissileDebit],
+        ..made.clone()
+    };
+    assert!(same(&made, &with_event, "complete").is_err());
     assert!(
-        compare_partial(
-            &object!("unknown_output": true),
-            &object!("visible": true),
-            "strict"
-        )
-        .is_err()
-    );
-    assert!(
-        compare_complete(
-            &object!("state":true),
-            &object!("state":true,"events":true),
-            "complete"
-        )
-        .is_err()
-    );
-    assert!(
-        clip(&mut Fields::new(
-            object!("frames":Vec::<Value>::new(),"ending":"Remove")
-        )?)
+        clip(&ClipRecord {
+            frames: vec![],
+            ending: "Remove".into(),
+            repeat: None,
+        })
         .is_err()
     );
     validate_content(&invented_content(radius(TEST_RADIUS)))?;
@@ -1647,20 +2260,20 @@ fn unusual_restored_state_and_content() -> Result<(), String> {
 
 #[test]
 fn ordinary_late_consumption_and_drawing() -> Result<(), String> {
-    let mut fields = Fields::new(
-        object!("trail":1,"remaining":2,"next":1,"picture":"Spark","appearance":"Dots"),
-    )?;
-    let initial = body(&mut fields)?;
-    fields.finish()?;
-    let mut s = empty_state();
-    s.count = ShotCount(1);
-    s.slots[ShotSlot::Slot0] = ShotState::Flying {
-        body: initial.clone(),
-        consumed: false,
-    };
-    let mut fields = Fields::new(object!("mode":"ShotsOnly","room_screens":[0,0]))?;
-    let i = input(&mut fields)?;
-    fields.finish()?;
+    let initial = body(&BodyRecord {
+        trail: Some(1),
+        remaining: Some(2),
+        next: Some(1),
+        picture: Some("Spark".into()),
+        appearance: Some("Dots".into()),
+        ..BodyRecord::default()
+    })?;
+    let mut s = flying_alone(initial.clone());
+    let i = input(&InputRecord {
+        mode: Some("ShotsOnly".into()),
+        room_screens: Some([0, 0]),
+        ..InputRecord::default()
+    })?;
     let c = invented_content(radius(TEST_RADIUS));
     let rules = Rules {
         acceleration: BeamSpeed(0),
@@ -1726,17 +2339,27 @@ fn ordinary_late_consumption_and_drawing() -> Result<(), String> {
 #[test]
 fn ordinary_failed_preparation_and_existing_impact() -> Result<(), String> {
     const RESTORED_COOLDOWN: u16 = 257;
-    let mut fields = Fields::new(object!("shoot":true,"aim":"Forbidden","camera":[500,500]))?;
-    let i = input(&mut fields)?;
-    fields.finish()?;
+    let i = input(&InputRecord {
+        camera: Some([500, 500]),
+        cannon: CannonRecord {
+            shoot: Some(true),
+            aim: Some("Forbidden".into()),
+            ..CannonRecord::default()
+        },
+        ..InputRecord::default()
+    })?;
     let mut s = empty_state();
     s.cooldown = FrameWord(RESTORED_COOLDOWN);
     s.count = ShotCount(1);
-    let mut fields = Fields::new(
-        object!("clip":"Impact","remaining":2,"next":1,"picture":"Old","appearance":"Dots","trail":1),
-    )?;
-    let initial = body(&mut fields)?;
-    fields.finish()?;
+    let initial = body(&BodyRecord {
+        clip: Some("Impact".into()),
+        remaining: Some(2),
+        next: Some(1),
+        picture: Some("Old".into()),
+        appearance: Some("Dots".into()),
+        trail: Some(1),
+        ..BodyRecord::default()
+    })?;
     s.slots[ShotSlot::Slot0] = ShotState::Impact {
         body: initial.clone(),
     };
@@ -1764,11 +2387,14 @@ fn ordinary_countdown_boundaries_and_modes() -> Result<(), String> {
     const SIGNED_NONPOSITIVE: u16 = 32768;
     for mode in [UpdateMode::CannonAndShots, UpdateMode::ShotsOnly] {
         for frozen in [false, true] {
-            let mut fields = Fields::new(
-                object!("remaining":0,"next":1,"trail":0,"picture":"Spark","appearance":"Dots"),
-            )?;
-            let body = body(&mut fields)?;
-            fields.finish()?;
+            let body = body(&BodyRecord {
+                remaining: Some(0),
+                next: Some(1),
+                trail: Some(0),
+                picture: Some("Spark".into()),
+                appearance: Some("Dots".into()),
+                ..BodyRecord::default()
+            })?;
             let mut s = empty_state();
             s.cooldown = FrameWord(SIGNED_NONPOSITIVE);
             s.count = ShotCount(1);
@@ -1776,9 +2402,10 @@ fn ordinary_countdown_boundaries_and_modes() -> Result<(), String> {
                 body,
                 consumed: false,
             };
-            let mut fields = Fields::new(object!("room_screens":[0,0]))?;
-            let mut i = input(&mut fields)?;
-            fields.finish()?;
+            let mut i = input(&InputRecord {
+                room_screens: Some([0, 0]),
+                ..InputRecord::default()
+            })?;
             i.mode = mode;
             i.time_stopped = frozen;
             let mut expected = s.clone();
@@ -1811,24 +2438,25 @@ fn ordinary_countdown_boundaries_and_modes() -> Result<(), String> {
 
 #[test]
 fn ordinary_zero_content_hold_and_trail_interval() -> Result<(), String> {
-    let mut fields = Fields::new(object!("trail":1,"picture":"Old","appearance":"Dots"))?;
-    let initial = body(&mut fields)?;
-    fields.finish()?;
-    let mut s = empty_state();
-    s.count = ShotCount(1);
-    s.slots[ShotSlot::Slot0] = ShotState::Flying {
-        body: initial.clone(),
-        consumed: false,
-    };
+    let initial = body(&BodyRecord {
+        trail: Some(1),
+        picture: Some("Old".into()),
+        appearance: Some("Dots".into()),
+        ..BodyRecord::default()
+    })?;
+    let mut s = flying_alone(initial.clone());
     let mut c = invented_content(radius(TEST_RADIUS));
     c.clips
         .get_mut(&initial.clip)
         .ok_or("missing invented clip")?
         .frames[0]
         .hold = FrameHold(0);
-    let mut fields = Fields::new(object!("mode":"ShotsOnly","frozen":true,"room_screens":[0,0]))?;
-    let i = input(&mut fields)?;
-    fields.finish()?;
+    let i = input(&InputRecord {
+        mode: Some("ShotsOnly".into()),
+        frozen: Some(true),
+        room_screens: Some([0, 0]),
+        ..InputRecord::default()
+    })?;
     let rules = Rules {
         acceleration: BeamSpeed(0),
         trail_interval: FrameWord(0),
@@ -1870,18 +2498,25 @@ fn ordinary_zero_content_hold_and_trail_interval() -> Result<(), String> {
 fn beam_only_update_holds_a_missile() -> Result<(), String> {
     let mut s = empty_state();
     s.count = ShotCount(2);
-    let (missile_slot, missile) = intro_shot(object!("slot":1))?;
+    let (missile_slot, missile) = intro_shot(&IntroShotRecord {
+        slot: Some(1),
+        ..IntroShotRecord::default()
+    })?;
     s.slots[missile_slot] = missile.clone();
-    let mut fields = Fields::new(object!("remaining":2,"trail":2))?;
     s.slots[ShotSlot::Slot0] = ShotState::Flying {
-        body: body(&mut fields)?,
+        body: body(&BodyRecord {
+            remaining: Some(2),
+            trail: Some(2),
+            ..BodyRecord::default()
+        })?,
         consumed: false,
     };
-    fields.finish()?;
     let beam_before = s.slots[ShotSlot::Slot0].clone();
-    let mut fields = Fields::new(object!("mode":"ShotsOnly","room_screens":[0,0]))?;
-    let i = input(&mut fields)?;
-    fields.finish()?;
+    let i = input(&InputRecord {
+        mode: Some("ShotsOnly".into()),
+        room_screens: Some([0, 0]),
+        ..InputRecord::default()
+    })?;
     let mut world = ScriptedWorld::new(vec![]);
     let events = update(
         &mut s,
