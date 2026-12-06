@@ -114,7 +114,7 @@ and the end of the fetch.
 
 ## Source references
 
-- [clean/types/src/shaft_entry.rs](../../crates/clean/types/src/shaft_entry.rs)
+- [clean/world_shaft_entry/src/shaft_entry.rs](../../crates/clean/world_shaft_entry/src/shaft_entry.rs)
   - `ShaftDoorSeals` (`CellKind`, `CellMark`, `DoorPlacement`, `OtherCellKind`, `PlaceHaze`,
     `RoomCell`)
   - `ShaftViewEnds` (`AffineView`, `RoomView`, `ScreenMode`, `ViewSplit`)

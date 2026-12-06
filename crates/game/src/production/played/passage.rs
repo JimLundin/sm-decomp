@@ -247,7 +247,8 @@ impl super::State {
         }
         let raster = (passing.shaft_raster == ShaftRaster::Finished
             && destination.entry.haze == shaft_entry::Haze::Red
-            && destination.entry.view.room.split != types::shaft_entry::ViewSplit::Unsplit)
+            && destination.entry.view.room.split
+                != world_shaft_entry::shaft_entry::ViewSplit::Unsplit)
             .then(|| {
                 graphics
                     .map(|graphics| &graphics.shaft_raster)

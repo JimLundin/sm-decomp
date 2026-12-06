@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 use types::Pair;
 use types::ceres_shaft::ShaftView;
 use types::room_cell::{Mark, ShapeNumber};
-use types::shaft_entry::{
+use world_shaft_entry::shaft_entry::{
     AffineView, DoorPlacement, HoldTurns, RoomView, RotationDirection, RotationSample,
     RotationSeed, ScreenLines, ScreenMode, ViewSplit,
 };

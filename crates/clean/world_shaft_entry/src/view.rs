@@ -1,10 +1,10 @@
 use std::num::Wrapping;
 
-use types::ceres_shaft::ShaftView;
-use types::shaft_entry::{
+use crate::shaft_entry::{
     AffineView, HoldTurns, RoomView, RotationDirection, RotationSample, RotationSeed, ScreenLines,
     ScreenMode, ViewSplit,
 };
+use types::ceres_shaft::ShaftView;
 use types::{Pair, Px};
 
 pub const HUD_LINES: ScreenLines = ScreenLines(31);
