@@ -19,7 +19,7 @@ from sm_tools.ci.core.codebase import (
 )
 from sm_tools.ci.core.trend import trend_markdown
 from sm_tools.ci.shell.trend import main_history
-from sm_tools.repository.data import RunnerReceipt
+from sm_tools.repository.core.data import RunnerReceipt
 from sm_tools.repository.shell.inventory import inventory, output, pinned_scc
 from sm_tools.repository.shell.progress import (
     read_admitted,

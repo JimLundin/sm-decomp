@@ -5,7 +5,7 @@ from random import SystemRandom
 lazy from collections.abc import Iterator, Sequence
 
 from sm_tools.cleanroom.core.lexicon import Plain, lines
-from sm_tools.repository import rust
+from sm_tools.repository.core import rust
 
 LEXICON = Path("tools/cleanroom/scan_lexicon")
 SALT_BYTES = 8

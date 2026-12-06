@@ -8,7 +8,11 @@ from ordered.types import FrozenOrderedDict
 from sm_tools.ci.core.trend import Figures, noted
 from sm_tools.ci.shell.figures import FiguresError, record, run
 from sm_tools.lane.shell.land import output
-from sm_tools.repository.notes import NOTES, NOTES_BACKOFF_SECONDS, NOTES_TRIES
+from sm_tools.repository.core.notes import (
+    NOTES,
+    NOTES_BACKOFF_SECONDS,
+    NOTES_TRIES,
+)
 
 FIXTURE_GIT = FrozenOrderedDict({
     "GIT_AUTHOR_NAME": "fixture",

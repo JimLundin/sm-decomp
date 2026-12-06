@@ -12,11 +12,11 @@ from standards_rust.rules.cargo import relative, workspace
 lazy from standards_rust.rules.cargo import CargoMetadata
 
 from sm_tools.lane.shell.worktree import standards
-from sm_tools.repository.cargo_graph import read_graph
-from sm_tools.repository.files import pinned, tagged, wrong_scc
+from sm_tools.repository.core.cargo_graph import read_graph
+from sm_tools.repository.core.files import pinned, tagged, wrong_scc
 from sm_tools.shell.process import run
-lazy from sm_tools.repository.cargo_graph import Graph
-lazy from sm_tools.repository.files import Counts, Repository
+lazy from sm_tools.repository.core.cargo_graph import Graph
+lazy from sm_tools.repository.core.files import Counts, Repository
 
 CARGO_LOCK = "Cargo.lock"
 SCC_OPTIONS = FrozenList((
