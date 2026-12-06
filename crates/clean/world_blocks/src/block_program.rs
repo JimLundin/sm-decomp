@@ -3,9 +3,9 @@ use std::collections::BTreeSet;
 use enum_map::EnumMap;
 use serde::{Deserialize, Serialize};
 
-use crate::program::{self, Frames, Program, Step, StepIndex};
-use crate::room_cell::{ReactsTo, StandInWay};
-use crate::{Cell, Family, Look, Pair, Picture, Script};
+use types::program::{self, Frames, Program, Step, StepIndex};
+use types::room_cell::{ReactsTo, StandInWay};
+use types::{Cell, Family, Look, Pair, Picture, Script};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Blocks;

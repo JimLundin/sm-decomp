@@ -33,7 +33,7 @@ deny = [
   # below.
   { crate = "types", wrappers = ["data", "game", "import", "verify", "samus_movement", "world_blocks", "world_camera", "interface_hud", "run_progress", "samus_appearance", "boss_ceres_ridley", "world_doors", "weapons_projectiles", "audio_transport", "game_time", "samus_health", "samus_intro_entry", "world_quake", "world_haze", "world_intro_rooms", "world_shaft_entry", "world_palette_effects", "shared_random", "screens_boot", "screens_arrival", "screens_blackout", "screens_zebes", "screens_explosion", "screens_flight", "screens_intro", "screens_discovery", "screens_flashback", "screens_playback", "screens_title", "screens_file_select", "screens_options", "save_files", "world_landing_load", "game_sprite_budget", "screens_departure", "samus_intro_turns", "game_mode"], reason = "MODEL §5: the clean room's shared types" },
   { crate = "samus_movement", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
-  { crate = "world_blocks", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
+  { crate = "world_blocks", wrappers = ["game", "verify", "data", "import"], reason = "data holds the model's content in the model's own types; the importer writes the model's content types" },
   { crate = "world_camera", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
   { crate = "interface_hud", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
   { crate = "run_progress", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },

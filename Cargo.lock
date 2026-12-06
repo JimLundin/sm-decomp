@@ -86,6 +86,7 @@ dependencies = [
  "screens_intro",
  "serde",
  "types",
+ "world_blocks",
  "world_intro_rooms",
 ]
 
@@ -244,6 +245,7 @@ dependencies = [
  "serde",
  "sha2",
  "types",
+ "world_blocks",
 ]
 
 [[package]]
