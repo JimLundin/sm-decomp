@@ -18,7 +18,7 @@ struct Rule {
     word_end: bool,
 }
 
-const RULES: [Rule; 4] = [
+const RULES: [Rule; 5] = [
     Rule {
         name: "rule 4 (no probe or observer)",
         crates: &ENGINE,
@@ -53,6 +53,13 @@ const RULES: [Rule; 4] = [
         patterns: &["func_%%_?%%%%", "sub_%%_?%%%%", "loc_%%_?%%%%"],
         word_start: true,
         word_end: true,
+    },
+    Rule {
+        name: "I7 (no ROM reader in game)",
+        crates: &["game"],
+        patterns: &["data::rom", "import::"],
+        word_start: true,
+        word_end: false,
     },
 ];
 
