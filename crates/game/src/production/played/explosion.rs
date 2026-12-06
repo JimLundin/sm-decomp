@@ -1,4 +1,5 @@
 use data::assets::explosion::Station;
+use effects::palette::Request;
 use screens_explosion::explosion::{ExplosionStage, ExplosionState};
 use screens_explosion::{
     FrameCompletion, MapRegion, MusicBusy, OriginOutsideRows, PiecePlace, PublishedPicture,
@@ -8,7 +9,6 @@ use serde::{Deserialize, Serialize};
 use types::Pair;
 use types::plane::PlaneTransform;
 use types::sprite_budget::{Draw, Placing};
-use world_palette_effects::Request;
 
 use crate::intent::{self, SpriteDraw, SpritePiece};
 use crate::state::video::{NmiBatch, Oam};
@@ -22,13 +22,13 @@ pub enum Cut {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rules {
     pub scene: screens_explosion::Rules,
-    pub effects: world_palette_effects::Rules,
+    pub effects: effects::palette::Rules,
 }
 
 impl Rules {
     pub const REFERENCE: Self = Self {
         scene: screens_explosion::Rules::REFERENCE,
-        effects: world_palette_effects::Rules::REFERENCE,
+        effects: effects::palette::Rules::REFERENCE,
     };
 }
 
@@ -75,7 +75,7 @@ pub enum Fault {
     Artwork,
     State,
     Origin(OriginOutsideRows),
-    ColourEffect(world_palette_effects::Unsupported),
+    ColourEffect(effects::palette::Unsupported),
     Sprites(crate::production::sprite_budget::Refusal),
 }
 
@@ -104,10 +104,10 @@ impl State {
         if self.destination != Destination::LandingSite {
             return Err(Fault::State);
         }
-        world_palette_effects::check_state(
+        effects::palette::check_state(
             &self.colours.effects,
             &content.effects,
-            world_palette_effects::Rules::REFERENCE,
+            effects::palette::Rules::REFERENCE,
         )
         .map_err(Fault::ColourEffect)
     }
@@ -204,12 +204,12 @@ impl State {
     fn play_colours(
         &mut self,
         content: &Station,
-        rules: world_palette_effects::Rules,
+        rules: effects::palette::Rules,
         requests: &[Request],
         frames: u8,
     ) -> Result<(), Fault> {
         let super::zebes::Colours { palette, effects } = &mut self.colours;
-        world_palette_effects::play_cut(effects, &content.effects, rules, requests, frames, palette)
+        effects::palette::play_cut(effects, &content.effects, rules, requests, frames, palette)
             .map_err(Fault::ColourEffect)
     }
 

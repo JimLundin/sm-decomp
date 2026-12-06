@@ -11,7 +11,7 @@ the display's palette and the colour effects' State, and steps a copy of both ea
 them with the cut's outputs only once every consumer accepts. Each cut gives the scene T1's
 completion and U1's music reply as a `MusicBusy` value. The scene's `StopColourEffects` and
 `StartColourEffect` go to
-`world_palette_effects::play_cut` in the order the scene asks, the start carrying the
+`effects::palette::play_cut` in the order the scene asks, the start carrying the
 `ColourEffectRef` the scene's content names, then one advance for each frame the cut finished. The
 engine publishes the picture the step reports. On a cut whose picture is its draws, they go to the
 sprite budget as the `Capped` draws `SceneDraw::budget` gives, in the scene's order, `exact::oam`

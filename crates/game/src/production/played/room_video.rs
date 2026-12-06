@@ -154,7 +154,11 @@ impl RoomVideo {
         });
     }
 
-    pub(super) fn prepare_shaft_bg2_scroll(&mut self, view: Position, shake: world_quake::Offset) {
+    pub(super) fn prepare_shaft_bg2_scroll(
+        &mut self,
+        view: Position,
+        shake: effects::quake::Offset,
+    ) {
         if let Some(offset) = self.shaft_bg2_offset {
             self.video.batch.registers.scroll[1] = crate::state::video::Scroll {
                 x: view

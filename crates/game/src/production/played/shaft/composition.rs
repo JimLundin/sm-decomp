@@ -19,7 +19,7 @@ use types::{Pair, Parts, Position};
 
 struct PictureFrame<'a> {
     view: Position,
-    shake: world_quake::Offset,
+    shake: effects::quake::Offset,
     refresh: bool,
     timer: CountdownPicture,
     body: Option<BodyDraws>,
@@ -63,7 +63,7 @@ impl State {
         hud: (&interface_hud::HudState, &interface_hud::FrameOutputs),
         body: (Position, Option<BodyDraws>),
         (opportunity, samus_turn): (ShaftPictureOpportunity, &mut Her),
-        quake: (world_quake::Offset, bool),
+        quake: (effects::quake::Offset, bool),
         content: &Content,
     ) -> Result<Spans, Fault> {
         let (view, body) = body;
@@ -113,7 +113,7 @@ impl State {
             enemies,
             PictureFrame {
                 view,
-                shake: world_quake::drawn_offset(enemies.quake, world_quake::Time::Running),
+                shake: effects::quake::drawn_offset(enemies.quake, effects::quake::Time::Running),
                 refresh: false,
                 timer: CountdownPicture::Absent,
                 body,

@@ -183,17 +183,17 @@ holds this frame writes nothing, so an earlier place's write shows over it
 
 - [clean/types/src/colour_effects.rs](../../crates/clean/types/src/colour_effects.rs)
   - `AfterTheLastSample` (`EffectEnd`)
-- [src/advance.rs](../../crates/clean/world_palette_effects/src/advance.rs)
+- [src/palette/advance.rs](../../crates/clean/effects/src/palette/advance.rs)
   - `AfterTheLastSample` (module, `Step::End`, `Step::Show`)
   - `SampleShows` (module, `Step::Hold`, `Step::Show`)
-- [src/lib.rs](../../crates/clean/world_palette_effects/src/lib.rs)
+- [src/palette.rs](../../crates/clean/effects/src/palette.rs)
   - `AfterTheLastSample`
   - `EffectStarts`
   - `RefusedInput` (module, `play_cut`)
   - `SampleShows`
-- [src/refused.rs](../../crates/clean/world_palette_effects/src/refused.rs)
+- [src/palette/refused.rs](../../crates/clean/effects/src/palette/refused.rs)
   - `RefusedInput` (module, `Unsupported`, `check_state`)
-- [src/requests.rs](../../crates/clean/world_palette_effects/src/requests.rs)
+- [src/palette/requests.rs](../../crates/clean/effects/src/palette/requests.rs)
   - `EffectStarts` (module, `start`)
-- [src/rules.rs](../../crates/clean/world_palette_effects/src/rules.rs)
+- [src/palette/rules.rs](../../crates/clean/effects/src/palette/rules.rs)
   - `EffectStarts` (`REFERENCE_PLACES`, `Rules::places`)

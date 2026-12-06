@@ -10,7 +10,7 @@ impl State {
         energy: types::WholeEnergy,
         brightness: types::brightness::Brightness,
         mut frame: frame::State,
-        quake: world_quake::State,
+        quake: effects::quake::State,
         staging: Option<super::room_video::EnemyStaging>,
     ) -> Result<(Self, (interface_hud::Room, data::room::Area)), Fault> {
         let NewGameBegins {

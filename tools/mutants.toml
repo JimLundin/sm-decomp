@@ -838,7 +838,7 @@ rule = "world-quake/ShakenLayers"
 responsibility = "played"
 file = "crates/game/src/production/played/quake.rs"
 before = "Outcome::Updated(effects) => Ok(effects),"
-after = "Outcome::Updated(effects) => Ok(Effects { front: world_quake::Offset { x: -effects.front.x, y: -effects.front.y }, back: world_quake::Offset { x: -effects.back.x, y: -effects.back.y }, ..effects }),"
+after = "Outcome::Updated(effects) => Ok(Effects { front: effects::quake::Offset { x: -effects.front.x, y: -effects.front.y }, back: effects::quake::Offset { x: -effects.back.x, y: -effects.back.y }, ..effects }),"
 case = "played chain-any-0007-E06B 0 258"
 
 [[fault]]
@@ -860,10 +860,10 @@ name = "played-quake-phase-held-while-shaking"
 rule = "world-quake/ShakeCountsDown"
 responsibility = "played"
 file = "crates/game/src/production/played/quake.rs"
-before = '''    match world_quake::step(quake, Opportunity::Ordinary, Time::Running) {
+before = '''    match effects::quake::step(quake, Opportunity::Ordinary, Time::Running) {
         Outcome::Updated(effects) => Ok(effects),'''
 after = '''    let held = quake.shake.map(|_| quake.phase);
-    match world_quake::step(quake, Opportunity::Ordinary, Time::Running) {
+    match effects::quake::step(quake, Opportunity::Ordinary, Time::Running) {
         Outcome::Updated(effects) => {
             if let Some(phase) = held {
                 quake.phase = phase;

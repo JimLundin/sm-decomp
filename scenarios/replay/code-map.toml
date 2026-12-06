@@ -1260,7 +1260,7 @@ targets = [
 [[rule]]
 id = "world-palette-effects/AfterTheLastSample"
 targets = [
-  { role = "model", path = "crates/clean/world_palette_effects/src/advance.rs" },
+  { role = "model", path = "crates/clean/effects/src/palette/advance.rs" },
   { role = "adapter", path = "crates/game/src/production/played/zebes.rs" },
   { role = "navigation", path = "crates/verify/src/replay/colour_effects.rs" },
 ]
@@ -1268,7 +1268,7 @@ targets = [
 [[rule]]
 id = "world-palette-effects/EffectStarts"
 targets = [
-  { role = "model", path = "crates/clean/world_palette_effects/src/requests.rs" },
+  { role = "model", path = "crates/clean/effects/src/palette/requests.rs" },
   { role = "adapter", path = "crates/game/src/production/played/zebes.rs" },
   { role = "navigation", path = "crates/verify/src/replay/colour_effects.rs" },
 ]
@@ -1276,7 +1276,7 @@ targets = [
 [[rule]]
 id = "world-palette-effects/SampleShows"
 targets = [
-  { role = "model", path = "crates/clean/world_palette_effects/src/advance.rs" },
+  { role = "model", path = "crates/clean/effects/src/palette/advance.rs" },
   { role = "adapter", path = "crates/game/src/production/played/zebes.rs" },
   { role = "navigation", path = "crates/verify/src/replay/colour_effects.rs" },
 ]

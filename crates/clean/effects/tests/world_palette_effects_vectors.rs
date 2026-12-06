@@ -3,13 +3,13 @@
 use core::num;
 use std::collections::BTreeMap;
 
+use effects::palette::{Request, Rules, check_state, play_cut};
 use serde::Deserialize;
 use types::colour_effects::{
     BrokenContent, ColourEffect, ColourEffectRef, ColourEffectsState, ColourSample, EffectContent,
     EffectEnd, Place, RunningEffect,
 };
 use types::{Colour, PALETTE_SLOTS, Palette};
-use world_palette_effects::{Request, Rules, check_state, play_cut};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

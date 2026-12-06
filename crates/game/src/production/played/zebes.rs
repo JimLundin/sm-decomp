@@ -1,9 +1,9 @@
 use data::assets::zebes::Zebes;
+use effects::palette::Request;
 use screens_zebes::{ColourEffectRequest, FrameReport, Handoff, RestoreFullEnergy, ZebesStage};
 use serde::{Deserialize, Serialize};
 use types::colour_effects::ColourEffectsState;
 use types::zebes::SubtitleChoice;
-use world_palette_effects::Request;
 
 use crate::intent::SpriteDraw;
 pub use crate::production::systems::zebes::Cut;
@@ -35,13 +35,13 @@ impl Flow {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rules {
     pub scene: screens_zebes::Rules,
-    pub effects: world_palette_effects::Rules,
+    pub effects: effects::palette::Rules,
 }
 
 impl Rules {
     pub const REFERENCE: Self = Self {
         scene: screens_zebes::Rules::REFERENCE,
-        effects: world_palette_effects::Rules::REFERENCE,
+        effects: effects::palette::Rules::REFERENCE,
     };
 }
 
@@ -94,7 +94,7 @@ pub enum Fault {
     Pages,
     Sprite,
     Sprites(crate::production::sprite_budget::Refusal),
-    ColourEffect(world_palette_effects::Unsupported),
+    ColourEffect(effects::palette::Unsupported),
     Destination(LoadDestination),
     State,
     LandingSiteLoader,
@@ -133,10 +133,10 @@ impl State {
         if matches!(self.flow, Flow::Loading(_)) != (self.scene.stage == ZebesStage::Complete) {
             return Err(Fault::State);
         }
-        world_palette_effects::check_state(
+        effects::palette::check_state(
             &self.colours.effects,
             &content.effects,
-            world_palette_effects::Rules::REFERENCE,
+            effects::palette::Rules::REFERENCE,
         )
         .map_err(Fault::ColourEffect)
     }
@@ -200,7 +200,7 @@ impl State {
     fn play_colours(
         &mut self,
         content: &Zebes,
-        rules: world_palette_effects::Rules,
+        rules: effects::palette::Rules,
         request: Option<ColourEffectRequest>,
         cut: Cut,
     ) -> Result<(), Fault> {
@@ -216,15 +216,8 @@ impl State {
         };
         let frames = u8::from(cut.finished());
         let Colours { palette, effects } = &mut self.colours;
-        world_palette_effects::play_cut(
-            effects,
-            &content.effects,
-            rules,
-            &requests,
-            frames,
-            palette,
-        )
-        .map_err(Fault::ColourEffect)
+        effects::palette::play_cut(effects, &content.effects, rules, &requests, frames, palette)
+            .map_err(Fault::ColourEffect)
     }
 
     fn draw(&mut self, content: &Zebes, report: &FrameReport) -> Result<(), Fault> {

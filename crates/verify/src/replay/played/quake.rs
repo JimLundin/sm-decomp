@@ -3,11 +3,11 @@ use super::word;
 use crate::replay::compare::Observation;
 use crate::replay::result::Outcome;
 use crate::source::{self, WramByte, WramWord};
-use game::production::played;
-use oracle_record::FrameRecord;
-use world_quake::{
+use effects::quake::{
     Effects, Offset, QuakeDirection, QuakeKind, QuakeReach, QuakeSize, Shake, State,
 };
+use game::production::played;
+use oracle_record::FrameRecord;
 
 const KIND: WramWord = WramWord {
     name: "earthquake_type",
@@ -51,7 +51,7 @@ fn byte(wram: &[u8], at: WramByte) -> Result<u8, Outcome> {
 }
 
 pub(super) fn seed(wram: &[u8]) -> Result<State, Outcome> {
-    let phase = world_quake::QuakePhase(word(wram, PHASE)?);
+    let phase = effects::quake::QuakePhase(word(wram, PHASE)?);
     let shake = match core::num::NonZeroU16::new(word(wram, REMAINING)?) {
         None => None,
         Some(remaining) => Some(Shake {

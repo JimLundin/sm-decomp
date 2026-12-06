@@ -66,9 +66,11 @@ name = "samus-health"
 
 [[model]]
 name = "world-quake"
+crate = "effects"
 
 [[model]]
 name = "world-haze"
+crate = "effects"
 
 [[model]]
 name = "game-time"
@@ -123,6 +125,7 @@ name = "game-sprite-budget"
 
 [[model]]
 name = "world-palette-effects"
+crate = "effects"
 
 [[model]]
 name = "samus-intro-entry"

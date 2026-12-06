@@ -2,8 +2,8 @@ use types::colour_effects::{
     ColourEffect, ColourEffectRef, ColourEffectsState, EffectContent, Place, RunningEffect,
 };
 
-use crate::requests::Request;
-use crate::rules::Rules;
+use crate::palette::requests::Request;
+use crate::palette::rules::Rules;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Unsupported {

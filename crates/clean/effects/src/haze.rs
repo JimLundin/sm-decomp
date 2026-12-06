@@ -1,8 +1,6 @@
-#![cfg(not(doctest))]
+mod bands;
 
-mod haze;
-
-pub use haze::{HAZE_BAND_COUNT, HazeBands, HazeColour, HazeFade, HazeLevel, HazePeak, HazeState};
+pub use bands::{HAZE_BAND_COUNT, HazeBands, HazeColour, HazeFade, HazeLevel, HazePeak, HazeState};
 use types::Colour;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

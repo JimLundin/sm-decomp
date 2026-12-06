@@ -79,6 +79,11 @@ rule = "clippy::struct_excessive_bools"
 reason = "the vector file's after holds shown, solid, sound and drawn_with_ridley as bools"
 
 [[exception]]
+path = "crates/clean/effects/tests/world_palette_effects_vectors.rs"
+rule = "dead_code"
+reason = "the source says where a vector came from, not what it checks"
+
+[[exception]]
 path = "crates/clean/enemy_interactions/src/lib.rs"
 rule = "clippy::struct_excessive_bools"
 reason = "the spec declares five independent boolean facts"
@@ -247,11 +252,6 @@ reason = "each field's value is built for its one comparison"
 path = "crates/clean/world_landing_load/tests/vectors.rs"
 rule = "clippy::struct_excessive_bools"
 reason = "the vector file's display record names each setting as a bool"
-
-[[exception]]
-path = "crates/clean/world_palette_effects/tests/vectors.rs"
-rule = "dead_code"
-reason = "the source says where a vector came from, not what it checks"
 
 [[exception]]
 path = "crates/clean/world_shaft_entry/tests/vectors.rs"

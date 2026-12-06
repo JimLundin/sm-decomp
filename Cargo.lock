@@ -101,6 +101,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "effects"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "toml",
+ "types",
+ "vector_file",
+]
+
+[[package]]
 name = "enemy_interactions"
 version = "0.1.0"
 dependencies = [
@@ -145,6 +155,7 @@ dependencies = [
  "boss_ceres_ridley",
  "canonical",
  "data",
+ "effects",
  "enemy_interactions",
  "enum-map",
  "game_mode",
@@ -182,8 +193,6 @@ dependencies = [
  "world_doors",
  "world_intro_rooms",
  "world_landing_load",
- "world_palette_effects",
- "world_quake",
  "world_shaft_entry",
 ]
 
@@ -733,6 +742,7 @@ dependencies = [
  "boss_ceres_ridley",
  "canonical",
  "data",
+ "effects",
  "enemy_interactions",
  "enum-map",
  "game",
@@ -769,7 +779,6 @@ dependencies = [
  "world_camera",
  "world_doors",
  "world_intro_rooms",
- "world_quake",
  "world_shaft_entry",
 ]
 
@@ -823,16 +832,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "world_haze"
-version = "0.1.0"
-dependencies = [
- "serde",
- "toml",
- "types",
- "vector_file",
-]
-
-[[package]]
 name = "world_intro_rooms"
 version = "0.1.0"
 dependencies = [
@@ -847,26 +846,6 @@ name = "world_landing_load"
 version = "0.1.0"
 dependencies = [
  "enum-map",
- "serde",
- "toml",
- "types",
- "vector_file",
-]
-
-[[package]]
-name = "world_palette_effects"
-version = "0.1.0"
-dependencies = [
- "serde",
- "toml",
- "types",
- "vector_file",
-]
-
-[[package]]
-name = "world_quake"
-version = "0.1.0"
-dependencies = [
  "serde",
  "toml",
  "types",

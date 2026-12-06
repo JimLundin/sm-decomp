@@ -12,7 +12,7 @@ pub(super) struct Carried {
     pub(super) health: samus_health::State,
     pub(super) bindings: crate::replay::hud::Bindings,
     pub(super) appearance: connected::AppearanceInputs,
-    pub(super) quake: world_quake::State,
+    pub(super) quake: effects::quake::State,
     pub(super) enemy_staging: Option<EnemyStaging>,
     pub(super) camera_frame: game::production::connected::inputs::CameraFrame,
 }
