@@ -1,5 +1,6 @@
 mod frames;
 mod identity;
+pub mod records;
 mod resident;
 mod retention;
 use super::*;
@@ -23,11 +24,11 @@ const fn fixture_part(cursor: usize, instruction: u8, voice: EffectVoiceId) -> P
         motion: None,
     })
 }
-fn effect_fixture(row: &Table) -> EffectFixture {
-    let group: SoundGroup = named(text(row, "group"));
-    let motion = row.get("slide_speed").map(|_| PitchMotion {
-        speed: nz(byte(row, "slide_speed")),
-        target: ep(byte(row, "slide_target")),
+fn effect_fixture(row: &EffectRow) -> EffectFixture {
+    let group = row.group;
+    let motion = row.slide_speed.map(|speed| PitchMotion {
+        speed: nz(speed),
+        target: ep(row.slide_target.expect("slide target")),
     });
     let cue = if motion.is_some() {
         CueId::Door
@@ -38,53 +39,44 @@ fn effect_fixture(row: &Table) -> EffectFixture {
             SoundGroup::Contact => CueId::Footstep,
         }
     };
-    let intro = row
-        .get("intro_parts")
-        .map_or(0, |_| index(row, "intro_parts"));
-    let loops = row
-        .get("loop_parts")
-        .map_or(0, |_| index(row, "loop_parts"));
     let part = EffectPartContent {
         spans: vec![
             EffectSpan {
-                duration: EffectTurns(nz(byte(row, "duration"))),
-                pitch: ep(byte(row, "pitch")),
+                duration: EffectTurns(nz(row.duration)),
+                pitch: ep(row.pitch),
                 timbre: TimbreId(0),
                 motion: motion.clone(),
             };
-            intro.saturating_add(loops).max(1)
+            row.intro_parts.saturating_add(row.loop_parts).max(1)
         ],
-        loop_start: (loops > 0).then_some(intro),
+        loop_start: (row.loop_parts > 0).then_some(row.intro_parts),
     };
-    let first_finished = row.contains_key("first_finished");
-    let parts = if motion.is_some() || first_finished {
+    let parts = if motion.is_some() || row.first_finished {
         2
     } else {
         1
     };
-    let mut history = release_fixture(row, if group == SoundGroup::Contact { 2 } else { 1 });
-    let playback = if row.contains_key("prepared_remaining") {
-        let remaining = byte(row, "prepared_remaining");
-        Playback::Active {
+    let mut history = release_fixture(
+        &row.release,
+        if group == SoundGroup::Contact { 2 } else { 1 },
+    );
+    let playback = match row.prepared_remaining {
+        Some(remaining) => Playback::Active {
             cue,
             parts: vec![
                 fixture_part(0, remaining, EffectVoiceId::V7),
                 fixture_part(0, remaining, EffectVoiceId::V6),
             ],
+        },
+        None if row.first_finished => {
+            history[1] = ReleaseMemory::Active(nz(1));
+            Playback::Active {
+                cue,
+                parts: vec![PartState::Finished, fixture_part(0, 1, EffectVoiceId::V6)],
+            }
         }
-    } else if first_finished {
-        assert!(flag(row, "first_finished"));
-        history[1] = ReleaseMemory::Active(nz(1));
-        Playback::Active {
-            cue,
-            parts: vec![PartState::Finished, fixture_part(0, 1, EffectVoiceId::V6)],
-        }
-    } else {
-        Playback::Prepared { cue }
+        None => Playback::Prepared { cue },
     };
-    let occupied = row
-        .get("occupied")
-        .map_or_else(BTreeSet::new, |_| effect_voices(row, "occupied"));
     EffectFixture {
         group,
         cue,
@@ -104,24 +96,18 @@ fn effect_fixture(row: &Table) -> EffectFixture {
             )]),
             Vec::new(),
         ),
-        occupied,
+        occupied: effect_voices(&row.occupied),
     }
 }
-fn release_fixture(row: &Table, count: usize) -> ReleaseHistory {
-    let declared = row
-        .get("release")
-        .map_or_else(Vec::new, |_| ints(row, "release"));
+fn release_fixture(declared: &[u8], count: usize) -> ReleaseHistory {
     declared
-        .into_iter()
-        .map(|v| {
-            NonZeroU8::new(u8::try_from(v).expect("release"))
-                .map_or(ReleaseMemory::Inactive, ReleaseMemory::Active)
-        })
+        .iter()
+        .map(|&v| NonZeroU8::new(v).map_or(ReleaseMemory::Inactive, ReleaseMemory::Active))
         .chain(std::iter::repeat(ReleaseMemory::Inactive))
         .take(count)
         .collect()
 }
-fn effect_state(fixture: &EffectFixture, mix: &Value) -> State {
+fn effect_state(fixture: &EffectFixture, mix: &MixFixture) -> State {
     let mut state = fresh_state(silent_song(mix));
     state.groups[fixture.group] = fixture.audio.clone();
     state.request_lines[fixture.group] = Request::Cue(fixture.cue);
@@ -141,14 +127,10 @@ fn live_parts(playback: &Playback) -> Vec<(usize, &LivePart)> {
         })
         .collect()
 }
-pub fn effect_vector(row: &Table, mix: &Value) {
-    keys(
-        row,
-        "id group pitch duration slide_speed slide_target release turns after_pitch after_fraction after_instruction after_release prepared_remaining first_finished intro_parts loop_parts after_span occupied after_voices after_owned",
-    );
+pub fn effect_vector(row: &EffectRow, mix: &MixFixture) {
     let fixture = effect_fixture(row);
     let mut state = effect_state(&fixture, mix);
-    for _ in 0..unsigned(row, "turns") {
+    for _ in 0..row.turns {
         play(&mut state, &fixture.content, &[], ONE_EFFECT_TURN);
     }
     let audio = &state.groups[fixture.group];
@@ -156,50 +138,47 @@ pub fn effect_vector(row: &Table, mix: &Value) {
         matches!(audio.playback, Playback::Active { .. }),
         "allocation has completed"
     );
-    let id = text(row, "id");
+    let id = &row.id;
     for (identity, live) in live_parts(&audio.playback) {
-        for (key, actual) in [
-            ("after_pitch", u64::from(live.pitch.get())),
-            ("after_fraction", u64::from(live.fraction)),
-            ("after_instruction", u64::from(live.instruction)),
-            (
-                "after_release",
-                u64::from(audio.history[identity].remaining()),
-            ),
-            (
-                "after_span",
-                u64::try_from(live.cursor.saturating_sub(1)).expect("span"),
-            ),
-        ] {
-            if row.contains_key(key) {
-                assert_eq!(actual, unsigned(row, key), "{id} {key}");
-            }
-        }
+        agree(id, "after_pitch", row.after_pitch, live.pitch.get());
+        agree(id, "after_fraction", row.after_fraction, live.fraction);
+        agree(
+            id,
+            "after_instruction",
+            row.after_instruction,
+            live.instruction,
+        );
+        agree(
+            id,
+            "after_release",
+            row.after_release,
+            audio.history[identity].remaining(),
+        );
+        agree(
+            id,
+            "after_span",
+            row.after_span,
+            live.cursor.saturating_sub(1),
+        );
     }
-    if row.contains_key("after_voices") {
+    if let Some(expected) = &row.after_voices {
         let voices: Vec<_> = live_parts(&audio.playback)
             .into_iter()
             .map(|(_, live)| live.voice)
             .collect();
-        let expected: Vec<_> = ints(row, "after_voices")
-            .into_iter()
-            .map(effect_voice)
-            .collect();
+        let expected: Vec<_> = expected.iter().copied().map(effect_voice).collect();
         assert_eq!(voices, expected, "{id}");
     }
-    if row.contains_key("after_owned") {
-        assert_eq!(
-            u64::try_from(audio.playback.owned_voices().len()).expect("ownership"),
-            unsigned(row, "after_owned"),
-            "{id}"
-        );
-    }
+    agree(
+        id,
+        "after_owned",
+        row.after_owned,
+        audio.playback.owned_voices().len(),
+    );
 }
 #[test]
 fn shaft_explosion_plays_one_finite_ambient_part() {
-    let root: Table =
-        toml::from_str(&vector_file::read("audio-transport").unwrap()).expect("fixture mix");
-    let mut state = fresh_state(silent_song(&root["fixture_mix"]));
+    let mut state = fresh_state(silent_song(&vectors().fixture_mix));
     let cue = CueId::ShaftExplosion;
     let clip = EffectClip {
         parts: vec![EffectPartContent {
@@ -240,13 +219,9 @@ fn shaft_explosion_plays_one_finite_ambient_part() {
         }
     );
 }
-pub fn staged_vector(row: &Table, mix: &Value) {
-    keys(
-        row,
-        "id handled staged protected decision after_handled after_reply",
-    );
+pub fn staged_vector(row: &StagedRow, mix: &MixFixture) {
     let group = SoundGroup::Contact;
-    let playing = if flag(row, "protected") {
+    let playing = if row.protected {
         CueId::Door
     } else {
         CueId::Footstep
@@ -266,11 +241,11 @@ pub fn staged_vector(row: &Table, mix: &Value) {
         BTreeMap::from([(CueId::Footstep, clip.clone()), (CueId::Door, clip)]),
         Vec::new(),
     );
-    let staged = request_named(text(row, "staged"));
+    let staged = request_named(&row.staged);
     let mut state = fresh_state(silent_song(mix));
     state.groups[group] = GroupState {
         history: vec![ReleaseMemory::Inactive; 2],
-        handled: request_named(text(row, "handled")),
+        handled: request_named(&row.handled),
         staged,
         reply: Request::Absent,
         playback: Playback::Active {
@@ -288,18 +263,14 @@ pub fn staged_vector(row: &Table, mix: &Value) {
     state.request_lines[group] = staged;
     play(&mut state, &content, &[], ONE_EFFECT_TURN);
     let audio = &state.groups[group];
-    let id = text(row, "id");
-    assert_eq!(
-        audio.handled,
-        request_named(text(row, "after_handled")),
-        "{id}"
-    );
-    assert_eq!(audio.reply, request_named(text(row, "after_reply")), "{id}");
+    let id = &row.id;
+    assert_eq!(audio.handled, request_named(&row.after_handled), "{id}");
+    assert_eq!(audio.reply, request_named(&row.after_reply), "{id}");
     assert_eq!(audio.staged, state.request_lines[group], "{id}");
     let decision = if matches!(audio.playback, Playback::Prepared { .. }) {
-        "Prepare"
+        Decision::Prepare
     } else {
-        "Continue"
+        Decision::Continue
     };
-    assert_eq!(text(row, "decision"), decision, "{id}");
+    assert_eq!(row.decision, decision, "{id}");
 }
