@@ -1,13 +1,14 @@
+use serde::{Deserialize, Serialize};
 use types::playback::{PadSample, ScenePhase, TimelinePlace, TimelineProgress};
 
 use crate::content::{PadHold, ScenePad, sample_at};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct WholeX(pub u16);
 
 const STOPPING_LINE: WholeX = WholeX(178);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CrossfadeCount(pub u16);
 
 impl CrossfadeCount {
@@ -19,13 +20,13 @@ pub trait TurnReadings {
     fn crossfade(&self) -> CrossfadeCount;
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SceneStart {
     Battle,
     Discovery,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Handoff {
     StartBattle,
     StartDiscovery,
