@@ -8,7 +8,6 @@ use game::samus_appearance_bridge::elevator::Art;
 use game::state::video::{RomWords, StandingStrips};
 use import::rom::{Lorom, RomAddress};
 use import::samus::clips::{Clips, figure_of};
-use import::samus::rom_tables;
 use import::samus::rom_tables::records::animation::AnimationFrame;
 use oracle_record::{Cut, FrameRecord, NmiKind};
 use samus_appearance::{ShaftView, Step};
@@ -32,13 +31,11 @@ pub(super) struct LockedLook {
 }
 
 impl LockedLook {
-    pub(super) fn read(record: &FrameRecord, rom: Lorom<'_>) -> Result<Self, Outcome> {
+    pub(super) fn read(record: &FrameRecord, clips: &Clips) -> Result<Self, Outcome> {
         let r = &record.wram;
         let bad = || data_failure(Some(record.index), "shaft standing clip");
         let id = PoseId(word(r, 0xa1c)?);
         let pose = figure_of(id).ok_or_else(bad)?.pose;
-        let poses = rom_tables::poses(rom).map_err(|_| bad())?;
-        let clips = Clips::import(rom, &poses).map_err(|_| bad())?;
         let frame = AnimationFrame(word(r, 0xa96)?);
         let step = clips
             .poses()
