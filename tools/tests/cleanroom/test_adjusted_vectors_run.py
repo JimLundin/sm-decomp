@@ -36,6 +36,7 @@ from sm_tools.cleanroom.shell.adjusted_vectors_run import (
     vectors,
 )
 from sm_tools.cleanroom.shell.adjusted_vectors_run import (
+    domains as every_selected,
     test_target as target_of,
 )
 from sm_tools.core.engine_runner import BuildGroup, CargoTarget
@@ -753,19 +754,19 @@ def test_linux_selects_dedicated_vectors_or_library_adapter(
 ) -> None:
     tests = tmp_path / "crates/clean/demo/tests"
     tests.mkdir(parents=True)
-    assert target_of("demo", tmp_path, "demo-id") == CargoTarget(
+    assert target_of("demo", "demo", tmp_path, "demo-id") == CargoTarget(
         "demo-id", "demo", "lib", test=True
     )
     _ = (tests / "other.rs").write_text(
         "// Invented target.\n", encoding="utf-8"
     )
-    assert target_of("demo", tmp_path, "demo-id") == CargoTarget(
+    assert target_of("demo", "demo", tmp_path, "demo-id") == CargoTarget(
         "demo-id", "demo", "lib", test=True
     )
     _ = (tests / "vectors.rs").write_text(
         "// Invented vector adapter.\n", encoding="utf-8"
     )
-    assert target_of("demo", tmp_path, "demo-id") == CargoTarget(
+    assert target_of("demo", "demo", tmp_path, "demo-id") == CargoTarget(
         "demo-id", "vectors", "test", test=True
     )
 
@@ -776,9 +777,69 @@ def test_nested_vectors_select_the_integration_target(tmp_path: Path) -> None:
     _ = (tests / "main.rs").write_text(
         "// Invented vector adapter.\n", encoding="utf-8"
     )
-    assert target_of("demo", tmp_path, "demo-id") == CargoTarget(
+    assert target_of("demo", "demo", tmp_path, "demo-id") == CargoTarget(
         "demo-id", "vectors", "test", test=True
     )
+
+
+def test_a_domain_in_another_crate_selects_its_own_vector_target(
+    tmp_path: Path,
+) -> None:
+    tests = tmp_path / "crates/clean/area/tests"
+    tests.mkdir(parents=True)
+    _ = (tests / "vectors.rs").write_text(
+        "// Invented vector adapter of another domain.\n", encoding="utf-8"
+    )
+    assert target_of("demo-one", "area", tmp_path, "area-id") == CargoTarget(
+        "area-id", "area", "lib", test=True
+    )
+    _ = (tests / "demo_one_vectors.rs").write_text(
+        "// Invented vector adapter.\n", encoding="utf-8"
+    )
+    assert target_of("demo-one", "area", tmp_path, "area-id") == CargoTarget(
+        "area-id", "demo_one_vectors", "test", test=True
+    )
+    (tests / "demo_two_vectors").mkdir()
+    _ = (tests / "demo_two_vectors/main.rs").write_text(
+        "// Invented vector adapter.\n", encoding="utf-8"
+    )
+    assert target_of("demo-two", "area", tmp_path, "area-id") == CargoTarget(
+        "area-id", "demo_two_vectors", "test", test=True
+    )
+
+
+def test_the_model_entry_names_the_crate_and_one_target_serves_one_domain(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for name in ("demo-one", "demo-two"):
+        spec = tmp_path / f"docs/behaviours/{name}.md"
+        spec.parent.mkdir(parents=True, exist_ok=True)
+        _ = spec.write_text("### Step\n", newline="\n")
+        path = tmp_path / f"scenarios/vectors/{name}.toml"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        _ = path.write_text("", newline="\n")
+    (tmp_path / "crates/clean/area/tests").mkdir(parents=True)
+    plan = tmp_path / "docs/architecture/domains.toml"
+    plan.parent.mkdir(parents=True)
+    _ = plan.write_text(
+        """[[model]]
+name = "demo-one"
+crate = "area"
+
+[[model]]
+name = "demo-two"
+crate = "area"
+""",
+        newline="\n",
+    )
+    assert every_selected(tmp_path) == ("demo-one", "demo-two")
+
+    def packages(_root: Path) -> Mapping[Path, str]:
+        return {tmp_path / "crates/clean/area": "area"}
+
+    monkeypatch.setattr(engine_runner, "workspace_packages", packages)
+    with pytest.raises(CannotProbeError, match="shares the target area"):
+        _ = check_domains(tmp_path, ("demo-one", "demo-two"))
 
 
 def every_domain(_root: Path) -> FrozenList[str]:

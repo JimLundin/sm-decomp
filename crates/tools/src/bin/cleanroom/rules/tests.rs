@@ -243,3 +243,46 @@ fn the_capability_rule_refuses_unix_sockets_symlinks_and_raw_descriptors() {
         );
     }
 }
+
+#[test]
+fn a_model_entry_names_its_crate_or_takes_its_own_name() {
+    let crates = super::housed(
+        "[[model]]\nname = \"demo-one\"\n\n[[model]]\nname = \"demo-two\"\ncrate = \"area\"\n\n\
+         [[model]]\nname = \"demo-three\"\ncrate = \"area\"\n\n[[domain]]\nid = \"D\"\n",
+    )
+    .unwrap();
+    assert_eq!(crates["demo_one"], ["demo-one"]);
+    assert_eq!(crates["area"], ["demo-two", "demo-three"]);
+    assert!(super::housed("[[model]]\ncrate = \"area\"\n").is_err());
+}
+
+#[test]
+fn a_crate_reads_the_spec_and_vectors_of_each_domain_it_holds() {
+    let ws = Workspace::new("housed");
+    let spec = fs::read_to_string(ws.0.join("crates/clean/demo/tests/spec.rs")).unwrap();
+    fs::write(
+        ws.0.join("crates/clean/demo/tests/other_spec.rs"),
+        spec.replace("demo", "other"),
+    )
+    .unwrap();
+    let mut policy = Policy::load(repo()).unwrap();
+    let found = |policy: &Policy| -> Vec<String> {
+        check(&ws.0, policy)
+            .unwrap()
+            .into_iter()
+            .map(|f| f.to_string())
+            .collect()
+    };
+    let refused = found(&policy);
+    assert!(refused.iter().any(|f| f.contains(": include-path: ")));
+    assert!(refused.iter().any(|f| f.contains(": vector-read: ")));
+    policy.housed.insert(
+        "demo".to_owned(),
+        vec!["demo".to_owned(), "other".to_owned()],
+    );
+    assert_eq!(found(&policy), Vec::<String>::new());
+    policy
+        .housed
+        .insert("demo".to_owned(), vec!["other".to_owned()]);
+    assert!(found(&policy).iter().any(|f| f.contains(": vector-read: ")));
+}
