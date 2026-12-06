@@ -11,7 +11,9 @@ from sm_tools.ci.core.codebase import (
     headline,
     percent,
     progress_markdown,
+    run_span,
     stretch_table,
+    timeline_markdown,
 )
 from sm_tools.repository.data import (
     Admitted,
@@ -158,9 +160,9 @@ def test_the_stretches_cover_the_milestone_back_to_back(
 
 def test_the_committed_stretches_render_without_cargo() -> None:
     assert stretch_gap(three(), 400) is None
-    page = progress_markdown(read_progress(ROOT))
-    assert page.startswith("The milestone is **")
-    assert "### By stretch" in page
+    progress = read_progress(ROOT)
+    assert progress_markdown(progress).startswith("The milestone is **")
+    assert stretch_table(progress).startswith("### By stretch\n")
 
 
 def frontier(runs: Sequence[PlayedRun], admitted: Sequence[Admitted]) -> str:
@@ -229,3 +231,73 @@ def test_the_committed_headline_names_the_milestone_and_its_borrowing() -> None:
     alone = 0 if borrowed else held
     assert f"**{alone:,} of {progress.total:,}** cuts held" in page
     assert page.count("\n- ") == 2 + len(borrowed)
+
+
+def timeline(
+    runs: Sequence[PlayedRun], admitted: Sequence[Admitted] = ()
+) -> str:
+    progress = measure(Milestone("M", "any", "any:1"), 400, three(), runs)
+    return timeline_markdown(progress, admitted)
+
+
+def seeded(seed: int, frames: int) -> PlayedRun:
+    return PlayedRun(
+        "chain", 0, frames, frames, RunOutcome("pass"), seed, power_on=False
+    )
+
+
+def spans(page: str) -> list[str]:
+    return [
+        span
+        for _, span, *_ in (
+            row.split("`") for row in page.splitlines() if "/issues/" in row
+        )
+    ]
+
+
+def test_each_run_is_a_span_from_its_seed_with_its_stop_marked() -> None:
+    page = timeline([seeded(300, 50), stopped(151)])
+    assert spans(page) == [
+        "█" * 15 + "┃" + "·" * 24,
+        "·" * 30 + "█" * 5 + "·" * 5,
+    ]
+    assert "| 1 to 150 | frame 151 (unsupported: the next room) |" in page
+    assert "| 301 to 350 | holds through cut 50 |" in page
+
+
+def test_the_stretches_are_bands_on_the_runs_cells() -> None:
+    band = next(row for row in timeline([]).splitlines() if "Stretches" in row)
+    assert f"`{'▀' * 10}{'▄' * 20}{'▀' * 10}`" in band
+
+
+def test_a_span_held_with_borrowed_inputs_is_drawn_apart_and_lists_them() -> (
+    None
+):
+    quoted = Admitted("borrowed", 'the "next" cut', issues=[1049])
+    page = timeline([seeded(300, 50)], [LAG, quoted, MASKED])
+    assert spans(page) == ["·" * 30 + "▒" * 5 + "·" * 5]
+    issues = "https://github.com/JimLundin/sm-decomp/issues"
+    hover = (
+        "chain from the seed at frame 300: frames 301 to 350, holds every "
+        'cut through 50; borrows: lag; the \\"next\\" cut'
+    )
+    assert f'| [chain]({issues}/3 "{hover}") |' in page
+    alone = timeline([seeded(300, 50)], [MASKED])
+    assert "borrows nothing from the records" in alone
+    assert all("▒" not in span for span in spans(alone))
+
+
+def test_a_run_without_held_frames_shows_only_its_stop() -> None:
+    progress = measure(
+        Milestone("M", "any", "any:1"), 400, three(), [stopped(1)]
+    )
+    (run,) = progress.runs
+    assert run_span(run, 400, borrowing=False) == "┃" + "·" * 39
+
+
+def test_the_committed_timeline_draws_every_run() -> None:
+    progress = read_progress(ROOT)
+    page = timeline_markdown(progress, read_admitted(ROOT))
+    first, *rest = spans(page)
+    assert len(rest) == len(progress.runs) - 1
+    assert first.startswith(("█", "▒"))

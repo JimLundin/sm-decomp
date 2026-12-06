@@ -14,6 +14,8 @@ from sm_tools.ci.core.codebase import (
     frontier_markdown,
     progress_markdown,
     receipts_markdown,
+    stretch_table,
+    timeline_markdown,
 )
 from sm_tools.repository.data import RunnerReceipt
 from sm_tools.repository.shell.inventory import inventory, output, pinned_scc
@@ -41,9 +43,12 @@ def read_receipts(folder: Path | None) -> FrozenList[RunnerReceipt]:
 
 def sections(source: Path, receipts: Path | None) -> str:
     progress = read_progress(source)
+    admitted = read_admitted(source)
     return "\n".join((
-        frontier_markdown(progress, read_admitted(source)),
+        frontier_markdown(progress, admitted),
         progress_markdown(progress),
+        timeline_markdown(progress, admitted),
+        stretch_table(progress),
         admitted_markdown(read_owned(source), read_by_tag(source)),
         receipts_markdown(read_receipts(receipts)),
     ))
