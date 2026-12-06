@@ -9,6 +9,7 @@ from pathlib import Path
 lazy from collections.abc import Callable, Sequence
 
 from checks import process
+from checks.git import git
 from ordered import FrozenList
 
 from sm_tools.ci.core.volume import change
@@ -139,8 +140,8 @@ class Gh:
         _ = gh("pr", "comment", str(pr), "--body", body)
 
 
-def git(repo: Path, *arguments: str) -> str:
-    done = process.run("git", "-C", str(repo), *arguments)
+def output(repo: Path, *arguments: str) -> str:
+    done = git(str(repo), *arguments)
     if done.returncode != 0:
         message = f"git {' '.join(arguments)}: {done.stderr.strip()}"
         raise LandingError(message)
@@ -148,19 +149,11 @@ def git(repo: Path, *arguments: str) -> str:
 
 
 def holds(repo: Path, *arguments: str) -> bool:
-    return process.run("git", "-C", str(repo), *arguments).returncode == 0
+    return git(str(repo), *arguments).returncode == 0
 
 
 def tip(repo: Path, ref: str) -> str | None:
-    done = process.run(
-        "git",
-        "-C",
-        str(repo),
-        "rev-parse",
-        "-q",
-        "--verify",
-        f"{ref}^{{commit}}",
-    )
+    done = git(str(repo), "rev-parse", "-q", "--verify", f"{ref}^{{commit}}")
     return done.stdout.strip() if done.returncode == 0 else None
 
 
@@ -187,7 +180,7 @@ class Landing:
 
 
 def base(landing: Landing) -> str:
-    return git(
+    return output(
         landing.repo,
         "rev-parse",
         f"{landing.after or 'origin/main'}^{{commit}}",
@@ -216,17 +209,22 @@ def start(landing: Landing) -> None:
         raise LandingError(message, 2)
 
 
+def picked_as_user(worktree: Path, commit: str) -> bool:
+    command = ("git", "-C", str(worktree), "cherry-pick", "--ff", commit)
+    return process.run(*command).returncode == 0
+
+
 def pick_one(worktree: Path, commit: str, lane: str) -> None:
-    if holds(worktree, "cherry-pick", "--ff", commit):
+    if picked_as_user(worktree, commit):
         print(f"picked {commit[:9]} {lane}", flush=True)
         return
-    files = git(worktree, "diff", "--name-only", "--diff-filter=U").split()
+    files = output(worktree, "diff", "--name-only", "--diff-filter=U").split()
     if (
         not files
         and tip(worktree, "CHERRY_PICK_HEAD")
         and holds(worktree, "diff", "--cached", "--quiet")
     ):
-        _ = git(worktree, "cherry-pick", "--skip")
+        _ = output(worktree, "cherry-pick", "--skip")
         print(
             f"skipped {commit[:9]} {lane}: main already has its change",
             flush=True,
@@ -241,7 +239,7 @@ def pick(landing: Landing) -> None:
     picked = identity(worktree, f"{base(landing)}..HEAD")
     for lane in landing.lanes:
         picked |= identity(worktree, f"origin/{lane}..origin/main")
-        revisions = git(
+        revisions = output(
             worktree,
             "rev-list",
             "--reverse",
@@ -260,7 +258,7 @@ def prove(landing: Landing, commands: Sequence[Sequence[str]]) -> str:
         done = subprocess.run(command, cwd=landing.worktree, check=False)
         if done.returncode != 0:
             raise LandingError(failed_check(command, done.returncode))
-    return git(landing.worktree, "rev-parse", "HEAD")
+    return output(landing.worktree, "rev-parse", "HEAD")
 
 
 def engine_volume(worktree: Path, landing_base: str) -> str:
@@ -317,7 +315,7 @@ def open_pr(
 def ci_now(
     landing: Landing, github: GitHub, pr: int, head: str
 ) -> WorkflowRun | None:
-    _ = git(landing.repo, "fetch", "-q", "origin")
+    _ = output(landing.repo, "fetch", "-q", "origin")
     if landing.after and not holds(
         landing.repo,
         "merge-base",
@@ -385,15 +383,15 @@ def wait_for_ci(
 
 def remove_worktree(repo: Path, path: Path) -> None:
     shutil.rmtree(path / "target", ignore_errors=True)
-    _ = git(repo, "worktree", "remove", "--force", str(path))
-    _ = git(repo, "worktree", "prune")
+    _ = output(repo, "worktree", "remove", "--force", str(path))
+    _ = output(repo, "worktree", "prune")
 
 
 def clean_local(
     repo: Path, branch: str, path: Path | None, target: str, *, dry_run: bool
 ) -> bool:
     local = tip(repo, f"refs/heads/{branch}")
-    if local and on(git(repo, "cherry", target, local)):
+    if local and on(output(repo, "cherry", target, local)):
         return remove_local(repo, branch, path, local, dry_run=dry_run)
     if local:
         print(f"kept {branch}: {local[:9]} is not on main", flush=True)
@@ -406,7 +404,7 @@ def remove_local(
     verb = "would remove" if dry_run else "removed"
     reason = (
         held(
-            git(
+            output(
                 path,
                 "status",
                 "--porcelain",
@@ -425,7 +423,7 @@ def remove_local(
             remove_worktree(repo, path)
         print(f"{verb} worktree {path}", flush=True)
     if not dry_run:
-        _ = git(repo, "update-ref", "-d", f"refs/heads/{branch}", local)
+        _ = output(repo, "update-ref", "-d", f"refs/heads/{branch}", local)
     print(f"{verb} {branch} at {local[:9]}", flush=True)
     return True
 
@@ -437,11 +435,11 @@ def clean_remote(
     remote = tip(repo, f"refs/remotes/origin/{branch}")
     if not remote:
         return
-    if not on(git(repo, "cherry", target, remote)):
+    if not on(output(repo, "cherry", target, remote)):
         print(f"kept origin/{branch}: {remote[:9]} is not on main", flush=True)
         return
     if not dry_run:
-        _ = git(
+        _ = output(
             repo,
             "push",
             "-q",
@@ -455,7 +453,7 @@ def clean_remote(
 
 def clean(landing: Landing, target: str, *, dry_run: bool) -> None:
     repo = landing.repo
-    checkouts = worktrees(git(repo, "worktree", "list", "--porcelain"))
+    checkouts = worktrees(output(repo, "worktree", "list", "--porcelain"))
     for branch in (*landing.lanes, landing.branch):
         path = checkouts.get(branch)
         if clean_local(
@@ -480,7 +478,7 @@ def merge(
     wait: Callable[[], None],
 ) -> None:
     push_notes(landing.worktree)
-    _ = git(landing.worktree, "push", "-q", "-u", "origin", landing.branch)
+    _ = output(landing.worktree, "push", "-q", "-u", "origin", landing.branch)
     pr = open_pr(github, landing, body_file, wait)
     print(f"#{pr} opened for {landing.branch}", flush=True)
     wait_for_ci(landing, github, pr, head, wait)
@@ -489,7 +487,7 @@ def merge(
     ):
         message = "main moved; land again under a new name on the new main"
         raise LandingError(message, 3)
-    _ = git(landing.repo, "push", "-q", "origin", f"{head}:refs/heads/main")
+    _ = output(landing.repo, "push", "-q", "origin", f"{head}:refs/heads/main")
     print(f"landed #{pr} at {head[:9]}", flush=True)
     try:
         github.comment(pr, landed_comment(NOTES, head))
@@ -504,7 +502,7 @@ def land(
     wait: Callable[[], None],
     volume: Callable[[Path, str], str],
 ) -> None:
-    _ = git(landing.repo, "fetch", "-q", "origin")
+    _ = output(landing.repo, "fetch", "-q", "origin")
     pushed = tip(landing.repo, f"refs/remotes/origin/{landing.branch}")
     if pushed and holds(
         landing.repo, "merge-base", "--is-ancestor", pushed, "origin/main"
@@ -581,7 +579,7 @@ def run(arguments: Sequence[str]) -> int:
     if not parsed.dry_run and not (parsed.title and parsed.body_file):
         parsing.error("--title and --body-file are required unless --dry-run")
     repo = Path(
-        git(
+        output(
             Path.cwd(),
             "rev-parse",
             "--path-format=absolute",
