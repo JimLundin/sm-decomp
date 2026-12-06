@@ -1,4 +1,5 @@
 use types::file_select::{HelmetTurn, MenuPace};
+use types::light::{AtEnd, Due, FadeRow, Levels, Pace, Way};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rules {
@@ -11,4 +12,23 @@ impl Rules {
         menu_pace: MenuPace::REFERENCE,
         helmet_turn: HelmetTurn::REFERENCE,
     };
+
+    pub(crate) const fn menu_brightens(self) -> FadeRow {
+        FadeRow {
+            way: Way::Brighten,
+            step: Levels::ONE,
+            pace: Pace {
+                restart: self.menu_pace.restart(),
+                due: Due::AtZero,
+            },
+            at_end: AtEnd::SettlesKeepingCount,
+        }
+    }
+
+    pub(crate) const fn menu_dims(self) -> FadeRow {
+        FadeRow {
+            way: Way::Darken,
+            ..self.menu_brightens()
+        }
+    }
 }

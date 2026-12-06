@@ -1,4 +1,4 @@
-use types::file_select::{FileSelectStage, FileSelectState, MenuPhase};
+use types::file_select::{FileSelectStage, FileSelectState, MenuPhase, WayOut};
 use types::{ControllerButton, FrameEnd, Set};
 
 use crate::input::{self, SaveMemory};
@@ -54,12 +54,22 @@ pub fn finished_frame(
     };
     match menu.phase {
         MenuPhase::LoadEnding => load::end_load(menu),
-        MenuPhase::Brightening => fade::brighten(menu, &mut state.screen, rules.menu_pace),
+        MenuPhase::Brightening => fade::frame(
+            menu,
+            &mut state.screen,
+            rules.menu_brightens(),
+            MenuPhase::Choosing,
+        ),
         MenuPhase::Choosing => choosing::choose(menu, input::actions(pressed), rules.helmet_turn),
         MenuPhase::Confirming { chosen, turn_left } => {
             confirming::turn(menu, chosen, turn_left, input::actions(pressed))
         }
-        MenuPhase::Leaving => fade::dim(menu, &mut state.screen, rules.menu_pace),
+        MenuPhase::Leaving => fade::frame(
+            menu,
+            &mut state.screen,
+            rules.menu_dims(),
+            MenuPhase::Out(WayOut::OptionsBegin),
+        ),
         MenuPhase::Out(_) => FrameReport::NOTHING,
     }
 }
