@@ -4,10 +4,10 @@ use super::{
 };
 use crate::production::played::intro::{self, EncounterReplies, PendingRoomCheckpoint, State};
 use crate::production::scene_mode;
+use screens_intro::intro::IntroStage;
 use screens_intro::{
     DiscoveryRequest, FightReply, FlashbackRequest, IntroEvent, Report, Rules, TrackReply,
 };
-use types::intro::IntroStage;
 use types::options::Settings;
 use types::{ControllerButton, FrameEnd, Set};
 

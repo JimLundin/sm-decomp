@@ -5,6 +5,11 @@ use core::num::Wrapping;
 use std::collections::BTreeMap;
 
 use enum_map::EnumMap;
+use screens_intro::intro::{
+    Baby, BabyScript, Blanking, Brightness, BrightnessLevel, Caret, CaretScript, ClickTurn,
+    ColourSet, EyesScript, FadeFrames, FadingColours, FightVisibility, Glow, Glows, IntroStage,
+    IntroState, PageScript, Pan, RoomTurnCheckpoint, ScriptPlace, StageWait, TextPlace,
+};
 use screens_intro::{
     DiscoveryReply, DiscoveryRequest, Dissolve, DissolveSets, Equipment, FightReply,
     FlashbackRequest, FrameInputs, IndexedColour, IntroContent, IntroEvent, Letter, MusicRequest,
@@ -12,11 +17,6 @@ use screens_intro::{
     TextTiles, TrackReply, Tune, begin_frame, step,
 };
 use serde::{Deserialize, Serialize};
-use types::intro::{
-    Baby, BabyScript, Blanking, Brightness, BrightnessLevel, Caret, CaretScript, ClickTurn,
-    ColourSet, EyesScript, FadeFrames, FadingColours, FightVisibility, Glow, Glows, IntroStage,
-    IntroState, PageScript, Pan, RoomTurnCheckpoint, ScriptPlace, StageWait, TextPlace,
-};
 use types::program::{At, Cursor, Frames, Program, StepIndex, Times};
 use types::{Colour, PALETTE_SLOTS, Pair, Palette};
 

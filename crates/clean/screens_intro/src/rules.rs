@@ -1,4 +1,4 @@
-use types::intro::FadeFrames;
+use crate::intro::FadeFrames;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rules {

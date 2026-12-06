@@ -6,10 +6,10 @@ use screens_departure::{DepartureScene, LoadAsk, SceneReport, StationStage};
 use screens_explosion::SceneEvent;
 use screens_explosion::explosion::ExplosionStage;
 use screens_flight::FrameReport;
+use screens_intro::intro::IntroStage;
 use screens_intro::{Equipment, IntroEvent, Report as IntroReport};
 use types::brightness::Brightness;
 use types::file_select::{FileSelectStage, MenuPhase, MenuState, WayOut};
-use types::intro::IntroStage;
 use types::title::TitleStage;
 
 pub(super) fn require(active: ModeKind, end: SceneEnd, incoming: ModeKind) -> Option<ModeKind> {

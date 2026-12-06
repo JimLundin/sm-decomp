@@ -188,7 +188,7 @@ fn checked_discovery_room<'a>(
         assert_eq!(room.active(), Some(rooms::Start::Discovery));
         assert_eq!(
             intro.scene.intro.stage,
-            types::intro::IntroStage::IntoDiscovery
+            screens_intro::intro::IntroStage::IntoDiscovery
         );
     }
     if cut == first.saturating_add(1) {

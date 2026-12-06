@@ -1,4 +1,4 @@
-use types::intro::{Brightness, FadeFrames, Hold, IntroStage, IntroState, StageWait};
+use crate::intro::{Brightness, FadeFrames, Hold, IntroStage, IntroState, StageWait};
 
 use crate::fade::{FadeWay, Fading, slow_fade};
 use crate::music::{

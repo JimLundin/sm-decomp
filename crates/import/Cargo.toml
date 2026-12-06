@@ -10,6 +10,7 @@ description = "The importers: the player's ROM, read once at the edge, into our 
 data = { path = "../data" }
 samus_appearance = { path = "../clean/samus_appearance" }
 types = { path = "../clean/types" }
+screens_intro = { path = "../clean/screens_intro" }
 enum-map.workspace = true
 sha2.workspace = true
 serde = { workspace = true, features = ["derive"] }

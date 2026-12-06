@@ -1,16 +1,16 @@
 use data::assets::intro::{self as asset, Scene};
 use enum_map::enum_map;
+use screens_intro::intro::RoomTurnCheckpoint;
+use screens_intro::intro::{
+    BabyScript, Brightness, ClickTurn, FadeFrames, FadingColours, FightVisibility, Glows,
+    IntroStage, IntroState, Pan, StageWait,
+};
 use screens_intro::{
     DiscoveryReply, DiscoveryRequest, Dissolve, DissolveSets, FightReply, FlashbackRequest,
     FrameAwaitingReply, IndexedColour, IntroContent, Language, Report, RoomTurnAwaited, Rules,
     TrackReply, Unsupported, begin_frame, plays,
 };
 use serde::{Deserialize, Serialize};
-use types::intro::RoomTurnCheckpoint;
-use types::intro::{
-    BabyScript, Brightness, ClickTurn, FadeFrames, FadingColours, FightVisibility, Glows,
-    IntroStage, IntroState, Pan, StageWait,
-};
 use types::{Colour, Pair, Palette};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -279,21 +279,21 @@ pub fn content(scene: &Scene) -> IntroContent {
     let [x, y] = scene.caret_home;
     IntroContent {
         pages: enum_map! {
-            types::intro::PageScript::One => scene.page_one.clone(),
-            types::intro::PageScript::Two => scene.page_two.clone(),
-            types::intro::PageScript::Three => scene.page_three.clone(),
-            types::intro::PageScript::Four => scene.page_four.clone(),
-            types::intro::PageScript::Five => scene.page_five.clone(),
-            types::intro::PageScript::Six => scene.page_six.clone(),
+            screens_intro::intro::PageScript::One => scene.page_one.clone(),
+            screens_intro::intro::PageScript::Two => scene.page_two.clone(),
+            screens_intro::intro::PageScript::Three => scene.page_three.clone(),
+            screens_intro::intro::PageScript::Four => scene.page_four.clone(),
+            screens_intro::intro::PageScript::Five => scene.page_five.clone(),
+            screens_intro::intro::PageScript::Six => scene.page_six.clone(),
         },
         eyes: enum_map! {
-            types::intro::EyesScript::Blinking => scene.eyes_blinking.clone(),
-            types::intro::EyesScript::Staring => scene.eyes_staring.clone(),
+            screens_intro::intro::EyesScript::Blinking => scene.eyes_blinking.clone(),
+            screens_intro::intro::EyesScript::Staring => scene.eyes_staring.clone(),
         },
         baby: enum_map! { BabyScript::Examination => scene.baby.clone(), BabyScript::Delivery => scene.delivery.clone() },
         caret: enum_map! {
-            types::intro::CaretScript::Steady => scene.caret_steady.clone(),
-            types::intro::CaretScript::Blinking => scene.caret_blinking.clone(),
+            screens_intro::intro::CaretScript::Steady => scene.caret_steady.clone(),
+            screens_intro::intro::CaretScript::Blinking => scene.caret_blinking.clone(),
         },
         full: scene.full.clone(),
         sets: enum_map! {

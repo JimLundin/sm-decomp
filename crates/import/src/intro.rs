@@ -1,7 +1,7 @@
 use crate::reader::{Place, Reader, Refused, Why};
 use crate::rom::Lorom;
 use data::assets::intro::{BACKED_CELLS, DissolveSets, GridSize, Palette, Scene};
-use types::intro::{IntroPictures, Letter, PictureName, Script, Shows, Signal, TextPlace};
+use screens_intro::intro::{IntroPictures, Letter, PictureName, Script, Shows, Signal, TextPlace};
 use types::program::{At, Frames, Program, Step, StepIndex, Times};
 
 const SPRITES: u8 = 0x8b;

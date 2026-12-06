@@ -1,5 +1,5 @@
+use crate::intro::{FightHide, FightVisibility, IntroStage, IntroState, PageScript};
 use serde::{Deserialize, Serialize};
-use types::intro::{FightHide, FightVisibility, IntroStage, IntroState, PageScript};
 
 use crate::content::IntroContent;
 use crate::dissolve::Crossing;

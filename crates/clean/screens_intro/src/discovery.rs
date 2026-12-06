@@ -1,5 +1,5 @@
+use crate::intro::{IntroStage, IntroState, PageScript, Pan};
 use serde::{Deserialize, Serialize};
-use types::intro::{IntroStage, IntroState, PageScript, Pan};
 
 use crate::content::IntroContent;
 use crate::dissolve::Crossing;

@@ -374,7 +374,7 @@ impl Actors {
             });
         };
         let room = self.rooms.as_mut().ok_or(Fault::ActorUnstarted)?;
-        let visible = frame.state().fight == types::intro::FightVisibility::InFront;
+        let visible = frame.state().fight == screens_intro::intro::FightVisibility::InFront;
         let (candidates, sounds) = if visible {
             let motion = motion(content, self.gear.items, replies)?;
             battle.actor_turn(

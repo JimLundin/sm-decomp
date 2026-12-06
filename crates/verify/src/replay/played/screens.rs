@@ -421,8 +421,8 @@ fn screen(screen: &Screen) -> u8 {
             let brightness = intro.scene.intro.brightness;
             let level = brightness.level.number();
             return match brightness.blanking {
-                types::intro::Blanking::Blanked => BLANK | level,
-                types::intro::Blanking::Shown => level,
+                screens_intro::intro::Blanking::Blanked => BLANK | level,
+                screens_intro::intro::Blanking::Shown => level,
             };
         }
     };

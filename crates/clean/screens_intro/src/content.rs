@@ -1,5 +1,5 @@
+use crate::intro::{BabyScript, CaretScript, EyesScript, PageScript};
 use enum_map::{Enum, EnumMap};
-use types::intro::{BabyScript, CaretScript, EyesScript, PageScript};
 use types::{Colour, Pair, Palette, Px};
 
 use crate::script::Script;

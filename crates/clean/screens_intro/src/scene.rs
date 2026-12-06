@@ -1,4 +1,4 @@
-use types::intro::{ClickTurn, Glows, IntroStage, IntroState, Pan};
+use crate::intro::{ClickTurn, Glows, IntroStage, IntroState, Pan};
 
 use crate::report::{IntroEvent, Report, TextTiles};
 

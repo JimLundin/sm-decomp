@@ -223,7 +223,7 @@ fn the_boot_runs_from_power_on_until_the_title_begins() {
 
 #[test]
 fn the_options_hand_on_to_the_intro_which_begins_on_the_next_frame() {
-    use types::intro::IntroStage;
+    use screens_intro::intro::IntroStage;
     use types::options::{OptionsStage, WayOut};
     let menu = types::options::OptionsState {
         stage: OptionsStage::HandedOn(WayOut::IntroBegins),

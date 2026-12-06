@@ -1,6 +1,6 @@
 use core::num::Wrapping;
 
-use types::intro::{
+use crate::intro::{
     Caret, CaretScript, ClickTurn, ColourSet, EyesScript, Glow, IntroStage, IntroState, PageScript,
     ScriptPlace, TextPlace,
 };
