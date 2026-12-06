@@ -7,13 +7,15 @@ use interface_hud::{Ammo, SelectableItem, Selection};
 use samus_appearance::Figure;
 use samus_intro_turns::{IntroTurnsState, PoseBodies, control_turn};
 use serde::{Deserialize, Serialize};
-use types::intro_rooms::{self, CollisionGrid, IntroActor, IntroRoomContent, RoomStart};
 use types::item_controls::ItemControls;
 use types::playback::{ScenePhase, TimelinePlace};
 use types::room_cell::RoomCell;
 use types::supplies::{self, Selectable};
 use types::{Buttons, Parity, Pose};
 use world_intro_rooms::RoomCue;
+use world_intro_rooms::intro_rooms::{
+    self, CollisionGrid, IntroActor, IntroRoomContent, RoomStart,
+};
 
 pub const RULE: &str = "world-intro-rooms/ShowIntroRoom";
 

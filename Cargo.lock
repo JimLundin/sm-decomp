@@ -82,6 +82,7 @@ dependencies = [
  "samus_appearance",
  "serde",
  "types",
+ "world_intro_rooms",
 ]
 
 [[package]]
@@ -760,6 +761,7 @@ dependencies = [
  "world_blocks",
  "world_camera",
  "world_doors",
+ "world_intro_rooms",
  "world_quake",
  "world_shaft_entry",
 ]
