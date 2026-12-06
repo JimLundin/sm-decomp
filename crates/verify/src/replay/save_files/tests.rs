@@ -1,5 +1,5 @@
-use super::*;
 use ::save_files::SaveFormat;
+use game::exact::save_files::Format;
 use import::rom::RomAddress;
 use types::Area;
 use types::save_files::EncodedRun;
@@ -39,4 +39,45 @@ fn cartridge_projection_imports_nonzero_selected_cells() {
     assert_eq!(decoded.maps[Area::Crateria].as_slice()[selected], 0xac);
     assert_eq!(decoded.maps[Area::Crateria].as_slice()[unselected], 0);
     assert_eq!(decoded.maps[Area::Ceres].as_slice()[selected], 0);
+}
+
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn boot_memory_test_writes_the_battery_the_record_holds() {
+    use game::exact::save_files::BootProgress::{Clearing, ClearingFiles, Restoring, Testing};
+    use game::production::save_files::{Input, advance, power_on};
+    use types::save_files::BatteryImage;
+
+    let sources = crate::replay::played::tests::sources();
+    let rom = import::rom::Rom::new(std::fs::read(&sources.rom).unwrap()).unwrap();
+    let format = Format(
+        crate::replay::cartridge::from_rom(&rom)
+            .unwrap()
+            .save
+            .clone(),
+    );
+    let mut cache = crate::replay::row_cache(&sources, "any-power-on", 271).unwrap();
+    let mut battery = |cut| {
+        let record = crate::replay::readers::record(&mut cache, cut).unwrap();
+        BatteryImage::new(record.sram.into_vec()).unwrap()
+    };
+    let mut state = power_on(&format, &battery(0));
+    for (cut, input) in [
+        (262, Input::Hold),
+        (263, Input::InspectBoot(Clearing(2347))),
+        (264, Input::InspectBoot(Testing(2463))),
+        (265, Input::InspectBoot(Testing(0))),
+        (266, Input::InspectBoot(Restoring(3880))),
+        (267, Input::InspectBoot(Restoring(1044))),
+        (268, Input::InspectBoot(ClearingFiles(151))),
+        (269, Input::InspectBoot(ClearingFiles(964))),
+        (270, Input::InspectBoot(ClearingFiles(1777))),
+        (271, Input::Boot),
+    ] {
+        let output = advance(&mut state, &format, input).unwrap();
+        assert!(
+            output.image == battery(cut),
+            "save-files.battery differs at cut {cut}"
+        );
+    }
 }

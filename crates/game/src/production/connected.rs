@@ -154,7 +154,6 @@ pub(super) fn frame(
     Ok(Bus {
         movement: Some(outcome),
         appearance: Some(shown),
-        ..Bus::default()
     })
 }
 

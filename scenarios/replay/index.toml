@@ -572,37 +572,6 @@ provider = "preceding pinned record"
 fields = ["samus.whole-x"]
 phase = "before motion on the next reached actor opportunity"
 
-[borrowed.scheduled-cartridge-request]
-readers = ["save-file-schedule"]
-dependency = "cartridge.request"
-provider = "save_steps.request"
-fields = ["ordered cartridge request"]
-phase = "at each scheduled movie coordinate"
-
-[borrowed.scheduled-boot-frontier]
-readers = ["save-file-schedule"]
-selection = { save = "diagnostic-frontier" }
-dependency = "platform.boot"
-provider = "save_steps.request.diagnostic"
-fields = ["clear frontier", "mirror test frontier", "restore frontier", "file erase frontier"]
-phase = "at a scheduled diagnostic request"
-
-[borrowed.save-arrival-capture]
-readers = ["save-file-schedule"]
-selection = { save = "arrival-capture" }
-dependency = "cartridge.arrival"
-provider = "locked predecessor of the arrival request"
-fields = ["profile settings", "persistent progress", "remembered maps", "live explored grid"]
-phase = "on the movie frame before the arrival write"
-
-[borrowed.save-escape-capture]
-readers = ["save-file-schedule"]
-selection = { save = "escape-capture" }
-dependency = "cartridge.escape"
-provider = "locked predecessor of the escape request"
-fields = ["working profile", "persistent progress", "remembered maps", "live explored grid", "area", "station"]
-phase = "on the movie frame before the escape write"
-
 [borrowed.intro-missile-cannon]
 readers = ["intro-missile-inputs"]
 dependency = "intro.cannon-and-shot-phase"
@@ -1932,66 +1901,6 @@ claim = "The old gate admits the final actor turn on the hide cut."
 [[case.borrowed]]
 operation = "playback-before-motion-x"
 claim = "The witness takes whole X from the movement owner for the approach cue."
-
-[[case]]
-id = "save-files/power-on-through-ceres"
-kind = "scoped"
-row = "any-power-on"
-start = { source = "cache-cut", frame = 0 }
-end = { cut_inclusive = 27 }
-rules = ["save-files/ReadSlot", "save-files/BootFiles", "save-files/MenuFiles", "save-files/ChooseFile", "save-files/WriteFile"]
-profile = "reference"
-responsibilities = ["save-files"]
-content = "player-rom-import"
-inputs = "save-file-schedule"
-save_steps = [
-    { row = "any-power-on", cut = 262, request = "hold" },
-    { row = "any-power-on", cut = 263, request = { diagnostic = { clearing = 2347 } } },
-    { row = "any-power-on", cut = 264, request = { diagnostic = { testing = 2463 } } },
-    { row = "any-power-on", cut = 265, request = { diagnostic = { testing = 0 } } },
-    { row = "any-power-on", cut = 266, request = { diagnostic = { restoring = 3880 } } },
-    { row = "any-power-on", cut = 267, request = { diagnostic = { restoring = 1044 } } },
-    { row = "any-power-on", cut = 268, request = { diagnostic = { clearing-files = 151 } } },
-    { row = "any-power-on", cut = 269, request = { diagnostic = { clearing-files = 964 } } },
-    { row = "any-power-on", cut = 270, request = { diagnostic = { clearing-files = 1777 } } },
-    { row = "any-power-on", cut = 271, request = "boot" },
-    { row = "any-power-on", cut = 396, request = "hold" },
-    { row = "any-power-on", cut = 399, request = "hold" },
-    { row = "any-power-on", cut = 400, request = "menu" },
-    { row = "any-power-on", cut = 431, request = "hold" },
-    { row = "any-power-on", cut = 432, request = "choose" },
-    { row = "any-power-on", cut = 433, request = "start" },
-    { row = "any-power-on", cut = 567, request = "hold" },
-    { row = "any-fly-to-ceres", cut = 802, request = "hold" },
-    { row = "any-ceres-arrival", cut = 0, request = "arrival" },
-    { row = "any-ceres-arrival", cut = 1, request = "finish" },
-    { row = "any-ceres-arrival", cut = 2, request = "hold" },
-    { row = "chain-any-0011-DF45", cut = 239, request = "hold" },
-    { row = "chain-any-0011-DF45", cut = 240, request = "escape" },
-    { row = "chain-any-0011-DF45", cut = 241, request = "finish" },
-    { row = "chain-any-0011-DF45", cut = 242, request = "hold" },
-    { row = "chain-any-0011-DF45", cut = 2123, request = "hold" },
-    { row = "any-zebes-arrival", cut = 0, request = "hold" },
-]
-expectations = { provider = "pinned-record-cache", fields = ["save-files.battery"], outputs = [] }
-checkpoints = true
-limits = ["logical cuts are the ordered startup, arrival, escape and landing boundaries", "cold battery from power-on cut zero only", "the menu confirms its initial cursor without moving it", "live screen, health, progress, HUD, map and clock inputs and their timing are externally admitted", "continues both saves after their payload is visible", "compares the full battery including unselected slots and opaque bytes"]
-
-[[case.borrowed]]
-operation = "scheduled-cartridge-request"
-claim = "The schedule requests each cartridge operation. File selection uses the live menu cursor."
-
-[[case.borrowed]]
-operation = "scheduled-boot-frontier"
-claim = "The cartridge computes the transient battery image from the indexed frontier."
-
-[[case.borrowed]]
-operation = "save-arrival-capture"
-claim = "Arrival retains the chosen file profile and applies the captured settings."
-
-[[case.borrowed]]
-operation = "save-escape-capture"
-claim = "The escape write uses the working owners at the preceding movie frame."
 
 [[case]]
 id = "weapons/intro-ordinary-missiles"

@@ -167,7 +167,6 @@ pub enum Unsupported {
     Blackout(blackout::Fault),
     Intro(played::intro::Fault),
     IntroRooms(intro_rooms::Fault),
-    SaveFiles(save_files::Fault),
     Departure(departure::Fault),
     LandingSite(landing_site::Fault),
     Zebes(zebes::Fault),
@@ -327,11 +326,6 @@ impl Production {
             (OwnedState::Blackout(state), ProductionContent::Blackout(content)) => Some(
                 save_files::image(&content.format, &state.owners.files.cartridge),
             ),
-            (OwnedState::Systems { world, .. }, ProductionContent::Systems(content)) => {
-                let state = world.cartridge.as_ref()?;
-                let format = content.save_files.as_ref()?;
-                Some(save_files::image(format, &state.cartridge))
-            }
             _ => None,
         }
     }

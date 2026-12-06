@@ -3891,3 +3891,10 @@ source_sha256 = "b0ef5926d6ff9cc199609c82ca47bc37831fb957a19ebfb34c226ec7dc28e3c
 identity = "hud/locked-shaft-publication"
 before_values = [77, 847, 231, 0, 0, 1, 763, 77, 1, 1]
 meaning = "reviewed behaviour case holding Pass with observation digest eaf86ae0411f0fed3b05732f1f7ed78b38124a47a4c305e756634a47ea178d47; counts in order cuts, fields, outputs, publications, replies, null_cuts, null_fields, restorations, pending_boundaries, pending_restorations"
+
+[[requirement]]
+source_path = "scenarios/replay/baseline.toml"
+source_sha256 = "8ddb3d67756c84b57fd5d2884104e4e01fdb8f7c6b1a9258c84b4034207aef57"
+identity = "save-files/power-on-through-ceres"
+before_values = [27, 27, 0, 0, 0, 13, 13, 27, 2, 2]
+meaning = "reviewed behaviour case holding Pass with observation digest d9528ea5730e014d49fd79e96091954ae9a39a070d389f5a7324515eedb3306e; counts in order cuts, fields, outputs, publications, replies, null_cuts, null_fields, restorations, pending_boundaries, pending_restorations"
