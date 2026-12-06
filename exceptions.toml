@@ -189,6 +189,16 @@ rule = "clippy::struct_excessive_bools"
 reason = "each is one of the spec's yes-or-no outputs (§1, §1.4), read apart by other domains"
 
 [[exception]]
+path = "crates/clean/samus_movement/tests/spans.rs"
+rule = "clippy::disallowed_types"
+reason = "the RefCell records the spans the test asks for (#1372, decided 2026-12-06): reviewed until the next samus_movement round replaces it"
+
+[[exception]]
+path = "crates/clean/samus_movement/tests/vectors.rs"
+rule = "clippy::disallowed_types"
+reason = "the RefCell records the poses the vector asked for but didn't give (#1372, decided 2026-12-06): reviewed until the next samus_movement round replaces it"
+
+[[exception]]
 path = "crates/clean/samus_movement/tests/vectors.rs"
 rule = "clippy::struct_excessive_bools"
 reason = "each is one yes-or-no part of her State, compared apart"
@@ -257,6 +267,16 @@ reason = "the source says where a vector came from, not what it checks"
 path = "crates/clean/world_shaft_entry/tests/vectors.rs"
 rule = "dead_code"
 reason = "where the vector came from, not something to check"
+
+[[exception]]
+path = "crates/game/src/production/movement.rs"
+rule = "clippy::disallowed_types"
+reason = "the Cell records the first pose with no content (#1372, decided 2026-12-06): reviewed until the next samus_movement round replaces it"
+
+[[exception]]
+path = "crates/game/src/production/played/samus.rs"
+rule = "clippy::disallowed_types"
+reason = "the Cell records the first pose with no body radius (#1372, decided 2026-12-06): reviewed until the next samus_movement round replaces it"
 
 [[exception]]
 path = "tools/cleanroom/rule_fixtures/**/*.rs"
