@@ -1,9 +1,9 @@
-use types::light::ScreenLight;
+use types::light::{Progress, ScreenLight};
 use types::options::{
     BlockSize, DissolveCursor, Dissolving, OptionsItem, OptionsStage, SpecialItem, WayOut,
 };
 
-use crate::fade::{self, Fade};
+use crate::fade;
 
 pub const fn start(cursor: DissolveCursor) -> OptionsStage {
     OptionsStage::DissolvingOut(Dissolving {
@@ -12,24 +12,24 @@ pub const fn start(cursor: DissolveCursor) -> OptionsStage {
     })
 }
 
-pub fn darken(screen: &mut ScreenLight, dissolving: Dissolving) -> OptionsStage {
+pub const fn darken(screen: &mut ScreenLight, dissolving: Dissolving) -> OptionsStage {
     let grown = Dissolving {
         blocks: dissolving.blocks.grown(),
         ..dissolving
     };
-    match fade::darken(screen) {
-        Fade::Partway => OptionsStage::DissolvingOut(grown),
-        Fade::Ended => OptionsStage::DissolvingIn(grown),
+    match fade::frame(screen, fade::DARKENS) {
+        Progress::Going => OptionsStage::DissolvingOut(grown),
+        Progress::Done => OptionsStage::DissolvingIn(grown),
     }
 }
 
-pub fn brighten(screen: &mut ScreenLight, dissolving: Dissolving) -> OptionsStage {
-    match fade::brighten(screen) {
-        Fade::Partway => OptionsStage::DissolvingIn(Dissolving {
+pub const fn brighten(screen: &mut ScreenLight, dissolving: Dissolving) -> OptionsStage {
+    match fade::frame(screen, fade::BRIGHTENS) {
+        Progress::Going => OptionsStage::DissolvingIn(Dissolving {
             blocks: dissolving.blocks.shrunk(),
             ..dissolving
         }),
-        Fade::Ended => arrival(dissolving.cursor),
+        Progress::Done => arrival(dissolving.cursor),
     }
 }
 

@@ -1,35 +1,26 @@
-use types::light::{Level, ScreenLight};
+use types::light::{AtEnd, FadeCount, FadeRow, Levels, Pace, Progress, ScreenLight, Way, fade};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Fade {
-    Partway,
-    Ended,
-}
+pub const BRIGHTENS: FadeRow = FadeRow {
+    way: Way::Brighten,
+    step: Levels::ONE,
+    pace: Pace::EVERY_FRAME,
+    at_end: AtEnd::Settles,
+};
 
-const fn shown(screen: ScreenLight) -> Level {
+pub const DARKENS: FadeRow = FadeRow {
+    way: Way::Darken,
+    ..BRIGHTENS
+};
+
+const fn shown(screen: ScreenLight) -> ScreenLight {
     match screen {
-        ScreenLight::Blank(_) => Level::BLACK,
-        ScreenLight::Lit(level) => level,
+        ScreenLight::Blank(_) => ScreenLight::BLACK,
+        ScreenLight::Lit(_) => screen,
     }
 }
 
-pub fn brighten(screen: &mut ScreenLight) -> Fade {
-    let level = shown(*screen).brighter();
-    *screen = ScreenLight::Lit(level);
-    if level == Level::FULL {
-        Fade::Ended
-    } else {
-        Fade::Partway
-    }
-}
-
-pub fn darken(screen: &mut ScreenLight) -> Fade {
-    let level = shown(*screen).darker();
-    if level == Level::BLACK {
-        *screen = ScreenLight::Blank(Level::BLACK);
-        Fade::Ended
-    } else {
-        *screen = ScreenLight::Lit(level);
-        Fade::Partway
-    }
+pub const fn frame(screen: &mut ScreenLight, row: FadeRow) -> Progress {
+    let fading = fade(shown(*screen), FadeCount::ZERO, row);
+    *screen = fading.light;
+    fading.progress
 }
