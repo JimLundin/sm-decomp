@@ -1,4 +1,4 @@
-use types::brightness::Brightness;
+use types::light::ScreenLight;
 use types::{Facing, Pair, Palette, Px};
 
 use crate::status_bar::StatusBarUp;
@@ -14,6 +14,6 @@ pub struct Arrival {
 pub struct Report {
     pub status_bar_up: Option<StatusBarUp>,
     pub arrival: Option<Arrival>,
-    pub brightness: Brightness,
+    pub brightness: ScreenLight,
     pub play_begins: bool,
 }

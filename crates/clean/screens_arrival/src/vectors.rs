@@ -1,11 +1,11 @@
 use core::num;
 
-use crate::arrival::{ArrivalStage, ArrivalState, FadeFrames, PauseFrames, StatusBarWait};
+use crate::arrival::{ArrivalStage, ArrivalState, PauseFrames, StatusBarWait};
 use crate::{
     LoadingNews, NewGameStart, Report, Rules, Start, SuitColours, a_new_game_begins, step,
 };
 use serde::Deserialize;
-use types::brightness::{Blanking, Brightness, Level};
+use types::light::{FadeCount, Level, ScreenLight};
 use types::{
     Colour, Facing, PALETTE_SLOTS, Pair, Palette, ROW_COLOURS, RowColours, Set, StationId,
 };
@@ -41,7 +41,22 @@ enum Source {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RulesRow {
-    rhythm: FadeFrames,
+    rhythm: FadeCount,
+}
+
+#[derive(Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+enum ScreenRow {
+    Blanked,
+    Shown,
+}
+
+impl ScreenRow {
+    const fn at(self, level: Level) -> ScreenLight {
+        match self {
+            Self::Blanked => ScreenLight::Blank(level),
+            Self::Shown => ScreenLight::Lit(level),
+        }
+    }
 }
 
 #[derive(Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
@@ -56,8 +71,8 @@ enum BarRow {
 struct StateRow {
     stage: ArrivalStage,
     level: Level,
-    screen: Blanking,
-    count: FadeFrames,
+    screen: ScreenRow,
+    count: FadeCount,
     bar: Option<BarRow>,
     paused: Option<PauseFrames>,
 }
@@ -75,10 +90,7 @@ impl StateRow {
         );
         ArrivalState {
             stage: self.stage,
-            brightness: Brightness {
-                level: self.level,
-                blanking: self.screen,
-            },
+            brightness: self.screen.at(self.level),
             count: self.count,
             status_bar,
         }
@@ -89,7 +101,7 @@ impl StateRow {
 #[serde(deny_unknown_fields)]
 struct BeginsRow {
     level: Level,
-    screen: Blanking,
+    screen: ScreenRow,
 }
 
 #[derive(Deserialize)]
@@ -339,10 +351,7 @@ fn start_mismatches(row: &StartOutRow, handed: &NewGameStart, goal: &Palette) ->
 fn run_begins(vector: &Vector, begins: &BeginsRow) -> Vec<String> {
     let inputs = vector.inputs.as_ref();
     let handed_goal = goal(inputs.and_then(|row| row.colours.as_ref()));
-    let brightness = Brightness {
-        level: begins.level,
-        blanking: begins.screen,
-    };
+    let brightness = begins.screen.at(begins.level);
     let (state, handed) = a_new_game_begins(brightness, handed_goal.clone(), &start(inputs));
     let mut wrong = Vec::new();
     let expected = vector.after.state();
@@ -520,8 +529,8 @@ const AFTER_LAST_PAUSE_FRAME: u8 = LAST_PAUSE_FRAME + 1;
 #[test]
 fn fade_count_and_rhythm_load_only_within_the_fade_range() {
     for endpoint in [0, LONGEST_FADE] {
-        let count = FadeFrames::new(endpoint).unwrap();
-        let loaded: FadeFrames = toml::Value::Integer(i64::from(endpoint))
+        let count = FadeCount::new(endpoint).unwrap();
+        let loaded: FadeCount = toml::Value::Integer(i64::from(endpoint))
             .try_into()
             .unwrap();
         assert_eq!(count.get(), endpoint);
@@ -529,12 +538,11 @@ fn fade_count_and_rhythm_load_only_within_the_fade_range() {
         let rule: RulesRow = toml::from_str(&format!("rhythm = {endpoint}")).unwrap();
         assert_eq!(rule.rhythm, count);
     }
-    assert_eq!(FadeFrames::NONE.counted_down(), None);
-    assert_eq!(FadeFrames::new(AFTER_LONGEST_FADE), None);
+    assert_eq!(FadeCount::new(AFTER_LONGEST_FADE), None);
     for outside in [-1, i64::from(AFTER_LONGEST_FADE)] {
         assert!(
             toml::Value::Integer(outside)
-                .try_into::<FadeFrames>()
+                .try_into::<FadeCount>()
                 .is_err()
         );
         assert!(toml::from_str::<RulesRow>(&format!("rhythm = {outside}")).is_err());

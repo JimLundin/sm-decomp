@@ -181,10 +181,10 @@ pub enum TransferFault {
 
 fn room_light(room: &played::State) -> Result<BlackoutLight, Fault> {
     let brightness = room.arrival.arrival.brightness;
-    if brightness.blanking != types::brightness::Blanking::Shown {
+    if !matches!(brightness, types::light::ScreenLight::Lit(_)) {
         return Err(Fault::Picture);
     }
-    BlackoutLevel::new(brightness.level.get())
+    BlackoutLevel::new(brightness.level().get())
         .map(BlackoutLight::Lit)
         .ok_or(Fault::Picture)
 }

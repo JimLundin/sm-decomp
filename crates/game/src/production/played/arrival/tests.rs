@@ -4,12 +4,9 @@ use crate::production::played::tests::{content, hud_frame, inputs, rules, state}
 use core::num::Wrapping;
 use screens_arrival::arrival::{ArrivalStage, ArrivalState, StatusBarWait};
 use types::Parts;
-use types::brightness::{Blanking, Brightness, Level};
+use types::light::{Level, ScreenLight};
 
-const DARK: Brightness = Brightness {
-    level: Level::BLACK,
-    blanking: Blanking::Blanked,
-};
+const DARK: ScreenLight = ScreenLight::BLACK;
 
 fn preparing() -> crate::production::played::State {
     let mut start = state(Vec::new());
@@ -221,12 +218,12 @@ fn as_the_start_is_ready_she_arrives_on_the_pad_with_her_suits_colours_and_the_f
     }
     assert_eq!(arriving.arrival.arrival.stage, ArrivalStage::FadingIn);
     assert_eq!(
-        arriving.arrival.arrival.brightness.level,
+        arriving.arrival.arrival.brightness.level(),
         Level::new(14).unwrap()
     );
     frame(&mut arriving, true, true, Readiness::NotYet);
     assert_eq!(arriving.arrival.arrival.stage, ArrivalStage::Playing);
-    assert_eq!(arriving.arrival.arrival.brightness, Brightness::FULLY_UP);
+    assert_eq!(arriving.arrival.arrival.brightness, ScreenLight::FULL);
 }
 
 #[test]

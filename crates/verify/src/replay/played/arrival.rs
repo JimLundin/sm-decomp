@@ -4,8 +4,8 @@ use crate::replay::{data_failure, result::Outcome};
 use crate::source;
 use game::production::played::{self, front_end::ModeKind};
 use oracle_record::{Cut, FrameRecord};
-use screens_arrival::arrival::{ArrivalStage, ArrivalState, FadeFrames, StatusBarWait};
-use types::brightness::{Blanking, Brightness, Level};
+use screens_arrival::arrival::{ArrivalStage, ArrivalState, StatusBarWait};
+use types::light::{FadeCount, Level, ScreenLight};
 
 const FADE_COUNTER: source::WramWord = source::WramWord {
     name: "SCREEN_FADE_COUNTER",
@@ -43,16 +43,14 @@ fn stage(wram: &[u8]) -> Result<ArrivalStage, Outcome> {
     }
 }
 
-fn brightness(wram: &[u8]) -> Result<Brightness, Outcome> {
+fn brightness(wram: &[u8]) -> Result<ScreenLight, Outcome> {
     let bad = || data_failure(None, "played brightness");
     let mirror = source::REG_INIDISP.read(wram).map_err(|_| bad())?;
-    Ok(Brightness {
-        level: Level::new(mirror & LEVEL).ok_or_else(bad)?,
-        blanking: if mirror & BLANK == 0 {
-            Blanking::Shown
-        } else {
-            Blanking::Blanked
-        },
+    let level = Level::new(mirror & LEVEL).ok_or_else(bad)?;
+    Ok(if mirror & BLANK == 0 {
+        ScreenLight::Lit(level)
+    } else {
+        ScreenLight::Blank(level)
     })
 }
 
@@ -69,7 +67,7 @@ fn arrival(wram: &[u8]) -> Result<ArrivalState, Outcome> {
     Ok(ArrivalState {
         stage: stage(wram)?,
         brightness: brightness(wram)?,
-        count: FadeFrames::new(word(wram, FADE_COUNTER)?)
+        count: FadeCount::new(word(wram, FADE_COUNTER)?)
             .ok_or_else(|| data_failure(None, "played fade count"))?,
         status_bar: if status_bar_up(wram)? {
             StatusBarWait::Up
@@ -241,7 +239,7 @@ fn observations(arrival: ArrivalState, counted: bool) -> Vec<Observation> {
     };
     let mut fields = vec![
         part("arrival.stage", format!("{:?}", arrival.stage)),
-        part("arrival.brightness", format!("{:?}", arrival.brightness)),
+        part("arrival.brightness", brightness_text(arrival.brightness)),
         Observation::quantity(
             "arrival.status-bar-up",
             i64::from(arrival.status_bar == StatusBarWait::Up),
@@ -254,6 +252,17 @@ fn observations(arrival: ArrivalState, counted: bool) -> Vec<Observation> {
         ));
     }
     fields
+}
+
+fn brightness_text(light: ScreenLight) -> String {
+    let blanking = match light {
+        ScreenLight::Blank(_) => "Blanked",
+        ScreenLight::Lit(_) => "Shown",
+    };
+    format!(
+        "Brightness {{ level: Level({}), blanking: {blanking} }}",
+        light.level().get()
+    )
 }
 
 #[cfg(test)]
