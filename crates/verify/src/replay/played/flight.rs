@@ -15,7 +15,7 @@ use screens_flight::flight::{
 use screens_flight::{Appearance, FrameReport, MusicQueue, Rules};
 use std::path::Path;
 use types::Fixed;
-use types::brightness::Blanking;
+use types::light::ScreenLight;
 use types::program::At;
 
 mod displayed_plane;
@@ -207,7 +207,7 @@ pub(super) fn play(
 
 #[derive(Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 struct ArrivalEntry {
-    brightness: types::light::ScreenLight,
+    brightness: ScreenLight,
     frame: game::production::played::frame::State,
     controller: super::Controller,
     carry: super::start::Carried,
@@ -550,8 +550,8 @@ impl Run {
         let display = |value| Observation::quantity("flight.display", i64::from(value));
         expected.push(display(current.ppu.inidisp & (BLANK | LEVEL)));
         actual.push(display(
-            state.brightness.level.get()
-                | if state.brightness.blanking == Blanking::Blanked {
+            state.brightness.level().get()
+                | if matches!(state.brightness, ScreenLight::Blank(_)) {
                     BLANK
                 } else {
                     0
@@ -652,8 +652,8 @@ struct Fields {
 impl Fields {
     fn brightness_of(state: &State) -> Self {
         Self {
-            level: i64::from(state.brightness.level.get()),
-            blanked: state.brightness.blanking == Blanking::Blanked,
+            level: i64::from(state.brightness.level().get()),
+            blanked: matches!(state.brightness, ScreenLight::Blank(_)),
             ..Self::default()
         }
     }

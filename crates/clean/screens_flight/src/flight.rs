@@ -3,7 +3,7 @@ use core::num::Wrapping;
 use enum_map::{Enum, EnumMap};
 use serde::{Deserialize, Serialize};
 
-use types::brightness::Brightness;
+use types::light::{FadeCount, ScreenLight};
 use types::plane::{PlaneAngle, PlanePose, PlaneZoom};
 use types::program::{self, Cursor, Frames, Program};
 use types::{Colour, Fixed, Pair, Parts, px};
@@ -27,8 +27,6 @@ pub fn whole_pixels(place: Place) -> WholePlace {
         y: place.y.pixel().0.cast_signed(),
     }
 }
-
-const MAX_FADE_FRAMES: u16 = 32_768;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RushSpeed(pub i16);
@@ -226,51 +224,6 @@ pub enum FlightStage {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "u16", into = "u16")]
-pub struct FadeFrames(u16);
-
-impl FadeFrames {
-    pub const ZERO: Self = Self(0);
-    pub const ONE: Self = Self(1);
-
-    #[must_use]
-    pub const fn new(frames: u16) -> Option<Self> {
-        if frames <= MAX_FADE_FRAMES {
-            Some(Self(frames))
-        } else {
-            None
-        }
-    }
-
-    #[must_use]
-    pub const fn get(self) -> u16 {
-        self.0
-    }
-
-    #[must_use]
-    pub const fn counted_down(self) -> Option<Self> {
-        match self.0.checked_sub(1) {
-            Some(left) => Some(Self(left)),
-            None => None,
-        }
-    }
-}
-
-impl TryFrom<u16> for FadeFrames {
-    type Error = &'static str;
-
-    fn try_from(frames: u16) -> Result<Self, Self::Error> {
-        Self::new(frames).ok_or("fade frames must be 0 to 32,768")
-    }
-}
-
-impl From<FadeFrames> for u16 {
-    fn from(frames: FadeFrames) -> Self {
-        frames.get()
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TuneDelay(pub u16);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -285,8 +238,8 @@ pub struct State {
     pub pose: PlanePose,
     pub sprites: FlightSprites,
     pub flash: Colour,
-    pub brightness: Brightness,
-    pub fade_count: FadeFrames,
+    pub brightness: ScreenLight,
+    pub fade_count: FadeCount,
 }
 
 impl State {
@@ -297,8 +250,8 @@ impl State {
             pose: PlanePose::CLEARED,
             sprites: FlightSprites::default(),
             flash: Colour::BLACK,
-            brightness: Brightness::DARK,
-            fade_count: FadeFrames::ZERO,
+            brightness: ScreenLight::BLACK,
+            fade_count: FadeCount::ZERO,
         }
     }
 }

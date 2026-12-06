@@ -1,11 +1,10 @@
 use core::num::Wrapping;
 
 use crate::flight::{
-    DriftingSprite, FadeFrames, FlightSprites, FlightStage, Keystroke, LabelProgram, MusicRequest,
-    Scene, SceneSetup, SpritePlacement, StarRush, State, TuneDelay, TypedLetter, VortexSprite,
-    place_at,
+    DriftingSprite, FlightSprites, FlightStage, Keystroke, LabelProgram, MusicRequest, Scene,
+    SceneSetup, SpritePlacement, StarRush, State, TuneDelay, TypedLetter, VortexSprite, place_at,
 };
-use types::brightness::{Blanking, Brightness, Level};
+use types::light::{Progress, ScreenLight, fade};
 use types::plane::{PlaneAngle, PlanePose, PlaneZoom};
 use types::program::{self, Cursor};
 use types::{Colour, Fixed, Pair, Parts};
@@ -103,7 +102,7 @@ fn make_ready(state: &mut State, setup: &SceneSetup) -> StageEvents {
         ..FlightSprites::default()
     };
     state.flash = Colour::BLACK;
-    state.brightness = Brightness::DARK;
+    state.brightness = ScreenLight::BLACK;
     StageEvents {
         typed: None,
         music: CERES_FLIGHT_TUNE.to_vec(),
@@ -115,7 +114,7 @@ const fn appear(state: &mut State, music: MusicQueue) {
         MusicQueue::TrackWaits => {}
         MusicQueue::Clear => {
             state.stage = FlightStage::RushingIn;
-            state.brightness = Brightness::FULLY_UP;
+            state.brightness = ScreenLight::FULL;
         }
     }
 }
@@ -206,34 +205,16 @@ fn type_label(
 }
 
 fn fade_out(state: &mut State, rules: Rules) {
-    darken(state, rules);
-    if state.brightness == Brightness::DARK {
+    let faded = fade(state.brightness, state.fade_count, rules.picture_darkens());
+    state.brightness = faded.light;
+    state.fade_count = faded.count;
+    if faded.progress == Progress::Done {
         end(state);
     }
-}
-
-fn darken(state: &mut State, rules: Rules) {
-    if let Some(left) = state.fade_count.counted_down() {
-        state.fade_count = left;
-        return;
-    }
-    state.fade_count = rules.rhythm;
-    let Some(level) = state.brightness.level.darker() else {
-        return;
-    };
-    state.brightness = Brightness {
-        level,
-        blanking: if level == Level::BLACK {
-            Blanking::Blanked
-        } else {
-            Blanking::Shown
-        },
-    };
 }
 
 fn end(state: &mut State) {
     state.stage = FlightStage::Done;
     state.pose = PlanePose::CLEARED;
     state.sprites = FlightSprites::default();
-    state.fade_count = FadeFrames::ZERO;
 }

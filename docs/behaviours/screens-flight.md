@@ -1,6 +1,6 @@
 # The gunship's flight to Ceres: behaviour spec
 
-Mechanisms: types::brightness, types::palette, types::plane, types::program, types::sprite_budget
+Mechanisms: types::light, types::palette, types::plane, types::program, types::sprite_budget
 
 What the player sees after the intro's last page: the screen is dark while the flight is made
 ready and its music loads; then the gunship appears, seen from the front and turned, and rushes
@@ -100,8 +100,8 @@ the platform's and carries nothing of this domain over).
 | the vortex's look | `VortexLook`: `First` or `Second`, read from its program's current show while the vortex is placed | which of its two pictures the vortex shows | `VortexAlternates`; output (the sprite drawing) |
 | the flash | `(r, g, b)`, 0 to 31 each; black as the flight begins | how white the screen's backdrop glows | `FlashFades`; output (the renderer) |
 | the label's progress | the label program's cursor, present in `Label`; the current show and its hold left in frames, 1 to 65,535 | when the next letter appears | `LabelIsTyped` |
-| the screen's brightness | `Brightness`: a level, 0 to 15 (0 black, 15 full), and whether the screen is `Blanked` (shows nothing at any level) or `Shown` | how bright the picture is | `PictureAppears`, `PictureDarkens`, `FlightEnds`; output (the renderer) |
-| the fade's count | frames, 0 to 32,768 | when the picture next darkens | `PictureDarkens` |
+| the screen's brightness | `ScreenLight` ([screen-light](screen-light.md)): a level, 0 to 15 (0 black, 15 full), and whether the screen is blank (`Blanked` below and in the vectors: it shows nothing at any level) or lit (`Shown`) | how bright the picture is | `PictureAppears`, `PictureDarkens`, `FlightEnds`; output (the renderer) |
+| the fade's count | `FadeCount`, frames, 0 to 32,768 | when the picture next darkens | `PictureDarkens` |
 | the fade's rhythm | frames, `d` (`PictureDarkens`): a rule, not State | how many frames each level holds | `LabelIsTyped`, `PictureDarkens` |
 
 ### 1.2 What it remembers: state a caller can hold
@@ -131,10 +131,10 @@ of them in any value this spec allows, read them back, carry them and restore th
 | the budget's draws | one draw per sprite drawn, in the list's order: placed `Capped`, with its count of pieces, hidden ones included | output (the budget, #1012) |
 | the random draws | a count of draws of the game's random number this frame, 0 or 1 (`EachFrameDrawsOnce`) | output (shared-random) |
 | a letter typed | an event: the letter and its place, as its step begins | output (the tile writing) |
-| the screen's brightness | `Brightness`, every frame | output (the renderer) |
+| the screen's brightness | `ScreenLight`, every frame | output (the renderer) |
 | the music requests | an ordered list of `MusicRequest` events, `LoadCeresFlightTune` and `PlayCeresFlightTune`, each with an unsigned 16-bit delay in frames | output (U1) |
 | the flight done | `bool`: the stage is `Done` | the caller: the next frame starts the new game |
-| the hand-on | once the flight is done, what the new game begins with: the screen's `Brightness` as the flight left it (`Blanked` at 0 when the fade ends it); none while it plays (`FlightEnds`) | the new game (screens-arrival) |
+| the hand-on | once the flight is done, what the new game begins with: the screen's `ScreenLight` as the flight left it (`Blanked` at 0 when the fade ends it); none while it plays (`FlightEnds`) | the new game (screens-arrival) |
 
 ---
 
@@ -519,7 +519,7 @@ and the imported drawing origin in whole pixels. Both are separate from the tran
   - `PlaneTransforms` (`FrameReport::plane`)
   - `SpritesDrawFrontToBack` (`FrameReport::budget`, `FrameReport::sprites`)
 - [src/rules.rs](../../crates/clean/screens_flight/src/rules.rs)
-  - `PictureDarkens` (`Rules::rhythm`)
+  - `PictureDarkens` (`Rules::picture_darkens`, `Rules::rhythm`)
 - [src/sprites.rs](../../crates/clean/screens_flight/src/sprites.rs)
   - `SpritesDrift` (`WRAP_WIDTH`, `drift`, `drift_one`)
   - `StarsRushPast` (`STAR_SPEED_RISE`, `rush`)
@@ -532,7 +532,7 @@ and the imported drawing origin in whole pixels. Both are separate from the tran
   - `GunshipRushesIn` (`RUSH_ZOOM_STEP`, `TURN_ZOOM`, `rush_in`)
   - `LabelIsTyped` (`StageEvents::typed`, `type_label`)
   - `PictureAppears` (`appear`)
-  - `PictureDarkens` (`darken`, `fade_out`)
+  - `PictureDarkens` (`fade_out`)
   - `StationComesIntoView` (`station_comes_into_view`)
   - `ViewTurnsAway` (`FLASH_WHITE`, `turn_away`)
 - [clean/screens_flight/src/flight.rs](../../crates/clean/screens_flight/src/flight.rs)
