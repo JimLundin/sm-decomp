@@ -16,7 +16,6 @@ pub mod colour_effects;
 pub mod discovery;
 pub mod explosion;
 pub mod file_select;
-pub mod flight;
 pub mod intro;
 pub mod item_controls;
 pub mod landing_load;

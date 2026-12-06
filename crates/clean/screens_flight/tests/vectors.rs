@@ -3,18 +3,18 @@
 use core::num::Wrapping;
 
 use enum_map::{EnumMap, enum_map};
+use screens_flight::flight::{
+    Drift, Drifter, DriftingSprite, FadeFrames, FlightShows, FlightSprites, FlightStage, Keystroke,
+    LabelPlace, Look, MusicRequest, PieceOffset, RushSpeed, Scene, SceneSetup, SceneTurn,
+    SpriteLooks, SpritePlacement, SpriteWrap, StarRush, TuneDelay, TypedLetter, VortexLook,
+    VortexProgram, VortexSprite,
+};
 use screens_flight::{
     Appearance, DrawnSprite, FlightView, FrameReport, Landing, MusicQueue, PlaneOverflow,
     RandomDraws, Rules, State, hands_on, step,
 };
 use serde::Deserialize;
 use types::brightness::{Blanking, Brightness, Level};
-use types::flight::{
-    Drift, Drifter, DriftingSprite, FadeFrames, FlightShows, FlightSprites, FlightStage, Keystroke,
-    LabelPlace, Look, MusicRequest, PieceOffset, RushSpeed, Scene, SceneSetup, SceneTurn,
-    SpriteLooks, SpritePlacement, SpriteWrap, StarRush, TuneDelay, TypedLetter, VortexLook,
-    VortexProgram, VortexSprite,
-};
 use types::plane::{PlaneAngle, PlanePose, PlaneZoom, transform};
 use types::program::{At, Cursor, Frames, Program, Step, StepIndex};
 use types::sprite_budget::{Draw, Pieces, Placing};

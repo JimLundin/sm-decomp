@@ -1,10 +1,10 @@
 use core::ops::RangeInclusive;
 
-use types::Pair;
-use types::flight::{
+use crate::flight::{
     Drifter, FlightSprite, FlightSprites, Look, PieceOffset, Place, Scene, SpriteLooks, VortexLook,
     VortexProgram, WholePlace, whole_pixels,
 };
+use types::Pair;
 use types::sprite_budget::{Draw, Pieces};
 
 const ROWS_DRAWN: RangeInclusive<i16> = -128..=382;

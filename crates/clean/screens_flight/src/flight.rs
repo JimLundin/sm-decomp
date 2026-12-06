@@ -3,10 +3,10 @@ use core::num::Wrapping;
 use enum_map::{Enum, EnumMap};
 use serde::{Deserialize, Serialize};
 
-use crate::brightness::Brightness;
-use crate::plane::{PlaneAngle, PlanePose, PlaneZoom};
-use crate::program::{self, Cursor, Frames, Program};
-use crate::{Colour, Fixed, Pair, Parts, px};
+use types::brightness::Brightness;
+use types::plane::{PlaneAngle, PlanePose, PlaneZoom};
+use types::program::{self, Cursor, Frames, Program};
+use types::{Colour, Fixed, Pair, Parts, px};
 
 pub type WholePlace = Pair<i16>;
 

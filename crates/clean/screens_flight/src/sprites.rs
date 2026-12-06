@@ -1,6 +1,6 @@
 use core::num::Wrapping;
 
-use types::flight::{DriftingSprite, FlightSprites, SpriteWrap, VortexProgram};
+use crate::flight::{DriftingSprite, FlightSprites, SpriteWrap, VortexProgram};
 use types::program::{self, Cursor};
 use types::{Fixed, Pair, Parts, fixed};
 
