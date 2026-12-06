@@ -180,14 +180,23 @@ def _place(stretch: Stretch, total: int) -> str:
 
 
 STRETCH_HEADING = (
-    "### By stretch\n\nA ✓ marks a stretch completed in a single run from "
-    "power-on. The first stretch still in progress from power-on is in "
-    "bold.\n\n| Stretch | In the movie | From power-on | Work |\n"
-    "| --- | --- | --- | --- |\n"
+    "### By stretch\n\nEach stretch's frames held from power-on and from any "
+    "seed, with overlapping runs counted once. The frames held from any seed "
+    "are split into those played alone and those held only with inputs "
+    "borrowed from the records. A ✓ marks a stretch completed in a single run "
+    "from power-on. The first stretch still in progress from power-on is in "
+    "bold.\n\n| Stretch | In the movie | From power-on | From any seed | "
+    "Played alone | With borrowed inputs | Work |\n"
+    "| --- | --- | --- | --- | --- | --- | --- |\n"
 )
 
 
-def stretch_table(progress: Progress) -> str:
+def share(frames: int, total: int) -> str:
+    return f"{frames:,} / {total:,} ({percent(frames, total)})"
+
+
+def stretch_table(progress: Progress, admitted: Sequence[Admitted]) -> str:
+    borrowing = any(entry.kind == "borrowed" for entry in admitted)
     rows: list[str] = []
     bolded = False
     for part in progress.stretches:
@@ -199,10 +208,15 @@ def stretch_table(progress: Progress) -> str:
             bolded = True
             name = f"**{name}**"
         mark = "&nbsp;✓" if complete else ""
+        alone = 0 if borrowing else part.passing
         issue = part.stretch.issue
         row = (
-            f"| {name} | `{_place(part.stretch, progress.total)}` | "
-            f"`{bar(part.from_power_on, frames, STRETCH_CELLS)}`{mark} | "
+            f"| {name}<br>{first:,} to {last:,} | "
+            f"`{_place(part.stretch, progress.total)}` | "
+            f"`{bar(part.from_power_on, frames, STRETCH_CELLS)}`{mark}<br>"
+            f"{share(part.from_power_on, frames)} | "
+            f"{share(part.passing, frames)} | {share(alone, frames)} | "
+            f"{share(part.passing - alone, frames)} | "
             f"[#{issue}]({ISSUES}/{issue}) |\n"
         )
         rows.append(row)
