@@ -7,14 +7,7 @@ runs:
   steps:
     - name: Check out the pinned standards
       shell: bash
-      run: |
-        rev=$(python3 -c 'import tomllib; print(tomllib.load(open("tools/pyproject.toml", "rb"))["tool"]["uv"]["sources"]["ordered"]["rev"])')
-        full="$RUNNER_TEMP/standards"
-        git init -q "$full"
-        git -C "$full" fetch -q --depth 1 https://github.com/JimLundin/standards "$rev"
-        git -C "$full" checkout -q FETCH_HEAD
-        grep -v '^#' "$full/tools.env" >>"$GITHUB_ENV"
-        echo "STANDARDS=$full" >>"$GITHUB_ENV"
+      run: python3 .github/actions/tools/standards.py
     - uses: astral-sh/setup-uv@v7
       with:
         version: ${{ env.UV }}

@@ -167,7 +167,7 @@ The status bar frame count is `$05B5`, apart from the finished passes at `$05B6`
 11,993 on cut 199, 255 and 12,032 on 238, 0 and 12,033 on 241, where it wraps. Both go up by
 one on each published pass. R-wait-200 and R-finish-241 pin it.
 
-`LockedStatusBar` against game's `blackout/hud.rs` and `blackout.rs`: game passes
+`LockedStatusBar` against game's blackout/hud.rs and `blackout.rs`: game passes
 `SelectButton::NotPressed`, `CancelButton::NotPressed`, her carried facing, `MovedBy::Elevator`
 from the hold on (`moved_by`; the interface-hud spec's `who moves her`), the mini-map running at
 her locked centre and not turned on, the stock, reserve, ammunition, capacity and map from the
@@ -189,7 +189,7 @@ mirror's forced blank and low nibble, and the timer digits; it masks the mirror'
 high bits as above. OAM order is compared on the wait and dimming cuts by slot. The HUD's
 tilemap is interface-hud's comparison.
 
-The observer's reference model (`$TEMP/collab/screens-blackout-1018-ref/`) agrees with all
+The observer's reference model ($TEMP/collab/screens-blackout-1018-ref/) agrees with all
 31 vectors. Over cuts 164 to 241 of the row it agrees on 450 of 450 comparisons (finished
 count, random number, play time, wait, light, timer digits), against 146 for a model that
 changes nothing. The draw order holds on 74 of 74 wait and dimming cuts; drawing her first

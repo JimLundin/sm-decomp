@@ -5,16 +5,16 @@ exports.
 
 ## How it was made
 
-Behaviour first, from CI's lean record cache (`$TEMP/collab/ci-cache/rows`): `any-intro-6012`
-cuts 0-1,499, read per cut by a scratch reader of the lean tier (`$TEMP/collab/ceres-739/lean.py`,
+Behaviour first, from CI's lean record cache ($TEMP/collab/ci-cache/rows): `any-intro-6012`
+cuts 0-1,499, read per cut by a scratch reader of the lean tier ($TEMP/collab/ceres-739/lean.py,
 local only): the cinematic function, BG mode, brightness, the cinematic sprite objects (slot,
 instruction pointer, place, timers), the cinematic BG objects (the text page, Samus's eyes),
 the text glow objects, the two cross-fade timers, cinematic BG1 Y, the HDMA object list, the
 fading palette buffers, the palette, CGRAM, VRAM, the pad's new presses and the music queue.
 The bank logs (8B, 8C, 88, 80) were then read to pin the arithmetic.
 
-The reference models (local only, `$TEMP/collab/intro6012-756/scratch/`): `vmodel.py` holds the
-spec's rules over a State; `row.py` admits that State from the record at cut 1 (after page 4's
+The reference models (local only, $TEMP/collab/intro6012-756/scratch/): vmodel.py holds the
+spec's rules over a State; row.py admits that State from the record at cut 1 (after page 4's
 turn has finished) and steps it once per finished frame (a cut whose finished-frame count
 `05B6` rose), with the press read from the previous record's new presses (`008F`) and the
 scene's content as the importer will give it: the pages and the eyes parsed from the bank
@@ -29,9 +29,9 @@ caret), mapped from the record's list pointers; the caret's place and whether it
 glows; the click turn; the clicks asked each frame (the sound library 3 queue's next index,
 `0648`, against the model's clicks; 79 in the row); the brightness; the fade's count (in
 `FadingOut`).
-- `row.py`: 1,496 of 1,496 cuts agree; a do-nothing model (the admitted State held) agrees on 0
+- row.py: 1,496 of 1,496 cuts agree; a do-nothing model (the admitted State held) agrees on 0
   of 1,496.
-- `vmodel.py` on the vectors: 41 of 41.
+- vmodel.py on the vectors: 41 of 41.
 - Planted faults: the dissolve stepping on the wrong quarter (row 1,432 of 1,496, first at cut
   4, colours; vectors 36 of 41); the glow's hold 4 for 5 (row 544 of 1,496, first at cut 5;
   vectors 37 of 41); a repeat one cycle short (row 664 of 1,496, first at cut 362, the stage and
@@ -46,14 +46,14 @@ glows; the click turn; the clicks asked each frame (the sound library 3 queue's 
 
 Behaviour first, from the lean record cache (`$SM_CACHE`, row `any-intro-0568`, cuts 0-1,650,
 movie 568-2,218), read per cut by a scratch reader of the lean tier
-(`$TEMP/collab/intro-early/lean.py`, local only): the cinematic function, brightness, the screen
+($TEMP/collab/intro-early/lean.py, local only): the cinematic function, brightness, the screen
 fade's delay and counter, the cinematic function timer, the music queue timers, the cinematic
 BG objects (the page, the eyes), the caret sprite object, the text glow objects, the click flag,
 cinematic BG1 Y, the sound library 3 queue and the finished-frame count. The bank logs (8B, 8C,
 80) were then read to pin the arithmetic.
 
-The reference models (local only, `$TEMP/collab/intro-early/`): `model.py` holds the rules of
-§7 and §8 with the scripts, glows and caret of §2 and §5; `row.py` admits the State `Begins` at
+The reference models (local only, $TEMP/collab/intro-early/): model.py holds the rules of
+§7 and §8 with the scripts, glows and caret of §2 and §5; row.py admits the State `Begins` at
 cut 0 (the fade's count 0, as the front end leaves it; the intro's first frame sets it to 3) and steps it once per
 finished frame (a cut whose finished-frame count `05B6` rose by 1; it never rises by more), with
 "a track waits" read as any music queue timer (`0629..0637`) non-zero in the cut's own record,
@@ -66,10 +66,10 @@ stages); the stage's wait (in `OpeningPause`, `FirstTune`, `SecondTune`); from `
 the dissolve's count, the picture's height, the page's and the eyes' step and hold (from their
 list pointers), the caret's place, script, step and hold, the glows (as a set) and the click
 turn.
-- `row.py`: 1,504 of 1,504 frames agree; the do-nothing model (the admitted `Begins` held)
+- row.py: 1,504 of 1,504 frames agree; the do-nothing model (the admitted `Begins` held)
   agrees on 0 of 1,504. The clicks asked agree on every frame with the sound library 3 queue's
   index (`0648`) changing: 75 in the row.
-- `vmodel.py` (the whole spec's rules, §2-§8) on the vectors: 69 of 69; a press while page 1 waits raises Unsupported.
+- vmodel.py (the whole spec's rules, §2-§8) on the vectors: 69 of 69; a press while page 1 waits raises Unsupported.
 - Planted faults: the slow fade's rhythm 3 for 2 (row 274 of 1,504, first at cut 105, the
   fade's count; vectors 61 of 69); the stage's waits one frame short (row 106 of 1,504, first at
   cut 194, the stage and the wait); page 1's blank first step typed as a letter (row 642 of
@@ -148,8 +148,8 @@ at cut 1,299 (movie 3,518).
 - The next owner needs the `PageTwoWaits` State at cut 1,297 carried with the latched press.
   A page 2 press starts part (c), including a different demo and encounter.
 
-**Reference check.** The local copies are `$TEMP/collab/intro-b-obs-notes/reference.py`
-and `battle_row.py`. The frame model carries the page 1 State, admits the previous cut's
+**Reference check.** The local copies are $TEMP/collab/intro-b-obs-notes/reference.py
+and battle_row.py. The frame model carries the page 1 State, admits the previous cut's
 new press, steps only on `05B6` advances and borrows the fight cue at cut 519. The content
 reader imports the full colours and page script from the bank logs locally. It compares the
 stage, brightness, active dissolve count, fight visibility, page and eye step and hold, caret
@@ -260,7 +260,7 @@ and the latched new pad press at each join. Advances of `05B6` count finished fr
   compared palette mirror is `7EC000`. Compare click requests at the audio boundary.
   Discovery's sound and motion belong to the encounter and room owners.
 
-**Reference check.** Observer-local `$TEMP/collab/intro-cd-obs-notes/run_rows.py` carries the
+**Reference check.** Observer-local $TEMP/collab/intro-cd-obs-notes/run_rows.py carries the
 page 2 wait through L10. It uses the prior cut's new press, exact page and delivery content,
 and Samus's recorded post-step center to derive the egg's cue. It checks 2,490 of 2,490
 finished cuts for State and for levels and steps for all 256 colours. The held-State baseline matches 0 of 2,490. The palette mirror matches all 133
@@ -379,7 +379,7 @@ The row is `any-intro-0568` (seed at movie frame 568, 1,651 cuts, cuts 0-1,650 a
    the queue with its timer: 8 frames through `$80:8FC1` (the stops, the loads and the first
    tune's play at `$A5F8`), max(Y, 8) = 14 through `$80:8FF7` (the second tune's and the pages'
    plays); the spec's "play 8" and "play 14".
-4. **Compare at every finished frame from cut 54 to 1,650:** the fields `row.py` compares (the
+4. **Compare at every finished frame from cut 54 to 1,650:** the fields row.py compares (the
    RAM mapping above). The clicks against the sound library 3 queue (75 in the row), as the
    last row's harness does.
 5. **Unproduced streams,** each with its writer: VRAM (the intro's tiles, the opening's words,

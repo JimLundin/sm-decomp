@@ -135,10 +135,10 @@ positions, its hits, its effects (shakes, palette, the camera's lead setting).
 | # | Work | Lanes |
 | --- | --- | ---: |
 | E1 | `SpriteDraw` + `exact::oam` (MODEL order 3) | 2 |
-| E2 | `TileWrite` + `exact::tilemap`, absorbing `plm/draw`, `bg_graphics`, `tilemap_dma`; HUD and message box video | 3 |
+| E2 | `TileWrite` + `exact::tilemap`, absorbing plm/draw, `bg_graphics`, `tilemap_dma`; HUD and message box video | 3 |
 | E3 | The line program (B6): HUD split, HDMA channels, windows | 3 |
 | E4 | Mode 7 and the renderer's remaining modes, mid-line writes | 2 |
-| A1 | `Program<F>` generalised from `enemy/instructions` and the instruction lists as imported assets (PLM, enemy, sprite object, HDMA, palette FX, animated tiles) | 3 |
+| A1 | `Program<F>` generalised from enemy/instructions and the instruction lists as imported assets (PLM, enemy, sprite object, HDMA, palette FX, animated tiles) | 3 |
 | AF0 | Our own asset formats ([assets.md](assets.md)), before every AF item and A3: the shared shapes (tile sheets, palettes, cells, sprite sheets and clips, grids, object layers, the id registries), the `import` crate that `game` and `runtime` may not depend on, `ContentSet` with its fingerprint and the cache keyed by the ROM's hash, the round-trip check; Samus's importer moved into `import` | 2 |
 | AF1 | The world, before R1 and R2: rooms, their versions on progress's conditions, levels as tile layers, collision, doorways and topology, scroll maps, object and enemy layers, room effects, room rules; slice 0's and Ceres's rooms first | 3 |
 | AF2 | Tilesets, the shared elements, BG graphics, palettes, palette FX and animated tile programs, Samus's palettes, before R2, R4 and S5's palettes | 2 |

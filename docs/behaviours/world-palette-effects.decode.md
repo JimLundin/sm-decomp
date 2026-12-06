@@ -100,7 +100,7 @@ The recorded vectors use invented colours and first colours, with the recorded e
 counts, durations and endings: Port for the navigation light, Beacon for the engine accent, Glow
 and Dim for the caption. The recorded colours are compared by the indexed replay above.
 
-The observer's reference model, in `$TEMP/collab/palette-effects-1091-evidence` (the #1091 delta of
+The observer's reference model, in $TEMP/collab/palette-effects-1091-evidence (the #1091 delta of
 `palette-effects-1019-evidence`), agrees with all 36 vectors, 11 recorded and 25 constructed (7 of
 them refused as Unsupported), and its adjusted vector fails at the reference `places`.
 C-unknown-after-start and C-restore-past-places each fail a model mutant that every other vector

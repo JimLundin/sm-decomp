@@ -24,7 +24,7 @@ for startup reading. Engineering tasks do not load the round procedure unless th
    issue and the commands to claim it by hand; run them, then carry on in the worktree it made. A
    landing or other lane no issue owns passes `--no-issue` instead.
 
-   It hard-links the build state of the seed, one worktree at `$TEMP/sm-seed` built at main, so
+   It hard-links the build state of the seed, one worktree at $TEMP/sm-seed built at main, so
    your first build compiles only what your base changes since the seed, and your `target/` costs
    disk only for what you rebuild. Without a seed it says so and your first build is cold. It
    dates your tracked files 2000-01-01; that is how unchanged ones stay built.
@@ -46,7 +46,7 @@ role skill your brief names. For engineering work, follow the task route in AGEN
   work-in-progress and notes commits, so each commit is one coherent change.
 - For Rust changes, follow [Rust style](../../../docs/architecture/PRINCIPLES.md#rust-style).
 - A difference from the original is fixed, or listed in `docs/LEGACY.md` in the same commit.
-- UTF-8 and LF. Data goes in `.toml` or `.rs`, never JSON.
+- UTF-8 and LF. Data goes in .toml or .rs, never JSON.
 - ROM-derived bytes (inputs, seeds, records, dumps) stay in encrypted ci-data bundles. Logs and
   commits carry ids, frames, field names and hashes only. Copy hashes from `git log` output.
 
@@ -92,7 +92,7 @@ role skill your brief names. For engineering work, follow the task route in AGEN
   report checks, the planted faults' manifest, the adjusted
   vectors, the engine's size, the replay baseline with its required played witnesses, the
   content tests and the full fault run), and the Python runner. Each pass is a note on
-  `refs/notes/checks`, so a unit whose inputs haven't changed prints `passed (recorded)`, and CI
+  refs/notes/checks, so a unit whose inputs haven't changed prints `passed (recorded)`, and CI
   reuses the pass. The ROM suites' runners read the installed replay data themselves
   ([BUILDING](../../../docs/BUILDING.md)).
 - Hand the branch over as it is when `git merge-tree --write-tree origin/main HEAD` exits 0: the

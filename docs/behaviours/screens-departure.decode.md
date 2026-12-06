@@ -44,7 +44,7 @@ Compare per cut from 242 to 2123: `$05E5` (the random number) and `$078D`. Input
 cut kind from `lean.txt`, the station's stage (dark 242 to 250, setup 251 to 283, running to 1004,
 handed off from 1005) from [screens-explosion](screens-explosion.md)'s state, and the
 flight's load request on 2123 from [screens-zebes](screens-zebes.md). The observer's
-reference model (`$TEMP/collab/screens-departure-1018-ref/`) agrees with all 19 vectors and
+reference model ($TEMP/collab/screens-departure-1018-ref/) agrees with all 19 vectors and
 with 3,764 of 3,764 comparisons (1,882 cuts each for the random number and the door), against
 1,957 for a model that changes nothing. No loader cut is in the record; the loader arms are
 constructed.

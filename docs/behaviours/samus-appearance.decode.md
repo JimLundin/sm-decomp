@@ -7,8 +7,8 @@ file. It holds the sources by entry, the RAM mapping, the importer's format and 
 
 ## How the spec was made
 
-- **Watched first.** A dump of the 44 cached rows (`$TEMP/collab/scenes/cache-v2`, a cdylib over
-  `oracle_record`, scratch `$TEMP/collab/looks-spec/dump`) printed, per record, `0A94` (the time
+- **Watched first.** A dump of the 44 cached rows ($TEMP/collab/scenes/cache-v2, a cdylib over
+  `oracle_record`, scratch $TEMP/collab/looks-spec/dump) printed, per record, `0A94` (the time
   left), `0A96` (the step), `0B3E` (the boost), the pose `0A1C`/`0A1E`, the old pose
   `0A20`/`0A22`, `0A28`/`0A2C`/`0A32`, `0A9C`, `0B3C`, `09A2`, `09C2`, the vertical speed and
   direction, the pad `8B`/`8F`, the new state and movement handlers `0A44`/`0A58`, the pose input
@@ -16,17 +16,17 @@ file. It holds the sources by entry, the RAM mapping, the importer's format and 
   `0643`..`0648` and `0A68`. Frame by frame the time left counts down, the step moves on when it
   runs out, a pose change resets both, and a run with momentum alternates at another pace; the
   routines settled the exact holds, the order and the edge cases.
-- **A faithful model of the routines** (`orig.py`, over the original's frame numbers) matched
+- **A faithful model of the routines** (orig.py, over the original's frame numbers) matched
   17,638 of 17,826 frames before the out-of-scope writers were skipped; every remaining frame was
   the x-ray scope (poses D5h, D6h, D9h, DAh), the grapple (B2h, B3h), the shinespark (C7h-CEh and
   its counter writes) or the crouch's shine.
-- **The reference model** (`model.py`, over the spec's format only) is run through an importer of
-  the delay lists parsed from the bank log text (`importer.py`, `clips.py`) and the pose map
-  (`poses.py`, from `data::assets::samus::map`). Per frame over the cache
-  (`cachecheck.py`): **18,233 of 18,233** frames of play in the domain match on all three words
+- **The reference model** (model.py, over the spec's format only) is run through an importer of
+  the delay lists parsed from the bank log text (importer.py, clips.py) and the pose map
+  (poses.py, from `data::assets::samus::map`). Per frame over the cache
+  (cachecheck.py): **18,233 of 18,233** frames of play in the domain match on all three words
   (`0A94`, `0A96` through the step map, `0B3E`); the null model (nothing changes) matches 506.
-  On the vectors (`vec.py`): 98 of 98, the seven with adjusted rules included.
-- The scripts are in `$TEMP/collab/looks-spec/`; `cases.py` lists the recorded frames per rule.
+  On the vectors (vec.py): 98 of 98, the seven with adjusted rules included.
+- The scripts are in $TEMP/collab/looks-spec/; cases.py lists the recorded frames per rule.
 
 ## State
 
@@ -112,12 +112,12 @@ record N to the next `R` record):
 | items switched on | `09A2` at N+1: bits 2000h, 0200h, 0008h |
 | submerged | `$90:841D`'s test: gravity suit `09A2` & 20h clear, and the FX surface `195E` (non-negative, below the top boundary from `$90:EC58`, liquid physics on: `197E` & 4 clear) or the lava/acid surface `1962`. Never true in the cache |
 | the step slowdown | `0A9C` at N+1, the animation's own buffer: `$90:8078` the X speed divisor `0A66` (0 out of liquids); `$90:80B8` water: 3 (`$90:80CB`) with no gravity suit test; acid 2 (`$90:8219` → `$90:824C`, `$90:9E95`) with no gravity suit test either; lava (`$90:81C0`) 2, and 0 with the gravity suit (`$90:81DB` → `$90:820F`). FX types 8, Ah and Ch run `$90:8077` (RTS) and leave it as it was: the liquids' domain must carry it |
-| the start slowdown | `$91:FB08`'s `$12`, worked out again for the pose she takes: the gravity suit gives `0A66` (`$91:FB0E` → `$91:FB3F`); otherwise the FX surface `195E` (liquid physics on) or the lava/acid surface `1962` against the **new pose's** bottom boundary (`$91:FB1D`..`$91:FB3D`): 3 in water (`$90:9E93`), 2 in lava or acid (`$90:9E95`). In the cache both are 0 on every frame of play, so `cachecheck.py` takes `0A9C` for it |
+| the start slowdown | `$91:FB08`'s `$12`, worked out again for the pose she takes: the gravity suit gives `0A66` (`$91:FB0E` → `$91:FB3F`); otherwise the FX surface `195E` (liquid physics on) or the lava/acid surface `1962` against the **new pose's** bottom boundary (`$91:FB1D`..`$91:FB3D`): 3 in water (`$90:9E93`), 2 in lava or acid (`$90:9E95`). In the cache both are 0 on every frame of play, so cachecheck.py takes `0A9C` for it |
 | run held | pad `8B` at N & the run binding `09B6` |
 | handed over | `0A32` = 3 at N+1 with `0A2C` a pose (bit 15 clear): the super special "transition animation finished" took the frame's pose. On the 311 end frames on record it agrees with "an end, or an end unless a jump with `0A28` at N+1 not 4Bh, 4Ch, 19h or 1Ah outside the demo's `0A60` = E91Dh" (the 8 that gave way), and it is false on every other frame |
 | the dash | from samus-movement's `dashing after her moves`, `dash began` and `dash lost` (its model: `dash_began` when the dash was off at the frame's start and her moves ran one, `dash_lost` when it was on or ran and is off at the end): off, on, began (began, dashing), lost (not began, dashing, lost), began and lost (began, lost), stopped (not dashing after her moves, lost). From the records alone: on when `0B3C` ≠ 0 at N and N+1; began when 0 at N and non-zero at N+1 (`$90:9796`, `$90:97CC`, in the movement handler, before the animation); lost when non-zero at N and 0 at N+1 (`$91:DE53`; also `$91:E655`, the pause screen's equipment change). Began and lost, and stopped, leave no trace in `0B3C` at the cuts (§Findings, "The dash's six values") |
 | standing restarts | movement type 0 at N, pose 1 or 2, pad `8B` at N & the shoot binding `09B2` (`$90:A3AD`); samus-movement's `StandingAnimation::Restarts` |
-| wall jump readied | samus-movement's `WallTest::Readied`. In `cachecheck.py`, from the records: the pose unchanged, a kick step, `0A96` at N+1 on it and at N neither on it nor one before (the kick step is reached no other way) |
+| wall jump readied | samus-movement's `WallTest::Readied`. In cachecheck.py, from the records: the pose unchanged, a kick step, `0A96` at N+1 on it and at N neither on it nor one before (the kick step is reached no other way) |
 | vertical speed | samus-movement's `vertical speed after her moves` where its model runs the frame; elsewhere `0B2E`.`0B2C` at N+1 read as signed, then negated when `0B36` = 1 (up), so a rise the pull took past zero (`FFFF.F400` rising, samus-ceres-push 989) is the small `+0000.0C00`, as samus-movement gives it and as `BMI` reads it. The original reads `0B2E` alone at `$90:A5AC` (`CMP #5`, `BMI`), right after the falling movement (`$90:A590` → `$90:9168`) and before the pose change: `0B2E`.`0B2C` holds the size and `0B36` the direction, so the test is the size's, whichever way she moves (root decision a) |
 | heading down | samus-movement's `heading down` where its model runs the frame; elsewhere `0B36` = 2 at N+1. The two differ on a landing (as her moves leave her she heads down; N+1 shows none), where the landing's clip starts either way |
 | sounds waiting | `(0648 low − 0645) & 0Fh` at N: library 3's queue, `$80:9158`. Read every frame from the sound domain's queue; not appearance State, no starting value (the engine's bridge gives 0 until the sound domain supplies it, gaps file) |
@@ -179,7 +179,7 @@ steps. Of the domain's 164 poses, the 78 whose clips end (an `end` or `end-unles
 kick, fast fall or rising mark and none runs, stands unaimed or is in a kept row (spec §1.5:
 the end follows from the frame's start; checked in the scratch, 0 of 78 break it). Every `again`
 and `branch` in the 253 lists lands on a delay byte (checked in
-`importer.py`). The laps per stage, `$91:B61F`, are the spec's parameter, not content.
+importer.py). The laps per stage, `$91:B61F`, are the spec's parameter, not content.
 
 The picture importer uses that same map for sprite and strip rows. In the plain spin pose
 19h, shown step 10 follows an operand byte, so indexing the picture rows by step number
@@ -281,7 +281,7 @@ would select the operand's row.
   a quirk). With the booster and laps left, `$90:8587` branches to `$90:85DA`, which returns the
   control byte to the dispatcher: an `again` takes its target's hold from the delay list
   (`$90:8315`), not the boosted pace that `$90:84E3` gives shown steps. The 16 counted laps on
-  record (`cachecheck.py`) match it. Any control ends a lap: `$90:82FB` sends every byte with
+  record (cachecheck.py) match it. Any control ends a lap: `$90:82FB` sends every byte with
   bit 80h through `$90:852C` (C-lap-at-rest, C-lap-count-rest).
 - **The spin start's order.** `$91:F6B2`..`$91:F6C2` (right; `$91:F713`..`$91:F723` left) test
   the screw attack, then the space jump, then `0A9A` (already spinning, set at `$91:F634` from
@@ -368,7 +368,7 @@ would select the operand's row.
   `turned far` (read ahead from the State and her pose's clip; samus-movement reads it), the sounds (until the sound
   domain's request stream exists: spin 31h, space jump 3Eh, screw attack 33h on library 1;
   speed booster 3 on library 3).
-- **Per-behaviour attribution** (frames on record that take each rule, `cases.py`): the time runs
+- **Per-behaviour attribution** (frames on record that take each rule, cases.py): the time runs
   down 18,233, a shown step reached 4,581, again 500, rest 6, breathing loops 31 and on 2
   (samus-ceres-push 1085, 1316), ends 341 (151 `end`, 190 `end-unless-jump`) and 9 that gave way,
   branches 13 (9 plain, 4 screw attack; space jump: 0), a pose taken 4,205 (1,964 kept, 102 from
@@ -438,7 +438,7 @@ enum-order 0, ram-field 0, single-routine 0, entry-point 0, route 0).
 CannonItemDelay and CannonReadinessReset each have one source mechanism; the spec states their
 observable rules and leaves the public API form to the implementer.
 
-**Invented content (decision 13).** `invented_check.py` tokenises the vectors' clips and every
+**Invented content (decision 13).** invented_check.py tokenises the vectors' clips and every
 game clip the importer reads (251) into shown holds and control kinds, and flags a vector clip
 that equals a game clip, has a game clip's shape (its kinds in order, holds ignored), has a game
 clip's holds shifted by a constant, or shares a run of 4 holds with one; it flags a pace that is
@@ -455,7 +455,7 @@ content now gives 0.
 indexed by that animation frame. Import this as a contact-step set through `Imported::frames`,
 not a new execution table or numeric movement code. `$A401` requests graphics before sound
 suppression; `$A404..A419` checks `1F51`, `179C`, `0A68`, then `0B3E & 0400`.
-`$A41B/A41E` asks for sound 6 in library3, cap 6 (`$80:914D`). The sound suppressors have
+$A41B/A41E asks for sound 6 in library3, cap 6 (`$80:914D`). The sound suppressors have
 no effect on the already-run graphic request. The step, the time left and the stage it
 reads are the State as the frame starts, and Running is her pose as the frame starts (spec
 §1.3): the stride runs before the frame's pose selection, so her pose after is not the
@@ -465,9 +465,9 @@ write.
 
 `SpinStarts`: `$91:F624..F757`, the spinning pose initialisation. Old movement `0A23`
 spin or wall jump sets a first-step skip, which suppresses plain/screw spin-start but not
-SpaceJump. Surface/gravity checks precede item selection. Plain right `$F6C6/F6CE` and
-left `$F727/F72F` reject cinematic `1F51`; SpaceJump `$F6D4/F6D7`, `$F735/F738`
-does not reject cinematic or a continuing spin. ScrewAttack `$F74A/F752` rejects the
+SpaceJump. Surface/gravity checks precede item selection. Plain right $F6C6/F6CE and
+left $F727/F72F reject cinematic `1F51`; SpaceJump $F6D4/F6D7, $F735/F738
+does not reject cinematic or a continuing spin. ScrewAttack $F74A/F752 rejects the
 step skip, not cinematic. Sounds 31/3E/33 in library1, cap 6. These are not `$90:8455`,
 which is the already-modelled WallJumpBranch control. `$90:F376` belongs to command14,
 whose `$F34F` facing test makes it unreachable for ordinary valid pose facing; it is not
@@ -479,7 +479,7 @@ non-M0 test: SpaceJump may sound while plain and ScrewAttack do not.
 `SpinEnds`: normal draw `$90:EB35`, after body/projectiles and `$EAB3`, calls `$F576`.
 `$F5A8..F5CB` reads previous movement `0A11` and current `0A1F`; prior spin/wall and
 current neither asks sound 32, library1, cap 15. `0A11` is a separate retained preparation
-snapshot, NOT `Samus.previous: PoseRecord`, which the decoder maps from `0A20/0A22/0A23`.
+snapshot, NOT `Samus.previous: PoseRecord`, which the decoder maps from 0A20/0A22/0A23.
 It is her appearance State's kept action (spec §9.1); current movement is her pose after.
 Her pose as the frame starts cannot substitute for it on a frame without preparation. Model output
 is a pure semantic decision, with no acknowledgement, animation update or motion step.
@@ -507,9 +507,9 @@ supported by independent semantic queue comparison over 183 cut transitions: ref
 183/183, no-request model170/183. This is a per-frame localiser, not an engine free run:
 movement/pose inputs are observed at their real cuts. Sender state/replies are not predicted.
 
-`evidence.py` independently checks every cut0..183: `1F51`, `179C`, `0A68`, `0CD0`,
+evidence.py independently checks every cut0..183: `1F51`, `179C`, `0A68`, `0CD0`,
 `0DC0`, `0B40`, `05D1`, `0943` all zero; area `079F` is Ceres exclusively and
-`0B3E & 0400` never set. `dry.py` checks both liquid surface branches against Samus's
+`0B3E & 0400` never set. dry.py checks both liquid surface branches against Samus's
 top, gravity and liquid-disable input: dry 184/184; SpaceJump/ScrewAttack/gravity absent 184/184.
 These predicates validate the observed admission; production must validate the native
 seed/restoration and preserve the owner restrictions, not inject false values at each cut.
@@ -524,7 +524,7 @@ Neighbouring `$F579..F58E` consumes retained charge-resume `0DC0` and may reques
 `$F5E4..F638` contains debug and Zebes time-up. They are not implemented by this amendment.
 Admission must establish their inactive owners, including no time-up event (event0E) and
 no debug state; `0943 == 0` alone is Ceres escape admission, not proof of Zebes event0E.
-`family157.py` separately verifies `D821 & 40 == 0` on all 184 cuts0..183 (event0E
+family157.py separately verifies `D821 & 40 == 0` on all 184 cuts0..183 (event0E
 through `$80:8233`, events at `D820`). Native admission for this neighbour is proven.
 The decode must check the event bit at seed/restoration as well as retained charge/echo;
 a future owner supplies their outputs/state changes before admitting an active restore.
@@ -540,12 +540,12 @@ stay part2; the contact output remains separate so its owner can run them. Compa
 producer opportunities. Do not mask a graphical slot merely because sound was suppressed.
 
 The other M0 library3 requests at 57/124 are SamusLanded, not CeresDoorOpening:
-`door_inventory.py` reads each newly admitted queue slot at the prior next-index and
-identifies the shared landing/wall-jump cue; `landing_inventory.py` proves both are ordinary
+door_inventory.py reads each newly admitted queue slot at the prior next-index and
+identifies the shared landing/wall-jump cue; landing_inventory.py proves both are ordinary
 landings from NormalJumping to Landing(Jump), not wall jumps. Source `$91:F010` calls
 `$F046`, and `$F08F` asks for the landing cue, library3, cap 6. `$F078..F09D` selects hard
 landing when the signed whole speed is at least 5; otherwise the subpixel speed must be
-nonzero (`$F082/F085`) for the shared soft cue, even when whole speed is nonzero.
+nonzero ($F082/F085) for the shared soft cue, even when whole speed is nonzero.
 Without that fractional word, the soft branch also skips graphics. Cinematic
 suppresses sound; graphical landing still runs at `$F0A1`. M0 admits the soft cue at 57/124.
 The actual pre-stop speed is movement-owned; current M1 Outcome publishes that speed but
@@ -553,7 +553,7 @@ no landing/Met event or semantic sound, so these requests require an owner exten
 `Met::Floor` is currently private to movement resolution; remembered landed-or-ended jump
 history conflates distinct causes and cannot be used as an admission event.
 
-At 157, `family157.py` and `door_inventory.py` identify CeresDoorOpening against the
+At 157, family157.py and door_inventory.py identify CeresDoorOpening against the
 newly admitted queue slot and source `$A6:F6C0`, the single B8 cue. It is neither footstep
 nor impact, and has no B8 variant at 57/124. Firing at 157 belongs to weapons.
 The audio driver's replies remain U1: these opportunities cannot produce them, and exact
@@ -568,7 +568,7 @@ or selection case is a frame with her movement, so its clip plays (on invented c
 or passage case leaves the four animation quantities unchanged. Recorded guard cases use
 invented content, never copied contact tables or clip holds, so their `after` animation is the
 invented clip's, not the record's.
-`reference.py`: existing98/98, opportunities45/45, native183/183 versus null170/183.
+reference.py: existing98/98, opportunities45/45, native183/183 versus null170/183.
 Contact vectors supply the actual retained stride stage, with matching before/after State:
 stage 3 requests Footstep, stage 4 suppresses its sound while preserving graphical contact.
 Two composition checks retain contact plus spin-start and WallJumpBranch plus SpinEnded
@@ -577,7 +577,7 @@ Eight planted faults are caught: drawing advancement fails C-end-frozen on time 
 aggregated contact loss fails C-contact-and-start on contact; treating stage 3 as boosting
 fails C-contact-stage3 on its sound. Five further decision faults are caught: wrong contact frame, graphics suppressed with sound,
 plain continuation sounds, spin-to-wall wrongly ending, and charge threshold 15 instead of 16.
-Observer artifacts live in `$TEMP/collab/night-20261115/appearance-spec/`.
+Observer artifacts live in $TEMP/collab/night-20261115/appearance-spec/.
 
 The old animation code has no generic producer counterpart; this amendment does
 not rebuild part2 rendering.
@@ -587,7 +587,7 @@ not rebuild part2 rendering.
 
 The kept action is appearance State (spec §1, §9.1): it carries over every frame that skips
 preparation, so it is memory, and the State holds all she remembers.
-The sole explicit writer in inspected banks is `$90:EB2D/EB30`: copy the current word
+The sole explicit writer in inspected banks is $90:EB2D/EB30: copy the current word
 `0A1E` (facing/movement) into `0A10`; `0A11` is its movement byte. Current-state preparation
 calls this from normal `$E695` at `$E6C3`, demo `$E6C9` at `$E70D`, and locked `$E713`
 at `$E71C`. It follows input/projectile effects and precedes ordinary motion/new-state pose
@@ -597,7 +597,7 @@ the extra body-only inanimate draw updates it. A locked current-state preparatio
 refreshes it even when animation/motion do not run. Current-handler RTL and Quieting work
 that bypass preparation retain it; do not key the refresh to a general frozen-animation flag.
 
-`drawing_snapshot.py` reads the actual preceding `any-boundary/0003.record` and all native
+drawing_snapshot.py reads the actual preceding any-boundary/0003.record and all native
 cuts0..183. The snapshot recurrence is184/184: refresh at actual ordinary preparation through
 182 and hold at183. At29 and81 prepared movement is SpinJumping, while current and pose-change
 history are NormalJumping; using0A23 instead gives exactly2 missed unspin opportunities.
@@ -608,7 +608,7 @@ The selected S5 producer windows are: cut0->183 has13requests (8Footstep,2PlainS
 SamusSilence183); seed->182 has13 (9Footstep includingcut0,2PlainSpin,2SpinEnded);
 seed->183 has14 including first-entry silence. Seed library3 queue and ACK are empty before
 its genuine cut0 Footstep admission. These counts exclude the separately owned landing57/124,
-Ceres opening157 and firing157 families. `snapshot_reference.py` exercises capture-after-earlier
+Ceres opening157 and firing157 families. snapshot_reference.py exercises capture-after-earlier
 effects, hold, locked preparation, repeated normal drawing and body-only inanimate drawing;
 pose-history substitution and frame-start substitution faults fail their named cases.
 
@@ -719,7 +719,7 @@ kind of case names the frame's inputs alike (`pose`, `pose_after`, `items`, `sub
 - the palette histories give `pose_after` and `items`, with no position, and no `action` or
   `screw_attack` observation beside the pose and items.
 
-**Reference model.** `$TEMP/collab/appearance-gaps-scratch/reference.py`, written from the
+**Reference model.** $TEMP/collab/appearance-gaps-scratch/reference.py, written from the
 spec's whole-frame rules on the frame's one set of inputs, without the model. It agrees with
 every vector: animation 99/99, opportunities 47/47, frames 3/3, cannon 19/19 (57 steps),
 palette 50/50 (19 histories and 31 refused cases), and the `[initialization]` table. A
@@ -803,9 +803,9 @@ sequence of frames (§The whole-frame update).
 | `R-cannon-lag` | boss-kraid-defeated 800 | 801 | no performed control observation; delay remains |
 | `R-cannon-deselect` | area-maridia 255 | 256 | changed identity to none waits |
 
-Private observer evidence lives at `retained-time-479/cannon-readiness-observer/`:
-`OBSERVATIONS.private.toml`, `RECORD-PROOF.private.toml`, `watch.py`, `reference.py` and
-`prove_records.py`, the record proof. The whole-frame reference (§The whole-frame update)
+Private observer evidence lives at retained-time-479/cannon-readiness-observer/:
+OBSERVATIONS.private.toml, RECORD-PROOF.private.toml, watch.py, reference.py and
+prove_records.py, the record proof. The whole-frame reference (§The whole-frame update)
 agrees with all 19 histories, and its cannon faults (a switch event restarting the delay, a
 drop restarting it, the frame-end selection in place of the controls') each fail.
 
@@ -841,9 +841,9 @@ producers. Only the sequence metadata is owned and changed by the ordinary Samus
 
 `R-ordinary-run-colours` is the first retained source frame of `chain-any-0003-DFD7`, between
 the selected-pose work and Health Maintenance, source records 4142–4228 inclusive. The retained
-source packet `frame-work-contract-549/selector-s5-display/palette-source-v2/manifest.toml` pins
+source packet frame-work-contract-549/selector-s5-display/palette-source-v2/manifest.toml pins
 the source with SHA-256 `310e39057995f2589b3c8dc6f89729a791536443ebc1464fa651364194318b83`.
-The independent review `review-selector-s5-palette-v2/adversary-palette-v2.md` is pinned at
+The independent review review-selector-s5-palette-v2/adversary-palette-v2.md is pinned at
 `ce7ae70be0c44dafbba3e77b84b192fc371e7d9fff33cafae96ae555ccb9854f`.
 Those private packets supply one bounded source proof and 36 controls. Exported RGB patterns
 and detailed example geometry are invented. The recorded action, admitted neighbour classes,
@@ -876,7 +876,7 @@ are serialized in the vectors.
   reach FireOrCancel, `$9B:C51E`. The packet binds the four dormant publishers, both current
   classes and the palette comparison. Other grapple representations remain unsupported.
 - Room treatment: bank 88's actual blending dispatcher and standard screen setup at
-  `$88:807D/$88:8081` place BG1/BG2 and sprites on the main screen and BG3 on the subscreen.
+  $88:807D/$88:8081 place BG1/BG2 and sprites on the main screen and BG3 on the subscreen.
   Its red and orange setups supply the alternative classes. The source check binds these
   to the visor decision and validates the backdrop literal stores independently.
 - *Colour sequences* (the frame's output, spec §1.1 and §11): the three quantities as the
@@ -912,8 +912,8 @@ persistent palette owner and are excluded from this comparison. The packet verif
 18 RAM uses / 36 bytes, one geometry content use / two bytes and four persistent bytes of
 writes. The retained frame's hardware replay still owns the actual timed physical work.
 
-For the captured frame only, `one-frame-479/palette-evidence/watch.py` cross-checks the
-origin in `retained-time-479/receipt-profile-bridge/origin-wram-v1/` (corrected-origin WRAM
+For the captured frame only, one-frame-479/palette-evidence/watch.py cross-checks the
+origin in retained-time-479/receipt-profile-bridge/origin-wram-v1/ (corrected-origin WRAM
 SHA-256 `bfee6ac13da413a36ad42194a36aa3224af6a84e818092b1e7040ed4782f03db`) against the
 source's completed-return origin and the pre-use snapshot. It checks intervening writes
 using WRAM address normalization, including CPU mirrors. The ten independent guard
@@ -969,7 +969,7 @@ treatment (`$1982` = 2), both surfaces negative, grapple at `$C4F0`, `$0B18`, `$
 `$0ACC`, `$0A4A`, `$0B3E` and `$0A48` zero, and screw attack absent. Visor and charge words
 are `0601h` and zero at every cut, and neither bank changes between consecutive cuts 0 to 183.
 The records therefore show same-value stores only. The passive instruction capture
-`opening-clock-source-480/airborne-source/instructions.bin` (SHA-256
+opening-clock-source-480/airborne-source/instructions.bin (SHA-256
 `8834307cf304fa80a354cd77368ba6da3e6c13ae01697aa6ce8990ba00fc89d6`) shows the executed path
 for cuts 0 to 57: every opportunity runs the charge reset (`$91:D7B0`), the visor store
 (`$91:D8A0`), the not-boosting test and carry-set return, never `$91:D717`. The 13 spin
@@ -991,10 +991,10 @@ cuts above with the same declared fields as `R-ordinary-run-colours`.
 
 ## Her hurt colours and the push's poses (#753, spec §12)
 
-Records: lean cache `SM_CACHE=$TEMP/collab/ci-cache/rows`, `chain-any-0006-E0B5` (0006), the
-five tail hits at 609, 705, 801, 897 and 993. Scratch: `$TEMP/collab/knock-753/scratch/hurt.py`
+Records: lean cache SM_CACHE=$TEMP/collab/ci-cache/rows, `chain-any-0006-E0B5` (0006), the
+five tail hits at 609, 705, 801, 897 and 993. Scratch: $TEMP/collab/knock-753/scratch/hurt.py
 (per record: her colour row in the current, target and shown colours, `18A8`, `0A48`, `0A4A`,
-`0ACC`) and `hurt2.py` (the five hits side by side). All five are alike: the row holds the hurt
+`0ACC`) and hurt2.py (the five hits side by side). All five are alike: the row holds the hurt
 colours on the hit's record and two and four records later, the suit's otherwise; the target
 colours never change; the shown colours equal the current ones every record; `0A48` reads 2 on
 the hit's record, 3 the next, 40 at 38 records on, and 0 from 58 on.
@@ -1092,7 +1092,7 @@ protected is drawing, not compared by the played run, and stays part 2's.
 
 ### The reference model
 
-`$TEMP/collab/knock-753/scratch/hurtmodel.py`: HurtColours per frame over 0006 609-1057 (the five
+$TEMP/collab/knock-753/scratch/hurtmodel.py: HurtColours per frame over 0006 609-1057 (the five
 hits and their counts to 0), seeded from each frame's starting record, the fall read from `09C2`
 and the push's start from `0A52`. 449 frames: model 449, do-nothing 154 (the count moves on most
 frames). `Hurt` is asked at 610, 706, 802, 898 and 994, the frame after each hit. No count reaches
@@ -1111,12 +1111,12 @@ both, the refill's frame, samus-health's R-flight-refills); R-drawn-hit `chain-a
 Harness note: compare `0A12` after each cut as the energy her drawing keeps, with the hurt count.
 The frame's parts come from the frame, not from `0A12`: an initialization at the three starts
 above, normal drawing on a frame whose game state is not 6 (loading). Today's replay adapter
-(`crates/verify/src/replay/appearance.rs`) and game (`played/samus.rs`) supply the frame's own
+(`crates/verify/src/replay/appearance.rs`) and game (played/samus.rs) supply the frame's own
 energy as the energy before, which sees no fall; with the State the adapter reads `0A12` as the
 cut starts and compares it at the cut's end. samus-health's tail harness already observes it after
 drawing (`previous_energy_after`).
 
-Reference model: `$TEMP/collab/samus-appearance-1064/reference.py`, by part (movement, palette,
+Reference model: $TEMP/collab/samus-appearance-1064/reference.py, by part (movement, palette,
 drawing). It agrees with the 11 `[[drawn_energy]]` vectors (do-nothing 4/11) and, reading
 `energy_fell` as a fall from the kept energy, with the 14 `[[hurt_colours]]` frames' counts, rows
 and sounds (do-nothing 1/14), and with the 4 pulse-facts vectors (18/18, do-nothing 3/18, the two
@@ -1136,19 +1136,19 @@ the frame before (R-drawn-undrawn) left 99. C-drawn-rise constructs the frame th
 | Entry | Source and mapping |
 | --- | --- |
 | ElevatorStandingPicture | [Bank 90](https://patrickjohnston.org/bank/90/) `$90:85E2..864D` selects the pose and step's maps. For side-facing standing `$90:868D..8696` includes the lower map. During rotation `$90:8C1F..8C4E` uses the projection at [bank 8B](https://patrickjohnston.org/bank/8B/) `$8B:8A52..8AD8`. Then `$90:8C94..8CC2` subtracts the signed pose Y offset and layer origin. `$92:8000..808C` selects art transfers separately from the room's regular queue. [Bank 80](https://patrickjohnston.org/bank/80/) `$80:9376..9415` transfers their strips during requested publication. |
-| Position and scope | Room centre `$0AF6/$0AFA`, camera `$0911/$0915`, pivot `$0080/$0082`, earlier room matrix `$0078..007F`. The signed byte at `$91:B62D + 8 × pose` is the upward art offset. The existing importer negates it for the downward displacement `Frame::origin_y`. Compare calculated sprite origin with `$0B04/$0B06`. `$0A1C/$0A96` select the pose and step. The lock leaves the animation count at 10 in `$0A94` for this witness. No invincibility, knockback or special palette timer is active at `$18A8/$18AA/$0A68`. The gun remains closed. |
+| Position and scope | Room centre $0AF6/$0AFA, camera $0911/$0915, pivot $0080/$0082, earlier room matrix `$0078..007F`. The signed byte at `$91:B62D + 8 × pose` is the upward art offset. The existing importer negates it for the downward displacement `Frame::origin_y`. Compare calculated sprite origin with $0B04/$0B06. $0A1C/$0A96 select the pose and step. The lock leaves the animation count at 10 in `$0A94` for this witness. No invincibility, knockback or special palette timer is active at $18A8/$18AA/$0A68. The gun remains closed. |
 | Picture content | [Bank 92](https://patrickjohnston.org/bank/92/) `$92:9263` and `$92:945D` locate the upper and lower starting map indices for each pose. Add the displayed animation frame to each index. `$92:808D` maps these indices to ordinary spritemaps. The existing `import::samus` already imports both halves and frame tiles with the pose and displayed step as the key. |
-| Tile content | `$92:D94E` points to each pose's four-byte frame descriptors. Each half selects a group and entry. The group pointers are at `$92:D91E` and `$92:D938` for upper and lower respectively. A seven-byte entry gives the 24-bit source and two 16-bit strip sizes. Split the contiguous source at the first size. A zero second size leaves its reserved region unchanged. The upper destinations are VRAM words `$6000/$6100` and the lower destinations are `$6080/$6180`. The existing `Video::transfer_samus_tiles` resolves the queued definition IDs through `SamusTiles` and graphics content. |
-| Prepared and published drawings | `$7E:0370..058F` holds the pending OAM and its high table. The recorded timer occupies slots 0–16 and the body occupies 17–23 on cuts 165–241. These are witnessed positions in the shared draw order. The picture producer supplies pieces to the existing object writer. Compare the physical OAM lanes only once publication completes, retaining both lanes as expected when interrupted. `$071D/$071E` mark pending tile transfers and `$071F/$0721` hold the corresponding definitions. |
+| Tile content | `$92:D94E` points to each pose's four-byte frame descriptors. Each half selects a group and entry. The group pointers are at `$92:D91E` and `$92:D938` for upper and lower respectively. A seven-byte entry gives the 24-bit source and two 16-bit strip sizes. Split the contiguous source at the first size. A zero second size leaves its reserved region unchanged. The upper destinations are VRAM words $6000/$6100 and the lower destinations are $6080/$6180. The existing `Video::transfer_samus_tiles` resolves the queued definition IDs through `SamusTiles` and graphics content. |
+| Prepared and published drawings | `$7E:0370..058F` holds the pending OAM and its high table. The recorded timer occupies slots 0–16 and the body occupies 17–23 on cuts 165–241. These are witnessed positions in the shared draw order. The picture producer supplies pieces to the existing object writer. Compare the physical OAM lanes only once publication completes, retaining both lanes as expected when interrupted. $071D/$071E mark pending tile transfers and $071F/$0721 hold the corresponding definitions. |
 
 ### Standing look admission
 
 The pose definitions at [bank 91](https://patrickjohnston.org/bank/91/) `$91:B629`
 and the [Movement pose mapping](samus-movement.decode.md) identify the standing poses.
 For `Forward`, `Up`, `UpForward` and `DownForward` the right-facing poses are
-`01h/03h/05h/07h` and the left-facing poses are `02h/04h/06h/08h`, respectively.
+01h/03h/05h/07h and the left-facing poses are 02h/04h/06h/08h, respectively.
 The Movement PadChart can supply all four aims with the gun stowed and the legs
-together. Its striding variants `51h/52h` are straight jumps. There is no striding
+together. Its striding variants 51h/52h are straight jumps. There is no striding
 standing pose and no standing `Down` pose. The screen-facing Power-suit pose has
 a separate chest draw at `$90:8697`. All eight side-facing standing poses use
 both halves through the carry-set return at `$90:8695`.
@@ -1208,8 +1208,8 @@ The separate object and video encoders remain available to consume those outputs
 
 | Entry | Source and mapping |
 | --- | --- |
-| ProtectionFlicker | [Bank 90](https://patrickjohnston.org/bank/90/) `$90:EB52..EB85` supplies the ordinary room draw. `$90:85EC..8606` tests then-current WRAM `$18AA` (push time), `$18A8` (protection while drawn), `$0A68` (special palette time) and bit 0 of `$05B6` (finished gameplay turns). `$90:861C/$8643` submit the body's maps. Both outcomes reach `$90:8647` for tile definitions in [bank 92](https://patrickjohnston.org/bank/92/). |
-| Timing | [Bank A6](https://patrickjohnston.org/bank/A6/) `$A6:E000/$E006` grant protection and push on tail contact. [Bank 82](https://patrickjohnston.org/bank/82/) `$82:8B98` initiates the room draw before `$82:8BB3` spends the timers via [bank A0](https://patrickjohnston.org/bank/A0/) `$A0:9169`. [Bank 80](https://patrickjohnston.org/bank/80/) `$80:95F4` increases the finished-turn count on requested publication. A held NMI alone cannot supply a new drawing parity. |
+| ProtectionFlicker | [Bank 90](https://patrickjohnston.org/bank/90/) `$90:EB52..EB85` supplies the ordinary room draw. `$90:85EC..8606` tests then-current WRAM `$18AA` (push time), `$18A8` (protection while drawn), `$0A68` (special palette time) and bit 0 of `$05B6` (finished gameplay turns). $90:861C/$8643 submit the body's maps. Both outcomes reach `$90:8647` for tile definitions in [bank 92](https://patrickjohnston.org/bank/92/). |
+| Timing | [Bank A6](https://patrickjohnston.org/bank/A6/) $A6:E000/$E006 grant protection and push on tail contact. [Bank 82](https://patrickjohnston.org/bank/82/) `$82:8B98` initiates the room draw before `$82:8BB3` spends the timers via [bank A0](https://patrickjohnston.org/bank/A0/) `$A0:9169`. [Bank 80](https://patrickjohnston.org/bank/80/) `$80:95F4` increases the finished-turn count on requested publication. A held NMI alone cannot supply a new drawing parity. |
 | Scope | `$90:C663..C67A` gives the separate cannon draw its own test. The body's timed-colour bypass reads `$0A68`; the hurt colour pulse reads `$0A48` and does not suppress body flicker. Separate cannon placement, special effects and drawing handlers outside the ordinary room body are outside this entry. |
 
 Health already publishes its post-hit, pre-spend protection count. Movement owns push time.
@@ -1275,8 +1275,8 @@ earlier objects in order, including the admitted body. The body rule supplies no
 | --- | --- |
 | Active dust | Slot 3 of the room appearance arrays. The packed kind and look are at `$0AF2`. Kind 6 is wall-jump dust on this witness. The other slots stay empty. |
 | Centre and visits left | X at `$0AE2`, Y at `$0AEA`, clock at `$0ADA`. Read the latter three for an active slot. When the type clears, the other words can retain old values. |
-| Accepted pose and its start | `$0A1C` and facing in `$0A1E`; centre at `$0AF6/$0AFA`; vertical half-size in the pose catalogue at `$91:B62F + 8 * pose`. |
-| Dust picture | Prepared low OAM starts at `$0370`. Continuation `$90:8B09` follows the complete sprite's attribute store. `$0590` is the OAM byte cursor at submission. The draw view is `$0911/$0915`. |
+| Accepted pose and its start | `$0A1C` and facing in `$0A1E`; centre at $0AF6/$0AFA; vertical half-size in the pose catalogue at `$91:B62F + 8 * pose`. |
+| Dust picture | Prepared low OAM starts at `$0370`. Continuation `$90:8B09` follows the complete sprite's attribute store. `$0590` is the OAM byte cursor at submission. The draw view is $0911/$0915. |
 
 ### Native witness
 
@@ -1324,33 +1324,33 @@ same missing slot precedes the shorter body and vents around c128.
 ## Her ordinary body, the drawing's push, recoil, reach, dash and dust arrival (#1009, spec §16-§20)
 
 This amendment moves into the spec what `crates/game` decided for her drawing and her clip:
-`exact/samus.rs` (`project`, `draw`), `production/played/samus_picture.rs` (when her body is
-drawn, the passage's two bodies), `production/played/samus.rs` (`push_at_draw`, the forced
-recoil's playhead, `dash`, `stand_at_elevator`), `production/appearance.rs`
-(`touchdown_graphics`) and `production/played/shaft/dust.rs` (`advance`'s arrival).
+exact/samus.rs (`project`, `draw`), production/played/samus_picture.rs (when her body is
+drawn, the passage's two bodies), production/played/samus.rs (`push_at_draw`, the forced
+recoil's playhead, `dash`, `stand_at_elevator`), production/appearance.rs
+(`touchdown_graphics`) and production/played/shaft/dust.rs (`advance`'s arrival).
 
 ### Sources per entry
 
 | Entry | Source |
 | --- | --- |
-| OrdinaryBodyPicture | [Bank 90](https://patrickjohnston.org/bank/90/) `$90:85E2..864D`: the top map at `$92:9263 + 2 × pose`, plus the displayed frame `$0A96`, drawn at `$0B04/$0B06` (`$90:861C`); the bottom-half test by movement type at `$90:864E` (`$90:862B`); the bottom map at `$92:945D + 2 × pose` (`$90:8643`). The position is `$90:8C1F`: rotating (`$093F` negative) through [bank 8B](https://patrickjohnston.org/bank/8B/) `$8B:8A52`, which writes the projected point into `$0AF6/$0AFA` for `$90:8C94` and restores them at `$90:8C42..8C4B`; flat `$90:8C94`: `X = $0AF6 − $0911`, `Y = $0AFA − ±[$91:B62D + 8 × pose] − $0915`; standing and landing poses use `$90:8CC3`'s own per-frame offsets (`$90:8D28`), and `$90:8D3C`/`$90:8D98` for the transitions and the special handlers. The importer's `Frame::origin_y` holds the result per pose and step. |
-| OrdinaryBodyPicture, the chest | `$90:868D` (standing): pose 0, facing forward in the Power suit, branches to `$90:8697..86C4`, which writes one OAM low entry at the OAM stack pointer `$0590`: `X = $0AF6 − 7 − $0911`, `Y = $0AFA − 11h − $0915`, word `3821h` (tile 21h, palette 4, priority 3), and steps the pointer by 4 without touching the high table. It reads `$0AF6/$0AFA` after `$90:8C1F` has restored them, so the chest is never projected. Game's `exact::samus::draw` places it from the projected centre: a game bug, latent because no record has pose 0 while the floor rotates. |
+| OrdinaryBodyPicture | [Bank 90](https://patrickjohnston.org/bank/90/) `$90:85E2..864D`: the top map at `$92:9263 + 2 × pose`, plus the displayed frame `$0A96`, drawn at $0B04/$0B06 (`$90:861C`); the bottom-half test by movement type at `$90:864E` (`$90:862B`); the bottom map at `$92:945D + 2 × pose` (`$90:8643`). The position is `$90:8C1F`: rotating (`$093F` negative) through [bank 8B](https://patrickjohnston.org/bank/8B/) `$8B:8A52`, which writes the projected point into $0AF6/$0AFA for `$90:8C94` and restores them at `$90:8C42..8C4B`; flat `$90:8C94`: `X = $0AF6 − $0911`, `Y = $0AFA − ±[$91:B62D + 8 × pose] − $0915`; standing and landing poses use `$90:8CC3`'s own per-frame offsets (`$90:8D28`), and `$90:8D3C`/`$90:8D98` for the transitions and the special handlers. The importer's `Frame::origin_y` holds the result per pose and step. |
+| OrdinaryBodyPicture, the chest | `$90:868D` (standing): pose 0, facing forward in the Power suit, branches to `$90:8697..86C4`, which writes one OAM low entry at the OAM stack pointer `$0590`: `X = $0AF6 − 7 − $0911`, `Y = $0AFA − 11h − $0915`, word `3821h` (tile 21h, palette 4, priority 3), and steps the pointer by 4 without touching the high table. It reads $0AF6/$0AFA after `$90:8C1F` has restored them, so the chest is never projected. Game's `exact::samus::draw` places it from the projected centre: a game bug, latent because no record has pose 0 while the floor rotates. |
 | PushAtTheDraw | `$90:85EC` reads `$18AA` at drawing. [Bank A6](https://patrickjohnston.org/bank/A6/) `$A6:E006` grants the push on contact before the draw; `$A0:9169` spends it after (decode §ProtectionFlicker). Game's `push_at_draw` is the hit's `push().push`, else `knockback.time_left` from the frame's start, and `None` while her flyby motion isn't idle. |
 | PassageBody | The door transition draws her twice a frame: `$A0:884D` calls `$90:85E2`, the ordinary body with its flicker test (`$90:85EC`), and then `$82:DFC7` calls `$90:8A00`, the inanimate body, which has no invisibility test and so draws her every frame (`$82:DFC7` skips it for elevator doors). Game's `passage_shaft_body`: the ordinary body through `OrdinaryBodyDraw` with Health's protection and movement's `knockback.time_left`, plus the held body always. Recorded in `chain-any-0006-E0B5`'s passage (game state Bh, cuts 1610-1770): from cut 1738 prepared OAM entries 0-9 and 10-19 are the same ten pieces, with `$0B04` 216 = 472 − 256. None of the row's 165 passage records has protection left, so the hidden arm stays constructed. |
 | RecoilRestart | Movement's `DeferredMotion::Clear` is samus-movement's `GetawayStarts`. [Bank 91](https://patrickjohnston.org/bank/91/) `$91:FB08` starts the new pose's animation (frame 0, the delay of the new pose's first entry plus the start slowdown `$12`, `$91:FB86`), as the forced pose change goes through the pose transition. The frame's preparation (decode §SpinEnds, the previous movement type kept at the frame's start) runs before the flyby's push, on the pose she started in; normal drawing's spin end (`$90:EB35` → `$F576`) compares it with the recoil pose. Game skips the preparation and writes `kept_action = start.pose.action` itself, which leaves the same kept action. No record has a forced recoil from a spinning pose; C-recoil-kept's spin end rests on SpinEnds' sources. |
 | ElevatorReachStance | `$89:ACCD..AD17` calls `$90:F125..F14F` (decode §ElevatorStandingPicture); `$90:F145` reaches `$91:FB08`, which keeps the clip when the pose is the previous one and starts it when they differ, adding the start slowdown `$12` to the step-0 hold at `$91:FB86`. It is 0 in the dry elevator room, so no record differs; game's `stand_at_elevator` leaves it out, which C-reach-slowed shows. |
 | DashFromMoves | Movement's `dashing_after_moves`, `dash_began`, `dash_lost` (samus-movement §1.4). The animation reads the dash from `0B3C` at `$90:84EF..851D`. The original cancels a dash begun into a wall before that read: the running movement's X movement meets the wall (`$90:E5CE` → `$90:E5E9`) and calls `$91:DE53` (§1.3's stopped). |
 | DustArrives | `$91:FA76..FAC9` (decode §WallJumpDust) at the pose change; `$91:F0BE..F0C4` at the dry touchdown. |
-| TouchdownAtmosphere | `$91:F0BE..F0C4`: the dry touchdown clears atmospheric graphics types in slots 2 and 3 (`$0AF0/$0AF2`). The wall-jump dust is slot 3. Other airs' splashes are outside Ceres. |
+| TouchdownAtmosphere | `$91:F0BE..F0C4`: the dry touchdown clears atmospheric graphics types in slots 2 and 3 ($0AF0/$0AF2). The wall-jump dust is slot 3. Other airs' splashes are outside Ceres. |
 
 ### RAM mapping
 
 | Quantity | RAM |
 | --- | --- |
 | Her look | pose `$0A1C` (semantic pose by `data::assets::samus::map`), displayed frame `$0A96` |
-| Room centre, layer origin | `$0AF6/$0AFA`, `$0911/$0915` |
-| Rotating view | `$093F` negative; pivot `$0080/$0082`; the view carried into the turn is the previous record's `$0078` (diagonal) and `$007A` (cross) |
-| Her art origin | `$0B04/$0B06`, written only when her body is drawn: a hidden frame keeps the last drawn origin |
+| Room centre, layer origin | $0AF6/$0AFA, $0911/$0915 |
+| Rotating view | `$093F` negative; pivot $0080/$0082; the view carried into the turn is the previous record's `$0078` (diagonal) and `$007A` (cross) |
+| Her art origin | $0B04/$0B06, written only when her body is drawn: a hidden frame keeps the last drawn origin |
 | The chest piece | prepared OAM low entry with tile 21h and attribute byte 38h |
 | Push time, protection | `$18AA`, `$18A8` |
 | Time left | `$0A94` |
@@ -1359,8 +1359,8 @@ recoil's playhead, `dash`, `stand_at_elevator`), `production/appearance.rs`
 
 Rows `chain-any-0001-DF45` (the Ceres arrival, 102 gameplay frames facing the screen),
 `chain-any-0006-E0B5` (the fight) and `chain-any-0011-DF45` (the return shaft and the elevator).
-Reference model and scripts: `$TEMP/collab/samus-appearance-1009/ref` (`reference.py`,
-`perframe.py`, `misses.py`, `lean.py`).
+Reference model and scripts: $TEMP/collab/samus-appearance-1009/ref (reference.py,
+perframe.py, misses.py, lean.py).
 
 - Vectors: the reference agrees with 43 of 43 (12 recorded, 31 constructed). Six one-line
   mutants of the reference (chest projected, no displacement, push from the start only, recoil
@@ -1418,7 +1418,7 @@ Reference model and scripts: `$TEMP/collab/samus-appearance-1009/ref` (`referenc
   input to `false`. The original reads `$0A68` at `$90:85F6`. It needs an observed input of the
   scoped case, `$0A68` from the records, timing unproved. Its producer is this domain's part 2
   colour effects (§7), which has no issue yet; #1000's fixed-input item carries it until then.
-- `HurtOpportunity::Observed { suit: Power, grapple: Dormant }` in `played/samus.rs` `turn`. The
+- `HurtOpportunity::Observed { suit: Power, grapple: Dormant }` in played/samus.rs `turn`. The
   suit is the suit selection §11.2 reads, from the equipment run-progress reports; game holds it
   at Power because `ordinary_room` refuses the other suits. It needs an observed input of the
   scoped case (the equipped suits, `$09A2` from the records, timing unproved), under #1000.
@@ -1494,7 +1494,7 @@ history word, and leaves out the start slowdown, which is 0 in the intro's rooms
 
 ### Reference model
 
-`$TEMP/collab/samus-appearance-1064/placement.py`. It agrees with the 7 `[[intro_placement]]`
+$TEMP/collab/samus-appearance-1064/placement.py. It agrees with the 7 `[[intro_placement]]`
 vectors (do-nothing 4/7) and, read from RAM, with the three recorded placements: the fight's
 room start's step 0 with 10 left (do-nothing: 0, wrong), the handoff's 14 after the turn's tick
 and the discovery start's kept 3 (do-nothing agrees with both, as the clip is kept).

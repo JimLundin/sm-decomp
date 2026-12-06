@@ -490,3 +490,8 @@ reason = "shell-effect: 1 function here made more than two decisions before the 
 path = "pyproject.toml"
 rule = "shell"
 reason = "shell-effect: the shell held most of the tools decisions before the pin move in #1416 brought the share limit; shrinking it is follow-up work"
+
+[[exception]]
+path = "src/sm_tools/ci/shell/steps.py"
+rule = "print"
+reason = "CI's run steps print each gate's lines, the verify log and the reproduction line to the job log"

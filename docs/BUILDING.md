@@ -1,6 +1,6 @@
 # Building and checking
 
-You need your own unheadered Super Metroid (Japan, USA) (En,Ja) ROM at `rom/sm.smc`, whose
+You need your own unheadered Super Metroid (Japan, USA) (En,Ja) ROM at rom/sm.smc, whose
 SHA-256 is `ROM_SHA256` in the [replay data pins](../tools/src/sm_tools/ci/core/replay_data.py).
 No ROM or game data is in this repository.
 Credits and licences for the tools and data the project uses are [below](#credits-and-licence).
@@ -34,8 +34,8 @@ the base.
 The detector covers Rust throughout the repository, including tests, and requires a match of
 at least 70 tokens across eight lines. CI uses the pull request's base
 commit or the previous tip on pushes to main. Scheduled runs scan the scheduled main
-commit against itself. Manual runs compare against `origin/main`.
-To run only the duplication unit locally, fetch `origin/main` and run:
+commit against itself. Manual runs compare against origin/main.
+To run only the duplication unit locally, fetch origin/main and run:
 
 ```sh
 STANDARDS_LOCAL_TIERS=1 gate rust release --checks=duplication --suites= --duplication-base=origin/main .
@@ -55,7 +55,7 @@ rule from the `checks` Python package. Update that dependency when advancing the
 revision pinned in `tools/pyproject.toml`.
 
 Each unit is a check over a scope, keyed on the files it reads, the standards and the tools, and
-each pass is a note on `refs/notes/checks` that the runner pushes to origin. A unit whose key has
+each pass is a note on refs/notes/checks that the runner pushes to origin. A unit whose key has
 a pass prints `passed (recorded)` and doesn't run, so CI and the landing run only what changed
 since a lane's run. `--verify` runs nothing and names each unit without a pass; `--affected`
 names the packages and suites without one; `--suite=NAME` runs one suite. Each unit prints one
@@ -70,7 +70,7 @@ Two profiles. `release` is the shipped game: one code generation unit and whole-
 link-time optimisation, slow to build. `verify` is the verifiers', their tests' and the
 benchmarks': the same optimisation without link-time optimisation, incremental and in 16 units, so a
 change rebuilds quickly. CI and every verifier command in [STATUS](STATUS.md) and
-[ORACLE](ORACLE.md) build with `--profile verify`, whose output is in `target/verify/`.
+[ORACLE](ORACLE.md) build with `--profile verify`, whose output is in target/verify/.
 
 The oracle drives lsnes rr2-beta23 as a separate process and links no emulator code. Set
 `SM_LSNES` to its executable or put it on `PATH` as `lsnes` to capture
@@ -103,7 +103,7 @@ the required witnesses beside three shards of the indexed check. The runner merg
 receipts into the same TOML an unsharded check writes. Set `SM_REPLAY_SHARDS` to change the shard
 count within the number of indexed cases.
 
-Each selection writes its build and job outcomes under `target/engine-runs/`. Set
+Each selection writes its build and job outcomes under target/engine-runs/. Set
 `SM_RUN_RECEIPT` to a separate file for each run whose result you want to keep. Detailed
 receipts live beside that file in its `.details` directory, named by their SHA-256 digest.
 CI on main uploads the receipts it writes as the `runner-receipts` artifact, and the dashboard
@@ -189,7 +189,7 @@ export TEMP=$HOME/scratch STANDARDS_LOCAL_TIERS=1
 mkdir -p "$TEMP/collab"
 ```
 
-**The ROM** goes at `rom/sm.smc` (above; `sha256sum rom/sm.smc` checks it).
+**The ROM** goes at rom/sm.smc (above; `sha256sum rom/sm.smc` checks it).
 
 **The replay data** is CI's record cache and native fixtures, one encrypted asset that the
 `replay-data` tool [pins](../tools/src/sm_tools/ci/core/replay_data.py) and decrypts with a key
@@ -209,7 +209,7 @@ symlink take turns.
 record cache, the native fixtures, the lsnes lock and the receipts' paths. The runner (`run`,
 except `run vectors`, `run case --raw` and `run faults build`) supplies it
 itself, every path taken from one install: `SM_REPLAY_DATA`, by default
-`$TEMP/collab/replay-data/current`, which holds the ROM `fetch` linked beside the data, and the
+$TEMP/collab/replay-data/current, which holds the ROM `fetch` linked beside the data, and the
 lock of the tools' checkout. It resolves `current` when it starts, so one run reads one
 install throughout, and it refuses an install that `replay-data check` finds stale or that links
 no ROM. The stamp `fetch` writes holds the asset pin and the record cache's format, and `check`
@@ -233,7 +233,7 @@ with the files it reads. The session needs an API key: `ANTHROPIC_API_KEY` in th
 an `apiKeyHelper` or `ANTHROPIC_*` lines in `~/.claude/settings.json`, or a settings file named
 by `CLEANROOM_AUTH`. A relay outside the box adds it to each request, so it never enters the
 box. The relay is the tools project's `box-relay`, which the tool runs on a Python of its own in
-`target/cleanroom-relay`, synced to the lock without the dev group. The box's first process is
+target/cleanroom-relay, synced to the lock without the dev group. The box's first process is
 `tools/src/sm_tools/cleanroom/shell/box.py`, which the host's `/usr/bin/python3` runs inside it.
 
 Rebuild the salted scanner data with
@@ -267,7 +267,7 @@ Rebuild the salted scanner data with
    uv run --locked --project tools run played
    ```
 
-   Select reviewed runs by appending `ROW` or `ROW/START-END`. With `--diagnostic
+   Select reviewed runs by appending `ROW` or ROW/START-END. With `--diagnostic
    ROW/START-END`, the runner reports the observed cuts and stop for an explicit range,
    which may span adjacent lock rows. The receipt identifies diagnostic selections by mode.
 
@@ -275,8 +275,8 @@ Rebuild the salted scanner data with
 
 CI publishes the dashboard to [GitHub Pages](https://jimlundin.github.io/sm-decomp/) on pushes
 to `main`. Pull requests provide the same HTML as the `project-dashboard` workflow artifact,
-with `report.md` beside it: the replay progress, admitted items and runner receipts sections
-as Markdown. To build a local copy, run this command and open `target/site/index.html` in a
+with report.md beside it: the replay progress, admitted items and runner receipts sections
+as Markdown. To build a local copy, run this command and open target/site/index.html in a
 browser.
 
 ```sh
@@ -289,7 +289,7 @@ the room seeds, which verify's lock test checks against the lock.
 The runner receipts section reads the receipts in the folder `--receipts` names. CI passes the
 folder from main's latest `runner-receipts` artifact; without one the section says there are none.
 The trend beneath the frontier walks the first-parent history of HEAD and reads the
-`figures held=H alone=A decisions=D` line in each commit's note on `refs/notes/checks`. CI on
+`figures held=H alone=A decisions=D` line in each commit's note on refs/notes/checks. CI on
 `main` is its only writer: on each push to `main` its `figures` job runs
 `uv run --project tools --locked figures "$GITHUB_SHA"`, which appends the line to that commit's
 note unless the note already holds one, and pushes the notes, merging origin's before each retry.

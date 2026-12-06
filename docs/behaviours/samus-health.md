@@ -66,13 +66,13 @@ and so is the moment of each start of play.
 
 **Replaces.** Game's `new_file_health` in `crates/game/src/production/played/start.rs`,
 which builds a new file's State from the creation's energy (called from `created` in
-`played/intro_rooms.rs`), and the new game's start in Ceres taking Health's State from its
+played/intro_rooms.rs), and the new game's start in Ceres taking Health's State from its
 caller (`State::new_game`, same file). `RingProtection` replaces the ring
 protection assignment in `Actors::turn` in
 `crates/game/src/production/played/front_end/intro_actor.rs`.
 
 **Notation.** An energy amount is a whole count plus an integer fraction measured in
-`1/65536` energy. NeitherSuit means neither Varia nor Gravity is switched on.
+1/65536 energy. NeitherSuit means neither Varia nor Gravity is switched on.
 Names in input enums have no numerical ordering. Whole and fractional components are
 kept because loss smaller than one energy can eventually change the displayed count.
 

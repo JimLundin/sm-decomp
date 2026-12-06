@@ -81,7 +81,7 @@ vectors are constructed from the bank logs above.
 
 ## Reference model
 
-`$TEMP/collab/sprite-budget-1012/model.py` agrees with all 54 vectors (6 recorded, 48
+$TEMP/collab/sprite-budget-1012/model.py agrees with all 54 vectors (6 recorded, 48
 constructed, 14 of them adjusted). Planted faults fail their vectors: the first piece past the
 end placed at `Slot(u mod S)` fails 4, hiding slots at `u` of `S` fails 4, the refusal moved one
 past the reach fails 3, and a capped draw on a full table giving no unshown pieces fails 3.

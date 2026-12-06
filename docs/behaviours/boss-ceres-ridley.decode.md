@@ -3,21 +3,21 @@
 For the observer, the adversary, the integrator and the domain harness's decoder only.
 Implementers never see this file (MODEL §5). It holds every source the spec draws on: the
 original's routines, its RAM and its codes. Addresses are the bank logs'
-(https://patrickjohnston.org/bank/; local copies `$TEMP/collab/ceres-survey/ref/bankA6.txt`,
-`$TEMP/collab/banklog/A0.txt`, `A9.txt`, and the RAM map `ram.asm` beside them).
+(https://patrickjohnston.org/bank/; local copies $TEMP/collab/ceres-survey/ref/bankA6.txt,
+$TEMP/collab/banklog/A0.txt, `A9.txt`, and the RAM map `ram.asm` beside them).
 
 ## How the spec was made
 
 Behaviour first. The eleven Ceres chain rows of CI's lean record cache (`chain-any-0001-DF45` to
-`chain-any-0011-DF45`, `$TEMP/collab/ci-cache/rows`) were dumped per frame by a cdylib over
-`verify::cache` and `oracle_record` (`$TEMP/collab/b8-spec/dump/dump.rs`, run through
-`$TEMP/collab/wire-r7/run.py`; output `$TEMP/collab/b8-spec/d<row>.txt`, local only): every
+`chain-any-0011-DF45`, $TEMP/collab/ci-cache/rows) were dumped per frame by a cdylib over
+`verify::cache` and `oracle_record` ($TEMP/collab/b8-spec/dump/dump.rs, run through
+$TEMP/collab/wire-r7/run.py; output `$TEMP/collab/b8-spec/d<row>.txt`, local only): every
 slot whose species is `$E23F`, with its words, her position, the camera, the Ceres status, the
 earthquake words, the random number, the doors' first target colour and the CPU's APU port
 writes. They were read over time, then the bank log was read to name the steps and pin the
 arithmetic (the reach's compare, the shake's chance).
 
-The reference model, `$TEMP/collab/b8-spec/ref/model.py`, steps a door by the spec's rules: it
+The reference model, $TEMP/collab/b8-spec/ref/model.py, steps a door by the spec's rules: it
 decodes the door at record N (the tables below), steps it when the enemy's frame counter `0FA4`
 advanced by one from N to N+1 (the framework ran it; Header, Running), with her position at N,
 and compares the phase, the wait, the figure, the hidden and intangible flags and the "new
@@ -30,7 +30,7 @@ slot order, reading the random number one step on from N's, below) agree on all 
 `1840`/`183E` at N+1: a frame with a start has its type and its timer (or the timer less the
 frame's count-down); a frame without one keeps the type, and the timer counts down by one or
 holds. Under that check a model with the chance on the low 8 bits agrees on 689, one that
-ignores the frames left on 482, one that swaps the two shakes on 510. `ref/vecrun.py` runs every
+ignores the frames left on 482, one that swaps the two shakes on 510. ref/vecrun.py runs every
 vector of `scenarios/vectors/boss-ceres-ridley.toml` through the model, the placing vectors
 through its placing: 56 of 56 agree.
 
@@ -218,20 +218,20 @@ The remaining edge is the figure → sprite mapping, which goes in the bridge or
 
 ### How it was made
 
-Behaviour first, from CI's lean record cache (`$TEMP/collab/ci-cache/rows`): `any-ceres-arrival`
+Behaviour first, from CI's lean record cache ($TEMP/collab/ci-cache/rows): `any-ceres-arrival`
 frames 185-222 and `chain-any-0001-DF45` cuts 0-300, read per frame by a scratch reader of the
-lean tier (`$TEMP/collab/ceres-739/lean.py`, local only): her handlers, position and pose, the
+lean tier ($TEMP/collab/ceres-739/lean.py, local only): her handlers, position and pose, the
 projectile slots, the enemy slots, the frame counter, the palette buffer, CGRAM and VRAM. The
 bank logs (86, 90, 82, A6) were then read to name the actors and pin the arithmetic: the
 floor's signed compare, the wait's count, the beacon's table index.
 
-The reference model, `$TEMP/collab/ceres-739/model.py`, steps the pad and the cover by the
+The reference model, $TEMP/collab/ceres-739/model.py, steps the pad and the cover by the
 spec's rules from record N−1 to N (her height at N−1: her own frame doesn't move her while she
 is held), on frames of game state 7 or 8, and compares the pad (present, wait, x, y, look), the
 cover (present, x, y), her `0AFA` and whether she is held, at N:
 - `any-ceres-arrival` 193-222: 30 of 30 frames agree; a do-nothing model agrees on 0.
 - `chain-any-0001-DF45` 1-101: 101 of 101; do-nothing 0.
-- The beacon and the platform (gate fixes, `$TEMP/collab/ceres-739/fixtools/lights.py`), with
+- The beacon and the platform (gate fixes, $TEMP/collab/ceres-739/fixtools/lights.py), with
   the overlay's runs (a slot with id `E23F`, parameter `0FB4` = 2, whose `0FA4` advanced) and the
   fade's steps taken (`7EC400` at N when `099C` at N−1 is `$E2DB`, the fade out, else at N−1) as
   inputs, `093F` under 2. The beacon against the palette buffer `7EC052..5D` and the table
@@ -350,12 +350,12 @@ Projectile order: the handler runs the slots from 22h down, so the pad before th
 Behaviour first, from CI's lean record cache: `chain-any-0005-E06B` frames 170-320 (the passage
 into Ridley's room `E0B5`, placed at 183-184) and `chain-any-0006-E0B5` frames 0-1785 (the room
 to the passage out), read per frame by scratch readers of the lean tier
-(`$TEMP/collab/ceres-748/scratch/`, local only: `dump.py`, `events.py`, `door.py`, `rid2.py`,
-`cg.py`, `pal.py`): the enemy slots, her position and energy, `093F`, `7ED82E`, `183E`/`1840`,
+($TEMP/collab/ceres-748/scratch/, local only: dump.py, events.py, door.py, rid2.py,
+cg.py, pal.py): the enemy slots, her position and energy, `093F`, `7ED82E`, `183E`/`1840`,
 `05E5`, `0797`, the baby's words, CGRAM and the palette buffers. The bank log A6 (`$F4EC..FB71`,
 `$A0F5..A388`, `$A2DC..A353`, `$BE93..C04D`) then named the steps and pinned the numbers.
 
-The reference model, `$TEMP/collab/ceres-748/scratch/model3.py`, decodes the door (parameter 3),
+The reference model, $TEMP/collab/ceres-748/scratch/model3.py, decodes the door (parameter 3),
 the walls (5, 6) and Ridley (`E13F`, slot 0) at record N and steps each when its `0FA4` advanced
 by one from N to N+1, with her position, `05E5` stepped once (part 1's `rng`), `1840` and `0797`
 at N, and `093F` and `7ED82E` bit 0 at N+1 (Ridley runs first, so the door reads what his run
@@ -505,15 +505,15 @@ left). It compares phase, wait, figure, shown, solid and drawn-with-Ridley (`0FA
 
 Behaviour first, from CI's lean record cache, row `chain-any-0006-E0B5` cuts 512-867 (his waking
 to the run he turns to fly), read per frame by scratch readers of the lean tier
-(`$TEMP/collab/fight-753/scratch/`, local only: `dump.py`, `ev.py`, `pal.py`, `cases.py`,
-`runs.py`, `oam.py`): his slot 0 (`0FA8`, `0FB0`, `0FB2`, `0F86`, `0F8E`, `0F92`, `0F94`,
+($TEMP/collab/fight-753/scratch/, local only: dump.py, ev.py, pal.py, cases.py,
+runs.py, oam.py): his slot 0 (`0FA8`, `0FB0`, `0FB2`, `0F86`, `0F8E`, `0F92`, `0F94`,
 `0F7A`/`0F7E`), `7E7804`, `7E781E`, the baby's words, the current palette and CGRAM. His frame
 count `0FA4` steps by one on every frame 505-870, so every frame is a run. The bank log A6
 (`$A389..A4D5`, `$D467`, `$E269`, `$E2AA`, `$E30A`, `$E4BE`, `$E4CA`, `$E517`, `$E690`) then named
 the steps and pinned the numbers.
 
-The reference model, `$TEMP/collab/fight-753/scratch/model4a.py` (it borrows part 3's baby from
-`$TEMP/collab/ceres-748/scratch/model3.py`), decodes him at cut N and steps him once to N+1 with
+The reference model, $TEMP/collab/fight-753/scratch/model4a.py (it borrows part 3's baby from
+$TEMP/collab/ceres-748/scratch/model3.py), decodes him at cut N and steps him once to N+1 with
 the game's content (read from the bank log into a local scratch module, never committed):
 - `chain-any-0006-E0B5` 513-867: 355 runs; the phase with its count, runs, wait, figure and the
   figure's runs agree on 355 (at 867 only the phase `TakingOff`, the rest being part 4c's);
@@ -607,7 +607,7 @@ Sprite palette 1 is drawn by none of his sprites in 0006 (OAM at 620 and 700 use
    below). Part 4a refused a run that started `TakingOff`; since part 4c-1a he takes off and
    flies through production, and a run that starts in an attack or as he gives up is refused
    (`Fault::RidleyAttacks`, `Fault::RidleyGivesUp`, later parts).
-2. His colours go to the screen as the baby's do (`production/ridley.rs`, `show_eye` and
+2. His colours go to the screen as the baby's do (production/ridley.rs, `show_eye` and
    `show_body`): the eye's set to sprite palette 7 colours 12-14, the body's set to sprite
    palettes 1 and 7 colours 1-11, at once.
 3. The verify reader (`crates/verify/src/replay/ridley.rs`) decodes `$A389` with `0FB0`, `$A3DF`,
@@ -641,14 +641,14 @@ samus-appearance's hurt colours.
 ### How it was made
 
 Behaviour first, from CI's lean record cache, row `chain-any-0006-E0B5` cuts 570-1000, read per
-frame by scratch readers (`$TEMP/collab/tail-753/scratch/`, local only: `td.py`, `tc.py`,
-`chg.py`, `hits.py`, `curl.py`, `ext.py`): the tail's block `7E2000..20AF` (its function index,
+frame by scratch readers ($TEMP/collab/tail-753/scratch/, local only: td.py, tc.py,
+chg.py, hits.py, curl.py, ext.py): the tail's block `7E2000..20AF` (its function index,
 angle delta, curl, seven segments of 14h bytes), his position `0F7A`/`0F7E`, `0F86`, `7E7804`,
 `7E7836`, `7E7838`, and her `0AF6`/`0AFA`, `0AFE`/`0B00`, `18A8`, `18AA`, `0A54`, `09C2`. The
 bank log A6 (`$A2BD`, `$CAF5..CB20`, `$CEBA..CF53`, `$CF5A`, `$D2AA`, `$D2D6..D3B3`,
 `$DF29..DF58`, `$DFD9..E01A`, the main AI `$A288..A2BC`) then pinned the arithmetic.
 
-The reference model, `$TEMP/collab/tail-753/scratch/model4b.py` (it borrows part 4a's model and
+The reference model, $TEMP/collab/tail-753/scratch/model4b.py (it borrows part 4a's model and
 part 3's baby), on 0006 577-866, the 290 runs that end in `BodyFading`, `ReadyToRoar` or
 `Roaring`:
 
@@ -777,16 +777,16 @@ from 609 to 867, his take-off (part 4c).
 ### How it was made
 
 Behaviour first, from CI's lean record cache, row `chain-any-0006-E0B5` cuts 860-1000, read per
-frame by scratch readers of the lean tier (`$TEMP/collab/ridley-4c/scratch/`, local only:
-`rec4c1.py`, `cases.py`; the reader is `$TEMP/collab/escape-survey/scripts/lean.py`): his slot 0
+frame by scratch readers of the lean tier ($TEMP/collab/ridley-4c/scratch/, local only:
+rec4c1.py, cases.py; the reader is $TEMP/collab/escape-survey/scripts/lean.py): his slot 0
 (`0FA8`, `0F7A`/`0F7C`, `0F7E`/`0F80`, `0FAA`, `0FAC`, `0F92`/`0F94`, `0F8E`, `0F82`/`0F84`),
 `7E7800`, `7E7802`, `7E781A`, `7E783E`, `7E8000..8007`, the baby's `7E8804`/`7E8808`, `09C2`,
 `05E5`, `183E`/`1840`. His frame count `0FA4` steps by one on every frame 866-994, so every frame
 is a run. The bank log A6 (`$A288..A2BC`, `$A354`, `$A6AF..A781`, `$D62F..D711`, `$D712`,
 `$D86B..D954`, `$E517`, `$E51F`, `$E91D..E975`) and A9 (`$EF06`, local copy
-`$TEMP/collab/ridley-4c-ref/`) then pinned the arithmetic.
+$TEMP/collab/ridley-4c-ref/) then pinned the arithmetic.
 
-The reference model, `$TEMP/collab/ridley-4c/scratch/model4c1.py`, decodes him at cut N and
+The reference model, $TEMP/collab/ridley-4c/scratch/model4c1.py, decodes him at cut N and
 steps him once to N+1, with her energy and his hits at N and the random number at N+1:
 
 | Compared, 0006 867-994 (127 runs from `TakingOff` on, 994 the hand-over) | Model | Do-nothing (last run's value) |
@@ -805,7 +805,7 @@ The run 866-867 (part 4a's `Roars` hand-over) gives figure 1, its first run, spe
 `TakesOff` says. The baby's place (`BabyHeld`) agrees on 126 of the 128 runs 867-994 at his
 place as the record leaves it; the other two, 870 and 874, are the hops' runs, where it is at
 his place before the hop: 128 of 128 with the hop rule. Tangible and moving (`0F86` bit 400h
-clear, `7E7804` = 1) on all 127 records from `TakingOff` through `Hovering` (867-993). `vecrun.py`
+clear, `7E7804` = 1) on all 127 records from `TakingOff` through `Hovering` (867-993). vecrun.py
 runs the 48 L- vectors: 48 of 48 agree.
 
 ### State (the RAM mapping)
@@ -937,7 +937,7 @@ retreat's first run (4c-2). The claim holds with one unproduced input, his hits 
 
 Behaviour first, from CI's lean record cache, rows `chain-any-0009-DFD7` (room 3) cuts 0-168
 and `chain-any-0010-DF8D` (room 2) cuts 0-111, read per frame by scratch readers
-(`$TEMP/collab/steam-ref/`, local only: `dump.py`, `rec.py`, `near.py`, `cases.py`): each
+($TEMP/collab/steam-ref/, local only: dump.py, rec.py, near.py, cases.py): each
 steam slot (species `E1FF` in `0F78` + 40h × i) with its `0F7A`/`0F7E`, `0F86`, `0F8E`,
 `0F92`, `0F94`, `0FAE` and `0FB4`; the camera `0911`/`0915`; her `0AF6`/`0AFA`, `0AFE`/`0B00`,
 `0A1C`, `09C2`, `18A8`, `18AA` and `0A54`. The bank logs then pinned the arithmetic: A6
@@ -945,7 +945,7 @@ steam slot (species `E1FF` in `0F78` + 40h × i) with its `0F7A`/`0F7E`, `0F86`,
 run), `$9A5A..9B7E` (contact with a box per figure), `$A477`/`$A4A1..A596` (the touch), `$804F`
 and `$8059` (the never-run figure and its box), and 82 `$8B44..8BAC` (the frame's order).
 
-The reference model, `$TEMP/collab/steam-ref/model.py`, run per frame by `rec.py` from the
+The reference model, $TEMP/collab/steam-ref/model.py, run per frame by rec.py from the
 records' state the frame before (the camera, her position, body and protection as that record
 leaves them):
 
@@ -958,7 +958,7 @@ A vent-run is one slot's phase and count on one frame. No other frame has a hit,
 or the records: 276 vent-runs in view have a reach out, with her 21 px away at the nearest
 unprotected (0009:82), and touching but protected at 0010:9-12 and 67-74. Both hits keep her
 energy (24 before and after) and leave `18A8` 95 and `18AA` 4 at the record (her steps that
-frame spent one of each). `vecrun.py` runs the 50 ST- vectors: 50 of 50.
+frame spent one of each). vecrun.py runs the 50 ST- vectors: 50 of 50.
 
 ### State (the RAM mapping)
 
@@ -1109,13 +1109,13 @@ main AI, `093F` is still clear when the walls are placed. The tail function's sw
 | Physical quantity | Source-side check |
 | --- | --- |
 | body, bounds and phase | `0FA8` goes from `A6E8` to `A971`, `A9A0`, then `AA11`. §15's positions, fractions, speeds, look, hover count and `7E783E` remain comparable. The top limit at `7E8000` becomes −192. Compare `0FB2` while coasting. |
-| held baby, tail, eligibility | `7E8804/8808`; all §17 segment, mark, pace, swish and curl observations; `7E2000` switches from 1 to 0 on the wall placement. `0F86`'s intangible bit stays clear and `7E7804` remains set. |
+| held baby, tail, eligibility | 7E8804/8808; all §17 segment, mark, pace, swish and curl observations; `7E2000` switches from 1 to 0 on the wall placement. `0F86`'s intangible bit stays clear and `7E7804` remains set. |
 | walls | Cut 1157 places species `E23F` as slots 2/3 with parameter 5/6 and content positions (8,127)/(248,127). Their own frame counters still read 0. Part 3's N12 covers `Placed`, N13 their first run in the getaway. |
 | active colours | The 15 words at A6:`A9E3` go to current BG palette 5, entries 1–15. The eight words at A6:`AA01` go to current BG palette 2 and sprite palette 7, entries 1–8. Compare the three spans at `7EC0A2`, `7EC042`, `7EC1E2` and their CGRAM counterparts, offsets `A2`, `42`, `1E2`. The middle span already has the selected colours before 1157. Placing a wall separately writes the doors' **target** colours (§11). |
 
 ### Reference and integration
 
-`$TEMP/collab/ridley-retreat-evidence/reference.py` seeds the boss and full tail once at cut
+$TEMP/collab/ridley-retreat-evidence/reference.py seeds the boss and full tail once at cut
 993. It advances them to 1157 from predicted state, takes her body and protection from the
 frame start and advances shared-random's shared sequence once per run from its initial
 number. His hit count and her energy come from their respective owners. His phase, speeds,
@@ -1170,7 +1170,7 @@ masking one palette behind the other. The next original cut after the proposed s
 
 ### From the getaway to the running timer
 
-`$TEMP/collab/ridley-retreat-evidence/timeline.py` checks these joins against each row.
+$TEMP/collab/ridley-retreat-evidence/timeline.py checks these joins against each row.
 For the any% row, cut 0 is the seed at movie frame 10,162 and cut 1 is its first
 successor at 10,163. Add the local cut to the seed frame for the movie labels below.
 This table identifies the next owners' outputs. It supplies no elapsed-time trigger to the retreat model.
@@ -1209,14 +1209,14 @@ scroll nor an empty staging frame survives to the cut.
 
 | Quantity | How to decode it and what to compare |
 | --- | --- |
-| Boss, stage, appearance | `0FA8` goes from `AA11` to `AA4F` to `C04E`. `093F` goes from 0 to 1 at 1158 and stays there after the flyby. Compare the actual walls' lists at `1012/1052`, figures at `100E/104E` and visibility at `1006/1046`; the room door's lock is `0FEA`. The escape bit is `7ED82E` bit 0 and the countdown status is `0943`. |
-| Restorable picture state | During the flyby, `7E8026 / 2` counts pictures shown. `7E8028/802A` hold signed scroll. `7E7814` holds the full wrapping turn. `7E802C/802E` hold baby and wing beats. The first picture starts with both beats at 0 in these rows. Decode only these two beats while Ready. The incoming path cursor, turn and position are inactive then. Poisoning them at 1157 preserves the first picture. The inactive room does not read the spent path cursor or its position. |
+| Boss, stage, appearance | `0FA8` goes from `AA11` to `AA4F` to `C04E`. `093F` goes from 0 to 1 at 1158 and stays there after the flyby. Compare the actual walls' lists at 1012/1052, figures at 100E/104E and visibility at 1006/1046; the room door's lock is `0FEA`. The escape bit is `7ED82E` bit 0 and the countdown status is `0943`. |
+| Restorable picture state | During the flyby, `7E8026 / 2` counts pictures shown. 7E8028/802A hold signed scroll. `7E7814` holds the full wrapping turn. 7E802C/802E hold baby and wing beats. The first picture starts with both beats at 0 in these rows. Decode only these two beats while Ready. The incoming path cursor, turn and position are inactive then. Poisoning them at 1157 preserves the first picture. The inactive room does not read the spent path cursor or its position. |
 | Content for the data importer | Pair the scale at `A6:AE4D` with signed changes in scroll. Use the negative of the horizontal value at `A6:B00F` and the vertical value at `A6:AF2F`. The scale terminator ends the path after 112 pictures. The pass is fixed at the 105th room run, including the first picture. Its test precedes the path end, so it also occurs on the return for an invented 104-picture path. It is independent of the value of its scale and of Samus's place. |
-| Effective picture | Compare WRAM shadows `56` (7 flyby, 9 room), `5F` (outside transparent during the flyby, zero at the return), `78/7A/7C/7E` (matrix), `80/82` (pivot), `B1/B3` (scroll) and `7E8020` (zoom while flying). The room's `0783` remains set on the return. Its ordinary camera writes the following frame. The renderer reads the actual selected plane. Architectural BGMODE at the NMI cuts is 9 even on the flyby. The active physical matrix and pivot match the requested picture. On the return at 1270 the inactive physical matrix still reads (27,15,−15,27) and the pivot (64,64), though their effective shadows are zero. The overflow selection and ten-bit scroll clear. The physical display-memory checks cover the art; the composed picture is outside this proof. |
+| Effective picture | Compare WRAM shadows `56` (7 flyby, 9 room), `5F` (outside transparent during the flyby, zero at the return), 78/7A/7C/7E (matrix), 80/82 (pivot), B1/B3 (scroll) and `7E8020` (zoom while flying). The room's `0783` remains set on the return. Its ordinary camera writes the following frame. The renderer reads the actual selected plane. Architectural BGMODE at the NMI cuts is 9 even on the flyby. The active physical matrix and pivot match the requested picture. On the return at 1270 the inactive physical matrix still reads (27,15,−15,27) and the pivot (64,64), though their effective shadows are zero. The overflow selection and ten-bit scroll clear. The physical display-memory checks cover the art; the composed picture is outside this proof. |
 | Rotation | The same sine content at `A0:B443` as the cinematic plane. Here `A6:AB5F..AC0D` multiplies magnitudes and restores each sign after division. In a restored negative quadrant a nonintegral product truncates toward zero. The cinematic plane's signed floor would give (−205,−262) in place of (−204,−261) for G-negative-turn. Quantizing only after multiplication gives (−204,−262). Both agree throughout the recorded arc. |
-| Body, baby and wings | Compare each active body set against both current colours `7EC0A2..C0BF` and CGRAM `A2..BF`. Its source is `A6:B107 + 32 × (zoom / 256)`. `A6:ACDA` maps the four baby beats to three art sets. `A6:AD45` maps the two wing beats. NMI puts these changes into the low bytes of the plane's tilemap in VRAM. In word coordinates the two baby spans start at `0504/0584`; the six wing spans at `000B/0080/0100/0181/0201/0280`. Compare their full extents through the room return. |
-| Sound | On picture one the queue with byte cursors `0647/064A` accepts effect `4E` with cap six. Check the write cursor and the newly written entry in `0666`. The later escape track is a distinct music request. |
-| Push and quake | The room calls `90:E119` on pass. At this cut `0A58/0A5A` show the push armed, before its pose is selected. The earthquake request is type `23` for 64 frames at `183E/1840`. The ordinary quake update spends one immediately. The pass ignores protection, health and existing shake. Its push has no side until movement compares Samus with the view centre. |
+| Body, baby and wings | Compare each active body set against both current colours `7EC0A2..C0BF` and CGRAM `A2..BF`. Its source is `A6:B107 + 32 × (zoom / 256)`. `A6:ACDA` maps the four baby beats to three art sets. `A6:AD45` maps the two wing beats. NMI puts these changes into the low bytes of the plane's tilemap in VRAM. In word coordinates the two baby spans start at 0504/0584; the six wing spans at 000B/0080/0100/0181/0201/0280. Compare their full extents through the room return. |
+| Sound | On picture one the queue with byte cursors 0647/064A accepts effect `4E` with cap six. Check the write cursor and the newly written entry in `0666`. The later escape track is a distinct music request. |
+| Push and quake | The room calls `90:E119` on pass. At this cut 0A58/0A5A show the push armed, before its pose is selected. The earthquake request is type `23` for 64 frames at 183E/1840. The ordinary quake update spends one immediately. The pass ignores protection, health and existing shake. Its push has no side until movement compares Samus with the view centre. |
 
 ### Observable order and row differences
 
@@ -1247,7 +1247,7 @@ scroll nor an empty staging frame survives to the cut.
 
 ### Reference and acceptance
 
-The observer reference in `$TEMP/collab/ridley-getaway-motion-evidence/flyby.py`
+The observer reference in $TEMP/collab/ridley-getaway-motion-evidence/flyby.py
 starts with cut 1157's owned state and incoming clock. It consumes the path
 and art from the player's ROM, carries the complete flyby forward and
 compares every requested NMI cut from 1158 through 1270 for both rows.
@@ -1282,8 +1282,8 @@ window, cuts 867 through 993 inclusive. Cut 866 seeds the transition from rest. 
 bank log sources below resolve what the records alone leave open, including short lags,
 turning at a mark, long deltas in the bearing calculation and the sound queue.
 
-The reference check in `$TEMP/collab/ridley-4c1b/scratch/reference_proof.py` advances
-`tail.py` continuously from take-off. It uses the model's previous tail state and
+The reference check in $TEMP/collab/ridley-4c1b/scratch/reference_proof.py advances
+tail.py continuously from take-off. It uses the model's previous tail state and
 computes the curl from the run's random number. It reads his position after his move
 and before the take-off hop, recovered from the baby's place, and reads her position,
 body and protection from the previous cut. It reads the run's phase eligibility and
@@ -1296,8 +1296,8 @@ tail state and predicts no hit.
 | `samus-ceres-push` | 127/127 | 127/127 | 0/127 | 19/127 | 125/127 |
 
 On each row the hit at 897 and the hit at 993 push left and each costs 15 energy.
-`genw.py` checks the 21 recorded cases against their cuts and checks the constructed
-boundaries with explicit expected values. `vecrun.py` reads the repository TOML and
+genw.py checks the 21 recorded cases against their cuts and checks the constructed
+boundaries with explicit expected values. vecrun.py reads the repository TOML and
 recomputes all 49 FT cases, 21 recorded and 28 constructed.
 
 ### State (the RAM mapping)
@@ -1322,7 +1322,7 @@ All addresses here refer to WRAM. Segment words start at `7E:2020 + 14h * i` for
 
 A present forward mark must be one of the angles made by the Ceres aim. The sign
 test at `$D128..D12B` treats high-bit values as absent. Aiming can prefer a missile
-at `$D1AF/$D242`. Ordinary Ceres equipment has zero missile capacity, as described
+at $D1AF/$D242. Ordinary Ceres equipment has zero missile capacity, as described
 in the [intro decode](screens-intro.decode.md), so this branch is outside the scope.
 
 The backward mark at `7E:201C` stays absent on both rows. Ceres take-off and recovery
@@ -1338,7 +1338,7 @@ is never updated by the stretch rule.
   plus 16 and `7E:8808` less 22 reconstruct his position at the tail's run, including
   the two hops.
 - The tail starts with the swish counter from the pace at entry. The whip aims
-  with the base coordinates `7E:202C/202E` left by the preceding run. The Ceres flag
+  with the base coordinates 7E:202C/202E left by the preceding run. The Ceres flag
   that enables whip aiming is `7E:7802`, set by his first hover and kept through his
   attacks. At 915 the phase changes before the tail runs, so he can aim on that run.
 - Her position, body and protection are read as in parts 4b and 4c-1a. His random
@@ -1411,7 +1411,7 @@ The bearing and offset math use the
   pre-move body read identical to the at-rest test. The model's vector adapter
   uses the new FT form. At-rest vectors and L scenarios without a tail assertion
   keep their existing assertions.
-- Skip the routine selector `7E:2000` and constants `7E:2002/2004/2012/2016/2018`
+- Skip the routine selector `7E:2000` and constants 7E:2002/2004/2012/2016/2018
   and `7E:7820`; these are the Ceres mode, activation, facing and parameters
   supplied by placement and flight scope. Skip the unused backward mark after
   validating it is absent. Mask the swinging and way words to their sign
@@ -1470,11 +1470,11 @@ after English is armed has no reader on the English path.
 
 | Entry | Source | State and observed fields |
 | --- | --- | --- |
-| WarningArt | `$A6:C062..C0BA`, `C136..C175`, `C26E..C2A6`, `C4CB..C537` | `0FA8=C04E`, `0FB2` values 0, 2, 4 map to ready, sprite progress and background progress. `0FB0` advances through the two art lists. At the overlap, the first background batch has already gone out. `C002/C006` and `C022/C026` supply the colour pairs and `C0C2/C0C6` and `C0A2/C0A6` receive them. |
+| WarningArt | `$A6:C062..C0BA`, `C136..C175`, `C26E..C2A6`, `C4CB..C537` | `0FA8=C04E`, `0FB2` values 0, 2, 4 map to ready, sprite progress and background progress. `0FB0` advances through the two art lists. At the overlap, the first background batch has already gone out. C002/C006 and C022/C026 supply the colour pairs and C0C2/C0C6 and C0A2/C0A6 receive them. |
 | WarningHeading | `$A6:C0BB..C103`, `C383..C44F` | `0FB2` 6 is the heading, 8 the Japanese wait. `0FB0` is the remaining hold. `09E2` is the file's subtitle setting. |
 | WarningTyping | `$A6:C104..C116`, `C2A7..C382`, `C450..C49B` | `0FB2=10`. `8036` and `8038` give the current cell and its destination. `803A` is wait and `803E` is whether the next printed letter makes a request. The first cell has zero wait because the reset value is read before the leading timing entry supplies 2. After the last wait reaches zero, the delimiter gets its own run. `803C` follows content and is implied by the cell progress. When the English text ends before the subtitle, the delimiter reloads a live two-run wait. In the usual completion it reloads scratch whose reader has finished. |
 | WarningGlow | `$A6:C19C..C23E`, `AA50..AA53` | `8030` is the look. Incoming `05B6`, `7EC400` and `0797` supply the cadence, fade and passage. Live `7EC0C2..C0C7` and physical CGRAM entries 97 through 99 hold the heading colours. |
-| WarningEnds | `$A6:C117..C135`, `AA50..AA53`, `$80:81A6`, `$80:9DE7..A07A` | `0FB2=12` readies the start. Activation clears it to 0 with `0FA8=AA50`, and zeroes Ridley's remaining velocities. `093F=2`, Ceres MainBoss bit 0 of `7ED82E`, and the start consumed into H2's `0943..094B` prove the effect. `0FEA` is the door lock, `1006/1046` bit 8 the two walls' hidden states. |
+| WarningEnds | `$A6:C117..C135`, `AA50..AA53`, `$80:81A6`, `$80:9DE7..A07A` | `0FB2=12` readies the start. Activation clears it to 0 with `0FA8=AA50`, and zeroes Ridley's remaining velocities. `093F=2`, Ceres MainBoss bit 0 of `7ED82E`, and the start consumed into H2's `0943..094B` prove the effect. `0FEA` is the door lock, 1006/1046 bit 8 the two walls' hidden states. |
 
 The current heading and English palette colours, prior baked room plane,
 instantiated doors and wall visibility belong to their existing owners.
@@ -1564,13 +1564,13 @@ cache. Rendered picture dots are not available in this tier.
 | Transfer events | 70/70 | 0/70 | 70/70 | 0/70 |
 | Begun clock state and display | 27/27 | 2/27 state only | 26/26 | 0/26 state only |
 
-`$TEMP/collab/ridley-escape-warning-evidence/` holds the scripts and receipts.
-`reference.py` runs the 30 strict warning vectors. `records.py --restores`
+$TEMP/collab/ridley-escape-warning-evidence/ holds the scripts and receipts.
+reference.py runs the 30 strict warning vectors. `records.py --restores`
 checks both rows and independently decodes and continues eight live states
 on each route, plus the first passage step on the movie. These checkpoints
 cover middle art, heading, typing start, partial text, completion wait,
 EscapeReady, the initial clock hold ending, and the clock/door handoff.
-The existing `ridley-getaway-motion-evidence/warning.py` adds random and
+The existing ridley-getaway-motion-evidence/warning.py adds random and
 physical quake through 1611. The original-side mutations pin the art overlap,
 heading duration, glow, blank-cell beat, one-off start and passage clock.
 
@@ -1918,26 +1918,26 @@ production claims.
 
 Behaviour first. The eleven Ceres chain rows of the record cache (`chain-any-0001-DF45` to
 `chain-any-0011-DF45`, installed by `tools replay-data fetch` under the worktree's
-`target/replay-data/cache`) were read per cut for the enemy population (species `0F78`,
+target/replay-data/cache) were read per cut for the enemy population (species `0F78`,
 parameter `0FB4`, turn count `0FA4`, AI function `0FA8`, the overlay's rumble words
 `0FAE`/`0FB0`), the random number `05E5`, the Ceres status `093F` and the quake words
-`183E`/`1840`. Scripts (local only, outside the repo): `$TEMP/collab/ceres-actor-order-1007-obs/`
-`slots.py` (populations per row), `frames.py` (one row's cuts), `overlay_first.py`,
-`walls.py`, `retire.py` and `records.py` (the per-frame check below). Then
+`183E`/`1840`. Scripts (local only, outside the repo): $TEMP/collab/ceres-actor-order-1007-obs/
+slots.py (populations per row), frames.py (one row's cuts), overlay_first.py,
+walls.py, retire.py and records.py (the per-frame check below). Then
 [bank A0](https://patrickjohnston.org/bank/A0)'s main-gameplay schedule was read to name the
 order: `$A0:8EB6` picks the enemies to process; `$A0:8FD4` runs each in index order, its
 collision handling `$A0:9758` (Samus, projectiles) before its AI; `$A0:A8F0` detects
 Samus against solid enemies afterwards, from the solid set the frame began with; `$A0:8687`
 updates the quake last. Production's old copy is `crates/game/src/production/played/station.rs`
 (`enemies`, `overlay_turn` before `ceres_doors::run`, `Enemies::contact`, `place_backdrop`,
-`retire_before`, `passed`, `step_flyby`), `played/ceres_doors.rs` (`run`, `WithDoors`) and
-`played/ridley.rs` (`run`'s colour writes, `finish_getaway`, `apply_getaway`). The overlay
+`retire_before`, `passed`, `step_flyby`), played/ceres_doors.rs (`run`, `WithDoors`) and
+played/ridley.rs (`run`'s colour writes, `finish_getaway`, `apply_getaway`). The overlay
 before its door is the confirmed leak of `9f596a5a9`.
 
-The reference model, `$TEMP/collab/ceres-actor-order-1007-obs/reference.py`, holds part 1's
+The reference model, $TEMP/collab/ceres-actor-order-1007-obs/reference.py, holds part 1's
 and part 3's door rules (checked against all 78 door-run vectors of parts 1 and 3: 78 agree)
 and composes the turns by §22. It agrees with all 38 part-6 vectors (29 `[[station]]`, 9
-`[[station_rooms]]`). Per frame over the eleven rows (`records.py`, log
+`[[station_rooms]]`). Per frame over the eleven rows (records.py, log
 `records.log` beside it):
 
 | Check | Frames | Model agrees | Do-nothing agrees |
@@ -1960,12 +1960,12 @@ draw is in the frame. `05E5` at cut 6 is the drawn number `CDA7`, not the frame'
 | Spec | RAM | Notes |
 | --- | --- | --- |
 | the room's actors, in order | the enemy slots, `0F78 + 40h × i`, nonzero species, in index order | `E13F` Ridley (the warning runs in his slot, `0FA8` changed), `E23F` parameter 2 the overlay, 0, 1, 3, 4 the doors, 5, 6 the walls, `E1FF` the vents |
-| an actor's position in the list | the slot index `i` | every population of the eleven rows is contiguous from slot 0 (`slots.py`), so the slot index is the list position. The walls take the next free slots, which is the end of the list |
+| an actor's position in the list | the slot index `i` | every population of the eleven rows is contiguous from slot 0 (slots.py), so the slot index is the list position. The walls take the next free slots, which is the end of the list |
 | a turn taken | `0FA4` +1 | the doors' and the head's step every frame the enemies run; a vent's only in view (the framework's window, `$A0:8EB6`), which part 5 already states as `VentInView` |
 | the shake under way | `183E` type, `1840` frames left | types: `14h`/`1Ah` whole small/strong, `1Dh`/`23h` back small/strong (the flyby's is `23h` for 64), `21h` his sideways shake |
 | the random number | `05E5` | the main loop steps it once before the enemies (part 1's notes); the overlay's burst steps it again |
 | the stage, Ridley beaten | `093F` 0 calm, 1 getaway, 2 or more escape; beaten as part 3's notes | |
-| the clearing | the clear loop at `$A0:8A7F` (`$A0:8A6D`) zeroes the enemy RAM upward from slot 0; a cut inside it shows a prefix cleared | `Leave(n)`: the slots cleared since the previous step; `Whole`: the loop finished. Room loading's (R2). No spec states its progress yet (world-doors' `FetchContents` names only what it fetches and clears), so game supplies it from the records: `verify`'s `played/platform.rs` derives `ActorFetch::Clearing` from the cut's register |
+| the clearing | the clear loop at `$A0:8A7F` (`$A0:8A6D`) zeroes the enemy RAM upward from slot 0; a cut inside it shows a prefix cleared | `Leave(n)`: the slots cleared since the previous step; `Whole`: the loop finished. Room loading's (R2). No spec states its progress yet (world-doors' `FetchContents` names only what it fetches and clears), so game supplies it from the records: `verify`'s played/platform.rs derives `ActorFetch::Clearing` from the cut's register |
 | the next room's actors | the population load `$A0:8A9E` at `$82:E4A9`, one slot at a time upward | the slots filled since the previous step; a cut inside the load shows a prefix of the next room's list (`chain-any-0005-E06B` cut 183: Ridley, his door at 184). R2's; game supplies it from the records until then |
 | Ridley's getaway `WarningReady` | his slot's AI function (`0FA8`) after the flyby returns the room | his state (part 4c-3), read by the station as the frame starts |
 
@@ -2015,7 +2015,7 @@ draw is in the frame. `05E5` at cut 6 is the drawn number `CDA7`, not the frame'
   blocks her in production. The original's walls never block her (Header). She stands far from
   the room's sides on that cut, so no record shows the difference. `SolidAsTheFrameBegan` follows
   the original (`S-solid-walls`).
-- **His hits taken.** `played/ridley.rs` holds his hits taken at 0. That is a stand-in for her
+- **His hits taken.** played/ridley.rs holds his hits taken at 0. That is a stand-in for her
   shots' count on him (§15's input), not this part's; the integrator supplies it or returns
   Unsupported. It is outside #1007's list.
 - **Not behaviour:** `ceres_doors::order` (a shake's strength as the quake's size; the quake
@@ -2070,7 +2070,7 @@ turn counts are the record's.
 | PartPalettes | The part colours word at `$7E:7818`: `0E00h` (palette 7) normally, `0000h` (palette 0) on the hurt half of the flash cycle (`$A6:D4DA..D4F8`). The baby passes palette 0 at `$A6:BF2C`, so its maps' own palette bits stand. The door passes `0400h` (palette 2) at `$A6:A314`. The game's writer ORs the palette into each piece's attribute word. Every imported piece of the tail, wing, body and door maps has palette bits 0, so the OR is the selected palette. The importer must check this (finding for the integrator). |
 | DoorWithHim | `$A6:A2FA..A320`. `$0FEA` (enemy 1 drawn by Ridley) gates the draw. X origin is `$0FBA` plus the word at `$A6:A321 + ($1840 & 3)`. Y origin is `$0FBE`'s low byte. Neither subtracts the camera. The map is `$A6:A329`. `$81:879F` writes the pieces. With an 8-bit Y and its carry, a piece outside `[-32,224)` is parked at X `180h`, Y `E0h`. The writer stops at the table's end. |
 | DoorWithHim, the shifts | The table `dw 0000, FFFC, FFFF, 0003` is read with a byte index, so the words read are `0000`, `FC00`, `FFFC` and `FFFF` for `$1840 & 3` = 0 to 3. `FC00h` is −1,024. The OAM X is nine bits, so it matches 0 on the screen, and the spec states 0. If the sprite rule ever reads X beyond nine bits, this is the place to look. |
-| ColoursWhere | `production/ridley.rs` today: the baby's sets to sprite row 3, colours 1 to 15; the eye's to row 7, colours 12 to 14; the body's to rows 7 and 1, colours 1 to 11; the getaway's to BG row 5, BG row 2 and sprite row 7 from colour 1; the flyby's body to BG row 5 from colour 1. Rows are `data::assets::actors::SpriteRow` (`CERES_DOORS` 7, `RIDLEY_SECOND` 1, `RIDLEY_DOOR` 2, `BABY` 3). The original's baby instruction `$A6:BFE1` writes sprite palette 3, colours 1 to 15 (CGRAM index `$0162`), which matches the row game uses. The other rows are game's current choice, matched by the cached replay's CGRAM comparison. |
+| ColoursWhere | production/ridley.rs today: the baby's sets to sprite row 3, colours 1 to 15; the eye's to row 7, colours 12 to 14; the body's to rows 7 and 1, colours 1 to 11; the getaway's to BG row 5, BG row 2 and sprite row 7 from colour 1; the flyby's body to BG row 5 from colour 1. Rows are `data::assets::actors::SpriteRow` (`CERES_DOORS` 7, `RIDLEY_SECOND` 1, `RIDLEY_DOOR` 2, `BABY` 3). The original's baby instruction `$A6:BFE1` writes sprite palette 3, colours 1 to 15 (CGRAM index `$0162`), which matches the row game uses. The other rows are game's current choice, matched by the cached replay's CGRAM comparison. |
 
 ### State (the RAM mapping)
 
@@ -2162,11 +2162,11 @@ His body look, the baby's look and every figure in these vectors are invented.
 
 ### What the integration deletes
 
-`write_ordinary_sprites`, `Picture` and `door_shake` in `production/played/ridley_picture.rs`;
+`write_ordinary_sprites`, `Picture` and `door_shake` in production/played/ridley_picture.rs;
 the tail order, the link figures, the top-edge clip and the palette numbers in
-`exact/ridley_picture.rs`; the shift, park and palette in `exact/ridley_door.rs` (the call to
+exact/ridley_picture.rs; the shift, park and palette in exact/ridley_door.rs (the call to
 the capped writer becomes the `Capped` placing); the culling and parking in
-`exact/extended_sprite.rs`; the palette rows in `production/ridley.rs` (`show_*`,
+exact/extended_sprite.rs; the palette rows in production/ridley.rs (`show_*`,
 `HIS_ROW`, `EYE_FIRST`, `FIRST_SHOWN`) and its `drawing`. What stays in game is writing each
 piece's bytes at the slot the sprite budget gives.
 
@@ -2176,7 +2176,7 @@ piece's bytes at the slot the sprite budget gives.
 
 ## The fade's steps from the passage's phase
 
-`FadeStepsTaken` replaces game's `fade_steps_taken` (`production/shaft.rs`). The steps are the
+`FadeStepsTaken` replaces game's `fade_steps_taken` (production/shaft.rs). The steps are the
 palette change numerator `7EC400`. The fade out `$82:E2DB` increments it at `$82:DA02` before
 the enemies run, and the fade in `$82:E737` steps it after them (part 2's RAM mapping above).
 The model reads `PassageFade`, a new `types` item that game fills from world-doors' `Phase`:
@@ -2194,7 +2194,7 @@ The per-frame check is `BeaconCycles`' (252 of 266 runs step the beacon, and the
 ## The warning's fade from the passage's phase
 
 The glow's fade test reads `7EC400` (`$A6:C19C`, with `0797`), the numerator `FadeStepsTaken`
-gives. Game passed `fade: false` (`production/played/warning.rs`), a fixed input. Its producer
+gives. Game passed `fade: false` (production/played/warning.rs), a fixed input. Its producer
 is now world-doors' phase through `PassageFade` and `FadeStepsTaken`, as for the shaft's
 lights. In `chain-any-0006-E0B5` the numerator first leaves 0 at 1614, inside the passage
 that starts at 1611 (`0797` 1), so the glow is already held there and the replay is unchanged.
@@ -2205,7 +2205,7 @@ The `passage: !ordinary` input next to it is a second fixed input, which the glo
 
 `WarningSchedule` is `$A6:C08E`, the sprite transfer, falling through into `$A6:C09F`, the
 first background transfer, on the run its sprite list ends, so the two share that run. It
-replaces the schedule game assembles in `production/played/warning.rs` (`run`: six single
+replaces the schedule game assembles in production/played/warning.rs (`run`: six single
 sprite batches, the seventh with the first foreground batch, then the other seven). Content is
 `data::assets::ridley_warning::Art`'s `sprites` (7) and `foreground` (8: five `Lettering`, three
 `Doors`). The record shows one batch per cut from 1271 to 1276, the
@@ -2217,7 +2217,7 @@ model builds the runs.
 
 `$86:A33E..A34D` writes only her Y position `0AFA`, by `INC` or by storing `48h`. Her Y
 subpixel `0AFC` is not written, so it stays as her own frame left it. Game already keeps it
-(`production/shaft.rs`, `run_pad`). In `chain-any-0001-DF45` cuts 1 to 101 and
+(production/shaft.rs, `run_pad`). In `chain-any-0001-DF45` cuts 1 to 101 and
 `any-ceres-arrival` 193 to 222, `0AFC` is 0 on every frame, so the records can't tell keeping
 from clearing. E-carry-fraction and E-floor-fraction are constructed from the routine.
 
