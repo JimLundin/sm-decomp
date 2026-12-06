@@ -100,6 +100,7 @@ def test_the_document_and_the_page_hold_the_same_sections(
     page = (tmp_path / "index.html").read_text(encoding="utf-8")
     assert document == DOCUMENT_HEADING + markdown
     for heading in (
+        "Movie timeline",
         "By stretch",
         "What the played runs take from the records",
         "Runner receipts",
@@ -107,3 +108,6 @@ def test_the_document_and_the_page_hold_the_same_sections(
         assert f"### {heading}\n" in document
         assert f"<h3>{heading}</h3>" in page
     assert '<script type="application/json" id="repository">{"tree":{}}' in page
+    assert document.index("### Movie timeline") < document.index(
+        "### By stretch"
+    )
