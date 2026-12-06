@@ -1,16 +1,8 @@
 use super::*;
-fn find<'a>(root: &'a Table, family: &str, id: &str) -> &'a Table {
-    array(root, family)
-        .iter()
-        .map(table)
-        .find(|r| text(r, "id") == id)
-        .expect("fixture vector")
-}
 #[test]
 fn every_echo_subset_leaves_effect_ownership_alone() {
-    let root: Table =
-        toml::from_str(&vector_file::read("audio-transport").unwrap()).expect("vectors");
-    let mix = &root["fixture_mix"];
+    let root = vectors();
+    let mix = &root.fixture_mix;
     let identities = [
         VoiceId::FirstMusic,
         VoiceId::SecondMusic,
@@ -21,8 +13,18 @@ fn every_echo_subset_leaves_effect_ownership_alone() {
         VoiceId::Effect(EffectVoiceId::V6),
         VoiceId::Effect(EffectVoiceId::V7),
     ];
-    let (song, mut tracks) = song(find(&root, "control", "M-echo-all-voices"), mix);
-    let fixture = effect_fixture(find(&root, "effect", "E-contact-occupied"));
+    let control = root
+        .control
+        .iter()
+        .find(|r| r.id == "M-echo-all-voices")
+        .expect("echo choice vector");
+    let (song, mut tracks) = song(&control.tracks, control.mix.as_ref().unwrap_or(mix));
+    let effect = root
+        .effect
+        .iter()
+        .find(|r| r.id == "E-contact-occupied")
+        .expect("occupied effect vector");
+    let fixture = effect_fixture(effect);
     let reservations = BTreeSet::from([EffectVoiceId::V2, EffectVoiceId::V5]);
     for mask in 0u16..256 {
         let selected: BTreeSet<_> = identities

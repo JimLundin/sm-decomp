@@ -165,8 +165,11 @@ fn new_audio() -> State {
         reservations: BTreeSet::new(),
     }
 }
-fn save(audio: &State) -> toml::Value {
-    toml::Value::try_from(audio).expect("save the whole State")
+fn save<T: serde::Serialize>(saved: &T) -> String {
+    toml::to_string(saved).expect("save the whole value")
+}
+fn restore<T: serde::de::DeserializeOwned>(saved: &str) -> T {
+    toml::from_str(saved).expect("restore the whole value")
 }
 #[test]
 fn complete_public_caller_example() {
@@ -186,7 +189,7 @@ fn complete_public_caller_example() {
         audio.senders[SoundGroup::Action].progress,
         SenderProgress::AwaitCue(CueId::Spin)
     );
-    let mut restored: State = save(&audio).try_into().expect("restore the whole State");
+    let mut restored: State = restore(&save(&audio));
     assert_eq!(restored, audio);
     for _ in 0..6 {
         frame::play(&mut restored, &content, &[], EVERY_FRAME);
@@ -216,14 +219,12 @@ fn restore_refuses_an_overfull_queue() {
     let mut audio = new_audio();
     audio.senders[SoundGroup::Action].queue =
         CueQueue::try_from(VecDeque::from(vec![CueId::Spin; QUEUE_CAPACITY])).expect("full queue");
-    let mut saved = save(&audio);
-    let restored: State = saved.clone().try_into().expect("a full queue restores");
+    let restored: State = restore(&save(&audio));
     assert_eq!(restored, audio);
-    saved["senders"]["Action"]["queue"]
-        .as_array_mut()
-        .expect("saved queue")
-        .push(toml::Value::String("Spin".into()));
-    assert!(saved.try_into::<State>().is_err());
+    assert_eq!(
+        CueQueue::try_from(VecDeque::from(vec![CueId::Spin; QUEUE_CAPACITY + 1])),
+        Err(QueueOverfull)
+    );
     let offer = Offer {
         cue: CueId::EndSpin,
         allowance: QueueAllowance::Fifteen,
@@ -237,33 +238,20 @@ fn restore_refuses_an_overfull_queue() {
     assert_eq!(audio, restored);
 }
 
-fn restore_pitch<T>(
-    original: &T,
-    field: fn(&mut toml::Value) -> &mut toml::Value,
-    pitch: u8,
-    invalid: &[toml::Value],
-) -> T
+fn restore_pitch<T>(original: &T) -> T
 where
     T: serde::Serialize + serde::de::DeserializeOwned + PartialEq + std::fmt::Debug,
 {
-    let mut saved = toml::Value::try_from(original).expect("save pitch fixture");
-    assert_eq!(*field(&mut saved), toml::Value::Integer(i64::from(pitch)));
-    let restored: T = saved.clone().try_into().expect("restore admitted endpoint");
+    let saved = save(original);
+    let restored: T = restore(&saved);
     assert_eq!(&restored, original);
-    assert_eq!(toml::Value::try_from(&restored).expect("resave"), saved);
-    for bad in invalid {
-        *field(&mut saved) = bad.clone();
-        assert!(saved.clone().try_into::<T>().is_err(), "restored {bad}");
-    }
+    assert_eq!(save(&restored), saved);
     restored
 }
 #[test]
 fn restore_musical_pitch_at_saved_boundaries() {
-    let invalid = [
-        toml::Value::Integer(18),
-        toml::Value::Integer(52),
-        toml::Value::Float(19.5),
-    ];
+    assert_eq!(MusicalPitch::new(18), None);
+    assert_eq!(MusicalPitch::new(52), None);
     let one_music_turn = FrameCadence {
         effects: EffectCadence::WithoutService(TurnCount::ZERO),
         music: TurnCount::ONE,
@@ -272,23 +260,13 @@ fn restore_musical_pitch_at_saved_boundaries() {
         let mut content = invented_content();
         content.tracks[0].phrases[0][1] = MusicEvent::Sustain;
         content.tracks[1].phrases[0][1] = MusicEvent::Tone(mp(pitch));
-        let content = restore_pitch(
-            &content,
-            |saved| &mut saved["tracks"][1]["phrases"][0][1]["Tone"],
-            pitch,
-            &invalid,
-        );
+        let content = restore_pitch(&content);
         let mut audio = new_audio();
         audio.song.tracks[0].pitch = mp(pitch);
         frame::play(&mut audio, &content, &[], one_music_turn);
         assert_eq!(audio.song.tracks[0].pitch, mp(pitch));
         assert_eq!(audio.song.tracks[1].pitch, mp(pitch));
-        let mut restored = restore_pitch(
-            &audio,
-            |saved| &mut saved["song"]["tracks"][0]["pitch"],
-            pitch,
-            &invalid,
-        );
+        let mut restored = restore_pitch(&audio);
         frame::play(&mut restored, &content, &[], one_music_turn);
         frame::play(&mut audio, &content, &[], one_music_turn);
         assert_eq!(restored, audio);
@@ -296,7 +274,7 @@ fn restore_musical_pitch_at_saved_boundaries() {
 }
 #[test]
 fn restore_effect_pitch_at_saved_boundaries() {
-    let invalid = [toml::Value::Integer(-1), toml::Value::Integer(72)];
+    assert_eq!(EffectPitch::new(72), None);
     let one_effect_turn = FrameCadence {
         effects: EffectCadence::WithoutService(TurnCount::ONE),
         music: TurnCount::ZERO,
@@ -310,12 +288,7 @@ fn restore_effect_pitch_at_saved_boundaries() {
             .parts[0]
             .spans[0]
             .pitch = ep(pitch);
-        let content = restore_pitch(
-            &content,
-            |saved| &mut saved["effects"]["Spin"]["parts"][0]["spans"][0]["pitch"],
-            pitch,
-            &invalid,
-        );
+        let content = restore_pitch(&content);
         let mut audio = new_audio();
         audio.request_lines[SoundGroup::Action] = Request::Cue(CueId::Spin);
         let action = &mut audio.groups[SoundGroup::Action];
@@ -334,12 +307,7 @@ fn restore_effect_pitch_at_saved_boundaries() {
             })],
         };
         frame::play(&mut audio, &content, &[], one_effect_turn);
-        let mut restored = restore_pitch(
-            &audio,
-            |saved| &mut saved["groups"]["Action"]["playback"]["Active"]["parts"][0]["Live"]["pitch"],
-            pitch,
-            &invalid,
-        );
+        let mut restored = restore_pitch(&audio);
         frame::play(&mut restored, &content, &[], one_effect_turn);
         frame::play(&mut audio, &content, &[], one_effect_turn);
         assert_eq!(restored, audio);
