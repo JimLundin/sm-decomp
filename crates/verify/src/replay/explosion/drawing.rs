@@ -5,11 +5,11 @@ use super::super::{data_failure, result::Outcome};
 use data::assets::explosion::Station;
 use game::production::Production;
 use game::production::played::explosion::{AffinePlane, Output, Pages};
-use screens_explosion::{MapRegion, MusicRequest, SceneEvent};
-use types::explosion::{
+use screens_explosion::explosion::{
     AsteroidField, BackdropFrame, Burst, BurstGroup, BurstShow, BurstTrack, ExplosionStage,
     FadeWait, Light,
 };
+use screens_explosion::{MapRegion, MusicRequest, SceneEvent};
 use types::program::{At, Step, StepIndex};
 use types::{Fixed, fixed};
 

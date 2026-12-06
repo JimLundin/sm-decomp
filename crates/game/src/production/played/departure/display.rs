@@ -50,8 +50,8 @@ pub(super) fn station(video: &mut Video, state: &explosion::State, out: &explosi
     light(
         regs,
         match state.scene.light {
-            types::explosion::Light::Blanked => None,
-            types::explosion::Light::Shown(level) => Some(level.get()),
+            screens_explosion::explosion::Light::Blanked => None,
+            screens_explosion::explosion::Light::Shown(level) => Some(level.get()),
         },
     );
     crate::exact::plane::write(regs, transform, pivot);

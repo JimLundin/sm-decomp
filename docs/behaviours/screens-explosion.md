@@ -353,7 +353,7 @@ offset from the drawing's origin, in signed whole pixels. A column offset is −
   - `SpaceDrifts` (`BACKDROP_DRAWINGS`, module, `SKY_WIDTH`, `advance`, `backdrop_frame`, `place`)
 - [src/station.rs](../../crates/clean/screens_explosion/src/station.rs)
   - `StationBreaks` (`DEPARTING_ZOOM`, module, `STATION_ZOOM_LIMIT`, `break_up`, `recede_or_break`)
-- [clean/types/src/explosion.rs](../../crates/clean/types/src/explosion.rs)
+- [clean/screens_explosion/src/explosion.rs](../../crates/clean/screens_explosion/src/explosion.rs)
   - `NavigationLightStarts` (`ExplosionScene::navigation_light`)
   - `SceneBlacksOut` (`Light::dimmer`)
   - `SceneDrawOrder` (`ColumnOffset`, `LEFTMOST_COLUMN_OFFSET`, `RIGHTMOST_COLUMN_OFFSET`)

@@ -7,8 +7,8 @@ use game::production::Production;
 use game::production::played::departure::Scene;
 use game::production::played::explosion::Output;
 use oracle_record::FrameRecord;
+use screens_explosion::explosion::{BackdropFrame, BurstGroup, ExplosionStage};
 use screens_explosion::{DrawSubject, PublishedPicture, SceneEvent};
-use types::explosion::{BackdropFrame, BurstGroup, ExplosionStage};
 
 const PICTURES: usize = 0x1a5d;
 const XS: usize = 0x1a7d;

@@ -159,7 +159,6 @@ mechanism and removes the copy.
 | `types::ceres_blackout` | screens-blackout | screens-departure | finished work pass count |
 | `types::ceres_shaft` | boss-ceres-ridley | world-shaft-entry, the engine | |
 | `types::discovery` | screens-discovery | the engine | |
-| `types::explosion` | screens-explosion | the engine | its light and fade wait repeat `types::brightness` |
 | `types::file_select` | screens-file-select | save-files, screens-options | its fade wait repeats the light's pace |
 | `types::intro` | screens-intro | the engine | its light and fade's count repeat `types::brightness` |
 | `types::item_controls` | samus-intro-turns | the engine | |

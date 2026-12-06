@@ -4,6 +4,7 @@ mod bursts;
 mod departure;
 mod draws;
 mod events;
+pub mod explosion;
 mod frame;
 mod opening;
 mod owners;
