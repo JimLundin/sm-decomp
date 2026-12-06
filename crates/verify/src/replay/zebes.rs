@@ -9,10 +9,9 @@ use game::production::{
 use game::state::owned::OwnedState;
 use game::state::video::Oam;
 use oracle_record::FrameRecord;
-use screens_zebes::{
-    Brightness, ColourEffectRequest, FadeWait, FlightView, ScenePicture, ZebesStage,
-};
+use screens_zebes::{ColourEffectRequest, FlightView, ScenePicture, ZebesStage};
 use types::Fixed;
+use types::light::{FadeCount, ScreenLight};
 use types::zebes::{StarField, SubtitleChoice};
 
 use super::compare::Observation;
@@ -205,11 +204,9 @@ pub(super) fn actual(
     let picture = &output.scene.picture;
     let (phase, counter, beat) = match owned.stage {
         ZebesStage::Pending => (0, 0, 0),
-        ZebesStage::Revealing { fade, beat } => (
-            1,
-            u16::from(fade == FadeWait::OneFrame),
-            u16::from(beat.get()),
-        ),
+        ZebesStage::Revealing { fade, beat } => {
+            (1, u16::from(fade == FadeCount::ONE), u16::from(beat.get()))
+        }
         ZebesStage::Caption { age } => (2, age.0, 0),
         ZebesStage::Rightward => (3, 0, 0),
         ZebesStage::Banking => (4, 0, 0),
@@ -226,8 +223,8 @@ pub(super) fn actual(
         quantity(
             "light",
             match picture.light {
-                Brightness::Blanked => 0x80,
-                Brightness::Shown(level) => level.get(),
+                ScreenLight::Blank(_) => 0x80,
+                ScreenLight::Lit(level) => level.get(),
             },
         ),
         quantity("mosaic", picture.mosaic.get()),

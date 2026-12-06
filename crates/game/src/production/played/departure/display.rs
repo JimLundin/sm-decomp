@@ -1,7 +1,7 @@
 use super::{explosion, zebes};
 use crate::state::video::{
-    BgMode, Brightness, ColourMath, ColourWrite, Layer, Layers, Mode7Select, Mosaic, Oam,
-    Registers, TileBases, TilemapBase, Video, Windows,
+    BgMode, ColourMath, ColourWrite, Layer, Layers, Mode7Select, Mosaic, Oam, Registers, TileBases,
+    TilemapBase, Video, Windows,
 };
 use types::Pair;
 
@@ -30,11 +30,6 @@ pub(super) fn opening(video: &mut Video, view: screens_zebes::FlightView) {
     select(&mut video.batch.registers, view);
 }
 
-fn light(registers: &mut Registers, shown: Option<u8>) {
-    registers.forced_blank = shown.is_none();
-    registers.brightness = Brightness(shown.unwrap_or(0));
-}
-
 fn publish(video: &mut Video, colours: &zebes::Colours, oam: &Oam) {
     video.batch.cgram = colours.cgram();
     video.batch.oam = *oam;
@@ -56,13 +51,7 @@ pub(super) fn flight(video: &mut Video, state: &zebes::State, out: &zebes::Outpu
     let picture = &out.scene.picture;
     let regs = &mut video.batch.registers;
     select(regs, picture.view);
-    light(
-        regs,
-        match picture.light {
-            screens_zebes::Brightness::Blanked => None,
-            screens_zebes::Brightness::Shown(level) => Some(level.get()),
-        },
-    );
+    crate::exact::light::write(regs, picture.light);
     crate::exact::plane::write(
         regs,
         picture.plane,

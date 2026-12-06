@@ -3,6 +3,7 @@ use core::num;
 use enum_map::{Enum, EnumMap};
 use serde::{Deserialize, Serialize};
 use types::bounded::Bounded;
+use types::light::{FadeCount, ScreenLight};
 use types::plane::PlanePose;
 use types::zebes::{PixelPoint, PlacedPicture, StarField, ZebesScene};
 use types::{Fixed, Pair, Parts, bounded_quantity, px};
@@ -63,8 +64,6 @@ impl ScenePicture {
 
 pub type PlacedPictures = EnumMap<ScenePicture, Option<PictureMotion>>;
 
-const FULL_LEVEL: u16 = 15;
-const FIRST_LEVEL: u16 = 1;
 const WIDEST_BLOCK: u16 = 9;
 const SINGLE_PIXEL: u16 = 1;
 const LAST_BEAT: u16 = 3;
@@ -74,35 +73,6 @@ pub enum FlightView {
     MosaicPage,
     ShipAndSprites,
     SpritesOnly,
-}
-
-bounded_quantity! {
-    pub struct LitLevel(Bounded<u8, FIRST_LEVEL, FULL_LEVEL>) as u8;
-}
-
-impl LitLevel {
-    pub const FIRST: Self = Self(Bounded::LOWEST);
-    pub const FULL: Self = Self(Bounded::HIGHEST);
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Brightness {
-    Blanked,
-    Shown(LitLevel),
-}
-
-impl Brightness {
-    pub const FULL: Self = Self::Shown(LitLevel::FULL);
-
-    #[must_use]
-    pub fn brighter(self) -> Self {
-        match self {
-            Self::Blanked => Self::Shown(LitLevel::FIRST),
-            Self::Shown(level) => {
-                Self::Shown(LitLevel::new(level.get().saturating_add(1)).unwrap_or(LitLevel::FULL))
-            }
-        }
-    }
 }
 
 bounded_quantity! {
@@ -117,12 +87,6 @@ impl MosaicWidth {
     pub const fn finer(self) -> Self {
         Self(self.0.saturating_predecessor())
     }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum FadeWait {
-    OneFrame,
-    Elapsed,
 }
 
 bounded_quantity! {
@@ -164,7 +128,7 @@ const REFERENCE_HOLD_FRAMES: u16 = 64;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ZebesStage {
     Pending,
-    Revealing { fade: FadeWait, beat: QuarterBeat },
+    Revealing { fade: FadeCount, beat: QuarterBeat },
     Caption { age: CaptionAge },
     Rightward,
     Banking,
@@ -180,7 +144,7 @@ pub enum ZebesStage {
 pub struct ZebesState {
     pub stage: ZebesStage,
     pub view: FlightView,
-    pub light: Brightness,
+    pub light: ScreenLight,
     pub mosaic: MosaicWidth,
     pub pose: PlanePose,
     pub pictures: PlacedPictures,
@@ -192,7 +156,7 @@ impl ZebesState {
         Self {
             stage: ZebesStage::Pending,
             view: FlightView::MosaicPage,
-            light: Brightness::Blanked,
+            light: ScreenLight::BLACK,
             mosaic: MosaicWidth::SINGLE_PIXEL,
             pose: PlanePose::CLEARED,
             pictures: PlacedPictures::default(),
