@@ -121,26 +121,12 @@ pub fn image(format: &Format, state: &SaveFilesState) -> BatteryImage {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct State {
     pub cartridge: SaveFilesState,
-    pub menu_cursor: Option<Slot>,
 }
 
 impl State {
     #[must_use]
     pub const fn new(cartridge: SaveFilesState) -> Self {
-        Self {
-            cartridge,
-            menu_cursor: None,
-        }
-    }
-
-    pub(super) fn advance(&mut self, format: &Format, input: Input<'_>) -> Result<Output, Fault> {
-        let output = advance(&mut self.cartridge, format, input)?;
-        match &output.receipt {
-            Receipt::Menu(report) => self.menu_cursor = Some(report.cursor),
-            Receipt::Boot(_) => self.menu_cursor = None,
-            Receipt::Start(_) | Receipt::Choice(_) | Receipt::None | Receipt::Read(_) => {}
-        }
-        Ok(output)
+        Self { cartridge }
     }
 }
 

@@ -31,7 +31,6 @@ pub(super) enum InputReader {
     IntroRooms(super::intro_rooms::Inputs),
     Flashback(super::flashback::Inputs),
     Playback(CutTape<game::production::playback::Cut>),
-    SaveFiles(Box<super::save_files::Inputs>),
     IntroMissiles(super::intro_missiles::Inputs),
     Discovery(CutTape<game::production::played::discovery::Frame>),
     LandingSite(CutTape<game::production::played::landing_site::Work>),
@@ -52,7 +51,6 @@ pub(super) enum ExpectedReader {
     Blackout(Tape<ExpectedCut>),
     Intro(super::played::intro::indexed::Expected),
     RecordedCuts(CutTape<ExpectedCut>),
-    SaveFiles(super::save_files::Expected),
     EarlyMap(Box<super::early_map::Expectations>),
     HealthTail(Vec<super::health_tail::Expected>),
     SenderOffer(Vec<Observation>),
@@ -71,7 +69,6 @@ pub(super) enum ActualReader {
     IntroRooms { missiles: u16 },
     Flashback,
     Playback,
-    SaveFiles,
     IntroMissiles,
     Discovery,
     LandingSite,
@@ -167,7 +164,6 @@ impl InputReader {
             Self::Intro(inputs) => inputs.advance(production, cut),
             Self::Flashback(inputs) => inputs.advance(production, cut),
             Self::Playback(inputs) => super::playback::advance(production, inputs, cut),
-            Self::SaveFiles(inputs) => inputs.advance(production, cut),
             Self::IntroMissiles(inputs) => inputs.advance(production, cut),
             Self::Discovery(inputs) => production
                 .advance(AdvanceInput::Discovery(*inputs.at(cut)?))
@@ -290,12 +286,6 @@ impl ActualReader {
             (Self::Playback, InputReader::Playback(_), ProductionOutputs::Playback(outputs)) => {
                 super::playback::actual(production, outputs)
             }
-            (Self::SaveFiles, InputReader::SaveFiles(_), ProductionOutputs::Systems(bus)) => {
-                let output = bus
-                    .save_files
-                    .ok_or_else(|| data_failure(Some(cut), "cartridge output"))?;
-                Ok(vec![super::save_files::observed(output.image)])
-            }
             (
                 Self::IntroMissiles,
                 InputReader::IntroMissiles(_),
@@ -372,11 +362,6 @@ impl ActualReader {
                 None,
             ),
             Self::Playback => super::playback::initial(production),
-            Self::SaveFiles => production
-                .battery()
-                .map(super::save_files::observed)
-                .map(|battery| vec![battery])
-                .ok_or_else(|| data_failure(None, "battery null scope")),
             Self::IntroMissiles => super::intro_missiles::actual(production, None),
             Self::Discovery => super::discovery::actual(production, None),
             Self::StandingBody => super::blackout::standing::actual(
@@ -440,7 +425,6 @@ impl ExpectedReader {
             Self::Intro(expected) => expected.read(cut),
             Self::Blackout(tape) => tape.at(cut).cloned(),
             Self::RecordedCuts(expected) => expected.at(cut).cloned(),
-            Self::SaveFiles(expected) => expected.read(cut),
             Self::EarlyMap(expected) => expected.read(cut),
             Self::HealthTail(expected) => super::health_tail::Expected::read(expected, cut),
             Self::MovementTouchdown(expected) => expected.read(cut),

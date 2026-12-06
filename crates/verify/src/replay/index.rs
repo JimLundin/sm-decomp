@@ -6,7 +6,6 @@ use serde::{Deserialize, Serialize};
 use super::borrowed::Operations;
 pub use super::native_packets::NativePacket;
 use super::played::witnesses::Witnesses;
-pub use super::save_files::SaveSchedule;
 
 pub(super) const CURRENT_FORMAT: u16 = 2;
 
@@ -142,8 +141,6 @@ pub enum InputProvider {
     FlashbackInputs,
     #[serde(rename = "cinematic-actor-segments")]
     CinematicActorOpportunities,
-    #[serde(rename = "save-file-schedule")]
-    SaveFileBoundaries,
     IntroMissileInputs,
     ScopedIntroDeliveryInputs,
     #[serde(rename = "discovery-segments")]
@@ -382,8 +379,6 @@ pub struct Case {
     pub content: ContentProvider,
     pub inputs: InputProvider,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub save_steps: Option<SaveSchedule>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) intro_join: Option<super::intro_sources::Join>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub connected_packet: Option<ConnectedPacket>,
@@ -563,10 +558,6 @@ fn scope_valid(case: &Case) -> bool {
             .connected_packet
             .as_ref()
             .is_none_or(|packet| packet.admits(case))
-        && case
-            .save_steps
-            .as_ref()
-            .is_none_or(|schedule| schedule.valid(case))
 }
 
 fn start_valid(case: &Case) -> bool {
@@ -734,7 +725,6 @@ impl Case {
                 })
             || (case.connected_packet.is_some()
                 && case.inputs != InputProvider::ConnectedOrdinaryInputs)
-            || (case.save_steps.is_some() && case.inputs != InputProvider::SaveFileBoundaries)
             || case.id.0.is_empty()
             || case.row.is_empty()
             || (case.rules.is_empty() && case.inputs != InputProvider::Unavailable)
