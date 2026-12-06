@@ -1176,6 +1176,3 @@ pub enum Script {
     Revealed,
     Touched,
 }
-
-pub mod audio;
-pub mod pitch;

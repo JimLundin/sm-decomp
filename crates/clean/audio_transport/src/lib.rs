@@ -1,6 +1,8 @@
 #![cfg(not(doctest))]
-pub use types::audio::CueAllowance as QueueAllowance;
-pub use types::audio::*;
+pub mod audio;
+pub mod pitch;
+pub use crate::audio::CueAllowance as QueueAllowance;
+pub use crate::audio::*;
 mod effects;
 pub mod frame;
 mod music;

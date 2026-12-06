@@ -155,7 +155,6 @@ mechanism and removes the copy.
 
 | Module | Its domain | Read by | Repeats |
 | --- | --- | --- | --- |
-| `types::audio` | audio-transport | the engine | |
 | `types::ceres_blackout` | screens-blackout | screens-departure | finished work pass count |
 | `types::ceres_shaft` | boss-ceres-ridley | world-shaft-entry, the engine | |
 | `types::discovery` | screens-discovery | the engine | |
@@ -163,7 +162,6 @@ mechanism and removes the copy.
 | `types::item_controls` | samus-intro-turns | the engine | |
 | `types::landing_load` | world-landing-load | screens-blackout hands on `Destination` | |
 | `types::options` | screens-options | boss-ceres-ridley, save-files, screens-blackout | |
-| `types::pitch` | audio-transport | none yet | |
 | `types::playback` | screens-playback | samus-intro-turns | |
 | `types::save_files` | save-files | samus-intro-entry, world-intro-rooms | |
 | `types::title` (root) | screens-title | screens-file-select | its dim delay repeats the light's pace |

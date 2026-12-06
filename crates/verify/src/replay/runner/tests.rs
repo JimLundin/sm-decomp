@@ -54,7 +54,7 @@ fn an_early_difference_keeps_the_matching_prefix_digest() {
         panic!("sender offer input");
     };
     for offer in offers {
-        offer.allowance = types::audio::CueAllowance::Nine;
+        offer.allowance = audio_transport::audio::CueAllowance::Nine;
     }
     admitted.schedule.push(1);
     let mut partial = super::Receipt::default();
