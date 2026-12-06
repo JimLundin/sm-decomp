@@ -12,7 +12,13 @@ lazy from sm_tools.repository.data import (
     Stretch,
 )
 lazy from sm_tools.repository.files import Repository
-lazy from sm_tools.repository.progress import Owned, Progress, Stop, Tagged
+lazy from sm_tools.repository.progress import (
+    Owned,
+    Progress,
+    RunProgress,
+    Stop,
+    Tagged,
+)
 
 COUNT_FIELDS = ("lines", "code", "comments", "blanks")
 
@@ -160,13 +166,16 @@ def headline(held: Sequence[FrameSpan], total: int, from_power_on: int) -> str:
     return cells[:emptiest] + UNHELD + cells[emptiest + 1 :]
 
 
+def _overlaps(span: FrameSpan, first: int, last: int) -> bool:
+    start, end = span
+    return start <= end and start <= last and first <= end
+
+
 def _place(stretch: Stretch, total: int) -> str:
     first, last = stretch.frames
     return "".join(
-        "━" if start <= end and start <= last and first <= end else "·"
-        for start, end in (
-            cell_frames(cell, total) for cell in range(MOVIE_CELLS)
-        )
+        "━" if _overlaps(cell_frames(cell, total), first, last) else "·"
+        for cell in range(MOVIE_CELLS)
     )
 
 
@@ -245,6 +254,147 @@ def frontier_markdown(progress: Progress, admitted: Sequence[Admitted]) -> str:
     return figures + stop + lead + items
 
 
+PLAYED_ALONE = "█"
+PLAYED_BORROWING = "▒"
+STOPPED = "┃"
+TIMELINE_HEADING = (
+    "### Movie timeline\n\nEach played run where it lies in the movie, on "
+    "the headline's cells: from power-on or from the frame after its seed, "
+    f"to the last frame it held. `{PLAYED_ALONE}` held playing alone · "
+    f"`{PLAYED_BORROWING}` held only with inputs borrowed from the records · "
+    f"`{STOPPED}` the frame where it stopped. Hover a run for its exact "
+    "frames, its stop and what it borrows.\n\n"
+    "| Run | In the movie | Frames | Stop |\n| --- | --- | --- | --- |\n"
+)
+NOT_PLAYED = "·"
+BAND = "▀"
+NEXT_BAND = "▄"
+
+
+def _band(stretches: Sequence[Stretch], total: int) -> str:
+    def glyph(cell: int) -> str:
+        frame, _ = cell_frames(cell, total)
+        at = next(
+            (
+                index
+                for index, (first, last) in enumerate(
+                    stretch.frames for stretch in stretches
+                )
+                if first <= frame <= last
+            ),
+            0,
+        )
+        return BAND if at % 2 == 0 else NEXT_BAND
+
+    return "".join(map(glyph, range(MOVIE_CELLS)))
+
+
+def stopped_frame(run: RunProgress) -> int | None:
+    return None if run.outcome.status == "pass" else run.stop_frame
+
+
+def run_span(run: RunProgress, total: int, *, borrowing: bool) -> str:
+    held = PLAYED_BORROWING if borrowing else PLAYED_ALONE
+    stop = stopped_frame(run)
+    cells = (cell_frames(cell, total) for cell in range(MOVIE_CELLS))
+    return "".join(
+        STOPPED
+        if stop is not None and first <= stop <= last
+        else held
+        if run.frames is not None and _overlaps(run.frames, first, last)
+        else NOT_PLAYED
+        for first, last in cells
+    )
+
+
+def _frames_text(run: RunProgress) -> str:
+    if run.frames is None:
+        return "none"
+    first, last = run.frames
+    return f"{first:,} to {last:,}"
+
+
+def _start_text(run: RunProgress) -> str:
+    if run.power_on:
+        return "from power-on"
+    return f"from the seed at frame {run.seed_frame:,}"
+
+
+def _stop_cell(run: RunProgress) -> str:
+    stop = stopped_frame(run)
+    if stop is None:
+        return f"holds through cut {run.end:,}"
+    outcome = run.outcome
+    reason = outcome.dependency or outcome.field
+    why = f"{outcome.status}: {reason}" if reason else outcome.status
+    return f"frame {stop:,} ({why})"
+
+
+def _title(text: str) -> str:
+    return (
+        text
+        .replace("\\", "\\\\")
+        .replace('"', '\\"')
+        .replace("|", "\\|")
+        .replace("\n", " ")
+    )
+
+
+def _hover(run: RunProgress, borrowed: Sequence[str]) -> str:
+    stop = stopped_frame(run)
+    stops = (
+        f"stops at frame {stop:,}"
+        if stop is not None
+        else f"holds every cut through {run.end:,}"
+    )
+    lends = (
+        "borrows: " + "; ".join(borrowed)
+        if borrowed
+        else "borrows nothing from the records"
+    )
+    return f"{run.row} {_start_text(run)}: frames {_frames_text(run)}, {stops}; {lends}"
+
+
+def _work(run: RunProgress, stretches: Sequence[Stretch]) -> str:
+    frame = run.seed_frame + 1
+    return next(
+        (
+            f"{ISSUES}/{stretch.issue}"
+            for stretch, (first, last) in (
+                (stretch, stretch.frames) for stretch in stretches
+            )
+            if first <= frame <= last
+        ),
+        ISSUES,
+    )
+
+
+def _timeline_order(run: RunProgress) -> tuple[bool, int, int]:
+    match run.frames:
+        case (_, last):
+            pass
+        case None:
+            last = run.seed_frame
+    return (not run.power_on, run.seed_frame, -last)
+
+
+def timeline_markdown(progress: Progress, admitted: Sequence[Admitted]) -> str:
+    borrowed = [entry.item for entry in admitted if entry.kind == "borrowed"]
+    total = progress.total
+    stretches = [part.stretch for part in progress.stretches]
+    band = f"| Stretches | `{_band(stretches, total)}` | 1 to {total:,} | |\n"
+    rows = (
+        (
+            f"| [{_cell_text(run.row)}]({_work(run, stretches)} "
+            f'"{_title(_hover(run, borrowed))}") | '
+            f"`{run_span(run, total, borrowing=bool(borrowed))}` | "
+            f"{_frames_text(run)} | {_cell_text(_stop_cell(run))} |\n"
+        )
+        for run in sorted(progress.runs, key=_timeline_order)
+    )
+    return TIMELINE_HEADING + band + "".join(rows)
+
+
 def progress_markdown(progress: Progress) -> str:
     total = progress.total
     drawn = headline(progress.held, total, progress.from_power_on)
@@ -259,7 +409,7 @@ def progress_markdown(progress: Progress) -> str:
         f"`{FROM_POWER_ON}` held continuously from power-on · `{FROM_A_SEED}` "
         f"passes from a later seed · `{UNHELD}` doesn't pass yet\n\n"
     )
-    return f"{intro}```text\n{drawn}  {shares}\n```\n\n{legend}{stretch_table(progress)}"
+    return f"{intro}```text\n{drawn}  {shares}\n```\n\n{legend}"
 
 
 RECEIPTS_HEADING = (

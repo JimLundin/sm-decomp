@@ -3,7 +3,14 @@ lazy from collections.abc import Sequence
 
 from ordered import FrozenList, FrozenOrderedSet
 
-lazy from .data import Admitted, FrameSpan, Milestone, PlayedRun, Stretch
+lazy from .data import (
+    Admitted,
+    FrameSpan,
+    Milestone,
+    PlayedRun,
+    RunOutcome,
+    Stretch,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -22,6 +29,7 @@ class RunProgress:
     power_on: bool
     frames: FrameSpan | None
     stop_frame: int
+    outcome: RunOutcome
 
 
 @dataclass(frozen=True, slots=True)
@@ -56,6 +64,7 @@ def _run_progress(run: PlayedRun) -> RunProgress:
         power_on=run.power_on,
         frames=(seed + 1, seed + run.held) if run.held else None,
         stop_frame=seed - run.start + cut,
+        outcome=run.outcome,
     )
 
 
