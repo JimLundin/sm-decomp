@@ -1,46 +1,22 @@
 use enum_map::{Enum, EnumMap};
 use serde::{Deserialize, Serialize};
 
-use types::{Fixed, Pair, Parity, Px};
+use types::bounded::Bounded;
+use types::{Fixed, Pair, Parity, Px, bounded_quantity};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "u16", into = "u16")]
-pub struct HoldBeats(u16);
+bounded_quantity! {
+    pub struct HoldBeats(Bounded<u16, 1, LONGEST_HOLD>) as u16;
+}
 
 impl HoldBeats {
     #[must_use]
-    pub const fn new(beats: u16) -> Option<Self> {
-        if beats >= 1 { Some(Self(beats)) } else { None }
-    }
-
-    #[must_use]
     pub const fn of<const BEATS: u16>() -> Self {
-        const { assert!(BEATS >= 1, "a hold lasts at least one beat") };
-        Self(BEATS)
-    }
-
-    #[must_use]
-    pub const fn get(self) -> u16 {
-        self.0
+        Self(Bounded::constant::<BEATS>())
     }
 
     #[must_use]
     pub const fn counted_down(self) -> Option<Self> {
-        Self::new(self.0.saturating_sub(1))
-    }
-}
-
-impl TryFrom<u16> for HoldBeats {
-    type Error = &'static str;
-
-    fn try_from(beats: u16) -> Result<Self, Self::Error> {
-        Self::new(beats).ok_or("a live hold lasts at least one beat")
-    }
-}
-
-impl From<HoldBeats> for u16 {
-    fn from(hold: HoldBeats) -> Self {
-        hold.get()
+        Self::admitted(self.0.predecessor())
     }
 }
 
@@ -82,33 +58,20 @@ pub enum BurstStep {
     Blank,
 }
 
-const LONGEST_FLASH: u8 = 8;
+const LONGEST_HOLD: u16 = u16::MAX;
+const LONGEST_FLASH: u16 = 8;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "u8", into = "u8")]
-pub struct FlashBeats(u8);
+bounded_quantity! {
+    pub struct FlashBeats(Bounded<u8, 0, LONGEST_FLASH>) as u8;
+}
 
 impl FlashBeats {
-    pub const NONE: Self = Self(0);
-    pub const FULL: Self = Self(LONGEST_FLASH);
-
-    #[must_use]
-    pub const fn new(beats: u8) -> Option<Self> {
-        if beats <= LONGEST_FLASH {
-            Some(Self(beats))
-        } else {
-            None
-        }
-    }
-
-    #[must_use]
-    pub const fn get(self) -> u8 {
-        self.0
-    }
+    pub const NONE: Self = Self(Bounded::LOWEST);
+    pub const FULL: Self = Self(Bounded::HIGHEST);
 
     #[must_use]
     pub const fn parity(self) -> Parity {
-        if self.0 & 1 == 0 {
+        if self.get() & 1 == 0 {
             Parity::Even
         } else {
             Parity::Odd
@@ -117,21 +80,7 @@ impl FlashBeats {
 
     #[must_use]
     pub const fn spent(self) -> Self {
-        Self(self.0.saturating_sub(1))
-    }
-}
-
-impl TryFrom<u8> for FlashBeats {
-    type Error = &'static str;
-
-    fn try_from(beats: u8) -> Result<Self, Self::Error> {
-        Self::new(beats).ok_or("a flash lasts 0 to 8 beats")
-    }
-}
-
-impl From<FlashBeats> for u8 {
-    fn from(flash: FlashBeats) -> Self {
-        flash.get()
+        Self(self.0.saturating_predecessor())
     }
 }
 
