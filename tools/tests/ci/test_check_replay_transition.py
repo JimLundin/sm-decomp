@@ -3,7 +3,7 @@ from itertools import starmap
 lazy from collections.abc import Sequence
 
 import pytest
-from ordered import FrozenList
+from ordered.types import FrozenList
 
 from sm_tools.ci.core.check_replay_transition import (
     Disposition,

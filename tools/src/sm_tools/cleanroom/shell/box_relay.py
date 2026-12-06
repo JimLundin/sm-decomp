@@ -17,7 +17,7 @@ from typing import ClassVar, TypedDict, cast, override
 lazy from collections.abc import Mapping, Sequence
 
 import msgspec
-from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.cleanroom.core.box_relay import (
     API_KEY,

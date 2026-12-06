@@ -1,7 +1,7 @@
 lazy from collections.abc import Mapping, Sequence
 lazy from pathlib import PurePath
 
-from ordered import FrozenList
+from ordered.types import FrozenList
 
 INDEX = "scenarios/replay/index.toml"
 BASELINE = "scenarios/replay/baseline.toml"

@@ -6,7 +6,7 @@ lazy from collections.abc import Sequence
 lazy from pathlib import Path
 
 import pytest
-from ordered import FrozenList, FrozenOrderedDict
+from ordered.types import FrozenList, FrozenOrderedDict
 
 from sm_tools.lane.core.land import (
     PR_TRIES,
@@ -694,52 +694,44 @@ def test_a_notes_push_origin_keeps_rejecting_fails_by_name(
     assert pauses == sorted(pauses)
 
 
-def test_landing_proves_and_verifies_only_the_audit_units_with_its_new_runner(
+def test_landing_proves_then_verifies_each_gate_from_the_pinned_standards(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     full = tmp_path / "standards"
-    audit = tmp_path / "audit"
-    for runner in (
-        full / "rust/check.sh",
-        full / "python/check.sh",
-        audit / "rust/check.sh",
-    ):
-        runner.parent.mkdir(parents=True)
-        _ = runner.write_text("")
+    (full / "checks").mkdir(parents=True)
+    _ = (full / "checks/pyproject.toml").write_text("")
     monkeypatch.setenv("STANDARDS", str(full))
-    monkeypatch.setenv("STANDARDS_AUDIT", str(audit))
 
     match lane_land.checks_in(tmp_path, "origin/main"):
-        case [
-            rust,
-            audit_proof,
-            python,
-            _,
-            rust_verify,
-            audit_verify,
-            python_verify,
-        ]:
+        case [rust, python, _, rust_verify, python_verify]:
             pass
         case checks:
             pytest.fail(f"unexpected checks: {checks}")
-    assert tuple(rust) == (
-        str(full / "rust/check.sh"),
-        "step",
-        "--checks=format,lint,test,workflows",
-        ".",
+    gate = (
+        "uv",
+        "run",
+        "--frozen",
+        "-q",
+        "--project",
+        f"{full}/checks",
+        "python",
+        "-I",
+        "-m",
+        "checks",
+        "gate",
     )
-    assert tuple(audit_proof) == (
-        str(audit / "rust/check.sh"),
-        "step",
-        "--checks=doc-links,duplication",
-        "--suites=",
+    rust_tail = (
+        "--checks=format,lint,test,workflows,doc-links",
         "--duplication-base=origin/main",
         ".",
     )
-    assert tuple(python) == (str(full / "python/check.sh"), "step", "tools")
-    for proof, verify in zip(
-        (rust, audit_proof, python),
-        (rust_verify, audit_verify, python_verify),
-        strict=True,
-    ):
-        assert tuple(verify) == (*proof[:2], "--verify", *proof[2:])
+    assert tuple(rust) == (*gate, "rust", "step", *rust_tail)
+    assert tuple(python) == (*gate, "python", "step", "tools")
+    assert tuple(rust_verify) == (*gate, "rust", "step", "--verify", *rust_tail)
+    assert tuple(python_verify) == (
+        *gate,
+        "python",
+        "step",
+        "--verify",
+        "tools",
+    )

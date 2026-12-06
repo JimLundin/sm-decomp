@@ -3,7 +3,7 @@ import zipfile
 from pathlib import Path
 lazy from collections.abc import Sequence
 
-from ordered import FrozenList
+from ordered.types import FrozenList
 
 from sm_tools.oracle.core.movie_inputs import (
     BK2_INPUT,

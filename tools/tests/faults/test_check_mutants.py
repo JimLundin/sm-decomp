@@ -6,7 +6,7 @@ from pathlib import Path, PurePosixPath
 lazy from collections.abc import Callable, Iterator, Mapping, Sequence
 
 import pytest
-from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.ci.core.replay_data import INSTALLED, PINS, stamp
 from sm_tools.core.engine_runner import ArtifactSelectionError

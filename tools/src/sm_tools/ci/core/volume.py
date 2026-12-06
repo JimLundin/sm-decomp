@@ -2,7 +2,7 @@ import re
 from pathlib import PurePosixPath
 lazy from collections.abc import Mapping, Sequence
 
-from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 lazy from sm_tools.repository.files import File
 

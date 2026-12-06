@@ -2,19 +2,20 @@ import json
 lazy from pathlib import Path
 
 import pytest
-from checks.core.cargo import Package, read_metadata
-from ordered import FrozenOrderedDict
-lazy from checks.core.cargo import CargoMetadata
+from ordered.types import FrozenOrderedDict
+from standards_rust.rules.cargo import Package
 
 from sm_tools.ci.core.volume import change, counted, no_app, report
 from sm_tools.ci.shell.volume import binary, counts
+from sm_tools.repository.cargo_graph import read_graph
 from sm_tools.repository.files import pinned, tagged, wrong_scc
 from sm_tools.repository.shell.inventory import worktree_paths
 from sm_tools.shell.process import run
+lazy from sm_tools.repository.cargo_graph import Graph
 lazy from sm_tools.repository.files import Counts
 
 
-def graph(root: str) -> CargoMetadata:
+def graph(root: str) -> Graph:
     members = {
         "app": ("crates/app", (("game", None), ("vectors", "dev"))),
         "game": ("crates/game", (("types", None), ("serde", None))),
@@ -41,7 +42,7 @@ def graph(root: str) -> CargoMetadata:
         for name, (_, edges) in members.items()
     ]
     serde = {"name": "serde", "id": "serde", "version": "1.0.229"}
-    return read_metadata(
+    return read_graph(
         json.dumps({
             "workspace_root": root,
             "workspace_members": list(members),

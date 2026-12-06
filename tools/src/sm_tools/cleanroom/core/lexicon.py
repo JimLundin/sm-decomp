@@ -2,7 +2,7 @@ import re
 from typing import final
 lazy from collections.abc import Iterator, Sequence
 
-from ordered import FrozenOrderedSet
+from ordered.types import FrozenOrderedSet
 
 ADDRESS_DIGITS = 4
 MAX_U32 = (1 << 32) - 1

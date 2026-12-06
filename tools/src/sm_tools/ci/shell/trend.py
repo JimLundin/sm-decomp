@@ -1,7 +1,7 @@
 lazy from pathlib import Path
 
 import msgspec
-lazy from ordered import FrozenList
+lazy from ordered.types import FrozenList
 
 from sm_tools.ci.core.codebase import held_alone
 from sm_tools.ci.core.trend import RECORD, Figures, history

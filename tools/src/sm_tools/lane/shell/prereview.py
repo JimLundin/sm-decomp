@@ -2,8 +2,8 @@ import sys
 from pathlib import Path
 lazy from collections.abc import Sequence
 
-from checks.git import git
-from ordered import FrozenList, FrozenOrderedSet
+from checks.runtime.git import git
+from ordered.types import FrozenList, FrozenOrderedSet
 
 from sm_tools.lane.core.prereview import (
     DOCS,

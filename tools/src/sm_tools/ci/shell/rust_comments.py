@@ -2,10 +2,13 @@ import re
 from dataclasses import replace
 from pathlib import Path
 
-from checks.core.comment_rule import comment_issues, file_issues
-from checks.core.comments import Source, sources
-from checks.core.exceptions import COMMENT, Exceptions, Issue, load, validate
-from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from checks.base.catalog import validate
+from checks.base.comments import Source, sources
+from checks.base.exceptions import COMMENT, Exceptions, Issue
+from checks.gates.shared import exceptions_at
+from checks.rules.repository.comment_rule import comment_issues, file_issues
+from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from standards_rust.rules.catalog import RUST_RULES
 
 from sm_tools.repository import rust
 from sm_tools.shell.process import checked
@@ -76,10 +79,7 @@ def main() -> int:
         .split("\0")
         if name and Path(name).is_file()
     )
-    config = Path("exceptions.toml")
-    loaded = load(
-        config.read_text(encoding="utf-8") if config.is_file() else None
-    )
+    loaded = exceptions_at(".")
     exceptions = Exceptions(
         FrozenList(entry for entry in loaded.entries if entry.rule == COMMENT),
         loaded.problems,
@@ -95,7 +95,7 @@ def main() -> int:
         FrozenList(),
     )
     issues = (
-        *validate("rust", exceptions, files, FrozenOrderedSet()),
+        *validate(RUST_RULES, exceptions, files, FrozenOrderedSet()),
         *(
             Issue(
                 entry.path,
@@ -104,7 +104,14 @@ def main() -> int:
             for entry in markers.entries
             if entry.path not in parsed
         ),
-        *comment_issues("rust", parsed, exceptions),
+        *comment_issues(
+            "rust",
+            FrozenOrderedDict(
+                (file, source)
+                for file, source in parsed.items()
+                if not exceptions.covers(COMMENT, file)
+            ),
+        ),
         *(
             issue
             for file, source in parsed.items()

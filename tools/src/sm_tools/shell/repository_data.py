@@ -2,7 +2,7 @@ lazy from collections.abc import Iterable, Sequence
 lazy from pathlib import Path
 
 import msgspec
-from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.repository.data import (
     Domains,

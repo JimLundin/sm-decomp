@@ -1,6 +1,6 @@
 lazy from pathlib import Path
 
-from ordered import FrozenList
+from ordered.types import FrozenList
 lazy import pytest
 
 from sm_tools.oracle.shell import movie_inputs

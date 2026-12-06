@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from pathlib import PurePath, PurePosixPath
 lazy from collections.abc import Sequence
 
-from ordered import FrozenList, FrozenOrderedDict
+from ordered.types import FrozenList, FrozenOrderedDict
 
 ASSET = "replay-data-48dbc7ccc1f9a605.tar.xz.enc"
 ASSET_SHA256 = (

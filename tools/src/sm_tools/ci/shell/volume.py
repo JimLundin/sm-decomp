@@ -2,10 +2,8 @@ import sys
 import tempfile
 from pathlib import Path
 
-from checks.core.cargo import closure
-from checks.git import git
-from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-lazy from checks.core.cargo import CargoMetadata
+from checks.runtime.git import git
+from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.ci.core.volume import (
     USAGE,
@@ -15,6 +13,7 @@ from sm_tools.ci.core.volume import (
     no_app,
     report,
 )
+from sm_tools.repository.cargo_graph import closure
 from sm_tools.repository.shell.inventory import (
     graph,
     inventory,
@@ -22,16 +21,17 @@ from sm_tools.repository.shell.inventory import (
     pinned_scc,
     worktree_paths,
 )
+lazy from sm_tools.repository.cargo_graph import Graph
 
 type Counts = FrozenOrderedDict[str, int]
 EDGES = FrozenOrderedSet(("normal", "build"))
 
 
-def binary(metadata: CargoMetadata) -> FrozenList[str]:
+def binary(graph: Graph) -> FrozenList[str]:
     return crates(
         FrozenList(
             package.path
-            for package in closure(metadata, FrozenOrderedSet(("app",)), EDGES)
+            for package in closure(graph, FrozenOrderedSet(("app",)), EDGES)
         )
     )
 

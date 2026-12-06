@@ -2,7 +2,7 @@ import re
 from dataclasses import dataclass
 lazy from collections.abc import Sequence
 
-from ordered import FrozenList
+from ordered.types import FrozenList
 
 USAGE = """usage: oracle record-caches ROWS BUNDLE ROM CACHE [JOBS]
 

@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from pathlib import PurePath, PurePosixPath
 lazy from collections.abc import Container, Iterator, Mapping, Sequence
 
-from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 lazy from sm_tools.repository.data import BaselineCase, IndexCase
 

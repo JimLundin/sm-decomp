@@ -57,15 +57,16 @@ role skill your brief names. For engineering work, follow the task route in AGEN
   worktree:
 
   ```sh
-  "$STANDARDS/rust/check.sh" step --affected --checks=format,lint,test,workflows .
-  "$STANDARDS/rust/check.sh" step --checks=format,lint,test,workflows --suite=NAME .
+  gate() { uv run --frozen -q --project "$STANDARDS/checks" python -I -m checks gate "$@"; }
+  gate rust step --affected --checks=format,lint,test,workflows,doc-links .
+  gate rust step --checks=format,lint,test,workflows,doc-links --suite=NAME .
   uv run --locked --project tools prereview origin/main
   ```
 
   `--affected` runs nothing: it names the packages and suites without a pass. `--suite=NAME`
   runs the named checks, where a package with a recorded pass prints `passed (recorded)`, and
   that one suite; `--checks= --suite=NAME` runs the suite alone. Run each affected suite this
-  way. Run the Python runner (`"$STANDARDS/python/check.sh" step tools`) when `tools/`
+  way. Run the Python gate (`gate python step tools`) when `tools/`
   changed, and run the affected crates' tests and replay cases below. Run played runs or faults only
   when the change touches them. Every lane also runs:
   - prereview against its base, which takes seconds and holds spec and decode lines to 100
@@ -82,13 +83,11 @@ role skill your brief names. For engineering work, follow the task route in AGEN
     `uv run --locked --project tools run witnesses NAME`. The tool takes
     one name, or none for all of them. `--affected` names only the whole replay suite here.
 
-  `worktree add` fetches the main checkout for `$STANDARDS` and the checkout for
-  `$STANDARDS_AUDIT`. Both pins are in `tools/pyproject.toml`. Run Markdown links and Rust
-  duplication with the separate command in [BUILDING](../../../docs/BUILDING.md#the-checks).
+  `worktree add` fetches the checkout for `$STANDARDS`, pinned in `tools/pyproject.toml`.
   A stacked branch runs prereview against the branch it builds on. A gated lane hands its
   narrow-proved head to the gate, takes the fixes in and runs the checks those fixes touch.
 - The landing runs the full proof: the Rust runner's format, lint and test units of each package,
-  the workflow, doc-link and duplication units, then the suites of `checks.toml` (the shared Rust
+  the workflow and doc-link units, then the suites of `checks.toml` (the shared Rust
   comment check, dependency, crate, copy, literal, game-boundary, mechanism, clean-room and progress
   report checks, the planted faults' manifest, the adjusted
   vectors, the engine's size, the replay baseline with its required played witnesses, the

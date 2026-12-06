@@ -10,8 +10,8 @@ lazy from collections.abc import Mapping
 lazy from pathlib import Path
 
 import pytest
-from checks.git import git
-from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from checks.runtime.git import git
+from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.lane.core.worktree import ADD_LOCK, GB, BuildUsage, Checkout
 from sm_tools.lane.shell import worktree
@@ -140,11 +140,9 @@ def fixture(
     monkeypatch.setenv("SM_LANE_RESERVE_GB", "0")
     monkeypatch.setenv("SM_LANE_BUILD_GB", "0")
     standards = tmp_path / "standards"
-    for language in ("rust", "python"):
-        (standards / language).mkdir(parents=True)
-        _ = (standards / language / "check.sh").write_text("")
+    (standards / "checks").mkdir(parents=True)
+    _ = (standards / "checks/pyproject.toml").write_text("")
     monkeypatch.setenv("STANDARDS", str(standards))
-    monkeypatch.setenv("STANDARDS_AUDIT", str(standards))
     fake_gh = tmp_path / "bin/gh"
     fake_gh.parent.mkdir()
     _ = fake_gh.write_text(FAKE_GH, "utf-8")
@@ -579,7 +577,6 @@ def claim_failure(fixture: Fixture, environment: Mapping[str, str]) -> str:
     )
     assert (fixture.tmp / "unclaimed/.git").exists()
     assert "worktree: standards (STANDARDS) are at" in out
-    assert "worktree: audit standards (STANDARDS_AUDIT) are at" in out
     assert "worktree: CLAIM FAILED for #9: " in out
     assert "Claim it by hand: gh issue edit 9 --add-assignee @me" in out
     assert run(("status",)) == 0
@@ -742,47 +739,26 @@ def test_an_unowned_python_add_still_checks_the_cap(fixture: Fixture) -> None:
     assert not fixture.gh_calls
 
 
-@pytest.mark.parametrize("audit_pin", ["112233", ""])
-def test_standards_uses_the_configured_checkouts(
+def test_standards_uses_the_pinned_checkout(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
-    audit_pin: str,
 ) -> None:
-    python_pin = "aabbcc"
+    pin = "aabbcc"
     config = tmp_path / "tools/pyproject.toml"
     config.parent.mkdir()
     _ = config.write_text(
         f"""[tool.uv.sources]
-ordered = {{ rev = "{python_pin}" }}
+ordered = {{ rev = "{pin}" }}
 """
-        + (
-            f"""
-[tool.sm_tools.standards]
-
-audit = "{audit_pin}"
-"""
-            if audit_pin
-            else ""
-        )
     )
-    full = tmp_path / "sm-standards" / python_pin
-    audit = tmp_path / "sm-standards" / audit_pin
-    for runner in (full / "rust/check.sh", full / "python/check.sh"):
-        runner.parent.mkdir(parents=True)
-        _ = runner.write_text("")
-    if audit_pin:
-        (audit / "rust").mkdir(parents=True)
-        _ = (audit / "rust/check.sh").write_text("")
+    full = tmp_path / "sm-standards" / pin
+    (full / "checks").mkdir(parents=True)
+    _ = (full / "checks/pyproject.toml").write_text("")
     monkeypatch.setenv("TEMP", str(tmp_path))
     monkeypatch.delenv("STANDARDS", raising=False)
-    monkeypatch.delenv("STANDARDS_AUDIT", raising=False)
     monkeypatch.chdir(tmp_path)
 
     assert run(("standards",)) == 0
     output = capsys.readouterr().out
     assert f"standards (STANDARDS) are at {full}" in output
-    if audit_pin:
-        assert f"audit standards (STANDARDS_AUDIT) are at {audit}" in output
-    else:
-        assert "STANDARDS_AUDIT" not in output
