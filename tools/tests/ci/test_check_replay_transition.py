@@ -15,7 +15,7 @@ from sm_tools.ci.core.check_replay_transition import (
     validate,
 )
 from sm_tools.ci.shell.check_replay_transition import checked
-lazy from sm_tools.repository.data import BaselineCase
+lazy from sm_tools.repository.core.data import BaselineCase
 
 TEXT = "movement first 4\nmovement second 0\n"
 DIGEST = hashlib.sha256(TEXT.encode()).hexdigest()

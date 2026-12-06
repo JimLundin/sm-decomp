@@ -8,7 +8,7 @@ from checks.runtime.git import git
 
 from sm_tools.ci.core.trend import Figures, figures_line, noted
 from sm_tools.ci.shell.trend import measured
-from sm_tools.repository.notes import NOTES, NOTES_TRIES
+from sm_tools.repository.core.notes import NOTES, NOTES_TRIES
 from sm_tools.shell.notes import merged_from_origin, rejection
 from sm_tools.shell.repository_data import RepositoryDataError
 

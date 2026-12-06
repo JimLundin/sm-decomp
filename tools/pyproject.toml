@@ -56,9 +56,15 @@ root_package = "sm_tools"
 [[tool.importlinter.contracts]]
 name = "core is the bottom layer"
 type = "layers"
-containers = ["sm_tools.ci", "sm_tools.cleanroom", "sm_tools.faults", "sm_tools.lane", "sm_tools.oracle"]
+containers = ["sm_tools.ci", "sm_tools.cleanroom", "sm_tools.faults", "sm_tools.lane", "sm_tools.oracle", "sm_tools.repository"]
 layers = ["(__main__)", "shell", "core"]
 exhaustive = true
+
+[[tool.importlinter.contracts]]
+name = "the shared core is below the shared shell"
+type = "layers"
+containers = ["sm_tools"]
+layers = ["shell", "core"]
 
 [tool.basedpyright]
 typeCheckingMode = "all"

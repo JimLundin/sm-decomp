@@ -40,7 +40,7 @@ from sm_tools.lane.core.worktree import GH_SECONDS
 from sm_tools.lane.shell.github import ci_run, job_timings
 from sm_tools.lane.shell.scratch import scratch
 from sm_tools.lane.shell.worktree import add, identity, seed_dir, standards
-from sm_tools.repository.notes import NOTES, NOTES_TRIES
+from sm_tools.repository.core.notes import NOTES, NOTES_TRIES
 from sm_tools.shell.notes import rejection
 
 

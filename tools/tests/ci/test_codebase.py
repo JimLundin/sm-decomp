@@ -4,10 +4,10 @@ import msgspec
 from ordered.types import FrozenList
 
 from sm_tools.ci.core.codebase import admitted_markdown, embedded_tree
-from sm_tools.repository.data import Admitted
-from sm_tools.repository.files import tagged
-from sm_tools.repository.progress import by_tag, owned
-lazy from sm_tools.repository.files import Counts
+from sm_tools.repository.core.data import Admitted
+from sm_tools.repository.core.files import tagged
+from sm_tools.repository.core.progress import by_tag, owned
+lazy from sm_tools.repository.core.files import Counts
 
 type File = tuple[str, int, int, int, int]
 type Directory = Mapping[str, Mapping[str, File] | File]
