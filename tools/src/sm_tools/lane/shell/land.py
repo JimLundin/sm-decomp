@@ -11,7 +11,9 @@ lazy from collections.abc import Callable, Sequence
 from checks import process
 from ordered import FrozenList
 
+from sm_tools.ci.core.trend import Figures, figures_line
 from sm_tools.ci.core.volume import change
+from sm_tools.ci.shell.trend import measured
 from sm_tools.lane.core.land import (
     NOTES,
     NOTES_BACKOFF_SECONDS,
@@ -44,6 +46,7 @@ from sm_tools.lane.core.worktree import GH_SECONDS
 from sm_tools.lane.shell.github import ci_run, job_timings
 from sm_tools.lane.shell.scratch import scratch
 from sm_tools.lane.shell.worktree import add, identity, seed_dir, standards
+from sm_tools.shell.repository_data import RepositoryDataError
 
 
 @dataclass(frozen=True, slots=True)
@@ -513,12 +516,32 @@ def merge(
         print(f"could not comment on #{pr}: {error}", flush=True)
 
 
+def landed_figures(worktree: Path) -> Figures:
+    try:
+        return measured(worktree)
+    except (OSError, RepositoryDataError) as error:
+        message = f"could not measure the landing's figures: {error}"
+        raise LandingError(message) from error
+
+
+def record_figures(worktree: Path, head: str, figures: Figures) -> None:
+    line = figures_line(figures)
+    _ = git(worktree, "notes", f"--ref={NOTES}", "append", "-m", line, head)
+    print(f"recorded {line} for {head[:9]}", flush=True)
+
+
+@dataclass(frozen=True, slots=True)
+class Measures:
+    volume: Callable[[Path, str], str]
+    figures: Callable[[Path], Figures]
+
+
 def land(
     landing: Landing,
     github: GitHub,
     checks: Callable[[Path, str], Sequence[Sequence[str]]],
     wait: Callable[[], None],
-    volume: Callable[[Path, str], str],
+    measures: Measures,
 ) -> None:
     _ = git(landing.repo, "fetch", "-q", "origin")
     pushed = tip(landing.repo, f"refs/remotes/origin/{landing.branch}")
@@ -529,7 +552,7 @@ def land(
         clean(landing, "origin/main", dry_run=landing.title is None)
         return
     pick(landing)
-    measure(landing, volume)
+    measure(landing, measures.volume)
     head = prove(landing, checks(landing.worktree, base(landing)))
     print(f"CHECKED {head[:9]} {landing.branch}", flush=True)
     match landing.body:
@@ -540,6 +563,9 @@ def land(
             )
             clean(landing, head, dry_run=True)
         case body_file:
+            record_figures(
+                landing.worktree, head, measures.figures(landing.worktree)
+            )
             merge(landing, github, head, body_file, wait)
             clean(landing, head, dry_run=False)
 
@@ -617,7 +643,13 @@ def run(arguments: Sequence[str]) -> int:
         Gh.open_pr, Gh.create_pr, Gh.pr_head, Gh.ci, Gh.comment, Gh.jobs
     )
     try:
-        land(landing, github, checks_in, wait_a_poll, engine_volume)
+        land(
+            landing,
+            github,
+            checks_in,
+            wait_a_poll,
+            Measures(engine_volume, landed_figures),
+        )
     except LandingError as error:
         print(error, file=sys.stderr)
         return error.code

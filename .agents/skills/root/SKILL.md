@@ -193,7 +193,10 @@ recorded passes CI confirmed: CI runs only the units without a pass (MODEL §1 d
    prereview against the landing's base, then both runners with `--verify`. A unit already
    passed on the same inputs prints `passed (recorded)`. It stops before any push when a command
    fails, so a batch whose checks fail is found from the runners' lines, before CI.
-3. It pushes `refs/notes/checks` and `land/NAME`, then opens its PR, retrying `gh pr create`, and
+3. It appends the head's figures to the head's note on `refs/notes/checks`: the cuts held from
+   power-on, those held with nothing borrowed and the decisions game holds
+   (`figures held=H alone=A decisions=D`), which the dashboard's trend reads.
+   It pushes `refs/notes/checks` and `land/NAME`, then opens its PR, retrying `gh pr create`, and
    stops when no PR opens. When another runner's notes push wins the race, it fetches origin's
    notes, merges them into its own and pushes again, up to 5 times. CI verifies the head against
    the notes and runs only the units without a pass. The tool waits for that run, polling through

@@ -289,6 +289,10 @@ The report builds without compiling: the replay progress section comes from the 
 the room seeds, which verify's lock test checks against the lock.
 The runner receipts section reads the receipts in the folder `--receipts` names. CI passes the
 folder from main's latest `runner-receipts` artifact; without one the section says there are none.
+The trend beneath the frontier walks the first-parent history of HEAD and reads the
+`figures held=H alone=A decisions=D` line that `land` appends to each landed commit's note on
+`refs/notes/checks`. It starts at the first commit with figures and shows a commit without them
+as a gap; fetch the notes first to see it locally.
 
 The report counts tracked text at HEAD. The pinned `scc` classifies lines, including prose and
 configuration. Other UTF-8 text appears under `Other text` with each nonblank line counted as
