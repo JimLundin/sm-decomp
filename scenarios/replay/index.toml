@@ -2312,7 +2312,7 @@ kind = "scoped"
 row = "chain-any-0011-DF45"
 start = { source = "cache-cut", frame = 2123 }
 end = { cut_inclusive = 2125 }
-rules = ["samus-health/EnergyRefilled", "game-random/AdvanceRandom", "world-landing-load/LoadSelectsCrateria", "world-landing-load/LoadingStaysBlank", "world-landing-load/LandedViewPrepared", "world-landing-load/LoadProgresses"]
+rules = ["samus-health/EnergyRefilled", "shared-random/AdvanceRandom", "world-landing-load/LoadSelectsCrateria", "world-landing-load/LoadingStaysBlank", "world-landing-load/LandedViewPrepared", "world-landing-load/LoadProgresses"]
 profile = "reference"
 responsibilities = ["landing-site"]
 content = "player-rom-import"

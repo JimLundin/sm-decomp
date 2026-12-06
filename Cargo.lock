@@ -142,7 +142,6 @@ dependencies = [
  "enemy_interactions",
  "enum-map",
  "game_mode",
- "game_random",
  "game_sprite_budget",
  "game_time",
  "interface_hud",
@@ -169,6 +168,7 @@ dependencies = [
  "screens_zebes",
  "serde",
  "serde-big-array",
+ "shared_random",
  "types",
  "weapons_projectiles",
  "world_blocks",
@@ -186,16 +186,6 @@ name = "game_mode"
 version = "0.1.0"
 dependencies = [
  "enum-map",
- "serde",
- "toml",
- "types",
- "vector_file",
-]
-
-[[package]]
-name = "game_random"
-version = "0.1.0"
-dependencies = [
  "serde",
  "toml",
  "types",
@@ -629,6 +619,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "shared_random"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "toml",
+ "types",
+ "vector_file",
+]
+
+[[package]]
 name = "syn"
 version = "3.0.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -728,7 +728,6 @@ dependencies = [
  "enemy_interactions",
  "enum-map",
  "game",
- "game_random",
  "game_time",
  "import",
  "interface_hud",
@@ -754,6 +753,7 @@ dependencies = [
  "screens_title",
  "screens_zebes",
  "serde",
+ "shared_random",
  "toml",
  "types",
  "weapons_projectiles",

@@ -201,7 +201,7 @@ impl State {
             return Err(Fault::Carried);
         }
 
-        game_random::advance_random(random);
+        shared_random::advance_random(random);
         video.committed = live;
         video.batch.registers = next;
         video.batch.restart_sprites();

@@ -36,7 +36,7 @@ seed record.
 ### G5. The preparation's random draw
 
 The preparation's frame of work draws the random number once as it begins. Game draws it
-(`prepare_frame`) until game-random states it (#1025).
+(`prepare_frame`) until shared-random states it (#1025).
 
 ### G6. When the loader begins the music pause and when the start is ready
 

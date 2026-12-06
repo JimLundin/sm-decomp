@@ -469,7 +469,7 @@ fn two_finished_room_frames_draw_twice_and_wrap_their_own_counters() {
     let content = content();
     let input = inputs(types::Buttons::default());
     for (hud_count, finished) in [(255, 0), (0, 1)] {
-        game_random::advance_random(&mut sequence);
+        shared_random::advance_random(&mut sequence);
         state
             .step(&input, &passing(), &hud_frame(), &content, &rules())
             .unwrap();

@@ -363,7 +363,7 @@ fn check_placement(
         })
     );
     for (slot, vent) in (2..).zip(vents) {
-        game_random::advance_random(&mut random);
+        shared_random::advance_random(&mut random);
         let boss_ceres_ridley::VentPhase::Placed(wait) = vent.phase else {
             panic!("shaft vent slot {slot} has already run");
         };

@@ -207,7 +207,7 @@ fn actors_of(
             }
             mounted_vents.push(vent.slot);
         }
-        game_random::advance_random(&mut drawn);
+        shared_random::advance_random(&mut drawn);
         vents.push(Vent::place(facing, vent.position, drawn.number.0));
     }
     *random = drawn;

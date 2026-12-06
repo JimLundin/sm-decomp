@@ -88,7 +88,7 @@ left at 899.
 ### The frame owner's count and draw (not this spec's)
 
 Source: Bank 80 `$80:9583` (the NMI counts requested frames at `$05B6`); `$80:8111` (the
-random number, game-random's `AdvanceRandom`), called once per main loop pass at `$82:894F`,
+random number, shared-random's `AdvanceRandom`), called once per main loop pass at `$82:894F`,
 in every game state. The settle seeds `$05E5` with 61h (Bank 80 `$80:8482..856E`). No title rule
 reads the count or the number, so both belong to the shared frame owner (production's
 `played/frame.rs`, which already counts and draws once per begun frame for the played loop), and
@@ -164,7 +164,7 @@ Not compared, and why (the root's ruling: the picture is not compared, as for th
 Borrowed (named in the runner's `BORROWED`), under MODEL decision 35 (the root's rulings):
 - how many frames of work finished in each interval: the existing lag input, read from the cut
   kind, and from the game's finished count where the record shows two finished by one cut (308);
-- the random number as the game settles (61h), until game-random states the power-on's seeding.
+- the random number as the game settles (61h), until shared-random states the power-on's seeding.
 
 ## Reference
 

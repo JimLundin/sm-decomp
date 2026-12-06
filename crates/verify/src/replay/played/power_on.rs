@@ -36,7 +36,7 @@ pub(super) const BORROWED: &[&str] = &[
     "lag: whether each cut's frame of work finished, a vblank without NMI as not finished",
     "the boot's driver upload ended in the frame (CPU and audio timing until T1), from the interval's APU port writes: looked for at every cut, and an end outside the sound's load is bad data",
     "lag from the title on: how many frames of work finished in the interval, from the cut kind and the indexed extra requested NMI inside an interval; the total interrupt count must cover the work",
-    "the random number as the game settles (game-random's seeding of the boot), read from the record as the title begins",
+    "the random number as the game settles (shared-random's seeding of the boot), read from the record as the title begins",
     "audio from the intro on: whether a track waits and the sound count read by Samus at the start of her playable turn",
     "T1 timing of an interrupted fight frame, from its CPU program counter and calling stack",
     "the initial platform battery; its startup scan finishes when the boot hands over to the title",
