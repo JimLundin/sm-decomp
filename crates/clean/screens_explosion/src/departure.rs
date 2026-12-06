@@ -1,5 +1,5 @@
+use crate::explosion::{ExplosionStage, ExplosionState, FadeWait, HoldFrames, Light};
 use types::Fixed;
-use types::explosion::{ExplosionStage, ExplosionState, FadeWait, HoldFrames, Light};
 use types::plane::fixed_at;
 
 use crate::events::SceneEvent;

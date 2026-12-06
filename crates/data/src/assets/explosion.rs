@@ -1,5 +1,6 @@
+pub use screens_explosion::explosion::*;
 use types::colour_effects::EffectContent;
-pub use types::{Colour, Pair, Palette, explosion::*};
+pub use types::{Colour, Pair, Palette};
 
 use crate::spritemap::Spritemap;
 

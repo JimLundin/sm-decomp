@@ -12,6 +12,7 @@ samus_appearance = { path = "../clean/samus_appearance" }
 types = { path = "../clean/types" }
 world_intro_rooms = { path = "../clean/world_intro_rooms" }
 screens_flight = { path = "../clean/screens_flight" }
+screens_explosion = { path = "../clean/screens_explosion" }
 serde = { workspace = true, features = ["derive"] }
 
 [lints]

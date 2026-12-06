@@ -3,10 +3,10 @@ use core::num;
 use enum_map::{Enum, EnumMap};
 use serde::{Deserialize, Serialize};
 
-use crate::colour_effects::ColourEffectRef;
-use crate::plane::PlanePose;
-use crate::program;
-use crate::{Fixed, Pair, ZERO};
+use types::colour_effects::ColourEffectRef;
+use types::plane::PlanePose;
+use types::program;
+use types::{Fixed, Pair, ZERO};
 
 const BRIGHTEST: u8 = 15;
 const OPENING_DARK_FRAMES: u8 = 9;

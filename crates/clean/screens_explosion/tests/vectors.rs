@@ -5,19 +5,19 @@ use core::num;
 use std::collections::BTreeMap;
 
 use enum_map::enum_map;
-use screens_explosion::{
-    DrawSubject, FrameCompletion, MapRegion, MusicBusy, MusicDelay, MusicRequest, PiecePlace,
-    PublishedPicture, Rules, SceneDraw, SceneEvent, backdrop_frame, draws, step,
-};
-use serde::Deserialize;
-use types::colour_effects::ColourEffectRef;
-use types::explosion::{
+use screens_explosion::explosion::{
     ArtSet, AsteroidContent, AsteroidField, BackdropContent, BackdropFrame, Burst, BurstFamily,
     BurstGroup, BurstId, BurstShow, BurstTrack, ColumnOffset, DarkFrames, DrawingReference,
     ExplosionScene, ExplosionStage, ExplosionState, FadeWait, HoldFrames, Light, LightLevel,
     MapDrawing, PictureAge, PictureColours, PieceOffset, PlaneView, SkyContent, SpacePalette,
     SpriteDrawing, StationFlashStyle,
 };
+use screens_explosion::{
+    DrawSubject, FrameCompletion, MapRegion, MusicBusy, MusicDelay, MusicRequest, PiecePlace,
+    PublishedPicture, Rules, SceneDraw, SceneEvent, backdrop_frame, draws, step,
+};
+use serde::Deserialize;
+use types::colour_effects::ColourEffectRef;
 use types::plane::{PlaneAngle, PlanePose, PlaneZoom, transform};
 use types::sprite_budget::{Draw, Pieces};
 use types::{Fixed, Pair, program};

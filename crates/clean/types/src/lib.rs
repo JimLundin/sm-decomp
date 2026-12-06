@@ -14,7 +14,6 @@ pub mod ceres_blackout;
 pub mod ceres_shaft;
 pub mod colour_effects;
 pub mod discovery;
-pub mod explosion;
 pub mod file_select;
 pub mod intro;
 pub mod item_controls;

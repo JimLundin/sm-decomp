@@ -1,11 +1,11 @@
 use data::assets::explosion::Station;
+use screens_explosion::explosion::{ExplosionStage, ExplosionState};
 use screens_explosion::{
     FrameCompletion, MapRegion, MusicBusy, OriginOutsideRows, PiecePlace, PublishedPicture,
     SceneDraw, SceneEvent,
 };
 use serde::{Deserialize, Serialize};
 use types::Pair;
-use types::explosion::{ExplosionStage, ExplosionState};
 use types::plane::PlaneTransform;
 use types::sprite_budget::{Draw, Placing};
 use world_palette_effects::Request;

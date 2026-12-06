@@ -10,9 +10,9 @@ use screens_departure::{
     FlightDestination, FlightStart, InheritedRun, LoaderWork, RandomDraw, SceneReport,
     StationHandsOn, StationStage, take_cut,
 };
+use screens_explosion::explosion::ExplosionStage;
 use types::Parts;
 use types::ceres_blackout::FinishedPasses;
-use types::explosion::ExplosionStage;
 use types::save_files::RunSnapshot;
 use types::zebes::SubtitleChoice;
 

@@ -1,10 +1,10 @@
 use core::num;
 
-use enum_map::EnumMap;
-use types::explosion::{
+use crate::explosion::{
     Burst, BurstFamily, BurstGroup, BurstId, BurstShow, BurstTrack, ExplosionState, PictureAge,
     SpriteDrawing,
 };
+use enum_map::EnumMap;
 use types::plane::fixed_at;
 use types::{Fixed, Pair, program};
 

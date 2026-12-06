@@ -77,7 +77,7 @@ fn completed_station_and_restored_flight_refill_from_carried_progress() {
         explosion, flight, landing_site, scene_mode, station_stage, take_cut, zebes,
     };
     use crate::state::video::{Oam, Registers, Video};
-    use types::explosion::ExplosionStage;
+    use screens_explosion::explosion::ExplosionStage;
 
     let mut room = super::super::tests::state(Vec::new());
     let capacity = WholeEnergy::new(299).unwrap();
