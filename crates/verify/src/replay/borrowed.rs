@@ -2,7 +2,6 @@ pub(super) mod escape;
 
 use super::index::{Borrowed, Case, InputProvider, Responsibility, Start};
 use super::intro_sources::{Join, Room};
-use super::save_files::SaveSource;
 use game::production::played::intro_rooms::Start as Scene;
 use serde::Deserialize;
 use std::{collections::BTreeMap, fmt, sync::Arc};
@@ -45,7 +44,6 @@ enum Selection {
     NativeOffer,
     ConstructedOffer,
     IntroRoom(#[serde(with = "Room")] Scene),
-    Save(SaveSource),
 }
 
 impl Selection {
@@ -59,10 +57,6 @@ impl Selection {
             Self::IntroRoom(scene) => matches!(
                 &case.intro_join, Some(Join::Room { scene: selected, .. }) if selected == scene
             ),
-            Self::Save(source) => case
-                .save_steps
-                .as_ref()
-                .is_some_and(|steps| steps.uses(*source)),
         }
     }
 }

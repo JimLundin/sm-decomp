@@ -1062,17 +1062,17 @@ case = "screens-playback/intro-demos"
 [[fault]]
 name = "save-files-wrong-slot"
 rule = "save-files/WriteFile"
-responsibility = "save-files"
+responsibility = "played"
 file = "crates/game/src/production/save_files.rs"
 before = '''owner.write_file(cut, run, live_map, stage)?;'''
 after = '''owner.state.active = Some(Slot::Second);
             owner.write_file(cut, run, live_map, stage)?;'''
-case = "save-files/power-on-through-ceres"
+case = "played any-power-on 0 15196"
 
 [[fault]]
 name = "save-files-missing-mirror"
 rule = "save-files/WriteFile"
-responsibility = "save-files"
+responsibility = "played"
 file = "crates/game/src/production/save_files.rs"
 before = '''owner.continue_write()?;'''
 after = '''let pending = owner.state.pending;
@@ -1080,12 +1080,12 @@ after = '''let pending = owner.state.pending;
             if let types::save_files::PendingAction::Write { slot, .. } = pending {
                 owner.state.cartridge.slots[slot].mirror = state.cartridge.slots[slot].mirror;
             }'''
-case = "save-files/power-on-through-ceres"
+case = "played any-power-on 0 15196"
 
 [[fault]]
 name = "save-files-omitted-route"
 rule = "save-files/WriteFile"
-responsibility = "save-files"
+responsibility = "played"
 file = "crates/game/src/production/save_files.rs"
 before = '''owner.write_file(cut, run, live_map, stage)?;'''
 after = '''owner.write_file(cut, run, live_map, stage)?;
@@ -1093,7 +1093,7 @@ after = '''owner.write_file(cut, run, live_map, stage)?;
                 && let Some(route) = owner.state.cartridge.slots[slot].payload.as_mut_slice().get_mut(170) {
                 *route = 0;
             }'''
-case = "save-files/power-on-through-ceres"
+case = "played any-power-on 0 15196"
 
 [[fault]]
 name = "played-steam-contact-disabled"

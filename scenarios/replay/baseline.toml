@@ -1,5 +1,5 @@
 format = 1
-index_sha256 = "bfce0f2aed1c0ad28cef5cb22e73f3aa7b90fca3178067033c7607ef329be9e5"
+index_sha256 = "572cad49f771270e2aed8b8e8584079a45b3ce954506ee6eaa4e266d42a27504"
 
 [[case]]
 id = "movement/D-inherited-cut"
@@ -968,24 +968,6 @@ null_fields = 7700
 restorations = 2234
 pending_boundaries = 0
 pending_restorations = 0
-
-[[case]]
-id = "save-files/power-on-through-ceres"
-claim = "behaviour"
-expected = { status = "pass" }
-observation_sha256 = "d9528ea5730e014d49fd79e96091954ae9a39a070d389f5a7324515eedb3306e"
-
-[case.counts]
-cuts = 27
-fields = 27
-outputs = 0
-publications = 0
-replies = 0
-null_cuts = 13
-null_fields = 13
-restorations = 27
-pending_boundaries = 2
-pending_restorations = 2
 
 [[case]]
 id = "weapons/intro-ordinary-missiles"
