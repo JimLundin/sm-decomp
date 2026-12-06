@@ -1,14 +1,14 @@
-use crate::state::video::{Mode7, Mode7Select, Scroll};
 use data::assets::ridley_flyby::Tiles;
+use game::state::video::{Mode7, Mode7Select, Scroll};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Plane {
-    pub transform: Mode7,
-    pub scroll: Scroll,
+pub(in crate::replay::played) struct Plane {
+    pub(in crate::replay::played) transform: Mode7,
+    pub(in crate::replay::played) scroll: Scroll,
 }
 
 impl Plane {
-    pub fn publish(&mut self, picture: Option<([i16; 4], [i16; 2], [i16; 2])>) {
+    pub(super) fn publish(&mut self, picture: Option<([i16; 4], [i16; 2], [i16; 2])>) {
         if let Some((matrix, centre, [x, y])) = picture {
             self.transform = Mode7 {
                 matrix,
@@ -26,7 +26,7 @@ impl Plane {
     }
 }
 
-pub fn publish_tiles(vram: &mut [u16], uploads: &[Tiles]) -> Option<()> {
+pub(super) fn publish_tiles(vram: &mut [u16], uploads: &[Tiles]) -> Option<()> {
     let span = |upload: &Tiles| {
         let start = usize::from(upload.start);
         start..start.saturating_add(upload.low.len())

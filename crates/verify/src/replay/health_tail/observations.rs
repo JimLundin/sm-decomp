@@ -1,9 +1,11 @@
-use game::production::{Production, health_tail::Output, hud::tilemap};
+use game::production::{Production, health_tail::Output};
 use samus_health::{State, Warning, WarningSound};
 use serde::Deserialize;
 
 use super::owner;
-use crate::replay::{compare::Observation, data_failure, readers::ExpectedCut, result::Outcome};
+use crate::replay::{
+    compare::Observation, data_failure, hud::tilemap, readers::ExpectedCut, result::Outcome,
+};
 
 const GAUGE_WORDS: usize = 16;
 #[derive(Deserialize)]

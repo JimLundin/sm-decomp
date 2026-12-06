@@ -1,9 +1,10 @@
 mod native;
+mod plane;
+use self::plane::{Plane, publish_tiles};
 use super::super::played;
 use crate::replay::{compare::Observation, data_failure, result::Outcome};
 use boss_ceres_ridley::{GetawayEffects, GetawayView, RidleyPhase};
 use data::assets::ridley_flyby::Flyby;
-use game::exact::ridley_flyby::{Plane, publish_tiles};
 use oracle_record::FrameRecord;
 use types::ceres_getaway::{FlybyBabyBeat, FlybyWingBeat, GetawayState};
 

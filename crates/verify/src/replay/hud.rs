@@ -1,5 +1,6 @@
 use super::{compare::Observation, data_failure, result::Outcome};
 use enum_map::enum_map;
+use game::production::hud::TilemapFault;
 use interface_hud::{
     Ammo, Ammunition, BegunCountdown, CancelButton, ColourSet, Countdown, CountdownAge,
     CountdownInputs, CountdownPlace, CountdownRuns, Energy, Equipped, Facing, Flip, FrameCount,
@@ -508,9 +509,15 @@ pub fn initial(state: &HudState, _content: &Content) -> Result<Vec<Observation>,
     state_fields(state)
 }
 
+pub(super) fn tilemap(state: &HudState) -> Result<Vec<u8>, TilemapFault> {
+    Ok(game::production::hud::entries(state)?
+        .into_iter()
+        .flat_map(|entry| game::exact::art::cell_word(entry).to_le_bytes())
+        .collect())
+}
+
 pub(super) fn state_fields(state: &HudState) -> Result<Vec<Observation>, Outcome> {
-    let tiles = game::production::hud::tilemap(state)
-        .map_err(|_| data_failure(None, "HUD complete tilemap"))?;
+    let tiles = tilemap(state).map_err(|_| data_failure(None, "HUD complete tilemap"))?;
     let mut fields = vec![
         Observation {
             field: "hud.grid".to_owned(),

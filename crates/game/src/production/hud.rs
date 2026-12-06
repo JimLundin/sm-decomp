@@ -25,13 +25,6 @@ pub fn entries(state: &HudState) -> Result<Vec<Cell>, TilemapFault> {
     Ok(entries)
 }
 
-pub fn tilemap(state: &HudState) -> Result<Vec<u8>, TilemapFault> {
-    Ok(entries(state)?
-        .into_iter()
-        .flat_map(|entry| crate::exact::art::cell_word(entry).to_le_bytes())
-        .collect())
-}
-
 #[must_use]
 pub const fn entry(tile: interface_hud::Tile) -> Cell {
     let flip = tile.look.flip;
