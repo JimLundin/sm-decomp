@@ -289,6 +289,8 @@ Jim's decisions, 2026-11-12, on the review of the project's direction:
     - **A repair changes no behaviour.** Every clean crate's tests and vectors pass unchanged,
       and every indexed replay case holds its reviewed outcome, observation digest and counts.
       A vector or a baseline entry changes only for a rename, never for a value.
+      Where one type replaces several, a State's saved encoding may change: the repair
+      regenerates the checkpoints it touches, and outcomes and observation digests still hold.
     - **The original stays out.** A repair lane doesn't read the bank logs, the decode notes or
       verify's addresses, and the clean crates still hold no address or original name. Decisions
       10 and 23 and §5's leak rule stand, and the commit-tier checks on the clean crates still
