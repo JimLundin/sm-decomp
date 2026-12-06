@@ -175,9 +175,13 @@ jobs:
       # Reads main's runner receipts artifact.
       actions: read
     steps:
+      # The trend walks main's first-parent history and reads each commit's figures (#1259).
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - name: Fetch the checks notes that hold each commit's figures
+        run: git fetch -q --no-tags origin '+refs/notes/checks:refs/notes/checks'
       - uses: ./.github/actions/tools
       - name: Install the pinned line counter
         working-directory: ${{ runner.temp }}

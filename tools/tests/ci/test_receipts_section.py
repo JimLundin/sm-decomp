@@ -92,7 +92,7 @@ def test_the_document_and_the_page_hold_the_same_sections(
     tmp_path: Path,
 ) -> None:
     root = Path(__file__).resolve().parent.parent.parent.parent
-    markdown = sections(root, None)
+    markdown = sections(root, None, ())
 
     written(tmp_path, markdown, '{"tree":{}}')
 
@@ -100,6 +100,7 @@ def test_the_document_and_the_page_hold_the_same_sections(
     page = (tmp_path / "index.html").read_text(encoding="utf-8")
     assert document == DOCUMENT_HEADING + markdown
     for heading in (
+        "Trend over main",
         "Movie timeline",
         "By stretch",
         "What the played runs take from the records",
