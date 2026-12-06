@@ -1,4 +1,4 @@
-use data::assets::art::{BlockLook, Cell, PaletteSet, TILE_SIDE, Tile, TileSheet};
+use data::assets::art::{Cell, TILE_SIDE, Tile, TileSheet};
 
 #[cfg(test)]
 use data::assets::art::{PaletteRow, TileRef};
@@ -41,15 +41,6 @@ const TILE_BYTES: usize = 32;
 const HIGH_PLANES: usize = 16;
 
 #[must_use]
-pub fn tile_table(looks: &[BlockLook]) -> Vec<u8> {
-    looks
-        .iter()
-        .flat_map(|look| look.cells())
-        .flat_map(|cell| cell_word(cell).to_le_bytes())
-        .collect()
-}
-
-#[must_use]
 pub fn planar_4bpp(sheet: &TileSheet) -> Vec<u8> {
     sheet.0.iter().flat_map(planar_tile).collect()
 }
@@ -75,13 +66,4 @@ fn planar_tile(tile: &Tile) -> [u8; TILE_BYTES] {
         *high = [two, three];
     }
     bytes
-}
-
-#[must_use]
-pub fn colour_words(palettes: &PaletteSet) -> Vec<u8> {
-    palettes
-        .words()
-        .flatten()
-        .flat_map(u16::to_le_bytes)
-        .collect()
 }

@@ -9,7 +9,7 @@ fn complete_origin_restore_and_actual_tilemap_preserve_observations() {
     let restored: interface_hud::HudState =
         canonical::from_bytes(&canonical::to_bytes(&state)).unwrap();
     assert_eq!(restored, state);
-    let actual = game::production::hud::tilemap(&restored).unwrap();
+    let actual = super::tilemap(&restored).unwrap();
     assert_eq!(actual.len(), 192);
     assert!(
         actual
