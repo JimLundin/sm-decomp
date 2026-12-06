@@ -1,5 +1,5 @@
-use types::file_select::{FadeWait, MenuPhase, MenuState};
-use types::light::{FadeCount, FadeRow, Progress, ScreenLight, fade};
+use types::file_select::{MenuPhase, MenuState};
+use types::light::{FadeRow, Progress, ScreenLight, fade};
 
 use crate::report::FrameReport;
 
@@ -9,13 +9,9 @@ pub fn frame(
     row: FadeRow,
     then: MenuPhase,
 ) -> FrameReport {
-    let Some(count) = FadeCount::new(menu.fade_wait.0) else {
-        menu.fade_wait = FadeWait(menu.fade_wait.0.saturating_sub(1));
-        return FrameReport::NOTHING;
-    };
-    let fading = fade(*screen, count, row);
+    let fading = fade(*screen, menu.fade_wait, row);
     *screen = fading.light;
-    menu.fade_wait = FadeWait(fading.count.get());
+    menu.fade_wait = fading.count;
     if fading.progress == Progress::Done {
         menu.phase = then;
     }

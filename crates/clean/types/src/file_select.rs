@@ -47,9 +47,6 @@ pub enum CopyAndClear {
     NotOffered,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct FadeWait(pub u16);
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MenuPace(FadeCount);
 
@@ -74,11 +71,6 @@ impl MenuPace {
     #[must_use]
     pub const fn restart(self) -> FadeCount {
         self.0
-    }
-
-    #[must_use]
-    pub const fn wait(self) -> FadeWait {
-        FadeWait(self.0.get())
     }
 }
 
@@ -171,7 +163,7 @@ pub struct MenuState {
     pub phase: MenuPhase,
     pub cursor: MenuItem,
     pub copy_and_clear: CopyAndClear,
-    pub fade_wait: FadeWait,
+    pub fade_wait: FadeCount,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

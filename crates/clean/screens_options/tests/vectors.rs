@@ -3,9 +3,9 @@
 use screens_options::{FileStart, MenuBegins, MenuSound, begin, step};
 use serde::Deserialize;
 use types::file_select::{
-    self, CopyAndClear, FadeWait, FileSelectStage, MenuItem, MenuPhase, MenuState, Slot,
+    self, CopyAndClear, FileSelectStage, MenuItem, MenuPhase, MenuState, Slot,
 };
-use types::light::{Level, ScreenLight};
+use types::light::{FadeCount, Level, ScreenLight};
 use types::options::{
     BlockSize, DissolveCursor, Dissolving, FileBegins, Language, LoadStep, OptionsItem,
     OptionsStage, OptionsState, Settings, SpecialItem, WayOut,
@@ -232,7 +232,7 @@ fn file_select_stage(name: &str) -> FileSelectStage {
         phase,
         cursor: MenuItem::File(Slot::First),
         copy_and_clear: CopyAndClear::Offered,
-        fade_wait: FadeWait(0),
+        fade_wait: FadeCount::ZERO,
     })
 }
 
