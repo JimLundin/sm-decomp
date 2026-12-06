@@ -39,7 +39,7 @@ const BOOSTING_LAP_STAGE_MANY_WAITING: BoostStage = BoostStage::Stage3;
 #[must_use]
 pub fn boosting_lap_stage(waiting: SoundsWaiting) -> BoostStage {
     BoostStage::ALL
-        .get(usize::from(waiting.count()))
+        .get(usize::from(waiting.get()))
         .copied()
         .unwrap_or(BOOSTING_LAP_STAGE_MANY_WAITING)
 }

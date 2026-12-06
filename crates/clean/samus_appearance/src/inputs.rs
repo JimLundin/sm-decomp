@@ -1,6 +1,6 @@
 use enum_map::{Enum, EnumMap};
 use serde::{Deserialize, Serialize};
-use types::{Fixed, Item, Pose, RowColours, Set, Sprite, WholeEnergy};
+use types::{Fixed, Item, Pose, RowColours, Set, Sprite, WholeEnergy, bounded_quantity};
 
 use crate::clip::{Clip, Paces, Slowdown};
 
@@ -131,33 +131,20 @@ pub enum Activity {
     SpecialColourTime,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "u16")]
-pub struct Charge(u16);
+const MOST_CHARGE: u16 = 32767;
+const MOST_SOUNDS_WAITING: u16 = 15;
 
-impl TryFrom<u16> for Charge {
-    type Error = &'static str;
-    fn try_from(value: u16) -> Result<Self, Self::Error> {
-        Self::new(value).ok_or("charge must be from 0 to 32767 frames")
-    }
+bounded_quantity! {
+    pub struct Charge(Bounded<u16, 0, MOST_CHARGE>) as u16;
 }
 
 impl Charge {
-    pub const MOST: u16 = 32767;
+    pub const MOST: u16 = MOST_CHARGE;
     pub const QUIET_BELOW: u16 = 16;
 
     #[must_use]
-    pub const fn new(frames: u16) -> Option<Self> {
-        if frames <= Self::MOST {
-            Some(Self(frames))
-        } else {
-            None
-        }
-    }
-
-    #[must_use]
     pub const fn frames(self) -> u16 {
-        self.0
+        self.get()
     }
 }
 
@@ -179,31 +166,6 @@ pub struct Inputs {
     pub charge: Charge,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
-#[serde(try_from = "u8")]
-pub struct SoundsWaiting(u8);
-
-impl TryFrom<u8> for SoundsWaiting {
-    type Error = &'static str;
-    fn try_from(value: u8) -> Result<Self, Self::Error> {
-        Self::new(value).ok_or("sounds waiting must be from 0 to 15")
-    }
-}
-
-impl SoundsWaiting {
-    pub const MOST: u8 = 15;
-
-    #[must_use]
-    pub const fn new(waiting: u8) -> Option<Self> {
-        if waiting <= Self::MOST {
-            Some(Self(waiting))
-        } else {
-            None
-        }
-    }
-
-    #[must_use]
-    pub const fn count(self) -> u8 {
-        self.0
-    }
+bounded_quantity! {
+    pub struct SoundsWaiting(Bounded<u8, 0, MOST_SOUNDS_WAITING>) as u8;
 }
