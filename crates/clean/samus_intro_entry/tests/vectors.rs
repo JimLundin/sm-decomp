@@ -4,11 +4,11 @@ use std::collections::HashMap;
 use std::fmt::Debug;
 
 use enum_map::EnumMap;
-use samus_intro_entry::{IntroEntryState, IntroInput, Rules, receive};
-use serde::Deserialize;
-use types::intro_entry::{
+use samus_intro_entry::intro_entry::{
     ControlMapChoice, Creation, EquipmentChange, IntroFile, Presence, Supplies,
 };
+use samus_intro_entry::{IntroEntryState, IntroInput, Rules, receive};
+use serde::Deserialize;
 use types::options::Settings;
 use types::save_files::{Binding, Control, ControlBindings};
 use types::supplies::{Ammo, Selectable, Stock};

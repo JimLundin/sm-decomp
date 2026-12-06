@@ -27,9 +27,11 @@ fn motion(
 use crate::intent::SpriteDraw;
 use crate::production::playback::{self, Playback};
 use enum_map::EnumMap;
+use samus_intro_entry::intro_entry::{
+    ControlMapChoice, EquipmentChange, IntroFile, Presence, Supplies,
+};
 use samus_intro_entry::{IntroEntryState, IntroInput};
 use screens_intro::{ButtonSetting, Equipment, FightReply, FrameAwaitingReply};
-use types::intro_entry::{ControlMapChoice, EquipmentChange, IntroFile, Presence, Supplies};
 use types::item_controls::ItemControls;
 use types::options::Settings;
 use types::save_files::{Control, ControlBindings, Gear, PlayerProfile};

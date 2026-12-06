@@ -3,10 +3,10 @@ use core::num::Wrapping;
 use enum_map::EnumMap;
 use serde::{Deserialize, Serialize};
 
-use crate::options::Settings;
-use crate::save_files::ControlBindings;
-use crate::supplies::{Ammo, Selectable, Stock};
-use crate::{Facing, Pair, Position, Radius, ZERO};
+use types::options::Settings;
+use types::save_files::ControlBindings;
+use types::supplies::{Ammo, Selectable, Stock};
+use types::{Facing, Pair, Position, Radius, ZERO};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Supplies {
