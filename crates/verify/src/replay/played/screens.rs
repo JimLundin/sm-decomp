@@ -417,14 +417,7 @@ fn screen(screen: &Screen) -> u8 {
         Screen::Title(title) => title.screen,
         Screen::FileSelect(file_select) => file_select.menu.screen,
         Screen::Options(options) => options.menu.screen,
-        Screen::Intro(intro) => {
-            let brightness = intro.scene.intro.brightness;
-            let level = brightness.level.number();
-            return match brightness.blanking {
-                screens_intro::intro::Blanking::Blanked => BLANK | level,
-                screens_intro::intro::Blanking::Shown => level,
-            };
-        }
+        Screen::Intro(intro) => intro.scene.intro.brightness,
     };
     super::power_on::display(light)
 }

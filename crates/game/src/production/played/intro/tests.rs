@@ -1,13 +1,14 @@
 use super::{Fault, FightInput, FrameEnd, State, admit, begins, content, play_work_frame, played};
 use data::assets::intro::{Colour, DissolveSets, Palette, Scene};
 use screens_intro::intro::{
-    Blanking, Brightness, BrightnessLevel, ClickTurn, FadeFrames, FadingColours, FightVisibility,
-    Glows, IntroStage, IntroState, Shows, Signal, StageWait,
+    ClickTurn, FadingColours, FightVisibility, Glows, IntroStage, IntroState, Shows, Signal,
+    StageWait,
 };
 use screens_intro::{
     Equipment, FightReply, FlashbackRequest, IntroEvent, Language, Rules, TrackReply,
 };
 
+use types::light::{FadeCount, Level, ScreenLight};
 use types::program::{Frames, Program, Step};
 
 fn scene() -> Scene {
@@ -62,11 +63,8 @@ fn fading() -> State {
         caret: None,
         glows: Glows::none(),
         click: ClickTurn::Off,
-        brightness: Brightness {
-            level: BrightnessLevel::new(1).unwrap(),
-            blanking: Blanking::Shown,
-        },
-        fade: FadeFrames::ZERO,
+        brightness: ScreenLight::Lit(Level::new(1).unwrap()),
+        fade: FadeCount::ZERO,
     };
     admit(Language::English, intro, Palette([Colour::BLACK; 256])).unwrap()
 }
@@ -87,7 +85,7 @@ fn the_intro_begins_dark_and_lends_the_equipment_on_its_first_frame() {
         .unwrap()
         .unwrap();
     assert_eq!(state.intro.stage, IntroStage::OpeningLoads);
-    assert_eq!(state.intro.brightness, Brightness::BLANKED);
+    assert_eq!(state.intro.brightness, ScreenLight::BLACK);
     assert!(
         report
             .events

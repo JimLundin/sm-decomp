@@ -1,85 +1,37 @@
-use crate::intro::{Blanking, Brightness, BrightnessLevel, FadeFrames, IntroStage, IntroState};
+use crate::intro::{IntroStage, IntroState};
+use types::light::{AtEnd, Due, FadeCount, FadeRow, Levels, Pace, Progress, Way, fade};
 
 use crate::report::{Equipment, IntroEvent, Report};
-use crate::rules::Rules;
 use crate::scene::clear_scene;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FadeWay {
-    Brightens,
-    Darkens,
-}
+const SLOW_PACE: u16 = 2;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Fading {
-    Going,
-    Done,
-}
+pub const SLOW_BRIGHTENS: FadeRow = FadeRow {
+    way: Way::Brighten,
+    step: Levels::ONE,
+    pace: Pace {
+        restart: FadeCount::constant::<SLOW_PACE>(),
+        due: Due::AtOne,
+    },
+    at_end: AtEnd::Settles,
+};
 
-pub fn slow_fade(state: &mut IntroState, way: FadeWay) -> Fading {
-    if state.fade.frames() > 1 {
-        state.fade = state.fade.fewer().unwrap_or(FadeFrames::ZERO);
-        return Fading::Going;
-    }
-    let was = state.brightness;
-    let (now, end) = match way {
-        FadeWay::Brightens => (brightened(was), BrightnessLevel::FULL),
-        FadeWay::Darkens => (darkened(was), BrightnessLevel::BLACK),
-    };
-    state.brightness = now;
-    if now.level != end {
-        state.fade = FadeFrames::SLOW_FADE_PACE;
-        return Fading::Going;
-    }
-    state.fade = if way == FadeWay::Darkens && was.level == BrightnessLevel::BLACK {
-        count_left_at_black(state.fade)
-    } else {
-        FadeFrames::ZERO
-    };
-    Fading::Done
-}
+pub const SLOW_DARKENS: FadeRow = FadeRow {
+    way: Way::Darken,
+    at_end: AtEnd::CountLeftAtBlack,
+    ..SLOW_BRIGHTENS
+};
 
-fn count_left_at_black(count: FadeFrames) -> FadeFrames {
-    count.fewer().unwrap_or(FadeFrames::SLOW_COUNT_BELOW_ZERO)
-}
-
-const fn brightened(brightness: Brightness) -> Brightness {
-    Brightness {
-        level: brightness.level.brighter(),
-        blanking: Blanking::Shown,
-    }
-}
-
-pub fn picture_darkens(state: &mut IntroState, rules: Rules) {
-    if let Some(fewer) = state.fade.fewer() {
-        state.fade = fewer;
-    } else {
-        state.fade = rules.rhythm;
-        state.brightness = darkened(state.brightness);
-    }
-}
-
-fn darkened(brightness: Brightness) -> Brightness {
-    let darker = brightness.level.darker();
-    if brightness.level == BrightnessLevel::BLACK {
-        brightness
-    } else if darker == BrightnessLevel::BLACK {
-        Brightness::BLANKED
-    } else {
-        Brightness {
-            level: darker,
-            blanking: Blanking::Shown,
-        }
-    }
+pub const fn light_fades(state: &mut IntroState, row: FadeRow) -> Progress {
+    let faded = fade(state.brightness, state.fade, row);
+    state.brightness = faded.light;
+    state.fade = faded.count;
+    faded.progress
 }
 
 pub fn intro_ends(state: &mut IntroState, report: &mut Report) {
-    if state.brightness != Brightness::BLANKED {
-        return;
-    }
     state.stage = IntroStage::Done;
     clear_scene(state);
-    state.fade = FadeFrames::ZERO;
     report
         .events
         .push(IntroEvent::EquipmentSet(Equipment::RETURNED));

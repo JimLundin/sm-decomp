@@ -1,12 +1,24 @@
-use crate::intro::FadeFrames;
+use types::light::{AtEnd, Due, FadeCount, FadeRow, Levels, Pace, Way};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rules {
-    pub rhythm: FadeFrames,
+    pub rhythm: FadeCount,
 }
 
 impl Rules {
     pub const REFERENCE: Self = Self {
-        rhythm: FadeFrames::REFERENCE_RHYTHM,
+        rhythm: FadeCount::ONE,
     };
+
+    pub(crate) const fn picture_darkens(self) -> FadeRow {
+        FadeRow {
+            way: Way::Darken,
+            step: Levels::ONE,
+            pace: Pace {
+                restart: self.rhythm,
+                due: Due::AtZero,
+            },
+            at_end: AtEnd::AwaitsEndLight,
+        }
+    }
 }

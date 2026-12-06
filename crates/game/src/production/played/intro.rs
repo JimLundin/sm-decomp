@@ -2,8 +2,8 @@ use data::assets::intro::{self as asset, Scene};
 use enum_map::enum_map;
 use screens_intro::intro::RoomTurnCheckpoint;
 use screens_intro::intro::{
-    BabyScript, Brightness, ClickTurn, FadeFrames, FadingColours, FightVisibility, Glows,
-    IntroStage, IntroState, Pan, StageWait,
+    BabyScript, ClickTurn, FadingColours, FightVisibility, Glows, IntroStage, IntroState, Pan,
+    StageWait,
 };
 use screens_intro::{
     DiscoveryReply, DiscoveryRequest, Dissolve, DissolveSets, FightReply, FlashbackRequest,
@@ -67,8 +67,8 @@ pub fn begins(language: Language) -> Result<State, Unsupported> {
         caret: None,
         glows: Glows::none(),
         click: ClickTurn::Off,
-        brightness: Brightness::BLANKED,
-        fade: FadeFrames::ZERO,
+        brightness: types::light::ScreenLight::BLACK,
+        fade: types::light::FadeCount::ZERO,
     };
     admit(
         language,

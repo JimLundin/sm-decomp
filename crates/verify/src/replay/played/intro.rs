@@ -13,15 +13,16 @@ use import::intro::{ListPlaces, Places};
 use import::rom::Rom;
 use oracle_record::FrameRecord;
 use screens_intro::intro::{
-    Baby, BabyScript, Blanking, Brightness, BrightnessLevel, Caret, CaretScript, ClickTurn,
-    ColourSet, EyesScript, FadeFrames, FadingColour, FadingColours, FightVisibility, Glow, Glows,
-    IntroStage, IntroState, PageScript, Pan, ScriptPlace, Shows, StageWait, TextPlace,
+    Baby, BabyScript, Caret, CaretScript, ClickTurn, ColourSet, EyesScript, FadingColour,
+    FadingColours, FightVisibility, Glow, Glows, IntroStage, IntroState, PageScript, Pan,
+    ScriptPlace, Shows, StageWait, TextPlace,
 };
 use screens_intro::{
     Equipment, FightReply, FlashbackRequest, IntroContent, IntroEvent, Language, MusicRequest,
     PictureLayout, Report as Frame, Rules, TextTiles, TrackReply,
 };
 use std::path::Path;
+use types::light::{FadeCount, Level, ScreenLight};
 use types::program::{At, Cursor, Frames, Step, StepIndex, Times};
 use types::{Colour, Pair, Palette};
 
@@ -847,7 +848,7 @@ impl Reading {
                 ClickTurn::On
             },
             brightness: brightness_of(wram)?,
-            fade: FadeFrames::new(fade).ok_or_else(|| data_failure(None, "played intro fade"))?,
+            fade: FadeCount::new(fade).ok_or_else(|| data_failure(None, "played intro fade"))?,
         })
     }
 
@@ -988,18 +989,16 @@ fn glows(wram: &[u8]) -> Result<Glows, Outcome> {
     Glows::new(glows).ok_or_else(|| data_failure(None, "played intro glow"))
 }
 
-fn brightness_of(wram: &[u8]) -> Result<Brightness, Outcome> {
+fn brightness_of(wram: &[u8]) -> Result<ScreenLight, Outcome> {
     let display = source::REG_INIDISP
         .read(wram)
         .map_err(|_| data_failure(None, "played intro display"))?;
-    Ok(Brightness {
-        level: BrightnessLevel::new(display & LEVEL)
-            .ok_or_else(|| data_failure(None, "played intro display"))?,
-        blanking: if display & BLANK == 0 {
-            Blanking::Shown
-        } else {
-            Blanking::Blanked
-        },
+    let level =
+        Level::new(display & LEVEL).ok_or_else(|| data_failure(None, "played intro display"))?;
+    Ok(if display & BLANK == 0 {
+        ScreenLight::Lit(level)
+    } else {
+        ScreenLight::Blank(level)
     })
 }
 
@@ -1174,15 +1173,15 @@ const fn dissolve_compared(part: Part, stage: IntroStage) -> bool {
     }
 }
 
-fn brightness(brightness: Brightness) -> Vec<Observation> {
+fn brightness(brightness: ScreenLight) -> Vec<Observation> {
     vec![
         Observation::quantity(
             "intro.brightness.level",
-            i64::from(brightness.level.number()),
+            i64::from(brightness.level().get()),
         ),
         Observation::quantity(
             "intro.brightness.blanked",
-            i64::from(brightness.blanking == Blanking::Blanked),
+            i64::from(matches!(brightness, ScreenLight::Blank(_))),
         ),
     ]
 }
@@ -1412,7 +1411,7 @@ fn observations(view: &View<'_>) -> Vec<Observation> {
     fields.push(quantity(
         "intro.fade-count",
         if state.stage == IntroStage::FadingOut || slow_fading(state.stage) {
-            i64::from(state.fade.frames())
+            i64::from(state.fade.get())
         } else {
             -1
         },
