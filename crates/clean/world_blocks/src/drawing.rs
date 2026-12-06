@@ -1,4 +1,4 @@
-use types::block_program::Direction;
+use crate::block_program::Direction;
 use types::{Cell, Look, Pair};
 
 const CELL_PIXELS: u16 = 16;

@@ -3,12 +3,12 @@ use data::blocks::{
     Script, Tables,
 };
 use enum_map::EnumMap;
-use types::block_program::{
+use types::program::{Frames, Program, Step};
+use types::room_cell::{ReactsTo, StandInWay};
+use world_blocks::block_program::{
     Becomes, Blocks, Direction, OwnStep, PatternCell, PatternLine, Reaction as Rows, SoundRequest,
     content_frames,
 };
-use types::program::{Frames, Program, Step};
-use types::room_cell::{ReactsTo, StandInWay};
 
 use crate::reader::{Place, Reader, Refused, Why};
 use crate::rom::Lorom;

@@ -6,7 +6,6 @@ use enum_map::{Enum, EnumMap};
 
 pub use serde;
 
-pub mod block_program;
 #[macro_use]
 pub mod bounded;
 pub mod brightness;

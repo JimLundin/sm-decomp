@@ -1,4 +1,4 @@
-use types::block_program::{Blocks, Direction, OwnStep, PatternLine, Reaction};
+use crate::block_program::{Blocks, Direction, OwnStep, PatternLine, Reaction};
 use types::bounded::Bounded;
 use types::program::{self, At, Cursor, Flow, Frames, Owner, StepIndex};
 use types::room_cell::{ReactingKind, ReactionName, RoomCell};

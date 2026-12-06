@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use core::num;
 
-use types::block_program::Reaction;
+use crate::block_program::Reaction;
 use types::room_cell::{
     CellKind, DoorPlace, Mark, ReactionName, RoomCell, ShapeNumber, SlopeMark, TerrainGeometry,
 };

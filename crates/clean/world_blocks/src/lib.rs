@@ -1,5 +1,6 @@
 #![cfg(not(doctest))]
 
+pub mod block_program;
 mod cells;
 mod content;
 mod door_cells;
@@ -13,6 +14,9 @@ mod rules;
 mod screens;
 mod state;
 
+pub use crate::block_program::{
+    Becomes, Blocks, Direction, NoSpawn, OwnStep, PatternCell, PatternLine, Reaction, SoundRequest,
+};
 pub use cells::RoomCells;
 pub use content::{
     DoorExit, DoorLeads, MissingShape, RoomContent, SlopeShape, SlopeShapes, SurfaceDepth,
@@ -32,6 +36,3 @@ pub use rules::{
 };
 pub use screens::{SCREEN_COUNT, Screens, ScreensAtStart, ScreensSize};
 pub use state::State;
-pub use types::block_program::{
-    Becomes, Blocks, Direction, NoSpawn, OwnStep, PatternCell, PatternLine, Reaction, SoundRequest,
-};
