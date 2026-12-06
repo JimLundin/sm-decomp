@@ -48,7 +48,7 @@ def sections(source: Path, receipts: Path | None) -> str:
         frontier_markdown(progress, admitted),
         progress_markdown(progress),
         timeline_markdown(progress, admitted),
-        stretch_table(progress),
+        stretch_table(progress, admitted),
         admitted_markdown(read_owned(source), read_by_tag(source)),
         receipts_markdown(read_receipts(receipts)),
     ))
