@@ -66,7 +66,7 @@ from sm_tools.oracle.core.relock import (
     window_order,
     window_tables,
 )
-from sm_tools.repository.data import MovieSeeds
+from sm_tools.repository.core.data import MovieSeeds
 from sm_tools.shell import repository_data
 from sm_tools.shell.checkout import ROOT
 

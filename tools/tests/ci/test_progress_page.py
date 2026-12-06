@@ -15,16 +15,16 @@ from sm_tools.ci.core.codebase import (
     stretch_table,
     timeline_markdown,
 )
-from sm_tools.repository.data import (
+from sm_tools.repository.core.data import (
     Admitted,
     Milestone,
     PlayedRun,
     RunOutcome,
     Stretch,
 )
-from sm_tools.repository.progress import measure, stretch_gap
+from sm_tools.repository.core.progress import measure, stretch_gap
 from sm_tools.repository.shell.progress import read_admitted, read_progress
-lazy from sm_tools.repository.data import FrameSpan
+lazy from sm_tools.repository.core.data import FrameSpan
 
 ROOT = Path(__file__).resolve().parent.parent.parent.parent
 

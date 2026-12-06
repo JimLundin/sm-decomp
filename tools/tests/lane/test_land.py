@@ -17,7 +17,11 @@ from sm_tools.lane.core.land import (
 from sm_tools.lane.shell import land as lane_land
 from sm_tools.lane.shell.github import ci_run
 from sm_tools.lane.shell.land import Landing, output, pick, push_notes
-from sm_tools.repository.notes import NOTES, NOTES_BACKOFF_SECONDS, NOTES_TRIES
+from sm_tools.repository.core.notes import (
+    NOTES,
+    NOTES_BACKOFF_SECONDS,
+    NOTES_TRIES,
+)
 
 RECORDING = FrozenList((
     FrozenList(("git", "notes", "--ref=checks", "add", "-f", "-m", "a pass")),

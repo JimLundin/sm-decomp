@@ -11,9 +11,9 @@ from sm_tools.faults.core.check_mutants import (
     require_unique_anchor,
     source_path,
 )
-from sm_tools.repository.rust import RustSyntax
+from sm_tools.repository.core.rust import RustSyntax
 lazy from sm_tools.core.engine_runner import BuildError
-lazy from sm_tools.repository.rust import RustFunction, Span
+lazy from sm_tools.repository.core.rust import RustFunction, Span
 
 SELECTOR_VERSION = "0.8.0"
 SELECTOR = f"cargo-gamma-rt v{SELECTOR_VERSION} []"

@@ -4,13 +4,13 @@ lazy from pathlib import Path
 import msgspec
 from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
-from sm_tools.repository.data import (
+from sm_tools.repository.core.data import (
     Domains,
     ReplayBaseline,
     ReplayIndex,
     ReplayLock,
 )
-lazy from sm_tools.repository.data import (
+lazy from sm_tools.repository.core.data import (
     BaselineCase,
     IndexCase,
     LockRow,
