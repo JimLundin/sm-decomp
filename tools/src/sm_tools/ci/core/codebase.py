@@ -244,10 +244,17 @@ def _stop_text(stop: Stop | None, total: int, held: int) -> str:
     return f"It stops at frame {stop.frame:,} ({why}){owner}.\n\n"
 
 
+def held_alone(
+    progress: Progress, admitted: Sequence[Admitted]
+) -> tuple[int, int]:
+    borrowed = any(entry.kind == "borrowed" for entry in admitted)
+    held = progress.from_power_on
+    return held, 0 if borrowed else held
+
+
 def frontier_markdown(progress: Progress, admitted: Sequence[Admitted]) -> str:
     borrowed = [entry for entry in admitted if entry.kind == "borrowed"]
-    held = progress.from_power_on
-    alone = 0 if borrowed else held
+    held, alone = held_alone(progress, admitted)
     total = progress.total
     figures = (
         f"### {progress.name}\n\n"
