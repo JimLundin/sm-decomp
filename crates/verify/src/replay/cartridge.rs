@@ -1,7 +1,9 @@
 use std::{path::Path, sync::OnceLock};
 
 use data::assets::Content;
-use import::{Places, reader::Refused, rom::Rom};
+use import::Places;
+use import::reader::Refused;
+use import::rom::Rom;
 
 use super::{data_failure, result::Outcome};
 

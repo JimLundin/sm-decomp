@@ -370,7 +370,6 @@ pub(super) fn live_content(
 ) -> Result<game::production::escape_departure::Content, Outcome> {
     use data::assets::countdown::shaft_opening;
     use game::production::{blackout, escape_departure};
-    use import::samus::rom_tables::tiles;
 
     let figures = content.clock_figures.clone();
     let programs = content
@@ -381,8 +380,10 @@ pub(super) fn live_content(
     Ok(escape_departure::Content {
         shaft: blackout::Content {
             figures,
-            graphics: tiles::graphics(image.lorom(), tiles::GRAPHICS_BANKS)
-                .map_err(|_| data_failure(None, "departure sprite graphics"))?,
+            graphics: crate::replay::cartridge::with_places(image)?
+                .1
+                .samus_graphics
+                .clone(),
             format,
             standing: content.standing.clone(),
             hud: Some(hud),
