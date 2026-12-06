@@ -190,7 +190,7 @@ paths = [
 
 [[suite]]
 name = "faults"
-command = "uv run -q --locked --project tools check-mutants selectable"
+command = "uv run -q --locked --project tools run faults"
 [[suite.when]]
 tier = "step"
 packages = ["tools", "verify", "game"]
@@ -209,6 +209,7 @@ paths = [
     "tools/src/sm_tools/shell/engine_runner.py",
     "tools/src/sm_tools/shell/process.py",
     "tools/src/sm_tools/ci/*/replay_data.py",
+    "tools/src/sm_tools/shell/run.py",
     "tools/src/sm_tools/lane/shell/scratch.py",
     "tools/pyproject.toml",
     "tools/uv.lock",

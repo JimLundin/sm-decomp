@@ -41,7 +41,7 @@ from sm_tools.faults.shell.check_mutants import (
     scratch_files,
     sync_tree,
 )
-from sm_tools.shell import process, repository_data
+from sm_tools.shell import process, repository_data, run
 from tests.faults.outcomes import outcome
 
 (ROOT,) = Path(__file__).resolve().parents[3:4]
@@ -176,10 +176,10 @@ def test_selectable_refuses_missing_or_stale_cache_before_loading_manifest(
         monkeypatch.setenv("SM_CACHE", "cache")
     if stamped is not None:
         write(tmp_path / INSTALLED, stamped)
-    assert check_mutants.run(("selectable",), tmp_path) == status
+    assert check_mutants.replay_faults(tmp_path) == status
 
 
-def test_full_manifest_uses_the_selectable_runner(
+def test_run_faults_uses_the_selectable_runner(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     use_current_cache(tmp_path, monkeypatch)
@@ -202,10 +202,8 @@ def test_full_manifest_uses_the_selectable_runner(
     monkeypatch.setattr(check_mutants, "capture", captured)
     monkeypatch.setattr(check_mutants, "build_executable", never_built)
     monkeypatch.setattr(check_mutants, "run_selectable", selectable)
-    for arguments in ((), ("selectable",)):
-        calls.clear()
-        assert check_mutants.run(arguments, ROOT) == 1
-        assert calls == [(ROOT, frozen, loaded)], arguments
+    assert check_mutants.replay_faults(ROOT) == 1
+    assert calls == [(ROOT, frozen, loaded)]
 
 
 def test_build_shares_the_selectable_build_and_replays_nothing(
@@ -243,12 +241,50 @@ def test_build_shares_the_selectable_build_and_replays_nothing(
     monkeypatch.setattr(check_mutants, "capture", captured)
     monkeypatch.setattr(check_mutants, "selectable_build", building)
     monkeypatch.setattr(check_mutants, "replay_selectable", replaying)
-    assert check_mutants.run(("build",), ROOT) == 0
+    assert check_mutants.faults(("build",), ROOT) == 0
     assert (builds, replays) == ([ROOT], [])
     use_current_cache(tmp_path, monkeypatch)
-    assert check_mutants.run(("selectable",), ROOT) == 0
+    assert check_mutants.replay_faults(ROOT) == 0
     assert builds == [ROOT, ROOT]
     assert len(replays) == 1
+
+
+def test_the_runner_supplies_replay_data_to_faults_but_not_to_its_build(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[str] = []
+
+    def replaying(root: Path) -> int:
+        calls.append(f"replay {root == ROOT}")
+        return 0
+
+    def building(root: Path, _inputs: FrozenInputs, _loaded: Manifest) -> int:
+        calls.append(f"build {root == ROOT}")
+        return 0
+
+    def supplying(command: Callable[[], int]) -> int:
+        calls.append("supplied")
+        return command()
+
+    def prepare(_root: Path) -> tuple[FrozenInputs, Manifest]:
+        raw = (ROOT / MANIFEST).read_bytes()
+        frozen = FrozenInputs(FrozenOrderedDict({ROOT / MANIFEST: raw}))
+        return frozen, fault_manifest(raw.decode())
+
+    monkeypatch.setattr(check_mutants, "replay_faults", replaying)
+    monkeypatch.setattr(check_mutants, "build_selectable", building)
+    monkeypatch.setattr(check_mutants, "supplied", supplying)
+    monkeypatch.setattr(check_mutants, "prepared", prepare)
+    assert run.dispatch(("faults", "build")) == 0
+    assert calls == ["build True"]
+    assert run.dispatch(("faults",)) == 0
+    assert calls == ["build True", "supplied", "replay True"]
+
+
+def test_check_mutants_no_longer_builds_or_replays() -> None:
+    for arguments in ((), ("selectable",), ("build",)):
+        with pytest.raises(SystemExit):
+            _ = check_mutants.run(arguments, ROOT)
 
 
 def artifact(root: Path, executable: Path) -> Mapping[str, object]:
