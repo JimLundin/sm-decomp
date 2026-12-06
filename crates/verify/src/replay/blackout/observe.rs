@@ -6,7 +6,8 @@ use game::production::{
 };
 use game::state::video::Oam;
 use oracle_record::{Cut, FrameRecord, NmiKind};
-use screens_blackout::{BlackoutLight, BlackoutPhase, ShaftStage, TimerActivity, WorkPass};
+use screens_blackout::{BlackoutPhase, ShaftStage, TimerActivity, WorkPass};
+use types::light::ScreenLight;
 
 fn field(name: &str, bytes: Vec<u8>) -> Observation {
     Observation {
@@ -17,10 +18,10 @@ fn field(name: &str, bytes: Vec<u8>) -> Observation {
 fn words(values: impl IntoIterator<Item = u16>) -> Vec<u8> {
     values.into_iter().flat_map(u16::to_le_bytes).collect()
 }
-fn light(value: BlackoutLight) -> u16 {
+fn light(value: ScreenLight) -> u16 {
     match value {
-        BlackoutLight::ForcedBlank => 128,
-        BlackoutLight::Lit(l) => u16::from(l.get()),
+        ScreenLight::Blank(_) => 128,
+        ScreenLight::Lit(l) => u16::from(l.get()),
     }
 }
 

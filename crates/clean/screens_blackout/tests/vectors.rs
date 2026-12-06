@@ -4,13 +4,14 @@ use core::num::Wrapping;
 
 use enum_map::EnumMap;
 use screens_blackout::{
-    BlackoutLevel, BlackoutLight, BlackoutPhase, BlackoutState, BlackoutTimer, CountdownRuns, Cut,
-    DepartureHandoff, FinishedPasses, FlightRoute, Health, Mover, OrdinaryHudInputs, PassSprite,
-    PreparedPicture, PublishedPicture, Reach, Request, RoomName, RoomPass, RoomWork, ShaftStage,
-    SoundChannel, StatusBarFrames, StatusBarStock, Surroundings, TimerActivity, TimerCentiseconds,
-    TimerSprite, WaitPasses, WorkPass, advance,
+    BlackoutPhase, BlackoutState, BlackoutTimer, CountdownRuns, Cut, DepartureHandoff,
+    FinishedPasses, FlightRoute, Health, Mover, OrdinaryHudInputs, PassSprite, PreparedPicture,
+    PublishedPicture, Reach, Request, RoomName, RoomPass, RoomWork, ShaftStage, SoundChannel,
+    StatusBarFrames, StatusBarStock, Surroundings, TimerActivity, TimerCentiseconds, TimerSprite,
+    WaitPasses, WorkPass, advance,
 };
 use serde::Deserialize;
+use types::light::{Level, ScreenLight};
 use types::options::Language;
 use types::save_files::ExploredCells;
 use types::supplies::{Ammo, Reserve, ReserveMode, Stock, Supplies};
@@ -226,19 +227,18 @@ fn check_ordinary(id: &str, want: &Ordinary, got: &OrdinaryHudInputs) {
     check(id, "hud room", want.room.clone(), &got.room.0);
 }
 
-fn light(level: u8) -> BlackoutLight {
+fn light(level: u8) -> ScreenLight {
     if level == BLANK {
-        BlackoutLight::ForcedBlank
+        ScreenLight::BLACK
     } else {
-        BlackoutLight::Lit(BlackoutLevel::new(level).expect("a lit level"))
+        ScreenLight::Lit(Level::new(level).expect("a lit level"))
     }
 }
 
-const fn level(light: BlackoutLight) -> u8 {
-    match light {
-        BlackoutLight::ForcedBlank => BLANK,
-        BlackoutLight::Lit(level) => level.get(),
-    }
+fn level(shown: ScreenLight) -> u8 {
+    let level = shown.level().get();
+    assert_eq!(shown, light(level), "blank at 0 or lit from 1");
+    level
 }
 
 fn route(name: Option<&str>) -> FlightRoute {
@@ -306,7 +306,7 @@ fn pass(before: &Snapshot, phase: BlackoutPhase) -> WorkPass {
 
 fn state(before: &Snapshot) -> BlackoutState {
     let phase = phase(before);
-    let lit = before.light.unwrap_or(BlackoutLevel::FULL.get());
+    let lit = before.light.unwrap_or(Level::FULL.get());
     BlackoutState {
         phase,
         light: light(lit),

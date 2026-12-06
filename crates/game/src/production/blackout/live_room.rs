@@ -1,14 +1,15 @@
 use super::{
-    BlackoutLight, BlackoutPhase, BlackoutState, Countdown, Fault, Health, LockedHud,
-    OrdinaryHudInputs, Owners, Part, Platform, Reach, Request, RoomPass, RoomWork, ShaftStage,
-    State, Surroundings, TimerActivity, TimerCentiseconds, WorkPass, picture, save_files,
+    BlackoutPhase, BlackoutState, Countdown, Fault, Health, LockedHud, OrdinaryHudInputs, Owners,
+    Part, Platform, Reach, Request, RoomPass, RoomWork, ShaftStage, State, Surroundings,
+    TimerActivity, TimerCentiseconds, WorkPass, picture, save_files,
 };
 use crate::production::played::{self, front_end};
 use crate::state::video::Video;
 use boss_ceres_ridley::ElevatorLock;
 use screens_blackout::{
-    BlackoutLevel, BlackoutTimer, FinishedPasses, PublishedPicture, StatusBarFrames, TimerSprite,
+    BlackoutTimer, FinishedPasses, PublishedPicture, StatusBarFrames, TimerSprite,
 };
+use types::light::{Level, ScreenLight};
 use types::options::Language;
 use types::{Area, StationId};
 
@@ -98,7 +99,7 @@ impl LiveRoom {
     #[must_use]
     pub fn needs_final_room_work(&self) -> bool {
         self.scene.phase == BlackoutPhase::Fade
-            && matches!(self.scene.light, BlackoutLight::Lit(level) if level.lower().is_none())
+            && self.scene.light == ScreenLight::Lit(Level::BLACK.brighter())
     }
 
     pub fn worked(
@@ -179,13 +180,9 @@ pub enum TransferFault {
     Cartridge(front_end::Fault),
 }
 
-fn room_light(room: &played::State) -> Result<BlackoutLight, Fault> {
-    let brightness = room.arrival.arrival.brightness;
-    if !matches!(brightness, types::light::ScreenLight::Lit(_)) {
-        return Err(Fault::Picture);
-    }
-    BlackoutLevel::new(brightness.level().get())
-        .map(BlackoutLight::Lit)
+fn room_light(room: &played::State) -> Result<ScreenLight, Fault> {
+    Some(room.arrival.arrival.brightness)
+        .filter(|light| matches!(light, ScreenLight::Lit(level) if *level != Level::BLACK))
         .ok_or(Fault::Picture)
 }
 
@@ -197,9 +194,9 @@ fn sprites(entries: &[[u8; 5]]) -> Vec<TimerSprite> {
 }
 
 fn present(video: &mut Video, scene: &BlackoutState, publishes: bool) {
-    picture::light(&mut video.batch.registers, scene.light);
+    crate::exact::light::write(&mut video.batch.registers, scene.light);
     if publishes {
-        picture::light(&mut video.committed, scene.published.light);
+        crate::exact::light::write(&mut video.committed, scene.published.light);
     }
 }
 

@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 use types::ceres_blackout::FinishedPasses;
+use types::light::ScreenLight;
 use types::{Palette, bounded_quantity};
 
 bounded_quantity! {
@@ -13,29 +14,6 @@ impl WaitPasses {
     pub const fn counted_down(self) -> Option<Self> {
         Self::admitted(self.0.predecessor())
     }
-}
-
-bounded_quantity! {
-    pub struct BlackoutLevel(Bounded<u8, 1, 15>) as u8;
-}
-
-impl BlackoutLevel {
-    pub const FULL: Self = Self(types::bounded::Bounded::HIGHEST);
-
-    #[must_use]
-    pub const fn lower(self) -> Option<Self> {
-        Self::admitted(self.0.predecessor())
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum BlackoutLight {
-    ForcedBlank,
-    Lit(BlackoutLevel),
-}
-
-impl BlackoutLight {
-    pub const FULL: Self = Self::Lit(BlackoutLevel::FULL);
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -69,7 +47,7 @@ pub struct PreparedPicture {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PublishedPicture {
-    pub light: BlackoutLight,
+    pub light: ScreenLight,
     pub timer_sprites: Vec<TimerSprite>,
     pub colours: Palette,
 }
@@ -109,7 +87,7 @@ pub enum BlackoutPhase {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BlackoutState {
     pub phase: BlackoutPhase,
-    pub light: BlackoutLight,
+    pub light: ScreenLight,
     pub published: PublishedPicture,
     pub pass: WorkPass,
     pub timer: BlackoutTimer,
