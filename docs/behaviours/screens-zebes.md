@@ -1,6 +1,6 @@
 # The flight to Zebes
 
-Mechanisms: types::colour_effects, types::plane
+Mechanisms: types::colour_effects, types::light, types::plane
 
 F4 owns the scene after the station explosion blacks out. It holds the picture and its timing
 through the cut that asks to load the Landing Site. Button presses never change the scene.
@@ -26,8 +26,8 @@ setup frame.
 | --- | --- | --- |
 | Scene stage | `ZebesStage` with `Pending`, `Revealing`, `Caption`, `Rightward`, `Banking`, `Leftward`, `Still`, `Sliding`, `Leaving`, `Complete` | Every entry |
 | Drawing selection | `FlightView` with `MosaicPage`, `ShipAndSprites`, `SpritesOnly` | Output to E2, E4 and E1. Held by `LandingSiteLoadBegins` through the final blank. |
-| Screen light | `Brightness`, `Blanked` or `Shown(level)`, level 1 through 15 | `GunshipAppears`, `PlanetAppears`, output |
-| Fade wait | One frame or zero frames left | `GunshipAppears` |
+| Screen light | `ScreenLight` ([screen-light](screen-light.md)): `Blank(0)` (blanked) or `Lit(level)` (shown), level 1 through 15 | `GunshipAppears`, `PlanetAppears`, output |
+| Fade wait | `FadeCount`: one frame or zero frames left | `GunshipAppears` |
 | Mosaic block size | Square width in screen pixels, 1 through 9 | `GunshipAppears`, `PlanetAppears`, output |
 | Mosaic clock | `QuarterBeat`, 0 through 3 finished frames since the previous beat, modulo 4 | `GunshipAppears`, `PlanetAppears` |
 | Ship plane pose | `PlanePose`, the [shared pose](plane.md#values) | `ShipApproachesPlanet`, output to E4 |
@@ -209,7 +209,7 @@ picture and colour references before play. Language choice changes the subtitle'
   - `LandingSiteLoadBegins` (`BeginLandingSiteLoad`, `Handoff`, `RestoreFullEnergy`)
   - `PlanetIsNamed` (`ColourEffectRequest::CaptionBrightens`, `ColourEffectRequest::CaptionDims`)
 - [src/reveal.rs](../../crates/clean/screens_zebes/src/reveal.rs)
-  - `GunshipAppears` (module, `SETUP_POSE`, `begin_reveal`, `brighten`, `reveal`)
+  - `GunshipAppears` (`GUNSHIP_APPEARS`, module, `SETUP_POSE`, `begin_reveal`, `reveal`)
   - `PlanetAppears` (module, `PLANET_VIEW_POSE`, `planet_appears`)
 - [src/rules.rs](../../crates/clean/screens_zebes/src/rules.rs)
   - `PlanetHolds` (`Rules::hold_frames`)
@@ -217,8 +217,7 @@ picture and colour references before play. Language choice changes the subtitle'
   - `PlanetAndStarsSlide` (`EXIT_Y`, module, `PLANET_ACCELERATION`, `STAR_ACCELERATION`, `rise`,
     `slide`)
 - [src/state.rs](../../crates/clean/screens_zebes/src/state.rs)
-  - `GunshipAppears` (`Brightness::brighter`, `FIRST_LEVEL`, `FULL_LEVEL`, `MosaicWidth::finer`,
-    `WIDEST_BLOCK`)
+  - `GunshipAppears` (`MosaicWidth::finer`, `WIDEST_BLOCK`)
   - `PlanetHolds` (`HoldFrames::REFERENCE`, `REFERENCE_HOLD_FRAMES`)
 - [clean/types/src/zebes.rs](../../crates/clean/types/src/zebes.rs)
   - `PlanetAndStarsSlide` (`PlanetPictures::last_field`)

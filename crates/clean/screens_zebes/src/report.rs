@@ -2,7 +2,8 @@ use types::colour_effects::ColourEffectRef;
 use types::plane::{PlaneTransform, transform};
 use types::zebes::{DrawingPages, PaletteRef, PixelPoint, SpritePictureRef, ZebesScene};
 
-use crate::state::{Brightness, FlightView, MosaicWidth, ZebesState};
+use crate::state::{FlightView, MosaicWidth, ZebesState};
+use types::light::ScreenLight;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SpriteDraw {
@@ -14,7 +15,7 @@ pub struct SpriteDraw {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PublishedPicture {
     pub view: FlightView,
-    pub light: Brightness,
+    pub light: ScreenLight,
     pub mosaic: MosaicWidth,
     pub plane: PlaneTransform,
     pub origin: PixelPoint,

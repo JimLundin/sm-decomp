@@ -18,6 +18,6 @@ pub use report::{
 };
 pub use rules::Rules;
 pub use state::{
-    Brightness, CaptionAge, FadeWait, FlightView, HoldFrames, LitLevel, MosaicWidth, PictureMotion,
-    PlacedPictures, QuarterBeat, ScenePicture, UpwardSpeed, ZebesStage, ZebesState,
+    CaptionAge, FlightView, HoldFrames, MosaicWidth, PictureMotion, PlacedPictures, QuarterBeat,
+    ScenePicture, UpwardSpeed, ZebesStage, ZebesState,
 };

@@ -1,11 +1,12 @@
 use types::plane::PlanePose;
 
 use crate::report::{BeginLandingSiteLoad, Handoff, Requests, RestoreFullEnergy};
-use crate::state::{Brightness, PlacedPictures, ZebesStage, ZebesState};
+use crate::state::{PlacedPictures, ZebesStage, ZebesState};
+use types::light::ScreenLight;
 
 #[must_use]
 pub fn leave(state: &mut ZebesState) -> Requests {
-    state.light = Brightness::Blanked;
+    state.light = ScreenLight::BLACK;
     state.pose = PlanePose::CLEARED;
     state.pictures = PlacedPictures::default();
     state.stage = ZebesStage::Complete;

@@ -4,12 +4,13 @@ use std::collections::BTreeMap;
 
 use enum_map::EnumMap;
 use screens_zebes::{
-    Brightness, CaptionAge, ColourEffectRequest, FadeWait, FlightView, FrameAdvance, FrameReport,
-    HoldFrames, LitLevel, MosaicWidth, PictureMotion, PlacedPictures, QuarterBeat, Rules,
-    ScenePicture, StartingPalette, UpwardSpeed, ZebesStage, ZebesState,
+    CaptionAge, ColourEffectRequest, FlightView, FrameAdvance, FrameReport, HoldFrames,
+    MosaicWidth, PictureMotion, PlacedPictures, QuarterBeat, Rules, ScenePicture, StartingPalette,
+    UpwardSpeed, ZebesStage, ZebesState,
 };
 use serde::Deserialize;
 use types::colour_effects::ColourEffectRef;
+use types::light::{FadeCount, Level, ScreenLight};
 use types::plane::{PlaneAngle, PlanePose, PlaneZoom, transform};
 use types::zebes::{
     CaptionContent, CaptionHolds, DrawingPages, PageRefs, PaletteRef, PixelPoint, PlacedPicture,
@@ -253,9 +254,9 @@ fn stage(snapshot: &Snapshot) -> ZebesStage {
         "Pending" => ZebesStage::Pending,
         "Revealing" => ZebesStage::Revealing {
             fade: if snapshot.fade == Some(1) {
-                FadeWait::OneFrame
+                FadeCount::ONE
             } else {
-                FadeWait::Elapsed
+                FadeCount::ZERO
             },
             beat: QuarterBeat::new(snapshot.beat.unwrap_or(0)).unwrap(),
         },
@@ -284,8 +285,11 @@ fn view(name: &str) -> FlightView {
     }
 }
 
-fn light(level: u8) -> Brightness {
-    LitLevel::new(level).map_or(Brightness::Blanked, Brightness::Shown)
+fn light(level: u8) -> ScreenLight {
+    match Level::new(level).unwrap() {
+        Level::BLACK => ScreenLight::BLACK,
+        shown => ScreenLight::Lit(shown),
+    }
 }
 
 fn position(x: Number, y: Number) -> Pair<Fixed> {
@@ -334,7 +338,7 @@ fn stage_fields(stage: ZebesStage) -> (String, u8, u8, u16, u16) {
     let name = name.split([' ', '{']).next().unwrap().to_owned();
     match stage {
         ZebesStage::Revealing { fade, beat } => {
-            (name, beat.get(), u8::from(fade == FadeWait::OneFrame), 0, 0)
+            (name, beat.get(), u8::try_from(fade.get()).unwrap(), 0, 0)
         }
         ZebesStage::Caption { age } => (name, 0, 0, age.0, 0),
         ZebesStage::Still { hold } => (name, 0, 0, 0, hold.get()),
@@ -598,7 +602,7 @@ fn a_flight_is_seen_in_order_with_one_handoff_on_its_last_cut() {
     let first_complete = stages.iter().position(|name| name == "Complete").unwrap();
     assert_eq!(handoffs, [first_complete]);
     let last = &reports[first_complete];
-    assert_eq!(last.picture.light, Brightness::Blanked);
+    assert_eq!(last.picture.light, ScreenLight::BLACK);
     assert_eq!(last.picture.sprites.len(), 0);
     assert_eq!(last.picture.view, FlightView::SpritesOnly);
     assert_eq!(last.picture.plane, transform(PlanePose::CLEARED));
