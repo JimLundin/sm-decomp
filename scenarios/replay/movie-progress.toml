@@ -4,8 +4,8 @@
 #
 # [[run]]: a lock row of scenarios/locks/lsnes.toml played by the engine alone from a seed cut,
 # with the movie's pads and nothing fed back, compared at every frame cut
-# (verify::replay::played). `tools report` turns the runs into the dashboard's progress in movie
-# frames (verify::report::progress); its tests fail when a run disagrees with the lock. An
+# (verify::replay::played). The dashboard turns the runs into its progress in movie frames, and
+# verify's lock test fails when a run disagrees with the lock. An
 # integrator whose work moves a run changes it here, and the root reviews it at landing.
 #
 # `row` the lock row; `start` the seed cut; `end` the last cut asked for; `held` the

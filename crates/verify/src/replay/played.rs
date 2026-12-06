@@ -2,7 +2,8 @@ mod arrival;
 mod ceres_doors;
 mod colours;
 mod contact;
-pub(crate) mod declarations;
+#[cfg(test)]
+mod declarations;
 pub(super) mod explosion;
 mod fight_picture;
 mod flight;
