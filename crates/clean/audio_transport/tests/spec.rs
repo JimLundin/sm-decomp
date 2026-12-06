@@ -1,16 +1,31 @@
-use std::collections::BTreeSet;
+use serde::Deserialize;
+use serde::de::IgnoredAny;
+use std::collections::{BTreeMap, BTreeSet};
 
 const SPEC: &str = include_str!("../../../../docs/behaviours/audio-transport.md");
 
+#[derive(Deserialize)]
+struct Named {
+    id: String,
+}
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Entry {
+    Family(Vec<Named>),
+    Other(IgnoredAny),
+}
 #[test]
 fn each_entry_is_checked_as_the_spec_says() -> Result<(), String> {
-    let vectors: toml::Table =
+    let vectors: BTreeMap<String, Entry> =
         toml::from_str(&vector_file::read("audio-transport")?).map_err(|e| e.to_string())?;
     let ids: BTreeSet<&str> = vectors
         .values()
-        .filter_map(toml::Value::as_array)
+        .filter_map(|entry| match entry {
+            Entry::Family(vectors) => Some(vectors),
+            Entry::Other(_) => None,
+        })
         .flatten()
-        .filter_map(|vector| vector.get("id").and_then(toml::Value::as_str))
+        .map(|vector| vector.id.as_str())
         .collect();
     let mut cited = Vec::new();
     let mut entry = None;
