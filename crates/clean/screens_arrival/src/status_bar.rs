@@ -1,4 +1,4 @@
-use types::arrival::{ArrivalState, PauseFrames, StatusBarWait};
+use crate::arrival::{ArrivalState, PauseFrames, StatusBarWait};
 use types::{Palette, RowColours};
 
 use crate::her_block::with_her_block;

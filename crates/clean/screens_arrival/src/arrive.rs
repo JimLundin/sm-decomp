@@ -1,6 +1,6 @@
 use core::num::Wrapping;
 
-use types::arrival::{ArrivalStage, ArrivalState};
+use crate::arrival::{ArrivalStage, ArrivalState};
 use types::{Colour, Facing, Pair, Palette, Px};
 
 use crate::her_block::with_her_block;

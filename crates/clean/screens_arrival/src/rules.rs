@@ -1,4 +1,4 @@
-use types::arrival::FadeFrames;
+use crate::arrival::FadeFrames;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rules {

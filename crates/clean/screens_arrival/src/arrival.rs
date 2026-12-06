@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
-use crate::bounded::Bounded;
-use crate::brightness::Brightness;
+use types::bounded::Bounded;
+use types::brightness::Brightness;
 
 type FadeRange = Bounded<u16, 0, 32_768>;
 

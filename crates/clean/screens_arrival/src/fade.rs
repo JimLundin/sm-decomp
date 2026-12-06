@@ -1,4 +1,4 @@
-use types::arrival::{ArrivalStage, ArrivalState, FadeFrames};
+use crate::arrival::{ArrivalStage, ArrivalState, FadeFrames};
 use types::brightness::Brightness;
 
 use crate::rules::Rules;
