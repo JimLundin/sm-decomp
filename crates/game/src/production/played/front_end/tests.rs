@@ -312,15 +312,14 @@ fn the_lend_creates_her_owners_and_the_return_reaches_the_weapons_count() {
 
 fn options_begin() -> State {
     use types::file_select::{
-        CopyAndClear, FadeWait, FileSelectStage, FileSelectState, MenuItem, MenuPhase, MenuState,
-        WayOut,
+        CopyAndClear, FileSelectStage, FileSelectState, MenuItem, MenuPhase, MenuState, WayOut,
     };
     let menu = FileSelectState {
         stage: FileSelectStage::Menu(MenuState {
             phase: MenuPhase::Out(WayOut::OptionsBegin),
             cursor: MenuItem::File(Slot::First),
             copy_and_clear: CopyAndClear::NotOffered,
-            fade_wait: FadeWait(0),
+            fade_wait: types::light::FadeCount::ZERO,
         }),
         screen: ScreenLight::Blank(Level::new(0).unwrap()),
     };
@@ -457,14 +456,14 @@ fn two_frames_finished_as_file_select_begins_play_the_loads_first_two_steps() {
 fn two_frames_finished_in_the_open_menu_each_draw_and_ask_for_their_sounds() {
     use screens_file_select::{FrameOfWork, MenuSound};
     use types::file_select::{
-        CopyAndClear, FadeWait, FileSelectStage, FileSelectState, MenuItem, MenuPhase, MenuState,
+        CopyAndClear, FileSelectStage, FileSelectState, MenuItem, MenuPhase, MenuState,
     };
     let choosing = |cursor| {
         FileSelectStage::Menu(MenuState {
             phase: MenuPhase::Choosing,
             cursor,
             copy_and_clear: CopyAndClear::Offered,
-            fade_wait: FadeWait(1),
+            fade_wait: types::light::FadeCount::ONE,
         })
     };
     let mut state = State::Screens(Screens {

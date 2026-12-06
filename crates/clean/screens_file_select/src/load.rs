@@ -63,7 +63,7 @@ pub fn load_frame(
             phase: MenuPhase::LoadEnding,
             cursor: cursor::starting_item(save),
             copy_and_clear: cursor::offer(save),
-            fade_wait: pace.wait(),
+            fade_wait: pace.restart(),
         }),
     };
     let report = FrameReport {

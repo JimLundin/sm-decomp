@@ -6,8 +6,8 @@ use screens_file_select::{
 };
 use serde::Deserialize;
 use types::file_select::{
-    CopyAndClear, FadeWait, FileSelectStage, FileSelectState, HelmetTurn, LoadStep, MenuItem,
-    MenuPace, MenuPhase, MenuState, Slot, TurnLeft, WayOut,
+    CopyAndClear, FileSelectStage, FileSelectState, HelmetTurn, LoadStep, MenuItem, MenuPace,
+    MenuPhase, MenuState, Slot, TurnLeft, WayOut,
 };
 use types::light::{FadeCount, Level, ScreenLight};
 use types::title::{DemoCountdown, TitleStage, TitleState};
@@ -15,7 +15,7 @@ use types::{ControllerButton, FrameEnd, Set};
 
 const LOAD_ENDING_STEP: u8 = 4;
 const UNSTATED_OFFER: CopyAndClear = CopyAndClear::NotOffered;
-const UNSTATED_WAIT: FadeWait = FadeWait(0);
+const UNSTATED_WAIT: FadeCount = FadeCount::ZERO;
 const UNSTATED_COUNTDOWN: DemoCountdown = DemoCountdown::RAN_OUT;
 
 #[derive(Deserialize)]
@@ -232,7 +232,9 @@ fn state(before: &Before) -> FileSelectState {
                     .expect("a cursor once the menu is ready"),
             ),
             copy_and_clear: before.offered.map_or(UNSTATED_OFFER, offer),
-            fade_wait: before.fade_wait.map_or(UNSTATED_WAIT, FadeWait),
+            fade_wait: before.fade_wait.map_or(UNSTATED_WAIT, |wait| {
+                FadeCount::new(wait).expect("a fade wait within 32,768")
+            }),
         }),
     };
     FileSelectState {
@@ -298,7 +300,7 @@ fn flat(model: FileSelectState) -> Flat {
         screen,
         cursor: Some(item_name(menu.cursor).to_owned()),
         offered: Some(menu.copy_and_clear == CopyAndClear::Offered),
-        fade_wait: Some(menu.fade_wait.0),
+        fade_wait: Some(menu.fade_wait.get()),
         chosen,
         turn_left,
     }
