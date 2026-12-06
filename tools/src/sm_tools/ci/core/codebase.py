@@ -5,13 +5,14 @@ lazy from collections.abc import Sequence
 
 from sm_tools.repository.progress import count
 lazy from sm_tools.repository.data import (
+    Admitted,
     FrameSpan,
     ReceiptResult,
     RunnerReceipt,
     Stretch,
 )
 lazy from sm_tools.repository.files import Repository
-lazy from sm_tools.repository.progress import Owned, Progress, Tagged
+lazy from sm_tools.repository.progress import Owned, Progress, Stop, Tagged
 
 COUNT_FIELDS = ("lines", "code", "comments", "blanks")
 
@@ -197,6 +198,51 @@ def stretch_table(progress: Progress) -> str:
         )
         rows.append(row)
     return STRETCH_HEADING + "".join(rows)
+
+
+def _issue_links(issues: Sequence[int]) -> str:
+    return ", ".join(f"[#{issue}]({ISSUES}/{issue})" for issue in issues)
+
+
+NO_POWER_ON = "No run plays from power-on yet.\n\n"
+NO_STOP = "The run from power-on holds every cut it was asked for.\n\n"
+
+
+def _stop_text(stop: Stop | None, total: int, held: int) -> str:
+    if stop is None:
+        return NO_STOP if held else NO_POWER_ON
+    why = f"{stop.status}: {stop.reason}" if stop.reason else stop.status
+    if stop.issue is not None:
+        owner = f", work in {_issue_links((stop.issue,))}"
+    elif stop.frame > total:
+        owner = ", past the milestone's last frame"
+    else:
+        owner = ""
+    return f"It stops at frame {stop.frame:,} ({why}){owner}.\n\n"
+
+
+def frontier_markdown(progress: Progress, admitted: Sequence[Admitted]) -> str:
+    borrowed = [entry for entry in admitted if entry.kind == "borrowed"]
+    held = progress.from_power_on
+    alone = 0 if borrowed else held
+    total = progress.total
+    figures = (
+        f"### {progress.name}\n\n"
+        f"- **{held:,} of {total:,}** cuts held from power-on\n"
+        f"- **{alone:,} of {total:,}** cuts held from power-on with nothing "
+        "borrowed\n\n"
+    )
+    stop = _stop_text(progress.stop, total, held)
+    if not borrowed:
+        return figures + stop + "The run borrows nothing from the records.\n"
+    items = "".join(
+        f"- {entry.item} ({_issue_links(entry.issues)})\n" for entry in borrowed
+    )
+    lead = (
+        f"The run borrows {len(borrowed)} inputs from the records, each "
+        "with the issue that owns removing it:\n\n"
+    )
+    return figures + stop + lead + items
 
 
 def progress_markdown(progress: Progress) -> str:

@@ -25,6 +25,14 @@ class RunProgress:
 
 
 @dataclass(frozen=True, slots=True)
+class Stop:
+    frame: int
+    status: str
+    reason: str | None
+    issue: int | None
+
+
+@dataclass(frozen=True, slots=True)
 class Progress:
     name: str
     movie: str
@@ -34,6 +42,7 @@ class Progress:
     stretches: Sequence[StretchProgress]
     runs: Sequence[RunProgress]
     held: Sequence[FrameSpan] = ()
+    stop: Stop | None = None
 
 
 def _run_progress(run: PlayedRun) -> RunProgress:
@@ -83,6 +92,35 @@ def _stretch_progress(
     )
 
 
+def _stop(
+    runs: Sequence[PlayedRun], stretches: Sequence[Stretch]
+) -> Stop | None:
+    furthest = max(
+        (run for run in runs if run.power_on),
+        key=lambda run: run.held,
+        default=None,
+    )
+    if furthest is None or furthest.outcome.status == "pass":
+        return None
+    frame = _run_progress(furthest).stop_frame
+    outcome = furthest.outcome
+    return Stop(
+        frame,
+        outcome.status,
+        outcome.dependency or outcome.field,
+        next(
+            (
+                stretch.issue
+                for stretch, (first, last) in (
+                    (stretch, stretch.frames) for stretch in stretches
+                )
+                if first <= frame <= last
+            ),
+            None,
+        ),
+    )
+
+
 def measure(
     milestone: Milestone,
     total: int,
@@ -106,6 +144,7 @@ def measure(
         ),
         runs=run_progress,
         held=tuple(passing),
+        stop=_stop(runs, stretches),
     )
 
 
@@ -120,10 +159,7 @@ def stretch_gap(stretches: Sequence[Stretch], total: int) -> str | None:
             )
         following = last + 1
     if following != total + 1:
-        return (
-            f"the stretches end at frame {following - 1}, not the "
-            f"milestone's {total}"
-        )
+        return f"the stretches end at frame {following - 1}, not the milestone's {total}"
     return None
 
 

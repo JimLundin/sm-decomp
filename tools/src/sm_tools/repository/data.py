@@ -98,6 +98,8 @@ class Stretch(Struct, frozen=True):
 class RunOutcome(Struct, frozen=True):
     status: Literal["pass", "difference", "unsupported"]
     cut: Frame | None = None
+    field: str | None = None
+    dependency: str | None = None
 
 
 class PlayedRun(Struct, frozen=True):
