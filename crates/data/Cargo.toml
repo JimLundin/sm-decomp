@@ -14,6 +14,7 @@ world_intro_rooms = { path = "../clean/world_intro_rooms" }
 screens_flight = { path = "../clean/screens_flight" }
 screens_explosion = { path = "../clean/screens_explosion" }
 screens_intro = { path = "../clean/screens_intro" }
+audio_transport = { path = "../clean/audio_transport" }
 serde = { workspace = true, features = ["derive"] }
 
 [lints]

@@ -78,6 +78,7 @@ dependencies = [
 name = "data"
 version = "0.1.0"
 dependencies = [
+ "audio_transport",
  "canonical",
  "samus_appearance",
  "screens_explosion",

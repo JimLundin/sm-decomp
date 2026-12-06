@@ -77,7 +77,7 @@ pub enum ActorFetch {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PassageAudio {
-    pub shaft_reply: Option<types::audio::Request>,
+    pub shaft_reply: Option<audio_transport::audio::Request>,
     pub sounds_sent: bool,
     pub music_ready: bool,
 }

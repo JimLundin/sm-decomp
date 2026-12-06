@@ -472,7 +472,7 @@ internal work that cannot be observed is not prescribed.
   - `PublishedReplies`
 - [tests/support/retention.rs](../../crates/clean/audio_transport/tests/support/retention.rs)
   - `EffectResources`
-- [clean/types/src/audio.rs](../../crates/clean/types/src/audio.rs)
+- [clean/audio_transport/src/audio.rs](../../crates/clean/audio_transport/src/audio.rs)
   - `ConnectedPitchMotion` (`PitchMotion`)
   - `EffectResources` (`Content`, `EffectClip`, `EffectPartContent`, `EffectSpan`,
     `EffectSpan::timbre`, `EffectTurns`, `EffectVoiceId`, `GroupState::history`, `LivePart`,
@@ -489,7 +489,7 @@ internal work that cannot be observed is not prescribed.
   - `SongControls` (`Articulation`, `MusicEvent`, `PitchOffset`, `SongMix`, `TimbreId`, `VoiceId`)
   - `StagedRequests` (`CueId`, `GroupState`, `Playback`, `Request`, `SoundGroup`)
   - `WholeArrangement` (`Content`, `SongState`)
-- [clean/types/src/pitch.rs](../../crates/clean/types/src/pitch.rs)
+- [clean/audio_transport/src/pitch.rs](../../crates/clean/audio_transport/src/pitch.rs)
   - `ConnectedPitchMotion` (`EffectPitch::carry`, module)
   - `MusicalProgress`
   - Saved quantities (`SavedMusicalPitch`)

@@ -42,7 +42,7 @@ deny = [
   { crate = "world_doors", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
   { crate = "weapons_projectiles", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
   { crate = "enemy_interactions", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
-  { crate = "audio_transport", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
+  { crate = "audio_transport", wrappers = ["game", "verify", "data"], reason = "data holds the model's content in the model's own types" },
   { crate = "game_time", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
   { crate = "samus_health", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
   { crate = "samus_intro_entry", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
