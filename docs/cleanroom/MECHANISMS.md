@@ -158,11 +158,7 @@ mechanism and removes the copy.
 | `types::arrival` | screens-arrival | the engine | its fade's count repeats the flight's and the intro's |
 | `types::audio` | audio-transport | the engine | |
 | `types::ceres_blackout` | screens-blackout | screens-departure | finished work pass count |
-| `types::ceres_fight` | boss-ceres-ridley | the engine | |
-| `types::ceres_getaway` | boss-ceres-ridley | the engine | |
-| `types::ceres_progress` | boss-ceres-ridley | run-progress, the engine | |
 | `types::ceres_shaft` | boss-ceres-ridley | world-shaft-entry, the engine | |
-| `types::ceres_warning` | boss-ceres-ridley | the engine | |
 | `types::discovery` | screens-discovery | the engine | |
 | `types::explosion` | screens-explosion | the engine | its light and fade wait repeat `types::brightness` |
 | `types::file_select` | screens-file-select | save-files, screens-options | its fade wait repeats the light's pace |
@@ -173,7 +169,6 @@ mechanism and removes the copy.
 | `types::item_controls` | samus-intro-turns | the engine | |
 | `types::landing_load` | world-landing-load | screens-blackout hands on `Destination` | |
 | `types::options` | screens-options | boss-ceres-ridley, save-files, screens-blackout | |
-| `types::passage_fade` | world-doors | boss-ceres-ridley | |
 | `types::pitch` | audio-transport | none yet | |
 | `types::playback` | screens-playback | samus-intro-turns | |
 | `types::save_files` | save-files | samus-intro-entry, world-intro-rooms | |

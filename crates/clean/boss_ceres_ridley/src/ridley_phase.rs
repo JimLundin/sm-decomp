@@ -1,6 +1,6 @@
 use core::num;
 
-use types::ceres_getaway::{FlybyBeats, GetawayState};
+use crate::ceres_getaway::{FlybyBeats, GetawayState};
 
 use crate::ridley_wait::RidleyWait;
 use crate::roar::{RidleyLook, RoarFigure};

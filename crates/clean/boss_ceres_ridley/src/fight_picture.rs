@@ -1,6 +1,6 @@
+use crate::ceres_fight::WingBeat;
 use types::bounded::Bounded;
 use types::bounded_quantity;
-use types::ceres_fight::WingBeat;
 use types::{Pair, Px, Side};
 
 use crate::fight_wings::FightWings;

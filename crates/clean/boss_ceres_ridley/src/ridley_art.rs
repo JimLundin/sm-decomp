@@ -1,7 +1,7 @@
+use crate::ceres_fight::WingBeat;
 use enum_map::{Enum, EnumMap};
 use types::bounded::Bounded;
 use types::bounded_quantity;
-use types::ceres_fight::WingBeat;
 use types::{Pair, Side};
 
 use crate::baby::BabyLook;

@@ -1,6 +1,6 @@
 use boss_ceres_ridley::FadeSteps;
+use boss_ceres_ridley::passage_fade::PassageFade;
 use serde::Deserialize;
-use types::passage_fade::PassageFade;
 
 use super::source::Source;
 

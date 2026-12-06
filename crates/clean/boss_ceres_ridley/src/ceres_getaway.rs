@@ -2,7 +2,7 @@ use core::num;
 
 use serde::{Deserialize, Serialize};
 
-use crate::Pair;
+use types::Pair;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct OutOfTheWay;

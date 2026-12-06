@@ -1,5 +1,5 @@
+use crate::ceres_getaway::OutOfTheWay;
 use serde::{Deserialize, Serialize};
-use types::ceres_getaway::OutOfTheWay;
 use types::quake::QuakeRequest;
 use types::{Hit, Pair, Px};
 

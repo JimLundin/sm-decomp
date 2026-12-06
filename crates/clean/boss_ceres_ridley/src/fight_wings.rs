@@ -1,10 +1,10 @@
 use core::num;
 
+use crate::ceres_fight::WingBeat;
 use serde::{Deserialize, Serialize};
 use types::Pair;
 use types::bounded::Bounded;
 use types::bounded_quantity;
-use types::ceres_fight::WingBeat;
 
 const FIRST_BEAT: WingBeat = WingBeat::new(0).expect("the wing cycle starts at zero");
 const PLACED_BEAT_NUMBER: u8 = 5;

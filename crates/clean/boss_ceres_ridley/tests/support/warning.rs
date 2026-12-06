@@ -1,3 +1,4 @@
+use boss_ceres_ridley::ceres_progress::CeresDefeat;
 use boss_ceres_ridley::{
     CountdownStart, EscapeTrack, HeadingHold, PositionedGlyph, Stage, StrokeBeat, SubtitleHold,
     TypingWait, WARNING_GLOW_LOOKS, WarningArtProgress, WarningArtUpdate, WarningColourPair,
@@ -6,7 +7,6 @@ use boss_ceres_ridley::{
     WarningTypingProgress,
 };
 use serde::Deserialize;
-use types::ceres_progress::CeresDefeat;
 use types::options::Language;
 use types::{Colour, Look, Pair, Picture};
 

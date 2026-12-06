@@ -17,7 +17,7 @@ pub(super) fn run(
     match ridley.phase {
         RidleyPhase::Attacking(_) => return Err(Fault::RidleyAttacks),
         RidleyPhase::FakeRetreat => return Err(Fault::RidleyGivesUp),
-        RidleyPhase::Getaway(types::ceres_getaway::GetawayState::WarningReady) => {
+        RidleyPhase::Getaway(boss_ceres_ridley::ceres_getaway::GetawayState::WarningReady) => {
             return Err(Fault::RidleyWarning);
         }
         RidleyPhase::Getaway(_)

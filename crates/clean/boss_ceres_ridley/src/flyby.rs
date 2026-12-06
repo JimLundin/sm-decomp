@@ -1,10 +1,10 @@
 use core::num;
 
-use enum_map::{Enum, EnumMap};
-use types::bounded_quantity;
-use types::ceres_getaway::{
+use crate::ceres_getaway::{
     FlybyBabyBeat, FlybyProgress, FlybyTurn, FlybyWingBeat, GetawayState, OutOfTheWay,
 };
+use enum_map::{Enum, EnumMap};
+use types::bounded_quantity;
 use types::quake::{QuakeDirection, QuakeDuration, QuakeKind, QuakeReach, QuakeRequest, QuakeSize};
 use types::{Colour, GameFrames, Pair, Picture};
 

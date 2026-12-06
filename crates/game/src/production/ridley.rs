@@ -60,8 +60,8 @@ fn flyby_content(
             boss_ceres_ridley::FlybyBabyLook::Third => third,
         },
         wing_looks: enum_map::enum_map! {
-            types::ceres_getaway::FlybyWingBeat::First => types::Picture::default(),
-            types::ceres_getaway::FlybyWingBeat::Second => second,
+            boss_ceres_ridley::ceres_getaway::FlybyWingBeat::First => types::Picture::default(),
+            boss_ceres_ridley::ceres_getaway::FlybyWingBeat::Second => second,
         },
     })
 }
