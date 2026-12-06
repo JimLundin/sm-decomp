@@ -90,7 +90,10 @@ ROM-derived bytes never go in commits or logs ([ORACLE §7](ORACLE.md#7-data-the
 
 ## The clean room
 
-13. *Retired.*
+13. The clean room is paused while the clean crates are repaired: no confined round starts, and
+    repair lanes reshape the clean crates without changing behaviour or reading the original
+    ([MODEL decision 42](architecture/MODEL.md#1-the-goal-and-what-is-exact)). Rules 13a, 16 to
+    18 and 20a's round steps wait for the revised procedure.
 13a. Implementers never see the original; the export, the box and the scans enforce it
     ([MODEL §5](architecture/MODEL.md#5-how-the-work-is-planned)). A domain is verifiable on
     its own and planned by mechanism (MODEL §5).
