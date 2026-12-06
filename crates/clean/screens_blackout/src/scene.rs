@@ -2,14 +2,15 @@ use serde::{Deserialize, Serialize};
 use types::Palette;
 use types::ceres_blackout::FinishedPasses;
 use types::landing_load::Destination;
+use types::light::{AtEnd, FadeCount, FadeRow, Levels, Pace, Progress, Way, fade};
 use types::options::Language;
 use types::supplies::Supplies;
 use types::zebes::SubtitleChoice;
 
 use crate::hud::{CountdownRuns, Health, LockedStatusBar, Mover, OrdinaryHudInputs};
 use crate::state::{
-    BlackoutLight, BlackoutPhase, BlackoutState, FlightRoute, PreparedPicture, PublishedPicture,
-    ShaftStage, TimerActivity, TimerCentiseconds, TimerSprite, WaitPasses, WorkPass,
+    BlackoutPhase, BlackoutState, FlightRoute, PreparedPicture, PublishedPicture, ShaftStage,
+    TimerActivity, TimerCentiseconds, TimerSprite, WaitPasses, WorkPass,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -206,21 +207,18 @@ fn waited(wait: WaitPasses) -> BlackoutPhase {
         .map_or(BlackoutPhase::Fade, BlackoutPhase::Hold)
 }
 
-const fn dim(state: &mut BlackoutState) {
-    state.light = dimmer(state.light);
-    if matches!(state.light, BlackoutLight::ForcedBlank) {
-        state.phase = BlackoutPhase::AwaitBlank;
-    }
-}
+pub const PLATFORM_DIMS: FadeRow = FadeRow {
+    way: Way::Darken,
+    step: Levels::ONE,
+    pace: Pace::EVERY_FRAME,
+    at_end: AtEnd::Settles,
+};
 
-const fn dimmer(light: BlackoutLight) -> BlackoutLight {
-    let lowered = match light {
-        BlackoutLight::Lit(level) => level.lower(),
-        BlackoutLight::ForcedBlank => None,
-    };
-    match lowered {
-        Some(level) => BlackoutLight::Lit(level),
-        None => BlackoutLight::ForcedBlank,
+const fn dim(state: &mut BlackoutState) {
+    let faded = fade(state.light, FadeCount::ZERO, PLATFORM_DIMS);
+    state.light = faded.light;
+    if matches!(faded.progress, Progress::Done) {
+        state.phase = BlackoutPhase::AwaitBlank;
     }
 }
 

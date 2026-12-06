@@ -7,11 +7,12 @@ use import::rom::{Lorom, RomAddress};
 use oracle_record::FrameRecord;
 use save_files::SaveFormat;
 use screens_blackout::{
-    BlackoutLevel, BlackoutLight, BlackoutPhase, BlackoutState, BlackoutTimer, FinishedPasses,
-    OrdinaryHudInputs, PreparedPicture, PublishedPicture, RoomName, ShaftStage, StatusBarFrames,
-    StatusBarStock, TimerActivity, TimerCentiseconds, TimerSprite, WorkPass,
+    BlackoutPhase, BlackoutState, BlackoutTimer, FinishedPasses, OrdinaryHudInputs,
+    PreparedPicture, PublishedPicture, RoomName, ShaftStage, StatusBarFrames, StatusBarStock,
+    TimerActivity, TimerCentiseconds, TimerSprite, WorkPass,
 };
 use std::num::Wrapping;
+use types::light::{Level, ScreenLight};
 use types::supplies::{Reserve, Supplies};
 use types::{
     Facing, Pair, RandomNumber, RandomSequence, WholeEnergy,
@@ -44,7 +45,11 @@ pub(in crate::replay) fn read(
 ) -> Result<State, Outcome> {
     let bad = || data_failure(Some(r.index), "blackout start owners");
     let ram = &r.wram;
-    let light = |n| BlackoutLevel::new(n).map_or(BlackoutLight::ForcedBlank, BlackoutLight::Lit);
+    let light = |n| {
+        Level::new(n)
+            .filter(|level| *level != Level::BLACK)
+            .map_or(ScreenLight::BLACK, ScreenLight::Lit)
+    };
     let timer_sprites = |o: &Oam| {
         o.low
             .iter()

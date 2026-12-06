@@ -42,9 +42,9 @@ fn pending() -> (State, Content) {
     let o = Owners {
         scene: BlackoutState {
             phase: BlackoutPhase::AwaitBlank,
-            light: BlackoutLight::ForcedBlank,
+            light: ScreenLight::BLACK,
             published: PublishedPicture {
-                light: BlackoutLight::FULL,
+                light: ScreenLight::FULL,
                 timer_sprites: vec![TimerSprite(29)],
                 colours: Palette([types::Colour::BLACK; types::PALETTE_SLOTS]),
             },
@@ -167,7 +167,7 @@ fn a_restored_save_publishes_the_room_before_dispatching_once() {
 fn lit_room(state: &mut State, phase: BlackoutPhase) {
     let scene = &mut state.owners.scene;
     scene.phase = phase;
-    scene.light = BlackoutLight::FULL;
+    scene.light = ScreenLight::FULL;
     scene.pass = WorkPass::Finished;
 }
 

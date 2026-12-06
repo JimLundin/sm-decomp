@@ -4,13 +4,14 @@ use core::num::Wrapping;
 
 use enum_map::EnumMap;
 use screens_blackout::{
-    BlackoutLevel, BlackoutLight, BlackoutPhase, BlackoutState, BlackoutTimer, CountdownRuns, Cut,
-    DepartureHandoff, FinishedPasses, FlightRoute, Health, MUSIC_STOP_DELAY, OrdinaryHudInputs,
-    PassSprite, PublishedPicture, Reach, Request, RoomName, RoomPass, RoomWork, ShaftStage,
-    SoundChannel, StatusBarFrames, StatusBarStock, Surroundings, TimerActivity, TimerCentiseconds,
-    TimerSprite, WaitPasses, WorkPass, advance,
+    BlackoutPhase, BlackoutState, BlackoutTimer, CountdownRuns, Cut, DepartureHandoff,
+    FinishedPasses, FlightRoute, Health, MUSIC_STOP_DELAY, OrdinaryHudInputs, PassSprite,
+    PublishedPicture, Reach, Request, RoomName, RoomPass, RoomWork, ShaftStage, SoundChannel,
+    StatusBarFrames, StatusBarStock, Surroundings, TimerActivity, TimerCentiseconds, TimerSprite,
+    WaitPasses, WorkPass, advance,
 };
 use types::landing_load::Destination;
+use types::light::{Level, ScreenLight};
 use types::options::Language;
 use types::save_files::ExploredCells;
 use types::supplies::{Reserve, ReserveMode, Stock, Supplies};
@@ -70,9 +71,9 @@ fn published(bits: u16) -> Cut {
 fn in_shaft() -> BlackoutState {
     BlackoutState {
         phase: BlackoutPhase::Shaft,
-        light: BlackoutLight::Lit(BlackoutLevel::new(5).unwrap()),
+        light: ScreenLight::Lit(Level::new(5).unwrap()),
         published: PublishedPicture {
-            light: BlackoutLight::Lit(BlackoutLevel::new(5).unwrap()),
+            light: ScreenLight::Lit(Level::new(5).unwrap()),
             timer_sprites: Vec::new(),
             colours: colours(0),
         },
@@ -127,10 +128,7 @@ fn the_scene_runs_from_the_reach_to_the_dispatch() {
         );
     }
     assert_eq!(state.phase, BlackoutPhase::Fade);
-    assert_eq!(
-        state.light,
-        BlackoutLight::Lit(BlackoutLevel::new(5).unwrap())
-    );
+    assert_eq!(state.light, ScreenLight::Lit(Level::new(5).unwrap()));
     assert_eq!(state.timer.time, TimerCentiseconds(4_990));
     assert_eq!(state.finished, FinishedPasses(162));
     assert_eq!(state.status_bar_frames, StatusBarFrames(56));
@@ -138,23 +136,20 @@ fn the_scene_runs_from_the_reach_to_the_dispatch() {
     for _ in 0..4 {
         whole_pass(&mut state, Reach::NotReached);
     }
-    assert_eq!(
-        state.light,
-        BlackoutLight::Lit(BlackoutLevel::new(1).unwrap())
-    );
+    assert_eq!(state.light, ScreenLight::Lit(Level::new(1).unwrap()));
     let before_blank = state.finished;
 
     let blank = advance(&mut state, begin(Reach::NotReached));
     assert!(matches!(only_pass(&blank).work, RoomWork::Locked(_)));
     assert_eq!(state.phase, BlackoutPhase::AwaitBlank);
-    assert_eq!(state.light, BlackoutLight::ForcedBlank);
+    assert_eq!(state.light, ScreenLight::BLACK);
     for held in [Cut::Continue, published(2), begin(Reach::NotReached)] {
         assert_eq!(advance(&mut state, held), NOTHING);
     }
     assert_eq!(state.finished, before_blank);
     assert_eq!(
         state.published.light,
-        BlackoutLight::Lit(BlackoutLevel::new(1).unwrap())
+        ScreenLight::Lit(Level::new(1).unwrap())
     );
 
     let route = FlightRoute::ZebesFlight;
@@ -186,7 +181,7 @@ fn the_scene_runs_from_the_reach_to_the_dispatch() {
 
     assert_eq!(advance(&mut state, published(3)), NOTHING);
     assert_eq!(state.finished, before_blank.counted_up());
-    assert_eq!(state.published.light, BlackoutLight::ForcedBlank);
+    assert_eq!(state.published.light, ScreenLight::BLACK);
     assert_eq!(state.published.timer_sprites, timer_sprites());
     assert_eq!(advance(&mut state, published(4)), NOTHING);
     assert_eq!(state.finished, before_blank.counted_up());
@@ -222,7 +217,5 @@ fn a_prepared_wait_pass_survives_a_restore() {
 fn out_of_range_values_are_refused() {
     assert!(WaitPasses::new(0).is_none());
     assert!(WaitPasses::new(61).is_none());
-    assert!(BlackoutLevel::new(0).is_none());
-    assert!(BlackoutLevel::new(16).is_none());
     assert!(toml::from_str::<BlackoutState>("x").is_err());
 }

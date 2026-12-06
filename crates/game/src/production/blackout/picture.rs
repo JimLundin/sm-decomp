@@ -1,11 +1,11 @@
 use super::Fault;
 use crate::production::hud::CountdownFigures;
 use crate::state::video::{
-    BgMode, Brightness, CGRAM_COLOURS, Colour, Layer, NmiBatch, Registers, Video, VramWord,
+    BgMode, CGRAM_COLOURS, Colour, Layer, NmiBatch, Registers, Video, VramWord,
 };
 use data::assets::countdown::Figures;
 use interface_hud::CountdownPicture;
-use screens_blackout::{BlackoutLight, TimerSprite};
+use screens_blackout::TimerSprite;
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -58,14 +58,6 @@ pub(super) fn colours(cgram: &[Colour; CGRAM_COLOURS]) -> Result<types::Palette,
         *slot = types::Colour::new(word.0).ok_or(Fault::Picture)?;
     }
     Ok(palette)
-}
-
-pub(super) fn light(registers: &mut Registers, light: BlackoutLight) {
-    registers.forced_blank = light == BlackoutLight::ForcedBlank;
-    registers.brightness = Brightness(match light {
-        BlackoutLight::ForcedBlank => 0,
-        BlackoutLight::Lit(level) => level.get(),
-    });
 }
 
 pub(super) fn sprites_only(registers: &mut Registers) {
