@@ -36,32 +36,32 @@ entry here becomes landed.
 
 | Mechanism | What it holds | Lives in | Issue | Status | A spec has it when it has |
 | --- | --- | --- | --- | --- | --- |
-| Instruction lists, `Program<F>` | the steps an actor or scene runs: show, hold, repeat, signal, spawn, end | `types::program` | #1178, #1179, #1180, #1155 | planned | a script, animation track, frame list, typing effect or scripted reaction it steps itself |
-| The screen's light, `types::light` | the screen's level, blank or lit, and the fade rows that change it | `types::light` | #1181 | planned | a fade counter, a level or brightness type, or a fade-in or fade-out stage |
+| Instruction lists, `Program<F>` | the steps an actor or scene runs: show, hold, repeat, signal, spawn, end | `types::program` | #1178, #1179, #1180, #1155 | landed | a script, animation track, frame list, typing effect or scripted reaction it steps itself |
+| The screen's light, `types::light` | the screen's level, blank or lit, and the fade rows that change it | `types::light` | #1181 | landed | a fade counter, a level or brightness type, or a fade-in or fade-out stage |
 | Sprite pieces, `types::sprite` | pieces, figures and their boxes, the plane's clip and the counted draw | `types::sprite` | #1161, #1176 | planned | its own sprite piece, offset, clip test or sprite count |
 | The cut and what follows it, `types::cut` | a cut, what comes after it, and the count of finished frames | `types::cut` | #1161 | planned | a "frame finished" flag or a finished-frame counter |
 | A wait in frames, `types::wait` | when a countdown runs out, using a checked range for its count | `types::wait` | #1161, #1216 | planned | a countdown with the same expiry rule |
-| Checked ranges, `Bounded<Storage, MIN, MAX>` | the checked number behind a domain quantity | `types::bounded` | #1216 | planned | a scalar with its own range check |
+| Checked ranges, `Bounded<Storage, MIN, MAX>` | the checked number behind a domain quantity | `types::bounded` | #1216 | landed | a scalar with its own range check |
 | The HUD's inputs, `types::hud` | what the HUD reads each frame: energy, reserve, ammunition, status | `types::hud` | #1161 | planned | a copy of the HUD's inputs |
 | Actor slots, `Slots<P>` | the slot store of one actor family and its spawn and despawn rule | `types::slots` | #1177 | planned | a slot store, pool or spawn list |
 | The actor turn, `ActorTurn` | one actor's turn and its result: touches, shakes, sounds | `types::actor` | #1177 | planned | a turn method, result struct or fold per actor kind |
 | Phase tables, `types::phase` | a chain of phase rows: what each plays and when it exits | `types::phase` | #1175 | planned | a stage or phase enum with its own stepper, or a count per phase |
 | Sound cues, `CueKey` and the cue bank | a cue's key, and its group, protection and clip as a bank row | `types::cue`, `types::audio` | #1173 | planned | a sound enum, channel or queue number, or a per-sound allowance |
-| Her supplies, `Supplies` | energy capacity, the reserve and each ammunition's count and capacity | `types::supplies` | #1138 | planned | a copy of her energy, a count and capacity pair, or an ammunition or selection enum |
+| Her supplies, `Supplies` | energy capacity, the reserve and each ammunition's count and capacity | `types::supplies` | #1138 | landed | a copy of her energy, a count and capacity pair, or an ammunition or selection enum |
 | Sets of her poses, `PoseSet` | a set of poses, matched on each of a pose's parts | `types` | #1174 | planned | a pose matcher or a table of pose classes |
 | Her dress, `Dress`, and the medium, `Felt` | her suit and spin from her items, and the medium as her suit feels it | `types::dress`, `types::medium` | #1172 | planned | its own suit or spin from items, or a liquid table |
-| The plane's transform, `types::plane` | the rotated and zoomed plane's pose and its transform | `types::plane` | #1182 | planned | a rotate-and-zoom matrix, a sine table or a plane pose type |
+| The plane's transform, `types::plane` | the rotated and zoomed plane's pose and its transform | `types::plane` | #1182 | landed | a rotate-and-zoom matrix, a sine table or a plane pose type |
 | Collision boxes and overlap rules, `types::collision` | boxes, edges and the three overlap rules | `types::collision` | #1176 | planned | its own hitbox, contact box table or overlap test |
 | The weapon table, `WeaponRow` | each beam, missile and bomb as a row with its motion | `types::weapons` | #1171 | planned | a fire, flight or burst function per weapon, or a match on the weapon's kind |
 | The behaviour catalogue, read from the spec | the behaviour entries, read from the spec by one test per crate | `vector_file::spec` | #1183 | landed | a catalogue struct of its own |
-| The State codec, `canonical` | every State's bytes, through serde | `canonical` | #1192 | planned | a codec, shape pin or field diff of its own |
+| The State codec, `canonical` | every State's bytes, through serde | `canonical` | #1192 | landed | a codec, shape pin or field diff of its own |
 | The world state, `World` | every domain's State in one struct, admitted with a selection of systems | `game::world` | #1193, #1194, #1195 | planned | a State per scope, or one domain's State held again in each scene |
 | Imported content, `Content` | the imported rows, one shape per kind: colour, cell, registry | `data::assets` | #1197 to #1203 | planned | its own colour, tilemap cell, registry or content set |
 
 ### Instruction lists: `Program<F>` (#1178)
 
-- **Lives in** `types::program`, `crates/clean/types/src/program.rs` (planned). A family's rows go
-  in its domain's module of `types`.
+- **Lives in** `types::program`, `crates/clean/types/src/program.rs`. A family's rows go
+  in its domain's own crate.
 - **Holds** a list of `Step<F>` (show, go to, repeat, signal, spawn, a family step, end), the
   `Cursor` that walks it, and `run`, which steps one frame.
 - **Replaces** 16 interpreters written by hand. Nine are actor lists: the blocks' reactions, the
@@ -73,10 +73,10 @@ entry here becomes landed.
 
 ### The screen's light: `types::light` (#1181)
 
-- **Lives in** `crates/clean/types/src/light.rs` (planned).
+- **Lives in** `crates/clean/types/src/light.rs`.
 - **Holds** `ScreenLight`, the screen's level, blank or lit; `FadeRow`, one fade's pace and end;
   and `fade`, which steps the light by a row. The observer's `ScreenFades` entry in
-  `docs/behaviours/screen-light.md` (planned) states the rule, and each screen's spec cites its
+  `docs/behaviours/screen-light.md` states the rule, and each screen's spec cites its
   rows.
 - **Replaces** ten fade copies (boot, title, file select, options, arrival, intro, flight, Zebes,
   explosion, blackout), six light types, six level types and seven fade counters, with
@@ -151,7 +151,7 @@ slope cell holds its resolved `TerrainGeometry` and its flag. Checkpoints keep t
 
 ### Her supplies: `Supplies` (#1138)
 
-- **Lives in** `crates/clean/types/src/supplies.rs` (planned).
+- **Lives in** `crates/clean/types/src/supplies.rs`.
 - **Holds** `Supplies`: her energy capacity, the `Reserve` and a `Stock` (count and capacity)
   for each `Ammo`. `samus_health` owns her current energy, and the run owns `Supplies`.
 - **Replaces** the 3 to 5 holders of each of energy, capacity, reserve and ammunition, six energy
@@ -178,8 +178,8 @@ slope cell holds its resolved `TerrainGeometry` and its flag. Checkpoints keep t
 
 ### The plane's transform: `types::plane` (#1182)
 
-- **Lives in** `crates/clean/types/src/plane.rs` (planned). The observer's `PlaneTransforms`
-  entry goes in `docs/behaviours/plane.md` (planned).
+- **Lives in** `crates/clean/types/src/plane.rs`. The observer's `PlaneTransforms`
+  entry goes in `docs/behaviours/plane.md`.
 - **Holds** `PlanePose` (angle and zoom) and `transform`, which gives the plane's matrix.
 - **Replaces** flight's and Zebes' copies of the rule, game's conversion for the explosion, and
   three pose types. About -190 lines.
