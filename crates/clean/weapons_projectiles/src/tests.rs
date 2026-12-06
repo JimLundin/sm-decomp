@@ -1291,6 +1291,15 @@ fn state(r: &StateRecord) -> Result<State, String> {
 fn empty_state() -> State {
     State::newly_created()
 }
+fn flying_alone(body: ShotBody) -> State {
+    let mut s = empty_state();
+    s.count = ShotCount(1);
+    s.slots[ShotSlot::Slot0] = ShotState::Flying {
+        body,
+        consumed: false,
+    };
+    s
+}
 fn creation(r: &CreatedBefore) -> Result<CreatedAfter, String> {
     let missile = missile_content();
     let mut replaced = state(&r.state)?;
@@ -2259,12 +2268,7 @@ fn ordinary_late_consumption_and_drawing() -> Result<(), String> {
         appearance: Some("Dots".into()),
         ..BodyRecord::default()
     })?;
-    let mut s = empty_state();
-    s.count = ShotCount(1);
-    s.slots[ShotSlot::Slot0] = ShotState::Flying {
-        body: initial.clone(),
-        consumed: false,
-    };
+    let mut s = flying_alone(initial.clone());
     let i = input(&InputRecord {
         mode: Some("ShotsOnly".into()),
         room_screens: Some([0, 0]),
@@ -2440,12 +2444,7 @@ fn ordinary_zero_content_hold_and_trail_interval() -> Result<(), String> {
         appearance: Some("Dots".into()),
         ..BodyRecord::default()
     })?;
-    let mut s = empty_state();
-    s.count = ShotCount(1);
-    s.slots[ShotSlot::Slot0] = ShotState::Flying {
-        body: initial.clone(),
-        consumed: false,
-    };
+    let mut s = flying_alone(initial.clone());
     let mut c = invented_content(radius(TEST_RADIUS));
     c.clips
         .get_mut(&initial.clip)
