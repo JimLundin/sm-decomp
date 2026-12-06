@@ -1,4 +1,4 @@
-use types::intro::{Blanking, Brightness, BrightnessLevel, FadeFrames, IntroStage, IntroState};
+use crate::intro::{Blanking, Brightness, BrightnessLevel, FadeFrames, IntroStage, IntroState};
 
 use crate::report::{Equipment, IntroEvent, Report};
 use crate::rules::Rules;

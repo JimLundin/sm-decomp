@@ -85,7 +85,7 @@ pub(in crate::replay) fn admit(case: &Case, sources: &Sources) -> Result<Admitte
         mut reading,
     } = Scenes::import(&sources.rom, Part::Flashback)?;
     let state = reading
-        .page_seed(&seed, types::intro::IntroStage::PageOneWaits)
+        .page_seed(&seed, screens_intro::intro::IntroStage::PageOneWaits)
         .map_err(|outcome| at(start, outcome))?;
     let mut controller = Controller::seeded(&seed.wram)?;
     let mut began = seed.clone();

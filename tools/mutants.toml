@@ -1205,11 +1205,11 @@ rule = "screens-intro/ScriptSteps"
 responsibility = "intro"
 file = "crates/game/src/production/played/intro.rs"
 before = '''        caret: enum_map! {
-            types::intro::CaretScript::Steady => scene.caret_steady.clone(),
-            types::intro::CaretScript::Blinking => scene.caret_blinking.clone(),
+            screens_intro::intro::CaretScript::Steady => scene.caret_steady.clone(),
+            screens_intro::intro::CaretScript::Blinking => scene.caret_blinking.clone(),
         },'''
 after = '''        caret: {
-            let hold_longer = |mut script: types::intro::Script| {
+            let hold_longer = |mut script: screens_intro::intro::Script| {
                 for step in &mut script.0 {
                     if let types::program::Step::Show { hold, .. } = step
                         && let Some(longer) = types::program::Frames::new(hold.get().saturating_add(1))
@@ -1220,8 +1220,8 @@ after = '''        caret: {
                 script
             };
             enum_map! {
-                types::intro::CaretScript::Steady => hold_longer(scene.caret_steady.clone()),
-                types::intro::CaretScript::Blinking => hold_longer(scene.caret_blinking.clone()),
+                screens_intro::intro::CaretScript::Steady => hold_longer(scene.caret_steady.clone()),
+                screens_intro::intro::CaretScript::Blinking => hold_longer(scene.caret_blinking.clone()),
             }
         },'''
 case = "intro/discovery-through-examination"
@@ -1233,7 +1233,7 @@ responsibility = "intro"
 file = "crates/game/src/production/played/intro.rs"
 before = "    state.intro = next;"
 after = """    if report.events.contains(&screens_intro::IntroEvent::PictureSelected(screens_intro::ScenePicture::Delivery)) {
-        next.pan = types::intro::Pan::new(31).unwrap();
+        next.pan = screens_intro::intro::Pan::new(31).unwrap();
     }
     state.intro = next;"""
 case = "intro/discovery-through-examination"
@@ -1684,8 +1684,8 @@ name = "played-intro-flight-waits-until-shown"
 rule = "screens-intro/IntroEnds"
 responsibility = "played"
 file = "crates/game/src/production/played/flight.rs"
-before = "if intro.intro.stage != types::intro::IntroStage::Done {"
-after = "if intro.intro.stage != types::intro::IntroStage::Done || intro.intro.brightness == types::intro::Brightness::BLANKED {"
+before = "if intro.intro.stage != screens_intro::intro::IntroStage::Done {"
+after = "if intro.intro.stage != screens_intro::intro::IntroStage::Done || intro.intro.brightness == screens_intro::intro::Brightness::BLANKED {"
 case = "played any-intro-6012 1 1532"
 
 [[fault]]
@@ -1702,8 +1702,8 @@ name = "played-boot-intro-flight-waits-until-shown"
 rule = "screens-intro/IntroEnds"
 responsibility = "played"
 file = "crates/game/src/production/played/flight.rs"
-before = "if intro.intro.stage != types::intro::IntroStage::Done {"
-after = "if intro.intro.stage != types::intro::IntroStage::Done || intro.intro.brightness == types::intro::Brightness::BLANKED {"
+before = "if intro.intro.stage != screens_intro::intro::IntroStage::Done {"
+after = "if intro.intro.stage != screens_intro::intro::IntroStage::Done || intro.intro.brightness == screens_intro::intro::Brightness::BLANKED {"
 case = "played any-power-on 0 7513"
 
 [[fault]]

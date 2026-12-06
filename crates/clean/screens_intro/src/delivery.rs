@@ -1,6 +1,6 @@
 use core::num::Wrapping;
 
-use types::intro::{Baby, BabyScript, IntroState, PageScript, Pan, ScriptPlace};
+use crate::intro::{Baby, BabyScript, IntroState, PageScript, Pan, ScriptPlace};
 use types::{Pair, Px};
 
 use crate::content::IntroContent;

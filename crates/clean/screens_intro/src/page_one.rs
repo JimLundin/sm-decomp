@@ -1,4 +1,4 @@
-use types::intro::{EyesScript, FadeFrames, IntroStage, IntroState, PageScript, ScriptPlace};
+use crate::intro::{EyesScript, FadeFrames, IntroStage, IntroState, PageScript, ScriptPlace};
 
 use crate::content::IntroContent;
 use crate::dissolve::DISSOLVE_FROM;

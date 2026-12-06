@@ -1,4 +1,4 @@
-use types::intro::{FadingColour, FadingColours, IntroStage, IntroState};
+use crate::intro::{FadingColour, FadingColours, IntroStage, IntroState};
 use types::{Colour, Palette};
 
 use crate::content::{Dissolve, IntroContent};

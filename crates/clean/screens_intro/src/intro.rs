@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
-use crate::program::{self, At, Cursor, Frames, NoRow, StepIndex};
-use crate::{Pair, Px};
+use types::program::{self, At, Cursor, Frames, NoRow, StepIndex};
+use types::{Pair, Px};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum IntroStage {

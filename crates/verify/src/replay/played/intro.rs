@@ -12,16 +12,16 @@ use game::production::played::intro::{self, FightInput, FrameEnd};
 use import::intro::{ListPlaces, Places};
 use import::rom::Rom;
 use oracle_record::FrameRecord;
+use screens_intro::intro::{
+    Baby, BabyScript, Blanking, Brightness, BrightnessLevel, Caret, CaretScript, ClickTurn,
+    ColourSet, EyesScript, FadeFrames, FadingColour, FadingColours, FightVisibility, Glow, Glows,
+    IntroStage, IntroState, PageScript, Pan, ScriptPlace, Shows, StageWait, TextPlace,
+};
 use screens_intro::{
     Equipment, FightReply, FlashbackRequest, IntroContent, IntroEvent, Language, MusicRequest,
     PictureLayout, Report as Frame, Rules, TextTiles, TrackReply,
 };
 use std::path::Path;
-use types::intro::{
-    Baby, BabyScript, Blanking, Brightness, BrightnessLevel, Caret, CaretScript, ClickTurn,
-    ColourSet, EyesScript, FadeFrames, FadingColour, FadingColours, FightVisibility, Glow, Glows,
-    IntroStage, IntroState, PageScript, Pan, ScriptPlace, Shows, StageWait, TextPlace,
-};
 use types::program::{At, Cursor, Frames, Step, StepIndex, Times};
 use types::{Colour, Pair, Palette};
 

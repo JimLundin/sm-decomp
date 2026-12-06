@@ -1,4 +1,4 @@
-use types::intro::{ColourSet, TextPlace};
+use crate::intro::{ColourSet, TextPlace};
 use types::{Pair, Palette, Px};
 
 use crate::music::MusicRequest;

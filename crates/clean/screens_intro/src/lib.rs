@@ -8,6 +8,7 @@ mod dissolve;
 mod fade;
 mod flashback;
 mod frame;
+pub mod intro;
 mod language;
 mod music;
 mod opening;

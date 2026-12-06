@@ -1,6 +1,6 @@
 use core::num::Wrapping;
 
-use types::intro::{IntroStage, IntroState};
+use crate::intro::{IntroStage, IntroState};
 
 use crate::dissolve::on_beat;
 use crate::scene::SETTLED_PICTURE_HEIGHT;

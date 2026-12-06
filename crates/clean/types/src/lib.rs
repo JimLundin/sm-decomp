@@ -15,7 +15,6 @@ pub mod ceres_shaft;
 pub mod colour_effects;
 pub mod discovery;
 pub mod file_select;
-pub mod intro;
 pub mod item_controls;
 pub mod landing_load;
 pub mod light;

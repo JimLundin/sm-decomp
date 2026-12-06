@@ -1,5 +1,5 @@
+use crate::intro::{Baby, Caret, IntroStage, IntroState, RoomTurnCheckpoint, ScriptPlace};
 use serde::{Deserialize, Serialize};
-use types::intro::{Baby, Caret, IntroStage, IntroState, RoomTurnCheckpoint, ScriptPlace};
 use types::program::{self, StepIndex};
 use types::{Pair, Px};
 

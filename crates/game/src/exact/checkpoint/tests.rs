@@ -49,8 +49,8 @@ fn held_clean_states_round_trip() {
     });
 
     round_trips(&screens_intro::RoomTurnAwaited::restore(
-        types::intro::RoomTurnCheckpoint {
-            hide: types::intro::FightHide::Asked,
+        screens_intro::intro::RoomTurnCheckpoint {
+            hide: screens_intro::intro::FightHide::Asked,
         },
     ));
     round_trips(&screens_intro::FightReply::ReadyToReturn);

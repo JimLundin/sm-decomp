@@ -3,17 +3,17 @@
 use core::num::Wrapping;
 
 use enum_map::EnumMap;
+use screens_intro::intro::{
+    Brightness, Caret, CaretScript, ClickTurn, FadeFrames, FadingColours, FightHide,
+    FightVisibility, Glows, IntroStage, IntroState, PageScript, Pan, RoomTurnCheckpoint,
+    ScriptPlace, StageWait, TextPlace,
+};
 use screens_intro::{
     DiscoveryReply, DiscoveryRequest, DissolveSets, FightReply, FlashbackRequest,
     FrameAwaitingReply, FrameInputs, IntroContent, IntroEvent, Letter, Report, RoomTurnAwaited,
     Rules, Shows, Step, TextTiles, TrackReply, begin_frame, step,
 };
 use serde::{Deserialize, Serialize};
-use types::intro::{
-    Brightness, Caret, CaretScript, ClickTurn, FadeFrames, FadingColours, FightHide,
-    FightVisibility, Glows, IntroStage, IntroState, PageScript, Pan, RoomTurnCheckpoint,
-    ScriptPlace, StageWait, TextPlace,
-};
 use types::program::{At, Frames, Program, StepIndex};
 use types::{Colour, PALETTE_SLOTS, Pair, Palette};
 
