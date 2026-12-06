@@ -44,6 +44,40 @@ need is in this repository; read nothing outside it.
   read where it lives, rather than copied forward or handed back by an accessor that adds
   nothing.
 
+## One engine, written once
+
+Every clean crate is part of one engine, and a reader moves between them. Read the neighbours
+before adding a type: `types`, and each crate that gives a value to yours or takes one from it.
+
+- **A concept has one type in `crates/clean`.** A point, a fixed-point position, a direction, a
+  box, a parity, a slot, a palette, a level of light, her supplies: use the one that exists. A
+  type with the same fields as another, or a conversion between two types that say one thing,
+  is a finding wherever it sits, game's wiring included.
+- **A value two crates exchange is defined once.** A request, a reply, a report or an event that
+  one crate gives and another takes is one type, defined by the crate that gives it or in
+  `types` when neither depends on the other. Neither end restates it.
+- **`types` holds only what two crates use.** A mechanism or a word of the shared vocabulary
+  goes there. One domain's State, its Rules and its content rows stay in its own crate, however
+  many of the game's crates read them.
+- **A bounded quantity is declared with `bounded_quantity!`.** No range-checked newtype has a
+  hand-written `new`, getter, `TryFrom` or step. A count of frames left is one kind of
+  quantity with one name for its step down.
+- **A timed sequence is rows.** Steps that each show something for a count of frames are rows
+  of `types::program` or of one clip type, read by one cursor. A sequence is never an enum with
+  a variant per step and a `next` that matches them in order.
+- **A crate has one State, one frame entry and one report.** A caller steps the crate once a
+  frame. Parts that must run in an order run in that order inside the crate, never through
+  the caller. What a frame produced is a list of events, or a report whose fields are always
+  meaningful, never a struct of options the caller must fold.
+- **A yes or no is a `bool` field or an event's variant.** No enum of one variant, no unit
+  struct that only says something happened, no tuple struct around one `bool`.
+- **A public name means one thing across `crates/clean`.** Two crates don't each have a
+  `Slowdown`, a `Palette` or a `MusicRequest` unless it is the same type.
+- **A vector test reads the model's own types.** The harness deserialises a vector into the
+  types the model exports and calls the crate's frame entry. It holds no enum that mirrors a
+  model enum, no table of names to variants and no copy of a production table, and it makes no
+  internal function public.
+
 ## What the model checks, and what it leaves to others
 
 The model stays **total**: it doesn't refuse content or rules outside the spec, and every value
