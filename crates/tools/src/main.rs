@@ -4,17 +4,12 @@ use std::io::Write;
 use std::process::ExitCode;
 
 fn usage() -> String {
-    format!(
-        "usage: {}\n       {}",
-        engine_size::USAGE,
-        verify::report::USAGE
-    )
+    format!("usage: {}", engine_size::USAGE)
 }
 
 fn run(args: &[String]) -> Result<String, String> {
     match args {
         [command, rest @ ..] if command == "engine-size" => engine_size::run(rest),
-        [command, rest @ ..] if command == "report" => verify::report::run(rest),
         _ => Err(usage()),
     }
 }

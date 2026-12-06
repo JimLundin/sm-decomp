@@ -431,5 +431,5 @@ doesn't fall, root integration and review, not implementation, set the pace.
    chains may cover pausing (check before recording). Rare boss phases need segment rows.
 
 The plan's domains, their waves and their progress are data in [domains.toml](domains.toml),
-from which `verify::report` draws the dashboard's milestone. Its stretches come from
+from which the dashboard draws its milestone. Its stretches come from
 [movie-progress.toml](../../scenarios/replay/movie-progress.toml).
