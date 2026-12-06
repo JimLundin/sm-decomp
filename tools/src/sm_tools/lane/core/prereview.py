@@ -5,7 +5,7 @@ lazy from collections.abc import Mapping, Sequence
 
 from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
-from sm_tools.repository.markdown import link_only, parse
+from sm_tools.repository.core.markdown import link_only, parse
 
 DASHES = FrozenList(("\u2014", "\u2013"))
 MAX_COLUMNS = 100
