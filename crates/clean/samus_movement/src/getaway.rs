@@ -1,4 +1,5 @@
 use core::num;
+use types::bounded::Bounded;
 use types::{Action, Fixed, Parts, Pose, Px, Side, fixed};
 
 const DOWNWARD_SPEED: Fixed = num::Wrapping(0x0005_0000);
@@ -20,21 +21,18 @@ impl Getaway {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Slowdown(u8);
+const MOST_HALVINGS: u16 = 5;
+
+types::bounded_quantity! {
+    pub struct Slowdown(Bounded<u8, 0, MOST_HALVINGS>) as u8;
+}
 
 impl Slowdown {
-    pub const NONE: Self = Self(0);
-    const MAX_INPUT: u8 = 5;
+    pub const NONE: Self = Self(Bounded::LOWEST);
     const MAX_APPLIED: u8 = 4;
 
-    #[must_use]
-    pub fn new(halvings: u8) -> Option<Self> {
-        (halvings <= Self::MAX_INPUT).then_some(Self(halvings))
-    }
-
     pub(crate) fn reduce(self, magnitude: Fixed) -> Fixed {
-        num::Wrapping(magnitude.0 >> self.0.min(Self::MAX_APPLIED))
+        num::Wrapping(magnitude.0 >> self.get().min(Self::MAX_APPLIED))
     }
 }
 
