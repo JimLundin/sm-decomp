@@ -7,7 +7,7 @@ from ordered import FrozenOrderedDict
 
 from sm_tools.ci.core.trend import Figures, noted
 from sm_tools.ci.shell.figures import FiguresError, record, run
-from sm_tools.lane.shell.land import git
+from sm_tools.lane.shell.land import output
 from sm_tools.repository.notes import NOTES, NOTES_BACKOFF_SECONDS, NOTES_TRIES
 
 FIXTURE_GIT = FrozenOrderedDict({
@@ -34,12 +34,14 @@ class Pushed:
     commit: str
 
     def on_origin(self) -> str:
-        return git(self.origin, "notes", f"--ref={NOTES}", "show", self.commit)
+        return output(
+            self.origin, "notes", f"--ref={NOTES}", "show", self.commit
+        )
 
 
 def noted_on_origin(clone: Path, message: str) -> None:
-    _ = git(clone, "notes", f"--ref={NOTES}", "add", "-f", "-m", message)
-    _ = git(clone, "push", "-q", "origin", NOTES)
+    _ = output(clone, "notes", f"--ref={NOTES}", "add", "-f", "-m", message)
+    _ = output(clone, "push", "-q", "origin", NOTES)
 
 
 def no_pause(_seconds: float) -> None:
@@ -55,15 +57,15 @@ def pushed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Pushed:
     for name, value in FIXTURE_GIT.items():
         monkeypatch.setenv(name, value)
     origin = tmp_path / "origin.git"
-    _ = git(tmp_path, "init", "-q", "--bare", "-b", "main", str(origin))
+    _ = output(tmp_path, "init", "-q", "--bare", "-b", "main", str(origin))
     seeded = tmp_path / "seeded"
-    _ = git(tmp_path, "init", "-q", "-b", "main", str(seeded))
-    _ = git(seeded, "commit", "-q", "--allow-empty", "-m", "pushed")
-    _ = git(seeded, "push", "-q", str(origin), "main")
+    _ = output(tmp_path, "init", "-q", "-b", "main", str(seeded))
+    _ = output(seeded, "commit", "-q", "--allow-empty", "-m", "pushed")
+    _ = output(seeded, "push", "-q", str(origin), "main")
     clones = (tmp_path / "ours", tmp_path / "theirs")
     for clone in clones:
-        _ = git(tmp_path, "clone", "-q", str(origin), str(clone))
-    return Pushed(origin, *clones, git(seeded, "rev-parse", "HEAD"))
+        _ = output(tmp_path, "clone", "-q", str(origin), str(clone))
+    return Pushed(origin, *clones, output(seeded, "rev-parse", "HEAD"))
 
 
 def test_a_pushed_commit_gets_its_figures_once(pushed: Pushed) -> None:
