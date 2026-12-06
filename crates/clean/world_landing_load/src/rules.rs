@@ -1,5 +1,5 @@
 use types::Colour;
-use types::brightness::{Blanking, Brightness, Level};
+use types::light::ScreenLight;
 use types::{Area, set_of};
 
 use crate::content::FillTile;
@@ -62,10 +62,7 @@ impl Rules {
                 entrance: RoomEntrance::LandingSite,
             },
             landed_view: DisplaySettings {
-                brightness: Brightness {
-                    level: Level::BLACK,
-                    blanking: Blanking::Blanked,
-                },
+                brightness: ScreenLight::BLACK,
                 mode: LANDED_MODE,
                 bg3: Bg3Placement::Front,
                 tiles: TileSize::Small,

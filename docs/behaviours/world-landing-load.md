@@ -1,6 +1,6 @@
 # Receiving the Landing Site load
 
-Mechanisms: types::brightness, types::palette
+Mechanisms: types::light, types::palette
 
 Vectors: [world-landing-load.toml](../../scenarios/vectors/world-landing-load.toml).
 

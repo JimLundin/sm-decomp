@@ -1,6 +1,6 @@
 use data::map::MapCells;
 use types::Colour;
-use types::brightness::{Blanking, Brightness as Shown, Level};
+use types::light::{Level, ScreenLight};
 use types::{Picture, Set};
 use world_landing_load::{
     BackgroundMode, Bg3Placement, Bytes, CellPriority, ColourRow, DisplaySettings,
@@ -92,8 +92,8 @@ pub fn encode_display(registers: &mut Registers, settings: &DisplaySettings) -> 
     let mosaic = settings.mosaic.size.get().wrapping_shl(MOSAIC_SIZE_AT)
         | u8::try_from(layers(mosaic_layers).bits).ok()?;
     *registers = Registers {
-        forced_blank: settings.brightness.blanking == Blanking::Blanked,
-        brightness: Brightness(settings.brightness.level.get()),
+        forced_blank: matches!(settings.brightness, ScreenLight::Blank(_)),
+        brightness: Brightness(settings.brightness.level().get()),
         mode: BgMode(
             settings.mode.0
                 | match settings.bg3 {
@@ -142,14 +142,12 @@ pub fn decode_display(registers: &Registers) -> Option<DisplaySettings> {
         members: std::marker::PhantomData,
     };
     let off = |on: bool| if on { Use::On } else { Use::Off };
+    let level = Level::new(registers.brightness.0 & BRIGHTNESS_BITS)?;
     Some(DisplaySettings {
-        brightness: Shown {
-            level: Level::new(registers.brightness.0 & BRIGHTNESS_BITS)?,
-            blanking: if registers.forced_blank {
-                Blanking::Blanked
-            } else {
-                Blanking::Shown
-            },
+        brightness: if registers.forced_blank {
+            ScreenLight::Blank(level)
+        } else {
+            ScreenLight::Lit(level)
         },
         mode: BackgroundMode(registers.mode.0 & MODE_BITS),
         bg3: if registers.mode.0 & BG3_FRONT == 0 {
