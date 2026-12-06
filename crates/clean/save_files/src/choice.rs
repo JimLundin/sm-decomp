@@ -1,4 +1,5 @@
 use enum_map::EnumMap;
+use serde::{Deserialize, Serialize};
 use types::ControllerButton;
 use types::file_select::Slot;
 use types::options::{FileBegins, Settings};
@@ -22,7 +23,7 @@ const FRESH_ENERGY: Stock = Stock {
 const FRESH_STARTUP_VALUE: u16 = 1;
 const FRESH_SPARE_SUPPLY_WORD: u16 = 0;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ChoiceStage {
     SelectionWritten,
     ChoiceLoaded,

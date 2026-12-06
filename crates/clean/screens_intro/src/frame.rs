@@ -1,3 +1,4 @@
+use serde::{Deserialize, Serialize};
 use types::intro::{Baby, Caret, IntroStage, IntroState, RoomTurnCheckpoint, ScriptPlace};
 use types::program::{self, StepIndex};
 use types::{Pair, Px};
@@ -118,7 +119,7 @@ impl FrameAwaitingReply<'_> {
 }
 
 #[must_use = "the frame ends only when its room's turn is resumed"]
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RoomTurnAwaited {
     saved: RoomTurnCheckpoint,
 }

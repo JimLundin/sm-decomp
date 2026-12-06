@@ -56,3 +56,6 @@ pub fn restore_seed(
 fn decode<S: serde::de::DeserializeOwned>(state: &[u8]) -> Result<S, AdmissionFault> {
     canonical::from_bytes(state).map_err(AdmissionFault::Checkpoint)
 }
+
+#[cfg(test)]
+mod tests;
