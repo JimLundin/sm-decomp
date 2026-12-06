@@ -11,10 +11,10 @@ The relevant bank logs are [bank 8B](https://patrickjohnston.org/bank/8B),
 | Entry | Sources |
 | --- | --- |
 | DemoReceivesScene | The battle setup at `$8B:AECF..AF68` and discovery setup at `$8B:AF7B..B015` start Samus standing left, copy whole centre to previous whole centre, and set cannon item selection. They clear the old controller playback at `$91:8370`, enable it at `$91:834E` and select the scene through `$91:8395`. The stage in `$8B:A35B..A38B` advances before the actors. Its `$8E0D` tests the nonzero actor/display gate at `1A57`, runs the two Samus updates, then ticks hit timers. `$8E2D` tests the gate again after the scene sprites, for drawing. |
-| DemoPlaysPad | `$90:E6C9..E712` saves movie-pad held, fresh, previous held and previous fresh at `0A14/0A16/0A90/0A92`, then uses `$E91D` to read the demo before pose choice. `$91:83C0..8426` hands the player code the current and previous demo samples. `$90:E833..E869` uses them until it restores the backed-up movie pad. `$8B:BC20..BC74` saves and loans the standard bindings. `$8B:B769/$BC75` restores the bindings at the intro's end. |
+| DemoPlaysPad | `$90:E6C9..E712` saves movie-pad held, fresh, previous held and previous fresh at 0A14/0A16/0A90/0A92, then uses `$E91D` to read the demo before pose choice. `$91:83C0..8426` hands the player code the current and previous demo samples. `$90:E833..E869` uses them until it restores the backed-up movie pad. `$8B:BC20..BC74` saves and loans the standard bindings. $8B:B769/$BC75 restores the bindings at the intro's end. |
 | SamusReachesEgg | `$91:864F` checks the pre-motion `0AF6` whole X against 178, then transfers to the watch phase on that turn. The signed comparison tests the sign of the 16-bit subtraction. All valid room coordinates here are within the non-wrapping range of that test. `$91:866A` first checks the newly selected phase on the next opportunity. |
-| BattleLocksOnLeft | `$91:8739..8773` selects `$90:E713` for later current-state work and initializes pose 2 through `$91:F433/$FB08`. `0A20/0A22` move into `0A24/0A26`, and `0A1C/0A1E` move into `0A20/0A22`. `$91:835F` disables demo admission and the battle then selects the empty pose-input handler `$90:E90E`. `$91:8427` clears the pad and sequence. Because `$90:E91D` is already executing, it still calls the ordinary pose chooser after the last neutral sample. `$90:E833` still runs the intro's move, animate, hit, pose and palette update on this and later visible turns. The locked current update at `$90:E713` advances existing projectiles and resets transient movement and pose variables. |
-| DiscoveryReleasesSamus | `$91:866A` checks the post-stage count at `1A4B` before another watch pad sample can be issued. At zero, `$91:8682..8693/$835F/$8427` disables playback and restores the ordinary pose selector `$90:E913`. Both Samus updates are set to `$90:E8CD`. The current update already in flight completes, with neutral current pad and the previous demo sample. The following new-state dispatch is already disabled. The dancing baby at `$8B:BB24..BB38` clears the actor/display gate later in the turn on the same zero. |
+| BattleLocksOnLeft | `$91:8739..8773` selects `$90:E713` for later current-state work and initializes pose 2 through $91:F433/$FB08. 0A20/0A22 move into 0A24/0A26, and 0A1C/0A1E move into 0A20/0A22. `$91:835F` disables demo admission and the battle then selects the empty pose-input handler `$90:E90E`. `$91:8427` clears the pad and sequence. Because `$90:E91D` is already executing, it still calls the ordinary pose chooser after the last neutral sample. `$90:E833` still runs the intro's move, animate, hit, pose and palette update on this and later visible turns. The locked current update at `$90:E713` advances existing projectiles and resets transient movement and pose variables. |
+| DiscoveryReleasesSamus | `$91:866A` checks the post-stage count at `1A4B` before another watch pad sample can be issued. At zero, $91:8682..8693/$835F/$8427 disables playback and restores the ordinary pose selector `$90:E913`. Both Samus updates are set to `$90:E8CD`. The current update already in flight completes, with neutral current pad and the previous demo sample. The following new-state dispatch is already disabled. The dancing baby at `$8B:BB24..BB38` clears the actor/display gate later in the turn on the same zero. |
 
 ### Content conversion
 
@@ -36,19 +36,19 @@ two discovery tails as permanent Left.
   hold, completed opportunities within that hold equal its authored duration minus the native
   countdown plus one. The pending setup has progress zero. The two repeated tails normalize to
   progress at the end of their finite timeline.
-- `0A84/0A86` record the demo's issued held and fresh sets in standard intro bindings.
-  `0A8C/0A8E` retain that same sample for the next opportunity. At entry to pose and weapons
+- 0A84/0A86 record the demo's issued held and fresh sets in standard intro bindings.
+  0A8C/0A8E retain that same sample for the next opportunity. At entry to pose and weapons
   their previous held and fresh values come from the preceding retained sample. In-flight
-  substitutions are observable at `008B/008F/0DFE/0E00` before they are restored or polled.
+  substitutions are observable at 008B/008F/0DFE/0E00 before they are restored or polled.
 - The battle finish is disabled playback with `0A42/0A44/0A60 = E713/E833/E90E`. Discovery's
-  finish is disabled playback with `E8CD/E8CD/E913`. The engine must carry the two
+  finish is disabled playback with E8CD/E8CD/E913. The engine must carry the two
   outcomes as distinct states so they survive the remainder of each scene. Both endings
   clear the native hold and pad fields. The final publication has neutral current pad
   and the previous retained pair, because entry to the pad step was already admitted.
 - Compare handoffs through their per-cut enabled state, Samus modes and the relevant pose or
   lack of a pose change. Compare no changes to motion, weapons or draw as demo-owned values.
   The State of those domains and their bytes remain with their owners. Skip the dormant
-  native addresses, the unused input timer and initialization argument at `0A80/0A82`.
+  native addresses, the unused input timer and initialization argument at 0A80/0A82.
 - `$80:9459` at `$80:95E1` polls the controller again in the NMI that publishes the frame.
   Completed-cut controller RAM is the machine's live stream, not an oracle for the temporary
   in-room substitution. The movie stream is a platform producer. Use the demo sample and output
@@ -102,9 +102,9 @@ feeds the real movement and weapons paths. Reference comparison does not certify
 
 ## Reference evidence
 
-The local observer scripts in `$TEMP/collab/demo-input-obs-notes/` are `reference.py` and
-`vector_check.py`. They use Python 3.11 or newer and the lean cache reader in
-`$TEMP/collab/fight-obs-notes/lean.py`.
+The local observer scripts in $TEMP/collab/demo-input-obs-notes/ are reference.py and
+vector_check.py. They use Python 3.11 or newer and the lean cache reader in
+$TEMP/collab/fight-obs-notes/lean.py.
 
 - The 19 recorded and 10 constructed vectors agree.
 - State matches all 2,234 cuts across the two rows, including eight unfinished cuts, versus zero

@@ -1,7 +1,7 @@
 lazy from collections.abc import Callable
 lazy from pathlib import Path
 
-from checks.git import git
+from checks.runtime.git import git
 
 from sm_tools.repository.notes import (
     NOTES,

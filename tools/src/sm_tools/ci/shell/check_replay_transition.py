@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 lazy from collections.abc import Mapping, Sequence
 
 import msgspec
-from ordered import FrozenList
+from ordered.types import FrozenList
 
 from sm_tools.ci.core.check_replay_transition import (
     DESCRIPTION,

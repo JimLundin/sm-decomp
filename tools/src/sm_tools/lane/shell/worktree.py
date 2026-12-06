@@ -10,12 +10,12 @@ from collections import Counter
 from pathlib import Path
 lazy from collections.abc import Generator, Iterator, Sequence
 
-from checks.git import git
+from checks.runtime.git import git
 from msgspec import DecodeError
-from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.ci.shell.mtimes import date_since
-from sm_tools.lane.core.land import RUST_CHECKS, LandingError, audit_command
+from sm_tools.lane.core.land import LandingError, gated
 from sm_tools.lane.core.pyproject import Pyproject
 from sm_tools.lane.core.worktree import (
     ADD_LOCK,
@@ -62,6 +62,8 @@ from sm_tools.shell.repository_data import RepositoryDataError, read
 
 GH = "gh"
 STANDARDS_URL = "https://github.com/JimLundin/standards"
+STANDARDS = "STANDARDS"
+GATE_PROJECT = "checks/pyproject.toml"
 
 
 def link_debug(seed: Path, target: Path) -> bool:
@@ -498,15 +500,8 @@ def build_seed(seed: Path) -> int:
     place = standards(seed)
     if place is None:
         return 1
-    rust = (str(place / "rust/check.sh"), "step", RUST_CHECKS, ".")
+    rust, _ = gated(str(place), "origin/main")
     _ = subprocess.run(rust, cwd=seed, check=True)
-    if read(seed / "tools/pyproject.toml", Pyproject).tool.sm_tools is not None:
-        audit = standards(seed, audit=True)
-        if audit is None:
-            return 1
-        _ = subprocess.run(
-            audit_command(str(audit), "origin/main"), cwd=seed, check=True
-        )
     _ = subprocess.run(
         SEED_BUILD,
         cwd=seed,
@@ -542,38 +537,26 @@ def fetch_standards(rev: str, place: Path) -> None:
         shutil.rmtree(building)
 
 
-def standards(top: Path, *, audit: bool = False) -> Path | None:
-    variable = "STANDARDS_AUDIT" if audit else "STANDARDS"
-    chosen = os.environ.get(variable)
-    place = (
-        Path(chosen) if chosen else pinned_standards(top, variable, audit=audit)
-    )
+def standards(top: Path) -> Path | None:
+    chosen = os.environ.get(STANDARDS)
+    place = Path(chosen) if chosen else pinned_standards(top)
     if place is None:
         return None
-    if (place / "rust/check.sh").is_file() and (
-        audit or (place / "python/check.sh").is_file()
-    ):
+    if (place / GATE_PROJECT).is_file():
         return place
-    print(f"no standards runner at {place}. Set {variable}.")
+    print(f"no standards gate at {place}. Set {STANDARDS}.")
     return None
 
 
-def pinned_standards(top: Path, variable: str, *, audit: bool) -> Path | None:
+def pinned_standards(top: Path) -> Path | None:
     config = top / "tools/pyproject.toml"
     try:
-        tool = read(config, Pyproject).tool
+        rev = read(config, Pyproject).tool.uv.sources.ordered.rev
     except (OSError, RepositoryDataError) as error:
-        print(f"could not read the standards pin: {error}. Set {variable}.")
+        print(f"could not read the standards pin: {error}. Set {STANDARDS}.")
         return None
-    if audit and tool.sm_tools is None:
-        return None
-    rev = (
-        tool.sm_tools.standards.audit
-        if audit and tool.sm_tools is not None
-        else tool.uv.sources.ordered.rev
-    )
     place = scratch() / "sm-standards" / rev
-    if not (place / "rust/check.sh").is_file():
+    if not (place / GATE_PROJECT).is_file():
         fetch_standards(rev, place)
     return place
 
@@ -583,8 +566,6 @@ def show_standards(top: Path) -> int:
     if full is None:
         return 1
     print(f"worktree: standards (STANDARDS) are at {full}")
-    if audit := standards(top, audit=True):
-        print(f"worktree: audit standards (STANDARDS_AUDIT) are at {audit}")
     return 0
 
 

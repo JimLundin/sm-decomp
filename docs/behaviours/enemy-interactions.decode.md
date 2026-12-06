@@ -310,7 +310,7 @@ wrapping coordinates, and wide-picture versus lifetime edges use constructed wit
 
 ### Complete return-shaft picture
 
-The clean output replaces the preparation decision in `shaft/composition.rs` and the
+The clean output replaces the preparation decision in shaft/composition.rs and the
 ordering and standing choice in `RoomVideo::prepare_shaft_picture`.
 
 | Entry | Native source and comparison |
@@ -341,7 +341,7 @@ the current picture and platform checkpoint. It must consume a mounted vent's B8
 in place of the phase comparison in `shaft::actor_picture::participation`. C1's update and
 draw clocks use that same result. False contact and absent puff leave participation independent.
 
-Keep `enemy-interactions/shaft-actor-picture` and the required hall prepare/publish and
+Keep enemy-interactions/shaft-actor-picture and the required hall prepare/publish and
 locked-standing witnesses. The aggregate `escape_shaft_from_boot_and_room_origin` compares
 dust and its following vent as well as the existing room sequence. The indexed C1 case still
 excludes the remaining earlier ordinary OAM. The production picture witness verifies the

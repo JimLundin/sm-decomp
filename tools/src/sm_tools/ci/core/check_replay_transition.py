@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 lazy from collections.abc import Mapping, Sequence
 
-from ordered import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 lazy from sm_tools.repository.data import BaselineCase
 

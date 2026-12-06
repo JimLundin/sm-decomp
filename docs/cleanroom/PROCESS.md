@@ -293,14 +293,14 @@ Each step names its owner, what it waits for, and its done-condition.
     ends. The integration carries `movie-progress.toml` for any run it moved. The root reviews those
     figures in the dashboard (`codebase-report`). The round then lands like any
     other branch ([landing](../../.agents/skills/root/SKILL.md#landing)), handed over as it is
-    unless `git merge-tree` finds a conflict with `origin/main`. The landing's runners on the
+    unless `git merge-tree` finds a conflict with origin/main. The landing's runners on the
     combined tree are the round's one full proof (decision 39): every unit and suite, the
     complete reviewed baseline with its exact expected Unsupported boundaries and the played runs
     among its required witnesses, and the full fault run. A landing that fails sends the failing
     change back ([root](../../.agents/skills/root/SKILL.md#landing)). The landing body gives the
     round's line change for the model, game's wiring and the tests apart, and the gate's
     `Engine growth:` line when the engine grows: the land tool stops a growing landing without
-    one. The Rust runner's duplication unit flags new Rust clones against `origin/main`.
+    one. The Rust runner's duplication unit flags new Rust clones against origin/main.
 12. **Queue** (root). Every gap goes to the observer, and every shape finding to the next brief.
     A finding that names a shape another domain also holds is a mechanism item: the root runs it
     as its own round in `types` before the next behaviour round of either domain, and lists the
@@ -345,7 +345,7 @@ loop's files take a few lines from each owner's lane: its State field, its fault
 which goes where the clean schedule's row puts it. Until the loop runner and its schedule land
 (#1025), an owner's call goes into the module that already runs that stretch of play, and an
 owner whose place in the frame no clean row gives stays a typed Unsupported with a finding for
-the schedule's observer. The played tests' shared fixture (`production/played/tests.rs`) takes
+the schedule's observer. The played tests' shared fixture (production/played/tests.rs) takes
 the field's starting value; each owner's tests are in its own module. The root resolves only
 line conflicts at landing.
 Independent lanes run side by side even when they touch a few of the same lines, such as a
@@ -484,9 +484,9 @@ existing design, the root records why and closes the review.
 1. The three spec design reviews of 2026-11-29 read the clean specs: actors and the world,
    the screens, and Samus and shared state. They filed #1171 to #1183 and widened #1138 and
    #1155.
-2. The core review, `design-review-core.md`, filed #1192 to #1196.
-3. The asset pipeline review, `design-review-assets.md`, filed #1197 to #1203.
-4. The game review, `design-review-game.md`, waits on Jim's decision; it overlaps #1193.
+2. The core review, design-review-core.md, filed #1192 to #1196.
+3. The asset pipeline review, design-review-assets.md, filed #1197 to #1203.
+4. The game review, design-review-game.md, waits on Jim's decision; it overlaps #1193.
 
 Jim approved the proposals of the first three on 2026-11-30, and
 [engine](../architecture/engine.md) lists their mechanisms.

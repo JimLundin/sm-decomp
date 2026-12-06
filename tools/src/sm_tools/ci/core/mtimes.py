@@ -1,7 +1,7 @@
 import re
 from pathlib import PurePosixPath
 
-from ordered import FrozenList, FrozenOrderedSet
+from ordered.types import FrozenList, FrozenOrderedSet
 
 USAGE = """usage: mtimes record | restore
 

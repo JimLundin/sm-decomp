@@ -14,7 +14,7 @@ from pathlib import Path
 lazy from collections.abc import Mapping, Sequence
 lazy from typing import TextIO
 
-from ordered import FrozenList
+from ordered.types import FrozenList
 
 from sm_tools.oracle.core.record_caches import (
     BUNDLE_PARTS,

@@ -1,10 +1,5 @@
 [[exception]]
 path = "src/sm_tools/ci/shell/content.py"
-rule = "banned-api"
-reason = "the content shell reads the pinned fixture environment and writes a missing ROM diagnostic"
-
-[[exception]]
-path = "src/sm_tools/ci/shell/content.py"
 rule = "print"
 reason = "the content shell tells the operator when the pinned ROM is missing"
 
@@ -12,11 +7,6 @@ reason = "the content shell tells the operator when the pinned ROM is missing"
 path = "src/sm_tools/ci/shell/check_replay_transition.py"
 rule = "banned-api"
 reason = "the replay transition check's shell reads the three ledger files and writes the core's verdict to stdout or stderr"
-
-[[exception]]
-path = "src/sm_tools/ci/shell/volume.py"
-rule = "banned-api"
-reason = "the volume shell reads argv and writes the core's report"
 
 [[exception]]
 path = "src/sm_tools/ci/shell/volume.py"
@@ -30,18 +20,8 @@ reason = "the inventory shell locates the pinned scc on PATH"
 
 [[exception]]
 path = "src/sm_tools/ci/shell/replay_selection.py"
-rule = "banned-api"
-reason = "the replay commands read the environment and write verifier logs"
-
-[[exception]]
-path = "src/sm_tools/ci/shell/replay_selection.py"
 rule = "print"
 reason = "the replay commands print reproduction instructions and each part's labelled log"
-
-[[exception]]
-path = "src/sm_tools/ci/shell/replay_data.py"
-rule = "banned-api"
-reason = "the replay data's shell passes PATH to openssl and curl, which it runs by name, removes its staging folder, and lays the witness environment over the runner's own"
 
 [[exception]]
 path = "src/sm_tools/ci/shell/replay_data.py"
@@ -60,18 +40,8 @@ reason = "runs openssl and curl with argument lists the core builds, never throu
 
 [[exception]]
 path = "src/sm_tools/ci/shell/witnesses.py"
-rule = "banned-api"
-reason = "the witnesses' shell runs cargo and the verify test binary and writes failures to stderr"
-
-[[exception]]
-path = "src/sm_tools/ci/shell/witnesses.py"
 rule = "print"
 reason = "the witnesses' shell prints each test's verdict and the count passed, never the test's own output"
-
-[[exception]]
-path = "src/sm_tools/shell/process.py"
-rule = "banned-api"
-reason = "the tools' one runner of processes, which runs git by name from PATH and the commands the fault runner and its tests compose, never through a shell"
 
 [[exception]]
 path = "src/sm_tools/shell/process.py"
@@ -82,16 +52,6 @@ reason = "the tools' one runner of processes, which runs git by name from PATH a
 path = "src/sm_tools/shell/process.py"
 rule = "subprocess-without-shell-equals-true"
 reason = "the tools' one runner of processes, which runs git by name from PATH and the commands the fault runner and its tests compose, never through a shell"
-
-[[exception]]
-path = "src/sm_tools/shell/process.py"
-rule = "start-process-with-partial-path"
-reason = "the tools' one runner of processes, which runs git by name from PATH and the commands the fault runner and its tests compose, never through a shell"
-
-[[exception]]
-path = "src/sm_tools/lane/shell/land.py"
-rule = "banned-api"
-reason = "the landing shell reads argv and the environment, fetches the pinned standards, runs gh and the checks, removes landed worktrees and waits between polls of CI"
 
 [[exception]]
 path = "src/sm_tools/lane/shell/land.py"
@@ -107,16 +67,6 @@ reason = "runs gh by name from PATH and the checks in the landing worktree, with
 path = "src/sm_tools/lane/shell/land.py"
 rule = "subprocess-without-shell-equals-true"
 reason = "runs gh by name from PATH and the checks in the landing worktree, with fixed arguments"
-
-[[exception]]
-path = "src/sm_tools/lane/shell/land.py"
-rule = "start-process-with-partial-path"
-reason = "runs gh by name from PATH, as the owner's shell does"
-
-[[exception]]
-path = "src/sm_tools/lane/shell/played_selection.py"
-rule = "banned-api"
-reason = "the played selection reads the replay paths and streams verifier output"
 
 [[exception]]
 path = "src/sm_tools/lane/shell/played_selection.py"
@@ -135,23 +85,8 @@ reason = "runs the verifier executable selected from Cargo's artifacts"
 
 [[exception]]
 path = "src/sm_tools/lane/shell/prereview.py"
-rule = "banned-api"
-reason = "the prereview shell reads argv and writes its findings and errors to stdout and stderr"
-
-[[exception]]
-path = "src/sm_tools/lane/shell/prereview.py"
 rule = "print"
 reason = "the prereview shell prints the findings the core makes"
-
-[[exception]]
-path = "src/sm_tools/lane/shell/scratch.py"
-rule = "banned-api"
-reason = "reads TEMP, the scratch folder the lane tools share"
-
-[[exception]]
-path = "src/sm_tools/lane/shell/worktree.py"
-rule = "banned-api"
-reason = "the worktree shell reads argv and the environment, links or copies the seed's build, fetches the pinned standards, runs the Rust runner and cargo for the seed and gh to claim a lane's issues"
 
 [[exception]]
 path = "src/sm_tools/lane/shell/worktree.py"
@@ -190,11 +125,6 @@ reason = "the movie import's shell prints how many controller frames it wrote"
 
 [[exception]]
 path = "src/sm_tools/oracle/shell/record_caches.py"
-rule = "banned-api"
-reason = "the cache recorder's shell reads the clock and the ORACLE, SM_ and WATCH_PCS variables, finds the cache reader on PATH and runs cargo, the reader and the oracle"
-
-[[exception]]
-path = "src/sm_tools/oracle/shell/record_caches.py"
 rule = "print"
 reason = "the cache recorder's shell prints each row's verdict and its usage and refusals"
 
@@ -207,11 +137,6 @@ reason = "runs cargo, the cache reader and the oracle with argument lists the co
 path = "src/sm_tools/oracle/shell/record_caches.py"
 rule = "subprocess-without-shell-equals-true"
 reason = "runs cargo, the cache reader and the oracle with argument lists the core builds, never through a shell"
-
-[[exception]]
-path = "src/sm_tools/oracle/shell/relock.py"
-rule = "banned-api"
-reason = "the relock shell reads the clock and its environment, staggers the oracle jobs, runs the oracle and openssl and copies the bundle tree"
 
 [[exception]]
 path = "src/sm_tools/oracle/shell/relock.py"
@@ -295,11 +220,6 @@ reason = "http.server and socketserver read the handler's hooks and settings and
 
 [[exception]]
 path = "src/sm_tools/ci/shell/mtimes.py"
-rule = "banned-api"
-reason = "the build dating shell reads argv and the working directory, runs git and dates the checkout's files for the core"
-
-[[exception]]
-path = "src/sm_tools/ci/shell/mtimes.py"
 rule = "print"
 reason = "the build dating shell prints the line the core makes for what it touched"
 
@@ -363,7 +283,6 @@ reason = "the shared parser derives Markdown tokens and source positions entirel
 path = "src/sm_tools/repository/data.py"
 rule = "unused"
 names = [
-    "CaptureSeedRow.room_index",
     "ReplayBaseline.format",
     "ReplayIndex.engine_api",
     "ReplayIndex.format",
@@ -401,18 +320,8 @@ reason = "msgspec reads these schema fields to check the fault manifest and repl
 
 [[exception]]
 path = "src/sm_tools/shell/run.py"
-rule = "banned-api"
-reason = "the command dispatcher reads argv and writes its usage to stderr"
-
-[[exception]]
-path = "src/sm_tools/shell/run.py"
 rule = "print"
 reason = "the run command prints its usage"
-
-[[exception]]
-path = "src/sm_tools/shell/oracle.py"
-rule = "banned-api"
-reason = "the oracle dispatcher reads argv, standard input and the environment and writes usage to stderr"
 
 [[exception]]
 path = "src/sm_tools/shell/oracle.py"
@@ -421,20 +330,168 @@ reason = "the oracle dispatcher prints its help and usage"
 
 [[exception]]
 path = "src/sm_tools/cleanroom/shell/cleanroom.py"
-rule = "banned-api"
-reason = "the cleanroom command reads argv and stdin and writes diagnostics to stderr"
-
-[[exception]]
-path = "src/sm_tools/cleanroom/shell/cleanroom.py"
 rule = "print"
 reason = "the command writes its report or usage"
 
 [[exception]]
 path = "src/sm_tools/ci/shell/figures.py"
-rule = "banned-api"
-reason = "the figures shell reads argv, writes its error to stderr and waits between retries of the notes push"
+rule = "print"
+reason = "the figures shell prints the line it recorded, or that the commit already has one"
+
+[[exception]]
+path = "src/sm_tools/ci/shell/engine_size.py"
+rule = "print"
+reason = "the engine-size suite prints the size report the Rust tool writes"
+
+# The shell limits arrived with the standards pin move in #1416. These files held their
+# functions before the rule; moving the decisions into the core is follow-up work.
+
+[[exception]]
+path = "src/sm_tools/ci/shell/check_replay_transition.py"
+rule = "shell"
+reason = "shell-effect: 1 function here made more than two decisions before the pin move in #1416 brought the shell limit; moving them into the core is follow-up work"
+
+[[exception]]
+path = "src/sm_tools/ci/shell/content.py"
+rule = "shell"
+reason = "shell-effect: 1 function here made more than two decisions before the pin move in #1416 brought the shell limit; moving them into the core is follow-up work"
 
 [[exception]]
 path = "src/sm_tools/ci/shell/figures.py"
+rule = "shell"
+reason = "shell-effect: 1 function here made more than two decisions before the pin move in #1416 brought the shell limit; moving them into the core is follow-up work"
+
+[[exception]]
+path = "src/sm_tools/ci/shell/mtimes.py"
+rule = "shell"
+reason = "shell-effect: 3 functions here made more than two decisions before the pin move in #1416 brought the shell limit; moving them into the core is follow-up work"
+
+[[exception]]
+path = "src/sm_tools/ci/shell/replay_data.py"
+rule = "shell"
+reason = "shell-effect: 3 functions here made more than two decisions before the pin move in #1416 brought the shell limit; moving them into the core is follow-up work"
+
+[[exception]]
+path = "src/sm_tools/ci/shell/replay_selection.py"
+rule = "shell"
+reason = "shell-effect: 7 functions here made more than two decisions before the pin move in #1416 brought the shell limit; moving them into the core is follow-up work"
+
+[[exception]]
+path = "src/sm_tools/ci/shell/rust_comments.py"
+rule = "shell"
+reason = "shell-effect: 2 functions here made more than two decisions before the pin move in #1416 brought the shell limit; moving them into the core is follow-up work"
+
+[[exception]]
+path = "src/sm_tools/ci/shell/witnesses.py"
+rule = "shell"
+reason = "shell-effect: 5 functions here made more than two decisions before the pin move in #1416 brought the shell limit; moving them into the core is follow-up work"
+
+[[exception]]
+path = "src/sm_tools/cleanroom/shell/adjusted_vectors_run.py"
+rule = "shell"
+reason = "shell-effect: 9 functions here made more than two decisions before the pin move in #1416 brought the shell limit; moving them into the core is follow-up work"
+
+[[exception]]
+path = "src/sm_tools/cleanroom/shell/box_relay.py"
+rule = "shell"
+reason = "shell-effect: 15 functions here made more than two decisions before the pin move in #1416 brought the shell limit; moving them into the core is follow-up work"
+
+[[exception]]
+path = "src/sm_tools/cleanroom/shell/cleanroom.py"
+rule = "shell"
+reason = "shell-effect: 2 functions here made more than two decisions before the pin move in #1416 brought the shell limit; moving them into the core is follow-up work"
+
+[[exception]]
+path = "src/sm_tools/core/engine_runner.py"
+rule = "shell"
+reason = "shell-effect: 1 function here made more than two decisions before the pin move in #1416 brought the shell limit; moving them into the core is follow-up work"
+
+[[exception]]
+path = "src/sm_tools/faults/shell/check_mutants.py"
+rule = "shell"
+reason = "shell-effect: 5 functions here made more than two decisions before the pin move in #1416 brought the shell limit; moving them into the core is follow-up work"
+
+[[exception]]
+path = "src/sm_tools/lane/shell/github.py"
+rule = "shell"
+reason = "shell-effect: 1 function here made more than two decisions before the pin move in #1416 brought the shell limit; moving them into the core is follow-up work"
+
+[[exception]]
+path = "src/sm_tools/lane/shell/land.py"
+rule = "shell"
+reason = "shell-effect: 14 functions here made more than two decisions before the pin move in #1416 brought the shell limit; moving them into the core is follow-up work"
+
+[[exception]]
+path = "src/sm_tools/lane/shell/played_selection.py"
+rule = "shell"
+reason = "shell-effect: 2 functions here made more than two decisions before the pin move in #1416 brought the shell limit; moving them into the core is follow-up work"
+
+[[exception]]
+path = "src/sm_tools/lane/shell/worktree.py"
+rule = "shell"
+reason = "shell-effect: 16 functions here made more than two decisions before the pin move in #1416 brought the shell limit; moving them into the core is follow-up work"
+
+[[exception]]
+path = "src/sm_tools/oracle/shell/record_caches.py"
+rule = "shell"
+reason = "shell-effect: 4 functions here made more than two decisions before the pin move in #1416 brought the shell limit; moving them into the core is follow-up work"
+
+[[exception]]
+path = "src/sm_tools/oracle/shell/relock.py"
+rule = "shell"
+reason = "shell-effect: 5 functions here made more than two decisions before the pin move in #1416 brought the shell limit; moving them into the core is follow-up work"
+
+[[exception]]
+path = "src/sm_tools/repository/files.py"
+rule = "shell"
+reason = "shell-effect: 1 function here made more than two decisions before the pin move in #1416 brought the shell limit; moving them into the core is follow-up work"
+
+[[exception]]
+path = "src/sm_tools/repository/markdown.py"
+rule = "shell"
+reason = "shell-effect: 5 functions here made more than two decisions before the pin move in #1416 brought the shell limit; moving them into the core is follow-up work"
+
+[[exception]]
+path = "src/sm_tools/repository/progress.py"
+rule = "shell"
+reason = "shell-effect: 3 functions here made more than two decisions before the pin move in #1416 brought the shell limit; moving them into the core is follow-up work"
+
+[[exception]]
+path = "src/sm_tools/repository/rust.py"
+rule = "shell"
+reason = "shell-effect: 2 functions here made more than two decisions before the pin move in #1416 brought the shell limit; moving them into the core is follow-up work"
+
+[[exception]]
+path = "src/sm_tools/repository/shell/inventory.py"
+rule = "shell"
+reason = "shell-effect: 2 functions here made more than two decisions before the pin move in #1416 brought the shell limit; moving them into the core is follow-up work"
+
+[[exception]]
+path = "src/sm_tools/shell/engine_runner.py"
+rule = "shell"
+reason = "shell-effect: 4 functions here made more than two decisions before the pin move in #1416 brought the shell limit; moving them into the core is follow-up work"
+
+[[exception]]
+path = "src/sm_tools/shell/notes.py"
+rule = "shell"
+reason = "shell-effect: 1 function here made more than two decisions before the pin move in #1416 brought the shell limit; moving them into the core is follow-up work"
+
+[[exception]]
+path = "src/sm_tools/shell/repository_data.py"
+rule = "shell"
+reason = "shell-effect: 1 function here made more than two decisions before the pin move in #1416 brought the shell limit; moving them into the core is follow-up work"
+
+[[exception]]
+path = "src/sm_tools/shell/run_context.py"
+rule = "shell"
+reason = "shell-effect: 1 function here made more than two decisions before the pin move in #1416 brought the shell limit; moving them into the core is follow-up work"
+
+[[exception]]
+path = "pyproject.toml"
+rule = "shell"
+reason = "shell-effect: the shell held most of the tools decisions before the pin move in #1416 brought the share limit; shrinking it is follow-up work"
+
+[[exception]]
+path = "src/sm_tools/ci/shell/steps.py"
 rule = "print"
-reason = "the figures shell prints the line it recorded, or that the commit already has one"
+reason = "CI's run steps print each gate's lines, the verify log and the reproduction line to the job log"

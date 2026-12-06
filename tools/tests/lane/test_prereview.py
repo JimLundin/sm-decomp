@@ -1,8 +1,8 @@
 lazy from pathlib import Path
 
 import pytest
-from checks.git import git
-from ordered import FrozenList
+from checks.runtime.git import git
+from ordered.types import FrozenList
 
 from sm_tools.lane.core.prereview import (
     HINT,

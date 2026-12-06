@@ -41,7 +41,7 @@ the same typed cartridge owner used by the scoped battery cases.
 | mirrored checks | `$70:1FF0 + 2 * slot` and `$70:1FF8 + 2 * slot` | separate checksum and complement. Preserve both spare words |
 | active slot | `$7E:0952` when in a slot and thereafter | follow the confirmed choice, even if the slot was empty |
 | menu and startup answers | `$7E:0954`, `$7E:0952`, `$7E:1F59` | occupancy bits, cursor, demo count |
-| player profile | `$7E:09A2..0A01` projected at save to `$7E:D7C0..D81F` | 96 bytes. Equipment, capacities and reserves follow [run progress](run-progress.decode.md#state). Bindings are eleven words at `09AA..09BF`. HUD item is `09D2`, reserve ammo is `09D8`, play clock frames/seconds/minutes/hours are `09DA..09E1`, Japanese/moonwalk/weapon reset are `09E2/09E4/09EA`. Retain other profile words. Fresh sets `09E6` and `09E8` to one and leaves the profile's unassigned words as they were |
+| player profile | `$7E:09A2..0A01` projected at save to `$7E:D7C0..D81F` | 96 bytes. Equipment, capacities and reserves follow [run progress](run-progress.decode.md#state). Bindings are eleven words at `09AA..09BF`. HUD item is `09D2`, reserve ammo is `09D8`, play clock frames/seconds/minutes/hours are `09DA..09E1`, Japanese/moonwalk/weapon reset are 09E2/09E4/09EA. Retain other profile words. Fresh sets `09E6` and `09E8` to one and leaves the profile's unassigned words as they were |
 | events and recorded progress | `$7E:D820..D913` and `$7E:D91A..D91B` | 244 progress bytes plus two item-count bytes. Use [run progress](run-progress.decode.md#state) for typed fields. The fresh initializer clears `D830..D90F`. The menu's preceding failed reads clear the cartridge records, so selecting that slot also starts with no event, boss or item-count bits |
 | restart point | `$7E:D914..D919` | destination, station, area in three words. In scope the destination is `0` (intro), `1Fh` (Ceres arrival) or `22h` (explosion and flight to Zebes). A normal Zebes resume can be represented without simulating its downstream route. `$7E:078B` and `$7E:079F` are the live station and area |
 | explored map | live `$7E:07F7..08F6`, per area `$7E:CD52..D451`, packed `$7E:D91C..DA62` | Each map has 256 byte cells, eight tile bits per byte. At save replace the active area's remembered map with its live map. Project the named byte cells for Crateria, Brinstar, Norfair, Wrecked Ship, Maridia and Tourian into 327 bytes. The encoding uses lengths and map starts at `$81:8131..8145` and mapping pointers `$81:82D6..82E3`. At read expand over blank maps, including Ceres. Leave the live map to the caller. Ceres' working cells do not enter the packed image |
@@ -204,13 +204,13 @@ the existing reference's arithmetic. It matches 8,266 of 8,266 complete images, 
 do-nothing model that keeps the post-boot image. Its events are inspect at 397, select at 432,
 load at 433, payload at arrival 0 and checks at arrival 1. It also checks that the arrival's payload
 holds the settings the options left (moonwalk on), and that the route is the intro.
-`run_vectors.py` agrees with all 33 constructed vectors, the new ones and the old ones. It
+run_vectors.py agrees with all 33 constructed vectors, the new ones and the old ones. It
 computes each started run's route and fresh values from the run, and encodes the settings word
 of the invented format, so C-settings-saved's pair holds moonwalk.
 
 ## Reference
 
-The local `save-obs-notes/reference.py` runs the constructed vectors and
+The local save-obs-notes/reference.py runs the constructed vectors and
 carries one cartridge image across 18 lean rows, seeded with the power-on
 image once. It reconstructs the two save payloads using the preceding
 live WRAM input, the scene's destination and station rules, the format's

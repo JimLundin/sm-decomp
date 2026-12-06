@@ -7,10 +7,10 @@ codes. Addresses are the bank logs' (`$TEMP/c4a/logs*`, https://patrickjohnston.
 ## How the spec was made
 
 Behaviour first: the 32 rows in `tools/oracle/movement_rows.txt`, cached in
-`$TEMP/collab/more-caches/cache`, were dumped per frame (`$TEMP/obs-ground/dump`, output in
-`$TEMP/respec-motion/out`) and read over time. The
+$TEMP/collab/more-caches/cache, were dumped per frame ($TEMP/obs-ground/dump, output in
+$TEMP/respec-motion/out) and read over time. The
 previous spec's arithmetic, which was pinned from the bank logs, was reused only for exact values
-and edge cases. Vectors come from `$TEMP/respec-motion/scripts/vec.pl` (frame selection), `tag.pl`
+and edge cases. Vectors come from $TEMP/respec-motion/scripts/vec.pl (frame selection), `tag.pl`
 (entries) and `lead.pl` (perceivable quantities and lead-ins); the constructed ones were worked by
 hand from the rules, and `cons.pl` rewrote them to perceivable quantities.
 
@@ -146,18 +146,18 @@ the way she walks (4Ah: 04), so its spec facing is that way. The effects are the
 entries. Command 6 has no RTS and falls through into command 8, so a change that kills the run
 speed also zeroes and cancels the dash: `PoseFollows`'s last fact.
 
-**Pose-chart vectors.** `$TEMP/pose-chart/tr.pl` lists every recorded pose change in the
-`$TEMP/gaps-v3/out` dumps (2,651 changes, 343 kinds: most are aim changes while running);
-`$TEMP/pose-chart/tt.pl` prints the transition table and pose definitions from the ROM by pose;
-`$TEMP/pose-chart/gen.pl` turns the list in `$TEMP/pose-chart/list.txt` into the `[[pose_step]]`
+**Pose-chart vectors.** $TEMP/pose-chart/tr.pl lists every recorded pose change in the
+$TEMP/gaps-v3/out dumps (2,651 changes, 343 kinds: most are aim changes while running);
+$TEMP/pose-chart/tt.pl prints the transition table and pose definitions from the ROM by pose;
+$TEMP/pose-chart/gen.pl turns the list in $TEMP/pose-chart/list.txt into the `[[pose_step]]`
 entries, with the pose decode above and aim from the pose's name. The record is N, the pad N's,
 just pressed N's pad less N−1's, the after pose N+1's. `met` was set by hand from the movement
 types (airborne to ground: floor; ground to falling: no_floor; to 15h: wall; to 14h: wall_kick;
 from 0Fh, Eh, 17h, 18h or a take-off pose: animation_end).
 
 **The chart's ranks.** The spec's rows are ranked (pressed first, more buttons
-first, "beats" for the rest) rather than listed in the table's order. `$TEMP/pose-chart/chk.pl`
-with the rows in `$TEMP/pose-chart/spec.pl` compares the ranked chart with `$91:81A9`'s first fit
+first, "beats" for the rest) rather than listed in the table's order. $TEMP/pose-chart/chk.pl
+with the rows in $TEMP/pose-chart/spec.pl compares the ranked chart with `$91:81A9`'s first fit
 over every pad (each of 8 buttons not held, held or newly pressed; left with right and up with
 down skipped) for the right-facing poses 01h, 03h, 05h, 07h, A4h, A6h, E0h-E6h, 09h, 0Bh, 0Fh, 11h,
 4Bh, 55h-59h, 4Dh, 51h, 15h, 17h, 69h, 6Bh, 19h, 1Bh, 81h, 29h, 2Bh, 2Dh, 6Dh, 6Fh, 27h, 71h, 73h,
@@ -206,7 +206,7 @@ with forward and jump held, and nothing deciding between them. The table decides
 51h/52h, moving forward) comes before hold jump (→ 4Dh/4Eh) and hold jump + shoot, in both
 facings (`$TEMP/pose-chart/tt.pl 4D 4E 51 52 13 14 15 16 17 18 69 6A`). So forward wins: spec row
 "forward held; beats shoot held and jump held". `chk.pl` reported 0 mismatches because its
-`desc` names 51h and 4Dh alike (`Jumping/F/F`, no legs), so it never saw the legs. Reading every
+`desc` names 51h and 4Dh alike (Jumping/F/F, no legs), so it never saw the legs. Reading every
 situation's same-rank row pairs, this is the chart's only undecided one (the rest are exclusive,
 ranked apart or have a "beats"). Records: L1 r07:224 (4Eh → 52h, pad 0280, nothing new; r05:176
 the same), L2 samus-ceres-push:772 (4Dh → 51h, pad 0180, nothing new). C-chart-j (18h, left +
@@ -219,7 +219,7 @@ the vector had them together.
   shoot falls to left + jump → 52h (`tt.pl 17 18`). The spec's general rows give the same (forward
   held beats shoot and jump held), so no facing-left row is missing; the spec now says so beside the
   table. C-chart-i (17h → 13h) and C-chart-j (18h → 52h, striding) agree with the table.
-- The strict checker. `$TEMP/adv16/chk.pl` (every pad, both facings) and `$TEMP/adv16/pstep.pl`
+- The strict checker. $TEMP/adv16/chk.pl (every pad, both facings) and $TEMP/adv16/pstep.pl
   (every `pose_step`) decide by rank and "beats" alone and fail when more than one row survives,
   whatever the rows' results; `desc` now carries the legs (51h/52h "moving forward" → `/S`).
   Every pad: 0 ties; the only mismatches (1,080) are the take-off's facing-left hold right → 30h
@@ -244,8 +244,8 @@ the vector had them together.
   too, so no landing pose is set. Unlike Fh's handler (`$90:A61C`, which on landed + no change
   zeroes `0B2C`/`0B2E`, `0B36` and `0B20`), the turn handlers `$90:A67C`, `$90:A790` and `$90:A7AD`
   zero only `0DC6`: `0B2E`.`0B2C` keeps growing by the pull while y stays at the floor (FFFF), and
-  the pad lookup still runs (only Fh skips it, `$91:8146`). Records (`$TEMP/adv17s/turnfloor.pl`
-  over `$TEMP/respec-motion/out`): r02:33-36 (88h), r05:104-105 (87h), r07:258-262 (2Fh),
+  the pad lookup still runs (only Fh skips it, `$91:8146`). Records ($TEMP/adv17s/turnfloor.pl
+  over $TEMP/respec-motion/out): r02:33-36 (88h), r05:104-105 (87h), r07:258-262 (2Fh),
   area-norfair:64-67 (92h), terrain-quicksand:253-257 (2Fh), samus-ceres-push:322 (30h), the
   ground turn item-morph-ball:685 (25h; r01:615 is on a slope). Ends: r02:37 (29h) lands at 38
   (A4h, `0B2E` 0), r07:263 (52h) at 264 (A5h). Vectors TL1 (r02:33), TL2 (r02:34, lead-in 33),
@@ -270,7 +270,7 @@ the vector had them together.
   re-test), `$91:FF49` (below: y −= g − room, after an up re-test), `$91:FF89`/`$91:FF98` (enemy
   only), `$91:FFA7` (both: radius < 8 refuses; else pose 27h/28h by `0A1E`, y raised when the old
   radius is under 10h). A refusal writes `0A20` back to `0A1C` (`$91:FE82`). `0AFA` only, so the
-  subpixel is kept. Records (`$TEMP/adv17s/fit2.pl` over `$TEMP/respec-motion/out`, ROM radii):
+  subpixel is kept. Records ($TEMP/adv17s/fit2.pl over $TEMP/respec-motion/out, ROM radii):
   every flat landing rises by g after the floor stop (r02:38, 179, 549; r04:10, 63, 500; ...),
   crouch to stand 5 px (r02:392), PF1; open-air growth has none (area-norfair:38, 49, 62). No clean
   record meets a ceiling or a solid enemy in pose fit. Vectors PF2 (r02:179), PF3 (r02:549), U1
@@ -301,7 +301,7 @@ the vector had them together.
   5, 37h/38h 9; F1h-F6h 5) and adds the `$12` it returns to `0AFA` (adversary 19: the room on a
   stop, the distance otherwise); it clears the bounce state
   and Y speed only if bouncing (unreachable from the poses that start a morph). Runs only when
-  the pose stands (`$91:EBEE`). Records (`$TEMP/adv18s/shrink.pl` over `$TEMP/respec-motion/out`):
+  the pose stands (`$91:EBEE`). Records ($TEMP/adv18s/shrink.pl over $TEMP/respec-motion/out):
   every start of 35h-38h moves y by the table's distance on top of the frame's move: r02:95, 105,
   115, 388, 405, 425; r07:28, 38, 59; samus-bomb-jump-vertical:843, 849; r04:312 and
   item-morph-ball:1259, samus-mockball:69 (17h → 37h in the air, radius 10 → 7, still 9 px).
@@ -356,7 +356,7 @@ So "she keeps skidding with a button held" holds in the air; on the ground it ne
 Frame selection now also needs `0A58` = `$90:A337` at record N. New: J1 r03:470, J2 r04:474, J3
 r04:475, A1 area-norfair:3 (poses 0Ah to 12h, +1 px), E1 samus-ceres-push:989 (`0A58` normal; the
 row's push is elsewhere); constructed E2 (y from samus-ceres-push:990), E3, C-ceiling. The dumper
-used is `$TEMP/gaps-v3/dump` (the ground dumper without its under-block probe, which overflows on
+used is $TEMP/gaps-v3/dump (the ground dumper without its under-block probe, which overflows on
 rows whose position wraps, plus the blocks above, below and beside her).
 
 ## Harness notes kept from the previous spec
@@ -433,7 +433,7 @@ reads them as ground turns). The turn's end hands over by the transition `$91:F3
 → 19h with no rise (`Moonfall`). The take-off's and the straight jumps' back rows go to 2Fh/30h;
 the falls' to 87h/88h; 4Ah's jump press to BFh.
 
-**Start poses checked against the records** (`$TEMP/vec-fix/chk.pl`: each recorded vector's start,
+**Start poses checked against the records** ($TEMP/vec-fix/chk.pl: each recorded vector's start,
 lead-in, next and after pose against record N's `0A1C`, with aim, gun and turn from the pose's
 name). Fixed: R14 (11h) and R135 (12h) are aimed `DownForward`, so aim down held changes nothing
 and no aim step runs; R78 (70h), R126 (6Ch), R131 (08h), R146 (E4h) `DownForward`; R116 (6Eh) and
@@ -489,14 +489,14 @@ except the spin and facing the screen, which the equipment decides.
 
 Records: 51h → E6h with shoot held (pad 8140, 8040, 0140) and 51h → A4h without, 13h → A4h with
 the pad let go, 81h → A6h, 2Fh → 52h, 92h → 17h, 9Ah → 73h, 9Eh → 6Ah, 8Dh → 1Ah
-(`$TEMP/pose-chart/all.txt`). No record has a turn in the air meeting the floor (spec §11 item 12):
+($TEMP/pose-chart/all.txt). No record has a turn in the air meeting the floor (spec §11 item 12):
 `$91:E95D` would index `$91:E9F3` by the turn's shot direction (FAh-FCh), past the table.
 
 **Vectors changed.** Start pose `Landing` from `Jump`: R54, R56, R69 (A4h/A5h), R118, R143 (A5h),
 R146 (E4h). After pose `Landing`: P4 (A4h, from `Jump`), P5 (A6h, from `Spin`). Legs `Striding`:
 R8, R40, R41, R66, R110, R115, P9, P18 (start, 51h/52h), P19, G7 (after). Body `Crouched` while
-`Crouching`: R48, R89, R128, R129 (35h/36h, radius 16). `$TEMP/pose-map/edit.pl` made the edits;
-the ids come from `$TEMP/vec-fix/chk.pl`'s records.
+`Crouching`: R48, R89, R128, R129 (35h/36h, radius 16). $TEMP/pose-map/edit.pl made the edits;
+the ids come from $TEMP/vec-fix/chk.pl's records.
 
 **From a §2 Pose to the id the game shows.** The Pose decides the id alone, except:
 - `Spinning`: 81h/82h with screw attack, else 1Bh/1Ch with space jump, else 19h/1Ah (and 19h/1Ah in
@@ -592,7 +592,7 @@ a crouched turn aimed `Down` as `DownForward` (99h/9Ah).
 **From an id to its §2 Pose.** Every one of the 253 ids: 164 map to a Pose, 89 are unreachable in
 this domain (unused, or another domain's: grapple, knockback, damage boost, shinespark, crystal
 flash, x-ray, drained, Draygon). Aim is `Forward` and the gun `Stowed` and the legs `Together`
-unless the row says otherwise. Generated by `$TEMP/pose-map/map.pl` from `$TEMP/pose-chart/names.tsv`
+unless the row says otherwise. Generated by $TEMP/pose-map/map.pl from $TEMP/pose-chart/names.tsv
 and the pose definitions.
 
 | Id | Original name | Body | Action | Facing | Aim | Other parts | Shown when |
@@ -864,7 +864,7 @@ stopped), C-slope-ceiling-empty-on (row 1: moves on), C-slope-floor-empty (targe
 ## Round 7's gaps (2026-11-07)
 
 The round-7 model failed 9 of 203 vectors. Each is settled from the records
-(`$TEMP/respec-motion/out`) and the bank logs; the scripts are `$TEMP/r7v-scripts/press.pl` and
+($TEMP/respec-motion/out) and the bank logs; the scripts are $TEMP/r7v-scripts/press.pl and
 `apply.pl`.
 
 **Presses (SH1, SH2, SH3, C-shrink-floor).** The pad chart reads newly pressed buttons for every
@@ -911,10 +911,10 @@ spin facing right, both just pressed): the spin drifts on, `x` +0.E000 (0.C000 b
 dash), so her motion reads the side she faces as held. The chart: `$91:81F4` passes the d-pad bits
 through unmasked and `$91:81A9` takes the first row of the pose's list (`$91:9EE2` + 2 × pose) whose
 masks fit, so with both held a row naming forward and one naming back both fit and the list's order
-decides. `$TEMP/arms/lrtab2.pl` runs every pose of `spec.pl`'s situations, both facings, every other
+decides. $TEMP/arms/lrtab2.pl runs every pose of `spec.pl`'s situations, both facings, every other
 button held or pressed, with both sides held: the outcome is always the one of a single side held
-alone (never a third), forward's or back's by situation. `$TEMP/arms/lr.pl` adds the spec's
-both-held ranks to `$TEMP/adv16/spec.pl`; `$TEMP/arms/chk_lr3.pl` (adv16's strict checker on the
+alone (never a third), forward's or back's by situation. $TEMP/arms/lr.pl adds the spec's
+both-held ranks to $TEMP/adv16/spec.pl; $TEMP/arms/chk_lr3.pl (adv16's strict checker on the
 both-held pads) then leaves 2,160 mismatches, all the take-off's facing-left back row (30h), the
 row adv16 left out as unreachable, which with both held behaves as for right held; adv16's
 single-side check with the added ranks is unchanged at 1,080. The situations where the list's order
@@ -928,7 +928,7 @@ and hopping (7Fh/80h: right first).
 ## Round 9's gaps (2026-11-08)
 
 Gaps 20 and 24-28 of `samus-movement.gaps.md`, from the round-8 harness. The records are read with
-`$TEMP/collab/r9-spec/lvl.sh` (the harness's decode, step and oracle, plus `0DBA`, `05B6`,
+$TEMP/collab/r9-spec/lvl.sh (the harness's decode, step and oracle, plus `0DBA`, `05B6`,
 `0B14`/`0B16`, `0DA6`/`0DA8` and the blocks around her from `7F:0002` and `7F:6402`), the slope
 shapes from the ROM table `$94:8B2B` (BTS & 1Fh: 12h a 45-degree triangle, 13h a rectangle whose
 surface is row 0, bit 40h the x flip, bit 80h a ceiling).
@@ -1140,7 +1140,7 @@ does is one higher here than there (the turns end on frames 98 and 105, shown at
 106). The run: the handler at the
 landing's next frame reads 2 (samus-screw-attack 175, 607), 8 (chain-0059-A293 175) and 1
 (chain-0059-A293 108, after firings at 100 and 107 that `$90:8370` installed at the turns' ends,
-99 and 106). The vectors' frames were read with `mdump.sh` from the more-caches cache: the press
+99 and 106). The vectors' frames were read with mdump.sh from the more-caches cache: the press
 is in record N's pad (`8F` bit 0080h at 171, 603, 165, 96), so the count is 0 at N+1. JH4's run
 press (8000h at 104, so on lead-in 9) is listed. From the press alone the count at the handler of
 record 108 would be 10 (107 - 97), not the 1 the turns' restarts leave. The window is signed
@@ -1510,7 +1510,7 @@ reaches its delay instructions, is the shinespark's and her looks'.
   `$91:FA76` writes the dust. So a dash carried through the spin (WK1's 1.2000) is there at the kick
   and, with the booster, adds to it.
 
-**Per frame over the records** (`$TEMP/collab/samus-spec-r17/perframe.py`, cache-v2, area-maridia
+**Per frame over the records** ($TEMP/collab/samus-spec-r17/perframe.py, cache-v2, area-maridia
 left out): running at a frame's start and after it with run held, the dash at N+1 from the dash at N
 by the cap the items give agrees on 2,628 of 2,680 frames, against 2,119 for the cap without the
 booster. The 52 misses are frames the movement handler doesn't grow it on: 27 on which she doesn't
@@ -1624,8 +1624,8 @@ params name the 8 px small body; Jumping's params say the booster share's arithm
 The outputs samus-appearance's second half reads (samus-appearance.decode, "Requests to samus-movement"; its
 gaps 1 and 2), and the queued observer items O1, J3 (adversary 88, item 5), I3 (item 3), V4 and V5
 (adversary 84, items 9 and 10). 308 vectors (284 + 24) and 63 pose steps (59 + 4). Scratch:
-`$TEMP/collab/samus-spec-r18/` (`r18dump` over cache-v2 with `0A2E`, `0A2A`, `0B46`..`0B4A`,
-`0AF8` added to the looks dump's words; `dashref.py`, `endcheck.py`, `recann.py`, `ref18.py`).
+$TEMP/collab/samus-spec-r18/ (`r18dump` over cache-v2 with `0A2E`, `0A2A`, `0B46`..`0B4A`,
+`0AF8` added to the looks dump's words; dashref.py, endcheck.py, recann.py, ref18.py).
 
 **Where the original sets each output.**
 
@@ -1687,20 +1687,20 @@ gaps 1 and 2), and the queued observer items O1, J3 (adversary 88, item 5), I3 (
   transition rows (`$91:A0EC` and its left twin) take off aimed (55h, 57h, 59h) with up or an aim
   button, which don't give way; the ground turns' rows (25h/26h, 8Bh-8Eh, BFh-C4h) name only
   4Bh/4Ch and 19h/1Ah; the turns in a jump, a fall, the crouched turns and 9Ch/9Dh have empty
-  tables. Over the cache (`endcheck.py`): 8 ends gave way, all ground turns to the pad's take-off
+  tables. Over the cache (endcheck.py): 8 ends gave way, all ground turns to the pad's take-off
   or spin (samus-screw-attack 243, 315, 387, 495, 531, 675 and two more), and 165 ends unless a
   jump handed over (17 landings from a jump, 9 from a spin, 91 ground turns, 32 jump turns, 14 fall
   turns, 2 moonwalk turns), with none in a demo; the two other gave-way frames (area-maridia 427,
   chain-0106-AD5E 726) are the x-ray's, outside the domain.
 
-**AnimationEnds' table against the original.** `handover.py` reads each of the 78 ending poses'
+**AnimationEnds' table against the original.** handover.py reads each of the 78 ending poses'
 go-to-pose operands from `$91:B010` and compares them, through the pose map, with the table's
 rows: all agree but the aimed `Crouching` (F1h-F6h → 85h, 86h, 71h-74h) and the aimed
 `StandingUp` (F7h-FCh → 03h-08h), which keep their aim. The table now says "aim kept" there; the
 round-17 model's rows end them unaimed, and P-crouch-end-aimed and P-stand-end-aimed fail it. On
 record only terrain-quicksand 391 (F3h → 71h), a push's row.
 
-**The reference model.** `dashref.py`, the spec's `Dashing` rules over the cache's frames of play
+**The reference model.** dashref.py, the spec's `Dashing` rules over the cache's frames of play
 in the domain (samus-appearance's frame set: game state 8, the frame count running, both poses in the
 pose map), taking the let-go from the original's command `0A2E` at N+1 and the wall stop from a
 running pose taking `AgainstWall` with the dash 0 or, in the air, the base speed and dash 0 with x
@@ -1708,11 +1708,11 @@ flush: **16,210 of 16,210** frames' `0B3C` at N+1; the null model (it stays as i
 rule: 90 dashes begun (79 running on, 10 into a spin, 1 into a turn), 50 ended in her moves (14
 landings from a jump and 1 from a spin, 7 standing, 1 against the wall, 13 turns, 14 wall stops: 9
 running, 2 jumping, 3 spinning), 50 at the pose change (14 running's "as running", 3 jumping's, 3
-falls' "dash 0", 3 balls' let-go, 9 crouched let-goes, 15 spins reversed, 3 balls turning). `ref18.py` over
+falls' "dash 0", 3 balls' let-go, 9 crouched let-goes, 15 spins reversed, 3 balls turning). ref18.py over
 the vectors: the 24 constructed or given-way vectors and the 5 constructed `heading_down` ones agree
 with their hand-worked facts (which row a frame takes, a wall stop, the phase at the end), the pose
 steps' ends unless a jump take off where the rule says, and the 95 recorded vectors' `dashing`,
-`heading_down` and starts are their records' (`recann.py`), 0 disagreeing.
+`heading_down` and starts are their records' (recann.py), 0 disagreeing.
 
 **For the harness (the integrator).** The State gains dashing, decoded from record N as `0B3C`
 ≠ 0 and written back as 1 or 0 (the boost `0B3E` stays samus-appearance's). Compared at N+1: dashing,
@@ -1728,7 +1728,7 @@ samus-appearance's harness checks it through her run's pace and the boost. Nothi
 x-ray's two gave-way frames above are outside the domain.
 
 **The current model against the amended vectors.** With the landed vector test, the new keys
-stripped, the ends read as `true` and `Dashing` dropped from the entries (`strip.py`, not
+stripped, the ends read as `true` and `Dashing` dropped from the entries (strip.py, not
 committed): every vector and pose step passes but R-turn-gives-way, C-landing-gives-way,
 P-turn-gives-way and P-landing-gives-way (the model hands the end over: standing, rising 0) and
 P-crouch-end-aimed and P-stand-end-aimed (unaimed). The 20 dashing vectors' motion and poses pass
@@ -1781,7 +1781,7 @@ C-dash-spring-rest (`$90:A6CF`). F5: C-landing-gives-way-held, a give-way throug
 through. F6: the out-of-scope list above. F7: `Dashing`'s `checked:` gives the frames each rule
 alone decides (adversary 94's table) and names what is constructed only. F8: samus-appearance §8 q2
 is decided (a), for its engine-wiring round. F10: the format note says a recorded vector's end
-kind is its pose's in the game's clips. 312 vectors and 63 pose steps. `ref18.py` agrees with all
+kind is its pose's in the game's clips. 312 vectors and 63 pose steps. ref18.py agrees with all
 34 constructed and given-way vectors and the 95 recorded ones; its mutants "only `Ball` clears",
 "a landing takes the let-go", "an animation's end takes the let-go" and "heading down at the
 frame's end" each fail a vector (C-dash-spring-rest; C-dash-landing-letgo; C-dash-takeoff-end;
@@ -1790,7 +1790,7 @@ C-ceiling and C-slope-run-off).
 ## Round 19's amendments (2026-11-11): adversary 96's observer items
 
 Adversary 96 (the round gate of round 18) queued F3 to F6, F8 and F9 for the observer. Each is
-answered from the bank logs and the cache-v2 dumps (`$TEMP/collab/samus-spec-r18/out`, read by
+answered from the bank logs and the cache-v2 dumps ($TEMP/collab/samus-spec-r18/out, read by
 `$TEMP/collab/samus-r19/*.py`).
 
 **F3, a wall jump's rise ends with jump let go.** Wall jumping (movement 14h, `$90:A734`) runs
@@ -1799,7 +1799,7 @@ the direction is up and jump isn't held, as the normal jump's and the spring bal
 normal jump's transition poses (4Bh, 4Ch, 55h-5Ah) skip it. `RisingAndFalling`'s arm now names the
 wall jump. Record: samus-grapple-walljump 114 → 115 (R-walljump-letgo): pose 83h, pad 0000,
 `0B2E`.`0B2C` 5.4800 up; at 115 y unchanged (`0AFA`.`0AFC` 00ED.93FF) and 0.1C00 down. It is the
-cache's only wall-jump frame rising with jump let go (`wjletgo.py`).
+cache's only wall-jump frame rising with jump let go (wjletgo.py).
 
 **Found with F3: the wall jump's let-go into the screw attack's or space jump's spin takes no
 effect.** The same frame keeps `0B46`.`0B48` 1.6000 and `0B4A` 2, though the pad chart's last row
@@ -1821,7 +1821,7 @@ neither item, where the halt acts and ends dashing). The items table names the t
 **F4, the ride takes no pose.** The riding state handler (`$90:E8EC`, installed in `0A44`) runs
 the movement handler, the minimap and the animation, and no pose input handler and no
 `$91:EB88`: her pose can't change on the ride. Over the cache, 906 ride frames, none with a pad
-held, the pose kept on each (`ride.py`). `RidingTheElevator` says the ride is decided before a
+held, the pose kept on each (ride.py). `RidingTheElevator` says the ride is decided before a
 pose is chosen; C-elevator-jump (jump pressed, which on foot takes off) and C-elevator-side (left
 held, which on foot turns) end facing the screen, not handed over. The jump held through count
 (`0AF4`, at the draw) still runs on the ride; no vector compares it there.
@@ -1833,7 +1833,7 @@ in the movement handler, before the animation reads the direction. `Landing`'s c
 arm now says "within her moves", and `RisingAndFalling` has the arm "a change of
 shape whose move meets the floor → not heading down". The 15 frames of gap 38 are exactly the
 cache's movement-Fh frames with `0B36` 2 at N and 0 at N+1, all command 0 at N+1
-(`shapeland.py`). Vectors: R-morph-land (item-reserve-tank 563 → 564, the morph falling at
+(shapeland.py). Vectors: R-morph-land (item-reserve-tank 563 → 564, the morph falling at
 1.1800 onto the floor, dashing, run and right held); C-unmorph-land-run (chain-0057-9FBA 332) and
 C-morph-land-run (samus-mockball 71) now compare heading down. The bounce state's zeroing here
 is unobservable: a change of shape never holds a bounce (adversary 97's O1, below).
@@ -1846,7 +1846,7 @@ recorded R99, R100, R101, R102, R125, R137, SH3 and R8J, and the constructed C-l
 C-walljump-hijump, C-step-far, C-step-left, C-span-step, C-morph-no-ball-air, C-shrink-floor,
 C-near-wall-item, C-slope-roll-carry, C-slope-roll-carry-next, C-booster-walljump,
 C-booster-space-jump, C-spring-hop, C-booster-hop, C-spring-land-held, C-booster-spring-land and
-C-booster-bounce. `flagcheck.py` gives every recorded vector's start from `0B3C` at N (lead-ins
+C-booster-bounce. flagcheck.py gives every recorded vector's start from `0B3C` at N (lead-ins
 included): three more had the flag set and now say so, R97 (r03:215), R132 (r07:73) and J1
 (r03:470), none comparing a field the flag changes; all 165 recorded starts then agree.
 C-dash-lost-not-dashing and C-dash-kept-dashing tell the two apart.
@@ -1919,7 +1919,7 @@ turn's moves end dashing first (`Dashing`).
   4Fh/50h → 4Dh/4Eh, and the falling-at-0 jump's special command 4 (`$91:80F7`). So the wall
   jump's let-go into the screw attack's or space jump's spin is the one new case.
 
-**The reference model.** `refpatch.py` applies the amendment to the landed model with adversary
+**The reference model.** refpatch.py applies the amendment to the landed model with adversary
 96's D1 (`DashIs` dropped) and to its vector test (the new key), in scratch, never committed:
 the wall jump in the rise's let-go; the ride's pose not chosen; the change of shape's landing in
 its moves; a change of shape's ceiling stopping the move only (O2); a change of shape from a
@@ -2017,7 +2017,7 @@ C-screen-turn, C-moonwalk-turn and C-crouch-turn-skid, and the pose step C-scree
 model fails 7 of them, each as its amendment says (CE1, C-skid-zero-enemy, CE2, CE3,
 C-moonwalk-turn, CE4, C-crouch-turn-skid) and the pose step C-screen-jump (it takes off); it
 passes C-screen-turn, where the standing rows already turn her. The observer's reference for the
-amendments (`$TEMP/collab/sm-ceres/ref_ceres.py`) agrees with all 8 new motion vectors.
+amendments ($TEMP/collab/sm-ceres/ref_ceres.py) agrees with all 8 new motion vectors.
 
 ## Directional travel outputs
 
@@ -2070,7 +2070,7 @@ without a clear retains each unmodified direction. Do not infer either operation
 a position change, a stored handler pointer or the final speed. The surrounding caller decides
 which interval starts; movement itself must expose its accepted fractional results.
 
-The source boundary watch in `$TEMP/collab/night-20261113/w1-observer/input-boundary-check.py`
+The source boundary watch in $TEMP/collab/night-20261113/w1-observer/input-boundary-check.py
 and its log establishes preceding-cut inputs at the cannon: five active transitions match
 all watched inputs, including the distances, and the spawn boundary reads cut 156. The full
 instrumented replay matches all 345 cached cuts. `D-inherited-cut` uses only RAM observations
@@ -2093,7 +2093,7 @@ caller lifetime and selection of measured travels; it is not a replacement colli
 
 ### Reference and proof boundary
 
-The private Python reference is `$TEMP/collab/night-20261113/s1-vector-fix/reference.py`. It
+The private Python reference is $TEMP/collab/night-20261113/s1-vector-fix/reference.py. It
 recomputes the new accepted travels from the existing movement rules and invented geometry,
 then independently compares the six recorded movement cases with their cached RAM. The
 seventh recorded case is the boundary-watched inherited distance. It agrees with 26/26
@@ -2135,7 +2135,7 @@ and `$94:9730` applies that travel. Its distance is also -1.0000, but its positi
 is 0105.0000. This pair checks the difference between an unstopped whole-pixel
 move and a blocked move with the same accepted travel.
 
-The private reference is `$TEMP/collab/night-20261113/s1-vector-fix/reference.py`.
+The private reference is $TEMP/collab/night-20261113/s1-vector-fix/reference.py.
 It derives the gain and cap before collision and checks position.x for both
 constructed cases. Every other observation of the amended spec is preserved.
 The focused proof has 26 movement distance checks and seven lifetime histories;
@@ -2317,7 +2317,7 @@ the importer-backed harness.
 
 ### Pose fit's cases
 
-Independent source/geometry re-derivation of the fit cases uses `$91:FE4C/FE64` for
+Independent source/geometry re-derivation of the fit cases uses $91:FE4C/FE64 for
 the two growth looks, `$91:FFA7` for the old-half-height threshold, and `$91:FE82`,
 `$91:F404` and `$91:EBEE` for refusal/substitution and deferred-response suppression.
 For `C-output-refused`, the floor stop seats the old radius-7 ball at centre 281,
@@ -2510,7 +2510,7 @@ records holds as the notes above give it; no record holds the position at the ma
 
 **Harness note.** Nothing the spec removed is compared. `movement-native-occupied-first-search`
 and `movement-native-enemy-stop-terrain-absence` compare `movement.reached.complete` and
-`movement.inside`; `movement/soft-touchdown-57` and `-124` compare position, vertical speed,
+`movement.inside`; movement/soft-touchdown-57 and `-124` compare position, vertical speed,
 the floor response, the sender offer and the graphics. The replay transition records the
 request, work, test, skip, body-fit and floor-clip fields they no longer compare. The mini-map's
 early read takes `her position after her moves` from the step's output.
@@ -2518,7 +2518,7 @@ early read takes `her position after her moves` from the step's output.
 ## Ceres rows: the spin's choices, a spin's skid ending, the straight jump's let-go (#738)
 
 Three spec gaps the played rows chain-any-0002-DF8D and chain-any-0006-E0B5 stopped at
-(`$TEMP/collab/diagnose-samus-rows/HANDOFF.md`), traced against bank logs 90 and 91 and the
+($TEMP/collab/diagnose-samus-rows/HANDOFF.md), traced against bank logs 90 and 91 and the
 records (lock `scenarios/locks/lsnes.toml`, the CI cache's rows).
 
 **1. A spin carried on counts choices of her pose (`WallJump`, §11 question 1).**
@@ -2622,10 +2622,10 @@ x moves at cut 1.
 ## Thrown back by a hit (#753, spec §12)
 
 The hit's push and the backward leap, for Ceres Ridley's tail. Records: lean cache
-`SM_CACHE=$TEMP/collab/ci-cache/rows`, `chain-any-0006-E0B5` (0006) and `any-intro-2219`;
+SM_CACHE=$TEMP/collab/ci-cache/rows, `chain-any-0006-E0B5` (0006) and `any-intro-2219`;
 `chain-0059-A293` (r05) 65 and 139 as further witnesses. Scratch readers:
-`$TEMP/collab/knock-753/scratch/kd.py` (per record: pad, pose, movement type, facing, position,
-speeds, dash, `0A52`, `0A54`, `18AA`, `18A8`, energy, handlers) and `vals.py`.
+$TEMP/collab/knock-753/scratch/kd.py (per record: pad, pose, movement type, facing, position,
+speeds, dash, `0A52`, `0A54`, `18AA`, `18A8`, energy, handlers) and vals.py.
 
 **The five hits of 0006** (record N is the state before frame N+1; frame N+1 reads record N's pad):
 
@@ -2737,7 +2737,7 @@ them where r05 is an indexed case.
 
 ### The reference model
 
-`$TEMP/collab/knock-753/scratch/model12.py`: §12's rules per frame over 0006's five hit windows
+$TEMP/collab/knock-753/scratch/model12.py: §12's rules per frame over 0006's five hit windows
 (each from the hit's frame to the frame after the push ends, and the leap to its let-go), seeded
 from the record of each frame's start and run on that record's pad and the frame's hit (an
 energy drop at the next record, its side `0A54`); on the push's start frame her own moves are the
@@ -2747,7 +2747,7 @@ pose's class (`Recoiling`, `Leaping`, `Jumping`, `Falling`, `Landing`) per frame
 any-intro-2219 170-181: 12, model 12, do-nothing 0; r05 65-76, 139-145, 390-400 (the jump frames
 395-398 are her own motion, not counted): 25, model 25, do-nothing 0. Planted faults: `push_gain`
 1.4000 holds 81 of 91 (r05 16 of 25), `leap_top` 4.8000 holds 29 of 91, `push_brake` 0.4000 holds
-r05 24 of 25. Vectors (`vecrun.py`): 26 of the 28 §12 vectors pass the model; C-push-waits (a
+r05 24 of 25. Vectors (vecrun.py): 26 of the 28 §12 vectors pass the model; C-push-waits (a
 turn's own motion) is worked by hand, and PE4 (a lead-in through her own jump) is the per-frame
 run's r05:400.
 
@@ -2837,14 +2837,14 @@ boss-kraid-defeated 1073 (each lands in A4h/A5h); 0006's is past Ridley's flight
 model without the let-go fails PL3, PL5 and C-leap-letgo-dash; one that takes the let-go before
 the jump's start still fails C-leap-letgo-dash (she carries on, x +0.C000), so it checks the order.
 
-**The reference model** (`$TEMP/collab/movement-728/leapref.py`, `vecrun.py`): per record pair
+**The reference model** ($TEMP/collab/movement-728/leapref.py, vecrun.py): per record pair
 over the 63 cached rows, the frames she starts in the leap with no push under way, comparing x,
 speed's size and way, dash, dashing, carrying on and the pose's class. Rows kept (A held): 223
 frames, this spec 223, a spec without the let-go 223, do-nothing 0; let go: 6, this spec 6, without 5
 (0006 728), do-nothing 0; the jump's next frame (x, speed, dash): 7, this spec 7, without 6 (0006
 729), do-nothing 3. Excluded: 20 frames a wall stops the leap (samus-screw-attack 150-159,
 582-591) and the 7 floors above. The Ceres rows alone: rows 132/132/132/0, let go 2/2/1/0.
-`vecrun.py` agrees with all 11 leap vectors (PL1-PL3, PL5, C-leap-top, C-leap-gain,
+vecrun.py agrees with all 11 leap vectors (PL1-PL3, PL5, C-leap-top, C-leap-gain,
 C-leap-stride, C-leap-both-right, C-leap-both-left, C-leap-jump-held, C-leap-letgo-dash).
 
 **Played runs:** with the let-go, `any-ceres-arrival` holds 2,714 cuts, `chain-any-0001-DF45`
@@ -3004,12 +3004,12 @@ On a side stop no downward writer runs.
 
 | Comparison | RAM and meaning |
 | --- | --- |
-| Phase | `0A58/0A5A` = `E90E/E12E` pending, `E90E/E1C8` travelling, `A337/E0E6` ordinary |
+| Phase | 0A58/0A5A = E90E/E12E pending, E90E/E1C8 travelling, A337/E0E6 ordinary |
 | Travel side | `0A62` = 0 idle or pending, 1 left, 2 right |
 | View left | `0911` whole pixel |
 | Directional travel | Left `0DAA:0DAC`, Right `0DAE:0DB0`, Up `0DB2:0DB4`, Down `0DB6:0DB8`, signed whole:fraction |
 | Centre | `0AF6:0AF8` X and `0AFA:0AFC` Y, whole:fraction |
-| Pose and body | `0A1C` recoil poses 53h facing right / 54h facing left, `0A1E` facing and move family, `0AFE/0B00` half-sizes. `0A20..0A26` pose history |
+| Pose and body | `0A1C` recoil poses 53h facing right / 54h facing left, `0A1E` facing and move family, 0AFE/0B00 half-sizes. `0A20..0A26` pose history |
 | Horizontal base, dash | `0B46:0B48`, `0B42:0B44` magnitudes |
 | Vertical speed | `0B2E:0B2C` pixel:fraction, `0B36` direction and `0B22` falling |
 | Deferred requests | `0A56` pending bomb jump, `0A28..0A2C` pose choices and `0A2E..0A32` their commands |
@@ -3163,9 +3163,9 @@ not stand for a separate recorded original Falling cut.
 the travels. The new game's facing comes from screens-arrival's `ANewGameBegins` (#1091); the
 appearance and figure `fresh` builds stay there. In the original
 the creation routine writes the pose itself (`$91:E12F..E13E`), not its caller.
-Records: lean cache `SM_CACHE=$TEMP/collab/ci-cache/rows`, `any-intro-0568` cuts 0-3 and
+Records: lean cache SM_CACHE=$TEMP/collab/ci-cache/rows, `any-intro-0568` cuts 0-3 and
 `any-ceres-arrival` cuts 0-4 and 190-193, read by the observer's scratch dumper
-(`$TEMP/collab/samus-movement-1060-obs-ref/dump.py`, local only).
+($TEMP/collab/samus-movement-1060-obs-ref/dump.py, local only).
 
 ### Sources
 
@@ -3234,7 +3234,7 @@ creation is not a frame: nothing of §1's or §1.4's outputs is compared at its 
 
 ### The reference model
 
-`$TEMP/collab/samus-movement-1060-obs-ref/model.py` (local only): `NewlyCreated` on every
+$TEMP/collab/samus-movement-1060-obs-ref/model.py (local only): `NewlyCreated` on every
 `[[created]]` vector (3 of 3 agree), and on the two records' decoded State at the creation cut.
 It compares 19 fields (the choices split into latest and before): 17 decoded, all 17 agreeing at
 `any-intro-0568`:1 and at `any-ceres-arrival`:3, and 2 fixed by convention, which the decode
@@ -3260,7 +3260,7 @@ whatever memory a block index reaches: it is the interface by which a room that 
 | Entry | Source |
 | --- | --- |
 | HerMotionAsksSpans | the spans' lengths: `$94:9495` (Y span: `((0AFA + 0B00 − 1) − ((0AFA − 0B00) & FFF0h)) >> 4`, 16-bit, the count of blocks less 1) and `$94:94B5` (X span, the same with `0AF6`/`0AFE`); horizontal `$94:9543`: the top boundary's row `(0AFA − 0B00) >> 4` multiplied by the room width `07A5` through `$4202`/`$4203` (8 bits by 8 bits, so the row counts mod 256), plus the target edge `$20 >> 4`, then `X += 2 × width` per block (way `Down`); vertical `$94:959E` (left to right: the target row times the width plus `(0AF6 − 0AFE) >> 4`, `X += 2`, way `Right`) and `$94:95F5` (right to left: plus `(0AF6 + 0AFE − 1) >> 4`, `X −= 2`, way `Left`), chosen by `05B6` bit 0 in `$94:9763` (moves) and `$94:96E3` (looks); the near-wall test `$94:967F` and the aim step `$94:971E` both run `$94:9543`; pose fit's and the shrink's looks `$94:96AB` → `$94:96E3`; each scan stops at the first carry set (`$94:952C`/`$94:9515`); the inside points `$94:9B60`, one block each through `$94:9C1D`; the slope checks `$94:87F4` (one block at `0AF6` and the edge's row); the stand-ins `$94:9411`/`$94:9447` (block index ± BTS, or ± BTS × width, then re-dispatch) |
-| TheRoomRefuses | no refusal in the original: the scans `$94:9543`, `$94:959E` and `$94:95F5` read a block index past the level data as whatever memory follows the room's blocks, which no producer supplies (world-blocks decode, `PastTheEdges`); a touch of an answered block is its reaction's carry (`$94:90CB`/`$94:9102`, `$94:932D`/`$94:934C`), which no producer feeds yet (#1023); game's adapter records both today (`production/world.rs`, `Unanswered::Outside`, `Unanswered::Touch`) |
+| TheRoomRefuses | no refusal in the original: the scans `$94:9543`, `$94:959E` and `$94:95F5` read a block index past the level data as whatever memory follows the room's blocks, which no producer supplies (world-blocks decode, `PastTheEdges`); a touch of an answered block is its reaction's carry (`$94:90CB`/`$94:9102`, `$94:932D`/`$94:934C`), which no producer feeds yet (#1023); game's adapter records both today (production/world.rs, `Unanswered::Outside`, `Unanswered::Touch`) |
 
 **The length.** The span's length is the count `$9495`/`$94B5` leaves plus 1. Across the room's
 top or left edge the 16-bit subtraction wraps, so a top edge at FFF6h and a bottom at 001Fh give
@@ -3290,13 +3290,13 @@ BTS × width, and both re-dispatch on the block reached, so a chain is followed 
 world-blocks' `StandIns` answers the cell `(x, y)` a stand-in stands for, always a cell of the room
 (R2 refuses one outside), so a span of 1 cell at that cell reaches the same block.
 
-**What game replaces.** `production/world.rs`: `MovementWorld::meets` (a `BodySpan` of one cell,
+**What game replaces.** production/world.rs: `MovementWorld::meets` (a `BodySpan` of one cell,
 way `Right`), `Asking` with its `unanswered` record and `Unanswered`; the after-step raising in
-`played/samus.rs` (both steps of the frame, ~217 and ~256), `played/intro_rooms.rs` (~468) and
-`connected.rs` (~239). The other `types::World` adapters: `played/intro_rooms.rs`' `Populated`
+played/samus.rs (both steps of the frame, ~217 and ~256), played/intro_rooms.rs (~468) and
+`connected.rs` (~239). The other `types::World` adapters: played/intro_rooms.rs' `Populated`
 (538-565, `Fault::OutsideRoom` from `contains(at)`, a coordinate test that disagrees with
-world-blocks' count past the right edge), `played/ceres_doors.rs`' `WithDoors` (~118-137) and
-verify's `replay/native_search.rs` `Guard` (~164-177). world-blocks' `BodySpan`, `SpanStart`,
+world-blocks' count past the right edge), played/ceres_doors.rs' `WithDoors` (~118-137) and
+verify's replay/native_search.rs `Guard` (~164-177). world-blocks' `BodySpan`, `SpanStart`,
 `SpanWay` and `CellMet` stay until its #1091 step, so game converts at its adapter until then.
 
 ### Harness note
@@ -3314,7 +3314,7 @@ header), so the edge-crossing count stays world-blocks' to check (its `C-span-*`
 `choices.latest`. Its clip restart and figure (samus-appearance, #1064) and the carry's
 `prior_pose`/`older_pose` (samus-intro-turns) stay. Records: lean cache, `any-intro-0568` cut
 1650 (continued at `any-intro-2219` cut 0), `any-intro-2219` cuts 0-1, 395-396 and 1297-1298,
-read by the observer's scratch dumper (`$TEMP/collab/samus-movement-1062-ref/stood.py`, local
+read by the observer's scratch dumper ($TEMP/collab/samus-movement-1062-ref/stood.py, local
 only).
 
 ### Sources
@@ -3355,7 +3355,7 @@ locked turn after the stand, which changes nothing of her State at rest.
 
 ### The reference model
 
-`$TEMP/collab/samus-movement-1062-ref/model.py` (local only) runs `NewlyCreated` on every
+$TEMP/collab/samus-movement-1062-ref/model.py (local only) runs `NewlyCreated` on every
 `[[created]]` vector, `TheIntroStandsHerLeft` on every `[[stood]]` vector and on the decoded
 records at the three stands against a do-nothing model, and, for `TheRoomRefuses` and
 `HerMotionAsksSpans`, the spans each refusal vector's frame asks up to its refusal, from its
@@ -3387,7 +3387,7 @@ pose and position in `R-ring-push-contact`. The following turn is a live-room ob
 `C-ring-push-next` uses an invented step with a flat surface to check `PushStarts` and `PushTime`
 starting from the contact's State. The ring update emits no movement output.
 
-The scoped `flashback/zebes-encounter` replay checks the ring's rightward side and full hold.
+The scoped flashback/zebes-encounter replay checks the ring's rightward side and full hold.
 The required power-on witness in [Health's decode notes](samus-health.decode.md#ringprotection)
 compares `intro-actor.push-hold` and the pose and centre across cuts 2387 and 2388 through
 `opening_fields`. The existing production witness compares direction and push under way

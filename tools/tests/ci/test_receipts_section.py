@@ -1,7 +1,7 @@
 from pathlib import Path
 lazy from collections.abc import Sequence
 
-from ordered import FrozenList, FrozenOrderedDict
+from ordered.types import FrozenList, FrozenOrderedDict
 
 from sm_tools.ci.core.codebase import NO_RECEIPTS, receipts_markdown
 from sm_tools.ci.shell.codebase import (

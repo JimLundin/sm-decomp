@@ -42,7 +42,7 @@ standing-left hand-off). What that does to her movement State is this domain's
 (`TheIntroStandsHerLeft`): her pose and her two latest pose choices. It replaces the movement lines
 of `Actor::stand_left` in `crates/game/src/production/played/intro_rooms.rs` (her pose and her
 choices), which game runs at the room's start and at the hand-off
-(`played/front_end/intro_actor.rs`). Her clip's playhead and her figure are samus-appearance's
+(played/front_end/intro_actor.rs). Her clip's playhead and her figure are samus-appearance's
 (`PlacedStandingLeft`, #1064) and stay in game until that lands; the pose history of the intro's
 carry is samus-intro-turns' (`RememberIntroPose`).
 
@@ -58,13 +58,13 @@ its answer are shared `types` items. world-blocks keeps its own span types until
 (the #1091 world-blocks step in this stack); until then game converts between the two at its
 adapter, a residual that step removes. This replaces, in `crates/game/src/production/world.rs`,
 `MovementWorld::meets`' span of one cell and the recorded question (`Asking` and `Unanswered`),
-with the raising of that question after the step (`played/samus.rs`, at the frame's two steps;
-`played/intro_rooms.rs`; `connected.rs`): a refused frame reaches the caller with its question and
+with the raising of that question after the step (played/samus.rs, at the frame's two steps;
+played/intro_rooms.rs; `connected.rs`): a refused frame reaches the caller with its question and
 the room's reason instead. The other adapters that implement `types::World` change with it:
-`played/intro_rooms.rs`' `Populated`, whose check of a cell's coordinates against the room is a
+played/intro_rooms.rs' `Populated`, whose check of a cell's coordinates against the room is a
 refusal reason of its own (a cell past the right edge that world-blocks counts into the next row
-is answered there but flagged outside here); `played/ceres_doors.rs`' `WithDoors`; and verify's
-`replay/native_search.rs` `Guard`. Under spans world-blocks' count decides which cell is outside,
+is answered there but flagged outside here); played/ceres_doors.rs' `WithDoors`; and verify's
+replay/native_search.rs `Guard`. Under spans world-blocks' count decides which cell is outside,
 so `Populated`'s check goes; until the integration's replay shows no held frame depends on it, it
 stays a named reason (gaps, 39).
 
@@ -2323,7 +2323,7 @@ acts on her motion as below. These rules are Samus's; other actors get their own
 - switch: **Toggle**, `Wordwise` (vanilla) or `Exact`.
 - `below(a, b)` on 16-bit parts: bit 15 of `(a − b) mod 2^16` is set. 1000 is not below C000;
   C000 is below 4000 and below 0. `Dash` uses it too.
-- The test is on the speed's size: `p.s` hers, `tp.ts` the top's.
+- The test is on the speed's size: `p.s` hers, tp.ts the top's.
 - `Wordwise`, `below(p, tp) or (p = tp and (s = ts or below(s, ts)))` → she keeps her speed
   [R2, R61, C-cap-exact, R94]
 - `Wordwise`, any other speed → she takes the top speed [C-cap, R100, R134]

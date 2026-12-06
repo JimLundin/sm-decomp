@@ -40,7 +40,7 @@ library 3 offer 35. In both cases the source sets the maximum queue size to six.
 | Egg and baby | Native shell slot 14, baby slot 13. At each doubled slot offset, `1B1D` gives presence and next animation position, `1A5D` the current drawing, `1B5D` the picture hold, `1B3D` the motion stage. A zero animation position means absent; a zero current drawing in an active placement means its first picture has not run. Hatch age is elapsed finished frames since the trigger. Baby pulse age can be reconstructed from its picture occurrence and remaining hold. |
 | Positions and baby motion | Use the same doubled slot offset at `1A7D.1ADD` and `1A9D.1AFD` for coordinates. Whole words are signed, fractions unsigned. `1A4D` is the hover wait during hovering and horizontal velocity in 256ths of a pixel per frame while following. `1A4F` is vertical velocity in the same units. `1B97` carries the cry age. |
 | Fragments and drops | Identify fragments by their drawings in `$8C:8F7E..8FA1` and droplets and splashes in `$8C:8FA8..8FC4`. The per-slot `1B7D` word splits into flight age in the high byte and cohort identity in the low byte. Resolve the splash age from its drawing and `1B5D`. At impact the native writer leaves the pre-impact flight age frozen. Mask that byte during splash because motion has stopped and no behaviour reads it. The clean splash carries the stopped anchor and splash age. |
-| Order and draw | `1A57` values 1, 65535 and 0 decode to scene first, Samus first and hidden. Subtract `0911/0915` for screen anchors. The OAM low and high tables in `0370..058F` show discovery's palette-7 entries and their precedence relative to Samus and projectiles. The caret uses palette 6. |
+| Order and draw | `1A57` values 1, 65535 and 0 decode to scene first, Samus first and hidden. Subtract 0911/0915 for screen anchors. The OAM low and high tables in `0370..058F` show discovery's palette-7 entries and their precedence relative to Samus and projectiles. The caret uses palette 6. |
 | Sounds | Track queue-end bytes `0647` and `0648` for libraries 2 and 3 and the added entries in `0666..0675` and `0676..0685`. Qualify the requests with the corresponding owner outputs. Page-three typing writes its own library-3 clicks, code 13. |
 
 ## Replay
@@ -93,10 +93,10 @@ do not assume the cartridge's drawing numbers or script layout.
 
 ## Discovery room turn and picture publication
 
-The stage runs first at `$8B:A35B..A370`. The room turn at `$A373/$8E0D` checks the
+The stage runs first at `$8B:A35B..A370`. The room turn at $A373/$8E0D checks the
 incoming `1A57` after any setup. Both visible values take the same turn. The encounter
-advances at `$A376/$93EF`, where the cue or late removal takes effect. The draw at
-`$A386/$8E2D` checks `1A57` again. Both visible values produce Samus and missile figures.
+advances at $A376/$93EF, where the cue or late removal takes effect. The draw at
+$A386/$8E2D checks `1A57` again. Both visible values produce Samus and missile figures.
 The sign gives their precedence relative to the cinematic figures. Zero takes the
 cinematic-only branch. The caret belongs to the intro. The weapons spec owns the
 repeat missile draw within the room figure group.
@@ -111,8 +111,8 @@ and encounter OAM groups show that the draw skips both groups. At 129 both gates
 are zero. These room work observations are inferred from the gates and draw bytes.
 The lean records do not contain callback counts.
 
-Use `discovery/egg-to-page-three` for completed-cut OAM and relative group order,
-and `intro/discovery-through-examination` for live input, the partial cuts and their
+Use discovery/egg-to-page-three for completed-cut OAM and relative group order,
+and intro/discovery-through-examination for live input, the partial cuts and their
 continuations. The constructed cases check the room turn and figure requests, the
 centre supplied by the room turn, and the difference between no publication and
 an empty published picture. Give the test room figure a different identity from

@@ -3,8 +3,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-from checks.git import git
-from ordered import FrozenList
+from checks.runtime.git import git
+from ordered.types import FrozenList
 
 from sm_tools.ci.core.mtimes import (
     FETCH_TIMEOUT,

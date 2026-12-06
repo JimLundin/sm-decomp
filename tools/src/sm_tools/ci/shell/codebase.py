@@ -6,7 +6,7 @@ from typing import cast
 lazy from collections.abc import Sequence
 
 from markdown_it import MarkdownIt
-from ordered import FrozenList
+from ordered.types import FrozenList
 
 from sm_tools.ci.core.codebase import (
     admitted_markdown,

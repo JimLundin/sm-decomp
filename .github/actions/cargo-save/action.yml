@@ -34,7 +34,4 @@ runs:
         GH_TOKEN: ${{ github.token }}
         FAMILY: cargo-${{ inputs.cache }}-
         KEY: cargo-${{ inputs.cache }}-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml') }}-${{ hashFiles('Cargo.lock') }}-${{ github.sha }}
-      run: >-
-        gh cache list --ref refs/heads/main --key "$FAMILY" --limit 100 --json id,key,createdAt
-        --jq '(map(select(.key == env.KEY))[0].createdAt) as $saved
-        | .[] | select(.createdAt < $saved) | .id' | xargs -r -n1 gh cache delete
+      run: uv run --project tools --locked ci-steps prune-caches "$FAMILY" "$KEY"

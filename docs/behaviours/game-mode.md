@@ -15,9 +15,9 @@ departure destination. The mode model selects the reader. The scenes supply thei
 The platform supplies work opportunities and publication. The connected running frame
 uses the order specified below.
 
-This replaces the forward hand-ons in game production's `played/front_end.rs`
-(`Screens::step`), `played/flight.rs` (the intro and arrival joins) and
-`played/departure.rs` (the station and Landing Site load joins). The blackout's dispatch report
+This replaces the forward hand-ons in game production's played/front_end.rs
+(`Screens::step`), played/flight.rs (the intro and arrival joins) and
+played/departure.rs (the station and Landing Site load joins). The blackout's dispatch report
 comes from the [blackout](screens-blackout.md#departurehandoff). The running mode can be checked
 at a replay cut. A replay seed's initial mode is supplied by the caller.
 
@@ -50,7 +50,7 @@ are distinct typed values. A report is available once, at the producer's hand-on
 
 This entry covers the ordinary running scope with a plain figure and its optional early mini-map.
 It replaces the choice of turn and the values passed between owners in
-`production/connected.rs`'s frame. Game keeps admission and atomic installation
+production/connected.rs's frame. Game keeps admission and atomic installation
 of each owner's returned state. The scope reads Movement, Appearance and Camera's existing types
 and HUD's existing mini-map input. It leaves geometry, clip rules, following, graphics, sound
 permissions and consumer implementation to their owning domains.

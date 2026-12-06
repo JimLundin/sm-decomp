@@ -111,7 +111,7 @@ the escape save.
 
 The source mapping in `game-time-ceres.sources.toml` pins each fixture ID and the
 complete native row sequence. The production verifier must register an indexed
-`game-time/ceres-continuous-clock` case and a `played::play_time` consumer for
+game-time/ceres-continuous-clock case and a `played::play_time` consumer for
 all four components at every actual cut across that sequence, including held
 cuts and row changes. Start with the selected file's actual clock. Use the
 native clock as readback only. Require 3,115 scheduler advances, with one per

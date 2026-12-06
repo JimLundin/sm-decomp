@@ -7,39 +7,39 @@ https://patrickjohnston.org/bank/).
 
 ## How the spec was made
 
-Behaviour first: the 44 rows cached in `$TEMP/collab/scenes/cache` (the 32 rows of
-`$TEMP/collab/more-caches/cache` and 12 more) were dumped per frame by
-`$TEMP/collab/blocks-spec/dump` (a cdylib over `oracle_record`, run by `dumprun.py`; output in
-`$TEMP/collab/blocks-spec/out`: per record Samus's position and pose, every PLM slot that changed,
+Behaviour first: the 44 rows cached in $TEMP/collab/scenes/cache (the 32 rows of
+$TEMP/collab/more-caches/cache and 12 more) were dumped per frame by
+$TEMP/collab/blocks-spec/dump (a cdylib over `oracle_record`, run by dumprun.py; output in
+$TEMP/collab/blocks-spec/out: per record Samus's position and pose, every PLM slot that changed,
 the 2x2 cells at every occupied slot's block, the scroll table, and every level cell that changed)
 and read over time. The bank logs were then read to name the cases and pin the edge cases. Each
 row was then recorded again on lsnes with the instructions that start this part's reactions
-watched (`watch.txt`, `rec_hits.sh`: the setups `$84:CE37`, `$84:CDEA`, `$84:CE83`, `$84:CEDA`
+watched (`watch.txt`, rec_hits.sh: the setups `$84:CE37`, `$84:CDEA`, `$84:CE83`, `$84:CEDA`
 with its branches `$84:CF0C` (bomb) and `$84:CEF4` (power bomb), `$84:CE6B`, `$84:B3C1`, `$84:CF67`,
 `$84:CF2E`, `$84:CFA0`; the scroll touch `$84:B393` and its trigger `$84:B3AD`; the centre's
 inside spawn `$94:995E`; the refused spawn `$84:84F9`). Each re-recording's `records.bin` equals
 the cache's byte for byte (all 44), so the hits (`hitcache/<row>/hits.txt`) belong to the cached
-frames. The observer's tools, all in `$TEMP/collab/blocks-spec`:
+frames. The observer's tools, all in $TEMP/collab/blocks-spec:
 
-- `importer.py`: the asset importer's mapping, run on the ROM (`rom/sm.smc`): it writes the
+- importer.py: the asset importer's mapping, run on the ROM (rom/sm.smc): it writes the
   game's reactions in the spec's format (§2) at test time, for the harness and the per-frame run,
   types each cell's mark and what she meets inside it, refuses what the original would misread,
   and gives the decoder its maps (below). Its output is never committed.
-- `scan_rooms.py`: the importer's scan of every room (§The importer's scan).
-- `invented.py`: the vectors' reactions, invented in the same format (§The harness cases).
-- `model.py`: the reference model, in the spec's terms (cells, marks, places, steps).
-- `harness.py`: the per-frame decoder and comparison over the dumps: decode frame N's State, run
+- scan_rooms.py: the importer's scan of every room (§The importer's scan).
+- invented.py: the vectors' reactions, invented in the same format (§The harness cases).
+- model.py: the reference model, in the spec's terms (cells, marks, places, steps).
+- harness.py: the per-frame decoder and comparison over the dumps: decode frame N's State, run
   the model one frame, compare with frame N+1; its own inputs are read from N+1 (below).
-  `harness_hits.py` runs it with the inputs the hits decide. `dbg.py ROW FRAME` prints one frame.
-- `gen.py` picked the recorded frames (the first version's 20, then at most two per new outcome,
-  from different rows, from frames the model matches with the hits' inputs; `rec.toml`), all of
-  them harness cases now; `cons.py` writes the vectors, all constructed, over `invented.py` (their
-  after from the model), `assemble.py` writes `scenarios/vectors/world-blocks.toml` with the invented
-  reactions they use, and `vec.py` runs every vector through the model: 100 of 100 agree. It also
+  harness_hits.py runs it with the inputs the hits decide. `dbg.py ROW FRAME` prints one frame.
+- gen.py picked the recorded frames (the first version's 20, then at most two per new outcome,
+  from different rows, from frames the model matches with the hits' inputs; rec.toml), all of
+  them harness cases now; cons.py writes the vectors, all constructed, over invented.py (their
+  after from the model), assemble.py writes `scenarios/vectors/world-blocks.toml` with the invented
+  reactions they use, and vec.py runs every vector through the model: 100 of 100 agree. It also
   refuses a reaction name no table holds, a flipped whole look, a wait outside 1 to 32,767, and a
   `remembers` given for a script with no `Regrow`.
 
-**Results** (`harness_hits.py`). Of the 20,615 frames that ran one frame of gameplay in one room
+**Results** (harness_hits.py). Of the 20,615 frames that ran one frame of gameplay in one room
 (§The harness; 125 of them with the run paused), 786 are frames where a reaction of this part ran,
 the screens changed, or the hits show a start or a scroll touch; the model matches the decoded
 State on all 786, and on the 19,829 others, with what a reaction grows back as compared for
@@ -53,7 +53,7 @@ What the hits don't carry is the cell: a start's cell is the one record N+1 show
 scroll touch's is the scroll reaction nearest her not yet touched that frame; on the frames where
 the screens change (8), that choice is checked by the screens.
 
-Without the hits (`harness.py`, every start read from N+1): 603 of 603 on the frames where a
+Without the hits (harness.py, every start read from N+1): 603 of 603 on the frames where a
 reaction ran or the screens changed, 116 of them with a start or a touch copied from N+1, and the
 weapon of the 2 bomb block starts of item-reserve-tank read wrongly as a power bomb (the State
 after the frame is the same; only the sound differs). The hits also show what N+1 can't: the
@@ -85,7 +85,7 @@ bomb breaks (572, 638), area-brinstar, item-morph-ball and r02 the scroll touche
 
 ## The harness cases
 
-The vectors hold invented content only (`$TEMP/collab/blocks-spec/invented.py`): no reaction,
+The vectors hold invented content only ($TEMP/collab/blocks-spec/invented.py): no reaction,
 cell, look or scroll change of the game is committed (MODEL §1 decision 4). So every recorded frame
 is a **harness case**: the integrator's harness, run on the records with the importer's reactions
 and the room's own cells, must match it, and a constructed vector over the invented content carries
@@ -124,7 +124,7 @@ reads.
 | R26 | item-charge-beam:139 | inside a scroll cell at her centre and a move reaching it, two bomb blocks counting down | C-scroll-centre, C-scroll-twice |
 
 All 26 are among the 786 frames the reference model matches with the importer's reactions
-(`harness_hits.py`). None was re-derived as a vector: each rule already had a constructed vector,
+(harness_hits.py). None was re-derived as a vector: each rule already had a constructed vector,
 and a re-derived after would be the model's, not the record's.
 
 ## The shared programs (round #1178)
@@ -140,7 +140,7 @@ The scripts became programs of the shared kind (`types::program`). Its step rule
   end, and it stays byte-identical), so the implementer writes them as tests of the shared module.
   Each was run on the root's prototype of the core, `~/scratch/proposal-1178-check`, in a copy
   with one test that states every case's program, cursor, owner and result
-  (`$TEMP/collab/program-1178-obs-model/src/cases.rs`); all agree.
+  ($TEMP/collab/program-1178-obs-model/src/cases.rs); all agree.
 
 The prototype's own tests compare the core with screens_intro's `run` and world_blocks'
 `Running::advance` on 20,000 random scripts each, which is the evidence that the restated rules
@@ -148,7 +148,7 @@ change no blocks or intro behaviour.
 
 For the integrator: a running reaction's saved form changes from `{ next, wait }` to the cursor.
 Production never holds one: `room_loading::content` builds the places empty and nothing in play
-steps the blocks (`blocks/missing-requests` stays the Unsupported boundary), and the replay
+steps the blocks (blocks/missing-requests stays the Unsupported boundary), and the replay
 baseline stores no State schema, so no receipt moves. The 1 to 32,767 bound leaves the model:
 the vector file's reader keeps it on a show's frames, a first wait and a wait. The importer
 checks both a show's frames and the first wait (`crates/import/src/blocks.rs`). The native wait
@@ -223,7 +223,7 @@ against `$0C18`'s bits 8-11 (0, 5, none, 1, 3, 2).
 ## The importer's mapping
 
 The importer reads the ROM once and writes the reactions; it is the only code that knows these
-layouts. `importer.py` is its observer-side version, for the integrator: at test time the
+layouts. importer.py is its observer-side version, for the integrator: at test time the
 harness runs it on the player's ROM and gets the game's reactions in the spec's format (§2),
 keyed by mark, as the model takes them. Nothing it writes is committed; the vectors' reactions
 are invented (§The harness cases).
@@ -290,7 +290,7 @@ counting the start as turn 1. The sound and first show land on turn 4. Regrow la
 looks, holds, sound and slot retirement against the source and the corresponding recorded
 edges R1, R6, R13 and R16. Use the model's normal frame entry point for the whole sequence.
 An empty or stationary program must differ. The witness requires the pinned ROM fixture.
-It owns the importer-to-model seam. The indexed `blocks/missing-requests` case continues
+It owns the importer-to-model seam. The indexed blocks/missing-requests case continues
 to name the missing production request stream.
 
 **Look witness.** A source pattern header starts a line, with the direction and offset above.
@@ -303,7 +303,7 @@ the native ROM. No pack loader is needed for these checks.
 
 ## The importer's scan
 
-`scan_rooms.py` walks every room the doors reach from the landing site and from Ceres (261 rooms,
+scan_rooms.py walks every room the doors reach from the landing site and from Ceres (261 rooms,
 322 states), decompresses each state's level data, adds the scroll PLMs' cells and the cells the
 other parts' placements write when the room starts, and for each reacting cell (types 3, 4, 7,
 Bh, Ch, Fh) reads the reaction each asker gives it from the tables: her touch
@@ -546,12 +546,12 @@ It comes from the draw instructions (`$84:924D`..`$AADE`), each noted in the ban
 instruction lists and the PLMs that use it, read from the ROM (a PLM whose header names a list
 another PLM's draws are noted under takes those draws too: the blue doors' closing caps
 `$C8BA`..`$C8C6`); and from the setups and instructions that write through `$84:82B4`,
-`$84:82D6` or `STA $7F0002,x`, read by hand. `$TEMP/collab/blocks-spec/masks.py` prints the draws'
+`$84:82D6` or `STA $7F0002,x`, read by hand. $TEMP/collab/blocks-spec/masks.py prints the draws'
 cells by PLM; `mask_reach.py ROW...` reads the dumps.
 
 The table's single source is
-[`writers.toml`](../../crates/verify/src/replay/observation/world_blocks_writers.toml), which records independent writer facts: each writer's PLMs, its cells as points and boxes from its own cell (a box's ends both
-included), what the 44 cached rows do with it (`writes`, `live` or `no`, from `mask_reach.py`)
+[writers.toml](../../crates/verify/src/replay/observation/world_blocks_writers.toml), which records independent writer facts: each writer's PLMs, its cells as points and boxes from its own cell (a box's ends both
+included), what the 44 cached rows do with it (`writes`, `live` or `no`, from mask_reach.py)
 and, for a writer left out, why. Its comments give each writer's account from the bank log.
 
 Unused, placed by no room, and so not in the file (`x a..b, y c..d` is the box, both ends
@@ -605,7 +605,7 @@ each would fail loudly, as a false mismatch, never hide one. For a row that reac
   harness takes `camera_from`) and W1's; her three `bool`s from N+1 (screw attacking: pose 81h or
   82h only); the run paused from `$1C23` at N+1. The other parts' starts aren't requests until
   their models exist: their slots are copied from N+1 (the masks below). Her weapons' hits from W1's model when it exists. Until then, and in this note's
-  numbers, the observer's harness decides them from the watched instructions (`harness_hits.py`):
+  numbers, the observer's harness decides them from the watched instructions (harness_hits.py):
   each setup hit between the commits is matched, by family, to the slot that holds a new reaction
   of this part at N+1, which gives the start's cell (a crumble's touch, `Down`; a shot block's hit,
   a beam; a power bomb block's, a power bomb; a super missile block's, a super missile; a bomb
@@ -626,7 +626,7 @@ each would fail loudly, as a false mismatch, never hide one. For a row that reac
   and a slot another part's reaction takes or frees between N and N+1 is copied from N+1
   (unverified), so the free slot a start takes is chosen as the original chose it. The cells
   another part's PLM sits on or writes at N or N+1 are masked by position, each naming the PLM
-  (`$1C37,x`) that writes it, with the cells `writers.toml` gives it (§The other parts' cell
+  (`$1C37,x`) that writes it, with the cells writers.toml gives it (§The other parts' cell
   writers; every other PLM, an item's included, masks its own cell). The cached rows reach the
   doors' caps, Bomb Torizo's door, the elevator platform and Phantoon's doors (its `writes`
   writers); the other writers are for a row that reaches them. The order of a frame's starts
@@ -634,7 +634,7 @@ each would fail loudly, as a false mismatch, never hide one. For a row that reac
   another part's slot change beside this spec's reactions, and matches.
 - **Null model:** nothing changes: 183 of the 786 (the scroll touches already in force); 431 on
   cells and screens.
-- **Per-behaviour attribution:** `model.py`'s tags name what each frame did; `gen.py`'s `ENTRIES`
+- **Per-behaviour attribution:** model.py's tags name what each frame did; gen.py's `ENTRIES`
   maps them to the spec's entries. Oracle-checked by these 44 rows: `Places`, `TheScriptsRun`
   (but its paused arm), `PatternCells`, `Regrowing`, `ScrollCells`, `CrumbleBlocks` (its start),
   `ShotBlocks`, `SuperMissileBlocks` (the super missile's start), `PowerBombBlocks` (the power
@@ -697,7 +697,7 @@ one row down, so its last block's bottom halves land on the next block row's top
 other screen's column 0 (on-screen cell (16, y + 1) at `vx = 256`). The encoder (E2) reproduces
 it or lists it in LEGACY. No pattern of this domain reaches it: over the draw instructions
 `$84:924D`..`$AADE` (403, read back to back from the ROM by
-`$TEMP/collab/tile-queue-1011-obs/longest.py`) the longest line is 22 cells, Kraid's spike
+$TEMP/collab/tile-queue-1011-obs/longest.py) the longest line is 22 cells, Kraid's spike
 clear (`$84:93BF`, PLM `$B7BB`, the boss's part), and the next are 15 (Kraid's ceiling clear,
 `$84:939D`) and 14 (the Wrecked Ship chozo's slope, `$84:9CC5`, `$84:9D0F`). Every line of 18 or
 more is another part's.
@@ -712,8 +712,8 @@ more is another part's.
   holds the waiting words; in 16 of them `$05B6` advances by one (a lag, then the commit):
   chain-0232-D5A7 (frames 119→120, 125→126, …, its power bomb's blast), boss-kraid-defeated
   863→864 and boss-phantoon 1983→1984. In none did a later draw take a waiting line's place
-  (`$TEMP/collab/tile-queue-1011-obs/lagcheck.py`, the adversary's check).
-- **The clip per frame.** `$TEMP/collab/tile-queue-1011-obs/recorded.py` predicts the blocks a
+  ($TEMP/collab/tile-queue-1011-obs/lagcheck.py, the adversary's check).
+- **The clip per frame.** $TEMP/collab/tile-queue-1011-obs/recorded.py predicts the blocks a
   frame draws from the level words that changed in it, kept by `LinesInView` against the view at
   the commit before, and compares them with `[$1C25] / 8`. Over 1,779 frames that change at most
   64 level words or draw (room loads skipped by name, and draws of words that didn't change, which
@@ -774,23 +774,23 @@ nothing in bank `$94` tells from type 0 (both go to `$8F47`, `$97D0` and the gra
 
 ### The harness cases
 
-The tools are in `$TEMP/collab/world-blocks-1021-notes/tools` (`lean.py` reads a cached row):
+The tools are in $TEMP/collab/world-blocks-1021-notes/tools (lean.py reads a cached row):
 
-- **The kinds** (`kinds.py`). The 63 cached rows enter 48 rooms (by room and state header), of
+- **The kinds** (kinds.py). The 63 cached rows enter 48 rooms (by room and state header), of
   131,328 cells: type 0 48,599, 1 2,659, 2 22, 3 479, 5 144, 8 77,601, 9 550, Ah 283, Bh 147,
   Ch 173, Dh 342, Eh 237, Fh 92; none of type 4, 6 or 7. So no record shows her meet `PlainAir`,
   `ShotAir` or `BombAir`.
-- **Standing** (`standing.py`). On the 11,993 frames she stands still on a cell's last pixel row
+- **Standing** (standing.py). On the 11,993 frames she stands still on a cell's last pixel row
   with no vertical motion, a cell under her, across her width, stops her by §9 on 11,613 (stand-ins
   followed, a door counted as stopping her); a do-nothing model (every cell air) on none. The 380
-  others (`miss.py`): 312 with air in her row and under it (airborne frames the filter takes: the
+  others (miss.py): 312 with air in her row and under it (airborne frames the filter takes: the
   grapple, a shinespark's wind-up, a jump's top), 56 with no columns (a record with her width 0),
   12 in quicksand (`TouchAir`, part 4's: she sinks).
 - **Game's table** is the recorded check of `WhatHerMotionMeets`, `DoorCells`, `SlopeCells` and
   `StandIns`: `block` answers her motion on every frame of the replay baseline today, so the
   integration keeps the receipt unchanged, every change declared.
 - **The items' cells.** The 48 rooms hold 13 cells of type Bh with BTS 45h, an item's cell, in 10
-  rooms (`items.py`, recorded after each room's start, so the item PLM's own write included). An
+  rooms (items.py, recorded after each room's start, so the item PLM's own write included). An
   item PLM writes its cell as the room starts, and a room that places one is refused (gaps), so a
   supported room holds such a cell only if its level data does; the caller types any such cell
   Unsupported until W3 (gaps).
@@ -808,7 +808,7 @@ takes its family's (crumble and speed `Touch`, bomb `Bomb`, shot, super missile 
 (a door's cap, type Ch), `TouchBlock` (met as crumble blocks: a station's access, Bh) or `TouchAir`
 (a plant, 3). A remembered kind and an invented pattern's block take their reaction's family. The
 migration renamed 251 cell kinds, 55 remembered kinds and 6 pattern cells; mapping each kind back
-to `Block` or `ReactingAir` gives the file as it was, vector for vector (`migrate_check.py`).
+to `Block` or `ReactingAir` gives the file as it was, vector for vector (migrate_check.py).
 
 
 ### Authored placement and original room marks

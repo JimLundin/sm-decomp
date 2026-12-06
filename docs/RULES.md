@@ -24,7 +24,7 @@ landing removes the landed lanes' worktrees and branches. Text is UTF-8/LF.
 
 Checks assert behaviour, not wording: never match on panic or error text. The verifier doesn't
 decide engine behaviour. Docs and comments describe the code as it is now: no history, lane names
-or PR numbers; say why a surprising thing holds. Data goes in `.toml` or `.rs`, never JSON.
+or PR numbers; say why a surprising thing holds. Data goes in .toml or .rs, never JSON.
 ROM-derived bytes never go in commits or logs ([ORACLE §7](ORACLE.md#7-data-the-rom-bundles-and-the-cipher)).
 
 ## The goal and its measure
