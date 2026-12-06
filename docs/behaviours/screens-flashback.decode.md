@@ -40,17 +40,17 @@ and object lists are imported from the player's ROM into named clips and palette
 
 | Entry | Sources and mapping |
 | --- | --- |
-| EncounterBeats | The intro's `$8B:A35B` stage and `$A370` advance the cinematic frame count `1A51`. `$8E0D` steps Samus and weapons, `$93EF/$9409` advances the sprites, then `$A379..A389` handles text, palette FX, drawing and scroll. Borrow completion from `05B6`. For the intermediate cuts here, the cinematic count and the boss and ring holds together identify which side of the encounter the cut is on. A changed cinematic count alone does not establish that the encounter finished. |
+| EncounterBeats | The intro's `$8B:A35B` stage and `$A370` advance the cinematic frame count `1A51`. `$8E0D` steps Samus and weapons, $93EF/$9409 advances the sprites, then `$A379..A389` handles text, palette FX, drawing and scroll. Borrow completion from `05B6`. For the intermediate cuts here, the cinematic count and the boss and ring holds together identify which side of the encounter the cut is on. A changed cinematic count alone does not establish that the encounter finished. |
 | EncounterStarts | `$8B:AF10..AF1D` installs Mother Brain and the schedule during setup. `$B773` gives the boss's place and palette. `$CE0D` and `$CB05` supply their holds. `1997` is inherited from the intro, 8 px on this row. |
-| BrainBreathes | `$8B:CB05/$CB1F` and `$9409/$94BC`, with `$8C:8C00/8C2F/8C5E` art. The body is live if `1B1D` is nonzero. The next-picture pointer in `1B1D` yields the current step within either repeating list. The current picture in `1A5D` confirms it and `1B5D` is its hold. |
-| BrainEndures | `$8B:B786..B80E` inspects the five ordinary projectile positions in descending slot precedence. `0C18+2i` masked to its low 12 bits must be `0100h` and `0B64+2i` must be below 84 using the signed test in the room. The search ends on its first ordinary missile. `$90:AE06/$93:80CF` keeps its position, changes type to missile explosion, primes the impact clip and clamps cooldown to 20. It suppresses missile impact sound during a cinematic. The projectile retains its current picture on the hit cut and reads the first impact picture on its next step. Boss hits are `1B7D` while `1B3D` is `B786h`. |
-| BrainFlashes | `$8B:B786/$B80F` call `$B846` before the other boss changes. `1ADD` is the flash count in the boss. It writes the 16 words at `7E:C1E0..C1FF` from white or `$8C:E5C9..E5E8`. This is after `$8B:B250` composes the dissolve and before palette FX at `$A382`. CGRAM words 240–255 receive the result. The first hit beat starts the timer. |
-| RingsAppear | `$8B:CE0D/$BA21/$BA36` and `$B896` place pairs. `CE11h` and `CE17h` in the schedule's next-picture pointer mark the two waits, held in the same timer column as an image. `$CDEB..CE0C` and `$B8C5` show the ring clips. Art at `$8C:8C8D/8CA3/8CB9`. |
-| RingsSweep | `$8B:B8D8/$B93B` move and remove the live rings. The fractional positions are in columns `1ADD/1AFD` and the integer X/Y in `1A7D/1A9D`. Path comes from a ring's `1B7D`. The threshold uses Samus's whole X at `0AF6`, sets `18A8/18AA` and `0A54`, and consumes the ring. The other rings use Y bounds. `$B8C5` sets the movement phase after the last stationary picture. Movement starts next frame. |
-| BurstsPulse | `$8B:B7BD..B80D/$B98D/$B9D4` place the bursts, `$CDAB/$CDCB` provide the cycles and `$BA0F` retires them when the return count is zero. Decode the clip step and hold as for the boss, with a pending first image until the pointer leaves the start. Art at `$8C:97F7..985C` and `$8C:985D..98ED`. |
-| BackgroundBobs | `$8B:B80F/$B82E` use `$B877` to move `1997` using the parity of `1A51` after `$A370` increments it. `$8532` publishes Y into the BG1 scroll mirror `00B3`. The camera offsets `0911/0915` used by sprites stay separate. |
-| ReturnToPage | `$8B:B80F/$CB19` cue `$B336` and switch to `$B82E`. The English page 2 pending stage is `B35Fh`. The boss's animation resets. In the shaking phase `1B7D` is the elapsed count. At the return count `1A4B = 0`, `$B82E/$BA0F` and `$9438` remove the boss and bursts and clear the draw gate at `1A57`. The schedule and rings still run via `$93EF`. Their removal tests do not use that gate. `$8E0D/$8E2D` read the gate for Samus's step and draw on either side of the encounter. |
-| FightPictures | `$8B:938A..9416` takes the foremost free positions and steps the foreground first. It fixes the boss behind the other actors. In this row the caret at slot 15 is excluded, the boss is at slot 0, and rank `14 - slot` puts the foremost available encounter position at rank 0. `$9746/$8E2D` writes encounter sprites in that order after Samus and her shots, subtracting the camera origin. `$81:879F/$8853` encodes the sprites. |
+| BrainBreathes | $8B:CB05/$CB1F and $9409/$94BC, with $8C:8C00/8C2F/8C5E art. The body is live if `1B1D` is nonzero. The next-picture pointer in `1B1D` yields the current step within either repeating list. The current picture in `1A5D` confirms it and `1B5D` is its hold. |
+| BrainEndures | `$8B:B786..B80E` inspects the five ordinary projectile positions in descending slot precedence. `0C18+2i` masked to its low 12 bits must be `0100h` and `0B64+2i` must be below 84 using the signed test in the room. The search ends on its first ordinary missile. $90:AE06/$93:80CF keeps its position, changes type to missile explosion, primes the impact clip and clamps cooldown to 20. It suppresses missile impact sound during a cinematic. The projectile retains its current picture on the hit cut and reads the first impact picture on its next step. Boss hits are `1B7D` while `1B3D` is `B786h`. |
+| BrainFlashes | $8B:B786/$B80F call `$B846` before the other boss changes. `1ADD` is the flash count in the boss. It writes the 16 words at `7E:C1E0..C1FF` from white or `$8C:E5C9..E5E8`. This is after `$8B:B250` composes the dissolve and before palette FX at `$A382`. CGRAM words 240–255 receive the result. The first hit beat starts the timer. |
+| RingsAppear | $8B:CE0D/$BA21/$BA36 and `$B896` place pairs. `CE11h` and `CE17h` in the schedule's next-picture pointer mark the two waits, held in the same timer column as an image. `$CDEB..CE0C` and `$B8C5` show the ring clips. Art at $8C:8C8D/8CA3/8CB9. |
+| RingsSweep | $8B:B8D8/$B93B move and remove the live rings. The fractional positions are in columns 1ADD/1AFD and the integer X/Y in 1A7D/1A9D. Path comes from a ring's `1B7D`. The threshold uses Samus's whole X at `0AF6`, sets 18A8/18AA and `0A54`, and consumes the ring. The other rings use Y bounds. `$B8C5` sets the movement phase after the last stationary picture. Movement starts next frame. |
+| BurstsPulse | $8B:B7BD..B80D/$B98D/$B9D4 place the bursts, $CDAB/$CDCB provide the cycles and `$BA0F` retires them when the return count is zero. Decode the clip step and hold as for the boss, with a pending first image until the pointer leaves the start. Art at `$8C:97F7..985C` and `$8C:985D..98ED`. |
+| BackgroundBobs | $8B:B80F/$B82E use `$B877` to move `1997` using the parity of `1A51` after `$A370` increments it. `$8532` publishes Y into the BG1 scroll mirror `00B3`. The camera offsets 0911/0915 used by sprites stay separate. |
+| ReturnToPage | $8B:B80F/$CB19 cue `$B336` and switch to `$B82E`. The English page 2 pending stage is `B35Fh`. The boss's animation resets. In the shaking phase `1B7D` is the elapsed count. At the return count `1A4B = 0`, $B82E/$BA0F and `$9438` remove the boss and bursts and clear the draw gate at `1A57`. The schedule and rings still run via `$93EF`. Their removal tests do not use that gate. $8E0D/$8E2D read the gate for Samus's step and draw on either side of the encounter. |
+| FightPictures | `$8B:938A..9416` takes the foremost free positions and steps the foreground first. It fixes the boss behind the other actors. In this row the caret at slot 15 is excluded, the boss is at slot 0, and rank `14 - slot` puts the foremost available encounter position at rank 0. $9746/$8E2D writes encounter sprites in that order after Samus and her shots, subtracting the camera origin. $81:879F/$8853 encodes the sprites. |
 
 ## Scoped replay
 
@@ -69,11 +69,11 @@ Compare the normalized State in the source table and each output at its boundary
   Samus's after-motion whole X. The reference builds the incoming missiles without reading
   the expected weapon impact. For an already flying shot it advances the previous
   centre and speed by the next horizontal step, using the acceleration sources
-  `$90:AF68/B2F6/C303/C353` and movement at `$94:A46F`. All four missiles fly left in
+  $90:AF68/B2F6/C303/C353 and movement at `$94:A46F`. All four missiles fly left in
   open space up to contact. A shot just fired takes the first slot with zero damage.
   Its birth is the upstream ammo debit at `$90:BEBF`, independent of whether the
   encounter consumes it. The standing-left muzzle starts 11 px left of Samus
-  (`$90:BA56/C204`) and the missile moves 1 px left on that first beat. Later beats
+  ($90:BA56/C204) and the missile moves 1 px left on that first beat. Later beats
   subtract 80/256 px per beat from its speed before motion. The reference checks
   these derived centres independently against the retained flight or impact centres.
   A production run needs the real weapons output before collision and full impact
@@ -119,7 +119,7 @@ the engine carries the join.
   the whole grid. Samus and projectile block queries need the same flashback
   room throughout the dissolve and fight. The intro's art is separate content.
 - **Demo.** Initialize `$91:8784` and start at `$91:8694`. The authored list continues
-  at `$86B8` and uses the end-facing-left and delete actions at `$8739/$8427`. Import
+  at `$86B8` and uses the end-facing-left and delete actions at $8739/$8427. Import
   durations, held and newly pressed controls, and event actions as demo content. Keep
   the cursor and hold across dissolves and long frames. Route its controls to Samus and
   weapons while retaining the movie controller for the intro. `$90:E833` restores movie
@@ -127,7 +127,7 @@ the engine carries the join.
   at row cut 396. The intro new-state update keeps running through the hide beat.
 - **Samus and equipment.** Carry equipment and ammo. Place Samus facing left at (155, 115)
   with current and previous positions coherent. Select missiles and start her standing
-  pose (`$8B:AED2..AF06/AF41..AF65`). Connect demo movement, the pose and animation
+  pose ($8B:AED2..AF06/AF41..AF65). Connect demo movement, the pose and animation
   pipeline, room collision, knockback, jumps and landing. Apply the ring result after
   the demo's countdown (`$8B:8E0D`) so the next movement step starts with the full 11.
   Route her palette and picture to the drawing services.
@@ -144,8 +144,8 @@ the engine carries the join.
 
 ## Reference evidence
 
-Local observer scripts in `$TEMP/collab/fight-obs-notes/` include `reference.py` for the
-vectors, `row.py` for the lean cache comparison and `draw_check.py` for imported
+Local observer scripts in $TEMP/collab/fight-obs-notes/ include reference.py for the
+vectors, row.py for the lean cache comparison and draw_check.py for imported
 sprite output. Use Python 3.11 or newer.
 
 - All 51 vectors agree. They include 33 recorded cases and 18 constructed, four of
@@ -175,15 +175,15 @@ On quiet beats compare absence of the encounter's request, since other owners ca
 change the row. Production must use the destination carried by the encounter.
 
 The three spawns at `$8B:B7C6..B7DE` take the `CF1B` small clip. The five spawns
-at `$B7E1..B80B` take the `CF15` large clip. `$B98D/$B9D4` determine anchors and
+at `$B7E1..B80B` take the `CF15` large clip. $B98D/$B9D4 determine anchors and
 delays. In the record, use the active slot's current drawing and next-picture
 pointer to identify the family and image, and its place and rank to distinguish
 bursts in the same clip. The native blank image is zero. The reference reads
-small and large frames from the distinct pointer sequences at `$CDCB/$CDAB`.
+small and large frames from the distinct pointer sequences at $CDCB/$CDAB.
 At `any-intro-2219:392` both families show image 1, at different places. At cut
 410 the nearest burst is blank while other bursts show. The last place joins
-at cut 455 on the reference encounter clock. Use `flashback/zebes-encounter` for
-the art parts and the row bytes, and `intro/flashback-from-page-one` for their
+at cut 455 on the reference encounter clock. Use flashback/zebes-encounter for
+the art parts and the row bytes, and intro/flashback-from-page-one for their
 production publication. The constructed art case uses distinct invented places
 to check all eight reports against the two named art families.
 

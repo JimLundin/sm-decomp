@@ -116,8 +116,8 @@ slope cell holds its resolved `TerrainGeometry` and its flag. Checkpoints keep t
 
 ### Actor slots and the actor turn: `Slots<P>` and `ActorTurn` (#1177)
 
-- **Lives in** `crates/clean/types/src/slots.rs` (planned) and
-  `crates/clean/types/src/actor.rs` (planned). A family's own actors stay in its domain, such as
+- **Lives in** crates/clean/types/src/slots.rs (planned) and
+  crates/clean/types/src/actor.rs (planned). A family's own actors stay in its domain, such as
   the station's in `boss_ceres_ridley`.
 - **Holds** `Slots<P>`, one family's store with its `Pool` rule for taking and freeing a slot,
   and `ActorTurn<A>`, one actor's turn with what it touched, shook and sounded, which
@@ -126,12 +126,12 @@ slope cell holds its resolved `TerrainGeometry` and its flag. Checkpoints keep t
   code for the station, and four more slot stores: the blocks' places, the effect slots, the
   colour effects' places and the missile exhaust. About -530 lines.
 - **Open:** whether a new actor takes the lowest free slot or goes after the last one. The
-  observer settles it in `docs/behaviours/actor-slots.md` (planned) before the first Zebes enemy
+  observer settles it in docs/behaviours/actor-slots.md (planned) before the first Zebes enemy
   round.
 
 ### Phase tables: `types::phase` (#1175)
 
-- **Lives in** `crates/clean/types/src/phase.rs` (planned), beside `types::program`. A boss's rows
+- **Lives in** crates/clean/types/src/phase.rs (planned), beside `types::program`. A boss's rows
   are constants in its own crate.
 - **Holds** a `Chain` of `Row<C>`: what each phase plays and its `Exit` (after a count, when a
   condition holds, when its program or motion ends, or at a hand-over to concrete physics).
@@ -141,7 +141,7 @@ slope cell holds its resolved `TerrainGeometry` and its flag. Checkpoints keep t
 
 ### Sound cues: `CueKey` and the cue bank (#1173)
 
-- **Lives in** `crates/clean/types/src/cue.rs` (planned) for `CueKey`, `Offer` and the registry
+- **Lives in** crates/clean/types/src/cue.rs (planned) for `CueKey`, `Offer` and the registry
   of cue names, and `types::audio` for the bank's `CueRow`: a cue's group, protection and clip.
 - **Holds** one key per cue and one bank row per key. A producer offers a cue with its allowance;
   a cue the bank lacks joins no queue.
@@ -167,9 +167,9 @@ slope cell holds its resolved `TerrainGeometry` and its flag. Checkpoints keep t
 
 ### Her dress and the medium: `Dress` and `Felt` (#1172)
 
-- **Lives in** `crates/clean/types/src/dress.rs` (planned) and
-  `crates/clean/types/src/medium.rs` (planned). The observer's entries `HerDress` and
-  `FeltMedium` go in `docs/behaviours/samus-dress.md` (planned).
+- **Lives in** crates/clean/types/src/dress.rs (planned) and
+  crates/clean/types/src/medium.rs (planned). The observer's entries `HerDress` and
+  `FeltMedium` go in docs/behaviours/samus-dress.md (planned).
 - **Holds** `Dress::of`, her suit and spin from her items, and `Felt::of`, the medium as her suit
   feels it: air, or a liquid felt bare or shielded.
 - **Replaces** four suit types and five places that work out the suit, the spin kind written four
@@ -186,10 +186,10 @@ slope cell holds its resolved `TerrainGeometry` and its flag. Checkpoints keep t
 
 ### Collision boxes and overlap rules: `types::collision` (#1176)
 
-- **Lives in** `crates/clean/types/src/collision.rs` (planned), with `Hitbox` moved there.
+- **Lives in** crates/clean/types/src/collision.rs (planned), with `Hitbox` moved there.
 - **Holds** `Hitbox`, `Edges`, `FigureBox` and the three overlap rules: radii that overlap, radii
   that overlap across the wrap, and edges that touch. The observer's entries go in
-  `docs/behaviours/contact.md` (planned).
+  docs/behaviours/contact.md (planned).
 - **Replaces** enemy_interactions' `Centre`, `Radii` and `ContactBox`, the tail's `within`,
   `reach.rs` and `BOX_RADIUS`, and with #1161's figures, Ridley's art types. About -260 lines.
 
@@ -206,7 +206,7 @@ slope cell holds its resolved `TerrainGeometry` and its flag. Checkpoints keep t
 ### The behaviour catalogue, read from the spec (#1183)
 
 - **Lives in** `crates/vector_file/src/spec.rs`, which the binary doesn't link, with `Kind`,
-  `Switch` and `Checked`. Each clean crate's `tests/spec.rs` checks every entry as its spec says.
+  `Switch` and `Checked`. Each clean crate's tests/spec.rs checks every entry as its spec says.
 - **Holds** nothing in the engine: the spec's `### Id` entries are the catalogue.
 - **Replaced** 37 `Behaviour` catalogues, with 518 rows, and seven spec parsers, when #1183
   landed. A spec's entries are the catalogue; no crate keeps a copy.

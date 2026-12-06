@@ -51,3 +51,8 @@ def checked(
     if done.status:
         raise CommandError(command, done.status)
     return done.stdout
+
+
+def logged(command: Sequence[str], log: Path) -> int:
+    with log.open("wb") as output:
+        return subprocess.run(command, stdout=output, check=False).returncode

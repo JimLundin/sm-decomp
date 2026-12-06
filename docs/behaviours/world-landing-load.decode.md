@@ -137,7 +137,7 @@ destination, and when the load is ready. The byte pipeline (commit one behind, l
 first, word advance after the high byte, the final pending byte written at drain) is DMA
 hardware encoding owned by game's encoder, `game::exact::direct_dma`, which `room_video.rs`
 shares. The integration witnesses for it are the split-word, restore and drain checks in
-verify's `replay/landing_site.rs`, built on the Bytes section above. So are the VRAM word
+verify's replay/landing_site.rs, built on the Bytes section above. So are the VRAM word
 bases, map dimensions and OBSEL base bits (`Registers::set_gameplay_tile_layout`).
 
 The reference reconstructs all 65,536 carried VRAM bytes from the earlier seed and

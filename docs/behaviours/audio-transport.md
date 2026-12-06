@@ -382,7 +382,7 @@ another part has finished, so a second part's first span starts as the second pa
 
 **Rule.**
 
-- Active motion advances by speed S from pitch P and fraction F → set `sum=F+S`, retain `sum mod 256` and add `floor(sum/256)` semitones; reaching the target ends motion without clearing the final fraction [E-door-direct, E-door-nonterminal].
+- Active motion advances by speed S from pitch P and fraction F → set `sum=F+S`, retain `sum mod 256` and add floor(sum/256) semitones; reaching the target ends motion without clearing the final fraction [E-door-direct, E-door-nonterminal].
 - Motion is inactive before the first span or after reaching its target → leave pitch and fraction unchanged [E-door-prenote, E-door-direct].
 
 ## Song controls

@@ -7,17 +7,17 @@ https://patrickjohnston.org/bank/).
 
 ## How the spec was made
 
-Behaviour first: the 32 rows cached in `$TEMP/collab/more-caches/cache` were dumped per frame by
-`$TEMP/collab/hud-spec/dump` (a cdylib over `oracle_record`, run by `dumprun.py`; output in
-`$TEMP/collab/hud-spec/out`): the HUD's WRAM tilemap and the explored bitmap whenever they change,
+Behaviour first: the 32 rows cached in $TEMP/collab/more-caches/cache were dumped per frame by
+$TEMP/collab/hud-spec/dump (a cdylib over `oracle_record`, run by dumprun.py; output in
+$TEMP/collab/hud-spec/out): the HUD's WRAM tilemap and the explored bitmap whenever they change,
 the HUD's VRAM rows, the words of §State and §Inputs, and the APU port 1 writes. The bank logs were
-then read to name the cases and pin the arithmetic. The observer's reference model, `model.py` in
-the same directory, runs a frame in the spec's terms (cells, map cells, items); `gen.py` turns each
+then read to name the cases and pin the arithmetic. The observer's reference model, model.py in
+the same directory, runs a frame in the spec's terms (cells, map cells, items); gen.py turns each
 record pair into a vector of the spec's format and runs the model over it.
 
 Over the 14,947 record pairs that ran one frame of gameplay in one room (game state 8 at both,
 `05B6` advanced by one, the same room `079B`), with the 20 pairs where a count fell left out (the
-first rounds' shot mask; `why_shot.py` reports them apart, below the table):
+first rounds' shot mask; why_shot.py reports them apart, below the table):
 
 | Part | Frames | Model | Null model |
 | --- | ---: | ---: | ---: |
@@ -34,43 +34,43 @@ mini-map read her (`$90:E734` runs before `$91:EB88`); with record N's position 
 other 3,019 pose-change frames are only consistent with the model, not proof of it: the mask covers
 them because it is keyed on `0A1C`, not on the writer (§Harness), so report them as masked.
 
-**The 20 count-fell pairs** (`why_shot.py`): in none of them did the weapons cancel the selection
+**The 20 count-fell pairs** (why_shot.py): in none of them did the weapons cancel the selection
 (chain-0059 431 and chain-0100 7 change it by Select; the other 18 keep it), so the weapons' drop
 is none on all 20. Run with it none, the model agrees on all 20: status bar 20, selection 20,
 mini-map 20 (11 of them pose-change frames). A count also falls without a shot (a crystal flash),
 and a shot that doesn't cancel still fell under the old mask: the count is a proxy, which is why
 §Harness keys the cancel on its writers.
 
-`mm_bytes.py` is the mini-map's update byte for byte (`$90:A91B`, `$90:AA43`, `$90:AB75`). On
-4,000 random states at every column the window can start in (`xcheck.py`) it and the spec's cell
-rules (`mm_cells.py`) agree on every cell and every explored bit, and `xcheck_vectors.py` runs every
+mm_bytes.py is the mini-map's update byte for byte (`$90:A91B`, `$90:AA43`, `$90:AB75`). On
+4,000 random states at every column the window can start in (xcheck.py) it and the spec's cell
+rules (mm_cells.py) agree on every cell and every explored bit, and xcheck_vectors.py runs every
 vector with a mini-map (36 of them, the four `BossBlanksTheMap` ones aside) through it: 34 agree.
 The two that differ are spec §1.5's choices, C-mm-first-columns-row-1 and C-mm-her-cell-outside
 (§Findings, the map's outer edge); C-mm-last-row and C-mm-last-columns-row-30 agree only because
-`mm_bytes.py` pads the bitmap with zeroes. No record reaches the map's first or last two columns,
+mm_bytes.py pads the bitmap with zeroes. No record reaches the map's first or last two columns,
 so `FirstColumnsShift` and `LastColumnsShift` rest on that cross-check.
 
-`vectors.py` picked the recorded frames (at most two per outcome tag, from different rows, from
+vectors.py picked the recorded frames (at most two per outcome tag, from different rows, from
 frames the model matches, outside the masks), which are now the harness cases (§The harness cases),
-and `cons.py` wrote the constructed vectors. Round 3's files are in `$TEMP/collab/hud-spec-r3`:
-`model.py` is the reference model over a picture set read from the vector file, `convert.py` and
-`build.py` wrote the current `scenarios/vectors/interface-hud.toml` (the invented pictures, the twins, the
-named bosses), and `migrate.py` (seed 7) then gave every picture a fresh number and made the
-mini-map's off a State (§Adversary 79's fixes), and `vecrun.py` runs the 72 vectors: 72 of 72 agree.
-`real_content.py` checks the file for the game's content (§The harness cases, §Adversary 79's
-fixes). Round 4's are in `$TEMP/collab/hud-r4`: `scripts/edit_vectors.py` wrote the file's
-column-first keys and its three new vectors (§Adversary 83's observer items), `model.py` reads the
-keys column first and `vecrun.py` ran the 75 vectors: 75 of 75 agree (82 of 82 after §Adversary 92's
-fixes). `mutants.py` runs eight mutants of `model.py`, each killed (the three new ones by one new
-vector each, and by no vector of round 3's file). `xcheck4.py` runs the 39 vectors with a mini-map
-update through `mm_bytes.py`, the file's invented map blank and diagonal in place of the vanilla
-ones: 37 agree, and the two that differ are spec §1.5's choices, as above. `real_content.py` there
-reads the HUD's keys column first: 0 hits. `scripts/ovr.rs` and `scripts/join.rs` (cdylibs over
-`verify`, run by `scripts/run.py`) count the overrun records of cache-v2 (§Harness). Round 5's are
-in `$TEMP/collab/hud-r5`: `scripts/edit_vectors.py` gave the invented pictures their flips and
-wrote two vectors (§Round 5), `model.py` now draws every picture with its flips, `vecrun.py`: 84 of
-84 agree, `mutants.py`: 21 mutants, each killed, `xcheck5.py` (`xcheck4.py` with the map's blank's
-flips kept): 41 of 43, the two §1.5's choices, and `real_content.py`: 0 hits.
+and cons.py wrote the constructed vectors. Round 3's files are in $TEMP/collab/hud-spec-r3:
+model.py is the reference model over a picture set read from the vector file, convert.py and
+build.py wrote the current `scenarios/vectors/interface-hud.toml` (the invented pictures, the twins, the
+named bosses), and migrate.py (seed 7) then gave every picture a fresh number and made the
+mini-map's off a State (§Adversary 79's fixes), and vecrun.py runs the 72 vectors: 72 of 72 agree.
+real_content.py checks the file for the game's content (§The harness cases, §Adversary 79's
+fixes). Round 4's are in $TEMP/collab/hud-r4: scripts/edit_vectors.py wrote the file's
+column-first keys and its three new vectors (§Adversary 83's observer items), model.py reads the
+keys column first and vecrun.py ran the 75 vectors: 75 of 75 agree (82 of 82 after §Adversary 92's
+fixes). mutants.py runs eight mutants of model.py, each killed (the three new ones by one new
+vector each, and by no vector of round 3's file). xcheck4.py runs the 39 vectors with a mini-map
+update through mm_bytes.py, the file's invented map blank and diagonal in place of the vanilla
+ones: 37 agree, and the two that differ are spec §1.5's choices, as above. real_content.py there
+reads the HUD's keys column first: 0 hits. scripts/ovr.rs and scripts/join.rs (cdylibs over
+`verify`, run by scripts/run.py) count the overrun records of cache-v2 (§Harness). Round 5's are
+in $TEMP/collab/hud-r5: scripts/edit_vectors.py gave the invented pictures their flips and
+wrote two vectors (§Round 5), model.py now draws every picture with its flips, vecrun.py: 84 of
+84 agree, mutants.py: 21 mutants, each killed, xcheck5.py (xcheck4.py with the map's blank's
+flips kept): 41 of 43, the two §1.5's choices, and real_content.py: 0 hits.
 
 **Row names.** The chain rows go by opaque ids, as in the camera's notes, and so does one row
 whose name is a lexicon match:
@@ -133,7 +133,7 @@ the scratch `$12`..`$34`.
 | collected | the item PLM instructions | a hit at `$80:99CF`, `$80:9A0E`, `$80:9A1E`, `$80:9A2E` or `$80:9A3E` in frame N+1 names it; cache-v2 watches all five on every row |
 | the mini-map runs | `0A44` (Samus new state handler) at N+1 | runs for `$E725` (normal), `$E7F5` (title demo, `$90:E801`), `$E86A` (appearance), `$E8DC` (locked), `$E8EC` (elevator), `$E8AA` (Ceres, which calls normal); not for `$E7D2` (debug), `$E833` (intro demo: the spec's "while the game's opening shows her"), `$E8D6` (station), `$E8D9` (drained), `$E902` (gunship), `$E8CD` (an RTL: her death, set by `$90:F305` in Samus command 11h; chain-0059-A293 from pair 584→585, chain-0220-D017 from 144→145, which decoded as an error before this row named it). The title demos themselves are the demos' domain |
 | the mini-map turned on | the stores of 0 to `05F7` | in a frame of play or a step outside play alike (spec `OutOfPlay`). Until the stores are watched, decode it from `05F7`: nonzero at N and 0 at N+1 (only these stores write 0 to it, and only `$90:A7E2` writes it nonzero); this misses a turn-on followed by a boss in the same frame, which no vanilla frame holds. Once watched: true when one is hit in frame N+1; the writers: `$80:C4AF` (a load at a station), `$82:8767` (the demos' load), `$82:E1C4` (a door's start, before the new room's enemies load at `$82:E4D4`, so a boss of that room turns it off after), `$88:82F3` (the new room's effects setup), `$90:F233` (Samus command 8, called only in game states 6, 1Fh and 28h, before state 7: part of a new game or a load), `$A4:90C4` (Crocomire's skeleton flowing down the river). Only the last, `$A4:90C4`, can land in a compared pair; the others are a door's, a load's or a new game's, outside gameplay or in skipped pairs |
-| a boss encountered | a call of `$90:A7E2` outside game state 8, with the boss `179C` (3 Kraid, 5 Ridley in Norfair, 6 Crocomire, 7 Phantoon, 8 Draygon; 1 Ridley in Ceres) | the calls: Crocomire `$A4:8A7F` (in its initialisation AI `$A4:8A5A`), Draygon `$A5:86F7` (`$A5:8687`), Ridley `$A6:A122` (`$A6:A0F5`, before its Ceres/Norfair branch, so Ceres Ridley too), Kraid `$A7:AA7C` (`$A7:A959`), Phantoon `$A7:CE24` (`$A7:CDF3`); these five run from Load enemies `$A0:8A1E`, called in the door transition (`$82:E4D4`) and at game load (`$80:A0CA`), never on a game-state-8 frame, so no gameplay pair can show them: the door and load domains supply the event, as a step outside a frame. Only while the boss lives: Kraid's initialisation returns at `$A7:A9DB` when he is dead (the test at `$A7:A976`), Crocomire's branches past the call when the area's mini-boss is dead (`$A4:8A7A`), Ridley's returns at `$A6:A10D` when the area's boss is dead (`$A6:A0F5`..`A0FF`); Draygon's and Phantoon's have no test, but their rooms (`$8F:DA60`, `$8F:CD13`) take the state for their boss dead (`$8F:DA8C`, `$8F:CD3F`, condition `$E629`), whose enemy population is empty (`roomstates.py` reads the ROM's room states), so neither runs. Ceres Ridley (`$A0:E13F`) shares Ridley's initialisation with boss id 1, which the table lacks: the map blanks and nothing is explored; Norfair Ridley (`$A0:E17F`) is id 5. Ceres's room state for Ridley dead (`$8F:E0E1`) has no `$E13F`. The screens from the table at `$90:A83A` (boss ids 3 Kraid, 5 Ridley, 6 Crocomire, 7 Phantoon, 8 Draygon, Ah Mother Brain); boss id 1 isn't in it, so Ceres Ridley's screens are none |
+| a boss encountered | a call of `$90:A7E2` outside game state 8, with the boss `179C` (3 Kraid, 5 Ridley in Norfair, 6 Crocomire, 7 Phantoon, 8 Draygon; 1 Ridley in Ceres) | the calls: Crocomire `$A4:8A7F` (in its initialisation AI `$A4:8A5A`), Draygon `$A5:86F7` (`$A5:8687`), Ridley `$A6:A122` (`$A6:A0F5`, before its Ceres/Norfair branch, so Ceres Ridley too), Kraid `$A7:AA7C` (`$A7:A959`), Phantoon `$A7:CE24` (`$A7:CDF3`); these five run from Load enemies `$A0:8A1E`, called in the door transition (`$82:E4D4`) and at game load (`$80:A0CA`), never on a game-state-8 frame, so no gameplay pair can show them: the door and load domains supply the event, as a step outside a frame. Only while the boss lives: Kraid's initialisation returns at `$A7:A9DB` when he is dead (the test at `$A7:A976`), Crocomire's branches past the call when the area's mini-boss is dead (`$A4:8A7A`), Ridley's returns at `$A6:A10D` when the area's boss is dead (`$A6:A0F5`..`A0FF`); Draygon's and Phantoon's have no test, but their rooms (`$8F:DA60`, `$8F:CD13`) take the state for their boss dead (`$8F:DA8C`, `$8F:CD3F`, condition `$E629`), whose enemy population is empty (roomstates.py reads the ROM's room states), so neither runs. Ceres Ridley (`$A0:E13F`) shares Ridley's initialisation with boss id 1, which the table lacks: the map blanks and nothing is explored; Norfair Ridley (`$A0:E17F`) is id 5. Ceres's room state for Ridley dead (`$8F:E0E1`) has no `$E13F`. The screens from the table at `$90:A83A` (boss ids 3 Kraid, 5 Ridley, 6 Crocomire, 7 Phantoon, 8 Draygon, Ah Mother Brain); boss id 1 isn't in it, so Ceres Ridley's screens are none |
 | Mother Brain falls | a call of `$90:A7E2` in frame N+1 with `179C` = Ah | Mother Brain's `$A9:8809` is in her first phase's body function `$A9:87E1`, in gameplay: it runs once her glass is destroyed (`$80:8233` with 2), Samus's x is below ECh (`$A9:87F1`) and her brain's health is 0 (`$A9:87F9`), with the form set to fake death (`$A9:8805`), the music changed and her wall sealed: her first form falls, and the bosses' domain supplies the event |
 | the HUD's pictures | the importer (§The HUD's pictures) | by name; the clean model holds none |
 | her position | samus-movement's `position_after_moves` (`MovesAsShePosed`), its pixel parts; until the harness takes it from that model, `0AF6`, `0AFA` of N+1 | the value `0AF6`/`0AFA` hold at `$90:E734`'s call of the mini-map, after the movement handler `$90:E731` and before the pose change `$91:EB88`; from the records, masked on pose-change frames (§Harness) |
@@ -207,8 +207,8 @@ own.
   bit 9 is ignored and the flips don't matter; and only when the explored branch drew it.
 - **The click and the records.** Of the 58 recorded highlight moves with no mute, 36 show sound
   39h on APU port 1 within three records, 22 don't; one muted move shows one (another source).
-  `why_click.py` reads the sound queue (`0643` start, `0646` next, `0656`..`0665`, dumped per
-  record by `snd_dump` in `$TEMP/collab/hud-spec/dump`, output `snd/`) for each of the 22:
+  why_click.py reads the sound queue (`0643` start, `0646` next, `0656`..`0665`, dumped per
+  record by `snd_dump` in $TEMP/collab/hud-spec/dump, output `snd/`) for each of the 22:
   - 19 were queued (39h in the queue at N+1) and reach port 1 later, 3 to 10 records after the
     move (6 at +3, 5 at +4, 4 at +5, 2 at +6, 1 at +7, 1 at +10): the queue sends one sound at a
     time, each after a 0 written for two records, and the sounds ahead of it go first. The
@@ -240,7 +240,7 @@ own.
   the left page row -1, lie outside the explored and charted bitmaps (the RAM after `$7E:08F6` or
   before `$07F7`; bank `$82` past the charted table) and the area's tilemap. Her cell in row 32 on
   the left page marks the right page's row 0. The seven area maps draw and chart cells only in
-  columns 2 to 57 and rows 1 to 22 (`edges.py`), so no vanilla room reaches any of these, nor either
+  columns 2 to 57 and rows 1 to 22 (edges.py), so no vanilla room reaches any of these, nor either
   column rule. Spec §1.5 defines every such cell as unexplored, uncharted and blank, and exploring
   it as doing nothing (docs/LEGACY.md); the column rules themselves are kept, for randomised maps.
 - **Initialising the HUD** (`$80:9A79`, at `$82:8063`) draws the frame (`$80:988B`, `$80:98CB`),
@@ -276,7 +276,7 @@ The vectors hold RAM values and invented content only (MODEL §1 decision 13). R
 the game's content in all 62 vectors: the HUD's vanilla pictures in every one, the pictures of a
 real area map around her in the 18 recorded ones, map picture numbers an area map uses in 38, and a
 vanilla room's place and size in 27 (the 18 recorded, and 9 constructed one-screen rooms at (20,
-10), which is a Norfair room's). `$TEMP/collab/hud-spec-r3/real_content.py` checks a vector file for
+10), which is a Norfair room's). $TEMP/collab/hud-spec-r3/real_content.py checks a vector file for
 each kind (the HUD's vanilla picture numbers; a map picture number any area map uses; three or more
 of a vector's map cells agreeing with an area map in place; a room cell and size equal to one of the
 261 rooms the doors reach from the landing site and from Ceres's start): round 2's file has 6,425
@@ -287,11 +287,11 @@ the record pair with the importer's pictures and the area's map, and must match 
 every compared part (§The harness). Each has a constructed twin, named C-R and the case's number:
 its frame's RAM values (the counts, capacities, reserve, equipment, buttons and mutes, the
 selection, the frame count, her position, her room's size, the explored cells), with the scene moved
-four map rows down, the map's pictures invented (`twin_pic` in `convert.py`, then renumbered), the
+four map rows down, the map's pictures invented (`twin_pic` in convert.py, then renumbered), the
 charted cells two in three of the pictured ones, the frame's cells (its label and border, which no
 rule draws) the blank, the HUD's pictures the invented set and the before's window cells the
 invented pictures under them, colours kept. Their after is the reference model's, and each twin
-takes the same outcome tags as its record (`checktw.py`).
+takes the same outcome tags as its record (checktw.py).
 
 | Case | Row and record (N+1) | Entries | Twin |
 | --- | --- | --- | --- |
@@ -361,12 +361,12 @@ Every other entry is a fixed rule.
 - **F2, fresh numbers.** Round 3's first invention kept vanilla patterns: the twins' frame cells
   were the vanilla label and border plus 300h, the constructed vectors' map pictures their
   invented numbers plus 100h, the digits and icons vanilla plus one constant (digit d at 1B0h + d
-  against vanilla d − 1), and a vector's id named 228h. `migrate.py` now draws every picture
+  against vanilla d − 1), and a vector's id named 228h. migrate.py now draws every picture
   number afresh: one random bijection on the low nine bits (seed 7, bit 9 kept, so a picture 512
   from the diagonal stays 512 from it), onto numbers that are neither a vanilla HUD picture, nor
   one the area maps use, nor one the file used before. The twins' frame cells are the blank. The
   vector is C-mm-diagonal-512-apart (round 4's name: the diagonal is now the larger number).
-  `real_content.py` (over `real_content_lib.py`) now also
+  real_content.py (over real_content_lib.py) now also
   checks:
   - the named set for one constant offset shared by three or more pictures;
   - every HUD cell outside the window for a named picture (so no frame picture survives in any
@@ -382,8 +382,8 @@ Every other entry is a fixed rule.
   id); the current file: 0.
 - **F3, rules a vector now tells from their absence.** C-sign-lights and C-sign-dims start from
   the other state of the sign; C-energy-unchanged-stale and C-ammo-unchanged-stale from digits and
-  a tank that the rule would redraw if it ignored the value last shown. `mutants.py` runs the
-  gate's mutants of `model.py`: `sign_never` is killed by C-sign-lights and C-sign-dims,
+  a tank that the rule would redraw if it ignored the value last shown. mutants.py runs the
+  gate's mutants of model.py: `sign_never` is killed by C-sign-lights and C-sign-dims,
   `energy_always` by C-energy-unchanged-stale, `ammo_always` by C-ammo-unchanged-stale; without
   these four vectors none of the three is killed.
 - **F4.** BossBlanksTheMap's arm for Mother Brain's fall is a "So": her fall sets the mini-map's
@@ -400,14 +400,14 @@ Every other entry is a fixed rule.
 
 - **F4, the diagonal on a cell shown charted.** The test runs only when the explored branch drew
   her window cell (`$90:AAF2`..`$90:AB05`, inside the explored branch of `$90:AA43`..`$90:AB46`;
-  `mm_bytes.py` line `if e[k] & 0x8000`). Her window cell shows another cell's state only under
+  mm_bytes.py line `if e[k] & 0x8000`). Her window cell shows another cell's state only under
   the two column rules, so the plain window never tells the two apart. Two new vectors on
   `LastColumnsShift` at column 62, each with the diagonal as her cell's picture and the map
   collected: C-mm-diagonal-charted (the cell 32 columns back and a row lower charted, not
   explored: her window cell shown charted, the cell over hers stays unexplored) and
   C-mm-diagonal-shifted (that cell explored: the cell over hers joins). `diagonal_on_charted`
   (adversary 83's mutant) is killed by the first alone, `diagonal_never_shifted` by the second
-  alone; `xcheck4.py` agrees with both. The spec states it as a "So" of `DiagonalPicture`.
+  alone; xcheck4.py agrees with both. The spec states it as a "So" of `DiagonalPicture`.
 - **F5, a turn-on and Mother Brain's fall in one frame.** Both are enemy AI, run by the main enemy
   routine (`$A0:8FD4`, from `$82:8B65`) before the Samus new state handler that runs the mini-map
   (`$90:E722`, `$82:8B69`): Crocomire's `$A4:90C4` stores 0 to `05F7`, and Mother Brain's
@@ -465,9 +465,9 @@ Every other entry is a fixed rule.
   `fall_needs_runs`, `fall_needs_on` and `shot_cancel_only_switching`, one each alone. The spec
   says each as a "So".
 - **F,** §Harness: cache-v2's figures, and every cut but `R` folds into its frame.
-- `scripts/edit_vectors2.py` and `scripts/edit_spec2.py` in `$TEMP/collab/hud-r4` wrote these.
-  `vecrun.py`: 82 of 82. `mutants.py`: 17 mutants, each killed; the nine new ones by no vector of
-  the 75-vector file. `xcheck4.py`: 41 of 43, the two §1.5's choices. `real_content.py`: 0 hits.
+- scripts/edit_vectors2.py and scripts/edit_spec2.py in $TEMP/collab/hud-r4 wrote these.
+  vecrun.py: 82 of 82. mutants.py: 17 mutants, each killed; the nine new ones by no vector of
+  the 75-vector file. xcheck4.py: 41 of 43, the two §1.5's choices. real_content.py: 0 hits.
 
 ## Round 5 (adversary 95's F1, blind review 4)
 
@@ -615,7 +615,7 @@ the records, with the other domains' values decoded as inputs.
     it was 3,039, and on `0A1C` with the mini-map reading her 2,705).
     On the Ceres rows it ends 147 segments for one real frame (§Ceres's free run). Off the
     Ceres rows it hides more: retiring it must check every row below, not record 37 alone
-    (adversary 110's finding 9, `$TEMP/collab/adv110/proto_free_nomask.log`). With the mask off
+    (adversary 110's finding 9, $TEMP/collab/adv110/proto_free_nomask.log). With the mask off
     and the prototype's frame rule, the window or the explored cells diverge on chain-any-0005-E06B
     (37), chain-0012-91F8 (769), chain-0057-9FBA (65), chain-0059-A293 (263), chain-0097-ACF0
     (155, 429, 518), event-zebes-awake (68), item-charge-beam (202), samus-grapple-walljump (53)
@@ -657,7 +657,7 @@ the records, with the other domains' values decoded as inputs.
 - **Null model:** nothing changes (the cells, the values last shown, the selection, the explored
   cells as at N): on cache-v2, 17,975 of the 20,615 compared frames, and 17,954 from cut to cut
   (the first cache: 10,077 of the 11,900 frames with neither of its masks).
-- **Per-behaviour attribution:** `model.py`'s tags name the rule each frame takes; `vectors.py`'s
+- **Per-behaviour attribution:** model.py's tags name the rule each frame takes; vectors.py's
   `entries_of` maps tags to entries.
 - **Free run:** from a seed frame, carry the HUD's own State forward and take only the inputs from
   the records; report the first differing frame per part (status bar, selection, mini-map).
@@ -667,7 +667,7 @@ the records, with the other domains' values decoded as inputs.
 ## Ceres's free run (2026-11-12)
 
 The free run (`verify::harness::free`, `every_domain_runs_free_against_the_cache`) over the
-cached Ceres rows and the opening's (main `4c20c8865`, the CI cache's rows; `$TEMP/collab/hud-ceres`:
+cached Ceres rows and the opening's (main `4c20c8865`, the CI cache's rows; $TEMP/collab/hud-ceres:
 `free.log`, and `dump/` from a scratch test printing, per pair, the game states, the frame
 counter, `05F7`, the pose, the handlers, the selection, the hits and which declared fields moved).
 Frames are pairs after folding; no row diverged on any field:
@@ -734,8 +734,8 @@ while the timer runs), not the HUD's cells; spec §7 question 3.
 
 ## Adversary 110's fixes
 
-The spec gate of the Ceres delta (`$TEMP/collab/reviews/adversary-110.md`, its scratch evidence in
-`$TEMP/collab/adv110/`), by finding:
+The spec gate of the Ceres delta ($TEMP/collab/reviews/adversary-110.md, its scratch evidence in
+$TEMP/collab/adv110/), by finding:
 
 1. **The load flow's and the pause screen's frames.** Spec §1.3 names them as other domains'
    frames that replace the HUD's State, neither frames of play nor steps outside play; §6 says
@@ -764,7 +764,7 @@ The spec gate of the Ceres delta (`$TEMP/collab/reviews/adversary-110.md`, its s
 11. **A non-Ceres turn-on:** boss-kraid-defeated 1090→1091 is an `OutOfPlay` harness case, twin
     C-out-of-play-kraid.
 
-The reference model (`$TEMP/collab/hud-fix/ref`: `model.py` with the vectors' `rules`,
+The reference model ($TEMP/collab/hud-fix/ref: model.py with the vectors' `rules`,
 `dropped` and `new_area`) agrees on 95 of 95 vectors. Each new rule's mutant dies: the rules
 ignored (killed by the three adjusted vectors), each rule fixed at the reference (one each), the
 new area ignored or merged (C-out-of-play-new-area), the drop outside play ignored
@@ -781,7 +781,7 @@ that input's suppliers (spec §6, who drops the selection; §Inputs). The vector
 and C-shot-cancels-cannot-switch carry `dropped = { what = "Selection" }`, their outcomes
 unchanged; the vector file has no other key for it. Two drops before the status bar in one frame
 give `Selection` when either is the selection's; under either input form the result is the
-same. The reference model (`$TEMP/collab/hud-fix/ref`) drops its separate branch and agrees on
+same. The reference model ($TEMP/collab/hud-fix/ref) drops its separate branch and agrees on
 95 of 95 vectors; the mutant `shot_cancel_only_switching` now gates the drop before the status
 bar on can switch, and C-shot-cancels-cannot-switch still kills it alone (33 mutants, all
 killed).
@@ -789,8 +789,8 @@ killed).
 ## Scan
 
 `cargo cleanroom scan docs/behaviours/interface-hud.md scenarios/vectors/interface-hud.toml`: 0 in
-every check (`SM_SCAN_DLL_DIR=$TEMP/sm-cleanroom-hud3o`). The HUD added only multi-word player
-phrases to `tools/cleanroom/scan_allow.txt`: `x ray scope`, `ray scope`, `item select`, `item
+every check (SM_SCAN_DLL_DIR=$TEMP/sm-cleanroom-hud3o). The HUD added only multi-word player
+phrases to tools/cleanroom/scan_allow.txt: `x ray scope`, `ray scope`, `item select`, `item
 cancel`, `missile tank`, `pick up` and `mother brain` (the progress spec, landed first, holds `x ray
 scope`, `ray scope`, `missile tank` and `mother brain` too, so the HUD's own section keeps the other
 three). No single word: the spec is worded so that `hud`, `map`, `area`, `row`, `column` and the
@@ -809,7 +809,7 @@ this round; none is a leak.
 - **The name scan's prose phrases.** "two column", "top left", "column right", "column left", "up
   one", "down one", "abov below", "draw til", "til blank", "draw item", "room map", "bos room" and
   "word per" are the spec's own wording in doc comments. Accepted.
-- **The enum-order hit.** `tests/support/toml.rs`'s `Value` (Str, Int, Bool, Array, Table) is a
+- **The enum-order hit.** tests/support/toml.rs's `Value` (Str, Int, Bool, Array, Table) is a
   TOML value's kinds; its match with a RAM code table is a coincidence. Accepted.
 - **`AreaMap`**, the one name hit on a type ("area map", 18 uses), is renamed: round 2 calls it
   `HerMap`.
@@ -847,9 +847,9 @@ elevator, and its running out, which no record reaches.
 
 Behaviour first, from CI's lean record cache (`$SM_CACHE`, rows `chain-any-0006-E0B5` from cut
 1,000 to `chain-any-0011-DF45` cut 240), read per frame by
-`$TEMP/collab/hud-countdown/tl.py` (game state, the countdown's words below, the hack handler
-`0A5A`, both frame counters) and `oam.py` (the countdown's sprites in the OAM buffer). The bank
-logs (80, 82, 90, A6; local copies in `$TEMP/collab/escape-survey/ref/`) then pinned the
+$TEMP/collab/hud-countdown/tl.py (game state, the countdown's words below, the hack handler
+`0A5A`, both frame counters) and oam.py (the countdown's sprites in the OAM buffer). The bank
+logs (80, 82, 90, A6; local copies in $TEMP/collab/escape-survey/ref/) then pinned the
 arithmetic: the rhythm's table, the wait and hold counts, the slide's steps and clamps, the BCD
 borrow and the expiry's carry. Seen in the records: Ridley starts it at cut 1,586 (movie 11,749),
 it shows 1'00"00 in the screen's middle, holds 16 frames, runs from cut 1,603, slides from
@@ -900,7 +900,7 @@ seven, `CountdownWaits` (marked *), a branch of the countdown's step.
 | R-countdown-in-place | `chain-any-0008-E021` 81 → 83 |
 | R-countdown-elevator | `chain-any-0011-DF45` 164 → 166 (game state 20h) |
 
-`gen.py` wrote them from the records and checked each frame's after against the next record's
+gen.py wrote them from the records and checked each frame's after against the next record's
 decoded countdown and its picture against the OAM buffer. Each holds RAM values only: the time,
 age, place, the count of finished frames, the answer and the picture's place and digits. The
 constructed cases are worked by hand from the bank logs as cited above (`$80:9EEC`'s cells for
@@ -908,9 +908,9 @@ each count used, the clamps of `$80:9E58`, `$80:9ED7`'s zeroing).
 
 ### Reference model
 
-`$TEMP/collab/hud-countdown/model.py` runs a frame in the spec's terms (time left as
-hundredths, age, place in 1/256ths, the rhythm); `vecrun.py` runs every `[[countdown]]` vector:
-29 of 29 agree (10 recorded, 19 constructed; the admission case refused). `records_run.py` runs
+$TEMP/collab/hud-countdown/model.py runs a frame in the spec's terms (time left as
+hundredths, age, place in 1/256ths, the rhythm); vecrun.py runs every `[[countdown]]` vector:
+29 of 29 agree (10 recorded, 19 constructed; the admission case refused). records_run.py runs
 it per pair over the rows above, game state 22h (the explosion) left out, with lag pairs (`05B6`
 unchanged, or a cut other than `R`) as no frame:
 
@@ -920,7 +920,7 @@ unchanged, or a cut other than `R`) as no frame:
 | frames of play: State, answer and the picture against OAM | 1,325 | 1,325 | 675 |
 | frames of play with the countdown begun (cut 1,586 to the elevator's last) | 740 | 740 | 74 |
 
-Planted faults (`model.py`'s `faults`), each failing: the rhythm a count late (10 vectors;
+Planted faults (model.py's `faults`), each failing: the rhythm a count late (10 vectors;
 records 1,704 of 2,144, first at `chain-any-0006-E0B5` 1,603); the slide a frame early
 (R-countdown-hold-ends; records first at `chain-any-0007-E06B` 71); y not stopped at 48
 (8 vectors; records first at `chain-any-0008-E021` 81); no run on the frame the wait ends
@@ -976,14 +976,14 @@ For the integrator, for the played rows of the survey's round 2:
 ### The dormant witness
 
 Recorded witness R-countdown-dormant is the independent ordinary gameplay source packet audited
-in `$TEMP/collab/retained-time-479/timer-source-563/check.py`. It reconstructs the physical
+in $TEMP/collab/retained-time-479/timer-source-563/check.py. It reconstructs the physical
 observations from pinned first-record input, not engine predictions. Source groups 3568 and 3580
 read the same live zero countdown status; 3573 supplies the explicit no-expiry answer; 3579 and
 3581 prove the actual return and presentation branches. The scene's call at 3561 is joined to the
 later scene-controller read at 4277. The private manifest SHA256 is
 8af8a5601abeefb1a17ccfd029014a3a8e27db3a557d83f01ec1b4030380bf9e; checker SHA256 is
 36021f3737ce4f8e2cf90f844e8de17c9f484f5b013df079df5ac0f6aba04b4a. The independent re-gate is
-`$TEMP/collab/retained-time-479/timer-source-review/REGATE.md`, SHA256
+$TEMP/collab/retained-time-479/timer-source-review/REGATE.md, SHA256
 2f1a51e3bb9a89efde92f70e492ec4b05562bc8c0c45b074ac70586f79859986. The recorded case carries the
 semantic observed current status and result only; its source coordinates and receipts are
 private harness evidence, not clean inputs.
@@ -1071,7 +1071,7 @@ the controls read after the drop (C-shot-cancels) and one answer for several cou
 agreement over the records (§How the spec was made, §The harness) stands; it was not re-run.
 `CyclingItems`' stock is the one input that moved from record N+1 to record N, so its oracle
 cases were checked on the words it reads: in CI's lean record cache (the `CACHE_ASSET` pinned in
-`verify.yml`), the chain of each case's row was decoded to its WRAM at records N and N+1, and
+verify.yml), the chain of each case's row was decoded to its WRAM at records N and N+1, and
 `09C6`, `09CA`, `09CE` and `09A2` compared. They are equal at N and N+1 in all five, so her stock
 as the frame begins is the stock the cases were matched on, and each keeps its recorded result:
 
@@ -1112,8 +1112,8 @@ and the room's selected load recipe.
    before the arrival's pose change is the source.
 2. The fresh file has neither an acquired map nor any explored cells (§State and [progress
    decode](run-progress.decode.md)). In the original, `$22` and the charted row masks
-   `$26/$28/$2A` are also zero at Ceres setup. The opening map draw uses the left page and no
-   charted pictures. The first five high bits of `$18/$1A/$1C` select pictures in the upper,
+   $26/$28/$2A are also zero at Ceres setup. The opening map draw uses the left page and no
+   charted pictures. The first five high bits of $18/$1A/$1C select pictures in the upper,
    middle and lower row respectively, most significant bit at the left. With bit clear,
    the HUD draws its map blank. The selected pictures come from the existing area map
    art at the corresponding coordinates around the center.
@@ -1164,7 +1164,7 @@ the HUD.
 
 ### Independent reference
 
-`$TEMP/collab/hud-startup-evidence/reference.py` uses the game image to derive the preview
+$TEMP/collab/hud-startup-evidence/reference.py uses the game image to derive the preview
 and base art. It checks the two recorded witnesses, runs both constructed cases and carries
 its predicted HUD through the fade. It uses the preceding cut's clock as its time input.
 Every modeled cut compares the 32 fixed cells, 96 grid cells, last-shown values, selections,
@@ -1193,16 +1193,16 @@ their adjusted vectors.
 
 | Game code (main `d54f5895f`) | Spec | Kind |
 | --- | --- | --- |
-| `exact/countdown.rs` `sprites`: TIME at the place, digit pairs at −28, −4, +20 and +8 within a pair, palette 5 | `CountdownLayout` | behaviour |
-| `exact/countdown.rs`: `None` past `OAM_SPRITES` | the sprite budget's (#1012) | behaviour, not this domain's |
-| `played/hud.rs` `hud_inputs`: `can_switch: pose.facing != Facing::Screen`, "the player controls her in this loop" | `who moves her`, `she faces the screen` | behaviour |
-| `played/hud.rs` `during_elevator`: `PresentationOnly` and the item buttons released while `elevator_locked` | `who moves her` = the elevator; `CountdownShown` | behaviour |
-| `played/clock_picture.rs` `held_picture`: Begun and the doors' `Activity::Timer` → shown | `CountdownShown`, a step outside play | behaviour |
-| `blackout/hud.rs` `LockedHud::prepare`: `can_switch: false`, buttons released | `who moves her` = the elevator | behaviour |
-| `health_tail.rs` `Rules::default()`, `blackout/hud.rs` `Rules::reference()` | no spec change: one admitted `Rules`, held by game and passed to each call | wiring |
+| exact/countdown.rs `sprites`: TIME at the place, digit pairs at −28, −4, +20 and +8 within a pair, palette 5 | `CountdownLayout` | behaviour |
+| exact/countdown.rs: `None` past `OAM_SPRITES` | the sprite budget's (#1012) | behaviour, not this domain's |
+| played/hud.rs `hud_inputs`: `can_switch: pose.facing != Facing::Screen`, "the player controls her in this loop" | `who moves her`, `she faces the screen` | behaviour |
+| played/hud.rs `during_elevator`: `PresentationOnly` and the item buttons released while `elevator_locked` | `who moves her` = the elevator; `CountdownShown` | behaviour |
+| played/clock_picture.rs `held_picture`: Begun and the doors' `Activity::Timer` → shown | `CountdownShown`, a step outside play | behaviour |
+| blackout/hud.rs `LockedHud::prepare`: `can_switch: false`, buttons released | `who moves her` = the elevator | behaviour |
+| `health_tail.rs` `Rules::default()`, blackout/hud.rs `Rules::reference()` | no spec change: one admitted `Rules`, held by game and passed to each call | wiring |
 
 The two rule sets are the same value today (`Rules::default()` returns `reference()`). The change
-is that game passes its one admitted profile's HUD rules to every HUD call, as `played/hud.rs`
+is that game passes its one admitted profile's HUD rules to every HUD call, as played/hud.rs
 already does. The model has no `impl Default for Rules`: a caller names `Rules::reference()` or
 a profile.
 
@@ -1211,7 +1211,7 @@ a profile.
 | Entry or input | Source |
 | --- | --- |
 | CountdownLayout | `$80:9F6C`: TIME (`$80:A060`) at offset 0, then the minutes, seconds and hundredths through `$80:9F95` at X = −28 (`#$FFE4`), −4 (`#$FFFC`), +20 (`#$0014`); `$80:9F95` draws the tens digit at X and the units at X + 8 (`$80:9FB0`); `$80:9FB3` adds the place's whole pixels (`0948`, `094A` high bytes) and sets `$16` = A00h (palette 5) for `$81:879F`, which replaces each piece's palette with it (`AND #$F1FF`, `ORA $16`, `$81:8828`..`$81:882E`). The digits' spritemaps (`$80:9FD4`) and TIME's are content; their pieces carry palette 5 already. `$81:879F` also parks a piece whose Y falls off screen (`$81:8800`..`$81:881E`); at every place the countdown takes (x 128 to 220, y 48 to 128) the vanilla figures' pieces lie on screen, so no countdown piece is parked. The spec refuses a picture whose place lies outside that range (C-layout-outside, the root's ruling, as #1015 refuses an origin row), so the parking never runs. The order: TIME's pieces, then each digit's, left to right, each spritemap's entries in their order. Each of the seven spritemaps is its own `$81:879F` call, which stops when the OAM index is full. By game-sprite-budget's `CappedDrawStopsWhenFull` (round/sprite-budget-1012), `Capped` draws in a row place exactly the pieces one `Capped` draw of their pieces places, so the split is a routine boundary and the spec states one draw (the gate's finding 2). The vanilla piece counts are content: TIME 5, each digit 2, 17 in all; the vectors use invented counts |
-| who moves her (the elevator) | game states 20h and 21h: `$82:836A`, `$82:838B` draw the countdown and don't run main gameplay's timer step; her handler is `$E713` from the frame after she reaches the elevator. On `chain-any-0011-DF45` from cut 163, 75 R pairs at 20h/21h with the countdown begun: 74 begin under `$E713` and leave the countdown unchanged; the one under `$E695` (163 → 164, the frame she reaches it) runs it (`elevator.py`) |
+| who moves her (the elevator) | game states 20h and 21h: `$82:836A`, `$82:838B` draw the countdown and don't run main gameplay's timer step; her handler is `$E713` from the frame after she reaches the elevator. On `chain-any-0011-DF45` from cut 163, 75 R pairs at 20h/21h with the countdown begun: 74 begin under `$E713` and leave the countdown unchanged; the one under `$E695` (163 → 164, the frame she reaches it) runs it (elevator.py) |
 | CountdownShown, a step outside play | the doors' timer draw `$82:E24A`, `$82:E292`, on the frames world-doors' `WhatRuns` names; the passage never runs the countdown's step. Both inputs are world-doors' `WhatRuns` outputs per step of the passage (`drawn` and `timer`); its frames of work follow the platform's readiness that world-doors reads (`the passage turn ready`, borrowed timing until T1, #1049), and in the records they are the requested cuts (R), as world-doors' `PassageTime` takes them. On a step whose `WhatRuns` runs nothing (the contents' first frame of work, `$E4A9`, which its second ends; a frame whose turn isn't ready) the game writes no sprite and the buffer keeps the last countdown (`Kept`); on the first frame of work the doors draw her and the enemies, so a countdown not drawn there is absent. The undrawn first frames: world-doors' `WhatRuns` arm "the first frame of work → the timer is drawn while it runs and the door doesn't keep the items dark" (vector `dark-timer-dark`, round/world-doors-1022 at `c1afdfd07`; its decode: `$82:E267` at game state Ah, skipped with the CRE bit). At `chain-any-0010-DF8D` 113 and `chain-any-0006-E0B5` 1,611 the CRE bit (`07B1 \| 07B3` bit 0) is set and no countdown piece is in the buffer; at the first frames of work of `chain-any-0008-E021` (101) and `chain-any-0007-E06B` (97) it is clear and all 17 are |
 | she faces the screen | `$90:DCE0` (above, §Inputs) |
 
@@ -1237,9 +1237,9 @@ presses no button, so its after is unchanged.
 
 ### Reference model
 
-`$TEMP/collab/interface-hud-1010-ref/`: `model.py` holds the layout, the countdown's frame with
-the elevator and the step outside play, and the switch rule; `vecrun.py` runs it on the vector
-file against main's (`vectors-main.toml`).
+$TEMP/collab/interface-hud-1010-ref/: model.py holds the layout, the countdown's frame with
+the elevator and the step outside play, and the switch rule; vecrun.py runs it on the vector
+file against main's (vectors-main.toml).
 
 - Vectors: 159 of 159 agree. 40 `[[countdown]]` cases (13 recorded, 27 constructed; the admission
   case refused), 14 `[[countdown_layout]]` (3 recorded, 11 constructed, five refused), and the 105
@@ -1247,19 +1247,19 @@ file against main's (`vectors-main.toml`).
   presses no button, with the rest unchanged; the four new ones (C-select-held, C-select-elevator,
   C-cancel-held, C-select-demo) keep their source vector's before and after. The rest of a
   `[[vector]]` step is unchanged by the amendment and not rerun here.
-- Per record (`oamcheck.py`): on the R cuts of `chain-any-0006-E0B5` to `chain-any-0011-DF45` where
+- Per record (oamcheck.py): on the R cuts of `chain-any-0006-E0B5` to `chain-any-0011-DF45` where
   the countdown is begun and its pieces are in the OAM buffer, the layout from the State, expanded
   with the vanilla figures, matches the buffer's 17 pieces on 961 of 961 (game states 8: 670, 9: 5,
   Bh: 211, 20h: 60, 21h: 15). The do-nothing model (the buffer as the R cut before left it) matches
   227.
-- Passages (`passcheck.py`, the same rows, each frame of work of a passage as world-doors steps it,
+- Passages (passcheck.py, the same rows, each frame of work of a passage as world-doors steps it,
   R cut to R cut, with the countdown begun, and world-doors' `WhatRuns` for the sprites and the
   countdown): Shown 211 of 211 (the first frame of work with the items lit 3, the others 208), 17
   pieces each; the first frame with the items kept dark, Absent, 2 of 2; the contents' first frame
   of work, Kept, 5 of 5 (the buffer as the frame of work before left it). A model giving `Absent`
   there fails all 5. The earlier check of this note took a frame of work as a `05B6` advance; that
   isn't world-doors' frame of work, and it never read whether the doors draw.
-- Planted faults (`faults.py`), each caught: no refusal off the places (5 vectors), refusal only
+- Planted faults (faults.py), each caught: no refusal off the places (5 vectors), refusal only
   past the right (3), refusal on x only (2), the draw leaving out TIME (7), seven pieces a figure
   (7), nothing drawn clearing the picture (2), the sprites alone keeping the picture (3), the
   seconds' units at x + 12 (7), colour set 4 (7), the elevator not overriding the scene (2), a
@@ -1280,7 +1280,7 @@ file against main's (`vectors-main.toml`).
 
 ### Findings for the integrator
 
-1. **Facing read too late.** `played/hud.rs` passes `pose.facing` of the pose the frame leaves
+1. **Facing read too late.** played/hud.rs passes `pose.facing` of the pose the frame leaves
    her in; the original tests the pose as the frame begins. On a frame she turns to face the
    screen, or away from it, with item select or item cancel pressed, game decides the switch
    the other way. No recorded case is known to hit it.
@@ -1294,7 +1294,7 @@ file against main's (`vectors-main.toml`).
    each becomes typed `Unsupported` where the scope can reach it, or comes from its owner's State.
 4. **The boss's room.** `meet_the_boss` falls back to the current room's cell when the doorway has
    no map room. The spec's boss blanks from the room she enters; the fallback is a stand-in.
-5. **Colour set by OR.** `exact/countdown.rs` sets `piece.look.palette |= 5`; the original
+5. **Colour set by OR.** exact/countdown.rs sets `piece.look.palette |= 5`; the original
    replaces each piece's palette with 5. Vanilla pieces carry 5 already, so the output matches;
    an imported figure with another palette would differ. The model's layout gives colour set 5,
    and the integrator draws the pieces in it.

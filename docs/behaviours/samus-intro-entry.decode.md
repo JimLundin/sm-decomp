@@ -69,9 +69,9 @@ This round replaced code in `crates/game/src/production/played/`:
   `fresh` and `new_file_health` are stand-ins for samus-movement's NewlyCreated and
   samus-health's PlayStarts, also read by the new-game round (#995 item 7); the creation's
   consumers take those entries in their place.
-- `front_end/intro_actor.rs` `intro_buttons` held the default map, which is now the
+- front_end/intro_actor.rs `intro_buttons` held the default map, which is now the
   IntroLendsHerEquipment parameter.
-- `front_end/intro_actor.rs` `Actors::equip` created the actor on the lend when there was none
+- front_end/intro_actor.rs `Actors::equip` created the actor on the lend when there was none
   and wrote the missiles on the return; both wrote the map and the capacity. The model's lend
   and return arms took that over. `Actors::equip` now converts `screens_intro::Equipment` into
   the model's own equipment change field for field (`missiles`, `missile_capacity`, and
@@ -126,9 +126,9 @@ next completed fight cut at 2,221 needs the ongoing demo and encounter turn.
 
 ## Reference results
 
-The local reference (`$TEMP/collab/samus-intro-entry-1002/entry_reference.py`, run with
+The local reference ($TEMP/collab/samus-intro-entry-1002/entry_reference.py, run with
 `reference-1002b.log` beside it, and re-run unchanged for #1091 as
-`$TEMP/collab/samus-intro-entry-1091/reference-1091.log`) has two parts. The domain part plays this
+$TEMP/collab/samus-intro-entry-1091/reference-1091.log) has two parts. The domain part plays this
 spec alone: the file, the lend with its creation output, frames with neither input, and the return;
 it is what the vectors check. The integrated part builds her owners' fresh States from the creation
 (the owners' entries) and compares them with the record at each opening cut, as the

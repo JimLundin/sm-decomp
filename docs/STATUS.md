@@ -291,8 +291,8 @@ movement comparison sees four push frames left at each hit cut. The hit's side
 and starting push time compare separately as `ridley.tail.hit`.
 
 The played runs of `chain-any-0006-E0B5` compare every tail field from take-off
-through the last hover. The indexed cases `ridley/alternate-rise-hit` and
-`ridley/alternate-hover-hit` exercise the same played room on the alternative row
+through the last hover. The indexed cases ridley/alternate-rise-hit and
+ridley/alternate-hover-hit exercise the same played room on the alternative row
 `samus-ceres-push` from 866 through 905 and from 926 through 993. Its
 continuous run first differs at 906 in [falling aim](LEGACY.md#samuss-aim-after-an-isolated-down-press-in-a-fall).
 Each row also continues from observed checkpoints at 930, 940 and 992 through
@@ -301,7 +301,7 @@ require a production codec.
 
 The ordinary fight carries its body and tail into the offscreen retreat on cut 994.
 The played runs of `chain-any-0006-E0B5` and the indexed case
-`ridley/alternate-offscreen-retreat` compare both routes through cut 1,157. Ridley starts coasting at 1,093, hits the
+ridley/alternate-offscreen-retreat compare both routes through cut 1,157. Ridley starts coasting at 1,093, hits the
 ceiling at 1,115 and places the two walls at 1,157. The station is still calm.
 The terminal comparison checks each of the three live palette spans against
 both the native current mirror and CGRAM. Neither route takes another hit during
@@ -316,7 +316,7 @@ The ordinary body, tail and baby State stay fixed. Both routes hold through cut
 1,270 and reach the evacuation warning at cut 1,271. Power-on reaches
 the same boundary at cut 11,433.
 
-The scoped case `ridley/alternate-flyby` admits cut 1,156 and plays the last
+The scoped case ridley/alternate-flyby admits cut 1,156 and plays the last
 retreat turn before comparing the flyby through room return at 1,270. It compares
 113 cuts, 678 State fields and 4,987 outputs, the fields the played runs of
 `chain-any-0006-E0B5` compare on the main route. The scope holds Samus's
@@ -419,7 +419,7 @@ The M0 row never shows a door blocking her: a fault that drops the doors' boxes 
 motion meets holds all 344 cuts, and rows 0004 and 0005 as far as they play; the door of
 Ridley's room locks behind her, out of her way. Only the unit
 test of a door that opens in the frame still blocking her catches it. Retiring the indexed
-case `movement-ceres/carried-position-proximity` left its fields to the played runs as a
+case movement-ceres/carried-position-proximity left its fields to the played runs as a
 required witness. They compare her position at every cut, and each Ceres door's phase, wait,
 figure, shown and solid at every cut whose frame of work finished, cuts 7 to 10 among them.
 
@@ -431,9 +431,9 @@ when the played runs compare every field it compared at every cut it compared, u
 as the same record quantity under another. Each of its planted faults then names a played run
 that it stops, or a remaining case that compares the same behaviour on the alternative route.
 Two cases are exceptions. The played runs compare the HUD and grid of
-`hud/locked-shaft-publication` at cuts 165 to 239, but the tilemap its queued transfer publishes
+hud/locked-shaft-publication at cuts 165 to 239, but the tilemap its queued transfer publishes
 there is compared only by the required witness `locked_shaft_publishes_timer_then_standing`. The
-power-on run compares the battery of `save-files/power-on-through-ceres` at every cut the case
+power-on run compares the battery of save-files/power-on-through-ceres at every cut the case
 compared except the boot's memory test, cuts 262 to 271, where the played runs borrow the battery.
 The required witness `boot_memory_test_writes_the_battery_the_record_holds` compares those cuts.
 The
@@ -442,18 +442,18 @@ replace it.
 
 The indexed cases still inside that span each compare something no played run does:
 
-- `landing-site/receiving-prefix` compares cut 2125, past where every played run stops.
+- landing-site/receiving-prefix compares cut 2125, past where every played run stops.
 - The two blackout cases compare the shaft's packed scene, the battery and the requests, and
   the two standing body cases compare the standing figure's strips, which no played run
   compares whole.
 - The intro, intro room, flashback, discovery and cinematic missile cases compare the scenes'
   events, palette publications, caret, block marks, sounds and pictures.
-- `ridley/ordinary-picture` compares the door's append to the fight's OAM.
-- `movement/getaway-shove-door` compares the getaway's own State.
-- `movement/escape-leap-landing` compares the floor response of a backward leap's landing.
-- `audio-sender/shaft-bursts` compares the sender's queue, permission and progress.
-- `enemy-interactions/shaft-actor-picture` compares the locked prefixes and the mounted vents.
-- `connected-ordinary/early-mini-map` checks that the early map reads her position after her
+- ridley/ordinary-picture compares the door's append to the fight's OAM.
+- movement/getaway-shove-door compares the getaway's own State.
+- movement/escape-leap-landing compares the floor response of a backward leap's landing.
+- audio-sender/shaft-bursts compares the sender's queue, permission and progress.
+- enemy-interactions/shaft-actor-picture compares the locked prefixes and the mounted vents.
+- connected-ordinary/early-mini-map checks that the early map reads her position after her
   moves, which no played run tells apart, and the two connected cases hold the faults of the
   connected owner it shares.
 
@@ -489,7 +489,7 @@ the requests, so it holds): the first two fail on both runs, the third from powe
 
 ### Discovery and delivery
 
-`intro/discovery-through-examination` carries the intro from the last finished page 2
+intro/discovery-through-examination carries the intro from the last finished page 2
 cut at movie 3,516 through the first finished examination cut at 6,013. It compares
 2,490 finished cuts, six interrupted cuts where it compares brightness, and the
 discovery start interrupted at 3,517. The start publishes the scene, palette, split and
@@ -646,7 +646,7 @@ entries don't depend on the played-alone run.
 
 ## The shaft actor picture
 
-The `enemy-interactions/shaft-actor-picture` case admits the return hall at
+The enemy-interactions/shaft-actor-picture case admits the return hall at
 cut zero and compares C1 for 294 cuts through shaft cut 239. The comparison
 covers the stable actor clocks and effect slots, the interrupted hall sprite
 prefix and its publication, selected effect and overlay insertion spans, and
@@ -703,7 +703,7 @@ unknown coverage. A fault without a rule assignment contributes only to the unas
 
 ## Scoped Ceres tail contact
 
-The indexed `health/ceres-tail-drawing-gauge` case starts from the authenticated native cut
+The indexed health/ceres-tail-drawing-gauge case starts from the authenticated native cut
 992 and plays the next two frames whole. Each frame's borrowed inputs are Ridley's tail impact
 (an eligible hit on the first frame, worth the energy the record observes it deliver, and none
 on the second), the clock and equipment that admit
@@ -730,11 +730,11 @@ and window count. Its `simultaneous` entries declare the group and cue order at 
 Native touchdown cases use the same packet to join their Contact offer to its FIFO observation.
 
 Each recorded case admits one group's independent starting queue and progress and the
-borrowed offer from `inputs.toml`. It plays one frame through production's audio owner with that
+borrowed offer from inputs.toml. It plays one frame through production's audio owner with that
 offer and a cadence of no audio turn and no service: the window's bracket holds no service of the
 group between the seed and the comparison. The rest of the transport is a silent seed such a
 frame never reads. The case compares the full oldest-first queue and progress against
-`expected.toml` at the following selected-group service entry, before that service. The index
+expected.toml at the following selected-group service entry, before that service. The index
 uses the source video cut, and the ingress identity distinguishes the two offers at cuts 157 and
 183. Source chronology qualifies the borrowed cross-group order. Live producer order and the
 sender service are outside this scope.
@@ -747,7 +747,7 @@ Each native case has one independent seed.
 
 ## Native audio frames
 
-`audio/native-control` (cuts 0 to 183) and `audio/native-expire-prefix` (cuts 0 to 64) play
+audio/native-control (cuts 0 to 183) and audio/native-expire-prefix (cuts 0 to 64) play
 the opening room's audio one frame at a time from the ROM-imported resident bank, the capture's
 loaded audio side and the load's three ready senders. The native capture's port log supplies each
 frame's borrowed inputs: the cues the CPU newly presents in the frame are its offers, and its
@@ -830,7 +830,7 @@ Mapping queries never select or skip landing checks; the complete index remains 
 
 Cache cuts are local to the named record row: W15 starts at cut 814 and compares cuts 815
 and 816 of `item-morph-ball` and holds a boundary at 817, the Morph Ball's item cell (W3).
-Native seeds and records use native fixture coordinates: `audio/native-control` compares fixture
+Native seeds and records use native fixture coordinates: audio/native-control compares fixture
 cuts 0 through 183, and the Ceres tail record's case compares cuts 993 and 994 after its cut-992
 origin. The report exposes
 the index's lock path and source declarations; it supplies no movie-global offset conversion.
@@ -884,7 +884,7 @@ compared. VRAM and audio delivery are outside this scope.
 
 ## Scoped ordinary power shot and drawing
 
-`weapons-contact/M0-power-shot-drawing` admits the vacant shot pool at cut 156 of
+weapons-contact/M0-power-shot-drawing admits the vacant shot pool at cut 156 of
 `chain-any-0003-DFD7`. The same weapon owner advances through the spawn, trail request and
 actor 1 consuming shot slot 0 at cut 160. W1 carries the marked body until the next update
 removes it. The exact sprite encoder receives the actual flying pictures on cuts 157 and
@@ -899,7 +899,7 @@ The [replay data](../tools/src/sm_tools/ci/core/replay_data.py) pins the files i
 
 ## Discovery in the intro
 
-The scoped case `discovery/egg-to-page-three` starts before the egg and baby are placed,
+The scoped case discovery/egg-to-page-three starts before the egg and baby are placed,
 at `any-intro-2219:1297`. It follows the same encounter into `any-intro-4323:0` and
 through cut 129 of that row. The intro supplies the start and the return count, T1
 supplies completion, and the room supplies Samus's centre and the camera after movement.

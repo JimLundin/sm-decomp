@@ -111,7 +111,7 @@ nonzero. These are 40 fields per cut. The creation's State then holds unchanged 
 of `any-intro-0568` (1,650 cuts, to the start of the fight's row `any-intro-2219`), on 3..191 of
 `any-ceres-arrival` and on 1..231 of `any-zebes-arrival`.
 
-`$TEMP/collab/weapons-projectiles-1064-ref/reference.py` (local only) holds the reference model
+$TEMP/collab/weapons-projectiles-1064-ref/reference.py (local only) holds the reference model
 of NewlyCreated and reads the three creations from the lean cache. It agrees with all four
 `created` vectors, and each recorded vector's before and after equal the record's cuts. Over the
 three recorded creations it matches 3/3 cuts (120/120 fields); a do-nothing model that keeps the
@@ -170,12 +170,12 @@ never a ROM room or an address-shaped content layout.
 
 ## Harness and reference evidence
 
-Private scripts live in `$TEMP/collab/night-20261113/w1-observer/`: `reference.py`,
-`make_vectors.py`, `record_proof.py`, `mutant.py`, `composed.py` and `composed_vectors.py`; `observe.py` reads lean cache records.
+Private scripts live in $TEMP/collab/night-20261113/w1-observer/: reference.py,
+make_vectors.py, record_proof.py, mutant.py, composed.py and composed_vectors.py; observe.py reads lean cache records.
 Run the scripts from that directory with Python 3.13.7 so they can import each other. These private files
 are outside the implementer export and contain no committed ROM content.
 
-`reference.py` agrees with all 81 constructed vectors. Expected vector values were worked by
+reference.py agrees with all 81 constructed vectors. Expected vector values were worked by
 hand from the rules; the generator writes those answers rather than calling the model to make
 them. The adjusted acceleration is 48 versus reference 16; adjusted trail interval is 7 versus
 4. The 70 observation vectors isolate quantities (including spawn body before contact/flight

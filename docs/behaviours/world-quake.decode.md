@@ -151,10 +151,10 @@ own vectors check).
 
 ## Reference model
 
-`$TEMP/collab/quake-ref/` (local only): `model.py` (the spec), `vecrun.py`
+$TEMP/collab/quake-ref/ (local only): model.py (the spec), vecrun.py
 (every vector, with the spec's citations cross-checked both ways),
-`reccheck.py` (each recorded vector against its row and cut), `perframe.py`
-(per frame over the cached rows), `carry.py` (State carried from a seed, the
+reccheck.py (each recorded vector against its row and cut), perframe.py
+(per frame over the cached rows), carry.py (State carried from a seed, the
 starts borrowed from the record).
 
 - **Vectors:** 31 of 31 agree (12 recorded, 19 constructed), and the

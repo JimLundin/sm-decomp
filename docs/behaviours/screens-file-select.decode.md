@@ -186,8 +186,8 @@ for each frame end (the cut kind).
 
 ## Reference
 
-`$TEMP/collab/title-752/scratch/fsmodel.py` runs the spec on every vector, and 50 of 50 agree.
-`fspercut.py` runs it per cut over `any-power-on` 393 to 464 from the hand-over, with the frame
+$TEMP/collab/title-752/scratch/fsmodel.py runs the spec on every vector, and 50 of 50 agree.
+fspercut.py runs it per cut over `any-power-on` 393 to 464 from the hand-over, with the frame
 owner's count and draws as stated, and all 72 cuts agree:
 - screen 72 of 72;
 - finished frames 72 of 72;
@@ -201,7 +201,7 @@ Recorded vectors take `before` from the last finished cut ahead of the one they 
 
 For #1020 the local `~/scratch/collab/screens-file-select-1020-obs/ref/fsmodel.py` replaces the
 lost model above. It runs the spec with MenuBegins and MenuButtons on every vector, and 54 of 54
-agree. `percut.py` there predicts per cut over `any-power-on` 272 to 567 which screen runs. The
+agree. percut.py there predicts per cut over `any-power-on` 272 to 567 which screen runs. The
 screen runs on from the cut before, or the next one begins at the frame end after a way out. It
 agrees at 296 of 296 cuts (file select first at 393, the options menu at 465), against 121 for a
 do-nothing model where the title runs on. The harness compares no new field: the begin is checked
@@ -210,7 +210,7 @@ through the screen and the load's steps, as before.
 For #1089 `~/scratch/collab/screens-file-select-1089-obs-ref/fsmodel.py` plays each finished
 frame of a frame end in turn. It runs the spec on every vector, and 76 of 76 agree (the 55 before
 and 21 constructed two-frame vectors; no record reaches a two-frame end in file select, above).
-`percut1089.py` there runs it per cut over `any-power-on` 393 to 464 from the hand-over at 392,
+percut1089.py there runs it per cut over `any-power-on` 393 to 464 from the hand-over at 392,
 taking each cut's frames finished from the step of `$05B6`, the presses from `$8F` at the finished
 cut before, and the frame owner's count and draws from the frames going on (the draw is `$80:8111`
 exactly). It agrees at screen 72 of 72, finished frames 72 of 72, random number 67 of 67 (the

@@ -83,7 +83,7 @@ Observer, integrator and gate material. Keep this section outside the export.
   See the Appearance decode for the carried clip cues and Movement decode for the early
   map read. The native turn never calls a pure Appearance look-ahead as a separate turn.
 - The authenticated packets `connected-ordinary-v1` and `connected-run-slope-v1` supply
-  current snapshots and their hashes. `evidence.py` checks all 227 member hashes and
+  current snapshots and their hashes. evidence.py checks all 227 member hashes and
   compares position ($0AF6..0AFC) and playhead ($0A94/96) over the 25 consecutive cuts.
   Previous position at Movement, previous playhead at Contact and Animation, and completed
   position at Camera each agree 25/25. Previous position substituted at Camera agrees 0/25.

@@ -50,9 +50,9 @@ sound it asks for is heard (the sound domain).
 frame as the frame's current energy (`previous_energy: inputs.energy` in
 `crates/game/src/production/played/samus.rs`), and her fixed initial State for a newly created
 Samus (`AppearanceState::INITIAL` in `fresh`, `crates/game/src/production/played/start.rs`,
-called from `created` in `played/intro_rooms.rs`), which becomes her State made from her energy as
+called from `created` in played/intro_rooms.rs), which becomes her State made from her energy as
 she is initialized. For her standing placement in the intro (§21): the playhead part of game's
-`Actor::stand_left` in `played/intro_rooms.rs`, which restarts her standing clip when the placed
+`Actor::stand_left` in played/intro_rooms.rs, which restarts her standing clip when the placed
 pose differs from the carry's prior pose; its pose history stays samus-intro-turns'.
 
 **Notation.** A clip's steps are numbered from 0. "The clip moves on" means it goes to the step

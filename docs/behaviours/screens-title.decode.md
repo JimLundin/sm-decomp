@@ -91,7 +91,7 @@ Source: Bank 80 `$80:9583` (the NMI counts requested frames at `$05B6`); `$80:81
 random number, shared-random's `AdvanceRandom`), called once per main loop pass at `$82:894F`,
 in every game state. The settle seeds `$05E5` with 61h (Bank 80 `$80:8482..856E`). No title rule
 reads the count or the number, so both belong to the shared frame owner (production's
-`played/frame.rs`, which already counts and draws once per begun frame for the played loop), and
+played/frame.rs, which already counts and draws once per begun frame for the played loop), and
 it carries them across the power-on, the title and the menus (the root's ruling). The power-on
 spec's own `FramesCounted` moves there at that spec's next touch; file select and the options
 follow the same rule. The harness below still compares both, as the frame owner's fields.
@@ -168,8 +168,8 @@ Borrowed (named in the runner's `BORROWED`), under MODEL decision 35 (the root's
 
 ## Reference
 
-`$TEMP/collab/title-752/scratch/model.py` runs the spec on every vector, and 41 of 41 agree.
-`percut.py` runs it per cut over `any-power-on` 271 to 392 from the hand-over (`Begun`, the
+$TEMP/collab/title-752/scratch/model.py runs the spec on every vector, and 41 of 41 agree.
+percut.py runs it per cut over `any-power-on` 271 to 392 from the hand-over (`Begun`, the
 screen `Blank(15)`; the frame owner's count 0 and seed 61h), with the borrowed input and the
 comparisons above; all 122 cuts agree:
 - screen 122 of 122;
@@ -182,7 +182,7 @@ A do-nothing model (the hand-over State frozen), judged on the same fields, agre
 cuts: screen 1 of 122, finished frames 0 of 121 (and 0 of 1 at 308), random number 0 of 48,
 tunes 120 of 122.
 
-Planted faults (`faults.py`): fast step 3 or 1, and one frame at 308, each fail at 308; leaving
+Planted faults (faults.py): fast step 3 or 1, and one frame at 308, each fail at 308; leaving
 pace 3 fails at 364; demo wait 899 fails at 361; leaving pace 1 reaches file select early and
 stops Unsupported.
 

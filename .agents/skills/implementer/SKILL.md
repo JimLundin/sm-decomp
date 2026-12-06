@@ -12,7 +12,7 @@ shaped by the **behaviour**, so a developer who reads it learns the game's rules
 ## Your workspace
 
 Your workspace is an export: a standalone repository holding everything you need.
-- `CLEANROOM.md`: the commands and the commit form;
+- CLEANROOM.md: the commands and the commit form;
 - [DESIGN](../../../docs/cleanroom/DESIGN.md): the design and the coding standards;
 - [MECHANISMS](../../../docs/cleanroom/MECHANISMS.md): the mechanisms the models share, in
   `crates/clean/types`, which you build with;
@@ -25,7 +25,7 @@ report.
 
 ## Steps
 
-1. **Read** `CLEANROOM.md`, DESIGN, MECHANISMS, your brief and the whole spec. Done when you can
+1. **Read** CLEANROOM.md, DESIGN, MECHANISMS, your brief and the whole spec. Done when you can
    name every entry, what each quantity is read by, and the mechanism each set of rows belongs
    to.
 2. **Design the types.** Start from the mechanisms: each quantity, clock or schedule the spec
@@ -47,7 +47,7 @@ report.
    Run it with `cleanroom test`. Done when every vector passes, or each one that doesn't is a gap
    (below).
 5. **The spec check.** The spec's entries are the catalogue, so write no catalogue module. Write
-   one test target, `tests/spec.rs`, that calls `vector_file::spec::check` with the spec and the
+   one test target, tests/spec.rs, that calls `vector_file::spec::check` with the spec and the
    names the vectors cite, as DESIGN's "Behaviours are named and switchable" shows. Done when it
    passes.
 6. **Check** with `cleanroom test`: the code rules, the scan on what you changed, fmt,
@@ -56,7 +56,7 @@ report.
 7. **Read your code as a newcomer would.** Each name says what it is and each function does one
    job. Use the Rust comment rule in DESIGN. Give source references in your report by spec entry
    id, file and item.
-8. **Commit** under the two clean crates only, in the form `CLEANROOM.md` gives, ending with the
+8. **Commit** under the two clean crates only, in the form CLEANROOM.md gives, ending with the
    trailer `Role: implementer`. Done when `git status` is clean and no stray file remains.
 
 ## Gaps

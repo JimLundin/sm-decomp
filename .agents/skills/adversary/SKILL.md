@@ -77,7 +77,7 @@ landing.
    of calls and draws. There an order, wait, count or value that no spec
    entry names is a finding.
 3. **The catalogue is the spec.** The crate keeps no copy of the spec's entries, its
-   `tests/spec.rs` holds them to the vectors with `vector_file::spec::check`, and their switches
+   tests/spec.rs holds them to the vectors with `vector_file::spec::check`, and their switches
    agree with what `Rules` lets a caller adjust.
 4. **The replay is honest.** Trace each case's seed, causal inputs, production entry and independent
    expectations. State carries between cuts; missing data fails; borrowed producers and exclusions
@@ -99,7 +99,7 @@ landing.
    finding for the integrator, and each piece of wiring a shared type or a model output would
    remove is named. When the engine grows, write the landing body's `Engine growth:` line in the
    verdict: the feature or the readability gain those lines buy. Run the Rust runner's
-   duplication unit against `origin/main` as described in [BUILDING](../../../docs/BUILDING.md).
+   duplication unit against origin/main as described in [BUILDING](../../../docs/BUILDING.md).
    Each new clone it reports is a finding for the change that adds it. The root decides
    whether a cut is worthwhile after your report; your verdict covers the behavioural,
    barrier and engineering requirements.

@@ -7,15 +7,15 @@ part, what is already specced or played, what is missing, and the order of spec 
 
 ## How it was made
 
-Behaviour first, from CI's lean record cache (`$TEMP/collab/ci-cache/rows`): rows
+Behaviour first, from CI's lean record cache ($TEMP/collab/ci-cache/rows): rows
 `chain-any-0006-E0B5` (from cut 860) to `chain-any-0011-DF45`, read per frame by a scratch reader
-of the lean tier (`$TEMP/collab/escape-survey/scripts/`, local only): the game state, the room,
+of the lean tier ($TEMP/collab/escape-survey/scripts/, local only): the game state, the room,
 the station's stage, the timer's status, digits and place, the quake's type and frames left, the
 mode 7 flag, the cinematic step, the FX type, every enemy slot's species and first parameter,
 the enemy projectile and PLM slots, the HDMA objects, her handlers, pose, position and energy,
 Ridley's slot (function, position, properties) and the music track. The bank logs
 (https://patrickjohnston.org/bank/: 80, 82, 84, 86, 88, 89, 8B, 8F, 90 and A6; local copies
-`$TEMP/collab/escape-survey/ref/`) then named the steps. The played runner
+$TEMP/collab/escape-survey/ref/) then named the steps. The played runner
 (`replay played`) was run from each row's seed.
 
 **Frames.** A row's cut `c` is movie frame `seed + c`, as the stretches of

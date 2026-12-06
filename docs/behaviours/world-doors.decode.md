@@ -3,14 +3,14 @@
 For the observer, the adversary, the integrator and the domain harness's decoder only.
 Implementers never see this file (MODEL §5). It holds every source the spec draws on: the
 original's routines, its RAM and its codes. Addresses are the bank logs'
-(https://patrickjohnston.org/bank/; local copies `$TEMP/collab/banklog/80.txt`, `82.txt`).
+(https://patrickjohnston.org/bank/; local copies $TEMP/collab/banklog/80.txt, `82.txt`).
 
 ## How the spec was made
 
-Behaviour first. Every row of CI's lean record cache (`$TEMP/collab/ci-cache/rows`) was searched
+Behaviour first. Every row of CI's lean record cache ($TEMP/collab/ci-cache/rows) was searched
 for game states 9, Ah and Bh; 18 rows hold a passage (the recorded cases below). Each was dumped
-per frame by two cdylibs over `verify::cache` (`$TEMP/collab/r1-spec/dump/dump.rs` and
-`$TEMP/collab/r1-fix/dump/dump2.rs`, run through `$TEMP/collab/wire-r7/run.py`; output
+per frame by two cdylibs over `verify::cache` ($TEMP/collab/r1-spec/dump/dump.rs and
+$TEMP/collab/r1-fix/dump/dump2.rs, run through $TEMP/collab/wire-r7/run.py; output
 `d-<row>.txt` and `e-<row>.txt`, local only): the cut, the game state, the door transition
 function, the room, the door's direction, destination and speed, her position, previous position,
 pose, movement type, animation counter, charge and speeds, the pad and the shoot binding, layers 1
@@ -22,8 +22,8 @@ the CRE bitsets, and each enemy slot's id and frame counter. They were read over
 logs were then read to pin the fade's arithmetic, the alignment's rounding, the vertical doors,
 the nudge, the IRQ's commands and the music queue.
 
-The per-frame model, `$TEMP/collab/r1-fix/ref/passage.py` (`step`: one frame), is run over the
-dumps by `ref/model3.py`: from the touch's record it steps every frame, with the recorded lag
+The per-frame model, $TEMP/collab/r1-fix/ref/passage.py (`step`: one frame), is run over the
+dumps by ref/model3.py: from the touch's record it steps every frame, with the recorded lag
 cut as the work done (below), and compares what the table lists. Its inputs from the records: the
 sound queues' emptiness at the last frame of work (`0643`..`0648`), the music's readiness from the
 music queue (below), the timer (`0943`), the CRE bitsets (`07B1 | 07B3` bit 0), the doorway's
@@ -58,7 +58,7 @@ frames, 457 of 457 phases, 445 of 457 colour frames (the 12 of row 10). The load
 taken as input: 182 colours over 17 passages.
 
 No figure above compares a field the spec no longer states. The vectors' reference model is
-`$TEMP/collab/doors-no-cost-lane/ref/passage.py` (`step`: one frame), written from the spec's
+$TEMP/collab/doors-no-cost-lane/ref/passage.py (`step`: one frame), written from the spec's
 arms; `ref/run.py VECTORS` runs every vector through it: 70 of 70 agree, every field of every
 `after`. The 15 vectors below were worked by hand from the spec's rules and not from `step`.
 
@@ -101,7 +101,7 @@ arms; `ref/run.py VECTORS` runs every vector through it: 70 of 70 agree, every f
 
 ### Mutants
 
-Each a one-line change to the per-frame model's `passage.py` (`MUTANT`), run over the 70
+Each a one-line change to the per-frame model's passage.py (`MUTANT`), run over the 70
 vectors by `vecrun2.py TOML NAME...`; every one dies, on a field the vectors still hold. The first
 six hard-code a Parameter value on one way or one fade only:
 
@@ -320,7 +320,7 @@ palette 4 colour 4).
   collision direction Fh they set reaches only the special blocks' starts. So a look into a door
   to a doorway starts a passage, as a move's touch does.
 - **The 18 recorded touches.** The observer's notes script touches.py (in
-  `$TEMP/collab/world-doors-1022-notes`) finds every frame where game state goes from 8 to 9 over
+  $TEMP/collab/world-doors-1022-notes) finds every frame where game state goes from 8 to 9 over
   the cached rows and lists the door blocks her box touches or borders: 18 touches, each beside
   one door's column of four cells, all with one BTS, the BTS `078F` took. The model's door is the
   record's on 18 of 18; a do-nothing model, which starts no passage, on 0.
@@ -359,11 +359,11 @@ palette 4 colour 4).
   the cells samus-movement's model reports she reached, the importer's door cells for the room
   and the room's own item lighting.
   The phase is decoded from `0998`/`099C` (State).
-- **Inputs per frame:** as `ref/model3.py` reads them (above): the music's readiness from the
+- **Inputs per frame:** as ref/model3.py reads them (above): the music's readiness from the
   queue, never from the phase compared; the doorway's arrival from the importer's `Doorway`
   record for the touched door (the World records), which must equal `0791`/`0927`/`0929`/`092B`
   once taken.
-- **Compared against the records** (each checked by `model3.py`): every frame, her position,
+- **Compared against the records** (each checked by model3.py): every frame, her position,
   `0B10`/`0B14`, the camera, a finished frame (`05B6` steps) and the frame count (`05B5`); every
   frame of work, the phase and its data, `t`, `7EC000..7EC1FF`, the silence (library 2's queue),
   sounds held (`05F5`), the mini-map (`05F7`), the enemies' runs (each slot's `0FA4`: none steps

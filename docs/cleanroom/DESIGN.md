@@ -134,7 +134,7 @@ is imported, so keep to them as you go:
   something your model needs and std lacks, ask for it in your report and say what it would
   model. Your own `cargo clippy` refuses the standard library's file, network, process,
   environment and terminal paths (`crates/clean/.clippy.toml`), and no attribute lifts that.
-- Each crate's `src/lib.rs` begins with the line `#![cfg(not(doctest))]`, which the export
+- Each crate's src/lib.rs begins with the line `#![cfg(not(doctest))]`, which the export
   writes. Keep it first and unchanged. It hides the crate from `cargo test --doc`.
 
 ## What a modern developer would expect
@@ -187,7 +187,7 @@ entry; `original only` means only the original does.
 - Most entries have the switch `none`. An entry is a `Toggle` only where the spec says so; the
   spec names the vanilla setting and the alternative.
 - Every literal and every branch in the model traces to an entry id.
-- The crate has one test target of its own, `tests/spec.rs`, that holds the spec to its vectors
+- The crate has one test target of its own, tests/spec.rs, that holds the spec to its vectors
   with `vector_file::spec::check`. The check fails when an entry checked by vectors has no vector
   that cites it, or a vector cites a name the spec lacks. It is its own target because it reads
   `docs/`. The blind reviewer's copy leaves out every file that reads `docs/`, and it must keep

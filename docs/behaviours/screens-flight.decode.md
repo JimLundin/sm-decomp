@@ -6,8 +6,8 @@ See [the shared plane decode](plane.decode.md) for the matrix and scroll compari
 
 ## How it was made
 
-Behaviour first, from CI's lean record cache (`$TEMP/collab/ci-cache/rows`): `any-fly-to-ceres`
-cuts 0-802, read per cut by a scratch reader of the lean tier (`$TEMP/collab/ceres-739/lean.py`,
+Behaviour first, from CI's lean record cache ($TEMP/collab/ci-cache/rows): `any-fly-to-ceres`
+cuts 0-802, read per cut by a scratch reader of the lean tier ($TEMP/collab/ceres-739/lean.py,
 local only): game state, the cinematic function, BG mode, brightness, the mode 7 angle, zoom and
 cinematic BG1 position (with fractions), the matrix and BG1 scroll mirrors, the colour math
 subscreen backdrop, the screen fade's delay and counter, the cinematic sprite objects (slot,
@@ -15,7 +15,7 @@ instruction pointer, position with fractions, velocity), the palette FX objects,
 cinematic BG object's timer and the BG1 tilemap in VRAM, the music queue timers and the count of
 finished frames. The bank logs (8B, 8C, 8D, 80, A0) were then read to pin the arithmetic.
 
-The reference model, `$TEMP/collab/flight-756/scratch/model.py` (local only), steps the spec's
+The reference model, $TEMP/collab/flight-756/scratch/model.py (local only), steps the spec's
 rules once per finished frame (a cut whose finished-frame count `05B6` rose), with the borrowed
 input "a track waits" read as any music queue timer (`0629..0637`) non-zero in the cut's own
 record, and compares at every cut from 32 (the setup frame's end) to 802 these fields: the
@@ -25,11 +25,11 @@ fractions, the rushing stars' speed (while placed) and the label's step and hold
 compare CGRAM, OAM, VRAM or the PPU layer, blend and mode mirrors (the harness's masks below).
 The scene's content in the model is the game's, read from the bank logs (§ Sources), as the
 importer will give it.
-- `vectors.py`: 27 of 27 vectors agree.
+- vectors.py: 27 of 27 vectors agree.
 - `any-fly-to-ceres` cuts 32-802: 771 of 771 agree on those fields: 743 finished frames and 28
   lag cuts (41-68) where nothing of the flight changes. A do-nothing model (the seed's record
-  held) agrees on 0 of 771 (`null.py`).
-- The letters (`typed.py`): the model types at 468 and every 16 cuts to 628 (11 letters); the BG1
+  held) agrees on 0 of 771 (null.py).
+- The letters (typed.py): the model types at 468 and every 16 cuts to 628 (11 letters); the BG1
   tilemap in VRAM changes in one word at each of 484 to 628, and at 468 in 960 words (the layer
   emptied, the first letter with it).
 
@@ -45,11 +45,11 @@ The amendment (`FlightBegins`, `VortexAlternates`, `OutOfRangeSpritesAreLeftOut`
 was made from the same row, now with the OAM mirror (`0370..058F`), the cinematic sprite
 objects' spritemap pointers (`1A5D`+slot) and palette indices (`1ABD`+slot), and the random
 number (`05E5`), then pinned on the bank logs (8B, 81, 82, 80). The reference model is
-`$TEMP/collab/screens-flight-1014/` (local only): `model.py` steps the whole spec, `vectors.py`
-runs it on the vector file and `rowcheck.py` steps it over the row with the game's scene and
+$TEMP/collab/screens-flight-1014/ (local only): model.py steps the whole spec, vectors.py
+runs it on the vector file and rowcheck.py steps it over the row with the game's scene and
 looks (spritemaps read from the ROM, as the importer will give them).
-- `vectors.py`: 37 of 37 vectors agree.
-- `rowcheck.py`, cuts 32-802: 771 of 771 cuts agree on the stage, angle, zoom, plane with
+- vectors.py: 37 of 37 vectors agree.
+- rowcheck.py, cuts 32-802: 771 of 771 cuts agree on the stage, angle, zoom, plane with
   fractions, transformation, flash, brightness, fade count, sprites by kind with fractions, the
   vortex's look and the order of the sprites drawn. A do-nothing model (the seed held, nothing
   drawn) agrees on 0 of 771.
@@ -69,11 +69,11 @@ looks (spritemaps read from the ROM, as the importer will give them).
 `FlightEnds`' hand-on is now an output of the flight: once `Done`, the brightness the new game
 begins with, and none while it plays. The arrival's State is the new game's to build
 (screens-arrival's `ANewGameBegins`). The reference model is
-`$TEMP/collab/screens-flight-1091-model/` (local only), the #1014 model with the hand-on added:
-- `vectors.py`: 38 of 38 vectors agree (C-done-lit is new: a flight built `Done` and lit hands
+$TEMP/collab/screens-flight-1091-model/ (local only), the #1014 model with the hand-on added:
+- vectors.py: 38 of 38 vectors agree (C-done-lit is new: a flight built `Done` and lit hands
   on its own brightness). Two planted faults fail one vector each: a hand-on fixed at
   `Blanked` 0 (C-done-lit) and a hand-on while the flight plays (C-fade-at-zero).
-- `rowcheck.py`, cuts 32-802: the hand-on agrees on 771 of 771 cuts: none on 770 (`1F51` not
+- rowcheck.py, cuts 32-802: the hand-on agrees on 771 of 771 cuts: none on 770 (`1F51` not
   `$C100`) and, at 802, level 0 blanked, `0051` = 80h. A model that never hands on agrees on
   770. The arrival seed (`any-ceres-arrival` cut 0) has `0051` = 80h, the hand-on at 802.
   Every other field and count is the #1014 amendment's, unchanged.
@@ -138,7 +138,7 @@ changes in the label layer between adjacent cuts.
 | PiecesArePlaced | `$81:879F` (origin row 0..255): `Y + dy` with the 8-bit carry; shown when it lands in −20h..DFh, else `$81:8907` (x 180h, y E0h: hidden, the slot still used). `$81:8853` (origin row −128..−1 or 256..382): the same test on the origin's low byte, which for an origin of 256 or more also shows rows 480 and up at row − 512 (worked in § Findings). X: the 9-bit offset added to the 16-bit X origin, the low byte and bit 8 kept |
 | EachFrameDrawsOnce | `$82:894F` (the main loop: the HDMA and music queue handler `$88:84B9`, then `$80:8111`, then the game state's work, then wait for NMI); one pass per frame of work in every game state. The music queue's uploads lag inside `$88:84B9` (cuts 41-68) before the draw, and the setup's long work (cuts 1-31) after it, so the record shows the draw at cut 69 and at cut 1 respectively |
 | FlightEnds (the hand-on) | `$8B:C0FF` sets the next function `$C100`; `$8B:C100` runs on the next frame of work as game state 1Fh's start (the arrival row's first frame). The hand-on is the brightness `0051` as `$8B:C0C5` left it (80h at 802, the arrival seed's 80h); nothing else of the flight reaches the new game |
-| PlaneTransforms | `$8B:8532`: cos = `$A0:B443`[(angle + 40h) & FFh], sin = `$A0:B443`[angle & FFh]; `$8B:858F` signed 16×16 multiply / 10000h, the middle 16 bits taken (so the floor of product / 256, two's complement); A = D = cos × zoom, B = sin × zoom, C = −B; BG1 scroll `00B1`/`00B3` = BG1 X/Y integers. The table at `$A0:B443` equals `trunc(256 × sin(2πk/256))` for all 256 entries (checked by `sine.py` against the bank log). Origin `0080`/`0082` stays (38h, 18h) |
+| PlaneTransforms | `$8B:8532`: cos = `$A0:B443`[(angle + 40h) & FFh], sin = `$A0:B443`[angle & FFh]; `$8B:858F` signed 16×16 multiply / 10000h, the middle 16 bits taken (so the floor of product / 256, two's complement); A = D = cos × zoom, B = sin × zoom, C = −B; BG1 scroll `00B1`/`00B3` = BG1 X/Y integers. The table at `$A0:B443` equals `trunc(256 × sin(2πk/256))` for all 256 entries (checked by sine.py against the bank log). Origin `0080`/`0082` stays (38h, 18h) |
 
 ## RAM mapping
 
@@ -284,6 +284,6 @@ overflow and origin alone. Mode 7 continues through cut 467. Cut 468 selects Mod
 and clears the plane selection, and that selection holds through final blank at 802.
 The main layer selection remains BG1 and sprites. The plane origin remains (56, 24)
 throughout. These comparisons read `0055` (mode), `005F` (plane screen selection),
-`0069` (main layers), `0080/0082` (signed origin), and `0051` (light).
+`0069` (main layers), 0080/0082 (signed origin), and `0051` (light).
 The shared encoder's matrix and scroll are compared independently of those selections.
 Mask partial setup cuts 1 through 31 and hold the last settled display on audio lag.
