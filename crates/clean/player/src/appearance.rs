@@ -42,7 +42,7 @@ pub use elevator::{
     ObjectStyle, ScreenPoint, ShaftView, StandingLook, StandingPoseArt, StandingStepArt,
     elevator_standing_picture,
 };
-pub use flicker::{OrdinaryBodyDraw, ProtectionTime, PushTime};
+pub use flicker::{OrdinaryBodyDraw, push_at_the_draw};
 pub use hurt::{PulseOutcome, Pulsed};
 pub use inputs::{
     Activity, AppearanceContent, Charge, Dash, DashReport, Figure, GrappleActivity, Inputs, Liquid,
