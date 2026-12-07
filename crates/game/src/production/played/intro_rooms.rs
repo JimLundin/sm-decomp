@@ -4,6 +4,8 @@ use crate::production::world::{MovementWorld, Refusal};
 use data::assets::intro::{IntroRoom, RoomCells};
 use data::level::slope::Slopes;
 use interface_hud::{Ammo, SelectableItem, Selection};
+use rooms::intro_rooms::RoomCue;
+use rooms::intro_rooms::state::{CollisionGrid, IntroActor, IntroRoomContent, RoomStart};
 use samus_appearance::Figure;
 use samus_intro_turns::{IntroTurnsState, PoseBodies, control_turn};
 use serde::{Deserialize, Serialize};
@@ -12,10 +14,6 @@ use types::playback::{ScenePhase, TimelinePlace};
 use types::room_cell::RoomCell;
 use types::supplies::{self, Selectable};
 use types::{Buttons, Parity, Pose};
-use world_intro_rooms::RoomCue;
-use world_intro_rooms::intro_rooms::{
-    self, CollisionGrid, IntroActor, IntroRoomContent, RoomStart,
-};
 
 pub const RULE: &str = "world-intro-rooms/ShowIntroRoom";
 
@@ -255,12 +253,12 @@ impl State {
             centre: actor.samus.movement.position,
             previous: actor.turns.previous_centre,
             selection: super::save_snapshot::selected_item(actor.carry.selection),
-            pad: intro_rooms::DemoPad {
+            pad: rooms::intro_rooms::state::DemoPad {
                 held: actor.carry.demo.held,
                 pressed: actor.carry.demo.pressed,
             },
         };
-        world_intro_rooms::place_samus_in_intro_room(&mut placed, room_start);
+        rooms::intro_rooms::place_samus_in_intro_room(&mut placed, room_start);
         let selection = selection(placed.selection);
         let standing = actor.stand_left(appearance)?;
         actor.samus.movement.position = placed.centre;
@@ -271,7 +269,7 @@ impl State {
             pressed: placed.pad.pressed,
         };
         if let Some(grid) = &mut self.grid {
-            world_intro_rooms::show_intro_room(
+            rooms::intro_rooms::show_intro_room(
                 grid,
                 RoomCue::Opens {
                     start: room_start,
@@ -285,7 +283,7 @@ impl State {
 
     fn continues(&mut self) {
         if let Some(grid) = &mut self.grid {
-            world_intro_rooms::show_intro_room(grid, RoomCue::Continues);
+            rooms::intro_rooms::show_intro_room(grid, RoomCue::Continues);
         }
     }
 

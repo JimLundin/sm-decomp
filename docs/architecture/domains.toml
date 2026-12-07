@@ -131,6 +131,7 @@ name = "save-files"
 
 [[model]]
 name = "world-intro-rooms"
+crate = "rooms"
 
 [[model]]
 name = "world-shaft-entry"

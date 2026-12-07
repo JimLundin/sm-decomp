@@ -35,7 +35,6 @@ oracle_record = { path = "../oracle_record" }
 serde = { workspace = true, features = ["derive"] }
 toml.workspace = true
 world_shaft_entry = { path = "../clean/world_shaft_entry" }
-world_intro_rooms = { path = "../clean/world_intro_rooms" }
 
 [lints]
 workspace = true

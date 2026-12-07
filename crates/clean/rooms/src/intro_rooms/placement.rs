@@ -1,6 +1,6 @@
 use core::num::Wrapping;
 
-use crate::intro_rooms::{DemoPad, IntroActor, RoomStart};
+use crate::intro_rooms::state::{DemoPad, IntroActor, RoomStart};
 use types::supplies::{Ammo, Selectable};
 use types::{Pair, Parts, Position, Px, fixed};
 

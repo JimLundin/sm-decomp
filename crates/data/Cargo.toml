@@ -10,7 +10,7 @@ description = "Records, IDs and platform types, with ROM readers for retained fo
 canonical = { path = "../canonical" }
 samus_appearance = { path = "../clean/samus_appearance" }
 types = { path = "../clean/types" }
-world_intro_rooms = { path = "../clean/world_intro_rooms" }
+rooms = { path = "../clean/rooms" }
 scenes = { path = "../clean/scenes" }
 audio_transport = { path = "../clean/audio_transport" }
 tilemap = { path = "../clean/tilemap" }

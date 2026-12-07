@@ -95,10 +95,10 @@ placement and the first turn has yet to run. Keep the same room across that cut.
 
 ## Source references
 
-- [clean/world_intro_rooms/src/intro_rooms.rs](../../crates/clean/world_intro_rooms/src/intro_rooms.rs)
+- [clean/rooms/src/intro_rooms/state.rs](../../crates/clean/rooms/src/intro_rooms/state.rs)
   - `ShowIntroRoom` (`BackedCell::block`, `BackedCell::mark`, `CellMark`, `CollisionGrid::size`,
     `GridSize`, `IntroRoomContent`, `RoomStart`)
-- [src/placement.rs](../../crates/clean/world_intro_rooms/src/placement.rs)
+- [src/placement.rs](../../crates/clean/rooms/src/intro_rooms/placement.rs)
   - `PlaceSamusInIntroRoom` (`DISCOVERY_SPOT`, `FIGHT_SPOT`, module, `place_samus_in_intro_room`)
-- [src/room.rs](../../crates/clean/world_intro_rooms/src/room.rs)
+- [src/room.rs](../../crates/clean/rooms/src/intro_rooms/room.rs)
   - `ShowIntroRoom` (module, `marks_on_opening`, `show_intro_room`)

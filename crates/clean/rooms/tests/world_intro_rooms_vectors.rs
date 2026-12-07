@@ -2,14 +2,14 @@
 
 use core::num;
 
+use rooms::intro_rooms::state::{
+    CollisionGrid, DemoPad, GridSize, IntroActor, IntroRoomContent, RoomStart,
+};
+use rooms::intro_rooms::{RoomCue, place_samus_in_intro_room, show_intro_room};
 use serde::Deserialize;
 use types::room_cell::{CellKind, DoorMark, DoorPlace, Mark, RoomCell, StandInWay};
 use types::supplies::{Ammo, Selectable};
 use types::{Buttons, Flip, Look, Pair, Picture, Position, Px, button, fixed};
-use world_intro_rooms::intro_rooms::{
-    CollisionGrid, DemoPad, GridSize, IntroActor, IntroRoomContent, RoomStart,
-};
-use world_intro_rooms::{RoomCue, place_samus_in_intro_room, show_intro_room};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
