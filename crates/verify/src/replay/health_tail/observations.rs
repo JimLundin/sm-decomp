@@ -49,11 +49,17 @@ struct Status {
 }
 
 #[derive(Deserialize)]
+struct AcceptedHit {
+    #[serde(flatten)]
+    _fields: serde::de::IgnoredAny,
+}
+
+#[derive(Deserialize)]
 pub(in crate::replay) struct Expected {
     pub(super) end_cut: u64,
     protection_after_impact: u8,
     protection_after_late_tick: u8,
-    accepted_hit: Option<toml::Table>,
+    accepted_hit: Option<AcceptedHit>,
     after_maintenance: Maintenance,
     drawing: Drawing,
     status: Status,
