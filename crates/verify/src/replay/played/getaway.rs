@@ -143,7 +143,7 @@ fn expected(wram: &[u8], content: &appearance::Content) -> Result<ExpectedCut, O
 }
 
 fn actual(
-    state: &played::samus::State,
+    state: &player::State,
     content: &appearance::Content,
     radius: types::Radius,
 ) -> Vec<Observation> {
@@ -183,17 +183,17 @@ fn actual(
 }
 
 fn advance(
-    state: &mut played::samus::State,
+    state: &mut player::State,
     input: &Opportunity,
     content: TurnContent<'_>,
     cut: u64,
 ) -> Result<player::movement::Outcome, Outcome> {
-    state
-        .step_getaway(&input.samus, input.getaway, &input.doors, content)
-        .map_err(|fault| Outcome::Unsupported {
+    played::samus::step_getaway(state, &input.samus, input.getaway, &input.doors, content).map_err(
+        |fault| Outcome::Unsupported {
             cut: Some(cut),
             dependency: format!("scoped getaway {fault:?}"),
-        })
+        },
+    )
 }
 
 pub(in crate::replay) fn run(
@@ -222,7 +222,7 @@ pub(in crate::replay) fn run(
     if movement::getaway(&seed.wram)? != Getaway::Idle {
         return Err(data_failure(Some(start), "getaway seed before arming"));
     }
-    let radius = |state: &played::samus::State| {
+    let radius = |state: &player::State| {
         movement
             .movement
             .radius(state.movement.pose)

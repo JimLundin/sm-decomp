@@ -38,7 +38,6 @@ pub mod zebes;
 
 pub use crate::content::{ImportFault, RoomIntake};
 pub use hud::{HudFrame, UnproducedInput};
-pub(super) use samus::animation_inputs;
 pub use start::NewGameBegins;
 
 use crate::production::CameraRules;
@@ -50,7 +49,9 @@ use crate::production::shaft::LightsFault;
 use ::hud::{FrameOutputs, HerMap, HudPictures};
 use boss_ceres_ridley::{Lights, RidleyContent, RidleyPlacing, RidleyRun};
 use passage::Passing;
+use player::PlayerReport;
 use player::appearance::Figure;
+use player::health::PlayedFrame;
 use rooms::doors::{Activity, COLOURS, ColourGroup, Doors, Palette, RoomCall, Scene};
 use types::{Item, Pose};
 
@@ -96,7 +97,7 @@ pub struct State {
     pub play_time: types::PlayTime,
     pub clock_picture: clock_picture::ClockPicture,
     pub room_tiles: room_tiles::ShaftBackground,
-    pub samus: samus::State,
+    pub samus: player::State,
     pub camera: ::camera::Camera,
     pub health: player::health::State,
     pub hud: ::hud::HudState,
@@ -118,7 +119,7 @@ pub struct Outputs {
     pub attached_ridley_door: Option<core::ops::Range<usize>>,
     pub sounds: Vec<player::appearance::SoundOffer>,
     pub doors: rooms::doors::Report,
-    pub health: Option<player::health::PlayedFrame>,
+    pub health: Option<PlayedFrame>,
     pub hud: Option<FrameOutputs>,
     pub opening_hud: Option<::hud::UpperRow>,
     pub ceres_doors: Vec<boss_ceres_ridley::Run>,
@@ -261,8 +262,8 @@ impl State {
         let mut palette = self.palette;
         let (mut her, (mut enemies, health)) =
             self.play_actors_and_samus(inputs, passing, content, rules, &mut random, &mut palette)?;
-        let uploads = her.tiles(content)?;
-        her.publish_suit_colours(&mut palette);
+        let uploads = samus::tiles(&her, content)?;
+        samus_picture::publish_suit_colours(&her, &mut palette);
         let mut samus = her.samus;
         let pad_and_cover = self.station.pad(&mut samus, rules);
         let camera = self.followed(&room, &her, &samus, inputs.camera_frame, rules);
@@ -418,7 +419,7 @@ impl State {
         rules: &Rules,
         random: &mut types::RandomSequence,
         palette: &mut Palette,
-    ) -> Result<(samus::Her, (station::Enemies, player::health::PlayedFrame)), Fault> {
+    ) -> Result<(PlayerReport, (station::Enemies, PlayedFrame)), Fault> {
         let locked = self.elevator_locked();
         let at_start = if locked {
             None
@@ -435,22 +436,20 @@ impl State {
         )?;
         let hit = enemies.contact();
         let blocking = enemies.blocking.clone();
-        let between = samus::Between {
-            played: (enemies, self.health_frame(hit, rules)),
-            hit,
-            energy: self.energy_the_hit_leaves(hit, rules),
-        };
+        let played = (enemies, self.health_frame(hit, rules));
         if locked || self.station.pad_and_cover.holds_her() {
-            Ok((self.samus.held(), between.played))
+            Ok((self.samus.held(), played))
         } else {
-            self.her_frame(inputs, content, rules, &blocking, |_| Ok(between))
+            let energy = self.energy_the_hit_leaves(hit);
+            self.her_frame(inputs, content, rules, &blocking, (hit, energy))
+                .map(|her| (her, played))
         }
     }
 
     fn late_shaft_turn(
         &self,
         enemies: &mut station::Enemies,
-        her: &mut samus::Her,
+        her: &mut PlayerReport,
         samus: &mut player::movement::Samus,
         inputs: &Inputs,
         content: &Content,
@@ -476,7 +475,8 @@ impl State {
                 side: reach.standing,
                 clip,
             };
-            her.reach_elevator(samus, reach, &content.appearance)?;
+            her.reach_elevator(samus, reach, &content.appearance)
+                .map_err(|player::appearance::MissingClip(figure)| Fault::Clip(figure))?;
         }
         Ok(reach)
     }
@@ -526,9 +526,12 @@ impl State {
             )?,
             None => station::Enemies::none(self.quake),
         };
-        let mut moved = self.samus.movement;
-        moved.position = her;
-        let last_draw_jump = self.passage_jump(&mut moved, inputs, passing, &exports.report);
+        let mut drawn = self.samus.clone();
+        drawn.movement.position = her;
+        if passage::draws_jump(self.passage.doors, passing, &exports.report) {
+            drawn.passage_draw(player::movement::JumpButton::of(inputs.held));
+        }
+        let mut moved = drawn.movement;
         let pad_and_cover = self.passage_pad(&mut moved, &exports.report, rules);
         let out_of_play = hud::out_of_play(&exports.report);
         let countdown = self.hud.countdown.passage_picture(out_of_play.doors_draw);
@@ -558,7 +561,7 @@ impl State {
         );
         self.pass_station(&mut enemies, &mut loaded, pad_and_cover);
         self.samus.movement = moved;
-        self.samus.last_draw_jump = last_draw_jump;
+        self.samus.last_draw_jump = drawn.last_draw_jump;
         self.apply_passage_view(content, view, seen, exports.report.layer_2);
         self.camera = camera::passage_lead(self.camera, exports.report.call, inputs.camera_frame);
         self.palette = palette;
@@ -664,24 +667,6 @@ impl State {
             )
         })
         .transpose()
-    }
-
-    fn passage_jump(
-        &self,
-        moved: &mut player::movement::Samus,
-        inputs: &Inputs,
-        passing: &Passing,
-        report: &rooms::doors::Report,
-    ) -> player::movement::JumpButton {
-        let mut last_draw_jump = self.samus.last_draw_jump;
-        if passage::draws_jump(self.passage.doors, passing, report) {
-            samus::passage_jump_draw(
-                &mut moved.jump_held,
-                &mut last_draw_jump,
-                player::movement::JumpButton::of(inputs.held),
-            );
-        }
-        last_draw_jump
     }
 
     fn passage_pad(

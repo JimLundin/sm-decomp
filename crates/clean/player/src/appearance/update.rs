@@ -4,7 +4,8 @@ use types::Set;
 use types::item_controls::ItemControlOutcome;
 
 use crate::appearance::colours::{
-    DryColourOutcome, HurtCount, PaletteOpportunity, ordinary_dry_colours,
+    DryColourOutcome, HurtCount, PaletteObservations, PaletteOpportunity, PulseObservations,
+    Reading, ordinary_dry_colours,
 };
 use crate::appearance::hurt::{Pulse, PulseOutcome, Pulsed, drawn, pulse, pushed};
 use crate::appearance::inputs::{AppearanceContent, Inputs, MissingClip, MoveEvent, clip_of};
@@ -35,6 +36,35 @@ pub struct AppearanceFrame {
     pub parts: Set<FramePart>,
     pub item_controls: ItemControlOutcome,
     pub palette: PaletteOpportunity,
+}
+
+const PLAYED: [FramePart; 3] = [
+    FramePart::Preparation,
+    FramePart::Movement,
+    FramePart::Drawing,
+];
+
+impl AppearanceFrame {
+    #[must_use]
+    pub fn of_play(inputs: Inputs, hurt: Option<PulseObservations>) -> Self {
+        let mut parts = Set::default();
+        for part in PLAYED {
+            parts[part] = true;
+        }
+        Self {
+            inputs,
+            parts,
+            item_controls: ItemControlOutcome::Skipped,
+            palette: hurt.map_or(PaletteOpportunity::Absent, |pulse| {
+                PaletteOpportunity::Observed(PaletteObservations {
+                    pulse,
+                    room_colours: Reading::Unreadable,
+                    levels: Reading::Unreadable,
+                    effects: Reading::Unreadable,
+                })
+            }),
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

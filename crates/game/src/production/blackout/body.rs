@@ -21,11 +21,7 @@ pub struct StandingFrame {
 
 impl StandingFrame {
     #[must_use]
-    pub fn from_locked(
-        samus: &crate::production::played::samus::State,
-        camera: Position,
-        view: Mode7,
-    ) -> Self {
+    pub fn from_locked(samus: &player::State, camera: Position, view: Mode7) -> Self {
         let point = |at: Position| Pair {
             x: i32::from(at.x.pixel().0),
             y: i32::from(at.y.pixel().0),

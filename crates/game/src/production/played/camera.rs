@@ -1,15 +1,15 @@
-use super::samus::Her;
 use super::{Fault, Rules};
 use crate::production::camera_semantic;
 use crate::production::connected::inputs::{CameraFrame, CameraInputs, Screen};
 use camera::Camera;
 use core::num::Wrapping;
+use player::PlayerReport;
 
 impl super::State {
     pub(super) fn followed(
         &self,
         room: &camera::Room,
-        her: &Her,
+        her: &PlayerReport,
         samus: &player::movement::Samus,
         inputs: CameraFrame,
         rules: &Rules,
@@ -29,7 +29,7 @@ impl super::State {
     }
 }
 
-fn seen(her: &Her, samus: &player::movement::Samus) -> camera::Samus {
+fn seen(her: &PlayerReport, samus: &player::movement::Samus) -> camera::Samus {
     her.outcome.as_ref().map_or(
         camera::Samus {
             position: samus.position,
