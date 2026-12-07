@@ -29,6 +29,7 @@ prereview = "sm_tools.lane.shell.prereview:main"
 replay-data = "sm_tools.ci.shell.replay_data:main"
 run = "sm_tools.shell.run:main"
 rust-comments = "sm_tools.ci.shell.rust_comments:main"
+verify-imports = "sm_tools.ci.shell.verify_imports:main"
 volume = "sm_tools.ci.shell.volume:main"
 worktree = "sm_tools.lane.shell.worktree:main"
 
@@ -56,9 +57,15 @@ root_package = "sm_tools"
 [[tool.importlinter.contracts]]
 name = "core is the bottom layer"
 type = "layers"
-containers = ["sm_tools.ci", "sm_tools.cleanroom", "sm_tools.faults", "sm_tools.lane", "sm_tools.oracle"]
+containers = ["sm_tools.ci", "sm_tools.cleanroom", "sm_tools.faults", "sm_tools.lane", "sm_tools.oracle", "sm_tools.repository"]
 layers = ["(__main__)", "shell", "core"]
 exhaustive = true
+
+[[tool.importlinter.contracts]]
+name = "the shared core is below the shared shell"
+type = "layers"
+containers = ["sm_tools"]
+layers = ["shell", "core"]
 
 [tool.basedpyright]
 typeCheckingMode = "all"

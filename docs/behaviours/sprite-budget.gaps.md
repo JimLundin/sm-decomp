@@ -1,6 +1,6 @@
 # The sprite budget: integration gaps
 
-Where wiring [the spec](game-sprite-budget.md)'s model into the engine finds something that
+Where wiring [the spec](sprite-budget.md)'s model into the engine finds something that
 doesn't fit (MODEL §5). The integrator files them; the observer answers them in the spec, or in
 the spec of the domain the gap belongs to.
 
@@ -42,13 +42,15 @@ caller's typed fault:
 No cached row fills the table before a lone sprite or a wrapping picture (decode notes), so the
 receipt and the played runs don't see either.
 
-### G3. Count checks that stay in their producers' adapters
+### G3. Producers that refuse a picture reaching the table's end
 
-Three producers still refuse a draw by their own count of the table before handing it over:
-`production::weapons::draw_flying` (`Unsupported::BeamDrawing` when the shots would reach slot
-128), `production::blackout::body::prepare` (`Fault::StandingPicture` past 128) and
-exact/countdown.rs's `sprites` (`None` past 128 pieces). Each is its domain's scope limit; its
-round replaces it with the model's answer.
+Two producers refuse a wrapping picture that would reach the table's end before handing it over:
+`production::weapons::draw_flying` (`Unsupported::BeamDrawing`) and
+`production::blackout::body::prepare` (`Fault::StandingPicture`). Both ask the model through
+`NmiBatch::reaches_the_table_end`, which is `TableSize::reaches_the_end`: `u + n` at least `S`,
+the reach of `WrappingDrawWraps`. The engine holds no count of its own (#1353). The blackout's
+check used to pass a picture ending exactly on the last slot. Each refusal is its domain's scope
+limit; its round replaces it with the wrapped picture.
 
 ### G4. Two entries no indexed case witnesses
 

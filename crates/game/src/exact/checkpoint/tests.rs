@@ -25,13 +25,13 @@ fn held_clean_states_round_trip() {
     });
     round_trips(&game_mode::ModeKind::Station);
 
-    let mut clock = game_time::Clock::restore(game_time::PlayTime {
-        hours: game_time::PlayHours::ZERO,
-        minutes: game_time::PlayMinutes::MAX,
-        seconds: game_time::PlaySeconds::MAX,
-        frames: game_time::PlayFrames::MAX,
+    let mut clock = play_time::Clock::restore(play_time::PlayTime {
+        hours: play_time::PlayHours::ZERO,
+        minutes: play_time::PlayMinutes::MAX,
+        seconds: play_time::PlaySeconds::MAX,
+        frames: play_time::PlayFrames::MAX,
     });
-    clock.advance(game_time::QualifiedOpportunity);
+    clock.advance(play_time::QualifiedOpportunity);
     round_trips(&clock);
 
     round_trips(&save_files::SaveCut::CeresEscape {

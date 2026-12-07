@@ -1,4 +1,4 @@
-use render::budget::{Draw, Placing, SlotsUsed};
+use render::budget::{Draw, Pieces, Placing, SlotsUsed};
 use render::budget::{PastTheReach, Placement, Rules, TooManyPieces};
 
 use crate::exact::oam::Unencodable;
@@ -18,6 +18,15 @@ pub enum Refusal {
 impl NmiBatch {
     pub const fn restart_sprites(&mut self) {
         render::budget::begin_frame(&mut self.sprites);
+    }
+
+    #[must_use]
+    pub fn reaches_the_table_end(&self, draw: &SpriteDraw) -> bool {
+        u16::try_from(draw.pieces.len()).ok().is_none_or(|pieces| {
+            Rules::REFERENCE
+                .slots
+                .reaches_the_end(self.sprites, Pieces(pieces))
+        })
     }
 
     pub fn draw_sprites(&mut self, placing: Placing, draw: &SpriteDraw) -> Result<(), Refusal> {

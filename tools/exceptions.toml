@@ -240,29 +240,19 @@ reason = "runs git by name from PATH with fixed arguments to list, compare and f
 
 
 [[exception]]
-path = "src/sm_tools/*/core/*.py"
-rule = "PUR001:sm_tools.repository.data"
-reason = "shared TypedDicts describe the fields consumers read from repository data"
+path = "src/sm_tools/repository/core/*.py"
+rule = "PUR001:msgspec"
+reason = "the repository core declares frozen msgspec records and decodes them from text the shell has read; msgspec performs no effect"
 
 [[exception]]
-path = "src/sm_tools/faults/core/selectable_faults.py"
-rule = "PUR001:sm_tools.core.engine_runner"
-reason = "fault attribution reads the runner's immutable Cargo error and primary span"
+path = "src/sm_tools/repository/core/*.py"
+rule = "PUR001:standards_rust.rules.cargo"
+reason = "the standards' Cargo model is its own bottom layer: frozen package records and pure path functions over them"
 
 [[exception]]
-path = "src/sm_tools/faults/core/selectable_faults.py"
-rule = "PUR001:sm_tools.repository.rust"
-reason = "the fault core imports only the immutable Rust syntax records for in-memory source"
-
-[[exception]]
-path = "src/sm_tools/ci/core/*.py"
-rule = "PUR001:sm_tools.repository.files"
-reason = "the report cores read the repository's pure file and count records"
-
-[[exception]]
-path = "src/sm_tools/ci/core/codebase.py"
-rule = "PUR001:sm_tools.repository.progress"
-reason = "the report core renders the pure progress records the shell measured"
+path = "src/sm_tools/ci/shell/verify_imports.py"
+rule = "print"
+reason = "the verifier's importer check shell writes each location and its count to stdout"
 
 [[exception]]
 path = "src/sm_tools/ci/shell/rust_comments.py"
@@ -270,17 +260,12 @@ rule = "print"
 reason = "the Rust comment check shell writes locations and its verdict to stdout"
 
 [[exception]]
-path = "src/sm_tools/repository/markdown.py"
+path = "src/sm_tools/repository/core/markdown.py"
 rule = "boolean-type-hint-positional-argument"
 reason = "markdown-it calls inline parser rules with the silent flag as a positional argument"
 
 [[exception]]
-path = "src/sm_tools/lane/core/prereview.py"
-rule = "PUR001:sm_tools.repository.markdown"
-reason = "the shared parser derives Markdown tokens and source positions entirely from the text passed to it"
-
-[[exception]]
-path = "src/sm_tools/repository/data.py"
+path = "src/sm_tools/repository/core/data.py"
 rule = "unused"
 names = [
     "ReplayBaseline.format",
@@ -402,11 +387,6 @@ rule = "shell"
 reason = "shell-effect: 2 functions here made more than two decisions before the pin move in #1416 brought the shell limit; moving them into the core is follow-up work"
 
 [[exception]]
-path = "src/sm_tools/core/engine_runner.py"
-rule = "shell"
-reason = "shell-effect: 1 function here made more than two decisions before the pin move in #1416 brought the shell limit; moving them into the core is follow-up work"
-
-[[exception]]
 path = "src/sm_tools/faults/shell/check_mutants.py"
 rule = "shell"
 reason = "shell-effect: 5 functions here made more than two decisions before the pin move in #1416 brought the shell limit; moving them into the core is follow-up work"
@@ -440,26 +420,6 @@ reason = "shell-effect: 4 functions here made more than two decisions before the
 path = "src/sm_tools/oracle/shell/relock.py"
 rule = "shell"
 reason = "shell-effect: 5 functions here made more than two decisions before the pin move in #1416 brought the shell limit; moving them into the core is follow-up work"
-
-[[exception]]
-path = "src/sm_tools/repository/files.py"
-rule = "shell"
-reason = "shell-effect: 1 function here made more than two decisions before the pin move in #1416 brought the shell limit; moving them into the core is follow-up work"
-
-[[exception]]
-path = "src/sm_tools/repository/markdown.py"
-rule = "shell"
-reason = "shell-effect: 5 functions here made more than two decisions before the pin move in #1416 brought the shell limit; moving them into the core is follow-up work"
-
-[[exception]]
-path = "src/sm_tools/repository/progress.py"
-rule = "shell"
-reason = "shell-effect: 3 functions here made more than two decisions before the pin move in #1416 brought the shell limit; moving them into the core is follow-up work"
-
-[[exception]]
-path = "src/sm_tools/repository/rust.py"
-rule = "shell"
-reason = "shell-effect: 2 functions here made more than two decisions before the pin move in #1416 brought the shell limit; moving them into the core is follow-up work"
 
 [[exception]]
 path = "src/sm_tools/repository/shell/inventory.py"

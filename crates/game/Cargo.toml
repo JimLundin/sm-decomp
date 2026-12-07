@@ -9,7 +9,7 @@ description = "Production clean model ownership and exact output encoding"
 [dependencies]
 game_mode = { path = "../clean/game_mode" }
 canonical = { path = "../canonical" }
-game_time = { path = "../clean/game_time" }
+play_time = { path = "../clean/play_time" }
 sound = { path = "../clean/sound" }
 boss_ceres_ridley = { path = "../clean/boss_ceres_ridley" }
 tilemap = { path = "../clean/tilemap" }

@@ -162,8 +162,9 @@ fn native_shaft_lights_reach_the_palette_and_platform_on_their_own_cuts() {
     let sources = sources();
     let lock = read_lock(&sources).unwrap();
     let rom = Rom::new(std::fs::read(&sources.rom).unwrap()).unwrap();
-    let art = import::shaft::import(rom.lorom()).unwrap();
-    let beacon = import::actors::import(rom.lorom()).unwrap().beacon;
+    let assets = crate::replay::cartridge::from_rom(&rom).unwrap();
+    let art = &assets.ceres.graphics.shaft;
+    let beacon = &assets.rooms.actors.beacon;
     let show_beacon = |cut: &FrameRecord, request: Lights| {
         let step = request.beacon.unwrap();
         let observed = 0xc000 + 2 * BeaconColours::FIRST;

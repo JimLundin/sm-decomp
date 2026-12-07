@@ -65,8 +65,8 @@ from sm_tools.faults.core.selectable_faults import (
     selectable_sources,
     source_bytes,
 )
-from sm_tools.repository import rust
-from sm_tools.repository.cargo_graph import closure
+from sm_tools.repository.core import rust
+from sm_tools.repository.core.cargo_graph import closure
 from sm_tools.repository.shell.inventory import graph
 from sm_tools.shell import process, repository_data
 from sm_tools.shell.engine_runner import (
@@ -74,7 +74,7 @@ from sm_tools.shell.engine_runner import (
     reported_executable,
     workspace_packages,
 )
-lazy from sm_tools.repository.cargo_graph import Resolved
+lazy from sm_tools.repository.core.cargo_graph import Resolved
 
 (ROOT,) = Path(__file__).resolve().parents[5:6]
 REPLAY_PACKAGES = FrozenOrderedSet(("verify",))

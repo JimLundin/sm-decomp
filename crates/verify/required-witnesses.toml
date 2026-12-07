@@ -64,7 +64,7 @@ health_tail = [
 ]
 
 # The continuous clock fixture holds through the supported hall prefix.
-game_time = ["replay::played::play_time::continuous::ceres_clock_prefix"]
+play_time = ["replay::played::play_time::continuous::ceres_clock_prefix"]
 
 # Check the reviewed played outcomes and the focused played witnesses.
 played = [

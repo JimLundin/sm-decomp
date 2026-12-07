@@ -36,7 +36,11 @@ pub(super) fn admit_enemy_staging(wram: &[u8]) -> Option<EnemyStaging> {
 fn shaft_overlay_placement_publishes_its_complete_strip() {
     let sources = sources();
     let rom = Rom::new(std::fs::read(&sources.rom).unwrap()).unwrap();
-    let art = import::shaft::import(rom.lorom()).unwrap();
+    let art = &crate::replay::cartridge::from_rom(&rom)
+        .unwrap()
+        .ceres
+        .graphics
+        .shaft;
     let lock = read_lock(&sources).unwrap();
     let mut rows = open_rows(&sources, &lock, "chain-any-0010-DF8D").unwrap();
     let prior = rows.record(224).unwrap();
@@ -48,7 +52,7 @@ fn shaft_overlay_placement_publishes_its_complete_strip() {
 
     let matches = prior.vram[strip.clone()] != placed.vram[strip.clone()];
     assert!(matches, "native strip changed");
-    assert_eq!(ShaftOverlay::publish(&mut video, &art), Some(()));
+    assert_eq!(ShaftOverlay::publish(&mut video, art), Some(()));
     let matches = video.memory.vram[strip.clone()] == placed.vram[strip.clone()];
     assert!(matches, "published strip");
     let matches = video.memory.vram[..strip.start] == before.memory.vram[..strip.start];
@@ -632,7 +636,11 @@ fn arrival_object_upload_reads_through_the_source_wrap() {
 
     let sources = sources();
     let rom = Rom::new(std::fs::read(&sources.rom).unwrap()).unwrap();
-    let graphics = import::landing_site::import(rom.lorom()).unwrap();
+    let graphics = &crate::replay::cartridge::from_rom(&rom)
+        .unwrap()
+        .ceres
+        .graphics
+        .standard;
     let lock = read_lock(&sources).unwrap();
     let mut rows = open_rows(&sources, &lock, "any-ceres-arrival").unwrap();
     let prior = rows.record(1).unwrap();
@@ -650,7 +658,7 @@ fn arrival_object_upload_reads_through_the_source_wrap() {
     );
     let mut video = RoomVideo::default();
     video.video.memory.vram.fill(0x1234);
-    assert_eq!(video.standard_graphics(&graphics, accepted), Some(()));
+    assert_eq!(video.standard_graphics(graphics, accepted), Some(()));
     let length = usize::from(video.standard_objects().unwrap().length);
     let mut source = graphics.sprites.clone();
     let wrapped = length.checked_sub(source.len()).unwrap();
@@ -1026,7 +1034,10 @@ fn locked_shaft_publishes_timer_then_standing() -> Result<(), super::Outcome> {
     let rom = Rom::new(std::fs::read(&sources.rom).unwrap()).unwrap();
     let first_locked = 444;
     let final_overrun = 518;
-    let vents = import::shaft::vent::import(rom.lorom()).unwrap();
+    let vents = &crate::replay::cartridge::from_rom(&rom)
+        .unwrap()
+        .looks
+        .shaft_vents;
     let mut retained = 24;
     for cut in 1..=final_overrun {
         let current = rows.record(cut)?;
@@ -1045,7 +1056,7 @@ fn locked_shaft_publishes_timer_then_standing() -> Result<(), super::Outcome> {
                 &previous,
                 &current,
                 &run.state.room_video.video,
-                &vents,
+                vents,
                 &mut retained,
             )?;
         }

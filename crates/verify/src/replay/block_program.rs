@@ -54,7 +54,10 @@ fn one_cell_draw(report: &Report, look: types::Look) {
 fn native_block_import_runs_to_retirement() {
     let path = std::env::var_os("SM_ROM").unwrap();
     let rom = Rom::new(std::fs::read(path).unwrap()).unwrap();
-    let reactions = import::blocks::load(rom.lorom()).unwrap();
+    let reactions = &crate::replay::cartridge::from_rom(&rom)
+        .unwrap()
+        .rooms
+        .reactions;
     let reaction = reactions.get(reactions.named(CRUMBLE).unwrap()).unwrap();
     let stock = reactions
         .room_cell(

@@ -52,7 +52,10 @@ fn check_text(drawing: &mut [u16], cache: &mut Cache, row: &str, art: &Art) {
 fn imported_warning_art_matches_native_transfers() {
     let sources = super::played::tests::sources();
     let rom = Rom::new(std::fs::read(&sources.rom).unwrap()).unwrap();
-    let art = import::ridley_warning::import(rom.lorom()).unwrap();
+    let art = &crate::replay::cartridge::from_rom(&rom)
+        .unwrap()
+        .ceres
+        .warning;
     for row in ["chain-any-0006-E0B5", "samus-ceres-push"] {
         let mut cache = super::row_cache(&sources, row, TYPING_DONE).unwrap();
         let mut drawing = cut(&mut cache, ART_BEGIN).vram;
@@ -62,6 +65,6 @@ fn imported_warning_art_matches_native_transfers() {
         for (number, batch) in ((HEADING - 7)..).zip(&art.foreground) {
             check_batch(&mut drawing, &mut cache, row, number, &batch.patch);
         }
-        check_text(&mut drawing, &mut cache, row, &art);
+        check_text(&mut drawing, &mut cache, row, art);
     }
 }

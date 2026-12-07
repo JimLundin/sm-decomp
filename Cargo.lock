@@ -149,8 +149,8 @@ dependencies = [
  "enemy_interactions",
  "enum-map",
  "game_mode",
- "game_time",
  "interface_hud",
+ "play_time",
  "render",
  "rooms",
  "run_progress",
@@ -176,16 +176,6 @@ name = "game_mode"
 version = "0.1.0"
 dependencies = [
  "enum-map",
- "serde",
- "toml",
- "types",
- "vector_file",
-]
-
-[[package]]
-name = "game_time"
-version = "0.1.0"
-dependencies = [
  "serde",
  "toml",
  "types",
@@ -279,6 +269,16 @@ dependencies = [
  "serde",
  "sha2",
  "toml",
+]
+
+[[package]]
+name = "play_time"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "toml",
+ "types",
+ "vector_file",
 ]
 
 [[package]]
@@ -620,10 +620,10 @@ dependencies = [
  "enemy_interactions",
  "enum-map",
  "game",
- "game_time",
  "import",
  "interface_hud",
  "oracle_record",
+ "play_time",
  "render",
  "rooms",
  "run_progress",

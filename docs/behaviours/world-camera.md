@@ -601,8 +601,10 @@ screen the view's top may stop where it can go no lower, in px (`ShortScreens`);
 
 - **Doors and room loading:** absent fresh initialisation, the retained height fraction survives
   view placement and frames without ordinary following. The passage places the view in the next room and sets where it
-  last saw her; the room's loading supplies the room's screens, its aim heights and the run of
-  screens after the room's last screen (`BelowTheRoom`).
+  last saw her. It supplies the view whole and her position in pixels: where the camera last saw
+  her takes those pixel parts and keeps its own subpixel parts. The room's loading supplies the
+  room's screens, its aim heights and the run of screens after the room's last screen
+  (`BelowTheRoom`).
 - **The cells:** a cell that opens or closes a screen changes the room's screens before the camera
   reads them.
 - **Layer 2 and the backgrounds:** they follow the camera at the room's rates; the background's

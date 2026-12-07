@@ -24,7 +24,7 @@ from sm_tools.ci.core.check_replay_transition import (
 )
 from sm_tools.shell.checkout import ROOT
 from sm_tools.shell.repository_data import baseline
-lazy from sm_tools.repository.data import BaselineCase
+lazy from sm_tools.repository.core.data import BaselineCase
 
 SHA256 = r"\A[0-9a-f]{64}\Z"
 

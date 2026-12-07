@@ -14,7 +14,7 @@ tilemap = { path = "../clean/tilemap" }
 world_camera = { path = "../clean/world_camera" }
 interface_hud = { path = "../clean/interface_hud" }
 shared_random = { path = "../clean/shared_random" }
-game_time = { path = "../clean/game_time" }
+play_time = { path = "../clean/play_time" }
 effects = { path = "../clean/effects" }
 samus_health = { path = "../clean/samus_health" }
 run_progress = { path = "../clean/run_progress" }
