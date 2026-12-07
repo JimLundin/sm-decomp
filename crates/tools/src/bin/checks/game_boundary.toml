@@ -13,7 +13,7 @@ decisions = 54
 decisions = 9
 
 ["crates/game/src/production/audio.rs"]
-decisions = 2
+decisions = 0
 
 ["crates/game/src/production/audio/admission.rs"]
 decisions = 11

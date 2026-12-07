@@ -11,7 +11,6 @@ use data::assets::audio::ResidentAudio;
 pub enum Fault {
     Invalid(&'static str),
     Refused(Inadmissible),
-    ContentIdentity,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -74,16 +73,9 @@ const fn refused(reason: Inadmissible) -> AdmissionFault {
 }
 
 pub fn validate(state: &State, content: &Content) -> Result<(), AdmissionFault> {
-    if content
-        .music_reply
-        .as_ref()
-        .is_some_and(|reply| *reply != state.resident_music_reply)
-    {
-        return Err(AdmissionFault::Audio(Fault::ContentIdentity));
-    }
     content
         .admission
-        .state(state, &content.graph)
+        .state(state, &content.graph, content.music_reply.as_ref())
         .map_err(refused)
 }
 
