@@ -865,7 +865,7 @@ pending_restorations = 0
 id = "movement/falling-aim"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "b1b709a0cdd987c4dbf2674332cd070566a394ea42948570eeead5231db10d72"
+observation_sha256 = "6ce4b419a08e4b6c6877f5d6fdb5bed513f025538bc3668e61ba73ff37ee0512"
 
 [case.counts]
 cuts = 6
@@ -883,7 +883,7 @@ pending_restorations = 0
 id = "movement/falling-drawn-forward"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "6148aef19947fb47accaf1db24de6e11bfeaece9e6f90c88e3dbceb1070cb5a6"
+observation_sha256 = "d2f08555d194d79225c3399ec0239d76a34bf97592ea1a634de341e316f714a3"
 
 [case.counts]
 cuts = 1
@@ -901,7 +901,7 @@ pending_restorations = 0
 id = "movement/falling-down-kraid"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "5acedca2be0fc0b19f7f5d2e8be7e1a74242b2a566f30b9c34dac5c78b649478"
+observation_sha256 = "bb14e7e551bd8abe6fba39fcdb4a1d3f398d187a444cae3e1cc07435fcb8e2b0"
 
 [case.counts]
 cuts = 1
