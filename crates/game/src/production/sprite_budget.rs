@@ -1,5 +1,5 @@
-use render::sprite_budget::{Draw, Pieces, Placing, SlotsUsed};
-use render::sprite_budget::{PastTheReach, Placement, Rules};
+use render::sprite_budget::{Draw, Placing, SlotsUsed};
+use render::sprite_budget::{PastTheReach, Placement, Rules, TooManyPieces};
 
 use crate::exact::oam::Unencodable;
 use crate::intent::{self, SpriteDraw, SpritePiece};
@@ -21,7 +21,10 @@ impl NmiBatch {
     }
 
     pub fn draw_sprites(&mut self, placing: Placing, draw: &SpriteDraw) -> Result<(), Refusal> {
-        self.place_draws(&runs(placing, &draw.pieces)?)
+        let lone = |piece: &SpritePiece| matches!(piece.placing, intent::Placing::Lone);
+        let draws = render::sprite_budget::picture_draws(placing, &draw.pieces, lone)
+            .map_err(|TooManyPieces| Refusal::Pieces)?;
+        self.place_draws(&draws)
     }
 
     pub fn draw_counted(&mut self, draw: Draw, sprites: &SpriteDraw) -> Result<(), Refusal> {
@@ -70,27 +73,6 @@ impl NmiBatch {
             Some(Placement::Beyond(_)) | None => Err(Refusal::LeftoverPastTheEnd),
         }
     }
-}
-
-fn runs(placing: Placing, pieces: &[SpritePiece]) -> Result<Vec<(Draw, &[SpritePiece])>, Refusal> {
-    let pictured = |piece: &SpritePiece| placing != Placing::Lone && !is_lone(piece);
-    pieces
-        .chunk_by(|a, b| pictured(a) && pictured(b))
-        .map(|run| {
-            let count = Pieces(u16::try_from(run.len()).map_err(|_| Refusal::Pieces)?);
-            let draw = match placing {
-                _ if !run.first().is_some_and(pictured) => Draw::Lone,
-                Placing::Wrapping => Draw::Wrapping(count),
-                Placing::Capped => Draw::Capped(count),
-                Placing::Lone => Draw::Lone,
-            };
-            Ok((draw, run))
-        })
-        .collect()
-}
-
-const fn is_lone(piece: &SpritePiece) -> bool {
-    matches!(piece.placing, intent::Placing::Lone)
 }
 
 #[cfg(test)]

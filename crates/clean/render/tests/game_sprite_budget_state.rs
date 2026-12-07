@@ -1,5 +1,5 @@
 use render::sprite_budget::{
-    Draw, Pieces, Placing, Rules, SlotsUsed, TableSize, begin_frame, draw,
+    Draw, Pieces, Placing, Rules, SlotsUsed, TableSize, begin_frame, draw, picture_draws,
 };
 use serde::{Deserialize, Serialize};
 
@@ -48,4 +48,23 @@ fn a_table_is_a_multiple_of_sixteen_from_16_to_1024() {
     for refused in [0, 8, 24 + 1, 1040] {
         assert!(TableSize::new(refused).is_none(), "{refused}");
     }
+}
+
+#[test]
+fn a_picture_s_lone_pieces_each_take_a_lone_draw() {
+    let pieces = [false, false, true, false];
+    let draws: Vec<Draw> = picture_draws(Placing::Capped, &pieces, |lone| *lone)
+        .unwrap()
+        .into_iter()
+        .map(|(draw, _)| draw)
+        .collect();
+    assert_eq!(
+        draws,
+        [Draw::Capped(Pieces(2)), Draw::Lone, Draw::Capped(Pieces(1))]
+    );
+    let lone = picture_draws(Placing::Lone, &pieces, |lone| *lone).unwrap();
+    assert!(
+        lone.iter()
+            .all(|(draw, run)| *draw == Draw::Lone && run.len() == 1)
+    );
 }
