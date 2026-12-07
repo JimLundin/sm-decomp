@@ -11,7 +11,7 @@ mod room;
 mod rules;
 
 pub use input::{
-    Frame, LeadChanges, LeadSetting, Motion, MotionOutputs, Reading, Samus, TurnsRound,
+    Frame, LeadChanges, LeadSetting, Motion, MotionOutputs, PlacementY, Reading, Samus, TurnsRound,
 };
 pub use room::{Heights, Room, RoomError};
 pub use rules::{Leads, Rules};
@@ -19,13 +19,20 @@ pub use rules::{Leads, Rules};
 use axis::{Axis, Line};
 use core::num;
 use follow::{aim, distance};
-use types::{Fixed, Pair, Parts, Position, Px, VerticalFraction, fixed};
+use types::{Fixed, Pair, Parts, Position, Px, fixed};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub struct ViewPosition(pub Pair<Fixed>);
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub struct RememberedPosition(pub Position);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct VerticalFraction(pub u16);
+
+impl VerticalFraction {
+    pub const ZERO: Self = Self(0);
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Camera {

@@ -140,16 +140,6 @@ impl<T: Copy> Pair<T> {
 
 pub type Position = Pair<Fixed>;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct VerticalFraction(pub u16);
-
-impl VerticalFraction {
-    pub const ZERO: Self = Self(0);
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct PlacementY(pub u16);
-
 pub type Radius = Pair<Px>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, serde::Serialize, serde::Deserialize)]

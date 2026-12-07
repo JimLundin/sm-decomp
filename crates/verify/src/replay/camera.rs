@@ -1,10 +1,11 @@
 use super::{compare::Observation, data_failure, result::Outcome};
+use camera::VerticalFraction;
 use camera::{
     Camera, Frame, Heights, LeadChanges, LeadSetting, Motion, MotionOutputs, Reading,
     RememberedPosition, Room, Samus, TurnsRound, ViewPosition,
 };
 use core::num::Wrapping;
-use types::{Facing, Pair, Parts, ScreenKind, VerticalFraction, fixed};
+use types::{Facing, Pair, Parts, ScreenKind, fixed};
 
 pub struct Content;
 
