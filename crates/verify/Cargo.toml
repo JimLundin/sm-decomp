@@ -34,7 +34,6 @@ game = { path = "../game" }
 oracle_record = { path = "../oracle_record" }
 serde = { workspace = true, features = ["derive"] }
 toml.workspace = true
-world_shaft_entry = { path = "../clean/world_shaft_entry" }
 
 [lints]
 workspace = true

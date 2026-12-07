@@ -16,7 +16,6 @@ tilemap = { path = "../clean/tilemap" }
 world_camera = { path = "../clean/world_camera" }
 rooms = { path = "../clean/rooms" }
 effects = { path = "../clean/effects" }
-world_shaft_entry = { path = "../clean/world_shaft_entry" }
 interface_hud = { path = "../clean/interface_hud" }
 samus_health = { path = "../clean/samus_health" }
 run_progress = { path = "../clean/run_progress" }

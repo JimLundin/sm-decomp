@@ -1,4 +1,4 @@
-use crate::shaft_entry::{DoorPlacement, PlaceHaze};
+use crate::shaft_entry::state::{DoorPlacement, PlaceHaze};
 use types::room_cell::{CellKind, RoomCell};
 use types::{Cell, Pair};
 

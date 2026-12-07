@@ -3,19 +3,19 @@
 use std::collections::BTreeMap;
 use std::num::Wrapping;
 
+use rooms::shaft_entry::door::{
+    CLOSING_PLACEMENT_TOP, CellChange, FirstBlockScriptTurn, RoomGrid, RoomSetup, ShaftVersion,
+    block_script_turn, start_room_setup,
+};
+use rooms::shaft_entry::state::{
+    AffineView, DoorPlacement, HoldTurns, RoomView, RotationDirection, RotationSample,
+    RotationSeed, ScreenLines, ScreenMode, ViewSplit,
+};
+use rooms::shaft_entry::view::ViewStep;
 use serde::Deserialize;
 use types::ceres_shaft::ShaftView;
 use types::room_cell::{CellKind, Mark, RoomCell};
 use types::{Cell, Flip, Look, Pair, Picture};
-use world_shaft_entry::door::{
-    CLOSING_PLACEMENT_TOP, CellChange, FirstBlockScriptTurn, RoomGrid, RoomSetup, ShaftVersion,
-    block_script_turn, start_room_setup,
-};
-use world_shaft_entry::shaft_entry::{
-    AffineView, DoorPlacement, HoldTurns, RoomView, RotationDirection, RotationSample,
-    RotationSeed, ScreenLines, ScreenMode, ViewSplit,
-};
-use world_shaft_entry::view::ViewStep;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

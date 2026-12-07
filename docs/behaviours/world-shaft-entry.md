@@ -114,16 +114,16 @@ and the end of the fetch.
 
 ## Source references
 
-- [clean/world_shaft_entry/src/shaft_entry.rs](../../crates/clean/world_shaft_entry/src/shaft_entry.rs)
+- [clean/rooms/src/shaft_entry/state.rs](../../crates/clean/rooms/src/shaft_entry/state.rs)
   - `ShaftDoorSeals` (`CellKind`, `CellMark`, `DoorPlacement`, `OtherCellKind`, `PlaceHaze`,
     `RoomCell`)
   - `ShaftViewEnds` (`AffineView`, `RoomView`, `ScreenMode`, `ViewSplit`)
   - `ShaftViewStarts` (`AffineView`, `HoldTurns`, `RoomView`, `RotationDirection`, `RotationSample`,
     `RotationSeed`, `ScreenLines`, `ScreenMode`, `ViewSplit`)
-- [src/door.rs](../../crates/clean/world_shaft_entry/src/door.rs)
+- [src/door.rs](../../crates/clean/rooms/src/shaft_entry/door.rs)
   - `ShaftDoorSeals` (`CLOSING_PLACEMENT_TOP`, `DOOR_ROWS`, `FirstBlockScriptTurn`, `ShaftVersion`,
     `block_script_turn`, `start_room_setup`)
-- [src/view.rs](../../crates/clean/world_shaft_entry/src/view.rs)
+- [src/view.rs](../../crates/clean/rooms/src/shaft_entry/view.rs)
   - `ShaftViewEnds` (`ViewStep::LineEffectsReleased`, `ViewStep::RoomBuilt`,
     `ViewStep::ShaftExitSetup`)
   - `ShaftViewStarts` (`FIRST_HOLD`, `HUD_LINES`, `IDENTITY`, `SHAFT_ENTRY_VIEW`, `SHAFT_PIVOT`,

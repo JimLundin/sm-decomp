@@ -2,12 +2,12 @@
 
 use std::collections::BTreeMap;
 
-use types::room_cell::{CellKind, Mark, RoomCell, StandInWay};
-use types::{Cell, Flip, Look, Picture};
-use world_shaft_entry::door::{
+use rooms::shaft_entry::door::{
     CLOSING_PLACEMENT_TOP, FirstBlockScriptTurn, RoomGrid, RoomSetup, ShaftVersion,
     start_room_setup,
 };
+use types::room_cell::{CellKind, Mark, RoomCell, StandInWay};
+use types::{Cell, Flip, Look, Picture};
 
 const ACROSS: CellKind = CellKind::StandIn(StandInWay::Across);
 
