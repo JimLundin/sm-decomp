@@ -238,15 +238,15 @@ missed or duplicated phase advance.
 ## Source references
 
 - [clean/types/src/quake.rs](../../crates/clean/types/src/quake.rs)
-  - `QuietQuakePhase` (`QuakePhase`)
-  - `ShakeCountsDown` (`Shake`)
-  - `ShakeStarts` (`QuakeKind`, `QuakeRequest`, `Shake`)
+  - `ShakeStarts` (`QuakeKind`)
   - `ShakenActors` (`QuakeReach`)
   - `ShakenLayers` (`QuakeDirection`, `QuakeReach`, `QuakeSize`)
+- [clean/boss_ceres_ridley/src/flyby.rs](../../crates/clean/boss_ceres_ridley/src/flyby.rs)
+  - `ShakeStarts` (`QuakeRequest`)
 - [src/quake.rs](../../crates/clean/effects/src/quake.rs)
-  - `QuietQuakePhase` (`step`)
-  - `ShakeCountsDown` (`counted_down`, `felt_shake`, `step`, `update`)
-  - `ShakeStarts` (`ShakeOrder`, `start_or_stop`)
+  - `QuietQuakePhase` (`QuakePhase`, `step`)
+  - `ShakeCountsDown` (`Shake`, `counted_down`, `felt_shake`, `step`, `update`)
+  - `ShakeStarts` (`Shake`, `ShakeOrder`, `start_or_stop`)
   - `ShakenActors` (`ACTOR_SHAKE_FRAMES`, `Part`, `Reached`, `drawn_offset`, `effects`,
     `felt_shake`, `reached`)
   - `ShakenLayers` (`Axis`, `FRAMES_EACH_WAY`, `Part`, `Reached`, `SWING_CYCLE`, `axes`, `effects`,

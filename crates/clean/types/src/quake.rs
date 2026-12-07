@@ -1,16 +1,4 @@
-use core::num;
-
 use serde::{Deserialize, Serialize};
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct QuakePhase(pub u16);
-
-impl QuakePhase {
-    #[must_use]
-    pub const fn advanced(self) -> Self {
-        Self(self.0.wrapping_add(1))
-    }
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct QuakeDuration(pub u16);
@@ -75,34 +63,4 @@ pub struct QuakeKind {
     pub reach: QuakeReach,
     pub size: QuakeSize,
     pub direction: QuakeDirection,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct QuakeRequest {
-    pub kind: QuakeKind,
-    pub duration: QuakeDuration,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Shake {
-    pub kind: QuakeKind,
-    pub remaining: num::NonZeroU16,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct RoomQuakeState {
-    pub phase: QuakePhase,
-    pub shake: Option<Shake>,
-}
-
-impl RoomQuakeState {
-    #[must_use]
-    pub const fn remaining(&self) -> QuakeDuration {
-        match self.shake {
-            Some(shake) => QuakeDuration(shake.remaining.get()),
-            None => QuakeDuration(0),
-        }
-    }
 }

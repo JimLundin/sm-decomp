@@ -16,7 +16,6 @@ use crate::support::warning::{
 use core::num;
 use core::num::Wrapping;
 
-use boss_ceres_ridley::GameFrames;
 use boss_ceres_ridley::{
     ActorPosition, ActorsFrame, Clearing, FlybyRequests, FrameHit, FrameStart, HeadActor,
     HerPresence, OverlayTurn, OwnTurns, PlacedWalls, RidleyColours, RidleyTurn, RoomActor,
@@ -47,10 +46,11 @@ use boss_ceres_ridley::{
     FlybyBabyBeat, FlybyBabyLook, FlybyBeats, FlybyContent, FlybyFrame, FlybyPath, FlybyProgress,
     FlybyTurn, FlybyWingBeat, FlybyZoom, GetawaySound, GetawayState, GetawayView, OutOfTheWay,
 };
+use boss_ceres_ridley::{GameFrames, QuakeRequest};
 use enum_map::{Enum, enum_map};
 use render::Colour;
 use serde::Deserialize;
-use types::quake::{QuakeDirection, QuakeDuration, QuakeKind, QuakeReach, QuakeRequest, QuakeSize};
+use types::quake::{QuakeDirection, QuakeDuration, QuakeKind, QuakeReach, QuakeSize};
 use types::{Hit, Pair, Parts, Picture, PushFrames, Px, Side};
 
 #[derive(Deserialize)]

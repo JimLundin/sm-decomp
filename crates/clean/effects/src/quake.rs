@@ -1,10 +1,8 @@
 use core::num;
 
+use serde::{Deserialize, Serialize};
 use types::Pair;
-pub use types::quake::{
-    QuakeDirection, QuakeDuration, QuakeKind, QuakePhase, QuakeReach, QuakeSize,
-    RoomQuakeState as State, Shake,
-};
+pub use types::quake::{QuakeDirection, QuakeDuration, QuakeKind, QuakeReach, QuakeSize};
 
 const SWING_CYCLE: u16 = 4;
 const FRAMES_EACH_WAY: u16 = 2;
@@ -14,6 +12,40 @@ pub const ACTOR_SHAKE_FRAMES: u16 = 2;
 pub type Offset = Pair<i16>;
 
 pub const NO_OFFSET: Offset = Pair { x: 0, y: 0 };
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct QuakePhase(pub u16);
+
+impl QuakePhase {
+    #[must_use]
+    pub const fn advanced(self) -> Self {
+        Self(self.0.wrapping_add(1))
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Shake {
+    pub kind: QuakeKind,
+    pub remaining: num::NonZeroU16,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct State {
+    pub phase: QuakePhase,
+    pub shake: Option<Shake>,
+}
+
+impl State {
+    #[must_use]
+    pub const fn remaining(&self) -> QuakeDuration {
+        match self.shake {
+            Some(shake) => QuakeDuration(shake.remaining.get()),
+            None => QuakeDuration(0),
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Opportunity {

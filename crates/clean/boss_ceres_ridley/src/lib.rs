@@ -82,7 +82,7 @@ pub use flight_tail::{
 };
 pub use flyby::{
     FlybyBabyLook, FlybyContent, FlybyFrame, FlybyPath, FlybyTransform, FlybyZoom, GetawayEffects,
-    GetawaySound, GetawayView,
+    GetawaySound, GetawayView, QuakeRequest,
 };
 pub use getaway::{GetawayBackdrop, GetawayColours, GetawayContent};
 pub use her::Her;
