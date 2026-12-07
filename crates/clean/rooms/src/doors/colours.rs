@@ -2,10 +2,8 @@ use core::num::{NonZeroU16, Wrapping};
 use serde::{Deserialize, Serialize};
 
 use enum_map::Enum;
-use render::Colour;
+use render::{Colour, PALETTE_SLOTS, Palettes};
 use types::Set;
-
-pub const COLOURS: usize = 256;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
 pub enum ColourGroup {
@@ -16,26 +14,21 @@ pub enum ColourGroup {
     Visor,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Palette {
-    pub screen: [Colour; COLOURS],
-    pub goal: [Colour; COLOURS],
-}
-
 pub fn head_for_dark(
-    palette: &mut Palette,
-    groups: &[ColourGroup; COLOURS],
+    palettes: &mut Palettes,
+    groups: &[ColourGroup; PALETTE_SLOTS],
     kept: Set<ColourGroup>,
 ) {
-    for ((goal, &now), &group) in palette.goal.iter_mut().zip(&palette.screen).zip(groups) {
+    let Palettes { current, target } = palettes;
+    for ((goal, &now), &group) in target.0.iter_mut().zip(&current.0).zip(groups) {
         *goal = if kept[group] { now } else { Colour::BLACK };
     }
 }
 
 const VISOR_LIT: [u16; 3] = [0, 31, 14];
 
-pub fn light_visor(palette: &mut Palette, groups: &[ColourGroup; COLOURS]) {
-    for (now, &group) in palette.screen.iter_mut().zip(groups) {
+pub fn light_visor(palettes: &mut Palettes, groups: &[ColourGroup; PALETTE_SLOTS]) {
+    for (now, &group) in palettes.current.0.iter_mut().zip(groups) {
         if group == ColourGroup::Visor {
             *now = Colour::from_channels(VISOR_LIT);
         }
@@ -78,15 +71,16 @@ impl FadeTime {
     }
 }
 
-pub fn fade(palette: &mut Palette, t: FadeTime, steps: u8) {
+pub fn fade(palettes: &mut Palettes, t: FadeTime, steps: u8) {
+    let Palettes { current, target } = palettes;
     match t.stage(steps) {
         FadeStage::Start | FadeStage::End => {}
         FadeStage::Toward(left) => {
-            for (now, &goal) in palette.screen.iter_mut().zip(&palette.goal) {
+            for (now, &goal) in current.0.iter_mut().zip(&target.0) {
                 *now = faded(*now, goal, left);
             }
         }
-        FadeStage::Goal => palette.screen = palette.goal,
+        FadeStage::Goal => current.clone_from(target),
     }
 }
 

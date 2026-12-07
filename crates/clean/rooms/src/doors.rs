@@ -6,7 +6,7 @@ mod step;
 mod touch;
 mod view;
 
-pub use colours::{COLOURS, ColourGroup, FadeTime, Palette};
+pub use colours::{ColourGroup, FadeTime};
 pub use io::{
     Activity, Exports, Finishing, HerSound, Inputs, Report, RoomCall, RoomSound, Scene, SlideScreen,
 };

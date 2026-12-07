@@ -4,16 +4,21 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
-description = "The world-doors, world-intro-rooms, world-landing-load and world-shaft-entry models, built from their behaviour specs"
+description = "The world-doors, world-intro-rooms, world-landing-load, world-room-loader and world-shaft-entry models, built from their behaviour specs"
 
 [dependencies]
+boss_ceres_ridley = { path = "../boss_ceres_ridley" }
+camera = { path = "../camera" }
+hud = { path = "../hud" }
 render = { path = "../render" }
+session = { path = "../session" }
 types = { path = "../types" }
 tilemap = { path = "../tilemap" }
 enum-map.workspace = true
 serde = { workspace = true, features = ["derive"] }
 
 [dev-dependencies]
+shared_random = { path = "../shared_random" }
 toml.workspace = true
 vector_file = { path = "../../vector_file" }
 

@@ -3,11 +3,11 @@
 use core::num::Wrapping;
 use std::collections::BTreeSet;
 
-use render::Colour;
+use render::{Colour, PALETTE_SLOTS, Palette, Palettes};
 use rooms::doors::{
-    Activity, Arrival, Axis, COLOURS, ColourGroup, Door, DoorCell, Doors, Exports, FadeTime,
-    Fetching, Finishing, FrameOfPlay, HerSound, Inputs, Leads, Palette, Passage, Phase, RoomCall,
-    RoomSound, Rules, Scene, SlideScreen, WorkFrames,
+    Activity, Arrival, Axis, ColourGroup, Door, DoorCell, Doors, Exports, FadeTime, Fetching,
+    Finishing, FrameOfPlay, HerSound, Inputs, Leads, Passage, Phase, RoomCall, RoomSound, Rules,
+    Scene, SlideScreen, WorkFrames,
 };
 use serde::Deserialize;
 use types::{Cell, DoorwayId, Fixed, Heading, Pair, Parts, Position, Px, Set, Touch, Way, fixed};
@@ -558,17 +558,20 @@ const fn group(name: GroupName) -> ColourGroup {
     }
 }
 
-fn palette(colours: &[ColourRecord]) -> Palette {
-    assert!(colours.len() <= COLOURS, "more colours than the screen has");
-    let mut palette = Palette {
-        screen: [Colour::BLACK; COLOURS],
-        goal: [Colour::BLACK; COLOURS],
+fn palettes(colours: &[ColourRecord]) -> Palettes {
+    assert!(
+        colours.len() <= PALETTE_SLOTS,
+        "more colours than the screen has"
+    );
+    let mut palettes = Palettes {
+        current: Palette([Colour::BLACK; PALETTE_SLOTS]),
+        target: Palette([Colour::BLACK; PALETTE_SLOTS]),
     };
     for (i, record) in colours.iter().enumerate() {
-        palette.screen[i] = colour(&record.now);
-        palette.goal[i] = colour(&record.goal);
+        palettes.current.0[i] = colour(&record.now);
+        palettes.target.0[i] = colour(&record.goal);
     }
-    palette
+    palettes
 }
 
 struct PlayRecords {
@@ -619,7 +622,7 @@ impl PlayRecords {
 fn inputs<'a>(
     record: &InputsRecord,
     play: &'a PlayRecords,
-    groups: [ColourGroup; COLOURS],
+    groups: [ColourGroup; PALETTE_SLOTS],
 ) -> Inputs<'a> {
     let (turn_ready, publishes) = match (record.done, record.turn_ready, record.publishes) {
         (done, None, None) => (done.unwrap_or(true), done.unwrap_or(true)),
@@ -715,7 +718,7 @@ impl Vector {
                 her: position(&self.her),
                 seen: pixels(&self.seen),
                 camera: position(&self.camera),
-                palette: palette(&self.colours),
+                palettes: palettes(&self.colours),
             },
         )
     }
@@ -725,7 +728,7 @@ impl Vector {
     }
 
     fn frame_inputs<'a>(&self, play: &'a PlayRecords) -> Inputs<'a> {
-        let mut groups = [ColourGroup::Other; COLOURS];
+        let mut groups = [ColourGroup::Other; PALETTE_SLOTS];
         for (entry, record) in groups.iter_mut().zip(&self.colours) {
             *entry = group(record.group);
         }
@@ -751,7 +754,7 @@ fn differences(vector: &Vector, doors_before: Doors, exports: &Exports) -> Vec<S
             found.push(format!("{field}: expected {expected}, got {actual}"));
         }
     };
-    let scene = exports.scene;
+    let scene = &exports.scene;
     let report = exports.report;
     check(
         "phase",
@@ -788,8 +791,8 @@ fn differences(vector: &Vector, doors_before: Doors, exports: &Exports) -> Vec<S
             ),
             format!(
                 "{:04X} {:04X}",
-                scene.palette.screen[i].bits(),
-                scene.palette.goal[i].bits()
+                scene.palettes.current.0[i].bits(),
+                scene.palettes.target.0[i].bits()
             ),
         );
     }
@@ -881,8 +884,9 @@ fn interrupted_darkening_carries_phase_and_colours_to_publication() {
     let mut start = cuts[0].start();
     for cut in cuts {
         assert_eq!(start, cut.start(), "{}: carried state at start", cut.id);
+        let doors_before = start.0;
         let result = cut.step(start);
-        let failures = differences(cut, start.0, &result);
+        let failures = differences(cut, doors_before, &result);
         assert!(failures.is_empty(), "{}: {failures:?}", cut.id);
         start = (result.doors, result.scene);
     }
@@ -898,13 +902,13 @@ fn independent_signals_preserve_the_slide_wait_and_restarts() {
     ] {
         let vector = named_vector(&vectors, id);
         let (doors, scene) = vector.start();
-        let expected = vector.step((doors, scene));
+        let expected = vector.step((doors, scene.clone()));
         let play = vector.play();
         let mut input = vector.frame_inputs(&play);
         for (ready, publishes) in signals {
             input.turn_ready = ready;
             input.publishes = publishes;
-            let result = doors.step(scene, &input, &rules(vector.rules.as_ref()));
+            let result = doors.step(scene.clone(), &input, &rules(vector.rules.as_ref()));
             assert_eq!(
                 result, expected,
                 "{id}: ready={ready}, publishes={publishes}"

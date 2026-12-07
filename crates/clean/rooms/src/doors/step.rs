@@ -1,6 +1,7 @@
+use render::{PALETTE_SLOTS, Palettes};
 use types::{Heading, Position, Set, px, set_of};
 
-use crate::doors::colours::{ColourGroup, FadeTime, Palette, fade, head_for_dark, light_visor};
+use crate::doors::colours::{ColourGroup, FadeTime, fade, head_for_dark, light_visor};
 use crate::doors::io::{
     Activity, Exports, Finishing, HerSound, Inputs, Report, RoomCall, RoomSound, Scene, SlideScreen,
 };
@@ -78,7 +79,7 @@ impl Passage {
         report.runs = self.phase.what_runs(self.door, inputs.timer_running, steps);
         match self.phase {
             Phase::Quieting { asked: false } => {
-                Some(leave(&mut scene.palette, report, self.door, inputs))
+                Some(leave(&mut scene.palettes, report, self.door, inputs))
             }
             Phase::Quieting { asked: true } => Some(if inputs.sounds_sent {
                 Phase::Darkening(FadeTime::START)
@@ -86,7 +87,7 @@ impl Passage {
                 self.phase
             }),
             Phase::Darkening(t) => {
-                fade(&mut scene.palette, t, steps);
+                fade(&mut scene.palettes, t, steps);
                 Some(t.next(steps).map_or(Phase::Squaring, Phase::Darkening))
             }
             Phase::Squaring => Some(self.square(&mut scene.camera, inputs.doorway, report)),
@@ -94,13 +95,13 @@ impl Passage {
             Phase::Arriving { placed, fetching } => Some(fetch(
                 placed,
                 fetching,
-                &mut scene.palette,
+                &mut scene.palettes,
                 &inputs.groups,
                 report,
             )),
             Phase::Landing(n) => Some(self.land(n, &mut scene.her, report)),
             Phase::Music { started } => Some(music(started, &mut scene.her, inputs, report)),
-            Phase::Brightening(t) => brighten(t, &mut scene.palette, report, steps),
+            Phase::Brightening(t) => brighten(t, &mut scene.palettes, report, steps),
         }
     }
 
@@ -203,9 +204,9 @@ const fn first_frame_moves(axis: Axis) -> bool {
     }
 }
 
-fn leave(palette: &mut Palette, report: &mut Report, door: Door, inputs: &Inputs) -> Phase {
+fn leave(palettes: &mut Palettes, report: &mut Report, door: Door, inputs: &Inputs) -> Phase {
     head_for_dark(
-        palette,
+        palettes,
         &inputs.groups,
         kept_lit(door, inputs.timer_running),
     );
@@ -225,8 +226,8 @@ fn kept_lit(door: Door, timer_running: bool) -> Set<ColourGroup> {
 fn fetch(
     placed: bool,
     fetching: Fetching,
-    palette: &mut Palette,
-    groups: &[ColourGroup; crate::doors::colours::COLOURS],
+    palettes: &mut Palettes,
+    groups: &[ColourGroup; PALETTE_SLOTS],
     report: &mut Report,
 ) -> Phase {
     match fetching {
@@ -245,7 +246,7 @@ fn fetch(
             }
         }
         Fetching::Done => {
-            light_visor(palette, groups);
+            light_visor(palettes, groups);
             Phase::Landing(WorkFrames::LOWEST)
         }
     }
@@ -264,8 +265,8 @@ fn music(started: bool, her: &mut Position, inputs: &Inputs, report: &mut Report
     }
 }
 
-fn brighten(t: FadeTime, palette: &mut Palette, report: &mut Report, steps: u8) -> Option<Phase> {
-    fade(palette, t, steps);
+fn brighten(t: FadeTime, palettes: &mut Palettes, report: &mut Report, steps: u8) -> Option<Phase> {
+    fade(palettes, t, steps);
     let next = t.next(steps);
     if next.is_none() {
         report.room_sounds = set_of([RoomSound::LetThrough]);

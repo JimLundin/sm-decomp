@@ -1443,8 +1443,9 @@ fn start_room(state: &mut State, frame: &FrameRow) {
         screens_at_start,
     );
     let placements: Vec<Placement> = frame.placements.iter().flatten().map(placement).collect();
+    state.start_screens(&screens);
     state
-        .start_room(&screens, &placements)
+        .start_placements(&placements)
         .expect("placements in the room");
 }
 
