@@ -2,7 +2,7 @@ use super::{Answers, Fault, FileSelect, Options, Screen, Sound, Stepped, finishe
 use crate::production::played::intro;
 use game_mode::SceneEnd;
 use scenes::options::{FileStart, MenuBegins, NextPiece};
-use types::options::{Language, WayOut};
+use types::options::WayOut;
 
 pub(super) fn begin(
     file_select: &FileSelect,
@@ -45,11 +45,7 @@ pub(super) fn step(
             return Err(Fault::TwoFinished);
         }
         Err(NextPiece(WayOut::IntroBegins)) => {
-            let language = match menu.settings.language {
-                Language::English => scenes::intro::Language::English,
-                Language::Japanese => scenes::intro::Language::Japanese,
-            };
-            let begun = intro::begins(language).map_err(|_| Fault::IntroLanguage)?;
+            let begun = intro::begins(menu.settings.language).map_err(|_| Fault::IntroLanguage)?;
             return Ok(Stepped {
                 screen: Screen::Intro(Box::new(super::PlayingIntro::begin(
                     begun,
