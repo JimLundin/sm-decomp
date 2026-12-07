@@ -17,7 +17,6 @@ pub mod item_controls;
 pub mod landing_load;
 pub mod light;
 pub mod options;
-pub mod plane;
 pub mod playback;
 pub mod program;
 

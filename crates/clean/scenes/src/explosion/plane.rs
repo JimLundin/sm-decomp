@@ -1,6 +1,6 @@
 use core::num;
 
-use types::plane::PlanePose;
+use render::plane::PlanePose;
 use types::{Fixed, Pair};
 
 const STATION_DRIFT_X: i32 = -16_384;

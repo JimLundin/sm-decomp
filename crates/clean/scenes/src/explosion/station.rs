@@ -1,5 +1,5 @@
 use crate::explosion::state::{ExplosionScene, ExplosionStage, ExplosionState, PlaneView};
-use types::plane::PlaneZoom;
+use render::plane::PlaneZoom;
 
 use crate::explosion::events::{MapRegion, SceneEvent};
 use crate::explosion::{bursts, plane};

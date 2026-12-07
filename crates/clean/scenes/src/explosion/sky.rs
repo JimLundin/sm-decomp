@@ -2,7 +2,7 @@ use core::num;
 
 use crate::explosion::state::{BackdropFrame, ExplosionState, PictureAge, SkyContent};
 use enum_map::EnumMap;
-use types::plane::fixed_at;
+use render::plane::fixed_at;
 
 const SKY_WIDTH: i16 = 512;
 const BACKDROP_DRAWINGS: u32 = 2;

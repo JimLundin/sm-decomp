@@ -69,6 +69,7 @@ name = "data"
 version = "0.1.0"
 dependencies = [
  "canonical",
+ "render",
  "rooms",
  "run_progress",
  "samus_appearance",

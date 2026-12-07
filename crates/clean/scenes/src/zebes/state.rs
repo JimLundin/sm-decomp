@@ -2,10 +2,10 @@ use core::num;
 
 use crate::hold::HoldFrames;
 use enum_map::{Enum, EnumMap};
+use render::plane::PlanePose;
 use serde::{Deserialize, Serialize};
 use types::bounded::Bounded;
 use types::light::{FadeCount, ScreenLight};
-use types::plane::PlanePose;
 use types::zebes::{PixelPoint, PlacedPicture, StarField, ZebesScene};
 use types::{Fixed, Pair, Parts, bounded_quantity, px};
 

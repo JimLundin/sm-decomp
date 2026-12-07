@@ -1,5 +1,5 @@
+use render::plane::{PlaneAngle, PlanePose, PlaneZoom};
 use types::Pair;
-use types::plane::{PlaneAngle, PlanePose, PlaneZoom};
 use types::zebes::{CaptionHolds, PixelPoint, SubtitleChoice, ZebesScene};
 
 use crate::zebes::report::{ColourEffectRequest, Requests};

@@ -4,7 +4,7 @@ A gunship or station picture turns, changes size and moves across a scene on a p
 
 ## Header
 
-Mechanisms: types::plane
+Mechanisms: render::plane
 
 The caller supplies a plane pose. [The flight to Zebes](screens-zebes.md), [the flight to
 Ceres](screens-flight.md) and [the station explosion](screens-explosion.md) own changes to that
@@ -72,7 +72,7 @@ the shared signed 16.16 position, and each whole pixel is the floor of its axis.
 
 ## Source references
 
-- [clean/types/src/plane.rs](../../crates/clean/types/src/plane.rs)
+- [clean/render/src/plane.rs](../../crates/clean/render/src/plane.rs)
   - `PlaneTransforms` (`PlaneAngle::sine`, `PlaneAngle::cosine`, `PlanePose::whole_pixels`,
     `PlaneTransform`, `transform`)
   - `PlaneZoomStaysInRange` (`PlaneZoom::new`, `PlaneZoom::shifted`)

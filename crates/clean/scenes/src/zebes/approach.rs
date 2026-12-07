@@ -1,7 +1,7 @@
 use core::num;
 
+use render::plane::{PlaneAngle, PlanePose};
 use types::Fixed;
-use types::plane::{PlaneAngle, PlanePose};
 
 use crate::hold::Rules;
 use crate::zebes::hold;

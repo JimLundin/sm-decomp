@@ -2,7 +2,7 @@ use core::num;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Fixed, Pair, ZERO, bounded::Bounded};
+use types::{Fixed, Pair, ZERO, bounded::Bounded, bounded_quantity};
 
 const QUARTER_TURN: i8 = 64;
 const HALF_TURN: u8 = 128;
