@@ -56,9 +56,9 @@ The constructed vectors are worked from the writers above with invented figures.
 ## Reference model
 
 The observer's scratch model (not kept in the repository) agrees with all 41 vectors. A
-do-nothing model (no sprite placed, no slot hidden) agrees with 0. Planted faults: the frame's order reversed fails 6
-(C-order-layers, C-order-swapped, C-order-gameplay, C-overflow-capped-loses-the-last-layer,
-C-overflow-wrapping-covers-the-first, C-count-lone-past-the-end); the requests in the order
+do-nothing model (no sprite placed, no slot hidden) agrees with 0. Planted faults: the frame's
+order reversed fails 6 (C-order-layers, C-order-swapped, C-order-gameplay,
+C-overflow-capped-loses-the-last-layer, C-overflow-wrapping-covers-the-first, C-count-lone-past-the-end); the requests in the order
 given fails 7; ranks ignored fails C-order-rank; the column's carry ignored fails C-sinks-carry
 and C-sinks-carry-sinks; the art base's carry ignored fails C-art-base-carries and
 C-art-base-carries-on. No per-frame run over the cached records: this lane had no record cache;
