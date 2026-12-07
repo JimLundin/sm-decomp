@@ -325,7 +325,7 @@ pub(in crate::replay) fn actual(
                 4
             } else if matches!(s.flow, zebes::Flow::Loading(_)) {
                 3
-            } else if s.scene.stage == screens_zebes::ZebesStage::Pending {
+            } else if s.scene.stage == scenes::zebes::ZebesStage::Pending {
                 1
             } else {
                 2

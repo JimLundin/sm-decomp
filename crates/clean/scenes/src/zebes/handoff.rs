@@ -1,7 +1,7 @@
 use types::plane::PlanePose;
 
-use crate::report::{BeginLandingSiteLoad, Handoff, Requests, RestoreFullEnergy};
-use crate::state::{PlacedPictures, ZebesStage, ZebesState};
+use crate::zebes::report::{BeginLandingSiteLoad, Handoff, Requests, RestoreFullEnergy};
+use crate::zebes::state::{PlacedPictures, ZebesStage, ZebesState};
 use types::light::ScreenLight;
 
 #[must_use]

@@ -11,3 +11,4 @@ pub mod intro;
 pub mod options;
 pub mod playback;
 pub mod title;
+pub mod zebes;

@@ -88,7 +88,7 @@ fn handoff_refill_brings_energy_above_capacity_down_and_keeps_the_rest() {
         SubtitleChoice::EnglishOnly,
         LoadDestination::LandingSite,
     );
-    flight.scene.stage = screens_zebes::ZebesStage::Leaving;
+    flight.scene.stage = scenes::zebes::ZebesStage::Leaving;
     let content = bare_content();
     let capacity = WholeEnergy::new(99).unwrap();
     let restored: State = canonical::from_bytes(&canonical::to_bytes(&flight)).unwrap();

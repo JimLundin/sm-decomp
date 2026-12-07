@@ -1,9 +1,9 @@
 use types::zebes::{SubtitleChoice, ZebesScene};
 
-use crate::report::{self, FrameReport, PublishedPicture, Requests};
-use crate::rules::Rules;
-use crate::state::{ZebesStage, ZebesState};
-use crate::{approach, caption, handoff, hold, reveal, slide};
+use crate::zebes::report::{self, FrameReport, PublishedPicture, Requests};
+use crate::zebes::rules::Rules;
+use crate::zebes::state::{ZebesStage, ZebesState};
+use crate::zebes::{approach, caption, handoff, hold, reveal, slide};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FrameAdvance<'a> {

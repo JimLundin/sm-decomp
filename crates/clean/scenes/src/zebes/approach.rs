@@ -3,9 +3,9 @@ use core::num;
 use types::Fixed;
 use types::plane::{PlaneAngle, PlanePose};
 
-use crate::hold;
-use crate::rules::Rules;
-use crate::state::{FlightView, ZebesStage, ZebesState};
+use crate::zebes::hold;
+use crate::zebes::rules::Rules;
+use crate::zebes::state::{FlightView, ZebesStage, ZebesState};
 
 const SHIFT_Y: Fixed = num::Wrapping(8_192);
 const SHIFT_X_APPROACHING: i32 = -32_768;

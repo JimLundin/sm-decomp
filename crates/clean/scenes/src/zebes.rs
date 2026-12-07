@@ -1,5 +1,3 @@
-#![cfg(not(doctest))]
-
 mod approach;
 mod caption;
 mod flight;

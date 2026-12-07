@@ -9,7 +9,7 @@ use game::production::{
 use game::state::owned::OwnedState;
 use game::state::video::Oam;
 use oracle_record::FrameRecord;
-use screens_zebes::{ColourEffectRequest, FlightView, ScenePicture, ZebesStage};
+use scenes::zebes::{ColourEffectRequest, FlightView, ScenePicture, ZebesStage};
 use types::Fixed;
 use types::light::{FadeCount, ScreenLight};
 use types::zebes::{StarField, SubtitleChoice};
@@ -642,7 +642,7 @@ pub(super) fn assert_checkpoint_holds_the_admitted_picture(
     };
     let picture_held = held.scene.picture == finished.scene.picture;
     assert!(picture_held, "the lag cut holds its finished picture");
-    assert_eq!(held.scene.requests, screens_zebes::Requests::NONE);
+    assert_eq!(held.scene.requests, scenes::zebes::Requests::NONE);
     let state_held = restored.state() == live.state();
     assert!(state_held, "the lag cut holds its finished state");
 }

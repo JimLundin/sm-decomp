@@ -3,8 +3,8 @@ use types::light::{AtEnd, Due, FadeCount, FadeRow, Levels, Pace, ScreenLight, Wa
 use types::plane::{PlaneAngle, PlanePose, PlaneZoom};
 use types::zebes::ZebesScene;
 
-use crate::report::{ColourEffectRequest, Requests, StartingPalette};
-use crate::state::{
+use crate::zebes::report::{ColourEffectRequest, Requests, StartingPalette};
+use crate::zebes::state::{
     CaptionAge, FlightView, MosaicWidth, PictureMotion, PlacedPictures, QuarterBeat, ScenePicture,
     ZebesStage, ZebesState,
 };

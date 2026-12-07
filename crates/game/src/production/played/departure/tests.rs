@@ -143,7 +143,7 @@ fn completed_station_and_restored_flight_refill_from_carried_progress() {
         };
         assert_eq!(start.run.health, room.health);
         let mut flying = flight(start);
-        flying.scene.stage = screens_zebes::ZebesStage::Leaving;
+        flying.scene.stage = scenes::zebes::ZebesStage::Leaving;
         (run.carry, flying)
     });
     let checkpoint = canonical::to_bytes(&flights[1]);

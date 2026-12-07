@@ -194,29 +194,29 @@ picture and colour references before play. Language choice changes the subtitle'
 
 ## Source references
 
-- [src/approach.rs](../../crates/clean/screens_zebes/src/approach.rs)
+- [src/zebes/approach.rs](../../crates/clean/scenes/src/zebes/approach.rs)
   - `ShipApproachesPlanet` (`BANKED_ANGLE`, `BANKING_ZOOM_STEP`, `BANK_ZOOM`, `LEFTWARD_ZOOM_STEP`,
     `LEFT_BOUND`, module, `RIGHTWARD_ZOOM_STEP`, `SHIFT_X_APPROACHING`, `SHIFT_X_RECEDING`,
     `SHIFT_Y`, `VANISH_ZOOM`, `banking`, `leftward`, `rightward`)
-- [src/caption.rs](../../crates/clean/screens_zebes/src/caption.rs)
+- [src/zebes/caption.rs](../../crates/clean/scenes/src/zebes/caption.rs)
   - `PlanetIsNamed` (`FLIGHT_START_POSE`, module, `flight_resumes`, `name_planet`)
-- [src/handoff.rs](../../crates/clean/screens_zebes/src/handoff.rs)
+- [src/zebes/handoff.rs](../../crates/clean/scenes/src/zebes/handoff.rs)
   - `LandingSiteLoadBegins` (`CLEARED_POSE`, module, `leave`)
-- [src/hold.rs](../../crates/clean/screens_zebes/src/hold.rs)
+- [src/zebes/hold.rs](../../crates/clean/scenes/src/zebes/hold.rs)
   - `PlanetHolds` (module, `hold`, `hold_begins`)
-- [src/report.rs](../../crates/clean/screens_zebes/src/report.rs)
+- [src/zebes/report.rs](../../crates/clean/scenes/src/zebes/report.rs)
   - `GunshipAppears` (`ColourEffectRequest::ReplaceActive`)
   - `LandingSiteLoadBegins` (`BeginLandingSiteLoad`, `Handoff`, `RestoreFullEnergy`)
   - `PlanetIsNamed` (`ColourEffectRequest::CaptionBrightens`, `ColourEffectRequest::CaptionDims`)
-- [src/reveal.rs](../../crates/clean/screens_zebes/src/reveal.rs)
+- [src/zebes/reveal.rs](../../crates/clean/scenes/src/zebes/reveal.rs)
   - `GunshipAppears` (`GUNSHIP_APPEARS`, module, `SETUP_POSE`, `begin_reveal`, `reveal`)
   - `PlanetAppears` (module, `PLANET_VIEW_POSE`, `planet_appears`)
-- [src/rules.rs](../../crates/clean/screens_zebes/src/rules.rs)
+- [src/zebes/rules.rs](../../crates/clean/scenes/src/zebes/rules.rs)
   - `PlanetHolds` (`Rules::hold_frames`)
-- [src/slide.rs](../../crates/clean/screens_zebes/src/slide.rs)
+- [src/zebes/slide.rs](../../crates/clean/scenes/src/zebes/slide.rs)
   - `PlanetAndStarsSlide` (`EXIT_Y`, module, `PLANET_ACCELERATION`, `STAR_ACCELERATION`, `rise`,
     `slide`)
-- [src/state.rs](../../crates/clean/screens_zebes/src/state.rs)
+- [src/zebes/state.rs](../../crates/clean/scenes/src/zebes/state.rs)
   - `GunshipAppears` (`MosaicWidth::finer`, `WIDEST_BLOCK`)
   - `PlanetHolds` (`HoldFrames::REFERENCE`, `REFERENCE_HOLD_FRAMES`)
 - [clean/types/src/zebes.rs](../../crates/clean/types/src/zebes.rs)

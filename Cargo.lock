@@ -170,7 +170,6 @@ dependencies = [
  "scenes",
  "screens_blackout",
  "screens_departure",
- "screens_zebes",
  "serde",
  "serde-big-array",
  "shared_random",
@@ -435,17 +434,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "screens_zebes"
-version = "0.1.0"
-dependencies = [
- "enum-map",
- "serde",
- "toml",
- "types",
- "vector_file",
-]
-
-[[package]]
 name = "serde"
 version = "1.0.229"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -641,7 +629,6 @@ dependencies = [
  "scenes",
  "screens_blackout",
  "screens_departure",
- "screens_zebes",
  "serde",
  "shared_random",
  "toml",

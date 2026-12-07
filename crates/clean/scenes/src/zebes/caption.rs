@@ -2,8 +2,8 @@ use types::Pair;
 use types::plane::{PlaneAngle, PlanePose, PlaneZoom};
 use types::zebes::{CaptionHolds, PixelPoint, SubtitleChoice, ZebesScene};
 
-use crate::report::{ColourEffectRequest, Requests};
-use crate::state::{CaptionAge, PictureMotion, ScenePicture, ZebesStage, ZebesState};
+use crate::zebes::report::{ColourEffectRequest, Requests};
+use crate::zebes::state::{CaptionAge, PictureMotion, ScenePicture, ZebesStage, ZebesState};
 
 const FLIGHT_START_POSE: PlanePose =
     PlanePose::at(PlaneAngle(32), PlaneZoom::held(16), Pair { x: 62, y: -112 });

@@ -2,7 +2,7 @@ use types::colour_effects::ColourEffectRef;
 use types::plane::{PlaneTransform, transform};
 use types::zebes::{DrawingPages, PaletteRef, PixelPoint, SpritePictureRef, ZebesScene};
 
-use crate::state::{FlightView, MosaicWidth, ZebesState};
+use crate::zebes::state::{FlightView, MosaicWidth, ZebesState};
 use types::light::ScreenLight;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
