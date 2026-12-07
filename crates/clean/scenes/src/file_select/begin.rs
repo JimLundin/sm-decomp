@@ -1,6 +1,6 @@
 use crate::file_select::state::FileSelectState;
+use crate::menu::FrameEnd;
 use crate::title::{TitleStage, TitleState};
-use types::FrameEnd;
 
 use crate::file_select::frame;
 use crate::file_select::input::SaveMemory;

@@ -249,9 +249,9 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
         let answers = super::Borrowed::read(&began, &previous, &current).unwrap();
         let end = super::FrameInput {
             work: if finished {
-                types::FrameEnd::OneFinished(pressed)
+                scenes::menu::FrameEnd::OneFinished(pressed)
             } else {
-                types::FrameEnd::NoneFinished
+                scenes::menu::FrameEnd::NoneFinished
             },
             upload: super::DriverUpload::Continuing,
         };

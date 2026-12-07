@@ -490,13 +490,6 @@ impl ControllerButton {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FrameEnd {
-    NoneFinished,
-    OneFinished(Set<ControllerButton>),
-    TwoFinished([Set<ControllerButton>; 2]),
-}
-
 pub type Cell = Pair<u16>;
 
 const CELL_BITS: u32 = 4;

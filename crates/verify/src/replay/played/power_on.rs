@@ -320,9 +320,9 @@ impl Run {
         };
         let frame = FrameInput {
             work: match work {
-                0 => types::FrameEnd::NoneFinished,
-                1 => types::FrameEnd::OneFinished(pressed),
-                _ => types::FrameEnd::TwoFinished([pressed; 2]),
+                0 => scenes::menu::FrameEnd::NoneFinished,
+                1 => scenes::menu::FrameEnd::OneFinished(pressed),
+                _ => scenes::menu::FrameEnd::TwoFinished([pressed; 2]),
             },
             upload: if ended {
                 DriverUpload::Ended

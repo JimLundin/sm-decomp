@@ -11,9 +11,9 @@ pub(super) fn step(
     answers: &impl Answers,
 ) -> Result<(State, FrameReport), Fault> {
     let work = match end.work {
-        types::FrameEnd::NoneFinished => CutEnd::Unfinished,
-        types::FrameEnd::OneFinished(_) => CutEnd::Finished,
-        types::FrameEnd::TwoFinished(_) => return Err(Fault::TwoFinished),
+        scenes::menu::FrameEnd::NoneFinished => CutEnd::Unfinished,
+        scenes::menu::FrameEnd::OneFinished(_) => CutEnd::Finished,
+        scenes::menu::FrameEnd::TwoFinished(_) => return Err(Fault::TwoFinished),
     };
     if work == CutEnd::Finished {
         boot.oam_dma.upload_oam();
