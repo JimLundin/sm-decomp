@@ -61,7 +61,7 @@ pub(super) fn admit(
     admitting: &oracle_record::FrameRecord,
     start: &NewGame,
     rooms: &Rooms,
-    brightness: types::light::ScreenLight,
+    brightness: render::light::ScreenLight,
     frame: played::frame::State,
 ) -> Result<(seed::Room, played::State), Outcome> {
     let bad = || data_failure(None, "played new game's start");

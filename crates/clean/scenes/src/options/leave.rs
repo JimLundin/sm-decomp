@@ -1,4 +1,4 @@
-use types::light::{Progress, ScreenLight};
+use render::light::{Progress, ScreenLight};
 use types::options::{FileBegins, OptionsStage, WayOut};
 
 use crate::options::fade;

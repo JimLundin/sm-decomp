@@ -4,6 +4,7 @@ use core::num::Wrapping;
 
 use enum_map::{EnumMap, enum_map};
 use render::Colour;
+use render::light::{FadeCount, Level, ScreenLight};
 use render::plane::{PlaneAngle, PlanePose, PlaneZoom, transform};
 use render::sprite_budget::{Draw, Pieces, Placing};
 use scenes::flight::state::{
@@ -17,7 +18,6 @@ use scenes::flight::{
     State, TrackReply, hands_on, step,
 };
 use serde::Deserialize;
-use types::light::{FadeCount, Level, ScreenLight};
 use types::program::{At, Cursor, Frames, Program, Step, StepIndex};
 use types::{Fixed, Pair, fixed};
 

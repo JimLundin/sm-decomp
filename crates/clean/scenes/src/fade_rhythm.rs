@@ -1,4 +1,4 @@
-use types::light::{AtEnd, Due, FadeCount, FadeRow, Levels, Pace, Way};
+use render::light::{AtEnd, Due, FadeCount, FadeRow, Levels, Pace, Way};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rules {

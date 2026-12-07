@@ -1,4 +1,5 @@
 use super::{Fault, FrameEnd, Journey, Stage, State, played};
+use render::light::ScreenLight;
 use render::plane::{PlaneAngle, PlaneZoom};
 use scenes::flight::state::{
     FlightMusic, Keystroke, RushSpeed, Scene, SceneSetup, SceneTurn, SpriteLooks, TuneDelay,
@@ -6,7 +7,6 @@ use scenes::flight::state::{
 };
 use scenes::flight::{Rules, TrackReply};
 use types::Pair;
-use types::light::ScreenLight;
 use types::program::{Frames, Program, Step};
 
 const AT: WholePlace = Pair { x: 0, y: 0 };

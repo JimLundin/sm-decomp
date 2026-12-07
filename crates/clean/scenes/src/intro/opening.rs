@@ -1,6 +1,6 @@
 use crate::intro::state::{Hold, IntroStage, IntroState, StageWait};
 use crate::music::TrackReply;
-use types::light::{FadeCount, Progress, ScreenLight};
+use render::light::{FadeCount, Progress, ScreenLight};
 
 use crate::intro::fade::{SLOW_BRIGHTENS, SLOW_DARKENS, light_fades};
 use crate::intro::music::{IntroMusic, REQUEST_DELAY, Tune, tune_asked_for, tune_asked_to_follow};

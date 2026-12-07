@@ -1,4 +1,4 @@
-use types::light::{FadeCount, FadeRow, Progress, ScreenLight, fade};
+use render::light::{FadeCount, FadeRow, Progress, ScreenLight, fade};
 
 pub const fn fades(light: &mut ScreenLight, count: &mut FadeCount, row: FadeRow) -> Progress {
     let faded = fade(*light, *count, row);

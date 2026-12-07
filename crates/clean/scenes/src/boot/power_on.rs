@@ -1,4 +1,4 @@
-use types::light::{Level, ScreenLight};
+use render::light::{Level, ScreenLight};
 
 use crate::boot::fade::LogoFade;
 use crate::boot::frame::{DriverUpload, Outcome, PowerOnFrame};

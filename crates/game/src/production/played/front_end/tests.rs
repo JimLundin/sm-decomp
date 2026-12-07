@@ -2,11 +2,11 @@ use super::{
     Answers, Content, Counts, Fault, FileStart, FrameInput, Options, Rules, Screen, Screens, Sound,
     State,
 };
+use render::light::{Level, ScreenLight};
 use scenes::boot::{DriverUpload, FinishedFrames, PowerOnStage};
 use scenes::intro::{IntroContent, TrackReply};
 use scenes::title::TitleStage;
 use types::file_select::Slot;
-use types::light::{Level, ScreenLight};
 use types::options::{FileBegins, Settings};
 use types::{ControllerButton, RandomNumber, RandomSequence, Set};
 
@@ -318,7 +318,7 @@ fn options_begin() -> State {
             phase: MenuPhase::Out(WayOut::OptionsBegin),
             cursor: MenuItem::File(Slot::First),
             copy_and_clear: CopyAndClear::NotOffered,
-            fade_wait: types::light::FadeCount::ZERO,
+            fade_wait: render::light::FadeCount::ZERO,
         }),
         screen: ScreenLight::Blank(Level::new(0).unwrap()),
     };
@@ -463,7 +463,7 @@ fn two_frames_finished_in_the_open_menu_each_draw_and_ask_for_their_sounds() {
             phase: MenuPhase::Choosing,
             cursor,
             copy_and_clear: CopyAndClear::Offered,
-            fade_wait: types::light::FadeCount::ONE,
+            fade_wait: render::light::FadeCount::ONE,
         })
     };
     let mut state = State::Screens(Screens {

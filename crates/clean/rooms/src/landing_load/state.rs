@@ -2,10 +2,10 @@ use std::collections::BTreeSet;
 
 use enum_map::Enum;
 use render::Colour;
+use render::light::ScreenLight;
 use serde::{Deserialize, Serialize};
 use types::bounded::Bounded;
 use types::landing_load::Destination;
-use types::light::ScreenLight;
 use types::{Area, Picture, Set};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

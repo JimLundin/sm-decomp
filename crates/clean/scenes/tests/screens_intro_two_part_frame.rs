@@ -87,8 +87,8 @@ fn at(stage: IntroStage, dissolve: u16) -> IntroState {
         }),
         glows: Glows::none(),
         click: ClickTurn::Off,
-        brightness: types::light::ScreenLight::FULL,
-        fade: types::light::FadeCount::ZERO,
+        brightness: render::light::ScreenLight::FULL,
+        fade: render::light::FadeCount::ZERO,
     }
 }
 

@@ -5,6 +5,7 @@ use game::production::blackout::{Owners, Platform, State};
 use game::state::video::{Colour, Oam, OamEntry, Video, VramWord};
 use import::rom::{Lorom, RomAddress};
 use oracle_record::FrameRecord;
+use render::light::{Level, ScreenLight};
 use save_files::SaveFormat;
 use scenes::blackout::{
     BlackoutPhase, BlackoutPicture, BlackoutState, BlackoutTimer, FinishedPasses,
@@ -12,7 +13,6 @@ use scenes::blackout::{
     TimerActivity, TimerCentiseconds, TimerSprite, WorkPass,
 };
 use std::num::Wrapping;
-use types::light::{Level, ScreenLight};
 use types::supplies::{Reserve, Supplies};
 use types::{
     Facing, Pair, RandomNumber, RandomSequence, WholeEnergy,

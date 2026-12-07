@@ -3,7 +3,7 @@ use render::colour_effects::ColourEffectRef;
 use render::plane::{PlaneTransform, transform};
 
 use crate::zebes::state::{MosaicWidth, ZebesState, ZebesView};
-use types::light::ScreenLight;
+use render::light::ScreenLight;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SpriteDraw {

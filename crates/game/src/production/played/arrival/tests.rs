@@ -2,9 +2,9 @@ use super::{Begun, Readiness, State};
 use crate::production::played::passage::{PassageAudio, Passing};
 use crate::production::played::tests::{content, hud_frame, inputs, rules, state};
 use core::num::Wrapping;
+use render::light::{Level, ScreenLight};
 use scenes::arrival::state::{ArrivalStage, ArrivalState, StatusBarWait};
 use types::Parts;
-use types::light::{Level, ScreenLight};
 
 const DARK: ScreenLight = ScreenLight::BLACK;
 

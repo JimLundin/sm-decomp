@@ -2,7 +2,7 @@ use render::plane::PlanePose;
 
 use crate::zebes::report::{BeginLandingSiteLoad, LandingHandoff, Requests, RestoreFullEnergy};
 use crate::zebes::state::{PlacedPictures, ZebesStage, ZebesState};
-use types::light::ScreenLight;
+use render::light::ScreenLight;
 
 #[must_use]
 pub fn leave(state: &mut ZebesState) -> Requests {

@@ -1,6 +1,6 @@
 # The screen's light and the one rule that fades it
 
-Mechanisms: types::bounded, types::light
+Mechanisms: types::bounded, render::light
 
 How bright the picture is at a frame end, whether it shows at all, and the one rule by which
 every screen fades it toward full or toward black. Ten screens fade the light; each runs this
@@ -176,7 +176,7 @@ screens-options C-two-leave-to-dark].
 
 ## Source references
 
-- [clean/types/src/light.rs](../../crates/clean/types/src/light.rs)
+- [clean/render/src/light.rs](../../crates/clean/render/src/light.rs)
   - `LightFades` (`BELOW_ZERO`, `FadeCount::LEFT_BELOW_ZERO`, `FadeRow`, module, `fade`)
-- [clean/types/src/light/tests.rs](../../crates/clean/types/src/light/tests.rs)
+- [clean/render/src/light/tests.rs](../../crates/clean/render/src/light/tests.rs)
   - `LightFades`

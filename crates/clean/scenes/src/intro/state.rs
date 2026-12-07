@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use types::light::{FadeCount, ScreenLight};
+use render::light::{FadeCount, ScreenLight};
 use types::program::{self, At, Cursor, Frames, NoRow, StepIndex};
 use types::{Pair, Px};
 

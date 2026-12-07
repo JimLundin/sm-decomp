@@ -11,10 +11,10 @@ use game::exact::save_files::{Format, profile_bytes};
 use game::production::played::{flight::Journey, front_end};
 use game::state::video::{DMA_CHANNELS, DmaChannel, Registers, Video};
 use oracle_record::{ApuAccess, ApuAccessKind, FrameRecord};
+use render::light::ScreenLight;
 use scenes::boot::{DriverUpload, PowerOnStage, PowerOnState};
 use std::path::Path;
 use types::file_select::Slot;
-use types::light::ScreenLight;
 use types::save_files::{BatteryImage, RunSnapshot};
 
 const HOLD_LEFT: source::WramWord = source::WramWord {

@@ -1,6 +1,6 @@
 use crate::intro::state::{Baby, Caret, IntroStage, IntroState, RoomTurnCheckpoint, ScriptPlace};
+use render::light::Progress;
 use serde::{Deserialize, Serialize};
-use types::light::Progress;
 use types::program::{self, StepIndex};
 use types::{Pair, Px};
 

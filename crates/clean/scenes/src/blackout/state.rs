@@ -1,8 +1,8 @@
 use render::Palette;
+use render::light::ScreenLight;
 use serde::{Deserialize, Serialize};
 use types::bounded_quantity;
 use types::ceres_blackout::FinishedPasses;
-use types::light::ScreenLight;
 
 bounded_quantity! {
     pub struct WaitPasses(Bounded<u8, 1, 60>) as u8;

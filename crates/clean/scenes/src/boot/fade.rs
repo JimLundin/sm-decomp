@@ -1,4 +1,4 @@
-use types::light::{FadeCount, FadeRow, Progress, ScreenLight, fade};
+use render::light::{FadeCount, FadeRow, Progress, ScreenLight, fade};
 
 use crate::boot::rules::Rules;
 use crate::boot::state::{FinishedFrames, PowerOnStage, PowerOnState};

@@ -2,13 +2,13 @@
 
 use core::num;
 
+use render::light::{FadeCount, Level, ScreenLight};
 use render::{Colour, PALETTE_SLOTS, Palette, ROW_COLOURS, RowColours};
 use scenes::arrival::state::{ArrivalStage, ArrivalState, PauseFrames, StatusBarWait};
 use scenes::arrival::{
     ArrivalReport, LoadingNews, NewGameStart, Rules, Start, SuitColours, a_new_game_begins, step,
 };
 use serde::Deserialize;
-use types::light::{FadeCount, Level, ScreenLight};
 use types::{Facing, Pair, Set, StationId};
 
 #[derive(Deserialize)]

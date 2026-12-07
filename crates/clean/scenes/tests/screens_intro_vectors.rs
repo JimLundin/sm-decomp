@@ -5,6 +5,7 @@ use core::num::Wrapping;
 use std::collections::BTreeMap;
 
 use enum_map::EnumMap;
+use render::light::{FadeCount, Level, ScreenLight};
 use render::{Colour, PALETTE_SLOTS, Palette};
 use scenes::intro::state::{
     Baby, BabyScript, Caret, CaretScript, ClickTurn, ColourSet, EyesScript, FadingColours,
@@ -19,7 +20,6 @@ use scenes::intro::{
 };
 use serde::{Deserialize, Serialize};
 use types::Pair;
-use types::light::{FadeCount, Level, ScreenLight};
 use types::program::{At, Cursor, Frames, Program, StepIndex, Times};
 
 const HEX: u32 = 16;

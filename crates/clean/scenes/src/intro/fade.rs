@@ -1,6 +1,6 @@
 use crate::fading::fades;
 use crate::intro::state::{IntroStage, IntroState};
-use types::light::{AtEnd, Due, FadeCount, FadeRow, Levels, Pace, Progress, Way};
+use render::light::{AtEnd, Due, FadeCount, FadeRow, Levels, Pace, Progress, Way};
 
 use crate::intro::report::{Equipment, IntroEvent, IntroReport};
 use crate::intro::scene::clear_scene;

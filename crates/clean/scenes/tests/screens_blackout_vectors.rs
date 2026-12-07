@@ -3,6 +3,7 @@
 use core::num::Wrapping;
 
 use enum_map::EnumMap;
+use render::light::{Level, ScreenLight};
 use render::{Colour, PALETTE_SLOTS, Palette};
 use scenes::blackout::{
     BlackoutCut, BlackoutPhase, BlackoutPicture, BlackoutState, BlackoutTimer, CountdownRuns,
@@ -12,7 +13,6 @@ use scenes::blackout::{
     WaitPasses, WorkPass, advance,
 };
 use serde::Deserialize;
-use types::light::{Level, ScreenLight};
 use types::options::Language;
 use types::save_files::ExploredCells;
 use types::supplies::{Ammo, Reserve, ReserveMode, Stock, Supplies};

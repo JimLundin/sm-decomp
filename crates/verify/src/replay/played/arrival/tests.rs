@@ -1,4 +1,4 @@
-use types::light::{Level, ScreenLight};
+use render::light::{Level, ScreenLight};
 
 fn mirror(value: u8) -> Vec<u8> {
     let mut wram = vec![0; 0x100];

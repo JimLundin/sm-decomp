@@ -8,7 +8,7 @@ use scenes::intro::{
     Equipment, FightReply, FlashbackRequest, IntroEvent, Language, Rules, TrackReply,
 };
 
-use types::light::{FadeCount, Level, ScreenLight};
+use render::light::{FadeCount, Level, ScreenLight};
 use types::program::{Frames, Program, Step};
 
 fn scene() -> Scene {

@@ -68,8 +68,8 @@ pub fn begins(language: Language) -> Result<State, UnsupportedLanguage> {
         caret: None,
         glows: Glows::none(),
         click: ClickTurn::Off,
-        brightness: types::light::ScreenLight::BLACK,
-        fade: types::light::FadeCount::ZERO,
+        brightness: render::light::ScreenLight::BLACK,
+        fade: render::light::FadeCount::ZERO,
     };
     admit(
         language,

@@ -37,7 +37,7 @@ entry here becomes landed.
 | Mechanism | What it holds | Lives in | Issue | Status | A spec has it when it has |
 | --- | --- | --- | --- | --- | --- |
 | Instruction lists, `Program<F>` | the steps an actor or scene runs: show, hold, repeat, signal, spawn, end | `types::program` | #1178, #1179, #1180, #1155 | landed | a script, animation track, frame list, typing effect or scripted reaction it steps itself |
-| The screen's light, `types::light` | the screen's level, blank or lit, and the fade rows that change it | `types::light` | #1181 | landed | a fade counter, a level or brightness type, or a fade-in or fade-out stage |
+| The screen's light, `render::light` | the screen's level, blank or lit, and the fade rows that change it | `render::light` | #1181 | landed | a fade counter, a level or brightness type, or a fade-in or fade-out stage |
 | Sprite pieces, `types::sprite` | pieces, figures and their boxes, the plane's clip and the counted draw | `types::sprite` | #1161, #1176 | planned | its own sprite piece, offset, clip test or sprite count |
 | The cut and what follows it, `types::cut` | a cut, what comes after it, and the count of finished frames | `types::cut` | #1161 | planned | a "frame finished" flag or a finished-frame counter |
 | A wait in frames, `types::wait` | when a countdown runs out, using a checked range for its count | `types::wait` | #1161, #1216 | planned | a countdown with the same expiry rule |
@@ -71,9 +71,9 @@ entry here becomes landed.
 - **Rounds after it:** the screens' scripts as rows (#1179), each screen's stage machine as a
   timeline (#1180) and the enemies and room actors as one table (#1155).
 
-### The screen's light: `types::light` (#1181)
+### The screen's light: `render::light` (#1181)
 
-- **Lives in** `crates/clean/types/src/light.rs`.
+- **Lives in** `crates/clean/render/src/light.rs`.
 - **Holds** `ScreenLight`, the screen's level, blank or lit; `FadeRow`, one fade's pace and end;
   and `fade`, which steps the light by a row. The observer's `ScreenFades` entry in
   `docs/behaviours/screen-light.md` states the rule, and each screen's spec cites its

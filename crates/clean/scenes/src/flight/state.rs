@@ -6,8 +6,8 @@ use serde::{Deserialize, Serialize};
 pub use crate::piece::PieceOffset;
 
 use render::Colour;
+use render::light::{FadeCount, ScreenLight};
 use render::plane::{PlaneAngle, PlanePose, PlaneZoom};
-use types::light::{FadeCount, ScreenLight};
 use types::program::{self, Cursor, Frames, Program};
 use types::{Fixed, Pair, Parts, px};
 

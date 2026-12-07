@@ -1,6 +1,6 @@
 use crate::file_select::state::{FileSelectStage, MenuPace, MenuState};
+use render::light::{Level, ScreenLight};
 use types::file_select::{LoadStep, MenuPhase};
-use types::light::{Level, ScreenLight};
 
 use crate::file_select::cursor;
 use crate::file_select::input::SaveMemory;

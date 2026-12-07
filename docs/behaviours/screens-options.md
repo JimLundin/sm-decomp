@@ -1,6 +1,6 @@
 # The options menu: settings, the special settings and starting the game
 
-Mechanisms: types::bounded, types::button, types::light
+Mechanisms: types::bounded, types::button, render::light
 
 What the player sees from the dark frame that ends file select until the game starts: black
 while the options menu loads, the menu fading in, the cursor moved with Up and Down, the

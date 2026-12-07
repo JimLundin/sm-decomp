@@ -9,13 +9,13 @@ use game::production::played::room_video::RoomVideo;
 use game::state::video::Video;
 use import::rom::Rom;
 use oracle_record::FrameRecord;
+use render::light::ScreenLight;
 use scenes::flight::state::{
     Drifter, FlightMusic, FlightStage, Scene, State, TypedLetter, VortexLook,
 };
 use scenes::flight::{Appearance, FlightReport, Rules, TrackReply};
 use std::path::Path;
 use types::Fixed;
-use types::light::ScreenLight;
 use types::program::At;
 
 mod displayed_plane;

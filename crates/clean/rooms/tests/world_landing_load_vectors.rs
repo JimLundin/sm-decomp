@@ -2,6 +2,7 @@
 
 use enum_map::{EnumMap, enum_map};
 use render::Colour;
+use render::light::{Level, ScreenLight};
 use rooms::landing_load::{
     BackgroundMode, Bg3Placement, Bytes, CellPriority, ColourRow, Colours, Display,
     DisplaySettings, ExploredMap, FillTile, LandingContent, LandingLoadState, Layer, LoadPhase,
@@ -10,7 +11,6 @@ use rooms::landing_load::{
 };
 use serde::Deserialize;
 use types::landing_load::Destination;
-use types::light::{Level, ScreenLight};
 use types::{Area, Picture};
 
 #[derive(Deserialize)]

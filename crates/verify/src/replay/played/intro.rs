@@ -12,6 +12,7 @@ use game::production::played::intro::{self, FightInput, FrameEnd};
 use import::intro::{ListPlaces, Places};
 use import::rom::Rom;
 use oracle_record::FrameRecord;
+use render::light::{FadeCount, Level, ScreenLight};
 use render::{Colour, Palette};
 use scenes::intro::state::{
     Baby, BabyScript, Caret, CaretScript, ClickTurn, ColourSet, EyesScript, FadingColour,
@@ -24,7 +25,6 @@ use scenes::intro::{
 };
 use std::path::Path;
 use types::Pair;
-use types::light::{FadeCount, Level, ScreenLight};
 use types::program::{At, Cursor, Frames, Step, StepIndex, Times};
 
 pub const OPENING_MASKED: &[&str] = &[

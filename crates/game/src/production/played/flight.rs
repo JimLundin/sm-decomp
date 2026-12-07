@@ -4,9 +4,9 @@ pub use picture::{Fault as PictureFault, publish};
 
 use super::frame;
 use crate::production::scene_mode;
+use render::light::ScreenLight;
 use scenes::flight::state::{Scene, State};
 use scenes::flight::{FlightReport, RandomDraws, Rules, TrackReply, step};
-use types::light::ScreenLight;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FrameEnd {
