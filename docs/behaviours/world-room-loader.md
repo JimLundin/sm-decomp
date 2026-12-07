@@ -1,6 +1,6 @@
 # The room loader: one mechanism for every room load
 
-Mechanisms: render::palette, types::room_cell
+Mechanisms: render::palette, types::program, types::room_cell
 
 Vectors: [world-room-loader.toml](../../scenarios/vectors/world-room-loader.toml).
 
@@ -9,8 +9,9 @@ Vectors: [world-room-loader.toml](../../scenarios/vectors/world-room-loader.toml
 **The mechanism.** A room load turns the world from the room she was in (or none) into a
 destination room: the cells she meets, the screens the view may show, the colours the screen
 heads for, the room's actors, effects and music, and the view's settings. Every load performs
-the same parts (§2); a load's kind (§3) is a row that says which parts run, on which of its
-turns, and where the destination comes from. A domain whose behaviour is a room load states its
+the same parts (§2). A load's kind (§3) is a script of `types::program` whose steps are the
+loader's family steps, one per part, in the order the kind runs them; the loader is the
+script's owner and answers each step (§3). A domain whose behaviour is a room load states its
 rows of this mechanism and no load sequence of its own (§5).
 
 **Area crate.** `rooms`. The loader is a module of `rooms`, beside the doors, the shaft entry,
@@ -39,16 +40,24 @@ the intro rooms and the landing load, whose load sequences become its rows (§5)
 **What it gives, each in the crate that receives it** (§4 states each exchange):
 - the blocks (`tilemap`): `tilemap::RoomCells`, `tilemap::RoomContent`,
   `tilemap::ScreensAtStart`, `tilemap::Placement` and `tilemap::SlopeShapes`, which
-  `tilemap::State` takes as the room starts (world-blocks' [RoomStart](world-blocks.md#roomstart));
+  `tilemap::State` takes as the room starts (world-blocks' [RoomStart](world-blocks.md#roomstart)).
+  **The round splits `tilemap::State`'s room start** into two exchanges: the screens' kinds at
+  the build turn, and the placements at the contents turn (`RoomLoadLaysOutCells`,
+  `RoomLoadSetsUp`);
 - the camera: `camera::Room` (the room's screens, size and aim heights) and a room built, the
   camera's `room_built` lead change (world-camera's `TheLeadSetting`);
-- the passage: the doorway's `rooms::doors::Arrival`, the room's `rooms::doors::DoorCell` list
-  and the colours it heads for, `rooms::doors::Palette`'s `goal`;
-- the screen's colours at a start: `render::palette::Palettes`, its `target`;
+- the passage: the doorway's `rooms::doors::Arrival` and the room's `rooms::doors::DoorCell`
+  list;
+- the colours, at a passage and at a start alike: `render::palette::Palettes`, its `current`
+  (the screen's own colours) and its `target` (the colours the screen heads for).
+  `rooms::doors::Palette` says the same thing; **the round removes it** in favour of
+  `render::palette::Palettes`;
 - the HUD: `hud::Room` and the area, `types::Area`;
 - the actors' families: each placed actor through its family's own placing (boss-ceres-ridley's
-  doors, vents and Ridley today);
-- the room's music: a room's track request, **to add to `sound`** (no type exists);
+  doors, vents and Ridley today). One hand-over type for every family is a later round's, under
+  the actors and collision design issue; this mechanism adds none;
+- the room's music: the music request that the music-request mechanism spec defines in `sound`
+  (#1438), **to add to `sound`** there; this spec defines no shape of its own for it;
 - the room's effects (world-haze, world-quake): **no receiving type yet** (Open questions).
 
 **Leaves to others.** When each passage call comes (world-doors). What a version's setup and
@@ -77,7 +86,7 @@ one start; a cut is a frame the records compare.
 
 ### What the loader remembers
 
-The load in progress: its kind, the destination room and version, and which parts are done. A
+The load in progress: its kind, the destination room and version, and its script's cursor. A
 caller can set each to any value this spec allows and read it back, so the engine can carry,
 save and restore a load that a cut interrupts.
 
@@ -86,7 +95,7 @@ save and restore a load that a cut interrupts.
 | load kind | `Passage`, `Start` or `Flashback` (§3) | every entry |
 | destination | a room and its version, or a flashback | RoomLoadChoosesVersion, every part |
 | entrance | the doorway she came by, the start's entrance, or none | RoomLoadChoosesVersion, RoomLoadSetsUp |
-| parts done | the set of §2's parts finished, and within the actors' part how far it has got | RoomLoadOrder |
+| where the load stands | its script's `types::program` cursor (§3), and within the actors' step how far it has got | RoomLoadOrder, every kind |
 
 ## 1. What a room load is
 
@@ -196,10 +205,12 @@ Listed alphabetically: the order is §3's and §6's.
 - switch: none.
 - A passage load's contents turn, or a start load → the colours the screen heads for take, in
   this order: her beam's row as sprite row 6, which the screen's own colours take at once as
-  well; the flashing row as sprite row 0 and the common sprites' row as sprite row 5; each
-  actor's species row at the row the version gives it, in the version's actor order; each
-  placed actor's own colours as its family gives them, in the same order; her suit's row as
-  sprite row 4 [RL-colours-layered, RL-colours-overlap, RL-passage-contents].
+  well; the flashing row as sprite row 0 and the common sprites' row as sprite row 5 (the
+  `LayColours` step, before the actors); then, as `PlaceActors` places each actor, its
+  species row at the row the version gives it, and after every species row each placed
+  actor's own colours as its family gives them, in the version's actor order; then her suit's
+  row as sprite row 4 (the `LaySuitColours` step) [RL-colours-layered, RL-colours-overlap,
+  RL-passage-contents].
 - Her beam's row is the beams she has switched on; her suit's the gravity suit's when switched
   on, else the varia suit's when switched on, else the power suit's [RL-colours-suit].
 - checked: constructed.
@@ -224,9 +235,10 @@ Listed alphabetically: the order is §3's and §6's.
 - summary: the room's music is asked for as the room's contents are fetched.
 - params: none.
 - switch: none.
-- A passage load's contents turn, or a start load → the version's track is asked for; the
-  passage's `PlayMusic` starts it once the music is ready (world-doors' `Landing`)
-  [RL-passage-contents, RL-start-whole].
+- A passage load's contents turn, or a start load → the version's track is asked for, as the
+  music request the music-request mechanism spec defines in `sound` (#1438); the passage's
+  `PlayMusic` starts it once the music is ready (world-doors' `Landing`) [RL-passage-contents,
+  RL-start-whole].
 - checked: constructed. The content holds no music yet (Open questions).
 
 ### RoomLoadMapsRoom
@@ -241,13 +253,33 @@ Listed alphabetically: the order is §3's and §6's.
 
 ## 3. The kinds of load
 
-Each kind is one row: where the destination comes from, which parts run, and on which turn.
+Each kind is a script of `types::program` ([TheScriptsRun](world-blocks.md#thescriptsrun)): its
+steps in order, each a family step of the loader's family, and `End`. The loader owns the
+script and answers each step:
 
-| Kind | Destination | Turns and their parts | Ends in |
+- `Await(call)` → held until the passage's call, or a start's preface `Ready`, comes; on that
+  turn the script goes on to the next step.
+- a part's step (below) → that part is done on the same turn and the script goes on, but for
+  `PlaceActors`, which is held across a cut until the platform's progress says the actors'
+  part is done (§6).
+- `End` → the load is done; a later call changes nothing.
+
+The steps name §2's parts: `LetGoLines` and `LetGoRest` (`RoomLoadLetsGo`: the line effects,
+and the rest); `ChooseVersion`; `ResetView`; `LayOutCells` (the cells, screens and door exits;
+a flashback's cells by world-intro-rooms' rule); `MapRoom`; `FetchTiles`; `AskMusic`; `SetUp`
+(the placements, the entrance's rule, the version's setup, and at a passage the cap behind
+her); `LayColours` and `LaySuitColours` (`RoomLoadColours`); `PlaceActors`; `PlaceHer`
+(world-intro-rooms' `PlaceSamusInIntroRoom`).
+
+| Kind | Destination | Script | Ends in |
 | --- | --- | --- | --- |
-| `Passage` | the held door's doorway | `LeaveRoom`: the line effects go. `BuildRoom`: version, view reset, cells and screens, map. `FetchTiles`: tiles. `FetchContents`: the rest of letting go, setup, colours, actors, music. | the passage's `Landing`, then `TheFades`' brightening |
-| `Start` | the request's room and entrance | the landing load's preface (world-landing-load), then one turn: every part of §2 | the passage's brightening |
-| `Flashback` | the flashback's room | one turn: cells only, and her placement | the intro's next turn |
+| `Passage` | the held door's doorway | `Await(LeaveRoom)`, `LetGoLines`, `Await(BuildRoom)`, `ChooseVersion`, `ResetView`, `LayOutCells`, `MapRoom`, `Await(FetchTiles)`, `FetchTiles`, `Await(FetchContents)`, `AskMusic`, `LetGoRest`, `SetUp`, `LayColours`, `PlaceActors`, `LaySuitColours`, `End` | the passage's `Landing`, then `TheFades`' brightening |
+| `Start` | the request's room and entrance | `Await(PrefaceReady)`, `ChooseVersion`, `FetchTiles`, `LetGoLines`, `LetGoRest`, `ResetView`, `LayColours`, `PlaceActors`, `LaySuitColours`, `AskMusic`, `LayOutCells`, `SetUp`, `MapRoom`, `End` | the passage's brightening |
+| `Flashback` | the flashback's room | `LayOutCells`, `PlaceHer`, `End` | the intro's next turn |
+
+Only the order §6 names is visible at a cut; within one turn the vectors check the turn's end.
+World-landing-load's `Pending`, `Sprites` and `Ready` are steps of this same family, a start's
+preface; a later repair lane states them as its script without changing that spec's behaviour.
 
 ### PassageLoad
 - kind: mechanic.
@@ -265,8 +297,8 @@ Each kind is one row: where the destination comes from, which parts run, and on 
 - `DrawTopRow`, `AnimateTiles`, `PlayMusic` and `ReadLiquid` are other owners' work on the
   loaded room (the tiles' drawing, the animated tiles, the music, her liquid) and change no part
   of the load [RL-passage-other-calls].
-- A call that names no load in progress, or a part already done → nothing changes
-  [RL-passage-repeat].
+- A call that the script does not await at its cursor, such as a repeated call, or any call
+  after `End` → nothing changes [RL-passage-repeat].
 - checked: constructed (world-doors' `building` and world-shaft-entry's R-exit-built,
   R-entry-setup witness the turns on records).
 
@@ -276,8 +308,9 @@ Each kind is one row: where the destination comes from, which parts run, and on 
   and comes up through the passage's brightening.
 - params: none.
 - switch: none.
-- A start request, its preface `Ready` (world-landing-load's `LoadProgresses`) → every part of
-  §2 in one turn; no cut falls inside it [RL-start-whole].
+- A start request, its preface `Ready` (world-landing-load's `LoadProgresses`) → the `Start`
+  script runs from its first step to `End` in one turn: every part of §2; no cut falls inside
+  it [RL-start-whole].
 - A start request before its preface is `Ready` → nothing of §2 yet [RL-start-waits].
 - After the turn → the screen comes up as the passage's brightening does (world-doors'
   `Brightening` and `Fading`), from black to the colours the load set [RL-start-brightens].
@@ -289,8 +322,9 @@ Each kind is one row: where the destination comes from, which parts run, and on 
 - summary: a flashback's room is its cells and her place in it, nothing more.
 - params: none.
 - switch: none.
-- A flashback start → world-intro-rooms' `ShowIntroRoom` and `PlaceSamusInIntroRoom`, in one
-  turn; no other part of §2 [RL-flashback-fight, RL-flashback-discovery].
+- A flashback start → the `Flashback` script in one turn: world-intro-rooms' `ShowIntroRoom`
+  and `PlaceSamusInIntroRoom`; no other part of §2 [RL-flashback-fight,
+  RL-flashback-discovery].
 - checked: constructed (world-intro-rooms' C-fight-room and C-discovery-room check the rows).
 
 ## 4. The exchanges
@@ -299,14 +333,14 @@ Each is the receiving crate's type; this spec names it and does not restate it.
 
 | With | The loader gives | The loader takes |
 | --- | --- | --- |
-| `tilemap` | `tilemap::RoomCells`, `tilemap::RoomContent`, `tilemap::ScreensAtStart`, `tilemap::Placement` in order, `tilemap::SlopeShapes` | the screens the room before left (`tilemap::State`'s screens) |
-| the passage (`rooms::doors`) | the doorway's `rooms::doors::Arrival`, the room's `rooms::doors::DoorCell` list, `rooms::doors::Palette`'s `goal` | each `rooms::doors::RoomCall` |
+| `tilemap` | `tilemap::RoomCells`, `tilemap::RoomContent`, `tilemap::ScreensAtStart` and `tilemap::SlopeShapes` at `LayOutCells`; `tilemap::Placement` in order at `SetUp` (the room start the round splits in two) | the screens the room before left (`tilemap::State`'s screens) |
+| the passage (`rooms::doors`) | the doorway's `rooms::doors::Arrival`, the room's `rooms::doors::DoorCell` list | each `rooms::doors::RoomCall` |
 | the camera | `camera::Room`, and a room built (its lead changes' `room_built`) | nothing |
-| render | at a start, `render::palette::Palettes`' `target` | nothing |
-| sound | a room's track request, to add to `sound` | nothing; the passage reads the music ready (world-doors) |
+| render | `render::palette::Palettes`: `current` and `target`, at a passage and a start (`rooms::doors::Palette` goes) | the colours as they stand |
+| sound | the music request of the music-request mechanism spec, to add to `sound` (#1438) | nothing; the passage reads the music ready (world-doors) |
 | the HUD | `hud::Room` and `types::Area` | nothing |
 | the run | `session::progress::EnteredRoom` | `session::progress::Version` |
-| the actor families | each actor's place, slot and start, through its family's placing | each placed actor's colours |
+| the actor families | each actor's place, slot and start, through its family's own placing; one hand-over type is a later round's | each placed actor's colours |
 
 ## 5. The domain specs as rows
 
@@ -354,9 +388,11 @@ These are this spec's gaps; [the gaps notes](world-room-loader.gaps.md) hold the
    falls between them.
 3. The start's brightening rests on the original; the arrival records should witness it.
 4. The new game's start preface: whether it is the landing's preface with another destination.
-5. The room's music and effects have no content and no receiving type yet.
+5. The room's music has no content yet, and its request is the music-request spec's (#1438);
+   the room's effects have no content and no receiving type yet.
 6. Elevators, and the door into another area, are later pieces of R1 and later rows of
    `Passage`.
 7. The placements and the cells: the screens take their kinds at the build turn and the
-   placements their places at the contents turn; whether a recorded cut between them shows
-   a placed cell's kind is not established.
+   placements their places at the contents turn. The records cannot tell the two turns apart;
+   this order rests on the original.
+8. A start's suit row: the start lays her suit's row as a passage does; no record settles it.
