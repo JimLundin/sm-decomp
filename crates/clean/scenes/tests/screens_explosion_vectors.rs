@@ -12,8 +12,8 @@ use scenes::explosion::state::{
     SkyContent, SpacePalette, SpriteDrawing, StationFlashStyle,
 };
 use scenes::explosion::{
-    CutEnd, DrawSubject, HoldFrames, MapRegion, MusicDelay, MusicRequest, PiecePlace,
-    PublishedPicture, Rules, SceneDraw, SceneEvent, TrackReply, backdrop_frame, draws, step,
+    CutEnd, DrawSubject, HoldFrames, MapRegion, MusicDelay, PiecePlace, PublishedPicture, Rules,
+    SceneDraw, SceneEvent, StationMusic, TrackReply, backdrop_frame, draws, step,
 };
 use serde::Deserialize;
 use types::colour_effects::ColourEffectRef;
@@ -609,11 +609,11 @@ fn expected_bursts(rows: &[BurstRow], scene: &ExplosionScene) -> Vec<BurstReadin
         .collect()
 }
 
-fn music_request(name: &str) -> MusicRequest {
+fn music_request(name: &str) -> StationMusic {
     match name {
-        "Stop" => MusicRequest::Stop,
-        "Ceres" => MusicRequest::CeresMusicData,
-        "ZebesFlight" => MusicRequest::ZebesFlightSong,
+        "Stop" => StationMusic::Stop,
+        "Ceres" => StationMusic::CeresMusicData,
+        "ZebesFlight" => StationMusic::ZebesFlightSong,
         other => panic!("unknown music request {other}"),
     }
 }

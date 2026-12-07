@@ -1,4 +1,4 @@
-use crate::flight::state::{FlightStage, MusicRequest, Scene, State, TypedLetter, WholePlace};
+use crate::flight::state::{FlightMusic, FlightStage, Scene, State, TypedLetter, WholePlace};
 use types::Colour;
 use types::light::ScreenLight;
 use types::plane::{PlaneTransform, transform};
@@ -61,7 +61,7 @@ pub struct FlightReport {
     pub random_draws: RandomDraws,
     pub typed: Option<TypedLetter>,
     pub brightness: ScreenLight,
-    pub music: Vec<MusicRequest>,
+    pub music: Vec<FlightMusic>,
     pub done: bool,
 }
 

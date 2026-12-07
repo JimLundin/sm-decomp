@@ -10,7 +10,7 @@ use game::state::video::Video;
 use import::rom::Rom;
 use oracle_record::FrameRecord;
 use scenes::flight::state::{
-    Drifter, FlightStage, MusicRequest, Scene, State, TypedLetter, VortexLook,
+    Drifter, FlightMusic, FlightStage, Scene, State, TypedLetter, VortexLook,
 };
 use scenes::flight::{Appearance, FlightReport, Rules, TrackReply};
 use std::path::Path;
@@ -599,12 +599,12 @@ fn recorded_music(previous: &FrameRecord, current: &FrameRecord) -> Result<Vec<[
         .collect()
 }
 
-fn played_music(requests: &[MusicRequest]) -> Vec<[u16; 2]> {
+fn played_music(requests: &[FlightMusic]) -> Vec<[u16; 2]> {
     requests
         .iter()
         .map(|request| match request {
-            MusicRequest::LoadCeresFlightTune(delay) => [0xff2d, delay.0],
-            MusicRequest::PlayCeresFlightTune(delay) => [0x0005, delay.0],
+            FlightMusic::LoadCeresFlightTune(delay) => [0xff2d, delay.0],
+            FlightMusic::PlayCeresFlightTune(delay) => [0x0005, delay.0],
         })
         .collect()
 }

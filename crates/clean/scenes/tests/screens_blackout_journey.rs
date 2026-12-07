@@ -4,9 +4,9 @@ use core::num::Wrapping;
 
 use enum_map::EnumMap;
 use scenes::blackout::{
-    BlackoutPhase, BlackoutState, BlackoutTimer, CountdownRuns, Cut, DepartureHandoff,
-    FinishedPasses, FlightRoute, Health, MUSIC_STOP_DELAY, OrdinaryHudInputs, PassSprite,
-    PublishedPicture, Reach, Request, RoomName, RoomPass, RoomWork, ShaftStage, SoundChannel,
+    BlackoutCut, BlackoutPhase, BlackoutPicture, BlackoutState, BlackoutTimer, CountdownRuns,
+    DepartureHandoff, FinishedPasses, FlightRoute, Health, MUSIC_STOP_DELAY, OrdinaryHudInputs,
+    PassSprite, Reach, Request, RoomName, RoomPass, RoomWork, ShaftStage, SoundChannel,
     StatusBarFrames, StatusBarStock, Surroundings, TimerActivity, TimerCentiseconds, TimerSprite,
     WaitPasses, WorkPass, advance,
 };
@@ -43,8 +43,8 @@ fn ordinary_hud() -> OrdinaryHudInputs {
     }
 }
 
-fn begin(reach: Reach) -> Cut {
-    Cut::Begin(Surroundings {
+fn begin(reach: Reach) -> BlackoutCut {
+    BlackoutCut::Begin(Surroundings {
         reach,
         timer_sprites: timer_sprites(),
         health: Health {
@@ -64,15 +64,15 @@ fn begin(reach: Reach) -> Cut {
     })
 }
 
-fn published(bits: u16) -> Cut {
-    Cut::Published(Box::new(colours(bits)))
+fn published(bits: u16) -> BlackoutCut {
+    BlackoutCut::Published(Box::new(colours(bits)))
 }
 
 fn in_shaft() -> BlackoutState {
     BlackoutState {
         phase: BlackoutPhase::Shaft,
         light: ScreenLight::Lit(Level::new(5).unwrap()),
-        published: PublishedPicture {
+        published: BlackoutPicture {
             light: ScreenLight::Lit(Level::new(5).unwrap()),
             timer_sprites: Vec::new(),
             colours: colours(0),
@@ -143,7 +143,11 @@ fn the_scene_runs_from_the_reach_to_the_dispatch() {
     assert!(matches!(only_pass(&blank).work, RoomWork::Locked(_)));
     assert_eq!(state.phase, BlackoutPhase::AwaitBlank);
     assert_eq!(state.light, ScreenLight::BLACK);
-    for held in [Cut::Continue, published(2), begin(Reach::NotReached)] {
+    for held in [
+        BlackoutCut::Continue,
+        published(2),
+        begin(Reach::NotReached),
+    ] {
         assert_eq!(advance(&mut state, held), NOTHING);
     }
     assert_eq!(state.finished, before_blank);
@@ -154,17 +158,17 @@ fn the_scene_runs_from_the_reach_to_the_dispatch() {
 
     let route = FlightRoute::ZebesFlight;
     assert_eq!(
-        advance(&mut state, Cut::VerticalIntervalEnded),
+        advance(&mut state, BlackoutCut::VerticalIntervalEnded),
         vec![
             Request::DisableShaftInterrupts,
             Request::PrepareSpriteOnly,
             Request::CaptureEscapeSave(route),
         ]
     );
-    assert_eq!(advance(&mut state, Cut::Continue), NOTHING);
+    assert_eq!(advance(&mut state, BlackoutCut::Continue), NOTHING);
     assert_eq!(advance(&mut state, begin(Reach::NotReached)), NOTHING);
     assert_eq!(
-        advance(&mut state, Cut::SaveCompleted),
+        advance(&mut state, BlackoutCut::SaveCompleted),
         vec![
             Request::FinishSaveWrite,
             Request::StopMusic(MUSIC_STOP_DELAY),

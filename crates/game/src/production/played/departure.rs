@@ -259,7 +259,7 @@ impl Run {
                         if setup {
                             display::opening(
                                 &mut self.carry.video,
-                                scenes::zebes::FlightView::ShipAndSprites,
+                                scenes::zebes::ZebesView::ShipAndSprites,
                             );
                         }
                         let out = self.carry.station_cut(content, rules, station, cut)?;
@@ -269,7 +269,7 @@ impl Run {
                     CutTaken::FlightStarts(start, draw) => {
                         display::opening(
                             &mut self.carry.video,
-                            scenes::zebes::FlightView::MosaicPage,
+                            scenes::zebes::ZebesView::MosaicPage,
                         );
                         let mut flight = flight(start);
                         flight.validate(&content.flight).map_err(Fault::Flight)?;
@@ -317,7 +317,7 @@ impl Run {
     }
 }
 
-type DepartureCut = scenes::departure::Cut<samus_health::State, Oam>;
+type DepartureCut = scenes::departure::DepartureCut<samus_health::State, Oam>;
 type Taken = CutTaken<samus_health::State, Oam>;
 
 const fn station_stage(stage: ExplosionStage) -> Result<StationStage, Fault> {

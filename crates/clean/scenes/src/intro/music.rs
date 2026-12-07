@@ -9,13 +9,13 @@ pub enum Tune {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum MusicRequest {
+pub enum IntroMusic {
     Stop,
     Load(Tune),
     Play { after: u16 },
 }
 
-impl MusicRequest {
+impl IntroMusic {
     #[must_use]
     pub const fn delay(self) -> u16 {
         match self {
@@ -26,17 +26,17 @@ impl MusicRequest {
 }
 
 #[must_use]
-pub const fn tune_asked_for(tune: Tune) -> [MusicRequest; 2] {
-    [MusicRequest::Stop, MusicRequest::Load(tune)]
+pub const fn tune_asked_for(tune: Tune) -> [IntroMusic; 2] {
+    [IntroMusic::Stop, IntroMusic::Load(tune)]
 }
 
 #[must_use]
-pub const fn tune_asked_to_follow(tune: Tune) -> [MusicRequest; 3] {
+pub const fn tune_asked_to_follow(tune: Tune) -> [IntroMusic; 3] {
     let [stop, load] = tune_asked_for(tune);
     [
         stop,
         load,
-        MusicRequest::Play {
+        IntroMusic::Play {
             after: TUNE_STARTS_AFTER_LOADING,
         },
     ]

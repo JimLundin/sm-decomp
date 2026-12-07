@@ -12,9 +12,9 @@ use scenes::intro::state::{
 };
 use scenes::intro::{
     DiscoveryReply, DiscoveryRequest, Dissolve, DissolveSets, Equipment, FightReply,
-    FlashbackRequest, FrameInputs, IndexedColour, IntroContent, IntroEvent, IntroReport, Letter,
-    MusicRequest, PictureLayout, PictureName, RoomTurnAwaited, Rules, ScenePicture, Shows, Signal,
-    Step, TextTiles, TrackReply, Tune, begin_frame, step,
+    FlashbackRequest, FrameInputs, IndexedColour, IntroContent, IntroEvent, IntroMusic,
+    IntroReport, Letter, PictureLayout, PictureName, RoomTurnAwaited, Rules, ScenePicture, Shows,
+    Signal, Step, TextTiles, TrackReply, Tune, begin_frame, step,
 };
 use serde::{Deserialize, Serialize};
 use types::light::{FadeCount, Level, ScreenLight};
@@ -823,13 +823,13 @@ fn check_absent(failures: &mut Failures, absent: &[OutputField], report: &IntroR
     }
 }
 
-fn asked(request: MusicRequest) -> String {
+fn asked(request: IntroMusic) -> String {
     match request {
-        MusicRequest::Stop => "stop".to_owned(),
-        MusicRequest::Load(Tune::OpeningFirst) => "load first".to_owned(),
-        MusicRequest::Load(Tune::OpeningSecond) => "load second".to_owned(),
-        MusicRequest::Load(Tune::Pages) => "load pages".to_owned(),
-        MusicRequest::Play { after } => format!("play {after}"),
+        IntroMusic::Stop => "stop".to_owned(),
+        IntroMusic::Load(Tune::OpeningFirst) => "load first".to_owned(),
+        IntroMusic::Load(Tune::OpeningSecond) => "load second".to_owned(),
+        IntroMusic::Load(Tune::Pages) => "load pages".to_owned(),
+        IntroMusic::Play { after } => format!("play {after}"),
     }
 }
 

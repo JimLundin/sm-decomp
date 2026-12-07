@@ -5,8 +5,8 @@ use crate::state::video::{
 };
 use types::Pair;
 
-pub(super) fn select(registers: &mut Registers, view: scenes::zebes::FlightView) {
-    let flat = view == scenes::zebes::FlightView::MosaicPage;
+pub(super) fn select(registers: &mut Registers, view: scenes::zebes::ZebesView) {
+    let flat = view == scenes::zebes::ZebesView::MosaicPage;
     registers.mode = BgMode(if flat { 1 } else { 7 });
     registers.mode7.select = Mode7Select(if flat { 0 } else { 0x80 });
     registers.tilemaps = [
@@ -18,14 +18,14 @@ pub(super) fn select(registers: &mut Registers, view: scenes::zebes::FlightView)
     registers.tile_bases = [TileBases(if flat { 6 } else { 0 }), TileBases(0)];
     let mut main = Layers::default();
     main.insert(Layer::Objects);
-    if view != scenes::zebes::FlightView::SpritesOnly {
+    if view != scenes::zebes::ZebesView::SpritesOnly {
         main.insert(Layer::Bg1);
     }
     registers.main_screen = main;
     registers.sub_screen = Layers::default();
 }
 
-pub(super) fn opening(video: &mut Video, view: scenes::zebes::FlightView) {
+pub(super) fn opening(video: &mut Video, view: scenes::zebes::ZebesView) {
     select(&mut video.committed, view);
     select(&mut video.batch.registers, view);
 }

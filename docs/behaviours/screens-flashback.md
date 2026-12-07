@@ -330,7 +330,7 @@ Cells: place, size, X and Y offset from Mother Brain in pixels, beats after the 
   - `BrainEndures` (`MissileImpact`, `Toll`, `crosses`, `endure`)
   - `BrainFlashes` (`HurtColours`, `flash`, `hurt_colours`)
   - `EncounterStarts` (`AT_START`)
-  - `ReturnToPage` (`BREATH_FROM_START`, `IntroRequest::CuePageTwo`, `IntroRequest::HideSamus`,
+  - `ReturnToPage` (`BREATH_FROM_START`, `FightCue::CuePageTwo`, `FightCue::HideSamus`,
     `shake`)
 - [src/flashback/bursts.rs](../../crates/clean/scenes/src/flashback/bursts.rs)
   - `BurstsPulse` (`BLANK_HOLD`, `BLANK_HOLD_BEATS`, `BurstSize`, `BurstStart`, `CENTRE`,

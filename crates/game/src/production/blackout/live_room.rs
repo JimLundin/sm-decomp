@@ -7,7 +7,7 @@ use crate::production::played::{self, front_end};
 use crate::state::video::Video;
 use boss_ceres_ridley::ElevatorLock;
 use scenes::blackout::{
-    BlackoutTimer, FinishedPasses, PublishedPicture, StatusBarFrames, TimerSprite,
+    BlackoutPicture, BlackoutTimer, FinishedPasses, StatusBarFrames, TimerSprite,
 };
 use types::light::{Level, ScreenLight};
 use types::options::Language;
@@ -51,7 +51,7 @@ impl LiveRoom {
             scene: BlackoutState {
                 phase: BlackoutPhase::Shaft,
                 light,
-                published: PublishedPicture {
+                published: BlackoutPicture {
                     light,
                     timer_sprites: sprites(&room.clock_picture.published),
                     colours: picture::colours(&room.room_video.video.memory.cgram)?,

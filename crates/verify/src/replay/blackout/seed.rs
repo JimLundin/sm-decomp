@@ -7,8 +7,8 @@ use import::rom::{Lorom, RomAddress};
 use oracle_record::FrameRecord;
 use save_files::SaveFormat;
 use scenes::blackout::{
-    BlackoutPhase, BlackoutState, BlackoutTimer, FinishedPasses, OrdinaryHudInputs,
-    PreparedPicture, PublishedPicture, RoomName, ShaftStage, StatusBarFrames, StatusBarStock,
+    BlackoutPhase, BlackoutPicture, BlackoutState, BlackoutTimer, FinishedPasses,
+    OrdinaryHudInputs, PreparedPicture, RoomName, ShaftStage, StatusBarFrames, StatusBarStock,
     TimerActivity, TimerCentiseconds, TimerSprite, WorkPass,
 };
 use std::num::Wrapping;
@@ -105,7 +105,7 @@ pub(in crate::replay) fn read(
             }
         },
         light: light(super::byte(ram, 0x51)? & 15),
-        published: PublishedPicture {
+        published: BlackoutPicture {
             light: light(r.ppu.inidisp & 15),
             timer_sprites: timer_sprites(&video.memory.oam),
             colours: colours(r)?,

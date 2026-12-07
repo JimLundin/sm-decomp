@@ -2,18 +2,18 @@ use core::num;
 
 use types::zebes::ZebesScene;
 
-use crate::zebes::state::{PictureMotion, ScenePicture, UpwardSpeed, ZebesStage, ZebesState};
+use crate::zebes::state::{PictureMotion, UpwardSpeed, ZebesPicture, ZebesStage, ZebesState};
 
 const PLANET_ACCELERATION: u16 = 64;
 const STAR_ACCELERATION: u16 = 32;
 const POSITION_PER_SPEED: u32 = 256;
 const EXIT_Y: i16 = -128;
 
-const fn acceleration(which: ScenePicture) -> Option<u16> {
+const fn acceleration(which: ZebesPicture) -> Option<u16> {
     match which {
-        ScenePicture::Planet => Some(PLANET_ACCELERATION),
-        ScenePicture::Stars(_) => Some(STAR_ACCELERATION),
-        ScenePicture::English | ScenePicture::Japanese => None,
+        ZebesPicture::Planet => Some(PLANET_ACCELERATION),
+        ZebesPicture::Stars(_) => Some(STAR_ACCELERATION),
+        ZebesPicture::English | ZebesPicture::Japanese => None,
     }
 }
 
@@ -29,7 +29,7 @@ fn rise(motion: PictureMotion, acceleration: u16) -> PictureMotion {
 }
 
 pub fn slide(state: &mut ZebesState, scene: &ZebesScene) {
-    let last_field = ScenePicture::Stars(scene.planet.last_field);
+    let last_field = ZebesPicture::Stars(scene.planet.last_field);
     let mut last_field_left = false;
     for (which, placed) in &mut state.pictures {
         let (Some(motion), Some(acceleration)) = (*placed, acceleration(which)) else {

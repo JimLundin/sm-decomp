@@ -1,7 +1,7 @@
 use enum_map::EnumMap;
 use types::{Parity, RowColours};
 
-use crate::flashback::brain::{self, IntroRequest, MissileImpact, Toll};
+use crate::flashback::brain::{self, FightCue, MissileImpact, Toll};
 use crate::flashback::bursts;
 use crate::flashback::contacts::{ReturnDissolve, RoomPlay, ShotId};
 use crate::flashback::palette::FlashRow;
@@ -16,7 +16,7 @@ pub struct Effects {
     pub missile_impact: Option<ShotId>,
     pub ring_knockback: Option<RingKnockback>,
     pub palette: Option<FlashRow>,
-    pub intro: Option<IntroRequest>,
+    pub intro: Option<FightCue>,
 }
 
 pub const fn admit_start(state: &mut EncounterState, background_y: RoomBackgroundY) {
@@ -66,7 +66,7 @@ fn later_beat(
     let shaking_at_start = matches!(phase_at_start, Some(BrainPhase::Shaking { .. }));
     let ring_knockback = rings::advance(state, shaking_at_start, play.samus_x);
     bursts::pulse(&mut state.bursts);
-    if brain_beat.intro == Some(IntroRequest::HideSamus) {
+    if brain_beat.intro == Some(FightCue::HideSamus) {
         state.bursts = EnumMap::<BurstPlace, _>::default();
     }
     land(state, brain_beat.impact);

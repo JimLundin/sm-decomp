@@ -38,12 +38,12 @@ level) or lit at its level. The logo's fades are rows of that spec's fade table,
 | Quantity | Units and domain type | Read by |
 | --- | --- | --- |
 | stage | `PowerOnStage`: `BeforeLogo`, `Brightening`, `Held`, `Dimming`, `SoundLoading`, `Settling` | every entry |
-| frames of the hold left | `HoldFrames`, whole finished frames, 0 to the hold, only while `Held` | `LogoHeld` |
+| frames of the hold left | `LogoHoldFrames`, whole finished frames, 0 to the hold, only while `Held` | `LogoHeld` |
 | screen | `ScreenLight`, the [screen-light spec](screen-light.md)'s: `Blank(Level)` or `Lit(Level)`; `Level` 0 to 15 | `LogoBrightens`, `LogoHeld`, `LogoDims`, output |
 | finished frames | `FinishedFrames`, frames, 16 bits, wrapping | `FramesCounted`, output |
 
 These four quantities are the boot model's complete `PowerOnState`. The model also owns
-`PowerOnStage`, `HoldFrames`, and `FinishedFrames`. The screen uses the shared
+`PowerOnStage`, `LogoHoldFrames`, and `FinishedFrames`. The screen uses the shared
 `ScreenLight`. A caller can set any combination the table allows, read it back, carry it
 forward and restore it. At power-on the State is `BeforeLogo`, `Blank(15)` and 0 finished
 frames.

@@ -18,7 +18,7 @@ pub(super) fn step(
     if work == CutEnd::Finished {
         boot.oam_dma.upload_oam();
     }
-    let boot_end = scenes::boot::FrameEnd {
+    let boot_end = scenes::boot::PowerOnFrame {
         work,
         upload: end.upload,
     };

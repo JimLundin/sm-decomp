@@ -422,7 +422,7 @@ impl Actors {
             room.actor.health = room.actor.health.apply_ring_protection(protection);
             room.actor.samus.movement.apply_ring_push(hit);
         }
-        let hiding = effects.intro == Some(flashback::IntroRequest::HideSamus);
+        let hiding = effects.intro == Some(flashback::FightCue::HideSamus);
         battle.weapon_draws = if visible && !hiding {
             battle.cannon.drawn(movie);
             missiles::draw_twice(&mut room.actor.shots, VIEW, &content.missiles)
@@ -439,7 +439,7 @@ impl Actors {
             },
         );
         Ok(FightTurn {
-            reply: if effects.intro == Some(flashback::IntroRequest::CuePageTwo) {
+            reply: if effects.intro == Some(flashback::FightCue::CuePageTwo) {
                 FightReply::ReadyToReturn
             } else {
                 FightReply::Fighting

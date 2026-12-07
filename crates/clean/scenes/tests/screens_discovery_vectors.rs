@@ -8,7 +8,7 @@ use scenes::discovery::scene::{
     ShellPictures, Shown, SoundOffer, SoundRef, SpriteRef, Track,
 };
 use scenes::discovery::{
-    CutEnd, DiscoveryReport, DiscoveryRequest, DiscoveryRoom, Drawing, Encounter, Figure,
+    CutEnd, DiscoveryDrawing, DiscoveryReport, DiscoveryRequest, DiscoveryRoom, Encounter, Figure,
     PictureGroup, Publication, RoomView,
 };
 use serde::Deserialize;
@@ -393,7 +393,7 @@ fn restore(fields: &Fields, home: RoomPoint) -> DiscoveryState {
     }
 }
 
-fn picture_of(drawings: &[Drawing], figure: Figure, names: &Names) -> String {
+fn picture_of(drawings: &[DiscoveryDrawing], figure: Figure, names: &Names) -> String {
     drawings
         .iter()
         .find(|drawing| drawing.figure == figure)
@@ -426,7 +426,7 @@ const fn speeds(motion: BabyMotion) -> (i8, i8) {
 fn observe(
     state: &DiscoveryState,
     report: &DiscoveryReport<RoomFigure>,
-    drawings: &[Drawing],
+    drawings: &[DiscoveryDrawing],
     names: &Names,
 ) -> Fields {
     let motion = state.baby.map(|baby| baby.motion);
@@ -557,7 +557,7 @@ fn quiet<F>() -> DiscoveryReport<F> {
 
 fn picture_observation(
     picture: &Publication<RoomFigure>,
-    drawings: &[Drawing],
+    drawings: &[DiscoveryDrawing],
 ) -> PictureObservation {
     match picture {
         Publication::Unpublished => PictureObservation::Missing(MissingPicture::Unpublished),

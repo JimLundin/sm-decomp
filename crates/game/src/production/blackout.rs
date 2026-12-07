@@ -12,11 +12,11 @@ pub use hud::{HudContent, LockedHud};
 use interface_hud::{Countdown, CountdownInputs, CountdownPicture, FinishedFrames};
 pub use live_room::{LiveRoom, ReadyForBlank, TransferFault};
 pub use picture::Platform;
+use scenes::blackout::{BlackoutCut as Part, PassSprite, Reach, RoomPass, Surroundings};
 use scenes::blackout::{
     BlackoutPhase, BlackoutState, DepartureHandoff, FlightRoute, Health, Mover, OrdinaryHudInputs,
     ShaftStage, TimerActivity, TimerCentiseconds, TimerSprite, WorkPass,
 };
-use scenes::blackout::{Cut as Part, PassSprite, Reach, RoomPass, Surroundings};
 pub use scenes::blackout::{Request, RoomWork, SoundChannel};
 use serde::{Deserialize, Serialize};
 use types::light::ScreenLight;

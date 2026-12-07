@@ -7,7 +7,7 @@ use types::{Fixed, Pair, Parts, Px, Side, px};
 use crate::flashback::clip;
 use crate::flashback::ranks;
 use crate::flashback::state::{
-    Animation, DrawRank, EncounterState, HoldBeats, PairSchedule, Ring, RingPair, RingPath,
+    ClipProgress, DrawRank, EncounterState, HoldBeats, PairSchedule, Ring, RingPair, RingPath,
     RingStep,
 };
 
@@ -190,7 +190,7 @@ fn spawned(path: RingPath, rank: DrawRank) -> Ring {
             x: px(spawn.x),
             y: px(spawn.y),
         },
-        clip: Animation {
+        clip: ClipProgress {
             step: RingStep::FormingFirst,
             hold: RING_IMAGE_HOLD,
         },
@@ -221,7 +221,7 @@ fn sweep(
 }
 
 fn fate(path: RingPath, ring: Ring, shaking_at_start: bool, samus_x: Px) -> RingFate {
-    let clip = clip::advanced(ring.clip, |step| Animation {
+    let clip = clip::advanced(ring.clip, |step| ClipProgress {
         step: next_ring_step(step),
         hold: RING_IMAGE_HOLD,
     });

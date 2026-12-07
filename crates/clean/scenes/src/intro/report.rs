@@ -1,7 +1,7 @@
 use crate::intro::state::{ColourSet, TextPlace};
 use types::{Pair, Palette, Px};
 
-use crate::intro::music::MusicRequest;
+use crate::intro::music::IntroMusic;
 use crate::intro::script::{Letter, PictureName};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -97,7 +97,7 @@ pub struct IntroReport {
     pub baby: Option<ShownPicture>,
     pub caret: Option<ShownPicture>,
     pub events: Vec<IntroEvent>,
-    pub music: Vec<MusicRequest>,
+    pub music: Vec<IntroMusic>,
 }
 
 impl IntroReport {

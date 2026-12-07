@@ -9,7 +9,7 @@ use types::zebes::SubtitleChoice;
 
 use crate::blackout::hud::{CountdownRuns, Health, LockedStatusBar, Mover, OrdinaryHudInputs};
 use crate::blackout::state::{
-    BlackoutPhase, BlackoutState, FlightRoute, PreparedPicture, PublishedPicture, ShaftStage,
+    BlackoutPhase, BlackoutPicture, BlackoutState, FlightRoute, PreparedPicture, ShaftStage,
     TimerActivity, TimerCentiseconds, TimerSprite, WaitPasses, WorkPass,
 };
 
@@ -30,7 +30,7 @@ pub struct Surroundings {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Cut {
+pub enum BlackoutCut {
     Begin(Surroundings),
     Continue,
     VerticalIntervalEnded,
@@ -110,13 +110,13 @@ pub enum Request {
     DispatchExplosion(Box<DepartureHandoff>),
 }
 
-pub fn advance(state: &mut BlackoutState, cut: Cut) -> Vec<Request> {
+pub fn advance(state: &mut BlackoutState, cut: BlackoutCut) -> Vec<Request> {
     match cut {
-        Cut::Begin(surroundings) => begin(state, surroundings),
-        Cut::Continue => Vec::new(),
-        Cut::VerticalIntervalEnded => vertical_interval_ended(state),
-        Cut::SaveCompleted => save_completed(state),
-        Cut::Published(colours) => {
+        BlackoutCut::Begin(surroundings) => begin(state, surroundings),
+        BlackoutCut::Continue => Vec::new(),
+        BlackoutCut::VerticalIntervalEnded => vertical_interval_ended(state),
+        BlackoutCut::SaveCompleted => save_completed(state),
+        BlackoutCut::Published(colours) => {
             publish(state, *colours);
             Vec::new()
         }
@@ -276,7 +276,7 @@ fn publish(state: &mut BlackoutState, colours: Palette) {
             if let WorkPass::Prepared(picture) =
                 core::mem::replace(&mut state.pass, WorkPass::Finished)
             {
-                state.published = PublishedPicture {
+                state.published = BlackoutPicture {
                     light: state.light,
                     timer_sprites: picture.timer_sprites,
                     colours,

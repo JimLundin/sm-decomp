@@ -6,7 +6,9 @@ use types::Pair;
 use crate::flashback::brain::BRAIN_ORIGIN;
 use crate::flashback::clip;
 use crate::flashback::ranks;
-use crate::flashback::state::{Animation, Burst, BurstPlace, BurstStep, EncounterState, HoldBeats};
+use crate::flashback::state::{
+    BurstPlace, BurstStep, ClipProgress, EncounterState, FlashbackBurst, HoldBeats,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BurstSize {
@@ -115,17 +117,17 @@ const fn next_burst_step(step: BurstStep) -> BurstStep {
     }
 }
 
-fn burst_after(step: BurstStep, size: BurstSize) -> Animation<BurstStep> {
+fn burst_after(step: BurstStep, size: BurstSize) -> ClipProgress<BurstStep> {
     let next = next_burst_step(step);
     let hold = if next == BurstStep::Blank {
         BLANK_HOLD
     } else {
         image_hold(size)
     };
-    Animation { step: next, hold }
+    ClipProgress { step: next, hold }
 }
 
-pub fn pulse(bursts: &mut EnumMap<BurstPlace, Option<Burst>>) {
+pub fn pulse(bursts: &mut EnumMap<BurstPlace, Option<FlashbackBurst>>) {
     for (place, slot) in bursts.iter_mut() {
         if let Some(burst) = slot {
             let size = BurstSize::at(place);
@@ -138,12 +140,12 @@ pub fn reserve(state: &mut EncounterState) {
     let mut taken = ranks::taken(state);
     for (place, slot) in &mut state.bursts {
         let start = burst_start(place);
-        *slot = Some(Burst {
+        *slot = Some(FlashbackBurst {
             at: Pair {
                 x: BRAIN_ORIGIN.x + num::Wrapping(start.offset.x.cast_unsigned()),
                 y: BRAIN_ORIGIN.y + num::Wrapping(start.offset.y.cast_unsigned()),
             },
-            clip: Animation {
+            clip: ClipProgress {
                 step: BurstStep::Waiting,
                 hold: start.delay,
             },

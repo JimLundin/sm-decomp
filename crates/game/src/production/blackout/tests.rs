@@ -1,7 +1,7 @@
 use super::*;
 use ::save_files::SaveFormat;
 use scenes::blackout::{
-    BlackoutTimer, FinishedPasses, PreparedPicture, PublishedPicture, RoomName, StatusBarFrames,
+    BlackoutPicture, BlackoutTimer, FinishedPasses, PreparedPicture, RoomName, StatusBarFrames,
     StatusBarStock, TimerSprite, WaitPasses,
 };
 use types::Palette;
@@ -43,7 +43,7 @@ fn pending() -> (State, Content) {
         scene: BlackoutState {
             phase: BlackoutPhase::AwaitBlank,
             light: ScreenLight::BLACK,
-            published: PublishedPicture {
+            published: BlackoutPicture {
                 light: ScreenLight::FULL,
                 timer_sprites: vec![TimerSprite(29)],
                 colours: Palette([types::Colour::BLACK; types::PALETTE_SLOTS]),

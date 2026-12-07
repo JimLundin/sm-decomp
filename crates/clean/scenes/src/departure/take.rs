@@ -1,5 +1,7 @@
 use crate::cut::CutEnd;
-use crate::departure::cut::{Cut, LoadAsk, LoaderWork, SceneReport, StationHandsOn, StationStage};
+use crate::departure::cut::{
+    DepartureCut, LoadAsk, LoaderWork, SceneReport, StationHandsOn, StationStage,
+};
 use crate::departure::outcome::{CutTaken, FlightStart, LoadOpening, RandomDraw};
 use crate::departure::state::{
     CarriedDestination, DepartureScene, DepartureState, EntryDoor, FlightDestination, LoadStage,
@@ -8,11 +10,11 @@ use crate::departure::state::{
 
 pub fn take_cut<Health, Sprites>(
     state: &mut DepartureState,
-    cut: Cut<Health, Sprites>,
+    cut: DepartureCut<Health, Sprites>,
 ) -> CutTaken<Health, Sprites> {
     match cut {
-        Cut::Scene(end, report) => scene_cut(state, end, report),
-        Cut::Loader(work) => loader_cut(state, work),
+        DepartureCut::Scene(end, report) => scene_cut(state, end, report),
+        DepartureCut::Loader(work) => loader_cut(state, work),
     }
 }
 

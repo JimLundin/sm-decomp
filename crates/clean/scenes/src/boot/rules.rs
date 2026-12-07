@@ -1,13 +1,13 @@
 use types::light::{AtEnd, FadeRow, Levels, Pace, Way};
 
-use crate::boot::state::HoldFrames;
+use crate::boot::state::LogoHoldFrames;
 
-const REFERENCE_HOLD: HoldFrames = HoldFrames(120);
+const REFERENCE_HOLD: LogoHoldFrames = LogoHoldFrames(120);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rules {
     pub fade_step: Levels,
-    pub hold: HoldFrames,
+    pub hold: LogoHoldFrames,
 }
 
 impl Rules {

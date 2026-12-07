@@ -1,13 +1,13 @@
 use types::light::{Level, ScreenLight};
 
 use crate::boot::fade::LogoFade;
-use crate::boot::frame::{DriverUpload, FrameEnd, Outcome};
+use crate::boot::frame::{DriverUpload, Outcome, PowerOnFrame};
 use crate::boot::rules::Rules;
-use crate::boot::state::{FinishedFrames, HoldFrames, PowerOnStage, PowerOnState};
+use crate::boot::state::{FinishedFrames, LogoHoldFrames, PowerOnStage, PowerOnState};
 use crate::cut::CutEnd;
 
 #[must_use]
-pub const fn step(rules: Rules, state: PowerOnState, frame: FrameEnd) -> Outcome {
+pub const fn step(rules: Rules, state: PowerOnState, frame: PowerOnFrame) -> Outcome {
     let frames = frames_counted(state.frames, frame.work);
     let next = match (state.stage, frame.work) {
         (PowerOnStage::Settling, CutEnd::Finished) => return Outcome::TitleBegins,
@@ -51,10 +51,10 @@ const fn quiet_until_the_logo(frames: FinishedFrames) -> PowerOnState {
     }
 }
 
-const fn logo_held(rules: Rules, left: HoldFrames, frames: FinishedFrames) -> PowerOnState {
+const fn logo_held(rules: Rules, left: LogoHoldFrames, frames: FinishedFrames) -> PowerOnState {
     match left.0.checked_sub(1) {
         Some(still_left) => PowerOnState {
-            stage: PowerOnStage::Held(HoldFrames(still_left)),
+            stage: PowerOnStage::Held(LogoHoldFrames(still_left)),
             screen: ScreenLight::Lit(Level::FULL),
             frames,
         },

@@ -18,8 +18,8 @@ use scenes::intro::state::{
     ScriptPlace, Shows, StageWait, TextPlace,
 };
 use scenes::intro::{
-    Equipment, FightReply, FlashbackRequest, IntroContent, IntroEvent, IntroReport as Frame,
-    Language, MusicRequest, PictureLayout, Rules, TextTiles, TrackReply,
+    Equipment, FightReply, FlashbackRequest, IntroContent, IntroEvent, IntroMusic,
+    IntroReport as Frame, Language, PictureLayout, Rules, TextTiles, TrackReply,
 };
 use std::path::Path;
 use types::light::{FadeCount, Level, ScreenLight};
@@ -1021,7 +1021,7 @@ fn music_requests(began: &FrameRecord, current: &FrameRecord) -> Result<Vec<u16>
         .collect()
 }
 
-fn music_code(request: MusicRequest) -> u16 {
+fn music_code(request: IntroMusic) -> u16 {
     use game::production::played::front_end::Sound;
     super::screens::sound_code(Sound::IntroMusic(request))
         .map_or(0, |[_, low, high]| u16::from_le_bytes([low, high]))

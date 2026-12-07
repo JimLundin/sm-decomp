@@ -9,7 +9,7 @@ use game::production::{
 use game::state::owned::OwnedState;
 use game::state::video::Oam;
 use oracle_record::FrameRecord;
-use scenes::zebes::{ColourEffectRequest, FlightView, ScenePicture, ZebesStage};
+use scenes::zebes::{ColourEffectRequest, ZebesPicture, ZebesStage, ZebesView};
 use types::Fixed;
 use types::light::{FadeCount, ScreenLight};
 use types::zebes::{StarField, SubtitleChoice};
@@ -31,14 +31,14 @@ const LANDING_SITE: u16 = 0x22;
 const CERES_START: u16 = 0x1f;
 const SUBTITLES: usize = 0x09e2;
 
-const PICTURES: [(ScenePicture, usize, u16); 7] = [
-    (ScenePicture::Planet, 30, 0x9558),
-    (ScenePicture::Stars(StarField::First), 28, 0x975e),
-    (ScenePicture::Stars(StarField::Second), 26, 0x979c),
-    (ScenePicture::Stars(StarField::Third), 24, 0x97bc),
-    (ScenePicture::Stars(StarField::Fourth), 22, 0x97d2),
-    (ScenePicture::English, 20, 0x9654),
-    (ScenePicture::Japanese, 18, 0x968d),
+const PICTURES: [(ZebesPicture, usize, u16); 7] = [
+    (ZebesPicture::Planet, 30, 0x9558),
+    (ZebesPicture::Stars(StarField::First), 28, 0x975e),
+    (ZebesPicture::Stars(StarField::Second), 26, 0x979c),
+    (ZebesPicture::Stars(StarField::Third), 24, 0x97bc),
+    (ZebesPicture::Stars(StarField::Fourth), 22, 0x97d2),
+    (ZebesPicture::English, 20, 0x9654),
+    (ZebesPicture::Japanese, 18, 0x968d),
 ];
 
 pub(super) fn starts(seed: &FrameRecord) -> Result<bool, Outcome> {
@@ -231,9 +231,9 @@ pub(super) fn actual(
         quantity(
             "view",
             match picture.view {
-                FlightView::MosaicPage => 0,
-                FlightView::ShipAndSprites => 1,
-                FlightView::SpritesOnly => 2,
+                ZebesView::MosaicPage => 0,
+                ZebesView::ShipAndSprites => 1,
+                ZebesView::SpritesOnly => 2,
             },
         ),
         packed("counter", [counter, beat]),

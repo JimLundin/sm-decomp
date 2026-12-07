@@ -49,7 +49,7 @@ pub enum SceneReport<Health, Sprites> {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Cut<Health, Sprites> {
+pub enum DepartureCut<Health, Sprites> {
     Scene(CutEnd, SceneReport<Health, Sprites>),
     Loader(LoaderWork),
 }

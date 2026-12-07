@@ -2,8 +2,8 @@ use crate::intent::{SpriteDraw, on_screen};
 use data::assets::flashback::Scene;
 use scenes::flashback::{Art, BurstSize};
 pub use scenes::flashback::{
-    Effects, EncounterState, FlashRow, IntroRequest, ReturnDissolve, RingKnockback,
-    RoomBackgroundY, RoomPlay, Rules, ShotCandidate, ShotId, ShotKind,
+    Effects, EncounterState, FightCue, FlashRow, ReturnDissolve, RingKnockback, RoomBackgroundY,
+    RoomPlay, Rules, ShotCandidate, ShotId, ShotKind,
 };
 use types::{Pair, Palette, Parity, Px, ROW_COLOURS, RowColours};
 
@@ -29,7 +29,7 @@ pub fn draw(state: &EncounterState, art: &Scene, camera: Pair<Px>) -> SpriteDraw
         let clip = match picture.art {
             Art::MotherBrain => art.brain.as_slice(),
             Art::Ring(_) => art.ring.as_slice(),
-            Art::Burst { size, .. } => match size {
+            Art::FlashbackBurst { size, .. } => match size {
                 BurstSize::Small => art.small_burst.as_slice(),
                 BurstSize::Large => art.large_burst.as_slice(),
             },

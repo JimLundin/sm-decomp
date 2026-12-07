@@ -2,7 +2,7 @@ use types::colour_effects::ColourEffectRef;
 use types::plane::{PlaneTransform, transform};
 use types::zebes::{DrawingPages, PaletteRef, PixelPoint, SpritePictureRef, ZebesScene};
 
-use crate::zebes::state::{FlightView, MosaicWidth, ZebesState};
+use crate::zebes::state::{MosaicWidth, ZebesState, ZebesView};
 use types::light::ScreenLight;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -13,8 +13,8 @@ pub struct SpriteDraw {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct PublishedPicture {
-    pub view: FlightView,
+pub struct ZebesPublication {
+    pub view: ZebesView,
     pub light: ScreenLight,
     pub mosaic: MosaicWidth,
     pub plane: PlaneTransform,
@@ -74,12 +74,12 @@ impl Requests {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ZebesReport {
-    pub picture: PublishedPicture,
+    pub picture: ZebesPublication,
     pub requests: Requests,
 }
 
 #[must_use]
-pub fn publish(state: &ZebesState, scene: &ZebesScene) -> PublishedPicture {
+pub fn publish(state: &ZebesState, scene: &ZebesScene) -> ZebesPublication {
     let sprites = state
         .pictures
         .iter()
@@ -93,7 +93,7 @@ pub fn publish(state: &ZebesState, scene: &ZebesScene) -> PublishedPicture {
             })
         })
         .collect();
-    PublishedPicture {
+    ZebesPublication {
         view: state.view,
         light: state.light,
         mosaic: state.mosaic,

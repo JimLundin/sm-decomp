@@ -4,9 +4,9 @@ use std::collections::BTreeMap;
 
 use enum_map::EnumMap;
 use scenes::zebes::{
-    CaptionAge, ColourEffectRequest, FlightView, FrameAdvance, HoldFrames, MosaicWidth,
-    PictureMotion, PlacedPictures, QuarterBeat, Rules, ScenePicture, StartingPalette, UpwardSpeed,
-    ZebesReport, ZebesStage, ZebesState,
+    CaptionAge, ColourEffectRequest, FrameAdvance, HoldFrames, MosaicWidth, PictureMotion,
+    PlacedPictures, QuarterBeat, Rules, StartingPalette, UpwardSpeed, ZebesPicture, ZebesReport,
+    ZebesStage, ZebesState, ZebesView,
 };
 use serde::Deserialize;
 use types::colour_effects::ColourEffectRef;
@@ -172,12 +172,12 @@ fn content_id(name: &str) -> u16 {
     u16::try_from(place).unwrap()
 }
 
-fn label(name: &str) -> ScenePicture {
+fn label(name: &str) -> ZebesPicture {
     match name {
-        "Planet" => ScenePicture::Planet,
-        "English" => ScenePicture::English,
-        "Japanese" => ScenePicture::Japanese,
-        star => ScenePicture::Stars(star_field(star)),
+        "Planet" => ZebesPicture::Planet,
+        "English" => ZebesPicture::English,
+        "Japanese" => ZebesPicture::Japanese,
+        star => ZebesPicture::Stars(star_field(star)),
     }
 }
 
@@ -276,11 +276,11 @@ fn stage(snapshot: &Snapshot) -> ZebesStage {
     }
 }
 
-fn view(name: &str) -> FlightView {
+fn view(name: &str) -> ZebesView {
     match name {
-        "MosaicPage" => FlightView::MosaicPage,
-        "ShipAndSprites" => FlightView::ShipAndSprites,
-        "SpritesOnly" => FlightView::SpritesOnly,
+        "MosaicPage" => ZebesView::MosaicPage,
+        "ShipAndSprites" => ZebesView::ShipAndSprites,
+        "SpritesOnly" => ZebesView::SpritesOnly,
         other => panic!("unknown view {other}"),
     }
 }
@@ -604,7 +604,7 @@ fn a_flight_is_seen_in_order_with_one_handoff_on_its_last_cut() {
     let last = &reports[first_complete];
     assert_eq!(last.picture.light, ScreenLight::BLACK);
     assert_eq!(last.picture.sprites.len(), 0);
-    assert_eq!(last.picture.view, FlightView::SpritesOnly);
+    assert_eq!(last.picture.view, ZebesView::SpritesOnly);
     assert_eq!(last.picture.plane, transform(PlanePose::CLEARED));
 }
 

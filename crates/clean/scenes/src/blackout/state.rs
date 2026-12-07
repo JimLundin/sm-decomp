@@ -46,7 +46,7 @@ pub struct PreparedPicture {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct PublishedPicture {
+pub struct BlackoutPicture {
     pub light: ScreenLight,
     pub timer_sprites: Vec<TimerSprite>,
     pub colours: Palette,
@@ -88,7 +88,7 @@ pub enum BlackoutPhase {
 pub struct BlackoutState {
     pub phase: BlackoutPhase,
     pub light: ScreenLight,
-    pub published: PublishedPicture,
+    pub published: BlackoutPicture,
     pub pass: WorkPass,
     pub timer: BlackoutTimer,
     pub shaft: ShaftStage,

@@ -44,14 +44,14 @@ impl PictureMotion {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, Serialize, Deserialize)]
-pub enum ScenePicture {
+pub enum ZebesPicture {
     Planet,
     Stars(StarField),
     English,
     Japanese,
 }
 
-impl ScenePicture {
+impl ZebesPicture {
     #[must_use]
     pub fn content(self, scene: &ZebesScene) -> Option<PlacedPicture> {
         match self {
@@ -63,14 +63,14 @@ impl ScenePicture {
     }
 }
 
-pub type PlacedPictures = EnumMap<ScenePicture, Option<PictureMotion>>;
+pub type PlacedPictures = EnumMap<ZebesPicture, Option<PictureMotion>>;
 
 const WIDEST_BLOCK: u16 = 9;
 const SINGLE_PIXEL: u16 = 1;
 const LAST_BEAT: u16 = 3;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum FlightView {
+pub enum ZebesView {
     MosaicPage,
     ShipAndSprites,
     SpritesOnly,
@@ -128,7 +128,7 @@ pub enum ZebesStage {
 #[serde(deny_unknown_fields)]
 pub struct ZebesState {
     pub stage: ZebesStage,
-    pub view: FlightView,
+    pub view: ZebesView,
     pub light: ScreenLight,
     pub mosaic: MosaicWidth,
     pub pose: PlanePose,
@@ -140,7 +140,7 @@ impl ZebesState {
     pub fn pending() -> Self {
         Self {
             stage: ZebesStage::Pending,
-            view: FlightView::MosaicPage,
+            view: ZebesView::MosaicPage,
             light: ScreenLight::BLACK,
             mosaic: MosaicWidth::SINGLE_PIXEL,
             pose: PlanePose::CLEARED,

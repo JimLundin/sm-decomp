@@ -7,7 +7,7 @@ use types::light::{
 };
 use types::plane::{PlaneAngle, PlanePose, PlaneZoom};
 
-use crate::explosion::events::{MusicDelay, MusicRequest, SceneEvent};
+use crate::explosion::events::{MusicDelay, SceneEvent, StationMusic};
 use crate::explosion::{plane, sky};
 use crate::music::TrackReply;
 
@@ -29,15 +29,15 @@ pub const STATION_BRIGHTENS: FadeRow = FadeRow {
 
 const SETUP_MUSIC: [SceneEvent; 3] = [
     SceneEvent::RequestMusic {
-        request: MusicRequest::Stop,
+        request: StationMusic::Stop,
         delay: MusicDelay(8),
     },
     SceneEvent::RequestMusic {
-        request: MusicRequest::CeresMusicData,
+        request: StationMusic::CeresMusicData,
         delay: MusicDelay(8),
     },
     SceneEvent::RequestMusic {
-        request: MusicRequest::ZebesFlightSong,
+        request: StationMusic::ZebesFlightSong,
         delay: MusicDelay(14),
     },
 ];
