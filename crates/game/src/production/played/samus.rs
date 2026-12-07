@@ -47,14 +47,6 @@ impl State {
     }
 }
 
-pub(super) const fn jump_button(held: types::Buttons) -> JumpButton {
-    if held.any(types::button::JUMP) {
-        JumpButton::Held
-    } else {
-        JumpButton::Up
-    }
-}
-
 #[derive(Clone, Copy)]
 pub(super) struct TurnInputs {
     pub held: types::Buttons,
@@ -187,7 +179,7 @@ impl State {
             moved.request_getaway();
         }
         let outcome = her.outcome.clone().ok_or(Fault::Geometry)?;
-        self.played(moved, &her, jump_button(inputs.held));
+        self.played(moved, &her, JumpButton::of(inputs.held));
         Ok(outcome)
     }
 

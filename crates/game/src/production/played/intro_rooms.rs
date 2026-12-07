@@ -364,7 +364,7 @@ impl State {
         }
         actor
             .samus
-            .played(her.samus, &her, samus::jump_button(pad.held));
+            .played(her.samus, &her, player::movement::JumpButton::of(pad.held));
         actor.carry.demo = pad;
         self.phase = Some(Phase::Played(active));
         Ok(FirstTurn {
