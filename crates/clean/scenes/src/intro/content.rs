@@ -1,6 +1,7 @@
 use crate::intro::state::{BabyScript, CaretScript, EyesScript, PageScript};
 use enum_map::{Enum, EnumMap};
-use types::{Colour, Pair, Palette, Px};
+use render::{Colour, Palette};
+use types::{Pair, Px};
 
 use crate::intro::script::Script;
 

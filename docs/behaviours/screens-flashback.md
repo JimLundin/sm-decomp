@@ -1,6 +1,6 @@
 # Mother Brain in the Zebes flashback
 
-Mechanisms: types::palette
+Mechanisms: render::palette
 
 ## Header
 

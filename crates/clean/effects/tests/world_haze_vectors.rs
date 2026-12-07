@@ -4,8 +4,8 @@ use effects::haze::{
     BandIntent, DisplayIntent, HazeBands, HazeChange, HazeColour, HazeFade, HazeLevel, HazePeak,
     HazeState, HazeStep, ThirdBackground, ordinary_opportunity,
 };
+use render::Colour;
 use serde::Deserialize;
-use types::Colour;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

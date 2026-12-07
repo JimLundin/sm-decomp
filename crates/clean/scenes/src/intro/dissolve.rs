@@ -1,5 +1,5 @@
 use crate::intro::state::{FadingColour, FadingColours, IntroStage, IntroState};
-use types::{Colour, Palette};
+use render::{Colour, Palette};
 
 use crate::intro::content::{Dissolve, IntroContent};
 use crate::intro::report::{

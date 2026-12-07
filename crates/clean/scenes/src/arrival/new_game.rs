@@ -1,6 +1,7 @@
 use crate::arrival::state::ArrivalState;
+use render::Palette;
 use types::light::ScreenLight;
-use types::{Facing, Pair, Palette, Px, StationId};
+use types::{Facing, Pair, Px, StationId};
 
 use crate::arrival::start::Start;
 

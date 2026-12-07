@@ -8,7 +8,7 @@ moving as she was. Written behaviour first, from the oracle's records over time.
 
 ## Header
 
-Mechanisms: types::palette
+Mechanisms: render::palette
 
 **Scope: the first of the domain's pieces.** The plan's R1, doors and elevators between rooms,
 is specced in pieces. This piece is the passage from one room to the next by a door: from the

@@ -13,7 +13,7 @@ use game::{
 #[cfg(test)]
 use import::rom::Rom;
 use oracle_record::FrameRecord;
-use types::{Colour, PALETTE_SLOTS, Palette, ROW_COLOURS};
+use render::{Colour, PALETTE_SLOTS, Palette, ROW_COLOURS};
 
 pub(super) use inputs::Inputs;
 

@@ -6,9 +6,10 @@ use boss_ceres_ridley::{
     WarningInputs, WarningPalette, WarningPhase, WarningSheet, WarningState, WarningStroke,
     WarningTypingProgress,
 };
+use render::Colour;
 use serde::Deserialize;
 use types::options::Language;
-use types::{Colour, Look, Pair, Picture};
+use types::{Look, Pair, Picture};
 
 #[derive(Clone, Copy, Deserialize)]
 pub enum WarningLanguage {

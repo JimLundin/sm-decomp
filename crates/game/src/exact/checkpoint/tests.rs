@@ -45,7 +45,7 @@ fn held_clean_states_round_trip() {
         place: view(),
         view: view(),
         station: types::StationId(0),
-        own: types::RowColours([types::Colour::new(0x0123).unwrap(); 16]),
+        own: render::RowColours([render::Colour::new(0x0123).unwrap(); 16]),
     });
 
     round_trips(&scenes::intro::RoomTurnAwaited::restore(

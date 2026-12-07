@@ -1,6 +1,7 @@
 use core::num;
 
-use types::{Colour, Pair, Parity, Px, RowColours};
+use render::{Colour, RowColours};
+use types::{Pair, Parity, Px};
 
 use crate::flashback::clip;
 use crate::flashback::contacts::{ReturnDissolve, RoomPlay, ShotCandidate, ShotId};

@@ -145,7 +145,7 @@ fn content() -> Content {
             eyes: enum_map::enum_map! { _ => types::program::Program(Vec::new()) },
             baby: enum_map::enum_map! { _ => types::program::Program(Vec::new()) },
             caret: enum_map::enum_map! { _ => types::program::Program(Vec::new()) },
-            full: types::Palette([types::Colour::BLACK; types::PALETTE_SLOTS]),
+            full: render::Palette([render::Colour::BLACK; render::PALETTE_SLOTS]),
             sets: enum_map::enum_map! {
                 _ => scenes::intro::DissolveSets {
                     dims: Vec::new(),

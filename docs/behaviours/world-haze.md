@@ -1,6 +1,6 @@
 # Ceres haze
 
-Mechanisms: types::palette
+Mechanisms: render::palette
 
 A single-colour haze brightens across the room, then holds the visible gradient.
 [Vectors](../../scenarios/vectors/world-haze.toml).

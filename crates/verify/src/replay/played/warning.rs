@@ -105,11 +105,11 @@ impl Picture {
         {
             fields.push(words(
                 format!("ridley.warning.{field}.live"),
-                live.map(types::Colour::bits),
+                live.map(render::Colour::bits),
             ));
             fields.push(words(
                 format!("ridley.warning.{field}.published"),
-                published.map(types::Colour::bits),
+                published.map(render::Colour::bits),
             ));
         }
         fields.extend(

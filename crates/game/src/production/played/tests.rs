@@ -73,8 +73,8 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
             },
         },
         palette: Palette {
-            screen: [types::Colour::BLACK; COLOURS],
-            goal: [types::Colour::BLACK; COLOURS],
+            screen: [render::Colour::BLACK; COLOURS],
+            goal: [render::Colour::BLACK; COLOURS],
         },
         health: samus_health::State {
             energy: samus_health::EnergyAmount {
@@ -311,7 +311,7 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
                 y: Wrapping(0),
             },
             station: types::StationId(0),
-            own: types::RowColours([types::Colour::new(0x0123).unwrap(); 16]),
+            own: render::RowColours([render::Colour::new(0x0123).unwrap(); 16]),
         },
         ridley: ridley_content(),
         ridley_ribs_art: Some(RibsArt {
@@ -333,7 +333,7 @@ fn ridley_content() -> boss_ceres_ridley::RidleyContent {
                 },
                 rest: Vec::new(),
             },
-            body_shades: [[types::Colour::BLACK; 15]; 9],
+            body_shades: [[render::Colour::BLACK; 15]; 9],
             baby_looks: enum_map::EnumMap::default(),
             wing_looks: enum_map::EnumMap::default(),
         },
@@ -346,15 +346,15 @@ fn ridley_content() -> boss_ceres_ridley::RidleyContent {
                 x: Wrapping(248),
                 y: Wrapping(127),
             },
-            body_colours: [types::Colour::BLACK; 15],
-            wall_colours: [types::Colour::BLACK; 8],
+            body_colours: [render::Colour::BLACK; 15],
+            wall_colours: [render::Colour::BLACK; 8],
         },
         eye_steps: boss_ceres_ridley::FadeSets::new(vec![boss_ceres_ridley::EyeColours(
-            [types::Colour::BLACK; 3],
+            [render::Colour::BLACK; 3],
         )])
         .unwrap(),
         body_sets: boss_ceres_ridley::FadeSets::new(vec![boss_ceres_ridley::BodyColours(
-            [types::Colour::BLACK; 11],
+            [render::Colour::BLACK; 11],
         )])
         .unwrap(),
     }

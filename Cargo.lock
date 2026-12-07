@@ -314,6 +314,7 @@ name = "rooms"
 version = "0.1.0"
 dependencies = [
  "enum-map",
+ "render",
  "serde",
  "tilemap",
  "toml",

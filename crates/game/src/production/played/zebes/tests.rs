@@ -81,7 +81,7 @@ fn handoff_refill_brings_energy_above_capacity_down_and_keeps_the_rest() {
         0,
         health,
         Colours {
-            palette: types::Palette([types::Colour::BLACK; types::PALETTE_SLOTS]),
+            palette: render::Palette([render::Colour::BLACK; render::PALETTE_SLOTS]),
             effects: ColourEffectsState::all_free(Rules::REFERENCE.effects.places),
         },
         Oam::default(),
@@ -117,7 +117,7 @@ fn distinct_seed_contexts_survive_checkpoint_encoding() {
             0,
             health,
             Colours {
-                palette: types::Palette([types::Colour::BLACK; types::PALETTE_SLOTS]),
+                palette: render::Palette([render::Colour::BLACK; render::PALETTE_SLOTS]),
                 effects: ColourEffectsState::all_free(Rules::REFERENCE.effects.places),
             },
             Oam::default(),

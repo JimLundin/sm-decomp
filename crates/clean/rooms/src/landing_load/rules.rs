@@ -1,4 +1,4 @@
-use types::Colour;
+use render::Colour;
 use types::light::ScreenLight;
 use types::{Area, set_of};
 

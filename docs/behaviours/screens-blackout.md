@@ -1,6 +1,6 @@
 # Blackout in the shaft
 
-Mechanisms: types::light, types::palette, types::supplies, types::whole_energy
+Mechanisms: types::light, render::palette, types::supplies, types::whole_energy
 
 Vectors: [screens-blackout.toml](../../scenarios/vectors/screens-blackout.toml).
 

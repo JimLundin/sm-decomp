@@ -1,5 +1,6 @@
 use enum_map::EnumMap;
-use types::{Parity, RowColours};
+use render::RowColours;
+use types::Parity;
 
 use crate::flashback::brain::{self, FightCue, MissileImpact, Toll};
 use crate::flashback::bursts;

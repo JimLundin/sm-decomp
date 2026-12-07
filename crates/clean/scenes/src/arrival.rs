@@ -14,7 +14,8 @@ pub use start::{LoadingNews, Start, SuitColours};
 pub use status_bar::StatusBarUp;
 
 use crate::arrival::state::{ArrivalStage, ArrivalState};
-use types::{Palette, Set};
+use render::Palette;
+use types::Set;
 
 pub fn step(
     state: &mut ArrivalState,

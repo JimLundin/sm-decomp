@@ -1,7 +1,7 @@
 mod bands;
 
 pub use bands::{HAZE_BAND_COUNT, HazeBands, HazeColour, HazeFade, HazeLevel, HazePeak, HazeState};
-use types::Colour;
+use render::Colour;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HazeChange {

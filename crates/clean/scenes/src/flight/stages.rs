@@ -6,10 +6,11 @@ use crate::flight::state::{
     DriftingSprite, FlightMusic, FlightSprites, FlightStage, Keystroke, LabelProgram, Scene,
     SceneSetup, SpritePlacement, StarRush, State, TuneDelay, TypedLetter, VortexSprite, place_at,
 };
+use render::Colour;
 use render::plane::{PlaneAngle, PlanePose, PlaneZoom};
 use types::light::{Progress, ScreenLight};
 use types::program::{self, Cursor};
-use types::{Colour, Fixed, Pair, Parts};
+use types::{Fixed, Pair, Parts};
 
 use crate::fade_rhythm::Rules;
 use crate::flight::shows::{FlightShowOwner, PROGRAM_ENTRY};

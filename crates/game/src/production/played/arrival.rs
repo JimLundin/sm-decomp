@@ -91,7 +91,7 @@ impl super::State {
                 news,
                 &content.start,
                 &suit(content, &self.progress.inventory),
-                &types::Palette(self.palette.goal),
+                &render::Palette(self.palette.goal),
                 rules.arrival,
             ))
         });
@@ -186,7 +186,7 @@ impl super::State {
             types::Set::default(),
             &content.start,
             &suit(content, &self.progress.inventory),
-            &types::Palette(self.palette.goal),
+            &render::Palette(self.palette.goal),
             rules.arrival,
         );
         let mode =

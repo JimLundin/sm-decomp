@@ -1,7 +1,7 @@
 use super::{Fault, warning::Output};
 use crate::exact::ridley_warning;
+use render::Colour;
 use rooms::doors::Palette;
-use types::Colour;
 
 pub(super) fn publish(vram: &mut Vec<u16>, warning: Option<&Output>) -> Result<(), Fault> {
     let Some(warning) =

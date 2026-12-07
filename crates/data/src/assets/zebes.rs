@@ -1,4 +1,5 @@
 use crate::spritemap::Spritemap;
+pub use render::Colour;
 pub use render::colour_effects::{
     BrokenContent, ColourEffect, ColourEffectRef, ColourSample, EffectContent, EffectEnd,
 };
@@ -7,7 +8,6 @@ pub use scenes::zebes::content::{
     PlanetPictures, SpriteGraphicsRef, SpritePictureRef, StarField, TileGraphicsRef, TileMapRef,
     ZebesScene,
 };
-pub use types::Colour;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Zebes {

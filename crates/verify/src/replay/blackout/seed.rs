@@ -144,11 +144,11 @@ pub(in crate::replay) fn read(
     })
 }
 
-fn colours(r: &FrameRecord) -> Result<types::Palette, Outcome> {
+fn colours(r: &FrameRecord) -> Result<render::Palette, Outcome> {
     let bad = || data_failure(Some(r.index), "blackout published colours");
-    let mut palette = types::Palette([types::Colour::BLACK; types::PALETTE_SLOTS]);
+    let mut palette = render::Palette([render::Colour::BLACK; render::PALETTE_SLOTS]);
     for (slot, word) in palette.0.iter_mut().zip(r.cgram.iter()) {
-        *slot = types::Colour::new(*word).ok_or_else(bad)?;
+        *slot = render::Colour::new(*word).ok_or_else(bad)?;
     }
     Ok(palette)
 }

@@ -1,6 +1,6 @@
 # Her arrival at Ceres as a new game begins: behaviour spec
 
-Mechanisms: types::bounded, types::light, types::palette
+Mechanisms: types::bounded, types::light, render::palette
 
 What the player sees as a new game starts: the screen stays dark while the station is made
 ready and the status bar is put up in the dark. Then Samus is standing at the top of the

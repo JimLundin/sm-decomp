@@ -1,4 +1,4 @@
-use types::{Palette, RowColours};
+use render::{Palette, RowColours};
 
 const HER_BLOCK_FROM: usize = 192;
 

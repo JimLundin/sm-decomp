@@ -1,6 +1,6 @@
 # From the elevator to the Landing Site
 
-Mechanisms: render::colour_effects, types::palette
+Mechanisms: render::colour_effects, render::palette
 
 Vectors: [screens-departure.toml](../../scenarios/vectors/screens-departure.toml).
 

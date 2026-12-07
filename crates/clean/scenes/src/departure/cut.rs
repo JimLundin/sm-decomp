@@ -1,7 +1,7 @@
 use crate::cut::CutEnd;
 use crate::zebes::content::SubtitleChoice;
+use render::Palette;
 use render::colour_effects::ColourEffectsState;
-use types::Palette;
 use types::ceres_blackout::FinishedPasses;
 
 use crate::departure::state::FlightDestination;

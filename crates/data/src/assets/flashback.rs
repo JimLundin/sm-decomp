@@ -1,5 +1,5 @@
 use crate::spritemap::Spritemap;
-pub use types::{Colour, ROW_COLOURS, RowColours};
+pub use render::{Colour, ROW_COLOURS, RowColours};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Scene {

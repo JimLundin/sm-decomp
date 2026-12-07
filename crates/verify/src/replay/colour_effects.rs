@@ -1,7 +1,7 @@
 use data::assets::zebes::Zebes;
 use oracle_record::FrameRecord;
 use render::colour_effects::{ColourEffectRef, ColourEffectsState, Place, RunningEffect};
-use types::{Colour, Palette};
+use render::{Colour, Palette};
 
 use super::compare::Observation;
 use super::data_failure;
@@ -126,7 +126,7 @@ fn place_words(state: &ColourEffectsState) -> Vec<u8> {
 
 pub(super) fn seed_palette(seed: &FrameRecord, source: &str) -> Result<Palette, Outcome> {
     let bad = || data_failure(Some(seed.index), source);
-    let mut palette = Palette([Colour::BLACK; types::PALETTE_SLOTS]);
+    let mut palette = Palette([Colour::BLACK; render::PALETTE_SLOTS]);
     if seed.cgram.len() != palette.0.len() {
         return Err(bad());
     }

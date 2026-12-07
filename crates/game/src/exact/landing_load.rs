@@ -1,10 +1,10 @@
 use data::map::MapCells;
+use render::Colour;
 use rooms::landing_load::{
     BackgroundMode, Bg3Placement, Bytes, CellPriority, ColourRow, DisplaySettings,
     Layer as ModelLayer, MapCell, MapSquare, Mosaic as ModelMosaic, MosaicSize, ObjectSizes,
     Scanning, TileSize, UploadDestination,
 };
-use types::Colour;
 use types::light::{Level, ScreenLight};
 use types::{Picture, Set};
 

@@ -47,9 +47,10 @@ use boss_ceres_ridley::{
     FlybyTurn, FlybyWingBeat, FlybyZoom, GetawaySound, GetawayState, GetawayView, OutOfTheWay,
 };
 use enum_map::{Enum, enum_map};
+use render::Colour;
 use serde::Deserialize;
 use types::quake::{QuakeDirection, QuakeDuration, QuakeKind, QuakeReach, QuakeRequest, QuakeSize};
-use types::{Colour, GameFrames, Hit, Pair, Parts, Picture, PushFrames, Px, Side};
+use types::{GameFrames, Hit, Pair, Parts, Picture, PushFrames, Px, Side};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

@@ -1,11 +1,12 @@
 use crate::intent::{SpriteDraw, on_screen};
 use data::assets::flashback::Scene;
+use render::{Palette, ROW_COLOURS, RowColours};
 use scenes::flashback::{Art, BurstSize};
 pub use scenes::flashback::{
     Effects, EncounterState, FightCue, FlashRow, ReturnDissolve, RingKnockback, RoomBackgroundY,
     RoomPlay, Rules, ShotCandidate, ShotId, ShotKind,
 };
-use types::{Pair, Palette, Parity, Px, ROW_COLOURS, RowColours};
+use types::{Pair, Parity, Px};
 
 pub const fn start(state: &mut EncounterState, background_y: RoomBackgroundY) {
     scenes::flashback::admit_start(state, background_y);

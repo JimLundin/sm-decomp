@@ -1,5 +1,6 @@
 use enum_map::Enum;
-use types::{RowColours, Set};
+use render::RowColours;
+use types::Set;
 
 use crate::cannon::ItemControls;
 use crate::colours::{DryColourOutcome, HurtCount, PaletteOpportunity, ordinary_dry_colours};

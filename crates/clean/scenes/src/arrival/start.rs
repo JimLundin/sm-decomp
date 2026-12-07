@@ -1,6 +1,7 @@
 use enum_map::Enum;
+use render::RowColours;
 use serde::{Deserialize, Serialize};
-use types::{Pair, Px, RowColours, StationId};
+use types::{Pair, Px, StationId};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Start {

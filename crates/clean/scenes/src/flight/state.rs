@@ -5,10 +5,11 @@ use serde::{Deserialize, Serialize};
 
 pub use crate::piece::PieceOffset;
 
+use render::Colour;
 use render::plane::{PlaneAngle, PlanePose, PlaneZoom};
 use types::light::{FadeCount, ScreenLight};
 use types::program::{self, Cursor, Frames, Program};
-use types::{Colour, Fixed, Pair, Parts, px};
+use types::{Fixed, Pair, Parts, px};
 
 pub type WholePlace = Pair<i16>;
 
