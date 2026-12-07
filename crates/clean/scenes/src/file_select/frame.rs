@@ -1,6 +1,6 @@
+use crate::file_select::phase::{MenuPhase, WayOut};
 use crate::file_select::state::{FileSelectStage, FileSelectState};
 use crate::menu::FrameEnd;
-use types::file_select::{MenuPhase, WayOut};
 use types::{ControllerButton, Set};
 
 use crate::file_select::input::SaveMemory;

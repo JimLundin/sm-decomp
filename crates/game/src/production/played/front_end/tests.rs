@@ -314,8 +314,8 @@ fn the_lend_creates_her_owners_and_the_return_reaches_the_weapons_count() {
 }
 
 fn options_begin() -> State {
+    use scenes::file_select::{CopyAndClear, MenuItem, MenuPhase, WayOut};
     use scenes::file_select::{FileSelectStage, FileSelectState, MenuState};
-    use types::file_select::{CopyAndClear, MenuItem, MenuPhase, WayOut};
     let menu = FileSelectState {
         stage: FileSelectStage::Menu(MenuState {
             phase: MenuPhase::Out(WayOut::OptionsBegin),
@@ -463,9 +463,9 @@ fn two_frames_finished_as_file_select_begins_play_the_loads_first_two_steps() {
 
 #[test]
 fn two_frames_finished_in_the_open_menu_each_draw_and_ask_for_their_sounds() {
+    use scenes::file_select::{CopyAndClear, MenuItem, MenuPhase};
     use scenes::file_select::{FileSelectStage, FileSelectState, MenuState};
     use scenes::file_select::{FrameOfWork, MenuSound};
-    use types::file_select::{CopyAndClear, MenuItem, MenuPhase};
     let choosing = |cursor| {
         FileSelectStage::Menu(MenuState {
             phase: MenuPhase::Choosing,
