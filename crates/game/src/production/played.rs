@@ -551,12 +551,15 @@ impl State {
         self.prepare_passage_shaft_picture(&mut enemies, view, moved, inputs, content)?;
         let shaft_sound_offer =
             self.shaft_outputs(enemies.shaft_actors, &exports.report, passing)?;
-        let ridley_placed = loaded.actors.as_ref().and_then(|placed| placed.ridley);
+        let ridley_placed = loaded
+            .actors
+            .as_ref()
+            .and_then(|placed| placed.ridley.clone());
         let shaft_overlay_placement = loaded.shaft_placement.map(|placement| placement.upload);
         self.quake = self.passage_quake(
             enemies.quake,
             exports.report.call,
-            ridley_placed,
+            ridley_placed.as_ref(),
             content,
             rules,
         );
@@ -628,7 +631,7 @@ impl State {
         &mut self,
         mut quake: effects::quake::State,
         call: Option<RoomCall>,
-        ridley: Option<RidleyPlacing>,
+        ridley: Option<&RidleyPlacing>,
         content: &Content,
         rules: &Rules,
     ) -> effects::quake::State {

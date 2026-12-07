@@ -1,0 +1,104 @@
+use super::{data_failure, result::Outcome};
+use data::assets::music::{SETS, rows};
+use sound::{MusicChange, MusicHeard, MusicReply, MusicRequest};
+
+const SET_ENTRY: u16 = 0xff00;
+const BEFORE_THE_FIRST_PLACE: u16 = 4;
+const CURRENT_SET: usize = 0x07f3;
+const CURRENT_TRACK: usize = 0x07f5;
+
+pub(super) fn entry(change: &MusicChange) -> Option<u16> {
+    match change {
+        MusicChange::Silence => Some(0),
+        MusicChange::Set(set) => SETS
+            .iter()
+            .find(|(named, _)| named == set)
+            .map(|&(_, number)| SET_ENTRY | u16::from(number)),
+        MusicChange::Track(track) => rows()
+            .into_iter()
+            .find(|row| &row.track == track)
+            .map(|row| BEFORE_THE_FIRST_PLACE.saturating_add(row.place.get())),
+    }
+}
+
+pub(super) fn words(request: &MusicRequest) -> Option<[u16; 2]> {
+    Some([entry(&request.change)?, request.delay.passes().get()])
+}
+
+pub(super) fn reply(waiting: bool, wram: &[u8]) -> Result<MusicReply, Outcome> {
+    let set = match word(wram, CURRENT_SET)? {
+        0 => None,
+        number => Some(
+            SETS.iter()
+                .find(|&&(_, named)| u16::from(named) == number)
+                .map(|(set, _)| set.clone())
+                .ok_or_else(|| unnamed("set", number))?,
+        ),
+    };
+    let track = match word(wram, CURRENT_TRACK)? {
+        0 => MusicHeard::Silence,
+        number => MusicHeard::Track(
+            rows()
+                .into_iter()
+                .find(|row| {
+                    Some(&row.set) == set.as_ref()
+                        && BEFORE_THE_FIRST_PLACE.saturating_add(row.place.get()) == number
+                })
+                .map(|row| row.track)
+                .ok_or_else(|| unnamed("track", number))?,
+        ),
+    };
+    Ok(MusicReply {
+        waiting,
+        set,
+        track,
+    })
+}
+
+fn word(wram: &[u8], at: usize) -> Result<u16, Outcome> {
+    wram.get(at..at.saturating_add(2))
+        .and_then(|bytes| bytes.try_into().ok())
+        .map(u16::from_le_bytes)
+        .ok_or_else(|| data_failure(None, "current music"))
+}
+
+fn unnamed(kind: &str, number: u16) -> Outcome {
+    Outcome::Unsupported {
+        cut: None,
+        dependency: format!("the music bank names no {kind} {number:#06x}"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use sound::{MusicChange, MusicHeard, MusicSet, MusicTrack};
+
+    #[test]
+    fn the_bank_reads_back_the_numbers_it_writes() {
+        let mut wram = vec![0_u8; 0x0800];
+        wram.splice(0x07f3..0x07f7, [0x2d, 0, 0x07, 0]);
+        let reply = super::reply(true, &wram).unwrap();
+        assert!(reply.waiting);
+        assert_eq!(reply.set, Some(MusicSet::CERES));
+        assert_eq!(reply.track, MusicHeard::Track(MusicTrack::ESCAPE));
+        assert_eq!(
+            super::entry(&MusicChange::Track(MusicTrack::ESCAPE)),
+            Some(0x0007)
+        );
+        assert_eq!(
+            super::entry(&MusicChange::Set(MusicSet::CERES)),
+            Some(0xff2d)
+        );
+        assert_eq!(super::entry(&MusicChange::Silence), Some(0));
+    }
+
+    #[test]
+    fn a_number_the_bank_does_not_name_is_unsupported() {
+        let mut wram = vec![0_u8; 0x0800];
+        wram.splice(0x07f3..0x07f7, [0x2d, 0, 0x08, 0]);
+        assert!(matches!(
+            super::reply(false, &wram),
+            Err(crate::replay::result::Outcome::Unsupported { .. })
+        ));
+    }
+}

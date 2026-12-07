@@ -114,21 +114,15 @@ pub(super) fn finished(record: &FrameRecord) -> bool {
 }
 
 pub(super) fn timing(previous: &FrameRecord, record: &FrameRecord) -> Result<Cut, Outcome> {
-    if !finished(record) {
-        return Ok(Cut::Unfinished);
-    }
     let mut busy = false;
     for timer in (0x0629..0x0639).step_by(2) {
         busy |= word(record, timer)? != 0;
     }
+    let music = super::music_request::reply(busy, &record.wram)?;
+    if !finished(record) {
+        return Ok(Cut::Unfinished { music });
+    }
     let frames = u8::try_from(word(record, FINISHED)?.wrapping_sub(word(previous, FINISHED)?))
         .map_err(|_| data_failure(Some(record.index), "station finished frames"))?;
-    Ok(Cut::Finished {
-        music: if busy {
-            scenes::explosion::TrackReply::TrackWaits
-        } else {
-            scenes::explosion::TrackReply::NoneWaits
-        },
-        frames,
-    })
+    Ok(Cut::Finished { music, frames })
 }

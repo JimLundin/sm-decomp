@@ -1,11 +1,14 @@
 use super::{Fault, FrameEnd, Journey, Stage, State, played};
 use render::light::ScreenLight;
 use render::plane::{PlaneAngle, PlaneZoom};
+use scenes::flight::Rules;
 use scenes::flight::state::{
-    FlightMusic, Keystroke, RushSpeed, Scene, SceneSetup, SceneTurn, SpriteLooks, TuneDelay,
-    WholePlace,
+    Keystroke, RushSpeed, Scene, SceneSetup, SceneTurn, SpriteLooks, WholePlace,
 };
-use scenes::flight::{Rules, TrackReply};
+use sound::{
+    MusicChange, MusicDelay, MusicHeard, MusicPasses, MusicReply, MusicRequest, MusicSet,
+    MusicTrack,
+};
 use types::Pair;
 use types::program::{Frames, Program, Step};
 
@@ -43,7 +46,11 @@ fn scene() -> Scene {
     }
 }
 
-const CLEAR: FrameEnd = FrameEnd::Finished(TrackReply::NoneWaits);
+const CLEAR: FrameEnd = FrameEnd::Finished(MusicReply {
+    waiting: false,
+    set: None,
+    track: MusicHeard::Silence,
+});
 
 #[test]
 fn the_setup_reports_music_requests_in_order() {
@@ -51,17 +58,23 @@ fn the_setup_reports_music_requests_in_order() {
     let mut journey = Journey::start(frame);
     let scene = scene();
     let mut step = |end| journey.step(true, end, &scene, Rules::REFERENCE).unwrap();
-    assert_eq!(step(FrameEnd::Lagged), None);
-    let report = step(CLEAR).unwrap();
+    assert_eq!(step(&FrameEnd::Lagged), None);
+    let report = step(&CLEAR).unwrap();
     assert_eq!(
         report.music,
         [
-            FlightMusic::LoadCeresFlightTune(TuneDelay(8)),
-            FlightMusic::PlayCeresFlightTune(TuneDelay(14)),
+            MusicRequest {
+                change: MusicChange::Set(MusicSet::CERES),
+                delay: MusicDelay::Usual,
+            },
+            MusicRequest {
+                change: MusicChange::Track(MusicTrack::STATION_THEME),
+                delay: MusicDelay::After(MusicPasses::of::<14>()),
+            },
         ]
     );
-    assert_eq!(step(FrameEnd::Lagged), None);
-    let report = step(CLEAR).unwrap();
+    assert_eq!(step(&FrameEnd::Lagged), None);
+    let report = step(&CLEAR).unwrap();
     assert_eq!(report.music, []);
 }
 
@@ -69,7 +82,7 @@ fn the_setup_reports_music_requests_in_order() {
 fn a_lagged_frame_changes_nothing() {
     let mut state = State::begins();
     assert_eq!(
-        played(&mut state, FrameEnd::Lagged, &scene(), Rules::REFERENCE),
+        played(&mut state, &FrameEnd::Lagged, &scene(), Rules::REFERENCE),
         None
     );
     assert_eq!(state, State::begins());
@@ -83,7 +96,7 @@ fn the_flight_plays_to_its_end_and_then_hands_on() {
     let step = |journey: &mut Journey, end| journey.step(true, end, &scene, Rules::REFERENCE);
     let mut frames = 0;
     let brightness = loop {
-        let report = step(&mut journey, CLEAR).unwrap().unwrap();
+        let report = step(&mut journey, &CLEAR).unwrap().unwrap();
         frames += 1;
         assert!(frames < 1000, "the flight ends");
         if report.done {
@@ -91,7 +104,7 @@ fn the_flight_plays_to_its_end_and_then_hands_on() {
         }
     };
     assert_eq!(brightness, ScreenLight::BLACK);
-    assert_eq!(step(&mut journey, FrameEnd::Lagged), Ok(None));
+    assert_eq!(step(&mut journey, &FrameEnd::Lagged), Ok(None));
     assert_eq!(
         journey.stage,
         Stage::Arrival(ScreenLight::BLACK),
@@ -99,6 +112,6 @@ fn the_flight_plays_to_its_end_and_then_hands_on() {
     );
 
     let waiting = journey;
-    assert_eq!(step(&mut journey, CLEAR), Err(Fault::RoomBegun));
+    assert_eq!(step(&mut journey, &CLEAR), Err(Fault::RoomBegun));
     assert_eq!(journey, waiting);
 }
