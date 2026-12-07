@@ -114,7 +114,7 @@ From a checkout of the round's branch, with the toolchain's bin directory on `PA
    the scan finds nothing new in the changed files, and Clippy passes over every clean crate.
    A round adds no crate: add the domain's `[[model]]` entry, with its area crate, on the round's
    branch before the export. A manifest change that adds a dependency between clean crates gets
-   its `deny.toml` rows in a commit the import makes, and the [crates](../../../crates/README.md)
+   its `deny.toml` rows and `Cargo.lock` in a commit the import makes, and the [crates](../../../crates/README.md)
    rows the import names in your commit after it. When the spec has Parameter entries and the domain has
    no rule owners file in `tools/cleanroom/adjusted_rule_owners/`, the import prints a line naming
    the file and the entries. Commit that file before the checks, with an owner for each rule: the

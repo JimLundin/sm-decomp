@@ -559,22 +559,53 @@ fn a_new_dependency_extends_its_target_s_deny_row_and_nothing_else() {
 }
 
 #[test]
-fn the_import_commits_the_deny_rows_a_round_s_dependencies_need() {
+fn the_import_commits_the_deny_rows_and_lock_a_round_s_dependencies_need() {
     let round = Round::new("deny");
+    write(
+        &round.repo,
+        "Cargo.toml",
+        "[workspace]\nmembers = [\"crates/clean/*\"]\nresolver = \"3\"\n\n\
+         [workspace.package]\nversion = \"0.0.0\"\nedition = \"2024\"\nlicense = \"MIT\"\n\
+         publish = false\n\n[workspace.lints.rust]\nunsafe_code = \"forbid\"\n",
+    );
     write(&round.repo, rules::DENY, DENY_RULES);
+    for krate in ["types", "world_haze", "../vector_file"] {
+        let name = krate.trim_start_matches("../");
+        write(
+            &round.repo,
+            &format!("crates/clean/{krate}/Cargo.toml"),
+            &manifest(name),
+        );
+        write(
+            &round.repo,
+            &format!("crates/clean/{krate}/src/lib.rs"),
+            "//! A crate.\n",
+        );
+    }
+    run(&round.repo, &["add", "-A"]);
+    run(&round.repo, &["commit", "-q", "-m", "trusted"]);
+    let import = round.import();
+    let mut first = String::new();
+    import.follow_manifests(&mut first).unwrap();
+    let trusted = run(&round.repo, &["rev-parse", "HEAD"]);
+    assert_eq!(
+        run(&round.repo, &["show", "--name-only", "--format=", "HEAD"]),
+        "Cargo.lock\n"
+    );
     let depends = manifest("world_haze").replace(
         "[lib]",
         "[dependencies]\ntypes = { path = \"../types\" }\n\n[dev-dependencies]\nvector_file = { path = \"../../vector_file\" }\n\n[lib]",
     );
     write(&round.repo, &format!("{MODEL}/Cargo.toml"), &depends);
-    run(&round.repo, &["add", "-A"]);
-    run(&round.repo, &["commit", "-q", "-m", "applied"]);
-    let import = round.import();
+    run(&round.repo, &["commit", "-q", "-am", "applied"]);
     let mut out = String::new();
-    import.deny_rows(&mut out).unwrap();
+    import.follow_manifests(&mut out).unwrap();
     assert_eq!(run(&round.repo, &["status", "--porcelain"]), "");
-    let files = run(&round.repo, &["show", "--name-only", "--format=", "HEAD"]);
-    assert_eq!(files, "deny.toml\n");
+    assert_eq!(
+        run(&round.repo, &["show", "--name-only", "--format=", "HEAD"]),
+        "Cargo.lock\ndeny.toml\n"
+    );
+    assert_ne!(run(&round.repo, &["rev-parse", "HEAD"]), trusted);
     let deny = fs::read_to_string(round.repo.join(rules::DENY)).unwrap();
     let edges = rules::dependencies(&round.repo).unwrap();
     assert_eq!(
@@ -589,9 +620,11 @@ fn the_import_commits_the_deny_rows_a_round_s_dependencies_need() {
         out.contains("add `types` to the \"world_haze\" row of crates/README.md"),
         "{out}"
     );
+    let lock = fs::read_to_string(round.repo.join("Cargo.lock")).unwrap();
+    assert!(lock.contains("\"types\""), "{lock}");
     let head = run(&round.repo, &["rev-parse", "HEAD"]);
     let mut again = String::new();
-    import.deny_rows(&mut again).unwrap();
+    import.follow_manifests(&mut again).unwrap();
     assert_eq!(again, "");
     assert_eq!(run(&round.repo, &["rev-parse", "HEAD"]), head);
 }

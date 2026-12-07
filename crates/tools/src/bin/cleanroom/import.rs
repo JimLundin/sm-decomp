@@ -257,6 +257,7 @@ fn unpack(mirror: &Mirror, rev: &str, paths: &[&str], dest: &Path) -> Result<(),
 
 const OWNERS: &str = "tools/cleanroom/adjusted_rule_owners";
 const DENY: &str = rules::DENY;
+const LOCK: &str = "Cargo.lock";
 
 fn wrappers(line: &str) -> Option<(&str, Vec<&str>, &str)> {
     let open = line
@@ -601,29 +602,44 @@ impl Import {
             ));
         }
         self.applied(&before, out)?;
-        if let Err(error) = self.deny_rows(out) {
+        if let Err(error) = self.follow_manifests(out) {
             output(self.repo_git().args(["reset", "-q", "--hard", &before]))?;
             return Err(format!("{out}{error}; nothing applied"));
         }
         self.clippy(scratch, &before, commits, out)
     }
 
-    fn deny_rows(&self, out: &mut String) -> Result<(), String> {
+    fn follow_manifests(&self, out: &mut String) -> Result<(), String> {
+        output(Command::new("cargo").current_dir(&self.repo).args([
+            "metadata",
+            "-q",
+            "--offline",
+            "--format-version",
+            "1",
+        ]))?;
         let edges = rules::dependencies(&self.repo)?;
         let text = fs::read_to_string(self.repo.join(DENY)).map_err(|e| format!("{DENY}: {e}"))?;
         let missing = rules::missing_rows(&text, &edges)?;
-        if missing.is_empty() {
+        if !missing.is_empty() {
+            fs::write(self.repo.join(DENY), add_wrappers(&text, &edges)?)
+                .map_err(|e| format!("{DENY}: {e}"))?;
+        }
+        let followed = [DENY, LOCK];
+        let changed = output(
+            self.repo_git()
+                .args(["status", "--porcelain", "--"])
+                .args(followed),
+        )?;
+        if changed.trim().is_empty() {
             return Ok(());
         }
-        fs::write(self.repo.join(DENY), add_wrappers(&text, &edges)?)
-            .map_err(|e| format!("{DENY}: {e}"))?;
-        output(self.repo_git().args(["add", "--", DENY]))?;
+        output(self.repo_git().arg("add").arg("--").args(followed))?;
         output(self.repo_git().args([
             "commit",
             "-q",
             "-m",
             &format!(
-                "Clean room: deny.toml follows the clean-crate dependencies {}'s round adds [exact]",
+                "Clean room: {DENY} and {LOCK} follow the manifests of {}'s round [exact]",
                 self.domain
             ),
         ]))?;
@@ -635,6 +651,10 @@ impl Import {
                 edge.target, edge.dependent, edge.target, edge.dependent
             );
         }
+        let _ = writeln!(
+            out,
+            "import: {DENY} and {LOCK} committed as the manifests need"
+        );
         Ok(())
     }
 
