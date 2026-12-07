@@ -16,8 +16,8 @@ use scenes::explosion::state::{
     SkyContent, SpacePalette, SpriteDrawing, StationFlashStyle,
 };
 use scenes::explosion::{
-    CutEnd, DrawSubject, HoldFrames, MapRegion, MusicDelay, PiecePlace, PublishedPicture, Rules,
-    SceneDraw, SceneEvent, StationMusic, TrackReply, backdrop_frame, draws, step,
+    CutEnd, DrawSubject, MapRegion, MusicDelay, PiecePlace, PublishedPicture, Rules, SceneDraw,
+    SceneEvent, StationMusic, TrackReply, backdrop_frame, draws, step,
 };
 use serde::Deserialize;
 use types::{Fixed, Pair, program};
@@ -278,7 +278,7 @@ fn shipped_scene(row: Option<&SceneRow>) -> ExplosionScene {
 
 fn rules_for(row: Option<&RulesRow>) -> Rules {
     row.map_or(Rules::SPACE_REFERENCE, |row| Rules {
-        hold_frames: HoldFrames::new(row.hold_frames).unwrap(),
+        hold_frames: program::Frames::new(row.hold_frames).unwrap(),
     })
 }
 
@@ -292,7 +292,7 @@ fn stage_of(name: &str, hold: Option<u16>, dark: Option<u8>) -> ExplosionStage {
         "Station" => ExplosionStage::Station,
         "Departing" => ExplosionStage::Departing,
         "Holding" => ExplosionStage::Holding(
-            HoldFrames::new(hold.unwrap_or(0)).expect("a hold of 1 or more"),
+            program::Frames::new(hold.unwrap_or(0)).expect("a hold of 1 or more"),
         ),
         "Dimming" => ExplosionStage::Dimming,
         "Complete" => ExplosionStage::Complete,

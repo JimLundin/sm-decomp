@@ -2,29 +2,14 @@ use enum_map::{Enum, EnumMap};
 use serde::{Deserialize, Serialize};
 
 use types::bounded::Bounded;
+use types::program::Frames;
 use types::{Fixed, Pair, Parity, Px, bounded_quantity};
-
-bounded_quantity! {
-    pub struct HoldBeats(Bounded<u16, 1, LONGEST_HOLD>) as u16;
-}
-
-impl HoldBeats {
-    #[must_use]
-    pub const fn of<const BEATS: u16>() -> Self {
-        Self(Bounded::constant::<BEATS>())
-    }
-
-    #[must_use]
-    pub const fn counted_down(self) -> Option<Self> {
-        Self::admitted(self.0.predecessor())
-    }
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ClipProgress<S> {
     pub step: S,
-    pub hold: HoldBeats,
+    pub hold: Frames,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, Serialize, Deserialize)]
@@ -58,7 +43,6 @@ pub enum BurstStep {
     Blank,
 }
 
-const LONGEST_HOLD: u16 = u16::MAX;
 const LONGEST_FLASH: u16 = 8;
 
 bounded_quantity! {
@@ -123,7 +107,7 @@ pub enum RingPair {
 #[serde(deny_unknown_fields)]
 pub struct PairSchedule {
     pub pair: RingPair,
-    pub hold: HoldBeats,
+    pub hold: Frames,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, Serialize, Deserialize)]

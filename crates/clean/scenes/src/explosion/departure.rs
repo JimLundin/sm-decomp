@@ -1,9 +1,9 @@
 use crate::explosion::state::{ExplosionStage, ExplosionState};
 use crate::fading::fades;
-use crate::hold::HoldFrames;
 use render::light::{FadeRow, Progress, ScreenLight, Way};
 use render::plane::fixed_at;
 use types::Fixed;
+use types::program::Frames;
 
 use crate::explosion::events::SceneEvent;
 use crate::explosion::opening::STATION_BRIGHTENS;
@@ -28,8 +28,8 @@ pub fn depart(state: &mut ExplosionState, rules: Rules) {
     }
 }
 
-pub const fn hold(state: &mut ExplosionState, left: HoldFrames) {
-    if let Some(left) = left.counted_down() {
+pub const fn hold(state: &mut ExplosionState, left: Frames) {
+    if let Some(left) = left.less_one() {
         state.stage = ExplosionStage::Holding(left);
     } else {
         state.stage = ExplosionStage::Dimming;

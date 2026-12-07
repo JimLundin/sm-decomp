@@ -1,12 +1,12 @@
 use core::num;
 
-use crate::hold::HoldFrames;
 use crate::zebes::content::{PixelPoint, PlacedPicture, StarField, ZebesScene};
 use enum_map::{Enum, EnumMap};
 use render::light::{FadeCount, ScreenLight};
 use render::plane::PlanePose;
 use serde::{Deserialize, Serialize};
 use types::bounded::Bounded;
+use types::program::Frames;
 use types::{Fixed, Pair, Parts, bounded_quantity, px};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -118,7 +118,7 @@ pub enum ZebesStage {
     Rightward,
     Banking,
     Leftward,
-    Still { hold: HoldFrames },
+    Still { hold: Frames },
     Sliding,
     Leaving,
     Complete,

@@ -1,10 +1,10 @@
 use core::num;
 
-use crate::hold::HoldFrames;
 use enum_map::{Enum, EnumMap};
 use render::light::{FadeCount, ScreenLight};
 pub use render::piece::PieceOffset;
 use serde::{Deserialize, Serialize};
+use types::program::Frames;
 
 use render::colour_effects::ColourEffectRef;
 use render::plane::PlanePose;
@@ -21,7 +21,7 @@ pub enum ExplosionStage {
     Revealing,
     Station,
     Departing,
-    Holding(HoldFrames),
+    Holding(Frames),
     Dimming,
     Complete,
 }
