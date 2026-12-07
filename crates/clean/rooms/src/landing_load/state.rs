@@ -21,16 +21,10 @@ pub struct Selection {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct MapSquare(pub u16);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum MapAvailability {
-    Available,
-    Unavailable,
-}
-
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ExploredMap {
     pub explored: BTreeSet<MapSquare>,
-    pub availability: MapAvailability,
+    pub available: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, Serialize, Deserialize)]
@@ -193,12 +187,6 @@ pub struct ObjectSizes {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Use {
-    On,
-    Off,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Scanning {
     Noninterlaced,
     Interlaced,
@@ -257,8 +245,8 @@ pub struct DisplaySettings {
     pub object_sizes: ObjectSizes,
     pub primary: Set<Layer>,
     pub secondary: Set<Layer>,
-    pub windows: Use,
-    pub blending: Use,
+    pub windows: bool,
+    pub blending: bool,
     pub scanning: Scanning,
     pub mosaic: Mosaic,
 }

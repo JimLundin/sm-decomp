@@ -8,7 +8,7 @@ pub use load::{Opening, Progress, Unsupported, accept, drain, open};
 pub use rules::{Rules, Run};
 pub use state::{
     BackgroundMode, Bg3Placement, Bytes, CellPriority, ColourRow, Colours, Display,
-    DisplaySettings, ExploredMap, LandingLoadState, Layer, LoadPhase, MAP_CELLS, MapAvailability,
-    MapCell, MapSquare, Mosaic, MosaicSize, ObjectSizes, PreparedMap, RoomEntrance, Scanning,
-    Selection, TileSize, Upload, UploadContent, UploadDestination, Use,
+    DisplaySettings, ExploredMap, LandingLoadState, Layer, LoadPhase, MAP_CELLS, MapCell,
+    MapSquare, Mosaic, MosaicSize, ObjectSizes, PreparedMap, RoomEntrance, Scanning, Selection,
+    TileSize, Upload, UploadContent, UploadDestination,
 };

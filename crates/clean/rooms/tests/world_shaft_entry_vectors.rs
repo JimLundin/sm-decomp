@@ -8,8 +8,8 @@ use rooms::shaft_entry::door::{
     block_script_turn, start_room_setup,
 };
 use rooms::shaft_entry::state::{
-    AffineView, DoorPlacement, HoldTurns, RoomView, RotationDirection, RotationSample,
-    RotationSeed, ScreenLines, ScreenMode, ViewSplit,
+    DoorPlacement, HoldTurns, RoomView, RotationDirection, RotationSample, RotationSeed,
+    ScreenLines, ScreenMode, ViewSplit,
 };
 use rooms::shaft_entry::view::ViewStep;
 use serde::Deserialize;
@@ -122,7 +122,7 @@ impl ViewRecord {
     fn view(&self) -> RoomView {
         RoomView {
             mode: self.room_mode,
-            affine: affine(self.enabled),
+            affine: self.enabled,
             transform: ShaftView {
                 pivot: pivot(self.pivot),
                 matrix: self.matrix,
@@ -143,14 +143,6 @@ impl ViewRecord {
             self.mirrors,
             self.scroll,
         )
-    }
-}
-
-const fn affine(enabled: bool) -> AffineView {
-    if enabled {
-        AffineView::Enabled
-    } else {
-        AffineView::Disabled
     }
 }
 
@@ -420,7 +412,7 @@ fn every_observation_holds() {
     let mut shaft = ShaftInTheGetaway::new();
     let mut view = RoomView {
         mode: ScreenMode::Tiled,
-        affine: AffineView::Disabled,
+        affine: false,
         transform: ShaftView {
             pivot: pivot([0, 0]),
             matrix: [7, 7, 7, 7],
@@ -471,7 +463,7 @@ fn every_observation_holds() {
         }
         let id = &record.id;
         assert_eq!(view.mode, record.room_mode, "{id}");
-        assert_eq!(view.affine, affine(record.enabled), "{id}");
+        assert_eq!(view.affine, record.enabled, "{id}");
         assert_eq!(view.split, record.hud_lines.split(), "{id}");
         assert_eq!(view.transform.matrix, record.requested_matrix, "{id}");
         assert_eq!(view.transform.pivot, pivot(record.requested_pivot), "{id}");

@@ -2,7 +2,7 @@ use data::map::MapCells;
 use rooms::landing_load::{
     BackgroundMode, Bg3Placement, Bytes, CellPriority, ColourRow, DisplaySettings,
     Layer as ModelLayer, MapCell, MapSquare, Mosaic as ModelMosaic, MosaicSize, ObjectSizes,
-    Scanning, TileSize, UploadDestination, Use,
+    Scanning, TileSize, UploadDestination,
 };
 use types::Colour;
 use types::light::{Level, ScreenLight};
@@ -81,8 +81,8 @@ pub fn encode_display(registers: &mut Registers, settings: &DisplaySettings) -> 
         .position(|&sizes| sizes == (small, large))
         .and_then(|size| u8::try_from(size).ok())?;
     if settings.mode.0 > MODE_BITS
-        || settings.windows == Use::On
-        || settings.blending == Use::On
+        || settings.windows
+        || settings.blending
         || settings.mosaic.layers[ModelLayer::Objects]
     {
         return None;
@@ -141,7 +141,6 @@ pub fn decode_display(registers: &Registers) -> Option<DisplaySettings> {
         bits: u32::from(registers.mosaic.0 & MOSAIC_LAYERS),
         members: std::marker::PhantomData,
     };
-    let off = |on: bool| if on { Use::On } else { Use::Off };
     let level = Level::new(registers.brightness.0 & BRIGHTNESS_BITS)?;
     Some(DisplaySettings {
         brightness: if registers.forced_blank {
@@ -159,10 +158,10 @@ pub fn decode_display(registers: &Registers) -> Option<DisplaySettings> {
         object_sizes: ObjectSizes { small, large },
         primary: model_layers(registers.main_screen)?,
         secondary: model_layers(registers.sub_screen)?,
-        windows: off(registers.windows != Windows::default()
+        windows: (registers.windows != Windows::default()
             || !registers.main_window_mask.is_empty()
             || !registers.sub_window_mask.is_empty()),
-        blending: off(registers.colour_math
+        blending: (registers.colour_math
             != ColourMath {
                 fixed: registers.colour_math.fixed,
                 ..ColourMath::default()

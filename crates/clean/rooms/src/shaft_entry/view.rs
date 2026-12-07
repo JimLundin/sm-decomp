@@ -1,8 +1,8 @@
 use std::num::Wrapping;
 
 use crate::shaft_entry::state::{
-    AffineView, HoldTurns, RoomView, RotationDirection, RotationSample, RotationSeed, ScreenLines,
-    ScreenMode, ViewSplit,
+    HoldTurns, RoomView, RotationDirection, RotationSample, RotationSeed, ScreenLines, ScreenMode,
+    ViewSplit,
 };
 use types::ceres_shaft::ShaftView;
 use types::{Pair, Px};
@@ -22,7 +22,7 @@ pub const IDENTITY: [i16; 4] = [UNIT, 0, 0, UNIT];
 
 pub const SHAFT_ENTRY_VIEW: RoomView = RoomView {
     mode: ScreenMode::Affine,
-    affine: AffineView::Enabled,
+    affine: true,
     transform: ShaftView {
         pivot: SHAFT_PIVOT,
         matrix: IDENTITY,
@@ -52,12 +52,12 @@ impl ViewStep {
                 ..view
             },
             Self::RoomBuilt => RoomView {
-                affine: AffineView::Disabled,
+                affine: false,
                 ..view
             },
             Self::ShaftEntrySetup => SHAFT_ENTRY_VIEW,
             Self::ShaftExitSetup => RoomView {
-                affine: AffineView::Disabled,
+                affine: false,
                 mode: ScreenMode::Tiled,
                 ..view
             },

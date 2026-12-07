@@ -5,7 +5,7 @@ use types::{Area, set_of};
 use crate::landing_load::content::FillTile;
 use crate::landing_load::state::{
     BackgroundMode, Bg3Placement, CellPriority, ColourRow, DisplaySettings, Layer, Mosaic,
-    MosaicSize, ObjectSizes, RoomEntrance, Scanning, Selection, TileSize, Use,
+    MosaicSize, ObjectSizes, RoomEntrance, Scanning, Selection, TileSize,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -69,8 +69,8 @@ impl Rules {
                 object_sizes: LANDED_OBJECTS,
                 primary: set_of([Layer::Bg1, Layer::Bg2, Layer::Bg3, Layer::Objects]),
                 secondary: set_of([]),
-                windows: Use::Off,
-                blending: Use::Off,
+                windows: false,
+                blending: false,
                 scanning: Scanning::Noninterlaced,
                 mosaic: Mosaic {
                     size: MosaicSize::NONE,

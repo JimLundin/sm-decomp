@@ -8,8 +8,8 @@ use game::{
 };
 use oracle_record::FrameRecord;
 use rooms::shaft_entry::state::{
-    AffineView, DoorPlacement, HoldTurns, RoomView, RotationDirection, RotationSample,
-    RotationSeed, ScreenLines, ScreenMode, ViewSplit,
+    DoorPlacement, HoldTurns, RoomView, RotationDirection, RotationSample, RotationSeed,
+    ScreenLines, ScreenMode, ViewSplit,
 };
 use std::collections::BTreeMap;
 use types::Pair;
@@ -115,11 +115,7 @@ pub(super) fn observed(record: &FrameRecord) -> Result<State, Outcome> {
                 } else {
                     ScreenMode::Tiled
                 },
-                affine: if view.affine {
-                    AffineView::Enabled
-                } else {
-                    AffineView::Disabled
-                },
+                affine: view.affine,
                 transform: ShaftView {
                     pivot: Pair {
                         x: Wrapping(view.transform.centre[0].cast_unsigned()),
