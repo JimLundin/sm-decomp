@@ -2,17 +2,20 @@ use super::{
     compare::Observation, data_failure, index::NativeProjection, native_search::Coordinates,
     result::Outcome,
 };
-use serde::de::IgnoredAny;
+use serde::de::{DeserializeOwned, IgnoredAny};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 use types::Direction;
-#[derive(Clone, Serialize, Deserialize)]
+
+const REACHED: &str = "movement.reached.complete";
+const INSIDE: &str = "movement.inside";
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Xy<T> {
     x: T,
     y: T,
 }
-#[derive(Serialize, Deserialize)]
+#[derive(PartialEq, Eq, Serialize, Deserialize)]
 enum Way {
     Down,
     Left,
@@ -82,8 +85,8 @@ fn observation<T: Serialize>(field: &str, value: &T) -> Result<Observation, Outc
 impl Body {
     fn observations(&self) -> Result<Vec<Observation>, Outcome> {
         Ok(vec![
-            observation("movement.reached.complete", &self.reached)?,
-            observation("movement.inside", &self.inside)?,
+            observation(REACHED, &self.reached)?,
+            observation(INSIDE, &self.inside)?,
         ])
     }
 }
@@ -146,40 +149,53 @@ pub(super) fn expected(
     .observations()
 }
 
-pub(super) fn difference(expected: &[u8], actual: &[u8]) -> Option<String> {
-    fn first(expected: &toml::Value, actual: &toml::Value, path: String) -> Option<String> {
-        match (expected, actual) {
-            (toml::Value::Array(expected), toml::Value::Array(actual)) => {
-                if expected.len() != actual.len() {
-                    return Some(format!("{path}.count"));
-                }
-                expected
-                    .iter()
-                    .zip(actual)
-                    .enumerate()
-                    .find_map(|(index, (expected, actual))| {
-                        first(expected, actual, format!("{path}[{index}]"))
-                    })
-            }
-            (toml::Value::Table(expected), toml::Value::Table(actual)) => {
-                for (key, expected) in expected {
-                    let Some(actual) = actual.get(key) else {
-                        return Some(format!("{path}.{key}.missing"));
-                    };
-                    if let Some(path) = first(expected, actual, format!("{path}.{key}")) {
-                        return Some(path);
-                    }
-                }
-                actual
-                    .keys()
-                    .find(|key| !expected.contains_key(*key))
-                    .map(|key| format!("{path}.{key}.extra"))
-            }
-            (expected, actual) => (expected != actual).then_some(path),
-        }
+pub(super) fn difference(field: &str, expected: &[u8], actual: &[u8]) -> Option<String> {
+    match field {
+        REACHED => first_difference(expected, actual, |expected: &Reached, actual| {
+            axis(&expected.cell, &actual.cell)
+                .map(|axis| format!(".cell{axis}"))
+                .or_else(|| (expected.way != actual.way).then(|| String::from(".way")))
+        }),
+        INSIDE => first_difference(expected, actual, |expected: &Xy<u16>, actual| {
+            axis(expected, actual).map(String::from)
+        }),
+        _ => None,
     }
-    let expected: toml::Value = toml::from_str(std::str::from_utf8(expected).ok()?).ok()?;
-    let actual: toml::Value = toml::from_str(std::str::from_utf8(actual).ok()?).ok()?;
-    first(&expected, &actual, String::new())
-        .map(|path| path.strip_prefix(".value").unwrap_or(&path).to_owned())
+}
+
+const fn axis(expected: &Xy<u16>, actual: &Xy<u16>) -> Option<&'static str> {
+    if expected.x != actual.x {
+        Some(".x")
+    } else if expected.y != actual.y {
+        Some(".y")
+    } else {
+        None
+    }
+}
+
+fn first_difference<T: DeserializeOwned>(
+    expected: &[u8],
+    actual: &[u8],
+    differs: impl Fn(&T, &T) -> Option<String>,
+) -> Option<String> {
+    #[derive(Deserialize)]
+    struct Value<T> {
+        value: Vec<T>,
+    }
+    let read = |bytes| {
+        toml::from_str::<Value<T>>(std::str::from_utf8(bytes).ok()?)
+            .ok()
+            .map(|document| document.value)
+    };
+    let (expected, actual) = (read(expected)?, read(actual)?);
+    if expected.len() != actual.len() {
+        return Some(String::from(".count"));
+    }
+    expected
+        .iter()
+        .zip(&actual)
+        .enumerate()
+        .find_map(|(index, (expected, actual))| {
+            differs(expected, actual).map(|path| format!("[{index}]{path}"))
+        })
 }

@@ -1,52 +1,83 @@
-use crate::replay::index::Index;
+use super::Witnesses;
+use crate::replay::borrowed::Operations;
+use crate::replay::index::{Case, Index};
+use serde::Serialize;
 
 const INDEX: &str = include_str!("../../../../../../scenarios/replay/index.toml");
 
+#[derive(Clone, Serialize)]
+struct OneCaseIndex {
+    format: u16,
+    engine_api: String,
+    observation_schema: String,
+    lock: std::path::PathBuf,
+    played_witnesses: Option<Witnesses>,
+    borrowed: Operations,
+    case: Vec<Case>,
+}
+
+impl OneCaseIndex {
+    fn with_case(id: &str) -> Self {
+        let index = Index::parse(INDEX).unwrap();
+        let borrowed = index.cases[0].operations.clone();
+        let case = index
+            .cases
+            .into_iter()
+            .filter(|case| case.id.0 == id)
+            .map(|mut case| {
+                case.played_witnesses = None;
+                case
+            })
+            .collect();
+        Self {
+            format: index.format,
+            engine_api: index.engine_api,
+            observation_schema: index.observation_schema,
+            lock: index.lock,
+            played_witnesses: Some(super::parse(INDEX).unwrap()),
+            borrowed,
+            case,
+        }
+    }
+
+    fn text(&self) -> String {
+        toml::to_string(self).unwrap()
+    }
+}
+
 #[test]
 fn indexes_declare_every_played_witness_table() {
-    let mut document: toml::Table = toml::from_str(INDEX).unwrap();
-    document["case"]
-        .as_array_mut()
-        .unwrap()
-        .retain(|case| case["id"].as_str() == Some("ridley/alternate-rise-hit"));
+    let mut document = OneCaseIndex::with_case("ridley/alternate-rise-hit");
+    assert!(Index::parse(&document.text()).is_ok());
     for omitted in ["played_witnesses", "room_video", "shaft", "front_end"] {
         let mut partial = document.clone();
-        if omitted == "played_witnesses" {
-            partial.remove(omitted).unwrap();
-        } else {
-            partial["played_witnesses"]
-                .as_table_mut()
-                .unwrap()
-                .remove(omitted)
-                .unwrap();
+        let shared = partial.played_witnesses.as_mut().unwrap();
+        match omitted {
+            "room_video" => shared.room_video = None,
+            "shaft" => shared.shaft = None,
+            "front_end" => shared.front_end = None,
+            _ => partial.played_witnesses = None,
         }
-        let text = toml::to_string(&partial).unwrap();
+        let text = partial.text();
         assert!(Index::parse(&text).is_err(), "{omitted}");
         assert!(super::parse(&text).is_err(), "{omitted}");
     }
 
-    let mut local = document["played_witnesses"].clone();
-    local["room_video"]["overlay_pieces"] = 10.into();
-    document["case"][0]
-        .as_table_mut()
-        .unwrap()
-        .insert("played_witnesses".into(), local);
-    let index = Index::parse(&toml::to_string(&document).unwrap()).unwrap();
+    let mut local = document.played_witnesses.clone().unwrap();
+    local.room_video.as_mut().unwrap().overlay_pieces = 10;
+    document.case[0].played_witnesses = Some(local);
+    let index = Index::parse(&document.text()).unwrap();
     let resolved = super::selected(&index.cases[0]).unwrap();
     assert_eq!(resolved.room_video().unwrap().overlay_pieces, 10);
 
-    document["format"] = 1.into();
-    assert!(Index::parse(&toml::to_string(&document).unwrap()).is_err());
-    assert!(super::parse(&toml::to_string(&document).unwrap()).is_err());
+    document.format = 1;
+    assert!(Index::parse(&document.text()).is_err());
+    assert!(super::parse(&document.text()).is_err());
 }
 
 #[test]
 fn unrelated_current_recipes_can_omit_the_shared_played_witnesses() {
-    let mut document: toml::Table = toml::from_str(INDEX).unwrap();
-    document["case"]
-        .as_array_mut()
-        .unwrap()
-        .retain(|case| case["id"].as_str() == Some("audio/native-control"));
-    document.remove("played_witnesses").unwrap();
-    assert!(Index::parse(&toml::to_string(&document).unwrap()).is_ok());
+    let mut document = OneCaseIndex::with_case("audio/native-control");
+    document.played_witnesses = None;
+    assert!(Index::parse(&document.text()).is_ok());
 }
