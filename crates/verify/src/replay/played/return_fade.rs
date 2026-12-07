@@ -191,7 +191,7 @@ fn compare(
 }
 
 struct Through {
-    doorway: data::id::DoorwayId,
+    doorway: types::DoorwayId,
     held: rooms::doors::Door,
     arrival: rooms::doors::Arrival,
 }

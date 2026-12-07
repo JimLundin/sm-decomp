@@ -4,13 +4,13 @@ use serde::{Deserialize, Serialize};
 use super::{explosion, landing_site, zebes};
 use crate::production::{ProductionOutputs, scene_mode};
 use crate::state::video::{Oam, VRAM_WORDS, Video};
-use data::id::DoorwayId;
 use scenes::departure::{
     CarriedDestination, CutEnd, CutTaken, DepartureScene, DepartureState, EntryDoor,
     FlightDestination, FlightStart, InheritedRun, LoaderWork, RandomDraw, SceneReport,
     StationHandsOn, StationStage, take_cut,
 };
 use scenes::explosion::state::ExplosionStage;
+use types::DoorwayId;
 use types::Parts;
 use types::ceres_blackout::FinishedPasses;
 use types::save_files::RunSnapshot;
@@ -68,9 +68,7 @@ impl super::State {
 
 #[must_use]
 pub fn entry_door(door: Option<DoorwayId>) -> EntryDoor {
-    door.map_or(EntryDoor::NoDoor, |door| {
-        EntryDoor::Entered(types::DoorwayId(door.0))
-    })
+    door.map_or(EntryDoor::NoDoor, EntryDoor::Entered)
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]

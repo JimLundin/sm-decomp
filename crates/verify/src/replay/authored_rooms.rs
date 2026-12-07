@@ -6,10 +6,11 @@ use data::assets::{
     Rooms,
     world::{self, DoorRule, Doorway, RoomSetup, ScreenCoordinate, Version, World},
 };
-use data::id::{DoorwayId, RoomId};
+use data::id::RoomId;
 use data::level::{Block, ScrollArea};
 use game::production::{played::passage, room_loading};
 use serde::de::DeserializeOwned;
+use types::DoorwayId;
 use types::{Heading, Pair};
 
 const SOURCE: RoomId = RoomId(200);

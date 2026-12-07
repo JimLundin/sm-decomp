@@ -3,9 +3,10 @@ mod live;
 use super::movement::{self, Pad};
 use core::num::Wrapping;
 use data::assets::{Rooms, world};
-use data::id::{DoorwayId, RoomId};
+use data::id::RoomId;
 use game::production::{played::passage, room_loading, world::MovementWorld};
 use serde::Deserialize;
+use types::DoorwayId;
 use types::{Action, Body, Cell, Facing, Heading, Pair, Parts, Position, Touch};
 
 #[derive(Deserialize)]
@@ -305,7 +306,7 @@ impl DoorCase {
         if approach.name == "Both" {
             check_reversed_contacts(&scene, &inputs, &rules);
         }
-        let through = DoorwayId(going.door.doorway.0);
+        let through = going.door.doorway;
         let arrival = room_loading::arrival(&rooms.world, through).unwrap();
         assert_eq!(Some(arrival.way), expected.travel);
         self.follow(
@@ -342,7 +343,7 @@ impl DoorCase {
             cut = cut.doors.step(cut.scene, inputs, rules);
             cuts.push(cut);
             if let Some(rooms::doors::RoomCall::BuildRoom(id)) = cut.report.call {
-                built = Some(super::load_through(rooms, DoorwayId(id.0)).unwrap().id);
+                built = Some(super::load_through(rooms, id).unwrap().id);
             }
             if placing {
                 let target = usize::from(built.unwrap().0);

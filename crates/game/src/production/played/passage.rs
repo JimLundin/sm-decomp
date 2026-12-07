@@ -13,7 +13,7 @@ use types::{Pair, Parts};
 pub struct Room {
     pub id: data::id::RoomId,
     pub area: data::room::Area,
-    pub entered_through: Option<data::id::DoorwayId>,
+    pub entered_through: Option<types::DoorwayId>,
     pub tileset: Option<data::id::TilesetId>,
     pub entry: shaft_entry::State,
     pub geometry: crate::production::world::MovementWorld,
@@ -138,7 +138,7 @@ impl super::State {
 
 impl State {
     #[must_use]
-    pub const fn held(&self) -> Option<data::id::DoorwayId> {
+    pub const fn held(&self) -> Option<types::DoorwayId> {
         held(self.doors)
     }
 
@@ -189,16 +189,16 @@ impl State {
     }
 }
 
-const fn held(doors: Doors) -> Option<data::id::DoorwayId> {
+const fn held(doors: Doors) -> Option<types::DoorwayId> {
     match doors {
         Doors::Play => None,
-        Doors::Passing(passage) => Some(data::id::DoorwayId(passage.door.doorway.0)),
+        Doors::Passing(passage) => Some(passage.door.doorway),
     }
 }
 
 pub(super) fn map_room(
     content: &Content,
-    through: data::id::DoorwayId,
+    through: types::DoorwayId,
 ) -> Option<interface_hud::Room> {
     let world = &content.rooms.world;
     world
@@ -449,7 +449,7 @@ pub(super) struct Loaded {
 impl Loaded {
     fn place_actors(
         &mut self,
-        through: data::id::DoorwayId,
+        through: types::DoorwayId,
         run: room_loading::Run<'_>,
         room: &Room,
         content: &Content,

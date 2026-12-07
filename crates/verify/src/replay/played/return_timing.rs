@@ -1,7 +1,7 @@
 use data::assets::world::doorways::RIDLEY_TO_ESCAPE_58;
-use data::id::DoorwayId;
 use oracle_record::FrameRecord;
 use rooms::doors::{Doors, Passage, Phase};
+use types::DoorwayId;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) struct ReturnTiming {

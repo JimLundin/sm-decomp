@@ -8,7 +8,6 @@ use crate::replay::{
     result::Outcome,
 };
 use data::assets::landing_site::Graphics;
-use data::id::DoorwayId;
 use game::exact::direct_dma::{PendingWrite, Transfer};
 use game::production::{
     Production,
@@ -22,6 +21,7 @@ use game::production::{
 use game::state::video::{DmaChannel, Registers, VramWord};
 use oracle_record::FrameRecord;
 use scenes::departure::EntryDoor;
+use types::DoorwayId;
 use types::supplies::{Ammo, ReserveMode};
 
 fn bytes(field: &str, bytes: Vec<u8>) -> Observation {
@@ -351,7 +351,7 @@ pub(in crate::replay) fn actual(
         room(
             carry.room.clone(),
             match run.departure.entry_door {
-                EntryDoor::Entered(door) => Some(DoorwayId(door.0)),
+                EntryDoor::Entered(door) => Some(door),
                 EntryDoor::NoDoor => None,
             },
             carry.landing.area(),

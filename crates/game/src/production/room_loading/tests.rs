@@ -12,11 +12,12 @@ use data::assets::world::{
     Arrival, CeresDoorKind, Conditional, Door, DoorCellPlacement, DoorRule, Doorway, Heading,
     ItemLighting, MapPlace, Pair, PlacedDoor, Room, RoomSetup, ScreenCoordinate, Version, World,
 };
-use data::id::{DoorwayId, RoomId, SpeciesId, TilesetId};
+use data::id::{RoomId, SpeciesId, TilesetId};
 use data::level::slope::{COLUMNS, Shape, Slopes, Square, Surface};
 use data::level::{Block, ScrollArea};
 use data::room::{Area, Screens, Scrollers};
 use rooms::doors::{COLOURS, Leads, Palette, RoomCall};
+use types::DoorwayId;
 use types::Side;
 
 const fn test_random() -> types::RandomSequence {
@@ -425,7 +426,7 @@ fn reached_door(
         here_dark: false,
     }
     .door_gone_through()
-    .map(|door| DoorwayId(door.doorway.0))
+    .map(|door| door.doorway)
 }
 
 #[test]
