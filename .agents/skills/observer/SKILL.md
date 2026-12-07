@@ -24,7 +24,7 @@ design doc in `docs/architecture` and the engine's current code for your domain.
    answers to Samus), the header names that shared type, so the integration needn't convert
    (MODEL §1 decision 38). Add one standalone declaration under `## Header` or in the preamble
    before the first section. Use the names from the Shared mechanisms table whose rows the spec
-   states. Separate them with commas, as in `Mechanisms: types::brightness, types::palette`.
+   states. Separate them with commas, as in `Mechanisms: types::light, types::palette`.
    Write `Mechanisms: none` when the spec states no rows of a shared mechanism.
    A frame's order and a scene's hand-on are rules too. The spec states each one it needs, or
    names the spec that does, so game runs only what a model gives.

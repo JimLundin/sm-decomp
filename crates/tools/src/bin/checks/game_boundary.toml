@@ -31,7 +31,7 @@ decisions = 7
 decisions = 22
 
 ["crates/game/src/production/blackout/picture.rs"]
-decisions = 7
+decisions = 4
 
 ["crates/game/src/production/camera_semantic.rs"]
 decisions = 11
@@ -97,7 +97,7 @@ decisions = 6
 decisions = 55
 
 ["crates/game/src/production/played/departure/display.rs"]
-decisions = 12
+decisions = 8
 
 ["crates/game/src/production/played/discovery.rs"]
 decisions = 11
