@@ -16,13 +16,6 @@ impl From<BTreeMap<String, Operation>> for Operations {
     }
 }
 
-#[cfg(test)]
-impl serde::Serialize for Operations {
-    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        self.0.as_ref().serialize(serializer)
-    }
-}
-
 impl fmt::Debug for Operations {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_set().entries(self.0.keys()).finish()
@@ -30,7 +23,6 @@ impl fmt::Debug for Operations {
 }
 
 #[derive(Deserialize)]
-#[cfg_attr(test, derive(serde::Serialize))]
 #[serde(deny_unknown_fields)]
 struct Operation {
     readers: Vec<InputProvider>,
@@ -43,7 +35,6 @@ struct Operation {
 }
 
 #[derive(Default, Deserialize)]
-#[cfg_attr(test, derive(serde::Serialize))]
 #[serde(rename_all = "kebab-case")]
 enum Selection {
     #[default]
@@ -71,7 +62,6 @@ impl Selection {
 }
 
 #[derive(Deserialize)]
-#[cfg_attr(test, derive(serde::Serialize))]
 #[serde(untagged, deny_unknown_fields)]
 enum Provider {
     Fixed(String),
@@ -85,7 +75,6 @@ enum Provider {
 }
 
 #[derive(Deserialize)]
-#[cfg_attr(test, derive(serde::Serialize))]
 #[serde(rename_all = "kebab-case")]
 enum Packet {
     SenderInputs,

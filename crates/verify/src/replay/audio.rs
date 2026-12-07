@@ -276,7 +276,10 @@ fn read(path: &Path, hash: &str) -> Result<Fixture, ProviderFault> {
     }
     let text = std::str::from_utf8(&bytes)
         .map_err(|_| ProviderFault::Admission("native fixture encoding"))?;
-    toml::from_str(text).map_err(|_| ProviderFault::Admission("native fixture schema"))
+    toml::from_str::<toml::Table>(text)
+        .ok()
+        .and_then(|table| toml::Value::Table(table).try_into().ok())
+        .ok_or(ProviderFault::Admission("native fixture schema"))
 }
 
 pub fn load(
