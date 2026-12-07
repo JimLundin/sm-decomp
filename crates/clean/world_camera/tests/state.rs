@@ -1,5 +1,5 @@
 use core::num;
-use types::{Pair, VerticalFraction};
+use types::{Pair, VerticalFraction, fixed};
 use world_camera::{Camera, LeadSetting, Reading, RememberedPosition, ViewPosition};
 
 #[test]
@@ -87,4 +87,46 @@ fn every_lead_setting_and_reading_can_be_restored() {
             assert_eq!(camera.last_read(), reading);
         }
     }
+}
+
+#[test]
+fn a_passage_places_the_view_and_her_pixel_and_keeps_the_subpixel_it_saw() {
+    let camera = Camera::restore(
+        ViewPosition(Pair {
+            x: fixed(num::Wrapping(123), 111),
+            y: fixed(num::Wrapping(456), 222),
+        }),
+        RememberedPosition(Pair {
+            x: fixed(num::Wrapping(789), 333),
+            y: fixed(num::Wrapping(321), 444),
+        }),
+        VerticalFraction(555),
+        LeadSetting::KeepLeft,
+        Reading {
+            backwards: true,
+            rising: true,
+        },
+    );
+    let view = ViewPosition(Pair {
+        x: fixed(num::Wrapping(1000), 666),
+        y: fixed(num::Wrapping(2000), 777),
+    });
+    let passed = camera.passed(
+        view,
+        Pair {
+            x: num::Wrapping(3000),
+            y: num::Wrapping(4000),
+        },
+    );
+    assert_eq!(passed.position(), view.0);
+    assert_eq!(
+        passed.seen(),
+        Pair {
+            x: fixed(num::Wrapping(3000), 333),
+            y: fixed(num::Wrapping(4000), 444),
+        }
+    );
+    assert_eq!(passed.vertical_fraction(), camera.vertical_fraction());
+    assert_eq!(passed.lead(), camera.lead());
+    assert_eq!(passed.last_read(), camera.last_read());
 }
