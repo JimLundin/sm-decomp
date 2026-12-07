@@ -2,9 +2,10 @@ use data::plm::PlmKind;
 use data::room::RoomKey;
 use import::rom::{Lorom, Rom, RomAddress};
 use import::room::decode;
+use session::progress::Supply;
 use session::progress::{LocationId, Pickup};
 use std::collections::{BTreeMap, BTreeSet};
-use types::supplies::{Ammo, Supply};
+use types::supplies::Ammo;
 use types::{Beam, Item};
 
 fn player_rom() -> Rom {

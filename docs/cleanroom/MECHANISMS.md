@@ -106,10 +106,10 @@ bounded_end_steps! {
 | `types::room_cell` | the room's cell: its kind, its mark and its look, as the room gives them | what a kind or a mark does, as each domain's own rule | world-blocks |
 | `render::budget` | the draws a frame hands the sprite budget, in the order the frame makes them, the slots used so far, and where each piece lands in the frame's sprite table | the draws a domain makes each frame, in its order | boss-ceres-ridley, sprite-budget, interface-hud, samus-appearance, screens-explosion, screens-flight |
 | `types::program` | a list of steps and a cursor that walks it: shows with their holds, go-tos, counted repeats, signals and spawns, and each family's own steps, which its owner answers | a script: its steps in order, each show's hold, where a go-to or a repeat leads, what a signal or a family step hands its owner | world-blocks |
-| `types::quake` | a room's quake: its phase, length, size, reach and direction, and the requests that start and stop one | a quake request: its size, reach, direction and length | boss-ceres-ridley, world-quake |
+| `types::quake` | a quake's kind and length: its size, reach and direction, and how many frames it shakes | a quake request: its size, reach, direction and length | boss-ceres-ridley, world-quake |
 | `types::play_time` (root) | `PlayTime`: hours, minutes, seconds and frames of play | when the clock runs | play-time, save-files |
 | `types::whole_energy` (root) | `WholeEnergy`: whole units of her energy, a hit's worth, a capacity | an amount of energy | samus-appearance, samus-health, screens-departure |
-| `types::supplies` | stock counts and capacities, ammunition and tank keys, reserve mode, and selectable items | which supplies a player holds and what each action does with them | save-files, samus-appearance, samus-intro-entry, screens-blackout, world-intro-rooms |
+| `types::supplies` | stock counts and capacities, ammunition keys, reserve mode, and selectable items | which supplies a player holds and what each action does with them | save-files, samus-appearance, samus-intro-entry, screens-blackout, world-intro-rooms |
 | `types::button` (root) | the pad's buttons, each a set of one, joined by their bits | the buttons an action reads | samus-movement, screens-file-select, screens-intro, screens-options, screens-title |
 
 The crate root holds the shapes below as well. They have no module of their own, so the check
@@ -123,6 +123,7 @@ doesn't read them, but a model builds with them in the same way.
 | `SoundRequest`, `SoundIdentity`, `QueueAllowance` | a sound a frame asks for, and how many the queue takes |
 | `Hit`, `PushFrames` | a hit she takes, and the frames it pushes her |
 | `Picture`, `Flip`, `Look` | a piece of art, its flip, and the art and colours that make a look |
+| `fixed_length!` | a list of one fixed length, saved as a list, that starts zeroed |
 | `Set`, `set_of`, `Members`, `by_member` | a set of an enum's members, and a table keyed by an enum built from rows that each name their member |
 
 `by_member` takes exactly one row for each enum member. Give the rows in any order, with the
@@ -151,11 +152,11 @@ mechanism and removes the copy.
 
 | Module | Its domain | Read by | Repeats |
 | --- | --- | --- | --- |
-| `types::ceres_shaft` | boss-ceres-ridley | world-shaft-entry, the engine | |
-| `types::file_select` | screens-file-select | save-files, screens-options | |
+| `types::ceres_shaft` | boss-ceres-ridley: `ShaftView`, the shaft's turned view | world-shaft-entry, the engine | |
+| `types::file_select` | screens-file-select: `Slot` and the load step | save-files | |
 | `types::item_controls` | samus-intro-turns | the engine | |
 | `types::landing_load` | world-landing-load | screens-blackout hands on `Destination` | |
-| `types::options` | screens-options | boss-ceres-ridley, save-files, screens-blackout | |
+| `types::options` | screens-options: the settings, their language and how a file begins | boss-ceres-ridley, save-files, screens-blackout | |
 | `types::playback` | screens-playback | samus-intro-turns | |
-| `types::save_files` | save-files | samus-intro-entry, world-intro-rooms | |
+| `types::save_files` | save-files: the control bindings, a map's explored cells and the completion mark | samus-intro-entry, world-intro-rooms, the content data | |
 | `types::weapons` | weapons-projectiles | samus-intro-turns | |

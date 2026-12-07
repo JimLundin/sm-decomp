@@ -3,7 +3,7 @@ use core::num::Wrapping;
 
 use types::bounded::Bounded;
 use types::bounded_quantity;
-use types::ceres_shaft::{ShaftView, VentDrawOffset};
+use types::ceres_shaft::ShaftView;
 use types::{Hit, Pair, PushFrames, Px, Side, part_below};
 
 use crate::her::Her;
@@ -165,6 +165,13 @@ impl VentTurn {
             Self::Mounted(MountedVentParticipation::Skipped) => None,
         }
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct VentDrawOffset(pub Pair<i32>);
+
+impl VentDrawOffset {
+    pub const ZERO: Self = Self(Pair { x: 0, y: 0 });
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -1,7 +1,7 @@
 use crate::fading::FadeBothWays;
+use crate::file_select::phase::HelmetTurn;
 use crate::file_select::state::MenuPace;
 use render::light::{AtEnd, Due, FadeRow, Levels, Pace};
-use types::file_select::HelmetTurn;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rules {

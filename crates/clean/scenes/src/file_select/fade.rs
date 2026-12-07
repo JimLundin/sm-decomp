@@ -1,6 +1,6 @@
+use crate::file_select::phase::MenuPhase;
 use crate::file_select::state::MenuState;
 use render::light::{FadeRow, Progress, ScreenLight};
-use types::file_select::MenuPhase;
 
 use crate::fading::fades;
 use crate::file_select::report::FileSelectReport;

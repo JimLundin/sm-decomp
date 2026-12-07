@@ -330,7 +330,7 @@ fn pending_write(production: &Production) -> bool {
     };
     matches!(
         state.owners.files.cartridge.pending,
-        types::save_files::PendingAction::Write { .. }
+        ::save_files::PendingAction::Write { .. }
     )
 }
 

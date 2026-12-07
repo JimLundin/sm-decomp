@@ -94,7 +94,8 @@ fn his_sideways_shake_reaches_the_rooms_quake() {
 #[test]
 fn the_shaft_door_reads_the_overlay_bursts_draw() {
     use boss_ceres_ridley::{BurstPoint, BurstWait, RumbleTurns, ShaftOverlayPhase};
-    use types::ceres_shaft::{ShaftOverlay, ShaftRotation, ShaftView, TiltDirection};
+    use boss_ceres_ridley::{ShaftOverlay, ShaftRotation, TiltDirection};
+    use types::ceres_shaft::ShaftView;
 
     let door = CeresDoor {
         kind: DoorKind::ShaftDoor,

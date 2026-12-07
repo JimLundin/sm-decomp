@@ -1,4 +1,4 @@
-use types::save_files::{PendingAction, SaveFilesState};
+use crate::state::{PendingAction, SaveFilesState};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SaveFiles<F> {

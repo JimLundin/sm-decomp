@@ -1,6 +1,7 @@
+use crate::file_select::phase::{CopyAndClear, MenuItem, MenuPhase};
 use render::light::{FadeCount, ScreenLight};
 use serde::{Deserialize, Serialize};
-use types::file_select::{CopyAndClear, LoadStep, MenuItem, MenuPhase};
+use types::file_select::LoadStep;
 
 const MENU_PACE_MOST: u16 = 256;
 const REFERENCE_MENU_PACE: u16 = 2;

@@ -317,7 +317,7 @@ impl Production {
     }
 
     #[must_use]
-    pub fn battery(&self) -> Option<types::save_files::BatteryImage> {
+    pub fn battery(&self) -> Option<::save_files::BatteryImage> {
         match (&self.state, &self.context.content) {
             (OwnedState::Escape(state), ProductionContent::Escape(content)) => Some(
                 save_files::image(&content.shaft.format, &state.files().cartridge),

@@ -42,7 +42,7 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
     State {
         room_video: super::room_video::RoomVideo::default(),
         shaft_sound: sound::RumbleSender::ready(sound::Sounds::Enabled),
-        play_time: types::save_files::NO_PLAY_TIME,
+        play_time: ::save_files::NO_PLAY_TIME,
         clock_picture: super::clock_picture::ClockPicture::default(),
         room_tiles: super::room_tiles::ShaftBackground::Pending,
         samus: player::State {

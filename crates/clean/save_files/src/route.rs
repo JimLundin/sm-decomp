@@ -1,5 +1,5 @@
+use crate::state::Destination;
 use types::options::FileBegins;
-use types::save_files::Destination;
 
 #[must_use]
 pub const fn file_begins(destination: Destination) -> Option<FileBegins> {

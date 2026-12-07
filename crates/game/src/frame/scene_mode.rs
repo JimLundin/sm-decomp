@@ -6,12 +6,12 @@ use scenes::departure::{DepartureScene, LoadAsk, SceneReport, StationStage};
 use scenes::explosion::SceneEvent;
 use scenes::explosion::state::ExplosionStage;
 use scenes::file_select::{FileSelectStage, MenuState};
+use scenes::file_select::{MenuPhase, WayOut};
 use scenes::flight::FlightReport;
 use scenes::intro::state::IntroStage;
 use scenes::intro::{Equipment, IntroEvent, IntroReport};
 use scenes::title::TitleStage;
 use session::mode::{ModeKind, SceneEnd, hand_on};
-use types::file_select::{MenuPhase, WayOut};
 
 pub(super) fn require(active: ModeKind, end: SceneEnd, incoming: ModeKind) -> Option<ModeKind> {
     hand_on(active, Some(end)).filter(|owner| *owner == incoming)

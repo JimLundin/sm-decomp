@@ -1,5 +1,5 @@
+use crate::state::{CheckPair, EncodedRun, RunSnapshot, WorkingRun};
 use types::file_select::Slot;
-use types::save_files::{CheckPair, EncodedRun, RunSnapshot, WorkingRun};
 use types::supplies::Stock;
 use types::{Area, PlayTime, StationId};
 
