@@ -105,6 +105,7 @@ name = "screens-discovery"
 
 [[model]]
 name = "screens-title"
+crate = "scenes"
 
 [[model]]
 name = "screens-file-select"

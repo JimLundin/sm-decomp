@@ -1,11 +1,11 @@
 use super::{Fault, Screen, Sound, Stepped, finished};
 use crate::production::scene_mode;
-use screens_title::Rules;
+use scenes::title::Rules;
 use types::FrameEnd;
 use types::title::TitleState;
 
 pub(super) fn step(title: TitleState, work: FrameEnd, rules: Rules) -> Result<Stepped, Fault> {
-    let report = screens_title::end_frame(title, rules, &work).map_err(|_| Fault::TitleLeft)?;
+    let report = scenes::title::end_frame(title, rules, &work).map_err(|_| Fault::TitleLeft)?;
     let finished = finished(work);
     Ok(Stepped {
         screen: Screen::Title(report.state),
