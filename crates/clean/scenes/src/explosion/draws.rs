@@ -168,9 +168,9 @@ impl DrawingAt<'_> {
 }
 
 fn piece_place(origin: DrawOrigin, offset: PieceOffset) -> PiecePlace {
-    let top = i16::from(origin.row).wrapping_add(i16::from(offset.row));
+    let top = i16::from(origin.row).wrapping_add(i16::from(offset.y()));
     ShownRow::new(top).map_or(PiecePlace::Hidden, |row| PiecePlace::Shown {
-        column: PlaneColumn::wrapped(origin.column.wrapping_add(i32::from(offset.column.get()))),
+        column: PlaneColumn::wrapped(origin.column.wrapping_add(i32::from(offset.x()))),
         row,
     })
 }

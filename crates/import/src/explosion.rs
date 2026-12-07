@@ -4,9 +4,8 @@ use crate::rom::Lorom;
 use core::num::{NonZeroU8, Wrapping};
 use data::assets::explosion::{
     ArtSet, AsteroidContent, AsteroidField, BackdropContent, BackdropFrame, BurstGroup, BurstShow,
-    BurstTrack, ColumnOffset, DrawingReference, ExplosionScene, MapDrawing, Pair, Palette,
-    PictureColours, PieceOffset, SkyContent, SpacePalette, SpriteDrawing, Station,
-    StationFlashStyle,
+    BurstTrack, DrawingReference, ExplosionScene, MapDrawing, Pair, Palette, PictureColours,
+    PieceOffset, SkyContent, SpacePalette, SpriteDrawing, Station, StationFlashStyle,
 };
 use data::assets::zebes::EffectContent;
 use data::spritemap::Spritemap;
@@ -43,10 +42,8 @@ impl Drawings<'_> {
             .entries
             .iter()
             .map(|entry| {
-                Ok(PieceOffset {
-                    column: ColumnOffset::new(entry.x).ok_or_else(|| read.refused(Why::Layout))?,
-                    row: entry.y.cast_signed(),
-                })
+                PieceOffset::new(entry.x, entry.y.cast_signed())
+                    .ok_or_else(|| read.refused(Why::Layout))
             })
             .collect::<Result<_, Refused>>()?;
         let reference = DrawingReference(name);

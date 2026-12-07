@@ -1,6 +1,7 @@
 use core::num;
 
 use crate::hold::HoldFrames;
+pub use crate::piece::PieceOffset;
 use enum_map::{Enum, EnumMap};
 use serde::{Deserialize, Serialize};
 use types::light::{FadeCount, ScreenLight};
@@ -11,8 +12,6 @@ use types::program;
 use types::{Fixed, Pair, ZERO};
 
 const OPENING_DARK_FRAMES: u8 = 9;
-const LEFTMOST_COLUMN_OFFSET: i16 = -256;
-const RIGHTMOST_COLUMN_OFFSET: i16 = 255;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ExplosionStage {
@@ -155,46 +154,6 @@ pub struct MapDrawing(pub String);
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DrawingReference(pub String);
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "i16", into = "i16")]
-pub struct ColumnOffset(i16);
-
-impl ColumnOffset {
-    #[must_use]
-    pub const fn new(pixels: i16) -> Option<Self> {
-        if pixels >= LEFTMOST_COLUMN_OFFSET && pixels <= RIGHTMOST_COLUMN_OFFSET {
-            Some(Self(pixels))
-        } else {
-            None
-        }
-    }
-
-    #[must_use]
-    pub const fn get(self) -> i16 {
-        self.0
-    }
-}
-
-impl TryFrom<i16> for ColumnOffset {
-    type Error = &'static str;
-
-    fn try_from(pixels: i16) -> Result<Self, Self::Error> {
-        Self::new(pixels).ok_or("a piece's column offset must be -256 to 255 pixels")
-    }
-}
-
-impl From<ColumnOffset> for i16 {
-    fn from(offset: ColumnOffset) -> Self {
-        offset.get()
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct PieceOffset {
-    pub column: ColumnOffset,
-    pub row: i8,
-}
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SpriteDrawing {
