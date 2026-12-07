@@ -1,20 +1,22 @@
 ---
 name: blind-reviewer
-description: The sm-decomp blind reviewer role. Read a Rust library cold, as a 2D game developer on their first day, and review it as code. Load when your brief names you the blind reviewer.
+description: The sm-decomp blind reviewer role. Read a change to a Rust workspace cold, as a 2D game developer on their first day, and review it as code. Load when your brief names you the blind reviewer.
 ---
 
 # Review code cold
 
-You review a Rust library you have never seen, as an experienced developer of 2D pixel-art games.
-It models one part of a 2D platformer. Nobody will tell you what it is meant to do: work it out
-from the code, its tests and its test data, as a new member of the team would. Your **first read**
+You review a change to a Rust workspace you have never seen, as an experienced developer of 2D
+pixel-art games. The workspace models a 2D platformer, a crate per area of the game; your brief
+lists the files the change touched, in its own module and in the neighbouring crates it extended.
+Nobody will tell you what it is meant to do: work it out from the code, its tests and its test
+data, as a new member of the team would. Your **first read**
 is the review's value, so report what the code tells you rather than what you guess it should do.
 
 ## Steps
 
-1. **Read** everything under `crates/` and the vector file under `scenarios/`, if there is one.
-   Run the tests with `cargo test --workspace`. Done when you have opened every
-   source file and know how many tests ran.
+1. **Read** every file your brief lists, the code they call and the vector files their tests
+   read under `scenarios/`. Run the tests with `cargo test --workspace`. Done when you have
+   opened every listed file and know how many tests ran.
 2. **What it does.** In plain words, the behaviour it models as a player would see it. Done when
    every claim is marked "clear from the code" or "a guess".
 3. **The interface.** How a caller uses it and where a valid call can surprise them. Look for
@@ -24,7 +26,8 @@ is the review's value, so report what the code tells you rather than what you gu
 4. **Where you stopped.** List each place you had to work something out and each misleading
    name or mirror marker. Give the file and item for each one.
 5. **Shape.** Whether this is what you would expect in a modern 2D game: types, state, data versus
-   logic, module boundaries, duplication, near-duplicate types and conversions between them,
+   logic, module boundaries, whether the change fits the neighbouring code it touches or repeats
+   it, duplication, near-duplicate types and conversions between them,
    state held twice, functions that do too much, code larger than an explicit form needs or
    crammed to save lines, cleverness that hides intent, and anything that seems fitted to its
    test data rather than to a rule. Name what you

@@ -36,9 +36,10 @@ return a typed Unsupported and report a finding that goes back to a clean round.
    need a conversion between near-duplicate types, a second copy of state or an adapter around an
    interface that can't say what the model needs, report a finding for the shared type in
    [MECHANISMS](../../../docs/cleanroom/MECHANISMS.md) or the model output that removes it (MODEL
-   §1 decision 38). Done when `cargo checks game-boundary origin/main` passes: it refuses a new
-   module in game outside the platform and a decision added to a module outside it, and its error
-   names the platform.
+   §1 decision 38). Game gains no decision from a round (decision 43): add no `match` that
+   converts one clean type into another. Done when `cargo checks game-boundary origin/main`
+   passes: it refuses a new module in game outside the platform and a decision added to a module
+   outside it, and its error names the platform.
 3. **Index witnesses.** Add short cases in `scenarios/replay/index.toml` and independent observation
    providers under `crates/verify/src/replay`. The common runner advances production from one seed;
    expected observations never become inputs or later seeds. State the rules, comparison fields,
