@@ -1,6 +1,7 @@
+use crate::options::stage::{LoadStep, OptionsStage};
 use render::light::ScreenLight;
 use serde::{Deserialize, Serialize};
-use types::options::{LoadStep, OptionsStage, Settings};
+use types::options::Settings;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

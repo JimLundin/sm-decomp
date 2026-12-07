@@ -1,4 +1,5 @@
-use types::options::{Settings, WayOut};
+use crate::options::stage::WayOut;
+use types::options::Settings;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FileStart {

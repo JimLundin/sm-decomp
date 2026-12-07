@@ -1,5 +1,5 @@
+use crate::options::stage::{OptionsItem, SpecialItem};
 use types::Set;
-use types::options::{OptionsItem, SpecialItem};
 
 use crate::menu::{self, CursorStep, MenuAction, MenuSound};
 

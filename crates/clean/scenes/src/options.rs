@@ -7,6 +7,7 @@ mod frame;
 mod leave;
 mod load;
 mod special;
+mod stage;
 mod state;
 
 use crate::menu::FrameEnd;
@@ -14,9 +15,12 @@ pub use crate::menu::MenuSound;
 use crate::menu::{self, MenuAction};
 pub use begin::{MenuBegins, begin};
 pub use frame::{FileStart, NextPiece};
+pub use stage::{
+    BlockSize, DissolveCursor, Dissolving, LoadStep, OptionsItem, OptionsStage, SpecialItem, WayOut,
+};
 pub use state::OptionsState;
 use types::Set;
-use types::options::{FileBegins, OptionsStage, WayOut};
+use types::options::FileBegins;
 
 pub fn step(
     state: &mut OptionsState,

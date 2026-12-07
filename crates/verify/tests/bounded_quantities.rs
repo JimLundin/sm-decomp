@@ -5,8 +5,8 @@ use boss_ceres_ridley::Wait;
 use canonical::{DecodeError, from_bytes, to_bytes};
 use player::health::ProtectionFrames;
 use render::light::{FadeCount, Level};
+use scenes::options::BlockSize;
 use serde::{Serialize, de::DeserializeOwned};
-use types::options::BlockSize;
 use types::program::{Frames, Times};
 use types::room_cell::{DoorPlace, ShapeNumber};
 

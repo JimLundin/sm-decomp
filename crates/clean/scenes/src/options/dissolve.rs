@@ -1,7 +1,7 @@
-use render::light::{Progress, ScreenLight};
-use types::options::{
+use crate::options::stage::{
     BlockSize, DissolveCursor, Dissolving, OptionsItem, OptionsStage, SpecialItem, WayOut,
 };
+use render::light::{Progress, ScreenLight};
 
 use crate::options::fade;
 

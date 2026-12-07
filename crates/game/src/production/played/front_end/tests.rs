@@ -227,7 +227,7 @@ fn the_boot_runs_from_power_on_until_the_title_begins() {
 #[test]
 fn the_options_hand_on_to_the_intro_which_begins_on_the_next_frame() {
     use scenes::intro::state::IntroStage;
-    use types::options::{OptionsStage, WayOut};
+    use scenes::options::{OptionsStage, WayOut};
     let menu = scenes::options::OptionsState {
         stage: OptionsStage::HandedOn(WayOut::IntroBegins),
         ..scenes::options::OptionsState::begin(Settings::default())
@@ -340,7 +340,7 @@ fn options_begin() -> State {
     })
 }
 
-fn options_stage(state: &State) -> Option<types::options::OptionsStage> {
+fn options_stage(state: &State) -> Option<scenes::options::OptionsStage> {
     match state {
         State::Screens(Screens {
             screen: Screen::Options(options),
@@ -356,7 +356,7 @@ fn step_with(state: &mut State, frame: FrameInput, save: &Begins) -> Result<Vec<
 
 #[test]
 fn the_options_begin_on_the_frame_end_file_select_hands_on_at() {
-    use types::options::{LoadStep, OptionsStage};
+    use scenes::options::{LoadStep, OptionsStage};
     let save = Begins(Some(FileBegins::Intro));
     let mut state = options_begin();
     step_with(&mut state, finished(), &save).unwrap();
@@ -385,7 +385,7 @@ fn a_file_save_memory_cannot_start_refuses_the_options_begin() {
 #[test]
 fn a_file_saved_at_the_ceres_arrival_hands_on_to_the_arrival() {
     use scenes::options::OptionsState;
-    use types::options::{OptionsItem, OptionsStage, WayOut};
+    use scenes::options::{OptionsItem, OptionsStage, WayOut};
     let save = Begins(Some(FileBegins::CeresArrival));
     let mut state = State::Screens(Screens {
         next_owner: None,
@@ -524,7 +524,7 @@ fn two_frames_finished_in_the_open_menu_each_draw_and_ask_for_their_sounds() {
 
 #[test]
 fn two_frames_finished_as_the_options_begin_play_the_whole_load() {
-    use types::options::{OptionsItem, OptionsStage};
+    use scenes::options::{OptionsItem, OptionsStage};
     let save = Begins(Some(FileBegins::Intro));
     let mut state = options_begin();
     let two = step_with(
@@ -571,7 +571,7 @@ fn counted(state: &State) -> u16 {
 fn two_frames_finished_in_the_options_play_in_turn_each_with_its_presses() {
     use scenes::menu::MenuSound;
     use scenes::options::OptionsState;
-    use types::options::{OptionsItem, OptionsStage};
+    use scenes::options::{OptionsItem, OptionsStage};
     let save = Begins(Some(FileBegins::Intro));
     let mut state = in_options(OptionsState {
         stage: OptionsStage::Choosing(OptionsItem::StartGame),
@@ -600,7 +600,7 @@ fn two_frames_finished_in_the_options_play_in_turn_each_with_its_presses() {
 #[test]
 fn the_first_of_two_frames_leaving_for_the_intro_is_refused_as_two() {
     use scenes::options::OptionsState;
-    use types::options::{OptionsItem, OptionsStage};
+    use scenes::options::{OptionsItem, OptionsStage};
     let save = Begins(Some(FileBegins::Intro));
     let mut state = in_options(OptionsState {
         stage: OptionsStage::Leaving {
@@ -627,7 +627,7 @@ fn the_first_of_two_frames_leaving_for_the_intro_is_refused_as_two() {
 #[test]
 fn two_frames_finished_as_the_options_hand_on_are_refused_as_two() {
     use scenes::options::OptionsState;
-    use types::options::{OptionsStage, WayOut};
+    use scenes::options::{OptionsStage, WayOut};
     let save = Begins(Some(FileBegins::Intro));
     let mut state = in_options(OptionsState {
         stage: OptionsStage::HandedOn(WayOut::IntroBegins),
@@ -670,7 +670,7 @@ fn a_file_saved_at_the_ceres_arrival_begins_there_as_save_memory_reports() {
     use crate::exact::save_files::Format;
     use save_files::SaveFormat;
     use scenes::options::OptionsState;
-    use types::options::{OptionsItem, OptionsStage, WayOut};
+    use scenes::options::{OptionsItem, OptionsStage, WayOut};
     use types::save_files::{BatteryImage, Destination, EncodedRun};
     let format = Format::test_format();
     let mut cartridge = super::Cartridge::power_on(&format, &BatteryImage::zeroed());
@@ -765,7 +765,8 @@ fn play_with_cartridge(
 #[test]
 fn the_started_run_takes_a_setting_the_options_frame_switched() {
     use scenes::options::OptionsState;
-    use types::options::{Language, OptionsItem, OptionsStage};
+    use scenes::options::{OptionsItem, OptionsStage};
+    use types::options::Language;
     let (mut state, mut cartridge, format) = options_with_run(OptionsState {
         stage: OptionsStage::Choosing(OptionsItem::JapaneseText),
         screen: ScreenLight::Lit(Level::new(15).unwrap()),
@@ -781,7 +782,7 @@ fn the_started_run_takes_a_setting_the_options_frame_switched() {
 #[test]
 fn the_started_run_takes_the_settings_the_options_hand_on_leaves() {
     use scenes::options::OptionsState;
-    use types::options::{OptionsStage, WayOut};
+    use scenes::options::{OptionsStage, WayOut};
     let moonwalk = Settings {
         moonwalk: true,
         ..Settings::default()
