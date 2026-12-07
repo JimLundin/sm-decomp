@@ -34,7 +34,7 @@ impl DiscoveryRoom {
         let mut encounter = discovery::DiscoveryState::dormant();
         let publication = art.turn(
             &mut encounter,
-            discovery::Cut::Unfinished,
+            discovery::CutEnd::Unfinished,
             discovery::IntroRequest::StartDiscovery,
             || Err(Fault::IntroRoomTurn),
         )?;
@@ -68,7 +68,7 @@ impl DiscoveryRoom {
         let mut sounds = Vec::new();
         let publication = art.turn(
             &mut self.encounter,
-            discovery::Cut::Finished,
+            discovery::CutEnd::Finished,
             request,
             || {
                 let phase = self.playback.phase();

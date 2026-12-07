@@ -8,7 +8,7 @@ use scenes::discovery::scene::{
     ShellPictures, Shown, SoundOffer, SoundRef, SpriteRef, Track,
 };
 use scenes::discovery::{
-    Cut, DiscoveryRoom, Drawing, Encounter, Figure, IntroRequest, PictureGroup, Publication,
+    CutEnd, DiscoveryRoom, Drawing, Encounter, Figure, IntroRequest, PictureGroup, Publication,
     Report, RoomView,
 };
 use serde::Deserialize;
@@ -524,7 +524,7 @@ fn mismatches(expected: &Fields, observed: &Fields) -> Vec<String> {
     found
 }
 
-fn inputs(inputs: &Inputs) -> (Pair<i32>, IntroRequest, Cut) {
+fn inputs(inputs: &Inputs) -> (Pair<i32>, IntroRequest, CutEnd) {
     let centre = inputs.centre.unwrap_or(DEFAULT_CENTRE);
     let request = match (inputs.start == Some(true), inputs.finish == Some(true)) {
         (false, false) => IntroRequest::None,
@@ -533,9 +533,9 @@ fn inputs(inputs: &Inputs) -> (Pair<i32>, IntroRequest, Cut) {
         (true, true) => panic!("a frame starts or finishes the discovery, not both"),
     };
     let cut = if inputs.finished == Some(false) {
-        Cut::Unfinished
+        CutEnd::Unfinished
     } else {
-        Cut::Finished
+        CutEnd::Finished
     };
     (
         Pair {
@@ -757,7 +757,7 @@ fn an_unfinished_finish_request_does_not_carry_into_the_next_cut() {
     assert_eq!(room.work, []);
 
     let resumed = encounter
-        .step(&mut state, &mut room, IntroRequest::None, Cut::Finished)
+        .step(&mut state, &mut room, IntroRequest::None, CutEnd::Finished)
         .unwrap();
     assert_eq!(state.egg, Egg::Spent);
     assert_eq!(resumed.sounds, [encounter.scene.cry_sound]);
@@ -771,7 +771,7 @@ fn an_unfinished_finish_request_does_not_carry_into_the_next_cut() {
             &mut state,
             &mut room,
             IntroRequest::FinishDiscovery,
-            Cut::Finished,
+            CutEnd::Finished,
         )
         .unwrap();
     assert_eq!(finished.picture, Publication::Empty);
@@ -790,7 +790,7 @@ fn failed_finished_start_preserves_the_incoming_snapshot() {
         &mut state,
         &mut room,
         IntroRequest::StartDiscovery,
-        Cut::Finished,
+        CutEnd::Finished,
     );
     assert_eq!(result, Err(RoomFailure("room turn failed")));
     assert_eq!(state, before);
@@ -809,7 +809,7 @@ fn failed_last_room_turn_keeps_the_encounter_visible() {
         &mut state,
         &mut room,
         IntroRequest::FinishDiscovery,
-        Cut::Finished,
+        CutEnd::Finished,
     );
     assert_eq!(result, Err(RoomFailure("room turn failed")));
     assert_eq!(state, before);
@@ -832,7 +832,7 @@ fn interrupted_room_query_reads_carried_visibility() {
             &mut state,
             &mut room,
             IntroRequest::StartDiscovery,
-            Cut::Unfinished,
+            CutEnd::Unfinished,
         )
         .unwrap();
     assert_eq!(placed, quiet());
@@ -844,7 +844,7 @@ fn interrupted_room_query_reads_carried_visibility() {
             &mut state,
             &mut room,
             IntroRequest::FinishDiscovery,
-            Cut::Finished,
+            CutEnd::Finished,
         )
         .unwrap();
     assert_eq!(finished.picture, Publication::Empty);

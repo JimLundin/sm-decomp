@@ -1968,8 +1968,8 @@ name = "station-stalled-cut-finishes"
 rule = "screens-explosion/SceneStartsDark"
 responsibility = "explosion"
 file = "crates/game/src/production/played/explosion.rs"
-before = "Cut::Unfinished => (FrameCompletion::Stalled, MusicBusy(false), 0),"
-after = "Cut::Unfinished => (FrameCompletion::Finished, MusicBusy(false), 1),"
+before = "Cut::Unfinished => (CutEnd::Unfinished, MusicBusy(false), 0),"
+after = "Cut::Unfinished => (CutEnd::Finished, MusicBusy(false), 1),"
 case = "explosion/dark-light-and-draws"
 
 # Guards the departure's random draw (screens-departure CinematicRandomDraws): the game advances
