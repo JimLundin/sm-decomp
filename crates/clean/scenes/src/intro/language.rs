@@ -1,9 +1,4 @@
-use serde::{Deserialize, Serialize};
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Language {
-    English,
-    Japanese,
-}
+use types::options::Language;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct UnsupportedLanguage(pub Language);

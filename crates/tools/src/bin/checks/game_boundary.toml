@@ -139,7 +139,7 @@ decisions = 5
 decisions = 8
 
 ["crates/game/src/production/played/front_end/options.rs"]
-decisions = 11
+decisions = 9
 
 ["crates/game/src/production/played/front_end/power_on.rs"]
 decisions = 7
