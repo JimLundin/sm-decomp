@@ -216,6 +216,10 @@ placement. Unmodelled actor families and effect kinds require their own capabili
 
 #### Order that matters for the sprite budget
 
+Draw list: these contributions are rows of [the sprite draw list](sprite-draw-list.md), each in its
+layer of the play row (the stationary effects in `ActorShotsInFront`); the order between them is
+that spec's.
+
 These rows use [the sprite budget](sprite-budget.md). Each contribution retains the
 owner's placing, piece counts and within-row order. Stable slots rank figures within their row.
 

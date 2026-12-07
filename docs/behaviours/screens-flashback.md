@@ -301,6 +301,9 @@ Cells: place, size, X and Y offset from Mother Brain in pixels, beats after the 
 
 ## Order that matters
 
+Draw list: the encounter's pictures are rows of [the sprite draw list](sprite-draw-list.md) in
+`SceneObjects`, ranked by their draw rank.
+
 - Admit the start before Samus's first gameplay step. If setup spans a video cut, carry
   the pending start and Y and resume that work frame. Dispatch the first encounter beat
   after gameplay, which supplies the current position and flying missile candidates. The weapons owner provides

@@ -10,6 +10,9 @@ time. Vectors: [`scenarios/vectors/interface-hud.toml`](../../scenarios/vectors/
 
 ## Header
 
+Draw list: the countdown's draw is a row of [the sprite draw list](sprite-draw-list.md), in
+`Countdown`.
+
 **Scope.** The status bar, its mini-map, and the escape countdown displayed over the room (§5.1):
 its start, its wait, its running down, its slide into the corner, its picture, where its word
 and digits sit, and its running out, in frames of play and in a door's passage. It also puts up

@@ -148,6 +148,17 @@ and `Flow::Hold` for the owner's answer.
 
 [packs]: ../architecture/engine.md#3-looks-and-sounds-load-at-runtime
 
+## Mechanism specs
+
+A mechanism spec states one mechanism that several domains are cases of, before their own specs
+state their rows of it (MODEL §1 decision 43). Its round builds the module named here and moves
+one domain onto it; the rest move in their own rounds or repair lanes. A row here moves to the
+shared mechanisms above when its module lands.
+
+| Mechanism spec | Module | What it holds | How a spec states its rows | State |
+| --- | --- | --- | --- | --- |
+| [sprite-draw-list](../behaviours/sprite-draw-list.md) | `render::sprite` (planned) | a frame's draw requests from every drawing domain: figures of pieces, each request's place, layer and rank, colours, art base, placing, clip and window; the frame's order of layers; the count against the sprite budget | its figures as piece tables, and each request it gives with its layer, rank, colours, placing, clip and window | spec; first domain screens-discovery |
+
 ## Domain modules
 
 These hold one domain's State or content in `types` because another domain reads it. Where one
