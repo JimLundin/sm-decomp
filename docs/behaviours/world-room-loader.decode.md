@@ -39,12 +39,13 @@ palette, not masked. Music is not compared: no content holds it (gaps).
 ## Reference model
 
 The reference model, model.py in the lane's collab folder under the temporary directory
-(room-loader-r1), runs each kind's script of family steps over the vector file's content table
-and compares every `after` field. On the 25 vectors it agrees
-with all 114 compared fields; a model that does nothing agrees with 32 of them. Three changed
-orders each fail a vector: placements after the setup (RL-setup-order), species rows laid as
-each actor is placed (RL-colours-overlap), and the suit's row before the actors
-(RL-colours-overlap, RL-actors-cut-early, RL-actors-cut-graphics). No recorded
+(room-loader-r1), runs each play kind's script of family steps, the turn's refusal checks and
+the flashback's own load over the vector file's content table, and compares every `after`
+field. On the 43 vectors it agrees with all 192 compared fields; a model that does nothing
+agrees with 82 of them. Each of these changed rules fails a vector: clearings sent as totals
+(RL-actors-clearings); slots taken by place in the order (RL-actors-order, RL-actors-cut); the
+first block-script turn always later (RL-setup-same-turn); a start place's doorway ignored
+(RL-start-place, RL-start-place-rule); no refusal checks (the model cannot run). No recorded
 scope compares the loader alone yet, so there is no per-frame count over the records: the
 rows the records witness are the domain specs' (world-doors, world-shaft-entry,
 world-landing-load, world-intro-rooms), whose own reference models and harnesses hold them.
@@ -60,3 +61,25 @@ enemies, and only then lays out the level and runs the setup): the start is one 
 off, so no cut or vector tells the two orders apart. Only the setup before the actors and the
 actors' own stages are seen at a cut (gaps). The old slots going is
 `boss_ceres_ridley::Clearing` today (`Leave(n)` at an interrupted cut, `Whole` otherwise).
+
+## Round 2 sources
+
+- A start's entrance: `$82:E7D3` runs the door ASM of the load station entry's door pointer
+  (`$078D`), and the state header's door condition reads that same pointer, so a start's version
+  and its rule follow the start place's doorway. The new game into Ceres runs no preface
+  (the round's integration finding; not re-read here); its load station entry is the Ceres
+  start, which the importer has not written yet.
+- The platform's progress: the harness reads it from where the cut interrupted `$A0:8A1E`'s
+  neighbours: inside the slot clear loop (`$A0:8A7F..8A87`, the slot from X, 64 bytes a slot)
+  `Gone(n)`, `n` the slots cleared so far, or `Setup` when none; inside the enemy graphics load
+  (`$A0:8AA9..8AB0`) `Graphics`; elsewhere `Done`. Game's `passage::ActorFetch` is this reading
+  under other names (`Clearing(0)` `Setup`, `Clearing(n)` `Gone(n)`, `Graphics`, `Place`
+  `Done`); its `Clearing(n)` is a total, which game turns into increments
+  (`station::cleared_before`); the spec's clearing carries the increment itself.
+- The first block-script turn: game retires the shaft's door placement when the doors' report
+  for the contents frame lists `Blocks` (`passage::finish_passage`); a start's PLM handler first
+  runs on the first gameplay frame after `$80:A07B`.
+- The population: game's `room_loading::placed` and `actors_of` (door kinds and facings,
+  Ridley by `ridley_beaten`, the stage, the vents' facings, the mounted vents in the escape with
+  the shaft's view turned, one shared draw per vent in content order, the overlay a door entry
+  with no slot) are the Ceres family's rules for `actors::ceres`.
