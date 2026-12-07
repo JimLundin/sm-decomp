@@ -99,6 +99,7 @@ name = "screens-flashback"
 
 [[model]]
 name = "screens-playback"
+crate = "scenes"
 
 [[model]]
 name = "screens-discovery"

@@ -58,11 +58,11 @@ fn held_clean_states_round_trip() {
     round_trips(&screens_intro::TrackReply::NoneWaits);
     round_trips(&screens_intro::Language::Japanese);
 
-    round_trips(&screens_playback::Handoff::Release);
-    round_trips(&screens_playback::SceneStart::Discovery);
+    round_trips(&scenes::playback::Handoff::Release);
+    round_trips(&scenes::playback::SceneStart::Discovery);
     round_trips(&(
-        screens_playback::WholeX(178),
-        screens_playback::CrossfadeCount(3),
+        scenes::playback::WholeX(178),
+        scenes::playback::CrossfadeCount(3),
     ));
 
     for phase in [

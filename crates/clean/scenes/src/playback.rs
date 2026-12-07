@@ -1,5 +1,3 @@
-#![cfg(not(doctest))]
-
 mod content;
 mod turn;
 

@@ -150,9 +150,9 @@ controls. The intro hides the scene later that turn, after counting down existin
 
 ## Source references
 
-- [src/content.rs](../../crates/clean/screens_playback/src/content.rs)
+- [src/playback/content.rs](../../crates/clean/scenes/src/playback/content.rs)
   - `DemoPlaysPad` (`sample_at`)
-- [src/turn.rs](../../crates/clean/screens_playback/src/turn.rs)
+- [src/playback/turn.rs](../../crates/clean/scenes/src/playback/turn.rs)
   - `BattleLocksOnLeft` (`battle_turn`, `finish`)
   - `DemoPlaysPad` (`battle_turn`, `issue`, `walk`)
   - `DemoReceivesScene` (`SceneStart::entered`, `SceneStart::handoff`, `play_turn`)
