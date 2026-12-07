@@ -9,6 +9,27 @@ pub enum Doors {
     Passing(Passage),
 }
 
+impl Doors {
+    #[must_use]
+    pub const fn doorway(self) -> Option<DoorwayId> {
+        match self {
+            Self::Play => None,
+            Self::Passing(passage) => Some(passage.door.doorway),
+        }
+    }
+
+    #[must_use]
+    pub const fn brightening(self) -> bool {
+        matches!(
+            self,
+            Self::Passing(Passage {
+                phase: Phase::Brightening(_),
+                ..
+            })
+        )
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Passage {
     pub phase: Phase,
