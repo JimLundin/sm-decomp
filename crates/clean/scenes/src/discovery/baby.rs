@@ -1,7 +1,7 @@
 use types::Pair;
 use types::discovery::{BabyMotion, DiscoveryOrder, Hatchling, RoomPoint, Slime, Speed};
 
-use crate::rules::Rules;
+use crate::discovery::rules::Rules;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BabyCall {

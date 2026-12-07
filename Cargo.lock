@@ -173,7 +173,6 @@ dependencies = [
  "screens_arrival",
  "screens_blackout",
  "screens_departure",
- "screens_discovery",
  "screens_explosion",
  "screens_flashback",
  "screens_flight",
@@ -454,16 +453,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "screens_discovery"
-version = "0.1.0"
-dependencies = [
- "serde",
- "toml",
- "types",
- "vector_file",
-]
-
-[[package]]
 name = "screens_explosion"
 version = "0.1.0"
 dependencies = [
@@ -715,7 +704,6 @@ dependencies = [
  "screens_arrival",
  "screens_blackout",
  "screens_departure",
- "screens_discovery",
  "screens_explosion",
  "screens_flashback",
  "screens_flight",

@@ -1,5 +1,3 @@
-#![cfg(not(doctest))]
-
 mod baby;
 mod drawing;
 mod egg;

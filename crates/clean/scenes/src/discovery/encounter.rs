@@ -1,13 +1,13 @@
 use types::Pair;
 use types::discovery::{BabyMotion, DiscoveryOrder, DiscoveryState, Egg, Hatchling, Pulse};
 
-use crate::baby::{self, BabyCall};
-use crate::drawing::{self, Drawing, PictureGroup, Publication};
-use crate::egg::{self, EggTurn};
-use crate::room::DiscoveryRoom;
-use crate::rules::Rules;
-use crate::scene::{DiscoveryScene, SoundOffer};
-use crate::{pulse, shell, slime};
+use crate::discovery::baby::{self, BabyCall};
+use crate::discovery::drawing::{self, Drawing, PictureGroup, Publication};
+use crate::discovery::egg::{self, EggTurn};
+use crate::discovery::room::DiscoveryRoom;
+use crate::discovery::rules::Rules;
+use crate::discovery::scene::{DiscoveryScene, SoundOffer};
+use crate::discovery::{pulse, shell, slime};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum IntroRequest {

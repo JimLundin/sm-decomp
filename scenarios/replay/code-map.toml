@@ -910,7 +910,7 @@ targets = [
 [[rule]]
 id = "screens-discovery/EggHatches"
 targets = [
-  { role = "model", path = "crates/clean/screens_discovery/src/egg.rs" },
+  { role = "model", path = "crates/clean/scenes/src/discovery/egg.rs" },
   { role = "adapter", path = "crates/game/src/production/played/discovery.rs" },
   { role = "navigation", path = "crates/verify/src/replay/discovery.rs" },
 ]
@@ -918,7 +918,7 @@ targets = [
 [[rule]]
 id = "screens-discovery/ShellScatters"
 targets = [
-  { role = "model", path = "crates/clean/screens_discovery/src/shell.rs" },
+  { role = "model", path = "crates/clean/scenes/src/discovery/shell.rs" },
   { role = "adapter", path = "crates/game/src/production/played/discovery.rs" },
   { role = "navigation", path = "crates/verify/src/replay/discovery.rs" },
 ]
@@ -926,7 +926,7 @@ targets = [
 [[rule]]
 id = "screens-discovery/BabyEmerges"
 targets = [
-  { role = "model", path = "crates/clean/screens_discovery/src/baby.rs" },
+  { role = "model", path = "crates/clean/scenes/src/discovery/baby.rs" },
   { role = "adapter", path = "crates/game/src/production/played/discovery.rs" },
   { role = "navigation", path = "crates/verify/src/replay/discovery.rs" },
 ]
@@ -934,7 +934,7 @@ targets = [
 [[rule]]
 id = "screens-discovery/SlimeFalls"
 targets = [
-  { role = "model", path = "crates/clean/screens_discovery/src/slime.rs" },
+  { role = "model", path = "crates/clean/scenes/src/discovery/slime.rs" },
   { role = "adapter", path = "crates/game/src/production/played/discovery.rs" },
   { role = "navigation", path = "crates/verify/src/replay/discovery.rs" },
 ]
@@ -942,7 +942,7 @@ targets = [
 [[rule]]
 id = "screens-discovery/BabyPulses"
 targets = [
-  { role = "model", path = "crates/clean/screens_discovery/src/pulse.rs" },
+  { role = "model", path = "crates/clean/scenes/src/discovery/pulse.rs" },
   { role = "adapter", path = "crates/game/src/production/played/discovery.rs" },
   { role = "navigation", path = "crates/verify/src/replay/discovery.rs" },
 ]
@@ -950,7 +950,7 @@ targets = [
 [[rule]]
 id = "screens-discovery/BabyFollows"
 targets = [
-  { role = "model", path = "crates/clean/screens_discovery/src/baby.rs" },
+  { role = "model", path = "crates/clean/scenes/src/discovery/baby.rs" },
   { role = "adapter", path = "crates/game/src/production/played/discovery.rs" },
   { role = "navigation", path = "crates/verify/src/replay/discovery.rs" },
 ]
@@ -958,7 +958,7 @@ targets = [
 [[rule]]
 id = "screens-discovery/PageThreeApproaches"
 targets = [
-  { role = "model", path = "crates/clean/screens_discovery/src/encounter.rs" },
+  { role = "model", path = "crates/clean/scenes/src/discovery/encounter.rs" },
   { role = "adapter", path = "crates/game/src/production/played/discovery.rs" },
   { role = "navigation", path = "crates/verify/src/replay/discovery.rs" },
 ]
@@ -966,7 +966,7 @@ targets = [
 [[rule]]
 id = "screens-discovery/DiscoveryRoomTurn"
 targets = [
-  { role = "model", path = "crates/clean/screens_discovery/src/encounter.rs" },
+  { role = "model", path = "crates/clean/scenes/src/discovery/encounter.rs" },
   { role = "adapter", path = "crates/game/src/production/played/discovery.rs" },
   { role = "adapter", path = "crates/game/src/production/played/front_end/intro_discovery.rs" },
   { role = "adapter", path = "crates/game/src/production/played/front_end/intro.rs" },

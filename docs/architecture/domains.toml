@@ -103,6 +103,7 @@ crate = "scenes"
 
 [[model]]
 name = "screens-discovery"
+crate = "scenes"
 
 [[model]]
 name = "screens-title"

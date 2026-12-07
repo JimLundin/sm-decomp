@@ -1,8 +1,8 @@
 use types::Pair;
 use types::discovery::{DiscoveryState, DropletStage, Hatchling, PieceId, Pulse};
 
-use crate::scene::{DiscoveryScene, SpriteRef};
-use crate::{egg, pulse};
+use crate::discovery::scene::{DiscoveryScene, SpriteRef};
+use crate::discovery::{egg, pulse};
 
 const DRAWING_GROUPS: usize = 2;
 

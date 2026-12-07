@@ -19,7 +19,6 @@ shared_random = { path = "../clean/shared_random" }
 screens_flight = { path = "../clean/screens_flight" }
 screens_intro = { path = "../clean/screens_intro" }
 screens_flashback = { path = "../clean/screens_flashback" }
-screens_discovery = { path = "../clean/screens_discovery" }
 screens_zebes = { path = "../clean/screens_zebes" }
 game_time = { path = "../clean/game_time" }
 effects = { path = "../clean/effects" }
