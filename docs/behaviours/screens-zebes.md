@@ -206,7 +206,7 @@ picture and colour references before play. Language choice changes the subtitle'
   - `PlanetHolds` (module, `hold`, `hold_begins`)
 - [src/zebes/report.rs](../../crates/clean/scenes/src/zebes/report.rs)
   - `GunshipAppears` (`ColourEffectRequest::ReplaceActive`)
-  - `LandingSiteLoadBegins` (`BeginLandingSiteLoad`, `Handoff`, `RestoreFullEnergy`)
+  - `LandingSiteLoadBegins` (`BeginLandingSiteLoad`, `LandingHandoff`, `RestoreFullEnergy`)
   - `PlanetIsNamed` (`ColourEffectRequest::CaptionBrightens`, `ColourEffectRequest::CaptionDims`)
 - [src/zebes/reveal.rs](../../crates/clean/scenes/src/zebes/reveal.rs)
   - `GunshipAppears` (`GUNSHIP_APPEARS`, module, `SETUP_POSE`, `begin_reveal`, `reveal`)

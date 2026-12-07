@@ -1,6 +1,6 @@
 use types::plane::PlanePose;
 
-use crate::zebes::report::{BeginLandingSiteLoad, Handoff, Requests, RestoreFullEnergy};
+use crate::zebes::report::{BeginLandingSiteLoad, LandingHandoff, Requests, RestoreFullEnergy};
 use crate::zebes::state::{PlacedPictures, ZebesStage, ZebesState};
 use types::light::ScreenLight;
 
@@ -11,7 +11,7 @@ pub fn leave(state: &mut ZebesState) -> Requests {
     state.pictures = PlacedPictures::default();
     state.stage = ZebesStage::Complete;
     Requests {
-        handoff: Some(Handoff {
+        handoff: Some(LandingHandoff {
             health: RestoreFullEnergy,
             landing_site: BeginLandingSiteLoad,
         }),

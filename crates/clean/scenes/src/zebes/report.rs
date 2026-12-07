@@ -44,7 +44,7 @@ pub struct RestoreFullEnergy;
 pub struct BeginLandingSiteLoad;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Handoff {
+pub struct LandingHandoff {
     pub health: RestoreFullEnergy,
     pub landing_site: BeginLandingSiteLoad,
 }
@@ -53,7 +53,7 @@ pub struct Handoff {
 pub struct Requests {
     pub pages: Option<DrawingPages>,
     pub colour_effect: Option<ColourEffectRequest>,
-    pub handoff: Option<Handoff>,
+    pub handoff: Option<LandingHandoff>,
 }
 
 impl Requests {
