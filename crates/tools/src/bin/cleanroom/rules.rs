@@ -14,7 +14,9 @@ use manifest::{Approval, Checked, WorkspaceFile, normal};
 use source::{Include, VectorRead};
 
 pub const VECTOR_FILE: &str = "crates/vector_file";
-const PLAN: &str = "docs/architecture/domains.toml";
+pub const PLAN: &str = "docs/architecture/domains.toml";
+pub const DENY: &str = "deny.toml";
+const CLEAN: &str = "crates/clean";
 
 #[derive(Deserialize)]
 struct Model {
@@ -29,14 +31,123 @@ struct Plan {
     model: Vec<Model>,
 }
 
-fn housed(plan: &str) -> Result<BTreeMap<String, Vec<String>>, String> {
-    let plan: Plan = toml::from_str(plan).map_err(|e| format!("{PLAN}: {e}"))?;
+impl Model {
+    fn area(&self) -> String {
+        self.krate
+            .clone()
+            .unwrap_or_else(|| self.name.replace('-', "_"))
+    }
+}
+
+fn plan(text: &str) -> Result<Plan, String> {
+    toml::from_str(text).map_err(|e| format!("{PLAN}: {e}"))
+}
+
+fn housed(text: &str) -> Result<BTreeMap<String, Vec<String>>, String> {
     let mut crates: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    for model in plan.model {
-        let krate = model.krate.unwrap_or_else(|| model.name.replace('-', "_"));
-        crates.entry(krate).or_default().push(model.name);
+    for model in plan(text)?.model {
+        crates.entry(model.area()).or_default().push(model.name);
     }
     Ok(crates)
+}
+
+pub fn area_crate(text: &str, domain: &str) -> Result<String, String> {
+    plan(text)?
+        .model
+        .iter()
+        .find(|model| model.name == domain)
+        .map(Model::area)
+        .ok_or_else(|| {
+            format!(
+                "{domain} has no [[model]] entry in {PLAN}: a new domain is a [[model]] entry \
+                 naming the existing area crate that holds it, added before the export"
+            )
+        })
+}
+
+#[derive(Deserialize)]
+struct DenyFile {
+    bans: Bans,
+}
+
+#[derive(Deserialize)]
+struct Bans {
+    #[serde(default)]
+    deny: Vec<DenyRow>,
+}
+
+#[derive(Deserialize)]
+struct DenyRow {
+    #[serde(rename = "crate")]
+    krate: String,
+    #[serde(default)]
+    wrappers: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Edge {
+    pub dependent: String,
+    pub target: String,
+}
+
+impl fmt::Display for Edge {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "{DENY}: the \"{}\" row's wrappers lack \"{}\", which depends on it",
+            self.target, self.dependent
+        )
+    }
+}
+
+fn clean_target(krate: &str, path: &str) -> Option<String> {
+    let target = normal(&Path::new(CLEAN).join(krate).join(path))?;
+    let name = target.file_name()?.to_str()?.to_owned();
+    let clean = target.parent() == Some(Path::new(CLEAN)) && name != krate;
+    (clean || target == Path::new(VECTOR_FILE)).then_some(name)
+}
+
+pub fn dependencies(root: &Path) -> Result<BTreeSet<Edge>, String> {
+    let clean = root.join(CLEAN);
+    let mut edges = BTreeSet::new();
+    for entry in fs::read_dir(&clean).map_err(|e| format!("{}: {e}", clean.display()))? {
+        let dir = entry.map_err(|e| e.to_string())?.path();
+        let Some(krate) = dir.file_name().and_then(|n| n.to_str()) else {
+            continue;
+        };
+        if !dir.join("Cargo.toml").is_file() {
+            continue;
+        }
+        let paths = manifest::path_dependencies(&read(&dir.join("Cargo.toml"))?)
+            .map_err(|e| format!("{}: {e}", dir.join("Cargo.toml").display()))?;
+        for path in paths {
+            if let Some(target) = clean_target(krate, &path) {
+                edges.insert(Edge {
+                    dependent: krate.to_owned(),
+                    target,
+                });
+            }
+        }
+    }
+    Ok(edges)
+}
+
+pub fn missing_rows(deny: &str, edges: &BTreeSet<Edge>) -> Result<Vec<Edge>, String> {
+    let rows = toml::from_str::<DenyFile>(deny)
+        .map_err(|e| format!("{DENY}: {e}"))?
+        .bans
+        .deny;
+    let mut missing = Vec::new();
+    for edge in edges {
+        let row = rows
+            .iter()
+            .find(|row| row.krate == edge.target)
+            .ok_or_else(|| format!("{DENY} has no row for {}", edge.target))?;
+        if !row.wrappers.contains(&edge.dependent) {
+            missing.push(edge.clone());
+        }
+    }
+    Ok(missing)
 }
 
 pub struct Finding {
@@ -320,8 +431,18 @@ fn check_crate(
             root: Path::new(""),
             approved: &policy.approved,
         };
-        for (tag, detail) in checked.check(&read(&dir.join("Cargo.toml"))?, workspace) {
+        let manifest = read(&dir.join("Cargo.toml"))?;
+        for (tag, detail) in checked.check(&manifest, workspace) {
             push(format!("{rel}/Cargo.toml"), tag, detail);
+        }
+        for path in manifest::path_dependencies(&manifest).unwrap_or_default() {
+            if clean_target(name, &path).is_none() {
+                push(
+                    format!("{rel}/Cargo.toml"),
+                    "dep-path",
+                    format!("\"{path}\" is not another clean crate or {VECTOR_FILE}"),
+                );
+            }
         }
     }
     let mut library: Vec<(String, String)> = Vec::new();

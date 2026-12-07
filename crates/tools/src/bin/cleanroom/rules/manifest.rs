@@ -124,6 +124,24 @@ pub struct WorkspaceFile {
     pub workspace: Workspace,
 }
 
+pub fn path_dependencies(manifest: &str) -> Result<Vec<String>, String> {
+    let manifest = toml::from_str::<Manifest>(manifest).map_err(|e| e.to_string())?;
+    let mut paths = Vec::new();
+    for scope in std::iter::once(&manifest.scope).chain(manifest.target.values()) {
+        for deps in [
+            &scope.dependencies,
+            &scope.dev_dependencies,
+            &scope.dev_dependencies_underscore,
+        ] {
+            paths.extend(deps.values().filter_map(|dep| match dep {
+                Dep::Table(table) => table.path.clone(),
+                Dep::Version(_) => None,
+            }));
+        }
+    }
+    Ok(paths)
+}
+
 pub struct Approval {
     pub version: String,
     pub kinds: BTreeSet<String>,

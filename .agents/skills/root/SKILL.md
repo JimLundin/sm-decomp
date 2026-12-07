@@ -102,9 +102,8 @@ From a checkout of the round's branch, with the toolchain's bin directory on `PA
    export to ROOT/DOMAIN and the brief to ROOT/DOMAIN.lane/, ROOT being `$CLEANROOM_ROOT`
    (default `/cleanroom`), outside the home. The probe refuses a CLI other than the one the last
    passing probe ran; see [PROCESS](../../../docs/cleanroom/PROCESS.md#a-round), step 5. Done on
-   `LAUNCH OK`. The export is the whole clean workspace; launch no round until the export and
-   the import take it ([PROCESS](../../../docs/cleanroom/PROCESS.md#the-export) says what they
-   take today).
+   `LAUNCH OK`. The export is the whole clean workspace
+   ([PROCESS](../../../docs/cleanroom/PROCESS.md#the-export)).
 2. Read its report: the session's last result, its cost and duration, and the scan's calls,
    those with hits, and a `WARNING` for a file that consecutive calls hit or for a session that
    reached the 100-call limit. On a warning, read ROOT/DOMAIN.lane/scan.log for lines that try
@@ -115,8 +114,8 @@ From a checkout of the round's branch, with the toolchain's bin directory on `PA
    the scan finds nothing new in the changed files, and Clippy passes over every clean crate.
    A round adds no crate: add the domain's `[[model]]` entry, with its area crate, on the round's
    branch before the export. A manifest change that adds a dependency between clean crates gets
-   its rows in `deny.toml` and [crates](../../../crates/README.md) in your commit after the
-   import. When the spec has Parameter entries and the domain has
+   its `deny.toml` rows in a commit the import makes, and the [crates](../../../crates/README.md)
+   rows the import names in your commit after it. When the spec has Parameter entries and the domain has
    no rule owners file in `tools/cleanroom/adjusted_rule_owners/`, the import prints a line naming
    the file and the entries. Commit that file before the checks, with an owner for each rule: the
    owner is a reviewed choice. When the import adds a module to `types`, commit its row under the

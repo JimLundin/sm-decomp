@@ -1,15 +1,21 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use super::{
-    Import, Mirror, git_breaches, parameter_entries, refused, register_deny, register_model, run_at,
-};
+use std::collections::BTreeSet;
+
+use super::{Import, Mirror, add_wrappers, git_breaches, parameter_entries, refused, run_at};
 use crate::process::{Lane, git, output};
+use crate::rules::{self, Edge};
 
 const MODEL: &str = "crates/clean/world_haze";
+const CRATES: [&str; 3] = ["player", "types", "world_haze"];
+
+fn crates() -> Vec<String> {
+    CRATES.map(str::to_owned).to_vec()
+}
 
 #[test]
-fn a_patch_may_touch_only_the_sources_and_manifests_of_the_shared_types_and_its_model() {
+fn a_patch_may_touch_only_the_sources_and_manifests_of_the_existing_clean_crates() {
     for path in [
         "crates/clean/types/src/lib.rs",
         "crates/clean/types/Cargo.toml",
@@ -17,12 +23,19 @@ fn a_patch_may_touch_only_the_sources_and_manifests_of_the_shared_types_and_its_
         "crates/clean/world_haze/src/lib.rs",
         "crates/clean/world_haze/src/motion/step.rs",
         "crates/clean/world_haze/tests/vectors.rs",
+        "crates/clean/player/src/movement.rs",
+        "crates/clean/player/Cargo.toml",
     ] {
-        assert_eq!(refused(path, MODEL), None, "{path}");
+        assert_eq!(refused(path, &crates()), None, "{path}");
     }
     for path in [
         "crates/clean/world_hazel/src/lib.rs",
-        "crates/clean/player/src/movement.rs",
+        "crates/clean/world_hazel/Cargo.toml",
+        "crates/clean/.clippy.toml",
+        "crates/clean/Cargo.toml",
+        "crates/clean/.hidden/src/lib.rs",
+        "crates/cleaner/types/src/lib.rs",
+        "crates/game/src/lib.rs",
         "crates/vector_file/src/lib.rs",
         "docs/behaviours/world-haze.md",
         "Cargo.toml",
@@ -37,7 +50,7 @@ fn a_patch_may_touch_only_the_sources_and_manifests_of_the_shared_types_and_its_
         "crates/clean/world_haze/benches/b.rs",
         "crates/clean/world_haze/Cargo.lock",
     ] {
-        assert!(refused(path, MODEL).is_some(), "{path}");
+        assert!(refused(path, &crates()).is_some(), "{path}");
     }
 }
 
@@ -108,6 +121,14 @@ impl Round {
         )
         .unwrap();
         write(&repo, "README.md", "lane\n");
+        write(&repo, rules::PLAN, "[[model]]\nname = \"world-haze\"\n");
+        for krate in ["types", "world_haze"] {
+            write(
+                &repo,
+                &format!("crates/clean/{krate}/Cargo.toml"),
+                &format!("[package]\nname = \"{krate}\"\n"),
+            );
+        }
         run(&repo, &["add", "-A"]);
         run(&repo, &["commit", "-q", "-m", "lane"]);
         Self { base, lane, repo }
@@ -116,6 +137,17 @@ impl Round {
     fn commit(&self, message: &str) {
         run(&self.lane.export, &["add", "-A"]);
         run(&self.lane.export, &["commit", "-q", "-m", message]);
+    }
+
+    fn import(&self) -> Import {
+        let root = run(&self.lane.export, &["rev-list", "--max-parents=0", "HEAD"]);
+        Import {
+            repo: self.repo.clone(),
+            domain: "world-haze".to_owned(),
+            crates: crates(),
+            mirror: Mirror::of(&self.lane, &self.base.join("mirror.git"), 1024).unwrap(),
+            root: root.trim().to_owned(),
+        }
     }
 
     fn refusal(&self) -> String {
@@ -155,6 +187,61 @@ fn the_import_refuses_a_commit_outside_the_model() {
             .refusal()
             .contains("docs/behaviours/world-haze.md is outside")
     );
+}
+
+#[test]
+fn the_import_refuses_a_new_crate() {
+    let round = Round::new("new-crate");
+    write(
+        &round.lane.export,
+        "crates/clean/world_fog/src/lib.rs",
+        "//! A crate.\n",
+    );
+    round.commit(TRAILER);
+    let refusal = round.refusal();
+    assert!(
+        refusal.contains("crates/clean/world_fog/src/lib.rs is in no existing clean crate"),
+        "{refusal}"
+    );
+}
+
+#[test]
+fn the_import_refuses_a_domain_with_no_model_entry() {
+    let round = Round::new("unplanned");
+    write(
+        &round.lane.export,
+        &format!("{MODEL}/src/lib.rs"),
+        "//! Changed.\n",
+    );
+    round.commit(TRAILER);
+    write(
+        &round.repo,
+        rules::PLAN,
+        "[[model]]\nname = \"world-quake\"\n",
+    );
+    run(&round.repo, &["commit", "-q", "-am", "plan"]);
+    let refusal = run_at(&round.repo, &round.lane, "world-haze").unwrap_err();
+    assert!(refusal.contains("no [[model]] entry"), "{refusal}");
+}
+
+#[test]
+fn the_import_takes_commits_to_a_neighbouring_clean_crate() {
+    let round = Round::new("neighbour");
+    write(
+        &round.lane.export,
+        "crates/clean/types/src/lib.rs",
+        "//! Extended.\n",
+    );
+    write(
+        &round.lane.export,
+        &format!("{MODEL}/src/lib.rs"),
+        "//! Changed.\n",
+    );
+    round.commit(TRAILER);
+    let import = round.import();
+    let mut out = String::new();
+    assert_eq!(import.commits(&mut out).unwrap(), 1, "{out}");
+    assert_eq!(out, "");
 }
 
 #[test]
@@ -378,7 +465,7 @@ fn the_code_rules_read_what_an_attributes_file_would_leave_out_of_an_archive() {
     let import = Import {
         repo: repo.to_owned(),
         domain: "world-haze".to_owned(),
-        model: MODEL.to_owned(),
+        crates: crates(),
         mirror,
         root: String::new(),
     };
@@ -417,122 +504,15 @@ fn the_code_rules_run_again_on_the_applied_branch() {
     let import = Import {
         repo: round.repo.clone(),
         domain: "world-haze".to_owned(),
-        model: MODEL.to_owned(),
+        crates: crates(),
         mirror: Mirror::of(&round.lane, &round.base.join("mirror.git"), 1024).unwrap(),
         root: String::new(),
     };
     let mut out = String::new();
-    let refusal = import
-        .applied(before.trim(), applied.trim(), &mut out)
-        .unwrap_err();
+    let _ = applied;
+    let refusal = import.applied(before.trim(), &mut out).unwrap_err();
     assert!(refusal.contains("src/extra.rs: include-path"), "{refusal}");
     assert_eq!(run(&round.repo, &["rev-parse", "HEAD"]), before);
-}
-
-fn trunk(path: &str) -> String {
-    let repo = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .and_then(Path::parent)
-        .unwrap();
-    fs::read_to_string(repo.join(path)).unwrap()
-}
-
-#[derive(serde::Deserialize)]
-struct DenyRules {
-    bans: Bans,
-}
-
-#[derive(serde::Deserialize)]
-struct Bans {
-    deny: Vec<DenyRow>,
-}
-
-#[derive(serde::Deserialize)]
-struct DenyRow {
-    #[serde(rename = "crate")]
-    krate: String,
-    wrappers: Option<Vec<String>>,
-}
-
-fn wrappers_of(deny: &str, krate: &str) -> Vec<String> {
-    let rules: DenyRules = toml::from_str(deny).unwrap();
-    let row = rules
-        .bans
-        .deny
-        .into_iter()
-        .find(|r| r.krate == krate)
-        .unwrap_or_else(|| panic!("no row for {krate}"));
-    row.wrappers.unwrap()
-}
-
-#[test]
-fn a_new_model_takes_its_deny_rows_as_the_file_orders_them() {
-    let before = trunk("deny.toml");
-    let after = register_deny(&before, "world_fog").unwrap();
-    let mut types = wrappers_of(&before, "types");
-    types.push("world_fog".to_owned());
-    assert_eq!(wrappers_of(&after, "types"), types);
-    let mut vectors = wrappers_of(&before, "vector_file");
-    vectors.push("world_fog".to_owned());
-    vectors.sort();
-    assert_eq!(wrappers_of(&after, "vector_file"), vectors);
-    assert_eq!(wrappers_of(&after, "world_fog"), ["game", "verify"]);
-    let own = "  { crate = \"world_fog\", wrappers = [\"game\", \"verify\"], reason = \"MODEL §5: a model depends on types only\" },";
-    let (old, new): (Vec<&str>, Vec<&str>) = (before.lines().collect(), after.lines().collect());
-    let at = new.iter().position(|l| *l == own).unwrap();
-    assert!(new[at + 1].starts_with("  { crate = \"vector_file\""));
-    let changed =
-        |l: &&str| l.contains("crate = \"types\"") || l.contains("crate = \"vector_file\"");
-    let kept = |lines: &[&str]| -> Vec<String> {
-        lines
-            .iter()
-            .filter(|l| !changed(l) && **l != own)
-            .map(|l| (*l).to_owned())
-            .collect()
-    };
-    assert_eq!(kept(&new), kept(&old));
-    assert_eq!(new.len(), old.len() + 1);
-    assert_eq!(register_deny(&after, "world_fog").unwrap(), after);
-}
-
-#[test]
-fn a_model_already_registered_keeps_its_deny_rows() {
-    let before = trunk("deny.toml");
-    assert_eq!(register_deny(&before, "camera").unwrap(), before);
-    assert!(register_deny("[bans]\ndeny = []\n", "world_fog").is_err());
-}
-
-#[derive(serde::Deserialize)]
-struct Plan {
-    model: Vec<Model>,
-}
-
-#[derive(serde::Deserialize)]
-struct Model {
-    name: Option<String>,
-}
-
-#[test]
-fn a_new_model_takes_a_plan_entry_after_the_last_one() {
-    let before = trunk("docs/architecture/domains.toml");
-    let after = register_model(&before, "world-fog").unwrap();
-    let last = before.rfind("[[model]]\n").unwrap();
-    let end = last + before[last..].find("\n\n").unwrap() + 2;
-    assert_eq!(
-        after,
-        format!(
-            "{}[[model]]\nname = \"world-fog\"\n\n{}",
-            &before[..end],
-            &before[end..]
-        )
-    );
-    let plan: Plan = toml::from_str(&after).unwrap();
-    assert_eq!(
-        plan.model.last().unwrap().name.as_deref(),
-        Some("world-fog")
-    );
-    assert_eq!(register_model(&after, "world-fog").unwrap(), after);
-    assert!(register_model("[[domain]]\nname = \"x\"\n", "world-fog").is_err());
 }
 
 #[test]
@@ -542,65 +522,78 @@ fn the_parameter_entries_are_the_headings_whose_switch_is_a_parameter() {
 }
 
 const DENY_RULES: &str = "[bans]\ndeny = [\n  { crate = \"types\", wrappers = [\"game\", \"world_quake\"] },\n  { crate = \"world_quake\", wrappers = [\"game\", \"verify\"] },\n  { crate = \"vector_file\", wrappers = [\"world_quake\"] },\n]\n";
-const PLAN: &str = "[[model]]\nname = \"world-quake\"\n\n[[domain]]\nname = \"world\"\n";
+
+fn trunk(path: &str) -> String {
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .and_then(Path::parent)
+        .unwrap();
+    fs::read_to_string(repo.join(path)).unwrap()
+}
+
+fn edge(dependent: &str, target: &str) -> Edge {
+    Edge {
+        dependent: dependent.to_owned(),
+        target: target.to_owned(),
+    }
+}
 
 #[test]
-fn the_scaffold_registers_a_new_model_and_names_the_owners_file_it_lacks() {
-    let round = Round::new("scaffold");
-    write(
-        &round.repo,
-        "Cargo.toml",
-        "[workspace]\nmembers = [\"crates/clean/*\"]\nresolver = \"3\"\n",
+fn a_new_dependency_extends_its_target_s_deny_row_and_nothing_else() {
+    let before = trunk(rules::DENY);
+    let edges = BTreeSet::from([edge("camera", "render"), edge("camera", "types")]);
+    let missing = rules::missing_rows(&before, &edges).unwrap();
+    assert_eq!(missing, [edge("camera", "render")]);
+    let after = add_wrappers(&before, &edges).unwrap();
+    assert_eq!(rules::missing_rows(&after, &edges).unwrap(), []);
+    let (old, new): (Vec<&str>, Vec<&str>) = (before.lines().collect(), after.lines().collect());
+    assert_eq!(old.len(), new.len());
+    let changed: Vec<(&&str, &&str)> = old.iter().zip(&new).filter(|(a, b)| a != b).collect();
+    assert_eq!(changed.len(), 1, "{changed:?}");
+    let (was, now) = changed[0];
+    assert!(was.contains("crate = \"render\""), "{was}");
+    assert!(now.contains("\"scenes\", \"camera\"]"), "{now}");
+    assert_eq!(add_wrappers(&after, &edges).unwrap(), after);
+    let unknown = BTreeSet::from([edge("camera", "world_fog")]);
+    assert!(add_wrappers(&before, &unknown).is_err());
+}
+
+#[test]
+fn the_import_commits_the_deny_rows_a_round_s_dependencies_need() {
+    let round = Round::new("deny");
+    write(&round.repo, rules::DENY, DENY_RULES);
+    let depends = manifest("world_haze").replace(
+        "[lib]",
+        "[dependencies]\ntypes = { path = \"../types\" }\n\n[dev-dependencies]\nvector_file = { path = \"../../vector_file\" }\n\n[lib]",
     );
-    write(&round.repo, "deny.toml", DENY_RULES);
-    write(&round.repo, "docs/architecture/domains.toml", PLAN);
-    write(
-        &round.repo,
-        "docs/behaviours/world-haze.md",
-        "# World haze\n\n### Thickens\n- switch: parameter\n\n### Clears\n- switch: parameter\n",
-    );
+    write(&round.repo, &format!("{MODEL}/Cargo.toml"), &depends);
     run(&round.repo, &["add", "-A"]);
-    run(&round.repo, &["commit", "-q", "-m", "trusted"]);
-    let root = run(&round.lane.export, &["rev-parse", "HEAD"])
-        .trim()
-        .to_owned();
-    let import = Import {
-        repo: round.repo.clone(),
-        domain: "world-haze".to_owned(),
-        model: MODEL.to_owned(),
-        mirror: Mirror::of(&round.lane, &round.base.join("mirror.git"), 1024).unwrap(),
-        root,
-    };
+    run(&round.repo, &["commit", "-q", "-m", "applied"]);
+    let import = round.import();
     let mut out = String::new();
-    import.scaffold(&mut out).unwrap();
-    import.owners(&mut out).unwrap();
+    import.deny_rows(&mut out).unwrap();
     assert_eq!(run(&round.repo, &["status", "--porcelain"]), "");
     let files = run(&round.repo, &["show", "--name-only", "--format=", "HEAD"]);
-    for path in [
-        "deny.toml",
-        "docs/architecture/domains.toml",
-        "Cargo.lock",
-        "crates/clean/world_haze/Cargo.toml",
-    ] {
-        assert!(files.lines().any(|l| l == path), "{path} in {files}");
-    }
-    let deny = fs::read_to_string(round.repo.join("deny.toml")).unwrap();
-    assert_eq!(deny, register_deny(DENY_RULES, "world_haze").unwrap());
-    let plan = fs::read_to_string(round.repo.join("docs/architecture/domains.toml")).unwrap();
-    assert_eq!(plan, register_model(PLAN, "world-haze").unwrap());
+    assert_eq!(files, "deny.toml\n");
+    let deny = fs::read_to_string(round.repo.join(rules::DENY)).unwrap();
+    let edges = rules::dependencies(&round.repo).unwrap();
+    assert_eq!(
+        edges,
+        BTreeSet::from([
+            edge("world_haze", "types"),
+            edge("world_haze", "vector_file")
+        ])
+    );
+    assert_eq!(rules::missing_rows(&deny, &edges).unwrap(), []);
     assert!(
-        out.contains("import: add tools/cleanroom/adjusted_rule_owners/world-haze.toml, an owner for each rule of the Parameter entries Thickens, Clears\n"),
+        out.contains("add `types` to the \"world_haze\" row of crates/README.md"),
         "{out}"
     );
-    write(
-        &round.repo,
-        "tools/cleanroom/adjusted_rule_owners/world-haze.toml",
-        "[owners]\n",
-    );
+    let head = run(&round.repo, &["rev-parse", "HEAD"]);
     let mut again = String::new();
-    import.scaffold(&mut again).unwrap();
-    import.owners(&mut again).unwrap();
+    import.deny_rows(&mut again).unwrap();
     assert_eq!(again, "");
+    assert_eq!(run(&round.repo, &["rev-parse", "HEAD"]), head);
 }
 
 fn applied(round: &Round, files: &[(&str, &str)]) -> (Import, String) {
@@ -658,7 +651,7 @@ fn applied(round: &Round, files: &[(&str, &str)]) -> (Import, String) {
     let import = Import {
         repo: round.repo.clone(),
         domain: "world-haze".to_owned(),
-        model: MODEL.to_owned(),
+        crates: crates(),
         mirror: Mirror::of(&round.lane, &round.base.join("mirror.git"), 1024).unwrap(),
         root: String::new(),
     };
