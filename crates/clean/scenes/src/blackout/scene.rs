@@ -1,6 +1,6 @@
 use crate::zebes::content::SubtitleChoice;
 use render::Palette;
-use render::light::{AtEnd, FadeCount, FadeRow, Levels, Pace, Progress, Way, fade};
+use render::light::{AtEnd, FadeRow, Levels, Pace, Progress, Way};
 use serde::{Deserialize, Serialize};
 use types::landing_load::Destination;
 use types::options::Language;
@@ -11,6 +11,7 @@ use crate::blackout::state::{
     BlackoutPhase, BlackoutPicture, BlackoutState, FinishedPasses, FlightRoute, PreparedPicture,
     ShaftStage, TimerActivity, TimerCentiseconds, TimerSprite, WaitPasses, WorkPass,
 };
+use crate::fading::fades_without_count;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reach {
@@ -214,9 +215,10 @@ pub const PLATFORM_DIMS: FadeRow = FadeRow {
 };
 
 const fn dim(state: &mut BlackoutState) {
-    let faded = fade(state.light, FadeCount::ZERO, PLATFORM_DIMS);
-    state.light = faded.light;
-    if matches!(faded.progress, Progress::Done) {
+    if matches!(
+        fades_without_count(&mut state.light, PLATFORM_DIMS),
+        Progress::Done
+    ) {
         state.phase = BlackoutPhase::AwaitBlank;
     }
 }
