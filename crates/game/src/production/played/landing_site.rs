@@ -227,7 +227,7 @@ impl State {
     pub fn area(&self) -> Area {
         match self {
             Self::Pending(carried) => carried.area,
-            Self::Begun(begun) => area(begun.load.selection.area),
+            Self::Begun(begun) => Area::from(begun.load.selection.area),
         }
     }
 
@@ -354,8 +354,7 @@ fn pending(
         },
         phase: LoadPhase::Pending,
         selection: Selection {
-            area: crate::production::room_loading::area(carried.area)
-                .map_err(|_| Fault::Carried)?,
+            area: types::Area::try_from(carried.area).map_err(|_| Fault::Carried)?,
             entrance: RoomEntrance::CeresShaft,
         },
         explored: explored(&carried.maps.active),
@@ -408,18 +407,6 @@ fn words(map: &PreparedMap) -> Vec<u16> {
         .iter()
         .map(|&cell| landing_load::cell_word(cell))
         .collect()
-}
-
-const fn area(area: types::Area) -> Area {
-    match area {
-        types::Area::Crateria => Area::Crateria,
-        types::Area::Brinstar => Area::Brinstar,
-        types::Area::Norfair => Area::Norfair,
-        types::Area::WreckedShip => Area::WreckedShip,
-        types::Area::Maridia => Area::Maridia,
-        types::Area::Tourian => Area::Tourian,
-        types::Area::Ceres => Area::Ceres,
-    }
 }
 
 fn project(video: &mut Video, transfer: &Transfer) {

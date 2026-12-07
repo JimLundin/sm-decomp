@@ -767,7 +767,7 @@ fn version_of<'a>(
         .map(|entry| condition(entry.condition))
         .collect();
     let entered = EnteredRoom {
-        area: area(room.place.area)?,
+        area: types::Area::try_from(room.place.area).map_err(LoadFault::Area)?,
         entered_by,
     };
     let place = match (RoomStates {
@@ -791,19 +791,6 @@ const fn condition(condition: world::Condition) -> run_progress::Condition {
         world::Condition::MorphBallAndMissiles => Progress::MorphBallAndMissiles,
         world::Condition::PowerBombs => Progress::PowerBombs,
     }
-}
-
-pub(super) const fn area(area: Area) -> Result<types::Area, LoadFault> {
-    Ok(match area {
-        Area::Crateria => types::Area::Crateria,
-        Area::Brinstar => types::Area::Brinstar,
-        Area::Norfair => types::Area::Norfair,
-        Area::WreckedShip => types::Area::WreckedShip,
-        Area::Maridia => types::Area::Maridia,
-        Area::Tourian => types::Area::Tourian,
-        Area::Ceres => types::Area::Ceres,
-        Area::Debug => return Err(LoadFault::Area(area)),
-    })
 }
 
 #[cfg(test)]
