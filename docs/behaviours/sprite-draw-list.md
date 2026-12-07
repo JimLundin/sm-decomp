@@ -349,7 +349,7 @@ The vectors write a piece as `{ x, y, picture }`, with `size = "small"`, `row = 
 mechanism moves [the flight to the station](screens-flight.md) and
 [the station's explosion](screens-explosion.md) onto it. Each already holds its own copy of this
 list's parts: the parking clip, a rows test, capped draws and a fixed order of its sprites, all
-in one crate. Their figures are already content in the clean workspace. Neither needs another
+in one crate. Neither needs another
 domain's requests, because each frame is `SceneObjects` alone. The flight's overflow is recorded
 (sprite-budget R-flight-full and R-flight-full-second). Their rows:
 
@@ -364,7 +364,7 @@ domain's requests, because each frame is `SceneObjects` alone. The flight's over
 | window | rows −128 to 382, any column | none |
 | clip | `Parks` | `Parks`; its rows stay 0 to 255, because the explosion refuses a step that would place a drawing outside them, so only the near arms apply |
 | placing | `Capped` | `Capped` |
-| colours and art base | `Own`, 0 | `Own`, 0; which colours its rows hold (the sky's or a burst track's) is `render::palette`'s, outside the request |
+| colours and art base | `Replaced(r)`, `r` the kind's colour row from the flight's content (a per-kind colour row, to add); art base 0 | `Replaced(r)`, `r` the drawing's colour row from content: the asteroids', the burst track's or the background's picture colours; art base 0 |
 
 Both domains' vectors stay unchanged. The flight's sprites drawn are its requests less those the
 frame lists as dropped, so a sprite left out by its rows is told apart from one whose look has no
@@ -376,7 +376,14 @@ The budget draws each reports are one `Capped` draw per request with at least on
 frame's order. A request with no pieces places nothing and takes no slot, as each domain's
 vectors have it. Under these rows the list's `Parks` and window arms give each domain's stated
 pieces: the flight's `PiecesArePlaced` and `OutOfRangeSpritesAreLeftOut`, and the explosion's
-`SceneDrawOrder`. No vector of the explosion checks a piece's colour row.
+`SceneDrawOrder`. Both scenes replace each piece's colour row with the drawing's own; no vector
+of either domain checks a piece's colour row.
+
+The flight's look and the explosion's drawing hold only piece offsets today. Each becomes a
+`SpriteFigure`. Both domains' vectors give only offsets, so their tests fill each vector piece's
+other fields with the defaults: picture 0, small, row 0, priority 0, no flips. The explosion
+keeps its drawing's name beside the figure, since its vectors name drawings. Filling the real
+pieces from the player's game is the importer's, outside the round.
 
 **Rows to come**, each its domain's round or repair lane, and each a pointer in its spec:
 
