@@ -80,7 +80,7 @@ pub struct Content {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Rules {
-    pub movement: samus_movement::Rules,
+    pub movement: player::movement::Rules,
     pub appearance: samus_appearance::Rules,
     pub camera: CameraRules,
     pub doors: rooms::doors::Rules,
@@ -113,7 +113,7 @@ pub struct State {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Outputs {
     pub serviced_vram: Vec<crate::state::video::VramTransfer>,
-    pub movement: Option<samus_movement::Outcome>,
+    pub movement: Option<player::movement::Outcome>,
     pub samus_body: Option<core::ops::Range<usize>>,
     pub attached_ridley_door: Option<core::ops::Range<usize>>,
     pub sounds: Vec<samus_appearance::SoundOffer>,
@@ -170,7 +170,7 @@ pub enum Fault {
     Clip(Figure),
     CameraRoom,
     Geometry,
-    Refused(samus_movement::Refused<super::world::Refusal>),
+    Refused(player::movement::Refused<super::world::Refusal>),
     Load(LoadFault),
     Suit,
     NewArea,
@@ -451,7 +451,7 @@ impl State {
         &self,
         enemies: &mut station::Enemies,
         her: &mut samus::Her,
-        samus: &mut samus_movement::Samus,
+        samus: &mut player::movement::Samus,
         inputs: &Inputs,
         content: &Content,
     ) -> Result<Option<boss_ceres_ridley::ElevatorLock>, Fault> {
@@ -668,11 +668,11 @@ impl State {
 
     fn passage_jump(
         &self,
-        moved: &mut samus_movement::Samus,
+        moved: &mut player::movement::Samus,
         inputs: &Inputs,
         passing: &Passing,
         report: &rooms::doors::Report,
-    ) -> samus_movement::JumpButton {
+    ) -> player::movement::JumpButton {
         let mut last_draw_jump = self.samus.last_draw_jump;
         if passage::draws_jump(self.passage.doors, passing, report) {
             samus::passage_jump_draw(
@@ -686,7 +686,7 @@ impl State {
 
     fn passage_pad(
         &self,
-        moved: &mut samus_movement::Samus,
+        moved: &mut player::movement::Samus,
         report: &rooms::doors::Report,
         rules: &Rules,
     ) -> boss_ceres_ridley::PadAndCover {

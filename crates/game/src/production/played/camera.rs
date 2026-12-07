@@ -10,7 +10,7 @@ impl super::State {
         &self,
         room: &world_camera::Room,
         her: &Her,
-        samus: &samus_movement::Samus,
+        samus: &player::movement::Samus,
         inputs: CameraFrame,
         rules: &Rules,
     ) -> Camera {
@@ -29,7 +29,7 @@ impl super::State {
     }
 }
 
-fn seen(her: &Her, samus: &samus_movement::Samus) -> world_camera::Samus {
+fn seen(her: &Her, samus: &player::movement::Samus) -> world_camera::Samus {
     her.outcome.as_ref().map_or(
         world_camera::Samus {
             position: samus.position,

@@ -1,6 +1,6 @@
-use crate::rows::Met;
-use crate::rules::Rules;
-use crate::tick::Frame;
+use crate::movement::rows::Met;
+use crate::movement::rules::Rules;
+use crate::movement::tick::Frame;
 use core::num::Wrapping;
 use types::button::JUMP;
 use types::{Action, Buttons, Pose};

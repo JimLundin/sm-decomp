@@ -476,7 +476,7 @@ pub(super) const fn enemies_run_before_fade(doors: Doors, passing: &Passing) -> 
 }
 
 pub(super) fn scene(
-    samus: &samus_movement::Samus,
+    samus: &player::movement::Samus,
     camera: &world_camera::Camera,
     palette: &Palette,
 ) -> Scene {

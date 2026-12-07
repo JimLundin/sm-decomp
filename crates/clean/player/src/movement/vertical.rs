@@ -1,6 +1,6 @@
-use crate::rows::{Doing, Footing, Met};
-use crate::rules::{Bounce, Bounces, Rules};
-use crate::tick::Tick;
+use crate::movement::rows::{Doing, Footing, Met};
+use crate::movement::rules::{Bounce, Bounces, Rules};
+use crate::movement::tick::Tick;
 use types::button::JUMP;
 use types::{
     Buttons, Fixed, FloorResponse, FloorResponseKind, Item, Parts, VerticalSpeed, World, ZERO,

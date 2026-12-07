@@ -87,7 +87,7 @@ impl Body {
         ])
     }
 }
-pub(super) fn actual(value: &samus_movement::Outcome) -> Result<Vec<Observation>, Outcome> {
+pub(super) fn actual(value: &player::movement::Outcome) -> Result<Vec<Observation>, Outcome> {
     Body {
         reached: value
             .reached

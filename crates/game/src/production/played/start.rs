@@ -109,7 +109,7 @@ pub(super) fn fresh(
     facing: types::Facing,
     energy: types::WholeEnergy,
 ) -> samus::State {
-    let made = samus_movement::Samus::appears(her, facing);
+    let made = player::movement::Samus::appears(her, facing);
     samus::State {
         figure: samus_appearance::Figure {
             pose: made.samus.pose,

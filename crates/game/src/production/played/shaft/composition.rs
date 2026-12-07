@@ -98,7 +98,7 @@ impl State {
         &mut self,
         enemies: &mut Enemies,
         view: Position,
-        samus: samus_movement::Samus,
+        samus: player::movement::Samus,
         inputs: &Inputs,
         content: &Content,
     ) -> Result<(), Fault> {

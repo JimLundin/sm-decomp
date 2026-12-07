@@ -8,7 +8,7 @@ use types::{Pair, Parts};
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct State {
-    pub movement: samus_movement::Samus,
+    pub movement: player::movement::Samus,
     pub figure: samus_appearance::Figure,
     pub audio: Box<sound::State>,
 }
@@ -49,7 +49,7 @@ pub enum Publication {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Outputs {
-    pub movement: samus_movement::Outcome,
+    pub movement: player::movement::Outcome,
     pub publications: Vec<Publication>,
 }
 
@@ -57,7 +57,7 @@ pub(super) fn advance(
     state: &mut State,
     content: &MovementContent,
     audio: &AudioContent,
-    rules: &samus_movement::Rules,
+    rules: &player::movement::Rules,
     input: &Input<'_>,
 ) -> Result<Outputs, ProductionFault> {
     if input.movement.sprite_before_movement != state.figure.sprite {

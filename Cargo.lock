@@ -151,6 +151,7 @@ dependencies = [
  "game_mode",
  "interface_hud",
  "play_time",
+ "player",
  "render",
  "rooms",
  "run_progress",
@@ -158,7 +159,6 @@ dependencies = [
  "samus_health",
  "samus_intro_entry",
  "samus_intro_turns",
- "samus_movement",
  "save_files",
  "scenes",
  "serde",
@@ -282,6 +282,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "player"
+version = "0.1.0"
+dependencies = [
+ "enum-map",
+ "serde",
+ "toml",
+ "types",
+ "vector_file",
+]
+
+[[package]]
 name = "proc-macro2"
 version = "1.0.107"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -376,17 +387,6 @@ dependencies = [
 name = "samus_intro_turns"
 version = "0.1.0"
 dependencies = [
- "serde",
- "toml",
- "types",
- "vector_file",
-]
-
-[[package]]
-name = "samus_movement"
-version = "0.1.0"
-dependencies = [
- "enum-map",
  "serde",
  "toml",
  "types",
@@ -624,13 +624,13 @@ dependencies = [
  "interface_hud",
  "oracle_record",
  "play_time",
+ "player",
  "render",
  "rooms",
  "run_progress",
  "samus_appearance",
  "samus_health",
  "samus_intro_turns",
- "samus_movement",
  "save_files",
  "scenes",
  "serde",

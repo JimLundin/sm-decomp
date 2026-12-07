@@ -35,7 +35,7 @@ impl ObservedCut {
 pub(super) enum Witness {
     WallCells {
         source: ObservedCut,
-        wall: samus_movement::WallTest,
+        wall: player::movement::WallTest,
         reached: Vec<types::Touch>,
     },
     CameraFollow {

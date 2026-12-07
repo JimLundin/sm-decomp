@@ -46,8 +46,8 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
         clock_picture: super::clock_picture::ClockPicture::default(),
         room_tiles: super::room_tiles::ShaftBackground::Pending,
         samus: samus::State {
-            last_draw_jump: samus_movement::JumpButton::Up,
-            travelled: samus_movement::TravelledDistances::default(),
+            last_draw_jump: player::movement::JumpButton::Up,
+            travelled: player::movement::TravelledDistances::default(),
             movement: fixtures::samus(),
             appearance: samus_appearance::AppearanceState::initialized(
                 types::WholeEnergy::new(99).unwrap(),
@@ -393,7 +393,7 @@ fn hud_pictures() -> HudPictures {
 
 pub(super) fn rules() -> Rules {
     Rules {
-        movement: samus_movement::Rules::default(),
+        movement: player::movement::Rules::default(),
         appearance: samus_appearance::Rules::VANILLA,
         camera: CameraRules::new(world_camera::Rules::REFERENCE),
         doors: rooms::doors::Rules::default(),
@@ -481,7 +481,7 @@ fn two_finished_room_frames_draw_twice_and_wrap_their_own_counters() {
 
 #[test]
 fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
-    use samus_movement::JumpButton;
+    use player::movement::JumpButton;
     use types::{Buttons, button::JUMP};
 
     let mut state = state(Vec::new());
@@ -533,7 +533,7 @@ fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
 }
 
 fn grounded() -> State {
-    use samus_movement::{Choices, JumpButton, Phase};
+    use player::movement::{Choices, JumpButton, Phase};
     use types::Action;
 
     let mut state = state(Vec::new());
@@ -580,7 +580,7 @@ fn fresh_jump_still_selects_takeoff_when_the_last_draw_held_jump() {
 
 #[test]
 fn armed_jump_is_spent_before_the_active_draw_counts() {
-    use samus_movement::{FrameBefore, JumpHeld};
+    use player::movement::{FrameBefore, JumpHeld};
     use types::{Action, Buttons, button::JUMP};
 
     let mut state = grounded();

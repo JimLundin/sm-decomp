@@ -39,7 +39,7 @@ fn native_projection_comes_from_the_case_alone() {
     assert!(Packet::for_case(&case).is_none());
 }
 
-fn retained(actual: &ActualReader) -> Option<&samus_movement::Outcome> {
+fn retained(actual: &ActualReader) -> Option<&player::movement::Outcome> {
     if let ActualReader::NativeSearch(Some(output)) = actual {
         Some(output)
     } else {

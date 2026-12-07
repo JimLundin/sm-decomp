@@ -105,7 +105,7 @@ pub(super) fn show(
 
 pub(super) fn flyby_effects(
     enemies: &station::Enemies,
-    samus: &mut samus_movement::Samus,
+    samus: &mut player::movement::Samus,
     palette: &mut Palette,
 ) -> effects::quake::State {
     let mut quake = enemies.quake;

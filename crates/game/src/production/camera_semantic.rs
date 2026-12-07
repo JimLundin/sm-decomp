@@ -15,9 +15,9 @@ pub(super) fn step(
 
 pub(super) fn follow(
     camera: &mut world_camera::Camera,
-    previous: &samus_movement::Samus,
-    current: &samus_movement::Samus,
-    outputs: &samus_movement::Outcome,
+    previous: &player::movement::Samus,
+    current: &player::movement::Samus,
+    outputs: &player::movement::Outcome,
     input: &CameraInputs,
     input_frame: CameraFrame,
     rules: &world_camera::Rules,
@@ -71,8 +71,8 @@ pub(super) fn lead_changes(room_built: bool, frame: CameraFrame) -> world_camera
 }
 
 pub(super) fn completed_samus(
-    current: &samus_movement::Samus,
-    outputs: &samus_movement::Outcome,
+    current: &player::movement::Samus,
+    outputs: &player::movement::Outcome,
 ) -> world_camera::Samus {
     world_camera::Samus {
         position: current.position,

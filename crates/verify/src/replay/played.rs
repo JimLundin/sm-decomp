@@ -66,7 +66,7 @@ use std::path::Path;
 
 fn reference_rules() -> played::Rules {
     played::Rules {
-        movement: samus_movement::Rules::default(),
+        movement: player::movement::Rules::default(),
         appearance: samus_appearance::Rules::VANILLA,
         camera: game::production::CameraRules::new(world_camera::Rules::REFERENCE),
         doors: rooms::doors::Rules::default(),

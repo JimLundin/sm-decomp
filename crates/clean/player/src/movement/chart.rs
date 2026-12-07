@@ -2,9 +2,9 @@ pub mod table;
 #[cfg(test)]
 mod tests;
 
-use crate::rows::{Effect, Met, Row, Situation, Test, seen};
-use crate::rules::Lowers;
-use crate::situation::{UnknownPose, classify};
+use crate::movement::rows::{Effect, Met, Row, Situation, Test, seen};
+use crate::movement::rules::Lowers;
+use crate::movement::situation::{UnknownPose, classify};
 use types::{Action, Aim, Buttons, ClipEnd, Fixed, Item, Pose, Set, Side, ZERO};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

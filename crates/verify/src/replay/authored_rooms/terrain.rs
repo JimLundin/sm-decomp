@@ -4,7 +4,7 @@ use data::level::{
     slope::{Shape as LevelShape, Slopes, Square, Surface},
 };
 use game::production::{played::passage, room_loading::LoadFault, world::MovementWorld};
-use samus_movement::{Choices, Phase, Samus};
+use player::movement::{Choices, Phase, Samus};
 use serde::Deserialize;
 use types::{
     Action, Block, Body, Facing, GridCell, LandedFrom, Pair, Pose, Position, Radius, Side, Slope,

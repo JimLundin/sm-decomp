@@ -2,8 +2,8 @@
 fn a_cell_outside_the_populated_rectangle_is_the_intros_refusal_and_a_touch_is_her_turns() {
     use crate::production::world::Refusal;
     let refused = |reason| {
-        super::super::Fault::Refused(samus_movement::Refused {
-            question: samus_movement::Question::Touch(types::Touch {
+        super::super::Fault::Refused(player::movement::Refused {
+            question: player::movement::Question::Touch(types::Touch {
                 cell: types::Cell { x: 1, y: 2 },
                 way: types::Way::Look,
             }),

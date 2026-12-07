@@ -1,4 +1,4 @@
-use crate::tick::Frame;
+use crate::movement::tick::Frame;
 use types::{
     Action, FloorResponse, FloorResponseKind, Parts, QueueAllowance, SoundIdentity, SoundLibrary,
     SoundRequest, Sprite,

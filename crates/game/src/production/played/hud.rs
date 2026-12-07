@@ -48,7 +48,7 @@ impl super::State {
     pub(super) fn hud_frame(
         &self,
         hud: &HudFrame,
-        samus: &samus_movement::Samus,
+        samus: &player::movement::Samus,
         after_moves: types::Position,
         health: samus_health::State,
         content: &Content,
@@ -180,7 +180,7 @@ pub(in crate::production) fn status(
 fn hud_inputs<'a>(
     hud: &HudFrame,
     state: &super::State,
-    samus: &samus_movement::Samus,
+    samus: &player::movement::Samus,
     after_moves: types::Position,
     status: Status,
     content: &'a Content,

@@ -380,8 +380,8 @@ pub(super) struct Choices {
     before: Chosen,
 }
 
-impl From<samus_movement::Choices> for Choices {
-    fn from(choices: samus_movement::Choices) -> Self {
+impl From<player::movement::Choices> for Choices {
+    fn from(choices: player::movement::Choices) -> Self {
         const fn class(pose: types::Pose) -> Chosen {
             if pose.action.spins() {
                 Chosen::Spin
@@ -399,17 +399,17 @@ impl From<samus_movement::Choices> for Choices {
 #[derive(Deserialize, serde::Serialize)]
 struct OrdinaryMovement {
     position: types::Position,
-    run: samus_movement::Run,
-    vertical: samus_movement::Vertical,
+    run: player::movement::Run,
+    vertical: player::movement::Vertical,
     pose: types::Pose,
     choices: Choices,
-    seat: samus_movement::Seat,
-    jump_held: samus_movement::JumpHeld,
-    knockback: samus_movement::Knockback,
+    seat: player::movement::Seat,
+    jump_held: player::movement::JumpHeld,
+    knockback: player::movement::Knockback,
 }
 
-pub(super) fn state_observation(state: &samus_movement::Samus) -> Observation {
-    let bytes = if state.getaway == samus_movement::Getaway::Idle
+pub(super) fn state_observation(state: &player::movement::Samus) -> Observation {
+    let bytes = if state.getaway == player::movement::Getaway::Idle
         && state.getaway_release_speed.is_none()
     {
         framed(&OrdinaryMovement {
@@ -455,7 +455,7 @@ pub(super) fn expected(
 pub(super) fn actual(
     state: &game::World,
     content: &appearance::Content,
-    movement: Option<&samus_movement::Outcome>,
+    movement: Option<&player::movement::Outcome>,
 ) -> Result<Vec<Observation>, Outcome> {
     let (Some(samus), Some(appearance), Some(playing), Some(camera)) = (
         &state.movement,

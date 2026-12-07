@@ -20,8 +20,8 @@ impl MovementInputs {
     pub const fn frame<'a>(
         &self,
         cannon_heading: &'a dyn Fn(Pose) -> Option<FiringDirection>,
-    ) -> samus_movement::Frame<'a> {
-        samus_movement::Frame {
+    ) -> player::movement::Frame<'a> {
+        player::movement::Frame {
             sprite_before_movement: self.sprite_before_movement,
             cinematic_active: self.cinematic_active,
             pad: self.pad,
@@ -32,7 +32,7 @@ impl MovementInputs {
             parity: self.parity,
             animation_ends: self.animation_ends,
             view_left: core::num::Wrapping(0),
-            getaway_slowdown: samus_movement::Slowdown::NONE,
+            getaway_slowdown: player::movement::Slowdown::NONE,
             getaway_carry: types::ZERO,
             cannon_heading,
         }
@@ -78,12 +78,13 @@ fn with_pose_content<R>(
 }
 
 pub(super) fn advance_scoped<W: types::World>(
-    samus: &mut samus_movement::Samus,
+    samus: &mut player::movement::Samus,
     content: &MovementContent,
-    rules: &samus_movement::Rules,
+    rules: &player::movement::Rules,
     inputs: &MovementInputs,
     world: &W,
-) -> Result<Result<samus_movement::Outcome, samus_movement::Unmoved<W::Reason>>, ProductionFault> {
+) -> Result<Result<player::movement::Outcome, player::movement::Unmoved<W::Reason>>, ProductionFault>
+{
     let pose = samus.pose;
     with_pose_content(pose, content, |body, heading| {
         check_elevator(pose, inputs.elevator_moving)?;
@@ -92,12 +93,12 @@ pub(super) fn advance_scoped<W: types::World>(
 }
 
 fn step<W: types::World>(
-    samus: &mut samus_movement::Samus,
-    admitted: &samus_movement::Frame<'_>,
+    samus: &mut player::movement::Samus,
+    admitted: &player::movement::Frame<'_>,
     body: &mut dyn FnMut(Pose) -> Radius,
     world: &W,
-    rules: &samus_movement::Rules,
-) -> Result<samus_movement::Outcome, samus_movement::Unmoved<W::Reason>> {
+    rules: &player::movement::Rules,
+) -> Result<player::movement::Outcome, player::movement::Unmoved<W::Reason>> {
     let moves = samus.moves(admitted, body, world, rules)?;
     Ok(samus.react(moves, None)?)
 }

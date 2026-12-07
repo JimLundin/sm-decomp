@@ -14,12 +14,12 @@ rule = "comment"
 reason = "the mirror marker names TakingItems at the start of take"
 
 [[exception]]
-path = "crates/clean/samus_movement/src/change.rs"
+path = "crates/clean/player/src/movement/change.rs"
 rule = "comment"
 reason = "the mirror marker names WallJump at the start of take_pose"
 
 [[exception]]
-path = "crates/clean/samus_movement/src/step.rs"
+path = "crates/clean/player/src/movement/step.rs"
 rule = "comment"
 reason = "the mirror marker names GetawayTravels at the start of react_after_draw"
 
@@ -189,12 +189,12 @@ rule = "dead_code"
 reason = "the vector's provenance, read by no check"
 
 [[exception]]
-path = "crates/clean/samus_movement/src/samus.rs"
+path = "crates/clean/player/src/movement/samus.rs"
 rule = "clippy::struct_excessive_bools"
 reason = "each is one of the spec's yes-or-no outputs (§1, §1.4), read apart by other domains"
 
 [[exception]]
-path = "crates/clean/samus_movement/tests/vectors.rs"
+path = "crates/clean/player/tests/samus_movement_vectors.rs"
 rule = "clippy::struct_excessive_bools"
 reason = "each is one yes-or-no part of her State, compared apart"
 

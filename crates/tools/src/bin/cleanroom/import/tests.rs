@@ -22,7 +22,7 @@ fn a_patch_may_touch_only_the_sources_and_manifests_of_the_shared_types_and_its_
     }
     for path in [
         "crates/clean/world_hazel/src/lib.rs",
-        "crates/clean/samus_movement/src/lib.rs",
+        "crates/clean/player/src/movement.rs",
         "crates/vector_file/src/lib.rs",
         "docs/behaviours/world-haze.md",
         "Cargo.toml",

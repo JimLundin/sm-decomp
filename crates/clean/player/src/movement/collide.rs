@@ -1,5 +1,5 @@
-use crate::refused::{Asked, Question, Refused};
-use crate::tick::Tick;
+use crate::movement::refused::{Asked, Question, Refused};
+use crate::movement::tick::Tick;
 use core::num::Wrapping;
 use types::{
     Block, Cell, Fixed, GridCell, Heading, Hitbox, Pair, Parity, Parts, Position, Px, Radius,

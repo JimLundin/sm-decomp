@@ -1,7 +1,7 @@
 #![cfg(test)]
 use core::convert::Infallible;
 use core::num::Wrapping;
-use samus_movement::{
+use player::movement::{
     DrawnJumpHistory, Frame, FrameBefore, JumpButton, JumpHeld, Rules, Samus, TravelledDistances,
 };
 use serde::{Deserialize, Serialize};
@@ -75,7 +75,7 @@ fn complete_ordinary_call_and_publication_lifetimes() {
     let headings = |_| Some(FiringDirection::Right);
     let frame = Frame {
         view_left: Wrapping(0),
-        getaway_slowdown: samus_movement::Slowdown::NONE,
+        getaway_slowdown: player::movement::Slowdown::NONE,
         getaway_carry: types::ZERO,
         sprite_before_movement: Sprite::Plain,
         cinematic_active: false,
@@ -144,37 +144,37 @@ fn standing(jump_held: JumpHeld) -> Samus {
             y: Wrapping(0x00AB_FFFF),
         },
         pose,
-        run: samus_movement::Run {
+        run: player::movement::Run {
             speed: Wrapping(0),
             way: types::Side::Right,
-            carry: samus_movement::Carry::FollowsPad,
+            carry: player::movement::Carry::FollowsPad,
             dash: Wrapping(0),
-            dashing: samus_movement::Dashing::Off,
+            dashing: player::movement::Dashing::Off,
         },
-        vertical: samus_movement::Vertical {
+        vertical: player::movement::Vertical {
             speed: Wrapping(0),
-            phase: samus_movement::Phase::Ground,
-            bounces: samus_movement::Bounces::None,
+            phase: player::movement::Phase::Ground,
+            bounces: player::movement::Bounces::None,
         },
-        choices: samus_movement::Choices::starting_in(pose),
-        seat: samus_movement::Seat::Unseated,
+        choices: player::movement::Choices::starting_in(pose),
+        seat: player::movement::Seat::Unseated,
         jump_held,
-        knockback: samus_movement::Knockback::spent(types::Side::Right),
-        getaway: samus_movement::Getaway::Idle,
+        knockback: player::movement::Knockback::spent(types::Side::Right),
+        getaway: player::movement::Getaway::Idle,
         getaway_release_speed: None,
     }
 }
 
 #[test]
 fn first_ordinary_cut_after_the_getaway_releases() {
-    use samus_movement::{Direction, Getaway, TravelDistance};
+    use player::movement::{Direction, Getaway, TravelDistance};
     use types::{Action, Side};
 
     let content = Content::imported();
     let mut body = |pose| content.body(pose);
     let frame = Frame {
         view_left: Wrapping(0),
-        getaway_slowdown: samus_movement::Slowdown::NONE,
+        getaway_slowdown: player::movement::Slowdown::NONE,
         getaway_carry: types::ZERO,
         sprite_before_movement: Sprite::Plain,
         cinematic_active: false,
@@ -236,8 +236,8 @@ fn first_ordinary_cut_after_the_getaway_releases() {
     assert_eq!(samus.getaway, Getaway::Idle);
     assert_eq!(samus.run.speed, types::ZERO);
     assert_eq!(samus.run.dash, types::ZERO);
-    assert_eq!(samus.run.carry, samus_movement::Carry::FollowsPad);
-    assert_eq!(samus.vertical.phase, samus_movement::Phase::Ground);
+    assert_eq!(samus.run.carry, player::movement::Carry::FollowsPad);
+    assert_eq!(samus.vertical.phase, player::movement::Phase::Ground);
     assert_eq!(samus.pose.action, Action::Recoiling);
     assert_eq!(release.floor_response, None);
     assert_eq!(
@@ -262,12 +262,12 @@ fn first_ordinary_cut_after_the_getaway_releases() {
 
 fn continue_after_restore(
     samus: &mut Samus,
-    preceding: samus_movement::DirectionalTravels,
+    preceding: player::movement::DirectionalTravels,
     frame: &Frame,
     body: &mut dyn FnMut(Pose) -> Radius,
     room: &Content,
     rules: &Rules,
-) -> samus_movement::Outcome {
+) -> player::movement::Outcome {
     let saved = Checkpoint {
         samus: *samus,
         travels: TravelledDistances { travels: preceding },
@@ -386,7 +386,7 @@ fn an_active_frame_after_a_passage_counts_against_the_last_draw() {
     for case in &AFTER_PASSAGE {
         let frame = Frame {
             view_left: Wrapping(0),
-            getaway_slowdown: samus_movement::Slowdown::NONE,
+            getaway_slowdown: player::movement::Slowdown::NONE,
             getaway_carry: types::ZERO,
             sprite_before_movement: Sprite::Plain,
             cinematic_active: false,
@@ -430,7 +430,7 @@ fn a_passage_then_an_active_frame_keep_one_history() {
     let mut samus = standing(history.jump_held);
     let frame = Frame {
         view_left: Wrapping(0),
-        getaway_slowdown: samus_movement::Slowdown::NONE,
+        getaway_slowdown: player::movement::Slowdown::NONE,
         getaway_carry: types::ZERO,
         sprite_before_movement: Sprite::Plain,
         cinematic_active: false,

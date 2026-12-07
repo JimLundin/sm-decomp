@@ -1,5 +1,5 @@
-use crate::knockback::Push;
-use crate::rules::{Gait, Lowers};
+use crate::movement::knockback::Push;
+use crate::movement::rules::{Gait, Lowers};
 use types::button::{self, LEFT, PAD, RIGHT};
 use types::{Action, Aim, Body, Buttons, Facing, Gun, Item, Legs, Pose, Side};
 

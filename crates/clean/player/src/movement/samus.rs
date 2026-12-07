@@ -1,11 +1,11 @@
-use crate::collide::{Bounds, Moved, Probe, Stop};
-use crate::getaway::{DeferredMotion, Getaway};
-use crate::jump_held::JumpHeld;
-use crate::knockback::Knockback;
-use crate::run::Dashing;
-use crate::run::Run;
-use crate::tick::{Frame, Tick};
-use crate::vertical::Vertical;
+use crate::movement::collide::{Bounds, Moved, Probe, Stop};
+use crate::movement::getaway::{DeferredMotion, Getaway};
+use crate::movement::jump_held::JumpHeld;
+use crate::movement::knockback::Knockback;
+use crate::movement::run::Dashing;
+use crate::movement::run::Run;
+use crate::movement::tick::{Frame, Tick};
+use crate::movement::vertical::Vertical;
 use types::{Action, Aim, Body, Buttons, Cell, Facing, Fixed, Hit, Item, Pose, Position};
 use types::{Set, Sprite, Touch, World, ZERO, button::SHOOT};
 

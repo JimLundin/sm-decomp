@@ -1,4 +1,4 @@
-use crate::situation::UnknownPose;
+use crate::movement::situation::UnknownPose;
 use types::{GridCell, Span, Touch, World};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -27,7 +27,7 @@ pub struct Content {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Rules {
-    pub movement: samus_movement::Rules,
+    pub movement: player::movement::Rules,
     pub appearance: samus_appearance::Rules,
     pub camera: world_camera::Rules,
 }
@@ -35,7 +35,7 @@ pub struct Rules {
 impl Default for Rules {
     fn default() -> Self {
         Self {
-            movement: samus_movement::Rules::default(),
+            movement: player::movement::Rules::default(),
             appearance: samus_appearance::Rules::VANILLA,
             camera: world_camera::Rules::REFERENCE,
         }
@@ -74,7 +74,7 @@ impl<'a> From<MovementFrame<'a>> for super::AdvanceInput<'a> {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Bus {
-    pub movement: Option<samus_movement::Outcome>,
+    pub movement: Option<player::movement::Outcome>,
     pub appearance: Option<samus_appearance::FrameOutputs>,
 }
 

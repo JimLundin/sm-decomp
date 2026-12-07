@@ -1,5 +1,3 @@
-#![cfg(not(doctest))]
-
 mod change;
 mod chart;
 mod collide;

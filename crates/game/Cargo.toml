@@ -21,7 +21,7 @@ samus_health = { path = "../clean/samus_health" }
 run_progress = { path = "../clean/run_progress" }
 save_files = { path = "../clean/save_files" }
 samus_appearance = { path = "../clean/samus_appearance" }
-samus_movement = { path = "../clean/samus_movement" }
+player = { path = "../clean/player" }
 samus_intro_entry = { path = "../clean/samus_intro_entry" }
 samus_intro_turns = { path = "../clean/samus_intro_turns" }
 enemy_interactions = { path = "../clean/enemy_interactions" }
