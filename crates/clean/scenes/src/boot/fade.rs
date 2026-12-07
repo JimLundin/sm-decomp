@@ -1,7 +1,7 @@
 use types::light::{FadeCount, FadeRow, Progress, ScreenLight, fade};
 
-use crate::rules::Rules;
-use crate::state::{FinishedFrames, PowerOnStage, PowerOnState};
+use crate::boot::rules::Rules;
+use crate::boot::state::{FinishedFrames, PowerOnStage, PowerOnState};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LogoFade {

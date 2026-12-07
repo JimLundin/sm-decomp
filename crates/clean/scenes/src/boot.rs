@@ -1,5 +1,3 @@
-#![cfg(not(doctest))]
-
 mod fade;
 mod frame;
 mod power_on;

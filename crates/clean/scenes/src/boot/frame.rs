@@ -1,4 +1,4 @@
-use crate::state::PowerOnState;
+use crate::boot::state::PowerOnState;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FrameWork {

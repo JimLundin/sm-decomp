@@ -1,9 +1,9 @@
 use types::light::{Level, ScreenLight};
 
-use crate::fade::LogoFade;
-use crate::frame::{DriverUpload, FrameEnd, FrameWork, Outcome};
-use crate::rules::Rules;
-use crate::state::{FinishedFrames, HoldFrames, PowerOnStage, PowerOnState};
+use crate::boot::fade::LogoFade;
+use crate::boot::frame::{DriverUpload, FrameEnd, FrameWork, Outcome};
+use crate::boot::rules::Rules;
+use crate::boot::state::{FinishedFrames, HoldFrames, PowerOnStage, PowerOnState};
 
 #[must_use]
 pub const fn step(rules: Rules, state: PowerOnState, frame: FrameEnd) -> Outcome {
