@@ -51,3 +51,28 @@ pub(crate) const fn finished_frames(end: &FrameEnd) -> &[Set<ControllerButton>] 
         FrameEnd::TwoFinished(both) => both,
     }
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum CursorStep {
+    Up,
+    Down,
+}
+
+pub(crate) fn neighbour<T: Copy + PartialEq>(top_to_bottom: &[T], from: T, step: CursorStep) -> T {
+    match step {
+        CursorStep::Up => next_after(from, top_to_bottom.iter().rev()),
+        CursorStep::Down => next_after(from, top_to_bottom.iter()),
+    }
+}
+
+fn next_after<'a, T: Copy + PartialEq + 'a>(
+    from: T,
+    order: impl Iterator<Item = &'a T> + Clone,
+) -> T {
+    order
+        .cycle()
+        .skip_while(|&&item| item != from)
+        .nth(1)
+        .copied()
+        .unwrap_or(from)
+}
