@@ -3,7 +3,7 @@ use core::num::Wrapping;
 use enum_map::{Enum, EnumMap};
 use serde::{Deserialize, Serialize};
 
-pub use crate::piece::PieceOffset;
+pub use render::piece::PieceOffset;
 
 use render::Colour;
 use render::light::{FadeCount, ScreenLight};

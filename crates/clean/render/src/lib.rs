@@ -3,6 +3,7 @@
 pub mod colour_effects;
 pub mod light;
 mod palette;
+pub mod piece;
 pub mod plane;
 pub mod sprite_budget;
 

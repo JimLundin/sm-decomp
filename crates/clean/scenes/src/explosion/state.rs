@@ -1,9 +1,9 @@
 use core::num;
 
 use crate::hold::HoldFrames;
-pub use crate::piece::PieceOffset;
 use enum_map::{Enum, EnumMap};
 use render::light::{FadeCount, ScreenLight};
+pub use render::piece::PieceOffset;
 use serde::{Deserialize, Serialize};
 
 use render::colour_effects::ColourEffectRef;

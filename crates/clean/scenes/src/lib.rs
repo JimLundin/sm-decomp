@@ -17,7 +17,6 @@ pub mod intro;
 pub mod menu;
 pub mod music;
 pub mod options;
-pub mod piece;
 pub mod playback;
 pub mod title;
 pub mod zebes;
