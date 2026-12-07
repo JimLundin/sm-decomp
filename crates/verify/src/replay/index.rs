@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use super::borrowed::{Declaration, Operations};
+use super::borrowed::Operations;
 pub use super::native_packets::NativePacket;
 use super::played::witnesses::Witnesses;
 
@@ -366,8 +366,8 @@ impl InputProvider {
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
-#[serde(deny_unknown_fields, bound(deserialize = "Input: Deserialize<'de>"))]
-pub struct Case<Input = Borrowed> {
+#[serde(deny_unknown_fields)]
+pub struct Case {
     pub id: CaseId,
     pub kind: CaseKind,
     pub row: String,
@@ -395,7 +395,7 @@ pub struct Case<Input = Borrowed> {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub qualifications: Vec<String>,
     #[serde(default)]
-    pub borrowed: Vec<Input>,
+    pub borrowed: Vec<Borrowed>,
     #[serde(skip)]
     pub(super) operations: Operations,
     #[serde(default)]
@@ -429,57 +429,18 @@ struct IndexDocument {
     #[serde(default, rename = "borrowed")]
     operations: Operations,
     #[serde(rename = "case")]
-    cases: Vec<Case<Declaration>>,
+    cases: Vec<toml::Table>,
 }
 
-fn case(declared: Case<Declaration>, operations: &Operations) -> Option<Case> {
-    let Case {
-        id,
-        kind,
-        row,
-        start,
-        end,
-        rules,
-        profile,
-        responsibilities,
-        content,
-        inputs,
-        intro_join,
-        connected_packet,
-        fixture,
-        native_packet,
-        played_witnesses,
-        ordinary_witness,
-        expectations,
-        limits,
-        qualifications,
-        borrowed,
-        operations: _,
-        checkpoints,
-    } = declared;
+fn case(mut declared: toml::Table, operations: &Operations) -> Option<Case> {
+    let borrowed = match declared.remove("borrowed") {
+        Some(entries) => operations.borrowed(entries.try_into().ok()?)?,
+        None => Vec::new(),
+    };
     Some(Case {
-        id,
-        kind,
-        row,
-        start,
-        end,
-        rules,
-        profile,
-        responsibilities,
-        content,
-        inputs,
-        intro_join,
-        connected_packet,
-        fixture,
-        native_packet,
-        played_witnesses,
-        ordinary_witness,
-        expectations,
-        limits,
-        qualifications,
-        borrowed: operations.borrowed(borrowed)?,
+        borrowed,
         operations: operations.clone(),
-        checkpoints,
+        ..declared.try_into().ok()?
     })
 }
 

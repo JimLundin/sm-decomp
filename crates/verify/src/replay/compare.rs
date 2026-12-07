@@ -60,13 +60,13 @@ pub fn compare(expected: &[Observation], actual: &[Observation]) -> Result<(), C
                         .position(|(expected, actual)| expected != actual)
                         .unwrap_or_else(|| observed.bytes.len().min(actual.bytes.len()));
                     format!(".byte-{offset:04x}")
+                } else if ["movement.reached.complete", "movement.inside"]
+                    .contains(&observed.field.as_str())
+                {
+                    super::touched_cells::difference(&observed.bytes, &actual.bytes)
+                        .unwrap_or_default()
                 } else {
-                    super::touched_cells::difference(
-                        &observed.field,
-                        &observed.bytes,
-                        &actual.bytes,
-                    )
-                    .unwrap_or_default()
+                    String::new()
                 };
                 return Err(CompareFault::Difference(format!(
                     "{}{suffix}",

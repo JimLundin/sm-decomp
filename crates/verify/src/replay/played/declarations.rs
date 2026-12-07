@@ -31,19 +31,15 @@ impl Listed {
 
     pub(crate) fn parse(text: &str) -> Result<Self, String> {
         let listed: Self = toml::from_str(text).map_err(|err| format!("{PATH}: {err}"))?;
-        listed.validated()
-    }
-
-    pub(crate) fn validated(self) -> Result<Self, String> {
-        for run in &self.run {
+        for run in &listed.run {
             run.validate()
                 .map_err(|why| format!("{PATH}: {}: {why}", run.name()))?;
         }
-        for (index, admitted) in self.admitted.iter().enumerate() {
+        for (index, admitted) in listed.admitted.iter().enumerate() {
             admitted
                 .validate()
                 .map_err(|why| format!("{PATH}: {}: {why}", admitted.item))?;
-            if self
+            if listed
                 .admitted
                 .iter()
                 .take(index)
@@ -52,7 +48,7 @@ impl Listed {
                 return Err(format!("{PATH}: {}: listed twice", admitted.item));
             }
         }
-        Ok(self)
+        Ok(listed)
     }
 
     #[cfg(test)]

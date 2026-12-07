@@ -9,8 +9,7 @@ use data::assets::{
 use data::id::RoomId;
 use data::level::{Block, ScrollArea};
 use game::production::{played::passage, room_loading};
-use serde::Deserialize;
-use serde::de::{DeserializeOwned, IgnoredAny};
+use serde::de::DeserializeOwned;
 use types::DoorwayId;
 use types::{Heading, Pair};
 
@@ -18,35 +17,14 @@ const SOURCE: RoomId = RoomId(200);
 const ENTRY: DoorwayId = DoorwayId(200);
 const VECTORS: &str = include_str!("../../../../scenarios/vectors/world-blocks.toml");
 
-#[derive(Deserialize)]
-struct Vectors<T> {
-    vector: Vec<T>,
-}
-
-#[derive(Deserialize)]
-struct Named {
-    id: String,
-}
-
-#[derive(Deserialize)]
-#[serde(untagged)]
-enum Row<T> {
-    Shaped(T),
-    Other(IgnoredAny),
-}
-
 fn case<T: DeserializeOwned>(id: &str) -> T {
-    let names: Vectors<Named> = toml::from_str(VECTORS).unwrap();
-    let rows: Vectors<Row<T>> = toml::from_str(VECTORS).unwrap();
-    names
-        .vector
+    let file: toml::Table = toml::from_str(VECTORS).unwrap();
+    let rows = file["vector"].as_array().unwrap();
+    let value = rows
         .iter()
-        .zip(rows.vector)
-        .find_map(|(name, row)| match row {
-            Row::Shaped(case) if name.id == id => Some(case),
-            Row::Shaped(_) | Row::Other(_) => None,
-        })
-        .unwrap()
+        .find(|row| row["id"].as_str() == Some(id))
+        .unwrap();
+    value.clone().try_into().unwrap()
 }
 
 fn authored_room(width: u16, height: u16) -> (Rooms, world::Room) {
