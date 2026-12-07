@@ -14,7 +14,7 @@ audio_transport = { path = "../clean/audio_transport" }
 boss_ceres_ridley = { path = "../clean/boss_ceres_ridley" }
 tilemap = { path = "../clean/tilemap" }
 world_camera = { path = "../clean/world_camera" }
-world_doors = { path = "../clean/world_doors" }
+rooms = { path = "../clean/rooms" }
 effects = { path = "../clean/effects" }
 world_intro_rooms = { path = "../clean/world_intro_rooms" }
 world_landing_load = { path = "../clean/world_landing_load" }

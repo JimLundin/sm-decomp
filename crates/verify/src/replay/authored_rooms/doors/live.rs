@@ -1,8 +1,8 @@
 use super::{Approach, DoorCase, Motion, Transition, cell, position, replace};
 use crate::replay::authored_rooms::load;
 use game::production::{connected::inputs::Inputs, played};
+use rooms::doors::{Doors, Passage, Phase};
 use types::{Heading, Pair, Parts, button};
-use world_doors::{Doors, Passage, Phase};
 
 struct Scenario {
     source: played::State,

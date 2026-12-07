@@ -1,8 +1,8 @@
 use super::{Fault, State, arrival, frame, samus};
 use data::assets::start::NewGame;
+use rooms::doors::{Doors, Palette};
 use types::{Pair, fixed};
 use world_camera::{Camera, RememberedPosition, ViewPosition};
-use world_doors::{Doors, Palette};
 
 impl State {
     pub fn new_game(

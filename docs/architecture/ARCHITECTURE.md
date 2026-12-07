@@ -104,7 +104,7 @@ checkpoints encode their complete `World`.
 The played and connected owners still step their parts in the order the original runs them.
 A stand-alone `Scope` exists where a required replay witness admits that part alone. The blocks
 and the doors have no scope. Room loading starts the blocks, the played owner steps the doors,
-and the return-fade witness steps `world_doors` directly. The blocks' frame step has no production
+and the return-fade witness steps `rooms::doors` directly. The blocks' frame step has no production
 caller yet. Movement and Progress keep their scopes for the recorded witnesses. Escape keeps its
 scope for the shaft's dispatch into the cinematics, which neither Blackout nor Departure admits
 alone.

@@ -2,13 +2,13 @@ use crate::production::played::{Content, arrival, shaft, warning};
 use crate::production::{AppearanceContent, MovementContent, ridley};
 use crate::samus_appearance_bridge::body::BodyArt;
 use interface_hud::{HerMap, HudPictures};
+use rooms::doors::ColourGroup;
 use types::options::Language;
-use world_doors::ColourGroup;
 
 pub struct RoomIntake {
     pub movement: MovementContent,
     pub appearance: AppearanceContent,
-    pub colour_groups: [ColourGroup; world_doors::COLOURS],
+    pub colour_groups: [ColourGroup; rooms::doors::COLOURS],
     pub hud: HudPictures,
     pub map: HerMap,
     pub language: Language,

@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use types::{DoorwayId, Fixed, Heading, Pair, Position, Px};
 
-use crate::colours::FadeTime;
+use crate::doors::colours::FadeTime;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Doors {

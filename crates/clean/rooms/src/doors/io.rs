@@ -1,9 +1,9 @@
 use enum_map::Enum;
 use types::{DoorwayId, Fixed, Pair, Position, Px, Set};
 
-use crate::colours::{COLOURS, ColourGroup, Palette};
-use crate::passage::{Arrival, Doors};
-use crate::touch::FrameOfPlay;
+use crate::doors::colours::{COLOURS, ColourGroup, Palette};
+use crate::doors::passage::{Arrival, Doors};
+use crate::doors::touch::FrameOfPlay;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Scene {

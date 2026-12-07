@@ -14,9 +14,9 @@ use data::level::slope::{Shape, Slopes};
 use data::level::{BlockKind, ScrollArea};
 use data::plm::PlmKind;
 use data::room::Area;
+use rooms::doors::{COLOURS, DoorCell, Leads, Palette, RoomCall};
 use run_progress::{EnteredRoom, Progress, RoomStates, Version};
 use types::{BossKind, Item, Pair, Px, RandomSequence, Side};
-use world_doors::{COLOURS, DoorCell, Leads, Palette, RoomCall};
 
 pub use data::assets::Rooms;
 
@@ -525,9 +525,9 @@ pub fn area_entered(world: &World, through: DoorwayId) -> Result<Area, LoadFault
     Ok(world.room(room).ok_or(LoadFault::Room(through))?.place.area)
 }
 
-pub fn arrival(world: &World, through: DoorwayId) -> Result<world_doors::Arrival, LoadFault> {
+pub fn arrival(world: &World, through: DoorwayId) -> Result<rooms::doors::Arrival, LoadFault> {
     let doorway = world.doorway(through).ok_or(LoadFault::Room(through))?;
-    Ok(world_doors::Arrival {
+    Ok(rooms::doors::Arrival {
         way: doorway.arrival.way,
         view: types::Pair {
             x: doorway.arrival.view.x.pixels(),

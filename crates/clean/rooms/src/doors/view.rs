@@ -3,7 +3,7 @@ use core::ops::RangeInclusive;
 
 use types::{Fixed, Heading, PIXEL, Pair, Parts, Position, Px, ZERO, fixed, px};
 
-use crate::passage::Arrival;
+use crate::doors::passage::Arrival;
 
 pub fn toward(way: Heading, amount: Fixed) -> Pair<Fixed> {
     let signed = match way {

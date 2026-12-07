@@ -3,10 +3,10 @@ use super::{Content, Fault, Outputs, Rules, frame};
 use crate::production::scene_mode;
 use boss_ceres_ridley::PadAndCover;
 use game_mode::ModeKind;
+use rooms::doors::Finishing;
 use scenes::arrival::state::{ArrivalStage, ArrivalState, StatusBarWait};
 use scenes::arrival::{LoadingNews, Start, SuitColours};
 use serde::{Deserialize, Serialize};
-use world_doors::Finishing;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct State {
@@ -136,9 +136,9 @@ impl super::State {
             self.palette.screen = arrived.colours.0;
             self.prepare_room_palette(passing.publishes);
         }
-        let doors = world_doors::Report {
+        let doors = rooms::doors::Report {
             finishing: frame::finishing(passing.work_done),
-            ..world_doors::Report::play()
+            ..rooms::doors::Report::play()
         };
         self.frame = self.arrival.prepare_frame(
             self.frame,

@@ -3,8 +3,8 @@ use crate::replay::result::Outcome;
 use crate::source;
 use import::rom::{Rom, RomAddress};
 use interface_hud::{Dropped, NewArea, OutOfPlayInputs};
+use rooms::doors::{Activity, Doors, FadeTime, Finishing, Inputs, Passage, Phase, Scene};
 use types::Parts as _;
-use world_doors::{Activity, Doors, FadeTime, Finishing, Inputs, Passage, Phase, Scene};
 
 #[test]
 #[ignore = "pinned record cache and player ROM"]
@@ -21,7 +21,7 @@ fn prove(sources: &Sources) -> Result<(), Outcome> {
     let mut previous = rows.record(window.first.saturating_sub(1))?;
     let (door, mut scene) = origin(&previous, sources)?;
     let start = Doors::Passing(Passage::through(door.held));
-    let rules = world_doors::Rules::default();
+    let rules = rooms::doors::Rules::default();
     let mut physical: Vec<_> = previous.cgram.to_vec();
     let mut doors = start;
     let mut clock = frame::seed(&previous.wram)?;
@@ -126,7 +126,7 @@ fn compare(
     clock: game::production::played::frame::State,
     hud: &interface_hud::HudState,
     physical: &[u16],
-    report: world_doors::Report,
+    report: rooms::doors::Report,
     complete: bool,
     fade: &super::witnesses::shaft::Fade,
 ) -> Result<(), Outcome> {
@@ -192,8 +192,8 @@ fn compare(
 
 struct Through {
     doorway: data::id::DoorwayId,
-    held: world_doors::Door,
-    arrival: world_doors::Arrival,
+    held: rooms::doors::Door,
+    arrival: rooms::doors::Arrival,
 }
 
 fn origin(
@@ -228,7 +228,7 @@ fn origin(
     Ok((door, scene))
 }
 
-const PASSING: world_doors::FrameOfPlay<'static> = world_doors::FrameOfPlay {
+const PASSING: rooms::doors::FrameOfPlay<'static> = rooms::doors::FrameOfPlay {
     reached: &[],
     door_cells: &[],
     here_dark: false,
@@ -255,9 +255,9 @@ fn check(cut: u64, field: &str, same: bool) -> Result<(), Outcome> {
     }
 }
 
-fn doors_draw(report: &world_doors::Report) -> interface_hud::PassageDraws {
+fn doors_draw(report: &rooms::doors::Report) -> interface_hud::PassageDraws {
     interface_hud::PassageDraws {
-        sprites: report.runs[world_doors::Activity::Drawn],
-        countdown: report.runs[world_doors::Activity::Timer],
+        sprites: report.runs[rooms::doors::Activity::Drawn],
+        countdown: report.runs[rooms::doors::Activity::Timer],
     }
 }

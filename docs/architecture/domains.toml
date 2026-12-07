@@ -54,6 +54,7 @@ crate = "scenes"
 
 [[model]]
 name = "world-doors"
+crate = "rooms"
 
 [[model]]
 name = "world-landing-load"

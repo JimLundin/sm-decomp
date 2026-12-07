@@ -1,5 +1,3 @@
-#![cfg(not(doctest))]
-
 mod colours;
 mod io;
 mod passage;

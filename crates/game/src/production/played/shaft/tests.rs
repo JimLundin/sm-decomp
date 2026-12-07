@@ -3,8 +3,8 @@ use crate::production::played::tests::{content, play, play_with, state};
 use crate::production::tests::fixtures;
 use boss_ceres_ridley::{PadAndCover, Stage};
 use core::num::Wrapping;
+use rooms::doors::{Doors, FadeTime, Passage};
 use types::{Pair, Parts};
-use world_doors::{Doors, FadeTime, Passage};
 
 fn on_the_pad(wait: u16) -> PadAndCover {
     let her = fixtures::samus().position;
@@ -103,7 +103,7 @@ fn the_beacon_shows_before_the_fade_in_takes_its_step_and_not_once_the_fade_out_
         shaft.station.actors.head = Some(boss_ceres_ridley::HeadActor::Overlay);
         shaft.passage.doors = Doors::Passing(Passage {
             phase,
-            door: world_doors::Door {
+            door: rooms::doors::Door {
                 doorway: types::DoorwayId(0),
                 items_dark: false,
             },
@@ -115,10 +115,10 @@ fn the_beacon_shows_before_the_fade_in_takes_its_step_and_not_once_the_fade_out_
         (outputs.lights.and_then(|lights| lights.beacon), shaft)
     };
     let first = data::assets::actors::BeaconColours::FIRST;
-    let (shown, brightening) = fading(world_doors::Phase::Brightening(FadeTime::START));
+    let (shown, brightening) = fading(rooms::doors::Phase::Brightening(FadeTime::START));
     assert!(shown.is_some());
     assert_eq!(brightening.palette.screen[first].bits(), 7);
-    let (shown, darkening) = fading(world_doors::Phase::Darkening(FadeTime::START));
+    let (shown, darkening) = fading(rooms::doors::Phase::Darkening(FadeTime::START));
     assert_eq!(shown, None);
     assert_eq!(darkening.palette.screen[first], types::Colour::BLACK);
 }

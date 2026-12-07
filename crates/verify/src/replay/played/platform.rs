@@ -2,8 +2,8 @@ use super::word;
 use crate::replay::{data_failure, result::Outcome};
 use crate::source;
 use oracle_record::{Cut, FrameRecord, NmiKind};
+use rooms::doors::{Doors, Fetching, Passage, Phase};
 use types::Parity;
-use world_doors::{Doors, Fetching, Passage, Phase};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(in crate::replay) struct Controller {

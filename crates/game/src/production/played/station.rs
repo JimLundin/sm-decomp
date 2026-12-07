@@ -9,8 +9,8 @@ use boss_ceres_ridley::{
     StationProgress, Vent, VentTurn, WarningTurn,
 };
 use enemy_interactions::actor::{ActorClock, Participation};
+use rooms::doors::Palette;
 use types::{Hit, Pair, Parts as _};
-use world_doors::Palette;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct State {
@@ -652,7 +652,7 @@ impl super::State {
     ) -> Result<FlybyOutput, Fault> {
         if !passing.work_begun
             || !passing.work_done
-            || self.passage.doors != world_doors::Doors::Play
+            || self.passage.doors != rooms::doors::Doors::Play
         {
             return Err(Fault::RidleyGetawayPush);
         }
@@ -679,7 +679,7 @@ impl super::State {
         self.station.ran(&mut enemies);
         self.palette = palette;
         self.quake = quake;
-        self.frame = self.frame.after(world_doors::Finishing::Finished, random);
+        self.frame = self.frame.after(rooms::doors::Finishing::Finished, random);
         Ok(FlybyOutput {
             picture,
             quake: offsets,

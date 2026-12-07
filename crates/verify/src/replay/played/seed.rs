@@ -199,7 +199,7 @@ pub(super) fn screen_kinds(wram: &[u8]) -> Result<Vec<types::ScreenKind>, Outcom
 
 #[derive(Clone, Copy)]
 pub(super) struct ReturnFetch {
-    pub(super) passage: world_doors::Passage,
+    pub(super) passage: rooms::doors::Passage,
     pub(super) awaiting_actors: bool,
 }
 
@@ -208,7 +208,7 @@ pub(super) fn return_fetch(
     world: &world::World,
 ) -> Result<Option<ReturnFetch>, Outcome> {
     use data::assets::world::{doorways::RIDLEY_TO_ESCAPE_58, rooms::CERES_RIDLEY_ROOM};
-    use world_doors::{Fetching, Passage, Phase, WorkFrames};
+    use rooms::doors::{Fetching, Passage, Phase, WorkFrames};
 
     let wram = &record.wram;
     let read = |offset| {
@@ -264,7 +264,7 @@ pub(super) fn return_fetch(
     {
         return Err(bad());
     }
-    let door = world_doors::Door {
+    let door = rooms::doors::Door {
         doorway: types::DoorwayId(RIDLEY_TO_ESCAPE_58.0),
         items_dark: (read(0x07b3)? | read(0x07b1)?) & 1 != 0,
     };
@@ -286,18 +286,18 @@ pub(super) fn door_reached(
     world: &world::World,
     room: &played::passage::Room,
     through: data::id::DoorwayId,
-) -> Result<world_doors::Door, Outcome> {
+) -> Result<rooms::doors::Door, Outcome> {
     let bad = || data_failure(None, "played room doors");
     let door_cells = room_loading::door_cells(world, room.id, &room.geometry).map_err(|_| bad())?;
     let doorway = types::DoorwayId(through.0);
     let cell = door_cells
         .iter()
         .find(|door| {
-            matches!(door.leads, world_doors::Leads::Doorway { doorway: d, .. } if d == doorway)
+            matches!(door.leads, rooms::doors::Leads::Doorway { doorway: d, .. } if d == doorway)
         })
         .ok_or_else(bad)?
         .cell;
-    world_doors::FrameOfPlay {
+    rooms::doors::FrameOfPlay {
         reached: &[types::Touch {
             cell,
             way: types::Way::Look,

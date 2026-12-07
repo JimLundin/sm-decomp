@@ -135,7 +135,7 @@ pub(super) const fn body_content(content: &Content) -> HerBody<'_> {
 }
 
 impl Her {
-    pub(super) fn publish_suit_colours(&self, palette: &mut world_doors::Palette) {
+    pub(super) fn publish_suit_colours(&self, palette: &mut rooms::doors::Palette) {
         if let (Some(row), Some(colours)) =
             (room_loading::suit_row(&mut palette.screen), self.colours)
         {

@@ -6,8 +6,8 @@ use crate::state::video::{Scroll, VramWord};
 use data::assets::tilesets::Tilesets;
 use data::assets::world::DoorRule;
 use data::level::Tile;
+use rooms::doors::{Doors, Passage, Phase};
 use types::{Pair, Parts, Position, Px};
-use world_doors::{Doors, Passage, Phase};
 
 const BLOCK_PIXEL_SHIFT: u32 = 4;
 
