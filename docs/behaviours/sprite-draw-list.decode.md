@@ -55,7 +55,7 @@ The constructed vectors are worked from the writers above with invented figures.
 
 ## Reference model
 
-`$TEMP/collab/draw-list-r1/model.py` agrees with all 41 vectors. A do-nothing model (no sprite
+The observer's scratch model (not kept in the repository) agrees with all 41 vectors. A do-nothing model (no sprite
 placed, no slot hidden) agrees with 0. Planted faults: the frame's order reversed fails 6
 (C-order-layers, C-order-swapped, C-order-gameplay, C-overflow-capped-loses-the-last-layer,
 C-overflow-wrapping-covers-the-first, C-count-lone-past-the-end); the requests in the order
