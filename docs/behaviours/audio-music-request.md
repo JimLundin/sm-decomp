@@ -22,34 +22,60 @@ none exists yet:
 - the values they carry: `sound::MusicChange` (silence, a track, or a set to load),
   `sound::MusicTrack` and `sound::MusicSet` (the music bank's registry names), and
   `sound::MusicPasses` (a checked count of passes);
-- whether a demo plays, the existing `sound::DemoPlayback`.
+- whether a demo plays, the existing `sound::DemoPlayback`;
+- the pass's input from its caller, `sound::MusicPass`: whether this pass runs the music service
+  and whether it runs the effect step, a `bool` each;
+- the pass's report, `sound::MusicPassReport`: `selection`, the change that took effect this pass
+  or none, and `effects_held`, a `bool`, whether the effect sender is held this pass.
 
 Every sender names these types and restates none of them.
+
+A change that takes effect is the music-selection request on audio-transport's music line: the
+`selection` the pass reports is what that line carries to the audio side, which
+[audio-transport](audio-transport.md) states as absent within its own boundary today. Two replies
+are distinct: `sound::MusicReply` is what a sender in the game reads (whether a request waits,
+the current set and track), and the music line's existing reply in `sound`
+(audio-transport's `PublishedReplies`, the resident reply) is what the audio side publishes back
+on that line.
 
 **Scope.** From the pass a sender asks for a change to the pass the change reaches the audio
 side, the order in which requests that meet are served, the reply a sender reads while it waits,
 and the short hold a change puts on the sound effects. It replaces each sender's own request and
 reply shape, in its clean crate, and game's conversions between them:
 
-- `scenes`: the explosion's `StationMusic` and `MusicDelay` (src/explosion/events.rs,
-  src/explosion/opening.rs); the flight's `FlightMusic` and `TuneDelay` (src/flight/state.rs,
-  src/flight/stages.rs); the intro's `IntroMusic`, `Tune`, `REQUEST_DELAY` and its helpers
-  (src/intro/music.rs); the title's `TuneRequest` (src/title.rs); the blackout's
-  `Request::StopMusic` with `MUSIC_STOP_DELAY` (src/blackout/scene.rs); and `TrackReply`
-  (src/music.rs);
+- `scenes`: the explosion's `StationMusic` and `MusicDelay` (src/explosion.rs,
+  src/explosion/events.rs, src/explosion/frame.rs, src/explosion/opening.rs); the flight's
+  `FlightMusic` and `TuneDelay` (src/flight.rs, src/flight/state.rs, src/flight/stages.rs,
+  src/flight/frame.rs); the intro's `IntroMusic`, `Tune`, `REQUEST_DELAY` and its helpers
+  (src/intro.rs, src/intro/music.rs, src/intro/frame.rs, src/intro/opening.rs,
+  src/intro/page_one.rs, src/intro/pages.rs, src/intro/report.rs); the title's `TuneRequest`
+  (src/title.rs); the blackout's `Request::StopMusic` with `MUSIC_STOP_DELAY` (src/blackout.rs,
+  src/blackout/scene.rs); `TrackReply` (src/music.rs); and the harnesses that read them
+  (tests/screens_blackout_journey.rs, tests/screens_blackout_vectors.rs,
+  tests/screens_explosion_vectors.rs, tests/screens_flight_vectors.rs,
+  tests/screens_intro_two_part_frame.rs, tests/screens_intro_vectors.rs,
+  tests/screens_title_vectors.rs);
 - `boss_ceres_ridley`: `FightMusic` (src/ridley_phase.rs), `MusicStop` (src/ridley.rs) and
-  `EscapeTrack` (src/warning.rs);
-- `game`: the front end's `Sound::IntroMusic` (src/production/played/front_end.rs) and the
-  wiring that turns each of the above into the audio side's input, and supplies `TrackReply`, in
-  src/production/played/ (front_end.rs, intro.rs, flight.rs, explosion.rs, warning.rs).
+  `EscapeTrack` (src/warning.rs), their exports (src/lib.rs) and tests/support/warning.rs;
+- `game`: the front end's `Sound::IntroMusic` and its title and intro music (src/production/
+  played/front_end.rs, front_end/cartridge.rs, front_end/intro.rs, front_end/tests.rs); the
+  wiring that turns each request above into the audio side's input and supplies `TrackReply`
+  (src/production/played/intro.rs, intro/tests.rs, flight.rs, flight/tests.rs, explosion.rs,
+  warning.rs; src/production/blackout.rs); and the checkpoint test of `TrackReply`
+  (src/exact/checkpoint/tests.rs);
+- `verify`, the replay's users of those requests and replies: src/replay/blackout/observe.rs,
+  src/replay/explosion.rs, src/replay/explosion/drawing.rs, src/replay/played/flight.rs,
+  src/replay/played/flight/tests.rs, src/replay/played/intro.rs,
+  src/replay/played/intro/delivery.rs, src/replay/played/screens.rs and
+  src/replay/played/warning.rs.
 
-**Reads.** From each sender, on a pass: the requests it makes, in its order, and whether a demo
-plays. From the pass's caller: whether this pass runs the music service and the effect step
-(below).
+**Reads.** From each sender, on a pass: the requests it makes (`sound::MusicRequest`), in its
+order, and whether a demo plays (`sound::DemoPlayback`). From the pass's caller: `sound::MusicPass`.
 
-**Reports.** To the audio side, on the pass a change takes effect: the change (the track or
-silence it now plays, or the set it loads). To each sender that reads it: the reply. To the
-effect sender ([audio-transport](audio-transport.md)): the passes on which it is held.
+**Reports.** To the audio side, on the pass a change takes effect: `sound::MusicPassReport`'s
+`selection` (the track or silence it now plays, or the set it loads). To each sender that reads
+it: `sound::MusicReply`. To the effect sender ([audio-transport](audio-transport.md)):
+`sound::MusicPassReport`'s `effects_held`, on each pass it is held.
 
 **Leaves to others.** Which requests a sender makes and on which pass, and what it does with the
 reply: the sender's own spec, in its rows below. What a set and a track sound like, and what the
@@ -87,7 +113,9 @@ never comes due in the game: its countdown starts over each pass and the music n
 ## The music bank
 
 A set or a track in a request is a key of the music bank: `MusicSet` and `MusicTrack`, `sound`'s
-own types, each a stable registry name the game imports and a pack may replace. Each track belongs
+own types, each a stable registry name the game imports and a pack may replace. The bank's row
+type and the track and set names are `sound`'s; the rows below, with their places, are content,
+imported at integration, and never constants in `sound`. Each track belongs
 to one set and has a place among that set's tracks; the place is content, a column of the bank,
 not part of the key. The audio side plays a track by its place in the set loaded when the track
 takes effect, so a track asked while another set is loaded plays that set's track at the same
@@ -109,10 +137,10 @@ place. No sender does this. These are the rows the senders below use:
 | --- | --- | --- |
 | waiting requests | list of `MusicRequest`, oldest first, 0 to 8 | `RequestsWaitInOrder`, `TheEighthPlace`, `OldestCountsDown`, `TheReply` |
 | requests left behind | list of `MusicRequest`, oldest first, 0 to 8 | `TheEighthPlace`, `TheReply` |
-| countdown | `MusicCountdown`: `NotStarted`, or `Left(n)`, the passes left for the oldest waiting request, `n` 1 to 32,768 | `OldestCountsDown` |
+| countdown | `MusicCountdown`: `NotStarted`, or `Left(n)`, the passes left for the oldest waiting request, `n` 1 to 32,768; a row of the planned wait in frames, `types::wait` ([engine](../architecture/engine.md), #1161) | `OldestCountsDown` |
 | current set | `MusicSet`, or none before the first set loads | `TheReply`; the rooms, not yet as rows |
 | current track | `MusicTrack`, or silence | `TheReply`; the rooms, not yet as rows |
-| effect hold | `EffectHold`, passes, 0 to 8 | `ChangesHoldTheEffects` |
+| effect hold | `MusicEffectHold`, passes, 0 to 8; a row of the planned wait in frames, `types::wait` (#1161) | `ChangesHoldTheEffects` |
 
 These are the mechanism's State: a caller can set any combination the table allows, read it
 back, carry it forward and restore it. The waiting requests and those left behind together hold
@@ -121,7 +149,8 @@ oldest counts down (`Left`). A new game's power-on State is: none waiting, none 
 `NotStarted`, no set, silence, no hold. Requests are left behind only as `TheEighthPlace` says,
 which no sender reaches.
 
-The countdown's `n` and the hold use the shared checked range. The countdown starts at its
+Until `types::wait` lands, this round holds the countdown's `n` and the hold as checked ranges
+(`types::bounded`); once it lands they are its rows. The countdown starts at its
 request's delay, at most 32,768, and the request takes effect on the pass it would reach 0, so it
 holds 1 to 32,768. The hold's top is 8 because each change sets it to 8; it counts down to 0.
 
@@ -135,13 +164,15 @@ holds 1 to 32,768. The hold's top is 8 because each change sets it to 8; it coun
 - A request asked while a demo plays → dropped [C-demo-dropped].
 - A request, no demo, fewer than seven waiting, none left behind → joins the end of the
   waiting requests [C-join-order, C-six-join, C-explosion-run].
-- A `Usual` request, no demo, seven waiting → dropped; the seven are left [C-seven-drop].
-- A request with a named delay, no demo, seven waiting; or any request with eight waiting or
-  one left behind → `TheEighthPlace`.
+- A `Usual` request, no demo, seven waiting, whether or not one or more are left behind →
+  dropped; the seven and those left behind are left [C-seven-drop, C-seven-left-behind-drop].
+- A request with a named delay, no demo, seven waiting; any request, no demo, eight waiting; or,
+  no demo, one or more left behind and either a named delay or fewer than seven waiting →
+  `TheEighthPlace`.
 - So several requests asked on one pass take effect in that order, one after another, each
   after its own delay counted from the pass the one before it took effect (`OldestCountsDown`).
 - checked: constructed (C-demo-dropped, C-join-order, C-six-join, C-seven-drop,
-  C-explosion-run).
+  C-seven-left-behind-drop, C-explosion-run).
 
 ### TheEighthPlace
 - kind: quirk.
@@ -152,16 +183,17 @@ holds 1 to 32,768. The hold's top is 8 because each change sets it to 8; it coun
 - A request with a named delay, no demo, seven waiting, none left behind → it joins as the
   eighth; if the oldest's countdown is `NotStarted`, all eight are left behind at once, none
   waiting, and none of them ever starts [C-eighth-joins-counting, C-eighth-strands].
-- A request, no demo, one or more left behind → the oldest left behind is lost and the request
-  joins the end of the waiting requests; then as above if eight wait with the countdown
-  `NotStarted` [C-left-behind-replaced].
+- A request with a named delay, or a request with fewer than seven waiting, no demo, one or more
+  left behind → the oldest left behind is lost and the request joins the end of the waiting
+  requests; then as above if eight wait with the countdown `NotStarted`; with the oldest
+  counting, eight wait and it keeps counting [C-left-behind-replaced, C-seven-left-behind-named].
 - A request, no demo, eight waiting (the oldest counting down), none left behind → the request
   is lost; the oldest stays waiting and counting; the seven after it are left behind
   [C-ninth-lost].
 - Requests left behind take no part in `OldestCountsDown`; the reply counts them
   (`TheReply`), so a sender waiting for none to wait waits on until each is lost.
 - checked: constructed (C-eighth-joins-counting, C-eighth-strands, C-left-behind-replaced,
-  C-ninth-lost).
+  C-seven-left-behind-named, C-ninth-lost).
 
 ### OldestCountsDown
 - kind: timing.

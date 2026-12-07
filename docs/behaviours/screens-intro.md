@@ -47,8 +47,8 @@ the brightness and fade count, and whether the fight is still visible.
 
 **What it reads.**
 - **The pad's new presses** (the movie's input): whether any button was pressed anew this frame.
-- **Whether a track waits** (audio's reply, U1): whether a tune asked for is still waiting to
-  load and start, read by the opening's and page 1's waits.
+- **Whether a track waits** (`sound::MusicReply`'s `waiting`): whether a request asked for still
+  waits to take effect, read by the opening's and page 1's waits.
 - **The fight is ready to dissolve back to text** (the flashback fight's signal): its explosions have held for their closing interval.
 - **The discovery is ready to dissolve back to text** (the discovery encounter's signal):
   the egg has hatched and the open shell has held for its closing interval.
@@ -123,7 +123,7 @@ and its `after` reads them back.
 | a press | `bool`: any button pressed anew this frame (the movie's pad) | `PressTurnsThePage`, `PageEnds`, `BattleBegins`, `DiscoveryBegins`, `DeliveryBegins`, `ExaminationBegins` |
 | the fight ready to return | `bool`: event received from the flashback fight after the ordinary stage step of the same finished frame | `PageTwoBegins` |
 | the discovery ready to return | `bool`: event `ReadyForPageThree` from the egg at the end of its closing hold, after room play | `DiscoveryReturns` |
-| a track waits | `bool`: a tune asked for still waits to load and start (audio's reply, U1) | `OpeningUnfolds`, `PageOneBegins` |
+| a track waits | `sound::MusicReply`'s `waiting`: a request asked for still waits to take effect | `OpeningUnfolds`, `PageOneBegins` |
 | the language | the options' setting: English (a Japanese setting is Unsupported) | the caller, at the intro's start |
 | the scripts | content: each a list of steps (§2): the pages 1 to 6, the eyes' two (blinking, page 6's), the delivery and examination baby scripts, and the caret's two (steady, blinking) | `ScriptSteps`, `LetterIsTyped`, `CaretBlinks` |
 | the full colours | content: the scene's 256 colours as the dissolves head for them | `PageFiveBegins`, `BattleBegins`, `PageTwoBegins`, `DiscoveryBegins`, `DiscoveryReturns`, `DeliveryBegins`, `PageFourBegins`, `ExaminationBegins` |
@@ -140,7 +140,7 @@ and its `after` reads them back.
 | the text cleared | an event | output (the tile writing) |
 | a click | an event, per letter that clicks | U1 (the sound's request) |
 | the brightness | `ScreenLight`, every frame | output |
-| the music's requests | events, in order: stop the music, load a tune (the opening's first or second, or the pages'), play the loaded tune after a delay, frames; each request is asked with a delay of 8 frames unless it names a longer one | U1 |
+| the music's requests | `sound::MusicRequest`s, in order: `Silence`; `Set(opening_first)`, `Set(opening_second)` or `Set(intro_pages)`; `Track(captivity)`, `Track(galaxy_at_peace)` or `Track(pages_theme)`; each with delay `Usual` unless it names `After(14)` | the music request |
 | the equipment lent | an event, as the intro begins: her missiles and their capacity 900 and the default buttons, for the played scenes | the owners of her equipment and of the buttons |
 | the equipment returned | an event, as the intro ends: her missiles and their capacity 0 and the player's own buttons back, undoing what the played scenes lent | the owners of her equipment and of the buttons |
 | the flashback request | `StartZebesFight` or `HideFightSamusAndShots`, events. Production applies the start before room play and the hide after room play, before drawing | production and the fight owners |
@@ -319,7 +319,7 @@ and its `after` reads them back.
 - switch: Fixed.
 - `WaitingForPress`, a press → the stage `Text`; the text cleared; page 6's script placed, the
   click turn off; the caret at its home on its steady script; the eyes on page 6's script from
-  its start; one stop on the ordered music requests, with an 8-frame delay [R-page6-begins]
+  its start; one `Silence` on the ordered music requests, `Usual` [R-page6-begins]
 - While the game waits and no button is pressed, nothing of the page changes (C-wait).
 - checked: oracle (recorded case P6); constructed.
 
@@ -365,8 +365,8 @@ and its `after` reads them back.
 - switch: Fixed.
 - `Begins` → the stage `OpeningLoads`; the dissolve's count 0, the picture's scroll (0, 0), no baby,
   no page, no eyes, no caret, no glow, the click turn off, the stage's wait 0, the brightness
-  `Blanked` at level 0, the fade's count 3; the music stopped and the first tune asked to
-  load; the equipment lent [R-begins, C-begins-clears]
+  `Blanked` at level 0, the fade's count 3; `Silence` and `Set(opening_first)` asked, each
+  `Usual`; the equipment lent [R-begins, C-begins-clears]
 - checked: oracle (recorded case S0); constructed.
 
 ### SlowFade
@@ -401,11 +401,12 @@ and its `after` reads them back.
 - `OpeningBrightens`, the fade done (`SlowFade`) → the stage `OpeningPause`, the wait 60
   [R-brighten-last]
 - `OpeningPause`, `FirstTune` or `SecondTune`, the wait `w` over 1 → the wait `w − 1` [R-pause]
-- `OpeningPause`, the wait 1 or 0 → the stage `FirstTune`, the wait 200; the loaded tune asked to
-  play 8 frames after [R-first-tune, C-wait-zero]
+- `OpeningPause`, the wait 1 or 0 → the stage `FirstTune`, the wait 200; `Track(captivity)` asked,
+  `Usual` [R-first-tune, C-wait-zero]
 - `FirstTune`, the wait `w` 1 or 0 → the stage `SecondTuneLoads`, the wait `w − 1` (0 from 1,
-  65,535 from 0); the music stopped, the
-  second tune asked to load and to play 14 frames after [R-second-tune, C-first-tune-zero]
+  65,535 from 0); `Silence` and
+  `Set(opening_second)` asked, each `Usual`, then `Track(galaxy_at_peace)`, `After(14)`
+  [R-second-tune, C-first-tune-zero]
 - `SecondTuneLoads`, no track waits → the stage `SecondTune`, the wait 240 [R-second-loaded]
 - `SecondTune`, the wait `w` 1 or 0 → the stage `OpeningDarkens`, the wait `w − 1` (0 from 1,
   65,535 from 0), the fade's count 2
@@ -429,8 +430,8 @@ and its `after` reads them back.
 - switch: Fixed.
 - `PageOneMadeReady` → the stage `PageOneLoads`; the text cleared; no page; the dissolve's count 127; the
   picture's height 8; the eyes on their blinking script from its start; the caret at its home on
-  its steady script; the music stopped, the pages' tune asked to load and to play 14 frames after
-  [R-page1-ready]
+  its steady script; `Silence` and `Set(intro_pages)` asked, each `Usual`, then
+  `Track(pages_theme)`, `After(14)` [R-page1-ready]
 - checked: oracle (recorded case W1).
 
 ### PageOneBegins

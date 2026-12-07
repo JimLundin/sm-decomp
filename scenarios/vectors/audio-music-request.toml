@@ -73,6 +73,32 @@ waiting = [[0, 0]]
 held = []
 after = { waiting = [{ change = "track:one", delay = "usual" }, { change = "track:two", delay = "usual" }, { change = "track:three", delay = "usual" }, { change = "track:one", delay = "usual" }, { change = "track:two", delay = "usual" }, { change = "track:three", delay = "usual" }, { change = "silence", delay = "usual" }], countdown = 4, set = "alpha", track = "one", hold = 0 }
 
+# Seven waiting and one left behind: a usual request is still dropped, not swapped for the one
+# left behind.
+[[vector]]
+id = "C-seven-left-behind-drop"
+source = "constructed"
+entries = ["RequestsWaitInOrder"]
+before = { waiting = [{ change = "track:one", delay = "usual" }, { change = "track:two", delay = "usual" }, { change = "track:three", delay = "usual" }, { change = "track:one", delay = "usual" }, { change = "track:two", delay = "usual" }, { change = "track:three", delay = "usual" }, { change = "silence", delay = "usual" }], left_behind = [{ change = "track:two", delay = "usual" }], countdown = 5, set = "alpha", track = "one", hold = 0 }
+asks = [{ pass = 0, requests = [{ change = "set:beta", delay = "usual" }] }]
+changes = []
+waiting = [[0, 0]]
+held = []
+after = { waiting = [{ change = "track:one", delay = "usual" }, { change = "track:two", delay = "usual" }, { change = "track:three", delay = "usual" }, { change = "track:one", delay = "usual" }, { change = "track:two", delay = "usual" }, { change = "track:three", delay = "usual" }, { change = "silence", delay = "usual" }], left_behind = [{ change = "track:two", delay = "usual" }], countdown = 4, set = "alpha", track = "one", hold = 0 }
+
+# The same State with a named delay: the one left behind is lost, the request joins as the
+# eighth, and the oldest keeps counting.
+[[vector]]
+id = "C-seven-left-behind-named"
+source = "constructed"
+entries = ["TheEighthPlace"]
+before = { waiting = [{ change = "track:one", delay = "usual" }, { change = "track:two", delay = "usual" }, { change = "track:three", delay = "usual" }, { change = "track:one", delay = "usual" }, { change = "track:two", delay = "usual" }, { change = "track:three", delay = "usual" }, { change = "silence", delay = "usual" }], left_behind = [{ change = "track:two", delay = "usual" }], countdown = 5, set = "alpha", track = "one", hold = 0 }
+asks = [{ pass = 0, requests = [{ change = "set:beta", delay = 14 }] }]
+changes = []
+waiting = [[0, 0]]
+held = []
+after = { waiting = [{ change = "track:one", delay = "usual" }, { change = "track:two", delay = "usual" }, { change = "track:three", delay = "usual" }, { change = "track:one", delay = "usual" }, { change = "track:two", delay = "usual" }, { change = "track:three", delay = "usual" }, { change = "silence", delay = "usual" }, { change = "set:beta", delay = 14 }], left_behind = [], countdown = 4, set = "alpha", track = "one", hold = 0 }
+
 [[vector]]
 id = "C-start"
 source = "constructed"

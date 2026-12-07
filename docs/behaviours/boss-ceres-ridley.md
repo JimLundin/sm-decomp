@@ -3,8 +3,7 @@
 Mechanisms: types::bounded, render::palette, types::quake, render::budget
 
 Mechanism spec: its music requests are rows of the
-[music request](audio-music-request.md#the-senders-rows): `sound::MusicRequest`, and its reply
-`sound::MusicReply`.
+[music request](audio-music-request.md#the-senders-rows): `sound::MusicRequest`.
 
 What the player sees the doors of the Ceres station do: a closed door that slides open as Samus
 comes near and shuts behind her once she has gone, the hiss it makes as it opens, the door in the
@@ -792,7 +791,7 @@ this spec allows and read it back.
 | Output | Type | Read by |
 | --- | --- | --- |
 | a boss encountered | Ridley in Ceres, as he is placed | interface-hud (`BossBlanksTheMap`) |
-| the music's stop | a request, as he is placed | audio (U1) |
+| the music's stop | `sound::MusicRequest` `Silence`, `Usual`, as he is placed | the music request |
 | the shake's stop | the screen's shake ends, as he is placed | the screen's shaking (R3) |
 | the stage | `Calm`, as he is placed | progress (P1) |
 | his room's colours | as he is placed, these goal colours: the baby's palette and the `Own` palette of his room's door take what his room's content holds for them; the palette he is drawn in, the doors', turns black, all but its first colour | the passage's fade (world-doors) |
@@ -928,7 +927,7 @@ read it back.
 | tangible | `bool`: phase `ReadyToRoar`, `Roaring` or `TakingOff`; before, she, her touch and her shots go through him (§12) | the enemy framework (C1): her touch and her shots; his tail's hit (part 4b) |
 | moving | `bool`: any phase from `BodyFading` on: his tail and wings move, and the baby is drawn with them | his tail and wings (part 4b); drawing (C1) |
 | roaring | `bool`: phase `Roaring` with the roar's figure 2, 3 or 4 | his tail's whip sound and his fireballs (parts 4b and 4c) |
-| the fight's music | a request, on the run he turns tangible | audio (U1) |
+| the fight's music | `sound::MusicRequest` `Track(station_theme)`, `Usual`, on the run he turns tangible | the music request |
 | the roar | a sound, with a queue limit of 6, on the run the roar's second figure starts | audio (U1) |
 | taking off | phase `TakingOff`: from that run on part 4c runs him | part 4c |
 | his drawing | his look at his position, and the baby as in §12.4 | drawing (C1) |
@@ -2000,7 +1999,7 @@ and art remain present. The room load owns disposal of the previous room's pictu
 - An art run with further runs in the schedule → `SettingArt` with the count
   just reached [WX-first, WX-art, WX-overlap].
 - The final art run → place the heading, enter `Heading` with 128 runs left and
-  request the escape track with a delay of 8 frames [WX-heading, WX-one-art-run].
+  request `Track(escape)` (`sound::MusicRequest`), `Usual` [WX-heading, WX-one-art-run].
 - checked: oracle (WX1 through WX14), with constructed art in vectors.
 
 ### WarningHeading
@@ -3023,7 +3022,8 @@ order here is in the vectors' `after` tables.
     `projected_vent_offset`)
   - `VentInView` (`MountedVent::run`)
 - [src/warning.rs](../../crates/clean/boss_ceres_ridley/src/warning.rs)
-  - `WarningArt` (`EscapeTrack`, `WarningEffects`, `WarningEffects<'a, T>::load_art`,
+  - `WarningArt` (`EscapeTrack`, replaced by `sound::MusicRequest`; `WarningEffects`,
+    `WarningEffects<'a, T>::load_art`,
     `WarningInputs`)
   - `WarningEnds` (`CountdownStart`, `EscapeActivation`, `WarningEffects`, `WarningInputs`)
   - `WarningGlow` (`WarningEffects`, `WarningInputs`, `WarningInputs::allows_glow`, `step_glow`)
