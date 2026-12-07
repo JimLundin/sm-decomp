@@ -10,7 +10,7 @@ fn cartridge_projection_imports_nonzero_selected_cells() {
     let path = std::env::var_os("SM_ROM").unwrap();
     let rom = import::rom::Rom::new(std::fs::read(path).unwrap()).unwrap();
     let assets = crate::replay::cartridge::from_rom(&rom).unwrap();
-    let format = Format(assets.save.clone());
+    let format = Format(assets.save);
     let rom = rom.lorom();
     let [count] = *rom
         .read(RomAddress::new(0x81, 0x8131), 1)
@@ -50,12 +50,7 @@ fn boot_memory_test_writes_the_battery_the_record_holds() {
 
     let sources = crate::replay::played::tests::sources();
     let rom = import::rom::Rom::new(std::fs::read(&sources.rom).unwrap()).unwrap();
-    let format = Format(
-        crate::replay::cartridge::from_rom(&rom)
-            .unwrap()
-            .save
-            .clone(),
-    );
+    let format = Format(crate::replay::cartridge::from_rom(&rom).unwrap().save);
     let mut cache = crate::replay::row_cache(&sources, "any-power-on", 271).unwrap();
     let mut battery = |cut| {
         let record = crate::replay::readers::record(&mut cache, cut).unwrap();

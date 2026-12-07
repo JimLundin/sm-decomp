@@ -29,7 +29,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
     let (rows, press) = handoff.before(case, first, sources, &lock)?;
     let image = super::cartridge::open(&sources.rom)?;
     let rom = image.lorom();
-    let art = super::cartridge::from_rom(&image)?.scenes.flashback.clone();
+    let art = super::cartridge::from_rom(&image)?.scenes.flashback;
     let mut stimuli = Inputs::new(&press, first)?;
     let native = expected::Expectations::new(rom)?;
     let mut expected = Vec::new();

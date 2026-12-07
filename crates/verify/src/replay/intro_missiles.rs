@@ -32,7 +32,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
     let rom = image.lorom();
     let assets = super::cartridge::from_rom(&image)?;
     let art = assets.intro_missile.clone();
-    let power = PowerContent::new(assets.projectiles.clone())
+    let power = PowerContent::new(assets.projectiles)
         .map_err(|_| data_failure(None, "ordinary weapon content"))?;
     let content =
         Content::new(art, power).map_err(|_| data_failure(None, "cinematic weapon content"))?;

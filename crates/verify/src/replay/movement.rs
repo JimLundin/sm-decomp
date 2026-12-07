@@ -34,7 +34,7 @@ pub struct Content {
     pub movement: MovementContent,
     pub clips: import::samus::clips::Clips,
     appearance: game::production::AppearanceContent,
-    pub(super) assets: &'static data::assets::Content,
+    pub(super) assets: data::assets::Content,
     pub(super) rom: Rom,
 }
 

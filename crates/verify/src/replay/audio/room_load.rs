@@ -67,7 +67,7 @@ pub(in crate::replay) fn admit(
     let image = std::fs::read(&sources.rom).map_err(|_| data_failure(None, "opening Ceres ROM"))?;
     let rom = import::rom::Rom::new(image)
         .map_err(|_| data_failure(None, "opening Ceres ROM identity"))?;
-    let bank = crate::replay::cartridge::from_rom(&rom)?.sound.clone();
+    let bank = crate::replay::cartridge::from_rom(&rom)?.sound;
     if bank.content != tape.content
         || bank.music_reply != tape.seed.resident_music_reply
         || bank.echo_delay != tape.seed.song.mix.echo_delay

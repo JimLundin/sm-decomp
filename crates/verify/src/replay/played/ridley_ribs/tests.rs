@@ -27,7 +27,8 @@ fn production_ribs_advance_all_thirty_reveals() {
     let seed = rows.record(0).unwrap();
     let controller = seed_controller(&seed).unwrap();
     let content = content(&sources);
-    let mut run = Run::admit(&seed, &content).unwrap();
+    let witnesses = crate::replay::played::witnesses::indexed().unwrap();
+    let mut run = Run::from_record(&seed, &content, &witnesses).unwrap();
     let mut reveals = 0_usize;
     let (held, stop) = run
         .witness_through(
@@ -73,8 +74,7 @@ fn ordinary_ribs_object_strips_match_native_reveals() {
     let art = crate::replay::cartridge::from_rom(&rom)
         .unwrap()
         .looks
-        .ridley_ribs
-        .clone();
+        .ridley_ribs;
     let mut video = Video::default();
     for (start, strip) in STRIP_STARTS.into_iter().zip(art.closed) {
         video.memory.vram[span(start)].copy_from_slice(&strip.words);
