@@ -29,7 +29,13 @@ impl MusicPasses {
 }
 
 bounded_quantity! {
-    pub struct MusicPassesLeft(Bounded<NonZeroU16, 1, LONGEST_PASSES>) as u16;
+    pub struct MusicPassesLeft(Bounded<u16, 1, LONGEST_PASSES>) as u16;
+}
+
+impl From<MusicPasses> for MusicPassesLeft {
+    fn from(passes: MusicPasses) -> Self {
+        Self(passes.0.widened())
+    }
 }
 
 impl MusicPassesLeft {
@@ -144,7 +150,7 @@ pub enum MusicCountdown {
 impl MusicCountdown {
     fn of_oldest(waiting: &VecDeque<MusicRequest>) -> Self {
         waiting.front().map_or(Self::NotStarted, |oldest| {
-            MusicPassesLeft::new(oldest.delay.passes().get()).map_or(Self::NotStarted, Self::Left)
+            Self::Left(MusicPassesLeft::from(oldest.delay.passes()))
         })
     }
 }
