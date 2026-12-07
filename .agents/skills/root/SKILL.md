@@ -58,6 +58,10 @@ For the two confined roles, the brief is also part of the barrier:
 - **The shared mechanisms by name.** The brief names each mechanism of
   [MECHANISMS](../../../docs/cleanroom/MECHANISMS.md) that the spec's rows belong to. Each is a
   module the export holds, so naming it tells the implementer what to build with.
+- **The crates it writes.** The brief names the domain's area crate and module, and the
+  neighbouring crates whose mechanisms the spec's rows belong to. Start two rounds at once only
+  when those crates are disjoint, and no repair lane writes them
+  ([PROCESS](../../../docs/cleanroom/PROCESS.md#what-can-run-at-once)).
 - **Shapes, not devices.** A shape item names what the code should express, and leaves how
   to the implementer. Before writing one, sort each thing it names into a **value** or a
   **decision**: a table or a record holds values; a decision stays in the code, written once with
@@ -98,7 +102,9 @@ From a checkout of the round's branch, with the toolchain's bin directory on `PA
    export to ROOT/DOMAIN and the brief to ROOT/DOMAIN.lane/, ROOT being `$CLEANROOM_ROOT`
    (default `/cleanroom`), outside the home. The probe refuses a CLI other than the one the last
    passing probe ran; see [PROCESS](../../../docs/cleanroom/PROCESS.md#a-round), step 5. Done on
-   `LAUNCH OK`.
+   `LAUNCH OK`. The export is the whole clean workspace; launch no round until the export and
+   the import take it ([PROCESS](../../../docs/cleanroom/PROCESS.md#the-export) says what they
+   take today).
 2. Read its report: the session's last result, its cost and duration, and the scan's calls,
    those with hits, and a `WARNING` for a file that consecutive calls hit or for a session that
    reached the 100-call limit. On a warning, read ROOT/DOMAIN.lane/scan.log for lines that try
@@ -107,8 +113,10 @@ From a checkout of the round's branch, with the toolchain's bin directory on `PA
    instructions.
 3. `cargo cleanroom import DOMAIN` on `lane/<domain>-rN`. Done on `IMPORT OK`: the code rules pass,
    the scan finds nothing new in the changed files, and Clippy passes over every clean crate.
-   The import registers a new crate: its scaffold commit adds the crate's rows to `deny.toml` and
-   its `[[model]]` entry to `domains.toml`. When the spec has Parameter entries and the domain has
+   A round adds no crate: add the domain's `[[model]]` entry, with its area crate, on the round's
+   branch before the export. A manifest change that adds a dependency between clean crates gets
+   its rows in `deny.toml` and [crates](../../../crates/README.md) in your commit after the
+   import. When the spec has Parameter entries and the domain has
    no rule owners file in `tools/cleanroom/adjusted_rule_owners/`, the import prints a line naming
    the file and the entries. Commit that file before the checks, with an owner for each rule: the
    owner is a reviewed choice. When the import adds a module to `types`, commit its row under the
@@ -123,12 +131,12 @@ From a checkout of the round's branch, with the toolchain's bin directory on `PA
 The blind review (a domain's first round, or when the last round gate asked for one) runs on a
 code-only export of the lane branch after the import:
 `cargo cleanroom launch --review --commit lane/<domain>-rN DOMAIN BRIEF`, which runs the
-session as `DOMAIN-review`. It holds the model crate, its tests, the vector file and the
-[blind-reviewer](../blind-reviewer/SKILL.md) skill, without the spec, the design notes,
-CLEANROOM.md or a test that reads them. Its brief is one line: "Read
+session as `DOMAIN-review`. It holds the clean crates, the vector files and the
+[blind-reviewer](../blind-reviewer/SKILL.md) skill, without the specs, the design notes,
+CLEANROOM.md or a test that reads them. Its brief is the line "Read
 .agents/skills/blind-reviewer/SKILL.md in this workspace with the Read tool and follow it; it is
-your whole task." A confined session has no Skill tool, so every confined brief names its skill
-file by path.
+your whole task." and the list of files the round changed. A confined session has no Skill tool,
+so every confined brief names its skill file by path.
 
 A confined session has the export, the toolchain and `cleanroom test`, and nothing else: no
 network but the model's API. The implementer checks with `cleanroom test`, which CLEANROOM.md

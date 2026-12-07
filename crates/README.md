@@ -33,13 +33,15 @@ The rebuild's crates, as planned in
 | `save_files` | Cartridge checks, the three save files and last selection, and the timed saves at Ceres arrival and escape. | `types`, `vector_file` |
 
 The clean crates are the folders of `crates/clean/`, one level deep, each a workspace member
-(`crates/clean/*`). A model's package is its domain's name with dashes as underscores, and the
-name starts with the domain's area (`docs/architecture/domains.toml`): samus, weapons, world,
-enemy, boss, interface, run, screens or audio. A crate that holds several models as modules
-(`effects`, `player`, `rooms`, `scenes`, `session`), or one model under another name (`camera`, `hud`, `projectiles`, `render`, `sound`, `tilemap`),
-takes its own name and is named by the `crate` of each model's `[[model]]` entry there, and each
-of those domains keeps its own spec, its own vector file and its own test targets, `tests/<domain>_spec.rs` and
-`tests/<domain>_vectors.rs` with the domain's dashes as underscores. The shared types are `types`.
+(`crates/clean/*`). Every one but `types` is an area crate
+([MODEL §1 decision 43](../docs/architecture/MODEL.md#1-the-goal-and-what-is-exact)), and a new
+one needs a design issue Jim approves. A domain is a module of its area crate, which the `crate`
+of its `[[model]]` entry in `docs/architecture/domains.toml` names; with no `crate`, the crate
+is the domain's name with dashes as underscores (`boss_ceres_ridley`, `enemy_interactions`,
+`save_files`, `shared_random`). Each domain keeps its own spec, its own vector file and its own
+test targets, `tests/<domain>_spec.rs` and `tests/<domain>_vectors.rs` with the domain's dashes
+as underscores, or tests/spec.rs beside its vector test in a crate that holds one domain under
+its own name. The shared types are `types`.
 
 The dependency column lists direct workspace dependencies, including optional, build and test
 dependencies. `cargo checks crate-rules` compares the table with Cargo metadata. A separate

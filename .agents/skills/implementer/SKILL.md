@@ -1,6 +1,6 @@
 ---
 name: implementer
-description: The sm-decomp implementer role. Build a domain's model from its behaviour spec alone, inside a confined export, proven by the spec's vectors. Load when your brief names you the implementer.
+description: The sm-decomp implementer role. Build a domain's model from its behaviour spec alone, as a module of its area crate, inside a confined export of the whole clean workspace, proven by the vectors. Load when your brief names you the implementer.
 ---
 
 # Implement a domain
@@ -15,9 +15,11 @@ Your workspace is an export: a standalone repository holding everything you need
 - CLEANROOM.md: the commands and the commit form;
 - [DESIGN](../../../docs/cleanroom/DESIGN.md): the design and the coding standards;
 - [MECHANISMS](../../../docs/cleanroom/MECHANISMS.md): the mechanisms the models share, in
-  `crates/clean/types`, which you build with;
-- your domain's spec in `docs/behaviours/` and its vectors in `scenarios/vectors/`;
-- the clean crates, `crates/clean/types` and `crates/clean/<crate>`, which you write.
+  `crates/clean/types` and `crates/clean/render`, which you build with;
+- every spec in `docs/behaviours/` and every vector file in `scenarios/vectors/`: your domain's,
+  the mechanism spec it is a case of, and its neighbours';
+- every clean crate under `crates/clean`. You write your domain's module in the area crate your
+  brief names, and the neighbouring crates you extend.
 
 Work from this workspace alone, and from the spec as your only knowledge of the game. If you
 recognise something from how the original game is programmed, set it aside and say so in your
@@ -25,17 +27,21 @@ report.
 
 ## Steps
 
-1. **Read** CLEANROOM.md, DESIGN, MECHANISMS, your brief and the whole spec. Done when you can
-   name every entry, what each quantity is read by, and the mechanism each set of rows belongs
-   to.
+1. **Read** CLEANROOM.md, DESIGN, MECHANISMS, your brief, the whole spec and the mechanism
+   spec its header names, then the area crate and each neighbour the brief names. Done when you
+   can name every entry, what each quantity is read by, the mechanism each set of rows belongs
+   to, and the receiving crate's type for each value your domain gives or takes.
 2. **Design the types.** Start from the mechanisms: each quantity, clock or schedule the spec
    states as rows of one takes that mechanism's type, and so does each one with the shape of a
    listed mechanism. A quantity whose **Read by** isn't "none" is state; everything else is
    computed. For the rest, use enums with the data each case carries, newtypes for quantities
    that must not mix, and constructors that keep values valid. Done when every spec quantity has
    its type, and each type a mechanism holds is that mechanism's.
-3. **Write the model** in `crates/clean/<crate>`, with your domain's own types there too. Pass the
-   spec's rows to the mechanisms they belong to. A shape two models need that no mechanism holds
+3. **Write the model** in your domain's module of its area crate, with your domain's own types
+   there too. Pass the spec's rows to the mechanisms they belong to. Where a rule is a row of
+   something a neighbouring crate does, extend that crate's mechanism and make both use it, and
+   keep that crate's vectors passing. Add an exchange type the spec marks as new to the crate
+   that receives it before you use it. A shape two area crates read that no mechanism holds
    goes into `crates/clean/types` as a new module named by what it holds, and your report names it.
    Keep tables as data and the logic small. Name each quirk the spec states in one place, with a doc
    saying what it reproduces. Every number in the logic comes from `Rules` or a named constant
@@ -46,17 +52,17 @@ report.
    fails on any key it doesn't know. It reads the file with `vector_file::read("<domain>")`.
    Run it with `cleanroom test`. Done when every vector passes, or each one that doesn't is a gap
    (below).
-5. **The spec check.** The spec's entries are the catalogue, so write no catalogue module. Write
-   one test target, tests/spec.rs, that calls `vector_file::spec::check` with the spec and the
-   names the vectors cite, as DESIGN's "Behaviours are named and switchable" shows. Done when it
+5. **The spec check.** The spec's entries are the catalogue, so write no catalogue module. Write one
+   test target, `tests/<domain>_spec.rs`, that calls `vector_file::spec::check` with the spec and
+   the names the vectors cite, as DESIGN's "Behaviours are named and switchable" shows. Done when it
    passes.
-6. **Check** with `cleanroom test`: the code rules, the scan on what you changed, fmt,
-   clippy and the tests. Done when it prints `TEST OK`. A name hit is a word the original's code
-   uses; reword it in the player's terms.
+6. **Check** with `cleanroom test`: the code rules, the scan on what you changed, fmt, clippy and
+   the tests of the whole workspace. Done when it prints `TEST OK`. A name hit is a word the
+   original's code uses; reword it in the player's terms.
 7. **Read your code as a newcomer would.** Each name says what it is and each function does one
    job. Use the Rust comment rule in DESIGN. Give source references in your report by spec entry
    id, file and item.
-8. **Commit** under the two clean crates only, in the form CLEANROOM.md gives, ending with the
+8. **Commit** under `crates/clean` only, in the form CLEANROOM.md gives, ending with the
    trailer `Role: implementer`. Done when `git status` is clean and no stray file remains.
 
 ## Gaps
@@ -69,7 +75,8 @@ later round brings the amended entry.
 ## Report
 
 Give the committed export tip, the public interface you built, the `cleanroom test` result and the
-number of passing vectors. Name each mechanism the model builds with, each module you added to
-`types`, and under Shape each thing a mechanism couldn't say, with the entry that needs it. List
+number of passing vectors, your domain's and each other domain's whose crate you changed. Name each
+mechanism the model builds with, each neighbouring crate you changed and why, each module you added
+to `types`, and under Shape each thing a mechanism couldn't say, with the entry that needs it. List
 each unresolved entry under Gaps. Say whether you read anything outside this workspace or used
 anything you remember about how the original game is programmed.
