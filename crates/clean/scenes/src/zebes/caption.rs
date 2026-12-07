@@ -1,6 +1,6 @@
+use crate::zebes::content::{CaptionHolds, PixelPoint, SubtitleChoice, ZebesScene};
 use render::plane::{PlaneAngle, PlanePose, PlaneZoom};
 use types::Pair;
-use types::zebes::{CaptionHolds, PixelPoint, SubtitleChoice, ZebesScene};
 
 use crate::zebes::report::{ColourEffectRequest, Requests};
 use crate::zebes::state::{CaptionAge, PictureMotion, ZebesPicture, ZebesStage, ZebesState};

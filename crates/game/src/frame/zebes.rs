@@ -1,5 +1,5 @@
+use scenes::zebes::content::{SubtitleChoice, ZebesScene};
 use scenes::zebes::{FrameAdvance, Rules, ZebesReport, ZebesState, report};
-use types::zebes::{SubtitleChoice, ZebesScene};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Cut {

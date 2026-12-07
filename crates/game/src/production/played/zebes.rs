@@ -1,11 +1,11 @@
 use data::assets::zebes::Zebes;
 use effects::palette::Request;
+use scenes::zebes::content::SubtitleChoice;
 use scenes::zebes::{
     ColourEffectRequest, LandingHandoff, RestoreFullEnergy, ZebesReport, ZebesStage,
 };
 use serde::{Deserialize, Serialize};
 use types::colour_effects::ColourEffectsState;
-use types::zebes::SubtitleChoice;
 
 use crate::intent::SpriteDraw;
 pub use crate::production::systems::zebes::Cut;

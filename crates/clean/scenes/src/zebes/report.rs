@@ -1,6 +1,6 @@
+use crate::zebes::content::{DrawingPages, PaletteRef, PixelPoint, SpritePictureRef, ZebesScene};
 use render::plane::{PlaneTransform, transform};
 use types::colour_effects::ColourEffectRef;
-use types::zebes::{DrawingPages, PaletteRef, PixelPoint, SpritePictureRef, ZebesScene};
 
 use crate::zebes::state::{MosaicWidth, ZebesState, ZebesView};
 use types::light::ScreenLight;

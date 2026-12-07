@@ -218,5 +218,5 @@ picture and colour references before play. Language choice changes the subtitle'
     `slide`)
 - [src/zebes/state.rs](../../crates/clean/scenes/src/zebes/state.rs)
   - `GunshipAppears` (`MosaicWidth::finer`, `WIDEST_BLOCK`)
-- [clean/types/src/zebes.rs](../../crates/clean/types/src/zebes.rs)
+- [src/zebes/content.rs](../../crates/clean/scenes/src/zebes/content.rs)
   - `PlanetAndStarsSlide` (`PlanetPictures::last_field`)

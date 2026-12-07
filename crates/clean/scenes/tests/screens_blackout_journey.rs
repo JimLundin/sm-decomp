@@ -10,12 +10,12 @@ use scenes::blackout::{
     StatusBarFrames, StatusBarStock, Surroundings, TimerActivity, TimerCentiseconds, TimerSprite,
     WaitPasses, WorkPass, advance,
 };
+use scenes::zebes::content::SubtitleChoice;
 use types::landing_load::Destination;
 use types::light::{Level, ScreenLight};
 use types::options::Language;
 use types::save_files::ExploredCells;
 use types::supplies::{Reserve, ReserveMode, Stock, Supplies};
-use types::zebes::SubtitleChoice;
 use types::{Colour, Facing, PALETTE_SLOTS, Pair, Palette, WholeEnergy};
 
 const NOTHING: [Request; 0] = [];

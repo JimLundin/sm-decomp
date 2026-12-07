@@ -1,6 +1,6 @@
 use core::num;
 
-use types::zebes::ZebesScene;
+use crate::zebes::content::ZebesScene;
 
 use crate::zebes::state::{PictureMotion, UpwardSpeed, ZebesPicture, ZebesStage, ZebesState};
 

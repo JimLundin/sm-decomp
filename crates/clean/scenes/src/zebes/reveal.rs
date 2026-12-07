@@ -1,7 +1,7 @@
+use crate::zebes::content::ZebesScene;
 use render::plane::{PlaneAngle, PlanePose, PlaneZoom};
 use types::Pair;
 use types::light::{AtEnd, Due, FadeCount, FadeRow, Levels, Pace, ScreenLight, Way, fade};
-use types::zebes::ZebesScene;
 
 use crate::zebes::report::{ColourEffectRequest, Requests, StartingPalette};
 use crate::zebes::state::{

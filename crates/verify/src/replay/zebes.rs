@@ -9,10 +9,10 @@ use game::production::{
 use game::state::owned::OwnedState;
 use game::state::video::Oam;
 use oracle_record::FrameRecord;
+use scenes::zebes::content::{StarField, SubtitleChoice};
 use scenes::zebes::{ColourEffectRequest, ZebesPicture, ZebesStage, ZebesView};
 use types::Fixed;
 use types::light::{FadeCount, ScreenLight};
-use types::zebes::{StarField, SubtitleChoice};
 
 use super::compare::Observation;
 use super::data_failure;

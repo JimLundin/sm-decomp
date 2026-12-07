@@ -3,7 +3,7 @@ use core::num;
 use enum_map::{Enum, EnumMap};
 use serde::{Deserialize, Serialize};
 
-use crate::colour_effects::ColourEffectRef;
+use types::colour_effects::ColourEffectRef;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TileMapRef(pub u16);

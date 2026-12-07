@@ -1,8 +1,8 @@
 use crate::cut::CutEnd;
+use crate::zebes::content::SubtitleChoice;
 use types::Palette;
 use types::ceres_blackout::FinishedPasses;
 use types::colour_effects::ColourEffectsState;
-use types::zebes::SubtitleChoice;
 
 use crate::departure::state::FlightDestination;
 
