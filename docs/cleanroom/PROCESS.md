@@ -32,7 +32,9 @@ new rule is a round. A repair lane is an engineer lane under the
 - builds to [DESIGN](DESIGN.md), and writes a shape two crates share once, in the crate that
   receives it or in `types`;
 - changes no behaviour. Its proof is every clean crate's tests and vectors unchanged, the
-  workspace building, and CI's replay holding each indexed case's outcome, digest and counts;
+  workspace building, and CI's replay holding each indexed case's outcome, digest and counts.
+  A changed State encoding needs no regeneration; if only observation digests move, the lane
+  repins the `id=hash` pairs CI's replay lists, in the same change;
 - writes no area crate a round in flight writes;
 - reports the code lines it removed from the clean crates and from game.
 
