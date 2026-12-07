@@ -241,7 +241,7 @@ decisions = 25
 decisions = 18
 
 ["crates/game/src/production/room_loading.rs"]
-decisions = 78
+decisions = 76
 
 ["crates/game/src/production/save_files.rs"]
 decisions = 9

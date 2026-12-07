@@ -15,4 +15,4 @@ pub use passage::{
     WorkFrames,
 };
 pub use rules::{Axis, Rules};
-pub use touch::{DoorCell, FrameOfPlay, Leads};
+pub use touch::{DoorCell, FrameOfPlay, Leads, Unlisted};

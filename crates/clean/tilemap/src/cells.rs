@@ -62,7 +62,8 @@ impl RoomCells {
         (x < width && count < self.cells.len()).then_some(count)
     }
 
-    pub(crate) fn cell_at(&self, count: usize) -> Option<Cell> {
+    #[must_use]
+    pub fn cell_at(&self, count: usize) -> Option<Cell> {
         if count >= self.cells.len() {
             return None;
         }

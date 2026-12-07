@@ -13,7 +13,7 @@ use data::level::slope::{Shape, Slopes};
 use data::level::{BlockKind, ScrollArea};
 use data::plm::PlmKind;
 use data::room::Area;
-use rooms::doors::{COLOURS, DoorCell, Leads, Palette, RoomCall};
+use rooms::doors::{COLOURS, DoorCell, Palette, RoomCall, Unlisted};
 use run_progress::{EnteredRoom, Progress, RoomStates, Version};
 use types::DoorwayId;
 use types::{BossKind, Item, Pair, Px, RandomSequence, Side};
@@ -470,40 +470,19 @@ pub(super) fn resolved_slope(
         .map_err(|_| LoadFault::Slope)
 }
 
-fn cell(index: u16, width: u16) -> types::Cell {
-    types::Cell {
-        x: index.checked_rem(width).unwrap_or(index),
-        y: index.checked_div(width).unwrap_or(0),
-    }
-}
-
 pub fn door_cells(
     world: &World,
     here: data::id::RoomId,
     geometry: &MovementWorld,
 ) -> Result<Vec<DoorCell>, LoadFault> {
-    use tilemap::DoorContact;
-
     world.room(here).ok_or(LoadFault::NotInWorld(here))?;
-    let grid = geometry.cells();
-    let width = u16::from(grid.width());
-    let mut cells = Vec::new();
-    for at in (0_u16..).take(grid.cells().len()) {
-        let at = cell(at, width);
-        let leads = match grid
-            .door_contact(geometry.content(), at)
-            .map_err(|_| LoadFault::DoorNotListed(here))?
-        {
-            DoorContact::Passage { exit, .. } => Leads::Doorway {
-                doorway: exit,
-                items_dark: items_dark(world, entered_room(world, exit)?)?,
-            },
-            DoorContact::NoPassage(_) => Leads::Nowhere,
-            DoorContact::NotDoor => continue,
-        };
-        cells.push(DoorCell { cell: at, leads });
-    }
-    Ok(cells)
+    DoorCell::of_room(geometry.cells(), geometry.content(), |exit| {
+        items_dark(world, entered_room(world, exit)?)
+    })
+    .map_err(|unlisted| match unlisted {
+        Unlisted::Refused(_) => LoadFault::DoorNotListed(here),
+        Unlisted::Beyond(fault) => fault,
+    })
 }
 
 pub fn items_dark(world: &World, here: data::id::RoomId) -> Result<bool, LoadFault> {

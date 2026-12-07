@@ -1,3 +1,4 @@
+use tilemap::{DoorContact, DoorRefusal, RoomCells, RoomContent};
 use types::{Cell, DoorwayId, Touch};
 
 use crate::doors::passage::Door;
@@ -15,6 +16,34 @@ pub enum Leads {
 pub struct DoorCell {
     pub cell: Cell,
     pub leads: Leads,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unlisted<E> {
+    Refused(DoorRefusal),
+    Beyond(E),
+}
+
+impl DoorCell {
+    pub fn of_room<E>(
+        cells: &RoomCells,
+        content: &RoomContent,
+        mut dark_beyond: impl FnMut(DoorwayId) -> Result<bool, E>,
+    ) -> Result<Vec<Self>, Unlisted<E>> {
+        let mut listed = Vec::new();
+        for at in (0..cells.cells().len()).filter_map(|count| cells.cell_at(count)) {
+            let leads = match cells.door_contact(content, at).map_err(Unlisted::Refused)? {
+                DoorContact::Passage { exit, .. } => Leads::Doorway {
+                    doorway: exit,
+                    items_dark: dark_beyond(exit).map_err(Unlisted::Beyond)?,
+                },
+                DoorContact::NoPassage(_) => Leads::Nowhere,
+                DoorContact::NotDoor => continue,
+            };
+            listed.push(Self { cell: at, leads });
+        }
+        Ok(listed)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
