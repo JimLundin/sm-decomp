@@ -31,8 +31,8 @@ stage and sprite motion. The drawing origin comes from the scene content and sta
 from the transform.
 
 **What it reads.**
-- **Whether a track waits to play in audio's queue of tracks** (U1, borrowed): the flight waits in the dark
-  while one does.
+- **Whether a request waits** (`sound::MusicReply`'s `waiting`, borrowed): the flight waits in the
+  dark while one does.
 - **The scene** (content, the flight's scene in our format): how it is made ready (the plane's
   angle, zoom and place, the gunship drawing's origin in whole pixels, and the rushing stars'
 place and speed), how it turns (the plane's angle
@@ -63,13 +63,13 @@ Its next frame of work is the new game's.
 lights) are the colour cycles' (the plan's R4). The pictures on the plane (the gunship from the
 front, then from behind), how the picture's layers mix as each stage sets them, and the sprites'
 pictures are content, drawn by the platform, and not compared here. Loading the flight's content
-(its colours included), its length and the lag frames are the platform's (T1). Loading and
-playing the music are audio's (U1). The flight borrows audio's reply about whether a track
-waits. Saving the file as the new game begins is P2's. Which pieces the screen has room for in a
-frame is the budget's (#1012). The flight hands it each sprite drawn, in order, as one capped
-draw with its count of pieces. Writing a piece's picture, flips, size and colour row into the
-screen's sprite table is the engine's encoding. What the random number is used for is its
-readers'.
+(its colours included), its length and the lag frames are the platform's (T1). Its music is
+asked through the music request (`sound::MusicRequest`). The flight borrows its reply's `waiting`
+(`sound::MusicReply`). Saving the file as the new game begins is P2's. Which pieces the screen
+has room for in a frame is the budget's (#1012). The flight hands it each sprite drawn, in order,
+as one capped draw with its count of pieces. Writing a piece's picture, flips, size and colour
+row into the screen's sprite table is the engine's encoding. What the random number is used for
+is its readers'.
 
 **What it extends.** The flight's frame report carries the music requests to audio, the
 sprites drawn with their pieces, the draws for the budget and the random draws.
@@ -472,8 +472,8 @@ and the imported drawing origin in whole pixels. Both are separate from the tran
 
 - **The flight's loading and its lag (T1):** how long the first frame takes, and the frames that
   lag while the music loads.
-- **Audio (U1)** handles the requests, loads and plays the tune and supplies the borrowed reply
-  about whether a track waits.
+- **The music request** takes the flight's requests (`sound::MusicRequest`) and supplies the
+  borrowed reply's `waiting` (`sound::MusicReply`).
 - **The plane's drawing (E4, the platform):** the picture on the plane and its swap at the turn,
   and how the picture's layers mix as each stage sets them. E4 receives the scene's
   [shared transform](plane.md#planetransforms).

@@ -185,8 +185,8 @@ holds 1 to 32,768. The hold's top is 8 because each change sets it to 8; it coun
   waiting, and none of them ever starts [C-eighth-joins-counting, C-eighth-strands].
 - A request with a named delay, or a request with fewer than seven waiting, no demo, one or more
   left behind → the oldest left behind is lost and the request joins the end of the waiting
-  requests; then as above if eight wait with the countdown `NotStarted`; with the oldest
-  counting, eight wait and it keeps counting [C-left-behind-replaced, C-seven-left-behind-named].
+  requests; then as above if eight wait with the countdown `NotStarted`; if eight then wait with
+  the oldest counting, it keeps counting [C-left-behind-replaced, C-seven-left-behind-named].
 - A request, no demo, eight waiting (the oldest counting down), none left behind → the request
   is lost; the oldest stays waiting and counting; the seven after it are left behind
   [C-ninth-lost].
