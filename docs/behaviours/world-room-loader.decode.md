@@ -38,6 +38,17 @@ palette, not masked. Music is not compared: no content holds it (gaps).
 
 ## Reference model
 
-Not written in this lane: no recorded scope compares the loader alone yet, so a per-frame
-agreement count has nothing to run on. The vectors' values were worked by hand from the
-content table in the vector file's header and the shared random rule (19 → 368 → 2113).
+The reference model, model.py in the lane's collab folder under the temporary directory
+(room-loader-r1), runs each kind's script of family steps over the vector file's content table
+and compares every `after` field. On the 25 vectors it agrees
+with all 112 compared fields; a model that does nothing agrees with 32 of them. No recorded
+scope compares the loader alone yet, so there is no per-frame count over the records: the
+rows the records witness are the domain specs' (world-doors, world-shaft-entry,
+world-landing-load, world-intro-rooms), whose own reference models and harnesses hold them.
+The shared random values follow shared-random's rule (19, 368, 2113).
+
+## Script order and the original
+
+The `Passage` script's contents steps follow `$82:E4A9`'s order (music queued, clears,
+`$82:EB6C`, colours, enemies, suit); the `Start` script follows `$80:A07B`'s. Only the setup
+before the actors and the actors' own stages are seen at a cut (gaps).

@@ -38,12 +38,14 @@
 #     the version's, for every actor of that species.
 #   - calls: the passage's calls, in order, each one turn (world-doors §1.5).
 #   - preface: a start's preface phase as world-landing-load's `LoadProgresses` leaves it.
-#   - reached: the platform's report of how far the contents turn got at the cut: "Setup" (the
-#     setup done, the actors' part not begun), {gone = n} (the old actors in the first n slots
-#     gone), "Graphics" (all old actors gone and the new graphics fetched), "Done".
+#   - reached: the platform's report of how far the actors' step got at the cut: "Setup" (the
+#     script stands at `PlaceActors`, the actors' part not begun), {gone = n} (the old actors in
+#     the first n slots gone), "Graphics" (all old actors gone and the new graphics fetched),
+#     "Done" (the default).
 #   - restores: the load is saved and restored at the cut; then: the platform's next report.
 # - after:
-#   - version; done, the parts of §2 finished, alphabetically by entry; let_go, what went;
+#   - version; done, the parts of §2 whose every step in the kind's script (§3) is done,
+#     alphabetically by entry; let_go, what went;
 #     view_affine; cells; screens ({table = name} or {own = kinds, rest = "Kept"});
 #     screens_after_own, the kind every screen past the room's own holds; camera ({size in
 #     screens, heights, built}); placements, as placed, in order; rule_ran, the entrance's rule
