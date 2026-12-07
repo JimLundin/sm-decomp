@@ -9,11 +9,12 @@ use render::budget::{Draw, Pieces};
 use render::colour_effects::ColourEffectRef;
 use render::light::{FadeCount, Level, ScreenLight};
 use render::plane::{PlaneAngle, PlanePose, PlaneZoom, transform};
+use scenes::clip;
 use scenes::explosion::state::{
-    ArtSet, AsteroidContent, AsteroidField, BackdropContent, BackdropFrame, Burst, BurstFamily,
-    BurstGroup, BurstId, BurstShow, BurstTrack, DarkFrames, DrawingReference, ExplosionScene,
-    ExplosionStage, ExplosionState, MapDrawing, PictureAge, PictureColours, PieceOffset, PlaneView,
-    SkyContent, SpacePalette, SpriteDrawing, StationFlashStyle,
+    ArtSet, AsteroidContent, AsteroidField, BackdropContent, BackdropFrame, Burst, BurstGroup,
+    BurstId, BurstShow, BurstTrack, DarkFrames, DrawingReference, ExplosionScene, ExplosionStage,
+    ExplosionState, MapDrawing, PictureAge, PictureColours, PieceOffset, PlaneView, SkyContent,
+    SpacePalette, SpriteDrawing, StationFlashStyle,
 };
 use scenes::explosion::{
     CutEnd, DrawSubject, MapRegion, MusicDelay, PiecePlace, PublishedPicture, Rules, SceneDraw,
@@ -399,18 +400,6 @@ fn burst_id_of(name: &str) -> BurstId {
     }
 }
 
-struct FixturePlayback;
-
-impl program::Owner<BurstFamily> for FixturePlayback {
-    fn frames(&self, hold: &program::Frames) -> program::Frames {
-        *hold
-    }
-
-    fn carry_out(&mut self, _own: &program::NoRow) -> program::Flow {
-        program::Flow::End
-    }
-}
-
 fn cursor_at_update(track: &BurstTrack, update: i16) -> program::Cursor {
     let mut cursor = program::Cursor {
         at: program::At::Before(program::StepIndex(0)),
@@ -422,7 +411,7 @@ fn cursor_at_update(track: &BurstTrack, update: i16) -> program::Cursor {
         return cursor;
     }
     for _ in 0..=update {
-        cursor = program::run(cursor, &track.program, &mut FixturePlayback)
+        cursor = clip::run(cursor, &track.program)
             .after
             .expect("the vector describes a live burst");
     }

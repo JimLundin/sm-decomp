@@ -1,10 +1,10 @@
 use core::num::Wrapping;
 
 use crate::flight::state::{DriftingSprite, FlightSprites, SpriteWrap, VortexProgram};
-use types::program::{self, Cursor};
+use types::program::Cursor;
 use types::{Fixed, Pair, Parts, fixed};
 
-use crate::flight::shows::FlightShowOwner;
+use crate::clip;
 
 const STAR_SPEED_RISE: i16 = 128;
 const SPEED_TO_FRACTION: i32 = 256;
@@ -50,5 +50,5 @@ pub fn advance_vortex(sprites: &mut FlightSprites, program: &VortexProgram) {
 }
 
 pub fn vortex_turn(cursor: Cursor, program: &VortexProgram) -> Option<Cursor> {
-    program::run(cursor, program, &mut FlightShowOwner).after
+    clip::run(cursor, program).after
 }

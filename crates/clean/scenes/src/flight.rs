@@ -1,6 +1,5 @@
 mod drawing;
 mod frame;
-mod shows;
 mod sprites;
 mod stages;
 pub mod state;

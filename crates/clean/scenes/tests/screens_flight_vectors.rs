@@ -7,11 +7,11 @@ use render::Colour;
 use render::budget::{Draw, Pieces, Placing};
 use render::light::{FadeCount, Level, ScreenLight};
 use render::plane::{PlaneAngle, PlanePose, PlaneZoom, transform};
+use scenes::clip::Clip;
 use scenes::flight::state::{
-    Drift, Drifter, DriftingSprite, FlightMusic, FlightShows, FlightSprites, FlightStage,
-    Keystroke, LabelPlace, Look, PieceOffset, RushSpeed, Scene, SceneSetup, SceneTurn, SpriteLooks,
-    SpritePlacement, SpriteWrap, StarRush, TuneDelay, TypedLetter, VortexLook, VortexProgram,
-    VortexSprite,
+    Drift, Drifter, DriftingSprite, FlightMusic, FlightSprites, FlightStage, Keystroke, LabelPlace,
+    Look, PieceOffset, RushSpeed, Scene, SceneSetup, SceneTurn, SpriteLooks, SpritePlacement,
+    SpriteWrap, StarRush, TuneDelay, TypedLetter, VortexLook, VortexProgram, VortexSprite,
 };
 use scenes::flight::{
     Appearance, DrawnSprite, FlightReport, FlightView, Landing, PlaneOverflow, RandomDraws, Rules,
@@ -499,7 +499,7 @@ fn looks(row: Option<&LooksRow>) -> SpriteLooks {
     }
 }
 
-fn label_step(row: &StepRow) -> Step<FlightShows<Keystroke>> {
+fn label_step(row: &StepRow) -> Step<Clip<Keystroke>> {
     let shows = match (row.letter, row.column, row.row) {
         (Some(letter), Some(column), Some(row)) => Keystroke::Letter(TypedLetter {
             letter,
