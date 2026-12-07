@@ -9,16 +9,17 @@ use scenes::intro::state::{
 use scenes::intro::{
     DiscoveryReply, DiscoveryRequest, Dissolve, DissolveSets, FightReply, FlashbackRequest,
     FrameAwaitingReply, IndexedColour, IntroContent, IntroReport, Language, RoomTurnAwaited, Rules,
-    TrackReply, UnsupportedLanguage, begin_frame, plays,
+    UnsupportedLanguage, begin_frame, plays,
 };
 use serde::{Deserialize, Serialize};
+use sound::MusicReply;
 use types::Pair;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FrameEnd {
     Finished {
         pressed: bool,
-        track: TrackReply,
+        music: MusicReply,
         fight: FightInput,
     },
     Lagged,
@@ -44,6 +45,7 @@ pub enum Fault {
     IntroWeapon(crate::weapons_projectiles_bridge::Fault),
     IntroShotContact,
     IntroRoomTurn,
+    UnobservedMusic,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -95,14 +97,14 @@ pub fn played(
 ) -> Result<Option<IntroReport>, Fault> {
     let FrameEnd::Finished {
         pressed,
-        track,
+        music,
         fight,
     } = frame
     else {
         return Ok(None);
     };
     let before = state.intro.stage;
-    play_scene_frame(state, pressed, track, content, rules, |room| match fight {
+    play_scene_frame(state, pressed, &music, content, rules, |room| match fight {
         FightInput::Integrated => without_room(before, room),
         FightInput::Scoped(fight) => Ok(EncounterReplies {
             fight,
@@ -129,7 +131,7 @@ impl EncounterReplies {
 pub fn play_scene_frame(
     state: &mut State,
     pressed: bool,
-    track: TrackReply,
+    music: &MusicReply,
     content: &IntroContent,
     rules: Rules,
     room_play: impl FnOnce(&FrameAwaitingReply<'_>) -> Result<EncounterReplies, Fault>,
@@ -138,7 +140,7 @@ pub fn play_scene_frame(
         return Err(Fault::FlightBegins);
     }
     let mut next = state.intro.clone();
-    let room = begin_frame(&mut next, pressed, track, content, rules);
+    let room = begin_frame(&mut next, pressed, music, content, rules);
     let replies = room_play(&room)?;
     let report = room.finish(replies.fight, replies.discovery);
     state.intro = next;
@@ -151,12 +153,12 @@ pub fn play_scene_frame(
 pub fn play_work_frame(
     state: &mut State,
     pressed: bool,
-    track: TrackReply,
+    music: &MusicReply,
     content: &IntroContent,
     rules: Rules,
     room_play: impl FnOnce(&FrameAwaitingReply<'_>) -> Result<FightReply, Fault>,
 ) -> Result<IntroReport, Fault> {
-    play_scene_frame(state, pressed, track, content, rules, |room| {
+    play_scene_frame(state, pressed, music, content, rules, |room| {
         room_play(room).map(|fight| EncounterReplies {
             fight,
             ..EncounterReplies::QUIET
@@ -225,14 +227,14 @@ impl PendingRoom {
 pub fn interrupt_work_frame(
     mut state: State,
     pressed: bool,
-    track: TrackReply,
+    music: &MusicReply,
     content: &IntroContent,
     rules: Rules,
 ) -> Result<(PendingRoom, IntroReport), Fault> {
     if state.intro.stage == IntroStage::Done {
         return Err(Fault::FlightBegins);
     }
-    let (report, turn) = begin_frame(&mut state.intro, pressed, track, content, rules).interrupt();
+    let (report, turn) = begin_frame(&mut state.intro, pressed, music, content, rules).interrupt();
     if let Some(colours) = &report.colours {
         state.colours = colours.clone();
     }

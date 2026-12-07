@@ -222,7 +222,7 @@ impl State {
                 Request::RoomPass(_)
                 | Request::StandAndLock
                 | Request::DisableShaftInterrupts
-                | Request::StopMusic(_)
+                | Request::Music(_)
                 | Request::Silence(_) => {}
             }
         }

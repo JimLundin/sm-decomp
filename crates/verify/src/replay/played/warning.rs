@@ -246,11 +246,9 @@ fn warning_activity(
         ),
         named(
             "music",
-            if warning.is_some_and(|warning| warning.music.is_some()) {
-                i64::from(boss_ceres_ridley::EscapeTrack::DELAY)
-            } else {
-                -1
-            },
+            warning
+                .and_then(|warning| warning.music.as_ref())
+                .map_or(-1, |request| i64::from(request.delay.passes().get())),
         ),
         named(
             "stroke",

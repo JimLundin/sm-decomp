@@ -2,6 +2,7 @@ use crate::zebes::content::SubtitleChoice;
 use render::Palette;
 use render::light::{AtEnd, FadeRow, Levels, Pace, Progress, Way};
 use serde::{Deserialize, Serialize};
+use sound::MusicRequest;
 use types::landing_load::Destination;
 use types::options::Language;
 use types::supplies::Supplies;
@@ -12,6 +13,7 @@ use crate::blackout::state::{
     ShaftStage, TimerActivity, TimerCentiseconds, TimerSprite, WaitPasses, WorkPass,
 };
 use crate::fading::fades_without_count;
+use crate::music::MUSIC_STOPS;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reach {
@@ -37,11 +39,6 @@ pub enum BlackoutCut {
     SaveCompleted,
     Published(Box<Palette>),
 }
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct WorkIntervals(pub u8);
-
-pub const MUSIC_STOP_DELAY: WorkIntervals = WorkIntervals(8);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SoundChannel {
@@ -104,7 +101,7 @@ pub enum Request {
     PrepareSpriteOnly,
     CaptureEscapeSave(FlightRoute),
     FinishSaveWrite,
-    StopMusic(WorkIntervals),
+    Music(MusicRequest),
     Silence(SoundChannel),
     PrepareStationExplosion(FlightRoute),
     DispatchExplosion(Box<DepartureHandoff>),
@@ -249,10 +246,7 @@ fn save_completed(state: &mut BlackoutState) -> Vec<Request> {
             state.shaft = ShaftStage::Cleared;
             state.timer.activity = TimerActivity::Retired;
             state.phase = BlackoutPhase::Explosion(route);
-            let mut requests = vec![
-                Request::FinishSaveWrite,
-                Request::StopMusic(MUSIC_STOP_DELAY),
-            ];
+            let mut requests = vec![Request::FinishSaveWrite, Request::Music(MUSIC_STOPS)];
             requests.extend(SILENCED_CHANNELS.iter().copied().map(Request::Silence));
             requests.push(Request::PrepareStationExplosion(route));
             requests

@@ -1,16 +1,7 @@
 use crate::explosion::state::{ArtSet, MapDrawing, SpacePalette, StationFlashStyle};
 use render::colour_effects::ColourEffectRef;
+use sound::MusicRequest;
 use types::{Fixed, Pair};
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum StationMusic {
-    Stop,
-    CeresMusicData,
-    ZebesFlightSong,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct MusicDelay(pub u8);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MapRegion {
@@ -24,10 +15,7 @@ pub enum SceneEvent {
     ReplaceSpacePalette(SpacePalette),
     StopColourEffects,
     StartColourEffect(ColourEffectRef),
-    RequestMusic {
-        request: StationMusic,
-        delay: MusicDelay,
-    },
+    RequestMusic(MusicRequest),
     StartStationFlash {
         style: StationFlashStyle,
         center: Pair<Fixed>,

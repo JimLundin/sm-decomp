@@ -171,15 +171,6 @@ pub enum FlightStage {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct TuneDelay(pub u16);
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum FlightMusic {
-    LoadCeresFlightTune(TuneDelay),
-    PlayCeresFlightTune(TuneDelay),
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct State {
     pub stage: FlightStage,
     pub pose: PlanePose,

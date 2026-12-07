@@ -29,6 +29,7 @@ mod intro_sources;
 mod landing_site;
 mod movement;
 mod movement_touchdown;
+mod music_request;
 mod native_packets;
 mod native_search;
 mod playback;

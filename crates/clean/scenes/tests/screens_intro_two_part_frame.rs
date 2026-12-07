@@ -11,11 +11,18 @@ use scenes::intro::state::{
 use scenes::intro::{
     DiscoveryReply, DiscoveryRequest, DissolveSets, FightReply, FlashbackRequest,
     FrameAwaitingReply, FrameInputs, IntroContent, IntroEvent, IntroReport, Letter,
-    RoomTurnAwaited, Rules, Shows, Step, TextTiles, TrackReply, begin_frame, step,
+    RoomTurnAwaited, Rules, Shows, Step, TextTiles, begin_frame, step,
 };
 use serde::{Deserialize, Serialize};
+use sound::{MusicHeard, MusicReply};
 use types::Pair;
 use types::program::{At, Frames, Program, StepIndex};
+
+const NONE_WAITS: MusicReply = MusicReply {
+    waiting: false,
+    set: None,
+    track: MusicHeard::Silence,
+};
 
 const DISSOLVE_FROM: u16 = 127;
 
@@ -111,12 +118,12 @@ fn text_updates(report: &IntroReport) -> Vec<TextTiles> {
 }
 
 fn two_part(state: &mut IntroState, scene: &IntroContent, fight: FightReply) -> IntroReport {
-    begin_frame(state, false, TrackReply::NoneWaits, scene, Rules::REFERENCE)
+    begin_frame(state, false, &NONE_WAITS, scene, Rules::REFERENCE)
         .finish(fight, DiscoveryReply::Playing)
 }
 
 fn pressed_and_cut(state: &mut IntroState, scene: &IntroContent) -> (IntroReport, RoomTurnAwaited) {
-    begin_frame(state, true, TrackReply::NoneWaits, scene, Rules::REFERENCE).interrupt()
+    begin_frame(state, true, &NONE_WAITS, scene, Rules::REFERENCE).interrupt()
 }
 
 fn discovery_requests(report: &IntroReport) -> Vec<DiscoveryRequest> {
@@ -138,14 +145,8 @@ fn a_cut_discovery_start_resumes_its_turn_once() {
     let scene = scene();
     let waiting = at(IntroStage::PageTwoWaits, u16::MAX);
     let mut whole = waiting.clone();
-    let one = begin_frame(
-        &mut whole,
-        true,
-        TrackReply::NoneWaits,
-        &scene,
-        Rules::REFERENCE,
-    )
-    .finish(FightReply::Fighting, DiscoveryReply::Playing);
+    let one = begin_frame(&mut whole, true, &NONE_WAITS, &scene, Rules::REFERENCE)
+        .finish(FightReply::Fighting, DiscoveryReply::Playing);
 
     let mut cut = waiting;
     let (started, turn) = pressed_and_cut(&mut cut, &scene);
@@ -185,24 +186,12 @@ fn saved_cut_finishes_the_frame(stage: IntroStage, dissolve: u16, pressed: bool)
     let scene = scene();
     let start = at(stage, dissolve);
     let mut whole = start.clone();
-    let one = begin_frame(
-        &mut whole,
-        pressed,
-        TrackReply::NoneWaits,
-        &scene,
-        Rules::REFERENCE,
-    )
-    .finish(FightReply::Fighting, DiscoveryReply::Playing);
+    let one = begin_frame(&mut whole, pressed, &NONE_WAITS, &scene, Rules::REFERENCE)
+        .finish(FightReply::Fighting, DiscoveryReply::Playing);
 
     let mut cut = start;
-    let (started, turn) = begin_frame(
-        &mut cut,
-        pressed,
-        TrackReply::NoneWaits,
-        &scene,
-        Rules::REFERENCE,
-    )
-    .interrupt();
+    let (started, turn) =
+        begin_frame(&mut cut, pressed, &NONE_WAITS, &scene, Rules::REFERENCE).interrupt();
     let checkpoint = turn.checkpoint();
     let saved = toml::to_string(&SavedCut {
         state: cut,
@@ -245,13 +234,7 @@ fn a_saved_cut_keeps_the_hide_it_asked_for() {
 fn the_discovery_finish_is_handed_before_room_play_ends() {
     let scene = scene();
     let mut state = at(IntroStage::OutOfDiscovery, 1);
-    let frame = begin_frame(
-        &mut state,
-        false,
-        TrackReply::NoneWaits,
-        &scene,
-        Rules::REFERENCE,
-    );
+    let frame = begin_frame(&mut state, false, &NONE_WAITS, &scene, Rules::REFERENCE);
     let requests: Vec<DiscoveryRequest> = frame.discovery_requests().collect();
     assert_eq!(requests, [DiscoveryRequest::FinishDiscovery]);
     assert_eq!(frame.state().dissolve, 0);
@@ -262,14 +245,8 @@ fn the_discovery_finish_is_handed_before_room_play_ends() {
 fn the_eggs_cue_starts_page_three_on_the_next_finished_frame() {
     let scene = scene();
     let mut state = at(IntroStage::Discovery, u16::MAX);
-    let report = begin_frame(
-        &mut state,
-        false,
-        TrackReply::NoneWaits,
-        &scene,
-        Rules::REFERENCE,
-    )
-    .finish(FightReply::Fighting, DiscoveryReply::ReadyForPageThree);
+    let report = begin_frame(&mut state, false, &NONE_WAITS, &scene, Rules::REFERENCE)
+        .finish(FightReply::Fighting, DiscoveryReply::ReadyForPageThree);
     assert_eq!(state.stage, IntroStage::PageThreePending);
     assert_eq!(text_updates(&report), [TextTiles::Paused]);
     let report = two_part(&mut state, &scene, FightReply::Fighting);
@@ -283,13 +260,7 @@ fn the_eggs_cue_starts_page_three_on_the_next_finished_frame() {
 fn the_press_hands_the_encounters_start_before_room_play() {
     let scene = scene();
     let mut state = at(IntroStage::PageOneWaits, 0);
-    let frame = begin_frame(
-        &mut state,
-        true,
-        TrackReply::NoneWaits,
-        &scene,
-        Rules::REFERENCE,
-    );
+    let frame = begin_frame(&mut state, true, &NONE_WAITS, &scene, Rules::REFERENCE);
     assert_eq!(requests(&frame), [FlashbackRequest::StartZebesFight]);
     assert_eq!(frame.state().stage, IntroStage::IntoFight);
     assert_eq!(frame.state().fight, FightVisibility::InFront);
@@ -305,13 +276,7 @@ fn the_press_hands_the_encounters_start_before_room_play() {
 fn samus_takes_her_last_room_step_before_the_hide_lands() {
     let scene = scene();
     let mut state = at(IntroStage::OutOfFight, 1);
-    let frame = begin_frame(
-        &mut state,
-        false,
-        TrackReply::NoneWaits,
-        &scene,
-        Rules::REFERENCE,
-    );
+    let frame = begin_frame(&mut state, false, &NONE_WAITS, &scene, Rules::REFERENCE);
     assert_eq!(requests(&frame), [FlashbackRequest::HideFightSamusAndShots]);
     assert_eq!(frame.state().fight, FightVisibility::InFront);
     let report = frame.finish(FightReply::Fighting, DiscoveryReply::Playing);
@@ -326,13 +291,7 @@ fn the_rooms_return_starts_page_two_on_the_next_finished_frame() {
     let scene = scene();
     let mut state = at(IntroStage::Fight, u16::MAX);
 
-    let frame = begin_frame(
-        &mut state,
-        false,
-        TrackReply::NoneWaits,
-        &scene,
-        Rules::REFERENCE,
-    );
+    let frame = begin_frame(&mut state, false, &NONE_WAITS, &scene, Rules::REFERENCE);
     assert_eq!(requests(&frame), Vec::new());
     assert_eq!(frame.state().stage, IntroStage::Fight);
     let report = frame.finish(FightReply::ReadyToReturn, DiscoveryReply::Playing);
@@ -340,13 +299,7 @@ fn the_rooms_return_starts_page_two_on_the_next_finished_frame() {
     assert_eq!(state.page, None);
     assert_eq!(text_updates(&report), [TextTiles::Paused]);
 
-    let frame = begin_frame(
-        &mut state,
-        false,
-        TrackReply::NoneWaits,
-        &scene,
-        Rules::REFERENCE,
-    );
+    let frame = begin_frame(&mut state, false, &NONE_WAITS, &scene, Rules::REFERENCE);
     assert_eq!(frame.state().stage, IntroStage::OutOfFight);
     assert_eq!(frame.state().dissolve, DISSOLVE_FROM);
     let report = frame.finish(FightReply::Fighting, DiscoveryReply::Playing);
@@ -387,11 +340,11 @@ fn one_call_and_two_parts_agree_through_the_return() {
     for fight in replies {
         let inputs = FrameInputs {
             pressed: false,
-            track: TrackReply::NoneWaits,
+            music: NONE_WAITS,
             fight,
             discovery: DiscoveryReply::Playing,
         };
-        let one = step(&mut whole, inputs, &scene, Rules::REFERENCE);
+        let one = step(&mut whole, &inputs, &scene, Rules::REFERENCE);
         let two = two_part(&mut parts, &scene, fight);
         assert_eq!(one, two);
         assert_eq!(whole, parts);

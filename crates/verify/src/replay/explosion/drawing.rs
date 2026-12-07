@@ -9,7 +9,7 @@ use render::light::{FadeCount, ScreenLight};
 use scenes::explosion::state::{
     AsteroidField, BackdropFrame, Burst, BurstGroup, BurstShow, BurstTrack, ExplosionStage,
 };
-use scenes::explosion::{MapRegion, SceneEvent, StationMusic};
+use scenes::explosion::{MapRegion, SceneEvent};
 use types::program::{At, Step, StepIndex};
 use types::{Fixed, fixed};
 
@@ -140,14 +140,12 @@ fn ordered_requests(source: &[SceneEvent]) -> Result<Observation, Outcome> {
         match event {
             SceneEvent::InstallArt(_) => events.push(1),
             SceneEvent::ReplaceSpacePalette(_) => events.push(2),
-            SceneEvent::RequestMusic { request, delay } => events.extend([
+            SceneEvent::RequestMusic(request) => events.extend([
                 3,
-                match request {
-                    StationMusic::Stop => 0,
-                    StationMusic::CeresMusicData => 1,
-                    StationMusic::ZebesFlightSong => 2,
-                },
-                u16::from(delay.0),
+                super::super::music_request::entry(&request.change)
+                    .and_then(super::projections::station_song)
+                    .ok_or_else(|| data_failure(None, "station music request"))?,
+                request.delay.passes().get(),
             ]),
             SceneEvent::StartStationFlash { center, .. } => events.extend([
                 4,
