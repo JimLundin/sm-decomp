@@ -22,7 +22,7 @@ use game::state::video::{
     VideoMemory, VramWord,
 };
 use oracle_record::{Cut, FrameRecord};
-use types::sprite_budget::SlotsUsed;
+use render::sprite_budget::SlotsUsed;
 use types::{RandomNumber, RandomSequence};
 
 pub(super) fn placement(

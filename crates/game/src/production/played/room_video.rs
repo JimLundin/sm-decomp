@@ -18,8 +18,8 @@ use data::assets::landing_site::Graphics as StandardGraphics;
 use data::assets::shaft::{OVERLAY_BYTES, OVERLAY_SOURCE, Shaft};
 use data::dma::{BusAddress, ENEMY_TILE_BUFFER, Graphics};
 use interface_hud::HudState;
+use render::sprite_budget::Placing;
 use serde::{Deserialize, Serialize};
-use types::sprite_budget::Placing;
 use types::{Parts, Position};
 
 const SHADOW_WORDS: usize = 1024;

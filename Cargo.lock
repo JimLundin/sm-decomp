@@ -24,6 +24,7 @@ name = "boss_ceres_ridley"
 version = "0.1.0"
 dependencies = [
  "enum-map",
+ "render",
  "serde",
  "toml",
  "types",
@@ -146,9 +147,9 @@ dependencies = [
  "enemy_interactions",
  "enum-map",
  "game_mode",
- "game_sprite_budget",
  "game_time",
  "interface_hud",
+ "render",
  "rooms",
  "run_progress",
  "samus_appearance",
@@ -173,16 +174,6 @@ name = "game_mode"
 version = "0.1.0"
 dependencies = [
  "enum-map",
- "serde",
- "toml",
- "types",
- "vector_file",
-]
-
-[[package]]
-name = "game_sprite_budget"
-version = "0.1.0"
-dependencies = [
  "serde",
  "toml",
  "types",
@@ -244,6 +235,7 @@ name = "interface_hud"
 version = "0.1.0"
 dependencies = [
  "enum-map",
+ "render",
  "serde",
  "serde-big-array",
  "toml",
@@ -306,6 +298,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "render"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "toml",
+ "types",
+ "vector_file",
+]
+
+[[package]]
 name = "rooms"
 version = "0.1.0"
 dependencies = [
@@ -339,6 +341,7 @@ name = "samus_appearance"
 version = "0.1.0"
 dependencies = [
  "enum-map",
+ "render",
  "serde",
  "toml",
  "types",
@@ -403,6 +406,7 @@ name = "scenes"
 version = "0.1.0"
 dependencies = [
  "enum-map",
+ "render",
  "serde",
  "toml",
  "types",
@@ -617,6 +621,7 @@ dependencies = [
  "import",
  "interface_hud",
  "oracle_record",
+ "render",
  "rooms",
  "run_progress",
  "samus_appearance",

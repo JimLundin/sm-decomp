@@ -16,9 +16,9 @@ use import::rom::Rom;
 use oracle_record::FrameRecord;
 #[cfg(test)]
 use oracle_record::{Cut, NmiKind};
-use types::Pair;
 #[cfg(test)]
-use types::sprite_budget::SlotsUsed;
+use render::sprite_budget::SlotsUsed;
+use types::Pair;
 
 #[cfg(test)]
 const ROW: &str = "chain-any-0011-DF45";

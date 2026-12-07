@@ -4,9 +4,9 @@ use crate::production::sprite_budget::Refusal;
 use crate::state::video::Video;
 use data::assets::flight::{SpriteArt, SpritePictures};
 use data::spritemap::Spritemap;
+use render::sprite_budget::{Draw, Pieces};
 use scenes::flight::{Appearance, DrawnSprite, FlightReport, Landing};
 use types::Pair;
-use types::sprite_budget::{Draw, Pieces};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fault {

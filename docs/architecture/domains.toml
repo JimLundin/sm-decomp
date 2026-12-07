@@ -141,6 +141,7 @@ crate = "rooms"
 
 [[model]]
 name = "game-sprite-budget"
+crate = "render"
 
 [[model]]
 name = "world-palette-effects"

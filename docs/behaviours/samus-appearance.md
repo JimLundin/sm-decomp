@@ -1,6 +1,6 @@
 # How Samus looks: behaviour spec
 
-Mechanisms: types::palette, types::sprite_budget, types::supplies, types::whole_energy
+Mechanisms: types::palette, render::sprite_budget, types::supplies, types::whole_energy
 
 What the player sees of Samus's animation from one frame to the next: which step of her pose's
 clip shows and for how long, how a clip loops, branches and ends, where the clip of the pose she

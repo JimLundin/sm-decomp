@@ -1,5 +1,6 @@
 use data::assets::explosion::Station;
 use effects::palette::Request;
+use render::sprite_budget::{Draw, Placing};
 use scenes::explosion::state::{ExplosionStage, ExplosionState};
 use scenes::explosion::{
     CutEnd, MapRegion, OriginOutsideRows, PiecePlace, PublishedPicture, SceneDraw, SceneEvent,
@@ -8,7 +9,6 @@ use scenes::explosion::{
 use serde::{Deserialize, Serialize};
 use types::Pair;
 use types::plane::PlaneTransform;
-use types::sprite_budget::{Draw, Placing};
 
 use crate::intent::{self, SpriteDraw, SpritePiece};
 use crate::state::video::{NmiBatch, Oam};

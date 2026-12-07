@@ -1,11 +1,11 @@
 use data::assets::samus::SamusAssets;
 use data::assets::samus::body::BodyFrame;
 use data::spritemap::{SpriteAttributes, SpriteSize};
+use render::sprite_budget::Placing;
 use samus_appearance::{
     BodyContent, BodyDraw, BodyLook, Figure, ObjectSize, ScreenPiece, Step, StepPicture,
 };
 use types::Pair;
-use types::sprite_budget::Placing;
 
 use crate::intent::{self, SpriteDraw, SpritePiece};
 use crate::production::{MovementContent, played::Fault};

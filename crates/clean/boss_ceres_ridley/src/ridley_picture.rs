@@ -1,6 +1,6 @@
+use render::sprite_budget::Placing;
 use types::bounded::Bounded;
 use types::bounded_quantity;
-use types::sprite_budget::Placing;
 use types::{Pair, Px};
 
 use crate::baby::BabyLook;

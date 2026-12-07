@@ -10,8 +10,8 @@ use types::zebes::SubtitleChoice;
 use crate::intent::SpriteDraw;
 pub use crate::production::systems::zebes::Cut;
 use crate::state::video::{Colour, NmiBatch, Oam};
+use render::sprite_budget::Placing;
 use types::Pair;
-use types::sprite_budget::Placing;
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LoadDestination {

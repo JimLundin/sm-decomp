@@ -1,6 +1,6 @@
 # The gunship's flight to Ceres: behaviour spec
 
-Mechanisms: types::light, types::palette, types::plane, types::program, types::sprite_budget
+Mechanisms: types::light, types::palette, types::plane, types::program, render::sprite_budget
 
 What the player sees after the intro's last page: the screen is dark while the flight is made
 ready and its music loads; then the gunship appears, seen from the front and turned, and rushes

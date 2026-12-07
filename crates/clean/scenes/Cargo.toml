@@ -7,6 +7,7 @@ publish.workspace = true
 description = "The screens-boot, screens-title, screens-file-select, screens-options, screens-playback, screens-discovery, screens-flashback, screens-intro, screens-flight, screens-arrival, screens-explosion, screens-zebes, screens-departure and screens-blackout models, built from their behaviour specs"
 
 [dependencies]
+render = { path = "../render" }
 types = { path = "../types" }
 serde = { workspace = true, features = ["derive"] }
 enum-map = { workspace = true, features = ["serde"] }

@@ -2330,7 +2330,7 @@ rule = "game-sprite-budget/CappedDrawStopsWhenFull"
 responsibility = "played"
 file = "crates/game/src/production/played/flight/picture.rs"
 before = "            .draw_sprites(draw.placing(), &pieces)"
-after = "            .draw_sprites(types::sprite_budget::Placing::Wrapping, &pieces)"
+after = "            .draw_sprites(render::sprite_budget::Placing::Wrapping, &pieces)"
 case = "played any-fly-to-ceres 0 802"
 
 [[fault]]

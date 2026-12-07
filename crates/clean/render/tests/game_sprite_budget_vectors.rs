@@ -1,8 +1,9 @@
 #![cfg(test)]
 
-use game_sprite_budget::{Placement, Rules, TableSize, begin_frame, draw, finish_frame};
+use render::sprite_budget::{
+    Draw, Pieces, Placement, Rules, SlotsUsed, TableSize, begin_frame, draw, finish_frame,
+};
 use serde::Deserialize;
-use types::sprite_budget::{Draw, Pieces, SlotsUsed};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

@@ -7,6 +7,7 @@ publish.workspace = true
 description = "The samus-appearance model, built from its behaviour spec"
 
 [dependencies]
+render = { path = "../render" }
 types = { path = "../types" }
 enum-map.workspace = true
 serde = { workspace = true, features = ["derive"] }

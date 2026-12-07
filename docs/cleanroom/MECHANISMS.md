@@ -1,10 +1,11 @@
 # The mechanisms the models share
 
-The models of this engine share a few mechanisms: one shape each, in `crates/clean/types`, that
-every domain fills with its own rows. A screen's fade is rows of the screen's light, a colour
-cycle is rows of the colour effects, and a frame's draws go through the sprite budget. This list
-names each one, what it holds and how a spec states its rows. Every implementer's export carries
-it, and `cargo checks mechanisms` holds it to the modules of `types`.
+The models of this engine share a few mechanisms: one shape each, that every domain fills with
+its own rows. What a frame shows, in game terms, is in `crates/clean/render`; the rest is in
+`crates/clean/types`. A screen's fade is rows of the screen's light, a colour cycle is rows of
+the colour effects, and a frame's draws go through the sprite budget. This list names each one,
+what it holds and how a spec states its rows. Every implementer's export carries it, and
+`cargo checks mechanisms` holds it to the modules of `types` and `render`.
 
 ## Building with a mechanism
 
@@ -102,7 +103,7 @@ bounded_end_steps! {
 | `types::palette` (root) | `Colour`, `Palette`, `RowColours`: a colour, a palette of colours, a row of a palette | the colours as values; a change of colour is a colour effect | boss-ceres-ridley, interface-hud, samus-appearance, screens-arrival, screens-blackout, screens-departure, screens-flight, screens-intro, world-doors, world-haze, world-landing-load, world-palette-effects |
 | `types::plane` | a turning plane pose and its transform | an angle, checked zoom and signed `Pair<Fixed>` scroll give a matrix and whole-pixel scroll | plane, screens-zebes, screens-flight, screens-explosion |
 | `types::room_cell` | the room's cell: its kind, its mark and its look, as the room gives them | what a kind or a mark does, as each domain's own rule | world-blocks |
-| `types::sprite_budget` | the draws a frame hands the sprite budget, in the order the frame makes them, and the slots used so far | the draws a domain makes each frame, in its order | boss-ceres-ridley, game-sprite-budget, interface-hud, samus-appearance, screens-explosion, screens-flight |
+| `render::sprite_budget` | the draws a frame hands the sprite budget, in the order the frame makes them, the slots used so far, and where each piece lands in the frame's sprite table | the draws a domain makes each frame, in its order | boss-ceres-ridley, game-sprite-budget, interface-hud, samus-appearance, screens-explosion, screens-flight |
 | `types::program` | a list of steps and a cursor that walks it: shows with their holds, go-tos, counted repeats, signals and spawns, and each family's own steps, which its owner answers | a script: its steps in order, each show's hold, where a go-to or a repeat leads, what a signal or a family step hands its owner | world-blocks |
 | `types::quake` | a room's quake: its phase, length, size, reach and direction, and the requests that start and stop one | a quake request: its size, reach, direction and length | boss-ceres-ridley, world-quake |
 | `types::random` (root) | `RandomNumber`, `RandomSequence`: the current random number and the sequence that draws the next | the draws a domain takes in a frame | shared-random |

@@ -65,7 +65,7 @@ fn without_ridley_only_her_picture_is_written() {
     let mut lone = SpriteDraw::default();
     lone.lone(Pair { x: 0, y: 0 }, SpriteAttributes::default());
     let samus = crate::production::played::samus_picture::BodyDraws(vec![(
-        types::sprite_budget::Placing::Lone,
+        render::sprite_budget::Placing::Lone,
         lone,
     )]);
     let mut enemies = Enemies::none(room.quake);
