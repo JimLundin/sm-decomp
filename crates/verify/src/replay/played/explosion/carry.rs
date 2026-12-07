@@ -11,7 +11,7 @@ use game::production::played::{
 };
 use game::state::video::{Video, VideoMemory};
 use oracle_record::FrameRecord;
-use screens_explosion::explosion::ExplosionStage;
+use scenes::explosion::state::ExplosionStage;
 
 pub(in crate::replay) fn room(
     record: &FrameRecord,

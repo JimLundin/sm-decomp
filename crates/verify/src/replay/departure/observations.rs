@@ -311,7 +311,7 @@ pub(in crate::replay) fn actual(
     let maximum = carry.progress.inventory.supplies.energy_capacity.get();
     let (phase, finished, destination, japanese, health) = match &run.scene {
         Scene::Station(s) => (
-            u16::from(s.scene.stage == screens_explosion::explosion::ExplosionStage::Complete),
+            u16::from(s.scene.stage == scenes::explosion::state::ExplosionStage::Complete),
             s.finished,
             match s.destination {
                 explosion::Destination::LandingSite => 0x22,

@@ -1,7 +1,7 @@
 use data::assets::explosion::Station;
 use effects::palette::Request;
-use screens_explosion::explosion::{ExplosionStage, ExplosionState};
-use screens_explosion::{
+use scenes::explosion::state::{ExplosionStage, ExplosionState};
+use scenes::explosion::{
     FrameCompletion, MapRegion, MusicBusy, OriginOutsideRows, PiecePlace, PublishedPicture,
     SceneDraw, SceneEvent,
 };
@@ -21,13 +21,13 @@ pub enum Cut {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rules {
-    pub scene: screens_explosion::Rules,
+    pub scene: scenes::explosion::Rules,
     pub effects: effects::palette::Rules,
 }
 
 impl Rules {
     pub const REFERENCE: Self = Self {
-        scene: screens_explosion::Rules::REFERENCE,
+        scene: scenes::explosion::Rules::REFERENCE,
         effects: effects::palette::Rules::REFERENCE,
     };
 }
@@ -129,7 +129,7 @@ impl State {
             }
         };
         let mut next = self.clone();
-        let report = screens_explosion::step(
+        let report = scenes::explosion::step(
             &mut next.scene,
             completion,
             music,

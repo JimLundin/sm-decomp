@@ -31,7 +31,7 @@ deny = [
   { crate = "canonical", wrappers = ["data", "import", "game", "verify"], reason = "crates/README.md: the codec's users" },
   # The clean crates: each model's callers are listed below. A model depends on `types` and on
   # a model whose types it reads; `data` and `import` depend on a model whose content they hold.
-  { crate = "types", wrappers = ["data", "game", "import", "verify", "samus_movement", "world_blocks", "world_camera", "interface_hud", "run_progress", "samus_appearance", "boss_ceres_ridley", "world_doors", "weapons_projectiles", "audio_transport", "game_time", "samus_health", "samus_intro_entry", "effects", "world_intro_rooms", "world_shaft_entry", "shared_random", "scenes", "screens_blackout", "screens_zebes", "screens_explosion", "save_files", "world_landing_load", "game_sprite_budget", "screens_departure", "samus_intro_turns", "game_mode"], reason = "MODEL §5: the clean room's shared types" },
+  { crate = "types", wrappers = ["data", "game", "import", "verify", "samus_movement", "world_blocks", "world_camera", "interface_hud", "run_progress", "samus_appearance", "boss_ceres_ridley", "world_doors", "weapons_projectiles", "audio_transport", "game_time", "samus_health", "samus_intro_entry", "effects", "world_intro_rooms", "world_shaft_entry", "shared_random", "scenes", "screens_blackout", "screens_zebes", "save_files", "world_landing_load", "game_sprite_budget", "screens_departure", "samus_intro_turns", "game_mode"], reason = "MODEL §5: the clean room's shared types" },
   { crate = "samus_movement", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
   { crate = "world_blocks", wrappers = ["game", "verify", "data", "import"], reason = "data holds the model's content in the model's own types; the importer writes the model's content types" },
   { crate = "world_camera", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
@@ -51,7 +51,6 @@ deny = [
   { crate = "world_shaft_entry", wrappers = ["game", "verify"], reason = "its State types live in the crate, and verify compares that State" },
   { crate = "scenes", wrappers = ["game", "verify", "data", "import"], reason = "data holds the model's content in the model's own types; the importer writes the model's content types" },
   { crate = "shared_random", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
-  { crate = "screens_explosion", wrappers = ["game", "verify", "data"], reason = "data holds the model's content in the model's own types" },
   { crate = "screens_blackout", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
   { crate = "screens_zebes", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
   { crate = "save_files", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
@@ -60,7 +59,7 @@ deny = [
   { crate = "screens_departure", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
   { crate = "samus_intro_turns", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
   { crate = "game_mode", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
-  { crate = "vector_file", wrappers = ["audio_transport", "boss_ceres_ridley", "enemy_interactions", "game_mode", "shared_random", "game_sprite_budget", "game_time", "interface_hud", "run_progress", "samus_appearance", "samus_health", "samus_intro_entry", "samus_intro_turns", "samus_movement", "save_files", "screens_blackout", "scenes", "screens_departure", "screens_explosion", "screens_zebes", "weapons_projectiles", "world_blocks", "world_camera", "world_doors", "world_intro_rooms", "world_landing_load", "effects", "world_shaft_entry"], reason = "MODEL §4: the clean models' vector tests read their vector files through it" },
+  { crate = "vector_file", wrappers = ["audio_transport", "boss_ceres_ridley", "enemy_interactions", "game_mode", "shared_random", "game_sprite_budget", "game_time", "interface_hud", "run_progress", "samus_appearance", "samus_health", "samus_intro_entry", "samus_intro_turns", "samus_movement", "save_files", "screens_blackout", "scenes", "screens_departure", "screens_zebes", "weapons_projectiles", "world_blocks", "world_camera", "world_doors", "world_intro_rooms", "world_landing_load", "effects", "world_shaft_entry"], reason = "MODEL §4: the clean models' vector tests read their vector files through it" },
 ]
 
 # Only these versions may run a build script; a workspace crate's is refused.

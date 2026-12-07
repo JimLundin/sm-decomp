@@ -5,12 +5,12 @@ use super::{explosion, landing_site, zebes};
 use crate::production::{ProductionOutputs, scene_mode};
 use crate::state::video::{Oam, VRAM_WORDS, Video};
 use data::id::DoorwayId;
+use scenes::explosion::state::ExplosionStage;
 use screens_departure::{
     CarriedDestination, CutEnd, CutTaken, DepartureScene, DepartureState, EntryDoor,
     FlightDestination, FlightStart, InheritedRun, LoaderWork, RandomDraw, SceneReport,
     StationHandsOn, StationStage, take_cut,
 };
-use screens_explosion::explosion::ExplosionStage;
 use types::Parts;
 use types::ceres_blackout::FinishedPasses;
 use types::save_files::RunSnapshot;
@@ -469,8 +469,8 @@ impl Carry {
             }
             explosion::Pages::Ship(region, map) => self.low_map(
                 match region {
-                    screens_explosion::MapRegion::Upper => 0,
-                    screens_explosion::MapRegion::Lower => 0x300,
+                    scenes::explosion::MapRegion::Upper => 0,
+                    scenes::explosion::MapRegion::Lower => 0x300,
                 },
                 map,
             )?,

@@ -1,4 +1,4 @@
-use crate::explosion::{ArtSet, MapDrawing, SpacePalette, StationFlashStyle};
+use crate::explosion::state::{ArtSet, MapDrawing, SpacePalette, StationFlashStyle};
 use types::colour_effects::ColourEffectRef;
 use types::{Fixed, Pair};
 

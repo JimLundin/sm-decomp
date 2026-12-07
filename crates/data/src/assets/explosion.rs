@@ -1,4 +1,4 @@
-pub use screens_explosion::explosion::*;
+pub use scenes::explosion::state::*;
 use types::colour_effects::EffectContent;
 pub use types::{Colour, Pair, Palette};
 

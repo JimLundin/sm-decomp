@@ -1,8 +1,8 @@
-use crate::explosion::{ExplosionScene, ExplosionStage, ExplosionState, PlaneView};
+use crate::explosion::state::{ExplosionScene, ExplosionStage, ExplosionState, PlaneView};
 use types::plane::PlaneZoom;
 
-use crate::events::{MapRegion, SceneEvent};
-use crate::{bursts, plane};
+use crate::explosion::events::{MapRegion, SceneEvent};
+use crate::explosion::{bursts, plane};
 
 const STATION_ZOOM_LIMIT: u16 = 640;
 const DEPARTING_ZOOM: PlaneZoom = PlaneZoom::held(768);

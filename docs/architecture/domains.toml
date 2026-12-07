@@ -45,6 +45,7 @@ name = "boss-ceres-ridley"
 
 [[model]]
 name = "screens-explosion"
+crate = "scenes"
 
 [[model]]
 name = "screens-blackout"

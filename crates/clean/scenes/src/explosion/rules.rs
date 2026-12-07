@@ -1,6 +1,6 @@
 use core::num;
 
-use crate::explosion::HoldFrames;
+use crate::explosion::state::HoldFrames;
 
 const REFERENCE_HOLD_FRAMES: u16 = 192;
 

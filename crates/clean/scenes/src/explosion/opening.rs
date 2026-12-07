@@ -1,13 +1,15 @@
-use crate::explosion::{DarkFrames, ExplosionScene, ExplosionStage, ExplosionState, PlaneView};
+use crate::explosion::state::{
+    DarkFrames, ExplosionScene, ExplosionStage, ExplosionState, PlaneView,
+};
 use types::Pair;
 use types::light::{
     AtEnd, Due, FadeCount, FadeRow, Levels, Pace, Progress, ScreenLight, Way, fade,
 };
 use types::plane::{PlaneAngle, PlanePose, PlaneZoom};
 
-use crate::events::{MusicDelay, MusicRequest, SceneEvent};
-use crate::owners::MusicBusy;
-use crate::{plane, sky};
+use crate::explosion::events::{MusicDelay, MusicRequest, SceneEvent};
+use crate::explosion::owners::MusicBusy;
+use crate::explosion::{plane, sky};
 
 const INITIAL_POSE: PlanePose = PlanePose::at(
     PlaneAngle::SQUARE,

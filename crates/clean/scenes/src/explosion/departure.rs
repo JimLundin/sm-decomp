@@ -1,11 +1,11 @@
-use crate::explosion::{ExplosionStage, ExplosionState, HoldFrames};
+use crate::explosion::state::{ExplosionStage, ExplosionState, HoldFrames};
 use types::Fixed;
 use types::light::{FadeRow, Progress, ScreenLight, Way, fade};
 use types::plane::fixed_at;
 
-use crate::events::SceneEvent;
-use crate::opening::STATION_BRIGHTENS;
-use crate::rules::Rules;
+use crate::explosion::events::SceneEvent;
+use crate::explosion::opening::STATION_BRIGHTENS;
+use crate::explosion::rules::Rules;
 
 pub const SCENE_BLACKS_OUT: FadeRow = FadeRow {
     way: Way::Darken,

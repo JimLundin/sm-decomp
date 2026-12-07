@@ -1,16 +1,14 @@
-#![cfg(not(doctest))]
-
 mod bursts;
 mod departure;
 mod draws;
 mod events;
-pub mod explosion;
 mod frame;
 mod opening;
 mod owners;
 mod plane;
 mod rules;
 mod sky;
+pub mod state;
 mod station;
 
 pub use draws::{

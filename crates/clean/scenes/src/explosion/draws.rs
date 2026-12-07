@@ -1,4 +1,4 @@
-use crate::explosion::{
+use crate::explosion::state::{
     AsteroidField, BackdropFrame, BurstId, DrawingReference, ExplosionScene, ExplosionStage,
     ExplosionState, PictureColours, PieceOffset, SpriteDrawing,
 };
@@ -6,7 +6,7 @@ use types::Pair;
 use types::plane::whole_pixel;
 use types::sprite_budget::{Draw, Pieces};
 
-use crate::{bursts, sky};
+use crate::explosion::{bursts, sky};
 
 const SPRITE_PLANE_COLUMNS: i32 = 512;
 const HIGHEST_SHOWN_ROW: i16 = -32;
