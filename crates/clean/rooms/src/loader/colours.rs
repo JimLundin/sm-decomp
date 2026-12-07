@@ -18,10 +18,15 @@ bounded_quantity! {
     struct PaletteRow(Bounded<u8, 0, LAST_PALETTE_ROW>) as u8;
 }
 
-pub const FLASHING_ROW: SpriteRow = SpriteRow(Bounded::constant::<0>());
-pub const SUIT_ROW: SpriteRow = SpriteRow(Bounded::constant::<4>());
-pub const COMMON_ROW: SpriteRow = SpriteRow(Bounded::constant::<5>());
-pub const BEAM_ROW: SpriteRow = SpriteRow(Bounded::constant::<6>());
+const FLASHING_SPRITE_ROW: u16 = 0;
+const SUIT_SPRITE_ROW: u16 = 4;
+const COMMON_SPRITE_ROW: u16 = 5;
+const BEAM_SPRITE_ROW: u16 = 6;
+
+pub const FLASHING_ROW: SpriteRow = SpriteRow(Bounded::constant::<FLASHING_SPRITE_ROW>());
+pub const SUIT_ROW: SpriteRow = SpriteRow(Bounded::constant::<SUIT_SPRITE_ROW>());
+pub const COMMON_ROW: SpriteRow = SpriteRow(Bounded::constant::<COMMON_SPRITE_ROW>());
+pub const BEAM_ROW: SpriteRow = SpriteRow(Bounded::constant::<BEAM_SPRITE_ROW>());
 
 pub const BACKGROUND_ROWS: usize = 8;
 
