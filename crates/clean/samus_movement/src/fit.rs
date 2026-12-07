@@ -65,7 +65,7 @@ impl Rooms {
 
 impl Samus {
     pub(crate) fn fit<W: World>(&mut self, chosen: Pose, t: &mut Tick<W>) -> Asked<Fitted, W> {
-        let (old, new) = ((t.frame.body)(self.pose), (t.frame.body)(chosen));
+        let (old, new) = (t.radius(self.pose), t.radius(chosen));
         if new.y <= old.y {
             return Ok(Fitted::Taken);
         }
@@ -110,14 +110,20 @@ impl Samus {
     ) -> Asked<Option<Px>, W> {
         let from = Bounds {
             at: self.position,
-            r: (t.frame.body)(pose),
+            r: t.radius(pose),
         };
         let looked = t.up_or_down(from, px(by), probe)?;
         self.take_result(&looked);
         Ok(looked.stop.map(|_| looked.gone))
     }
 
-    fn settle(&mut self, found: Rooms, growth: Px, old: Radius, t: &Tick<impl World>) -> Fitted {
+    fn settle(
+        &mut self,
+        found: Rooms,
+        growth: Px,
+        old: Radius,
+        t: &mut Tick<impl World>,
+    ) -> Fitted {
         if let Some(push) = found.one_sided(growth) {
             self.position.y += px(push);
             return Fitted::Pushed;
@@ -128,7 +134,7 @@ impl Samus {
         if old.y < t.rules.small_body {
             return Fitted::Refused;
         }
-        let crouch = (t.frame.body)(crouched(self.pose.facing));
+        let crouch = t.radius(crouched(self.pose.facing));
         let rise = crouch.y.max(old.y) - old.y;
         self.position.y -= px(rise);
         Fitted::Crouched { rise }

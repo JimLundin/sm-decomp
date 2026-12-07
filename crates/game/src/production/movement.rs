@@ -1,5 +1,4 @@
 use super::{MovementContent, ProductionFault, Unsupported};
-use core::cell::Cell;
 use serde::{Deserialize, Serialize};
 use types::{Buttons, ClipEnd, FiringDirection, Item, Parity, Pose, Radius, Set, Sprite};
 
@@ -20,7 +19,6 @@ impl MovementInputs {
     #[must_use]
     pub const fn frame<'a>(
         &self,
-        body: &'a dyn Fn(Pose) -> Radius,
         cannon_heading: &'a dyn Fn(Pose) -> Option<FiringDirection>,
     ) -> samus_movement::Frame<'a> {
         samus_movement::Frame {
@@ -36,7 +34,6 @@ impl MovementInputs {
             view_left: core::num::Wrapping(0),
             getaway_slowdown: samus_movement::Slowdown::NONE,
             getaway_carry: types::ZERO,
-            body,
             cannon_heading,
         }
     }
@@ -53,7 +50,7 @@ fn with_pose_content<R>(
     current_pose: Pose,
     content: &MovementContent,
     operation: impl FnOnce(
-        &dyn Fn(Pose) -> Radius,
+        &mut dyn FnMut(Pose) -> Radius,
         &dyn Fn(Pose) -> Option<FiringDirection>,
     ) -> Result<R, ProductionFault>,
 ) -> Result<R, ProductionFault> {
@@ -62,19 +59,19 @@ fn with_pose_content<R>(
         .ok_or(ProductionFault::Unsupported(Unsupported::PoseContent(
             current_pose,
         )))?;
-    let missing = Cell::new(None);
-    let body = |pose| {
+    let mut missing = None;
+    let mut body = |pose| {
         content.pose(pose).map_or_else(
             || {
-                missing.set(Some(pose));
+                missing = Some(pose);
                 initial.radius
             },
             |entry| entry.radius,
         )
     };
     let heading = |pose| content.pose(pose).and_then(|entry| entry.cannon_heading);
-    let value = operation(&body, &heading)?;
-    if let Some(pose) = missing.get() {
+    let value = operation(&mut body, &heading)?;
+    if let Some(pose) = missing {
         return Err(ProductionFault::Unsupported(Unsupported::PoseContent(pose)));
     }
     Ok(value)
@@ -90,16 +87,17 @@ pub(super) fn advance_scoped<W: types::World>(
     let pose = samus.pose;
     with_pose_content(pose, content, |body, heading| {
         check_elevator(pose, inputs.elevator_moving)?;
-        Ok(step(samus, &inputs.frame(body, heading), world, rules))
+        Ok(step(samus, &inputs.frame(heading), body, world, rules))
     })
 }
 
 fn step<W: types::World>(
     samus: &mut samus_movement::Samus,
     admitted: &samus_movement::Frame<'_>,
+    body: &mut dyn FnMut(Pose) -> Radius,
     world: &W,
     rules: &samus_movement::Rules,
 ) -> Result<samus_movement::Outcome, samus_movement::Unmoved<W::Reason>> {
-    let moves = samus.moves(admitted, world, rules)?;
+    let moves = samus.moves(admitted, body, world, rules)?;
     Ok(samus.react(moves, None)?)
 }

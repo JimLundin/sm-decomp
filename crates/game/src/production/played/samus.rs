@@ -3,7 +3,6 @@ use super::{Content, Fault, Rules};
 use crate::production::animation;
 use crate::production::connected::inputs::Inputs;
 use crate::production::world::Refusal;
-use core::cell::Cell;
 use core::num::Wrapping;
 use samus_appearance::{Ahead, DashReport, Figure, MissingClip, MoveEvent};
 use samus_movement::{
@@ -254,10 +253,10 @@ impl State {
         let ahead = Ahead::of(&self.appearance, start, content.appearance)
             .map_err(|MissingClip(figure)| Fault::Clip(figure))?;
         let mut samus = self.movement;
-        let missing_body = Cell::new(None);
-        let body = |pose: Pose| {
+        let mut missing_body = None;
+        let mut body = |pose: Pose| {
             content.movement.radius(pose).unwrap_or_else(|| {
-                missing_body.set(Some(pose));
+                missing_body = Some(pose);
                 types::Pair {
                     x: Wrapping(0),
                     y: Wrapping(0),
@@ -278,11 +277,10 @@ impl State {
             view_left: inputs.view_left,
             getaway_slowdown: inputs.getaway_slowdown,
             getaway_carry: inputs.getaway_carry,
-            body: &body,
             cannon_heading: &heading,
         };
         let moves = samus
-            .moves(&frame, world, content.movement_rules)
+            .moves(&frame, &mut body, world, content.movement_rules)
             .map_err(|unmoved| match unmoved {
                 Unmoved::UnknownPose(samus_movement::UnknownPose(pose)) => Fault::Pose(pose),
                 Unmoved::Refused(refused) => Fault::Refused(refused),
@@ -297,9 +295,7 @@ impl State {
         {
             return Err(Fault::Body(pose));
         }
-        missing_body
-            .get()
-            .map_or(Ok((samus, outcome, between)), |pose| Err(Fault::Body(pose)))
+        missing_body.map_or(Ok((samus, outcome, between)), |pose| Err(Fault::Body(pose)))
     }
 }
 
