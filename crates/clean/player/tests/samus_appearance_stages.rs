@@ -1,7 +1,7 @@
 #![cfg(test)]
 
 use enum_map::{Enum, EnumMap};
-use types::BoostStage;
+use player::appearance::BoostStage;
 
 fn members<K: Enum>() -> Vec<K> {
     EnumMap::<K, ()>::default()

@@ -382,7 +382,7 @@ pub(super) struct Choices {
 
 impl From<player::movement::Choices> for Choices {
     fn from(choices: player::movement::Choices) -> Self {
-        const fn class(pose: types::Pose) -> Chosen {
+        const fn class(pose: player::pose::Pose) -> Chosen {
             if pose.action.spins() {
                 Chosen::Spin
             } else {
@@ -401,7 +401,7 @@ struct OrdinaryMovement {
     position: types::Position,
     run: player::movement::Run,
     vertical: player::movement::Vertical,
-    pose: types::Pose,
+    pose: player::pose::Pose,
     choices: Choices,
     seat: player::movement::Seat,
     jump_held: player::movement::JumpHeld,

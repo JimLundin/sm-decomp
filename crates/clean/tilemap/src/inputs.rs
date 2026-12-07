@@ -20,6 +20,13 @@ pub enum HitBy {
     SuperMissile,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
+pub enum Motion {
+    Dashing,
+    Shinesparking,
+    ScrewAttacking,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Request {
     Meets { cell: Cell, meeting: Meeting },

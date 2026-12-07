@@ -1,9 +1,9 @@
 use core::num::Wrapping;
 
+use crate::appearance::clip::{BoostStage, ShownFrames};
 use enum_map::EnumMap;
-use types::{BoostStage, Fixed};
+use types::Fixed;
 
-use crate::appearance::clip::ShownFrames;
 use crate::appearance::state::Laps;
 
 const RESTART_COUNT: u16 = 15;

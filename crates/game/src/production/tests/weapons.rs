@@ -4,7 +4,7 @@ use crate::production::weapons::{ActorOccurrence, DoorOpportunity, QuietBeamWorl
 use crate::state::owned::OwnedState;
 use crate::weapons_projectiles_bridge::{PowerContent, clip_id, firing_direction, heading};
 use data::assets::{projectile as asset, samus};
-use player::movement::FiringDirection;
+use player::pose::FiringDirection;
 use projectiles as beam;
 
 fn content() -> PowerContent {

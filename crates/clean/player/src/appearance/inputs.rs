@@ -1,7 +1,8 @@
+use crate::pose::{Pose, Sprite};
 use enum_map::{Enum, EnumMap};
 use render::RowColours;
 use serde::{Deserialize, Serialize};
-use types::{Fixed, Item, Pose, Set, Sprite, WholeEnergy, bounded_quantity};
+use types::{Fixed, Item, Set, WholeEnergy, bounded_quantity};
 
 use crate::appearance::clip::{Clip, ClipSlowdown, Paces};
 

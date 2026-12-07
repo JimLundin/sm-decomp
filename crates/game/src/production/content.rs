@@ -1,7 +1,7 @@
 use super::AdmissionFault;
 use data::assets::samus::{key::shown_as, map::MAP};
-use player::movement::FiringDirection;
-use types::{Pose, Radius};
+use player::pose::{FiringDirection, Pose};
+use types::Radius;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct PoseContent {

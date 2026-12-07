@@ -1,4 +1,5 @@
-use types::{Action, Side};
+use crate::pose::Action;
+use types::Side;
 
 use crate::appearance::body::BodyContent;
 use crate::appearance::dust::{DustArrival, DustClip, DustDrawing, RoomPoint};

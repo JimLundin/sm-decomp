@@ -7,13 +7,14 @@ use crate::movement::{
     Getaway, GetawaySlowdown, JumpButton, MovementFrame, MovementRules, Outcome, Refused, Samus,
     TravelledDistances, UnknownPose, Unmoved,
 };
+use crate::pose::{FiringDirection, Pose, Sprite};
 use core::num::Wrapping;
 use render::RowColours;
 use serde::{Deserialize, Serialize};
 use types::item_controls::ItemControlOutcome;
 use types::{
-    Buttons, Facing, FiringDirection, Fixed, Hit, Item, Pair, Parity, Parts, Pose, Position,
-    PushFrames, Px, Radius, Set, WholeEnergy, World,
+    Buttons, Facing, Fixed, Hit, Item, Pair, Parity, Parts, Position, PushFrames, Px, Radius, Set,
+    WholeEnergy, World,
 };
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -104,7 +105,7 @@ impl State {
             appearance: AppearanceState::initialized(energy),
             figure: Figure {
                 pose: made.samus.pose,
-                sprite: types::Sprite::Plain,
+                sprite: Sprite::Plain,
             },
             last_draw_jump: made.last_draw,
             travelled: made.travelled,

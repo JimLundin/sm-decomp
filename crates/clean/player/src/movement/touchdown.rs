@@ -1,8 +1,7 @@
 use crate::movement::rules::Bounces;
 use crate::movement::tick::MovementFrame;
-use types::{
-    Action, Parts, QueueAllowance, SoundIdentity, SoundLibrary, SoundRequest, Sprite, VerticalSpeed,
-};
+use crate::pose::{Action, Sprite};
+use types::{Parts, QueueAllowance, SoundIdentity, SoundLibrary, SoundRequest, VerticalSpeed};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum FloorResponseKind {

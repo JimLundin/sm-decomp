@@ -11,7 +11,8 @@ use import::samus::clips::{Clips, figure_of};
 use import::samus::rom_tables::records::animation::AnimationFrame;
 use oracle_record::{Cut, FrameRecord, NmiKind};
 use player::appearance::{ShaftView, Step};
-use types::{Pair, Pose};
+use player::pose::Pose;
+use types::Pair;
 
 pub(in crate::replay) const RULE: &str = "samus-appearance/ElevatorStandingPicture";
 const SEMANTIC_FIELDS: usize = 2;

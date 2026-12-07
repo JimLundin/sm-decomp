@@ -1,7 +1,8 @@
 use super::*;
 use crate::state::owned::OwnedState;
 use core::num::Wrapping;
-use types::{Pair, Set, Sprite};
+use player::pose::Sprite;
+use types::{Pair, Set};
 
 mod audio_checkpoint;
 mod continuation;
@@ -254,7 +255,7 @@ fn restore_refuses_other_rules_content_and_incomplete_state() {
 fn falling_pad_chart_cancels_the_dash_only_on_the_fallback() {
     let (_, content, rules) = movement();
     let mut seed = fixtures::samus();
-    seed.pose.aim = types::Aim::Down;
+    seed.pose.aim = player::pose::Aim::Down;
     seed.run.dash = Wrapping(65536);
     seed.run.dashing = player::movement::Dashing::On;
     let world = empty_world();
@@ -263,13 +264,13 @@ fn falling_pad_chart_cancels_the_dash_only_on_the_fallback() {
     for (button, aim, dash, dashing) in [
         (
             types::Buttons::default(),
-            types::Aim::Down,
+            player::pose::Aim::Down,
             types::ZERO,
             player::movement::Dashing::Off,
         ),
         (
             types::button::UP,
-            types::Aim::Up,
+            player::pose::Aim::Up,
             seed.run.dash,
             player::movement::Dashing::On,
         ),
@@ -291,7 +292,7 @@ fn falling_pad_chart_cancels_the_dash_only_on_the_fallback() {
             panic!("movement outputs");
         };
         let outputs = outputs.movement.unwrap();
-        assert_eq!(after.pose, types::Pose { aim, ..seed.pose });
+        assert_eq!(after.pose, player::pose::Pose { aim, ..seed.pose });
         assert_eq!(after.run.dash, dash);
         assert_eq!(after.run.dashing, dashing);
         assert_eq!(outputs.dash.lost, dashing == player::movement::Dashing::Off);

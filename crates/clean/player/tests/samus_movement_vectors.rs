@@ -7,11 +7,12 @@ use player::movement::{
     Outcome, Phase, Push, PushFrames, Question, Refused, Run, Samus, Seat, SpeedCap,
     TravelDistance, TravelKind, TravelledDistances, Unmoved, Vertical, WallTest,
 };
+use player::pose::{Action, Aim, ClipEnd, Gun, Legs, Pose};
 use serde::Deserialize;
 use types::{
-    Action, Aim, Block, Body, Buttons, Cell, ClipEnd, Facing, Fixed, GridCell, Gun, Heading,
-    Hitbox, Item, LandedFrom, Legs, Pair, Parity, Parts, Pose, Position, Px, Radius, Set, Side,
-    Slope, SlopeFaces, Span, SpanWay, Touch, Turn, Way, World, ZERO, button, fixed,
+    Block, Body, Buttons, Cell, Facing, Fixed, GridCell, Heading, Hitbox, Item, LandedFrom, Pair,
+    Parity, Parts, Position, Px, Radius, Set, Side, Slope, SlopeFaces, Span, SpanWay, Touch, Turn,
+    Way, World, ZERO, button, fixed,
 };
 
 fn receipt(vector: &Vector) -> (Samus, Outcome) {
@@ -30,7 +31,7 @@ fn receipt(vector: &Vector) -> (Samus, Outcome) {
         getaway_carry: ZERO,
         sprite_before_movement: vector
             .sprite_before_movement
-            .unwrap_or(types::Sprite::Plain),
+            .unwrap_or(player::pose::Sprite::Plain),
         cinematic_active: vector.cinematic_active,
         pad: step.pad,
         pressed: step.pressed,
@@ -231,7 +232,7 @@ struct Vector {
     lead_in: Vec<FrameTable>,
     pose: PoseTable,
     next_pose: Option<PoseTable>,
-    sprite_before_movement: Option<types::Sprite>,
+    sprite_before_movement: Option<player::pose::Sprite>,
     #[serde(default)]
     cinematic_active: bool,
     #[serde(default)]
@@ -243,8 +244,8 @@ struct Vector {
     animation_ends: Option<EndName>,
     #[serde(default)]
     spin_turned_far: bool,
-    cannon_heading: Option<player::movement::FiringDirection>,
-    previous_cannon_heading: Option<player::movement::FiringDirection>,
+    cannon_heading: Option<player::pose::FiringDirection>,
+    previous_cannon_heading: Option<player::pose::FiringDirection>,
     hit: Option<HitTable>,
     after: After,
 }
@@ -332,8 +333,8 @@ struct FrameTable {
     animation_ends: Option<EndName>,
     #[serde(default)]
     spin_turned_far: bool,
-    cannon_heading: Option<player::movement::FiringDirection>,
-    previous_cannon_heading: Option<player::movement::FiringDirection>,
+    cannon_heading: Option<player::pose::FiringDirection>,
+    previous_cannon_heading: Option<player::pose::FiringDirection>,
     hit: Option<HitTable>,
 }
 
@@ -974,7 +975,7 @@ impl Signed {
 
 #[derive(Deserialize)]
 #[serde(try_from = "String")]
-struct PendingAim(Option<player::movement::FiringDirection>);
+struct PendingAim(Option<player::pose::FiringDirection>);
 
 impl TryFrom<String> for PendingAim {
     type Error = String;
@@ -992,10 +993,10 @@ impl TryFrom<String> for PendingAim {
 #[derive(serde::Serialize, Deserialize, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct AimCheckpoint {
-    aim: Option<player::movement::FiringDirection>,
+    aim: Option<player::pose::FiringDirection>,
 }
 
-fn show_aim(aim: Option<player::movement::FiringDirection>) -> String {
+fn show_aim(aim: Option<player::pose::FiringDirection>) -> String {
     aim.map_or_else(|| "None".to_owned(), |aim| format!("{aim:?}"))
 }
 
@@ -1931,7 +1932,7 @@ fn run(vector: &Vector) -> Vec<String> {
             getaway_carry: ZERO,
             sprite_before_movement: vector
                 .sprite_before_movement
-                .unwrap_or(types::Sprite::Plain),
+                .unwrap_or(player::pose::Sprite::Plain),
             cinematic_active: vector.cinematic_active,
             pad: step.pad,
             pressed: step.pressed,
@@ -2758,7 +2759,7 @@ after = { pose = { body = "Upright", action = "TakingOff", facing = "Right" } }
 
 #[test]
 fn every_firing_direction_is_published_and_checkpointed_unchanged() {
-    use player::movement::FiringDirection;
+    use player::pose::FiringDirection;
     let directions = [
         FiringDirection::Left,
         FiringDirection::Right,
@@ -2842,7 +2843,7 @@ fn ordinary_call_delivers_outputs_and_comparison_checks_transport_fields() {
         view_left: Wrapping(0),
         getaway_slowdown: player::movement::GetawaySlowdown::NONE,
         getaway_carry: ZERO,
-        sprite_before_movement: types::Sprite::Plain,
+        sprite_before_movement: player::pose::Sprite::Plain,
         cinematic_active: false,
         pad: step.pad,
         pressed: step.pressed,
@@ -3194,7 +3195,7 @@ fn getaway_frame() -> MovementFrame<'static> {
         view_left: Wrapping(0),
         getaway_slowdown: player::movement::GetawaySlowdown::NONE,
         getaway_carry: ZERO,
-        sprite_before_movement: types::Sprite::Plain,
+        sprite_before_movement: player::pose::Sprite::Plain,
         cinematic_active: false,
         pad: Buttons(0),
         pressed: Buttons(0),

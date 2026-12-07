@@ -1,6 +1,8 @@
-use types::{BoostStage, Item};
+use crate::appearance::clip::{
+    BoostStage, Branch, Clip, Control, Hold, Instruction, Pace, Paces, Step,
+};
+use types::Item;
 
-use crate::appearance::clip::{Branch, Clip, Control, Hold, Instruction, Pace, Paces, Step};
 use crate::appearance::inputs::Inputs;
 use crate::appearance::rules::AppearanceRules;
 use crate::appearance::run::{boosting_lap_stage, hold_on, next_stage, stride};

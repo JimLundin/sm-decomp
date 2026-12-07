@@ -4,10 +4,10 @@ use game::production::{
 };
 use game::state::owned::OwnedState;
 use player::movement::{Direction, FloorResponseKind};
+use player::pose::Action;
 use serde::Deserialize;
 use sound::{CueId, QueueAllowance, SenderProgress, SoundGroup};
 use std::collections::VecDeque;
-use types::Action;
 
 use super::super::{
     compare::Observation, data_failure, readers::ExpectedCut, result::Outcome, sender_offer,

@@ -2842,7 +2842,6 @@ collision body and speed content come from the existing pose and room inputs.
 ## Source references
 
 - [src/movement/change.rs](../../crates/clean/player/src/movement/change.rs)
-  - `TransitionFiringAim` (`FiringDirection`)
   - `WallJump` (`Samus::take_pose`)
 - [src/movement/collide.rs](../../crates/clean/player/src/movement/collide.rs)
   - `TravelledDistances` (`Axis::signed_travel`, `Moved::accepted`)
@@ -2888,6 +2887,8 @@ collision body and speed content come from the existing pose and room inputs.
   - `TravelledDistances` (`Direction`, `DirectionalTravels`, module, `TravelDistance`,
     `TravelDistance::ZERO`, `TravelKind`, `TravelledDistances`, `TravelledDistances::default`,
     `TravelledDistances::fresh`, `TravelledDistances::record`, `TravelledDistances::refresh`)
+- [src/pose.rs](../../crates/clean/player/src/pose.rs)
+  - `TransitionFiringAim` (`FiringDirection`)
 - [tests/samus_movement_ordinary.rs](../../crates/clean/player/tests/samus_movement_ordinary.rs)
   - `Jumping` (`a_passage_then_an_active_frame_keep_one_history`,
     `an_active_frame_after_a_passage_counts_against_the_last_draw`)

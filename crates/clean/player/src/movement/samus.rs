@@ -6,8 +6,9 @@ use crate::movement::knockback::Knockback;
 use crate::movement::run::Run;
 use crate::movement::tick::{MovementFrame, Tick};
 use crate::movement::vertical::Vertical;
-use types::{Action, Aim, Body, Buttons, Cell, Facing, Fixed, Hit, Item, Pose, Position};
-use types::{Parts, Set, Sprite, Touch, World, ZERO, button::SHOOT};
+use crate::pose::{Action, Aim, Pose, Sprite};
+use types::{Body, Buttons, Cell, Facing, Fixed, Hit, Item, Parts, Position};
+use types::{Set, Touch, World, ZERO, button::SHOOT};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Choices {
@@ -97,7 +98,7 @@ pub struct Outcome {
     pub floor_response: Option<crate::movement::touchdown::FloorResponse>,
     pub touchdown_requests: Vec<types::SoundRequest>,
     pub touchdown_graphics: bool,
-    pub pending_aim: Option<crate::movement::change::FiringDirection>,
+    pub pending_aim: Option<crate::pose::FiringDirection>,
     pub travelled: crate::movement::travel::DirectionalTravels,
     pub wall_test: WallTest,
     pub recorded_choice: Option<Pose>,

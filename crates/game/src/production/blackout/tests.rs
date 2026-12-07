@@ -293,7 +293,8 @@ fn standing_art() -> crate::samus_appearance_bridge::elevator::Art {
 
 fn standing_frame() -> StandingFrame {
     use player::appearance::{ElevatorProjection, ShaftView, Step};
-    use types::{Action, Aim, Body, Facing, Gun, Legs, Pair, Pose};
+    use player::pose::{Action, Aim, Gun, Legs, Pose};
+    use types::{Body, Facing, Pair};
 
     StandingFrame {
         pose: Pose {
@@ -394,7 +395,7 @@ fn standing_rows_and_oam_wait_for_publication_across_a_checkpoint() {
 #[test]
 fn unsupported_standing_looks_leave_the_room_unchanged() {
     use player::appearance::Step;
-    use types::{Aim, Pose};
+    use player::pose::{Aim, Pose};
 
     let (mut state, mut content) = pending();
     lit_room(

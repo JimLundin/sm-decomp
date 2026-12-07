@@ -1,9 +1,10 @@
 use crate::movement::rows::Met;
 use crate::movement::rules::MovementRules;
 use crate::movement::tick::MovementFrame;
+use crate::pose::{Action, Pose};
 use core::num::Wrapping;
+use types::Buttons;
 use types::button::JUMP;
-use types::{Action, Buttons, Pose};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum FrameBefore {

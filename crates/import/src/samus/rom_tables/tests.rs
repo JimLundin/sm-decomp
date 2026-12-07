@@ -1,7 +1,7 @@
 use super::*;
 use crate::rom::Rom;
 use crate::samus::rom_tables::records::{PoseFacing, Shot};
-use player::movement::FiringDirection;
+use player::pose::FiringDirection;
 
 #[test]
 fn every_movement_type_round_trips_and_1c_is_an_error() {

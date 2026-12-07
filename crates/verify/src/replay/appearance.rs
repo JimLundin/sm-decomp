@@ -6,12 +6,13 @@ use import::samus::clips::{Clips, Imported};
 use import::samus::rom_tables::records::animation::AnimationFrame;
 use import::samus::rom_tables::records::{MovementType, Poses};
 use player::appearance::{
-    Activity, Animation, AppearanceFrame, AppearanceState, CannonDelay, Charge, ChargeGlowPosition,
-    ColourSequences, Dash, FramePart, Frames, GrappleActivity, HurtCount, Inputs, Laps, LapsLeft,
-    Liquid, MoveEvent, PaletteOpportunity, Playhead, PulseObservations, Reading, Suit, VisorDelay,
-    VisorStep,
+    Activity, Animation, AppearanceFrame, AppearanceState, BoostStage, CannonDelay, Charge,
+    ChargeGlowPosition, ColourSequences, Dash, FramePart, Frames, GrappleActivity, HurtCount,
+    Inputs, Laps, LapsLeft, Liquid, MoveEvent, PaletteOpportunity, Playhead, PulseObservations,
+    Reading, Suit, VisorDelay, VisorStep,
 };
-use types::{Action, BoostStage, Item, Set, WholeEnergy};
+use player::pose::Action;
+use types::{Item, Set, WholeEnergy};
 
 pub struct Content {
     pub appearance: AppearanceContent,
@@ -256,8 +257,8 @@ pub(super) fn running_animation(
 }
 
 fn running(figure: player::appearance::Figure) -> Result<(), Outcome> {
-    if figure.pose.action != types::Action::Running
-        || figure.sprite != types::Sprite::Plain
+    if figure.pose.action != player::pose::Action::Running
+        || figure.sprite != player::pose::Sprite::Plain
         || !matches!(
             figure.pose.facing,
             types::Facing::Left | types::Facing::Right

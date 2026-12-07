@@ -23,7 +23,6 @@ pub use types::{QueueAllowance, SoundIdentity, SoundLibrary, SoundRequest, Verti
 
 pub use travel::{Direction, DirectionalTravels, TravelDistance, TravelKind, TravelledDistances};
 
-pub use change::FiringDirection;
 pub use chart::{Choice, Decider, Moment};
 pub use created::NewSamus;
 pub use getaway::{DeferredMotion, Getaway, GetawaySlowdown};

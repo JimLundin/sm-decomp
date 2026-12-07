@@ -14,8 +14,9 @@ use crate::movement::situation::classify;
 use crate::movement::tick::{MovementFrame, Tick};
 use crate::movement::touchdown::opportunities;
 use crate::movement::vertical::Contact;
+use crate::pose::{Action, Pose};
 use core::num;
-use types::{Action, Cell, Hit, Parts, Pose, Position, Px, Radius, Side, World, px};
+use types::{Cell, Hit, Parts, Position, Px, Radius, Side, World, px};
 
 const VIEW_CENTRE: Px = num::Wrapping(128);
 const FIT_HEIGHT: Px = num::Wrapping(21);

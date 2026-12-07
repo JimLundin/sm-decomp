@@ -9,8 +9,9 @@ use crate::movement::tick::Tick;
 use crate::movement::touchdown::FloorResponse;
 use crate::movement::travel::{DirectionalTravels, TravelDistance, TravelledDistances};
 use crate::movement::vertical::Course;
+use crate::pose::Action;
 use types::button::{JUMP, LEFT, SIDES};
-use types::{Action, Facing, Fixed, Heading, Parts, Side, World, ZERO, px};
+use types::{Facing, Fixed, Heading, Parts, Side, World, ZERO, px};
 
 pub struct MovesMade {
     pub met: Option<Met>,

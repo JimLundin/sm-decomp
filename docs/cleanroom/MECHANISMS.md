@@ -119,7 +119,6 @@ doesn't read them, but a model builds with them in the same way.
 | --- | --- |
 | `Fixed`, `Px`, `Pair` | a position or a speed in pixels and subpixels, and a pair of them |
 | `GridCell`, `Span`, `Touch`, the `World` trait | moving against the room's grid one axis at a time, and what she meets there |
-| `Pose` and its parts | what Samus is doing: her body, action, aim, legs and facing |
 | `ControllerButton`, `Buttons` | the pad as named buttons, and a set of them |
 | `SoundRequest`, `SoundIdentity`, `QueueAllowance` | a sound a frame asks for, and how many the queue takes |
 | `Hit`, `PushFrames` | a hit she takes, and the frames it pushes her |

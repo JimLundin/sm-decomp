@@ -52,8 +52,9 @@ use passage::Passing;
 use player::PlayerReport;
 use player::appearance::Figure;
 use player::health::PlayedFrame;
+use player::pose::Pose;
 use rooms::doors::{Activity, COLOURS, ColourGroup, Doors, Palette, RoomCall, Scene};
-use types::{Item, Pose};
+use types::Item;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Content {
