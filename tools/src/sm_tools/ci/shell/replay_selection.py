@@ -227,6 +227,11 @@ def baseline_parts(
     )
 
 
+def report_failures(named: Sequence[str], *, passed: bool) -> None:
+    if not passed and named:
+        print(failed_line(named), flush=True)
+
+
 def run_baseline(receipt: str) -> int:
     checkout = Path.cwd()
     environment = dict(os.environ)
@@ -293,9 +298,9 @@ def run_baseline(receipt: str) -> int:
         root=checkout,
         environment=environment,
     )
-    named = (*failures(witness_log), *shard_failures)
-    if not result.passed and named:
-        print(failed_line(named), flush=True)
+    report_failures(
+        (*failures(witness_log), *shard_failures), passed=result.passed
+    )
     return 0 if result.passed else status or 1
 
 

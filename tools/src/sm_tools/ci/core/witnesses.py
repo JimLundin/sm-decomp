@@ -83,6 +83,26 @@ def single_test(name: str, included: str) -> FrozenList[str]:
     return FrozenList((name, "--exact", included, "--color", "never"))
 
 
+def panic_site(status: int, stdout: str) -> str:
+    found = PANIC.search(stdout) if status else None
+    return f" at {found.group(1)}" if found else ""
+
+
+def completion(
+    verdict: Verdict, name: str, status: int, stdout: str
+) -> Completion:
+    reproduce = FrozenList((
+        f"Reproduce with uv run --locked --project tools run witnesses {name}",
+    ))
+    return Completion(
+        passed=status == 0,
+        lines=FrozenList((
+            f"{verdict.label} {name}{panic_site(status, stdout)}",
+            *(reproduce if status else ()),
+        )),
+    )
+
+
 def verdict_without_output(name: str, status: int, stdout: str) -> Completion:
     summary = SUMMARY.findall(stdout)
     for verdict in VERDICTS:
@@ -91,18 +111,7 @@ def verdict_without_output(name: str, status: int, stdout: str) -> Completion:
             and summary == [(verdict.summary, *verdict.counts)]
             and f"test {name} ... {verdict.summary}" in stdout.splitlines()
         ):
-            reproduce = FrozenList((
-                f"Reproduce with uv run --locked --project tools run witnesses {name}",
-            ))
-            found = PANIC.search(stdout) if status else None
-            place = f" at {found.group(1)}" if found else ""
-            return Completion(
-                passed=status == 0,
-                lines=FrozenList((
-                    f"{verdict.label} {name}{place}",
-                    *(reproduce if status else ()),
-                )),
-            )
+            return completion(verdict, name, status, stdout)
     message = (
         f"{name}: libtest did not complete the required test (exit {status})"
     )

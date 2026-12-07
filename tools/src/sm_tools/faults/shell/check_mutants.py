@@ -498,8 +498,10 @@ def replay_selectable(
         found = FrozenList(until_missing(results))
     baselines = FrozenOrderedDict(zip(cases, found, strict=False))
     check_phase(build.tree, frozen, "baseline phase")
-    if len(baselines) != len(cases):
-        return FrozenList((f"BASELINE FAILED {cases[len(baselines)]}",))
+    unchecked = FrozenList(case for case in cases if case not in baselines)
+    if unchecked:
+        first, *_ = unchecked
+        return FrozenList((f"BASELINE FAILED {first}",))
     fault_jobs = FrozenList(
         functools.partial(check_fault, build, ordinal, entry, baseline)
         for ordinal, entry in enumerate(faults, 1)

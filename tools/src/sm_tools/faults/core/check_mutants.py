@@ -378,6 +378,17 @@ def baseline_verdict(case: str, replay: Replay) -> Logged[Receipt | None]:
     return Logged(baseline, FrozenList((started, f"BASELINE PASS {case}")))
 
 
+def fault_failure(
+    entry: Fault, detection: Logged[Receipt | None], *, restored: bool
+) -> str | None:
+    if restored:
+        return None
+    if detection.value is not None:
+        return f"NOT RESTORED {entry.name}: {entry.case}"
+    undetected, *_ = detection.lines
+    return undetected
+
+
 def fault_verdict(
     entry: Fault,
     faulty: Replay,
@@ -387,15 +398,8 @@ def fault_verdict(
 ) -> Logged[str | None]:
     detection = detected(entry, faulty, crashes)
     restoration = restored_pass(entry, restored, baseline, detection.value)
-    failure = (
-        None
-        if restoration.value
-        else detection.lines[0]
-        if detection.value is None
-        else f"NOT RESTORED {entry.name}: {entry.case}"
-    )
     return Logged(
-        failure,
+        fault_failure(entry, detection, restored=restoration.value),
         FrozenList((
             replay_timing(entry.case, faulty),
             *detection.lines,

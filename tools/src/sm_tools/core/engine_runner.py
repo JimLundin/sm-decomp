@@ -7,7 +7,6 @@ lazy from pathlib import PurePath
 
 from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
-# A suite's reason is its log's last line, and CI shows only that line.
 SHOWN_FAILURES = 5
 FAILURE_WIDTH = 200
 

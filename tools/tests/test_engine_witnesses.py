@@ -176,7 +176,8 @@ def test_a_failed_witness_names_its_panic_site_but_not_its_output() -> None:
     done = verdict_without_output(FIRST, 101, LIBTEST_FAILURE)
     named = f"TEST FAILURE {FIRST} at crates/verify/src/replay/first.rs:2:31"
     assert not done.passed
-    assert done.lines[0] == named
+    first, *_ = done.lines
+    assert first == named
     assert failures(("witness log", *done.lines)) == (named,)
     assert "fixture contents" not in "\n".join(done.lines)
 
