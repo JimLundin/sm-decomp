@@ -1,6 +1,8 @@
 use data::assets::zebes::Zebes;
 use effects::palette::Request;
-use scenes::zebes::{ColourEffectRequest, Handoff, RestoreFullEnergy, ZebesReport, ZebesStage};
+use scenes::zebes::{
+    ColourEffectRequest, LandingHandoff, RestoreFullEnergy, ZebesReport, ZebesStage,
+};
 use serde::{Deserialize, Serialize};
 use types::colour_effects::ColourEffectsState;
 use types::zebes::SubtitleChoice;
@@ -171,7 +173,7 @@ impl State {
             self.finished = self.finished.wrapping_add(1);
             self.draw(content, &scene)?;
         }
-        if let Some(Handoff {
+        if let Some(LandingHandoff {
             health: RestoreFullEnergy,
             ..
         }) = scene.requests.handoff
