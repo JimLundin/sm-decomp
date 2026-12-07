@@ -91,7 +91,7 @@ fn rule_and_file_lookup_preserve_passing_witness_and_held_boundaries() {
         .select(
             &index,
             &Selection {
-                path: Some("crates/clean/samus_movement/src/travel.rs".to_owned()),
+                path: Some("crates/clean/player/src/movement/travel.rs".to_owned()),
                 ..Selection::default()
             },
         )
@@ -150,7 +150,7 @@ fn rule_and_file_lookup_preserve_passing_witness_and_held_boundaries() {
                 .map(|target| (target.role, target.path.as_str()))
                 .collect::<Vec<_>>(),
             [
-                (Role::Model, "crates/clean/samus_movement/src/travel.rs"),
+                (Role::Model, "crates/clean/player/src/movement/travel.rs"),
                 (Role::Adapter, "crates/game/src/production/movement.rs"),
             ]
         );
@@ -363,7 +363,7 @@ fn combined_selectors_intersect_and_unrelated_cases_fail() {
             CaseId("integrated/missing-dependency-closure".to_owned()),
         ],
         rule: Some("samus-movement/TravelledDistances".to_owned()),
-        path: Some("crates/clean/samus_movement/src/travel.rs".to_owned()),
+        path: Some("crates/clean/player/src/movement/travel.rs".to_owned()),
     };
     assert_eq!(mapping.select(&index, &selection).unwrap().len(), 2);
     let unrelated = Selection {
@@ -409,7 +409,7 @@ fn command_queries_round_trip_typed_contracts_and_reviewed_requirements() {
         ("--case", "movement/W15"),
         ("--rule", travel),
         ("--rule", "samus-movement/TouchedCells"),
-        ("--path", "crates/clean/samus_movement/src/travel.rs"),
+        ("--path", "crates/clean/player/src/movement/travel.rs"),
     ] {
         let mut args = prefix.clone();
         args.extend([flag.to_owned(), selector.to_owned()]);

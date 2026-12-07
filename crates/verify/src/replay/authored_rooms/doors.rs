@@ -378,7 +378,7 @@ impl Approach {
         &self,
         world: &MovementWorld,
         motion: &Motion,
-    ) -> (samus_movement::Samus, Vec<Touch>) {
+    ) -> (player::movement::Samus, Vec<Touch>) {
         let samus = self.samus(motion);
         let [x, y] = self.radius.map(Wrapping);
         let mut grounded = world.clone();
@@ -386,12 +386,12 @@ impl Approach {
         movement::advance(samus, Pair { x, y }, None, &motion.pad, &grounded)
     }
 
-    fn samus(&self, motion: &Motion) -> samus_movement::Samus {
+    fn samus(&self, motion: &Motion) -> player::movement::Samus {
         let mut samus =
-            samus_movement::Samus::appears(position(self.position), motion.facing).samus;
+            player::movement::Samus::appears(position(self.position), motion.facing).samus;
         samus.pose.body = self.body;
         samus.pose.action = self.action;
-        samus.choices = samus_movement::Choices::starting_in(samus.pose);
+        samus.choices = player::movement::Choices::starting_in(samus.pose);
         samus.run.way = if motion.speed_x.starts_with('-') {
             types::Side::Left
         } else {

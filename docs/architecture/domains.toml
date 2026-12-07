@@ -25,6 +25,7 @@ crate = "sound"
 
 [[model]]
 name = "samus-movement"
+crate = "player"
 
 [[model]]
 name = "world-camera"

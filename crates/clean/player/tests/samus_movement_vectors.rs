@@ -1,7 +1,7 @@
 #![cfg(test)]
 
 use core::num::Wrapping;
-use samus_movement::{
+use player::movement::{
     Bounces, Carry, Choices, Dashing, Direction, DirectionalTravels, DrawnJumpHistory, Frame,
     FrameBefore, Getaway, Hit, JumpButton, JumpHeld, Knockback, Met, Moment, Outcome, Phase, Push,
     PushFrames, Question, Refused, Rules, Run, Samus, Seat, SpeedCap, TravelDistance, TravelKind,
@@ -26,7 +26,7 @@ fn receipt(vector: &Vector) -> (Samus, Outcome) {
     let world = room(&vector.world);
     let frame = Frame {
         view_left: Wrapping(0),
-        getaway_slowdown: samus_movement::Slowdown::NONE,
+        getaway_slowdown: player::movement::Slowdown::NONE,
         getaway_carry: ZERO,
         sprite_before_movement: vector
             .sprite_before_movement
@@ -243,8 +243,8 @@ struct Vector {
     animation_ends: Option<EndName>,
     #[serde(default)]
     spin_turned_far: bool,
-    cannon_heading: Option<samus_movement::FiringDirection>,
-    previous_cannon_heading: Option<samus_movement::FiringDirection>,
+    cannon_heading: Option<player::movement::FiringDirection>,
+    previous_cannon_heading: Option<player::movement::FiringDirection>,
     hit: Option<HitTable>,
     after: After,
 }
@@ -332,8 +332,8 @@ struct FrameTable {
     animation_ends: Option<EndName>,
     #[serde(default)]
     spin_turned_far: bool,
-    cannon_heading: Option<samus_movement::FiringDirection>,
-    previous_cannon_heading: Option<samus_movement::FiringDirection>,
+    cannon_heading: Option<player::movement::FiringDirection>,
+    previous_cannon_heading: Option<player::movement::FiringDirection>,
     hit: Option<HitTable>,
 }
 
@@ -966,7 +966,7 @@ impl Signed {
 
 #[derive(Deserialize)]
 #[serde(try_from = "String")]
-struct PendingAim(Option<samus_movement::FiringDirection>);
+struct PendingAim(Option<player::movement::FiringDirection>);
 
 impl TryFrom<String> for PendingAim {
     type Error = String;
@@ -984,10 +984,10 @@ impl TryFrom<String> for PendingAim {
 #[derive(serde::Serialize, Deserialize, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct AimCheckpoint {
-    aim: Option<samus_movement::FiringDirection>,
+    aim: Option<player::movement::FiringDirection>,
 }
 
-fn show_aim(aim: Option<samus_movement::FiringDirection>) -> String {
+fn show_aim(aim: Option<player::movement::FiringDirection>) -> String {
     aim.map_or_else(|| "None".to_owned(), |aim| format!("{aim:?}"))
 }
 
@@ -1917,7 +1917,7 @@ fn run(vector: &Vector) -> Vec<String> {
         };
         let frame = Frame {
             view_left: Wrapping(0),
-            getaway_slowdown: samus_movement::Slowdown::NONE,
+            getaway_slowdown: player::movement::Slowdown::NONE,
             getaway_carry: ZERO,
             sprite_before_movement: vector
                 .sprite_before_movement
@@ -2748,7 +2748,7 @@ after = { pose = { body = "Upright", action = "TakingOff", facing = "Right" } }
 
 #[test]
 fn every_firing_direction_is_published_and_checkpointed_unchanged() {
-    use samus_movement::FiringDirection;
+    use player::movement::FiringDirection;
     let directions = [
         FiringDirection::Left,
         FiringDirection::Right,
@@ -2830,7 +2830,7 @@ fn ordinary_call_delivers_outputs_and_comparison_checks_transport_fields() {
     let mut samus = start(&vector.before, step.pose);
     let frame = Frame {
         view_left: Wrapping(0),
-        getaway_slowdown: samus_movement::Slowdown::NONE,
+        getaway_slowdown: player::movement::Slowdown::NONE,
         getaway_carry: ZERO,
         sprite_before_movement: types::Sprite::Plain,
         cinematic_active: false,
@@ -3182,7 +3182,7 @@ fn getaway_travels(table: Option<[Signed; 4]>) -> DirectionalTravels {
 fn getaway_frame() -> Frame<'static> {
     Frame {
         view_left: Wrapping(0),
-        getaway_slowdown: samus_movement::Slowdown::NONE,
+        getaway_slowdown: player::movement::Slowdown::NONE,
         getaway_carry: ZERO,
         sprite_before_movement: types::Sprite::Plain,
         cinematic_active: false,
@@ -3251,7 +3251,7 @@ fn check_getaway_successor(vector: &GetawayVector, after: &GetawaySuccessor, mut
     assert_eq!(outcome.travelled, travel, "{name}: successor travel");
     assert_eq!(
         outcome.floor_response.map(|response| response.kind),
-        Some(samus_movement::FloorResponseKind::UprightTouchdown),
+        Some(player::movement::FloorResponseKind::UprightTouchdown),
         "{name}: ordinary landing response"
     );
     assert_eq!(samus.run.speed, ZERO, "{name}: successor speed");
@@ -3320,7 +3320,7 @@ fn check_getaway(vector: &GetawayVector) {
         };
         let frame = Frame {
             view_left: Wrapping(vector.view_left),
-            getaway_slowdown: samus_movement::Slowdown::new(vector.slowdown).unwrap(),
+            getaway_slowdown: player::movement::Slowdown::new(vector.slowdown).unwrap(),
             getaway_carry: vector.carry.map_or(ZERO, Signed::value),
             ..getaway_frame()
         };
@@ -3446,9 +3446,9 @@ fn getaway_retains_non_leap_candidates_and_their_commands() {
         action: Action::Falling,
         ..samus.pose
     };
-    moves.supply_getaway_candidate(Some(samus_movement::Choice {
-        effects: &[samus_movement::Effect::AlongHerFacing],
-        ..samus_movement::Choice::instead(candidate)
+    moves.supply_getaway_candidate(Some(player::movement::Choice {
+        effects: &[player::movement::Effect::AlongHerFacing],
+        ..player::movement::Choice::instead(candidate)
     }));
     let resolved = samus.react(moves, None).unwrap();
     assert_eq!(resolved.recorded_choice, Some(candidate));
@@ -3623,15 +3623,15 @@ impl ReleaseHeading {
 }
 
 impl HistoryTurn {
-    fn candidate(&self) -> Option<samus_movement::Choice> {
+    fn candidate(&self) -> Option<player::movement::Choice> {
         let pose = self.choice?.model()?;
         let effects = match self.command {
-            Some(HistoryCommand::EndDash) => &[samus_movement::Effect::LoseDash][..],
+            Some(HistoryCommand::EndDash) => &[player::movement::Effect::LoseDash][..],
             None => &[],
         };
-        Some(samus_movement::Choice {
+        Some(player::movement::Choice {
             effects,
-            ..samus_movement::Choice::instead(pose)
+            ..player::movement::Choice::instead(pose)
         })
     }
 
@@ -3773,7 +3773,7 @@ radius = 21
         let label = turn.turn;
         let stop = release.filter(|_| label == GetawayTurn::Release);
         if let Some(base) = stop {
-            frame.getaway_slowdown = samus_movement::Slowdown::new(base.slowdown).unwrap();
+            frame.getaway_slowdown = player::movement::Slowdown::new(base.slowdown).unwrap();
             frame.getaway_carry = base.carry.map_or(ZERO, Signed::value);
         }
         let out = turn.play(&mut samus, &frame, &mut body, &world);
@@ -3846,16 +3846,16 @@ fn getaway_release_drops_the_command_when_fit_substitutes_a_pose() {
         _ => px_pair([5, 21]),
     };
     let frame = Frame {
-        getaway_slowdown: samus_movement::Slowdown::new(base.slowdown).unwrap(),
+        getaway_slowdown: player::movement::Slowdown::new(base.slowdown).unwrap(),
         getaway_carry: base.carry.map_or(ZERO, Signed::value),
         ..getaway_frame()
     };
     let rules = Rules::default();
     let mut moves = samus.moves(&frame, &mut body, &world, &rules).unwrap();
-    moves.supply_getaway_candidate(Some(samus_movement::Choice {
+    moves.supply_getaway_candidate(Some(player::movement::Choice {
         effects: &[
-            samus_movement::Effect::LoseDash,
-            samus_movement::Effect::AlongHerFacing,
+            player::movement::Effect::LoseDash,
+            player::movement::Effect::AlongHerFacing,
         ],
         ..release.candidate().unwrap()
     }));

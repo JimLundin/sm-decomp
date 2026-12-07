@@ -1,7 +1,7 @@
-use crate::collide::{Bounds, Probe};
-use crate::refused::Asked;
-use crate::samus::Samus;
-use crate::tick::Tick;
+use crate::movement::collide::{Bounds, Probe};
+use crate::movement::refused::Asked;
+use crate::movement::samus::Samus;
+use crate::movement::tick::Tick;
 use core::num::Wrapping;
 use types::{Action, Aim, Body, Facing, Gun, Legs, Pose, Px, Radius, World, px};
 

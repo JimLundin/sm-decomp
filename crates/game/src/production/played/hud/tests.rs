@@ -76,7 +76,7 @@ fn a_running_countdown_takes_the_rhythm_of_the_count_of_finished_frames_state_ca
 
 fn inputs_after<'a>(
     played: &State,
-    after: &samus_movement::Samus,
+    after: &player::movement::Samus,
     content: &'a super::super::Content,
 ) -> interface_hud::FrameInputs<'a> {
     super::hud_inputs(

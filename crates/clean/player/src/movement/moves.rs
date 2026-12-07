@@ -1,13 +1,13 @@
-use crate::collide::{Moved, Probe, Stop, vertical_heading};
-use crate::getaway::{Getaway, displacement};
-use crate::knockback::Push;
-use crate::refused::Asked;
-use crate::rows::{Doing, Footing, Met, Moves, Situation};
-use crate::run::{Dashing, Stride, running_with_run_held};
-use crate::samus::{Samus, Seat, WallTest};
-use crate::tick::Tick;
-use crate::travel::TravelledDistances;
-use crate::vertical::Course;
+use crate::movement::collide::{Moved, Probe, Stop, vertical_heading};
+use crate::movement::getaway::{Getaway, displacement};
+use crate::movement::knockback::Push;
+use crate::movement::refused::Asked;
+use crate::movement::rows::{Doing, Footing, Met, Moves, Situation};
+use crate::movement::run::{Dashing, Stride, running_with_run_held};
+use crate::movement::samus::{Samus, Seat, WallTest};
+use crate::movement::tick::Tick;
+use crate::movement::travel::TravelledDistances;
+use crate::movement::vertical::Course;
 use types::button::{JUMP, LEFT, SIDES};
 use types::{
     Action, DirectionalTravels, Facing, Fixed, FloorResponse, Heading, Parts, Side, TravelDistance,

@@ -3,7 +3,7 @@ use crate::replay::result::Outcome;
 use crate::replay::{appearance, connected, movement};
 use crate::source::WramWord;
 use game::production::played;
-use samus_movement::{Phase, Push, Samus};
+use player::movement::{Phase, Push, Samus};
 use types::{Action, PushFrames, ZERO};
 
 const SOLID_CONTACT: WramWord = WramWord {
@@ -19,7 +19,7 @@ pub(in crate::replay) fn seed(
     Ok(played::samus::State {
         movement: movement::seed(wram)?,
         last_draw_jump: last_draw(wram)?,
-        travelled: samus_movement::TravelledDistances {
+        travelled: player::movement::TravelledDistances {
             travels: crate::decode::directional_travel(wram)
                 .map_err(|_| crate::replay::data_failure(None, "seed travel observation"))?,
         },
@@ -28,21 +28,21 @@ pub(in crate::replay) fn seed(
     })
 }
 
-pub(in crate::replay) fn last_draw(wram: &[u8]) -> Result<samus_movement::JumpButton, Outcome> {
+pub(in crate::replay) fn last_draw(wram: &[u8]) -> Result<player::movement::JumpButton, Outcome> {
     let field = |name, offset| super::word(wram, crate::source::WramWord { name, offset });
     let buttons = field("Samus previous draw pad", 0x0dfe)?;
     let bound = field("jump binding", 0x09b4)?;
     Ok(if buttons & bound == 0 {
-        samus_movement::JumpButton::Up
+        player::movement::JumpButton::Up
     } else {
-        samus_movement::JumpButton::Held
+        player::movement::JumpButton::Held
     })
 }
 
-pub(in crate::replay) fn last_draw_observation(jump: samus_movement::JumpButton) -> Observation {
+pub(in crate::replay) fn last_draw_observation(jump: player::movement::JumpButton) -> Observation {
     Observation::quantity(
         "movement.last-draw-jump",
-        i64::from(jump == samus_movement::JumpButton::Held),
+        i64::from(jump == player::movement::JumpButton::Held),
     )
 }
 
@@ -52,8 +52,8 @@ pub(super) fn expected(
     content: &appearance::Content,
 ) -> Result<Vec<Observation>, Outcome> {
     let mut seeded = movement::observed_state(wram)?;
-    if seeded.getaway == samus_movement::Getaway::Idle
-        && movement::getaway(previous)? == samus_movement::Getaway::Idle
+    if seeded.getaway == player::movement::Getaway::Idle
+        && movement::getaway(previous)? == player::movement::Getaway::Idle
         && seeded.vertical.speed == ZERO
         && matches!(
             (
@@ -102,14 +102,14 @@ pub(super) fn actual(
     fields
 }
 
-fn parts(samus: &samus_movement::Samus) -> Vec<Observation> {
+fn parts(samus: &player::movement::Samus) -> Vec<Observation> {
     let part = |field: &str, value: String| Observation {
         field: field.into(),
         bytes: value.into_bytes(),
     };
     let mut vertical = samus.vertical;
     if let Some(speed) = samus.getaway.downward_speed() {
-        vertical = samus_movement::Vertical {
+        vertical = player::movement::Vertical {
             speed,
             phase: Phase::Falling,
             bounces: vertical.bounces,
@@ -156,8 +156,8 @@ fn phase_after_push(before: &Samus, after: &Samus, stopped: bool) -> Phase {
     }
 }
 
-fn knockback(knockback: samus_movement::Knockback) -> String {
-    let samus_movement::Knockback {
+fn knockback(knockback: player::movement::Knockback) -> String {
+    let player::movement::Knockback {
         time_left,
         side,
         push,
@@ -166,15 +166,15 @@ fn knockback(knockback: samus_movement::Knockback) -> String {
     format!("{time_left:?} {side:?} {push:?}")
 }
 
-fn run(run: &samus_movement::Run) -> String {
-    let samus_movement::Run {
+fn run(run: &player::movement::Run) -> String {
+    let player::movement::Run {
         speed,
         way,
         carry,
         dash,
         dashing,
     } = run;
-    let way = (*carry == samus_movement::Carry::CarriesOn).then_some(way);
+    let way = (*carry == player::movement::Carry::CarriesOn).then_some(way);
     format!("{speed:?} {way:?} {carry:?} {dash:?} {dashing:?}")
 }
 

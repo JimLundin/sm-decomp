@@ -1,7 +1,7 @@
 #![cfg(test)]
 
 use core::num::Wrapping;
-use samus_movement::{
+use player::movement::{
     Bounces, Carry, Choices, Dashing, Direction, DirectionalTravels, FrameBefore, JumpHeld,
     Knockback, Phase, Push, PushFrames, Run, Samus, Seat, TravelDistance, TravelKind,
     TravelledDistances, Vertical,
@@ -68,7 +68,7 @@ fn saved_movement() -> SavedMovement {
                 side: Side::Left,
                 push: Some(Push::Down),
             },
-            getaway: samus_movement::Getaway::Idle,
+            getaway: player::movement::Getaway::Idle,
             getaway_release_speed: Some(Wrapping(0x0001_8000)),
         },
         distances: TravelledDistances {

@@ -2,7 +2,7 @@ use super::{Between, Contact};
 use crate::production::played::tests::{content_with, inputs, rules, state};
 use data::assets::art::{Colour, RowColours};
 use data::assets::samus::palettes::SamusPalettes;
-use samus_movement::Hit;
+use player::movement::Hit;
 use types::{Action, PushFrames, Side};
 
 #[test]
@@ -44,7 +44,7 @@ fn a_hit_throws_her_back_in_her_hurt_colours() {
 
     state
         .samus
-        .played(her.samus, &her, samus_movement::JumpButton::Up);
+        .played(her.samus, &her, player::movement::JumpButton::Up);
     let (next, ()) = state
         .her_frame(&frame_inputs, &content, &rules(), &[], |_| {
             Ok(Between {

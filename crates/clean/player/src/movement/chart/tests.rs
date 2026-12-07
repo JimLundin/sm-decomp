@@ -1,7 +1,7 @@
 use super::{Moment, Reading, table};
-use crate::rows::{BACK, FORWARD, Met, Next, Row, RowId, Situation, Test};
-use crate::rules::Rules;
-use crate::situation::{CLASSES, UnknownPose, classify};
+use crate::movement::rows::{BACK, FORWARD, Met, Next, Row, RowId, Situation, Test};
+use crate::movement::rules::Rules;
+use crate::movement::situation::{CLASSES, UnknownPose, classify};
 use core::num::Wrapping;
 use types::Action::{Crouching, Morphing, Rolling, StandingUp, Unmorphing};
 use types::button::{DOWN, PAD, SIDES, UP};

@@ -3,7 +3,7 @@ use game::production::{
     MovementContent, MovementFrame, MovementInputs, PoseContent, ProductionOutputs,
     world::MovementWorld,
 };
-use samus_movement::Samus;
+use player::movement::Samus;
 use serde::Deserialize;
 use types::{Buttons, Fixed, Pose, Radius, Touch, ZERO, button, fixed};
 

@@ -1,16 +1,16 @@
-use crate::chart::{Choice, Moment};
-use crate::collide::{Probe, Stop};
-use crate::fit::{Fitted, crouched};
-use crate::getaway::Getaway;
-use crate::moves::MovesMade;
-use crate::refused::Asked;
-use crate::rows::{Effect, Met, Situation};
-use crate::rules::Lowers;
-use crate::run::Dashing;
-use crate::samus::Samus;
-use crate::situation::ENTERING;
-use crate::tick::{Frame, Tick};
-use crate::vertical::Contact;
+use crate::movement::chart::{Choice, Moment};
+use crate::movement::collide::{Probe, Stop};
+use crate::movement::fit::{Fitted, crouched};
+use crate::movement::getaway::Getaway;
+use crate::movement::moves::MovesMade;
+use crate::movement::refused::Asked;
+use crate::movement::rows::{Effect, Met, Situation};
+use crate::movement::rules::Lowers;
+use crate::movement::run::Dashing;
+use crate::movement::samus::Samus;
+use crate::movement::situation::ENTERING;
+use crate::movement::tick::{Frame, Tick};
+use crate::movement::vertical::Contact;
 use types::button::JUMP;
 use types::{
     Action, Aim, Body, Facing, FiringDirection, Fixed, FloorResponse, FloorResponseKind, Item,

@@ -338,7 +338,7 @@ impl State {
                         ItemControls::Skipped => samus_appearance::ItemControls::Skipped,
                     },
                     view_left: core::num::Wrapping(0),
-                    getaway_slowdown: samus_movement::Slowdown::NONE,
+                    getaway_slowdown: player::movement::Slowdown::NONE,
                     getaway_carry: types::ZERO,
                 },
                 &world,
@@ -380,7 +380,7 @@ impl State {
 pub struct Motion<'a> {
     pub movement: &'a super::MovementContent,
     pub appearance: &'a super::AppearanceContent,
-    pub movement_rules: &'a samus_movement::Rules,
+    pub movement_rules: &'a player::movement::Rules,
     pub appearance_rules: &'a samus_appearance::Rules,
     pub items: types::Set<types::Item>,
     pub sounds_waiting: samus_appearance::SoundsWaiting,
@@ -390,7 +390,7 @@ pub struct Motion<'a> {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FirstTurn {
-    pub movement: Option<samus_movement::Outcome>,
+    pub movement: Option<player::movement::Outcome>,
     pub colours: Option<render::RowColours>,
     pub sounds: Vec<samus_appearance::SoundOffer>,
 }
@@ -412,7 +412,7 @@ const fn selection(item: Option<Selectable>) -> Selection {
 const fn outside_room(fault: super::Fault) -> Fault {
     let outside = matches!(
         fault,
-        super::Fault::Refused(samus_movement::Refused {
+        super::Fault::Refused(player::movement::Refused {
             reason: Refusal::PastTheCells | Refusal::PastTheRow,
             ..
         })
@@ -439,7 +439,7 @@ pub struct ScopedContent {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ScopedRules {
-    pub movement: samus_movement::Rules,
+    pub movement: player::movement::Rules,
     pub appearance: samus_appearance::Rules,
 }
 

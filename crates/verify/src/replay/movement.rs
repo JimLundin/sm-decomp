@@ -9,7 +9,7 @@ use game::production::{MovementContent, PoseContent};
 use import::rom::Rom;
 use import::samus::rom_tables::records::Shot;
 use import::samus::rom_tables::records::animation::AnimationFrame;
-use samus_movement::{
+use player::movement::{
     Bounces, Carry, Choices, Dashing, FrameBefore, JumpHeld, Knockback, Phase, Push, PushFrames,
     Run, Samus, Seat, Vertical,
 };
@@ -77,7 +77,7 @@ impl Content {
 }
 
 pub fn seed(wram: &[u8]) -> Result<Samus, Outcome> {
-    if getaway(wram)? != samus_movement::Getaway::Idle {
+    if getaway(wram)? != player::movement::Getaway::Idle {
         return Err(unsupported("movement seed inside a getaway shove"));
     }
     observed_state(wram)
@@ -175,8 +175,8 @@ pub(super) fn observed_state(wram: &[u8]) -> Result<Samus, Outcome> {
     })
 }
 
-pub(super) fn getaway(wram: &[u8]) -> Result<samus_movement::Getaway, Outcome> {
-    use samus_movement::Getaway;
+pub(super) fn getaway(wram: &[u8]) -> Result<player::movement::Getaway, Outcome> {
+    use player::movement::Getaway;
     let field = |name, offset| word(wram, WramWord { name, offset });
     let handler = field("Samus movement handler", 0x0a58)?;
     let pose_turn = field("Samus pose turn handler", 0x0a5a)?;
@@ -462,10 +462,10 @@ pub(super) fn enemy_roster(wram: &[u8]) -> Result<Vec<types::Hitbox>, Outcome> {
 }
 
 pub(super) fn refused(
-    refused: &samus_movement::Refused<game::production::world::Refusal>,
+    refused: &player::movement::Refused<game::production::world::Refusal>,
 ) -> String {
     use game::production::world::Refusal;
-    use samus_movement::Question;
+    use player::movement::Question;
     let cell = match refused.question {
         Question::Span { cell, .. } => types::Cell::from(cell),
         Question::Touch(touch) => touch.cell,
@@ -689,11 +689,11 @@ pub(super) fn pose_observation(field: &str, pose: Pose) -> Observation {
     }
 }
 
-pub(super) fn wall(result: samus_movement::WallTest) -> Observation {
+pub(super) fn wall(result: player::movement::WallTest) -> Observation {
     let number = match result {
-        samus_movement::WallTest::Neither => 0,
-        samus_movement::WallTest::Readied => 1,
-        samus_movement::WallTest::Kicked => 2,
+        player::movement::WallTest::Neither => 0,
+        player::movement::WallTest::Readied => 1,
+        player::movement::WallTest::Kicked => 2,
     };
     Observation::quantity("movement.wall_test", number)
 }

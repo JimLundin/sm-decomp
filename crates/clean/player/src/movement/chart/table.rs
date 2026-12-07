@@ -1,4 +1,4 @@
-use crate::rows::{
+use crate::movement::rows::{
     DOWN_TO_FORWARD, Doing, Effect, Met, NO_CHANGE, Next, NextFacing, Row, RowId, TO_FALLING,
     TO_JUMPING, TO_SPINNING, TO_STILL, Test, UP_AIM,
 };

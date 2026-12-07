@@ -107,7 +107,7 @@ impl Cannon {
         Ok(result.candidates)
     }
 
-    pub(super) fn moved(&mut self, outcome: &samus_movement::Outcome) {
+    pub(super) fn moved(&mut self, outcome: &player::movement::Outcome) {
         self.pending = outcome.pending_aim.or(self.pending);
         self.travels = outcome.travelled;
     }

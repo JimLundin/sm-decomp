@@ -1,5 +1,5 @@
-use crate::getaway::Slowdown;
-use crate::rules::Rules;
+use crate::movement::getaway::Slowdown;
+use crate::movement::rules::Rules;
 use types::{Buttons, ClipEnd, Fixed, Item, Parity, Pose, Radius, Set, Touch, World};
 
 pub struct Frame<'a> {

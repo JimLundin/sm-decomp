@@ -1,11 +1,11 @@
-use crate::getaway::Getaway;
-use crate::jump_held::{JumpButton, JumpHeld};
-use crate::knockback::Knockback;
-use crate::rules::Bounces;
-use crate::run::{Carry, Dashing, Run};
-use crate::samus::{Choices, Samus, Seat};
-use crate::travel::TravelledDistances;
-use crate::vertical::{Phase, Vertical};
+use crate::movement::getaway::Getaway;
+use crate::movement::jump_held::{JumpButton, JumpHeld};
+use crate::movement::knockback::Knockback;
+use crate::movement::rules::Bounces;
+use crate::movement::run::{Carry, Dashing, Run};
+use crate::movement::samus::{Choices, Samus, Seat};
+use crate::movement::travel::TravelledDistances;
+use crate::movement::vertical::{Phase, Vertical};
 use types::{Action, Aim, Body, Facing, Gun, Legs, Pose, Position, Side, ZERO};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

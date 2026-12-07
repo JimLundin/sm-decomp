@@ -192,7 +192,7 @@ pub enum ProductionFault {
     Connected(connected::Fault),
     WrongScope,
     Unsupported(Unsupported),
-    Movement(samus_movement::Unmoved<world::Refusal>),
+    Movement(player::movement::Unmoved<world::Refusal>),
     Weapons(crate::weapons_projectiles_bridge::Fault),
     Appearance(ClipFault),
 }

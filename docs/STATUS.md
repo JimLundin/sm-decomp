@@ -806,7 +806,7 @@ Run from the repository root, using the `REPLAY` and `INDEX` above:
 $REPLAY map "$INDEX"
 $REPLAY map "$INDEX" --case movement/W15
 $REPLAY map "$INDEX" --rule samus-movement/TravelledDistances
-$REPLAY map "$INDEX" --path crates/clean/samus_movement/src/travel.rs
+$REPLAY map "$INDEX" --path crates/clean/player/src/movement/travel.rs
 $REPLAY map "$INDEX" --mapping scenarios/replay/code-map.toml \
   --baseline scenarios/replay/baseline.toml --repo . --case audio/native-control
 ```

@@ -1,7 +1,7 @@
-use crate::rows::{Drift, FORWARD, Moves, seen};
-use crate::rules::{Gait, Limits, Rules};
-use crate::tick::Tick;
-use crate::vertical::Contact;
+use crate::movement::rows::{Drift, FORWARD, Moves, seen};
+use crate::movement::rules::{Gait, Limits, Rules};
+use crate::movement::tick::Tick;
+use crate::movement::vertical::Contact;
 use types::button::{RUN, SIDES};
 use types::{Buttons, Facing, Fixed, Parts, Side, World, ZERO, part_below};
 

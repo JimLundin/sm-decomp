@@ -34,7 +34,7 @@ pub fn selection(map: bool) -> Selection {
 }
 
 pub fn seed(
-    movement: samus_movement::Samus,
+    movement: player::movement::Samus,
     appearance: samus_appearance::AppearanceState,
     playing: Figure,
     camera: world_camera::Camera,
@@ -173,10 +173,10 @@ fn drawn(figure: Figure, content: &AppearanceContent) -> Result<(), Fault> {
     Ok(())
 }
 
-const fn unmoved<R>(unmoved: &samus_movement::Unmoved<R>) -> Fault {
+const fn unmoved<R>(unmoved: &player::movement::Unmoved<R>) -> Fault {
     match unmoved {
-        samus_movement::Unmoved::Refused(_) => Fault::Family,
-        samus_movement::Unmoved::UnknownPose(_) => Fault::Movement,
+        player::movement::Unmoved::Refused(_) => Fault::Family,
+        player::movement::Unmoved::UnknownPose(_) => Fault::Movement,
     }
 }
 

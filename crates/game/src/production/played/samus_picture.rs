@@ -92,7 +92,7 @@ impl State {
 
     pub(super) fn passage_shaft_body(
         &self,
-        samus: samus_movement::Samus,
+        samus: player::movement::Samus,
         camera: Position,
         (parity, timed_special_colour): (Parity, bool),
         content: &Content,

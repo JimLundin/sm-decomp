@@ -2079,7 +2079,7 @@ from r10 155 and 156: the right distance changes from 4.6000 to 3.E000, as a bra
 interval clear. Its own `InheritedMotion` deliberately combines bytes from different named
 distance parts; this amendment preserves all parts and does not change that arithmetic.
 
-`samus_movement::Outcome::travelled`, available through bridge `Ran::outcome`, reports the
+`player::movement::Outcome::travelled`, available through bridge `Ran::outcome`, reports the
 complete fresh signed accepted travels, including their fractions. The engine keeps the
 caller-held `TravelledDistances` in `State::movement_travel`, a pinned canonical model State.
 Normal and elevator-carried PRE run the projectile pass before refreshing it; normal POST

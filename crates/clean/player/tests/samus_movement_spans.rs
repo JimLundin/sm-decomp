@@ -1,7 +1,7 @@
 #![cfg(test)]
 
 use core::num::Wrapping;
-use samus_movement::{Frame, Outcome, Refused, Rules, Samus, Unmoved};
+use player::movement::{Frame, Outcome, Refused, Rules, Samus, Unmoved};
 use types::{
     Block, Buttons, Cell, Facing, Hitbox, Pair, Parity, Pose, Position, Radius, Set, Span,
     SpanLength, Sprite, Way, World,
@@ -60,7 +60,7 @@ fn first_step(room: &SolidRoom) -> Result<Outcome, Unmoved<Overread>> {
     let mut body = |_: Pose| narrow;
     let frame = Frame {
         view_left: Wrapping(0),
-        getaway_slowdown: samus_movement::Slowdown::NONE,
+        getaway_slowdown: player::movement::Slowdown::NONE,
         getaway_carry: types::ZERO,
         sprite_before_movement: Sprite::Plain,
         cinematic_active: false,

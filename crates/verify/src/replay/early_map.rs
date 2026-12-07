@@ -544,7 +544,7 @@ fn map_observations(
 }
 
 struct CompletedOwners<'a> {
-    movement: &'a samus_movement::Samus,
+    movement: &'a player::movement::Samus,
     appearance: samus_appearance::Animation,
     playing: samus_appearance::Figure,
     camera: world_camera::Camera,

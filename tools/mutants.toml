@@ -503,7 +503,7 @@ name = "played-movement-choices-forgotten"
 responsibility = "played"
 file = "crates/game/src/production/played/samus.rs"
 before = "let moves = samus"
-after = '''samus.choices = samus_movement::Choices::starting_in(samus.pose);
+after = '''samus.choices = player::movement::Choices::starting_in(samus.pose);
         let moves = samus'''
 case = "played chain-any-0002-DF8D 0 30"
 
@@ -1921,8 +1921,8 @@ responsibility = "movement"
 file = "crates/game/src/production/played/samus.rs"
 before = "        let mut samus = self.movement;"
 after = '''        let mut samus = self.movement;
-        if matches!(samus.getaway, samus_movement::Getaway::Travelling(_)) {
-            samus.getaway = samus_movement::Getaway::Idle;
+        if matches!(samus.getaway, player::movement::Getaway::Travelling(_)) {
+            samus.getaway = player::movement::Getaway::Idle;
         }'''
 case = "movement/getaway-shove-floor-and-wall"
 rule = "samus-movement/GetawayTravels"
@@ -2076,9 +2076,9 @@ name = "played-new-samus-made-facing-left"
 rule = "samus-movement/NewlyCreated"
 responsibility = "played"
 file = "crates/game/src/production/played/start.rs"
-before = "let made = samus_movement::Samus::appears(her, facing);"
+before = "let made = player::movement::Samus::appears(her, facing);"
 after = '''let _ = facing;
-    let made = samus_movement::Samus::appears(her, types::Facing::Left);'''
+    let made = player::movement::Samus::appears(her, types::Facing::Left);'''
 case = "played any-ceres-arrival 0 222"
 
 [[fault]]
