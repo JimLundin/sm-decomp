@@ -2,10 +2,10 @@
 
 use core::num::Wrapping;
 use player::movement::{
-    Bounces, Carry, Choices, Dashing, Direction, DirectionalTravels, DrawnJumpHistory, Frame,
-    FrameBefore, Getaway, Hit, JumpButton, JumpHeld, Knockback, Met, Moment, Outcome, Phase, Push,
-    PushFrames, Question, Refused, Rules, Run, Samus, Seat, SpeedCap, TravelDistance, TravelKind,
-    TravelledDistances, Unmoved, Vertical, WallTest,
+    Bounces, Carry, Choices, Dashing, Direction, DirectionalTravels, DrawnJumpHistory, FrameBefore,
+    Getaway, Hit, JumpButton, JumpHeld, Knockback, Met, Moment, MovementFrame, MovementRules,
+    Outcome, Phase, Push, PushFrames, Question, Refused, Run, Samus, Seat, SpeedCap,
+    TravelDistance, TravelKind, TravelledDistances, Unmoved, Vertical, WallTest,
 };
 use serde::Deserialize;
 use types::{
@@ -24,9 +24,9 @@ fn receipt(vector: &Vector) -> (Samus, Outcome) {
     let mut body = |pose| body_size(pose, step, end, &known).unwrap();
     let headings = |_| None;
     let world = room(&vector.world);
-    let frame = Frame {
+    let frame = MovementFrame {
         view_left: Wrapping(0),
-        getaway_slowdown: player::movement::Slowdown::NONE,
+        getaway_slowdown: player::movement::GetawaySlowdown::NONE,
         getaway_carry: ZERO,
         sprite_before_movement: vector
             .sprite_before_movement
@@ -401,7 +401,7 @@ struct RulesTable {
 }
 
 impl RulesTable {
-    fn applied(&self, mut rules: Rules) -> Rules {
+    fn applied(&self, mut rules: MovementRules) -> MovementRules {
         let set = |value: &mut Fixed, q: Option<Quantity>| {
             if let Some(q) = q {
                 *value = q.0;
@@ -1863,11 +1863,13 @@ fn ending(vector: &Vector) -> Option<SizedPose> {
     vector.after.pose.as_ref().map(PoseTable::sized)
 }
 
-fn applied_rules(vector: &Vector) -> Rules {
+fn applied_rules(vector: &Vector) -> MovementRules {
     vector
         .rules
         .as_ref()
-        .map_or_else(Rules::default, |r| r.applied(Rules::default()))
+        .map_or_else(MovementRules::default, |r| {
+            r.applied(MovementRules::default())
+        })
 }
 
 fn run(vector: &Vector) -> Vec<String> {
@@ -1915,9 +1917,9 @@ fn run(vector: &Vector) -> Vec<String> {
                 end.filter(|e| e.0 == p).and(content.cannon_heading)
             }
         };
-        let frame = Frame {
+        let frame = MovementFrame {
             view_left: Wrapping(0),
-            getaway_slowdown: player::movement::Slowdown::NONE,
+            getaway_slowdown: player::movement::GetawaySlowdown::NONE,
             getaway_carry: ZERO,
             sprite_before_movement: vector
                 .sprite_before_movement
@@ -2479,10 +2481,10 @@ const RULES_KEYS: [(&str, &str, &str); 18] = [
 
 #[test]
 fn every_rules_key_is_applied() {
-    let game = Rules::default();
-    let read = |text: &str| -> Rules {
+    let game = MovementRules::default();
+    let read = |text: &str| -> MovementRules {
         let table: RulesTable = toml::from_str(text).expect("the rules read");
-        table.applied(Rules::default())
+        table.applied(MovementRules::default())
     };
     let all = RULES_KEYS
         .iter()
@@ -2828,9 +2830,9 @@ fn ordinary_call_delivers_outputs_and_comparison_checks_transport_fields() {
     let cannon = |_| None;
     let world = room(&vector.world);
     let mut samus = start(&vector.before, step.pose);
-    let frame = Frame {
+    let frame = MovementFrame {
         view_left: Wrapping(0),
-        getaway_slowdown: player::movement::Slowdown::NONE,
+        getaway_slowdown: player::movement::GetawaySlowdown::NONE,
         getaway_carry: ZERO,
         sprite_before_movement: types::Sprite::Plain,
         cinematic_active: false,
@@ -2843,7 +2845,7 @@ fn ordinary_call_delivers_outputs_and_comparison_checks_transport_fields() {
         animation_ends: step.animation_ends,
         cannon_heading: &cannon,
     };
-    let rules = Rules::default();
+    let rules = MovementRules::default();
     let moves = samus.moves(&frame, &mut body, &world, &rules).unwrap();
     let outcome = samus.react(moves, None).unwrap();
     let saved = toml::to_string(&samus).unwrap();
@@ -3179,10 +3181,10 @@ fn getaway_travels(table: Option<[Signed; 4]>) -> DirectionalTravels {
     travels
 }
 
-fn getaway_frame() -> Frame<'static> {
-    Frame {
+fn getaway_frame() -> MovementFrame<'static> {
+    MovementFrame {
         view_left: Wrapping(0),
-        getaway_slowdown: player::movement::Slowdown::NONE,
+        getaway_slowdown: player::movement::GetawaySlowdown::NONE,
         getaway_carry: ZERO,
         sprite_before_movement: types::Sprite::Plain,
         cinematic_active: false,
@@ -3203,11 +3205,11 @@ fn restored_samus(samus: &Samus) -> Samus {
 
 fn ordinary_cut(
     samus: &mut Samus,
-    frame: &Frame<'_>,
+    frame: &MovementFrame<'_>,
     body: &mut dyn FnMut(Pose) -> Radius,
     room: &Room,
 ) -> Outcome {
-    let rules = Rules::default();
+    let rules = MovementRules::default();
     let moves = samus.moves(frame, body, room, &rules).unwrap();
     samus.react(moves, None).unwrap()
 }
@@ -3274,7 +3276,7 @@ fn check_getaway_successor(vector: &GetawayVector, after: &GetawaySuccessor, mut
 
 fn check_getaway_request(
     vector: &GetawayVector,
-    frame: &Frame<'_>,
+    frame: &MovementFrame<'_>,
     body: &mut dyn FnMut(Pose) -> Radius,
 ) {
     if let Some(attempt) = vector.attempted_x {
@@ -3318,9 +3320,9 @@ fn check_getaway(vector: &GetawayVector) {
             );
             px_pair([5, radius])
         };
-        let frame = Frame {
+        let frame = MovementFrame {
             view_left: Wrapping(vector.view_left),
-            getaway_slowdown: player::movement::Slowdown::new(vector.slowdown).unwrap(),
+            getaway_slowdown: player::movement::GetawaySlowdown::new(vector.slowdown).unwrap(),
             getaway_carry: vector.carry.map_or(ZERO, Signed::value),
             ..getaway_frame()
         };
@@ -3429,7 +3431,7 @@ fn getaway_retains_non_leap_candidates_and_their_commands() {
         .unwrap();
     let mut samus = vector.before.samus();
     let mut body = |_| px_pair([5, 21]);
-    let frame = Frame {
+    let frame = MovementFrame {
         pad: Buttons(button::LEFT.0 | button::JUMP.0),
         ..getaway_frame()
     };
@@ -3440,7 +3442,7 @@ fn getaway_retains_non_leap_candidates_and_their_commands() {
     assert_eq!(samus.choices, before);
     assert_eq!(samus.pose, before.latest);
 
-    let rules = Rules::default();
+    let rules = MovementRules::default();
     let mut moves = samus.moves(&frame, &mut body, &world, &rules).unwrap();
     let candidate = Pose {
         action: Action::Falling,
@@ -3562,7 +3564,7 @@ impl WithoutHandoff {
         &self,
         mut start: Samus,
         turn: &HistoryTurn,
-        frame: &Frame<'_>,
+        frame: &MovementFrame<'_>,
         body: &mut dyn FnMut(Pose) -> Radius,
         world: &Room,
         name: &str,
@@ -3685,11 +3687,11 @@ impl HistoryTurn {
     fn play(
         &self,
         samus: &mut Samus,
-        frame: &Frame<'_>,
+        frame: &MovementFrame<'_>,
         body: &mut dyn FnMut(Pose) -> Radius,
         world: &Room,
     ) -> Outcome {
-        let rules = Rules::default();
+        let rules = MovementRules::default();
         let mut moves = samus.moves(frame, body, world, &rules).unwrap();
         if matches!(self.turn, GetawayTurn::Travel | GetawayTurn::Release) {
             moves.supply_getaway_candidate(self.candidate());
@@ -3773,7 +3775,7 @@ radius = 21
         let label = turn.turn;
         let stop = release.filter(|_| label == GetawayTurn::Release);
         if let Some(base) = stop {
-            frame.getaway_slowdown = player::movement::Slowdown::new(base.slowdown).unwrap();
+            frame.getaway_slowdown = player::movement::GetawaySlowdown::new(base.slowdown).unwrap();
             frame.getaway_carry = base.carry.map_or(ZERO, Signed::value);
         }
         let out = turn.play(&mut samus, &frame, &mut body, &world);
@@ -3845,12 +3847,12 @@ fn getaway_release_drops_the_command_when_fit_substitutes_a_pose() {
         (Body::Crouched, _) => px_pair([5, 16]),
         _ => px_pair([5, 21]),
     };
-    let frame = Frame {
-        getaway_slowdown: player::movement::Slowdown::new(base.slowdown).unwrap(),
+    let frame = MovementFrame {
+        getaway_slowdown: player::movement::GetawaySlowdown::new(base.slowdown).unwrap(),
         getaway_carry: base.carry.map_or(ZERO, Signed::value),
         ..getaway_frame()
     };
-    let rules = Rules::default();
+    let rules = MovementRules::default();
     let mut moves = samus.moves(&frame, &mut body, &world, &rules).unwrap();
     moves.supply_getaway_candidate(Some(player::movement::Choice {
         effects: &[

@@ -124,7 +124,7 @@ fn camera_frame<'a>(frame: &'a camera::Frame<'a>) -> AdvanceInput<'a> {
     })
 }
 
-fn appearance_frame(frame: &player::appearance::Frame) -> AdvanceInput<'_> {
+fn appearance_frame(frame: &player::appearance::AppearanceFrame) -> AdvanceInput<'_> {
     AdvanceInput::Systems(FrameInput {
         borrowed: Borrowed {
             appearance: Some(frame),
@@ -137,7 +137,7 @@ fn animation() -> (
     Production,
     ProductionContent,
     ProductionRules,
-    player::appearance::Frame,
+    player::appearance::AppearanceFrame,
 ) {
     use player::appearance as animation;
     let figure = animation::Figure {
@@ -215,7 +215,7 @@ fn animation() -> (
     };
     let mut parts = types::Set::default();
     parts[animation::FramePart::Movement] = true;
-    let frame = animation::Frame {
+    let frame = animation::AppearanceFrame {
         inputs,
         parts,
         item_controls: types::item_controls::ItemControlOutcome::Skipped,

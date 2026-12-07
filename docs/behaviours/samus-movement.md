@@ -2874,8 +2874,9 @@ collision body and speed content come from the existing pose and room inputs.
 - [src/movement/step.rs](../../crates/clean/player/src/movement/step.rs)
   - `GetawayTravels` (`Samus::react_after_draw`)
 - [src/movement/tick.rs](../../crates/clean/player/src/movement/tick.rs)
-  - `TouchdownRequests` (`Frame::cinematic_active`, `Frame::sprite_before_movement`)
-  - `TransitionFiringAim` (`Frame::cannon_heading`)
+  - `TouchdownRequests` (`MovementFrame::cinematic_active`,
+    `MovementFrame::sprite_before_movement`)
+  - `TransitionFiringAim` (`MovementFrame::cannon_heading`)
 - [src/movement/touchdown.rs](../../crates/clean/player/src/movement/touchdown.rs)
   - `TouchdownRequests` (`HARD_SPEED`, `LANDING_ALLOWANCE`, `LIBRARY_3`, module, `opportunities`,
     `request`)

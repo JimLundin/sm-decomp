@@ -1,6 +1,6 @@
 use types::Pose;
 
-use crate::appearance::clip::Slowdown;
+use crate::appearance::clip::ClipSlowdown;
 use crate::appearance::inputs::{AppearanceContent, Figure, MissingClip};
 use crate::appearance::reach::StandingClip;
 use crate::appearance::state::AppearanceState;
@@ -9,7 +9,7 @@ use crate::appearance::state::AppearanceState;
 pub struct StandingPlacement {
     pub figure: Figure,
     pub remembered: Pose,
-    pub start_slowdown: Slowdown,
+    pub start_slowdown: ClipSlowdown,
 }
 
 impl StandingPlacement {

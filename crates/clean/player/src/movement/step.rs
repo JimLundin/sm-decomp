@@ -7,11 +7,11 @@ use crate::movement::knockback::{Recoil, recoiling};
 use crate::movement::moves::MovesMade;
 use crate::movement::refused::{Refused, Unmoved};
 use crate::movement::rows::{FORWARD, seen};
-use crate::movement::rules::Rules;
+use crate::movement::rules::MovementRules;
 use crate::movement::run::Dashing;
 use crate::movement::samus::{Outcome, Samus, StandingAnimation, sprite};
 use crate::movement::situation::classify;
-use crate::movement::tick::{Frame, Tick};
+use crate::movement::tick::{MovementFrame, Tick};
 use crate::movement::touchdown::opportunities;
 use crate::movement::vertical::Contact;
 use core::num;
@@ -26,7 +26,7 @@ fn getaway_choice(had: Pose, candidate: Option<Choice>) -> Choice {
         .unwrap_or_else(|| Choice::instead(had))
 }
 
-pub struct HerMoves<'a, W> {
+pub struct MovementMoves<'a, W> {
     tick: Tick<'a, W>,
     start: Samus,
     her: Samus,
@@ -35,7 +35,7 @@ pub struct HerMoves<'a, W> {
     inside: Vec<Cell>,
 }
 
-impl<W> HerMoves<'_, W> {
+impl<W> MovementMoves<'_, W> {
     pub fn supply_getaway_candidate(&mut self, candidate: Option<Choice>) {
         if matches!(self.start.getaway, Getaway::Travelling(_)) {
             self.selection.choice = getaway_choice(
@@ -57,11 +57,11 @@ impl<W> HerMoves<'_, W> {
 impl Samus {
     pub fn moves<'a, W: World>(
         &self,
-        frame: &'a Frame<'a>,
+        frame: &'a MovementFrame<'a>,
         body: &'a mut dyn FnMut(Pose) -> Radius,
         world: &'a W,
-        rules: &'a Rules,
-    ) -> Result<HerMoves<'a, W>, Unmoved<W::Reason>> {
+        rules: &'a MovementRules,
+    ) -> Result<MovementMoves<'a, W>, Unmoved<W::Reason>> {
         let mut tick = Tick::new(frame, body, world, rules);
         let bounds = self.bounds(&mut tick);
         let inside = tick.inside(bounds)?;
@@ -85,7 +85,7 @@ impl Samus {
                 (made, selection)
             }
         };
-        Ok(HerMoves {
+        Ok(MovementMoves {
             tick,
             start: *self,
             her,
@@ -97,7 +97,7 @@ impl Samus {
 
     pub fn react<W: World>(
         &mut self,
-        moves: HerMoves<'_, W>,
+        moves: MovementMoves<'_, W>,
         hit: Option<Hit>,
     ) -> Result<Outcome, Refused<W::Reason>> {
         let previous = JumpButton::previous_draw(moves.tick.frame);
@@ -106,12 +106,12 @@ impl Samus {
 
     pub fn react_after_draw<W: World>(
         &mut self,
-        moves: HerMoves<'_, W>,
+        moves: MovementMoves<'_, W>,
         hit: Option<Hit>,
         last_draw: JumpButton,
     ) -> Result<Outcome, Refused<W::Reason>> {
         // Spec: GetawayTravels.
-        let HerMoves {
+        let MovementMoves {
             mut tick,
             start,
             mut her,
@@ -216,7 +216,7 @@ impl Samus {
         start: &Self,
         hit: Option<Hit>,
         selection: Selection,
-        frame: &Frame,
+        frame: &MovementFrame,
     ) -> (Selection, bool) {
         self.knockback.take(hit);
         if start.knockback.ends() {
@@ -236,7 +236,7 @@ impl Samus {
         (taken, true)
     }
 
-    fn after_the_change(&mut self, start: &Self, push_started: bool, rules: &Rules) {
+    fn after_the_change(&mut self, start: &Self, push_started: bool, rules: &MovementRules) {
         if push_started {
             self.vertical.recoil(rules);
         }

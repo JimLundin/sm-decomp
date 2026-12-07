@@ -1,8 +1,9 @@
 use data::assets::samus::palettes::SamusPalettes;
 use enum_map::enum_map;
 use player::appearance::{
-    AppearanceState, Clip, Figure, Frame, FrameOutputs, FramePart, Inputs, MissingClip, Paces,
-    PaletteObservations, PaletteOpportunity, PulseColours, PulseObservations, Reading, Rules, Suit,
+    AppearanceFrame, AppearanceRules, AppearanceState, Clip, Figure, FrameOutputs, FramePart,
+    Inputs, MissingClip, Paces, PaletteObservations, PaletteOpportunity, PulseColours,
+    PulseObservations, Reading, Suit,
 };
 use types::Set;
 
@@ -91,12 +92,12 @@ const PLAYED: [FramePart; 3] = [
 ];
 
 #[must_use]
-pub(super) fn frame_of_play(inputs: Inputs, hurt: Option<PulseObservations>) -> Frame {
+pub(super) fn frame_of_play(inputs: Inputs, hurt: Option<PulseObservations>) -> AppearanceFrame {
     let mut parts = Set::default();
     for part in PLAYED {
         parts[part] = true;
     }
-    Frame {
+    AppearanceFrame {
         inputs,
         parts,
         item_controls: types::item_controls::ItemControlOutcome::Skipped,
@@ -114,8 +115,8 @@ pub(super) fn frame_of_play(inputs: Inputs, hurt: Option<PulseObservations>) -> 
 pub(super) fn play(
     state: &mut AppearanceState,
     content: &AppearanceContent,
-    rules: &Rules,
-    frame: &Frame,
+    rules: &AppearanceRules,
+    frame: &AppearanceFrame,
 ) -> Result<FrameOutputs, ClipFault> {
     let (after, outputs) = player::appearance::update(*state, frame, content, rules)
         .map_err(|MissingClip(figure)| ClipFault::Missing(figure))?;

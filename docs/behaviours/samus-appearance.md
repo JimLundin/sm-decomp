@@ -1572,8 +1572,8 @@ pose history after this comparison.
   - `WallJumpDust` (`AppearanceState`, `AppearanceState::draw_wall_jump_dust`)
   - `WallJumpDustPicture` (`AppearanceState::draw_wall_jump_dust`)
 - [src/appearance/touchdown.rs](../../crates/clean/player/src/appearance/touchdown.rs)
-  - `DustArrives` (`HerMoves`, `HerMoves::dust_drawing`, `MissingHalfHeight`)
-  - `TouchdownAtmosphere` (`Air`, `HerMoves`, `HerMoves::landing_atmosphere`,
+  - `DustArrives` (`AppearanceMoves`, `AppearanceMoves::dust_drawing`, `MissingHalfHeight`)
+  - `TouchdownAtmosphere` (`Air`, `AppearanceMoves`, `AppearanceMoves::landing_atmosphere`,
     `LandingAtmosphereCleared`, `UnsupportedAir`)
 - [src/appearance/update.rs](../../crates/clean/player/src/appearance/update.rs)
   - `AtTheDoor` (`update`)

@@ -4,7 +4,7 @@ use crate::movement::getaway::{DeferredMotion, Getaway};
 use crate::movement::jump_held::JumpHeld;
 use crate::movement::knockback::Knockback;
 use crate::movement::run::Run;
-use crate::movement::tick::{Frame, Tick};
+use crate::movement::tick::{MovementFrame, Tick};
 use crate::movement::vertical::Vertical;
 use types::{Action, Aim, Body, Buttons, Cell, Facing, Fixed, Hit, Item, Pose, Position};
 use types::{Set, Sprite, Touch, World, ZERO, button::SHOOT};
@@ -148,7 +148,7 @@ impl Samus {
         self.knockback.take(Some(hit));
     }
 
-    pub(crate) fn rides_the_elevator(&self, f: &Frame) -> bool {
+    pub(crate) fn rides_the_elevator(&self, f: &MovementFrame) -> bool {
         self.pose.facing == Facing::Screen && f.elevator_moving
     }
 

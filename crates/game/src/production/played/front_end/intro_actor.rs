@@ -226,7 +226,7 @@ impl Actors {
         };
         let _: Option<_> = player::intro_entry::receive(
             &mut entry,
-            &player::intro_entry::Rules::reference(),
+            &player::intro_entry::IntroEntryRules::reference(),
             IntroInput::File(intro_file),
         );
         Self {
@@ -289,7 +289,7 @@ impl Actors {
         let mut entry = self.entry;
         let creation = player::intro_entry::receive(
             &mut entry,
-            &player::intro_entry::Rules::reference(),
+            &player::intro_entry::IntroEntryRules::reference(),
             IntroInput::Change(change),
         );
         match (creation, &self.rooms) {
@@ -402,7 +402,7 @@ impl Actors {
                 .health
                 .play_frame(
                     player::health::Impact::Absent,
-                    &player::health::Rules::REFERENCE,
+                    &player::health::HealthRules::REFERENCE,
                 )
                 .state
                 .protection;

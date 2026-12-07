@@ -4,10 +4,14 @@ mod rules;
 pub mod state;
 
 pub use crate::intro_entry::state::{Creation, IntroEntryState, IntroInput};
-pub use rules::Rules;
+pub use rules::IntroEntryRules;
 
 #[must_use]
-pub fn receive(state: &mut IntroEntryState, rules: &Rules, input: IntroInput) -> Option<Creation> {
+pub fn receive(
+    state: &mut IntroEntryState,
+    rules: &IntroEntryRules,
+    input: IntroInput,
+) -> Option<Creation> {
     match input {
         IntroInput::File(file) => {
             *state = entry::readied_from(file);

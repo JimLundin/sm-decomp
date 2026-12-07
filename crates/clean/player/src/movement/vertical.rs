@@ -1,5 +1,5 @@
 use crate::movement::rows::{Doing, Footing, Met};
-use crate::movement::rules::{Bounce, Bounces, Rules};
+use crate::movement::rules::{Bounce, Bounces, MovementRules};
 use crate::movement::tick::Tick;
 use types::button::JUMP;
 use types::{
@@ -89,7 +89,7 @@ impl Vertical {
         self.speed = ZERO;
     }
 
-    pub(crate) fn recoil(&mut self, r: &Rules) {
+    pub(crate) fn recoil(&mut self, r: &MovementRules) {
         self.rise(r.push_rise);
     }
 
@@ -160,7 +160,7 @@ impl Vertical {
         }
     }
 
-    pub(crate) fn grow(&mut self, r: &Rules) {
+    pub(crate) fn grow(&mut self, r: &MovementRules) {
         if self.phase == Phase::Moonfall || self.speed.pixel() != r.fall_settle_px {
             self.speed += r.gravity;
         }
@@ -233,7 +233,7 @@ impl Vertical {
         met: Option<Met>,
         footing: Footing,
         springs: bool,
-        r: &Rules,
+        r: &MovementRules,
     ) -> Option<Contact> {
         match (met?, footing) {
             (Met::WallKick, _) => Some(Contact::WallKick),
@@ -247,7 +247,7 @@ impl Vertical {
         }
     }
 
-    fn bounce(self, r: &Rules) -> Option<Bounce> {
+    fn bounce(self, r: &MovementRules) -> Option<Bounce> {
         let gated = self.bounces == Bounces::None;
         if gated && self.speed.pixel() < r.bounce_threshold {
             return None;

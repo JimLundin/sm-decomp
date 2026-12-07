@@ -268,7 +268,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         content.movement,
         Box::new(game::production::audio::Content::silent()),
     );
-    let rules = ProductionRules::MovementTouchdown(player::movement::Rules::default());
+    let rules = ProductionRules::MovementTouchdown(player::movement::MovementRules::default());
     let production = Production::admit(
         ProductionSeed::MovementTouchdown(Box::new(state)),
         content.clone(),

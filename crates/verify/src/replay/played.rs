@@ -66,11 +66,11 @@ use std::path::Path;
 
 fn reference_rules() -> played::Rules {
     played::Rules {
-        movement: player::movement::Rules::default(),
-        appearance: player::appearance::Rules::VANILLA,
+        movement: player::movement::MovementRules::default(),
+        appearance: player::appearance::AppearanceRules::VANILLA,
         camera: game::production::CameraRules::new(::camera::Rules::REFERENCE),
         doors: rooms::doors::Rules::default(),
-        health: player::health::Rules::REFERENCE,
+        health: player::health::HealthRules::REFERENCE,
         hud: ::hud::Rules::reference(),
         ceres: boss_ceres_ridley::Rules::default(),
         arrival: scenes::arrival::Rules::REFERENCE,

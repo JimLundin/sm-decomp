@@ -3,7 +3,7 @@ use types::bounded::Bounded;
 use types::{Action, BoostStage, WholeEnergy, bounded_quantity};
 
 use crate::appearance::cannon::CannonDelay;
-use crate::appearance::clip::{Clip, Frames, Hold, Instruction, Slowdown, Step};
+use crate::appearance::clip::{Clip, ClipSlowdown, Frames, Hold, Instruction, Step};
 use crate::appearance::colours::{ColourSequences, HurtCount, ORDINARY_READY};
 use crate::appearance::dust::{Dust, DustDrawing, DustPlacement};
 
@@ -24,7 +24,7 @@ pub enum RunDown {
 }
 
 impl Playhead {
-    pub(crate) fn on(step: Step, hold: Option<Hold>, slowdowns: &[Slowdown]) -> Self {
+    pub(crate) fn on(step: Step, hold: Option<Hold>, slowdowns: &[ClipSlowdown]) -> Self {
         let time_left = hold.map_or(Frames::NONE, |hold| {
             slowdowns
                 .iter()
