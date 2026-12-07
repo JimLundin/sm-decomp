@@ -1,4 +1,5 @@
 use std::fs;
+use std::path::Path;
 
 use crate::process::{git, output};
 
@@ -59,51 +60,122 @@ fn the_review_copy_keeps_a_test_that_runs_the_vectors() {
     assert!(in_a_module.is_err(), "{in_a_module:?}");
 }
 
+fn repo() -> &'static Path {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .and_then(Path::parent)
+        .unwrap()
+}
+
+fn tree(args: &[&str]) -> String {
+    output(crate::process::host_git(repo()).args(args)).unwrap()
+}
+
 #[test]
-fn a_scaffolded_crate_runs_no_doctest() {
-    let dir = std::env::temp_dir().join(format!("cleanroom-doctest-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
-    fs::write(
-        dir.join("Cargo.toml"),
-        "[workspace]\nresolver = \"3\"\nmembers = [\"crates/clean/types\"]\n\n[workspace.package]\nversion = \"0.0.0\"\nedition = \"2024\"\nlicense = \"MIT\"\npublish = false\n\n[workspace.lints.rust]\nunsafe_code = \"forbid\"\n",
-    )
-    .unwrap();
-    super::scaffold(&dir, "types", "Types", "[dependencies]\n").unwrap();
-    let lib = dir.join("crates/clean/types/src/lib.rs");
-    let ran = dir.join("ran");
-    let block = format!(
-        "//!\n//! ```\n//! std::fs::write({:?}, \"\").unwrap();\n//! ```\n",
-        ran.display().to_string()
+fn the_export_carries_specs_and_vector_files_but_no_note_beside_them() {
+    let listing = [
+        "crates/clean/player/src/lib.rs",
+        "crates/clean/.clippy.toml",
+        "crates/vector_file/src/lib.rs",
+        "docs/behaviours/samus-movement.md",
+        "docs/behaviours/samus-movement.decode.md",
+        "docs/behaviours/screens-explosion.gaps.md",
+        "docs/behaviours/ceres-escape.survey.md",
+        "docs/behaviours/play-time-ceres.sources.toml",
+        "docs/behaviours/notes/old.md",
+        "docs/behaviours/.md",
+        "scenarios/vectors/samus-movement.toml",
+        "scenarios/vectors/samus-movement.md",
+        "scenarios/vectors/held/samus-movement.toml",
+        "docs/cleanroom/DESIGN.md",
+    ]
+    .join("\0");
+    assert_eq!(
+        super::carried_files(&listing),
+        [
+            "crates/clean/player/src/lib.rs",
+            "crates/clean/.clippy.toml",
+            "crates/vector_file/src/lib.rs",
+            "docs/behaviours/samus-movement.md",
+            "scenarios/vectors/samus-movement.toml",
+            "docs/cleanroom/DESIGN.md",
+        ]
     );
-    fs::write(&lib, fs::read_to_string(&lib).unwrap() + &block).unwrap();
-    let doc = std::process::Command::new("cargo")
-        .current_dir(&dir)
-        .env("CARGO_TARGET_DIR", dir.join("target"))
-        .args(["test", "--offline", "--doc"])
-        .output()
-        .unwrap();
-    let ran = ran.exists();
-    fs::remove_dir_all(&dir).unwrap();
-    assert!(
-        doc.status.success(),
-        "{}",
-        String::from_utf8_lossy(&doc.stderr)
+}
+
+#[test]
+fn the_export_lists_the_clean_workspace_and_nothing_of_the_engine_or_its_verifier() {
+    for role in [super::Role::Implementer, super::Role::Reviewer] {
+        for entry in super::entries(role) {
+            if entry.starts_with("crates/") {
+                assert!(
+                    entry == super::CLEAN || entry == crate::rules::VECTOR_FILE,
+                    "{entry}"
+                );
+            }
+            assert!(!entry.starts_with("docs/architecture"), "{entry}");
+            assert!(!entry.starts_with("tools"), "{entry}");
+        }
+    }
+    let reviewer = super::entries(super::Role::Reviewer);
+    assert!(!reviewer.iter().any(|entry| entry.starts_with("docs/")));
+}
+
+#[test]
+fn the_export_of_the_trunk_holds_every_clean_crate_spec_and_vector_file() {
+    let roots = super::entries(super::Role::Implementer);
+    let listed = tree(
+        &[
+            &["ls-tree", "-r", "-z", "--name-only", "HEAD", "--"][..],
+            &roots,
+        ]
+        .concat(),
     );
-    assert!(
-        String::from_utf8_lossy(&doc.stdout).contains("running 0 tests"),
-        "{}",
-        String::from_utf8_lossy(&doc.stdout)
-    );
-    assert!(!ran, "cargo test --doc ran the doc comment's code block");
+    let files = super::carried_files(&listed);
+    let all = tree(&["ls-tree", "-r", "-z", "--name-only", "HEAD"]);
+    let mut specs = 0;
+    for path in all.split('\0').filter(|p| !p.is_empty()) {
+        let spec = path
+            .strip_prefix("docs/behaviours/")
+            .and_then(|name| name.strip_suffix(".md"))
+            .is_some_and(|stem| !stem.contains(['.', '/']));
+        specs += usize::from(spec);
+        let wanted = path.starts_with("crates/clean/")
+            || path.starts_with("crates/vector_file/")
+            || spec
+            || (path.starts_with("scenarios/vectors/")
+                && Path::new(path).extension().is_some_and(|e| e == "toml"))
+            || roots.contains(&path);
+        assert_eq!(files.iter().any(|f| f == path), wanted, "{path}");
+    }
+    assert!(specs > 20, "{specs} specs");
+    for file in &files {
+        for note in [".decode.md", ".gaps.md", ".survey.md", ".sources.toml"] {
+            assert!(!file.ends_with(note), "{file}");
+        }
+        for engine in ["game", "verify", "data", "import", "tools", "oracle", "app"] {
+            assert!(!file.starts_with(&format!("crates/{engine}/")), "{file}");
+        }
+    }
+}
+
+#[test]
+fn a_domain_exports_from_the_area_crate_its_model_entry_names() {
+    let head = tree(&["rev-parse", "HEAD"]);
+    let area = |domain: &str| super::area_of(repo(), head.trim(), domain);
+    assert_eq!(area("samus-movement").unwrap(), "player");
+    assert_eq!(area("shared-random").unwrap(), "shared_random");
+    let unknown = area("world-fog").unwrap_err();
+    assert!(unknown.contains("no [[model]] entry"), "{unknown}");
 }
 
 #[test]
 fn the_implementer_s_export_carries_the_shared_mechanisms() {
-    let implementer = super::entries("screens-title", super::Role::Implementer);
-    assert!(implementer.iter().any(|entry| entry == super::MECHANISMS));
-    let reviewer = super::entries("screens-title", super::Role::Reviewer);
-    assert!(!reviewer.iter().any(|entry| entry == super::MECHANISMS));
-    let template = super::cleanroom_md("screens-title");
+    let implementer = super::entries(super::Role::Implementer);
+    assert!(implementer.contains(&super::MECHANISMS));
+    let reviewer = super::entries(super::Role::Reviewer);
+    assert!(!reviewer.contains(&super::MECHANISMS));
+    let template = super::cleanroom_md("screens-title", "scenes");
     assert!(template.contains(super::MECHANISMS), "{template}");
+    assert!(template.contains("`crates/clean/scenes`"), "{template}");
 }

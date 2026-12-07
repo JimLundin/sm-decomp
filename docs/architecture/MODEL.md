@@ -531,7 +531,7 @@ shares one object store and every ref, so a sparse checkout is not enough. So:
 - **The implementer works in an export,** not a worktree: a fresh repository of one commit that
   `cleanroom export` builds with `git archive` from a fixed list. The list is the clean workspace
   decision 43 names, with [DESIGN](../cleanroom/DESIGN.md), MECHANISMS and the implementer skill;
-  [PROCESS](../cleanroom/PROCESS.md#the-export) says what the tool takes today. It has no history,
+  [PROCESS](../cleanroom/PROCESS.md#the-export) lists it. It has no history,
   no other refs and no remote, and lives outside the home. Results come back as patches, applied by
   `cleanroom import`, which reads the export through a mirror of its objects alone, at most
   `CLEANROOM_MIRROR_MAX_MB` (1024). The box mounts the export's .git/config, .git/info and

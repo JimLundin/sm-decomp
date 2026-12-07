@@ -56,8 +56,8 @@ report.
    test target, `tests/<domain>_spec.rs`, that calls `vector_file::spec::check` with the spec and
    the names the vectors cite, as DESIGN's "Behaviours are named and switchable" shows. Done when it
    passes.
-6. **Check** with `cleanroom test`: the code rules, the scan on what you changed, fmt, clippy and
-   the tests of the whole workspace. Done when it prints `TEST OK`. A name hit is a word the
+6. **Check** with `cleanroom test`: the code rules, the scan on what you changed, the
+   shared-mechanism list, fmt, clippy and the tests of the whole workspace. Done when it prints `TEST OK`. A name hit is a word the
    original's code uses; reword it in the player's terms.
 7. **Read your code as a newcomer would.** Each name says what it is and each function does one
    job. Use the Rust comment rule in DESIGN. Give source references in your report by spec entry
