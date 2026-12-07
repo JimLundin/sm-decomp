@@ -620,3 +620,53 @@ fn a_touchdown_request_is_the_landing_cue_with_six_allowed() {
         assert_eq!(Offer::produced(other, OfferPermission::Enabled), None);
     }
 }
+#[test]
+fn a_rumble_on_release_still_observes_the_hold() {
+    let quiet = RumbleTurn {
+        held: false,
+        rumble: false,
+        let_through: false,
+        reply: None,
+    };
+    let mut sender = RumbleSender::ready(Sounds::Enabled);
+    assert_eq!(
+        sender.turn(RumbleTurn {
+            held: true,
+            ..quiet
+        }),
+        None
+    );
+    assert_eq!(sender.permission, Sounds::Disabled);
+
+    let released = sender.turn(RumbleTurn {
+        rumble: true,
+        let_through: true,
+        reply: Some(Request::Absent),
+        ..quiet
+    });
+    assert_eq!(
+        released.map(|offer| offer.permission),
+        Some(OfferPermission::Disabled)
+    );
+    assert_eq!(sender, RumbleSender::ready(Sounds::Enabled));
+
+    let served = sender.turn(RumbleTurn {
+        rumble: true,
+        reply: Some(Request::Absent),
+        ..quiet
+    });
+    assert_eq!(
+        served,
+        Some(Offer {
+            cue: CueId::ShaftExplosion,
+            allowance: QueueAllowance::Six,
+            permission: OfferPermission::Enabled,
+        })
+    );
+    assert_eq!(
+        sender.sender.progress,
+        SenderProgress::AwaitCue(CueId::ShaftExplosion)
+    );
+    assert!(sender.sender.queue.cues().is_empty());
+    assert_eq!(sender.request, Request::Cue(CueId::ShaftExplosion));
+}

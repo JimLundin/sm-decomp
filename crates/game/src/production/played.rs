@@ -102,7 +102,7 @@ pub struct State {
     pub hud: interface_hud::HudState,
     pub progress: run_progress::Progress,
     pub passage: passage::State,
-    pub shaft_sound: shaft_sound::State,
+    pub shaft_sound: audio_transport::RumbleSender,
     pub palette: Palette,
     pub station: station::State,
     pub quake: effects::quake::State,
@@ -586,11 +586,12 @@ impl State {
         doors: &rooms::doors::Report,
         passing: &Passing,
     ) -> Result<Option<audio_transport::Offer>, Fault> {
-        let (sound, offer) = self
-            .shaft_sound
-            .next(turn, doors, passing.audio.shaft_reply)?;
-        self.shaft_sound = sound;
-        Ok(offer)
+        shaft_sound::turn(
+            &mut self.shaft_sound,
+            turn,
+            doors,
+            passing.audio.shaft_reply,
+        )
     }
 
     fn passage_export(

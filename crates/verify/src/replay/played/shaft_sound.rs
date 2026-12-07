@@ -8,11 +8,10 @@ use crate::replay::{
     runner, sender_offer,
 };
 use crate::source::WramWord;
-use audio_transport::Sounds;
 use audio_transport::audio::{
     CueAllowance, CueId, OfferPermission, Request, SenderProgress, SenderState,
 };
-use game::production::played;
+use audio_transport::{RumbleSender, Sounds};
 use serde::{Deserialize, Serialize};
 use std::{collections::VecDeque, num::NonZeroU8};
 
@@ -48,11 +47,8 @@ fn permission(wram: &[u8]) -> Result<Sounds, Outcome> {
     )
 }
 
-pub(super) fn seed(wram: &[u8]) -> Result<played::shaft_sound::State, Outcome> {
-    Ok(played::shaft_sound::State {
-        permission: permission(wram)?,
-        ..Default::default()
-    })
+pub(super) fn seed(wram: &[u8]) -> Result<RumbleSender, Outcome> {
+    Ok(RumbleSender::ready(permission(wram)?))
 }
 
 fn observations(
@@ -175,7 +171,7 @@ fn restore<'a>(run: &Run<'a>, cut: u64) -> Result<Run<'a>, Outcome> {
         transport: (sender, request),
     } = canonical::from_bytes(&bytes).map_err(|_| Outcome::CheckpointFailure { cut })?;
     let mut restored = run.clone();
-    restored.state.shaft_sound = played::shaft_sound::State {
+    restored.state.shaft_sound = RumbleSender {
         permission,
         sender,
         request,

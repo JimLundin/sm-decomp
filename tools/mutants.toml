@@ -2154,39 +2154,60 @@ name = "shaft-sound-ignore-room-hold"
 rule = "audio-transport/OfferAcceptance"
 responsibility = "audio-sender"
 file = "crates/game/src/production/played/shaft_sound.rs"
-before = "Sounds::Disabled => OfferPermission::Disabled,"
-after = "Sounds::Disabled => OfferPermission::Enabled,"
+before = '''    Ok(sender.turn(RumbleTurn {
+        held: doors.room_sounds[RoomSound::Held],
+        rumble: burst.is_some(),
+        let_through: doors.room_sounds[RoomSound::LetThrough],
+        reply,
+    }))'''
+after = '''    let kept = if doors.room_sounds[RoomSound::Held] {
+        audio_transport::Sounds::Disabled
+    } else {
+        sender.permission
+    };
+    sender.permission = audio_transport::Sounds::Enabled;
+    let offer = sender.turn(RumbleTurn {
+        held: false,
+        rumble: burst.is_some(),
+        let_through: false,
+        reply,
+    });
+    sender.permission = if doors.room_sounds[RoomSound::LetThrough] {
+        audio_transport::Sounds::Enabled
+    } else {
+        kept
+    };
+    Ok(offer)'''
 case = "audio-sender/shaft-bursts"
 
 [[fault]]
 name = "shaft-sound-service-before-offer"
 responsibility = "audio-sender"
 file = "crates/game/src/production/played/shaft_sound.rs"
-before = '''        let offer = next.offer(turn)?;
-        if doors.room_sounds[RoomSound::LetThrough] {
-            next.permission = Sounds::Enabled;
-        }
-        if let Some(reply) = reply {
-            audio_transport::serve(&mut next.sender, &mut next.request, reply);
-        }
-'''
-after = '''        if let Some(reply) = reply {
-            audio_transport::serve(&mut next.sender, &mut next.request, reply);
-        }
-        let offer = next.offer(turn)?;
-        if doors.room_sounds[RoomSound::LetThrough] {
-            next.permission = Sounds::Enabled;
-        }
-'''
+before = '''    Ok(sender.turn(RumbleTurn {
+        held: doors.room_sounds[RoomSound::Held],
+        rumble: burst.is_some(),
+        let_through: doors.room_sounds[RoomSound::LetThrough],
+        reply,
+    }))'''
+after = '''    if let Some(reply) = reply {
+        audio_transport::serve(&mut sender.sender, &mut sender.request, reply);
+    }
+    Ok(sender.turn(RumbleTurn {
+        held: doors.room_sounds[RoomSound::Held],
+        rumble: burst.is_some(),
+        let_through: doors.room_sounds[RoomSound::LetThrough],
+        reply: None,
+    }))'''
 case = "audio-sender/shaft-bursts"
 
 [[fault]]
 name = "shaft-sound-cull-before-offer"
 responsibility = "audio-sender"
 file = "crates/game/src/production/played.rs"
-before = '''        let (sound, offer) = self
-            .shaft_sound
-            .next(turn, doors, passing.audio.shaft_reply)?;'''
+before = '''        shaft_sound::turn(
+            &mut self.shaft_sound,
+            turn,'''
 after = '''        let view = self.vent_camera();
         let sound_turn = turn.map(|mut turn| {
             turn.burst = turn.burst.filter(|burst| {
@@ -2195,7 +2216,9 @@ after = '''        let view = self.vent_camera();
             });
             turn
         });
-        let (sound, offer) = self.shaft_sound.next(sound_turn, doors, passing.audio.shaft_reply)?;'''
+        shaft_sound::turn(
+            &mut self.shaft_sound,
+            sound_turn,'''
 case = "audio-sender/shaft-bursts"
 
 [[fault]]

@@ -41,7 +41,7 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
     let her = fixtures::samus().position;
     State {
         room_video: super::room_video::RoomVideo::default(),
-        shaft_sound: super::shaft_sound::State::default(),
+        shaft_sound: audio_transport::RumbleSender::ready(audio_transport::Sounds::Enabled),
         play_time: types::save_files::NO_PLAY_TIME,
         clock_picture: super::clock_picture::ClockPicture::default(),
         room_tiles: super::room_tiles::ShaftBackground::Pending,

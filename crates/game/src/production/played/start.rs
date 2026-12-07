@@ -46,7 +46,7 @@ impl State {
                 room_video,
                 play_time: types::save_files::NO_PLAY_TIME,
                 clock_picture: super::clock_picture::ClockPicture::default(),
-                shaft_sound: super::shaft_sound::State::default(),
+                shaft_sound: audio_transport::RumbleSender::ready(audio_transport::Sounds::Enabled),
                 room_tiles: super::room_tiles::ShaftBackground::Pending,
                 samus,
                 camera: Camera::initialise(
