@@ -5,8 +5,8 @@ use types::{Colour, Facing, Pair, Palette, Px};
 
 use crate::arrival::her_block::with_her_block;
 use crate::arrival::report::Arrival;
-use crate::arrival::rules::Rules;
 use crate::arrival::start::{Start, SuitColours};
+use crate::fade_rhythm::Rules;
 
 const ARRIVAL_HEIGHT: Px = Wrapping(0);
 const TURNED_BLACK: usize = 223;

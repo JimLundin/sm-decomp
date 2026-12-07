@@ -6,11 +6,11 @@ use crate::intro::state::{
 };
 use types::{Pair, Px};
 
+use crate::fade_rhythm::Rules;
 use crate::intro::content::IntroContent;
 use crate::intro::dissolve::dissolve_begins;
 use crate::intro::music::MusicRequest;
 use crate::intro::report::{IntroEvent, Recoloured, Report};
-use crate::intro::rules::Rules;
 use crate::intro::scene::return_cued;
 use crate::intro::script::{Letter, Shows, Signal, Step};
 

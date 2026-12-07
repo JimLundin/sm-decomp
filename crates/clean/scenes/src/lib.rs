@@ -6,6 +6,7 @@ pub mod boot;
 pub mod departure;
 pub mod discovery;
 pub mod explosion;
+pub mod fade_rhythm;
 pub mod file_select;
 pub mod flashback;
 pub mod flight;

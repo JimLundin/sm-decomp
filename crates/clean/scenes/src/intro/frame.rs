@@ -4,6 +4,7 @@ use types::light::Progress;
 use types::program::{self, StepIndex};
 use types::{Pair, Px};
 
+use crate::fade_rhythm::Rules;
 use crate::intro::baby::{baby_crosses_the_picture, baby_leaves, baby_rises};
 use crate::intro::content::IntroContent;
 use crate::intro::delivery::{delivery_begins, examination_begins, page_four_begins};
@@ -25,7 +26,6 @@ use crate::intro::pages::{
     letter_is_typed, letters_glow, page_five_begins, press_turns_the_page, take_signal,
 };
 use crate::intro::report::{DiscoveryRequest, FlashbackRequest, IntroEvent, Report, ShownPicture};
-use crate::intro::rules::Rules;
 use crate::intro::script::{IntroPictures, Letter, PictureName, Shows, walk};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
