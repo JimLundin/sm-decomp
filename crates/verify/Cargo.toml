@@ -16,7 +16,6 @@ interface_hud = { path = "../clean/interface_hud" }
 shared_random = { path = "../clean/shared_random" }
 session = { path = "../clean/session" }
 effects = { path = "../clean/effects" }
-run_progress = { path = "../clean/run_progress" }
 save_files = { path = "../clean/save_files" }
 player = { path = "../clean/player" }
 rooms = { path = "../clean/rooms" }

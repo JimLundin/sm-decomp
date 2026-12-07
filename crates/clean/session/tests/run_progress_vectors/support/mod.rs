@@ -2,11 +2,11 @@ use core::num;
 use std::collections::BTreeMap;
 
 use enum_map::{Enum, EnumMap};
-use run_progress::{
+use serde::{Deserialize, Deserializer};
+use session::progress::{
     Asked, Condition, Inventory, MapStatus, Pickup, Progress, Remembered, Report, Rules,
     ZebetiteCount,
 };
-use serde::{Deserialize, Deserializer};
 use types::supplies::{Ammo, Reserve, ReserveMode, Stock, Supplies, Supply};
 use types::{
     Area, Beam, BossKind, DoorId, DoorwayId, Event, Item, LocationId, Set, StationId, WholeEnergy,

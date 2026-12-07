@@ -23,7 +23,7 @@ pub struct Shaft {
     pub room: departure::Room,
     pub entry_door: Option<types::DoorwayId>,
     pub landing: landing_site::State,
-    pub progress: run_progress::Progress,
+    pub progress: session::progress::Progress,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]

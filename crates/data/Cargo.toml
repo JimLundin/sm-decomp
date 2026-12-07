@@ -12,7 +12,7 @@ player = { path = "../clean/player" }
 render = { path = "../clean/render" }
 types = { path = "../clean/types" }
 rooms = { path = "../clean/rooms" }
-run_progress = { path = "../clean/run_progress" }
+session = { path = "../clean/session" }
 scenes = { path = "../clean/scenes" }
 sound = { path = "../clean/sound" }
 tilemap = { path = "../clean/tilemap" }

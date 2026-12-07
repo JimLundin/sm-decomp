@@ -101,7 +101,7 @@ pub enum ProductionRules {
     Audio,
     WeaponsContact(weapons_projectiles::Rules),
     Systems(Box<super::Rules>),
-    Progress(run_progress::Rules),
+    Progress(session::progress::Rules),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

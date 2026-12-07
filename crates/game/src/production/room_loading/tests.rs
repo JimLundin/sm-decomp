@@ -200,13 +200,13 @@ fn lit(bits: u16) -> [render::Colour; COLOURS] {
 }
 
 fn loaded(call: RoomCall, through: DoorwayId) -> Result<Palette, LoadFault> {
-    loaded_with(call, through, &run_progress::Progress::default())
+    loaded_with(call, through, &session::progress::Progress::default())
 }
 
 fn loaded_with(
     call: RoomCall,
     through: DoorwayId,
-    progress: &run_progress::Progress,
+    progress: &session::progress::Progress,
 ) -> Result<Palette, LoadFault> {
     loaded_from(call, through, progress, &rooms())
 }
@@ -214,7 +214,7 @@ fn loaded_with(
 fn loaded_from(
     call: RoomCall,
     through: DoorwayId,
-    progress: &run_progress::Progress,
+    progress: &session::progress::Progress,
     rooms: &Rooms,
 ) -> Result<Palette, LoadFault> {
     let mut palette = Palette {
@@ -259,7 +259,7 @@ fn fetching_the_contents_sets_the_sprite_rows_and_shows_her_shots_colours() {
 
 #[test]
 fn her_suit_is_the_gravity_suits_over_the_varias_and_beams_with_no_palette_load_nothing() {
-    let mut progress = run_progress::Progress::default();
+    let mut progress = session::progress::Progress::default();
     progress.inventory.items_switched_on[types::Item::VariaSuit] = true;
     let varia = loaded_with(RoomCall::FetchContents, CHOSEN, &progress).unwrap();
     progress.inventory.items_switched_on[types::Item::GravitySuit] = true;
@@ -292,7 +292,7 @@ fn a_new_games_start_loads_its_default_version_over_the_goal_it_began_with() {
     let started = super::start(
         ROOM,
         Run {
-            progress: &run_progress::Progress::default(),
+            progress: &session::progress::Progress::default(),
             ceres: boss_ceres_ridley::Stage::Calm,
         },
         &rooms(),
@@ -319,7 +319,7 @@ fn a_new_games_start_loads_its_default_version_over_the_goal_it_began_with() {
         super::start(
             RoomId(9),
             Run {
-                progress: &run_progress::Progress::default(),
+                progress: &session::progress::Progress::default(),
                 ceres: boss_ceres_ridley::Stage::Calm,
             },
             &rooms(),
@@ -348,7 +348,7 @@ fn a_doorway_outside_the_world_loads_nothing() {
 
 fn built(rooms: &Rooms) -> Result<super::Room, LoadFault> {
     let before = [types::ScreenKind::Closed; tilemap::SCREEN_COUNT];
-    let progress = run_progress::Progress::default();
+    let progress = session::progress::Progress::default();
     let run = Run {
         progress: &progress,
         ceres: boss_ceres_ridley::Stage::Calm,
@@ -580,13 +580,13 @@ fn ridleys_room() -> Version {
 
 #[test]
 fn ridleys_room_places_him_first_and_the_door_of_his_room_unless_he_is_beaten() {
-    fn run(progress: &run_progress::Progress) -> Run<'_> {
+    fn run(progress: &session::progress::Progress) -> Run<'_> {
         Run {
             progress,
             ceres: boss_ceres_ridley::Stage::Calm,
         }
     }
-    let mut progress = run_progress::Progress::default();
+    let mut progress = session::progress::Progress::default();
     let rooms = rooms_of(ridleys_room(), version(0));
     let actors = super::ceres_actors(CHOSEN, run(&progress), &rooms, &mut test_random()).unwrap();
     let placing = actors.ridley.unwrap();
@@ -616,7 +616,7 @@ fn ridleys_room_places_him_first_and_the_door_of_his_room_unless_he_is_beaten() 
 
 #[test]
 fn his_placing_sets_his_rooms_colours_and_the_door_of_his_room_takes_its_own_palette() {
-    let progress = run_progress::Progress::default();
+    let progress = session::progress::Progress::default();
     let rooms = rooms_of(ridleys_room(), version(0));
     let goal = loaded_from(RoomCall::FetchContents, CHOSEN, &progress, &rooms)
         .unwrap()
@@ -632,7 +632,7 @@ fn his_placing_sets_his_rooms_colours_and_the_door_of_his_room_takes_its_own_pal
 
 #[test]
 fn the_shafts_overlay_is_placed_and_sets_the_doors_colours() {
-    let progress = run_progress::Progress::default();
+    let progress = session::progress::Progress::default();
     let run = Run {
         progress: &progress,
         ceres: boss_ceres_ridley::Stage::Calm,
@@ -669,7 +669,7 @@ fn the_shafts_overlay_is_placed_and_sets_the_doors_colours() {
 fn a_version_placing_another_actor_places_no_doors() {
     let mut other = version(1);
     other.enemies[0].species = SpeciesId(0);
-    let progress = run_progress::Progress::default();
+    let progress = session::progress::Progress::default();
     let run = Run {
         progress: &progress,
         ceres: boss_ceres_ridley::Stage::Calm,

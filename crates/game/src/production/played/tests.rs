@@ -61,7 +61,7 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
             }),
             RememberedPosition(her),
         ),
-        progress: run_progress::Progress::default(),
+        progress: session::progress::Progress::default(),
         passage: passage::State {
             doors: Doors::Play,
             awaiting_actors: false,

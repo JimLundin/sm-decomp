@@ -32,6 +32,7 @@ name = "world-camera"
 
 [[model]]
 name = "run-progress"
+crate = "session"
 
 [[model]]
 name = "interface-hud"

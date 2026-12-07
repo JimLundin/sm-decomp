@@ -16,7 +16,6 @@ world_camera = { path = "../clean/world_camera" }
 rooms = { path = "../clean/rooms" }
 effects = { path = "../clean/effects" }
 interface_hud = { path = "../clean/interface_hud" }
-run_progress = { path = "../clean/run_progress" }
 save_files = { path = "../clean/save_files" }
 player = { path = "../clean/player" }
 enemy_interactions = { path = "../clean/enemy_interactions" }

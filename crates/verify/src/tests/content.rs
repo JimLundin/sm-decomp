@@ -2,7 +2,7 @@ use data::plm::PlmKind;
 use data::room::RoomKey;
 use import::rom::{Lorom, Rom, RomAddress};
 use import::room::decode;
-use run_progress::Pickup;
+use session::progress::Pickup;
 use std::collections::{BTreeMap, BTreeSet};
 use types::supplies::{Ammo, Supply};
 use types::{Beam, Item, LocationId};
@@ -193,7 +193,7 @@ fn all_placed_items_count_a_hundred_percent() {
         AdvanceInput, Production, ProductionContent, ProductionRules, ProductionSeed,
     };
     use game::state::owned::OwnedState;
-    use run_progress::{Progress, Report, Rules};
+    use session::progress::{Progress, Report, Rules};
     let rom = player_rom();
     let population = population(rom.lorom());
     let mut tanks = BTreeMap::<String, (usize, BTreeSet<u16>)>::new();

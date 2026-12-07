@@ -76,7 +76,7 @@ pub struct Carry {
     pub video: Video,
     pub room: Room,
     pub landing: landing_site::State,
-    pub progress: run_progress::Progress,
+    pub progress: session::progress::Progress,
     pub publication: crate::state::video::Registers,
     pub random: u16,
 }

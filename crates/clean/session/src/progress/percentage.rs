@@ -1,7 +1,7 @@
 use types::Members;
 
-use crate::inventory::Inventory;
-use crate::rules::Rules;
+use crate::progress::inventory::Inventory;
+use crate::progress::rules::Rules;
 
 impl Inventory {
     #[must_use]

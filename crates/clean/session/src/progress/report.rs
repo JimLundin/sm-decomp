@@ -1,9 +1,9 @@
 use types::{Area, BossKind, DoorId, Event, LocationId, StationId, WholeEnergy};
 
-use crate::inventory::Pickup;
-use crate::places::MapStatus;
-use crate::progress::{Count, Progress};
-use crate::rules::Rules;
+use crate::progress::inventory::Pickup;
+use crate::progress::places::MapStatus;
+use crate::progress::rules::Rules;
+use crate::progress::state::{Count, Progress};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Report {

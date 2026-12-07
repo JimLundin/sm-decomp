@@ -100,7 +100,7 @@ pub struct State {
     pub camera: world_camera::Camera,
     pub health: player::health::State,
     pub hud: interface_hud::HudState,
-    pub progress: run_progress::Progress,
+    pub progress: session::progress::Progress,
     pub passage: passage::State,
     pub shaft_sound: sound::RumbleSender,
     pub palette: Palette,

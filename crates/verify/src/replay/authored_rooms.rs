@@ -104,7 +104,7 @@ fn load_through(
     room_loading::room(
         through,
         room_loading::Run {
-            progress: &run_progress::Progress::default(),
+            progress: &session::progress::Progress::default(),
             ceres: boss_ceres_ridley::Stage::Calm,
         },
         rooms,
