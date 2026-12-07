@@ -148,7 +148,6 @@ dependencies = [
  "effects",
  "enemy_interactions",
  "enum-map",
- "game_mode",
  "interface_hud",
  "play_time",
  "player",
@@ -159,23 +158,13 @@ dependencies = [
  "scenes",
  "serde",
  "serde-big-array",
+ "session",
  "shared_random",
  "sound",
  "tilemap",
  "types",
  "weapons_projectiles",
  "world_camera",
-]
-
-[[package]]
-name = "game_mode"
-version = "0.1.0"
-dependencies = [
- "enum-map",
- "serde",
- "toml",
- "types",
- "vector_file",
 ]
 
 [[package]]
@@ -429,6 +418,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9c187e0a369471c550af028cba56d4f4fa2a489ad28151ae95a4d340a2a8b782"
 dependencies = [
  "serde_core",
+]
+
+[[package]]
+name = "session"
+version = "0.1.0"
+dependencies = [
+ "enum-map",
+ "serde",
+ "toml",
+ "types",
+ "vector_file",
 ]
 
 [[package]]

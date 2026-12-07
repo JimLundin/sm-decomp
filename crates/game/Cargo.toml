@@ -7,7 +7,7 @@ publish.workspace = true
 description = "Production clean model ownership and exact output encoding"
 
 [dependencies]
-game_mode = { path = "../clean/game_mode" }
+session = { path = "../clean/session" }
 canonical = { path = "../canonical" }
 play_time = { path = "../clean/play_time" }
 sound = { path = "../clean/sound" }
