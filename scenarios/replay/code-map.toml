@@ -1221,8 +1221,8 @@ targets = [
 [[rule]]
 id = "world-landing-load/LoadSelectsCrateria"
 targets = [
-  { role = "model", path = "crates/clean/world_landing_load/src/load.rs" },
-  { role = "model", path = "crates/clean/world_landing_load/src/rules.rs" },
+  { role = "model", path = "crates/clean/rooms/src/landing_load/load.rs" },
+  { role = "model", path = "crates/clean/rooms/src/landing_load/rules.rs" },
   { role = "adapter", path = "crates/game/src/production/played/landing_site.rs" },
   { role = "adapter", path = "crates/game/src/exact/landing_load.rs" },
   { role = "navigation", path = "crates/verify/src/replay/landing_site.rs" },
@@ -1231,8 +1231,8 @@ targets = [
 [[rule]]
 id = "world-landing-load/LoadingStaysBlank"
 targets = [
-  { role = "model", path = "crates/clean/world_landing_load/src/load.rs" },
-  { role = "model", path = "crates/clean/world_landing_load/src/rules.rs" },
+  { role = "model", path = "crates/clean/rooms/src/landing_load/load.rs" },
+  { role = "model", path = "crates/clean/rooms/src/landing_load/rules.rs" },
   { role = "adapter", path = "crates/game/src/production/played/landing_site.rs" },
   { role = "adapter", path = "crates/game/src/exact/landing_load.rs" },
   { role = "navigation", path = "crates/verify/src/replay/landing_site.rs" },
@@ -1241,8 +1241,8 @@ targets = [
 [[rule]]
 id = "world-landing-load/LandedViewPrepared"
 targets = [
-  { role = "model", path = "crates/clean/world_landing_load/src/load.rs" },
-  { role = "model", path = "crates/clean/world_landing_load/src/rules.rs" },
+  { role = "model", path = "crates/clean/rooms/src/landing_load/load.rs" },
+  { role = "model", path = "crates/clean/rooms/src/landing_load/rules.rs" },
   { role = "adapter", path = "crates/game/src/production/played/landing_site.rs" },
   { role = "adapter", path = "crates/game/src/exact/landing_load.rs" },
   { role = "navigation", path = "crates/verify/src/replay/landing_site.rs" },
@@ -1251,7 +1251,7 @@ targets = [
 [[rule]]
 id = "world-landing-load/LoadProgresses"
 targets = [
-  { role = "model", path = "crates/clean/world_landing_load/src/load.rs" },
+  { role = "model", path = "crates/clean/rooms/src/landing_load/load.rs" },
   { role = "adapter", path = "crates/game/src/production/played/landing_site.rs" },
   { role = "adapter", path = "crates/game/src/exact/landing_load.rs" },
   { role = "navigation", path = "crates/verify/src/replay/landing_site.rs" },

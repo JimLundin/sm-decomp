@@ -2,8 +2,8 @@ use types::Colour;
 use types::light::ScreenLight;
 use types::{Area, set_of};
 
-use crate::content::FillTile;
-use crate::state::{
+use crate::landing_load::content::FillTile;
+use crate::landing_load::state::{
     BackgroundMode, Bg3Placement, CellPriority, ColourRow, DisplaySettings, Layer, Mosaic,
     MosaicSize, ObjectSizes, RoomEntrance, Scanning, Selection, TileSize, Use,
 };

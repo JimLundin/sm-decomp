@@ -58,6 +58,7 @@ crate = "rooms"
 
 [[model]]
 name = "world-landing-load"
+crate = "rooms"
 
 [[model]]
 name = "weapons-projectiles"

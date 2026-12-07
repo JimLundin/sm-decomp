@@ -5,12 +5,12 @@ use data::assets::landing_site::Graphics;
 use data::map::MapCells;
 pub use data::room::Area;
 use enum_map::EnumMap;
-use types::{RandomSequence, WholeEnergy};
-use world_landing_load::{
+use rooms::landing_load::{
     Bytes, Colours, Display, ExploredMap as ModelMap, LandingContent, LandingLoadState, LoadPhase,
     MAP_CELLS, MapAvailability, Opening, PreparedMap, Progress, RoomEntrance, Rules, Selection,
     UploadContent,
 };
+use types::{RandomSequence, WholeEnergy};
 
 use super::zebes::{Flow, LoadDestination};
 use crate::commit::{VRAM_CHANNEL, write_words};
@@ -135,7 +135,7 @@ impl State {
                     return Err(Fault::Work);
                 };
                 let mut load = begun.load.clone();
-                if world_landing_load::drain(&mut load) != Progress::Ready {
+                if rooms::landing_load::drain(&mut load) != Progress::Ready {
                     return Err(Fault::Work);
                 }
                 let mut transfer = begun.transfer;
@@ -168,7 +168,7 @@ impl State {
         };
         let stored = stored(&crateria);
         let Opening::Began { hud } =
-            world_landing_load::open(&mut load, &Rules::reference(), &supplied, &stored)
+            rooms::landing_load::open(&mut load, &Rules::reference(), &supplied, &stored)
         else {
             return Err(Fault::Work);
         };
@@ -319,10 +319,10 @@ impl State {
 }
 
 fn progress(load: &mut LandingLoadState, content: &Graphics, bytes: u16) -> Result<(), Fault> {
-    match world_landing_load::accept(load, &model_content(content)?, Bytes(u32::from(bytes))) {
+    match rooms::landing_load::accept(load, &model_content(content)?, Bytes(u32::from(bytes))) {
         Ok(Progress::Accepted) => Ok(()),
         Ok(Progress::Ready | Progress::Refused) => Err(Fault::Work),
-        Err(world_landing_load::Unsupported) => Err(Fault::Dma(direct_dma::Fault::Source)),
+        Err(rooms::landing_load::Unsupported) => Err(Fault::Dma(direct_dma::Fault::Source)),
     }
 }
 

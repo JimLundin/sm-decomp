@@ -1,5 +1,3 @@
-#![cfg(not(doctest))]
-
 pub mod content;
 pub mod load;
 pub mod rules;
