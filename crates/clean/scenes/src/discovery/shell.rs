@@ -1,7 +1,7 @@
 use types::Pair;
 use types::discovery::{FlyingFragment, Fragments, PieceId};
 
-use crate::scene::FragmentContent;
+use crate::discovery::scene::FragmentContent;
 
 #[must_use]
 pub fn scatter(cohort: &[FragmentContent]) -> Fragments {

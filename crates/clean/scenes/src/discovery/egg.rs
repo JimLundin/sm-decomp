@@ -1,7 +1,7 @@
 use types::discovery::Egg;
 
-use crate::rules::Rules;
-use crate::scene::{ShellPictures, SpriteRef};
+use crate::discovery::rules::Rules;
+use crate::discovery::scene::{ShellPictures, SpriteRef};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EggTurn {

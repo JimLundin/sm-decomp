@@ -1,7 +1,7 @@
 use types::Pair;
 use types::discovery::{DropletStage, Droplets, PieceId, RoomPoint, SlimeDroplet};
 
-use crate::scene::{Animation, DropletContent};
+use crate::discovery::scene::{Animation, DropletContent};
 
 #[must_use]
 pub fn shed(cohort: &[DropletContent], anchor: RoomPoint) -> Droplets {

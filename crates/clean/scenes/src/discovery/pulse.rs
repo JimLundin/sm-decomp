@@ -1,6 +1,6 @@
 use types::discovery::Pulse;
 
-use crate::scene::{Animation, SpriteRef};
+use crate::discovery::scene::{Animation, SpriteRef};
 
 #[must_use]
 pub fn advanced(pulse: Pulse, cycle: &Animation) -> Pulse {

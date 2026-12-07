@@ -329,7 +329,7 @@ rule = "record-format"
 reason = "the clean crate reads its vector file as untyped TOML until the clean crates adopt the standards' data rules"
 
 [[exception]]
-path = "crates/clean/screens_discovery/tests/vectors.rs"
+path = "crates/clean/scenes/tests/screens_discovery_vectors.rs"
 rule = "record-format"
 reason = "the clean crate reads its vector file as untyped TOML until the clean crates adopt the standards' data rules"
 

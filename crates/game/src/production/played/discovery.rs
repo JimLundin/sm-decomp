@@ -2,12 +2,12 @@ use crate::intent::SpriteDraw;
 use core::convert::Infallible;
 use data::assets::discovery as assets;
 use data::spritemap::Spritemap;
-use screens_discovery::scene::{
+use scenes::discovery::scene::{
     Animation, DiscoveryScene, DrawingRef, DropletContent, FragmentContent, PaletteRef,
     ShellPictures, Shown, SoundOffer, SoundRef, SpriteRef, Track,
 };
-pub use screens_discovery::{Cut, IntroRequest, ReadyForPageThree, RoomView};
-use screens_discovery::{DiscoveryRoom, Drawing, Encounter, PictureGroup, Publication as Pictures};
+pub use scenes::discovery::{Cut, IntroRequest, ReadyForPageThree, RoomView};
+use scenes::discovery::{DiscoveryRoom, Drawing, Encounter, PictureGroup, Publication as Pictures};
 pub use types::discovery::{DiscoveryOrder, DiscoveryState};
 use types::{Pair, QueueAllowance};
 

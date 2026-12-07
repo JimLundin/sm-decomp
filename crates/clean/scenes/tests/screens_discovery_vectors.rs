@@ -3,11 +3,11 @@
 use core::convert::Infallible;
 use core::num;
 
-use screens_discovery::scene::{
+use scenes::discovery::scene::{
     Animation, DiscoveryScene, DrawingRef, DropletContent, FragmentContent, PaletteRef,
     ShellPictures, Shown, SoundOffer, SoundRef, SpriteRef, Track,
 };
-use screens_discovery::{
+use scenes::discovery::{
     Cut, DiscoveryRoom, Drawing, Encounter, Figure, IntroRequest, PictureGroup, Publication,
     Report, RoomView,
 };

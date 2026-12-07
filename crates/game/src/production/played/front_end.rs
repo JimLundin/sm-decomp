@@ -140,7 +140,7 @@ pub enum Sound {
     IntroMusic(MusicRequest),
     IntroClick,
     Appearance(samus_appearance::SoundOffer),
-    Discovery(screens_discovery::scene::SoundOffer),
+    Discovery(scenes::discovery::scene::SoundOffer),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
