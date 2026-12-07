@@ -6,7 +6,7 @@ use game::state::video::{Colour, Oam, OamEntry, Video, VramWord};
 use import::rom::{Lorom, RomAddress};
 use oracle_record::FrameRecord;
 use save_files::SaveFormat;
-use screens_blackout::{
+use scenes::blackout::{
     BlackoutPhase, BlackoutState, BlackoutTimer, FinishedPasses, OrdinaryHudInputs,
     PreparedPicture, PublishedPicture, RoomName, ShaftStage, StatusBarFrames, StatusBarStock,
     TimerActivity, TimerCentiseconds, TimerSprite, WorkPass,
@@ -95,7 +95,7 @@ pub(in crate::replay) fn read(
             match word(ram, 0x998)? {
                 8 => BlackoutPhase::Shaft,
                 32 => BlackoutPhase::Hold(
-                    screens_blackout::WaitPasses::new(
+                    scenes::blackout::WaitPasses::new(
                         u8::try_from(word(ram, 0xaa0)?).map_err(|_| bad())?,
                     )
                     .ok_or_else(bad)?,

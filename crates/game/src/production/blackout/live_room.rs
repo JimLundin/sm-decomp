@@ -6,7 +6,7 @@ use super::{
 use crate::production::played::{self, front_end};
 use crate::state::video::Video;
 use boss_ceres_ridley::ElevatorLock;
-use screens_blackout::{
+use scenes::blackout::{
     BlackoutTimer, FinishedPasses, PublishedPicture, StatusBarFrames, TimerSprite,
 };
 use types::light::{Level, ScreenLight};
@@ -71,7 +71,7 @@ impl LiveRoom {
         };
         let mut scene = live.scene.clone();
         let requests =
-            screens_blackout::advance(&mut scene, live.begin(room, Reach::Reached(time)));
+            scenes::blackout::advance(&mut scene, live.begin(room, Reach::Reached(time)));
         if !matches!(
             requests.as_slice(),
             [
@@ -109,7 +109,7 @@ impl LiveRoom {
         publishes: bool,
     ) -> Result<Option<ReadyForBlank>, Fault> {
         let mut scene = self.scene.clone();
-        let requests = screens_blackout::advance(&mut scene, self.begin(room, Reach::NotReached));
+        let requests = scenes::blackout::advance(&mut scene, self.begin(room, Reach::NotReached));
         if !matches!(
             requests.as_slice(),
             [Request::RoomPass(RoomPass {
@@ -203,7 +203,7 @@ fn present(video: &mut Video, scene: &BlackoutState, publishes: bool) {
 fn publish(scene: &mut BlackoutState, room: &played::State, publishes: bool) -> Result<(), Fault> {
     if publishes {
         let colours = picture::colours(&room.room_video.video.memory.cgram)?;
-        screens_blackout::advance(scene, Part::Published(Box::new(colours)));
+        scenes::blackout::advance(scene, Part::Published(Box::new(colours)));
         if !matches!(scene.pass, WorkPass::Finished)
             || scene.published.timer_sprites != sprites(&room.clock_picture.published)
         {

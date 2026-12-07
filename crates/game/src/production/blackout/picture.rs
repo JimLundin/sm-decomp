@@ -5,7 +5,7 @@ use crate::state::video::{
 };
 use data::assets::countdown::Figures;
 use interface_hud::CountdownPicture;
-use screens_blackout::TimerSprite;
+use scenes::blackout::TimerSprite;
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]

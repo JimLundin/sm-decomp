@@ -82,7 +82,7 @@ fn first_owners(
             format,
             standing: Some(standing),
             hud: Some(hud),
-            ordinary: Some(screens_blackout::OrdinaryHudInputs {
+            ordinary: Some(scenes::blackout::OrdinaryHudInputs {
                 position: types::Pair {
                     x: position.x.pixel(),
                     y: position.y.pixel(),

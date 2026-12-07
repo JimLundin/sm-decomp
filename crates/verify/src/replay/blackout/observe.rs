@@ -6,7 +6,7 @@ use game::production::{
 };
 use game::state::video::Oam;
 use oracle_record::{Cut, FrameRecord, NmiKind};
-use screens_blackout::{BlackoutPhase, ShaftStage, TimerActivity, WorkPass};
+use scenes::blackout::{BlackoutPhase, ShaftStage, TimerActivity, WorkPass};
 use types::light::ScreenLight;
 
 fn field(name: &str, bytes: Vec<u8>) -> Observation {
@@ -39,7 +39,7 @@ fn phase_and_wait(phase: BlackoutPhase) -> (u16, u16) {
 
 pub(in crate::replay) fn live_scene(
     r: &FrameRecord,
-    scene: &screens_blackout::BlackoutState,
+    scene: &scenes::blackout::BlackoutState,
     video: &game::state::video::Video,
     (expected, actual): (&mut Vec<Observation>, &mut Vec<Observation>),
 ) -> Result<(), Outcome> {

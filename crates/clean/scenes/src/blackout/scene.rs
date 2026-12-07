@@ -7,8 +7,8 @@ use types::options::Language;
 use types::supplies::Supplies;
 use types::zebes::SubtitleChoice;
 
-use crate::hud::{CountdownRuns, Health, LockedStatusBar, Mover, OrdinaryHudInputs};
-use crate::state::{
+use crate::blackout::hud::{CountdownRuns, Health, LockedStatusBar, Mover, OrdinaryHudInputs};
+use crate::blackout::state::{
     BlackoutPhase, BlackoutState, FlightRoute, PreparedPicture, PublishedPicture, ShaftStage,
     TimerActivity, TimerCentiseconds, TimerSprite, WaitPasses, WorkPass,
 };

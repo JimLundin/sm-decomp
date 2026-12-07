@@ -365,7 +365,7 @@ pub(super) fn live_content(
     format: game::exact::save_files::Format,
     (hud, ordinary): (
         game::production::blackout::HudContent,
-        screens_blackout::OrdinaryHudInputs,
+        scenes::blackout::OrdinaryHudInputs,
     ),
 ) -> Result<game::production::escape_departure::Content, Outcome> {
     use data::assets::countdown::shaft_opening;

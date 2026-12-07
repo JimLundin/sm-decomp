@@ -8,7 +8,7 @@ use interface_hud::{
     FrameInputs, HerMap, HudPictures, MiniMapInputs, MovedBy, Room, Rules, SelectButton,
     StockAtStart,
 };
-use screens_blackout::{CountdownRuns, LockedStatusBar, Mover};
+use scenes::blackout::{CountdownRuns, LockedStatusBar, Mover};
 use serde::{Deserialize, Serialize};
 use types::Pair;
 

@@ -3,7 +3,7 @@
 use core::num::Wrapping;
 
 use enum_map::EnumMap;
-use screens_blackout::{
+use scenes::blackout::{
     BlackoutPhase, BlackoutState, BlackoutTimer, CountdownRuns, Cut, DepartureHandoff,
     FinishedPasses, FlightRoute, Health, Mover, OrdinaryHudInputs, PassSprite, PreparedPicture,
     PublishedPicture, Reach, Request, RoomName, RoomPass, RoomWork, ShaftStage, SoundChannel,
