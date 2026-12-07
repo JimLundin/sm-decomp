@@ -76,7 +76,7 @@ pub(super) fn completed_samus(
         motion: camera::Motion::Runs(camera::MotionOutputs {
             placed: outputs
                 .placed
-                .map(|placed| types::PlacementY(placed.pixel().0)),
+                .map(|placed| camera::PlacementY(placed.pixel().0)),
             turns: camera::TurnsRound {
                 skid: outputs.skidding,
                 moonwalk: current.pose.action == types::Action::Moonwalking,

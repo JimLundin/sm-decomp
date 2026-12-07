@@ -28,7 +28,7 @@ fn camera_seed() -> camera::Camera {
             y: Wrapping(0),
         }),
         camera::RememberedPosition(position),
-        types::VerticalFraction(0xBEEF),
+        camera::VerticalFraction(0xBEEF),
         camera::LeadSetting::Ahead,
         camera::Reading::default(),
     )
@@ -99,7 +99,7 @@ fn stopped_camera_carries_fractional_receipt_through_checkpoint() {
     production.advance(camera_frame(&frame)).unwrap();
     let first = production.world().unwrap().camera.unwrap();
     assert_eq!(first.position(), camera.position());
-    assert_eq!(first.vertical_fraction(), types::VerticalFraction(0x8000));
+    assert_eq!(first.vertical_fraction(), camera::VerticalFraction(0x8000));
     assert_eq!(first.seen(), frame.samus.position);
     let mut restored = Production::restore(
         &production.save().unwrap(),
@@ -112,7 +112,7 @@ fn stopped_camera_carries_fractional_receipt_through_checkpoint() {
     assert_eq!(restored.advance(camera_frame(&frame)), Ok(expected));
     assert_eq!(restored.world(), production.world());
     let held = restored.world().unwrap().camera.unwrap();
-    assert_eq!(held.vertical_fraction(), types::VerticalFraction(0x4000));
+    assert_eq!(held.vertical_fraction(), camera::VerticalFraction(0x4000));
 }
 
 fn camera_frame<'a>(frame: &'a camera::Frame<'a>) -> AdvanceInput<'a> {
@@ -308,7 +308,7 @@ fn selected_systems_commit_together_after_the_later_input_arrives() {
     let world = production.world().unwrap();
     assert_eq!(
         world.camera.unwrap().vertical_fraction(),
-        types::VerticalFraction(0x8000)
+        camera::VerticalFraction(0x8000)
     );
     assert_eq!(
         world.appearance.unwrap().animation.playhead.time_left,

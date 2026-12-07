@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use types::{Facing, PlacementY, Position};
+use types::{Facing, Position};
 
 use crate::room::Room;
 
@@ -46,6 +46,9 @@ impl TurnsRound {
         self.skid || self.moonwalk || self.push
     }
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlacementY(pub u16);
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct MotionOutputs {
