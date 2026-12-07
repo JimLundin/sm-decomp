@@ -5,7 +5,7 @@ The rebuild's crates, as planned in
 
 | Crate | Owns | Workspace dependencies |
 | --- | --- | --- |
-| `data` | Imported records, IDs and platform types. | `canonical`, `samus_appearance`, `scenes`, `sound`, `types`, `tilemap`, `rooms` |
+| `data` | Imported records, IDs and platform types. | `canonical`, `run_progress`, `samus_appearance`, `scenes`, `sound`, `types`, `tilemap`, `rooms` |
 | `game` | production admission, complete owned clean State, concrete selected recipes and their adapters. No pixels, samples, files, devices or addresses. | `boss_ceres_ridley`, `canonical`, `data`, `enemy_interactions`, `game_mode`, `shared_random`, `game_sprite_budget`, `game_time`, `interface_hud`, `run_progress`, `samus_appearance`, `samus_health`, `samus_intro_entry`, `samus_intro_turns`, `samus_movement`, `save_files`, `scenes`, `sound`, `types`, `weapons_projectiles`, `tilemap`, `world_camera`, `rooms`, `effects` |
 | `app` | `super-metroid` currently returns `UnsupportedPowerOn`. Application admission and effect delivery are the target. | `data`, `game` |
 | `import` | the importers ([assets.md §5](../docs/architecture/assets.md#5-the-importers)): the only code that knows the ROM's layout of the content it writes, into `data`'s formats, and the content cache, which it writes with the shared codec ([assets.md §6](../docs/architecture/assets.md#6-loading-at-runtime)). `game` never reaches it. | `canonical`, `data`, `samus_appearance`, `scenes`, `types`, `tilemap` |
