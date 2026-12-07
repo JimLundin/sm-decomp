@@ -722,6 +722,31 @@ fn the_import_lints_a_model_in_the_box() {
     assert!(lint.contains("this could be a `const fn`"), "{lint}");
 }
 
+#[test]
+fn an_import_the_box_cannot_lint_says_what_it_did_and_why_it_stopped() {
+    let round = Round::new("nobox");
+    let before = run(&round.repo, &["rev-parse", "HEAD"]).trim().to_owned();
+    write(
+        &round.repo,
+        &format!("{MODEL}/src/lib.rs"),
+        "//! A crate.\n",
+    );
+    run(&round.repo, &["add", "-A"]);
+    run(&round.repo, &["commit", "-q", "-m", "applied"]);
+    let scratch = round.base.join("scratch");
+    fs::create_dir_all(&scratch).unwrap();
+    let mut out = "import: the code rules pass\n".to_owned();
+    let stopped = round
+        .import()
+        .clippy(&scratch, &before, 1, &mut out)
+        .expect_err("the repository holds no relay to make the box's image");
+    assert!(
+        stopped.starts_with("import: the code rules pass\n"),
+        "{stopped}"
+    );
+    assert_eq!(run(&round.repo, &["rev-parse", "HEAD"]).trim(), before);
+}
+
 fn manifest(krate: &str) -> String {
     format!(
         "[package]\nname = \"{krate}\"\nversion.workspace = true\nedition.workspace = true\nlicense.workspace = true\npublish.workspace = true\ndescription = \"A crate\"\n\n[lib]\ndoctest = false\n\n[lints]\nworkspace = true\n"
