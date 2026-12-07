@@ -43,7 +43,7 @@ pub struct Owners {
     pub run: RunSnapshot,
     pub live_map: ExploredCells,
     pub location: (Area, StationId),
-    pub health: samus_health::State,
+    pub health: player::health::State,
     pub random: types::RandomSequence,
 }
 
@@ -73,7 +73,7 @@ pub struct Cut {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Dispatch {
     pub run: DepartureHandoff,
-    pub health: samus_health::State,
+    pub health: player::health::State,
     pub oam: Oam,
 }
 

@@ -70,7 +70,7 @@ fn reference_rules() -> played::Rules {
         appearance: player::appearance::Rules::VANILLA,
         camera: game::production::CameraRules::new(world_camera::Rules::REFERENCE),
         doors: rooms::doors::Rules::default(),
-        health: samus_health::Rules::REFERENCE,
+        health: player::health::Rules::REFERENCE,
         hud: interface_hud::Rules::reference(),
         ceres: boss_ceres_ridley::Rules::default(),
         arrival: scenes::arrival::Rules::REFERENCE,

@@ -44,7 +44,7 @@ impl State {
     pub(in crate::production::played) fn play_body_picture(
         &self,
         her: &Her,
-        health: samus_health::PlayedFrame,
+        health: player::health::PlayedFrame,
         view: Position,
         enemies: &Enemies,
         (inputs, new_room_work): (&Inputs, bool),

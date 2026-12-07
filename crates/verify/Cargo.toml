@@ -16,7 +16,6 @@ interface_hud = { path = "../clean/interface_hud" }
 shared_random = { path = "../clean/shared_random" }
 play_time = { path = "../clean/play_time" }
 effects = { path = "../clean/effects" }
-samus_health = { path = "../clean/samus_health" }
 run_progress = { path = "../clean/run_progress" }
 save_files = { path = "../clean/save_files" }
 player = { path = "../clean/player" }

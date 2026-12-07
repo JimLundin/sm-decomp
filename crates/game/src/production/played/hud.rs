@@ -50,7 +50,7 @@ impl super::State {
         hud: &HudFrame,
         samus: &player::movement::Samus,
         after_moves: types::Position,
-        health: samus_health::State,
+        health: player::health::State,
         content: &Content,
         rules: &Rules,
     ) -> Result<(interface_hud::HudState, FrameOutputs), Fault> {

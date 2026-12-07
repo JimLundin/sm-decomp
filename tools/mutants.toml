@@ -378,8 +378,8 @@ name = "played-health-tail-lands"
 rule = "samus-health/TailHit"
 responsibility = "played"
 file = "crates/game/src/production/played/health.rs"
-before = "None => samus_health::Impact::Absent,"
-after = "None => samus_health::Impact::EligibleHit { worth: types::WholeEnergy::new(boss_ceres_ridley::TAIL_DAMAGE).unwrap_or(types::WholeEnergy::ZERO) },"
+before = "None => player::health::Impact::Absent,"
+after = "None => player::health::Impact::EligibleHit { worth: types::WholeEnergy::new(boss_ceres_ridley::TAIL_DAMAGE).unwrap_or(types::WholeEnergy::ZERO) },"
 case = "played chain-any-0003-DFD7 0 41"
 
 [[fault]]
@@ -704,8 +704,8 @@ name = "played-new-game-energy-lost"
 rule = "samus-health/PlayStarts"
 responsibility = "played"
 file = "crates/game/src/production/played/start.rs"
-before = "health: samus_health::State::start_of_play(energy),"
-after = "health: samus_health::State::start_of_play(energy.saturating_sub(types::WholeEnergy::MAX)),"
+before = "health: player::health::State::start_of_play(energy),"
+after = "health: player::health::State::start_of_play(energy.saturating_sub(types::WholeEnergy::MAX)),"
 case = "played any-ceres-arrival 0 222"
 
 [[fault]]

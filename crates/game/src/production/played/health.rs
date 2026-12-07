@@ -1,12 +1,12 @@
 use super::{Rules, station::Contact};
-use samus_health::Impact;
+use player::health::Impact;
 
 impl super::State {
     pub(super) const fn health_frame(
         &self,
         hit: Option<Contact>,
         rules: &Rules,
-    ) -> samus_health::PlayedFrame {
+    ) -> player::health::PlayedFrame {
         self.health.play_frame(impact(hit), &rules.health)
     }
 
@@ -15,8 +15,8 @@ impl super::State {
         hit: Option<Contact>,
         rules: &Rules,
     ) -> types::WholeEnergy {
-        samus_health::State {
-            pending_loss: samus_health::EnergyLoss::ZERO,
+        player::health::State {
+            pending_loss: player::health::EnergyLoss::ZERO,
             ..self.health
         }
         .play_frame(impact(hit), &rules.health)
@@ -29,6 +29,6 @@ impl super::State {
 const fn impact(hit: Option<Contact>) -> Impact {
     match hit {
         Some(Contact { worth, .. }) => Impact::EligibleHit { worth },
-        None => samus_health::Impact::Absent,
+        None => player::health::Impact::Absent,
     }
 }

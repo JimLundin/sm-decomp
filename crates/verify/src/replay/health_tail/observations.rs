@@ -1,5 +1,5 @@
 use game::production::{Production, health_tail::Output};
-use samus_health::{State, Warning, WarningSound};
+use player::health::{State, Warning, WarningSound};
 use serde::Deserialize;
 
 use super::owner;

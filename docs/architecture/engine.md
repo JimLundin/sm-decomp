@@ -154,7 +154,7 @@ slope cell holds its resolved `TerrainGeometry` and its flag. Checkpoints keep t
 
 - **Lives in** `crates/clean/types/src/supplies.rs`.
 - **Holds** `Supplies`: her energy capacity, the `Reserve` and a `Stock` (count and capacity)
-  for each `Ammo`. `samus_health` owns her current energy, and the run owns `Supplies`.
+  for each `Ammo`. `player::health` owns her current energy, and the run owns `Supplies`.
 - **Replaces** the 3 to 5 holders of each of energy, capacity, reserve and ammunition, six energy
   shapes, three ammunition key enums, four selection types and three reserve modes. About -250
   lines.

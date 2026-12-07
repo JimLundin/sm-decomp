@@ -65,7 +65,7 @@ pub struct State {
     pub scene: scenes::zebes::ZebesState,
     pub flow: Flow,
     pub finished: u16,
-    pub health: samus_health::State,
+    pub health: player::health::State,
     pub oam: Oam,
     japanese_subtitles: bool,
     pub colours: crate::production::played::zebes::Colours,
@@ -106,7 +106,7 @@ impl State {
     #[must_use]
     pub fn start(
         finished: u16,
-        health: samus_health::State,
+        health: player::health::State,
         colours: Colours,
         oam: Oam,
         subtitles: SubtitleChoice,

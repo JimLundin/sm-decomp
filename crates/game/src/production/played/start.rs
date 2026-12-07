@@ -53,7 +53,7 @@ impl State {
                     ViewPosition(whole(handed_on.view)),
                     RememberedPosition(whole(handed_on.remembered)),
                 ),
-                health: samus_health::State::start_of_play(energy),
+                health: player::health::State::start_of_play(energy),
                 hud,
                 progress: run_progress::Progress::default(),
                 passage: super::passage::State {
@@ -122,7 +122,7 @@ pub(super) fn fresh(
     }
 }
 
-pub(super) fn new_file_health(energy: u16) -> Result<samus_health::State, Fault> {
+pub(super) fn new_file_health(energy: u16) -> Result<player::health::State, Fault> {
     let energy = types::WholeEnergy::new(energy).ok_or(Fault::NewGame)?;
-    Ok(samus_health::State::start_of_play(energy))
+    Ok(player::health::State::start_of_play(energy))
 }

@@ -1,5 +1,3 @@
-#![cfg(not(doctest))]
-
 use serde::{Deserialize, Serialize};
 use types::WholeEnergy;
 use types::bounded::Bounded;

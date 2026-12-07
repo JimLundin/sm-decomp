@@ -72,11 +72,11 @@ fn pending() -> (State, Content) {
         run: format.decode(&EncodedRun::zeroed()),
         live_map: ExploredCells::zeroed(),
         location: (Area::Ceres, StationId(0)),
-        health: samus_health::State {
-            energy: samus_health::EnergyAmount::ZERO,
-            pending_loss: samus_health::EnergyLoss::ZERO,
-            warning: samus_health::Warning::Off,
-            protection: samus_health::ProtectionFrames::ZERO,
+        health: player::health::State {
+            energy: player::health::EnergyAmount::ZERO,
+            pending_loss: player::health::EnergyLoss::ZERO,
+            warning: player::health::Warning::Off,
+            protection: player::health::ProtectionFrames::ZERO,
         },
         random: types::RandomSequence {
             number: types::RandomNumber(17),
