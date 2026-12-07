@@ -155,7 +155,22 @@ struct Run {
     after: MusicRequestState,
 }
 
+fn passes_named_in_range(vector: &Vector) {
+    let passes = vector.passes.unwrap_or(1);
+    let named = (vector.asks.iter().map(|ask| ask.pass))
+        .chain(vector.no_service.iter().copied())
+        .chain(vector.no_effect_step.iter().copied());
+    for pass in named {
+        assert!(
+            pass < passes,
+            "{}: pass {pass} lies beyond the vector's {passes} passes",
+            vector.id
+        );
+    }
+}
+
 fn run(vector: &Vector) -> Run {
+    passes_named_in_range(vector);
     let mut music = state(&vector.before);
     let mut outcome = Run {
         changes: Vec::new(),

@@ -170,7 +170,7 @@ pub struct WarningEffectsRow {
     subtitle: Option<bool>,
     glyph: Option<GlyphRow>,
     glow_palette: Option<u8>,
-    music_delay: Option<u8>,
+    music_delay: Option<u16>,
     stroke: Option<bool>,
     stage: Option<EscapeStageRow>,
     defeat: Option<CeresDefeat>,
@@ -351,7 +351,7 @@ fn effects_row(
     }
     row.music_delay = effects.music.as_ref().map(|request| {
         assert_eq!(request.change, MusicChange::Track(MusicTrack::ESCAPE));
-        u8::try_from(request.delay.passes().get()).expect("a delay of a byte")
+        request.delay.passes().get()
     });
     row.stroke = effects.stroke.map(|WarningStroke| {
         assert_eq!(WarningStroke::EFFECTS_CHANNEL, 2);
