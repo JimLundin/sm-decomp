@@ -148,6 +148,16 @@ and `Flow::Hold` for the owner's answer.
 
 [packs]: ../architecture/engine.md#3-looks-and-sounds-load-at-runtime
 
+## Mechanism specs
+
+A mechanism that an area crate owns has a spec of its own. A domain whose behaviour is a case of
+it states its rows in its spec and names the mechanism spec in its header; its model passes those
+rows to the owning crate's mechanism and writes no sequence of its own.
+
+| Mechanism | Area crate | What it holds | How a spec states its rows | Specs whose rows it holds |
+| --- | --- | --- | --- | --- |
+| [The room loader](../behaviours/world-room-loader.md) | `rooms` | a room load: its kind, its destination and version, the parts it has done | a load's kind, which parts run on which turn; an entrance's rule or a version's setup | world-doors, world-shaft-entry, world-intro-rooms, world-landing-load |
+
 ## Domain modules
 
 These hold one domain's State or content in `types` because another domain reads it. Where one
