@@ -43,7 +43,7 @@ pub struct State {
     pub scene: ExplosionState,
     pub destination: Destination,
     pub finished: u16,
-    pub health: samus_health::State,
+    pub health: player::health::State,
     pub japanese_subtitles: bool,
     pub oam: Oam,
     pub colours: crate::production::played::zebes::Colours,
@@ -83,7 +83,7 @@ impl State {
     #[must_use]
     pub fn start(
         finished: u16,
-        health: samus_health::State,
+        health: player::health::State,
         destination: Destination,
         japanese_subtitles: bool,
         colours: super::zebes::Colours,

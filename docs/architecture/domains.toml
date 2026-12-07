@@ -25,15 +25,19 @@ crate = "sound"
 
 [[model]]
 name = "samus-movement"
+crate = "player"
 
 [[model]]
 name = "world-camera"
+crate = "camera"
 
 [[model]]
 name = "run-progress"
+crate = "session"
 
 [[model]]
 name = "interface-hud"
+crate = "hud"
 
 [[model]]
 name = "world-blocks"
@@ -41,6 +45,7 @@ crate = "tilemap"
 
 [[model]]
 name = "samus-appearance"
+crate = "player"
 
 [[model]]
 name = "boss-ceres-ridley"
@@ -63,12 +68,14 @@ crate = "rooms"
 
 [[model]]
 name = "weapons-projectiles"
+crate = "projectiles"
 
 [[model]]
 name = "enemy-interactions"
 
 [[model]]
 name = "samus-health"
+crate = "player"
 
 [[model]]
 name = "world-quake"
@@ -80,6 +87,7 @@ crate = "effects"
 
 [[model]]
 name = "play-time"
+crate = "session"
 
 [[model]]
 name = "shared-random"
@@ -149,6 +157,7 @@ crate = "effects"
 
 [[model]]
 name = "samus-intro-entry"
+crate = "player"
 
 [[model]]
 name = "screens-departure"
@@ -156,9 +165,11 @@ crate = "scenes"
 
 [[model]]
 name = "samus-intro-turns"
+crate = "player"
 
 [[model]]
 name = "game-mode"
+crate = "session"
 
 # Wave 0
 

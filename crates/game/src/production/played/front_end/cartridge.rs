@@ -1,6 +1,7 @@
 use super::{Answers, Content, Fault, FileStart, FrameInput, FrameReport, Rules, Screen, State};
 use crate::exact::save_files::{Format, writable};
 use crate::production::save_files::{Input, Receipt, advance, image, power_on};
+use player::appearance::{PulseObservations, SoundsWaiting};
 use save_files::{
     BootReport, ChoiceStage, FileSelectFrame, FrameOfWork, SaveFiles, SaveWork, file_begins,
 };
@@ -199,8 +200,8 @@ fn after_screen(before: &State, after: &State) -> Option<FrameOfWork> {
 
 pub trait Platform {
     fn intro_timing(&self) -> super::IntroTiming;
-    fn sounds_waiting(&self) -> samus_appearance::SoundsWaiting;
-    fn hurt(&self) -> Option<samus_appearance::PulseObservations>;
+    fn sounds_waiting(&self) -> player::appearance::SoundsWaiting;
+    fn hurt(&self) -> Option<player::appearance::PulseObservations>;
     fn settled_random(&self) -> RandomSequence;
     fn track(&self) -> scenes::intro::TrackReply;
 }
@@ -228,10 +229,10 @@ impl<P: Platform> Answers for LiveAnswers<'_, P> {
     fn pending_buttons(&self) -> Set<ControllerButton> {
         self.pressed
     }
-    fn sounds_waiting(&self) -> samus_appearance::SoundsWaiting {
+    fn sounds_waiting(&self) -> SoundsWaiting {
         self.platform.sounds_waiting()
     }
-    fn hurt(&self) -> Option<samus_appearance::PulseObservations> {
+    fn hurt(&self) -> Option<PulseObservations> {
         self.platform.hurt()
     }
     fn settled_random(&self) -> RandomSequence {

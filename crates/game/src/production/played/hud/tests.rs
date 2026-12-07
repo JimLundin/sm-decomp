@@ -1,7 +1,7 @@
 use super::super::tests::{content, hud_frame, inputs, rules, state};
 use super::super::{State, arrival, passage};
 use super::{HudFrame, UnproducedInput, countdown_begun};
-use interface_hud::{
+use hud::{
     BegunCountdown, Countdown, CountdownAge, CountdownPlace, FrameOutputs, StartTime, TimeLeft,
 };
 use types::Pair;
@@ -76,9 +76,9 @@ fn a_running_countdown_takes_the_rhythm_of_the_count_of_finished_frames_state_ca
 
 fn inputs_after<'a>(
     played: &State,
-    after: &samus_movement::Samus,
+    after: &player::movement::Samus,
     content: &'a super::super::Content,
-) -> interface_hud::FrameInputs<'a> {
+) -> hud::FrameInputs<'a> {
     super::hud_inputs(
         &hud_frame(),
         played,
@@ -101,7 +101,7 @@ fn the_switch_reads_her_facing_as_the_frame_begins() {
     after.pose.facing = types::Facing::Left;
     let content = content();
     let inputs = inputs_after(&played, &after, &content);
-    assert_eq!(inputs.controls.facing, interface_hud::Facing::Screen);
+    assert_eq!(inputs.controls.facing, hud::Facing::Screen);
 }
 
 #[test]
@@ -141,8 +141,8 @@ fn the_shafts_lock_passes_the_elevator_as_who_moves_her() {
     };
     let content = content();
     for (locked, moved_by) in [
-        (false, interface_hud::MovedBy::Player),
-        (true, interface_hud::MovedBy::Elevator),
+        (false, hud::MovedBy::Player),
+        (true, hud::MovedBy::Elevator),
     ] {
         played.station.escape_shaft = Some(shaft(locked));
         assert_eq!(inputs_after(&played, &after, &content).moved_by, moved_by);
@@ -163,10 +163,8 @@ fn hud_frame_of(played: &State, hud: &HudFrame) -> Result<(), super::super::Faul
         .map(|_| ())
 }
 
-fn selected() -> interface_hud::Selection {
-    interface_hud::Selection::Item(interface_hud::SelectableItem::Ammo(
-        interface_hud::Ammo::Missiles,
-    ))
+fn selected() -> hud::Selection {
+    hud::Selection::Item(hud::SelectableItem::Ammo(hud::Ammo::Missiles))
 }
 
 #[test]

@@ -1,10 +1,10 @@
 use super::{Outcome, data_failure, word};
 use crate::replay::{compare::Observation, hud};
 use crate::source::{VRAM_WRITE_QUEUE, VRAM_WRITE_QUEUE_TAIL};
+use ::hud::Countdown;
 use game::production::Production;
 use game::production::blackout::{HudContent, LockedHud, State};
 use game::state::video::{VramSource, VramStep, VramTransfer};
-use interface_hud::Countdown;
 use oracle_record::{Cut, FrameRecord, NmiKind};
 
 const DESCRIPTOR: [u8; 7] = [0xc0, 0, 0x08, 0xc6, 0x7e, 0x20, 0x58];
@@ -22,7 +22,7 @@ pub(in crate::replay) fn admit(
     });
     state.owners.countdown = Countdown::Dormant;
     Ok(HudContent {
-        rules: interface_hud::Rules::reference(),
+        rules: ::hud::Rules::reference(),
         pictures: content.pictures,
         map,
         room: hud::room_from_words(

@@ -32,6 +32,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "camera"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "toml",
+ "types",
+ "vector_file",
+]
+
+[[package]]
 name = "canonical"
 version = "0.1.0"
 dependencies = [
@@ -69,12 +79,12 @@ name = "data"
 version = "0.1.0"
 dependencies = [
  "canonical",
+ "player",
  "render",
  "rooms",
- "run_progress",
- "samus_appearance",
  "scenes",
  "serde",
+ "session",
  "sound",
  "tilemap",
  "types",
@@ -143,43 +153,26 @@ name = "game"
 version = "0.1.0"
 dependencies = [
  "boss_ceres_ridley",
+ "camera",
  "canonical",
  "data",
  "effects",
  "enemy_interactions",
  "enum-map",
- "game_mode",
- "interface_hud",
- "play_time",
+ "hud",
+ "player",
+ "projectiles",
  "render",
  "rooms",
- "run_progress",
- "samus_appearance",
- "samus_health",
- "samus_intro_entry",
- "samus_intro_turns",
- "samus_movement",
  "save_files",
  "scenes",
  "serde",
  "serde-big-array",
+ "session",
  "shared_random",
  "sound",
  "tilemap",
  "types",
- "weapons_projectiles",
- "world_camera",
-]
-
-[[package]]
-name = "game_mode"
-version = "0.1.0"
-dependencies = [
- "enum-map",
- "serde",
- "toml",
- "types",
- "vector_file",
 ]
 
 [[package]]
@@ -187,6 +180,19 @@ name = "hashbrown"
 version = "0.17.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ed5909b6e89a2db4456e54cd5f673791d7eca6732202bbf2a9cc504fe2f9b84a"
+
+[[package]]
+name = "hud"
+version = "0.1.0"
+dependencies = [
+ "enum-map",
+ "render",
+ "serde",
+ "serde-big-array",
+ "toml",
+ "types",
+ "vector_file",
+]
 
 [[package]]
 name = "hybrid-array"
@@ -204,7 +210,7 @@ dependencies = [
  "canonical",
  "data",
  "enum-map",
- "samus_appearance",
+ "player",
  "scenes",
  "serde",
  "sha2",
@@ -220,19 +226,6 @@ checksum = "cc4e190f5d26ca7051642629da2c52fc03bde85a03197c99408dcd291734c855"
 dependencies = [
  "equivalent",
  "hashbrown",
-]
-
-[[package]]
-name = "interface_hud"
-version = "0.1.0"
-dependencies = [
- "enum-map",
- "render",
- "serde",
- "serde-big-array",
- "toml",
- "types",
- "vector_file",
 ]
 
 [[package]]
@@ -272,9 +265,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "play_time"
+name = "player"
 version = "0.1.0"
 dependencies = [
+ "enum-map",
+ "render",
  "serde",
  "toml",
  "types",
@@ -288,6 +283,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "985e7ec9bb745e6ce6535b544d84d6cd6f7ad8bd711c398938ae983b91a766d9"
 dependencies = [
  "unicode-ident",
+]
+
+[[package]]
+name = "projectiles"
+version = "0.1.0"
+dependencies = [
+ "enum-map",
+ "serde",
+ "toml",
+ "types",
+ "vector_file",
 ]
 
 [[package]]
@@ -323,75 +329,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "run_progress"
-version = "0.1.0"
-dependencies = [
- "enum-map",
- "serde",
- "toml",
- "types",
- "vector_file",
-]
-
-[[package]]
 name = "rustc-demangle"
 version = "0.1.28"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b74b56ffa8bb2830709a538c2cbcae9aa062db0d2a42563bfb09bdaae44020eb"
-
-[[package]]
-name = "samus_appearance"
-version = "0.1.0"
-dependencies = [
- "enum-map",
- "render",
- "serde",
- "toml",
- "types",
- "vector_file",
-]
-
-[[package]]
-name = "samus_health"
-version = "0.1.0"
-dependencies = [
- "serde",
- "toml",
- "types",
- "vector_file",
-]
-
-[[package]]
-name = "samus_intro_entry"
-version = "0.1.0"
-dependencies = [
- "enum-map",
- "serde",
- "toml",
- "types",
- "vector_file",
-]
-
-[[package]]
-name = "samus_intro_turns"
-version = "0.1.0"
-dependencies = [
- "serde",
- "toml",
- "types",
- "vector_file",
-]
-
-[[package]]
-name = "samus_movement"
-version = "0.1.0"
-dependencies = [
- "enum-map",
- "serde",
- "toml",
- "types",
- "vector_file",
-]
 
 [[package]]
 name = "save_files"
@@ -475,6 +416,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9c187e0a369471c550af028cba56d4f4fa2a489ad28151ae95a4d340a2a8b782"
 dependencies = [
  "serde_core",
+]
+
+[[package]]
+name = "session"
+version = "0.1.0"
+dependencies = [
+ "enum-map",
+ "serde",
+ "toml",
+ "types",
+ "vector_file",
 ]
 
 [[package]]
@@ -614,44 +566,29 @@ name = "verify"
 version = "0.1.0"
 dependencies = [
  "boss_ceres_ridley",
+ "camera",
  "canonical",
  "data",
  "effects",
  "enemy_interactions",
  "enum-map",
  "game",
+ "hud",
  "import",
- "interface_hud",
  "oracle_record",
- "play_time",
+ "player",
+ "projectiles",
  "render",
  "rooms",
- "run_progress",
- "samus_appearance",
- "samus_health",
- "samus_intro_turns",
- "samus_movement",
  "save_files",
  "scenes",
  "serde",
+ "session",
  "shared_random",
  "sound",
  "tilemap",
  "toml",
  "types",
- "weapons_projectiles",
- "world_camera",
-]
-
-[[package]]
-name = "weapons_projectiles"
-version = "0.1.0"
-dependencies = [
- "enum-map",
- "serde",
- "toml",
- "types",
- "vector_file",
 ]
 
 [[package]]
@@ -659,16 +596,6 @@ name = "winnow"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8c3b93199df0ab874cdf0c6a94f0a0dc3423fe41f1cafb62b8bd7b1deb277aef"
-
-[[package]]
-name = "world_camera"
-version = "0.1.0"
-dependencies = [
- "serde",
- "toml",
- "types",
- "vector_file",
-]
 
 [[package]]
 name = "zmij"

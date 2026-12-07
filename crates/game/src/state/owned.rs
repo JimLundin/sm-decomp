@@ -13,11 +13,11 @@ pub enum OwnedState {
     HealthTail(Box<crate::production::health_tail::State>),
     MovementTouchdown(Box<crate::production::movement_touchdown::State>),
     Audio(Box<sound::State>),
-    WeaponsContact(Box<weapons_projectiles::State>),
+    WeaponsContact(Box<projectiles::State>),
     IntroMissiles(Box<crate::production::intro_missile_scope::State>),
     Systems {
         world: Box<crate::World>,
         selection: crate::production::Selection,
     },
-    Progress(Box<run_progress::Progress>),
+    Progress(Box<session::progress::Progress>),
 }

@@ -1,5 +1,5 @@
 use super::Fault;
-use interface_hud::{
+use hud::{
     CancelButton, Controls, CountdownInputs, Dropped, Facing, FrameCount, FrameInputs, HerMap,
     HudPictures, MiniMapInputs, MiniMapPower, MovedBy, Mute, Room, Rules, SelectButton, Selection,
     Status, StockAtStart,
@@ -25,7 +25,7 @@ pub struct Inputs<'a> {
 }
 
 pub(super) fn play(
-    state: &mut interface_hud::HudState,
+    state: &mut hud::HudState,
     position: types::Position,
     input: Inputs<'_>,
 ) -> Result<(), Fault> {
@@ -51,7 +51,7 @@ pub(super) fn play(
                 mini_map: MiniMapInputs {
                     runs: true,
                     turned_on: false,
-                    position: interface_hud::Pair {
+                    position: hud::Pair {
                         x: position.x.pixel().0,
                         y: position.y.pixel().0,
                     },

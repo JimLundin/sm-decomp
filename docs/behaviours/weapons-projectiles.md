@@ -436,7 +436,7 @@ encounter's burst request.
 
 - [clean/types/src/weapons.rs](../../crates/clean/types/src/weapons.rs)
   - `ShotSpacing` (`UpdateMode`)
-- [src/domain.rs](../../crates/clean/weapons_projectiles/src/domain.rs)
+- [src/domain.rs](../../crates/clean/projectiles/src/domain.rs)
   - `BeamPictures` (`Clip`, `ClipEnding`, `ClipFrame`, `ClipId`, `ClipLibrary`, `Frame`,
     `FrameHold`, `PowerBeam`, `WeaponContent`, `WeaponContent::clips`)
   - `BeamTrail` (`Event`, `TrailAppearanceId`)
@@ -462,7 +462,7 @@ encounter's burst request.
   - `ShotContact` (`Axis`, `Contact`, `ContactResponse`, `Event`, `Radius`, `RoomScreens`,
     `ShotSlot::DESCENDING`, `World`)
   - `ShotSpacing` (`FrameWord`, `UpdateInput`)
-- [src/lib.rs](../../crates/clean/weapons_projectiles/src/lib.rs)
+- [src/lib.rs](../../crates/clean/projectiles/src/lib.rs)
   - `BeamPictures` (`UpdatePass<'a, W>::clips`, `UpdatePass<'a, W>::update_slot`, `update_clip`)
   - `BeamTrail` (`Rules`, `UpdatePass<'a, W>::fly_beam`, `update_trail`)
   - `BeamVisibility` (`pictures`, `screen_centre`)
@@ -491,5 +491,5 @@ encounter's burst request.
   - `ShotContact` (`EdgeGeometry`, `ShotBody::centre`, `UpdatePass`, `UpdatePass<'a, W>::fly_beam`,
     `UpdatePass<'a, W>::update_slots`, `burst`, `contact_edge`, `edge_geometry`)
   - `ShotSpacing` (`UpdatePass<'a, W>::run`, `update`, `update_spacing`)
-- [src/tests.rs](../../crates/clean/weapons_projectiles/src/tests.rs)
+- [src/tests.rs](../../crates/clean/projectiles/src/tests.rs)
   - `NewlyCreated` (`creation`)

@@ -89,14 +89,14 @@ pub(super) struct Room {
     pub(super) inputs: Inputs,
     pub(super) ceres: boss_ceres_ridley::Stage,
     pub(super) hud: super::hud::Held,
-    pub(super) map: (interface_hud::Room, data::room::Area),
+    pub(super) map: (hud::Room, data::room::Area),
 }
 
 pub(super) fn room(
     record: &oracle_record::FrameRecord,
     content: &connected::Content,
     world: &world::World,
-) -> Result<(Room, played::passage::Room, run_progress::Progress), Outcome> {
+) -> Result<(Room, played::passage::Room, session::progress::Progress), Outcome> {
     let seed = &record.wram;
     let unsupported = word(seed, source::CINEMATIC_ACTIVE)? != 0
         || word(seed, source::ELEVATOR_STATUS)? != 0

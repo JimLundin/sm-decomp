@@ -11,10 +11,10 @@ use game::{
     },
     state::video::NmiBatch,
 };
+use projectiles as beam;
 use render::budget::SlotsUsed;
 use serde::Deserialize;
 use std::path::Path;
-use weapons_projectiles as beam;
 
 #[derive(Deserialize)]
 struct Capture<T> {

@@ -1,8 +1,8 @@
 use super::{Sources, camera, colours, frame, movement, seed, word};
 use crate::replay::result::Outcome;
 use crate::source;
+use hud::{Dropped, NewArea, OutOfPlayInputs};
 use import::rom::{Rom, RomAddress};
-use interface_hud::{Dropped, NewArea, OutOfPlayInputs};
 use rooms::doors::{Activity, Doors, FadeTime, Finishing, Inputs, Passage, Phase, Scene};
 use types::Parts as _;
 
@@ -45,7 +45,7 @@ fn prove(sources: &Sources) -> Result<(), Outcome> {
             publishes,
             sounds_sent: super::sounds_sent(&previous.wram)?,
             music_ready: super::music_ready(&previous.wram)?,
-            timer_running: matches!(hud.countdown, interface_hud::Countdown::Begun(_)),
+            timer_running: matches!(hud.countdown, hud::Countdown::Begun(_)),
             doorway: Some(door.arrival),
             groups: colours::groups(),
         };
@@ -124,7 +124,7 @@ fn compare(
     doors: Doors,
     scene: &Scene,
     clock: game::production::played::frame::State,
-    hud: &interface_hud::HudState,
+    hud: &hud::HudState,
     physical: &[u16],
     report: rooms::doors::Report,
     complete: bool,
@@ -255,8 +255,8 @@ fn check(cut: u64, field: &str, same: bool) -> Result<(), Outcome> {
     }
 }
 
-fn doors_draw(report: &rooms::doors::Report) -> interface_hud::PassageDraws {
-    interface_hud::PassageDraws {
+fn doors_draw(report: &rooms::doors::Report) -> hud::PassageDraws {
+    hud::PassageDraws {
         sprites: report.runs[rooms::doors::Activity::Drawn],
         countdown: report.runs[rooms::doors::Activity::Timer],
     }

@@ -141,7 +141,7 @@ fn graphics_and_contact_obey_separate_permissions() {
         assert!(matches!(
             silent.publications.as_slice(),
             [Publication::Graphics(
-                samus_appearance::LandingAtmosphereCleared(_)
+                player::appearance::LandingAtmosphereCleared(_)
             )]
         ));
 
@@ -156,7 +156,7 @@ fn graphics_and_contact_obey_separate_permissions() {
                     cue: CueId::Land,
                     allowance: sound::QueueAllowance::Six
                 },
-                Publication::Graphics(samus_appearance::LandingAtmosphereCleared(_)),
+                Publication::Graphics(player::appearance::LandingAtmosphereCleared(_)),
             ]
         ));
     }

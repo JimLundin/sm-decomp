@@ -423,7 +423,7 @@ pub struct Run {
     pub publication: Registers,
     pub random: u16,
     pub finished: u16,
-    pub health: samus_health::State,
+    pub health: player::health::State,
     pub capacity: WholeEnergy,
     pub placement: Placement,
     pub entry_door: Option<types::DoorwayId>,

@@ -6,16 +6,18 @@ fn progress_carries_ordered_world_reports_through_a_checkpoint() {
     let mut production = Production::admit(
         ProductionSeed::Progress(Box::default()),
         ProductionContent::Progress,
-        ProductionRules::Progress(run_progress::Rules::default()),
+        ProductionRules::Progress(session::progress::Rules::default()),
     )
     .unwrap();
     for reports in [
-        &[run_progress::Report::ZebetiteDestroyed][..],
-        &[run_progress::Report::ZebetiteDestroyed][..],
+        &[session::progress::Report::ZebetiteDestroyed][..],
+        &[session::progress::Report::ZebetiteDestroyed][..],
     ] {
         assert_eq!(
             production.advance(AdvanceInput::Progress(reports)),
-            Ok(ProductionOutputs::Progress(run_progress::Asked::Nothing))
+            Ok(ProductionOutputs::Progress(
+                session::progress::Asked::Nothing
+            ))
         );
     }
     let OwnedState::Progress(state) = production.state() else {
@@ -26,7 +28,7 @@ fn progress_carries_ordered_world_reports_through_a_checkpoint() {
     let restored = Production::restore(
         &saved,
         ProductionContent::Progress,
-        ProductionRules::Progress(run_progress::Rules::default()),
+        ProductionRules::Progress(session::progress::Rules::default()),
     )
     .unwrap();
     assert_eq!(restored.state(), production.state());

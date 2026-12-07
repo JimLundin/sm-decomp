@@ -1,8 +1,9 @@
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::process::{Lane, git, host_git, output, repo};
 use crate::rules;
@@ -13,17 +14,72 @@ pub enum Role {
     Reviewer,
 }
 
-#[derive(Deserialize)]
-struct Root {
-    workspace: Workspace,
+#[derive(Deserialize, Serialize)]
+struct Root<W> {
+    workspace: W,
 }
 
 #[derive(Deserialize)]
 struct Workspace {
     resolver: String,
-    package: toml::Table,
-    dependencies: toml::Table,
-    lints: toml::Table,
+    package: Package,
+    dependencies: BTreeMap<String, Dependency>,
+    lints: BTreeMap<String, BTreeMap<String, Lint>>,
+}
+
+#[derive(Serialize)]
+struct Exported<'a> {
+    dependencies: BTreeMap<&'a str, &'a Dependency>,
+    lints: &'a BTreeMap<String, BTreeMap<String, Lint>>,
+    members: Vec<String>,
+    package: &'a Package,
+    resolver: &'a str,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Package {
+    edition: String,
+    license: String,
+    publish: bool,
+    version: String,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(untagged)]
+enum Dependency {
+    Version(String),
+    Detailed {
+        #[serde(rename = "default-features", skip_serializing_if = "Option::is_none")]
+        default_features: Option<bool>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        features: Option<Vec<String>>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        package: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        version: Option<String>,
+    },
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+enum Level {
+    Allow,
+    Expect,
+    Warn,
+    Deny,
+    Forbid,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(untagged)]
+enum Lint {
+    Level(Level),
+    Prioritised {
+        level: Level,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        priority: Option<i64>,
+    },
 }
 
 pub struct Export<'a> {
@@ -181,10 +237,10 @@ impl Export<'_> {
 
 pub fn manifest(repo: &Path, sha: &str, members: &[String], dest: &Path) -> Result<(), String> {
     let show = |path: &str| output(host_git(repo).args(["show", &format!("{sha}:{path}")]));
-    let root: Root = toml::from_str(&show("Cargo.toml")?).map_err(|e| e.to_string())?;
+    let root: Root<Workspace> = toml::from_str(&show("Cargo.toml")?).map_err(|e| e.to_string())?;
     let ws = root.workspace;
     let approved = show("tools/cleanroom/allowed_deps.txt")?;
-    let mut dependencies = toml::Table::new();
+    let mut dependencies = BTreeMap::new();
     for name in approved
         .lines()
         .filter_map(|l| l.split('#').next()?.split_whitespace().next())
@@ -193,23 +249,20 @@ pub fn manifest(repo: &Path, sha: &str, members: &[String], dest: &Path) -> Resu
             .dependencies
             .get(name)
             .ok_or_else(|| format!("{name} is approved but not a workspace dependency"))?;
-        dependencies.insert(name.to_owned(), version.clone());
+        dependencies.insert(name, version);
     }
-    let mut workspace = toml::Table::new();
-    workspace.insert("resolver".to_owned(), ws.resolver.into());
-    workspace.insert(
-        "members".to_owned(),
-        members
-            .iter()
-            .map(|m| format!("crates/clean/{m}"))
-            .collect::<Vec<_>>()
-            .into(),
-    );
-    workspace.insert("package".to_owned(), ws.package.into());
-    workspace.insert("dependencies".to_owned(), dependencies.into());
-    workspace.insert("lints".to_owned(), ws.lints.into());
-    let mut root = toml::Table::new();
-    root.insert("workspace".to_owned(), workspace.into());
+    let root = Root {
+        workspace: Exported {
+            dependencies,
+            lints: &ws.lints,
+            members: members
+                .iter()
+                .map(|m| format!("crates/clean/{m}"))
+                .collect(),
+            package: &ws.package,
+            resolver: &ws.resolver,
+        },
+    };
     write(
         dest,
         "Cargo.toml",

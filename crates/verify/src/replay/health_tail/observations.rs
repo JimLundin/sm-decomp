@@ -1,5 +1,5 @@
 use game::production::{Production, health_tail::Output};
-use samus_health::{State, Warning, WarningSound};
+use player::health::{State, Warning, WarningSound};
 use serde::Deserialize;
 
 use super::owner;
@@ -49,11 +49,17 @@ struct Status {
 }
 
 #[derive(Deserialize)]
+struct AcceptedHit {
+    #[serde(flatten)]
+    _fields: serde::de::IgnoredAny,
+}
+
+#[derive(Deserialize)]
 pub(in crate::replay) struct Expected {
     pub(super) end_cut: u64,
     protection_after_impact: u8,
     protection_after_late_tick: u8,
-    accepted_hit: Option<toml::Table>,
+    accepted_hit: Option<AcceptedHit>,
     after_maintenance: Maintenance,
     drawing: Drawing,
     status: Status,
@@ -171,7 +177,7 @@ pub(in crate::replay) fn initial(production: &Production) -> Result<Vec<Observat
     )
 }
 
-pub(super) fn gauge_words(hud: &interface_hud::HudState) -> Result<[u16; GAUGE_WORDS], Outcome> {
+pub(super) fn gauge_words(hud: &hud::HudState) -> Result<[u16; GAUGE_WORDS], Outcome> {
     let encoded = tilemap(hud).map_err(|_| data_failure(None, "Health tail HUD tile encoding"))?;
     let mut gauge = [0; GAUGE_WORDS];
     for (slot, cell) in gauge

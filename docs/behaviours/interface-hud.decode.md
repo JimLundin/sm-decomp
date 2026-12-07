@@ -638,7 +638,7 @@ the records, with the other domains' values decoded as inputs.
   chain-0234-D51E (153) 1 each, from 0 on main: every one a message box (`05B6` held, game
   state 8, nothing runs). The integration keeps the skip and leaves 24h out. Later, a message
   box could fold into one frame of play rather than re-seed at every pickup.
-- **The vector test reads `rules`.** `crates/clean/interface_hud/tests/vectors.rs` runs every
+- **The vector test reads `rules`.** `crates/clean/hud/tests/interface_hud_vectors.rs` runs every
   vector under `Rules::reference()`. The three adjusted vectors (C-flash-adjusted,
   C-blink-adjusted, C-mm-boss-adjusted) carry a `rules` table (the vector file's header gives
   its form): **the implementer's** to read, as run_progress, samus_appearance and

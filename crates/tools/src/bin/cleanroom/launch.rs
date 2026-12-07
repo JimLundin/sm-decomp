@@ -12,36 +12,44 @@ const SCAN_CALLS: u32 = 100;
 const NARROWING_CALLS: usize = 3;
 
 pub trait Steps {
-    fn export(&self, export: &Export<'_>, brief: &Path) -> Result<String, String>;
-    fn probe(&self, name: &str) -> Result<(String, bool), String>;
-    fn run(&self, name: &str) -> Result<(String, bool), String>;
+    fn export(&mut self, export: &Export<'_>, brief: &Path) -> Result<String, String>;
+    fn probe(&mut self, name: &str) -> Result<(String, bool), String>;
+    fn run(&mut self, name: &str) -> Result<(String, bool), String>;
 }
 
 pub struct Confined;
 
 impl Steps for Confined {
-    fn export(&self, export: &Export<'_>, brief: &Path) -> Result<String, String> {
+    fn export(&mut self, export: &Export<'_>, brief: &Path) -> Result<String, String> {
         export.write(brief)
     }
 
-    fn probe(&self, name: &str) -> Result<(String, bool), String> {
+    fn probe(&mut self, name: &str) -> Result<(String, bool), String> {
         run::probe(name)
     }
 
-    fn run(&self, name: &str) -> Result<(String, bool), String> {
+    fn run(&mut self, name: &str) -> Result<(String, bool), String> {
         run::run(name, None)
     }
 }
 
 pub fn launch(export: &Export<'_>, brief: &Path) -> Result<(String, bool), String> {
     let name = export::lane_name(export.domain, export.role);
-    Ok(launch_with(&Confined, export, brief, &Lane::of(&name)?.dir))
+    Ok(launch_with(
+        &mut Confined,
+        export,
+        brief,
+        &Lane::of(&name)?.dir,
+    ))
 }
 
-type Step<'a> = (&'a str, &'a dyn Fn() -> Result<(String, bool), String>);
+type Step<S> = (
+    &'static str,
+    fn(&mut S, &str) -> Result<(String, bool), String>,
+);
 
-pub fn launch_with(
-    steps: &impl Steps,
+pub fn launch_with<S: Steps>(
+    steps: &mut S,
     export: &Export<'_>,
     brief: &Path,
     lane: &Path,
@@ -51,12 +59,9 @@ pub fn launch_with(
         Ok(said) => said,
         Err(e) => return (stopped(String::new(), &name, "export", &e), true),
     };
-    let session: [Step<'_>; 2] = [
-        ("probe", &|| steps.probe(&name)),
-        ("run", &|| steps.run(&name)),
-    ];
+    let session: [Step<S>; 2] = [("probe", S::probe), ("run", S::run)];
     for (step, done) in session {
-        match done() {
+        match done(steps, &name) {
             Ok((said, false)) => out.push_str(&said),
             Ok((said, true)) => return (stopped(out, &name, step, said.trim_end()), true),
             Err(e) => return (stopped(out, &name, step, &e), true),

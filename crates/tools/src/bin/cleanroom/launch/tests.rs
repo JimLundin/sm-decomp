@@ -1,4 +1,3 @@
-use std::cell::RefCell;
 use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -11,12 +10,12 @@ struct Fake {
     fail: &'static str,
     transcript: String,
     scan: String,
-    seen: RefCell<Vec<String>>,
+    seen: Vec<String>,
 }
 
 impl Fake {
-    fn step(&self, step: &str, name: &str, ok: &str) -> (String, bool) {
-        self.seen.borrow_mut().push(format!("{step} {name}"));
+    fn step(&mut self, step: &str, name: &str, ok: &str) -> (String, bool) {
+        self.seen.push(format!("{step} {name}"));
         if self.fail == step {
             return (format!("{} FAILED {name}\n", step.to_uppercase()), true);
         }
@@ -25,9 +24,8 @@ impl Fake {
 }
 
 impl Steps for Fake {
-    fn export(&self, export: &Export<'_>, brief: &Path) -> Result<String, String> {
+    fn export(&mut self, export: &Export<'_>, brief: &Path) -> Result<String, String> {
         self.seen
-            .borrow_mut()
             .push(format!("export {} {}", export.domain, export.commit));
         if self.fail == "export" {
             return Err(format!(
@@ -38,11 +36,11 @@ impl Steps for Fake {
         Ok(format!("EXPORT OK {}\n", export.domain))
     }
 
-    fn probe(&self, name: &str) -> Result<(String, bool), String> {
+    fn probe(&mut self, name: &str) -> Result<(String, bool), String> {
         Ok(self.step("probe", name, "PROBE OK"))
     }
 
-    fn run(&self, name: &str) -> Result<(String, bool), String> {
+    fn run(&mut self, name: &str) -> Result<(String, bool), String> {
         fs::write(self.lane.join("transcript.jsonl"), &self.transcript).unwrap();
         fs::write(self.lane.join("scan.log"), &self.scan).unwrap();
         Ok(self.step("run", name, "RUN OK"))
@@ -57,18 +55,19 @@ fn fake(name: &str, fail: &'static str, transcript: &str, scan: &str) -> Fake {
         fail,
         transcript: transcript.to_owned(),
         scan: scan.to_owned(),
-        seen: RefCell::new(Vec::new()),
+        seen: Vec::new(),
     }
 }
 
-fn launched(fake: &Fake, role: Role) -> (String, bool) {
+fn launched(fake: &mut Fake, role: Role) -> (String, bool) {
     let export = Export {
         domain: "world-doors",
         commit: "abc",
         role,
     };
-    let out = launch_with(fake, &export, Path::new("brief.md"), &fake.lane);
-    fs::remove_dir_all(&fake.lane).unwrap();
+    let lane = fake.lane.clone();
+    let out = launch_with(fake, &export, Path::new("brief.md"), &lane);
+    fs::remove_dir_all(&lane).unwrap();
     out
 }
 
@@ -79,11 +78,11 @@ fn it_runs_export_probe_and_run_in_order_and_reports_the_session() {
     let transcript = format!(
         "{{\"type\":\"system\"}}\n{{\"type\":\"result\",\"result\":\"an earlier turn\"}}\n{RESULT}\n"
     );
-    let fake = fake("ok", "", &transcript, "");
-    let (out, failed) = launched(&fake, Role::Reviewer);
+    let mut fake = fake("ok", "", &transcript, "");
+    let (out, failed) = launched(&mut fake, Role::Reviewer);
     assert!(!failed, "{out}");
     assert_eq!(
-        *fake.seen.borrow(),
+        fake.seen,
         [
             "export world-doors abc",
             "probe world-doors-review",
@@ -107,10 +106,10 @@ fn it_runs_export_probe_and_run_in_order_and_reports_the_session() {
 #[test]
 fn it_stops_at_the_first_failing_step() {
     for (fail, steps) in [("export", 1), ("probe", 2), ("run", 3)] {
-        let fake = fake(fail, fail, RESULT, "");
-        let (out, failed) = launched(&fake, Role::Implementer);
+        let mut fake = fake(fail, fail, RESULT, "");
+        let (out, failed) = launched(&mut fake, Role::Implementer);
         assert!(failed, "{out}");
-        assert_eq!(fake.seen.borrow().len(), steps, "{fail}");
+        assert_eq!(fake.seen.len(), steps, "{fail}");
         assert!(
             out.contains(&format!("LAUNCH STOPPED world-doors at the {fail}")),
             "{out}"

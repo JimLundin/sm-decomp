@@ -708,7 +708,7 @@ The indexed health/ceres-tail-drawing-gauge case starts from the authenticated n
 (an eligible hit on the first frame, worth the energy the record observes it deliver, and none
 on the second), the clock and equipment that admit
 the frame, and the HUD's neighbours. Each frame plays Health once
-(`samus_health::State::play_frame`), commits Drawing's energy history from the frame's Health,
+(`player::health::State::play_frame`), commits Drawing's energy history from the frame's Health,
 and plays the HUD's one frame of play, its status bar reading the frame's whole energy. Each
 cut compares Health's complete State, Drawing's energy history, the gauge's shown energy and
 redraw, the Warning request, the protection Drawing reads and all sixteen CPU gauge words
@@ -806,7 +806,7 @@ Run from the repository root, using the `REPLAY` and `INDEX` above:
 $REPLAY map "$INDEX"
 $REPLAY map "$INDEX" --case movement/W15
 $REPLAY map "$INDEX" --rule samus-movement/TravelledDistances
-$REPLAY map "$INDEX" --path crates/clean/samus_movement/src/travel.rs
+$REPLAY map "$INDEX" --path crates/clean/player/src/movement/travel.rs
 $REPLAY map "$INDEX" --mapping scenarios/replay/code-map.toml \
   --baseline scenarios/replay/baseline.toml --repo . --case audio/native-control
 ```

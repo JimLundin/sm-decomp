@@ -6,10 +6,10 @@ use super::save_files;
 use crate::exact::save_files::Format;
 use crate::samus_appearance_bridge::elevator::Art as StandingArt;
 use crate::state::video::{Oam, StandingStrips, Video, VramTransfer};
+use ::hud::{Countdown, CountdownInputs, CountdownPicture, FinishedFrames};
 pub use body::StandingFrame;
 use data::assets::countdown::Figures;
 pub use hud::{HudContent, LockedHud};
-use interface_hud::{Countdown, CountdownInputs, CountdownPicture, FinishedFrames};
 pub use live_room::{LiveRoom, ReadyForBlank, TransferFault};
 pub use picture::Platform;
 use render::light::ScreenLight;
@@ -43,7 +43,7 @@ pub struct Owners {
     pub run: RunSnapshot,
     pub live_map: ExploredCells,
     pub location: (Area, StationId),
-    pub health: samus_health::State,
+    pub health: player::health::State,
     pub random: types::RandomSequence,
 }
 
@@ -73,7 +73,7 @@ pub struct Cut {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Dispatch {
     pub run: DepartureHandoff,
-    pub health: samus_health::State,
+    pub health: player::health::State,
     pub oam: Oam,
 }
 

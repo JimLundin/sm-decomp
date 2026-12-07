@@ -483,7 +483,8 @@ fn arrival_produces_standard_background_before_hud() {
         movement: movement::Content::load(&sources.rom).unwrap(),
         appearance: appearance::Content::load(&sources.rom).unwrap(),
     };
-    let mut run = Run::admit(&seed, &content).unwrap();
+    let witnesses = crate::replay::played::witnesses::indexed().unwrap();
+    let mut run = Run::from_record(&seed, &content, &witnesses).unwrap();
     let controller = seed_controller(&seed).unwrap();
     assert_eq!(
         run.through(&mut rows, seed, controller, 1..=1).unwrap(),
@@ -597,7 +598,8 @@ fn return_hall_publishes_the_complete_shaft_sheet() {
         movement: movement::Content::load(&sources.rom).unwrap(),
         appearance: appearance::Content::load(&sources.rom).unwrap(),
     };
-    let mut run = Run::admit(&seed, &content).unwrap();
+    let witnesses = crate::replay::played::witnesses::indexed().unwrap();
+    let mut run = Run::from_record(&seed, &content, &witnesses).unwrap();
     let controller = seed_controller(&seed).unwrap();
     assert_eq!(
         run.through(&mut rows, seed, controller, 1..=224).unwrap(),
@@ -696,7 +698,8 @@ fn arrival_stages_enemies_and_initializes_idle_hdma() {
         movement: movement::Content::load(&sources.rom).unwrap(),
         appearance: appearance::Content::load(&sources.rom).unwrap(),
     };
-    let mut run = Run::admit(&seed, &content).unwrap();
+    let witnesses = crate::replay::played::witnesses::indexed().unwrap();
+    let mut run = Run::from_record(&seed, &content, &witnesses).unwrap();
     let controller = seed_controller(&seed).unwrap();
     assert_eq!(
         run.through(&mut rows, seed, controller, 1..=105).unwrap(),
@@ -903,7 +906,8 @@ fn return_hall_prepares_then_publishes_the_shaft_picture() {
         appearance: appearance::Content::load(&sources.rom).unwrap(),
     };
     let seed = rows.record(0).unwrap();
-    let mut run = Run::admit(&seed, &content).unwrap();
+    let witnesses = crate::replay::played::witnesses::indexed().unwrap();
+    let mut run = Run::from_record(&seed, &content, &witnesses).unwrap();
     let controller = seed_controller(&seed).unwrap();
     assert_eq!(
         run.through(&mut rows, seed, controller, 1..=238).unwrap(),
@@ -1028,7 +1032,8 @@ fn locked_shaft_publishes_timer_then_standing() -> Result<(), super::Outcome> {
         movement: movement::Content::load(&sources.rom)?,
         appearance: appearance::Content::load(&sources.rom)?,
     };
-    let mut run = Run::admit(&seed, &content)?;
+    let witnesses = crate::replay::played::witnesses::indexed()?;
+    let mut run = Run::from_record(&seed, &content, &witnesses)?;
     let mut controller = seed_controller(&seed)?;
     let mut previous = seed;
     let rom = Rom::new(std::fs::read(&sources.rom).unwrap()).unwrap();
@@ -1107,7 +1112,8 @@ fn fresh_arrival_produces_retained_bg1() {
         movement: movement::Content::load(&sources.rom).unwrap(),
         appearance: appearance::Content::load(&sources.rom).unwrap(),
     };
-    let mut run = Run::admit(&seed, &content).unwrap();
+    let witnesses = crate::replay::played::witnesses::indexed().unwrap();
+    let mut run = Run::from_record(&seed, &content, &witnesses).unwrap();
     let controller = seed_controller(&seed).unwrap();
     let end = 4702;
     assert_eq!(
@@ -1133,7 +1139,8 @@ fn assert_bg1(row: &str, origin: u64, end: u64) {
         movement: movement::Content::load(&sources.rom).unwrap(),
         appearance: appearance::Content::load(&sources.rom).unwrap(),
     };
-    let mut run = Run::admit(&seed, &content).unwrap();
+    let witnesses = crate::replay::played::witnesses::indexed().unwrap();
+    let mut run = Run::from_record(&seed, &content, &witnesses).unwrap();
     let controller = seed_controller(&seed).unwrap();
     assert_eq!(
         run.through(&mut rows, seed, controller, 1..=origin)
@@ -1202,7 +1209,8 @@ fn ridley_doorway_publishes_the_selected_enemy_sheets() {
         movement: movement::Content::load(&sources.rom).unwrap(),
         appearance: appearance::Content::load(&sources.rom).unwrap(),
     };
-    let mut run = Run::admit(&seed, &content).unwrap();
+    let witnesses = crate::replay::played::witnesses::indexed().unwrap();
+    let mut run = Run::from_record(&seed, &content, &witnesses).unwrap();
     let controller = seed_controller(&seed).unwrap();
     assert_eq!(
         run.through(&mut rows, seed, controller, 1..=177).unwrap(),
@@ -1257,7 +1265,8 @@ fn warning_object_upload_restores_the_live_video() {
         movement: movement::Content::load(&sources.rom).unwrap(),
         appearance: appearance::Content::load(&sources.rom).unwrap(),
     };
-    let mut run = Run::admit(&seed, &content).unwrap();
+    let witnesses = crate::replay::played::witnesses::indexed().unwrap();
+    let mut run = Run::from_record(&seed, &content, &witnesses).unwrap();
     let controller = seed_controller(&seed).unwrap();
     assert_eq!(
         run.through(&mut rows, seed, controller, 1271..=1271)

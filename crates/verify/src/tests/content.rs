@@ -2,7 +2,7 @@ use data::plm::PlmKind;
 use data::room::RoomKey;
 use import::rom::{Lorom, Rom, RomAddress};
 use import::room::decode;
-use run_progress::Pickup;
+use session::progress::Pickup;
 use std::collections::{BTreeMap, BTreeSet};
 use types::supplies::{Ammo, Supply};
 use types::{Beam, Item, LocationId};
@@ -22,7 +22,7 @@ fn the_pinned_cartridge_supplies_the_required_content() {
 #[test]
 #[ignore = "requires the player's ROM"]
 fn every_selectable_pose_has_a_unique_valid_clip() {
-    use samus_appearance::{Control, Instruction};
+    use player::appearance::{Control, Instruction};
     let rom = player_rom();
     let (_, places) = import::content(&rom).unwrap();
     let clips = places.samus_clips;
@@ -193,7 +193,7 @@ fn all_placed_items_count_a_hundred_percent() {
         AdvanceInput, Production, ProductionContent, ProductionRules, ProductionSeed,
     };
     use game::state::owned::OwnedState;
-    use run_progress::{Progress, Report, Rules};
+    use session::progress::{Progress, Report, Rules};
     let rom = player_rom();
     let population = population(rom.lorom());
     let mut tanks = BTreeMap::<String, (usize, BTreeSet<u16>)>::new();

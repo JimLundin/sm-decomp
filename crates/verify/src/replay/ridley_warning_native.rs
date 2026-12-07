@@ -46,7 +46,7 @@ pub(super) struct Cut {
     pub(super) main_boss: bool,
     pub(super) locked: bool,
     pub(super) walls_hidden: [bool; 2],
-    pub(super) countdown: interface_hud::Countdown,
+    pub(super) countdown: hud::Countdown,
 }
 
 pub(super) fn is_warning_room(seed: &FrameRecord) -> bool {
@@ -175,7 +175,7 @@ fn warning_native_admits_both_room_origins() {
         assert_eq!(anchor.station, 1, "{row} admitted Getaway stage");
         assert_eq!(word(&origin.wram, SUBTITLES).unwrap(), 0, "{row} English");
         assert!(anchor.locked && !anchor.main_boss, "{row} admitted room");
-        assert_eq!(anchor.countdown, interface_hud::Countdown::Dormant);
+        assert_eq!(anchor.countdown, hud::Countdown::Dormant);
         assert_eq!(state(&record(1277)).unwrap().phase, Phase::Art(7));
         assert_eq!(state(&record(1284)).unwrap().phase, Phase::Heading(128));
         let mut prior = origin;
@@ -234,10 +234,7 @@ fn warning_native_admits_both_room_origins() {
         assert_eq!(activated.phase, Phase::Escape);
         assert!(activated.main_boss && !activated.locked);
         assert_eq!(activated.walls_hidden, [true; 2]);
-        assert!(matches!(
-            activated.countdown,
-            interface_hud::Countdown::Begun(_)
-        ));
+        assert!(matches!(activated.countdown, hud::Countdown::Begun(_)));
     }
 }
 
@@ -283,7 +280,7 @@ pub(super) fn contains_sprite_draw(
 fn assert_clock_sprite(
     record: &FrameRecord,
     figures: &data::assets::countdown::Figures,
-    clock: interface_hud::BegunCountdown,
+    clock: hud::BegunCountdown,
     expected_draw: bool,
 ) {
     let (batch, pieces_drawn) = crate::replay::hud::countdown_drawn(figures, clock).unwrap();
@@ -309,8 +306,7 @@ fn warning_clock_holds_across_the_first_passage_steps() {
     let figures = crate::replay::cartridge::from_rom(&rom)
         .unwrap()
         .looks
-        .clock
-        .clone();
+        .clock;
     let witness = |row: &str, checks: &[(u64, u8, u8, bool)]| {
         let mut cache = super::row_cache(&sources, row, 1612).unwrap();
         for &(cut, age, hundredths, draws) in checks {
@@ -319,13 +315,13 @@ fn warning_clock_holds_across_the_first_passage_steps() {
             assert_eq!(observed.phase, Phase::Escape, "{row} cut {cut}");
             assert!(observed.main_boss && !observed.locked, "{row} cut {cut}");
             let clock = match observed.countdown {
-                interface_hud::Countdown::Begun(clock) => Some(clock),
-                interface_hud::Countdown::Dormant => None,
+                hud::Countdown::Begun(clock) => Some(clock),
+                hud::Countdown::Dormant => None,
             }
             .expect("native countdown is begun after warning activation");
             assert_eq!(
                 clock.time_left,
-                interface_hud::TimeLeft::new(0, 59, hundredths).unwrap(),
+                hud::TimeLeft::new(0, 59, hundredths).unwrap(),
                 "{row} cut {cut} clock"
             );
             assert_eq!(u8::from(clock.age), age, "{row} cut {cut} clock age");

@@ -1,0 +1,311 @@
+use crate::movement::chart::{Choice, Moment};
+use crate::movement::collide::{Probe, Stop};
+use crate::movement::fit::{Fitted, crouched};
+use crate::movement::getaway::Getaway;
+use crate::movement::moves::MovesMade;
+use crate::movement::refused::Asked;
+use crate::movement::rows::{Effect, Met, Situation};
+use crate::movement::rules::Lowers;
+use crate::movement::run::Dashing;
+use crate::movement::samus::Samus;
+use crate::movement::situation::ENTERING;
+use crate::movement::tick::{Frame, Tick};
+use crate::movement::vertical::Contact;
+use types::button::JUMP;
+use types::{
+    Action, Aim, Body, Facing, FiringDirection, Fixed, FloorResponse, FloorResponseKind, Item,
+    Parts, Side, VerticalSpeed, World, ZERO, px,
+};
+
+pub struct PoseChange {
+    pub pose: Option<types::Pose>,
+    pub handed_over: bool,
+    pub placed: Option<Fixed>,
+    pub pending_aim: Option<FiringDirection>,
+    pub floor_response: Option<FloorResponse>,
+    pub contact: Option<Contact>,
+    pub recorded: Option<types::Pose>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Selection {
+    pub choice: Choice,
+    pub contact: Option<Contact>,
+}
+
+impl Selection {
+    pub(crate) const fn only(pose: types::Pose) -> Self {
+        Self {
+            choice: Choice::instead(pose),
+            contact: None,
+        }
+    }
+}
+
+impl Samus {
+    pub(crate) fn choose_pose(
+        &self,
+        start: &Self,
+        situation: &'static Situation,
+        moves: &MovesMade,
+        t: &Tick<impl World>,
+    ) -> Selection {
+        let springs = start.pose.body == Body::SpringBall && t.frame.pad.any(JUMP);
+        let contact = self
+            .vertical
+            .contact(moves.met, situation.footing, springs, t.rules);
+        Selection {
+            choice: self.choose(start, situation, moves.met, contact, t),
+            contact,
+        }
+    }
+
+    pub(crate) fn take_pose<W: World>(
+        &mut self,
+        start: &Self,
+        moves: &MovesMade,
+        selection: Selection,
+        t: &mut Tick<W>,
+    ) -> Asked<PoseChange, W> {
+        // Spec: WallJump.
+        let Selection {
+            choice: chosen,
+            contact,
+        } = selection;
+        let stepped = if chosen.aim_step {
+            self.step_forward(start, chosen, t)?
+        } else {
+            chosen
+        };
+        let (accepted, fitted) = self.fit_choice(stepped, t)?;
+        let contact = contact.filter(|_| fitted.takes_the_change());
+        self.pose = accepted.pose;
+        let recorded = self
+            .choices
+            .record(chosen.chooses_anew(start.pose).then_some(self.pose));
+        let pending_aim = transition_firing_aim(start.pose, accepted.pose, t.frame);
+        if let Some(lower) = accepted.lower {
+            self.lower(lower, t)?;
+        }
+        let placed = (fitted.moved() || accepted.lower.is_some())
+            .then(|| self.position.y.with_sub(start.position.y.sub()));
+        let response = contact.and_then(|c| self.respond(c, start, t));
+        self.apply_effects(start, &moves.left, accepted, t);
+        Ok(PoseChange {
+            pose: (self.pose != start.pose).then_some(self.pose),
+            handed_over: chosen.handed_over,
+            placed,
+            pending_aim,
+            floor_response: response.or(moves.floor_stop),
+            contact,
+            recorded,
+        })
+    }
+
+    fn choose(
+        &self,
+        start: &Self,
+        situation: &'static Situation,
+        met: Option<Met>,
+        contact: Option<Contact>,
+        t: &Tick<impl World>,
+    ) -> Choice {
+        let frame = t.frame;
+        if start.rides_the_elevator(frame) {
+            return Choice::instead(start.pose);
+        }
+        let moment = Moment {
+            pad: frame.pad,
+            pressed: start.jump_held.pressed(frame.pressed, t.rules),
+            items: frame.items,
+            animation_ends: frame.animation_ends,
+            speed: start.run.speed,
+            airborne: contact.map_or_else(|| !self.vertical.on_ground(), Contact::rises),
+            met,
+        };
+        moment.choose(start.pose, situation)
+    }
+
+    fn step_forward<W: World>(
+        &mut self,
+        start: &Self,
+        chosen: Choice,
+        t: &mut Tick<W>,
+    ) -> Asked<Choice, W> {
+        let before = self.position;
+        let heading = Side::of(start.pose.facing).heading();
+        let (from, by, probe) = (self.bounds(t), t.rules.aim_step, self.horizontal_probe());
+        let moved = t.sideways(from, heading, by, probe)?;
+        self.position = moved.to;
+        if moved.stop == Some(Stop::Enemy) {
+            self.position.x = before.x;
+        }
+        Ok(if moved.stop.is_some() {
+            chosen.blocked()
+        } else {
+            chosen
+        })
+    }
+
+    fn fit_choice<W: World>(
+        &mut self,
+        chosen: Choice,
+        t: &mut Tick<W>,
+    ) -> Asked<(Choice, Fitted), W> {
+        if chosen.handed_over || chosen.pose == self.pose || chosen.pose.facing == Facing::Screen {
+            return Ok((chosen, Fitted::Taken));
+        }
+        let fitted = if chosen.pose.action == Action::Morphing && !t.frame.items[Item::MorphBall] {
+            Fitted::Refused
+        } else {
+            self.fit(chosen.pose, t)?
+        };
+        let accepted = match fitted {
+            Fitted::Taken | Fitted::Pushed => chosen,
+            Fitted::Refused => Choice::instead(self.pose),
+            Fitted::Crouched { .. } => Choice::instead(crouched(self.pose.facing)),
+        };
+        Ok((accepted, fitted))
+    }
+
+    fn lower<W: World>(&mut self, lower: Lowers, t: &mut Tick<W>) -> Asked<(), W> {
+        let (from, by) = (self.bounds(t), t.rules.lowers(lower));
+        let looked = t.up_or_down(from, by, Probe::Blocks)?;
+        self.take_result(&looked);
+        self.position.y += px(looked.gone);
+        Ok(())
+    }
+
+    fn respond(
+        &mut self,
+        contact: Contact,
+        start: &Self,
+        t: &Tick<impl World>,
+    ) -> Option<FloorResponse> {
+        let kind = match contact {
+            Contact::WallKick => None,
+            Contact::Hop => Some(FloorResponseKind::SpringHop),
+            Contact::Bounce(bounce) => Some(FloorResponseKind::Rebound(bounce.then)),
+            Contact::Land if start.pose.body == Body::Upright => {
+                Some(FloorResponseKind::UprightTouchdown)
+            }
+            Contact::Land => Some(FloorResponseKind::BallSettles),
+        };
+        let response = kind.map(|kind| FloorResponse {
+            kind,
+            speed: VerticalSpeed(self.vertical.speed),
+        });
+        self.vertical.meet(contact, self.run.dash, t);
+        self.run.meet(contact);
+        response
+    }
+
+    fn apply_effects(
+        &mut self,
+        start: &Self,
+        moved: &Self,
+        accepted: Choice,
+        t: &Tick<impl World>,
+    ) {
+        let released =
+            matches!(start.getaway, Getaway::Travelling(_)) && moved.getaway == Getaway::Idle;
+        if accepted.effects.iter().any(|e| e.lets_go()) {
+            self.run.dashing = Dashing::Off;
+        }
+        let entered = ENTERING
+            .iter()
+            .filter(|e| e.on(start.pose.action, accepted.pose))
+            .map(|e| e.effect);
+        let effects = accepted.effects.iter().copied();
+        if released {
+            for effect in entered {
+                self.apply(effect, moved, t);
+            }
+            for effect in effects {
+                self.apply_release_command(effect, moved, t);
+            }
+            return;
+        }
+        let before = effects
+            .clone()
+            .filter(|e| !e.follows_the_change_of_action());
+        let after = effects.filter(|e| e.follows_the_change_of_action());
+        for effect in before.chain(entered).chain(after) {
+            self.apply(effect, start, t);
+        }
+    }
+
+    fn apply_release_command(&mut self, effect: Effect, stopped: &Self, t: &Tick<impl World>) {
+        self.apply(effect, stopped, t);
+        let was_falling =
+            stopped.pose.body == Body::Upright && stopped.pose.action == Action::Falling;
+        if effect == Effect::LoseDash
+            && self.pose.body == Body::Upright
+            && self.pose.action == Action::Falling
+            && !was_falling
+        {
+            self.vertical.fall_from_rest();
+        }
+    }
+}
+
+pub fn transition_firing_aim(
+    old: types::Pose,
+    new: types::Pose,
+    frame: &Frame,
+) -> Option<FiringDirection> {
+    if old == new {
+        return None;
+    }
+    if new.body == Body::Upright
+        && new.action == Action::Jumping
+        && frame.pressed.any(types::button::SHOOT)
+    {
+        return (frame.cannon_heading)(new);
+    }
+    if old.action == Action::Moonwalking
+        && matches!(
+            new.action,
+            Action::Turning(types::Turn::Ground | types::Turn::MoonwalkJump)
+        )
+    {
+        return (frame.cannon_heading)(old);
+    }
+    None
+}
+
+impl Effect {
+    pub(crate) const fn lets_go(self) -> bool {
+        matches!(
+            self,
+            Self::EndSkid | Self::AsRunning | Self::LoseDash | Self::Halt | Self::LeapLetGo
+        )
+    }
+}
+impl Samus {
+    pub(crate) fn apply(&mut self, effect: Effect, start: &Self, t: &Tick<impl World>) {
+        let pose = self.pose;
+        match effect {
+            Effect::Rise => self.vertical.jump(self.run.dash, t),
+            Effect::LiftIfUnaimed if start.pose.aim == Aim::Forward => {
+                self.position.y -= t.rules.crouch_lift;
+            }
+            Effect::TurnRound => self.run.turn_round(pose.facing),
+            Effect::TurnRoundIfFacingChanges if pose.facing != start.pose.facing => {
+                self.run.turn_round(pose.facing);
+                self.run.dashing = Dashing::Off;
+            }
+            Effect::EndSkid => self.run.end_skid(pose.facing),
+            Effect::AsRunning => self.run.as_running(start.run.speed),
+            Effect::LoseDash => self.run.dash = ZERO,
+            Effect::Halt => self.run.halt(),
+            Effect::Moonfall => self.vertical.enter_spin_from_a_turn(self.run.dash, t),
+            Effect::Launch => self.run.launch(pose.facing),
+            Effect::ComesToTheGround => self.vertical.come_to_the_ground(),
+            Effect::EndsTheBounce => self.vertical.end_bounce(),
+            Effect::AlongHerFacing => self.run.way = Side::of(pose.facing),
+            Effect::LeapLetGo => self.run.follow_the_pad(),
+            Effect::LiftIfUnaimed | Effect::TurnRoundIfFacingChanges => {}
+        }
+    }
+}

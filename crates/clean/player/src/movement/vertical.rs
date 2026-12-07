@@ -1,0 +1,284 @@
+use crate::movement::rows::{Doing, Footing, Met};
+use crate::movement::rules::{Bounce, Bounces, Rules};
+use crate::movement::tick::Tick;
+use types::button::JUMP;
+use types::{
+    Buttons, Fixed, FloorResponse, FloorResponseKind, Item, Parts, VerticalSpeed, World, ZERO,
+};
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
+pub enum Phase {
+    Ground,
+    GroundFalling,
+    Rising,
+    Falling,
+    Moonfall,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Vertical {
+    pub speed: Fixed,
+    pub phase: Phase,
+    pub bounces: Bounces,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Course {
+    Pulled,
+    BallMovesByIt,
+    InTheAir,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Contact {
+    WallKick,
+    Hop,
+    Bounce(Bounce),
+    Land,
+}
+
+impl Contact {
+    #[must_use]
+    pub const fn rises(self) -> bool {
+        matches!(self, Self::WallKick | Self::Hop | Self::Bounce(_))
+    }
+}
+
+impl Vertical {
+    #[must_use]
+    pub const fn on_ground(self) -> bool {
+        matches!(self.phase, Phase::Ground | Phase::GroundFalling)
+    }
+
+    pub(crate) fn has_motion(self) -> bool {
+        self.speed != ZERO || self.phase == Phase::GroundFalling
+    }
+
+    pub(crate) fn rising(self) -> bool {
+        match self.phase {
+            Phase::Rising => true,
+            Phase::Ground => self.speed.negative(),
+            Phase::GroundFalling | Phase::Falling | Phase::Moonfall => false,
+        }
+    }
+
+    pub(crate) fn heading_down(self) -> bool {
+        match self.phase {
+            Phase::Falling | Phase::GroundFalling => true,
+            Phase::Ground => !self.speed.negative() && self.speed != ZERO,
+            Phase::Rising | Phase::Moonfall => false,
+        }
+    }
+
+    fn rise(&mut self, v: Fixed) {
+        self.phase = Phase::Rising;
+        self.speed = -v;
+    }
+
+    pub(crate) fn jump(&mut self, dash: Fixed, t: &Tick<impl World>) {
+        self.rise(t.rules.rise_speed(t.rules.jump, &t.frame.items, dash));
+    }
+
+    pub(crate) const fn fall_from_rest(&mut self) {
+        self.phase = Phase::Falling;
+        self.speed = ZERO;
+    }
+
+    pub(crate) const fn stand(&mut self) {
+        self.phase = Phase::Ground;
+        self.speed = ZERO;
+    }
+
+    pub(crate) fn recoil(&mut self, r: &Rules) {
+        self.rise(r.push_rise);
+    }
+
+    pub(crate) const fn handed_back(&mut self) {
+        self.phase = if self.on_ground() {
+            Phase::GroundFalling
+        } else {
+            Phase::Falling
+        };
+        self.speed = ZERO;
+    }
+
+    pub(crate) const fn leap(&mut self) {
+        if self.on_ground() {
+            self.phase = Phase::Moonfall;
+        }
+    }
+
+    pub(crate) fn end_rise(&mut self, doing: Doing, pad: Buttons) {
+        let lets_go = !pad.any(JUMP)
+            && matches!(
+                doing,
+                Doing::StraightJump | Doing::Spinning | Doing::WallJumping | Doing::Hop
+            );
+        let spent = !self.speed.negative() && self.speed != ZERO;
+        if self.phase == Phase::Rising && (lets_go || spent) {
+            self.fall_from_rest();
+        }
+    }
+
+    pub(crate) fn space_jump(&mut self, doing: Doing, dash: Fixed, t: &Tick<impl World>) {
+        let (r, f) = (t.rules, t.frame);
+        if self.phase == Phase::Falling
+            && doing == Doing::Spinning
+            && f.pressed.any(JUMP)
+            && f.items[Item::SpaceJump]
+            && r.space_jump.contains(&self.speed.to_8_8().0)
+        {
+            self.jump(dash, t);
+        }
+    }
+
+    pub(crate) fn enter_spin_from_a_turn(&mut self, dash: Fixed, t: &Tick<impl World>) {
+        if t.frame.pressed.any(JUMP) {
+            self.jump(dash, t);
+        } else {
+            self.phase = Phase::Moonfall;
+            self.speed = ZERO;
+        }
+    }
+
+    pub(crate) const fn come_to_the_ground(&mut self) {
+        if !self.on_ground() {
+            self.phase = Phase::Ground;
+        }
+    }
+
+    pub(crate) fn course(self, footing: Footing) -> Course {
+        let ground = self.on_ground();
+        let moves_by_it =
+            self.has_motion() && matches!(footing, Footing::ChangingShape | Footing::Ball);
+        if ground && !moves_by_it || self.phase == Phase::Moonfall && footing == Footing::Turning {
+            Course::Pulled
+        } else if ground && footing == Footing::Ball {
+            Course::BallMovesByIt
+        } else {
+            Course::InTheAir
+        }
+    }
+
+    pub(crate) fn grow(&mut self, r: &Rules) {
+        if self.phase == Phase::Moonfall || self.speed.pixel() != r.fall_settle_px {
+            self.speed += r.gravity;
+        }
+    }
+
+    fn walk_off(&mut self) {
+        if self.speed.negative() {
+            self.phase = Phase::Rising;
+        } else {
+            self.fall_from_rest();
+        }
+        self.bounces = Bounces::None;
+    }
+
+    pub(crate) fn floor_stop(
+        self,
+        course: Course,
+        by: Fixed,
+        stopped: bool,
+        footing: Footing,
+    ) -> Option<FloorResponse> {
+        if !stopped || by.negative() {
+            return None;
+        }
+        let kind = match (course, footing) {
+            (_, Footing::Turning) => FloorResponseKind::TurningStops,
+            (Course::BallMovesByIt, _) => FloorResponseKind::GroundedBallStops,
+            (Course::InTheAir, Footing::ChangingShape) => FloorResponseKind::ChangingBodyStops,
+            (Course::Pulled | Course::InTheAir, _) => return None,
+        };
+        Some(FloorResponse {
+            kind,
+            speed: VerticalSpeed(self.speed),
+        })
+    }
+
+    pub(crate) fn end_move(
+        &mut self,
+        course: Course,
+        by: Fixed,
+        stopped: bool,
+        footing: Footing,
+    ) -> Option<Met> {
+        let shaping = footing == Footing::ChangingShape;
+        if stopped && by.negative() {
+            return (!shaping).then_some(Met::Ceiling);
+        }
+        match (course, stopped) {
+            (Course::InTheAir, true) if shaping => {
+                self.stand();
+                Some(Met::Floor)
+            }
+            (Course::InTheAir, true) => Some(Met::Floor),
+            (Course::Pulled, false) if footing == Footing::Turning => None,
+            (Course::Pulled | Course::BallMovesByIt, false) => Some(Met::NoFloor),
+            (Course::Pulled | Course::BallMovesByIt, true) | (Course::InTheAir, false) => None,
+        }
+    }
+
+    pub(crate) fn meet_in_moves(&mut self, met: Option<Met>) {
+        match met {
+            Some(Met::Ceiling) => self.fall_from_rest(),
+            Some(Met::NoFloor) => self.walk_off(),
+            Some(Met::Wall | Met::WallKick | Met::Floor) | None => {}
+        }
+    }
+
+    pub(crate) fn contact(
+        self,
+        met: Option<Met>,
+        footing: Footing,
+        springs: bool,
+        r: &Rules,
+    ) -> Option<Contact> {
+        match (met?, footing) {
+            (Met::WallKick, _) => Some(Contact::WallKick),
+            (Met::Floor, Footing::OnHerFeet) => Some(Contact::Land),
+            (Met::Floor, Footing::Ball) if springs => Some(Contact::Hop),
+            (Met::Floor, Footing::Ball) => {
+                Some(self.bounce(r).map_or(Contact::Land, Contact::Bounce))
+            }
+            (Met::Floor, Footing::Turning | Footing::ChangingShape)
+            | (Met::Wall | Met::NoFloor | Met::Ceiling, _) => None,
+        }
+    }
+
+    fn bounce(self, r: &Rules) -> Option<Bounce> {
+        let gated = self.bounces == Bounces::None;
+        if gated && self.speed.pixel() < r.bounce_threshold {
+            return None;
+        }
+        r.bounces.iter().find(|b| b.at == self.bounces).copied()
+    }
+
+    pub(crate) fn meet(&mut self, contact: Contact, dash: Fixed, t: &Tick<impl World>) {
+        let r = t.rules;
+        match contact {
+            Contact::WallKick => self.rise(r.rise_speed(r.wall_jump, &t.frame.items, dash)),
+            Contact::Hop => {
+                self.jump(dash, t);
+                self.bounces = Bounces::None;
+            }
+            Contact::Bounce(b) => {
+                self.rise(r.bounce - b.slower);
+                self.bounces = b.then;
+            }
+            Contact::Land => self.rest(),
+        }
+    }
+
+    const fn rest(&mut self) {
+        self.stand();
+        self.bounces = Bounces::None;
+    }
+
+    pub(crate) fn end_bounce(&mut self) {
+        if self.bounces != Bounces::None {
+            self.rest();
+        }
+    }
+}

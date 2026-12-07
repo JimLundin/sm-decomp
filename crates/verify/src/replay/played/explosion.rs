@@ -343,7 +343,7 @@ pub(in crate::replay) fn seed(
     path: &Path,
     record: &FrameRecord,
 ) -> Result<(ProductionSeed, Content), Outcome> {
-    let content = departure_content(crate::replay::cartridge::load(path)?);
+    let content = departure_content(&crate::replay::cartridge::load(path)?);
     let station = explosion::seed_state(record, &content.station)?;
     let (carry, departure) = carry::origin(&station, record)?;
     let run = Run::from_station(station, departure, carry);
@@ -382,8 +382,7 @@ pub(super) fn live_content(
             figures,
             graphics: crate::replay::cartridge::with_places(image)?
                 .1
-                .samus_graphics
-                .clone(),
+                .samus_graphics,
             format,
             standing: content.standing.clone(),
             hud: Some(hud),

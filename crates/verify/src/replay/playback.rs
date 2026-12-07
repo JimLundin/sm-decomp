@@ -35,7 +35,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let lock = super::read_lock(sources)?;
     let rom = super::cartridge::open(&sources.rom)?;
     let assets = super::cartridge::from_rom(&rom)?;
-    let content = ProductionContent::Playback(assets.scenes.demo.clone().into());
+    let content = ProductionContent::Playback(assets.scenes.demo.into());
     let rules = ProductionRules::Playback;
     let (mut rows, prior) = intro_sources::origin(case, sources, &lock)?;
     let window = case.cache_window()?;

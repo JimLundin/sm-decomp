@@ -4,7 +4,7 @@ use super::body::body_piece;
 use data::assets::samus::body::StandingArt;
 use data::assets::samus::{Frame, SamusAssets, SpriteId, TilesId, map};
 use data::dma::RomWords;
-use samus_appearance::{
+use player::appearance::{
     ArtDisplacement, BodyHalf, ElevatorArt, StandingLook, StandingPoseArt, StandingStepArt, Step,
 };
 use types::Side;

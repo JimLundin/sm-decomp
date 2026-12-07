@@ -35,7 +35,7 @@ impl super::State {
             }
             commit_exposures(&mut self.room_video.video);
         }
-        self.camera = self.camera.passed(world_camera::ViewPosition(view), seen);
+        self.camera = self.camera.passed(camera::ViewPosition(view), seen);
     }
 
     fn start_horizontal_bg1(

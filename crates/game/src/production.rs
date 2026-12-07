@@ -80,10 +80,10 @@ pub enum ProductionSeed {
     HealthTail(Box<health_tail::State>),
     MovementTouchdown(Box<movement_touchdown::State>),
     Audio(Box<sound::State>),
-    WeaponsContact(Box<weapons_projectiles::State>),
+    WeaponsContact(Box<projectiles::State>),
     IntroMissiles(Box<intro_missile_scope::State>),
     Systems(Box<World>, Selection),
-    Progress(Box<run_progress::Progress>),
+    Progress(Box<session::progress::Progress>),
 }
 
 pub enum AdvanceInput<'a> {
@@ -104,7 +104,7 @@ pub enum AdvanceInput<'a> {
         cadence: sound::frame::FrameCadence,
     },
     WeaponsContact {
-        input: &'a weapons_projectiles::UpdateInput,
+        input: &'a projectiles::UpdateInput,
         world: &'a weapons::QuietBeamWorld,
         contacts: &'a [weapons::DoorOpportunity],
     },
@@ -113,7 +113,7 @@ pub enum AdvanceInput<'a> {
         drawing: weapons::FlyingDraw<'a>,
     },
     Systems(FrameInput<'a>),
-    Progress(&'a [run_progress::Report]),
+    Progress(&'a [session::progress::Report]),
     Missing(Scope),
 }
 
@@ -135,7 +135,7 @@ pub enum ProductionOutputs {
     WeaponsContact(weapons::WeaponsOutputs),
     WeaponsContactDrawing(Box<weapons::ShotDrawingOutputs>),
     Systems(Box<Bus>),
-    Progress(run_progress::Asked),
+    Progress(session::progress::Asked),
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -192,7 +192,7 @@ pub enum ProductionFault {
     Connected(connected::Fault),
     WrongScope,
     Unsupported(Unsupported),
-    Movement(samus_movement::Unmoved<world::Refusal>),
+    Movement(player::movement::Unmoved<world::Refusal>),
     Weapons(crate::weapons_projectiles_bridge::Fault),
     Appearance(ClipFault),
 }

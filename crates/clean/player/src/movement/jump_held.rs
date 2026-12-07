@@ -1,0 +1,112 @@
+use crate::movement::rows::Met;
+use crate::movement::rules::Rules;
+use crate::movement::tick::Frame;
+use core::num::Wrapping;
+use types::button::JUMP;
+use types::{Action, Buttons, Pose};
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
+pub enum FrameBefore {
+    LandedOrEnded,
+    Other,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
+pub struct JumpHeld {
+    pub frames: Wrapping<u16>,
+    pub before: FrameBefore,
+}
+
+impl JumpHeld {
+    pub const NONE: Self = Self {
+        frames: Wrapping(0),
+        before: FrameBefore::Other,
+    };
+
+    fn presses(self, r: &Rules) -> bool {
+        self.before == FrameBefore::LandedOrEnded && counts(self.frames, r)
+    }
+
+    pub(crate) fn pressed(self, pressed: Buttons, r: &Rules) -> Buttons {
+        if self.presses(r) {
+            Buttons(pressed.0 | JUMP.0)
+        } else {
+            pressed
+        }
+    }
+
+    pub(crate) fn then(
+        self,
+        r: &Rules,
+        f: &Frame,
+        previous: JumpButton,
+        before: FrameBefore,
+    ) -> Self {
+        let held = if self.presses(r) {
+            Wrapping(0)
+        } else {
+            self.frames
+        };
+        Self {
+            frames: counted_on(held, previous, JumpButton::of(f.pad)),
+            before,
+        }
+    }
+}
+
+fn counted_on(frames: Wrapping<u16>, previous: JumpButton, now: JumpButton) -> Wrapping<u16> {
+    if previous == JumpButton::Held && now == JumpButton::Held {
+        frames + Wrapping(1)
+    } else {
+        Wrapping(0)
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
+pub enum JumpButton {
+    Held,
+    Up,
+}
+
+impl JumpButton {
+    const fn of(pad: Buttons) -> Self {
+        if pad.any(JUMP) { Self::Held } else { Self::Up }
+    }
+
+    pub(crate) const fn previous_draw(f: &Frame) -> Self {
+        if f.pressed.any(JUMP) {
+            Self::Up
+        } else {
+            Self::of(f.pad)
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
+pub struct DrawnJumpHistory {
+    pub jump_held: JumpHeld,
+    pub last_draw: JumpButton,
+}
+
+impl DrawnJumpHistory {
+    pub fn draw(&mut self, jump: JumpButton) {
+        self.jump_held.frames = counted_on(self.jump_held.frames, self.last_draw, jump);
+        self.last_draw = jump;
+    }
+}
+
+fn counts(frames: Wrapping<u16>, r: &Rules) -> bool {
+    r.held_through.contains(&frames.0) || r.held_long.contains(&frames.0)
+}
+
+impl FrameBefore {
+    pub(crate) fn left_behind(met: Option<Met>, handed_over: bool, was: Pose, now: Pose) -> Self {
+        let landed = met == Some(Met::Floor) && matches!(now.action, Action::Landing(_));
+        let ended = handed_over && matches!(was.action, Action::Turning(_) | Action::Landing(_));
+        if landed || ended {
+            Self::LandedOrEnded
+        } else {
+            Self::Other
+        }
+    }
+}

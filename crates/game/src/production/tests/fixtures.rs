@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroU8;
 use types::{Pair, Pose};
 
-pub(in crate::production) fn samus() -> samus_movement::Samus {
+pub(in crate::production) fn samus() -> player::movement::Samus {
     let pose = Pose {
         body: types::Body::Upright,
         action: types::Action::Falling,
@@ -14,29 +14,29 @@ pub(in crate::production) fn samus() -> samus_movement::Samus {
         gun: types::Gun::Stowed,
         legs: types::Legs::Together,
     };
-    samus_movement::Samus {
+    player::movement::Samus {
         position: Pair {
             x: Wrapping(100 * 65536),
             y: Wrapping(100 * 65536),
         },
         pose,
-        run: samus_movement::Run {
+        run: player::movement::Run {
             speed: Wrapping(0),
             way: types::Side::Right,
-            carry: samus_movement::Carry::FollowsPad,
+            carry: player::movement::Carry::FollowsPad,
             dash: Wrapping(0),
-            dashing: samus_movement::Dashing::Off,
+            dashing: player::movement::Dashing::Off,
         },
-        vertical: samus_movement::Vertical {
+        vertical: player::movement::Vertical {
             speed: Wrapping(0),
-            phase: samus_movement::Phase::Falling,
-            bounces: samus_movement::Bounces::None,
+            phase: player::movement::Phase::Falling,
+            bounces: player::movement::Bounces::None,
         },
-        choices: samus_movement::Choices::starting_in(pose),
-        seat: samus_movement::Seat::Unseated,
-        jump_held: samus_movement::JumpHeld::NONE,
-        knockback: samus_movement::Knockback::spent(types::Side::Right),
-        getaway: samus_movement::Getaway::Idle,
+        choices: player::movement::Choices::starting_in(pose),
+        seat: player::movement::Seat::Unseated,
+        jump_held: player::movement::JumpHeld::NONE,
+        knockback: player::movement::Knockback::spent(types::Side::Right),
+        getaway: player::movement::Getaway::Idle,
         getaway_release_speed: None,
     }
 }

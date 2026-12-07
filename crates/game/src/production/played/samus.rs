@@ -4,20 +4,20 @@ use crate::production::animation;
 use crate::production::connected::inputs::Inputs;
 use crate::production::world::Refusal;
 use core::num::Wrapping;
-use samus_appearance::{Ahead, DashReport, Figure, MissingClip, MoveEvent};
-use samus_movement::{
-    Dashing, DrawnJumpHistory, JumpButton, JumpHeld, StandingAnimation, Unmoved, WallTest,
+use player::appearance::{Ahead, DashReport, Figure, MissingClip, MoveEvent};
+use player::movement::{
+    Dashing, DrawnJumpHistory, JumpButton, JumpHeld, Outcome, StandingAnimation, Unmoved, WallTest,
 };
 use serde::{Deserialize, Serialize};
 use types::{Parts, Pose, Px, Set};
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct State {
-    pub movement: samus_movement::Samus,
-    pub appearance: samus_appearance::AppearanceState,
-    pub figure: samus_appearance::Figure,
-    pub last_draw_jump: samus_movement::JumpButton,
-    pub travelled: samus_movement::TravelledDistances,
+    pub movement: player::movement::Samus,
+    pub appearance: player::appearance::AppearanceState,
+    pub figure: player::appearance::Figure,
+    pub last_draw_jump: player::movement::JumpButton,
+    pub travelled: player::movement::TravelledDistances,
 }
 
 impl State {
@@ -25,7 +25,7 @@ impl State {
         Her {
             samus: self.movement,
             outcome: None,
-            push_at_draw: samus_appearance::PushTime(self.movement.knockback.time_left.frames()),
+            push_at_draw: player::appearance::PushTime(self.movement.knockback.time_left.frames()),
             appearance: self.appearance,
             figure: self.figure,
             colours: None,
@@ -35,7 +35,7 @@ impl State {
 
     pub(super) const fn played(
         &mut self,
-        samus: samus_movement::Samus,
+        samus: player::movement::Samus,
         her: &Her,
         jump: JumpButton,
     ) {
@@ -63,14 +63,14 @@ pub(super) struct TurnInputs {
     pub pressed: types::Buttons,
     pub items: Set<types::Item>,
     pub parity: types::Parity,
-    pub liquid: samus_appearance::Liquid,
-    pub sounds_waiting: samus_appearance::SoundsWaiting,
-    pub activities: Set<samus_appearance::Activity>,
-    pub charge: samus_appearance::Charge,
-    pub hurt: samus_appearance::PulseObservations,
-    pub item_controls: samus_appearance::ItemControls,
+    pub liquid: player::appearance::Liquid,
+    pub sounds_waiting: player::appearance::SoundsWaiting,
+    pub activities: Set<player::appearance::Activity>,
+    pub charge: player::appearance::Charge,
+    pub hurt: player::appearance::PulseObservations,
+    pub item_controls: player::appearance::ItemControls,
     pub view_left: Px,
-    pub getaway_slowdown: samus_movement::Slowdown,
+    pub getaway_slowdown: player::movement::Slowdown,
     pub getaway_carry: types::Fixed,
 }
 
@@ -85,13 +85,13 @@ impl From<&Inputs> for TurnInputs {
             sounds_waiting: inputs.sounds_waiting,
             activities: inputs.activities,
             charge: inputs.charge,
-            hurt: samus_appearance::PulseObservations {
-                suit: samus_appearance::Reading::Read(inputs.suit),
-                grapple: samus_appearance::Reading::Read(inputs.grapple),
+            hurt: player::appearance::PulseObservations {
+                suit: player::appearance::Reading::Read(inputs.suit),
+                grapple: player::appearance::Reading::Read(inputs.grapple),
             },
-            item_controls: samus_appearance::ItemControls::Skipped,
+            item_controls: player::appearance::ItemControls::Skipped,
             view_left: Wrapping(0),
-            getaway_slowdown: samus_movement::Slowdown::NONE,
+            getaway_slowdown: player::movement::Slowdown::NONE,
             getaway_carry: types::ZERO,
         }
     }
@@ -101,8 +101,8 @@ impl From<&Inputs> for TurnInputs {
 pub struct TurnContent<'a> {
     pub movement: &'a super::MovementContent,
     pub appearance: &'a super::AppearanceContent,
-    pub movement_rules: &'a samus_movement::Rules,
-    pub appearance_rules: &'a samus_appearance::Rules,
+    pub movement_rules: &'a player::movement::Rules,
+    pub appearance_rules: &'a player::appearance::Rules,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -112,7 +112,7 @@ pub struct GetawayPass;
 pub struct GetawayInputs {
     pub view_left: Px,
     pub pass: Option<GetawayPass>,
-    pub slowdown: samus_movement::Slowdown,
+    pub slowdown: player::movement::Slowdown,
     pub carry: types::Fixed,
 }
 
@@ -164,7 +164,7 @@ impl State {
         getaway: GetawayInputs,
         doors: &[boss_ceres_ridley::CeresDoor],
         content: TurnContent<'_>,
-    ) -> Result<samus_movement::Outcome, Fault> {
+    ) -> Result<Outcome, Fault> {
         let blocking = super::ceres_doors::blocking(doors, &boss_ceres_ridley::Rules::default());
         let world = super::ceres_doors::WithDoors::new(&inputs.geometry, &blocking);
         let (her, ()) = self.turn(
@@ -202,7 +202,7 @@ impl State {
     ) -> Result<(Her, T), Fault> {
         let start = self.figure;
         let (samus, outcome, between) = self.movement(inputs, world, &content, between)?;
-        let push_at_draw = samus_appearance::PushTime(self.movement.knockback.time_left.frames())
+        let push_at_draw = player::appearance::PushTime(self.movement.knockback.time_left.frames())
             .at_the_draw(
                 between
                     .hit
@@ -248,7 +248,7 @@ impl State {
         world: &impl types::World<Reason = Refusal>,
         content: &TurnContent<'_>,
         between: impl FnOnce(types::Position) -> Result<Between<T>, Fault>,
-    ) -> Result<(samus_movement::Samus, samus_movement::Outcome, Between<T>), Fault> {
+    ) -> Result<(player::movement::Samus, Outcome, Between<T>), Fault> {
         let start = self.figure;
         let ahead = Ahead::of(&self.appearance, start, content.appearance)
             .map_err(|MissingClip(figure)| Fault::Clip(figure))?;
@@ -264,9 +264,9 @@ impl State {
             })
         };
         let heading = |pose| content.movement.cannon_heading(pose);
-        let frame = samus_movement::Frame {
+        let frame = player::movement::Frame {
             sprite_before_movement: start.sprite,
-            cinematic_active: inputs.activities[samus_appearance::Activity::Cinematic],
+            cinematic_active: inputs.activities[player::appearance::Activity::Cinematic],
             pad: inputs.held,
             pressed: inputs.pressed,
             items: inputs.items,
@@ -282,7 +282,7 @@ impl State {
         let moves = samus
             .moves(&frame, &mut body, world, content.movement_rules)
             .map_err(|unmoved| match unmoved {
-                Unmoved::UnknownPose(samus_movement::UnknownPose(pose)) => Fault::Pose(pose),
+                Unmoved::UnknownPose(player::movement::UnknownPose(pose)) => Fault::Pose(pose),
                 Unmoved::Refused(refused) => Fault::Refused(refused),
             })?;
         let between = between(moves.position_after_moves())?;
@@ -290,7 +290,7 @@ impl State {
             .react_after_draw(moves, between.hit.map(Contact::push), self.last_draw_jump)
             .map_err(Fault::Refused)?;
         if let Some(pose) = outcome.pose_change
-            && samus.getaway != samus_movement::Getaway::Idle
+            && samus.getaway != player::movement::Getaway::Idle
             && content.movement.radius(pose).is_none()
         {
             return Err(Fault::Body(pose));
@@ -306,27 +306,27 @@ pub(super) struct Between<T> {
 }
 
 pub(super) struct Her {
-    pub(super) samus: samus_movement::Samus,
-    pub(super) outcome: Option<samus_movement::Outcome>,
-    pub(super) push_at_draw: samus_appearance::PushTime,
-    appearance: samus_appearance::AppearanceState,
+    pub(super) samus: player::movement::Samus,
+    pub(super) outcome: Option<Outcome>,
+    pub(super) push_at_draw: player::appearance::PushTime,
+    appearance: player::appearance::AppearanceState,
     figure: Figure,
     pub(super) colours: Option<render::RowColours>,
-    pub(super) sounds: Vec<samus_appearance::SoundOffer>,
+    pub(super) sounds: Vec<player::appearance::SoundOffer>,
 }
 
 impl Her {
     pub(super) fn draw_wall_jump_dust(
         &mut self,
-        drawing: samus_appearance::DustDrawing,
-    ) -> samus_appearance::DustPlacement {
+        drawing: player::appearance::DustDrawing,
+    ) -> player::appearance::DustPlacement {
         self.appearance.draw_wall_jump_dust(drawing)
     }
 
     pub(super) fn reach_elevator(
         &mut self,
-        samus: &mut samus_movement::Samus,
-        reach: samus_appearance::ElevatorReach,
+        samus: &mut player::movement::Samus,
+        reach: player::appearance::ElevatorReach,
         appearance: &super::AppearanceContent,
     ) -> Result<(), Fault> {
         self.figure = self
@@ -340,14 +340,14 @@ impl Her {
     pub(super) fn body_drawing(
         &self,
         camera: types::Position,
-        rotating: Option<samus_appearance::RotatingView>,
-    ) -> samus_appearance::BodyDrawing {
+        rotating: Option<player::appearance::RotatingView>,
+    ) -> player::appearance::BodyDrawing {
         let pixels = |at: types::Position| types::Pair {
             x: at.x.pixel(),
             y: at.y.pixel(),
         };
-        samus_appearance::BodyDrawing {
-            look: samus_appearance::BodyLook {
+        player::appearance::BodyDrawing {
+            look: player::appearance::BodyLook {
                 figure: self.figure,
                 step: self.appearance.animation.playhead.step,
             },
@@ -379,28 +379,28 @@ impl Her {
 pub(in crate::production) fn animation_inputs(
     start: Figure,
     after: Figure,
-    outcome: &samus_movement::Outcome,
+    outcome: &Outcome,
     inputs: &Inputs,
     energy: types::WholeEnergy,
-) -> samus_appearance::Inputs {
+) -> player::appearance::Inputs {
     turn_animation_inputs(start, after, outcome, inputs.into(), energy)
 }
 
 fn turn_animation_inputs(
     start: Figure,
     after: Figure,
-    outcome: &samus_movement::Outcome,
+    outcome: &Outcome,
     inputs: TurnInputs,
     energy: types::WholeEnergy,
-) -> samus_appearance::Inputs {
+) -> player::appearance::Inputs {
     let mut moves = Set::default();
     moves[MoveEvent::StandingRestart] = outcome.standing_animation == StandingAnimation::Restarts;
     moves[MoveEvent::WallJumpReadied] = outcome.wall_test == WallTest::Readied;
     moves[MoveEvent::HandedOver] = outcome.handed_over;
     moves[MoveEvent::PushStarted] = outcome.push_started;
     moves[MoveEvent::ForcedRecoil] =
-        outcome.deferred_motion == samus_movement::DeferredMotion::Clear;
-    samus_appearance::Inputs {
+        outcome.deferred_motion == player::movement::DeferredMotion::Clear;
+    player::appearance::Inputs {
         figure: start,
         figure_after: after,
         moves,

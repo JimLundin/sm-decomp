@@ -15,10 +15,10 @@ use game::{
     state::owned::OwnedState,
     weapons_projectiles_bridge::PowerContent,
 };
-use interface_hud::Selection;
+use hud::Selection;
 use oracle_record::FrameRecord;
+use projectiles as w1;
 use types::supplies::Stock;
-use weapons_projectiles as w1;
 
 pub(super) use expected::Expected;
 pub(super) use inputs::Inputs;
@@ -32,7 +32,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
     let rom = image.lorom();
     let assets = super::cartridge::from_rom(&image)?;
     let art = assets.intro_missile.clone();
-    let power = PowerContent::new(assets.projectiles.clone())
+    let power = PowerContent::new(assets.projectiles)
         .map_err(|_| data_failure(None, "ordinary weapon content"))?;
     let content =
         Content::new(art, power).map_err(|_| data_failure(None, "cinematic weapon content"))?;

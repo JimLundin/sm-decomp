@@ -126,14 +126,14 @@ impl EscapeShaft {
         &mut self,
         start: Option<StartShaftRotation>,
         track: &Track,
-        samus: &samus_movement::Samus,
+        samus: &player::movement::Samus,
         earlier: types::Pose,
     ) -> Result<Option<ElevatorLock>, Fault> {
         let track = TiltTrack::new(track).ok_or(Fault::Escape)?;
         let standing = |side| {
-            samus_appearance::ElevatorReach {
+            player::appearance::ElevatorReach {
                 side,
-                clip: samus_appearance::StandingClip::Keeps,
+                clip: player::appearance::StandingClip::Keeps,
             }
             .figure()
             .pose
@@ -177,7 +177,7 @@ impl EscapeShaft {
 }
 
 impl station::State {
-    pub(super) fn pad(&self, samus: &mut samus_movement::Samus, rules: &Rules) -> PadAndCover {
+    pub(super) fn pad(&self, samus: &mut player::movement::Samus, rules: &Rules) -> PadAndCover {
         shaft::run_pad(self.pad_and_cover, samus, &rules.ceres)
     }
 }

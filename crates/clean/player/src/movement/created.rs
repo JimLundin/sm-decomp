@@ -1,0 +1,68 @@
+use crate::movement::getaway::Getaway;
+use crate::movement::jump_held::{JumpButton, JumpHeld};
+use crate::movement::knockback::Knockback;
+use crate::movement::rules::Bounces;
+use crate::movement::run::{Carry, Dashing, Run};
+use crate::movement::samus::{Choices, Samus, Seat};
+use crate::movement::travel::TravelledDistances;
+use crate::movement::vertical::{Phase, Vertical};
+use types::{Action, Aim, Body, Facing, Gun, Legs, Pose, Position, Side, ZERO};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NewSamus {
+    pub samus: Samus,
+    pub last_draw: JumpButton,
+    pub travelled: TravelledDistances,
+}
+
+const fn standing_still(facing: Facing) -> Pose {
+    Pose {
+        body: Body::Upright,
+        action: Action::Still,
+        facing,
+        aim: Aim::Forward,
+        gun: Gun::Stowed,
+        legs: Legs::Together,
+    }
+}
+
+const SIDE_BEFORE_ANY_HIT: Side = Side::Left;
+
+impl Samus {
+    #[must_use]
+    pub fn appears(place: Position, facing: Facing) -> NewSamus {
+        let pose = standing_still(facing);
+        let samus = Self {
+            position: place,
+            run: Run {
+                speed: ZERO,
+                way: Side::of(facing),
+                carry: Carry::FollowsPad,
+                dash: ZERO,
+                dashing: Dashing::Off,
+            },
+            vertical: Vertical {
+                speed: ZERO,
+                phase: Phase::Ground,
+                bounces: Bounces::None,
+            },
+            pose,
+            choices: Choices::starting_in(pose),
+            seat: Seat::Unseated,
+            jump_held: JumpHeld::NONE,
+            knockback: Knockback::spent(SIDE_BEFORE_ANY_HIT),
+            getaway: Getaway::Idle,
+            getaway_release_speed: None,
+        };
+        NewSamus {
+            samus,
+            last_draw: JumpButton::Up,
+            travelled: TravelledDistances::fresh(),
+        }
+    }
+
+    pub const fn stand_still_facing_left(&mut self) {
+        self.pose = standing_still(Facing::Left);
+        self.choices.record(Some(self.pose));
+    }
+}

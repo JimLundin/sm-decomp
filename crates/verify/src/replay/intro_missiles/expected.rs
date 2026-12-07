@@ -5,8 +5,8 @@ use super::{
 };
 use crate::replay::{played::platform::finished, readers::ExpectedCut, result::Outcome};
 use data::spritemap::{SpriteSize, Spritemap};
+use hud::Selection;
 use import::rom::{Lorom, RomAddress};
-use interface_hud::Selection;
 use oracle_record::FrameRecord;
 use types::supplies::Stock;
 
@@ -72,7 +72,7 @@ impl Expected {
     pub(in crate::replay) fn played(
         &self,
         frame: &FrameRecord,
-        shots: &weapons_projectiles::State,
+        shots: &projectiles::State,
         owners: (Stock, Selection, u16),
         draws: Option<&[game::intent::SpriteDraw; 2]>,
     ) -> Result<
@@ -104,7 +104,7 @@ impl Expected {
     pub(in crate::replay) fn made(
         &self,
         frame: &FrameRecord,
-        shots: &weapons_projectiles::State,
+        shots: &projectiles::State,
     ) -> Result<
         (
             Vec<crate::replay::compare::Observation>,

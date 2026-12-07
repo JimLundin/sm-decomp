@@ -1,5 +1,5 @@
 use data::map::MapCells;
-use interface_hud::{self as hud, HudState, SelectableItem, Selection};
+use hud::{self as hud, HudState, SelectableItem, Selection};
 use types::save_files::{ExploredCells, Gear, RunSnapshot, Stored};
 use types::supplies::{Ammo, Selectable, Stock};
 use types::{Area, Pair, StationId};

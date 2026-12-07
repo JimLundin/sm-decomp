@@ -227,7 +227,7 @@ impl Scenes {
 
     pub(super) fn from_rom(image: &Rom, part: Part) -> Result<Self, Outcome> {
         let (assets, places) = crate::replay::cartridge::with_places(image)?;
-        let places = places.intro.clone();
+        let places = places.intro;
         let content = intro::content(&assets.scenes.intro);
         Ok(Self {
             reading: Reading {

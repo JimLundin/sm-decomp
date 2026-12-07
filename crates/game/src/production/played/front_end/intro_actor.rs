@@ -4,8 +4,8 @@ use super::ActorsContent;
 use super::intro_cannon::{Cannon, VIEW};
 
 pub(super) type ActorReplies = (
-    samus_appearance::SoundsWaiting,
-    Option<samus_appearance::PulseObservations>,
+    player::appearance::SoundsWaiting,
+    Option<player::appearance::PulseObservations>,
 );
 
 fn motion(
@@ -20,18 +20,18 @@ fn motion(
         appearance_rules: &content.rules.appearance,
         items,
         sounds_waiting: waiting,
-        charge: samus_appearance::Charge::new(0).ok_or(Fault::IntroControls)?,
+        charge: player::appearance::Charge::new(0).ok_or(Fault::IntroControls)?,
         hurt: hurt.ok_or(Fault::HurtNeighbours)?,
     })
 }
 use crate::intent::SpriteDraw;
 use crate::production::playback::{self, Playback};
 use enum_map::EnumMap;
-use render::RowColours;
-use samus_intro_entry::intro_entry::{
+use player::intro_entry::state::{
     ControlMapChoice, EquipmentChange, IntroFile, Presence, Supplies,
 };
-use samus_intro_entry::{IntroEntryState, IntroInput};
+use player::intro_entry::{IntroEntryState, IntroInput};
+use render::RowColours;
 use scenes::intro::{ButtonSetting, Equipment, FightReply, FrameAwaitingReply};
 use types::item_controls::ItemControls;
 use types::options::Settings;
@@ -96,19 +96,13 @@ impl Battle {
         parity: Parity,
         motion: &rooms::Motion<'_>,
         content: &ActorsContent,
-    ) -> Result<
-        (
-            Vec<weapons_projectiles::MissileCandidate>,
-            Vec<super::Sound>,
-        ),
-        Fault,
-    > {
+    ) -> Result<(Vec<projectiles::MissileCandidate>, Vec<super::Sound>), Fault> {
         let x = room.actor.samus.movement.position.x.pixel();
         let phase = self.playback.phase();
         let turn = self
             .playback
             .turn(playback::WholeX(x.0), playback::CrossfadeCount(dissolve));
-        let control = samus_intro_turns::control_turn(phase);
+        let control = player::intro_turns::control_turn(phase);
         room.actor
             .sample_body(phase, motion.movement)
             .map_err(Fault::IntroRoom)?;
@@ -172,7 +166,7 @@ impl Battle {
         frame: &FrameAwaitingReply<'_>,
         parity: Parity,
         room: &rooms::State,
-        candidates: Vec<weapons_projectiles::MissileCandidate>,
+        candidates: Vec<projectiles::MissileCandidate>,
         normal: RowColours,
     ) -> flashback::Effects {
         let play = flashback::RoomPlay {
@@ -230,9 +224,9 @@ impl Actors {
             controls: file.buttons,
             samus: Presence::Waiting { energy: 0 },
         };
-        let _: Option<_> = samus_intro_entry::receive(
+        let _: Option<_> = player::intro_entry::receive(
             &mut entry,
-            &samus_intro_entry::Rules::reference(),
+            &player::intro_entry::Rules::reference(),
             IntroInput::File(intro_file),
         );
         Self {
@@ -293,9 +287,9 @@ impl Actors {
             },
         };
         let mut entry = self.entry;
-        let creation = samus_intro_entry::receive(
+        let creation = player::intro_entry::receive(
             &mut entry,
-            &samus_intro_entry::Rules::reference(),
+            &player::intro_entry::Rules::reference(),
             IntroInput::Change(change),
         );
         match (creation, &self.rooms) {
@@ -407,14 +401,14 @@ impl Actors {
                 .actor
                 .health
                 .play_frame(
-                    samus_health::Impact::Absent,
-                    &samus_health::Rules::REFERENCE,
+                    player::health::Impact::Absent,
+                    &player::health::Rules::REFERENCE,
                 )
                 .state
                 .protection;
         }
         if let Some(ring) = effects.ring_knockback {
-            let protection = samus_health::ProtectionFrames::new(ring.invincible_beats)
+            let protection = player::health::ProtectionFrames::new(ring.invincible_beats)
                 .ok_or(Fault::IntroRoomTurn)?;
             let hit = types::Hit {
                 side: ring.direction,

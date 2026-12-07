@@ -2,7 +2,7 @@ use super::{compare::Observation, data_failure, movement, result::Outcome};
 use crate::{lock::Sha256, source};
 use game::production::world::Refusal;
 use game::production::{MovementFrame, Production, ProductionFault, ProductionOutputs};
-use samus_movement::{Refused, Unmoved};
+use player::movement::{Refused, Unmoved};
 use std::path::{Path, PathBuf};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
 pub(super) struct Coordinates {
@@ -62,7 +62,7 @@ struct Inventory {
 }
 
 pub(super) struct Inputs {
-    pub seed: samus_movement::Samus,
+    pub seed: player::movement::Samus,
     pub content: movement::Content,
     input: movement::Input,
     video_frame: u64,

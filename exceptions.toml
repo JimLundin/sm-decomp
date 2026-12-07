@@ -4,27 +4,27 @@ rule = "comment"
 reason = "the mirror marker names GetawayBackdrop at the start of run"
 
 [[exception]]
-path = "crates/clean/interface_hud/src/status_bar.rs"
+path = "crates/clean/hud/src/status_bar.rs"
 rule = "comment"
 reason = "the mirror marker names SwitchClick at the start of draw_status_bar"
 
 [[exception]]
-path = "crates/clean/run_progress/src/inventory.rs"
+path = "crates/clean/session/src/progress/inventory.rs"
 rule = "comment"
 reason = "the mirror marker names TakingItems at the start of take"
 
 [[exception]]
-path = "crates/clean/samus_movement/src/change.rs"
+path = "crates/clean/player/src/movement/change.rs"
 rule = "comment"
 reason = "the mirror marker names WallJump at the start of take_pose"
 
 [[exception]]
-path = "crates/clean/samus_movement/src/step.rs"
+path = "crates/clean/player/src/movement/step.rs"
 rule = "comment"
 reason = "the mirror marker names GetawayTravels at the start of react_after_draw"
 
 [[exception]]
-path = "crates/clean/world_camera/src/lib.rs"
+path = "crates/clean/camera/src/lib.rs"
 rule = "comment"
 reason = "the mirror marker names TheLeadSetting at the start of step"
 
@@ -99,102 +99,102 @@ rule = "dead_code"
 reason = "the source says where a vector came from; the run ignores it"
 
 [[exception]]
-path = "crates/clean/interface_hud/tests/persistence.rs"
+path = "crates/clean/hud/tests/interface_hud_persistence.rs"
 rule = "clippy::arithmetic_side_effects"
 reason = "tests assert known invented ranges and serialized shapes, and explicitly discard the original State"
 
 [[exception]]
-path = "crates/clean/interface_hud/tests/persistence.rs"
+path = "crates/clean/hud/tests/interface_hud_persistence.rs"
 rule = "clippy::drop_non_drop"
 reason = "tests assert known invented ranges and serialized shapes, and explicitly discard the original State"
 
 [[exception]]
-path = "crates/clean/interface_hud/tests/persistence.rs"
+path = "crates/clean/hud/tests/interface_hud_persistence.rs"
 rule = "clippy::indexing_slicing"
 reason = "tests assert known invented ranges and serialized shapes, and explicitly discard the original State"
 
 [[exception]]
-path = "crates/clean/interface_hud/tests/persistence.rs"
+path = "crates/clean/hud/tests/interface_hud_persistence.rs"
 rule = "clippy::unwrap_used"
 reason = "tests assert known invented ranges and serialized shapes, and explicitly discard the original State"
 
 [[exception]]
-path = "crates/clean/interface_hud/tests/vectors.rs"
+path = "crates/clean/hud/tests/interface_hud_vectors.rs"
 rule = "clippy::arithmetic_side_effects"
 reason = "invented grid numbers and palettes have known bounded ranges"
 
 [[exception]]
-path = "crates/clean/samus_appearance/tests/vectors/body_vectors.rs"
+path = "crates/clean/player/tests/samus_appearance_vectors/body_vectors.rs"
 rule = "clippy::print_stdout"
 reason = "report the number of supplied body picture vectors executed"
 
 [[exception]]
-path = "crates/clean/samus_appearance/tests/vectors/cannon_vectors.rs"
+path = "crates/clean/player/tests/samus_appearance_vectors/cannon_vectors.rs"
 rule = "clippy::print_stdout"
 reason = "report the number of supplied cannon histories"
 
 [[exception]]
-path = "crates/clean/samus_appearance/tests/vectors/colour_vectors.rs"
+path = "crates/clean/player/tests/samus_appearance_vectors/colour_vectors.rs"
 rule = "clippy::struct_excessive_bools"
 reason = "the vector format supplies independent owner facts as flags"
 
 [[exception]]
-path = "crates/clean/samus_appearance/tests/vectors/colour_vectors.rs"
+path = "crates/clean/player/tests/samus_appearance_vectors/colour_vectors.rs"
 rule = "clippy::print_stdout"
 reason = "report the number of supplied palette histories"
 
 [[exception]]
-path = "crates/clean/samus_appearance/tests/vectors/dust_vectors.rs"
+path = "crates/clean/player/tests/samus_appearance_vectors/dust_vectors.rs"
 rule = "clippy::print_stdout"
 reason = "report the number of supplied wall-jump dust vectors executed"
 
 [[exception]]
-path = "crates/clean/samus_appearance/tests/vectors/elevator_vectors.rs"
+path = "crates/clean/player/tests/samus_appearance_vectors/elevator_vectors.rs"
 rule = "clippy::print_stdout"
 reason = "report executable and observation-only elevator vectors"
 
 [[exception]]
-path = "crates/clean/samus_appearance/tests/vectors/flicker_vectors.rs"
+path = "crates/clean/player/tests/samus_appearance_vectors/flicker_vectors.rs"
 rule = "clippy::print_stdout"
 reason = "report the number of supplied protection flicker vectors executed"
 
 [[exception]]
-path = "crates/clean/samus_appearance/tests/vectors/hurt_vectors.rs"
+path = "crates/clean/player/tests/samus_appearance_vectors/hurt_vectors.rs"
 rule = "clippy::print_stdout"
 reason = "report the number of supplied hurt colours frames executed"
 
 [[exception]]
-path = "crates/clean/samus_appearance/tests/vectors/main.rs"
+path = "crates/clean/player/tests/samus_appearance_vectors/main.rs"
 rule = "clippy::print_stdout"
 reason = "report the number of supplied combined frames executed"
 
 [[exception]]
-path = "crates/clean/samus_appearance/tests/vectors/main.rs"
+path = "crates/clean/player/tests/samus_appearance_vectors/main.rs"
 rule = "clippy::struct_excessive_bools"
 reason = "the vector file gives each of these inputs as a flag of its own"
 
 [[exception]]
-path = "crates/clean/samus_appearance/tests/vectors/reach_vectors.rs"
+path = "crates/clean/player/tests/samus_appearance_vectors/reach_vectors.rs"
 rule = "clippy::print_stdout"
 reason = "report the number of supplied recoil vectors executed"
 
 [[exception]]
-path = "crates/clean/samus_appearance/tests/vectors/touchdown_vectors.rs"
+path = "crates/clean/player/tests/samus_appearance_vectors/touchdown_vectors.rs"
 rule = "clippy::print_stdout"
 reason = "report the number of supplied touchdown atmosphere vectors executed"
 
 [[exception]]
-path = "crates/clean/samus_intro_turns/tests/vectors.rs"
+path = "crates/clean/player/tests/samus_intro_turns_vectors.rs"
 rule = "dead_code"
 reason = "the vector's provenance, read by no check"
 
 [[exception]]
-path = "crates/clean/samus_movement/src/samus.rs"
+path = "crates/clean/player/src/movement/samus.rs"
 rule = "clippy::struct_excessive_bools"
 reason = "each is one of the spec's yes-or-no outputs (§1, §1.4), read apart by other domains"
 
 [[exception]]
-path = "crates/clean/samus_movement/tests/vectors.rs"
+path = "crates/clean/player/tests/samus_movement_vectors.rs"
 rule = "clippy::struct_excessive_bools"
 reason = "each is one yes-or-no part of her State, compared apart"
 
@@ -214,22 +214,22 @@ rule = "dead_code"
 reason = "read only to refuse a source the format doesn't name"
 
 [[exception]]
-path = "crates/clean/weapons_projectiles/src/domain.rs"
+path = "crates/clean/projectiles/src/domain.rs"
 rule = "clippy::struct_excessive_bools"
 reason = "independent neighbouring actions and muzzle selection are specified inputs"
 
 [[exception]]
-path = "crates/clean/weapons_projectiles/src/lib.rs"
+path = "crates/clean/projectiles/src/lib.rs"
 rule = "clippy::similar_names"
 reason = "shot state and its stable slot are distinct spec concepts consistently named shot and slot"
 
 [[exception]]
-path = "crates/clean/world_camera/src/lib.rs"
+path = "crates/clean/camera/src/lib.rs"
 rule = "clippy::redundant_pub_crate"
 reason = "an item only the crate's other modules use is marked pub(crate), so the crate's public interface is only what lib.rs exports"
 
 [[exception]]
-path = "crates/clean/world_camera/tests/vectors.rs"
+path = "crates/clean/camera/tests/world_camera_vectors.rs"
 rule = "clippy::struct_excessive_bools"
 reason = "the vector file's shape: skid, moonwalk, push, leap, held and rising are each an optional bool key of `samus`"
 
@@ -294,32 +294,32 @@ rule = "record-format"
 reason = "the clean crate reads its vector file as untyped TOML until the clean crates adopt the standards' data rules"
 
 [[exception]]
-path = "crates/clean/interface_hud/tests/persistence.rs"
+path = "crates/clean/hud/tests/interface_hud_persistence.rs"
 rule = "record-format"
 reason = "the clean crate reads its vector file as untyped TOML until the clean crates adopt the standards' data rules"
 
 [[exception]]
-path = "crates/clean/interface_hud/tests/vectors.rs"
+path = "crates/clean/hud/tests/interface_hud_vectors.rs"
 rule = "record-format"
 reason = "the clean crate reads its vector file as untyped TOML until the clean crates adopt the standards' data rules"
 
 [[exception]]
-path = "crates/clean/run_progress/tests/checkpoint.rs"
+path = "crates/clean/session/tests/run_progress_checkpoint.rs"
 rule = "record-format"
 reason = "the clean crate reads its vector file as untyped TOML until the clean crates adopt the standards' data rules"
 
 [[exception]]
-path = "crates/clean/samus_appearance/tests/vectors/colour_vectors.rs"
+path = "crates/clean/player/tests/samus_appearance_vectors/colour_vectors.rs"
 rule = "record-format"
 reason = "the clean crate reads its vector file as untyped TOML until the clean crates adopt the standards' data rules"
 
 [[exception]]
-path = "crates/clean/samus_appearance/tests/vectors/main.rs"
+path = "crates/clean/player/tests/samus_appearance_vectors/main.rs"
 rule = "record-format"
 reason = "the clean crate reads its vector file as untyped TOML until the clean crates adopt the standards' data rules"
 
 [[exception]]
-path = "crates/clean/samus_intro_entry/tests/vectors.rs"
+path = "crates/clean/player/tests/samus_intro_entry_vectors.rs"
 rule = "record-format"
 reason = "the clean crate reads its vector file as untyped TOML until the clean crates adopt the standards' data rules"
 
@@ -339,6 +339,6 @@ rule = "record-format"
 reason = "the clean crate reads its vector file as untyped TOML until the clean crates adopt the standards' data rules"
 
 [[exception]]
-path = "crates/clean/weapons_projectiles/src/tests.rs"
+path = "crates/clean/projectiles/src/tests.rs"
 rule = "record-format"
 reason = "the clean crate reads its vector file as untyped TOML until the clean crates adopt the standards' data rules"

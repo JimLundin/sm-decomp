@@ -4,7 +4,7 @@ mod world;
 
 use super::{AppearanceContent, Bus, Content, Rules, Selection, System, animation};
 use crate::World;
-use samus_appearance::Figure;
+use player::appearance::Figure;
 use types::{Action, Facing, Sprite};
 
 #[derive(Clone, Copy, Debug)]
@@ -34,10 +34,10 @@ pub fn selection(map: bool) -> Selection {
 }
 
 pub fn seed(
-    movement: samus_movement::Samus,
-    appearance: samus_appearance::AppearanceState,
+    movement: player::movement::Samus,
+    appearance: player::appearance::AppearanceState,
     playing: Figure,
-    camera: world_camera::Camera,
+    camera: camera::Camera,
 ) -> Result<World, Fault> {
     if playing.pose != movement.pose
         || playing.sprite != Sprite::Plain
@@ -78,7 +78,7 @@ pub(super) fn frame(
     }
     if input.activity != inputs::Activity::Inactive
         || input.items[types::Item::SpeedBooster]
-        || input.liquid != samus_appearance::Liquid::NONE
+        || input.liquid != player::appearance::Liquid::NONE
     {
         return Err(Fault::Family);
     }
@@ -91,7 +91,7 @@ pub(super) fn frame(
     if playing.pose != previous.pose {
         return Err(Fault::Figure);
     }
-    let ahead = samus_appearance::Ahead::of(appearance, playing, appearance_content)
+    let ahead = player::appearance::Ahead::of(appearance, playing, appearance_content)
         .map_err(|_| Fault::Figure)?;
 
     let guard = world::Guard {
@@ -103,7 +103,7 @@ pub(super) fn frame(
         &rules.movement,
         &super::MovementInputs {
             sprite_before_movement: playing.sprite,
-            cinematic_active: input.activities[samus_appearance::Activity::Cinematic],
+            cinematic_active: input.activities[player::appearance::Activity::Cinematic],
             pad: input.held,
             pressed: input.pressed,
             items: input.items,
@@ -173,10 +173,10 @@ fn drawn(figure: Figure, content: &AppearanceContent) -> Result<(), Fault> {
     Ok(())
 }
 
-const fn unmoved<R>(unmoved: &samus_movement::Unmoved<R>) -> Fault {
+const fn unmoved<R>(unmoved: &player::movement::Unmoved<R>) -> Fault {
     match unmoved {
-        samus_movement::Unmoved::Refused(_) => Fault::Family,
-        samus_movement::Unmoved::UnknownPose(_) => Fault::Movement,
+        player::movement::Unmoved::Refused(_) => Fault::Family,
+        player::movement::Unmoved::UnknownPose(_) => Fault::Movement,
     }
 }
 

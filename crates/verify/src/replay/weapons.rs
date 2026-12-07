@@ -4,7 +4,7 @@ use enum_map::EnumMap;
 use game::production::weapons::ActorSlotIdentity;
 use game::production::weapons::{ActorOccurrence, DoorOpportunity, QuietBeamWorld, WeaponsOutputs};
 use game::weapons_projectiles_bridge::{self as bridge, PowerContent};
-use weapons_projectiles as beam;
+use projectiles as beam;
 
 const HEADINGS: [beam::Heading; 10] = [
     beam::Heading::UpFacingRight,
@@ -63,11 +63,11 @@ impl Content {
     pub fn load(path: &std::path::Path) -> Result<Self, Outcome> {
         let rom = super::cartridge::open(path)?;
         let (assets, places) = super::cartridge::with_places(&rom)?;
-        let weapons = PowerContent::new(assets.projectiles.clone())
+        let weapons = PowerContent::new(assets.projectiles)
             .map_err(|_| data_failure(None, "projectile content relation"))?;
         Ok(Self {
             weapons,
-            places: places.projectile.clone(),
+            places: places.projectile,
         })
     }
 }

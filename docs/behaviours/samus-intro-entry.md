@@ -154,16 +154,16 @@ arrives on the intro's last frame. The count it replaces is what the fight's mis
 
 ## Source references
 
-- [src/entry.rs](../../crates/clean/samus_intro_entry/src/entry.rs)
+- [src/intro_entry/entry.rs](../../crates/clean/player/src/intro_entry/entry.rs)
   - `SamusEntersTheIntro`
-- [src/lending.rs](../../crates/clean/samus_intro_entry/src/lending.rs)
+- [src/intro_entry/lending.rs](../../crates/clean/player/src/intro_entry/lending.rs)
   - `IntroLendsHerEquipment`
-- [src/lib.rs](../../crates/clean/samus_intro_entry/src/lib.rs)
+- [src/intro_entry.rs](../../crates/clean/player/src/intro_entry.rs)
   - `IntroLendsHerEquipment` (`receive`)
   - `SamusEntersTheIntro` (`receive`)
-- [src/rules.rs](../../crates/clean/samus_intro_entry/src/rules.rs)
+- [src/intro_entry/rules.rs](../../crates/clean/player/src/intro_entry/rules.rs)
   - `IntroLendsHerEquipment` (`Rules::default_map`)
-- [clean/samus_intro_entry/src/intro_entry.rs](../../crates/clean/samus_intro_entry/src/intro_entry.rs)
+- [clean/player/src/intro_entry/state.rs](../../crates/clean/player/src/intro_entry/state.rs)
   - `SamusEntersTheIntro` (`Creation::CENTRE`, `Creation::FACING`, `Creation::RADIUS`,
     `Creation::SELECTION`)
 - [clean/types/src/save_files.rs](../../crates/clean/types/src/save_files.rs)

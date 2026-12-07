@@ -2,11 +2,11 @@ use super::passage::Passing;
 use super::{Content, Fault, Outputs, Rules, frame};
 use crate::production::scene_mode;
 use boss_ceres_ridley::PadAndCover;
-use game_mode::ModeKind;
 use rooms::doors::Finishing;
 use scenes::arrival::state::{ArrivalStage, ArrivalState, StatusBarWait};
 use scenes::arrival::{LoadingNews, Start, SuitColours};
 use serde::{Deserialize, Serialize};
+use session::mode::ModeKind;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct State {
@@ -156,16 +156,16 @@ impl super::State {
         &self,
         content: &Content,
         rules: &Rules,
-    ) -> Result<interface_hud::NewFileHud, Fault> {
+    ) -> Result<hud::NewFileHud, Fault> {
         let (opening, preview) = content.opening_hud.as_ref().ok_or(Fault::HudStartup)?;
         let inventory = &self.progress.inventory;
-        Ok(interface_hud::HudState::new_file(
+        Ok(hud::HudState::new_file(
             &rules.hud,
             &content.hud,
             opening,
             preview,
             self.frame.count,
-            interface_hud::Energy {
+            hud::Energy {
                 now: self.health.energy.whole.get(),
                 capacity: inventory.supplies.energy_capacity.get(),
             },
@@ -287,7 +287,7 @@ pub fn start(start: &data::assets::start::NewGame) -> Start {
     }
 }
 
-fn suit(content: &Content, inventory: &run_progress::Inventory) -> SuitColours {
+fn suit(content: &Content, inventory: &session::progress::Inventory) -> SuitColours {
     SuitColours(*crate::production::room_loading::suit(
         &content.rooms,
         inventory,

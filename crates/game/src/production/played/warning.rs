@@ -65,12 +65,12 @@ pub struct Output {
 
 impl Output {
     #[must_use]
-    pub const fn progress_report(&self) -> Option<run_progress::Report> {
+    pub const fn progress_report(&self) -> Option<session::progress::Report> {
         match self.activation {
             Some(EscapeActivation {
                 defeat: CeresDefeat::MainBoss,
                 ..
-            }) => Some(run_progress::Report::Defeated {
+            }) => Some(session::progress::Report::Defeated {
                 area: Area::Ceres,
                 boss: BossKind::MainBoss,
             }),
@@ -78,15 +78,14 @@ impl Output {
         }
     }
 
-    pub(super) fn countdown_start(&self) -> Result<Option<interface_hud::StartTime>, Fault> {
+    pub(super) fn countdown_start(&self) -> Result<Option<hud::StartTime>, Fault> {
         self.activation
             .map(|activation| {
                 let time = activation.countdown;
                 if time.hundredths != 0 {
                     return Err(Fault::RidleyWarning);
                 }
-                interface_hud::StartTime::new(time.minutes, time.seconds)
-                    .ok_or(Fault::RidleyWarning)
+                hud::StartTime::new(time.minutes, time.seconds).ok_or(Fault::RidleyWarning)
             })
             .transpose()
     }
@@ -95,15 +94,16 @@ impl Output {
 impl super::State {
     pub(super) fn record_warning_progress(&mut self, output: Option<&Output>) {
         let progress = output.and_then(Output::progress_report);
-        self.record_progress(&run_progress::Rules::default(), progress.as_slice());
+        self.record_progress(&session::progress::Rules::default(), progress.as_slice());
     }
 
     pub(super) fn record_progress(
         &mut self,
-        rules: &run_progress::Rules,
-        reports: &[run_progress::Report],
+        rules: &session::progress::Rules,
+        reports: &[session::progress::Report],
     ) {
-        if let run_progress::Asked::FillEnergy(capacity) = self.progress.apply(rules, reports) {
+        if let session::progress::Asked::FillEnergy(capacity) = self.progress.apply(rules, reports)
+        {
             self.health = self.health.refilled(capacity);
         }
     }

@@ -5,16 +5,16 @@ use crate::production::content::MovementContent;
 use crate::production::room_loading::Rooms;
 use crate::production::tests::{empty_world, fixtures};
 use crate::production::{FigureClip, PoseContent};
+use ::camera::{RememberedPosition, ViewPosition};
+use ::hud;
 use boss_ceres_ridley::{CeresDoor, Stage};
 use core::num::Wrapping;
 use data::assets::ridley_ribs::{Art as RibsArt, STRIP_WORDS, Strip};
 use data::dma::BusAddress;
-use interface_hud as hud;
-use interface_hud::{
+use hud::{
     CancelButton, CountdownRuns, FrameCount, HerMap, HudPictures, SelectButton, StockAtStart,
 };
 use types::{Pair, Set};
-use world_camera::{RememberedPosition, ViewPosition};
 
 pub(super) fn figure() -> Figure {
     Figure {
@@ -46,22 +46,22 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
         clock_picture: super::clock_picture::ClockPicture::default(),
         room_tiles: super::room_tiles::ShaftBackground::Pending,
         samus: samus::State {
-            last_draw_jump: samus_movement::JumpButton::Up,
-            travelled: samus_movement::TravelledDistances::default(),
+            last_draw_jump: player::movement::JumpButton::Up,
+            travelled: player::movement::TravelledDistances::default(),
             movement: fixtures::samus(),
-            appearance: samus_appearance::AppearanceState::initialized(
+            appearance: player::appearance::AppearanceState::initialized(
                 types::WholeEnergy::new(99).unwrap(),
             ),
             figure: figure(),
         },
-        camera: world_camera::Camera::initialise(
+        camera: ::camera::Camera::initialise(
             ViewPosition(Pair {
                 x: Wrapping(0),
                 y: Wrapping(0),
             }),
             RememberedPosition(her),
         ),
-        progress: run_progress::Progress::default(),
+        progress: session::progress::Progress::default(),
         passage: passage::State {
             doors: Doors::Play,
             awaiting_actors: false,
@@ -76,17 +76,17 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
             screen: [render::Colour::BLACK; COLOURS],
             goal: [render::Colour::BLACK; COLOURS],
         },
-        health: samus_health::State {
-            energy: samus_health::EnergyAmount {
+        health: player::health::State {
+            energy: player::health::EnergyAmount {
                 whole: types::WholeEnergy::new(99).unwrap(),
                 fraction: 0,
             },
-            pending_loss: samus_health::EnergyLoss {
+            pending_loss: player::health::EnergyLoss {
                 whole: types::WholeEnergy::ZERO,
                 fraction: 0,
             },
-            warning: samus_health::Warning::Off,
-            protection: samus_health::ProtectionFrames::ZERO,
+            warning: player::health::Warning::Off,
+            protection: player::health::ProtectionFrames::ZERO,
         },
         hud: hud::HudState {
             countdown: hud::Countdown::Dormant,
@@ -138,12 +138,12 @@ pub(super) fn inputs(held: types::Buttons) -> Inputs {
         items: Set::default(),
         parity: types::Parity::Even,
         energy: types::WholeEnergy::new(99).unwrap(),
-        liquid: samus_appearance::Liquid::NONE,
-        sounds_waiting: samus_appearance::SoundsWaiting::new(0).unwrap(),
+        liquid: player::appearance::Liquid::NONE,
+        sounds_waiting: player::appearance::SoundsWaiting::new(0).unwrap(),
         activities: Set::default(),
-        suit: samus_appearance::Suit::Power,
-        grapple: samus_appearance::GrappleActivity::Dormant,
-        charge: samus_appearance::Charge::try_from(0).unwrap(),
+        suit: player::appearance::Suit::Power,
+        grapple: player::appearance::GrappleActivity::Dormant,
+        charge: player::appearance::Charge::try_from(0).unwrap(),
         geometry: empty_world(),
         camera: CameraInputs {
             screens: vec![Screen::Open; 4],
@@ -271,9 +271,9 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
                         pose,
                         sprite: types::Sprite::Plain,
                     },
-                    clip: samus_appearance::Clip {
-                        instructions: vec![samus_appearance::Instruction::Show(
-                            samus_appearance::Hold::new(4).unwrap(),
+                    clip: player::appearance::Clip {
+                        instructions: vec![player::appearance::Instruction::Show(
+                            player::appearance::Hold::new(4).unwrap(),
                         )],
                         kick: None,
                         fast_fall: None,
@@ -282,9 +282,9 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
                     },
                 })
                 .collect(),
-            samus_appearance::Paces {
-                plain: samus_appearance::Pace(Vec::new()),
-                boosted: enum_map::EnumMap::from_fn(|_| samus_appearance::Pace(Vec::new())),
+            player::appearance::Paces {
+                plain: player::appearance::Pace(Vec::new()),
+                boosted: enum_map::EnumMap::from_fn(|_| player::appearance::Pace(Vec::new())),
             },
             crate::production::pulse_colours(palettes),
         )
@@ -371,7 +371,7 @@ fn clock_figures() -> data::assets::countdown::Figures {
 }
 
 fn hud_pictures() -> HudPictures {
-    let look = interface_hud::Look::unflipped(interface_hud::Picture::new(0).unwrap());
+    let look = hud::Look::unflipped(hud::Picture::new(0).unwrap());
     let icon = [[look; 2]; 2];
     HudPictures {
         blank: look.picture,
@@ -379,7 +379,7 @@ fn hud_pictures() -> HudPictures {
         full_tank: look,
         empty_tank: look,
         reserve_sign: [[look; 2]; 3],
-        icons: interface_hud::Icons {
+        icons: hud::Icons {
             missiles: [[look; 3]; 2],
             super_missiles: icon,
             power_bombs: icon,
@@ -393,12 +393,12 @@ fn hud_pictures() -> HudPictures {
 
 pub(super) fn rules() -> Rules {
     Rules {
-        movement: samus_movement::Rules::default(),
-        appearance: samus_appearance::Rules::VANILLA,
-        camera: CameraRules::new(world_camera::Rules::REFERENCE),
+        movement: player::movement::Rules::default(),
+        appearance: player::appearance::Rules::VANILLA,
+        camera: CameraRules::new(::camera::Rules::REFERENCE),
         doors: rooms::doors::Rules::default(),
-        health: samus_health::Rules::REFERENCE,
-        hud: interface_hud::Rules::reference(),
+        health: player::health::Rules::REFERENCE,
+        hud: hud::Rules::reference(),
         ceres: boss_ceres_ridley::Rules::default(),
         arrival: scenes::arrival::Rules::REFERENCE,
     }
@@ -481,7 +481,7 @@ fn two_finished_room_frames_draw_twice_and_wrap_their_own_counters() {
 
 #[test]
 fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
-    use samus_movement::JumpButton;
+    use player::movement::JumpButton;
     use types::{Buttons, button::JUMP};
 
     let mut state = state(Vec::new());
@@ -533,7 +533,7 @@ fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
 }
 
 fn grounded() -> State {
-    use samus_movement::{Choices, JumpButton, Phase};
+    use player::movement::{Choices, JumpButton, Phase};
     use types::Action;
 
     let mut state = state(Vec::new());
@@ -580,7 +580,7 @@ fn fresh_jump_still_selects_takeoff_when_the_last_draw_held_jump() {
 
 #[test]
 fn armed_jump_is_spent_before_the_active_draw_counts() {
-    use samus_movement::{FrameBefore, JumpHeld};
+    use player::movement::{FrameBefore, JumpHeld};
     use types::{Action, Buttons, button::JUMP};
 
     let mut state = grounded();
