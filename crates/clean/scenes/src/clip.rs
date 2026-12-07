@@ -1,6 +1,6 @@
 use core::marker::PhantomData;
 
-use types::program::{self, At, Cursor, Flow, Frames, NoRow, Program, Ran, StepIndex};
+use types::program::{self, At, Cursor, Flow, Frames, NoRow, Program, Ran, Step, StepIndex};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Clip<T>(PhantomData<T>);
@@ -31,6 +31,16 @@ impl<T: program::Row> program::Owner<Clip<T>> for Holds {
     }
 }
 
+#[must_use]
+pub const fn show<T: program::Row>(shows: T, hold: Frames) -> Step<Clip<T>> {
+    Step::Show { shows, hold }
+}
+
 pub fn run<T: program::Row>(cursor: Cursor, clip: &Program<Clip<T>>) -> Ran<'_, Clip<T>> {
     program::run(cursor, clip, &mut Holds)
+}
+
+#[must_use]
+pub fn advanced<T: program::Row>(cursor: Cursor, clip: &Program<Clip<T>>) -> Cursor {
+    run(cursor, clip).after.unwrap_or(cursor)
 }

@@ -13,12 +13,12 @@ use oracle_record::FrameRecord;
 use render::budget::Placing;
 use render::{Colour, RowColours};
 use scenes::flashback::{
-    Brain, BrainPhase, BreathStep, BurstPlace, BurstStep, ClipProgress, DrawRank, EncounterState,
-    FlashBeats, FlashContents, FlashRow, FlashbackBurst, ImagePalette, PairSchedule, PendingStart,
-    PriorHits, Ring, RingPair, RingPath, RingStep, RoomBackgroundY, ShakeBeats,
+    Brain, BrainPhase, BurstPlace, DrawRank, EncounterState, FlashBeats, FlashContents, FlashRow,
+    FlashbackBurst, ImagePalette, PairSchedule, PendingStart, PriorHits, Ring, RingPair, RingPath,
+    RoomBackgroundY, ShakeBeats,
 };
 use std::collections::BTreeSet;
-use types::program::Frames;
+use types::program::{At, Cursor, Frames, StepIndex};
 use types::{Pair, Parts, Side, fixed};
 
 const BACKGROUND_Y: usize = 0x1997;
@@ -33,31 +33,6 @@ const FLASH_MIRROR: usize = 0xc1e0;
 const FLASH_CGRAM: usize = 240;
 const OAM_LOW_BYTES: usize = 512;
 
-const BREATH: [BreathStep; 4] = [
-    BreathStep::First,
-    BreathStep::Second,
-    BreathStep::Third,
-    BreathStep::Fourth,
-];
-const RING_STEPS: [RingStep; 7] = [
-    RingStep::FormingFirst,
-    RingStep::FormingSecond,
-    RingStep::FormingThird,
-    RingStep::MovingFirst,
-    RingStep::MovingSecond,
-    RingStep::MovingThird,
-    RingStep::MovingFourth,
-];
-const BURST_STEPS: [BurstStep; 8] = [
-    BurstStep::Waiting,
-    BurstStep::First,
-    BurstStep::Second,
-    BurstStep::Third,
-    BurstStep::Fourth,
-    BurstStep::Fifth,
-    BurstStep::Sixth,
-    BurstStep::Blank,
-];
 const RING_PAIRS: [RingPair; 2] = [RingPair::First, RingPair::Second];
 const RING_PATHS: [RingPath; 4] = [
     RingPath::FirstToward,
@@ -256,10 +231,7 @@ pub(super) fn decode(record: &FrameRecord, starting: bool) -> Option<EncounterSt
                         x: fixed(point.x, at(0x1add)),
                         y: fixed(point.y, at(0x1afd)),
                     },
-                    clip: ClipProgress {
-                        step: *RING_STEPS.get(index)?,
-                        hold,
-                    },
+                    clip: shown(index, hold),
                     rank,
                 });
             }
@@ -276,10 +248,7 @@ pub(super) fn decode(record: &FrameRecord, starting: bool) -> Option<EncounterSt
                 }
                 state.bursts[place] = Some(FlashbackBurst {
                     at: point,
-                    clip: ClipProgress {
-                        step: *BURST_STEPS.get(index)?,
-                        hold,
-                    },
+                    clip: shown(index, hold),
                     rank,
                 });
             }
@@ -316,11 +285,16 @@ fn brain(at: impl Fn(usize) -> u16, hold: Frames) -> Option<Brain> {
     Some(Brain {
         phase,
         flash: FlashBeats::new(u8::try_from(at(BOSS_FLASH)).ok()?)?,
-        breath: ClipProgress {
-            step: *BREATH.get(index)?,
-            hold,
-        },
+        breath: shown(index, hold),
     })
+}
+
+const fn shown(step: usize, hold: Frames) -> Cursor {
+    Cursor {
+        at: At::On(StepIndex(step)),
+        hold,
+        counter: None,
+    }
 }
 
 fn observed_effects(previous: &FrameRecord, current: &FrameRecord) -> Option<Effects> {
@@ -404,6 +378,13 @@ fn ordinal<T: PartialEq>(values: &[T], element: &T) -> u16 {
         .unwrap_or(u16::MAX)
 }
 
+fn step(cursor: Cursor) -> u16 {
+    match cursor.at {
+        At::On(step) => u16::try_from(step.0).unwrap_or(u16::MAX),
+        At::Before(_) => u16::MAX,
+    }
+}
+
 fn words(values: impl IntoIterator<Item = u16>) -> Vec<u8> {
     values.into_iter().flat_map(u16::to_le_bytes).collect()
 }
@@ -421,7 +402,7 @@ pub(super) fn state(state: &EncounterState) -> Vec<Observation> {
                 phase,
                 count,
                 u16::from(brain.flash.get()),
-                ordinal(&BREATH, &brain.breath.step),
+                step(brain.breath),
                 brain.breath.hold.get(),
             ])
         })
@@ -440,7 +421,7 @@ pub(super) fn state(state: &EncounterState) -> Vec<Observation> {
                 fx,
                 y,
                 fy,
-                ordinal(&RING_STEPS, &ring.clip.step),
+                step(ring.clip),
                 ring.clip.hold.get(),
                 u16::from(ring.rank.0),
             ]
@@ -452,7 +433,7 @@ pub(super) fn state(state: &EncounterState) -> Vec<Observation> {
                 1,
                 burst.at.x.0,
                 burst.at.y.0,
-                ordinal(&BURST_STEPS, &burst.clip.step),
+                step(burst.clip),
                 burst.clip.hold.get(),
                 u16::from(burst.rank.0),
             ]
