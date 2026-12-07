@@ -763,7 +763,7 @@ fn version_of<'a>(
     let conditions: Vec<_> = room
         .conditional
         .iter()
-        .map(|entry| condition(entry.condition))
+        .map(|entry| entry.condition)
         .collect();
     let entered = EnteredRoom {
         area: types::Area::try_from(room.place.area).map_err(LoadFault::Area)?,
@@ -778,18 +778,6 @@ fn version_of<'a>(
         Version::Default => room.conditional.len(),
     };
     Ok(room.version(place).map(|version| (place, version)))
-}
-
-const fn condition(condition: world::Condition) -> run_progress::Condition {
-    use run_progress::Condition as Progress;
-    match condition {
-        world::Condition::EnteredBy(doorway) => Progress::EnteredBy(doorway),
-        world::Condition::Happened(event) => Progress::Happened(event),
-        world::Condition::Defeated(kinds) => Progress::Defeated(kinds),
-        world::Condition::Has(item) => Progress::Has(item),
-        world::Condition::MorphBallAndMissiles => Progress::MorphBallAndMissiles,
-        world::Condition::PowerBombs => Progress::PowerBombs,
-    }
 }
 
 #[cfg(test)]

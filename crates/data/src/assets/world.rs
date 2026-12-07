@@ -75,15 +75,7 @@ pub struct Arrival {
     pub spawn: Option<types::Position>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Condition {
-    EnteredBy(DoorwayId),
-    Happened(Event),
-    Defeated(Set<BossKind>),
-    Has(Item),
-    MorphBallAndMissiles,
-    PowerBombs,
-}
+pub use run_progress::Condition;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct MapPlace {

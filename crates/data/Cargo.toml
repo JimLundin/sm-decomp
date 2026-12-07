@@ -11,6 +11,7 @@ canonical = { path = "../canonical" }
 samus_appearance = { path = "../clean/samus_appearance" }
 types = { path = "../clean/types" }
 rooms = { path = "../clean/rooms" }
+run_progress = { path = "../clean/run_progress" }
 scenes = { path = "../clean/scenes" }
 sound = { path = "../clean/sound" }
 tilemap = { path = "../clean/tilemap" }
