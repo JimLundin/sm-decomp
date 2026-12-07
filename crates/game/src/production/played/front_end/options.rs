@@ -6,7 +6,7 @@ use types::options::WayOut;
 
 pub(super) fn begin(
     file_select: &FileSelect,
-    work: types::FrameEnd,
+    work: scenes::menu::FrameEnd,
     answers: &impl Answers,
 ) -> Result<Option<Stepped>, Fault> {
     let file = answers.file();
@@ -33,7 +33,7 @@ pub(super) fn begin(
 
 pub(super) fn step(
     options: Options,
-    work: types::FrameEnd,
+    work: scenes::menu::FrameEnd,
     answers: &impl Answers,
 ) -> Result<Stepped, Fault> {
     let begins = answers.file().ok_or(Fault::FileUnstarted)?.begins;
@@ -41,7 +41,7 @@ pub(super) fn step(
     let finished = finished(work);
     let sounds = match scenes::options::step(&mut menu, work, begins) {
         Ok(sounds) => sounds,
-        Err(NextPiece(_)) if matches!(work, types::FrameEnd::TwoFinished(_)) => {
+        Err(NextPiece(_)) if matches!(work, scenes::menu::FrameEnd::TwoFinished(_)) => {
             return Err(Fault::TwoFinished);
         }
         Err(NextPiece(WayOut::IntroBegins)) => {

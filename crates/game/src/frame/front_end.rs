@@ -5,7 +5,7 @@ use session::mode::{ModeKind, hand_on};
 impl Screens {
     pub(super) fn step(
         self,
-        work: types::FrameEnd,
+        work: scenes::menu::FrameEnd,
         rules: &Rules,
         content: &Content,
         answers: &impl Answers,

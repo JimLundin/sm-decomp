@@ -8,7 +8,7 @@ use scenes::title::TitleState;
 
 pub(super) fn begin_after_title(
     title: TitleState,
-    work: types::FrameEnd,
+    work: scenes::menu::FrameEnd,
     rules: Rules,
     save: &impl SaveMemory,
 ) -> Option<Stepped> {
@@ -20,7 +20,7 @@ pub(super) fn begin_after_title(
 
 pub(super) fn step(
     file_select: FileSelect,
-    work: types::FrameEnd,
+    work: scenes::menu::FrameEnd,
     rules: Rules,
     save: &impl SaveMemory,
 ) -> Result<Stepped, Fault> {

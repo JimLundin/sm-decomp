@@ -1,7 +1,14 @@
 use core::slice;
 
 use enum_map::Enum;
-use types::{ControllerButton, FrameEnd, Set};
+use types::{ControllerButton, Set};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FrameEnd {
+    NoneFinished,
+    OneFinished(Set<ControllerButton>),
+    TwoFinished([Set<ControllerButton>; 2]),
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
 pub(crate) enum MenuAction {

@@ -129,7 +129,7 @@ impl Answers for NewGame {
     }
 }
 
-const fn end(work: types::FrameEnd) -> FrameInput {
+const fn end(work: scenes::menu::FrameEnd) -> FrameInput {
     FrameInput {
         work,
         upload: DriverUpload::Continuing,
@@ -137,7 +137,7 @@ const fn end(work: types::FrameEnd) -> FrameInput {
 }
 
 fn finished() -> FrameInput {
-    end(types::FrameEnd::OneFinished(Set::default()))
+    end(scenes::menu::FrameEnd::OneFinished(Set::default()))
 }
 
 fn content() -> Content {
@@ -180,7 +180,7 @@ fn power_on(state: &State) -> scenes::boot::PowerOnState {
 fn the_boot_runs_from_power_on_until_the_title_begins() {
     let mut state = State::AT_POWER_ON;
     for _ in 0..17 {
-        step(&mut state, end(types::FrameEnd::NoneFinished)).unwrap();
+        step(&mut state, end(scenes::menu::FrameEnd::NoneFinished)).unwrap();
     }
     assert_eq!(power_on(&state).stage, PowerOnStage::BeforeLogo);
     step(&mut state, finished()).unwrap();
@@ -190,9 +190,9 @@ fn the_boot_runs_from_power_on_until_the_title_begins() {
     while power_on(&state).stage != PowerOnStage::SoundLoading {
         step(&mut state, finished()).unwrap();
     }
-    step(&mut state, end(types::FrameEnd::NoneFinished)).unwrap();
+    step(&mut state, end(scenes::menu::FrameEnd::NoneFinished)).unwrap();
     let ended = FrameInput {
-        work: types::FrameEnd::NoneFinished,
+        work: scenes::menu::FrameEnd::NoneFinished,
         upload: DriverUpload::Ended,
     };
     step(&mut state, ended).unwrap();
@@ -210,7 +210,7 @@ fn the_boot_runs_from_power_on_until_the_title_begins() {
     assert_ne!(screens.counts.random.number, RandomNumber(0x61));
     let two = step(
         &mut state,
-        end(types::FrameEnd::TwoFinished([Set::default(); 2])),
+        end(scenes::menu::FrameEnd::TwoFinished([Set::default(); 2])),
     );
     assert_eq!(
         two,
@@ -254,7 +254,7 @@ fn the_options_hand_on_to_the_intro_which_begins_on_the_next_frame() {
     };
     assert_eq!(step(&mut state, finished()), Ok(Vec::new()));
     assert_eq!(intro_stage(&state), Some(IntroStage::Begins));
-    step(&mut state, end(types::FrameEnd::NoneFinished)).unwrap();
+    step(&mut state, end(scenes::menu::FrameEnd::NoneFinished)).unwrap();
     assert_eq!(
         intro_stage(&state),
         Some(IntroStage::Begins),
@@ -406,7 +406,12 @@ fn a_file_saved_at_the_ceres_arrival_hands_on_to_the_arrival() {
     });
     let mut a = Set::default();
     a[ControllerButton::A] = true;
-    step_with(&mut state, end(types::FrameEnd::OneFinished(a)), &save).unwrap();
+    step_with(
+        &mut state,
+        end(scenes::menu::FrameEnd::OneFinished(a)),
+        &save,
+    )
+    .unwrap();
     let fault = (0..32).find_map(|_| step_with(&mut state, finished(), &save).err());
     assert_eq!(fault, Some(Fault::HandedOn(WayOut::CeresBegins)));
 }
@@ -432,7 +437,7 @@ fn two_frames_finished_as_file_select_begins_play_the_loads_first_two_steps() {
     });
     let sounds = step(
         &mut state,
-        end(types::FrameEnd::TwoFinished([Set::default(); 2])),
+        end(scenes::menu::FrameEnd::TwoFinished([Set::default(); 2])),
     );
     assert_eq!(sounds, Ok(vec![Sound::Menu(MenuSound::MenuOpens)]));
     let State::Screens(screens) = &state else {
@@ -487,7 +492,10 @@ fn two_frames_finished_in_the_open_menu_each_draw_and_ask_for_their_sounds() {
     });
     let mut up = Set::default();
     up[ControllerButton::Up] = true;
-    let sounds = step(&mut state, end(types::FrameEnd::TwoFinished([up; 2])));
+    let sounds = step(
+        &mut state,
+        end(scenes::menu::FrameEnd::TwoFinished([up; 2])),
+    );
     assert_eq!(
         sounds,
         Ok(vec![
@@ -521,7 +529,7 @@ fn two_frames_finished_as_the_options_begin_play_the_whole_load() {
     let mut state = options_begin();
     let two = step_with(
         &mut state,
-        end(types::FrameEnd::TwoFinished([Set::default(); 2])),
+        end(scenes::menu::FrameEnd::TwoFinished([Set::default(); 2])),
         &save,
     );
     assert_eq!(two, Ok(Vec::new()));
@@ -574,7 +582,7 @@ fn two_frames_finished_in_the_options_play_in_turn_each_with_its_presses() {
     down[ControllerButton::Down] = true;
     let sounds = step_with(
         &mut state,
-        end(types::FrameEnd::TwoFinished([down, Set::default()])),
+        end(scenes::menu::FrameEnd::TwoFinished([down, Set::default()])),
         &save,
     );
     assert_eq!(
@@ -605,7 +613,7 @@ fn the_first_of_two_frames_leaving_for_the_intro_is_refused_as_two() {
     let before = state.clone();
     let two = step_with(
         &mut state,
-        end(types::FrameEnd::TwoFinished([Set::default(); 2])),
+        end(scenes::menu::FrameEnd::TwoFinished([Set::default(); 2])),
         &save,
     );
     assert_eq!(
@@ -628,7 +636,7 @@ fn two_frames_finished_as_the_options_hand_on_are_refused_as_two() {
     let before = state.clone();
     let two = step_with(
         &mut state,
-        end(types::FrameEnd::TwoFinished([Set::default(); 2])),
+        end(scenes::menu::FrameEnd::TwoFinished([Set::default(); 2])),
         &save,
     );
     assert_eq!(
@@ -696,7 +704,7 @@ fn a_file_saved_at_the_ceres_arrival_begins_there_as_save_memory_reports() {
             &mut cartridge,
             &format,
             &super::CartridgeFrame {
-                end: end(types::FrameEnd::OneFinished(pressed)),
+                end: end(scenes::menu::FrameEnd::OneFinished(pressed)),
                 in_flight: pressed,
                 rules: &Rules::REFERENCE,
                 content: &content,
@@ -745,7 +753,7 @@ fn play_with_cartridge(
         cartridge,
         format,
         &super::CartridgeFrame {
-            end: end(types::FrameEnd::OneFinished(pressed)),
+            end: end(scenes::menu::FrameEnd::OneFinished(pressed)),
             in_flight: pressed,
             rules: &Rules::REFERENCE,
             content: &content(),

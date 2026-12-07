@@ -73,15 +73,15 @@ pub struct Options {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FrameInput {
-    pub work: types::FrameEnd,
+    pub work: scenes::menu::FrameEnd,
     pub upload: DriverUpload,
 }
 
-const fn finished(work: types::FrameEnd) -> u16 {
+const fn finished(work: scenes::menu::FrameEnd) -> u16 {
     match work {
-        types::FrameEnd::NoneFinished => 0,
-        types::FrameEnd::OneFinished(_) => 1,
-        types::FrameEnd::TwoFinished(_) => 2,
+        scenes::menu::FrameEnd::NoneFinished => 0,
+        scenes::menu::FrameEnd::OneFinished(_) => 1,
+        scenes::menu::FrameEnd::TwoFinished(_) => 2,
     }
 }
 
