@@ -79,8 +79,8 @@ entry here becomes landed.
   `docs/behaviours/screen-light.md` states the rule, and each screen's spec cites its
   rows.
 - **Replaces** ten fade copies (boot, title, file select, options, arrival, intro, flight, Zebes,
-  explosion, blackout), six light types, six level types and seven fade counters, with
-  `brightness.rs` and the light half of `power_on.rs`. About -950 lines.
+  explosion, blackout), six light types, six level types and seven fade counters, with the
+  old `types` brightness module (now deleted) and the light half of `power_on.rs`. About -950 lines.
 
 ### Sprite pieces, the cut, a bounded wait and the HUD's inputs: four `types` modules (#1161)
 

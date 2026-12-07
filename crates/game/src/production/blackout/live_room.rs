@@ -193,7 +193,7 @@ fn sprites(entries: &[[u8; 5]]) -> Vec<TimerSprite> {
         .collect()
 }
 
-fn present(video: &mut Video, scene: &BlackoutState, publishes: bool) {
+const fn present(video: &mut Video, scene: &BlackoutState, publishes: bool) {
     crate::exact::light::write(&mut video.batch.registers, scene.light);
     if publishes {
         crate::exact::light::write(&mut video.committed, scene.published.light);
