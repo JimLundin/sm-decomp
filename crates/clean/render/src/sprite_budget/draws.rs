@@ -26,6 +26,14 @@ impl Draw {
             Self::Lone => Placing::Lone,
         }
     }
+
+    #[must_use]
+    pub const fn pieces(self) -> Pieces {
+        match self {
+            Self::Wrapping(pieces) | Self::Capped(pieces) => pieces,
+            Self::Lone => Pieces(1),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]

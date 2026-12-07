@@ -4,7 +4,6 @@ use crate::production::sprite_budget::Refusal;
 use crate::state::video::Video;
 use data::assets::flight::{SpriteArt, SpritePictures};
 use data::spritemap::Spritemap;
-use render::sprite_budget::{Draw, Pieces};
 use scenes::flight::{Appearance, DrawnSprite, FlightReport, Landing};
 use types::Pair;
 
@@ -31,11 +30,7 @@ pub fn publish(
     batch.restart_sprites();
     for (sprite, &draw) in with_pieces.zip(&report.budget) {
         let pieces = pieces(sprite, pictures)?;
-        let counted = match draw {
-            Draw::Capped(Pieces(count)) | Draw::Wrapping(Pieces(count)) => usize::from(count),
-            Draw::Lone => 1,
-        };
-        if counted != pieces.pieces.len() {
+        if usize::from(draw.pieces().0) != pieces.pieces.len() {
             return Err(Fault::Unmatched);
         }
         batch
