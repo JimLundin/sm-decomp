@@ -26,6 +26,7 @@ fn motion(
 }
 use crate::intent::SpriteDraw;
 use crate::production::playback::{self, Playback};
+use ::save_files::{Gear, PlayerProfile};
 use enum_map::EnumMap;
 use player::intro_entry::state::{
     ControlMapChoice, EquipmentChange, IntroFile, Presence, Supplies,
@@ -35,7 +36,7 @@ use render::RowColours;
 use scenes::intro::{ButtonSetting, Equipment, FightReply, FrameAwaitingReply};
 use types::item_controls::ItemControls;
 use types::options::Settings;
-use types::save_files::{Control, ControlBindings, Gear, PlayerProfile};
+use types::save_files::{Control, ControlBindings};
 use types::supplies::{Ammo, Stock};
 use types::{ControllerButton, Parity, Parts, Set};
 

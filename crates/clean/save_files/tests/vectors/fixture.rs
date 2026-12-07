@@ -1,14 +1,14 @@
 use enum_map::{Enum, EnumMap};
 use save_files::SaveFormat;
+use save_files::{
+    BatteryImage, Cartridge, CheckPair, ContentFlags, Destination, EncodedRun, Gear, NO_PLAY_TIME,
+    PlayerProfile, Progress, RememberedSelection, RestartPoint, RetainedBytes,
+    RetainedCartridgeData, RetainedWords, RunSnapshot, SPARE_WORDS, SlotRecord, Stored, StoredArea,
+    UnnamedParts, blank_maps,
+};
 use types::file_select::Slot;
 use types::options::{Language, Settings};
-use types::save_files::{
-    BatteryImage, Binding, Cartridge, CheckPair, CompletionMark, ContentFlags, Destination,
-    EncodedRun, ExploredCells, Gear, MARK_BYTES, NO_PLAY_TIME, OpaqueValue, PlayerProfile,
-    Progress, RememberedSelection, RestartPoint, RetainedBytes, RetainedCartridgeData,
-    RetainedWords, RunSnapshot, SPARE_WORDS, SlotRecord, Stored, StoredArea, UnnamedParts,
-    blank_maps,
-};
+use types::save_files::{Binding, CompletionMark, ExploredCells, MARK_BYTES, OpaqueValue};
 use types::supplies::{Selectable, Stock};
 use types::{Area, BossKind, Event, Set, StationId};
 
@@ -281,7 +281,7 @@ impl SaveFormat for Fixture {
             slot_word: reader.word(),
             check_word: reader.word(),
         };
-        let bytes = RetainedBytes::new(reader.take(types::save_files::RETAINED_BYTES).to_vec());
+        let bytes = RetainedBytes::new(reader.take(save_files::RETAINED_BYTES).to_vec());
         let spare_words = [(); SPARE_WORDS].map(|()| reader.word());
         let records = SLOTS.map(|_| reader.record());
         Cartridge {
@@ -347,7 +347,7 @@ impl<'a> Reader<'a> {
     }
 
     fn record(&mut self) -> SlotRecord {
-        let words = (0..types::save_files::PAYLOAD_WORDS)
+        let words = (0..save_files::PAYLOAD_WORDS)
             .map(|_| self.word())
             .collect();
         SlotRecord {

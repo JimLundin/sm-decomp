@@ -1099,7 +1099,7 @@ file = "crates/game/src/production/save_files.rs"
 before = '''owner.continue_write()?;'''
 after = '''let pending = owner.state.pending;
             owner.continue_write()?;
-            if let types::save_files::PendingAction::Write { slot, .. } = pending {
+            if let ::save_files::PendingAction::Write { slot, .. } = pending {
                 owner.state.cartridge.slots[slot].mirror = state.cartridge.slots[slot].mirror;
             }'''
 case = "played any-power-on 0 15196"

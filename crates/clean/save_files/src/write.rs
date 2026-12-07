@@ -1,7 +1,6 @@
+use crate::state::{Destination, PendingAction, RestartPoint, RunSnapshot, StoredArea};
 use serde::{Deserialize, Serialize};
-use types::save_files::{
-    Destination, ExploredCells, PendingAction, RestartPoint, RunSnapshot, StoredArea,
-};
+use types::save_files::ExploredCells;
 use types::{Area, StationId};
 
 use crate::files::{Refusal, SaveFiles};

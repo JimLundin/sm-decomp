@@ -1,7 +1,6 @@
+use ::save_files::{PlayerProfile, Progress, RememberedMaps, blank_maps};
 use game::exact::save_files::{profile_from_bytes, progress_from_bytes};
-use types::save_files::{
-    ExploredCells, MAP_BYTES, PlayerProfile, Progress, RememberedMaps, blank_maps,
-};
+use types::save_files::{ExploredCells, MAP_BYTES};
 use types::{Area, StationId};
 
 const AREAS: [Area; 7] = [

@@ -1,4 +1,4 @@
-use types::save_files::{DemoCount, MenuInspection};
+use crate::state::{DemoCount, MenuInspection};
 
 use crate::files::{Refusal, SaveFiles};
 use crate::format::SaveFormat;

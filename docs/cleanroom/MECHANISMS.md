@@ -123,6 +123,7 @@ doesn't read them, but a model builds with them in the same way.
 | `SoundRequest`, `SoundIdentity`, `QueueAllowance` | a sound a frame asks for, and how many the queue takes |
 | `Hit`, `PushFrames` | a hit she takes, and the frames it pushes her |
 | `Picture`, `Flip`, `Look` | a piece of art, its flip, and the art and colours that make a look |
+| `fixed_length!` | a list of one fixed length, saved as a list, that starts zeroed |
 | `Set`, `set_of`, `Members`, `by_member` | a set of an enum's members, and a table keyed by an enum built from rows that each name their member |
 
 `by_member` takes exactly one row for each enum member. Give the rows in any order, with the
@@ -157,5 +158,5 @@ mechanism and removes the copy.
 | `types::landing_load` | world-landing-load | screens-blackout hands on `Destination` | |
 | `types::options` | screens-options: the settings, their language and how a file begins | boss-ceres-ridley, save-files, screens-blackout | |
 | `types::playback` | screens-playback | samus-intro-turns | |
-| `types::save_files` | save-files | samus-intro-entry, world-intro-rooms | |
+| `types::save_files` | save-files: the control bindings, a map's explored cells and the completion mark | samus-intro-entry, world-intro-rooms, the content data | |
 | `types::weapons` | weapons-projectiles | samus-intro-turns | |

@@ -1,8 +1,8 @@
+use ::save_files::EncodedRun;
 use ::save_files::SaveFormat;
 use game::exact::save_files::Format;
 use import::rom::RomAddress;
 use types::Area;
-use types::save_files::EncodedRun;
 
 #[test]
 #[ignore = "requires the private player ROM"]
@@ -44,9 +44,9 @@ fn cartridge_projection_imports_nonzero_selected_cells() {
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn boot_memory_test_writes_the_battery_the_record_holds() {
+    use ::save_files::BatteryImage;
     use game::exact::save_files::BootProgress::{Clearing, ClearingFiles, Restoring, Testing};
     use game::production::save_files::{Input, advance, power_on};
-    use types::save_files::BatteryImage;
 
     let sources = crate::replay::played::tests::sources();
     let rom = import::rom::Rom::new(std::fs::read(&sources.rom).unwrap()).unwrap();
