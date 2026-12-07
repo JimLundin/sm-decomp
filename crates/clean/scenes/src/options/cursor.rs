@@ -1,61 +1,34 @@
+use types::Set;
 use types::options::{OptionsItem, SpecialItem};
 
-use crate::menu::{MenuAction, MenuSound};
-use types::Set;
+use crate::menu::{self, CursorStep, MenuAction, MenuSound};
 
-pub trait Ring: Copy {
-    fn above(self) -> Self;
-    fn below(self) -> Self;
+pub trait CursorRing: Copy + PartialEq + 'static {
+    const TOP_TO_BOTTOM: &'static [Self];
 }
 
-impl Ring for OptionsItem {
-    fn above(self) -> Self {
-        match self {
-            Self::StartGame => Self::SpecialSettings,
-            Self::EnglishText => Self::StartGame,
-            Self::JapaneseText => Self::EnglishText,
-            Self::ControllerSettings => Self::JapaneseText,
-            Self::SpecialSettings => Self::ControllerSettings,
-        }
-    }
-
-    fn below(self) -> Self {
-        match self {
-            Self::StartGame => Self::EnglishText,
-            Self::EnglishText => Self::JapaneseText,
-            Self::JapaneseText => Self::ControllerSettings,
-            Self::ControllerSettings => Self::SpecialSettings,
-            Self::SpecialSettings => Self::StartGame,
-        }
-    }
+impl CursorRing for OptionsItem {
+    const TOP_TO_BOTTOM: &'static [Self] = &[
+        Self::StartGame,
+        Self::EnglishText,
+        Self::JapaneseText,
+        Self::ControllerSettings,
+        Self::SpecialSettings,
+    ];
 }
 
-impl Ring for SpecialItem {
-    fn above(self) -> Self {
-        match self {
-            Self::WeaponReset => Self::End,
-            Self::Moonwalk => Self::WeaponReset,
-            Self::End => Self::Moonwalk,
-        }
-    }
-
-    fn below(self) -> Self {
-        match self {
-            Self::WeaponReset => Self::Moonwalk,
-            Self::Moonwalk => Self::End,
-            Self::End => Self::WeaponReset,
-        }
-    }
+impl CursorRing for SpecialItem {
+    const TOP_TO_BOTTOM: &'static [Self] = &[Self::WeaponReset, Self::Moonwalk, Self::End];
 }
 
-pub fn moved<I: Ring>(cursor: I, actions: Set<MenuAction>, sounds: &mut Vec<MenuSound>) -> I {
-    let moved = if actions[MenuAction::Up] {
-        cursor.above()
+pub fn moved<I: CursorRing>(cursor: I, actions: Set<MenuAction>, sounds: &mut Vec<MenuSound>) -> I {
+    let step = if actions[MenuAction::Up] {
+        CursorStep::Up
     } else if actions[MenuAction::Down] {
-        cursor.below()
+        CursorStep::Down
     } else {
         return cursor;
     };
     sounds.push(MenuSound::CursorMoved);
-    moved
+    menu::neighbour(I::TOP_TO_BOTTOM, cursor, step)
 }

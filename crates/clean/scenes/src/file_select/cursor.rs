@@ -2,12 +2,7 @@ use types::Members;
 use types::file_select::{CopyAndClear, MenuItem, Slot};
 
 use crate::file_select::input::SaveMemory;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum CursorStep {
-    Up,
-    Down,
-}
+use crate::menu::{self, CursorStep};
 
 struct Skip {
     onto: MenuItem,
@@ -35,7 +30,7 @@ const fn skips(step: CursorStep) -> &'static [Skip] {
 
 #[must_use]
 pub fn stepped(from: MenuItem, step: CursorStep, offer: CopyAndClear) -> MenuItem {
-    let next = neighbour(from, step);
+    let next = menu::neighbour(&MenuItem::TOP_TO_BOTTOM, from, step);
     match offer {
         CopyAndClear::Offered => next,
         CopyAndClear::NotOffered => skips(step)
@@ -43,22 +38,6 @@ pub fn stepped(from: MenuItem, step: CursorStep, offer: CopyAndClear) -> MenuIte
             .find(|skip| skip.onto == next)
             .map_or(next, |skip| skip.to),
     }
-}
-
-fn neighbour(from: MenuItem, step: CursorStep) -> MenuItem {
-    match step {
-        CursorStep::Up => next_after(from, MenuItem::TOP_TO_BOTTOM.iter().rev()),
-        CursorStep::Down => next_after(from, MenuItem::TOP_TO_BOTTOM.iter()),
-    }
-}
-
-fn next_after<'a>(from: MenuItem, order: impl Iterator<Item = &'a MenuItem> + Clone) -> MenuItem {
-    order
-        .cycle()
-        .skip_while(|&&item| item != from)
-        .nth(1)
-        .copied()
-        .unwrap_or(from)
 }
 
 #[must_use]
