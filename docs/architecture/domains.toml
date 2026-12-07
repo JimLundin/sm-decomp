@@ -144,6 +144,7 @@ name = "samus-intro-entry"
 
 [[model]]
 name = "screens-departure"
+crate = "scenes"
 
 [[model]]
 name = "samus-intro-turns"

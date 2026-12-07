@@ -1,5 +1,5 @@
-use crate::cut::InheritedRun;
-use crate::state::{CarriedDestination, EntryDoor};
+use crate::departure::cut::InheritedRun;
+use crate::departure::state::{CarriedDestination, EntryDoor};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RandomDraw {

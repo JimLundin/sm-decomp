@@ -1284,7 +1284,7 @@ targets = [
 [[rule]]
 id = "screens-departure/CinematicRandomDraws"
 targets = [
-  { role = "model", path = "crates/clean/screens_departure/src/take.rs" },
+  { role = "model", path = "crates/clean/scenes/src/departure/take.rs" },
   { role = "adapter", path = "crates/game/src/production/played/departure.rs" },
   { role = "navigation", path = "crates/verify/src/replay/departure/scoped.rs" },
 ]
@@ -1292,7 +1292,7 @@ targets = [
 [[rule]]
 id = "screens-departure/EntryDoorForgotten"
 targets = [
-  { role = "model", path = "crates/clean/screens_departure/src/take.rs" },
+  { role = "model", path = "crates/clean/scenes/src/departure/take.rs" },
   { role = "adapter", path = "crates/game/src/production/played/departure.rs" },
   { role = "navigation", path = "crates/verify/src/replay/departure/scoped.rs" },
 ]
@@ -1300,7 +1300,7 @@ targets = [
 [[rule]]
 id = "screens-departure/SceneTakesTheCut"
 targets = [
-  { role = "model", path = "crates/clean/screens_departure/src/take.rs" },
+  { role = "model", path = "crates/clean/scenes/src/departure/take.rs" },
   { role = "adapter", path = "crates/game/src/production/played/departure.rs" },
   { role = "navigation", path = "crates/verify/src/replay/departure/scoped.rs" },
 ]

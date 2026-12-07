@@ -2,6 +2,7 @@
 
 pub mod arrival;
 pub mod boot;
+pub mod departure;
 pub mod discovery;
 pub mod explosion;
 pub mod file_select;

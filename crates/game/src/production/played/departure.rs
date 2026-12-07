@@ -5,12 +5,12 @@ use super::{explosion, landing_site, zebes};
 use crate::production::{ProductionOutputs, scene_mode};
 use crate::state::video::{Oam, VRAM_WORDS, Video};
 use data::id::DoorwayId;
-use scenes::explosion::state::ExplosionStage;
-use screens_departure::{
+use scenes::departure::{
     CarriedDestination, CutEnd, CutTaken, DepartureScene, DepartureState, EntryDoor,
     FlightDestination, FlightStart, InheritedRun, LoaderWork, RandomDraw, SceneReport,
     StationHandsOn, StationStage, take_cut,
 };
+use scenes::explosion::state::ExplosionStage;
 use types::Parts;
 use types::ceres_blackout::FinishedPasses;
 use types::save_files::RunSnapshot;
@@ -317,7 +317,7 @@ impl Run {
     }
 }
 
-type DepartureCut = screens_departure::Cut<samus_health::State, Oam>;
+type DepartureCut = scenes::departure::Cut<samus_health::State, Oam>;
 type Taken = CutTaken<samus_health::State, Oam>;
 
 const fn station_stage(stage: ExplosionStage) -> Result<StationStage, Fault> {

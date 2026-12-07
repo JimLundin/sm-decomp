@@ -1,6 +1,8 @@
-use crate::cut::{Cut, CutEnd, LoadAsk, LoaderWork, SceneReport, StationHandsOn, StationStage};
-use crate::outcome::{CutTaken, FlightStart, LoadOpening, RandomDraw};
-use crate::state::{
+use crate::departure::cut::{
+    Cut, CutEnd, LoadAsk, LoaderWork, SceneReport, StationHandsOn, StationStage,
+};
+use crate::departure::outcome::{CutTaken, FlightStart, LoadOpening, RandomDraw};
+use crate::departure::state::{
     CarriedDestination, DepartureScene, DepartureState, EntryDoor, FlightDestination, LoadStage,
     NextCut, StationCuts,
 };

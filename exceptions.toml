@@ -199,7 +199,7 @@ rule = "clippy::struct_excessive_bools"
 reason = "each is one yes-or-no part of her State, compared apart"
 
 [[exception]]
-path = "crates/clean/screens_departure/tests/vectors.rs"
+path = "crates/clean/scenes/tests/screens_departure_vectors.rs"
 rule = "dead_code"
 reason = "the source documents the vector; the test doesn't read it"
 

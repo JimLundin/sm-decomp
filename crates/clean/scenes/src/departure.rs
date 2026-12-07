@@ -1,5 +1,3 @@
-#![cfg(not(doctest))]
-
 mod cut;
 mod outcome;
 mod state;

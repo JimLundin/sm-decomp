@@ -7,7 +7,6 @@ publish.workspace = true
 description = "Record and input admission, the indexed production replay runner and its baseline"
 
 [dependencies]
-screens_departure = { path = "../clean/screens_departure" }
 audio_transport = { path = "../clean/audio_transport" }
 canonical = { path = "../canonical" }
 boss_ceres_ridley = { path = "../clean/boss_ceres_ridley" }

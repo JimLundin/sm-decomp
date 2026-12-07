@@ -117,15 +117,15 @@ cut is refused [D-loader-waits], is a state a caller can set but a run never rea
 
 ## Source references
 
-- [src/outcome.rs](../../crates/clean/screens_departure/src/outcome.rs)
+- [src/departure/outcome.rs](../../crates/clean/scenes/src/departure/outcome.rs)
   - `CinematicRandomDraws` (`RandomDraw`)
   - `SceneTakesTheCut` (`CutTaken`)
-- [src/take.rs](../../crates/clean/screens_departure/src/take.rs)
+- [src/departure/take.rs](../../crates/clean/scenes/src/departure/take.rs)
   - `CinematicRandomDraws` (module, `flight_frame`, `station_draw`)
   - `EntryDoorForgotten` (module, `entry_door_kept`)
   - `SceneTakesTheCut` (module, `flight_starts`, `flight_takes`, `loader_accepted`, `loader_cut`,
     `next_cut_after`, `scene_cut`, `station_takes`, `take_cut`)
-- [clean/screens_departure/src/state.rs](../../crates/clean/screens_departure/src/state.rs)
+- [clean/scenes/src/departure/state.rs](../../crates/clean/scenes/src/departure/state.rs)
   - `EntryDoorForgotten` (`EntryDoor`)
   - `SceneTakesTheCut` (`DepartureScene`, `DepartureState::dispatched`,
     `FlightDestination::BackToCeres`)
