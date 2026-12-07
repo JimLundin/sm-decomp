@@ -1,4 +1,4 @@
-use crate::appearance::DashReport;
+use crate::appearance::{DashReport, MoveEvent};
 use crate::movement::collide::{Bounds, Moved, Probe, Stop};
 use crate::movement::getaway::{DeferredMotion, Getaway};
 use crate::movement::jump_held::JumpHeld;
@@ -114,6 +114,19 @@ pub struct Outcome {
     pub heading_down: bool,
     pub vertical_speed_after_moves: Fixed,
     pub push_started: bool,
+}
+
+impl Outcome {
+    #[must_use]
+    pub fn appearance_moves(&self) -> Set<MoveEvent> {
+        let mut moves = Set::default();
+        moves[MoveEvent::StandingRestart] = self.standing_animation == StandingAnimation::Restarts;
+        moves[MoveEvent::WallJumpReadied] = self.wall_test == WallTest::Readied;
+        moves[MoveEvent::HandedOver] = self.handed_over;
+        moves[MoveEvent::PushStarted] = self.push_started;
+        moves[MoveEvent::ForcedRecoil] = self.deferred_motion == DeferredMotion::Clear;
+        moves
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
