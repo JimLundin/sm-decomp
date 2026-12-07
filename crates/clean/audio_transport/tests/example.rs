@@ -536,3 +536,87 @@ fn admission_refuses_live_parts_off_their_clip_or_voices() {
         Err(Inadmissible::LivePart)
     );
 }
+#[test]
+fn an_offer_is_permitted_only_with_sound_on_outside_demo_and_explosion() {
+    let current = |sounds, demo, power_bomb| {
+        OfferCurrent {
+            sounds,
+            demo,
+            power_bomb,
+        }
+        .permission()
+    };
+    for demo in [DemoPlayback::Inactive, DemoPlayback::Active] {
+        for blast in [ExplosionSuppression::Inactive, ExplosionSuppression::Active] {
+            assert_eq!(
+                current(Sounds::Disabled, demo, blast),
+                OfferPermission::Disabled
+            );
+        }
+        assert_eq!(
+            current(
+                Sounds::Enabled,
+                DemoPlayback::Active,
+                ExplosionSuppression::Active
+            ),
+            OfferPermission::Demo
+        );
+    }
+    assert_eq!(
+        current(
+            Sounds::Enabled,
+            DemoPlayback::Active,
+            ExplosionSuppression::Inactive
+        ),
+        OfferPermission::Demo
+    );
+    assert_eq!(
+        current(
+            Sounds::Enabled,
+            DemoPlayback::Inactive,
+            ExplosionSuppression::Active
+        ),
+        OfferPermission::Explosion
+    );
+    assert_eq!(
+        current(
+            Sounds::Enabled,
+            DemoPlayback::Inactive,
+            ExplosionSuppression::Inactive
+        ),
+        OfferPermission::Enabled
+    );
+}
+#[test]
+fn a_touchdown_request_is_the_landing_cue_with_six_allowed() {
+    let touchdown = types::SoundRequest {
+        identity: types::SoundIdentity::SamusLandedOrWallJumped,
+        library: types::SoundLibrary::Library3,
+        queue_allowance: types::QueueAllowance(6),
+    };
+    assert_eq!(
+        Offer::produced(touchdown, OfferPermission::Demo),
+        Some(Offer {
+            cue: CueId::Land,
+            allowance: QueueAllowance::Six,
+            permission: OfferPermission::Demo,
+        })
+    );
+    let others = [
+        types::SoundRequest {
+            identity: types::SoundIdentity::SamusLandedHard,
+            ..touchdown
+        },
+        types::SoundRequest {
+            library: types::SoundLibrary::Samus,
+            ..touchdown
+        },
+        types::SoundRequest {
+            queue_allowance: types::QueueAllowance(15),
+            ..touchdown
+        },
+    ];
+    for other in others {
+        assert_eq!(Offer::produced(other, OfferPermission::Enabled), None);
+    }
+}

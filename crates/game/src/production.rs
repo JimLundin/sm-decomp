@@ -27,7 +27,6 @@ pub mod room_loading;
 pub mod save_files;
 #[path = "frame/scene_mode.rs"]
 mod scene_mode;
-pub mod sender;
 pub mod shaft;
 pub mod shaft_entry;
 pub mod sprite_budget;

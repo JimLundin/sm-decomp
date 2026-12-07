@@ -1,6 +1,5 @@
-use super::super::sender::Sounds;
 use audio_transport::audio::{CueQueue, OfferPermission, Request, SenderProgress, SenderState};
-use audio_transport::{CueId, Offer, QueueAllowance};
+use audio_transport::{CueId, Offer, QueueAllowance, Sounds};
 use boss_ceres_ridley::OverlayTurn;
 use rooms::doors::{Report, RoomSound};
 

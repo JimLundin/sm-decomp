@@ -3,7 +3,6 @@ use super::*;
 use game::production::{
     ProductionFault, Unsupported,
     movement_touchdown::{Outputs, Publication},
-    sender::Demo,
     world::Admitted,
 };
 use game::state::owned::OwnedState;
@@ -148,7 +147,7 @@ fn graphics_and_contact_obey_separate_permissions() {
 
         let mut owner = admitted.production;
         let mut demo = opportunity(&inputs, asking);
-        demo.suppression.demo = Demo::Active;
+        demo.suppression.demo = audio_transport::DemoPlayback::Active;
         let suppressed = advance_without_enqueue(&mut owner, demo);
         assert!(matches!(
             suppressed.publications.as_slice(),
