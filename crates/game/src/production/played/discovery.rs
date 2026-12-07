@@ -6,7 +6,7 @@ use scenes::discovery::scene::{
     Animation, DiscoveryScene, DrawingRef, DropletContent, FragmentContent, PaletteRef,
     ShellPictures, Shown, SoundOffer, SoundRef, SpriteRef, Track,
 };
-pub use scenes::discovery::{CutEnd, DiscoveryRequest, ReadyForPageThree, RoomView};
+pub use scenes::discovery::{CutEnd, DiscoveryReply, DiscoveryRequest, RoomView};
 use scenes::discovery::{
     DiscoveryDrawing, DiscoveryRoom, Encounter, PictureGroup, Publication as Pictures,
 };
@@ -128,7 +128,7 @@ impl Discovery {
         Ok(Publication {
             room_ran: room.ran,
             sounds: report.sounds,
-            cue: report.cue,
+            reply: report.reply,
             groups,
         })
     }
@@ -194,7 +194,7 @@ enum DrawGroup {
 pub struct Publication {
     pub room_ran: bool,
     pub sounds: Vec<SoundOffer>,
-    pub cue: Option<ReadyForPageThree>,
+    pub reply: DiscoveryReply,
     groups: Option<Vec<DrawGroup>>,
 }
 

@@ -112,11 +112,7 @@ impl DiscoveryRoom {
                 })
             },
         )?;
-        let reply = if publication.cue.is_some() {
-            DiscoveryReply::ReadyForPageThree
-        } else {
-            DiscoveryReply::Playing
-        };
+        let reply = publication.reply;
         let sounds = sounds
             .into_iter()
             .map(super::Sound::Appearance)

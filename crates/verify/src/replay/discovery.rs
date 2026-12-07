@@ -190,7 +190,7 @@ fn actual_fields(
         .map(|s| (s.sound.0, s.allowance.0));
     fields.extend(observations::effects(
         sounds,
-        output.is_some_and(|o| o.cue.is_some()),
+        output.is_some_and(|o| o.reply == scenes::discovery::DiscoveryReply::ReadyForPageThree),
         output.is_some_and(|o| o.room_ran),
     ));
     let drawing = if let Some(publication) = output {
