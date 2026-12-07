@@ -161,7 +161,8 @@ the domain's `[[model]]` entry in [domains.toml](../architecture/domains.toml) a
 commit. It refuses a domain with no entry, or whose entry names `types` or a crate that doesn't
 exist, so the root adds a new domain's entry, naming an existing area crate, before the export. Its
 CLEANROOM.md names that crate. A review export refuses a brief that names no file under
-`crates/clean`. `cargo cleanroom import DOMAIN` takes commits to the manifests and to the Rust
+`crates/clean`, and leaves out every test target that reads `docs/`; it refuses one only when
+it is the last target that runs the vectors of a crate the brief names. `cargo cleanroom import DOMAIN` takes commits to the manifests and to the Rust
 files under `src/` and `tests/` of every clean crate the lane branch holds, refuses anything
 else. After the patches it commits `Cargo.lock` and the `deny.toml` wrapper rows that the
 round's new dependencies between clean crates need, and names each crates/README.md row the
