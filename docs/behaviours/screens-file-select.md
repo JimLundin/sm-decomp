@@ -290,7 +290,7 @@ The [gap list](screens-file-select.gaps.md) names what this spec does not yet st
   - `MenuDims` (`frame`)
 - [src/file_select/frame.rs](../../crates/clean/scenes/src/file_select/frame.rs)
   - Order that matters (`frame_end`)
-- [src/file_select/input.rs](../../crates/clean/scenes/src/file_select/input.rs)
+- [src/menu.rs](../../crates/clean/scenes/src/menu.rs)
   - `MenuButtons` (`action_of`, `actions`)
 - [src/file_select/load.rs](../../crates/clean/scenes/src/file_select/load.rs)
   - `CursorStarts` (`load_frame`)

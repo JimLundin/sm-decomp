@@ -3,7 +3,8 @@ use types::light::{Level, ScreenLight};
 
 use crate::file_select::cursor;
 use crate::file_select::input::SaveMemory;
-use crate::file_select::report::{FrameOfWork, FrameReport, MenuSound};
+use crate::file_select::report::{FrameOfWork, FrameReport};
+use crate::menu::MenuSound;
 
 #[derive(Clone, Copy)]
 enum LoadNext {

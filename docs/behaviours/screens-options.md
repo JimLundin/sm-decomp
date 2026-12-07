@@ -281,8 +281,8 @@ C-two-controls-begin]. A way out on the second frame is the menu's [C-two-leave-
 
 - [src/options/begin.rs](../../crates/clean/scenes/src/options/begin.rs)
   - `OptionsBegins` (`MenuBegins`, module, `begin`)
-- [src/options/buttons.rs](../../crates/clean/scenes/src/options/buttons.rs)
-  - `OptionsButtons` (module, `action`, `actions`)
+- [src/menu.rs](../../crates/clean/scenes/src/menu.rs)
+  - `OptionsButtons` (`action_of`, `actions`)
 - [src/options/choosing.rs](../../crates/clean/scenes/src/options/choosing.rs)
   - `OptionsChoice` (module, `choose`, `start_game`, `switch_language`)
   - `OptionsCursor` (module, `choose`)

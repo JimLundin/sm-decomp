@@ -47,7 +47,7 @@ fn stepped(menu: FileSelectState, reports: &[FrameReport], before: FrameOfWork) 
         sounds: reports
             .iter()
             .flat_map(|report| report.sounds.iter().copied())
-            .map(Sound::FileSelect)
+            .map(Sound::Menu)
             .collect(),
     }
 }

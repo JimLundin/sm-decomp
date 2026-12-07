@@ -228,8 +228,7 @@ const fn code(queue: u8, number: u16) -> [u8; 3] {
 }
 
 pub(super) const fn sound_code(sound: Sound) -> Option<[u8; 3]> {
-    use scenes::file_select::MenuSound as FileSelectSound;
-    use scenes::options::MenuSound as OptionsSound;
+    use scenes::menu::MenuSound;
     use scenes::title::TuneRequest;
     Some(match sound {
         Sound::Title(TuneRequest::TitleMusic) => code(MUSIC, 0xFF03),
@@ -237,11 +236,10 @@ pub(super) const fn sound_code(sound: Sound) -> Option<[u8; 3]> {
             code(MUSIC, 0x0005)
         }
         Sound::Title(TuneRequest::TitleTheme) => code(MUSIC, 0x0006),
-        Sound::FileSelect(FileSelectSound::MenuOpens) => code(LIBRARY_THREE.tag, 0x01),
-        Sound::FileSelect(FileSelectSound::CursorMoved)
-        | Sound::Options(OptionsSound::CursorMoved) => code(LIBRARY_ONE.tag, 0x37),
-        Sound::FileSelect(FileSelectSound::ChoiceMade) => code(LIBRARY_ONE.tag, 0x2A),
-        Sound::Options(OptionsSound::Selected) => code(LIBRARY_ONE.tag, 0x38),
+        Sound::Menu(MenuSound::MenuOpens) => code(LIBRARY_THREE.tag, 0x01),
+        Sound::Menu(MenuSound::CursorMoved) => code(LIBRARY_ONE.tag, 0x37),
+        Sound::Menu(MenuSound::ChoiceMade) => code(LIBRARY_ONE.tag, 0x2A),
+        Sound::Menu(MenuSound::Selected) => code(LIBRARY_ONE.tag, 0x38),
         Sound::Appearance(offer) => {
             use samus_appearance::{Sound as Cue, SoundQueue};
             let queue = match offer.queue {

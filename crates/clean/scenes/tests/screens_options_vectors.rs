@@ -360,6 +360,8 @@ fn sound_names(sounds: &[MenuSound]) -> Vec<String> {
             match sound {
                 MenuSound::CursorMoved => "cursor-moved",
                 MenuSound::Selected => "selected",
+                MenuSound::MenuOpens => "menu-opens",
+                MenuSound::ChoiceMade => "choice-made",
             }
             .to_owned()
         })

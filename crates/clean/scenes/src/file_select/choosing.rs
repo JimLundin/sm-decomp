@@ -2,8 +2,8 @@ use types::Set;
 use types::file_select::{HelmetTurn, MenuItem, MenuPhase, MenuState, Slot, TurnLeft, WayOut};
 
 use crate::file_select::cursor::{self, CursorStep};
-use crate::file_select::input::MenuAction;
-use crate::file_select::report::{FrameReport, MenuSound};
+use crate::file_select::report::FrameReport;
+use crate::menu::{MenuAction, MenuSound};
 
 const BACK_SOUNDS: &[MenuSound] = &[MenuSound::CursorMoved, MenuSound::CursorMoved];
 
@@ -16,7 +16,7 @@ pub fn choose(menu: &mut MenuState, pressed: Set<MenuAction>, turn: HelmetTurn) 
         Some(MenuAction::Up) => move_cursor(menu, CursorStep::Up),
         Some(MenuAction::Down) => move_cursor(menu, CursorStep::Down),
         Some(MenuAction::Back) => go_out(menu, WayOut::TitleReturns, BACK_SOUNDS),
-        None => FrameReport::NOTHING,
+        Some(MenuAction::Sideways) | None => FrameReport::NOTHING,
     }
 }
 

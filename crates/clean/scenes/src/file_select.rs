@@ -9,8 +9,9 @@ mod load;
 mod report;
 mod rules;
 
+pub use crate::menu::MenuSound;
 pub use begin::{Beginning, begin_after_title};
 pub use frame::frame_end;
 pub use input::SaveMemory;
-pub use report::{FrameOfWork, FrameReport, MenuSound, Unsupported};
+pub use report::{FrameOfWork, FrameReport, Unsupported};
 pub use rules::Rules;

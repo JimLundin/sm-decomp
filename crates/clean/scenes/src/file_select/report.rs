@@ -1,11 +1,6 @@
 use types::file_select::WayOut;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum MenuSound {
-    MenuOpens,
-    CursorMoved,
-    ChoiceMade,
-}
+use crate::menu::MenuSound;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FrameOfWork {

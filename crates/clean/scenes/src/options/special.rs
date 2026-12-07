@@ -1,13 +1,13 @@
 use types::options::{DissolveCursor, OptionsStage, Settings, SpecialItem};
 
-use crate::options::buttons::{Actions, MenuAction};
+use crate::menu::{MenuAction, MenuSound};
 use crate::options::cursor;
 use crate::options::dissolve;
-use crate::options::frame::MenuSound;
+use types::Set;
 
 pub fn special_settings(
     cursor: SpecialItem,
-    actions: Actions,
+    actions: Set<MenuAction>,
     settings: &mut Settings,
     sounds: &mut Vec<MenuSound>,
 ) -> OptionsStage {

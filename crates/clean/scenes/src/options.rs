@@ -1,5 +1,4 @@
 mod begin;
-mod buttons;
 mod choosing;
 mod cursor;
 mod dissolve;
@@ -9,11 +8,12 @@ mod leave;
 mod load;
 mod special;
 
+pub use crate::menu::MenuSound;
+use crate::menu::{self, MenuAction};
 pub use begin::{MenuBegins, begin};
-use buttons::Actions;
-pub use frame::{FileStart, MenuSound, NextPiece};
-use types::FrameEnd;
+pub use frame::{FileStart, NextPiece};
 use types::options::{FileBegins, OptionsStage, OptionsState, WayOut};
+use types::{FrameEnd, Set};
 
 pub fn step(
     state: &mut OptionsState,
@@ -23,9 +23,9 @@ pub fn step(
     in_menu(state.stage)?;
     let mut played = *state;
     let mut sounds = Vec::new();
-    for &pressed in frame::finished_frames(&frame_end) {
+    for &pressed in menu::finished_frames(&frame_end) {
         in_menu(played.stage)?;
-        let actions = buttons::actions(pressed);
+        let actions = menu::actions(pressed);
         played.stage = finished_frame(&mut played, actions, begins, &mut sounds);
     }
     *state = played;
@@ -41,7 +41,7 @@ const fn in_menu(stage: OptionsStage) -> Result<(), NextPiece> {
 
 fn finished_frame(
     state: &mut OptionsState,
-    actions: Actions,
+    actions: Set<MenuAction>,
     begins: FileBegins,
     sounds: &mut Vec<MenuSound>,
 ) -> OptionsStage {

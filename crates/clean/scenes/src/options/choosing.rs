@@ -2,14 +2,14 @@ use types::options::{
     DissolveCursor, FileBegins, Language, OptionsItem, OptionsStage, Settings, WayOut,
 };
 
-use crate::options::buttons::{Actions, MenuAction};
+use crate::menu::{MenuAction, MenuSound};
 use crate::options::cursor;
 use crate::options::dissolve;
-use crate::options::frame::MenuSound;
+use types::Set;
 
 pub fn choose(
     cursor: OptionsItem,
-    actions: Actions,
+    actions: Set<MenuAction>,
     begins: FileBegins,
     settings: &mut Settings,
     sounds: &mut Vec<MenuSound>,

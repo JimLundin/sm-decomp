@@ -695,8 +695,8 @@ case = "played any-power-on 0 567"
 name = "played-file-select-choice-sound-2b"
 responsibility = "played"
 file = "crates/verify/src/replay/played/screens.rs"
-before = "Sound::FileSelect(FileSelectSound::ChoiceMade) => code(LIBRARY_ONE.tag, 0x2A),"
-after = "Sound::FileSelect(FileSelectSound::ChoiceMade) => code(LIBRARY_ONE.tag, 0x2B),"
+before = "Sound::Menu(MenuSound::ChoiceMade) => code(LIBRARY_ONE.tag, 0x2A),"
+after = "Sound::Menu(MenuSound::ChoiceMade) => code(LIBRARY_ONE.tag, 0x2B),"
 case = "played any-power-on 0 567"
 
 [[fault]]
