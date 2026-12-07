@@ -178,7 +178,6 @@ dependencies = [
  "screens_flashback",
  "screens_flight",
  "screens_intro",
- "screens_playback",
  "screens_zebes",
  "serde",
  "serde-big-array",
@@ -509,16 +508,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "screens_playback"
-version = "0.1.0"
-dependencies = [
- "serde",
- "toml",
- "types",
- "vector_file",
-]
-
-[[package]]
 name = "screens_zebes"
 version = "0.1.0"
 dependencies = [
@@ -731,7 +720,6 @@ dependencies = [
  "screens_flashback",
  "screens_flight",
  "screens_intro",
- "screens_playback",
  "screens_zebes",
  "serde",
  "shared_random",

@@ -6,7 +6,7 @@ use serde::Deserialize;
 use types::Set;
 use types::playback::{PadAction, PadSample, ScenePhase, TimelinePlace, TimelineProgress};
 
-use screens_playback::{
+use scenes::playback::{
     CrossfadeCount, DemoPad, Handoff, PadHold, ScenePad, SceneStart, TurnReadings, WholeX,
     play_turn,
 };
