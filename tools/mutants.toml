@@ -804,7 +804,7 @@ before = """let start = if warning::selected(&self.state.station) {
         } else {
             super::hud::countdown_start(&previous.wram, &current.wram)?
         };"""
-after = "let start = hud::StartTime::new(1, 0);"
+after = "let start = ::hud::StartTime::new(1, 0);"
 case = "played chain-any-0003-DFD7 0 41"
 
 [[fault]]
@@ -1723,7 +1723,7 @@ rule = "screens-blackout/PlatformWait"
 responsibility = "blackout"
 file = "crates/game/src/production/blackout.rs"
 before = '''                    .play(inputs, hud::moved_by(mover))'''
-after = '''                    .play(CountdownInputs { runs: hud::CountdownRuns::MaintainCountdown, ..inputs }, hud::MovedBy::Player)'''
+after = '''                    .play(CountdownInputs { runs: ::hud::CountdownRuns::MaintainCountdown, ..inputs }, ::hud::MovedBy::Player)'''
 case = "blackout/elevator-through-dispatch"
 
 [[fault]]
