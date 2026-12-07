@@ -273,6 +273,22 @@ fn wrappers(line: &str) -> Option<(&str, Vec<&str>, &str)> {
     Some((head, names, tail))
 }
 
+const READ_BY_CLEAN_CRATES: &str = "MODEL decision 43: clean crates read the model's types";
+
+fn read_by_clean_crates(tail: &str) -> String {
+    if tail.contains(READ_BY_CLEAN_CRATES) {
+        return tail.to_owned();
+    }
+    let Some((before, reason)) = tail.split_once("reason = \"") else {
+        return tail.replacen(
+            " }",
+            &format!(", reason = \"{READ_BY_CLEAN_CRATES}\" }}"),
+            1,
+        );
+    };
+    format!("{before}reason = \"{READ_BY_CLEAN_CRATES}; {reason}")
+}
+
 fn add_wrappers(text: &str, edges: &BTreeSet<Edge>) -> Result<String, String> {
     let missing = rules::missing_rows(text, edges)?;
     let mut lines: Vec<String> = Vec::new();
@@ -291,6 +307,14 @@ fn add_wrappers(text: &str, edges: &BTreeSet<Edge>) -> Result<String, String> {
             wrappers(line).ok_or_else(|| format!("{DENY}: unreadable row: {line}"))?;
         names.extend(added);
         let quoted: Vec<String> = names.iter().map(|n| format!("\"{n}\"")).collect();
+        let shared = ["types", "vector_file"]
+            .iter()
+            .any(|krate| at.starts_with(&format!("{{ crate = \"{krate}\",")));
+        let tail = if shared {
+            tail.to_owned()
+        } else {
+            read_by_clean_crates(tail)
+        };
         lines.push(format!("{head}{}{tail}", quoted.join(", ")));
     }
     let edited = lines.join("\n") + "\n";
@@ -767,14 +791,24 @@ impl Import {
         commits: usize,
         out: &mut String,
     ) -> Result<(String, bool), String> {
-        run::image(&self.repo)?;
-        let packages = self.candidate(&scratch.join("candidate"))?;
+        let stopped = |out: &mut String, error: String| {
+            output(self.repo_git().args(["reset", "-q", "--hard", before]))?;
+            Err(format!(
+                "{out}the box couldn't lint the export's crates: {error}; nothing applied"
+            ))
+        };
+        let packages = match run::image(&self.repo)
+            .and_then(|()| self.candidate(&scratch.join("candidate")))
+        {
+            Ok(packages) => packages,
+            Err(error) => return stopped(out, error),
+        };
         let conf = scratch.join("candidate/crates/clean").display().to_string();
         let mut every = Vec::new();
         for p in &packages {
             every.extend(["-p", p.as_str()]);
         }
-        let capability = self.cargo_boxed(
+        let capability = match self.cargo_boxed(
             scratch,
             "capability",
             &[("CLIPPY_CONF_DIR", &conf)],
@@ -785,7 +819,10 @@ impl Import {
                 CAPABILITY,
             ]
             .concat(),
-        )?;
+        ) {
+            Ok(capability) => capability,
+            Err(error) => return stopped(out, error),
+        };
         if !capability.status.success() {
             out.push_str(&errors(&capability.stderr));
             output(self.repo_git().args(["reset", "-q", "--hard", before]))?;
@@ -805,7 +842,10 @@ impl Import {
             &["--", "-D", "warnings"],
         ]
         .concat();
-        let lint = self.cargo_boxed(scratch, "lint", &[], &args)?;
+        let lint = match self.cargo_boxed(scratch, "lint", &[], &args) {
+            Ok(lint) => lint,
+            Err(error) => return stopped(out, error),
+        };
         let applied = format!(
             "{}..{}",
             before.get(..9).unwrap_or(before),
