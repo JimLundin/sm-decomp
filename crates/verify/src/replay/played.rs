@@ -366,7 +366,7 @@ enum PictureScope {
 enum Start<'a> {
     Room(&'a FrameRecord),
     Preparing(
-        types::light::ScreenLight,
+        render::light::ScreenLight,
         played::frame::State,
         start::Carried,
         &'a FrameRecord,

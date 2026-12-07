@@ -12,6 +12,7 @@ pub use hud::{HudContent, LockedHud};
 use interface_hud::{Countdown, CountdownInputs, CountdownPicture, FinishedFrames};
 pub use live_room::{LiveRoom, ReadyForBlank, TransferFault};
 pub use picture::Platform;
+use render::light::ScreenLight;
 use scenes::blackout::{BlackoutCut as Part, PassSprite, Reach, RoomPass, Surroundings};
 use scenes::blackout::{
     BlackoutPhase, BlackoutState, DepartureHandoff, FlightRoute, Health, Mover, OrdinaryHudInputs,
@@ -19,7 +20,6 @@ use scenes::blackout::{
 };
 pub use scenes::blackout::{Request, RoomWork, SoundChannel};
 use serde::{Deserialize, Serialize};
-use types::light::ScreenLight;
 use types::save_files::{ExploredCells, PendingAction, RunSnapshot};
 use types::supplies::Supplies;
 use types::{Area, StationId};

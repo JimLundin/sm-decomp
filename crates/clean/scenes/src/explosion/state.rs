@@ -3,8 +3,8 @@ use core::num;
 use crate::hold::HoldFrames;
 pub use crate::piece::PieceOffset;
 use enum_map::{Enum, EnumMap};
+use render::light::{FadeCount, ScreenLight};
 use serde::{Deserialize, Serialize};
-use types::light::{FadeCount, ScreenLight};
 
 use render::colour_effects::ColourEffectRef;
 use render::plane::PlanePose;

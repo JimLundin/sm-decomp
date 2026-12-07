@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use types::light::{FadeCount, ScreenLight};
+use render::light::{FadeCount, ScreenLight};
 
 const LONGEST_DEMO_WAIT: u16 = 32_767;
 const SLOWEST_LEAVE_PACE: u8 = 128;

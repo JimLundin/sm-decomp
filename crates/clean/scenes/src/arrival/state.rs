@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
+use render::light::{FadeCount, ScreenLight};
 use types::bounded::Bounded;
-use types::light::{FadeCount, ScreenLight};
 
 type PauseRange = Bounded<u8, 1, 20>;
 

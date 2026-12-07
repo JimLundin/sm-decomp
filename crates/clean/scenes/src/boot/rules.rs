@@ -1,4 +1,4 @@
-use types::light::{AtEnd, FadeRow, Levels, Pace, Way};
+use render::light::{AtEnd, FadeRow, Levels, Pace, Way};
 
 use crate::boot::state::LogoHoldFrames;
 

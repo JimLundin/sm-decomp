@@ -1,6 +1,6 @@
 # File select: the three files, the cursor and the choice
 
-Mechanisms: types::button, types::light
+Mechanisms: types::button, render::light
 
 What the player sees from the dark frame that ends the title until the options menu begins:
 black while file select loads, the menu (three files, copy, clear and exit) fading in, the

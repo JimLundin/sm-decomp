@@ -6,10 +6,10 @@ use super::{
 use crate::production::played::{self, front_end};
 use crate::state::video::Video;
 use boss_ceres_ridley::ElevatorLock;
+use render::light::{Level, ScreenLight};
 use scenes::blackout::{
     BlackoutPicture, BlackoutTimer, FinishedPasses, StatusBarFrames, TimerSprite,
 };
-use types::light::{Level, ScreenLight};
 use types::options::Language;
 use types::{Area, StationId};
 

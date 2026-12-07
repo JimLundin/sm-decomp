@@ -1,5 +1,5 @@
 use crate::intro::state::{EyesScript, IntroStage, IntroState, PageScript, ScriptPlace};
-use types::light::Progress;
+use render::light::Progress;
 
 use crate::intro::content::IntroContent;
 use crate::intro::dissolve::DISSOLVE_FROM;

@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 
-use crate::bounded::{Bounded, Holds};
+use types::bounded::{Bounded, Holds};
+use types::{bounded_end_steps, bounded_quantity};
 
 const FULL_LEVEL: u16 = 15;
 const MOST_LEVELS: u16 = 15;

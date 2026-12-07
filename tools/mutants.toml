@@ -714,7 +714,7 @@ rule = "screens-arrival/PictureBrightens"
 responsibility = "played"
 file = "crates/verify/src/replay/played.rs"
 before = "arrival: scenes::arrival::Rules::REFERENCE,"
-after = "arrival: scenes::arrival::Rules { rhythm: types::light::FadeCount::ZERO },"
+after = "arrival: scenes::arrival::Rules { rhythm: render::light::FadeCount::ZERO },"
 case = "played any-ceres-arrival 0 222"
 
 [[fault]]
@@ -1685,7 +1685,7 @@ rule = "screens-intro/IntroEnds"
 responsibility = "played"
 file = "crates/game/src/production/played/flight.rs"
 before = "if intro.intro.stage != scenes::intro::state::IntroStage::Done {"
-after = "if intro.intro.stage != scenes::intro::state::IntroStage::Done || intro.intro.brightness == types::light::ScreenLight::BLACK {"
+after = "if intro.intro.stage != scenes::intro::state::IntroStage::Done || intro.intro.brightness == render::light::ScreenLight::BLACK {"
 case = "played any-intro-6012 1 1532"
 
 [[fault]]
@@ -1694,7 +1694,7 @@ rule = "screens-flight/FlightBegins"
 responsibility = "played"
 file = "crates/game/src/production/played/flight.rs"
 before = "            stage: Stage::Flight(State::begins()),"
-after = "            stage: Stage::Flight(State { brightness: types::light::ScreenLight::Lit(types::light::Level::BLACK), ..State::begins() }),"
+after = "            stage: Stage::Flight(State { brightness: render::light::ScreenLight::Lit(render::light::Level::BLACK), ..State::begins() }),"
 case = "played any-intro-6012 1 1532"
 
 [[fault]]
@@ -1703,7 +1703,7 @@ rule = "screens-intro/IntroEnds"
 responsibility = "played"
 file = "crates/game/src/production/played/flight.rs"
 before = "if intro.intro.stage != scenes::intro::state::IntroStage::Done {"
-after = "if intro.intro.stage != scenes::intro::state::IntroStage::Done || intro.intro.brightness == types::light::ScreenLight::BLACK {"
+after = "if intro.intro.stage != scenes::intro::state::IntroStage::Done || intro.intro.brightness == render::light::ScreenLight::BLACK {"
 case = "played any-power-on 0 7513"
 
 [[fault]]
@@ -1712,7 +1712,7 @@ rule = "screens-flight/FlightBegins"
 responsibility = "played"
 file = "crates/game/src/production/played/flight.rs"
 before = "            stage: Stage::Flight(State::begins()),"
-after = "            stage: Stage::Flight(State { brightness: types::light::ScreenLight::Lit(types::light::Level::BLACK), ..State::begins() }),"
+after = "            stage: Stage::Flight(State { brightness: render::light::ScreenLight::Lit(render::light::Level::BLACK), ..State::begins() }),"
 case = "played any-power-on 0 7513"
 
 # The fault changes both inputs, whether the countdown runs and who moves her: the countdown is
@@ -1732,7 +1732,7 @@ rule = "screens-blackout/PlatformWait"
 responsibility = "blackout"
 file = "crates/game/src/production/blackout.rs"
 before = '''        if cut.publish {'''
-after = '''        if scene.light == types::light::ScreenLight::BLACK { self.video.commit_registers(); }
+after = '''        if scene.light == render::light::ScreenLight::BLACK { self.video.commit_registers(); }
         if cut.publish {'''
 case = "blackout/elevator-through-dispatch"
 

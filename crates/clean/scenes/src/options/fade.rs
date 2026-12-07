@@ -1,4 +1,4 @@
-use types::light::{AtEnd, FadeCount, FadeRow, Levels, Pace, Progress, ScreenLight, Way, fade};
+use render::light::{AtEnd, FadeCount, FadeRow, Levels, Pace, Progress, ScreenLight, Way, fade};
 
 pub const BRIGHTENS: FadeRow = FadeRow {
     way: Way::Brighten,

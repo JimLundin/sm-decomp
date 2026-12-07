@@ -1,6 +1,6 @@
 use crate::file_select::state::MenuPace;
+use render::light::{AtEnd, Due, FadeRow, Levels, Pace, Way};
 use types::file_select::HelmetTurn;
-use types::light::{AtEnd, Due, FadeRow, Levels, Pace, Way};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rules {

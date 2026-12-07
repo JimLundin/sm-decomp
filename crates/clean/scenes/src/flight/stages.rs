@@ -7,8 +7,8 @@ use crate::flight::state::{
     SceneSetup, SpritePlacement, StarRush, State, TuneDelay, TypedLetter, VortexSprite, place_at,
 };
 use render::Colour;
+use render::light::{Progress, ScreenLight};
 use render::plane::{PlaneAngle, PlanePose, PlaneZoom};
-use types::light::{Progress, ScreenLight};
 use types::program::{self, Cursor};
 use types::{Fixed, Pair, Parts};
 

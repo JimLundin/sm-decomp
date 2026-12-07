@@ -1,5 +1,5 @@
+pub use render::light::{FadeCount, Level, Levels, ScreenLight};
 pub use state::{DemoCountdown, DemoWait, LeavePace, TitleStage, TitleState};
-pub use types::light::{FadeCount, Level, Levels, ScreenLight};
 pub use types::{ControllerButton, FrameEnd};
 
 pub use end::end_frame;
@@ -10,7 +10,7 @@ mod state;
 
 mod rules {
     use crate::title::state::{DemoWait, LeavePace};
-    use types::light::{AtEnd, Due, FadeCount, FadeRow, Levels, Pace, Way};
+    use render::light::{AtEnd, Due, FadeCount, FadeRow, Levels, Pace, Way};
 
     const REFERENCE_FAST_STEP: u8 = 2;
 
@@ -80,7 +80,7 @@ mod frame {
 
 mod end {
     use crate::title::state::{DemoCountdown, TitleStage, TitleState};
-    use types::light::{FadeCount, Progress, ScreenLight, fade};
+    use render::light::{FadeCount, Progress, ScreenLight, fade};
     use types::{ControllerButton, FrameEnd, Members, Set, set_of};
 
     use crate::title::frame::{TitleReport, TuneRequest, UnsupportedStage};

@@ -1,5 +1,5 @@
 use render::Colour;
-use types::light::ScreenLight;
+use render::light::ScreenLight;
 use types::{Area, set_of};
 
 use crate::landing_load::content::FillTile;

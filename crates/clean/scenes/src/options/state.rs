@@ -1,5 +1,5 @@
+use render::light::ScreenLight;
 use serde::{Deserialize, Serialize};
-use types::light::ScreenLight;
 use types::options::{LoadStep, OptionsStage, Settings};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

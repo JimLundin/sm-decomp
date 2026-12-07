@@ -2,6 +2,7 @@ use super::played::{departure, explosion};
 use super::{ProductionSeed, escape_departure};
 use crate::state::video::Oam;
 use game_mode::{ModeKind, SceneEnd, hand_on};
+use render::light::ScreenLight;
 use scenes::departure::{DepartureScene, LoadAsk, SceneReport, StationStage};
 use scenes::explosion::SceneEvent;
 use scenes::explosion::state::ExplosionStage;
@@ -11,7 +12,6 @@ use scenes::intro::state::IntroStage;
 use scenes::intro::{Equipment, IntroEvent, IntroReport};
 use scenes::title::TitleStage;
 use types::file_select::{MenuPhase, WayOut};
-use types::light::ScreenLight;
 
 pub(super) fn require(active: ModeKind, end: SceneEnd, incoming: ModeKind) -> Option<ModeKind> {
     hand_on(active, Some(end)).filter(|owner| *owner == incoming)

@@ -1,9 +1,9 @@
 use crate::explosion::state::{ExplosionStage, ExplosionState};
 use crate::fading::fades;
 use crate::hold::HoldFrames;
+use render::light::{FadeRow, Progress, ScreenLight, Way};
 use render::plane::fixed_at;
 use types::Fixed;
-use types::light::{FadeRow, Progress, ScreenLight, Way};
 
 use crate::explosion::events::SceneEvent;
 use crate::explosion::opening::STATION_BRIGHTENS;

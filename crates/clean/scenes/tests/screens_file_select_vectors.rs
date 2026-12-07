@@ -1,5 +1,6 @@
 #![cfg(test)]
 
+use render::light::{FadeCount, Level, ScreenLight};
 use scenes::file_select::{
     Beginning, FileSelectReport, FrameOfWork, MenuSound, Rules, SaveMemory, UnsupportedWayOut,
     begin_after_title, frame_end,
@@ -10,7 +11,6 @@ use serde::Deserialize;
 use types::file_select::{
     CopyAndClear, HelmetTurn, LoadStep, MenuItem, MenuPhase, Slot, TurnLeft, WayOut,
 };
-use types::light::{FadeCount, Level, ScreenLight};
 use types::{ControllerButton, FrameEnd, Set};
 
 const LOAD_ENDING_STEP: u8 = 4;

@@ -3,6 +3,7 @@
 use core::num::Wrapping;
 
 use enum_map::EnumMap;
+use render::light::{Level, ScreenLight};
 use render::{Colour, PALETTE_SLOTS, Palette};
 use scenes::blackout::{
     BlackoutCut, BlackoutPhase, BlackoutPicture, BlackoutState, BlackoutTimer, CountdownRuns,
@@ -13,7 +14,6 @@ use scenes::blackout::{
 };
 use scenes::zebes::content::SubtitleChoice;
 use types::landing_load::Destination;
-use types::light::{Level, ScreenLight};
 use types::options::Language;
 use types::save_files::ExploredCells;
 use types::supplies::{Reserve, ReserveMode, Stock, Supplies};

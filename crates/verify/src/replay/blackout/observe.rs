@@ -6,8 +6,8 @@ use game::production::{
 };
 use game::state::video::Oam;
 use oracle_record::{Cut, FrameRecord, NmiKind};
+use render::light::ScreenLight;
 use scenes::blackout::{BlackoutPhase, ShaftStage, TimerActivity, WorkPass};
-use types::light::ScreenLight;
 
 fn field(name: &str, bytes: Vec<u8>) -> Observation {
     Observation {

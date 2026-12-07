@@ -1,5 +1,5 @@
 use render::Palette;
-use types::light::ScreenLight;
+use render::light::ScreenLight;
 use types::{Facing, Pair, Px};
 
 use crate::arrival::status_bar::StatusBarUp;

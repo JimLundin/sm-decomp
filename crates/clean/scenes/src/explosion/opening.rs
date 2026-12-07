@@ -2,9 +2,9 @@ use crate::explosion::state::{
     DarkFrames, ExplosionScene, ExplosionStage, ExplosionState, PlaneView,
 };
 use crate::fading::fades;
+use render::light::{AtEnd, Due, FadeCount, FadeRow, Levels, Pace, Progress, ScreenLight, Way};
 use render::plane::{PlaneAngle, PlanePose, PlaneZoom};
 use types::Pair;
-use types::light::{AtEnd, Due, FadeCount, FadeRow, Levels, Pace, Progress, ScreenLight, Way};
 
 use crate::explosion::events::{MusicDelay, SceneEvent, StationMusic};
 use crate::explosion::{plane, sky};

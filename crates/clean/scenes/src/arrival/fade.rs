@@ -1,6 +1,6 @@
 use crate::arrival::state::{ArrivalStage, ArrivalState};
 use crate::fading::fades;
-use types::light::Progress;
+use render::light::Progress;
 
 use crate::fade_rhythm::Rules;
 

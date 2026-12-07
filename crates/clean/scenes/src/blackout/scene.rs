@@ -1,9 +1,9 @@
 use crate::zebes::content::SubtitleChoice;
 use render::Palette;
+use render::light::{AtEnd, FadeCount, FadeRow, Levels, Pace, Progress, Way, fade};
 use serde::{Deserialize, Serialize};
 use types::ceres_blackout::FinishedPasses;
 use types::landing_load::Destination;
-use types::light::{AtEnd, FadeCount, FadeRow, Levels, Pace, Progress, Way, fade};
 use types::options::Language;
 use types::supplies::Supplies;
 

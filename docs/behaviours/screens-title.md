@@ -1,6 +1,6 @@
 # The title: loading, the skipped opening and the title screen
 
-Mechanisms: types::button, types::light
+Mechanisms: types::button, render::light
 
 What the player sees from the end of the power-on sequence until file select begins: black
 while the title's pictures load, the opening lighting up and, when A, B or Start is pressed,

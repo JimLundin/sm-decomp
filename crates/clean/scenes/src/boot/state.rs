@@ -1,5 +1,5 @@
+use render::light::{Level, ScreenLight};
 use serde::{Deserialize, Serialize};
-use types::light::{Level, ScreenLight};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LogoHoldFrames(pub u16);

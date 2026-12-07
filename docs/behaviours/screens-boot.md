@@ -1,6 +1,6 @@
 # Power-on: the logo and the sound driver's load
 
-Mechanisms: types::light
+Mechanisms: render::light
 
 What the player sees from switching the console on until the title begins: a black screen, the
 Nintendo logo brightening, held and dimming, then black while the sound driver loads and the

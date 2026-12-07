@@ -1,7 +1,7 @@
 use super::{Compared, Screen, upload_ended};
 use oracle_record::{ApuAccess, ApuAccessKind};
+use render::light::{Level, ScreenLight};
 use scenes::boot::{FinishedFrames, LogoHoldFrames, PowerOnStage, PowerOnState};
-use types::light::{Level, ScreenLight};
 
 #[test]
 #[ignore = "pinned record cache and player ROM"]
