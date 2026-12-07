@@ -2,10 +2,10 @@ use types::FrameEnd;
 use types::file_select::FileSelectState;
 use types::title::{TitleStage, TitleState};
 
-use crate::frame;
-use crate::input::{self, SaveMemory};
-use crate::report::FrameReport;
-use crate::rules::Rules;
+use crate::file_select::frame;
+use crate::file_select::input::{self, SaveMemory};
+use crate::file_select::report::FrameReport;
+use crate::file_select::rules::Rules;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Beginning {

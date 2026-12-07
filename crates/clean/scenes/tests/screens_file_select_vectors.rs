@@ -1,6 +1,6 @@
 #![cfg(test)]
 
-use screens_file_select::{
+use scenes::file_select::{
     Beginning, FrameOfWork, FrameReport, MenuSound, Rules, SaveMemory, Unsupported,
     begin_after_title, frame_end,
 };

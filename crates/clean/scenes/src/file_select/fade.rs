@@ -1,7 +1,7 @@
 use types::file_select::{MenuPhase, MenuState};
 use types::light::{FadeRow, Progress, ScreenLight, fade};
 
-use crate::report::FrameReport;
+use crate::file_select::report::FrameReport;
 
 pub fn frame(
     menu: &mut MenuState,

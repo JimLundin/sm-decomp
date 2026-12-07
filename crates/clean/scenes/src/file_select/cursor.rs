@@ -1,7 +1,7 @@
 use types::Members;
 use types::file_select::{CopyAndClear, MenuItem, Slot};
 
-use crate::input::SaveMemory;
+use crate::file_select::input::SaveMemory;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CursorStep {

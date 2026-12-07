@@ -1,9 +1,9 @@
 use types::Set;
 use types::file_select::{HelmetTurn, MenuItem, MenuPhase, MenuState, Slot, TurnLeft, WayOut};
 
-use crate::cursor::{self, CursorStep};
-use crate::input::MenuAction;
-use crate::report::{FrameReport, MenuSound};
+use crate::file_select::cursor::{self, CursorStep};
+use crate::file_select::input::MenuAction;
+use crate::file_select::report::{FrameReport, MenuSound};
 
 const BACK_SOUNDS: &[MenuSound] = &[MenuSound::CursorMoved, MenuSound::CursorMoved];
 

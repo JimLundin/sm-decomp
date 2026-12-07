@@ -175,7 +175,6 @@ dependencies = [
  "screens_departure",
  "screens_discovery",
  "screens_explosion",
- "screens_file_select",
  "screens_flashback",
  "screens_flight",
  "screens_intro",
@@ -417,6 +416,7 @@ dependencies = [
 name = "scenes"
 version = "0.1.0"
 dependencies = [
+ "enum-map",
  "serde",
  "toml",
  "types",
@@ -467,17 +467,6 @@ dependencies = [
 
 [[package]]
 name = "screens_explosion"
-version = "0.1.0"
-dependencies = [
- "enum-map",
- "serde",
- "toml",
- "types",
- "vector_file",
-]
-
-[[package]]
-name = "screens_file_select"
 version = "0.1.0"
 dependencies = [
  "enum-map",
@@ -751,7 +740,6 @@ dependencies = [
  "screens_departure",
  "screens_discovery",
  "screens_explosion",
- "screens_file_select",
  "screens_flashback",
  "screens_flight",
  "screens_intro",
