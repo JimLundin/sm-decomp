@@ -31,14 +31,35 @@ const LANDING_SITE: u16 = 0x22;
 const CERES_START: u16 = 0x1f;
 const SUBTITLES: usize = 0x09e2;
 
-const PICTURES: [(ZebesPicture, usize, u16); 7] = [
-    (ZebesPicture::Planet, 30, 0x9558),
-    (ZebesPicture::Stars(StarField::First), 28, 0x975e),
-    (ZebesPicture::Stars(StarField::Second), 26, 0x979c),
-    (ZebesPicture::Stars(StarField::Third), 24, 0x97bc),
-    (ZebesPicture::Stars(StarField::Fourth), 22, 0x97d2),
-    (ZebesPicture::English, 20, 0x9654),
-    (ZebesPicture::Japanese, 18, 0x968d),
+/// Each picture, its sprite slot and figure, and the field that observes its motion.
+const PICTURES: [(ZebesPicture, usize, u16, &str); 7] = [
+    (ZebesPicture::Planet, 30, 0x9558, "motion.Planet"),
+    (
+        ZebesPicture::Stars(StarField::First),
+        28,
+        0x975e,
+        "motion.Stars(First)",
+    ),
+    (
+        ZebesPicture::Stars(StarField::Second),
+        26,
+        0x979c,
+        "motion.Stars(Second)",
+    ),
+    (
+        ZebesPicture::Stars(StarField::Third),
+        24,
+        0x97bc,
+        "motion.Stars(Third)",
+    ),
+    (
+        ZebesPicture::Stars(StarField::Fourth),
+        22,
+        0x97d2,
+        "motion.Stars(Fourth)",
+    ),
+    (ZebesPicture::English, 20, 0x9654, "motion.English"),
+    (ZebesPicture::Japanese, 18, 0x968d, "motion.Japanese"),
 ];
 
 pub(super) fn starts(seed: &FrameRecord) -> Result<bool, Outcome> {
@@ -271,16 +292,13 @@ pub(super) fn actual(
         quantity("flow", flow_word(state.flow)),
         quantity("destination", destination_word(state.flow.destination())),
     ];
-    for (which, _, _) in PICTURES {
+    for (which, _, _, field) in PICTURES {
         let at = owned.pictures[which].map(|motion| {
             let [x_whole, x_fraction] = fixed_words(motion.position.x);
             let [y_whole, y_fraction] = fixed_words(motion.position.y);
             [x_whole, x_fraction, y_whole, y_fraction, motion.speed.0]
         });
-        fields.push(packed(
-            &format!("motion.{which:?}"),
-            at.into_iter().flatten(),
-        ));
+        fields.push(packed(field, at.into_iter().flatten()));
     }
     fields.extend(actual_outputs(state, output));
     Ok(fields)
@@ -484,7 +502,7 @@ fn expected_picture(current: &FrameRecord, stage: i32) -> Result<Vec<Observation
         ),
         packed("scroll", words_at(current, [0x00b1, 0x00b3])?),
     ]);
-    for (which, slot, picture) in PICTURES {
+    for (_, slot, picture, field) in PICTURES {
         let word = w(0x1a5dusize.saturating_add(slot))?;
         let at = match word {
             0 => None,
@@ -499,10 +517,7 @@ fn expected_picture(current: &FrameRecord, stage: i32) -> Result<Vec<Observation
                 ));
             }
         };
-        semantics.push(packed(
-            &format!("motion.{which:?}"),
-            at.into_iter().flatten(),
-        ));
+        semantics.push(packed(field, at.into_iter().flatten()));
     }
     Ok(semantics)
 }
