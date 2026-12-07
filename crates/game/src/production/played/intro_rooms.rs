@@ -140,8 +140,8 @@ impl Actor {
         Ok(figure.pose)
     }
 
-    pub fn created(creation: &samus_intro_entry::Creation) -> Result<Self, Fault> {
-        use samus_intro_entry::Creation;
+    pub fn created(creation: &player::intro_entry::Creation) -> Result<Self, Fault> {
+        use player::intro_entry::Creation;
         let health = super::start::new_file_health(creation.energy).map_err(Fault::Samus)?;
         let samus = super::start::fresh(Creation::CENTRE, Creation::FACING, health.energy.whole);
         let made = samus.movement.pose;

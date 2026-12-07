@@ -27,11 +27,11 @@ fn motion(
 use crate::intent::SpriteDraw;
 use crate::production::playback::{self, Playback};
 use enum_map::EnumMap;
-use render::RowColours;
-use samus_intro_entry::intro_entry::{
+use player::intro_entry::state::{
     ControlMapChoice, EquipmentChange, IntroFile, Presence, Supplies,
 };
-use samus_intro_entry::{IntroEntryState, IntroInput};
+use player::intro_entry::{IntroEntryState, IntroInput};
+use render::RowColours;
 use scenes::intro::{ButtonSetting, Equipment, FightReply, FrameAwaitingReply};
 use types::item_controls::ItemControls;
 use types::options::Settings;
@@ -230,9 +230,9 @@ impl Actors {
             controls: file.buttons,
             samus: Presence::Waiting { energy: 0 },
         };
-        let _: Option<_> = samus_intro_entry::receive(
+        let _: Option<_> = player::intro_entry::receive(
             &mut entry,
-            &samus_intro_entry::Rules::reference(),
+            &player::intro_entry::Rules::reference(),
             IntroInput::File(intro_file),
         );
         Self {
@@ -293,9 +293,9 @@ impl Actors {
             },
         };
         let mut entry = self.entry;
-        let creation = samus_intro_entry::receive(
+        let creation = player::intro_entry::receive(
             &mut entry,
-            &samus_intro_entry::Rules::reference(),
+            &player::intro_entry::Rules::reference(),
             IntroInput::Change(change),
         );
         match (creation, &self.rooms) {

@@ -20,7 +20,6 @@ interface_hud = { path = "../clean/interface_hud" }
 run_progress = { path = "../clean/run_progress" }
 save_files = { path = "../clean/save_files" }
 player = { path = "../clean/player" }
-samus_intro_entry = { path = "../clean/samus_intro_entry" }
 samus_intro_turns = { path = "../clean/samus_intro_turns" }
 enemy_interactions = { path = "../clean/enemy_interactions" }
 shared_random = { path = "../clean/shared_random" }

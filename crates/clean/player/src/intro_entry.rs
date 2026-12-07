@@ -1,11 +1,9 @@
-#![cfg(not(doctest))]
-
 mod entry;
-pub mod intro_entry;
 mod lending;
 mod rules;
+pub mod state;
 
-pub use crate::intro_entry::{Creation, IntroEntryState, IntroInput};
+pub use crate::intro_entry::state::{Creation, IntroEntryState, IntroInput};
 pub use rules::Rules;
 
 #[must_use]

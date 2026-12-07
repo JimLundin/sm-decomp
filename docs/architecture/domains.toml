@@ -152,6 +152,7 @@ crate = "effects"
 
 [[model]]
 name = "samus-intro-entry"
+crate = "player"
 
 [[model]]
 name = "screens-departure"

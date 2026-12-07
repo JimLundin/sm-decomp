@@ -155,7 +155,6 @@ dependencies = [
  "render",
  "rooms",
  "run_progress",
- "samus_intro_entry",
  "samus_intro_turns",
  "save_files",
  "scenes",
@@ -348,17 +347,6 @@ name = "rustc-demangle"
 version = "0.1.28"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b74b56ffa8bb2830709a538c2cbcae9aa062db0d2a42563bfb09bdaae44020eb"
-
-[[package]]
-name = "samus_intro_entry"
-version = "0.1.0"
-dependencies = [
- "enum-map",
- "serde",
- "toml",
- "types",
- "vector_file",
-]
 
 [[package]]
 name = "samus_intro_turns"
