@@ -1,7 +1,7 @@
 use crate::appearance::{
-    Activity, AppearanceContent, AppearanceFrame, AppearanceRules, AppearanceState, Charge,
-    DustDrawing, DustPlacement, ElevatorReach, Figure, Inputs, Liquid, MissingClip,
-    PulseObservations, RotatingView, SoundOffer, SoundsWaiting,
+    Activity, AppearanceContent, AppearanceFrame, AppearanceMoves, AppearanceRules,
+    AppearanceState, Charge, DustDrawing, DustPlacement, ElevatorReach, Figure, Inputs, Liquid,
+    MissingClip, PulseObservations, RotatingView, SoundOffer, SoundsWaiting,
 };
 use crate::movement::{
     Getaway, GetawaySlowdown, JumpButton, MovementFrame, MovementRules, Outcome, Refused, Samus,
@@ -296,6 +296,15 @@ impl PlayerReport {
             layer_origin: pixels(camera),
             rotating,
         }
+    }
+
+    #[must_use]
+    pub fn touchdown_moves(&self) -> AppearanceMoves {
+        self.outcome
+            .as_ref()
+            .map_or(AppearanceMoves::Held, |outcome| {
+                outcome.touchdown_moves(self.samus.position)
+            })
     }
 
     #[must_use]

@@ -1,10 +1,9 @@
 use super::audio::Content as AudioContent;
 use super::{AdmissionFault, MovementContent, MovementInputs, ProductionFault, Unsupported};
-use player::appearance::{Air, AppearanceMoves, Figure, LandingAtmosphereCleared, UnsupportedAir};
+use player::appearance::{Air, Figure, LandingAtmosphereCleared, UnsupportedAir};
 use serde::{Deserialize, Serialize};
 use sound::frame::FrameCadence;
 use sound::{CueId, Offer, OfferCurrent, QueueAllowance};
-use types::{Pair, Parts};
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct State {
@@ -95,18 +94,8 @@ pub(super) fn advance(
             allowance: offer.allowance,
         })
         .collect();
-    let moves = AppearanceMoves::Moved {
-        pose_change: movement.pose_change.map(|pose| Figure {
-            pose,
-            sprite: movement.sprite,
-        }),
-        centre: Pair {
-            x: state.movement.position.x.pixel(),
-            y: state.movement.position.y.pixel(),
-        },
-        touchdown: movement.touchdown_graphics,
-    };
-    let cleared = moves
+    let cleared = movement
+        .touchdown_moves(state.movement.position)
         .landing_atmosphere(input.graphics_area, figure)
         .map_err(|UnsupportedAir| {
             ProductionFault::Unsupported(Unsupported::MovementTouchdownAir)
