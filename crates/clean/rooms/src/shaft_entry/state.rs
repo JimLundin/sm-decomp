@@ -10,12 +10,6 @@ pub enum ScreenMode {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum AffineView {
-    Enabled,
-    Disabled,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ScreenLines(pub u16);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -49,7 +43,7 @@ pub struct RotationSeed {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RoomView {
     pub mode: ScreenMode,
-    pub affine: AffineView,
+    pub affine: bool,
     pub transform: ShaftView,
     pub split: ViewSplit,
     pub rotation: RotationSeed,

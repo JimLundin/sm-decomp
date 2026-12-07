@@ -4,9 +4,8 @@ use enum_map::{EnumMap, enum_map};
 use rooms::landing_load::{
     BackgroundMode, Bg3Placement, Bytes, CellPriority, ColourRow, Colours, Display,
     DisplaySettings, ExploredMap, FillTile, LandingContent, LandingLoadState, Layer, LoadPhase,
-    MapAvailability, MapCell, MapSquare, Mosaic, MosaicSize, ObjectSizes, Opening, PreparedMap,
-    RoomEntrance, Rules, Scanning, Selection, TileSize, Unsupported, Upload, UploadContent, Use,
-    accept, drain, open,
+    MapCell, MapSquare, Mosaic, MosaicSize, ObjectSizes, Opening, PreparedMap, RoomEntrance, Rules,
+    Scanning, Selection, TileSize, Unsupported, Upload, UploadContent, accept, drain, open,
 };
 use serde::Deserialize;
 use types::landing_load::Destination;
@@ -256,10 +255,6 @@ fn layer_names(set: EnumMap<Layer, bool>) -> Vec<String> {
         .collect()
 }
 
-const fn use_of(on: bool) -> Use {
-    if on { Use::On } else { Use::Off }
-}
-
 fn settings(record: &DisplayRecord) -> DisplaySettings {
     DisplaySettings {
         brightness: if record.blank {
@@ -284,8 +279,8 @@ fn settings(record: &DisplayRecord) -> DisplaySettings {
         },
         primary: layers(&record.primary),
         secondary: layers(&record.secondary),
-        windows: use_of(record.windows),
-        blending: use_of(record.blending),
+        windows: record.windows,
+        blending: record.blending,
         scanning: if record.interlace {
             Scanning::Interlaced
         } else {
@@ -308,8 +303,8 @@ fn record_of(settings: &DisplaySettings) -> DisplayRecord {
         object_sizes: [settings.object_sizes.small, settings.object_sizes.large],
         primary: layer_names(settings.primary),
         secondary: layer_names(settings.secondary),
-        windows: settings.windows == Use::On,
-        blending: settings.blending == Use::On,
+        windows: settings.windows,
+        blending: settings.blending,
         interlace: settings.scanning == Scanning::Interlaced,
         mosaic: (
             settings.mosaic.size.get(),
@@ -338,11 +333,7 @@ fn base_display() -> DisplayRecord {
 fn explored(visited: &[u16], mapped: bool) -> ExploredMap {
     ExploredMap {
         explored: visited.iter().copied().map(MapSquare).collect(),
-        availability: if mapped {
-            MapAvailability::Available
-        } else {
-            MapAvailability::Unavailable
-        },
+        available: mapped,
     }
 }
 
@@ -553,7 +544,7 @@ fn check_load(id: &str, after: &After, run: &Run) {
     );
     let visited: Vec<u16> = state.explored.explored.iter().map(|cell| cell.0).collect();
     check(id, "visited", after.visited.clone(), visited);
-    let mapped = state.explored.availability == MapAvailability::Available;
+    let mapped = state.explored.available;
     check(id, "mapped", after.mapped, mapped);
     let (phase, upload) = match &state.phase {
         LoadPhase::Pending => ("Pending", Maybe::None(NoneWord::None)),

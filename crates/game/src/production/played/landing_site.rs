@@ -7,8 +7,7 @@ pub use data::room::Area;
 use enum_map::EnumMap;
 use rooms::landing_load::{
     Bytes, Colours, Display, ExploredMap as ModelMap, LandingContent, LandingLoadState, LoadPhase,
-    MAP_CELLS, MapAvailability, Opening, PreparedMap, Progress, RoomEntrance, Rules, Selection,
-    UploadContent,
+    MAP_CELLS, Opening, PreparedMap, Progress, RoomEntrance, Rules, Selection, UploadContent,
 };
 use types::{RandomSequence, WholeEnergy};
 
@@ -253,7 +252,7 @@ impl State {
                 Some(AreaMaps {
                     active: ExploredMap {
                         cells: landing_load::cells(&explored.explored)?,
-                        available: explored.availability == MapAvailability::Available,
+                        available: explored.available,
                     },
                     crateria: begun.crateria,
                 })
@@ -382,7 +381,7 @@ fn stored(crateria: &ExploredMap) -> EnumMap<types::Area, ModelMap> {
         } else {
             ModelMap {
                 explored: BTreeSet::new(),
-                availability: MapAvailability::Unavailable,
+                available: false,
             }
         }
     })
@@ -391,11 +390,7 @@ fn stored(crateria: &ExploredMap) -> EnumMap<types::Area, ModelMap> {
 fn explored(map: &ExploredMap) -> ModelMap {
     ModelMap {
         explored: landing_load::squares(&map.cells),
-        availability: if map.available {
-            MapAvailability::Available
-        } else {
-            MapAvailability::Unavailable
-        },
+        available: map.available,
     }
 }
 

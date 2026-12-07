@@ -117,8 +117,8 @@ and the end of the fetch.
 - [clean/rooms/src/shaft_entry/state.rs](../../crates/clean/rooms/src/shaft_entry/state.rs)
   - `ShaftDoorSeals` (`CellKind`, `CellMark`, `DoorPlacement`, `OtherCellKind`, `PlaceHaze`,
     `RoomCell`)
-  - `ShaftViewEnds` (`AffineView`, `RoomView`, `ScreenMode`, `ViewSplit`)
-  - `ShaftViewStarts` (`AffineView`, `HoldTurns`, `RoomView`, `RotationDirection`, `RotationSample`,
+  - `ShaftViewEnds` (`RoomView`, `ScreenMode`, `ViewSplit`)
+  - `ShaftViewStarts` (`HoldTurns`, `RoomView`, `RotationDirection`, `RotationSample`,
     `RotationSeed`, `ScreenLines`, `ScreenMode`, `ViewSplit`)
 - [src/door.rs](../../crates/clean/rooms/src/shaft_entry/door.rs)
   - `ShaftDoorSeals` (`CLOSING_PLACEMENT_TOP`, `DOOR_ROWS`, `FirstBlockScriptTurn`, `ShaftVersion`,

@@ -3,8 +3,8 @@ use data::assets::world::{DoorRule, RoomSetup};
 use data::level::{BlockKind, Slope};
 use rooms::shaft_entry::door::{self, FirstBlockScriptTurn, RoomGrid, ShaftVersion};
 use rooms::shaft_entry::state::{
-    AffineView, DoorPlacement, HoldTurns, PlaceHaze, RoomView, RotationDirection, RotationSample,
-    RotationSeed, ScreenMode, ViewSplit,
+    DoorPlacement, HoldTurns, PlaceHaze, RoomView, RotationDirection, RotationSample, RotationSeed,
+    ScreenMode, ViewSplit,
 };
 use rooms::shaft_entry::view::ViewStep;
 use serde::{Deserialize, Serialize};
@@ -15,7 +15,7 @@ use types::{Look, Pair};
 
 const BEFORE_SETUP: RoomView = RoomView {
     mode: ScreenMode::Tiled,
-    affine: AffineView::Disabled,
+    affine: false,
     transform: ShaftView {
         pivot: Pair {
             x: core::num::Wrapping(0),
@@ -87,8 +87,8 @@ impl Default for View {
 
 impl View {
     #[must_use]
-    pub fn affine(&self) -> bool {
-        self.room.affine == AffineView::Enabled
+    pub const fn affine(&self) -> bool {
+        self.room.affine
     }
 
     #[must_use]
