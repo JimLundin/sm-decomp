@@ -244,12 +244,12 @@ rule = "dead_code"
 reason = "it only says how she reached the cell: the cell is the one it stands for"
 
 [[exception]]
-path = "crates/clean/world_landing_load/tests/vectors.rs"
+path = "crates/clean/rooms/tests/world_landing_load_vectors.rs"
 rule = "clippy::needless_pass_by_value"
 reason = "each field's value is built for its one comparison"
 
 [[exception]]
-path = "crates/clean/world_landing_load/tests/vectors.rs"
+path = "crates/clean/rooms/tests/world_landing_load_vectors.rs"
 rule = "clippy::struct_excessive_bools"
 reason = "the vector file's display record names each setting as a bool"
 

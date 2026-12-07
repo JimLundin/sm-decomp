@@ -1,17 +1,17 @@
 #![cfg(test)]
 
 use enum_map::{EnumMap, enum_map};
-use serde::Deserialize;
-use types::landing_load::Destination;
-use types::light::{Level, ScreenLight};
-use types::{Area, Colour, Picture};
-use world_landing_load::{
+use rooms::landing_load::{
     BackgroundMode, Bg3Placement, Bytes, CellPriority, ColourRow, Colours, Display,
     DisplaySettings, ExploredMap, FillTile, LandingContent, LandingLoadState, Layer, LoadPhase,
     MapAvailability, MapCell, MapSquare, Mosaic, MosaicSize, ObjectSizes, Opening, PreparedMap,
     RoomEntrance, Rules, Scanning, Selection, TileSize, Unsupported, Upload, UploadContent, Use,
     accept, drain, open,
 };
+use serde::Deserialize;
+use types::landing_load::Destination;
+use types::light::{Level, ScreenLight};
+use types::{Area, Colour, Picture};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -449,7 +449,7 @@ impl Run {
             return;
         }
         match accept(&mut self.state, &self.content, Bytes(bytes)) {
-            Ok(world_landing_load::Progress::Refused) => {
+            Ok(rooms::landing_load::Progress::Refused) => {
                 self.around.refused = self.around.refused.wrapping_add(1);
             }
             Ok(_) => {}
@@ -458,7 +458,7 @@ impl Run {
     }
 
     fn draining(&mut self) {
-        if drain(&mut self.state) == world_landing_load::Progress::Refused {
+        if drain(&mut self.state) == rooms::landing_load::Progress::Refused {
             self.around.refused = self.around.refused.wrapping_add(1);
         }
     }
