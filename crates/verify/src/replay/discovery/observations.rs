@@ -1,6 +1,6 @@
 use super::{DiscoveryOrder, DiscoveryState, ExpectedCut, FrameRecord, Observation, Pair, word};
 use game::{intent::SpriteDraw, state::video::NmiBatch};
-use types::discovery::{
+use scenes::discovery::state::{
     BabyMotion, Coord, DropletStage, Droplets, Egg, FlyingFragment, Fragments, Hatchling, PieceId,
     Pulse, RoomPoint, Slime, SlimeDroplet, Speed,
 };

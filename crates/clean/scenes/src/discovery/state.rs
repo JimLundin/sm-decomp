@@ -1,7 +1,7 @@
 use core::num;
 use serde::{Deserialize, Serialize};
 
-use crate::{Fixed, Pair, Parts};
+use types::{Fixed, Pair, Parts};
 const SUBPIXELS_PER_EIGHTH: i32 = 8_192;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -37,17 +37,22 @@ pub struct Offset(pub i32);
 
 pub type RoomPoint = Pair<Coord>;
 
-impl Pair<Coord> {
+pub trait RoomPointParts {
     #[must_use]
-    pub fn whole(self) -> Pair<i32> {
+    fn whole(self) -> Pair<i32>;
+    #[must_use]
+    fn snapped(self) -> Self;
+}
+
+impl RoomPointParts for RoomPoint {
+    fn whole(self) -> Pair<i32> {
         Pair {
             x: self.x.whole(),
             y: self.y.whole(),
         }
     }
 
-    #[must_use]
-    pub fn snapped(self) -> Self {
+    fn snapped(self) -> Self {
         Self {
             x: self.x.snapped(),
             y: self.y.snapped(),

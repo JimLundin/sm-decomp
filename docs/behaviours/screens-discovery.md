@@ -264,7 +264,7 @@ clipping and the picture's own tile priorities.
   - `ShellScatters` (module, `flown`, `fly`, `scatter`)
 - [src/discovery/slime.rs](../../crates/clean/scenes/src/discovery/slime.rs)
   - `SlimeFalls` (module, `fall`, `flown`, `shed`)
-- [clean/types/src/discovery.rs](../../crates/clean/types/src/discovery.rs)
+- [src/discovery/state.rs](../../crates/clean/scenes/src/discovery/state.rs)
   - `BabyEmerges` (`BabyMotion`)
   - `BabyFollows` (`BabyMotion`)
   - `BabyPulses` (`Pulse`)
