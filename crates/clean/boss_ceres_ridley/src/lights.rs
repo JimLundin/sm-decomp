@@ -27,7 +27,7 @@ pub struct LightsInputs {
     pub stage: Stage,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct Lights {
     pub beacon: Option<BeaconStep>,
     pub platform: Option<AlternatingLook>,

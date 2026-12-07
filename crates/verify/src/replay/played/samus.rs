@@ -100,10 +100,6 @@ pub(super) fn actual(state: &player::State, content: &appearance::Content) -> Ve
 }
 
 fn parts(samus: &player::movement::Samus) -> Vec<Observation> {
-    let part = |field: &str, value: String| Observation {
-        field: field.into(),
-        bytes: value.into_bytes(),
-    };
     let mut vertical = samus.vertical;
     if let Some(speed) = samus.getaway.downward_speed() {
         vertical = player::movement::Vertical {
@@ -113,17 +109,14 @@ fn parts(samus: &player::movement::Samus) -> Vec<Observation> {
         };
     }
     vec![
-        part("movement.pose", format!("{:?}", samus.pose)),
-        part("movement.run", run(&samus.run)),
-        part("movement.vertical", format!("{vertical:?}")),
-        part("movement.seat", format!("{:?}", samus.seat)),
-        part(
-            "movement.choices",
-            format!("{:?}", connected::Choices::from(samus.choices)),
-        ),
-        part("movement.jump-held", format!("{:?}", samus.jump_held)),
-        part("movement.knockback", knockback(samus.knockback)),
-        part("movement.position", format!("{:?}", samus.position)),
+        Observation::encoded("movement.pose", &samus.pose),
+        run(&samus.run),
+        Observation::encoded("movement.vertical", &vertical),
+        Observation::encoded("movement.seat", &samus.seat),
+        Observation::encoded("movement.choices", &connected::Choices::from(samus.choices)),
+        Observation::encoded("movement.jump-held", &samus.jump_held),
+        knockback(samus.knockback),
+        Observation::encoded("movement.position", &samus.position),
     ]
 }
 
@@ -153,17 +146,17 @@ fn phase_after_push(before: &Samus, after: &Samus, stopped: bool) -> Phase {
     }
 }
 
-fn knockback(knockback: player::movement::Knockback) -> String {
+fn knockback(knockback: player::movement::Knockback) -> Observation {
     let player::movement::Knockback {
         time_left,
         side,
         push,
     } = knockback;
     let side = push.is_some().then_some(side);
-    format!("{time_left:?} {side:?} {push:?}")
+    Observation::encoded("movement.knockback", &(time_left, side, push))
 }
 
-fn run(run: &player::movement::Run) -> String {
+fn run(run: &player::movement::Run) -> Observation {
     let player::movement::Run {
         speed,
         way,
@@ -172,7 +165,7 @@ fn run(run: &player::movement::Run) -> String {
         dashing,
     } = run;
     let way = (*carry == player::movement::Carry::CarriesOn).then_some(way);
-    format!("{speed:?} {way:?} {carry:?} {dash:?} {dashing:?}")
+    Observation::encoded("movement.run", &(speed, way, carry, dash, dashing))
 }
 
 #[cfg(test)]

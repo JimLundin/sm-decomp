@@ -13,6 +13,14 @@ impl Observation {
             bytes: value.to_le_bytes().to_vec(),
         }
     }
+
+    /// A value observed in its canonical bytes, the encoding saved State uses.
+    pub fn encoded<T: serde::Serialize>(field: impl Into<String>, value: &T) -> Self {
+        Self {
+            field: field.into(),
+            bytes: framed(value),
+        }
+    }
 }
 
 pub fn framed<T: serde::Serialize>(state: &T) -> Vec<u8> {
