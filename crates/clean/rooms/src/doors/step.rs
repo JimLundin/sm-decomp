@@ -9,6 +9,7 @@ use crate::doors::passage::{
 };
 use crate::doors::rules::{Axis, Rules};
 use crate::doors::view;
+use crate::placement;
 
 impl Doors {
     #[must_use]
@@ -37,7 +38,7 @@ impl Passage {
                 scene.her = self
                     .arrival
                     .and_then(|arrival| arrival.spawn)
-                    .unwrap_or_else(|| view::place(scene.her, scene.camera));
+                    .unwrap_or_else(|| placement::on_screen(scene.her, scene.camera));
                 scene.seen = view::pixels(scene.her);
                 self.phase = Phase::Arriving {
                     placed: true,
@@ -174,7 +175,7 @@ impl Passage {
             scene.seen = view::pixels(scene.her);
         }
         if self.slide_frames >= rules.slide_length[axis] {
-            scene.camera = view::at_pixels(arrival.view, scene.camera);
+            scene.camera = placement::at_pixels(arrival.view, scene.camera);
         }
     }
 
@@ -189,7 +190,7 @@ impl Passage {
             return Phase::Music { started: false };
         };
         if let Some(arrival) = self.arrival {
-            *her = view::settled(*her, arrival.way);
+            *her = placement::settled(*her, arrival.way);
         }
         Phase::Landing(next)
     }
@@ -252,7 +253,7 @@ fn fetch(
 
 fn music(started: bool, her: &mut Position, inputs: &Inputs, report: &mut Report) -> Phase {
     if started {
-        *her = view::stepped_clear(*her);
+        *her = placement::stepped_clear(*her);
         report.call = Some(RoomCall::ReadLiquid);
         Phase::Brightening(FadeTime::START)
     } else if inputs.music_ready {
