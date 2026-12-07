@@ -532,7 +532,7 @@ impl OwnTurns for Turns<'_> {
             self.running,
             (
                 self.random,
-                types::GameFrames(self.state.frame.finished_frames),
+                boss_ceres_ridley::GameFrames(self.state.frame.finished_frames),
             ),
             self.state.health.energy.whole.get(),
             self.content,

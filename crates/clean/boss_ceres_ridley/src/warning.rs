@@ -3,7 +3,7 @@ use crate::ceres_warning::{
     HeadingHold, StrokeBeat, SubtitleHold, TypingWait, WarningArtProgress, WarningPhase,
     WarningState, WarningTypingProgress,
 };
-use types::GameFrames;
+use crate::inputs::GameFrames;
 use types::options::Language;
 
 use crate::fade_steps::FadeSteps;

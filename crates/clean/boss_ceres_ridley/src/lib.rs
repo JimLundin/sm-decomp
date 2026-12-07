@@ -86,7 +86,7 @@ pub use flyby::{
 };
 pub use getaway::{GetawayBackdrop, GetawayColours, GetawayContent};
 pub use her::Her;
-pub use inputs::Inputs;
+pub use inputs::{GameFrames, Inputs};
 pub use lights::{BeaconStep, Lights, LightsInputs};
 pub use look::AlternatingLook;
 pub use pad::{Cover, Pad, PadAndCover, PadAndCoverFigures, PadAndCoverStep, PadFigure};
