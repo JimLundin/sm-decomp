@@ -16,14 +16,12 @@ lazy from sm_tools.core.engine_runner import BuildGroup
 
 FIRST = "test::first"
 SECOND = "test::second"
-STATUS_OUTCOMES = FrozenOrderedDict[int, str](
-    (
-        (0, "passed"),
-        (3, "incomplete"),
-        (4, "failed"),
-        (5, "failed"),
-    )
-)
+STATUS_OUTCOMES = FrozenOrderedDict[int, str]((
+    (0, "passed"),
+    (3, "incomplete"),
+    (4, "failed"),
+    (5, "failed"),
+))
 
 
 @dataclass(frozen=True)
@@ -46,7 +44,9 @@ class Case:
             FrozenList(("passed", "passed")),
         ),
         Case(FIRST, FrozenList((FIRST,)), 0, 0, FrozenList(("passed",))),
-        Case("", FrozenList((FIRST,)), 0, 4, FrozenList(("incomplete", "failed"))),
+        Case(
+            "", FrozenList((FIRST,)), 0, 4, FrozenList(("incomplete", "failed"))
+        ),
         Case(
             "",
             FrozenList((FIRST, SECOND)),
@@ -103,7 +103,9 @@ def test_witness_selection_retains_completed_results_and_redacts_output(
             b"fixture contents",
         )
 
-    def build(group: BuildGroup, _environment: Mapping[str, str]) -> tuple[Path]:
+    def build(
+        group: BuildGroup, _environment: Mapping[str, str]
+    ) -> tuple[Path]:
         built.append(group)
         return (binary,)
 
@@ -136,7 +138,11 @@ def test_witness_selection_retains_completed_results_and_redacts_output(
     listing, *runs = commands
     assert tuple(listing) == ("--list", included)
     names = (
-        () if case.status == 4 else (case.target,) if case.target else (FIRST, SECOND)
+        ()
+        if case.status == 4
+        else (case.target,)
+        if case.target
+        else (FIRST, SECOND)
     )
     assert sorted(tuple(args) for args in runs) == sorted(
         (name, "--exact", included, "--color", "never") for name in names
