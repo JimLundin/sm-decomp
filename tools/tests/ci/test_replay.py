@@ -282,7 +282,8 @@ def test_a_failed_shard_fails_before_merging(
     lines = capsys.readouterr().out.splitlines()
     assert "::error::shard-1 failed with exit 17" in lines
     assert "shard 1/3 log" in lines
-    assert lines[-1] == "Failed 1: shard-1: shard 1/3 log"
+    *_, last = lines
+    assert last == "Failed 1: shard-1: shard 1/3 log"
     assert not receipt.exists()
 
 
@@ -298,7 +299,8 @@ def test_a_failed_witness_fails_with_its_log(
     lines = capsys.readouterr().out.splitlines()
     assert any(line.startswith("::error::witnesses ") for line in lines)
     assert "witness log" in lines
-    assert lines[-1] == (
+    *_, last = lines
+    assert last == (
         "Failed 1: TEST FAILURE test::first at crates/verify/src/replay/first.rs:3:5"
     )
     assert not receipt.exists()
