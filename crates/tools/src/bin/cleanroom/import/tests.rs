@@ -3,7 +3,10 @@ use std::path::{Path, PathBuf};
 
 use std::collections::BTreeSet;
 
-use super::{Import, Mirror, add_wrappers, git_breaches, parameter_entries, refused, run_at};
+use super::{
+    Import, Mirror, READ_BY_CLEAN_CRATES, add_wrappers, git_breaches, parameter_entries, refused,
+    run_at,
+};
 use crate::process::{Lane, git, output};
 use crate::rules::{self, Edge};
 
@@ -559,6 +562,47 @@ fn a_new_dependency_extends_its_target_s_deny_row_and_nothing_else() {
 }
 
 #[test]
+fn an_area_crate_s_extended_row_says_a_clean_crate_reads_it() {
+    #[derive(serde::Deserialize)]
+    struct Deny {
+        bans: Bans,
+    }
+    #[derive(serde::Deserialize)]
+    struct Bans {
+        deny: Vec<Row>,
+    }
+    #[derive(serde::Deserialize)]
+    struct Row {
+        #[serde(rename = "crate")]
+        name: String,
+        #[serde(default)]
+        reason: String,
+    }
+    let reason = |text: &str, target: &str| -> String {
+        toml::from_str::<Deny>(text)
+            .unwrap()
+            .bans
+            .deny
+            .into_iter()
+            .find(|row| row.name == target)
+            .map(|row| row.reason)
+            .unwrap_or_default()
+    };
+    let before = trunk(rules::DENY);
+    let edges = BTreeSet::from([edge("hud", "camera"), edge("shared_random", "types")]);
+    let after = add_wrappers(&before, &edges).unwrap();
+    let was = reason(&before, "camera");
+    assert_eq!(
+        reason(&after, "camera"),
+        format!("{READ_BY_CLEAN_CRATES}; {was}")
+    );
+    assert_eq!(reason(&after, "types"), reason(&before, "types"));
+    assert_eq!(add_wrappers(&after, &edges).unwrap(), after);
+    let bare = add_wrappers(DENY_RULES, &BTreeSet::from([edge("hud", "world_quake")])).unwrap();
+    assert_eq!(reason(&bare, "world_quake"), READ_BY_CLEAN_CRATES);
+}
+
+#[test]
 fn the_import_commits_the_deny_rows_and_lock_a_round_s_dependencies_need() {
     let round = Round::new("deny");
     write(
@@ -720,6 +764,31 @@ fn the_import_lints_a_model_in_the_box() {
         .unwrap();
     assert!(failed, "{lint}");
     assert!(lint.contains("this could be a `const fn`"), "{lint}");
+}
+
+#[test]
+fn an_import_the_box_cannot_lint_says_what_it_did_and_why_it_stopped() {
+    let round = Round::new("nobox");
+    let before = run(&round.repo, &["rev-parse", "HEAD"]).trim().to_owned();
+    write(
+        &round.repo,
+        &format!("{MODEL}/src/lib.rs"),
+        "//! A crate.\n",
+    );
+    run(&round.repo, &["add", "-A"]);
+    run(&round.repo, &["commit", "-q", "-m", "applied"]);
+    let scratch = round.base.join("scratch");
+    fs::create_dir_all(&scratch).unwrap();
+    let mut out = "import: the code rules pass\n".to_owned();
+    let stopped = round
+        .import()
+        .clippy(&scratch, &before, 1, &mut out)
+        .expect_err("the repository holds no relay to make the box's image");
+    assert!(
+        stopped.starts_with("import: the code rules pass\n"),
+        "{stopped}"
+    );
+    assert_eq!(run(&round.repo, &["rev-parse", "HEAD"]).trim(), before);
 }
 
 fn manifest(krate: &str) -> String {
