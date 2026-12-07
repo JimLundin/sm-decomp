@@ -128,9 +128,6 @@
 ["crates/game/src/production/played/shaft/vent.rs"]
 "fn append" = { "256" = 1 }
 
-["crates/game/src/production/played/shaft_sound.rs"]
-"impl State::fn offer" = { "6" = 1 }
-
 ["crates/game/src/production/played/warning.rs"]
 "fn run" = { "16" = 2, "4" = 1 }
 

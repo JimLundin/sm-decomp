@@ -70,16 +70,75 @@ impl Offer {
             })
     }
 }
+impl QueueAllowance {
+    #[must_use]
+    pub const fn cues(self) -> u8 {
+        match self {
+            Self::One => 1,
+            Self::Three => 3,
+            Self::Six => 6,
+            Self::Nine => 9,
+            Self::Fifteen => 15,
+        }
+    }
+}
 pub fn offer(queue: &mut CueQueue, offer: Offer) {
-    let allowed = match offer.allowance {
-        QueueAllowance::One => 1,
-        QueueAllowance::Three => 3,
-        QueueAllowance::Six => 6,
-        QueueAllowance::Nine => 9,
-        QueueAllowance::Fifteen => 15,
-    };
-    if offer.permission == OfferPermission::Enabled && queue.len() < allowed {
+    if offer.permission == OfferPermission::Enabled
+        && queue.len() < usize::from(offer.allowance.cues())
+    {
         queue.push(offer.cue);
+    }
+}
+pub const RUMBLE_ALLOWANCE: QueueAllowance = QueueAllowance::Six;
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RumbleSender {
+    pub permission: Sounds,
+    pub sender: SenderState,
+    pub request: Request,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RumbleTurn {
+    pub held: bool,
+    pub rumble: bool,
+    pub let_through: bool,
+    pub reply: Option<Request>,
+}
+impl RumbleSender {
+    #[must_use]
+    pub fn ready(permission: Sounds) -> Self {
+        Self {
+            permission,
+            sender: SenderState {
+                queue: CueQueue::default(),
+                progress: SenderProgress::Ready,
+            },
+            request: Request::Absent,
+        }
+    }
+    pub fn turn(&mut self, turn: RumbleTurn) -> Option<Offer> {
+        if turn.held {
+            self.permission = Sounds::Disabled;
+        }
+        let rumble = turn.rumble.then(|| Offer {
+            cue: CueId::ShaftExplosion,
+            allowance: RUMBLE_ALLOWANCE,
+            permission: OfferCurrent {
+                sounds: self.permission,
+                demo: DemoPlayback::Inactive,
+                power_bomb: ExplosionSuppression::Inactive,
+            }
+            .permission(),
+        });
+        if let Some(rumble) = rumble {
+            offer(&mut self.sender.queue, rumble);
+        }
+        if turn.let_through {
+            self.permission = Sounds::Enabled;
+        }
+        if let Some(reply) = turn.reply {
+            serve(&mut self.sender, &mut self.request, reply);
+        }
+        rumble
     }
 }
 pub fn serve(sender: &mut SenderState, line: &mut Request, reply: Request) {

@@ -10,4 +10,7 @@ mod music;
 mod sender;
 pub use admission::{Admission, Inadmissible};
 pub use music::ramp_from;
-pub use sender::{DemoPlayback, ExplosionSuppression, Offer, OfferCurrent, Sounds, offer, serve};
+pub use sender::{
+    DemoPlayback, ExplosionSuppression, Offer, OfferCurrent, RUMBLE_ALLOWANCE, RumbleSender,
+    RumbleTurn, Sounds, offer, serve,
+};

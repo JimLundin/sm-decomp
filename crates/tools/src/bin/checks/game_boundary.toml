@@ -223,7 +223,7 @@ decisions = 7
 decisions = 6
 
 ["crates/game/src/production/played/shaft_sound.rs"]
-decisions = 7
+decisions = 2
 
 ["crates/game/src/production/played/start.rs"]
 decisions = 0
