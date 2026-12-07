@@ -10,4 +10,4 @@ mod music;
 mod sender;
 pub use admission::{Admission, Inadmissible};
 pub use music::ramp_from;
-pub use sender::{Offer, offer, serve};
+pub use sender::{DemoPlayback, ExplosionSuppression, Offer, OfferCurrent, Sounds, offer, serve};

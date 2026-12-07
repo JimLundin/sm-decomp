@@ -392,7 +392,7 @@ impl Seed {
 pub(super) struct ContactIngress {
     pub seed: SenderState,
     pub source_id: usize,
-    pub current: game::production::sender::OfferCurrent,
+    pub current: audio_transport::OfferCurrent,
 }
 
 pub(super) fn contact_ingress(
@@ -401,7 +401,7 @@ pub(super) fn contact_ingress(
     cut: u64,
     seed_master_ticks: u64,
 ) -> Result<ContactIngress, Outcome> {
-    use game::production::sender::{Demo, OfferCurrent, PowerBomb, Sounds};
+    use audio_transport::{DemoPlayback, ExplosionSuppression, OfferCurrent, Sounds};
     let inputs: Inputs = packet.inputs.read(path)?;
     if !inputs.header.valid(packet) || inputs.offer.len() != packet.windows {
         return Err(data_failure(None, "native Contact ingress header"));
@@ -428,14 +428,14 @@ pub(super) fn contact_ingress(
             Sounds::Enabled
         },
         demo: if offer.demo {
-            Demo::Active
+            DemoPlayback::Active
         } else {
-            Demo::Inactive
+            DemoPlayback::Inactive
         },
         power_bomb: if offer.exploding {
-            PowerBomb::Active
+            ExplosionSuppression::Active
         } else {
-            PowerBomb::Inactive
+            ExplosionSuppression::Inactive
         },
     };
     Ok(ContactIngress {

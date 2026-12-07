@@ -8,10 +8,11 @@ use crate::replay::{
     runner, sender_offer,
 };
 use crate::source::WramWord;
+use audio_transport::Sounds;
 use audio_transport::audio::{
     CueAllowance, CueId, OfferPermission, Request, SenderProgress, SenderState,
 };
-use game::production::{played, sender::Sounds};
+use game::production::played;
 use serde::{Deserialize, Serialize};
 use std::{collections::VecDeque, num::NonZeroU8};
 

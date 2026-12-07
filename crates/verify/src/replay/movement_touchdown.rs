@@ -3,12 +3,11 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use audio_transport::{CueId, OfferPermission, SenderProgress};
+use audio_transport::{CueId, OfferCurrent, OfferPermission, SenderProgress};
 use game::production::{
     AdvanceInput, MovementInputs, Production, ProductionContent, ProductionOutputs,
     ProductionRules, ProductionSeed,
     movement_touchdown::{Input, State},
-    sender::OfferCurrent,
     world::MovementWorld,
 };
 use samus_appearance::Figure;
@@ -242,7 +241,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         || owned_contact.seed.queue.cues() != &observed.contact_seed_queue
         || owned_contact.seed.progress != observed.contact_seed_progress
         || observed.contact_offer_permission != "Enabled"
-        || owned_contact.current.transport_permission() != OfferPermission::Enabled
+        || owned_contact.current.permission() != OfferPermission::Enabled
     {
         return Err(data_failure(Some(cut), "touchdown live starting premises"));
     }
