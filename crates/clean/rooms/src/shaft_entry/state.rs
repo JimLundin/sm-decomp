@@ -54,6 +54,3 @@ pub enum DoorPlacement {
     Absent,
     Pending(Cell),
 }
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct PlaceHaze;

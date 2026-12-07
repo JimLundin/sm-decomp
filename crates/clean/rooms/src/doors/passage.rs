@@ -35,6 +35,13 @@ pub struct Door {
     pub items_dark: bool,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DoorRule {
+    FromCeresElevatorShaft,
+    Nothing,
+    ToCeresElevatorShaft,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Phase {
     Arriving { placed: bool, fetching: Fetching },

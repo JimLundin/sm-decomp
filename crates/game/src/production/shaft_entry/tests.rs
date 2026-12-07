@@ -1,9 +1,10 @@
 use super::*;
 use data::level::{BlockKind, cell};
 use types::room_cell::{
-    DoorMark, DoorPlace, Inside, MarkMeaning, ReactingMark, SlopeMark, TerrainGeometry,
+    CellKind, DoorMark, DoorPlace, Inside, Mark, MarkMeaning, ReactingMark, RoomCell, SlopeMark,
+    TerrainGeometry,
 };
-use types::{Flip, Picture};
+use types::{Flip, Look, Picture};
 
 const ESCAPE: Setup = Setup {
     door: DoorRule::ToCeresElevatorShaft,

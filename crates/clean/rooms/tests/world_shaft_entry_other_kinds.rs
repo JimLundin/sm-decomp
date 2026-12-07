@@ -1,27 +1,19 @@
 #![cfg(test)]
 
-use std::collections::BTreeMap;
-
 use rooms::shaft_entry::door::{
-    CLOSING_PLACEMENT_TOP, FirstBlockScriptTurn, RoomGrid, RoomSetup, ShaftVersion,
-    start_room_setup,
+    CLOSING_PLACEMENT_TOP, FirstBlockScriptTurn, RoomSetup, ShaftVersion, start_room_setup,
 };
+use tilemap::RoomCells;
 use types::room_cell::{CellKind, Mark, RoomCell, StandInWay};
-use types::{Cell, Flip, Look, Picture};
+use types::{Cell, Flip, Look, Pair, Picture};
 
 const ACROSS: CellKind = CellKind::StandIn(StandInWay::Across);
+
+const COLUMNS: u8 = 16;
 
 const ROWS: u16 = 48;
 
 const DOOR_CELLS: u16 = 4;
-
-struct Grid(BTreeMap<[u16; 2], RoomCell>);
-
-impl RoomGrid for Grid {
-    fn cell(&self, at: Cell) -> RoomCell {
-        self.0[&[at.x, at.y]].clone()
-    }
-}
 
 fn cell_of(kind: CellKind, row: u16) -> RoomCell {
     RoomCell {
@@ -34,33 +26,35 @@ fn cell_of(kind: CellKind, row: u16) -> RoomCell {
     }
 }
 
-fn grid() -> Grid {
-    let columns = [CLOSING_PLACEMENT_TOP.x - 1, CLOSING_PLACEMENT_TOP.x];
-    Grid(
-        columns
-            .into_iter()
-            .flat_map(|x| (0..ROWS).map(move |y| ([x, y], cell_of(ACROSS, y))))
-            .collect(),
-    )
+fn grid() -> RoomCells {
+    let cells = (0..ROWS)
+        .flat_map(|y| (0..COLUMNS).map(move |_| cell_of(ACROSS, y)))
+        .collect();
+    RoomCells::new(COLUMNS, cells).expect("a shaft's cells")
 }
 
-fn sealed(grid: &Grid) -> Grid {
-    let RoomSetup::Sealed { cells, .. } = start_room_setup(
+fn sealed(grid: &RoomCells) -> RoomCells {
+    let mut after = grid.clone();
+    let setup = start_room_setup(
         ShaftVersion::Escape,
         CLOSING_PLACEMENT_TOP,
-        grid,
+        &mut after,
         FirstBlockScriptTurn::Later,
-    ) else {
-        panic!("the escape version seals the door");
-    };
-    let mut after = Grid(grid.0.clone());
-    for change in *cells {
-        after.0.insert([change.at.x, change.at.y], change.cell);
-    }
+    );
+    assert!(
+        matches!(setup, Some(RoomSetup::Sealed(_))),
+        "the escape version seals the door"
+    );
     after
 }
 
-fn is_door_cell([x, y]: [u16; 2]) -> bool {
+fn each_cell(grid: &RoomCells) -> impl Iterator<Item = (Cell, &RoomCell)> {
+    (0..ROWS)
+        .flat_map(|y| (0..u16::from(COLUMNS)).map(move |x| Pair { x, y }))
+        .map(|at| (at, grid.get(at).expect("a cell of the shaft")))
+}
+
+fn is_door_cell(Pair { x, y }: Cell) -> bool {
     let top = CLOSING_PLACEMENT_TOP;
     x == top.x && y.checked_sub(top.y).is_some_and(|down| down < DOOR_CELLS)
 }
@@ -69,9 +63,9 @@ fn is_door_cell([x, y]: [u16; 2]) -> bool {
 fn a_cell_of_another_kind_outside_the_door_comes_back_unchanged() {
     let before = grid();
     let after = sealed(&before);
-    for (at, cell) in &before.0 {
-        if !is_door_cell(*at) {
-            assert_eq!(&after.0[at], cell, "{at:?}");
+    for (at, cell) in each_cell(&before) {
+        if !is_door_cell(at) {
+            assert_eq!(after.get(at), Some(cell), "{at:?}");
         }
     }
 }
@@ -80,12 +74,12 @@ fn a_cell_of_another_kind_outside_the_door_comes_back_unchanged() {
 fn a_door_cell_of_another_kind_turns_solid_and_keeps_the_rest() {
     let before = grid();
     let after = sealed(&before);
-    for (at, cell) in before.0.iter().filter(|(at, _)| is_door_cell(**at)) {
+    for (at, cell) in each_cell(&before).filter(|(at, _)| is_door_cell(*at)) {
         let expected = RoomCell {
             kind: CellKind::Solid,
             ..cell.clone()
         };
-        assert_eq!(after.0[at], expected, "{at:?}");
+        assert_eq!(after.get(at), Some(&expected), "{at:?}");
     }
 }
 
