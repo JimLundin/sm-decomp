@@ -10,13 +10,6 @@ pub enum Ammo {
     PowerBombs,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, Serialize, Deserialize)]
-pub enum Supply {
-    Energy,
-    Reserve,
-    Ammo(Ammo),
-}
-
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Stock {
     pub count: u16,
@@ -57,17 +50,6 @@ pub struct Supplies {
     pub energy_capacity: WholeEnergy,
     pub reserve: Reserve,
     pub ammunition: EnumMap<Ammo, Stock>,
-}
-
-impl Supplies {
-    #[must_use]
-    pub fn capacity(&self, supply: Supply) -> u16 {
-        match supply {
-            Supply::Energy => self.energy_capacity.get(),
-            Supply::Reserve => self.reserve.capacity.get(),
-            Supply::Ammo(ammo) => self.ammunition[ammo].capacity,
-        }
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Enum, Serialize, Deserialize)]

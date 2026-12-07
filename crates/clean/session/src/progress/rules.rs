@@ -1,8 +1,8 @@
 use core::num;
 
+use crate::progress::supply::Supply;
 use enum_map::{EnumMap, enum_map};
 use types::Beam;
-use types::supplies::Supply;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Rules {
