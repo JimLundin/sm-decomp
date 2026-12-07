@@ -1,6 +1,7 @@
+use crate::file_select::phase::{HelmetTurn, MenuItem, MenuPhase, TurnLeft, WayOut};
 use crate::file_select::state::MenuState;
 use types::Set;
-use types::file_select::{HelmetTurn, MenuItem, MenuPhase, Slot, TurnLeft, WayOut};
+use types::file_select::Slot;
 
 use crate::file_select::cursor;
 use crate::file_select::report::FileSelectReport;

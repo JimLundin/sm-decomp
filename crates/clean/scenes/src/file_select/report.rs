@@ -1,4 +1,4 @@
-use types::file_select::WayOut;
+use crate::file_select::phase::WayOut;
 
 use crate::menu::MenuSound;
 

@@ -6,10 +6,11 @@ use crate::source;
 use game::production::played::front_end::{ModeKind, Platform, Screen, Screens, Sound};
 use oracle_record::FrameRecord;
 use scenes::file_select::{FileSelectStage, MenuState};
+use scenes::file_select::{MenuItem, MenuPhase, WayOut as FileSelectWayOut};
 use scenes::intro::{IntroMusic, TrackReply, Tune};
 use scenes::title::TitleStage;
 use shared_random::RandomSequence;
-use types::file_select::{MenuItem, MenuPhase, Slot, WayOut as FileSelectWayOut};
+use types::file_select::Slot;
 use types::options::{
     DissolveCursor, Language, OptionsItem, OptionsStage, Settings, SpecialItem, WayOut,
 };

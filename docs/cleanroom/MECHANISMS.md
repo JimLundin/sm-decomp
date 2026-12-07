@@ -152,7 +152,7 @@ mechanism and removes the copy.
 | Module | Its domain | Read by | Repeats |
 | --- | --- | --- | --- |
 | `types::ceres_shaft` | boss-ceres-ridley: `ShaftView`, the shaft's turned view | world-shaft-entry, the engine | |
-| `types::file_select` | screens-file-select | save-files, screens-options | |
+| `types::file_select` | screens-file-select: `Slot` and the load step | save-files | |
 | `types::item_controls` | samus-intro-turns | the engine | |
 | `types::landing_load` | world-landing-load | screens-blackout hands on `Destination` | |
 | `types::options` | screens-options | boss-ceres-ridley, save-files, screens-blackout | |

@@ -1,5 +1,6 @@
+use crate::file_select::phase::{CopyAndClear, MenuItem};
 use types::Members;
-use types::file_select::{CopyAndClear, MenuItem, Slot};
+use types::file_select::Slot;
 
 use crate::file_select::input::SaveMemory;
 use crate::menu::{self, CursorStep};
