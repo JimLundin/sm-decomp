@@ -1,9 +1,9 @@
 use crate::intro_entry::state::{ControlMapChoice, EquipmentChange, IntroEntryState, Presence};
 use types::supplies::Ammo;
 
-use crate::intro_entry::rules::Rules;
+use crate::intro_entry::rules::IntroEntryRules;
 
-pub fn apply(state: &mut IntroEntryState, rules: &Rules, change: EquipmentChange) {
+pub fn apply(state: &mut IntroEntryState, rules: &IntroEntryRules, change: EquipmentChange) {
     let Presence::Created { players_map } = state.samus else {
         return;
     };

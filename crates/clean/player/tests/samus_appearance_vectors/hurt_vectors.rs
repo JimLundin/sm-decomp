@@ -1,8 +1,8 @@
 use enum_map::EnumMap;
 use player::appearance::{
-    AppearanceState, Figure, Frame, FrameOutputs, FramePart, GrappleActivity, HurtCount, MoveEvent,
-    PaletteObservations, PaletteOpportunity, PulseColours, PulseObservations, PulseOutcome, Pulsed,
-    Reading, RoomColours, Rules, Suit, Unrecognized,
+    AppearanceFrame, AppearanceRules, AppearanceState, Figure, FrameOutputs, FramePart,
+    GrappleActivity, HurtCount, MoveEvent, PaletteObservations, PaletteOpportunity, PulseColours,
+    PulseObservations, PulseOutcome, Pulsed, Reading, RoomColours, Suit, Unrecognized,
 };
 use render::{Colour, RowColours};
 use serde::Deserialize;
@@ -213,7 +213,7 @@ fn hurt_frame(
     figure: Figure,
     push_started: bool,
     palette: PaletteOpportunity,
-) -> Frame {
+) -> AppearanceFrame {
     let mut frame = frame(given, Set::default());
     frame.inputs.figure = figure;
     frame.inputs.figure_after = figure;
@@ -292,7 +292,7 @@ fn run(vector: &HurtVector, library: &Library) {
         observations(grapple, &vector.unavailable),
     );
     let content = hurt_content(figure, library);
-    let (after, outputs) = play(before, &frame, &content, &Rules::VANILLA);
+    let (after, outputs) = play(before, &frame, &content, &AppearanceRules::VANILLA);
     let source = &vector.source;
     assert_eq!(
         after.hurt_count,
@@ -356,7 +356,7 @@ fn run_drawn(vector: &DrawnEnergyVector, library: &Library) {
         observations(GrappleActivity::Dormant, &[]),
     );
     let content = hurt_content(figure, library);
-    let (after, _) = play(before, &frame, &content, &Rules::VANILLA);
+    let (after, _) = play(before, &frame, &content, &AppearanceRules::VANILLA);
     let expected = (
         whole_energy(vector.after.drawn_energy),
         hurt_count(vector.after.count),

@@ -97,7 +97,7 @@ pub enum ProductionRules {
     LandingSite,
     Zebes(crate::production::played::zebes::Rules),
     HealthTail(Box<super::health_tail::Rules>),
-    MovementTouchdown(player::movement::Rules),
+    MovementTouchdown(player::movement::MovementRules),
     Audio,
     WeaponsContact(projectiles::Rules),
     Systems(Box<super::Rules>),

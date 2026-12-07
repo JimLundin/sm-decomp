@@ -80,11 +80,11 @@ pub struct Content {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Rules {
-    pub movement: player::movement::Rules,
-    pub appearance: player::appearance::Rules,
+    pub movement: player::movement::MovementRules,
+    pub appearance: player::appearance::AppearanceRules,
     pub camera: CameraRules,
     pub doors: rooms::doors::Rules,
-    pub health: player::health::Rules,
+    pub health: player::health::HealthRules,
     pub hud: ::hud::Rules,
     pub ceres: boss_ceres_ridley::Rules,
     pub arrival: scenes::arrival::Rules,

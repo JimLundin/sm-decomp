@@ -1,9 +1,9 @@
-use super::Rules;
+use super::MovementRules;
 use types::{Parts, fixed};
 
 #[test]
 fn the_reference_rules_agree() {
-    let r = Rules::default();
+    let r = MovementRules::default();
     for bounce in r.bounces {
         assert!(
             bounce.slower <= r.bounce,

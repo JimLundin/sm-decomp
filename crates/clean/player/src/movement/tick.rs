@@ -1,10 +1,10 @@
-use crate::movement::getaway::Slowdown;
-use crate::movement::rules::Rules;
+use crate::movement::getaway::GetawaySlowdown;
+use crate::movement::rules::MovementRules;
 use types::{Buttons, ClipEnd, Fixed, Item, Parity, Pose, Radius, Set, Touch, World};
 
-pub struct Frame<'a> {
+pub struct MovementFrame<'a> {
     pub view_left: types::Px,
-    pub getaway_slowdown: Slowdown,
+    pub getaway_slowdown: GetawaySlowdown,
     pub getaway_carry: Fixed,
     pub sprite_before_movement: types::Sprite,
     pub cinematic_active: bool,
@@ -19,20 +19,20 @@ pub struct Frame<'a> {
 }
 
 pub struct Tick<'a, W> {
-    pub frame: &'a Frame<'a>,
+    pub frame: &'a MovementFrame<'a>,
     pub body: &'a mut dyn FnMut(Pose) -> Radius,
     pub world: &'a W,
-    pub rules: &'a Rules,
+    pub rules: &'a MovementRules,
     pub reached: Vec<Touch>,
 }
 
 impl<'a, W: World> Tick<'a, W> {
     #[must_use]
     pub const fn new(
-        frame: &'a Frame<'a>,
+        frame: &'a MovementFrame<'a>,
         body: &'a mut dyn FnMut(Pose) -> Radius,
         world: &'a W,
-        rules: &'a Rules,
+        rules: &'a MovementRules,
     ) -> Self {
         Self {
             frame,

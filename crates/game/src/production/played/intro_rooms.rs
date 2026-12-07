@@ -127,7 +127,7 @@ impl Actor {
                 Some(player::appearance::StandingPlacement {
                     figure: placed,
                     remembered: self.turns.poses.last,
-                    start_slowdown: player::appearance::Slowdown::NONE,
+                    start_slowdown: player::appearance::ClipSlowdown::NONE,
                 }),
                 self.samus.figure,
                 appearance,
@@ -336,7 +336,7 @@ impl State {
                         ItemControls::Skipped => ItemControlOutcome::Skipped,
                     },
                     view_left: core::num::Wrapping(0),
-                    getaway_slowdown: player::movement::Slowdown::NONE,
+                    getaway_slowdown: player::movement::GetawaySlowdown::NONE,
                     getaway_carry: types::ZERO,
                 },
                 &world,
@@ -378,8 +378,8 @@ impl State {
 pub struct Motion<'a> {
     pub movement: &'a super::MovementContent,
     pub appearance: &'a super::AppearanceContent,
-    pub movement_rules: &'a player::movement::Rules,
-    pub appearance_rules: &'a player::appearance::Rules,
+    pub movement_rules: &'a player::movement::MovementRules,
+    pub appearance_rules: &'a player::appearance::AppearanceRules,
     pub items: types::Set<types::Item>,
     pub sounds_waiting: player::appearance::SoundsWaiting,
     pub charge: player::appearance::Charge,
@@ -437,8 +437,8 @@ pub struct ScopedContent {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ScopedRules {
-    pub movement: player::movement::Rules,
-    pub appearance: player::appearance::Rules,
+    pub movement: player::movement::MovementRules,
+    pub appearance: player::appearance::AppearanceRules,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

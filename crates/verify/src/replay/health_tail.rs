@@ -6,7 +6,7 @@ use game::production::{
     health_tail::{Content, Context, Frame, Output, State},
 };
 use game::state::owned::OwnedState;
-use player::health::{EnergyAmount, EnergyLoss, Impact, ProtectionFrames, Rules, Warning};
+use player::health::{EnergyAmount, EnergyLoss, HealthRules, Impact, ProtectionFrames, Warning};
 use serde::{Deserialize, Serialize};
 use types::WholeEnergy;
 
@@ -290,7 +290,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         map: hud.map(&record.wram)?.clone(),
     }));
     let rules = ProductionRules::HealthTail(Box::new(game::production::health_tail::Rules {
-        health: Rules::REFERENCE,
+        health: HealthRules::REFERENCE,
         hud: ::hud::Rules::reference(),
     }));
     let production = Production::admit(

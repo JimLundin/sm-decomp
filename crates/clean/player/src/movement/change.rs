@@ -9,7 +9,7 @@ use crate::movement::rules::Lowers;
 use crate::movement::run::Dashing;
 use crate::movement::samus::Samus;
 use crate::movement::situation::ENTERING;
-use crate::movement::tick::{Frame, Tick};
+use crate::movement::tick::{MovementFrame, Tick};
 use crate::movement::vertical::Contact;
 use types::button::JUMP;
 use types::{
@@ -252,7 +252,7 @@ impl Samus {
 pub fn transition_firing_aim(
     old: types::Pose,
     new: types::Pose,
-    frame: &Frame,
+    frame: &MovementFrame,
 ) -> Option<FiringDirection> {
     if old == new {
         return None;

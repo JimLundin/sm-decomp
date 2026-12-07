@@ -1,6 +1,6 @@
 use super::audio::Content as AudioContent;
 use super::{AdmissionFault, MovementContent, MovementInputs, ProductionFault, Unsupported};
-use player::appearance::{Air, Figure, HerMoves, LandingAtmosphereCleared, UnsupportedAir};
+use player::appearance::{Air, AppearanceMoves, Figure, LandingAtmosphereCleared, UnsupportedAir};
 use serde::{Deserialize, Serialize};
 use sound::frame::FrameCadence;
 use sound::{CueId, Offer, OfferCurrent, QueueAllowance};
@@ -57,7 +57,7 @@ pub(super) fn advance(
     state: &mut State,
     content: &MovementContent,
     audio: &AudioContent,
-    rules: &player::movement::Rules,
+    rules: &player::movement::MovementRules,
     input: &Input<'_>,
 ) -> Result<Outputs, ProductionFault> {
     if input.movement.sprite_before_movement != state.figure.sprite {
@@ -95,7 +95,7 @@ pub(super) fn advance(
             allowance: offer.allowance,
         })
         .collect();
-    let moves = HerMoves::Moved {
+    let moves = AppearanceMoves::Moved {
         pose_change: movement.pose_change.map(|pose| Figure {
             pose,
             sprite: movement.sprite,

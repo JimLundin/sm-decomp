@@ -9,7 +9,7 @@ use types::{Action, Direction, Parts, Side, ZERO, button, fixed};
 const NO_PASS: GetawayInputs = GetawayInputs {
     view_left: Wrapping(0),
     pass: None,
-    slowdown: player::movement::Slowdown::NONE,
+    slowdown: player::movement::GetawaySlowdown::NONE,
     carry: ZERO,
 };
 
@@ -237,7 +237,7 @@ fn slowdown_precedes_signed_room_carry_and_the_move_can_reverse() {
     let mut at_block = her.clone();
     at_block.movement.position.x = fixed(Wrapping(107), 0x8000);
     let with_room_carry = GetawayInputs {
-        slowdown: player::movement::Slowdown::new(1).unwrap(),
+        slowdown: player::movement::GetawaySlowdown::new(1).unwrap(),
         carry: fixed(Wrapping(2), 0x4000),
         ..NO_PASS
     };

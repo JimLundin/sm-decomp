@@ -1,4 +1,6 @@
-use player::appearance::{AppearanceState, CannonDelay, Frame, FramePart, HurtCount, Rules};
+use player::appearance::{
+    AppearanceFrame, AppearanceRules, AppearanceState, CannonDelay, FramePart, HurtCount,
+};
 use serde::{Deserialize, Deserializer};
 use types::item_controls::{ItemControlAnswer, ItemControlOutcome};
 use types::supplies::{Ammo, Selectable};
@@ -144,7 +146,7 @@ fn frame_of<'a>(
     step: &HistoryStep,
     file: &VectorFile,
     library: &'a Library,
-) -> Option<(Frame, VectorContent<'a>)> {
+) -> Option<(AppearanceFrame, VectorContent<'a>)> {
     let standing = VectorInputs {
         pose: "Upright Still Right Forward".to_owned(),
         ..VectorInputs::default()
@@ -185,7 +187,7 @@ fn frame_of<'a>(
                 ),
             },
         };
-    let played = Frame {
+    let played = AppearanceFrame {
         item_controls,
         ..frame(given, parts)
     };
@@ -208,7 +210,7 @@ fn run_history(history: &CannonHistory, file: &VectorFile, library: &Library) {
     for (at, step) in history.steps.iter().enumerate() {
         step.validate();
         if let Some((frame, content)) = frame_of(step, file, library) {
-            let (after, outputs) = play(appearance, &frame, &content, &Rules::VANILLA);
+            let (after, outputs) = play(appearance, &frame, &content, &AppearanceRules::VANILLA);
             let unchanged = if step.kind == Operation::Initialize {
                 assert_eq!(
                     after,

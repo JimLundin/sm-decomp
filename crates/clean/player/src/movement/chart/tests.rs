@@ -1,6 +1,6 @@
 use super::{Moment, Reading, table};
 use crate::movement::rows::{BACK, FORWARD, Met, Next, Row, RowId, Situation, Test};
-use crate::movement::rules::Rules;
+use crate::movement::rules::MovementRules;
 use crate::movement::situation::{CLASSES, UnknownPose, classify};
 use core::num::Wrapping;
 use types::Action::{Crouching, Morphing, Rolling, StandingUp, Unmorphing};
@@ -30,10 +30,10 @@ fn every_outcome() -> Vec<(&'static Next, String)> {
 
 #[test]
 fn a_crouch_and_a_morph_lower_her_by_their_distances() {
-    let adjusted = Rules {
+    let adjusted = MovementRules {
         crouch_lowers: px(Wrapping(6)),
         morph_lowers: px(Wrapping(11)),
-        ..Rules::default()
+        ..MovementRules::default()
     };
     for (next, row) in every_outcome() {
         let lowered = next.lower.map(|by| adjusted.lowers(by));
@@ -45,7 +45,7 @@ fn a_crouch_and_a_morph_lower_her_by_their_distances() {
         };
         assert_eq!(lowered, expected, "the row {row}");
     }
-    let vanilla = Rules::default();
+    let vanilla = MovementRules::default();
     assert_eq!(vanilla.crouch_lowers, px(Wrapping(5)), "the crouch's 5 px");
     assert_eq!(vanilla.morph_lowers, px(Wrapping(9)), "the morph's 9 px");
 }

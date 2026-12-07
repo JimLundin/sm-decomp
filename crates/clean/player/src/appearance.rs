@@ -28,7 +28,7 @@ pub use body::{
 };
 pub use cannon::CannonDelay;
 pub use clip::{
-    Branch, Clip, Control, Frames, Hold, Instruction, Pace, Paces, ShownFrames, Slowdown, Step,
+    Branch, Clip, ClipSlowdown, Control, Frames, Hold, Instruction, Pace, Paces, ShownFrames, Step,
 };
 pub use colours::{
     ChargeGlowPosition, ColourEffect, ColourSequences, DryColourOutcome, DryColourReset, HurtCount,
@@ -51,8 +51,10 @@ pub use inputs::{
 pub use passage::{PassageBodies, PassageDrawing};
 pub use placement::StandingPlacement;
 pub use reach::{ElevatorReach, StandingClip};
-pub use rules::Rules;
+pub use rules::AppearanceRules;
 pub use sounds::{GraphicalContact, Sound, SoundOffer, SoundQueue};
 pub use state::{Animation, AppearanceState, Laps, LapsLeft, Playhead};
-pub use touchdown::{Air, HerMoves, LandingAtmosphereCleared, MissingHalfHeight, UnsupportedAir};
-pub use update::{Frame, FrameOutputs, FramePart, update};
+pub use touchdown::{
+    Air, AppearanceMoves, LandingAtmosphereCleared, MissingHalfHeight, UnsupportedAir,
+};
+pub use update::{AppearanceFrame, FrameOutputs, FramePart, update};

@@ -98,7 +98,7 @@ impl ProtectionFrames {
 }
 
 impl Warning {
-    const fn judged(self, whole: WholeEnergy, rules: Rules) -> (Self, WarningSound) {
+    const fn judged(self, whole: WholeEnergy, rules: HealthRules) -> (Self, WarningSound) {
         let low = whole.get() <= rules.warning_threshold.get();
         match (self, low) {
             (Self::Off, true) => (Self::On, WarningSound::Start),
@@ -124,11 +124,11 @@ pub struct PlayedFrame {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Rules {
+pub struct HealthRules {
     pub warning_threshold: WholeEnergy,
 }
 
-impl Rules {
+impl HealthRules {
     pub const REFERENCE: Self = Self {
         warning_threshold: REFERENCE_WARNING_THRESHOLD,
     };
@@ -149,7 +149,7 @@ impl State {
     }
 
     #[must_use]
-    pub const fn play_frame(self, impact: Impact, rules: &Rules) -> PlayedFrame {
+    pub const fn play_frame(self, impact: Impact, rules: &HealthRules) -> PlayedFrame {
         let (energy, protection_drawn) = self.hit(impact);
         let energy = energy.reduced_by(self.pending_loss);
         let (warning, warning_sound) = self.warning.judged(energy.whole, *rules);

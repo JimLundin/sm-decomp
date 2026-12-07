@@ -68,7 +68,7 @@ pub(super) struct TurnInputs {
     pub hurt: player::appearance::PulseObservations,
     pub item_controls: types::item_controls::ItemControlOutcome,
     pub view_left: Px,
-    pub getaway_slowdown: player::movement::Slowdown,
+    pub getaway_slowdown: player::movement::GetawaySlowdown,
     pub getaway_carry: types::Fixed,
 }
 
@@ -89,7 +89,7 @@ impl From<&Inputs> for TurnInputs {
             },
             item_controls: types::item_controls::ItemControlOutcome::Skipped,
             view_left: Wrapping(0),
-            getaway_slowdown: player::movement::Slowdown::NONE,
+            getaway_slowdown: player::movement::GetawaySlowdown::NONE,
             getaway_carry: types::ZERO,
         }
     }
@@ -99,8 +99,8 @@ impl From<&Inputs> for TurnInputs {
 pub struct TurnContent<'a> {
     pub movement: &'a super::MovementContent,
     pub appearance: &'a super::AppearanceContent,
-    pub movement_rules: &'a player::movement::Rules,
-    pub appearance_rules: &'a player::appearance::Rules,
+    pub movement_rules: &'a player::movement::MovementRules,
+    pub appearance_rules: &'a player::appearance::AppearanceRules,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -110,7 +110,7 @@ pub struct GetawayPass;
 pub struct GetawayInputs {
     pub view_left: Px,
     pub pass: Option<GetawayPass>,
-    pub slowdown: player::movement::Slowdown,
+    pub slowdown: player::movement::GetawaySlowdown,
     pub carry: types::Fixed,
 }
 
@@ -260,7 +260,7 @@ impl State {
             })
         };
         let heading = |pose| content.movement.cannon_heading(pose);
-        let frame = player::movement::Frame {
+        let frame = player::movement::MovementFrame {
             sprite_before_movement: start.sprite,
             cinematic_active: inputs.activities[player::appearance::Activity::Cinematic],
             pad: inputs.held,

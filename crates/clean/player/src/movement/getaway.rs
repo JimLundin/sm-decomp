@@ -24,10 +24,10 @@ impl Getaway {
 const MOST_HALVINGS: u16 = 5;
 
 types::bounded_quantity! {
-    pub struct Slowdown(Bounded<u8, 0, MOST_HALVINGS>) as u8;
+    pub struct GetawaySlowdown(Bounded<u8, 0, MOST_HALVINGS>) as u8;
 }
 
-impl Slowdown {
+impl GetawaySlowdown {
     pub const NONE: Self = Self(Bounded::LOWEST);
     const MAX_APPLIED: u8 = 4;
 

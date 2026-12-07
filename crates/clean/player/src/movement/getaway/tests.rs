@@ -14,7 +14,7 @@ fn signed_clamp_keeps_the_fractional_word() {
 
 #[test]
 fn slowdown_uses_the_wrapped_sum_as_unsigned() {
-    let halves = Slowdown::new(1).unwrap();
+    let halves = GetawaySlowdown::new(1).unwrap();
     assert_eq!(
         displacement(
             halves.reduce(num::Wrapping(0xFFFF_0001_u32) + num::Wrapping(0x0002_0000)),

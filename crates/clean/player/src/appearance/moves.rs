@@ -2,7 +2,7 @@ use types::Parts;
 
 use crate::appearance::clip::{Clip, Frames, Step};
 use crate::appearance::inputs::{Inputs, MoveEvent};
-use crate::appearance::rules::Rules;
+use crate::appearance::rules::AppearanceRules;
 use crate::appearance::state::Playhead;
 
 #[must_use]
@@ -15,7 +15,7 @@ pub fn recoil_restart(inputs: &Inputs, clip_after: &Clip) -> Playhead {
 }
 
 #[must_use]
-pub fn standing_restart(playhead: Playhead, inputs: &Inputs, rules: &Rules) -> Playhead {
+pub fn standing_restart(playhead: Playhead, inputs: &Inputs, rules: &AppearanceRules) -> Playhead {
     if !inputs.moves[MoveEvent::StandingRestart] {
         return playhead;
     }
@@ -38,7 +38,12 @@ pub fn wall_jump_ready(playhead: Playhead, inputs: &Inputs, clip: &Clip) -> Play
 }
 
 #[must_use]
-pub fn fast_fall(playhead: Playhead, inputs: &Inputs, clip: &Clip, rules: &Rules) -> Playhead {
+pub fn fast_fall(
+    playhead: Playhead,
+    inputs: &Inputs,
+    clip: &Clip,
+    rules: &AppearanceRules,
+) -> Playhead {
     let ahead = clip.fast_fall.filter(|&step| playhead.step < step);
     match ahead {
         Some(step) if inputs.vertical_speed.size() >= rules.fast_fall_speed => Playhead {
@@ -50,7 +55,12 @@ pub fn fast_fall(playhead: Playhead, inputs: &Inputs, clip: &Clip, rules: &Rules
 }
 
 #[must_use]
-pub fn rising_hold(playhead: Playhead, inputs: &Inputs, clip: &Clip, rules: &Rules) -> Playhead {
+pub fn rising_hold(
+    playhead: Playhead,
+    inputs: &Inputs,
+    clip: &Clip,
+    rules: &AppearanceRules,
+) -> Playhead {
     let holds = !inputs.heading_down
         && clip.rising == Some(playhead.step)
         && playhead.time_left == Frames::LAST;

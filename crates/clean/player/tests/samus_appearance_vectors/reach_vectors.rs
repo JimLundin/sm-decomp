@@ -1,6 +1,6 @@
 use player::appearance::{
-    AppearanceState, Clip, Control, Dash, DashReport, ElevatorReach, FramePart, Frames,
-    Instruction, MoveEvent, Playhead, Rules, Sound, StandingClip, StandingPlacement, Step,
+    AppearanceRules, AppearanceState, Clip, Control, Dash, DashReport, ElevatorReach, FramePart,
+    Frames, Instruction, MoveEvent, Playhead, Sound, StandingClip, StandingPlacement, Step,
 };
 use serde::Deserialize;
 use types::{Side, set_of};
@@ -73,7 +73,12 @@ impl RecoilVector {
                 time_left: Frames(given.left),
             })
         };
-        let (after, outputs) = play(state(&self.before), &frame, &content, &Rules::VANILLA);
+        let (after, outputs) = play(
+            state(&self.before),
+            &frame,
+            &content,
+            &AppearanceRules::VANILLA,
+        );
         let (id, source) = (&self.id, &self.source);
         assert_eq!(after, state(&self.after), "{id} ({source}): her State");
         let spin_ended = asked(&outputs) == [Sound::SpinEnded];

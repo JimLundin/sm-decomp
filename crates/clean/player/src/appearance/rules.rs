@@ -14,7 +14,7 @@ const RISING_COUNT: u16 = 3;
 const RISING_FRAMES: ShownFrames = ShownFrames::constant::<RISING_COUNT>();
 
 #[derive(Clone, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
-pub struct Rules {
+pub struct AppearanceRules {
     pub breathing_threshold: u16,
     pub restart_frames: ShownFrames,
     pub fast_fall_speed: Fixed,
@@ -23,7 +23,7 @@ pub struct Rules {
     pub laps_per_stage: EnumMap<BoostStage, Laps>,
 }
 
-impl Rules {
+impl AppearanceRules {
     pub const VANILLA: Self = Self {
         breathing_threshold: 30,
         restart_frames: RESTART_FRAMES,

@@ -317,7 +317,7 @@ No source crash is reproduced.
   - `RingProtection` (`State::apply_ring_protection`)
   - `EnergyRefilled` (`State`, `State::refilled`)
   - `LowEnergyWarning` (`PlayedFrame::warning_sound`, `REFERENCE_THRESHOLD_COUNT`,
-    `REFERENCE_WARNING_THRESHOLD`, `Rules`, `Rules::REFERENCE`, `State`, `Warning`,
+    `REFERENCE_WARNING_THRESHOLD`, `HealthRules`, `HealthRules::REFERENCE`, `State`, `Warning`,
     `Warning::judged`, `WarningSound`)
   - `PeriodicLoss` (`BORROW`, `BORROWED_COUNT`, `EnergyAmount`, `EnergyAmount::ZERO`,
     `EnergyAmount::reduced_by`, `EnergyLoss`, `EnergyLoss::ZERO`, `State`)

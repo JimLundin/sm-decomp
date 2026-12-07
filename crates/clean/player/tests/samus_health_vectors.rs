@@ -1,5 +1,5 @@
 use player::health::{
-    EnergyAmount, EnergyLoss, Impact, PlayedFrame, ProtectionFrames, Rules, State, Warning,
+    EnergyAmount, EnergyLoss, HealthRules, Impact, PlayedFrame, ProtectionFrames, State, Warning,
     WarningSound,
 };
 use serde::Deserialize;
@@ -132,10 +132,12 @@ fn restored(state: State) -> Result<State, Box<dyn std::error::Error>> {
 }
 
 impl Vector {
-    fn rules(&self) -> Rules {
-        self.rules.as_ref().map_or(Rules::REFERENCE, |rules| Rules {
-            warning_threshold: rules.warning_threshold,
-        })
+    fn rules(&self) -> HealthRules {
+        self.rules
+            .as_ref()
+            .map_or(HealthRules::REFERENCE, |rules| HealthRules {
+                warning_threshold: rules.warning_threshold,
+            })
     }
 }
 
@@ -343,7 +345,7 @@ fn check_independent_loss(mut state: State, pending: u16, fraction: u16) -> Test
     let mut fresh = restored(state)?;
     assert_eq!(fresh, state);
     for threshold in [0, 30, 32767] {
-        let rules = Rules {
+        let rules = HealthRules {
             warning_threshold: WholeEnergy::try_from(threshold)?,
         };
         fresh = restored(state)?;
@@ -385,7 +387,7 @@ fn excess_fractional_loss_clears_nonzero_starting_fraction() -> TestResult {
         protection: ProtectionFrames::HIT_GRANT,
     };
 
-    let played = state.play_frame(Impact::Absent, &Rules::REFERENCE);
+    let played = state.play_frame(Impact::Absent, &HealthRules::REFERENCE);
     assert_eq!(
         played.state,
         State {
@@ -408,11 +410,11 @@ fn excess_fractional_loss_clears_nonzero_starting_fraction() -> TestResult {
 
 #[test]
 fn checked_ranges() -> TestResult {
-    assert_eq!(Rules::REFERENCE.warning_threshold.get(), 30);
+    assert_eq!(HealthRules::REFERENCE.warning_threshold.get(), 30);
     assert_eq!(WholeEnergy::MAX.get(), 32767);
     assert!(WholeEnergy::new(32768).is_none());
-    assert!(toml::from_str::<Rules>("warning_threshold = 32768").is_err());
-    assert!(toml::from_str::<Rules>("warning_threshold = -1").is_err());
+    assert!(toml::from_str::<HealthRules>("warning_threshold = 32768").is_err());
+    assert!(toml::from_str::<HealthRules>("warning_threshold = -1").is_err());
     let state = independent_state(32767, 65535, Warning::On)?;
     let text = toml::to_string(&state)?;
     assert!(toml::from_str::<State>(&text.replace("32767", "32768")).is_err());
@@ -432,7 +434,7 @@ fn checked_ranges() -> TestResult {
 #[test]
 fn a_frame_spent_without_protection_leaves_none() -> TestResult {
     let state = independent_state(99, 0, Warning::Off)?;
-    let played = state.play_frame(Impact::Absent, &Rules::REFERENCE);
+    let played = state.play_frame(Impact::Absent, &HealthRules::REFERENCE);
     assert_eq!(played.protection_drawn, ProtectionFrames::ZERO);
     assert_eq!(played.state.protection, ProtectionFrames::ZERO);
     Ok(())

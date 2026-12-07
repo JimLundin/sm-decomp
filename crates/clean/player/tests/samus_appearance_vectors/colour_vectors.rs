@@ -1,10 +1,10 @@
 use std::collections::BTreeMap;
 
 use player::appearance::{
-    AppearanceState, CannonDelay, ChargeGlowPosition, ColourEffect, ColourSequences,
-    DryColourOutcome, DryColourReset, Frame, FrameOutputs, HurtCount, LiquidLevel,
-    PaletteObservations, PaletteOpportunity, PulseObservations, Reading, Rules, Suit, Unrecognized,
-    VisorDelay, VisorStep, update,
+    AppearanceFrame, AppearanceRules, AppearanceState, CannonDelay, ChargeGlowPosition,
+    ColourEffect, ColourSequences, DryColourOutcome, DryColourReset, FrameOutputs, HurtCount,
+    LiquidLevel, PaletteObservations, PaletteOpportunity, PulseObservations, Reading, Suit,
+    Unrecognized, VisorDelay, VisorStep, update,
 };
 use render::{Colour, PALETTE_SLOTS, Palette, Palettes};
 use serde::de::DeserializeOwned;
@@ -313,13 +313,14 @@ fn play_frame(
             Bank::Target => kept.palettes.target = colours,
         }
     }
-    let frame = Frame {
+    let frame = AppearanceFrame {
         palette: opportunity,
         ..frame(inputs, Set::default())
     };
     let content = library.without_clips();
-    let (appearance, outputs) = update(kept.appearance, &frame, &content, &Rules::VANILLA)
-        .expect("expected a frame without movement to read no clip");
+    let (appearance, outputs) =
+        update(kept.appearance, &frame, &content, &AppearanceRules::VANILLA)
+            .expect("expected a frame without movement to read no clip");
     let after = restored(&Kept {
         appearance,
         palettes: kept.palettes,
