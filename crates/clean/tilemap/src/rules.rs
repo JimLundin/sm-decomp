@@ -1,13 +1,15 @@
 use std::borrow::Cow;
 
 use enum_map::{Enum, EnumMap};
-use types::{Family, Heading, HitBy, Look, MetAs, Motion, Picture, Script, Set, Way, by_member};
+use types::{Heading, Look, MetAs, Picture, Set, Way, by_member};
 
 use types::room_cell::{CellKind, ReactingBody};
 
+use crate::block_program::{Family, Script};
 use crate::cells::plain;
 use crate::drawing::DrawLimits;
-use crate::inputs::Meeting;
+use crate::frame::Motion;
+use crate::inputs::{HitBy, Meeting};
 use crate::report::Answer;
 
 #[derive(Clone, Debug, PartialEq, Eq)]

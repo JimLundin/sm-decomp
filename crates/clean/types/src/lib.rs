@@ -927,50 +927,9 @@ pub enum ScreenKind {
 
 pub type Screen = Pair<u16>;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Point {
-    Top,
-    Centre,
-    Bottom,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
-pub enum HitBy {
-    Beam,
-    Bomb,
-    Grapple,
-    Missile,
-    PowerBomb,
-    SuperMissile,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
-pub enum Motion {
-    Dashing,
-    Shinesparking,
-    ScrewAttacking,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, serde::Serialize, serde::Deserialize)]
-pub enum Family {
-    Bomb,
-    Crumble,
-    PowerBomb,
-    Shot,
-    Speed,
-    SuperMissile,
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, serde::Serialize, serde::Deserialize)]
 pub enum MetAs {
     Bomb,
     Crumble,
     Shot,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, serde::Serialize, serde::Deserialize)]
-pub enum Script {
-    Broken,
-    Revealed,
-    Touched,
 }

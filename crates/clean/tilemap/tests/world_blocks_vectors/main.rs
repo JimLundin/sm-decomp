@@ -12,11 +12,12 @@ use tilemap::block_program::{
     PatternLine, Reaction, SoundRequest, content_frames,
 };
 use tilemap::{
-    Answer, Bodies, BodySpan, CellMet, Change, DoorLeads, FirstStep, Frame, HitRule, HoldUntilRun,
-    Line, Meeting, OtherDraw, OtherParts, PLACE_COUNT, Place, PlaceNumber, Placement, Places,
-    Refused, Report, Request, RoomCells, RoomContent, Row, Rules, Run, Running, SCREEN_COUNT,
-    ScreenChange, Screens, ScreensAtStart, ScreensSize, ScrollReaction, SlopeShape, SpanStart,
-    SpanWay, Start, Starter, State, SurfaceDepth, TouchRule, Touched, View,
+    Answer, Bodies, BodySpan, CellMet, Change, DoorLeads, Family, FirstStep, Frame, HitBy, HitRule,
+    HoldUntilRun, Line, Meeting, Motion, OtherDraw, OtherParts, PLACE_COUNT, Place, PlaceNumber,
+    Placement, Places, Point, Refused, Report, Request, RoomCells, RoomContent, Row, Rules, Run,
+    Running, SCREEN_COUNT, ScreenChange, Screens, ScreensAtStart, ScreensSize, Script,
+    ScrollReaction, SlopeShape, SpanStart, SpanWay, Start, Starter, State, SurfaceDepth, TouchRule,
+    Touched, View,
 };
 use types::program::{self, At, Cursor, Frames, Program, StepIndex};
 use types::room_cell::{
@@ -24,8 +25,8 @@ use types::room_cell::{
     ReactingKind, ReactingMark, ReactionName, ReactsTo, RoomCell, SlopeMark, StandInWay,
 };
 use types::{
-    Block, Cell, Family, Flip, GridCell, Heading, HitBy, Look, MetAs, Motion, Pair, Picture, Point,
-    ScreenKind, Script, Set, Slope, SlopeFaces, SlopeFactor, Way,
+    Block, Cell, Flip, GridCell, Heading, Look, MetAs, Pair, Picture, ScreenKind, Set, Slope,
+    SlopeFaces, SlopeFactor, Way,
 };
 
 pub mod support {

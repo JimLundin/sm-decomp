@@ -1,9 +1,17 @@
-use types::{Cell, Motion, Set};
+use enum_map::Enum;
+use types::{Cell, Set};
 
 use crate::cells::RoomCells;
 use crate::drawing::View;
 use crate::inputs::{Request, Run};
 use crate::places::{OtherParts, Place, PlaceNumber, Places};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
+pub enum Motion {
+    Dashing,
+    Shinesparking,
+    ScrewAttacking,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Frame<'a> {
