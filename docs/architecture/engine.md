@@ -197,7 +197,7 @@ slope cell holds its resolved `TerrainGeometry` and its flag. Checkpoints keep t
 ### The weapon table: `WeaponRow` (#1171)
 
 - **Lives in** `crates/clean/types/src/weapons.rs` for the rows, and
-  `crates/clean/weapons_projectiles/src/domain.rs` for the content the model reads.
+  `crates/clean/projectiles/src/domain.rs` for the content the model reads.
 - **Holds** a `WeaponRow` per beam, missile and bomb, with its `Motion`. A new weapon on an
   existing motion is one row.
 - **Replaces** separate firing, flight, collision and trail code for beams and missiles, the

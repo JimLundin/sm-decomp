@@ -96,13 +96,7 @@ impl Battle {
         parity: Parity,
         motion: &rooms::Motion<'_>,
         content: &ActorsContent,
-    ) -> Result<
-        (
-            Vec<weapons_projectiles::MissileCandidate>,
-            Vec<super::Sound>,
-        ),
-        Fault,
-    > {
+    ) -> Result<(Vec<projectiles::MissileCandidate>, Vec<super::Sound>), Fault> {
         let x = room.actor.samus.movement.position.x.pixel();
         let phase = self.playback.phase();
         let turn = self
@@ -172,7 +166,7 @@ impl Battle {
         frame: &FrameAwaitingReply<'_>,
         parity: Parity,
         room: &rooms::State,
-        candidates: Vec<weapons_projectiles::MissileCandidate>,
+        candidates: Vec<projectiles::MissileCandidate>,
         normal: RowColours,
     ) -> flashback::Effects {
         let play = flashback::RoomPlay {

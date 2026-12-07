@@ -10,8 +10,8 @@ use game::{
     state::video::Oam,
 };
 use hud::Selection;
+use projectiles as w1;
 use types::supplies::Stock;
-use weapons_projectiles as w1;
 
 pub(super) const STOCK: &str = "weapons.intro-stock";
 pub(super) const CLOCK: &str = "weapons.intro-spacing";

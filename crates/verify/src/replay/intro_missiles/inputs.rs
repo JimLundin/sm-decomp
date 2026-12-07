@@ -8,7 +8,7 @@ use game::production::{
 };
 use import::rom::{Lorom, RomAddress};
 use oracle_record::FrameRecord;
-use weapons_projectiles as w1;
+use projectiles as w1;
 
 const DRAW_GATE: usize = 0x1a57;
 const BEAT: usize = 0x1a51;

@@ -161,6 +161,7 @@ dependencies = [
  "enum-map",
  "hud",
  "player",
+ "projectiles",
  "render",
  "rooms",
  "save_files",
@@ -172,7 +173,6 @@ dependencies = [
  "sound",
  "tilemap",
  "types",
- "weapons_projectiles",
 ]
 
 [[package]]
@@ -283,6 +283,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "985e7ec9bb745e6ce6535b544d84d6cd6f7ad8bd711c398938ae983b91a766d9"
 dependencies = [
  "unicode-ident",
+]
+
+[[package]]
+name = "projectiles"
+version = "0.1.0"
+dependencies = [
+ "enum-map",
+ "serde",
+ "toml",
+ "types",
+ "vector_file",
 ]
 
 [[package]]
@@ -566,6 +577,7 @@ dependencies = [
  "import",
  "oracle_record",
  "player",
+ "projectiles",
  "render",
  "rooms",
  "save_files",
@@ -577,18 +589,6 @@ dependencies = [
  "tilemap",
  "toml",
  "types",
- "weapons_projectiles",
-]
-
-[[package]]
-name = "weapons_projectiles"
-version = "0.1.0"
-dependencies = [
- "enum-map",
- "serde",
- "toml",
- "types",
- "vector_file",
 ]
 
 [[package]]

@@ -19,7 +19,7 @@ effects = { path = "../clean/effects" }
 save_files = { path = "../clean/save_files" }
 player = { path = "../clean/player" }
 rooms = { path = "../clean/rooms" }
-weapons_projectiles = { path = "../clean/weapons_projectiles" }
+projectiles = { path = "../clean/projectiles" }
 enemy_interactions = { path = "../clean/enemy_interactions" }
 scenes = { path = "../clean/scenes" }
 render = { path = "../clean/render" }
