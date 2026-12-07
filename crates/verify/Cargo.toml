@@ -18,7 +18,6 @@ game_time = { path = "../clean/game_time" }
 effects = { path = "../clean/effects" }
 samus_health = { path = "../clean/samus_health" }
 run_progress = { path = "../clean/run_progress" }
-screens_blackout = { path = "../clean/screens_blackout" }
 save_files = { path = "../clean/save_files" }
 samus_appearance = { path = "../clean/samus_appearance" }
 samus_movement = { path = "../clean/samus_movement" }

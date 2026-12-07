@@ -4,7 +4,7 @@ use types::save_files::ExploredCells;
 use types::supplies::Supplies;
 use types::{Facing, Pair, Px, WholeEnergy};
 
-use crate::state::StatusBarFrames;
+use crate::blackout::state::StatusBarFrames;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Health {

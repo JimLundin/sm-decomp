@@ -841,7 +841,7 @@ impl<'a> Run<'a> {
         let standing_view = self.state.passage.room.entry.view.transform();
         let before = (
             types::ceres_blackout::FinishedPasses(self.state.frame.finished_frames),
-            screens_blackout::StatusBarFrames(self.state.frame.count.0),
+            scenes::blackout::StatusBarFrames(self.state.frame.count.0),
         );
         let outputs = self
             .state
@@ -962,7 +962,7 @@ impl<'a> Run<'a> {
         (reach, mode): (Option<boss_ceres_ridley::ElevatorLock>, Option<ModeKind>),
         before: (
             types::ceres_blackout::FinishedPasses,
-            screens_blackout::StatusBarFrames,
+            scenes::blackout::StatusBarFrames,
         ),
         worked: bool,
         view: game::state::video::Mode7,

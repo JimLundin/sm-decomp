@@ -152,7 +152,7 @@ the handoff. Explosion setup owns subsequent changes to those that it uses.
 
 ## Source references
 
-- [src/scene.rs](../../crates/clean/screens_blackout/src/scene.rs)
+- [src/blackout/scene.rs](../../crates/clean/scenes/src/blackout/scene.rs)
   - `CutsMakeWork` (`Request::FinishSaveWrite`, `begin`, `publish`, `save_completed`)
   - `DepartureHandoff` (`MUSIC_STOP_DELAY`, `Request::CaptureEscapeSave`,
     `Request::DisableShaftInterrupts`, `Request::DispatchExplosion`, `Request::PrepareSpriteOnly`,

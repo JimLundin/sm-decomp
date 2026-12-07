@@ -12,12 +12,12 @@ pub use hud::{HudContent, LockedHud};
 use interface_hud::{Countdown, CountdownInputs, CountdownPicture, FinishedFrames};
 pub use live_room::{LiveRoom, ReadyForBlank, TransferFault};
 pub use picture::Platform;
-use screens_blackout::{
+use scenes::blackout::{
     BlackoutPhase, BlackoutState, DepartureHandoff, FlightRoute, Health, Mover, OrdinaryHudInputs,
     ShaftStage, TimerActivity, TimerCentiseconds, TimerSprite, WorkPass,
 };
-use screens_blackout::{Cut as Part, PassSprite, Reach, RoomPass, Surroundings};
-pub use screens_blackout::{Request, RoomWork, SoundChannel};
+use scenes::blackout::{Cut as Part, PassSprite, Reach, RoomPass, Surroundings};
+pub use scenes::blackout::{Request, RoomWork, SoundChannel};
 use serde::{Deserialize, Serialize};
 use types::light::ScreenLight;
 use types::save_files::{ExploredCells, PendingAction, RunSnapshot};
@@ -239,7 +239,7 @@ impl State {
         if cut.standing.is_some() {
             return Err(Fault::StandingPicture);
         }
-        Ok(screens_blackout::advance(&mut self.owners.scene, part))
+        Ok(scenes::blackout::advance(&mut self.owners.scene, part))
     }
 
     fn begin(
@@ -264,7 +264,7 @@ impl State {
             language,
         };
         let mut asked = o.scene.clone();
-        let plan = screens_blackout::advance(
+        let plan = scenes::blackout::advance(
             &mut asked,
             Part::Begin(surroundings(Reach::NotReached, Vec::new())),
         );
@@ -276,7 +276,7 @@ impl State {
             return Ok(plan);
         };
         let (reach, timer_sprites) = self.room(pass, reached, standing, content)?;
-        let requests = screens_blackout::advance(
+        let requests = scenes::blackout::advance(
             &mut self.owners.scene,
             Part::Begin(surroundings(reach, timer_sprites)),
         );
@@ -367,7 +367,7 @@ impl State {
         let unpublished = matches!(scene.pass, WorkPass::Prepared(_));
         if cut.publish {
             let colours = picture::colours(&self.video.batch.cgram)?;
-            screens_blackout::advance(scene, Part::Published(Box::new(colours)));
+            scenes::blackout::advance(scene, Part::Published(Box::new(colours)));
             if unpublished && matches!(scene.pass, WorkPass::Finished) {
                 if self.video.batch.sprites.0 != 0 {
                     self.video.batch.finalise_oam();

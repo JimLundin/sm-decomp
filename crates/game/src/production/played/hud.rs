@@ -91,10 +91,10 @@ impl super::State {
     #[must_use]
     pub fn ordinary_hud(
         &self,
-        (stock, room): (screens_blackout::StatusBarStock, screens_blackout::RoomName),
-    ) -> Option<screens_blackout::OrdinaryHudInputs> {
+        (stock, room): (scenes::blackout::StatusBarStock, scenes::blackout::RoomName),
+    ) -> Option<scenes::blackout::OrdinaryHudInputs> {
         let at = self.samus.movement.position;
-        Some(screens_blackout::OrdinaryHudInputs {
+        Some(scenes::blackout::OrdinaryHudInputs {
             stock,
             facing: self.samus.movement.pose.facing,
             position: Pair {

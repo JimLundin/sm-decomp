@@ -1,6 +1,6 @@
 use super::*;
 use ::save_files::SaveFormat;
-use screens_blackout::{
+use scenes::blackout::{
     BlackoutTimer, FinishedPasses, PreparedPicture, PublishedPicture, RoomName, StatusBarFrames,
     StatusBarStock, TimerSprite, WaitPasses,
 };

@@ -1,6 +1,7 @@
 #![cfg(not(doctest))]
 
 pub mod arrival;
+pub mod blackout;
 pub mod boot;
 pub mod departure;
 pub mod discovery;
