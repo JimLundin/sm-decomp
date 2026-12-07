@@ -2,10 +2,10 @@ use super::{
     compare::Observation, data_failure, index::NativeProjection, native_search::Coordinates,
     result::Outcome,
 };
+use player::movement::Direction;
 use serde::de::{DeserializeOwned, IgnoredAny};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
-use types::Direction;
 
 const REACHED: &str = "movement.reached.complete";
 const INSIDE: &str = "movement.inside";

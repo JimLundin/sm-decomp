@@ -10,12 +10,24 @@ use crate::movement::run::Dashing;
 use crate::movement::samus::Samus;
 use crate::movement::situation::ENTERING;
 use crate::movement::tick::{MovementFrame, Tick};
+use crate::movement::touchdown::{FloorResponse, FloorResponseKind};
 use crate::movement::vertical::Contact;
 use types::button::JUMP;
-use types::{
-    Action, Aim, Body, Facing, FiringDirection, Fixed, FloorResponse, FloorResponseKind, Item,
-    Parts, Side, VerticalSpeed, World, ZERO, px,
-};
+use types::{Action, Aim, Body, Facing, Fixed, Item, Parts, Side, VerticalSpeed, World, ZERO, px};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub enum FiringDirection {
+    Left,
+    Right,
+    DownLeft,
+    DownRight,
+    UpLeft,
+    UpRight,
+    DownFacingLeft,
+    DownFacingRight,
+    UpFacingLeft,
+    UpFacingRight,
+}
 
 pub struct PoseChange {
     pub pose: Option<types::Pose>,

@@ -61,7 +61,12 @@ impl WithItem {
     }
 }
 
-pub use types::Bounces;
+#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
+pub enum Bounces {
+    None,
+    Once,
+    Twice,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Bounce {

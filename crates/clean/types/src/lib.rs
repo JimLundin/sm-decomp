@@ -21,20 +21,6 @@ pub mod save_files;
 pub mod supplies;
 pub mod weapons;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
-pub enum FiringDirection {
-    Left,
-    Right,
-    DownLeft,
-    DownRight,
-    UpLeft,
-    UpRight,
-    DownFacingLeft,
-    DownFacingRight,
-    UpFacingLeft,
-    UpFacingRight,
-}
-
 pub type Fixed = Wrapping<u32>;
 
 pub type Px = Wrapping<u16>;
@@ -153,17 +139,6 @@ impl Heading {
         matches!(self, Self::Up | Self::Down)
     }
 }
-
-pub type Direction = Heading;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
-pub struct TravelDistance(pub Fixed);
-
-impl TravelDistance {
-    pub const ZERO: Self = Self(ZERO);
-}
-
-pub type DirectionalTravels = EnumMap<Direction, TravelDistance>;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Side {
@@ -327,31 +302,7 @@ impl BoostStage {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
-pub enum Bounces {
-    None,
-    Once,
-    Twice,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub struct VerticalSpeed(pub Fixed);
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
-pub enum FloorResponseKind {
-    UprightTouchdown,
-    BallSettles,
-    SpringHop,
-    Rebound(Bounces),
-    ChangingBodyStops,
-    TurningStops,
-    GroundedBallStops,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
-pub struct FloorResponse {
-    pub kind: FloorResponseKind,
-    pub speed: VerticalSpeed,
-}
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum SoundIdentity {

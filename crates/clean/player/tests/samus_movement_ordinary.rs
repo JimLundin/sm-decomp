@@ -2,13 +2,13 @@
 use core::convert::Infallible;
 use core::num::Wrapping;
 use player::movement::{
-    DrawnJumpHistory, FrameBefore, JumpButton, JumpHeld, MovementFrame, MovementRules, Samus,
-    TravelledDistances,
+    DrawnJumpHistory, FiringDirection, FrameBefore, JumpButton, JumpHeld, MovementFrame,
+    MovementRules, Samus, TravelledDistances,
 };
 use serde::{Deserialize, Serialize};
 use types::{
-    Block, Buttons, Cell, FiringDirection, Hitbox, Pair, Parity, Pose, Radius, Set, Span, SpanWay,
-    Sprite, Way, World, button,
+    Block, Buttons, Cell, Hitbox, Pair, Parity, Pose, Radius, Set, Span, SpanWay, Sprite, Way,
+    World, button,
 };
 
 struct Content {

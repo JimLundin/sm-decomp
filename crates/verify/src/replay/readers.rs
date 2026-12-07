@@ -254,11 +254,9 @@ fn movement_actual(
     actual.push(movement::reached(&outputs.reached));
     actual.push(Observation::quantity(
         "movement.landing.floor",
-        i64::from(
-            outputs
-                .floor_response
-                .is_some_and(|floor| floor.kind == types::FloorResponseKind::UprightTouchdown),
-        ),
+        i64::from(outputs.floor_response.is_some_and(|floor| {
+            floor.kind == player::movement::FloorResponseKind::UprightTouchdown
+        })),
     ));
     Ok(actual)
 }

@@ -1,4 +1,16 @@
-use types::{Direction, DirectionalTravels, TravelDistance};
+use enum_map::EnumMap;
+use types::{Fixed, Heading, ZERO};
+
+pub type Direction = Heading;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+pub struct TravelDistance(pub Fixed);
+
+impl TravelDistance {
+    pub const ZERO: Self = Self(ZERO);
+}
+
+pub type DirectionalTravels = EnumMap<Direction, TravelDistance>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TravelKind {

@@ -8,7 +8,7 @@ use data::assets::projectile::{
     PowerBeam, Radius, TrailAppearance, TrailAppearanceId, TrailOffsets,
 };
 use data::assets::samus::{FrameNumber, map};
-use types::FiringDirection;
+use player::movement::FiringDirection;
 
 const SHOTS: u8 = 0x93;
 const TRAIL_CODE: u8 = 0x90;

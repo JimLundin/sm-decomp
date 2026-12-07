@@ -16,10 +16,12 @@ impl fmt::Display for DecodeError {
 
 impl std::error::Error for DecodeError {}
 
-pub fn directional_travel(wram: &[u8]) -> Result<types::DirectionalTravels, DecodeError> {
-    let mut travels = types::DirectionalTravels::default();
+pub fn directional_travel(
+    wram: &[u8],
+) -> Result<player::movement::DirectionalTravels, DecodeError> {
+    let mut travels = player::movement::DirectionalTravels::default();
     for (direction, [whole, fraction]) in source::SAMUS_DIRECTIONAL_TRAVEL {
-        travels[direction] = types::TravelDistance(types::fixed(
+        travels[direction] = player::movement::TravelDistance(types::fixed(
             core::num::Wrapping(whole.read(wram)?),
             fraction.read(wram)?,
         ));
