@@ -6,13 +6,13 @@ use crate::source;
 use game::production::played::front_end::{ModeKind, Platform, Screen, Screens, Sound};
 use oracle_record::FrameRecord;
 use scenes::file_select::{FileSelectStage, MenuState};
+use scenes::file_select::{MenuItem, MenuPhase, WayOut as FileSelectWayOut};
 use scenes::intro::{IntroMusic, TrackReply, Tune};
+use scenes::options::{DissolveCursor, OptionsItem, OptionsStage, SpecialItem, WayOut};
 use scenes::title::TitleStage;
 use shared_random::RandomSequence;
-use types::file_select::{MenuItem, MenuPhase, Slot, WayOut as FileSelectWayOut};
-use types::options::{
-    DissolveCursor, Language, OptionsItem, OptionsStage, Settings, SpecialItem, WayOut,
-};
+use types::file_select::Slot;
+use types::options::{Language, Settings};
 use types::{ControllerButton, Set};
 
 const GAME_STATE: source::WramWord = source::WramWord {

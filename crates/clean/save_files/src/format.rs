@@ -1,4 +1,5 @@
-use types::save_files::{BatteryImage, Cartridge, CompletionMark, EncodedRun, RunSnapshot};
+use crate::state::{BatteryImage, Cartridge, EncodedRun, RunSnapshot};
+use types::save_files::CompletionMark;
 
 pub trait SaveFormat {
     fn completed_mark(&self) -> CompletionMark;

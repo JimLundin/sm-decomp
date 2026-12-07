@@ -352,15 +352,18 @@ before its checks.
 - [src/write.rs](../../crates/clean/save_files/src/write.rs)
   - `WriteFile` (`ARRIVAL_STATION`, module, `SaveCut`, `SaveFiles<F>::continue_write`,
     `SaveFiles<F>::write_file`, `WriteStage`)
-- [clean/types/src/save_files.rs](../../crates/clean/types/src/save_files.rs)
+- [src/state.rs](../../crates/clean/save_files/src/state.rs)
   - `ArrivalSaves` (`SaveFilesState::run`)
-  - `BootFiles` (`CompletionMark`, `DemoCount`)
+  - `BootFiles` (`DemoCount`)
   - `ChoiceRecorded` (`SaveFilesState::run`)
-  - `ChooseFile` (`Binding`, `Destination`, `MenuInspection`, `MoveDirection`,
-    `PendingAction::Choice`, `PlayerProfile`, `Progress`, `RememberedSelection`, `ReserveMode`,
-    `RunSnapshot`, `UnnamedParts`, `WorkingRun`)
+  - `ChooseFile` (`Destination`, `MenuInspection`, `MoveDirection`, `PendingAction::Choice`,
+    `PlayerProfile`, `Progress`, `RememberedSelection`, `ReserveMode`, `RunSnapshot`,
+    `UnnamedParts`, `WorkingRun`)
   - `MenuFiles` (`RememberedSelection`, `WorkingRun`)
   - `ReadSlot` (`CheckPair`)
   - `SettingsFollowMenu` (`SaveFilesState::run`)
   - `StartRoute` (`Destination`)
   - `WriteFile` (`Destination`, `PendingAction::Write`, `RestartPoint`, `RunSnapshot`)
+- [clean/types/src/save_files.rs](../../crates/clean/types/src/save_files.rs)
+  - `BootFiles` (`CompletionMark`)
+  - `ChooseFile` (`Binding`)

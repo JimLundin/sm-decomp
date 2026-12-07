@@ -3,11 +3,12 @@ use std::collections::BTreeMap;
 
 use enum_map::{Enum, EnumMap};
 use serde::{Deserialize, Deserializer};
+use session::progress::Supply;
 use session::progress::{
     Asked, Condition, DoorId, Inventory, LocationId, MapStatus, Pickup, Progress, Remembered,
     Report, Rules, ZebetiteCount,
 };
-use types::supplies::{Ammo, Reserve, ReserveMode, Stock, Supplies, Supply};
+use types::supplies::{Ammo, Reserve, ReserveMode, Stock, Supplies};
 use types::{Area, Beam, BossKind, DoorwayId, Event, Item, Set, StationId, WholeEnergy};
 
 #[derive(Deserialize)]

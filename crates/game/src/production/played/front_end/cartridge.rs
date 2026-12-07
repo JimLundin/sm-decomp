@@ -1,14 +1,15 @@
 use super::{Answers, Content, Fault, FileStart, FrameInput, FrameReport, Rules, Screen, State};
 use crate::exact::save_files::{Format, writable};
 use crate::production::save_files::{Input, Receipt, advance, image, power_on};
+use ::save_files::{BatteryImage, PendingAction, RunSnapshot, SaveFilesState};
 use player::appearance::{PulseObservations, SoundsWaiting};
 use save_files::{
     BootReport, ChoiceStage, FileSelectFrame, FrameOfWork, SaveFiles, SaveWork, file_begins,
 };
 use scenes::file_select::FileSelectStage;
+use scenes::file_select::MenuPhase;
 use shared_random::RandomSequence;
-use types::file_select::{MenuPhase, Slot};
-use types::save_files::{BatteryImage, PendingAction, RunSnapshot, SaveFilesState};
+use types::file_select::Slot;
 use types::{ControllerButton, Set};
 
 #[derive(Clone, Debug, PartialEq, Eq)]

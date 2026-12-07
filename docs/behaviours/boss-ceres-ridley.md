@@ -3003,16 +3003,20 @@ order here is in the vectors' `after` tables.
   - `TailFigures` (`HisPicture::tail_and_wings`)
   - `TopEdgeClip` (`clipped`)
 - [src/shaft_overlay.rs](../../crates/clean/boss_ceres_ridley/src/shaft_overlay.rs)
-  - `OverlayAppears` (`OverlayPlacement`, `OverlaySpriteUpload`, `place_shaft_overlay`)
-  - `OverlayRumbles` (`OverlayTurn`, `RumbleBurst`, `RumbleParticle`, `StartShaftRotation`,
-    `overlay_figure`, `turn_shaft_overlay`)
+  - `OverlayAppears` (`OverlayPlacement`, `OverlaySpriteUpload`, `ShaftOverlay`,
+    `ShaftOverlayPhase`, `place_shaft_overlay`)
+  - `OverlayRumbles` (`BurstPoint`, `BurstWait`, `OverlayTurn`, `RumbleBurst`, `RumbleParticle`,
+    `RumbleTurns`, `ShaftOverlayPhase`, `StartShaftRotation`, `overlay_figure`,
+    `turn_shaft_overlay`)
   - `ShaftTilts` (`StartShaftRotation`)
 - [src/shaft_rotation.rs](../../crates/clean/boss_ceres_ridley/src/shaft_rotation.rs)
   - `ElevatorReached` (`EarlierShaftPose`, `ElevatorAnimation`, `ElevatorLock`, `ShaftPlacement`,
     `elevator_reached`, `turn_shaft`)
-  - `ShaftTilts` (`TiltSample`, `TiltTrack`, `turn_shaft`, `turn_shaft_rotation`)
+  - `ShaftTilts` (`ShaftRotation`, `TiltDirection`, `TiltSample`, `TiltTrack`, `turn_shaft`,
+    `turn_shaft_rotation`)
 - [src/steam.rs](../../crates/clean/boss_ceres_ridley/src/steam.rs)
-  - `VentDrawFollowsShaft` (`MountedVent`, `MountedVent::run`, `projected_vent_offset`)
+  - `VentDrawFollowsShaft` (`MountedVent`, `MountedVent::run`, `VentDrawOffset`,
+    `projected_vent_offset`)
   - `VentInView` (`MountedVent::run`)
 - [src/warning.rs](../../crates/clean/boss_ceres_ridley/src/warning.rs)
   - `WarningArt` (`EscapeTrack`, `WarningEffects`, `WarningEffects<'a, T>::load_art`,
@@ -3043,10 +3047,7 @@ order here is in the vectors' `after` tables.
 - [clean/boss_ceres_ridley/src/ceres_progress.rs](../../crates/clean/boss_ceres_ridley/src/ceres_progress.rs)
   - `WarningEnds` (`CeresDefeat`)
 - [clean/types/src/ceres_shaft.rs](../../crates/clean/types/src/ceres_shaft.rs)
-  - `OverlayAppears` (`ShaftOverlay`, `ShaftOverlayPhase`)
-  - `OverlayRumbles` (`BurstPoint`, `ShaftOverlayPhase`)
-  - `ShaftTilts` (`ShaftRotation`, `ShaftView`, `TiltDirection`)
-  - `VentDrawFollowsShaft` (`VentDrawOffset`)
+  - `ShaftTilts` (`ShaftView`)
 - [clean/boss_ceres_ridley/src/ceres_warning.rs](../../crates/clean/boss_ceres_ridley/src/ceres_warning.rs)
   - `WarningArt` (`WarningArtProgress`, `WarningPhase`, `WarningState`, `WarningState::ready`)
   - `WarningEnds` (`WarningPhase`, `WarningState`)

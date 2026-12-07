@@ -1,6 +1,8 @@
 use enum_map::{EnumMap, enum_map};
 use serde::{Deserialize, Serialize};
-use types::supplies::{Reserve, ReserveMode, Stock, Supplies, Supply};
+use types::supplies::{Reserve, ReserveMode, Stock, Supplies};
+
+use crate::progress::supply::Supply;
 use types::{Beam, Item, Set, WholeEnergy};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

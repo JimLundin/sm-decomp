@@ -1,5 +1,6 @@
 use super::{Outcome, data_failure, digits, production, word};
 use crate::replay::{health_tail, hud, save_files::Capture};
+use ::save_files::{BatteryImage, PendingAction, Stored};
 use game::exact::save_files::Format;
 use game::production::blackout::{Owners, Platform, State};
 use game::state::video::{Colour, Oam, OamEntry, Video, VramWord};
@@ -15,11 +16,7 @@ use scenes::blackout::{
 use shared_random::{RandomNumber, RandomSequence};
 use std::num::Wrapping;
 use types::supplies::{Reserve, Supplies};
-use types::{
-    Facing, Pair, WholeEnergy,
-    file_select::Slot,
-    save_files::{BatteryImage, PendingAction, Stored},
-};
+use types::{Facing, Pair, WholeEnergy, file_select::Slot};
 
 fn oam(bytes: &[u8]) -> Option<Oam> {
     let (low, high) = bytes.split_at_checked(512)?;

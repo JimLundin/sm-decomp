@@ -6,6 +6,7 @@ use crate::replay::compare::{CompareFault, Observation, compare};
 use crate::replay::{data_failure, result::Outcome, unencodable};
 use crate::source;
 use crate::source::{NUM_DEMO_SETS, SAMUS_PROFILE};
+use ::save_files::{BatteryImage, RunSnapshot};
 use front_end::{Cartridge, CartridgeFrame, Content, FrameInput, Rules};
 use game::exact::save_files::{Format, profile_bytes};
 use game::production::played::{flight::Journey, front_end};
@@ -15,7 +16,6 @@ use render::light::ScreenLight;
 use scenes::boot::{DriverUpload, PowerOnStage, PowerOnState};
 use std::path::Path;
 use types::file_select::Slot;
-use types::save_files::{BatteryImage, RunSnapshot};
 
 const HOLD_LEFT: source::WramWord = source::WramWord {
     name: "LOGO_TIMER",

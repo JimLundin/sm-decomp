@@ -1,4 +1,5 @@
-use types::options::{DissolveCursor, OptionsStage, Settings, SpecialItem};
+use crate::options::stage::{DissolveCursor, OptionsStage, SpecialItem};
+use types::options::Settings;
 
 use crate::menu::{MenuAction, MenuSound};
 use crate::options::cursor;

@@ -82,7 +82,7 @@ pub use flight_tail::{
 };
 pub use flyby::{
     FlybyBabyLook, FlybyContent, FlybyFrame, FlybyPath, FlybyTransform, FlybyZoom, GetawayEffects,
-    GetawaySound, GetawayView,
+    GetawaySound, GetawayView, QuakeRequest,
 };
 pub use getaway::{GetawayBackdrop, GetawayColours, GetawayContent};
 pub use her::Her;
@@ -110,26 +110,25 @@ pub use ridley_wait::{RidleyWait, WakeWait};
 pub use roar::{RidleyLook, RoarFigure, TimedRoarFigure};
 pub use rules::Rules;
 pub use shaft_overlay::{
-    OverlayPlacement, OverlaySpriteUpload, OverlayTurn, RumbleBurst, RumbleParticle,
-    StartShaftRotation, overlay_figure, place_shaft_overlay, turn_shaft_overlay,
+    BurstPoint, BurstWait, OverlayPlacement, OverlaySpriteUpload, OverlayTurn, RumbleBurst,
+    RumbleParticle, RumbleTurns, ShaftOverlay, ShaftOverlayPhase, StartShaftRotation,
+    overlay_figure, place_shaft_overlay, turn_shaft_overlay,
 };
 pub use shaft_rotation::{
-    EarlierShaftPose, ElevatorAnimation, ElevatorLock, ShaftPlacement, ShaftTurn, TiltSample,
-    TiltTrack, elevator_reached, turn_shaft, turn_shaft_rotation,
+    EarlierShaftPose, ElevatorAnimation, ElevatorLock, ShaftPlacement, ShaftRotation, ShaftTurn,
+    TiltDirection, TiltSample, TiltTrack, elevator_reached, turn_shaft, turn_shaft_rotation,
 };
 pub use shown::{FigureLength, FigureSequence, NextFigure, ShownFigure};
 pub use station::{
     ColourSet, DoorColours, DoorPalette, Shake, ShakeLayers, ShakeMotion, ShakeStart, Stage,
 };
 pub use steam::{
-    FirstPuffWait, MountedVent, MountedVentParticipation, Vent, VentPhase, VentTurn, run_vents,
+    FirstPuffWait, MountedVent, MountedVentParticipation, Vent, VentDrawOffset, VentPhase,
+    VentTurn, run_vents,
 };
 pub use tail::{TAIL_DAMAGE, TailCurl};
 pub use takeoff::{TakeOffFigure, TimedTakeOffFigure};
-pub use types::ceres_shaft::{
-    BurstPoint, BurstWait, RumbleTurns, ShaftOverlay, ShaftOverlayPhase, ShaftRotation, ShaftView,
-    TiltDirection, VentDrawOffset,
-};
+pub use types::ceres_shaft::ShaftView;
 pub use waking::{
     BodyColours, EyeColours, FadeSets, ReadyWait, RemainingTurns as RunsLeft, RidleyContent,
     RoarWait,

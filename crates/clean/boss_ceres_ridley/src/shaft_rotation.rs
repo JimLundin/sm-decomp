@@ -1,4 +1,5 @@
-use types::ceres_shaft::{ShaftRotation, ShaftView, TiltDirection};
+use serde::{Deserialize, Serialize};
+use types::ceres_shaft::ShaftView;
 use types::{Facing, Pair, Px, Side, VerticalSpeed, ZERO};
 
 use crate::shaft_overlay::StartShaftRotation;
@@ -8,6 +9,21 @@ const REACH_RIGHT: u16 = 144;
 const REACH_TOP: u16 = 75;
 const REACH_BOTTOM: u16 = 128;
 const ELEVATOR_HOLD: u8 = 60;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TiltDirection {
+    Forward,
+    Backward,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ShaftRotation {
+    pub active: bool,
+    pub next: usize,
+    pub direction: TiltDirection,
+    pub hold: u16,
+    pub view: ShaftView,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TiltSample {

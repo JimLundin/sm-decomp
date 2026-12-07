@@ -1,5 +1,5 @@
+use crate::options::stage::{LoadStep, OptionsItem, OptionsStage};
 use render::light::{Progress, ScreenLight};
-use types::options::{LoadStep, OptionsItem, OptionsStage};
 
 use crate::options::fade;
 

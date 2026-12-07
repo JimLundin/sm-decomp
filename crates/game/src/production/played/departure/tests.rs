@@ -1,7 +1,8 @@
 use crate::production::played::tests;
+use session::progress::Supply;
 use session::progress::{Pickup, Report, Rules};
 use types::WholeEnergy;
-use types::supplies::{Ammo, Stock, Supply};
+use types::supplies::{Ammo, Stock};
 
 #[test]
 fn the_tank_request_updates_health_without_adding_energy_to_progress() {

@@ -19,15 +19,16 @@ use super::frame::Counts;
 use crate::state::video::DmaChannel;
 use scenes::boot::{DriverUpload, PowerOnState};
 use scenes::file_select::FileSelectState;
+use scenes::file_select::WayOut as FileSelectWayOut;
 use scenes::file_select::{FrameOfWork, SaveMemory};
 use scenes::intro::{IntroContent, IntroMusic, TrackReply};
 use scenes::options::OptionsState;
+use scenes::options::WayOut;
 use scenes::title::TitleState;
 pub use session::mode::ModeKind;
 use session::mode::SceneEnd;
 use shared_random::RandomSequence;
-use types::file_select::WayOut as FileSelectWayOut;
-use types::options::{FileBegins, Settings, WayOut};
+use types::options::{FileBegins, Settings};
 use types::{ControllerButton, Set};
 
 #[derive(Clone, Debug, PartialEq, Eq)]

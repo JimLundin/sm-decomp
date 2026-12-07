@@ -1,13 +1,14 @@
+use crate::state::{
+    ContentFlags, Destination, Gear, MenuInspection, MoveDirection, NO_PLAY_TIME, PendingAction,
+    PlayerProfile, Progress, RestartPoint, RetainedWords, RunSnapshot, Stored, StoredArea,
+    UnnamedParts, WorkingRun, blank_maps,
+};
 use enum_map::EnumMap;
 use serde::{Deserialize, Serialize};
 use types::ControllerButton;
 use types::file_select::Slot;
 use types::options::{FileBegins, Settings};
-use types::save_files::{
-    Binding, ContentFlags, Destination, Gear, MenuInspection, MoveDirection, NO_PLAY_TIME,
-    PendingAction, PlayerProfile, Progress, RestartPoint, RetainedWords, RunSnapshot, Stored,
-    StoredArea, UnnamedParts, WorkingRun, blank_maps, default_controls,
-};
+use types::save_files::{Binding, default_controls};
 use types::supplies::{Ammo, ReserveMode, Stock};
 
 use crate::files::{Refusal, SaveFiles};

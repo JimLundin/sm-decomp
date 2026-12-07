@@ -1,11 +1,12 @@
 use super::{Fault, Input, State, advance, power_on};
 use crate::exact::save_files::{Format, Unencodable};
+use ::save_files::{
+    BatteryImage, CheckPair, Destination, EncodedRun, IMAGE_BYTES, MenuInspection, PendingAction,
+    RunSnapshot, SaveFilesState, Stored, StoredArea,
+};
 use save_files::{SaveCut, SaveFormat, WriteStage};
 use types::file_select::Slot;
-use types::save_files::{
-    BatteryImage, Binding, CheckPair, Control, Destination, EncodedRun, IMAGE_BYTES,
-    MenuInspection, OpaqueValue, PendingAction, RunSnapshot, SaveFilesState, Stored, StoredArea,
-};
+use types::save_files::{Binding, Control, OpaqueValue};
 use types::supplies::{Ammo, Selectable};
 use types::{Area, ControllerButton, StationId};
 

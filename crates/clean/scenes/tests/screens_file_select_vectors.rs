@@ -5,13 +5,12 @@ use scenes::file_select::{
     Beginning, FileSelectReport, FrameOfWork, MenuSound, Rules, SaveMemory, UnsupportedWayOut,
     begin_after_title, frame_end,
 };
+use scenes::file_select::{CopyAndClear, HelmetTurn, MenuItem, MenuPhase, TurnLeft, WayOut};
 use scenes::file_select::{FileSelectStage, FileSelectState, MenuPace, MenuState};
 use scenes::menu::FrameEnd;
 use scenes::title::{DemoCountdown, TitleStage, TitleState};
 use serde::Deserialize;
-use types::file_select::{
-    CopyAndClear, HelmetTurn, LoadStep, MenuItem, MenuPhase, Slot, TurnLeft, WayOut,
-};
+use types::file_select::{LoadStep, Slot};
 use types::{ControllerButton, Set};
 
 const LOAD_ENDING_STEP: u8 = 4;

@@ -1,12 +1,11 @@
+use ::save_files::{BatteryImage, EncodedRun, RunSnapshot, SaveFilesState, WorkingRun};
 use save_files::{
     BootReport, ChoiceProgress, ChoiceStage, MenuReport, ReadReceipt, Refusal, SaveCut, SaveFiles,
     SaveFormat, StartData, WriteStage,
 };
 use serde::{Deserialize, Serialize};
 use types::file_select::Slot;
-use types::save_files::{
-    BatteryImage, EncodedRun, ExploredCells, RunSnapshot, SaveFilesState, WorkingRun,
-};
+use types::save_files::ExploredCells;
 
 use crate::exact::save_files::{BootProgress, Format, Unencodable, writable};
 

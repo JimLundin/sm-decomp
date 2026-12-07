@@ -1,9 +1,9 @@
 use crate::ceres_getaway::OutOfTheWay;
 use serde::{Deserialize, Serialize};
-use types::quake::QuakeRequest;
 use types::{Hit, Pair, Px};
 
 use crate::door::{CeresDoor, DoorKind, OpeningSound};
+use crate::flyby::QuakeRequest;
 use crate::inputs::Inputs;
 use crate::rules::Rules;
 use crate::shaft_overlay::OverlayTurn;

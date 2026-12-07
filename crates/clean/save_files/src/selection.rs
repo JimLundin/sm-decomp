@@ -1,5 +1,5 @@
+use crate::state::RememberedSelection;
 use types::file_select::Slot;
-use types::save_files::RememberedSelection;
 
 pub const MENU_ORDER: &[Slot] = &[Slot::First, Slot::Second, Slot::Third];
 

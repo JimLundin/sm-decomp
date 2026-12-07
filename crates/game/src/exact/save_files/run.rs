@@ -1,10 +1,10 @@
+use ::save_files::{
+    ContentFlags, Destination, EncodedRun, Gear, MoveDirection, PlayerProfile, Progress,
+    RestartPoint, RetainedWords, RunSnapshot, Stored, StoredArea, UnnamedParts, blank_maps,
+};
 use enum_map::{Enum, EnumMap};
 use types::options::{Language, Settings};
-use types::save_files::{
-    Binding, ContentFlags, Control, Destination, EncodedRun, Gear, MoveDirection, OpaqueValue,
-    PlayerProfile, Progress, RestartPoint, RetainedWords, RunSnapshot, Stored, StoredArea,
-    UnnamedParts, blank_maps,
-};
+use types::save_files::{Binding, Control, OpaqueValue};
 use types::supplies::{Ammo, ReserveMode, Selectable, Stock};
 use types::{
     Area, Beam, BossKind, ControllerButton, Item, PlayFrames, PlayHours, PlayMinutes, PlaySeconds,

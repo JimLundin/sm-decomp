@@ -1,13 +1,14 @@
 mod run;
 
+use ::save_files::{
+    BatteryImage, Cartridge, CheckPair, EncodedRun, RememberedSelection, RetainedBytes,
+    RetainedCartridgeData, RunSnapshot, SlotRecord,
+};
 use data::save_files::Layout;
 use enum_map::EnumMap;
 use save_files::SaveFormat;
 use types::file_select::Slot::{First, Second, Third};
-use types::save_files::{
-    BatteryImage, Cartridge, CheckPair, CompletionMark, EncodedRun, MARK_BYTES,
-    RememberedSelection, RetainedBytes, RetainedCartridgeData, RunSnapshot, SlotRecord,
-};
+use types::save_files::{CompletionMark, MARK_BYTES};
 
 use crate::state::sram::{Check, Checks, SaveFile, SaveRam, Unused};
 
@@ -46,7 +47,7 @@ impl SaveFormat for Format {
     }
 
     fn cartridge(&self, image: &BatteryImage) -> Cartridge {
-        let mut bytes = [0; types::save_files::IMAGE_BYTES];
+        let mut bytes = [0; ::save_files::IMAGE_BYTES];
         bytes.copy_from_slice(image.as_slice());
         let ram = SaveRam::from_bytes(&bytes);
         let [a, b, c] = ram.files;
@@ -181,7 +182,7 @@ impl BootProgress {
                 }
             }
             Self::ClearingFiles(count) => {
-                let max = types::save_files::PAYLOAD_WORDS * 3;
+                let max = ::save_files::PAYLOAD_WORDS * 3;
                 for word in words.iter_mut().skip(8).take(usize::from(count).min(max)) {
                     *word = [0; 2];
                 }
