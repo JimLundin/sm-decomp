@@ -1,13 +1,12 @@
 mod drawing;
 mod frame;
-mod rules;
 mod shows;
 mod sprites;
 mod stages;
 pub mod state;
 
+pub use crate::fade_rhythm::Rules;
 pub use crate::flight::state::State;
 pub use drawing::{Appearance, DRAW_ORDER, DrawnSprite, Landing};
 pub use frame::{FlightView, FrameReport, PlaneOverflow, RandomDraws, hands_on, step};
-pub use rules::Rules;
 pub use stages::MusicQueue;

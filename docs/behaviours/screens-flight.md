@@ -518,7 +518,7 @@ and the imported drawing origin in whole pixels. Both are separate from the tran
   - `LabelIsTyped` (`FrameReport::typed`)
   - `PlaneTransforms` (`FrameReport::plane`)
   - `SpritesDrawFrontToBack` (`FrameReport::budget`, `FrameReport::sprites`)
-- [src/flight/rules.rs](../../crates/clean/scenes/src/flight/rules.rs)
+- [src/fade_rhythm.rs](../../crates/clean/scenes/src/fade_rhythm.rs)
   - `PictureDarkens` (`Rules::picture_darkens`, `Rules::rhythm`)
 - [src/flight/sprites.rs](../../crates/clean/scenes/src/flight/sprites.rs)
   - `SpritesDrift` (`WRAP_WIDTH`, `drift`, `drift_one`)

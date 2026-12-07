@@ -10,6 +10,13 @@ impl Rules {
         rhythm: FadeCount::ONE,
     };
 
+    pub(crate) const fn picture_brightens(self) -> FadeRow {
+        FadeRow {
+            way: Way::Brighten,
+            ..self.picture_darkens()
+        }
+    }
+
     pub(crate) const fn picture_darkens(self) -> FadeRow {
         FadeRow {
             way: Way::Darken,

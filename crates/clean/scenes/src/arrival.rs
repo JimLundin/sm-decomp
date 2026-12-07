@@ -3,14 +3,13 @@ mod fade;
 mod her_block;
 mod new_game;
 mod report;
-mod rules;
 mod start;
 pub mod state;
 mod status_bar;
 
+pub use crate::fade_rhythm::Rules;
 pub use new_game::{NewGameStart, a_new_game_begins};
 pub use report::{Arrival, Report};
-pub use rules::Rules;
 pub use start::{LoadingNews, Start, SuitColours};
 pub use status_bar::StatusBarUp;
 

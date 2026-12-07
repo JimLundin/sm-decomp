@@ -2,7 +2,7 @@ use crate::arrival::state::{ArrivalState, PauseFrames, StatusBarWait};
 use types::{Palette, RowColours};
 
 use crate::arrival::her_block::with_her_block;
-use crate::arrival::rules::Rules;
+use crate::fade_rhythm::Rules;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StatusBarUp {

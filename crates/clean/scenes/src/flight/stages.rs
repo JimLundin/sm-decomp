@@ -9,7 +9,7 @@ use types::plane::{PlaneAngle, PlanePose, PlaneZoom};
 use types::program::{self, Cursor};
 use types::{Colour, Fixed, Pair, Parts};
 
-use crate::flight::rules::Rules;
+use crate::fade_rhythm::Rules;
 use crate::flight::shows::{FlightShowOwner, PROGRAM_ENTRY};
 use crate::flight::sprites::vortex_turn;
 
