@@ -63,11 +63,11 @@ impl Content {
     pub fn load(path: &std::path::Path) -> Result<Self, Outcome> {
         let rom = super::cartridge::open(path)?;
         let (assets, places) = super::cartridge::with_places(&rom)?;
-        let weapons = PowerContent::new(assets.projectiles.clone())
+        let weapons = PowerContent::new(assets.projectiles)
             .map_err(|_| data_failure(None, "projectile content relation"))?;
         Ok(Self {
             weapons,
-            places: places.projectile.clone(),
+            places: places.projectile,
         })
     }
 }

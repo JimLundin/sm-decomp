@@ -306,8 +306,7 @@ fn warning_clock_holds_across_the_first_passage_steps() {
     let figures = crate::replay::cartridge::from_rom(&rom)
         .unwrap()
         .looks
-        .clock
-        .clone();
+        .clock;
     let witness = |row: &str, checks: &[(u64, u8, u8, bool)]| {
         let mut cache = super::row_cache(&sources, row, 1612).unwrap();
         for &(cut, age, hundredths, draws) in checks {

@@ -273,7 +273,7 @@ impl Run {
                         .map_err(|_| data_failure(None, "ordinary weapon content"))?,
                     )
                     .map_err(|_| data_failure(None, "intro missile content"))?,
-                    pad: assets.scenes.demo.clone(),
+                    pad: assets.scenes.demo,
                 }),
             },
             scenes,

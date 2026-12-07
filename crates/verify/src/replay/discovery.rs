@@ -66,10 +66,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
     let window = case.cache_window()?;
     let first = *window.cuts.start();
     let lock = super::read_lock(sources)?;
-    let assets = super::cartridge::load(&sources.rom)?
-        .scenes
-        .discovery
-        .clone();
+    let assets = super::cartridge::load(&sources.rom)?.scenes.discovery;
     let scene =
         Discovery::new(assets).map_err(|_| data_failure(None, "discovery scene admission"))?;
     let (rows, seed) = intro_sources::origin(case, sources, &lock)?;

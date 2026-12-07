@@ -66,7 +66,7 @@ pub(super) fn seed(path: &Path, record: &FrameRecord) -> Result<(Shaft, Content)
             scoped_supplies: None,
         },
         raster_opening,
-        departure: departure_content(assets),
+        departure: departure_content(&assets),
     };
     Ok((shaft, assets))
 }

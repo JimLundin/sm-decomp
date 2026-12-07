@@ -264,7 +264,7 @@ impl Continuation {
         let image = crate::replay::cartridge::open(rom)?;
         let assets = crate::replay::cartridge::from_rom(&image)?;
         let scene = assets.scenes.flight.clone();
-        let pictures = assets.looks.flight.clone();
+        let pictures = assets.looks.flight;
         let Self {
             journey,
             mut controller,

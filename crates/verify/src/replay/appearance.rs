@@ -29,7 +29,7 @@ impl Content {
         let (assets, places) = super::cartridge::with_places(rom)?;
         let palettes = &assets.rooms.samus;
         let poses = places.samus_poses.clone();
-        let clips = places.samus_clips.clone();
+        let clips = places.samus_clips;
         Ok(Self {
             appearance: production_content(palettes, &clips)?,
             clips,

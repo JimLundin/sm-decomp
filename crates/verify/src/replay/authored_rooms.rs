@@ -29,7 +29,7 @@ fn case<T: DeserializeOwned>(id: &str) -> T {
 
 fn authored_room(width: u16, height: u16) -> (Rooms, world::Room) {
     let assets = super::cartridge::load(&super::played::tests::sources().rom).unwrap();
-    let rooms = assets.rooms.clone();
+    let rooms = assets.rooms;
     let template = rooms.world.room(world::rooms::CERES_ELEVATOR_ROOM).unwrap();
     let size = data::room::Screens {
         width: u8::try_from(width.div_ceil(16)).unwrap(),
