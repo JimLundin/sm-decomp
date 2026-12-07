@@ -185,5 +185,7 @@ def test_a_failed_witness_names_its_panic_site_but_not_its_output() -> None:
 def test_the_failed_line_is_bounded() -> None:
     long = "x" * (FAILURE_WIDTH + 100)
     line = failed_line(FrozenList((long, *(f"f{n}" for n in range(6)))))
-    assert line == (f"Failed 7: {long[: FAILURE_WIDTH - 3]}...; f0; f1; f2; f3; 2 more")
+    assert line == (
+        f"Failed 7: {long[: FAILURE_WIDTH - 3]}...; f0; f1; f2; f3; 2 more"
+    )
     assert failed_line(("only",)) == "Failed 1: only"
