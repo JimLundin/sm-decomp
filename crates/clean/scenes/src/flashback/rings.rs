@@ -4,9 +4,9 @@ use core::ops::Range;
 use enum_map::EnumMap;
 use types::{Fixed, Pair, Parts, Px, Side, px};
 
-use crate::clip;
-use crate::ranks;
-use crate::state::{
+use crate::flashback::clip;
+use crate::flashback::ranks;
+use crate::flashback::state::{
     Animation, DrawRank, EncounterState, HoldBeats, PairSchedule, Ring, RingPair, RingPath,
     RingStep,
 };

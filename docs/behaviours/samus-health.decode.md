@@ -504,7 +504,7 @@ at `$8B:8E0D` and its protection countdown at `$8B:8E1A..8E20`. The encounter co
 the actor turn at `$8B:A373..A376`. The contact branch at `$8B:B912..B915` writes the full
 grant to `$18A8`. It reads neither prior protection nor energy. The visibility gate
 `$1A57` gates the actor turn, while contact uses Samus's last whole X. The existing
-emitter is `screens_flashback::Effects::ring_knockback`, whose `RingKnockback` supplies
+emitter is `scenes::flashback::Effects::ring_knockback`, whose `RingKnockback` supplies
 `invincible_beats`. Game validates that count as `ProtectionFrames` and passes it
 to Health.
 

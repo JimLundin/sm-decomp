@@ -3371,7 +3371,7 @@ reaction, then `$8B:8E23..8E29` spends one frame of push hold. The ring's contac
 at `$8B:B918..B921` writes the full push hold to `$18AA` and rightward side to `$0A54`.
 It leaves the push flag at `$0A52` and the pose at `$0A1C` alone. A ring can reach the
 contact branch with the actor hidden, since contact uses the last whole X. The existing
-emitter is `screens_flashback::Effects::ring_knockback`. Its `RingKnockback` supplies
+emitter is `scenes::flashback::Effects::ring_knockback`. Its `RingKnockback` supplies
 `direction` and `knockback_beats`. Game can pass them together as `types::Hit` once it
 checks the duration as `PushFrames`.
 

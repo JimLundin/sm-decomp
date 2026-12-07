@@ -1,9 +1,9 @@
 use types::{Pair, Parts, Px};
 
-use crate::brain::BRAIN_ORIGIN;
-use crate::bursts::BurstSize;
-use crate::palette::{BOSS_PALETTE, ImagePalette};
-use crate::state::{
+use crate::flashback::brain::BRAIN_ORIGIN;
+use crate::flashback::bursts::BurstSize;
+use crate::flashback::palette::{BOSS_PALETTE, ImagePalette};
+use crate::flashback::state::{
     BreathStep, BurstPlace, BurstStep, DrawRank, EncounterState, RingPath, RingStep,
 };
 

@@ -1,13 +1,13 @@
 use enum_map::EnumMap;
 use types::{Parity, RowColours};
 
-use crate::brain::{self, IntroRequest, MissileImpact, Toll};
-use crate::bursts;
-use crate::contacts::{ReturnDissolve, RoomPlay, ShotId};
-use crate::palette::FlashRow;
-use crate::rings::{self, RingKnockback};
-use crate::rules::{Rules, ShakeTravel};
-use crate::state::{
+use crate::flashback::brain::{self, IntroRequest, MissileImpact, Toll};
+use crate::flashback::bursts;
+use crate::flashback::contacts::{ReturnDissolve, RoomPlay, ShotId};
+use crate::flashback::palette::FlashRow;
+use crate::flashback::rings::{self, RingKnockback};
+use crate::flashback::rules::{Rules, ShakeTravel};
+use crate::flashback::state::{
     BrainPhase, BurstPlace, EncounterState, PendingStart, PriorHits, RoomBackgroundY,
 };
 

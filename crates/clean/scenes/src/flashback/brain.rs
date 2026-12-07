@@ -2,11 +2,11 @@ use core::num;
 
 use types::{Colour, Pair, Parity, Px, RowColours};
 
-use crate::clip;
-use crate::contacts::{ReturnDissolve, RoomPlay, ShotCandidate, ShotId};
-use crate::palette::{BOSS_PALETTE, FlashContents, FlashRow};
-use crate::rules::Rules;
-use crate::state::{
+use crate::flashback::clip;
+use crate::flashback::contacts::{ReturnDissolve, RoomPlay, ShotCandidate, ShotId};
+use crate::flashback::palette::{BOSS_PALETTE, FlashContents, FlashRow};
+use crate::flashback::rules::Rules;
+use crate::flashback::state::{
     Animation, Brain, BrainPhase, BreathStep, FlashBeats, HoldBeats, PriorHits, ShakeBeats,
 };
 
