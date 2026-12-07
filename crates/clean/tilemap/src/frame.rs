@@ -1,8 +1,8 @@
-use types::{Cell, Motion, Set};
+use types::{Cell, Set};
 
 use crate::cells::RoomCells;
 use crate::drawing::View;
-use crate::inputs::{Request, Run};
+use crate::inputs::{Motion, Request, Run};
 use crate::places::{OtherParts, Place, PlaceNumber, Places};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

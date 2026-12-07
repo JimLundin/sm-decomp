@@ -311,7 +311,8 @@ fn check_placement(
     use data::assets::world::doorways::FALLING_TILE_TO_ELEVATOR;
     use game::production::room_loading;
     use import::rom::Rom;
-    use types::{Pair, RandomNumber, RandomSequence};
+    use shared_random::{RandomNumber, RandomSequence};
+    use types::Pair;
 
     let native_slots = super::steam::slots(&installed.wram)?;
     assert_eq!(native_slots, (2..13).collect::<Vec<_>>());

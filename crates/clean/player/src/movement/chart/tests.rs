@@ -2,10 +2,11 @@ use super::{Moment, Reading, table};
 use crate::movement::rows::{BACK, FORWARD, Met, Next, Row, RowId, Situation, Test};
 use crate::movement::rules::MovementRules;
 use crate::movement::situation::{CLASSES, UnknownPose, classify};
+use crate::pose::Action::{Crouching, Morphing, Rolling, StandingUp, Unmorphing};
+use crate::pose::{Aim, Gun, Legs, Pose};
 use core::num::Wrapping;
-use types::Action::{Crouching, Morphing, Rolling, StandingUp, Unmorphing};
 use types::button::{DOWN, PAD, SIDES, UP};
-use types::{Aim, Body, Buttons, Facing, Fixed, Gun, Item, Legs, Pose, Set, ZERO, px};
+use types::{Body, Buttons, Facing, Fixed, Item, Set, ZERO, px};
 
 fn situations() -> Vec<&'static Situation> {
     let mut all: Vec<&'static Situation> = Vec::new();

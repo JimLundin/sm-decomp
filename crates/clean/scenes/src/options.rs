@@ -9,13 +9,14 @@ mod load;
 mod special;
 mod state;
 
+use crate::menu::FrameEnd;
 pub use crate::menu::MenuSound;
 use crate::menu::{self, MenuAction};
 pub use begin::{MenuBegins, begin};
 pub use frame::{FileStart, NextPiece};
 pub use state::OptionsState;
+use types::Set;
 use types::options::{FileBegins, OptionsStage, WayOut};
-use types::{FrameEnd, Set};
 
 pub fn step(
     state: &mut OptionsState,

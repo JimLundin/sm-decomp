@@ -1,7 +1,8 @@
 use crate::movement::knockback::Push;
 use crate::movement::rules::{Gait, Lowers};
+use crate::pose::{Action, Aim, Gun, Legs, Pose};
 use types::button::{self, LEFT, PAD, RIGHT};
-use types::{Action, Aim, Body, Buttons, Facing, Gun, Item, Legs, Pose, Side};
+use types::{Body, Buttons, Facing, Item, Side};
 
 pub const FORWARD: Buttons = Buttons(0x200);
 pub const BACK: Buttons = Buttons(0x400);

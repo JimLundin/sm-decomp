@@ -2,7 +2,6 @@ use render::Palette;
 use render::light::ScreenLight;
 use serde::{Deserialize, Serialize};
 use types::bounded_quantity;
-use types::ceres_blackout::FinishedPasses;
 
 bounded_quantity! {
     pub struct WaitPasses(Bounded<u8, 1, 60>) as u8;
@@ -62,6 +61,16 @@ pub enum WorkPass {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum FlightRoute {
     ZebesFlight,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FinishedPasses(pub u16);
+
+impl FinishedPasses {
+    #[must_use]
+    pub const fn counted_up(self) -> Self {
+        Self(self.0.wrapping_add(1))
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

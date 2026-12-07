@@ -28,7 +28,7 @@ fn camera_seed() -> camera::Camera {
             y: Wrapping(0),
         }),
         camera::RememberedPosition(position),
-        types::VerticalFraction(0xBEEF),
+        camera::VerticalFraction(0xBEEF),
         camera::LeadSetting::Ahead,
         camera::Reading::default(),
     )
@@ -99,7 +99,7 @@ fn stopped_camera_carries_fractional_receipt_through_checkpoint() {
     production.advance(camera_frame(&frame)).unwrap();
     let first = production.world().unwrap().camera.unwrap();
     assert_eq!(first.position(), camera.position());
-    assert_eq!(first.vertical_fraction(), types::VerticalFraction(0x8000));
+    assert_eq!(first.vertical_fraction(), camera::VerticalFraction(0x8000));
     assert_eq!(first.seen(), frame.samus.position);
     let mut restored = Production::restore(
         &production.save().unwrap(),
@@ -112,7 +112,7 @@ fn stopped_camera_carries_fractional_receipt_through_checkpoint() {
     assert_eq!(restored.advance(camera_frame(&frame)), Ok(expected));
     assert_eq!(restored.world(), production.world());
     let held = restored.world().unwrap().camera.unwrap();
-    assert_eq!(held.vertical_fraction(), types::VerticalFraction(0x4000));
+    assert_eq!(held.vertical_fraction(), camera::VerticalFraction(0x4000));
 }
 
 fn camera_frame<'a>(frame: &'a camera::Frame<'a>) -> AdvanceInput<'a> {
@@ -142,7 +142,7 @@ fn animation() -> (
     use player::appearance as animation;
     let figure = animation::Figure {
         pose: super::fixtures::samus().pose,
-        sprite: types::Sprite::Plain,
+        sprite: player::pose::Sprite::Plain,
     };
     let content = ProductionContent::Systems(Box::new(Content {
         appearance: Some(Box::new(
@@ -179,10 +179,10 @@ fn animation() -> (
                 step: animation::Step::FIRST,
                 time_left: animation::Frames(3),
             },
-            stage: types::BoostStage::Stage0,
+            stage: player::appearance::BoostStage::Stage0,
             laps_left: animation::LapsLeft::WithoutBooster,
         },
-        kept_action: types::Action::Spinning,
+        kept_action: player::pose::Action::Spinning,
         ..animation::AppearanceState::initialized(types::WholeEnergy::new(99).unwrap())
     };
     let production = Production::admit(
@@ -238,7 +238,7 @@ fn animation_carries_hold_through_restore_and_missing_clip_refuses_without_advan
         player::appearance::Frames(2)
     );
     let mut absent = frame.clone();
-    absent.inputs.figure_after.sprite = types::Sprite::ScrewAttack;
+    absent.inputs.figure_after.sprite = player::pose::Sprite::ScrewAttack;
     assert_eq!(
         production.advance(appearance_frame(&absent)),
         Err(ProductionFault::Appearance(ClipFault::Missing(
@@ -261,7 +261,7 @@ fn animation_carries_hold_through_restore_and_missing_clip_refuses_without_advan
         held.animation.playhead.time_left,
         player::appearance::Frames(6)
     );
-    assert_eq!(held.kept_action, types::Action::Spinning);
+    assert_eq!(held.kept_action, player::pose::Action::Spinning);
 }
 
 #[test]
@@ -308,7 +308,7 @@ fn selected_systems_commit_together_after_the_later_input_arrives() {
     let world = production.world().unwrap();
     assert_eq!(
         world.camera.unwrap().vertical_fraction(),
-        types::VerticalFraction(0x8000)
+        camera::VerticalFraction(0x8000)
     );
     assert_eq!(
         world.appearance.unwrap().animation.playhead.time_left,

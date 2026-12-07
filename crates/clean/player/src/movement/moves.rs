@@ -6,13 +6,12 @@ use crate::movement::rows::{Doing, Footing, Met, Moves, Situation};
 use crate::movement::run::{Dashing, Stride, running_with_run_held};
 use crate::movement::samus::{Samus, Seat, WallTest};
 use crate::movement::tick::Tick;
-use crate::movement::travel::TravelledDistances;
+use crate::movement::touchdown::FloorResponse;
+use crate::movement::travel::{DirectionalTravels, TravelDistance, TravelledDistances};
 use crate::movement::vertical::Course;
+use crate::pose::Action;
 use types::button::{JUMP, LEFT, SIDES};
-use types::{
-    Action, DirectionalTravels, Facing, Fixed, FloorResponse, Heading, Parts, Side, TravelDistance,
-    World, ZERO, px,
-};
+use types::{Facing, Fixed, Heading, Parts, Side, World, ZERO, px};
 
 pub struct MovesMade {
     pub met: Option<Met>,

@@ -9,7 +9,8 @@ use rooms::landing_load::{
     Bytes, Colours, Display, ExploredMap as ModelMap, LandingContent, LandingLoadState, LoadPhase,
     MAP_CELLS, Opening, PreparedMap, Progress, RoomEntrance, Rules, Selection, UploadContent,
 };
-use types::{RandomSequence, WholeEnergy};
+use shared_random::RandomSequence;
+use types::WholeEnergy;
 
 use super::zebes::{Flow, LoadDestination};
 use crate::commit::{VRAM_CHANNEL, write_words};
@@ -448,7 +449,7 @@ impl Run {
             return Err(Fault::Work);
         };
         let mut random = RandomSequence {
-            number: types::RandomNumber(self.random),
+            number: shared_random::RandomNumber(self.random),
         };
         self.loader.advance(
             CarriedDestination::LandingSite,

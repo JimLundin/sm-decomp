@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
-pub use types::{Family, Flip, Look, MetAs, Pair, Picture, Script};
+pub use tilemap::{Family, Script};
+pub use types::{Flip, Look, MetAs, Pair, Picture};
 
 use crate::level::{BlockKind, BombableBts, PlmChoice};
 use crate::room::Area;

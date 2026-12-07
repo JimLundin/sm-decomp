@@ -127,7 +127,7 @@ impl EscapeShaft {
         start: Option<StartShaftRotation>,
         track: &Track,
         samus: &player::movement::Samus,
-        earlier: types::Pose,
+        earlier: player::pose::Pose,
     ) -> Result<Option<ElevatorLock>, Fault> {
         let track = TiltTrack::new(track).ok_or(Fault::Escape)?;
         let standing = |side| {

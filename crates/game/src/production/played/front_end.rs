@@ -25,9 +25,10 @@ use scenes::options::OptionsState;
 use scenes::title::TitleState;
 pub use session::mode::ModeKind;
 use session::mode::SceneEnd;
+use shared_random::RandomSequence;
 use types::file_select::WayOut as FileSelectWayOut;
 use types::options::{FileBegins, Settings, WayOut};
-use types::{ControllerButton, RandomSequence, Set};
+use types::{ControllerButton, Set};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum State {
@@ -72,15 +73,15 @@ pub struct Options {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FrameInput {
-    pub work: types::FrameEnd,
+    pub work: scenes::menu::FrameEnd,
     pub upload: DriverUpload,
 }
 
-const fn finished(work: types::FrameEnd) -> u16 {
+const fn finished(work: scenes::menu::FrameEnd) -> u16 {
     match work {
-        types::FrameEnd::NoneFinished => 0,
-        types::FrameEnd::OneFinished(_) => 1,
-        types::FrameEnd::TwoFinished(_) => 2,
+        scenes::menu::FrameEnd::NoneFinished => 0,
+        scenes::menu::FrameEnd::OneFinished(_) => 1,
+        scenes::menu::FrameEnd::TwoFinished(_) => 2,
     }
 }
 

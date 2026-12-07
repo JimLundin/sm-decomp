@@ -3,11 +3,12 @@
 use core::num::Wrapping;
 
 use player::intro_turns::{IntroTurnsState, PoseBodies, PoseHistory, control_turn};
+use player::pose::{Action, Aim, Gun, Legs, Pose};
 use serde::Deserialize;
 use types::item_controls::ItemControls;
 use types::playback::{ScenePhase, TimelinePlace};
 use types::weapons::UpdateMode;
-use types::{Action, Aim, Body, Facing, Gun, Legs, Pair, Pose, Position, Radius, fixed};
+use types::{Body, Facing, Pair, Position, Radius, fixed};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

@@ -2,15 +2,14 @@ use crate::zebes::content::SubtitleChoice;
 use render::Palette;
 use render::light::{AtEnd, FadeCount, FadeRow, Levels, Pace, Progress, Way, fade};
 use serde::{Deserialize, Serialize};
-use types::ceres_blackout::FinishedPasses;
 use types::landing_load::Destination;
 use types::options::Language;
 use types::supplies::Supplies;
 
 use crate::blackout::hud::{CountdownRuns, Health, LockedStatusBar, Mover, OrdinaryHudInputs};
 use crate::blackout::state::{
-    BlackoutPhase, BlackoutPicture, BlackoutState, FlightRoute, PreparedPicture, ShaftStage,
-    TimerActivity, TimerCentiseconds, TimerSprite, WaitPasses, WorkPass,
+    BlackoutPhase, BlackoutPicture, BlackoutState, FinishedPasses, FlightRoute, PreparedPicture,
+    ShaftStage, TimerActivity, TimerCentiseconds, TimerSprite, WaitPasses, WorkPass,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

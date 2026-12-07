@@ -11,7 +11,7 @@ use data::assets::samus::map;
 use data::pose::PoseId;
 use enum_map::EnumMap;
 use player::appearance::{Branch, Clip, Control, Figure, Hold, Instruction, Pace, Paces, Step};
-use types::Sprite;
+use player::pose::Sprite;
 
 const BRANCH_SPIN: usize = 0x01;
 const BRANCH_SPACE_JUMP: usize = 0x0B;
@@ -77,7 +77,7 @@ impl Clips {
             },
         };
         for imported in &clips.poses {
-            if imported.figure.pose.action != types::Action::Running {
+            if imported.figure.pose.action != player::pose::Action::Running {
                 continue;
             }
             for (index, instruction) in imported.clip.instructions.iter().enumerate() {
@@ -191,7 +191,7 @@ fn imported(
             kick: mark(kick)?,
             fast_fall: mark(fast_fall)?,
             rising: mark(rising)?,
-            contacts: if figure.pose.action == types::Action::Running {
+            contacts: if figure.pose.action == player::pose::Action::Running {
                 contacts
                     .iter()
                     .map(|frame| mark(Some(*frame)))

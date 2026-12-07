@@ -10,21 +10,20 @@ use crate::movement::run::Dashing;
 use crate::movement::samus::Samus;
 use crate::movement::situation::ENTERING;
 use crate::movement::tick::{MovementFrame, Tick};
+use crate::movement::touchdown::{FloorResponse, FloorResponseKind};
 use crate::movement::vertical::Contact;
+use crate::pose::{Action, Aim, FiringDirection};
 use types::button::JUMP;
-use types::{
-    Action, Aim, Body, Facing, FiringDirection, Fixed, FloorResponse, FloorResponseKind, Item,
-    Parts, Side, VerticalSpeed, World, ZERO, px,
-};
+use types::{Body, Facing, Fixed, Item, Parts, Side, VerticalSpeed, World, ZERO, px};
 
 pub struct PoseChange {
-    pub pose: Option<types::Pose>,
+    pub pose: Option<crate::pose::Pose>,
     pub handed_over: bool,
     pub placed: Option<Fixed>,
     pub pending_aim: Option<FiringDirection>,
     pub floor_response: Option<FloorResponse>,
     pub contact: Option<Contact>,
-    pub recorded: Option<types::Pose>,
+    pub recorded: Option<crate::pose::Pose>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -34,7 +33,7 @@ pub struct Selection {
 }
 
 impl Selection {
-    pub(crate) const fn only(pose: types::Pose) -> Self {
+    pub(crate) const fn only(pose: crate::pose::Pose) -> Self {
         Self {
             choice: Choice::instead(pose),
             contact: None,
@@ -250,8 +249,8 @@ impl Samus {
 }
 
 pub fn transition_firing_aim(
-    old: types::Pose,
-    new: types::Pose,
+    old: crate::pose::Pose,
+    new: crate::pose::Pose,
     frame: &MovementFrame,
 ) -> Option<FiringDirection> {
     if old == new {

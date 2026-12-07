@@ -61,7 +61,7 @@ impl State {
         frame: frame::State,
         begun: bool,
         finishing: Finishing,
-        borrowed_random: Option<types::RandomSequence>,
+        borrowed_random: Option<shared_random::RandomSequence>,
     ) -> frame::State {
         let random = if begun && self.preparation == Begun::Not {
             self.preparation = Begun::UnderWay;

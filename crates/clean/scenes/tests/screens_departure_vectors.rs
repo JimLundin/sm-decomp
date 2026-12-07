@@ -3,6 +3,7 @@
 use render::colour_effects::ColourEffectRef;
 use render::colour_effects::{ColourEffectsState, Place, RunningEffect};
 use render::{Colour, PALETTE_SLOTS, Palette};
+use scenes::blackout::FinishedPasses;
 use scenes::departure::{
     CarriedDestination, CutEnd, CutTaken, DepartureCut, DepartureScene, DepartureState, EntryDoor,
     FlightDestination, FlightStart, InheritedRun, LoadAsk, LoadOpening, LoadStage, LoaderWork,
@@ -10,7 +11,6 @@ use scenes::departure::{
 };
 use scenes::zebes::content::SubtitleChoice;
 use serde::Deserialize;
-use types::ceres_blackout::FinishedPasses;
 use types::{DoorwayId, WholeEnergy};
 
 type Health = WholeEnergy;

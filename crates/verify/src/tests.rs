@@ -3,7 +3,7 @@ mod content;
 use crate::decode::directional_travel;
 use crate::source::{self, SlotField, WramArray, WramBlock, WramByte, WramTable, WramWord};
 use core::num::Wrapping;
-use types::{Direction, TravelDistance};
+use player::movement::{Direction, TravelDistance};
 
 fn put(wram: &mut [u8], offset: usize, value: u16) {
     wram[offset..offset.saturating_add(2)].copy_from_slice(&value.to_le_bytes());

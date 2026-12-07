@@ -1,4 +1,4 @@
-use types::ClipEnd;
+use crate::pose::ClipEnd;
 
 use crate::appearance::clip::Instruction;
 use crate::appearance::inputs::{AppearanceContent, Figure, MissingClip, clip_of};

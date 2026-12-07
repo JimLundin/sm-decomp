@@ -24,8 +24,9 @@ use game::production::{
 use game::state::owned::OwnedState;
 use hud::{Ammo, SelectableItem, Selection};
 use import::rom::Rom;
+use player::pose::Pose;
 use projectiles as beam;
-use types::{Pair, Pose, Position};
+use types::{Pair, Position};
 
 pub(super) const ACTOR_FIELDS: usize = 18;
 

@@ -2,10 +2,10 @@ use data::plm::PlmKind;
 use data::room::RoomKey;
 use import::rom::{Lorom, Rom, RomAddress};
 use import::room::decode;
-use session::progress::Pickup;
+use session::progress::{LocationId, Pickup};
 use std::collections::{BTreeMap, BTreeSet};
 use types::supplies::{Ammo, Supply};
-use types::{Beam, Item, LocationId};
+use types::{Beam, Item};
 
 fn player_rom() -> Rom {
     let path = std::env::var_os("SM_ROM").expect("SM_ROM required for content checks");

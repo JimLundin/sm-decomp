@@ -1,5 +1,7 @@
+use crate::discovery::state::{
+    BabyMotion, DiscoveryOrder, Hatchling, RoomPoint, RoomPointParts, Slime, Speed,
+};
 use types::Pair;
-use types::discovery::{BabyMotion, DiscoveryOrder, Hatchling, RoomPoint, Slime, Speed};
 
 use crate::discovery::rules::Rules;
 

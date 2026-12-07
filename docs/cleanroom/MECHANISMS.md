@@ -107,7 +107,6 @@ bounded_end_steps! {
 | `render::budget` | the draws a frame hands the sprite budget, in the order the frame makes them, the slots used so far, and where each piece lands in the frame's sprite table | the draws a domain makes each frame, in its order | boss-ceres-ridley, sprite-budget, interface-hud, samus-appearance, screens-explosion, screens-flight |
 | `types::program` | a list of steps and a cursor that walks it: shows with their holds, go-tos, counted repeats, signals and spawns, and each family's own steps, which its owner answers | a script: its steps in order, each show's hold, where a go-to or a repeat leads, what a signal or a family step hands its owner | world-blocks |
 | `types::quake` | a room's quake: its phase, length, size, reach and direction, and the requests that start and stop one | a quake request: its size, reach, direction and length | boss-ceres-ridley, world-quake |
-| `types::random` (root) | `RandomNumber`, `RandomSequence`: the current random number and the sequence that draws the next | the draws a domain takes in a frame | shared-random |
 | `types::play_time` (root) | `PlayTime`: hours, minutes, seconds and frames of play | when the clock runs | play-time, save-files |
 | `types::whole_energy` (root) | `WholeEnergy`: whole units of her energy, a hit's worth, a capacity | an amount of energy | samus-appearance, samus-health, screens-departure |
 | `types::supplies` | stock counts and capacities, ammunition and tank keys, reserve mode, and selectable items | which supplies a player holds and what each action does with them | save-files, samus-appearance, samus-intro-entry, screens-blackout, world-intro-rooms |
@@ -120,10 +119,7 @@ doesn't read them, but a model builds with them in the same way.
 | --- | --- |
 | `Fixed`, `Px`, `Pair` | a position or a speed in pixels and subpixels, and a pair of them |
 | `GridCell`, `Span`, `Touch`, the `World` trait | moving against the room's grid one axis at a time, and what she meets there |
-| `Pose` and its parts | what Samus is doing: her body, action, aim, legs and facing |
 | `ControllerButton`, `Buttons` | the pad as named buttons, and a set of them |
-| `FrameEnd` | the frames of work that finished since the last frame end, with the buttons pressed as each began |
-| `GameFrames` | the game clock's wrapping count of finished frames |
 | `SoundRequest`, `SoundIdentity`, `QueueAllowance` | a sound a frame asks for, and how many the queue takes |
 | `Hit`, `PushFrames` | a hit she takes, and the frames it pushes her |
 | `Picture`, `Flip`, `Look` | a piece of art, its flip, and the art and colours that make a look |
@@ -142,7 +138,7 @@ from the program. The shared execution rules are in [TheScriptsRun][program].
 A family identifies the part of `Family::Shows` that [a look pack may replace][packs].
 In `tilemap::block_program`, a replacement names an existing show, line and cell. It
 changes that cell's look. Qualify `program::Family` and `program::Event` at use sites to distinguish them
-from the types of the same name at the crate root. Use `Family::Hold` for the show's hold type
+from `tilemap::Family` and `types::Event`. Use `Family::Hold` for the show's hold type
 and `Flow::Hold` for the owner's answer.
 
 [packs]: ../architecture/engine.md#3-looks-and-sounds-load-at-runtime
@@ -155,9 +151,7 @@ mechanism and removes the copy.
 
 | Module | Its domain | Read by | Repeats |
 | --- | --- | --- | --- |
-| `types::ceres_blackout` | screens-blackout | screens-departure | finished work pass count |
 | `types::ceres_shaft` | boss-ceres-ridley | world-shaft-entry, the engine | |
-| `types::discovery` | screens-discovery | the engine | |
 | `types::file_select` | screens-file-select | save-files, screens-options | |
 | `types::item_controls` | samus-intro-turns | the engine | |
 | `types::landing_load` | world-landing-load | screens-blackout hands on `Destination` | |

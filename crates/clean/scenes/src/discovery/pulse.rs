@@ -1,4 +1,4 @@
-use types::discovery::Pulse;
+use crate::discovery::state::Pulse;
 
 use crate::discovery::scene::{Animation, SpriteRef};
 

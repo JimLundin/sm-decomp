@@ -13,7 +13,8 @@ use player::movement::{
     Bounces, Carry, Choices, Dashing, FrameBefore, JumpHeld, Knockback, Phase, Push, PushFrames,
     Run, Samus, Seat, Vertical,
 };
-use types::{Action, Buttons, Fixed, Item, Parity, Pose, Position, Radius, Set, Side, Turn, ZERO};
+use player::pose::{Action, Pose};
+use types::{Buttons, Fixed, Item, Parity, Position, Radius, Set, Side, Turn, ZERO};
 
 fn word(wram: &[u8], source: WramWord) -> Result<u16, Outcome> {
     source
@@ -226,7 +227,7 @@ fn knockback(wram: &[u8]) -> Result<Knockback, Outcome> {
 }
 
 pub struct Input {
-    pub sprite: types::Sprite,
+    pub sprite: player::pose::Sprite,
     pub cinematic: bool,
     pub pad: Buttons,
     pub pressed: Buttons,
@@ -363,7 +364,7 @@ pub(super) fn input_at(
     let timer = u8::try_from(word(wram, source::SAMUS_ANIM_FRAME_TIMER)?)
         .map_err(|_| data_failure(None, "appearance observed frame count"))?;
     let [laps, stage] = word(wram, source::SPEED_BOOSTER_LEVEL)?.to_le_bytes();
-    let stage = types::BoostStage::ALL
+    let stage = player::appearance::BoostStage::ALL
         .get(usize::from(stage))
         .copied()
         .ok_or_else(|| data_failure(None, "appearance observed boost stage"))?;
@@ -630,9 +631,9 @@ pub(super) const NAMES: [&str; 14] = [
 fn expected_field(
     wram: &[u8],
     field: &str,
-    travels: &types::DirectionalTravels,
+    travels: &player::movement::DirectionalTravels,
 ) -> Result<Observation, Outcome> {
-    use types::Direction;
+    use player::movement::Direction;
 
     let quantity = |value: i64| Ok(Observation::quantity(field, value));
     let fixed_at = |whole, fraction| quantity(i64::from(fixed(wram, whole, fraction)?.0));

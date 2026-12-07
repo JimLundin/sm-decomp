@@ -2,6 +2,7 @@
 
 use render::light::{FadeCount, Level, ScreenLight};
 use scenes::file_select::{FileSelectStage, MenuState};
+use scenes::menu::FrameEnd;
 use scenes::options::OptionsState;
 use scenes::options::{FileStart, MenuBegins, MenuSound, begin, step};
 use serde::Deserialize;
@@ -10,7 +11,7 @@ use types::options::{
     BlockSize, DissolveCursor, Dissolving, FileBegins, Language, LoadStep, OptionsItem,
     OptionsStage, Settings, SpecialItem, WayOut,
 };
-use types::{ControllerButton, FrameEnd, Set};
+use types::{ControllerButton, Set};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

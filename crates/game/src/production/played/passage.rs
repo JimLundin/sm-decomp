@@ -45,7 +45,7 @@ pub struct Passing {
     pub shaft_raster: ShaftRaster,
     pub room_hdma: RoomHdma,
     pub audio: PassageAudio,
-    pub random: Option<types::RandomSequence>,
+    pub random: Option<shared_random::RandomSequence>,
     pub start: super::arrival::Readiness,
 }
 
@@ -219,7 +219,7 @@ impl super::State {
         passing: &Passing,
         content: &Content,
         palette: &mut Palette,
-        random: &mut types::RandomSequence,
+        random: &mut shared_random::RandomSequence,
     ) -> Result<Loaded, Fault> {
         let loaded = self.load_with_overlay(report.call, passing, content, palette, random)?;
         let destination = loaded.room.as_ref().unwrap_or(&self.passage.room);
@@ -314,7 +314,7 @@ impl super::State {
         passing: &Passing,
         content: &Content,
         palette: &mut Palette,
-        random: &mut types::RandomSequence,
+        random: &mut shared_random::RandomSequence,
     ) -> Result<Loaded, Fault> {
         let loaded = self.load(call, passing, content, palette, random)?;
         if loaded.shaft_placement.is_some() {
@@ -331,7 +331,7 @@ impl super::State {
         passing: &Passing,
         content: &Content,
         palette: &mut Palette,
-        random: &mut types::RandomSequence,
+        random: &mut shared_random::RandomSequence,
     ) -> Result<Loaded, Fault> {
         let mut loaded = Loaded {
             room: None,
@@ -436,7 +436,7 @@ impl Loaded {
         room: &Room,
         content: &Content,
         palette: &mut Palette,
-        random: &mut types::RandomSequence,
+        random: &mut shared_random::RandomSequence,
     ) -> Result<(), Fault> {
         let view = &self.room.as_ref().unwrap_or(room).entry.view;
         let setup =

@@ -1,12 +1,13 @@
 use crate::movement::getaway::GetawaySlowdown;
 use crate::movement::rules::MovementRules;
-use types::{Buttons, ClipEnd, Fixed, Item, Parity, Pose, Radius, Set, Touch, World};
+use crate::pose::{ClipEnd, Pose};
+use types::{Buttons, Fixed, Item, Parity, Radius, Set, Touch, World};
 
 pub struct MovementFrame<'a> {
     pub view_left: types::Px,
     pub getaway_slowdown: GetawaySlowdown,
     pub getaway_carry: Fixed,
-    pub sprite_before_movement: types::Sprite,
+    pub sprite_before_movement: crate::pose::Sprite,
     pub cinematic_active: bool,
     pub pad: Buttons,
     pub pressed: Buttons,
@@ -15,7 +16,7 @@ pub struct MovementFrame<'a> {
     pub elevator_moving: bool,
     pub parity: Parity,
     pub animation_ends: Option<ClipEnd>,
-    pub cannon_heading: &'a dyn Fn(Pose) -> Option<types::FiringDirection>,
+    pub cannon_heading: &'a dyn Fn(Pose) -> Option<crate::pose::FiringDirection>,
 }
 
 pub struct Tick<'a, W> {

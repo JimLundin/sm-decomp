@@ -1,7 +1,7 @@
 use crate::spritemap::Spritemap;
 use core::num::NonZeroU16;
+pub use scenes::discovery::state::{Coord, Offset, RoomPoint};
 pub use types::Pair;
-pub use types::discovery::{Coord, Offset, RoomPoint};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Frame {

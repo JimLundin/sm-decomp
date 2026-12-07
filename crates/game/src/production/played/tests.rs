@@ -19,7 +19,7 @@ use types::{Pair, Set};
 pub(super) fn figure() -> Figure {
     Figure {
         pose: fixtures::samus().pose,
-        sprite: types::Sprite::Plain,
+        sprite: player::pose::Sprite::Plain,
     }
 }
 
@@ -123,8 +123,8 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
         frame: frame::State {
             count: FrameCount(0),
             finished_frames: 0,
-            random: types::RandomSequence {
-                number: types::RandomNumber(0),
+            random: shared_random::RandomSequence {
+                number: shared_random::RandomNumber(0),
             },
         },
         arrival: arrival::State::PLAYING,
@@ -269,7 +269,7 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
                 .map(|pose| FigureClip {
                     figure: Figure {
                         pose,
-                        sprite: types::Sprite::Plain,
+                        sprite: player::pose::Sprite::Plain,
                     },
                     clip: player::appearance::Clip {
                         instructions: vec![player::appearance::Instruction::Show(
@@ -534,7 +534,7 @@ fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
 
 fn grounded() -> State {
     use player::movement::{Choices, JumpButton, Phase};
-    use types::Action;
+    use player::pose::Action;
 
     let mut state = state(Vec::new());
     let samus = &mut state.samus.movement;
@@ -561,7 +561,8 @@ fn grounded() -> State {
 
 #[test]
 fn fresh_jump_still_selects_takeoff_when_the_last_draw_held_jump() {
-    use types::{Action, button::JUMP};
+    use player::pose::Action;
+    use types::button::JUMP;
 
     let mut state = grounded();
     state
@@ -581,7 +582,8 @@ fn fresh_jump_still_selects_takeoff_when_the_last_draw_held_jump() {
 #[test]
 fn armed_jump_is_spent_before_the_active_draw_counts() {
     use player::movement::{FrameBefore, JumpHeld};
-    use types::{Action, Buttons, button::JUMP};
+    use player::pose::Action;
+    use types::{Buttons, button::JUMP};
 
     let mut state = grounded();
     state.samus.movement.jump_held = JumpHeld {

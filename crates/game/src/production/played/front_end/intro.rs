@@ -8,8 +8,9 @@ use scenes::intro::state::IntroStage;
 use scenes::intro::{
     DiscoveryRequest, FightReply, FlashbackRequest, IntroEvent, IntroReport, Rules, TrackReply,
 };
+use scenes::menu::FrameEnd;
 use types::options::Settings;
-use types::{ControllerButton, FrameEnd, Set};
+use types::{ControllerButton, Set};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum IntroTiming {

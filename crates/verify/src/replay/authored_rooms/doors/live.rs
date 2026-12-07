@@ -23,7 +23,7 @@ impl Scenario {
         let samus = approach.samus(motion);
         state.samus.movement = samus;
         state.samus.figure.pose = samus.pose;
-        state.samus.figure.sprite = types::Sprite::Plain;
+        state.samus.figure.sprite = player::pose::Sprite::Plain;
         state.samus.appearance =
             player::appearance::AppearanceState::initialized(self.input.energy);
         let [x, y] = approach.position;

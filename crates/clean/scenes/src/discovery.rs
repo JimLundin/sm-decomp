@@ -8,6 +8,7 @@ mod rules;
 pub mod scene;
 mod shell;
 mod slime;
+pub mod state;
 
 pub use crate::cut::CutEnd;
 pub use crate::intro::{DiscoveryReply, DiscoveryRequest};

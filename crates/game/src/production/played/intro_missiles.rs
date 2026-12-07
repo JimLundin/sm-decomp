@@ -80,7 +80,7 @@ impl Content {
         Ok(Self { art, power, model })
     }
 
-    pub fn muzzle_for(&self, pose: types::Pose) -> Result<w1::Muzzle, Fault> {
+    pub fn muzzle_for(&self, pose: player::pose::Pose) -> Result<w1::Muzzle, Fault> {
         self.power.muzzle_for(pose)
     }
 }

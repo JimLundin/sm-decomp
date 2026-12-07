@@ -1,10 +1,11 @@
 use player::appearance::{
     AppearanceFrame, AppearanceRules, AppearanceState, CannonDelay, FramePart, HurtCount,
 };
+use player::pose::Action;
 use serde::{Deserialize, Deserializer};
 use types::item_controls::{ItemControlAnswer, ItemControlOutcome};
 use types::supplies::{Ammo, Selectable};
-use types::{Action, Set, set_of};
+use types::{Set, set_of};
 
 use super::{
     Library, UNTOUCHED_COLOURS, VectorContent, VectorFile, VectorInputs, animation, frame,

@@ -436,7 +436,7 @@ pub fn escape_activation_survives_restore() {
     };
     let mut inputs = WarningInputs {
         ordinary: true,
-        finished: types::GameFrames(0),
+        finished: boss_ceres_ridley::GameFrames(0),
         fade_steps: boss_ceres_ridley::FadeSteps::NONE,
         passage: false,
         language: Language::English,
@@ -445,7 +445,7 @@ pub fn escape_activation_survives_restore() {
     let mut warning = WarningState::ready();
     let mut activations = Vec::new();
     for frame in 0..150 {
-        inputs.finished = types::GameFrames(frame);
+        inputs.finished = boss_ceres_ridley::GameFrames(frame);
         let effects = boss_ceres_ridley::step_warning(&mut warning, inputs, &content);
         if let Some(activation) = effects.activation {
             activations.push(activation);

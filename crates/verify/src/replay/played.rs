@@ -835,7 +835,7 @@ impl<'a> Run<'a> {
         let hud_frame = hud::frame(&self.room.hud, controller, start);
         let standing_view = self.state.passage.room.entry.view.transform();
         let before = (
-            types::ceres_blackout::FinishedPasses(self.state.frame.finished_frames),
+            scenes::blackout::FinishedPasses(self.state.frame.finished_frames),
             scenes::blackout::StatusBarFrames(self.state.frame.count.0),
         );
         let outputs = self
@@ -956,7 +956,7 @@ impl<'a> Run<'a> {
         &mut self,
         (reach, mode): (Option<boss_ceres_ridley::ElevatorLock>, Option<ModeKind>),
         before: (
-            types::ceres_blackout::FinishedPasses,
+            scenes::blackout::FinishedPasses,
             scenes::blackout::StatusBarFrames,
         ),
         worked: bool,

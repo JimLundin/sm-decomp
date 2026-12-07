@@ -14,7 +14,7 @@ fn preparing() -> crate::production::played::State {
         arrival: ArrivalState::new_game(DARK),
         preparation: Begun::Not,
     };
-    start.frame.random.number = types::RandomNumber(0x1234);
+    start.frame.random.number = shared_random::RandomNumber(0x1234);
     start
 }
 

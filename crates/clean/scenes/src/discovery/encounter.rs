@@ -1,7 +1,7 @@
 use crate::cut::CutEnd;
+use crate::discovery::state::{BabyMotion, DiscoveryOrder, DiscoveryState, Egg, Hatchling, Pulse};
 use crate::intro::{DiscoveryReply, DiscoveryRequest};
 use types::Pair;
-use types::discovery::{BabyMotion, DiscoveryOrder, DiscoveryState, Egg, Hatchling, Pulse};
 
 use crate::discovery::baby::{self, BabyCall};
 use crate::discovery::drawing::{self, DiscoveryDrawing, PictureGroup, Publication};

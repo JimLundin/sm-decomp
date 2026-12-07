@@ -1,10 +1,9 @@
 use crate::movement::rows::{Doing, Footing, Met};
 use crate::movement::rules::{Bounce, Bounces, MovementRules};
 use crate::movement::tick::Tick;
+use crate::movement::touchdown::{FloorResponse, FloorResponseKind};
 use types::button::JUMP;
-use types::{
-    Buttons, Fixed, FloorResponse, FloorResponseKind, Item, Parts, VerticalSpeed, World, ZERO,
-};
+use types::{Buttons, Fixed, Item, Parts, VerticalSpeed, World, ZERO};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Phase {

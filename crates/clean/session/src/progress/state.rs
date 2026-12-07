@@ -3,10 +3,10 @@ use std::collections::BTreeSet;
 
 use enum_map::EnumMap;
 use serde::{Deserialize, Serialize};
-use types::{Area, BossKind, DoorId, Event, LocationId, Set, StationId, bounded_quantity};
+use types::{Area, BossKind, Event, Set, StationId, bounded_quantity};
 
 use crate::progress::inventory::Inventory;
-use crate::progress::places::{MapStatus, Remembered};
+use crate::progress::places::{DoorId, LocationId, MapStatus, Remembered};
 
 pub type Count = num::Wrapping<u16>;
 

@@ -6,10 +6,11 @@ use player::appearance::{
     LiquidLevel, PaletteObservations, PaletteOpportunity, PulseObservations, Reading, Suit,
     Unrecognized, VisorDelay, VisorStep, update,
 };
+use player::pose::Action;
 use render::{Colour, PALETTE_SLOTS, Palette, Palettes};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
-use types::{Action, Set};
+use types::Set;
 
 use super::{Library, VectorInputs, animation, frame, initialized, named, read_file};
 

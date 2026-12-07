@@ -1,9 +1,10 @@
 use core::num;
 
 use session::progress::{
-    Ammo, MapStatus, Progress, Report, ReserveMode, Rules, WholeEnergy, ZebetiteCount,
+    Ammo, DoorId, LocationId, MapStatus, Progress, Report, ReserveMode, Rules, WholeEnergy,
+    ZebetiteCount,
 };
-use types::{Area, Beam, BossKind, DoorId, Event, Item, LocationId, StationId};
+use types::{Area, Beam, BossKind, Event, Item, StationId};
 
 const SAVED_RESERVE_ENERGY: WholeEnergy = WholeEnergy::new(60).unwrap();
 const SAVED_RESERVE_CAPACITY: WholeEnergy = WholeEnergy::new(100).unwrap();

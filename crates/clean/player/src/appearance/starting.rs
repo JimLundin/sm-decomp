@@ -1,4 +1,5 @@
-use types::{Action, Aim, Body, LandedFrom, Pose};
+use crate::pose::{Action, Aim, Pose};
+use types::{Body, LandedFrom};
 
 use crate::appearance::clip::{Clip, ClipSlowdown, Step};
 use crate::appearance::inputs::{Figure, Inputs, MoveEvent};

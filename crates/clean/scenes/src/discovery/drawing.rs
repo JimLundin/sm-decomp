@@ -1,5 +1,7 @@
+use crate::discovery::state::{
+    DiscoveryState, DropletStage, Hatchling, PieceId, Pulse, RoomPointParts,
+};
 use types::Pair;
-use types::discovery::{DiscoveryState, DropletStage, Hatchling, PieceId, Pulse};
 
 use crate::discovery::scene::{DiscoveryScene, SpriteRef};
 use crate::discovery::{egg, pulse};

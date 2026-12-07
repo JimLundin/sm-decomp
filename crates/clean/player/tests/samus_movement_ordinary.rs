@@ -5,10 +5,10 @@ use player::movement::{
     DrawnJumpHistory, FrameBefore, JumpButton, JumpHeld, MovementFrame, MovementRules, Samus,
     TravelledDistances,
 };
+use player::pose::{FiringDirection, Pose, Sprite};
 use serde::{Deserialize, Serialize};
 use types::{
-    Block, Buttons, Cell, FiringDirection, Hitbox, Pair, Parity, Pose, Radius, Set, Span, SpanWay,
-    Sprite, Way, World, button,
+    Block, Buttons, Cell, Hitbox, Pair, Parity, Radius, Set, Span, SpanWay, Way, World, button,
 };
 
 struct Content {
@@ -133,11 +133,11 @@ fn complete_ordinary_call_and_publication_lifetimes() {
 fn standing(jump_held: JumpHeld) -> Samus {
     let pose = Pose {
         body: types::Body::Upright,
-        action: types::Action::Still,
+        action: player::pose::Action::Still,
         facing: types::Facing::Right,
-        aim: types::Aim::Forward,
-        gun: types::Gun::Stowed,
-        legs: types::Legs::Together,
+        aim: player::pose::Aim::Forward,
+        gun: player::pose::Gun::Stowed,
+        legs: player::pose::Legs::Together,
     };
     Samus {
         position: Pair {
@@ -169,7 +169,8 @@ fn standing(jump_held: JumpHeld) -> Samus {
 #[test]
 fn first_ordinary_cut_after_the_getaway_releases() {
     use player::movement::{Direction, Getaway, TravelDistance};
-    use types::{Action, Side};
+    use player::pose::Action;
+    use types::Side;
 
     let content = Content::imported();
     let mut body = |pose| content.body(pose);
@@ -409,7 +410,7 @@ fn an_active_frame_after_a_passage_counts_against_the_last_draw() {
         let name = case.name;
         assert_eq!(drawn.jump_held.frames.0, case.after_draw, "{name}");
         assert_eq!(ordinary.jump_held.frames.0, case.ordinary, "{name}");
-        let took_off = drawn.pose.action == types::Action::TakingOff;
+        let took_off = drawn.pose.action == player::pose::Action::TakingOff;
         assert_eq!(took_off, case.takes_off, "{name}");
         drawn.jump_held.frames = ordinary.jump_held.frames;
         assert_eq!(drawn, ordinary, "{name}");
@@ -449,5 +450,5 @@ fn a_passage_then_an_active_frame_keep_one_history() {
         .react_after_draw(moves, None, history.last_draw)
         .unwrap();
     assert_eq!(samus.jump_held.frames.0, 0);
-    assert_eq!(samus.pose.action, types::Action::Still);
+    assert_eq!(samus.pose.action, player::pose::Action::Still);
 }
