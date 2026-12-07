@@ -10,6 +10,7 @@ pub use rules::Rules;
 mod state;
 
 mod rules {
+    use crate::fading::FadeBothWays;
     use crate::title::state::{DemoWait, LeavePace};
     use render::light::{AtEnd, Due, FadeCount, FadeRow, Levels, Pace, Way};
 
@@ -30,19 +31,11 @@ mod rules {
         };
 
         pub(super) const fn skip_dims(self) -> FadeRow {
-            FadeRow {
-                way: Way::Darken,
-                step: self.fast_step,
-                pace: Pace::EVERY_FRAME,
-                at_end: AtEnd::Settles,
-            }
+            FadeBothWays::every_frame(self.fast_step).darkens()
         }
 
         pub(super) const fn title_brightens(self) -> FadeRow {
-            FadeRow {
-                way: Way::Brighten,
-                ..self.skip_dims()
-            }
+            FadeBothWays::every_frame(self.fast_step).brightens()
         }
 
         pub(super) fn title_leaves(self) -> FadeRow {
