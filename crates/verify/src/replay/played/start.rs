@@ -12,7 +12,7 @@ pub(super) struct Carried {
     pub(super) health: samus_health::State,
     pub(super) bindings: crate::replay::hud::Bindings,
     pub(super) appearance: connected::AppearanceInputs,
-    pub(super) quake: world_quake::State,
+    pub(super) quake: effects::quake::State,
     pub(super) enemy_staging: Option<EnemyStaging>,
     pub(super) camera_frame: game::production::connected::inputs::CameraFrame,
 }
@@ -61,7 +61,7 @@ pub(super) fn admit(
     admitting: &oracle_record::FrameRecord,
     start: &NewGame,
     rooms: &Rooms,
-    brightness: types::brightness::Brightness,
+    brightness: render::light::ScreenLight,
     frame: played::frame::State,
 ) -> Result<(seed::Room, played::State), Outcome> {
     let bad = || data_failure(None, "played new game's start");

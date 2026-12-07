@@ -14,6 +14,30 @@ use manifest::{Approval, Checked, WorkspaceFile, normal};
 use source::{Include, VectorRead};
 
 pub const VECTOR_FILE: &str = "crates/vector_file";
+const PLAN: &str = "docs/architecture/domains.toml";
+
+#[derive(Deserialize)]
+struct Model {
+    name: String,
+    #[serde(rename = "crate")]
+    krate: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct Plan {
+    #[serde(default)]
+    model: Vec<Model>,
+}
+
+fn housed(plan: &str) -> Result<BTreeMap<String, Vec<String>>, String> {
+    let plan: Plan = toml::from_str(plan).map_err(|e| format!("{PLAN}: {e}"))?;
+    let mut crates: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for model in plan.model {
+        let krate = model.krate.unwrap_or_else(|| model.name.replace('-', "_"));
+        crates.entry(krate).or_default().push(model.name);
+    }
+    Ok(crates)
+}
 
 pub struct Finding {
     pub path: String,
@@ -56,6 +80,7 @@ struct Trusted {
 pub struct Policy {
     denied: BTreeSet<String>,
     approved: BTreeMap<String, Approval>,
+    housed: BTreeMap<String, Vec<String>>,
 }
 
 impl Policy {
@@ -112,7 +137,27 @@ impl Policy {
                 },
             );
         }
-        Ok(Self { denied, approved })
+        let plan = trusted.join(PLAN);
+        let housed = if plan.is_file() {
+            housed(&read(&plan)?)?
+        } else {
+            BTreeMap::new()
+        };
+        Ok(Self {
+            denied,
+            approved,
+            housed,
+        })
+    }
+
+    fn domains(&self, krate: &str) -> Vec<String> {
+        if krate == "types" {
+            return Vec::new();
+        }
+        self.housed
+            .get(krate)
+            .cloned()
+            .unwrap_or_else(|| vec![krate.replace('_', "-")])
     }
 }
 
@@ -148,11 +193,15 @@ fn is_test_file(path: &str) -> bool {
     path.starts_with("tests/") || path.contains("/tests/") || path.ends_with("/tests.rs")
 }
 
-fn include_allowed(target: &Path, text: bool, domain: Option<&str>) -> bool {
+fn include_allowed(target: &Path, text: bool, domains: &[String]) -> bool {
     let Some(target) = target.to_str() else {
         return false;
     };
-    if text && domain.is_some_and(|domain| target == format!("docs/behaviours/{domain}.md")) {
+    if text
+        && domains
+            .iter()
+            .any(|domain| target == format!("docs/behaviours/{domain}.md"))
+    {
         return true;
     }
     text && Path::new(target).extension().is_some_and(|e| e == "rs")
@@ -164,13 +213,13 @@ fn include_allowed(target: &Path, text: bool, domain: Option<&str>) -> bool {
 fn out_of_domain_reads(
     file: &str,
     reads: Vec<VectorRead>,
-    domain: Option<&str>,
+    domains: &[String],
     push: &mut impl FnMut(String, &'static str, String),
 ) {
     for read in reads {
-        if domain.is_none() || read.as_deref() != domain {
+        if !read.as_ref().is_some_and(|named| domains.contains(named)) {
             let call = read.map_or_else(|| "vector_file".to_owned(), |d| format!("\"{d}\""));
-            let own = domain.unwrap_or_default();
+            let own = domains.join("\" or \"");
             let detail = format!("{call} is not vector_file::read(\"{own}\")");
             push(file.to_owned(), "vector-read", detail);
         }
@@ -259,7 +308,7 @@ fn check_crate(
 ) -> Result<(), String> {
     let rel = format!("crates/clean/{name}");
     let dir = root.join(&rel);
-    let domain = (name != "types").then(|| name.replace('_', "-"));
+    let domains = policy.domains(name);
     let mut push = |path: String, tag: &'static str, detail: String| {
         out.push(Finding { path, tag, detail });
     };
@@ -294,14 +343,14 @@ fn check_crate(
                 Include::Literal { path: lit, text } => {
                     let parent = Path::new(&file).parent().unwrap_or_else(|| Path::new(""));
                     let allowed = normal(&parent.join(&lit))
-                        .is_some_and(|target| include_allowed(&target, text, domain.as_deref()));
+                        .is_some_and(|target| include_allowed(&target, text, &domains));
                     if !allowed {
                         push(
                             file.clone(),
                             "include-path",
                             format!(
                                 "\"{lit}\" is not \"{}\"'s spec or a clean crate's source",
-                                domain.as_deref().unwrap_or_default()
+                                domains.join("\" or \"")
                             ),
                         );
                     }
@@ -315,7 +364,7 @@ fn check_crate(
                 }
             }
         }
-        out_of_domain_reads(&file, found.vector_reads, domain.as_deref(), &mut push);
+        out_of_domain_reads(&file, found.vector_reads, &domains, &mut push);
         if let Some(lib) = path
             .strip_prefix("src/")
             .filter(|p| !is_test_file(&format!("/{p}")))

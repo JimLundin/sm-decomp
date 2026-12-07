@@ -3,8 +3,10 @@
 # changes a domain's `status` in the commit that lands a round when its work starts or its queue
 # empties.
 #
-# [[model]]: a clean-room model crate, `crates/clean/<crate>` (its name with dashes as
-# underscores).
+# [[model]]: a clean-room model, named after its behaviour spec. `crate` is the folder of
+# `crates/clean` and the package that holds it, where one crate holds several models as modules
+# or one under another name; it defaults to the model's name with dashes as underscores. The
+# tools that go from a model to its crate, or from a crate to its specs, read it here.
 #
 # [[domain]]: a clean-room domain of the plan. `area` is the part of the game it belongs to:
 # samus, weapons, world, enemy, boss, interface, run, game, screens or audio, and the first word of
@@ -19,6 +21,7 @@
 
 [[model]]
 name = "audio-transport"
+crate = "sound"
 
 [[model]]
 name = "samus-movement"
@@ -34,6 +37,7 @@ name = "interface-hud"
 
 [[model]]
 name = "world-blocks"
+crate = "tilemap"
 
 [[model]]
 name = "samus-appearance"
@@ -43,15 +47,19 @@ name = "boss-ceres-ridley"
 
 [[model]]
 name = "screens-explosion"
+crate = "scenes"
 
 [[model]]
 name = "screens-blackout"
+crate = "scenes"
 
 [[model]]
 name = "world-doors"
+crate = "rooms"
 
 [[model]]
 name = "world-landing-load"
+crate = "rooms"
 
 [[model]]
 name = "weapons-projectiles"
@@ -64,9 +72,11 @@ name = "samus-health"
 
 [[model]]
 name = "world-quake"
+crate = "effects"
 
 [[model]]
 name = "world-haze"
+crate = "effects"
 
 [[model]]
 name = "play-time"
@@ -76,57 +86,73 @@ name = "shared-random"
 
 [[model]]
 name = "screens-boot"
+crate = "scenes"
 
 [[model]]
 name = "screens-arrival"
+crate = "scenes"
 
 [[model]]
 name = "screens-flight"
+crate = "scenes"
 
 [[model]]
 name = "screens-zebes"
+crate = "scenes"
 
 [[model]]
 name = "screens-intro"
+crate = "scenes"
 
 [[model]]
 name = "screens-flashback"
+crate = "scenes"
 
 [[model]]
 name = "screens-playback"
+crate = "scenes"
 
 [[model]]
 name = "screens-discovery"
+crate = "scenes"
 
 [[model]]
 name = "screens-title"
+crate = "scenes"
 
 [[model]]
 name = "screens-file-select"
+crate = "scenes"
 
 [[model]]
 name = "screens-options"
+crate = "scenes"
 
 [[model]]
 name = "save-files"
 
 [[model]]
 name = "world-intro-rooms"
+crate = "rooms"
 
 [[model]]
 name = "world-shaft-entry"
+crate = "rooms"
 
 [[model]]
 name = "sprite-budget"
+crate = "render"
 
 [[model]]
 name = "world-palette-effects"
+crate = "effects"
 
 [[model]]
 name = "samus-intro-entry"
 
 [[model]]
 name = "screens-departure"
+crate = "scenes"
 
 [[model]]
 name = "samus-intro-turns"

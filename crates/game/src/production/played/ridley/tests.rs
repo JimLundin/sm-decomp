@@ -7,8 +7,9 @@ use boss_ceres_ridley::{
     RidleyPhase,
 };
 use core::num::{NonZeroU16, Wrapping};
-use types::{Colour, Hit, Pair, PushFrames, Px, RandomNumber, RandomSequence, Side};
-use world_doors::{COLOURS, Palette};
+use render::Colour;
+use rooms::doors::{COLOURS, Palette};
+use types::{Hit, Pair, PushFrames, Px, RandomNumber, RandomSequence, Side};
 
 const SECOND: usize = (8 + 1) * 16;
 const HIS: usize = (8 + 7) * 16;
@@ -165,7 +166,7 @@ fn a_run_in_an_attack_or_giving_up_is_refused_leaving_the_screen() {
     );
     assert_eq!(
         ran(
-            RidleyPhase::Getaway(types::ceres_getaway::GetawayState::WarningReady),
+            RidleyPhase::Getaway(boss_ceres_ridley::ceres_getaway::GetawayState::WarningReady),
             &mut palette
         ),
         Err(Fault::RidleyWarning)

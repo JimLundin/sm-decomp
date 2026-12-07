@@ -1,6 +1,6 @@
 use super::*;
 use crate::replay::{appearance, connected, movement};
-use types::ceres_getaway::GetawayState;
+use boss_ceres_ridley::ceres_getaway::GetawayState;
 
 #[test]
 #[ignore = "pinned record cache and player ROM"]

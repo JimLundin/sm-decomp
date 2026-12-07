@@ -42,11 +42,11 @@ fn seen(her: &Her, samus: &samus_movement::Samus) -> world_camera::Samus {
 
 pub(super) fn passage_lead(
     camera: Camera,
-    call: Option<world_doors::RoomCall>,
+    call: Option<rooms::doors::RoomCall>,
     inputs: CameraFrame,
 ) -> Camera {
     camera.change_lead(camera_semantic::lead_changes(
-        matches!(call, Some(world_doors::RoomCall::BuildRoom(_))),
+        matches!(call, Some(rooms::doors::RoomCall::BuildRoom(_))),
         inputs,
     ))
 }

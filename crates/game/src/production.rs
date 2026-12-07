@@ -27,7 +27,6 @@ pub mod room_loading;
 pub mod save_files;
 #[path = "frame/scene_mode.rs"]
 mod scene_mode;
-pub mod sender;
 pub mod shaft;
 pub mod shaft_entry;
 pub mod sprite_budget;
@@ -80,7 +79,7 @@ pub enum ProductionSeed {
     Discovery(Box<discovery::DiscoveryState>),
     HealthTail(Box<health_tail::State>),
     MovementTouchdown(Box<movement_touchdown::State>),
-    Audio(Box<audio_transport::State>),
+    Audio(Box<sound::State>),
     WeaponsContact(Box<weapons_projectiles::State>),
     IntroMissiles(Box<intro_missile_scope::State>),
     Systems(Box<World>, Selection),
@@ -101,8 +100,8 @@ pub enum AdvanceInput<'a> {
     HealthTail(&'a health_tail::Frame),
     MovementTouchdown(movement_touchdown::Input<'a>),
     Audio {
-        offers: &'a [audio_transport::Offer],
-        cadence: audio_transport::frame::FrameCadence,
+        offers: &'a [sound::Offer],
+        cadence: sound::frame::FrameCadence,
     },
     WeaponsContact {
         input: &'a weapons_projectiles::UpdateInput,
@@ -122,7 +121,7 @@ pub enum AdvanceInput<'a> {
 pub enum ProductionOutputs {
     Explosion(Box<explosion::Output>),
     Blackout(Box<blackout::Output>),
-    Intro(Option<Box<screens_intro::Report>>),
+    Intro(Option<Box<scenes::intro::IntroReport>>),
     IntroRooms(Option<Box<intro_rooms::FirstTurn>>),
     Flashback(flashback::Publication),
     Playback(playback::CutReport),
@@ -437,7 +436,7 @@ impl Production {
     }
 
     #[must_use]
-    pub fn transport(&self) -> Option<&audio_transport::State> {
+    pub fn transport(&self) -> Option<&sound::State> {
         match &self.state {
             OwnedState::Audio(state) => Some(state),
             OwnedState::MovementTouchdown(state) => Some(&state.audio),

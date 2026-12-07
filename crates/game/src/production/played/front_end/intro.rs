@@ -4,10 +4,10 @@ use super::{
 };
 use crate::production::played::intro::{self, EncounterReplies, PendingRoomCheckpoint, State};
 use crate::production::scene_mode;
-use screens_intro::{
-    DiscoveryRequest, FightReply, FlashbackRequest, IntroEvent, Report, Rules, TrackReply,
+use scenes::intro::state::IntroStage;
+use scenes::intro::{
+    DiscoveryRequest, FightReply, FlashbackRequest, IntroEvent, IntroReport, Rules, TrackReply,
 };
-use types::intro::IntroStage;
 use types::options::Settings;
 use types::{ControllerButton, FrameEnd, Set};
 
@@ -31,7 +31,7 @@ pub struct PlayingIntro {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Pending {
-    Opening(Box<(State, Report)>),
+    Opening(Box<(State, IntroReport)>),
     Fight {
         pressed: Set<ControllerButton>,
         track: TrackReply,
@@ -74,7 +74,7 @@ impl PlayingIntro {
         Ok(())
     }
 
-    fn equipment(&mut self, report: &Report) -> Result<(), intro::Fault> {
+    fn equipment(&mut self, report: &IntroReport) -> Result<(), intro::Fault> {
         for event in &report.events {
             if let IntroEvent::EquipmentSet(equipment) = event {
                 self.actors.equip(*equipment)?;
@@ -120,7 +120,7 @@ impl PlayingIntro {
         {
             let mut preview = self.scene.intro.clone();
             let frame =
-                screens_intro::begin_frame(&mut preview, true, track, &content.intro, rules);
+                scenes::intro::begin_frame(&mut preview, true, track, &content.intro, rules);
             if frame
                 .requests()
                 .any(|request| request == FlashbackRequest::StartZebesFight)
@@ -144,7 +144,7 @@ impl PlayingIntro {
         content: &Content,
         rules: Rules,
         replies: ActorReplies,
-    ) -> Result<(Report, Vec<Sound>), intro::Fault> {
+    ) -> Result<(IntroReport, Vec<Sound>), intro::Fault> {
         let parity = crate::production::played::frame::parity(count);
         let (pressed, track, installed) = match self.pending.take() {
             Some(Pending::Opening(completed)) => {
@@ -346,7 +346,7 @@ pub(super) fn step(
     })
 }
 
-fn sounds(report: Option<(Report, Vec<Sound>)>) -> Vec<Sound> {
+fn sounds(report: Option<(IntroReport, Vec<Sound>)>) -> Vec<Sound> {
     report.map_or_else(Vec::new, |(report, room_sounds)| {
         let clicks = report
             .events

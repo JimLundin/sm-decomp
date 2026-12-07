@@ -1,0 +1,21 @@
+[package]
+name = "render"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The frame in game terms: what each frame draws and how, built from the behaviour specs"
+
+[dependencies]
+serde = { workspace = true, features = ["derive"] }
+types = { path = "../types" }
+
+[dev-dependencies]
+toml.workspace = true
+vector_file = { path = "../../vector_file" }
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true

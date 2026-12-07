@@ -1,0 +1,118 @@
+use crate::intro::state::{ColourSet, TextPlace};
+use render::Palette;
+use types::{Pair, Px};
+
+use crate::intro::music::IntroMusic;
+use crate::intro::script::{Letter, PictureName};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ButtonSetting {
+    Default,
+    PlayersOwn,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Equipment {
+    pub missiles: u16,
+    pub missile_capacity: u16,
+    pub buttons: ButtonSetting,
+}
+
+impl Equipment {
+    pub const LENT: Self = Self {
+        missiles: 900,
+        missile_capacity: 900,
+        buttons: ButtonSetting::Default,
+    };
+    pub const RETURNED: Self = Self {
+        missiles: 0,
+        missile_capacity: 0,
+        buttons: ButtonSetting::PlayersOwn,
+    };
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FlashbackRequest {
+    StartZebesFight,
+    HideFightSamusAndShots,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DiscoveryRequest {
+    StartDiscovery,
+    FinishDiscovery,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ScenePicture {
+    Discovery,
+    Delivery,
+    Examination,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PictureLayout {
+    SplitBlend,
+    PlainFight,
+    PlainScene,
+    PlainText,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TextTiles {
+    Paused,
+    Resumed,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum IntroEvent {
+    TextCleared,
+    Click,
+    EquipmentSet(Equipment),
+    Flashback(FlashbackRequest),
+    Discovery(DiscoveryRequest),
+    PictureSelected(ScenePicture),
+    FlashingLightsBegin,
+    Layout(PictureLayout),
+    TextUpdates(TextTiles),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ShownPicture {
+    pub picture: PictureName,
+    pub place: Pair<Px>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Recoloured {
+    pub at: TextPlace,
+    pub set: ColourSet,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct IntroReport {
+    pub colours: Option<Palette>,
+    pub typed: Option<Letter>,
+    pub recoloured: Vec<Recoloured>,
+    pub eyes: Option<PictureName>,
+    pub baby: Option<ShownPicture>,
+    pub caret: Option<ShownPicture>,
+    pub events: Vec<IntroEvent>,
+    pub music: Vec<IntroMusic>,
+}
+
+impl IntroReport {
+    #[must_use]
+    pub const fn empty() -> Self {
+        Self {
+            colours: None,
+            typed: None,
+            recoloured: Vec::new(),
+            eyes: None,
+            baby: None,
+            caret: None,
+            events: Vec::new(),
+            music: Vec::new(),
+        }
+    }
+}

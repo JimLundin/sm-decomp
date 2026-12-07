@@ -74,3 +74,39 @@ def test_baseline_format_has_the_rust_integer_width(
     _ = path.write_text(f"format = {format_number}\ncase = []\n")
     with pytest.raises(repository_data.RepositoryDataError):
         _ = repository_data.baseline(path)
+
+
+def test_a_model_entry_names_its_crate_or_takes_its_own_name(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "domains.toml"
+    assert repository_data.model_crates(path) == {}
+    assert repository_data.crate_domains(path, "demo_one") == ("demo-one",)
+    _ = path.write_text(
+        """[[model]]
+name = "demo-one"
+
+[[model]]
+name = "demo-two"
+crate = "area"
+
+[[model]]
+name = "demo-three"
+crate = "area"
+"""
+    )
+    assert repository_data.domains(path) == (
+        "demo-one",
+        "demo-two",
+        "demo-three",
+    )
+    assert repository_data.model_crates(path) == {
+        "demo-one": "demo_one",
+        "demo-two": "area",
+        "demo-three": "area",
+    }
+    assert repository_data.crate_domains(path, "area") == (
+        "demo-two",
+        "demo-three",
+    )
+    assert repository_data.crate_domains(path, "demo_one") == ("demo-one",)

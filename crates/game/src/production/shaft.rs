@@ -1,8 +1,8 @@
+use boss_ceres_ridley::passage_fade::PassageFade;
 use boss_ceres_ridley::{FadeSteps, Lights, LightsInputs, PadAndCover, Stage};
 use data::assets::actors::BeaconColours;
+use rooms::doors::{Doors, Palette, Passage, Phase};
 use samus_movement::Samus;
-use types::passage_fade::PassageFade;
-use world_doors::{Doors, Palette, Passage, Phase};
 
 pub const GONE: PadAndCover = PadAndCover {
     pad: None,
@@ -50,7 +50,7 @@ pub(super) fn light_inputs(
 }
 
 pub(super) fn passage_fade(doors: Doors) -> Result<Option<PassageFade>, LightsFault> {
-    let frame = |t: world_doors::FadeTime| u8::try_from(t.0).map_err(|_| LightsFault::FadeSteps);
+    let frame = |t: rooms::doors::FadeTime| u8::try_from(t.0).map_err(|_| LightsFault::FadeSteps);
     let fade = match doors {
         Doors::Passing(Passage {
             phase: Phase::Darkening(t),

@@ -11,9 +11,9 @@ use game::{
     },
     state::video::NmiBatch,
 };
+use render::budget::SlotsUsed;
 use serde::Deserialize;
 use std::path::Path;
-use types::sprite_budget::SlotsUsed;
 use weapons_projectiles as beam;
 
 #[derive(Deserialize)]

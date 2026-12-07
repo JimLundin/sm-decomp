@@ -8,7 +8,6 @@ use crate::replay::{
     result::Outcome,
 };
 use data::assets::landing_site::Graphics;
-use data::id::DoorwayId;
 use game::exact::direct_dma::{PendingWrite, Transfer};
 use game::production::{
     Production,
@@ -21,7 +20,8 @@ use game::production::{
 };
 use game::state::video::{DmaChannel, Registers, VramWord};
 use oracle_record::FrameRecord;
-use screens_departure::EntryDoor;
+use scenes::departure::EntryDoor;
+use types::DoorwayId;
 use types::supplies::{Ammo, ReserveMode};
 
 fn bytes(field: &str, bytes: Vec<u8>) -> Observation {
@@ -311,7 +311,7 @@ pub(in crate::replay) fn actual(
     let maximum = carry.progress.inventory.supplies.energy_capacity.get();
     let (phase, finished, destination, japanese, health) = match &run.scene {
         Scene::Station(s) => (
-            u16::from(s.scene.stage == types::explosion::ExplosionStage::Complete),
+            u16::from(s.scene.stage == scenes::explosion::state::ExplosionStage::Complete),
             s.finished,
             match s.destination {
                 explosion::Destination::LandingSite => 0x22,
@@ -325,7 +325,7 @@ pub(in crate::replay) fn actual(
                 4
             } else if matches!(s.flow, zebes::Flow::Loading(_)) {
                 3
-            } else if s.scene.stage == screens_zebes::ZebesStage::Pending {
+            } else if s.scene.stage == scenes::zebes::ZebesStage::Pending {
                 1
             } else {
                 2
@@ -351,7 +351,7 @@ pub(in crate::replay) fn actual(
         room(
             carry.room.clone(),
             match run.departure.entry_door {
-                EntryDoor::Entered(door) => Some(DoorwayId(door.0)),
+                EntryDoor::Entered(door) => Some(door),
                 EntryDoor::NoDoor => None,
             },
             carry.landing.area(),

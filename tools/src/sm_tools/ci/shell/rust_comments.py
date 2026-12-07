@@ -12,8 +12,10 @@ from standards_rust.rules.catalog import RUST_RULES
 
 from sm_tools.repository.core import rust
 from sm_tools.shell.process import checked
+from sm_tools.shell.repository_data import crate_domains
 
 CLEAN = Path("crates/clean")
+DOMAINS = Path("docs/architecture/domains.toml")
 ENTRY = re.compile(r"^### ([A-Za-z0-9]+)\s*$", re.MULTILINE)
 MARKER = re.compile(r"// Spec: ([A-Za-z0-9]+)\.")
 FIXTURES = FrozenOrderedSet((
@@ -26,11 +28,18 @@ def permitted_marker_lines(path: Path, source: Source) -> FrozenOrderedSet[int]:
     if not path.is_relative_to(CLEAN):
         return FrozenOrderedSet()
     crate, *_ = path.relative_to(CLEAN).parts
-    domain = crate.replace("_", "-")
-    spec = Path("docs/behaviours") / f"{domain}.md"
-    if not spec.is_file():
+    specs = FrozenList(
+        spec
+        for domain in crate_domains(DOMAINS, crate)
+        if (spec := Path("docs/behaviours") / f"{domain}.md").is_file()
+    )
+    if not specs:
         return FrozenOrderedSet()
-    entries = FrozenOrderedSet(ENTRY.findall(spec.read_text(encoding="utf-8")))
+    entries = FrozenOrderedSet[str]()
+    for spec in specs:
+        entries |= FrozenOrderedSet(
+            ENTRY.findall(spec.read_text(encoding="utf-8"))
+        )
     syntax = rust.parse(source.text.encode())
     lines = FrozenOrderedDict(enumerate(source.text.splitlines(), start=1))
     return FrozenOrderedSet(

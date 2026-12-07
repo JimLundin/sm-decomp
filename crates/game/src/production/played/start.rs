@@ -1,16 +1,16 @@
 use super::{Fault, State, arrival, frame, samus};
 use data::assets::start::NewGame;
+use rooms::doors::{Doors, Palette};
 use types::{Pair, fixed};
 use world_camera::{Camera, RememberedPosition, ViewPosition};
-use world_doors::{Doors, Palette};
 
 impl State {
     pub fn new_game(
         begins: NewGameBegins<'_>,
         energy: types::WholeEnergy,
-        brightness: types::brightness::Brightness,
+        brightness: render::light::ScreenLight,
         mut frame: frame::State,
-        quake: world_quake::State,
+        quake: effects::quake::State,
         staging: Option<super::room_video::EnemyStaging>,
     ) -> Result<(Self, (interface_hud::Room, data::room::Area)), Fault> {
         let NewGameBegins {
@@ -22,9 +22,9 @@ impl State {
             hud,
             screens,
         } = begins;
-        let (arrival_state, handed_on) = screens_arrival::a_new_game_begins(
+        let (arrival_state, handed_on) = scenes::arrival::a_new_game_begins(
             brightness,
-            types::Palette(colours.goal),
+            render::Palette(colours.goal),
             &arrival::start(start),
         );
         let mut started = crate::production::room_loading::start(
@@ -46,7 +46,7 @@ impl State {
                 room_video,
                 play_time: types::save_files::NO_PLAY_TIME,
                 clock_picture: super::clock_picture::ClockPicture::default(),
-                shaft_sound: super::shaft_sound::State::default(),
+                shaft_sound: sound::RumbleSender::ready(sound::Sounds::Enabled),
                 room_tiles: super::room_tiles::ShaftBackground::Pending,
                 samus,
                 camera: Camera::initialise(
@@ -94,7 +94,7 @@ pub struct NewGameBegins<'a> {
     pub run: crate::production::room_loading::Run<'a>,
     pub colours: Palette,
     pub hud: interface_hud::HudState,
-    pub screens: [types::ScreenKind; world_blocks::SCREEN_COUNT],
+    pub screens: [types::ScreenKind; tilemap::SCREEN_COUNT],
 }
 
 fn whole(place: Pair<types::Px>) -> Pair<types::Fixed> {

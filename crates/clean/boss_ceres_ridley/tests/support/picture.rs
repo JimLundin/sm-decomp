@@ -1,6 +1,7 @@
 use core::num::Wrapping;
 use std::collections::BTreeMap;
 
+use boss_ceres_ridley::ceres_fight::WingBeat;
 use boss_ceres_ridley::{
     ArtFigure, ArtPiece, BabyLook, BodyPart, BodyShake, BodyShakeFrames, DoorBeside, Drawn,
     FightColours, FightParts, FightPictureOrder, HisPicture, LinkFigure, PaletteBank, PictureDraw,
@@ -9,9 +10,8 @@ use boss_ceres_ridley::{
     WingIntent,
 };
 use enum_map::enum_map;
+use render::budget::Placing;
 use serde::Deserialize;
-use types::ceres_fight::WingBeat;
-use types::sprite_budget::Placing;
 use types::{Pair, Px, Side};
 
 use super::source::Source;

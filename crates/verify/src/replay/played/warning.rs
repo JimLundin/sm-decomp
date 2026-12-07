@@ -2,10 +2,10 @@ use super::{Frame, played};
 use crate::replay::compare::Observation;
 use crate::replay::ridley_warning_native as native;
 use crate::replay::{data_failure, result::Outcome};
+use boss_ceres_ridley::ceres_warning::{StrokeBeat, TypingWait, WarningPhase};
 use data::assets::ridley_warning::{Art, Place};
 use game::production::played::warning_drawing::TextColours;
 use std::ops::Range;
-use types::ceres_warning::{StrokeBeat, TypingWait, WarningPhase};
 
 pub(super) fn selected(station: &played::station::State) -> bool {
     station.warning.is_some()
@@ -13,7 +13,7 @@ pub(super) fn selected(station: &played::station::State) -> bool {
             matches!(
                 ridley.phase,
                 boss_ceres_ridley::RidleyPhase::Getaway(
-                    types::ceres_getaway::GetawayState::WarningReady
+                    boss_ceres_ridley::ceres_getaway::GetawayState::WarningReady
                 )
             )
         })
@@ -94,7 +94,7 @@ impl Picture {
     fn produced(
         &self,
         room: &played::State,
-        state: types::ceres_warning::WarningState,
+        state: boss_ceres_ridley::ceres_warning::WarningState,
         warning: Option<&played::warning::Output>,
     ) -> Result<Vec<Observation>, Outcome> {
         let mut fields = warning_activity(room, state, warning)?;
@@ -105,11 +105,11 @@ impl Picture {
         {
             fields.push(words(
                 format!("ridley.warning.{field}.live"),
-                live.map(types::Colour::bits),
+                live.map(render::Colour::bits),
             ));
             fields.push(words(
                 format!("ridley.warning.{field}.published"),
-                published.map(types::Colour::bits),
+                published.map(render::Colour::bits),
             ));
         }
         fields.extend(
@@ -137,7 +137,9 @@ impl Picture {
         let state = room
             .station
             .warning
-            .or_else(|| selected(&room.station).then(types::ceres_warning::WarningState::ready))
+            .or_else(|| {
+                selected(&room.station).then(boss_ceres_ridley::ceres_warning::WarningState::ready)
+            })
             .ok_or_else(|| data_failure(None, "held warning state"))?;
         let mut fields = self.produced(room, state, None)?;
         fields.extend(super::ceres_doors::actual(&room.station));
@@ -220,7 +222,7 @@ impl Picture {
 
 fn warning_activity(
     room: &played::State,
-    state: types::ceres_warning::WarningState,
+    state: boss_ceres_ridley::ceres_warning::WarningState,
     warning: Option<&played::warning::Output>,
 ) -> Result<Vec<Observation>, Outcome> {
     Ok(vec![

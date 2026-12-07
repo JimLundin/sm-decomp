@@ -214,8 +214,8 @@ fn the_locked_hud_refuses_a_frame_with_a_selection() {
     );
 }
 
-fn locked_bar() -> screens_blackout::LockedStatusBar {
-    use screens_blackout::{
+fn locked_bar() -> scenes::blackout::LockedStatusBar {
+    use scenes::blackout::{
         CountdownRuns, FinishedPasses, LockedStatusBar, Mover, StatusBarFrames,
     };
     let ordinary = crate::production::blackout::tests::ordinary();

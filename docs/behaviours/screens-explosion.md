@@ -1,6 +1,6 @@
 # The station explosion
 
-Mechanisms: types::colour_effects, types::plane, types::program, types::sprite_budget
+Mechanisms: render::colour_effects, render::light, render::plane, types::program, render::budget
 
 F4 owns the cinematic after the escape elevator blacks out and saves. It takes
 `BeginStationExplosion` from the scheduler and sends `BeginZebesFlight` on the cut
@@ -15,7 +15,7 @@ its start of the navigation light and its choice of sprite order and hidden piec
 
 T1 supplies completed scene frames. How many frames a cut takes, the setup's two
 included, is T1's. U1 receives song requests. Each cut is given U1's reply, whether music is
-still busy (`MusicBusy`), as a value with the cut. E2 installs the
+still busy (`TrackReply`), as a value with the cut. E2 installs the
 art. E4 draws the plane using the scene's [shared transform](plane.md#planetransforms),
 and E1 encodes the scene's ordered draws. The sprite
 budget places them, and the integrator loads the space palette on the scene's
@@ -31,8 +31,8 @@ and outputs use imported `ExplosionScene` content.
 | --- | --- | --- |
 | Stage | `ExplosionStage`: Pending, WaitingForMusic, Revealing, Station, Departing, Holding, Dimming, Complete | All rules, the scheduler |
 | Dark wait | `DarkFrames`, finished frames left in the dark, 0 through 9, while Pending | SceneStartsDark, StationPictureArrives, the scheduler |
-| Light | `Brightness`, Blanked or Shown(level) with level 1 through 15 | StationBrightens, SceneBlacksOut, output |
-| Fade wait | 0 or 1 completed frame | StationBrightens, SceneBlacksOut |
+| Light | `ScreenLight` ([screen-light](screen-light.md)): `Blank(0)` (Blanked) or `Lit(level)` (Shown) with level 1 through 15 | StationBrightens, SceneBlacksOut, output |
+| Fade wait | `FadeCount`, 0 or 1 completed frame | StationBrightens, SceneBlacksOut |
 | Pose | `PlanePose`, the [shared pose](plane.md#values) | StationBrightens, StationBreaks, ShipDeparts, E4 |
 | Plane drawing | `Station` or `Gunship` and the imported pivot in whole pixels | StationBreaks, E2, E4 |
 | Picture age | Count of scene frames since pictures were placed, including the placement frame | SpaceDrifts, StationBursts, SceneDrawOrder |
@@ -41,7 +41,7 @@ and outputs use imported `ExplosionScene` content.
 | Asteroid x | `Fixed`, signed 16.16 pixels before wrapping into the field | SpaceDrifts, E1 |
 | Burst state | Each live burst's group and occurrence, signed sample age in frames, `Pair<Fixed>` position, and current sample in presentation order | StationBursts, E1 |
 | Hold | Whole frames left, 1 through 65,535 while Holding | SpaceHolds |
-| Music busy | `MusicBusy`, a boolean given with each cut: whether a song request still waits in audio's queue after audio service on a completed WaitingForMusic frame (U1) | StationAwaitsMusic |
+| Music busy | `TrackReply`, given with each cut: whether a song request still waits in audio's queue after audio service on a completed WaitingForMusic frame (U1) | StationAwaitsMusic |
 
 A valid snapshot can be restored without retransmitting one-time outputs. Setup is
 scheduled while the display is blank. During scheduler stalls hold the last F4 picture
@@ -320,44 +320,42 @@ offset from the drawing's origin, in signed whole pixels. A column offset is −
 
 ## Source references
 
-- [src/bursts.rs](../../crates/clean/screens_explosion/src/bursts.rs)
+- [src/explosion/bursts.rs](../../crates/clean/scenes/src/explosion/bursts.rs)
   - `SceneDrawOrder` (`shown_drawing`)
   - `StationBreaks` (`FINAL_BURST`, `launch_final`, `screen_anchor`)
   - `StationBursts` (`AT_ONCE`, `BURST_DRIFT`, `FIRST_GROUP`, `LAST_GROUP`, `LAST_GROUP_AGE`,
     `MIDDLE_GROUP`, module, `WAVES`, `burst_frame`, `launch_scheduled`, `screen_anchor`, `update`)
-- [src/departure.rs](../../crates/clean/screens_explosion/src/departure.rs)
-  - `SceneBlacksOut` (`black_out`)
+- [src/explosion/departure.rs](../../crates/clean/scenes/src/explosion/departure.rs)
+  - `SceneBlacksOut` (`SCENE_BLACKS_OUT`, `black_out`)
   - `ShipDeparts` (`DEPARTURE_DRIFT`, `DEPARTURE_ZOOM_STEP`, `depart`)
   - `SpaceHolds` (`hold`)
-- [src/draws.rs](../../crates/clean/screens_explosion/src/draws.rs)
+- [src/explosion/draws.rs](../../crates/clean/scenes/src/explosion/draws.rs)
   - `SceneDrawOrder` (`DrawingAt<'_>::placed`, `FIRST_ROW_BELOW`, `HIGHEST_SHOWN_ROW`, module,
     `OriginOutsideRows`, `SPRITE_PLANE_COLUMNS`, `SceneDraw::budget`, `draws`, `piece_place`)
-- [src/frame.rs](../../crates/clean/screens_explosion/src/frame.rs)
-  - `SceneDrawOrder` (`FrameReport::picture`, `FrameReport::plane`, `PublishedPicture`,
+- [src/explosion/frame.rs](../../crates/clean/scenes/src/explosion/frame.rs)
+  - `SceneDrawOrder` (`ExplosionReport::picture`, `ExplosionReport::plane`, `PublishedPicture`,
     `pictures_run`, `step`)
   - `SpaceDrifts` (`pictures_run`)
-- [src/opening.rs](../../crates/clean/screens_explosion/src/opening.rs)
+- [src/explosion/opening.rs](../../crates/clean/scenes/src/explosion/opening.rs)
   - `NavigationLightStarts` (`start_navigation_light`)
   - `SceneStartsDark` (`wait_in_dark`)
   - `StationAwaitsMusic` (`await_music`)
-  - `StationBrightens` (`brighten`)
+  - `StationBrightens` (`STATION_BRIGHTENS`, `brighten`)
   - `StationPictureArrives` (`INITIAL_POSE`, `SETUP_MUSIC`, `prepare`)
-- [src/owners.rs](../../crates/clean/screens_explosion/src/owners.rs)
-  - `StationAwaitsMusic` (`MusicBusy`)
-- [src/plane.rs](../../crates/clean/screens_explosion/src/plane.rs)
+- [src/explosion/plane.rs](../../crates/clean/scenes/src/explosion/plane.rs)
   - `StationBreaks` (`STATION_DRIFT`, `drift`, `recede`)
   - `StationBrightens` (`STATION_DRIFT`, `drift`, `recede`)
-- [src/rules.rs](../../crates/clean/screens_explosion/src/rules.rs)
-  - `SpaceHolds` (`REFERENCE_HOLD_FRAMES`, `Rules::hold_frames`)
-- [src/sky.rs](../../crates/clean/screens_explosion/src/sky.rs)
+- [src/hold.rs](../../crates/clean/scenes/src/hold.rs)
+  - `SpaceHolds` (`HoldFrames`, `Rules::SPACE_REFERENCE`, `Rules::hold_frames`, `SPACE_HOLD_FRAMES`)
+- [src/music.rs](../../crates/clean/scenes/src/music.rs)
+  - `StationAwaitsMusic` (`TrackReply`)
+- [clean/render/src/piece.rs](../../crates/clean/render/src/piece.rs)
+  - `SceneDrawOrder` (`GREATEST_PIECE_X`, `LEAST_PIECE_X`, `PieceOffset`)
+- [src/explosion/sky.rs](../../crates/clean/scenes/src/explosion/sky.rs)
   - `SpaceDrifts` (`BACKDROP_DRAWINGS`, module, `SKY_WIDTH`, `advance`, `backdrop_frame`, `place`)
-- [src/station.rs](../../crates/clean/screens_explosion/src/station.rs)
+- [src/explosion/station.rs](../../crates/clean/scenes/src/explosion/station.rs)
   - `StationBreaks` (`DEPARTING_ZOOM`, module, `STATION_ZOOM_LIMIT`, `break_up`, `recede_or_break`)
-- [clean/types/src/explosion.rs](../../crates/clean/types/src/explosion.rs)
+- [clean/scenes/src/explosion/state.rs](../../crates/clean/scenes/src/explosion/state.rs)
   - `NavigationLightStarts` (`ExplosionScene::navigation_light`)
-  - `SceneBlacksOut` (`Light::dimmer`)
-  - `SceneDrawOrder` (`ColumnOffset`, `LEFTMOST_COLUMN_OFFSET`, `RIGHTMOST_COLUMN_OFFSET`)
   - `SceneStartsDark` (`DarkFrames`, `ExplosionState::begun`, `OPENING_DARK_FRAMES`)
   - `SpaceDrifts` (`PictureAge`)
-  - `SpaceHolds` (`HoldFrames`)
-  - `StationBrightens` (`BRIGHTEST`, `Light::brighter`)

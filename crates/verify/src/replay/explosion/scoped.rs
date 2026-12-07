@@ -7,8 +7,8 @@ use game::production::Production;
 use game::production::played::departure::Scene;
 use game::production::played::explosion::Output;
 use oracle_record::FrameRecord;
-use screens_explosion::{DrawSubject, PublishedPicture, SceneEvent};
-use types::explosion::{BackdropFrame, BurstGroup, ExplosionStage};
+use scenes::explosion::state::{BackdropFrame, BurstGroup, ExplosionStage};
+use scenes::explosion::{DrawSubject, PublishedPicture, SceneEvent};
 
 const PICTURES: usize = 0x1a5d;
 const XS: usize = 0x1a7d;
@@ -147,7 +147,7 @@ pub(in crate::replay) fn actual(
     let mut drawn = Vec::new();
     let listed = match output.map(|output| &output.picture) {
         Some(PublishedPicture::Draws(published)) => published.clone(),
-        Some(PublishedPicture::None) | None => screens_explosion::draws(scene, &content.scene)
+        Some(PublishedPicture::None) | None => scenes::explosion::draws(scene, &content.scene)
             .map_err(|_| data_failure(None, "station scoped draws"))?,
     };
     for event in output.map_or(&[][..], |output| &output.events) {

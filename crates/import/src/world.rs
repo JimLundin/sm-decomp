@@ -25,9 +25,10 @@ use data::assets::world::{
     self, Arrival, Back, Conditional, DoorRule, Doorway, Heading, Item, MapPlace, Pair, Room,
     RoomSetup, ScreenCoordinate, Version, World,
 };
-use data::id::{DoorwayId, RoomId, TilesetId};
+use data::id::{RoomId, TilesetId};
 use data::level::{Block, BlockKind};
 use data::room::{RoomKey, Screens};
+use types::DoorwayId;
 
 const PLACES: [(RoomId, u16); 10] = [
     (MORPH_BALL_ROOM, 0x9e9f),

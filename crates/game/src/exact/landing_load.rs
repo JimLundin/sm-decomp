@@ -1,12 +1,12 @@
 use data::map::MapCells;
-use types::Colour;
-use types::brightness::{Blanking, Brightness as Shown, Level};
-use types::{Picture, Set};
-use world_landing_load::{
+use render::Colour;
+use render::light::{Level, ScreenLight};
+use rooms::landing_load::{
     BackgroundMode, Bg3Placement, Bytes, CellPriority, ColourRow, DisplaySettings,
     Layer as ModelLayer, MapCell, MapSquare, Mosaic as ModelMosaic, MosaicSize, ObjectSizes,
-    Scanning, TileSize, UploadDestination, Use,
+    Scanning, TileSize, UploadDestination,
 };
+use types::{Picture, Set};
 
 use crate::state::video::{
     BgMode, Brightness, ColourMath, ColourWrite, DisplaySettings as Setini, FixedColour, Layer,
@@ -81,8 +81,8 @@ pub fn encode_display(registers: &mut Registers, settings: &DisplaySettings) -> 
         .position(|&sizes| sizes == (small, large))
         .and_then(|size| u8::try_from(size).ok())?;
     if settings.mode.0 > MODE_BITS
-        || settings.windows == Use::On
-        || settings.blending == Use::On
+        || settings.windows
+        || settings.blending
         || settings.mosaic.layers[ModelLayer::Objects]
     {
         return None;
@@ -92,8 +92,8 @@ pub fn encode_display(registers: &mut Registers, settings: &DisplaySettings) -> 
     let mosaic = settings.mosaic.size.get().wrapping_shl(MOSAIC_SIZE_AT)
         | u8::try_from(layers(mosaic_layers).bits).ok()?;
     *registers = Registers {
-        forced_blank: settings.brightness.blanking == Blanking::Blanked,
-        brightness: Brightness(settings.brightness.level.get()),
+        forced_blank: matches!(settings.brightness, ScreenLight::Blank(_)),
+        brightness: Brightness(settings.brightness.level().get()),
         mode: BgMode(
             settings.mode.0
                 | match settings.bg3 {
@@ -141,15 +141,12 @@ pub fn decode_display(registers: &Registers) -> Option<DisplaySettings> {
         bits: u32::from(registers.mosaic.0 & MOSAIC_LAYERS),
         members: std::marker::PhantomData,
     };
-    let off = |on: bool| if on { Use::On } else { Use::Off };
+    let level = Level::new(registers.brightness.0 & BRIGHTNESS_BITS)?;
     Some(DisplaySettings {
-        brightness: Shown {
-            level: Level::new(registers.brightness.0 & BRIGHTNESS_BITS)?,
-            blanking: if registers.forced_blank {
-                Blanking::Blanked
-            } else {
-                Blanking::Shown
-            },
+        brightness: if registers.forced_blank {
+            ScreenLight::Blank(level)
+        } else {
+            ScreenLight::Lit(level)
         },
         mode: BackgroundMode(registers.mode.0 & MODE_BITS),
         bg3: if registers.mode.0 & BG3_FRONT == 0 {
@@ -161,10 +158,10 @@ pub fn decode_display(registers: &Registers) -> Option<DisplaySettings> {
         object_sizes: ObjectSizes { small, large },
         primary: model_layers(registers.main_screen)?,
         secondary: model_layers(registers.sub_screen)?,
-        windows: off(registers.windows != Windows::default()
+        windows: (registers.windows != Windows::default()
             || !registers.main_window_mask.is_empty()
             || !registers.sub_window_mask.is_empty()),
-        blending: off(registers.colour_math
+        blending: (registers.colour_math
             != ColourMath {
                 fixed: registers.colour_math.fixed,
                 ..ColourMath::default()

@@ -1,0 +1,458 @@
+#![cfg(test)]
+
+use std::num::Wrapping;
+
+use rooms::doors::{DoorRule, RoomCall};
+use rooms::shaft_entry::door::{
+    CLOSING_PLACEMENT_TOP, FirstBlockScriptTurn, RoomSetup, ShaftVersion, block_script_turn,
+    start_room_setup,
+};
+use rooms::shaft_entry::state::{
+    DoorPlacement, HoldTurns, RoomView, RotationDirection, RotationSample, RotationSeed,
+    ScreenLines, ScreenMode, ViewSplit,
+};
+use rooms::shaft_entry::view::{after_call, after_door_setup};
+use serde::Deserialize;
+use tilemap::RoomCells;
+use types::ceres_shaft::ShaftView;
+use types::room_cell::{CellKind, Mark, RoomCell};
+use types::{Cell, DoorwayId, Flip, Look, Pair, Picture};
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct File {
+    vector: Vec<Vector>,
+    observation: Vec<Observation>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Vector {
+    id: String,
+    #[expect(
+        dead_code,
+        reason = "where the vector came from, not something to check"
+    )]
+    source: String,
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
+    before: Record,
+    input: Input,
+    after: Record,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Record {
+    View(ViewRecord),
+    Door(DoorRecord),
+}
+
+impl Record {
+    fn as_view(&self) -> &ViewRecord {
+        match self {
+            Self::View(view) => view,
+            Self::Door(_) => panic!("a view record"),
+        }
+    }
+
+    fn as_door(&self) -> &DoorRecord {
+        match self {
+            Self::Door(door) => door,
+            Self::View(_) => panic!("a door record"),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Deserialize, PartialEq, Eq, Debug)]
+enum Setup {
+    ShaftView,
+    LeaveRoom,
+    BuildRoom,
+    ShaftExit,
+    SealEntrance,
+    RunBlockScripts,
+    OrdinaryVersion,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Input {
+    setup: Setup,
+    door_top: Option<[u16; 2]>,
+    then: Option<Setup>,
+}
+
+#[derive(Deserialize, Debug, PartialEq, Eq, Clone)]
+#[serde(untagged)]
+enum Lines {
+    Count(u16),
+    Word(String),
+}
+
+impl Lines {
+    fn split(&self) -> ViewSplit {
+        match self {
+            Self::Count(lines) => ViewSplit::HudAbove(ScreenLines(*lines)),
+            Self::Word(word) => {
+                assert_eq!(word, "None", "unknown split");
+                ViewSplit::Unsplit
+            }
+        }
+    }
+}
+
+#[derive(Deserialize, Debug, Clone)]
+#[serde(deny_unknown_fields)]
+struct ViewRecord {
+    hud_lines: Lines,
+    enabled: bool,
+    room_mode: ScreenMode,
+    hud_mode: ScreenMode,
+    matrix: [i16; 4],
+    pivot: [u16; 2],
+    outside: Option<String>,
+    mirrors: Option<[bool; 2]>,
+    scroll: Option<[u16; 2]>,
+    rotation_sample: RotationSample,
+    next_direction: RotationDirection,
+    hold: u16,
+}
+
+impl ViewRecord {
+    fn view(&self) -> RoomView {
+        RoomView {
+            mode: self.room_mode,
+            affine: self.enabled,
+            transform: ShaftView {
+                pivot: pivot(self.pivot),
+                matrix: self.matrix,
+            },
+            split: self.hud_lines.split(),
+            rotation: RotationSeed {
+                sample: self.rotation_sample,
+                next: self.next_direction,
+                hold: HoldTurns(self.hold),
+            },
+        }
+    }
+
+    fn carried(&self) -> impl PartialEq + std::fmt::Debug {
+        (
+            self.hud_mode,
+            self.outside.clone(),
+            self.mirrors,
+            self.scroll,
+        )
+    }
+}
+
+const fn pivot([x, y]: [u16; 2]) -> Pair<types::Px> {
+    Pair {
+        x: Wrapping(x),
+        y: Wrapping(y),
+    }
+}
+
+const fn cell([x, y]: [u16; 2]) -> Cell {
+    Pair { x, y }
+}
+
+#[derive(Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+enum HazeRecord {
+    None,
+    Placed,
+}
+
+#[derive(Deserialize, Debug, Clone)]
+#[serde(deny_unknown_fields)]
+struct CellRecord {
+    at: [u16; 2],
+    kind: CellKind,
+    look: u16,
+    flips: [bool; 2],
+    mark: MarkRecord,
+}
+
+#[derive(Deserialize, Debug, Clone)]
+#[serde(untagged)]
+enum MarkRecord {
+    Number(u8),
+    Typed(Mark),
+}
+
+impl CellRecord {
+    fn cell(&self) -> RoomCell {
+        let flip = match self.flips {
+            [false, false] => Flip::None,
+            [true, false] => Flip::Across,
+            [false, true] => Flip::Down,
+            [true, true] => Flip::Both,
+        };
+        RoomCell {
+            kind: self.kind,
+            look: Look {
+                picture: Picture::new(self.look).expect("a picture"),
+                flip,
+            },
+            mark: match &self.mark {
+                MarkRecord::Number(number) => Mark::Number(*number),
+                MarkRecord::Typed(mark) => mark.clone(),
+            },
+        }
+    }
+}
+
+#[derive(Deserialize, Debug, Clone)]
+#[serde(deny_unknown_fields)]
+struct DoorRecord {
+    placement: bool,
+    haze: Option<HazeRecord>,
+    cells: Vec<CellRecord>,
+}
+
+const COLUMNS: u8 = 16;
+const ROWS: u16 = 48;
+
+fn grid(cell_at: impl Fn(Cell) -> RoomCell) -> RoomCells {
+    let cells = (0..ROWS)
+        .flat_map(|y| (0..u16::from(COLUMNS)).map(move |x| Pair { x, y }))
+        .map(cell_at)
+        .collect();
+    RoomCells::new(COLUMNS, cells).expect("a shaft's cells")
+}
+
+fn grid_of(records: &[CellRecord]) -> RoomCells {
+    let mut cells = grid(|_| RoomCell {
+        kind: CellKind::Air,
+        look: Look::unflipped(Picture::new(0).expect("a picture")),
+        mark: Mark::Number(0),
+    });
+    for record in records {
+        *cells.get_mut(cell(record.at)).expect("a cell of the shaft") = record.cell();
+    }
+    cells
+}
+
+fn file() -> File {
+    let text = vector_file::read("world-shaft-entry").expect("the vector file");
+    toml::from_str(&text).expect("a vector file the test knows every key of")
+}
+
+const BUILD_ROOM: RoomCall = RoomCall::BuildRoom(DoorwayId(0));
+
+fn view_after(setup: Setup, view: RoomView) -> RoomView {
+    match setup {
+        Setup::ShaftView => after_door_setup(view, DoorRule::ToCeresElevatorShaft),
+        Setup::LeaveRoom => after_call(view, RoomCall::LeaveRoom),
+        Setup::BuildRoom => after_call(view, BUILD_ROOM),
+        Setup::ShaftExit => after_door_setup(view, DoorRule::FromCeresElevatorShaft),
+        Setup::SealEntrance | Setup::RunBlockScripts | Setup::OrdinaryVersion => {
+            panic!("{setup:?} is not a view step")
+        }
+    }
+}
+
+fn run_view(vector: &Vector) {
+    let (before, after) = (vector.before.as_view(), vector.after.as_view());
+    assert!(vector.input.door_top.is_none() && vector.input.then.is_none());
+    let view = view_after(vector.input.setup, before.view());
+    assert_eq!(view, after.view(), "{}", vector.id);
+    assert_eq!(before.carried(), after.carried(), "{}", vector.id);
+}
+
+fn run_door(vector: &Vector) {
+    let (before, after) = (vector.before.as_door(), vector.after.as_door());
+    let mut grid = grid_of(&before.cells);
+    let mut placement = if before.placement {
+        DoorPlacement::Pending(cell(before.cells[0].at))
+    } else {
+        DoorPlacement::Absent
+    };
+    let mut haze = before.haze;
+    let first_block_turn = match vector.input.then {
+        None => FirstBlockScriptTurn::Later,
+        Some(Setup::RunBlockScripts) => FirstBlockScriptTurn::SameTurn,
+        Some(other) => panic!("{other:?} can't follow a setup"),
+    };
+    let version = match vector.input.setup {
+        Setup::SealEntrance => Some(ShaftVersion::Escape),
+        Setup::OrdinaryVersion => Some(ShaftVersion::Ordinary),
+        Setup::ShaftView
+        | Setup::LeaveRoom
+        | Setup::BuildRoom
+        | Setup::ShaftExit
+        | Setup::RunBlockScripts => None,
+    };
+    if let Some(version) = version {
+        let top = cell(vector.input.door_top.expect("a door top"));
+        match start_room_setup(version, top, &mut grid, first_block_turn)
+            .expect("a door inside the shaft")
+        {
+            RoomSetup::Unchanged => {}
+            RoomSetup::Sealed(next) => {
+                placement = next;
+                haze = Some(HazeRecord::Placed);
+            }
+        }
+    } else {
+        assert_eq!(vector.input.setup, Setup::RunBlockScripts);
+        placement = block_script_turn(placement);
+    }
+    assert_eq!(grid, grid_of(&after.cells), "{} cells", vector.id);
+    assert_eq!(
+        matches!(placement, DoorPlacement::Pending(_)),
+        after.placement,
+        "{} placement",
+        vector.id
+    );
+    assert_eq!(haze, after.haze, "{} haze", vector.id);
+}
+
+#[test]
+fn every_vector_passes() {
+    let file = file();
+    assert!(!file.vector.is_empty());
+    for vector in &file.vector {
+        match vector.input.setup {
+            Setup::ShaftView | Setup::LeaveRoom | Setup::BuildRoom | Setup::ShaftExit => {
+                run_view(vector);
+            }
+            Setup::SealEntrance | Setup::RunBlockScripts | Setup::OrdinaryVersion => {
+                run_door(vector);
+            }
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Observation {
+    id: String,
+    #[expect(
+        dead_code,
+        reason = "where the record came from, not something to check"
+    )]
+    source: String,
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
+    #[expect(dead_code, reason = "the cut's kind is the display's")]
+    cut: String,
+    room_mode: ScreenMode,
+    #[expect(dead_code, reason = "the screen's mode is the display's")]
+    ppu_mode: ScreenMode,
+    enabled: bool,
+    hud_lines: Lines,
+    requested_matrix: [i16; 4],
+    requested_pivot: [u16; 2],
+    #[expect(dead_code, reason = "the transform on screen is the display's")]
+    published_matrix: [i16; 4],
+    #[expect(dead_code, reason = "the transform on screen is the display's")]
+    published_pivot: [u16; 2],
+    rotation_sample: RotationSample,
+    hold: u16,
+    sealed_cells: Option<Vec<[u16; 2]>>,
+    placement: Option<bool>,
+    haze: Option<HazeRecord>,
+}
+
+struct ShaftInTheGetaway {
+    grid: RoomCells,
+}
+
+impl ShaftInTheGetaway {
+    fn new() -> Self {
+        Self {
+            grid: grid(|at| RoomCell {
+                kind: Self::kind_in_column(at.x),
+                look: Look::unflipped(Picture::new(at.y).expect("a picture")),
+                mark: Mark::Number(0),
+            }),
+        }
+    }
+
+    fn kind_in_column(x: u16) -> CellKind {
+        if x == CLOSING_PLACEMENT_TOP.x {
+            CellKind::Door
+        } else {
+            CellKind::Air
+        }
+    }
+
+    fn solid(&self) -> Vec<[u16; 2]> {
+        (0..ROWS)
+            .flat_map(|y| (0..u16::from(COLUMNS)).map(move |x| [x, y]))
+            .filter(|&at| self.grid.get(cell(at)).expect("a cell").kind == CellKind::Solid)
+            .collect()
+    }
+}
+
+#[test]
+fn every_observation_holds() {
+    let file = file();
+    let mut shaft = ShaftInTheGetaway::new();
+    let mut view = RoomView {
+        mode: ScreenMode::Tiled,
+        affine: false,
+        transform: ShaftView {
+            pivot: pivot([0, 0]),
+            matrix: [7, 7, 7, 7],
+        },
+        split: ViewSplit::HudAbove(ScreenLines(31)),
+        rotation: RotationSeed {
+            sample: RotationSample::OffCentre,
+            next: RotationDirection::Counterclockwise,
+            hold: HoldTurns(3),
+        },
+    };
+    let mut placement = DoorPlacement::Absent;
+    let mut haze = HazeRecord::None;
+    assert_eq!(file.observation.len(), 5);
+    for record in &file.observation {
+        match record.id.as_str() {
+            "R-entry-setup" => {
+                for call in [RoomCall::LeaveRoom, BUILD_ROOM, RoomCall::FetchContents] {
+                    view = after_call(view, call);
+                }
+                view = after_door_setup(view, DoorRule::ToCeresElevatorShaft);
+                let setup = start_room_setup(
+                    ShaftVersion::Escape,
+                    CLOSING_PLACEMENT_TOP,
+                    &mut shaft.grid,
+                    FirstBlockScriptTurn::Later,
+                );
+                let Some(RoomSetup::Sealed(next)) = setup else {
+                    panic!("the escape version seals the door");
+                };
+                placement = next;
+                haze = HazeRecord::Placed;
+            }
+            "R-placement-retired" => placement = block_script_turn(placement),
+            "R-exit-split-ends" => view = after_call(view, RoomCall::LeaveRoom),
+            "R-exit-built" => view = after_call(view, BUILD_ROOM),
+            "R-exit-setup" => view = after_door_setup(view, DoorRule::FromCeresElevatorShaft),
+            other => panic!("unknown observation {other}"),
+        }
+        let id = &record.id;
+        assert_eq!(view.mode, record.room_mode, "{id}");
+        assert_eq!(view.affine, record.enabled, "{id}");
+        assert_eq!(view.split, record.hud_lines.split(), "{id}");
+        assert_eq!(view.transform.matrix, record.requested_matrix, "{id}");
+        assert_eq!(view.transform.pivot, pivot(record.requested_pivot), "{id}");
+        assert_eq!(view.rotation.sample, record.rotation_sample, "{id}");
+        assert_eq!(view.rotation.hold, HoldTurns(record.hold), "{id}");
+        if let Some(sealed) = &record.sealed_cells {
+            assert_eq!(&shaft.solid(), sealed, "{id}");
+        }
+        if let Some(pending) = record.placement {
+            assert_eq!(
+                matches!(placement, DoorPlacement::Pending(_)),
+                pending,
+                "{id}"
+            );
+        }
+        if let Some(expected) = record.haze {
+            assert_eq!(haze, expected, "{id}");
+        }
+    }
+}

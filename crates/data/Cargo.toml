@@ -9,7 +9,13 @@ description = "Records, IDs and platform types, with ROM readers for retained fo
 [dependencies]
 canonical = { path = "../canonical" }
 samus_appearance = { path = "../clean/samus_appearance" }
+render = { path = "../clean/render" }
 types = { path = "../clean/types" }
+rooms = { path = "../clean/rooms" }
+run_progress = { path = "../clean/run_progress" }
+scenes = { path = "../clean/scenes" }
+sound = { path = "../clean/sound" }
+tilemap = { path = "../clean/tilemap" }
 serde = { workspace = true, features = ["derive"] }
 
 [lints]

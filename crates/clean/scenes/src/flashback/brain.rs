@@ -1,0 +1,181 @@
+use core::num;
+
+use render::{Colour, RowColours};
+use types::{Pair, Parity, Px};
+
+use crate::flashback::clip;
+use crate::flashback::contacts::{ReturnDissolve, RoomPlay, ShotCandidate, ShotId};
+use crate::flashback::palette::{BOSS_PALETTE, FlashContents, FlashRow};
+use crate::flashback::rules::Rules;
+use crate::flashback::state::{
+    Brain, BrainPhase, BreathStep, ClipProgress, FlashBeats, HoldBeats, PriorHits, ShakeBeats,
+};
+
+pub const BRAIN_ORIGIN: Pair<Px> = Pair {
+    x: num::Wrapping(56),
+    y: num::Wrapping(111),
+};
+
+const WHITE: Colour = Colour::from_channels([31, 31, 31]);
+
+const BREATH_HOLD_BEATS: u16 = 16;
+const BREATH_HOLD: HoldBeats = HoldBeats::of::<BREATH_HOLD_BEATS>();
+
+const BREATH_FROM_START: ClipProgress<BreathStep> = ClipProgress {
+    step: BreathStep::First,
+    hold: BREATH_HOLD,
+};
+
+pub const AT_START: Brain = Brain {
+    phase: BrainPhase::Endures {
+        hits: PriorHits::NONE,
+    },
+    flash: FlashBeats::NONE,
+    breath: BREATH_FROM_START,
+};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FightCue {
+    CuePageTwo,
+    HideSamus,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Toll {
+    Endured,
+    Decisive,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MissileImpact {
+    pub shot: ShotId,
+    pub toll: Toll,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BrainBeat {
+    pub palette: Option<FlashRow>,
+    pub impact: Option<MissileImpact>,
+    pub intro: Option<FightCue>,
+}
+
+impl BrainBeat {
+    const QUIET: Self = Self {
+        palette: None,
+        impact: None,
+        intro: None,
+    };
+}
+
+pub fn step(
+    slot: &mut Option<Brain>,
+    rules: Rules,
+    dissolve: ReturnDissolve,
+    play: &RoomPlay,
+    normal_palette: RowColours,
+) -> BrainBeat {
+    let Some(brain) = slot else {
+        return BrainBeat::QUIET;
+    };
+    match brain.phase {
+        BrainPhase::Endures { hits } => {
+            let palette = flash(brain, normal_palette);
+            breathe(brain);
+            BrainBeat {
+                palette,
+                impact: endure(brain, hits, rules, play),
+                intro: None,
+            }
+        }
+        BrainPhase::Shaking { elapsed } => BrainBeat {
+            palette: flash(brain, normal_palette),
+            impact: None,
+            intro: shake(brain, elapsed, rules),
+        },
+        BrainPhase::Returning => match dissolve {
+            ReturnDissolve::Continuing => {
+                breathe(brain);
+                BrainBeat::QUIET
+            }
+            ReturnDissolve::ReachesZero => {
+                *slot = None;
+                BrainBeat {
+                    intro: Some(FightCue::HideSamus),
+                    ..BrainBeat::QUIET
+                }
+            }
+        },
+    }
+}
+
+const fn next_breath(step: BreathStep) -> BreathStep {
+    match step {
+        BreathStep::First => BreathStep::Second,
+        BreathStep::Second => BreathStep::Third,
+        BreathStep::Third => BreathStep::Fourth,
+        BreathStep::Fourth => BreathStep::First,
+    }
+}
+
+fn breathe(brain: &mut Brain) {
+    brain.breath = clip::advanced(brain.breath, |step| ClipProgress {
+        step: next_breath(step),
+        hold: BREATH_HOLD,
+    });
+}
+
+fn flash(brain: &mut Brain, normal_palette: RowColours) -> Option<FlashRow> {
+    if brain.flash == FlashBeats::NONE {
+        return None;
+    }
+    let colours = match brain.flash.parity() {
+        Parity::Even => FlashContents::Fill(WHITE),
+        Parity::Odd => FlashContents::Normal(normal_palette),
+    };
+    brain.flash = brain.flash.spent();
+    Some(FlashRow {
+        sprite: BOSS_PALETTE,
+        colours,
+    })
+}
+
+fn crosses(shot: ShotCandidate, rules: Rules) -> bool {
+    shot.x < num::Wrapping(u16::from(rules.contact.limit.0))
+}
+
+pub fn endure(
+    brain: &mut Brain,
+    hits: PriorHits,
+    rules: Rules,
+    play: &RoomPlay,
+) -> Option<MissileImpact> {
+    let shot = play.first_missile().filter(|&&shot| crosses(shot, rules))?;
+    let counted = PriorHits(hits.0.saturating_add(1));
+    brain.flash = FlashBeats::FULL;
+    let toll = if counted.0 >= rules.contact.hits.get() {
+        brain.phase = BrainPhase::Shaking {
+            elapsed: ShakeBeats::NONE,
+        };
+        Toll::Decisive
+    } else {
+        brain.phase = BrainPhase::Endures { hits: counted };
+        Toll::Endured
+    };
+    Some(MissileImpact {
+        shot: shot.id,
+        toll,
+    })
+}
+
+fn shake(brain: &mut Brain, elapsed: ShakeBeats, rules: Rules) -> Option<FightCue> {
+    let elapsed = ShakeBeats(elapsed.0.saturating_add(1));
+    if elapsed.0 >= rules.shake_hold.get() {
+        brain.phase = BrainPhase::Returning;
+        brain.breath = BREATH_FROM_START;
+        Some(FightCue::CuePageTwo)
+    } else {
+        brain.phase = BrainPhase::Shaking { elapsed };
+        breathe(brain);
+        None
+    }
+}

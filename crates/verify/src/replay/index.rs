@@ -87,17 +87,17 @@ pub enum Start {
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct SenderOfferControl {
-    pub(super) group: audio_transport::SoundGroup,
-    pub(super) seed: audio_transport::CueQueue,
-    pub(super) cues: Vec<audio_transport::CueId>,
-    pub(super) allowance: audio_transport::QueueAllowance,
+    pub(super) group: sound::SoundGroup,
+    pub(super) seed: sound::CueQueue,
+    pub(super) cues: Vec<sound::CueId>,
+    pub(super) allowance: sound::QueueAllowance,
     #[serde(with = "Permission")]
-    pub(super) permission: audio_transport::OfferPermission,
-    pub(super) expected: audio_transport::CueQueue,
+    pub(super) permission: sound::OfferPermission,
+    pub(super) expected: sound::CueQueue,
 }
 
 #[derive(Deserialize, Serialize)]
-#[serde(remote = "audio_transport::OfferPermission")]
+#[serde(remote = "sound::OfferPermission")]
 pub(super) enum Permission {
     Enabled,
     Disabled,

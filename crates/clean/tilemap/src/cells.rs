@@ -1,0 +1,120 @@
+use crate::block_program::{Becomes, PatternCell};
+use types::room_cell::{CellKind, ReactingBody, ReactingKind, RoomCell};
+use types::serde::{Deserialize, Serialize};
+use types::{Cell, Look, Pair, Picture};
+
+const MOST_CELLS: usize = 12_800;
+
+#[derive(Deserialize)]
+#[serde(crate = "types::serde", rename = "RoomCells")]
+struct SavedRoomCells {
+    width: u8,
+    cells: Vec<RoomCell>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(crate = "types::serde", try_from = "SavedRoomCells")]
+pub struct RoomCells {
+    width: u8,
+    cells: Vec<RoomCell>,
+}
+
+impl RoomCells {
+    #[must_use]
+    pub fn new(width: u8, cells: Vec<RoomCell>) -> Option<Self> {
+        let rows_whole = cells.len().checked_rem(usize::from(width)) == Some(0);
+        let allowed = rows_whole && !cells.is_empty() && cells.len() <= MOST_CELLS;
+        allowed.then_some(Self { width, cells })
+    }
+
+    #[must_use]
+    pub const fn width(&self) -> u8 {
+        self.width
+    }
+
+    #[must_use]
+    pub fn height(&self) -> usize {
+        self.cells
+            .len()
+            .checked_div(usize::from(self.width))
+            .unwrap_or_default()
+    }
+
+    #[must_use]
+    pub fn cells(&self) -> &[RoomCell] {
+        &self.cells
+    }
+
+    #[must_use]
+    pub fn get(&self, at: Cell) -> Option<&RoomCell> {
+        self.cells.get(self.count_of(at)?)
+    }
+
+    pub fn get_mut(&mut self, at: Cell) -> Option<&mut RoomCell> {
+        let count = self.count_of(at)?;
+        self.cells.get_mut(count)
+    }
+
+    pub(crate) fn count_of(&self, at: Cell) -> Option<usize> {
+        let x = usize::from(at.x);
+        let width = usize::from(self.width);
+        let count = usize::from(at.y).checked_mul(width)?.checked_add(x)?;
+        (x < width && count < self.cells.len()).then_some(count)
+    }
+
+    #[must_use]
+    pub fn cell_at(&self, count: usize) -> Option<Cell> {
+        if count >= self.cells.len() {
+            return None;
+        }
+        let width = usize::from(self.width);
+        Some(Pair {
+            x: u16::try_from(count.checked_rem(width)?).ok()?,
+            y: u16::try_from(count.checked_div(width)?).ok()?,
+        })
+    }
+}
+
+impl TryFrom<SavedRoomCells> for RoomCells {
+    type Error = &'static str;
+
+    fn try_from(saved: SavedRoomCells) -> Result<Self, Self::Error> {
+        Self::new(saved.width, saved.cells)
+            .ok_or("a room's cells are 1 or more to a row, one or more whole rows, at most 12,800")
+    }
+}
+
+pub const fn show(cell: &mut RoomCell, pattern: PatternCell) {
+    cell.kind = match pattern.becomes {
+        Becomes::Air => CellKind::Air,
+        Becomes::Block(reacts_to) => CellKind::Reacting(ReactingKind {
+            reacts_to,
+            body: ReactingBody::Block,
+        }),
+        Becomes::StandIn(way) => CellKind::StandIn(way),
+    };
+    cell.look = pattern.look;
+}
+
+pub const fn regrow(cell: &mut RoomCell, kind: ReactingKind, whole_look: Option<Picture>) {
+    cell.kind = CellKind::Reacting(kind);
+    if let Some(picture) = whole_look {
+        cell.look = Look::unflipped(picture);
+    }
+}
+
+#[must_use]
+pub const fn plain(body: ReactingBody) -> CellKind {
+    match body {
+        ReactingBody::Block => CellKind::Solid,
+        ReactingBody::Air => CellKind::Air,
+    }
+}
+
+#[must_use]
+pub fn offset(cell: Cell, by: Pair<i16>) -> Option<Cell> {
+    Some(Pair {
+        x: cell.x.checked_add_signed(by.x)?,
+        y: cell.y.checked_add_signed(by.y)?,
+    })
+}

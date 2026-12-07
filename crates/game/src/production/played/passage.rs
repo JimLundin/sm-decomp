@@ -3,20 +3,20 @@ use super::{Content, Fault, Rules};
 use crate::production::connected::inputs::CameraInputs;
 use crate::production::room_loading::{self, CeresActors};
 use crate::production::shaft_entry;
+use rooms::doors::{Arrival, Doors, Exports, FrameOfPlay, Palette, RoomCall, Scene};
+use rooms::shaft_entry::view;
 use types::{Pair, Parts};
-use world_doors::{Arrival, Doors, Exports, FrameOfPlay, Palette, Passage, Phase, RoomCall, Scene};
-use world_shaft_entry::view::ViewStep;
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Room {
     pub id: data::id::RoomId,
     pub area: data::room::Area,
-    pub entered_through: Option<data::id::DoorwayId>,
+    pub entered_through: Option<types::DoorwayId>,
     pub tileset: Option<data::id::TilesetId>,
     pub entry: shaft_entry::State,
     pub geometry: crate::production::world::MovementWorld,
-    pub places: world_blocks::Places,
-    pub screens: world_blocks::Screens,
+    pub places: tilemap::Places,
+    pub screens: tilemap::Screens,
     pub camera: CameraInputs,
 }
 
@@ -77,7 +77,7 @@ pub enum ActorFetch {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PassageAudio {
-    pub shaft_reply: Option<types::audio::Request>,
+    pub shaft_reply: Option<sound::audio::Request>,
     pub sounds_sent: bool,
     pub music_ready: bool,
 }
@@ -136,8 +136,8 @@ impl super::State {
 
 impl State {
     #[must_use]
-    pub const fn held(&self) -> Option<data::id::DoorwayId> {
-        held(self.doors)
+    pub const fn held(&self) -> Option<types::DoorwayId> {
+        self.doors.doorway()
     }
 
     pub(super) fn in_play(
@@ -165,7 +165,7 @@ impl State {
             &doors_inputs(play, countdown_begun, None, passing, content),
             &rules.doors,
         );
-        if let Some(through) = held(exports.doors)
+        if let Some(through) = exports.doors.doorway()
             && room_loading::area_entered(world, through).map_err(Fault::Load)? != self.room.area
         {
             return Err(Fault::NewArea);
@@ -187,16 +187,9 @@ impl State {
     }
 }
 
-const fn held(doors: Doors) -> Option<data::id::DoorwayId> {
-    match doors {
-        Doors::Play => None,
-        Doors::Passing(passage) => Some(data::id::DoorwayId(passage.door.doorway.0)),
-    }
-}
-
 pub(super) fn map_room(
     content: &Content,
-    through: data::id::DoorwayId,
+    through: types::DoorwayId,
 ) -> Option<interface_hud::Room> {
     let world = &content.rooms.world;
     world
@@ -225,7 +218,7 @@ impl super::State {
 
     pub(super) fn load_passage_contents(
         &mut self,
-        report: &world_doors::Report,
+        report: &rooms::doors::Report,
         passing: &Passing,
         content: &Content,
         palette: &mut Palette,
@@ -247,7 +240,7 @@ impl super::State {
         }
         let raster = (passing.shaft_raster == ShaftRaster::Finished
             && destination.entry.haze == shaft_entry::Haze::Red
-            && destination.entry.view.room.split != types::shaft_entry::ViewSplit::Unsplit)
+            && destination.entry.view.room.split != rooms::shaft_entry::state::ViewSplit::Unsplit)
             .then(|| {
                 graphics
                     .map(|graphics| &graphics.shaft_raster)
@@ -313,7 +306,7 @@ impl super::State {
                 ActorFetch::Place => {}
             }
         }
-        if exports.report.runs[world_doors::Activity::Blocks] {
+        if exports.report.runs[rooms::doors::Activity::Blocks] {
             self.passage.room.entry.run_blocks();
         }
     }
@@ -363,10 +356,10 @@ impl super::State {
         match call {
             Some(RoomCall::LeaveRoom) => {
                 let mut room = self.passage.room.clone();
-                room.entry.view.step(ViewStep::LineEffectsReleased);
+                room.entry.view.room = view::after_call(room.entry.view.room, RoomCall::LeaveRoom);
                 loaded.room = Some(room);
             }
-            Some(RoomCall::BuildRoom(_)) => {
+            Some(built @ RoomCall::BuildRoom(_)) => {
                 let mut room = room_loading::room(
                     through,
                     run,
@@ -375,7 +368,7 @@ impl super::State {
                 )
                 .map_err(Fault::Load)?;
                 room.entry.view = self.passage.room.entry.view;
-                room.entry.view.step(ViewStep::RoomBuilt);
+                room.entry.view.room = view::after_call(room.entry.view.room, built);
                 room.entry.displayed = self.passage.room.entry.displayed;
                 loaded.room = Some(room);
             }
@@ -422,17 +415,11 @@ impl super::State {
     }
 }
 
-pub(super) fn draws_jump(doors: Doors, passing: &Passing, report: &world_doors::Report) -> bool {
-    if matches!(
-        doors,
-        Doors::Passing(Passage {
-            phase: Phase::Brightening(_),
-            ..
-        })
-    ) {
+pub(super) fn draws_jump(doors: Doors, passing: &Passing, report: &rooms::doors::Report) -> bool {
+    if doors.brightening() {
         passing.work_begun
     } else {
-        report.runs[world_doors::Activity::Drawn]
+        report.runs[rooms::doors::Activity::Drawn]
     }
 }
 
@@ -447,7 +434,7 @@ pub(super) struct Loaded {
 impl Loaded {
     fn place_actors(
         &mut self,
-        through: data::id::DoorwayId,
+        through: types::DoorwayId,
         run: room_loading::Run<'_>,
         room: &Room,
         content: &Content,
@@ -485,17 +472,7 @@ impl Loaded {
 }
 
 pub(super) const fn enemies_run_before_fade(doors: Doors, passing: &Passing) -> bool {
-    passing.work_done && is_brightening(doors)
-}
-
-pub(super) const fn is_brightening(doors: Doors) -> bool {
-    matches!(
-        doors,
-        Doors::Passing(Passage {
-            phase: Phase::Brightening(_),
-            ..
-        })
-    )
+    passing.work_done && doors.brightening()
 }
 
 pub(super) fn scene(
@@ -520,8 +497,8 @@ pub(super) const fn doors_inputs<'a>(
     doorway: Option<Arrival>,
     passing: &Passing,
     content: &Content,
-) -> world_doors::Inputs<'a> {
-    world_doors::Inputs {
+) -> rooms::doors::Inputs<'a> {
+    rooms::doors::Inputs {
         play,
         turn_ready: passing.work_done,
         publishes: passing.publishes,

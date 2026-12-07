@@ -11,10 +11,10 @@ use game::exact::save_files::{Format, profile_bytes};
 use game::production::played::{flight::Journey, front_end};
 use game::state::video::{DMA_CHANNELS, DmaChannel, Registers, Video};
 use oracle_record::{ApuAccess, ApuAccessKind, FrameRecord};
-use screens_boot::{DriverUpload, PowerOnStage, PowerOnState};
+use render::light::ScreenLight;
+use scenes::boot::{DriverUpload, PowerOnStage, PowerOnState};
 use std::path::Path;
 use types::file_select::Slot;
-use types::light::ScreenLight;
 use types::save_files::{BatteryImage, RunSnapshot};
 
 const HOLD_LEFT: source::WramWord = source::WramWord {
@@ -460,8 +460,8 @@ impl Run {
             },
             enemy_staging: Some(screens.enemy_staging),
             camera_frame: crate::replay::connected::camera_frame(&record.wram, &record.wram)?,
-            quake: world_quake::State {
-                phase: world_quake::QuakePhase(0),
+            quake: effects::quake::State {
+                phase: effects::quake::QuakePhase(0),
                 shake: None,
             },
         };
@@ -556,7 +556,7 @@ impl Run {
         cut: u64,
     ) -> Result<screens::Pairs, Outcome> {
         use game::production::played::intro_rooms as rooms;
-        use types::intro::FightVisibility;
+        use scenes::intro::state::FightVisibility;
 
         let mut pairs = screens::Pairs::default();
         let discovery_selected = super::intro::delivery::discovery_selected(&record.wram)?;

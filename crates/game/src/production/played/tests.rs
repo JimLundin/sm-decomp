@@ -31,7 +31,7 @@ fn room() -> passage::Room {
         tileset: None,
         entry: crate::production::shaft_entry::State::default(),
         geometry: empty_world(),
-        places: world_blocks::Places::default(),
+        places: tilemap::Places::default(),
         screens: crate::production::tests::screens(),
         camera: inputs(types::Buttons::default()).camera,
     }
@@ -41,7 +41,7 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
     let her = fixtures::samus().position;
     State {
         room_video: super::room_video::RoomVideo::default(),
-        shaft_sound: super::shaft_sound::State::default(),
+        shaft_sound: sound::RumbleSender::ready(sound::Sounds::Enabled),
         play_time: types::save_files::NO_PLAY_TIME,
         clock_picture: super::clock_picture::ClockPicture::default(),
         room_tiles: super::room_tiles::ShaftBackground::Pending,
@@ -73,8 +73,8 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
             },
         },
         palette: Palette {
-            screen: [types::Colour::BLACK; COLOURS],
-            goal: [types::Colour::BLACK; COLOURS],
+            screen: [render::Colour::BLACK; COLOURS],
+            goal: [render::Colour::BLACK; COLOURS],
         },
         health: samus_health::State {
             energy: samus_health::EnergyAmount {
@@ -116,8 +116,8 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
             warning: None,
             stage: Stage::Calm,
         },
-        quake: world_quake::State {
-            phase: world_quake::QuakePhase(0),
+        quake: effects::quake::State {
+            phase: effects::quake::QuakePhase(0),
             shake: None,
         },
         frame: frame::State {
@@ -216,7 +216,7 @@ pub(super) fn world() -> data::assets::world::World {
         default: version,
     };
     let back = Doorway {
-        id: data::id::DoorwayId(0),
+        id: types::DoorwayId(0),
         room: here,
         arrival: Arrival {
             way: Heading::Right,
@@ -301,7 +301,7 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
         hud: hud_pictures(),
         opening_hud: None,
         map: HerMap::default(),
-        start: screens_arrival::Start {
+        start: scenes::arrival::Start {
             place: types::Pair {
                 x: Wrapping(0x80),
                 y: Wrapping(0x48),
@@ -311,7 +311,7 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
                 y: Wrapping(0),
             },
             station: types::StationId(0),
-            own: types::RowColours([types::Colour::new(0x0123).unwrap(); 16]),
+            own: render::RowColours([render::Colour::new(0x0123).unwrap(); 16]),
         },
         ridley: ridley_content(),
         ridley_ribs_art: Some(RibsArt {
@@ -333,7 +333,7 @@ fn ridley_content() -> boss_ceres_ridley::RidleyContent {
                 },
                 rest: Vec::new(),
             },
-            body_shades: [[types::Colour::BLACK; 15]; 9],
+            body_shades: [[render::Colour::BLACK; 15]; 9],
             baby_looks: enum_map::EnumMap::default(),
             wing_looks: enum_map::EnumMap::default(),
         },
@@ -346,15 +346,15 @@ fn ridley_content() -> boss_ceres_ridley::RidleyContent {
                 x: Wrapping(248),
                 y: Wrapping(127),
             },
-            body_colours: [types::Colour::BLACK; 15],
-            wall_colours: [types::Colour::BLACK; 8],
+            body_colours: [render::Colour::BLACK; 15],
+            wall_colours: [render::Colour::BLACK; 8],
         },
         eye_steps: boss_ceres_ridley::FadeSets::new(vec![boss_ceres_ridley::EyeColours(
-            [types::Colour::BLACK; 3],
+            [render::Colour::BLACK; 3],
         )])
         .unwrap(),
         body_sets: boss_ceres_ridley::FadeSets::new(vec![boss_ceres_ridley::BodyColours(
-            [types::Colour::BLACK; 11],
+            [render::Colour::BLACK; 11],
         )])
         .unwrap(),
     }
@@ -396,11 +396,11 @@ pub(super) fn rules() -> Rules {
         movement: samus_movement::Rules::default(),
         appearance: samus_appearance::Rules::VANILLA,
         camera: CameraRules::new(world_camera::Rules::REFERENCE),
-        doors: world_doors::Rules::default(),
+        doors: rooms::doors::Rules::default(),
         health: samus_health::Rules::REFERENCE,
         hud: interface_hud::Rules::reference(),
         ceres: boss_ceres_ridley::Rules::default(),
-        arrival: screens_arrival::Rules::REFERENCE,
+        arrival: scenes::arrival::Rules::REFERENCE,
     }
 }
 
@@ -485,9 +485,9 @@ fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
     use types::{Buttons, button::JUMP};
 
     let mut state = state(Vec::new());
-    state.passage.doors = Doors::Passing(world_doors::Passage {
-        phase: world_doors::Phase::Brightening(world_doors::FadeTime(14)),
-        door: world_doors::Door {
+    state.passage.doors = Doors::Passing(rooms::doors::Passage {
+        phase: rooms::doors::Phase::Brightening(rooms::doors::FadeTime(14)),
+        door: rooms::doors::Door {
             doorway: types::DoorwayId(0),
             items_dark: false,
         },

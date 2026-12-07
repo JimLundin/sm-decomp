@@ -8,10 +8,10 @@ use crate::replay::{
     runner, sender_offer,
 };
 use crate::source::WramWord;
-use game::production::{played, sender::Sounds};
 use serde::{Deserialize, Serialize};
+use sound::audio::{CueAllowance, CueId, OfferPermission, Request, SenderProgress, SenderState};
+use sound::{RumbleSender, Sounds};
 use std::{collections::VecDeque, num::NonZeroU8};
-use types::audio::{CueAllowance, CueId, OfferPermission, Request, SenderProgress, SenderState};
 
 const OUTPUTS: usize = 2;
 
@@ -45,18 +45,15 @@ fn permission(wram: &[u8]) -> Result<Sounds, Outcome> {
     )
 }
 
-pub(super) fn seed(wram: &[u8]) -> Result<played::shaft_sound::State, Outcome> {
-    Ok(played::shaft_sound::State {
-        permission: permission(wram)?,
-        ..Default::default()
-    })
+pub(super) fn seed(wram: &[u8]) -> Result<RumbleSender, Outcome> {
+    Ok(RumbleSender::ready(permission(wram)?))
 }
 
 fn observations(
     permission: Sounds,
     queue: &VecDeque<CueId>,
     progress: &SenderProgress,
-    offer: Option<audio_transport::Offer>,
+    offer: Option<sound::Offer>,
     request: Request,
 ) -> ExpectedCut {
     let mut semantics = vec![Observation::quantity(
@@ -132,7 +129,7 @@ fn expected(wram: &[u8], offer: bool, cut: u64) -> Result<ExpectedCut, Outcome> 
         _ => return Err(bad()),
     };
     let sounds = permission(wram)?;
-    let offer = offer.then_some(audio_transport::Offer {
+    let offer = offer.then_some(sound::Offer {
         cue: CueId::ShaftExplosion,
         allowance: CueAllowance::Six,
         permission: if sounds == Sounds::Disabled {
@@ -144,7 +141,7 @@ fn expected(wram: &[u8], offer: bool, cut: u64) -> Result<ExpectedCut, Outcome> 
     Ok(observations(sounds, &queue, &progress, offer, request))
 }
 
-fn actual(run: &Run<'_>, offer: Option<audio_transport::Offer>) -> ExpectedCut {
+fn actual(run: &Run<'_>, offer: Option<sound::Offer>) -> ExpectedCut {
     let state = &run.state.shaft_sound;
     observations(
         state.permission,
@@ -172,7 +169,7 @@ fn restore<'a>(run: &Run<'a>, cut: u64) -> Result<Run<'a>, Outcome> {
         transport: (sender, request),
     } = canonical::from_bytes(&bytes).map_err(|_| Outcome::CheckpointFailure { cut })?;
     let mut restored = run.clone();
-    restored.state.shaft_sound = played::shaft_sound::State {
+    restored.state.shaft_sound = RumbleSender {
         permission,
         sender,
         request,

@@ -13,7 +13,7 @@ use game::{
 #[cfg(test)]
 use import::rom::Rom;
 use oracle_record::FrameRecord;
-use types::{Colour, PALETTE_SLOTS, Palette, ROW_COLOURS};
+use render::{Colour, PALETTE_SLOTS, Palette, ROW_COLOURS};
 
 pub(super) use inputs::Inputs;
 
@@ -113,7 +113,7 @@ fn word(record: &FrameRecord, address: usize) -> u16 {
 pub(super) fn played_state(
     record: &FrameRecord,
     shown: bool,
-    encounter: Option<&screens_flashback::EncounterState>,
+    encounter: Option<&scenes::flashback::EncounterState>,
 ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
     let script = word(record, 0x1b1d);
     let started = shown && script != 0;

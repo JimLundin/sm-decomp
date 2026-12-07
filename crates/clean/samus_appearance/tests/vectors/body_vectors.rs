@@ -1,12 +1,12 @@
 use core::num;
 
+use render::budget::Placing;
 use samus_appearance::{
     ArtDisplacement, BodyContent, BodyDraw, BodyDrawing, BodyLook, BodyObject, BodyPiece,
     ChestPiece, Figure, MissingLook, ObjectSize, ObjectStyle, PassageDrawing, ProtectionTime,
     PushTime, RotatingView, ScreenPiece, ShaftView, Step, StepPicture,
 };
 use serde::Deserialize;
-use types::sprite_budget::Placing;
 use types::{Pair, Parity};
 
 use super::{figure, read_file};

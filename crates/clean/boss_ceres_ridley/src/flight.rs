@@ -1,5 +1,7 @@
 use core::num::Wrapping;
 
+use types::bounded::Bounded;
+use types::bounded_quantity;
 use types::{Pair, Px};
 
 use crate::ridley_phase::{Attack, CoastRuns, FlightPhase, RidleyPhase};
@@ -24,7 +26,7 @@ pub const HIS_POINT: Pair<Px> = Pair {
 const NEAR_HIS_POINT: u16 = 16;
 const HER_ENERGY_LIMIT: u16 = 30;
 const HIS_HITS_LIMIT: u16 = 100;
-const PATIENCE: u8 = 124;
+const PATIENCE: u16 = 124;
 const ATTACK_ROLLS: u16 = 16;
 const FIRST_LUNGE: u16 = 4;
 const LAST_LUNGE: u16 = 8;
@@ -76,31 +78,15 @@ const ROOM: Pair<Span> = Pair {
     },
 };
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct HoverRuns(u8);
+bounded_quantity! {
+    pub struct HoverRuns(Bounded<u8, 0, { PATIENCE - 1 }>) as u8;
+}
 
 impl HoverRuns {
-    pub const NONE: Self = Self(0);
-
-    #[must_use]
-    pub const fn new(runs: u8) -> Option<Self> {
-        if runs < PATIENCE {
-            Some(Self(runs))
-        } else {
-            None
-        }
-    }
-
-    #[must_use]
-    pub const fn get(self) -> u8 {
-        self.0
-    }
+    pub const NONE: Self = Self(Bounded::LOWEST);
 
     const fn one_more(self) -> Option<Self> {
-        match self.0.checked_add(1) {
-            Some(runs) => Self::new(runs),
-            None => None,
-        }
+        Self::new(self.get().saturating_add(1))
     }
 }
 

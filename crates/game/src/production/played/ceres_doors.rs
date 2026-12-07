@@ -6,8 +6,8 @@ use boss_ceres_ridley::{
     VentTurn, WarningTurn,
 };
 use core::num::Wrapping;
+use effects::quake::{QuakeDirection, QuakeDuration, QuakeKind, QuakeReach, QuakeSize, ShakeOrder};
 use types::{Hitbox, Pair};
-use world_quake::{QuakeDirection, QuakeDuration, QuakeKind, QuakeReach, QuakeSize, ShakeOrder};
 
 pub(super) fn blocking(doors: &[CeresDoor], rules: &boss_ceres_ridley::Rules) -> Vec<Hitbox> {
     let mut actors = StationActors {

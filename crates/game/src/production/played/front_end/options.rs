@@ -1,8 +1,8 @@
 use super::{Answers, Fault, FileSelect, Options, Screen, Sound, Stepped, finished};
 use crate::production::played::intro;
 use game_mode::SceneEnd;
-use screens_options::{FileStart, MenuBegins, NextPiece};
-use types::options::{Language, WayOut};
+use scenes::options::{FileStart, MenuBegins, NextPiece};
+use types::options::WayOut;
 
 pub(super) fn begin(
     file_select: &FileSelect,
@@ -11,7 +11,7 @@ pub(super) fn begin(
 ) -> Result<Option<Stepped>, Fault> {
     let file = answers.file();
     let start = file.map_or(FileStart::NoWay, |file| FileStart::Starts(file.settings));
-    match screens_options::begin(file_select.menu.stage, start, work) {
+    match scenes::options::begin(file_select.menu.stage, start, work) {
         MenuBegins::NotYet => Ok(None),
         MenuBegins::NoWayToStart => Err(Fault::FileUnstarted),
         MenuBegins::Begun(menu) => {
@@ -39,17 +39,13 @@ pub(super) fn step(
     let begins = answers.file().ok_or(Fault::FileUnstarted)?.begins;
     let mut menu = options.menu;
     let finished = finished(work);
-    let sounds = match screens_options::step(&mut menu, work, begins) {
+    let sounds = match scenes::options::step(&mut menu, work, begins) {
         Ok(sounds) => sounds,
         Err(NextPiece(_)) if matches!(work, types::FrameEnd::TwoFinished(_)) => {
             return Err(Fault::TwoFinished);
         }
         Err(NextPiece(WayOut::IntroBegins)) => {
-            let language = match menu.settings.language {
-                Language::English => screens_intro::Language::English,
-                Language::Japanese => screens_intro::Language::Japanese,
-            };
-            let begun = intro::begins(language).map_err(|_| Fault::IntroLanguage)?;
+            let begun = intro::begins(menu.settings.language).map_err(|_| Fault::IntroLanguage)?;
             return Ok(Stepped {
                 screen: Screen::Intro(Box::new(super::PlayingIntro::begin(
                     begun,
@@ -69,6 +65,6 @@ pub(super) fn step(
         finished,
         drawn: finished,
         end: None,
-        sounds: sounds.into_iter().map(Sound::Options).collect(),
+        sounds: sounds.into_iter().map(Sound::Menu).collect(),
     })
 }

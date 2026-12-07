@@ -1,5 +1,5 @@
 use crate::assets::registry::define_registry;
-use crate::id::DoorwayId;
+use types::DoorwayId;
 
 define_registry! {
     DOORWAYS: DoorwayId {

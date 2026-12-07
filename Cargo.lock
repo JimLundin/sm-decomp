@@ -11,17 +11,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "audio_transport"
-version = "0.1.0"
-dependencies = [
- "enum-map",
- "serde",
- "toml",
- "types",
- "vector_file",
-]
-
-[[package]]
 name = "block-buffer"
 version = "0.12.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -35,6 +24,7 @@ name = "boss_ceres_ridley"
 version = "0.1.0"
 dependencies = [
  "enum-map",
+ "render",
  "serde",
  "toml",
  "types",
@@ -79,8 +69,14 @@ name = "data"
 version = "0.1.0"
 dependencies = [
  "canonical",
+ "render",
+ "rooms",
+ "run_progress",
  "samus_appearance",
+ "scenes",
  "serde",
+ "sound",
+ "tilemap",
  "types",
 ]
 
@@ -92,6 +88,17 @@ checksum = "f1dd6dbb5841937940781866fa1281a1ff7bd3bf827091440879f9994983d5c2"
 dependencies = [
  "block-buffer",
  "crypto-common",
+]
+
+[[package]]
+name = "effects"
+version = "0.1.0"
+dependencies = [
+ "render",
+ "serde",
+ "toml",
+ "types",
+ "vector_file",
 ]
 
 [[package]]
@@ -135,15 +142,17 @@ checksum = "00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826"
 name = "game"
 version = "0.1.0"
 dependencies = [
- "audio_transport",
  "boss_ceres_ridley",
  "canonical",
  "data",
+ "effects",
  "enemy_interactions",
  "enum-map",
  "game_mode",
  "interface_hud",
  "play_time",
+ "render",
+ "rooms",
  "run_progress",
  "samus_appearance",
  "samus_health",
@@ -151,34 +160,15 @@ dependencies = [
  "samus_intro_turns",
  "samus_movement",
  "save_files",
- "screens_arrival",
- "screens_blackout",
- "screens_boot",
- "screens_departure",
- "screens_discovery",
- "screens_explosion",
- "screens_file_select",
- "screens_flashback",
- "screens_flight",
- "screens_intro",
- "screens_options",
- "screens_playback",
- "screens_title",
- "screens_zebes",
+ "scenes",
  "serde",
  "serde-big-array",
  "shared_random",
- "sprite_budget",
+ "sound",
+ "tilemap",
  "types",
  "weapons_projectiles",
- "world_blocks",
  "world_camera",
- "world_doors",
- "world_intro_rooms",
- "world_landing_load",
- "world_palette_effects",
- "world_quake",
- "world_shaft_entry",
 ]
 
 [[package]]
@@ -215,8 +205,10 @@ dependencies = [
  "data",
  "enum-map",
  "samus_appearance",
+ "scenes",
  "serde",
  "sha2",
+ "tilemap",
  "types",
 ]
 
@@ -235,6 +227,7 @@ name = "interface_hud"
 version = "0.1.0"
 dependencies = [
  "enum-map",
+ "render",
  "serde",
  "serde-big-array",
  "toml",
@@ -307,6 +300,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "render"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "toml",
+ "types",
+ "vector_file",
+]
+
+[[package]]
+name = "rooms"
+version = "0.1.0"
+dependencies = [
+ "enum-map",
+ "render",
+ "serde",
+ "tilemap",
+ "toml",
+ "types",
+ "vector_file",
+]
+
+[[package]]
 name = "run_progress"
 version = "0.1.0"
 dependencies = [
@@ -328,6 +344,7 @@ name = "samus_appearance"
 version = "0.1.0"
 dependencies = [
  "enum-map",
+ "render",
  "serde",
  "toml",
  "types",
@@ -388,148 +405,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "screens_arrival"
+name = "scenes"
 version = "0.1.0"
 dependencies = [
  "enum-map",
- "serde",
- "toml",
- "types",
- "vector_file",
-]
-
-[[package]]
-name = "screens_blackout"
-version = "0.1.0"
-dependencies = [
- "enum-map",
- "serde",
- "toml",
- "types",
- "vector_file",
-]
-
-[[package]]
-name = "screens_boot"
-version = "0.1.0"
-dependencies = [
- "serde",
- "toml",
- "types",
- "vector_file",
-]
-
-[[package]]
-name = "screens_departure"
-version = "0.1.0"
-dependencies = [
- "serde",
- "toml",
- "types",
- "vector_file",
-]
-
-[[package]]
-name = "screens_discovery"
-version = "0.1.0"
-dependencies = [
- "serde",
- "toml",
- "types",
- "vector_file",
-]
-
-[[package]]
-name = "screens_explosion"
-version = "0.1.0"
-dependencies = [
- "enum-map",
- "serde",
- "toml",
- "types",
- "vector_file",
-]
-
-[[package]]
-name = "screens_file_select"
-version = "0.1.0"
-dependencies = [
- "enum-map",
- "serde",
- "toml",
- "types",
- "vector_file",
-]
-
-[[package]]
-name = "screens_flashback"
-version = "0.1.0"
-dependencies = [
- "enum-map",
- "serde",
- "toml",
- "types",
- "vector_file",
-]
-
-[[package]]
-name = "screens_flight"
-version = "0.1.0"
-dependencies = [
- "enum-map",
- "serde",
- "toml",
- "types",
- "vector_file",
-]
-
-[[package]]
-name = "screens_intro"
-version = "0.1.0"
-dependencies = [
- "enum-map",
- "serde",
- "toml",
- "types",
- "vector_file",
-]
-
-[[package]]
-name = "screens_options"
-version = "0.1.0"
-dependencies = [
- "enum-map",
- "serde",
- "toml",
- "types",
- "vector_file",
-]
-
-[[package]]
-name = "screens_playback"
-version = "0.1.0"
-dependencies = [
- "serde",
- "toml",
- "types",
- "vector_file",
-]
-
-[[package]]
-name = "screens_title"
-version = "0.1.0"
-dependencies = [
- "serde",
- "toml",
- "types",
- "vector_file",
-]
-
-[[package]]
-name = "screens_zebes"
-version = "0.1.0"
-dependencies = [
- "enum-map",
+ "render",
  "serde",
  "toml",
  "types",
@@ -619,9 +499,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "sprite_budget"
+name = "sound"
 version = "0.1.0"
 dependencies = [
+ "enum-map",
  "serde",
  "toml",
  "types",
@@ -637,6 +518,17 @@ dependencies = [
  "proc-macro2",
  "quote",
  "unicode-ident",
+]
+
+[[package]]
+name = "tilemap"
+version = "0.1.0"
+dependencies = [
+ "enum-map",
+ "serde",
+ "toml",
+ "types",
+ "vector_file",
 ]
 
 [[package]]
@@ -721,10 +613,10 @@ dependencies = [
 name = "verify"
 version = "0.1.0"
 dependencies = [
- "audio_transport",
  "boss_ceres_ridley",
  "canonical",
  "data",
+ "effects",
  "enemy_interactions",
  "enum-map",
  "game",
@@ -732,35 +624,23 @@ dependencies = [
  "interface_hud",
  "oracle_record",
  "play_time",
+ "render",
+ "rooms",
  "run_progress",
  "samus_appearance",
  "samus_health",
  "samus_intro_turns",
  "samus_movement",
  "save_files",
- "screens_arrival",
- "screens_blackout",
- "screens_boot",
- "screens_departure",
- "screens_discovery",
- "screens_explosion",
- "screens_file_select",
- "screens_flashback",
- "screens_flight",
- "screens_intro",
- "screens_options",
- "screens_playback",
- "screens_title",
- "screens_zebes",
+ "scenes",
  "serde",
  "shared_random",
+ "sound",
+ "tilemap",
  "toml",
  "types",
  "weapons_projectiles",
- "world_blocks",
  "world_camera",
- "world_doors",
- "world_quake",
 ]
 
 [[package]]
@@ -781,90 +661,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8c3b93199df0ab874cdf0c6a94f0a0dc3423fe41f1cafb62b8bd7b1deb277aef"
 
 [[package]]
-name = "world_blocks"
-version = "0.1.0"
-dependencies = [
- "enum-map",
- "serde",
- "toml",
- "types",
- "vector_file",
-]
-
-[[package]]
 name = "world_camera"
-version = "0.1.0"
-dependencies = [
- "serde",
- "toml",
- "types",
- "vector_file",
-]
-
-[[package]]
-name = "world_doors"
-version = "0.1.0"
-dependencies = [
- "enum-map",
- "serde",
- "toml",
- "types",
- "vector_file",
-]
-
-[[package]]
-name = "world_haze"
-version = "0.1.0"
-dependencies = [
- "serde",
- "toml",
- "types",
- "vector_file",
-]
-
-[[package]]
-name = "world_intro_rooms"
-version = "0.1.0"
-dependencies = [
- "serde",
- "toml",
- "types",
- "vector_file",
-]
-
-[[package]]
-name = "world_landing_load"
-version = "0.1.0"
-dependencies = [
- "enum-map",
- "serde",
- "toml",
- "types",
- "vector_file",
-]
-
-[[package]]
-name = "world_palette_effects"
-version = "0.1.0"
-dependencies = [
- "serde",
- "toml",
- "types",
- "vector_file",
-]
-
-[[package]]
-name = "world_quake"
-version = "0.1.0"
-dependencies = [
- "serde",
- "toml",
- "types",
- "vector_file",
-]
-
-[[package]]
-name = "world_shaft_entry"
 version = "0.1.0"
 dependencies = [
  "serde",

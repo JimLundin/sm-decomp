@@ -11,8 +11,8 @@ use types::{
     SlopeFaces, SlopeFactor, Span, Turn, World, ZERO,
 };
 
+use tilemap::{SlopeShape, SlopeShapes};
 use types::room_cell::ShapeNumber;
-use world_blocks::{SlopeShape, SlopeShapes};
 
 use super::movement::{Pad, advance, fixed_value};
 

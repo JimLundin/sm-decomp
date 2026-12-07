@@ -5,19 +5,18 @@ use data::assets::landing_site::Graphics;
 use data::map::MapCells;
 pub use data::room::Area;
 use enum_map::EnumMap;
-use types::{RandomSequence, WholeEnergy};
-use world_landing_load::{
+use rooms::landing_load::{
     Bytes, Colours, Display, ExploredMap as ModelMap, LandingContent, LandingLoadState, LoadPhase,
-    MAP_CELLS, MapAvailability, Opening, PreparedMap, Progress, RoomEntrance, Rules, Selection,
-    UploadContent,
+    MAP_CELLS, Opening, PreparedMap, Progress, RoomEntrance, Rules, Selection, UploadContent,
 };
+use types::{RandomSequence, WholeEnergy};
 
 use super::zebes::{Flow, LoadDestination};
 use crate::commit::{VRAM_CHANNEL, write_words};
 use crate::exact::direct_dma::{self, Transfer};
 use crate::exact::landing_load;
 use crate::state::video::{Registers, Video};
-use screens_departure::CarriedDestination;
+use scenes::departure::CarriedDestination;
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ExploredMap {
@@ -135,7 +134,7 @@ impl State {
                     return Err(Fault::Work);
                 };
                 let mut load = begun.load.clone();
-                if world_landing_load::drain(&mut load) != Progress::Ready {
+                if rooms::landing_load::drain(&mut load) != Progress::Ready {
                     return Err(Fault::Work);
                 }
                 let mut transfer = begun.transfer;
@@ -168,7 +167,7 @@ impl State {
         };
         let stored = stored(&crateria);
         let Opening::Began { hud } =
-            world_landing_load::open(&mut load, &Rules::reference(), &supplied, &stored)
+            rooms::landing_load::open(&mut load, &Rules::reference(), &supplied, &stored)
         else {
             return Err(Fault::Work);
         };
@@ -228,7 +227,7 @@ impl State {
     pub fn area(&self) -> Area {
         match self {
             Self::Pending(carried) => carried.area,
-            Self::Begun(begun) => area(begun.load.selection.area),
+            Self::Begun(begun) => Area::from(begun.load.selection.area),
         }
     }
 
@@ -253,7 +252,7 @@ impl State {
                 Some(AreaMaps {
                     active: ExploredMap {
                         cells: landing_load::cells(&explored.explored)?,
-                        available: explored.availability == MapAvailability::Available,
+                        available: explored.available,
                     },
                     crateria: begun.crateria,
                 })
@@ -319,10 +318,10 @@ impl State {
 }
 
 fn progress(load: &mut LandingLoadState, content: &Graphics, bytes: u16) -> Result<(), Fault> {
-    match world_landing_load::accept(load, &model_content(content)?, Bytes(u32::from(bytes))) {
+    match rooms::landing_load::accept(load, &model_content(content)?, Bytes(u32::from(bytes))) {
         Ok(Progress::Accepted) => Ok(()),
         Ok(Progress::Ready | Progress::Refused) => Err(Fault::Work),
-        Err(world_landing_load::Unsupported) => Err(Fault::Dma(direct_dma::Fault::Source)),
+        Err(rooms::landing_load::Unsupported) => Err(Fault::Dma(direct_dma::Fault::Source)),
     }
 }
 
@@ -355,8 +354,7 @@ fn pending(
         },
         phase: LoadPhase::Pending,
         selection: Selection {
-            area: crate::production::room_loading::area(carried.area)
-                .map_err(|_| Fault::Carried)?,
+            area: types::Area::try_from(carried.area).map_err(|_| Fault::Carried)?,
             entrance: RoomEntrance::CeresShaft,
         },
         explored: explored(&carried.maps.active),
@@ -382,7 +380,7 @@ fn stored(crateria: &ExploredMap) -> EnumMap<types::Area, ModelMap> {
         } else {
             ModelMap {
                 explored: BTreeSet::new(),
-                availability: MapAvailability::Unavailable,
+                available: false,
             }
         }
     })
@@ -391,11 +389,7 @@ fn stored(crateria: &ExploredMap) -> EnumMap<types::Area, ModelMap> {
 fn explored(map: &ExploredMap) -> ModelMap {
     ModelMap {
         explored: landing_load::squares(&map.cells),
-        availability: if map.available {
-            MapAvailability::Available
-        } else {
-            MapAvailability::Unavailable
-        },
+        available: map.available,
     }
 }
 
@@ -415,18 +409,6 @@ fn words(map: &PreparedMap) -> Vec<u16> {
         .collect()
 }
 
-const fn area(area: types::Area) -> Area {
-    match area {
-        types::Area::Crateria => Area::Crateria,
-        types::Area::Brinstar => Area::Brinstar,
-        types::Area::Norfair => Area::Norfair,
-        types::Area::WreckedShip => Area::WreckedShip,
-        types::Area::Maridia => Area::Maridia,
-        types::Area::Tourian => Area::Tourian,
-        types::Area::Ceres => Area::Ceres,
-    }
-}
-
 fn project(video: &mut Video, transfer: &Transfer) {
     if let Some(channel) = video.dma.get_mut(VRAM_CHANNEL) {
         transfer.project_channel(channel);
@@ -444,7 +426,7 @@ pub struct Run {
     pub health: samus_health::State,
     pub capacity: WholeEnergy,
     pub placement: Placement,
-    pub entry_door: Option<data::id::DoorwayId>,
+    pub entry_door: Option<types::DoorwayId>,
     pub affine: [u16; 8],
     pub previous_entrance: u16,
 }

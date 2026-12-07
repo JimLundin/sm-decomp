@@ -2,15 +2,16 @@ use super::played::{departure, explosion};
 use super::{ProductionSeed, escape_departure};
 use crate::state::video::Oam;
 use game_mode::{ModeKind, SceneEnd, hand_on};
-use screens_departure::{DepartureScene, LoadAsk, SceneReport, StationStage};
-use screens_explosion::SceneEvent;
-use screens_flight::FrameReport;
-use screens_intro::{Equipment, IntroEvent, Report as IntroReport};
-use types::brightness::Brightness;
-use types::explosion::ExplosionStage;
-use types::file_select::{FileSelectStage, MenuPhase, MenuState, WayOut};
-use types::intro::IntroStage;
-use types::title::TitleStage;
+use render::light::ScreenLight;
+use scenes::departure::{DepartureScene, LoadAsk, SceneReport, StationStage};
+use scenes::explosion::SceneEvent;
+use scenes::explosion::state::ExplosionStage;
+use scenes::file_select::{FileSelectStage, MenuState};
+use scenes::flight::FlightReport;
+use scenes::intro::state::IntroStage;
+use scenes::intro::{Equipment, IntroEvent, IntroReport};
+use scenes::title::TitleStage;
+use types::file_select::{MenuPhase, WayOut};
 
 pub(super) fn require(active: ModeKind, end: SceneEnd, incoming: ModeKind) -> Option<ModeKind> {
     hand_on(active, Some(end)).filter(|owner| *owner == incoming)
@@ -43,7 +44,7 @@ pub(super) fn intro_end(before: IntroStage, report: Option<&IntroReport>) -> Opt
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Refused;
 
-pub(super) fn after_flight(report: Option<&FrameReport>) -> Result<Option<Brightness>, Refused> {
+pub(super) fn after_flight(report: Option<&FlightReport>) -> Result<Option<ScreenLight>, Refused> {
     let Some(done) = report.filter(|report| report.done) else {
         return Ok(None);
     };

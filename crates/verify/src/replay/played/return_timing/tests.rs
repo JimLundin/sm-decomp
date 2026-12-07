@@ -1,8 +1,8 @@
 use super::*;
 use data::assets::world::doorways::ESCAPE_58_TO_RIDLEY;
-use world_doors::FadeTime;
+use rooms::doors::FadeTime;
 
-const START: Passage = Passage::through(world_doors::Door {
+const START: Passage = Passage::through(rooms::doors::Door {
     doorway: types::DoorwayId(RIDLEY_TO_ESCAPE_58.0),
     items_dark: false,
 });

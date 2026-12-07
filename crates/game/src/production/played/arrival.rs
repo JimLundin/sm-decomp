@@ -3,10 +3,10 @@ use super::{Content, Fault, Outputs, Rules, frame};
 use crate::production::scene_mode;
 use boss_ceres_ridley::PadAndCover;
 use game_mode::ModeKind;
-use screens_arrival::{LoadingNews, Start, SuitColours};
+use rooms::doors::Finishing;
+use scenes::arrival::state::{ArrivalStage, ArrivalState, StatusBarWait};
+use scenes::arrival::{LoadingNews, Start, SuitColours};
 use serde::{Deserialize, Serialize};
-use types::arrival::{ArrivalStage, ArrivalState, StatusBarWait};
-use world_doors::Finishing;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct State {
@@ -37,8 +37,8 @@ impl State {
     pub const PLAYING: Self = Self {
         arrival: ArrivalState {
             stage: ArrivalStage::Playing,
-            brightness: types::brightness::Brightness::FULLY_UP,
-            count: types::arrival::FadeFrames::NONE,
+            brightness: render::light::ScreenLight::FULL,
+            count: render::light::FadeCount::ZERO,
             status_bar: StatusBarWait::Up,
         },
         preparation: Begun::UnderWay,
@@ -86,12 +86,12 @@ impl super::State {
         }
         let mut arrival = self.arrival.arrival;
         let report = passing.work_done.then(|| {
-            Ok::<_, Fault>(screens_arrival::step(
+            Ok::<_, Fault>(scenes::arrival::step(
                 &mut arrival,
                 news,
                 &content.start,
                 &suit(content, &self.progress.inventory),
-                &types::Palette(self.palette.goal),
+                &render::Palette(self.palette.goal),
                 rules.arrival,
             ))
         });
@@ -136,9 +136,9 @@ impl super::State {
             self.palette.screen = arrived.colours.0;
             self.prepare_room_palette(passing.publishes);
         }
-        let doors = world_doors::Report {
+        let doors = rooms::doors::Report {
             finishing: frame::finishing(passing.work_done),
-            ..world_doors::Report::play()
+            ..rooms::doors::Report::play()
         };
         self.frame = self.arrival.prepare_frame(
             self.frame,
@@ -181,12 +181,12 @@ impl super::State {
             return Ok(None);
         }
         let mut arrival = self.arrival.arrival;
-        let report = screens_arrival::step(
+        let report = scenes::arrival::step(
             &mut arrival,
             types::Set::default(),
             &content.start,
             &suit(content, &self.progress.inventory),
-            &types::Palette(self.palette.goal),
+            &render::Palette(self.palette.goal),
             rules.arrival,
         );
         let mode =

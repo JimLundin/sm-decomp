@@ -1,6 +1,6 @@
 # Receiving the Landing Site load
 
-Mechanisms: types::brightness, types::palette
+Mechanisms: render::light, render::palette
 
 Vectors: [world-landing-load.toml](../../scenarios/vectors/world-landing-load.toml).
 
@@ -139,14 +139,14 @@ L-recorded]. No tilemap has uploaded before the phase is `Ready` [L-drain].
 
 ## Source references
 
-- [src/content.rs](../../crates/clean/world_landing_load/src/content.rs)
+- [src/content.rs](../../crates/clean/rooms/src/landing_load/content.rs)
   - `LoadProgresses` (`LandingContent::readable_sprites`)
-- [src/load.rs](../../crates/clean/world_landing_load/src/load.rs)
+- [src/load.rs](../../crates/clean/rooms/src/landing_load/load.rs)
   - `LandedViewPrepared` (`fill`, `open`)
   - `LoadProgresses` (module, `Unsupported`, `accept`, `destination`, `drain`, `open`)
   - `LoadSelectsCrateria` (`Opening::Began`, `Opening::OtherLoad`, `open`)
   - `LoadingStaysBlank` (`Opening::Began`, `open`)
-- [src/rules.rs](../../crates/clean/world_landing_load/src/rules.rs)
+- [src/rules.rs](../../crates/clean/rooms/src/landing_load/rules.rs)
   - `LandedViewPrepared` (`FIRST_BLANK`, `LANDED_MODE`, `LANDED_OBJECTS`, `Rules::first_map`,
     `Rules::landed_view`, `Rules::second_map`, `SECOND_BLANK`, `TOP_BAND`)
   - `LoadSelectsCrateria` (`Rules::arrival`)

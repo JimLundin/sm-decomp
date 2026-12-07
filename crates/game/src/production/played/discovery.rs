@@ -2,12 +2,14 @@ use crate::intent::SpriteDraw;
 use core::convert::Infallible;
 use data::assets::discovery as assets;
 use data::spritemap::Spritemap;
-use screens_discovery::scene::{
+use scenes::discovery::scene::{
     Animation, DiscoveryScene, DrawingRef, DropletContent, FragmentContent, PaletteRef,
     ShellPictures, Shown, SoundOffer, SoundRef, SpriteRef, Track,
 };
-pub use screens_discovery::{Cut, IntroRequest, ReadyForPageThree, RoomView};
-use screens_discovery::{DiscoveryRoom, Drawing, Encounter, PictureGroup, Publication as Pictures};
+pub use scenes::discovery::{CutEnd, DiscoveryReply, DiscoveryRequest, RoomView};
+use scenes::discovery::{
+    DiscoveryDrawing, DiscoveryRoom, Encounter, PictureGroup, Publication as Pictures,
+};
 pub use types::discovery::{DiscoveryOrder, DiscoveryState};
 use types::{Pair, QueueAllowance};
 
@@ -102,8 +104,8 @@ impl Discovery {
     pub fn turn<E>(
         &self,
         state: &mut DiscoveryState,
-        cut: Cut,
-        request: IntroRequest,
+        cut: CutEnd,
+        request: Option<DiscoveryRequest>,
         turn: impl FnMut() -> Result<RoomView, E>,
     ) -> Result<Publication, E> {
         let mut room = RoomTurn { turn, ran: false };
@@ -126,12 +128,12 @@ impl Discovery {
         Ok(Publication {
             room_ran: room.ran,
             sounds: report.sounds,
-            cue: report.cue,
+            reply: report.reply,
             groups,
         })
     }
 
-    fn draw(&self, figures: Vec<Drawing>, scroll: Pair<i32>) -> SpriteDraw {
+    fn draw(&self, figures: Vec<DiscoveryDrawing>, scroll: Pair<i32>) -> SpriteDraw {
         let mut draw = SpriteDraw::default();
         for figure in figures {
             if let Some(map) = self.maps.get(usize::from(figure.sprite.drawing.0)) {
@@ -177,8 +179,8 @@ impl<E, T: FnMut() -> Result<RoomView, E>> DiscoveryRoom for RoomTurn<T> {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Frame {
-    pub cut: Cut,
-    pub request: IntroRequest,
+    pub cut: CutEnd,
+    pub request: Option<DiscoveryRequest>,
     pub room: RoomView,
 }
 
@@ -192,7 +194,7 @@ enum DrawGroup {
 pub struct Publication {
     pub room_ran: bool,
     pub sounds: Vec<SoundOffer>,
-    pub cue: Option<ReadyForPageThree>,
+    pub reply: DiscoveryReply,
     groups: Option<Vec<DrawGroup>>,
 }
 

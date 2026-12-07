@@ -3,9 +3,9 @@ use std::mem::size_of;
 
 use boss_ceres_ridley::Wait;
 use canonical::{DecodeError, from_bytes, to_bytes};
+use render::light::{FadeCount, Level};
 use samus_health::ProtectionFrames;
 use serde::{Serialize, de::DeserializeOwned};
-use types::light::{FadeCount, Level};
 use types::options::BlockSize;
 use types::program::{Frames, Times};
 use types::room_cell::{DoorPlace, ShapeNumber};

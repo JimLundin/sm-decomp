@@ -1,5 +1,5 @@
 use types::supplies::{Ammo, Supply};
-use types::{Area, BossKind, Entrance, Event, Item, Members, Set};
+use types::{Area, BossKind, DoorwayId, Event, Item, Members, Set};
 
 use crate::progress::Progress;
 
@@ -10,13 +10,13 @@ pub enum Condition {
     Has(Item),
     MorphBallAndMissiles,
     PowerBombs,
-    EnteredBy(Entrance),
+    EnteredBy(DoorwayId),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct EnteredRoom {
     pub area: Area,
-    pub entered_by: Option<Entrance>,
+    pub entered_by: Option<DoorwayId>,
 }
 
 impl Condition {

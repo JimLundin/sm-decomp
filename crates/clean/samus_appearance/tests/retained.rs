@@ -1,6 +1,7 @@
 #![cfg(test)]
 
 use enum_map::EnumMap;
+use render::{Colour, RowColours};
 use samus_appearance::{
     Activity, Animation, AppearanceContent, AppearanceState, CannonDelay, Charge,
     ChargeGlowPosition, Clip, ColourSequences, Control, ControlEligibility, Dash, Figure, Frame,
@@ -11,8 +12,8 @@ use samus_appearance::{
     VisorStep, update,
 };
 use types::{
-    Action, Aim, Body, BoostStage, Colour, Facing, Gun, Item, Legs, Pose, QueueAllowance,
-    RowColours, Set, Sprite, WholeEnergy, ZERO, set_of,
+    Action, Aim, Body, BoostStage, Facing, Gun, Item, Legs, Pose, QueueAllowance, Set, Sprite,
+    WholeEnergy, ZERO, set_of,
 };
 
 const fn upright(action: Action) -> Figure {

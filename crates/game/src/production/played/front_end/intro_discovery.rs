@@ -1,7 +1,7 @@
 use super::super::{discovery, intro::Fault, intro_rooms as rooms};
 use super::ActorsContent;
 use crate::production::playback::{self, Playback};
-use screens_intro::DiscoveryReply;
+use scenes::intro::DiscoveryReply;
 use types::{Pair, Parity, Parts};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -34,8 +34,8 @@ impl DiscoveryRoom {
         let mut encounter = discovery::DiscoveryState::dormant();
         let publication = art.turn(
             &mut encounter,
-            discovery::Cut::Unfinished,
-            discovery::IntroRequest::StartDiscovery,
+            discovery::CutEnd::Unfinished,
+            Some(discovery::DiscoveryRequest::StartDiscovery),
             || Err(Fault::IntroRoomTurn),
         )?;
         Ok(Self {
@@ -61,14 +61,14 @@ impl DiscoveryRoom {
     ) -> Result<DiscoveryTurn, Fault> {
         let art = content.discovery.as_ref().ok_or(Fault::DiscoveryRoom)?;
         let request = if closes {
-            discovery::IntroRequest::FinishDiscovery
+            Some(discovery::DiscoveryRequest::FinishDiscovery)
         } else {
-            discovery::IntroRequest::None
+            None
         };
         let mut sounds = Vec::new();
         let publication = art.turn(
             &mut self.encounter,
-            discovery::Cut::Finished,
+            discovery::CutEnd::Finished,
             request,
             || {
                 let phase = self.playback.phase();
@@ -112,11 +112,7 @@ impl DiscoveryRoom {
                 })
             },
         )?;
-        let reply = if publication.cue.is_some() {
-            DiscoveryReply::ReadyForPageThree
-        } else {
-            DiscoveryReply::Playing
-        };
+        let reply = publication.reply;
         let sounds = sounds
             .into_iter()
             .map(super::Sound::Appearance)

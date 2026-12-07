@@ -1,5 +1,7 @@
-use types::colour_effects::EffectContent;
-pub use types::{Colour, Pair, Palette, explosion::*};
+use render::colour_effects::EffectContent;
+pub use render::{Colour, Palette};
+pub use scenes::explosion::state::*;
+pub use types::Pair;
 
 use crate::spritemap::Spritemap;
 

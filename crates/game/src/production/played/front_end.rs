@@ -19,12 +19,14 @@ use super::frame::Counts;
 use crate::state::video::DmaChannel;
 pub use game_mode::ModeKind;
 use game_mode::SceneEnd;
-use screens_boot::{DriverUpload, PowerOnState};
-use screens_file_select::{FrameOfWork, SaveMemory};
-use screens_intro::{IntroContent, MusicRequest, TrackReply};
-use types::file_select::{FileSelectState, WayOut as FileSelectWayOut};
-use types::options::{FileBegins, OptionsState, Settings, WayOut};
-use types::title::TitleState;
+use scenes::boot::{DriverUpload, PowerOnState};
+use scenes::file_select::FileSelectState;
+use scenes::file_select::{FrameOfWork, SaveMemory};
+use scenes::intro::{IntroContent, IntroMusic, TrackReply};
+use scenes::options::OptionsState;
+use scenes::title::TitleState;
+use types::file_select::WayOut as FileSelectWayOut;
+use types::options::{FileBegins, Settings, WayOut};
 use types::{ControllerButton, RandomSequence, Set};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -84,18 +86,18 @@ const fn finished(work: types::FrameEnd) -> u16 {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rules {
-    pub power_on: screens_boot::Rules,
-    pub title: screens_title::Rules,
-    pub file_select: screens_file_select::Rules,
-    pub intro: screens_intro::Rules,
+    pub power_on: scenes::boot::Rules,
+    pub title: scenes::title::Rules,
+    pub file_select: scenes::file_select::Rules,
+    pub intro: scenes::intro::Rules,
 }
 
 impl Rules {
     pub const REFERENCE: Self = Self {
-        power_on: screens_boot::Rules::REFERENCE,
-        title: screens_title::Rules::REFERENCE,
-        file_select: screens_file_select::Rules::REFERENCE,
-        intro: screens_intro::Rules::REFERENCE,
+        power_on: scenes::boot::Rules::REFERENCE,
+        title: scenes::title::Rules::REFERENCE,
+        file_select: scenes::file_select::Rules::REFERENCE,
+        intro: scenes::intro::Rules::REFERENCE,
     };
 }
 
@@ -134,13 +136,12 @@ pub struct FileStart {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Sound {
-    Title(screens_title::TuneRequest),
-    FileSelect(screens_file_select::MenuSound),
-    Options(screens_options::MenuSound),
-    IntroMusic(MusicRequest),
+    Title(scenes::title::TuneRequest),
+    Menu(scenes::menu::MenuSound),
+    IntroMusic(IntroMusic),
     IntroClick,
     Appearance(samus_appearance::SoundOffer),
-    Discovery(screens_discovery::scene::SoundOffer),
+    Discovery(scenes::discovery::scene::SoundOffer),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

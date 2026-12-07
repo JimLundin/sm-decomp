@@ -1,10 +1,10 @@
 use boss_ceres_ridley::Stage;
 use enemy_interactions::picture::{BodyChoice, ShaftPictureOpportunity, ShaftPictureOrder};
+use render::budget::Placing;
 use samus_appearance::{
     BodyDraw, OrdinaryBodyDraw, PassageDrawing, ProtectionTime, PushTime, RotatingView, ShaftView,
 };
 use samus_health::{PlayedFrame, ProtectionFrames};
-use types::sprite_budget::Placing;
 use types::{Pair, Parity, Position};
 
 use crate::intent::SpriteDraw;
@@ -135,7 +135,7 @@ pub(super) const fn body_content(content: &Content) -> HerBody<'_> {
 }
 
 impl Her {
-    pub(super) fn publish_suit_colours(&self, palette: &mut world_doors::Palette) {
+    pub(super) fn publish_suit_colours(&self, palette: &mut rooms::doors::Palette) {
         if let (Some(row), Some(colours)) =
             (room_loading::suit_row(&mut palette.screen), self.colours)
         {

@@ -4,7 +4,7 @@ use crate::production::sprite_budget::Refusal;
 use crate::state::video::NmiBatch;
 use boss_ceres_ridley::{PuffFigure, VentFacing};
 use data::assets::{actors::SpriteRow, shaft::VentPictures};
-use types::sprite_budget::Placing;
+use render::budget::Placing;
 
 pub fn append(
     batch: &mut NmiBatch,

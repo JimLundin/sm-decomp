@@ -1,8 +1,8 @@
 use super::*;
 use crate::lock::Lock;
+use rooms::doors::Door;
 use std::path::Path;
 use types::DoorwayId;
-use world_doors::Door;
 
 #[test]
 fn shaft_background_carries_across_native_fetch_cuts() {

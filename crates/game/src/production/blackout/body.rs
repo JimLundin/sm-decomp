@@ -1,9 +1,9 @@
 use data::spritemap::{SpriteAttributes, SpriteSize};
+use render::budget;
 use samus_appearance::{
     BodyRow, ElevatorDrawing, ElevatorPictureError, ElevatorProjection, ObjectSize, ShaftView,
     Step, elevator_standing_picture,
 };
-use types::sprite_budget as budget;
 use types::{Pair, Parts as _, Pose, Position};
 
 use crate::intent::{Placing, SpriteDraw, SpritePiece};

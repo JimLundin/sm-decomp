@@ -1,4 +1,6 @@
 use super::{Fault, HudFrame, frame};
+use boss_ceres_ridley::ceres_progress::CeresDefeat;
+use boss_ceres_ridley::ceres_warning::WarningState;
 use boss_ceres_ridley::{
     EscapeActivation, EscapeTrack, FadeSteps, PositionedGlyph, WarningArtUpdate, WarningColourPair,
     WarningContent, WarningEnglishCell, WarningForeground, WarningInputs, WarningSheet,
@@ -6,11 +8,10 @@ use boss_ceres_ridley::{
 };
 use data::assets::art::{Cell, PaletteRow, Tile, TileRef, TileSheet};
 use data::assets::ridley_warning::{Art, Letter, Line, Place, SheetPatch};
-use types::ceres_progress::CeresDefeat;
-use types::ceres_warning::WarningState;
+use render::Colour;
+use rooms::doors::{Doors, Palette};
 use types::options::Language;
-use types::{Area, BossKind, Colour, Flip, GameFrames, Look, Pair};
-use world_doors::{Doors, Palette};
+use types::{Area, BossKind, Flip, GameFrames, Look, Pair};
 
 use crate::production::shaft::passage_fade;
 

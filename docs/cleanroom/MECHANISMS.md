@@ -1,15 +1,16 @@
 # The mechanisms the models share
 
-The models of this engine share a few mechanisms: one shape each, in `crates/clean/types`, that
-every domain fills with its own rows. A screen's fade is rows of the screen's light, a colour
-cycle is rows of the colour effects, and a frame's draws go through the sprite budget. This list
-names each one, what it holds and how a spec states its rows. Every implementer's export carries
-it, and `cargo checks mechanisms` holds it to the modules of `types`.
+The models of this engine share a few mechanisms: one shape each, that every domain fills with
+its own rows. What a frame shows, in game terms, is in `crates/clean/render`; the rest is in
+`crates/clean/types`. A screen's fade is rows of the screen's light, a colour cycle is rows of
+the colour effects, and a frame's draws go through the sprite budget. This list names each one,
+what it holds and how a spec states its rows. Every implementer's export carries it, and
+`cargo checks mechanisms` holds it to the modules of `types` and `render`.
 
 ## Building with a mechanism
 
 1. **The spec states rows of a mechanism.** Name it on the header's `Mechanisms:` line.
-   Separate catalogue names with commas, as in `Mechanisms: types::brightness, types::palette`.
+   Separate catalogue names with commas, as in `Mechanisms: render::light, render::palette`.
    The entry gives the rows, such as a fade's pace and its levels. Your model passes those rows
    to the mechanism and keeps only what the mechanism doesn't hold. For a spec with no shared
    mechanism rows, write `Mechanisms: none`. The check reads the headers of added and modified
@@ -32,7 +33,7 @@ them home, and none is added.
 when the minimum is at most the maximum and both endpoints fit the storage. Its checked
 constructor accepts only values in that range, and its getter returns the stored number.
 Named constants follow the same bounds. A checked step down returns one less within the range
-and no value at the minimum. Each quantity keeps its own type and its own rules for what
+and no value at the minimum, and a checked step up one more and no value at the maximum. Each quantity keeps its own type and its own rules for what
 happens there.
 
 For a saved quantity, the canonical codec writes its scalar as one byte or a little-endian
@@ -97,14 +98,13 @@ bounded_end_steps! {
 | Mechanism | What it holds | How a spec states its rows | Specs that use it |
 | --- | --- | --- | --- |
 | `types::bounded` | a number within a fixed inclusive range | the units, bounds and rule at a limit, as in [checked ranges](#checked-ranges) | world-blocks, screen-light, screens-arrival, screens-options, boss-ceres-ridley, samus-health |
-| `types::block_program` | block reaction programs and their pattern lines | a block reaction, its first wait, each line's writes and look slots | world-blocks |
-| `types::brightness` | the screen's light: its level, 0 to 15, and whether the screen is blanked | a fade: the level it starts from, the level it ends at, its pace | screens-arrival, screens-flight, world-landing-load |
-| `types::light` | the screen's light, blank or lit at a level from 0 to 15, a fade's count, and one rule that fades the light by a row | a fade row: which way, how many levels a step, its pace and count convention, how it ends | screens-boot, screen-light, screens-title, screens-file-select, screens-options |
-| `types::colour_effects` | runs of colours stepped through timed samples, and the places that hold the running ones | a colour effect: its colours, each sample's hold, what happens at its end | screens-departure, screens-explosion, screens-zebes, world-palette-effects |
-| `types::palette` (root) | `Colour`, `Palette`, `RowColours`: a colour, a palette of colours, a row of a palette | the colours as values; a change of colour is a colour effect | boss-ceres-ridley, interface-hud, samus-appearance, screens-arrival, screens-blackout, screens-departure, screens-flight, screens-intro, world-doors, world-haze, world-landing-load, world-palette-effects |
-| `types::plane` | a turning plane pose and its transform | an angle, checked zoom and signed `Pair<Fixed>` scroll give a matrix and whole-pixel scroll | plane, screens-zebes, screens-flight, screens-explosion |
+| `render::light` | the screen's light, blank or lit at a level from 0 to 15, a fade's count, and one rule that fades the light by a row | a fade row: which way, how many levels a step, its pace and count convention, how it ends | screens-boot, screen-light, screens-title, screens-file-select, screens-options, screens-arrival, screens-flight, world-landing-load, screens-intro, screens-explosion, screens-zebes, screens-blackout |
+| `render::colour_effects` | runs of colours stepped through timed samples, and the places that hold the running ones | a colour effect: its colours, each sample's hold, what happens at its end | screens-departure, screens-explosion, screens-zebes, world-palette-effects |
+| `render::palette` (root) | `Colour`, `Palette`, `RowColours`: a colour, a palette of colours, a row of a palette | the colours as values; a change of colour is a colour effect | boss-ceres-ridley, interface-hud, samus-appearance, screens-arrival, screens-blackout, screens-departure, screens-flight, screens-intro, world-doors, world-haze, world-landing-load, world-palette-effects |
+| `render::piece` | a sprite piece's offset from its picture's origin: a column from -256 to 255 and a signed row | the offsets of a picture's pieces, as values | screens-explosion, screens-flight |
+| `render::plane` | a turning plane pose and its transform | an angle, checked zoom and signed `Pair<Fixed>` scroll give a matrix and whole-pixel scroll | plane, screens-zebes, screens-flight, screens-explosion |
 | `types::room_cell` | the room's cell: its kind, its mark and its look, as the room gives them | what a kind or a mark does, as each domain's own rule | world-blocks |
-| `types::sprite_budget` | the draws a frame hands the sprite budget, in the order the frame makes them, and the slots used so far | the draws a domain makes each frame, in its order | boss-ceres-ridley, sprite-budget, interface-hud, samus-appearance, screens-explosion, screens-flight |
+| `render::budget` | the draws a frame hands the sprite budget, in the order the frame makes them, the slots used so far, and where each piece lands in the frame's sprite table | the draws a domain makes each frame, in its order | boss-ceres-ridley, sprite-budget, interface-hud, samus-appearance, screens-explosion, screens-flight |
 | `types::program` | a list of steps and a cursor that walks it: shows with their holds, go-tos, counted repeats, signals and spawns, and each family's own steps, which its owner answers | a script: its steps in order, each show's hold, where a go-to or a repeat leads, what a signal or a family step hands its owner | world-blocks |
 | `types::quake` | a room's quake: its phase, length, size, reach and direction, and the requests that start and stop one | a quake request: its size, reach, direction and length | boss-ceres-ridley, world-quake |
 | `types::random` (root) | `RandomNumber`, `RandomSequence`: the current random number and the sequence that draws the next | the draws a domain takes in a frame | shared-random |
@@ -140,8 +140,8 @@ the next cursor if the program continues and an ordered list of events whose pay
 from the program. The shared execution rules are in [TheScriptsRun][program].
 
 A family identifies the part of `Family::Shows` that [a look pack may replace][packs].
-In `block_program`, a replacement names an existing show, line and cell. It changes that
-cell's look. Qualify `program::Family` and `program::Event` at use sites to distinguish them
+In `tilemap::block_program`, a replacement names an existing show, line and cell. It
+changes that cell's look. Qualify `program::Family` and `program::Event` at use sites to distinguish them
 from the types of the same name at the crate root. Use `Family::Hold` for the show's hold type
 and `Flow::Hold` for the owner's answer.
 
@@ -155,29 +155,13 @@ mechanism and removes the copy.
 
 | Module | Its domain | Read by | Repeats |
 | --- | --- | --- | --- |
-| `types::arrival` | screens-arrival | the engine | its fade's count repeats the flight's and the intro's |
-| `types::audio` | audio-transport | the engine | |
 | `types::ceres_blackout` | screens-blackout | screens-departure | finished work pass count |
-| `types::ceres_fight` | boss-ceres-ridley | the engine | |
-| `types::ceres_getaway` | boss-ceres-ridley | the engine | |
-| `types::ceres_progress` | boss-ceres-ridley | run-progress, the engine | |
 | `types::ceres_shaft` | boss-ceres-ridley | world-shaft-entry, the engine | |
-| `types::ceres_warning` | boss-ceres-ridley | the engine | |
 | `types::discovery` | screens-discovery | the engine | |
-| `types::explosion` | screens-explosion | the engine | its light and fade wait repeat `types::brightness` |
-| `types::file_select` | screens-file-select | save-files, screens-options | its fade wait repeats the light's pace |
-| `types::flight` | screens-flight | the engine | its fade's count repeats the arrival's |
-| `types::intro` | screens-intro | the engine | its light and fade's count repeat `types::brightness` |
-| `types::intro_entry` | samus-intro-entry | the engine | |
-| `types::intro_rooms` | world-intro-rooms | the engine | |
+| `types::file_select` | screens-file-select | save-files, screens-options | |
 | `types::item_controls` | samus-intro-turns | the engine | |
 | `types::landing_load` | world-landing-load | screens-blackout hands on `Destination` | |
 | `types::options` | screens-options | boss-ceres-ridley, save-files, screens-blackout | |
-| `types::passage_fade` | world-doors | boss-ceres-ridley | |
-| `types::pitch` | audio-transport | none yet | |
 | `types::playback` | screens-playback | samus-intro-turns | |
 | `types::save_files` | save-files | samus-intro-entry, world-intro-rooms | |
-| `types::shaft_entry` | world-shaft-entry | the engine | |
-| `types::title` (root) | screens-title | screens-file-select | its dim delay repeats the light's pace |
 | `types::weapons` | weapons-projectiles | samus-intro-turns | |
-| `types::zebes` | screens-zebes | screens-blackout and screens-departure use `SubtitleChoice`; data supplies the scene content | |

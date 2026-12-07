@@ -104,7 +104,7 @@ checkpoints encode their complete `World`.
 The played and connected owners still step their parts in the order the original runs them.
 A stand-alone `Scope` exists where a required replay witness admits that part alone. The blocks
 and the doors have no scope. Room loading starts the blocks, the played owner steps the doors,
-and the return-fade witness steps `world_doors` directly. The blocks' frame step has no production
+and the return-fade witness steps `rooms::doors` directly. The blocks' frame step has no production
 caller yet. Movement and Progress keep their scopes for the recorded witnesses. Escape keeps its
 scope for the shaft's dispatch into the cinematics, which neither Blackout nor Departure admits
 alone.
@@ -187,7 +187,7 @@ semantic events; delivery of item switches and click requests has no production 
 Presentation will compose immutable display records into pictures and feed no gameplay State
 back. D17 describes the window presentation target.
 
-**Sound.** `Scope::Audio` holds the complete `audio_transport::State`: the three senders and
+**Sound.** `Scope::Audio` holds the complete `sound::State`: the three senders and
 their queues, the request lines, each group's audio side and the song. `ProductionContent::Audio`
 is a checked `audio::Content`: `Content::resident` admits a ROM-imported bank (its whole cue
 roster, aliases, resources and two-track song), and `Content::silent` has no clips or song, for

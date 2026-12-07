@@ -1,10 +1,10 @@
 use super::*;
 use ::save_files::SaveFormat;
-use screens_blackout::{
-    BlackoutTimer, FinishedPasses, PreparedPicture, PublishedPicture, RoomName, StatusBarFrames,
+use render::Palette;
+use scenes::blackout::{
+    BlackoutPicture, BlackoutTimer, FinishedPasses, PreparedPicture, RoomName, StatusBarFrames,
     StatusBarStock, TimerSprite, WaitPasses,
 };
-use types::Palette;
 use types::save_files::{BatteryImage, EncodedRun};
 use types::supplies::{Reserve, ReserveMode, Stock, Supplies};
 
@@ -42,11 +42,11 @@ fn pending() -> (State, Content) {
     let o = Owners {
         scene: BlackoutState {
             phase: BlackoutPhase::AwaitBlank,
-            light: BlackoutLight::ForcedBlank,
-            published: PublishedPicture {
-                light: BlackoutLight::FULL,
+            light: ScreenLight::BLACK,
+            published: BlackoutPicture {
+                light: ScreenLight::FULL,
                 timer_sprites: vec![TimerSprite(29)],
-                colours: Palette([types::Colour::BLACK; types::PALETTE_SLOTS]),
+                colours: Palette([render::Colour::BLACK; render::PALETTE_SLOTS]),
             },
             pass: WorkPass::Prepared(PreparedPicture {
                 timer_sprites: vec![TimerSprite(31)],
@@ -167,7 +167,7 @@ fn a_restored_save_publishes_the_room_before_dispatching_once() {
 fn lit_room(state: &mut State, phase: BlackoutPhase) {
     let scene = &mut state.owners.scene;
     scene.phase = phase;
-    scene.light = BlackoutLight::FULL;
+    scene.light = ScreenLight::FULL;
     scene.pass = WorkPass::Finished;
 }
 
@@ -320,7 +320,7 @@ fn standing_frame() -> StandingFrame {
 #[test]
 fn standing_rows_and_oam_wait_for_publication_across_a_checkpoint() {
     use crate::state::video::OamEntry;
-    use types::sprite_budget::SlotsUsed;
+    use render::budget::SlotsUsed;
 
     let (mut state, mut content) = pending();
     lit_room(

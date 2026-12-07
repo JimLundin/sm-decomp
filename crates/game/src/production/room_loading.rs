@@ -9,14 +9,14 @@ use boss_ceres_ridley::{
 use data::assets::actors::{self, Actors, SpriteRow};
 use data::assets::art::{Colour, ROW_COLOURS};
 use data::assets::world::{self, CeresDoorKind, CeresVentFacing, Door, ItemLighting, World};
-use data::id::DoorwayId;
 use data::level::slope::{Shape, Slopes};
 use data::level::{BlockKind, ScrollArea};
 use data::plm::PlmKind;
 use data::room::Area;
+use rooms::doors::{COLOURS, DoorCell, Palette, RoomCall, Unlisted};
 use run_progress::{EnteredRoom, Progress, RoomStates, Version};
+use types::DoorwayId;
 use types::{BossKind, Item, Pair, Px, RandomSequence, Side};
-use world_doors::{COLOURS, DoorCell, Leads, Palette, RoomCall};
 
 pub use data::assets::Rooms;
 
@@ -44,7 +44,7 @@ pub enum LoadFault {
     TurningShaftVent,
     UnplacedPart,
     Cell(data::blocks::Refused),
-    Placement(world_blocks::Refused),
+    Placement(tilemap::Refused),
 
     Slope,
     Start,
@@ -233,11 +233,11 @@ pub fn room(
     through: DoorwayId,
     run: Run<'_>,
     rooms: &Rooms,
-    before: &[types::ScreenKind; world_blocks::SCREEN_COUNT],
+    before: &[types::ScreenKind; tilemap::SCREEN_COUNT],
 ) -> Result<Room, LoadFault> {
     let room = entered(rooms, through)?;
-    let (place, version) = version_of(room, Some(types::Entrance(through.0)), run.progress)?
-        .ok_or(LoadFault::Room(through))?;
+    let (place, version) =
+        version_of(room, Some(through), run.progress)?.ok_or(LoadFault::Room(through))?;
     built(room, Some(through), place, version, rooms, before)
 }
 
@@ -247,7 +247,7 @@ fn built(
     version_place: usize,
     version: &world::Version,
     rooms: &Rooms,
-    before: &[types::ScreenKind; world_blocks::SCREEN_COUNT],
+    before: &[types::ScreenKind; tilemap::SCREEN_COUNT],
 ) -> Result<Room, LoadFault> {
     let unplaced = |kind| matches!(kind, PlmKind::Item(..) | PlmKind::Unmodelled { .. });
     if version
@@ -267,13 +267,13 @@ fn built(
         &rooms.reactions,
         &rooms.slopes,
     )?;
-    let size = world_blocks::ScreensSize::new(room.size.width, room.size.height)
-        .ok_or(LoadFault::Geometry)?;
+    let size =
+        tilemap::ScreensSize::new(room.size.width, room.size.height).ok_or(LoadFault::Geometry)?;
     let at_start = screens_at_start(&version.scrolls, size)?;
-    let mut blocks = world_blocks::State {
+    let mut blocks = tilemap::State {
         cells,
-        places: world_blocks::Places::default(),
-        screens: world_blocks::Screens {
+        places: tilemap::Places::default(),
+        screens: tilemap::Screens {
             size,
             kinds: *before,
         },
@@ -316,11 +316,11 @@ const fn screen(kind: types::ScreenKind) -> Screen {
 
 fn screens_at_start(
     scrolls: &[ScrollArea],
-    size: world_blocks::ScreensSize,
-) -> Result<world_blocks::ScreensAtStart, LoadFault> {
+    size: tilemap::ScreensSize,
+) -> Result<tilemap::ScreensAtStart, LoadFault> {
     let kinds = scrolls.iter().map(|area| area.screen());
     Ok(if scrolls.len() == data::level::SCROLL_TABLE_BYTES {
-        world_blocks::ScreensAtStart::Table {
+        tilemap::ScreensAtStart::Table {
             size,
             kinds: kinds
                 .collect::<Vec<_>>()
@@ -328,7 +328,7 @@ fn screens_at_start(
                 .map_err(|_| LoadFault::Geometry)?,
         }
     } else {
-        world_blocks::ScreensAtStart::Preset {
+        tilemap::ScreensAtStart::Preset {
             size,
             own: kinds.collect(),
         }
@@ -337,8 +337,8 @@ fn screens_at_start(
 
 fn placements(
     plms: &data::plm::PlmPopulation,
-    size: world_blocks::ScreensSize,
-) -> Result<Vec<world_blocks::Placement>, LoadFault> {
+    size: tilemap::ScreensSize,
+) -> Result<Vec<tilemap::Placement>, LoadFault> {
     let across = size.across();
     plms.entries
         .iter()
@@ -348,13 +348,13 @@ fn placements(
                 y: u16::from(entry.y),
             };
             Ok(match entry.kind {
-                PlmKind::Scroll(id) => world_blocks::Placement::Scroll {
+                PlmKind::Scroll(id) => tilemap::Placement::Scroll {
                     cell,
                     changes: plms
                         .changes(id)
                         .ok_or(LoadFault::Geometry)?
                         .iter()
-                        .map(|change| world_blocks::ScreenChange {
+                        .map(|change| tilemap::ScreenChange {
                             screen: types::Pair {
                                 x: u16::from(change.screen.checked_rem(across).unwrap_or(0)),
                                 y: u16::from(change.screen.checked_div(across).unwrap_or(0)),
@@ -375,7 +375,7 @@ fn placements(
                     else {
                         return Err(LoadFault::Geometry);
                     };
-                    world_blocks::Placement::StandIn { cell, way, reach }
+                    tilemap::Placement::StandIn { cell, way, reach }
                 }
                 PlmKind::Item(..) | PlmKind::Unmodelled { .. } => {
                     return Err(LoadFault::UnplacedPart);
@@ -391,7 +391,7 @@ pub fn cells(
     area: Area,
     reactions: &data::blocks::Reactions,
     slopes: &Slopes,
-) -> Result<world_blocks::RoomCells, LoadFault> {
+) -> Result<tilemap::RoomCells, LoadFault> {
     let slopes = slope_shapes(slopes)?;
     let cells = level
         .iter()
@@ -401,49 +401,45 @@ pub fn cells(
                 .map_err(LoadFault::Cell)
         })
         .collect::<Result<Vec<_>, _>>()?;
-    world_blocks::RoomCells::new(u8::try_from(width).map_err(|_| LoadFault::Geometry)?, cells)
+    tilemap::RoomCells::new(u8::try_from(width).map_err(|_| LoadFault::Geometry)?, cells)
         .ok_or(LoadFault::Geometry)
 }
 
 #[must_use]
-pub fn imported_exits(room: &world::Room) -> world_blocks::RoomContent {
+pub fn imported_exits(room: &world::Room) -> tilemap::RoomContent {
     content(
         room.doors
             .iter()
             .zip(0_u16..=u16::MAX)
-            .map(|(door, key)| world_blocks::DoorExit {
+            .map(|(door, key)| tilemap::DoorExit {
                 key: types::room_cell::DoorPlace(key),
                 exit: match door.exit {
-                    Door::To(through) => {
-                        world_blocks::DoorLeads::ToAnotherRoom(types::DoorwayId(through.0))
-                    }
-                    Door::Nowhere => world_blocks::DoorLeads::Nowhere,
+                    Door::To(through) => tilemap::DoorLeads::ToAnotherRoom(through),
+                    Door::Nowhere => tilemap::DoorLeads::Nowhere,
                 },
             }),
     )
 }
 
-pub fn content(
-    doors: impl IntoIterator<Item = world_blocks::DoorExit>,
-) -> world_blocks::RoomContent {
-    world_blocks::RoomContent {
+pub fn content(doors: impl IntoIterator<Item = tilemap::DoorExit>) -> tilemap::RoomContent {
+    tilemap::RoomContent {
         reactions: std::collections::BTreeMap::new(),
         doors: doors.into_iter().collect(),
     }
 }
 
-pub fn slope_shapes(slopes: &Slopes) -> Result<world_blocks::SlopeShapes, LoadFault> {
+pub fn slope_shapes(slopes: &Slopes) -> Result<tilemap::SlopeShapes, LoadFault> {
     let shapes = slopes.shapes().enumerate().map(|(number, shape)| {
         let number = u16::try_from(number).map_err(|_| LoadFault::Slope)?;
         let resolved = match shape {
-            Shape::Square(square) => world_blocks::SlopeShape::Square(
+            Shape::Square(square) => tilemap::SlopeShape::Square(
                 [false, true]
                     .map(|bottom| [false, true].map(|right| square.solid_at(right, bottom))),
             ),
-            Shape::Surface(surface) => world_blocks::SlopeShape::Surface {
+            Shape::Surface(surface) => tilemap::SlopeShape::Surface {
                 depths: surface
                     .tops
-                    .map(world_blocks::SurfaceDepth::new)
+                    .map(tilemap::SurfaceDepth::new)
                     .map(|depth| depth.ok_or(LoadFault::Slope))
                     .into_iter()
                     .collect::<Result<Vec<_>, _>>()?
@@ -454,12 +450,12 @@ pub fn slope_shapes(slopes: &Slopes) -> Result<world_blocks::SlopeShapes, LoadFa
         };
         Ok((types::room_cell::ShapeNumber(number), resolved))
     });
-    Ok(world_blocks::SlopeShapes(shapes.collect::<Result<_, _>>()?))
+    Ok(tilemap::SlopeShapes(shapes.collect::<Result<_, _>>()?))
 }
 
 pub(super) fn resolved_slope(
     kind: BlockKind,
-    slopes: &world_blocks::SlopeShapes,
+    slopes: &tilemap::SlopeShapes,
 ) -> Result<Option<types::room_cell::SlopeMark>, LoadFault> {
     let BlockKind::Slope(mark) = kind else {
         return Ok(None);
@@ -474,40 +470,19 @@ pub(super) fn resolved_slope(
         .map_err(|_| LoadFault::Slope)
 }
 
-fn cell(index: u16, width: u16) -> types::Cell {
-    types::Cell {
-        x: index.checked_rem(width).unwrap_or(index),
-        y: index.checked_div(width).unwrap_or(0),
-    }
-}
-
 pub fn door_cells(
     world: &World,
     here: data::id::RoomId,
     geometry: &MovementWorld,
 ) -> Result<Vec<DoorCell>, LoadFault> {
-    use world_blocks::DoorContact;
-
     world.room(here).ok_or(LoadFault::NotInWorld(here))?;
-    let grid = geometry.cells();
-    let width = u16::from(grid.width());
-    let mut cells = Vec::new();
-    for at in (0_u16..).take(grid.cells().len()) {
-        let at = cell(at, width);
-        let leads = match grid
-            .door_contact(geometry.content(), at)
-            .map_err(|_| LoadFault::DoorNotListed(here))?
-        {
-            DoorContact::Passage { exit, .. } => Leads::Doorway {
-                doorway: exit,
-                items_dark: items_dark(world, entered_room(world, DoorwayId(exit.0))?)?,
-            },
-            DoorContact::NoPassage(_) => Leads::Nowhere,
-            DoorContact::NotDoor => continue,
-        };
-        cells.push(DoorCell { cell: at, leads });
-    }
-    Ok(cells)
+    DoorCell::of_room(geometry.cells(), geometry.content(), |exit| {
+        items_dark(world, entered_room(world, exit)?)
+    })
+    .map_err(|unlisted| match unlisted {
+        Unlisted::Refused(_) => LoadFault::DoorNotListed(here),
+        Unlisted::Beyond(fault) => fault,
+    })
 }
 
 pub fn items_dark(world: &World, here: data::id::RoomId) -> Result<bool, LoadFault> {
@@ -527,9 +502,9 @@ pub fn area_entered(world: &World, through: DoorwayId) -> Result<Area, LoadFault
     Ok(world.room(room).ok_or(LoadFault::Room(through))?.place.area)
 }
 
-pub fn arrival(world: &World, through: DoorwayId) -> Result<world_doors::Arrival, LoadFault> {
+pub fn arrival(world: &World, through: DoorwayId) -> Result<rooms::doors::Arrival, LoadFault> {
     let doorway = world.doorway(through).ok_or(LoadFault::Room(through))?;
-    Ok(world_doors::Arrival {
+    Ok(rooms::doors::Arrival {
         way: doorway.arrival.way,
         view: types::Pair {
             x: doorway.arrival.view.x.pixels(),
@@ -558,7 +533,7 @@ pub fn map_room(room: &world::Room) -> interface_hud::Room {
 pub struct Started {
     pub room: Room,
     pub actors: CeresActors,
-    pub goal: [types::Colour; COLOURS],
+    pub goal: [render::Colour; COLOURS],
     pub enemy_tiles: Vec<actors::EnemyTilePatch>,
     pub map: (interface_hud::Room, Area),
 }
@@ -567,8 +542,8 @@ pub fn start(
     room: data::id::RoomId,
     run: Run<'_>,
     rooms: &Rooms,
-    goal: &[types::Colour; COLOURS],
-    before: &[types::ScreenKind; world_blocks::SCREEN_COUNT],
+    goal: &[render::Colour; COLOURS],
+    before: &[types::ScreenKind; tilemap::SCREEN_COUNT],
     random: &mut RandomSequence,
 ) -> Result<Started, LoadFault> {
     let room = rooms.world.room(room).ok_or(LoadFault::Start)?;
@@ -602,8 +577,8 @@ fn tileset_colours(
 }
 
 pub(crate) fn suit_row(
-    colours: &mut [types::Colour; COLOURS],
-) -> Option<&mut [types::Colour; ROW_COLOURS]> {
+    colours: &mut [render::Colour; COLOURS],
+) -> Option<&mut [render::Colour; ROW_COLOURS]> {
     colours
         .as_chunks_mut::<ROW_COLOURS>()
         .0
@@ -698,7 +673,7 @@ pub fn suit<'a>(
 fn room_colours(
     ridley: RidleyPlacing,
     content: &actors::CeresRidleyColours,
-    goal: &mut [types::Colour; COLOURS],
+    goal: &mut [render::Colour; COLOURS],
 ) {
     const BLACK: [Colour; ROW_COLOURS] = [Colour::BLACK; ROW_COLOURS];
     let colours = ridley.colours;
@@ -717,7 +692,7 @@ fn room_colours(
 pub(super) fn door_goal(
     colours: DoorColours,
     actors: &Actors,
-    goal: &mut [types::Colour; COLOURS],
+    goal: &mut [render::Colour; COLOURS],
 ) {
     let shades = match colours.set {
         ColourSet::Calm => &actors.ceres_doors.calm,
@@ -730,7 +705,7 @@ pub(super) fn door_goal(
     set(goal, row, 1, shades);
 }
 
-fn set(screen: &mut [types::Colour; COLOURS], row: SpriteRow, from: usize, colours: &[Colour]) {
+fn set(screen: &mut [render::Colour; COLOURS], row: SpriteRow, from: usize, colours: &[Colour]) {
     let rows = screen.as_chunks_mut::<ROW_COLOURS>().0.iter_mut();
     let Some(target) = rows.skip(SPRITE_ROW).nth(usize::from(row.get())) else {
         return;
@@ -758,8 +733,7 @@ pub fn tileset_of(
     entrance: Option<DoorwayId>,
     progress: &Progress,
 ) -> Result<Option<data::id::TilesetId>, LoadFault> {
-    version_of(room, entrance.map(|door| types::Entrance(door.0)), progress)
-        .map(|version| version.map(|(_, version)| version.tileset))
+    version_of(room, entrance, progress).map(|version| version.map(|(_, version)| version.tileset))
 }
 
 pub(super) fn door_enemy_tiles<'a>(
@@ -776,23 +750,23 @@ fn version<'a>(
     progress: &Progress,
 ) -> Result<&'a world::Version, LoadFault> {
     let room = entered(rooms, through)?;
-    version_of(room, Some(types::Entrance(through.0)), progress)?
+    version_of(room, Some(through), progress)?
         .map(|(_, version)| version)
         .ok_or(LoadFault::Room(through))
 }
 
 fn version_of<'a>(
     room: &'a world::Room,
-    entered_by: Option<types::Entrance>,
+    entered_by: Option<DoorwayId>,
     progress: &Progress,
 ) -> Result<Option<(usize, &'a world::Version)>, LoadFault> {
     let conditions: Vec<_> = room
         .conditional
         .iter()
-        .map(|entry| condition(entry.condition))
+        .map(|entry| entry.condition)
         .collect();
     let entered = EnteredRoom {
-        area: area(room.place.area)?,
+        area: types::Area::try_from(room.place.area).map_err(LoadFault::Area)?,
         entered_by,
     };
     let place = match (RoomStates {
@@ -804,31 +778,6 @@ fn version_of<'a>(
         Version::Default => room.conditional.len(),
     };
     Ok(room.version(place).map(|version| (place, version)))
-}
-
-const fn condition(condition: world::Condition) -> run_progress::Condition {
-    use run_progress::Condition as Progress;
-    match condition {
-        world::Condition::EnteredBy(doorway) => Progress::EnteredBy(types::Entrance(doorway.0)),
-        world::Condition::Happened(event) => Progress::Happened(event),
-        world::Condition::Defeated(kinds) => Progress::Defeated(kinds),
-        world::Condition::Has(item) => Progress::Has(item),
-        world::Condition::MorphBallAndMissiles => Progress::MorphBallAndMissiles,
-        world::Condition::PowerBombs => Progress::PowerBombs,
-    }
-}
-
-pub(super) const fn area(area: Area) -> Result<types::Area, LoadFault> {
-    Ok(match area {
-        Area::Crateria => types::Area::Crateria,
-        Area::Brinstar => types::Area::Brinstar,
-        Area::Norfair => types::Area::Norfair,
-        Area::WreckedShip => types::Area::WreckedShip,
-        Area::Maridia => types::Area::Maridia,
-        Area::Tourian => types::Area::Tourian,
-        Area::Ceres => types::Area::Ceres,
-        Area::Debug => return Err(LoadFault::Area(area)),
-    })
 }
 
 #[cfg(test)]

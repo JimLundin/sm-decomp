@@ -1,0 +1,948 @@
+#![cfg(test)]
+
+use core::num::Wrapping;
+
+use enum_map::{EnumMap, enum_map};
+use render::Colour;
+use render::budget::{Draw, Pieces, Placing};
+use render::light::{FadeCount, Level, ScreenLight};
+use render::plane::{PlaneAngle, PlanePose, PlaneZoom, transform};
+use scenes::flight::state::{
+    Drift, Drifter, DriftingSprite, FlightMusic, FlightShows, FlightSprites, FlightStage,
+    Keystroke, LabelPlace, Look, PieceOffset, RushSpeed, Scene, SceneSetup, SceneTurn, SpriteLooks,
+    SpritePlacement, SpriteWrap, StarRush, TuneDelay, TypedLetter, VortexLook, VortexProgram,
+    VortexSprite,
+};
+use scenes::flight::{
+    Appearance, DrawnSprite, FlightReport, FlightView, Landing, PlaneOverflow, RandomDraws, Rules,
+    State, TrackReply, hands_on, step,
+};
+use serde::Deserialize;
+use types::program::{At, Cursor, Frames, Program, Step, StepIndex};
+use types::{Fixed, Pair, fixed};
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct VectorFile {
+    vector: Vec<Vector>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "lowercase")]
+enum Source {
+    Recorded,
+    Constructed,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Vector {
+    id: String,
+    #[expect(
+        dead_code,
+        reason = "read so the format is checked; the run is the same for both"
+    )]
+    source: Source,
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
+    begins: Option<bool>,
+    rules: Option<RulesRow>,
+    before: Option<StateRow>,
+    inputs: Option<InputsRow>,
+    after: StateRow,
+    output: Option<OutputRow>,
+}
+
+#[derive(Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+enum ScreenRow {
+    Blanked,
+    Shown,
+}
+
+impl ScreenRow {
+    const fn at(self, level: Level) -> ScreenLight {
+        match self {
+            Self::Blanked => ScreenLight::Blank(level),
+            Self::Shown => ScreenLight::Lit(level),
+        }
+    }
+
+    const fn of(light: ScreenLight) -> Self {
+        match light {
+            ScreenLight::Blank(_) => Self::Blanked,
+            ScreenLight::Lit(_) => Self::Shown,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RulesRow {
+    rhythm: FadeCount,
+}
+
+type PlaceRow = [(i16, String); 2];
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct StateRow {
+    stage: String,
+    angle: String,
+    zoom: PlaneZoom,
+    plane: PlaceRow,
+    sprites: SpritesRow,
+    flash: [u16; 3],
+    label: Option<LabelRow>,
+    level: Level,
+    screen: ScreenRow,
+    count: FadeCount,
+    vortex_look: Option<VortexLook>,
+    vortex_hold: Option<Frames>,
+}
+
+type DrifterRow = (i16, String, i16, String, i32, bool);
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SpritesRow {
+    #[serde(rename = "RushingStars")]
+    rushing_stars: Option<(i16, String, i16, String, i16)>,
+    #[serde(rename = "Station")]
+    station: Option<DrifterRow>,
+    #[serde(rename = "SmallAsteroids")]
+    small_asteroids: Option<DrifterRow>,
+    #[serde(rename = "LargeAsteroids")]
+    large_asteroids: Option<DrifterRow>,
+    #[serde(rename = "Vortex")]
+    vortex: Option<DrifterRow>,
+    #[serde(rename = "DistantStars")]
+    distant_stars: Option<DrifterRow>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LabelRow {
+    step: usize,
+    hold: Frames,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct InputsRow {
+    track_waits: Option<bool>,
+    scene: Option<SceneRow>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SceneRow {
+    ready: Option<ReadyRow>,
+    turn: Option<TurnRow>,
+    label: Option<Vec<StepRow>>,
+    vortex: Option<[VortexRow; 3]>,
+    looks: Option<LooksRow>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged, deny_unknown_fields)]
+enum VortexRow {
+    Show { picture: VortexLook, hold: Frames },
+    Jump { goto: StepIndex },
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LooksRow {
+    #[serde(rename = "RushingStars")]
+    rushing_stars: Option<Vec<PieceOffset>>,
+    #[serde(rename = "Station")]
+    station: Option<Vec<PieceOffset>>,
+    #[serde(rename = "SmallAsteroids")]
+    small_asteroids: Option<Vec<PieceOffset>>,
+    #[serde(rename = "LargeAsteroids")]
+    large_asteroids: Option<Vec<PieceOffset>>,
+    #[serde(rename = "Vortex")]
+    vortex: Option<Vec<PieceOffset>>,
+    #[serde(rename = "VortexSecond")]
+    vortex_second: Option<Vec<PieceOffset>>,
+    #[serde(rename = "DistantStars")]
+    distant_stars: Option<Vec<PieceOffset>>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ReadyRow {
+    angle: String,
+    zoom: PlaneZoom,
+    plane: [i16; 2],
+    stars: [i16; 2],
+    speed: i16,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TurnRow {
+    angle: String,
+    plane: [i16; 2],
+    sprites: TurnSpritesRow,
+}
+
+type PlacementRow = (i16, i16, i32, bool);
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TurnSpritesRow {
+    #[serde(rename = "Station")]
+    station: Option<PlacementRow>,
+    #[serde(rename = "SmallAsteroids")]
+    small_asteroids: Option<PlacementRow>,
+    #[serde(rename = "LargeAsteroids")]
+    large_asteroids: Option<PlacementRow>,
+    #[serde(rename = "Vortex")]
+    vortex: Option<PlacementRow>,
+    #[serde(rename = "DistantStars")]
+    distant_stars: Option<PlacementRow>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct StepRow {
+    letter: Option<char>,
+    column: Option<u16>,
+    row: Option<u16>,
+    hold: Frames,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct OutputRow {
+    transform: Option<[i16; 4]>,
+    scroll: Option<[i16; 2]>,
+    typed: Option<Vec<TypedRow>>,
+    done: Option<bool>,
+    hands_on: Option<HandsOnRow>,
+    music: Option<Vec<MusicRow>>,
+    drawn: Option<Vec<DrawnRow>>,
+    budget: Option<Vec<BudgetRow>>,
+    random_draws: Option<u8>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum HandsOnRow {
+    Brightness(BrightnessRow),
+    Nothing(NothingRow),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BrightnessRow {
+    level: Level,
+    screen: ScreenRow,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum NothingRow {
+    None,
+}
+
+impl HandsOnRow {
+    const fn expected(&self) -> Option<ScreenLight> {
+        match self {
+            Self::Brightness(row) => Some(row.screen.at(row.level)),
+            Self::Nothing(NothingRow::None) => None,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DrawnRow {
+    kind: String,
+    x: i16,
+    y: i16,
+    look: Option<VortexLook>,
+    pieces: Option<Vec<PieceRow>>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum PieceRow {
+    Shown([i16; 2]),
+    Hidden(String),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BudgetRow {
+    placing: Placing,
+    count: u16,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MusicRow {
+    request: String,
+    delay: u16,
+}
+
+fn music_request(row: &MusicRow) -> FlightMusic {
+    let delay = TuneDelay(row.delay);
+    match row.request.as_str() {
+        "LoadCeresFlightTune" => FlightMusic::LoadCeresFlightTune(delay),
+        "PlayCeresFlightTune" => FlightMusic::PlayCeresFlightTune(delay),
+        other => panic!("unknown music request {other}"),
+    }
+}
+
+fn music_difference(output: Option<&OutputRow>, got: &[FlightMusic]) -> Option<String> {
+    let wanted: Vec<FlightMusic> = output
+        .and_then(|output| output.music.as_ref())
+        .map_or_else(Vec::new, |rows| rows.iter().map(music_request).collect());
+    (wanted != got).then(|| format!("music: expected {wanted:?}, got {got:?}"))
+}
+
+#[derive(Deserialize, Clone, Copy)]
+#[serde(deny_unknown_fields)]
+struct TypedRow {
+    letter: char,
+    column: u16,
+    row: u16,
+}
+
+fn angle(hex: &str) -> PlaneAngle {
+    PlaneAngle(u8::from_str_radix(hex, 16).expect("an angle is a hex byte"))
+}
+
+fn part(whole: i16, fraction: &str) -> Fixed {
+    let fraction = u16::from_str_radix(fraction, 16).expect("a fraction is 4 hex digits");
+    fixed(Wrapping(whole.cast_unsigned()), fraction)
+}
+
+fn place(row: &PlaceRow) -> Pair<Fixed> {
+    let [(x, xf), (y, yf)] = row;
+    Pair {
+        x: part(*x, xf),
+        y: part(*y, yf),
+    }
+}
+
+fn whole(row: [i16; 2]) -> Pair<i16> {
+    Pair {
+        x: row[0],
+        y: row[1],
+    }
+}
+
+fn wrap(wraps: bool) -> SpriteWrap {
+    if wraps {
+        SpriteWrap::Wraps
+    } else {
+        SpriteWrap::RunsOn
+    }
+}
+
+fn drifting((x, xf, y, yf, drift, wraps): &DrifterRow) -> DriftingSprite {
+    DriftingSprite {
+        place: Pair {
+            x: part(*x, xf),
+            y: part(*y, yf),
+        },
+        drift: Drift(*drift),
+        wrap: wrap(*wraps),
+    }
+}
+
+fn by_kind<R, T>(
+    rows: [(Drifter, Option<&R>); 4],
+    each: fn(&R) -> T,
+) -> EnumMap<Drifter, Option<T>> {
+    let mut map = EnumMap::default();
+    for (kind, row) in rows {
+        map[kind] = row.map(each);
+    }
+    map
+}
+
+fn on_show(step: StepIndex, hold: Frames) -> Cursor {
+    Cursor {
+        at: At::On(step),
+        hold,
+        counter: None,
+    }
+}
+
+fn vortex_cursor(row: &StateRow) -> Option<Cursor> {
+    match (row.vortex_look, row.vortex_hold) {
+        (Some(look), hold) => Some(on_show(vortex_show(look), hold.unwrap_or(Frames::ONE))),
+        (None, None) => None,
+        (None, Some(_)) => panic!("a saved vortex hold needs a look"),
+    }
+}
+
+fn vortex_show(look: VortexLook) -> StepIndex {
+    match look {
+        VortexLook::First => StepIndex(0),
+        VortexLook::Second => StepIndex(1),
+    }
+}
+
+fn sprites(row: &SpritesRow, vortex_cursor: Option<Cursor>) -> FlightSprites {
+    FlightSprites {
+        rushing_stars: row
+            .rushing_stars
+            .as_ref()
+            .map(|(x, xf, y, yf, speed)| StarRush {
+                place: Pair {
+                    x: part(*x, xf),
+                    y: part(*y, yf),
+                },
+                speed: RushSpeed(*speed),
+            }),
+        drifting: by_kind(
+            [
+                (Drifter::Station, row.station.as_ref()),
+                (Drifter::SmallAsteroids, row.small_asteroids.as_ref()),
+                (Drifter::LargeAsteroids, row.large_asteroids.as_ref()),
+                (Drifter::DistantStars, row.distant_stars.as_ref()),
+            ],
+            drifting,
+        ),
+        vortex: match (row.vortex.as_ref(), vortex_cursor) {
+            (Some(vortex), Some(cursor)) => Some(VortexSprite {
+                motion: drifting(vortex),
+                cursor: Some(cursor),
+            }),
+            (None, None) => None,
+            _ => panic!("a vortex_look is given exactly when the vortex is placed"),
+        },
+    }
+}
+
+fn stage(row: &StateRow) -> FlightStage {
+    let label = row
+        .label
+        .as_ref()
+        .map(|label| on_show(StepIndex(label.step), label.hold));
+    match (row.stage.as_str(), label) {
+        ("Starting", None) => FlightStage::Starting,
+        ("WaitingForMusic", None) => FlightStage::WaitingForMusic,
+        ("RushingIn", None) => FlightStage::RushingIn,
+        ("FlyingAway", None) => FlightStage::FlyingAway,
+        ("Label", Some(progress)) => FlightStage::Label(progress),
+        ("FadingOut", None) => FlightStage::FadingOut,
+        ("Done", None) => FlightStage::Done,
+        (other, _) => panic!("unknown stage {other}, or a label outside the label stage"),
+    }
+}
+
+fn state(row: &StateRow) -> State {
+    State {
+        stage: stage(row),
+        pose: PlanePose {
+            angle: angle(&row.angle),
+            zoom: row.zoom,
+            scroll: place(&row.plane),
+        },
+        sprites: sprites(&row.sprites, vortex_cursor(row)),
+        flash: Colour::from_channels(row.flash),
+        brightness: row.screen.at(row.level),
+        fade_count: row.count,
+    }
+}
+
+fn placement(&(x, y, drift, wraps): &PlacementRow) -> SpritePlacement {
+    SpritePlacement {
+        place: Pair { x, y },
+        drift: Drift(drift),
+        wrap: wrap(wraps),
+    }
+}
+
+fn turn(row: &TurnRow) -> SceneTurn {
+    let sprites = &row.sprites;
+    SceneTurn {
+        angle: angle(&row.angle),
+        plane: whole(row.plane),
+        sprites: by_kind(
+            [
+                (Drifter::Station, sprites.station.as_ref()),
+                (Drifter::SmallAsteroids, sprites.small_asteroids.as_ref()),
+                (Drifter::LargeAsteroids, sprites.large_asteroids.as_ref()),
+                (Drifter::DistantStars, sprites.distant_stars.as_ref()),
+            ],
+            placement,
+        ),
+        vortex: sprites.vortex.as_ref().map(placement),
+    }
+}
+
+fn look(row: Option<&Vec<PieceOffset>>) -> Look {
+    Look(row.cloned().unwrap_or_default())
+}
+
+fn looks(row: Option<&LooksRow>) -> SpriteLooks {
+    let given = |each: fn(&LooksRow) -> Option<&Vec<PieceOffset>>| look(row.and_then(each));
+    SpriteLooks {
+        rushing_stars: given(|row| row.rushing_stars.as_ref()),
+        drifting: enum_map! {
+            Drifter::Station => given(|row| row.station.as_ref()),
+            Drifter::SmallAsteroids => given(|row| row.small_asteroids.as_ref()),
+            Drifter::LargeAsteroids => given(|row| row.large_asteroids.as_ref()),
+            Drifter::DistantStars => given(|row| row.distant_stars.as_ref()),
+        },
+        vortex: enum_map! {
+            VortexLook::First => given(|row| row.vortex.as_ref()),
+            VortexLook::Second => given(|row| row.vortex_second.as_ref()),
+        },
+    }
+}
+
+fn label_step(row: &StepRow) -> Step<FlightShows<Keystroke>> {
+    let shows = match (row.letter, row.column, row.row) {
+        (Some(letter), Some(column), Some(row)) => Keystroke::Letter(TypedLetter {
+            letter,
+            place: LabelPlace { column, row },
+        }),
+        (None, None, None) => Keystroke::Pause,
+        _ => panic!("a step's letter comes with its column and row"),
+    };
+    Step::Show {
+        shows,
+        hold: row.hold,
+    }
+}
+
+fn vortex_program(rows: Option<&[VortexRow; 3]>) -> VortexProgram {
+    let (first, second) = match rows {
+        None => (Frames::ONE, Frames::ONE),
+        Some(
+            [
+                VortexRow::Show {
+                    picture: VortexLook::First,
+                    hold: first,
+                },
+                VortexRow::Show {
+                    picture: VortexLook::Second,
+                    hold: second,
+                },
+                VortexRow::Jump { goto: StepIndex(0) },
+            ],
+        ) => (*first, *second),
+        Some(_) => panic!("a vortex shows First, then Second, then jumps to First"),
+    };
+    Program(vec![
+        Step::Show {
+            shows: VortexLook::First,
+            hold: first,
+        },
+        Step::Show {
+            shows: VortexLook::Second,
+            hold: second,
+        },
+        Step::Goto(vortex_show(VortexLook::First)),
+    ])
+}
+
+const STAND_IN_SETUP: SceneSetup = SceneSetup {
+    angle: PlaneAngle::SQUARE,
+    zoom: PlaneZoom::NONE,
+    plane: Pair { x: 0, y: 0 },
+    stars: Pair { x: 0, y: 0 },
+    speed: RushSpeed(0),
+};
+
+fn scene(row: Option<&SceneRow>) -> Scene {
+    let setup = row
+        .and_then(|row| row.ready.as_ref())
+        .map_or(STAND_IN_SETUP, |ready| SceneSetup {
+            angle: angle(&ready.angle),
+            zoom: ready.zoom,
+            plane: whole(ready.plane),
+            stars: whole(ready.stars),
+            speed: RushSpeed(ready.speed),
+        });
+    let turn = row.and_then(|row| row.turn.as_ref()).map_or_else(
+        || SceneTurn {
+            angle: PlaneAngle::SQUARE,
+            plane: Pair { x: 0, y: 0 },
+            sprites: EnumMap::default(),
+            vortex: None,
+        },
+        turn,
+    );
+    let label = row
+        .and_then(|row| row.label.as_ref())
+        .map_or_else(Vec::new, |steps| {
+            steps.iter().map(label_step).chain([Step::End]).collect()
+        });
+    Scene {
+        origin: Scene::SHIPPED_ORIGIN,
+        setup,
+        turn,
+        label: Program(label),
+        vortex: vortex_program(row.and_then(|row| row.vortex.as_ref())),
+        looks: looks(row.and_then(|row| row.looks.as_ref())),
+    }
+}
+
+fn vectors() -> Vec<Vector> {
+    toml::from_str::<VectorFile>(&vector_file::read("screens-flight").unwrap())
+        .expect("the vector file reads in its format")
+        .vector
+}
+
+fn queue_status(track_waits: bool) -> TrackReply {
+    use TrackReply::{NoneWaits, TrackWaits};
+
+    if track_waits { TrackWaits } else { NoneWaits }
+}
+
+fn run(vector: &Vector) -> Vec<String> {
+    let expected = state(&vector.after);
+    if vector.begins == Some(true) {
+        assert!(
+            vector.before.is_none() && vector.inputs.is_none() && vector.output.is_none(),
+            "a vector of the State the flight begins with runs no frame"
+        );
+        let begun = State::begins();
+        return (begun != expected)
+            .then(|| format!("begins: expected {expected:?}, got {begun:?}"))
+            .into_iter()
+            .collect();
+    }
+    let rules = vector
+        .rules
+        .as_ref()
+        .map_or(Rules::REFERENCE, |rules| Rules {
+            rhythm: rules.rhythm,
+        });
+    let inputs = vector.inputs.as_ref();
+    let music = queue_status(inputs.and_then(|inputs| inputs.track_waits) == Some(true));
+    let scene = scene(inputs.and_then(|inputs| inputs.scene.as_ref()));
+    let mut actual = state(
+        vector
+            .before
+            .as_ref()
+            .expect("a frame's vector has a before"),
+    );
+    let report = step(&mut actual, &scene, music, rules);
+    assert_eq!(transform(actual.pose), report.plane, "{}", vector.id);
+    let mut differences = Vec::new();
+    if actual != expected {
+        differences.push(format!("state: expected {expected:?}, got {actual:?}"));
+    }
+    differences.extend(music_difference(vector.output.as_ref(), &report.music));
+    if let Some(output) = vector.output.as_ref() {
+        differences.extend(plane_differences(output, &report));
+        differences.extend(event_differences(output, &report));
+        differences.extend(hand_on_difference(output, &actual));
+        differences.extend(drawn_difference(output, &report.sprites));
+    }
+    differences
+}
+
+fn plane_differences(output: &OutputRow, report: &FlightReport) -> Vec<String> {
+    let transform = report.plane.matrix;
+    let got_transform = [transform.a, transform.b, transform.c, transform.d];
+    let mut differences = Vec::new();
+    if output
+        .transform
+        .is_some_and(|wanted| wanted != got_transform)
+    {
+        differences.push(format!(
+            "transform: expected {:?}, got {got_transform:?}",
+            output.transform
+        ));
+    }
+    if output
+        .scroll
+        .is_some_and(|wanted| whole(wanted) != report.plane.scroll)
+    {
+        differences.push(format!(
+            "scroll: expected {:?}, got {:?}",
+            output.scroll, report.plane.scroll
+        ));
+    }
+    differences
+}
+
+fn budget_draw(row: &BudgetRow) -> Draw {
+    match row.placing {
+        Placing::Capped => Draw::Capped(Pieces(row.count)),
+        Placing::Wrapping => Draw::Wrapping(Pieces(row.count)),
+        Placing::Lone => Draw::Lone,
+    }
+}
+
+fn random_draws(count: u8) -> RandomDraws {
+    match count {
+        0 => RandomDraws::Zero,
+        1 => RandomDraws::One,
+        other => panic!("a frame draws the random number 0 or 1 times, not {other}"),
+    }
+}
+
+fn hand_on_difference(output: &OutputRow, actual: &State) -> Option<String> {
+    let wanted = output.hands_on.as_ref()?.expected();
+    let got = hands_on(actual);
+    (wanted != got).then(|| format!("hands_on: expected {wanted:?}, got {got:?}"))
+}
+
+fn event_differences(output: &OutputRow, report: &FlightReport) -> Vec<String> {
+    let mut differences = Vec::new();
+    if output.done.is_some_and(|wanted| wanted != report.done) {
+        differences.push(format!(
+            "done: expected {:?}, got {}",
+            output.done, report.done
+        ));
+    }
+    if let Some(typed) = output.typed.as_ref() {
+        let wanted: Vec<TypedLetter> = typed
+            .iter()
+            .map(|row| TypedLetter {
+                letter: row.letter,
+                place: LabelPlace {
+                    column: row.column,
+                    row: row.row,
+                },
+            })
+            .collect();
+        let got: Vec<TypedLetter> = report.typed.into_iter().collect();
+        if wanted != got {
+            differences.push(format!("typed: expected {wanted:?}, got {got:?}"));
+        }
+    }
+    if let Some(budget) = output.budget.as_ref() {
+        let wanted: Vec<Draw> = budget.iter().map(budget_draw).collect();
+        if wanted != report.budget {
+            differences.push(format!(
+                "budget: expected {wanted:?}, got {:?}",
+                report.budget
+            ));
+        }
+    }
+    if let Some(wanted) = output.random_draws.map(random_draws)
+        && wanted != report.random_draws
+    {
+        differences.push(format!(
+            "random_draws: expected {wanted:?}, got {:?}",
+            report.random_draws
+        ));
+    }
+    differences
+}
+
+fn appearance(row: &DrawnRow) -> Appearance {
+    match (row.kind.as_str(), row.look) {
+        ("RushingStars", None) => Appearance::RushingStars,
+        ("Station", None) => Appearance::Drifting(Drifter::Station),
+        ("SmallAsteroids", None) => Appearance::Drifting(Drifter::SmallAsteroids),
+        ("LargeAsteroids", None) => Appearance::Drifting(Drifter::LargeAsteroids),
+        ("DistantStars", None) => Appearance::Drifting(Drifter::DistantStars),
+        ("Vortex", Some(look)) => Appearance::Vortex(look),
+        (other, _) => panic!("unknown kind {other}, or a look on a sprite other than the vortex"),
+    }
+}
+
+fn landing(row: &PieceRow) -> Landing {
+    match row {
+        PieceRow::Shown(place) => Landing::Shown(whole(*place)),
+        PieceRow::Hidden(word) if word == "hidden" => Landing::Hidden,
+        PieceRow::Hidden(other) => panic!("a piece is [x, y] or \"hidden\", not {other:?}"),
+    }
+}
+
+fn drawn_as(row: &DrawnRow, got: &DrawnSprite) -> bool {
+    appearance(row) == got.appearance
+        && Pair { x: row.x, y: row.y } == got.place
+        && row
+            .pieces
+            .as_ref()
+            .is_none_or(|pieces| pieces.iter().map(landing).collect::<Vec<_>>() == got.pieces)
+}
+
+fn drawn_difference(output: &OutputRow, got: &[DrawnSprite]) -> Option<String> {
+    let wanted = output.drawn.as_ref()?;
+    let same = wanted.len() == got.len()
+        && wanted
+            .iter()
+            .zip(got)
+            .all(|(row, sprite)| drawn_as(row, sprite));
+    (!same).then(|| format!("drawn: got {got:?}"))
+}
+
+#[test]
+fn every_vector_passes() {
+    let vectors = vectors();
+    assert!(!vectors.is_empty(), "the vector file holds vectors");
+    let failures: Vec<String> = vectors
+        .iter()
+        .flat_map(|vector| {
+            run(vector)
+                .into_iter()
+                .map(move |difference| format!("{}: {difference}", vector.id))
+        })
+        .collect();
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+fn check_picture(
+    report: &FlightReport,
+    view: FlightView,
+    origin: Pair<i16>,
+    overflow: PlaneOverflow,
+    blanking: ScreenRow,
+) {
+    assert_eq!(
+        (
+            report.view,
+            report.origin,
+            report.view.plane_overflow(),
+            ScreenRow::of(report.brightness)
+        ),
+        (view, origin, overflow, blanking),
+    );
+}
+
+#[test]
+fn flight_display_selects_picture() {
+    let mut scene = scene(None);
+    scene.setup.zoom = PlaneZoom::held(16);
+    scene.turn.angle = PlaneAngle(0x20);
+    scene.turn.sprites[Drifter::Station] = Some(placement(&(60, 140, 4096, true)));
+    scene.label.0.push(Step::Show {
+        shows: Keystroke::Pause,
+        hold: Frames::ONE,
+    });
+    let mut state = State::begins();
+    let origin = whole([56, 24]);
+    let mut finish = |queue| step(&mut state, &scene, queue, Rules::REFERENCE);
+    let waiting = queue_status(true);
+    let ready = queue_status(false);
+    for _ in 0..2 {
+        let report = finish(waiting);
+        check_picture(
+            &report,
+            FlightView::GunshipPlane,
+            origin,
+            PlaneOverflow::Transparent,
+            ScreenRow::Blanked,
+        );
+    }
+    let first_visible = finish(ready);
+    check_picture(
+        &first_visible,
+        FlightView::GunshipPlane,
+        origin,
+        PlaneOverflow::Transparent,
+        ScreenRow::Shown,
+    );
+    let turned = finish(ready);
+    check_picture(
+        &turned,
+        FlightView::GunshipPlane,
+        origin,
+        PlaneOverflow::Transparent,
+        ScreenRow::Shown,
+    );
+    assert_ne!(first_visible.plane.matrix, turned.plane.matrix);
+
+    for _ in 0..351 {
+        let flying = finish(ready);
+        check_picture(
+            &flying,
+            FlightView::GunshipPlane,
+            origin,
+            PlaneOverflow::Transparent,
+            ScreenRow::Shown,
+        );
+    }
+    let station = finish(ready);
+    check_picture(
+        &station,
+        FlightView::StationTiles,
+        origin,
+        PlaneOverflow::Cleared,
+        ScreenRow::Shown,
+    );
+    assert_eq!(station.sprites.len(), 1);
+    for _ in 0..30 {
+        let fading = finish(ready);
+        check_picture(
+            &fading,
+            FlightView::StationTiles,
+            origin,
+            PlaneOverflow::Cleared,
+            ScreenRow::Shown,
+        );
+    }
+    let last = finish(ready);
+    check_picture(
+        &last,
+        FlightView::StationTiles,
+        origin,
+        PlaneOverflow::Cleared,
+        ScreenRow::Blanked,
+    );
+    assert!(last.done);
+    assert_eq!(last.plane, transform(PlanePose::CLEARED));
+}
+
+#[test]
+fn vortex_spends_its_hold_outside_the_view() {
+    let mut scene = scene(None);
+    let first = vortex_show(VortexLook::First);
+    let second = vortex_show(VortexLook::Second);
+    let hold = Frames::new(2).unwrap();
+    scene.vortex.0[first.0] = Step::Show {
+        shows: VortexLook::First,
+        hold,
+    };
+    scene.turn.vortex = Some(placement(&(10, 383, 65536, false)));
+    let mut state = State::begins();
+    state.stage = FlightStage::RushingIn;
+
+    for (show, remaining, x) in [
+        (first, hold, 11),
+        (first, Frames::ONE, 12),
+        (second, Frames::ONE, 13),
+    ] {
+        let picture = step(&mut state, &scene, queue_status(false), Rules::REFERENCE);
+        let vortex = state.sprites.vortex.unwrap();
+        assert_eq!(vortex.cursor, Some(on_show(show, remaining)));
+        assert_eq!(vortex.motion.place.x, part(x, "0000"));
+        assert_eq!(picture.sprites, []);
+        assert_eq!(picture.budget, []);
+    }
+}
+
+#[test]
+fn station_keeps_the_imported_origin() {
+    let origin = whole([-7, 39]);
+    let mut scene = scene(None);
+    scene.origin = origin;
+    let mut state = State::begins();
+    state.stage = FlightStage::FlyingAway;
+    state.brightness = ScreenLight::FULL;
+    state.pose.zoom = PlaneZoom::held(8160);
+    let ready = queue_status(false);
+    let flying = step(&mut state, &scene, ready, Rules::REFERENCE);
+    check_picture(
+        &flying,
+        FlightView::GunshipPlane,
+        origin,
+        PlaneOverflow::Transparent,
+        ScreenRow::Shown,
+    );
+    let station = step(&mut state, &scene, ready, Rules::REFERENCE);
+    check_picture(
+        &station,
+        FlightView::StationTiles,
+        origin,
+        PlaneOverflow::Cleared,
+        ScreenRow::Shown,
+    );
+    assert_eq!(station.plane.scroll, whole([0, 0]));
+}

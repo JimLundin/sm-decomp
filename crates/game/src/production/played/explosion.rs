@@ -1,14 +1,14 @@
 use data::assets::explosion::Station;
-use screens_explosion::{
-    FrameCompletion, MapRegion, MusicBusy, OriginOutsideRows, PiecePlace, PublishedPicture,
-    SceneDraw, SceneEvent,
+use effects::palette::Request;
+use render::budget::{Draw, Placing};
+use render::plane::PlaneTransform;
+use scenes::explosion::state::{ExplosionStage, ExplosionState};
+use scenes::explosion::{
+    CutEnd, MapRegion, OriginOutsideRows, PiecePlace, PublishedPicture, SceneDraw, SceneEvent,
+    TrackReply,
 };
 use serde::{Deserialize, Serialize};
 use types::Pair;
-use types::explosion::{ExplosionStage, ExplosionState};
-use types::plane::PlaneTransform;
-use types::sprite_budget::{Draw, Placing};
-use world_palette_effects::Request;
 
 use crate::intent::{self, SpriteDraw, SpritePiece};
 use crate::state::video::{NmiBatch, Oam};
@@ -16,19 +16,19 @@ use crate::state::video::{NmiBatch, Oam};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Cut {
     Unfinished,
-    Finished { music_busy: bool, frames: u8 },
+    Finished { music: TrackReply, frames: u8 },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rules {
-    pub scene: screens_explosion::Rules,
-    pub effects: world_palette_effects::Rules,
+    pub scene: scenes::explosion::Rules,
+    pub effects: effects::palette::Rules,
 }
 
 impl Rules {
     pub const REFERENCE: Self = Self {
-        scene: screens_explosion::Rules::REFERENCE,
-        effects: world_palette_effects::Rules::REFERENCE,
+        scene: scenes::explosion::Rules::SPACE_REFERENCE,
+        effects: effects::palette::Rules::REFERENCE,
     };
 }
 
@@ -75,7 +75,7 @@ pub enum Fault {
     Artwork,
     State,
     Origin(OriginOutsideRows),
-    ColourEffect(world_palette_effects::Unsupported),
+    ColourEffect(effects::palette::Unsupported),
     Sprites(crate::production::sprite_budget::Refusal),
 }
 
@@ -104,10 +104,10 @@ impl State {
         if self.destination != Destination::LandingSite {
             return Err(Fault::State);
         }
-        world_palette_effects::check_state(
+        effects::palette::check_state(
             &self.colours.effects,
             &content.effects,
-            world_palette_effects::Rules::REFERENCE,
+            effects::palette::Rules::REFERENCE,
         )
         .map_err(Fault::ColourEffect)
     }
@@ -122,14 +122,12 @@ impl State {
             return Err(Fault::ZebesFlight);
         }
         let (completion, music, frames) = match cut {
-            Cut::Unfinished => (FrameCompletion::Stalled, MusicBusy(false), 0),
+            Cut::Unfinished => (CutEnd::Unfinished, TrackReply::NoneWaits, 0),
             Cut::Finished { frames: 0, .. } => return Err(Fault::State),
-            Cut::Finished { music_busy, frames } => {
-                (FrameCompletion::Finished, MusicBusy(music_busy), frames)
-            }
+            Cut::Finished { music, frames } => (CutEnd::Finished, music, frames),
         };
         let mut next = self.clone();
-        let report = screens_explosion::step(
+        let report = scenes::explosion::step(
             &mut next.scene,
             completion,
             music,
@@ -204,12 +202,12 @@ impl State {
     fn play_colours(
         &mut self,
         content: &Station,
-        rules: world_palette_effects::Rules,
+        rules: effects::palette::Rules,
         requests: &[Request],
         frames: u8,
     ) -> Result<(), Fault> {
         let super::zebes::Colours { palette, effects } = &mut self.colours;
-        world_palette_effects::play_cut(effects, &content.effects, rules, requests, frames, palette)
+        effects::palette::play_cut(effects, &content.effects, rules, requests, frames, palette)
             .map_err(Fault::ColourEffect)
     }
 

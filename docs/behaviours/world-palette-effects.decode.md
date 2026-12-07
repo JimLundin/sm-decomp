@@ -42,7 +42,7 @@ The navigation light runs in these places from the station's explosion scene on:
 sends a stop and then its start on its setup cut (cut 283 of the record, which holds two
 finished frames: `R-two-frames`), and the flight's setup stops it (root ruling on the
 #1019 spec gate, finding 1). The importer (`crates/import/src/zebes.rs`) decodes the four
-effects into `types::colour_effects` and checks each list's layout, rejecting any other
+effects into `render::colour_effects` and checks each list's layout, rejecting any other
 instruction; the light's list goes to the shared section `$C892`. Its sprite twin
 `$8D:E1AC` (list `$C88E`, index `01DAh`) never runs in the record and stays out.
 

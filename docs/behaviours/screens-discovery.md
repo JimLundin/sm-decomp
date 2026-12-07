@@ -46,7 +46,7 @@ egg and baby have no picture until their first finished frame.
 | Relative sprite order | `DiscoveryOrder`: `SceneFirst`, `SamusFirst` or `Hidden` | Discovery uses the incoming order for the room turn and the resulting order for the picture |
 | Room work | Room turn and room figures, each requested at most once per cut | Demo and room picture producer |
 | Picture publication | No publication, empty picture, or figures with `DiscoveryOrder` | Intro and E1 |
-| Sound and cue | Ordered U1 offers, each with a sound identity and maximum waiting sounds. Optional `ReadyForPageThree` | Output to audio and the intro |
+| Sound and cue | Ordered U1 offers, each with a sound identity and maximum waiting sounds. `DiscoveryReply`, `ReadyForPageThree` on the cue's cut and `Playing` on every other | Output to audio and the intro |
 
 ## Discovery content
 
@@ -236,33 +236,33 @@ clipping and the picture's own tile priorities.
 
 ## Source references
 
-- [src/baby.rs](../../crates/clean/screens_discovery/src/baby.rs)
+- [src/discovery/baby.rs](../../crates/clean/scenes/src/discovery/baby.rs)
   - `BabyEmerges` (module, `emerge`, `hover`, `rise`)
   - `BabyFollows` (`BabyCall::Cries`, module, `follow`)
   - `SlimeFalls` (`BabyCall::Sheds`, module, `rise`)
-- [src/egg.rs](../../crates/clean/screens_discovery/src/egg.rs)
+- [src/discovery/egg.rs](../../crates/clean/scenes/src/discovery/egg.rs)
   - `EggHatches` (module, `advance`, `picture`)
   - `PageThreeApproaches` (module, `advance`, `picture`)
-- [src/encounter.rs](../../crates/clean/screens_discovery/src/encounter.rs)
+- [src/discovery/encounter.rs](../../crates/clean/scenes/src/discovery/encounter.rs)
   - `EggHatches` (`Encounter::place`)
   - `PageThreeApproaches` (`hide`)
-- [src/pulse.rs](../../crates/clean/screens_discovery/src/pulse.rs)
+- [src/discovery/pulse.rs](../../crates/clean/scenes/src/discovery/pulse.rs)
   - `BabyPulses` (module, `advanced`, `picture`)
-- [src/rules.rs](../../crates/clean/screens_discovery/src/rules.rs)
+- [src/discovery/rules.rs](../../crates/clean/scenes/src/discovery/rules.rs)
   - `BabyEmerges` (`Rules::hover_frames`, `Rules::rise`, `Rules::rise_height`)
   - `BabyFollows` (`Rules::first_cry`, `Rules::follow`, `Rules::follow_height`, `Rules::last_cry`)
   - `EggHatches` (`Rules::approach_x`)
   - `ShellScatters` (`Rules::floor_y`)
   - `SlimeFalls` (`Rules::floor_y`, `Rules::shed_y`)
-- [src/scene.rs](../../crates/clean/screens_discovery/src/scene.rs)
+- [src/discovery/scene.rs](../../crates/clean/scenes/src/discovery/scene.rs)
   - `BabyEmerges` (`ShellPictures`)
   - `EggHatches` (`ShellPictures`)
   - `PageThreeApproaches` (`ShellPictures`)
   - `ShellScatters` (`FragmentContent`, `ShellPictures`)
   - `SlimeFalls` (`DropletContent`)
-- [src/shell.rs](../../crates/clean/screens_discovery/src/shell.rs)
+- [src/discovery/shell.rs](../../crates/clean/scenes/src/discovery/shell.rs)
   - `ShellScatters` (module, `flown`, `fly`, `scatter`)
-- [src/slime.rs](../../crates/clean/screens_discovery/src/slime.rs)
+- [src/discovery/slime.rs](../../crates/clean/scenes/src/discovery/slime.rs)
   - `SlimeFalls` (module, `fall`, `flown`, `shed`)
 - [clean/types/src/discovery.rs](../../crates/clean/types/src/discovery.rs)
   - `BabyEmerges` (`BabyMotion`)

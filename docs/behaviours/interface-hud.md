@@ -1,6 +1,6 @@
 # The HUD, and the mini-map: behaviour spec
 
-Mechanisms: types::palette, types::sprite_budget, types::supplies
+Mechanisms: render::palette, render::budget, types::supplies
 
 What the player sees in the status bar at the top of the screen while playing: the energy, its
 tanks, the ammunition counts, the sign that says the reserve tanks refill on their own, which item

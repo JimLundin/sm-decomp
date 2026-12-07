@@ -2,6 +2,10 @@
 
 mod actors;
 mod baby;
+pub mod ceres_fight;
+pub mod ceres_getaway;
+pub mod ceres_progress;
+pub mod ceres_warning;
 mod colours_where;
 mod door;
 mod fade_steps;
@@ -19,6 +23,7 @@ mod lights;
 mod look;
 mod pad;
 mod pad_wait;
+pub mod passage_fade;
 mod phase;
 mod puff;
 mod reach;
@@ -43,6 +48,14 @@ mod warning;
 mod warning_picture;
 mod warning_schedule;
 
+pub use crate::ceres_fight::{RibLook, WingBeat};
+pub use crate::ceres_getaway::{
+    FlybyBabyBeat, FlybyBeats, FlybyProgress, FlybyTurn, FlybyWingBeat, GetawayState, OutOfTheWay,
+};
+pub use crate::ceres_warning::{
+    HeadingHold, StrokeBeat, SubtitleHold, TypingWait, WARNING_GLOW_LOOKS, WarningArtProgress,
+    WarningGlow, WarningHold, WarningPhase, WarningState, WarningTypingProgress,
+};
 pub use actors::{
     ActorPosition, ActorsFrame, Clearing, DoorTurn, FlybyRequests, FrameHit, FrameStart, HeadActor,
     HerPresence, OwnTurns, PlacedWalls, RidleyColours, RidleyTurn, RoomActor, ShakeUnderWay,
@@ -113,17 +126,9 @@ pub use steam::{
 };
 pub use tail::{TAIL_DAMAGE, TailCurl};
 pub use takeoff::{TakeOffFigure, TimedTakeOffFigure};
-pub use types::ceres_fight::{RibLook, WingBeat};
-pub use types::ceres_getaway::{
-    FlybyBabyBeat, FlybyBeats, FlybyProgress, FlybyTurn, FlybyWingBeat, GetawayState, OutOfTheWay,
-};
 pub use types::ceres_shaft::{
     BurstPoint, BurstWait, RumbleTurns, ShaftOverlay, ShaftOverlayPhase, ShaftRotation, ShaftView,
     TiltDirection, VentDrawOffset,
-};
-pub use types::ceres_warning::{
-    HeadingHold, StrokeBeat, SubtitleHold, TypingWait, WARNING_GLOW_LOOKS, WarningArtProgress,
-    WarningGlow, WarningHold, WarningPhase, WarningState, WarningTypingProgress,
 };
 pub use waking::{
     BodyColours, EyeColours, FadeSets, ReadyWait, RemainingTurns as RunsLeft, RidleyContent,

@@ -1,7 +1,7 @@
 use core::num::Wrapping;
 
-use types::ceres_fight::RibLook;
-use types::ceres_getaway::GetawayState;
+use crate::ceres_fight::RibLook;
+use crate::ceres_getaway::GetawayState;
 use types::{GameFrames, Hit, Pair, Px};
 
 use crate::baby::{Baby, BabyColours, BabyCry, BabyLook};

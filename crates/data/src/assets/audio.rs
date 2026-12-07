@@ -1,6 +1,6 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
-pub use types::audio::{
+pub use sound::audio::{
     Articulation, Content, CueId, EffectClip, EffectPartContent, EffectPitch, EffectSpan,
     EffectTurns, EffectVoiceId, MusicEvent, MusicTurns, MusicalPitch, PitchMotion, PitchOffset,
     ResidentMusicReply, SoundGroup, TimbreId, TrackContent, VoiceId,
@@ -14,6 +14,53 @@ pub struct ResidentAudio {
     pub instruments: Vec<Instrument>,
     pub samples: Vec<SampleSource>,
     pub aliases: CueAliases,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unfit {
+    Resources,
+    CueAliases,
+}
+
+const RESIDENT_CUES: usize = 8;
+const MOST_ECHO_DELAY: u8 = 15;
+const SAMPLE_BLOCK: u32 = 16;
+
+impl ResidentAudio {
+    pub fn fits(&self) -> Result<(), Unfit> {
+        if self.echo_delay > MOST_ECHO_DELAY
+            || self.content.tracks.len() != 2
+            || self.content.effects.len() != RESIDENT_CUES
+            || self.aliases.len() != RESIDENT_CUES
+            || self.instruments.is_empty()
+            || self
+                .instruments
+                .iter()
+                .any(|instrument| self.samples.get(usize::from(instrument.sample.0)).is_none())
+            || self.samples.iter().any(|sample| {
+                sample.frames == 0
+                    || !sample.frames.is_multiple_of(SAMPLE_BLOCK)
+                    || sample.loop_from.is_some_and(|start| {
+                        start >= sample.frames || !start.is_multiple_of(SAMPLE_BLOCK)
+                    })
+            })
+        {
+            return Err(Unfit::Resources);
+        }
+        let mut ports = BTreeSet::new();
+        for &cue in self.content.effects.keys() {
+            let Some(alias) = self.aliases.get(cue_name(cue)) else {
+                return Err(Unfit::CueAliases);
+            };
+            if alias.byte == 0
+                || cue.group() != alias.group
+                || !ports.insert((alias.group, alias.byte))
+            {
+                return Err(Unfit::CueAliases);
+            }
+        }
+        Ok(())
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

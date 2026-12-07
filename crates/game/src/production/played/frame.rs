@@ -1,6 +1,6 @@
 use super::passage::Passing;
 use interface_hud::FrameCount;
-use world_doors::Finishing;
+use rooms::doors::Finishing;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct State {

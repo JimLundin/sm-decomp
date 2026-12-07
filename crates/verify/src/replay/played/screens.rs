@@ -5,14 +5,13 @@ use crate::replay::{data_failure, result::Outcome};
 use crate::source;
 use game::production::played::front_end::{ModeKind, Platform, Screen, Screens, Sound};
 use oracle_record::FrameRecord;
-use screens_intro::{MusicRequest, TrackReply, Tune};
-use types::file_select::{
-    FileSelectStage, MenuItem, MenuPhase, MenuState, Slot, WayOut as FileSelectWayOut,
-};
+use scenes::file_select::{FileSelectStage, MenuState};
+use scenes::intro::{IntroMusic, TrackReply, Tune};
+use scenes::title::TitleStage;
+use types::file_select::{MenuItem, MenuPhase, Slot, WayOut as FileSelectWayOut};
 use types::options::{
     DissolveCursor, Language, OptionsItem, OptionsStage, Settings, SpecialItem, WayOut,
 };
-use types::title::TitleStage;
 use types::{ControllerButton, RandomSequence, Set};
 
 const GAME_STATE: source::WramWord = source::WramWord {
@@ -228,20 +227,18 @@ const fn code(queue: u8, number: u16) -> [u8; 3] {
 }
 
 pub(super) const fn sound_code(sound: Sound) -> Option<[u8; 3]> {
-    use screens_file_select::MenuSound as FileSelectSound;
-    use screens_options::MenuSound as OptionsSound;
-    use screens_title::TuneRequest;
+    use scenes::menu::MenuSound;
+    use scenes::title::TuneRequest;
     Some(match sound {
         Sound::Title(TuneRequest::TitleMusic) => code(MUSIC, 0xFF03),
-        Sound::Title(TuneRequest::OpeningTheme) | Sound::IntroMusic(MusicRequest::Play { .. }) => {
+        Sound::Title(TuneRequest::OpeningTheme) | Sound::IntroMusic(IntroMusic::Play { .. }) => {
             code(MUSIC, 0x0005)
         }
         Sound::Title(TuneRequest::TitleTheme) => code(MUSIC, 0x0006),
-        Sound::FileSelect(FileSelectSound::MenuOpens) => code(LIBRARY_THREE.tag, 0x01),
-        Sound::FileSelect(FileSelectSound::CursorMoved)
-        | Sound::Options(OptionsSound::CursorMoved) => code(LIBRARY_ONE.tag, 0x37),
-        Sound::FileSelect(FileSelectSound::ChoiceMade) => code(LIBRARY_ONE.tag, 0x2A),
-        Sound::Options(OptionsSound::Selected) => code(LIBRARY_ONE.tag, 0x38),
+        Sound::Menu(MenuSound::MenuOpens) => code(LIBRARY_THREE.tag, 0x01),
+        Sound::Menu(MenuSound::CursorMoved) => code(LIBRARY_ONE.tag, 0x37),
+        Sound::Menu(MenuSound::ChoiceMade) => code(LIBRARY_ONE.tag, 0x2A),
+        Sound::Menu(MenuSound::Selected) => code(LIBRARY_ONE.tag, 0x38),
         Sound::Appearance(offer) => {
             use samus_appearance::{Sound as Cue, SoundQueue};
             let queue = match offer.queue {
@@ -264,10 +261,10 @@ pub(super) const fn sound_code(sound: Sound) -> Option<[u8; 3]> {
             let [library, number] = offer.sound.0.to_be_bytes();
             [library, number, 0]
         }
-        Sound::IntroMusic(MusicRequest::Stop) => return None,
-        Sound::IntroMusic(MusicRequest::Load(Tune::OpeningFirst)) => code(MUSIC, 0xFF3F),
-        Sound::IntroMusic(MusicRequest::Load(Tune::OpeningSecond)) => code(MUSIC, 0xFF42),
-        Sound::IntroMusic(MusicRequest::Load(Tune::Pages)) => code(MUSIC, 0xFF36),
+        Sound::IntroMusic(IntroMusic::Stop) => return None,
+        Sound::IntroMusic(IntroMusic::Load(Tune::OpeningFirst)) => code(MUSIC, 0xFF3F),
+        Sound::IntroMusic(IntroMusic::Load(Tune::OpeningSecond)) => code(MUSIC, 0xFF42),
+        Sound::IntroMusic(IntroMusic::Load(Tune::Pages)) => code(MUSIC, 0xFF36),
         Sound::IntroClick => code(LIBRARY_THREE.tag, 0x0D),
     })
 }
@@ -417,14 +414,7 @@ fn screen(screen: &Screen) -> u8 {
         Screen::Title(title) => title.screen,
         Screen::FileSelect(file_select) => file_select.menu.screen,
         Screen::Options(options) => options.menu.screen,
-        Screen::Intro(intro) => {
-            let brightness = intro.scene.intro.brightness;
-            let level = brightness.level.number();
-            return match brightness.blanking {
-                types::intro::Blanking::Blanked => BLANK | level,
-                types::intro::Blanking::Shown => level,
-            };
-        }
+        Screen::Intro(intro) => intro.scene.intro.brightness,
     };
     super::power_on::display(light)
 }

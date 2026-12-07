@@ -1,6 +1,5 @@
 use crate::replay::explosion::word;
 use crate::replay::{data_failure, result::Outcome};
-use data::id::DoorwayId;
 use data::map::{MAP_BIT_BYTES, MapCells};
 use game::production::played::landing_site::{
     self, Area, AreaMaps, Entrance, ExploredMap, ShadowTilemaps,
@@ -11,7 +10,8 @@ use game::production::played::{
 };
 use game::state::video::{Video, VideoMemory};
 use oracle_record::FrameRecord;
-use types::explosion::ExplosionStage;
+use scenes::explosion::state::ExplosionStage;
+use types::DoorwayId;
 
 pub(in crate::replay) fn room(
     record: &FrameRecord,
@@ -124,7 +124,7 @@ pub(in crate::replay) fn check_placement_and_maps(
 pub(in crate::replay) fn origin(
     station: &game::production::played::explosion::State,
     record: &FrameRecord,
-) -> Result<(Carry, screens_departure::DepartureState), Outcome> {
+) -> Result<(Carry, scenes::departure::DepartureState), Outcome> {
     let (room, door, area, maps, shadow) = room(record)?;
     let carry = Carry {
         room,
@@ -151,7 +151,7 @@ pub(in crate::replay) fn origin(
             ..Video::default()
         },
     };
-    let dispatched = screens_departure::DepartureState::dispatched(departure::entry_door(door));
+    let dispatched = scenes::departure::DepartureState::dispatched(departure::entry_door(door));
     Ok((carry, dispatched))
 }
 
@@ -189,7 +189,7 @@ pub(super) fn check(run: &Run, record: &FrameRecord, timing: Cut, cut: u64) -> R
         ),
         Scene::Flight(state) => (
             &state.health,
-            state.scene.stage != screens_zebes::ZebesStage::Pending,
+            state.scene.stage != scenes::zebes::ZebesStage::Pending,
         ),
     };
     if *health != crate::replay::health_tail::decode(&record.wram, Some(cut))? {

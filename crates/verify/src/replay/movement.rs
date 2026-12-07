@@ -491,7 +491,7 @@ pub(super) fn level_world(
 pub(super) fn level_cells(
     wram: &[u8],
     content: &Content,
-) -> Result<(world_blocks::RoomCells, world_blocks::RoomContent), Outcome> {
+) -> Result<(tilemap::RoomCells, tilemap::RoomContent), Outcome> {
     let width = word(wram, source::ROOM_WIDTH_IN_BLOCKS)?;
     let height = word(wram, source::ROOM_HEIGHT_IN_BLOCKS)?;
     if width > 255 {
@@ -538,14 +538,14 @@ pub(super) fn level_cells(
         .doors
         .iter()
         .zip(0_u16..=u16::MAX)
-        .map(|(door, place)| world_blocks::DoorExit {
+        .map(|(door, place)| tilemap::DoorExit {
             key: types::room_cell::DoorPlace(place),
             exit: match door {
                 import::room::Door::ToRoom(_) => {
-                    world_blocks::DoorLeads::ToAnotherRoom(types::DoorwayId(place))
+                    tilemap::DoorLeads::ToAnotherRoom(types::DoorwayId(place))
                 }
                 import::room::Door::Nowhere | import::room::Door::HeaderInRam(_) => {
-                    world_blocks::DoorLeads::Nowhere
+                    tilemap::DoorLeads::Nowhere
                 }
             },
         });

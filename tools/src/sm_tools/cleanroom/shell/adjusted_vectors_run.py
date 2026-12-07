@@ -15,6 +15,7 @@ from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.cleanroom.core.adjusted_vectors_run import (
     CLEAN_CRATES,
+    DOMAINS,
     HELP,
     LIBTEST_FAILED,
     NAME,
@@ -33,7 +34,6 @@ from sm_tools.cleanroom.core.adjusted_vectors_run import (
     Verdicts,
     check_owners,
     completed_test,
-    crate_of,
     missing,
     owners_line,
     parameter_entries,
@@ -43,7 +43,7 @@ from sm_tools.cleanroom.core.adjusted_vectors_run import (
     without_vector_file,
 )
 from sm_tools.core.engine_runner import BuildContext, BuildRequest, CargoTarget
-from sm_tools.shell import engine_runner, process, run_context
+from sm_tools.shell import engine_runner, process, repository_data, run_context
 from sm_tools.shell.engine_runner import Job, JobResult
 
 RULES_TABLE = "[vector.rules]"
@@ -371,13 +371,25 @@ def prove(
     return found
 
 
-def test_target(crate: str, root: Path, package: str) -> CargoTarget:
+def crate_of(root: Path, domain: str) -> str:
+    try:
+        crates = repository_data.model_crates(root / DOMAINS)
+    except repository_data.RepositoryDataError as error:
+        raise CannotProbeError(str(error)) from error
+    return crates.get(domain, repository_data.own_crate(domain))
+
+
+def test_target(
+    domain: str, crate: str, root: Path, package: str
+) -> CargoTarget:
     tests = root / CLEAN_CRATES / crate / "tests"
-    dedicated = (tests / "vectors.rs").is_file() or (
-        tests / "vectors/main.rs"
-    ).is_file()
-    if dedicated:
-        return CargoTarget(package, "vectors", "test", test=True)
+    own = repository_data.own_crate(domain)
+    names = (f"{own}_vectors", *(("vectors",) if own == crate else ()))
+    for name in names:
+        if (tests / f"{name}.rs").is_file() or (
+            tests / name / "main.rs"
+        ).is_file():
+            return CargoTarget(package, name, "test", test=True)
     return CargoTarget(package, crate.replace("-", "_"), "lib", test=True)
 
 
@@ -437,7 +449,15 @@ def load(root: Path, name: str) -> Domain:
     document = reviewed(reviewed_text(root, name), name)
     selected = probe_test(document, name, text)
     owners = rule_owners(document, name, required=bool(found))
-    return Domain(name, parameter_entries(spec), text, owners, selected, found)
+    return Domain(
+        name,
+        parameter_entries(spec),
+        text,
+        owners,
+        selected,
+        found,
+        crate_of(root, name),
+    )
 
 
 def verdicts_of(
@@ -510,10 +530,11 @@ def build_requests(
     context = BuildContext(root, target_dir, "test")
     try:
         packages = engine_runner.workspace_packages(root)
-        return FrozenList(
+        requests = FrozenList(
             BuildRequest(
                 context,
                 test_target(
+                    found.name,
                     found.crate,
                     root,
                     package_of(packages, root / CLEAN_CRATES / found.crate),
@@ -523,6 +544,14 @@ def build_requests(
         )
     except (OSError, TypeError, ValueError, process.CommandError) as error:
         raise CannotProbeError(str(error)) from error
+    for found, request in zip(loaded, requests, strict=True):
+        if requests.count(request) > 1:
+            message = (
+                f"{found.name}: its vector test shares the target "
+                f"{request.target.name} of {found.crate} with another domain"
+            )
+            raise CannotProbeError(message)
+    return requests
 
 
 def built(
@@ -583,7 +612,7 @@ def domains(root: Path) -> FrozenList[str]:
             for spec in (root / SPECS).glob("*.md")
             if "." not in spec.stem
             and (root / VECTORS / f"{spec.stem}.toml").is_file()
-            and (root / CLEAN_CRATES / crate_of(spec.stem)).is_dir()
+            and (root / CLEAN_CRATES / crate_of(root, spec.stem)).is_dir()
         )
     )
 

@@ -1,7 +1,7 @@
 use super::{
     AdmissionFault, Production, ProductionContent, ProductionRules, ProductionSeed, fixtures,
 };
-use audio_transport::{
+use sound::{
     CueId, EffectPitch, EffectVoiceId, LivePart, MusicalPitch, PartState, Playback, ReleaseMemory,
     Request, SoundGroup, State,
 };
@@ -117,7 +117,7 @@ fn restore_refuses_effect_pitch_above_maximum() {
 fn audio_admits_the_appended_cue_with_its_checked_clip() {
     let mut state = fixtures::transport();
     state.senders[SoundGroup::Ambient].progress =
-        audio_transport::SenderProgress::AwaitCue(CueId::ShaftExplosion);
+        sound::SenderProgress::AwaitCue(CueId::ShaftExplosion);
     state.request_lines[SoundGroup::Ambient] = Request::Cue(CueId::ShaftExplosion);
     assert!(matches!(
         Production::admit(

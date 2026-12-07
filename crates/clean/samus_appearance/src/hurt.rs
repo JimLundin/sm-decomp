@@ -1,4 +1,5 @@
-use types::{RowColours, WholeEnergy};
+use render::RowColours;
+use types::WholeEnergy;
 
 use crate::colours::{HurtCount, PulseObservations, Reading, Unrecognized};
 use crate::inputs::{Activity, GrappleActivity, Inputs, MoveEvent, PulseColours};

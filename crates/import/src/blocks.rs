@@ -3,7 +3,7 @@ use data::blocks::{
     Script, Tables,
 };
 use enum_map::EnumMap;
-use types::block_program::{
+use tilemap::block_program::{
     Becomes, Blocks, Direction, OwnStep, PatternCell, PatternLine, Reaction as Rows, SoundRequest,
     content_frames,
 };

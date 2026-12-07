@@ -6,6 +6,13 @@ use types::{BoostStage, Fixed};
 use crate::clip::ShownFrames;
 use crate::state::Laps;
 
+const RESTART_COUNT: u16 = 15;
+const RESTART_FRAMES: ShownFrames = ShownFrames::constant::<RESTART_COUNT>();
+const FAST_FALL_COUNT: u16 = 7;
+const FAST_FALL_FRAMES: ShownFrames = ShownFrames::constant::<FAST_FALL_COUNT>();
+const RISING_COUNT: u16 = 3;
+const RISING_FRAMES: ShownFrames = ShownFrames::constant::<RISING_COUNT>();
+
 #[derive(Clone, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Rules {
     pub breathing_threshold: u16,
@@ -19,10 +26,10 @@ pub struct Rules {
 impl Rules {
     pub const VANILLA: Self = Self {
         breathing_threshold: 30,
-        restart_frames: ShownFrames(15),
+        restart_frames: RESTART_FRAMES,
         fast_fall_speed: Wrapping(0x0005_0000),
-        fast_fall_frames: ShownFrames(7),
-        rising_frames: ShownFrames(3),
+        fast_fall_frames: FAST_FALL_FRAMES,
+        rising_frames: RISING_FRAMES,
         laps_per_stage: EnumMap::from_array([
             Laps::ONE,
             Laps::ONE,

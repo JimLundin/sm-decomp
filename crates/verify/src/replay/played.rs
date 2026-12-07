@@ -61,19 +61,19 @@ use platform::{
     Controller, fetch_under_way, fetching_contents, finished, music_ready, parity, polled,
     sounds_sent,
 };
+use rooms::doors::Doors;
 use std::path::Path;
-use world_doors::Doors;
 
 fn reference_rules() -> played::Rules {
     played::Rules {
         movement: samus_movement::Rules::default(),
         appearance: samus_appearance::Rules::VANILLA,
         camera: game::production::CameraRules::new(world_camera::Rules::REFERENCE),
-        doors: world_doors::Rules::default(),
+        doors: rooms::doors::Rules::default(),
         health: samus_health::Rules::REFERENCE,
         hud: interface_hud::Rules::reference(),
         ceres: boss_ceres_ridley::Rules::default(),
-        arrival: screens_arrival::Rules::REFERENCE,
+        arrival: scenes::arrival::Rules::REFERENCE,
     }
 }
 
@@ -347,7 +347,7 @@ struct Run<'a> {
     drawing: ridley::flyby::Drawing,
     warning_picture: warning::Picture,
     picture_scope: PictureScope,
-    slopes: world_blocks::SlopeShapes,
+    slopes: tilemap::SlopeShapes,
     witnesses: &'a witnesses::Witnesses,
     return_timing: return_timing::ReturnTiming,
     cartridge: Option<power_on::LiveCartridge>,
@@ -366,7 +366,7 @@ enum PictureScope {
 enum Start<'a> {
     Room(&'a FrameRecord),
     Preparing(
-        types::brightness::Brightness,
+        render::light::ScreenLight,
         played::frame::State,
         start::Carried,
         &'a FrameRecord,
@@ -841,7 +841,7 @@ impl<'a> Run<'a> {
         let standing_view = self.state.passage.room.entry.view.transform();
         let before = (
             types::ceres_blackout::FinishedPasses(self.state.frame.finished_frames),
-            screens_blackout::StatusBarFrames(self.state.frame.count.0),
+            scenes::blackout::StatusBarFrames(self.state.frame.count.0),
         );
         let outputs = self
             .state
@@ -962,7 +962,7 @@ impl<'a> Run<'a> {
         (reach, mode): (Option<boss_ceres_ridley::ElevatorLock>, Option<ModeKind>),
         before: (
             types::ceres_blackout::FinishedPasses,
-            screens_blackout::StatusBarFrames,
+            scenes::blackout::StatusBarFrames,
         ),
         worked: bool,
         view: game::state::video::Mode7,
@@ -1041,8 +1041,8 @@ impl<'a> Run<'a> {
             == Some(data::assets::world::doorways::RIDLEY_TO_ESCAPE_58)
             && matches!(
                 self.state.passage.doors,
-                Doors::Passing(world_doors::Passage {
-                    phase: world_doors::Phase::Arriving { .. },
+                Doors::Passing(rooms::doors::Passage {
+                    phase: rooms::doors::Phase::Arriving { .. },
                     ..
                 })
             );
@@ -1187,8 +1187,8 @@ impl<'a> Run<'a> {
         let warning_turn = matches!(
             frame.doors_before,
             Doors::Play
-                | Doors::Passing(world_doors::Passage {
-                    phase: world_doors::Phase::Quieting { .. },
+                | Doors::Passing(rooms::doors::Passage {
+                    phase: rooms::doors::Phase::Quieting { .. },
                     ..
                 })
         );

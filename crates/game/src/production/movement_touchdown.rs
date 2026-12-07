@@ -1,17 +1,16 @@
 use super::audio::Content as AudioContent;
-use super::sender::OfferCurrent;
 use super::{AdmissionFault, MovementContent, MovementInputs, ProductionFault, Unsupported};
-use audio_transport::frame::FrameCadence;
-use audio_transport::{CueId, QueueAllowance};
 use samus_appearance::{Air, Figure, HerMoves, LandingAtmosphereCleared, UnsupportedAir};
 use serde::{Deserialize, Serialize};
+use sound::frame::FrameCadence;
+use sound::{CueId, Offer, OfferCurrent, QueueAllowance};
 use types::{Pair, Parts};
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct State {
     pub movement: samus_movement::Samus,
     pub figure: samus_appearance::Figure,
-    pub audio: Box<audio_transport::State>,
+    pub audio: Box<sound::State>,
 }
 
 impl State {
@@ -78,10 +77,15 @@ pub(super) fn advance(
         pose: state.movement.pose,
         sprite: movement.sprite,
     };
+    let permission = input.suppression.permission();
     let offers = movement
         .touchdown_requests
         .iter()
-        .map(|request| super::sender::offer_touchdown(*request, input.suppression))
+        .map(|request| {
+            Offer::produced(*request, permission).ok_or(ProductionFault::Unsupported(
+                Unsupported::MovementTouchdownSound(*request),
+            ))
+        })
         .collect::<Result<Vec<_>, _>>()?;
     super::audio::play(&mut state.audio, audio, &offers, input.audio);
     let mut publications: Vec<_> = offers

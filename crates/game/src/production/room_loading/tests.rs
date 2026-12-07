@@ -12,12 +12,13 @@ use data::assets::world::{
     Arrival, CeresDoorKind, Conditional, Door, DoorCellPlacement, DoorRule, Doorway, Heading,
     ItemLighting, MapPlace, Pair, PlacedDoor, Room, RoomSetup, ScreenCoordinate, Version, World,
 };
-use data::id::{DoorwayId, RoomId, SpeciesId, TilesetId};
+use data::id::{RoomId, SpeciesId, TilesetId};
 use data::level::slope::{COLUMNS, Shape, Slopes, Square, Surface};
 use data::level::{Block, ScrollArea};
 use data::room::{Area, Screens, Scrollers};
+use rooms::doors::{COLOURS, Leads, Palette, RoomCall};
+use types::DoorwayId;
 use types::Side;
-use world_doors::{COLOURS, Leads, Palette, RoomCall};
 
 const fn test_random() -> types::RandomSequence {
     types::RandomSequence {
@@ -194,8 +195,8 @@ fn rooms_of(chosen: Version, default: Version) -> Rooms {
     }
 }
 
-fn lit(bits: u16) -> [types::Colour; COLOURS] {
-    [types::Colour::new(bits).unwrap(); COLOURS]
+fn lit(bits: u16) -> [render::Colour; COLOURS] {
+    [render::Colour::new(bits).unwrap(); COLOURS]
 }
 
 fn loaded(call: RoomCall, through: DoorwayId) -> Result<Palette, LoadFault> {
@@ -233,14 +234,14 @@ fn loaded_from(
     .map(|()| palette)
 }
 
-fn row(colours: &[types::Colour; COLOURS], row: usize) -> &[types::Colour] {
+fn row(colours: &[render::Colour; COLOURS], row: usize) -> &[render::Colour] {
     &colours.as_chunks::<16>().0[8..][row]
 }
 
 #[test]
 fn fetching_the_contents_sets_the_sprite_rows_and_shows_her_shots_colours() {
     let palette = loaded(RoomCall::FetchContents, CHOSEN).unwrap();
-    let colours = |bits| [types::Colour::new(bits).unwrap(); 16];
+    let colours = |bits| [render::Colour::new(bits).unwrap(); 16];
     assert_eq!(row(&palette.screen, 6), colours(0x00bb));
     assert_eq!(palette.screen[..224], lit(0)[..224]);
     assert_eq!(palette.screen[240..], lit(0)[240..]);
@@ -296,11 +297,11 @@ fn a_new_games_start_loads_its_default_version_over_the_goal_it_began_with() {
         },
         &rooms(),
         &began,
-        &[types::ScreenKind::Closed; world_blocks::SCREEN_COUNT],
+        &[types::ScreenKind::Closed; tilemap::SCREEN_COUNT],
         &mut test_random(),
     )
     .unwrap();
-    let colours = |bits| [types::Colour::new(bits).unwrap(); 16];
+    let colours = |bits| [render::Colour::new(bits).unwrap(); 16];
     let goal = &started.goal;
     assert_eq!(goal[..16], lit(0x0011)[..16]);
     assert_eq!(goal[16..128], began[16..128]);
@@ -323,7 +324,7 @@ fn a_new_games_start_loads_its_default_version_over_the_goal_it_began_with() {
             },
             &rooms(),
             &began,
-            &[types::ScreenKind::Closed; world_blocks::SCREEN_COUNT],
+            &[types::ScreenKind::Closed; tilemap::SCREEN_COUNT],
             &mut test_random(),
         )
         .map(|_| ()),
@@ -346,7 +347,7 @@ fn a_doorway_outside_the_world_loads_nothing() {
 }
 
 fn built(rooms: &Rooms) -> Result<super::Room, LoadFault> {
-    let before = [types::ScreenKind::Closed; world_blocks::SCREEN_COUNT];
+    let before = [types::ScreenKind::Closed; tilemap::SCREEN_COUNT];
     let progress = run_progress::Progress::default();
     let run = Run {
         progress: &progress,
@@ -398,7 +399,7 @@ fn building_the_room_gives_its_blocks_its_doors_by_cell_and_its_screens() {
         built.camera,
         CameraInputs {
             screens: core::iter::once(Screen::Short)
-                .chain([Screen::Closed; world_blocks::SCREEN_COUNT - 1])
+                .chain([Screen::Closed; tilemap::SCREEN_COUNT - 1])
                 .collect(),
             size: [1, 1],
             heights: [0x70, 0xa0],
@@ -419,13 +420,13 @@ fn reached_door(
             way: types::Way::Move(Heading::Right),
         })
         .collect::<Vec<_>>();
-    world_doors::FrameOfPlay {
+    rooms::doors::FrameOfPlay {
         reached: &reached,
         door_cells: &door_cells,
         here_dark: false,
     }
     .door_gone_through()
-    .map(|door| DoorwayId(door.doorway.0))
+    .map(|door| door.doorway)
 }
 
 #[test]
@@ -620,7 +621,7 @@ fn his_placing_sets_his_rooms_colours_and_the_door_of_his_room_takes_its_own_pal
     let goal = loaded_from(RoomCall::FetchContents, CHOSEN, &progress, &rooms)
         .unwrap()
         .goal;
-    let colours = |bits| [types::Colour::new(bits).unwrap(); 16];
+    let colours = |bits| [render::Colour::new(bits).unwrap(); 16];
     assert_eq!(row(&goal, 1), colours(0x0100 | CERES_RIDLEY.0));
     assert_eq!(row(&goal, 2)[0], colours(0x00c0)[0]);
     assert_eq!(row(&goal, 2)[1..], colours(0x0066)[1..]);
@@ -660,7 +661,7 @@ fn the_shafts_overlay_is_placed_and_sets_the_doors_colours() {
     .goal;
     assert_eq!(
         row(&goal, 7)[1..],
-        [types::Colour::new(0x0066).unwrap(); 15]
+        [render::Colour::new(0x0066).unwrap(); 15]
     );
 }
 
@@ -718,7 +719,7 @@ fn a_rooms_scroll_cell_and_stand_in_start_through_the_blocks_and_a_placed_loop_i
         .0
         .iter()
         .filter_map(|place| {
-            if let world_blocks::Place::Scroll(scroll) = place {
+            if let tilemap::Place::Scroll(scroll) = place {
                 Some((scroll.cell, scroll.changes.clone()))
             } else {
                 None
@@ -729,7 +730,7 @@ fn a_rooms_scroll_cell_and_stand_in_start_through_the_blocks_and_a_placed_loop_i
         changes,
         [(
             at(3, 2),
-            vec![world_blocks::ScreenChange {
+            vec![tilemap::ScreenChange {
                 screen: at(0, 0),
                 becomes: types::ScreenKind::Closed,
             }]

@@ -8,21 +8,14 @@ description = "Production clean model ownership and exact output encoding"
 
 [dependencies]
 game_mode = { path = "../clean/game_mode" }
-screens_explosion = { path = "../clean/screens_explosion" }
-screens_departure = { path = "../clean/screens_departure" }
 canonical = { path = "../canonical" }
-screens_blackout = { path = "../clean/screens_blackout" }
 play_time = { path = "../clean/play_time" }
-audio_transport = { path = "../clean/audio_transport" }
+sound = { path = "../clean/sound" }
 boss_ceres_ridley = { path = "../clean/boss_ceres_ridley" }
-world_blocks = { path = "../clean/world_blocks" }
+tilemap = { path = "../clean/tilemap" }
 world_camera = { path = "../clean/world_camera" }
-world_doors = { path = "../clean/world_doors" }
-world_quake = { path = "../clean/world_quake" }
-world_intro_rooms = { path = "../clean/world_intro_rooms" }
-world_landing_load = { path = "../clean/world_landing_load" }
-world_shaft_entry = { path = "../clean/world_shaft_entry" }
-world_palette_effects = { path = "../clean/world_palette_effects" }
+rooms = { path = "../clean/rooms" }
+effects = { path = "../clean/effects" }
 interface_hud = { path = "../clean/interface_hud" }
 samus_health = { path = "../clean/samus_health" }
 run_progress = { path = "../clean/run_progress" }
@@ -33,19 +26,9 @@ samus_intro_entry = { path = "../clean/samus_intro_entry" }
 samus_intro_turns = { path = "../clean/samus_intro_turns" }
 enemy_interactions = { path = "../clean/enemy_interactions" }
 shared_random = { path = "../clean/shared_random" }
-sprite_budget = { path = "../clean/sprite_budget" }
-screens_arrival = { path = "../clean/screens_arrival" }
-screens_flight = { path = "../clean/screens_flight" }
-screens_intro = { path = "../clean/screens_intro" }
-screens_flashback = { path = "../clean/screens_flashback" }
-screens_playback = { path = "../clean/screens_playback" }
-screens_discovery = { path = "../clean/screens_discovery" }
-screens_zebes = { path = "../clean/screens_zebes" }
+render = { path = "../clean/render" }
 weapons_projectiles = { path = "../clean/weapons_projectiles" }
-screens_boot = { path = "../clean/screens_boot" }
-screens_title = { path = "../clean/screens_title" }
-screens_file_select = { path = "../clean/screens_file_select" }
-screens_options = { path = "../clean/screens_options" }
+scenes = { path = "../clean/scenes" }
 types = { path = "../clean/types" }
 data = { path = "../data" }
 enum-map.workspace = true

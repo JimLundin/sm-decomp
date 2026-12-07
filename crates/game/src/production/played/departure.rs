@@ -4,17 +4,17 @@ use serde::{Deserialize, Serialize};
 use super::{explosion, landing_site, zebes};
 use crate::production::{ProductionOutputs, scene_mode};
 use crate::state::video::{Oam, VRAM_WORDS, Video};
-use data::id::DoorwayId;
-use screens_departure::{
+use scenes::departure::{
     CarriedDestination, CutEnd, CutTaken, DepartureScene, DepartureState, EntryDoor,
     FlightDestination, FlightStart, InheritedRun, LoaderWork, RandomDraw, SceneReport,
     StationHandsOn, StationStage, take_cut,
 };
+use scenes::explosion::state::ExplosionStage;
+use scenes::zebes::content::SubtitleChoice;
+use types::DoorwayId;
 use types::Parts;
 use types::ceres_blackout::FinishedPasses;
-use types::explosion::ExplosionStage;
 use types::save_files::RunSnapshot;
-use types::zebes::SubtitleChoice;
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Room {
@@ -34,7 +34,7 @@ impl super::State {
         landing_site::AreaMaps,
     )> {
         let room = &self.passage.room;
-        let area = crate::production::room_loading::area(room.area).ok()?;
+        let area = types::Area::try_from(room.area).ok()?;
         let camera = self.camera.position();
         let samus = self.samus.movement.position;
         let stored = selected.maps[types::Area::Crateria]
@@ -68,9 +68,7 @@ impl super::State {
 
 #[must_use]
 pub fn entry_door(door: Option<DoorwayId>) -> EntryDoor {
-    door.map_or(EntryDoor::NoDoor, |door| {
-        EntryDoor::Entered(types::DoorwayId(door.0))
-    })
+    door.map_or(EntryDoor::NoDoor, EntryDoor::Entered)
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -259,7 +257,7 @@ impl Run {
                         if setup {
                             display::opening(
                                 &mut self.carry.video,
-                                screens_zebes::FlightView::ShipAndSprites,
+                                scenes::zebes::ZebesView::ShipAndSprites,
                             );
                         }
                         let out = self.carry.station_cut(content, rules, station, cut)?;
@@ -269,7 +267,7 @@ impl Run {
                     CutTaken::FlightStarts(start, draw) => {
                         display::opening(
                             &mut self.carry.video,
-                            screens_zebes::FlightView::MosaicPage,
+                            scenes::zebes::ZebesView::MosaicPage,
                         );
                         let mut flight = flight(start);
                         flight.validate(&content.flight).map_err(Fault::Flight)?;
@@ -317,7 +315,7 @@ impl Run {
     }
 }
 
-type DepartureCut = screens_departure::Cut<samus_health::State, Oam>;
+type DepartureCut = scenes::departure::DepartureCut<samus_health::State, Oam>;
 type Taken = CutTaken<samus_health::State, Oam>;
 
 const fn station_stage(stage: ExplosionStage) -> Result<StationStage, Fault> {
@@ -469,8 +467,8 @@ impl Carry {
             }
             explosion::Pages::Ship(region, map) => self.low_map(
                 match region {
-                    screens_explosion::MapRegion::Upper => 0,
-                    screens_explosion::MapRegion::Lower => 0x300,
+                    scenes::explosion::MapRegion::Upper => 0,
+                    scenes::explosion::MapRegion::Lower => 0x300,
                 },
                 map,
             )?,

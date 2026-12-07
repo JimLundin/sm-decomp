@@ -122,8 +122,9 @@ use crate::replay::readers::ExpectedCut;
 use crate::replay::{Sources, compared, runner};
 use game::production::played::intro::{EncounterReplies, FightInput};
 use oracle_record::FrameRecord;
-use screens_intro::{
-    DiscoveryReply, DiscoveryRequest, IntroEvent, PictureLayout, Report, ScenePicture, TextTiles,
+use scenes::intro::{
+    DiscoveryReply, DiscoveryRequest, IntroEvent, IntroReport, PictureLayout, ScenePicture,
+    TextTiles,
 };
 
 const EGG_SCRIPT: super::WramWord = wram("DISCOVERY_EGG_INSTRUCTION", 0x1b39);
@@ -242,7 +243,7 @@ fn confirm_publications(events: &[IntroEvent], wram: &[u8]) -> Result<(), Outcom
     Ok(())
 }
 
-fn publications(events: &[IntroEvent], palette: Option<&types::Palette>) -> Vec<Observation> {
+fn publications(events: &[IntroEvent], palette: Option<&render::Palette>) -> Vec<Observation> {
     let mut result = vec![
         event_observation(events),
         Observation::quantity("intro.palette-published", i64::from(palette.is_some())),
@@ -343,13 +344,13 @@ impl SceneRun {
 
     fn advance(
         self,
-        content: &screens_intro::IntroContent,
+        content: &scenes::intro::IntroContent,
         began: &FrameRecord,
         previous: &FrameRecord,
         current: &FrameRecord,
         controller: Controller,
         cut: u64,
-    ) -> Result<(Self, Option<Report>), Outcome> {
+    ) -> Result<(Self, Option<IntroReport>), Outcome> {
         let fault = |fault| Outcome::Unsupported {
             cut: None,
             dependency: format!("intro frame {fault:?}"),
@@ -362,7 +363,7 @@ impl SceneRun {
                 let (pending, report) = intro::interrupt_work_frame(
                     state,
                     controller.pressed != 0,
-                    screens_intro::TrackReply::NoneWaits,
+                    scenes::intro::TrackReply::NoneWaits,
                     content,
                     super::RULES,
                 )
@@ -411,7 +412,7 @@ fn project(
     began: &FrameRecord,
     current: &FrameRecord,
     actual: &intro::State,
-    report: Option<&Report>,
+    report: Option<&IntroReport>,
     partial: bool,
     resumed: bool,
 ) -> Result<(ExpectedCut, Vec<Observation>), Outcome> {

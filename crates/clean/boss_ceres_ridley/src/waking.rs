@@ -1,4 +1,4 @@
-use types::Colour;
+use render::Colour;
 
 use crate::flyby::FlybyContent;
 use crate::getaway::GetawayContent;

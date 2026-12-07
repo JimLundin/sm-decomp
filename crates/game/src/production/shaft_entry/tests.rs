@@ -1,9 +1,10 @@
 use super::*;
 use data::level::{BlockKind, cell};
 use types::room_cell::{
-    DoorMark, DoorPlace, Inside, MarkMeaning, ReactingMark, SlopeMark, TerrainGeometry,
+    CellKind, DoorMark, DoorPlace, Inside, Mark, MarkMeaning, ReactingMark, RoomCell, SlopeMark,
+    TerrainGeometry,
 };
-use types::{Flip, Picture};
+use types::{Flip, Look, Picture};
 
 const ESCAPE: Setup = Setup {
     door: DoorRule::ToCeresElevatorShaft,
@@ -21,7 +22,7 @@ fn the_escape_setup_closes_four_cells_and_keeps_the_display_settings() {
         },
         mark: Mark::Number(19),
     };
-    let mut cells = world_blocks::RoomCells::new(3, vec![block.clone(); 18]).unwrap();
+    let mut cells = tilemap::RoomCells::new(3, vec![block.clone(); 18]).unwrap();
     let mut entry = State::default();
     entry.view.hud = BgMode(5);
     entry.view.select = Mode7Select(65);
@@ -82,7 +83,7 @@ fn escape_seals_keep_the_look_and_complete_mark_for_every_cell_kind() {
                 },
                 mark: mark.clone(),
             };
-            let mut cells = world_blocks::RoomCells::new(3, vec![original.clone(); 18]).unwrap();
+            let mut cells = tilemap::RoomCells::new(3, vec![original.clone(); 18]).unwrap();
             State::default().fetch(ESCAPE, &mut cells).unwrap();
             for (at, cell) in cells.cells().iter().enumerate() {
                 let mut expected = original.clone();

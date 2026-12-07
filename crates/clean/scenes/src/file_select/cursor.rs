@@ -1,0 +1,55 @@
+use types::Members;
+use types::file_select::{CopyAndClear, MenuItem, Slot};
+
+use crate::file_select::input::SaveMemory;
+use crate::menu::{self, CursorStep};
+
+struct Skip {
+    onto: MenuItem,
+    to: MenuItem,
+}
+
+const fn skips(step: CursorStep) -> &'static [Skip] {
+    match step {
+        CursorStep::Up => &[Skip {
+            onto: MenuItem::Clear,
+            to: MenuItem::File(Slot::Third),
+        }],
+        CursorStep::Down => &[
+            Skip {
+                onto: MenuItem::Copy,
+                to: MenuItem::Exit,
+            },
+            Skip {
+                onto: MenuItem::Clear,
+                to: MenuItem::Exit,
+            },
+        ],
+    }
+}
+
+#[must_use]
+pub fn stepped(from: MenuItem, step: CursorStep, offer: CopyAndClear) -> MenuItem {
+    let next = menu::neighbour(&MenuItem::TOP_TO_BOTTOM, from, step);
+    match offer {
+        CopyAndClear::Offered => next,
+        CopyAndClear::NotOffered => skips(step)
+            .iter()
+            .find(|skip| skip.onto == next)
+            .map_or(next, |skip| skip.to),
+    }
+}
+
+#[must_use]
+pub fn starting_item(save: &impl SaveMemory) -> MenuItem {
+    MenuItem::File(save.last_chosen().unwrap_or(Slot::First))
+}
+
+#[must_use]
+pub fn offer(save: &impl SaveMemory) -> CopyAndClear {
+    if save.files().count().0 == 0 {
+        CopyAndClear::NotOffered
+    } else {
+        CopyAndClear::Offered
+    }
+}

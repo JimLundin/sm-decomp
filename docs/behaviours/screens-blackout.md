@@ -1,6 +1,6 @@
 # Blackout in the shaft
 
-Mechanisms: types::palette, types::supplies, types::whole_energy
+Mechanisms: render::light, render::palette, types::supplies, types::whole_energy
 
 Vectors: [screens-blackout.toml](../../scenarios/vectors/screens-blackout.toml).
 
@@ -29,7 +29,7 @@ with the carried run and provide the status bar's current energy and supplies.
 | --- | --- | --- |
 | phase | Shaft, Hold, Fade, AwaitBlank, Saving, Explosion, Dispatched | ElevatorStopsSamus, PlatformWait, DepartureHandoff |
 | wait | room work passes remaining, 1 through 60 in Hold | PlatformWait |
-| intended light | lit 1 through 15 or forced blank | PlatformWait, DepartureHandoff, display |
+| intended light | `ScreenLight` ([screen-light](screen-light.md)): `Lit` 1 through 15, or `Blank(0)`, forced blank | PlatformWait, DepartureHandoff, display |
 | displayed light and pending picture | platform publication and carried room writes | DepartureHandoff, display |
 | carried route | typed destination separate from current area and station | DepartureHandoff, save, explosion |
 | frozen countdown | existing timer with position, digits and activity | PlatformWait, DepartureHandoff, drawing |
@@ -152,7 +152,7 @@ the handoff. Explosion setup owns subsequent changes to those that it uses.
 
 ## Source references
 
-- [src/scene.rs](../../crates/clean/screens_blackout/src/scene.rs)
+- [src/blackout/scene.rs](../../crates/clean/scenes/src/blackout/scene.rs)
   - `CutsMakeWork` (`Request::FinishSaveWrite`, `begin`, `publish`, `save_completed`)
   - `DepartureHandoff` (`MUSIC_STOP_DELAY`, `Request::CaptureEscapeSave`,
     `Request::DisableShaftInterrupts`, `Request::DispatchExplosion`, `Request::PrepareSpriteOnly`,
@@ -163,7 +163,7 @@ the handoff. Explosion setup owns subsequent changes to those that it uses.
   - `LockedRoomPass` (`PLAY_FRAMES_PER_PASS`, `RANDOM_DRAWS_PER_PASS`, `Request::RoomPass`,
     `RoomPass`, `RoomPass::countdown`, `room_pass`)
   - `LockedStatusBar` (`locked_pass`)
-  - `PlatformWait` (`RoomWork::Locked`, `dim`, `dimmer`, `locked_pass`, `waited`)
+  - `PlatformWait` (`PLATFORM_DIMS`, `RoomWork::Locked`, `dim`, `locked_pass`, `waited`)
 - [clean/types/src/ceres_blackout.rs](../../crates/clean/types/src/ceres_blackout.rs)
   - `CutsMakeWork` (`StatusBarFrames`)
   - `DepartureHandoff` (`BlackoutTimer`, `CarriedRun`, `FinishedPasses`, `FlightRoute`,

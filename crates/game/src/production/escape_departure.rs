@@ -6,9 +6,9 @@ use super::{
 use crate::state::video::{DMA_CHANNELS, Video};
 use data::assets::countdown::IndirectHdmaStart;
 use game_mode::{ModeKind, SceneEnd};
+use scenes::zebes::content::SubtitleChoice;
 use serde::{Deserialize, Serialize};
 use types::landing_load::Destination;
-use types::zebes::SubtitleChoice;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Content {
@@ -21,7 +21,7 @@ pub struct Content {
 pub struct Shaft {
     pub blackout: blackout::State,
     pub room: departure::Room,
-    pub entry_door: Option<data::id::DoorwayId>,
+    pub entry_door: Option<types::DoorwayId>,
     pub landing: landing_site::State,
     pub progress: run_progress::Progress,
 }
@@ -132,7 +132,7 @@ impl Shaft {
     fn dispatch(
         &mut self,
         receipt: &blackout::Dispatch,
-        effects: world_palette_effects::Rules,
+        effects: effects::palette::Rules,
     ) -> Result<Cinematics, departure::Fault> {
         let run = &receipt.run;
         let destination = match run.destination {
@@ -148,7 +148,7 @@ impl Shaft {
             run.subtitles == SubtitleChoice::WithJapanese,
             super::played::zebes::Colours {
                 palette: run.colours.clone(),
-                effects: types::colour_effects::ColourEffectsState::all_free(effects.places),
+                effects: render::colour_effects::ColourEffectsState::all_free(effects.places),
             },
             receipt.oam,
         );
@@ -164,7 +164,7 @@ impl Shaft {
         Ok(Cinematics {
             run: departure::Run::from_station(
                 station,
-                screens_departure::DepartureState::dispatched(departure::entry_door(
+                scenes::departure::DepartureState::dispatched(departure::entry_door(
                     self.entry_door,
                 )),
                 carry,

@@ -8,11 +8,11 @@ pub enum OwnedState {
     Departure(Box<crate::production::played::departure::Run>),
     LandingSite(Box<crate::production::played::landing_site::Run>),
     Zebes(Box<crate::production::played::zebes::Alone>),
-    Flashback(Box<screens_flashback::EncounterState>),
+    Flashback(Box<scenes::flashback::EncounterState>),
     Discovery(Box<types::discovery::DiscoveryState>),
     HealthTail(Box<crate::production::health_tail::State>),
     MovementTouchdown(Box<crate::production::movement_touchdown::State>),
-    Audio(Box<audio_transport::State>),
+    Audio(Box<sound::State>),
     WeaponsContact(Box<weapons_projectiles::State>),
     IntroMissiles(Box<crate::production::intro_missile_scope::State>),
     Systems {

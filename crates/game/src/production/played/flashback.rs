@@ -1,14 +1,15 @@
 use crate::intent::{SpriteDraw, on_screen};
 use data::assets::flashback::Scene;
-use screens_flashback::{Art, BurstSize};
-pub use screens_flashback::{
-    Effects, EncounterState, FlashRow, IntroRequest, ReturnDissolve, RingKnockback,
-    RoomBackgroundY, RoomPlay, Rules, ShotCandidate, ShotId, ShotKind,
+use render::{Palette, ROW_COLOURS, RowColours};
+use scenes::flashback::{Art, BurstSize};
+pub use scenes::flashback::{
+    Effects, EncounterState, FightCue, FlashRow, ReturnDissolve, RingKnockback, RoomBackgroundY,
+    RoomPlay, Rules, ShotCandidate, ShotId, ShotKind,
 };
-use types::{Pair, Palette, Parity, Px, ROW_COLOURS, RowColours};
+use types::{Pair, Parity, Px};
 
 pub const fn start(state: &mut EncounterState, background_y: RoomBackgroundY) {
-    screens_flashback::admit_start(state, background_y);
+    scenes::flashback::admit_start(state, background_y);
 }
 
 pub fn turn(
@@ -19,17 +20,17 @@ pub fn turn(
     play: &RoomPlay,
     normal: RowColours,
 ) -> Effects {
-    screens_flashback::beat(state, rules, parity, dissolve, play, normal)
+    scenes::flashback::beat(state, rules, parity, dissolve, play, normal)
 }
 
 #[must_use]
 pub fn draw(state: &EncounterState, art: &Scene, camera: Pair<Px>) -> SpriteDraw {
     let mut draw = SpriteDraw::default();
-    for picture in screens_flashback::pictures(state) {
+    for picture in scenes::flashback::pictures(state) {
         let clip = match picture.art {
             Art::MotherBrain => art.brain.as_slice(),
             Art::Ring(_) => art.ring.as_slice(),
-            Art::Burst { size, .. } => match size {
+            Art::FlashbackBurst { size, .. } => match size {
                 BurstSize::Small => art.small_burst.as_slice(),
                 BurstSize::Large => art.large_burst.as_slice(),
             },

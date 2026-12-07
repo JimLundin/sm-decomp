@@ -6,8 +6,8 @@ use boss_ceres_ridley::{
     CeresDoor, CeresRidley, DoorKind, FlightPhase, Phase, RidleyPhase, Stage, Wait,
 };
 use core::num::Wrapping;
+use effects::quake::{QuakeDirection, QuakeReach};
 use types::{Pair, Parts as _, Side};
-use world_quake::{QuakeDirection, QuakeReach};
 
 fn flying(phase: FlightPhase, position: Pair<i16>, speed: Pair<i16>) -> CeresRidley {
     CeresRidley {

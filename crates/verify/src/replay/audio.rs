@@ -1,13 +1,13 @@
 use super::audio_projection::SemanticObservation;
 use super::compare::Observation;
 use super::index::{FixtureFile, valid_hash};
-use audio_transport::frame::{EffectCadence, FrameCadence, TurnCount};
-use audio_transport::{
+use data::assets::audio::{CueAliases, cue_name};
+use serde::{Deserialize, Serialize};
+use sound::frame::{EffectCadence, FrameCadence, TurnCount};
+use sound::{
     Content, CueId, GroupState, OfferPermission, QueueAllowance, Request, ResidentMusicReply,
     SongState, SoundGroup,
 };
-use data::assets::audio::{CueAliases, cue_name};
-use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -179,7 +179,7 @@ struct WriterMask {
 pub struct Seed {
     pub groups: enum_map::EnumMap<SoundGroup, GroupState>,
     pub song: SongState,
-    pub reservations: BTreeSet<audio_transport::EffectVoiceId>,
+    pub reservations: BTreeSet<sound::EffectVoiceId>,
     pub requests: enum_map::EnumMap<SoundGroup, Request>,
     pub resident_music_reply: ResidentMusicReply,
 }
@@ -205,7 +205,7 @@ struct Fixture {
 }
 
 pub struct Frame {
-    pub offers: Vec<audio_transport::Offer>,
+    pub offers: Vec<sound::Offer>,
     pub cadence: FrameCadence,
 }
 
@@ -425,7 +425,7 @@ fn frames(
                 if cue.group() != line {
                     return Err(ProviderFault::Admission("cue group mismatch"));
                 }
-                offers.push(audio_transport::Offer {
+                offers.push(sound::Offer {
                     cue,
                     allowance: QueueAllowance::Fifteen,
                     permission: OfferPermission::Enabled,

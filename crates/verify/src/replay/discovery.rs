@@ -12,7 +12,8 @@ use super::{
 use game::production::{
     Production, ProductionContent, ProductionRules, ProductionSeed,
     played::discovery::{
-        Cut, Discovery, DiscoveryOrder, DiscoveryState, Frame, IntroRequest, Publication, RoomView,
+        CutEnd, Discovery, DiscoveryOrder, DiscoveryRequest, DiscoveryState, Frame, Publication,
+        RoomView,
     },
 };
 use game::state::owned::OwnedState;
@@ -33,16 +34,16 @@ pub(super) fn completed(previous: &FrameRecord, current: &FrameRecord) -> bool {
 fn input(previous: &FrameRecord, current: &FrameRecord) -> Frame {
     let stage = word(current, 0x1f51);
     let request = if stage == 0xb250 && stage != word(previous, 0x1f51) {
-        IntroRequest::StartDiscovery
+        Some(DiscoveryRequest::StartDiscovery)
     } else if stage == 0xb3f4 && word(current, 0x1a4b) == 0 {
-        IntroRequest::FinishDiscovery
+        Some(DiscoveryRequest::FinishDiscovery)
     } else {
-        IntroRequest::None
+        None
     };
     let cut = if completed(previous, current) {
-        Cut::Finished
+        CutEnd::Finished
     } else {
-        Cut::Unfinished
+        CutEnd::Unfinished
     };
     let point = |x, y| Pair {
         x: i32::from(word(current, x).cast_signed()),
@@ -96,7 +97,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
         window.cuts.clone(),
         |cut, previous, current| {
             let frame = input(previous, current);
-            if (frame.request == IntroRequest::StartDiscovery) != (cut == first) {
+            if (frame.request == Some(DiscoveryRequest::StartDiscovery)) != (cut == first) {
                 return Err(data_failure(Some(cut), "discovery room opening"));
             }
             inputs.push(frame);
@@ -189,7 +190,7 @@ fn actual_fields(
         .map(|s| (s.sound.0, s.allowance.0));
     fields.extend(observations::effects(
         sounds,
-        output.is_some_and(|o| o.cue.is_some()),
+        output.is_some_and(|o| o.reply == scenes::discovery::DiscoveryReply::ReadyForPageThree),
         output.is_some_and(|o| o.room_ran),
     ));
     let drawing = if let Some(publication) = output {

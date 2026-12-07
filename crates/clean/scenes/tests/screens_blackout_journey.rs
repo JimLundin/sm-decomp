@@ -1,0 +1,226 @@
+#![cfg(test)]
+
+use core::num::Wrapping;
+
+use enum_map::EnumMap;
+use render::light::{Level, ScreenLight};
+use render::{Colour, PALETTE_SLOTS, Palette};
+use scenes::blackout::{
+    BlackoutCut, BlackoutPhase, BlackoutPicture, BlackoutState, BlackoutTimer, CountdownRuns,
+    DepartureHandoff, FinishedPasses, FlightRoute, Health, MUSIC_STOP_DELAY, OrdinaryHudInputs,
+    PassSprite, Reach, Request, RoomName, RoomPass, RoomWork, ShaftStage, SoundChannel,
+    StatusBarFrames, StatusBarStock, Surroundings, TimerActivity, TimerCentiseconds, TimerSprite,
+    WaitPasses, WorkPass, advance,
+};
+use scenes::zebes::content::SubtitleChoice;
+use types::landing_load::Destination;
+use types::options::Language;
+use types::save_files::ExploredCells;
+use types::supplies::{Reserve, ReserveMode, Stock, Supplies};
+use types::{Facing, Pair, WholeEnergy};
+
+const NOTHING: [Request; 0] = [];
+
+fn timer_sprites() -> Vec<TimerSprite> {
+    vec![TimerSprite(7), TimerSprite(3), TimerSprite(9)]
+}
+
+fn colours(bits: u16) -> Palette {
+    Palette([Colour::new(bits).unwrap(); PALETTE_SLOTS])
+}
+
+fn ordinary_hud() -> OrdinaryHudInputs {
+    OrdinaryHudInputs {
+        stock: StatusBarStock(2),
+        facing: Facing::Left,
+        position: Pair {
+            x: Wrapping(128),
+            y: Wrapping(180),
+        },
+        room: RoomName("Invented shaft".to_owned()),
+        map: ExploredCells::new(vec![3; 256]).unwrap(),
+        mini_map_runs: true,
+        mini_map_off: false,
+    }
+}
+
+fn begin(reach: Reach) -> BlackoutCut {
+    BlackoutCut::Begin(Surroundings {
+        reach,
+        timer_sprites: timer_sprites(),
+        health: Health {
+            energy: WholeEnergy::new(42).unwrap(),
+        },
+        supplies: Supplies {
+            energy_capacity: WholeEnergy::new(199).unwrap(),
+            reserve: Reserve {
+                energy: WholeEnergy::new(20).unwrap(),
+                capacity: WholeEnergy::new(100).unwrap(),
+                mode: ReserveMode::Automatic,
+            },
+            ammunition: EnumMap::from_fn(|_| Stock::EMPTY),
+        },
+        ordinary_hud: ordinary_hud(),
+        language: Language::Japanese,
+    })
+}
+
+fn published(bits: u16) -> BlackoutCut {
+    BlackoutCut::Published(Box::new(colours(bits)))
+}
+
+fn in_shaft() -> BlackoutState {
+    BlackoutState {
+        phase: BlackoutPhase::Shaft,
+        light: ScreenLight::Lit(Level::new(5).unwrap()),
+        published: BlackoutPicture {
+            light: ScreenLight::Lit(Level::new(5).unwrap()),
+            timer_sprites: Vec::new(),
+            colours: colours(0),
+        },
+        pass: WorkPass::Finished,
+        timer: BlackoutTimer {
+            time: TimerCentiseconds(5_000),
+            activity: TimerActivity::Active,
+        },
+        shaft: ShaftStage::Rotating,
+        finished: FinishedPasses(100),
+        status_bar_frames: StatusBarFrames(250),
+    }
+}
+
+fn whole_pass(state: &mut BlackoutState, reach: Reach) -> Vec<Request> {
+    let mut requests = advance(state, begin(reach));
+    requests.extend(advance(state, published(1)));
+    requests
+}
+
+fn only_pass(requests: &[Request]) -> &RoomPass {
+    match requests.first() {
+        Some(Request::RoomPass(pass)) => pass,
+        other => panic!("no room pass: {other:?}"),
+    }
+}
+
+#[test]
+fn the_scene_runs_from_the_reach_to_the_dispatch() {
+    let mut state = in_shaft();
+    let ordinary = whole_pass(&mut state, Reach::NotReached);
+    assert_eq!(ordinary.len(), 1);
+    assert_eq!(only_pass(&ordinary).work, RoomWork::Ordinary);
+    assert_eq!(only_pass(&ordinary).countdown(), CountdownRuns::Counts);
+    let reached = whole_pass(&mut state, Reach::Reached(TimerCentiseconds(4_990)));
+    assert_eq!(reached.get(1), Some(&Request::StandAndLock));
+    assert_eq!(state.phase, BlackoutPhase::Hold(WaitPasses::WHOLE));
+    assert_eq!(state.timer.time, TimerCentiseconds(4_990));
+
+    for _ in 0..WaitPasses::WHOLE.get() {
+        let requests = whole_pass(&mut state, Reach::Reached(TimerCentiseconds(1)));
+        let pass = only_pass(&requests);
+        assert_eq!(requests.len(), 1);
+        assert_eq!(pass.countdown(), CountdownRuns::OnlyShows);
+        let RoomWork::Locked(bar) = &pass.work else {
+            panic!("no locked status bar");
+        };
+        assert_eq!(bar.ordinary, ordinary_hud());
+        assert_eq!(
+            pass.sprites,
+            vec![PassSprite::Countdown, PassSprite::StandingPicture]
+        );
+    }
+    assert_eq!(state.phase, BlackoutPhase::Fade);
+    assert_eq!(state.light, ScreenLight::Lit(Level::new(5).unwrap()));
+    assert_eq!(state.timer.time, TimerCentiseconds(4_990));
+    assert_eq!(state.finished, FinishedPasses(162));
+    assert_eq!(state.status_bar_frames, StatusBarFrames(56));
+
+    for _ in 0..4 {
+        whole_pass(&mut state, Reach::NotReached);
+    }
+    assert_eq!(state.light, ScreenLight::Lit(Level::new(1).unwrap()));
+    let before_blank = state.finished;
+
+    let blank = advance(&mut state, begin(Reach::NotReached));
+    assert!(matches!(only_pass(&blank).work, RoomWork::Locked(_)));
+    assert_eq!(state.phase, BlackoutPhase::AwaitBlank);
+    assert_eq!(state.light, ScreenLight::BLACK);
+    for held in [
+        BlackoutCut::Continue,
+        published(2),
+        begin(Reach::NotReached),
+    ] {
+        assert_eq!(advance(&mut state, held), NOTHING);
+    }
+    assert_eq!(state.finished, before_blank);
+    assert_eq!(
+        state.published.light,
+        ScreenLight::Lit(Level::new(1).unwrap())
+    );
+
+    let route = FlightRoute::ZebesFlight;
+    assert_eq!(
+        advance(&mut state, BlackoutCut::VerticalIntervalEnded),
+        vec![
+            Request::DisableShaftInterrupts,
+            Request::PrepareSpriteOnly,
+            Request::CaptureEscapeSave(route),
+        ]
+    );
+    assert_eq!(advance(&mut state, BlackoutCut::Continue), NOTHING);
+    assert_eq!(advance(&mut state, begin(Reach::NotReached)), NOTHING);
+    assert_eq!(
+        advance(&mut state, BlackoutCut::SaveCompleted),
+        vec![
+            Request::FinishSaveWrite,
+            Request::StopMusic(MUSIC_STOP_DELAY),
+            Request::Silence(SoundChannel::One),
+            Request::Silence(SoundChannel::Two),
+            Request::Silence(SoundChannel::Three),
+            Request::PrepareStationExplosion(route),
+        ]
+    );
+    assert_eq!(state.timer.activity, TimerActivity::Retired);
+    assert_eq!(state.timer.time, TimerCentiseconds(4_990));
+    assert_eq!(state.shaft, ShaftStage::Cleared);
+    assert_eq!(advance(&mut state, begin(Reach::NotReached)), NOTHING);
+
+    assert_eq!(advance(&mut state, published(3)), NOTHING);
+    assert_eq!(state.finished, before_blank.counted_up());
+    assert_eq!(state.published.light, ScreenLight::BLACK);
+    assert_eq!(state.published.timer_sprites, timer_sprites());
+    assert_eq!(advance(&mut state, published(4)), NOTHING);
+    assert_eq!(state.finished, before_blank.counted_up());
+
+    assert_eq!(
+        advance(&mut state, begin(Reach::NotReached)),
+        [Request::DispatchExplosion(Box::new(DepartureHandoff {
+            finished: before_blank.counted_up(),
+            subtitles: SubtitleChoice::WithJapanese,
+            destination: Destination::LandingSite,
+            sprites: timer_sprites(),
+            colours: colours(3),
+        }))],
+    );
+    assert_eq!(advance(&mut state, begin(Reach::NotReached)), NOTHING);
+    assert_eq!(state.phase, BlackoutPhase::Dispatched(route));
+}
+
+#[test]
+fn a_prepared_wait_pass_survives_a_restore() {
+    let mut state = in_shaft();
+    state.phase = BlackoutPhase::Hold(WaitPasses::new(2).unwrap());
+    advance(&mut state, begin(Reach::NotReached));
+    let saved = toml::to_string(&state).unwrap();
+    let mut restored: BlackoutState = toml::from_str(&saved).unwrap();
+    assert_eq!(restored, state);
+    advance(&mut restored, published(1));
+    assert_eq!(restored.published.timer_sprites, timer_sprites());
+    assert_eq!(restored.finished, FinishedPasses(101));
+}
+
+#[test]
+fn out_of_range_values_are_refused() {
+    assert!(WaitPasses::new(0).is_none());
+    assert!(WaitPasses::new(61).is_none());
+    assert!(toml::from_str::<BlackoutState>("x").is_err());
+}

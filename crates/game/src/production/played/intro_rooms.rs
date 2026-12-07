@@ -4,37 +4,23 @@ use crate::production::world::{MovementWorld, Refusal};
 use data::assets::intro::{IntroRoom, RoomCells};
 use data::level::slope::Slopes;
 use interface_hud::{Ammo, SelectableItem, Selection};
+use rooms::intro_rooms::RoomCue;
+pub use rooms::intro_rooms::state::RoomStart as Start;
+use rooms::intro_rooms::state::{CollisionGrid, IntroActor};
 use samus_appearance::Figure;
 use samus_intro_turns::{IntroTurnsState, PoseBodies, control_turn};
 use serde::{Deserialize, Serialize};
-use types::intro_rooms::{self, CollisionGrid, IntroActor, IntroRoomContent, RoomStart};
 use types::item_controls::ItemControls;
 use types::playback::{ScenePhase, TimelinePlace};
 use types::room_cell::RoomCell;
 use types::supplies::{self, Selectable};
 use types::{Buttons, Parity, Pose};
-use world_intro_rooms::RoomCue;
 
 pub const RULE: &str = "world-intro-rooms/ShowIntroRoom";
 
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Start {
-    Fight,
-    Discovery,
-}
-
-impl Start {
-    const fn room_start(self) -> RoomStart {
-        match self {
-            Self::Fight => RoomStart::Fight,
-            Self::Discovery => RoomStart::Discovery,
-        }
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Room {
-    opened: IntroRoomContent,
+    opened: CollisionGrid,
     world: MovementWorld,
 }
 
@@ -54,7 +40,7 @@ impl Room {
                     .ok_or(Fault::Layout)
             })
             .collect::<Result<Vec<_>, _>>()?;
-        let cells = world_blocks::RoomCells::new(width, cells).ok_or(Fault::Layout)?;
+        let cells = tilemap::RoomCells::new(width, cells).ok_or(Fault::Layout)?;
         let content_of = room_loading::content([]);
         let world = MovementWorld::new(cells, content_of, Vec::new()).map_err(|_| Fault::Layout)?;
         Ok(Self { opened, world })
@@ -84,7 +70,7 @@ impl Content {
 
     #[must_use]
     pub const fn dimensions(&self, start: Start) -> [u16; 2] {
-        let size = self.room(start).opened.grid_size;
+        let size = self.room(start).opened.size;
         [size.columns, size.rows]
     }
 
@@ -247,18 +233,17 @@ impl State {
             return Err(Fault::Order);
         }
 
-        let room_start = start.room_start();
         let actor = &mut self.actor;
         let mut placed = IntroActor {
             centre: actor.samus.movement.position,
             previous: actor.turns.previous_centre,
             selection: super::save_snapshot::selected_item(actor.carry.selection),
-            pad: intro_rooms::DemoPad {
+            pad: rooms::intro_rooms::state::DemoPad {
                 held: actor.carry.demo.held,
                 pressed: actor.carry.demo.pressed,
             },
         };
-        world_intro_rooms::place_samus_in_intro_room(&mut placed, room_start);
+        rooms::intro_rooms::place_samus_in_intro_room(&mut placed, start);
         let selection = selection(placed.selection);
         let standing = actor.stand_left(appearance)?;
         actor.samus.movement.position = placed.centre;
@@ -269,10 +254,10 @@ impl State {
             pressed: placed.pad.pressed,
         };
         if let Some(grid) = &mut self.grid {
-            world_intro_rooms::show_intro_room(
+            rooms::intro_rooms::show_intro_room(
                 grid,
                 RoomCue::Opens {
-                    start: room_start,
+                    start,
                     content: &content.room(start).opened,
                 },
             );
@@ -283,7 +268,7 @@ impl State {
 
     fn continues(&mut self) {
         if let Some(grid) = &mut self.grid {
-            world_intro_rooms::show_intro_room(grid, RoomCue::Continues);
+            rooms::intro_rooms::show_intro_room(grid, RoomCue::Continues);
         }
     }
 
@@ -406,7 +391,7 @@ pub struct Motion<'a> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FirstTurn {
     pub movement: Option<samus_movement::Outcome>,
-    pub colours: Option<types::RowColours>,
+    pub colours: Option<render::RowColours>,
     pub sounds: Vec<samus_appearance::SoundOffer>,
 }
 
