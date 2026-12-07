@@ -83,6 +83,7 @@ crate = "effects"
 
 [[model]]
 name = "play-time"
+crate = "session"
 
 [[model]]
 name = "shared-random"

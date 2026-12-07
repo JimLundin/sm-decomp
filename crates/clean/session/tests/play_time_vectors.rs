@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 use std::error::Error;
 
-use play_time::{Clock, PlayTime, QualifiedOpportunity};
 use serde::Deserialize;
+use session::play_time::{Clock, PlayTime, QualifiedOpportunity};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

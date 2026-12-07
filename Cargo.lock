@@ -149,7 +149,6 @@ dependencies = [
  "enemy_interactions",
  "enum-map",
  "interface_hud",
- "play_time",
  "player",
  "render",
  "rooms",
@@ -254,16 +253,6 @@ dependencies = [
  "serde",
  "sha2",
  "toml",
-]
-
-[[package]]
-name = "play_time"
-version = "0.1.0"
-dependencies = [
- "serde",
- "toml",
- "types",
- "vector_file",
 ]
 
 [[package]]
@@ -577,7 +566,6 @@ dependencies = [
  "import",
  "interface_hud",
  "oracle_record",
- "play_time",
  "player",
  "render",
  "rooms",
@@ -585,6 +573,7 @@ dependencies = [
  "save_files",
  "scenes",
  "serde",
+ "session",
  "shared_random",
  "sound",
  "tilemap",

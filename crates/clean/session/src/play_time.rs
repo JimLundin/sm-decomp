@@ -1,4 +1,3 @@
-#![cfg(not(doctest))]
 use serde::{Deserialize, Serialize};
 
 pub use types::{PlayFrames, PlayHours, PlayMinutes, PlaySeconds, PlayTime};
