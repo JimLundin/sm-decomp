@@ -1,9 +1,12 @@
 # The clean-room process
 
 How one domain of the game goes from the original to a model on `main`. Each domain is rebuilt in
-**rounds**: a spec, a model built from that spec alone, and proof that the model matches the real
-game. This file is the single source of truth for the order of a round, who does each step, and
-who sees what. The rules it relies on live elsewhere, and are linked where they are used:
+**rounds**: a spec, a model built from that spec alone as a module of its area crate, and proof
+that the model matches the real game. This file is the single source of truth for the order of a
+round, who does each step, and who sees what. The rules it relies on live elsewhere, and are
+linked where they are used:
+- [MODEL §1 decision 43](../architecture/MODEL.md#1-the-goal-and-what-is-exact): the clean
+  workspace, area crates, exchanges, mechanism-first specs and the per-round duplication rule;
 - [MODEL §5](../architecture/MODEL.md#5-how-the-work-is-planned): what a leak is, and the spec
   template;
 - [DESIGN](DESIGN.md): the coding standards;
@@ -12,15 +15,14 @@ who sees what. The rules it relies on live elsewhere, and are linked where they 
 - [MODEL §4](../architecture/MODEL.md#4-gates-and-lints): the gates and
   lints the clean crates are held to.
 
-## The clean room is paused
+## Repair lanes
 
-No confined round starts until Jim approves a revised procedure
-([MODEL §1 decision 42](../architecture/MODEL.md#1-the-goal-and-what-is-exact)). The roles, the
-barrier and the round below describe the procedure as it last ran, and they bind no work during
-the pause. The rest of this file still holds: the replay transition, game's platform boundary,
-what can run at once, work items, the design review and sessions.
-
-**A repair lane** is how the clean crates change meanwhile. It is an engineer lane under the
+A change to the clean crates that keeps every behaviour needs no round
+([MODEL §1 decision 42](../architecture/MODEL.md#1-the-goal-and-what-is-exact)). It runs as a
+**repair lane**: one type for a concept two crates each define, a domain's State moved out of
+`types`, two copies of a mechanism made one, modules or crates merged, a decision moved from game
+into the clean crate that owns it. A change that needs a new spec entry, a changed vector or a
+new rule is a round. A repair lane is an engineer lane under the
 [lane](../../.agents/skills/lane/SKILL.md) skill, and it:
 
 - reads every clean crate, the specs and the vectors, and never the bank logs, the decode notes
@@ -28,9 +30,10 @@ what can run at once, work items, the design review and sessions.
 - takes one finding: a mechanism written more than once, near-duplicate types, one domain's
   State held in `types`, crates that are one crate, or a decision game holds for a clean owner;
 - builds to [DESIGN](DESIGN.md), and writes a shape two crates share once, in the crate that
-  owns it or in `types`;
+  receives it or in `types`;
 - changes no behaviour. Its proof is every clean crate's tests and vectors unchanged, the
   workspace building, and CI's replay holding each indexed case's outcome, digest and counts;
+- writes no area crate a round in flight writes;
 - reports the code lines it removed from the clean crates and from game.
 
 A repair that can't keep a vector or a replay digest has found a behaviour question. It stops,
@@ -73,17 +76,18 @@ the root briefs the rest.
 
 | Role | Does | Skill |
 | --- | --- | --- |
-| root | runs the rounds outside groups: briefs them and the coordinators, exports, launches, imports, lands every change, reports to Jim | [root](../../.agents/skills/root/SKILL.md) |
+| root | runs the rounds outside groups: briefs them and the coordinators, keeps one writer per area crate, exports, launches, imports, lands every change, reports to Jim | [root](../../.agents/skills/root/SKILL.md) |
 | coordinator | runs one group's rounds as a stack: briefs and rules inside the group, stages its stack for the root to land | [coordinator](../../.agents/skills/coordinator/SKILL.md) |
-| observer | reads the original; writes the spec, the vectors, the decode notes and the reference model; answers gaps | [observer](../../.agents/skills/observer/SKILL.md) |
-| adversary | gates a spec before a round, and a round before it lands | [adversary](../../.agents/skills/adversary/SKILL.md) |
-| implementer | builds the model from the spec alone, confined to an export | [implementer](../../.agents/skills/implementer/SKILL.md) |
-| blind reviewer | reads the model's code cold, confined, and reviews it as code | [blind-reviewer](../../.agents/skills/blind-reviewer/SKILL.md) |
-| integrator | wires the model into the engine, wires its indexed replay witnesses, deletes the old code | [integrator](../../.agents/skills/integrator/SKILL.md) |
-| engineer | changes tools, CI or docs outside a round, maintains the implementer's development environment, or reviews an assigned architecture question | [engineering task routes](../../AGENTS.md#start-by-task) |
+| observer | reads the original; writes the mechanism spec before a domain's first spec, then the domain's spec naming the receiving crate's type for each exchange, the vectors, the decode notes and the reference model; answers gaps | [observer](../../.agents/skills/observer/SKILL.md) |
+| adversary | gates a spec before a round, on its leaks, its exchanges, its mechanism and its names, and a round before it lands | [adversary](../../.agents/skills/adversary/SKILL.md) |
+| implementer | builds the domain from the specs alone in its area crate, extending neighbouring clean crates where the rule is a row of theirs, confined to an export of the whole clean workspace | [implementer](../../.agents/skills/implementer/SKILL.md) |
+| blind reviewer | reads the round's whole diff cold, the neighbours' edits included, confined, and reviews it as code | [blind-reviewer](../../.agents/skills/blind-reviewer/SKILL.md) |
+| integrator | wires the model into the engine with wiring only, so game gains no decision; wires its indexed replay witnesses; deletes the old code | [integrator](../../.agents/skills/integrator/SKILL.md) |
+| engineer | changes tools, CI or docs outside a round, runs [repair lanes](#repair-lanes), maintains the implementer's development environment, or reviews an assigned architecture question | [engineering task routes](../../AGENTS.md#start-by-task) |
 
 **Groups** (Jim, 2026-11-29). A Feature's rounds that share files or depend on each other form
-a group. Rounds in different groups touch disjoint files, apart from the shared registries the
+a group, and so do the rounds that write one area crate. Rounds in different groups touch
+disjoint files, apart from the shared registries the
 group plan names with their single writer per landing. Inside a group the rounds are one stack
 of lane branches, each on the one below, so a shared file changes once per step. A step starts
 integrating on the step below as soon as that step compiles, without waiting for its gate or
@@ -101,8 +105,9 @@ Every role except the confined two (implementer, blind reviewer) also follows th
 The implementer can't configure its own environment, so the engineer maintains it. That
 includes making logic-free, mechanical edits to clean crates: manifests, lint configuration,
 test harness plumbing, crate attributes and comment removal that keeps the approved mirror
-markers. Such edits land as an ordinary engineer lane. A change to a model's logic, State,
-Rules or behaviour, or to what a vector test asserts, goes through an implementer round.
+markers. Such edits land as an ordinary engineer lane. A change that reshapes a model's logic,
+State or Rules and keeps every behaviour is a [repair lane](#repair-lanes). A change to
+behaviour, or to what a vector test asserts, goes through a round.
 
 Use `gpt-6.2-sol` for lane sub-agents unless Jim selects another model for the task.
 
@@ -115,13 +120,49 @@ repository.
 
 | Material | observer | adversary | implementer | blind reviewer | integrator | root |
 | --- | :-: | :-: | :-: | :-: | :-: | :-: |
-| the original (bank logs, ROM, records, decode notes, `verify`'s addresses) | yes | yes | - | - | yes | yes |
-| the spec and its vectors | yes | yes | yes | vectors only | yes | yes |
-| the clean model's code and tests | after import | yes | writes it | yes | yes | yes |
-| the old engine code | yes | yes | - | - | deletes it | yes |
+| the original (bank logs, ROM, records, decode notes, gaps notes, `verify`'s addresses) | yes | yes | - | - | yes | yes |
+| every behaviour spec | yes | yes | yes | - | yes | yes |
+| every vector file | yes | yes | yes | yes | yes | yes |
+| every clean crate's code and tests | after import | yes | writes them | yes | yes | yes |
+| `game`, `data`, `import` and the old engine code | yes | yes | - | - | wires and deletes | yes |
 
-Blind reviewers receive their code-only export. The implementer's material states coding
-standards only, and feedback carries concrete shape findings from review.
+The implementer's material states coding standards only, and feedback carries concrete shape
+findings from review.
+
+### The export
+
+The implementer's export holds the whole clean workspace
+([MODEL §1 decision 43](../architecture/MODEL.md#1-the-goal-and-what-is-exact)):
+
+- every crate under `crates/clean` and `crates/vector_file`, with the workspace's toolchain,
+  lint and Clippy configuration and the allow-listed registry crates vendored;
+- every behaviour spec in `docs/behaviours/` and every vector file in `scenarios/vectors/`, and
+  no decode note, gaps note, survey or source list beside them;
+- DESIGN, MECHANISMS, the implementer skill, CLEANROOM.md and the brief.
+
+The blind reviewer's export holds the same crates and vector files, the blind-reviewer skill and
+its brief, without the specs, DESIGN, MECHANISMS, CLEANROOM.md or a test that reads `docs/`. Its
+brief lists the files the round changed. Neither export holds `game`, `data`, `import`,
+`verify`, `oracle`, the records or any history.
+
+**The checks in the room.** `cleanroom test` runs in the box over the whole workspace: the code
+rules of [MODEL §4](../architecture/MODEL.md#4-gates-and-lints) on every clean crate, the scan
+on the files the session changed, `cargo fmt --check`, `cargo clippy --workspace --all-targets
+-- -D warnings` and `cargo test --workspace`, which runs every domain's vector and spec tests.
+Decision 43 also puts in the room what CI runs on the clean crates short of replay: the
+dependency rows against the manifests, the shared-mechanism list and the specs' source
+references. Until `cleanroom test` runs them, the root runs `cargo checks crate-rules`, the
+`deny` and `mechanisms` suites and the doc links on the import's branch, and sends a failure
+back to the implementer as an import refusal.
+
+**What the tools do today.** `cargo cleanroom export` and `cargo cleanroom import` still build
+the single-crate export: the export holds `types`, the crate named by the domain's name with
+dashes as underscores, `vector_file`, and that domain's spec and vector file, and scaffolds that
+crate when it doesn't exist; the import applies commits to `types` and that crate only. For a
+domain whose area crate has another name, the export would make a new crate. Bringing both
+tools to this section is the first [work item](#work-items) of the resumed clean room, and no
+confined round launches before it lands. Mechanism specs, spec gates and repair lanes don't wait
+for it.
 
 ## One engine, built from shared mechanisms
 
@@ -129,12 +170,22 @@ Each round builds one domain, and every domain is part of one engine. Each role 
 engine's shared parts, so the tenth domain of a shape adds rows, not a tenth copy:
 
 - **The mechanisms the models share** are listed in [MECHANISMS](MECHANISMS.md), each a module of
-  `crates/clean/types`. The observer states a domain's quantities, clocks and schedules as rows of a
-  listed mechanism wherever one has their shape, and names the mechanisms in the spec's header. The
-  implementer's export carries the list, and the implementer builds with those mechanisms. A shape
-  two domains share that no mechanism holds becomes a mechanism item: the root runs it as a round of
-  its own in `types`, and the next round of each domain that holds the shape builds with it. `cargo
-  checks mechanisms` holds the list to the modules of `types`, and its domain modules only shrink.
+  `crates/clean/types` or `crates/clean/render`. The observer states a domain's quantities, clocks
+  and schedules as rows of a listed mechanism wherever one has their shape, and names the
+  mechanisms in the spec's header. The implementer's export carries the list, and the implementer
+  builds with those mechanisms.
+- **Specs are cut by mechanism first.** A domain that is a case of a larger mechanism (the room
+  loader, the draw list, the music request, the actor) has that mechanism's spec before its own
+  first spec. The mechanism spec names the area crate that owns the mechanism, and the domain's
+  spec states its rows. A shape two domains share that no mechanism holds becomes a mechanism
+  item: its spec first, then a round in the crate that owns it, or a repair lane when moving the
+  copies together keeps every behaviour. `cargo checks mechanisms` holds the list to the modules
+  of `types` and `render`, and the domain modules of `types` only shrink.
+- **An exchange has one type, the receiver's.** A request, offer, report or event one domain
+  gives another is the receiving crate's type, and a reply is the type of the crate that receives
+  its request, or `types` where that would make the two crates depend on each other. The
+  spec names it by its path; the round that first needs one adds it to the receiving crate
+  before it uses it.
 - **The engine's design doc** in `docs/architecture` names the engine's parts and seams. The
   spec gate checks a spec's fit against it and against the mechanisms.
 
@@ -160,9 +211,15 @@ Each step names its owner, what it waits for, and its done-condition.
 ```
 
 1. **Spec** (observer). Done when:
+   - where the domain is a case of a mechanism (the room loader, the draw list, the music
+     request, the actor), that mechanism's spec exists, on `main` or on the round's branch below
+     the domain's spec, and names its area crate;
    - `docs/behaviours/<domain>.md` states every rule in arm form, its header names the
      mechanisms of [MECHANISMS](MECHANISMS.md) its rows belong to, and each quantity, clock or
-     schedule that a listed mechanism or a landed spec already has is stated as rows of it;
+     schedule that a listed mechanism, a mechanism spec or a landed spec already has is stated
+     as rows of it;
+   - its header names each type the domain gives to or takes from another domain by its path in
+     the receiving crate, and marks each one the round must add there first;
    - `scenarios/vectors/<domain>.toml` holds recorded and constructed vectors;
    - each entry whose switch is `Parameter` has at least one vector at a value other than the
      reference one: a vector that names the entry and overrides the reference rules (the
@@ -178,15 +235,21 @@ Each step names its owner, what it waits for, and its done-condition.
    - the doc links pass.
 2. **Brief** (root), after 1. Done when the brief:
    - names only spec entries and shape findings;
+   - names the domain's area crate and module, and the neighbouring crates whose mechanisms the
+     spec's rows belong to;
    - passes the scan, which `cargo cleanroom export` and `cargo cleanroom run` run before
      they take a brief.
 3. **Spec gate** (adversary), after 1 and 2, on a domain's first spec and on a spec delta that
    adds a mechanism (a new table, interpreter or kind of state) or crosses into another domain
    (MODEL §1 decision 20). It gates the spec and the brief together, and checks its design fit,
    the mechanism its quantities and schedules are rows of. That is a landed mechanism of
-   [MECHANISMS](MECHANISMS.md) or a planned one of [engine](../architecture/engine.md). A spec
-   with its own stage machine, fade, list interpreter, slot store, cue or bounded wait uses the
-   shared mechanism or cites an approved design issue. Done on a verdict of LAUNCH. DESIGN
+   [MECHANISMS](MECHANISMS.md), a mechanism spec or a planned one of
+   [engine](../architecture/engine.md). A spec with its own stage machine, fade, list
+   interpreter, slot store, cue or bounded wait uses the shared mechanism or cites an approved
+   design issue, and a spec that describes a second sequence for something a mechanism spec
+   covers gets REWORK. It also checks each exchange the header names is the receiving crate's
+   type, not restated, and that the types the spec names follow decision 43's names and ranges.
+   Done on a verdict of LAUNCH. DESIGN
    DECISION sends the spec to the root, who rules or opens a design issue before the launch.
    LAUNCH AFTER FIXES sends numbered findings to their owners (the observer for the spec, the
    root for the brief). The adversary re-gates the delta only when a fix changes a decision, an
@@ -206,11 +269,16 @@ Each step names its owner, what it waits for, and its done-condition.
    than the one the last passing probe recorded beside the lane folders, and `run` refuses to
    start without such a probe. On a new CLI, read what it changes in the flags `run` passes,
    delete the record and probe again. Done on `LAUNCH OK`. A new domain is named
-   `<area>-<name>`, its area from `domains.toml`, and its first export creates its
-   crate at `crates/clean/<area>_<name>`.
-6. **Implement** (implementer, confined). Done when every vector passes or is listed as a gap,
-   and `cleanroom test` passes: the code rules, the scan on the changed files, fmt, clippy
-   and the tests. The lexicon stays outside the box: `cleanroom test` sends the changed files to
+   `<area>-<name>`, its area from `domains.toml`, and is a module of an existing area crate:
+   the root adds its `[[model]]` entry, with that `crate`, on the round's branch before the
+   export. The export is [the whole clean workspace](#the-export).
+6. **Implement** (implementer, confined), in the domain's module of its area crate. Where the
+   spec's rule is a row of something a neighbouring crate does, the implementer extends that
+   crate's mechanism and makes both use it; where the spec marks an exchange type to add, it
+   adds it to the receiving crate first. Done when every vector of the domain passes or is
+   listed as a gap, every vector of each other domain the round touched still passes, and
+   `cleanroom test` passes: the code rules, the scan on the changed files, fmt, clippy and the
+   tests. The lexicon stays outside the box: `cleanroom test` sends the changed files to
    the relay, which runs the scan on the host and answers each file's hit count and line
    numbers, never the words. Each file's start is the export's first commit as the lane folder's
    baseline holds it, never what the box sends, and a scan costs the bytes of the lines that start
@@ -224,42 +292,42 @@ Each step names its owner, what it waits for, and its done-condition.
    `.git` is not the folder the export made, whose config differs from the exported bytes, whose
    info or hooks is not empty, or which holds anything but objects, refs, HEAD, the index, logs, the
    last commit message and ORIG_HEAD beside them, a history that doesn't start at the export's
-   commit, and a commit that touches anything but the manifest and the Rust files under `src/` and
-   `tests/` of the shared types and the model (an attributes file, a build script, cargo
-   configuration or a hidden file among them). It then reruns the code rules on the export's head,
-   each file read as git stores it, the scan on each file the commits add or change (a hit that
-   file didn't hold at the export's start is refused; the trunk's own hits don't block). The
-   root reviews the mirror markers at the start of function bodies under
-   [K10](../architecture/PRINCIPLES.md#coding-principles) and updates the spec's source references
-   from the implementer's report. For a new crate it first commits the export's empty crates with
-   their rows in `deny.toml` and the crate's `[[model]]` entry in `domains.toml`. When the spec has
-   Parameter entries and the domain has no rule owners file, it names the file and the entries it
-   must cover. It applies the commits to the lane branch, takes the branch back if the export's
-   crates break the capability rule (clippy's forbidden lints), then lints every clean crate in the
-   workspace: an export holds one domain's model and `types`, so a change to `types` can break a
-   crate its implementer never saw. Both lints run in the box, never on the host, since compiling
+   commit, and a commit that touches anything but the manifests and the Rust files under `src/` and
+   `tests/` of the existing clean crates (an attributes file, a build script, cargo configuration, a
+   hidden file or a new crate among them; [the tool](#the-export) still accepts only `types` and the
+   domain's crate). It then reruns the code rules on the export's head, each file read as git stores
+   it, the scan on each file the commits add or change (a hit that file didn't hold at the export's
+   start is refused; the trunk's own hits don't block). The root reviews the mirror markers at the
+   start of function bodies under [K10](../architecture/PRINCIPLES.md#coding-principles) and updates
+   the specs' source references from the implementer's report. A manifest change that adds a
+   dependency between clean crates gets its rows in `deny.toml` and [crates](../../crates/README.md)
+   in the root's commit after the import. When the spec has Parameter entries and the domain has no
+   rule owners file, it names the file and the entries it must cover. It applies the commits to the
+   lane branch, takes the branch back if the export's crates break the capability rule (clippy's
+   forbidden lints), then lints every clean crate in the workspace, the trusted repeat of the
+   implementer's own workspace check. Both lints run in the box, never on the host, since compiling
    runs any build script or proc macro the commits hold. The import writes the branch's clean crates
    to a workspace of their own in the lane folder, with the allow-listed registry crates vendored
    into it as the export does, and cargo builds it `--frozen` with no network, the workspace
-   read-only, a fresh `CARGO_HOME` in the box's `/tmp` and only the target folder
-   writable. Done on `IMPORT OK`. A refusal goes back to the same implementer's
-   export as a short follow-up session (`cargo cleanroom run DOMAIN BRIEF`): the brief quotes
-   each finding (file, line, the rule it breaks) in the coding standards' words, and the import
-   runs again.
+   read-only, a fresh `CARGO_HOME` in the box's `/tmp` and only the target folder writable. Done on
+   `IMPORT OK`. A refusal goes back to the same implementer's export as a short follow-up session
+   (`cargo cleanroom run DOMAIN BRIEF`): the brief quotes each finding (file, line, the rule it
+   breaks) in the coding standards' words, and the import runs again.
    A clippy failure names the crates and leaves the patches applied:
    - a **mechanical** fix (a parameter by value instead of by reference, a derive, `assert_eq!`
      for `assert!(a == b)`, an import path; no item's logic changed) is the root's own commit,
      right after the import, titled `[exact]` and naming the lint it answers. The round gate
      checks it;
-   - anything else goes back to an implementer: this domain's when its `types` change
-     wasn't needed, the broken crate's next round when it was;
+   - anything else goes back to this round's implementer, whose workspace held the broken crate;
    - an integrator never edits a clean crate. A fix it finds it needs is a finding for the root.
 8. **Blind review** (blind reviewer, confined), after 7, on a domain's first round and when the
-   last round gate asked for one (MODEL §1 decision 20). The root makes a code-only export (the
-   model, its tests and the vector file) of the lane branch with
+   last round gate asked for one (MODEL §1 decision 20). The root makes the code-only export of
+   [the export](#the-export) from the lane branch with
    `cargo cleanroom launch --review --commit BRANCH DOMAIN BRIEF`, which runs the review on it as
-   `DOMAIN-review`. Done on its report. The root compares the review's "what the code
-   does" with the spec: where the reviewer misread the code, the code doesn't explain itself.
+   `DOMAIN-review`; the brief lists every file the round changed, the neighbours' included, and
+   the reviewer reviews those as one diff. Done on its report. The root compares the review's
+   "what the code does" with the spec: where the reviewer misread the code, the code doesn't
+   explain itself.
 9. **Integrate** (integrator), after 7. Done when:
    - the engine runs the model through an adapter, which holds the model's State as the
      engine's, a plain value the one codec writes (MODEL §1 decisions 21 and 29); unavailable
@@ -268,7 +336,9 @@ Each step names its owner, what it waits for, and its done-condition.
      State, declared observations and inputs, null evidence and available complete continuations;
    - the old code it replaces is deleted;
    - the game code it adds is platform code ([Game holds the platform](#game-holds-the-platform)),
-     and `cargo checks game-boundary origin/main` passes;
+     and `cargo checks game-boundary origin/main` passes, so game gains no decision; it adds no
+     `match` that converts one clean type into another, which no check counts yet and the round
+     gate reads for;
    - the narrow checks pass at the head the integrator hands to the gate
      ([lane](../../.agents/skills/lane/SKILL.md#prove-it)): `--affected`, the affected suites,
      the affected crates' tests and replay cases, prereview, the required witnesses whose code
@@ -301,16 +371,27 @@ Each step names its owner, what it waits for, and its done-condition.
        gives the `Engine growth:` line for the landing body: the feature or the readability gain
        those lines buy. A net gain without one is a finding for the integrator, and so is code
        crammed to save lines.
-    5. The gate says whether the next round needs a blind review.
-    6. A finding that only corrects wording (stale docs, a gaps line, a ledger record's
+    5. Duplication is measured on the round's whole diff against its base, and the round may
+       not raise it (decision 43). The gate runs the Rust runner's duplication unit
+       (`gate rust release --checks=duplication --suites= --duplication-base=origin/main .`,
+       as [BUILDING](../BUILDING.md) shows), which must report no new clone; `cargo checks
+       mechanisms origin/main`, whose domain modules of `types` only shrink; `cargo checks
+       copies origin/main`, which refuses a block game copies from `verify` or `import`; and
+       `cargo checks game-boundary origin/main`, whose decisions only shrink. It reads the diff
+       for what no check counts yet: two types with equal fields, a public name defined twice in
+       `crates/clean`, a conversion between two clean types, and a module added to `types` that
+       one area crate reads. Each is a finding, and so is a new rule that copies one a
+       neighbour's mechanism already states.
+    6. The gate says whether the next round needs a blind review.
+    7. A finding that only corrects wording (stale docs, a gaps line, a ledger record's
        description, a missing limit) is fixed by the root on the landing branch. The adversary
        re-reads it in the same pass.
-    7. A finding that changes what a spec rule says, a vector, the model or a replay outcome goes
+    8. A finding that changes what a spec rule says, a vector, the model or a replay outcome goes
        to its owner: the integrator for the replay provider and the adapter, the next round's
        queue for model shape and spec gaps. A small integration finding goes back to the same
        integrator lane, resumed briefly. The adversary re-reads the fix in the same pass, and
        re-gates only when the fix changes a decision, an interface or a vector.
-    8. With the fixes in, the integrator runs the narrow checks the fixes touch and hands the
+    9. With the fixes in, the integrator runs the narrow checks the fixes touch and hands the
        head over.
 11. **Land** (root): the spec, the import and the integration of the round together, each
     as its own commits. On the round's branch the root moves a plan domain's `status` in
@@ -327,9 +408,10 @@ Each step names its owner, what it waits for, and its done-condition.
     `Engine growth:` line when the engine grows: the land tool stops a growing landing without
     one. The Rust runner's duplication unit flags new Rust clones against origin/main.
 12. **Queue** (root). Every gap goes to the observer, and every shape finding to the next brief.
-    A finding that names a shape another domain also holds is a mechanism item: the root runs it
-    as its own round in `types` before the next behaviour round of either domain, and lists the
-    new mechanism in [MECHANISMS](MECHANISMS.md).
+    A finding that names a shape another domain also holds is a mechanism item: its mechanism
+    spec, then a round in the area crate that owns the shape, or a repair lane when moving the
+    copies together keeps every behaviour, before the next behaviour round of either domain. A
+    new module of `types` or `render` is listed in [MECHANISMS](MECHANISMS.md).
     So does every item two blind reads name, a zero-cost one (a name, a wrong doc, an
     unreachable arm) included. The shape findings that remove code run as a cut round before the
     domain's next behaviour round, or the queue says why none is due (decision 19).
@@ -340,9 +422,10 @@ Each step names its owner, what it waits for, and its done-condition.
 
 **A manageable amount.** The root runs as many lanes at
 once as the machine and CI hold: disk for each building lane's own `target/` (about 5 GB) with
-room to spare, and GitHub's limit of 20 concurrent jobs. Outside a group, at most one round is
-in flight per model, so a domain with two models may have one round on each. A group's stack may
-hold several rounds of one model, each on the step below. The root names each lane to Jim
+room to spare, and GitHub's limit of 20 concurrent jobs. Each area crate, and `types`, has one
+writer at a time: a round in flight writes its domain's area crate and the neighbours its brief
+names, and rounds or repair lanes in flight at once write disjoint crates. Rounds that write one
+area crate run as one group's stack, each on the step below. The root names each lane to Jim
 when it starts, and reports its result when it ends. Within that limit, the dependencies below
 decide what may overlap.
 
@@ -392,10 +475,10 @@ both.
 | --- | --- | --- |
 | observer | any step | reads the original and writes its own domain's files |
 | adversary | any step | one gate per subject |
-| implementer | any step | `crates/clean/types` is shared: an implementer builds with its mechanisms as they stand, and a change to a mechanism runs as its own round, which the next round of each domain that uses it builds on. When two implementers add to `types` at once, the second import rebases on the first |
+| implementer | any step | the clean crates are shared: implementers in flight at once write disjoint crates, as their briefs name. A round whose implementer changed a crate another round in flight writes is imported after that round lands, rebased onto it |
 | blind reviewer | any step | none |
 | integrator | integration or gate | both touch the engine and `crates/verify`: the landing picks the second onto the first, and the second rebases only at a conflict |
-| engineer | any step | its files lie outside every running round |
+| engineer | any step | its files lie outside every running round; a repair lane writes no crate a round in flight writes |
 | coordinator | another group's steps | its group's files; it briefs and rules inside its group and lands nothing |
 | root | none | it alone exports, imports and lands; one landing at a time, of one change, a batch of reviewed ones or one group's stack (or its ready prefix) |
 
@@ -425,6 +508,11 @@ Each work issue contains:
 - **Evidence:** the landed commit and PR for code, the reviewed result for research, applicable
   test/CI receipts, and actual versus intended results, including unchanged figures. For a
   delivered feature, link its [design review at a feature's end](#whole-engine-design-review).
+
+A round's work issue names the domain's area crate and the mechanism spec it builds on. A
+mechanism spec is a work issue of its own, a blocked-by link of each domain spec that states its
+rows. The first work item of the resumed clean room brings `cargo cleanroom export` and `cargo
+cleanroom import` to [the export](#the-export), and every confined round is blocked by it.
 
 The issue type is its kind: Task for a work issue, Feature for a milestone or umbrella whose work
 is its sub-issues, and Bug for a defect. An issue awaiting scope or priority has no type, and

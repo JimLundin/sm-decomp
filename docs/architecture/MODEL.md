@@ -277,11 +277,10 @@ Jim's decisions, 2026-11-12, on the review of the project's direction:
     scheduling rule. Decision 27 still governs session plans and reviews. The root checkpoints
     work that needs to resume after the dev VM deallocates
     ([PROCESS](../cleanroom/PROCESS.md#sessions)).
-42. **The clean room is paused while the clean crates are repaired** (Jim, 2026-12-06). Each
-    confined implementer saw one spec and `types` and no sibling crate, so the rounds wrote the
-    same mechanism many times, near-duplicate types and their conversions, and left behaviour
-    in game. Until Jim approves a revised round procedure, no confined round starts, and §5's
-    export, box, brief scans and `Role: implementer` trailer bind no work.
+42. **Repair lanes reshape the clean crates without changing behaviour** (Jim, 2026-12-06; the
+    pause of confined rounds it began ended with decision 43). Each confined implementer saw one
+    spec and `types` and no sibling crate, so the rounds wrote the same mechanism many times,
+    near-duplicate types and their conversions, and left behaviour in game.
     - **Repair lanes change the clean crates.** A repair lane is an ordinary engineer lane that
       reads every clean crate, the specs and the vectors, and moves, merges and reshapes code
       across crates to [DESIGN](../cleanroom/DESIGN.md). Moving a decision from game into the
@@ -295,15 +294,60 @@ Jim's decisions, 2026-11-12, on the review of the project's direction:
       verify's addresses, and the clean crates still hold no address or original name. Decisions
       10 and 23 and §5's leak rule stand, and the commit-tier checks on the clean crates still
       run.
-    - **The order.** The game boundary comes first: one runner over a clean schedule, with the
-      scenes' hand-written loops gone. Then each mechanism that `main` holds two or more copies
-      of. A mechanism with one instance waits for its second. Lag (T1), the sound replies (U1),
-      the app and every new behaviour wait behind both; for the pause this replaces decision
-      24's needs list.
     - **The measure.** Beside the frames played alone, each session review reports game's code
       lines and boundary decisions, the clean crates' code lines and the count of borrowed
       inputs.
-    - **The pause ends** when Jim approves a round procedure written from what the repair found.
+43. **The clean room resumes, with the clean workspace open to the implementer** (Jim,
+    2026-12-07). The barrier against the original stands as §5 states it: the observer, the
+    adversary, the integrator and the root read the original, and the implementer and the blind
+    reviewer never do. Specs and vectors, the spec gate, the blind review, the round gate and
+    indexed replay as the proof stand too. Hiding the clean crates from each other bought no
+    protection, since they hold nothing of the original, and cost the copies decision 42
+    repaired. So:
+    - **The export is the whole clean workspace.** The implementer receives every crate under
+      `crates/clean`, `vector_file`, every behaviour spec and every vector file; the blind
+      reviewer receives the same without the specs. Nothing derived from the original enters:
+      no decode notes, gaps notes, bank logs, records, `verify`, `import`, `data` or `game`.
+    - **A round works in an area crate.** The area crates are the crates of `crates/clean`
+      but `types`; `actors` and `collision` join them when their design is approved. A domain
+      is a module of its area crate, which its `[[model]]` entry in
+      [domains.toml](domains.toml) names. A new crate needs a design issue Jim approves.
+    - **An exchange is defined once, by the side that receives it.** A spec that sends a
+      request, offer, report or event to another domain names that domain's existing type, and
+      the observer doesn't restate it. If the type doesn't exist, the round that needs it adds
+      it to the receiving crate first. A reply belongs to the request it answers, in the crate
+      that receives the request. Where the receiver can't hold it without a dependency cycle
+      between the two crates, the type goes in `types`.
+    - **The implementer extends its neighbours.** When a round's rule is a row of something a
+      neighbouring crate already does, the implementer extends that crate's mechanism and makes
+      both use it, rather than copy it. The round's diff is reviewed as a whole, and the vectors
+      of every domain it touches still pass.
+    - **Specs are cut by mechanism, then by place.** Before a domain's first spec, the observer
+      writes or cites the spec of the mechanism the domain is a case of: the room loader, the
+      draw list, the music request, the actor. A domain's spec states its rows of it. The spec
+      gate refuses a spec that describes a second sequence for something a mechanism spec
+      covers.
+    - **Game gets no decisions from a round.** A round is refused when `cargo checks
+      game-boundary` counts a decision more, or when game gains a `match` that converts one
+      clean type into another.
+    - **Names and ranges.** A public name is unique across `crates/clean` and carries its
+      domain (`FlightReport`, not `Report`). A counted or ranged quantity uses
+      `bounded_quantity!`. A yes or no is a `bool`. An order or a priority is an explicit list,
+      never an enum's declaration order. Two types with one meaning keep one variant order.
+    - **Nothing domain-specific in `types`.** `types` holds what at least two area crates read.
+      A domain's State, Rules and content types live with the domain.
+    - **The room runs the clean crates' checks.** The implementer's check in the export runs
+      what CI runs on the clean crates short of replay, and spec source references are checked,
+      not hand-kept.
+    - **Duplication is measured each round.** The round gate measures duplication in the clean
+      crates against the round's base, and a round may not raise it.
+    - **The order.** A mechanism that `main` holds two or more copies of comes before a
+      behaviour round that would add another; a mechanism with one instance waits for its
+      second. Behaviour rounds then follow decision 24's lowest rung. Repair lanes (decision 42)
+      stay the way to make a change that keeps every behaviour.
+
+    The round is [PROCESS](../cleanroom/PROCESS.md#a-round); the implementer's rules are
+    [DESIGN](../cleanroom/DESIGN.md).
 
 What this rules out: code whose structure is the original's routines. That means a function per
 bank routine, branches in the 65816's order, flags re-derived from `wrapping_sub`, and module docs
@@ -464,7 +508,8 @@ behaviour* is wrong. They don't decide *what code to write*. The order of the wo
 **A domain is a unit that can be verified on its own.** Its boundary is one the player sees:
 where the original splits one player-visible behaviour across systems (motion and pose
 selection), the domain spans both. A stand-in that answers from the oracle copies what it
-touches, so it is unverified; a domain that needs one merges with what it stands in for.
+touches, so it is unverified; a domain that needs one merges with what it stands in for. Its
+code is a module of its area crate (decision 43).
 
 **The round**, its steps, roles and who sees what, is [PROCESS](../cleanroom/PROCESS.md). This
 section holds the rules a round relies on.
@@ -483,16 +528,16 @@ leak is not a fixed one.
 
 **The clean room is enforced by construction, not by trust (Jim, 2026-11-07).** Every worktree
 shares one object store and every ref, so a sparse checkout is not enough. So:
-- **The implementer works in an export,** not a worktree: a fresh repository of one commit
-  that `cleanroom export` builds with `git archive` from a fixed list (the clean crates,
-  [DESIGN](../cleanroom/DESIGN.md), the domain's spec and vectors, the implementer skill). It
-  has no history, no other refs and no remote, and lives outside the home. Results come back
-  as patches, applied by `cleanroom import`, which reads the export through a mirror of its
-  objects alone, at most `CLEANROOM_MIRROR_MAX_MB` (1024). The box mounts the export's
-  .git/config, .git/info and .git/hooks read-only. Since a session can still move `.git`
-  aside and make another, `export` records the folder's inode and the config's bytes in the
-  lane folder, and `run` and `import` refuse an export whose `.git` differs from them or holds
-  anything a session's git doesn't leave.
+- **The implementer works in an export,** not a worktree: a fresh repository of one commit that
+  `cleanroom export` builds with `git archive` from a fixed list. The list is the clean workspace
+  decision 43 names, with [DESIGN](../cleanroom/DESIGN.md), MECHANISMS and the implementer skill;
+  [PROCESS](../cleanroom/PROCESS.md#the-export) says what the tool takes today. It has no history,
+  no other refs and no remote, and lives outside the home. Results come back as patches, applied by
+  `cleanroom import`, which reads the export through a mirror of its objects alone, at most
+  `CLEANROOM_MIRROR_MAX_MB` (1024). The box mounts the export's .git/config, .git/info and
+  .git/hooks read-only. Since a session can still move `.git` aside and make another, `export`
+  records the folder's inode and the config's bytes in the lane folder, and `run` and `import`
+  refuse an export whose `.git` differs from them or holds anything a session's git doesn't leave.
 - **The session runs in a box.** `cleanroom run` starts the agent in a container with no
   network whose file system is the export, the toolchain and the tool, so nothing else is
   there to read. The model's API is the one way out, through a relay that holds the
@@ -509,22 +554,24 @@ shares one object store and every ref, so a sparse checkout is not enough. So:
   - shape: enums whose variant order equals a RAM code's values, fields decoded as one word copied
     as-is;
 - **Briefs are saved and scanned before the spawn.** The root and the observer are relays too.
-- **The clean crates.** The model and the domain types an implementer needs live
-  in their own crates. They depend on each other, the standard library and the registry crates
-  of `tools/cleanroom/allowed_deps.txt` (decision 12); the root declares those in a clean
-  crate's `Cargo.toml`. They contain **no address, bank, RAM, ROM-code or original routine name
-  anywhere, comments included**; the scans refuse one. `data` stays on the observer side and
-  turns ROM bytes into the clean types at the edge. `deny.toml` holds the dependency rule and
-  `cargo checks crate-rules` refuses SNES address literals in `game`, `runtime` and `app`,
-  both in CI.
+- **The clean crates** are the area crates and `types` (decision 43). They depend on each other, the
+  standard library and the registry crates of `tools/cleanroom/allowed_deps.txt` (decision 12); the
+  root declares those in a clean crate's `Cargo.toml`. They contain **no address, bank, RAM,
+  ROM-code or original routine name anywhere, comments included**; the scans refuse one. `data`
+  stays on the observer side and turns ROM bytes into the clean types at the edge. `deny.toml` holds
+  the dependency rule and `cargo checks crate-rules` refuses SNES address literals in `game`,
+  `runtime` and `app`, both in CI.
 - **No addresses where an implementer can see them.** `Source:` lines live only in the observer's
   decode notes. The spec carries behaviour ids, summaries, kinds, switches, rules, parameters
   and vectors.
-- **Only implementer commits change the clean crates.** The import refuses any commit to them
-  that lacks the trailer `Role: implementer`. An integrator who needs a model change asks for it.
+- **A round changes the clean crates only through implementer commits.** The import refuses
+  any commit to them that lacks the trailer `Role: implementer`. Outside a round, a repair lane
+  (decision 42) or the engineer's mechanical edits change them, and neither changes behaviour.
+  An integrator who needs a model change asks for it.
 
-**What the implementer may read:** the clean room's design, its domain's spec and vectors, the
-replay's first differences, `data`'s public types, and the model code. **Not:** the bank logs or the asm,
+**What the implementer may read:** the clean room's design, the clean workspace (every clean
+crate, every behaviour spec and every vector file), the replay's first differences, and `data`'s
+public types. **Not:** the bank logs or the asm,
 `verify/src/{decode,source}.rs` (they hold WRAM addresses), the old module it replaces, and
 git history.
 
@@ -548,7 +595,8 @@ a spec shaped like them.
 
 **The spec template.**
 - **Header:** the domain's scope, what it reads from other domains and what it leaves to them,
-  and its notation.
+  its notation, the mechanism spec it states rows of, and each type it gives to or takes from
+  another domain, named in the crate that receives it (decision 43).
 - **Rules are arms.** Each rule is one bullet of the form `<conditions> → <outcome> [vectors]`,
   citing vectors or recorded frames that exist. Exact formulas are in backticks. `checked` is
   its own bullet.

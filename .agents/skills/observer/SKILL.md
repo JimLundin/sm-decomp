@@ -17,22 +17,28 @@ design doc in `docs/architecture` and the engine's current code for your domain.
 ## Write a spec
 
 1. **Scope.** Read your domain's entry in [domains.md](../../../docs/architecture/domains.md) and
-   the specs it borders. Done when the spec's header names what the domain reads from other
-   domains, what it leaves to them, and the old code it replaces: game's files and items, so the
-   round gate can read the integration's net change against them. Where the domain's inputs or
-   outputs are a kind another domain already names (the pad's buttons, a room cell, the room's
-   answers to Samus), the header names that shared type, so the integration needn't convert
-   (MODEL §1 decision 38). Add one standalone declaration under `## Header` or in the preamble
-   before the first section. Use the names from the Shared mechanisms table whose rows the spec
-   states. Separate them with commas, as in `Mechanisms: types::light, types::palette`.
-   Write `Mechanisms: none` when the spec states no rows of a shared mechanism.
-   A frame's order and a scene's hand-on are rules too. The spec states each one it needs, or
-   names the spec that does, so game runs only what a model gives.
-2. **Watch first.** Find the behaviour in the records before you read any routine: what changes
+   the specs it borders. Done when the spec's header names what the domain reads from other domains,
+   what it leaves to them, and the old code it replaces: game's files and items, so the round gate
+   can read the integration's net change against them. Each value the domain gives to or takes from
+   another domain is the type of the crate that receives it (the pad's buttons, a room cell, a music
+   request): the header names it by its path and never restates it, and marks one that doesn't exist
+   yet for the round to add to the receiving crate first (MODEL §1 decisions 38 and 43). The header
+   names the domain's area crate, and has one standalone `Mechanisms:` declaration under `## Header`
+   or in the preamble before the first section. Use the names from the Shared mechanisms table whose
+   rows the spec states. Separate them with commas, as in `Mechanisms: types::light,
+   types::palette`. Write `Mechanisms: none` when the spec states no rows of a shared mechanism. A
+   frame's order and a scene's hand-on are rules too. The spec states each one it needs, or names
+   the spec that does, so game runs only what a model gives.
+2. **Mechanism first.** Before a domain's first spec, find the mechanism it is a case of: the
+   room loader, the draw list, the music request, the actor. Cite its spec, or write it first as
+   its own spec and work item, naming the area crate that owns it. The domain's spec states its
+   rows of that mechanism, never a second sequence of its own. Done when the header names the
+   mechanism spec.
+3. **Watch first.** Find the behaviour in the records before you read any routine: what changes
    on screen and in her numbers, frame by frame, as each input changes it. Read the original's code
    only to pin down exact arithmetic and edge cases the records can't settle. Done when you can
    say, in player terms, every rule the domain follows.
-3. **Write the entries** to the template in [MODEL
+4. **Write the entries** to the template in [MODEL
    §5](../../../docs/architecture/MODEL.md#5-how-the-work-is-planned), in arm form. Group them by
    what a player sees. Done when every rule is an arm citing the vectors that check it, and every
    quantity has its units, a domain type and **Read by**. A quantity, clock, schedule or state with
@@ -42,7 +48,7 @@ design doc in `docs/architecture` and the engine's current code for your domain.
    is cited from that spec, not stated again. A shape another landed spec has and no mechanism
    holds is stated in that spec's form, and your report names it to the root as a mechanism item.
    The spec gate checks this (its design fit).
-4. **Vectors.** Take recorded ones from the records, naming the row and frame. Construct the
+5. **Vectors.** Take recorded ones from the records, naming the row and frame. Construct the
    cases no record reaches, and each switch's other variants. A vector holds RAM observations and
    invented content only (MODEL §1 decision 13). If a recorded case needs the game's content,
    name its row and frame in the decode notes for indexed replay. Construct a vector with
@@ -51,10 +57,10 @@ design doc in `docs/architecture` and the engine's current code for your domain.
    reference rules in the vector's `rules` table, the form the vector file's header states.
    Done when every arm that says `checked: oracle` has a vector and every constructed vector's
    values are worked by hand from the bank log.
-5. **Reference model.** Write a small model of your spec (Python, in `$TEMP/collab/<lane>/`) and
+6. **Reference model.** Write a small model of your spec (Python, in `$TEMP/collab/<lane>/`) and
    run it on every vector, and per frame over the cached records. Done when it agrees with every
    vector, and its agreement per frame beats a do-nothing model, with the counts stated.
-6. **Decode notes,** `docs/behaviours/<domain>.decode.md`. They hold:
+7. **Decode notes,** `docs/behaviours/<domain>.decode.md`. They hold:
    - the sources, by entry;
    - the RAM mapping;
    - the harness note: what is compared, what is skipped and why, and each mask with its named
@@ -62,13 +68,13 @@ design doc in `docs/architecture` and the engine's current code for your domain.
 
    Everything about addresses lives here, and nowhere in the spec. Done when an
    integrator could locate the records and wire the declared replay comparisons from the note.
-7. **Read it as the adversary will.** Look for routine-named headings, a step list that follows
-   a routine, an enum ordered like a RAM code, a word the lexicon flags, and a rule or a shape
-   another landed spec already states. Run
+8. **Read it as the adversary will.** Look for routine-named headings, a step list that follows
+   a routine, an enum ordered like a RAM code, a word the lexicon flags, a rule or a shape
+   another landed spec already states, an exchange type restated, and a name without its domain. Run
    `cargo cleanroom scan` on the spec and vectors,
    `uv run --frozen -q --project "$STANDARDS/checks" python -I -m checks gate rust commit --checks=doc-links --suites= .`, and
    `cargo checks mechanisms BASE` against the spec's base. Done when all three pass.
-8. **Commit** and push your branch. Report: scope, units, the mechanisms the spec states rows of and
+9. **Commit** and push your branch. Report: scope, units, the mechanisms the spec states rows of and
    any mechanism item for the root, the vectors (recorded and constructed), the reference model's
    agreement, the scan, open questions, and the head. Link the receipts and state which assigned
    rules still lack proof.

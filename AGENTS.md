@@ -9,7 +9,7 @@ Read only the relevant sections of linked references, and follow their explicit 
 | Task or role | Required reading before work |
 | --- | --- |
 | Repository engineer (tools, oracle, CI, docs) | [lane](.agents/skills/lane/SKILL.md), then [implement](.agents/skills/implement/SKILL.md) for an assigned change or [architecture-review](.agents/skills/architecture-review/SKILL.md) for an interface or ownership review |
-| Clean-crate repair | lane, then [the repair lane](docs/cleanroom/PROCESS.md#the-clean-room-is-paused) and [DESIGN](docs/cleanroom/DESIGN.md) |
+| Clean-crate repair | lane, then [the repair lane](docs/cleanroom/PROCESS.md#repair-lanes) and [DESIGN](docs/cleanroom/DESIGN.md) |
 | Root coordinator | lane, [root](.agents/skills/root/SKILL.md), [PROCESS](docs/cleanroom/PROCESS.md) |
 | Group coordinator | lane, [coordinator](.agents/skills/coordinator/SKILL.md), PROCESS's Roles, What can run at once and A round sections |
 | Observer, adversary, integrator | lane, the [role skill](docs/cleanroom/PROCESS.md#roles), PROCESS's Roles, Who sees what and A round sections; role skill steps select further references |

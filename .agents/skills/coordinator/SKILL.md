@@ -5,11 +5,11 @@ description: The sm-decomp group coordinator role. Run one group's rounds in ord
 
 # Coordinate a group
 
-A group is a set of rounds that share files or depend on each other
-([PROCESS](../../../docs/cleanroom/PROCESS.md#what-can-run-at-once)). Groups touch disjoint files,
-apart from the named shared registries, so they land without conflicts. You run one group so that
-the root isn't every round's bottleneck. The root keeps the barrier, the exports and imports, the
-landing, rulings that cross groups, and Jim.
+A group is a set of rounds that share files or depend on each other, such as the rounds that write
+one area crate ([PROCESS](../../../docs/cleanroom/PROCESS.md#what-can-run-at-once)). Groups touch
+disjoint files, apart from the named shared registries, so they land without conflicts. You run one
+group so that the root isn't every round's bottleneck. The root keeps the barrier, the exports and
+imports, the landing, rulings that cross groups, and Jim.
 
 ## Inputs
 
@@ -24,7 +24,8 @@ Your brief names the group and its issues in order, bottom first.
    wording lanes, each on its step's branch, each named by role, branch and the issue it works
    on, which the lane passes to `worktree add --issue N` to claim it. Each observer's brief names
    the mechanisms of [MECHANISMS](../../../docs/cleanroom/MECHANISMS.md) the domain's rows belong
-   to, and the landed specs that state a shape the domain shares. Each integrator's brief names
+   to, the mechanism spec it is a case of, the domain's area crate, and the landed specs that
+   state a shape the domain shares. Each integrator's brief names
    the module of game that runs the domain's stretch of play, and the platform its game code
    stays in ([PROCESS](../../../docs/cleanroom/PROCESS.md#game-holds-the-platform)). Send a
    small gate finding back to the lane that made the work, resumed briefly, rather than to a
