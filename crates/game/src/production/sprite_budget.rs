@@ -28,11 +28,7 @@ impl NmiBatch {
     }
 
     pub fn draw_counted(&mut self, draw: Draw, sprites: &SpriteDraw) -> Result<(), Refusal> {
-        let count = match draw {
-            Draw::Wrapping(count) | Draw::Capped(count) => usize::from(count.0),
-            Draw::Lone => 1,
-        };
-        if count != sprites.pieces.len() {
+        if usize::from(draw.pieces().0) != sprites.pieces.len() {
             return Err(Refusal::Pieces);
         }
         self.place_draws(&[(draw, sprites.pieces.as_slice())])

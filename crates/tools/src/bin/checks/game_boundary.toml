@@ -109,7 +109,7 @@ decisions = 12
 decisions = 9
 
 ["crates/game/src/production/played/flight/picture.rs"]
-decisions = 14
+decisions = 12
 
 ["crates/game/src/production/played/frame.rs"]
 decisions = 11
@@ -253,7 +253,7 @@ decisions = 4
 decisions = 15
 
 ["crates/game/src/production/sprite_budget.rs"]
-decisions = 11
+decisions = 9
 
 ["crates/game/src/production/weapons.rs"]
 decisions = 38
