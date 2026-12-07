@@ -16,9 +16,12 @@
 # `sprites`: each placed piece in the order the frame places it, `{ request, at = s | beyond = k,
 #   column, row, picture }` with `colours = 0`, `size = "small"`, `priority = 0` and
 #   `flip = "none"` unless given; `request` is the request's place in `requests`, from 0;
-#   `count = n` stands for n equal pieces at slots s, s + 1, ... (or past the end k, k + 1, ...).
+#   `count = n` stands for n equal pieces at slots s, s + 1, ... going round modulo the table's
+#   128 slots (after slot 127 comes slot 0), or past the end at k, k + 1, ...
+# `dropped`: the requests their window drops, in the order given; empty if absent.
 # `unshown`: `{ request, count }` for each draw the budget leaves pieces unshown; empty if absent.
-# `refused`: the requests whose draw the budget refuses, in order; empty if absent.
+# `refused`: the request of each draw the budget refuses, once per refused draw, in order: a
+#   `lone` request refused for each of its pieces is listed once per piece; empty if absent.
 # `hidden`: `{ from = a, to = b }`, the slots that show nothing once the frame's drawing ends, or
 #   `{}` when none.
 
@@ -76,6 +79,7 @@ requests = [
   { layer = "scene_objects", rank = 2, figure = "b", place = { x = 5, y = 5 }, placing = "capped", clip = "parks" },
 ]
 sprites = [{ request = 2, at = 0, column = 5, row = 5, picture = 2 }]
+dropped = [0, 1]
 hidden = { from = 1, to = 127 }
 
 [[vector]]
@@ -94,6 +98,7 @@ sprites = [
   { request = 0, at = 1, column = 18, row = 10, picture = 2 },
   { request = 2, at = 2, column = 20, row = 20, picture = 3 },
 ]
+dropped = [1]
 hidden = { from = 3, to = 127 }
 
 [[vector]]
@@ -107,6 +112,7 @@ requests = [
   { layer = "actors_last", rank = 1, figure = "a", place = { x = -129, y = 10 }, placing = "wrapping", clip = "wraps", window = { rows = { from = -128, to = 383 }, columns = { from = -128, to = 383 } } },
 ]
 sprites = []
+dropped = [0, 1]
 hidden = { from = 0, to = 127 }
 
 # Constructed: wrapping pieces.
@@ -271,7 +277,55 @@ sprites = [
 ]
 hidden = { from = 4, to = 127 }
 
+[[vector]]
+id = "C-parks-at-the-switch"
+source = "constructed"
+entries = ["SpritePiecesPark"]
+order = ["scene_objects"]
+figures = { a = [{ x = 0, y = -20, picture = 1 }, { x = 0, y = 0, picture = 2 }], b = [{ x = 0, y = -40, picture = 3 }, { x = 0, y = 0, picture = 4 }], c = [{ x = 0, y = 0, picture = 5 }, { x = 0, y = -100, picture = 6 }] }
+requests = [
+  { layer = "scene_objects", figure = "a", place = { x = 10, y = 240 }, placing = "capped", clip = "parks" },
+  { layer = "scene_objects", rank = 1, figure = "b", place = { x = 10, y = 255 }, placing = "capped", clip = "parks" },
+  { layer = "scene_objects", rank = 2, figure = "b", place = { x = 10, y = 256 }, placing = "capped", clip = "parks" },
+  { layer = "scene_objects", rank = 3, figure = "c", place = { x = 10, y = -1 }, placing = "capped", clip = "parks" },
+]
+sprites = [
+  { request = 0, at = 0, column = 10, row = 220, picture = 1 },
+  { request = 0, at = 1, column = 384, row = 224, picture = 2 },
+  { request = 1, at = 2, column = 10, row = 215, picture = 3 },
+  { request = 1, at = 3, column = 384, row = 224, picture = 4 },
+  { request = 2, at = 4, column = 10, row = 216, picture = 3 },
+  { request = 2, at = 5, column = 384, row = 224, picture = 4 },
+  { request = 3, at = 6, column = 10, row = 255, picture = 5 },
+  { request = 3, at = 7, column = 384, row = 224, picture = 6 },
+]
+hidden = { from = 8, to = 127 }
+
 # Constructed: sunk pieces.
+
+[[vector]]
+id = "C-sinks-at-the-switch"
+source = "constructed"
+entries = ["SpritePiecesSink"]
+order = ["scene_objects"]
+figures = { a = [{ x = 0, y = 10, picture = 1 }, { x = 0, y = 16, picture = 2 }], b = [{ x = 0, y = 0, picture = 3 }, { x = 0, y = -1, picture = 4 }], c = [{ x = 0, y = 0, picture = 5 }, { x = 0, y = 1, picture = 6 }] }
+requests = [
+  { layer = "scene_objects", figure = "a", place = { x = 10, y = 240 }, placing = "capped", clip = { sinks = { column_carry = false } } },
+  { layer = "scene_objects", rank = 1, figure = "b", place = { x = 10, y = 255 }, placing = "capped", clip = { sinks = { column_carry = false } } },
+  { layer = "scene_objects", rank = 2, figure = "b", place = { x = 10, y = 256 }, placing = "capped", clip = { sinks = { column_carry = false } } },
+  { layer = "scene_objects", rank = 3, figure = "c", place = { x = 10, y = -1 }, placing = "capped", clip = { sinks = { column_carry = false } } },
+]
+sprites = [
+  { request = 0, at = 0, column = 10, row = 250, picture = 1 },
+  { request = 0, at = 1, column = 10, row = 240, picture = 2 },
+  { request = 1, at = 2, column = 10, row = 255, picture = 3 },
+  { request = 1, at = 3, column = 10, row = 254, picture = 4 },
+  { request = 2, at = 4, column = 10, row = 240, picture = 3 },
+  { request = 2, at = 5, column = 10, row = 255, picture = 4 },
+  { request = 3, at = 6, column = 10, row = 240, picture = 5 },
+  { request = 3, at = 7, column = 10, row = 0, picture = 6 },
+]
+hidden = { from = 8, to = 127 }
 
 [[vector]]
 id = "C-sinks-on-screen"
@@ -435,6 +489,21 @@ sprites = [
   { request = 0, at = 2, column = 16, row = 0, picture = 3, colours = 7 },
 ]
 hidden = { from = 3, to = 127 }
+
+[[vector]]
+id = "C-colours-joined-overlaps"
+source = "constructed"
+entries = ["SpriteColoursOfAPiece"]
+order = [{ actors = 1 }]
+figures = { a = [{ x = 0, y = 0, picture = 1, row = 3 }, { x = 8, y = 0, picture = 2, row = 6 }] }
+requests = [
+  { layer = { actors = 1 }, figure = "a", place = { x = 0, y = 0 }, colours = { joined = 2 }, placing = "wrapping", clip = "wraps" },
+]
+sprites = [
+  { request = 0, at = 0, column = 0, row = 0, picture = 1, colours = 3 },
+  { request = 0, at = 1, column = 8, row = 0, picture = 2, colours = 6 },
+]
+hidden = { from = 2, to = 127 }
 
 [[vector]]
 id = "C-piece-passes-through"
@@ -715,7 +784,7 @@ entries = ["SpriteRequestsCountAgainstTheBudget", "SpriteFrameShowsEachPiece"]
 order = ["scene_objects", "samus"]
 figures = { many = [{ count = 127, x = 0, y = 0, picture = 1 }], a = [
   { x = 0, y = 0, picture = 2, row = 6 },
-  { x = 8, y = 0, picture = 3, size = "large" },
+  { x = 8, y = 0, picture = 3 },
   { x = 16, y = 0, picture = 4, priority = 2 },
 ] }
 requests = [
@@ -725,7 +794,7 @@ requests = [
 sprites = [
   { request = 1, at = 0, count = 127, column = 0, row = 0, picture = 1 },
   { request = 0, at = 127, column = 40, row = 40, picture = 2, colours = 6 },
-  { request = 0, beyond = 0, column = 48, row = 40, picture = 3, size = "large" },
+  { request = 0, beyond = 0, column = 48, row = 40, picture = 3 },
   { request = 0, beyond = 1, column = 56, row = 40, picture = 4, priority = 2 },
 ]
 hidden = {}
@@ -748,4 +817,23 @@ sprites = [
 ]
 unshown = [{ request = 3, count = 2 }]
 refused = [2]
+hidden = {}
+
+[[vector]]
+id = "C-count-refused-each-draw"
+source = "constructed"
+entries = ["SpriteRequestsCountAgainstTheBudget"]
+order = ["scene_objects"]
+figures = { full = [{ count = 128, x = 0, y = 0, picture = 1 }], eight = [{ count = 8, x = 0, y = 0, picture = 2 }], two = [{ count = 2, x = 0, y = 0, picture = 3 }], three = [{ count = 3, x = 0, y = 0, picture = 4 }] }
+requests = [
+  { layer = "scene_objects", figure = "full", place = { x = 0, y = 0 }, placing = "capped", clip = "parks" },
+  { layer = "scene_objects", rank = 1, figure = "eight", place = { x = 1, y = 1 }, placing = "lone", clip = "wraps" },
+  { layer = "scene_objects", rank = 2, figure = "two", place = { x = 2, y = 2 }, placing = "lone", clip = "wraps" },
+  { layer = "scene_objects", rank = 3, figure = "three", place = { x = 3, y = 3 }, placing = "wrapping", clip = "wraps" },
+]
+sprites = [
+  { request = 0, at = 0, count = 128, column = 0, row = 0, picture = 1 },
+  { request = 1, beyond = 0, count = 8, column = 1, row = 1, picture = 2 },
+]
+refused = [2, 2, 3]
 hidden = {}

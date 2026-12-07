@@ -21,7 +21,8 @@ picture shows, where its pieces are, the order of their pieces, the order of the
 and which placing each picture uses.
 
 **Leaves to others.** Each piece's place on the screen, its picture, palette, priority, flips
-and size, and their clipping to the screen, belong to the picture's domain. Turning a placed
+and size, and their clipping to the screen, belong to [the sprite draw list](sprite-draw-list.md)
+and the rows the picture's domain states there. Turning a placed
 piece into the console's sprite memory, the hidden slots included, is encoding and stays with
 the engine. The domain shows nothing itself; it gives each piece's slot.
 
