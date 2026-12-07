@@ -26,7 +26,7 @@ samus_intro_entry = { path = "../clean/samus_intro_entry" }
 samus_intro_turns = { path = "../clean/samus_intro_turns" }
 enemy_interactions = { path = "../clean/enemy_interactions" }
 shared_random = { path = "../clean/shared_random" }
-game_sprite_budget = { path = "../clean/game_sprite_budget" }
+render = { path = "../clean/render" }
 weapons_projectiles = { path = "../clean/weapons_projectiles" }
 scenes = { path = "../clean/scenes" }
 types = { path = "../clean/types" }

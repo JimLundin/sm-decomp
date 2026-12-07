@@ -1,6 +1,6 @@
 use enum_map::{Enum, EnumMap};
+use render::sprite_budget::{Draw, Pieces};
 use types::Pair;
-use types::sprite_budget::{Draw, Pieces};
 
 use crate::countdown::{CountdownPicture, PicturePlace, TimeLeft};
 

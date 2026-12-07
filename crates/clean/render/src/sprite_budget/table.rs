@@ -1,6 +1,6 @@
 use core::num;
 
-use types::sprite_budget::SlotsUsed;
+use super::draws::SlotsUsed;
 
 const SLOTS_PER_SETTING: u16 = 16;
 const SMALLEST_TABLE: u16 = 16;

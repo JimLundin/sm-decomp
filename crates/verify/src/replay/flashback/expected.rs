@@ -10,13 +10,13 @@ use game::{
 };
 use import::rom::{Lorom, RomAddress};
 use oracle_record::FrameRecord;
+use render::sprite_budget::Placing;
 use scenes::flashback::{
     Brain, BrainPhase, BreathStep, BurstPlace, BurstStep, ClipProgress, DrawRank, EncounterState,
     FlashBeats, FlashContents, FlashRow, FlashbackBurst, HoldBeats, ImagePalette, PairSchedule,
     PendingStart, PriorHits, Ring, RingPair, RingPath, RingStep, RoomBackgroundY, ShakeBeats,
 };
 use std::collections::BTreeSet;
-use types::sprite_budget::Placing;
 use types::{Colour, Pair, Parts, RowColours, Side, fixed};
 
 const BACKGROUND_Y: usize = 0x1997;

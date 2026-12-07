@@ -3,6 +3,7 @@
 use core::num::Wrapping;
 
 use enum_map::{EnumMap, enum_map};
+use render::sprite_budget::{Draw, Pieces, Placing};
 use scenes::flight::state::{
     Drift, Drifter, DriftingSprite, FlightMusic, FlightShows, FlightSprites, FlightStage,
     Keystroke, LabelPlace, Look, PieceOffset, RushSpeed, Scene, SceneSetup, SceneTurn, SpriteLooks,
@@ -17,7 +18,6 @@ use serde::Deserialize;
 use types::light::{FadeCount, Level, ScreenLight};
 use types::plane::{PlaneAngle, PlanePose, PlaneZoom, transform};
 use types::program::{At, Cursor, Frames, Program, Step, StepIndex};
-use types::sprite_budget::{Draw, Pieces, Placing};
 use types::{Colour, Fixed, Pair, fixed};
 
 #[derive(Deserialize)]

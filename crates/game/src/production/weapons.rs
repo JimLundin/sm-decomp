@@ -3,8 +3,8 @@ use crate::{
     state::video::{NmiBatch, OAM_SPRITES},
     weapons_projectiles_bridge::PowerContent,
 };
+use render::sprite_budget::Placing;
 use serde::{Deserialize, Serialize};
-use types::sprite_budget::Placing;
 use weapons_projectiles as beam;
 
 const BLOCK_PIXELS: u16 = 16;

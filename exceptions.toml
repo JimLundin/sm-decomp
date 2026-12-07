@@ -94,7 +94,7 @@ rule = "clippy::struct_excessive_bools"
 reason = "vector mirrors five independent facts"
 
 [[exception]]
-path = "crates/clean/game_sprite_budget/tests/vectors.rs"
+path = "crates/clean/render/tests/game_sprite_budget_vectors.rs"
 rule = "dead_code"
 reason = "the source says where a vector came from; the run ignores it"
 

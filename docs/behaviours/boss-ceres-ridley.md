@@ -1,6 +1,6 @@
 # Ceres Ridley and the escape, parts 1 to 3, the Ceres doors, the shaft as she arrives and Ridley's room as she enters: behaviour spec
 
-Mechanisms: types::bounded, types::palette, types::quake, types::sprite_budget
+Mechanisms: types::bounded, types::palette, types::quake, render::sprite_budget
 
 What the player sees the doors of the Ceres station do: a closed door that slides open as Samus
 comes near and shuts behind her once she has gone, the hiss it makes as it opens, the door in the

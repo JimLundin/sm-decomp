@@ -363,7 +363,7 @@ pub(super) fn draw(
     };
     let mut batch = NmiBatch::default();
     batch
-        .draw_sprites(types::sprite_budget::Placing::Wrapping, &draw)
+        .draw_sprites(render::sprite_budget::Placing::Wrapping, &draw)
         .map_err(super::super::sprite_refusal(None))?;
     batch.finalise_oam();
     let entries = batch

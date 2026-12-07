@@ -1,6 +1,7 @@
-use game_sprite_budget::{Rules, TableSize, begin_frame, draw};
+use render::sprite_budget::{
+    Draw, Pieces, Placing, Rules, SlotsUsed, TableSize, begin_frame, draw,
+};
 use serde::{Deserialize, Serialize};
-use types::sprite_budget::{Draw, Pieces, Placing, SlotsUsed};
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 struct Saved {

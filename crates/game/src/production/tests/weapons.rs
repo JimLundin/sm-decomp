@@ -418,7 +418,7 @@ fn room_mismatch_and_outside_muzzle_cannot_create_shots_or_requests() {
 fn wrapping_flying_picture_refuses_the_entire_opportunity() {
     use crate::production::weapons::{FlyingDraw, Opportunity};
     use crate::state::video::NmiBatch;
-    use types::sprite_budget::SlotsUsed;
+    use render::sprite_budget::SlotsUsed;
 
     let (mut production, _, _) = admit(state(128, 2));
     let previous = production.save().unwrap();

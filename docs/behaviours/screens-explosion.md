@@ -1,6 +1,6 @@
 # The station explosion
 
-Mechanisms: types::colour_effects, types::light, types::plane, types::program, types::sprite_budget
+Mechanisms: types::colour_effects, types::light, types::plane, types::program, render::sprite_budget
 
 F4 owns the cinematic after the escape elevator blacks out and saves. It takes
 `BeginStationExplosion` from the scheduler and sends `BeginZebesFlight` on the cut

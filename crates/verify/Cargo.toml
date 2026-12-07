@@ -26,6 +26,7 @@ rooms = { path = "../clean/rooms" }
 weapons_projectiles = { path = "../clean/weapons_projectiles" }
 enemy_interactions = { path = "../clean/enemy_interactions" }
 scenes = { path = "../clean/scenes" }
+render = { path = "../clean/render" }
 types = { path = "../clean/types" }
 data = { path = "../data" }
 import = { path = "../import" }

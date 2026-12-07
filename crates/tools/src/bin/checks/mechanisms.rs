@@ -7,7 +7,10 @@ use std::path::Path;
 use crate::changes;
 use crate::literals::{Token, lex};
 
-const TYPES: &str = "crates/clean/types/src/lib.rs";
+const CRATES: [(&str, &str); 2] = [
+    ("types", "crates/clean/types/src/lib.rs"),
+    ("render", "crates/clean/render/src/lib.rs"),
+];
 pub const LIST: &str = "docs/cleanroom/MECHANISMS.md";
 pub const SHARED: &str = "## Shared mechanisms";
 pub const DOMAIN: &str = "## Domain modules";
@@ -37,14 +40,23 @@ pub fn declared(lib: &str) -> BTreeSet<String> {
     names
 }
 
+pub fn qualified(krate: &str, lib: &str) -> BTreeSet<String> {
+    declared(lib)
+        .into_iter()
+        .map(|name| format!("{krate}::{name}"))
+        .collect()
+}
+
 fn row_module(line: &str) -> Option<String> {
     let first = line.strip_prefix('|')?.split('|').next()?;
-    let after = first.split("`types::").nth(1)?;
-    let name: String = after
-        .chars()
-        .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
-        .collect();
-    (!name.is_empty()).then_some(name)
+    CRATES.iter().find_map(|(krate, _)| {
+        let after = first.split(&format!("`{krate}::")).nth(1)?;
+        let name: String = after
+            .chars()
+            .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+            .collect();
+        (!name.is_empty()).then(|| format!("{krate}::{name}"))
+    })
 }
 
 pub fn listed(list: &str) -> (Vec<String>, Vec<String>) {
@@ -75,22 +87,22 @@ pub fn findings(
     let mut out = Vec::new();
     for name in rows.iter().filter(|name| !declared.contains(**name)) {
         out.push(format!(
-            "mechanisms: {LIST} lists `types::{name}`, which {TYPES} doesn't declare: remove \
-             its row"
+            "mechanisms: {LIST} lists `{name}`, which its crate's lib.rs doesn't declare: \
+             remove its row"
         ));
     }
     for name in declared.iter().filter(|name| !rows.contains(name)) {
         out.push(format!(
-            "mechanisms: {TYPES} declares `mod {name}`, which {LIST} doesn't list: build with \
-             the mechanism the list names for its shape, or add a row under \"Shared \
-             mechanisms\" with the rows it holds and the specs that state them"
+            "mechanisms: `{name}` is a module {LIST} doesn't list: build with the mechanism \
+             the list names for its shape, or add a row under \"Shared mechanisms\" with the \
+             rows it holds and the specs that state them"
         ));
     }
     if let Some(at_base) = at_base {
         let before: BTreeSet<String> = listed(at_base).1.into_iter().collect();
         for name in domain.iter().filter(|name| !before.contains(*name)) {
             out.push(format!(
-                "mechanisms: {LIST} adds `types::{name}` to the domain modules, which only \
+                "mechanisms: {LIST} adds `{name}` to the domain modules, which only \
                  shrink: a new module of types is a shared mechanism, or the State belongs in \
                  its domain's own crate"
             ));
@@ -104,11 +116,15 @@ pub fn findings(
 
 pub fn run(root: &Path, base: &str) -> Result<Vec<String>, String> {
     let base = changes::merge_base(root, base)?;
-    let lib = fs::read_to_string(root.join(TYPES)).map_err(|e| format!("{TYPES}: {e}"))?;
+    let mut declared = BTreeSet::new();
+    for (krate, path) in CRATES {
+        let lib = fs::read_to_string(root.join(path)).map_err(|e| format!("{path}: {e}"))?;
+        declared.extend(qualified(krate, &lib));
+    }
     let list = fs::read_to_string(root.join(LIST)).map_err(|e| format!("{LIST}: {e}"))?;
     let at_base = changes::file_at(root, &base, LIST)?;
     Ok(findings(
-        &declared(&lib),
+        &declared,
         &list,
         at_base.as_deref(),
         &spec_headers::changed(root, &base)?,

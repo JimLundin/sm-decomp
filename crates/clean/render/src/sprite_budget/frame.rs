@@ -1,6 +1,6 @@
-use types::sprite_budget::{Draw, Pieces, SlotsUsed};
+use super::draws::{Draw, Pieces, SlotsUsed};
 
-use crate::table::{Next, Placement, Rules, SlotIndex};
+use super::table::{Next, Placement, Rules, SlotIndex};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Drawn {

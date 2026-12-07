@@ -1,8 +1,8 @@
 use crate::flight::state::{FlightMusic, FlightStage, Scene, State, TypedLetter, WholePlace};
+use render::sprite_budget::Draw;
 use types::Colour;
 use types::light::ScreenLight;
 use types::plane::{PlaneTransform, transform};
-use types::sprite_budget::Draw;
 
 use crate::fade_rhythm::Rules;
 use crate::flight::drawing::{DrawnSprite, budget_draws, drawn};

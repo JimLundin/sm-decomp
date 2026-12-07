@@ -26,7 +26,6 @@ pub struct GameFrames(pub u16);
 pub mod quake;
 pub mod room_cell;
 pub mod save_files;
-pub mod sprite_budget;
 pub mod supplies;
 pub mod weapons;
 pub mod zebes;
