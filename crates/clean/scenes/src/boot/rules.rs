@@ -1,6 +1,7 @@
-use render::light::{AtEnd, FadeRow, Levels, Pace, Way};
+use render::light::{FadeRow, Levels};
 
 use crate::boot::state::LogoHoldFrames;
+use crate::fading::FadeBothWays;
 
 const REFERENCE_HOLD: LogoHoldFrames = LogoHoldFrames(120);
 
@@ -18,21 +19,11 @@ impl Rules {
 
     #[must_use]
     pub const fn logo_brightens(self) -> FadeRow {
-        FadeRow {
-            way: Way::Brighten,
-            step: self.fade_step,
-            pace: Pace::EVERY_FRAME,
-            at_end: AtEnd::Settles,
-        }
+        FadeBothWays::every_frame(self.fade_step).brightens()
     }
 
     #[must_use]
     pub const fn logo_dims(self) -> FadeRow {
-        FadeRow {
-            way: Way::Darken,
-            step: self.fade_step,
-            pace: Pace::EVERY_FRAME,
-            at_end: AtEnd::Settles,
-        }
+        FadeBothWays::every_frame(self.fade_step).darkens()
     }
 }

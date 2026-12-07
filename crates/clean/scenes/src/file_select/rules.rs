@@ -1,5 +1,6 @@
+use crate::fading::FadeBothWays;
 use crate::file_select::state::MenuPace;
-use render::light::{AtEnd, Due, FadeRow, Levels, Pace, Way};
+use render::light::{AtEnd, Due, FadeRow, Levels, Pace};
 use types::file_select::HelmetTurn;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -15,21 +16,21 @@ impl Rules {
     };
 
     pub(crate) const fn menu_brightens(self) -> FadeRow {
-        FadeRow {
-            way: Way::Brighten,
+        self.menu_fade().brightens()
+    }
+
+    pub(crate) const fn menu_dims(self) -> FadeRow {
+        self.menu_fade().darkens()
+    }
+
+    const fn menu_fade(self) -> FadeBothWays {
+        FadeBothWays {
             step: Levels::ONE,
             pace: Pace {
                 restart: self.menu_pace.restart(),
                 due: Due::AtZero,
             },
             at_end: AtEnd::SettlesKeepingCount,
-        }
-    }
-
-    pub(crate) const fn menu_dims(self) -> FadeRow {
-        FadeRow {
-            way: Way::Darken,
-            ..self.menu_brightens()
         }
     }
 }
