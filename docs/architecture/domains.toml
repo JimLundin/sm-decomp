@@ -148,6 +148,10 @@ name = "world-shaft-entry"
 crate = "rooms"
 
 [[model]]
+name = "world-room-loader"
+crate = "rooms"
+
+[[model]]
 name = "sprite-budget"
 crate = "render"
 
