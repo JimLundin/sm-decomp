@@ -35,20 +35,49 @@ fn a_case_borrows_what_its_own_index_defines() {
     let committed = phases(INDEX).unwrap();
     assert!(committed.iter().any(|phase| phase == "per frame"));
 
-    let mut other: toml::Table = toml::from_str(INDEX).unwrap();
-    other["borrowed"][OPERATION]["phase"] = "per field".into();
-    let selected = phases(&toml::to_string(&other).unwrap()).unwrap();
+    assert_eq!(
+        index_with_operations_edited(|_, table| Some(table.to_owned())),
+        INDEX
+    );
+    let other = index_with_operations_edited(|name, table| {
+        Some(if name == OPERATION {
+            table.replacen("phase = \"per frame\"", "phase = \"per field\"", 1)
+        } else {
+            table.to_owned()
+        })
+    });
+    let selected = phases(&other).unwrap();
     assert_eq!(selected.len(), committed.len());
     assert!(selected.iter().any(|phase| phase == "per field"));
     assert!(!selected.iter().any(|phase| phase == "per frame"));
 
-    let mut undefined = other.clone();
-    undefined["borrowed"]
-        .as_table_mut()
-        .unwrap()
-        .remove(OPERATION)
-        .unwrap();
-    assert!(Index::parse(&toml::to_string(&undefined).unwrap()).is_err());
-    other.remove("borrowed").unwrap();
-    assert!(Index::parse(&toml::to_string(&other).unwrap()).is_err());
+    let undefined =
+        index_with_operations_edited(|name, table| (name != OPERATION).then(|| table.to_owned()));
+    assert!(Index::parse(&undefined).is_err());
+    assert!(Index::parse(&index_with_operations_edited(|_, _| None)).is_err());
+}
+
+fn index_with_operations_edited(edit: impl Fn(&str, &str) -> Option<String>) -> String {
+    let mut text = String::new();
+    let mut operation: Option<(&str, String)> = None;
+    for line in INDEX.split_inclusive('\n') {
+        if line.starts_with('[') {
+            if let Some((name, table)) = operation.take() {
+                text.extend(edit(name, &table));
+            }
+            operation = line
+                .trim_end()
+                .strip_prefix("[borrowed.")
+                .and_then(|name| name.strip_suffix(']'))
+                .map(|name| (name, String::new()));
+        }
+        match &mut operation {
+            Some((_, table)) => table.push_str(line),
+            None => text.push_str(line),
+        }
+    }
+    if let Some((name, table)) = operation {
+        text.extend(edit(name, &table));
+    }
+    text
 }
