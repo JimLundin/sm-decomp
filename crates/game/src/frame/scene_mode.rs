@@ -103,7 +103,7 @@ pub(super) fn station_work(
     station: &explosion::State,
     handed_on: bool,
     continuing: impl FnOnce() -> Result<StationStage, departure::Fault>,
-) -> Result<SceneReport<samus_health::State, Oam>, departure::Fault> {
+) -> Result<SceneReport<player::health::State, Oam>, departure::Fault> {
     if handed_on {
         Ok(SceneReport::HandedOff(departure::hands_on(station)))
     } else {

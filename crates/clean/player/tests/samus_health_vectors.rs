@@ -1,4 +1,4 @@
-use samus_health::{
+use player::health::{
     EnergyAmount, EnergyLoss, Impact, PlayedFrame, ProtectionFrames, Rules, State, Warning,
     WarningSound,
 };

@@ -407,14 +407,14 @@ impl Actors {
                 .actor
                 .health
                 .play_frame(
-                    samus_health::Impact::Absent,
-                    &samus_health::Rules::REFERENCE,
+                    player::health::Impact::Absent,
+                    &player::health::Rules::REFERENCE,
                 )
                 .state
                 .protection;
         }
         if let Some(ring) = effects.ring_knockback {
-            let protection = samus_health::ProtectionFrames::new(ring.invincible_beats)
+            let protection = player::health::ProtectionFrames::new(ring.invincible_beats)
                 .ok_or(Fault::IntroRoomTurn)?;
             let hit = types::Hit {
                 side: ring.direction,

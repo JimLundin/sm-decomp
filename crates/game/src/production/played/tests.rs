@@ -76,17 +76,17 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
             screen: [render::Colour::BLACK; COLOURS],
             goal: [render::Colour::BLACK; COLOURS],
         },
-        health: samus_health::State {
-            energy: samus_health::EnergyAmount {
+        health: player::health::State {
+            energy: player::health::EnergyAmount {
                 whole: types::WholeEnergy::new(99).unwrap(),
                 fraction: 0,
             },
-            pending_loss: samus_health::EnergyLoss {
+            pending_loss: player::health::EnergyLoss {
                 whole: types::WholeEnergy::ZERO,
                 fraction: 0,
             },
-            warning: samus_health::Warning::Off,
-            protection: samus_health::ProtectionFrames::ZERO,
+            warning: player::health::Warning::Off,
+            protection: player::health::ProtectionFrames::ZERO,
         },
         hud: hud::HudState {
             countdown: hud::Countdown::Dormant,
@@ -397,7 +397,7 @@ pub(super) fn rules() -> Rules {
         appearance: player::appearance::Rules::VANILLA,
         camera: CameraRules::new(world_camera::Rules::REFERENCE),
         doors: rooms::doors::Rules::default(),
-        health: samus_health::Rules::REFERENCE,
+        health: player::health::Rules::REFERENCE,
         hud: interface_hud::Rules::reference(),
         ceres: boss_ceres_ridley::Rules::default(),
         arrival: scenes::arrival::Rules::REFERENCE,

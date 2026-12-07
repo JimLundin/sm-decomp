@@ -1,6 +1,6 @@
 use crate::replay::compare::Observation;
 
-pub(super) fn parts(health: &samus_health::State) -> [Observation; 6] {
+pub(super) fn parts(health: &player::health::State) -> [Observation; 6] {
     [
         ("health.energy.whole", health.energy.whole.get()),
         ("health.energy.fraction", health.energy.fraction),
@@ -8,7 +8,7 @@ pub(super) fn parts(health: &samus_health::State) -> [Observation; 6] {
         ("health.pending.fraction", health.pending_loss.fraction),
         (
             "health.warning",
-            u16::from(health.warning == samus_health::Warning::On),
+            u16::from(health.warning == player::health::Warning::On),
         ),
         ("health.protection", u16::from(health.protection.get())),
     ]

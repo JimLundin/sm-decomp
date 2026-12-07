@@ -3,8 +3,8 @@ use enemy_interactions::picture::{BodyChoice, ShaftPictureOpportunity, ShaftPict
 use player::appearance::{
     BodyDraw, OrdinaryBodyDraw, PassageDrawing, ProtectionTime, PushTime, RotatingView, ShaftView,
 };
+use player::health::{PlayedFrame, ProtectionFrames};
 use render::budget::Placing;
-use samus_health::{PlayedFrame, ProtectionFrames};
 use types::{Pair, Parity, Position};
 
 use crate::intent::SpriteDraw;

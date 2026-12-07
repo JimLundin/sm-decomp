@@ -71,6 +71,7 @@ name = "enemy-interactions"
 
 [[model]]
 name = "samus-health"
+crate = "player"
 
 [[model]]
 name = "world-quake"

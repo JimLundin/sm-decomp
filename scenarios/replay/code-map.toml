@@ -246,14 +246,14 @@ targets = [
 [[rule]]
 id = "samus-health/LowEnergyWarning"
 targets = [
-  { role = "model", path = "crates/clean/samus_health/src/lib.rs" },
+  { role = "model", path = "crates/clean/player/src/health.rs" },
   { role = "adapter", path = "crates/game/src/production/health_tail.rs" },
 ]
 
 [[rule]]
 id = "samus-health/PeriodicLoss"
 targets = [
-  { role = "model", path = "crates/clean/samus_health/src/lib.rs" },
+  { role = "model", path = "crates/clean/player/src/health.rs" },
   { role = "adapter", path = "crates/game/src/production/health_tail.rs" },
 ]
 
@@ -450,7 +450,7 @@ targets = [
 [[rule]]
 id = "samus-health/EnergyRefilled"
 targets = [
-  { role = "model", path = "crates/clean/samus_health/src/lib.rs" },
+  { role = "model", path = "crates/clean/player/src/health.rs" },
   { role = "adapter", path = "crates/game/src/production/played/zebes.rs" },
   { role = "navigation", path = "crates/verify/src/replay/landing_site.rs" },
   { role = "navigation", path = "docs/behaviours/samus-health.md" },
@@ -459,7 +459,7 @@ targets = [
 [[rule]]
 id = "samus-health/TailHit"
 targets = [
-  { role = "model", path = "crates/clean/samus_health/src/lib.rs" },
+  { role = "model", path = "crates/clean/player/src/health.rs" },
   { role = "adapter", path = "crates/game/src/production/health_tail.rs" },
   { role = "navigation", path = "crates/verify/src/replay/health_tail.rs" },
 ]
@@ -467,7 +467,7 @@ targets = [
 [[rule]]
 id = "samus-health/ProtectionTime"
 targets = [
-  { role = "model", path = "crates/clean/samus_health/src/lib.rs" },
+  { role = "model", path = "crates/clean/player/src/health.rs" },
   { role = "adapter", path = "crates/game/src/production/health_tail.rs" },
   { role = "navigation", path = "crates/verify/src/replay/health_tail.rs" },
 ]

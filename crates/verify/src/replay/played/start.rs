@@ -9,7 +9,7 @@ pub(super) struct Carried {
     pub(super) screens: [[types::ScreenKind; 25]; 2],
     pub(super) play_time: types::PlayTime,
     pub(super) language: types::options::Language,
-    pub(super) health: samus_health::State,
+    pub(super) health: player::health::State,
     pub(super) bindings: crate::replay::hud::Bindings,
     pub(super) appearance: connected::AppearanceInputs,
     pub(super) quake: effects::quake::State,

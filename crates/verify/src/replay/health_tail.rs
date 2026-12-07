@@ -6,7 +6,7 @@ use game::production::{
     health_tail::{Content, Context, Frame, Output, State},
 };
 use game::state::owned::OwnedState;
-use samus_health::{EnergyAmount, EnergyLoss, Impact, ProtectionFrames, Rules, Warning};
+use player::health::{EnergyAmount, EnergyLoss, Impact, ProtectionFrames, Rules, Warning};
 use serde::{Deserialize, Serialize};
 use types::WholeEnergy;
 
@@ -227,7 +227,7 @@ fn whole(wram: &[u8], at: usize, cut: Option<u64>) -> Result<WholeEnergy, Outcom
         .ok_or_else(|| data_failure(cut, "Health record energy range"))
 }
 
-pub(super) fn decode(wram: &[u8], cut: Option<u64>) -> Result<samus_health::State, Outcome> {
+pub(super) fn decode(wram: &[u8], cut: Option<u64>) -> Result<player::health::State, Outcome> {
     let energy = EnergyAmount {
         whole: whole(wram, 0x09c2, cut)?,
         fraction: word(wram, 0x0a4c, cut)?,
@@ -245,7 +245,7 @@ pub(super) fn decode(wram: &[u8], cut: Option<u64>) -> Result<samus_health::Stat
         .ok()
         .and_then(ProtectionFrames::new)
         .ok_or_else(|| data_failure(cut, "Health record protection range"))?;
-    Ok(samus_health::State {
+    Ok(player::health::State {
         energy,
         pending_loss,
         warning,

@@ -4,7 +4,7 @@ use interface_hud::{
     HudPictures, HudState, MiniMapInputs, MiniMapPower, MovedBy, Mute, Reserve, Room, SelectButton,
     SelectableItem, Selection, Status, StockAtStart,
 };
-use samus_health::{Impact, ProtectionFrames, WarningSound};
+use player::health::{Impact, ProtectionFrames, WarningSound};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -23,7 +23,7 @@ pub struct Context {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Rules {
-    pub health: samus_health::Rules,
+    pub health: player::health::Rules,
     pub hud: interface_hud::Rules,
 }
 
@@ -72,7 +72,7 @@ pub struct Output {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct State {
     origin_identity: [u8; 32],
-    health: samus_health::State,
+    health: player::health::State,
     hud: interface_hud::HudState,
     drawn_energy: u16,
     played: u64,
@@ -82,7 +82,7 @@ impl State {
     #[must_use]
     pub const fn new(
         origin_identity: [u8; 32],
-        health: samus_health::State,
+        health: player::health::State,
         hud: HudState,
         drawn_energy: u16,
     ) -> Self {
@@ -108,7 +108,7 @@ impl State {
     }
 
     #[must_use]
-    pub const fn health(&self) -> samus_health::State {
+    pub const fn health(&self) -> player::health::State {
         self.health
     }
 

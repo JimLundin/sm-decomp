@@ -3,8 +3,8 @@ use super::{Alone, Colours, Cut, Flow, LoadDestination, State};
 use crate::state::video::Oam;
 use data::assets::zebes::{EffectContent, Zebes};
 use enum_map::EnumMap;
+use player::health::{EnergyAmount, EnergyLoss, ProtectionFrames, Warning};
 use render::colour_effects::{ColourEffectRef, ColourEffectsState};
-use samus_health::{EnergyAmount, EnergyLoss, ProtectionFrames, Warning};
 use scenes::zebes::content::{
     CaptionContent, CaptionHolds, DrawingPages, PageRefs, PaletteRef, PixelPoint, PlacedPicture,
     PlanetPictures, SpriteGraphicsRef, SpritePictureRef, StarField, SubtitleChoice,
@@ -65,7 +65,7 @@ pub(in crate::production::played) fn bare_content() -> Zebes {
 
 #[test]
 fn handoff_refill_brings_energy_above_capacity_down_and_keeps_the_rest() {
-    let health = samus_health::State {
+    let health = player::health::State {
         energy: EnergyAmount {
             whole: WholeEnergy::new(100).unwrap(),
             fraction: 0x1234,
@@ -106,7 +106,7 @@ fn handoff_refill_brings_energy_above_capacity_down_and_keeps_the_rest() {
 
 #[test]
 fn distinct_seed_contexts_survive_checkpoint_encoding() {
-    let health = samus_health::State {
+    let health = player::health::State {
         energy: EnergyAmount::ZERO,
         pending_loss: EnergyLoss::ZERO,
         warning: Warning::Off,

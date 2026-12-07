@@ -92,7 +92,7 @@ const STANDING_LEFT: Pose = Pose {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Actor {
     pub samus: samus::State,
-    pub health: samus_health::State,
+    pub health: player::health::State,
     pub shots: Box<weapons_projectiles::State>,
     pub carry: crate::production::played::intro_rooms::ActorCarry,
     pub turns: samus_intro_turns::IntroTurnsState,

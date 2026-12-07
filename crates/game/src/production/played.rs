@@ -84,7 +84,7 @@ pub struct Rules {
     pub appearance: player::appearance::Rules,
     pub camera: CameraRules,
     pub doors: rooms::doors::Rules,
-    pub health: samus_health::Rules,
+    pub health: player::health::Rules,
     pub hud: interface_hud::Rules,
     pub ceres: boss_ceres_ridley::Rules,
     pub arrival: scenes::arrival::Rules,
@@ -98,7 +98,7 @@ pub struct State {
     pub room_tiles: room_tiles::ShaftBackground,
     pub samus: samus::State,
     pub camera: world_camera::Camera,
-    pub health: samus_health::State,
+    pub health: player::health::State,
     pub hud: interface_hud::HudState,
     pub progress: run_progress::Progress,
     pub passage: passage::State,
@@ -118,7 +118,7 @@ pub struct Outputs {
     pub attached_ridley_door: Option<core::ops::Range<usize>>,
     pub sounds: Vec<player::appearance::SoundOffer>,
     pub doors: rooms::doors::Report,
-    pub health: Option<samus_health::PlayedFrame>,
+    pub health: Option<player::health::PlayedFrame>,
     pub hud: Option<FrameOutputs>,
     pub opening_hud: Option<interface_hud::UpperRow>,
     pub ceres_doors: Vec<boss_ceres_ridley::Run>,
@@ -418,7 +418,7 @@ impl State {
         rules: &Rules,
         random: &mut types::RandomSequence,
         palette: &mut Palette,
-    ) -> Result<(samus::Her, (station::Enemies, samus_health::PlayedFrame)), Fault> {
+    ) -> Result<(samus::Her, (station::Enemies, player::health::PlayedFrame)), Fault> {
         let locked = self.elevator_locked();
         let at_start = if locked {
             None
