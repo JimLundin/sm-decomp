@@ -12,7 +12,7 @@ canonical = { path = "../canonical" }
 boss_ceres_ridley = { path = "../clean/boss_ceres_ridley" }
 tilemap = { path = "../clean/tilemap" }
 camera = { path = "../clean/camera" }
-interface_hud = { path = "../clean/interface_hud" }
+hud = { path = "../clean/hud" }
 shared_random = { path = "../clean/shared_random" }
 session = { path = "../clean/session" }
 effects = { path = "../clean/effects" }

@@ -1,5 +1,5 @@
 use data::assets::countdown::Figures;
-use interface_hud::CountdownPicture;
+use hud::CountdownPicture;
 use serde::{Deserialize, Serialize};
 
 use crate::production::hud::CountdownFigures;

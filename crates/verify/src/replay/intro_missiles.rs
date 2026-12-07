@@ -15,7 +15,7 @@ use game::{
     state::owned::OwnedState,
     weapons_projectiles_bridge::PowerContent,
 };
-use interface_hud::Selection;
+use hud::Selection;
 use oracle_record::FrameRecord;
 use types::supplies::Stock;
 use weapons_projectiles as w1;

@@ -6,12 +6,12 @@ use crate::production::room_loading::Rooms;
 use crate::production::tests::{empty_world, fixtures};
 use crate::production::{FigureClip, PoseContent};
 use ::camera::{RememberedPosition, ViewPosition};
+use ::hud;
 use boss_ceres_ridley::{CeresDoor, Stage};
 use core::num::Wrapping;
 use data::assets::ridley_ribs::{Art as RibsArt, STRIP_WORDS, Strip};
 use data::dma::BusAddress;
-use interface_hud as hud;
-use interface_hud::{
+use hud::{
     CancelButton, CountdownRuns, FrameCount, HerMap, HudPictures, SelectButton, StockAtStart,
 };
 use types::{Pair, Set};
@@ -371,7 +371,7 @@ fn clock_figures() -> data::assets::countdown::Figures {
 }
 
 fn hud_pictures() -> HudPictures {
-    let look = interface_hud::Look::unflipped(interface_hud::Picture::new(0).unwrap());
+    let look = hud::Look::unflipped(hud::Picture::new(0).unwrap());
     let icon = [[look; 2]; 2];
     HudPictures {
         blank: look.picture,
@@ -379,7 +379,7 @@ fn hud_pictures() -> HudPictures {
         full_tank: look,
         empty_tank: look,
         reserve_sign: [[look; 2]; 3],
-        icons: interface_hud::Icons {
+        icons: hud::Icons {
             missiles: [[look; 3]; 2],
             super_missiles: icon,
             power_bombs: icon,
@@ -398,7 +398,7 @@ pub(super) fn rules() -> Rules {
         camera: CameraRules::new(::camera::Rules::REFERENCE),
         doors: rooms::doors::Rules::default(),
         health: player::health::Rules::REFERENCE,
-        hud: interface_hud::Rules::reference(),
+        hud: hud::Rules::reference(),
         ceres: boss_ceres_ridley::Rules::default(),
         arrival: scenes::arrival::Rules::REFERENCE,
     }

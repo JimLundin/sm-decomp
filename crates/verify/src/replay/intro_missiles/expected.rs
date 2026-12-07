@@ -5,8 +5,8 @@ use super::{
 };
 use crate::replay::{played::platform::finished, readers::ExpectedCut, result::Outcome};
 use data::spritemap::{SpriteSize, Spritemap};
+use hud::Selection;
 use import::rom::{Lorom, RomAddress};
-use interface_hud::Selection;
 use oracle_record::FrameRecord;
 use types::supplies::Stock;
 

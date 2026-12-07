@@ -1,11 +1,11 @@
 use std::path::Path;
 
-use enum_map::EnumMap;
-use game::production::health_tail::{HudFrame, MapInput};
-use interface_hud::{
+use ::hud::{
     Ammo, Ammunition, CancelButton, Controls, CountdownInputs, Dropped, Equipped, Facing,
     FrameCount, MovedBy, Reserve, ReserveMode, Room, SelectButton, Stock, StockAtStart,
 };
+use enum_map::EnumMap;
+use game::production::health_tail::{HudFrame, MapInput};
 use serde::Deserialize;
 use types::Pair;
 

@@ -59,10 +59,10 @@ fn pending() -> (State, Content) {
             finished: FinishedPasses(19),
             status_bar_frames: StatusBarFrames(7),
         },
-        countdown: Countdown::Begun(interface_hud::BegunCountdown {
-            time_left: interface_hud::TimeLeft::RUN_OUT,
-            age: interface_hud::CountdownAge::BEGUN,
-            place: interface_hud::CountdownPlace::new(types::Pair {
+        countdown: Countdown::Begun(::hud::BegunCountdown {
+            time_left: ::hud::TimeLeft::RUN_OUT,
+            age: ::hud::CountdownAge::BEGUN,
+            place: ::hud::CountdownPlace::new(types::Pair {
                 x: 128 * 256,
                 y: 128 * 256,
             })

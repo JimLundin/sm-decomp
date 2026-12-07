@@ -3,13 +3,13 @@ use crate::replay::compare::Observation;
 use crate::replay::hud;
 use crate::replay::result::Outcome;
 use crate::source;
+use ::hud::{Countdown, CountdownExpiry, StartTime};
 use game::production::played;
-use interface_hud::{Countdown, CountdownExpiry, StartTime};
 
 #[derive(Clone)]
 pub(in crate::replay) struct Held {
     bindings: hud::Bindings,
-    stock_at_start: interface_hud::StockAtStart,
+    stock_at_start: ::hud::StockAtStart,
     map_collected: bool,
 }
 
@@ -24,9 +24,9 @@ pub(in crate::replay) fn held(seed: &[u8]) -> Result<Held, Outcome> {
 pub(super) fn fresh(bindings: hud::Bindings) -> Held {
     Held {
         bindings,
-        stock_at_start: interface_hud::StockAtStart {
+        stock_at_start: ::hud::StockAtStart {
             counts: enum_map::EnumMap::default(),
-            equipped: interface_hud::Equipped::default(),
+            equipped: ::hud::Equipped::default(),
         },
         map_collected: false,
     }
@@ -71,7 +71,7 @@ const TIME_UP: u16 = 0x23;
 
 pub(super) fn countdown(countdown: Countdown) -> Vec<Observation> {
     let (begun, time, age, place) = match countdown {
-        Countdown::Dormant => (false, 0, 0, interface_hud::Pair { x: 0, y: 0 }),
+        Countdown::Dormant => (false, 0, 0, ::hud::Pair { x: 0, y: 0 }),
         Countdown::Begun(begun) => (
             true,
             begun.time_left.hundredths(),

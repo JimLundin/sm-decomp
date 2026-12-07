@@ -7,7 +7,7 @@
 )]
 
 use enum_map::enum_map;
-use interface_hud::{
+use hud::{
     Ammo, Ammunition, BegunCountdown, CancelButton, ColourSet, Controls, Countdown, CountdownAge,
     CountdownInputs, CountdownPlace, CountdownRuns, Dropped, Energy, Equipped, Facing,
     FinishedFrames, Flip, FrameCount, FrameInputs, Grid, HerMap, HudEvent, HudGrid, HudPictures,
@@ -77,7 +77,7 @@ fn state() -> HudState {
         selection: Selection::OneShot(SelectableItem::Ammo(Ammo::Missiles)),
         explored,
         mini_map: MiniMapPower::Off,
-        countdown: interface_hud::Countdown::Dormant,
+        countdown: hud::Countdown::Dormant,
     }
 }
 
@@ -228,10 +228,10 @@ fn fresh_restoration_continues_with_equal_complete_state_and_events() {
     assert_eq!(*restored, control);
 }
 
-fn check_switch_outcome(outcome: interface_hud::ItemControlOutcome, after: SelectableItem) {
+fn check_switch_outcome(outcome: hud::ItemControlOutcome, after: SelectableItem) {
     assert_eq!(
         outcome,
-        interface_hud::ItemControlOutcome::Ran(interface_hud::ItemControlAnswer {
+        hud::ItemControlOutcome::Ran(hud::ItemControlAnswer {
             eligible: true,
             before: Some(SelectableItem::Ammo(Ammo::Missiles)),
             after: Some(after),

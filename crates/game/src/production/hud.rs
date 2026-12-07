@@ -1,6 +1,6 @@
 use data::assets::countdown::Figures;
 use enum_map::EnumMap;
-use interface_hud::{CountdownPicture, Draw, Figure, FigurePieces, HudState, Pieces, Place};
+use hud::{CountdownPicture, Draw, Figure, FigurePieces, HudState, Pieces, Place};
 use types::Pair;
 
 use crate::intent::SpriteDraw;
@@ -26,17 +26,14 @@ pub fn entries(state: &HudState) -> Result<Vec<Cell>, TilemapFault> {
 }
 
 #[must_use]
-pub const fn entry(tile: interface_hud::Tile) -> Cell {
+pub const fn entry(tile: hud::Tile) -> Cell {
     let flip = tile.look.flip;
     Cell {
         tile: TileRef(tile.look.picture.index()),
         palette: PaletteRow(tile.colours.number()),
         priority: true,
-        flip_x: matches!(
-            flip,
-            interface_hud::Flip::Across | interface_hud::Flip::Both
-        ),
-        flip_y: matches!(flip, interface_hud::Flip::Down | interface_hud::Flip::Both),
+        flip_x: matches!(flip, hud::Flip::Across | hud::Flip::Both),
+        flip_y: matches!(flip, hud::Flip::Down | hud::Flip::Both),
     }
 }
 

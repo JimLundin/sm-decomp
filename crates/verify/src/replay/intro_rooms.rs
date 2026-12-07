@@ -22,8 +22,8 @@ use game::production::{
     ProductionSeed, played::intro_rooms as rooms,
 };
 use game::state::owned::OwnedState;
+use hud::{Ammo, SelectableItem, Selection};
 use import::rom::Rom;
-use interface_hud::{Ammo, SelectableItem, Selection};
 use types::{Pair, Pose, Position};
 use weapons_projectiles as beam;
 

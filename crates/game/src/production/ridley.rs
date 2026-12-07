@@ -12,9 +12,9 @@ use super::room_loading::SPRITE_ROW;
 pub struct ColourFault;
 
 #[must_use]
-pub const fn encountered(boss: Boss) -> interface_hud::Boss {
+pub const fn encountered(boss: Boss) -> hud::Boss {
     match boss {
-        Boss::CeresRidley => interface_hud::Boss::RidleyInCeres,
+        Boss::CeresRidley => hud::Boss::RidleyInCeres,
     }
 }
 

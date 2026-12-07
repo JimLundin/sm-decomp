@@ -4,7 +4,7 @@ rule = "comment"
 reason = "the mirror marker names GetawayBackdrop at the start of run"
 
 [[exception]]
-path = "crates/clean/interface_hud/src/status_bar.rs"
+path = "crates/clean/hud/src/status_bar.rs"
 rule = "comment"
 reason = "the mirror marker names SwitchClick at the start of draw_status_bar"
 
@@ -99,27 +99,27 @@ rule = "dead_code"
 reason = "the source says where a vector came from; the run ignores it"
 
 [[exception]]
-path = "crates/clean/interface_hud/tests/persistence.rs"
+path = "crates/clean/hud/tests/interface_hud_persistence.rs"
 rule = "clippy::arithmetic_side_effects"
 reason = "tests assert known invented ranges and serialized shapes, and explicitly discard the original State"
 
 [[exception]]
-path = "crates/clean/interface_hud/tests/persistence.rs"
+path = "crates/clean/hud/tests/interface_hud_persistence.rs"
 rule = "clippy::drop_non_drop"
 reason = "tests assert known invented ranges and serialized shapes, and explicitly discard the original State"
 
 [[exception]]
-path = "crates/clean/interface_hud/tests/persistence.rs"
+path = "crates/clean/hud/tests/interface_hud_persistence.rs"
 rule = "clippy::indexing_slicing"
 reason = "tests assert known invented ranges and serialized shapes, and explicitly discard the original State"
 
 [[exception]]
-path = "crates/clean/interface_hud/tests/persistence.rs"
+path = "crates/clean/hud/tests/interface_hud_persistence.rs"
 rule = "clippy::unwrap_used"
 reason = "tests assert known invented ranges and serialized shapes, and explicitly discard the original State"
 
 [[exception]]
-path = "crates/clean/interface_hud/tests/vectors.rs"
+path = "crates/clean/hud/tests/interface_hud_vectors.rs"
 rule = "clippy::arithmetic_side_effects"
 reason = "invented grid numbers and palettes have known bounded ranges"
 
@@ -294,12 +294,12 @@ rule = "record-format"
 reason = "the clean crate reads its vector file as untyped TOML until the clean crates adopt the standards' data rules"
 
 [[exception]]
-path = "crates/clean/interface_hud/tests/persistence.rs"
+path = "crates/clean/hud/tests/interface_hud_persistence.rs"
 rule = "record-format"
 reason = "the clean crate reads its vector file as untyped TOML until the clean crates adopt the standards' data rules"
 
 [[exception]]
-path = "crates/clean/interface_hud/tests/vectors.rs"
+path = "crates/clean/hud/tests/interface_hud_vectors.rs"
 rule = "record-format"
 reason = "the clean crate reads its vector file as untyped TOML until the clean crates adopt the standards' data rules"
 

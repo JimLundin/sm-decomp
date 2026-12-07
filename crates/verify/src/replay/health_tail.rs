@@ -291,7 +291,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     }));
     let rules = ProductionRules::HealthTail(Box::new(game::production::health_tail::Rules {
         health: Rules::REFERENCE,
-        hud: interface_hud::Rules::reference(),
+        hud: ::hud::Rules::reference(),
     }));
     let production = Production::admit(
         ProductionSeed::HealthTail(Box::new(state)),

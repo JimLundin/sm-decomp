@@ -3,7 +3,7 @@ use crate::production::room_loading;
 use crate::production::world::{MovementWorld, Refusal};
 use data::assets::intro::{IntroRoom, RoomCells};
 use data::level::slope::Slopes;
-use interface_hud::{Ammo, SelectableItem, Selection};
+use hud::{Ammo, SelectableItem, Selection};
 use player::appearance::Figure;
 use player::intro_turns::{IntroTurnsState, PoseBodies, control_turn};
 use rooms::intro_rooms::RoomCue;

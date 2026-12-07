@@ -14,7 +14,7 @@ use enemy_interactions::picture::{
     BodyChoice, DrawView, ElevatorAtStart, PreScrollView, ShaftContribution, ShaftPicture,
     ShaftPictureOpportunity, ShaftPictureOrder, ShaftPreparation, ShaftRoute,
 };
-use interface_hud::CountdownPicture;
+use hud::CountdownPicture;
 use types::{Pair, Parts, Position};
 
 struct PictureFrame<'a> {
@@ -60,7 +60,7 @@ impl State {
     pub(in crate::production::played) fn assemble_play_picture(
         &mut self,
         enemies: &mut Enemies,
-        hud: (&interface_hud::HudState, &interface_hud::FrameOutputs),
+        hud: (&hud::HudState, &hud::FrameOutputs),
         body: (Position, Option<BodyDraws>),
         (opportunity, samus_turn): (ShaftPictureOpportunity, &mut Her),
         quake: (effects::quake::Offset, bool),

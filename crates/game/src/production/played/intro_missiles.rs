@@ -1,7 +1,7 @@
 use crate::intent::SpriteDraw;
 use crate::weapons_projectiles_bridge::{Fault, PowerContent, picture};
 use data::assets::projectile as asset;
-use interface_hud::{Ammo, SelectableItem, Selection};
+use hud::{Ammo, SelectableItem, Selection};
 use std::collections::BTreeMap;
 use types::Pair;
 use types::supplies::Stock;

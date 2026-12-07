@@ -11,13 +11,13 @@ use crate::state::video::{
     BBusRegister, DmaChannel, DmaControl, NmiBatch, VRAM_WORDS, Video, VramSource, VramStep,
     VramTransfer, VramWord,
 };
+use ::hud::HudState;
 use boss_ceres_ridley::{AlternatingLook, OverlayTurn};
 use data::assets::actors::{DoorEnemyTiles, EnemyTilePatch};
 use data::assets::art::TileSheet;
 use data::assets::landing_site::Graphics as StandardGraphics;
 use data::assets::shaft::{OVERLAY_BYTES, OVERLAY_SOURCE, Shaft};
 use data::dma::{BusAddress, ENEMY_TILE_BUFFER, Graphics};
-use interface_hud::HudState;
 use render::budget::Placing;
 use serde::{Deserialize, Serialize};
 use types::{Parts, Position};
@@ -416,7 +416,7 @@ impl RoomVideo {
         self.shaft_bg2.as_deref()
     }
 
-    pub(super) fn opening_hud(&mut self, opening: &interface_hud::NewFileHud) -> Option<()> {
+    pub(super) fn opening_hud(&mut self, opening: &::hud::NewFileHud) -> Option<()> {
         let lower = hud::entries(&opening.state).ok()?;
         let words = self.video.memory.vram.get_mut(OPENING_HUD)?;
         let upper = opening

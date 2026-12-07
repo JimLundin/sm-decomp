@@ -15,7 +15,7 @@ tilemap = { path = "../clean/tilemap" }
 camera = { path = "../clean/camera" }
 rooms = { path = "../clean/rooms" }
 effects = { path = "../clean/effects" }
-interface_hud = { path = "../clean/interface_hud" }
+hud = { path = "../clean/hud" }
 save_files = { path = "../clean/save_files" }
 player = { path = "../clean/player" }
 enemy_interactions = { path = "../clean/enemy_interactions" }

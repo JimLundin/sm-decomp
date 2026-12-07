@@ -516,8 +516,8 @@ pub fn arrival(world: &World, through: DoorwayId) -> Result<rooms::doors::Arriva
 }
 
 #[must_use]
-pub fn map_room(room: &world::Room) -> interface_hud::Room {
-    interface_hud::Room {
+pub fn map_room(room: &world::Room) -> hud::Room {
+    hud::Room {
         cell: types::Pair {
             x: i32::from(room.place.x),
             y: i32::from(room.place.y).saturating_add(1),
@@ -535,7 +535,7 @@ pub struct Started {
     pub actors: CeresActors,
     pub goal: [render::Colour; COLOURS],
     pub enemy_tiles: Vec<actors::EnemyTilePatch>,
-    pub map: (interface_hud::Room, Area),
+    pub map: (hud::Room, Area),
 }
 
 pub fn start(

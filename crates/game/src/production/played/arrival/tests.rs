@@ -116,16 +116,12 @@ fn room_setup_publishes_once_and_leaves_state_when_the_hud_provider_is_missing()
     );
     assert_eq!(state, before);
 
-    let tile = state
-        .hud
-        .grid
-        .get(interface_hud::Place { x: 0, y: 0 })
-        .unwrap();
-    let opening = interface_hud::OpeningFrame {
+    let tile = state.hud.grid.get(hud::Place { x: 0, y: 0 }).unwrap();
+    let opening = hud::OpeningFrame {
         upper_row: [tile; 32],
-        lower_rows: interface_hud::HudGrid::filled(tile),
+        lower_rows: hud::HudGrid::filled(tile),
     };
-    content.opening_hud = Some((opening, [[interface_hud::PreviewCell::Empty; 5]; 3]));
+    content.opening_hud = Some((opening, [[hud::PreviewCell::Empty; 5]; 3]));
     let output = state.prepare(&passing, &content, &rules).unwrap();
     assert_eq!(output.opening_hud, Some(opening.upper_row));
     assert_eq!(state.hud.shown.energy, 81);

@@ -212,12 +212,12 @@ struct Current {
 
 #[derive(Clone, Copy)]
 struct HudNeighbours {
-    stock_at_start: interface_hud::StockAtStart,
-    status: interface_hud::Status,
-    muted_by: Option<interface_hud::Mute>,
-    moved_by: interface_hud::MovedBy,
-    facing: interface_hud::Facing,
-    countdown: interface_hud::CountdownInputs,
+    stock_at_start: ::hud::StockAtStart,
+    status: ::hud::Status,
+    muted_by: Option<::hud::Mute>,
+    moved_by: ::hud::MovedBy,
+    facing: ::hud::Facing,
+    countdown: ::hud::CountdownInputs,
 }
 
 impl HudNeighbours {
@@ -239,7 +239,7 @@ pub(super) struct InputTape {
     current: [Current; 2],
     neighbours: [HudNeighbours; 2],
     hud: hud::Content,
-    rules: interface_hud::Rules,
+    rules: ::hud::Rules,
 }
 
 #[derive(Deserialize)]
@@ -363,7 +363,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
             current,
             neighbours,
             hud,
-            rules: interface_hud::Rules::reference(),
+            rules: ::hud::Rules::reference(),
         })),
         expected: ExpectedReader::EarlyMap(Box::new(expected)),
         actual: ActualReader::EarlyMap { carry_cut: first },
@@ -387,10 +387,10 @@ impl InputTape {
                     map: Some(map::Inputs {
                         enabled: map.enabled,
                         room: hud::room_from_words(map.room_origin, map.room_size_blocks),
-                        frame: interface_hud::FrameCount(map.frame_count),
+                        frame: ::hud::FrameCount(map.frame_count),
                         controls: (
-                            interface_hud::SelectButton::NotPressed,
-                            interface_hud::CancelButton::NotPressed,
+                            ::hud::SelectButton::NotPressed,
+                            ::hud::CancelButton::NotPressed,
                         ),
                         moved_by: neighbours.moved_by,
                         facing: neighbours.facing,

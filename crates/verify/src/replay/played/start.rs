@@ -108,16 +108,16 @@ pub(super) fn admit(
     ))
 }
 
-fn unseen_hud() -> Option<interface_hud::HudState> {
-    Some(interface_hud::HudState {
-        countdown: interface_hud::Countdown::Dormant,
-        grid: interface_hud::HudGrid::filled(interface_hud::Tile::new(
+fn unseen_hud() -> Option<hud::HudState> {
+    Some(hud::HudState {
+        countdown: hud::Countdown::Dormant,
+        grid: hud::HudGrid::filled(hud::Tile::new(
             types::Look::default(),
-            interface_hud::ColourSet::new(0)?,
+            hud::ColourSet::new(0)?,
         )),
-        shown: interface_hud::Shown::default(),
-        selection: interface_hud::Selection::None,
-        explored: interface_hud::MapCellSet::default(),
-        mini_map: interface_hud::MiniMapPower::On,
+        shown: hud::Shown::default(),
+        selection: hud::Selection::None,
+        explored: hud::MapCellSet::default(),
+        mini_map: hud::MiniMapPower::On,
     })
 }

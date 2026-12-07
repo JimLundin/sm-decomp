@@ -171,7 +171,7 @@ pub(in crate::replay) fn ordinary(r: &FrameRecord) -> Result<OrdinaryHudInputs, 
     let bad = || data_failure(Some(r.index), "blackout ordinary HUD inputs");
     let ram = &r.wram;
     let capture = Capture::from_record(r).ok_or_else(bad)?;
-    let facing = if hud::facing(ram)? == interface_hud::Facing::Screen {
+    let facing = if hud::facing(ram)? == ::hud::Facing::Screen {
         Facing::Screen
     } else {
         match super::byte(ram, 0x0a1e)? {

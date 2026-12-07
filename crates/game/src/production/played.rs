@@ -47,8 +47,8 @@ use crate::production::connected::inputs::Inputs;
 use crate::production::content::MovementContent;
 use crate::production::room_loading::{self, LoadFault, Rooms};
 use crate::production::shaft::LightsFault;
+use ::hud::{FrameOutputs, HerMap, HudPictures};
 use boss_ceres_ridley::{Lights, RidleyContent, RidleyPlacing, RidleyRun};
-use interface_hud::{FrameOutputs, HerMap, HudPictures};
 use passage::Passing;
 use player::appearance::Figure;
 use rooms::doors::{Activity, COLOURS, ColourGroup, Doors, Palette, RoomCall, Scene};
@@ -69,7 +69,7 @@ pub struct Content {
     pub colour_groups: [ColourGroup; COLOURS],
     pub rooms: Rooms,
     pub hud: HudPictures,
-    pub opening_hud: Option<(interface_hud::OpeningFrame, interface_hud::OpeningPreview)>,
+    pub opening_hud: Option<(::hud::OpeningFrame, ::hud::OpeningPreview)>,
     pub map: HerMap,
     pub start: scenes::arrival::Start,
     pub ridley: RidleyContent,
@@ -85,7 +85,7 @@ pub struct Rules {
     pub camera: CameraRules,
     pub doors: rooms::doors::Rules,
     pub health: player::health::Rules,
-    pub hud: interface_hud::Rules,
+    pub hud: ::hud::Rules,
     pub ceres: boss_ceres_ridley::Rules,
     pub arrival: scenes::arrival::Rules,
 }
@@ -99,7 +99,7 @@ pub struct State {
     pub samus: samus::State,
     pub camera: ::camera::Camera,
     pub health: player::health::State,
-    pub hud: interface_hud::HudState,
+    pub hud: ::hud::HudState,
     pub progress: session::progress::Progress,
     pub passage: passage::State,
     pub shaft_sound: sound::RumbleSender,
@@ -120,7 +120,7 @@ pub struct Outputs {
     pub doors: rooms::doors::Report,
     pub health: Option<player::health::PlayedFrame>,
     pub hud: Option<FrameOutputs>,
-    pub opening_hud: Option<interface_hud::UpperRow>,
+    pub opening_hud: Option<::hud::UpperRow>,
     pub ceres_doors: Vec<boss_ceres_ridley::Run>,
     pub lights: Option<Lights>,
     pub shaft_overlay_placement: Option<boss_ceres_ridley::OverlaySpriteUpload>,

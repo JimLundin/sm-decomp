@@ -9,7 +9,7 @@ use game::{
     },
     state::video::Oam,
 };
-use interface_hud::Selection;
+use hud::Selection;
 use types::supplies::Stock;
 use weapons_projectiles as w1;
 
