@@ -3,7 +3,6 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use audio_transport::{CueId, OfferCurrent, OfferPermission, SenderProgress};
 use game::production::{
     AdvanceInput, MovementInputs, Production, ProductionContent, ProductionOutputs,
     ProductionRules, ProductionSeed,
@@ -12,6 +11,7 @@ use game::production::{
 };
 use samus_appearance::Figure;
 use serde::Deserialize;
+use sound::{CueId, OfferCurrent, OfferPermission, SenderProgress};
 use std::num::Wrapping;
 use types::{Action, Buttons, Facing, Hitbox, Pair, Sprite, button};
 
@@ -260,7 +260,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
             sprite: preceding.sprite,
         },
         audio: Box::new(sender_offer::silent_transport(
-            audio_transport::SoundGroup::Contact,
+            sound::SoundGroup::Contact,
             owned_contact.seed,
         )),
     };

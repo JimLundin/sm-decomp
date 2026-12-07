@@ -440,39 +440,39 @@ internal work that cannot be observed is not prescribed.
 
 ## Source references
 
-- [src/effects.rs](../../crates/clean/audio_transport/src/effects.rs)
+- [src/effects.rs](../../crates/clean/sound/src/effects.rs)
   - `ConnectedPitchMotion` (module, `motion`)
   - `EffectResources` (module, `POOL`, `advance_part`, `allocate`, `hold_release`, `next_span`,
     `play`, `start_span`, `turn`)
   - `StagedRequests` (module, `protected`, `turn`)
-- [src/frame.rs](../../crates/clean/audio_transport/src/frame.rs)
+- [src/frame.rs](../../crates/clean/sound/src/frame.rs)
   - `EffectResources` (`occupied_beyond`)
   - `FrameCadence` (`EffectCadence`, `FrameCadence`, `MOST_TURNS`, module, `TurnCount`, `play`)
   - `PublishedReplies` (module, `effect_turn`, `music_turn`)
   - `RequestDelivery` (`serve`)
   - `StagedRequests` (`effect_turn`)
-- [src/music.rs](../../crates/clean/audio_transport/src/music.rs)
+- [src/music.rs](../../crates/clean/sound/src/music.rs)
   - `FinitePhrases` (module, `complete_phrase`, `enter_phrase`)
   - `LoudnessProgress` (`FRACTIONS`, module, `advance_ramp`, `apply`, `fractional`, `ramp_from`,
     `turn`)
   - `MusicalProgress` (module, `consume`, `progress`, `start_note`, `take`)
   - `SongControls` (module, `apply`)
   - `WholeArrangement` (module, `complete_phrase`, `restart`, `turn`)
-- [src/sender.rs](../../crates/clean/audio_transport/src/sender.rs)
+- [src/sender.rs](../../crates/clean/sound/src/sender.rs)
   - `OfferAcceptance` (module, `Offer`, `offer`)
   - `RequestDelivery` (`CLEAR_DELAY_TURNS`, module, `deliver`, `serve`)
   - `RequestRelease` (module, `serve`)
-- [tests/support/frames.rs](../../crates/clean/audio_transport/tests/support/frames.rs)
+- [tests/support/frames.rs](../../crates/clean/sound/tests/support/frames.rs)
   - `FrameCadence`
   - `PublishedReplies`
-- [tests/support/identity.rs](../../crates/clean/audio_transport/tests/support/identity.rs)
+- [tests/support/identity.rs](../../crates/clean/sound/tests/support/identity.rs)
   - `EffectResources`
   - `SongControls`
-- [tests/support/resident.rs](../../crates/clean/audio_transport/tests/support/resident.rs)
+- [tests/support/resident.rs](../../crates/clean/sound/tests/support/resident.rs)
   - `PublishedReplies`
-- [tests/support/retention.rs](../../crates/clean/audio_transport/tests/support/retention.rs)
+- [tests/support/retention.rs](../../crates/clean/sound/tests/support/retention.rs)
   - `EffectResources`
-- [clean/audio_transport/src/audio.rs](../../crates/clean/audio_transport/src/audio.rs)
+- [clean/sound/src/audio.rs](../../crates/clean/sound/src/audio.rs)
   - `ConnectedPitchMotion` (`PitchMotion`)
   - `EffectResources` (`Content`, `EffectClip`, `EffectPartContent`, `EffectSpan`,
     `EffectSpan::timbre`, `EffectTurns`, `EffectVoiceId`, `GroupState::history`, `LivePart`,
@@ -489,7 +489,7 @@ internal work that cannot be observed is not prescribed.
   - `SongControls` (`Articulation`, `MusicEvent`, `PitchOffset`, `SongMix`, `TimbreId`, `VoiceId`)
   - `StagedRequests` (`CueId`, `GroupState`, `Playback`, `Request`, `SoundGroup`)
   - `WholeArrangement` (`Content`, `SongState`)
-- [clean/audio_transport/src/pitch.rs](../../crates/clean/audio_transport/src/pitch.rs)
+- [clean/sound/src/pitch.rs](../../crates/clean/sound/src/pitch.rs)
   - `ConnectedPitchMotion` (`EffectPitch::carry`, module)
   - `MusicalProgress`
   - Saved quantities (`SavedMusicalPitch`)

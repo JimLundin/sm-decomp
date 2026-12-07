@@ -1,7 +1,7 @@
-use audio_transport::audio::Request;
-use audio_transport::{Offer, RUMBLE_ALLOWANCE, RumbleSender, RumbleTurn};
 use boss_ceres_ridley::OverlayTurn;
 use rooms::doors::{Report, RoomSound};
+use sound::audio::Request;
+use sound::{Offer, RUMBLE_ALLOWANCE, RumbleSender, RumbleTurn};
 
 pub(super) fn turn(
     sender: &mut RumbleSender,

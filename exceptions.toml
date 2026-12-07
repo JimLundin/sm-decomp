@@ -39,17 +39,17 @@ rule = "comment"
 reason = "the clean-room scan tests read these sources as data and scan their comments"
 
 [[exception]]
-path = "crates/clean/audio_transport/tests/example.rs"
+path = "crates/clean/sound/tests/audio_transport_example.rs"
 rule = "clippy::expect_used"
 reason = "invented example values and saved state must be valid"
 
 [[exception]]
-path = "crates/clean/audio_transport/tests/vectors.rs"
+path = "crates/clean/sound/tests/audio_transport_vectors.rs"
 rule = "clippy::expect_used"
 reason = "malformed invented vectors must fail loudly"
 
 [[exception]]
-path = "crates/clean/audio_transport/tests/vectors.rs"
+path = "crates/clean/sound/tests/audio_transport_vectors.rs"
 rule = "clippy::indexing_slicing"
 reason = "fixture bounds are asserted by vector decoding"
 
@@ -279,17 +279,17 @@ rule = "clippy::pedantic"
 reason = "the clean-room rules tests read these sources as data, including the lint attributes they check"
 
 [[exception]]
-path = "crates/clean/audio_transport/tests/example.rs"
+path = "crates/clean/sound/tests/audio_transport_example.rs"
 rule = "record-format"
 reason = "the clean crate reads its vector file as untyped TOML until the clean crates adopt the standards' data rules"
 
 [[exception]]
-path = "crates/clean/audio_transport/tests/spec.rs"
+path = "crates/clean/sound/tests/audio_transport_spec.rs"
 rule = "record-format"
 reason = "the clean crate reads its vector file as untyped TOML until the clean crates adopt the standards' data rules"
 
 [[exception]]
-path = "crates/clean/audio_transport/tests/vectors.rs"
+path = "crates/clean/sound/tests/audio_transport_vectors.rs"
 rule = "record-format"
 reason = "the clean crate reads its vector file as untyped TOML until the clean crates adopt the standards' data rules"
 

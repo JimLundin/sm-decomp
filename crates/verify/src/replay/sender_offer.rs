@@ -2,17 +2,17 @@ use std::collections::VecDeque;
 use std::num::NonZeroU8;
 use std::path::Path;
 
-use audio_transport::frame::{EffectCadence, FrameCadence, TurnCount};
-use audio_transport::{
-    CueId, CueQueue, GroupState, Loudness, OfferPermission, Playback, QueueAllowance,
-    ReleaseMemory, Request, ResidentMusicReply, SenderProgress, SenderState, SongMix, SongState,
-    SoundGroup, State,
-};
 use game::production::{
     AdvanceInput, Production, ProductionContent, ProductionOutputs, ProductionRules,
     ProductionSeed, audio,
 };
 use serde::{Deserialize, Serialize};
+use sound::frame::{EffectCadence, FrameCadence, TurnCount};
+use sound::{
+    CueId, CueQueue, GroupState, Loudness, OfferPermission, Playback, QueueAllowance,
+    ReleaseMemory, Request, ResidentMusicReply, SenderProgress, SenderState, SongMix, SongState,
+    SoundGroup, State,
+};
 
 use super::compare::Observation;
 use super::index::{Case, FixtureFile, SenderOfferControl, Start, valid_hash};
@@ -247,7 +247,7 @@ impl NativeOffer {
 struct Window {
     seed: SenderState,
     group: SoundGroup,
-    offers: Vec<audio_transport::Offer>,
+    offers: Vec<sound::Offer>,
     expected: Vec<Observation>,
 }
 
@@ -366,7 +366,7 @@ fn native(
     cut: u64,
 ) -> Result<Window, Outcome> {
     let (offer, fifo) = native_records(path, packet, source_id, cut, false)?;
-    let request = audio_transport::Offer {
+    let request = sound::Offer {
         cue: offer.cue,
         allowance: offer.allowance,
         permission: offer.permission()?,
@@ -392,7 +392,7 @@ impl Seed {
 pub(super) struct ContactIngress {
     pub seed: SenderState,
     pub source_id: usize,
-    pub current: audio_transport::OfferCurrent,
+    pub current: sound::OfferCurrent,
 }
 
 pub(super) fn contact_ingress(
@@ -401,7 +401,7 @@ pub(super) fn contact_ingress(
     cut: u64,
     seed_master_ticks: u64,
 ) -> Result<ContactIngress, Outcome> {
-    use audio_transport::{DemoPlayback, ExplosionSuppression, OfferCurrent, Sounds};
+    use sound::{DemoPlayback, ExplosionSuppression, OfferCurrent, Sounds};
     let inputs: Inputs = packet.inputs.read(path)?;
     if !inputs.header.valid(packet) || inputs.offer.len() != packet.windows {
         return Err(data_failure(None, "native Contact ingress header"));
@@ -477,7 +477,7 @@ fn constructed(control: &SenderOfferControl) -> Window {
         offers: control
             .cues
             .iter()
-            .map(|&cue| audio_transport::Offer {
+            .map(|&cue| sound::Offer {
                 cue,
                 allowance: control.allowance,
                 permission: control.permission,
@@ -528,7 +528,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
 
 pub(super) fn advance(
     production: &mut Production,
-    offers: &[audio_transport::Offer],
+    offers: &[sound::Offer],
     cut: u64,
 ) -> Result<ProductionOutputs, Outcome> {
     production

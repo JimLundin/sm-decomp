@@ -10,7 +10,7 @@ description = "Production clean model ownership and exact output encoding"
 game_mode = { path = "../clean/game_mode" }
 canonical = { path = "../canonical" }
 game_time = { path = "../clean/game_time" }
-audio_transport = { path = "../clean/audio_transport" }
+sound = { path = "../clean/sound" }
 boss_ceres_ridley = { path = "../clean/boss_ceres_ridley" }
 tilemap = { path = "../clean/tilemap" }
 world_camera = { path = "../clean/world_camera" }

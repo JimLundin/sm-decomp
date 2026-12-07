@@ -4,7 +4,7 @@ use crate::production::{
     ProductionRules, ProductionSeed,
 };
 use crate::state::owned::OwnedState;
-use audio_transport::{CueId, OfferPermission, QueueAllowance, Request, SoundGroup, State};
+use sound::{CueId, OfferPermission, QueueAllowance, Request, SoundGroup, State};
 
 fn admit(state: State) -> Result<Production, AdmissionFault> {
     Production::admit(
@@ -21,8 +21,8 @@ fn transport(production: &Production) -> &State {
     state
 }
 
-fn offer(cue: CueId) -> audio_transport::Offer {
-    audio_transport::Offer {
+fn offer(cue: CueId) -> sound::Offer {
+    sound::Offer {
         cue,
         allowance: QueueAllowance::Six,
         permission: OfferPermission::Enabled,

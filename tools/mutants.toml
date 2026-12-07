@@ -98,8 +98,8 @@ name = "audio-music-turns-dropped"
 rule = "audio-transport/FrameCadence"
 responsibility = "audio"
 file = "crates/game/src/production/audio.rs"
-before = "audio_transport::frame::play(state, &content.graph, offers, cadence);"
-after = "audio_transport::frame::play(state, &content.graph, offers, audio_transport::frame::FrameCadence { music: audio_transport::frame::TurnCount::ZERO, ..cadence });"
+before = "sound::frame::play(state, &content.graph, offers, cadence);"
+after = "sound::frame::play(state, &content.graph, offers, sound::frame::FrameCadence { music: sound::frame::TurnCount::ZERO, ..cadence });"
 case = "audio/native-control"
 
 [[fault]]
@@ -107,8 +107,8 @@ name = "audio-effect-turns-after-service"
 rule = "audio-transport/FrameCadence"
 responsibility = "audio"
 file = "crates/game/src/production/audio.rs"
-before = "audio_transport::frame::play(state, &content.graph, offers, cadence);"
-after = "let cadence = match cadence.effects { audio_transport::frame::EffectCadence::AroundService { before, after } => audio_transport::frame::FrameCadence { effects: audio_transport::frame::EffectCadence::AroundService { before: audio_transport::frame::TurnCount::ZERO, after: audio_transport::frame::TurnCount::new(before.get() + after.get()).unwrap_or(after) }, ..cadence }, audio_transport::frame::EffectCadence::WithoutService(_) => cadence }; audio_transport::frame::play(state, &content.graph, offers, cadence);"
+before = "sound::frame::play(state, &content.graph, offers, cadence);"
+after = "let cadence = match cadence.effects { sound::frame::EffectCadence::AroundService { before, after } => sound::frame::FrameCadence { effects: sound::frame::EffectCadence::AroundService { before: sound::frame::TurnCount::ZERO, after: sound::frame::TurnCount::new(before.get() + after.get()).unwrap_or(after) }, ..cadence }, sound::frame::EffectCadence::WithoutService(_) => cadence }; sound::frame::play(state, &content.graph, offers, cadence);"
 case = "audio/native-control"
 
 [[fault]]
@@ -226,8 +226,8 @@ name = "sender-offer-demo-bypassed"
 rule = "audio-transport/OfferAcceptance"
 responsibility = "audio-sender"
 file = "crates/game/src/production/audio.rs"
-before = "audio_transport::frame::play(state, &content.graph, offers, cadence);"
-after = "let offers: Vec<_> = offers.iter().map(|offer| audio_transport::Offer { permission: if offer.permission == audio_transport::OfferPermission::Demo { audio_transport::OfferPermission::Enabled } else { offer.permission }, ..*offer }).collect(); audio_transport::frame::play(state, &content.graph, &offers, cadence);"
+before = "sound::frame::play(state, &content.graph, offers, cadence);"
+after = "let offers: Vec<_> = offers.iter().map(|offer| sound::Offer { permission: if offer.permission == sound::OfferPermission::Demo { sound::OfferPermission::Enabled } else { offer.permission }, ..*offer }).collect(); sound::frame::play(state, &content.graph, &offers, cadence);"
 case = "sender-offer/deny-demo"
 
 [[fault]]
@@ -236,7 +236,7 @@ rule = "audio-transport/OfferAcceptance"
 responsibility = "audio-sender"
 file = "crates/game/src/production/movement_touchdown.rs"
 before = "let permission = input.suppression.permission();"
-after = "let permission = if input.suppression.permission() == audio_transport::OfferPermission::Enabled { audio_transport::OfferPermission::Disabled } else { input.suppression.permission() };"
+after = "let permission = if input.suppression.permission() == sound::OfferPermission::Enabled { sound::OfferPermission::Disabled } else { input.suppression.permission() };"
 case = "movement/soft-touchdown-57"
 
 [[fault]]
@@ -245,7 +245,7 @@ rule = "audio-transport/OfferAcceptance"
 responsibility = "audio-sender"
 file = "crates/game/src/production/movement_touchdown.rs"
 before = "let permission = input.suppression.permission();"
-after = "let permission = if input.suppression.permission() == audio_transport::OfferPermission::Enabled { audio_transport::OfferPermission::Disabled } else { input.suppression.permission() };"
+after = "let permission = if input.suppression.permission() == sound::OfferPermission::Enabled { sound::OfferPermission::Disabled } else { input.suppression.permission() };"
 case = "movement/soft-touchdown-124"
 
 [[fault]]
@@ -2161,11 +2161,11 @@ before = '''    Ok(sender.turn(RumbleTurn {
         reply,
     }))'''
 after = '''    let kept = if doors.room_sounds[RoomSound::Held] {
-        audio_transport::Sounds::Disabled
+        sound::Sounds::Disabled
     } else {
         sender.permission
     };
-    sender.permission = audio_transport::Sounds::Enabled;
+    sender.permission = sound::Sounds::Enabled;
     let offer = sender.turn(RumbleTurn {
         held: false,
         rumble: burst.is_some(),
@@ -2173,7 +2173,7 @@ after = '''    let kept = if doors.room_sounds[RoomSound::Held] {
         reply,
     });
     sender.permission = if doors.room_sounds[RoomSound::LetThrough] {
-        audio_transport::Sounds::Enabled
+        sound::Sounds::Enabled
     } else {
         kept
     };
@@ -2191,7 +2191,7 @@ before = '''    Ok(sender.turn(RumbleTurn {
         reply,
     }))'''
 after = '''    if let Some(reply) = reply {
-        audio_transport::serve(&mut sender.sender, &mut sender.request, reply);
+        sound::serve(&mut sender.sender, &mut sender.request, reply);
     }
     Ok(sender.turn(RumbleTurn {
         held: doors.room_sounds[RoomSound::Held],

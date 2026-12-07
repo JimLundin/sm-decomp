@@ -79,7 +79,7 @@ pub enum ProductionSeed {
     Discovery(Box<discovery::DiscoveryState>),
     HealthTail(Box<health_tail::State>),
     MovementTouchdown(Box<movement_touchdown::State>),
-    Audio(Box<audio_transport::State>),
+    Audio(Box<sound::State>),
     WeaponsContact(Box<weapons_projectiles::State>),
     IntroMissiles(Box<intro_missile_scope::State>),
     Systems(Box<World>, Selection),
@@ -100,8 +100,8 @@ pub enum AdvanceInput<'a> {
     HealthTail(&'a health_tail::Frame),
     MovementTouchdown(movement_touchdown::Input<'a>),
     Audio {
-        offers: &'a [audio_transport::Offer],
-        cadence: audio_transport::frame::FrameCadence,
+        offers: &'a [sound::Offer],
+        cadence: sound::frame::FrameCadence,
     },
     WeaponsContact {
         input: &'a weapons_projectiles::UpdateInput,
@@ -436,7 +436,7 @@ impl Production {
     }
 
     #[must_use]
-    pub fn transport(&self) -> Option<&audio_transport::State> {
+    pub fn transport(&self) -> Option<&sound::State> {
         match &self.state {
             OwnedState::Audio(state) => Some(state),
             OwnedState::MovementTouchdown(state) => Some(&state.audio),

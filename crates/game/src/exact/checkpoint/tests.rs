@@ -18,10 +18,10 @@ fn view() -> types::Pair<types::Px> {
 
 #[test]
 fn held_clean_states_round_trip() {
-    round_trips(&audio_transport::Offer {
-        cue: audio_transport::CueId::Beam,
-        allowance: audio_transport::QueueAllowance::Three,
-        permission: audio_transport::OfferPermission::Enabled,
+    round_trips(&sound::Offer {
+        cue: sound::CueId::Beam,
+        allowance: sound::QueueAllowance::Three,
+        permission: sound::OfferPermission::Enabled,
     });
     round_trips(&game_mode::ModeKind::Station);
 

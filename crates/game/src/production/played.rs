@@ -102,7 +102,7 @@ pub struct State {
     pub hud: interface_hud::HudState,
     pub progress: run_progress::Progress,
     pub passage: passage::State,
-    pub shaft_sound: audio_transport::RumbleSender,
+    pub shaft_sound: sound::RumbleSender,
     pub palette: Palette,
     pub station: station::State,
     pub quake: effects::quake::State,
@@ -125,7 +125,7 @@ pub struct Outputs {
     pub lights: Option<Lights>,
     pub shaft_overlay_placement: Option<boss_ceres_ridley::OverlaySpriteUpload>,
     pub shaft_actors: Option<boss_ceres_ridley::OverlayTurn>,
-    pub shaft_sound_offer: Option<audio_transport::Offer>,
+    pub shaft_sound_offer: Option<sound::Offer>,
     pub elevator_reach: Option<boss_ceres_ridley::ElevatorLock>,
     pub next_mode: Option<game_mode::ModeKind>,
     pub ridley: Option<RidleyRun>,
@@ -585,7 +585,7 @@ impl State {
         turn: Option<boss_ceres_ridley::OverlayTurn>,
         doors: &rooms::doors::Report,
         passing: &Passing,
-    ) -> Result<Option<audio_transport::Offer>, Fault> {
+    ) -> Result<Option<sound::Offer>, Fault> {
         shaft_sound::turn(
             &mut self.shaft_sound,
             turn,
