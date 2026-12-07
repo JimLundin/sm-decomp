@@ -12,8 +12,7 @@ pub use scene::{
     Surroundings, WorkIntervals, advance,
 };
 pub use state::{
-    BlackoutPhase, BlackoutPicture, BlackoutState, BlackoutTimer, FlightRoute, PreparedPicture,
-    ShaftStage, StatusBarFrames, TimerActivity, TimerCentiseconds, TimerSprite, WaitPasses,
-    WorkPass,
+    BlackoutPhase, BlackoutPicture, BlackoutState, BlackoutTimer, FinishedPasses, FlightRoute,
+    PreparedPicture, ShaftStage, StatusBarFrames, TimerActivity, TimerCentiseconds, TimerSprite,
+    WaitPasses, WorkPass,
 };
-pub use types::ceres_blackout::FinishedPasses;

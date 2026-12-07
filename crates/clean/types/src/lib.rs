@@ -8,7 +8,6 @@ pub use serde;
 
 #[macro_use]
 pub mod bounded;
-pub mod ceres_blackout;
 pub mod ceres_shaft;
 pub mod discovery;
 pub mod file_select;
