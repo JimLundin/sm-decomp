@@ -1,8 +1,10 @@
 # The design you build to
 
 You build one domain of a Super Metroid engine: a model of what the game does, written from a
-behaviour spec. This note is the part of the project's design that applies to you. Everything you
-need is in this repository; read nothing outside it.
+behaviour spec, as a module of the area crate your brief names. Your workspace holds every clean
+crate, every spec and every vector file, and you may change any clean crate the round needs. This
+note is the part of the project's design that applies to you. Everything you need is in this
+repository; read nothing outside it.
 
 ## What you are building
 
@@ -50,19 +52,32 @@ need is in this repository; read nothing outside it.
 Every clean crate is part of one engine, and a reader moves between them. Read the neighbours
 before adding a type: `types`, and each crate that gives a value to yours or takes one from it.
 
+- **Your domain is a module of its area crate.** The area crates are the crates of
+  `crates/clean` but `types`. Add no crate.
+- **Mechanism first.** The rows your spec states go to the mechanism its header names: a
+  module of `types` or `render`, or a neighbour's mechanism its mechanism spec names. Express a
+  rule as rows of an existing mechanism before you write new code for it, and never write a
+  second sequence for something a mechanism holds.
+- **Extend a neighbour rather than copy it.** When your rule is a row of something another
+  crate already does, extend that crate's mechanism so it says what you need, and make both
+  use it. Every domain whose crate you change keeps its vectors passing; your report names each
+  crate you changed and why.
 - **A concept has one type in `crates/clean`.** A point, a fixed-point position, a direction, a
   box, a parity, a slot, a palette, a level of light, her supplies: use the one that exists. A
   type with the same fields as another, or a conversion between two types that say one thing,
   is a finding wherever it sits, game's wiring included.
-- **A value two crates exchange is defined once.** A request, a reply, a report or an event that
-  one crate gives and another takes is one type, defined by the crate that gives it or in
-  `types` when neither depends on the other. Neither end restates it.
-- **`types` holds only what two crates use.** A mechanism or a word of the shared vocabulary
-  goes there. One domain's State, its Rules and its content rows stay in its own crate, however
-  many of the game's crates read them.
-- **A bounded quantity is declared with `bounded_quantity!`.** No range-checked newtype has a
-  hand-written `new`, getter, `TryFrom` or step. A count of frames left is one kind of
-  quantity with one name for its step down.
+- **A value two crates exchange is defined once, by the crate that receives it.** A request, an
+  offer, a report or an event that one crate gives and another takes is the receiving crate's
+  type, and the giver uses it; a reply is defined with the request it answers, in the crate that
+  receives the request. The spec names it by its path. Where it doesn't exist yet, add it to
+  the receiving crate before you use it. Where the receiver can't hold it without the two
+  crates depending on each other, it goes in `types`. Neither end restates it.
+- **`types` holds only what two area crates read.** A mechanism or a word of the shared
+  vocabulary goes there. One domain's State, its Rules and its content rows stay in its own
+  crate, however many of the game's crates read them.
+- **A counted or ranged quantity is declared with `bounded_quantity!`.** No range-checked
+  newtype has a hand-written `new`, getter, `TryFrom` or step. A count of frames left is one
+  kind of quantity with one name for its step down.
 - **A timed sequence is rows.** Steps that each show something for a count of frames are rows
   of `types::program` or of one clip type, read by one cursor. A sequence is never an enum with
   a variant per step and a `next` that matches them in order.
@@ -72,8 +87,12 @@ before adding a type: `types`, and each crate that gives a value to yours or tak
   meaningful, never a struct of options the caller must fold.
 - **A yes or no is a `bool` field or an event's variant.** No enum of one variant, no unit
   struct that only says something happened, no tuple struct around one `bool`.
-- **A public name means one thing across `crates/clean`.** Two crates don't each have a
-  `Slowdown`, a `Palette` or a `MusicRequest` unless it is the same type.
+- **A public name means one thing across `crates/clean`, and carries its domain.** Two crates
+  don't each have a `Slowdown`, a `Palette` or a `MusicRequest` unless it is the same type, and
+  a domain's report is a `FlightReport`, not a `Report`.
+- **An order or a priority is an explicit list.** Which runs first, which wins or which is drawn
+  on top is a list of members in that order, never an enum's declaration order. Two types that
+  still list one set of members list them in one order.
 - **A vector test reads the model's own types.** The harness deserialises a vector into the
   types the model exports and calls the crate's frame entry. It holds no enum that mirrors a
   model enum, no table of names to variants and no copy of a production table, and it makes no
@@ -222,11 +241,12 @@ entry; `original only` means only the original does.
 - Most entries have the switch `none`. An entry is a `Toggle` only where the spec says so; the
   spec names the vanilla setting and the alternative.
 - Every literal and every branch in the model traces to an entry id.
-- The crate has one test target of its own, tests/spec.rs, that holds the spec to its vectors
-  with `vector_file::spec::check`. The check fails when an entry checked by vectors has no vector
-  that cites it, or a vector cites a name the spec lacks. It is its own target because it reads
-  `docs/`. The blind reviewer's copy leaves out every file that reads `docs/`, and it must keep
-  the vector test. Write no catalogue module and no `BehaviourId` enum:
+- Your domain has one test target of its own, `tests/<domain>_spec.rs` with the domain's dashes as
+  underscores (tests/spec.rs in a crate that holds one domain under its own name), that holds the
+  spec to its vectors with `vector_file::spec::check`. The check fails when an entry checked by
+  vectors has no vector that cites it, or a vector cites a name the spec lacks. It is its own target
+  because it reads `docs/`. The blind reviewer's copy leaves out every file that reads `docs/`, and
+  it must keep the vector test. Write no catalogue module and no `BehaviourId` enum:
 
   ```rust
   const SPEC: &str = include_str!("../../../../docs/behaviours/<domain>.md");
@@ -255,14 +275,17 @@ behaviour exact. Use enums with data and newtypes, never raw numbers for a mode 
 
 ## The rules of this repository
 
-- Write only in `crates/clean/<crate>` and `crates/clean/types`. They depend on each other,
-  the standard library and the crates their manifests name. Your domain's own State and types
-  go in your crate. A module you add to `types` is a shared mechanism, named by what it holds,
-  for a shape two models need; name it in your report, and the root lists it in MECHANISMS.
+- Write only in the existing crates under `crates/clean`: your domain's module in its area
+  crate, and the neighbours you extend. They depend on each other, the standard library and the
+  crates their manifests name; a new dependency between clean crates goes in a manifest, and
+  your report names it. Your domain's own State and types go in your module. A module you add
+  to `types` is a shared mechanism, named by what it holds, for a shape two area crates read;
+  name it in your report, and the root lists it in MECHANISMS.
 - End every commit message with the trailer `Role: implementer`, and use the spec's words and entry
   ids in it.
-- Check with `cleanroom test`: the code rules, the scan on what you changed, fmt, clippy and
-  the tests.
+- Check with `cleanroom test`: the code rules on every clean crate, the scan on what you
+  changed, fmt, and clippy and the tests over the whole workspace, every domain's vectors
+  included.
 - Read only this repository; nothing else is in your workspace.
 - **Use nothing you remember about how the original game is programmed:** its code, its memory
   layout, disassemblies or annotated listings of it. Build only from the spec. If you notice you

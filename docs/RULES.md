@@ -90,13 +90,16 @@ ROM-derived bytes never go in commits or logs ([ORACLE §7](ORACLE.md#7-data-the
 
 ## The clean room
 
-13. The clean room is paused while the clean crates are repaired: no confined round starts, and
-    repair lanes reshape the clean crates without changing behaviour or reading the original
-    ([MODEL decision 42](architecture/MODEL.md#1-the-goal-and-what-is-exact)). Rules 13a, 16 to
-    18 and 20a's round steps wait for the revised procedure.
+13. The implementer's export is the whole clean workspace, and a domain is a module of its area
+    crate; a change that keeps every behaviour is a repair lane, not a round
+    ([MODEL decisions 42 and 43](architecture/MODEL.md#1-the-goal-and-what-is-exact),
+    [PROCESS](cleanroom/PROCESS.md#the-export)).
 13a. Implementers never see the original; the export, the box and the scans enforce it
     ([MODEL §5](architecture/MODEL.md#5-how-the-work-is-planned)). A domain is verifiable on
     its own and planned by mechanism (MODEL §5).
+13b. Specs are cut by mechanism first; an exchange is the receiving crate's type; the
+    implementer extends a neighbour rather than copy it; `types` holds only what two area crates
+    read; public names carry their domain (decision 43, [DESIGN](cleanroom/DESIGN.md)).
 14. Structure leaks, perceivable quantities don't (MODEL §5, "What counts as a leak").
 15. *Retired.*
 16. Vectors hold RAM observations and invented content only (decision 13).
@@ -104,10 +107,11 @@ ROM-derived bytes never go in commits or logs ([ORACLE §7](ORACLE.md#7-data-the
 ## The round and the day
 
 17. A round: spec, brief, spec gate (first spec or a new mechanism), launch, implement,
-    import, blind review (first round or when asked), integrate, round gate, land as one
-    commit ([PROCESS](cleanroom/PROCESS.md#a-round), decision 20).
-18. As many lanes as disk and CI hold, on disjoint files, one round in flight per domain outside
-    a group, and a group's rounds as one stack
+    import, blind review (first round or when asked), integrate, round
+    gate, land as one commit ([PROCESS](cleanroom/PROCESS.md#a-round), decision 20). Game gains
+    no decision, and the round's duplication doesn't rise (decision 43).
+18. As many lanes as disk and CI hold, on disjoint files, one writer per area crate at a time,
+    and a group's rounds as one stack
     ([PROCESS](cleanroom/PROCESS.md#what-can-run-at-once)).
 18a. Lane sub-agents default to GPT-6.2 Sol ([PROCESS](cleanroom/PROCESS.md#roles)).
 19. Sessions have no fixed hours. Finish active work during review. Checkpoint unfinished VM

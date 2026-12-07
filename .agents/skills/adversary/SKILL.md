@@ -29,15 +29,19 @@ the delta, and check each earlier finding as resolved.
    misses, and every behaviour placed in the wrong domain. List each rule the spec states that a
    landed spec already states, or that a mechanism of
    [MECHANISMS](../../../docs/cleanroom/MECHANISMS.md) already holds: the spec cites it as rows of
-   that mechanism or as the other domain's output. Done when each is confirmed covered or is a
-   finding.
+   that mechanism or as the other domain's output. Each value the spec gives to or takes from
+   another domain is named as the receiving crate's type and not restated, and one that doesn't
+   exist yet is marked for the round to add there first (MODEL §1 decision 43). Done when each
+   is confirmed covered or is a finding.
 3. **Leaks.** Run `cargo cleanroom scan` on the spec and vectors. Then read for **structure** the
    scans can't see: routine boundaries, call order, internal flags and modes, enum orders that
    follow RAM codes, table indexing (the rule is in
    [MODEL §5](../../../docs/architecture/MODEL.md#5-how-the-work-is-planned)). Review every phrase
    the observer added to the scan's allow list. Done when every entry has been read for structure.
 4. **Form and coverage.** Every rule is an arm citing vectors that exist.
-   Re-derive a sample of the adjusted vectors' values as you would a constructed vector's.
+   Re-derive a sample of the adjusted vectors' values as you would a constructed vector's. Each
+   type the spec names carries its domain, each counted or ranged quantity gives its range, and
+   each order or priority is stated as an explicit list (decision 43's names and ranges).
 5. **The brief** asks for what the spec supports and nothing more. It names spec entries and
    shape. Done when each brief item is checked against the spec.
 6. **Design fit.** Run `cargo checks mechanisms BASE` against the spec's base to check the
@@ -52,6 +56,9 @@ the delta, and check each earlier finding as resolved.
       `types::light`, `Program<F>`, `Slots<P>`, `CueKey`, `types::wait`.
    2. What a tenth instance of this shape costs: a new domain per enemy or actor, or a new row.
    3. Which per-actor clock, state struct or schedule repeats a shape another spec already has.
+   4. Which mechanism spec the domain is a case of (the room loader, the draw list, the music
+      request, the actor), and whether the spec states rows of it. A spec that describes a second
+      sequence for something a mechanism spec covers gets REWORK.
 
    Done when each answer names its mechanism and rows, or the approved design issue the spec
    cites for a shape no mechanism holds. A spec that brings its own version of a listed shape
@@ -100,7 +107,10 @@ landing.
    remove is named. When the engine grows, write the landing body's `Engine growth:` line in the
    verdict: the feature or the readability gain those lines buy. Run the Rust runner's
    duplication unit against origin/main as described in [BUILDING](../../../docs/BUILDING.md).
-   Each new clone it reports is a finding for the change that adds it. The root decides
+   Each new clone it reports is a finding for the change that adds it. Read the round's whole
+   diff, the neighbouring crates' edits included, and measure its duplication as
+   [PROCESS](../../../docs/cleanroom/PROCESS.md#a-round) step 10 sets out: the round may not
+   raise it, and the vectors of every domain it touched still pass. The root decides
    whether a cut is worthwhile after your report; your verdict covers the behavioural,
    barrier and engineering requirements.
 7. **The blind review**, when it ran. Compare the reviewer's "what the code does" with the spec,
@@ -113,7 +123,8 @@ landing.
    mechanisms origin/main` on the integration's head. Read each line the integration adds to
    `crates/game` against the platform
    ([PROCESS](../../../docs/cleanroom/PROCESS.md#game-holds-the-platform)): the content loader,
-   the loop runner, the encoders and the outputs. A decision in a platform module that says what
+   the loop runner, the encoders and the outputs. A `match` that converts one clean type into
+   another is a finding wherever it sits. A decision in a platform module that says what
    the player sees or hears, or when, is a finding for a clean round, routed to the observer of
    the crate that should give it. A shape the model or the wiring holds that another domain also
    holds is a mechanism finding for the root. Done when each added line is platform code or a
