@@ -10,7 +10,7 @@ use game::{
 };
 use import::rom::{Lorom, RomAddress};
 use oracle_record::FrameRecord;
-use screens_flashback::{
+use scenes::flashback::{
     Animation, Brain, BrainPhase, BreathStep, Burst, BurstPlace, BurstStep, DrawRank,
     EncounterState, FlashBeats, FlashContents, FlashRow, HoldBeats, ImagePalette, PairSchedule,
     PendingStart, PriorHits, Ring, RingPair, RingPath, RingStep, RoomBackgroundY, ShakeBeats,

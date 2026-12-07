@@ -3,10 +3,10 @@ use core::num;
 use enum_map::EnumMap;
 use types::Pair;
 
-use crate::brain::BRAIN_ORIGIN;
-use crate::clip;
-use crate::ranks;
-use crate::state::{Animation, Burst, BurstPlace, BurstStep, EncounterState, HoldBeats};
+use crate::flashback::brain::BRAIN_ORIGIN;
+use crate::flashback::clip;
+use crate::flashback::ranks;
+use crate::flashback::state::{Animation, Burst, BurstPlace, BurstStep, EncounterState, HoldBeats};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BurstSize {

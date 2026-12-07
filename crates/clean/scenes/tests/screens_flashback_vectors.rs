@@ -4,7 +4,7 @@ use core::num;
 use std::collections::BTreeMap;
 
 use enum_map::Enum;
-use screens_flashback::{
+use scenes::flashback::{
     Animation, Art, Brain, BrainPhase, BreathStep, Burst, BurstPlace, BurstSize, BurstStep,
     ContactLine, DrawRank, Drawing, Effects, EncounterState, FlashBeats, FlashContents, FlashRow,
     HitThreshold, HoldBeats, IntroRequest, PairSchedule, PendingStart, PriorHits, ReturnDissolve,

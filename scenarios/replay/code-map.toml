@@ -542,7 +542,7 @@ targets = [
 [[rule]]
 id = "screens-flashback/EncounterBeats"
 targets = [
-  { role = "model", path = "crates/clean/screens_flashback/src/encounter.rs" },
+  { role = "model", path = "crates/clean/scenes/src/flashback/encounter.rs" },
   { role = "adapter", path = "crates/game/src/production/played/flashback.rs" },
   { role = "navigation", path = "crates/verify/src/replay/flashback.rs" },
   { role = "navigation", path = "docs/behaviours/screens-flashback.md" },
@@ -551,7 +551,7 @@ targets = [
 [[rule]]
 id = "screens-flashback/EncounterStarts"
 targets = [
-  { role = "model", path = "crates/clean/screens_flashback/src/encounter.rs" },
+  { role = "model", path = "crates/clean/scenes/src/flashback/encounter.rs" },
   { role = "adapter", path = "crates/game/src/production/played/flashback.rs" },
   { role = "navigation", path = "crates/verify/src/replay/flashback.rs" },
   { role = "navigation", path = "docs/behaviours/screens-flashback.md" },
@@ -560,7 +560,7 @@ targets = [
 [[rule]]
 id = "screens-flashback/BrainBreathes"
 targets = [
-  { role = "model", path = "crates/clean/screens_flashback/src/brain.rs" },
+  { role = "model", path = "crates/clean/scenes/src/flashback/brain.rs" },
   { role = "adapter", path = "crates/game/src/production/played/flashback.rs" },
   { role = "navigation", path = "crates/verify/src/replay/flashback.rs" },
   { role = "navigation", path = "docs/behaviours/screens-flashback.md" },
@@ -569,7 +569,7 @@ targets = [
 [[rule]]
 id = "screens-flashback/BrainEndures"
 targets = [
-  { role = "model", path = "crates/clean/screens_flashback/src/contacts.rs" },
+  { role = "model", path = "crates/clean/scenes/src/flashback/contacts.rs" },
   { role = "adapter", path = "crates/game/src/production/played/flashback.rs" },
   { role = "navigation", path = "crates/verify/src/replay/flashback.rs" },
   { role = "navigation", path = "docs/behaviours/screens-flashback.md" },
@@ -578,7 +578,7 @@ targets = [
 [[rule]]
 id = "screens-flashback/BrainFlashes"
 targets = [
-  { role = "model", path = "crates/clean/screens_flashback/src/brain.rs" },
+  { role = "model", path = "crates/clean/scenes/src/flashback/brain.rs" },
   { role = "adapter", path = "crates/game/src/production/played/flashback.rs" },
   { role = "navigation", path = "crates/verify/src/replay/flashback.rs" },
   { role = "navigation", path = "docs/behaviours/screens-flashback.md" },
@@ -587,7 +587,7 @@ targets = [
 [[rule]]
 id = "screens-flashback/RingsAppear"
 targets = [
-  { role = "model", path = "crates/clean/screens_flashback/src/rings.rs" },
+  { role = "model", path = "crates/clean/scenes/src/flashback/rings.rs" },
   { role = "adapter", path = "crates/game/src/production/played/flashback.rs" },
   { role = "navigation", path = "crates/verify/src/replay/flashback.rs" },
   { role = "navigation", path = "docs/behaviours/screens-flashback.md" },
@@ -596,7 +596,7 @@ targets = [
 [[rule]]
 id = "screens-flashback/RingsSweep"
 targets = [
-  { role = "model", path = "crates/clean/screens_flashback/src/rings.rs" },
+  { role = "model", path = "crates/clean/scenes/src/flashback/rings.rs" },
   { role = "adapter", path = "crates/game/src/production/played/flashback.rs" },
   { role = "navigation", path = "crates/verify/src/replay/flashback.rs" },
   { role = "navigation", path = "docs/behaviours/screens-flashback.md" },
@@ -605,7 +605,7 @@ targets = [
 [[rule]]
 id = "screens-flashback/BurstsPulse"
 targets = [
-  { role = "model", path = "crates/clean/screens_flashback/src/bursts.rs" },
+  { role = "model", path = "crates/clean/scenes/src/flashback/bursts.rs" },
   { role = "adapter", path = "crates/game/src/production/played/flashback.rs" },
   { role = "navigation", path = "crates/verify/src/replay/flashback.rs" },
   { role = "navigation", path = "docs/behaviours/screens-flashback.md" },
@@ -614,7 +614,7 @@ targets = [
 [[rule]]
 id = "screens-flashback/BackgroundBobs"
 targets = [
-  { role = "model", path = "crates/clean/screens_flashback/src/encounter.rs" },
+  { role = "model", path = "crates/clean/scenes/src/flashback/encounter.rs" },
   { role = "adapter", path = "crates/game/src/production/played/flashback.rs" },
   { role = "navigation", path = "crates/verify/src/replay/flashback.rs" },
   { role = "navigation", path = "docs/behaviours/screens-flashback.md" },
@@ -623,7 +623,7 @@ targets = [
 [[rule]]
 id = "screens-flashback/ReturnToPage"
 targets = [
-  { role = "model", path = "crates/clean/screens_flashback/src/encounter.rs" },
+  { role = "model", path = "crates/clean/scenes/src/flashback/encounter.rs" },
   { role = "adapter", path = "crates/game/src/production/played/flashback.rs" },
   { role = "navigation", path = "crates/verify/src/replay/flashback.rs" },
   { role = "navigation", path = "docs/behaviours/screens-flashback.md" },
@@ -632,7 +632,7 @@ targets = [
 [[rule]]
 id = "screens-flashback/FightPictures"
 targets = [
-  { role = "model", path = "crates/clean/screens_flashback/src/pictures.rs" },
+  { role = "model", path = "crates/clean/scenes/src/flashback/pictures.rs" },
   { role = "adapter", path = "crates/game/src/production/played/flashback.rs" },
   { role = "navigation", path = "crates/verify/src/replay/flashback.rs" },
   { role = "navigation", path = "docs/behaviours/screens-flashback.md" },

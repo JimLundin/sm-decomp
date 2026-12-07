@@ -1,5 +1,3 @@
-#![cfg(not(doctest))]
-
 mod brain;
 mod bursts;
 mod clip;

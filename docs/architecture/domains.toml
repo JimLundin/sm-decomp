@@ -96,6 +96,7 @@ name = "screens-intro"
 
 [[model]]
 name = "screens-flashback"
+crate = "scenes"
 
 [[model]]
 name = "screens-playback"
