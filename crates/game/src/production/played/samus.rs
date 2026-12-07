@@ -6,7 +6,7 @@ use crate::production::world::Refusal;
 use core::num::Wrapping;
 use player::appearance::{Ahead, DashReport, Figure, MissingClip, MoveEvent};
 use player::movement::{
-    Dashing, DrawnJumpHistory, JumpButton, JumpHeld, StandingAnimation, Unmoved, WallTest,
+    Dashing, DrawnJumpHistory, JumpButton, JumpHeld, Outcome, StandingAnimation, Unmoved, WallTest,
 };
 use serde::{Deserialize, Serialize};
 use types::{Parts, Pose, Px, Set};
@@ -164,7 +164,7 @@ impl State {
         getaway: GetawayInputs,
         doors: &[boss_ceres_ridley::CeresDoor],
         content: TurnContent<'_>,
-    ) -> Result<player::movement::Outcome, Fault> {
+    ) -> Result<Outcome, Fault> {
         let blocking = super::ceres_doors::blocking(doors, &boss_ceres_ridley::Rules::default());
         let world = super::ceres_doors::WithDoors::new(&inputs.geometry, &blocking);
         let (her, ()) = self.turn(
@@ -248,14 +248,7 @@ impl State {
         world: &impl types::World<Reason = Refusal>,
         content: &TurnContent<'_>,
         between: impl FnOnce(types::Position) -> Result<Between<T>, Fault>,
-    ) -> Result<
-        (
-            player::movement::Samus,
-            player::movement::Outcome,
-            Between<T>,
-        ),
-        Fault,
-    > {
+    ) -> Result<(player::movement::Samus, Outcome, Between<T>), Fault> {
         let start = self.figure;
         let ahead = Ahead::of(&self.appearance, start, content.appearance)
             .map_err(|MissingClip(figure)| Fault::Clip(figure))?;
@@ -314,7 +307,7 @@ pub(super) struct Between<T> {
 
 pub(super) struct Her {
     pub(super) samus: player::movement::Samus,
-    pub(super) outcome: Option<player::movement::Outcome>,
+    pub(super) outcome: Option<Outcome>,
     pub(super) push_at_draw: player::appearance::PushTime,
     appearance: player::appearance::AppearanceState,
     figure: Figure,
@@ -386,7 +379,7 @@ impl Her {
 pub(in crate::production) fn animation_inputs(
     start: Figure,
     after: Figure,
-    outcome: &player::movement::Outcome,
+    outcome: &Outcome,
     inputs: &Inputs,
     energy: types::WholeEnergy,
 ) -> player::appearance::Inputs {
@@ -396,7 +389,7 @@ pub(in crate::production) fn animation_inputs(
 fn turn_animation_inputs(
     start: Figure,
     after: Figure,
-    outcome: &player::movement::Outcome,
+    outcome: &Outcome,
     inputs: TurnInputs,
     energy: types::WholeEnergy,
 ) -> player::appearance::Inputs {
