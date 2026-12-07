@@ -4,7 +4,7 @@ use crate::{
     weapons_projectiles_bridge::Fault,
 };
 use interface_hud::Selection;
-use render::sprite_budget::Placing;
+use render::budget::Placing;
 use serde::{Deserialize, Serialize};
 use types::supplies::Stock;
 use weapons_projectiles as w1;

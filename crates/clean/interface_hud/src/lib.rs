@@ -39,7 +39,7 @@ pub use map::{HerMap, MapCellSet, MapPictures};
 pub use mini_map::{OpeningPreview, PreviewCell};
 pub use new_file::{NewFileHud, OpeningFrame, UpperRow};
 pub use pictures::{HudPictures, Icons};
-pub use render::sprite_budget::{Draw, Pieces};
+pub use render::budget::{Draw, Pieces};
 pub use rules::{Alternation, Boss, Rules};
 pub use state::{HudState, MiniMapPower, Selection, Shown};
 pub use step::FrameOutputs;

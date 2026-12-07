@@ -18,7 +18,7 @@ use data::assets::landing_site::Graphics as StandardGraphics;
 use data::assets::shaft::{OVERLAY_BYTES, OVERLAY_SOURCE, Shaft};
 use data::dma::{BusAddress, ENEMY_TILE_BUFFER, Graphics};
 use interface_hud::HudState;
-use render::sprite_budget::Placing;
+use render::budget::Placing;
 use serde::{Deserialize, Serialize};
 use types::{Parts, Position};
 

@@ -1,4 +1,4 @@
-use render::sprite_budget::{
+use render::budget::{
     Draw, Pieces, Placing, Rules, SlotsUsed, TableSize, begin_frame, draw, picture_draws,
 };
 use serde::{Deserialize, Serialize};

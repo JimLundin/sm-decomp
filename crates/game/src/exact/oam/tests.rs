@@ -4,7 +4,7 @@ use types::Pair;
 use super::HIDDEN_Y;
 use crate::intent::{Placing, SpriteDraw, SpritePiece};
 use crate::state::video::{NmiBatch, OamEntry};
-use render::sprite_budget::{Placing as Budget, SlotsUsed};
+use render::budget::{Placing as Budget, SlotsUsed};
 
 fn batch(sprites: u16) -> NmiBatch {
     let mut batch = NmiBatch::default();

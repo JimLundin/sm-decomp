@@ -630,7 +630,7 @@ pub struct NmiBatch {
     pub registers: Registers,
     pub fixed_colour: [ColourWrite; 3],
     pub oam: Oam,
-    pub sprites: render::sprite_budget::SlotsUsed,
+    pub sprites: render::budget::SlotsUsed,
     #[serde(with = "serde_big_array::BigArray")]
     pub cgram: [Colour; CGRAM_COLOURS],
     pub vram: Vec<VramTransfer>,

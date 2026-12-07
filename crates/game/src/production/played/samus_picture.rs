@@ -1,6 +1,6 @@
 use boss_ceres_ridley::Stage;
 use enemy_interactions::picture::{BodyChoice, ShaftPictureOpportunity, ShaftPictureOrder};
-use render::sprite_budget::Placing;
+use render::budget::Placing;
 use samus_appearance::{
     BodyDraw, OrdinaryBodyDraw, PassageDrawing, ProtectionTime, PushTime, RotatingView, ShaftView,
 };

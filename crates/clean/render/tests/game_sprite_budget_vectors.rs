@@ -1,6 +1,6 @@
 #![cfg(test)]
 
-use render::sprite_budget::{
+use render::budget::{
     Draw, Pieces, Placement, Rules, SlotsUsed, TableSize, begin_frame, draw, finish_frame,
 };
 use serde::Deserialize;
