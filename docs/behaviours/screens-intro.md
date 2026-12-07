@@ -2,6 +2,10 @@
 
 Mechanisms: types::button, render::light, render::palette, types::program
 
+Mechanism spec: its music requests are rows of the
+[music request](audio-music-request.md#the-senders-rows): `sound::MusicRequest`, and its reply
+`sound::MusicReply`.
+
 What the player sees at the start of the intro: the screen stays dark while the first tune
 loads, then slowly brightens on the opening's words; they hold while the first tune plays and the
 second follows, then the picture slowly darkens. Page 1 is made ready in the dark, and once its

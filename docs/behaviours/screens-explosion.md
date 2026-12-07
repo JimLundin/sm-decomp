@@ -2,6 +2,10 @@
 
 Mechanisms: render::colour_effects, render::light, render::plane, types::program, render::budget
 
+Mechanism spec: its music requests are rows of the
+[music request](audio-music-request.md#the-senders-rows): `sound::MusicRequest`, and its reply
+`sound::MusicReply`.
+
 F4 owns the cinematic after the escape elevator blacks out and saves. It takes
 `BeginStationExplosion` from the scheduler and sends `BeginZebesFlight` on the cut
 that blanks. The scheduler carries the Landing Site destination through both scenes.
