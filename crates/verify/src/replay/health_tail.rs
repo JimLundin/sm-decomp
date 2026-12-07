@@ -6,7 +6,7 @@ use game::production::{
     health_tail::{Content, Context, Frame, Output, State},
 };
 use game::state::owned::OwnedState;
-use player::health::{EnergyAmount, EnergyLoss, HealthRules, Impact, ProtectionFrames, Warning};
+use player::health::{EnergyAmount, HealthRules, Impact, ProtectionFrames, Warning};
 use serde::{Deserialize, Serialize};
 use types::WholeEnergy;
 
@@ -232,7 +232,7 @@ pub(super) fn decode(wram: &[u8], cut: Option<u64>) -> Result<player::health::St
         whole: whole(wram, 0x09c2, cut)?,
         fraction: word(wram, 0x0a4c, cut)?,
     };
-    let pending_loss = EnergyLoss {
+    let pending_loss = EnergyAmount {
         whole: whole(wram, 0x0a50, cut)?,
         fraction: word(wram, 0x0a4e, cut)?,
     };

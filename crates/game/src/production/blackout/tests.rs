@@ -74,7 +74,7 @@ fn pending() -> (State, Content) {
         location: (Area::Ceres, StationId(0)),
         health: player::health::State {
             energy: player::health::EnergyAmount::ZERO,
-            pending_loss: player::health::EnergyLoss::ZERO,
+            pending_loss: player::health::EnergyAmount::ZERO,
             warning: player::health::Warning::Off,
             protection: player::health::ProtectionFrames::ZERO,
         },
