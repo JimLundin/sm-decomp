@@ -10,11 +10,11 @@ use scenes::departure::{
     StationHandsOn, StationStage, take_cut,
 };
 use scenes::explosion::state::ExplosionStage;
+use scenes::zebes::content::SubtitleChoice;
 use types::DoorwayId;
 use types::Parts;
 use types::ceres_blackout::FinishedPasses;
 use types::save_files::RunSnapshot;
-use types::zebes::SubtitleChoice;
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Room {

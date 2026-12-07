@@ -4,13 +4,13 @@ use crate::state::video::Oam;
 use data::assets::zebes::{EffectContent, Zebes};
 use enum_map::EnumMap;
 use samus_health::{EnergyAmount, EnergyLoss, ProtectionFrames, Warning};
-use types::WholeEnergy;
-use types::colour_effects::{ColourEffectRef, ColourEffectsState};
-use types::zebes::{
+use scenes::zebes::content::{
     CaptionContent, CaptionHolds, DrawingPages, PageRefs, PaletteRef, PixelPoint, PlacedPicture,
     PlanetPictures, SpriteGraphicsRef, SpritePictureRef, StarField, SubtitleChoice,
     TileGraphicsRef, TileMapRef, ZebesScene,
 };
+use types::WholeEnergy;
+use types::colour_effects::{ColourEffectRef, ColourEffectsState};
 
 pub(in crate::production::played) fn bare_content() -> Zebes {
     let picture = PlacedPicture {

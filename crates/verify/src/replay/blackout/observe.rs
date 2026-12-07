@@ -274,7 +274,7 @@ fn requests(out: &Output, capacity: u16) -> Vec<u8> {
             run.finished.0,
             dispatch.health.energy.whole.get(),
             capacity,
-            u16::from(run.subtitles == types::zebes::SubtitleChoice::WithJapanese),
+            u16::from(run.subtitles == scenes::zebes::content::SubtitleChoice::WithJapanese),
         ]));
     }
     req

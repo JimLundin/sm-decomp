@@ -1,4 +1,4 @@
-use types::zebes::{SubtitleChoice, ZebesScene};
+use crate::zebes::content::{SubtitleChoice, ZebesScene};
 
 use crate::hold::Rules;
 use crate::zebes::report::{self, Requests, ZebesPublication, ZebesReport};

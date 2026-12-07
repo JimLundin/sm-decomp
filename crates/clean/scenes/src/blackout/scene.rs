@@ -1,3 +1,4 @@
+use crate::zebes::content::SubtitleChoice;
 use serde::{Deserialize, Serialize};
 use types::Palette;
 use types::ceres_blackout::FinishedPasses;
@@ -5,7 +6,6 @@ use types::landing_load::Destination;
 use types::light::{AtEnd, FadeCount, FadeRow, Levels, Pace, Progress, Way, fade};
 use types::options::Language;
 use types::supplies::Supplies;
-use types::zebes::SubtitleChoice;
 
 use crate::blackout::hud::{CountdownRuns, Health, LockedStatusBar, Mover, OrdinaryHudInputs};
 use crate::blackout::state::{

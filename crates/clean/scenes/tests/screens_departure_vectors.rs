@@ -5,11 +5,11 @@ use scenes::departure::{
     FlightDestination, FlightStart, InheritedRun, LoadAsk, LoadOpening, LoadStage, LoaderWork,
     NextCut, RandomDraw, SceneReport, StationCuts, StationHandsOn, StationStage, take_cut,
 };
+use scenes::zebes::content::SubtitleChoice;
 use serde::Deserialize;
 use types::ceres_blackout::FinishedPasses;
 use types::colour_effects::ColourEffectRef;
 use types::colour_effects::{ColourEffectsState, Place, RunningEffect};
-use types::zebes::SubtitleChoice;
 use types::{Colour, DoorwayId, PALETTE_SLOTS, Palette, WholeEnergy};
 
 type Health = WholeEnergy;

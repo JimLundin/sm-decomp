@@ -6,9 +6,9 @@ use super::{
 use crate::state::video::{DMA_CHANNELS, Video};
 use data::assets::countdown::IndirectHdmaStart;
 use game_mode::{ModeKind, SceneEnd};
+use scenes::zebes::content::SubtitleChoice;
 use serde::{Deserialize, Serialize};
 use types::landing_load::Destination;
-use types::zebes::SubtitleChoice;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Content {

@@ -27,7 +27,6 @@ pub mod room_cell;
 pub mod save_files;
 pub mod supplies;
 pub mod weapons;
-pub mod zebes;
 
 pub mod title {
     use serde::{Deserialize, Serialize};
