@@ -1,6 +1,6 @@
 #![cfg(test)]
 
-use screens_options::{FileStart, MenuBegins, MenuSound, begin, step};
+use scenes::options::{FileStart, MenuBegins, MenuSound, begin, step};
 use serde::Deserialize;
 use types::file_select::{
     self, CopyAndClear, FileSelectStage, MenuItem, MenuPhase, MenuState, Slot,

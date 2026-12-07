@@ -2,4 +2,5 @@
 
 pub mod boot;
 pub mod file_select;
+pub mod options;
 pub mod title;

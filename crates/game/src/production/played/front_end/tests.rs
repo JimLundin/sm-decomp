@@ -558,7 +558,7 @@ fn counted(state: &State) -> u16 {
 
 #[test]
 fn two_frames_finished_in_the_options_play_in_turn_each_with_its_presses() {
-    use screens_options::MenuSound;
+    use scenes::options::MenuSound;
     use types::options::{OptionsItem, OptionsStage, OptionsState};
     let save = Begins(Some(FileBegins::Intro));
     let mut state = in_options(OptionsState {

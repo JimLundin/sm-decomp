@@ -1,7 +1,7 @@
 use types::light::{Progress, ScreenLight};
 use types::options::{FileBegins, OptionsStage, WayOut};
 
-use crate::fade;
+use crate::options::fade;
 
 pub const fn darken(
     screen: &mut ScreenLight,

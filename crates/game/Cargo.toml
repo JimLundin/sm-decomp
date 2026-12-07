@@ -42,7 +42,6 @@ screens_discovery = { path = "../clean/screens_discovery" }
 screens_zebes = { path = "../clean/screens_zebes" }
 weapons_projectiles = { path = "../clean/weapons_projectiles" }
 scenes = { path = "../clean/scenes" }
-screens_options = { path = "../clean/screens_options" }
 types = { path = "../clean/types" }
 data = { path = "../data" }
 enum-map.workspace = true

@@ -1,7 +1,7 @@
 use types::light::{Progress, ScreenLight};
 use types::options::{LoadStep, OptionsItem, OptionsStage};
 
-use crate::fade;
+use crate::options::fade;
 
 pub const fn load(step: LoadStep) -> OptionsStage {
     match step {

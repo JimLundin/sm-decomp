@@ -1,5 +1,3 @@
-#![cfg(not(doctest))]
-
 mod begin;
 mod buttons;
 mod choosing;
