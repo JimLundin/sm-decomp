@@ -148,6 +148,15 @@ and `Flow::Hold` for the owner's answer.
 
 [packs]: ../architecture/engine.md#3-looks-and-sounds-load-at-runtime
 
+## Mechanism specs
+
+Some mechanisms are owned by an area crate rather than by `types` or `render`. Each has its own
+mechanism spec, and a sender's spec names it on a `Mechanism spec:` line of its header.
+
+| Mechanism spec | Area crate | What it holds | How a spec states its rows | Specs that use it |
+| --- | --- | --- | --- | --- |
+| [the music request](../behaviours/audio-music-request.md) | `sound` (planned: its round adds the types) | `MusicRequest`, a change of music and its delay; the requests waiting and the countdown of the oldest; `MusicReply`, whether one waits and the set and track now current; the effects' hold after a change | a sender's row: on which pass it asks, its changes and delays in order, and whether it waits on the reply ([the senders' rows](../behaviours/audio-music-request.md#the-senders-rows)) | screens-title, screens-intro, screens-flight, screens-explosion, screens-blackout, boss-ceres-ridley |
+
 ## Domain modules
 
 These hold one domain's State or content in `types` because another domain reads it. Where one

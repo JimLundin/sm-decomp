@@ -1,0 +1,15 @@
+# The music request: gaps
+
+What the [mechanism spec](audio-music-request.md) could not establish, or leaves for later rows.
+Each item says what is open and who closes it.
+
+| Open | What is known | Closes it |
+| --- | --- | --- |
+| The rooms' music | A room asks for its set (silence, then the set, both `Usual`) when its set differs from the current set, and for its track (`After(8)`; it would name 6) when the current set and track differ from its own. The start of play sets the current track to the room's own without a request, so the track that follows her fanfare is the room's. These senders read the current set and track. | world-doors and screens-arrival, restated onto this request |
+| The room load | The room loader's mechanism spec (round #1437, on its own branch) has a part that asks for the room's music; it will give `sound::MusicRequest`. | That round's rows, stated on this request |
+| Other senders | Her fanfare, the elevator's and the statues' hall tracks (which every set shares), the station's explosion when time runs out (the `ceres` track at place 4 in place of `escape`; the explosion's spec does not state it), death, the ending, the demos and the bosses of Zebes ask through this request too. | Each sender's first spec |
+| Services outside a pass | As a room loads, and while a message shows, the game runs the music service on frames of its own with no effect step; the arrival's twenty-frame pause is one. | The caller's (screens-arrival, the message boxes) |
+| The effect sender after a hold | During a hold the effect sender also forgets the cue each of its lines last presented. How its progress resumes after the hold is not stated. | audio-transport, which does not model the hold yet |
+| The hold in audio-transport | The hold is this mechanism's (`ChangesHoldTheEffects`). audio-transport treats such passes as frames without a service and does not read the hold. | audio-transport, which takes the hold from this mechanism in a later round |
+| The length of a set's load | The pass that loads a set runs for many video frames; the extra frames are lag. | T1, borrowed until then |
+| Recorded vectors | Every vector of the request itself is constructed and worked by hand. No record of the waiting requests was read for this spec; the senders' recorded vectors pin their rows. | A recorded vector per rule, taken from the record caches |
