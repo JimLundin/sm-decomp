@@ -254,7 +254,7 @@ rule = "clippy::struct_excessive_bools"
 reason = "the vector file's display record names each setting as a bool"
 
 [[exception]]
-path = "crates/clean/world_shaft_entry/tests/vectors.rs"
+path = "crates/clean/rooms/tests/world_shaft_entry_vectors.rs"
 rule = "dead_code"
 reason = "where the vector came from, not something to check"
 

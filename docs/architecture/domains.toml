@@ -136,6 +136,7 @@ crate = "rooms"
 
 [[model]]
 name = "world-shaft-entry"
+crate = "rooms"
 
 [[model]]
 name = "game-sprite-budget"

@@ -6,8 +6,8 @@ use crate::production::shaft_entry;
 use rooms::doors::{
     Arrival, Doors, Exports, FrameOfPlay, Palette, Passage, Phase, RoomCall, Scene,
 };
+use rooms::shaft_entry::view::ViewStep;
 use types::{Pair, Parts};
-use world_shaft_entry::view::ViewStep;
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Room {
@@ -249,8 +249,7 @@ impl super::State {
         }
         let raster = (passing.shaft_raster == ShaftRaster::Finished
             && destination.entry.haze == shaft_entry::Haze::Red
-            && destination.entry.view.room.split
-                != world_shaft_entry::shaft_entry::ViewSplit::Unsplit)
+            && destination.entry.view.room.split != rooms::shaft_entry::state::ViewSplit::Unsplit)
             .then(|| {
                 graphics
                     .map(|graphics| &graphics.shaft_raster)

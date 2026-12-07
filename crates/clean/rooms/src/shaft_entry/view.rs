@@ -1,6 +1,6 @@
 use std::num::Wrapping;
 
-use crate::shaft_entry::{
+use crate::shaft_entry::state::{
     AffineView, HoldTurns, RoomView, RotationDirection, RotationSample, RotationSeed, ScreenLines,
     ScreenMode, ViewSplit,
 };

@@ -7,14 +7,14 @@ use game::{
     state::video::{BgMode, Mode7, Mode7Select},
 };
 use oracle_record::FrameRecord;
+use rooms::shaft_entry::state::{
+    AffineView, DoorPlacement, HoldTurns, RoomView, RotationDirection, RotationSample,
+    RotationSeed, ScreenLines, ScreenMode, ViewSplit,
+};
 use std::collections::BTreeMap;
 use types::Pair;
 use types::ceres_shaft::ShaftView;
 use types::room_cell::{Mark, ShapeNumber};
-use world_shaft_entry::shaft_entry::{
-    AffineView, DoorPlacement, HoldTurns, RoomView, RotationDirection, RotationSample,
-    RotationSeed, ScreenLines, ScreenMode, ViewSplit,
-};
 
 const HUD_LINES: u8 = 31;
 const CENTRE_SAMPLE: i16 = 34;

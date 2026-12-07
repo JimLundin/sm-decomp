@@ -1,17 +1,17 @@
 use crate::state::video::{BgMode, Mode7, Mode7Select};
 use data::assets::world::{DoorRule, RoomSetup};
 use data::level::{BlockKind, Slope};
+use rooms::shaft_entry::door::{self, FirstBlockScriptTurn, RoomGrid, ShaftVersion};
+use rooms::shaft_entry::state::{
+    AffineView, DoorPlacement, HoldTurns, PlaceHaze, RoomView, RotationDirection, RotationSample,
+    RotationSeed, ScreenMode, ViewSplit,
+};
+use rooms::shaft_entry::view::ViewStep;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use types::ceres_shaft::ShaftView;
 use types::room_cell::{CellKind, Mark, RoomCell};
 use types::{Look, Pair};
-use world_shaft_entry::door::{self, FirstBlockScriptTurn, RoomGrid, ShaftVersion};
-use world_shaft_entry::shaft_entry::{
-    AffineView, DoorPlacement, HoldTurns, PlaceHaze, RoomView, RotationDirection, RotationSample,
-    RotationSeed, ScreenMode, ViewSplit,
-};
-use world_shaft_entry::view::ViewStep;
 
 const BEFORE_SETUP: RoomView = RoomView {
     mode: ScreenMode::Tiled,
@@ -70,7 +70,7 @@ impl Rotation {
 pub struct View {
     pub hud: BgMode,
     pub select: Mode7Select,
-    pub room: world_shaft_entry::shaft_entry::RoomView,
+    pub room: rooms::shaft_entry::state::RoomView,
     pub rotation: Rotation,
 }
 
@@ -117,7 +117,7 @@ impl View {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct State {
     pub packed_slopes: BTreeMap<usize, Slope>,
-    pub placement: world_shaft_entry::shaft_entry::DoorPlacement,
+    pub placement: rooms::shaft_entry::state::DoorPlacement,
     pub haze: Haze,
     pub displayed: Mode7,
     pub view: View,
