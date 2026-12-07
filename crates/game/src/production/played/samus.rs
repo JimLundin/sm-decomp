@@ -4,10 +4,8 @@ use crate::production::animation;
 use crate::production::connected::inputs::Inputs;
 use crate::production::world::Refusal;
 use core::num::Wrapping;
-use player::appearance::{Ahead, Figure, MissingClip, MoveEvent};
-use player::movement::{
-    DrawnJumpHistory, JumpButton, JumpHeld, Outcome, StandingAnimation, Unmoved, WallTest,
-};
+use player::appearance::{Ahead, Figure, MissingClip};
+use player::movement::{DrawnJumpHistory, JumpButton, JumpHeld, Outcome, Unmoved};
 use serde::{Deserialize, Serialize};
 use types::{Parts, Pose, Px, Set};
 
@@ -391,17 +389,10 @@ fn turn_animation_inputs(
     inputs: TurnInputs,
     energy: types::WholeEnergy,
 ) -> player::appearance::Inputs {
-    let mut moves = Set::default();
-    moves[MoveEvent::StandingRestart] = outcome.standing_animation == StandingAnimation::Restarts;
-    moves[MoveEvent::WallJumpReadied] = outcome.wall_test == WallTest::Readied;
-    moves[MoveEvent::HandedOver] = outcome.handed_over;
-    moves[MoveEvent::PushStarted] = outcome.push_started;
-    moves[MoveEvent::ForcedRecoil] =
-        outcome.deferred_motion == player::movement::DeferredMotion::Clear;
     player::appearance::Inputs {
         figure: start,
         figure_after: after,
-        moves,
+        moves: outcome.appearance_moves(),
         dash: outcome.dash.dash(),
         run_held: inputs.held.any(types::button::RUN),
         heading_down: outcome.heading_down,
