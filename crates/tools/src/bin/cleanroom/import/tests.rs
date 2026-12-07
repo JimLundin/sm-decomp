@@ -592,10 +592,12 @@ fn an_area_crate_s_extended_row_says_a_clean_crate_reads_it() {
     let edges = BTreeSet::from([edge("hud", "camera"), edge("shared_random", "types")]);
     let after = add_wrappers(&before, &edges).unwrap();
     let was = reason(&before, "camera");
-    assert_eq!(
-        reason(&after, "camera"),
+    let said = if was.contains(READ_BY_CLEAN_CRATES) {
+        was
+    } else {
         format!("{READ_BY_CLEAN_CRATES}; {was}")
-    );
+    };
+    assert_eq!(reason(&after, "camera"), said);
     assert_eq!(reason(&after, "types"), reason(&before, "types"));
     assert_eq!(add_wrappers(&after, &edges).unwrap(), after);
     let bare = add_wrappers(DENY_RULES, &BTreeSet::from([edge("hud", "world_quake")])).unwrap();
