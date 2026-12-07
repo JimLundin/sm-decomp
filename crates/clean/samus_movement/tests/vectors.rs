@@ -1,6 +1,5 @@
 #![cfg(test)]
 
-use core::cell::RefCell;
 use core::num::Wrapping;
 use samus_movement::{
     Bounces, Carry, Choices, Dashing, Direction, DirectionalTravels, DrawnJumpHistory, Frame,
@@ -22,7 +21,7 @@ fn receipt(vector: &Vector) -> (Samus, Outcome) {
     let mut known = vec![vector.pose.sized()];
     known.extend(end);
     known.extend(ending(vector));
-    let body = |pose| body_size(pose, step, end, &known).unwrap();
+    let mut body = |pose| body_size(pose, step, end, &known).unwrap();
     let headings = |_| None;
     let world = room(&vector.world);
     let frame = Frame {
@@ -40,12 +39,11 @@ fn receipt(vector: &Vector) -> (Samus, Outcome) {
         elevator_moving: vector.world.elevator_moving,
         parity: vector.frame.model(),
         animation_ends: step.animation_ends,
-        body: &body,
         cannon_heading: &headings,
     };
     let mut samus = start(&vector.before, step.pose);
     let rules = applied_rules(vector);
-    let moves = samus.moves(&frame, &world, &rules).unwrap();
+    let moves = samus.moves(&frame, &mut body, &world, &rules).unwrap();
     let outcome = samus.react(moves, step.hit).unwrap();
     (samus, outcome)
 }
@@ -1902,10 +1900,10 @@ fn run(vector: &Vector) -> Vec<String> {
     let mut refusal = None;
     for (n, (&step, &end)) in frames.iter().zip(&ends).enumerate() {
         let last = n.wrapping_add(1) == frames.len();
-        let ungiven: RefCell<Vec<Pose>> = RefCell::new(Vec::new());
-        let body = |p: Pose| {
+        let mut ungiven = Vec::new();
+        let mut body = |p: Pose| {
             body_size(p, step, end, &known).unwrap_or_else(|| {
-                ungiven.borrow_mut().push(p);
+                ungiven.push(p);
                 step.radius
             })
         };
@@ -1932,14 +1930,13 @@ fn run(vector: &Vector) -> Vec<String> {
             elevator_moving: vector.world.elevator_moving,
             parity,
             animation_ends: step.animation_ends,
-            body: &body,
             cannon_heading: &cannon_heading,
         };
         parity = other(parity);
         let stepped = samus
-            .moves(&frame, &room, &rules)
+            .moves(&frame, &mut body, &room, &rules)
             .and_then(|moves| samus.react(moves, step.hit).map_err(Unmoved::Refused));
-        if let Some(p) = ungiven.borrow().first() {
+        if let Some(p) = ungiven.first() {
             misses.push(format!(
                 "{name}: frame {n} reads the body of {p:?}, not given"
             ));
@@ -2827,7 +2824,7 @@ fn ordinary_call_delivers_outputs_and_comparison_checks_transport_fields() {
         vector.pose.sized(),
         vector.next_pose.as_ref().unwrap().sized(),
     ];
-    let body = |pose| body_size(pose, step, end, &known).unwrap();
+    let mut body = |pose| body_size(pose, step, end, &known).unwrap();
     let cannon = |_| None;
     let world = room(&vector.world);
     let mut samus = start(&vector.before, step.pose);
@@ -2844,11 +2841,10 @@ fn ordinary_call_delivers_outputs_and_comparison_checks_transport_fields() {
         elevator_moving: false,
         parity: Parity::Even,
         animation_ends: step.animation_ends,
-        body: &body,
         cannon_heading: &cannon,
     };
     let rules = Rules::default();
-    let moves = samus.moves(&frame, &world, &rules).unwrap();
+    let moves = samus.moves(&frame, &mut body, &world, &rules).unwrap();
     let outcome = samus.react(moves, None).unwrap();
     let saved = toml::to_string(&samus).unwrap();
     let restored: Samus = toml::from_str(&saved).unwrap();
@@ -3183,7 +3179,7 @@ fn getaway_travels(table: Option<[Signed; 4]>) -> DirectionalTravels {
     travels
 }
 
-fn getaway_frame(body: &dyn Fn(Pose) -> Radius) -> Frame<'_> {
+fn getaway_frame() -> Frame<'static> {
     Frame {
         view_left: Wrapping(0),
         getaway_slowdown: samus_movement::Slowdown::NONE,
@@ -3197,7 +3193,6 @@ fn getaway_frame(body: &dyn Fn(Pose) -> Radius) -> Frame<'_> {
         elevator_moving: false,
         parity: Parity::Even,
         animation_ends: None,
-        body,
         cannon_heading: &|_| None,
     }
 }
@@ -3206,20 +3201,25 @@ fn restored_samus(samus: &Samus) -> Samus {
     toml::from_str(&toml::to_string(samus).unwrap()).unwrap()
 }
 
-fn ordinary_cut(samus: &mut Samus, frame: &Frame<'_>, room: &Room) -> Outcome {
+fn ordinary_cut(
+    samus: &mut Samus,
+    frame: &Frame<'_>,
+    body: &mut dyn FnMut(Pose) -> Radius,
+    room: &Room,
+) -> Outcome {
     let rules = Rules::default();
-    let moves = samus.moves(frame, room, &rules).unwrap();
+    let moves = samus.moves(frame, body, room, &rules).unwrap();
     samus.react(moves, None).unwrap()
 }
 
 fn check_getaway_successor(vector: &GetawayVector, after: &GetawaySuccessor, mut samus: Samus) {
     let name = &vector.id;
     let mut restored = restored_samus(&samus);
-    let body = |_| px_pair([5, 21]);
-    let frame = getaway_frame(&body);
+    let mut body = |_| px_pair([5, 21]);
+    let frame = getaway_frame();
     let room = vector.room();
-    let outcome = ordinary_cut(&mut samus, &frame, &room);
-    let resumed = ordinary_cut(&mut restored, &frame, &room);
+    let outcome = ordinary_cut(&mut samus, &frame, &mut body, &room);
+    let resumed = ordinary_cut(&mut restored, &frame, &mut body, &room);
     let pose = Pose {
         action: after
             .action
@@ -3272,11 +3272,15 @@ fn check_getaway_successor(vector: &GetawayVector, after: &GetawaySuccessor, mut
     );
 }
 
-fn check_getaway_request(vector: &GetawayVector, frame: &Frame<'_>) {
+fn check_getaway_request(
+    vector: &GetawayVector,
+    frame: &Frame<'_>,
+    body: &mut dyn FnMut(Pose) -> Radius,
+) {
     if let Some(attempt) = vector.attempted_x {
         let mut room = vector.room();
         room.enemies.clear();
-        let unclipped = ordinary_cut(&mut vector.before.samus(), frame, &room);
+        let unclipped = ordinary_cut(&mut vector.before.samus(), frame, body, &room);
         let direction = if attempt.value().negative() {
             Direction::Left
         } else {
@@ -3306,7 +3310,7 @@ fn check_getaway(vector: &GetawayVector) {
     if vector.request {
         samus.request_getaway();
     } else {
-        let body = |pose| {
+        let mut body = |pose| {
             assert_eq!(
                 pose,
                 vector.before.pose(),
@@ -3318,10 +3322,10 @@ fn check_getaway(vector: &GetawayVector) {
             view_left: Wrapping(vector.view_left),
             getaway_slowdown: samus_movement::Slowdown::new(vector.slowdown).unwrap(),
             getaway_carry: vector.carry.map_or(ZERO, Signed::value),
-            ..getaway_frame(&body)
+            ..getaway_frame()
         };
-        let outcome = ordinary_cut(&mut samus, &frame, &vector.room());
-        check_getaway_request(vector, &frame);
+        let outcome = ordinary_cut(&mut samus, &frame, &mut body, &vector.room());
+        check_getaway_request(vector, &frame, &mut body);
         assert_eq!(
             outcome.pose_change,
             (start == Getaway::Pending).then_some(samus.pose),
@@ -3403,10 +3407,10 @@ fn getaway_release_keeps_the_reduced_speed_through_limit_and_respects_seating() 
 
     let mut seated = vector.after.samus();
     seated.seat = Seat::Seated;
-    let body = |_| px_pair([5, 21]);
-    let frame = getaway_frame(&body);
+    let mut body = |_| px_pair([5, 21]);
+    let frame = getaway_frame();
     let empty = room(&toml::from_str("").unwrap());
-    let outcome = ordinary_cut(&mut seated, &frame, &empty);
+    let outcome = ordinary_cut(&mut seated, &frame, &mut body, &empty);
     assert_eq!(
         outcome.travelled[Direction::Down],
         TravelDistance(Wrapping(0x0001_0000))
@@ -3424,20 +3428,20 @@ fn getaway_retains_non_leap_candidates_and_their_commands() {
         .find(|v| v.id == "Gm-damage-choice")
         .unwrap();
     let mut samus = vector.before.samus();
-    let body = |_| px_pair([5, 21]);
+    let mut body = |_| px_pair([5, 21]);
     let frame = Frame {
         pad: Buttons(button::LEFT.0 | button::JUMP.0),
-        ..getaway_frame(&body)
+        ..getaway_frame()
     };
     let world = vector.room();
     let before = samus.choices;
-    let no_choice = ordinary_cut(&mut samus, &frame, &world);
+    let no_choice = ordinary_cut(&mut samus, &frame, &mut body, &world);
     assert_eq!(no_choice.recorded_choice, None);
     assert_eq!(samus.choices, before);
     assert_eq!(samus.pose, before.latest);
 
     let rules = Rules::default();
-    let mut moves = samus.moves(&frame, &world, &rules).unwrap();
+    let mut moves = samus.moves(&frame, &mut body, &world, &rules).unwrap();
     let candidate = Pose {
         action: Action::Falling,
         ..samus.pose
@@ -3559,6 +3563,7 @@ impl WithoutHandoff {
         mut start: Samus,
         turn: &HistoryTurn,
         frame: &Frame<'_>,
+        body: &mut dyn FnMut(Pose) -> Radius,
         world: &Room,
         name: &str,
     ) {
@@ -3569,7 +3574,7 @@ impl WithoutHandoff {
         );
         start.getaway_release_speed = None;
         let mut samus = start;
-        let out = turn.play(&mut samus, frame, world);
+        let out = turn.play(&mut samus, frame, body, world);
         let mut travelled = TravelledDistances::fresh().travels;
         travelled[Direction::Down] = TravelDistance(self.down_travel.value());
         assert_eq!(out.travelled, travelled, "{name}: without handoff travel");
@@ -3677,9 +3682,15 @@ impl HistoryTurn {
         }
     }
 
-    fn play(&self, samus: &mut Samus, frame: &Frame<'_>, world: &Room) -> Outcome {
+    fn play(
+        &self,
+        samus: &mut Samus,
+        frame: &Frame<'_>,
+        body: &mut dyn FnMut(Pose) -> Radius,
+        world: &Room,
+    ) -> Outcome {
         let rules = Rules::default();
-        let mut moves = samus.moves(frame, world, &rules).unwrap();
+        let mut moves = samus.moves(frame, body, world, &rules).unwrap();
         if matches!(self.turn, GetawayTurn::Travel | GetawayTurn::Release) {
             moves.supply_getaway_candidate(self.candidate());
         }
@@ -3753,19 +3764,19 @@ radius = 21
         latest: vector.prior.model().unwrap(),
         before: vector.older.model(),
     };
-    let body = |_| px_pair([5, 21]);
+    let mut body = |_| px_pair([5, 21]);
     let mut checkpoint = None;
     let mut comparison = vector.without_handoff.as_ref();
     for turn in &vector.turns {
         let world = turn.room(release);
-        let mut frame = getaway_frame(&body);
+        let mut frame = getaway_frame();
         let label = turn.turn;
         let stop = release.filter(|_| label == GetawayTurn::Release);
         if let Some(base) = stop {
             frame.getaway_slowdown = samus_movement::Slowdown::new(base.slowdown).unwrap();
             frame.getaway_carry = base.carry.map_or(ZERO, Signed::value);
         }
-        let out = turn.play(&mut samus, &frame, &world);
+        let out = turn.play(&mut samus, &frame, &mut body, &world);
         turn.check_motion(&samus, &out, &format!("{name}: {label:?}"));
         if let Some(base) = stop {
             check_release_motion(&samus, &out, base, &name);
@@ -3789,9 +3800,9 @@ radius = 21
             if label == GetawayTurn::Ordinary
                 && let Some(expected) = comparison.take()
             {
-                expected.check(restored, turn, &frame, &world, &name);
+                expected.check(restored, turn, &frame, &mut body, &world, &name);
             }
-            let resumed = turn.play(&mut restored, &frame, &world);
+            let resumed = turn.play(&mut restored, &frame, &mut body, &world);
             assert_eq!(
                 (restored, resumed),
                 (samus, out),
@@ -3829,7 +3840,7 @@ fn getaway_release_drops_the_command_when_fit_substitutes_a_pose() {
     let recoil = samus.pose;
     let mut world = base.room();
     world.ceiling_bottom = Some(112);
-    let body = |pose: Pose| match (pose.body, pose.action) {
+    let mut body = |pose: Pose| match (pose.body, pose.action) {
         (Body::Upright, Action::Falling) => px_pair([5, 27]),
         (Body::Crouched, _) => px_pair([5, 16]),
         _ => px_pair([5, 21]),
@@ -3837,10 +3848,10 @@ fn getaway_release_drops_the_command_when_fit_substitutes_a_pose() {
     let frame = Frame {
         getaway_slowdown: samus_movement::Slowdown::new(base.slowdown).unwrap(),
         getaway_carry: base.carry.map_or(ZERO, Signed::value),
-        ..getaway_frame(&body)
+        ..getaway_frame()
     };
     let rules = Rules::default();
-    let mut moves = samus.moves(&frame, &world, &rules).unwrap();
+    let mut moves = samus.moves(&frame, &mut body, &world, &rules).unwrap();
     moves.supply_getaway_candidate(Some(samus_movement::Choice {
         effects: &[
             samus_movement::Effect::LoseDash,
@@ -3865,8 +3876,8 @@ fn getaway_release_drops_the_command_when_fit_substitutes_a_pose() {
     assert_eq!(samus.vertical.speed, ZERO);
 
     let mut restored = restored_samus(&samus);
-    let ordinary = ordinary_cut(&mut samus, &frame, &world);
-    let resumed = ordinary_cut(&mut restored, &frame, &world);
+    let ordinary = ordinary_cut(&mut samus, &frame, &mut body, &world);
+    let resumed = ordinary_cut(&mut restored, &frame, &mut body, &world);
     assert_eq!((restored, resumed), (samus, ordinary));
     assert_eq!(samus.getaway_release_speed, None);
 }

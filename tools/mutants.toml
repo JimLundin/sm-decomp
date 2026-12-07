@@ -12,9 +12,9 @@ name = "movement-double-update"
 responsibility = "movement"
 file = "crates/game/src/production/movement.rs"
 before = '''Ok(samus.react(moves, None)?)'''
-after = '''let again = samus.moves(admitted, world, rules)?;
+after = '''let again = samus.moves(admitted, body, world, rules)?;
     samus.react(again, None)?;
-    let moves = samus.moves(admitted, world, rules)?;
+    let moves = samus.moves(admitted, body, world, rules)?;
     Ok(samus.react(moves, None)?)'''
 case = "movement/D-inherited-cut"
 
