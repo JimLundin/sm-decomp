@@ -2,7 +2,8 @@ use boss_ceres_ridley::passage_fade::PassageFade;
 use boss_ceres_ridley::{FadeSteps, Lights, LightsInputs, PadAndCover, Stage};
 use data::assets::actors::BeaconColours;
 use player::movement::Samus;
-use rooms::doors::{Doors, Palette, Passage, Phase};
+use render::Palettes;
+use rooms::doors::{Doors, Passage, Phase};
 
 pub const GONE: PadAndCover = PadAndCover {
     pad: None,
@@ -68,7 +69,7 @@ pub(super) fn passage_fade(doors: Doors) -> Result<Option<PassageFade>, LightsFa
 pub fn show(
     lights: Lights,
     beacon: &BeaconColours,
-    palette: &mut Palette,
+    palette: &mut Palettes,
 ) -> Result<(), LightsFault> {
     let Some(step) = lights.beacon else {
         return Ok(());
@@ -78,7 +79,8 @@ pub fn show(
         .get(usize::from(step.place()))
         .ok_or(LightsFault::Set)?;
     let shown = palette
-        .screen
+        .current
+        .0
         .iter_mut()
         .skip(BeaconColours::FIRST)
         .take(BeaconColours::SHADES);

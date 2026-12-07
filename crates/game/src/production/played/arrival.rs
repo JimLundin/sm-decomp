@@ -91,7 +91,7 @@ impl super::State {
                 news,
                 &content.start,
                 &suit(content, &self.progress.inventory),
-                &render::Palette(self.palette.goal),
+                &self.palette.target,
                 rules.arrival,
             ))
         });
@@ -120,7 +120,7 @@ impl super::State {
         }
         self.arrival.arrival = arrival;
         if let Some(up) = status_bar_up {
-            self.palette.goal = up.goal.0;
+            self.palette.target.0 = up.goal.0;
         }
         let upper_row = opening.map(|opening| {
             self.hud = opening.state;
@@ -133,7 +133,7 @@ impl super::State {
             samus.pose.facing = arrived.facing;
             self.station.pad_and_cover =
                 PadAndCover::arrival(arrived.place, &rules.ceres).pad_and_cover;
-            self.palette.screen = arrived.colours.0;
+            self.palette.current.0 = arrived.colours.0;
             self.prepare_room_palette(passing.publishes);
         }
         let doors = rooms::doors::Report {
@@ -186,7 +186,7 @@ impl super::State {
             types::Set::default(),
             &content.start,
             &suit(content, &self.progress.inventory),
-            &render::Palette(self.palette.goal),
+            &self.palette.target,
             rules.arrival,
         );
         let mode =

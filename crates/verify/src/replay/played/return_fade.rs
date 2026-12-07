@@ -50,7 +50,7 @@ fn prove(sources: &Sources) -> Result<(), Outcome> {
             groups: colours::groups(),
         };
         let exports = doors.step(scene, &inputs, &rules);
-        scene = exports.scene;
+        scene = exports.scene.clone();
         doors = exports.doors;
         hud.out_of_play(&OutOfPlayInputs {
             mini_map_turned_on: exports.report.minimap_on,
@@ -62,8 +62,9 @@ fn prove(sources: &Sources) -> Result<(), Outcome> {
             clock.count.0 = clock.count.0.wrapping_add(1);
             clock.finished_frames = clock.finished_frames.wrapping_add(1);
             physical = scene
-                .palette
-                .screen
+                .palettes
+                .current
+                .0
                 .iter()
                 .map(|colour| colour.bits())
                 .collect();
@@ -90,7 +91,7 @@ fn prove(sources: &Sources) -> Result<(), Outcome> {
             )?;
         }
         if ready && !publishes {
-            restored = Some((doors, scene, timing));
+            restored = Some((doors, scene.clone(), timing));
         }
         let complete = ready || publishes;
         compare(
@@ -174,13 +175,13 @@ fn compare(
     check(
         cut,
         "doors.colours.goal",
-        scene.palette.goal == expected.goal,
+        scene.palettes.target == expected.target,
     )?;
     if complete {
         check(
             cut,
             "doors.colours.screen",
-            scene.palette.screen == expected.screen,
+            scene.palettes.current == expected.current,
         )?;
     }
     check(
@@ -223,7 +224,7 @@ fn origin(
             x: camera.seen().x.pixel(),
             y: camera.seen().y.pixel(),
         },
-        palette: colours::palette(&previous.wram)?,
+        palettes: colours::palette(&previous.wram)?,
     };
     Ok((door, scene))
 }

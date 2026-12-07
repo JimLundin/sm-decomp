@@ -135,8 +135,10 @@ pub(super) const fn body_content(content: &Content) -> HerBody<'_> {
     }
 }
 
-pub(super) fn publish_suit_colours(her: &PlayerReport, palette: &mut rooms::doors::Palette) {
-    if let (Some(row), Some(colours)) = (room_loading::suit_row(&mut palette.screen), her.colours) {
+pub(super) fn publish_suit_colours(her: &PlayerReport, palette: &mut render::Palettes) {
+    if let (Some(row), Some(colours)) =
+        (room_loading::suit_row(&mut palette.current.0), her.colours)
+    {
         *row = colours.0;
     }
 }

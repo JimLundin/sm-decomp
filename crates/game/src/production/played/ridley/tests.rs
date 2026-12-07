@@ -8,7 +8,7 @@ use boss_ceres_ridley::{
 };
 use core::num::{NonZeroU16, Wrapping};
 use render::Colour;
-use rooms::doors::{COLOURS, Palette};
+use render::{PALETTE_SLOTS, Palettes};
 use shared_random::{RandomNumber, RandomSequence};
 use types::{Hit, Pair, PushFrames, Px, Side};
 
@@ -66,7 +66,7 @@ fn far() -> Her {
 fn ran_by(
     phase: RidleyPhase,
     her: &Her,
-    palette: &mut Palette,
+    palette: &mut Palettes,
 ) -> Result<(RidleyPhase, Option<Hit>), Fault> {
     let mut content = content();
     content.ridley = waking();
@@ -89,14 +89,14 @@ fn ran_by(
     })
 }
 
-fn ran(phase: RidleyPhase, palette: &mut Palette) -> Result<RidleyPhase, Fault> {
+fn ran(phase: RidleyPhase, palette: &mut Palettes) -> Result<RidleyPhase, Fault> {
     ran_by(phase, &far(), palette).map(|(phase, _)| phase)
 }
 
-fn unlit() -> Palette {
-    Palette {
-        screen: [colour(0x7fff); COLOURS],
-        goal: [Colour::BLACK; COLOURS],
+fn unlit() -> Palettes {
+    Palettes {
+        current: render::Palette([colour(0x7fff); PALETTE_SLOTS]),
+        target: render::Palette([Colour::BLACK; PALETTE_SLOTS]),
     }
 }
 
@@ -110,9 +110,9 @@ fn the_eyes_step_shows_on_colours_12_to_14_of_his_palette() {
         ran(phase, &mut palette),
         Ok(RidleyPhase::EyeFading { steps }) if steps.get() == 2
     ));
-    let mut shown = unlit().screen;
+    let mut shown = unlit().current.0;
     shown[HIS + 12..HIS + 15].copy_from_slice(&[colour(0x201), colour(0x202), colour(0x203)]);
-    assert_eq!(palette.screen, shown);
+    assert_eq!(palette.current.0, shown);
 }
 
 #[test]
@@ -123,11 +123,11 @@ fn the_bodys_set_shows_on_colours_1_to_11_of_both_his_palettes() {
         ran(phase, &mut palette),
         Ok(RidleyPhase::BodyFading { sets: 1, runs: 0 })
     );
-    let mut shown = unlit().screen;
+    let mut shown = unlit().current.0;
     for row in [SECOND, HIS] {
         shown[row + 1..row + 12].copy_from_slice(&body(0x300).0);
     }
-    assert_eq!(palette.screen, shown);
+    assert_eq!(palette.current.0, shown);
 }
 
 #[test]

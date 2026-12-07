@@ -13,7 +13,8 @@ use data::level::slope::{Shape, Slopes};
 use data::level::{BlockKind, ScrollArea};
 use data::plm::PlmKind;
 use data::room::Area;
-use rooms::doors::{COLOURS, DoorCell, Palette, RoomCall, Unlisted};
+use render::{PALETTE_SLOTS, Palettes};
+use rooms::doors::{DoorCell, RoomCall, Unlisted};
 use session::progress::{EnteredRoom, Progress, RoomStates, Version};
 use shared_random::RandomSequence;
 use types::DoorwayId;
@@ -60,7 +61,7 @@ pub fn load(
     through: DoorwayId,
     run: Run<'_>,
     rooms: &Rooms,
-    palette: &mut Palette,
+    palette: &mut Palettes,
 ) -> Result<(), LoadFault> {
     let progress = run.progress;
     match call {
@@ -69,7 +70,7 @@ pub fn load(
         }
         Some(RoomCall::FetchTiles) => {
             let version = version(rooms, through, progress)?;
-            tileset_colours(rooms, version.tileset, &mut palette.goal)?;
+            tileset_colours(rooms, version.tileset, &mut palette.target.0)?;
             Ok(())
         }
         None
@@ -280,8 +281,9 @@ fn built(
         },
     };
     let placements = placements(&version.plms, size)?;
+    blocks.start_screens(&at_start);
     blocks
-        .start_room(&at_start, &placements)
+        .start_placements(&placements)
         .map_err(LoadFault::Placement)?;
     let content = imported_exits(room);
     let packed_slopes = shaft_entry::packed_slopes(level.into_iter().map(|block| block.kind));
@@ -534,7 +536,7 @@ pub fn map_room(room: &world::Room) -> hud::Room {
 pub struct Started {
     pub room: Room,
     pub actors: CeresActors,
-    pub goal: [render::Colour; COLOURS],
+    pub goal: [render::Colour; PALETTE_SLOTS],
     pub enemy_tiles: Vec<actors::EnemyTilePatch>,
     pub map: (hud::Room, Area),
 }
@@ -543,22 +545,22 @@ pub fn start(
     room: data::id::RoomId,
     run: Run<'_>,
     rooms: &Rooms,
-    goal: &[render::Colour; COLOURS],
+    goal: &[render::Colour; PALETTE_SLOTS],
     before: &[types::ScreenKind; tilemap::SCREEN_COUNT],
     random: &mut RandomSequence,
 ) -> Result<Started, LoadFault> {
     let room = rooms.world.room(room).ok_or(LoadFault::Start)?;
     let (place, version) = version_of(room, None, run.progress)?.ok_or(LoadFault::Start)?;
-    let mut palette = Palette {
-        screen: *goal,
-        goal: *goal,
+    let mut palette = Palettes {
+        current: render::Palette(*goal),
+        target: render::Palette(*goal),
     };
-    tileset_colours(rooms, version.tileset, &mut palette.goal)?;
+    tileset_colours(rooms, version.tileset, &mut palette.target.0)?;
     contents(version, run, rooms, &mut palette, ActorFetch::Place)?;
     Ok(Started {
         room: built(room, None, place, version, rooms, before)?,
         actors: actors_of(version, run, false, random)?,
-        goal: palette.goal,
+        goal: palette.target.0,
         enemy_tiles: version.starting_enemy_tiles.clone(),
         map: (map_room(room), room.place.area),
     })
@@ -567,7 +569,7 @@ pub fn start(
 fn tileset_colours(
     rooms: &Rooms,
     id: data::id::TilesetId,
-    goal: &mut [Colour; COLOURS],
+    goal: &mut [Colour; PALETTE_SLOTS],
 ) -> Result<(), LoadFault> {
     let tileset = rooms.tilesets.get(id).ok_or(LoadFault::Tileset)?;
     let colours = tileset.palettes.rows().flat_map(|row| row.0);
@@ -578,7 +580,7 @@ fn tileset_colours(
 }
 
 pub(crate) fn suit_row(
-    colours: &mut [render::Colour; COLOURS],
+    colours: &mut [render::Colour; PALETTE_SLOTS],
 ) -> Option<&mut [render::Colour; ROW_COLOURS]> {
     colours
         .as_chunks_mut::<ROW_COLOURS>()
@@ -600,7 +602,7 @@ pub(super) fn fetch_palette(
     through: DoorwayId,
     run: Run<'_>,
     rooms: &Rooms,
-    palette: &mut Palette,
+    palette: &mut Palettes,
     fetched: ActorFetch,
 ) -> Result<(), LoadFault> {
     contents(
@@ -616,12 +618,12 @@ fn contents(
     version: &world::Version,
     run: Run<'_>,
     rooms: &Rooms,
-    palette: &mut Palette,
+    palette: &mut Palettes,
     fetched: ActorFetch,
 ) -> Result<(), LoadFault> {
     let inventory = &run.progress.inventory;
-    let mut screen = palette.screen;
-    let mut goal = palette.goal;
+    let mut screen = palette.current.0;
+    let mut goal = palette.target.0;
     let beam = rooms
         .samus
         .beam(inventory.beams_switched_on)
@@ -650,8 +652,8 @@ fn contents(
         }
         set(&mut goal, SpriteRow::SUIT, 0, &suit(rooms, inventory).0);
     }
-    palette.screen = screen;
-    palette.goal = goal;
+    palette.current.0 = screen;
+    palette.target.0 = goal;
     Ok(())
 }
 
@@ -674,7 +676,7 @@ pub fn suit<'a>(
 fn room_colours(
     ridley: RidleyPlacing,
     content: &actors::CeresRidleyColours,
-    goal: &mut [render::Colour; COLOURS],
+    goal: &mut [render::Colour; PALETTE_SLOTS],
 ) {
     const BLACK: [Colour; ROW_COLOURS] = [Colour::BLACK; ROW_COLOURS];
     let colours = ridley.colours;
@@ -693,7 +695,7 @@ fn room_colours(
 pub(super) fn door_goal(
     colours: DoorColours,
     actors: &Actors,
-    goal: &mut [render::Colour; COLOURS],
+    goal: &mut [render::Colour; PALETTE_SLOTS],
 ) {
     let shades = match colours.set {
         ColourSet::Calm => &actors.ceres_doors.calm,
@@ -706,7 +708,12 @@ pub(super) fn door_goal(
     set(goal, row, 1, shades);
 }
 
-fn set(screen: &mut [render::Colour; COLOURS], row: SpriteRow, from: usize, colours: &[Colour]) {
+fn set(
+    screen: &mut [render::Colour; PALETTE_SLOTS],
+    row: SpriteRow,
+    from: usize,
+    colours: &[Colour],
+) {
     let rows = screen.as_chunks_mut::<ROW_COLOURS>().0.iter_mut();
     let Some(target) = rows.skip(SPRITE_ROW).nth(usize::from(row.get())) else {
         return;

@@ -1,7 +1,8 @@
 use super::{Fault, State, arrival, frame};
 use camera::{Camera, RememberedPosition, ViewPosition};
 use data::assets::start::NewGame;
-use rooms::doors::{Doors, Palette};
+use render::Palettes;
+use rooms::doors::Doors;
 use types::{Pair, fixed};
 
 impl State {
@@ -24,7 +25,7 @@ impl State {
         } = begins;
         let (arrival_state, handed_on) = scenes::arrival::a_new_game_begins(
             brightness,
-            render::Palette(colours.goal),
+            colours.target.clone(),
             &arrival::start(start),
         );
         let mut started = crate::production::room_loading::start(
@@ -63,9 +64,9 @@ impl State {
                     station: handed_on.station,
                     map_room: map.0,
                 },
-                palette: Palette {
-                    screen: colours.screen,
-                    goal: started.goal,
+                palette: Palettes {
+                    current: colours.current,
+                    target: render::Palette(started.goal),
                 },
                 station: super::station::State {
                     actors: super::station::listed(&started.actors),
@@ -92,7 +93,7 @@ pub struct NewGameBegins<'a> {
     pub room: data::id::RoomId,
     pub rooms: &'a crate::production::room_loading::Rooms,
     pub run: crate::production::room_loading::Run<'a>,
-    pub colours: Palette,
+    pub colours: Palettes,
     pub hud: hud::HudState,
     pub screens: [types::ScreenKind; tilemap::SCREEN_COUNT],
 }

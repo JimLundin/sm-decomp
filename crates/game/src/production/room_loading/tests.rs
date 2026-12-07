@@ -16,7 +16,8 @@ use data::id::{RoomId, SpeciesId, TilesetId};
 use data::level::slope::{COLUMNS, Shape, Slopes, Square, Surface};
 use data::level::{Block, ScrollArea};
 use data::room::{Area, Screens, Scrollers};
-use rooms::doors::{COLOURS, Leads, Palette, RoomCall};
+use render::{PALETTE_SLOTS, Palettes};
+use rooms::doors::{Leads, RoomCall};
 use types::DoorwayId;
 use types::Side;
 
@@ -195,11 +196,11 @@ fn rooms_of(chosen: Version, default: Version) -> Rooms {
     }
 }
 
-fn lit(bits: u16) -> [render::Colour; COLOURS] {
-    [render::Colour::new(bits).unwrap(); COLOURS]
+fn lit(bits: u16) -> [render::Colour; PALETTE_SLOTS] {
+    [render::Colour::new(bits).unwrap(); PALETTE_SLOTS]
 }
 
-fn loaded(call: RoomCall, through: DoorwayId) -> Result<Palette, LoadFault> {
+fn loaded(call: RoomCall, through: DoorwayId) -> Result<Palettes, LoadFault> {
     loaded_with(call, through, &session::progress::Progress::default())
 }
 
@@ -207,7 +208,7 @@ fn loaded_with(
     call: RoomCall,
     through: DoorwayId,
     progress: &session::progress::Progress,
-) -> Result<Palette, LoadFault> {
+) -> Result<Palettes, LoadFault> {
     loaded_from(call, through, progress, &rooms())
 }
 
@@ -216,10 +217,10 @@ fn loaded_from(
     through: DoorwayId,
     progress: &session::progress::Progress,
     rooms: &Rooms,
-) -> Result<Palette, LoadFault> {
-    let mut palette = Palette {
-        screen: lit(0),
-        goal: lit(0x0033),
+) -> Result<Palettes, LoadFault> {
+    let mut palette = Palettes {
+        current: render::Palette(lit(0)),
+        target: render::Palette(lit(0x0033)),
     };
     load(
         Some(call),
@@ -234,7 +235,7 @@ fn loaded_from(
     .map(|()| palette)
 }
 
-fn row(colours: &[render::Colour; COLOURS], row: usize) -> &[render::Colour] {
+fn row(colours: &[render::Colour; PALETTE_SLOTS], row: usize) -> &[render::Colour] {
     &colours.as_chunks::<16>().0[8..][row]
 }
 
@@ -242,10 +243,10 @@ fn row(colours: &[render::Colour; COLOURS], row: usize) -> &[render::Colour] {
 fn fetching_the_contents_sets_the_sprite_rows_and_shows_her_shots_colours() {
     let palette = loaded(RoomCall::FetchContents, CHOSEN).unwrap();
     let colours = |bits| [render::Colour::new(bits).unwrap(); 16];
-    assert_eq!(row(&palette.screen, 6), colours(0x00bb));
-    assert_eq!(palette.screen[..224], lit(0)[..224]);
-    assert_eq!(palette.screen[240..], lit(0)[240..]);
-    let goal = &palette.goal;
+    assert_eq!(row(&palette.current.0, 6), colours(0x00bb));
+    assert_eq!(palette.current.0[..224], lit(0)[..224]);
+    assert_eq!(palette.current.0[240..], lit(0)[240..]);
+    let goal = &palette.target.0;
     assert_eq!(goal[..128], lit(0x0033)[..128]);
     assert_eq!(row(goal, 0), colours(0x0044));
     assert_eq!(row(goal, 1), colours(0x0033));
@@ -264,8 +265,8 @@ fn her_suit_is_the_gravity_suits_over_the_varias_and_beams_with_no_palette_load_
     let varia = loaded_with(RoomCall::FetchContents, CHOSEN, &progress).unwrap();
     progress.inventory.items_switched_on[types::Item::GravitySuit] = true;
     let gravity = loaded_with(RoomCall::FetchContents, CHOSEN, &progress).unwrap();
-    assert_eq!(row(&varia.goal, 4)[0].bits(), 0x0099);
-    assert_eq!(row(&gravity.goal, 4)[0].bits(), 0x00aa);
+    assert_eq!(row(&varia.target.0, 4)[0].bits(), 0x0099);
+    assert_eq!(row(&gravity.target.0, 4)[0].bits(), 0x00aa);
     progress.inventory.beams_switched_on[types::Beam::Charge] = true;
     assert!(loaded_with(RoomCall::FetchContents, CHOSEN, &progress).is_ok());
     progress.inventory.beams_switched_on[types::Beam::Wave] = true;
@@ -278,12 +279,12 @@ fn her_suit_is_the_gravity_suits_over_the_varias_and_beams_with_no_palette_load_
 #[test]
 fn fetching_the_tiles_heads_the_colours_for_the_chosen_versions_tileset() {
     let palette = loaded(RoomCall::FetchTiles, CHOSEN).unwrap();
-    let (tileset, rest) = palette.goal.split_at(16);
+    let (tileset, rest) = palette.target.0.split_at(16);
     assert_eq!(tileset, &lit(0x0022)[..16]);
     assert_eq!(rest, &lit(0x0033)[16..]);
-    assert_eq!(palette.screen, lit(0));
+    assert_eq!(palette.current.0, lit(0));
     let palette = loaded(RoomCall::FetchTiles, OTHER).unwrap();
-    assert_eq!(palette.goal[..16], lit(0x0011)[..16]);
+    assert_eq!(palette.target.0[..16], lit(0x0011)[..16]);
 }
 
 #[test]
@@ -335,7 +336,7 @@ fn a_new_games_start_loads_its_default_version_over_the_goal_it_began_with() {
 #[test]
 fn the_other_calls_leave_the_colours() {
     let palette = loaded(RoomCall::BuildRoom(types::DoorwayId(CHOSEN.0)), CHOSEN).unwrap();
-    assert_eq!(palette.goal, lit(0x0033));
+    assert_eq!(palette.target.0, lit(0x0033));
 }
 
 #[test]
@@ -620,7 +621,8 @@ fn his_placing_sets_his_rooms_colours_and_the_door_of_his_room_takes_its_own_pal
     let rooms = rooms_of(ridleys_room(), version(0));
     let goal = loaded_from(RoomCall::FetchContents, CHOSEN, &progress, &rooms)
         .unwrap()
-        .goal;
+        .target
+        .0;
     let colours = |bits| [render::Colour::new(bits).unwrap(); 16];
     assert_eq!(row(&goal, 1), colours(0x0100 | CERES_RIDLEY.0));
     assert_eq!(row(&goal, 2)[0], colours(0x00c0)[0]);
@@ -658,7 +660,8 @@ fn the_shafts_overlay_is_placed_and_sets_the_doors_colours() {
         &rooms_of(overlay, version(0)),
     )
     .unwrap()
-    .goal;
+    .target
+    .0;
     assert_eq!(
         row(&goal, 7)[1..],
         [render::Colour::new(0x0066).unwrap(); 15]

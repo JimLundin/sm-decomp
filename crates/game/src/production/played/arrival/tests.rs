@@ -127,7 +127,7 @@ fn room_setup_publishes_once_and_leaves_state_when_the_hud_provider_is_missing()
     assert_eq!(state.hud.shown.energy, 81);
     assert_eq!(state.arrival.arrival.status_bar, StatusBarWait::Up);
     assert!(
-        state.palette.goal[192..208]
+        state.palette.target.0[192..208]
             .iter()
             .zip(content.start.own.0)
             .all(|(goal, own)| *goal == own),
@@ -159,7 +159,7 @@ fn as_the_start_is_ready_she_arrives_on_the_pad_with_her_suits_colours_and_the_f
         [data::assets::art::Colour::new(0x0123).unwrap(); data::assets::art::ROW_COLOURS],
     );
     let mut arriving = preparing();
-    arriving.palette.goal = [render::Colour::new(0x7fff).unwrap(); rooms::doors::COLOURS];
+    arriving.palette.target.0 = [render::Colour::new(0x7fff).unwrap(); render::PALETTE_SLOTS];
     arriving.arrival.arrival.status_bar = StatusBarWait::Up;
     let passing = Passing {
         actor_fetch: crate::production::played::passage::ActorFetch::Place,
@@ -194,7 +194,7 @@ fn as_the_start_is_ready_she_arrives_on_the_pad_with_her_suits_colours_and_the_f
     );
     assert_eq!(arriving.samus.movement.pose.facing, types::Facing::Screen);
     assert!(arriving.station.pad_and_cover.holds_her());
-    let screen = arriving.palette.screen;
+    let screen = arriving.palette.current.0;
     assert_eq!(screen[191].bits(), 0x7fff);
     assert!(
         screen[192..208]
@@ -203,7 +203,7 @@ fn as_the_start_is_ready_she_arrives_on_the_pad_with_her_suits_colours_and_the_f
     );
     assert_eq!(screen[223], render::Colour::BLACK);
     assert_eq!(
-        arriving.palette.goal[200].bits(),
+        arriving.palette.target.0[200].bits(),
         0x7fff,
         "the goal is kept"
     );

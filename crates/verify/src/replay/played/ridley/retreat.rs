@@ -119,7 +119,8 @@ pub(in crate::replay::played) fn actual(
     for (current, physical, range) in PALETTES {
         let bytes = if backdrop {
             own.palette
-                .screen
+                .current
+                .0
                 .get(range)
                 .unwrap_or_default()
                 .iter()
