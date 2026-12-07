@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use types::bounded::Bounded;
 use types::{DoorwayId, Fixed, Heading, Pair, Position, Px};
 
 use crate::doors::colours::FadeTime;
@@ -82,39 +83,10 @@ pub enum Fetching {
     Tiles,
 }
 
-pub const LAST_BEFORE_THE_SLIDE: u8 = 2;
-pub const LAST_LANDING: u8 = 1;
+pub const LAST_BEFORE_THE_SLIDE: u16 = 2;
+pub const LAST_LANDING: u16 = 1;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "u8")]
-pub struct WorkFrames<const LAST: u8>(u8);
-
-impl<const LAST: u8> TryFrom<u8> for WorkFrames<LAST> {
-    type Error = &'static str;
-
-    fn try_from(n: u8) -> Result<Self, Self::Error> {
-        Self::new(n).ok_or("work frames must not pass the last frame")
-    }
-}
-
-impl<const LAST: u8> WorkFrames<LAST> {
-    pub const FIRST: Self = Self(0);
-
-    #[must_use]
-    pub const fn new(n: u8) -> Option<Self> {
-        if n <= LAST { Some(Self(n)) } else { None }
-    }
-
-    #[must_use]
-    pub const fn get(self) -> u8 {
-        self.0
-    }
-
-    #[must_use]
-    pub fn next(self) -> Option<Self> {
-        self.0.checked_add(1).and_then(Self::new)
-    }
-}
+pub type WorkFrames<const LAST: u16> = Bounded<u8, 0, LAST>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Arrival {

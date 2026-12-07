@@ -93,7 +93,8 @@ fn held_clean_states_round_trip() {
 
 #[test]
 fn work_frames_past_the_last_frame_are_refused() {
-    let past_the_slide = canonical::to_bytes(&(rooms::doors::LAST_BEFORE_THE_SLIDE + 1));
+    let past_the_slide =
+        canonical::to_bytes(&u8::try_from(rooms::doors::LAST_BEFORE_THE_SLIDE + 1).unwrap());
     assert!(
         canonical::from_bytes::<rooms::doors::WorkFrames<{ rooms::doors::LAST_BEFORE_THE_SLIDE }>>(
             &past_the_slide
