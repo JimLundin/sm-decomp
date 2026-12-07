@@ -1,4 +1,5 @@
-pub use types::{Action, Aim, Body, Facing, Gun, LandedFrom, Legs, Pose, Turn};
+pub use player::pose::{Action, Aim, Gun, Legs, Pose};
+pub use types::{Body, Facing, LandedFrom, Turn};
 
 #[must_use]
 pub fn shown_as(pose: Pose) -> Pose {
@@ -31,9 +32,9 @@ pub struct Dress {
     pub suit: Suit,
 }
 
-impl From<types::Sprite> for Dress {
-    fn from(sprite: types::Sprite) -> Self {
-        use types::Sprite;
+impl From<player::pose::Sprite> for Dress {
+    fn from(sprite: player::pose::Sprite) -> Self {
+        use player::pose::Sprite;
         let spin = match sprite {
             Sprite::Plain | Sprite::OtherSuit => SpinSprite::Plain,
             Sprite::SpaceJump => SpinSprite::SpaceJump,

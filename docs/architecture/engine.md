@@ -161,7 +161,7 @@ slope cell holds its resolved `TerrainGeometry` and its flag. Checkpoints keep t
 
 ### Sets of her poses: `PoseSet` (#1174)
 
-- **Lives in** `types`, beside `Pose`, in `crates/clean/types/src/lib.rs`.
+- **Lives in** `player::pose`, beside `Pose`, in `crates/clean/player/src/pose.rs`.
 - **Holds** a set of poses as a `Part<T>` per part of a pose: any, one of, or any but.
 - **Replaces** movement's pose classes, appearance's starting-clip matchers and
   `StandingLook::from_pose`. About -50 lines.

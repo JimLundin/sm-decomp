@@ -10,3 +10,4 @@ pub mod movement;
 pub use frame::{
     HerPoses, PlayerContent, PlayerFrame, PlayerReport, State, Unplayed, appearance_inputs,
 };
+pub mod pose;

@@ -1,6 +1,29 @@
-use enum_map::EnumMap;
+use crate::pose::ClipEnd;
+use enum_map::{Enum, EnumMap};
 use types::bounded::Bounded;
-use types::{BoostStage, ClipEnd, bounded_quantity};
+use types::bounded_quantity;
+
+#[derive(
+    Clone, Copy, PartialEq, Eq, Debug, Default, Enum, serde::Serialize, serde::Deserialize,
+)]
+pub enum BoostStage {
+    #[default]
+    Stage0,
+    Stage1,
+    Stage2,
+    Stage3,
+    Boosting,
+}
+
+impl BoostStage {
+    pub const ALL: [Self; 5] = [
+        Self::Stage0,
+        Self::Stage1,
+        Self::Stage2,
+        Self::Stage3,
+        Self::Boosting,
+    ];
+}
 
 #[derive(
     Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, serde::Serialize, serde::Deserialize,

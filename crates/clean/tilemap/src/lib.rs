@@ -24,8 +24,8 @@ pub use content::{
 };
 pub use door_cells::{DoorContact, DoorRefusal};
 pub use drawing::{DrawLimits, Line, View};
-pub use frame::{Frame, Motion, Refused};
-pub use inputs::{HitBy, Meeting, Placement, Point, Request, Run, ScreenChange};
+pub use frame::{Frame, Refused};
+pub use inputs::{HitBy, Meeting, Motion, Placement, Point, Request, Run, ScreenChange};
 pub use motion::{BodySpan, CellMet, MotionRefusal, RoomWorld, SpanStart, SpanWay};
 pub use places::{
     OtherDraw, OtherParts, PLACE_COUNT, Place, PlaceNumber, Places, Running, ScrollReaction,

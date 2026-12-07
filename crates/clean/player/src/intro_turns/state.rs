@@ -1,6 +1,7 @@
+use crate::pose::Pose;
 use types::playback::ScenePhase;
 use types::serde::{Deserialize, Serialize};
-use types::{Pose, Position, Radius};
+use types::{Position, Radius};
 
 use crate::intro_turns::control::Authority;
 

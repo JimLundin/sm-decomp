@@ -1,6 +1,7 @@
+use crate::pose::{Action, Pose};
 use core::num;
 use types::bounded::Bounded;
-use types::{Action, Fixed, Parts, Pose, Px, Side, fixed};
+use types::{Fixed, Parts, Px, Side, fixed};
 
 const DOWNWARD_SPEED: Fixed = num::Wrapping(0x0005_0000);
 

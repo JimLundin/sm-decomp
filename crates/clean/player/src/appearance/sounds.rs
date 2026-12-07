@@ -1,6 +1,7 @@
-use types::{Action, BoostStage, Item, QueueAllowance, Set};
+use crate::appearance::clip::{BoostStage, Clip, Frames};
+use crate::pose::Action;
+use types::{Item, QueueAllowance, Set};
 
-use crate::appearance::clip::{Clip, Frames};
 use crate::appearance::inputs::{Activity, Charge, Figure, Inputs};
 use crate::appearance::state::{Animation, Playhead};
 

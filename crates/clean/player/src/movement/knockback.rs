@@ -1,4 +1,5 @@
-use types::{Action, Aim, Body, Facing, Gun, Hit, Legs, Pose, PushFrames, Side};
+use crate::pose::{Action, Aim, Gun, Legs, Pose};
+use types::{Body, Facing, Hit, PushFrames, Side};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Push {

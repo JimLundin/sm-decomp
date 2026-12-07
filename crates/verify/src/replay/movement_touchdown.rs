@@ -10,10 +10,11 @@ use game::production::{
     world::MovementWorld,
 };
 use player::appearance::Figure;
+use player::pose::{Action, Sprite};
 use serde::Deserialize;
 use sound::{CueId, OfferCurrent, OfferPermission, SenderProgress};
 use std::num::Wrapping;
-use types::{Action, Buttons, Facing, Hitbox, Pair, Sprite, button};
+use types::{Buttons, Facing, Hitbox, Pair, button};
 
 use super::{
     Sources, data_failure,

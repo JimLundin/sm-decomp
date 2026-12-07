@@ -6,8 +6,9 @@ use player::appearance::{
     ElevatorPictureError, ElevatorProjection, ObjectSize, ObjectStyle, ScreenPoint, ShaftView,
     StandingLook, StandingPoseArt, StandingStepArt, Step, elevator_standing_picture,
 };
+use player::pose::{Action, Aim, Gun, Legs, Pose};
 use serde::Deserialize;
-use types::{Action, Aim, Body, Facing, Gun, Legs, Pair, Pose, Side};
+use types::{Body, Facing, Pair, Side};
 
 use super::read_file;
 

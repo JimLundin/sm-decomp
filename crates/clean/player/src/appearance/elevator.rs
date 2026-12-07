@@ -1,7 +1,8 @@
 use std::collections::BTreeMap;
 
+use crate::pose::{Action, Aim, Gun, Legs, Pose};
 use enum_map::{Enum, EnumMap, enum_map};
-use types::{Action, Aim, Body, Facing, Gun, Legs, Pair, Pose, Side};
+use types::{Body, Facing, Pair, Side};
 
 use crate::appearance::clip::Step;
 

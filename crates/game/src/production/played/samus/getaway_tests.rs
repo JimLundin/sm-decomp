@@ -3,8 +3,9 @@ use crate::production::played::{Content, Fault, Rules, tests};
 use crate::production::world::MovementWorld;
 use core::num::Wrapping;
 use player::movement::{Direction, Getaway, Outcome};
+use player::pose::Action;
 use types::room_cell::CellKind;
-use types::{Action, Parts, Side, ZERO, button, fixed};
+use types::{Parts, Side, ZERO, button, fixed};
 
 const NO_PASS: GetawayInputs = GetawayInputs {
     view_left: Wrapping(0),

@@ -28,7 +28,8 @@ pub use body::{
 };
 pub use cannon::CannonDelay;
 pub use clip::{
-    Branch, Clip, ClipSlowdown, Control, Frames, Hold, Instruction, Pace, Paces, ShownFrames, Step,
+    BoostStage, Branch, Clip, ClipSlowdown, Control, Frames, Hold, Instruction, Pace, Paces,
+    ShownFrames, Step,
 };
 pub use colours::{
     ChargeGlowPosition, ColourEffect, ColourSequences, DryColourOutcome, DryColourReset, HurtCount,

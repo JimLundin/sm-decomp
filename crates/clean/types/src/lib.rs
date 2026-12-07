@@ -192,44 +192,6 @@ pub enum Body {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
-pub enum Action {
-    AgainstWall,
-    Crouching,
-    Falling,
-    Jumping,
-    Landing(LandedFrom),
-    Leaping,
-    Moonwalking,
-    Morphing,
-    Recoiling,
-    Rolling,
-    Running,
-    Spinning,
-    StandingUp,
-    Still,
-    TakingOff,
-    Turning(Turn),
-    Unmorphing,
-    WallJumping,
-}
-
-impl Action {
-    #[must_use]
-    pub const fn spins(self) -> bool {
-        matches!(self, Self::Spinning | Self::WallJumping)
-    }
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
-pub enum Aim {
-    Forward,
-    Up,
-    UpForward,
-    DownForward,
-    Down,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Turn {
     Fall,
     Ground,
@@ -241,64 +203,6 @@ pub enum Turn {
 pub enum LandedFrom {
     Jump,
     Spin,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
-pub enum Gun {
-    Drawn,
-    Stowed,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
-pub enum Legs {
-    Striding,
-    Together,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
-pub struct Pose {
-    pub body: Body,
-    pub action: Action,
-    pub facing: Facing,
-    pub aim: Aim,
-    pub gun: Gun,
-    pub legs: Legs,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
-pub enum Sprite {
-    Plain,
-    ScrewAttack,
-    SpaceJump,
-    OtherSuit,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
-pub enum ClipEnd {
-    End,
-    EndUnlessJump,
-}
-
-#[derive(
-    Clone, Copy, PartialEq, Eq, Debug, Default, Enum, serde::Serialize, serde::Deserialize,
-)]
-pub enum BoostStage {
-    #[default]
-    Stage0,
-    Stage1,
-    Stage2,
-    Stage3,
-    Boosting,
-}
-
-impl BoostStage {
-    pub const ALL: [Self; 5] = [
-        Self::Stage0,
-        Self::Stage1,
-        Self::Stage2,
-        Self::Stage3,
-        Self::Boosting,
-    ];
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]

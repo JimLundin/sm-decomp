@@ -26,8 +26,8 @@ fn missing_selected_body_refuses_after_an_actual_pose_transition() {
     let selected = after.pose;
     assert_eq!(
         selected,
-        types::Pose {
-            aim: types::Aim::Up,
+        player::pose::Pose {
+            aim: player::pose::Aim::Up,
             ..initial
         }
     );

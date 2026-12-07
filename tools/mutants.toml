@@ -841,7 +841,7 @@ case = "played chain-any-0003-DFD7 0 41"
 name = "played-camera-leap-dropped"
 responsibility = "played"
 file = "crates/game/src/production/camera_semantic.rs"
-before = "leap: current.pose.action == types::Action::Leaping,"
+before = "leap: current.pose.action == player::pose::Action::Leaping,"
 after = "leap: false,"
 case = "played chain-any-0006-E0B5 0 727"
 
@@ -851,7 +851,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/samus.rs"
 before = '''view_left: self.camera.position().x.pixel(),'''
 after = '''view_left: self.camera.position().x.pixel(),
-                    held: if self.samus.movement.run.dashing == player::movement::Dashing::On && self.samus.movement.pose.action == types::Action::Leaping { types::Buttons(inputs.held.0 | types::button::JUMP.0) } else { inputs.held },'''
+                    held: if self.samus.movement.run.dashing == player::movement::Dashing::On && self.samus.movement.pose.action == player::pose::Action::Leaping { types::Buttons(inputs.held.0 | types::button::JUMP.0) } else { inputs.held },'''
 case = "played chain-any-0006-E0B5 0 867"
 
 [[fault]]
@@ -1169,7 +1169,7 @@ file = "crates/game/src/production/movement.rs"
 before = '''    Ok(samus.react(moves, None)?)'''
 after = '''    let leap = samus.pose;
     let result = samus.react(moves, None)?;
-    if leap.action == types::Action::Leaping && result.floor_response.is_some() {
+    if leap.action == player::pose::Action::Leaping && result.floor_response.is_some() {
         samus.pose.facing = leap.facing;
     }
     Ok(result)'''
@@ -1184,7 +1184,7 @@ before = '''            .map_err(unplayed)
     }'''
 after = '''            .map_err(unplayed)
             .map(|mut her| {
-                if self.samus.movement.pose.action == types::Action::Leaping
+                if self.samus.movement.pose.action == player::pose::Action::Leaping
                     && her.outcome.as_ref().is_some_and(|outcome| outcome.floor_response.is_some())
                 {
                     her.samus.pose.facing = self.samus.movement.pose.facing;
@@ -1295,9 +1295,9 @@ responsibility = "movement"
 file = "crates/game/src/production/movement.rs"
 before = '''Ok(samus.react(moves, None)?)'''
 after = '''let outcome = samus.react(moves, None)?;
-    if admitted.pad.0 == 0 && samus.pose.action == types::Action::Falling {
-        samus.pose.aim = types::Aim::Forward;
-        samus.pose.gun = types::Gun::Stowed;
+    if admitted.pad.0 == 0 && samus.pose.action == player::pose::Action::Falling {
+        samus.pose.aim = player::pose::Aim::Forward;
+        samus.pose.gun = player::pose::Gun::Stowed;
     }
     Ok(outcome)'''
 case = "movement/falling-aim"

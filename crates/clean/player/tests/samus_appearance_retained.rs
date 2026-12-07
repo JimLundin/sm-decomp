@@ -3,18 +3,16 @@
 use enum_map::EnumMap;
 use player::appearance::{
     Activity, Animation, AppearanceContent, AppearanceFrame, AppearanceRules, AppearanceState,
-    CannonDelay, Charge, ChargeGlowPosition, Clip, ColourSequences, Control, Dash, Figure,
-    FrameOutputs, FramePart, Frames, GrappleActivity, Hold, HurtCount, Inputs, Instruction, Laps,
-    LapsLeft, Liquid, MoveEvent, Pace, Paces, PaletteObservations, PaletteOpportunity, Playhead,
-    PulseColours, PulseObservations, Reading, RoomColours, ShownFrames, Sound, SoundQueue,
-    SoundsWaiting, Step, Suit, VisorDelay, VisorStep, update,
+    BoostStage, CannonDelay, Charge, ChargeGlowPosition, Clip, ColourSequences, Control, Dash,
+    Figure, FrameOutputs, FramePart, Frames, GrappleActivity, Hold, HurtCount, Inputs, Instruction,
+    Laps, LapsLeft, Liquid, MoveEvent, Pace, Paces, PaletteObservations, PaletteOpportunity,
+    Playhead, PulseColours, PulseObservations, Reading, RoomColours, ShownFrames, Sound,
+    SoundQueue, SoundsWaiting, Step, Suit, VisorDelay, VisorStep, update,
 };
+use player::pose::{Action, Aim, Gun, Legs, Pose, Sprite};
 use render::{Colour, RowColours};
 use types::item_controls::{ItemControlAnswer, ItemControlOutcome};
-use types::{
-    Action, Aim, Body, BoostStage, Facing, Gun, Item, Legs, Pose, QueueAllowance, Set, Sprite,
-    WholeEnergy, ZERO, set_of,
-};
+use types::{Body, Facing, Item, QueueAllowance, Set, WholeEnergy, ZERO, set_of};
 
 const fn upright(action: Action) -> Figure {
     Figure {

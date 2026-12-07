@@ -142,7 +142,7 @@ fn animation() -> (
     use player::appearance as animation;
     let figure = animation::Figure {
         pose: super::fixtures::samus().pose,
-        sprite: types::Sprite::Plain,
+        sprite: player::pose::Sprite::Plain,
     };
     let content = ProductionContent::Systems(Box::new(Content {
         appearance: Some(Box::new(
@@ -179,10 +179,10 @@ fn animation() -> (
                 step: animation::Step::FIRST,
                 time_left: animation::Frames(3),
             },
-            stage: types::BoostStage::Stage0,
+            stage: player::appearance::BoostStage::Stage0,
             laps_left: animation::LapsLeft::WithoutBooster,
         },
-        kept_action: types::Action::Spinning,
+        kept_action: player::pose::Action::Spinning,
         ..animation::AppearanceState::initialized(types::WholeEnergy::new(99).unwrap())
     };
     let production = Production::admit(
@@ -238,7 +238,7 @@ fn animation_carries_hold_through_restore_and_missing_clip_refuses_without_advan
         player::appearance::Frames(2)
     );
     let mut absent = frame.clone();
-    absent.inputs.figure_after.sprite = types::Sprite::ScrewAttack;
+    absent.inputs.figure_after.sprite = player::pose::Sprite::ScrewAttack;
     assert_eq!(
         production.advance(appearance_frame(&absent)),
         Err(ProductionFault::Appearance(ClipFault::Missing(
@@ -261,7 +261,7 @@ fn animation_carries_hold_through_restore_and_missing_clip_refuses_without_advan
         held.animation.playhead.time_left,
         player::appearance::Frames(6)
     );
-    assert_eq!(held.kept_action, types::Action::Spinning);
+    assert_eq!(held.kept_action, player::pose::Action::Spinning);
 }
 
 #[test]

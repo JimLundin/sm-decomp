@@ -16,15 +16,16 @@ use std::collections::BTreeMap;
 use enum_map::EnumMap;
 use player::appearance::{
     Activity, Ahead, Animation, AppearanceContent, AppearanceFrame, AppearanceRules,
-    AppearanceState, Branch, CannonDelay, Charge, ChargeGlowPosition, Clip, ClipSlowdown,
-    ColourSequences, Control, Dash, Figure, FrameOutputs, FramePart, Frames, Hold, HurtCount,
-    Inputs, Instruction, Laps, LapsLeft, Liquid, MissingClip, MoveEvent, Pace, Paces,
+    AppearanceState, BoostStage, Branch, CannonDelay, Charge, ChargeGlowPosition, Clip,
+    ClipSlowdown, ColourSequences, Control, Dash, Figure, FrameOutputs, FramePart, Frames, Hold,
+    HurtCount, Inputs, Instruction, Laps, LapsLeft, Liquid, MissingClip, MoveEvent, Pace, Paces,
     PaletteOpportunity, Playhead, PulseColours, ShownFrames, Sound, SoundsWaiting, Step,
     VisorDelay, VisorStep, update,
 };
+use player::pose::{Action, ClipEnd, Gun, Legs, Sprite};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
-use types::{Action, BoostStage, ClipEnd, Fixed, Gun, Item, Legs, Set, Sprite, WholeEnergy};
+use types::{Fixed, Item, Set, WholeEnergy};
 use types::{fixed, set_of};
 
 #[derive(Deserialize)]
@@ -355,7 +356,7 @@ fn figure(text: &str) -> Figure {
         panic!("expected a pose \"BODY ACTION FACING AIM\", found {text:?}");
     };
     let mut figure = Figure {
-        pose: types::Pose {
+        pose: player::pose::Pose {
             body: named(body),
             action: action(action_name),
             facing: named(facing),

@@ -4,8 +4,9 @@ use game::production::{
     world::MovementWorld,
 };
 use player::movement::Samus;
+use player::pose::Pose;
 use serde::Deserialize;
-use types::{Buttons, Fixed, Pose, Radius, Touch, ZERO, button, fixed};
+use types::{Buttons, Fixed, Radius, Touch, ZERO, button, fixed};
 
 #[derive(Deserialize)]
 pub(super) struct Pad {
@@ -79,7 +80,7 @@ pub(super) fn advance(
         pressed.0 |= button::JUMP.0;
     }
     let inputs = MovementInputs {
-        sprite_before_movement: types::Sprite::Plain,
+        sprite_before_movement: player::pose::Sprite::Plain,
         cinematic_active: false,
         pad: buttons(&pad.held),
         pressed,

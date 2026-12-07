@@ -1500,6 +1500,7 @@ pose history after this comparison.
     `ItemControlAnswer` and `ItemControlOutcome`)
   - `CannonReadinessReset` (`CannonDelay`, `CannonDelay::INITIAL`, `INITIAL_FRAMES`)
 - [src/appearance/clip.rs](../../crates/clean/player/src/appearance/clip.rs)
+  - `BoostStages` (`BoostStage`, `BoostStage::ALL`)
   - `FootContact` (`Clip::contacts`)
 - [src/appearance/colours.rs](../../crates/clean/player/src/appearance/colours.rs)
   - `HurtColours` (`HurtCount`, `HurtCount::next`, `PulseObservations`)

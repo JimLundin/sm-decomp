@@ -3,7 +3,8 @@ use crate::production::played::tests::{content_with, inputs, rules, state};
 use data::assets::art::{Colour, RowColours};
 use data::assets::samus::palettes::SamusPalettes;
 use player::movement::Hit;
-use types::{Action, PushFrames, Side};
+use player::pose::Action;
+use types::{PushFrames, Side};
 
 #[test]
 fn a_hit_throws_her_back_in_her_hurt_colours() {

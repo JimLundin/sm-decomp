@@ -2,9 +2,10 @@
 
 use core::num::Wrapping;
 use player::movement::{MovementFrame, MovementRules, Outcome, Refused, Samus, Unmoved};
+use player::pose::{Pose, Sprite};
 use types::{
-    Block, Buttons, Cell, Facing, Hitbox, Pair, Parity, Pose, Position, Radius, Set, Span,
-    SpanLength, Sprite, Way, World,
+    Block, Buttons, Cell, Facing, Hitbox, Pair, Parity, Position, Radius, Set, Span, SpanLength,
+    Way, World,
 };
 
 const WHOLE_ROW: u16 = 4_096;
