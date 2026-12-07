@@ -1,13 +1,13 @@
-use crate::flight::{FlightStage, MusicRequest, Scene, State, TypedLetter, WholePlace};
+use crate::flight::state::{FlightStage, MusicRequest, Scene, State, TypedLetter, WholePlace};
 use types::Colour;
 use types::light::ScreenLight;
 use types::plane::{PlaneTransform, transform};
 use types::sprite_budget::Draw;
 
-use crate::drawing::{DrawnSprite, budget_draws, drawn};
-use crate::rules::Rules;
-use crate::sprites::{advance_vortex, drift, rush};
-use crate::stages::{MusicQueue, StageEvents, advance};
+use crate::flight::drawing::{DrawnSprite, budget_draws, drawn};
+use crate::flight::rules::Rules;
+use crate::flight::sprites::{advance_vortex, drift, rush};
+use crate::flight::stages::{MusicQueue, StageEvents, advance};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RandomDraws {

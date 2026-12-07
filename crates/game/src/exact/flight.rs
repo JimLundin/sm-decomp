@@ -1,6 +1,6 @@
 use super::plane;
 use crate::state::video::{BgMode, Layer, Layers, Mode7Select, Registers, TileBases, TilemapBase};
-use screens_flight::{FlightView, FrameReport, PlaneOverflow};
+use scenes::flight::{FlightView, FrameReport, PlaneOverflow};
 
 pub fn write(registers: &mut Registers, report: &FrameReport) {
     let (mode, tilemap, tiles) = match report.view {

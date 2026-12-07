@@ -3,13 +3,13 @@
 use core::num::Wrapping;
 
 use enum_map::{EnumMap, enum_map};
-use screens_flight::flight::{
+use scenes::flight::state::{
     Drift, Drifter, DriftingSprite, FlightShows, FlightSprites, FlightStage, Keystroke, LabelPlace,
     Look, MusicRequest, PieceOffset, RushSpeed, Scene, SceneSetup, SceneTurn, SpriteLooks,
     SpritePlacement, SpriteWrap, StarRush, TuneDelay, TypedLetter, VortexLook, VortexProgram,
     VortexSprite,
 };
-use screens_flight::{
+use scenes::flight::{
     Appearance, DrawnSprite, FlightView, FrameReport, Landing, MusicQueue, PlaneOverflow,
     RandomDraws, Rules, State, hands_on, step,
 };

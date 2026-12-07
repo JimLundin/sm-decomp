@@ -1,9 +1,9 @@
 use super::{Fault, FrameEnd, Journey, Stage, State, played};
-use screens_flight::flight::{
+use scenes::flight::state::{
     Keystroke, MusicRequest, RushSpeed, Scene, SceneSetup, SceneTurn, SpriteLooks, TuneDelay,
     WholePlace,
 };
-use screens_flight::{MusicQueue, Rules};
+use scenes::flight::{MusicQueue, Rules};
 use types::light::ScreenLight;
 use types::program::{Frames, Program, Step};
 use types::{
@@ -38,7 +38,7 @@ fn scene() -> Scene {
         ]),
         vortex: Program(vec![Step::End]),
         looks: SpriteLooks {
-            rushing_stars: screens_flight::flight::Look::default(),
+            rushing_stars: scenes::flight::state::Look::default(),
             drifting: enum_map::EnumMap::default(),
             vortex: enum_map::EnumMap::default(),
         },

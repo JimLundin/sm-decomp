@@ -1,6 +1,6 @@
 use core::ops::RangeInclusive;
 
-use crate::flight::{
+use crate::flight::state::{
     Drifter, FlightSprite, FlightSprites, Look, PieceOffset, Place, Scene, SpriteLooks, VortexLook,
     VortexProgram, WholePlace, whole_pixels,
 };

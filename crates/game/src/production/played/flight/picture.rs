@@ -4,7 +4,7 @@ use crate::production::sprite_budget::Refusal;
 use crate::state::video::Video;
 use data::assets::flight::{SpriteArt, SpritePictures};
 use data::spritemap::Spritemap;
-use screens_flight::{Appearance, DrawnSprite, FrameReport, Landing};
+use scenes::flight::{Appearance, DrawnSprite, FrameReport, Landing};
 use types::Pair;
 use types::sprite_budget::{Draw, Pieces};
 

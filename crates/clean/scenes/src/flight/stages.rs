@@ -1,6 +1,6 @@
 use core::num::Wrapping;
 
-use crate::flight::{
+use crate::flight::state::{
     DriftingSprite, FlightSprites, FlightStage, Keystroke, LabelProgram, MusicRequest, Scene,
     SceneSetup, SpritePlacement, StarRush, State, TuneDelay, TypedLetter, VortexSprite, place_at,
 };
@@ -9,9 +9,9 @@ use types::plane::{PlaneAngle, PlanePose, PlaneZoom};
 use types::program::{self, Cursor};
 use types::{Colour, Fixed, Pair, Parts};
 
-use crate::rules::Rules;
-use crate::shows::{FlightShowOwner, PROGRAM_ENTRY};
-use crate::sprites::vortex_turn;
+use crate::flight::rules::Rules;
+use crate::flight::shows::{FlightShowOwner, PROGRAM_ENTRY};
+use crate::flight::sprites::vortex_turn;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MusicQueue {

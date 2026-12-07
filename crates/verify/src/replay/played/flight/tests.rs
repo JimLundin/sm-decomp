@@ -48,7 +48,7 @@ fn an_adjusted_origin_reaches_the_station_tiles(rom: &std::path::Path) {
     use game::production::played::flight;
     use game::state::video::{BgMode, Mode7Select, Video};
     use import::rom::Rom;
-    use screens_flight::{FlightView, MusicQueue, Rules, State, step};
+    use scenes::flight::{FlightView, MusicQueue, Rules, State, step};
     use types::Pair;
 
     let vectors: DisplayVectors = toml::from_str(include_str!(concat!(

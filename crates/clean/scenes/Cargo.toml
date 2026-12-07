@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
-description = "The screens-boot, screens-title, screens-file-select, screens-options, screens-playback, screens-discovery, screens-flashback and screens-intro models, built from their behaviour specs"
+description = "The screens-boot, screens-title, screens-file-select, screens-options, screens-playback, screens-discovery, screens-flashback, screens-intro and screens-flight models, built from their behaviour specs"
 
 [dependencies]
 types = { path = "../types" }

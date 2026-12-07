@@ -204,7 +204,7 @@ rule = "dead_code"
 reason = "the source documents the vector; the test doesn't read it"
 
 [[exception]]
-path = "crates/clean/screens_flight/tests/vectors.rs"
+path = "crates/clean/scenes/tests/screens_flight_vectors.rs"
 rule = "dead_code"
 reason = "read so the format is checked; the run is the same for both"
 
