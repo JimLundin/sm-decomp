@@ -27,6 +27,7 @@ fn motion(
 use crate::intent::SpriteDraw;
 use crate::production::playback::{self, Playback};
 use enum_map::EnumMap;
+use render::RowColours;
 use samus_intro_entry::intro_entry::{
     ControlMapChoice, EquipmentChange, IntroFile, Presence, Supplies,
 };
@@ -36,7 +37,7 @@ use types::item_controls::ItemControls;
 use types::options::Settings;
 use types::save_files::{Control, ControlBindings, Gear, PlayerProfile};
 use types::supplies::{Ammo, Stock};
-use types::{ControllerButton, Parity, Parts, RowColours, Set};
+use types::{ControllerButton, Parity, Parts, Set};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ActorFile {

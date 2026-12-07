@@ -1,4 +1,4 @@
-use types::{Colour, ROW_COLOURS, RowColours};
+use render::{Colour, ROW_COLOURS, RowColours};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ImagePalette(pub u8);

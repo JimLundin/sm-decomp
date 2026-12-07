@@ -5,6 +5,7 @@ use core::num::Wrapping;
 use std::collections::BTreeMap;
 
 use enum_map::EnumMap;
+use render::{Colour, PALETTE_SLOTS, Palette};
 use scenes::intro::state::{
     Baby, BabyScript, Caret, CaretScript, ClickTurn, ColourSet, EyesScript, FadingColours,
     FightVisibility, Glow, Glows, IntroStage, IntroState, PageScript, Pan, RoomTurnCheckpoint,
@@ -17,9 +18,9 @@ use scenes::intro::{
     Signal, Step, TextTiles, TrackReply, Tune, begin_frame, step,
 };
 use serde::{Deserialize, Serialize};
+use types::Pair;
 use types::light::{FadeCount, Level, ScreenLight};
 use types::program::{At, Cursor, Frames, Program, StepIndex, Times};
-use types::{Colour, PALETTE_SLOTS, Pair, Palette};
 
 const HEX: u32 = 16;
 const ALL_BLACK: Palette = Palette([Colour::BLACK; PALETTE_SLOTS]);

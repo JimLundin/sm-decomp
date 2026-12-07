@@ -195,8 +195,8 @@ fn rooms_of(chosen: Version, default: Version) -> Rooms {
     }
 }
 
-fn lit(bits: u16) -> [types::Colour; COLOURS] {
-    [types::Colour::new(bits).unwrap(); COLOURS]
+fn lit(bits: u16) -> [render::Colour; COLOURS] {
+    [render::Colour::new(bits).unwrap(); COLOURS]
 }
 
 fn loaded(call: RoomCall, through: DoorwayId) -> Result<Palette, LoadFault> {
@@ -234,14 +234,14 @@ fn loaded_from(
     .map(|()| palette)
 }
 
-fn row(colours: &[types::Colour; COLOURS], row: usize) -> &[types::Colour] {
+fn row(colours: &[render::Colour; COLOURS], row: usize) -> &[render::Colour] {
     &colours.as_chunks::<16>().0[8..][row]
 }
 
 #[test]
 fn fetching_the_contents_sets_the_sprite_rows_and_shows_her_shots_colours() {
     let palette = loaded(RoomCall::FetchContents, CHOSEN).unwrap();
-    let colours = |bits| [types::Colour::new(bits).unwrap(); 16];
+    let colours = |bits| [render::Colour::new(bits).unwrap(); 16];
     assert_eq!(row(&palette.screen, 6), colours(0x00bb));
     assert_eq!(palette.screen[..224], lit(0)[..224]);
     assert_eq!(palette.screen[240..], lit(0)[240..]);
@@ -301,7 +301,7 @@ fn a_new_games_start_loads_its_default_version_over_the_goal_it_began_with() {
         &mut test_random(),
     )
     .unwrap();
-    let colours = |bits| [types::Colour::new(bits).unwrap(); 16];
+    let colours = |bits| [render::Colour::new(bits).unwrap(); 16];
     let goal = &started.goal;
     assert_eq!(goal[..16], lit(0x0011)[..16]);
     assert_eq!(goal[16..128], began[16..128]);
@@ -621,7 +621,7 @@ fn his_placing_sets_his_rooms_colours_and_the_door_of_his_room_takes_its_own_pal
     let goal = loaded_from(RoomCall::FetchContents, CHOSEN, &progress, &rooms)
         .unwrap()
         .goal;
-    let colours = |bits| [types::Colour::new(bits).unwrap(); 16];
+    let colours = |bits| [render::Colour::new(bits).unwrap(); 16];
     assert_eq!(row(&goal, 1), colours(0x0100 | CERES_RIDLEY.0));
     assert_eq!(row(&goal, 2)[0], colours(0x00c0)[0]);
     assert_eq!(row(&goal, 2)[1..], colours(0x0066)[1..]);
@@ -661,7 +661,7 @@ fn the_shafts_overlay_is_placed_and_sets_the_doors_colours() {
     .goal;
     assert_eq!(
         row(&goal, 7)[1..],
-        [types::Colour::new(0x0066).unwrap(); 15]
+        [render::Colour::new(0x0066).unwrap(); 15]
     );
 }
 

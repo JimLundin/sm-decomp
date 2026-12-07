@@ -23,21 +23,21 @@ pub(super) fn groups() -> [ColourGroup; rooms::doors::COLOURS] {
     })
 }
 
-fn colours(wram: &[u8], at: usize) -> Result<[types::Colour; rooms::doors::COLOURS], Outcome> {
+fn colours(wram: &[u8], at: usize) -> Result<[render::Colour; rooms::doors::COLOURS], Outcome> {
     let bad = || data_failure(None, "played colours observation");
     let words = wram
         .get(at..)
         .and_then(|bank| bank.as_chunks::<2>().0.get(..rooms::doors::COLOURS))
         .ok_or_else(bad)?;
-    let mut colours = [types::Colour::BLACK; rooms::doors::COLOURS];
+    let mut colours = [render::Colour::BLACK; rooms::doors::COLOURS];
     for (colour, word) in colours.iter_mut().zip(words) {
-        *colour = types::Colour::new(u16::from_le_bytes(*word)).ok_or_else(bad)?;
+        *colour = render::Colour::new(u16::from_le_bytes(*word)).ok_or_else(bad)?;
     }
     Ok(colours)
 }
 
 pub(super) fn observations(palette: &Palette) -> [Observation; 2] {
-    let bytes = |colours: &[types::Colour]| {
+    let bytes = |colours: &[render::Colour]| {
         colours
             .iter()
             .flat_map(|colour| colour.bits().to_le_bytes())

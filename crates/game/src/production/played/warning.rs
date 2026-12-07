@@ -8,9 +8,10 @@ use boss_ceres_ridley::{
 };
 use data::assets::art::{Cell, PaletteRow, Tile, TileRef, TileSheet};
 use data::assets::ridley_warning::{Art, Letter, Line, Place, SheetPatch};
+use render::Colour;
 use rooms::doors::{Doors, Palette};
 use types::options::Language;
-use types::{Area, BossKind, Colour, Flip, GameFrames, Look, Pair};
+use types::{Area, BossKind, Flip, GameFrames, Look, Pair};
 
 use crate::production::shaft::passage_fade;
 

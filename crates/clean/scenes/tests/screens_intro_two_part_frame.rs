@@ -3,6 +3,7 @@
 use core::num::Wrapping;
 
 use enum_map::EnumMap;
+use render::{Colour, PALETTE_SLOTS, Palette};
 use scenes::intro::state::{
     Caret, CaretScript, ClickTurn, FadingColours, FightHide, FightVisibility, Glows, IntroStage,
     IntroState, PageScript, Pan, RoomTurnCheckpoint, ScriptPlace, StageWait, TextPlace,
@@ -13,8 +14,8 @@ use scenes::intro::{
     RoomTurnAwaited, Rules, Shows, Step, TextTiles, TrackReply, begin_frame, step,
 };
 use serde::{Deserialize, Serialize};
+use types::Pair;
 use types::program::{At, Frames, Program, StepIndex};
-use types::{Colour, PALETTE_SLOTS, Pair, Palette};
 
 const DISSOLVE_FROM: u16 = 127;
 

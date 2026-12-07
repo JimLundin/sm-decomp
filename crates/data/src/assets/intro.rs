@@ -1,8 +1,8 @@
+pub use render::{Colour, Palette};
 use rooms::intro_rooms::state::CollisionGrid;
 pub use rooms::intro_rooms::state::GridSize;
 use scenes::intro::state::Script;
 use types::room_cell::{Mark, RoomCell};
-pub use types::{Colour, Palette};
 
 use crate::level::cell;
 

@@ -3,6 +3,7 @@
 use core::num::Wrapping;
 
 use enum_map::{EnumMap, enum_map};
+use render::Colour;
 use render::plane::{PlaneAngle, PlanePose, PlaneZoom, transform};
 use render::sprite_budget::{Draw, Pieces, Placing};
 use scenes::flight::state::{
@@ -18,7 +19,7 @@ use scenes::flight::{
 use serde::Deserialize;
 use types::light::{FadeCount, Level, ScreenLight};
 use types::program::{At, Cursor, Frames, Program, Step, StepIndex};
-use types::{Colour, Fixed, Pair, fixed};
+use types::{Fixed, Pair, fixed};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

@@ -50,7 +50,7 @@ deny = [
   { crate = "scenes", wrappers = ["game", "verify", "data", "import"], reason = "data holds the model's content in the model's own types; the importer writes the model's content types" },
   { crate = "shared_random", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
   { crate = "save_files", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
-  { crate = "render", wrappers = ["data", "game", "verify", "effects", "boss_ceres_ridley", "interface_hud", "samus_appearance", "scenes"], reason = "the frame in game terms: a model that draws describes its draws in render's types" },
+  { crate = "render", wrappers = ["data", "game", "verify", "effects", "rooms", "boss_ceres_ridley", "interface_hud", "samus_appearance", "scenes"], reason = "the frame in game terms: a model that draws describes its draws in render's types" },
   { crate = "samus_intro_turns", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
   { crate = "game_mode", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
   { crate = "vector_file", wrappers = ["boss_ceres_ridley", "enemy_interactions", "game_mode", "shared_random", "render", "game_time", "interface_hud", "run_progress", "samus_appearance", "samus_health", "samus_intro_entry", "samus_intro_turns", "samus_movement", "save_files", "scenes", "sound", "weapons_projectiles", "tilemap", "world_camera", "rooms", "effects"], reason = "MODEL §4: the clean models' vector tests read their vector files through it" },

@@ -315,7 +315,7 @@ pub(super) struct Her {
     pub(super) push_at_draw: samus_appearance::PushTime,
     appearance: samus_appearance::AppearanceState,
     figure: Figure,
-    pub(super) colours: Option<types::RowColours>,
+    pub(super) colours: Option<render::RowColours>,
     pub(super) sounds: Vec<samus_appearance::SoundOffer>,
 }
 

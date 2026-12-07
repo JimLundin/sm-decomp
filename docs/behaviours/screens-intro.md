@@ -1,6 +1,6 @@
 # The intro: behaviour spec
 
-Mechanisms: types::button, types::light, types::palette, types::program
+Mechanisms: types::button, types::light, render::palette, types::program
 
 What the player sees at the start of the intro: the screen stays dark while the first tune
 loads, then slowly brightens on the opening's words; they hold while the first tune plays and the

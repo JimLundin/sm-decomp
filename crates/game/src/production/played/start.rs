@@ -24,7 +24,7 @@ impl State {
         } = begins;
         let (arrival_state, handed_on) = scenes::arrival::a_new_game_begins(
             brightness,
-            types::Palette(colours.goal),
+            render::Palette(colours.goal),
             &arrival::start(start),
         );
         let mut started = crate::production::room_loading::start(

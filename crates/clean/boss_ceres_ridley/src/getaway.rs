@@ -1,4 +1,5 @@
-use types::{Colour, Pair, Px, Side};
+use render::Colour;
+use types::{Pair, Px, Side};
 
 use crate::door::{CeresDoor, DoorKind, Placement};
 use crate::station::Stage;

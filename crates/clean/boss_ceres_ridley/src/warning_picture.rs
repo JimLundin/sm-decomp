@@ -1,4 +1,5 @@
-use types::{Colour, Look, Pair};
+use render::Colour;
+use types::{Look, Pair};
 
 use crate::ceres_warning::WARNING_GLOW_LOOKS;
 

@@ -4,6 +4,7 @@ use core::num;
 use std::collections::BTreeMap;
 
 use enum_map::Enum;
+use render::{Colour, RowColours};
 use scenes::flashback::{
     Art, Brain, BrainPhase, BreathStep, BurstPlace, BurstSize, BurstStep, ClipProgress,
     ContactLine, DrawRank, Effects, EncounterState, FightCue, FightDrawing, FlashBeats,
@@ -13,7 +14,7 @@ use scenes::flashback::{
     admit_start, beat, pictures,
 };
 use serde::Deserialize;
-use types::{Colour, Pair, Parity, RowColours, Side};
+use types::{Pair, Parity, Side};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

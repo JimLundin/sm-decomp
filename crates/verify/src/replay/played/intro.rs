@@ -12,6 +12,7 @@ use game::production::played::intro::{self, FightInput, FrameEnd};
 use import::intro::{ListPlaces, Places};
 use import::rom::Rom;
 use oracle_record::FrameRecord;
+use render::{Colour, Palette};
 use scenes::intro::state::{
     Baby, BabyScript, Caret, CaretScript, ClickTurn, ColourSet, EyesScript, FadingColour,
     FadingColours, FightVisibility, Glow, Glows, IntroStage, IntroState, PageScript, Pan,
@@ -22,9 +23,9 @@ use scenes::intro::{
     IntroReport as Frame, Language, PictureLayout, Rules, TextTiles, TrackReply,
 };
 use std::path::Path;
+use types::Pair;
 use types::light::{FadeCount, Level, ScreenLight};
 use types::program::{At, Cursor, Frames, Step, StepIndex, Times};
-use types::{Colour, Pair, Palette};
 
 pub const OPENING_MASKED: &[&str] = &[
     "VRAM: the intro's tiles, the opening's words, page 1's letters and the eyes (E2)",
@@ -958,7 +959,7 @@ fn colours(wram: &[u8]) -> Result<FadingColours, Outcome> {
 }
 
 fn shown(wram: &[u8]) -> Result<Palette, Outcome> {
-    let mut palette = Palette([Colour::BLACK; types::PALETTE_SLOTS]);
+    let mut palette = Palette([Colour::BLACK; render::PALETTE_SLOTS]);
     for (colour, index) in palette.0.iter_mut().zip(0_u16..) {
         *colour = Colour::new(table(wram, SHOWN_COLOURS, index)?)
             .ok_or_else(|| data_failure(None, "played intro colours"))?;

@@ -1,7 +1,7 @@
 use render::colour_effects::{
     ColourEffect, ColourSample, EffectContent, EffectEnd, Place, RunningEffect,
 };
-use types::{Colour, Palette};
+use render::{Colour, Palette};
 
 enum Step<'a> {
     Hold {

@@ -1,6 +1,6 @@
 # Colour effects
 
-Mechanisms: render::colour_effects, types::palette
+Mechanisms: render::colour_effects, render::palette
 
 A colour effect changes a run of the screen's colours through timed samples: each sample holds
 its colours for a number of frames, then the next one shows. An effect either ends after its

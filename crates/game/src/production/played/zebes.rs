@@ -49,13 +49,13 @@ impl Rules {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Colours {
-    pub palette: types::Palette,
+    pub palette: render::Palette,
     pub effects: ColourEffectsState,
 }
 
 impl Colours {
     #[must_use]
-    pub fn cgram(&self) -> [Colour; types::PALETTE_SLOTS] {
+    pub fn cgram(&self) -> [Colour; render::PALETTE_SLOTS] {
         self.palette.0.map(|colour| Colour(colour.bits()))
     }
 }

@@ -8,8 +8,8 @@ use render::colour_effects::{
     BrokenContent, ColourEffect, ColourEffectRef, ColourEffectsState, ColourSample, EffectContent,
     EffectEnd, Place, RunningEffect,
 };
+use render::{Colour, PALETTE_SLOTS, Palette};
 use serde::Deserialize;
-use types::{Colour, PALETTE_SLOTS, Palette};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

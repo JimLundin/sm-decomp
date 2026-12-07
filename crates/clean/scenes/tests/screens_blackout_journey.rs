@@ -3,6 +3,7 @@
 use core::num::Wrapping;
 
 use enum_map::EnumMap;
+use render::{Colour, PALETTE_SLOTS, Palette};
 use scenes::blackout::{
     BlackoutCut, BlackoutPhase, BlackoutPicture, BlackoutState, BlackoutTimer, CountdownRuns,
     DepartureHandoff, FinishedPasses, FlightRoute, Health, MUSIC_STOP_DELAY, OrdinaryHudInputs,
@@ -16,7 +17,7 @@ use types::light::{Level, ScreenLight};
 use types::options::Language;
 use types::save_files::ExploredCells;
 use types::supplies::{Reserve, ReserveMode, Stock, Supplies};
-use types::{Colour, Facing, PALETTE_SLOTS, Pair, Palette, WholeEnergy};
+use types::{Facing, Pair, WholeEnergy};
 
 const NOTHING: [Request; 0] = [];
 

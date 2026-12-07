@@ -243,7 +243,7 @@ fn confirm_publications(events: &[IntroEvent], wram: &[u8]) -> Result<(), Outcom
     Ok(())
 }
 
-fn publications(events: &[IntroEvent], palette: Option<&types::Palette>) -> Vec<Observation> {
+fn publications(events: &[IntroEvent], palette: Option<&render::Palette>) -> Vec<Observation> {
     let mut result = vec![
         event_observation(events),
         Observation::quantity("intro.palette-published", i64::from(palette.is_some())),

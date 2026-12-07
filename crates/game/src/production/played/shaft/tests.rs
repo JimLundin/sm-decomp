@@ -73,13 +73,13 @@ fn with_the_shafts_overlay_the_beacon_sets_its_colours_from_the_count_of_finishe
         Some(3)
     );
     let first = data::assets::actors::BeaconColours::FIRST;
-    assert_eq!(shaft.palette.screen[first - 1], types::Colour::BLACK);
+    assert_eq!(shaft.palette.screen[first - 1], render::Colour::BLACK);
     assert!(
         shaft.palette.screen[first..first + 6]
             .iter()
             .all(|colour| colour.bits() == 4)
     );
-    assert_eq!(shaft.palette.screen[first + 6], types::Colour::BLACK);
+    assert_eq!(shaft.palette.screen[first + 6], render::Colour::BLACK);
     assert_eq!(shaft.frame.finished_frames, 25);
     assert_eq!(
         play_with(
@@ -120,5 +120,5 @@ fn the_beacon_shows_before_the_fade_in_takes_its_step_and_not_once_the_fade_out_
     assert_eq!(brightening.palette.screen[first].bits(), 7);
     let (shown, darkening) = fading(rooms::doors::Phase::Darkening(FadeTime::START));
     assert_eq!(shown, None);
-    assert_eq!(darkening.palette.screen[first], types::Colour::BLACK);
+    assert_eq!(darkening.palette.screen[first], render::Colour::BLACK);
 }

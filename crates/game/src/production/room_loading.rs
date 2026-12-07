@@ -533,7 +533,7 @@ pub fn map_room(room: &world::Room) -> interface_hud::Room {
 pub struct Started {
     pub room: Room,
     pub actors: CeresActors,
-    pub goal: [types::Colour; COLOURS],
+    pub goal: [render::Colour; COLOURS],
     pub enemy_tiles: Vec<actors::EnemyTilePatch>,
     pub map: (interface_hud::Room, Area),
 }
@@ -542,7 +542,7 @@ pub fn start(
     room: data::id::RoomId,
     run: Run<'_>,
     rooms: &Rooms,
-    goal: &[types::Colour; COLOURS],
+    goal: &[render::Colour; COLOURS],
     before: &[types::ScreenKind; tilemap::SCREEN_COUNT],
     random: &mut RandomSequence,
 ) -> Result<Started, LoadFault> {
@@ -577,8 +577,8 @@ fn tileset_colours(
 }
 
 pub(crate) fn suit_row(
-    colours: &mut [types::Colour; COLOURS],
-) -> Option<&mut [types::Colour; ROW_COLOURS]> {
+    colours: &mut [render::Colour; COLOURS],
+) -> Option<&mut [render::Colour; ROW_COLOURS]> {
     colours
         .as_chunks_mut::<ROW_COLOURS>()
         .0
@@ -673,7 +673,7 @@ pub fn suit<'a>(
 fn room_colours(
     ridley: RidleyPlacing,
     content: &actors::CeresRidleyColours,
-    goal: &mut [types::Colour; COLOURS],
+    goal: &mut [render::Colour; COLOURS],
 ) {
     const BLACK: [Colour; ROW_COLOURS] = [Colour::BLACK; ROW_COLOURS];
     let colours = ridley.colours;
@@ -692,7 +692,7 @@ fn room_colours(
 pub(super) fn door_goal(
     colours: DoorColours,
     actors: &Actors,
-    goal: &mut [types::Colour; COLOURS],
+    goal: &mut [render::Colour; COLOURS],
 ) {
     let shades = match colours.set {
         ColourSet::Calm => &actors.ceres_doors.calm,
@@ -705,7 +705,7 @@ pub(super) fn door_goal(
     set(goal, row, 1, shades);
 }
 
-fn set(screen: &mut [types::Colour; COLOURS], row: SpriteRow, from: usize, colours: &[Colour]) {
+fn set(screen: &mut [render::Colour; COLOURS], row: SpriteRow, from: usize, colours: &[Colour]) {
     let rows = screen.as_chunks_mut::<ROW_COLOURS>().0.iter_mut();
     let Some(target) = rows.skip(SPRITE_ROW).nth(usize::from(row.get())) else {
         return;

@@ -52,10 +52,10 @@ pub(super) fn draw(
         .collect())
 }
 
-pub(super) fn colours(cgram: &[Colour; CGRAM_COLOURS]) -> Result<types::Palette, Fault> {
-    let mut palette = types::Palette([types::Colour::BLACK; types::PALETTE_SLOTS]);
+pub(super) fn colours(cgram: &[Colour; CGRAM_COLOURS]) -> Result<render::Palette, Fault> {
+    let mut palette = render::Palette([render::Colour::BLACK; render::PALETTE_SLOTS]);
     for (slot, word) in palette.0.iter_mut().zip(cgram) {
-        *slot = types::Colour::new(word.0).ok_or(Fault::Picture)?;
+        *slot = render::Colour::new(word.0).ok_or(Fault::Picture)?;
     }
     Ok(palette)
 }

@@ -391,7 +391,7 @@ pub struct Motion<'a> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FirstTurn {
     pub movement: Option<samus_movement::Outcome>,
-    pub colours: Option<types::RowColours>,
+    pub colours: Option<render::RowColours>,
     pub sounds: Vec<samus_appearance::SoundOffer>,
 }
 

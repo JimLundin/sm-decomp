@@ -3,6 +3,7 @@
 use core::num::Wrapping;
 
 use enum_map::EnumMap;
+use render::{Colour, PALETTE_SLOTS, Palette};
 use scenes::blackout::{
     BlackoutCut, BlackoutPhase, BlackoutPicture, BlackoutState, BlackoutTimer, CountdownRuns,
     DepartureHandoff, FinishedPasses, FlightRoute, Health, Mover, OrdinaryHudInputs, PassSprite,
@@ -15,7 +16,7 @@ use types::light::{Level, ScreenLight};
 use types::options::Language;
 use types::save_files::ExploredCells;
 use types::supplies::{Ammo, Reserve, ReserveMode, Stock, Supplies};
-use types::{Colour, Facing, PALETTE_SLOTS, Pair, Palette, WholeEnergy};
+use types::{Facing, Pair, WholeEnergy};
 
 const INVENTED_TIME: u32 = 4_321;
 const INVENTED_ENERGY: u16 = 99;

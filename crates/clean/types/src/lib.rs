@@ -271,9 +271,6 @@ pub use play_time::{PlayFrames, PlayHours, PlayMinutes, PlaySeconds, PlayTime};
 mod whole_energy;
 pub use whole_energy::WholeEnergy;
 
-mod palette;
-pub use palette::{Colour, PALETTE_SLOTS, Palette, Palettes, ROW_COLOURS, RowColours};
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Pair<T> {
     pub x: T,

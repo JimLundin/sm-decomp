@@ -2,15 +2,14 @@
 
 use core::num;
 
+use render::{Colour, PALETTE_SLOTS, Palette, ROW_COLOURS, RowColours};
 use scenes::arrival::state::{ArrivalStage, ArrivalState, PauseFrames, StatusBarWait};
 use scenes::arrival::{
     ArrivalReport, LoadingNews, NewGameStart, Rules, Start, SuitColours, a_new_game_begins, step,
 };
 use serde::Deserialize;
 use types::light::{FadeCount, Level, ScreenLight};
-use types::{
-    Colour, Facing, PALETTE_SLOTS, Pair, Palette, ROW_COLOURS, RowColours, Set, StationId,
-};
+use types::{Facing, Pair, Set, StationId};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

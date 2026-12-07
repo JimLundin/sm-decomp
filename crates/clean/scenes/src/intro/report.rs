@@ -1,5 +1,6 @@
 use crate::intro::state::{ColourSet, TextPlace};
-use types::{Pair, Palette, Px};
+use render::Palette;
+use types::{Pair, Px};
 
 use crate::intro::music::IntroMusic;
 use crate::intro::script::{Letter, PictureName};

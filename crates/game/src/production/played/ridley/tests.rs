@@ -7,8 +7,9 @@ use boss_ceres_ridley::{
     RidleyPhase,
 };
 use core::num::{NonZeroU16, Wrapping};
+use render::Colour;
 use rooms::doors::{COLOURS, Palette};
-use types::{Colour, Hit, Pair, PushFrames, Px, RandomNumber, RandomSequence, Side};
+use types::{Hit, Pair, PushFrames, Px, RandomNumber, RandomSequence, Side};
 
 const SECOND: usize = (8 + 1) * 16;
 const HIS: usize = (8 + 7) * 16;

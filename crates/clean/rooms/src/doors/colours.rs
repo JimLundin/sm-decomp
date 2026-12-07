@@ -2,7 +2,8 @@ use core::num::{NonZeroU16, Wrapping};
 use serde::{Deserialize, Serialize};
 
 use enum_map::Enum;
-use types::{Colour, Set};
+use render::Colour;
+use types::Set;
 
 pub const COLOURS: usize = 256;
 

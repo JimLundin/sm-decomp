@@ -1,5 +1,6 @@
 use data::assets::intro::{self as asset, Scene};
 use enum_map::enum_map;
+use render::{Colour, Palette};
 use scenes::intro::state::RoomTurnCheckpoint;
 use scenes::intro::state::{
     BabyScript, ClickTurn, FadingColours, FightVisibility, Glows, IntroStage, IntroState, Pan,
@@ -11,7 +12,7 @@ use scenes::intro::{
     TrackReply, UnsupportedLanguage, begin_frame, plays,
 };
 use serde::{Deserialize, Serialize};
-use types::{Colour, Pair, Palette};
+use types::Pair;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FrameEnd {
@@ -73,7 +74,7 @@ pub fn begins(language: Language) -> Result<State, UnsupportedLanguage> {
     admit(
         language,
         intro,
-        Palette([Colour::BLACK; types::PALETTE_SLOTS]),
+        Palette([Colour::BLACK; render::PALETTE_SLOTS]),
     )
 }
 

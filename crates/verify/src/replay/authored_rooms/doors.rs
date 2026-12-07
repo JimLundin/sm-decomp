@@ -279,7 +279,7 @@ impl DoorCase {
             doorway: None,
             groups: [rooms::doors::ColourGroup::Other; rooms::doors::COLOURS],
         };
-        let black = [types::Colour::BLACK; rooms::doors::COLOURS];
+        let black = [render::Colour::BLACK; rooms::doors::COLOURS];
         let scene = rooms::doors::Scene {
             her: samus.position,
             seen: Pair {

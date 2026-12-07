@@ -1,10 +1,10 @@
 use super::*;
 use ::save_files::SaveFormat;
+use render::Palette;
 use scenes::blackout::{
     BlackoutPicture, BlackoutTimer, FinishedPasses, PreparedPicture, RoomName, StatusBarFrames,
     StatusBarStock, TimerSprite, WaitPasses,
 };
-use types::Palette;
 use types::save_files::{BatteryImage, EncodedRun};
 use types::supplies::{Reserve, ReserveMode, Stock, Supplies};
 
@@ -46,7 +46,7 @@ fn pending() -> (State, Content) {
             published: BlackoutPicture {
                 light: ScreenLight::FULL,
                 timer_sprites: vec![TimerSprite(29)],
-                colours: Palette([types::Colour::BLACK; types::PALETTE_SLOTS]),
+                colours: Palette([render::Colour::BLACK; render::PALETTE_SLOTS]),
             },
             pass: WorkPass::Prepared(PreparedPicture {
                 timer_sprites: vec![TimerSprite(31)],

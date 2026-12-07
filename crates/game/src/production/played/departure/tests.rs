@@ -89,7 +89,7 @@ fn completed_station_and_restored_flight_refill_from_carried_progress() {
         explosion::Destination::LandingSite,
         false,
         zebes::Colours {
-            palette: types::Palette(room.palette.screen),
+            palette: render::Palette(room.palette.screen),
             effects: render::colour_effects::ColourEffectsState::all_free(
                 Rules::REFERENCE.station.effects.places,
             ),

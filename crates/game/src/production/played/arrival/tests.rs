@@ -163,7 +163,7 @@ fn as_the_start_is_ready_she_arrives_on_the_pad_with_her_suits_colours_and_the_f
         [data::assets::art::Colour::new(0x0123).unwrap(); data::assets::art::ROW_COLOURS],
     );
     let mut arriving = preparing();
-    arriving.palette.goal = [types::Colour::new(0x7fff).unwrap(); rooms::doors::COLOURS];
+    arriving.palette.goal = [render::Colour::new(0x7fff).unwrap(); rooms::doors::COLOURS];
     arriving.arrival.arrival.status_bar = StatusBarWait::Up;
     let passing = Passing {
         actor_fetch: crate::production::played::passage::ActorFetch::Place,
@@ -205,7 +205,7 @@ fn as_the_start_is_ready_she_arrives_on_the_pad_with_her_suits_colours_and_the_f
             .iter()
             .all(|colour| colour.bits() == 0x0123)
     );
-    assert_eq!(screen[223], types::Colour::BLACK);
+    assert_eq!(screen[223], render::Colour::BLACK);
     assert_eq!(
         arriving.palette.goal[200].bits(),
         0x7fff,

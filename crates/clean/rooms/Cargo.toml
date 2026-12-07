@@ -7,6 +7,7 @@ publish.workspace = true
 description = "The world-doors, world-intro-rooms, world-landing-load and world-shaft-entry models, built from their behaviour specs"
 
 [dependencies]
+render = { path = "../render" }
 types = { path = "../types" }
 tilemap = { path = "../tilemap" }
 enum-map.workspace = true
