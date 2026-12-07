@@ -19,7 +19,7 @@ pub use rules::{Leads, Rules};
 use axis::{Axis, Line};
 use core::num;
 use follow::{aim, distance};
-use types::{Fixed, Pair, Parts, Position, VerticalFraction, fixed};
+use types::{Fixed, Pair, Parts, Position, Px, VerticalFraction, fixed};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub struct ViewPosition(pub Pair<Fixed>);
@@ -75,6 +75,16 @@ impl Camera {
     pub const fn with_remembered(mut self, remembered: RememberedPosition) -> Self {
         self.seen = remembered.0;
         self
+    }
+
+    #[must_use]
+    pub fn passed(self, view: ViewPosition, seen: Pair<Px>) -> Self {
+        let kept = self.seen;
+        self.with_view(view)
+            .with_remembered(RememberedPosition(Pair {
+                x: fixed(seen.x, kept.x.sub()),
+                y: fixed(seen.y, kept.y.sub()),
+            }))
     }
 
     #[must_use]

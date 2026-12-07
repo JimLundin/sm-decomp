@@ -3,8 +3,7 @@ use super::{Fault, Rules};
 use crate::production::camera_semantic;
 use crate::production::connected::inputs::{CameraFrame, CameraInputs, Screen};
 use core::num::Wrapping;
-use types::{Pair, Parts, Px};
-use world_camera::{Camera, RememberedPosition, ViewPosition};
+use world_camera::Camera;
 
 impl super::State {
     pub(super) fn followed(
@@ -28,16 +27,6 @@ impl super::State {
         );
         camera
     }
-}
-
-pub(super) fn passed(camera: Camera, view: types::Position, seen: Pair<Px>) -> Camera {
-    let kept = camera.seen();
-    camera
-        .with_view(ViewPosition(view))
-        .with_remembered(RememberedPosition(Pair {
-            x: types::fixed(seen.x, kept.x.sub()),
-            y: types::fixed(seen.y, kept.y.sub()),
-        }))
 }
 
 fn seen(her: &Her, samus: &samus_movement::Samus) -> world_camera::Samus {
