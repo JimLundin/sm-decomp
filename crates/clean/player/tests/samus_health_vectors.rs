@@ -1,6 +1,5 @@
 use player::health::{
-    EnergyAmount, EnergyLoss, HealthRules, Impact, PlayedFrame, ProtectionFrames, State, Warning,
-    WarningSound,
+    EnergyAmount, HealthRules, Impact, PlayedFrame, ProtectionFrames, State, Warning, WarningSound,
 };
 use serde::Deserialize;
 use types::WholeEnergy;
@@ -88,7 +87,7 @@ impl From<Snapshot> for State {
                 whole: value.energy_whole,
                 fraction: value.energy_fraction,
             },
-            pending_loss: EnergyLoss {
+            pending_loss: EnergyAmount {
                 whole: value.pending_whole,
                 fraction: value.pending_fraction,
             },
@@ -177,7 +176,7 @@ fn verify_frame(vector: &Vector, start: State) -> Result<State, Box<dyn std::err
             next.state.pending_loss,
             next.warning_sound
         ),
-        (played.state.energy, EnergyLoss::ZERO, WarningSound::None),
+        (played.state.energy, EnergyAmount::ZERO, WarningSound::None),
         "{id} following frame"
     );
     Ok(played.state)
@@ -327,7 +326,7 @@ fn independent_state(whole: u16, fraction: u16, warning: Warning) -> Result<Stat
             whole: WholeEnergy::try_from(whole)?,
             fraction,
         },
-        pending_loss: EnergyLoss::ZERO,
+        pending_loss: EnergyAmount::ZERO,
         warning,
         protection: ProtectionFrames::ZERO,
     })
@@ -336,7 +335,7 @@ fn independent_state(whole: u16, fraction: u16, warning: Warning) -> Result<Stat
 fn check_independent_loss(mut state: State, pending: u16, fraction: u16) -> TestResult {
     let energy = state.energy;
     let warning = state.warning;
-    state.pending_loss = EnergyLoss {
+    state.pending_loss = EnergyAmount {
         whole: WholeEnergy::try_from(pending)?,
         fraction,
     };
@@ -351,7 +350,7 @@ fn check_independent_loss(mut state: State, pending: u16, fraction: u16) -> Test
         fresh = restored(state)?;
         let played = state.play_frame(Impact::Absent, &rules);
         assert_eq!(fresh.play_frame(Impact::Absent, &rules), played);
-        assert_eq!(played.state.pending_loss, EnergyLoss::ZERO);
+        assert_eq!(played.state.pending_loss, EnergyAmount::ZERO);
         assert_eq!(restored(played.state)?, played.state);
     }
     Ok(())
@@ -379,7 +378,7 @@ fn excess_fractional_loss_clears_nonzero_starting_fraction() -> TestResult {
             whole: WholeEnergy::ZERO,
             fraction: 1,
         },
-        pending_loss: EnergyLoss {
+        pending_loss: EnergyAmount {
             whole: WholeEnergy::ZERO,
             fraction: 2,
         },
@@ -395,7 +394,7 @@ fn excess_fractional_loss_clears_nonzero_starting_fraction() -> TestResult {
                 whole: WholeEnergy::ZERO,
                 fraction: 0,
             },
-            pending_loss: EnergyLoss {
+            pending_loss: EnergyAmount {
                 whole: WholeEnergy::ZERO,
                 fraction: 0,
             },

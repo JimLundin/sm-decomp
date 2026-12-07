@@ -81,7 +81,7 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
                 whole: types::WholeEnergy::new(99).unwrap(),
                 fraction: 0,
             },
-            pending_loss: player::health::EnergyLoss {
+            pending_loss: player::health::EnergyAmount {
                 whole: types::WholeEnergy::ZERO,
                 fraction: 0,
             },
