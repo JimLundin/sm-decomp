@@ -8,12 +8,12 @@ pub enum DriverUpload {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct FrameEnd {
+pub struct PowerOnFrame {
     pub work: CutEnd,
     pub upload: DriverUpload,
 }
 
-impl FrameEnd {
+impl PowerOnFrame {
     #[must_use]
     pub const fn without_upload_end(work: CutEnd) -> Self {
         Self {

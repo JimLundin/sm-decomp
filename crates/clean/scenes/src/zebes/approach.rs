@@ -5,7 +5,7 @@ use types::plane::{PlaneAngle, PlanePose};
 
 use crate::hold::Rules;
 use crate::zebes::hold;
-use crate::zebes::state::{FlightView, ZebesStage, ZebesState};
+use crate::zebes::state::{ZebesStage, ZebesState, ZebesView};
 
 const SHIFT_Y: Fixed = num::Wrapping(8_192);
 const SHIFT_X_APPROACHING: i32 = -32_768;
@@ -52,7 +52,7 @@ pub fn leftward(state: &mut ZebesState, rules: Rules) {
     if zoom.get() < VANISH_ZOOM {
         state.pose.zoom = zoom.shifted(LEFTWARD_ZOOM_STEP);
     } else {
-        state.view = FlightView::SpritesOnly;
+        state.view = ZebesView::SpritesOnly;
         state.stage = hold::hold_begins(rules);
     }
 }

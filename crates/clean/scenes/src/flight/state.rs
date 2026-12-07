@@ -184,7 +184,7 @@ pub enum FlightStage {
 pub struct TuneDelay(pub u16);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum MusicRequest {
+pub enum FlightMusic {
     LoadCeresFlightTune(TuneDelay),
     PlayCeresFlightTune(TuneDelay),
 }

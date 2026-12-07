@@ -4,8 +4,8 @@ use core::num::Wrapping;
 
 use enum_map::{EnumMap, enum_map};
 use scenes::flight::state::{
-    Drift, Drifter, DriftingSprite, FlightShows, FlightSprites, FlightStage, Keystroke, LabelPlace,
-    Look, MusicRequest, PieceOffset, RushSpeed, Scene, SceneSetup, SceneTurn, SpriteLooks,
+    Drift, Drifter, DriftingSprite, FlightMusic, FlightShows, FlightSprites, FlightStage,
+    Keystroke, LabelPlace, Look, PieceOffset, RushSpeed, Scene, SceneSetup, SceneTurn, SpriteLooks,
     SpritePlacement, SpriteWrap, StarRush, TuneDelay, TypedLetter, VortexLook, VortexProgram,
     VortexSprite,
 };
@@ -286,17 +286,17 @@ struct MusicRow {
     delay: u16,
 }
 
-fn music_request(row: &MusicRow) -> MusicRequest {
+fn music_request(row: &MusicRow) -> FlightMusic {
     let delay = TuneDelay(row.delay);
     match row.request.as_str() {
-        "LoadCeresFlightTune" => MusicRequest::LoadCeresFlightTune(delay),
-        "PlayCeresFlightTune" => MusicRequest::PlayCeresFlightTune(delay),
+        "LoadCeresFlightTune" => FlightMusic::LoadCeresFlightTune(delay),
+        "PlayCeresFlightTune" => FlightMusic::PlayCeresFlightTune(delay),
         other => panic!("unknown music request {other}"),
     }
 }
 
-fn music_difference(output: Option<&OutputRow>, got: &[MusicRequest]) -> Option<String> {
-    let wanted: Vec<MusicRequest> = output
+fn music_difference(output: Option<&OutputRow>, got: &[FlightMusic]) -> Option<String> {
+    let wanted: Vec<FlightMusic> = output
         .and_then(|output| output.music.as_ref())
         .map_or_else(Vec::new, |rows| rows.iter().map(music_request).collect());
     (wanted != got).then(|| format!("music: expected {wanted:?}, got {got:?}"))

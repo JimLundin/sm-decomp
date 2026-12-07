@@ -2,7 +2,7 @@ use crate::music::TrackReply;
 use core::num::Wrapping;
 
 use crate::flight::state::{
-    DriftingSprite, FlightSprites, FlightStage, Keystroke, LabelProgram, MusicRequest, Scene,
+    DriftingSprite, FlightMusic, FlightSprites, FlightStage, Keystroke, LabelProgram, Scene,
     SceneSetup, SpritePlacement, StarRush, State, TuneDelay, TypedLetter, VortexSprite, place_at,
 };
 use types::light::{Progress, ScreenLight, fade};
@@ -16,7 +16,7 @@ use crate::flight::sprites::vortex_turn;
 
 pub struct StageEvents {
     pub typed: Option<TypedLetter>,
-    pub music: Vec<MusicRequest>,
+    pub music: Vec<FlightMusic>,
 }
 
 impl StageEvents {
@@ -33,9 +33,9 @@ impl StageEvents {
     }
 }
 
-const CERES_FLIGHT_TUNE: [MusicRequest; 2] = [
-    MusicRequest::LoadCeresFlightTune(TuneDelay(8)),
-    MusicRequest::PlayCeresFlightTune(TuneDelay(14)),
+const CERES_FLIGHT_TUNE: [FlightMusic; 2] = [
+    FlightMusic::LoadCeresFlightTune(TuneDelay(8)),
+    FlightMusic::PlayCeresFlightTune(TuneDelay(14)),
 ];
 
 const RUSH_ZOOM_STEP: i16 = -16;

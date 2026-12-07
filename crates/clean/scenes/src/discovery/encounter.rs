@@ -4,7 +4,7 @@ use types::Pair;
 use types::discovery::{BabyMotion, DiscoveryOrder, DiscoveryState, Egg, Hatchling, Pulse};
 
 use crate::discovery::baby::{self, BabyCall};
-use crate::discovery::drawing::{self, Drawing, PictureGroup, Publication};
+use crate::discovery::drawing::{self, DiscoveryDrawing, PictureGroup, Publication};
 use crate::discovery::egg::{self, EggTurn};
 use crate::discovery::room::DiscoveryRoom;
 use crate::discovery::rules::Rules;
@@ -105,7 +105,7 @@ impl Encounter {
     }
 
     #[must_use]
-    pub fn drawings(&self, state: &DiscoveryState) -> Vec<Drawing> {
+    pub fn drawings(&self, state: &DiscoveryState) -> Vec<DiscoveryDrawing> {
         drawing::drawings(state, &self.scene)
     }
 

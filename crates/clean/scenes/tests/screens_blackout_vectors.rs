@@ -4,9 +4,9 @@ use core::num::Wrapping;
 
 use enum_map::EnumMap;
 use scenes::blackout::{
-    BlackoutPhase, BlackoutState, BlackoutTimer, CountdownRuns, Cut, DepartureHandoff,
-    FinishedPasses, FlightRoute, Health, Mover, OrdinaryHudInputs, PassSprite, PreparedPicture,
-    PublishedPicture, Reach, Request, RoomName, RoomPass, RoomWork, ShaftStage, SoundChannel,
+    BlackoutCut, BlackoutPhase, BlackoutPicture, BlackoutState, BlackoutTimer, CountdownRuns,
+    DepartureHandoff, FinishedPasses, FlightRoute, Health, Mover, OrdinaryHudInputs, PassSprite,
+    PreparedPicture, Reach, Request, RoomName, RoomPass, RoomWork, ShaftStage, SoundChannel,
     StatusBarFrames, StatusBarStock, Surroundings, TimerActivity, TimerCentiseconds, TimerSprite,
     WaitPasses, WorkPass, advance,
 };
@@ -310,7 +310,7 @@ fn state(before: &Snapshot) -> BlackoutState {
     BlackoutState {
         phase,
         light: light(lit),
-        published: PublishedPicture {
+        published: BlackoutPicture {
             light: light(before.published_light.unwrap_or(lit)),
             timer_sprites: sprites(before.displayed_timer_pieces.as_deref().unwrap_or(&[])),
             colours: palette(before.colours.as_deref().unwrap_or(INVENTED_COLOURS)),
@@ -397,11 +397,11 @@ fn run(vector: &Vector) -> (BlackoutState, Vec<Request>) {
     let mut requests = Vec::new();
     for take in &vector.takes {
         let cut = match take {
-            Take::Begin => Cut::Begin(surroundings(&vector.before, vector.input)),
-            Take::Publish => Cut::Published(Box::new(palette(PUBLISHED_COLOURS))),
-            Take::Interrupt => Cut::Continue,
-            Take::VblankEnded => Cut::VerticalIntervalEnded,
-            Take::SaveFinished => Cut::SaveCompleted,
+            Take::Begin => BlackoutCut::Begin(surroundings(&vector.before, vector.input)),
+            Take::Publish => BlackoutCut::Published(Box::new(palette(PUBLISHED_COLOURS))),
+            Take::Interrupt => BlackoutCut::Continue,
+            Take::VblankEnded => BlackoutCut::VerticalIntervalEnded,
+            Take::SaveFinished => BlackoutCut::SaveCompleted,
             Take::Restore => {
                 state = restored(&state);
                 continue;

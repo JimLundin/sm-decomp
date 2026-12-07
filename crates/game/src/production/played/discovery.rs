@@ -7,7 +7,9 @@ use scenes::discovery::scene::{
     ShellPictures, Shown, SoundOffer, SoundRef, SpriteRef, Track,
 };
 pub use scenes::discovery::{CutEnd, DiscoveryRequest, ReadyForPageThree, RoomView};
-use scenes::discovery::{DiscoveryRoom, Drawing, Encounter, PictureGroup, Publication as Pictures};
+use scenes::discovery::{
+    DiscoveryDrawing, DiscoveryRoom, Encounter, PictureGroup, Publication as Pictures,
+};
 pub use types::discovery::{DiscoveryOrder, DiscoveryState};
 use types::{Pair, QueueAllowance};
 
@@ -131,7 +133,7 @@ impl Discovery {
         })
     }
 
-    fn draw(&self, figures: Vec<Drawing>, scroll: Pair<i32>) -> SpriteDraw {
+    fn draw(&self, figures: Vec<DiscoveryDrawing>, scroll: Pair<i32>) -> SpriteDraw {
         let mut draw = SpriteDraw::default();
         for figure in figures {
             if let Some(map) = self.maps.get(usize::from(figure.sprite.drawing.0)) {

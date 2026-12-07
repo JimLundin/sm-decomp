@@ -1,7 +1,7 @@
 #![cfg(test)]
 
 use scenes::departure::{
-    CarriedDestination, Cut, CutEnd, CutTaken, DepartureScene, DepartureState, EntryDoor,
+    CarriedDestination, CutEnd, CutTaken, DepartureCut, DepartureScene, DepartureState, EntryDoor,
     FlightDestination, FlightStart, InheritedRun, LoadAsk, LoadOpening, LoadStage, LoaderWork,
     NextCut, RandomDraw, SceneReport, StationCuts, StationHandsOn, StationStage, take_cut,
 };
@@ -266,13 +266,13 @@ fn hands_on(values: &HandsOn) -> StationHandsOn<Health, Origin> {
     }
 }
 
-fn cut(take: &Take) -> Cut<Health, Origin> {
+fn cut(take: &Take) -> DepartureCut<Health, Origin> {
     if let Some(loader) = take.loader {
         assert!(
             take.finished.is_none() && take.station.is_none(),
             "a loader's cut"
         );
-        return Cut::Loader(match loader {
+        return DepartureCut::Loader(match loader {
             LoaderName::Open => LoaderWork::Open,
             LoaderName::Continue => LoaderWork::Continue,
         });
@@ -282,7 +282,7 @@ fn cut(take: &Take) -> Cut<Health, Origin> {
     } else {
         CutEnd::Unfinished
     };
-    Cut::Scene(end, report(take))
+    DepartureCut::Scene(end, report(take))
 }
 
 fn report(take: &Take) -> SceneReport<Health, Origin> {

@@ -7,7 +7,7 @@ use crate::flashback::contacts::{ReturnDissolve, RoomPlay, ShotCandidate, ShotId
 use crate::flashback::palette::{BOSS_PALETTE, FlashContents, FlashRow};
 use crate::flashback::rules::Rules;
 use crate::flashback::state::{
-    Animation, Brain, BrainPhase, BreathStep, FlashBeats, HoldBeats, PriorHits, ShakeBeats,
+    Brain, BrainPhase, BreathStep, ClipProgress, FlashBeats, HoldBeats, PriorHits, ShakeBeats,
 };
 
 pub const BRAIN_ORIGIN: Pair<Px> = Pair {
@@ -20,7 +20,7 @@ const WHITE: Colour = Colour::from_channels([31, 31, 31]);
 const BREATH_HOLD_BEATS: u16 = 16;
 const BREATH_HOLD: HoldBeats = HoldBeats::of::<BREATH_HOLD_BEATS>();
 
-const BREATH_FROM_START: Animation<BreathStep> = Animation {
+const BREATH_FROM_START: ClipProgress<BreathStep> = ClipProgress {
     step: BreathStep::First,
     hold: BREATH_HOLD,
 };
@@ -34,7 +34,7 @@ pub const AT_START: Brain = Brain {
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum IntroRequest {
+pub enum FightCue {
     CuePageTwo,
     HideSamus,
 }
@@ -55,7 +55,7 @@ pub struct MissileImpact {
 pub struct BrainBeat {
     pub palette: Option<FlashRow>,
     pub impact: Option<MissileImpact>,
-    pub intro: Option<IntroRequest>,
+    pub intro: Option<FightCue>,
 }
 
 impl BrainBeat {
@@ -99,7 +99,7 @@ pub fn step(
             ReturnDissolve::ReachesZero => {
                 *slot = None;
                 BrainBeat {
-                    intro: Some(IntroRequest::HideSamus),
+                    intro: Some(FightCue::HideSamus),
                     ..BrainBeat::QUIET
                 }
             }
@@ -117,7 +117,7 @@ const fn next_breath(step: BreathStep) -> BreathStep {
 }
 
 fn breathe(brain: &mut Brain) {
-    brain.breath = clip::advanced(brain.breath, |step| Animation {
+    brain.breath = clip::advanced(brain.breath, |step| ClipProgress {
         step: next_breath(step),
         hold: BREATH_HOLD,
     });
@@ -166,12 +166,12 @@ pub fn endure(
     })
 }
 
-fn shake(brain: &mut Brain, elapsed: ShakeBeats, rules: Rules) -> Option<IntroRequest> {
+fn shake(brain: &mut Brain, elapsed: ShakeBeats, rules: Rules) -> Option<FightCue> {
     let elapsed = ShakeBeats(elapsed.0.saturating_add(1));
     if elapsed.0 >= rules.shake_hold.get() {
         brain.phase = BrainPhase::Returning;
         brain.breath = BREATH_FROM_START;
-        Some(IntroRequest::CuePageTwo)
+        Some(FightCue::CuePageTwo)
     } else {
         brain.phase = BrainPhase::Shaking { elapsed };
         breathe(brain);

@@ -15,6 +15,6 @@ pub use crate::music::TrackReply;
 pub use draws::{
     DrawOrigin, DrawSubject, OriginOutsideRows, PiecePlace, PlaneColumn, SceneDraw, ShownRow, draws,
 };
-pub use events::{MapRegion, MusicDelay, MusicRequest, SceneEvent};
+pub use events::{MapRegion, MusicDelay, SceneEvent, StationMusic};
 pub use frame::{ExplosionReport, PublishedPicture, step};
 pub use sky::backdrop_frame;

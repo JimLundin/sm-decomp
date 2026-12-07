@@ -21,7 +21,7 @@ pub use game_mode::ModeKind;
 use game_mode::SceneEnd;
 use scenes::boot::{DriverUpload, PowerOnState};
 use scenes::file_select::{FrameOfWork, SaveMemory};
-use scenes::intro::{IntroContent, MusicRequest, TrackReply};
+use scenes::intro::{IntroContent, IntroMusic, TrackReply};
 use types::file_select::{FileSelectState, WayOut as FileSelectWayOut};
 use types::options::{FileBegins, OptionsState, Settings, WayOut};
 use types::title::TitleState;
@@ -136,7 +136,7 @@ pub struct FileStart {
 pub enum Sound {
     Title(scenes::title::TuneRequest),
     Menu(scenes::menu::MenuSound),
-    IntroMusic(MusicRequest),
+    IntroMusic(IntroMusic),
     IntroClick,
     Appearance(samus_appearance::SoundOffer),
     Discovery(scenes::discovery::scene::SoundOffer),

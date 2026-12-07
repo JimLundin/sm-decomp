@@ -3,7 +3,7 @@ use types::plane::{PlaneAngle, PlanePose, PlaneZoom};
 use types::zebes::{CaptionHolds, PixelPoint, SubtitleChoice, ZebesScene};
 
 use crate::zebes::report::{ColourEffectRequest, Requests};
-use crate::zebes::state::{CaptionAge, PictureMotion, ScenePicture, ZebesStage, ZebesState};
+use crate::zebes::state::{CaptionAge, PictureMotion, ZebesPicture, ZebesStage, ZebesState};
 
 const FLIGHT_START_POSE: PlanePose =
     PlanePose::at(PlaneAngle(32), PlaneZoom::held(16), Pair { x: 62, y: -112 });
@@ -49,17 +49,17 @@ pub fn name_planet(
     };
     match cue_at(age, caption.holds) {
         CaptionCue::EnglishAppears => {
-            show(state, ScenePicture::English, caption.english.anchor);
+            show(state, ZebesPicture::English, caption.english.anchor);
             Requests::colour_effect(ColourEffectRequest::CaptionBrightens(caption.brightening))
         }
         CaptionCue::SubtitleAppears => {
             if let (SubtitleChoice::WithJapanese, Some(japanese)) = (subtitles, caption.japanese) {
-                show(state, ScenePicture::Japanese, japanese.anchor);
+                show(state, ZebesPicture::Japanese, japanese.anchor);
             }
             Requests::NONE
         }
         CaptionCue::CaptionDims => {
-            state.pictures[ScenePicture::Japanese] = None;
+            state.pictures[ZebesPicture::Japanese] = None;
             Requests::colour_effect(ColourEffectRequest::CaptionDims(caption.dimming))
         }
         CaptionCue::CaptionEnds => {
@@ -70,13 +70,13 @@ pub fn name_planet(
     }
 }
 
-fn show(state: &mut ZebesState, which: ScenePicture, anchor: PixelPoint) {
+fn show(state: &mut ZebesState, which: ZebesPicture, anchor: PixelPoint) {
     state.pictures[which] = Some(PictureMotion::placed(anchor));
 }
 
 fn flight_resumes(state: &mut ZebesState) {
-    state.pictures[ScenePicture::English] = None;
-    state.pictures[ScenePicture::Japanese] = None;
+    state.pictures[ZebesPicture::English] = None;
+    state.pictures[ZebesPicture::Japanese] = None;
     state.pose = FLIGHT_START_POSE;
     state.stage = ZebesStage::Rightward;
 }

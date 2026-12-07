@@ -5,12 +5,12 @@ use std::collections::BTreeMap;
 
 use enum_map::Enum;
 use scenes::flashback::{
-    Animation, Art, Brain, BrainPhase, BreathStep, Burst, BurstPlace, BurstSize, BurstStep,
-    ContactLine, DrawRank, Drawing, Effects, EncounterState, FlashBeats, FlashContents, FlashRow,
-    HitThreshold, HoldBeats, IntroRequest, PairSchedule, PendingStart, PriorHits, ReturnDissolve,
-    Ring, RingKnockback, RingPair, RingPath, RingStep, RoomBackgroundY, RoomPlay, Rules,
-    ShakeBeats, ShakeHold, ShakeTravel, ShotCandidate, ShotId, ShotKind, admit_start, beat,
-    pictures,
+    Art, Brain, BrainPhase, BreathStep, BurstPlace, BurstSize, BurstStep, ClipProgress,
+    ContactLine, DrawRank, Effects, EncounterState, FightCue, FightDrawing, FlashBeats,
+    FlashContents, FlashRow, FlashbackBurst, HitThreshold, HoldBeats, PairSchedule, PendingStart,
+    PriorHits, ReturnDissolve, Ring, RingKnockback, RingPair, RingPath, RingStep, RoomBackgroundY,
+    RoomPlay, Rules, ShakeBeats, ShakeHold, ShakeTravel, ShotCandidate, ShotId, ShotKind,
+    admit_start, beat, pictures,
 };
 use serde::Deserialize;
 use types::{Colour, Pair, Parity, RowColours, Side};
@@ -247,7 +247,7 @@ fn brain_of(doc: &BrainDoc) -> Brain {
     Brain {
         phase,
         flash: FlashBeats::new(doc.flash).expect("a flash"),
-        breath: Animation {
+        breath: ClipProgress {
             step: BreathStep::from_usize(doc.step),
             hold: hold(doc.hold),
         },
@@ -288,7 +288,7 @@ fn state_of(doc: &StateDoc) -> EncounterState {
                 x: num::Wrapping(ring.x),
                 y: num::Wrapping(ring.y),
             },
-            clip: Animation {
+            clip: ClipProgress {
                 step: RingStep::from_usize(ring.step),
                 hold: hold(ring.hold),
             },
@@ -296,12 +296,12 @@ fn state_of(doc: &StateDoc) -> EncounterState {
         });
     }
     for (name, burst) in doc.bursts.iter().flatten() {
-        state.bursts[by_name(&BURST_NAMES, name)] = Some(Burst {
+        state.bursts[by_name(&BURST_NAMES, name)] = Some(FlashbackBurst {
             at: Pair {
                 x: num::Wrapping(burst.x),
                 y: num::Wrapping(burst.y),
             },
-            clip: Animation {
+            clip: ClipProgress {
                 step: burst_step_of(burst.step),
                 hold: hold(burst.hold),
             },
@@ -380,11 +380,11 @@ fn doc_of(state: &EncounterState) -> StateDoc {
     }
 }
 
-fn draw_doc(drawing: Drawing) -> DrawDoc {
+fn draw_doc(drawing: FightDrawing) -> DrawDoc {
     let name = match drawing.art {
         Art::MotherBrain => "brain".to_owned(),
         Art::Ring(path) => name_of(&RING_NAMES, path),
-        Art::Burst { place, .. } => name_of(&BURST_NAMES, place),
+        Art::FlashbackBurst { place, .. } => name_of(&BURST_NAMES, place),
     };
     (
         name,
@@ -435,8 +435,8 @@ fn flash_row_doc(write: FlashRow) -> FlashRowDoc {
     doc
 }
 
-fn burst_art_doc(drawing: Drawing) -> Option<BurstArtDoc> {
-    let Art::Burst { place, size } = drawing.art else {
+fn burst_art_doc(drawing: FightDrawing) -> Option<BurstArtDoc> {
+    let Art::FlashbackBurst { place, size } = drawing.art else {
         return None;
     };
     let family = match size {
@@ -467,8 +467,8 @@ fn output_doc(effects: Option<Effects>, state: &EncounterState) -> OutputDoc {
             effects.and_then(|effects| effects.missile_impact.map(|shot| shot.0)),
         )),
         palette: Some(palette.to_owned()),
-        cue: Some(intro == Some(IntroRequest::CuePageTwo)),
-        hide: Some(intro == Some(IntroRequest::HideSamus)),
+        cue: Some(intro == Some(FightCue::CuePageTwo)),
+        hide: Some(intro == Some(FightCue::HideSamus)),
         ring_hit: Some(maybe(
             effects.and_then(|effects| effects.ring_knockback.map(knockback_doc)),
         )),

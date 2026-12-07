@@ -22,7 +22,7 @@ impl HoldBeats {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Animation<S> {
+pub struct ClipProgress<S> {
     pub step: S,
     pub hold: HoldBeats,
 }
@@ -110,7 +110,7 @@ pub enum BrainPhase {
 pub struct Brain {
     pub phase: BrainPhase,
     pub flash: FlashBeats,
-    pub breath: Animation<BreathStep>,
+    pub breath: ClipProgress<BreathStep>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, Serialize, Deserialize)]
@@ -150,7 +150,7 @@ impl DrawRank {
 #[serde(deny_unknown_fields)]
 pub struct Ring {
     pub position: Pair<Fixed>,
-    pub clip: Animation<RingStep>,
+    pub clip: ClipProgress<RingStep>,
     pub rank: DrawRank,
 }
 
@@ -168,9 +168,9 @@ pub enum BurstPlace {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Burst {
+pub struct FlashbackBurst {
     pub at: Pair<Px>,
-    pub clip: Animation<BurstStep>,
+    pub clip: ClipProgress<BurstStep>,
     pub rank: DrawRank,
 }
 
@@ -191,7 +191,7 @@ pub struct EncounterState {
     pub brain: Option<Brain>,
     pub next_pair: Option<PairSchedule>,
     pub rings: EnumMap<RingPath, Option<Ring>>,
-    pub bursts: EnumMap<BurstPlace, Option<Burst>>,
+    pub bursts: EnumMap<BurstPlace, Option<FlashbackBurst>>,
 }
 
 impl EncounterState {

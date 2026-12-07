@@ -1,7 +1,7 @@
 #![cfg(test)]
 
 use scenes::boot::{
-    CutEnd, DriverUpload, FinishedFrames, FrameEnd, HoldFrames, Level, Levels, Outcome,
+    CutEnd, DriverUpload, FinishedFrames, Level, Levels, LogoHoldFrames, Outcome, PowerOnFrame,
     PowerOnStage, PowerOnState, Rules, ScreenLight, step,
 };
 use serde::Deserialize;
@@ -88,7 +88,7 @@ fn rules(record: &RulesRecord) -> Rules {
         fade_step: record.fade_step.map_or(reference.fade_step, |levels| {
             Levels::new(levels).expect("a fade step of 1 to 15")
         }),
-        hold: record.hold.map_or(reference.hold, HoldFrames),
+        hold: record.hold.map_or(reference.hold, LogoHoldFrames),
     }
 }
 
@@ -96,7 +96,7 @@ fn state(record: &StateRecord) -> PowerOnState {
     let stage = match (record.stage, record.hold_left) {
         (StageRecord::BeforeLogo, None) => PowerOnStage::BeforeLogo,
         (StageRecord::Brightening, None) => PowerOnStage::Brightening,
-        (StageRecord::Held, Some(left)) => PowerOnStage::Held(HoldFrames(left)),
+        (StageRecord::Held, Some(left)) => PowerOnStage::Held(LogoHoldFrames(left)),
         (StageRecord::Dimming, None) => PowerOnStage::Dimming,
         (StageRecord::SoundLoading, None) => PowerOnStage::SoundLoading,
         (StageRecord::Settling, None) => PowerOnStage::Settling,
@@ -122,8 +122,8 @@ fn expected(record: &AfterRecord) -> Outcome {
     }
 }
 
-fn frame_end(vector: &Vector) -> FrameEnd {
-    FrameEnd {
+fn frame_end(vector: &Vector) -> PowerOnFrame {
+    PowerOnFrame {
         work: if vector.finished {
             CutEnd::Finished
         } else {

@@ -1,6 +1,6 @@
 use super::{Compared, Screen, upload_ended};
 use oracle_record::{ApuAccess, ApuAccessKind};
-use scenes::boot::{FinishedFrames, HoldFrames, PowerOnStage, PowerOnState};
+use scenes::boot::{FinishedFrames, LogoHoldFrames, PowerOnStage, PowerOnState};
 use types::light::{Level, ScreenLight};
 
 #[test]
@@ -364,7 +364,7 @@ fn the_count_is_compared_from_the_third_cut_after_the_upload_ends() {
         (compared.screen, compared.finished_frames, compared.hold),
         (Screen::Blank, false, false)
     );
-    let held = state(PowerOnStage::Held(HoldFrames(5)));
+    let held = state(PowerOnStage::Held(LogoHoldFrames(5)));
     assert!(Compared::at(held, held, true, None, 40).hold);
     let full = state(PowerOnStage::Brightening);
     assert!(!Compared::at(full, held, true, None, 32).hold);

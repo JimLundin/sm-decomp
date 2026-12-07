@@ -627,7 +627,7 @@ rule = "screens-boot/LogoHeld"
 responsibility = "played"
 file = "crates/verify/src/replay/played/power_on.rs"
 before = "rules: &RULES,"
-after = "rules: &Rules { power_on: scenes::boot::Rules { hold: scenes::boot::HoldFrames(119), ..scenes::boot::Rules::REFERENCE }, ..Rules::REFERENCE },"
+after = "rules: &Rules { power_on: scenes::boot::Rules { hold: scenes::boot::LogoHoldFrames(119), ..scenes::boot::Rules::REFERENCE }, ..Rules::REFERENCE },"
 case = "played any-power-on 0 567"
 
 [[fault]]

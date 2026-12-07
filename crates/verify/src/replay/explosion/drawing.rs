@@ -8,7 +8,7 @@ use game::production::played::explosion::{AffinePlane, Output, Pages};
 use scenes::explosion::state::{
     AsteroidField, BackdropFrame, Burst, BurstGroup, BurstShow, BurstTrack, ExplosionStage,
 };
-use scenes::explosion::{MapRegion, MusicRequest, SceneEvent};
+use scenes::explosion::{MapRegion, SceneEvent, StationMusic};
 use types::light::{FadeCount, ScreenLight};
 use types::program::{At, Step, StepIndex};
 use types::{Fixed, fixed};
@@ -143,9 +143,9 @@ fn ordered_requests(source: &[SceneEvent]) -> Result<Observation, Outcome> {
             SceneEvent::RequestMusic { request, delay } => events.extend([
                 3,
                 match request {
-                    MusicRequest::Stop => 0,
-                    MusicRequest::CeresMusicData => 1,
-                    MusicRequest::ZebesFlightSong => 2,
+                    StationMusic::Stop => 0,
+                    StationMusic::CeresMusicData => 1,
+                    StationMusic::ZebesFlightSong => 2,
                 },
                 u16::from(delay.0),
             ]),

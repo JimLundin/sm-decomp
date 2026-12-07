@@ -7,12 +7,12 @@ pub use hud::{
     StatusBarStock,
 };
 pub use scene::{
-    Cut, DepartureHandoff, MUSIC_STOP_DELAY, PLAY_FRAMES_PER_PASS, PassSprite,
+    BlackoutCut, DepartureHandoff, MUSIC_STOP_DELAY, PLAY_FRAMES_PER_PASS, PassSprite,
     RANDOM_DRAWS_PER_PASS, Reach, Request, RoomPass, RoomWork, SILENCED_CHANNELS, SoundChannel,
     Surroundings, WorkIntervals, advance,
 };
 pub use state::{
-    BlackoutPhase, BlackoutState, BlackoutTimer, FlightRoute, PreparedPicture, PublishedPicture,
+    BlackoutPhase, BlackoutPicture, BlackoutState, BlackoutTimer, FlightRoute, PreparedPicture,
     ShaftStage, StatusBarFrames, TimerActivity, TimerCentiseconds, TimerSprite, WaitPasses,
     WorkPass,
 };

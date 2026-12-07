@@ -16,11 +16,11 @@ pub struct ClipImage(pub u8);
 pub enum Art {
     MotherBrain,
     Ring(RingPath),
-    Burst { place: BurstPlace, size: BurstSize },
+    FlashbackBurst { place: BurstPlace, size: BurstSize },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Drawing {
+pub struct FightDrawing {
     pub art: Art,
     pub at: Pair<Px>,
     pub image: ClipImage,
@@ -56,10 +56,10 @@ const fn burst_image(step: BurstStep) -> Option<ClipImage> {
 }
 
 #[must_use]
-pub fn pictures(state: &EncounterState) -> Vec<Drawing> {
+pub fn pictures(state: &EncounterState) -> Vec<FightDrawing> {
     let rings = state.rings.iter().filter_map(|(path, ring)| {
         ring.map(|ring| {
-            let drawing = Drawing {
+            let drawing = FightDrawing {
                 art: Art::Ring(path),
                 at: Pair {
                     x: ring.position.x.pixel(),
@@ -73,8 +73,8 @@ pub fn pictures(state: &EncounterState) -> Vec<Drawing> {
     });
     let bursts = state.bursts.iter().filter_map(|(place, burst)| {
         let burst = (*burst)?;
-        let drawing = Drawing {
-            art: Art::Burst {
+        let drawing = FightDrawing {
+            art: Art::FlashbackBurst {
                 place,
                 size: BurstSize::at(place),
             },
@@ -84,9 +84,9 @@ pub fn pictures(state: &EncounterState) -> Vec<Drawing> {
         };
         Some((burst.rank, drawing))
     });
-    let mut ranked: Vec<(DrawRank, Drawing)> = rings.chain(bursts).collect();
+    let mut ranked: Vec<(DrawRank, FightDrawing)> = rings.chain(bursts).collect();
     ranked.sort_by_key(|&(rank, _)| rank);
-    let brain = state.brain.map(|brain| Drawing {
+    let brain = state.brain.map(|brain| FightDrawing {
         art: Art::MotherBrain,
         at: BRAIN_ORIGIN,
         image: breath_image(brain.breath.step),

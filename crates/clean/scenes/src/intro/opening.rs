@@ -3,9 +3,7 @@ use crate::music::TrackReply;
 use types::light::{FadeCount, Progress, ScreenLight};
 
 use crate::intro::fade::{SLOW_BRIGHTENS, SLOW_DARKENS, light_fades};
-use crate::intro::music::{
-    MusicRequest, REQUEST_DELAY, Tune, tune_asked_for, tune_asked_to_follow,
-};
+use crate::intro::music::{IntroMusic, REQUEST_DELAY, Tune, tune_asked_for, tune_asked_to_follow};
 use crate::intro::report::{Equipment, IntroEvent, IntroReport};
 use crate::intro::scene::clear_scene;
 
@@ -42,7 +40,7 @@ pub fn opening_pause(state: &mut IntroState, report: &mut IntroReport) {
     if holds(state) == Hold::RanOut {
         state.stage = IntroStage::FirstTune;
         state.wait = StageWait::FIRST_TUNE;
-        report.music.push(MusicRequest::Play {
+        report.music.push(IntroMusic::Play {
             after: REQUEST_DELAY,
         });
     }

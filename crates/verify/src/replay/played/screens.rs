@@ -5,7 +5,7 @@ use crate::replay::{data_failure, result::Outcome};
 use crate::source;
 use game::production::played::front_end::{ModeKind, Platform, Screen, Screens, Sound};
 use oracle_record::FrameRecord;
-use scenes::intro::{MusicRequest, TrackReply, Tune};
+use scenes::intro::{IntroMusic, TrackReply, Tune};
 use types::file_select::{
     FileSelectStage, MenuItem, MenuPhase, MenuState, Slot, WayOut as FileSelectWayOut,
 };
@@ -232,7 +232,7 @@ pub(super) const fn sound_code(sound: Sound) -> Option<[u8; 3]> {
     use scenes::title::TuneRequest;
     Some(match sound {
         Sound::Title(TuneRequest::TitleMusic) => code(MUSIC, 0xFF03),
-        Sound::Title(TuneRequest::OpeningTheme) | Sound::IntroMusic(MusicRequest::Play { .. }) => {
+        Sound::Title(TuneRequest::OpeningTheme) | Sound::IntroMusic(IntroMusic::Play { .. }) => {
             code(MUSIC, 0x0005)
         }
         Sound::Title(TuneRequest::TitleTheme) => code(MUSIC, 0x0006),
@@ -262,10 +262,10 @@ pub(super) const fn sound_code(sound: Sound) -> Option<[u8; 3]> {
             let [library, number] = offer.sound.0.to_be_bytes();
             [library, number, 0]
         }
-        Sound::IntroMusic(MusicRequest::Stop) => return None,
-        Sound::IntroMusic(MusicRequest::Load(Tune::OpeningFirst)) => code(MUSIC, 0xFF3F),
-        Sound::IntroMusic(MusicRequest::Load(Tune::OpeningSecond)) => code(MUSIC, 0xFF42),
-        Sound::IntroMusic(MusicRequest::Load(Tune::Pages)) => code(MUSIC, 0xFF36),
+        Sound::IntroMusic(IntroMusic::Stop) => return None,
+        Sound::IntroMusic(IntroMusic::Load(Tune::OpeningFirst)) => code(MUSIC, 0xFF3F),
+        Sound::IntroMusic(IntroMusic::Load(Tune::OpeningSecond)) => code(MUSIC, 0xFF42),
+        Sound::IntroMusic(IntroMusic::Load(Tune::Pages)) => code(MUSIC, 0xFF36),
         Sound::IntroClick => code(LIBRARY_THREE.tag, 0x0D),
     })
 }

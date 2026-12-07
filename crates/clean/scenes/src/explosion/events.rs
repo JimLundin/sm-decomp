@@ -3,7 +3,7 @@ use types::colour_effects::ColourEffectRef;
 use types::{Fixed, Pair};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum MusicRequest {
+pub enum StationMusic {
     Stop,
     CeresMusicData,
     ZebesFlightSong,
@@ -25,7 +25,7 @@ pub enum SceneEvent {
     StopColourEffects,
     StartColourEffect(ColourEffectRef),
     RequestMusic {
-        request: MusicRequest,
+        request: StationMusic,
         delay: MusicDelay,
     },
     StartStationFlash {

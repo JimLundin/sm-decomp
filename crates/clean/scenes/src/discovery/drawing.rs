@@ -18,7 +18,7 @@ pub enum Publication<F> {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PictureGroup<F> {
-    Encounter(Vec<Drawing>),
+    Encounter(Vec<DiscoveryDrawing>),
     Room(F),
 }
 
@@ -31,13 +31,13 @@ pub enum Figure {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Drawing {
+pub struct DiscoveryDrawing {
     pub figure: Figure,
     pub sprite: SpriteRef,
     pub anchor: Pair<i32>,
 }
 
-impl Drawing {
+impl DiscoveryDrawing {
     #[must_use]
     pub const fn on_screen(&self, scroll: Pair<i32>) -> Pair<i32> {
         Pair {
@@ -48,7 +48,7 @@ impl Drawing {
 }
 
 #[must_use]
-pub fn drawings(state: &DiscoveryState, scene: &DiscoveryScene) -> Vec<Drawing> {
+pub fn drawings(state: &DiscoveryState, scene: &DiscoveryScene) -> Vec<DiscoveryDrawing> {
     let unseen = matches!(
         state.baby,
         Some(Hatchling {
@@ -58,13 +58,13 @@ pub fn drawings(state: &DiscoveryState, scene: &DiscoveryScene) -> Vec<Drawing> 
     );
     let shell = egg::picture(state.egg, &scene.shell)
         .filter(|_| !unseen)
-        .map(|sprite| Drawing {
+        .map(|sprite| DiscoveryDrawing {
             figure: Figure::Shell,
             sprite,
             anchor: scene.home.whole(),
         });
     let baby = state.baby.and_then(|baby| {
-        pulse::picture(baby.pulse, &scene.baby).map(|sprite| Drawing {
+        pulse::picture(baby.pulse, &scene.baby).map(|sprite| DiscoveryDrawing {
             figure: Figure::Baby,
             sprite,
             anchor: baby.place.whole(),
@@ -72,7 +72,7 @@ pub fn drawings(state: &DiscoveryState, scene: &DiscoveryScene) -> Vec<Drawing> 
     });
     let fragments = state.fragments.as_slice().iter().filter_map(|fragment| {
         let content = scene.fragments.get(usize::from(fragment.identity.0))?;
-        Some(Drawing {
+        Some(DiscoveryDrawing {
             figure: Figure::Fragment(fragment.identity),
             sprite: content.sprite,
             anchor: fragment.place.whole(),
@@ -85,7 +85,7 @@ pub fn drawings(state: &DiscoveryState, scene: &DiscoveryScene) -> Vec<Drawing> 
             }
             DropletStage::Splashing { age } => scene.splash.picture_at(age)?,
         };
-        Some(Drawing {
+        Some(DiscoveryDrawing {
             figure: Figure::Droplet(droplet.identity),
             sprite,
             anchor: droplet.place.whole(),

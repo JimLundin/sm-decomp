@@ -5,14 +5,14 @@ use game::production::sprite_budget::Refusal;
 use game::{
     exact::oam::HIDDEN_Y,
     intent::SpriteDraw,
-    production::played::flashback::{Effects, IntroRequest, ShotId},
+    production::played::flashback::{Effects, FightCue, ShotId},
     state::video::NmiBatch,
 };
 use import::rom::{Lorom, RomAddress};
 use oracle_record::FrameRecord;
 use scenes::flashback::{
-    Animation, Brain, BrainPhase, BreathStep, Burst, BurstPlace, BurstStep, DrawRank,
-    EncounterState, FlashBeats, FlashContents, FlashRow, HoldBeats, ImagePalette, PairSchedule,
+    Brain, BrainPhase, BreathStep, BurstPlace, BurstStep, ClipProgress, DrawRank, EncounterState,
+    FlashBeats, FlashContents, FlashRow, FlashbackBurst, HoldBeats, ImagePalette, PairSchedule,
     PendingStart, PriorHits, Ring, RingPair, RingPath, RingStep, RoomBackgroundY, ShakeBeats,
 };
 use std::collections::BTreeSet;
@@ -254,7 +254,7 @@ pub(super) fn decode(record: &FrameRecord, starting: bool) -> Option<EncounterSt
                         x: fixed(point.x, at(0x1add)),
                         y: fixed(point.y, at(0x1afd)),
                     },
-                    clip: Animation {
+                    clip: ClipProgress {
                         step: *RING_STEPS.get(index)?,
                         hold,
                     },
@@ -272,9 +272,9 @@ pub(super) fn decode(record: &FrameRecord, starting: bool) -> Option<EncounterSt
                 if images.get(index) != Some(&art) || at(0x1abd) != 0xa00 {
                     return None;
                 }
-                state.bursts[place] = Some(Burst {
+                state.bursts[place] = Some(FlashbackBurst {
                     at: point,
-                    clip: Animation {
+                    clip: ClipProgress {
                         step: *BURST_STEPS.get(index)?,
                         hold,
                     },
@@ -314,7 +314,7 @@ fn brain(at: impl Fn(usize) -> u16, hold: HoldBeats) -> Option<Brain> {
     Some(Brain {
         phase,
         flash: FlashBeats::new(u8::try_from(at(BOSS_FLASH)).ok()?)?,
-        breath: Animation {
+        breath: ClipProgress {
             step: *BREATH.get(index)?,
             hold,
         },
@@ -374,8 +374,8 @@ fn observed_effects(previous: &FrameRecord, current: &FrameRecord) -> Option<Eff
     let cue = c(STAGE) == PAGE_TWO_PENDING && p(STAGE) != PAGE_TWO_PENDING;
     let hide = p(SCRIPT) != 0 && p(DRAW_SAMUS) != 0 && c(DRAW_SAMUS) == 0;
     let intro = match (cue, hide) {
-        (true, false) => Some(IntroRequest::CuePageTwo),
-        (false, true) => Some(IntroRequest::HideSamus),
+        (true, false) => Some(FightCue::CuePageTwo),
+        (false, true) => Some(FightCue::HideSamus),
         (false, false) => None,
         (true, true) => return None,
     };
@@ -498,11 +498,11 @@ pub(super) fn effects(events: Option<Effects>) -> Vec<Observation> {
         Observation::quantity("flashback.flash", flash),
         Observation::quantity(
             "flashback.page-two",
-            i64::from(intro == Some(IntroRequest::CuePageTwo)),
+            i64::from(intro == Some(FightCue::CuePageTwo)),
         ),
         Observation::quantity(
             "flashback.hide",
-            i64::from(intro == Some(IntroRequest::HideSamus)),
+            i64::from(intro == Some(FightCue::HideSamus)),
         ),
     ]
 }

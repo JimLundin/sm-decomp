@@ -1,6 +1,6 @@
 use super::{Fault, FrameEnd, Journey, Stage, State, played};
 use scenes::flight::state::{
-    Keystroke, MusicRequest, RushSpeed, Scene, SceneSetup, SceneTurn, SpriteLooks, TuneDelay,
+    FlightMusic, Keystroke, RushSpeed, Scene, SceneSetup, SceneTurn, SpriteLooks, TuneDelay,
     WholePlace,
 };
 use scenes::flight::{Rules, TrackReply};
@@ -58,8 +58,8 @@ fn the_setup_reports_music_requests_in_order() {
     assert_eq!(
         report.music,
         [
-            MusicRequest::LoadCeresFlightTune(TuneDelay(8)),
-            MusicRequest::PlayCeresFlightTune(TuneDelay(14)),
+            FlightMusic::LoadCeresFlightTune(TuneDelay(8)),
+            FlightMusic::PlayCeresFlightTune(TuneDelay(14)),
         ]
     );
     assert_eq!(step(FrameEnd::Lagged), None);
