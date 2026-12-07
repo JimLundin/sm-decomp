@@ -22,7 +22,7 @@ decisions = 96
 decisions = 60
 
 ["crates/game/src/production/blackout/body.rs"]
-decisions = 8
+decisions = 7
 
 ["crates/game/src/production/blackout/hud.rs"]
 decisions = 7
@@ -262,7 +262,7 @@ decisions = 20
 decisions = 17
 
 ["crates/game/src/production/weapons.rs"]
-decisions = 38
+decisions = 37
 
 ["crates/game/src/production/world.rs"]
 decisions = 16

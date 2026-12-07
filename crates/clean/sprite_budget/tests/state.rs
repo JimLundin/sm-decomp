@@ -48,3 +48,14 @@ fn a_table_is_a_multiple_of_sixteen_from_16_to_1024() {
         assert!(TableSize::new(refused).is_none(), "{refused}");
     }
 }
+
+#[test]
+fn a_picture_reaches_the_end_from_the_last_slot_on() {
+    let table = TableSize::REFERENCE;
+    let reaches = |pieces| table.reaches_the_end(SlotsUsed(100), Pieces(pieces));
+    assert_eq!([reaches(27), reaches(28), reaches(29)], [false, true, true]);
+    assert!(table.reaches_the_end(SlotsUsed(table.reach()), Pieces(u16::MAX)));
+    let small = TableSize::new(16).unwrap();
+    assert!(!small.reaches_the_end(SlotsUsed(0), Pieces(15)));
+    assert!(small.reaches_the_end(SlotsUsed(0), Pieces(16)));
+}

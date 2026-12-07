@@ -8,7 +8,7 @@ use types::{Pair, Parts as _, Pose, Position};
 
 use crate::intent::{Placing, SpriteDraw, SpritePiece};
 use crate::samus_appearance_bridge::elevator::Art;
-use crate::state::video::{Mode7, NmiBatch, OAM_SPRITES, StandingStrips};
+use crate::state::video::{Mode7, NmiBatch, StandingStrips};
 
 use super::Fault;
 
@@ -64,10 +64,6 @@ pub fn prepare(batch: &mut NmiBatch, frame: StandingFrame, art: &Art) -> Result<
     .ok_or(Fault::StandingPicture)?;
     let start = usize::from(batch.sprites.0);
     let end = start.saturating_add(body.placements.len());
-    if end > OAM_SPRITES {
-        return Err(Fault::StandingPicture);
-    }
-
     let draw = SpriteDraw {
         pieces: body
             .placements
@@ -99,6 +95,9 @@ pub fn prepare(batch: &mut NmiBatch, frame: StandingFrame, art: &Art) -> Result<
             })
             .collect(),
     };
+    if batch.reaches_the_table_end(&draw) {
+        return Err(Fault::StandingPicture);
+    }
     for index in start..end {
         if let Some(high) = batch.oam.high.get_mut(index / 4) {
             *high &= !(3 << ((index % 4).wrapping_mul(2)));
