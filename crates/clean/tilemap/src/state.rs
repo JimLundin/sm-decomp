@@ -30,11 +30,11 @@ const SCROLL_AIR: CellKind = CellKind::Reacting(ReactingKind {
 });
 
 impl State {
-    pub fn start_room(
-        &mut self,
-        screens: &ScreensAtStart,
-        placements: &[Placement],
-    ) -> Result<(), Refused> {
+    pub fn start_screens(&mut self, screens: &ScreensAtStart) {
+        self.screens.start(screens);
+    }
+
+    pub fn start_placements(&mut self, placements: &[Placement]) -> Result<(), Refused> {
         let outside = placements
             .iter()
             .filter_map(Placement::cell)
@@ -42,7 +42,6 @@ impl State {
         if let Some(cell) = outside {
             return Err(Refused::OutsideTheRoom(cell));
         }
-        self.screens.start(screens);
         for placement in placements {
             self.place(placement);
         }

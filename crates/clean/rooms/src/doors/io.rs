@@ -1,16 +1,17 @@
 use enum_map::Enum;
+use render::{PALETTE_SLOTS, Palettes};
 use types::{DoorwayId, Fixed, Pair, Position, Px, Set};
 
-use crate::doors::colours::{COLOURS, ColourGroup, Palette};
+use crate::doors::colours::ColourGroup;
 use crate::doors::passage::{Arrival, Doors};
 use crate::doors::touch::FrameOfPlay;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Scene {
     pub her: Position,
     pub seen: Pair<Px>,
     pub camera: Position,
-    pub palette: Palette,
+    pub palettes: Palettes,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -26,7 +27,7 @@ pub struct Inputs<'a> {
     pub music_ready: bool,
     pub timer_running: bool,
     pub doorway: Option<Arrival>,
-    pub groups: [ColourGroup; COLOURS],
+    pub groups: [ColourGroup; PALETTE_SLOTS],
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
@@ -113,7 +114,7 @@ impl Report {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Exports {
     pub doors: Doors,
     pub scene: Scene,

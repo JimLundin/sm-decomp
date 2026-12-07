@@ -1,6 +1,6 @@
 use std::num::Wrapping;
 
-use crate::doors::{DoorRule, RoomCall};
+use crate::doors::DoorRule;
 use crate::shaft_entry::state::{
     HoldTurns, RoomView, RotationDirection, RotationSample, RotationSeed, ScreenLines, ScreenMode,
     ViewSplit,
@@ -37,22 +37,18 @@ pub const SHAFT_ENTRY_VIEW: RoomView = RoomView {
 };
 
 #[must_use]
-pub const fn after_call(view: RoomView, call: RoomCall) -> RoomView {
-    match call {
-        RoomCall::LeaveRoom => RoomView {
-            split: ViewSplit::Unsplit,
-            ..view
-        },
-        RoomCall::BuildRoom(_) => RoomView {
-            affine: false,
-            ..view
-        },
-        RoomCall::DrawTopRow
-        | RoomCall::FetchTiles
-        | RoomCall::FetchContents
-        | RoomCall::AnimateTiles
-        | RoomCall::PlayMusic
-        | RoomCall::ReadLiquid => view,
+pub const fn split_ended(view: RoomView) -> RoomView {
+    RoomView {
+        split: ViewSplit::Unsplit,
+        ..view
+    }
+}
+
+#[must_use]
+pub const fn affine_off(view: RoomView) -> RoomView {
+    RoomView {
+        affine: false,
+        ..view
     }
 }
 

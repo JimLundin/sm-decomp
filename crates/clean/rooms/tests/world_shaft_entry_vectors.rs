@@ -2,7 +2,7 @@
 
 use std::num::Wrapping;
 
-use rooms::doors::{DoorRule, RoomCall};
+use rooms::doors::DoorRule;
 use rooms::shaft_entry::door::{
     CLOSING_PLACEMENT_TOP, FirstBlockScriptTurn, RoomSetup, ShaftVersion, block_script_turn,
     start_room_setup,
@@ -11,12 +11,12 @@ use rooms::shaft_entry::state::{
     DoorPlacement, HoldTurns, RoomView, RotationDirection, RotationSample, RotationSeed,
     ScreenLines, ScreenMode, ViewSplit,
 };
-use rooms::shaft_entry::view::{after_call, after_door_setup};
+use rooms::shaft_entry::view::{affine_off, after_door_setup, split_ended};
 use serde::Deserialize;
 use tilemap::RoomCells;
 use types::ceres_shaft::ShaftView;
 use types::room_cell::{CellKind, Mark, RoomCell};
-use types::{Cell, DoorwayId, Flip, Look, Pair, Picture};
+use types::{Cell, Flip, Look, Pair, Picture};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -239,13 +239,11 @@ fn file() -> File {
     toml::from_str(&text).expect("a vector file the test knows every key of")
 }
 
-const BUILD_ROOM: RoomCall = RoomCall::BuildRoom(DoorwayId(0));
-
 fn view_after(setup: Setup, view: RoomView) -> RoomView {
     match setup {
         Setup::ShaftView => after_door_setup(view, DoorRule::ToCeresElevatorShaft),
-        Setup::LeaveRoom => after_call(view, RoomCall::LeaveRoom),
-        Setup::BuildRoom => after_call(view, BUILD_ROOM),
+        Setup::LeaveRoom => split_ended(view),
+        Setup::BuildRoom => affine_off(view),
         Setup::ShaftExit => after_door_setup(view, DoorRule::FromCeresElevatorShaft),
         Setup::SealEntrance | Setup::RunBlockScripts | Setup::OrdinaryVersion => {
             panic!("{setup:?} is not a view step")
@@ -411,9 +409,7 @@ fn every_observation_holds() {
     for record in &file.observation {
         match record.id.as_str() {
             "R-entry-setup" => {
-                for call in [RoomCall::LeaveRoom, BUILD_ROOM, RoomCall::FetchContents] {
-                    view = after_call(view, call);
-                }
+                view = affine_off(split_ended(view));
                 view = after_door_setup(view, DoorRule::ToCeresElevatorShaft);
                 let setup = start_room_setup(
                     ShaftVersion::Escape,
@@ -428,8 +424,8 @@ fn every_observation_holds() {
                 haze = HazeRecord::Placed;
             }
             "R-placement-retired" => placement = block_script_turn(placement),
-            "R-exit-split-ends" => view = after_call(view, RoomCall::LeaveRoom),
-            "R-exit-built" => view = after_call(view, BUILD_ROOM),
+            "R-exit-split-ends" => view = split_ended(view),
+            "R-exit-built" => view = affine_off(view),
             "R-exit-setup" => view = after_door_setup(view, DoorRule::FromCeresElevatorShaft),
             other => panic!("unknown observation {other}"),
         }
