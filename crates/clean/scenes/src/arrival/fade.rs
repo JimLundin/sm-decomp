@@ -1,13 +1,16 @@
 use crate::arrival::state::{ArrivalStage, ArrivalState};
-use types::light::{Progress, fade};
+use crate::fading::fades;
+use types::light::Progress;
 
 use crate::fade_rhythm::Rules;
 
 pub fn fade_in_frame(state: &mut ArrivalState, rules: Rules) {
-    let faded = fade(state.brightness, state.count, rules.picture_brightens());
-    state.brightness = faded.light;
-    state.count = faded.count;
-    if faded.progress == Progress::Done {
+    if fades(
+        &mut state.brightness,
+        &mut state.count,
+        rules.picture_brightens(),
+    ) == Progress::Done
+    {
         state.stage = ArrivalStage::Playing;
     }
 }

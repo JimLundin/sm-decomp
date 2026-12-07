@@ -1,7 +1,8 @@
 use crate::explosion::state::{ExplosionStage, ExplosionState};
+use crate::fading::fades;
 use crate::hold::HoldFrames;
 use types::Fixed;
-use types::light::{FadeRow, Progress, ScreenLight, Way, fade};
+use types::light::{FadeRow, Progress, ScreenLight, Way};
 use types::plane::fixed_at;
 
 use crate::explosion::events::SceneEvent;
@@ -38,10 +39,7 @@ pub const fn hold(state: &mut ExplosionState, left: HoldFrames) {
 }
 
 pub fn black_out(state: &mut ExplosionState) -> Vec<SceneEvent> {
-    let faded = fade(state.light, state.fade, SCENE_BLACKS_OUT);
-    state.light = faded.light;
-    state.fade = faded.count;
-    if faded.progress == Progress::Done {
+    if fades(&mut state.light, &mut state.fade, SCENE_BLACKS_OUT) == Progress::Done {
         state.stage = ExplosionStage::Complete;
         return vec![SceneEvent::BeginZebesFlight];
     }

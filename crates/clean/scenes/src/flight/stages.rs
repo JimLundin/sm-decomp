@@ -1,3 +1,4 @@
+use crate::fading::fades;
 use crate::music::TrackReply;
 use core::num::Wrapping;
 
@@ -5,7 +6,7 @@ use crate::flight::state::{
     DriftingSprite, FlightMusic, FlightSprites, FlightStage, Keystroke, LabelProgram, Scene,
     SceneSetup, SpritePlacement, StarRush, State, TuneDelay, TypedLetter, VortexSprite, place_at,
 };
-use types::light::{Progress, ScreenLight, fade};
+use types::light::{Progress, ScreenLight};
 use types::plane::{PlaneAngle, PlanePose, PlaneZoom};
 use types::program::{self, Cursor};
 use types::{Colour, Fixed, Pair, Parts};
@@ -200,10 +201,12 @@ fn type_label(
 }
 
 fn fade_out(state: &mut State, rules: Rules) {
-    let faded = fade(state.brightness, state.fade_count, rules.picture_darkens());
-    state.brightness = faded.light;
-    state.fade_count = faded.count;
-    if faded.progress == Progress::Done {
+    if fades(
+        &mut state.brightness,
+        &mut state.fade_count,
+        rules.picture_darkens(),
+    ) == Progress::Done
+    {
         end(state);
     }
 }
