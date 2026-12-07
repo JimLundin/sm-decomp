@@ -208,7 +208,7 @@ piece that follows: a further frame end there is Unsupported here [C-after-file-
 
 ## Source references
 
-- [src/lib.rs](../../crates/clean/screens_title/src/lib.rs)
+- [src/title.rs](../../crates/clean/scenes/src/title.rs)
   - `OpeningSkipped` (`title::finish_load`, `title::skip_pressed`)
   - `SkipDims` (`rules::FastStep`, `rules::LARGEST_FAST_STEP`, `rules::REFERENCE_FAST_STEP`,
     `rules::Rules::fast_step`, `title::skip_dim`)

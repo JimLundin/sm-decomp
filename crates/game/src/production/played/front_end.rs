@@ -85,7 +85,7 @@ const fn finished(work: types::FrameEnd) -> u16 {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rules {
     pub power_on: scenes::boot::Rules,
-    pub title: screens_title::Rules,
+    pub title: scenes::title::Rules,
     pub file_select: screens_file_select::Rules,
     pub intro: screens_intro::Rules,
 }
@@ -93,7 +93,7 @@ pub struct Rules {
 impl Rules {
     pub const REFERENCE: Self = Self {
         power_on: scenes::boot::Rules::REFERENCE,
-        title: screens_title::Rules::REFERENCE,
+        title: scenes::title::Rules::REFERENCE,
         file_select: screens_file_select::Rules::REFERENCE,
         intro: screens_intro::Rules::REFERENCE,
     };
@@ -134,7 +134,7 @@ pub struct FileStart {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Sound {
-    Title(screens_title::TuneRequest),
+    Title(scenes::title::TuneRequest),
     FileSelect(screens_file_select::MenuSound),
     Options(screens_options::MenuSound),
     IntroMusic(MusicRequest),

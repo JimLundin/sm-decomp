@@ -1,12 +1,10 @@
-#![cfg(not(doctest))]
-
 pub use types::light::{FadeCount, Level, Levels, ScreenLight};
 pub use types::title::{DemoCountdown, DemoWait, LeavePace, TitleStage, TitleState};
 pub use types::{ControllerButton, FrameEnd};
 
+pub use end::end_frame;
 pub use frame::{FrameReport, TuneRequest, Unsupported};
 pub use rules::Rules;
-pub use title::end_frame;
 
 mod rules {
     use types::light::{AtEnd, Due, FadeCount, FadeRow, Levels, Pace, Way};
@@ -78,13 +76,13 @@ mod frame {
     pub struct Unsupported;
 }
 
-mod title {
+mod end {
     use types::light::{FadeCount, Progress, ScreenLight, fade};
     use types::title::{DemoCountdown, TitleStage, TitleState};
     use types::{ControllerButton, FrameEnd, Members, Set, set_of};
 
-    use crate::frame::{FrameReport, TuneRequest, Unsupported};
-    use crate::rules::Rules;
+    use crate::title::frame::{FrameReport, TuneRequest, Unsupported};
+    use crate::title::rules::Rules;
 
     pub fn end_frame(
         state: TitleState,

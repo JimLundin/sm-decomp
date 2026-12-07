@@ -2,7 +2,7 @@
 
 use serde::Deserialize;
 
-use screens_title::{
+use scenes::title::{
     ControllerButton, DemoCountdown, DemoWait, FadeCount, FrameEnd, LeavePace, Level, Levels,
     Rules, ScreenLight, TitleStage, TitleState, TuneRequest, Unsupported, end_frame,
 };
