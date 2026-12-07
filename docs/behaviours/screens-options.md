@@ -306,11 +306,12 @@ C-two-controls-begin]. A way out on the second frame is the menu's [C-two-leave-
   - `OptionsLoad` (module, `load`)
 - [src/options/special.rs](../../crates/clean/scenes/src/options/special.rs)
   - `SpecialSettings` (module, `back_to_options`, `special_settings`)
-- [clean/types/src/options.rs](../../crates/clean/types/src/options.rs)
+- [src/options/stage.rs](../../crates/clean/scenes/src/options/stage.rs)
   - `Dissolve` (`BlockSize`, `DissolveCursor`, `Dissolving`, `LARGEST_BLOCK_SIZE`, `grown`,
     `shrunk`)
+  - `OptionsLoad` (`LoadStep`)
+- [src/options/stage/tests.rs](../../crates/clean/scenes/src/options/stage/tests.rs)
+  - `Dissolve`
+- [clean/types/src/options.rs](../../crates/clean/types/src/options.rs)
   - `OptionsChoice` (`FileBegins`)
   - `OptionsLeave` (`FileBegins`)
-  - `OptionsLoad` (`LoadStep`)
-- [clean/types/src/options/tests.rs](../../crates/clean/types/src/options/tests.rs)
-  - `Dissolve`

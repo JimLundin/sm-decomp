@@ -1,5 +1,6 @@
+use crate::options::stage::{OptionsStage, WayOut};
 use render::light::{Progress, ScreenLight};
-use types::options::{FileBegins, OptionsStage, WayOut};
+use types::options::FileBegins;
 
 use crate::options::fade;
 
