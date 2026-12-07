@@ -2,7 +2,6 @@ use crate::replay::compare::Observation;
 use crate::replay::result::Outcome;
 use crate::replay::{appearance, connected, movement};
 use crate::source::WramWord;
-use game::production::played;
 use player::movement::{Phase, Push, Samus};
 use types::{Action, PushFrames, ZERO};
 
@@ -14,9 +13,9 @@ const SOLID_CONTACT: WramWord = WramWord {
 pub(in crate::replay) fn seed(
     wram: &[u8],
     content: &appearance::Content,
-) -> Result<played::samus::State, Outcome> {
+) -> Result<player::State, Outcome> {
     let (appearance, figure) = appearance::owner(wram, content)?;
-    Ok(played::samus::State {
+    Ok(player::State {
         movement: movement::seed(wram)?,
         last_draw_jump: last_draw(wram)?,
         travelled: player::movement::TravelledDistances {
@@ -82,10 +81,7 @@ pub(super) fn expected(
     Ok(fields)
 }
 
-pub(super) fn actual(
-    state: &played::samus::State,
-    content: &appearance::Content,
-) -> Vec<Observation> {
+pub(super) fn actual(state: &player::State, content: &appearance::Content) -> Vec<Observation> {
     let samus = &state.movement;
     let mut fields = parts(samus);
     fields.push(last_draw_observation(state.last_draw_jump));

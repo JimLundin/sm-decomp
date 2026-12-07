@@ -6,11 +6,11 @@ use types::{Pair, Parts, Px};
 
 pub use player::appearance::DustPlacement as Placement;
 
-use super::super::{Content, Fault, samus::Her, samus_picture::body_content};
+use super::super::{Content, Fault, samus_picture::body_content};
 use crate::{intent::SpriteDraw, state::video::NmiBatch};
 
 pub(super) fn advance(
-    her: Option<&mut Her>,
+    her: Option<&mut player::PlayerReport>,
     view: Pair<Px>,
     content: &Content,
 ) -> Result<Placement, Fault> {
