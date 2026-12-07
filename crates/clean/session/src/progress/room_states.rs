@@ -1,7 +1,8 @@
-use types::supplies::{Ammo, Supply};
+use types::supplies::Ammo;
 use types::{Area, BossKind, DoorwayId, Event, Item, Members, Set};
 
 use crate::progress::state::Progress;
+use crate::progress::supply::{Capacity, Supply};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Condition {

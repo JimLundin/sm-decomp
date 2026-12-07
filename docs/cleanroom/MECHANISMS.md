@@ -109,7 +109,7 @@ bounded_end_steps! {
 | `types::quake` | a quake's kind and length: its size, reach and direction, and how many frames it shakes | a quake request: its size, reach, direction and length | boss-ceres-ridley, world-quake |
 | `types::play_time` (root) | `PlayTime`: hours, minutes, seconds and frames of play | when the clock runs | play-time, save-files |
 | `types::whole_energy` (root) | `WholeEnergy`: whole units of her energy, a hit's worth, a capacity | an amount of energy | samus-appearance, samus-health, screens-departure |
-| `types::supplies` | stock counts and capacities, ammunition and tank keys, reserve mode, and selectable items | which supplies a player holds and what each action does with them | save-files, samus-appearance, samus-intro-entry, screens-blackout, world-intro-rooms |
+| `types::supplies` | stock counts and capacities, ammunition keys, reserve mode, and selectable items | which supplies a player holds and what each action does with them | save-files, samus-appearance, samus-intro-entry, screens-blackout, world-intro-rooms |
 | `types::button` (root) | the pad's buttons, each a set of one, joined by their bits | the buttons an action reads | samus-movement, screens-file-select, screens-intro, screens-options, screens-title |
 
 The crate root holds the shapes below as well. They have no module of their own, so the check
