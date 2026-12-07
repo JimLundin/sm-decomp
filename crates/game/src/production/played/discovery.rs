@@ -6,7 +6,7 @@ use scenes::discovery::scene::{
     Animation, DiscoveryScene, DrawingRef, DropletContent, FragmentContent, PaletteRef,
     ShellPictures, Shown, SoundOffer, SoundRef, SpriteRef, Track,
 };
-pub use scenes::discovery::{CutEnd, IntroRequest, ReadyForPageThree, RoomView};
+pub use scenes::discovery::{CutEnd, DiscoveryRequest, ReadyForPageThree, RoomView};
 use scenes::discovery::{DiscoveryRoom, Drawing, Encounter, PictureGroup, Publication as Pictures};
 pub use types::discovery::{DiscoveryOrder, DiscoveryState};
 use types::{Pair, QueueAllowance};
@@ -103,7 +103,7 @@ impl Discovery {
         &self,
         state: &mut DiscoveryState,
         cut: CutEnd,
-        request: IntroRequest,
+        request: Option<DiscoveryRequest>,
         turn: impl FnMut() -> Result<RoomView, E>,
     ) -> Result<Publication, E> {
         let mut room = RoomTurn { turn, ran: false };
@@ -178,7 +178,7 @@ impl<E, T: FnMut() -> Result<RoomView, E>> DiscoveryRoom for RoomTurn<T> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Frame {
     pub cut: CutEnd,
-    pub request: IntroRequest,
+    pub request: Option<DiscoveryRequest>,
     pub room: RoomView,
 }
 
