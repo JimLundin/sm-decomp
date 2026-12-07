@@ -252,7 +252,7 @@ pub(super) fn actual(state: &State, outputs: Option<&Outputs>) -> Vec<Observatio
         overlay,
         Rotation {
             turning: rotation.active,
-            forward: rotation.direction == types::ceres_shaft::TiltDirection::Forward,
+            forward: rotation.direction == boss_ceres_ridley::TiltDirection::Forward,
             sample: u16::try_from(rotation.next).unwrap_or(u16::MAX),
             hold: rotation.hold,
             matrix: rotation.view.matrix,

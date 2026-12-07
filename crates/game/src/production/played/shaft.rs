@@ -3,6 +3,7 @@ pub mod vent;
 
 use super::{Fault, Rules, station};
 use crate::production::shaft;
+use boss_ceres_ridley::TiltDirection;
 use boss_ceres_ridley::{
     EarlierShaftPose, ElevatorLock, MountedVent, MountedVentParticipation, OverlayPlacement,
     OverlayTurn, PadAndCover, ShaftOverlay, ShaftPlacement, ShaftRotation, ShaftView,
@@ -10,7 +11,6 @@ use boss_ceres_ridley::{
 };
 use core::num::Wrapping;
 use enemy_interactions::actor::Participation;
-use types::ceres_shaft::TiltDirection;
 use types::{Pair, Parts as _, Side, VerticalSpeed};
 
 mod burst;
