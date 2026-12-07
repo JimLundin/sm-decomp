@@ -1,5 +1,5 @@
+use rooms::intro_rooms::state::CollisionGrid;
 pub use rooms::intro_rooms::state::GridSize;
-use rooms::intro_rooms::state::IntroRoomContent;
 use scenes::intro::state::Script;
 use types::room_cell::{Mark, RoomCell};
 pub use types::{Colour, Palette};
@@ -46,9 +46,9 @@ pub struct IntroRoom {
 
 impl IntroRoom {
     #[must_use]
-    pub fn content(&self) -> Option<IntroRoomContent> {
-        Some(IntroRoomContent {
-            grid_size: self.size,
+    pub fn content(&self) -> Option<CollisionGrid> {
+        Some(CollisionGrid {
+            size: self.size,
             cells: self
                 .cells
                 .iter()
