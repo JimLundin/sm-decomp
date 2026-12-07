@@ -210,7 +210,7 @@ struct LiveAnswers<'a, P> {
     pressed: Set<ControllerButton>,
 }
 
-impl<P> screens_file_select::SaveMemory for LiveAnswers<'_, P> {
+impl<P> scenes::file_select::SaveMemory for LiveAnswers<'_, P> {
     fn files(&self) -> Set<Slot> {
         self.cartridge.files
     }

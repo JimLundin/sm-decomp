@@ -20,7 +20,7 @@ use crate::state::video::DmaChannel;
 pub use game_mode::ModeKind;
 use game_mode::SceneEnd;
 use scenes::boot::{DriverUpload, PowerOnState};
-use screens_file_select::{FrameOfWork, SaveMemory};
+use scenes::file_select::{FrameOfWork, SaveMemory};
 use screens_intro::{IntroContent, MusicRequest, TrackReply};
 use types::file_select::{FileSelectState, WayOut as FileSelectWayOut};
 use types::options::{FileBegins, OptionsState, Settings, WayOut};
@@ -86,7 +86,7 @@ const fn finished(work: types::FrameEnd) -> u16 {
 pub struct Rules {
     pub power_on: scenes::boot::Rules,
     pub title: scenes::title::Rules,
-    pub file_select: screens_file_select::Rules,
+    pub file_select: scenes::file_select::Rules,
     pub intro: screens_intro::Rules,
 }
 
@@ -94,7 +94,7 @@ impl Rules {
     pub const REFERENCE: Self = Self {
         power_on: scenes::boot::Rules::REFERENCE,
         title: scenes::title::Rules::REFERENCE,
-        file_select: screens_file_select::Rules::REFERENCE,
+        file_select: scenes::file_select::Rules::REFERENCE,
         intro: screens_intro::Rules::REFERENCE,
     };
 }
@@ -135,7 +135,7 @@ pub struct FileStart {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Sound {
     Title(scenes::title::TuneRequest),
-    FileSelect(screens_file_select::MenuSound),
+    FileSelect(scenes::file_select::MenuSound),
     Options(screens_options::MenuSound),
     IntroMusic(MusicRequest),
     IntroClick,

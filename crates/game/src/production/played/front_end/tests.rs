@@ -14,7 +14,7 @@ struct NewGame;
 
 struct Begins(Option<FileBegins>);
 
-impl screens_file_select::SaveMemory for Begins {
+impl scenes::file_select::SaveMemory for Begins {
     fn files(&self) -> Set<Slot> {
         Set::default()
     }
@@ -54,7 +54,7 @@ impl Answers for Begins {
     }
 }
 
-impl screens_file_select::SaveMemory for NewGame {
+impl scenes::file_select::SaveMemory for NewGame {
     fn files(&self) -> Set<Slot> {
         Set::default()
     }
@@ -327,7 +327,7 @@ fn options_begin() -> State {
         next_owner: Some(game_mode::ModeKind::Options),
         screen: Screen::FileSelect(super::FileSelect {
             menu,
-            frame: screens_file_select::FrameOfWork::Ends,
+            frame: scenes::file_select::FrameOfWork::Ends,
         }),
         counts: Counts {
             finished_frames: 5,
@@ -410,7 +410,7 @@ fn a_file_saved_at_the_ceres_arrival_hands_on_to_the_arrival() {
 
 #[test]
 fn two_frames_finished_as_file_select_begins_play_the_loads_first_two_steps() {
-    use screens_file_select::{FrameOfWork, MenuSound};
+    use scenes::file_select::{FrameOfWork, MenuSound};
     use types::file_select::{FileSelectStage, LoadStep};
     let title = types::title::TitleState {
         stage: TitleStage::FileSelectBegins,
@@ -454,7 +454,7 @@ fn two_frames_finished_as_file_select_begins_play_the_loads_first_two_steps() {
 
 #[test]
 fn two_frames_finished_in_the_open_menu_each_draw_and_ask_for_their_sounds() {
-    use screens_file_select::{FrameOfWork, MenuSound};
+    use scenes::file_select::{FrameOfWork, MenuSound};
     use types::file_select::{
         CopyAndClear, FileSelectStage, FileSelectState, MenuItem, MenuPhase, MenuState,
     };

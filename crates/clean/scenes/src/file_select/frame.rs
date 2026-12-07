@@ -1,10 +1,10 @@
 use types::file_select::{FileSelectStage, FileSelectState, MenuPhase, WayOut};
 use types::{ControllerButton, FrameEnd, Set};
 
-use crate::input::{self, SaveMemory};
-use crate::report::{FrameReport, Unsupported};
-use crate::rules::Rules;
-use crate::{choosing, confirming, fade, load};
+use crate::file_select::input::{self, SaveMemory};
+use crate::file_select::report::{FrameReport, Unsupported};
+use crate::file_select::rules::Rules;
+use crate::file_select::{choosing, confirming, fade, load};
 
 pub fn frame_end(
     state: &mut FileSelectState,

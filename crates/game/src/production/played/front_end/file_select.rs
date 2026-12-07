@@ -1,6 +1,6 @@
 use super::{Fault, FileSelect, Screen, Sound, Stepped};
 use crate::production::scene_mode;
-use screens_file_select::{Beginning, FrameOfWork, FrameReport, Rules, SaveMemory, Unsupported};
+use scenes::file_select::{Beginning, FrameOfWork, FrameReport, Rules, SaveMemory, Unsupported};
 use types::file_select::FileSelectState;
 use types::title::TitleState;
 
@@ -10,7 +10,7 @@ pub(super) fn begin_after_title(
     rules: Rules,
     save: &impl SaveMemory,
 ) -> Option<Stepped> {
-    match screens_file_select::begin_after_title(&title, work, save, &rules) {
+    match scenes::file_select::begin_after_title(&title, work, save, &rules) {
         Beginning::TitleStillOn => None,
         Beginning::Begun { state, reports } => Some(stepped(state, &reports, FrameOfWork::Ends)),
     }
@@ -23,7 +23,7 @@ pub(super) fn step(
     save: &impl SaveMemory,
 ) -> Result<Stepped, Fault> {
     let mut menu = file_select.menu;
-    let reports = screens_file_select::frame_end(&mut menu, work, save, &rules)
+    let reports = scenes::file_select::frame_end(&mut menu, work, save, &rules)
         .map_err(|Unsupported(way)| Fault::FileSelectLeft(way))?;
     Ok(stepped(menu, &reports, file_select.frame))
 }

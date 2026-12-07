@@ -1,8 +1,8 @@
 use types::Set;
 use types::file_select::{MenuPhase, MenuState, Slot, TurnLeft};
 
-use crate::input::MenuAction;
-use crate::report::FrameReport;
+use crate::file_select::input::MenuAction;
+use crate::file_select::report::FrameReport;
 
 pub fn turn(
     menu: &mut MenuState,

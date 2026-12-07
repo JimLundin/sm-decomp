@@ -4,11 +4,12 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
-description = "The screens-boot and screens-title models, built from their behaviour specs"
+description = "The screens-boot, screens-title and screens-file-select models, built from their behaviour specs"
 
 [dependencies]
 types = { path = "../types" }
 serde = { workspace = true, features = ["derive"] }
+enum-map.workspace = true
 
 [dev-dependencies]
 toml.workspace = true

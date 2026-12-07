@@ -1,9 +1,9 @@
 use types::file_select::{FileSelectStage, LoadStep, MenuPace, MenuPhase, MenuState};
 use types::light::{Level, ScreenLight};
 
-use crate::cursor;
-use crate::input::SaveMemory;
-use crate::report::{FrameOfWork, FrameReport, MenuSound};
+use crate::file_select::cursor;
+use crate::file_select::input::SaveMemory;
+use crate::file_select::report::{FrameOfWork, FrameReport, MenuSound};
 
 #[derive(Clone, Copy)]
 enum LoadNext {
