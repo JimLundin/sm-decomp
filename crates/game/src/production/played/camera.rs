@@ -2,13 +2,13 @@ use super::samus::Her;
 use super::{Fault, Rules};
 use crate::production::camera_semantic;
 use crate::production::connected::inputs::{CameraFrame, CameraInputs, Screen};
+use camera::Camera;
 use core::num::Wrapping;
-use world_camera::Camera;
 
 impl super::State {
     pub(super) fn followed(
         &self,
-        room: &world_camera::Room,
+        room: &camera::Room,
         her: &Her,
         samus: &player::movement::Samus,
         inputs: CameraFrame,
@@ -18,7 +18,7 @@ impl super::State {
         camera_semantic::step(
             &mut camera,
             rules.camera.get(),
-            &world_camera::Frame {
+            &camera::Frame {
                 samus: seen(her, samus),
                 room,
                 lead: camera_semantic::lead_changes(false, inputs),
@@ -29,12 +29,12 @@ impl super::State {
     }
 }
 
-fn seen(her: &Her, samus: &player::movement::Samus) -> world_camera::Samus {
+fn seen(her: &Her, samus: &player::movement::Samus) -> camera::Samus {
     her.outcome.as_ref().map_or(
-        world_camera::Samus {
+        camera::Samus {
             position: samus.position,
             facing: samus.pose.facing,
-            motion: world_camera::Motion::Held,
+            motion: camera::Motion::Held,
         },
         |outcome| camera_semantic::completed_samus(samus, outcome),
     )
@@ -51,10 +51,10 @@ pub(super) fn passage_lead(
     ))
 }
 
-pub(super) fn room(input: &CameraInputs) -> Result<world_camera::Room, Fault> {
+pub(super) fn room(input: &CameraInputs) -> Result<camera::Room, Fault> {
     let [width, height] = input.size;
     let [normal, rising] = input.heights;
-    world_camera::Room::new(
+    camera::Room::new(
         input
             .screens
             .iter()
@@ -68,7 +68,7 @@ pub(super) fn room(input: &CameraInputs) -> Result<world_camera::Room, Fault> {
             x: usize::from(width),
             y: usize::from(height),
         },
-        world_camera::Heights {
+        camera::Heights {
             while_not_rising: Wrapping(normal),
             while_rising: Wrapping(rising),
         },

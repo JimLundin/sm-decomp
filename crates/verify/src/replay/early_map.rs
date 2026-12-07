@@ -547,7 +547,7 @@ struct CompletedOwners<'a> {
     movement: &'a player::movement::Samus,
     appearance: player::appearance::Animation,
     playing: player::appearance::Figure,
-    camera: world_camera::Camera,
+    camera: ::camera::Camera,
 }
 
 fn carry(

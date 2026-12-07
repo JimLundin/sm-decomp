@@ -208,7 +208,7 @@ name = "connected-camera-view-reset"
 responsibility = "camera"
 file = "crates/game/src/production/camera_semantic.rs"
 before = '''    step(camera, rules, &frame);'''
-after = '''    *camera = camera.with_view(world_camera::ViewPosition(types::Pair { x: types::ZERO, y: types::ZERO }));
+after = '''    *camera = camera.with_view(camera::ViewPosition(types::Pair { x: types::ZERO, y: types::ZERO }));
     step(camera, rules, &frame);'''
 case = "connected-ordinary/carried-running-camera"
 

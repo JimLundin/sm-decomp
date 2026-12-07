@@ -17,28 +17,28 @@ fn selected_camera_requires_state_at_admission() {
     );
 }
 
-fn camera_seed() -> world_camera::Camera {
+fn camera_seed() -> camera::Camera {
     let position = Pair {
         x: Wrapping(128 * 65536),
         y: Wrapping(128 * 65536),
     };
-    world_camera::Camera::restore(
-        world_camera::ViewPosition(Pair {
+    camera::Camera::restore(
+        camera::ViewPosition(Pair {
             x: Wrapping(0),
             y: Wrapping(0),
         }),
-        world_camera::RememberedPosition(position),
+        camera::RememberedPosition(position),
         types::VerticalFraction(0xBEEF),
-        world_camera::LeadSetting::Ahead,
-        world_camera::Reading::default(),
+        camera::LeadSetting::Ahead,
+        camera::Reading::default(),
     )
 }
 
-fn camera_room() -> world_camera::Room {
-    world_camera::Room::new(
+fn camera_room() -> camera::Room {
+    camera::Room::new(
         vec![types::ScreenKind::Open; 4],
         Pair { x: 2, y: 2 },
-        world_camera::Heights {
+        camera::Heights {
             while_not_rising: Wrapping(112),
             while_rising: Wrapping(128),
         },
@@ -46,20 +46,17 @@ fn camera_room() -> world_camera::Room {
     .unwrap()
 }
 
-fn stopped_camera<'a>(
-    camera: &world_camera::Camera,
-    room: &'a world_camera::Room,
-) -> world_camera::Frame<'a> {
-    world_camera::Frame {
-        samus: world_camera::Samus {
+fn stopped_camera<'a>(camera: &camera::Camera, room: &'a camera::Room) -> camera::Frame<'a> {
+    camera::Frame {
+        samus: camera::Samus {
             position: Pair {
                 y: Wrapping((128 * 65536) + 0x8000),
                 ..camera.seen()
             },
             facing: types::Facing::Right,
-            motion: world_camera::Motion::Runs(world_camera::MotionOutputs {
+            motion: camera::Motion::Runs(camera::MotionOutputs {
                 placed: None,
-                turns: world_camera::TurnsRound {
+                turns: camera::TurnsRound {
                     skid: false,
                     moonwalk: false,
                     push: false,
@@ -69,7 +66,7 @@ fn stopped_camera<'a>(
             }),
         },
         room,
-        lead: world_camera::LeadChanges::NONE,
+        lead: camera::LeadChanges::NONE,
         time_stopped: true,
     }
 }
@@ -118,7 +115,7 @@ fn stopped_camera_carries_fractional_receipt_through_checkpoint() {
     assert_eq!(held.vertical_fraction(), types::VerticalFraction(0x4000));
 }
 
-fn camera_frame<'a>(frame: &'a world_camera::Frame<'a>) -> AdvanceInput<'a> {
+fn camera_frame<'a>(frame: &'a camera::Frame<'a>) -> AdvanceInput<'a> {
     AdvanceInput::Systems(FrameInput {
         borrowed: Borrowed {
             camera: Some(frame),

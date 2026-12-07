@@ -11,7 +11,7 @@ sound = { path = "../clean/sound" }
 canonical = { path = "../canonical" }
 boss_ceres_ridley = { path = "../clean/boss_ceres_ridley" }
 tilemap = { path = "../clean/tilemap" }
-world_camera = { path = "../clean/world_camera" }
+camera = { path = "../clean/camera" }
 interface_hud = { path = "../clean/interface_hud" }
 shared_random = { path = "../clean/shared_random" }
 session = { path = "../clean/session" }

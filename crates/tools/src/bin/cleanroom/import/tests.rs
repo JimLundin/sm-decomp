@@ -485,7 +485,7 @@ fn a_new_model_takes_its_deny_rows_as_the_file_orders_them() {
 #[test]
 fn a_model_already_registered_keeps_its_deny_rows() {
     let before = trunk("deny.toml");
-    assert_eq!(register_deny(&before, "world_camera").unwrap(), before);
+    assert_eq!(register_deny(&before, "camera").unwrap(), before);
     assert!(register_deny("[bans]\ndeny = []\n", "world_fog").is_err());
 }
 

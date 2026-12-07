@@ -643,7 +643,7 @@ screen the view's top may stop where it can go no lower, in px (`ShortScreens`);
 - [clean/types/src/lib.rs](../../crates/clean/types/src/lib.rs)
   - `RememberedHeightFraction` (`VerticalFraction`, `VerticalFraction::ZERO`)
   - `Remembering` (`PlacementY`)
-- [src/axis.rs](../../crates/clean/world_camera/src/axis.rs)
+- [src/axis.rs](../../crates/clean/camera/src/axis.rs)
   - `ClosedScreens` (`Axis`, `Line::whole`, `Line<'a>::held_back`, `Line<'a>::limit_back`,
     `Line<'a>::limit_forward`, `Line<'a>::past_floor`, `Line<'a>::push_ahead`,
     `Line<'a>::push_back`, `edge`)
@@ -661,7 +661,7 @@ screen the view's top may stop where it can go no lower, in px (`ShortScreens`);
   - 2. Following her
   - 3. Keeping the view in the room (`Axis`, `Line<'a>::follow`, `Line<'a>::limit`, module)
   - 4. Order that matters (`Line<'a>::new`)
-- [src/follow.rs](../../crates/clean/world_camera/src/follow.rs)
+- [src/follow.rs](../../crates/clean/camera/src/follow.rs)
   - `AimingHeight` (`aim`)
   - `CreepReadsRightward` (`speed`)
   - `FollowingHer` (`Going`, `Move`, `before`, `chase`, `distance`, `exceeds`, `speed`)
@@ -670,7 +670,7 @@ screen the view's top may stop where it can go no lower, in px (`ShortScreens`);
   - `RememberedHeightFraction` (`distance`)
   - 2. Following her
   - 3. Keeping the view in the room (`Move`)
-- [src/input.rs](../../crates/clean/world_camera/src/input.rs)
+- [src/input.rs](../../crates/clean/camera/src/input.rs)
   - `AimingHeight` (`MotionOutputs::rising`, `Reading`, `Reading::rising`)
   - `GoingBackwards` (module, `MotionOutputs::leap`, `MotionOutputs::reading`,
     `MotionOutputs::turns`, `Reading`, `TurnsRound`)
@@ -682,7 +682,7 @@ screen the view's top may stop where it can go no lower, in px (`ShortScreens`);
   - `TheLeadSetting` (`Frame::lead`, `LeadChanges`, `LeadChanges::applied`, `LeadSetting`)
   - `TimeStopped` (`Frame::time_stopped`)
   - 1.3 What it reads (Inputs) (`Frame`, module, `Samus`)
-- [src/lib.rs](../../crates/clean/world_camera/src/lib.rs)
+- [src/lib.rs](../../crates/clean/camera/src/lib.rs)
   - `AimingHeight`
   - `ClosedScreens`
   - `FollowingHer`
@@ -700,7 +700,7 @@ screen the view's top may stop where it can go no lower, in px (`ShortScreens`);
   - `TimeStopped`
   - 1.3 What it reads (Inputs) (`Camera`)
   - 4. Order that matters (`Camera::step`)
-- [src/room.rs](../../crates/clean/world_camera/src/room.rs)
+- [src/room.rs](../../crates/clean/camera/src/room.rs)
   - `AimingHeight` (`Heights`)
   - `BelowTheRoom` (`Room::new`, `Room::run`, `Room::screen`)
   - `ClosedScreens`
@@ -710,7 +710,7 @@ screen the view's top may stop where it can go no lower, in px (`ShortScreens`);
   - `ShortScreens`
   - 1.3 What it reads (Inputs) (module, `Room`, `Room::screen`)
   - 5. Out of scope, and who supplies it (`Room`)
-- [src/rules.rs](../../crates/clean/world_camera/src/rules.rs)
+- [src/rules.rs](../../crates/clean/camera/src/rules.rs)
   - `ClosedScreens` (`Rules::push`)
   - `FollowingHer` (`Rules::extra`)
   - `LeadingHer` (`Leads`, `Rules::ahead`, `Rules::keep_left`, `Rules::keep_right`, `Rules::lead`,

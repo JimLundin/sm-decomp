@@ -2,12 +2,12 @@
 
 use core::num;
 
-use serde::Deserialize;
-use types::{Facing, Fixed, Pair, Parts, PlacementY, ScreenKind, VerticalFraction, fixed};
-use world_camera::{
+use camera::{
     Camera, Frame, Heights, LeadChanges, LeadSetting, Leads, Motion, MotionOutputs, Reading,
     RememberedPosition, Room, RoomError, Rules, Samus, TurnsRound, ViewPosition,
 };
+use serde::Deserialize;
+use types::{Facing, Fixed, Pair, Parts, PlacementY, ScreenKind, VerticalFraction, fixed};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

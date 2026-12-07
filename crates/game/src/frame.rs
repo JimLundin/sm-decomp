@@ -29,7 +29,7 @@ pub struct Content {
 pub struct Rules {
     pub movement: player::movement::Rules,
     pub appearance: player::appearance::Rules,
-    pub camera: world_camera::Rules,
+    pub camera: camera::Rules,
 }
 
 impl Default for Rules {
@@ -37,7 +37,7 @@ impl Default for Rules {
         Self {
             movement: player::movement::Rules::default(),
             appearance: player::appearance::Rules::VANILLA,
-            camera: world_camera::Rules::REFERENCE,
+            camera: camera::Rules::REFERENCE,
         }
     }
 }
@@ -47,7 +47,7 @@ pub struct Borrowed<'a> {
     pub movement: Option<MovementFrame<'a>>,
     pub connected: Option<connected::FrameInput<'a>>,
     pub appearance: Option<&'a player::appearance::Frame>,
-    pub camera: Option<&'a world_camera::Frame<'a>>,
+    pub camera: Option<&'a camera::Frame<'a>>,
 }
 
 #[derive(Clone, Copy, Debug)]

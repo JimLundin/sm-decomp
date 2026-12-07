@@ -194,7 +194,7 @@ unchanged wherever the table is observed; the bridge hands the camera `ScreenKin
 
 **The shared screen kind.** The blocks domain's `types::ScreenKind` (`Closed`, `Open`,
 `Short`) is the camera's: the scroll cells write it and the camera reads it. The camera model
-holds no kind of its own: it reads `types::ScreenKind` (clean/world_camera/src/axis.rs).
+holds no kind of its own: it reads `types::ScreenKind` (clean/camera/src/axis.rs).
 
 **Switches** (spec, each entry's switch). `Parameter` where `Rules` holds the values:
 `FollowingHer` (`extra`), `LeadingHer` (the four settings' leads), `ClosedScreens` (`push`),
