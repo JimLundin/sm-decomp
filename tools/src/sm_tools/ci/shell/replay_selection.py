@@ -12,15 +12,22 @@ from ordered.types import FrozenList
 from sm_tools.ci.core.replay_selection import (
     INDEX,
     compare,
+    last_line,
     merge,
     missing_input,
     part_report,
     shard_receipt,
     shards,
 )
+from sm_tools.ci.core.witnesses import failures
 from sm_tools.ci.shell import check_replay_transition, witnesses
 from sm_tools.ci.shell.replay_data import check_cache
-from sm_tools.core.engine_runner import BuildContext, BuildRequest, CargoTarget
+from sm_tools.core.engine_runner import (
+    BuildContext,
+    BuildRequest,
+    CargoTarget,
+    failed_line,
+)
 from sm_tools.shell import process, run_context
 from sm_tools.shell.checkout import ROOT
 from sm_tools.shell.engine_runner import (
@@ -174,7 +181,7 @@ def baseline_parts(
     environment: Mapping[str, str],
     count: int,
     witness: Callable[[], JobResult],
-) -> JobResult:
+) -> tuple[JobResult, FrozenList[str]]:
     with ThreadPoolExecutor(max_workers=count + 1) as pool:
         witnessed = pool.submit(witness)
         checked = [
@@ -195,7 +202,7 @@ def baseline_parts(
             )
             for shard in range(count)
         ]
-        statuses: list[int] = []
+        failed: list[str] = []
         for shard, future in enumerate(checked):
             result = future.result()
             status = result.status
@@ -203,9 +210,10 @@ def baseline_parts(
                 "utf-8", errors="replace"
             )
             print(part_report(f"shard-{shard}", status, log), flush=True)
-            statuses.append(status)
+            if status:
+                failed.append(last_line(f"shard-{shard}", log))
         witnesses = witnessed.result()
-    passed = witnesses.outcome == "passed" and not any(statuses)
+    passed = witnesses.outcome == "passed" and not failed
     details = FrozenList((
         *witnesses.receipts,
         *(
@@ -214,7 +222,9 @@ def baseline_parts(
             if (detail := Path(shard_receipt(scratch, shard))).is_file()
         ),
     ))
-    return JobResult("passed" if passed else "failed", details)
+    return JobResult("passed" if passed else "failed", details), FrozenList(
+        failed
+    )
 
 
 def run_baseline(receipt: str) -> int:
@@ -231,6 +241,7 @@ def run_baseline(receipt: str) -> int:
     package = verify_package(checkout, environment)
     builds = replay_build(checkout, package, environment)
     witness_log: list[str] = []
+    shard_failures = FrozenList[str]()
     witness = witnesses.job(
         checkout, package, "", witness_log.append, environment=environment
     )
@@ -239,7 +250,7 @@ def run_baseline(receipt: str) -> int:
     def baseline(
         artifacts: Mapping[BuildRequest, Path], scratch: Path
     ) -> JobResult:
-        nonlocal status
+        nonlocal status, shard_failures
         binary = environment.get("SM_REPLAY_BIN") or built_binary(
             artifacts, builds
         )
@@ -263,7 +274,7 @@ def run_baseline(receipt: str) -> int:
             )
             return result
 
-        parts = baseline_parts(
+        parts, shard_failures = baseline_parts(
             binary, scratch, environment, count, run_witnesses
         )
         if parts.outcome != "passed":
@@ -282,6 +293,9 @@ def run_baseline(receipt: str) -> int:
         root=checkout,
         environment=environment,
     )
+    named = (*failures(witness_log), *shard_failures)
+    if not result.passed and named:
+        print(failed_line(named), flush=True)
     return 0 if result.passed else status or 1
 
 

@@ -384,11 +384,18 @@ def fault_verdict(
     restored: Replay,
     baseline: Receipt,
     crashes: Sequence[int],
-) -> Logged[bool]:
+) -> Logged[str | None]:
     detection = detected(entry, faulty, crashes)
     restoration = restored_pass(entry, restored, baseline, detection.value)
+    failure = (
+        None
+        if restoration.value
+        else detection.lines[0]
+        if detection.value is None
+        else f"NOT RESTORED {entry.name}: {entry.case}"
+    )
     return Logged(
-        restoration.value,
+        failure,
         FrozenList((
             replay_timing(entry.case, faulty),
             *detection.lines,

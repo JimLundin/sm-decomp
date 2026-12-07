@@ -233,10 +233,10 @@ def test_build_shares_the_selectable_build_and_replays_nothing(
         _faults: Sequence[Fault],
         _frozen: FrozenInputs,
         workers: int,
-    ) -> bool:
+    ) -> FrozenList[str]:
         assert build == made
         replays.append(workers)
-        return True
+        return FrozenList()
 
     monkeypatch.setattr(check_mutants, "capture", captured)
     monkeypatch.setattr(check_mutants, "selectable_build", building)
@@ -452,17 +452,22 @@ def replay(status: int, output: str, case: str = "audio/example") -> Replay:
     return replay_result(status, output, case, 0.0)
 
 
-def exercise(
+def failures(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
     result: Replay,
     restored: Replay | None = None,
-) -> bool:
+    baseline: Replay | None = None,
+) -> FrozenList[str]:
     fault = Fault(
         "zero", "audio", "source.rs", "before", "after", "audio/example"
     )
     healthy = replay(0, outcome("pass"))
-    replays: Iterator[Replay] = iter((healthy, result, restored or healthy))
+    replays: Iterator[Replay] = iter((
+        baseline or healthy,
+        result,
+        restored or healthy,
+    ))
 
     def next_result(
         _root: Path, _case: str, _executable: Path, _env: Mapping[str, str]
@@ -473,6 +478,71 @@ def exercise(
     frozen = capture(tmp_path, scratch_files)
     return replay_selectable(
         Build(tmp_path, tmp_path / "replay", {}), (fault,), frozen, 1
+    )
+
+
+def exercise(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    result: Replay,
+    restored: Replay | None = None,
+) -> bool:
+    return not failures(monkeypatch, tmp_path, result, restored)
+
+
+def test_each_failure_is_named_by_its_fault_or_baseline_case(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    difference = replay(1, outcome("difference"))
+    survived = replay(0, outcome("pass"))
+    assert failures(monkeypatch, tmp_path, survived) == (
+        "SURVIVED zero: audio/example status=pass exit=0",
+    )
+    assert failures(monkeypatch, tmp_path, difference, difference) == (
+        "NOT RESTORED zero: audio/example",
+    )
+    assert failures(monkeypatch, tmp_path, difference, None, difference) == (
+        "BASELINE FAILED audio/example",
+    )
+
+
+def test_a_failed_fault_run_ends_with_the_line_naming_its_failures(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    named = FrozenList(f"SURVIVED fault{index}: case" for index in range(7))
+    loaded = Manifest(FrozenList(), FrozenOrderedDict())
+
+    def building[V](
+        _root: Path,
+        _inputs: FrozenInputs,
+        _loaded: Manifest,
+        use: Callable[[Build, FrozenInputs], V],
+    ) -> V:
+        return use(
+            Build(ROOT, ROOT / "replay", {}), FrozenInputs(FrozenOrderedDict())
+        )
+
+    def replaying(
+        _build: Build,
+        _faults: Sequence[Fault],
+        _frozen: FrozenInputs,
+        _workers: int,
+    ) -> FrozenList[str]:
+        return named
+
+    monkeypatch.setattr(check_mutants, "selectable_build", building)
+    monkeypatch.setattr(check_mutants, "replay_selectable", replaying)
+    assert (
+        check_mutants.run_selectable(
+            ROOT, FrozenInputs(FrozenOrderedDict()), loaded
+        )
+        == 1
+    )
+    *_, last = capsys.readouterr().out.splitlines()
+    assert last == (
+        "Failed 7: SURVIVED fault0: case; SURVIVED fault1: case; "
+        "SURVIVED fault2: case; SURVIVED fault3: case; "
+        "SURVIVED fault4: case; 2 more"
     )
 
 
