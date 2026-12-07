@@ -16,7 +16,6 @@ use crate::intro::fade::{intro_ends, light_fades};
 use crate::intro::flashback::{
     FightReply, battle_begins, fight_signals, hide_asked_in, page_two_begins,
 };
-use crate::intro::music::TrackReply;
 use crate::intro::opening::{
     first_tune, intro_begins, opening_brightens, opening_darkens, opening_loads, opening_pause,
     second_tune, second_tune_loads,
@@ -27,6 +26,7 @@ use crate::intro::pages::{
 };
 use crate::intro::report::{DiscoveryRequest, FlashbackRequest, IntroEvent, Report, ShownPicture};
 use crate::intro::script::{IntroPictures, Letter, PictureName, Shows, walk};
+use crate::music::TrackReply;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FrameInputs {

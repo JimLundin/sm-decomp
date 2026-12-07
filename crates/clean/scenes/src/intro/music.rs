@@ -1,4 +1,3 @@
-use serde::{Deserialize, Serialize};
 pub const REQUEST_DELAY: u16 = 8;
 const TUNE_STARTS_AFTER_LOADING: u16 = 14;
 
@@ -41,10 +40,4 @@ pub const fn tune_asked_to_follow(tune: Tune) -> [MusicRequest; 3] {
             after: TUNE_STARTS_AFTER_LOADING,
         },
     ]
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum TrackReply {
-    TrackWaits,
-    NoneWaits,
 }

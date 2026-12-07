@@ -15,7 +15,7 @@ its start of the navigation light and its choice of sprite order and hidden piec
 
 T1 supplies completed scene frames. How many frames a cut takes, the setup's two
 included, is T1's. U1 receives song requests. Each cut is given U1's reply, whether music is
-still busy (`MusicBusy`), as a value with the cut. E2 installs the
+still busy (`TrackReply`), as a value with the cut. E2 installs the
 art. E4 draws the plane using the scene's [shared transform](plane.md#planetransforms),
 and E1 encodes the scene's ordered draws. The sprite
 budget places them, and the integrator loads the space palette on the scene's
@@ -41,7 +41,7 @@ and outputs use imported `ExplosionScene` content.
 | Asteroid x | `Fixed`, signed 16.16 pixels before wrapping into the field | SpaceDrifts, E1 |
 | Burst state | Each live burst's group and occurrence, signed sample age in frames, `Pair<Fixed>` position, and current sample in presentation order | StationBursts, E1 |
 | Hold | Whole frames left, 1 through 65,535 while Holding | SpaceHolds |
-| Music busy | `MusicBusy`, a boolean given with each cut: whether a song request still waits in audio's queue after audio service on a completed WaitingForMusic frame (U1) | StationAwaitsMusic |
+| Music busy | `TrackReply`, given with each cut: whether a song request still waits in audio's queue after audio service on a completed WaitingForMusic frame (U1) | StationAwaitsMusic |
 
 A valid snapshot can be restored without retransmitting one-time outputs. Setup is
 scheduled while the display is blank. During scheduler stalls hold the last F4 picture
@@ -342,13 +342,13 @@ offset from the drawing's origin, in signed whole pixels. A column offset is −
   - `StationAwaitsMusic` (`await_music`)
   - `StationBrightens` (`STATION_BRIGHTENS`, `brighten`)
   - `StationPictureArrives` (`INITIAL_POSE`, `SETUP_MUSIC`, `prepare`)
-- [src/explosion/owners.rs](../../crates/clean/scenes/src/explosion/owners.rs)
-  - `StationAwaitsMusic` (`MusicBusy`)
 - [src/explosion/plane.rs](../../crates/clean/scenes/src/explosion/plane.rs)
   - `StationBreaks` (`STATION_DRIFT`, `drift`, `recede`)
   - `StationBrightens` (`STATION_DRIFT`, `drift`, `recede`)
 - [src/hold.rs](../../crates/clean/scenes/src/hold.rs)
   - `SpaceHolds` (`HoldFrames`, `Rules::SPACE_REFERENCE`, `Rules::hold_frames`, `SPACE_HOLD_FRAMES`)
+- [src/music.rs](../../crates/clean/scenes/src/music.rs)
+  - `StationAwaitsMusic` (`TrackReply`)
 - [src/explosion/sky.rs](../../crates/clean/scenes/src/explosion/sky.rs)
   - `SpaceDrifts` (`BACKDROP_DRAWINGS`, module, `SKY_WIDTH`, `advance`, `backdrop_frame`, `place`)
 - [src/explosion/station.rs](../../crates/clean/scenes/src/explosion/station.rs)

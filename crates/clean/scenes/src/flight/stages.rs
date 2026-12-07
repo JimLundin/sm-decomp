@@ -1,3 +1,4 @@
+use crate::music::TrackReply;
 use core::num::Wrapping;
 
 use crate::flight::state::{
@@ -12,12 +13,6 @@ use types::{Colour, Fixed, Pair, Parts};
 use crate::fade_rhythm::Rules;
 use crate::flight::shows::{FlightShowOwner, PROGRAM_ENTRY};
 use crate::flight::sprites::vortex_turn;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum MusicQueue {
-    TrackWaits,
-    Clear,
-}
 
 pub struct StageEvents {
     pub typed: Option<TypedLetter>,
@@ -68,7 +63,7 @@ const FLASH_WHITE: Colour = Colour::from_channels([31, 31, 31]);
 const PLANE_AT_REST: PlanePose =
     PlanePose::at(PlaneAngle::SQUARE, PlaneZoom::AT_SIZE, Pair { x: 0, y: 0 });
 
-pub fn advance(state: &mut State, scene: &Scene, music: MusicQueue, rules: Rules) -> StageEvents {
+pub fn advance(state: &mut State, scene: &Scene, music: TrackReply, rules: Rules) -> StageEvents {
     match state.stage {
         FlightStage::FlyingAway => StageEvents::typing(fly_away(state, scene, rules)),
         FlightStage::Label(progress) => {
@@ -109,10 +104,10 @@ fn make_ready(state: &mut State, setup: &SceneSetup) -> StageEvents {
     }
 }
 
-const fn appear(state: &mut State, music: MusicQueue) {
+const fn appear(state: &mut State, music: TrackReply) {
     match music {
-        MusicQueue::TrackWaits => {}
-        MusicQueue::Clear => {
+        TrackReply::TrackWaits => {}
+        TrackReply::NoneWaits => {
             state.stage = FlightStage::RushingIn;
             state.brightness = ScreenLight::FULL;
         }

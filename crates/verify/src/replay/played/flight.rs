@@ -12,7 +12,7 @@ use oracle_record::FrameRecord;
 use scenes::flight::state::{
     Drifter, FlightStage, MusicRequest, Scene, State, TypedLetter, VortexLook,
 };
-use scenes::flight::{Appearance, FrameReport, MusicQueue, Rules};
+use scenes::flight::{Appearance, FrameReport, Rules, TrackReply};
 use std::path::Path;
 use types::Fixed;
 use types::light::ScreenLight;
@@ -409,9 +409,9 @@ impl Run {
         let at = |outcome| super::at(cut, outcome);
         let end = if super::finished(current) {
             FrameEnd::Finished(if super::music_ready(&began.wram).map_err(at)? {
-                MusicQueue::Clear
+                TrackReply::NoneWaits
             } else {
-                MusicQueue::TrackWaits
+                TrackReply::TrackWaits
             })
         } else {
             FrameEnd::Lagged

@@ -48,7 +48,7 @@ fn an_adjusted_origin_reaches_the_station_tiles(rom: &std::path::Path) {
     use game::production::played::flight;
     use game::state::video::{BgMode, Mode7Select, Video};
     use import::rom::Rom;
-    use scenes::flight::{FlightView, MusicQueue, Rules, State, step};
+    use scenes::flight::{FlightView, Rules, State, TrackReply, step};
     use types::Pair;
 
     let vectors: DisplayVectors = toml::from_str(include_str!(concat!(
@@ -69,7 +69,7 @@ fn an_adjusted_origin_reaches_the_station_tiles(rom: &std::path::Path) {
     let mut video = Video::default();
     let report = (0..802)
         .find_map(|_| {
-            let report = step(&mut state, &scene, MusicQueue::Clear, Rules::REFERENCE);
+            let report = step(&mut state, &scene, TrackReply::NoneWaits, Rules::REFERENCE);
             flight::publish(&mut video, &report, &pictures).unwrap();
             (report.view == FlightView::StationTiles).then_some(report)
         })

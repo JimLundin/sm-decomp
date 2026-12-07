@@ -8,8 +8,8 @@ use types::light::{
 use types::plane::{PlaneAngle, PlanePose, PlaneZoom};
 
 use crate::explosion::events::{MusicDelay, MusicRequest, SceneEvent};
-use crate::explosion::owners::MusicBusy;
 use crate::explosion::{plane, sky};
+use crate::music::TrackReply;
 
 const INITIAL_POSE: PlanePose = PlanePose::at(
     PlaneAngle::SQUARE,
@@ -79,8 +79,8 @@ const fn start_navigation_light(scene: &ExplosionScene) -> [SceneEvent; 2] {
     ]
 }
 
-pub const fn await_music(state: &mut ExplosionState, music: MusicBusy) {
-    if !music.0 {
+pub const fn await_music(state: &mut ExplosionState, music: TrackReply) {
+    if matches!(music, TrackReply::NoneWaits) {
         state.stage = ExplosionStage::Revealing;
     }
 }

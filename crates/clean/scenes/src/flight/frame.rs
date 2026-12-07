@@ -7,7 +7,8 @@ use types::sprite_budget::Draw;
 use crate::fade_rhythm::Rules;
 use crate::flight::drawing::{DrawnSprite, budget_draws, drawn};
 use crate::flight::sprites::{advance_vortex, drift, rush};
-use crate::flight::stages::{MusicQueue, StageEvents, advance};
+use crate::flight::stages::{StageEvents, advance};
+use crate::music::TrackReply;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RandomDraws {
@@ -64,7 +65,7 @@ pub struct FrameReport {
     pub done: bool,
 }
 
-pub fn step(state: &mut State, scene: &Scene, music: MusicQueue, rules: Rules) -> FrameReport {
+pub fn step(state: &mut State, scene: &Scene, music: TrackReply, rules: Rules) -> FrameReport {
     let random_draws = random_draws(state.stage);
     advance_vortex(&mut state.sprites, &scene.vortex);
     let StageEvents {

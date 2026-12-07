@@ -10,8 +10,8 @@ use scenes::flight::state::{
     VortexSprite,
 };
 use scenes::flight::{
-    Appearance, DrawnSprite, FlightView, FrameReport, Landing, MusicQueue, PlaneOverflow,
-    RandomDraws, Rules, State, hands_on, step,
+    Appearance, DrawnSprite, FlightView, FrameReport, Landing, PlaneOverflow, RandomDraws, Rules,
+    State, TrackReply, hands_on, step,
 };
 use serde::Deserialize;
 use types::light::{FadeCount, Level, ScreenLight};
@@ -592,10 +592,10 @@ fn vectors() -> Vec<Vector> {
         .vector
 }
 
-fn queue_status(track_waits: bool) -> MusicQueue {
-    use MusicQueue::{Clear, TrackWaits};
+fn queue_status(track_waits: bool) -> TrackReply {
+    use TrackReply::{NoneWaits, TrackWaits};
 
-    if track_waits { TrackWaits } else { Clear }
+    if track_waits { TrackWaits } else { NoneWaits }
 }
 
 fn run(vector: &Vector) -> Vec<String> {
