@@ -31,12 +31,12 @@ fn observations(count: ::hud::FrameCount, finished_frames: u16) -> [Observation;
     ]
 }
 
-pub(super) fn random(wram: &[u8]) -> Result<types::RandomSequence, Outcome> {
-    Ok(types::RandomSequence {
-        number: types::RandomNumber(word(wram, source::RANDOM_NUMBER)?),
+pub(super) fn random(wram: &[u8]) -> Result<shared_random::RandomSequence, Outcome> {
+    Ok(shared_random::RandomSequence {
+        number: shared_random::RandomNumber(word(wram, source::RANDOM_NUMBER)?),
     })
 }
 
-pub(super) fn random_observation(random: types::RandomSequence) -> Observation {
+pub(super) fn random_observation(random: shared_random::RandomSequence) -> Observation {
     Observation::quantity("random", i64::from(random.number.0))
 }

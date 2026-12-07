@@ -9,7 +9,8 @@ use boss_ceres_ridley::{
 use core::num::{NonZeroU16, Wrapping};
 use render::Colour;
 use rooms::doors::{COLOURS, Palette};
-use types::{Hit, Pair, PushFrames, Px, RandomNumber, RandomSequence, Side};
+use shared_random::{RandomNumber, RandomSequence};
+use types::{Hit, Pair, PushFrames, Px, Side};
 
 const SECOND: usize = (8 + 1) * 16;
 const HIS: usize = (8 + 7) * 16;

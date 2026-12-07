@@ -31,7 +31,7 @@ fn direct_black_preserves_the_next_nmi_colour_writes() {
         },
     };
     let mut random = RandomSequence {
-        number: types::RandomNumber(0),
+        number: shared_random::RandomNumber(0),
     };
     loader
         .advance(

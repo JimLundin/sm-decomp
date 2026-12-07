@@ -44,7 +44,7 @@ pub struct Owners {
     pub live_map: ExploredCells,
     pub location: (Area, StationId),
     pub health: player::health::State,
-    pub random: types::RandomSequence,
+    pub random: shared_random::RandomSequence,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]

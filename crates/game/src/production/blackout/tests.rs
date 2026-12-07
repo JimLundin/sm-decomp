@@ -78,8 +78,8 @@ fn pending() -> (State, Content) {
             warning: player::health::Warning::Off,
             protection: player::health::ProtectionFrames::ZERO,
         },
-        random: types::RandomSequence {
-            number: types::RandomNumber(17),
+        random: shared_random::RandomSequence {
+            number: shared_random::RandomNumber(17),
         },
     };
     (

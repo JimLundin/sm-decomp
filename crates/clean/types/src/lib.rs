@@ -24,9 +24,6 @@ pub mod save_files;
 pub mod supplies;
 pub mod weapons;
 
-mod random;
-pub use random::{RandomNumber, RandomSequence};
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum FiringDirection {
     Left,

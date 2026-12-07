@@ -123,8 +123,8 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
         frame: frame::State {
             count: FrameCount(0),
             finished_frames: 0,
-            random: types::RandomSequence {
-                number: types::RandomNumber(0),
+            random: shared_random::RandomSequence {
+                number: shared_random::RandomNumber(0),
             },
         },
         arrival: arrival::State::PLAYING,
