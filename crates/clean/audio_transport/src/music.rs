@@ -170,7 +170,7 @@ fn apply(track: &mut TrackState, mix: &mut SongMix, event: &MusicEvent) {
         MusicEvent::Sustain | MusicEvent::Repeat { .. } | MusicEvent::Complete => {}
     }
 }
-fn fractional(whole: u8) -> u16 {
+pub fn fractional(whole: u8) -> u16 {
     u16::from(whole).saturating_mul(FRACTIONS)
 }
 #[must_use]
