@@ -7,9 +7,9 @@ use std::collections::BTreeMap;
 use enum_map::enum_map;
 use scenes::explosion::state::{
     ArtSet, AsteroidContent, AsteroidField, BackdropContent, BackdropFrame, Burst, BurstFamily,
-    BurstGroup, BurstId, BurstShow, BurstTrack, ColumnOffset, DarkFrames, DrawingReference,
-    ExplosionScene, ExplosionStage, ExplosionState, MapDrawing, PictureAge, PictureColours,
-    PieceOffset, PlaneView, SkyContent, SpacePalette, SpriteDrawing, StationFlashStyle,
+    BurstGroup, BurstId, BurstShow, BurstTrack, DarkFrames, DrawingReference, ExplosionScene,
+    ExplosionStage, ExplosionState, MapDrawing, PictureAge, PictureColours, PieceOffset, PlaneView,
+    SkyContent, SpacePalette, SpriteDrawing, StationFlashStyle,
 };
 use scenes::explosion::{
     CutEnd, DrawSubject, HoldFrames, MapRegion, MusicDelay, MusicRequest, PiecePlace,
@@ -172,10 +172,7 @@ fn sprite(name: &str) -> SpriteDrawing {
 }
 
 fn piece((column, row): (i16, i8)) -> PieceOffset {
-    PieceOffset {
-        column: ColumnOffset::new(column).expect("a column offset of -256 to 255"),
-        row,
-    }
+    PieceOffset::new(column, row).expect("a column offset of -256 to 255")
 }
 
 fn track(pictures: u8, frames: u16, blank: Option<u16>, passes: u16) -> BurstTrack {
