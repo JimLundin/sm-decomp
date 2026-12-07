@@ -279,7 +279,7 @@ fn weapons_recipe(
         actual,
         seed,
         content: production_content,
-        rules: ProductionRules::WeaponsContact(weapons_projectiles::Rules::REFERENCE),
+        rules: ProductionRules::WeaponsContact(projectiles::Rules::REFERENCE),
     })
 }
 

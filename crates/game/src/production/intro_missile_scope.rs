@@ -4,14 +4,14 @@ use crate::{
     weapons_projectiles_bridge::Fault,
 };
 use hud::Selection;
+use projectiles as w1;
 use render::budget::Placing;
 use serde::{Deserialize, Serialize};
 use types::supplies::Stock;
-use weapons_projectiles as w1;
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct State {
-    pub weapons: Box<weapons_projectiles::State>,
+    pub weapons: Box<projectiles::State>,
     pub stock: Stock,
     pub selection: Selection,
     pub protection: u16,

@@ -1,5 +1,5 @@
 use enemy_interactions as contact;
-use weapons_projectiles as beam;
+use projectiles as beam;
 
 #[must_use]
 pub fn contact_door(

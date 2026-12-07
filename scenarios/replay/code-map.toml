@@ -281,14 +281,14 @@ targets = [
 [[rule]]
 id = "weapons-projectiles/BeamTrail"
 targets = [
-  { role = "model", path = "crates/clean/weapons_projectiles/src/lib.rs" },
+  { role = "model", path = "crates/clean/projectiles/src/lib.rs" },
   { role = "adapter", path = "crates/game/src/production/weapons.rs" },
 ]
 
 [[rule]]
 id = "weapons-projectiles/BeamVisibility"
 targets = [
-  { role = "model", path = "crates/clean/weapons_projectiles/src/lib.rs" },
+  { role = "model", path = "crates/clean/projectiles/src/lib.rs" },
   { role = "adapter", path = "crates/game/src/production/weapons.rs" },
   { role = "adapter", path = "crates/game/src/weapons_projectiles_bridge.rs" },
   { role = "adapter", path = "crates/game/src/exact/oam.rs" },
@@ -297,42 +297,42 @@ targets = [
 [[rule]]
 id = "weapons-projectiles/CannonOrigin"
 targets = [
-  { role = "model", path = "crates/clean/weapons_projectiles/src/lib.rs" },
+  { role = "model", path = "crates/clean/projectiles/src/lib.rs" },
   { role = "adapter", path = "crates/game/src/production/weapons.rs" },
 ]
 
 [[rule]]
 id = "weapons-projectiles/EndingShot"
 targets = [
-  { role = "model", path = "crates/clean/weapons_projectiles/src/lib.rs" },
+  { role = "model", path = "crates/clean/projectiles/src/lib.rs" },
   { role = "adapter", path = "crates/game/src/production/weapons.rs" },
 ]
 
 [[rule]]
 id = "weapons-projectiles/FlyingBeam"
 targets = [
-  { role = "model", path = "crates/clean/weapons_projectiles/src/lib.rs" },
+  { role = "model", path = "crates/clean/projectiles/src/lib.rs" },
   { role = "adapter", path = "crates/game/src/production/weapons.rs" },
 ]
 
 [[rule]]
 id = "weapons-projectiles/HoldingShoot"
 targets = [
-  { role = "model", path = "crates/clean/weapons_projectiles/src/lib.rs" },
+  { role = "model", path = "crates/clean/projectiles/src/lib.rs" },
   { role = "adapter", path = "crates/game/src/production/weapons.rs" },
 ]
 
 [[rule]]
 id = "weapons-projectiles/InheritedMotion"
 targets = [
-  { role = "model", path = "crates/clean/weapons_projectiles/src/lib.rs" },
+  { role = "model", path = "crates/clean/projectiles/src/lib.rs" },
   { role = "adapter", path = "crates/game/src/production/weapons.rs" },
 ]
 
 [[rule]]
 id = "weapons-projectiles/ShotSpacing"
 targets = [
-  { role = "model", path = "crates/clean/weapons_projectiles/src/lib.rs" },
+  { role = "model", path = "crates/clean/projectiles/src/lib.rs" },
   { role = "adapter", path = "crates/game/src/production/weapons.rs" },
 ]
 
@@ -684,7 +684,7 @@ targets = [
 [[rule]]
 id = "weapons-projectiles/MissileRelease"
 targets = [
-  { role = "model", path = "crates/clean/weapons_projectiles/src/lib.rs" },
+  { role = "model", path = "crates/clean/projectiles/src/lib.rs" },
   { role = "adapter", path = "crates/game/src/production/intro_missile_scope.rs" },
   { role = "navigation", path = "crates/verify/src/replay/intro_missiles.rs" },
 ]
@@ -692,7 +692,7 @@ targets = [
 [[rule]]
 id = "weapons-projectiles/MissileTravel"
 targets = [
-  { role = "model", path = "crates/clean/weapons_projectiles/src/lib.rs" },
+  { role = "model", path = "crates/clean/projectiles/src/lib.rs" },
   { role = "adapter", path = "crates/game/src/production/intro_missile_scope.rs" },
   { role = "navigation", path = "crates/verify/src/replay/intro_missiles.rs" },
 ]
@@ -700,7 +700,7 @@ targets = [
 [[rule]]
 id = "weapons-projectiles/MissileBurst"
 targets = [
-  { role = "model", path = "crates/clean/weapons_projectiles/src/lib.rs" },
+  { role = "model", path = "crates/clean/projectiles/src/lib.rs" },
   { role = "adapter", path = "crates/game/src/production/intro_missile_scope.rs" },
   { role = "navigation", path = "crates/verify/src/replay/intro_missiles.rs" },
 ]
@@ -708,7 +708,7 @@ targets = [
 [[rule]]
 id = "weapons-projectiles/MissileExhaust"
 targets = [
-  { role = "model", path = "crates/clean/weapons_projectiles/src/lib.rs" },
+  { role = "model", path = "crates/clean/projectiles/src/lib.rs" },
   { role = "adapter", path = "crates/game/src/production/intro_missile_scope.rs" },
   { role = "navigation", path = "crates/verify/src/replay/intro_missiles.rs" },
 ]
@@ -716,7 +716,7 @@ targets = [
 [[rule]]
 id = "weapons-projectiles/CinematicMissilePictures"
 targets = [
-  { role = "model", path = "crates/clean/weapons_projectiles/src/lib.rs" },
+  { role = "model", path = "crates/clean/projectiles/src/lib.rs" },
   { role = "adapter", path = "crates/game/src/production/intro_missile_scope.rs" },
   { role = "navigation", path = "crates/verify/src/replay/intro_missiles.rs" },
 ]

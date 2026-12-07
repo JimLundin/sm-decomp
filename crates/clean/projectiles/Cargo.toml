@@ -1,5 +1,5 @@
 [package]
-name = "weapons_projectiles"
+name = "projectiles"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

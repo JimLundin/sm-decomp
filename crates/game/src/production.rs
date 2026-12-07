@@ -80,7 +80,7 @@ pub enum ProductionSeed {
     HealthTail(Box<health_tail::State>),
     MovementTouchdown(Box<movement_touchdown::State>),
     Audio(Box<sound::State>),
-    WeaponsContact(Box<weapons_projectiles::State>),
+    WeaponsContact(Box<projectiles::State>),
     IntroMissiles(Box<intro_missile_scope::State>),
     Systems(Box<World>, Selection),
     Progress(Box<session::progress::Progress>),
@@ -104,7 +104,7 @@ pub enum AdvanceInput<'a> {
         cadence: sound::frame::FrameCadence,
     },
     WeaponsContact {
-        input: &'a weapons_projectiles::UpdateInput,
+        input: &'a projectiles::UpdateInput,
         world: &'a weapons::QuietBeamWorld,
         contacts: &'a [weapons::DoorOpportunity],
     },

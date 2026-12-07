@@ -2,10 +2,10 @@ use crate::intent::SpriteDraw;
 use crate::weapons_projectiles_bridge::{Fault, PowerContent, picture};
 use data::assets::projectile as asset;
 use hud::{Ammo, SelectableItem, Selection};
+use projectiles as w1;
 use std::collections::BTreeMap;
 use types::Pair;
 use types::supplies::Stock;
-use weapons_projectiles as w1;
 
 const FLIGHT: &str = "cinematic-missile-flight";
 const IMPACT: &str = "cinematic-missile-impact";

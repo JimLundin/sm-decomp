@@ -214,12 +214,12 @@ rule = "dead_code"
 reason = "read only to refuse a source the format doesn't name"
 
 [[exception]]
-path = "crates/clean/weapons_projectiles/src/domain.rs"
+path = "crates/clean/projectiles/src/domain.rs"
 rule = "clippy::struct_excessive_bools"
 reason = "independent neighbouring actions and muzzle selection are specified inputs"
 
 [[exception]]
-path = "crates/clean/weapons_projectiles/src/lib.rs"
+path = "crates/clean/projectiles/src/lib.rs"
 rule = "clippy::similar_names"
 reason = "shot state and its stable slot are distinct spec concepts consistently named shot and slot"
 
@@ -339,6 +339,6 @@ rule = "record-format"
 reason = "the clean crate reads its vector file as untyped TOML until the clean crates adopt the standards' data rules"
 
 [[exception]]
-path = "crates/clean/weapons_projectiles/src/tests.rs"
+path = "crates/clean/projectiles/src/tests.rs"
 rule = "record-format"
 reason = "the clean crate reads its vector file as untyped TOML until the clean crates adopt the standards' data rules"

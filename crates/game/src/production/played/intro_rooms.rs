@@ -93,7 +93,7 @@ const STANDING_LEFT: Pose = Pose {
 pub struct Actor {
     pub samus: samus::State,
     pub health: player::health::State,
-    pub shots: Box<weapons_projectiles::State>,
+    pub shots: Box<projectiles::State>,
     pub carry: crate::production::played::intro_rooms::ActorCarry,
     pub turns: player::intro_turns::IntroTurnsState,
 }
@@ -148,7 +148,7 @@ impl Actor {
         Ok(Self {
             samus,
             health,
-            shots: Box::new(weapons_projectiles::State::newly_created()),
+            shots: Box::new(projectiles::State::newly_created()),
             carry: ActorCarry {
                 selection: selection(Creation::SELECTION),
                 demo: DemoPad::default(),

@@ -17,8 +17,8 @@ use game::{
 };
 use hud::Selection;
 use oracle_record::FrameRecord;
+use projectiles as w1;
 use types::supplies::Stock;
-use weapons_projectiles as w1;
 
 pub(super) use expected::Expected;
 pub(super) use inputs::Inputs;

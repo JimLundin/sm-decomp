@@ -21,7 +21,7 @@ player = { path = "../clean/player" }
 enemy_interactions = { path = "../clean/enemy_interactions" }
 shared_random = { path = "../clean/shared_random" }
 render = { path = "../clean/render" }
-weapons_projectiles = { path = "../clean/weapons_projectiles" }
+projectiles = { path = "../clean/projectiles" }
 scenes = { path = "../clean/scenes" }
 types = { path = "../clean/types" }
 data = { path = "../data" }

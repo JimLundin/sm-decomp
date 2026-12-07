@@ -4,7 +4,7 @@ use enum_map::EnumMap;
 use game::production::weapons::ActorSlotIdentity;
 use game::production::weapons::{ActorOccurrence, DoorOpportunity, QuietBeamWorld, WeaponsOutputs};
 use game::weapons_projectiles_bridge::{self as bridge, PowerContent};
-use weapons_projectiles as beam;
+use projectiles as beam;
 
 const HEADINGS: [beam::Heading; 10] = [
     beam::Heading::UpFacingRight,
