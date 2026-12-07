@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use enum_map::EnumMap;
-use screens_zebes::{
+use scenes::zebes::{
     CaptionAge, ColourEffectRequest, FlightView, FrameAdvance, FrameReport, HoldFrames,
     MosaicWidth, PictureMotion, PlacedPictures, QuarterBeat, Rules, ScenePicture, StartingPalette,
     UpwardSpeed, ZebesStage, ZebesState,
@@ -487,7 +487,7 @@ fn published_pictures_follow_compositing_order() {
     ]
     .map(|name| SpritePictureRef(content_id(name)));
     let drawn = |scene: &ZebesScene| {
-        screens_zebes::report::publish(&state, scene)
+        scenes::zebes::report::publish(&state, scene)
             .sprites
             .into_iter()
             .map(|sprite| sprite.picture)
@@ -516,7 +516,7 @@ fn run(sample: &SampleScene, vector: &Vector) {
         SubtitleChoice::EnglishOnly
     };
     let mut state = state(&vector.before);
-    let report = screens_zebes::step(&mut state, &scene, rules, subtitles, FrameAdvance::Finished);
+    let report = scenes::zebes::step(&mut state, &scene, rules, subtitles, FrameAdvance::Finished);
     check_state(&vector.id, &vector.after, &state);
     check_sprites(&vector.id, &report, &state, &scene);
     assert_eq!(
@@ -558,7 +558,7 @@ fn fly(subtitles: SubtitleChoice, rules: Rules) -> (Vec<String>, Vec<FrameReport
     let mut reports = Vec::new();
     for _ in 0..20_000 {
         let report =
-            screens_zebes::step(&mut state, &scene, rules, subtitles, FrameAdvance::Finished);
+            scenes::zebes::step(&mut state, &scene, rules, subtitles, FrameAdvance::Finished);
         stages.push(stage_fields(state.stage).0);
         reports.push(report);
         if stages.iter().rev().take(3).all(|name| name == "Complete") {
@@ -651,7 +651,7 @@ fn a_borrowed_lag_cut_holds_the_picture_and_sends_nothing() {
     next_pack.pages.ship_origin = point([-17, 23]);
     next_pack.planet.planet.picture = SpritePictureRef(content_id("Spare"));
     for _ in 0..400 {
-        let published = screens_zebes::step(
+        let published = scenes::zebes::step(
             &mut state,
             &scene,
             Rules::REFERENCE,
@@ -659,7 +659,7 @@ fn a_borrowed_lag_cut_holds_the_picture_and_sends_nothing() {
             FrameAdvance::Finished,
         );
         let before = state;
-        let lag = screens_zebes::step(
+        let lag = scenes::zebes::step(
             &mut state,
             &next_pack,
             Rules::REFERENCE,
@@ -668,10 +668,10 @@ fn a_borrowed_lag_cut_holds_the_picture_and_sends_nothing() {
         );
         assert_eq!(state, before);
         assert_eq!(lag.picture, published.picture);
-        assert_eq!(lag.requests, screens_zebes::Requests::NONE);
+        assert_eq!(lag.requests, scenes::zebes::Requests::NONE);
     }
 
-    let finished = screens_zebes::step(
+    let finished = scenes::zebes::step(
         &mut state,
         &next_pack,
         Rules::REFERENCE,

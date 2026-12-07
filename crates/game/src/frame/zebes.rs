@@ -1,4 +1,4 @@
-use screens_zebes::{FrameAdvance, FrameReport, Rules, ZebesState, report};
+use scenes::zebes::{FrameAdvance, FrameReport, Rules, ZebesState, report};
 use types::zebes::{SubtitleChoice, ZebesScene};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -24,5 +24,5 @@ pub fn step(
     let advance = held
         .as_ref()
         .map_or(FrameAdvance::Finished, FrameAdvance::BorrowedLag);
-    screens_zebes::step(state, scene, rules, subtitles, advance)
+    scenes::zebes::step(state, scene, rules, subtitles, advance)
 }

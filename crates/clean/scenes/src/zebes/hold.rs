@@ -1,5 +1,5 @@
-use crate::rules::Rules;
-use crate::state::{HoldFrames, ZebesStage};
+use crate::zebes::rules::Rules;
+use crate::zebes::state::{HoldFrames, ZebesStage};
 
 #[must_use]
 pub const fn hold_begins(rules: Rules) -> ZebesStage {

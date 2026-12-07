@@ -1,6 +1,6 @@
 use data::assets::zebes::Zebes;
 use effects::palette::Request;
-use screens_zebes::{ColourEffectRequest, FrameReport, Handoff, RestoreFullEnergy, ZebesStage};
+use scenes::zebes::{ColourEffectRequest, FrameReport, Handoff, RestoreFullEnergy, ZebesStage};
 use serde::{Deserialize, Serialize};
 use types::colour_effects::ColourEffectsState;
 use types::zebes::SubtitleChoice;
@@ -34,13 +34,13 @@ impl Flow {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rules {
-    pub scene: screens_zebes::Rules,
+    pub scene: scenes::zebes::Rules,
     pub effects: effects::palette::Rules,
 }
 
 impl Rules {
     pub const REFERENCE: Self = Self {
-        scene: screens_zebes::Rules::REFERENCE,
+        scene: scenes::zebes::Rules::REFERENCE,
         effects: effects::palette::Rules::REFERENCE,
     };
 }
@@ -60,7 +60,7 @@ impl Colours {
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct State {
-    pub scene: screens_zebes::ZebesState,
+    pub scene: scenes::zebes::ZebesState,
     pub flow: Flow,
     pub finished: u16,
     pub health: samus_health::State,
@@ -111,7 +111,7 @@ impl State {
         destination: LoadDestination,
     ) -> Self {
         Self {
-            scene: screens_zebes::ZebesState::pending(),
+            scene: scenes::zebes::ZebesState::pending(),
             flow: Flow::Flight(destination),
             finished,
             health,
