@@ -1,10 +1,5 @@
 use crate::boot::state::PowerOnState;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FrameWork {
-    Finished,
-    Unfinished,
-}
+use crate::cut::CutEnd;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DriverUpload {
@@ -14,13 +9,13 @@ pub enum DriverUpload {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FrameEnd {
-    pub work: FrameWork,
+    pub work: CutEnd,
     pub upload: DriverUpload,
 }
 
 impl FrameEnd {
     #[must_use]
-    pub const fn without_upload_end(work: FrameWork) -> Self {
+    pub const fn without_upload_end(work: CutEnd) -> Self {
         Self {
             work,
             upload: DriverUpload::Continuing,

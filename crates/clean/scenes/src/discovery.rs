@@ -9,6 +9,7 @@ pub mod scene;
 mod shell;
 mod slime;
 
+pub use crate::cut::CutEnd;
 pub use drawing::{Drawing, Figure, PictureGroup, Publication};
-pub use encounter::{Cut, Encounter, IntroRequest, ReadyForPageThree, Report};
+pub use encounter::{Encounter, IntroRequest, ReadyForPageThree, Report};
 pub use room::{DiscoveryRoom, RoomView};

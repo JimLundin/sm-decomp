@@ -1,7 +1,7 @@
 #![cfg(test)]
 
 use scenes::boot::{
-    DriverUpload, FinishedFrames, FrameEnd, FrameWork, HoldFrames, Level, Levels, Outcome,
+    CutEnd, DriverUpload, FinishedFrames, FrameEnd, HoldFrames, Level, Levels, Outcome,
     PowerOnStage, PowerOnState, Rules, ScreenLight, step,
 };
 use serde::Deserialize;
@@ -125,9 +125,9 @@ fn expected(record: &AfterRecord) -> Outcome {
 fn frame_end(vector: &Vector) -> FrameEnd {
     FrameEnd {
         work: if vector.finished {
-            FrameWork::Finished
+            CutEnd::Finished
         } else {
-            FrameWork::Unfinished
+            CutEnd::Unfinished
         },
         upload: if vector.upload_ended {
             DriverUpload::Ended

@@ -1,3 +1,4 @@
+use crate::cut::CutEnd;
 use types::Pair;
 use types::discovery::{BabyMotion, DiscoveryOrder, DiscoveryState, Egg, Hatchling, Pulse};
 
@@ -14,12 +15,6 @@ pub enum IntroRequest {
     None,
     StartDiscovery,
     FinishDiscovery,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Cut {
-    Finished,
-    Unfinished,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -52,16 +47,17 @@ impl Encounter {
         state: &mut DiscoveryState,
         room: &mut R,
         request: IntroRequest,
-        cut: Cut,
+        cut: CutEnd,
     ) -> Result<Report<R::Figures>, R::Error> {
         let placed = (request == IntroRequest::StartDiscovery && state.egg == Egg::Absent)
             .then(|| self.placed());
-        let view =
-            if cut == Cut::Finished && Self::room_turn_pending(placed.as_ref().unwrap_or(state)) {
-                Some(room.turn()?)
-            } else {
-                None
-            };
+        let view = if cut == CutEnd::Finished
+            && Self::room_turn_pending(placed.as_ref().unwrap_or(state))
+        {
+            Some(room.turn()?)
+        } else {
+            None
+        };
         if let Some(placed) = placed {
             *state = placed;
         }
@@ -78,7 +74,7 @@ impl Encounter {
                 self.finished_frame(state, view.centre, &mut report);
             }
             report.picture = self.publish(state, room, view.scroll);
-        } else if cut == Cut::Finished {
+        } else if cut == CutEnd::Finished {
             report.picture = Publication::Empty;
         }
         Ok(report)

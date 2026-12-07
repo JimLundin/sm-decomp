@@ -2,8 +2,8 @@ use data::assets::explosion::Station;
 use effects::palette::Request;
 use scenes::explosion::state::{ExplosionStage, ExplosionState};
 use scenes::explosion::{
-    FrameCompletion, MapRegion, MusicBusy, OriginOutsideRows, PiecePlace, PublishedPicture,
-    SceneDraw, SceneEvent,
+    CutEnd, MapRegion, MusicBusy, OriginOutsideRows, PiecePlace, PublishedPicture, SceneDraw,
+    SceneEvent,
 };
 use serde::{Deserialize, Serialize};
 use types::Pair;
@@ -122,10 +122,10 @@ impl State {
             return Err(Fault::ZebesFlight);
         }
         let (completion, music, frames) = match cut {
-            Cut::Unfinished => (FrameCompletion::Stalled, MusicBusy(false), 0),
+            Cut::Unfinished => (CutEnd::Unfinished, MusicBusy(false), 0),
             Cut::Finished { frames: 0, .. } => return Err(Fault::State),
             Cut::Finished { music_busy, frames } => {
-                (FrameCompletion::Finished, MusicBusy(music_busy), frames)
+                (CutEnd::Finished, MusicBusy(music_busy), frames)
             }
         };
         let mut next = self.clone();

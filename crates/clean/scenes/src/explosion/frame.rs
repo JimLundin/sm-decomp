@@ -1,9 +1,10 @@
 use crate::explosion::state::{ExplosionScene, ExplosionStage, ExplosionState};
 use types::plane::{PlaneTransform, transform};
 
+use crate::cut::CutEnd;
 use crate::explosion::draws::{self, OriginOutsideRows, SceneDraw};
 use crate::explosion::events::SceneEvent;
-use crate::explosion::owners::{FrameCompletion, MusicBusy};
+use crate::explosion::owners::MusicBusy;
 use crate::explosion::{bursts, departure, opening, sky, station};
 use crate::hold::Rules;
 
@@ -22,7 +23,7 @@ pub struct FrameReport {
 
 pub fn step(
     state: &mut ExplosionState,
-    completion: FrameCompletion,
+    completion: CutEnd,
     music: MusicBusy,
     scene: &ExplosionScene,
     rules: Rules,
@@ -30,16 +31,15 @@ pub fn step(
     let started = state.stage;
     let mut next = state.clone();
     let events = match completion {
-        FrameCompletion::Finished => finish(&mut next, music, scene, rules),
-        FrameCompletion::Stalled => Vec::new(),
+        CutEnd::Finished => finish(&mut next, music, scene, rules),
+        CutEnd::Unfinished => Vec::new(),
     };
     let draws = draws::draws(&next, scene)?;
-    let (picture, plane) =
-        if completion == FrameCompletion::Finished && pictures_run(started, next.stage) {
-            (PublishedPicture::Draws(draws), Some(transform(next.pose)))
-        } else {
-            (PublishedPicture::None, None)
-        };
+    let (picture, plane) = if completion == CutEnd::Finished && pictures_run(started, next.stage) {
+        (PublishedPicture::Draws(draws), Some(transform(next.pose)))
+    } else {
+        (PublishedPicture::None, None)
+    };
     *state = next;
     Ok(FrameReport {
         events,

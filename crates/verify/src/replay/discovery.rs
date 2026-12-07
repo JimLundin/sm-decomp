@@ -12,7 +12,8 @@ use super::{
 use game::production::{
     Production, ProductionContent, ProductionRules, ProductionSeed,
     played::discovery::{
-        Cut, Discovery, DiscoveryOrder, DiscoveryState, Frame, IntroRequest, Publication, RoomView,
+        CutEnd, Discovery, DiscoveryOrder, DiscoveryState, Frame, IntroRequest, Publication,
+        RoomView,
     },
 };
 use game::state::owned::OwnedState;
@@ -40,9 +41,9 @@ fn input(previous: &FrameRecord, current: &FrameRecord) -> Frame {
         IntroRequest::None
     };
     let cut = if completed(previous, current) {
-        Cut::Finished
+        CutEnd::Finished
     } else {
-        Cut::Unfinished
+        CutEnd::Unfinished
     };
     let point = |x, y| Pair {
         x: i32::from(word(current, x).cast_signed()),

@@ -12,8 +12,8 @@ use scenes::explosion::state::{
     PieceOffset, PlaneView, SkyContent, SpacePalette, SpriteDrawing, StationFlashStyle,
 };
 use scenes::explosion::{
-    DrawSubject, FrameCompletion, HoldFrames, MapRegion, MusicBusy, MusicDelay, MusicRequest,
-    PiecePlace, PublishedPicture, Rules, SceneDraw, SceneEvent, backdrop_frame, draws, step,
+    CutEnd, DrawSubject, HoldFrames, MapRegion, MusicBusy, MusicDelay, MusicRequest, PiecePlace,
+    PublishedPicture, Rules, SceneDraw, SceneEvent, backdrop_frame, draws, step,
 };
 use serde::Deserialize;
 use types::colour_effects::ColourEffectRef;
@@ -116,11 +116,11 @@ struct FlashRow {
 }
 
 impl Vector {
-    fn completion(&self) -> FrameCompletion {
+    fn completion(&self) -> CutEnd {
         if self.advance.unwrap_or(true) {
-            FrameCompletion::Finished
+            CutEnd::Finished
         } else {
-            FrameCompletion::Stalled
+            CutEnd::Unfinished
         }
     }
 }
@@ -851,7 +851,7 @@ fn imported_asteroid_motion_wraps_a_negative_fraction_after_addition() {
 
     let report = step(
         &mut state,
-        FrameCompletion::Finished,
+        CutEnd::Finished,
         MusicBusy(true),
         &scene,
         Rules::SPACE_REFERENCE,
@@ -888,7 +888,7 @@ fn an_imported_blank_holds_while_drifting_then_jumps_to_end() {
     let advance = |state: &mut ExplosionState| {
         let report = step(
             state,
-            FrameCompletion::Finished,
+            CutEnd::Finished,
             MusicBusy(true),
             &scene,
             Rules::SPACE_REFERENCE,

@@ -1,7 +1,7 @@
 use super::{Answers, Boot, Content, Fault, FrameInput, FrameReport, Rules, Screens, State};
 use crate::production::scene_mode;
 use game_mode::{ModeKind, SceneEnd};
-use scenes::boot::{FrameWork, Outcome};
+use scenes::boot::{CutEnd, Outcome};
 
 pub(super) fn step(
     mut boot: Boot,
@@ -11,11 +11,11 @@ pub(super) fn step(
     answers: &impl Answers,
 ) -> Result<(State, FrameReport), Fault> {
     let work = match end.work {
-        types::FrameEnd::NoneFinished => FrameWork::Unfinished,
-        types::FrameEnd::OneFinished(_) => FrameWork::Finished,
+        types::FrameEnd::NoneFinished => CutEnd::Unfinished,
+        types::FrameEnd::OneFinished(_) => CutEnd::Finished,
         types::FrameEnd::TwoFinished(_) => return Err(Fault::TwoFinished),
     };
-    if work == FrameWork::Finished {
+    if work == CutEnd::Finished {
         boot.oam_dma.upload_oam();
     }
     let boot_end = scenes::boot::FrameEnd {
