@@ -7,9 +7,8 @@ pub use hud::{
     StatusBarStock,
 };
 pub use scene::{
-    BlackoutCut, DepartureHandoff, MUSIC_STOP_DELAY, PLAY_FRAMES_PER_PASS, PassSprite,
-    RANDOM_DRAWS_PER_PASS, Reach, Request, RoomPass, RoomWork, SILENCED_CHANNELS, SoundChannel,
-    Surroundings, WorkIntervals, advance,
+    BlackoutCut, DepartureHandoff, PLAY_FRAMES_PER_PASS, PassSprite, RANDOM_DRAWS_PER_PASS, Reach,
+    Request, RoomPass, RoomWork, SILENCED_CHANNELS, SoundChannel, Surroundings, advance,
 };
 pub use state::{
     BlackoutPhase, BlackoutPicture, BlackoutState, BlackoutTimer, FinishedPasses, FlightRoute,

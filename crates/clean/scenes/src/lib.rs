@@ -16,7 +16,7 @@ pub mod flight;
 pub mod hold;
 pub mod intro;
 pub mod menu;
-pub mod music;
+mod music;
 pub mod options;
 pub mod playback;
 pub mod title;

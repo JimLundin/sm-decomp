@@ -9,10 +9,10 @@ use types::{Pair, Px};
 use crate::fade_rhythm::Rules;
 use crate::intro::content::IntroContent;
 use crate::intro::dissolve::dissolve_begins;
-use crate::intro::music::IntroMusic;
 use crate::intro::report::{IntroEvent, IntroReport, Recoloured};
 use crate::intro::scene::return_cued;
 use crate::intro::script::{Letter, Shows, Signal, Step};
+use crate::music::MUSIC_STOPS;
 
 const CELL: u16 = 8;
 const GLOW_HOLD: u16 = 5;
@@ -33,7 +33,7 @@ pub fn press_turns_the_page(
     report.events.push(IntroEvent::TextCleared);
     begin_page(state, PageScript::Six, content);
     state.eyes = Some(ScriptPlace::start(EyesScript::Staring));
-    report.music.push(IntroMusic::Stop);
+    report.music.push(MUSIC_STOPS);
 }
 
 pub const fn begin_page(state: &mut IntroState, page: PageScript, content: &IntroContent) {
