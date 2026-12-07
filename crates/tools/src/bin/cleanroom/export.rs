@@ -478,8 +478,9 @@ something from such a source, report it.
   what two area crates read, nothing domain-specific. DESIGN.md's \"One engine, written once\"
   gives these rules in full.
 - The crates depend on each other, std and the registry crates their manifests name. A new
-  dependency between clean crates goes in a manifest, and your report names it; ask in your
-  report for a registry crate. Cargo works offline here.
+  dependency between clean crates goes in a manifest, and your report names it; the import
+  brings `Cargo.lock` along, so leave it uncommitted. Ask in your report for a registry crate.
+  Cargo works offline here.
 - The spec is the catalogue: write no catalogue module. Write the domain's spec test target,
   which holds the spec to its vectors with `vector_file::spec::check`, as DESIGN.md's
   \"Behaviours are named and switchable\" shows.

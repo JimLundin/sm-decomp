@@ -163,8 +163,9 @@ exist, so the root adds a new domain's entry, naming an existing area crate, bef
 CLEANROOM.md names that crate. A review export refuses a brief that names no file under
 `crates/clean`. `cargo cleanroom import DOMAIN` takes commits to the manifests and to the Rust
 files under `src/` and `tests/` of every clean crate the lane branch holds, refuses anything
-else, and commits the `deny.toml` wrapper rows the round's new dependencies between clean
-crates need, naming each crates/README.md row the root updates after it.
+else. After the patches it commits `Cargo.lock` and the `deny.toml` wrapper rows that the
+round's new dependencies between clean crates need, and names each crates/README.md row the
+root updates after it.
 
 ## One engine, built from shared mechanisms
 
@@ -301,8 +302,8 @@ Each step names its owner, what it waits for, and its done-condition.
    start is refused; the trunk's own hits don't block). The root reviews the mirror markers at the
    start of function bodies under [K10](../architecture/PRINCIPLES.md#coding-principles) and updates
    the specs' source references from the implementer's report. A manifest change that adds a
-   dependency between clean crates gets its `deny.toml` rows in a commit the import makes after
-   the patches, and its row in [crates](../../crates/README.md), which the import names, in the
+   dependency between clean crates gets its `deny.toml` rows and `Cargo.lock` in a commit the
+   import makes after the patches, and its row in [crates](../../crates/README.md), which the import names, in the
    root's commit after the import. When the spec has Parameter entries and the domain has no
    rule owners file, it names the file and the entries it must cover. It applies the commits to the
    lane branch, takes the branch back if the export's crates break the capability rule (clippy's
