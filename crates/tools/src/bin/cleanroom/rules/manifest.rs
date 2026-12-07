@@ -1,7 +1,9 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt;
 use std::path::{Component, Path, PathBuf};
 
 use serde::Deserialize;
+use serde::de::{self, Deserializer, IgnoredAny};
 
 #[derive(Deserialize)]
 #[serde(untagged)]
@@ -16,18 +18,48 @@ pub struct DepTable {
     features: Option<Vec<String>>,
     package: Option<String>,
     path: Option<String>,
-    git: Option<toml::Value>,
-    registry: Option<toml::Value>,
+    git: Option<IgnoredAny>,
+    registry: Option<IgnoredAny>,
     #[serde(rename = "registry-index")]
-    registry_index: Option<toml::Value>,
+    registry_index: Option<IgnoredAny>,
     workspace: Option<bool>,
     #[serde(flatten)]
-    other: BTreeMap<String, toml::Value>,
+    other: OtherKeyNames,
+}
+
+#[derive(Default, Clone)]
+struct OtherKeyNames(BTreeSet<String>);
+
+impl<'de> Deserialize<'de> for OtherKeyNames {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct Names;
+
+        impl<'de> de::Visitor<'de> for Names {
+            type Value = OtherKeyNames;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.write_str("a dependency's keys")
+            }
+
+            fn visit_map<A: de::MapAccess<'de>>(
+                self,
+                mut map: A,
+            ) -> Result<OtherKeyNames, A::Error> {
+                let mut names = BTreeSet::new();
+                while let Some((name, IgnoredAny)) = map.next_entry::<String, IgnoredAny>()? {
+                    names.insert(name);
+                }
+                Ok(OtherKeyNames(names))
+            }
+        }
+
+        deserializer.deserialize_map(Names)
+    }
 }
 
 impl DepTable {
     fn extra_keys(&self) -> impl Iterator<Item = &String> {
-        self.other.keys().filter(|key| *key != "default-features")
+        self.other.0.iter().filter(|key| *key != "default-features")
     }
 }
 

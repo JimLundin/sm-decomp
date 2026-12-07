@@ -437,19 +437,32 @@ fn trunk(path: &str) -> String {
     fs::read_to_string(repo.join(path)).unwrap()
 }
 
+#[derive(serde::Deserialize)]
+struct DenyRules {
+    bans: Bans,
+}
+
+#[derive(serde::Deserialize)]
+struct Bans {
+    deny: Vec<DenyRow>,
+}
+
+#[derive(serde::Deserialize)]
+struct DenyRow {
+    #[serde(rename = "crate")]
+    krate: String,
+    wrappers: Option<Vec<String>>,
+}
+
 fn wrappers_of(deny: &str, krate: &str) -> Vec<String> {
-    let rules: toml::Table = toml::from_str(deny).unwrap();
-    let rows = rules["bans"]["deny"].as_array().unwrap();
-    let row = rows
-        .iter()
-        .find(|r| r["crate"].as_str() == Some(krate))
+    let rules: DenyRules = toml::from_str(deny).unwrap();
+    let row = rules
+        .bans
+        .deny
+        .into_iter()
+        .find(|r| r.krate == krate)
         .unwrap_or_else(|| panic!("no row for {krate}"));
-    row["wrappers"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|w| w.as_str().unwrap().to_owned())
-        .collect()
+    row.wrappers.unwrap()
 }
 
 #[test]
@@ -489,6 +502,16 @@ fn a_model_already_registered_keeps_its_deny_rows() {
     assert!(register_deny("[bans]\ndeny = []\n", "world_fog").is_err());
 }
 
+#[derive(serde::Deserialize)]
+struct Plan {
+    model: Vec<Model>,
+}
+
+#[derive(serde::Deserialize)]
+struct Model {
+    name: Option<String>,
+}
+
 #[test]
 fn a_new_model_takes_a_plan_entry_after_the_last_one() {
     let before = trunk("docs/architecture/domains.toml");
@@ -503,9 +526,11 @@ fn a_new_model_takes_a_plan_entry_after_the_last_one() {
             &before[end..]
         )
     );
-    let plan: toml::Table = toml::from_str(&after).unwrap();
-    let models = plan["model"].as_array().unwrap();
-    assert_eq!(models.last().unwrap()["name"].as_str(), Some("world-fog"));
+    let plan: Plan = toml::from_str(&after).unwrap();
+    assert_eq!(
+        plan.model.last().unwrap().name.as_deref(),
+        Some("world-fog")
+    );
     assert_eq!(register_model(&after, "world-fog").unwrap(), after);
     assert!(register_model("[[domain]]\nname = \"x\"\n", "world-fog").is_err());
 }
