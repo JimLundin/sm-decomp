@@ -10,7 +10,7 @@ description = "Record and input admission, the indexed production replay runner 
 audio_transport = { path = "../clean/audio_transport" }
 canonical = { path = "../canonical" }
 boss_ceres_ridley = { path = "../clean/boss_ceres_ridley" }
-world_blocks = { path = "../clean/world_blocks" }
+tilemap = { path = "../clean/tilemap" }
 world_camera = { path = "../clean/world_camera" }
 interface_hud = { path = "../clean/interface_hud" }
 shared_random = { path = "../clean/shared_random" }

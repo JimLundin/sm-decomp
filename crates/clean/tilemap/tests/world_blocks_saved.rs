@@ -6,6 +6,12 @@ use std::fmt::Debug;
 use enum_map::enum_map;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
+use tilemap::{
+    Answer, Becomes, Blocks, Direction, DoorExit, DoorLeads, Frame, Meeting, OtherParts, OwnStep,
+    PLACE_COUNT, PatternCell, PatternLine, Place, PlaceNumber, Places, Reaction, Report, Request,
+    RoomCells, RoomContent, Rules, Run, Running, SCREEN_COUNT, ScreenChange, Screens, ScreensSize,
+    ScrollReaction, SoundRequest, State, SurfaceDepth, Touched, View,
+};
 use types::program::{At, Cursor, Frames, Program, Step, StepIndex, Times};
 use types::room_cell::{
     CellKind, DoorMark, DoorPlace, Inside, Mark, MarkMeaning, ReactingBody, ReactingKind,
@@ -13,12 +19,6 @@ use types::room_cell::{
 };
 use types::{Cell, ScreenKind, Script};
 use types::{DoorwayId, Family, Heading, Look, Pair, Picture, Set, Way};
-use world_blocks::{
-    Answer, Becomes, Blocks, Direction, DoorExit, DoorLeads, Frame, Meeting, OtherParts, OwnStep,
-    PLACE_COUNT, PatternCell, PatternLine, Place, PlaceNumber, Places, Reaction, Report, Request,
-    RoomCells, RoomContent, Rules, Run, Running, SCREEN_COUNT, ScreenChange, Screens, ScreensSize,
-    ScrollReaction, SoundRequest, State, SurfaceDepth, Touched, View,
-};
 
 #[derive(Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

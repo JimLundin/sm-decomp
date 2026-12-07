@@ -31,7 +31,7 @@ fn room() -> passage::Room {
         tileset: None,
         entry: crate::production::shaft_entry::State::default(),
         geometry: empty_world(),
-        places: world_blocks::Places::default(),
+        places: tilemap::Places::default(),
         screens: crate::production::tests::screens(),
         camera: inputs(types::Buttons::default()).camera,
     }

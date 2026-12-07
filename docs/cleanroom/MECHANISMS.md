@@ -138,7 +138,7 @@ the next cursor if the program continues and an ordered list of events whose pay
 from the program. The shared execution rules are in [TheScriptsRun][program].
 
 A family identifies the part of `Family::Shows` that [a look pack may replace][packs].
-In `world_blocks::block_program`, a replacement names an existing show, line and cell. It
+In `tilemap::block_program`, a replacement names an existing show, line and cell. It
 changes that cell's look. Qualify `program::Family` and `program::Event` at use sites to distinguish them
 from the types of the same name at the crate root. Use `Family::Hold` for the show's hold type
 and `Flow::Hold` for the owner's answer.

@@ -11,7 +11,7 @@ data = { path = "../data" }
 samus_appearance = { path = "../clean/samus_appearance" }
 types = { path = "../clean/types" }
 scenes = { path = "../clean/scenes" }
-world_blocks = { path = "../clean/world_blocks" }
+tilemap = { path = "../clean/tilemap" }
 enum-map.workspace = true
 sha2.workspace = true
 serde = { workspace = true, features = ["derive"] }

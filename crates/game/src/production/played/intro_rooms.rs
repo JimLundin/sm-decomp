@@ -56,7 +56,7 @@ impl Room {
                     .ok_or(Fault::Layout)
             })
             .collect::<Result<Vec<_>, _>>()?;
-        let cells = world_blocks::RoomCells::new(width, cells).ok_or(Fault::Layout)?;
+        let cells = tilemap::RoomCells::new(width, cells).ok_or(Fault::Layout)?;
         let content_of = room_loading::content([]);
         let world = MovementWorld::new(cells, content_of, Vec::new()).map_err(|_| Fault::Layout)?;
         Ok(Self { opened, world })

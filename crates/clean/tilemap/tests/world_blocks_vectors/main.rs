@@ -7,6 +7,17 @@ use core::num;
 
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer};
+use tilemap::block_program::{
+    Becomes, Blocks, ContentRefusal, Direction, LookReplacement, LookSlot, OwnStep, PatternCell,
+    PatternLine, Reaction, SoundRequest, content_frames,
+};
+use tilemap::{
+    Answer, Bodies, BodySpan, CellMet, Change, DoorLeads, FirstStep, Frame, HitRule, HoldUntilRun,
+    Line, Meeting, OtherDraw, OtherParts, PLACE_COUNT, Place, PlaceNumber, Placement, Places,
+    Refused, Report, Request, RoomCells, RoomContent, Row, Rules, Run, Running, SCREEN_COUNT,
+    ScreenChange, Screens, ScreensAtStart, ScreensSize, ScrollReaction, SlopeShape, SpanStart,
+    SpanWay, Start, Starter, State, SurfaceDepth, TouchRule, Touched, View,
+};
 use types::program::{self, At, Cursor, Frames, Program, StepIndex};
 use types::room_cell::{
     CellKind, DoorMark, DoorPlace, Inside, Mark, MarkMeaning, OtherMetAs, ReactingBody,
@@ -15,17 +26,6 @@ use types::room_cell::{
 use types::{
     Block, Cell, Family, Flip, GridCell, Heading, HitBy, Look, MetAs, Motion, Pair, Picture, Point,
     ScreenKind, Script, Set, Slope, SlopeFaces, SlopeFactor, Way,
-};
-use world_blocks::block_program::{
-    Becomes, Blocks, ContentRefusal, Direction, LookReplacement, LookSlot, OwnStep, PatternCell,
-    PatternLine, Reaction, SoundRequest, content_frames,
-};
-use world_blocks::{
-    Answer, Bodies, BodySpan, CellMet, Change, DoorLeads, FirstStep, Frame, HitRule, HoldUntilRun,
-    Line, Meeting, OtherDraw, OtherParts, PLACE_COUNT, Place, PlaceNumber, Placement, Places,
-    Refused, Report, Request, RoomCells, RoomContent, Row, Rules, Run, Running, SCREEN_COUNT,
-    ScreenChange, Screens, ScreensAtStart, ScreensSize, ScrollReaction, SlopeShape, SpanStart,
-    SpanWay, Start, Starter, State, SurfaceDepth, TouchRule, Touched, View,
 };
 
 pub mod support {
@@ -1752,7 +1752,7 @@ fn motion_content(
             } else {
                 DoorLeads::Nowhere
             };
-            world_blocks::DoorExit {
+            tilemap::DoorExit {
                 key: DoorPlace(key),
                 exit,
             }

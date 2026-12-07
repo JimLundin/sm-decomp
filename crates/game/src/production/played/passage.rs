@@ -15,8 +15,8 @@ pub struct Room {
     pub tileset: Option<data::id::TilesetId>,
     pub entry: shaft_entry::State,
     pub geometry: crate::production::world::MovementWorld,
-    pub places: world_blocks::Places,
-    pub screens: world_blocks::Screens,
+    pub places: tilemap::Places,
+    pub screens: tilemap::Screens,
     pub camera: CameraInputs,
 }
 

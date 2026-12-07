@@ -1,15 +1,15 @@
 use super::*;
 use crate::production::tests::{cell, content};
 use crate::production::world::MovementWorld;
+use tilemap::{SlopeShape, SurfaceDepth};
 use types::room_cell::{CellKind, Mark, ReactingBody, ReactingKind, ReactsTo};
-use world_blocks::{SlopeShape, SurfaceDepth};
 
 fn qualified(kind: CellKind, flip: types::Flip, shape: SlopeShape, at: Cell) -> bool {
     let mut one = cell(kind);
     if let Mark::Slope(mark) = &mut one.mark {
         mark.geometry = shape.oriented(flip);
     }
-    let cells = world_blocks::RoomCells::new(1, vec![one]).unwrap();
+    let cells = tilemap::RoomCells::new(1, vec![one]).unwrap();
     let world = MovementWorld::new(cells, content(), vec![]).unwrap();
     let guard = Guard {
         world: world.within_rows(),

@@ -38,7 +38,7 @@ part as its requests, among this part's own, in the frame's order (§7).
 game runs (ARCHITECTURE D13), whose one interpreter lives in `types::program`. `types` has no
 catalogue, so this spec states the programs' step rules (`TheScriptsRun`, and the cases under
 "The shared steps' cases"), and each later domain whose scripts are programs points to them. This
-replaces world_blocks' own script runner: the walk in `Running::advance` (`places.rs`), the
+replaces tilemap's own script runner: the walk in `Running::advance` (`places.rs`), the
 script's step `Step` and the wait `Frames` with its bound `MOST_FRAMES` (reactions.rs), and the
 first step's index `FirstStep::index` (`rules.rs`). The importer supplies the same program rows
 to the block owner and to the native import witness. This replaces the duplicate step and

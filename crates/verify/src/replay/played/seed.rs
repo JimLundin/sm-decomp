@@ -140,7 +140,7 @@ pub(super) fn room(
         tileset,
         entry: crate::replay::shaft_entry::seeded(record)?,
         geometry: inputs.geometry.clone(),
-        places: world_blocks::Places::default(),
+        places: tilemap::Places::default(),
         screens: screens(seed)?,
         camera: inputs.camera.clone(),
     };
@@ -170,7 +170,7 @@ fn imported_room<'a>(seed: &[u8], world: &'a world::World) -> Result<&'a world::
     world.room(id).ok_or_else(bad)
 }
 
-fn screens(seed: &[u8]) -> Result<world_blocks::Screens, Outcome> {
+fn screens(seed: &[u8]) -> Result<tilemap::Screens, Outcome> {
     let bad = || data_failure(None, "played blocks screens");
     let size = |offset| {
         word(
@@ -182,8 +182,8 @@ fn screens(seed: &[u8]) -> Result<world_blocks::Screens, Outcome> {
         )
         .and_then(|screens| u8::try_from(screens).map_err(|_| bad()))
     };
-    Ok(world_blocks::Screens {
-        size: world_blocks::ScreensSize::new(size(0x07a9)?, size(0x07ab)?).ok_or_else(bad)?,
+    Ok(tilemap::Screens {
+        size: tilemap::ScreensSize::new(size(0x07a9)?, size(0x07ab)?).ok_or_else(bad)?,
         kinds: screen_kinds(seed)?.try_into().map_err(|_| bad())?,
     })
 }

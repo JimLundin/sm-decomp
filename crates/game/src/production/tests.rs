@@ -108,10 +108,10 @@ pub(super) fn cell(kind: types::room_cell::CellKind) -> types::room_cell::RoomCe
     }
 }
 
-pub(super) fn content() -> world_blocks::RoomContent {
-    super::room_loading::content([world_blocks::DoorExit {
+pub(super) fn content() -> tilemap::RoomContent {
+    super::room_loading::content([tilemap::DoorExit {
         key: types::room_cell::DoorPlace(0),
-        exit: world_blocks::DoorLeads::ToAnotherRoom(types::DoorwayId(0)),
+        exit: tilemap::DoorLeads::ToAnotherRoom(types::DoorwayId(0)),
     }])
 }
 
@@ -119,7 +119,7 @@ pub(super) fn terrain(
     width: u8,
     kinds: impl IntoIterator<Item = types::room_cell::CellKind>,
 ) -> world::MovementWorld {
-    let cells = world_blocks::RoomCells::new(width, kinds.into_iter().map(cell).collect()).unwrap();
+    let cells = tilemap::RoomCells::new(width, kinds.into_iter().map(cell).collect()).unwrap();
     world::MovementWorld::new(cells, content(), Vec::new()).unwrap()
 }
 
@@ -298,10 +298,10 @@ fn falling_pad_chart_cancels_the_dash_only_on_the_fallback() {
     }
 }
 
-pub(super) fn screens() -> world_blocks::Screens {
-    world_blocks::Screens {
-        size: world_blocks::ScreensSize::new(1, 1).unwrap(),
-        kinds: [types::ScreenKind::Closed; world_blocks::SCREEN_COUNT],
+pub(super) fn screens() -> tilemap::Screens {
+    tilemap::Screens {
+        size: tilemap::ScreensSize::new(1, 1).unwrap(),
+        kinds: [types::ScreenKind::Closed; tilemap::SCREEN_COUNT],
     }
 }
 
