@@ -5,6 +5,7 @@ use core::num;
 use std::collections::BTreeMap;
 
 use enum_map::enum_map;
+use render::plane::{PlaneAngle, PlanePose, PlaneZoom, transform};
 use render::sprite_budget::{Draw, Pieces};
 use scenes::explosion::state::{
     ArtSet, AsteroidContent, AsteroidField, BackdropContent, BackdropFrame, Burst, BurstFamily,
@@ -19,7 +20,6 @@ use scenes::explosion::{
 use serde::Deserialize;
 use types::colour_effects::ColourEffectRef;
 use types::light::{FadeCount, Level, ScreenLight};
-use types::plane::{PlaneAngle, PlanePose, PlaneZoom, transform};
 use types::{Fixed, Pair, program};
 
 const SUBPIXELS_PER_PIXEL: f64 = 65_536.0;

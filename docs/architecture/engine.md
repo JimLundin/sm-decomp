@@ -50,7 +50,7 @@ entry here becomes landed.
 | Her supplies, `Supplies` | energy capacity, the reserve and each ammunition's count and capacity | `types::supplies` | #1138 | landed | a copy of her energy, a count and capacity pair, or an ammunition or selection enum |
 | Sets of her poses, `PoseSet` | a set of poses, matched on each of a pose's parts | `types` | #1174 | planned | a pose matcher or a table of pose classes |
 | Her dress, `Dress`, and the medium, `Felt` | her suit and spin from her items, and the medium as her suit feels it | `types::dress`, `types::medium` | #1172 | planned | its own suit or spin from items, or a liquid table |
-| The plane's transform, `types::plane` | the rotated and zoomed plane's pose and its transform | `types::plane` | #1182 | landed | a rotate-and-zoom matrix, a sine table or a plane pose type |
+| The plane's transform, `render::plane` | the rotated and zoomed plane's pose and its transform | `render::plane` | #1182 | landed | a rotate-and-zoom matrix, a sine table or a plane pose type |
 | Collision boxes and overlap rules, `types::collision` | boxes, edges and the three overlap rules | `types::collision` | #1176 | planned | its own hitbox, contact box table or overlap test |
 | The weapon table, `WeaponRow` | each beam, missile and bomb as a row with its motion | `types::weapons` | #1171 | planned | a fire, flight or burst function per weapon, or a match on the weapon's kind |
 | The behaviour catalogue, read from the spec | the behaviour entries, read from the spec by one test per crate | `vector_file::spec` | #1183 | landed | a catalogue struct of its own |
@@ -176,9 +176,9 @@ slope cell holds its resolved `TerrainGeometry` and its flag. Checkpoints keep t
   times, data's `Dress` and `SpinSprite`, and appearance's `Liquid`. About -114 lines now; the
   medium adds about 55 with the first liquids round.
 
-### The plane's transform: `types::plane` (#1182)
+### The plane's transform: `render::plane` (#1182)
 
-- **Lives in** `crates/clean/types/src/plane.rs`. The observer's `PlaneTransforms`
+- **Lives in** `crates/clean/render/src/plane.rs`. The observer's `PlaneTransforms`
   entry goes in `docs/behaviours/plane.md`.
 - **Holds** `PlanePose` (angle and zoom) and `transform`, which gives the plane's matrix.
 - **Replaces** flight's and Zebes' copies of the rule, game's conversion for the explosion, and

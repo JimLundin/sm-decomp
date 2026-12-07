@@ -1,4 +1,4 @@
-use types::plane::PlanePose;
+use render::plane::PlanePose;
 
 use crate::zebes::report::{BeginLandingSiteLoad, LandingHandoff, Requests, RestoreFullEnergy};
 use crate::zebes::state::{PlacedPictures, ZebesStage, ZebesState};

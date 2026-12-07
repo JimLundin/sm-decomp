@@ -3,7 +3,7 @@ use core::f64::consts::TAU;
 use serde::de::value::{Error, U16Deserializer};
 
 use super::*;
-use crate::{PIXEL, Parts};
+use types::{PIXEL, Parts};
 
 #[test]
 fn angles_wrap_and_ratios_truncate_towards_zero() {

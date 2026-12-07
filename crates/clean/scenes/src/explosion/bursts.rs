@@ -5,7 +5,7 @@ use crate::explosion::state::{
     SpriteDrawing,
 };
 use enum_map::EnumMap;
-use types::plane::fixed_at;
+use render::plane::fixed_at;
 use types::{Fixed, Pair, program};
 
 #[derive(Clone, Copy, Debug)]

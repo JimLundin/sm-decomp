@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 
 use enum_map::EnumMap;
+use render::plane::{PlaneAngle, PlanePose, PlaneZoom, transform};
 use scenes::zebes::{
     CaptionAge, ColourEffectRequest, FrameAdvance, HoldFrames, MosaicWidth, PictureMotion,
     PlacedPictures, QuarterBeat, Rules, StartingPalette, UpwardSpeed, ZebesPicture, ZebesReport,
@@ -11,7 +12,6 @@ use scenes::zebes::{
 use serde::Deserialize;
 use types::colour_effects::ColourEffectRef;
 use types::light::{FadeCount, Level, ScreenLight};
-use types::plane::{PlaneAngle, PlanePose, PlaneZoom, transform};
 use types::zebes::{
     CaptionContent, CaptionHolds, DrawingPages, PageRefs, PaletteRef, PixelPoint, PlacedPicture,
     PlanetPictures, SpriteGraphicsRef, SpritePictureRef, StarField, SubtitleChoice,

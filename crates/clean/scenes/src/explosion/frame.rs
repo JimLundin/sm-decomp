@@ -1,5 +1,5 @@
 use crate::explosion::state::{ExplosionScene, ExplosionStage, ExplosionState};
-use types::plane::{PlaneTransform, transform};
+use render::plane::{PlaneTransform, transform};
 
 use crate::cut::CutEnd;
 use crate::explosion::draws::{self, OriginOutsideRows, SceneDraw};

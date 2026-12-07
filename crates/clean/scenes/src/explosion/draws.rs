@@ -2,9 +2,9 @@ use crate::explosion::state::{
     AsteroidField, BackdropFrame, BurstId, DrawingReference, ExplosionScene, ExplosionStage,
     ExplosionState, PictureColours, PieceOffset, SpriteDrawing,
 };
+use render::plane::whole_pixel;
 use render::sprite_budget::{Draw, Pieces};
 use types::Pair;
-use types::plane::whole_pixel;
 
 use crate::explosion::{bursts, sky};
 

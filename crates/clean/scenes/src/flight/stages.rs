@@ -6,8 +6,8 @@ use crate::flight::state::{
     DriftingSprite, FlightMusic, FlightSprites, FlightStage, Keystroke, LabelProgram, Scene,
     SceneSetup, SpritePlacement, StarRush, State, TuneDelay, TypedLetter, VortexSprite, place_at,
 };
+use render::plane::{PlaneAngle, PlanePose, PlaneZoom};
 use types::light::{Progress, ScreenLight};
-use types::plane::{PlaneAngle, PlanePose, PlaneZoom};
 use types::program::{self, Cursor};
 use types::{Colour, Fixed, Pair, Parts};
 

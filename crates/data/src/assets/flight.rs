@@ -1,9 +1,9 @@
+pub use render::plane::{PlaneAngle, PlaneZoom};
 pub use scenes::flight::state::{
     Drift, Drifter, Keystroke, LabelPlace, LabelProgram, Look, PieceOffset, RushSpeed, Scene,
     SceneSetup, SceneTurn, SpriteLooks, SpritePlacement, SpriteWrap, TypedLetter, VortexLook,
     VortexProgram, WholePlace,
 };
-pub use types::plane::{PlaneAngle, PlaneZoom};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SpriteArt {

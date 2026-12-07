@@ -1,4 +1,5 @@
-use types::{Pair, plane::PlaneTransform};
+use render::plane::PlaneTransform;
+use types::Pair;
 
 use crate::state::video::{Registers, Scroll};
 
@@ -18,10 +19,8 @@ pub const fn write(registers: &mut Registers, transform: PlaneTransform, origin:
 mod tests {
     use super::write;
     use crate::state::video::{BgMode, Scroll, Video};
-    use types::{
-        Pair,
-        plane::{PlaneMatrix, PlaneTransform},
-    };
+    use render::plane::{PlaneMatrix, PlaneTransform};
+    use types::Pair;
 
     #[test]
     fn a_signed_plane_reaches_the_display_registers() {
