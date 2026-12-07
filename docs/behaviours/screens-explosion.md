@@ -346,7 +346,7 @@ offset from the drawing's origin, in signed whole pixels. A column offset is −
   - `StationBreaks` (`STATION_DRIFT`, `drift`, `recede`)
   - `StationBrightens` (`STATION_DRIFT`, `drift`, `recede`)
 - [src/hold.rs](../../crates/clean/scenes/src/hold.rs)
-  - `SpaceHolds` (`HoldFrames`, `Rules::SPACE_REFERENCE`, `Rules::hold_frames`, `SPACE_HOLD_FRAMES`)
+  - `SpaceHolds` (`Frames`, `Rules::SPACE_REFERENCE`, `Rules::hold_frames`, `SPACE_HOLD_FRAMES`)
 - [src/music.rs](../../crates/clean/scenes/src/music.rs)
   - `StationAwaitsMusic` (`TrackReply`)
 - [clean/render/src/piece.rs](../../crates/clean/render/src/piece.rs)

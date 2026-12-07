@@ -17,7 +17,13 @@ bounded_quantity! {
 impl Frames {
     pub const ONE: Self = Self(Bounded::LOWEST);
 
-    const fn less_one(self) -> Option<Self> {
+    #[must_use]
+    pub const fn of<const FRAMES: u16>() -> Self {
+        Self(Bounded::constant::<FRAMES>())
+    }
+
+    #[must_use]
+    pub const fn less_one(self) -> Option<Self> {
         Self::admitted(self.0.predecessor())
     }
 }

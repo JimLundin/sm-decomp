@@ -12,11 +12,12 @@ use scenes::zebes::content::{
     TileGraphicsRef, TileMapRef, ZebesScene,
 };
 use scenes::zebes::{
-    CaptionAge, ColourEffectRequest, FrameAdvance, HoldFrames, MosaicWidth, PictureMotion,
-    PlacedPictures, QuarterBeat, Rules, StartingPalette, UpwardSpeed, ZebesPicture, ZebesReport,
-    ZebesStage, ZebesState, ZebesView,
+    CaptionAge, ColourEffectRequest, FrameAdvance, MosaicWidth, PictureMotion, PlacedPictures,
+    QuarterBeat, Rules, StartingPalette, UpwardSpeed, ZebesPicture, ZebesReport, ZebesStage,
+    ZebesState, ZebesView,
 };
 use serde::Deserialize;
+use types::program::Frames;
 use types::{Fixed, Pair, Parts};
 
 const NAMES: [&str; 23] = [
@@ -267,7 +268,7 @@ fn stage(snapshot: &Snapshot) -> ZebesStage {
         "Banking" => ZebesStage::Banking,
         "Leftward" => ZebesStage::Leftward,
         "Still" => ZebesStage::Still {
-            hold: HoldFrames::new(snapshot.hold.unwrap()).unwrap(),
+            hold: Frames::new(snapshot.hold.unwrap()).unwrap(),
         },
         "Sliding" => ZebesStage::Sliding,
         "Leaving" => ZebesStage::Leaving,
@@ -508,7 +509,7 @@ fn run(sample: &SampleScene, vector: &Vector) {
         .rules
         .as_ref()
         .map_or(Rules::PLANET_REFERENCE, |rules| Rules {
-            hold_frames: HoldFrames::new(rules.hold_frames).unwrap(),
+            hold_frames: Frames::new(rules.hold_frames).unwrap(),
         });
     let subtitles = if vector.subtitle == Some(true) {
         SubtitleChoice::WithJapanese
@@ -633,7 +634,7 @@ fn the_subtitle_shows_only_when_chosen() {
 fn the_hold_lasts_the_adjusted_frames() {
     for frames in [1, 3, 64, 200] {
         let rules = Rules {
-            hold_frames: HoldFrames::new(frames).unwrap(),
+            hold_frames: Frames::new(frames).unwrap(),
         };
         let (stages, _) = fly(SubtitleChoice::EnglishOnly, rules);
         let still = stages.iter().filter(|name| *name == "Still").count();

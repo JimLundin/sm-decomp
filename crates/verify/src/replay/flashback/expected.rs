@@ -14,10 +14,11 @@ use render::budget::Placing;
 use render::{Colour, RowColours};
 use scenes::flashback::{
     Brain, BrainPhase, BreathStep, BurstPlace, BurstStep, ClipProgress, DrawRank, EncounterState,
-    FlashBeats, FlashContents, FlashRow, FlashbackBurst, HoldBeats, ImagePalette, PairSchedule,
-    PendingStart, PriorHits, Ring, RingPair, RingPath, RingStep, RoomBackgroundY, ShakeBeats,
+    FlashBeats, FlashContents, FlashRow, FlashbackBurst, ImagePalette, PairSchedule, PendingStart,
+    PriorHits, Ring, RingPair, RingPath, RingStep, RoomBackgroundY, ShakeBeats,
 };
 use std::collections::BTreeSet;
+use types::program::Frames;
 use types::{Pair, Parts, Side, fixed};
 
 const BACKGROUND_Y: usize = 0x1997;
@@ -221,7 +222,7 @@ pub(super) fn decode(record: &FrameRecord, starting: bool) -> Option<EncounterSt
         if pointer == 0 {
             continue;
         }
-        let hold = HoldBeats::new(at(HOLD))?;
+        let hold = Frames::new(at(HOLD))?;
         let progress = at(0x1b7d);
         let routine = at(0x1b3d);
         let rank = DrawRank(14_u8.saturating_sub(slot));
@@ -288,7 +289,7 @@ pub(super) fn decode(record: &FrameRecord, starting: bool) -> Option<EncounterSt
     Some(state)
 }
 
-fn brain(at: impl Fn(usize) -> u16, hold: HoldBeats) -> Option<Brain> {
+fn brain(at: impl Fn(usize) -> u16, hold: Frames) -> Option<Brain> {
     let progress = at(0x1b7d);
     if (at(0x1a7d), at(0x1a9d), at(0x1abd)) != (56, 111, 0xe00) {
         return None;

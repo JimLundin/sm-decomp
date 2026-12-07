@@ -1,4 +1,5 @@
 use core::num;
+use types::program::Frames;
 
 use enum_map::EnumMap;
 use types::Pair;
@@ -7,7 +8,7 @@ use crate::flashback::brain::BRAIN_ORIGIN;
 use crate::flashback::clip;
 use crate::flashback::ranks;
 use crate::flashback::state::{
-    BurstPlace, BurstStep, ClipProgress, EncounterState, FlashbackBurst, HoldBeats,
+    BurstPlace, BurstStep, ClipProgress, EncounterState, FlashbackBurst,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -26,7 +27,7 @@ impl BurstSize {
 struct BurstStart {
     size: BurstSize,
     offset: Pair<i16>,
-    delay: HoldBeats,
+    delay: Frames,
 }
 
 const NEAR_DELAY_BEATS: u16 = 1;
@@ -56,54 +57,54 @@ const fn burst_start(place: BurstPlace) -> BurstStart {
         BurstPlace::Near => BurstStart {
             size: BurstSize::Small,
             offset: NEAR,
-            delay: HoldBeats::of::<NEAR_DELAY_BEATS>(),
+            delay: Frames::of::<NEAR_DELAY_BEATS>(),
         },
         BurstPlace::Low => BurstStart {
             size: BurstSize::Small,
             offset: LOW,
-            delay: HoldBeats::of::<LOW_DELAY_BEATS>(),
+            delay: Frames::of::<LOW_DELAY_BEATS>(),
         },
         BurstPlace::High => BurstStart {
             size: BurstSize::Small,
             offset: HIGH,
-            delay: HoldBeats::of::<HIGH_DELAY_BEATS>(),
+            delay: Frames::of::<HIGH_DELAY_BEATS>(),
         },
         BurstPlace::Centre => BurstStart {
             size: BurstSize::Large,
             offset: CENTRE,
-            delay: HoldBeats::of::<CENTRE_DELAY_BEATS>(),
+            delay: Frames::of::<CENTRE_DELAY_BEATS>(),
         },
         BurstPlace::UpperRight => BurstStart {
             size: BurstSize::Large,
             offset: UPPER_RIGHT,
-            delay: HoldBeats::of::<UPPER_RIGHT_DELAY_BEATS>(),
+            delay: Frames::of::<UPPER_RIGHT_DELAY_BEATS>(),
         },
         BurstPlace::LowerLeft => BurstStart {
             size: BurstSize::Large,
             offset: LOWER_LEFT,
-            delay: HoldBeats::of::<LOWER_LEFT_DELAY_BEATS>(),
+            delay: Frames::of::<LOWER_LEFT_DELAY_BEATS>(),
         },
         BurstPlace::UpperLeft => BurstStart {
             size: BurstSize::Large,
             offset: UPPER_LEFT,
-            delay: HoldBeats::of::<UPPER_LEFT_DELAY_BEATS>(),
+            delay: Frames::of::<UPPER_LEFT_DELAY_BEATS>(),
         },
         BurstPlace::LowerRight => BurstStart {
             size: BurstSize::Large,
             offset: LOWER_RIGHT,
-            delay: HoldBeats::of::<LOWER_RIGHT_DELAY_BEATS>(),
+            delay: Frames::of::<LOWER_RIGHT_DELAY_BEATS>(),
         },
     }
 }
 
-const fn image_hold(size: BurstSize) -> HoldBeats {
+const fn image_hold(size: BurstSize) -> Frames {
     match size {
-        BurstSize::Small => HoldBeats::of::<SMALL_IMAGE_HOLD_BEATS>(),
-        BurstSize::Large => HoldBeats::of::<LARGE_IMAGE_HOLD_BEATS>(),
+        BurstSize::Small => Frames::of::<SMALL_IMAGE_HOLD_BEATS>(),
+        BurstSize::Large => Frames::of::<LARGE_IMAGE_HOLD_BEATS>(),
     }
 }
 
-const BLANK_HOLD: HoldBeats = HoldBeats::of::<BLANK_HOLD_BEATS>();
+const BLANK_HOLD: Frames = Frames::of::<BLANK_HOLD_BEATS>();
 
 const fn next_burst_step(step: BurstStep) -> BurstStep {
     match step {

@@ -1,4 +1,6 @@
-use render::light::{AtEnd, Due, FadeCount, FadeRow, Levels, Pace, Way};
+use render::light::{AtEnd, Due, FadeCount, FadeRow, Levels, Pace};
+
+use crate::fading::FadeBothWays;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rules {
@@ -11,15 +13,15 @@ impl Rules {
     };
 
     pub(crate) const fn picture_brightens(self) -> FadeRow {
-        FadeRow {
-            way: Way::Brighten,
-            ..self.picture_darkens()
-        }
+        self.picture_fade().brightens()
     }
 
     pub(crate) const fn picture_darkens(self) -> FadeRow {
-        FadeRow {
-            way: Way::Darken,
+        self.picture_fade().darkens()
+    }
+
+    const fn picture_fade(self) -> FadeBothWays {
+        FadeBothWays {
             step: Levels::ONE,
             pace: Pace {
                 restart: self.rhythm,
