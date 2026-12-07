@@ -131,7 +131,7 @@ pub(super) fn frame(
         appearance,
         appearance_content,
         &rules.appearance,
-        &animation::frame_of_play(
+        &player::appearance::AppearanceFrame::of_play(
             player::appearance_inputs(
                 playing,
                 selected,
