@@ -1,10 +1,10 @@
 use crate::movement::refused::{Asked, Question, Refused};
 use crate::movement::tick::Tick;
+use crate::movement::travel::TravelDistance;
 use core::num::Wrapping;
 use types::{
     Block, Cell, Fixed, GridCell, Heading, Hitbox, Pair, Parity, Parts, Position, Px, Radius,
-    Slope, SlopeFaces, Span, SpanLength, SpanWay, Touch, TravelDistance, Way, World, ZERO, fixed,
-    px,
+    Slope, SlopeFaces, Span, SpanLength, SpanWay, Touch, Way, World, ZERO, fixed, px,
 };
 
 const ONE: Px = Wrapping(1);

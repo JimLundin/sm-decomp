@@ -1,6 +1,6 @@
 use super::samus::key::Pose;
 use super::samus::{FrameNumber, SpriteId, SpriteSheet};
-use types::FiringDirection;
+use player::movement::FiringDirection;
 
 pub const FLIGHT_HEADINGS: [FiringDirection; 10] = [
     FiringDirection::UpFacingRight,

@@ -1,6 +1,7 @@
 use super::{MovementContent, ProductionFault, Unsupported};
+use player::movement::FiringDirection;
 use serde::{Deserialize, Serialize};
-use types::{Buttons, ClipEnd, FiringDirection, Item, Parity, Pose, Radius, Set, Sprite};
+use types::{Buttons, ClipEnd, Item, Parity, Pose, Radius, Set, Sprite};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MovementInputs {

@@ -1,12 +1,10 @@
 use super::super::{intro::Fault, intro_missiles as missiles, intro_rooms as rooms};
 use crate::weapons_projectiles_bridge::heading;
+use player::movement::{Direction, DirectionalTravels, FiringDirection};
 use projectiles as w1;
 use types::save_files::Binding;
 use types::supplies::Stock;
-use types::{
-    Action, Body, ControllerButton, Direction, DirectionalTravels, FiringDirection, Parts, Set,
-    button,
-};
+use types::{Action, Body, ControllerButton, Parts, Set, button};
 
 pub(super) const VIEW: w1::ScreenOrigin = w1::ScreenOrigin(w1::Axes { x: 0, y: 0 });
 

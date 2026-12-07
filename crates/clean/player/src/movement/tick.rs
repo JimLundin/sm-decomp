@@ -15,7 +15,7 @@ pub struct MovementFrame<'a> {
     pub elevator_moving: bool,
     pub parity: Parity,
     pub animation_ends: Option<ClipEnd>,
-    pub cannon_heading: &'a dyn Fn(Pose) -> Option<types::FiringDirection>,
+    pub cannon_heading: &'a dyn Fn(Pose) -> Option<crate::movement::change::FiringDirection>,
 }
 
 pub struct Tick<'a, W> {

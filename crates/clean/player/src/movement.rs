@@ -19,14 +19,11 @@ mod touchdown;
 mod travel;
 mod vertical;
 
-pub use types::{
-    FloorResponse, FloorResponseKind, QueueAllowance, SoundIdentity, SoundLibrary, SoundRequest,
-    VerticalSpeed,
-};
+pub use types::{QueueAllowance, SoundIdentity, SoundLibrary, SoundRequest, VerticalSpeed};
 
-pub use travel::{TravelKind, TravelledDistances};
-pub use types::{Direction, DirectionalTravels, FiringDirection, TravelDistance};
+pub use travel::{Direction, DirectionalTravels, TravelDistance, TravelKind, TravelledDistances};
 
+pub use change::FiringDirection;
 pub use chart::{Choice, Decider, Moment};
 pub use created::NewSamus;
 pub use getaway::{DeferredMotion, Getaway, GetawaySlowdown};
@@ -40,5 +37,6 @@ pub use samus::{Choices, Outcome, Samus, Seat, StandingAnimation, WallTest};
 pub use situation::UnknownPose;
 pub use step::MovementMoves;
 pub use tick::MovementFrame;
+pub use touchdown::{FloorResponse, FloorResponseKind};
 pub use types::{Hit, PushFrames};
 pub use vertical::{Phase, Vertical};

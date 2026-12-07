@@ -630,9 +630,9 @@ pub(super) const NAMES: [&str; 14] = [
 fn expected_field(
     wram: &[u8],
     field: &str,
-    travels: &types::DirectionalTravels,
+    travels: &player::movement::DirectionalTravels,
 ) -> Result<Observation, Outcome> {
-    use types::Direction;
+    use player::movement::Direction;
 
     let quantity = |value: i64| Ok(Observation::quantity(field, value));
     let fixed_at = |whole, fraction| quantity(i64::from(fixed(wram, whole, fraction)?.0));

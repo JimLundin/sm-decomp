@@ -734,18 +734,26 @@ impl ExpectedFloor {
     }
 }
 
-fn show_floor(response: Option<types::FloorResponse>) -> String {
+fn show_floor(response: Option<player::movement::FloorResponse>) -> String {
     let Some(r) = response else {
         return "None".to_owned();
     };
     let (kind, count) = match r.kind {
-        types::FloorResponseKind::UprightTouchdown => (FloorKindName::UprightTouchdown, None),
-        types::FloorResponseKind::BallSettles => (FloorKindName::BallSettles, None),
-        types::FloorResponseKind::SpringHop => (FloorKindName::SpringHop, None),
-        types::FloorResponseKind::Rebound(b) => (FloorKindName::Rebound, Some(bounces(b))),
-        types::FloorResponseKind::ChangingBodyStops => (FloorKindName::ChangingBodyStops, None),
-        types::FloorResponseKind::TurningStops => (FloorKindName::TurningStops, None),
-        types::FloorResponseKind::GroundedBallStops => (FloorKindName::GroundedBallStops, None),
+        player::movement::FloorResponseKind::UprightTouchdown => {
+            (FloorKindName::UprightTouchdown, None)
+        }
+        player::movement::FloorResponseKind::BallSettles => (FloorKindName::BallSettles, None),
+        player::movement::FloorResponseKind::SpringHop => (FloorKindName::SpringHop, None),
+        player::movement::FloorResponseKind::Rebound(b) => {
+            (FloorKindName::Rebound, Some(bounces(b)))
+        }
+        player::movement::FloorResponseKind::ChangingBodyStops => {
+            (FloorKindName::ChangingBodyStops, None)
+        }
+        player::movement::FloorResponseKind::TurningStops => (FloorKindName::TurningStops, None),
+        player::movement::FloorResponseKind::GroundedBallStops => {
+            (FloorKindName::GroundedBallStops, None)
+        }
     };
     format!("{kind:?} {count:?} {}", speed_y(r.speed.0).show())
 }

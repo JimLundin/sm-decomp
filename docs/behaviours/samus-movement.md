@@ -2842,6 +2842,7 @@ collision body and speed content come from the existing pose and room inputs.
 ## Source references
 
 - [src/movement/change.rs](../../crates/clean/player/src/movement/change.rs)
+  - `TransitionFiringAim` (`FiringDirection`)
   - `WallJump` (`Samus::take_pose`)
 - [src/movement/collide.rs](../../crates/clean/player/src/movement/collide.rs)
   - `TravelledDistances` (`Axis::signed_travel`, `Moved::accepted`)
@@ -2862,6 +2863,8 @@ collision body and speed content come from the existing pose and room inputs.
   - `WallJump`
 - [src/movement/refused.rs](../../crates/clean/player/src/movement/refused.rs)
   - `TheRoomRefuses` (module, `Question`, `Refused`)
+- [src/movement/rules.rs](../../crates/clean/player/src/movement/rules.rs)
+  - `Landing` (`Bounces`)
 - [src/movement/samus.rs](../../crates/clean/player/src/movement/samus.rs)
   - `AcceptedFloorResponse` (`Outcome::floor_response`)
   - `AimingAndShooting`, `AnimationEnds`, `WallJump` (`Outcome::appearance_moves`)
@@ -2878,10 +2881,12 @@ collision body and speed content come from the existing pose and room inputs.
     `MovementFrame::sprite_before_movement`)
   - `TransitionFiringAim` (`MovementFrame::cannon_heading`)
 - [src/movement/touchdown.rs](../../crates/clean/player/src/movement/touchdown.rs)
+  - `AcceptedFloorResponse` (`FloorResponse`, `FloorResponseKind`)
   - `TouchdownRequests` (`HARD_SPEED`, `LANDING_ALLOWANCE`, `LIBRARY_3`, module, `opportunities`,
     `request`)
 - [src/movement/travel.rs](../../crates/clean/player/src/movement/travel.rs)
-  - `TravelledDistances` (module, `TravelKind`, `TravelledDistances`, `TravelledDistances::default`,
+  - `TravelledDistances` (`Direction`, `DirectionalTravels`, module, `TravelDistance`,
+    `TravelDistance::ZERO`, `TravelKind`, `TravelledDistances`, `TravelledDistances::default`,
     `TravelledDistances::fresh`, `TravelledDistances::record`, `TravelledDistances::refresh`)
 - [tests/samus_movement_ordinary.rs](../../crates/clean/player/tests/samus_movement_ordinary.rs)
   - `Jumping` (`a_passage_then_an_active_frame_keep_one_history`,
@@ -2910,16 +2915,12 @@ collision body and speed content come from the existing pose and room inputs.
   - `TransitionFiringAim` (`every_firing_direction_is_published_and_checkpointed_unchanged`)
   - `WallJump` (`recorded_choice_tells_a_same_pose_choice_from_none`)
 - [clean/types/src/lib.rs](../../crates/clean/types/src/lib.rs)
-  - `AcceptedFloorResponse` (`FloorResponse`, `FloorResponseKind`, `VerticalSpeed`)
+  - `AcceptedFloorResponse` (`VerticalSpeed`)
   - `HerMotionAsksSpans` (`GridCell`, `GridCell::holding`, `Span`, `Span::one`, `SpanLength`,
     `SpanLength::across`, `SpanWay`, `World::span`)
-  - `Landing` (`Bounces`)
   - `OtherBlockKinds` (`World::lets_through`)
   - `PushTime` (`PushFrames`, `PushFrames::less_one`)
   - `SlopesSlowTheWalk` (`SlopeFactor`)
   - `SolidEnemies` (`World::solid_enemies`)
   - `TheRoomRefuses` (`World::Reason`)
   - `TouchdownRequests` (`QueueAllowance`, `SoundIdentity`, `SoundRequest`)
-  - `TransitionFiringAim` (`FiringDirection`)
-  - `TravelledDistances` (`Direction`, `DirectionalTravels`, `TravelDistance`,
-    `TravelDistance::ZERO`)

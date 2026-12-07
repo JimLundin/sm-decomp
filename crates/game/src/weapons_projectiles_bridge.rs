@@ -2,9 +2,9 @@ use data::assets::projectile as asset;
 use data::assets::samus::map;
 use data::pose::PoseId;
 use enum_map::EnumMap;
+use player::movement::FiringDirection;
 use projectiles as beam;
 use std::collections::BTreeMap;
-use types::FiringDirection;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fault {

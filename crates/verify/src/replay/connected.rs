@@ -474,10 +474,10 @@ pub(super) fn actual(
     fields.push(playing_observation(playing));
     fields.extend(camera::initial(camera));
     for (direction, name) in [
-        (types::Direction::Left, "movement.travel.Left"),
-        (types::Direction::Right, "movement.travel.Right"),
-        (types::Direction::Up, "movement.travel.Up"),
-        (types::Direction::Down, "movement.travel.Down"),
+        (player::movement::Direction::Left, "movement.travel.Left"),
+        (player::movement::Direction::Right, "movement.travel.Right"),
+        (player::movement::Direction::Up, "movement.travel.Up"),
+        (player::movement::Direction::Down, "movement.travel.Down"),
     ] {
         fields.push(Observation::quantity(
             name,

@@ -1250,9 +1250,9 @@ pub const SAMUS_BOUNCE_STATE: WramWord = WramWord {
     offset: 0x0B20,
 };
 
-pub const SAMUS_DIRECTIONAL_TRAVEL: [(types::Direction, [WramWord; 2]); 4] = [
+pub const SAMUS_DIRECTIONAL_TRAVEL: [(player::movement::Direction, [WramWord; 2]); 4] = [
     (
-        types::Direction::Left,
+        player::movement::Direction::Left,
         [
             WramWord {
                 name: "SAMUS_LEFT_TRAVEL",
@@ -1265,7 +1265,7 @@ pub const SAMUS_DIRECTIONAL_TRAVEL: [(types::Direction, [WramWord; 2]); 4] = [
         ],
     ),
     (
-        types::Direction::Right,
+        player::movement::Direction::Right,
         [
             WramWord {
                 name: "SAMUS_RIGHT_TRAVEL",
@@ -1278,7 +1278,7 @@ pub const SAMUS_DIRECTIONAL_TRAVEL: [(types::Direction, [WramWord; 2]); 4] = [
         ],
     ),
     (
-        types::Direction::Up,
+        player::movement::Direction::Up,
         [
             WramWord {
                 name: "SAMUS_UP_TRAVEL",
@@ -1291,7 +1291,7 @@ pub const SAMUS_DIRECTIONAL_TRAVEL: [(types::Direction, [WramWord; 2]); 4] = [
         ],
     ),
     (
-        types::Direction::Down,
+        player::movement::Direction::Down,
         [
             WramWord {
                 name: "SAMUS_DOWN_TRAVEL",
