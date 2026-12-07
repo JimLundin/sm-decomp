@@ -6,9 +6,10 @@ use save_files::{
     BootReport, ChoiceStage, FileSelectFrame, FrameOfWork, SaveFiles, SaveWork, file_begins,
 };
 use scenes::file_select::FileSelectStage;
+use shared_random::RandomSequence;
 use types::file_select::{MenuPhase, Slot};
 use types::save_files::{BatteryImage, PendingAction, RunSnapshot, SaveFilesState};
-use types::{ControllerButton, RandomSequence, Set};
+use types::{ControllerButton, Set};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Cartridge {

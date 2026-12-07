@@ -1,6 +1,6 @@
 # Shared random sequence
 
-Mechanisms: types::random
+Mechanisms: none
 
 Each completed random draw advances one shared sequence and returns its new
 number. [Vectors](../../scenarios/vectors/shared-random.toml).
@@ -61,6 +61,4 @@ read observes the most recent completed draw and leaves the state intact.
 ## Source references
 
 - [src/lib.rs](../../crates/clean/shared_random/src/lib.rs)
-  - `AdvanceRandom` (`DIGIT_BASE`, `advance_random`)
-- [clean/types/src/random.rs](../../crates/clean/types/src/random.rs)
-  - `AdvanceRandom` (`RandomNumber`, `RandomSequence`)
+  - `AdvanceRandom` (`DIGIT_BASE`, `RandomNumber`, `RandomSequence`, `advance_random`)

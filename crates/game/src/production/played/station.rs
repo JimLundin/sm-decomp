@@ -282,7 +282,7 @@ impl super::State {
     pub(super) fn enemies(
         &self,
         running: Running<'_>,
-        random: &mut types::RandomSequence,
+        random: &mut shared_random::RandomSequence,
         passing: &Passing,
         content: &Content,
         rules: &Rules,
@@ -338,7 +338,7 @@ impl super::State {
         if let Some(fault) = turns.fault {
             return Err(fault);
         }
-        random.number = types::RandomNumber(frame.random);
+        random.number = shared_random::RandomNumber(frame.random);
         let mut quake = self.quake;
         if let Some(under_way) = frame.shake {
             effects::quake::start_or_stop(&mut quake, ceres_doors::order(under_way.start)?);
@@ -433,8 +433,8 @@ fn answered(
 }
 
 fn next_random(number: u16) -> u16 {
-    let mut sequence = types::RandomSequence {
-        number: types::RandomNumber(number),
+    let mut sequence = shared_random::RandomSequence {
+        number: shared_random::RandomNumber(number),
     };
     shared_random::advance_random(&mut sequence);
     sequence.number.0
@@ -486,7 +486,7 @@ struct Turns<'a> {
     state: &'a super::State,
     running: Running<'a>,
     passing: &'a Passing,
-    random: types::RandomSequence,
+    random: shared_random::RandomSequence,
     drawn: u16,
     content: &'a Content,
     rules: &'a Rules,

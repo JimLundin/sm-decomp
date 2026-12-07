@@ -394,7 +394,7 @@ impl State {
         &mut self,
         finishing: rooms::doors::Finishing,
         publishes: bool,
-        random: types::RandomSequence,
+        random: shared_random::RandomSequence,
     ) {
         let finishing = if self.station.escape_shaft.is_some() && !publishes {
             rooms::doors::Finishing::Overrun
@@ -417,7 +417,7 @@ impl State {
         passing: &Passing,
         content: &Content,
         rules: &Rules,
-        random: &mut types::RandomSequence,
+        random: &mut shared_random::RandomSequence,
         palette: &mut Palette,
     ) -> Result<(PlayerReport, (station::Enemies, PlayedFrame)), Fault> {
         let locked = self.elevator_locked();
@@ -648,7 +648,7 @@ impl State {
         passing: &Passing,
         content: &Content,
         rules: &Rules,
-        random: &mut types::RandomSequence,
+        random: &mut shared_random::RandomSequence,
         palette: &mut Palette,
     ) -> Result<Option<station::Enemies>, Fault> {
         let runs = if shaft_brightening {

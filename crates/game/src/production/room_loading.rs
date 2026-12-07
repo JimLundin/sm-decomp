@@ -15,8 +15,9 @@ use data::plm::PlmKind;
 use data::room::Area;
 use rooms::doors::{COLOURS, DoorCell, Palette, RoomCall, Unlisted};
 use session::progress::{EnteredRoom, Progress, RoomStates, Version};
+use shared_random::RandomSequence;
 use types::DoorwayId;
-use types::{BossKind, Item, Pair, Px, RandomSequence, Side};
+use types::{BossKind, Item, Pair, Px, Side};
 
 pub use data::assets::Rooms;
 

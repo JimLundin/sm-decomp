@@ -12,10 +12,11 @@ use scenes::blackout::{
     OrdinaryHudInputs, PreparedPicture, RoomName, ShaftStage, StatusBarFrames, StatusBarStock,
     TimerActivity, TimerCentiseconds, TimerSprite, WorkPass,
 };
+use shared_random::{RandomNumber, RandomSequence};
 use std::num::Wrapping;
 use types::supplies::{Reserve, Supplies};
 use types::{
-    Facing, Pair, RandomNumber, RandomSequence, WholeEnergy,
+    Facing, Pair, WholeEnergy,
     file_select::Slot,
     save_files::{BatteryImage, PendingAction, Stored},
 };

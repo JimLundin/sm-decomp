@@ -6,9 +6,10 @@ use render::light::{Level, ScreenLight};
 use scenes::boot::{DriverUpload, FinishedFrames, PowerOnStage};
 use scenes::intro::{IntroContent, TrackReply};
 use scenes::title::TitleStage;
+use shared_random::{RandomNumber, RandomSequence};
 use types::file_select::Slot;
 use types::options::{FileBegins, Settings};
-use types::{ControllerButton, RandomNumber, RandomSequence, Set};
+use types::{ControllerButton, Set};
 
 struct NewGame;
 

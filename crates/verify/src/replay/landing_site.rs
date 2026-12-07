@@ -23,7 +23,7 @@ use game::state::video::{
 };
 use oracle_record::{Cut, FrameRecord};
 use render::budget::SlotsUsed;
-use types::{RandomNumber, RandomSequence};
+use shared_random::{RandomNumber, RandomSequence};
 
 pub(super) fn placement(
     record: &FrameRecord,

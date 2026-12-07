@@ -20,9 +20,9 @@ use rooms::doors::{COLOURS, Leads, Palette, RoomCall};
 use types::DoorwayId;
 use types::Side;
 
-const fn test_random() -> types::RandomSequence {
-    types::RandomSequence {
-        number: types::RandomNumber(0),
+const fn test_random() -> shared_random::RandomSequence {
+    shared_random::RandomSequence {
+        number: shared_random::RandomNumber(0),
     }
 }
 

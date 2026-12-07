@@ -446,7 +446,6 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "toml",
- "types",
  "vector_file",
 ]
 

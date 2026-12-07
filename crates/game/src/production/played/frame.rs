@@ -7,7 +7,7 @@ pub struct State {
     #[serde(with = "SavedFrameCount")]
     pub count: FrameCount,
     pub finished_frames: u16,
-    pub random: types::RandomSequence,
+    pub random: shared_random::RandomSequence,
 }
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -23,7 +23,7 @@ impl State {
         )
     }
 
-    pub(super) fn drawn(self, passing: &Passing) -> types::RandomSequence {
+    pub(super) fn drawn(self, passing: &Passing) -> shared_random::RandomSequence {
         let random = passing.random.unwrap_or(self.random);
         if passing.work_begun {
             draw(random)
@@ -32,7 +32,11 @@ impl State {
         }
     }
 
-    pub(super) const fn after(self, finishing: Finishing, random: types::RandomSequence) -> Self {
+    pub(super) const fn after(
+        self,
+        finishing: Finishing,
+        random: shared_random::RandomSequence,
+    ) -> Self {
         Self {
             count: counted(self.count, finishing),
             finished_frames: finished(self.finished_frames, finishing),
@@ -53,7 +57,7 @@ pub(super) const fn parity(count: u16) -> types::Parity {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Counts {
     pub finished_frames: u16,
-    pub random: types::RandomSequence,
+    pub random: shared_random::RandomSequence,
 }
 
 impl Counts {
@@ -78,7 +82,7 @@ impl Counts {
     }
 }
 
-pub(super) fn draw(mut random: types::RandomSequence) -> types::RandomSequence {
+pub(super) fn draw(mut random: shared_random::RandomSequence) -> shared_random::RandomSequence {
     shared_random::advance_random(&mut random);
     random
 }

@@ -25,9 +25,10 @@ use scenes::options::OptionsState;
 use scenes::title::TitleState;
 pub use session::mode::ModeKind;
 use session::mode::SceneEnd;
+use shared_random::RandomSequence;
 use types::file_select::WayOut as FileSelectWayOut;
 use types::options::{FileBegins, Settings, WayOut};
-use types::{ControllerButton, RandomSequence, Set};
+use types::{ControllerButton, Set};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum State {
