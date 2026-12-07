@@ -3,7 +3,7 @@ use super::{
     State,
 };
 use scenes::boot::{DriverUpload, FinishedFrames, PowerOnStage};
-use screens_intro::{IntroContent, TrackReply};
+use scenes::intro::{IntroContent, TrackReply};
 use types::file_select::Slot;
 use types::light::{Level, ScreenLight};
 use types::options::{FileBegins, Settings};
@@ -147,7 +147,7 @@ fn content() -> Content {
             caret: enum_map::enum_map! { _ => types::program::Program(Vec::new()) },
             full: types::Palette([types::Colour::BLACK; types::PALETTE_SLOTS]),
             sets: enum_map::enum_map! {
-                _ => screens_intro::DissolveSets {
+                _ => scenes::intro::DissolveSets {
                     dims: Vec::new(),
                     brightens: Vec::new(),
                 },
@@ -223,7 +223,7 @@ fn the_boot_runs_from_power_on_until_the_title_begins() {
 
 #[test]
 fn the_options_hand_on_to_the_intro_which_begins_on_the_next_frame() {
-    use screens_intro::intro::IntroStage;
+    use scenes::intro::state::IntroStage;
     use types::options::{OptionsStage, WayOut};
     let menu = types::options::OptionsState {
         stage: OptionsStage::HandedOn(WayOut::IntroBegins),
@@ -271,7 +271,7 @@ fn the_options_hand_on_to_the_intro_which_begins_on_the_next_frame() {
 
 #[test]
 fn the_lend_creates_her_owners_and_the_return_reaches_the_weapons_count() {
-    use screens_intro::Equipment;
+    use scenes::intro::Equipment;
     use types::ControllerButton;
     use types::save_files::{Binding, Control};
     use types::supplies::{Ammo, Stock};

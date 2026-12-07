@@ -3,7 +3,7 @@ use crate::reader::{Refused, Why};
 use crate::rom::{Lorom, RomAddress};
 use data::assets::intro::GridSize;
 use data::level::Block;
-use screens_intro::intro::{Letter, PictureName, Shows, Signal, TextPlace};
+use scenes::intro::state::{Letter, PictureName, Shows, Signal, TextPlace};
 use types::program::{At, Frames, Step, StepIndex, Times};
 
 struct Image(Vec<u8>);

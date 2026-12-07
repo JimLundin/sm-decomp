@@ -1,5 +1,3 @@
-#![cfg(not(doctest))]
-
 mod baby;
 mod content;
 mod delivery;
@@ -8,7 +6,6 @@ mod dissolve;
 mod fade;
 mod flashback;
 mod frame;
-pub mod intro;
 mod language;
 mod music;
 mod opening;
@@ -19,6 +16,7 @@ mod report;
 mod rules;
 mod scene;
 mod script;
+pub mod state;
 
 pub use content::{Dissolve, DissolveSets, IndexedColour, IntroContent};
 pub use discovery::DiscoveryReply;

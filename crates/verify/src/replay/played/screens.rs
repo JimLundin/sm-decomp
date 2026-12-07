@@ -5,7 +5,7 @@ use crate::replay::{data_failure, result::Outcome};
 use crate::source;
 use game::production::played::front_end::{ModeKind, Platform, Screen, Screens, Sound};
 use oracle_record::FrameRecord;
-use screens_intro::{MusicRequest, TrackReply, Tune};
+use scenes::intro::{MusicRequest, TrackReply, Tune};
 use types::file_select::{
     FileSelectStage, MenuItem, MenuPhase, MenuState, Slot, WayOut as FileSelectWayOut,
 };

@@ -1,4 +1,4 @@
-use screens_intro::intro::Script;
+use scenes::intro::state::Script;
 use types::room_cell::{Mark, RoomCell};
 pub use types::{Colour, Palette};
 pub use world_intro_rooms::intro_rooms::GridSize;

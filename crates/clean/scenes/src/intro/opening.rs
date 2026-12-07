@@ -1,12 +1,12 @@
-use crate::intro::{Hold, IntroStage, IntroState, StageWait};
+use crate::intro::state::{Hold, IntroStage, IntroState, StageWait};
 use types::light::{FadeCount, Progress, ScreenLight};
 
-use crate::fade::{SLOW_BRIGHTENS, SLOW_DARKENS, light_fades};
-use crate::music::{
+use crate::intro::fade::{SLOW_BRIGHTENS, SLOW_DARKENS, light_fades};
+use crate::intro::music::{
     MusicRequest, REQUEST_DELAY, TrackReply, Tune, tune_asked_for, tune_asked_to_follow,
 };
-use crate::report::{Equipment, IntroEvent, Report};
-use crate::scene::clear_scene;
+use crate::intro::report::{Equipment, IntroEvent, Report};
+use crate::intro::scene::clear_scene;
 
 const COUNT_AS_THE_INTRO_BEGINS: u16 = 3;
 const AS_THE_INTRO_BEGINS: FadeCount = FadeCount::constant::<COUNT_AS_THE_INTRO_BEGINS>();

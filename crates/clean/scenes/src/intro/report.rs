@@ -1,8 +1,8 @@
-use crate::intro::{ColourSet, TextPlace};
+use crate::intro::state::{ColourSet, TextPlace};
 use types::{Pair, Palette, Px};
 
-use crate::music::MusicRequest;
-use crate::script::{Letter, PictureName};
+use crate::intro::music::MusicRequest;
+use crate::intro::script::{Letter, PictureName};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ButtonSetting {

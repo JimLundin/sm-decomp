@@ -1,12 +1,12 @@
 use core::num::Wrapping;
 
-use crate::intro::{Baby, BabyScript, IntroState, PageScript, Pan, ScriptPlace};
+use crate::intro::state::{Baby, BabyScript, IntroState, PageScript, Pan, ScriptPlace};
 use types::{Pair, Px};
 
-use crate::content::IntroContent;
-use crate::dissolve::Crossing;
-use crate::passage::{text_gives_way, text_returns};
-use crate::report::{IntroEvent, Report, ScenePicture};
+use crate::intro::content::IntroContent;
+use crate::intro::dissolve::Crossing;
+use crate::intro::passage::{text_gives_way, text_returns};
+use crate::intro::report::{IntroEvent, Report, ScenePicture};
 
 const DELIVERY_HEIGHT: i16 = 8;
 const DELIVERY_BABY_PLACE: Pair<Px> = Pair {

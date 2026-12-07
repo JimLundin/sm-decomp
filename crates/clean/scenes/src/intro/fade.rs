@@ -1,8 +1,8 @@
-use crate::intro::{IntroStage, IntroState};
+use crate::intro::state::{IntroStage, IntroState};
 use types::light::{AtEnd, Due, FadeCount, FadeRow, Levels, Pace, Progress, Way, fade};
 
-use crate::report::{Equipment, IntroEvent, Report};
-use crate::scene::clear_scene;
+use crate::intro::report::{Equipment, IntroEvent, Report};
+use crate::intro::scene::clear_scene;
 
 const SLOW_PACE: u16 = 2;
 

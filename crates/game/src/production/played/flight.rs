@@ -37,7 +37,7 @@ pub enum Fault {
 impl Journey {
     #[must_use]
     pub fn after_intro(intro: &super::intro::State, frame: frame::State) -> Option<Self> {
-        if intro.intro.stage != screens_intro::intro::IntroStage::Done {
+        if intro.intro.stage != scenes::intro::state::IntroStage::Done {
             return None;
         }
         Some(Self::start(frame))

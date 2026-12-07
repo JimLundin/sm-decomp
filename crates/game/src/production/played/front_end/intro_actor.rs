@@ -31,7 +31,7 @@ use samus_intro_entry::intro_entry::{
     ControlMapChoice, EquipmentChange, IntroFile, Presence, Supplies,
 };
 use samus_intro_entry::{IntroEntryState, IntroInput};
-use screens_intro::{ButtonSetting, Equipment, FightReply, FrameAwaitingReply};
+use scenes::intro::{ButtonSetting, Equipment, FightReply, FrameAwaitingReply};
 use types::item_controls::ItemControls;
 use types::options::Settings;
 use types::save_files::{Control, ControlBindings, Gear, PlayerProfile};
@@ -194,7 +194,7 @@ impl Battle {
             },
             if frame
                 .requests()
-                .any(|request| request == screens_intro::FlashbackRequest::HideFightSamusAndShots)
+                .any(|request| request == scenes::intro::FlashbackRequest::HideFightSamusAndShots)
             {
                 flashback::ReturnDissolve::ReachesZero
             } else {
@@ -374,7 +374,7 @@ impl Actors {
             });
         };
         let room = self.rooms.as_mut().ok_or(Fault::ActorUnstarted)?;
-        let visible = frame.state().fight == screens_intro::intro::FightVisibility::InFront;
+        let visible = frame.state().fight == scenes::intro::state::FightVisibility::InFront;
         let (candidates, sounds) = if visible {
             let motion = motion(content, self.gear.items, replies)?;
             battle.actor_turn(

@@ -1,9 +1,9 @@
 use core::num::Wrapping;
 
-use crate::intro::{IntroStage, IntroState};
+use crate::intro::state::{IntroStage, IntroState};
 
-use crate::dissolve::on_beat;
-use crate::scene::SETTLED_PICTURE_HEIGHT;
+use crate::intro::dissolve::on_beat;
+use crate::intro::scene::SETTLED_PICTURE_HEIGHT;
 
 pub const fn baby_leaves(state: &mut IntroState) {
     let leaving = matches!(state.stage, IntroStage::ToText | IntroStage::OutOfDelivery);

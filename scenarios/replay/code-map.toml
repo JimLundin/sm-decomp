@@ -485,7 +485,7 @@ targets = [
 [[rule]]
 id = "screens-intro/BattleBegins"
 targets = [
-  { role = "model", path = "crates/clean/screens_intro/src/flashback.rs" },
+  { role = "model", path = "crates/clean/scenes/src/intro/flashback.rs" },
   { role = "adapter", path = "crates/game/src/production/played/intro.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/intro.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/intro/indexed.rs" },
@@ -494,7 +494,7 @@ targets = [
 [[rule]]
 id = "screens-intro/BattleDissolves"
 targets = [
-  { role = "model", path = "crates/clean/screens_intro/src/dissolve.rs" },
+  { role = "model", path = "crates/clean/scenes/src/intro/dissolve.rs" },
   { role = "adapter", path = "crates/game/src/production/played/intro.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/intro.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/intro/indexed.rs" },
@@ -503,7 +503,7 @@ targets = [
 [[rule]]
 id = "screens-intro/PageTwoBegins"
 targets = [
-  { role = "model", path = "crates/clean/screens_intro/src/flashback.rs" },
+  { role = "model", path = "crates/clean/scenes/src/intro/flashback.rs" },
   { role = "adapter", path = "crates/game/src/production/played/intro.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/intro.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/intro/indexed.rs" },
@@ -512,7 +512,7 @@ targets = [
 [[rule]]
 id = "screens-intro/PageTwoEnds"
 targets = [
-  { role = "model", path = "crates/clean/screens_intro/src/pages.rs" },
+  { role = "model", path = "crates/clean/scenes/src/intro/pages.rs" },
   { role = "adapter", path = "crates/game/src/production/played/intro.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/intro.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/intro/indexed.rs" },
@@ -842,7 +842,7 @@ targets = [
 [[rule]]
 id = "screens-intro/DiscoveryBegins"
 targets = [
-  { role = "model", path = "crates/clean/screens_intro/src/discovery.rs" },
+  { role = "model", path = "crates/clean/scenes/src/intro/discovery.rs" },
   { role = "adapter", path = "crates/game/src/production/played/intro.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/intro/delivery.rs" },
 ]
@@ -850,7 +850,7 @@ targets = [
 [[rule]]
 id = "screens-intro/DiscoveryReturns"
 targets = [
-  { role = "model", path = "crates/clean/screens_intro/src/discovery.rs" },
+  { role = "model", path = "crates/clean/scenes/src/intro/discovery.rs" },
   { role = "adapter", path = "crates/game/src/production/played/intro.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/intro/delivery.rs" },
 ]
@@ -858,7 +858,7 @@ targets = [
 [[rule]]
 id = "screens-intro/DeliveryBegins"
 targets = [
-  { role = "model", path = "crates/clean/screens_intro/src/delivery.rs" },
+  { role = "model", path = "crates/clean/scenes/src/intro/delivery.rs" },
   { role = "adapter", path = "crates/game/src/production/played/intro.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/intro/delivery.rs" },
 ]
@@ -866,7 +866,7 @@ targets = [
 [[rule]]
 id = "screens-intro/BabyCrossesThePicture"
 targets = [
-  { role = "model", path = "crates/clean/screens_intro/src/baby.rs" },
+  { role = "model", path = "crates/clean/scenes/src/intro/baby.rs" },
   { role = "adapter", path = "crates/game/src/production/played/intro.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/intro/delivery.rs" },
 ]
@@ -874,7 +874,7 @@ targets = [
 [[rule]]
 id = "screens-intro/PageFourBegins"
 targets = [
-  { role = "model", path = "crates/clean/screens_intro/src/delivery.rs" },
+  { role = "model", path = "crates/clean/scenes/src/intro/delivery.rs" },
   { role = "adapter", path = "crates/game/src/production/played/intro.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/intro/delivery.rs" },
 ]
@@ -882,7 +882,7 @@ targets = [
 [[rule]]
 id = "screens-intro/DiscoveryAndDeliveryPagesEnd"
 targets = [
-  { role = "model", path = "crates/clean/screens_intro/src/pages.rs" },
+  { role = "model", path = "crates/clean/scenes/src/intro/pages.rs" },
   { role = "adapter", path = "crates/game/src/production/played/intro.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/intro/delivery.rs" },
 ]
@@ -890,7 +890,7 @@ targets = [
 [[rule]]
 id = "screens-intro/ExaminationBegins"
 targets = [
-  { role = "model", path = "crates/clean/screens_intro/src/delivery.rs" },
+  { role = "model", path = "crates/clean/scenes/src/intro/delivery.rs" },
   { role = "adapter", path = "crates/game/src/production/played/intro.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/intro/delivery.rs" },
 ]
@@ -898,8 +898,8 @@ targets = [
 [[rule]]
 id = "screens-intro/ScriptSteps"
 targets = [
-  { role = "model", path = "crates/clean/screens_intro/src/script.rs" },
-  { role = "model", path = "crates/clean/screens_intro/src/frame.rs" },
+  { role = "model", path = "crates/clean/scenes/src/intro/script.rs" },
+  { role = "model", path = "crates/clean/scenes/src/intro/frame.rs" },
   { role = "model", path = "crates/clean/types/src/program.rs" },
   { role = "adapter", path = "crates/game/src/production/played/intro.rs" },
   { role = "navigation", path = "crates/import/src/intro.rs" },

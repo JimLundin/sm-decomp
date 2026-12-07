@@ -35,7 +35,6 @@ shared_random = { path = "../clean/shared_random" }
 game_sprite_budget = { path = "../clean/game_sprite_budget" }
 screens_arrival = { path = "../clean/screens_arrival" }
 screens_flight = { path = "../clean/screens_flight" }
-screens_intro = { path = "../clean/screens_intro" }
 screens_zebes = { path = "../clean/screens_zebes" }
 weapons_projectiles = { path = "../clean/weapons_projectiles" }
 scenes = { path = "../clean/scenes" }

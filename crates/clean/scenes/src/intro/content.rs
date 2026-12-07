@@ -1,8 +1,8 @@
-use crate::intro::{BabyScript, CaretScript, EyesScript, PageScript};
+use crate::intro::state::{BabyScript, CaretScript, EyesScript, PageScript};
 use enum_map::{Enum, EnumMap};
 use types::{Colour, Pair, Palette, Px};
 
-use crate::script::Script;
+use crate::intro::script::Script;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
 pub enum Dissolve {

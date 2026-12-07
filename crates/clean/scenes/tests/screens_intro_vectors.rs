@@ -5,12 +5,12 @@ use core::num::Wrapping;
 use std::collections::BTreeMap;
 
 use enum_map::EnumMap;
-use screens_intro::intro::{
+use scenes::intro::state::{
     Baby, BabyScript, Caret, CaretScript, ClickTurn, ColourSet, EyesScript, FadingColours,
     FightVisibility, Glow, Glows, IntroStage, IntroState, PageScript, Pan, RoomTurnCheckpoint,
     ScriptPlace, StageWait, TextPlace,
 };
-use screens_intro::{
+use scenes::intro::{
     DiscoveryReply, DiscoveryRequest, Dissolve, DissolveSets, Equipment, FightReply,
     FlashbackRequest, FrameInputs, IndexedColour, IntroContent, IntroEvent, Letter, MusicRequest,
     PictureLayout, PictureName, Report, RoomTurnAwaited, Rules, ScenePicture, Shows, Signal, Step,

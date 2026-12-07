@@ -201,7 +201,7 @@ pub trait Platform {
     fn sounds_waiting(&self) -> samus_appearance::SoundsWaiting;
     fn hurt(&self) -> Option<samus_appearance::PulseObservations>;
     fn settled_random(&self) -> RandomSequence;
-    fn track(&self) -> screens_intro::TrackReply;
+    fn track(&self) -> scenes::intro::TrackReply;
 }
 
 struct LiveAnswers<'a, P> {
@@ -237,7 +237,7 @@ impl<P: Platform> Answers for LiveAnswers<'_, P> {
         self.platform.settled_random()
     }
 
-    fn track(&self) -> screens_intro::TrackReply {
+    fn track(&self) -> scenes::intro::TrackReply {
         self.platform.track()
     }
 
