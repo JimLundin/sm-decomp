@@ -563,17 +563,30 @@ fn a_new_dependency_extends_its_target_s_deny_row_and_nothing_else() {
 
 #[test]
 fn an_area_crate_s_extended_row_says_a_clean_crate_reads_it() {
+    #[derive(serde::Deserialize)]
+    struct Deny {
+        bans: Bans,
+    }
+    #[derive(serde::Deserialize)]
+    struct Bans {
+        deny: Vec<Row>,
+    }
+    #[derive(serde::Deserialize)]
+    struct Row {
+        #[serde(rename = "crate")]
+        name: String,
+        #[serde(default)]
+        reason: String,
+    }
     let reason = |text: &str, target: &str| -> String {
-        let deny: toml::Value = toml::from_str(text).unwrap();
-        deny["bans"]["deny"]
-            .as_array()
+        toml::from_str::<Deny>(text)
             .unwrap()
-            .iter()
-            .find(|row| row["crate"].as_str() == Some(target))
-            .and_then(|row| row.get("reason"))
-            .and_then(toml::Value::as_str)
+            .bans
+            .deny
+            .into_iter()
+            .find(|row| row.name == target)
+            .map(|row| row.reason)
             .unwrap_or_default()
-            .to_owned()
     };
     let before = trunk(rules::DENY);
     let edges = BTreeSet::from([edge("hud", "camera"), edge("shared_random", "types")]);
