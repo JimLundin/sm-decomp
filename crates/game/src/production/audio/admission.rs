@@ -6,13 +6,8 @@ use audio_transport::{
 use data::assets::audio::cue_name;
 use std::collections::BTreeSet;
 
-fn valid_pitch(value: u8) -> bool {
-    (19..=51).contains(&value)
-}
-
 fn valid_event(event: &MusicEvent, timbres: usize, echo_delay: u8) -> bool {
     match event {
-        MusicEvent::Tone(pitch) => valid_pitch(pitch.get()),
         MusicEvent::Timbre(timbre) => usize::from(timbre.0) < timbres,
         MusicEvent::EchoMix { left, right, .. } => *left <= 127 && *right <= 127,
         MusicEvent::EchoSpace {
@@ -21,6 +16,7 @@ fn valid_event(event: &MusicEvent, timbres: usize, echo_delay: u8) -> bool {
             filter,
         } => *delay == echo_delay && *feedback <= 127 && *filter == 0,
         MusicEvent::Timing { .. }
+        | MusicEvent::Tone(_)
         | MusicEvent::Sustain
         | MusicEvent::Loudness(_)
         | MusicEvent::Ramp { .. }
@@ -114,11 +110,11 @@ fn validate_effect_content(content: &Content, timbres: usize) -> Result<(), Faul
                         .loop_start
                         .is_some_and(|start| start >= part.spans.len())
                     || part.spans.iter().any(|span| {
-                        span.pitch.get() > 71
-                            || usize::from(span.timbre.0) >= timbres
-                            || span.motion.as_ref().is_some_and(|motion| {
-                                motion.target.get() > 71 || motion.target.get() <= span.pitch.get()
-                            })
+                        usize::from(span.timbre.0) >= timbres
+                            || span
+                                .motion
+                                .as_ref()
+                                .is_some_and(|motion| motion.target.get() <= span.pitch.get())
                     })
             })
         {
@@ -163,10 +159,10 @@ fn validate_playback(
                         }
                         previous = Some(live.voice);
                         if live.cursor > part.spans.len()
-                            || live.pitch.get() > 71
-                            || live.motion.as_ref().is_some_and(|motion| {
-                                motion.target.get() > 71 || live.pitch.get() >= motion.target.get()
-                            })
+                            || live
+                                .motion
+                                .as_ref()
+                                .is_some_and(|motion| live.pitch.get() >= motion.target.get())
                             || !voices.insert(live.voice)
                             || seed.reservations.contains(&live.voice)
                         {
@@ -248,9 +244,7 @@ fn validate_song(
             .iter()
             .zip(&content.tracks)
             .any(|(track, graph)| {
-                !valid_pitch(track.pitch.get())
-                    || usize::from(track.timbre.0) >= timbres
-                    || !valid_position(&track.position, graph)
+                usize::from(track.timbre.0) >= timbres || !valid_position(&track.position, graph)
             })
     {
         return Err(Fault::Invalid("saved track or mix"));
