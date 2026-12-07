@@ -27,7 +27,7 @@ use types::{RandomNumber, RandomSequence};
 
 pub(super) fn placement(
     record: &FrameRecord,
-) -> Result<(Placement, Option<data::id::DoorwayId>), Outcome> {
+) -> Result<(Placement, Option<types::DoorwayId>), Outcome> {
     let [room, door, camera_x, camera_y, samus_x, samus_y] = words(record, ROOM)?;
     let bad = || data_failure(Some(record.index), "departure room placement");
     let room = import::world::id(data::room::RoomKey::from_room_pointer(room)).ok_or_else(bad)?;
@@ -49,7 +49,7 @@ pub(super) fn placement(
 
 pub(super) fn placement_words(
     place: Placement,
-    door: Option<data::id::DoorwayId>,
+    door: Option<types::DoorwayId>,
 ) -> Result<[u16; 6], Outcome> {
     let bad = || data_failure(None, "departure room ID");
     let room = import::world::key(place.room)

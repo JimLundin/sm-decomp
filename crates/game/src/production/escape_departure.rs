@@ -21,7 +21,7 @@ pub struct Content {
 pub struct Shaft {
     pub blackout: blackout::State,
     pub room: departure::Room,
-    pub entry_door: Option<data::id::DoorwayId>,
+    pub entry_door: Option<types::DoorwayId>,
     pub landing: landing_site::State,
     pub progress: run_progress::Progress,
 }

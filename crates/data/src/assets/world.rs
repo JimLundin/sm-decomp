@@ -5,10 +5,11 @@ pub use ::rooms::doors::DoorRule;
 pub use types::{BossKind, Event, Fixed, Heading, Item, Pair, Px, Set, Side};
 
 use crate::assets::actors::{DoorEnemyTiles, EnemyGraphics, EnemyTilePatch};
-use crate::id::{DoorwayId, RoomId, TilesetId};
+use crate::id::{RoomId, TilesetId};
 use crate::level::{Block, BlockKind, ScrollArea};
 use crate::plm::PlmPopulation;
 use crate::room::{Area, Screens, Scrollers};
+use types::DoorwayId;
 use types::room_cell::{DoorMark, DoorPlace};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

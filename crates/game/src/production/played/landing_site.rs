@@ -439,7 +439,7 @@ pub struct Run {
     pub health: samus_health::State,
     pub capacity: WholeEnergy,
     pub placement: Placement,
-    pub entry_door: Option<data::id::DoorwayId>,
+    pub entry_door: Option<types::DoorwayId>,
     pub affine: [u16; 8],
     pub previous_entrance: u16,
 }

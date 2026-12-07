@@ -9,13 +9,13 @@ use boss_ceres_ridley::{
 use data::assets::actors::{self, Actors, SpriteRow};
 use data::assets::art::{Colour, ROW_COLOURS};
 use data::assets::world::{self, CeresDoorKind, CeresVentFacing, Door, ItemLighting, World};
-use data::id::DoorwayId;
 use data::level::slope::{Shape, Slopes};
 use data::level::{BlockKind, ScrollArea};
 use data::plm::PlmKind;
 use data::room::Area;
 use rooms::doors::{COLOURS, DoorCell, Leads, Palette, RoomCall};
 use run_progress::{EnteredRoom, Progress, RoomStates, Version};
+use types::DoorwayId;
 use types::{BossKind, Item, Pair, Px, RandomSequence, Side};
 
 pub use data::assets::Rooms;
@@ -414,9 +414,7 @@ pub fn imported_exits(room: &world::Room) -> tilemap::RoomContent {
             .map(|(door, key)| tilemap::DoorExit {
                 key: types::room_cell::DoorPlace(key),
                 exit: match door.exit {
-                    Door::To(through) => {
-                        tilemap::DoorLeads::ToAnotherRoom(types::DoorwayId(through.0))
-                    }
+                    Door::To(through) => tilemap::DoorLeads::ToAnotherRoom(through),
                     Door::Nowhere => tilemap::DoorLeads::Nowhere,
                 },
             }),
@@ -498,7 +496,7 @@ pub fn door_cells(
         {
             DoorContact::Passage { exit, .. } => Leads::Doorway {
                 doorway: exit,
-                items_dark: items_dark(world, entered_room(world, DoorwayId(exit.0))?)?,
+                items_dark: items_dark(world, entered_room(world, exit)?)?,
             },
             DoorContact::NoPassage(_) => Leads::Nowhere,
             DoorContact::NotDoor => continue,

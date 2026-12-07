@@ -1,6 +1,5 @@
 use crate::replay::explosion::word;
 use crate::replay::{data_failure, result::Outcome};
-use data::id::DoorwayId;
 use data::map::{MAP_BIT_BYTES, MapCells};
 use game::production::played::landing_site::{
     self, Area, AreaMaps, Entrance, ExploredMap, ShadowTilemaps,
@@ -12,6 +11,7 @@ use game::production::played::{
 use game::state::video::{Video, VideoMemory};
 use oracle_record::FrameRecord;
 use scenes::explosion::state::ExplosionStage;
+use types::DoorwayId;
 
 pub(in crate::replay) fn room(
     record: &FrameRecord,

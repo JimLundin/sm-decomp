@@ -285,15 +285,14 @@ pub(super) fn return_fetch(
 pub(super) fn door_reached(
     world: &world::World,
     room: &played::passage::Room,
-    through: data::id::DoorwayId,
+    through: types::DoorwayId,
 ) -> Result<rooms::doors::Door, Outcome> {
     let bad = || data_failure(None, "played room doors");
     let door_cells = room_loading::door_cells(world, room.id, &room.geometry).map_err(|_| bad())?;
-    let doorway = types::DoorwayId(through.0);
     let cell = door_cells
         .iter()
         .find(|door| {
-            matches!(door.leads, rooms::doors::Leads::Doorway { doorway: d, .. } if d == doorway)
+            matches!(door.leads, rooms::doors::Leads::Doorway { doorway: d, .. } if d == through)
         })
         .ok_or_else(bad)?
         .cell;

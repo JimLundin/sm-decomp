@@ -216,7 +216,7 @@ pub(super) fn world() -> data::assets::world::World {
         default: version,
     };
     let back = Doorway {
-        id: data::id::DoorwayId(0),
+        id: types::DoorwayId(0),
         room: here,
         arrival: Arrival {
             way: Heading::Right,
