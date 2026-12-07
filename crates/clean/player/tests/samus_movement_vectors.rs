@@ -2175,7 +2175,7 @@ fn her_memory(e: &ExpectedState, samus: &Samus) -> Vec<Compared> {
             "knockback.time",
             e.knockback_time.map(|t| t.0),
             k.time_left,
-            |t| t.frames().to_string(),
+            |t| t.get().to_string(),
         ),
         part(
             "knockback.side",

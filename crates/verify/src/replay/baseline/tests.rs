@@ -1,4 +1,4 @@
-use super::{Baseline, BaselineFault, Claim, Floor};
+use super::{Baseline, BaselineFault, Claim, Floor, Observed};
 use crate::replay::{
     index::IndexSnapshot,
     result::{CaseResult, Counts, Outcome},
@@ -180,7 +180,10 @@ fn exact_receipt_metadata_and_observation_atoms_are_required() {
     forged.observation_sha256 = "f".repeat(64);
     assert_eq!(
         validated.check_selected(selected, &[forged]),
-        Err(BaselineFault::Digest(result.id))
+        Err(BaselineFault::Digest(vec![Observed {
+            id: result.id,
+            observation_sha256: "f".repeat(64),
+        }]))
     );
 }
 

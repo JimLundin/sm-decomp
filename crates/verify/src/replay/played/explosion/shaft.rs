@@ -83,7 +83,12 @@ pub(super) fn admit_owned(
         content.clone(),
         rules.clone(),
     )
-    .map_err(|why| data_failure(Some(cut), &format!("shaft intake {why:?}")))?;
+    .map_err(|why| {
+        data_failure(
+            Some(cut),
+            &format!("shaft intake {}", crate::replay::failure_text(&why)),
+        )
+    })?;
     Ok((production, content, rules))
 }
 

@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 
 mod addresses;
+mod debug_text;
 mod inventory;
 mod shared_art;
 
@@ -228,6 +229,7 @@ pub fn run(root: &Path) -> Result<Vec<String>, String> {
     let mut findings = inventory::findings(&metadata, &text)?;
     scan(root, &mut findings)?;
     addresses::scan(root, &mut findings)?;
+    debug_text::scan(root, &mut findings)?;
     shared_art::scan(root, &mut findings)?;
     Ok(findings)
 }

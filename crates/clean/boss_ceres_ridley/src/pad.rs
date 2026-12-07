@@ -17,7 +17,7 @@ const fn flickered(look: Option<AlternatingLook>) -> AlternatingLook {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct Pad {
     pub wait: PadWait,
     pub position: Pair<Px>,
@@ -86,7 +86,7 @@ const fn above_floor(her_y: Px, floor: Px) -> bool {
     her_y.0.wrapping_sub(floor.0).cast_signed() < 0
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct Cover {
     pub position: Pair<Px>,
 }

@@ -105,7 +105,7 @@ bounded_end_steps! {
 | `render::plane` | a turning plane pose and its transform | an angle, checked zoom and signed `Pair<Fixed>` scroll give a matrix and whole-pixel scroll | plane, screens-zebes, screens-flight, screens-explosion |
 | `types::room_cell` | the room's cell: its kind, its mark and its look, as the room gives them | what a kind or a mark does, as each domain's own rule | world-blocks |
 | `render::budget` | the draws a frame hands the sprite budget, in the order the frame makes them, the slots used so far, and where each piece lands in the frame's sprite table | the draws a domain makes each frame, in its order | boss-ceres-ridley, sprite-budget, interface-hud, samus-appearance, screens-explosion, screens-flight |
-| `types::program` | a list of steps and a cursor that walks it: shows with their holds, go-tos, counted repeats, signals and spawns, and each family's own steps, which its owner answers | a script: its steps in order, each show's hold, where a go-to or a repeat leads, what a signal or a family step hands its owner | world-blocks |
+| `types::program` | a list of steps and a cursor that walks it: shows with their holds, go-tos, counted repeats, signals and spawns, and each family's own steps, which its owner answers | a script: its steps in order, each show's hold, where a go-to or a repeat leads, what a signal or a family step hands its owner | world-blocks, screens-explosion, screens-flashback, screens-flight, screens-intro |
 | `types::quake` | a quake's kind and length: its size, reach and direction, and how many frames it shakes | a quake request: its size, reach, direction and length | boss-ceres-ridley, world-quake |
 | `types::play_time` (root) | `PlayTime`: hours, minutes, seconds and frames of play | when the clock runs | play-time, save-files |
 | `types::whole_energy` (root) | `WholeEnergy`: whole units of her energy, a hit's worth, a capacity | an amount of energy | samus-appearance, samus-health, screens-departure |
@@ -135,6 +135,10 @@ A `program::Family` supplies the serializable row types. Its `Owner` converts sh
 frames and carries out family steps. The owner saves the `Cursor`. Each call to `run` returns
 the next cursor if the program continues and an ordered list of events whose payloads borrow
 from the program. The shared execution rules are in [TheScriptsRun][program].
+
+A scene's clip that only shows pictures for a count of frames is a `scenes::clip::Clip<T>`:
+its shows are `T`, its holds are `program::Frames`, and `clip::run` and `clip::advanced` walk
+it.
 
 A family identifies the part of `Family::Shows` that [a look pack may replace][packs].
 In `tilemap::block_program`, a replacement names an existing show, line and cell. It

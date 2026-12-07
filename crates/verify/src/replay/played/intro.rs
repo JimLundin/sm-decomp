@@ -495,7 +495,7 @@ impl Run {
             intro::played(&mut self.state, frame, &self.content, RULES).map_err(|fault| {
                 Outcome::Unsupported {
                     cut: Some(cut),
-                    dependency: format!("played frame {fault:?}"),
+                    dependency: format!("played frame {}", crate::replay::failure_text(&fault)),
                 }
             })?;
         let expected = self.reading.expected(began, current, &self.content)?;

@@ -41,8 +41,20 @@ pub enum BaselineFault {
     Metadata(CaseId),
     Result(CaseId),
     Counts(CaseId),
-    Digest(CaseId),
+    Digest(Vec<Observed>),
     Empty,
+}
+
+#[derive(Clone, PartialEq, Eq)]
+pub struct Observed {
+    pub id: CaseId,
+    pub observation_sha256: String,
+}
+
+impl core::fmt::Debug for Observed {
+    fn fmt(&self, text: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(text, "{}={}", self.id.0, self.observation_sha256)
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
@@ -153,6 +165,7 @@ impl ValidatedBaseline<'_> {
         }
         let mut ids = BTreeSet::new();
         let mut summary = Summary::default();
+        let mut changed = Vec::new();
         for result in results {
             if !ids.insert(&result.id) {
                 return Err(BaselineFault::DuplicateCase(result.id.clone()));
@@ -188,7 +201,11 @@ impl ValidatedBaseline<'_> {
                 return Err(BaselineFault::Counts(result.id.clone()));
             }
             if result.observation_sha256 != floor.observation_sha256 {
-                return Err(BaselineFault::Digest(result.id.clone()));
+                changed.push(Observed {
+                    id: result.id.clone(),
+                    observation_sha256: result.observation_sha256.clone(),
+                });
+                continue;
             }
             match floor.claim {
                 Claim::Behaviour => summary.passed_cases = summary.passed_cases.saturating_add(1),
@@ -204,6 +221,9 @@ impl ValidatedBaseline<'_> {
             if !ids.contains(id) {
                 return Err(BaselineFault::MissingCase(id.clone()));
             }
+        }
+        if !changed.is_empty() {
+            return Err(BaselineFault::Digest(changed));
         }
         Ok(summary)
     }

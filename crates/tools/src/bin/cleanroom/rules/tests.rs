@@ -257,6 +257,80 @@ fn a_model_entry_names_its_crate_or_takes_its_own_name() {
 }
 
 #[test]
+fn a_domain_s_area_crate_is_its_model_entry_s() {
+    let plan =
+        "[[model]]\nname = \"demo-one\"\n\n[[model]]\nname = \"demo-two\"\ncrate = \"area\"\n";
+    assert_eq!(super::area_crate(plan, "demo-one").unwrap(), "demo_one");
+    assert_eq!(super::area_crate(plan, "demo-two").unwrap(), "area");
+    let missing = super::area_crate(plan, "demo-three").unwrap_err();
+    assert!(missing.contains("no [[model]] entry"), "{missing}");
+    let trunk = fs::read_to_string(repo().join(super::PLAN)).unwrap();
+    assert_eq!(
+        super::area_crate(&trunk, "samus-movement").unwrap(),
+        "player"
+    );
+}
+
+fn edge(dependent: &str, target: &str) -> super::Edge {
+    super::Edge {
+        dependent: dependent.to_owned(),
+        target: target.to_owned(),
+    }
+}
+
+#[test]
+fn the_dependencies_are_the_paths_to_other_clean_crates_and_the_vector_reader() {
+    let ws = Workspace::new("edges");
+    ws.member(
+        "dependencies",
+        "types = { path = \"../types\" }\nown = { path = \".\" }\ngame = { path = \"../../game\" }\n\n\
+         [dev-dependencies]\nvector_file = { path = \"../../vector_file\" }\n\n\
+         [target.'cfg(unix)'.dependencies]\nrender = { path = \"../render\" }",
+        "",
+    );
+    let edges = super::dependencies(&ws.0).unwrap();
+    let want = [
+        edge("demo", "render"),
+        edge("demo", "types"),
+        edge("demo", "vector_file"),
+    ];
+    assert_eq!(edges.into_iter().collect::<Vec<_>>(), want);
+    let found = tags(&ws.0);
+    let outside: Vec<&String> = found
+        .iter()
+        .filter(|f| f.contains(": dep-path: "))
+        .collect();
+    assert_eq!(outside.len(), 2, "{found:#?}");
+    assert!(
+        outside.iter().any(|f| f.contains("\"../../game\"")),
+        "{found:#?}"
+    );
+    assert!(outside.iter().any(|f| f.contains("\".\"")), "{found:#?}");
+}
+
+#[test]
+fn a_dependency_needs_its_target_s_deny_row_to_list_the_dependent() {
+    let deny = "[graph]\nall-features = true\n\n[bans]\ndeny = [\n  \
+                { crate = \"types\", wrappers = [\"demo\"], reason = \"r\" },\n  \
+                { crate = \"render\", wrappers = [\"game\"] },\n]\n";
+    let edges = std::collections::BTreeSet::from([edge("demo", "render"), edge("demo", "types")]);
+    assert_eq!(
+        super::missing_rows(deny, &edges).unwrap(),
+        [edge("demo", "render")]
+    );
+    let unknown = std::collections::BTreeSet::from([edge("demo", "world_fog")]);
+    assert!(super::missing_rows(deny, &unknown).is_err());
+}
+
+#[test]
+fn the_trunk_s_deny_rows_follow_its_clean_crates_dependencies() {
+    let deny = fs::read_to_string(repo().join(super::DENY)).unwrap();
+    let edges = super::dependencies(repo()).unwrap();
+    assert!(edges.len() > 20, "{} edges", edges.len());
+    assert_eq!(super::missing_rows(&deny, &edges).unwrap(), []);
+}
+
+#[test]
 fn a_crate_reads_the_spec_and_vectors_of_each_domain_it_holds() {
     let ws = Workspace::new("housed");
     let spec = fs::read_to_string(ws.0.join("crates/clean/demo/tests/spec.rs")).unwrap();

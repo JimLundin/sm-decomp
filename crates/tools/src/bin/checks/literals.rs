@@ -19,6 +19,7 @@ pub enum Token {
     TupleIndex,
     Lifetime,
     Punct(char),
+    Text(String),
 }
 
 struct Lexer<'a> {
@@ -26,6 +27,7 @@ struct Lexer<'a> {
     text: &'a str,
     line: usize,
     tokens: Vec<(usize, Token)>,
+    strings: bool,
 }
 
 impl Lexer<'_> {
@@ -71,16 +73,19 @@ impl Lexer<'_> {
         }
     }
 
-    fn string(&mut self) {
+    fn string(&mut self) -> String {
+        let mut text = String::new();
         while let Some(c) = self.bump() {
             match c {
                 '\\' => {
-                    self.bump();
+                    text.push(c);
+                    text.extend(self.bump());
                 }
-                '"' => return,
-                _ => {}
+                '"' => break,
+                _ => text.push(c),
             }
         }
+        text
     }
 
     fn block_comment(&mut self) {
@@ -156,11 +161,20 @@ impl Lexer<'_> {
 }
 
 pub fn lex(text: &str) -> Vec<(usize, Token)> {
+    lexed(text, false)
+}
+
+pub fn lex_strings(text: &str) -> Vec<(usize, Token)> {
+    lexed(text, true)
+}
+
+fn lexed(text: &str, strings: bool) -> Vec<(usize, Token)> {
     let mut lexer = Lexer {
         chars: text.char_indices().peekable(),
         text,
         line: 1,
         tokens: Vec::new(),
+        strings,
     };
     while let Some(&(start, c)) = lexer.chars.peek() {
         match c {
@@ -173,8 +187,12 @@ pub fn lex(text: &str) -> Vec<(usize, Token)> {
                 lexer.block_comment();
             }
             '"' => {
+                let line = lexer.line;
                 lexer.bump();
-                lexer.string();
+                let text = lexer.string();
+                if lexer.strings {
+                    lexer.tokens.push((line, Token::Text(text)));
+                }
             }
             '\'' => {
                 lexer.bump();
@@ -204,10 +222,10 @@ fn left_out(literal: &str) -> bool {
 }
 
 #[derive(Debug, PartialEq, Eq)]
-struct Literal {
-    line: usize,
-    item: String,
-    spelling: String,
+pub struct Literal {
+    pub line: usize,
+    pub item: String,
+    pub spelling: String,
 }
 
 struct Frame {
@@ -233,7 +251,7 @@ fn spoken(tokens: &[(usize, Token)]) -> String {
                 continue;
             }
             Token::Lifetime => ("'_", true),
-            Token::TupleIndex => continue,
+            Token::TupleIndex | Token::Text(_) => continue,
         };
         if last_word && word {
             name.push(' ');
@@ -278,7 +296,9 @@ fn test_attribute(tokens: &[(usize, Token)], index: usize) -> bool {
                 .is_some_and(|(_, token)| match token {
                     Token::Word(word) => word == want,
                     Token::Punct(c) => want.len() == 1 && want.starts_with(*c),
-                    Token::Number(_) | Token::TupleIndex | Token::Lifetime => false,
+                    Token::Number(_) | Token::TupleIndex | Token::Lifetime | Token::Text(_) => {
+                        false
+                    }
                 })
         })
     };
@@ -286,7 +306,21 @@ fn test_attribute(tokens: &[(usize, Token)], index: usize) -> bool {
 }
 
 fn literals(text: &str) -> Vec<Literal> {
-    let tokens = lex(text);
+    outside_tests(&lex(text), |token| match token {
+        Token::Number(spelling) if !left_out(spelling) => Some(spelling.clone()),
+        Token::Word(_)
+        | Token::Number(_)
+        | Token::TupleIndex
+        | Token::Lifetime
+        | Token::Punct(_)
+        | Token::Text(_) => None,
+    })
+}
+
+pub fn outside_tests(
+    tokens: &[(usize, Token)],
+    pick: impl Fn(&Token) -> Option<String>,
+) -> Vec<Literal> {
     let mut found = Vec::new();
     let mut frames: Vec<Frame> = Vec::new();
     let mut pending: Option<Pending> = None;
@@ -295,7 +329,7 @@ fn literals(text: &str) -> Vec<Literal> {
     for (index, (line, token)) in tokens.iter().enumerate() {
         let in_test = frames.last().is_some_and(|frame| frame.test);
         match token {
-            Token::Punct('#') if test_attribute(&tokens, index) => test_next = true,
+            Token::Punct('#') if test_attribute(tokens, index) => test_next = true,
             Token::Punct('(' | '[') => nest = nest.saturating_add(1),
             Token::Punct(')' | ']') => nest = nest.saturating_sub(1),
             Token::Punct('{') => {
@@ -317,7 +351,7 @@ fn literals(text: &str) -> Vec<Literal> {
                 test_next = false;
             }
             Token::Word(_) if pending.is_none() => {
-                if let Some(name) = item_name(&tokens, index) {
+                if let Some(name) = item_name(tokens, index) {
                     pending = Some(Pending {
                         name,
                         test: in_test || test_next,
@@ -326,26 +360,28 @@ fn literals(text: &str) -> Vec<Literal> {
                     test_next = false;
                 }
             }
-            Token::Number(spelling)
-                if !in_test && !pending.as_ref().is_some_and(|p| p.test) && !left_out(spelling) =>
-            {
-                let item = frames
-                    .iter()
-                    .filter_map(|frame| frame.name.as_deref())
-                    .chain(pending.as_ref().map(|p| p.name.as_str()))
-                    .collect::<Vec<_>>()
-                    .join("::");
-                found.push(Literal {
-                    line: *line,
-                    item,
-                    spelling: spelling.clone(),
-                });
-            }
             Token::Word(_)
             | Token::Number(_)
             | Token::TupleIndex
             | Token::Lifetime
+            | Token::Text(_)
             | Token::Punct(_) => {}
+        }
+        if !in_test
+            && !pending.as_ref().is_some_and(|p| p.test)
+            && let Some(spelling) = pick(token)
+        {
+            let item = frames
+                .iter()
+                .filter_map(|frame| frame.name.as_deref())
+                .chain(pending.as_ref().map(|p| p.name.as_str()))
+                .collect::<Vec<_>>()
+                .join("::");
+            found.push(Literal {
+                line: *line,
+                item,
+                spelling,
+            });
         }
     }
     found

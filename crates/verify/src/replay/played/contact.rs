@@ -29,7 +29,7 @@ pub(super) fn actual(field: &str, hit: Option<Hit>) -> Observation {
             [
                 1,
                 i64::from(hit.side == Side::Right),
-                i64::from(hit.push.frames()),
+                i64::from(hit.push.get()),
             ]
         }),
     )

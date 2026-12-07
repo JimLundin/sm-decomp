@@ -449,7 +449,10 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
             .map_err(
                 |game::production::SaveFault::Unsupported(scope)| Outcome::Unsupported {
                     cut: None,
-                    dependency: format!("checkpoint codec for {scope:?}"),
+                    dependency: format!(
+                        "checkpoint codec for {}",
+                        crate::replay::failure_text(&scope)
+                    ),
                 },
             )?;
     }

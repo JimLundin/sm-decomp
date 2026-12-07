@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -88,14 +88,6 @@ pub struct Export<'a> {
     pub role: Role,
 }
 
-fn crate_of(domain: &str) -> String {
-    domain.replace('-', "_")
-}
-
-pub fn domain_of(krate: &str) -> String {
-    krate.replace('_', "-")
-}
-
 pub fn lane_name(domain: &str, role: Role) -> String {
     match role {
         Role::Implementer => domain.to_owned(),
@@ -104,27 +96,85 @@ pub fn lane_name(domain: &str, role: Role) -> String {
 }
 
 pub const MECHANISMS: &str = "docs/cleanroom/MECHANISMS.md";
+pub const CLEAN: &str = "crates/clean";
+const SPECS: &str = "docs/behaviours/";
+const VECTORS: &str = "scenarios/vectors/";
 
-pub fn entries(domain: &str, role: Role) -> Vec<String> {
+pub fn entries(role: Role) -> Vec<&'static str> {
     let mut entries = vec![
-        "crates/clean/types".to_owned(),
-        format!("crates/clean/{}", crate_of(domain)),
-        rules::VECTOR_FILE.to_owned(),
-        format!("scenarios/vectors/{domain}.toml"),
-        "rust-toolchain.toml".to_owned(),
-        "clippy.toml".to_owned(),
-        "crates/clean/.clippy.toml".to_owned(),
+        CLEAN,
+        rules::VECTOR_FILE,
+        "scenarios/vectors",
+        "rust-toolchain.toml",
+        "clippy.toml",
     ];
     entries.extend(match role {
         Role::Implementer => vec![
-            format!("docs/behaviours/{domain}.md"),
-            "docs/cleanroom/DESIGN.md".to_owned(),
-            MECHANISMS.to_owned(),
-            ".agents/skills/implementer/SKILL.md".to_owned(),
+            "docs/behaviours",
+            "docs/cleanroom/DESIGN.md",
+            MECHANISMS,
+            ".agents/skills/implementer/SKILL.md",
         ],
-        Role::Reviewer => vec![".agents/skills/blind-reviewer/SKILL.md".to_owned()],
+        Role::Reviewer => vec![".agents/skills/blind-reviewer/SKILL.md"],
     });
     entries
+}
+
+fn carried(path: &str) -> bool {
+    if let Some(name) = path.strip_prefix(SPECS) {
+        return name
+            .strip_suffix(".md")
+            .is_some_and(|stem| !stem.is_empty() && !stem.contains(['.', '/']));
+    }
+    if let Some(name) = path.strip_prefix(VECTORS) {
+        return name
+            .strip_suffix(".toml")
+            .is_some_and(|stem| !stem.is_empty() && !stem.contains('/'));
+    }
+    true
+}
+
+pub fn carried_files(listing: &str) -> Vec<String> {
+    listing
+        .split('\0')
+        .filter(|path| !path.is_empty() && carried(path))
+        .map(str::to_owned)
+        .collect()
+}
+
+pub fn clean_crates(root: &Path) -> Result<Vec<String>, String> {
+    let clean = root.join(CLEAN);
+    let mut crates = Vec::new();
+    for entry in fs::read_dir(&clean).map_err(|e| format!("{}: {e}", clean.display()))? {
+        let path = entry.map_err(|e| e.to_string())?.path();
+        if path.join("Cargo.toml").is_file()
+            && let Some(name) = path.file_name()
+        {
+            crates.push(name.to_string_lossy().into_owned());
+        }
+    }
+    crates.sort();
+    Ok(crates)
+}
+
+pub fn area_of(repo: &Path, sha: &str, domain: &str) -> Result<String, String> {
+    let plan = output(host_git(repo).args(["show", &format!("{sha}:{}", rules::PLAN)]))?;
+    let krate = rules::area_crate(&plan, domain)?;
+    if krate == "types" {
+        return Err(format!(
+            "{}: {domain} is housed in types, which holds nothing domain-specific",
+            rules::PLAN
+        ));
+    }
+    let manifest = format!("{CLEAN}/{krate}/Cargo.toml");
+    let listed = output(host_git(repo).args(["ls-tree", "--name-only", sha, "--", &manifest]))?;
+    if listed.trim().is_empty() {
+        return Err(format!(
+            "{domain}'s area crate {CLEAN}/{krate} is not in {sha}: a round adds no crate, and \
+             a new crate needs a design Jim approves"
+        ));
+    }
+    Ok(krate)
 }
 
 impl Export<'_> {
@@ -146,6 +196,14 @@ impl Export<'_> {
         ]))?
         .trim()
         .to_owned();
+        let area = area_of(&repo, &sha, self.domain)?;
+        let reviewed = reviewed_crates(&brief_text);
+        if self.role == Role::Reviewer && reviewed.is_empty() {
+            return Err(format!(
+                "a review brief lists the files the round changed, and this one names none \
+                 under {CLEAN}"
+            ));
+        }
         if lane.export.exists() || lane.dir.exists() {
             return Err(format!(
                 "{} or {} exists; remove them or choose another name",
@@ -157,12 +215,15 @@ impl Export<'_> {
         fs::create_dir_all(&lane.dir).map_err(|e| e.to_string())?;
         fs::write(lane.brief(), brief_text).map_err(|e| e.to_string())?;
         self.copy(&repo, &sha, &lane.export)?;
-        self.workspace(&repo, &sha, &lane.export)?;
+        Self::workspace(&repo, &sha, &lane.export)?;
         if self.role == Role::Reviewer {
-            leave_out_spec_readers(&lane.export)?;
+            leave_out_spec_readers(&lane.export, &reviewed)?;
         } else {
-            fs::write(lane.export.join("CLEANROOM.md"), cleanroom_md(self.domain))
-                .map_err(|e| e.to_string())?;
+            fs::write(
+                lane.export.join("CLEANROOM.md"),
+                cleanroom_md(self.domain, &area),
+            )
+            .map_err(|e| e.to_string())?;
         }
         init(&lane.export)?;
         lane.record_git()?;
@@ -185,19 +246,21 @@ impl Export<'_> {
     }
 
     fn copy(&self, repo: &Path, sha: &str, dest: &Path) -> Result<(), String> {
-        let mut present = Vec::new();
-        for entry in entries(self.domain, self.role) {
-            let listed =
-                output(host_git(repo).args(["ls-tree", "--name-only", sha, "--", &entry]))?;
-            if !listed.trim().is_empty() {
-                present.push(entry);
-            } else if !entry.starts_with("crates/clean/") {
-                return Err(format!("{entry} is not in {sha}"));
+        let roots = entries(self.role);
+        let files = carried_files(&output(
+            host_git(repo)
+                .args(["ls-tree", "-r", "-z", "--name-only", sha, "--"])
+                .args(&roots),
+        )?);
+        for root in &roots {
+            let inside = format!("{root}/");
+            if !files.iter().any(|f| f == root || f.starts_with(&inside)) {
+                return Err(format!("{root} is not in {sha}"));
             }
         }
         let archive = host_git(repo)
             .args(["archive", "--format=tar", sha, "--"])
-            .args(&present)
+            .args(&files)
             .stdout(Stdio::piped())
             .spawn()
             .map_err(|e| e.to_string())?;
@@ -215,21 +278,8 @@ impl Export<'_> {
         }
     }
 
-    fn workspace(&self, repo: &Path, sha: &str, dest: &Path) -> Result<(), String> {
-        let model = crate_of(self.domain);
-        manifest(repo, sha, &["types".to_owned(), model.clone()], dest)?;
-        scaffold(
-            dest,
-            "types",
-            "The domain types the clean models share",
-            "[dependencies]\n",
-        )?;
-        scaffold(
-            dest,
-            &model,
-            &format!("The {} model, built from its behaviour spec", self.domain),
-            "[dependencies]\ntypes = { path = \"../types\" }\nenum-map.workspace = true\n\n[dev-dependencies]\nserde = { workspace = true, features = [\"derive\"] }\ntoml.workspace = true\nvector_file = { path = \"../../vector_file\" }\n",
-        )?;
+    fn workspace(repo: &Path, sha: &str, dest: &Path) -> Result<(), String> {
+        manifest(repo, sha, &clean_crates(dest)?, dest)?;
         write(dest, ".gitignore", "/target\n/vendor\n")?;
         vendor(repo, sha, dest)
     }
@@ -328,29 +378,29 @@ fn write(dest: &Path, path: &str, text: &str) -> Result<(), String> {
     fs::write(&target, text).map_err(|e| format!("{}: {e}", target.display()))
 }
 
-fn scaffold(dest: &Path, name: &str, description: &str, deps: &str) -> Result<(), String> {
-    let folder = format!("crates/clean/{name}");
-    if dest.join(&folder).join("Cargo.toml").exists() {
-        return Ok(());
-    }
-    write(
-        dest,
-        &format!("{folder}/Cargo.toml"),
-        &format!(
-            "[package]\nname = \"{name}\"\nversion.workspace = true\nedition.workspace = true\nlicense.workspace = true\npublish.workspace = true\ndescription = \"{description}\"\n\n{deps}\n[lib]\ndoctest = false\n\n[lints]\nworkspace = true\n"
-        ),
-    )?;
-    write(
-        dest,
-        &format!("{folder}/src/lib.rs"),
-        &format!("#![cfg(not(doctest))]\n//! {description}.\n"),
-    )
+fn reviewed_crates(brief: &str) -> BTreeSet<String> {
+    let inside = format!("{CLEAN}/");
+    brief
+        .match_indices(&inside)
+        .filter_map(|(at, _)| {
+            let rest = brief.get(at.saturating_add(inside.len())..)?;
+            let (name, _) = rest.split_once('/')?;
+            let plain = !name.is_empty()
+                && name
+                    .chars()
+                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_');
+            plain.then(|| name.to_owned())
+        })
+        .collect()
 }
 
-fn leave_out_spec_readers(dest: &Path) -> Result<(), String> {
+fn leave_out_spec_readers(dest: &Path, reviewed: &BTreeSet<String>) -> Result<(), String> {
     let clean = dest.join("crates/clean");
     for krate in fs::read_dir(&clean).map_err(|e| e.to_string())? {
         let krate = krate.map_err(|e| e.to_string())?.path();
+        let under_review = krate
+            .file_name()
+            .is_some_and(|name| reviewed.contains(&*name.to_string_lossy()));
         let manifest = fs::read_to_string(krate.join("Cargo.toml")).unwrap_or_default();
         let mut left_out = Vec::new();
         for dir in ["src", "tests"] {
@@ -375,7 +425,7 @@ fn leave_out_spec_readers(dest: &Path) -> Result<(), String> {
             }
         }
         let (runs_vectors, kept_runs_vectors) = vector_targets(&krate.join("tests"), &left_out)?;
-        if runs_vectors && !kept_runs_vectors {
+        if under_review && runs_vectors && !kept_runs_vectors {
             return Err(format!(
                 "{}: every test target that runs vectors reads docs/, so leaving them out would \
                  hide the vector test from the blind review: move the spec check into \
@@ -427,35 +477,41 @@ fn vector_targets(tests: &Path, left_out: &[PathBuf]) -> Result<(bool, bool), St
     Ok((runs, kept_runs))
 }
 
-fn cleanroom_md(domain: &str) -> String {
-    let model = crate_of(domain);
+fn cleanroom_md(domain: &str, area: &str) -> String {
     format!(
         "# Clean room: {domain}
 
-This repository is everything you may read. Build the {domain} model from
-`docs/behaviours/{domain}.md` and `scenarios/vectors/{domain}.toml` alone; the rules are in
-`docs/cleanroom/DESIGN.md` and `.agents/skills/implementer/SKILL.md`. Use nothing you remember
-about how the original game is programmed (its code, memory layout, disassemblies or annotated
-listings); if you recognise something from such a source, report it.
+This repository is everything you may read: every clean crate, every behaviour spec and every
+vector file. Build the {domain} model from `docs/behaviours/{domain}.md` and
+`scenarios/vectors/{domain}.toml`; the rules are in `docs/cleanroom/DESIGN.md` and
+`.agents/skills/implementer/SKILL.md`. Use nothing you remember about how the original game is
+programmed (its code, memory layout, disassemblies or annotated listings); if you recognise
+something from such a source, report it.
 
+- Write the model as a module of its area crate, `crates/clean/{area}`, with the domain's own
+  State and types in that module. Add no crate.
 - Build with the mechanisms the models share, which `docs/cleanroom/MECHANISMS.md` lists with
-  their modules in `crates/clean/types`. Where the spec states rows of one, your model passes
-  those rows to it. Where your model needs a shape that one of them has, it uses that one, and
-  your report names what it couldn't say.
-
-- Write the model in `crates/clean/{model}` and the types it shares in `crates/clean/types`.
-  They depend on each other, std and the registry crates their manifests name. The manifests
-  are not yours to edit: if a widely used crate would model the domain better, ask for it in
-  your report. Cargo works offline here.
-- The spec is the catalogue: write no catalogue module. Write the test target
-  `tests/spec.rs`, which holds the spec to its vectors with `vector_file::spec::check`, as
-  DESIGN.md's \"Behaviours are named and switchable\" shows.
-- Check with `cleanroom test`. It runs the code rules of DESIGN.md, the clean-room scan on the files
-  you changed, `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings` and
-  `cargo test --workspace`, and passes only when all of them do. A name hit is a word the
-  original's code uses: reword it in the player's terms.
-- Commit only the two crates' Rust files under `src/` and `tests/`, each message ending with
-  the trailer `Role: implementer`. Anything else is refused on import.
+  their modules in `crates/clean/types` and `crates/clean/render`. Where the spec states rows of
+  one, your model passes those rows to it, and your report names what it couldn't say.
+- Extend a neighbouring clean crate rather than copy it, and keep its vectors passing. A value
+  two crates exchange is the type of the crate that receives it. `crates/clean/types` holds only
+  what two area crates read, nothing domain-specific. DESIGN.md's \"One engine, written once\"
+  gives these rules in full.
+- The crates depend on each other, std and the registry crates their manifests name. A new
+  dependency between clean crates goes in a manifest, and your report names it; the import
+  brings `Cargo.lock` along, so leave it uncommitted. Ask in your report for a registry crate.
+  Cargo works offline here.
+- The spec is the catalogue: write no catalogue module. Write the domain's spec test target,
+  which holds the spec to its vectors with `vector_file::spec::check`, as DESIGN.md's
+  \"Behaviours are named and switchable\" shows.
+- Check with `cleanroom test`. It runs the code rules of DESIGN.md on every clean crate, the
+  clean-room scan on the files you changed, the shared-mechanism list, `cargo fmt --check`,
+  `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace`, and
+  passes only when all of them do. A name hit is a word the original's code uses: reword it in
+  the player's terms. It also lists each dependency row the import will add for you.
+- Commit only the manifests and the Rust files under `src/` and `tests/` of the crates under
+  `crates/clean`, each message ending with the trailer `Role: implementer`. Anything else,
+  a new crate among it, is refused on import.
 - Report a gap you can't explain, with the vector, the field, the expected and actual values and
   the spec entry you suspect.
 "

@@ -471,12 +471,11 @@ pub(super) fn refused(
         Question::Span { cell, .. } => types::Cell::from(cell),
         Question::Touch(touch) => touch.cell,
     };
-    match refused.reason {
-        Refusal::PerTouch => format!("blocks: Touch({cell:?})"),
-        Refusal::PastTheCells | Refusal::PastTheRow | Refusal::PastTheSpan => {
-            format!("blocks: Outside({cell:?})")
-        }
-    }
+    let place = match refused.reason {
+        Refusal::PerTouch => "Touch",
+        Refusal::PastTheCells | Refusal::PastTheRow | Refusal::PastTheSpan => "Outside",
+    };
+    format!("blocks: {place}({}, {})", cell.x, cell.y)
 }
 
 pub(super) fn level_world(
@@ -603,11 +602,21 @@ pub fn expected(wram: &[u8], selected: &[impl AsRef<str>]) -> Result<Vec<Observa
 
 pub(super) const POSITION: [&str; 2] = ["movement.position.x", "movement.position.y"];
 pub(super) const TRAVELS: [&str; 4] = [
-    "movement.travel.Left",
-    "movement.travel.Right",
-    "movement.travel.Up",
-    "movement.travel.Down",
+    travel_field(player::movement::Direction::Left),
+    travel_field(player::movement::Direction::Right),
+    travel_field(player::movement::Direction::Up),
+    travel_field(player::movement::Direction::Down),
 ];
+
+pub(super) const fn travel_field(direction: player::movement::Direction) -> &'static str {
+    use player::movement::Direction;
+    match direction {
+        Direction::Left => "movement.travel.Left",
+        Direction::Right => "movement.travel.Right",
+        Direction::Up => "movement.travel.Up",
+        Direction::Down => "movement.travel.Down",
+    }
+}
 pub(super) const LANDING_FLOOR: &str = "movement.landing.floor";
 const WALL_TEST: &str = "movement.wall_test";
 const REACHED: &str = "movement.reached";
@@ -684,10 +693,7 @@ pub(super) fn movement_pose(pose: Pose) -> Observation {
 }
 
 pub(super) fn pose_observation(field: &str, pose: Pose) -> Observation {
-    Observation {
-        field: field.into(),
-        bytes: format!("{pose:?}").into_bytes(),
-    }
+    Observation::encoded(field, &pose)
 }
 
 pub(super) fn wall(result: player::movement::WallTest) -> Observation {

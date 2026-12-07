@@ -37,6 +37,21 @@ fn unsupported(dependency: &str) -> Outcome {
     }
 }
 
+const fn heading_name(heading: beam::Heading) -> &'static str {
+    match heading {
+        beam::Heading::DownLeft => "DownLeft",
+        beam::Heading::DownRight => "DownRight",
+        beam::Heading::DownFacingLeft => "DownFacingLeft",
+        beam::Heading::DownFacingRight => "DownFacingRight",
+        beam::Heading::Left => "Left",
+        beam::Heading::Right => "Right",
+        beam::Heading::UpLeft => "UpLeft",
+        beam::Heading::UpRight => "UpRight",
+        beam::Heading::UpFacingLeft => "UpFacingLeft",
+        beam::Heading::UpFacingRight => "UpFacingRight",
+    }
+}
+
 pub(super) fn heading(code: u16) -> Result<beam::Heading, Outcome> {
     HEADINGS
         .get(usize::from(code))
@@ -395,7 +410,7 @@ fn project(state: &beam::State) -> Vec<Observation> {
                 bytes.extend(body.remaining_hold.0.to_le_bytes());
                 bytes.extend(body.next_frame.index().to_string().as_bytes());
                 bytes.push(0);
-                bytes.extend(format!("{:?}", body.heading).as_bytes());
+                bytes.extend(heading_name(body.heading).as_bytes());
                 bytes.push(0);
                 bytes.extend(body.clip.0.as_bytes());
                 bytes.push(0);

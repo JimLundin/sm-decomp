@@ -237,8 +237,13 @@ fn observations(arrival: ArrivalState, counted: bool) -> Vec<Observation> {
         field: field.into(),
         bytes: value.into_bytes(),
     };
+    let stage = match arrival.stage {
+        ArrivalStage::Preparing => "Preparing",
+        ArrivalStage::FadingIn => "FadingIn",
+        ArrivalStage::Playing => "Playing",
+    };
     let mut fields = vec![
-        part("arrival.stage", format!("{:?}", arrival.stage)),
+        part("arrival.stage", stage.to_owned()),
         part("arrival.brightness", brightness_text(arrival.brightness)),
         Observation::quantity(
             "arrival.status-bar-up",

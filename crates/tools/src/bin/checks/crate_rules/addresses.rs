@@ -44,6 +44,7 @@ fn literal_address_fields(tokens: &[Located]) -> bool {
             | Token::Number(_)
             | Token::TupleIndex
             | Token::Lifetime
+            | Token::Text(_)
             | Token::Punct(_) => {}
         }
     }

@@ -174,10 +174,7 @@ fn actual(
         content,
     )));
     fields.extend(state.travelled.travels.iter().map(|(direction, distance)| {
-        Observation::quantity(
-            format!("movement.travel.{direction:?}"),
-            i64::from(distance.0.0),
-        )
+        Observation::quantity(movement::travel_field(direction), i64::from(distance.0.0))
     }));
     fields
 }
@@ -191,7 +188,7 @@ fn advance(
     played::samus::step_getaway(state, &input.samus, input.getaway, &input.doors, content).map_err(
         |fault| Outcome::Unsupported {
             cut: Some(cut),
-            dependency: format!("scoped getaway {fault:?}"),
+            dependency: format!("scoped getaway {}", crate::replay::failure_text(&fault)),
         },
     )
 }
