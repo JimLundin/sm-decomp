@@ -17,9 +17,9 @@ use enum_map::EnumMap;
 use player::appearance::{
     Activity, Ahead, Animation, AppearanceContent, AppearanceState, Branch, CannonDelay, Charge,
     ChargeGlowPosition, Clip, ColourSequences, Control, Dash, Figure, Frame, FrameOutputs,
-    FramePart, Frames, Hold, HurtCount, Inputs, Instruction, ItemControls, Laps, LapsLeft, Liquid,
-    MissingClip, MoveEvent, Pace, Paces, PaletteOpportunity, Playhead, PulseColours, Rules,
-    ShownFrames, Slowdown, Sound, SoundsWaiting, Step, VisorDelay, VisorStep, update,
+    FramePart, Frames, Hold, HurtCount, Inputs, Instruction, Laps, LapsLeft, Liquid, MissingClip,
+    MoveEvent, Pace, Paces, PaletteOpportunity, Playhead, PulseColours, Rules, ShownFrames,
+    Slowdown, Sound, SoundsWaiting, Step, VisorDelay, VisorStep, update,
 };
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -556,7 +556,7 @@ fn frame(given: &VectorInputs, mut parts: Set<FramePart>) -> Frame {
     Frame {
         inputs: inputs(given),
         parts,
-        item_controls: ItemControls::Skipped,
+        item_controls: types::item_controls::ItemControlOutcome::Skipped,
         palette: PaletteOpportunity::Absent,
     }
 }

@@ -1,9 +1,8 @@
 use data::assets::samus::palettes::SamusPalettes;
 use enum_map::enum_map;
 use player::appearance::{
-    AppearanceState, Clip, Figure, Frame, FrameOutputs, FramePart, Inputs, ItemControls,
-    MissingClip, Paces, PaletteObservations, PaletteOpportunity, PulseColours, PulseObservations,
-    Reading, Rules, Suit,
+    AppearanceState, Clip, Figure, Frame, FrameOutputs, FramePart, Inputs, MissingClip, Paces,
+    PaletteObservations, PaletteOpportunity, PulseColours, PulseObservations, Reading, Rules, Suit,
 };
 use types::Set;
 
@@ -100,7 +99,7 @@ pub(super) fn frame_of_play(inputs: Inputs, hurt: Option<PulseObservations>) -> 
     Frame {
         inputs,
         parts,
-        item_controls: ItemControls::Skipped,
+        item_controls: types::item_controls::ItemControlOutcome::Skipped,
         palette: hurt.map_or(PaletteOpportunity::Absent, |pulse| {
             PaletteOpportunity::Observed(PaletteObservations {
                 pulse,

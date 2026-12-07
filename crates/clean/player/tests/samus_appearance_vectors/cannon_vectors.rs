@@ -1,8 +1,6 @@
-use player::appearance::{
-    AppearanceState, CannonDelay, ControlEligibility, Frame, FramePart, HurtCount,
-    ItemControlAnswer, ItemControls, Rules,
-};
+use player::appearance::{AppearanceState, CannonDelay, Frame, FramePart, HurtCount, Rules};
 use serde::{Deserialize, Deserializer};
+use types::item_controls::{ItemControlAnswer, ItemControlOutcome};
 use types::supplies::{Ammo, Selectable};
 use types::{Action, Set, set_of};
 
@@ -98,14 +96,9 @@ impl HistoryStep {
                 .item_after
                 .expect("expected the identity the controls leave")
                 .0,
-            eligibility: if self
+            eligible: self
                 .eligible
-                .expect("expected whether the controls may switch")
-            {
-                ControlEligibility::Eligible
-            } else {
-                ControlEligibility::Ineligible
-            },
+                .expect("expected whether the controls may switch"),
         }
     }
 
@@ -160,31 +153,35 @@ fn frame_of<'a>(
         pose: "Upright Running Right Forward".to_owned(),
         ..VectorInputs::default()
     };
-    let (given, parts, item_controls): (&VectorInputs, Set<FramePart>, ItemControls) =
+    let (given, parts, item_controls): (&VectorInputs, Set<FramePart>, ItemControlOutcome) =
         match step.kind {
-            Operation::Controls => (&standing, Set::default(), ItemControls::Ran(step.answer())),
-            Operation::Skip => (&standing, Set::default(), ItemControls::Skipped),
+            Operation::Controls => (
+                &standing,
+                Set::default(),
+                ItemControlOutcome::Ran(step.answer()),
+            ),
+            Operation::Skip => (&standing, Set::default(), ItemControlOutcome::Skipped),
             Operation::Initialize => (
                 &standing,
                 set_of([FramePart::Initialization]),
-                ItemControls::Skipped,
+                ItemControlOutcome::Skipped,
             ),
             Operation::OutsideSelection | Operation::Draw => return None,
             Operation::Unrelated => match step.event.expect("expected an unrelated event") {
                 UnrelatedEvent::PoseChange => (
                     borrowed(file, "C-start"),
                     set_of([FramePart::Movement]),
-                    ItemControls::Skipped,
+                    ItemControlOutcome::Skipped,
                 ),
                 UnrelatedEvent::ClipChange => (
                     borrowed(file, "C-end"),
                     set_of([FramePart::Movement]),
-                    ItemControls::Skipped,
+                    ItemControlOutcome::Skipped,
                 ),
                 UnrelatedEvent::PassageWithoutInitialization => (
                     &running,
                     set_of([FramePart::PassageEntry]),
-                    ItemControls::Skipped,
+                    ItemControlOutcome::Skipped,
                 ),
             },
         };

@@ -1332,8 +1332,8 @@ name = "played-intro-cannon-controls-ineligible"
 rule = "samus-appearance/CannonItemDelay"
 responsibility = "played"
 file = "crates/game/src/production/played/intro_rooms.rs"
-before = "eligibility: player::appearance::ControlEligibility::Eligible,"
-after = "eligibility: player::appearance::ControlEligibility::Ineligible,"
+before = "eligible: true,"
+after = "eligible: false,"
 case = "played any-power-on 0 2220"
 
 [[fault]]
