@@ -3,8 +3,8 @@ mod refused;
 mod requests;
 mod rules;
 
+use render::colour_effects::{ColourEffectsState, EffectContent};
 use types::Palette;
-use types::colour_effects::{ColourEffectsState, EffectContent};
 
 pub use refused::{Unsupported, check_state};
 pub use requests::Request;

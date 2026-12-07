@@ -1,4 +1,4 @@
-use types::colour_effects::{ColourEffectRef, Place, RunningEffect};
+use render::colour_effects::{ColourEffectRef, Place, RunningEffect};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Request {

@@ -4,11 +4,11 @@ use core::num;
 use std::collections::BTreeMap;
 
 use effects::palette::{Request, Rules, check_state, play_cut};
-use serde::Deserialize;
-use types::colour_effects::{
+use render::colour_effects::{
     BrokenContent, ColourEffect, ColourEffectRef, ColourEffectsState, ColourSample, EffectContent,
     EffectEnd, Place, RunningEffect,
 };
+use serde::Deserialize;
 use types::{Colour, PALETTE_SLOTS, Palette};
 
 #[derive(Deserialize)]

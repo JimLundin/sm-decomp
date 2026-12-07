@@ -1,4 +1,4 @@
-use types::colour_effects::{
+use render::colour_effects::{
     ColourEffect, ColourEffectRef, ColourEffectsState, EffectContent, Place, RunningEffect,
 };
 

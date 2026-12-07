@@ -1,6 +1,6 @@
 use data::assets::zebes::Zebes;
 use oracle_record::FrameRecord;
-use types::colour_effects::{ColourEffectRef, ColourEffectsState, Place, RunningEffect};
+use render::colour_effects::{ColourEffectRef, ColourEffectsState, Place, RunningEffect};
 use types::{Colour, Palette};
 
 use super::compare::Observation;

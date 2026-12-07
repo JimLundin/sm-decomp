@@ -5,6 +5,7 @@ use core::num;
 use std::collections::BTreeMap;
 
 use enum_map::enum_map;
+use render::colour_effects::ColourEffectRef;
 use render::plane::{PlaneAngle, PlanePose, PlaneZoom, transform};
 use render::sprite_budget::{Draw, Pieces};
 use scenes::explosion::state::{
@@ -18,7 +19,6 @@ use scenes::explosion::{
     SceneDraw, SceneEvent, StationMusic, TrackReply, backdrop_frame, draws, step,
 };
 use serde::Deserialize;
-use types::colour_effects::ColourEffectRef;
 use types::light::{FadeCount, Level, ScreenLight};
 use types::{Fixed, Pair, program};
 
