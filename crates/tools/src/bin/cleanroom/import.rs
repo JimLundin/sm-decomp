@@ -275,7 +275,6 @@ fn wrappers(line: &str) -> Option<(&str, Vec<&str>, &str)> {
 
 const READ_BY_CLEAN_CRATES: &str = "MODEL decision 43: clean crates read the model's types";
 
-/// An area crate's row the import extends says why a clean crate may now depend on it.
 fn read_by_clean_crates(tail: &str) -> String {
     if tail.contains(READ_BY_CLEAN_CRATES) {
         return tail.to_owned();
