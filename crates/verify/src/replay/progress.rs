@@ -6,25 +6,26 @@ use types::supplies::{Ammo, ReserveMode, Stock};
 use types::{Area, Beam, BossKind, Event, Item, Set, StationId, WholeEnergy};
 
 const PLANET_AWAKE_SETTER: u32 = 0x84_BE0B;
-const EVENTS: [(u16, Event); 18] = [
-    (0, Event::PlanetAwake),
-    (2, Event::MotherBrainTankBroken),
-    (6, Event::PhantoonStatueGrey),
-    (7, Event::RidleyStatueGrey),
-    (8, Event::DraygonStatueGrey),
-    (9, Event::KraidStatueGrey),
-    (10, Event::TourianOpen),
-    (11, Event::GlassTunnelBroken),
-    (12, Event::AcidReceded),
-    (13, Event::ShaktoolPath),
-    (14, Event::TimeBombSet),
-    (15, Event::AnimalsFreed),
-    (16, Event::MetroidRoom1Empty),
-    (17, Event::MetroidRoom2Empty),
-    (18, Event::MetroidRoom3Empty),
-    (19, Event::MetroidRoom4Empty),
-    (20, Event::TourianRoomsUnset),
-    (21, Event::LavaQuakeOutrun),
+/// Each fixed event's bit, and its name in the field that observes it.
+const EVENTS: [(u16, Event, &str); 18] = [
+    (0, Event::PlanetAwake, "PlanetAwake"),
+    (2, Event::MotherBrainTankBroken, "MotherBrainTankBroken"),
+    (6, Event::PhantoonStatueGrey, "PhantoonStatueGrey"),
+    (7, Event::RidleyStatueGrey, "RidleyStatueGrey"),
+    (8, Event::DraygonStatueGrey, "DraygonStatueGrey"),
+    (9, Event::KraidStatueGrey, "KraidStatueGrey"),
+    (10, Event::TourianOpen, "TourianOpen"),
+    (11, Event::GlassTunnelBroken, "GlassTunnelBroken"),
+    (12, Event::AcidReceded, "AcidReceded"),
+    (13, Event::ShaktoolPath, "ShaktoolPath"),
+    (14, Event::TimeBombSet, "TimeBombSet"),
+    (15, Event::AnimalsFreed, "AnimalsFreed"),
+    (16, Event::MetroidRoom1Empty, "MetroidRoom1Empty"),
+    (17, Event::MetroidRoom2Empty, "MetroidRoom2Empty"),
+    (18, Event::MetroidRoom3Empty, "MetroidRoom3Empty"),
+    (19, Event::MetroidRoom4Empty, "MetroidRoom4Empty"),
+    (20, Event::TourianRoomsUnset, "TourianRoomsUnset"),
+    (21, Event::LavaQuakeOutrun, "LavaQuakeOutrun"),
 ];
 const ITEMS: [(u16, Item); 11] = [
     (1, Item::VariaSuit),
@@ -113,7 +114,7 @@ pub(super) fn decode(wram: &[u8]) -> Result<Progress, Outcome> {
             capacity: word(wram, capacity)?,
         };
     }
-    for (index, event) in EVENTS {
+    for (index, event, _) in EVENTS {
         progress.events[event] = bit(wram, 0xD820, index)?;
     }
     progress.zebetites = ZebetiteCount::new(u16::from((byte(wram, 0xD820)? >> 3) & 7))
@@ -173,9 +174,9 @@ pub(super) fn input(record: &FrameRecord) -> Vec<Report> {
 
 pub(super) fn expected(wram: &[u8]) -> Result<Vec<Observation>, Outcome> {
     let mut observations = Vec::new();
-    for (index, event) in EVENTS {
+    for (index, _, name) in EVENTS {
         observations.push(Observation::quantity(
-            format!("progress.events.{event:?}"),
+            format!("progress.events.{name}"),
             i64::from(bit(wram, 0xD820, index)?),
         ));
     }
@@ -188,10 +189,10 @@ pub(super) fn expected(wram: &[u8]) -> Result<Vec<Observation>, Outcome> {
 
 pub(super) fn actual(progress: &Progress) -> Vec<Observation> {
     let mut observations: Vec<_> = EVENTS
-        .iter()
-        .map(|&(_, event)| {
+        .into_iter()
+        .map(|(_, event, name)| {
             Observation::quantity(
-                format!("progress.events.{event:?}"),
+                format!("progress.events.{name}"),
                 i64::from(progress.events[event]),
             )
         })

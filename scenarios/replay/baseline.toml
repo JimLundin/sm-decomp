@@ -22,7 +22,7 @@ pending_restorations = 0
 [[case]]
 id = "movement/W15"
 claim = "boundary"
-expected = { status = "unsupported", cut = 817, dependency = "blocks: Touch(Pair { x: 69, y: 41 })" }
+expected = { status = "unsupported", cut = 817, dependency = "blocks: Touch(69, 41)" }
 observation_sha256 = "30364fdb43acbfd66c22d273205b14664a819756015617050c1dbb9c9e31a91e"
 
 [case.counts]

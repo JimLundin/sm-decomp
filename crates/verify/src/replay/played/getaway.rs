@@ -174,10 +174,7 @@ fn actual(
         content,
     )));
     fields.extend(state.travelled.travels.iter().map(|(direction, distance)| {
-        Observation::quantity(
-            format!("movement.travel.{direction:?}"),
-            i64::from(distance.0.0),
-        )
+        Observation::quantity(movement::travel_field(direction), i64::from(distance.0.0))
     }));
     fields
 }

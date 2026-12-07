@@ -473,14 +473,14 @@ pub(super) fn actual(
     fields.extend(appearance::actual(appearance, content));
     fields.push(playing_observation(playing));
     fields.extend(camera::initial(camera));
-    for (direction, name) in [
-        (player::movement::Direction::Left, "movement.travel.Left"),
-        (player::movement::Direction::Right, "movement.travel.Right"),
-        (player::movement::Direction::Up, "movement.travel.Up"),
-        (player::movement::Direction::Down, "movement.travel.Down"),
+    for direction in [
+        player::movement::Direction::Left,
+        player::movement::Direction::Right,
+        player::movement::Direction::Up,
+        player::movement::Direction::Down,
     ] {
         fields.push(Observation::quantity(
-            name,
+            movement::travel_field(direction),
             movement.map_or(0, |out| i64::from(out.travelled[direction].0.0)),
         ));
     }

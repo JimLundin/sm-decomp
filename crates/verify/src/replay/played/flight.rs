@@ -103,6 +103,16 @@ const DRIFTING_SLOTS: [(Drifter, usize); 4] = [
     (Drifter::SmallAsteroids, 13),
     (Drifter::DistantStars, 11),
 ];
+
+const fn drifter_name(kind: Drifter) -> &'static str {
+    match kind {
+        Drifter::Station => "Station",
+        Drifter::SmallAsteroids => "SmallAsteroids",
+        Drifter::LargeAsteroids => "LargeAsteroids",
+        Drifter::DistantStars => "DistantStars",
+    }
+}
+
 const VORTEX_SLOT: usize = 12;
 const SPRITE_MAP: usize = 0x1a5d;
 const VORTEX_LOOKS: [(u16, VortexLook); 2] =
@@ -689,14 +699,14 @@ impl Fields {
         let (step, hold) = self.label.unwrap_or((-1, 0));
         fields.push(quantity("flight.label.step", step));
         fields.push(quantity("flight.label.hold", hold));
-        let sprites = std::iter::once(("RushingStars".to_owned(), self.stars))
+        let sprites = std::iter::once(("RushingStars", self.stars))
             .chain(
                 self.drifting
                     .iter()
-                    .map(|(kind, sprite)| (format!("{kind:?}"), *sprite)),
+                    .map(|(kind, sprite)| (drifter_name(kind), *sprite)),
             )
             .chain(std::iter::once((
-                "Vortex".to_owned(),
+                "Vortex",
                 self.vortex.map(|(sprite, _)| sprite),
             )));
         for (kind, sprite) in sprites {

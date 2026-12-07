@@ -245,10 +245,7 @@ fn movement_actual(
     };
     let mut actual = movement_state_fields(state);
     actual.extend(outputs.travelled.iter().map(|(direction, travel)| {
-        Observation::quantity(
-            format!("movement.travel.{direction:?}"),
-            i64::from(travel.0.0),
-        )
+        Observation::quantity(movement::travel_field(direction), i64::from(travel.0.0))
     }));
     actual.push(movement::wall(outputs.wall_test));
     actual.push(movement::reached(&outputs.reached));
@@ -388,13 +385,7 @@ impl ActualReader {
                     return Err(data_failure(None, "movement null scope"));
                 };
                 let mut null = movement_state_fields(state);
-                null.extend(
-                    ["Left", "Right", "Up", "Down"]
-                        .into_iter()
-                        .map(|direction| {
-                            Observation::quantity(format!("movement.travel.{direction}"), 0)
-                        }),
-                );
+                null.extend(movement::TRAVELS.map(|field| Observation::quantity(field, 0)));
                 null.push(Observation::quantity("movement.landing.floor", 0));
                 null.push(Observation::quantity("movement.wall_test", 0));
                 null.push(Observation {
