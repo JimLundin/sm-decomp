@@ -4,7 +4,7 @@ use crate::replay::{data_failure, result::Outcome};
 use crate::source;
 use game::production::played::{self, front_end::ModeKind};
 use oracle_record::{Cut, FrameRecord};
-use screens_arrival::arrival::{ArrivalStage, ArrivalState, StatusBarWait};
+use scenes::arrival::state::{ArrivalStage, ArrivalState, StatusBarWait};
 use types::light::{FadeCount, Level, ScreenLight};
 
 const FADE_COUNTER: source::WramWord = source::WramWord {

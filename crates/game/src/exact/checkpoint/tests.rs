@@ -41,7 +41,7 @@ fn held_clean_states_round_trip() {
     round_trips(&save_files::WriteStage::ChecksWritten);
     round_trips(&save_files::ChoiceStage::ChoiceLoaded);
 
-    round_trips(&screens_arrival::Start {
+    round_trips(&scenes::arrival::Start {
         place: view(),
         view: view(),
         station: types::StationId(0),

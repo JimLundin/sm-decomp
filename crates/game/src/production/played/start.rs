@@ -22,7 +22,7 @@ impl State {
             hud,
             screens,
         } = begins;
-        let (arrival_state, handed_on) = screens_arrival::a_new_game_begins(
+        let (arrival_state, handed_on) = scenes::arrival::a_new_game_begins(
             brightness,
             types::Palette(colours.goal),
             &arrival::start(start),

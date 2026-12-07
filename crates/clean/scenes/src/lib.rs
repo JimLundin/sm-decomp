@@ -1,5 +1,6 @@
 #![cfg(not(doctest))]
 
+pub mod arrival;
 pub mod boot;
 pub mod discovery;
 pub mod file_select;

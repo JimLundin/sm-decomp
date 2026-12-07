@@ -3,8 +3,8 @@ use super::{Content, Fault, Outputs, Rules, frame};
 use crate::production::scene_mode;
 use boss_ceres_ridley::PadAndCover;
 use game_mode::ModeKind;
-use screens_arrival::arrival::{ArrivalStage, ArrivalState, StatusBarWait};
-use screens_arrival::{LoadingNews, Start, SuitColours};
+use scenes::arrival::state::{ArrivalStage, ArrivalState, StatusBarWait};
+use scenes::arrival::{LoadingNews, Start, SuitColours};
 use serde::{Deserialize, Serialize};
 use world_doors::Finishing;
 
@@ -86,7 +86,7 @@ impl super::State {
         }
         let mut arrival = self.arrival.arrival;
         let report = passing.work_done.then(|| {
-            Ok::<_, Fault>(screens_arrival::step(
+            Ok::<_, Fault>(scenes::arrival::step(
                 &mut arrival,
                 news,
                 &content.start,
@@ -181,7 +181,7 @@ impl super::State {
             return Ok(None);
         }
         let mut arrival = self.arrival.arrival;
-        let report = screens_arrival::step(
+        let report = scenes::arrival::step(
             &mut arrival,
             types::Set::default(),
             &content.start,

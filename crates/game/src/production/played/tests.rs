@@ -301,7 +301,7 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
         hud: hud_pictures(),
         opening_hud: None,
         map: HerMap::default(),
-        start: screens_arrival::Start {
+        start: scenes::arrival::Start {
             place: types::Pair {
                 x: Wrapping(0x80),
                 y: Wrapping(0x48),
@@ -400,7 +400,7 @@ pub(super) fn rules() -> Rules {
         health: samus_health::Rules::REFERENCE,
         hud: interface_hud::Rules::reference(),
         ceres: boss_ceres_ridley::Rules::default(),
-        arrival: screens_arrival::Rules::REFERENCE,
+        arrival: scenes::arrival::Rules::REFERENCE,
     }
 }
 

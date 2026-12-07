@@ -169,7 +169,6 @@ dependencies = [
  "samus_movement",
  "save_files",
  "scenes",
- "screens_arrival",
  "screens_blackout",
  "screens_departure",
  "screens_explosion",
@@ -417,17 +416,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "screens_arrival"
-version = "0.1.0"
-dependencies = [
- "enum-map",
- "serde",
- "toml",
- "types",
- "vector_file",
-]
-
-[[package]]
 name = "screens_blackout"
 version = "0.1.0"
 dependencies = [
@@ -664,7 +652,6 @@ dependencies = [
  "samus_movement",
  "save_files",
  "scenes",
- "screens_arrival",
  "screens_blackout",
  "screens_departure",
  "screens_explosion",
