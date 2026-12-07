@@ -11,17 +11,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "audio_transport"
-version = "0.1.0"
-dependencies = [
- "enum-map",
- "serde",
- "toml",
- "types",
- "vector_file",
-]
-
-[[package]]
 name = "block-buffer"
 version = "0.12.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -78,12 +67,12 @@ dependencies = [
 name = "data"
 version = "0.1.0"
 dependencies = [
- "audio_transport",
  "canonical",
  "rooms",
  "samus_appearance",
  "scenes",
  "serde",
+ "sound",
  "tilemap",
  "types",
 ]
@@ -149,7 +138,6 @@ checksum = "00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826"
 name = "game"
 version = "0.1.0"
 dependencies = [
- "audio_transport",
  "boss_ceres_ridley",
  "canonical",
  "data",
@@ -172,6 +160,7 @@ dependencies = [
  "serde",
  "serde-big-array",
  "shared_random",
+ "sound",
  "tilemap",
  "types",
  "weapons_projectiles",
@@ -501,6 +490,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "sound"
+version = "0.1.0"
+dependencies = [
+ "enum-map",
+ "serde",
+ "toml",
+ "types",
+ "vector_file",
+]
+
+[[package]]
 name = "syn"
 version = "3.0.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -604,7 +604,6 @@ dependencies = [
 name = "verify"
 version = "0.1.0"
 dependencies = [
- "audio_transport",
  "boss_ceres_ridley",
  "canonical",
  "data",
@@ -626,6 +625,7 @@ dependencies = [
  "scenes",
  "serde",
  "shared_random",
+ "sound",
  "tilemap",
  "toml",
  "types",

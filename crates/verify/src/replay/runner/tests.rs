@@ -54,7 +54,7 @@ fn an_early_difference_keeps_the_matching_prefix_digest() {
         panic!("sender offer input");
     };
     for offer in offers {
-        offer.allowance = audio_transport::audio::CueAllowance::Nine;
+        offer.allowance = sound::audio::CueAllowance::Nine;
     }
     admitted.schedule.push(1);
     let mut partial = super::Receipt::default();
@@ -111,7 +111,7 @@ fn a_divergent_checkpoint_runs_its_own_suffix_in_capture_order() {
         (
             1,
             original.1,
-            ActualReader::SenderOffer(audio_transport::SoundGroup::Action),
+            ActualReader::SenderOffer(sound::SoundGroup::Action),
         ),
     ] {
         checkpoints[1] = middle;

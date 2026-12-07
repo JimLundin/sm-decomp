@@ -1,5 +1,5 @@
-use audio_transport::{PitchOffset, SoundGroup, State, TrackPosition};
 use serde::Deserialize;
+use sound::{PitchOffset, SoundGroup, State, TrackPosition};
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -28,7 +28,7 @@ pub fn project(state: &State) -> Vec<SemanticObservation> {
             observation(
                 &mut out,
                 format!("effect.{name}.part{part}.release_active"),
-                u8::from(matches!(release, audio_transport::ReleaseMemory::Active(_))),
+                u8::from(matches!(release, sound::ReleaseMemory::Active(_))),
             );
             observation(
                 &mut out,
@@ -74,14 +74,14 @@ pub fn project(state: &State) -> Vec<SemanticObservation> {
     }
     let mix = &state.song.mix;
     for (index, voice) in [
-        audio_transport::VoiceId::FirstMusic,
-        audio_transport::VoiceId::SecondMusic,
-        audio_transport::VoiceId::Effect(audio_transport::EffectVoiceId::V2),
-        audio_transport::VoiceId::Effect(audio_transport::EffectVoiceId::V3),
-        audio_transport::VoiceId::Effect(audio_transport::EffectVoiceId::V4),
-        audio_transport::VoiceId::Effect(audio_transport::EffectVoiceId::V5),
-        audio_transport::VoiceId::Effect(audio_transport::EffectVoiceId::V6),
-        audio_transport::VoiceId::Effect(audio_transport::EffectVoiceId::V7),
+        sound::VoiceId::FirstMusic,
+        sound::VoiceId::SecondMusic,
+        sound::VoiceId::Effect(sound::EffectVoiceId::V2),
+        sound::VoiceId::Effect(sound::EffectVoiceId::V3),
+        sound::VoiceId::Effect(sound::EffectVoiceId::V4),
+        sound::VoiceId::Effect(sound::EffectVoiceId::V5),
+        sound::VoiceId::Effect(sound::EffectVoiceId::V6),
+        sound::VoiceId::Effect(sound::EffectVoiceId::V7),
     ]
     .iter()
     .enumerate()

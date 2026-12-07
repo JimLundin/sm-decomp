@@ -1,6 +1,6 @@
-use audio_transport::frame::{EffectCadence, FrameCadence, TurnCount};
-use audio_transport::*;
 use core::num::Wrapping;
+use sound::frame::{EffectCadence, FrameCadence, TurnCount};
+use sound::*;
 use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroU8;
 use types::{Pair, Pose};

@@ -21,6 +21,7 @@
 
 [[model]]
 name = "audio-transport"
+crate = "sound"
 
 [[model]]
 name = "samus-movement"

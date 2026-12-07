@@ -12,7 +12,7 @@ samus_appearance = { path = "../clean/samus_appearance" }
 types = { path = "../clean/types" }
 rooms = { path = "../clean/rooms" }
 scenes = { path = "../clean/scenes" }
-audio_transport = { path = "../clean/audio_transport" }
+sound = { path = "../clean/sound" }
 tilemap = { path = "../clean/tilemap" }
 serde = { workspace = true, features = ["derive"] }
 

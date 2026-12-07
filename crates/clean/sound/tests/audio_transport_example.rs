@@ -2,8 +2,8 @@
     clippy::expect_used,
     reason = "Invented example values and saved state must be valid"
 )]
-use audio_transport::frame::{self, EffectCadence, FrameCadence, TurnCount};
-use audio_transport::*;
+use sound::frame::{self, EffectCadence, FrameCadence, TurnCount};
+use sound::*;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::num::NonZeroU8;
 

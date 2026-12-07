@@ -8,11 +8,9 @@ use crate::replay::{
     runner, sender_offer,
 };
 use crate::source::WramWord;
-use audio_transport::audio::{
-    CueAllowance, CueId, OfferPermission, Request, SenderProgress, SenderState,
-};
-use audio_transport::{RumbleSender, Sounds};
 use serde::{Deserialize, Serialize};
+use sound::audio::{CueAllowance, CueId, OfferPermission, Request, SenderProgress, SenderState};
+use sound::{RumbleSender, Sounds};
 use std::{collections::VecDeque, num::NonZeroU8};
 
 const OUTPUTS: usize = 2;
@@ -55,7 +53,7 @@ fn observations(
     permission: Sounds,
     queue: &VecDeque<CueId>,
     progress: &SenderProgress,
-    offer: Option<audio_transport::Offer>,
+    offer: Option<sound::Offer>,
     request: Request,
 ) -> ExpectedCut {
     let mut semantics = vec![Observation::quantity(
@@ -131,7 +129,7 @@ fn expected(wram: &[u8], offer: bool, cut: u64) -> Result<ExpectedCut, Outcome> 
         _ => return Err(bad()),
     };
     let sounds = permission(wram)?;
-    let offer = offer.then_some(audio_transport::Offer {
+    let offer = offer.then_some(sound::Offer {
         cue: CueId::ShaftExplosion,
         allowance: CueAllowance::Six,
         permission: if sounds == Sounds::Disabled {
@@ -143,7 +141,7 @@ fn expected(wram: &[u8], offer: bool, cut: u64) -> Result<ExpectedCut, Outcome> 
     Ok(observations(sounds, &queue, &progress, offer, request))
 }
 
-fn actual(run: &Run<'_>, offer: Option<audio_transport::Offer>) -> ExpectedCut {
+fn actual(run: &Run<'_>, offer: Option<sound::Offer>) -> ExpectedCut {
     let state = &run.state.shaft_sound;
     observations(
         state.permission,

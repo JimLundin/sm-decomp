@@ -2,9 +2,9 @@
 mod tests;
 
 use super::AdmissionFault;
-use audio_transport::frame::FrameCadence;
-use audio_transport::{Admission, Inadmissible, Offer, State};
 use data::assets::audio::ResidentAudio;
+use sound::frame::FrameCadence;
+use sound::{Admission, Inadmissible, Offer, State};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fault {
@@ -14,9 +14,9 @@ pub enum Fault {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Content {
-    graph: audio_transport::Content,
+    graph: sound::Content,
     admission: Admission,
-    music_reply: Option<audio_transport::ResidentMusicReply>,
+    music_reply: Option<sound::ResidentMusicReply>,
 }
 
 impl Content {
@@ -31,7 +31,7 @@ impl Content {
     }
 
     pub fn checked(
-        graph: audio_transport::Content,
+        graph: sound::Content,
         timbres: usize,
         echo_delay: u8,
     ) -> Result<Self, AdmissionFault> {
@@ -50,7 +50,7 @@ impl Content {
     #[must_use]
     pub const fn silent() -> Self {
         Self {
-            graph: audio_transport::Content {
+            graph: sound::Content {
                 effects: std::collections::BTreeMap::new(),
                 tracks: Vec::new(),
             },
@@ -63,7 +63,7 @@ impl Content {
     }
 
     #[must_use]
-    pub const fn graph(&self) -> &audio_transport::Content {
+    pub const fn graph(&self) -> &sound::Content {
         &self.graph
     }
 }
@@ -80,5 +80,5 @@ pub fn validate(state: &State, content: &Content) -> Result<(), AdmissionFault> 
 }
 
 pub(super) fn play(state: &mut State, content: &Content, offers: &[Offer], cadence: FrameCadence) {
-    audio_transport::frame::play(state, &content.graph, offers, cadence);
+    sound::frame::play(state, &content.graph, offers, cadence);
 }

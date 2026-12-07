@@ -7,10 +7,10 @@
     reason = "Fixture bounds are asserted by vector decoding"
 )]
 mod support;
-use audio_transport::frame::{self, EffectCadence, FrameCadence, TurnCount};
-use audio_transport::*;
 use serde::Deserialize;
 use serde::de::value::{Error as NameError, StrDeserializer};
+use sound::frame::{self, EffectCadence, FrameCadence, TurnCount};
+use sound::*;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::num::NonZeroU8;
 use support::records::*;

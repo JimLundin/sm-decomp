@@ -35,14 +35,14 @@ fn constructed_sender_queues_and_offers_belong_to_the_selected_group() {
     let mut invalid = control.clone();
     invalid.cues.clear();
     assert!(!invalid.valid());
-    invalid.cues.push(audio_transport::CueId::Beam);
+    invalid.cues.push(sound::CueId::Beam);
     assert!(!invalid.valid());
     for expected in [false, true] {
         let mut invalid = control.clone();
         if expected {
-            invalid.expected.push(audio_transport::CueId::Beam);
+            invalid.expected.push(sound::CueId::Beam);
         } else {
-            invalid.seed.push(audio_transport::CueId::Beam);
+            invalid.seed.push(sound::CueId::Beam);
         }
         assert!(!invalid.valid());
     }

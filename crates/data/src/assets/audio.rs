@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-pub use audio_transport::audio::{
+pub use sound::audio::{
     Articulation, Content, CueId, EffectClip, EffectPartContent, EffectPitch, EffectSpan,
     EffectTurns, EffectVoiceId, MusicEvent, MusicTurns, MusicalPitch, PitchMotion, PitchOffset,
     ResidentMusicReply, SoundGroup, TimbreId, TrackContent, VoiceId,
