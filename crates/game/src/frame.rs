@@ -3,6 +3,8 @@ pub mod zebes;
 
 use crate::World;
 use enum_map::{Enum, EnumMap};
+use player::appearance;
+use player::movement::Rules as MovementRules;
 
 use super::{
     AdmissionFault, AppearanceContent, ProductionFault, Unsupported, animation, camera_semantic,
@@ -35,8 +37,8 @@ pub struct Rules {
 impl Default for Rules {
     fn default() -> Self {
         Self {
-            movement: player::movement::Rules::default(),
-            appearance: player::appearance::Rules::VANILLA,
+            movement: MovementRules::default(),
+            appearance: appearance::Rules::VANILLA,
             camera: camera::Rules::REFERENCE,
         }
     }
