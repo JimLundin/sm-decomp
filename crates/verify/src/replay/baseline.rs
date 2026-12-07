@@ -45,10 +45,16 @@ pub enum BaselineFault {
     Empty,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Observed {
     pub id: CaseId,
     pub observation_sha256: String,
+}
+
+impl core::fmt::Debug for Observed {
+    fn fmt(&self, text: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(text, "{}={}", self.id.0, self.observation_sha256)
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]

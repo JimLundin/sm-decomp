@@ -8,7 +8,7 @@ lazy from pathlib import PurePath
 from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 SHOWN_FAILURES = 5
-FAILURE_WIDTH = 200
+FAILURE_WIDTH = 1200
 
 
 @dataclass(frozen=True, slots=True)
