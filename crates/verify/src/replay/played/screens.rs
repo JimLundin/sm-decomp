@@ -5,14 +5,13 @@ use crate::replay::{data_failure, result::Outcome};
 use crate::source;
 use game::production::played::front_end::{ModeKind, Platform, Screen, Screens, Sound};
 use oracle_record::FrameRecord;
+use scenes::file_select::{FileSelectStage, MenuState};
 use scenes::intro::{IntroMusic, TrackReply, Tune};
-use types::file_select::{
-    FileSelectStage, MenuItem, MenuPhase, MenuState, Slot, WayOut as FileSelectWayOut,
-};
+use scenes::title::TitleStage;
+use types::file_select::{MenuItem, MenuPhase, Slot, WayOut as FileSelectWayOut};
 use types::options::{
     DissolveCursor, Language, OptionsItem, OptionsStage, Settings, SpecialItem, WayOut,
 };
-use types::title::TitleStage;
 use types::{ControllerButton, RandomSequence, Set};
 
 const GAME_STATE: source::WramWord = source::WramWord {

@@ -304,7 +304,9 @@ The [gap list](screens-file-select.gaps.md) names what this spec does not yet st
   - `CursorStarts` (`CopyAndClear`)
   - `HelmetTurns` (`HelmetTurn`, `MenuPhase::Confirming`, `REFERENCE_HELMET_TURN`, `TurnLeft`)
   - `ItemPressed` (`MenuPhase::Choosing`, `WayOut`)
-  - `MenuBrightens` (`MENU_PACE_MOST`, `MenuPace`, `MenuPhase::Brightening`,
-    `REFERENCE_MENU_PACE`)
+  - `MenuBrightens` (`MenuPhase::Brightening`)
   - `MenuDims` (`MenuPhase::Leaving`, `WayOut`)
-  - `MenuLoads` (`FileSelectStage::Loading`, `LoadStep`, `MenuPhase::LoadEnding`)
+  - `MenuLoads` (`LoadStep`, `MenuPhase::LoadEnding`)
+- [src/file_select/state.rs](../../crates/clean/scenes/src/file_select/state.rs)
+  - `MenuBrightens` (`MENU_PACE_MOST`, `MenuPace`, `REFERENCE_MENU_PACE`)
+  - `MenuLoads` (`FileSelectStage::Loading`)

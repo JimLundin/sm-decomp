@@ -1,7 +1,5 @@
 use serde::{Deserialize, Serialize};
 
-use crate::light::ScreenLight;
-
 const LARGEST_BLOCK_SIZE: u16 = 15;
 
 bounded_quantity! {
@@ -100,25 +98,6 @@ pub enum OptionsStage {
     },
     Returning(OptionsItem),
     HandedOn(WayOut),
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct OptionsState {
-    pub stage: OptionsStage,
-    pub screen: ScreenLight,
-    pub settings: Settings,
-}
-
-impl OptionsState {
-    #[must_use]
-    pub const fn begin(settings: Settings) -> Self {
-        Self {
-            stage: OptionsStage::Loading(LoadStep::First),
-            screen: ScreenLight::BLACK,
-            settings,
-        }
-    }
 }
 
 #[cfg(test)]

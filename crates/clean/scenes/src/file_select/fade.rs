@@ -1,4 +1,5 @@
-use types::file_select::{MenuPhase, MenuState};
+use crate::file_select::state::MenuState;
+use types::file_select::MenuPhase;
 use types::light::{FadeRow, Progress, ScreenLight};
 
 use crate::fading::fades;

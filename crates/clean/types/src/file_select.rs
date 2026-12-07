@@ -1,10 +1,6 @@
 use enum_map::Enum;
 use serde::{Deserialize, Serialize};
 
-use crate::light::{FadeCount, ScreenLight};
-
-const MENU_PACE_MOST: u16 = 256;
-const REFERENCE_MENU_PACE: u16 = 2;
 const REFERENCE_HELMET_TURN: u8 = 57;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -45,33 +41,6 @@ impl MenuItem {
 pub enum CopyAndClear {
     Offered,
     NotOffered,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct MenuPace(FadeCount);
-
-impl MenuPace {
-    pub const REFERENCE: Self =
-        Self::new(REFERENCE_MENU_PACE).expect("the reference pace is in range");
-
-    #[must_use]
-    pub const fn new(frames_per_level: u16) -> Option<Self> {
-        if frames_per_level > MENU_PACE_MOST {
-            return None;
-        }
-        match frames_per_level.checked_sub(1) {
-            Some(wait) => match FadeCount::new(wait) {
-                Some(restart) => Some(Self(restart)),
-                None => None,
-            },
-            None => None,
-        }
-    }
-
-    #[must_use]
-    pub const fn restart(self) -> FadeCount {
-        self.0
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -155,36 +124,4 @@ pub enum MenuPhase {
     Confirming { chosen: Slot, turn_left: TurnLeft },
     Leaving,
     Out(WayOut),
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct MenuState {
-    pub phase: MenuPhase,
-    pub cursor: MenuItem,
-    pub copy_and_clear: CopyAndClear,
-    pub fade_wait: FadeCount,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum FileSelectStage {
-    Loading(LoadStep),
-    Menu(MenuState),
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct FileSelectState {
-    pub stage: FileSelectStage,
-    pub screen: ScreenLight,
-}
-
-impl FileSelectState {
-    #[must_use]
-    pub const fn begin(title_screen: ScreenLight) -> Self {
-        Self {
-            stage: FileSelectStage::Loading(LoadStep::Step0),
-            screen: title_screen,
-        }
-    }
 }

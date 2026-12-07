@@ -1,14 +1,14 @@
 #![cfg(test)]
 
+use scenes::file_select::{FileSelectStage, MenuState};
+use scenes::options::OptionsState;
 use scenes::options::{FileStart, MenuBegins, MenuSound, begin, step};
 use serde::Deserialize;
-use types::file_select::{
-    self, CopyAndClear, FileSelectStage, MenuItem, MenuPhase, MenuState, Slot,
-};
+use types::file_select::{self, CopyAndClear, MenuItem, MenuPhase, Slot};
 use types::light::{FadeCount, Level, ScreenLight};
 use types::options::{
     BlockSize, DissolveCursor, Dissolving, FileBegins, Language, LoadStep, OptionsItem,
-    OptionsStage, OptionsState, Settings, SpecialItem, WayOut,
+    OptionsStage, Settings, SpecialItem, WayOut,
 };
 use types::{ControllerButton, FrameEnd, Set};
 

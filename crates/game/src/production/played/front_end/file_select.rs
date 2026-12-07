@@ -1,10 +1,10 @@
 use super::{Fault, FileSelect, Screen, Sound, Stepped};
 use crate::production::scene_mode;
+use scenes::file_select::FileSelectState;
 use scenes::file_select::{
     Beginning, FileSelectReport, FrameOfWork, Rules, SaveMemory, UnsupportedWayOut,
 };
-use types::file_select::FileSelectState;
-use types::title::TitleState;
+use scenes::title::TitleState;
 
 pub(super) fn begin_after_title(
     title: TitleState,

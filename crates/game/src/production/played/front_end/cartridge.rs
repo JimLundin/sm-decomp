@@ -4,7 +4,8 @@ use crate::production::save_files::{Input, Receipt, advance, image, power_on};
 use save_files::{
     BootReport, ChoiceStage, FileSelectFrame, FrameOfWork, SaveFiles, SaveWork, file_begins,
 };
-use types::file_select::{FileSelectStage, MenuPhase, Slot};
+use scenes::file_select::FileSelectStage;
+use types::file_select::{MenuPhase, Slot};
 use types::save_files::{BatteryImage, PendingAction, RunSnapshot, SaveFilesState};
 use types::{ControllerButton, RandomSequence, Set};
 
