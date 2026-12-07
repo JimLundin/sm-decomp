@@ -131,9 +131,9 @@ impl EscapeShaft {
     ) -> Result<Option<ElevatorLock>, Fault> {
         let track = TiltTrack::new(track).ok_or(Fault::Escape)?;
         let standing = |side| {
-            samus_appearance::ElevatorReach {
+            player::appearance::ElevatorReach {
                 side,
-                clip: samus_appearance::StandingClip::Keeps,
+                clip: player::appearance::StandingClip::Keeps,
             }
             .figure()
             .pose

@@ -69,7 +69,7 @@ fn connected_complete_index_preserves_all_reviewed_floors() {
 #[ignore = "private reviewed current Contact and wrap source"]
 fn connected_marked_contact_and_first_wrap_have_complete_publications() {
     use game::production::ProductionOutputs;
-    use samus_appearance::{GraphicalContact, Sound};
+    use player::appearance::{GraphicalContact, Sound};
     let index = index();
     let sources = sources();
     let case = index

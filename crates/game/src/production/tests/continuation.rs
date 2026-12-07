@@ -127,7 +127,7 @@ fn camera_frame<'a>(frame: &'a world_camera::Frame<'a>) -> AdvanceInput<'a> {
     })
 }
 
-fn appearance_frame(frame: &samus_appearance::Frame) -> AdvanceInput<'_> {
+fn appearance_frame(frame: &player::appearance::Frame) -> AdvanceInput<'_> {
     AdvanceInput::Systems(FrameInput {
         borrowed: Borrowed {
             appearance: Some(frame),
@@ -140,9 +140,9 @@ fn animation() -> (
     Production,
     ProductionContent,
     ProductionRules,
-    samus_appearance::Frame,
+    player::appearance::Frame,
 ) {
-    use samus_appearance as animation;
+    use player::appearance as animation;
     let figure = animation::Figure {
         pose: super::fixtures::samus().pose,
         sprite: types::Sprite::Plain,
@@ -238,7 +238,7 @@ fn animation_carries_hold_through_restore_and_missing_clip_refuses_without_advan
     let held = production.world().unwrap().appearance.unwrap();
     assert_eq!(
         held.animation.playhead.time_left,
-        samus_appearance::Frames(2)
+        player::appearance::Frames(2)
     );
     let mut absent = frame.clone();
     absent.inputs.figure_after.sprite = types::Sprite::ScrewAttack;
@@ -256,10 +256,13 @@ fn animation_carries_hold_through_restore_and_missing_clip_refuses_without_advan
     }
     assert_eq!(restored.state(), production.state());
     let held = restored.world().unwrap().appearance.unwrap();
-    assert_eq!(held.animation.playhead.step, samus_appearance::Step::SECOND);
+    assert_eq!(
+        held.animation.playhead.step,
+        player::appearance::Step::SECOND
+    );
     assert_eq!(
         held.animation.playhead.time_left,
-        samus_appearance::Frames(6)
+        player::appearance::Frames(6)
     );
     assert_eq!(held.kept_action, types::Action::Spinning);
 }
@@ -312,6 +315,6 @@ fn selected_systems_commit_together_after_the_later_input_arrives() {
     );
     assert_eq!(
         world.appearance.unwrap().animation.playhead.time_left,
-        samus_appearance::Frames(2)
+        player::appearance::Frames(2)
     );
 }

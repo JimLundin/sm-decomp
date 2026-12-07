@@ -4,8 +4,8 @@ use super::ActorsContent;
 use super::intro_cannon::{Cannon, VIEW};
 
 pub(super) type ActorReplies = (
-    samus_appearance::SoundsWaiting,
-    Option<samus_appearance::PulseObservations>,
+    player::appearance::SoundsWaiting,
+    Option<player::appearance::PulseObservations>,
 );
 
 fn motion(
@@ -20,7 +20,7 @@ fn motion(
         appearance_rules: &content.rules.appearance,
         items,
         sounds_waiting: waiting,
-        charge: samus_appearance::Charge::new(0).ok_or(Fault::IntroControls)?,
+        charge: player::appearance::Charge::new(0).ok_or(Fault::IntroControls)?,
         hurt: hurt.ok_or(Fault::HurtNeighbours)?,
     })
 }

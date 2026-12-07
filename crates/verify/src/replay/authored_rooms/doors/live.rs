@@ -24,7 +24,8 @@ impl Scenario {
         state.samus.movement = samus;
         state.samus.figure.pose = samus.pose;
         state.samus.figure.sprite = types::Sprite::Plain;
-        state.samus.appearance = samus_appearance::AppearanceState::initialized(self.input.energy);
+        state.samus.appearance =
+            player::appearance::AppearanceState::initialized(self.input.energy);
         let [x, y] = approach.position;
         let below = y
             .checked_add(approach.radius[1])

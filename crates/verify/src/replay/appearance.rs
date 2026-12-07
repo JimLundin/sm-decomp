@@ -5,7 +5,7 @@ use import::rom::Rom;
 use import::samus::clips::{Clips, Imported};
 use import::samus::rom_tables::records::animation::AnimationFrame;
 use import::samus::rom_tables::records::{MovementType, Poses};
-use samus_appearance::{
+use player::appearance::{
     Activity, Animation, AppearanceState, CannonDelay, Charge, ChargeGlowPosition, ColourSequences,
     Dash, Frame, FramePart, Frames, GrappleActivity, HurtCount, Inputs, ItemControls, Laps,
     LapsLeft, Liquid, MoveEvent, PaletteOpportunity, Playhead, PulseObservations, Reading, Suit,
@@ -86,9 +86,10 @@ fn figure<'a>(wram: &[u8], content: &'a Content) -> Result<&'a Imported, Outcome
         || imported.clip.instructions.iter().any(|instruction| {
             !matches!(
                 instruction,
-                samus_appearance::Instruction::Show(_)
-                    | samus_appearance::Instruction::Control(
-                        samus_appearance::Control::Breathe | samus_appearance::Control::Again(_)
+                player::appearance::Instruction::Show(_)
+                    | player::appearance::Instruction::Control(
+                        player::appearance::Control::Breathe
+                            | player::appearance::Control::Again(_)
                     )
             )
         })
@@ -239,7 +240,7 @@ pub fn seed(wram: &[u8], content: &Content) -> Result<AppearanceState, Outcome> 
 pub(super) fn running_owner(
     wram: &[u8],
     content: &Content,
-) -> Result<(AppearanceState, samus_appearance::Figure), Outcome> {
+) -> Result<(AppearanceState, player::appearance::Figure), Outcome> {
     let (state, figure) = owner(wram, content)?;
     running(figure)?;
     Ok((state, figure))
@@ -248,13 +249,13 @@ pub(super) fn running_owner(
 pub(super) fn running_animation(
     wram: &[u8],
     content: &Content,
-) -> Result<(Animation, samus_appearance::Figure), Outcome> {
+) -> Result<(Animation, player::appearance::Figure), Outcome> {
     let imported = drawn(wram, content)?;
     running(imported.figure)?;
     Ok((animation(wram, imported)?, imported.figure))
 }
 
-fn running(figure: samus_appearance::Figure) -> Result<(), Outcome> {
+fn running(figure: player::appearance::Figure) -> Result<(), Outcome> {
     if figure.pose.action != types::Action::Running
         || figure.sprite != types::Sprite::Plain
         || !matches!(
@@ -277,7 +278,7 @@ fn drawn<'a>(wram: &[u8], content: &'a Content) -> Result<&'a Imported, Outcome>
 pub(super) fn owner(
     wram: &[u8],
     content: &Content,
-) -> Result<(AppearanceState, samus_appearance::Figure), Outcome> {
+) -> Result<(AppearanceState, player::appearance::Figure), Outcome> {
     let imported = drawn(wram, content)?;
     Ok((whole(wram, content, imported)?, imported.figure))
 }
@@ -285,7 +286,7 @@ pub(super) fn owner(
 pub(super) fn animation_owner(
     wram: &[u8],
     content: &Content,
-) -> Result<(Animation, samus_appearance::Figure), Outcome> {
+) -> Result<(Animation, player::appearance::Figure), Outcome> {
     let imported = drawn(wram, content)?;
     Ok((animation(wram, imported)?, imported.figure))
 }
@@ -367,12 +368,12 @@ pub(super) fn hurt(wram: &[u8]) -> Result<PulseObservations, Outcome> {
     })
 }
 
-pub(super) fn air(wram: &[u8]) -> Result<samus_appearance::Air, Outcome> {
+pub(super) fn air(wram: &[u8]) -> Result<player::appearance::Air, Outcome> {
     let absent = |at| word(wram, at).map(|surface| surface & 0x8000 != 0);
     Ok(if absent(0x195e)? && absent(0x1962)? {
-        samus_appearance::Air::Dry
+        player::appearance::Air::Dry
     } else {
-        samus_appearance::Air::Other
+        player::appearance::Air::Other
     })
 }
 
@@ -411,7 +412,7 @@ pub fn initial(state: Animation, _content: &Content) -> Vec<Observation> {
     .collect()
 }
 
-pub(super) fn sounds_waiting(prior: &[u8]) -> Result<samus_appearance::SoundsWaiting, Outcome> {
+pub(super) fn sounds_waiting(prior: &[u8]) -> Result<player::appearance::SoundsWaiting, Outcome> {
     let waiting = crate::source::SOUND_3_QUEUE_END
         .read(prior)
         .map_err(|_| data_failure(None, "appearance sound queue write index"))?
@@ -421,7 +422,7 @@ pub(super) fn sounds_waiting(prior: &[u8]) -> Result<samus_appearance::SoundsWai
                 .map_err(|_| data_failure(None, "appearance sound queue read index"))?,
         )
         & 0x0f;
-    samus_appearance::SoundsWaiting::new(waiting)
+    player::appearance::SoundsWaiting::new(waiting)
         .ok_or_else(|| data_failure(None, "appearance sound queue count"))
 }
 

@@ -42,6 +42,7 @@ crate = "tilemap"
 
 [[model]]
 name = "samus-appearance"
+crate = "player"
 
 [[model]]
 name = "boss-ceres-ridley"

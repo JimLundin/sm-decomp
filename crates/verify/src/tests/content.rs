@@ -22,7 +22,7 @@ fn the_pinned_cartridge_supplies_the_required_content() {
 #[test]
 #[ignore = "requires the player's ROM"]
 fn every_selectable_pose_has_a_unique_valid_clip() {
-    use samus_appearance::{Control, Instruction};
+    use player::appearance::{Control, Instruction};
     let rom = player_rom();
     let (_, places) = import::content(&rom).unwrap();
     let clips = places.samus_clips;

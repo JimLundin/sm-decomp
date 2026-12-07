@@ -10,7 +10,7 @@ use data::assets::samus::key::{Dress, SpinSprite, Suit};
 use data::assets::samus::map;
 use data::pose::PoseId;
 use enum_map::EnumMap;
-use samus_appearance::{Branch, Clip, Control, Figure, Hold, Instruction, Pace, Paces, Step};
+use player::appearance::{Branch, Clip, Control, Figure, Hold, Instruction, Pace, Paces, Step};
 use types::Sprite;
 
 const BRANCH_SPIN: usize = 0x01;

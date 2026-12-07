@@ -4,7 +4,7 @@ mod world;
 
 use super::{AppearanceContent, Bus, Content, Rules, Selection, System, animation};
 use crate::World;
-use samus_appearance::Figure;
+use player::appearance::Figure;
 use types::{Action, Facing, Sprite};
 
 #[derive(Clone, Copy, Debug)]
@@ -35,7 +35,7 @@ pub fn selection(map: bool) -> Selection {
 
 pub fn seed(
     movement: player::movement::Samus,
-    appearance: samus_appearance::AppearanceState,
+    appearance: player::appearance::AppearanceState,
     playing: Figure,
     camera: world_camera::Camera,
 ) -> Result<World, Fault> {
@@ -78,7 +78,7 @@ pub(super) fn frame(
     }
     if input.activity != inputs::Activity::Inactive
         || input.items[types::Item::SpeedBooster]
-        || input.liquid != samus_appearance::Liquid::NONE
+        || input.liquid != player::appearance::Liquid::NONE
     {
         return Err(Fault::Family);
     }
@@ -91,7 +91,7 @@ pub(super) fn frame(
     if playing.pose != previous.pose {
         return Err(Fault::Figure);
     }
-    let ahead = samus_appearance::Ahead::of(appearance, playing, appearance_content)
+    let ahead = player::appearance::Ahead::of(appearance, playing, appearance_content)
         .map_err(|_| Fault::Figure)?;
 
     let guard = world::Guard {
@@ -103,7 +103,7 @@ pub(super) fn frame(
         &rules.movement,
         &super::MovementInputs {
             sprite_before_movement: playing.sprite,
-            cinematic_active: input.activities[samus_appearance::Activity::Cinematic],
+            cinematic_active: input.activities[player::appearance::Activity::Cinematic],
             pad: input.held,
             pressed: input.pressed,
             items: input.items,

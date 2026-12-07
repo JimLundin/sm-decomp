@@ -49,7 +49,7 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
             last_draw_jump: player::movement::JumpButton::Up,
             travelled: player::movement::TravelledDistances::default(),
             movement: fixtures::samus(),
-            appearance: samus_appearance::AppearanceState::initialized(
+            appearance: player::appearance::AppearanceState::initialized(
                 types::WholeEnergy::new(99).unwrap(),
             ),
             figure: figure(),
@@ -138,12 +138,12 @@ pub(super) fn inputs(held: types::Buttons) -> Inputs {
         items: Set::default(),
         parity: types::Parity::Even,
         energy: types::WholeEnergy::new(99).unwrap(),
-        liquid: samus_appearance::Liquid::NONE,
-        sounds_waiting: samus_appearance::SoundsWaiting::new(0).unwrap(),
+        liquid: player::appearance::Liquid::NONE,
+        sounds_waiting: player::appearance::SoundsWaiting::new(0).unwrap(),
         activities: Set::default(),
-        suit: samus_appearance::Suit::Power,
-        grapple: samus_appearance::GrappleActivity::Dormant,
-        charge: samus_appearance::Charge::try_from(0).unwrap(),
+        suit: player::appearance::Suit::Power,
+        grapple: player::appearance::GrappleActivity::Dormant,
+        charge: player::appearance::Charge::try_from(0).unwrap(),
         geometry: empty_world(),
         camera: CameraInputs {
             screens: vec![Screen::Open; 4],
@@ -271,9 +271,9 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
                         pose,
                         sprite: types::Sprite::Plain,
                     },
-                    clip: samus_appearance::Clip {
-                        instructions: vec![samus_appearance::Instruction::Show(
-                            samus_appearance::Hold::new(4).unwrap(),
+                    clip: player::appearance::Clip {
+                        instructions: vec![player::appearance::Instruction::Show(
+                            player::appearance::Hold::new(4).unwrap(),
                         )],
                         kick: None,
                         fast_fall: None,
@@ -282,9 +282,9 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
                     },
                 })
                 .collect(),
-            samus_appearance::Paces {
-                plain: samus_appearance::Pace(Vec::new()),
-                boosted: enum_map::EnumMap::from_fn(|_| samus_appearance::Pace(Vec::new())),
+            player::appearance::Paces {
+                plain: player::appearance::Pace(Vec::new()),
+                boosted: enum_map::EnumMap::from_fn(|_| player::appearance::Pace(Vec::new())),
             },
             crate::production::pulse_colours(palettes),
         )
@@ -394,7 +394,7 @@ fn hud_pictures() -> HudPictures {
 pub(super) fn rules() -> Rules {
     Rules {
         movement: player::movement::Rules::default(),
-        appearance: samus_appearance::Rules::VANILLA,
+        appearance: player::appearance::Rules::VANILLA,
         camera: CameraRules::new(world_camera::Rules::REFERENCE),
         doors: rooms::doors::Rules::default(),
         health: samus_health::Rules::REFERENCE,

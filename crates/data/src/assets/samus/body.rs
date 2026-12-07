@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use crate::dma::RomWords;
-use samus_appearance::{ElevatorArt, StepPicture};
+use player::appearance::{ElevatorArt, StepPicture};
 
 use super::{FrameTiles, SamusAssets};
 

@@ -1,0 +1,74 @@
+use types::{Action, BoostStage, Item};
+
+use crate::appearance::clip::{Clip, Hold, Pace, Paces, Step};
+use crate::appearance::inputs::{Inputs, SoundsWaiting};
+use crate::appearance::rules::Rules;
+use crate::appearance::state::{Animation, LapsLeft};
+
+#[must_use]
+pub fn stride<'p>(inputs: &Inputs, paces: &'p Paces, stage: BoostStage) -> Option<&'p Pace> {
+    let running = inputs.figure.pose.action == Action::Running;
+    if !running || !inputs.dash.dashing_as_the_clip_moves_on() {
+        return None;
+    }
+    Some(if inputs.items[Item::SpeedBooster] {
+        &paces.boosted[stage]
+    } else {
+        &paces.plain
+    })
+}
+
+#[must_use]
+pub fn hold_on(step: Step, pace: Option<&Pace>, clip: &Clip) -> Option<Hold> {
+    pace.and_then(|pace| pace.hold(step))
+        .or_else(|| clip.hold(step))
+}
+
+#[must_use]
+pub const fn next_stage(stage: BoostStage) -> BoostStage {
+    match stage {
+        BoostStage::Stage0 => BoostStage::Stage1,
+        BoostStage::Stage1 => BoostStage::Stage2,
+        BoostStage::Stage2 => BoostStage::Stage3,
+        BoostStage::Stage3 | BoostStage::Boosting => BoostStage::Boosting,
+    }
+}
+
+const BOOSTING_LAP_STAGE_MANY_WAITING: BoostStage = BoostStage::Stage3;
+
+#[must_use]
+pub fn boosting_lap_stage(waiting: SoundsWaiting) -> BoostStage {
+    BoostStage::ALL
+        .get(usize::from(waiting.get()))
+        .copied()
+        .unwrap_or(BOOSTING_LAP_STAGE_MANY_WAITING)
+}
+
+#[must_use]
+pub fn dash_began(animation: Animation, inputs: &Inputs, rules: &Rules) -> Animation {
+    if !inputs.dash.began() {
+        return animation;
+    }
+    let laps_left = if inputs.items[Item::SpeedBooster] {
+        LapsLeft::WithBooster(rules.laps_per_stage[BoostStage::Stage0])
+    } else {
+        LapsLeft::WithoutBooster
+    };
+    Animation {
+        stage: BoostStage::Stage0,
+        laps_left,
+        ..animation
+    }
+}
+
+#[must_use]
+pub const fn dash_lost(animation: Animation, inputs: &Inputs) -> Animation {
+    if !inputs.dash.lost() {
+        return animation;
+    }
+    Animation {
+        stage: BoostStage::Stage0,
+        laps_left: LapsLeft::WithoutBooster,
+        ..animation
+    }
+}

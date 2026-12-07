@@ -1,0 +1,163 @@
+use enum_map::Enum;
+use render::RowColours;
+use types::Set;
+
+use crate::appearance::cannon::ItemControls;
+use crate::appearance::colours::{
+    DryColourOutcome, HurtCount, PaletteOpportunity, ordinary_dry_colours,
+};
+use crate::appearance::hurt::{Pulse, PulseOutcome, Pulsed, drawn, pulse, pushed};
+use crate::appearance::inputs::{AppearanceContent, Inputs, MissingClip, MoveEvent, clip_of};
+use crate::appearance::moves::{
+    fast_fall, recoil_restart, rising_hold, standing_restart, wall_jump_ready,
+};
+use crate::appearance::play::ClipPlay;
+use crate::appearance::rules::Rules;
+use crate::appearance::run::{dash_began, dash_lost};
+use crate::appearance::sounds::{
+    GraphicalContact, Sound, SoundOffer, at_the_door, foot_contact, spin_end, spin_start,
+};
+use crate::appearance::starting::start;
+use crate::appearance::state::{Animation, AppearanceState};
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Enum)]
+pub enum FramePart {
+    Initialization,
+    Preparation,
+    Movement,
+    PassageEntry,
+    Drawing,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Frame {
+    pub inputs: Inputs,
+    pub parts: Set<FramePart>,
+    pub item_controls: ItemControls,
+    pub palette: PaletteOpportunity,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FrameOutputs {
+    pub contact: Option<GraphicalContact>,
+    pub cannon_may_follow: bool,
+    pub dry_colours: Option<DryColourOutcome>,
+    pub her_colours: Option<RowColours>,
+    pub hurt_colours: Option<PulseOutcome>,
+    pub sounds: Vec<SoundOffer>,
+}
+
+pub fn update(
+    state: AppearanceState,
+    frame: &Frame,
+    content: &impl AppearanceContent,
+    rules: &Rules,
+) -> Result<(AppearanceState, FrameOutputs), MissingClip> {
+    let (inputs, parts) = (&frame.inputs, &frame.parts);
+    let state = if parts[FramePart::Initialization] {
+        AppearanceState::initialized(inputs.energy)
+    } else {
+        state
+    };
+    let cannon = state.cannon.after(frame.item_controls);
+    let kept_action = if parts[FramePart::Preparation] {
+        inputs.figure.pose.action
+    } else {
+        state.kept_action
+    };
+    let mut sounds = Vec::new();
+    let (animation, contact, hurt_count) = if parts[FramePart::Movement] {
+        let (animation, contact) = move_her(state.animation, inputs, content, rules, &mut sounds)?;
+        (animation, contact, pushed(state.hurt_count, inputs))
+    } else {
+        (state.animation, None, state.hurt_count)
+    };
+    let (colours, dry_colours) =
+        ordinary_dry_colours(state.colours, frame.palette, inputs, hurt_count);
+    let ((hurt_count, her_colours, hurt_sound), hurt_colours) =
+        palette_pulse(hurt_count, frame.palette, inputs, content);
+    sounds.extend(hurt_sound);
+    if parts[FramePart::PassageEntry] {
+        sounds.extend(at_the_door(inputs));
+    }
+    let (hurt_count, drawn_energy) = if parts[FramePart::Drawing] {
+        sounds.extend(spin_end(kept_action, inputs));
+        drawn(hurt_count, state.drawn_energy, inputs.energy)
+    } else {
+        (hurt_count, state.drawn_energy)
+    };
+    let after = AppearanceState {
+        animation,
+        kept_action,
+        cannon,
+        colours,
+        hurt_count,
+        drawn_energy,
+        ..state
+    };
+    let outputs = FrameOutputs {
+        contact,
+        cannon_may_follow: cannon.may_follow(),
+        dry_colours,
+        her_colours,
+        hurt_colours,
+        sounds: sounds.into_iter().map(Sound::offer).collect(),
+    };
+    Ok((after, outputs))
+}
+
+fn palette_pulse(
+    count: HurtCount,
+    opportunity: PaletteOpportunity,
+    inputs: &Inputs,
+    content: &impl AppearanceContent,
+) -> (Pulse, Option<PulseOutcome>) {
+    let held = (count, None, None);
+    let PaletteOpportunity::Observed(observed) = opportunity else {
+        return (held, None);
+    };
+    match pulse(count, observed.pulse, inputs, content.pulse_colours()) {
+        Ok(pulsed) => (pulsed, Some(Ok(Pulsed))),
+        Err(unrecognized) => (held, Some(Err(unrecognized))),
+    }
+}
+
+fn move_her(
+    at_start: Animation,
+    inputs: &Inputs,
+    content: &impl AppearanceContent,
+    rules: &Rules,
+    sounds: &mut Vec<Sound>,
+) -> Result<(Animation, Option<GraphicalContact>), MissingClip> {
+    let clip_at_start = clip_of(content, inputs.figure)?;
+    let clip_after = clip_of(content, inputs.figure_after)?;
+    let (contact, footstep) = foot_contact(at_start, inputs, clip_at_start);
+    sounds.extend(footstep);
+    let (from, clip, at_start) = if inputs.moves[MoveEvent::ForcedRecoil] {
+        let restarted = at_start.with_playhead(recoil_restart(inputs, clip_after));
+        (inputs.figure_after, clip_after, restarted)
+    } else {
+        (inputs.figure, clip_at_start, at_start)
+    };
+    let playing = ClipPlay {
+        inputs,
+        clip,
+        paces: content.paces(),
+        rules,
+    };
+    let (played, sound) = play_her_clip(at_start, &playing);
+    sounds.extend(sound);
+    sounds.extend(spin_start(inputs));
+    let started = played.with_playhead(start(played.playhead, from, inputs, clip_after));
+    Ok((dash_lost(started, inputs), contact))
+}
+
+fn play_her_clip(animation: Animation, playing: &ClipPlay<'_>) -> (Animation, Option<Sound>) {
+    let (inputs, clip, rules) = (playing.inputs, playing.clip, playing.rules);
+    let begun = dash_began(animation, inputs, rules);
+    let playhead = standing_restart(begun.playhead, inputs, rules);
+    let playhead = wall_jump_ready(playhead, inputs, clip);
+    let playhead = fast_fall(playhead, inputs, clip, rules);
+    let playhead = rising_hold(playhead, inputs, clip, rules);
+    playing.play(begun.with_playhead(playhead))
+}

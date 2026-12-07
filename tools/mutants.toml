@@ -69,10 +69,10 @@ name = "appearance-double-update"
 rule = "samus-appearance/ClipPlays"
 responsibility = "appearance"
 file = "crates/game/src/production/animation.rs"
-before = '''let (after, outputs) = samus_appearance::update(*state, frame, content, rules)'''
-after = '''let (first, _) = samus_appearance::update(*state, frame, content, rules)
+before = '''let (after, outputs) = player::appearance::update(*state, frame, content, rules)'''
+after = '''let (first, _) = player::appearance::update(*state, frame, content, rules)
         .map_err(|MissingClip(figure)| ClipFault::Missing(figure))?;
-    let (after, outputs) = samus_appearance::update(first, frame, content, rules)'''
+    let (after, outputs) = player::appearance::update(first, frame, content, rules)'''
 case = "appearance/standing-clip"
 
 [[fault]]
@@ -137,7 +137,7 @@ responsibility = "appearance"
 file = "crates/game/src/production/connected.rs"
 before = '''    let appearance = state.appearance.as_mut().ok_or(Fault::Figure)?;'''
 after = '''    let appearance = state.appearance.as_mut().ok_or(Fault::Figure)?;
-    appearance.animation.playhead = samus_appearance::Playhead { step: samus_appearance::Step::FIRST, time_left: samus_appearance::Frames::NONE };'''
+    appearance.animation.playhead = player::appearance::Playhead { step: player::appearance::Step::FIRST, time_left: player::appearance::Frames::NONE };'''
 case = "connected-ordinary/carried-running-camera"
 
 [[fault]]
@@ -1332,8 +1332,8 @@ name = "played-intro-cannon-controls-ineligible"
 rule = "samus-appearance/CannonItemDelay"
 responsibility = "played"
 file = "crates/game/src/production/played/intro_rooms.rs"
-before = "eligibility: samus_appearance::ControlEligibility::Eligible,"
-after = "eligibility: samus_appearance::ControlEligibility::Ineligible,"
+before = "eligibility: player::appearance::ControlEligibility::Eligible,"
+after = "eligibility: player::appearance::ControlEligibility::Ineligible,"
 case = "played any-power-on 0 2220"
 
 [[fault]]
@@ -1592,7 +1592,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/front_end/intro_actor.rs"
 before = '                .map(super::Sound::Appearance)'
 after = '''                .map(|mut offer| {
-                    offer.queue = samus_appearance::SoundQueue::Footsteps;
+                    offer.queue = player::appearance::SoundQueue::Footsteps;
                     super::Sound::Appearance(offer)
                 })'''
 case = "played any-power-on 0 2614"
