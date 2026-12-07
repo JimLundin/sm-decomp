@@ -10,6 +10,9 @@ moving as she was. Written behaviour first, from the oracle's records over time.
 
 Mechanisms: render::palette
 
+Room loader: [the room loader](world-room-loader.md)'s `PassageLoad` row; §1.5's calls are its
+turns, and what each loads is the loader's.
+
 **Scope: the first of the domain's pieces.** The plan's R1, doors and elevators between rooms,
 is specced in pieces. This piece is the passage from one room to the next by a door: from the
 frame after she touches the door until the frame play goes on in the new room. Its doors lead

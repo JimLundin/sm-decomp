@@ -2,6 +2,8 @@
 
 Mechanisms: types::room_cell
 
+Room loader: [the room loader](world-room-loader.md)'s `FlashbackLoad` row.
+
 Room loading supplies the collision geometry for the Zebes fight and the baby's discovery, and
 places Samus in the room it opens. The intro selects the room. The [block owner](world-blocks.md)
 supplies cell reactions, and [Samus's movement](samus-movement.md) decides what happens when she
