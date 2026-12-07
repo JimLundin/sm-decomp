@@ -129,9 +129,6 @@ pub fn run(case: &Case, sources: &Sources) -> CaseResult {
     }
 }
 
-/// The one place replay formats a value with Debug: the text naming an unforeseen fault in a
-/// failure outcome, for the person reading it. Observations never hold Debug text, and a
-/// reviewed boundary's dependency is written out in its own words.
 fn failure_text(fault: &impl std::fmt::Debug) -> String {
     format!("{fault:?}")
 }

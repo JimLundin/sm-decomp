@@ -14,7 +14,6 @@ impl Observation {
         }
     }
 
-    /// A value observed in its canonical bytes, the encoding saved State uses.
     pub fn encoded<T: serde::Serialize>(field: impl Into<String>, value: &T) -> Self {
         Self {
             field: field.into(),

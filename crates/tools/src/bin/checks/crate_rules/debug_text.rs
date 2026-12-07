@@ -6,10 +6,8 @@ use crate::literals::{Literal, Token, lex, lex_strings, outside_tests};
 
 const REPLAY_FILE: &str = "crates/verify/src/replay.rs";
 const REPLAY_DIRECTORY: &str = "crates/verify/src/replay";
-/// The one item replay may format with Debug: an unforeseen fault's text, for people.
 const FAILURE_TEXT: &str = "fn failure_text";
 
-/// Whether a format string holds a Debug placeholder such as `{x:?}` or `{:#?}`.
 fn debug_placeholder(text: &str) -> bool {
     let mut rest = text;
     while let Some((_, after)) = rest.split_once('{') {
@@ -31,7 +29,6 @@ fn debug_placeholder(text: &str) -> bool {
     false
 }
 
-/// Debug placeholders outside test code and outside `failure_text`.
 fn findings(text: &str) -> Vec<Literal> {
     outside_tests(&lex_strings(text), |token| match token {
         Token::Text(text) if debug_placeholder(text) => Some(text.clone()),
@@ -47,7 +44,6 @@ fn findings(text: &str) -> Vec<Literal> {
     .collect()
 }
 
-/// The modules `file` declares under `#[cfg(test)]`, as paths without an extension.
 fn test_modules(file: &Path, text: &str) -> Vec<PathBuf> {
     let directory = file.with_extension("");
     lex(text)

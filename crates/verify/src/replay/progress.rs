@@ -6,7 +6,6 @@ use types::supplies::{Ammo, ReserveMode, Stock};
 use types::{Area, Beam, BossKind, Event, Item, Set, StationId, WholeEnergy};
 
 const PLANET_AWAKE_SETTER: u32 = 0x84_BE0B;
-/// Each fixed event's bit, and its name in the field that observes it.
 const EVENTS: [(u16, Event, &str); 18] = [
     (0, Event::PlanetAwake, "PlanetAwake"),
     (2, Event::MotherBrainTankBroken, "MotherBrainTankBroken"),
