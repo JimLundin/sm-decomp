@@ -1,4 +1,6 @@
-use render::light::{FadeCount, FadeRow, Progress, ScreenLight, fade};
+use render::light::{FadeRow, Progress, ScreenLight};
+
+use crate::fading::fades_without_count;
 
 use crate::boot::rules::Rules;
 use crate::boot::state::{FinishedFrames, PowerOnStage, PowerOnState};
@@ -17,14 +19,14 @@ impl LogoFade {
         from: ScreenLight,
         frames: FinishedFrames,
     ) -> PowerOnState {
-        let fading = fade(from, FadeCount::ZERO, self.row(rules));
-        let stage = match fading.progress {
+        let mut screen = from;
+        let stage = match fades_without_count(&mut screen, self.row(rules)) {
             Progress::Going => self.going(),
             Progress::Done => self.done(rules),
         };
         PowerOnState {
             stage,
-            screen: fading.light,
+            screen,
             frames,
         }
     }

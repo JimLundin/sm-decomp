@@ -9,7 +9,7 @@ mod reveal;
 mod slide;
 mod state;
 
-pub use crate::hold::{HoldFrames, Rules};
+pub use crate::hold::Rules;
 pub use flight::{FrameAdvance, step};
 pub use report::{
     BeginLandingSiteLoad, ColourEffectRequest, LandingHandoff, Requests, RestoreFullEnergy,

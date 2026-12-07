@@ -1,16 +1,10 @@
-use render::light::{AtEnd, FadeCount, FadeRow, Levels, Pace, Progress, ScreenLight, Way, fade};
+use render::light::{FadeRow, Levels, Progress, ScreenLight};
 
-pub const BRIGHTENS: FadeRow = FadeRow {
-    way: Way::Brighten,
-    step: Levels::ONE,
-    pace: Pace::EVERY_FRAME,
-    at_end: AtEnd::Settles,
-};
+use crate::fading::{FadeBothWays, fades_without_count};
 
-pub const DARKENS: FadeRow = FadeRow {
-    way: Way::Darken,
-    ..BRIGHTENS
-};
+const STEADY: FadeBothWays = FadeBothWays::every_frame(Levels::ONE);
+pub const BRIGHTENS: FadeRow = STEADY.brightens();
+pub const DARKENS: FadeRow = STEADY.darkens();
 
 const fn shown(screen: ScreenLight) -> ScreenLight {
     match screen {
@@ -20,7 +14,6 @@ const fn shown(screen: ScreenLight) -> ScreenLight {
 }
 
 pub const fn frame(screen: &mut ScreenLight, row: FadeRow) -> Progress {
-    let fading = fade(shown(*screen), FadeCount::ZERO, row);
-    *screen = fading.light;
-    fading.progress
+    *screen = shown(*screen);
+    fades_without_count(screen, row)
 }

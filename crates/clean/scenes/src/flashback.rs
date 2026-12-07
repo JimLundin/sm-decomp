@@ -20,6 +20,6 @@ pub use rings::RingKnockback;
 pub use rules::{ContactLine, ContactRules, HitThreshold, Rules, ShakeHold, ShakeTravel};
 pub use state::{
     Brain, BrainPhase, BreathStep, BurstPlace, BurstStep, ClipProgress, DrawRank, EncounterState,
-    FlashBeats, FlashbackBurst, HoldBeats, PairSchedule, PendingStart, PriorHits, Ring, RingPair,
-    RingPath, RingStep, RoomBackgroundY, ShakeBeats,
+    FlashBeats, FlashbackBurst, PairSchedule, PendingStart, PriorHits, Ring, RingPair, RingPath,
+    RingStep, RoomBackgroundY, ShakeBeats,
 };
