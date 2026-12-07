@@ -3,14 +3,14 @@
 use enum_map::EnumMap;
 use player::appearance::{
     Activity, Animation, AppearanceContent, AppearanceState, CannonDelay, Charge,
-    ChargeGlowPosition, Clip, ColourSequences, Control, ControlEligibility, Dash, Figure, Frame,
-    FrameOutputs, FramePart, Frames, GrappleActivity, Hold, HurtCount, Inputs, Instruction,
-    ItemControlAnswer, ItemControls, Laps, LapsLeft, Liquid, MoveEvent, Pace, Paces,
-    PaletteObservations, PaletteOpportunity, Playhead, PulseColours, PulseObservations, Reading,
-    RoomColours, Rules, ShownFrames, Sound, SoundQueue, SoundsWaiting, Step, Suit, VisorDelay,
-    VisorStep, update,
+    ChargeGlowPosition, Clip, ColourSequences, Control, Dash, Figure, Frame, FrameOutputs,
+    FramePart, Frames, GrappleActivity, Hold, HurtCount, Inputs, Instruction, Laps, LapsLeft,
+    Liquid, MoveEvent, Pace, Paces, PaletteObservations, PaletteOpportunity, Playhead,
+    PulseColours, PulseObservations, Reading, RoomColours, Rules, ShownFrames, Sound, SoundQueue,
+    SoundsWaiting, Step, Suit, VisorDelay, VisorStep, update,
 };
 use render::{Colour, RowColours};
+use types::item_controls::{ItemControlAnswer, ItemControlOutcome};
 use types::{
     Action, Aim, Body, BoostStage, Facing, Gun, Item, Legs, Pose, QueueAllowance, Set, Sprite,
     WholeEnergy, ZERO, set_of,
@@ -131,7 +131,7 @@ fn frame<const N: usize>(inputs: Inputs, parts: [FramePart; N]) -> Frame {
     Frame {
         inputs,
         parts: set_of(parts),
-        item_controls: ItemControls::Skipped,
+        item_controls: ItemControlOutcome::Skipped,
         palette: PaletteOpportunity::Absent,
     }
 }
@@ -411,10 +411,10 @@ fn a_frame_plays_on_from_her_initialization() {
 fn item_controls_play_on_from_her_initialization() {
     let standing = upright(Action::Still);
     let frame = Frame {
-        item_controls: ItemControls::Ran(ItemControlAnswer {
+        item_controls: ItemControlOutcome::Ran(ItemControlAnswer {
             before: None,
             after: None,
-            eligibility: ControlEligibility::Eligible,
+            eligible: true,
         }),
         ..frame(inputs(standing, standing), [FramePart::Initialization])
     };

@@ -10,7 +10,7 @@ use rooms::intro_rooms::RoomCue;
 pub use rooms::intro_rooms::state::RoomStart as Start;
 use rooms::intro_rooms::state::{CollisionGrid, IntroActor};
 use serde::{Deserialize, Serialize};
-use types::item_controls::ItemControls;
+use types::item_controls::{ItemControlAnswer, ItemControlOutcome, ItemControls};
 use types::playback::{ScenePhase, TimelinePlace};
 use types::room_cell::RoomCell;
 use types::supplies::{self, Selectable};
@@ -328,14 +328,12 @@ impl State {
                     charge: motion.charge,
                     hurt: motion.hurt,
                     item_controls: match item_controls {
-                        ItemControls::Ran => player::appearance::ItemControls::Ran(
-                            player::appearance::ItemControlAnswer {
-                                before: selected,
-                                after: selected,
-                                eligibility: player::appearance::ControlEligibility::Eligible,
-                            },
-                        ),
-                        ItemControls::Skipped => player::appearance::ItemControls::Skipped,
+                        ItemControls::Ran => ItemControlOutcome::Ran(ItemControlAnswer {
+                            eligible: true,
+                            before: selected,
+                            after: selected,
+                        }),
+                        ItemControls::Skipped => ItemControlOutcome::Skipped,
                     },
                     view_left: core::num::Wrapping(0),
                     getaway_slowdown: player::movement::Slowdown::NONE,

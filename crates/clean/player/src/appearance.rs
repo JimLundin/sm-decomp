@@ -26,7 +26,7 @@ pub use body::{
     BodyContent, BodyDraw, BodyDrawing, BodyLook, ChestPiece, MissingLook, RotatingView,
     ScreenPiece, StepPicture,
 };
-pub use cannon::{CannonDelay, ControlEligibility, ItemControlAnswer, ItemControls};
+pub use cannon::CannonDelay;
 pub use clip::{
     Branch, Clip, Control, Frames, Hold, Instruction, Pace, Paces, ShownFrames, Slowdown, Step,
 };

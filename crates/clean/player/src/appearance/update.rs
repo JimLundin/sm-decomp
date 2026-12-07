@@ -1,8 +1,8 @@
 use enum_map::Enum;
 use render::RowColours;
 use types::Set;
+use types::item_controls::ItemControlOutcome;
 
-use crate::appearance::cannon::ItemControls;
 use crate::appearance::colours::{
     DryColourOutcome, HurtCount, PaletteOpportunity, ordinary_dry_colours,
 };
@@ -33,7 +33,7 @@ pub enum FramePart {
 pub struct Frame {
     pub inputs: Inputs,
     pub parts: Set<FramePart>,
-    pub item_controls: ItemControls,
+    pub item_controls: ItemControlOutcome,
     pub palette: PaletteOpportunity,
 }
 

@@ -218,7 +218,7 @@ fn animation() -> (
     let frame = animation::Frame {
         inputs,
         parts,
-        item_controls: animation::ItemControls::Skipped,
+        item_controls: types::item_controls::ItemControlOutcome::Skipped,
         palette: animation::PaletteOpportunity::Absent,
     };
     (production, content, rules, frame)

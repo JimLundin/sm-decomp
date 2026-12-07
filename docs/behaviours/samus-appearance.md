@@ -1496,8 +1496,8 @@ pose history after this comparison.
   - `OrdinaryBodyPicture` (`BodyDraw`, `BodyDrawing`, `BodyDrawing::picture`, `BodyLook`,
     `ChestPiece`, `MissingLook`, `RotatingView`, `StepPicture`)
 - [src/appearance/cannon.rs](../../crates/clean/player/src/appearance/cannon.rs)
-  - `CannonItemDelay` (`CannonDelay`, `CannonDelay::after`, `ControlEligibility`,
-    `ItemControlAnswer`, `ItemControls`)
+  - `CannonItemDelay` (`CannonDelay`, `CannonDelay::after`; `types::item_controls`'s
+    `ItemControlAnswer` and `ItemControlOutcome`)
   - `CannonReadinessReset` (`CannonDelay`, `CannonDelay::INITIAL`, `INITIAL_FRAMES`)
 - [src/appearance/clip.rs](../../crates/clean/player/src/appearance/clip.rs)
   - `FootContact` (`Clip::contacts`)

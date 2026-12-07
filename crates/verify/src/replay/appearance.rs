@@ -7,9 +7,9 @@ use import::samus::rom_tables::records::animation::AnimationFrame;
 use import::samus::rom_tables::records::{MovementType, Poses};
 use player::appearance::{
     Activity, Animation, AppearanceState, CannonDelay, Charge, ChargeGlowPosition, ColourSequences,
-    Dash, Frame, FramePart, Frames, GrappleActivity, HurtCount, Inputs, ItemControls, Laps,
-    LapsLeft, Liquid, MoveEvent, PaletteOpportunity, Playhead, PulseObservations, Reading, Suit,
-    VisorDelay, VisorStep,
+    Dash, Frame, FramePart, Frames, GrappleActivity, HurtCount, Inputs, Laps, LapsLeft, Liquid,
+    MoveEvent, PaletteOpportunity, Playhead, PulseObservations, Reading, Suit, VisorDelay,
+    VisorStep,
 };
 use types::{Action, BoostStage, Item, Set, WholeEnergy};
 
@@ -333,7 +333,7 @@ pub fn input(prior: &[u8], content: &Content) -> Result<Frame, Outcome> {
     Ok(Frame {
         inputs,
         parts,
-        item_controls: ItemControls::Skipped,
+        item_controls: types::item_controls::ItemControlOutcome::Skipped,
         palette: PaletteOpportunity::Absent,
     })
 }
