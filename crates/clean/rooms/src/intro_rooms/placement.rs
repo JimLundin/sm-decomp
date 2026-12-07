@@ -1,8 +1,9 @@
 use core::num::Wrapping;
 
 use crate::intro_rooms::state::{DemoPad, IntroActor, RoomStart};
+use crate::placement::at_pixels;
 use types::supplies::{Ammo, Selectable};
-use types::{Pair, Parts, Position, Px, fixed};
+use types::{Pair, Px};
 
 struct Spot {
     centre: Pair<Px>,
@@ -34,15 +35,8 @@ const fn spot(start: RoomStart) -> Spot {
 
 pub fn place_samus_in_intro_room(samus: &mut IntroActor, start: RoomStart) {
     let spot = spot(start);
-    samus.centre = moved_to(samus.centre, spot.centre);
-    samus.previous = moved_to(samus.previous, spot.centre);
+    samus.centre = at_pixels(spot.centre, samus.centre);
+    samus.previous = at_pixels(spot.centre, samus.previous);
     samus.selection = spot.selection;
     samus.pad = DemoPad::NEUTRAL;
-}
-
-fn moved_to(position: Position, whole: Pair<Px>) -> Position {
-    Pair {
-        x: fixed(whole.x, position.x.sub()),
-        y: fixed(whole.y, position.y.sub()),
-    }
 }
