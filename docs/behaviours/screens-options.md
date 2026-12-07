@@ -1,6 +1,6 @@
 # The options menu: settings, the special settings and starting the game
 
-Mechanisms: types::bounded, types::button, types::light
+Mechanisms: types::bounded, types::button, render::light
 
 What the player sees from the dark frame that ends file select until the game starts: black
 while the options menu loads, the menu fading in, the cursor moved with Up and Down, the
@@ -279,32 +279,32 @@ C-two-controls-begin]. A way out on the second frame is the menu's [C-two-leave-
 
 ## Source references
 
-- [src/begin.rs](../../crates/clean/screens_options/src/begin.rs)
+- [src/options/begin.rs](../../crates/clean/scenes/src/options/begin.rs)
   - `OptionsBegins` (`MenuBegins`, module, `begin`)
-- [src/buttons.rs](../../crates/clean/screens_options/src/buttons.rs)
-  - `OptionsButtons` (module, `action`, `actions`)
-- [src/choosing.rs](../../crates/clean/screens_options/src/choosing.rs)
+- [src/menu.rs](../../crates/clean/scenes/src/menu.rs)
+  - `OptionsButtons` (`action_of`, `actions`)
+- [src/options/choosing.rs](../../crates/clean/scenes/src/options/choosing.rs)
   - `OptionsChoice` (module, `choose`, `start_game`, `switch_language`)
   - `OptionsCursor` (module, `choose`)
-- [src/cursor.rs](../../crates/clean/screens_options/src/cursor.rs)
+- [src/options/cursor.rs](../../crates/clean/scenes/src/options/cursor.rs)
   - `OptionsCursor` (module, `OptionsItem`)
   - `SpecialSettings` (module, `SpecialItem`)
-- [src/dissolve.rs](../../crates/clean/screens_options/src/dissolve.rs)
+- [src/options/dissolve.rs](../../crates/clean/scenes/src/options/dissolve.rs)
   - `Dissolve` (module, `arrival`, `brighten`, `darken`, `start`)
-- [src/fade.rs](../../crates/clean/screens_options/src/fade.rs)
-  - `Dissolve` (`brighten`, `darken`)
-  - `OptionsBrighten` (`brighten`)
-  - `OptionsLeave` (`darken`)
-- [src/frame.rs](../../crates/clean/screens_options/src/frame.rs)
+- [src/options/fade.rs](../../crates/clean/scenes/src/options/fade.rs)
+  - `Dissolve` (`BRIGHTENS`, `DARKENS`, `frame`)
+  - `OptionsBrighten` (`BRIGHTENS`, `frame`)
+  - `OptionsLeave` (`DARKENS`, `frame`)
+- [src/options/frame.rs](../../crates/clean/scenes/src/options/frame.rs)
   - `OptionsBegins` (`FileStart`)
-- [src/leave.rs](../../crates/clean/screens_options/src/leave.rs)
+- [src/options/leave.rs](../../crates/clean/scenes/src/options/leave.rs)
   - `OptionsLeave` (module, `darken`, `into_game`)
-- [src/lib.rs](../../crates/clean/screens_options/src/lib.rs)
+- [src/options.rs](../../crates/clean/scenes/src/options.rs)
   - Order that matters (`step`)
-- [src/load.rs](../../crates/clean/screens_options/src/load.rs)
+- [src/options/load.rs](../../crates/clean/scenes/src/options/load.rs)
   - `OptionsBrighten` (module, `brighten`)
   - `OptionsLoad` (module, `load`)
-- [src/special.rs](../../crates/clean/screens_options/src/special.rs)
+- [src/options/special.rs](../../crates/clean/scenes/src/options/special.rs)
   - `SpecialSettings` (module, `back_to_options`, `special_settings`)
 - [clean/types/src/options.rs](../../crates/clean/types/src/options.rs)
   - `Dissolve` (`BlockSize`, `DissolveCursor`, `Dissolving`, `LARGEST_BLOCK_SIZE`, `grown`,

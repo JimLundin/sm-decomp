@@ -1,15 +1,13 @@
 use super::{Fault, FrameEnd, Journey, Stage, State, played};
-use screens_flight::{MusicQueue, Rules};
-use types::brightness::Brightness;
-use types::flight::{
-    Keystroke, MusicRequest, RushSpeed, Scene, SceneSetup, SceneTurn, SpriteLooks, TuneDelay,
+use render::light::ScreenLight;
+use render::plane::{PlaneAngle, PlaneZoom};
+use scenes::flight::state::{
+    FlightMusic, Keystroke, RushSpeed, Scene, SceneSetup, SceneTurn, SpriteLooks, TuneDelay,
+    WholePlace,
 };
+use scenes::flight::{Rules, TrackReply};
+use types::Pair;
 use types::program::{Frames, Program, Step};
-use types::{
-    Pair,
-    flight::WholePlace,
-    plane::{PlaneAngle, PlaneZoom},
-};
 
 const AT: WholePlace = Pair { x: 0, y: 0 };
 
@@ -38,14 +36,14 @@ fn scene() -> Scene {
         ]),
         vortex: Program(vec![Step::End]),
         looks: SpriteLooks {
-            rushing_stars: types::flight::Look::default(),
+            rushing_stars: scenes::flight::state::Look::default(),
             drifting: enum_map::EnumMap::default(),
             vortex: enum_map::EnumMap::default(),
         },
     }
 }
 
-const CLEAR: FrameEnd = FrameEnd::Finished(MusicQueue::Clear);
+const CLEAR: FrameEnd = FrameEnd::Finished(TrackReply::NoneWaits);
 
 #[test]
 fn the_setup_reports_music_requests_in_order() {
@@ -58,8 +56,8 @@ fn the_setup_reports_music_requests_in_order() {
     assert_eq!(
         report.music,
         [
-            MusicRequest::LoadCeresFlightTune(TuneDelay(8)),
-            MusicRequest::PlayCeresFlightTune(TuneDelay(14)),
+            FlightMusic::LoadCeresFlightTune(TuneDelay(8)),
+            FlightMusic::PlayCeresFlightTune(TuneDelay(14)),
         ]
     );
     assert_eq!(step(FrameEnd::Lagged), None);
@@ -92,11 +90,11 @@ fn the_flight_plays_to_its_end_and_then_hands_on() {
             break report.brightness;
         }
     };
-    assert_eq!(brightness, Brightness::DARK);
+    assert_eq!(brightness, ScreenLight::BLACK);
     assert_eq!(step(&mut journey, FrameEnd::Lagged), Ok(None));
     assert_eq!(
         journey.stage,
-        Stage::Arrival(Brightness::DARK),
+        Stage::Arrival(ScreenLight::BLACK),
         "the lagged handoff hands on the dark screen"
     );
 

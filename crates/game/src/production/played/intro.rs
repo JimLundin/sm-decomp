@@ -1,17 +1,18 @@
 use data::assets::intro::{self as asset, Scene};
 use enum_map::enum_map;
-use screens_intro::{
+use render::{Colour, Palette};
+use scenes::intro::state::RoomTurnCheckpoint;
+use scenes::intro::state::{
+    BabyScript, ClickTurn, FadingColours, FightVisibility, Glows, IntroStage, IntroState, Pan,
+    StageWait,
+};
+use scenes::intro::{
     DiscoveryReply, DiscoveryRequest, Dissolve, DissolveSets, FightReply, FlashbackRequest,
-    FrameAwaitingReply, IndexedColour, IntroContent, Language, Report, RoomTurnAwaited, Rules,
-    TrackReply, Unsupported, begin_frame, plays,
+    FrameAwaitingReply, IndexedColour, IntroContent, IntroReport, Language, RoomTurnAwaited, Rules,
+    TrackReply, UnsupportedLanguage, begin_frame, plays,
 };
 use serde::{Deserialize, Serialize};
-use types::intro::RoomTurnCheckpoint;
-use types::intro::{
-    BabyScript, Brightness, ClickTurn, FadeFrames, FadingColours, FightVisibility, Glows,
-    IntroStage, IntroState, Pan, StageWait,
-};
-use types::{Colour, Pair, Palette};
+use types::Pair;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FrameEnd {
@@ -52,7 +53,7 @@ pub struct State {
     pub colours: Palette,
 }
 
-pub fn begins(language: Language) -> Result<State, Unsupported> {
+pub fn begins(language: Language) -> Result<State, UnsupportedLanguage> {
     let intro = IntroState {
         stage: IntroStage::Begins,
         wait: StageWait::ZERO,
@@ -67,13 +68,13 @@ pub fn begins(language: Language) -> Result<State, Unsupported> {
         caret: None,
         glows: Glows::none(),
         click: ClickTurn::Off,
-        brightness: Brightness::BLANKED,
-        fade: FadeFrames::ZERO,
+        brightness: render::light::ScreenLight::BLACK,
+        fade: render::light::FadeCount::ZERO,
     };
     admit(
         language,
         intro,
-        Palette([Colour::BLACK; types::PALETTE_SLOTS]),
+        Palette([Colour::BLACK; render::PALETTE_SLOTS]),
     )
 }
 
@@ -81,7 +82,7 @@ pub fn admit(
     language: Language,
     intro: IntroState,
     colours: Palette,
-) -> Result<State, Unsupported> {
+) -> Result<State, UnsupportedLanguage> {
     plays(language)?;
     Ok(State { intro, colours })
 }
@@ -91,7 +92,7 @@ pub fn played(
     frame: FrameEnd,
     content: &IntroContent,
     rules: Rules,
-) -> Result<Option<Report>, Fault> {
+) -> Result<Option<IntroReport>, Fault> {
     let FrameEnd::Finished {
         pressed,
         track,
@@ -132,7 +133,7 @@ pub fn play_scene_frame(
     content: &IntroContent,
     rules: Rules,
     room_play: impl FnOnce(&FrameAwaitingReply<'_>) -> Result<EncounterReplies, Fault>,
-) -> Result<Report, Fault> {
+) -> Result<IntroReport, Fault> {
     if state.intro.stage == IntroStage::Done {
         return Err(Fault::FlightBegins);
     }
@@ -154,7 +155,7 @@ pub fn play_work_frame(
     content: &IntroContent,
     rules: Rules,
     room_play: impl FnOnce(&FrameAwaitingReply<'_>) -> Result<FightReply, Fault>,
-) -> Result<Report, Fault> {
+) -> Result<IntroReport, Fault> {
     play_scene_frame(state, pressed, track, content, rules, |room| {
         room_play(room).map(|fight| EncounterReplies {
             fight,
@@ -205,7 +206,7 @@ impl PendingRoom {
         content: &IntroContent,
         rules: Rules,
         replies: EncounterReplies,
-    ) -> (State, Report) {
+    ) -> (State, IntroReport) {
         let Self { mut state, turn } = self;
         let report = turn.resume(
             &mut state.intro,
@@ -227,7 +228,7 @@ pub fn interrupt_work_frame(
     track: TrackReply,
     content: &IntroContent,
     rules: Rules,
-) -> Result<(PendingRoom, Report), Fault> {
+) -> Result<(PendingRoom, IntroReport), Fault> {
     if state.intro.stage == IntroStage::Done {
         return Err(Fault::FlightBegins);
     }
@@ -279,21 +280,21 @@ pub fn content(scene: &Scene) -> IntroContent {
     let [x, y] = scene.caret_home;
     IntroContent {
         pages: enum_map! {
-            types::intro::PageScript::One => scene.page_one.clone(),
-            types::intro::PageScript::Two => scene.page_two.clone(),
-            types::intro::PageScript::Three => scene.page_three.clone(),
-            types::intro::PageScript::Four => scene.page_four.clone(),
-            types::intro::PageScript::Five => scene.page_five.clone(),
-            types::intro::PageScript::Six => scene.page_six.clone(),
+            scenes::intro::state::PageScript::One => scene.page_one.clone(),
+            scenes::intro::state::PageScript::Two => scene.page_two.clone(),
+            scenes::intro::state::PageScript::Three => scene.page_three.clone(),
+            scenes::intro::state::PageScript::Four => scene.page_four.clone(),
+            scenes::intro::state::PageScript::Five => scene.page_five.clone(),
+            scenes::intro::state::PageScript::Six => scene.page_six.clone(),
         },
         eyes: enum_map! {
-            types::intro::EyesScript::Blinking => scene.eyes_blinking.clone(),
-            types::intro::EyesScript::Staring => scene.eyes_staring.clone(),
+            scenes::intro::state::EyesScript::Blinking => scene.eyes_blinking.clone(),
+            scenes::intro::state::EyesScript::Staring => scene.eyes_staring.clone(),
         },
         baby: enum_map! { BabyScript::Examination => scene.baby.clone(), BabyScript::Delivery => scene.delivery.clone() },
         caret: enum_map! {
-            types::intro::CaretScript::Steady => scene.caret_steady.clone(),
-            types::intro::CaretScript::Blinking => scene.caret_blinking.clone(),
+            scenes::intro::state::CaretScript::Steady => scene.caret_steady.clone(),
+            scenes::intro::state::CaretScript::Blinking => scene.caret_blinking.clone(),
         },
         full: scene.full.clone(),
         sets: enum_map! {

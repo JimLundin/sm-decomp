@@ -1,21 +1,20 @@
 use crate::state::video::{BgMode, Mode7, Mode7Select};
 use data::assets::world::{DoorRule, RoomSetup};
 use data::level::{BlockKind, Slope};
+use rooms::shaft_entry::door::{self, FirstBlockScriptTurn, ShaftVersion};
+use rooms::shaft_entry::state::{
+    DoorPlacement, HoldTurns, RoomView, RotationDirection, RotationSample, RotationSeed,
+    ScreenMode, ViewSplit,
+};
+use rooms::shaft_entry::view;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+use types::Pair;
 use types::ceres_shaft::ShaftView;
-use types::room_cell::{CellKind, Mark, RoomCell};
-use types::shaft_entry::{
-    AffineView, DoorPlacement, HoldTurns, PlaceHaze, RoomView, RotationDirection, RotationSample,
-    RotationSeed, ScreenMode, ViewSplit,
-};
-use types::{Look, Pair};
-use world_shaft_entry::door::{self, FirstBlockScriptTurn, RoomGrid, ShaftVersion};
-use world_shaft_entry::view::ViewStep;
 
 const BEFORE_SETUP: RoomView = RoomView {
     mode: ScreenMode::Tiled,
-    affine: AffineView::Disabled,
+    affine: false,
     transform: ShaftView {
         pivot: Pair {
             x: core::num::Wrapping(0),
@@ -70,7 +69,7 @@ impl Rotation {
 pub struct View {
     pub hud: BgMode,
     pub select: Mode7Select,
-    pub room: types::shaft_entry::RoomView,
+    pub room: rooms::shaft_entry::state::RoomView,
     pub rotation: Rotation,
 }
 
@@ -87,8 +86,8 @@ impl Default for View {
 
 impl View {
     #[must_use]
-    pub fn affine(&self) -> bool {
-        self.room.affine == AffineView::Enabled
+    pub const fn affine(&self) -> bool {
+        self.room.affine
     }
 
     #[must_use]
@@ -108,16 +107,12 @@ impl View {
             centre: [pivot.x.0, pivot.y.0].map(u16::cast_signed),
         }
     }
-
-    pub const fn step(&mut self, step: ViewStep) {
-        self.room = step.apply(self.room);
-    }
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct State {
     pub packed_slopes: BTreeMap<usize, Slope>,
-    pub placement: types::shaft_entry::DoorPlacement,
+    pub placement: rooms::shaft_entry::state::DoorPlacement,
     pub haze: Haze,
     pub displayed: Mode7,
     pub view: View,
@@ -156,46 +151,28 @@ impl State {
     pub fn fetch(
         &mut self,
         setup: Setup,
-        cells: &mut world_blocks::RoomCells,
+        cells: &mut tilemap::RoomCells,
     ) -> Result<(), super::room_loading::LoadFault> {
-        let geometry = super::room_loading::LoadFault::Geometry;
-        let sealed = match setup.room {
-            RoomSetup::CeresHazeDoorShut { top: [x, y] } => match door::start_room_setup(
+        let mut view = self.view;
+        view.room = view::after_door_setup(view.room, setup.door);
+        if setup.door == DoorRule::ToCeresElevatorShaft {
+            view.rotation = Rotation::seeded(view.room.rotation)?;
+        }
+        let sealing = match setup.room.closing_anchor() {
+            Some([x, y]) => door::start_room_setup(
                 ShaftVersion::Escape,
                 Pair { x, y },
-                &Grid(cells),
+                cells,
                 FirstBlockScriptTurn::Later,
-            ) {
-                door::RoomSetup::Sealed {
-                    cells,
-                    placement,
-                    haze: PlaceHaze,
-                } => Some((*cells, placement)),
-                door::RoomSetup::Unchanged => None,
-            },
-            RoomSetup::Nothing | RoomSetup::CeresHaze | RoomSetup::CeresRidleyHaze => None,
+            )
+            .ok_or(super::room_loading::LoadFault::Geometry)?,
+            None => door::RoomSetup::Unchanged,
         };
-        let mut view = self.view;
-        match setup.door {
-            DoorRule::ToCeresElevatorShaft => {
-                view.step(ViewStep::ShaftEntrySetup);
-                view.rotation = Rotation::seeded(view.room.rotation)?;
-            }
-            DoorRule::FromCeresElevatorShaft => view.step(ViewStep::ShaftExitSetup),
-            DoorRule::Nothing => {}
-        }
-        let did_seal = sealed.is_some();
-        if let Some((changes, pending)) = sealed {
-            if changes.iter().any(|change| cells.get(change.at).is_none()) {
-                return Err(geometry);
-            }
-            for change in changes {
-                *cells.get_mut(change.at).ok_or(geometry)? = change.cell;
-            }
+        if let door::RoomSetup::Sealed(pending) = sealing {
             self.placement = pending;
         }
         self.view = view;
-        let haze_placed = did_seal
+        let haze_placed = sealing != door::RoomSetup::Unchanged
             || matches!(
                 setup.room,
                 RoomSetup::CeresHaze | RoomSetup::CeresRidleyHaze
@@ -206,18 +183,6 @@ impl State {
             (true, false) => Haze::Ordinary,
         };
         Ok(())
-    }
-}
-
-struct Grid<'a>(&'a world_blocks::RoomCells);
-
-impl RoomGrid for Grid<'_> {
-    fn cell(&self, at: types::Cell) -> RoomCell {
-        self.0.get(at).cloned().unwrap_or_else(|| RoomCell {
-            kind: CellKind::Air,
-            look: Look::default(),
-            mark: Mark::Number(0),
-        })
     }
 }
 

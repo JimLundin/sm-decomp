@@ -50,9 +50,9 @@ use crate::production::shaft::LightsFault;
 use boss_ceres_ridley::{Lights, RidleyContent, RidleyPlacing, RidleyRun};
 use interface_hud::{FrameOutputs, HerMap, HudPictures};
 use passage::Passing;
+use rooms::doors::{Activity, COLOURS, ColourGroup, Doors, Palette, RoomCall, Scene};
 use samus_appearance::Figure;
 use types::{Item, Pose};
-use world_doors::{Activity, COLOURS, ColourGroup, Doors, Palette, RoomCall, Scene};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Content {
@@ -71,7 +71,7 @@ pub struct Content {
     pub hud: HudPictures,
     pub opening_hud: Option<(interface_hud::OpeningFrame, interface_hud::OpeningPreview)>,
     pub map: HerMap,
-    pub start: screens_arrival::Start,
+    pub start: scenes::arrival::Start,
     pub ridley: RidleyContent,
     pub ridley_ribs_art: Option<data::assets::ridley_ribs::Art>,
     pub warning: Option<warning::Content>,
@@ -83,11 +83,11 @@ pub struct Rules {
     pub movement: samus_movement::Rules,
     pub appearance: samus_appearance::Rules,
     pub camera: CameraRules,
-    pub doors: world_doors::Rules,
+    pub doors: rooms::doors::Rules,
     pub health: samus_health::Rules,
     pub hud: interface_hud::Rules,
     pub ceres: boss_ceres_ridley::Rules,
-    pub arrival: screens_arrival::Rules,
+    pub arrival: scenes::arrival::Rules,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -102,10 +102,10 @@ pub struct State {
     pub hud: interface_hud::HudState,
     pub progress: run_progress::Progress,
     pub passage: passage::State,
-    pub shaft_sound: shaft_sound::State,
+    pub shaft_sound: sound::RumbleSender,
     pub palette: Palette,
     pub station: station::State,
-    pub quake: world_quake::State,
+    pub quake: effects::quake::State,
     pub frame: frame::State,
     pub arrival: arrival::State,
 }
@@ -117,7 +117,7 @@ pub struct Outputs {
     pub samus_body: Option<core::ops::Range<usize>>,
     pub attached_ridley_door: Option<core::ops::Range<usize>>,
     pub sounds: Vec<samus_appearance::SoundOffer>,
-    pub doors: world_doors::Report,
+    pub doors: rooms::doors::Report,
     pub health: Option<samus_health::PlayedFrame>,
     pub hud: Option<FrameOutputs>,
     pub opening_hud: Option<interface_hud::UpperRow>,
@@ -125,18 +125,18 @@ pub struct Outputs {
     pub lights: Option<Lights>,
     pub shaft_overlay_placement: Option<boss_ceres_ridley::OverlaySpriteUpload>,
     pub shaft_actors: Option<boss_ceres_ridley::OverlayTurn>,
-    pub shaft_sound_offer: Option<audio_transport::Offer>,
+    pub shaft_sound_offer: Option<sound::Offer>,
     pub elevator_reach: Option<boss_ceres_ridley::ElevatorLock>,
     pub next_mode: Option<game_mode::ModeKind>,
     pub ridley: Option<RidleyRun>,
     pub warning: Option<warning::Output>,
     pub steam_hit: Option<types::Hit>,
     pub ridley_placed: Option<RidleyPlacing>,
-    pub quake: Option<world_quake::Effects>,
+    pub quake: Option<effects::quake::Effects>,
 }
 
 impl Outputs {
-    const fn quiet(doors: world_doors::Report) -> Self {
+    const fn quiet(doors: rooms::doors::Report) -> Self {
         Self {
             serviced_vram: Vec::new(),
             movement: None,
@@ -294,7 +294,7 @@ impl State {
         let mut quake = ridley::flyby_effects(&enemies, &mut samus, &mut palette);
         let elevator_reach =
             self.late_shaft_turn(&mut enemies, &mut her, &mut samus, inputs, content)?;
-        let draw_shake = world_quake::drawn_offset(quake, world_quake::Time::Running);
+        let draw_shake = effects::quake::drawn_offset(quake, effects::quake::Time::Running);
         let shaken = quake::update(&mut quake)?;
         let doors = self.passage.in_play(
             &her,
@@ -391,12 +391,12 @@ impl State {
 
     const fn finish_room_frame(
         &mut self,
-        finishing: world_doors::Finishing,
+        finishing: rooms::doors::Finishing,
         publishes: bool,
         random: types::RandomSequence,
     ) {
         let finishing = if self.station.escape_shaft.is_some() && !publishes {
-            world_doors::Finishing::Overrun
+            rooms::doors::Finishing::Overrun
         } else {
             finishing
         };
@@ -498,7 +498,7 @@ impl State {
         let mut random = self.frame.drawn(passing);
         let mut before = self.palette;
         let shaft_brightening =
-            self.station.escape_shaft.is_some() && passage::is_brightening(self.passage.doors);
+            self.station.escape_shaft.is_some() && self.passage.doors.brightening();
         let early = self.brightening_actors(
             shaft_brightening,
             passing,
@@ -583,14 +583,15 @@ impl State {
     fn shaft_outputs(
         &mut self,
         turn: Option<boss_ceres_ridley::OverlayTurn>,
-        doors: &world_doors::Report,
+        doors: &rooms::doors::Report,
         passing: &Passing,
-    ) -> Result<Option<audio_transport::Offer>, Fault> {
-        let (sound, offer) = self
-            .shaft_sound
-            .next(turn, doors, passing.audio.shaft_reply)?;
-        self.shaft_sound = sound;
-        Ok(offer)
+    ) -> Result<Option<sound::Offer>, Fault> {
+        shaft_sound::turn(
+            &mut self.shaft_sound,
+            turn,
+            doors,
+            passing.audio.shaft_reply,
+        )
     }
 
     fn passage_export(
@@ -599,7 +600,7 @@ impl State {
         passing: &Passing,
         content: &Content,
         rules: &Rules,
-    ) -> Result<world_doors::Exports, Fault> {
+    ) -> Result<rooms::doors::Exports, Fault> {
         let arrival = self
             .passage
             .held()
@@ -621,12 +622,12 @@ impl State {
 
     fn passage_quake(
         &mut self,
-        mut quake: world_quake::State,
+        mut quake: effects::quake::State,
         call: Option<RoomCall>,
         ridley: Option<RidleyPlacing>,
         content: &Content,
         rules: &Rules,
-    ) -> world_quake::State {
+    ) -> effects::quake::State {
         if matches!(call, Some(RoomCall::BuildRoom(_))) {
             quake::stop(&mut quake);
         }
@@ -670,7 +671,7 @@ impl State {
         moved: &mut samus_movement::Samus,
         inputs: &Inputs,
         passing: &Passing,
-        report: &world_doors::Report,
+        report: &rooms::doors::Report,
     ) -> samus_movement::JumpButton {
         let mut last_draw_jump = self.samus.last_draw_jump;
         if passage::draws_jump(self.passage.doors, passing, report) {
@@ -686,7 +687,7 @@ impl State {
     fn passage_pad(
         &self,
         moved: &mut samus_movement::Samus,
-        report: &world_doors::Report,
+        report: &rooms::doors::Report,
         rules: &Rules,
     ) -> boss_ceres_ridley::PadAndCover {
         if report.runs[Activity::Projectiles] {

@@ -13,10 +13,7 @@ decisions = 54
 decisions = 9
 
 ["crates/game/src/production/audio.rs"]
-decisions = 2
-
-["crates/game/src/production/audio/admission.rs"]
-decisions = 96
+decisions = 0
 
 ["crates/game/src/production/blackout.rs"]
 decisions = 60
@@ -31,7 +28,7 @@ decisions = 7
 decisions = 22
 
 ["crates/game/src/production/blackout/picture.rs"]
-decisions = 7
+decisions = 4
 
 ["crates/game/src/production/camera_semantic.rs"]
 decisions = 11
@@ -97,7 +94,7 @@ decisions = 6
 decisions = 55
 
 ["crates/game/src/production/played/departure/display.rs"]
-decisions = 12
+decisions = 8
 
 ["crates/game/src/production/played/discovery.rs"]
 decisions = 11
@@ -112,7 +109,7 @@ decisions = 12
 decisions = 9
 
 ["crates/game/src/production/played/flight/picture.rs"]
-decisions = 14
+decisions = 12
 
 ["crates/game/src/production/played/frame.rs"]
 decisions = 11
@@ -136,10 +133,10 @@ decisions = 34
 decisions = 5
 
 ["crates/game/src/production/played/front_end/intro_discovery.rs"]
-decisions = 8
+decisions = 7
 
 ["crates/game/src/production/played/front_end/options.rs"]
-decisions = 11
+decisions = 9
 
 ["crates/game/src/production/played/front_end/power_on.rs"]
 decisions = 7
@@ -160,13 +157,13 @@ decisions = 33
 decisions = 24
 
 ["crates/game/src/production/played/intro_rooms.rs"]
-decisions = 29
+decisions = 27
 
 ["crates/game/src/production/played/landing_site.rs"]
-decisions = 55
+decisions = 46
 
 ["crates/game/src/production/played/passage.rs"]
-decisions = 50
+decisions = 46
 
 ["crates/game/src/production/played/play_time.rs"]
 decisions = 1
@@ -223,7 +220,7 @@ decisions = 7
 decisions = 6
 
 ["crates/game/src/production/played/shaft_sound.rs"]
-decisions = 7
+decisions = 2
 
 ["crates/game/src/production/played/start.rs"]
 decisions = 0
@@ -244,22 +241,19 @@ decisions = 25
 decisions = 18
 
 ["crates/game/src/production/room_loading.rs"]
-decisions = 78
+decisions = 62
 
 ["crates/game/src/production/save_files.rs"]
 decisions = 9
-
-["crates/game/src/production/sender.rs"]
-decisions = 10
 
 ["crates/game/src/production/shaft.rs"]
 decisions = 4
 
 ["crates/game/src/production/shaft_entry.rs"]
-decisions = 20
+decisions = 15
 
 ["crates/game/src/production/sprite_budget.rs"]
-decisions = 17
+decisions = 9
 
 ["crates/game/src/production/weapons.rs"]
 decisions = 37

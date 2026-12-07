@@ -1,3 +1,4 @@
+use boss_ceres_ridley::ceres_progress::CeresDefeat;
 use boss_ceres_ridley::{
     CountdownStart, EscapeTrack, HeadingHold, PositionedGlyph, Stage, StrokeBeat, SubtitleHold,
     TypingWait, WARNING_GLOW_LOOKS, WarningArtProgress, WarningArtUpdate, WarningColourPair,
@@ -5,10 +6,10 @@ use boss_ceres_ridley::{
     WarningInputs, WarningPalette, WarningPhase, WarningSheet, WarningState, WarningStroke,
     WarningTypingProgress,
 };
+use render::Colour;
 use serde::Deserialize;
-use types::ceres_progress::CeresDefeat;
 use types::options::Language;
-use types::{Colour, Look, Pair, Picture};
+use types::{Look, Pair, Picture};
 
 #[derive(Clone, Copy, Deserialize)]
 pub enum WarningLanguage {

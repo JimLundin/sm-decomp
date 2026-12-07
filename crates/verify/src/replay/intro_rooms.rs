@@ -8,6 +8,7 @@ use super::readers::{
 use super::result::Outcome;
 use super::{Sources, appearance, data_failure, health_tail, movement, production_failure};
 use crate::source::{self, WramWord};
+use ::rooms::intro_rooms::state::{CollisionGrid, GridSize};
 use core::num::Wrapping;
 use data::assets::intro::{self, BACKED_CELLS};
 use data::assets::samus::{
@@ -23,7 +24,6 @@ use game::production::{
 use game::state::owned::OwnedState;
 use import::rom::Rom;
 use interface_hud::{Ammo, SelectableItem, Selection};
-use types::intro_rooms::{CollisionGrid, GridSize};
 use types::{Pair, Pose, Position};
 use weapons_projectiles as beam;
 

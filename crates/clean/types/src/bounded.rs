@@ -128,7 +128,8 @@ macro_rules! storage_form {
                 }
             }
 
-            const fn successor(self) -> Option<Self> {
+            #[must_use]
+            pub const fn successor(self) -> Option<Self> {
                 match self.get().checked_add(1) {
                     Some(number) => Self::new(number),
                     None => None,
@@ -176,7 +177,8 @@ storage_form!(u8, u8, Some, core::convert::identity);
 storage_form!(u16, u16, Some, core::convert::identity);
 
 impl<const MAX: u16> Bounded<u16, 0, MAX> {
-    pub(crate) fn from_byte(number: u8) -> Self {
+    #[must_use]
+    pub fn from_byte(number: u8) -> Self {
         const { assert!(MAX >= u16::from_le_bytes([u8::MAX, 0])) };
         Self(u16::from(number))
     }

@@ -5,11 +5,12 @@ use game::production::blackout::{Owners, Platform, State};
 use game::state::video::{Colour, Oam, OamEntry, Video, VramWord};
 use import::rom::{Lorom, RomAddress};
 use oracle_record::FrameRecord;
+use render::light::{Level, ScreenLight};
 use save_files::SaveFormat;
-use screens_blackout::{
-    BlackoutLevel, BlackoutLight, BlackoutPhase, BlackoutState, BlackoutTimer, FinishedPasses,
-    OrdinaryHudInputs, PreparedPicture, PublishedPicture, RoomName, ShaftStage, StatusBarFrames,
-    StatusBarStock, TimerActivity, TimerCentiseconds, TimerSprite, WorkPass,
+use scenes::blackout::{
+    BlackoutPhase, BlackoutPicture, BlackoutState, BlackoutTimer, FinishedPasses,
+    OrdinaryHudInputs, PreparedPicture, RoomName, ShaftStage, StatusBarFrames, StatusBarStock,
+    TimerActivity, TimerCentiseconds, TimerSprite, WorkPass,
 };
 use std::num::Wrapping;
 use types::supplies::{Reserve, Supplies};
@@ -44,7 +45,11 @@ pub(in crate::replay) fn read(
 ) -> Result<State, Outcome> {
     let bad = || data_failure(Some(r.index), "blackout start owners");
     let ram = &r.wram;
-    let light = |n| BlackoutLevel::new(n).map_or(BlackoutLight::ForcedBlank, BlackoutLight::Lit);
+    let light = |n| {
+        Level::new(n)
+            .filter(|level| *level != Level::BLACK)
+            .map_or(ScreenLight::BLACK, ScreenLight::Lit)
+    };
     let timer_sprites = |o: &Oam| {
         o.low
             .iter()
@@ -90,7 +95,7 @@ pub(in crate::replay) fn read(
             match word(ram, 0x998)? {
                 8 => BlackoutPhase::Shaft,
                 32 => BlackoutPhase::Hold(
-                    screens_blackout::WaitPasses::new(
+                    scenes::blackout::WaitPasses::new(
                         u8::try_from(word(ram, 0xaa0)?).map_err(|_| bad())?,
                     )
                     .ok_or_else(bad)?,
@@ -100,7 +105,7 @@ pub(in crate::replay) fn read(
             }
         },
         light: light(super::byte(ram, 0x51)? & 15),
-        published: PublishedPicture {
+        published: BlackoutPicture {
             light: light(r.ppu.inidisp & 15),
             timer_sprites: timer_sprites(&video.memory.oam),
             colours: colours(r)?,
@@ -139,11 +144,11 @@ pub(in crate::replay) fn read(
     })
 }
 
-fn colours(r: &FrameRecord) -> Result<types::Palette, Outcome> {
+fn colours(r: &FrameRecord) -> Result<render::Palette, Outcome> {
     let bad = || data_failure(Some(r.index), "blackout published colours");
-    let mut palette = types::Palette([types::Colour::BLACK; types::PALETTE_SLOTS]);
+    let mut palette = render::Palette([render::Colour::BLACK; render::PALETTE_SLOTS]);
     for (slot, word) in palette.0.iter_mut().zip(r.cgram.iter()) {
-        *slot = types::Colour::new(*word).ok_or_else(bad)?;
+        *slot = render::Colour::new(*word).ok_or_else(bad)?;
     }
     Ok(palette)
 }

@@ -1,11 +1,8 @@
 use super::plane;
-use crate::state::video::{
-    BgMode, Brightness, Layer, Layers, Mode7Select, Registers, TileBases, TilemapBase,
-};
-use screens_flight::{FlightView, FrameReport, PlaneOverflow};
-use types::brightness::Blanking;
+use crate::state::video::{BgMode, Layer, Layers, Mode7Select, Registers, TileBases, TilemapBase};
+use scenes::flight::{FlightReport, FlightView, PlaneOverflow};
 
-pub fn write(registers: &mut Registers, report: &FrameReport) {
+pub fn write(registers: &mut Registers, report: &FlightReport) {
     let (mode, tilemap, tiles) = match report.view {
         FlightView::GunshipPlane => (BgMode::AFFINE, TilemapBase(0), TileBases(0)),
         FlightView::StationTiles => (BgMode(1), TilemapBase(0x5c), TileBases(6)),
@@ -25,7 +22,6 @@ pub fn write(registers: &mut Registers, report: &FrameReport) {
     main.insert(Layer::Bg1);
     main.insert(Layer::Objects);
     registers.main_screen = main;
-    registers.forced_blank = report.brightness.blanking == Blanking::Blanked;
-    registers.brightness = Brightness(report.brightness.level.get());
+    super::light::write(registers, report.brightness);
     plane::write(registers, report.plane, report.origin);
 }

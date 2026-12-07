@@ -1,6 +1,6 @@
 # Ceres Ridley and the escape, parts 1 to 3, the Ceres doors, the shaft as she arrives and Ridley's room as she enters: behaviour spec
 
-Mechanisms: types::bounded, types::palette, types::quake, types::sprite_budget
+Mechanisms: types::bounded, render::palette, types::quake, render::budget
 
 What the player sees the doors of the Ceres station do: a closed door that slides open as Samus
 comes near and shuts behind her once she has gone, the hiss it makes as it opens, the door in the
@@ -3034,20 +3034,20 @@ order here is in the vectors' `after` tables.
     `WarningPictureUpdates`, `WarningTextWrite`)
 - [src/warning_schedule.rs](../../crates/clean/boss_ceres_ridley/src/warning_schedule.rs)
   - `WarningSchedule` (`warning_schedule`)
-- [clean/types/src/ceres_fight.rs](../../crates/clean/types/src/ceres_fight.rs)
+- [clean/boss_ceres_ridley/src/ceres_fight.rs](../../crates/clean/boss_ceres_ridley/src/ceres_fight.rs)
   - `RibsBeat` (`RibLook`)
   - `WingsBeat` (`WingBeat`)
-- [clean/types/src/ceres_getaway.rs](../../crates/clean/types/src/ceres_getaway.rs)
+- [clean/boss_ceres_ridley/src/ceres_getaway.rs](../../crates/clean/boss_ceres_ridley/src/ceres_getaway.rs)
   - `GetawayPass` (`FlybyProgress`, `FlybyTurn`, `GetawayState`, `OutOfTheWay`)
   - `GetawayPicture` (`FlybyBabyBeat`, `FlybyBeats`, `FlybyWingBeat`)
-- [clean/types/src/ceres_progress.rs](../../crates/clean/types/src/ceres_progress.rs)
+- [clean/boss_ceres_ridley/src/ceres_progress.rs](../../crates/clean/boss_ceres_ridley/src/ceres_progress.rs)
   - `WarningEnds` (`CeresDefeat`)
 - [clean/types/src/ceres_shaft.rs](../../crates/clean/types/src/ceres_shaft.rs)
   - `OverlayAppears` (`ShaftOverlay`, `ShaftOverlayPhase`)
   - `OverlayRumbles` (`BurstPoint`, `ShaftOverlayPhase`)
   - `ShaftTilts` (`ShaftRotation`, `ShaftView`, `TiltDirection`)
   - `VentDrawFollowsShaft` (`VentDrawOffset`)
-- [clean/types/src/ceres_warning.rs](../../crates/clean/types/src/ceres_warning.rs)
+- [clean/boss_ceres_ridley/src/ceres_warning.rs](../../crates/clean/boss_ceres_ridley/src/ceres_warning.rs)
   - `WarningArt` (`WarningArtProgress`, `WarningPhase`, `WarningState`, `WarningState::ready`)
   - `WarningEnds` (`WarningPhase`, `WarningState`)
   - `WarningGlow` (`WARNING_GLOW_LOOKS`, `WarningGlow`, `WarningState`)

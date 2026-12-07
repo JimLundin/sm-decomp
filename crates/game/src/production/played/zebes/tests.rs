@@ -3,14 +3,14 @@ use super::{Alone, Colours, Cut, Flow, LoadDestination, State};
 use crate::state::video::Oam;
 use data::assets::zebes::{EffectContent, Zebes};
 use enum_map::EnumMap;
+use render::colour_effects::{ColourEffectRef, ColourEffectsState};
 use samus_health::{EnergyAmount, EnergyLoss, ProtectionFrames, Warning};
-use types::WholeEnergy;
-use types::colour_effects::{ColourEffectRef, ColourEffectsState};
-use types::zebes::{
+use scenes::zebes::content::{
     CaptionContent, CaptionHolds, DrawingPages, PageRefs, PaletteRef, PixelPoint, PlacedPicture,
     PlanetPictures, SpriteGraphicsRef, SpritePictureRef, StarField, SubtitleChoice,
     TileGraphicsRef, TileMapRef, ZebesScene,
 };
+use types::WholeEnergy;
 
 pub(in crate::production::played) fn bare_content() -> Zebes {
     let picture = PlacedPicture {
@@ -81,14 +81,14 @@ fn handoff_refill_brings_energy_above_capacity_down_and_keeps_the_rest() {
         0,
         health,
         Colours {
-            palette: types::Palette([types::Colour::BLACK; types::PALETTE_SLOTS]),
+            palette: render::Palette([render::Colour::BLACK; render::PALETTE_SLOTS]),
             effects: ColourEffectsState::all_free(Rules::REFERENCE.effects.places),
         },
         Oam::default(),
         SubtitleChoice::EnglishOnly,
         LoadDestination::LandingSite,
     );
-    flight.scene.stage = screens_zebes::ZebesStage::Leaving;
+    flight.scene.stage = scenes::zebes::ZebesStage::Leaving;
     let content = bare_content();
     let capacity = WholeEnergy::new(99).unwrap();
     let restored: State = canonical::from_bytes(&canonical::to_bytes(&flight)).unwrap();
@@ -117,7 +117,7 @@ fn distinct_seed_contexts_survive_checkpoint_encoding() {
             0,
             health,
             Colours {
-                palette: types::Palette([types::Colour::BLACK; types::PALETTE_SLOTS]),
+                palette: render::Palette([render::Colour::BLACK; render::PALETTE_SLOTS]),
                 effects: ColourEffectsState::all_free(Rules::REFERENCE.effects.places),
             },
             Oam::default(),

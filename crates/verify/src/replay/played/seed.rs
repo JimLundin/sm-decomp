@@ -140,7 +140,7 @@ pub(super) fn room(
         tileset,
         entry: crate::replay::shaft_entry::seeded(record)?,
         geometry: inputs.geometry.clone(),
-        places: world_blocks::Places::default(),
+        places: tilemap::Places::default(),
         screens: screens(seed)?,
         camera: inputs.camera.clone(),
     };
@@ -170,7 +170,7 @@ fn imported_room<'a>(seed: &[u8], world: &'a world::World) -> Result<&'a world::
     world.room(id).ok_or_else(bad)
 }
 
-fn screens(seed: &[u8]) -> Result<world_blocks::Screens, Outcome> {
+fn screens(seed: &[u8]) -> Result<tilemap::Screens, Outcome> {
     let bad = || data_failure(None, "played blocks screens");
     let size = |offset| {
         word(
@@ -182,8 +182,8 @@ fn screens(seed: &[u8]) -> Result<world_blocks::Screens, Outcome> {
         )
         .and_then(|screens| u8::try_from(screens).map_err(|_| bad()))
     };
-    Ok(world_blocks::Screens {
-        size: world_blocks::ScreensSize::new(size(0x07a9)?, size(0x07ab)?).ok_or_else(bad)?,
+    Ok(tilemap::Screens {
+        size: tilemap::ScreensSize::new(size(0x07a9)?, size(0x07ab)?).ok_or_else(bad)?,
         kinds: screen_kinds(seed)?.try_into().map_err(|_| bad())?,
     })
 }
@@ -199,7 +199,7 @@ pub(super) fn screen_kinds(wram: &[u8]) -> Result<Vec<types::ScreenKind>, Outcom
 
 #[derive(Clone, Copy)]
 pub(super) struct ReturnFetch {
-    pub(super) passage: world_doors::Passage,
+    pub(super) passage: rooms::doors::Passage,
     pub(super) awaiting_actors: bool,
 }
 
@@ -208,7 +208,7 @@ pub(super) fn return_fetch(
     world: &world::World,
 ) -> Result<Option<ReturnFetch>, Outcome> {
     use data::assets::world::{doorways::RIDLEY_TO_ESCAPE_58, rooms::CERES_RIDLEY_ROOM};
-    use world_doors::{Fetching, Passage, Phase, WorkFrames};
+    use rooms::doors::{Fetching, Passage, Phase, WorkFrames};
 
     let wram = &record.wram;
     let read = |offset| {
@@ -239,7 +239,7 @@ pub(super) fn return_fetch(
         && read(0x0ff8)? == 0
         && read(0x1038)? == 0;
     let phase = if ended && super::finished(record) {
-        Phase::Landing(WorkFrames::FIRST)
+        Phase::Landing(WorkFrames::LOWEST)
     } else if awaiting_actors
         || (!ended && matches!(record.nmi(), Some(nmi) if nmi.interrupted_pc == 0x0082_e529))
     {
@@ -264,7 +264,7 @@ pub(super) fn return_fetch(
     {
         return Err(bad());
     }
-    let door = world_doors::Door {
+    let door = rooms::doors::Door {
         doorway: types::DoorwayId(RIDLEY_TO_ESCAPE_58.0),
         items_dark: (read(0x07b3)? | read(0x07b1)?) & 1 != 0,
     };
@@ -285,19 +285,18 @@ pub(super) fn return_fetch(
 pub(super) fn door_reached(
     world: &world::World,
     room: &played::passage::Room,
-    through: data::id::DoorwayId,
-) -> Result<world_doors::Door, Outcome> {
+    through: types::DoorwayId,
+) -> Result<rooms::doors::Door, Outcome> {
     let bad = || data_failure(None, "played room doors");
     let door_cells = room_loading::door_cells(world, room.id, &room.geometry).map_err(|_| bad())?;
-    let doorway = types::DoorwayId(through.0);
     let cell = door_cells
         .iter()
         .find(|door| {
-            matches!(door.leads, world_doors::Leads::Doorway { doorway: d, .. } if d == doorway)
+            matches!(door.leads, rooms::doors::Leads::Doorway { doorway: d, .. } if d == through)
         })
         .ok_or_else(bad)?
         .cell;
-    world_doors::FrameOfPlay {
+    rooms::doors::FrameOfPlay {
         reached: &[types::Touch {
             cell,
             way: types::Way::Look,

@@ -1,6 +1,6 @@
 use data::spritemap::{SpriteAttributes, SpriteSize};
+use render::budget::{Placing, SlotsUsed};
 use types::Pair;
-use types::sprite_budget::{Placing, SlotsUsed};
 
 use super::Refusal;
 use crate::exact::oam::{HIDDEN_Y, Unencodable};

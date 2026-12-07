@@ -12,18 +12,20 @@ use game::production::played::intro::{self, FightInput, FrameEnd};
 use import::intro::{ListPlaces, Places};
 use import::rom::Rom;
 use oracle_record::FrameRecord;
-use screens_intro::{
-    Equipment, FightReply, FlashbackRequest, IntroContent, IntroEvent, Language, MusicRequest,
-    PictureLayout, Report as Frame, Rules, TextTiles, TrackReply,
+use render::light::{FadeCount, Level, ScreenLight};
+use render::{Colour, Palette};
+use scenes::intro::state::{
+    Baby, BabyScript, Caret, CaretScript, ClickTurn, ColourSet, EyesScript, FadingColour,
+    FadingColours, FightVisibility, Glow, Glows, IntroStage, IntroState, PageScript, Pan,
+    ScriptPlace, Shows, StageWait, TextPlace,
+};
+use scenes::intro::{
+    Equipment, FightReply, FlashbackRequest, IntroContent, IntroEvent, IntroMusic,
+    IntroReport as Frame, Language, PictureLayout, Rules, TextTiles, TrackReply,
 };
 use std::path::Path;
-use types::intro::{
-    Baby, BabyScript, Blanking, Brightness, BrightnessLevel, Caret, CaretScript, ClickTurn,
-    ColourSet, EyesScript, FadeFrames, FadingColour, FadingColours, FightVisibility, Glow, Glows,
-    IntroStage, IntroState, PageScript, Pan, ScriptPlace, Shows, StageWait, TextPlace,
-};
+use types::Pair;
 use types::program::{At, Cursor, Frames, Step, StepIndex, Times};
-use types::{Colour, Pair, Palette};
 
 pub const OPENING_MASKED: &[&str] = &[
     "VRAM: the intro's tiles, the opening's words, page 1's letters and the eyes (E2)",
@@ -594,11 +596,11 @@ fn event_observation(events: &[IntroEvent]) -> Observation {
                     IntroEvent::TextUpdates(TextTiles::Resumed) => 7,
                     IntroEvent::Flashback(HideFightSamusAndShots) => 8,
                     IntroEvent::Layout(PlainText) => 9,
-                    IntroEvent::Discovery(screens_intro::DiscoveryRequest::StartDiscovery) => 10,
-                    IntroEvent::Discovery(screens_intro::DiscoveryRequest::FinishDiscovery) => 11,
-                    IntroEvent::PictureSelected(screens_intro::ScenePicture::Discovery) => 12,
-                    IntroEvent::PictureSelected(screens_intro::ScenePicture::Delivery) => 13,
-                    IntroEvent::PictureSelected(screens_intro::ScenePicture::Examination) => 14,
+                    IntroEvent::Discovery(scenes::intro::DiscoveryRequest::StartDiscovery) => 10,
+                    IntroEvent::Discovery(scenes::intro::DiscoveryRequest::FinishDiscovery) => 11,
+                    IntroEvent::PictureSelected(scenes::intro::ScenePicture::Discovery) => 12,
+                    IntroEvent::PictureSelected(scenes::intro::ScenePicture::Delivery) => 13,
+                    IntroEvent::PictureSelected(scenes::intro::ScenePicture::Examination) => 14,
                     IntroEvent::Layout(PictureLayout::PlainScene) => 15,
                     IntroEvent::Click | IntroEvent::EquipmentSet(_) => return None,
                 })
@@ -847,7 +849,7 @@ impl Reading {
                 ClickTurn::On
             },
             brightness: brightness_of(wram)?,
-            fade: FadeFrames::new(fade).ok_or_else(|| data_failure(None, "played intro fade"))?,
+            fade: FadeCount::new(fade).ok_or_else(|| data_failure(None, "played intro fade"))?,
         })
     }
 
@@ -957,7 +959,7 @@ fn colours(wram: &[u8]) -> Result<FadingColours, Outcome> {
 }
 
 fn shown(wram: &[u8]) -> Result<Palette, Outcome> {
-    let mut palette = Palette([Colour::BLACK; types::PALETTE_SLOTS]);
+    let mut palette = Palette([Colour::BLACK; render::PALETTE_SLOTS]);
     for (colour, index) in palette.0.iter_mut().zip(0_u16..) {
         *colour = Colour::new(table(wram, SHOWN_COLOURS, index)?)
             .ok_or_else(|| data_failure(None, "played intro colours"))?;
@@ -988,18 +990,16 @@ fn glows(wram: &[u8]) -> Result<Glows, Outcome> {
     Glows::new(glows).ok_or_else(|| data_failure(None, "played intro glow"))
 }
 
-fn brightness_of(wram: &[u8]) -> Result<Brightness, Outcome> {
+fn brightness_of(wram: &[u8]) -> Result<ScreenLight, Outcome> {
     let display = source::REG_INIDISP
         .read(wram)
         .map_err(|_| data_failure(None, "played intro display"))?;
-    Ok(Brightness {
-        level: BrightnessLevel::new(display & LEVEL)
-            .ok_or_else(|| data_failure(None, "played intro display"))?,
-        blanking: if display & BLANK == 0 {
-            Blanking::Shown
-        } else {
-            Blanking::Blanked
-        },
+    let level =
+        Level::new(display & LEVEL).ok_or_else(|| data_failure(None, "played intro display"))?;
+    Ok(if display & BLANK == 0 {
+        ScreenLight::Lit(level)
+    } else {
+        ScreenLight::Blank(level)
     })
 }
 
@@ -1022,7 +1022,7 @@ fn music_requests(began: &FrameRecord, current: &FrameRecord) -> Result<Vec<u16>
         .collect()
 }
 
-fn music_code(request: MusicRequest) -> u16 {
+fn music_code(request: IntroMusic) -> u16 {
     use game::production::played::front_end::Sound;
     super::screens::sound_code(Sound::IntroMusic(request))
         .map_or(0, |[_, low, high]| u16::from_le_bytes([low, high]))
@@ -1174,15 +1174,15 @@ const fn dissolve_compared(part: Part, stage: IntroStage) -> bool {
     }
 }
 
-fn brightness(brightness: Brightness) -> Vec<Observation> {
+fn brightness(brightness: ScreenLight) -> Vec<Observation> {
     vec![
         Observation::quantity(
             "intro.brightness.level",
-            i64::from(brightness.level.number()),
+            i64::from(brightness.level().get()),
         ),
         Observation::quantity(
             "intro.brightness.blanked",
-            i64::from(brightness.blanking == Blanking::Blanked),
+            i64::from(matches!(brightness, ScreenLight::Blank(_))),
         ),
     ]
 }
@@ -1412,7 +1412,7 @@ fn observations(view: &View<'_>) -> Vec<Observation> {
     fields.push(quantity(
         "intro.fade-count",
         if state.stage == IntroStage::FadingOut || slow_fading(state.stage) {
-            i64::from(state.fade.frames())
+            i64::from(state.fade.get())
         } else {
             -1
         },

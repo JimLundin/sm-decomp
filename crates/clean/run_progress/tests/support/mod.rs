@@ -9,7 +9,7 @@ use run_progress::{
 use serde::{Deserialize, Deserializer};
 use types::supplies::{Ammo, Reserve, ReserveMode, Stock, Supplies, Supply};
 use types::{
-    Area, Beam, BossKind, DoorId, Entrance, Event, Item, LocationId, Set, StationId, WholeEnergy,
+    Area, Beam, BossKind, DoorId, DoorwayId, Event, Item, LocationId, Set, StationId, WholeEnergy,
 };
 
 #[derive(Deserialize)]
@@ -528,7 +528,7 @@ impl When {
             Self::Has { item: Named(item) } => Condition::Has(*item),
             Self::MorphBallAndMissiles {} => Condition::MorphBallAndMissiles,
             Self::PowerBombs {} => Condition::PowerBombs,
-            Self::EnteredBy { entrance } => Condition::EnteredBy(Entrance(*entrance)),
+            Self::EnteredBy { entrance } => Condition::EnteredBy(DoorwayId(*entrance)),
         })
     }
 }

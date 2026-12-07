@@ -1,6 +1,8 @@
 use core::num;
 use core::num::Wrapping;
 
+use types::bounded::Bounded;
+use types::bounded_quantity;
 use types::ceres_shaft::{ShaftView, VentDrawOffset};
 use types::{Hit, Pair, PushFrames, Px, Side, part_below};
 
@@ -9,7 +11,8 @@ use crate::puff::{Puff, PuffFigure, VentFacing};
 use crate::reach::Reach;
 use crate::rules::Rules;
 
-const LONGEST_FIRST_PUFF_WAIT: u8 = 32;
+const FIRST_PUFF_WAITS: u8 = 32;
+const LONGEST_FIRST_PUFF_WAIT: u16 = 32;
 const WINDOW_LEFT: Px = Wrapping(8);
 const WINDOW_RIGHT: Px = Wrapping(264);
 const WINDOW_TOP: Px = Wrapping(8);
@@ -20,31 +23,26 @@ const PUSH: PushFrames = match PushFrames::new(PUSH_FRAMES) {
     None => panic!("the puff's push is within the longest push"),
 };
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct FirstPuffWait(u8);
+bounded_quantity! {
+    pub struct FirstPuffWait(Bounded<u8, 1, LONGEST_FIRST_PUFF_WAIT>) as u8;
+}
 
 impl FirstPuffWait {
     #[must_use]
-    pub const fn new(runs: u8) -> Option<Self> {
-        if runs >= 1 && runs <= LONGEST_FIRST_PUFF_WAIT {
-            Some(Self(runs))
-        } else {
-            None
-        }
-    }
-
-    #[must_use]
     pub const fn runs(self) -> u8 {
-        self.0
+        self.get()
     }
 
     const fn drawn(random: u16) -> Self {
         let [low, _] = random.to_le_bytes();
-        Self(low.wrapping_rem(LONGEST_FIRST_PUFF_WAIT).saturating_add(1))
+        match Self::new(low.wrapping_rem(FIRST_PUFF_WAITS).saturating_add(1)) {
+            Some(wait) => wait,
+            None => Self(Bounded::HIGHEST),
+        }
     }
 
     const fn less_one(self) -> Option<Self> {
-        Self::new(self.0.saturating_sub(1))
+        Self::admitted(self.0.predecessor())
     }
 }
 

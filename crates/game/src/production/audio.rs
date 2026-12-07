@@ -1,47 +1,48 @@
-mod admission;
 #[cfg(test)]
 mod tests;
 
 use super::AdmissionFault;
-use audio_transport::frame::FrameCadence;
-use audio_transport::{Offer, State};
 use data::assets::audio::ResidentAudio;
+use sound::frame::FrameCadence;
+use sound::{Admission, Inadmissible, Offer, State};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fault {
-    Invalid(&'static str),
-    ContentIdentity,
+    Bank(data::assets::audio::Unfit),
+    Refused(Inadmissible),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Content {
-    graph: audio_transport::Content,
-    timbres: usize,
-    echo_delay: u8,
-    music_reply: Option<audio_transport::ResidentMusicReply>,
+    graph: sound::Content,
+    admission: Admission,
+    music_reply: Option<sound::ResidentMusicReply>,
 }
 
 impl Content {
     pub fn resident(bank: ResidentAudio) -> Result<Self, AdmissionFault> {
-        admission::validate_bank(&bank).map_err(AdmissionFault::Audio)?;
+        bank.fits()
+            .map_err(|unfit| AdmissionFault::Audio(Fault::Bank(unfit)))?;
+        let checked = Self::checked(bank.content, bank.instruments.len(), bank.echo_delay)?;
         Ok(Self {
-            timbres: bank.instruments.len(),
-            echo_delay: bank.echo_delay,
             music_reply: Some(bank.music_reply),
-            graph: bank.content,
+            ..checked
         })
     }
 
     pub fn checked(
-        graph: audio_transport::Content,
+        graph: sound::Content,
         timbres: usize,
         echo_delay: u8,
     ) -> Result<Self, AdmissionFault> {
-        admission::validate_graph(&graph, timbres, echo_delay).map_err(AdmissionFault::Audio)?;
-        Ok(Self {
-            graph,
+        let admission = Admission {
             timbres,
             echo_delay,
+        };
+        admission.content(&graph).map_err(refused)?;
+        Ok(Self {
+            graph,
+            admission,
             music_reply: None,
         })
     }
@@ -49,34 +50,35 @@ impl Content {
     #[must_use]
     pub const fn silent() -> Self {
         Self {
-            graph: audio_transport::Content {
+            graph: sound::Content {
                 effects: std::collections::BTreeMap::new(),
                 tracks: Vec::new(),
             },
-            timbres: 0,
-            echo_delay: 0,
+            admission: Admission {
+                timbres: 0,
+                echo_delay: 0,
+            },
             music_reply: None,
         }
     }
 
     #[must_use]
-    pub const fn graph(&self) -> &audio_transport::Content {
+    pub const fn graph(&self) -> &sound::Content {
         &self.graph
     }
 }
 
+const fn refused(reason: Inadmissible) -> AdmissionFault {
+    AdmissionFault::Audio(Fault::Refused(reason))
+}
+
 pub fn validate(state: &State, content: &Content) -> Result<(), AdmissionFault> {
-    if content
-        .music_reply
-        .as_ref()
-        .is_some_and(|reply| *reply != state.resident_music_reply)
-    {
-        return Err(AdmissionFault::Audio(Fault::ContentIdentity));
-    }
-    admission::validate_state(state, &content.graph, content.timbres, content.echo_delay)
-        .map_err(AdmissionFault::Audio)
+    content
+        .admission
+        .state(state, &content.graph, content.music_reply.as_ref())
+        .map_err(refused)
 }
 
 pub(super) fn play(state: &mut State, content: &Content, offers: &[Offer], cadence: FrameCadence) {
-    audio_transport::frame::play(state, &content.graph, offers, cadence);
+    sound::frame::play(state, &content.graph, offers, cadence);
 }

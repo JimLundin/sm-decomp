@@ -2,19 +2,19 @@ use super::{
     Answers, Content, Counts, Fault, FileStart, FrameInput, Options, Rules, Screen, Screens, Sound,
     State,
 };
-use screens_boot::{DriverUpload, FinishedFrames, PowerOnStage};
-use screens_intro::{IntroContent, TrackReply};
+use render::light::{Level, ScreenLight};
+use scenes::boot::{DriverUpload, FinishedFrames, PowerOnStage};
+use scenes::intro::{IntroContent, TrackReply};
+use scenes::title::TitleStage;
 use types::file_select::Slot;
-use types::light::{Level, ScreenLight};
 use types::options::{FileBegins, Settings};
-use types::title::TitleStage;
 use types::{ControllerButton, RandomNumber, RandomSequence, Set};
 
 struct NewGame;
 
 struct Begins(Option<FileBegins>);
 
-impl screens_file_select::SaveMemory for Begins {
+impl scenes::file_select::SaveMemory for Begins {
     fn files(&self) -> Set<Slot> {
         Set::default()
     }
@@ -54,7 +54,7 @@ impl Answers for Begins {
     }
 }
 
-impl screens_file_select::SaveMemory for NewGame {
+impl scenes::file_select::SaveMemory for NewGame {
     fn files(&self) -> Set<Slot> {
         Set::default()
     }
@@ -145,9 +145,9 @@ fn content() -> Content {
             eyes: enum_map::enum_map! { _ => types::program::Program(Vec::new()) },
             baby: enum_map::enum_map! { _ => types::program::Program(Vec::new()) },
             caret: enum_map::enum_map! { _ => types::program::Program(Vec::new()) },
-            full: types::Palette([types::Colour::BLACK; types::PALETTE_SLOTS]),
+            full: render::Palette([render::Colour::BLACK; render::PALETTE_SLOTS]),
             sets: enum_map::enum_map! {
-                _ => screens_intro::DissolveSets {
+                _ => scenes::intro::DissolveSets {
                     dims: Vec::new(),
                     brightens: Vec::new(),
                 },
@@ -166,7 +166,7 @@ fn step(state: &mut State, frame: FrameInput) -> Result<Vec<Sound>, Fault> {
     state.step(frame, &Rules::REFERENCE, &content(), &NewGame)
 }
 
-fn power_on(state: &State) -> screens_boot::PowerOnState {
+fn power_on(state: &State) -> scenes::boot::PowerOnState {
     match *state {
         State::PowerOn(boot) => boot.model,
         State::Screens(_) => panic!("the title has begun"),
@@ -223,11 +223,11 @@ fn the_boot_runs_from_power_on_until_the_title_begins() {
 
 #[test]
 fn the_options_hand_on_to_the_intro_which_begins_on_the_next_frame() {
-    use types::intro::IntroStage;
+    use scenes::intro::state::IntroStage;
     use types::options::{OptionsStage, WayOut};
-    let menu = types::options::OptionsState {
+    let menu = scenes::options::OptionsState {
         stage: OptionsStage::HandedOn(WayOut::IntroBegins),
-        ..types::options::OptionsState::begin(Settings::default())
+        ..scenes::options::OptionsState::begin(Settings::default())
     };
     let mut state = State::Screens(Screens {
         next_owner: None,
@@ -271,7 +271,7 @@ fn the_options_hand_on_to_the_intro_which_begins_on_the_next_frame() {
 
 #[test]
 fn the_lend_creates_her_owners_and_the_return_reaches_the_weapons_count() {
-    use screens_intro::Equipment;
+    use scenes::intro::Equipment;
     use types::ControllerButton;
     use types::save_files::{Binding, Control};
     use types::supplies::{Ammo, Stock};
@@ -311,16 +311,14 @@ fn the_lend_creates_her_owners_and_the_return_reaches_the_weapons_count() {
 }
 
 fn options_begin() -> State {
-    use types::file_select::{
-        CopyAndClear, FadeWait, FileSelectStage, FileSelectState, MenuItem, MenuPhase, MenuState,
-        WayOut,
-    };
+    use scenes::file_select::{FileSelectStage, FileSelectState, MenuState};
+    use types::file_select::{CopyAndClear, MenuItem, MenuPhase, WayOut};
     let menu = FileSelectState {
         stage: FileSelectStage::Menu(MenuState {
             phase: MenuPhase::Out(WayOut::OptionsBegin),
             cursor: MenuItem::File(Slot::First),
             copy_and_clear: CopyAndClear::NotOffered,
-            fade_wait: FadeWait(0),
+            fade_wait: render::light::FadeCount::ZERO,
         }),
         screen: ScreenLight::Blank(Level::new(0).unwrap()),
     };
@@ -328,7 +326,7 @@ fn options_begin() -> State {
         next_owner: Some(game_mode::ModeKind::Options),
         screen: Screen::FileSelect(super::FileSelect {
             menu,
-            frame: screens_file_select::FrameOfWork::Ends,
+            frame: scenes::file_select::FrameOfWork::Ends,
         }),
         counts: Counts {
             finished_frames: 5,
@@ -383,7 +381,8 @@ fn a_file_save_memory_cannot_start_refuses_the_options_begin() {
 
 #[test]
 fn a_file_saved_at_the_ceres_arrival_hands_on_to_the_arrival() {
-    use types::options::{OptionsItem, OptionsStage, OptionsState, WayOut};
+    use scenes::options::OptionsState;
+    use types::options::{OptionsItem, OptionsStage, WayOut};
     let save = Begins(Some(FileBegins::CeresArrival));
     let mut state = State::Screens(Screens {
         next_owner: None,
@@ -411,9 +410,10 @@ fn a_file_saved_at_the_ceres_arrival_hands_on_to_the_arrival() {
 
 #[test]
 fn two_frames_finished_as_file_select_begins_play_the_loads_first_two_steps() {
-    use screens_file_select::{FrameOfWork, MenuSound};
-    use types::file_select::{FileSelectStage, LoadStep};
-    let title = types::title::TitleState {
+    use scenes::file_select::FileSelectStage;
+    use scenes::file_select::{FrameOfWork, MenuSound};
+    use types::file_select::LoadStep;
+    let title = scenes::title::TitleState {
         stage: TitleStage::FileSelectBegins,
         screen: ScreenLight::Blank(Level::new(7).unwrap()),
     };
@@ -431,7 +431,7 @@ fn two_frames_finished_as_file_select_begins_play_the_loads_first_two_steps() {
         &mut state,
         end(types::FrameEnd::TwoFinished([Set::default(); 2])),
     );
-    assert_eq!(sounds, Ok(vec![Sound::FileSelect(MenuSound::MenuOpens)]));
+    assert_eq!(sounds, Ok(vec![Sound::Menu(MenuSound::MenuOpens)]));
     let State::Screens(screens) = &state else {
         panic!("the screens have stopped");
     };
@@ -455,16 +455,15 @@ fn two_frames_finished_as_file_select_begins_play_the_loads_first_two_steps() {
 
 #[test]
 fn two_frames_finished_in_the_open_menu_each_draw_and_ask_for_their_sounds() {
-    use screens_file_select::{FrameOfWork, MenuSound};
-    use types::file_select::{
-        CopyAndClear, FadeWait, FileSelectStage, FileSelectState, MenuItem, MenuPhase, MenuState,
-    };
+    use scenes::file_select::{FileSelectStage, FileSelectState, MenuState};
+    use scenes::file_select::{FrameOfWork, MenuSound};
+    use types::file_select::{CopyAndClear, MenuItem, MenuPhase};
     let choosing = |cursor| {
         FileSelectStage::Menu(MenuState {
             phase: MenuPhase::Choosing,
             cursor,
             copy_and_clear: CopyAndClear::Offered,
-            fade_wait: FadeWait(1),
+            fade_wait: render::light::FadeCount::ONE,
         })
     };
     let mut state = State::Screens(Screens {
@@ -489,8 +488,8 @@ fn two_frames_finished_in_the_open_menu_each_draw_and_ask_for_their_sounds() {
     assert_eq!(
         sounds,
         Ok(vec![
-            Sound::FileSelect(MenuSound::CursorMoved),
-            Sound::FileSelect(MenuSound::CursorMoved)
+            Sound::Menu(MenuSound::CursorMoved),
+            Sound::Menu(MenuSound::CursorMoved)
         ]),
         "each finished frame's sound, the first frame's first"
     );
@@ -534,7 +533,7 @@ fn two_frames_finished_as_the_options_begin_play_the_whole_load() {
     assert_eq!(screens.counts.finished_frames, 7);
 }
 
-fn in_options(menu: types::options::OptionsState) -> State {
+fn in_options(menu: scenes::options::OptionsState) -> State {
     State::Screens(Screens {
         next_owner: None,
         screen: Screen::Options(Options {
@@ -559,8 +558,9 @@ fn counted(state: &State) -> u16 {
 
 #[test]
 fn two_frames_finished_in_the_options_play_in_turn_each_with_its_presses() {
-    use screens_options::MenuSound;
-    use types::options::{OptionsItem, OptionsStage, OptionsState};
+    use scenes::menu::MenuSound;
+    use scenes::options::OptionsState;
+    use types::options::{OptionsItem, OptionsStage};
     let save = Begins(Some(FileBegins::Intro));
     let mut state = in_options(OptionsState {
         stage: OptionsStage::Choosing(OptionsItem::StartGame),
@@ -576,7 +576,7 @@ fn two_frames_finished_in_the_options_play_in_turn_each_with_its_presses() {
     );
     assert_eq!(
         sounds,
-        Ok(vec![Sound::Options(MenuSound::CursorMoved)]),
+        Ok(vec![Sound::Menu(MenuSound::CursorMoved)]),
         "the second frame's presses are its own"
     );
     assert_eq!(
@@ -588,7 +588,8 @@ fn two_frames_finished_in_the_options_play_in_turn_each_with_its_presses() {
 
 #[test]
 fn the_first_of_two_frames_leaving_for_the_intro_is_refused_as_two() {
-    use types::options::{OptionsItem, OptionsStage, OptionsState};
+    use scenes::options::OptionsState;
+    use types::options::{OptionsItem, OptionsStage};
     let save = Begins(Some(FileBegins::Intro));
     let mut state = in_options(OptionsState {
         stage: OptionsStage::Leaving {
@@ -614,7 +615,8 @@ fn the_first_of_two_frames_leaving_for_the_intro_is_refused_as_two() {
 
 #[test]
 fn two_frames_finished_as_the_options_hand_on_are_refused_as_two() {
-    use types::options::{OptionsStage, OptionsState, WayOut};
+    use scenes::options::OptionsState;
+    use types::options::{OptionsStage, WayOut};
     let save = Begins(Some(FileBegins::Intro));
     let mut state = in_options(OptionsState {
         stage: OptionsStage::HandedOn(WayOut::IntroBegins),
@@ -656,7 +658,8 @@ impl super::Platform for NewGame {
 fn a_file_saved_at_the_ceres_arrival_begins_there_as_save_memory_reports() {
     use crate::exact::save_files::Format;
     use save_files::SaveFormat;
-    use types::options::{OptionsItem, OptionsStage, OptionsState, WayOut};
+    use scenes::options::OptionsState;
+    use types::options::{OptionsItem, OptionsStage, WayOut};
     use types::save_files::{BatteryImage, Destination, EncodedRun};
     let format = Format::test_format();
     let mut cartridge = super::Cartridge::power_on(&format, &BatteryImage::zeroed());
@@ -706,7 +709,7 @@ fn a_file_saved_at_the_ceres_arrival_begins_there_as_save_memory_reports() {
 }
 
 fn options_with_run(
-    menu: types::options::OptionsState,
+    menu: scenes::options::OptionsState,
 ) -> (State, super::Cartridge, crate::exact::save_files::Format) {
     use save_files::SaveFormat;
     use types::save_files::{BatteryImage, EncodedRun};
@@ -750,7 +753,8 @@ fn play_with_cartridge(
 
 #[test]
 fn the_started_run_takes_a_setting_the_options_frame_switched() {
-    use types::options::{Language, OptionsItem, OptionsStage, OptionsState};
+    use scenes::options::OptionsState;
+    use types::options::{Language, OptionsItem, OptionsStage};
     let (mut state, mut cartridge, format) = options_with_run(OptionsState {
         stage: OptionsStage::Choosing(OptionsItem::JapaneseText),
         screen: ScreenLight::Lit(Level::new(15).unwrap()),
@@ -765,7 +769,8 @@ fn the_started_run_takes_a_setting_the_options_frame_switched() {
 
 #[test]
 fn the_started_run_takes_the_settings_the_options_hand_on_leaves() {
-    use types::options::{OptionsStage, OptionsState, WayOut};
+    use scenes::options::OptionsState;
+    use types::options::{OptionsStage, WayOut};
     let moonwalk = Settings {
         moonwalk: true,
         ..Settings::default()

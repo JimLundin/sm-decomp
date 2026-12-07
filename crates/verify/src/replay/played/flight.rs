@@ -9,11 +9,13 @@ use game::production::played::room_video::RoomVideo;
 use game::state::video::Video;
 use import::rom::Rom;
 use oracle_record::FrameRecord;
-use screens_flight::{Appearance, FrameReport, MusicQueue, Rules};
+use render::light::ScreenLight;
+use scenes::flight::state::{
+    Drifter, FlightMusic, FlightStage, Scene, State, TypedLetter, VortexLook,
+};
+use scenes::flight::{Appearance, FlightReport, Rules, TrackReply};
 use std::path::Path;
 use types::Fixed;
-use types::brightness::Blanking;
-use types::flight::{Drifter, FlightStage, MusicRequest, Scene, State, TypedLetter, VortexLook};
 use types::program::At;
 
 mod displayed_plane;
@@ -205,7 +207,7 @@ pub(super) fn play(
 
 #[derive(Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 struct ArrivalEntry {
-    brightness: types::brightness::Brightness,
+    brightness: ScreenLight,
     frame: game::production::played::frame::State,
     controller: super::Controller,
     carry: super::start::Carried,
@@ -388,7 +390,7 @@ fn flight_compared(
 
 struct Run {
     journey: flight::Journey,
-    report: Option<FrameReport>,
+    report: Option<FlightReport>,
     scene: Scene,
     label_steps: u64,
     video: Box<Video>,
@@ -407,9 +409,9 @@ impl Run {
         let at = |outcome| super::at(cut, outcome);
         let end = if super::finished(current) {
             FrameEnd::Finished(if super::music_ready(&began.wram).map_err(at)? {
-                MusicQueue::Clear
+                TrackReply::NoneWaits
             } else {
-                MusicQueue::TrackWaits
+                TrackReply::TrackWaits
             })
         } else {
             FrameEnd::Lagged
@@ -506,7 +508,7 @@ impl Run {
     fn compared(
         &mut self,
         state: &State,
-        report: Option<FrameReport>,
+        report: Option<FlightReport>,
         previous: &FrameRecord,
         current: &FrameRecord,
     ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
@@ -548,8 +550,8 @@ impl Run {
         let display = |value| Observation::quantity("flight.display", i64::from(value));
         expected.push(display(current.ppu.inidisp & (BLANK | LEVEL)));
         actual.push(display(
-            state.brightness.level.get()
-                | if state.brightness.blanking == Blanking::Blanked {
+            state.brightness.level().get()
+                | if matches!(state.brightness, ScreenLight::Blank(_)) {
                     BLANK
                 } else {
                     0
@@ -597,12 +599,12 @@ fn recorded_music(previous: &FrameRecord, current: &FrameRecord) -> Result<Vec<[
         .collect()
 }
 
-fn played_music(requests: &[MusicRequest]) -> Vec<[u16; 2]> {
+fn played_music(requests: &[FlightMusic]) -> Vec<[u16; 2]> {
     requests
         .iter()
         .map(|request| match request {
-            MusicRequest::LoadCeresFlightTune(delay) => [0xff2d, delay.0],
-            MusicRequest::PlayCeresFlightTune(delay) => [0x0005, delay.0],
+            FlightMusic::LoadCeresFlightTune(delay) => [0xff2d, delay.0],
+            FlightMusic::PlayCeresFlightTune(delay) => [0x0005, delay.0],
         })
         .collect()
 }
@@ -650,8 +652,8 @@ struct Fields {
 impl Fields {
     fn brightness_of(state: &State) -> Self {
         Self {
-            level: i64::from(state.brightness.level.get()),
-            blanked: state.brightness.blanking == Blanking::Blanked,
+            level: i64::from(state.brightness.level().get()),
+            blanked: matches!(state.brightness, ScreenLight::Blank(_)),
             ..Self::default()
         }
     }
@@ -746,7 +748,7 @@ fn fixed(place: Fixed) -> i64 {
 
 fn played(
     state: &State,
-    report: &FrameReport,
+    report: &FlightReport,
     typed: Option<TypedLetter>,
     scene: &Scene,
 ) -> Fields {

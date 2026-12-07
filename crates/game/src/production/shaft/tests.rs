@@ -1,10 +1,10 @@
 use super::*;
-use world_doors::FadeTime;
+use rooms::doors::FadeTime;
 
 fn passing(phase: Phase) -> Doors {
     Doors::Passing(Passage {
         phase,
-        door: world_doors::Door {
+        door: rooms::doors::Door {
             doorway: types::DoorwayId(0),
             items_dark: false,
         },

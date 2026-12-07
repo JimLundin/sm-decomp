@@ -1,8 +1,8 @@
 use std::num::Wrapping;
 
 use canonical::{DecodeError, from_bytes, to_bytes};
+use render::plane::{PlaneAngle, PlaneMatrix, PlanePose, PlaneZoom, transform};
 use serde::Deserialize;
-use types::plane::{PlaneAngle, PlaneMatrix, PlanePose, PlaneZoom, transform};
 use types::{Fixed, Pair};
 const VECTORS: &str = include_str!("../../../scenarios/vectors/plane.toml");
 

@@ -1,4 +1,4 @@
-use types::intro_entry::{ControlMapChoice, EquipmentChange, IntroEntryState, Presence};
+use crate::intro_entry::{ControlMapChoice, EquipmentChange, IntroEntryState, Presence};
 use types::supplies::Ammo;
 
 use crate::rules::Rules;

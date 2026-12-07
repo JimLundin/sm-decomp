@@ -9,11 +9,10 @@ use game::production::{
 use game::state::owned::OwnedState;
 use game::state::video::Oam;
 use oracle_record::FrameRecord;
-use screens_zebes::{
-    Brightness, ColourEffectRequest, FadeWait, FlightView, ScenePicture, ZebesStage,
-};
+use render::light::{FadeCount, ScreenLight};
+use scenes::zebes::content::{StarField, SubtitleChoice};
+use scenes::zebes::{ColourEffectRequest, ZebesPicture, ZebesStage, ZebesView};
 use types::Fixed;
-use types::zebes::{StarField, SubtitleChoice};
 
 use super::compare::Observation;
 use super::data_failure;
@@ -32,14 +31,14 @@ const LANDING_SITE: u16 = 0x22;
 const CERES_START: u16 = 0x1f;
 const SUBTITLES: usize = 0x09e2;
 
-const PICTURES: [(ScenePicture, usize, u16); 7] = [
-    (ScenePicture::Planet, 30, 0x9558),
-    (ScenePicture::Stars(StarField::First), 28, 0x975e),
-    (ScenePicture::Stars(StarField::Second), 26, 0x979c),
-    (ScenePicture::Stars(StarField::Third), 24, 0x97bc),
-    (ScenePicture::Stars(StarField::Fourth), 22, 0x97d2),
-    (ScenePicture::English, 20, 0x9654),
-    (ScenePicture::Japanese, 18, 0x968d),
+const PICTURES: [(ZebesPicture, usize, u16); 7] = [
+    (ZebesPicture::Planet, 30, 0x9558),
+    (ZebesPicture::Stars(StarField::First), 28, 0x975e),
+    (ZebesPicture::Stars(StarField::Second), 26, 0x979c),
+    (ZebesPicture::Stars(StarField::Third), 24, 0x97bc),
+    (ZebesPicture::Stars(StarField::Fourth), 22, 0x97d2),
+    (ZebesPicture::English, 20, 0x9654),
+    (ZebesPicture::Japanese, 18, 0x968d),
 ];
 
 pub(super) fn starts(seed: &FrameRecord) -> Result<bool, Outcome> {
@@ -205,11 +204,9 @@ pub(super) fn actual(
     let picture = &output.scene.picture;
     let (phase, counter, beat) = match owned.stage {
         ZebesStage::Pending => (0, 0, 0),
-        ZebesStage::Revealing { fade, beat } => (
-            1,
-            u16::from(fade == FadeWait::OneFrame),
-            u16::from(beat.get()),
-        ),
+        ZebesStage::Revealing { fade, beat } => {
+            (1, u16::from(fade == FadeCount::ONE), u16::from(beat.get()))
+        }
         ZebesStage::Caption { age } => (2, age.0, 0),
         ZebesStage::Rightward => (3, 0, 0),
         ZebesStage::Banking => (4, 0, 0),
@@ -226,17 +223,17 @@ pub(super) fn actual(
         quantity(
             "light",
             match picture.light {
-                Brightness::Blanked => 0x80,
-                Brightness::Shown(level) => level.get(),
+                ScreenLight::Blank(_) => 0x80,
+                ScreenLight::Lit(level) => level.get(),
             },
         ),
         quantity("mosaic", picture.mosaic.get()),
         quantity(
             "view",
             match picture.view {
-                FlightView::MosaicPage => 0,
-                FlightView::ShipAndSprites => 1,
-                FlightView::SpritesOnly => 2,
+                ZebesView::MosaicPage => 0,
+                ZebesView::ShipAndSprites => 1,
+                ZebesView::SpritesOnly => 2,
             },
         ),
         packed("counter", [counter, beat]),
@@ -645,7 +642,7 @@ pub(super) fn assert_checkpoint_holds_the_admitted_picture(
     };
     let picture_held = held.scene.picture == finished.scene.picture;
     assert!(picture_held, "the lag cut holds its finished picture");
-    assert_eq!(held.scene.requests, screens_zebes::Requests::NONE);
+    assert_eq!(held.scene.requests, scenes::zebes::Requests::NONE);
     let state_held = restored.state() == live.state();
     assert!(state_held, "the lag cut holds its finished state");
 }

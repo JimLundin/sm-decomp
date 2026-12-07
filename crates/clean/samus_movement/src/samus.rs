@@ -4,10 +4,10 @@ use crate::jump_held::JumpHeld;
 use crate::knockback::Knockback;
 use crate::run::Dashing;
 use crate::run::Run;
-use crate::tick::Frame;
+use crate::tick::{Frame, Tick};
 use crate::vertical::Vertical;
 use types::{Action, Aim, Body, Buttons, Cell, Facing, Fixed, Hit, Item, Pose, Position};
-use types::{Set, Sprite, Touch, ZERO, button::SHOOT};
+use types::{Set, Sprite, Touch, World, ZERO, button::SHOOT};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Choices {
@@ -141,10 +141,10 @@ impl Samus {
         self.pose.facing == Facing::Screen && f.elevator_moving
     }
 
-    pub(crate) fn bounds(&self, f: &Frame) -> Bounds {
+    pub(crate) fn bounds<W: World>(&self, t: &mut Tick<W>) -> Bounds {
         Bounds {
             at: self.position,
-            r: (f.body)(self.pose),
+            r: t.radius(self.pose),
         }
     }
 

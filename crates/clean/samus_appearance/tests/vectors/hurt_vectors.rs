@@ -1,13 +1,12 @@
 use enum_map::EnumMap;
+use render::{Colour, RowColours};
 use samus_appearance::{
     AppearanceState, Figure, Frame, FrameOutputs, FramePart, GrappleActivity, HurtCount, MoveEvent,
     PaletteObservations, PaletteOpportunity, PulseColours, PulseObservations, PulseOutcome, Pulsed,
     Reading, RoomColours, Rules, Suit, Unrecognized,
 };
 use serde::Deserialize;
-use types::{
-    Action, Aim, Colour, Facing, Gun, Legs, Pose, RowColours, Set, Sprite, Turn, WholeEnergy,
-};
+use types::{Action, Aim, Facing, Gun, Legs, Pose, Set, Sprite, Turn, WholeEnergy};
 
 use super::{
     Library, VectorContent, VectorInputs, action, asked, frame, named, play, read_file, sounds,

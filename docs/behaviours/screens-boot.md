@@ -1,6 +1,6 @@
 # Power-on: the logo and the sound driver's load
 
-Mechanisms: types::light
+Mechanisms: render::light
 
 What the player sees from switching the console on until the title begins: a black screen, the
 Nintendo logo brightening, held and dimming, then black while the sound driver loads and the
@@ -38,12 +38,12 @@ level) or lit at its level. The logo's fades are rows of that spec's fade table,
 | Quantity | Units and domain type | Read by |
 | --- | --- | --- |
 | stage | `PowerOnStage`: `BeforeLogo`, `Brightening`, `Held`, `Dimming`, `SoundLoading`, `Settling` | every entry |
-| frames of the hold left | `HoldFrames`, whole finished frames, 0 to the hold, only while `Held` | `LogoHeld` |
+| frames of the hold left | `LogoHoldFrames`, whole finished frames, 0 to the hold, only while `Held` | `LogoHeld` |
 | screen | `ScreenLight`, the [screen-light spec](screen-light.md)'s: `Blank(Level)` or `Lit(Level)`; `Level` 0 to 15 | `LogoBrightens`, `LogoHeld`, `LogoDims`, output |
 | finished frames | `FinishedFrames`, frames, 16 bits, wrapping | `FramesCounted`, output |
 
 These four quantities are the boot model's complete `PowerOnState`. The model also owns
-`PowerOnStage`, `HoldFrames`, and `FinishedFrames`. The screen uses the shared
+`PowerOnStage`, `LogoHoldFrames`, and `FinishedFrames`. The screen uses the shared
 `ScreenLight`. A caller can set any combination the table allows, read it back, carry it
 forward and restore it. At power-on the State is `BeforeLogo`, `Blank(15)` and 0 finished
 frames.
@@ -156,18 +156,18 @@ dark shows `Blank(0)` at that frame end, and `Blank(15)` from the next.
 
 ## Source references
 
-- [src/fade.rs](../../crates/clean/screens_boot/src/fade.rs)
+- [src/boot/fade.rs](../../crates/clean/scenes/src/boot/fade.rs)
   - `LogoBrightens` (`LogoFade::Brightens`, module)
   - `LogoDims` (`LogoFade::Dims`, module)
   - `LogoHeld`
-- [src/frame.rs](../../crates/clean/screens_boot/src/frame.rs)
+- [src/boot/frame.rs](../../crates/clean/scenes/src/boot/frame.rs)
   - `Settling` (`Outcome::TitleBegins`)
-- [src/power_on.rs](../../crates/clean/screens_boot/src/power_on.rs)
+- [src/boot/power_on.rs](../../crates/clean/scenes/src/boot/power_on.rs)
   - `FramesCounted` (`frames_counted`)
   - `LogoHeld` (`logo_held`)
   - `QuietUntilTheLogo` (`quiet_until_the_logo`)
   - `SoundLoads` (`sound_loads`)
-- [src/rules.rs](../../crates/clean/screens_boot/src/rules.rs)
+- [src/boot/rules.rs](../../crates/clean/scenes/src/boot/rules.rs)
   - `LogoBrightens` (`Rules::fade_step`, `Rules::logo_brightens`)
   - `LogoDims` (`Rules::fade_step`, `Rules::logo_dims`)
   - `LogoHeld` (`REFERENCE_HOLD`, `Rules::hold`)

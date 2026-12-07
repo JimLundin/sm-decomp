@@ -58,7 +58,8 @@ impl Samus {
         } else {
             Heading::Right
         };
-        let moved = t.shove_sideways(self.bounds(t.frame), stored, actual, by.size())?;
+        let from = self.bounds(t);
+        let moved = t.shove_sideways(from, stored, actual, by.size())?;
         self.position = moved.to;
         made.travelled[actual] = moved.accepted;
         self.slope_checks(t)?;
@@ -258,7 +259,7 @@ impl Samus {
             self.run.dash
         };
         let heading = to.heading();
-        let (from, probe) = (self.bounds(t.frame), self.horizontal_probe());
+        let (from, probe) = (self.bounds(t), self.horizontal_probe());
         let moved = t.sideways(from, heading, by, probe)?;
         self.position = moved.to;
         travelled[heading] = moved.accepted;
@@ -274,9 +275,10 @@ impl Samus {
         Ok(stopped)
     }
 
-    fn slope_checks<W: World>(&mut self, t: &Tick<W>) -> Asked<(), W> {
+    fn slope_checks<W: World>(&mut self, t: &mut Tick<W>) -> Asked<(), W> {
         for edge in [Heading::Down, Heading::Up] {
-            if let Some(by) = t.slope_check(self.bounds(t.frame), edge)? {
+            let from = self.bounds(t);
+            if let Some(by) = t.slope_check(from, edge)? {
                 self.position.y += px(by);
                 self.seat = Seat::Seated;
             }
@@ -294,7 +296,7 @@ impl Samus {
         } else {
             Heading::Left
         };
-        let (from, reach) = (self.bounds(frame), t.rules.wall_reach);
+        let (from, reach) = (self.bounds(t), t.rules.wall_reach);
         let tested = t.sideways(from, heading, reach, Probe::NearWall)?;
         self.take_result(&tested);
         Ok(if tested.stop.is_none() {
@@ -357,7 +359,7 @@ impl Samus {
     }
 
     fn move_up_or_down<W: World>(&mut self, by: Fixed, t: &mut Tick<W>) -> Asked<Moved, W> {
-        let from = self.bounds(t.frame);
+        let from = self.bounds(t);
         let moved = t.up_or_down(from, by, Probe::Move)?;
         if by != ZERO && moved.stop != Some(Stop::Enemy) {
             self.seat = Seat::Unseated;

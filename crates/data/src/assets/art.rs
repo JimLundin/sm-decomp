@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 pub const TILE_SIDE: usize = 8;
 
-pub use types::{Colour, ROW_COLOURS, RowColours};
+pub use render::{Colour, ROW_COLOURS, RowColours};
 
 pub const BLACK_ROW: RowColours = RowColours([Colour::BLACK; ROW_COLOURS]);
 

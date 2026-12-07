@@ -6,7 +6,8 @@ use game::production::{
 };
 use game::state::video::Oam;
 use oracle_record::{Cut, FrameRecord, NmiKind};
-use screens_blackout::{BlackoutLight, BlackoutPhase, ShaftStage, TimerActivity, WorkPass};
+use render::light::ScreenLight;
+use scenes::blackout::{BlackoutPhase, ShaftStage, TimerActivity, WorkPass};
 
 fn field(name: &str, bytes: Vec<u8>) -> Observation {
     Observation {
@@ -17,10 +18,10 @@ fn field(name: &str, bytes: Vec<u8>) -> Observation {
 fn words(values: impl IntoIterator<Item = u16>) -> Vec<u8> {
     values.into_iter().flat_map(u16::to_le_bytes).collect()
 }
-fn light(value: BlackoutLight) -> u16 {
+fn light(value: ScreenLight) -> u16 {
     match value {
-        BlackoutLight::ForcedBlank => 128,
-        BlackoutLight::Lit(l) => u16::from(l.get()),
+        ScreenLight::Blank(_) => 128,
+        ScreenLight::Lit(l) => u16::from(l.get()),
     }
 }
 
@@ -38,7 +39,7 @@ fn phase_and_wait(phase: BlackoutPhase) -> (u16, u16) {
 
 pub(in crate::replay) fn live_scene(
     r: &FrameRecord,
-    scene: &screens_blackout::BlackoutState,
+    scene: &scenes::blackout::BlackoutState,
     video: &game::state::video::Video,
     (expected, actual): (&mut Vec<Observation>, &mut Vec<Observation>),
 ) -> Result<(), Outcome> {
@@ -273,7 +274,7 @@ fn requests(out: &Output, capacity: u16) -> Vec<u8> {
             run.finished.0,
             dispatch.health.energy.whole.get(),
             capacity,
-            u16::from(run.subtitles == types::zebes::SubtitleChoice::WithJapanese),
+            u16::from(run.subtitles == scenes::zebes::content::SubtitleChoice::WithJapanese),
         ]));
     }
     req

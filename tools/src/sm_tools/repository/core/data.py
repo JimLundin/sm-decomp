@@ -72,6 +72,7 @@ class ReplayIndex(TypedDict):
 
 class Model(TypedDict):
     name: str
+    crate: NotRequired[str]
 
 
 Frame = Annotated[int, Meta(ge=0)]

@@ -4,7 +4,8 @@ use crate::production::save_files::{Input, Receipt, advance, image, power_on};
 use save_files::{
     BootReport, ChoiceStage, FileSelectFrame, FrameOfWork, SaveFiles, SaveWork, file_begins,
 };
-use types::file_select::{FileSelectStage, MenuPhase, Slot};
+use scenes::file_select::FileSelectStage;
+use types::file_select::{MenuPhase, Slot};
 use types::save_files::{BatteryImage, PendingAction, RunSnapshot, SaveFilesState};
 use types::{ControllerButton, RandomSequence, Set};
 
@@ -201,7 +202,7 @@ pub trait Platform {
     fn sounds_waiting(&self) -> samus_appearance::SoundsWaiting;
     fn hurt(&self) -> Option<samus_appearance::PulseObservations>;
     fn settled_random(&self) -> RandomSequence;
-    fn track(&self) -> screens_intro::TrackReply;
+    fn track(&self) -> scenes::intro::TrackReply;
 }
 
 struct LiveAnswers<'a, P> {
@@ -210,7 +211,7 @@ struct LiveAnswers<'a, P> {
     pressed: Set<ControllerButton>,
 }
 
-impl<P> screens_file_select::SaveMemory for LiveAnswers<'_, P> {
+impl<P> scenes::file_select::SaveMemory for LiveAnswers<'_, P> {
     fn files(&self) -> Set<Slot> {
         self.cartridge.files
     }
@@ -237,7 +238,7 @@ impl<P: Platform> Answers for LiveAnswers<'_, P> {
         self.platform.settled_random()
     }
 
-    fn track(&self) -> screens_intro::TrackReply {
+    fn track(&self) -> scenes::intro::TrackReply {
         self.platform.track()
     }
 

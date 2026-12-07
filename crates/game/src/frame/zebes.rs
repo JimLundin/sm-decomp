@@ -1,5 +1,5 @@
-use screens_zebes::{FrameAdvance, FrameReport, Rules, ZebesState, report};
-use types::zebes::{SubtitleChoice, ZebesScene};
+use scenes::zebes::content::{SubtitleChoice, ZebesScene};
+use scenes::zebes::{FrameAdvance, Rules, ZebesReport, ZebesState, report};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Cut {
@@ -19,10 +19,10 @@ pub fn step(
     rules: Rules,
     subtitles: SubtitleChoice,
     cut: Cut,
-) -> FrameReport {
+) -> ZebesReport {
     let held = (!cut.finished()).then(|| report::publish(state, scene));
     let advance = held
         .as_ref()
         .map_or(FrameAdvance::Finished, FrameAdvance::BorrowedLag);
-    screens_zebes::step(state, scene, rules, subtitles, advance)
+    scenes::zebes::step(state, scene, rules, subtitles, advance)
 }

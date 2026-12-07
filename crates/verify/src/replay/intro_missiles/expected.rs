@@ -88,7 +88,7 @@ impl Expected {
             let mut batch = game::state::video::NmiBatch::default();
             for visit in draws {
                 batch
-                    .draw_sprites(types::sprite_budget::Placing::Wrapping, visit)
+                    .draw_sprites(render::budget::Placing::Wrapping, visit)
                     .map_err(crate::replay::sprite_refusal(None))?;
             }
             batch.finalise_oam();

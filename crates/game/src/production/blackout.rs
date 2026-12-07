@@ -12,12 +12,13 @@ pub use hud::{HudContent, LockedHud};
 use interface_hud::{Countdown, CountdownInputs, CountdownPicture, FinishedFrames};
 pub use live_room::{LiveRoom, ReadyForBlank, TransferFault};
 pub use picture::Platform;
-use screens_blackout::{
-    BlackoutLight, BlackoutPhase, BlackoutState, DepartureHandoff, FlightRoute, Health, Mover,
-    OrdinaryHudInputs, ShaftStage, TimerActivity, TimerCentiseconds, TimerSprite, WorkPass,
+use render::light::ScreenLight;
+use scenes::blackout::{BlackoutCut as Part, PassSprite, Reach, RoomPass, Surroundings};
+use scenes::blackout::{
+    BlackoutPhase, BlackoutState, DepartureHandoff, FlightRoute, Health, Mover, OrdinaryHudInputs,
+    ShaftStage, TimerActivity, TimerCentiseconds, TimerSprite, WorkPass,
 };
-use screens_blackout::{Cut as Part, PassSprite, Reach, RoomPass, Surroundings};
-pub use screens_blackout::{Request, RoomWork, SoundChannel};
+pub use scenes::blackout::{Request, RoomWork, SoundChannel};
 use serde::{Deserialize, Serialize};
 use types::save_files::{ExploredCells, PendingAction, RunSnapshot};
 use types::supplies::Supplies;
@@ -139,12 +140,12 @@ impl State {
         }
         if !prepared && (waiting || self.platform.is_some())
             || matches!(s.phase, BlackoutPhase::Dispatched(_)) && prepared
-            || (waiting || retired) != (s.light == BlackoutLight::ForcedBlank)
+            || (waiting || retired) != (s.light == ScreenLight::BLACK)
             || retired != (s.timer.activity == TimerActivity::Retired)
             || retired != (s.shaft == ShaftStage::Cleared)
             || retired != matches!(countdown, Countdown::Dormant)
             || saving != matches!(o.files.cartridge.pending, PendingAction::Write { .. })
-            || retired && !prepared && s.published.light != BlackoutLight::ForcedBlank
+            || retired && !prepared && s.published.light != ScreenLight::BLACK
             || self.video.memory.vram.len() != crate::state::video::VRAM_WORDS
         {
             return Err(Fault::State);
@@ -224,7 +225,7 @@ impl State {
                 | Request::Silence(_) => {}
             }
         }
-        picture::light(&mut self.video.batch.registers, o.scene.light);
+        crate::exact::light::write(&mut self.video.batch.registers, o.scene.light);
         let (standing_publication, regular_publication) = self.publish(cut, content)?;
         Ok(Output {
             requests,
@@ -238,7 +239,7 @@ impl State {
         if cut.standing.is_some() {
             return Err(Fault::StandingPicture);
         }
-        Ok(screens_blackout::advance(&mut self.owners.scene, part))
+        Ok(scenes::blackout::advance(&mut self.owners.scene, part))
     }
 
     fn begin(
@@ -263,7 +264,7 @@ impl State {
             language,
         };
         let mut asked = o.scene.clone();
-        let plan = screens_blackout::advance(
+        let plan = scenes::blackout::advance(
             &mut asked,
             Part::Begin(surroundings(Reach::NotReached, Vec::new())),
         );
@@ -275,7 +276,7 @@ impl State {
             return Ok(plan);
         };
         let (reach, timer_sprites) = self.room(pass, reached, standing, content)?;
-        let requests = screens_blackout::advance(
+        let requests = scenes::blackout::advance(
             &mut self.owners.scene,
             Part::Begin(surroundings(reach, timer_sprites)),
         );
@@ -366,7 +367,7 @@ impl State {
         let unpublished = matches!(scene.pass, WorkPass::Prepared(_));
         if cut.publish {
             let colours = picture::colours(&self.video.batch.cgram)?;
-            screens_blackout::advance(scene, Part::Published(Box::new(colours)));
+            scenes::blackout::advance(scene, Part::Published(Box::new(colours)));
             if unpublished && matches!(scene.pass, WorkPass::Finished) {
                 if self.video.batch.sprites.0 != 0 {
                     self.video.batch.finalise_oam();

@@ -1,8 +1,8 @@
 use super::{Approach, DoorCase, Motion, Transition, cell, position, replace};
 use crate::replay::authored_rooms::load;
 use game::production::{connected::inputs::Inputs, played};
+use rooms::doors::{Doors, Passage, Phase};
 use types::{Heading, Pair, Parts, button};
-use world_doors::{Doors, Passage, Phase};
 
 struct Scenario {
     source: played::State,
@@ -96,7 +96,7 @@ impl Scenario {
             assert_eq!(state.passage.doors, Doors::Play);
             return;
         };
-        assert_eq!(state.passage.held(), Some(data::id::DoorwayId(exit)));
+        assert_eq!(state.passage.held(), Some(types::DoorwayId(exit)));
 
         let scope = |state: &played::State| {
             matches!(
@@ -171,7 +171,7 @@ impl Scenario {
         );
         assert_eq!(
             live.passage.room.entered_through,
-            expected.doorway.map(data::id::DoorwayId)
+            expected.doorway.map(types::DoorwayId)
         );
         let mut placed = self.restore(live);
         let same_output = self.step(live) == self.step(&mut placed);

@@ -1,5 +1,5 @@
 use super::kind;
-use world_quake::{QuakeDirection, QuakeReach};
+use effects::quake::{QuakeDirection, QuakeReach};
 
 #[test]
 fn a_kind_code_names_its_reach_size_and_direction_and_none_past_the_36() {

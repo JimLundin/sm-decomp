@@ -4,13 +4,13 @@ pub use picture::{Fault as PictureFault, publish};
 
 use super::frame;
 use crate::production::scene_mode;
-use screens_flight::{FrameReport, MusicQueue, RandomDraws, Rules, step};
-use types::brightness::Brightness;
-use types::flight::{Scene, State};
+use render::light::ScreenLight;
+use scenes::flight::state::{Scene, State};
+use scenes::flight::{FlightReport, RandomDraws, Rules, TrackReply, step};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FrameEnd {
-    Finished(MusicQueue),
+    Finished(TrackReply),
     Lagged,
 }
 
@@ -19,13 +19,13 @@ pub struct Journey {
     pub stage: Stage,
     pub frame: frame::State,
     setup_already_drew: bool,
-    arrival_on_next_work: Option<Brightness>,
+    arrival_on_next_work: Option<ScreenLight>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Stage {
     Flight(State),
-    Arrival(Brightness),
+    Arrival(ScreenLight),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,7 +37,7 @@ pub enum Fault {
 impl Journey {
     #[must_use]
     pub fn after_intro(intro: &super::intro::State, frame: frame::State) -> Option<Self> {
-        if intro.intro.stage != types::intro::IntroStage::Done {
+        if intro.intro.stage != scenes::intro::state::IntroStage::Done {
             return None;
         }
         Some(Self::start(frame))
@@ -67,7 +67,7 @@ impl Journey {
         end: FrameEnd,
         scene: &Scene,
         rules: Rules,
-    ) -> Result<Option<FrameReport>, Fault> {
+    ) -> Result<Option<FlightReport>, Fault> {
         let finishing = frame::finishing(matches!(end, FrameEnd::Finished(_)));
         let (report, drew) = match &mut self.stage {
             Stage::Flight(_) if self.arrival_on_next_work.is_some() => {
@@ -97,7 +97,7 @@ impl Journey {
     }
 }
 
-fn played(state: &mut State, frame: FrameEnd, scene: &Scene, rules: Rules) -> Option<FrameReport> {
+fn played(state: &mut State, frame: FrameEnd, scene: &Scene, rules: Rules) -> Option<FlightReport> {
     let FrameEnd::Finished(music) = frame else {
         return None;
     };

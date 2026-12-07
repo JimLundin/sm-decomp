@@ -1,4 +1,6 @@
-use types::sprite_budget::Placing;
+use render::budget::Placing;
+use types::bounded::Bounded;
+use types::bounded_quantity;
 use types::{Pair, Px};
 
 use crate::baby::BabyLook;
@@ -27,7 +29,7 @@ const BODY_PARKED_LINE: i16 = 240;
 const JITTER_RUNS: u16 = 4;
 const LEFTWARD_FROM: u16 = 2;
 const JITTER: i16 = 1;
-const MOST_SHAKE_FRAMES: u8 = 64;
+const MOST_SHAKE_FRAMES: u16 = 64;
 
 const DOOR_LINES: u16 = 256;
 const DOOR_SHOWN_LINES: core::ops::RangeInclusive<i16> = -32..=223;
@@ -66,25 +68,12 @@ pub struct RoomAsDrawn {
     pub shaking: u16,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct BodyShakeFrames(u8);
+bounded_quantity! {
+    pub struct BodyShakeFrames(Bounded<u8, 0, MOST_SHAKE_FRAMES>) as u8;
+}
 
 impl BodyShakeFrames {
-    pub const NONE: Self = Self(0);
-
-    #[must_use]
-    pub const fn new(frames: u8) -> Option<Self> {
-        if frames <= MOST_SHAKE_FRAMES {
-            Some(Self(frames))
-        } else {
-            None
-        }
-    }
-
-    #[must_use]
-    pub const fn get(self) -> u8 {
-        self.0
-    }
+    pub const NONE: Self = Self(Bounded::LOWEST);
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -272,7 +261,7 @@ const fn drawn<L: Copy>(
 }
 
 const fn shaken(place: Pair<i16>, shake: BodyShake) -> (Pair<i16>, BodyShakeFrames) {
-    let Some(left) = shake.frames_left.0.checked_sub(1) else {
+    let Some(left) = shake.frames_left.0.predecessor() else {
         return (place, shake.frames_left);
     };
     let jitter = if shake.runs % JITTER_RUNS >= LEFTWARD_FROM {

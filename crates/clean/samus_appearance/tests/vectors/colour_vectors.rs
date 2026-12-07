@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use render::{Colour, PALETTE_SLOTS, Palette, Palettes};
 use samus_appearance::{
     AppearanceState, CannonDelay, ChargeGlowPosition, ColourEffect, ColourSequences,
     DryColourOutcome, DryColourReset, Frame, FrameOutputs, HurtCount, LiquidLevel,
@@ -8,7 +9,7 @@ use samus_appearance::{
 };
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
-use types::{Action, Colour, PALETTE_SLOTS, Palette, Palettes, Set};
+use types::{Action, Set};
 
 use super::{Library, VectorInputs, animation, frame, initialized, named, read_file};
 

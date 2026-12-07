@@ -5,11 +5,11 @@ use super::super::{data_failure, result::Outcome};
 use data::assets::explosion::Station;
 use game::production::Production;
 use game::production::played::explosion::{AffinePlane, Output, Pages};
-use screens_explosion::{MapRegion, MusicRequest, SceneEvent};
-use types::explosion::{
+use render::light::{FadeCount, ScreenLight};
+use scenes::explosion::state::{
     AsteroidField, BackdropFrame, Burst, BurstGroup, BurstShow, BurstTrack, ExplosionStage,
-    FadeWait, Light,
 };
+use scenes::explosion::{MapRegion, SceneEvent, StationMusic};
 use types::program::{At, Step, StepIndex};
 use types::{Fixed, fixed};
 
@@ -88,7 +88,7 @@ pub(in crate::replay) fn actual(
         ExplosionStage::Revealing => (2, 0),
         ExplosionStage::Station => (3, 0),
         ExplosionStage::Departing => (4, 0),
-        ExplosionStage::Holding(hold) => (5, hold.0.get()),
+        ExplosionStage::Holding(hold) => (5, hold.get()),
         ExplosionStage::Dimming => (6, 0),
         ExplosionStage::Complete => (7, 0),
     };
@@ -97,8 +97,8 @@ pub(in crate::replay) fn actual(
         quantity(
             "light",
             match scene.light {
-                Light::Blanked => 128,
-                Light::Shown(light) => light.get(),
+                ScreenLight::Blank(_) => 128,
+                ScreenLight::Lit(light) => light.get(),
             },
         ),
         words(
@@ -143,9 +143,9 @@ fn ordered_requests(source: &[SceneEvent]) -> Result<Observation, Outcome> {
             SceneEvent::RequestMusic { request, delay } => events.extend([
                 3,
                 match request {
-                    MusicRequest::Stop => 0,
-                    MusicRequest::CeresMusicData => 1,
-                    MusicRequest::ZebesFlightSong => 2,
+                    StationMusic::Stop => 0,
+                    StationMusic::CeresMusicData => 1,
+                    StationMusic::ZebesFlightSong => 2,
                 },
                 u16::from(delay.0),
             ]),
@@ -281,7 +281,7 @@ fn drawn(
                     ExplosionStage::WaitingForMusic
                         | ExplosionStage::Revealing
                         | ExplosionStage::Dimming
-                ) && scene.fade == FadeWait::OneFrame,
+                ) && scene.fade == FadeCount::ONE,
             ),
             hold,
         ],
@@ -293,7 +293,7 @@ fn drawn(
         append_fixed(&mut sky, fixed(Wrapping(y.cast_unsigned()), 0));
     }
     sky.push(u16::from(
-        screens_explosion::backdrop_frame(scene.age) == BackdropFrame::Second,
+        scenes::explosion::backdrop_frame(scene.age) == BackdropFrame::Second,
     ));
     fields.push(words("sky", sky));
     let mut bursts = Vec::new();

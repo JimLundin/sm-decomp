@@ -1,0 +1,104 @@
+use crate::zebes::content::{DrawingPages, PaletteRef, PixelPoint, SpritePictureRef, ZebesScene};
+use render::colour_effects::ColourEffectRef;
+use render::plane::{PlaneTransform, transform};
+
+use crate::zebes::state::{MosaicWidth, ZebesState, ZebesView};
+use render::light::ScreenLight;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SpriteDraw {
+    pub picture: SpritePictureRef,
+    pub palette: PaletteRef,
+    pub anchor: PixelPoint,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ZebesPublication {
+    pub view: ZebesView,
+    pub light: ScreenLight,
+    pub mosaic: MosaicWidth,
+    pub plane: PlaneTransform,
+    pub origin: PixelPoint,
+    pub sprites: Vec<SpriteDraw>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StartingPalette {
+    ColoursOnScreen,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ColourEffectRequest {
+    ReplaceActive {
+        accent: ColourEffectRef,
+        starting_palette: StartingPalette,
+    },
+    CaptionBrightens(ColourEffectRef),
+    CaptionDims(ColourEffectRef),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RestoreFullEnergy;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BeginLandingSiteLoad;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LandingHandoff {
+    pub health: RestoreFullEnergy,
+    pub landing_site: BeginLandingSiteLoad,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Requests {
+    pub pages: Option<DrawingPages>,
+    pub colour_effect: Option<ColourEffectRequest>,
+    pub handoff: Option<LandingHandoff>,
+}
+
+impl Requests {
+    pub const NONE: Self = Self {
+        pages: None,
+        colour_effect: None,
+        handoff: None,
+    };
+
+    #[must_use]
+    pub const fn colour_effect(request: ColourEffectRequest) -> Self {
+        Self {
+            colour_effect: Some(request),
+            ..Self::NONE
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ZebesReport {
+    pub picture: ZebesPublication,
+    pub requests: Requests,
+}
+
+#[must_use]
+pub fn publish(state: &ZebesState, scene: &ZebesScene) -> ZebesPublication {
+    let sprites = state
+        .pictures
+        .iter()
+        .filter_map(|(which, motion)| {
+            let placed = (*motion)?;
+            let content = which.content(scene)?;
+            Some(SpriteDraw {
+                picture: content.picture,
+                palette: content.palette,
+                anchor: placed.whole_pixels(),
+            })
+        })
+        .collect();
+    ZebesPublication {
+        view: state.view,
+        light: state.light,
+        mosaic: state.mosaic,
+        plane: transform(state.pose),
+        origin: scene.pages.ship_origin,
+        sprites,
+    }
+}

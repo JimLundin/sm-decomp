@@ -2,14 +2,11 @@ use super::{Begun, Readiness, State};
 use crate::production::played::passage::{PassageAudio, Passing};
 use crate::production::played::tests::{content, hud_frame, inputs, rules, state};
 use core::num::Wrapping;
+use render::light::{Level, ScreenLight};
+use scenes::arrival::state::{ArrivalStage, ArrivalState, StatusBarWait};
 use types::Parts;
-use types::arrival::{ArrivalStage, ArrivalState, StatusBarWait};
-use types::brightness::{Blanking, Brightness, Level};
 
-const DARK: Brightness = Brightness {
-    level: Level::BLACK,
-    blanking: Blanking::Blanked,
-};
+const DARK: ScreenLight = ScreenLight::BLACK;
 
 fn preparing() -> crate::production::played::State {
     let mut start = state(Vec::new());
@@ -166,7 +163,7 @@ fn as_the_start_is_ready_she_arrives_on_the_pad_with_her_suits_colours_and_the_f
         [data::assets::art::Colour::new(0x0123).unwrap(); data::assets::art::ROW_COLOURS],
     );
     let mut arriving = preparing();
-    arriving.palette.goal = [types::Colour::new(0x7fff).unwrap(); world_doors::COLOURS];
+    arriving.palette.goal = [render::Colour::new(0x7fff).unwrap(); rooms::doors::COLOURS];
     arriving.arrival.arrival.status_bar = StatusBarWait::Up;
     let passing = Passing {
         actor_fetch: crate::production::played::passage::ActorFetch::Place,
@@ -208,7 +205,7 @@ fn as_the_start_is_ready_she_arrives_on_the_pad_with_her_suits_colours_and_the_f
             .iter()
             .all(|colour| colour.bits() == 0x0123)
     );
-    assert_eq!(screen[223], types::Colour::BLACK);
+    assert_eq!(screen[223], render::Colour::BLACK);
     assert_eq!(
         arriving.palette.goal[200].bits(),
         0x7fff,
@@ -221,12 +218,12 @@ fn as_the_start_is_ready_she_arrives_on_the_pad_with_her_suits_colours_and_the_f
     }
     assert_eq!(arriving.arrival.arrival.stage, ArrivalStage::FadingIn);
     assert_eq!(
-        arriving.arrival.arrival.brightness.level,
+        arriving.arrival.arrival.brightness.level(),
         Level::new(14).unwrap()
     );
     frame(&mut arriving, true, true, Readiness::NotYet);
     assert_eq!(arriving.arrival.arrival.stage, ArrivalStage::Playing);
-    assert_eq!(arriving.arrival.arrival.brightness, Brightness::FULLY_UP);
+    assert_eq!(arriving.arrival.arrival.brightness, ScreenLight::FULL);
 }
 
 #[test]

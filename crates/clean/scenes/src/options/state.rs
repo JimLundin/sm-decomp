@@ -1,0 +1,22 @@
+use render::light::ScreenLight;
+use serde::{Deserialize, Serialize};
+use types::options::{LoadStep, OptionsStage, Settings};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OptionsState {
+    pub stage: OptionsStage,
+    pub screen: ScreenLight,
+    pub settings: Settings,
+}
+
+impl OptionsState {
+    #[must_use]
+    pub const fn begin(settings: Settings) -> Self {
+        Self {
+            stage: OptionsStage::Loading(LoadStep::First),
+            screen: ScreenLight::BLACK,
+            settings,
+        }
+    }
+}

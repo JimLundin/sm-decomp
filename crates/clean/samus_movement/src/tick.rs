@@ -15,12 +15,12 @@ pub struct Frame<'a> {
     pub elevator_moving: bool,
     pub parity: Parity,
     pub animation_ends: Option<ClipEnd>,
-    pub body: &'a dyn Fn(Pose) -> Radius,
     pub cannon_heading: &'a dyn Fn(Pose) -> Option<types::FiringDirection>,
 }
 
 pub struct Tick<'a, W> {
     pub frame: &'a Frame<'a>,
+    pub body: &'a mut dyn FnMut(Pose) -> Radius,
     pub world: &'a W,
     pub rules: &'a Rules,
     pub reached: Vec<Touch>,
@@ -28,12 +28,24 @@ pub struct Tick<'a, W> {
 
 impl<'a, W: World> Tick<'a, W> {
     #[must_use]
-    pub const fn new(frame: &'a Frame<'a>, world: &'a W, rules: &'a Rules) -> Self {
+    pub const fn new(
+        frame: &'a Frame<'a>,
+        body: &'a mut dyn FnMut(Pose) -> Radius,
+        world: &'a W,
+        rules: &'a Rules,
+    ) -> Self {
         Self {
             frame,
+            body,
             world,
             rules,
             reached: Vec::new(),
         }
+    }
+}
+
+impl<W> Tick<'_, W> {
+    pub(crate) fn radius(&mut self, pose: Pose) -> Radius {
+        (self.body)(pose)
     }
 }

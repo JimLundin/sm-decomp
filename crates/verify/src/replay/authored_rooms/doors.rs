@@ -3,9 +3,10 @@ mod live;
 use super::movement::{self, Pad};
 use core::num::Wrapping;
 use data::assets::{Rooms, world};
-use data::id::{DoorwayId, RoomId};
+use data::id::RoomId;
 use game::production::{played::passage, room_loading, world::MovementWorld};
 use serde::Deserialize;
+use types::DoorwayId;
 use types::{Action, Body, Cell, Facing, Heading, Pair, Parts, Position, Touch};
 
 #[derive(Deserialize)]
@@ -123,20 +124,20 @@ fn cell([x, y]: [u16; 2]) -> Cell {
 }
 
 fn check_reversed_contacts(
-    scene: &world_doors::Scene,
-    input: &world_doors::Inputs<'_>,
-    rules: &world_doors::Rules,
+    scene: &rooms::doors::Scene,
+    input: &rooms::doors::Inputs<'_>,
+    rules: &rooms::doors::Rules,
 ) {
     let reached: Vec<_> = input.play.reached.iter().copied().rev().collect();
-    let input = world_doors::Inputs {
-        play: world_doors::FrameOfPlay {
+    let input = rooms::doors::Inputs {
+        play: rooms::doors::FrameOfPlay {
             reached: &reached,
             ..input.play
         },
         ..*input
     };
-    let output = world_doors::Doors::Play.step(*scene, &input, rules);
-    let world_doors::Doors::Passing(passage) = output.doors else {
+    let output = rooms::doors::Doors::Play.step(*scene, &input, rules);
+    let rooms::doors::Doors::Passing(passage) = output.doors else {
         panic!("reversed reaches must still start a passage");
     };
     assert_eq!(passage.door.doorway, types::DoorwayId(73));
@@ -224,8 +225,8 @@ impl DoorCase {
                 .iter()
                 .find(|d| d.cell == Cell { x, y })
                 .and_then(|d| match d.leads {
-                    world_doors::Leads::Doorway { doorway, .. } => Some(doorway.0),
-                    world_doors::Leads::Nowhere => None,
+                    rooms::doors::Leads::Doorway { doorway, .. } => Some(doorway.0),
+                    rooms::doors::Leads::Nowhere => None,
                 });
             assert_eq!(through, exit);
         }
@@ -236,7 +237,7 @@ impl DoorCase {
         rooms: &Rooms,
         live: &passage::Room,
         expected: &Transition,
-    ) -> Vec<world_doors::Exports> {
+    ) -> Vec<rooms::doors::Exports> {
         let approach = self
             .approaches
             .iter()
@@ -263,12 +264,12 @@ impl DoorCase {
                 .all(|touch| touch.way == types::Way::Move(Heading::Right))
         );
         let marked = room_loading::door_cells(&rooms.world, live.id, &live.geometry).unwrap();
-        let play = world_doors::FrameOfPlay {
+        let play = rooms::doors::FrameOfPlay {
             reached: &reached,
             door_cells: &marked,
             here_dark: room_loading::items_dark(&rooms.world, live.id).unwrap(),
         };
-        let inputs = world_doors::Inputs {
+        let inputs = rooms::doors::Inputs {
             play,
             turn_ready: true,
             publishes: true,
@@ -276,43 +277,43 @@ impl DoorCase {
             music_ready: true,
             timer_running: false,
             doorway: None,
-            groups: [world_doors::ColourGroup::Other; world_doors::COLOURS],
+            groups: [rooms::doors::ColourGroup::Other; rooms::doors::COLOURS],
         };
-        let black = [types::Colour::BLACK; world_doors::COLOURS];
-        let scene = world_doors::Scene {
+        let black = [render::Colour::BLACK; rooms::doors::COLOURS];
+        let scene = rooms::doors::Scene {
             her: samus.position,
             seen: Pair {
                 x: samus.position.x.pixel(),
                 y: samus.position.y.pixel(),
             },
             camera: position([0, 0]),
-            palette: world_doors::Palette {
+            palette: rooms::doors::Palette {
                 screen: black,
                 goal: black,
             },
         };
-        let rules = world_doors::Rules::default();
-        let start = world_doors::Doors::Play.step(scene, &inputs, &rules);
+        let rules = rooms::doors::Rules::default();
+        let start = rooms::doors::Doors::Play.step(scene, &inputs, &rules);
         let Some(id) = expected.doorway else {
             assert_eq!(expected.passage, Some(false));
-            assert_eq!(start.doors, world_doors::Doors::Play);
+            assert_eq!(start.doors, rooms::doors::Doors::Play);
             return vec![start];
         };
-        let world_doors::Doors::Passing(going) = start.doors else {
+        let rooms::doors::Doors::Passing(going) = start.doors else {
             panic!("no passage")
         };
         assert_eq!(going.door.doorway, types::DoorwayId(id));
         if approach.name == "Both" {
             check_reversed_contacts(&scene, &inputs, &rules);
         }
-        let through = DoorwayId(going.door.doorway.0);
+        let through = going.door.doorway;
         let arrival = room_loading::arrival(&rooms.world, through).unwrap();
         assert_eq!(Some(arrival.way), expected.travel);
         self.follow(
             rooms,
             expected,
             &start,
-            &world_doors::Inputs {
+            &rooms::doors::Inputs {
                 doorway: Some(arrival),
                 ..inputs
             },
@@ -324,25 +325,25 @@ impl DoorCase {
         &self,
         rooms: &Rooms,
         expected: &Transition,
-        start: &world_doors::Exports,
-        inputs: &world_doors::Inputs<'_>,
-        rules: &world_doors::Rules,
-    ) -> Vec<world_doors::Exports> {
+        start: &rooms::doors::Exports,
+        inputs: &rooms::doors::Inputs<'_>,
+        rules: &rooms::doors::Rules,
+    ) -> Vec<rooms::doors::Exports> {
         let mut cuts = vec![*start];
         let mut cut = *start;
         let mut built = None;
         for _ in 0..1024 {
             let placing = matches!(
                 cut.doors,
-                world_doors::Doors::Passing(world_doors::Passage {
-                    phase: world_doors::Phase::Arriving { placed: false, .. },
+                rooms::doors::Doors::Passing(rooms::doors::Passage {
+                    phase: rooms::doors::Phase::Arriving { placed: false, .. },
                     ..
                 })
             );
             cut = cut.doors.step(cut.scene, inputs, rules);
             cuts.push(cut);
-            if let Some(world_doors::RoomCall::BuildRoom(id)) = cut.report.call {
-                built = Some(super::load_through(rooms, DoorwayId(id.0)).unwrap().id);
+            if let Some(rooms::doors::RoomCall::BuildRoom(id)) = cut.report.call {
+                built = Some(super::load_through(rooms, id).unwrap().id);
             }
             if placing {
                 let target = usize::from(built.unwrap().0);

@@ -1,7 +1,7 @@
 use super::{Compared, Screen, upload_ended};
 use oracle_record::{ApuAccess, ApuAccessKind};
-use screens_boot::{FinishedFrames, HoldFrames, PowerOnStage, PowerOnState};
-use types::light::{Level, ScreenLight};
+use render::light::{Level, ScreenLight};
+use scenes::boot::{FinishedFrames, LogoHoldFrames, PowerOnStage, PowerOnState};
 
 #[test]
 #[ignore = "pinned record cache and player ROM"]
@@ -192,7 +192,7 @@ fn checked_discovery_room<'a>(
         assert_eq!(room.active(), Some(rooms::Start::Discovery));
         assert_eq!(
             intro.scene.intro.stage,
-            types::intro::IntroStage::IntoDiscovery
+            scenes::intro::state::IntroStage::IntoDiscovery
         );
     }
     if cut == first.saturating_add(1) {
@@ -368,7 +368,7 @@ fn the_count_is_compared_from_the_third_cut_after_the_upload_ends() {
         (compared.screen, compared.finished_frames, compared.hold),
         (Screen::Blank, false, false)
     );
-    let held = state(PowerOnStage::Held(HoldFrames(5)));
+    let held = state(PowerOnStage::Held(LogoHoldFrames(5)));
     assert!(Compared::at(held, held, true, None, 40).hold);
     let full = state(PowerOnStage::Brightening);
     assert!(!Compared::at(full, held, true, None, 32).hold);

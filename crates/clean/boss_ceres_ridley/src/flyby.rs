@@ -1,11 +1,13 @@
 use core::num;
 
-use enum_map::{Enum, EnumMap};
-use types::ceres_getaway::{
+use crate::ceres_getaway::{
     FlybyBabyBeat, FlybyProgress, FlybyTurn, FlybyWingBeat, GetawayState, OutOfTheWay,
 };
+use enum_map::{Enum, EnumMap};
+use render::Colour;
+use types::bounded_quantity;
 use types::quake::{QuakeDirection, QuakeDuration, QuakeKind, QuakeReach, QuakeRequest, QuakeSize};
-use types::{Colour, GameFrames, Pair, Picture};
+use types::{GameFrames, Pair, Picture};
 
 use crate::station::Stage;
 use crate::turn::{QUARTER_TURN, WHOLE_TURN, sine};
@@ -30,22 +32,14 @@ const PASS_QUAKE: QuakeRequest = QuakeRequest {
     duration: QuakeDuration(64),
 };
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct FlybyZoom(u16);
+bounded_quantity! {
+    pub struct FlybyZoom(Bounded<u16, 0, MAX_ZOOM>) as u16;
+}
 
 impl FlybyZoom {
     #[must_use]
-    pub const fn new(units: u16) -> Option<Self> {
-        if units <= MAX_ZOOM {
-            Some(Self(units))
-        } else {
-            None
-        }
-    }
-
-    #[must_use]
     pub const fn units(self) -> u16 {
-        self.0
+        self.get()
     }
 }
 

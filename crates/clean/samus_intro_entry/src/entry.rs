@@ -1,4 +1,4 @@
-use types::intro_entry::{
+use crate::intro_entry::{
     ControlMapChoice, Creation, EquipmentChange, IntroEntryState, IntroFile, Presence,
 };
 

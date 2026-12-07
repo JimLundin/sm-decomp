@@ -77,7 +77,7 @@ fn completed_station_and_restored_flight_refill_from_carried_progress() {
         explosion, flight, landing_site, scene_mode, station_stage, take_cut, zebes,
     };
     use crate::state::video::{Oam, Registers, Video};
-    use types::explosion::ExplosionStage;
+    use scenes::explosion::state::ExplosionStage;
 
     let mut room = super::super::tests::state(Vec::new());
     let capacity = WholeEnergy::new(299).unwrap();
@@ -89,8 +89,8 @@ fn completed_station_and_restored_flight_refill_from_carried_progress() {
         explosion::Destination::LandingSite,
         false,
         zebes::Colours {
-            palette: types::Palette(room.palette.screen),
-            effects: types::colour_effects::ColourEffectsState::all_free(
+            palette: render::Palette(room.palette.screen),
+            effects: render::colour_effects::ColourEffectsState::all_free(
                 Rules::REFERENCE.station.effects.places,
             ),
         },
@@ -143,7 +143,7 @@ fn completed_station_and_restored_flight_refill_from_carried_progress() {
         };
         assert_eq!(start.run.health, room.health);
         let mut flying = flight(start);
-        flying.scene.stage = screens_zebes::ZebesStage::Leaving;
+        flying.scene.stage = scenes::zebes::ZebesStage::Leaving;
         (run.carry, flying)
     });
     let checkpoint = canonical::to_bytes(&flights[1]);

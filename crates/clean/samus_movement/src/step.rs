@@ -14,7 +14,7 @@ use crate::tick::{Frame, Tick};
 use crate::touchdown::opportunities;
 use crate::vertical::Contact;
 use core::num;
-use types::{Action, Cell, Hit, Parts, Pose, Position, Px, Side, World, px};
+use types::{Action, Cell, Hit, Parts, Pose, Position, Px, Radius, Side, World, px};
 
 const VIEW_CENTRE: Px = num::Wrapping(128);
 const FIT_HEIGHT: Px = num::Wrapping(21);
@@ -57,11 +57,13 @@ impl Samus {
     pub fn moves<'a, W: World>(
         &self,
         frame: &'a Frame<'a>,
+        body: &'a mut dyn FnMut(Pose) -> Radius,
         world: &'a W,
         rules: &'a Rules,
     ) -> Result<HerMoves<'a, W>, Unmoved<W::Reason>> {
-        let mut tick = Tick::new(frame, world, rules);
-        let inside = tick.inside(self.bounds(frame))?;
+        let mut tick = Tick::new(frame, body, world, rules);
+        let bounds = self.bounds(&mut tick);
+        let inside = tick.inside(bounds)?;
         let mut her = *self;
         let (made, selection) = match self.getaway {
             Getaway::Idle => {
@@ -126,7 +128,7 @@ impl Samus {
                 (change, push_started, DeferredMotion::Keep)
             }
             Getaway::Pending => (
-                her.start_getaway(selection.choice.pose, frame),
+                her.start_getaway(selection.choice.pose, &mut tick),
                 false,
                 DeferredMotion::Clear,
             ),
@@ -185,14 +187,14 @@ impl Samus {
         }
     }
 
-    fn start_getaway(&mut self, pose: Pose, frame: &Frame) -> PoseChange {
-        let relative = self.position.x.pixel() - frame.view_left - VIEW_CENTRE;
+    fn start_getaway<W>(&mut self, pose: Pose, t: &mut Tick<W>) -> PoseChange {
+        let relative = self.position.x.pixel() - t.frame.view_left - VIEW_CENTRE;
         self.getaway = Getaway::Travelling(if relative.0.cast_signed() < 0 {
             Side::Left
         } else {
             Side::Right
         });
-        let lift = FIT_HEIGHT - (frame.body)(self.pose).y;
+        let lift = FIT_HEIGHT - t.radius(self.pose).y;
         self.position.y -= px(lift);
         self.pose = pose;
         PoseChange {

@@ -1,6 +1,6 @@
 # File select: the three files, the cursor and the choice
 
-Mechanisms: types::button, types::light
+Mechanisms: types::button, render::light
 
 What the player sees from the dark frame that ends the title until the options menu begins:
 black while file select loads, the menu (three files, copy, clear and exit) fading in, the
@@ -275,36 +275,38 @@ The [gap list](screens-file-select.gaps.md) names what this spec does not yet st
 
 ## Source references
 
-- [src/begin.rs](../../crates/clean/screens_file_select/src/begin.rs)
+- [src/file_select/begin.rs](../../crates/clean/scenes/src/file_select/begin.rs)
   - `MenuBegins` (module, `begin_after_title`)
-- [src/choosing.rs](../../crates/clean/screens_file_select/src/choosing.rs)
+- [src/file_select/choosing.rs](../../crates/clean/scenes/src/file_select/choosing.rs)
   - `CursorMoves` (`BACK_SOUNDS`, `move_cursor`)
   - `ItemPressed` (`choose_file`, `press_item`)
-- [src/confirming.rs](../../crates/clean/screens_file_select/src/confirming.rs)
+- [src/file_select/confirming.rs](../../crates/clean/scenes/src/file_select/confirming.rs)
   - `HelmetTurns` (module, `turn`)
-- [src/cursor.rs](../../crates/clean/screens_file_select/src/cursor.rs)
+- [src/file_select/cursor.rs](../../crates/clean/scenes/src/file_select/cursor.rs)
   - `CursorMoves` (`Skip`, `skips`, `stepped`)
   - `CursorStarts` (`offer`, `starting_item`)
-- [src/fade.rs](../../crates/clean/screens_file_select/src/fade.rs)
-  - `MenuBrightens` (`brighten`, `level_due`)
-  - `MenuDims` (`dim`, `level_due`)
-- [src/frame.rs](../../crates/clean/screens_file_select/src/frame.rs)
+- [src/file_select/fade.rs](../../crates/clean/scenes/src/file_select/fade.rs)
+  - `MenuBrightens` (`frame`)
+  - `MenuDims` (`frame`)
+- [src/file_select/frame.rs](../../crates/clean/scenes/src/file_select/frame.rs)
   - Order that matters (`frame_end`)
-- [src/input.rs](../../crates/clean/screens_file_select/src/input.rs)
+- [src/menu.rs](../../crates/clean/scenes/src/menu.rs)
   - `MenuButtons` (`action_of`, `actions`)
-- [src/load.rs](../../crates/clean/screens_file_select/src/load.rs)
+- [src/file_select/load.rs](../../crates/clean/scenes/src/file_select/load.rs)
   - `CursorStarts` (`load_frame`)
   - `MenuLoads` (module, `end_load`, `load_frame`, `load_work`)
-- [src/rules.rs](../../crates/clean/screens_file_select/src/rules.rs)
+- [src/file_select/rules.rs](../../crates/clean/scenes/src/file_select/rules.rs)
   - `HelmetTurns` (`Rules::helmet_turn`)
-  - `MenuBrightens` (`Rules::menu_pace`)
-  - `MenuDims` (`Rules::menu_pace`)
+  - `MenuBrightens` (`Rules::menu_brightens`, `Rules::menu_pace`)
+  - `MenuDims` (`Rules::menu_dims`, `Rules::menu_pace`)
 - [clean/types/src/file_select.rs](../../crates/clean/types/src/file_select.rs)
   - `CursorMoves` (`MenuItem::TOP_TO_BOTTOM`, `MenuPhase::Choosing`, `WayOut`)
   - `CursorStarts` (`CopyAndClear`)
   - `HelmetTurns` (`HelmetTurn`, `MenuPhase::Confirming`, `REFERENCE_HELMET_TURN`, `TurnLeft`)
   - `ItemPressed` (`MenuPhase::Choosing`, `WayOut`)
-  - `MenuBrightens` (`FadeWait`, `MENU_PACE_FEWEST`, `MENU_PACE_MOST`, `MenuPace`,
-    `MenuPhase::Brightening`, `REFERENCE_MENU_PACE`)
-  - `MenuDims` (`FadeWait`, `MenuPhase::Leaving`, `WayOut`)
-  - `MenuLoads` (`FileSelectStage::Loading`, `LoadStep`, `MenuPhase::LoadEnding`)
+  - `MenuBrightens` (`MenuPhase::Brightening`)
+  - `MenuDims` (`MenuPhase::Leaving`, `WayOut`)
+  - `MenuLoads` (`LoadStep`, `MenuPhase::LoadEnding`)
+- [src/file_select/state.rs](../../crates/clean/scenes/src/file_select/state.rs)
+  - `MenuBrightens` (`MENU_PACE_MOST`, `MenuPace`, `REFERENCE_MENU_PACE`)
+  - `MenuLoads` (`FileSelectStage::Loading`)

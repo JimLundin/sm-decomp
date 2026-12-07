@@ -75,9 +75,7 @@ pub fn findings(path: &str, spec: &str, shared: &[String]) -> Vec<String> {
                 .strip_prefix('`')
                 .and_then(|token| token.strip_suffix('`'))
                 .unwrap_or(token);
-            !name
-                .strip_prefix("types::")
-                .is_some_and(|name| shared.iter().any(|listed| listed == name))
+            !shared.iter().any(|listed| listed == name)
         })
         .map(|token| {
             format!(

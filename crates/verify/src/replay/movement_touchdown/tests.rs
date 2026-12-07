@@ -3,7 +3,6 @@ use super::*;
 use game::production::{
     ProductionFault, Unsupported,
     movement_touchdown::{Outputs, Publication},
-    sender::Demo,
     world::Admitted,
 };
 use game::state::owned::OwnedState;
@@ -91,7 +90,7 @@ fn advance_without_enqueue(owner: &mut Production, input: Input<'_>) -> Box<Outp
     let OwnedState::MovementTouchdown(before) = owner.state() else {
         panic!("touchdown owned state");
     };
-    let contact = &before.audio.senders[audio_transport::SoundGroup::Contact];
+    let contact = &before.audio.senders[sound::SoundGroup::Contact];
     let queue = contact.queue.clone();
     let progress = contact.progress.clone();
     let ProductionOutputs::MovementTouchdown(outputs) = owner
@@ -103,7 +102,7 @@ fn advance_without_enqueue(owner: &mut Production, input: Input<'_>) -> Box<Outp
     let OwnedState::MovementTouchdown(state) = owner.state() else {
         panic!("touchdown owned state");
     };
-    let contact = &state.audio.senders[audio_transport::SoundGroup::Contact];
+    let contact = &state.audio.senders[sound::SoundGroup::Contact];
     assert_eq!(contact.queue, queue);
     assert_eq!(contact.progress, progress);
     outputs
@@ -114,7 +113,7 @@ fn advance_without_enqueue(owner: &mut Production, input: Input<'_>) -> Box<Outp
 fn graphics_and_contact_obey_separate_permissions() {
     let air = data::level::cell::room_cell(data::level::Block::default(), None).unwrap();
     let open = MovementWorld::new(
-        world_blocks::RoomCells::new(128, vec![air; 12_800]).unwrap(),
+        tilemap::RoomCells::new(128, vec![air; 12_800]).unwrap(),
         game::production::room_loading::content([]),
         vec![],
     )
@@ -148,14 +147,14 @@ fn graphics_and_contact_obey_separate_permissions() {
 
         let mut owner = admitted.production;
         let mut demo = opportunity(&inputs, asking);
-        demo.suppression.demo = Demo::Active;
+        demo.suppression.demo = sound::DemoPlayback::Active;
         let suppressed = advance_without_enqueue(&mut owner, demo);
         assert!(matches!(
             suppressed.publications.as_slice(),
             [
                 Publication::Contact {
                     cue: CueId::Land,
-                    allowance: audio_transport::QueueAllowance::Six
+                    allowance: sound::QueueAllowance::Six
                 },
                 Publication::Graphics(samus_appearance::LandingAtmosphereCleared(_)),
             ]

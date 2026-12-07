@@ -18,8 +18,8 @@ use data::assets::landing_site::Graphics as StandardGraphics;
 use data::assets::shaft::{OVERLAY_BYTES, OVERLAY_SOURCE, Shaft};
 use data::dma::{BusAddress, ENEMY_TILE_BUFFER, Graphics};
 use interface_hud::HudState;
+use render::budget::Placing;
 use serde::{Deserialize, Serialize};
-use types::sprite_budget::Placing;
 use types::{Parts, Position};
 
 const SHADOW_WORDS: usize = 1024;
@@ -154,7 +154,11 @@ impl RoomVideo {
         });
     }
 
-    pub(super) fn prepare_shaft_bg2_scroll(&mut self, view: Position, shake: world_quake::Offset) {
+    pub(super) fn prepare_shaft_bg2_scroll(
+        &mut self,
+        view: Position,
+        shake: effects::quake::Offset,
+    ) {
         if let Some(offset) = self.shaft_bg2_offset {
             self.video.batch.registers.scroll[1] = crate::state::video::Scroll {
                 x: view

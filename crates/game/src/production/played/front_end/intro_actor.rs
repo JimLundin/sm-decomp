@@ -27,14 +27,17 @@ fn motion(
 use crate::intent::SpriteDraw;
 use crate::production::playback::{self, Playback};
 use enum_map::EnumMap;
+use render::RowColours;
+use samus_intro_entry::intro_entry::{
+    ControlMapChoice, EquipmentChange, IntroFile, Presence, Supplies,
+};
 use samus_intro_entry::{IntroEntryState, IntroInput};
-use screens_intro::{ButtonSetting, Equipment, FightReply, FrameAwaitingReply};
-use types::intro_entry::{ControlMapChoice, EquipmentChange, IntroFile, Presence, Supplies};
+use scenes::intro::{ButtonSetting, Equipment, FightReply, FrameAwaitingReply};
 use types::item_controls::ItemControls;
 use types::options::Settings;
 use types::save_files::{Control, ControlBindings, Gear, PlayerProfile};
 use types::supplies::{Ammo, Stock};
-use types::{ControllerButton, Parity, Parts, RowColours, Set};
+use types::{ControllerButton, Parity, Parts, Set};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ActorFile {
@@ -192,7 +195,7 @@ impl Battle {
             },
             if frame
                 .requests()
-                .any(|request| request == screens_intro::FlashbackRequest::HideFightSamusAndShots)
+                .any(|request| request == scenes::intro::FlashbackRequest::HideFightSamusAndShots)
             {
                 flashback::ReturnDissolve::ReachesZero
             } else {
@@ -372,7 +375,7 @@ impl Actors {
             });
         };
         let room = self.rooms.as_mut().ok_or(Fault::ActorUnstarted)?;
-        let visible = frame.state().fight == types::intro::FightVisibility::InFront;
+        let visible = frame.state().fight == scenes::intro::state::FightVisibility::InFront;
         let (candidates, sounds) = if visible {
             let motion = motion(content, self.gear.items, replies)?;
             battle.actor_turn(
@@ -420,7 +423,7 @@ impl Actors {
             room.actor.health = room.actor.health.apply_ring_protection(protection);
             room.actor.samus.movement.apply_ring_push(hit);
         }
-        let hiding = effects.intro == Some(flashback::IntroRequest::HideSamus);
+        let hiding = effects.intro == Some(flashback::FightCue::HideSamus);
         battle.weapon_draws = if visible && !hiding {
             battle.cannon.drawn(movie);
             missiles::draw_twice(&mut room.actor.shots, VIEW, &content.missiles)
@@ -437,7 +440,7 @@ impl Actors {
             },
         );
         Ok(FightTurn {
-            reply: if effects.intro == Some(flashback::IntroRequest::CuePageTwo) {
+            reply: if effects.intro == Some(flashback::FightCue::CuePageTwo) {
                 FightReply::ReadyToReturn
             } else {
                 FightReply::Fighting

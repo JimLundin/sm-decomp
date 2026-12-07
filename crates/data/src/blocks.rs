@@ -14,7 +14,7 @@ pub struct ReactionId(pub u16);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Reaction {
     pub name: &'static str,
-    pub rows: types::block_program::Reaction,
+    pub rows: tilemap::block_program::Reaction,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

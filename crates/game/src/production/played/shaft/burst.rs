@@ -186,7 +186,7 @@ impl EscapeShaft {
         &self,
         art: &BurstArt,
         view: Pair<Px>,
-        shake: world_quake::Offset,
+        shake: effects::quake::Offset,
     ) -> Result<Vec<FigureRequest>, Fault> {
         self.effects.validate(Some(art))?;
         Ok(self

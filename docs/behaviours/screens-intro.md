@@ -1,6 +1,6 @@
 # The intro: behaviour spec
 
-Mechanisms: types::button, types::palette, types::program
+Mechanisms: types::button, render::light, render::palette, types::program
 
 What the player sees at the start of the intro: the screen stays dark while the first tune
 loads, then slowly brightens on the opening's words; they hold while the first tune plays and the
@@ -102,8 +102,8 @@ over).
 | the caret | its place, px, and its script's place | where the next letter goes and whether the caret shows | `LetterIsTyped`, `CaretBlinks` |
 | the glowing letters | up to 8, each its place (column, row), the colour set it takes next (0 to 3) and frames left | how bright each new letter is | `LetterGlows` |
 | the click turn | `bool`: whether the next letter's turn clicks | which letters click | `LetterIsTyped` |
-| the screen's brightness | `Brightness`: a level, 0 to 15 (0 black, 15 full), and `Blanked` (nothing shown at any level) or `Shown` | how bright the picture is | `PictureDarkens`, `IntroEnds`; output |
-| the fade's count | frames, 0 to 32,768; 0 to 2 in the slow fades' stages | when the picture next darkens or brightens | `PictureDarkens`, `SlowFade` |
+| the screen's brightness | `ScreenLight` ([screen-light](screen-light.md)): a level, 0 to 15 (0 black, 15 full), and blank (`Blanked` below and in the vectors: nothing shown at any level) or lit (`Shown`) | how bright the picture is | `PictureDarkens`, `IntroEnds`; output |
+| the fade's count | `FadeCount`, frames, 0 to 32,768; 0 to 2 in the slow fades' stages | when the picture next darkens or brightens | `PictureDarkens`, `SlowFade` |
 | the fade's rhythm | frames, `d` (`PictureDarkens`): a rule, not State | how many frames each level holds | `PageEnds`, `PictureDarkens` |
 
 ### 1.2 What it remembers: state a caller can hold
@@ -135,7 +135,7 @@ and its `after` reads them back.
 | the pictures | each script's picture and place; each letter with its colour set; whether the caret shows | output (the tile writing, the sprite drawing) |
 | the text cleared | an event | output (the tile writing) |
 | a click | an event, per letter that clicks | U1 (the sound's request) |
-| the brightness | `Brightness`, every frame | output |
+| the brightness | `ScreenLight`, every frame | output |
 | the music's requests | events, in order: stop the music, load a tune (the opening's first or second, or the pages'), play the loaded tune after a delay, frames; each request is asked with a delay of 8 frames unless it names a longer one | U1 |
 | the equipment lent | an event, as the intro begins: her missiles and their capacity 900 and the default buttons, for the played scenes | the owners of her equipment and of the buttons |
 | the equipment returned | an event, as the intro ends: her missiles and their capacity 0 and the player's own buttons back, undoing what the played scenes lent | the owners of her equipment and of the buttons |

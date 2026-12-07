@@ -1,6 +1,6 @@
 use data::assets::playback as asset;
-pub use screens_playback::{CrossfadeCount, DemoPad, Handoff, SceneStart, WholeX};
-use screens_playback::{PadHold, ScenePad, TurnReadings};
+pub use scenes::playback::{CrossfadeCount, DemoPad, Handoff, SceneStart, WholeX};
+use scenes::playback::{PadHold, ScenePad, TurnReadings};
 use types::playback::PadAction;
 pub use types::playback::ScenePhase;
 use types::{Buttons, Set, button};
@@ -74,7 +74,7 @@ impl Playback {
 }
 
 fn start(phase: &mut ScenePhase, content: &Content, scene: SceneStart) -> Option<Handoff> {
-    let report = screens_playback::play_turn(phase, &content.0, Some(scene), None);
+    let report = scenes::playback::play_turn(phase, &content.0, Some(scene), None);
     report.handoffs.first().copied()
 }
 
@@ -124,7 +124,7 @@ pub(super) fn actor_turn(
     fade: CrossfadeCount,
 ) -> TurnReport {
     let before = *phase;
-    let report = screens_playback::play_turn(phase, &content.0, None, Some(&Readings(x, fade)));
+    let report = scenes::playback::play_turn(phase, &content.0, None, Some(&Readings(x, fade)));
     let authority = match (before, *phase) {
         (ScenePhase::Off | ScenePhase::Released, _) => Authority::Outside,
         (ScenePhase::BattleLocked, _) => Authority::BattleLocked,

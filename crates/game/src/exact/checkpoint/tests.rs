@@ -18,10 +18,10 @@ fn view() -> types::Pair<types::Px> {
 
 #[test]
 fn held_clean_states_round_trip() {
-    round_trips(&audio_transport::Offer {
-        cue: audio_transport::CueId::Beam,
-        allowance: audio_transport::QueueAllowance::Three,
-        permission: audio_transport::OfferPermission::Enabled,
+    round_trips(&sound::Offer {
+        cue: sound::CueId::Beam,
+        allowance: sound::QueueAllowance::Three,
+        permission: sound::OfferPermission::Enabled,
     });
     round_trips(&game_mode::ModeKind::Station);
 
@@ -41,45 +41,45 @@ fn held_clean_states_round_trip() {
     round_trips(&save_files::WriteStage::ChecksWritten);
     round_trips(&save_files::ChoiceStage::ChoiceLoaded);
 
-    round_trips(&screens_arrival::Start {
+    round_trips(&scenes::arrival::Start {
         place: view(),
         view: view(),
         station: types::StationId(0),
-        own: types::RowColours([types::Colour::new(0x0123).unwrap(); 16]),
+        own: render::RowColours([render::Colour::new(0x0123).unwrap(); 16]),
     });
 
-    round_trips(&screens_intro::RoomTurnAwaited::restore(
-        types::intro::RoomTurnCheckpoint {
-            hide: types::intro::FightHide::Asked,
+    round_trips(&scenes::intro::RoomTurnAwaited::restore(
+        scenes::intro::state::RoomTurnCheckpoint {
+            hide: scenes::intro::state::FightHide::Asked,
         },
     ));
-    round_trips(&screens_intro::FightReply::ReadyToReturn);
-    round_trips(&screens_intro::DiscoveryReply::ReadyForPageThree);
-    round_trips(&screens_intro::TrackReply::NoneWaits);
-    round_trips(&screens_intro::Language::Japanese);
+    round_trips(&scenes::intro::FightReply::ReadyToReturn);
+    round_trips(&scenes::intro::DiscoveryReply::ReadyForPageThree);
+    round_trips(&scenes::intro::TrackReply::NoneWaits);
+    round_trips(&scenes::intro::Language::Japanese);
 
-    round_trips(&screens_playback::Handoff::Release);
-    round_trips(&screens_playback::SceneStart::Discovery);
+    round_trips(&scenes::playback::Handoff::Release);
+    round_trips(&scenes::playback::SceneStart::Discovery);
     round_trips(&(
-        screens_playback::WholeX(178),
-        screens_playback::CrossfadeCount(3),
+        scenes::playback::WholeX(178),
+        scenes::playback::CrossfadeCount(3),
     ));
 
     for phase in [
-        world_doors::Phase::Arriving {
+        rooms::doors::Phase::Arriving {
             placed: true,
-            fetching: world_doors::Fetching::Tiles,
+            fetching: rooms::doors::Fetching::Tiles,
         },
-        world_doors::Phase::Landing(world_doors::WorkFrames::new(1).unwrap()),
-        world_doors::Phase::Brightening(world_doors::FadeTime(14)),
+        rooms::doors::Phase::Landing(rooms::doors::WorkFrames::new(1).unwrap()),
+        rooms::doors::Phase::Brightening(rooms::doors::FadeTime(14)),
     ] {
-        round_trips(&world_doors::Doors::Passing(world_doors::Passage {
+        round_trips(&rooms::doors::Doors::Passing(rooms::doors::Passage {
             phase,
-            door: world_doors::Door {
+            door: rooms::doors::Door {
                 doorway: types::DoorwayId(2),
                 items_dark: true,
             },
-            arrival: Some(world_doors::Arrival {
+            arrival: Some(rooms::doors::Arrival {
                 way: types::Heading::Left,
                 view: view(),
                 speed: None,
@@ -88,14 +88,15 @@ fn held_clean_states_round_trip() {
             slide_frames: 4,
         }));
     }
-    round_trips(&world_doors::Doors::Play);
+    round_trips(&rooms::doors::Doors::Play);
 }
 
 #[test]
 fn work_frames_past_the_last_frame_are_refused() {
-    let past_the_slide = canonical::to_bytes(&(world_doors::LAST_BEFORE_THE_SLIDE + 1));
+    let past_the_slide =
+        canonical::to_bytes(&u8::try_from(rooms::doors::LAST_BEFORE_THE_SLIDE + 1).unwrap());
     assert!(
-        canonical::from_bytes::<world_doors::WorkFrames<{ world_doors::LAST_BEFORE_THE_SLIDE }>>(
+        canonical::from_bytes::<rooms::doors::WorkFrames<{ rooms::doors::LAST_BEFORE_THE_SLIDE }>>(
             &past_the_slide
         )
         .is_err()

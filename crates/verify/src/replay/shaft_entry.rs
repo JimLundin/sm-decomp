@@ -7,14 +7,14 @@ use game::{
     state::video::{BgMode, Mode7, Mode7Select},
 };
 use oracle_record::FrameRecord;
+use rooms::shaft_entry::state::{
+    DoorPlacement, HoldTurns, RoomView, RotationDirection, RotationSample, RotationSeed,
+    ScreenLines, ScreenMode, ViewSplit,
+};
 use std::collections::BTreeMap;
 use types::Pair;
 use types::ceres_shaft::ShaftView;
 use types::room_cell::{Mark, ShapeNumber};
-use types::shaft_entry::{
-    AffineView, DoorPlacement, HoldTurns, RoomView, RotationDirection, RotationSample,
-    RotationSeed, ScreenLines, ScreenMode, ViewSplit,
-};
 
 const HUD_LINES: u8 = 31;
 const CENTRE_SAMPLE: i16 = 34;
@@ -115,11 +115,7 @@ pub(super) fn observed(record: &FrameRecord) -> Result<State, Outcome> {
                 } else {
                     ScreenMode::Tiled
                 },
-                affine: if view.affine {
-                    AffineView::Enabled
-                } else {
-                    AffineView::Disabled
-                },
+                affine: view.affine,
                 transform: ShaftView {
                     pivot: Pair {
                         x: Wrapping(view.transform.centre[0].cast_unsigned()),
@@ -212,8 +208,8 @@ fn grid(width: u16, cells: impl IntoIterator<Item = ([u8; 2], u8)>) -> Vec<u8> {
 
 fn live_grid(
     state: &State,
-    cells: &world_blocks::RoomCells,
-    slopes: &world_blocks::SlopeShapes,
+    cells: &tilemap::RoomCells,
+    slopes: &tilemap::SlopeShapes,
 ) -> Result<Vec<u8>, Outcome> {
     let mut bytes = u16::from(cells.width()).to_le_bytes().to_vec();
     for (index, cell) in cells.cells().iter().enumerate() {
@@ -244,8 +240,8 @@ const fn placement(placement: DoorPlacement) -> Option<[u16; 2]> {
 
 pub(super) fn fields(
     state: &State,
-    cells: &world_blocks::RoomCells,
-    slopes: &world_blocks::SlopeShapes,
+    cells: &tilemap::RoomCells,
+    slopes: &tilemap::SlopeShapes,
 ) -> Result<Vec<Observation>, Outcome> {
     let view = state.view;
     Ok(vec![
@@ -310,9 +306,8 @@ mod tests {
     #[test]
     fn shaft_grid_projection_checks_the_resolved_mark_even_after_a_seal() {
         let geometry = [[true, false], [false, false]];
-        let slopes = world_blocks::SlopeShapes(
-            [(ShapeNumber(4), world_blocks::SlopeShape::Square(geometry))].into(),
-        );
+        let slopes =
+            tilemap::SlopeShapes([(ShapeNumber(4), tilemap::SlopeShape::Square(geometry))].into());
         let source = Slope {
             shape: 4,
             bit5: true,
@@ -329,7 +324,7 @@ mod tests {
             look: types::Look::default(),
             mark: Mark::Slope(mark),
         };
-        let admit = |cell| world_blocks::RoomCells::new(1, vec![cell]).unwrap();
+        let admit = |cell| tilemap::RoomCells::new(1, vec![cell]).unwrap();
         assert_eq!(
             live_grid(&state, &admit(original.clone()), &slopes).unwrap(),
             [1, 0, 0, 0x80, 0x64]

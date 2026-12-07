@@ -33,7 +33,7 @@ const fn retreat_phase(phase: RidleyPhase) -> bool {
         phase,
         RidleyPhase::Retreating
             | RidleyPhase::CoastingAbove(_)
-            | RidleyPhase::Getaway(types::ceres_getaway::GetawayState::GetawayReady(_))
+            | RidleyPhase::Getaway(boss_ceres_ridley::ceres_getaway::GetawayState::GetawayReady(_))
     )
 }
 
