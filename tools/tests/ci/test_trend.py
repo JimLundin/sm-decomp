@@ -22,7 +22,7 @@ from sm_tools.ci.core.trend import (
 )
 from sm_tools.ci.shell.trend import main_history, measured
 from sm_tools.lane.shell.land import output
-from sm_tools.repository.notes import NOTES
+from sm_tools.repository.core.notes import NOTES
 
 ROOT = Path(__file__).resolve().parent.parent.parent.parent
 FIXTURE_GIT = FrozenOrderedDict({

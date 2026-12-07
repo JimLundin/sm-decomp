@@ -634,13 +634,13 @@ owners its cut-level fields wait for and the indexed cases that still witness pa
 
 The played-alone run, once indexed for M0, accounts for the row's earlier claims. It covers
 42 transition claims on `chain-any-0003-DFD7`: the floor and free-run floor of each of
-`samus-movement`, `samus-appearance`, `world-camera`, `interface-hud`, `game-time`,
+`samus-movement`, `samus-appearance`, `world-camera`, `interface-hud`, `play-time`,
 `boss-ceres-ridley`, `weapons-projectiles`, `enemy-interactions` and `audio-transport`; the
 fourteen camera receipt floors; the three lockstep entries; and the seven CI requirements,
 `ordinary/*` at 183 cuts and `movement/M0-*` at 181. It also covers the seven matching
 prior-claim requirements. Each is accounted for once the run holds through the cuts it claims.
 Claims past cut 184 need the lag cuts as borrowed inputs: `interface-hud` at 225, and
-`game-time`, `boss-ceres-ridley`, `weapons-projectiles` and the receipt frame count at 341 or
+`play-time`, `boss-ceres-ridley`, `weapons-projectiles` and the receipt frame count at 341 or
 more. The row's `run-progress`, `world-blocks`, `world-doors`, `uncompared` and stream-gate
 entries don't depend on the played-alone run.
 

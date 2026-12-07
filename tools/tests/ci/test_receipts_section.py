@@ -11,7 +11,7 @@ from sm_tools.ci.shell.codebase import (
     written,
 )
 from sm_tools.core.engine_runner import Receipt, Result
-from sm_tools.repository.data import ReceiptResult, RunnerReceipt
+from sm_tools.repository.core.data import ReceiptResult, RunnerReceipt
 
 REVISION = "0123456789abcdef0123456789abcdef01234567"
 COMMIT = f"https://github.com/JimLundin/sm-decomp/commit/{REVISION}"

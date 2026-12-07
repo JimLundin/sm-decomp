@@ -3,7 +3,7 @@ lazy from pathlib import Path
 
 from checks.runtime.git import git
 
-from sm_tools.repository.notes import (
+from sm_tools.repository.core.notes import (
     NOTES,
     NOTES_BACKOFF_SECONDS,
     NOTES_FETCHED,

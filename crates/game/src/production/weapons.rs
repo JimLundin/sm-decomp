@@ -1,8 +1,5 @@
 use super::{ProductionFault, Unsupported};
-use crate::{
-    state::video::{NmiBatch, OAM_SPRITES},
-    weapons_projectiles_bridge::PowerContent,
-};
+use crate::{state::video::NmiBatch, weapons_projectiles_bridge::PowerContent};
 use render::budget::Placing;
 use serde::{Deserialize, Serialize};
 use weapons_projectiles as beam;
@@ -365,10 +362,7 @@ pub(super) fn draw_flying(
     let draw = content.draw(&flying).map_err(ProductionFault::Weapons)?;
     let mut batch = drawing.batch.clone();
     let first_sprite = batch.sprites.0;
-    if usize::from(first_sprite)
-        .checked_add(draw.pieces.len())
-        .is_none_or(|end| end >= OAM_SPRITES)
-    {
+    if batch.reaches_the_table_end(&draw) {
         return Err(unsupported(Unsupported::BeamDrawing));
     }
     batch

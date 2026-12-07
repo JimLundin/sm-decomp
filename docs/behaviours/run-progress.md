@@ -437,7 +437,7 @@ percentage (`ItemPercentage`).
   damage, the reserves, the stations that refill her).
 - **What each domain does with what it asks**: whether an item shows, a door is drawn open, a
   boss appears.
-- **[Play time](game-time.md)**, **the options and controls** (F2).
+- **[Play time](play-time.md)**, **the options and controls** (F2).
 
 ## 9. Open questions
 

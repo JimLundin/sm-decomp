@@ -2767,7 +2767,7 @@ the draw's placing. A piece's palette is its own content palette in the baby's d
 other draw replaces it with the palette `PartPalettes` gives. The screen has eight palettes for
 pieces, the piece palettes 0 to 7, and eight for the backgrounds, the background palettes 0
 to 7. The sprite budget
-(game-sprite-budget, #1012) reads each draw's placing and its count of pieces, and gives
+(sprite-budget, #1012) reads each draw's placing and its count of pieces, and gives
 each piece its slot. Its placings, alphabetically: `Capped` (the draw stops when the table
 fills), `Lone` (one sprite by itself) and `Wrapping` (the draw runs on from the table's first
 slot past its end). This part uses two:

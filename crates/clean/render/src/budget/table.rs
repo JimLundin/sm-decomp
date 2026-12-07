@@ -1,6 +1,6 @@
 use core::num;
 
-use super::draws::SlotsUsed;
+use super::draws::{Pieces, SlotsUsed};
 
 const SLOTS_PER_SETTING: u16 = 16;
 const SMALLEST_TABLE: u16 = 16;
@@ -37,6 +37,14 @@ impl TableSize {
     #[must_use]
     pub const fn reach(self) -> u16 {
         self.slots().strict_add(self.slots() / SLOTS_PER_SETTING)
+    }
+
+    #[must_use]
+    pub const fn reaches_the_end(self, used: SlotsUsed, pieces: Pieces) -> bool {
+        match used.0.checked_add(pieces.0) {
+            Some(end) => end >= self.slots(),
+            None => true,
+        }
     }
 
     #[must_use]

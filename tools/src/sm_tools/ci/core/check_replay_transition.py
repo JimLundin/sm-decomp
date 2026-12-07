@@ -3,7 +3,7 @@ lazy from collections.abc import Mapping, Sequence
 
 from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
-lazy from sm_tools.repository.data import BaselineCase
+lazy from sm_tools.repository.core.data import BaselineCase
 
 DESCRIPTION = (
     "Check the historical claim ledger, without executing any game or replay."

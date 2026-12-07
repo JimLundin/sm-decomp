@@ -83,7 +83,7 @@ enum Placed {
 }
 
 fn vectors() -> Vec<Vector> {
-    let text = vector_file::read("game-sprite-budget").unwrap();
+    let text = vector_file::read("sprite-budget").unwrap();
     toml::from_str::<VectorFile>(&text).unwrap().vector
 }
 

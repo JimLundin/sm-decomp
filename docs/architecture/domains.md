@@ -119,9 +119,9 @@ positions, its hits, its effects (shakes, palette, the camera's lead setting).
 | # | Domain | Scope | Rows | Depends | Rounds |
 | --- | --- | --- | --- | --- | ---: |
 | H2 | **The HUD and the mini-map** | what the HUD shows (values from H1, item selection and its cycling, auto reserve sign), the mini-map and exploration from S1's current position and action | cached | E2 | 2 |
-| G1 | **Play time** | `game-time` advances the carried hours, minutes, seconds and frames during eligible play, reading current whole energy from H1 at the ordinary frame opportunity | retained native frame | H1 | 1 |
+| G1 | **Play time** | `play-time` advances the carried hours, minutes, seconds and frames during eligible play, reading current whole energy from H1 at the ordinary frame opportunity | retained native frame | H1 | 1 |
 | G2 | **Shared random sequence** | `shared-random` advances the current shared number once per completed draw | consecutive Ceres gameplay draws | — | 1 |
-| G3 | **The sprite budget** | `game-sprite-budget` places each sprite a frame draws in the 128-entry table, in draw order (the next slot, the table's start again, past its end, or nowhere), and says which slots show nothing once the drawing ends | cached; played `any-fly-to-ceres` | none | 1 |
+| G3 | **The sprite budget** | `sprite-budget` places each sprite a frame draws in the 128-entry table, in draw order (the next slot, the table's start again, past its end, or nowhere), and says which slots show nothing once the drawing ends | cached; played `any-fly-to-ceres` | none | 1 |
 | H3 | **Message boxes** | item texts, the save prompt's yes and no, their lag waits (C5's waits) | cached (item-morph-ball, samus-square-slope-reserve) | E2 | 2 |
 | P1 | **Progress** | events, boss flags, collected items, map stations, the percentage; which room state a room loads | chains | none | 1 |
 | P2 | **Saving and loading; stations** | save stations, the SRAM file and checksums (its encoder, `exact::sram`, is a lane of P2's: [assets.md §3.8](assets.md#38-saves)), the load flow, energy and missile refill stations, map stations | cache `save-memory`, `samus-gunship-save`, `file-copy-clear` | P1, H3 | 3 |
@@ -179,7 +179,7 @@ piece, or `Lone`, a small sprite placed by itself). `exact::oam` is the one enco
 bits and Y to eight, the high table's bits, the lone sprite's low table only, and the frame's
 clear and hide. The order of the draws is behaviour: each drawing domain's spec gives it, and
 game writes the draws in that order. Which slot each piece takes, the 128-entry budget's wrap
-and end included, is G3's ([game-sprite-budget](../behaviours/game-sprite-budget.md)), and the
+and end included, is G3's ([sprite-budget](../behaviours/sprite-budget.md)), and the
 encoder writes the bytes at the slot it gives. What is left, in this order:
 
 1. **The intent view (D16).** A frame's draws go out with it, and a check holds that the kept

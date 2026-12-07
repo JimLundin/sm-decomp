@@ -35,7 +35,8 @@ fn first_smoke_picture_matches_the_prepared_and_published_oam_prefix() {
     };
 
     let rom = Rom::new(std::fs::read(path("SM_ROM")).unwrap()).unwrap();
-    let art = import::room_effects::shaft_burst(rom.lorom()).unwrap();
+    let (content, _) = import::content(&rom).unwrap();
+    let art = content.ceres.shaft_burst;
     let mut batch = NmiBatch::default();
     batch
         .draw_room_effect(&art.smoke[0].sprites, origin)

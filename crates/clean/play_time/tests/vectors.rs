@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::error::Error;
 
-use game_time::{Clock, PlayTime, QualifiedOpportunity};
+use play_time::{Clock, PlayTime, QualifiedOpportunity};
 use serde::Deserialize;
 
 #[derive(Deserialize)]
@@ -30,7 +30,7 @@ enum Source {
 
 #[test]
 fn play_time_vectors() -> Result<(), Box<dyn Error>> {
-    let vectors: Vectors = toml::from_str(&vector_file::read("game-time")?)?;
+    let vectors: Vectors = toml::from_str(&vector_file::read("play-time")?)?;
     let mut completed = HashMap::new();
 
     for vector in vectors.vector {

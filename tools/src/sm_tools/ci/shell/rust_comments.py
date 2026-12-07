@@ -10,7 +10,7 @@ from checks.rules.repository.comment_rule import comment_issues, file_issues
 from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from standards_rust.rules.catalog import RUST_RULES
 
-from sm_tools.repository import rust
+from sm_tools.repository.core import rust
 from sm_tools.shell.process import checked
 from sm_tools.shell.repository_data import crate_domains
 

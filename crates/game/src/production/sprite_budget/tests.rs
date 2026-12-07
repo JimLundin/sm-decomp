@@ -34,6 +34,13 @@ fn pieces(count: u16, placing: intent::Placing) -> SpriteDraw {
 }
 
 #[test]
+fn a_picture_reaches_the_table_end_from_its_last_slot_on() {
+    let reaches = |count| from(100).reaches_the_table_end(&pieces(count, SMALL));
+    assert_eq!([reaches(27), reaches(28), reaches(29)], [false, true, true]);
+    assert!(from(128).reaches_the_table_end(&pieces(0, SMALL)));
+}
+
+#[test]
 fn a_capped_picture_loses_the_pieces_past_a_full_table() {
     let mut batch = from(126);
     batch
