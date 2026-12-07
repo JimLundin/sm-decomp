@@ -216,7 +216,7 @@ placement. Unmodelled actor families and effect kinds require their own capabili
 
 #### Order that matters for the sprite budget
 
-These rows use [the sprite budget](game-sprite-budget.md). Each contribution retains the
+These rows use [the sprite budget](sprite-budget.md). Each contribution retains the
 owner's placing, piece counts and within-row order. Stable slots rank figures within their row.
 
 | Contribution, earliest first | Ordinary play | Passage | Within the row |

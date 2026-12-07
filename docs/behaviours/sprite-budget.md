@@ -4,7 +4,7 @@ Mechanisms: types::sprite_budget
 
 A frame shows at most a table's worth of sprites. Each picture drawn in the frame takes the
 table's next slots, and what happens at the table's end decides which sprites a crowded frame
-loses. [Vectors](../../scenarios/vectors/game-sprite-budget.toml).
+loses. [Vectors](../../scenarios/vectors/sprite-budget.toml).
 
 ## Header
 
@@ -196,7 +196,7 @@ the frame's first sprites under `Wrapping`.
 
 ## Source references
 
-- [src/frame.rs](../../crates/clean/game_sprite_budget/src/frame.rs)
+- [src/frame.rs](../../crates/clean/sprite_budget/src/frame.rs)
   - `CappedDrawStopsWhenFull` (`Drawn::unshown`, `capped`)
   - `FrameBeginsEmpty` (`begin_frame`)
   - `LeftoverSlotsShowNothing` (`finish_frame`)
@@ -205,7 +205,7 @@ the frame's first sprites under `Wrapping`.
   - `PastTheReachRefused` (`PastTheReach`, `draw`)
   - `WrappingDrawTakesTheNextSlots` (`wrapping`)
   - `WrappingDrawWraps` (`wrapping`)
-- [src/table.rs](../../crates/clean/game_sprite_budget/src/table.rs)
+- [src/table.rs](../../crates/clean/sprite_budget/src/table.rs)
   - `PastTheEndLandsBeyond` (`Placement::Beyond`, `SLOTS_PER_SETTING`)
   - `PastTheReachRefused` (`TableSize::reach`)
   - `WrappingDrawTakesTheNextSlots` (`LARGEST_TABLE`, `REFERENCE_SLOTS`, `SMALLEST_TABLE`)

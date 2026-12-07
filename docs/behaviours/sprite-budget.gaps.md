@@ -1,6 +1,6 @@
 # The sprite budget: integration gaps
 
-Where wiring [the spec](game-sprite-budget.md)'s model into the engine finds something that
+Where wiring [the spec](sprite-budget.md)'s model into the engine finds something that
 doesn't fit (MODEL §5). The integrator files them; the observer answers them in the spec, or in
 the spec of the domain the gap belongs to.
 

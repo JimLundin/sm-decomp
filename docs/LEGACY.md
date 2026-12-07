@@ -130,7 +130,7 @@ The following limits belong to retained clean models or content readers:
   A draw past the table's reach (`PastTheReachRefused`, where the original writes over the
   table's own count) and a producer's leftover X write once the table is full are refused the
   same way. No cached row fills the table before such a draw. See the
-  [sprite budget's gaps](behaviours/game-sprite-budget.gaps.md).
+  [sprite budget's gaps](behaviours/sprite-budget.gaps.md).
 - **The grapple on a bomb, super missile or power bomb block.** The clean blocks contract
   treats the grapple by its declared kind. The original can reuse the last projectile's
   weapon value and start one of these reactions. That stale-value behaviour is not modeled.
