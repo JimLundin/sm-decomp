@@ -13,6 +13,7 @@ use scenes::blackout::{
     WaitPasses, WorkPass, advance,
 };
 use serde::Deserialize;
+use sound::{MusicChange, MusicDelay, MusicRequest};
 use types::options::Language;
 use types::save_files::ExploredCells;
 use types::supplies::{Ammo, Reserve, ReserveMode, Stock, Supplies};
@@ -350,7 +351,11 @@ const fn request_name(request: &Request) -> Option<&'static str> {
         Request::DisableShaftInterrupts => "DisableShaftInterrupts",
         Request::PrepareSpriteOnly => "PrepareSpriteOnly",
         Request::CaptureEscapeSave(_) => "CaptureEscapeSave",
-        Request::StopMusic(_) => "StopMusic",
+        Request::Music(MusicRequest {
+            change: MusicChange::Silence,
+            delay: MusicDelay::Usual,
+        }) => "StopMusic",
+        Request::Music(_) => "Music",
         Request::Silence(SoundChannel::One) => "SilenceOne",
         Request::Silence(SoundChannel::Two) => "SilenceTwo",
         Request::Silence(SoundChannel::Three) => "SilenceThree",

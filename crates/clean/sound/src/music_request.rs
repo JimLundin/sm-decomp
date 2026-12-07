@@ -21,6 +21,11 @@ bounded_quantity! {
 
 impl MusicPasses {
     pub const USUAL: Self = Self(Bounded::LOWEST);
+
+    #[must_use]
+    pub const fn of<const PASSES: u16>() -> Self {
+        Self(Bounded::constant::<PASSES>())
+    }
 }
 
 bounded_quantity! {
@@ -67,11 +72,6 @@ impl MusicSet {
     pub const fn new(name: Cow<'static, str>) -> Self {
         Self(name)
     }
-
-    #[must_use]
-    pub fn name(&self) -> &str {
-        &self.0
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -90,11 +90,6 @@ impl MusicTrack {
     #[must_use]
     pub const fn new(name: Cow<'static, str>) -> Self {
         Self(name)
-    }
-
-    #[must_use]
-    pub fn name(&self) -> &str {
-        &self.0
     }
 }
 
@@ -201,9 +196,9 @@ impl MusicRequestState {
     };
 
     pub fn pass(&mut self, pass: MusicPass, work: impl FnOnce(&mut Self)) -> MusicPassReport {
-        let selection = if pass.service { self.serve() } else { None };
+        let selection = self.serve(pass);
         work(self);
-        let effects_held = pass.effect_step && self.effects_held();
+        let effects_held = self.effect_step(pass);
         MusicPassReport {
             selection,
             effects_held,
@@ -253,7 +248,15 @@ impl MusicRequestState {
         }
     }
 
-    fn serve(&mut self) -> Option<MusicChange> {
+    fn serve(&mut self, pass: MusicPass) -> Option<MusicChange> {
+        if pass.service {
+            self.oldest_counts_down()
+        } else {
+            None
+        }
+    }
+
+    fn oldest_counts_down(&mut self) -> Option<MusicChange> {
         match self.countdown {
             MusicCountdown::NotStarted => {
                 self.countdown = MusicCountdown::of_oldest(&self.waiting);
@@ -291,6 +294,10 @@ impl MusicRequestState {
     fn set_takes_effect(&mut self, set: MusicSet) {
         self.set = Some(set);
         self.countdown = MusicCountdown::NotStarted;
+    }
+
+    const fn effect_step(&mut self, pass: MusicPass) -> bool {
+        pass.effect_step && self.effects_held()
     }
 
     const fn effects_held(&mut self) -> bool {
