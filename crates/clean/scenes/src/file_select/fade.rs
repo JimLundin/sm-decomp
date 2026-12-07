@@ -1,6 +1,7 @@
 use types::file_select::{MenuPhase, MenuState};
-use types::light::{FadeRow, Progress, ScreenLight, fade};
+use types::light::{FadeRow, Progress, ScreenLight};
 
+use crate::fading::fades;
 use crate::file_select::report::FileSelectReport;
 
 pub fn frame(
@@ -9,10 +10,7 @@ pub fn frame(
     row: FadeRow,
     then: MenuPhase,
 ) -> FileSelectReport {
-    let fading = fade(*screen, menu.fade_wait, row);
-    *screen = fading.light;
-    menu.fade_wait = fading.count;
-    if fading.progress == Progress::Done {
+    if fades(screen, &mut menu.fade_wait, row) == Progress::Done {
         menu.phase = then;
     }
     FileSelectReport::NOTHING

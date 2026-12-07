@@ -1,10 +1,9 @@
 use crate::explosion::state::{
     DarkFrames, ExplosionScene, ExplosionStage, ExplosionState, PlaneView,
 };
+use crate::fading::fades;
 use types::Pair;
-use types::light::{
-    AtEnd, Due, FadeCount, FadeRow, Levels, Pace, Progress, ScreenLight, Way, fade,
-};
+use types::light::{AtEnd, Due, FadeCount, FadeRow, Levels, Pace, Progress, ScreenLight, Way};
 use types::plane::{PlaneAngle, PlanePose, PlaneZoom};
 
 use crate::explosion::events::{MusicDelay, SceneEvent, StationMusic};
@@ -88,10 +87,7 @@ pub const fn await_music(state: &mut ExplosionState, music: TrackReply) {
 pub fn brighten(state: &mut ExplosionState) {
     plane::drift(&mut state.pose);
     plane::recede(&mut state.pose);
-    let faded = fade(state.light, state.fade, STATION_BRIGHTENS);
-    state.light = faded.light;
-    state.fade = faded.count;
-    if faded.progress == Progress::Done {
+    if fades(&mut state.light, &mut state.fade, STATION_BRIGHTENS) == Progress::Done {
         state.stage = ExplosionStage::Station;
     }
 }
