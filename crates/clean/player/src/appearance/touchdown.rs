@@ -5,7 +5,7 @@ use crate::appearance::dust::{DustArrival, DustClip, DustDrawing, RoomPoint};
 use crate::appearance::inputs::Figure;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum HerMoves {
+pub enum AppearanceMoves {
     Held,
     Moved {
         pose_change: Option<Figure>,
@@ -29,7 +29,7 @@ pub struct UnsupportedAir;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MissingHalfHeight(pub Figure);
 
-impl HerMoves {
+impl AppearanceMoves {
     pub fn dust_drawing(
         self,
         view: RoomPoint,

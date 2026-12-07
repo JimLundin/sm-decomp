@@ -6,10 +6,10 @@ use import::samus::clips::{Clips, Imported};
 use import::samus::rom_tables::records::animation::AnimationFrame;
 use import::samus::rom_tables::records::{MovementType, Poses};
 use player::appearance::{
-    Activity, Animation, AppearanceState, CannonDelay, Charge, ChargeGlowPosition, ColourSequences,
-    Dash, Frame, FramePart, Frames, GrappleActivity, HurtCount, Inputs, ItemControls, Laps,
-    LapsLeft, Liquid, MoveEvent, PaletteOpportunity, Playhead, PulseObservations, Reading, Suit,
-    VisorDelay, VisorStep,
+    Activity, Animation, AppearanceFrame, AppearanceState, CannonDelay, Charge, ChargeGlowPosition,
+    ColourSequences, Dash, FramePart, Frames, GrappleActivity, HurtCount, Inputs, Laps, LapsLeft,
+    Liquid, MoveEvent, PaletteOpportunity, Playhead, PulseObservations, Reading, Suit, VisorDelay,
+    VisorStep,
 };
 use types::{Action, BoostStage, Item, Set, WholeEnergy};
 
@@ -291,7 +291,7 @@ pub(super) fn animation_owner(
     Ok((animation(wram, imported)?, imported.figure))
 }
 
-pub fn input(prior: &[u8], content: &Content) -> Result<Frame, Outcome> {
+pub fn input(prior: &[u8], content: &Content) -> Result<AppearanceFrame, Outcome> {
     let imported = figure(prior, content)?;
     let held = word(prior, 0x008b)?;
     let shoot_held = (held & word(prior, 0x09b2)?) != 0;
@@ -330,10 +330,10 @@ pub fn input(prior: &[u8], content: &Content) -> Result<Frame, Outcome> {
     ] {
         parts[part] = true;
     }
-    Ok(Frame {
+    Ok(AppearanceFrame {
         inputs,
         parts,
-        item_controls: ItemControls::Skipped,
+        item_controls: types::item_controls::ItemControlOutcome::Skipped,
         palette: PaletteOpportunity::Absent,
     })
 }

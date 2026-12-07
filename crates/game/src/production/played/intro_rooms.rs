@@ -10,7 +10,7 @@ use rooms::intro_rooms::RoomCue;
 pub use rooms::intro_rooms::state::RoomStart as Start;
 use rooms::intro_rooms::state::{CollisionGrid, IntroActor};
 use serde::{Deserialize, Serialize};
-use types::item_controls::ItemControls;
+use types::item_controls::{ItemControlAnswer, ItemControlOutcome, ItemControls};
 use types::playback::{ScenePhase, TimelinePlace};
 use types::room_cell::RoomCell;
 use types::supplies::{self, Selectable};
@@ -127,7 +127,7 @@ impl Actor {
                 Some(player::appearance::StandingPlacement {
                     figure: placed,
                     remembered: self.turns.poses.last,
-                    start_slowdown: player::appearance::Slowdown::NONE,
+                    start_slowdown: player::appearance::ClipSlowdown::NONE,
                 }),
                 self.samus.figure,
                 appearance,
@@ -328,17 +328,15 @@ impl State {
                     charge: motion.charge,
                     hurt: motion.hurt,
                     item_controls: match item_controls {
-                        ItemControls::Ran => player::appearance::ItemControls::Ran(
-                            player::appearance::ItemControlAnswer {
-                                before: selected,
-                                after: selected,
-                                eligibility: player::appearance::ControlEligibility::Eligible,
-                            },
-                        ),
-                        ItemControls::Skipped => player::appearance::ItemControls::Skipped,
+                        ItemControls::Ran => ItemControlOutcome::Ran(ItemControlAnswer {
+                            eligible: true,
+                            before: selected,
+                            after: selected,
+                        }),
+                        ItemControls::Skipped => ItemControlOutcome::Skipped,
                     },
                     view_left: core::num::Wrapping(0),
-                    getaway_slowdown: player::movement::Slowdown::NONE,
+                    getaway_slowdown: player::movement::GetawaySlowdown::NONE,
                     getaway_carry: types::ZERO,
                 },
                 &world,
@@ -366,7 +364,7 @@ impl State {
         }
         actor
             .samus
-            .played(her.samus, &her, samus::jump_button(pad.held));
+            .played(her.samus, &her, player::movement::JumpButton::of(pad.held));
         actor.carry.demo = pad;
         self.phase = Some(Phase::Played(active));
         Ok(FirstTurn {
@@ -380,8 +378,8 @@ impl State {
 pub struct Motion<'a> {
     pub movement: &'a super::MovementContent,
     pub appearance: &'a super::AppearanceContent,
-    pub movement_rules: &'a player::movement::Rules,
-    pub appearance_rules: &'a player::appearance::Rules,
+    pub movement_rules: &'a player::movement::MovementRules,
+    pub appearance_rules: &'a player::appearance::AppearanceRules,
     pub items: types::Set<types::Item>,
     pub sounds_waiting: player::appearance::SoundsWaiting,
     pub charge: player::appearance::Charge,
@@ -439,8 +437,8 @@ pub struct ScopedContent {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ScopedRules {
-    pub movement: player::movement::Rules,
-    pub appearance: player::appearance::Rules,
+    pub movement: player::movement::MovementRules,
+    pub appearance: player::appearance::AppearanceRules,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

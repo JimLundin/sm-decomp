@@ -23,7 +23,7 @@ pub struct Context {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Rules {
-    pub health: player::health::Rules,
+    pub health: player::health::HealthRules,
     pub hud: hud::Rules,
 }
 

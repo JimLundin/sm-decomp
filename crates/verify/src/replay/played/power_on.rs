@@ -255,8 +255,8 @@ impl Run {
                 actors: Some(front_end::ActorsContent {
                     room: crate::replay::intro_rooms::room_content(path, &rom)?.0,
                     rules: game::production::played::intro_rooms::ScopedRules {
-                        movement: player::movement::Rules::default(),
-                        appearance: player::appearance::Rules::VANILLA,
+                        movement: player::movement::MovementRules::default(),
+                        appearance: player::appearance::AppearanceRules::VANILLA,
                     },
                     encounter: assets.scenes.flashback.clone(),
                     discovery: Some(

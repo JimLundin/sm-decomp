@@ -1496,8 +1496,8 @@ pose history after this comparison.
   - `OrdinaryBodyPicture` (`BodyDraw`, `BodyDrawing`, `BodyDrawing::picture`, `BodyLook`,
     `ChestPiece`, `MissingLook`, `RotatingView`, `StepPicture`)
 - [src/appearance/cannon.rs](../../crates/clean/player/src/appearance/cannon.rs)
-  - `CannonItemDelay` (`CannonDelay`, `CannonDelay::after`, `ControlEligibility`,
-    `ItemControlAnswer`, `ItemControls`)
+  - `CannonItemDelay` (`CannonDelay`, `CannonDelay::after`; `types::item_controls`'s
+    `ItemControlAnswer` and `ItemControlOutcome`)
   - `CannonReadinessReset` (`CannonDelay`, `CannonDelay::INITIAL`, `INITIAL_FRAMES`)
 - [src/appearance/clip.rs](../../crates/clean/player/src/appearance/clip.rs)
   - `FootContact` (`Clip::contacts`)
@@ -1514,7 +1514,7 @@ pose history after this comparison.
   - `OrdinaryBodyPicture` (`ShaftView::project`)
 - [src/appearance/flicker.rs](../../crates/clean/player/src/appearance/flicker.rs)
   - `ProtectionFlicker` (`OrdinaryBodyDraw::body_drawn`)
-  - `PushAtTheDraw` (`PushTime::at_the_draw`)
+  - `PushAtTheDraw` (`push_at_the_draw`)
 - [src/appearance/hurt.rs](../../crates/clean/player/src/appearance/hurt.rs)
   - `HurtColours` (`HURT_SOUND_COUNT`, module, `PULSE`, `Pulsed`, `SPIN_AGAIN_COUNT`, `drawn`,
     `pulse`, `pushed`, `spin_again`)
@@ -1572,8 +1572,8 @@ pose history after this comparison.
   - `WallJumpDust` (`AppearanceState`, `AppearanceState::draw_wall_jump_dust`)
   - `WallJumpDustPicture` (`AppearanceState::draw_wall_jump_dust`)
 - [src/appearance/touchdown.rs](../../crates/clean/player/src/appearance/touchdown.rs)
-  - `DustArrives` (`HerMoves`, `HerMoves::dust_drawing`, `MissingHalfHeight`)
-  - `TouchdownAtmosphere` (`Air`, `HerMoves`, `HerMoves::landing_atmosphere`,
+  - `DustArrives` (`AppearanceMoves`, `AppearanceMoves::dust_drawing`, `MissingHalfHeight`)
+  - `TouchdownAtmosphere` (`Air`, `AppearanceMoves`, `AppearanceMoves::landing_atmosphere`,
     `LandingAtmosphereCleared`, `UnsupportedAir`)
 - [src/appearance/update.rs](../../crates/clean/player/src/appearance/update.rs)
   - `AtTheDoor` (`update`)

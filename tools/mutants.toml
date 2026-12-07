@@ -829,7 +829,7 @@ name = "played-leap-letgo-jump-held"
 responsibility = "played"
 file = "crates/game/src/production/played/samus.rs"
 before = "pad: inputs.held,"
-after = "pad: if samus.run.dashing == Dashing::On && samus.pose.action == types::Action::Leaping { types::Buttons(inputs.held.0 | types::button::JUMP.0) } else { inputs.held },"
+after = "pad: if samus.run.dashing == player::movement::Dashing::On && samus.pose.action == types::Action::Leaping { types::Buttons(inputs.held.0 | types::button::JUMP.0) } else { inputs.held },"
 case = "played chain-any-0006-E0B5 0 867"
 
 [[fault]]
@@ -1332,8 +1332,8 @@ name = "played-intro-cannon-controls-ineligible"
 rule = "samus-appearance/CannonItemDelay"
 responsibility = "played"
 file = "crates/game/src/production/played/intro_rooms.rs"
-before = "eligibility: player::appearance::ControlEligibility::Eligible,"
-after = "eligibility: player::appearance::ControlEligibility::Ineligible,"
+before = "eligible: true,"
+after = "eligible: false,"
 case = "played any-power-on 0 2220"
 
 [[fault]]

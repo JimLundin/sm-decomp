@@ -192,7 +192,9 @@ def test_shared_executable_restores_in_a_fresh_process_and_credits_each_rule(
     monkeypatch.setattr(check_mutants, "run_case", replay)
     executable = tmp_path / "immutable"
     frozen = capture(tmp_path, scratch_files)
-    assert replay_selectable(Build(tmp_path, executable, {}), faults, frozen, 1)
+    assert not replay_selectable(
+        Build(tmp_path, executable, {}), faults, frozen, 1
+    )
     assert requests == [
         (executable, ordinal) for ordinal in (None, "1", None, "2", None)
     ]
@@ -243,8 +245,11 @@ def test_parallel_faults_report_each_verdict_whole_in_manifest_order(
 
     monkeypatch.setattr(check_mutants, "run_case", replay)
     frozen = capture(tmp_path, scratch_files)
-    assert not replay_selectable(
+    assert replay_selectable(
         Build(tmp_path, tmp_path / "tools", {}), faults, frozen, 4
+    ) == (
+        f"SURVIVED survivor: {CASE} status=pass exit=0",
+        f"INVALID invalid: {CASE} status=unsupported exit=1",
     )
     assert waited == [True]
     lines = FrozenList(

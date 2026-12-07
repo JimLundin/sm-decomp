@@ -1,6 +1,6 @@
 use types::{Action, Aim, Body, LandedFrom, Pose};
 
-use crate::appearance::clip::{Clip, Slowdown, Step};
+use crate::appearance::clip::{Clip, ClipSlowdown, Step};
 use crate::appearance::inputs::{Figure, Inputs, MoveEvent};
 use crate::appearance::state::Playhead;
 
@@ -151,10 +151,10 @@ pub fn start(played: Playhead, from: Figure, inputs: &Inputs, clip_after: &Clip)
     Playhead::on(step, clip_after.hold(step), &slowdowns)
 }
 
-fn hand_over_slowdown(inputs: &Inputs) -> Slowdown {
+fn hand_over_slowdown(inputs: &Inputs) -> ClipSlowdown {
     if inputs.moves[MoveEvent::HandedOver] {
         inputs.liquid.step_slowdown
     } else {
-        Slowdown::NONE
+        ClipSlowdown::NONE
     }
 }

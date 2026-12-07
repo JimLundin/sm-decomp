@@ -1,5 +1,6 @@
 import re
 from dataclasses import dataclass
+lazy from collections.abc import Sequence
 
 from ordered.types import FrozenList, FrozenOrderedSet
 
@@ -15,6 +16,13 @@ SUMMARY = re.compile(
 )
 LIST_SUMMARY = re.compile(r"^(\d+) tests?, \d+ benchmarks?$", re.MULTILINE)
 LISTED = ": test"
+PANIC = re.compile(r"^thread .* panicked at (\S+:\d+:\d+):$", re.MULTILINE)
+FAILURES = FrozenList((
+    "TEST FAILURE ",
+    "MISSING TEST ",
+    "MISSING REQUIRED WITNESS ",
+    "INFRASTRUCTURE FAILURE",
+))
 
 
 @dataclass(frozen=True, slots=True)
@@ -75,6 +83,26 @@ def single_test(name: str, included: str) -> FrozenList[str]:
     return FrozenList((name, "--exact", included, "--color", "never"))
 
 
+def panic_site(status: int, stdout: str) -> str:
+    found = PANIC.search(stdout) if status else None
+    return f" at {found.group(1)}" if found else ""
+
+
+def completion(
+    verdict: Verdict, name: str, status: int, stdout: str
+) -> Completion:
+    reproduce = FrozenList((
+        f"Reproduce with uv run --locked --project tools run witnesses {name}",
+    ))
+    return Completion(
+        passed=status == 0,
+        lines=FrozenList((
+            f"{verdict.label} {name}{panic_site(status, stdout)}",
+            *(reproduce if status else ()),
+        )),
+    )
+
+
 def verdict_without_output(name: str, status: int, stdout: str) -> Completion:
     summary = SUMMARY.findall(stdout)
     for verdict in VERDICTS:
@@ -83,16 +111,7 @@ def verdict_without_output(name: str, status: int, stdout: str) -> Completion:
             and summary == [(verdict.summary, *verdict.counts)]
             and f"test {name} ... {verdict.summary}" in stdout.splitlines()
         ):
-            reproduce = FrozenList((
-                f"Reproduce with uv run --locked --project tools run witnesses {name}",
-            ))
-            return Completion(
-                passed=status == 0,
-                lines=FrozenList((
-                    f"{verdict.label} {name}",
-                    *(reproduce if status else ()),
-                )),
-            )
+            return completion(verdict, name, status, stdout)
     message = (
         f"{name}: libtest did not complete the required test (exit {status})"
     )
@@ -102,3 +121,11 @@ def verdict_without_output(name: str, status: int, stdout: str) -> Completion:
 def passed(results: FrozenList[bool], *, selected: bool) -> str:
     label = "Selected tests" if selected else "Required witnesses"
     return f"{label} passed: {sum(results)}/{len(results)}"
+
+
+def failures(log: Sequence[str]) -> FrozenList[str]:
+    return FrozenList(
+        line
+        for line in log
+        if any(line.startswith(label) for label in FAILURES)
+    )

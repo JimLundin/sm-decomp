@@ -1,10 +1,10 @@
+use crate::appearance::{DashReport, MoveEvent};
 use crate::movement::collide::{Bounds, Moved, Probe, Stop};
 use crate::movement::getaway::{DeferredMotion, Getaway};
 use crate::movement::jump_held::JumpHeld;
 use crate::movement::knockback::Knockback;
-use crate::movement::run::Dashing;
 use crate::movement::run::Run;
-use crate::movement::tick::{Frame, Tick};
+use crate::movement::tick::{MovementFrame, Tick};
 use crate::movement::vertical::Vertical;
 use types::{Action, Aim, Body, Buttons, Cell, Facing, Fixed, Hit, Item, Pose, Position};
 use types::{Set, Sprite, Touch, World, ZERO, button::SHOOT};
@@ -109,13 +109,24 @@ pub struct Outcome {
     pub placed: Option<Fixed>,
     pub position_after_moves: Position,
     pub rising: bool,
-    pub dashing_after_moves: Dashing,
-    pub dash_began: bool,
-    pub dash_lost: bool,
+    pub dash: DashReport,
     pub handed_over: bool,
     pub heading_down: bool,
     pub vertical_speed_after_moves: Fixed,
     pub push_started: bool,
+}
+
+impl Outcome {
+    #[must_use]
+    pub fn appearance_moves(&self) -> Set<MoveEvent> {
+        let mut moves = Set::default();
+        moves[MoveEvent::StandingRestart] = self.standing_animation == StandingAnimation::Restarts;
+        moves[MoveEvent::WallJumpReadied] = self.wall_test == WallTest::Readied;
+        moves[MoveEvent::HandedOver] = self.handed_over;
+        moves[MoveEvent::PushStarted] = self.push_started;
+        moves[MoveEvent::ForcedRecoil] = self.deferred_motion == DeferredMotion::Clear;
+        moves
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -137,7 +148,7 @@ impl Samus {
         self.knockback.take(Some(hit));
     }
 
-    pub(crate) fn rides_the_elevator(&self, f: &Frame) -> bool {
+    pub(crate) fn rides_the_elevator(&self, f: &MovementFrame) -> bool {
         self.pose.facing == Facing::Screen && f.elevator_moving
     }
 

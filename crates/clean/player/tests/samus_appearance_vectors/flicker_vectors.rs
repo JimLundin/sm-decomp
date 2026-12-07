@@ -1,6 +1,7 @@
 use player::appearance::OrdinaryBodyDraw;
+use player::health::ProtectionFrames;
 use serde::Deserialize;
-use types::Parity;
+use types::{Parity, PushFrames};
 
 use super::read_file;
 
@@ -11,8 +12,8 @@ pub struct FlickerVector {
     source: String,
     #[serde(rename = "entries")]
     pub(super) _entries: Vec<String>,
-    protection_while_drawn: u16,
-    push_time: u16,
+    protection_while_drawn: ProtectionFrames,
+    push_time: PushFrames,
     timed_special_colour: bool,
     parity: Parity,
     body_drawn: bool,
@@ -27,8 +28,8 @@ fn protection_flicker_vectors() {
     let (file, _) = read_file();
     for vector in &file.protection_flicker {
         let drawing = OrdinaryBodyDraw {
-            protected_while_drawn: vector.protection_while_drawn > 0,
-            push_time_left: vector.push_time > 0,
+            protection_while_drawn: vector.protection_while_drawn,
+            push_time: vector.push_time,
             timed_special_colour: vector.timed_special_colour,
             finished_frame_parity: vector.parity,
         };

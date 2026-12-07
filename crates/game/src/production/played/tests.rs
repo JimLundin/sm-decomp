@@ -81,7 +81,7 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
                 whole: types::WholeEnergy::new(99).unwrap(),
                 fraction: 0,
             },
-            pending_loss: player::health::EnergyLoss {
+            pending_loss: player::health::EnergyAmount {
                 whole: types::WholeEnergy::ZERO,
                 fraction: 0,
             },
@@ -393,11 +393,11 @@ fn hud_pictures() -> HudPictures {
 
 pub(super) fn rules() -> Rules {
     Rules {
-        movement: player::movement::Rules::default(),
-        appearance: player::appearance::Rules::VANILLA,
+        movement: player::movement::MovementRules::default(),
+        appearance: player::appearance::AppearanceRules::VANILLA,
         camera: CameraRules::new(::camera::Rules::REFERENCE),
         doors: rooms::doors::Rules::default(),
-        health: player::health::Rules::REFERENCE,
+        health: player::health::HealthRules::REFERENCE,
         hud: hud::Rules::reference(),
         ceres: boss_ceres_ridley::Rules::default(),
         arrival: scenes::arrival::Rules::REFERENCE,

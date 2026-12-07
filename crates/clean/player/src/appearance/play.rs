@@ -2,7 +2,7 @@ use types::{BoostStage, Item};
 
 use crate::appearance::clip::{Branch, Clip, Control, Hold, Instruction, Pace, Paces, Step};
 use crate::appearance::inputs::Inputs;
-use crate::appearance::rules::Rules;
+use crate::appearance::rules::AppearanceRules;
 use crate::appearance::run::{boosting_lap_stage, hold_on, next_stage, stride};
 use crate::appearance::sounds::{Sound, Spin};
 use crate::appearance::state::{Animation, Laps, LapsLeft, Playhead, RunDown};
@@ -11,7 +11,7 @@ pub struct ClipPlay<'a> {
     pub inputs: &'a Inputs,
     pub clip: &'a Clip,
     pub paces: &'a Paces,
-    pub rules: &'a Rules,
+    pub rules: &'a AppearanceRules,
 }
 
 impl ClipPlay<'_> {

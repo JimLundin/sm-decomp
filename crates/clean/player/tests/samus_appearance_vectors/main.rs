@@ -15,11 +15,12 @@ use std::collections::BTreeMap;
 
 use enum_map::EnumMap;
 use player::appearance::{
-    Activity, Ahead, Animation, AppearanceContent, AppearanceState, Branch, CannonDelay, Charge,
-    ChargeGlowPosition, Clip, ColourSequences, Control, Dash, Figure, Frame, FrameOutputs,
-    FramePart, Frames, Hold, HurtCount, Inputs, Instruction, ItemControls, Laps, LapsLeft, Liquid,
-    MissingClip, MoveEvent, Pace, Paces, PaletteOpportunity, Playhead, PulseColours, Rules,
-    ShownFrames, Slowdown, Sound, SoundsWaiting, Step, VisorDelay, VisorStep, update,
+    Activity, Ahead, Animation, AppearanceContent, AppearanceFrame, AppearanceRules,
+    AppearanceState, Branch, CannonDelay, Charge, ChargeGlowPosition, Clip, ClipSlowdown,
+    ColourSequences, Control, Dash, Figure, FrameOutputs, FramePart, Frames, Hold, HurtCount,
+    Inputs, Instruction, Laps, LapsLeft, Liquid, MissingClip, MoveEvent, Pace, Paces,
+    PaletteOpportunity, Playhead, PulseColours, ShownFrames, Sound, SoundsWaiting, Step,
+    VisorDelay, VisorStep, update,
 };
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -415,8 +416,8 @@ fn shown(frames: u8) -> ShownFrames {
         .unwrap_or_else(|| panic!("expected 1 to 126 frames shown, found {frames}"))
 }
 
-fn slowdown(frames: u8) -> Slowdown {
-    Slowdown::new(frames)
+fn slowdown(frames: u8) -> ClipSlowdown {
+    ClipSlowdown::new(frames)
         .unwrap_or_else(|| panic!("expected a slowdown of 0 to 3 frames, found {frames}"))
 }
 
@@ -449,9 +450,9 @@ fn vertical_speed(text: &str) -> Fixed {
     }
 }
 
-fn rules(given: &RulesTable) -> Rules {
-    let game = Rules::VANILLA;
-    Rules {
+fn rules(given: &RulesTable) -> AppearanceRules {
+    let game = AppearanceRules::VANILLA;
+    AppearanceRules {
         breathing_threshold: given
             .breathing_threshold
             .unwrap_or(game.breathing_threshold),
@@ -551,12 +552,12 @@ fn after_state(given: &After, before: AppearanceState) -> AppearanceState {
     })
 }
 
-fn frame(given: &VectorInputs, mut parts: Set<FramePart>) -> Frame {
+fn frame(given: &VectorInputs, mut parts: Set<FramePart>) -> AppearanceFrame {
     parts[FramePart::Preparation] |= given.prepared;
-    Frame {
+    AppearanceFrame {
         inputs: inputs(given),
         parts,
-        item_controls: ItemControls::Skipped,
+        item_controls: types::item_controls::ItemControlOutcome::Skipped,
         palette: PaletteOpportunity::Absent,
     }
 }
@@ -575,9 +576,9 @@ fn kept(state: AppearanceState) -> AppearanceState {
 
 fn play(
     state: AppearanceState,
-    frame: &Frame,
+    frame: &AppearanceFrame,
     content: &impl AppearanceContent,
-    rules: &Rules,
+    rules: &AppearanceRules,
 ) -> (AppearanceState, FrameOutputs) {
     let (after, outputs) = update(kept(state), frame, content, rules)
         .unwrap_or_else(|MissingClip(figure)| panic!("expected a clip for {figure:?}"));
@@ -816,7 +817,7 @@ fn every_adjusted_vector_exercises_parameters() {
     let fixed: Vec<String> = file
         .vector
         .iter()
-        .filter(|vector| rules(&vector.rules) != Rules::VANILLA)
+        .filter(|vector| rules(&vector.rules) != AppearanceRules::VANILLA)
         .flat_map(|vector| {
             vector
                 .entries
@@ -843,7 +844,7 @@ fn a_figure_with_no_clip_is_given_back() {
     let none = library.without_clips();
     let state = initialized();
     assert_eq!(
-        update(state, &frame, &none, &Rules::VANILLA),
+        update(state, &frame, &none, &AppearanceRules::VANILLA),
         Err(MissingClip(frame.inputs.figure)),
         "expected the starting figure missing"
     );
@@ -857,7 +858,7 @@ fn a_figure_with_no_clip_is_given_back() {
         library: &library,
     };
     assert_eq!(
-        update(state, &frame, &only_start, &Rules::VANILLA),
+        update(state, &frame, &only_start, &AppearanceRules::VANILLA),
         Err(MissingClip(frame.inputs.figure_after)),
         "expected the figure she takes missing"
     );
@@ -871,7 +872,7 @@ fn part_of(kind: OpportunityKind) -> FramePart {
     }
 }
 
-fn check_contact(outputs: &FrameOutputs, frame: &Frame, at_start: Animation, id: &str) {
+fn check_contact(outputs: &FrameOutputs, frame: &AppearanceFrame, at_start: Animation, id: &str) {
     let Some(contact) = outputs.contact else {
         return;
     };
@@ -897,7 +898,7 @@ fn run_opportunity(vector: &OpportunityVector, library: &Library) {
     let before = before_state(&vector.before, untouched());
     let frame = frame(given, set_of([part]));
     let content = moving_content(id, given, library);
-    let (after, outputs) = play(before, &frame, &content, &Rules::VANILLA);
+    let (after, outputs) = play(before, &frame, &content, &AppearanceRules::VANILLA);
     assert_eq!(
         after,
         after_state(&vector.after, before),
@@ -947,7 +948,7 @@ const fn frame_part(name: PartName) -> FramePart {
     }
 }
 
-fn work_frame(work: &AppearanceWork) -> Frame {
+fn work_frame(work: &AppearanceWork) -> AppearanceFrame {
     let mut parts = Set::<FramePart>::default();
     for &name in &work.parts {
         let part = frame_part(name);
@@ -963,7 +964,7 @@ fn run_work(work: &AppearanceWork, library: &Library) {
     let content = moving_content(id, &work.inputs, library);
     let unnamed = AppearanceState::initialized(whole_energy(work.inputs.energy));
     let before = before_state(&work.before, unnamed);
-    let (after, outputs) = play(before, &frame, &content, &Rules::VANILLA);
+    let (after, outputs) = play(before, &frame, &content, &AppearanceRules::VANILLA);
     assert!(
         work.after.sounds.is_empty(),
         "{id}: expected the sounds at the case's top level"

@@ -20,8 +20,8 @@ impl MovementInputs {
     pub const fn frame<'a>(
         &self,
         cannon_heading: &'a dyn Fn(Pose) -> Option<FiringDirection>,
-    ) -> player::movement::Frame<'a> {
-        player::movement::Frame {
+    ) -> player::movement::MovementFrame<'a> {
+        player::movement::MovementFrame {
             sprite_before_movement: self.sprite_before_movement,
             cinematic_active: self.cinematic_active,
             pad: self.pad,
@@ -32,7 +32,7 @@ impl MovementInputs {
             parity: self.parity,
             animation_ends: self.animation_ends,
             view_left: core::num::Wrapping(0),
-            getaway_slowdown: player::movement::Slowdown::NONE,
+            getaway_slowdown: player::movement::GetawaySlowdown::NONE,
             getaway_carry: types::ZERO,
             cannon_heading,
         }
@@ -80,7 +80,7 @@ fn with_pose_content<R>(
 pub(super) fn advance_scoped<W: types::World>(
     samus: &mut player::movement::Samus,
     content: &MovementContent,
-    rules: &player::movement::Rules,
+    rules: &player::movement::MovementRules,
     inputs: &MovementInputs,
     world: &W,
 ) -> Result<Result<player::movement::Outcome, player::movement::Unmoved<W::Reason>>, ProductionFault>
@@ -94,10 +94,10 @@ pub(super) fn advance_scoped<W: types::World>(
 
 fn step<W: types::World>(
     samus: &mut player::movement::Samus,
-    admitted: &player::movement::Frame<'_>,
+    admitted: &player::movement::MovementFrame<'_>,
     body: &mut dyn FnMut(Pose) -> Radius,
     world: &W,
-    rules: &player::movement::Rules,
+    rules: &player::movement::MovementRules,
 ) -> Result<player::movement::Outcome, player::movement::Unmoved<W::Reason>> {
     let moves = samus.moves(admitted, body, world, rules)?;
     Ok(samus.react(moves, None)?)

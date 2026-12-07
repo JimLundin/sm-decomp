@@ -27,7 +27,7 @@ impl EnergyAmount {
         }
     }
 
-    const fn reduced_by(self, loss: EnergyLoss) -> Self {
+    const fn reduced_by(self, loss: Self) -> Self {
         let borrow = if self.fraction < loss.fraction {
             BORROW
         } else {
@@ -44,19 +44,6 @@ impl EnergyAmount {
             fraction: self.fraction.wrapping_sub(loss.fraction),
         }
     }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct EnergyLoss {
-    pub whole: WholeEnergy,
-    pub fraction: u16,
-}
-
-impl EnergyLoss {
-    pub const ZERO: Self = Self {
-        whole: WholeEnergy::ZERO,
-        fraction: 0,
-    };
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -98,7 +85,7 @@ impl ProtectionFrames {
 }
 
 impl Warning {
-    const fn judged(self, whole: WholeEnergy, rules: Rules) -> (Self, WarningSound) {
+    const fn judged(self, whole: WholeEnergy, rules: HealthRules) -> (Self, WarningSound) {
         let low = whole.get() <= rules.warning_threshold.get();
         match (self, low) {
             (Self::Off, true) => (Self::On, WarningSound::Start),
@@ -111,7 +98,7 @@ impl Warning {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct State {
     pub energy: EnergyAmount,
-    pub pending_loss: EnergyLoss,
+    pub pending_loss: EnergyAmount,
     pub warning: Warning,
     pub protection: ProtectionFrames,
 }
@@ -124,11 +111,11 @@ pub struct PlayedFrame {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Rules {
+pub struct HealthRules {
     pub warning_threshold: WholeEnergy,
 }
 
-impl Rules {
+impl HealthRules {
     pub const REFERENCE: Self = Self {
         warning_threshold: REFERENCE_WARNING_THRESHOLD,
     };
@@ -142,21 +129,21 @@ impl State {
                 whole: energy,
                 fraction: 0,
             },
-            pending_loss: EnergyLoss::ZERO,
+            pending_loss: EnergyAmount::ZERO,
             warning: Warning::Off,
             protection: ProtectionFrames::ZERO,
         }
     }
 
     #[must_use]
-    pub const fn play_frame(self, impact: Impact, rules: &Rules) -> PlayedFrame {
+    pub const fn play_frame(self, impact: Impact, rules: &HealthRules) -> PlayedFrame {
         let (energy, protection_drawn) = self.hit(impact);
         let energy = energy.reduced_by(self.pending_loss);
         let (warning, warning_sound) = self.warning.judged(energy.whole, *rules);
         PlayedFrame {
             state: Self {
                 energy,
-                pending_loss: EnergyLoss::ZERO,
+                pending_loss: EnergyAmount::ZERO,
                 warning,
                 protection: protection_drawn.spent_one(),
             },

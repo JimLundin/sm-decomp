@@ -1,4 +1,4 @@
-use crate::movement::tick::Frame;
+use crate::movement::tick::MovementFrame;
 use types::{
     Action, FloorResponse, FloorResponseKind, Parts, QueueAllowance, SoundIdentity, SoundLibrary,
     SoundRequest, Sprite,
@@ -24,7 +24,7 @@ pub fn opportunities(
     response: Option<FloorResponse>,
     wall_kick: bool,
     prior_action: Action,
-    frame: &Frame,
+    frame: &MovementFrame,
 ) -> (Vec<SoundRequest>, bool) {
     if wall_kick {
         return (vec![request(SoundIdentity::SamusLandedOrWallJumped)], false);

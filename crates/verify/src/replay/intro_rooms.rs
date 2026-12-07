@@ -118,8 +118,8 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let missiles = ActorView::read(previous)?.missiles;
     let production_content = ProductionContent::IntroRooms(Box::new(content));
     let rules = ProductionRules::IntroRooms(Box::new(rooms::ScopedRules {
-        movement: player::movement::Rules::default(),
-        appearance: player::appearance::Rules::VANILLA,
+        movement: player::movement::MovementRules::default(),
+        appearance: player::appearance::AppearanceRules::VANILLA,
     }));
     let state = rooms::Scoped {
         rooms: rooms::State::new(actor, Some(backed_grid(previous)?)),

@@ -162,7 +162,7 @@ arrives on the intro's last frame. The count it replaces is what the fight's mis
   - `IntroLendsHerEquipment` (`receive`)
   - `SamusEntersTheIntro` (`receive`)
 - [src/intro_entry/rules.rs](../../crates/clean/player/src/intro_entry/rules.rs)
-  - `IntroLendsHerEquipment` (`Rules::default_map`)
+  - `IntroLendsHerEquipment` (`IntroEntryRules::default_map`)
 - [clean/player/src/intro_entry/state.rs](../../crates/clean/player/src/intro_entry/state.rs)
   - `SamusEntersTheIntro` (`Creation::CENTRE`, `Creation::FACING`, `Creation::RADIUS`,
     `Creation::SELECTION`)

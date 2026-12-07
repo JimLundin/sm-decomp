@@ -1,25 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use types::supplies::Selectable;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum ControlEligibility {
-    Eligible,
-    Ineligible,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ItemControlAnswer {
-    pub before: Option<Selectable>,
-    pub after: Option<Selectable>,
-    pub eligibility: ControlEligibility,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ItemControls {
-    Skipped,
-    Ran(ItemControlAnswer),
-}
+use types::item_controls::ItemControlOutcome;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 enum Remaining {
@@ -60,12 +41,12 @@ impl CannonDelay {
         matches!(self.0, Remaining::Ready)
     }
 
-    pub(crate) fn after(self, controls: ItemControls) -> Self {
+    pub(crate) fn after(self, controls: ItemControlOutcome) -> Self {
         let answer = match controls {
-            ItemControls::Skipped => return self,
-            ItemControls::Ran(answer) => answer,
+            ItemControlOutcome::Skipped => return self,
+            ItemControlOutcome::Ran(answer) => answer,
         };
-        if answer.eligibility == ControlEligibility::Ineligible {
+        if !answer.eligible {
             return self;
         }
         if answer.before != answer.after {

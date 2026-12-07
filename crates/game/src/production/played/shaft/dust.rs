@@ -1,6 +1,6 @@
 use data::assets::samus::WallJumpDustArt;
 use enum_map::{Enum, enum_map};
-use player::appearance::{DustClip, DustLook, Figure, HerMoves, MissingHalfHeight};
+use player::appearance::{AppearanceMoves, DustClip, DustLook, Figure, MissingHalfHeight};
 use render::budget::Placing;
 use types::{Pair, Parts, Px};
 
@@ -31,7 +31,7 @@ pub(super) fn advance(
     let moves = her
         .outcome
         .as_ref()
-        .map_or(HerMoves::Held, |outcome| HerMoves::Moved {
+        .map_or(AppearanceMoves::Held, |outcome| AppearanceMoves::Moved {
             pose_change: outcome.pose_change.map(|pose| Figure {
                 pose,
                 sprite: outcome.sprite,

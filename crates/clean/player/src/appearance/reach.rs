@@ -1,12 +1,12 @@
 use types::{Action, Aim, Body, Facing, Gun, Legs, Pose, Side, Sprite};
 
-use crate::appearance::clip::{Slowdown, Step};
+use crate::appearance::clip::{ClipSlowdown, Step};
 use crate::appearance::inputs::{AppearanceContent, Figure, MissingClip, clip_of};
 use crate::appearance::state::{AppearanceState, Playhead};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StandingClip {
-    Starts { start_slowdown: Slowdown },
+    Starts { start_slowdown: ClipSlowdown },
     Keeps,
 }
 

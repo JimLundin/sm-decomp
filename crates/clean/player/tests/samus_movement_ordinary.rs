@@ -2,7 +2,8 @@
 use core::convert::Infallible;
 use core::num::Wrapping;
 use player::movement::{
-    DrawnJumpHistory, Frame, FrameBefore, JumpButton, JumpHeld, Rules, Samus, TravelledDistances,
+    DrawnJumpHistory, FrameBefore, JumpButton, JumpHeld, MovementFrame, MovementRules, Samus,
+    TravelledDistances,
 };
 use serde::{Deserialize, Serialize};
 use types::{
@@ -73,9 +74,9 @@ fn complete_ordinary_call_and_publication_lifetimes() {
     caller.travels.refresh();
     let mut body = |pose| content.body(pose);
     let headings = |_| Some(FiringDirection::Right);
-    let frame = Frame {
+    let frame = MovementFrame {
         view_left: Wrapping(0),
-        getaway_slowdown: player::movement::Slowdown::NONE,
+        getaway_slowdown: player::movement::GetawaySlowdown::NONE,
         getaway_carry: types::ZERO,
         sprite_before_movement: Sprite::Plain,
         cinematic_active: false,
@@ -88,7 +89,7 @@ fn complete_ordinary_call_and_publication_lifetimes() {
         parity: Parity::Even,
         cannon_heading: &headings,
     };
-    let rules = Rules::default();
+    let rules = MovementRules::default();
     let moves = caller
         .samus
         .moves(&frame, &mut body, &content, &rules)
@@ -172,9 +173,9 @@ fn first_ordinary_cut_after_the_getaway_releases() {
 
     let content = Content::imported();
     let mut body = |pose| content.body(pose);
-    let frame = Frame {
+    let frame = MovementFrame {
         view_left: Wrapping(0),
-        getaway_slowdown: player::movement::Slowdown::NONE,
+        getaway_slowdown: player::movement::GetawaySlowdown::NONE,
         getaway_carry: types::ZERO,
         sprite_before_movement: Sprite::Plain,
         cinematic_active: false,
@@ -187,7 +188,7 @@ fn first_ordinary_cut_after_the_getaway_releases() {
         animation_ends: None,
         cannon_heading: &|_| None,
     };
-    let rules = Rules::default();
+    let rules = MovementRules::default();
     let mut samus = standing(HELD_5);
     samus.pose.action = Action::Running;
     samus.position.x = Wrapping(0x0026_4000);
@@ -246,7 +247,7 @@ fn first_ordinary_cut_after_the_getaway_releases() {
     );
     assert_eq!(release.travelled[Direction::Down], TravelDistance::ZERO);
 
-    let frame = Frame {
+    let frame = MovementFrame {
         pad: button::JUMP,
         ..frame
     };
@@ -263,10 +264,10 @@ fn first_ordinary_cut_after_the_getaway_releases() {
 fn continue_after_restore(
     samus: &mut Samus,
     preceding: player::movement::DirectionalTravels,
-    frame: &Frame,
+    frame: &MovementFrame,
     body: &mut dyn FnMut(Pose) -> Radius,
     room: &Content,
-    rules: &Rules,
+    rules: &MovementRules,
 ) -> player::movement::Outcome {
     let saved = Checkpoint {
         samus: *samus,
@@ -382,11 +383,11 @@ fn an_active_frame_after_a_passage_counts_against_the_last_draw() {
     let content = Content::imported();
     let mut body = |pose| content.body(pose);
     let headings = |_| None;
-    let rules = Rules::default();
+    let rules = MovementRules::default();
     for case in &AFTER_PASSAGE {
-        let frame = Frame {
+        let frame = MovementFrame {
             view_left: Wrapping(0),
-            getaway_slowdown: player::movement::Slowdown::NONE,
+            getaway_slowdown: player::movement::GetawaySlowdown::NONE,
             getaway_carry: types::ZERO,
             sprite_before_movement: Sprite::Plain,
             cinematic_active: false,
@@ -420,7 +421,7 @@ fn a_passage_then_an_active_frame_keep_one_history() {
     let content = Content::imported();
     let mut body = |pose| content.body(pose);
     let headings = |_| None;
-    let rules = Rules::default();
+    let rules = MovementRules::default();
     let mut history = DrawnJumpHistory {
         jump_held: HELD_5,
         last_draw: JumpButton::Held,
@@ -428,9 +429,9 @@ fn a_passage_then_an_active_frame_keep_one_history() {
     history.draw(JumpButton::Up);
     assert_eq!(history.jump_held.frames.0, 0);
     let mut samus = standing(history.jump_held);
-    let frame = Frame {
+    let frame = MovementFrame {
         view_left: Wrapping(0),
-        getaway_slowdown: player::movement::Slowdown::NONE,
+        getaway_slowdown: player::movement::GetawaySlowdown::NONE,
         getaway_carry: types::ZERO,
         sprite_before_movement: Sprite::Plain,
         cinematic_active: false,
