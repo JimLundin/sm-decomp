@@ -2,9 +2,7 @@
 
 use core::num;
 
-use rooms::intro_rooms::state::{
-    CollisionGrid, DemoPad, GridSize, IntroActor, IntroRoomContent, RoomStart,
-};
+use rooms::intro_rooms::state::{CollisionGrid, DemoPad, GridSize, IntroActor, RoomStart};
 use rooms::intro_rooms::{RoomCue, place_samus_in_intro_room, show_intro_room};
 use serde::Deserialize;
 use types::room_cell::{CellKind, DoorMark, DoorPlace, Mark, RoomCell, StandInWay};
@@ -175,10 +173,10 @@ fn actor(side: &Side) -> IntroActor {
 
 const LOADED_MARK: Mark = Mark::Number(3);
 
-fn content(vector: &Vector) -> Option<(RoomStart, IntroRoomContent)> {
+fn content(vector: &Vector) -> Option<(RoomStart, CollisionGrid)> {
     vector.input.as_ref().map(|input| {
-        let content = IntroRoomContent {
-            grid_size: size(input.size.expect("input size")),
+        let content = CollisionGrid {
+            size: size(input.size.expect("input size")),
             cells: input
                 .cells
                 .iter()

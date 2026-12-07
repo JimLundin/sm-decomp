@@ -22,12 +22,6 @@ pub struct CollisionGrid {
     pub cells: Vec<RoomCell>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct IntroRoomContent {
-    pub grid_size: GridSize,
-    pub cells: Vec<RoomCell>,
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DemoPad {
     pub held: Buttons,

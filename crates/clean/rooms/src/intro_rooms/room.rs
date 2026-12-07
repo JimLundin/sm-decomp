@@ -1,11 +1,11 @@
-use crate::intro_rooms::state::{CollisionGrid, IntroRoomContent, RoomStart};
+use crate::intro_rooms::state::{CollisionGrid, RoomStart};
 use types::room_cell::Mark;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RoomCue<'a> {
     Opens {
         start: RoomStart,
-        content: &'a IntroRoomContent,
+        content: &'a CollisionGrid,
     },
     Continues,
 }
@@ -29,8 +29,8 @@ pub fn show_intro_room(grid: &mut CollisionGrid, cue: RoomCue<'_>) {
     }
 }
 
-fn open(grid: &mut CollisionGrid, start: RoomStart, content: &IntroRoomContent) {
-    grid.size = content.grid_size;
+fn open(grid: &mut CollisionGrid, start: RoomStart, content: &CollisionGrid) {
+    grid.size = content.size;
     for (cell, loaded) in grid.cells.iter_mut().zip(&content.cells) {
         cell.kind = loaded.kind;
         cell.look = loaded.look;
