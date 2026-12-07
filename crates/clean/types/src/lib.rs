@@ -712,7 +712,7 @@ pub struct DoorwayId(pub u16);
 )]
 pub struct StationId(pub u16);
 
-pub const LAST_PICTURE: u16 = 0x3FF;
+const LAST_PICTURE: u16 = 0x3FF;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 #[serde(try_from = "u16", into = "u16")]
