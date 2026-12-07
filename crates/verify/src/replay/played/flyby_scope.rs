@@ -77,7 +77,7 @@ impl Run<'_> {
             .step_flyby(&passing, &self.played, &self.rules)
             .map_err(|fault| Outcome::Unsupported {
                 cut: Some(cut),
-                dependency: format!("played flyby frame {fault:?}"),
+                dependency: format!("played flyby frame {}", crate::replay::failure_text(&fault)),
             })?;
         let mut expected = ridley::flyby::expected(previous, current)?;
         expected.extend(ridley::expected(&current.wram)?);

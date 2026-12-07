@@ -451,7 +451,12 @@ impl<'a> Run<'a> {
                 preparing: matches!(origin, Start::Preparing(..)),
             },
         )
-        .map_err(|fault| data_failure(None, &format!("room content {fault:?}")))?;
+        .map_err(|fault| {
+            data_failure(
+                None,
+                &format!("room content {}", crate::replay::failure_text(&fault)),
+            )
+        })?;
         let slopes = game::production::room_loading::slope_shapes(&rooms.slopes)
             .map_err(|_| data_failure(None, "shaft slope catalog"))?;
         Ok(Self {
@@ -706,7 +711,12 @@ impl<'a> Run<'a> {
                 platform,
                 locked_hud,
             )
-            .map_err(|fault| unsupported(format!("live shaft departure {fault:?}")))?;
+            .map_err(|fault| {
+                unsupported(format!(
+                    "live shaft departure {}",
+                    crate::replay::failure_text(&fault)
+                ))
+            })?;
         Ok((
             Shaft {
                 blackout,
@@ -843,7 +853,7 @@ impl<'a> Run<'a> {
             .step(&inputs, &passing, &hud_frame, &self.played, &self.rules)
             .map_err(|fault| Outcome::Unsupported {
                 cut: Some(cut),
-                dependency: format!("played frame {fault:?}"),
+                dependency: format!("played frame {}", crate::replay::failure_text(&fault)),
             })?;
         if self.cartridge.is_some() && arrival::handoff(previous, current)? != outputs.next_mode {
             return Err(Outcome::Difference {
@@ -967,7 +977,10 @@ impl<'a> Run<'a> {
         use game::production::blackout::LiveRoom;
         let unsupported = |fault| Outcome::Unsupported {
             cut: None,
-            dependency: format!("live shaft blackout {fault:?}"),
+            dependency: format!(
+                "live shaft blackout {}",
+                crate::replay::failure_text(&fault)
+            ),
         };
         match (&mut self.blackout, reach, mode) {
             (None, Some(reach), Some(ModeKind::Blackout)) => {

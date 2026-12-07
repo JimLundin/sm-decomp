@@ -193,7 +193,7 @@ pub fn decisions(text: &str) -> Vec<usize> {
                 }
                 None => false,
             },
-            Token::Number(_) | Token::TupleIndex | Token::Lifetime => false,
+            Token::Number(_) | Token::TupleIndex | Token::Lifetime | Token::Text(_) => false,
         };
         if decided {
             lines.push(*line);
