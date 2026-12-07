@@ -693,10 +693,7 @@ pub(super) fn movement_pose(pose: Pose) -> Observation {
 }
 
 pub(super) fn pose_observation(field: &str, pose: Pose) -> Observation {
-    Observation {
-        field: field.into(),
-        bytes: format!("{pose:?}").into_bytes(),
-    }
+    Observation::encoded(field, &pose)
 }
 
 pub(super) fn wall(result: player::movement::WallTest) -> Observation {

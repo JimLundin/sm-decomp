@@ -86,13 +86,9 @@ pub(super) fn pad_cover_with_elevator(wram: &[u8], elevator: bool) -> Result<Pad
 }
 
 pub(super) fn observations(pad_and_cover: &PadAndCover) -> [Observation; 2] {
-    let part = |field: &str, value: String| Observation {
-        field: field.into(),
-        bytes: value.into_bytes(),
-    };
     [
-        part("shaft.pad", format!("{:?}", pad_and_cover.pad)),
-        part("shaft.cover", format!("{:?}", pad_and_cover.cover)),
+        Observation::encoded("shaft.pad", &pad_and_cover.pad),
+        Observation::encoded("shaft.cover", &pad_and_cover.cover),
     ]
 }
 

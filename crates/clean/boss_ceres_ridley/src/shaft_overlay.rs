@@ -124,7 +124,7 @@ pub const fn place_shaft_overlay(stage: Stage, anchor: Pair<Px>) -> Option<Overl
     })
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 pub enum RumbleParticle {
     Smoke,
     SmallExplosion,
