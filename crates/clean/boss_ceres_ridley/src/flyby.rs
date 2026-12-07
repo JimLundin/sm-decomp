@@ -7,7 +7,7 @@ use crate::inputs::GameFrames;
 use enum_map::{Enum, EnumMap};
 use render::Colour;
 use types::bounded_quantity;
-use types::quake::{QuakeDirection, QuakeDuration, QuakeKind, QuakeReach, QuakeRequest, QuakeSize};
+use types::quake::{QuakeDirection, QuakeDuration, QuakeKind, QuakeReach, QuakeSize};
 use types::{Pair, Picture};
 
 use crate::station::Stage;
@@ -24,6 +24,12 @@ const PIVOT: Pair<i16> = Pair { x: 64, y: 64 };
 const BABY_PERIOD: u16 = 4;
 const WING_PERIOD: u16 = 8;
 const BEFORE_PASS: usize = 104;
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct QuakeRequest {
+    pub kind: QuakeKind,
+    pub duration: QuakeDuration,
+}
+
 const PASS_QUAKE: QuakeRequest = QuakeRequest {
     kind: QuakeKind {
         reach: QuakeReach::Back,
