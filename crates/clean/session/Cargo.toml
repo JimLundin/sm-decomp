@@ -1,5 +1,5 @@
 [package]
-name = "game_mode"
+name = "session"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -12,8 +12,8 @@ enum-map.workspace = true
 serde = { workspace = true, features = ["derive"] }
 
 [dev-dependencies]
-toml.workspace = true
 vector_file = { path = "../../vector_file" }
+toml.workspace = true
 
 [lib]
 doctest = false

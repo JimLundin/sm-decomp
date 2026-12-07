@@ -164,6 +164,7 @@ crate = "player"
 
 [[model]]
 name = "game-mode"
+crate = "session"
 
 # Wave 0
 

@@ -6,7 +6,7 @@ The rebuild's crates, as planned in
 | Crate | Owns | Workspace dependencies |
 | --- | --- | --- |
 | `data` | Imported records, IDs and platform types. | `canonical`, `run_progress`, `player`, `scenes`, `sound`, `render`, `types`, `tilemap`, `rooms` |
-| `game` | production admission, complete owned clean State, concrete selected recipes and their adapters. No pixels, samples, files, devices or addresses. | `boss_ceres_ridley`, `canonical`, `data`, `enemy_interactions`, `game_mode`, `shared_random`, `render`, `play_time`, `interface_hud`, `run_progress`, `player`, `save_files`, `scenes`, `sound`, `types`, `weapons_projectiles`, `tilemap`, `world_camera`, `rooms`, `effects` |
+| `game` | production admission, complete owned clean State, concrete selected recipes and their adapters. No pixels, samples, files, devices or addresses. | `boss_ceres_ridley`, `canonical`, `data`, `enemy_interactions`, `session`, `shared_random`, `render`, `play_time`, `interface_hud`, `run_progress`, `player`, `save_files`, `scenes`, `sound`, `types`, `weapons_projectiles`, `tilemap`, `world_camera`, `rooms`, `effects` |
 | `app` | `super-metroid` currently returns `UnsupportedPowerOn`. Application admission and effect delivery are the target. | `data`, `game` |
 | `import` | the importers ([assets.md §5](../docs/architecture/assets.md#5-the-importers)): the only code that knows the ROM's layout of the content it writes, into `data`'s formats, and the content cache, which it writes with the shared codec ([assets.md §6](../docs/architecture/assets.md#6-loading-at-runtime)). `game` never reaches it. | `canonical`, `data`, `player`, `scenes`, `types`, `tilemap` |
 | `oracle` | the lsnes adapter, seeds, the record cache writer and the cache checker. It re-exports `oracle_record` as `oracle::record`. | `data`, `oracle_record` |
@@ -26,7 +26,7 @@ The rebuild's crates, as planned in
 | `boss_ceres_ridley` | Ceres door behaviour (`crates/clean/boss_ceres_ridley`). | `render`, `types`, `vector_file` |
 | `rooms` | entering and loading a room (`crates/clean/rooms`), a domain per module: `doors`, admitted door travel (world-doors); `intro_rooms`, the collision grids and Samus's placement for the intro's fight and discovery rooms (world-intro-rooms); `landing_load`, the Landing Site load after the flight to Zebes: Crateria's selection, the blank view, the landed view's settings and prepared maps, and the HUD and sprite uploads up to `Ready` (world-landing-load); `shaft_entry`, the passage, collision cells and first view when Samus enters the Ceres escape shaft, and the view when she leaves (world-shaft-entry). Each is built from its spec in the clean room. | `render`, `types`, `tilemap`, `vector_file` |
 | `sound` | what the game asks of sound (`crates/clean/sound`, the audio-transport model): admitted request delivery, resident music/effect progress and timed physical reply publications, built from its spec in the clean room. | `types`, `vector_file` |
-| `game_mode` | The next scene selected by the current scene's handover report. | `types`, `vector_file` |
+| `session` | the session: the scene the game is in, the clock and what the run remembers (`crates/clean/session`), one domain as a module: `mode`, the next scene selected by the current scene's handover report (game-mode). Each is built from its spec in the clean room. | `types`, `vector_file` |
 | `play_time` | elapsed play time and advancement at qualified gameplay opportunities. | `types`, `vector_file` |
 | `effects` | the room and scene effects (`crates/clean/effects`), three domains as modules: `quake`, room quake duration and phase, quiet-room advancement and displacement (world-quake); `haze`, Ceres backdrop haze fade, intensity and band intents (world-haze), which no crate depends on yet; `palette`, the colour effects: starting and stopping effects, each finished frame's samples, an effect's end or start over, and which write shows (world-palette-effects). Each is built from its spec in the clean room. | `render`, `types`, `vector_file` |
 | `shared_random` | the carried random sequence and the value returned by each completed draw. | `types`, `vector_file` |
@@ -38,7 +38,7 @@ The clean crates are the folders of `crates/clean/`, one level deep, each a work
 (`crates/clean/*`). A model's package is its domain's name with dashes as underscores, and the
 name starts with the domain's area (`docs/architecture/domains.toml`): samus, weapons, world,
 enemy, boss, interface, run, screens or audio. A crate that holds several models as modules
-(`effects`, `player`, `rooms`, `scenes`), or one model under another name (`render`, `sound`, `tilemap`),
+(`effects`, `player`, `rooms`, `scenes`, `session`), or one model under another name (`render`, `sound`, `tilemap`),
 takes its own name and is named by the `crate` of each model's `[[model]]` entry there, and each
 of those domains keeps its own spec, its own vector file and its own test targets, `tests/<domain>_spec.rs` and
 `tests/<domain>_vectors.rs` with the domain's dashes as underscores. The shared types are `types`.

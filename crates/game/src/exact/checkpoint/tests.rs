@@ -23,7 +23,7 @@ fn held_clean_states_round_trip() {
         allowance: sound::QueueAllowance::Three,
         permission: sound::OfferPermission::Enabled,
     });
-    round_trips(&game_mode::ModeKind::Station);
+    round_trips(&session::mode::ModeKind::Station);
 
     let mut clock = play_time::Clock::restore(play_time::PlayTime {
         hours: play_time::PlayHours::ZERO,

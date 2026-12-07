@@ -127,7 +127,7 @@ pub struct Outputs {
     pub shaft_actors: Option<boss_ceres_ridley::OverlayTurn>,
     pub shaft_sound_offer: Option<sound::Offer>,
     pub elevator_reach: Option<boss_ceres_ridley::ElevatorLock>,
-    pub next_mode: Option<game_mode::ModeKind>,
+    pub next_mode: Option<session::mode::ModeKind>,
     pub ridley: Option<RidleyRun>,
     pub warning: Option<warning::Output>,
     pub steam_hit: Option<types::Hit>,

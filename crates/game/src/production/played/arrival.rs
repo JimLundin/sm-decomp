@@ -2,11 +2,11 @@ use super::passage::Passing;
 use super::{Content, Fault, Outputs, Rules, frame};
 use crate::production::scene_mode;
 use boss_ceres_ridley::PadAndCover;
-use game_mode::ModeKind;
 use rooms::doors::Finishing;
 use scenes::arrival::state::{ArrivalStage, ArrivalState, StatusBarWait};
 use scenes::arrival::{LoadingNews, Start, SuitColours};
 use serde::{Deserialize, Serialize};
+use session::mode::ModeKind;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct State {

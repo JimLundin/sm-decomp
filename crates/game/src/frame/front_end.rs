@@ -1,6 +1,6 @@
 use super::{Answers, Content, Fault, FrameReport, Rules, Screen, Screens};
 use super::{file_select, intro, options, title};
-use game_mode::{ModeKind, hand_on};
+use session::mode::{ModeKind, hand_on};
 
 impl Screens {
     pub(super) fn step(

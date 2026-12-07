@@ -1,5 +1,5 @@
-use game_mode::{ModeKind, RunningTurn, SceneEnd, hand_on, running_frame};
 use serde::Deserialize;
+use session::mode::{ModeKind, RunningTurn, SceneEnd, hand_on, running_frame};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
