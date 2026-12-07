@@ -82,7 +82,6 @@ dependencies = [
  "canonical",
  "samus_appearance",
  "scenes",
- "screens_explosion",
  "serde",
  "types",
  "world_blocks",
@@ -171,7 +170,6 @@ dependencies = [
  "scenes",
  "screens_blackout",
  "screens_departure",
- "screens_explosion",
  "screens_zebes",
  "serde",
  "serde-big-array",
@@ -437,17 +435,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "screens_explosion"
-version = "0.1.0"
-dependencies = [
- "enum-map",
- "serde",
- "toml",
- "types",
- "vector_file",
-]
-
-[[package]]
 name = "screens_zebes"
 version = "0.1.0"
 dependencies = [
@@ -654,7 +641,6 @@ dependencies = [
  "scenes",
  "screens_blackout",
  "screens_departure",
- "screens_explosion",
  "screens_zebes",
  "serde",
  "shared_random",

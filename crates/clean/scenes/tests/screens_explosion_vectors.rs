@@ -5,14 +5,14 @@ use core::num;
 use std::collections::BTreeMap;
 
 use enum_map::enum_map;
-use screens_explosion::explosion::{
+use scenes::explosion::state::{
     ArtSet, AsteroidContent, AsteroidField, BackdropContent, BackdropFrame, Burst, BurstFamily,
     BurstGroup, BurstId, BurstShow, BurstTrack, ColumnOffset, DarkFrames, DrawingReference,
     ExplosionScene, ExplosionStage, ExplosionState, HoldFrames, MapDrawing, PictureAge,
     PictureColours, PieceOffset, PlaneView, SkyContent, SpacePalette, SpriteDrawing,
     StationFlashStyle,
 };
-use screens_explosion::{
+use scenes::explosion::{
     DrawSubject, FrameCompletion, MapRegion, MusicBusy, MusicDelay, MusicRequest, PiecePlace,
     PublishedPicture, Rules, SceneDraw, SceneEvent, backdrop_frame, draws, step,
 };

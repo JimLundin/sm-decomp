@@ -1,6 +1,6 @@
 use core::num;
 
-use crate::explosion::{BackdropFrame, ExplosionState, PictureAge, SkyContent};
+use crate::explosion::state::{BackdropFrame, ExplosionState, PictureAge, SkyContent};
 use enum_map::EnumMap;
 use types::plane::fixed_at;
 

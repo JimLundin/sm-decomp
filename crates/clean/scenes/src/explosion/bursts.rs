@@ -1,6 +1,6 @@
 use core::num;
 
-use crate::explosion::{
+use crate::explosion::state::{
     Burst, BurstFamily, BurstGroup, BurstId, BurstShow, BurstTrack, ExplosionState, PictureAge,
     SpriteDrawing,
 };

@@ -1,11 +1,11 @@
-use crate::explosion::{ExplosionScene, ExplosionStage, ExplosionState};
+use crate::explosion::state::{ExplosionScene, ExplosionStage, ExplosionState};
 use types::plane::{PlaneTransform, transform};
 
-use crate::draws::{self, OriginOutsideRows, SceneDraw};
-use crate::events::SceneEvent;
-use crate::owners::{FrameCompletion, MusicBusy};
-use crate::rules::Rules;
-use crate::{bursts, departure, opening, sky, station};
+use crate::explosion::draws::{self, OriginOutsideRows, SceneDraw};
+use crate::explosion::events::SceneEvent;
+use crate::explosion::owners::{FrameCompletion, MusicBusy};
+use crate::explosion::rules::Rules;
+use crate::explosion::{bursts, departure, opening, sky, station};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PublishedPicture {
