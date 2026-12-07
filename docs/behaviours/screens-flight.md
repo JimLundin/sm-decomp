@@ -2,6 +2,10 @@
 
 Mechanisms: render::light, render::palette, render::plane, types::program, render::budget
 
+Mechanism spec: its music requests are rows of the
+[music request](audio-music-request.md#the-senders-rows): `sound::MusicRequest`, and its reply
+`sound::MusicReply`.
+
 What the player sees after the intro's last page: the screen is dark while the flight is made
 ready and its music loads; then the gunship appears, seen from the front and turned, and rushes
 toward the camera past streaking stars; with a white flash the view cuts to the gunship from

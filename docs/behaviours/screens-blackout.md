@@ -2,6 +2,10 @@
 
 Mechanisms: render::light, render::palette, types::supplies, types::whole_energy
 
+Mechanism spec: its music requests are rows of the
+[music request](audio-music-request.md#the-senders-rows): `sound::MusicRequest`, and its reply
+`sound::MusicReply`.
+
 Vectors: [screens-blackout.toml](../../scenarios/vectors/screens-blackout.toml).
 
 ## Header

@@ -2,6 +2,10 @@
 
 Mechanisms: types::button, render::light
 
+Mechanism spec: its music requests are rows of the
+[music request](audio-music-request.md#the-senders-rows): `sound::MusicRequest`, and its reply
+`sound::MusicReply`.
+
 What the player sees from the end of the power-on sequence until file select begins: black
 while the title's pictures load, the opening lighting up and, when A, B or Start is pressed,
 fading out at once, black again while the title tune loads, the title screen fading in, and,

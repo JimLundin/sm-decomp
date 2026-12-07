@@ -2,6 +2,10 @@
 
 Mechanisms: types::bounded, render::palette, types::quake, render::budget
 
+Mechanism spec: its music requests are rows of the
+[music request](audio-music-request.md#the-senders-rows): `sound::MusicRequest`, and its reply
+`sound::MusicReply`.
+
 What the player sees the doors of the Ceres station do: a closed door that slides open as Samus
 comes near and shuts behind her once she has gone, the hiss it makes as it opens, the door in the
 shaft that becomes a wall once Ridley has fled, and the station shaking during the escape, which the
