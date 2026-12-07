@@ -85,7 +85,7 @@ impl Drawing {
                         publish_tiles(&mut self.vram, uploads).ok_or_else(bad)?;
                     }
                 }
-                let shades = room.palette.screen.get(81..96).ok_or_else(bad)?;
+                let shades = room.palette.current.0.get(81..96).ok_or_else(bad)?;
                 fields.push(Observation::quantity(
                     "ridley.flyby.zoom",
                     i64::from(zoom.units()),

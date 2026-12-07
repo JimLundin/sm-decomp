@@ -10,7 +10,8 @@ use boss_ceres_ridley::{
 use data::assets::art::{Cell, PaletteRow, Tile, TileRef, TileSheet};
 use data::assets::ridley_warning::{Art, Letter, Line, Place, SheetPatch};
 use render::Colour;
-use rooms::doors::{Doors, Palette};
+use render::Palettes;
+use rooms::doors::Doors;
 use types::options::Language;
 use types::{Area, BossKind, Flip, Look, Pair};
 
@@ -125,11 +126,11 @@ pub(super) fn run(
     content: &Content,
     frame: frame::State,
     ordinary: bool,
-    (doors, palette): (Doors, &Palette),
+    (doors, palette): (Doors, &Palettes),
 ) -> Result<Output, Fault> {
     let bad = || Fault::RidleyWarning;
     let colours = |origin: usize| {
-        let [_, slot_one, _, slot_three] = *palette.screen.get(origin..)?.first_chunk::<4>()?;
+        let [_, slot_one, _, slot_three] = *palette.current.0.get(origin..)?.first_chunk::<4>()?;
         Some(WarningColourPair {
             slot_one,
             slot_three,
@@ -224,10 +225,11 @@ pub(super) fn run(
     })
 }
 
-pub(super) fn show_glow(output: &Output, palette: &mut Palette) -> Result<(), Fault> {
+pub(super) fn show_glow(output: &Output, palette: &mut Palettes) -> Result<(), Fault> {
     for &(position, colour) in &output.glow {
         *palette
-            .screen
+            .current
+            .0
             .get_mut(position)
             .ok_or(Fault::RidleyWarning)? = colour;
     }

@@ -61,7 +61,7 @@ impl Scenario {
         fresh.passage.map_room = self.source.passage.map_room;
         fresh.samus = self.source.samus.clone();
         fresh.camera = self.source.camera;
-        fresh.palette = self.source.palette;
+        fresh.palette.clone_from(&self.source.palette);
         fresh.restore_passage(&state.passage_checkpoint()).unwrap();
         assert!(
             fresh.passage.room.geometry == state.passage.room.geometry,

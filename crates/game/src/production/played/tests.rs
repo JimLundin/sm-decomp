@@ -72,9 +72,9 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
                 blocks: Pair { x: 0, y: 0 },
             },
         },
-        palette: Palette {
-            screen: [render::Colour::BLACK; COLOURS],
-            goal: [render::Colour::BLACK; COLOURS],
+        palette: Palettes {
+            current: render::Palette([render::Colour::BLACK; PALETTE_SLOTS]),
+            target: render::Palette([render::Colour::BLACK; PALETTE_SLOTS]),
         },
         health: player::health::State {
             energy: player::health::EnergyAmount {
@@ -289,7 +289,7 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
             crate::production::pulse_colours(palettes),
         )
         .unwrap(),
-        colour_groups: [ColourGroup::Other; COLOURS],
+        colour_groups: [ColourGroup::Other; PALETTE_SLOTS],
         rooms: Rooms {
             world: world(),
             tilesets: data::assets::tilesets::Tilesets::default(),

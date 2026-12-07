@@ -132,7 +132,7 @@ fn the_shaft_door_reads_the_overlay_bursts_draw() {
         locked: false,
     });
     let mut random = room.frame.random;
-    let mut palette = room.palette;
+    let mut palette = room.palette.clone();
     let mut content = content();
     let picture = || data::assets::room_effects::Picture {
         hold: core::num::NonZeroU16::MIN,

@@ -53,7 +53,8 @@ use player::PlayerReport;
 use player::appearance::Figure;
 use player::health::PlayedFrame;
 use player::pose::Pose;
-use rooms::doors::{Activity, COLOURS, ColourGroup, Doors, Palette, RoomCall, Scene};
+use render::{PALETTE_SLOTS, Palettes};
+use rooms::doors::{Activity, ColourGroup, Doors, RoomCall, Scene};
 use types::Item;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -68,7 +69,7 @@ pub struct Content {
     pub movement: MovementContent,
     pub appearance: AppearanceContent,
     pub samus_body_art: Option<crate::samus_appearance_bridge::body::BodyArt>,
-    pub colour_groups: [ColourGroup; COLOURS],
+    pub colour_groups: [ColourGroup; PALETTE_SLOTS],
     pub rooms: Rooms,
     pub hud: HudPictures,
     pub opening_hud: Option<(::hud::OpeningFrame, ::hud::OpeningPreview)>,
@@ -105,7 +106,7 @@ pub struct State {
     pub progress: session::progress::Progress,
     pub passage: passage::State,
     pub shaft_sound: sound::RumbleSender,
-    pub palette: Palette,
+    pub palette: Palettes,
     pub station: station::State,
     pub quake: effects::quake::State,
     pub frame: frame::State,
@@ -260,7 +261,7 @@ impl State {
     ) -> Result<Outputs, Fault> {
         let room = self.ordinary_room(inputs)?;
         let mut random = self.frame.drawn(passing);
-        let mut palette = self.palette;
+        let mut palette = self.palette.clone();
         let (mut her, (mut enemies, health)) =
             self.play_actors_and_samus(inputs, passing, content, rules, &mut random, &mut palette)?;
         let uploads = samus::tiles(&her, content)?;
@@ -326,7 +327,7 @@ impl State {
         self.station.pad_and_cover = pad_and_cover;
         self.camera = camera;
         self.passage.doors = doors.doors;
-        self.palette = doors.scene.palette;
+        self.palette = doors.scene.palettes;
         self.prepare_room_palette(passing.publishes);
         self.health = health.state;
         self.record_warning_progress(enemies.warning.as_ref());
@@ -419,7 +420,7 @@ impl State {
         content: &Content,
         rules: &Rules,
         random: &mut shared_random::RandomSequence,
-        palette: &mut Palette,
+        palette: &mut Palettes,
     ) -> Result<(PlayerReport, (station::Enemies, PlayedFrame)), Fault> {
         let locked = self.elevator_locked();
         let at_start = if locked {
@@ -497,7 +498,7 @@ impl State {
         rules: &Rules,
     ) -> Result<Outputs, Fault> {
         let mut random = self.frame.drawn(passing);
-        let mut before = self.palette;
+        let mut before = self.palette.clone();
         let shaft_brightening =
             self.station.escape_shaft.is_some() && self.passage.doors.brightening();
         let early = self.brightening_actors(
@@ -513,8 +514,8 @@ impl State {
             her,
             seen,
             camera: view,
-            mut palette,
-        } = exports.scene;
+            palettes: mut palette,
+        } = exports.scene.clone();
         let mut enemies = match early {
             Some(enemies) => enemies,
             None if !shaft_brightening && exports.report.runs[Activity::Enemies] => self.enemies(
@@ -600,7 +601,7 @@ impl State {
 
     fn passage_export(
         &self,
-        before: &Palette,
+        before: &Palettes,
         passing: &Passing,
         content: &Content,
         rules: &Rules,
@@ -650,7 +651,7 @@ impl State {
         content: &Content,
         rules: &Rules,
         random: &mut shared_random::RandomSequence,
-        palette: &mut Palette,
+        palette: &mut Palettes,
     ) -> Result<Option<station::Enemies>, Fault> {
         let runs = if shaft_brightening {
             passing.work_begun

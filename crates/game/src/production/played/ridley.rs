@@ -4,7 +4,7 @@ use boss_ceres_ridley::{
     CeresRidley, Fight, FlybyRequests, GetawayEffects, GetawayView, RidleyColours, RidleyPhase,
     RidleyRun, RidleyTurn,
 };
-use rooms::doors::Palette;
+use render::Palettes;
 
 pub(super) fn run(
     ridley: CeresRidley,
@@ -76,7 +76,7 @@ pub(super) fn show(
     colours: RidleyColours,
     run: &RidleyRun,
     content: &Content,
-    palette: &mut Palette,
+    palette: &mut Palettes,
 ) -> Result<(), Fault> {
     let missing = || Fault::StationActor;
     match colours {
@@ -106,7 +106,7 @@ pub(super) fn show(
 pub(super) fn flyby_effects(
     enemies: &station::Enemies,
     samus: &mut player::movement::Samus,
-    palette: &mut Palette,
+    palette: &mut Palettes,
 ) -> effects::quake::State {
     let mut quake = enemies.quake;
     if let (Some(requests), Some(effects)) =
@@ -124,7 +124,7 @@ pub(super) fn flyby_after_moves(
     requests: FlybyRequests,
     effects: &GetawayEffects,
     quake: &mut effects::quake::State,
-    palette: &mut Palette,
+    palette: &mut Palettes,
 ) {
     if let Some(request) = requests.shake {
         effects::quake::start_or_stop(

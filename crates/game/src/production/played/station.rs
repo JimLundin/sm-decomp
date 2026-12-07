@@ -9,7 +9,7 @@ use boss_ceres_ridley::{
     StationProgress, Vent, VentTurn, WarningTurn,
 };
 use enemy_interactions::actor::{ActorClock, Participation};
-use rooms::doors::Palette;
+use render::Palettes;
 use types::{Hit, Pair, Parts as _};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -286,7 +286,7 @@ impl super::State {
         passing: &Passing,
         content: &Content,
         rules: &Rules,
-        palette: &mut Palette,
+        palette: &mut Palettes,
     ) -> Result<Enemies, Fault> {
         let station = &self.station;
         let mut actors = station.actors.clone();
@@ -352,7 +352,7 @@ impl super::State {
         }
         show_colours(&frame, &turns, content, palette)?;
         if let Some(colours) = frame.goal {
-            room_loading::door_goal(colours, &content.rooms.actors, &mut palette.goal);
+            room_loading::door_goal(colours, &content.rooms.actors, &mut palette.target.0);
         }
         let ridley_clock = turns.ridley.map(|_| {
             let mut clock = station.ridley_clock;
@@ -460,7 +460,7 @@ fn show_colours(
     frame: &ActorsFrame,
     turns: &Turns<'_>,
     content: &Content,
-    palette: &mut Palette,
+    palette: &mut Palettes,
 ) -> Result<(), Fault> {
     for shown in frame.colours() {
         match shown {
@@ -657,7 +657,7 @@ impl super::State {
             return Err(Fault::RidleyGetawayPush);
         }
         let mut random = self.frame.drawn(passing);
-        let mut palette = self.palette;
+        let mut palette = self.palette.clone();
         let mut enemies = self.enemies(
             Running::Play(None),
             &mut random,

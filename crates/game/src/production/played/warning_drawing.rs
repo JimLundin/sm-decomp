@@ -1,7 +1,7 @@
 use super::{Fault, warning::Output};
 use crate::exact::ridley_warning;
 use render::Colour;
-use rooms::doors::Palette;
+use render::Palettes;
 
 pub(super) fn publish(vram: &mut Vec<u16>, warning: Option<&Output>) -> Result<(), Fault> {
     let Some(warning) =
@@ -39,7 +39,7 @@ impl Default for TextColours {
 }
 
 impl TextColours {
-    pub fn advance(&mut self, palette: &Palette, publishes: bool) -> Result<(), Fault> {
+    pub fn advance(&mut self, palette: &Palettes, publishes: bool) -> Result<(), Fault> {
         self.live = [
             row(palette, ENGLISH).ok_or(Fault::RidleyWarning)?,
             row(palette, HEADING).ok_or(Fault::RidleyWarning)?,
@@ -56,6 +56,6 @@ impl TextColours {
     }
 }
 
-fn row(palette: &Palette, span: std::ops::Range<usize>) -> Option<[Colour; 3]> {
-    palette.screen.get(span)?.try_into().ok()
+fn row(palette: &Palettes, span: std::ops::Range<usize>) -> Option<[Colour; 3]> {
+    palette.current.0.get(span)?.try_into().ok()
 }

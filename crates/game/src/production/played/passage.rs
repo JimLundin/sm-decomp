@@ -3,7 +3,8 @@ use crate::production::connected::inputs::CameraInputs;
 use crate::production::room_loading::{self, CeresActors};
 use crate::production::shaft_entry;
 use player::PlayerReport;
-use rooms::doors::{Arrival, Doors, Exports, FrameOfPlay, Palette, RoomCall, Scene};
+use render::Palettes;
+use rooms::doors::{Arrival, Doors, Exports, FrameOfPlay, RoomCall, Scene};
 use rooms::shaft_entry::view;
 use types::{Pair, Parts};
 
@@ -99,7 +100,7 @@ pub struct PassageCheckpoint {
     map_room: hud::Room,
     samus: player::State,
     camera: camera::Camera,
-    palette: Palette,
+    palette: Palettes,
 }
 
 impl super::State {
@@ -114,7 +115,7 @@ impl super::State {
             map_room: passage.map_room,
             samus: self.samus.clone(),
             camera: self.camera,
-            palette: self.palette,
+            palette: self.palette.clone(),
         }
     }
 
@@ -129,7 +130,7 @@ impl super::State {
         self.passage.map_room = checkpoint.map_room;
         self.samus = checkpoint.samus.clone();
         self.camera = checkpoint.camera;
-        self.palette = checkpoint.palette;
+        self.palette.clone_from(&checkpoint.palette);
         Ok(())
     }
 }
@@ -161,7 +162,7 @@ impl State {
             here_dark: room_loading::items_dark(world, self.room.id).map_err(Fault::Load)?,
         };
         let exports = self.doors.step(
-            *scene,
+            scene.clone(),
             &doors_inputs(play, countdown_begun, None, passing, content),
             &rules.doors,
         );
@@ -218,7 +219,7 @@ impl super::State {
         report: &rooms::doors::Report,
         passing: &Passing,
         content: &Content,
-        palette: &mut Palette,
+        palette: &mut Palettes,
         random: &mut shared_random::RandomSequence,
     ) -> Result<Loaded, Fault> {
         let loaded = self.load_with_overlay(report.call, passing, content, palette, random)?;
@@ -313,7 +314,7 @@ impl super::State {
         call: Option<RoomCall>,
         passing: &Passing,
         content: &Content,
-        palette: &mut Palette,
+        palette: &mut Palettes,
         random: &mut shared_random::RandomSequence,
     ) -> Result<Loaded, Fault> {
         let loaded = self.load(call, passing, content, palette, random)?;
@@ -330,7 +331,7 @@ impl super::State {
         call: Option<RoomCall>,
         passing: &Passing,
         content: &Content,
-        palette: &mut Palette,
+        palette: &mut Palettes,
         random: &mut shared_random::RandomSequence,
     ) -> Result<Loaded, Fault> {
         let mut loaded = Loaded {
@@ -353,10 +354,10 @@ impl super::State {
         match call {
             Some(RoomCall::LeaveRoom) => {
                 let mut room = self.passage.room.clone();
-                room.entry.view.room = view::after_call(room.entry.view.room, RoomCall::LeaveRoom);
+                room.entry.view.room = view::split_ended(room.entry.view.room);
                 loaded.room = Some(room);
             }
-            Some(built @ RoomCall::BuildRoom(_)) => {
+            Some(RoomCall::BuildRoom(_)) => {
                 let mut room = room_loading::room(
                     through,
                     run,
@@ -365,7 +366,7 @@ impl super::State {
                 )
                 .map_err(Fault::Load)?;
                 room.entry.view = self.passage.room.entry.view;
-                room.entry.view.room = view::after_call(room.entry.view.room, built);
+                room.entry.view.room = view::affine_off(room.entry.view.room);
                 room.entry.displayed = self.passage.room.entry.displayed;
                 loaded.room = Some(room);
             }
@@ -435,7 +436,7 @@ impl Loaded {
         run: room_loading::Run<'_>,
         room: &Room,
         content: &Content,
-        palette: &mut Palette,
+        palette: &mut Palettes,
         random: &mut shared_random::RandomSequence,
     ) -> Result<(), Fault> {
         let view = &self.room.as_ref().unwrap_or(room).entry.view;
@@ -457,7 +458,7 @@ impl Loaded {
             room_loading::door_goal(
                 placement.door_colours,
                 &content.rooms.actors,
-                &mut palette.goal,
+                &mut palette.target.0,
             );
             self.shaft = Some(shaft);
             self.shaft_placement = Some(placement);
@@ -475,7 +476,7 @@ pub(super) const fn enemies_run_before_fade(doors: Doors, passing: &Passing) -> 
 pub(super) fn scene(
     samus: &player::movement::Samus,
     camera: &camera::Camera,
-    palette: &Palette,
+    palette: &Palettes,
 ) -> Scene {
     Scene {
         her: samus.position,
@@ -484,7 +485,7 @@ pub(super) fn scene(
             y: camera.seen().y.pixel(),
         },
         camera: camera.position(),
-        palette: *palette,
+        palettes: palette.clone(),
     }
 }
 

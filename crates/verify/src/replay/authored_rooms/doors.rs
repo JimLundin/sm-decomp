@@ -137,7 +137,7 @@ fn check_reversed_contacts(
         },
         ..*input
     };
-    let output = rooms::doors::Doors::Play.step(*scene, &input, rules);
+    let output = rooms::doors::Doors::Play.step(scene.clone(), &input, rules);
     let rooms::doors::Doors::Passing(passage) = output.doors else {
         panic!("reversed reaches must still start a passage");
     };
@@ -278,9 +278,9 @@ impl DoorCase {
             music_ready: true,
             timer_running: false,
             doorway: None,
-            groups: [rooms::doors::ColourGroup::Other; rooms::doors::COLOURS],
+            groups: [rooms::doors::ColourGroup::Other; render::PALETTE_SLOTS],
         };
-        let black = [render::Colour::BLACK; rooms::doors::COLOURS];
+        let black = [render::Colour::BLACK; render::PALETTE_SLOTS];
         let scene = rooms::doors::Scene {
             her: samus.position,
             seen: Pair {
@@ -288,13 +288,13 @@ impl DoorCase {
                 y: samus.position.y.pixel(),
             },
             camera: position([0, 0]),
-            palette: rooms::doors::Palette {
-                screen: black,
-                goal: black,
+            palettes: render::Palettes {
+                current: render::Palette(black),
+                target: render::Palette(black),
             },
         };
         let rules = rooms::doors::Rules::default();
-        let start = rooms::doors::Doors::Play.step(scene, &inputs, &rules);
+        let start = rooms::doors::Doors::Play.step(scene.clone(), &inputs, &rules);
         let Some(id) = expected.doorway else {
             assert_eq!(expected.passage, Some(false));
             assert_eq!(start.doors, rooms::doors::Doors::Play);
@@ -330,8 +330,8 @@ impl DoorCase {
         inputs: &rooms::doors::Inputs<'_>,
         rules: &rooms::doors::Rules,
     ) -> Vec<rooms::doors::Exports> {
-        let mut cuts = vec![*start];
-        let mut cut = *start;
+        let mut cuts = vec![start.clone()];
+        let mut cut = start.clone();
         let mut built = None;
         for _ in 0..1024 {
             let placing = matches!(
@@ -341,8 +341,8 @@ impl DoorCase {
                     ..
                 })
             );
-            cut = cut.doors.step(cut.scene, inputs, rules);
-            cuts.push(cut);
+            cut = cut.doors.step(cut.scene.clone(), inputs, rules);
+            cuts.push(cut.clone());
             if let Some(rooms::doors::RoomCall::BuildRoom(id)) = cut.report.call {
                 built = Some(super::load_through(rooms, id).unwrap().id);
             }
@@ -358,7 +358,7 @@ impl DoorCase {
                         y: spawn.y.pixel()
                     }
                 );
-                let next = cut.doors.step(cut.scene, inputs, rules);
+                let next = cut.doors.step(cut.scene.clone(), inputs, rules);
                 let (a, b) = (cut.scene.her, next.scene.her);
                 match expected.travel.unwrap() {
                     Heading::Left => assert!(b.x < a.x),

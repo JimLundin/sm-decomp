@@ -4,7 +4,7 @@ use boss_ceres_ridley::{
 };
 use data::assets::actors::{BabyShades, CeresRidleyColours};
 use data::assets::art::{Colour, ROW_COLOURS};
-use rooms::doors::Palette;
+use render::Palettes;
 
 use super::room_loading::SPRITE_ROW;
 
@@ -66,7 +66,7 @@ fn flyby_content(
     })
 }
 
-pub(super) fn show_flyby(body: &[render::Colour; 15], palette: &mut Palette) {
+pub(super) fn show_flyby(body: &[render::Colour; 15], palette: &mut Palettes) {
     show(RidleyColours::FlybyBody, body, palette);
 }
 
@@ -78,8 +78,8 @@ fn fade<const N: usize, T: Copy>(
     FadeSets::new(sets).ok_or(ColourFault)
 }
 
-fn show(which: RidleyColours, colours: &[render::Colour], palette: &mut Palette) {
-    let (rows, _) = palette.screen.as_chunks_mut::<ROW_COLOURS>();
+fn show(which: RidleyColours, colours: &[render::Colour], palette: &mut Palettes) {
+    let (rows, _) = palette.current.0.as_chunks_mut::<ROW_COLOURS>();
     for span in which.colours_where() {
         let bank = match span.bank {
             PaletteBank::Backgrounds => 0,
@@ -94,7 +94,7 @@ fn show(which: RidleyColours, colours: &[render::Colour], palette: &mut Palette)
     }
 }
 
-pub fn show_baby(colours: BabyColours, content: &CeresRidleyColours, palette: &mut Palette) {
+pub fn show_baby(colours: BabyColours, content: &CeresRidleyColours, palette: &mut Palettes) {
     let shades: &BabyShades = match colours {
         BabyColours::Glow1 => &content.glow1,
         BabyColours::Glow2 => &content.glow2,
@@ -104,15 +104,15 @@ pub fn show_baby(colours: BabyColours, content: &CeresRidleyColours, palette: &m
     show(RidleyColours::Baby, shades, palette);
 }
 
-pub fn show_eye(colours: EyeColours, palette: &mut Palette) {
+pub fn show_eye(colours: EyeColours, palette: &mut Palettes) {
     show(RidleyColours::Eye, &colours.0, palette);
 }
 
-pub fn show_body(colours: BodyColours, palette: &mut Palette) {
+pub fn show_body(colours: BodyColours, palette: &mut Palettes) {
     show(RidleyColours::Body, &colours.0, palette);
 }
 
-pub(super) fn show_getaway(which: RidleyColours, colours: GetawayColours, palette: &mut Palette) {
+pub(super) fn show_getaway(which: RidleyColours, colours: GetawayColours, palette: &mut Palettes) {
     let set: &[render::Colour] = match which {
         RidleyColours::GetawayBody => &colours.background_body,
         RidleyColours::GetawayWalls => &colours.background_walls,

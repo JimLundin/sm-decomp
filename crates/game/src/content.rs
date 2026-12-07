@@ -8,7 +8,7 @@ use types::options::Language;
 pub struct RoomIntake {
     pub movement: MovementContent,
     pub appearance: AppearanceContent,
-    pub colour_groups: [ColourGroup; rooms::doors::COLOURS],
+    pub colour_groups: [ColourGroup; render::PALETTE_SLOTS],
     pub hud: HudPictures,
     pub map: HerMap,
     pub language: Language,
