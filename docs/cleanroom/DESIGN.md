@@ -16,8 +16,9 @@ need is in this repository; read nothing outside it.
   cell, a row of a chart); a decision the code would otherwise make, such as which branch to take,
   stays in the code, and a constant or a table holds values, not control flow, closures or calls.
 - **Built from the shared mechanisms.** [MECHANISMS](MECHANISMS.md) lists the mechanisms the
-  models share, each a module of `crates/clean/types`: the screen's light, colour effects, the
-  sprite budget and the others. Where the spec states rows of one, the model passes those rows to
+  models share, each a module of `crates/clean/render` (what a frame shows: the screen's light,
+  colours and colour effects, the plane, sprite pieces and the sprite budget) or of
+  `crates/clean/types` (the rest). Where the spec states rows of one, the model passes those rows to
   it and holds no copy of what it holds. Where the model needs a shape a listed mechanism has, it
   uses that mechanism as far as it goes, and the report names what it couldn't say.
 - **A table keyed by an enum** names each member once, in one of three forms: an exhaustive

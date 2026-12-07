@@ -1,6 +1,6 @@
 use core::num;
 
-use render::sprite_budget::Placing;
+use render::budget::Placing;
 use samus_appearance::{
     ArtDisplacement, BodyContent, BodyDraw, BodyDrawing, BodyLook, BodyObject, BodyPiece,
     ChestPiece, Figure, MissingLook, ObjectSize, ObjectStyle, PassageDrawing, ProtectionTime,

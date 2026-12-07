@@ -10,7 +10,7 @@ use boss_ceres_ridley::{
     WingIntent,
 };
 use enum_map::enum_map;
-use render::sprite_budget::Placing;
+use render::budget::Placing;
 use serde::Deserialize;
 use types::{Pair, Px, Side};
 

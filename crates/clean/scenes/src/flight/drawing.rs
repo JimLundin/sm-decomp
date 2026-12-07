@@ -4,7 +4,7 @@ use crate::flight::state::{
     Drifter, FlightSprite, FlightSprites, Look, PieceOffset, Place, Scene, SpriteLooks, VortexLook,
     VortexProgram, WholePlace, whole_pixels,
 };
-use render::sprite_budget::{Draw, Pieces};
+use render::budget::{Draw, Pieces};
 use types::Pair;
 
 const ROWS_DRAWN: RangeInclusive<i16> = -128..=382;

@@ -320,7 +320,7 @@ fn standing_frame() -> StandingFrame {
 #[test]
 fn standing_rows_and_oam_wait_for_publication_across_a_checkpoint() {
     use crate::state::video::OamEntry;
-    use render::sprite_budget::SlotsUsed;
+    use render::budget::SlotsUsed;
 
     let (mut state, mut content) = pending();
     lit_room(

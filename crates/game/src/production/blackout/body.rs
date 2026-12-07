@@ -1,5 +1,5 @@
 use data::spritemap::{SpriteAttributes, SpriteSize};
-use render::sprite_budget as budget;
+use render::budget;
 use samus_appearance::{
     BodyRow, ElevatorDrawing, ElevatorPictureError, ElevatorProjection, ObjectSize, ShaftView,
     Step, elevator_standing_picture,

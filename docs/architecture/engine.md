@@ -38,7 +38,7 @@ entry here becomes landed.
 | --- | --- | --- | --- | --- | --- |
 | Instruction lists, `Program<F>` | the steps an actor or scene runs: show, hold, repeat, signal, spawn, end | `types::program` | #1178, #1179, #1180, #1155 | landed | a script, animation track, frame list, typing effect or scripted reaction it steps itself |
 | The screen's light, `render::light` | the screen's level, blank or lit, and the fade rows that change it | `render::light` | #1181 | landed | a fade counter, a level or brightness type, or a fade-in or fade-out stage |
-| Sprite pieces, `types::sprite` | pieces, figures and their boxes, the plane's clip and the counted draw | `types::sprite` | #1161, #1176 | planned | its own sprite piece, offset, clip test or sprite count |
+| Sprite pieces, `render::sprite` | pieces, figures and their boxes, the plane's clip and the counted draw | `render::sprite` | #1161, #1176 | planned | its own sprite piece, offset, clip test or sprite count |
 | The cut and what follows it, `types::cut` | a cut, what comes after it, and the count of finished frames | `types::cut` | #1161 | planned | a "frame finished" flag or a finished-frame counter |
 | A wait in frames, `types::wait` | when a countdown runs out, using a checked range for its count | `types::wait` | #1161, #1216 | planned | a countdown with the same expiry rule |
 | Checked ranges, `Bounded<Storage, MIN, MAX>` | the checked number behind a domain quantity | `types::bounded` | #1216 | landed | a scalar with its own range check |
@@ -82,10 +82,11 @@ entry here becomes landed.
   explosion, blackout), six light types, six level types and seven fade counters, with the
   old `types` brightness module (now deleted) and the light half of `power_on.rs`. About -950 lines.
 
-### Sprite pieces, the cut, a bounded wait and the HUD's inputs: four `types` modules (#1161)
+### Sprite pieces, the cut, a bounded wait and the HUD's inputs: four modules (#1161)
 
-- **Lives in** four modules of `types`: `sprite`, `cut`, `wait` and `hud`, added by one round.
-- **`types::sprite`** holds `Piece<L>`, `Figure<L>`, the plane's clip `Clip` and the counted draw
+- **Lives in** `render::sprite`, beside the sprite budget and `render::piece`'s offset, and three
+  modules of `types`: `cut`, `wait` and `hud`, added by one round.
+- **`render::sprite`** holds `Piece<L>`, `Figure<L>`, the plane's clip `Clip` and the counted draw
   `Drawing<L>`. #1176 adds a figure's boxes and figures of parts. It replaces the flight's, the
   explosion's and Ridley's piece types, appearance's `BodyObject` and the HUD's `FigurePieces`.
 - **`types::cut`** holds `Cut<P>`, `NextCut` and `FinishedFrames`, in place of six copies of the

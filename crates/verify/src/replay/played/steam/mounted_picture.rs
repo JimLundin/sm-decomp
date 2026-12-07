@@ -17,7 +17,7 @@ use oracle_record::FrameRecord;
 #[cfg(test)]
 use oracle_record::{Cut, NmiKind};
 #[cfg(test)]
-use render::sprite_budget::SlotsUsed;
+use render::budget::SlotsUsed;
 use types::Pair;
 
 #[cfg(test)]

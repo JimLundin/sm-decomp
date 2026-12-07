@@ -10,7 +10,7 @@ use game::{
 };
 use import::rom::{Lorom, RomAddress};
 use oracle_record::FrameRecord;
-use render::sprite_budget::Placing;
+use render::budget::Placing;
 use render::{Colour, RowColours};
 use scenes::flashback::{
     Brain, BrainPhase, BreathStep, BurstPlace, BurstStep, ClipProgress, DrawRank, EncounterState,

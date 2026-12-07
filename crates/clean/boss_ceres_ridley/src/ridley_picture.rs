@@ -1,4 +1,4 @@
-use render::sprite_budget::Placing;
+use render::budget::Placing;
 use types::bounded::Bounded;
 use types::bounded_quantity;
 use types::{Pair, Px};

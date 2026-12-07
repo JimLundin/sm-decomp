@@ -1,7 +1,7 @@
 use data::assets::explosion::Station;
 use effects::palette::Request;
+use render::budget::{Draw, Placing};
 use render::plane::PlaneTransform;
-use render::sprite_budget::{Draw, Placing};
 use scenes::explosion::state::{ExplosionStage, ExplosionState};
 use scenes::explosion::{
     CutEnd, MapRegion, OriginOutsideRows, PiecePlace, PublishedPicture, SceneDraw, SceneEvent,

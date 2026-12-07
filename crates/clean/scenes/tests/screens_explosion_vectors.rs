@@ -5,10 +5,10 @@ use core::num;
 use std::collections::BTreeMap;
 
 use enum_map::enum_map;
+use render::budget::{Draw, Pieces};
 use render::colour_effects::ColourEffectRef;
 use render::light::{FadeCount, Level, ScreenLight};
 use render::plane::{PlaneAngle, PlanePose, PlaneZoom, transform};
-use render::sprite_budget::{Draw, Pieces};
 use scenes::explosion::state::{
     ArtSet, AsteroidContent, AsteroidField, BackdropContent, BackdropFrame, Burst, BurstFamily,
     BurstGroup, BurstId, BurstShow, BurstTrack, DarkFrames, DrawingReference, ExplosionScene,

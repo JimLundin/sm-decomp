@@ -1,5 +1,5 @@
 use data::spritemap::{SpriteAttributes, SpriteSize};
-use render::sprite_budget::{Placing, SlotsUsed};
+use render::budget::{Placing, SlotsUsed};
 use types::Pair;
 
 use super::Refusal;

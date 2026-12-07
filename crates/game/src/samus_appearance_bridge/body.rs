@@ -1,7 +1,7 @@
 use data::assets::samus::SamusAssets;
 use data::assets::samus::body::BodyFrame;
 use data::spritemap::{SpriteAttributes, SpriteSize};
-use render::sprite_budget::Placing;
+use render::budget::Placing;
 use samus_appearance::{
     BodyContent, BodyDraw, BodyLook, Figure, ObjectSize, ScreenPiece, Step, StepPicture,
 };

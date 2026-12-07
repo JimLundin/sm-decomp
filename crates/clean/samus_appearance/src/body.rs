@@ -1,6 +1,6 @@
 use core::num;
 
-use render::sprite_budget::Placing;
+use render::budget::Placing;
 use types::{Pair, Px};
 
 use crate::clip::Step;

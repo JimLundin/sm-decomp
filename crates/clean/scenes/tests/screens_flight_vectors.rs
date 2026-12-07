@@ -4,9 +4,9 @@ use core::num::Wrapping;
 
 use enum_map::{EnumMap, enum_map};
 use render::Colour;
+use render::budget::{Draw, Pieces, Placing};
 use render::light::{FadeCount, Level, ScreenLight};
 use render::plane::{PlaneAngle, PlanePose, PlaneZoom, transform};
-use render::sprite_budget::{Draw, Pieces, Placing};
 use scenes::flight::state::{
     Drift, Drifter, DriftingSprite, FlightMusic, FlightShows, FlightSprites, FlightStage,
     Keystroke, LabelPlace, Look, PieceOffset, RushSpeed, Scene, SceneSetup, SceneTurn, SpriteLooks,

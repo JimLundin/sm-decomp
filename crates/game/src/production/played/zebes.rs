@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use crate::intent::SpriteDraw;
 pub use crate::production::systems::zebes::Cut;
 use crate::state::video::{Colour, NmiBatch, Oam};
-use render::sprite_budget::Placing;
+use render::budget::Placing;
 use types::Pair;
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]

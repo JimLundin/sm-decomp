@@ -1,6 +1,6 @@
 use data::assets::samus::WallJumpDustArt;
 use enum_map::{Enum, enum_map};
-use render::sprite_budget::Placing;
+use render::budget::Placing;
 use samus_appearance::{DustClip, DustLook, Figure, HerMoves, MissingHalfHeight};
 use types::{Pair, Parts, Px};
 
