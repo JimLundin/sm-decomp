@@ -6,16 +6,15 @@ mod frame;
 mod opening;
 mod owners;
 mod plane;
-mod rules;
 mod sky;
 pub mod state;
 mod station;
 
+pub use crate::hold::{HoldFrames, Rules};
 pub use draws::{
     DrawOrigin, DrawSubject, OriginOutsideRows, PiecePlace, PlaneColumn, SceneDraw, ShownRow, draws,
 };
 pub use events::{MapRegion, MusicDelay, MusicRequest, SceneEvent};
 pub use frame::{FrameReport, PublishedPicture, step};
 pub use owners::{FrameCompletion, MusicBusy};
-pub use rules::Rules;
 pub use sky::backdrop_frame;

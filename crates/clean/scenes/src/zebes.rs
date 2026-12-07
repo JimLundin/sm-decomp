@@ -5,17 +5,16 @@ mod handoff;
 mod hold;
 pub mod report;
 mod reveal;
-pub mod rules;
 mod slide;
 mod state;
 
+pub use crate::hold::{HoldFrames, Rules};
 pub use flight::{FrameAdvance, step};
 pub use report::{
     BeginLandingSiteLoad, ColourEffectRequest, FrameReport, Handoff, PublishedPicture, Requests,
     RestoreFullEnergy, SpriteDraw, StartingPalette,
 };
-pub use rules::Rules;
 pub use state::{
-    CaptionAge, FlightView, HoldFrames, MosaicWidth, PictureMotion, PlacedPictures, QuarterBeat,
-    ScenePicture, UpwardSpeed, ZebesStage, ZebesState,
+    CaptionAge, FlightView, MosaicWidth, PictureMotion, PlacedPictures, QuarterBeat, ScenePicture,
+    UpwardSpeed, ZebesStage, ZebesState,
 };

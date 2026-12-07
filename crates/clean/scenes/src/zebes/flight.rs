@@ -1,7 +1,7 @@
 use types::zebes::{SubtitleChoice, ZebesScene};
 
+use crate::hold::Rules;
 use crate::zebes::report::{self, FrameReport, PublishedPicture, Requests};
-use crate::zebes::rules::Rules;
 use crate::zebes::state::{ZebesStage, ZebesState};
 use crate::zebes::{approach, caption, handoff, hold, reveal, slide};
 

@@ -10,6 +10,7 @@ pub mod fade_rhythm;
 pub mod file_select;
 pub mod flashback;
 pub mod flight;
+pub mod hold;
 pub mod intro;
 pub mod options;
 pub mod playback;

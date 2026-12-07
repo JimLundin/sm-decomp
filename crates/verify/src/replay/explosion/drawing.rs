@@ -88,7 +88,7 @@ pub(in crate::replay) fn actual(
         ExplosionStage::Revealing => (2, 0),
         ExplosionStage::Station => (3, 0),
         ExplosionStage::Departing => (4, 0),
-        ExplosionStage::Holding(hold) => (5, hold.0.get()),
+        ExplosionStage::Holding(hold) => (5, hold.get()),
         ExplosionStage::Dimming => (6, 0),
         ExplosionStage::Complete => (7, 0),
     };

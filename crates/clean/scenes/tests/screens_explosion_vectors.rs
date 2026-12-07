@@ -8,13 +8,12 @@ use enum_map::enum_map;
 use scenes::explosion::state::{
     ArtSet, AsteroidContent, AsteroidField, BackdropContent, BackdropFrame, Burst, BurstFamily,
     BurstGroup, BurstId, BurstShow, BurstTrack, ColumnOffset, DarkFrames, DrawingReference,
-    ExplosionScene, ExplosionStage, ExplosionState, HoldFrames, MapDrawing, PictureAge,
-    PictureColours, PieceOffset, PlaneView, SkyContent, SpacePalette, SpriteDrawing,
-    StationFlashStyle,
+    ExplosionScene, ExplosionStage, ExplosionState, MapDrawing, PictureAge, PictureColours,
+    PieceOffset, PlaneView, SkyContent, SpacePalette, SpriteDrawing, StationFlashStyle,
 };
 use scenes::explosion::{
-    DrawSubject, FrameCompletion, MapRegion, MusicBusy, MusicDelay, MusicRequest, PiecePlace,
-    PublishedPicture, Rules, SceneDraw, SceneEvent, backdrop_frame, draws, step,
+    DrawSubject, FrameCompletion, HoldFrames, MapRegion, MusicBusy, MusicDelay, MusicRequest,
+    PiecePlace, PublishedPicture, Rules, SceneDraw, SceneEvent, backdrop_frame, draws, step,
 };
 use serde::Deserialize;
 use types::colour_effects::ColourEffectRef;
@@ -277,8 +276,8 @@ fn shipped_scene(row: Option<&SceneRow>) -> ExplosionScene {
 }
 
 fn rules_for(row: Option<&RulesRow>) -> Rules {
-    row.map_or(Rules::REFERENCE, |row| Rules {
-        hold_frames: HoldFrames(num::NonZeroU16::new(row.hold_frames).unwrap()),
+    row.map_or(Rules::SPACE_REFERENCE, |row| Rules {
+        hold_frames: HoldFrames::new(row.hold_frames).unwrap(),
     })
 }
 
@@ -291,9 +290,9 @@ fn stage_of(name: &str, hold: Option<u16>, dark: Option<u8>) -> ExplosionStage {
         "Revealing" => ExplosionStage::Revealing,
         "Station" => ExplosionStage::Station,
         "Departing" => ExplosionStage::Departing,
-        "Holding" => ExplosionStage::Holding(HoldFrames(
-            num::NonZeroU16::new(hold.unwrap_or(0)).expect("a hold of 1 or more"),
-        )),
+        "Holding" => ExplosionStage::Holding(
+            HoldFrames::new(hold.unwrap_or(0)).expect("a hold of 1 or more"),
+        ),
         "Dimming" => ExplosionStage::Dimming,
         "Complete" => ExplosionStage::Complete,
         other => panic!("unknown stage {other}"),
@@ -315,7 +314,7 @@ fn stage_name(stage: ExplosionStage) -> &'static str {
 
 fn hold_of(stage: ExplosionStage) -> u16 {
     match stage {
-        ExplosionStage::Holding(left) => left.0.get(),
+        ExplosionStage::Holding(left) => left.get(),
         ExplosionStage::Pending(_)
         | ExplosionStage::WaitingForMusic
         | ExplosionStage::Revealing
@@ -855,7 +854,7 @@ fn imported_asteroid_motion_wraps_a_negative_fraction_after_addition() {
         FrameCompletion::Finished,
         MusicBusy(true),
         &scene,
-        Rules::REFERENCE,
+        Rules::SPACE_REFERENCE,
     )
     .unwrap();
 
@@ -892,7 +891,7 @@ fn an_imported_blank_holds_while_drifting_then_jumps_to_end() {
             FrameCompletion::Finished,
             MusicBusy(true),
             &scene,
-            Rules::REFERENCE,
+            Rules::SPACE_REFERENCE,
         )
         .unwrap();
         let PublishedPicture::Draws(draws) = report.picture else {

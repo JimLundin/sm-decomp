@@ -4,8 +4,8 @@ use types::plane::{PlaneTransform, transform};
 use crate::explosion::draws::{self, OriginOutsideRows, SceneDraw};
 use crate::explosion::events::SceneEvent;
 use crate::explosion::owners::{FrameCompletion, MusicBusy};
-use crate::explosion::rules::Rules;
 use crate::explosion::{bursts, departure, opening, sky, station};
+use crate::hold::Rules;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PublishedPicture {
