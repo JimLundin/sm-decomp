@@ -224,9 +224,9 @@ pub(super) fn actor(wram: &[u8], content: &appearance::Content) -> Result<rooms:
             },
             demo: observed.demo,
         },
-        turns: samus_intro_turns::IntroTurnsState {
+        turns: player::intro_turns::IntroTurnsState {
             radius: observed.radius,
-            poses: samus_intro_turns::PoseHistory {
+            poses: player::intro_turns::PoseHistory {
                 last: pose(observed.prior_pose)?,
                 older: pose(observed.older_pose)?,
             },

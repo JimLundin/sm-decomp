@@ -160,6 +160,7 @@ crate = "scenes"
 
 [[model]]
 name = "samus-intro-turns"
+crate = "player"
 
 [[model]]
 name = "game-mode"

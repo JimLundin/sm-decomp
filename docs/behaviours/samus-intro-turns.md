@@ -165,9 +165,9 @@ centre stays at the room's placement through each room.
 
 ## Source references
 
-- [src/control.rs](../../crates/clean/samus_intro_turns/src/control.rs)
+- [src/intro_turns/control.rs](../../crates/clean/player/src/intro_turns/control.rs)
   - `FinishIntroControlTurn` (`Authority::of`, `ControlTurn`, module, `control_turn`)
-- [src/state.rs](../../crates/clean/samus_intro_turns/src/state.rs)
+- [src/intro_turns/state.rs](../../crates/clean/player/src/intro_turns/state.rs)
   - `IntroSamusCreated` (`IntroTurnsState::created`)
   - `RememberIntroPose` (`IntroTurnsState::poses`, `IntroTurnsState::previous_centre`,
     `IntroTurnsState::start_room`, `PoseHistory`, `PoseHistory::remember`)

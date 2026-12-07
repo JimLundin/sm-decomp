@@ -2,7 +2,7 @@ use types::playback::ScenePhase;
 use types::serde::{Deserialize, Serialize};
 use types::{Pose, Position, Radius};
 
-use crate::control::Authority;
+use crate::intro_turns::control::Authority;
 
 pub trait PoseBodies {
     fn radius(&self, pose: Pose) -> Radius;

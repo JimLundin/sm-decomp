@@ -184,7 +184,7 @@ rule = "clippy::print_stdout"
 reason = "report the number of supplied touchdown atmosphere vectors executed"
 
 [[exception]]
-path = "crates/clean/samus_intro_turns/tests/vectors.rs"
+path = "crates/clean/player/tests/samus_intro_turns_vectors.rs"
 rule = "dead_code"
 reason = "the vector's provenance, read by no check"
 

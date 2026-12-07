@@ -90,7 +90,7 @@ impl DiscoveryRoom {
                                 parity,
                                 &content.room.rooms,
                                 motion,
-                                samus_intro_turns::control_turn(phase).item_controls,
+                                player::intro_turns::control_turn(phase).item_controls,
                             )
                             .map_err(Fault::IntroRoom)?
                             .sounds;
