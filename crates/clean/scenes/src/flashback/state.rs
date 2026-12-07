@@ -2,46 +2,8 @@ use enum_map::{Enum, EnumMap};
 use serde::{Deserialize, Serialize};
 
 use types::bounded::Bounded;
-use types::program::Frames;
+use types::program::{Cursor, Frames};
 use types::{Fixed, Pair, Parity, Px, bounded_quantity};
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct ClipProgress<S> {
-    pub step: S,
-    pub hold: Frames,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, Serialize, Deserialize)]
-pub enum BreathStep {
-    First,
-    Second,
-    Third,
-    Fourth,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, Serialize, Deserialize)]
-pub enum RingStep {
-    FormingFirst,
-    FormingSecond,
-    FormingThird,
-    MovingFirst,
-    MovingSecond,
-    MovingThird,
-    MovingFourth,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, Serialize, Deserialize)]
-pub enum BurstStep {
-    Waiting,
-    First,
-    Second,
-    Third,
-    Fourth,
-    Fifth,
-    Sixth,
-    Blank,
-}
 
 const LONGEST_FLASH: u16 = 8;
 
@@ -69,6 +31,9 @@ impl FlashBeats {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ClipImage(pub u8);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PriorHits(pub u8);
 
 impl PriorHits {
@@ -94,7 +59,7 @@ pub enum BrainPhase {
 pub struct Brain {
     pub phase: BrainPhase,
     pub flash: FlashBeats,
-    pub breath: ClipProgress<BreathStep>,
+    pub breath: Cursor,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, Serialize, Deserialize)]
@@ -134,7 +99,7 @@ impl DrawRank {
 #[serde(deny_unknown_fields)]
 pub struct Ring {
     pub position: Pair<Fixed>,
-    pub clip: ClipProgress<RingStep>,
+    pub clip: Cursor,
     pub rank: DrawRank,
 }
 
@@ -154,7 +119,7 @@ pub enum BurstPlace {
 #[serde(deny_unknown_fields)]
 pub struct FlashbackBurst {
     pub at: Pair<Px>,
-    pub clip: ClipProgress<BurstStep>,
+    pub clip: Cursor,
     pub rank: DrawRank,
 }
 

@@ -1,14 +1,15 @@
 use core::num::Wrapping;
 use core::ops::Range;
-use types::program::Frames;
+use serde::{Deserialize, Serialize};
+use types::program::{Frames, Program, Step, StepIndex};
 
 use enum_map::EnumMap;
 use types::{Fixed, Pair, Parts, Px, Side, px};
 
-use crate::flashback::clip;
+use crate::clip::{self, Clip, show};
 use crate::flashback::ranks;
 use crate::flashback::state::{
-    ClipProgress, DrawRank, EncounterState, PairSchedule, Ring, RingPair, RingPath, RingStep,
+    ClipImage, DrawRank, EncounterState, PairSchedule, Ring, RingPair, RingPath,
 };
 
 const FIRST_PAIR_WAIT_BEATS: u16 = 74;
@@ -113,25 +114,23 @@ const fn after(pair: RingPair) -> Option<PairSchedule> {
     }
 }
 
-const fn next_ring_step(step: RingStep) -> RingStep {
-    match step {
-        RingStep::FormingFirst => RingStep::FormingSecond,
-        RingStep::FormingSecond => RingStep::FormingThird,
-        RingStep::FormingThird | RingStep::MovingFourth => RingStep::MovingFirst,
-        RingStep::MovingFirst => RingStep::MovingSecond,
-        RingStep::MovingSecond => RingStep::MovingThird,
-        RingStep::MovingThird => RingStep::MovingFourth,
-    }
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RingLook {
+    pub image: ClipImage,
+    pub moves: bool,
 }
 
-const fn moving(step: RingStep) -> bool {
-    matches!(
-        step,
-        RingStep::MovingFirst
-            | RingStep::MovingSecond
-            | RingStep::MovingThird
-            | RingStep::MovingFourth
-    )
+const FIRST_MOVING_LOOK: StepIndex = StepIndex(3);
+
+const FORMING_PICTURES: [ClipImage; 3] = [ClipImage(1), ClipImage(2), ClipImage(3)];
+const MOVING_PICTURES: [ClipImage; 4] = [ClipImage(2), ClipImage(1), ClipImage(2), ClipImage(3)];
+
+pub fn ring_clip() -> Program<Clip<RingLook>> {
+    let look = |image, moves| show(RingLook { image, moves }, RING_IMAGE_HOLD);
+    let forming = FORMING_PICTURES.map(|picture| look(picture, false));
+    let moving = MOVING_PICTURES.map(|picture| look(picture, true));
+    let again = Step::Goto(FIRST_MOVING_LOOK);
+    Program(forming.into_iter().chain(moving).chain([again]).collect())
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -158,15 +157,19 @@ pub fn advance(
     shaking_at_start: bool,
     samus_x: Px,
 ) -> Option<RingKnockback> {
-    let arrivals = arrivals(state);
-    let knockback = sweep(&mut state.rings, shaking_at_start, samus_x);
+    let ring_clip = ring_clip();
+    let arrivals = arrivals(state, &ring_clip);
+    let knockback = sweep(&mut state.rings, &ring_clip, shaking_at_start, samus_x);
     for (path, ring) in arrivals {
         state.rings[path] = Some(ring);
     }
     knockback
 }
 
-fn arrivals(state: &mut EncounterState) -> Vec<(RingPath, Ring)> {
+fn arrivals(
+    state: &mut EncounterState,
+    ring_clip: &Program<Clip<RingLook>>,
+) -> Vec<(RingPath, Ring)> {
     let Some(schedule) = state.next_pair else {
         return Vec::new();
     };
@@ -177,29 +180,27 @@ fn arrivals(state: &mut EncounterState) -> Vec<(RingPath, Ring)> {
     let mut taken = ranks::taken(state);
     let arrivals = pair_paths(schedule.pair)
         .into_iter()
-        .map(|path| (path, spawned(path, ranks::claim(&mut taken))))
+        .map(|path| (path, spawned(path, ring_clip, ranks::claim(&mut taken))))
         .collect();
     state.next_pair = after(schedule.pair);
     arrivals
 }
 
-fn spawned(path: RingPath, rank: DrawRank) -> Ring {
+fn spawned(path: RingPath, ring_clip: &Program<Clip<RingLook>>, rank: DrawRank) -> Ring {
     let spawn = ring_start(path).spawn;
     Ring {
         position: Pair {
             x: px(spawn.x),
             y: px(spawn.y),
         },
-        clip: ClipProgress {
-            step: RingStep::FormingFirst,
-            hold: RING_IMAGE_HOLD,
-        },
+        clip: clip::advanced(clip::START, ring_clip),
         rank,
     }
 }
 
 fn sweep(
     rings: &mut EnumMap<RingPath, Option<Ring>>,
+    ring_clip: &Program<Clip<RingLook>>,
     shaking_at_start: bool,
     samus_x: Px,
 ) -> Option<RingKnockback> {
@@ -208,7 +209,7 @@ fn sweep(
         let Some(ring) = *slot else {
             continue;
         };
-        *slot = match fate(path, ring, shaking_at_start, samus_x) {
+        *slot = match fate(path, ring, ring_clip, shaking_at_start, samus_x) {
             RingFate::Stays(ring) => Some(ring),
             RingFate::Leaves => None,
             RingFate::MeetsSamus => {
@@ -220,12 +221,16 @@ fn sweep(
     knockback
 }
 
-fn fate(path: RingPath, ring: Ring, shaking_at_start: bool, samus_x: Px) -> RingFate {
-    let clip = clip::advanced(ring.clip, |step| ClipProgress {
-        step: next_ring_step(step),
-        hold: RING_IMAGE_HOLD,
-    });
-    if !moving(ring.clip.step) {
+fn fate(
+    path: RingPath,
+    ring: Ring,
+    ring_clip: &Program<Clip<RingLook>>,
+    shaking_at_start: bool,
+    samus_x: Px,
+) -> RingFate {
+    let moves = ring_clip.showing(ring.clip).is_some_and(|look| look.moves);
+    let clip = clip::advanced(ring.clip, ring_clip);
+    if !moves {
         return RingFate::Stays(Ring { clip, ..ring });
     }
     let start = ring_start(path);
