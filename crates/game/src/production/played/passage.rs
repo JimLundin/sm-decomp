@@ -3,9 +3,7 @@ use super::{Content, Fault, Rules};
 use crate::production::connected::inputs::CameraInputs;
 use crate::production::room_loading::{self, CeresActors};
 use crate::production::shaft_entry;
-use rooms::doors::{
-    Arrival, Doors, Exports, FrameOfPlay, Palette, Passage, Phase, RoomCall, Scene,
-};
+use rooms::doors::{Arrival, Doors, Exports, FrameOfPlay, Palette, RoomCall, Scene};
 use rooms::shaft_entry::view;
 use types::{Pair, Parts};
 
@@ -139,7 +137,7 @@ impl super::State {
 impl State {
     #[must_use]
     pub const fn held(&self) -> Option<types::DoorwayId> {
-        held(self.doors)
+        self.doors.doorway()
     }
 
     pub(super) fn in_play(
@@ -167,7 +165,7 @@ impl State {
             &doors_inputs(play, countdown_begun, None, passing, content),
             &rules.doors,
         );
-        if let Some(through) = held(exports.doors)
+        if let Some(through) = exports.doors.doorway()
             && room_loading::area_entered(world, through).map_err(Fault::Load)? != self.room.area
         {
             return Err(Fault::NewArea);
@@ -186,13 +184,6 @@ impl State {
         {
             self.map_room = room;
         }
-    }
-}
-
-const fn held(doors: Doors) -> Option<types::DoorwayId> {
-    match doors {
-        Doors::Play => None,
-        Doors::Passing(passage) => Some(passage.door.doorway),
     }
 }
 
@@ -425,13 +416,7 @@ impl super::State {
 }
 
 pub(super) fn draws_jump(doors: Doors, passing: &Passing, report: &rooms::doors::Report) -> bool {
-    if matches!(
-        doors,
-        Doors::Passing(Passage {
-            phase: Phase::Brightening(_),
-            ..
-        })
-    ) {
+    if doors.brightening() {
         passing.work_begun
     } else {
         report.runs[rooms::doors::Activity::Drawn]
@@ -487,17 +472,7 @@ impl Loaded {
 }
 
 pub(super) const fn enemies_run_before_fade(doors: Doors, passing: &Passing) -> bool {
-    passing.work_done && is_brightening(doors)
-}
-
-pub(super) const fn is_brightening(doors: Doors) -> bool {
-    matches!(
-        doors,
-        Doors::Passing(Passage {
-            phase: Phase::Brightening(_),
-            ..
-        })
-    )
+    passing.work_done && doors.brightening()
 }
 
 pub(super) fn scene(

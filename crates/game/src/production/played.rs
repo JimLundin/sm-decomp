@@ -498,7 +498,7 @@ impl State {
         let mut random = self.frame.drawn(passing);
         let mut before = self.palette;
         let shaft_brightening =
-            self.station.escape_shaft.is_some() && passage::is_brightening(self.passage.doors);
+            self.station.escape_shaft.is_some() && self.passage.doors.brightening();
         let early = self.brightening_actors(
             shaft_brightening,
             passing,
