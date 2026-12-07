@@ -1,8 +1,8 @@
-use super::samus::Her;
 use super::{Content, Fault, Rules};
 use crate::production::connected::inputs::CameraInputs;
 use crate::production::room_loading::{self, CeresActors};
 use crate::production::shaft_entry;
+use player::PlayerReport;
 use rooms::doors::{Arrival, Doors, Exports, FrameOfPlay, Palette, RoomCall, Scene};
 use rooms::shaft_entry::view;
 use types::{Pair, Parts};
@@ -97,7 +97,7 @@ pub struct PassageCheckpoint {
     awaiting_actors: bool,
     station: types::StationId,
     map_room: hud::Room,
-    samus: super::samus::State,
+    samus: player::State,
     camera: camera::Camera,
     palette: Palette,
 }
@@ -142,7 +142,7 @@ impl State {
 
     pub(super) fn in_play(
         &self,
-        her: &Her,
+        her: &PlayerReport,
         countdown_begun: bool,
         scene: &Scene,
         passing: &Passing,

@@ -1,4 +1,4 @@
-use super::{Between, Contact};
+use super::Contact;
 use crate::production::played::tests::{content_with, inputs, rules, state};
 use data::assets::art::{Colour, RowColours};
 use data::assets::samus::palettes::SamusPalettes;
@@ -21,17 +21,19 @@ fn a_hit_throws_her_back_in_her_hurt_colours() {
         side: Side::Left,
         push: PushFrames::new(5).unwrap(),
     };
-    let (her, ()) = state
-        .her_frame(&frame_inputs, &content, &rules(), &[], |_| {
-            Ok(Between {
-                played: (),
-                hit: Some(Contact {
-                    hit,
-                    worth: types::WholeEnergy::new(15).unwrap(),
-                }),
-                energy: types::WholeEnergy::new(84).unwrap(),
-            })
-        })
+    let contact = Contact {
+        hit,
+        worth: types::WholeEnergy::new(15).unwrap(),
+    };
+    let energy = types::WholeEnergy::new(84).unwrap();
+    let her = state
+        .her_frame(
+            &frame_inputs,
+            &content,
+            &rules(),
+            &[],
+            (Some(contact), energy),
+        )
         .unwrap();
     assert!(her.outcome.as_ref().unwrap().push_started);
     assert_eq!(her.samus.knockback.time_left, PushFrames::new(4).unwrap());
@@ -45,14 +47,9 @@ fn a_hit_throws_her_back_in_her_hurt_colours() {
     state
         .samus
         .played(her.samus, &her, player::movement::JumpButton::Up);
-    let (next, ()) = state
-        .her_frame(&frame_inputs, &content, &rules(), &[], |_| {
-            Ok(Between {
-                played: (),
-                hit: None,
-                energy: types::WholeEnergy::new(99).unwrap(),
-            })
-        })
+    let energy = types::WholeEnergy::new(99).unwrap();
+    let next = state
+        .her_frame(&frame_inputs, &content, &rules(), &[], (None, energy))
         .unwrap();
     assert_eq!(next.samus.knockback.time_left, PushFrames::new(3).unwrap());
     assert_eq!(next.samus.pose.action, Action::Recoiling);

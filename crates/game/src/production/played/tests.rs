@@ -45,7 +45,7 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
         play_time: types::save_files::NO_PLAY_TIME,
         clock_picture: super::clock_picture::ClockPicture::default(),
         room_tiles: super::room_tiles::ShaftBackground::Pending,
-        samus: samus::State {
+        samus: player::State {
             last_draw_jump: player::movement::JumpButton::Up,
             travelled: player::movement::TravelledDistances::default(),
             movement: fixtures::samus(),

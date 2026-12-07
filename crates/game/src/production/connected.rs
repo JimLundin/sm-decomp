@@ -132,7 +132,12 @@ pub(super) fn frame(
         appearance_content,
         &rules.appearance,
         &animation::frame_of_play(
-            super::played::animation_inputs(playing, selected, &outcome, input, input.energy),
+            player::appearance_inputs(
+                playing,
+                selected,
+                &outcome,
+                &super::played::samus::frame_inputs(input, None, input.energy),
+            ),
             None,
         ),
     )

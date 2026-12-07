@@ -1,4 +1,4 @@
-use super::{Fault, State, arrival, frame, samus};
+use super::{Fault, State, arrival, frame};
 use camera::{Camera, RememberedPosition, ViewPosition};
 use data::assets::start::NewGame;
 use rooms::doors::{Doors, Palette};
@@ -108,18 +108,8 @@ pub(super) fn fresh(
     her: types::Position,
     facing: types::Facing,
     energy: types::WholeEnergy,
-) -> samus::State {
-    let made = player::movement::Samus::appears(her, facing);
-    samus::State {
-        figure: player::appearance::Figure {
-            pose: made.samus.pose,
-            sprite: types::Sprite::Plain,
-        },
-        last_draw_jump: made.last_draw,
-        travelled: made.travelled,
-        movement: made.samus,
-        appearance: player::appearance::AppearanceState::initialized(energy),
-    }
+) -> player::State {
+    player::State::appears(her, facing, energy)
 }
 
 pub(super) fn new_file_health(energy: u16) -> Result<player::health::State, Fault> {

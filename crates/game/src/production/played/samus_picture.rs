@@ -10,8 +10,9 @@ use crate::production::room_loading;
 use crate::samus_appearance_bridge::body::{HerBody, sprite_draw};
 use crate::state::video::NmiBatch;
 
-use super::{Content, Fault, State, samus::Her};
+use super::{Content, Fault, State};
 use crate::production::connected::inputs::Inputs;
+use player::PlayerReport;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct BodyDraws(pub(super) Vec<(Placing, SpriteDraw)>);
@@ -55,7 +56,7 @@ impl State {
 
     pub(super) fn ordinary_fight_body(
         &self,
-        her: &Her,
+        her: &PlayerReport,
         health: PlayedFrame,
         camera: Position,
         draw_at: Option<(Parity, bool)>,
@@ -134,13 +135,9 @@ pub(super) const fn body_content(content: &Content) -> HerBody<'_> {
     }
 }
 
-impl Her {
-    pub(super) fn publish_suit_colours(&self, palette: &mut rooms::doors::Palette) {
-        if let (Some(row), Some(colours)) =
-            (room_loading::suit_row(&mut palette.screen), self.colours)
-        {
-            *row = colours.0;
-        }
+pub(super) fn publish_suit_colours(her: &PlayerReport, palette: &mut rooms::doors::Palette) {
+    if let (Some(row), Some(colours)) = (room_loading::suit_row(&mut palette.screen), her.colours) {
+        *row = colours.0;
     }
 }
 
