@@ -1,4 +1,4 @@
-use crate::intro_rooms::{CollisionGrid, IntroRoomContent, RoomStart};
+use crate::intro_rooms::state::{CollisionGrid, IntroRoomContent, RoomStart};
 use types::room_cell::Mark;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

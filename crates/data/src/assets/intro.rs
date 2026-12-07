@@ -1,8 +1,8 @@
+pub use rooms::intro_rooms::state::GridSize;
+use rooms::intro_rooms::state::IntroRoomContent;
 use scenes::intro::state::Script;
 use types::room_cell::{Mark, RoomCell};
 pub use types::{Colour, Palette};
-pub use world_intro_rooms::intro_rooms::GridSize;
-use world_intro_rooms::intro_rooms::IntroRoomContent;
 
 use crate::level::cell;
 
