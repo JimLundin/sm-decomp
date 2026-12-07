@@ -37,6 +37,8 @@ from sm_tools.cleanroom.shell.adjusted_vectors_run import (
 )
 from sm_tools.cleanroom.shell.adjusted_vectors_run import (
     domains as every_selected,
+)
+from sm_tools.cleanroom.shell.adjusted_vectors_run import (
     test_target as target_of,
 )
 from sm_tools.core.engine_runner import BuildGroup, CargoTarget
