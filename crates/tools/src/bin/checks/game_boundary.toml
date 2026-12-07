@@ -15,9 +15,6 @@ decisions = 9
 ["crates/game/src/production/audio.rs"]
 decisions = 0
 
-["crates/game/src/production/audio/admission.rs"]
-decisions = 11
-
 ["crates/game/src/production/blackout.rs"]
 decisions = 60
 
