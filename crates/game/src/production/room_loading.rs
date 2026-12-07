@@ -236,8 +236,8 @@ pub fn room(
     before: &[types::ScreenKind; tilemap::SCREEN_COUNT],
 ) -> Result<Room, LoadFault> {
     let room = entered(rooms, through)?;
-    let (place, version) = version_of(room, Some(types::Entrance(through.0)), run.progress)?
-        .ok_or(LoadFault::Room(through))?;
+    let (place, version) =
+        version_of(room, Some(through), run.progress)?.ok_or(LoadFault::Room(through))?;
     built(room, Some(through), place, version, rooms, before)
 }
 
@@ -733,8 +733,7 @@ pub fn tileset_of(
     entrance: Option<DoorwayId>,
     progress: &Progress,
 ) -> Result<Option<data::id::TilesetId>, LoadFault> {
-    version_of(room, entrance.map(|door| types::Entrance(door.0)), progress)
-        .map(|version| version.map(|(_, version)| version.tileset))
+    version_of(room, entrance, progress).map(|version| version.map(|(_, version)| version.tileset))
 }
 
 pub(super) fn door_enemy_tiles<'a>(
@@ -751,14 +750,14 @@ fn version<'a>(
     progress: &Progress,
 ) -> Result<&'a world::Version, LoadFault> {
     let room = entered(rooms, through)?;
-    version_of(room, Some(types::Entrance(through.0)), progress)?
+    version_of(room, Some(through), progress)?
         .map(|(_, version)| version)
         .ok_or(LoadFault::Room(through))
 }
 
 fn version_of<'a>(
     room: &'a world::Room,
-    entered_by: Option<types::Entrance>,
+    entered_by: Option<DoorwayId>,
     progress: &Progress,
 ) -> Result<Option<(usize, &'a world::Version)>, LoadFault> {
     let conditions: Vec<_> = room
@@ -784,7 +783,7 @@ fn version_of<'a>(
 const fn condition(condition: world::Condition) -> run_progress::Condition {
     use run_progress::Condition as Progress;
     match condition {
-        world::Condition::EnteredBy(doorway) => Progress::EnteredBy(types::Entrance(doorway.0)),
+        world::Condition::EnteredBy(doorway) => Progress::EnteredBy(doorway),
         world::Condition::Happened(event) => Progress::Happened(event),
         world::Condition::Defeated(kinds) => Progress::Defeated(kinds),
         world::Condition::Has(item) => Progress::Has(item),

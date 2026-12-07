@@ -153,8 +153,8 @@ as placed each time its room loads (§8).
 The frame's area is an input too, from the room's loading: in the frame a door takes her into
 another area, it is the new room's, and her leaving carries the area she leaves
 (C-door-from-tourian, C-door-into-tourian). So is, when a
-room loads, the entrance she came in by (an `Entrance`, the way into the room she took), from the
-doors. An entrance is not a door of `DoorsStayOpen`: its ids are a space of their own.
+room loads, the entrance she came in by (a `DoorwayId`, the doorway into the room she took), from
+the doors. An entrance is not a door of `DoorsStayOpen`: its ids are a space of their own.
 
 ### 1.4 What other domains ask
 

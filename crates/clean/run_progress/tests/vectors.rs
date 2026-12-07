@@ -11,7 +11,7 @@ use run_progress::{
     Asked, Condition, EnteredRoom, Progress, RoomStates, Rules, Version, WholeEnergy,
 };
 use support::{Answers, Asks, Check, Named, State, Vector, VectorFile};
-use types::{Area, Entrance};
+use types::{Area, DoorwayId};
 
 fn read(text: &str) -> Result<VectorFile, toml::de::Error> {
     toml::from_str(text)
@@ -26,7 +26,7 @@ fn vectors() -> Vec<Vector> {
 fn answer(asks: &Asks, progress: &Progress, area: Area, rules: &Rules) -> Answers {
     let room = EnteredRoom {
         area,
-        entered_by: asks.entered_by.map(Entrance),
+        entered_by: asks.entered_by.map(DoorwayId),
     };
     let room_state = |conditional: Vec<Condition>| {
         let states = RoomStates {
