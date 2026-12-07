@@ -1,7 +1,7 @@
-use types::{Area, BossKind, DoorId, Event, LocationId, StationId, WholeEnergy};
+use types::{Area, BossKind, Event, StationId, WholeEnergy};
 
 use crate::progress::inventory::Pickup;
-use crate::progress::places::MapStatus;
+use crate::progress::places::{DoorId, LocationId, MapStatus};
 use crate::progress::rules::Rules;
 use crate::progress::state::{Count, Progress};
 
