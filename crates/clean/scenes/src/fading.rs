@@ -34,6 +34,12 @@ impl FadeBothWays {
     }
 }
 
+pub const fn fades_without_count(light: &mut ScreenLight, row: FadeRow) -> Progress {
+    let faded = fade(*light, FadeCount::ZERO, row);
+    *light = faded.light;
+    faded.progress
+}
+
 pub const fn fades(light: &mut ScreenLight, count: &mut FadeCount, row: FadeRow) -> Progress {
     let faded = fade(*light, *count, row);
     *light = faded.light;

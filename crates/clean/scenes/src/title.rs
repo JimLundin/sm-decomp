@@ -73,6 +73,7 @@ mod frame {
 }
 
 mod end {
+    use crate::fading::fades_without_count;
     use crate::menu::FrameEnd;
     use crate::title::state::{DemoCountdown, TitleStage, TitleState};
     use render::light::{FadeCount, Progress, ScreenLight, fade};
@@ -172,9 +173,7 @@ mod end {
     }
 
     fn skip_dim(state: &mut TitleState, tunes: &mut Vec<TuneRequest>, rules: Rules) {
-        let fading = fade(state.screen, FadeCount::ZERO, rules.skip_dims());
-        state.screen = fading.light;
-        state.stage = match fading.progress {
+        state.stage = match fades_without_count(&mut state.screen, rules.skip_dims()) {
             Progress::Going => TitleStage::SkipDimming,
             Progress::Done => {
                 tunes.push(TuneRequest::TitleTheme);
@@ -184,9 +183,7 @@ mod end {
     }
 
     fn brighten(state: &mut TitleState, rules: Rules) {
-        let fading = fade(state.screen, FadeCount::ZERO, rules.title_brightens());
-        state.screen = fading.light;
-        if fading.progress == Progress::Done {
+        if fades_without_count(&mut state.screen, rules.title_brightens()) == Progress::Done {
             state.stage = TitleStage::TitleScreen {
                 countdown: DemoCountdown::whole(rules.demo_wait),
             };
