@@ -4,77 +4,103 @@
 # - Each [[vector]] runs one load from `before` through its turns and states some fields
 #   afterwards: id; source ("constructed" or "recorded"); entries (the spec's entries it
 #   exercises); before; after. Unlisted fields are outside the case's assertion.
-# - Content, which every vector reads. All of it is invented.
+# - Content, which every vector reads. The rooms are invented; the rules they use are the
+#   engine's own: run-progress's conditions, world-shaft-entry's entry rule and escape setup,
+#   and boss-ceres-ridley's vent draw.
 #   - Room "Hall": area "Ceres", map place [3, 4] in map cells, 2 screens across and 1 down,
 #     aim heights [40, 64] px (while she isn't rising, while she rises). Its versions, in the
 #     room's order, each with its condition:
-#     - "Alarmed", when the event "Alarm" has happened: tileset "Rust"; screens at start, the
-#       table "AlarmScreens" (50 kinds); cells "AlarmedCells"; placements, in order,
+#     - "Escape", when Ceres Ridley is defeated (run-progress's `Defeated` with Ceres's boss,
+#       the condition Ceres's rooms give their escape versions): tileset "Rust"; screens at
+#       start, the table "EscapeScreens" (50 kinds); cells "EscapeCells"; placements, in order,
 #       ["Scroll", [3, 4]] then ["StandIn", [31, 8]]; species list, in order, ["Drone", 1],
-#       ["Vent", 3] (species, sprite row); actors, in order, "Drone", "Vent", "Vent"; setup
-#       "SealDoor".
+#       ["Vent", 3], ["Lamp", 2] (species, sprite row); population, in order, ["Drone", 2],
+#       ["Vent", 0], ["Vent", 1], ["Lamp", "none"] (species, slot); setup, the shaft's escape
+#       setup (world-shaft-entry's `ShaftDoorSeals`) with its door's top cell [31, 8].
 #     - "Back", when she enters by the doorway "FromVault": as "Calm", but cells "BackCells".
-#     - "Flooded", when the event "Flood" has happened: as "Calm", but species list, in order,
-#       ["Vent", 3], ["Hatch", 3], ["Drone", 4]; actors, in order, "Vent", "Hatch", "Drone".
-#     - "Calm", always: tileset "Steel"; screens at start, the room's own ["Open", "Closed"];
-#       cells "CalmCells"; no placements; species list ["Drone", 1]; actors "Drone"; no setup.
-#     Each version's cell [31, 8] is "Air". No version holds music (the spec's Open questions).
-#     The actors' places are outside every assertion.
-#   - Doorways "FromShaft" (rule "LevelView") and "FromVault" (no rule) lead to "Hall".
+#     - "Mixed", when she has the morph ball (run-progress's `Has`): as "Calm", but species
+#       list, in order, ["Vent", 3], ["Hatch", 3], ["Drone", 4]; population, in order,
+#       ["Vent", 0], ["Hatch", 1], ["Drone", 2].
+#     - "Calm", the usual version: tileset "Steel"; screens at start, the room's own
+#       ["Open", "Closed"]; cells "CalmCells"; no placements; species list ["Drone", 1];
+#       population ["Drone", 0]; no setup.
+#     Every version's cells [31, 8], [31, 9], [31, 10] and [31, 11] are "Air". No version holds
+#     music (the spec's Open questions). The population's places are outside every assertion.
+#     Its start places: 0 enters by "FromVault"; 1 by no doorway; 2 by "IntoShaft".
+#   - Rooms "BadTiles", "BadSpecies", "BadScreens", "BadPlace", "BadExit", "Vast", "BadPart"
+#     and "BadFamily": each as "Hall" with only its "Calm" version and one start place, 0, by
+#     no doorway, but with one fault: "BadTiles"' tileset is "Glass", which the content lacks;
+#     "BadSpecies"' species list is ["Ghost", 2], which has no row; "BadScreens"' own screens
+#     are ["Open"]; "BadPlace" has a "StandIn" placement at [40, 2], outside its 32 × 16 cells;
+#     "BadExit"'s door exits list "FromVault" at a door place no cell names; "Vast" is 8
+#     screens across and 7 down, its own screens 56 "Open"; "BadPart" has an "Item" placement
+#     at [3, 4], a part no clean model takes; "BadFamily"'s species list is ["Crawler", 2] and
+#     its population ["Crawler", 0], a family no clean model takes.
+#   - Doorways "IntoShaft" (rule: the shaft's entry rule, world-shaft-entry's
+#     `ShaftViewStarts`) and "FromVault" (no rule) lead to "Hall".
 #   - Tileset "Steel" has colour rows "Steel0" to "Steel7"; "Rust" has "Rust0" to "Rust7".
-#   - Her beams' row "WaveBeam"; the suits' rows "PowerSuit", "VariaSuit", "GravitySuit"; the
-#     flashing row "Flash"; the common sprites' row "Common".
-#   - Species rows: "Drone" gives "DroneColours", "Vent" "VentColours", "Hatch" "HatchColours".
-#   - The "Vent" family: when placed and started, it draws once from the shared random sequence
-#     and lays its own colours "VentGlow" on its species' row from colour 1. "Drone" and "Hatch"
-#     draw nothing and lay nothing.
+#   - Her beam rows: only for the beams ["Wave"], "WaveBeam". The suits' rows "PowerSuit",
+#     "VariaSuit", "GravitySuit"; the flashing row "Flash"; the common sprites' row "Common".
+#   - Species rows: "Drone" "DroneColours", "Vent" "VentColours", "Hatch" "HatchColours",
+#     "Lamp" "LampColours", "Crawler" "CrawlerColours".
+#   - The families' replies: a "Vent", as it is placed, draws once from the shared random
+#     sequence and replies "VentGlow" on its species' row from colour 1; a "Lamp" entry has no
+#     actor and replies "LampGlow" on its species' row from colour 0; "Drone" and "Hatch" draw
+#     nothing and reply nothing.
 #   - A "Scroll" placement leaves its cell's kind; a "StandIn" placement makes its cell
-#     "StandIn". "SealDoor" makes cell [31, 8] "Solid". "LevelView" marks that the rule ran
-#     (rule_ran).
+#     "StandIn". The shaft's escape setup makes its four door cells "Solid".
 #   - The flashbacks' rooms are world-intro-rooms' "Fight" and "Discovery" content.
 # - Base state, which every vector starts from:
-#   - the old room "Shaft"; its actors in slots 0 and 1; screens all "Short" (the 50);
-#     line effects "Split"; affine view on; 2 block places held; 1 enemy projectile; animated
-#     tiles and colour effects running; 2 of her shots in flight.
+#   - the old room "Corridor"; its actors in slots 0 and 1; screens all "Short" (the 50);
+#     view: affine on, split "Split"; 2 block places held; 1 enemy projectile; animated tiles
+#     and colour effects running; 2 of her shots in flight.
 #   - every colour of the screen and of the colours it heads for is "Old".
-#   - her beams "Wave"; no suit switched on (the power suit); no event has happened; random 19.
+#   - her beams ["Wave"]; no suit switched on (the power suit); no item, no boss defeated;
+#     random 19.
 # - before:
 #   - kind: "Passage", "Start" or "Flashback". doorway: the passage's held doorway. room and
-#     entrance: a start request's. flashback: "Fight" or "Discovery". events: events that have
-#     happened. suit: the suits switched on.
-#   - calls: the passage's calls, in order, each one turn (world-doors §1.5).
+#     entrance: a start request's; the entrance a doorway's name or {place = n}. flashback:
+#     "Fight" or "Discovery". defeated: bosses defeated. items: items she has. beams: her beams
+#     switched on. suit: the suits switched on.
+#   - calls: the passage's calls, in order, each one turn (world-doors §1.5); a call
+#     {BuildRoom = doorway} names its doorway, a plain "BuildRoom" the held one.
+#   - blocks_run: the passage's report for the contents turn's frame lists the block scripts.
 #   - preface: a start's preface phase as world-landing-load's `LoadProgresses` leaves it.
-#   - reached: the platform's report of how far the actors' step got at the cut: "Setup" (the
-#     script stands at `PlaceActors`, the actors' part not begun), {gone = n} (the old actors in
-#     the first n slots gone), "Graphics" (all old actors gone and the new graphics fetched),
-#     "Done" (the default).
+#   - reached: the platform's report at the contents turn's cut: "Setup" (the script stands at
+#     `PlaceActors`, the actors' part not begun), {gone = n} (the old actors in the first n
+#     slots gone), "Graphics" (all old actors gone, the new graphics fetched and the species
+#     rows laid), "Done" (the default).
+#   - later: the platform's reports on the turns after, one per turn.
 #   - restores: the load is saved and restored at the cut; then: the platform's next report.
 # - after:
+#   - refused: the turn's refusal, or "None" (the default).
 #   - version; done, the parts of §2 whose every step in the kind's script (§3) is done,
-#     alphabetically by entry; let_go, what went;
-#     view_affine; cells; screens ({table = name} or {own = kinds, rest = "Kept"});
-#     screens_after_own, the kind every screen past the room's own holds; camera ({size in
-#     screens, heights, built}); placements, as placed, in order; rule_ran, the entrance's rule
-#     ran; sealed, the cells a setup made solid; kind_at ({cell, kind}), one cell's kind;
+#     alphabetically by entry; let_go, what went; view ({affine, split}: "Split", "Unsplit",
+#     or "HudAbove", the shaft entry's 31 lines); cells; screens ({table = name} or
+#     {own = kinds, rest = "Kept"}); screens_after_own, the kind every screen past the room's
+#     own holds; camera ({size in screens, heights, built}); placements, as placed, in order;
+#     sealed, the cells a setup made solid; kind_at ({cell, kind}), one cell's kind;
+#     door_placement, the shaft's door placement: "Pending", "Absent" (retired) or "None";
 #     cap_placed, the cap behind her placed; map ({cell, blocks, area}); actors ({gone = slots
-#     gone of the old room, graphics, placed = [[species, slot]] in order}); random;
-#     goal_rows and screen_rows: colour rows by number, "rN"; a row given as a list names its
-#     sources in layer order, each later one from its own first colour, a source laid again
-#     over itself listed once; "Old" is unchanged.
+#     gone of the old room, clearings, the clearings given in order, each a count newly gone
+#     or "Whole", graphics, placed = [[species, slot]] in order}); random; goal_rows and
+#     screen_rows: colour rows by number, "rN"; a row given as a list names its sources in
+#     layer order, each later one from its own first colour, a source laid again over itself
+#     listed once; "Old" is unchanged.
 
 [[vector]]
 id = "RL-version-default"
 source = "constructed"
 entries = ["RoomLoadChoosesVersion"]
-before = { kind = "Passage", doorway = "FromShaft", calls = ["LeaveRoom", "BuildRoom"] }
+before = { kind = "Passage", doorway = "IntoShaft", calls = ["LeaveRoom", "BuildRoom"] }
 after = { version = "Calm", cells = "CalmCells" }
 
 [[vector]]
 id = "RL-version-condition"
 source = "constructed"
 entries = ["RoomLoadChoosesVersion"]
-before = { kind = "Passage", doorway = "FromVault", events = ["Alarm"], calls = ["LeaveRoom", "BuildRoom"] }
-after = { version = "Alarmed", cells = "AlarmedCells" }
+before = { kind = "Passage", doorway = "FromVault", defeated = ["CeresRidley"], calls = ["LeaveRoom", "BuildRoom"] }
+after = { version = "Escape", cells = "EscapeCells" }
 
 [[vector]]
 id = "RL-version-entered-by"
@@ -86,153 +112,279 @@ after = { version = "Back", cells = "BackCells" }
 [[vector]]
 id = "RL-start-version"
 source = "constructed"
-entries = ["RoomLoadChoosesVersion", "StartLoad"]
-before = { kind = "Start", room = "Hall", entrance = "FromShaft", events = ["Alarm"], preface = "Ready" }
-after = { version = "Alarmed", cells = "AlarmedCells" }
+entries = ["RoomLoadChoosesVersion", "RoomLoadSetsUp", "StartLoad"]
+before = { kind = "Start", room = "Hall", entrance = "IntoShaft", defeated = ["CeresRidley"], preface = "Ready" }
+after = { version = "Escape", cells = "EscapeCells", sealed = [[31, 8], [31, 9], [31, 10], [31, 11]], door_placement = "Pending" }
 
 [[vector]]
 id = "RL-start-entered-by"
 source = "constructed"
-entries = ["RoomLoadChoosesVersion", "StartLoad"]
+entries = ["RoomLoadChoosesVersion", "RoomLoadResetsView", "StartLoad"]
 before = { kind = "Start", room = "Hall", entrance = "FromVault", preface = "Ready" }
-after = { version = "Back", cells = "BackCells", rule_ran = false }
+after = { version = "Back", cells = "BackCells", view = { affine = false, split = "Unsplit" } }
+
+[[vector]]
+id = "RL-start-place"
+source = "constructed"
+entries = ["RoomLoadChoosesVersion"]
+before = { kind = "Start", room = "Hall", entrance = { place = 0 }, preface = "Ready" }
+after = { version = "Back", cells = "BackCells", view = { affine = false, split = "Unsplit" } }
+
+[[vector]]
+id = "RL-start-place-plain"
+source = "constructed"
+entries = ["RoomLoadChoosesVersion"]
+before = { kind = "Start", room = "Hall", entrance = { place = 1 }, preface = "Ready" }
+after = { version = "Calm", cells = "CalmCells", view = { affine = false, split = "Unsplit" } }
+
+[[vector]]
+id = "RL-start-place-rule"
+source = "constructed"
+entries = ["RoomLoadSetsUp"]
+before = { kind = "Start", room = "Hall", entrance = { place = 2 }, preface = "Ready" }
+after = { version = "Calm", view = { affine = true, split = "HudAbove" } }
 
 [[vector]]
 id = "RL-passage-leave"
 source = "constructed"
 entries = ["RoomLoadLetsGo", "PassageLoad"]
-before = { kind = "Passage", doorway = "FromShaft", calls = ["LeaveRoom"] }
-after = { done = [], let_go = ["LineEffects"], view_affine = true, cells = "Old", screen_rows = "Old", goal_rows = "Old" }
+before = { kind = "Passage", doorway = "IntoShaft", calls = ["LeaveRoom"] }
+after = { done = [], let_go = ["LineEffects"], view = { affine = true, split = "Unsplit" }, cells = "Old", screen_rows = "Old", goal_rows = "Old" }
 
 [[vector]]
 id = "RL-passage-build"
 source = "constructed"
 entries = ["RoomLoadResetsView", "RoomLoadLaysOutCells", "RoomLoadMapsRoom", "PassageLoad", "RoomLoadOrder"]
-before = { kind = "Passage", doorway = "FromShaft", calls = ["LeaveRoom", "BuildRoom"] }
-after = { version = "Calm", done = ["RoomLoadChoosesVersion", "RoomLoadLaysOutCells", "RoomLoadMapsRoom", "RoomLoadResetsView"], let_go = ["LineEffects"], view_affine = false, cells = "CalmCells", screens = { own = ["Open", "Closed"], rest = "Kept" }, camera = { size = [2, 1], heights = [40, 64], built = true }, map = { cell = [3, 5], blocks = [32, 16], area = "Ceres" }, placements = [], goal_rows = "Old", actors = { gone = [], graphics = false, placed = [] } }
+before = { kind = "Passage", doorway = "IntoShaft", calls = ["LeaveRoom", "BuildRoom"] }
+after = { version = "Calm", done = ["RoomLoadChoosesVersion", "RoomLoadLaysOutCells", "RoomLoadMapsRoom", "RoomLoadResetsView"], let_go = ["LineEffects"], view = { affine = false, split = "Unsplit" }, cells = "CalmCells", screens = { own = ["Open", "Closed"], rest = "Kept" }, camera = { size = [2, 1], heights = [40, 64], built = true }, map = { cell = [3, 5], blocks = [32, 16], area = "Ceres" }, placements = [], goal_rows = "Old", actors = { gone = [], graphics = false, placed = [] } }
 
 [[vector]]
 id = "RL-passage-tiles"
 source = "constructed"
 entries = ["RoomLoadFetchesTiles", "PassageLoad", "RoomLoadOrder"]
-before = { kind = "Passage", doorway = "FromShaft", calls = ["LeaveRoom", "BuildRoom", "FetchTiles"] }
+before = { kind = "Passage", doorway = "IntoShaft", calls = ["LeaveRoom", "BuildRoom", "FetchTiles"] }
 after = { done = ["RoomLoadChoosesVersion", "RoomLoadFetchesTiles", "RoomLoadLaysOutCells", "RoomLoadMapsRoom", "RoomLoadResetsView"], goal_rows = { r0 = "Steel0", r1 = "Steel1", r2 = "Steel2", r3 = "Steel3", r4 = "Steel4", r5 = "Steel5", r6 = "Steel6", r7 = "Steel7", r8 = "Old", r14 = "Old" }, screen_rows = "Old", actors = { gone = [], graphics = false, placed = [] } }
 
 [[vector]]
 id = "RL-passage-contents"
 source = "constructed"
 entries = ["RoomLoadLetsGo", "RoomLoadSetsUp", "RoomLoadAsksMusic", "RoomLoadColours", "PassageLoad"]
-before = { kind = "Passage", doorway = "FromShaft", calls = ["LeaveRoom", "BuildRoom", "FetchTiles", "FetchContents"], reached = "Done" }
-after = { done = ["RoomLoadAsksMusic", "RoomLoadChoosesVersion", "RoomLoadColours", "RoomLoadFetchesTiles", "RoomLoadLaysOutCells", "RoomLoadLetsGo", "RoomLoadMapsRoom", "RoomLoadPlacesActors", "RoomLoadResetsView", "RoomLoadSetsUp"], let_go = ["AnimatedTiles", "BlockPlaces", "ColourEffects", "LineEffects", "Projectiles", "Shots"], rule_ran = true, placements = [], cap_placed = true, goal_rows = { r0 = "Steel0", r7 = "Steel7", r8 = "Flash", r9 = "DroneColours", r12 = "PowerSuit", r13 = "Common", r14 = "WaveBeam", r10 = "Old" }, screen_rows = { r14 = "WaveBeam", r0 = "Old", r12 = "Old" } }
+before = { kind = "Passage", doorway = "IntoShaft", calls = ["LeaveRoom", "BuildRoom", "FetchTiles", "FetchContents"], reached = "Done" }
+after = { done = ["RoomLoadAsksMusic", "RoomLoadChoosesVersion", "RoomLoadColours", "RoomLoadFetchesTiles", "RoomLoadLaysOutCells", "RoomLoadLetsGo", "RoomLoadMapsRoom", "RoomLoadPlacesActors", "RoomLoadResetsView", "RoomLoadSetsUp"], let_go = ["AnimatedTiles", "BlockPlaces", "ColourEffects", "LineEffects", "Projectiles", "Shots"], view = { affine = true, split = "HudAbove" }, placements = [], door_placement = "None", cap_placed = true, goal_rows = { r0 = "Steel0", r7 = "Steel7", r8 = "Flash", r9 = "DroneColours", r12 = "PowerSuit", r13 = "Common", r14 = "WaveBeam", r10 = "Old" }, screen_rows = { r14 = "WaveBeam", r0 = "Old", r12 = "Old" } }
 
 [[vector]]
 id = "RL-passage-other-calls"
 source = "constructed"
 entries = ["PassageLoad"]
-before = { kind = "Passage", doorway = "FromShaft", calls = ["LeaveRoom", "DrawTopRow", "BuildRoom", "FetchTiles", "FetchContents", "AnimateTiles", "PlayMusic", "ReadLiquid"], reached = "Done" }
+before = { kind = "Passage", doorway = "IntoShaft", calls = ["LeaveRoom", "DrawTopRow", "BuildRoom", "FetchTiles", "FetchContents", "AnimateTiles", "PlayMusic", "ReadLiquid"], reached = "Done" }
 after = { version = "Calm", cells = "CalmCells", goal_rows = { r9 = "DroneColours", r12 = "PowerSuit" }, actors = { gone = [0, 1], graphics = true, placed = [["Drone", 0]] } }
 
 [[vector]]
 id = "RL-passage-repeat"
 source = "constructed"
 entries = ["PassageLoad"]
-before = { kind = "Passage", doorway = "FromShaft", calls = ["LeaveRoom", "BuildRoom", "BuildRoom", "FetchTiles", "FetchTiles"] }
+before = { kind = "Passage", doorway = "IntoShaft", calls = ["LeaveRoom", "BuildRoom", "BuildRoom", "FetchTiles", "FetchTiles"] }
 after = { version = "Calm", cells = "CalmCells", screens = { own = ["Open", "Closed"], rest = "Kept" }, done = ["RoomLoadChoosesVersion", "RoomLoadFetchesTiles", "RoomLoadLaysOutCells", "RoomLoadMapsRoom", "RoomLoadResetsView"], goal_rows = { r0 = "Steel0", r7 = "Steel7" } }
+
+[[vector]]
+id = "RL-build-other-doorway"
+source = "constructed"
+entries = ["RoomLoadRefuses"]
+before = { kind = "Passage", doorway = "IntoShaft", calls = ["LeaveRoom", { BuildRoom = "FromVault" }] }
+after = { refused = "OtherDoorway", done = [], let_go = ["LineEffects"], cells = "Old", goal_rows = "Old", view = { affine = true, split = "Unsplit" } }
 
 [[vector]]
 id = "RL-screens-table"
 source = "constructed"
-entries = ["RoomLoadLaysOutCells"]
-before = { kind = "Passage", doorway = "FromVault", events = ["Alarm"], calls = ["LeaveRoom", "BuildRoom"] }
-after = { version = "Alarmed", screens = { table = "AlarmScreens" }, placements = [], camera = { size = [2, 1], heights = [40, 64], built = true } }
+entries = ["RoomLoadLaysOutCells", "PassageLoad"]
+before = { kind = "Passage", doorway = "FromVault", defeated = ["CeresRidley"], calls = ["LeaveRoom", "BuildRoom"] }
+after = { version = "Escape", screens = { table = "EscapeScreens" }, placements = [], camera = { size = [2, 1], heights = [40, 64], built = true } }
 
 [[vector]]
 id = "RL-screens-preset"
 source = "constructed"
 entries = ["RoomLoadLaysOutCells"]
-before = { kind = "Passage", doorway = "FromShaft", calls = ["LeaveRoom", "BuildRoom"] }
+before = { kind = "Passage", doorway = "IntoShaft", calls = ["LeaveRoom", "BuildRoom"] }
 after = { version = "Calm", screens = { own = ["Open", "Closed"], rest = "Kept" }, screens_after_own = "Short" }
 
 [[vector]]
 id = "RL-setup-order"
 source = "constructed"
 entries = ["RoomLoadSetsUp", "RoomLoadOrder"]
-before = { kind = "Passage", doorway = "FromShaft", events = ["Alarm"], calls = ["LeaveRoom", "BuildRoom", "FetchTiles", "FetchContents"], reached = "Setup" }
-after = { version = "Alarmed", placements = [["Scroll", [3, 4]], ["StandIn", [31, 8]]], rule_ran = true, sealed = [[31, 8]], kind_at = { cell = [31, 8], kind = "Solid" }, cap_placed = true, actors = { gone = [], graphics = false, placed = [] } }
+before = { kind = "Passage", doorway = "IntoShaft", defeated = ["CeresRidley"], calls = ["LeaveRoom", "BuildRoom", "FetchTiles", "FetchContents"], reached = "Setup" }
+after = { version = "Escape", placements = [["Scroll", [3, 4]], ["StandIn", [31, 8]]], view = { affine = true, split = "HudAbove" }, sealed = [[31, 8], [31, 9], [31, 10], [31, 11]], kind_at = { cell = [31, 8], kind = "Solid" }, door_placement = "Pending", cap_placed = true, actors = { gone = [], graphics = false, placed = [] } }
+
+[[vector]]
+id = "RL-setup-same-turn"
+source = "constructed"
+entries = ["RoomLoadSetsUp"]
+before = { kind = "Passage", doorway = "IntoShaft", defeated = ["CeresRidley"], calls = ["LeaveRoom", "BuildRoom", "FetchTiles", "FetchContents"], blocks_run = true }
+after = { sealed = [[31, 8], [31, 9], [31, 10], [31, 11]], door_placement = "Absent" }
 
 [[vector]]
 id = "RL-colours-layered"
 source = "constructed"
-entries = ["RoomLoadColours"]
-before = { kind = "Passage", doorway = "FromShaft", events = ["Alarm"], calls = ["LeaveRoom", "BuildRoom", "FetchTiles", "FetchContents"], reached = "Done" }
-after = { goal_rows = { r0 = "Rust0", r7 = "Rust7", r8 = "Flash", r9 = "DroneColours", r11 = ["VentColours", "VentGlow"], r12 = "PowerSuit", r13 = "Common", r14 = "WaveBeam", r10 = "Old", r15 = "Old" }, screen_rows = { r14 = "WaveBeam", r11 = "Old" } }
+entries = ["RoomLoadColours", "RoomLoadPlacesActors"]
+before = { kind = "Passage", doorway = "IntoShaft", defeated = ["CeresRidley"], calls = ["LeaveRoom", "BuildRoom", "FetchTiles", "FetchContents"], reached = "Done" }
+after = { goal_rows = { r0 = "Rust0", r7 = "Rust7", r8 = "Flash", r9 = "DroneColours", r10 = ["LampColours", "LampGlow"], r11 = ["VentColours", "VentGlow"], r12 = "PowerSuit", r13 = "Common", r14 = "WaveBeam", r15 = "Old" }, screen_rows = { r14 = "WaveBeam", r11 = "Old" } }
 
 [[vector]]
 id = "RL-colours-overlap"
 source = "constructed"
 entries = ["RoomLoadColours"]
-before = { kind = "Start", room = "Hall", entrance = "FromShaft", events = ["Flood"], preface = "Ready" }
-after = { version = "Flooded", goal_rows = { r11 = ["HatchColours", "VentGlow"], r12 = "PowerSuit", r9 = "Old" }, actors = { placed = [["Vent", 0], ["Hatch", 1], ["Drone", 2]] }, random = 368 }
+before = { kind = "Start", room = "Hall", entrance = "IntoShaft", items = ["MorphBall"], preface = "Ready" }
+after = { version = "Mixed", goal_rows = { r11 = ["HatchColours", "VentGlow"], r12 = "PowerSuit", r9 = "Old" }, actors = { placed = [["Vent", 0], ["Hatch", 1], ["Drone", 2]] }, random = 368 }
 
 [[vector]]
 id = "RL-colours-suit"
 source = "constructed"
 entries = ["RoomLoadColours"]
-before = { kind = "Start", room = "Hall", entrance = "FromShaft", preface = "Ready", suit = ["VariaSuit", "GravitySuit"] }
+before = { kind = "Start", room = "Hall", entrance = "IntoShaft", preface = "Ready", suit = ["VariaSuit", "GravitySuit"] }
 after = { goal_rows = { r12 = "GravitySuit", r14 = "WaveBeam" }, screen_rows = { r14 = "WaveBeam", r12 = "Old" } }
 
 [[vector]]
 id = "RL-actors-order"
 source = "constructed"
 entries = ["RoomLoadPlacesActors"]
-before = { kind = "Passage", doorway = "FromShaft", events = ["Alarm"], calls = ["LeaveRoom", "BuildRoom", "FetchTiles", "FetchContents"], reached = "Done" }
-after = { actors = { gone = [0, 1], graphics = true, placed = [["Drone", 0], ["Vent", 1], ["Vent", 2]] }, random = 2113 }
+before = { kind = "Passage", doorway = "IntoShaft", defeated = ["CeresRidley"], calls = ["LeaveRoom", "BuildRoom", "FetchTiles", "FetchContents"], reached = "Done" }
+after = { actors = { gone = [0, 1], clearings = ["Whole"], graphics = true, placed = [["Drone", 2], ["Vent", 0], ["Vent", 1]] }, random = 2113 }
 
 [[vector]]
 id = "RL-actors-cut"
 source = "constructed"
 entries = ["RoomLoadPlacesActors", "RoomLoadOrder", "PassageLoad"]
-before = { kind = "Passage", doorway = "FromShaft", events = ["Alarm"], calls = ["LeaveRoom", "BuildRoom", "FetchTiles", "FetchContents"], reached = { gone = 1 }, restores = true, then = { reached = "Done" } }
-after = { sealed = [[31, 8]], actors = { gone = [0, 1], graphics = true, placed = [["Drone", 0], ["Vent", 1], ["Vent", 2]] }, random = 2113 }
+before = { kind = "Passage", doorway = "IntoShaft", defeated = ["CeresRidley"], calls = ["LeaveRoom", "BuildRoom", "FetchTiles", "FetchContents"], reached = { gone = 1 }, restores = true, then = { reached = "Done" } }
+after = { sealed = [[31, 8], [31, 9], [31, 10], [31, 11]], actors = { gone = [0, 1], clearings = [1, "Whole"], graphics = true, placed = [["Drone", 2], ["Vent", 0], ["Vent", 1]] }, random = 2113 }
+
+[[vector]]
+id = "RL-actors-clearings"
+source = "constructed"
+entries = ["RoomLoadPlacesActors"]
+before = { kind = "Passage", doorway = "IntoShaft", calls = ["LeaveRoom", "BuildRoom", "FetchTiles", "FetchContents"], reached = { gone = 1 }, later = [{ gone = 1 }, { gone = 2 }, "Done"] }
+after = { actors = { gone = [0, 1], clearings = [1, 1, "Whole"], graphics = true, placed = [["Drone", 0]] } }
 
 [[vector]]
 id = "RL-actors-cut-early"
 source = "constructed"
-entries = ["RoomLoadOrder", "RoomLoadColours"]
-before = { kind = "Passage", doorway = "FromShaft", events = ["Alarm"], calls = ["LeaveRoom", "BuildRoom", "FetchTiles", "FetchContents"], reached = { gone = 1 } }
-after = { sealed = [[31, 8]], rule_ran = true, actors = { gone = [0], graphics = false, placed = [] }, random = 19, goal_rows = { r8 = "Flash", r13 = "Common", r14 = "WaveBeam", r9 = "Old", r11 = "Old", r12 = "Old" } }
+entries = ["RoomLoadOrder", "RoomLoadColours", "RoomLoadPlacesActors"]
+before = { kind = "Passage", doorway = "IntoShaft", defeated = ["CeresRidley"], calls = ["LeaveRoom", "BuildRoom", "FetchTiles", "FetchContents"], reached = { gone = 1 } }
+after = { sealed = [[31, 8], [31, 9], [31, 10], [31, 11]], view = { affine = true, split = "HudAbove" }, actors = { gone = [0], clearings = [1], graphics = false, placed = [] }, random = 19, goal_rows = { r8 = "Flash", r13 = "Common", r14 = "WaveBeam", r9 = "Old", r11 = "Old", r12 = "Old" } }
 
 [[vector]]
 id = "RL-actors-cut-graphics"
 source = "constructed"
 entries = ["RoomLoadOrder", "RoomLoadColours"]
-before = { kind = "Passage", doorway = "FromShaft", events = ["Alarm"], calls = ["LeaveRoom", "BuildRoom", "FetchTiles", "FetchContents"], reached = "Graphics" }
-after = { actors = { gone = [0, 1], graphics = true, placed = [] }, random = 19, goal_rows = { r9 = "DroneColours", r11 = "VentColours", r12 = "Old" } }
+before = { kind = "Passage", doorway = "IntoShaft", defeated = ["CeresRidley"], calls = ["LeaveRoom", "BuildRoom", "FetchTiles", "FetchContents"], reached = "Graphics" }
+after = { actors = { gone = [0, 1], clearings = ["Whole"], graphics = true, placed = [] }, random = 19, goal_rows = { r9 = "DroneColours", r10 = "LampColours", r11 = "VentColours", r12 = "Old" } }
 
 [[vector]]
 id = "RL-start-whole"
 source = "constructed"
-entries = ["StartLoad", "RoomLoadLetsGo", "RoomLoadResetsView", "RoomLoadLaysOutCells", "RoomLoadFetchesTiles", "RoomLoadSetsUp", "RoomLoadAsksMusic", "RoomLoadMapsRoom", "RoomLoadPlacesActors"]
-before = { kind = "Start", room = "Hall", entrance = "FromShaft", preface = "Ready" }
-after = { version = "Calm", done = ["RoomLoadAsksMusic", "RoomLoadChoosesVersion", "RoomLoadColours", "RoomLoadFetchesTiles", "RoomLoadLaysOutCells", "RoomLoadLetsGo", "RoomLoadMapsRoom", "RoomLoadPlacesActors", "RoomLoadResetsView", "RoomLoadSetsUp"], let_go = ["AnimatedTiles", "BlockPlaces", "ColourEffects", "LineEffects", "Projectiles", "Shots"], view_affine = false, cells = "CalmCells", screens = { own = ["Open", "Closed"], rest = "Kept" }, camera = { size = [2, 1], heights = [40, 64], built = true }, map = { cell = [3, 5], blocks = [32, 16], area = "Ceres" }, rule_ran = true, cap_placed = false, actors = { gone = [0, 1], graphics = true, placed = [["Drone", 0]] }, goal_rows = { r0 = "Steel0", r7 = "Steel7", r8 = "Flash", r9 = "DroneColours", r12 = "PowerSuit", r13 = "Common", r14 = "WaveBeam" }, screen_rows = { r14 = "WaveBeam", r0 = "Old" } }
+entries = ["StartLoad", "RoomLoadLetsGo", "RoomLoadLaysOutCells", "RoomLoadFetchesTiles", "RoomLoadSetsUp", "RoomLoadAsksMusic", "RoomLoadMapsRoom", "RoomLoadPlacesActors"]
+before = { kind = "Start", room = "Hall", entrance = "IntoShaft", preface = "Ready" }
+after = { version = "Calm", done = ["RoomLoadAsksMusic", "RoomLoadChoosesVersion", "RoomLoadColours", "RoomLoadFetchesTiles", "RoomLoadLaysOutCells", "RoomLoadLetsGo", "RoomLoadMapsRoom", "RoomLoadPlacesActors", "RoomLoadResetsView", "RoomLoadSetsUp"], let_go = ["AnimatedTiles", "BlockPlaces", "ColourEffects", "LineEffects", "Projectiles", "Shots"], view = { affine = true, split = "HudAbove" }, cells = "CalmCells", screens = { own = ["Open", "Closed"], rest = "Kept" }, camera = { size = [2, 1], heights = [40, 64], built = true }, map = { cell = [3, 5], blocks = [32, 16], area = "Ceres" }, door_placement = "None", cap_placed = false, actors = { gone = [0, 1], graphics = true, placed = [["Drone", 0]] }, goal_rows = { r0 = "Steel0", r7 = "Steel7", r8 = "Flash", r9 = "DroneColours", r12 = "PowerSuit", r13 = "Common", r14 = "WaveBeam" }, screen_rows = { r14 = "WaveBeam", r0 = "Old" } }
 
 [[vector]]
 id = "RL-start-waits"
 source = "constructed"
 entries = ["StartLoad"]
-before = { kind = "Start", room = "Hall", entrance = "FromShaft", preface = "Sprites" }
-after = { done = [], cells = "Old", goal_rows = "Old", view_affine = true, let_go = [] }
+before = { kind = "Start", room = "Hall", entrance = "IntoShaft", preface = "Sprites" }
+after = { done = [], cells = "Old", goal_rows = "Old", view = { affine = true, split = "Split" }, let_go = [] }
+
+[[vector]]
+id = "RL-refuse-doorway"
+source = "constructed"
+entries = ["RoomLoadRefuses"]
+before = { kind = "Passage", doorway = "Nowhere", calls = ["LeaveRoom"] }
+after = { refused = "UnknownDoorway", done = [], let_go = [], view = { affine = true, split = "Split" } }
+
+[[vector]]
+id = "RL-refuse-room"
+source = "constructed"
+entries = ["RoomLoadRefuses"]
+before = { kind = "Start", room = "Attic", entrance = { place = 0 }, preface = "Ready" }
+after = { refused = "UnknownRoom", done = [], let_go = [], cells = "Old", goal_rows = "Old" }
+
+[[vector]]
+id = "RL-refuse-start-place"
+source = "constructed"
+entries = ["RoomLoadRefuses"]
+before = { kind = "Start", room = "Hall", entrance = { place = 5 }, preface = "Ready" }
+after = { refused = "UnknownStartPlace", done = [], let_go = [], cells = "Old", goal_rows = "Old" }
+
+[[vector]]
+id = "RL-refuse-tileset"
+source = "constructed"
+entries = ["RoomLoadRefuses"]
+before = { kind = "Start", room = "BadTiles", entrance = { place = 0 }, preface = "Ready" }
+after = { refused = "UnknownTileset", done = [], let_go = [], cells = "Old", goal_rows = "Old", view = { affine = true, split = "Split" } }
+
+[[vector]]
+id = "RL-refuse-species"
+source = "constructed"
+entries = ["RoomLoadRefuses"]
+before = { kind = "Start", room = "BadSpecies", entrance = { place = 0 }, preface = "Ready" }
+after = { refused = "UnknownSpecies", done = [], let_go = [], cells = "Old", goal_rows = "Old" }
+
+[[vector]]
+id = "RL-refuse-screens"
+source = "constructed"
+entries = ["RoomLoadRefuses"]
+before = { kind = "Start", room = "BadScreens", entrance = { place = 0 }, preface = "Ready" }
+after = { refused = "ScreensNotRoomSize", done = [], let_go = [], cells = "Old", screens_after_own = "Short" }
+
+[[vector]]
+id = "RL-refuse-placement"
+source = "constructed"
+entries = ["RoomLoadRefuses"]
+before = { kind = "Start", room = "BadPlace", entrance = { place = 0 }, preface = "Ready" }
+after = { refused = "PlacementOutside", done = [], let_go = [], cells = "Old", placements = [] }
+
+[[vector]]
+id = "RL-refuse-exit"
+source = "constructed"
+entries = ["RoomLoadRefuses"]
+before = { kind = "Start", room = "BadExit", entrance = { place = 0 }, preface = "Ready" }
+after = { refused = "ExitWithoutDoorCell", done = [], let_go = [], cells = "Old" }
+
+[[vector]]
+id = "RL-refuse-camera"
+source = "constructed"
+entries = ["RoomLoadRefuses"]
+before = { kind = "Start", room = "Vast", entrance = { place = 0 }, preface = "Ready" }
+after = { refused = "CameraRoom", done = [], let_go = [], cells = "Old" }
+
+[[vector]]
+id = "RL-refuse-beams"
+source = "constructed"
+entries = ["RoomLoadRefuses"]
+before = { kind = "Start", room = "Hall", entrance = "IntoShaft", beams = ["Ice"], preface = "Ready" }
+after = { refused = "NoBeamRow", done = [], let_go = [], cells = "Old", goal_rows = "Old", screen_rows = "Old" }
+
+[[vector]]
+id = "RL-refuse-part"
+source = "constructed"
+entries = ["RoomLoadRefuses"]
+before = { kind = "Start", room = "BadPart", entrance = { place = 0 }, preface = "Ready" }
+after = { refused = "PartNotTaken", done = [], let_go = [], cells = "Old", placements = [] }
+
+[[vector]]
+id = "RL-refuse-family"
+source = "constructed"
+entries = ["RoomLoadRefuses"]
+before = { kind = "Start", room = "BadFamily", entrance = { place = 0 }, preface = "Ready" }
+after = { refused = "FamilyNotTaken", done = [], let_go = [], cells = "Old", actors = { gone = [], graphics = false, placed = [] } }
 
 [[vector]]
 id = "RL-flashback-fight"
 source = "constructed"
-entries = ["FlashbackLoad", "RoomLoadChoosesVersion", "RoomLoadLetsGo", "RoomLoadLaysOutCells", "RoomLoadSetsUp"]
+entries = ["FlashbackLoad"]
 before = { kind = "Flashback", flashback = "Fight" }
-after = { cells = "Fight", done = ["RoomLoadLaysOutCells"], let_go = [], view_affine = true, screens = "Old", placements = [], goal_rows = "Old", actors = { gone = [], graphics = false, placed = [] } }
+after = { cells = "Fight", let_go = [], view = { affine = true, split = "Split" }, screens = "Old", placements = [], goal_rows = "Old", actors = { gone = [], graphics = false, placed = [] } }
 
 [[vector]]
 id = "RL-flashback-discovery"
 source = "constructed"
-entries = ["FlashbackLoad", "RoomLoadLaysOutCells"]
+entries = ["FlashbackLoad"]
 before = { kind = "Flashback", flashback = "Discovery" }
-after = { cells = "Discovery", done = ["RoomLoadLaysOutCells"], let_go = [], screens = "Old", goal_rows = "Old" }
+after = { cells = "Discovery", let_go = [], screens = "Old", goal_rows = "Old" }

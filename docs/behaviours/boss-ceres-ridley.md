@@ -2,6 +2,10 @@
 
 Mechanisms: types::bounded, render::palette, types::quake, render::budget
 
+Room loader: [the room loader](world-room-loader.md)'s `RoomLoadPlacesActors` row: the family's
+placing and leaving answer the loader's population and clearing (`actors`), and its reply's
+colours are the loader's to lay.
+
 What the player sees the doors of the Ceres station do: a closed door that slides open as Samus
 comes near and shuts behind her once she has gone, the hiss it makes as it opens, the door in the
 shaft that becomes a wall once Ridley has fled, and the station shaking during the escape, which the
