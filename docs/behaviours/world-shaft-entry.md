@@ -2,6 +2,9 @@
 
 Mechanisms: types::room_cell
 
+Room loader: [the room loader](world-room-loader.md)'s `RoomLoadSetsUp` rows (an entrance's rule
+and a version's setup), and its `RoomLoadLetsGo` and `RoomLoadResetsView` rows.
+
 [Room loading](../architecture/domains.md#rooms) prepares the destination passage,
 the collision cells at the door, and the shaft's first view. It also turns the view back
 when she leaves the shaft. It uses the doorway chosen by

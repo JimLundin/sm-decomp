@@ -2,6 +2,9 @@
 
 Mechanisms: render::light, render::palette
 
+Room loader: [the room loader](world-room-loader.md)'s `StartLoad` row: this load is a start's
+preface.
+
 Vectors: [world-landing-load.toml](../../scenarios/vectors/world-landing-load.toml).
 
 ## Header
