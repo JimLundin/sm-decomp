@@ -1,7 +1,7 @@
 #![cfg(test)]
 
-use game_sprite_budget::{Placement, Rules, TableSize, begin_frame, draw, finish_frame};
 use serde::Deserialize;
+use sprite_budget::{Placement, Rules, TableSize, begin_frame, draw, finish_frame};
 use types::sprite_budget::{Draw, Pieces, SlotsUsed};
 
 #[derive(Deserialize)]
@@ -82,7 +82,7 @@ enum Placed {
 }
 
 fn vectors() -> Vec<Vector> {
-    let text = vector_file::read("game-sprite-budget").unwrap();
+    let text = vector_file::read("sprite-budget").unwrap();
     toml::from_str::<VectorFile>(&text).unwrap().vector
 }
 

@@ -1,5 +1,5 @@
 # Native verifier source metadata. Cuts are row-local and inclusive.
-indexed_case = "game-time/ceres-continuous-clock"
+indexed_case = "play-time/ceres-continuous-clock"
 consumer = "played::play_time"
 opportunities = 3115
 fields = ["hours", "minutes", "seconds", "frames"]

@@ -69,7 +69,7 @@ name = "world-quake"
 name = "world-haze"
 
 [[model]]
-name = "game-time"
+name = "play-time"
 
 [[model]]
 name = "shared-random"
@@ -117,7 +117,7 @@ name = "world-intro-rooms"
 name = "world-shaft-entry"
 
 [[model]]
-name = "game-sprite-budget"
+name = "sprite-budget"
 
 [[model]]
 name = "world-palette-effects"
@@ -222,7 +222,7 @@ name = "The sprite budget"
 area = "game"
 wave = 1
 rounds = 1
-model = "game-sprite-budget"
+model = "sprite-budget"
 status = "in-progress"
 
 [[platform]]
@@ -400,7 +400,7 @@ name = "Play time"
 area = "game"
 wave = 3
 rounds = 1
-model = "game-time"
+model = "play-time"
 status = "in-progress"
 
 [[domain]]
