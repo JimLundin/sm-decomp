@@ -28,7 +28,7 @@ pub struct Content {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Rules {
     pub movement: player::movement::Rules,
-    pub appearance: samus_appearance::Rules,
+    pub appearance: player::appearance::Rules,
     pub camera: world_camera::Rules,
 }
 
@@ -36,7 +36,7 @@ impl Default for Rules {
     fn default() -> Self {
         Self {
             movement: player::movement::Rules::default(),
-            appearance: samus_appearance::Rules::VANILLA,
+            appearance: player::appearance::Rules::VANILLA,
             camera: world_camera::Rules::REFERENCE,
         }
     }
@@ -46,7 +46,7 @@ impl Default for Rules {
 pub struct Borrowed<'a> {
     pub movement: Option<MovementFrame<'a>>,
     pub connected: Option<connected::FrameInput<'a>>,
-    pub appearance: Option<&'a samus_appearance::Frame>,
+    pub appearance: Option<&'a player::appearance::Frame>,
     pub camera: Option<&'a world_camera::Frame<'a>>,
 }
 
@@ -75,7 +75,7 @@ impl<'a> From<MovementFrame<'a>> for super::AdvanceInput<'a> {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Bus {
     pub movement: Option<player::movement::Outcome>,
-    pub appearance: Option<samus_appearance::FrameOutputs>,
+    pub appearance: Option<player::appearance::FrameOutputs>,
 }
 
 const ROOM_ORDER: &[System] = &[

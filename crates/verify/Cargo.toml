@@ -19,7 +19,6 @@ effects = { path = "../clean/effects" }
 samus_health = { path = "../clean/samus_health" }
 run_progress = { path = "../clean/run_progress" }
 save_files = { path = "../clean/save_files" }
-samus_appearance = { path = "../clean/samus_appearance" }
 player = { path = "../clean/player" }
 samus_intro_turns = { path = "../clean/samus_intro_turns" }
 rooms = { path = "../clean/rooms" }

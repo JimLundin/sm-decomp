@@ -67,7 +67,7 @@ use std::path::Path;
 fn reference_rules() -> played::Rules {
     played::Rules {
         movement: player::movement::Rules::default(),
-        appearance: samus_appearance::Rules::VANILLA,
+        appearance: player::appearance::Rules::VANILLA,
         camera: game::production::CameraRules::new(world_camera::Rules::REFERENCE),
         doors: rooms::doors::Rules::default(),
         health: samus_health::Rules::REFERENCE,
@@ -823,9 +823,9 @@ impl<'a> Run<'a> {
         if matches!(doors, Doors::Passing(_)) {
             inputs.camera_frame.lead_set = None;
         }
-        inputs.activities[samus_appearance::Activity::SpecialColourTime] =
+        inputs.activities[player::appearance::Activity::SpecialColourTime] =
             super::appearance::activities(&previous.wram)?
-                [samus_appearance::Activity::SpecialColourTime];
+                [player::appearance::Activity::SpecialColourTime];
         (inputs.suit, inputs.grapple) = super::appearance::suit_and_grapple(&previous.wram)?;
         let owns_vent_draws = fetch_under_way(doors)
             && !fetching_contents(doors)

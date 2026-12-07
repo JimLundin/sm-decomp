@@ -119,7 +119,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let production_content = ProductionContent::IntroRooms(Box::new(content));
     let rules = ProductionRules::IntroRooms(Box::new(rooms::ScopedRules {
         movement: player::movement::Rules::default(),
-        appearance: samus_appearance::Rules::VANILLA,
+        appearance: player::appearance::Rules::VANILLA,
     }));
     let state = rooms::Scoped {
         rooms: rooms::State::new(actor, Some(backed_grid(previous)?)),
@@ -134,7 +134,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         finished: finished(&pending),
         pad: rooms::DemoPad::default(),
         items: movement::items(word(previous, source::EQUIPPED_ITEMS)?),
-        sounds_waiting: samus_appearance::SoundsWaiting::new(waiting)
+        sounds_waiting: player::appearance::SoundsWaiting::new(waiting)
             .ok_or_else(|| data_failure(Some(origin), "appearance sound queue count"))?,
         charge: appearance::charge(previous)?,
         hurt: appearance::hurt(previous)?,

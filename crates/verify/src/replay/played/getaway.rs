@@ -210,7 +210,7 @@ pub(in crate::replay) fn run(
     let movement = movement::Content::load(&sources.rom)?;
     let appearance = appearance::Content::load(&sources.rom)?;
     let movement_rules = player::movement::Rules::default();
-    let appearance_rules = samus_appearance::Rules::VANILLA;
+    let appearance_rules = player::appearance::Rules::VANILLA;
     let content = TurnContent {
         movement: &movement.movement,
         appearance: &appearance.appearance,

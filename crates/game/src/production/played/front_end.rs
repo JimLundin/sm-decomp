@@ -120,8 +120,8 @@ pub struct ActorsContent {
 pub trait Answers: SaveMemory {
     fn intro_timing(&self) -> IntroTiming;
     fn pending_buttons(&self) -> Set<ControllerButton>;
-    fn sounds_waiting(&self) -> samus_appearance::SoundsWaiting;
-    fn hurt(&self) -> Option<samus_appearance::PulseObservations>;
+    fn sounds_waiting(&self) -> player::appearance::SoundsWaiting;
+    fn hurt(&self) -> Option<player::appearance::PulseObservations>;
     fn settled_random(&self) -> RandomSequence;
     fn track(&self) -> TrackReply;
     fn file(&self) -> Option<FileStart>;
@@ -140,7 +140,7 @@ pub enum Sound {
     Menu(scenes::menu::MenuSound),
     IntroMusic(IntroMusic),
     IntroClick,
-    Appearance(samus_appearance::SoundOffer),
+    Appearance(player::appearance::SoundOffer),
     Discovery(scenes::discovery::scene::SoundOffer),
 }
 

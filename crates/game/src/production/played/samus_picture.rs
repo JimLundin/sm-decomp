@@ -1,9 +1,9 @@
 use boss_ceres_ridley::Stage;
 use enemy_interactions::picture::{BodyChoice, ShaftPictureOpportunity, ShaftPictureOrder};
-use render::budget::Placing;
-use samus_appearance::{
+use player::appearance::{
     BodyDraw, OrdinaryBodyDraw, PassageDrawing, ProtectionTime, PushTime, RotatingView, ShaftView,
 };
+use render::budget::Placing;
 use samus_health::{PlayedFrame, ProtectionFrames};
 use types::{Pair, Parity, Position};
 
@@ -34,7 +34,7 @@ impl BodyDraws {
 pub(super) fn draw_facts(inputs: &Inputs) -> (Parity, bool) {
     (
         inputs.parity,
-        inputs.activities[samus_appearance::Activity::SpecialColourTime],
+        inputs.activities[player::appearance::Activity::SpecialColourTime],
     )
 }
 

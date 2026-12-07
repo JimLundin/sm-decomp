@@ -111,14 +111,14 @@ pub(super) fn fresh(
 ) -> samus::State {
     let made = player::movement::Samus::appears(her, facing);
     samus::State {
-        figure: samus_appearance::Figure {
+        figure: player::appearance::Figure {
             pose: made.samus.pose,
             sprite: types::Sprite::Plain,
         },
         last_draw_jump: made.last_draw,
         travelled: made.travelled,
         movement: made.samus,
-        appearance: samus_appearance::AppearanceState::initialized(energy),
+        appearance: player::appearance::AppearanceState::initialized(energy),
     }
 }
 

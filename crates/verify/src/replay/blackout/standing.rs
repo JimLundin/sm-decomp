@@ -10,7 +10,7 @@ use import::rom::{Lorom, RomAddress};
 use import::samus::clips::{Clips, figure_of};
 use import::samus::rom_tables::records::animation::AnimationFrame;
 use oracle_record::{Cut, FrameRecord, NmiKind};
-use samus_appearance::{ShaftView, Step};
+use player::appearance::{ShaftView, Step};
 use types::{Pair, Pose};
 
 pub(in crate::replay) const RULE: &str = "samus-appearance/ElevatorStandingPicture";
@@ -70,7 +70,7 @@ impl LockedLook {
         Ok(StandingFrame {
             pose: self.pose,
             step: self.step,
-            projection: samus_appearance::ElevatorProjection {
+            projection: player::appearance::ElevatorProjection {
                 centre: self.centre,
                 pivot: self.pivot,
                 camera_origin: self.camera_origin,

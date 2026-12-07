@@ -1,10 +1,10 @@
 use data::assets::samus::SamusAssets;
 use data::assets::samus::body::BodyFrame;
 use data::spritemap::{SpriteAttributes, SpriteSize};
-use render::budget::Placing;
-use samus_appearance::{
+use player::appearance::{
     BodyContent, BodyDraw, BodyLook, Figure, ObjectSize, ScreenPiece, Step, StepPicture,
 };
+use render::budget::Placing;
 use types::Pair;
 
 use crate::intent::{self, SpriteDraw, SpritePiece};

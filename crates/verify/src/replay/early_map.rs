@@ -69,11 +69,11 @@ enum ContactSuppressor {
 }
 
 impl ContactSuppressor {
-    const fn activity(self) -> samus_appearance::Activity {
+    const fn activity(self) -> player::appearance::Activity {
         match self {
-            Self::Cinematic => samus_appearance::Activity::Cinematic,
-            Self::Boss => samus_appearance::Activity::Boss,
-            Self::SpecialColours => samus_appearance::Activity::SpecialColourTime,
+            Self::Cinematic => player::appearance::Activity::Cinematic,
+            Self::Boss => player::appearance::Activity::Boss,
+            Self::SpecialColours => player::appearance::Activity::SpecialColourTime,
         }
     }
 }
@@ -173,7 +173,7 @@ impl Opportunity {
         for suppressor in self.contact_suppressors {
             activities[suppressor.activity()] = true;
         }
-        if activities[samus_appearance::Activity::Cinematic] != self.cinematic {
+        if activities[player::appearance::Activity::Cinematic] != self.cinematic {
             return Err(data_failure(Some(cut), "early Map cinematic lifetime"));
         }
         let (suit, grapple) = super::appearance::suit_and_grapple(seed)?;
@@ -184,8 +184,8 @@ impl Opportunity {
             parity: self.parity,
             energy: types::WholeEnergy::new(self.energy)
                 .ok_or_else(|| data_failure(Some(cut), "early Map energy"))?,
-            liquid: samus_appearance::Liquid::NONE,
-            sounds_waiting: samus_appearance::SoundsWaiting::new(self.sounds_waiting)
+            liquid: player::appearance::Liquid::NONE,
+            sounds_waiting: player::appearance::SoundsWaiting::new(self.sounds_waiting)
                 .ok_or_else(|| data_failure(Some(cut), "early Map queue occupancy"))?,
             activities,
             charge: super::appearance::charge(seed)?,
@@ -545,8 +545,8 @@ fn map_observations(
 
 struct CompletedOwners<'a> {
     movement: &'a player::movement::Samus,
-    appearance: samus_appearance::Animation,
-    playing: samus_appearance::Figure,
+    appearance: player::appearance::Animation,
+    playing: player::appearance::Figure,
     camera: world_camera::Camera,
 }
 

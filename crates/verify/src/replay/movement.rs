@@ -231,7 +231,7 @@ pub struct Input {
     pub pad: Buttons,
     pub pressed: Buttons,
     pub items: Set<Item>,
-    pub ahead: samus_appearance::Ahead,
+    pub ahead: player::appearance::Ahead,
     pub elevator: bool,
     pub parity: Parity,
     pub world: MovementWorld,
@@ -367,21 +367,21 @@ pub(super) fn input_at(
         .get(usize::from(stage))
         .copied()
         .ok_or_else(|| data_failure(None, "appearance observed boost stage"))?;
-    let appearance = samus_appearance::AppearanceState {
-        animation: samus_appearance::Animation {
-            playhead: samus_appearance::Playhead {
+    let appearance = player::appearance::AppearanceState {
+        animation: player::appearance::Animation {
+            playhead: player::appearance::Playhead {
                 step,
-                time_left: samus_appearance::Frames(timer),
+                time_left: player::appearance::Frames(timer),
             },
             stage,
-            laps_left: samus_appearance::Laps::new(laps).map_or(
-                samus_appearance::LapsLeft::WithoutBooster,
-                samus_appearance::LapsLeft::WithBooster,
+            laps_left: player::appearance::Laps::new(laps).map_or(
+                player::appearance::LapsLeft::WithoutBooster,
+                player::appearance::LapsLeft::WithBooster,
             ),
         },
-        ..samus_appearance::AppearanceState::initialized(super::appearance::energy(wram)?)
+        ..player::appearance::AppearanceState::initialized(super::appearance::energy(wram)?)
     };
-    let ahead = samus_appearance::Ahead::of(&appearance, imported.figure, &content.appearance)
+    let ahead = player::appearance::Ahead::of(&appearance, imported.figure, &content.appearance)
         .map_err(|_| unsupported("actual movement pose animation content"))?;
     Ok(Input {
         sprite: observed_figure.figure.sprite,

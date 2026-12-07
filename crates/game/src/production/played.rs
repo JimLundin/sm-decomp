@@ -50,8 +50,8 @@ use crate::production::shaft::LightsFault;
 use boss_ceres_ridley::{Lights, RidleyContent, RidleyPlacing, RidleyRun};
 use interface_hud::{FrameOutputs, HerMap, HudPictures};
 use passage::Passing;
+use player::appearance::Figure;
 use rooms::doors::{Activity, COLOURS, ColourGroup, Doors, Palette, RoomCall, Scene};
-use samus_appearance::Figure;
 use types::{Item, Pose};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -81,7 +81,7 @@ pub struct Content {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Rules {
     pub movement: player::movement::Rules,
-    pub appearance: samus_appearance::Rules,
+    pub appearance: player::appearance::Rules,
     pub camera: CameraRules,
     pub doors: rooms::doors::Rules,
     pub health: samus_health::Rules,
@@ -116,7 +116,7 @@ pub struct Outputs {
     pub movement: Option<player::movement::Outcome>,
     pub samus_body: Option<core::ops::Range<usize>>,
     pub attached_ridley_door: Option<core::ops::Range<usize>>,
-    pub sounds: Vec<samus_appearance::SoundOffer>,
+    pub sounds: Vec<player::appearance::SoundOffer>,
     pub doors: rooms::doors::Report,
     pub health: Option<samus_health::PlayedFrame>,
     pub hud: Option<FrameOutputs>,
@@ -464,15 +464,15 @@ impl State {
         if let Some(reach) = reach {
             let clip = match reach.animation {
                 boss_ceres_ridley::ElevatorAnimation::StartStanding => {
-                    samus_appearance::StandingClip::Starts {
+                    player::appearance::StandingClip::Starts {
                         start_slowdown: inputs.liquid.start_slowdown,
                     }
                 }
                 boss_ceres_ridley::ElevatorAnimation::Preserve => {
-                    samus_appearance::StandingClip::Keeps
+                    player::appearance::StandingClip::Keeps
                 }
             };
-            let reach = samus_appearance::ElevatorReach {
+            let reach = player::appearance::ElevatorReach {
                 side: reach.standing,
                 clip,
             };

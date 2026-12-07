@@ -1,6 +1,6 @@
 use super::audio::Content as AudioContent;
 use super::{AdmissionFault, MovementContent, MovementInputs, ProductionFault, Unsupported};
-use samus_appearance::{Air, Figure, HerMoves, LandingAtmosphereCleared, UnsupportedAir};
+use player::appearance::{Air, Figure, HerMoves, LandingAtmosphereCleared, UnsupportedAir};
 use serde::{Deserialize, Serialize};
 use sound::frame::FrameCadence;
 use sound::{CueId, Offer, OfferCurrent, QueueAllowance};
@@ -9,7 +9,7 @@ use types::{Pair, Parts};
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct State {
     pub movement: player::movement::Samus,
-    pub figure: samus_appearance::Figure,
+    pub figure: player::appearance::Figure,
     pub audio: Box<sound::State>,
 }
 

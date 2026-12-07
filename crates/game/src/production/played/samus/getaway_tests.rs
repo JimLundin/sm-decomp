@@ -198,9 +198,9 @@ fn a_missing_recoil_clip_leaves_the_pending_turn_and_its_appearance_intact() {
             figure,
             clip: content.appearance.get(figure).unwrap().clone(),
         }],
-        samus_appearance::Paces {
-            plain: samus_appearance::Pace(Vec::new()),
-            boosted: enum_map::EnumMap::from_fn(|_| samus_appearance::Pace(Vec::new())),
+        player::appearance::Paces {
+            plain: player::appearance::Pace(Vec::new()),
+            boosted: enum_map::EnumMap::from_fn(|_| player::appearance::Pace(Vec::new())),
         },
         crate::production::pulse_colours(&data::assets::samus::palettes::SamusPalettes::default()),
     )

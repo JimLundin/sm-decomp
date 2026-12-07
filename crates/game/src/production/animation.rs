@@ -1,6 +1,6 @@
 use data::assets::samus::palettes::SamusPalettes;
 use enum_map::enum_map;
-use samus_appearance::{
+use player::appearance::{
     AppearanceState, Clip, Figure, Frame, FrameOutputs, FramePart, Inputs, ItemControls,
     MissingClip, Paces, PaletteObservations, PaletteOpportunity, PulseColours, PulseObservations,
     Reading, Rules, Suit,
@@ -57,7 +57,7 @@ impl AppearanceContent {
     }
 }
 
-impl samus_appearance::AppearanceContent for AppearanceContent {
+impl player::appearance::AppearanceContent for AppearanceContent {
     fn clip(&self, figure: &Figure) -> Option<&Clip> {
         self.get(*figure)
     }
@@ -118,7 +118,7 @@ pub(super) fn play(
     rules: &Rules,
     frame: &Frame,
 ) -> Result<FrameOutputs, ClipFault> {
-    let (after, outputs) = samus_appearance::update(*state, frame, content, rules)
+    let (after, outputs) = player::appearance::update(*state, frame, content, rules)
         .map_err(|MissingClip(figure)| ClipFault::Missing(figure))?;
     *state = after;
     Ok(outputs)

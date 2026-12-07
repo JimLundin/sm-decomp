@@ -124,62 +124,62 @@ rule = "clippy::arithmetic_side_effects"
 reason = "invented grid numbers and palettes have known bounded ranges"
 
 [[exception]]
-path = "crates/clean/samus_appearance/tests/vectors/body_vectors.rs"
+path = "crates/clean/player/tests/samus_appearance_vectors/body_vectors.rs"
 rule = "clippy::print_stdout"
 reason = "report the number of supplied body picture vectors executed"
 
 [[exception]]
-path = "crates/clean/samus_appearance/tests/vectors/cannon_vectors.rs"
+path = "crates/clean/player/tests/samus_appearance_vectors/cannon_vectors.rs"
 rule = "clippy::print_stdout"
 reason = "report the number of supplied cannon histories"
 
 [[exception]]
-path = "crates/clean/samus_appearance/tests/vectors/colour_vectors.rs"
+path = "crates/clean/player/tests/samus_appearance_vectors/colour_vectors.rs"
 rule = "clippy::struct_excessive_bools"
 reason = "the vector format supplies independent owner facts as flags"
 
 [[exception]]
-path = "crates/clean/samus_appearance/tests/vectors/colour_vectors.rs"
+path = "crates/clean/player/tests/samus_appearance_vectors/colour_vectors.rs"
 rule = "clippy::print_stdout"
 reason = "report the number of supplied palette histories"
 
 [[exception]]
-path = "crates/clean/samus_appearance/tests/vectors/dust_vectors.rs"
+path = "crates/clean/player/tests/samus_appearance_vectors/dust_vectors.rs"
 rule = "clippy::print_stdout"
 reason = "report the number of supplied wall-jump dust vectors executed"
 
 [[exception]]
-path = "crates/clean/samus_appearance/tests/vectors/elevator_vectors.rs"
+path = "crates/clean/player/tests/samus_appearance_vectors/elevator_vectors.rs"
 rule = "clippy::print_stdout"
 reason = "report executable and observation-only elevator vectors"
 
 [[exception]]
-path = "crates/clean/samus_appearance/tests/vectors/flicker_vectors.rs"
+path = "crates/clean/player/tests/samus_appearance_vectors/flicker_vectors.rs"
 rule = "clippy::print_stdout"
 reason = "report the number of supplied protection flicker vectors executed"
 
 [[exception]]
-path = "crates/clean/samus_appearance/tests/vectors/hurt_vectors.rs"
+path = "crates/clean/player/tests/samus_appearance_vectors/hurt_vectors.rs"
 rule = "clippy::print_stdout"
 reason = "report the number of supplied hurt colours frames executed"
 
 [[exception]]
-path = "crates/clean/samus_appearance/tests/vectors/main.rs"
+path = "crates/clean/player/tests/samus_appearance_vectors/main.rs"
 rule = "clippy::print_stdout"
 reason = "report the number of supplied combined frames executed"
 
 [[exception]]
-path = "crates/clean/samus_appearance/tests/vectors/main.rs"
+path = "crates/clean/player/tests/samus_appearance_vectors/main.rs"
 rule = "clippy::struct_excessive_bools"
 reason = "the vector file gives each of these inputs as a flag of its own"
 
 [[exception]]
-path = "crates/clean/samus_appearance/tests/vectors/reach_vectors.rs"
+path = "crates/clean/player/tests/samus_appearance_vectors/reach_vectors.rs"
 rule = "clippy::print_stdout"
 reason = "report the number of supplied recoil vectors executed"
 
 [[exception]]
-path = "crates/clean/samus_appearance/tests/vectors/touchdown_vectors.rs"
+path = "crates/clean/player/tests/samus_appearance_vectors/touchdown_vectors.rs"
 rule = "clippy::print_stdout"
 reason = "report the number of supplied touchdown atmosphere vectors executed"
 
@@ -309,12 +309,12 @@ rule = "record-format"
 reason = "the clean crate reads its vector file as untyped TOML until the clean crates adopt the standards' data rules"
 
 [[exception]]
-path = "crates/clean/samus_appearance/tests/vectors/colour_vectors.rs"
+path = "crates/clean/player/tests/samus_appearance_vectors/colour_vectors.rs"
 rule = "record-format"
 reason = "the clean crate reads its vector file as untyped TOML until the clean crates adopt the standards' data rules"
 
 [[exception]]
-path = "crates/clean/samus_appearance/tests/vectors/main.rs"
+path = "crates/clean/player/tests/samus_appearance_vectors/main.rs"
 rule = "record-format"
 reason = "the clean crate reads its vector file as untyped TOML until the clean crates adopt the standards' data rules"
 

@@ -9,7 +9,7 @@ use game::production::{
     movement_touchdown::{Input, State},
     world::MovementWorld,
 };
-use samus_appearance::Figure;
+use player::appearance::Figure;
 use serde::Deserialize;
 use sound::{CueId, OfferCurrent, OfferPermission, SenderProgress};
 use std::num::Wrapping;
@@ -144,7 +144,7 @@ pub(super) struct Inputs {
     movement: MovementInputs,
     world: MovementWorld,
     suppression: OfferCurrent,
-    air: samus_appearance::Air,
+    air: player::appearance::Air,
 }
 
 impl Inputs {

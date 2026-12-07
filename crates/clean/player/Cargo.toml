@@ -4,9 +4,10 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
-description = "The samus-movement model, built from its behaviour spec"
+description = "The samus-movement and samus-appearance models, built from their behaviour specs"
 
 [dependencies]
+render = { path = "../render" }
 types = { path = "../types" }
 enum-map = { workspace = true, features = ["serde"] }
 serde = { workspace = true, features = ["derive"] }
