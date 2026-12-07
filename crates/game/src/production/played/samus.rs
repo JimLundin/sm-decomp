@@ -25,7 +25,7 @@ impl State {
         Her {
             samus: self.movement,
             outcome: None,
-            push_at_draw: player::appearance::PushTime(self.movement.knockback.time_left.frames()),
+            push_at_draw: self.movement.knockback.time_left,
             appearance: self.appearance,
             figure: self.figure,
             colours: None,
@@ -202,12 +202,10 @@ impl State {
     ) -> Result<(Her, T), Fault> {
         let start = self.figure;
         let (samus, outcome, between) = self.movement(inputs, world, &content, between)?;
-        let push_at_draw = player::appearance::PushTime(self.movement.knockback.time_left.frames())
-            .at_the_draw(
-                between
-                    .hit
-                    .and_then(|hit| core::num::NonZeroU8::new(hit.push().push.frames())),
-            );
+        let push_at_draw = player::appearance::push_at_the_draw(
+            self.movement.knockback.time_left,
+            between.hit.map(|hit| hit.push().push),
+        );
         let after = Figure {
             pose: samus.pose,
             sprite: outcome.sprite,
@@ -308,7 +306,7 @@ pub(super) struct Between<T> {
 pub(super) struct Her {
     pub(super) samus: player::movement::Samus,
     pub(super) outcome: Option<Outcome>,
-    pub(super) push_at_draw: player::appearance::PushTime,
+    pub(super) push_at_draw: types::PushFrames,
     appearance: player::appearance::AppearanceState,
     figure: Figure,
     pub(super) colours: Option<render::RowColours>,

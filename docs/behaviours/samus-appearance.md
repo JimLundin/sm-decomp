@@ -1514,7 +1514,7 @@ pose history after this comparison.
   - `OrdinaryBodyPicture` (`ShaftView::project`)
 - [src/appearance/flicker.rs](../../crates/clean/player/src/appearance/flicker.rs)
   - `ProtectionFlicker` (`OrdinaryBodyDraw::body_drawn`)
-  - `PushAtTheDraw` (`PushTime::at_the_draw`)
+  - `PushAtTheDraw` (`push_at_the_draw`)
 - [src/appearance/hurt.rs](../../crates/clean/player/src/appearance/hurt.rs)
   - `HurtColours` (`HURT_SOUND_COUNT`, module, `PULSE`, `Pulsed`, `SPIN_AGAIN_COUNT`, `drawn`,
     `pulse`, `pushed`, `spin_again`)

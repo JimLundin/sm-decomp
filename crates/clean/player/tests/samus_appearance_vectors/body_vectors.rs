@@ -2,12 +2,13 @@ use core::num;
 
 use player::appearance::{
     ArtDisplacement, BodyContent, BodyDraw, BodyDrawing, BodyLook, BodyObject, BodyPiece,
-    ChestPiece, Figure, MissingLook, ObjectSize, ObjectStyle, PassageDrawing, ProtectionTime,
-    PushTime, RotatingView, ScreenPiece, ShaftView, Step, StepPicture,
+    ChestPiece, Figure, MissingLook, ObjectSize, ObjectStyle, OrdinaryBodyDraw, PassageDrawing,
+    RotatingView, ScreenPiece, ShaftView, Step, StepPicture, push_at_the_draw,
 };
+use player::health::ProtectionFrames;
 use render::budget::Placing;
 use serde::Deserialize;
-use types::{Pair, Parity};
+use types::{Pair, Parity, PushFrames};
 
 use super::{figure, read_file};
 
@@ -246,9 +247,9 @@ pub struct PushVector {
     source: String,
     #[serde(rename = "entries")]
     pub(super) _entries: Vec<String>,
-    start: u8,
-    hit: Option<num::NonZeroU8>,
-    at_draw: u8,
+    start: PushFrames,
+    hit: Option<PushFrames>,
+    at_draw: PushFrames,
 }
 
 #[test]
@@ -260,8 +261,8 @@ fn push_at_the_draw_vectors() {
     let (file, _) = read_file();
     for vector in &file.push_at_draw {
         assert_eq!(
-            PushTime(vector.start).at_the_draw(vector.hit),
-            PushTime(vector.at_draw),
+            push_at_the_draw(vector.start, vector.hit),
+            vector.at_draw,
             "{} ({}): push time at the draw",
             vector.id,
             vector.source
@@ -277,8 +278,8 @@ pub struct PassageVector {
     source: String,
     #[serde(rename = "entries")]
     pub(super) _entries: Vec<String>,
-    protection: u16,
-    push: u8,
+    protection: ProtectionFrames,
+    push: PushFrames,
     parity: Parity,
     ordinary: bool,
     held: bool,
@@ -315,10 +316,12 @@ fn passage_body_vectors() {
                 layer_origin: point([0, 0]),
                 rotating: None,
             },
-            protection: ProtectionTime(vector.protection),
-            push: PushTime(vector.push),
-            timed_special_colour: false,
-            finished_frame_parity: vector.parity,
+            flicker: OrdinaryBodyDraw {
+                protection_while_drawn: vector.protection,
+                push_time: vector.push,
+                timed_special_colour: false,
+                finished_frame_parity: vector.parity,
+            },
         };
         let bodies = drawing
             .bodies(&content)

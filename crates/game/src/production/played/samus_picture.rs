@@ -1,9 +1,7 @@
 use boss_ceres_ridley::Stage;
 use enemy_interactions::picture::{BodyChoice, ShaftPictureOpportunity, ShaftPictureOrder};
-use player::appearance::{
-    BodyDraw, OrdinaryBodyDraw, PassageDrawing, ProtectionTime, PushTime, RotatingView, ShaftView,
-};
-use player::health::{PlayedFrame, ProtectionFrames};
+use player::appearance::{BodyDraw, OrdinaryBodyDraw, PassageDrawing, RotatingView, ShaftView};
+use player::health::PlayedFrame;
 use render::budget::Placing;
 use types::{Pair, Parity, Position};
 
@@ -75,8 +73,8 @@ impl State {
             return Ok(None);
         };
         let chance = OrdinaryBodyDraw {
-            protected_while_drawn: health.protection_drawn != ProtectionFrames::ZERO,
-            push_time_left: her.push_at_draw.any_left(),
+            protection_while_drawn: health.protection_drawn,
+            push_time: her.push_at_draw,
             timed_special_colour,
             finished_frame_parity: parity,
         };
@@ -104,10 +102,12 @@ impl State {
         her.samus = samus;
         let drawing = PassageDrawing {
             body: her.body_drawing(camera, self.rotating_view()),
-            protection: ProtectionTime(u16::from(self.health.protection.get())),
-            push: PushTime(samus.knockback.time_left.frames()),
-            timed_special_colour,
-            finished_frame_parity: parity,
+            flicker: OrdinaryBodyDraw {
+                protection_while_drawn: self.health.protection,
+                push_time: samus.knockback.time_left,
+                timed_special_colour,
+                finished_frame_parity: parity,
+            },
         };
         let bodies = drawing
             .bodies(&body_content(content))
