@@ -6,12 +6,13 @@ use enum_map::{Enum, EnumMap};
 use serde::{Deserialize, Serialize};
 use types::light::{FadeCount, ScreenLight};
 
+use types::bounded::Bounded;
 use types::colour_effects::ColourEffectRef;
 use types::plane::PlanePose;
 use types::program;
-use types::{Fixed, Pair, ZERO};
+use types::{Fixed, Pair, ZERO, bounded_quantity};
 
-const OPENING_DARK_FRAMES: u8 = 9;
+const OPENING_DARK_FRAMES: u16 = 9;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ExplosionStage {
@@ -25,47 +26,16 @@ pub enum ExplosionStage {
     Complete,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "u8", into = "u8")]
-pub struct DarkFrames(u8);
+bounded_quantity! {
+    pub struct DarkFrames(Bounded<u8, 0, OPENING_DARK_FRAMES>) as u8;
+}
 
 impl DarkFrames {
-    pub const OPENING: Self = Self(OPENING_DARK_FRAMES);
-
-    #[must_use]
-    pub const fn new(frames: u8) -> Option<Self> {
-        if frames <= OPENING_DARK_FRAMES {
-            Some(Self(frames))
-        } else {
-            None
-        }
-    }
-
-    #[must_use]
-    pub const fn get(self) -> u8 {
-        self.0
-    }
+    pub const OPENING: Self = Self(Bounded::HIGHEST);
 
     #[must_use]
     pub const fn one_fewer(self) -> Option<Self> {
-        match self.0.checked_sub(1) {
-            Some(left) => Some(Self(left)),
-            None => None,
-        }
-    }
-}
-
-impl TryFrom<u8> for DarkFrames {
-    type Error = &'static str;
-
-    fn try_from(frames: u8) -> Result<Self, Self::Error> {
-        Self::new(frames).ok_or("a dark wait must be 0 to 9 frames")
-    }
-}
-
-impl From<DarkFrames> for u8 {
-    fn from(frames: DarkFrames) -> Self {
-        frames.get()
+        Self::admitted(self.0.predecessor())
     }
 }
 
