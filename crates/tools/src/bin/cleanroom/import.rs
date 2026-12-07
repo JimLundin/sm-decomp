@@ -273,6 +273,23 @@ fn wrappers(line: &str) -> Option<(&str, Vec<&str>, &str)> {
     Some((head, names, tail))
 }
 
+const READ_BY_CLEAN_CRATES: &str = "MODEL decision 43: clean crates read the model's types";
+
+/// An area crate's row the import extends says why a clean crate may now depend on it.
+fn read_by_clean_crates(tail: &str) -> String {
+    if tail.contains(READ_BY_CLEAN_CRATES) {
+        return tail.to_owned();
+    }
+    let Some((before, reason)) = tail.split_once("reason = \"") else {
+        return tail.replacen(
+            " }",
+            &format!(", reason = \"{READ_BY_CLEAN_CRATES}\" }}"),
+            1,
+        );
+    };
+    format!("{before}reason = \"{READ_BY_CLEAN_CRATES}; {reason}")
+}
+
 fn add_wrappers(text: &str, edges: &BTreeSet<Edge>) -> Result<String, String> {
     let missing = rules::missing_rows(text, edges)?;
     let mut lines: Vec<String> = Vec::new();
@@ -291,6 +308,14 @@ fn add_wrappers(text: &str, edges: &BTreeSet<Edge>) -> Result<String, String> {
             wrappers(line).ok_or_else(|| format!("{DENY}: unreadable row: {line}"))?;
         names.extend(added);
         let quoted: Vec<String> = names.iter().map(|n| format!("\"{n}\"")).collect();
+        let shared = ["types", "vector_file"]
+            .iter()
+            .any(|krate| at.starts_with(&format!("{{ crate = \"{krate}\",")));
+        let tail = if shared {
+            tail.to_owned()
+        } else {
+            read_by_clean_crates(tail)
+        };
         lines.push(format!("{head}{}{tail}", quoted.join(", ")));
     }
     let edited = lines.join("\n") + "\n";

@@ -3,7 +3,10 @@ use std::path::{Path, PathBuf};
 
 use std::collections::BTreeSet;
 
-use super::{Import, Mirror, add_wrappers, git_breaches, parameter_entries, refused, run_at};
+use super::{
+    Import, Mirror, READ_BY_CLEAN_CRATES, add_wrappers, git_breaches, parameter_entries, refused,
+    run_at,
+};
 use crate::process::{Lane, git, output};
 use crate::rules::{self, Edge};
 
@@ -556,6 +559,34 @@ fn a_new_dependency_extends_its_target_s_deny_row_and_nothing_else() {
     assert_eq!(add_wrappers(&after, &edges).unwrap(), after);
     let unknown = BTreeSet::from([edge("camera", "world_fog")]);
     assert!(add_wrappers(&before, &unknown).is_err());
+}
+
+#[test]
+fn an_area_crate_s_extended_row_says_a_clean_crate_reads_it() {
+    let reason = |text: &str, target: &str| -> String {
+        let deny: toml::Value = toml::from_str(text).unwrap();
+        deny["bans"]["deny"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["crate"].as_str() == Some(target))
+            .and_then(|row| row.get("reason"))
+            .and_then(toml::Value::as_str)
+            .unwrap_or_default()
+            .to_owned()
+    };
+    let before = trunk(rules::DENY);
+    let edges = BTreeSet::from([edge("hud", "camera"), edge("shared_random", "types")]);
+    let after = add_wrappers(&before, &edges).unwrap();
+    let was = reason(&before, "camera");
+    assert_eq!(
+        reason(&after, "camera"),
+        format!("{READ_BY_CLEAN_CRATES}; {was}")
+    );
+    assert_eq!(reason(&after, "types"), reason(&before, "types"));
+    assert_eq!(add_wrappers(&after, &edges).unwrap(), after);
+    let bare = add_wrappers(DENY_RULES, &BTreeSet::from([edge("hud", "world_quake")])).unwrap();
+    assert_eq!(reason(&bare, "world_quake"), READ_BY_CLEAN_CRATES);
 }
 
 #[test]
