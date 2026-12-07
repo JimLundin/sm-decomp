@@ -3,7 +3,7 @@ use types::options::{
     BlockSize, DissolveCursor, Dissolving, OptionsItem, OptionsStage, SpecialItem, WayOut,
 };
 
-use crate::fade;
+use crate::options::fade;
 
 pub const fn start(cursor: DissolveCursor) -> OptionsStage {
     OptionsStage::DissolvingOut(Dissolving {

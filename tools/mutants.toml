@@ -660,8 +660,8 @@ name = "played-options-up-moves-down"
 rule = "screens-options/OptionsCursor"
 responsibility = "played"
 file = "crates/game/src/production/played/front_end/options.rs"
-before = "screens_options::step(&mut menu, work, begins)"
-after = "screens_options::step(&mut menu, match work { types::FrameEnd::OneFinished(mut pressed) => { pressed[types::ControllerButton::Down] = pressed[types::ControllerButton::Up]; pressed[types::ControllerButton::Up] = false; types::FrameEnd::OneFinished(pressed) } other => other }, begins)"
+before = "scenes::options::step(&mut menu, work, begins)"
+after = "scenes::options::step(&mut menu, match work { types::FrameEnd::OneFinished(mut pressed) => { pressed[types::ControllerButton::Down] = pressed[types::ControllerButton::Up]; pressed[types::ControllerButton::Up] = false; types::FrameEnd::OneFinished(pressed) } other => other }, begins)"
 case = "played any-power-on 0 567"
 
 [[fault]]

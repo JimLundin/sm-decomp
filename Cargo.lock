@@ -178,7 +178,6 @@ dependencies = [
  "screens_flashback",
  "screens_flight",
  "screens_intro",
- "screens_options",
  "screens_playback",
  "screens_zebes",
  "serde",
@@ -510,17 +509,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "screens_options"
-version = "0.1.0"
-dependencies = [
- "enum-map",
- "serde",
- "toml",
- "types",
- "vector_file",
-]
-
-[[package]]
 name = "screens_playback"
 version = "0.1.0"
 dependencies = [
@@ -743,7 +731,6 @@ dependencies = [
  "screens_flashback",
  "screens_flight",
  "screens_intro",
- "screens_options",
  "screens_playback",
  "screens_zebes",
  "serde",

@@ -2,8 +2,8 @@ use types::FrameEnd;
 use types::file_select::{FileSelectStage, MenuPhase, MenuState, WayOut};
 use types::options::{LoadStep, OptionsStage, OptionsState};
 
-use crate::frame::FileStart;
-use crate::load;
+use crate::options::frame::FileStart;
+use crate::options::load;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MenuBegins {

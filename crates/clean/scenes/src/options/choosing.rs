@@ -2,10 +2,10 @@ use types::options::{
     DissolveCursor, FileBegins, Language, OptionsItem, OptionsStage, Settings, WayOut,
 };
 
-use crate::buttons::{Actions, MenuAction};
-use crate::cursor;
-use crate::dissolve;
-use crate::frame::MenuSound;
+use crate::options::buttons::{Actions, MenuAction};
+use crate::options::cursor;
+use crate::options::dissolve;
+use crate::options::frame::MenuSound;
 
 pub fn choose(
     cursor: OptionsItem,

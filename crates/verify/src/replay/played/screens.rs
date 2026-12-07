@@ -229,8 +229,8 @@ const fn code(queue: u8, number: u16) -> [u8; 3] {
 
 pub(super) const fn sound_code(sound: Sound) -> Option<[u8; 3]> {
     use scenes::file_select::MenuSound as FileSelectSound;
+    use scenes::options::MenuSound as OptionsSound;
     use scenes::title::TuneRequest;
-    use screens_options::MenuSound as OptionsSound;
     Some(match sound {
         Sound::Title(TuneRequest::TitleMusic) => code(MUSIC, 0xFF03),
         Sound::Title(TuneRequest::OpeningTheme) | Sound::IntroMusic(MusicRequest::Play { .. }) => {

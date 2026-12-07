@@ -113,6 +113,7 @@ crate = "scenes"
 
 [[model]]
 name = "screens-options"
+crate = "scenes"
 
 [[model]]
 name = "save-files"

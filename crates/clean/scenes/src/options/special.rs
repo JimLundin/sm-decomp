@@ -1,9 +1,9 @@
 use types::options::{DissolveCursor, OptionsStage, Settings, SpecialItem};
 
-use crate::buttons::{Actions, MenuAction};
-use crate::cursor;
-use crate::dissolve;
-use crate::frame::MenuSound;
+use crate::options::buttons::{Actions, MenuAction};
+use crate::options::cursor;
+use crate::options::dissolve;
+use crate::options::frame::MenuSound;
 
 pub fn special_settings(
     cursor: SpecialItem,

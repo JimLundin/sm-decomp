@@ -1,7 +1,7 @@
 use types::options::{OptionsItem, SpecialItem};
 
-use crate::buttons::{Actions, MenuAction};
-use crate::frame::MenuSound;
+use crate::options::buttons::{Actions, MenuAction};
+use crate::options::frame::MenuSound;
 
 pub trait Ring: Copy {
     fn above(self) -> Self;
