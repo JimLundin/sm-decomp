@@ -1,6 +1,7 @@
+use ::save_files::{Gear, RunSnapshot, Stored};
 use data::map::MapCells;
 use hud::{self as hud, HudState, SelectableItem, Selection};
-use types::save_files::{ExploredCells, Gear, RunSnapshot, Stored};
+use types::save_files::ExploredCells;
 use types::supplies::{Ammo, Selectable, Stock};
 use types::{Area, Pair, StationId};
 

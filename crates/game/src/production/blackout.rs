@@ -7,6 +7,7 @@ use crate::exact::save_files::Format;
 use crate::samus_appearance_bridge::elevator::Art as StandingArt;
 use crate::state::video::{Oam, StandingStrips, Video, VramTransfer};
 use ::hud::{Countdown, CountdownInputs, CountdownPicture, FinishedFrames};
+use ::save_files::{PendingAction, RunSnapshot};
 pub use body::StandingFrame;
 use data::assets::countdown::Figures;
 pub use hud::{HudContent, LockedHud};
@@ -20,7 +21,7 @@ use scenes::blackout::{
 };
 pub use scenes::blackout::{Request, RoomWork, SoundChannel};
 use serde::{Deserialize, Serialize};
-use types::save_files::{ExploredCells, PendingAction, RunSnapshot};
+use types::save_files::ExploredCells;
 use types::supplies::Supplies;
 use types::{Area, StationId};
 

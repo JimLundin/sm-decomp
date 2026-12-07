@@ -1,5 +1,5 @@
+use crate::state::MenuInspection;
 use types::file_select::Slot;
-use types::save_files::MenuInspection;
 
 use crate::files::{Refusal, SaveFiles};
 use crate::format::SaveFormat;

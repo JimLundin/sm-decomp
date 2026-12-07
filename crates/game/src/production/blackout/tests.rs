@@ -1,11 +1,11 @@
 use super::*;
 use ::save_files::SaveFormat;
+use ::save_files::{BatteryImage, EncodedRun};
 use render::Palette;
 use scenes::blackout::{
     BlackoutPicture, BlackoutTimer, FinishedPasses, PreparedPicture, RoomName, StatusBarFrames,
     StatusBarStock, TimerSprite, WaitPasses,
 };
-use types::save_files::{BatteryImage, EncodedRun};
 use types::supplies::{Reserve, ReserveMode, Stock, Supplies};
 
 pub(in crate::production) fn ordinary() -> OrdinaryHudInputs {

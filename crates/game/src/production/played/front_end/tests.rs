@@ -66,12 +66,12 @@ impl scenes::file_select::SaveMemory for NewGame {
 }
 
 fn actor_file() -> super::ActorFile {
-    use types::save_files::Gear;
+    use ::save_files::Gear;
     use types::supplies::Stock;
     let no_gear = Gear {
         items: Set::default(),
         beams: Set::default(),
-        unnamed: types::save_files::UnnamedParts::NONE,
+        unnamed: ::save_files::UnnamedParts::NONE,
     };
     super::ActorFile {
         energy: Stock {
@@ -668,10 +668,10 @@ impl super::Platform for NewGame {
 #[test]
 fn a_file_saved_at_the_ceres_arrival_begins_there_as_save_memory_reports() {
     use crate::exact::save_files::Format;
+    use ::save_files::{BatteryImage, Destination, EncodedRun};
     use save_files::SaveFormat;
     use scenes::options::OptionsState;
     use scenes::options::{OptionsItem, OptionsStage, WayOut};
-    use types::save_files::{BatteryImage, Destination, EncodedRun};
     let format = Format::test_format();
     let mut cartridge = super::Cartridge::power_on(&format, &BatteryImage::zeroed());
     let mut run = format.decode(&EncodedRun::zeroed());
@@ -722,8 +722,8 @@ fn a_file_saved_at_the_ceres_arrival_begins_there_as_save_memory_reports() {
 fn options_with_run(
     menu: scenes::options::OptionsState,
 ) -> (State, super::Cartridge, crate::exact::save_files::Format) {
+    use ::save_files::{BatteryImage, EncodedRun};
     use save_files::SaveFormat;
-    use types::save_files::{BatteryImage, EncodedRun};
     let format = crate::exact::save_files::Format::test_format();
     let mut cartridge = super::Cartridge::power_on(&format, &BatteryImage::zeroed());
     cartridge.state.run = Some(format.decode(&EncodedRun::zeroed()));
@@ -806,8 +806,9 @@ fn the_started_run_takes_the_settings_the_options_hand_on_leaves() {
 fn the_arrival_save_of_a_run_binding_start_is_refused_and_changes_nothing() {
     use crate::exact::save_files::{Format, Unencodable};
     use crate::production::save_files::Fault as SaveFault;
+    use ::save_files::{BatteryImage, EncodedRun};
     use save_files::{FlightFrame, FrameOfWork, SaveFormat};
-    use types::save_files::{BatteryImage, Binding, Control, EncodedRun};
+    use types::save_files::{Binding, Control};
     let format = Format::test_format();
     let mut cartridge = super::Cartridge::power_on(&format, &BatteryImage::zeroed());
     cartridge.state.active = Some(Slot::First);

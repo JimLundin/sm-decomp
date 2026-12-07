@@ -86,7 +86,7 @@ fn ram(record: &FrameRecord, at: usize, count: usize) -> Result<&[u8], Outcome> 
 
 pub(in crate::replay) fn check_placement_and_maps(
     state: &game::production::played::State,
-    selected: &types::save_files::RunSnapshot,
+    selected: &::save_files::RunSnapshot,
     record: &FrameRecord,
     cut: u64,
 ) -> Result<(), Outcome> {

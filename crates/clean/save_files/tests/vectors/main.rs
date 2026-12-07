@@ -5,6 +5,12 @@ mod sha256;
 
 use enum_map::EnumMap;
 use save_files::{
+    BatteryImage, Cartridge, CheckPair, Destination, EncodedRun, IMAGE_BYTES, MoveDirection,
+    PAYLOAD_WORDS, PendingAction, PlayerProfile, RETAINED_BYTES, RememberedSelection,
+    RetainedBytes, RetainedCartridgeData, RunSnapshot, SPARE_WORDS, SaveFilesState, SlotRecord,
+    Stored, StoredArea, UnnamedParts, WorkingRun,
+};
+use save_files::{
     ChoiceProgress, ChoiceStage, FileSelectFrame, FlightFrame, FrameOfWork, ReadOutcome,
     ReadReceipt, Refusal, SaveCut, SaveFiles, SaveFormat, SaveWork, StartData, WriteStage,
     selection_of,
@@ -12,12 +18,7 @@ use save_files::{
 use serde::Deserialize;
 use types::file_select::{LoadStep, Slot};
 use types::options::{FileBegins, Language, Settings};
-use types::save_files::{
-    BatteryImage, Binding, Cartridge, CheckPair, Destination, EncodedRun, ExploredCells,
-    IMAGE_BYTES, MoveDirection, OpaqueValue, PAYLOAD_WORDS, PendingAction, PlayerProfile,
-    RETAINED_BYTES, RememberedSelection, RetainedBytes, RetainedCartridgeData, RunSnapshot,
-    SPARE_WORDS, SaveFilesState, SlotRecord, Stored, StoredArea, UnnamedParts, WorkingRun,
-};
+use types::save_files::{Binding, ExploredCells, OpaqueValue};
 use types::supplies::ReserveMode;
 use types::{Area, ControllerButton, StationId};
 
@@ -924,7 +925,7 @@ fn observe_frame(owner: &SaveFiles<Fixture>, before: &Cartridge, done: &SaveWork
     let state = &owner.state;
     let after = &state.cartridge;
     let mut facts = FrameFacts {
-        inspected: Some(state.menu == types::save_files::MenuInspection::Inspected),
+        inspected: Some(state.menu == save_files::MenuInspection::Inspected),
         cleared: Some(cleared_slots(before, after)),
         selection: Some([after.selection.slot_word, after.selection.check_word]),
         active: Some(state.active.map_or_else(|| "none".to_owned(), slot_name)),

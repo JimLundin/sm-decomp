@@ -5,14 +5,14 @@ use types::Area;
 fn opaque_payload_and_battery_round_trip() {
     let format = Format::test_format();
     let image = BatteryImage::new(
-        (0..types::save_files::IMAGE_BYTES)
+        (0..::save_files::IMAGE_BYTES)
             .map(|i| (i.wrapping_mul(7) ^ (i >> 4)).to_le_bytes()[0])
             .collect(),
     )
     .unwrap();
     assert_eq!(format.image(&format.cartridge(&image)), image);
     let payload = EncodedRun::new(
-        (0..u16::try_from(types::save_files::PAYLOAD_WORDS).unwrap())
+        (0..u16::try_from(::save_files::PAYLOAD_WORDS).unwrap())
             .map(|word| word.wrapping_mul(9187).wrapping_add(39))
             .collect(),
     )
@@ -39,7 +39,8 @@ fn packed_maps_project_selected_cells_in_order_without_ceres() {
 
 #[test]
 fn recognized_and_opaque_supply_words_round_trip() {
-    use types::save_files::{OpaqueValue, Stored};
+    use ::save_files::Stored;
+    use types::save_files::OpaqueValue;
     use types::supplies::{Ammo, ReserveMode, Selectable, Stock};
 
     let format = Format::test_format();
