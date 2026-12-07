@@ -5,18 +5,18 @@ use render::plane::PlaneTransform;
 use scenes::explosion::state::{ExplosionStage, ExplosionState};
 use scenes::explosion::{
     CutEnd, MapRegion, OriginOutsideRows, PiecePlace, PublishedPicture, SceneDraw, SceneEvent,
-    TrackReply,
 };
 use serde::{Deserialize, Serialize};
+use sound::MusicReply;
 use types::Pair;
 
 use crate::intent::{self, SpriteDraw, SpritePiece};
 use crate::state::video::{NmiBatch, Oam};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Cut {
-    Unfinished,
-    Finished { music: TrackReply, frames: u8 },
+    Unfinished { music: MusicReply },
+    Finished { music: MusicReply, frames: u8 },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -116,15 +116,15 @@ impl State {
         &mut self,
         content: &Station,
         rules: Rules,
-        cut: Cut,
+        cut: &Cut,
     ) -> Result<Output, Fault> {
         if self.scene.stage == ExplosionStage::Complete {
             return Err(Fault::ZebesFlight);
         }
         let (completion, music, frames) = match cut {
-            Cut::Unfinished => (CutEnd::Unfinished, TrackReply::NoneWaits, 0),
+            Cut::Unfinished { music } => (CutEnd::Unfinished, music, 0),
             Cut::Finished { frames: 0, .. } => return Err(Fault::State),
-            Cut::Finished { music, frames } => (CutEnd::Finished, music, frames),
+            Cut::Finished { music, frames } => (CutEnd::Finished, music, *frames),
         };
         let mut next = self.clone();
         let report = scenes::explosion::step(
@@ -190,7 +190,7 @@ impl State {
                 pages.push(Pages::Ship(MapRegion::Lower, content.empty_map.clone()));
             }
             SceneEvent::StartStationFlash { style, .. } if style == &content.scene.flash_style => {}
-            SceneEvent::RequestMusic { .. } | SceneEvent::BeginZebesFlight => {}
+            SceneEvent::RequestMusic(_) | SceneEvent::BeginZebesFlight => {}
             SceneEvent::InstallArt(_)
             | SceneEvent::ReplaceSpacePalette(_)
             | SceneEvent::InstallMapDrawing { .. }

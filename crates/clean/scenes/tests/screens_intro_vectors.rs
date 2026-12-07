@@ -14,11 +14,16 @@ use scenes::intro::state::{
 };
 use scenes::intro::{
     DiscoveryReply, DiscoveryRequest, Dissolve, DissolveSets, Equipment, FightReply,
-    FlashbackRequest, FrameInputs, IndexedColour, IntroContent, IntroEvent, IntroMusic,
-    IntroReport, Letter, PictureLayout, PictureName, RoomTurnAwaited, Rules, ScenePicture, Shows,
-    Signal, Step, TextTiles, TrackReply, Tune, begin_frame, step,
+    FlashbackRequest, FrameInputs, IndexedColour, IntroContent, IntroEvent, IntroReport, Letter,
+    PictureLayout, PictureName, RoomTurnAwaited, Rules, ScenePicture, Shows, Signal, Step,
+    TextTiles, begin_frame, step,
 };
 use serde::{Deserialize, Serialize};
+use sound::{
+    MusicChange, MusicDelay, MusicHeard, MusicPasses, MusicReply, MusicRequest, MusicSet,
+    MusicTrack,
+};
+use std::borrow::Cow;
 use types::Pair;
 use types::program::{At, Cursor, Frames, Program, StepIndex, Times};
 
@@ -708,8 +713,9 @@ fn check_output(failures: &mut Failures, output: &Output, report: &IntroReport) 
     failures.check("equipment returned", output.equipment_returned, returned);
     let lent = happened(report, IntroEvent::EquipmentSet(Equipment::LENT));
     failures.check("equipment lent", output.equipment_lent, lent);
-    let music: Vec<String> = report.music.iter().map(|&request| asked(request)).collect();
-    failures.check("music", output.music.as_ref(), &music);
+    let music: Option<Vec<MusicRequest>> = (output.music.as_ref())
+        .map(|requests| requests.iter().map(|text| music_request(text)).collect());
+    failures.check("music", music.as_ref(), &report.music);
     check_flashback(failures, output, report);
 }
 
@@ -824,13 +830,29 @@ fn check_absent(failures: &mut Failures, absent: &[OutputField], report: &IntroR
     }
 }
 
-fn asked(request: IntroMusic) -> String {
-    match request {
-        IntroMusic::Stop => "stop".to_owned(),
-        IntroMusic::Load(Tune::OpeningFirst) => "load first".to_owned(),
-        IntroMusic::Load(Tune::OpeningSecond) => "load second".to_owned(),
-        IntroMusic::Load(Tune::Pages) => "load pages".to_owned(),
-        IntroMusic::Play { after } => format!("play {after}"),
+const USUAL_PASSES: u16 = 8;
+
+fn music_request(text: &str) -> MusicRequest {
+    let usual = |change| MusicRequest {
+        change,
+        delay: MusicDelay::Usual,
+    };
+    match text.split_once(':') {
+        None if text == "silence" => usual(MusicChange::Silence),
+        Some(("set", name)) => usual(MusicChange::Set(MusicSet::new(Cow::Owned(name.to_owned())))),
+        Some(("track", named)) => {
+            let (name, passes) = named.split_once(' ').expect("a track and its delay");
+            let passes: u16 = passes.parse().expect("a delay in passes");
+            MusicRequest {
+                change: MusicChange::Track(MusicTrack::new(Cow::Owned(name.to_owned()))),
+                delay: if passes == USUAL_PASSES {
+                    MusicDelay::Usual
+                } else {
+                    MusicDelay::After(MusicPasses::new(passes).expect("a delay in range"))
+                },
+            }
+        }
+        _ => panic!("unknown music request {text}"),
     }
 }
 
@@ -869,10 +891,10 @@ fn frame_inputs(inputs: Option<&Inputs>) -> FrameInputs {
     let given = |read: fn(&Inputs) -> Option<bool>| inputs.and_then(read).unwrap_or(false);
     FrameInputs {
         pressed: given(|inputs| inputs.press),
-        track: if given(|inputs| inputs.track_waits) {
-            TrackReply::TrackWaits
-        } else {
-            TrackReply::NoneWaits
+        music: MusicReply {
+            waiting: given(|inputs| inputs.track_waits),
+            set: None,
+            track: MusicHeard::Silence,
         },
         fight: if given(|inputs| inputs.return_to_text) {
             FightReply::ReadyToReturn
@@ -966,8 +988,8 @@ fn run(vector: &Vector, checkpoints: &mut BTreeMap<String, Checkpoint>) -> Vec<S
     );
     let rules = rules(vector);
     let mut split_state = state.clone();
-    let report = step(&mut state, frame, &scene, rules);
-    let split = begin_frame(&mut split_state, frame.pressed, frame.track, &scene, rules);
+    let report = step(&mut state, &frame, &scene, rules);
+    let split = begin_frame(&mut split_state, frame.pressed, &frame.music, &scene, rules);
     if vector.phase == Some(Phase::Setup) {
         let (report, turn) = split.interrupt();
         check_vector(&mut failures, vector, &split_state, &report);
@@ -992,7 +1014,7 @@ fn run(vector: &Vector, checkpoints: &mut BTreeMap<String, Checkpoint>) -> Vec<S
     let (_, turn) = begin_frame(
         &mut restored_state,
         frame.pressed,
-        frame.track,
+        &frame.music,
         &scene,
         rules,
     )
