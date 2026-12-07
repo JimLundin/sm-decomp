@@ -1,6 +1,6 @@
 # The station explosion
 
-Mechanisms: render::colour_effects, render::light, render::plane, types::program, render::sprite_budget
+Mechanisms: render::colour_effects, render::light, render::piece, render::plane, types::program, render::sprite_budget
 
 F4 owns the cinematic after the escape elevator blacks out and saves. It takes
 `BeginStationExplosion` from the scheduler and sends `BeginZebesFlight` on the cut
@@ -349,7 +349,7 @@ offset from the drawing's origin, in signed whole pixels. A column offset is −
   - `SpaceHolds` (`HoldFrames`, `Rules::SPACE_REFERENCE`, `Rules::hold_frames`, `SPACE_HOLD_FRAMES`)
 - [src/music.rs](../../crates/clean/scenes/src/music.rs)
   - `StationAwaitsMusic` (`TrackReply`)
-- [src/piece.rs](../../crates/clean/scenes/src/piece.rs)
+- [clean/render/src/piece.rs](../../crates/clean/render/src/piece.rs)
   - `SceneDrawOrder` (`GREATEST_PIECE_X`, `LEAST_PIECE_X`, `PieceOffset`)
 - [src/explosion/sky.rs](../../crates/clean/scenes/src/explosion/sky.rs)
   - `SpaceDrifts` (`BACKDROP_DRAWINGS`, module, `SKY_WIDTH`, `advance`, `backdrop_frame`, `place`)
