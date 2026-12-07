@@ -9,7 +9,7 @@ use rooms::doors::Palette;
 pub(super) fn run(
     ridley: CeresRidley,
     running: station::Running<'_>,
-    (random, finished): (types::RandomSequence, types::GameFrames),
+    (random, finished): (shared_random::RandomSequence, boss_ceres_ridley::GameFrames),
     her_energy: u16,
     content: &Content,
     rules: &Rules,

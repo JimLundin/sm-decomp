@@ -4,9 +4,10 @@ use player::appearance::{
     GrappleActivity, HurtCount, MoveEvent, PaletteObservations, PaletteOpportunity, PulseColours,
     PulseObservations, PulseOutcome, Pulsed, Reading, RoomColours, Suit, Unrecognized,
 };
+use player::pose::{Action, Aim, Gun, Legs, Pose, Sprite};
 use render::{Colour, RowColours};
 use serde::Deserialize;
-use types::{Action, Aim, Facing, Gun, Legs, Pose, Set, Sprite, Turn, WholeEnergy};
+use types::{Facing, Set, Turn, WholeEnergy};
 
 use super::{
     Library, VectorContent, VectorInputs, action, asked, frame, named, play, read_file, sounds,

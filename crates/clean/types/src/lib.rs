@@ -8,40 +8,18 @@ pub use serde;
 
 #[macro_use]
 pub mod bounded;
-pub mod ceres_blackout;
 pub mod ceres_shaft;
-pub mod discovery;
 pub mod file_select;
 pub mod item_controls;
 pub mod landing_load;
 pub mod options;
 pub mod playback;
 pub mod program;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct GameFrames(pub u16);
 pub mod quake;
 pub mod room_cell;
 pub mod save_files;
 pub mod supplies;
 pub mod weapons;
-
-mod random;
-pub use random::{RandomNumber, RandomSequence};
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
-pub enum FiringDirection {
-    Left,
-    Right,
-    DownLeft,
-    DownRight,
-    UpLeft,
-    UpRight,
-    DownFacingLeft,
-    DownFacingRight,
-    UpFacingLeft,
-    UpFacingRight,
-}
 
 pub type Fixed = Wrapping<u32>;
 
@@ -145,16 +123,6 @@ impl<T: Copy> Pair<T> {
 
 pub type Position = Pair<Fixed>;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct VerticalFraction(pub u16);
-
-impl VerticalFraction {
-    pub const ZERO: Self = Self(0);
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct PlacementY(pub u16);
-
 pub type Radius = Pair<Px>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, serde::Serialize, serde::Deserialize)]
@@ -171,17 +139,6 @@ impl Heading {
         matches!(self, Self::Up | Self::Down)
     }
 }
-
-pub type Direction = Heading;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
-pub struct TravelDistance(pub Fixed);
-
-impl TravelDistance {
-    pub const ZERO: Self = Self(ZERO);
-}
-
-pub type DirectionalTravels = EnumMap<Direction, TravelDistance>;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Side {
@@ -235,44 +192,6 @@ pub enum Body {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
-pub enum Action {
-    AgainstWall,
-    Crouching,
-    Falling,
-    Jumping,
-    Landing(LandedFrom),
-    Leaping,
-    Moonwalking,
-    Morphing,
-    Recoiling,
-    Rolling,
-    Running,
-    Spinning,
-    StandingUp,
-    Still,
-    TakingOff,
-    Turning(Turn),
-    Unmorphing,
-    WallJumping,
-}
-
-impl Action {
-    #[must_use]
-    pub const fn spins(self) -> bool {
-        matches!(self, Self::Spinning | Self::WallJumping)
-    }
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
-pub enum Aim {
-    Forward,
-    Up,
-    UpForward,
-    DownForward,
-    Down,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Turn {
     Fall,
     Ground,
@@ -287,89 +206,7 @@ pub enum LandedFrom {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
-pub enum Gun {
-    Drawn,
-    Stowed,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
-pub enum Legs {
-    Striding,
-    Together,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
-pub struct Pose {
-    pub body: Body,
-    pub action: Action,
-    pub facing: Facing,
-    pub aim: Aim,
-    pub gun: Gun,
-    pub legs: Legs,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
-pub enum Sprite {
-    Plain,
-    ScrewAttack,
-    SpaceJump,
-    OtherSuit,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
-pub enum ClipEnd {
-    End,
-    EndUnlessJump,
-}
-
-#[derive(
-    Clone, Copy, PartialEq, Eq, Debug, Default, Enum, serde::Serialize, serde::Deserialize,
-)]
-pub enum BoostStage {
-    #[default]
-    Stage0,
-    Stage1,
-    Stage2,
-    Stage3,
-    Boosting,
-}
-
-impl BoostStage {
-    pub const ALL: [Self; 5] = [
-        Self::Stage0,
-        Self::Stage1,
-        Self::Stage2,
-        Self::Stage3,
-        Self::Boosting,
-    ];
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
-pub enum Bounces {
-    None,
-    Once,
-    Twice,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub struct VerticalSpeed(pub Fixed);
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
-pub enum FloorResponseKind {
-    UprightTouchdown,
-    BallSettles,
-    SpringHop,
-    Rebound(Bounces),
-    ChangingBodyStops,
-    TurningStops,
-    GroundedBallStops,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
-pub struct FloorResponse {
-    pub kind: FloorResponseKind,
-    pub speed: VerticalSpeed,
-}
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum SoundIdentity {
@@ -506,13 +343,6 @@ impl ControllerButton {
             _ => None,
         }
     }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FrameEnd {
-    NoneFinished,
-    OneFinished(Set<ControllerButton>),
-    TwoFinished([Set<ControllerButton>; 2]),
 }
 
 pub type Cell = Pair<u16>;
@@ -875,16 +705,6 @@ pub enum BossKind {
 #[derive(
     Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
 )]
-pub struct LocationId(pub u16);
-
-#[derive(
-    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
-)]
-pub struct DoorId(pub u16);
-
-#[derive(
-    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
-)]
 pub struct DoorwayId(pub u16);
 
 #[derive(
@@ -962,50 +782,9 @@ pub enum ScreenKind {
 
 pub type Screen = Pair<u16>;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Point {
-    Top,
-    Centre,
-    Bottom,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
-pub enum HitBy {
-    Beam,
-    Bomb,
-    Grapple,
-    Missile,
-    PowerBomb,
-    SuperMissile,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
-pub enum Motion {
-    Dashing,
-    Shinesparking,
-    ScrewAttacking,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, serde::Serialize, serde::Deserialize)]
-pub enum Family {
-    Bomb,
-    Crumble,
-    PowerBomb,
-    Shot,
-    Speed,
-    SuperMissile,
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, serde::Serialize, serde::Deserialize)]
 pub enum MetAs {
     Bomb,
     Crumble,
     Shot,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, serde::Serialize, serde::Deserialize)]
-pub enum Script {
-    Broken,
-    Revealed,
-    Touched,
 }

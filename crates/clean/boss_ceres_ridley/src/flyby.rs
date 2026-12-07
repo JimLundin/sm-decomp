@@ -3,11 +3,12 @@ use core::num;
 use crate::ceres_getaway::{
     FlybyBabyBeat, FlybyProgress, FlybyTurn, FlybyWingBeat, GetawayState, OutOfTheWay,
 };
+use crate::inputs::GameFrames;
 use enum_map::{Enum, EnumMap};
 use render::Colour;
 use types::bounded_quantity;
 use types::quake::{QuakeDirection, QuakeDuration, QuakeKind, QuakeReach, QuakeRequest, QuakeSize};
-use types::{GameFrames, Pair, Picture};
+use types::{Pair, Picture};
 
 use crate::station::Stage;
 use crate::turn::{QUARTER_TURN, WHOLE_TURN, sine};

@@ -6,8 +6,9 @@ use player::movement::{
     Knockback, Phase, Push, PushFrames, Run, Samus, Seat, TravelDistance, TravelKind,
     TravelledDistances, Vertical,
 };
+use player::pose::{Action, Aim, Gun, Legs};
 use serde::{Deserialize, Serialize};
-use types::{Action, Aim, Body, Facing, Gun, LandedFrom, Legs, Position, Side, Turn};
+use types::{Body, Facing, LandedFrom, Position, Side, Turn};
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 struct SavedMovement {
@@ -16,7 +17,7 @@ struct SavedMovement {
 }
 
 fn saved_movement() -> SavedMovement {
-    let prior = types::Pose {
+    let prior = player::pose::Pose {
         body: Body::Upright,
         action: Action::Still,
         facing: Facing::Right,
@@ -42,7 +43,7 @@ fn saved_movement() -> SavedMovement {
                 phase: Phase::Rising,
                 bounces: Bounces::Twice,
             },
-            pose: types::Pose {
+            pose: player::pose::Pose {
                 body: Body::SpringBall,
                 action: Action::Falling,
                 facing: Facing::Left,
@@ -52,7 +53,7 @@ fn saved_movement() -> SavedMovement {
             },
             choices: Choices {
                 latest: prior,
-                before: Some(types::Pose {
+                before: Some(player::pose::Pose {
                     action: Action::Spinning,
                     facing: Facing::Left,
                     ..prior
@@ -145,7 +146,7 @@ fn knockback_round_trips_within_its_range() {
 
 #[test]
 fn pose_payloads_round_trip() {
-    let upright = types::Pose {
+    let upright = player::pose::Pose {
         body: Body::Upright,
         action: Action::Jumping,
         facing: Facing::Right,
@@ -154,28 +155,28 @@ fn pose_payloads_round_trip() {
         legs: Legs::Together,
     };
     for pose in [
-        types::Pose {
+        player::pose::Pose {
             action: Action::Turning(Turn::MoonwalkJump),
             aim: Aim::UpForward,
             ..upright
         },
-        types::Pose {
+        player::pose::Pose {
             action: Action::Landing(LandedFrom::Spin),
             ..upright
         },
-        types::Pose {
+        player::pose::Pose {
             gun: Gun::Drawn,
             ..upright
         },
-        types::Pose {
+        player::pose::Pose {
             legs: Legs::Striding,
             ..upright
         },
-        types::Pose {
+        player::pose::Pose {
             action: Action::Recoiling,
             ..upright
         },
-        types::Pose {
+        player::pose::Pose {
             action: Action::Leaping,
             ..upright
         },

@@ -19,7 +19,7 @@ blocks, the language and the special settings, the sounds it asks for, and the w
 This introduces the options menu's owner. There is no old production owner to replace.
 
 **Reads.**
-- From the platform, at each frame end, the shared type `types::FrameEnd`, as the title spec's
+- From the platform, at each frame end, the shared type `scenes::menu::FrameEnd`, as the title spec's
   Reads give it: how many frames of work finished since the last frame end, 0, 1 or 2, each with
   the buttons just pressed as it began, oldest first (borrowed until timing is modelled; MODEL
   decision 35). In the original two never finish by one frame end in the menu, and no record

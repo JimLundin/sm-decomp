@@ -172,7 +172,7 @@ fn checked_discovery_room<'a>(
 ) -> &'a super::front_end::DiscoveryRoom {
     use crate::replay::intro_rooms;
     use game::production::played::intro_rooms as rooms;
-    use types::discovery::DiscoveryOrder;
+    use scenes::discovery::state::DiscoveryOrder;
 
     let super::front_end::State::Screens(screens) = state else {
         panic!("discovery front end at {cut}");
@@ -249,9 +249,9 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
         let answers = super::Borrowed::read(&began, &previous, &current).unwrap();
         let end = super::FrameInput {
             work: if finished {
-                types::FrameEnd::OneFinished(pressed)
+                scenes::menu::FrameEnd::OneFinished(pressed)
             } else {
-                types::FrameEnd::NoneFinished
+                scenes::menu::FrameEnd::NoneFinished
             },
             upload: super::DriverUpload::Continuing,
         };

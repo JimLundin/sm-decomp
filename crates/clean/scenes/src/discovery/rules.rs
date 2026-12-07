@@ -1,5 +1,5 @@
+use crate::discovery::state::{Coord, Speed};
 use types::Pair;
-use types::discovery::{Coord, Speed};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Chase {

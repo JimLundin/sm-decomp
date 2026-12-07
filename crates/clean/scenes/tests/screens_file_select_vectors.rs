@@ -6,12 +6,13 @@ use scenes::file_select::{
     begin_after_title, frame_end,
 };
 use scenes::file_select::{FileSelectStage, FileSelectState, MenuPace, MenuState};
+use scenes::menu::FrameEnd;
 use scenes::title::{DemoCountdown, TitleStage, TitleState};
 use serde::Deserialize;
 use types::file_select::{
     CopyAndClear, HelmetTurn, LoadStep, MenuItem, MenuPhase, Slot, TurnLeft, WayOut,
 };
-use types::{ControllerButton, FrameEnd, Set};
+use types::{ControllerButton, Set};
 
 const LOAD_ENDING_STEP: u8 = 4;
 const UNSTATED_OFFER: CopyAndClear = CopyAndClear::NotOffered;

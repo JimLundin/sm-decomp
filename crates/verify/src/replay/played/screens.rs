@@ -8,11 +8,12 @@ use oracle_record::FrameRecord;
 use scenes::file_select::{FileSelectStage, MenuState};
 use scenes::intro::{IntroMusic, TrackReply, Tune};
 use scenes::title::TitleStage;
+use shared_random::RandomSequence;
 use types::file_select::{MenuItem, MenuPhase, Slot, WayOut as FileSelectWayOut};
 use types::options::{
     DissolveCursor, Language, OptionsItem, OptionsStage, Settings, SpecialItem, WayOut,
 };
-use types::{ControllerButton, RandomSequence, Set};
+use types::{ControllerButton, Set};
 
 const GAME_STATE: source::WramWord = source::WramWord {
     name: "GAME_STATE",

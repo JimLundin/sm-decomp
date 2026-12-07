@@ -1,6 +1,7 @@
+pub use crate::menu::FrameEnd;
 pub use render::light::{FadeCount, Level, Levels, ScreenLight};
 pub use state::{DemoCountdown, DemoWait, LeavePace, TitleStage, TitleState};
-pub use types::{ControllerButton, FrameEnd};
+pub use types::ControllerButton;
 
 pub use end::end_frame;
 pub use frame::{TitleReport, TuneRequest, UnsupportedStage};
@@ -79,9 +80,10 @@ mod frame {
 }
 
 mod end {
+    use crate::menu::FrameEnd;
     use crate::title::state::{DemoCountdown, TitleStage, TitleState};
     use render::light::{FadeCount, Progress, ScreenLight, fade};
-    use types::{ControllerButton, FrameEnd, Members, Set, set_of};
+    use types::{ControllerButton, Members, Set, set_of};
 
     use crate::title::frame::{TitleReport, TuneRequest, UnsupportedStage};
     use crate::title::rules::Rules;

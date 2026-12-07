@@ -4,13 +4,11 @@ use std::collections::BTreeMap;
 use enum_map::{Enum, EnumMap};
 use serde::{Deserialize, Deserializer};
 use session::progress::{
-    Asked, Condition, Inventory, MapStatus, Pickup, Progress, Remembered, Report, Rules,
-    ZebetiteCount,
+    Asked, Condition, DoorId, Inventory, LocationId, MapStatus, Pickup, Progress, Remembered,
+    Report, Rules, ZebetiteCount,
 };
 use types::supplies::{Ammo, Reserve, ReserveMode, Stock, Supplies, Supply};
-use types::{
-    Area, Beam, BossKind, DoorId, DoorwayId, Event, Item, LocationId, Set, StationId, WholeEnergy,
-};
+use types::{Area, Beam, BossKind, DoorwayId, Event, Item, Set, StationId, WholeEnergy};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

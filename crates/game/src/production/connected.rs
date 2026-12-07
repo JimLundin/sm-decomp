@@ -5,7 +5,8 @@ mod world;
 use super::{AppearanceContent, Bus, Content, Rules, Selection, System, animation};
 use crate::World;
 use player::appearance::Figure;
-use types::{Action, Facing, Sprite};
+use player::pose::{Action, Sprite};
+use types::Facing;
 
 #[derive(Clone, Copy, Debug)]
 pub struct FrameInput<'a> {

@@ -6,8 +6,9 @@ use camera::{
     Camera, Frame, Heights, LeadChanges, LeadSetting, Leads, Motion, MotionOutputs, Reading,
     RememberedPosition, Room, RoomError, Rules, Samus, TurnsRound, ViewPosition,
 };
+use camera::{PlacementY, VerticalFraction};
 use serde::Deserialize;
-use types::{Facing, Fixed, Pair, Parts, PlacementY, ScreenKind, VerticalFraction, fixed};
+use types::{Facing, Fixed, Pair, Parts, ScreenKind, fixed};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

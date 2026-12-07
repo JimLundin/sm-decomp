@@ -640,9 +640,6 @@ screen the view's top may stop where it can go no lower, in px (`ShortScreens`);
 
 ## Source references
 
-- [clean/types/src/lib.rs](../../crates/clean/types/src/lib.rs)
-  - `RememberedHeightFraction` (`VerticalFraction`, `VerticalFraction::ZERO`)
-  - `Remembering` (`PlacementY`)
 - [src/axis.rs](../../crates/clean/camera/src/axis.rs)
   - `ClosedScreens` (`Axis`, `Line::whole`, `Line<'a>::held_back`, `Line<'a>::limit_back`,
     `Line<'a>::limit_forward`, `Line<'a>::past_floor`, `Line<'a>::push_ahead`,
@@ -678,7 +675,7 @@ screen the view's top may stop where it can go no lower, in px (`ShortScreens`);
     `Samus::motion`)
   - `LeadingHer` (`LeadSetting`, `Reading::backwards`, `Samus::facing`)
   - `RememberedHeightFraction` (`MotionOutputs::placed`)
-  - `Remembering` (`Motion::placed`, `MotionOutputs::placed`)
+  - `Remembering` (`Motion::placed`, `MotionOutputs::placed`, `PlacementY`)
   - `TheLeadSetting` (`Frame::lead`, `LeadChanges`, `LeadChanges::applied`, `LeadSetting`)
   - `TimeStopped` (`Frame::time_stopped`)
   - 1.3 What it reads (Inputs) (`Frame`, module, `Samus`)
@@ -690,7 +687,8 @@ screen the view's top may stop where it can go no lower, in px (`ShortScreens`);
     `Camera::step`, `Camera::step::Self`, `Camera::with_view`)
   - `LeadingHer` (`Camera::lead`, module)
   - `RememberedHeightFraction` (`Camera`, `Camera::initialise`, `Camera::restore`,
-    `Camera::vertical_fraction`, `Camera::with_remembered`, `Camera::with_view`)
+    `Camera::vertical_fraction`, `Camera::with_remembered`, `Camera::with_view`,
+    `VerticalFraction`, `VerticalFraction::ZERO`)
   - `Remembering` (`Camera`, `Camera::restore`, `Camera::seen`, `Camera::step`,
     `Camera::step::Self`, `Camera::with_remembered`, `RememberedPosition`)
   - `RoomEdges` (module, `ViewPosition`)

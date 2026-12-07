@@ -6,9 +6,10 @@ use hud::{
     FinishedFrames, FrameInputs, FrameOutputs, MiniMapInputs, MovedBy, Mute, NewArea,
     OutOfPlayInputs, PassageDraws, Reserve, SelectButton, StartTime, Status, StockAtStart,
 };
+use player::pose::Action;
 use rooms::doors::Activity;
 use types::supplies::{Ammo, ReserveMode, Supplies};
-use types::{Action, Facing, Pair, Parts};
+use types::{Facing, Pair, Parts};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct HudFrame {

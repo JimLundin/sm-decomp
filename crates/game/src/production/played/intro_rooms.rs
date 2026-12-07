@@ -6,6 +6,7 @@ use data::level::slope::Slopes;
 use hud::{Ammo, SelectableItem, Selection};
 use player::appearance::Figure;
 use player::intro_turns::{IntroTurnsState, PoseBodies, control_turn};
+use player::pose::Pose;
 use rooms::intro_rooms::RoomCue;
 pub use rooms::intro_rooms::state::RoomStart as Start;
 use rooms::intro_rooms::state::{CollisionGrid, IntroActor};
@@ -14,7 +15,7 @@ use types::item_controls::{ItemControlAnswer, ItemControlOutcome, ItemControls};
 use types::playback::{ScenePhase, TimelinePlace};
 use types::room_cell::RoomCell;
 use types::supplies::{self, Selectable};
-use types::{Buttons, Parity, Pose};
+use types::{Buttons, Parity};
 
 pub const RULE: &str = "world-intro-rooms/ShowIntroRoom";
 
@@ -82,11 +83,11 @@ impl Content {
 
 const STANDING_LEFT: Pose = Pose {
     body: types::Body::Upright,
-    action: types::Action::Still,
+    action: player::pose::Action::Still,
     facing: types::Facing::Left,
-    aim: types::Aim::Forward,
-    gun: types::Gun::Stowed,
-    legs: types::Legs::Together,
+    aim: player::pose::Aim::Forward,
+    gun: player::pose::Gun::Stowed,
+    legs: player::pose::Legs::Together,
 };
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -118,7 +119,7 @@ impl Actor {
     ) -> Result<Pose, Fault> {
         let placed = Figure {
             pose: STANDING_LEFT,
-            sprite: types::Sprite::Plain,
+            sprite: player::pose::Sprite::Plain,
         };
         let figure = self
             .samus

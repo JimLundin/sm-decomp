@@ -7,18 +7,18 @@ use enum_map::enum_map;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use tilemap::{
-    Answer, Becomes, Blocks, Direction, DoorExit, DoorLeads, Frame, Meeting, OtherParts, OwnStep,
-    PLACE_COUNT, PatternCell, PatternLine, Place, PlaceNumber, Places, Reaction, Report, Request,
-    RoomCells, RoomContent, Rules, Run, Running, SCREEN_COUNT, ScreenChange, Screens, ScreensSize,
-    ScrollReaction, SoundRequest, State, SurfaceDepth, Touched, View,
+    Answer, Becomes, Blocks, Direction, DoorExit, DoorLeads, Family, Frame, Meeting, OtherParts,
+    OwnStep, PLACE_COUNT, PatternCell, PatternLine, Place, PlaceNumber, Places, Reaction, Report,
+    Request, RoomCells, RoomContent, Rules, Run, Running, SCREEN_COUNT, ScreenChange, Screens,
+    ScreensSize, Script, ScrollReaction, SoundRequest, State, SurfaceDepth, Touched, View,
 };
 use types::program::{At, Cursor, Frames, Program, Step, StepIndex, Times};
 use types::room_cell::{
     CellKind, DoorMark, DoorPlace, Inside, Mark, MarkMeaning, ReactingBody, ReactingKind,
     ReactingMark, ReactionName, ReactsTo, RoomCell, StandInWay,
 };
-use types::{Cell, ScreenKind, Script};
-use types::{DoorwayId, Family, Heading, Look, Pair, Picture, Set, Way};
+use types::{Cell, ScreenKind};
+use types::{DoorwayId, Heading, Look, Pair, Picture, Set, Way};
 
 #[derive(Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -106,14 +106,14 @@ fn reaction() -> Reaction {
         whole_look: Picture::new(0x052),
         first_wait: frames(4),
         scripts: enum_map! {
-            types::Script::Broken => Program(vec![
+            tilemap::Script::Broken => Program(vec![
                 sound.clone(),
                 show.clone(),
                 Step::Family(OwnStep::Regrow),
                 Step::End,
             ]),
-            types::Script::Revealed => Program(vec![show.clone(), Step::End]),
-            types::Script::Touched => Program(Vec::new()),
+            tilemap::Script::Revealed => Program(vec![show.clone(), Step::End]),
+            tilemap::Script::Touched => Program(Vec::new()),
         },
     }
 }

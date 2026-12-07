@@ -1,6 +1,6 @@
 use crate::file_select::{FileSelectStage, MenuState};
+use crate::menu::FrameEnd;
 use crate::options::state::OptionsState;
-use types::FrameEnd;
 use types::file_select::{MenuPhase, WayOut};
 use types::options::{LoadStep, OptionsStage};
 

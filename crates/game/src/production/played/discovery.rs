@@ -6,11 +6,11 @@ use scenes::discovery::scene::{
     Animation, DiscoveryScene, DrawingRef, DropletContent, FragmentContent, PaletteRef,
     ShellPictures, Shown, SoundOffer, SoundRef, SpriteRef, Track,
 };
+pub use scenes::discovery::state::{DiscoveryOrder, DiscoveryState};
 pub use scenes::discovery::{CutEnd, DiscoveryReply, DiscoveryRequest, RoomView};
 use scenes::discovery::{
     DiscoveryDrawing, DiscoveryRoom, Encounter, PictureGroup, Publication as Pictures,
 };
-pub use types::discovery::{DiscoveryOrder, DiscoveryState};
 use types::{Pair, QueueAllowance};
 
 #[derive(Clone, Debug, PartialEq, Eq)]

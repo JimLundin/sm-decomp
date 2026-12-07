@@ -6,9 +6,10 @@ use save_files::{
     BootReport, ChoiceStage, FileSelectFrame, FrameOfWork, SaveFiles, SaveWork, file_begins,
 };
 use scenes::file_select::FileSelectStage;
+use shared_random::RandomSequence;
 use types::file_select::{MenuPhase, Slot};
 use types::save_files::{BatteryImage, PendingAction, RunSnapshot, SaveFilesState};
-use types::{ControllerButton, RandomSequence, Set};
+use types::{ControllerButton, Set};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Cartridge {
@@ -275,7 +276,7 @@ impl State {
     ) -> Result<FrameReport, Fault> {
         let mut next = self.clone();
         let mut save = cartridge.clone();
-        let finished = !matches!(frame.end.work, types::FrameEnd::NoneFinished);
+        let finished = !matches!(frame.end.work, scenes::menu::FrameEnd::NoneFinished);
         if finished && let Some(work) = ahead_of_screen(self) {
             save.frame_end(format, work, true)?;
         }
@@ -290,7 +291,7 @@ impl State {
         } else if reports_at_its_end(self) {
             let mut ahead = self.clone();
             let ending = FrameInput {
-                work: types::FrameEnd::OneFinished(frame.in_flight),
+                work: scenes::menu::FrameEnd::OneFinished(frame.in_flight),
                 ..frame.end
             };
             ahead.step(ending, frame.rules, frame.content, &answers)?;

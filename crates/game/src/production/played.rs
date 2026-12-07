@@ -52,8 +52,9 @@ use passage::Passing;
 use player::PlayerReport;
 use player::appearance::Figure;
 use player::health::PlayedFrame;
+use player::pose::Pose;
 use rooms::doors::{Activity, COLOURS, ColourGroup, Doors, Palette, RoomCall, Scene};
-use types::{Item, Pose};
+use types::Item;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Content {
@@ -394,7 +395,7 @@ impl State {
         &mut self,
         finishing: rooms::doors::Finishing,
         publishes: bool,
-        random: types::RandomSequence,
+        random: shared_random::RandomSequence,
     ) {
         let finishing = if self.station.escape_shaft.is_some() && !publishes {
             rooms::doors::Finishing::Overrun
@@ -417,7 +418,7 @@ impl State {
         passing: &Passing,
         content: &Content,
         rules: &Rules,
-        random: &mut types::RandomSequence,
+        random: &mut shared_random::RandomSequence,
         palette: &mut Palette,
     ) -> Result<(PlayerReport, (station::Enemies, PlayedFrame)), Fault> {
         let locked = self.elevator_locked();
@@ -648,7 +649,7 @@ impl State {
         passing: &Passing,
         content: &Content,
         rules: &Rules,
-        random: &mut types::RandomSequence,
+        random: &mut shared_random::RandomSequence,
         palette: &mut Palette,
     ) -> Result<Option<station::Enemies>, Fault> {
         let runs = if shaft_brightening {

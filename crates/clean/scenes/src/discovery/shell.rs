@@ -1,5 +1,5 @@
+use crate::discovery::state::{FlyingFragment, Fragments, PieceId};
 use types::Pair;
-use types::discovery::{FlyingFragment, Fragments, PieceId};
 
 use crate::discovery::scene::FragmentContent;
 

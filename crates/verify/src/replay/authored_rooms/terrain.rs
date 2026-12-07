@@ -5,10 +5,11 @@ use data::level::{
 };
 use game::production::{played::passage, room_loading::LoadFault, world::MovementWorld};
 use player::movement::{Choices, Phase, Samus};
+use player::pose::{Action, Pose};
 use serde::Deserialize;
 use types::{
-    Action, Block, Body, Facing, GridCell, LandedFrom, Pair, Pose, Position, Radius, Side, Slope,
-    SlopeFaces, SlopeFactor, Span, Turn, World, ZERO,
+    Block, Body, Facing, GridCell, LandedFrom, Pair, Position, Radius, Side, Slope, SlopeFaces,
+    SlopeFactor, Span, Turn, World, ZERO,
 };
 
 use tilemap::{SlopeShape, SlopeShapes};

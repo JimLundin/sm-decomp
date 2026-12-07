@@ -15,7 +15,8 @@ mod screens;
 mod state;
 
 pub use crate::block_program::{
-    Becomes, Blocks, Direction, NoSpawn, OwnStep, PatternCell, PatternLine, Reaction, SoundRequest,
+    Becomes, Blocks, Direction, Family, NoSpawn, OwnStep, PatternCell, PatternLine, Reaction,
+    Script, SoundRequest,
 };
 pub use cells::RoomCells;
 pub use content::{
@@ -24,7 +25,7 @@ pub use content::{
 pub use door_cells::{DoorContact, DoorRefusal};
 pub use drawing::{DrawLimits, Line, View};
 pub use frame::{Frame, Refused};
-pub use inputs::{Meeting, Placement, Request, Run, ScreenChange};
+pub use inputs::{HitBy, Meeting, Motion, Placement, Point, Request, Run, ScreenChange};
 pub use motion::{BodySpan, CellMet, MotionRefusal, RoomWorld, SpanStart, SpanWay};
 pub use places::{
     OtherDraw, OtherParts, PLACE_COUNT, Place, PlaceNumber, Places, Running, ScrollReaction,

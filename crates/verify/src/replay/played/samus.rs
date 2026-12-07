@@ -3,7 +3,8 @@ use crate::replay::result::Outcome;
 use crate::replay::{appearance, connected, movement};
 use crate::source::WramWord;
 use player::movement::{Phase, Push, Samus};
-use types::{Action, PushFrames, ZERO};
+use player::pose::Action;
+use types::{PushFrames, ZERO};
 
 const SOLID_CONTACT: WramWord = WramWord {
     name: "SAMUS_SOLID_CONTACT",

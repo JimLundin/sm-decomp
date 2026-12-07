@@ -1,4 +1,4 @@
-use types::Pose;
+use crate::pose::Pose;
 
 use crate::appearance::clip::ClipSlowdown;
 use crate::appearance::inputs::{AppearanceContent, Figure, MissingClip};

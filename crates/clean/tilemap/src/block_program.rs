@@ -1,11 +1,28 @@
 use std::collections::BTreeSet;
 
-use enum_map::EnumMap;
+use enum_map::{Enum, EnumMap};
 use serde::{Deserialize, Serialize};
 
 use types::program::{self, Frames, Program, Step, StepIndex};
 use types::room_cell::{ReactsTo, StandInWay};
-use types::{Cell, Family, Look, Pair, Picture, Script};
+use types::{Cell, Look, Pair, Picture};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, Serialize, Deserialize)]
+pub enum Family {
+    Bomb,
+    Crumble,
+    PowerBomb,
+    Shot,
+    Speed,
+    SuperMissile,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, Serialize, Deserialize)]
+pub enum Script {
+    Broken,
+    Revealed,
+    Touched,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Blocks;

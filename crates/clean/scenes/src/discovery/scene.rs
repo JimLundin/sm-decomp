@@ -1,7 +1,7 @@
 use core::{iter, num};
 
+use crate::discovery::state::{Offset, RoomPoint};
 use types::QueueAllowance;
-use types::discovery::{Offset, RoomPoint};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DrawingRef(pub u16);

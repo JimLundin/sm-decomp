@@ -3,8 +3,9 @@ use player::appearance::{
     BodyRow, ElevatorDrawing, ElevatorPictureError, ElevatorProjection, ObjectSize, ShaftView,
     Step, elevator_standing_picture,
 };
+use player::pose::Pose;
 use render::budget;
-use types::{Pair, Parts as _, Pose, Position};
+use types::{Pair, Parts as _, Position};
 
 use crate::intent::{Placing, SpriteDraw, SpritePiece};
 use crate::samus_appearance_bridge::elevator::Art;

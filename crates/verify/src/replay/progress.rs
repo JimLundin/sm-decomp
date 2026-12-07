@@ -1,9 +1,9 @@
 use super::{compare::Observation, data_failure, result::Outcome};
 use core::num::Wrapping;
 use oracle_record::FrameRecord;
-use session::progress::{MapStatus, Progress, Report, ZebetiteCount};
+use session::progress::{DoorId, LocationId, MapStatus, Progress, Report, ZebetiteCount};
 use types::supplies::{Ammo, ReserveMode, Stock};
-use types::{Area, Beam, BossKind, DoorId, Event, Item, LocationId, Set, StationId, WholeEnergy};
+use types::{Area, Beam, BossKind, Event, Item, Set, StationId, WholeEnergy};
 
 const PLANET_AWAKE_SETTER: u32 = 0x84_BE0B;
 const EVENTS: [(u16, Event); 18] = [

@@ -1,8 +1,24 @@
+use crate::movement::rules::Bounces;
 use crate::movement::tick::MovementFrame;
-use types::{
-    Action, FloorResponse, FloorResponseKind, Parts, QueueAllowance, SoundIdentity, SoundLibrary,
-    SoundRequest, Sprite,
-};
+use crate::pose::{Action, Sprite};
+use types::{Parts, QueueAllowance, SoundIdentity, SoundLibrary, SoundRequest, VerticalSpeed};
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
+pub enum FloorResponseKind {
+    UprightTouchdown,
+    BallSettles,
+    SpringHop,
+    Rebound(Bounces),
+    ChangingBodyStops,
+    TurningStops,
+    GroundedBallStops,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
+pub struct FloorResponse {
+    pub kind: FloorResponseKind,
+    pub speed: VerticalSpeed,
+}
 
 const LANDING_ALLOWANCE: QueueAllowance = QueueAllowance(6);
 const HARD_SPEED: u16 = 5;

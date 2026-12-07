@@ -1,9 +1,10 @@
+use crate::appearance::clip::{BoostStage, Clip, ClipSlowdown, Frames, Hold, Instruction, Step};
+use crate::pose::Action;
 use serde::{Deserialize, Serialize};
 use types::bounded::Bounded;
-use types::{Action, BoostStage, WholeEnergy, bounded_quantity};
+use types::{WholeEnergy, bounded_quantity};
 
 use crate::appearance::cannon::CannonDelay;
-use crate::appearance::clip::{Clip, ClipSlowdown, Frames, Hold, Instruction, Step};
 use crate::appearance::colours::{ColourSequences, HurtCount, ORDINARY_READY};
 use crate::appearance::dust::{Dust, DustDrawing, DustPlacement};
 

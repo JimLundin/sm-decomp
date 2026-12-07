@@ -1,6 +1,7 @@
-use types::{Action, BoostStage, Item};
+use crate::pose::Action;
+use types::Item;
 
-use crate::appearance::clip::{Clip, Hold, Pace, Paces, Step};
+use crate::appearance::clip::{BoostStage, Clip, Hold, Pace, Paces, Step};
 use crate::appearance::inputs::{Inputs, SoundsWaiting};
 use crate::appearance::rules::AppearanceRules;
 use crate::appearance::state::{Animation, LapsLeft};

@@ -5,7 +5,8 @@ mod tests;
 use crate::movement::rows::{Effect, Met, Row, Situation, Test, seen};
 use crate::movement::rules::Lowers;
 use crate::movement::situation::{UnknownPose, classify};
-use types::{Action, Aim, Buttons, ClipEnd, Fixed, Item, Pose, Set, Side, ZERO};
+use crate::pose::{Action, Aim, ClipEnd, Pose};
+use types::{Buttons, Fixed, Item, Set, Side, ZERO};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Moment {

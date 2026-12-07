@@ -4,8 +4,9 @@ use crate::production::connected::inputs::Inputs;
 use crate::production::world::Refusal;
 use core::num::Wrapping;
 use player::movement::{JumpButton, Outcome};
+use player::pose::Pose;
 use player::{PlayerFrame, PlayerReport, Unplayed};
-use types::{Parts, Pose, Px};
+use types::{Parts, Px};
 
 pub type TurnContent<'a> =
     player::PlayerContent<'a, super::MovementContent, super::AppearanceContent>;
@@ -26,7 +27,7 @@ impl player::HerPoses for super::MovementContent {
         Self::radius(self, pose)
     }
 
-    fn cannon_heading(&self, pose: Pose) -> Option<types::FiringDirection> {
+    fn cannon_heading(&self, pose: Pose) -> Option<player::pose::FiringDirection> {
         Self::cannon_heading(self, pose)
     }
 }

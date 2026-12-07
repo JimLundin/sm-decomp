@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use super::{explosion, landing_site, zebes};
 use crate::production::{ProductionOutputs, scene_mode};
 use crate::state::video::{Oam, VRAM_WORDS, Video};
+use scenes::blackout::FinishedPasses;
 use scenes::departure::{
     CarriedDestination, CutEnd, CutTaken, DepartureScene, DepartureState, EntryDoor,
     FlightDestination, FlightStart, InheritedRun, LoaderWork, RandomDraw, SceneReport,
@@ -13,7 +14,6 @@ use scenes::explosion::state::ExplosionStage;
 use scenes::zebes::content::SubtitleChoice;
 use types::DoorwayId;
 use types::Parts;
-use types::ceres_blackout::FinishedPasses;
 use types::save_files::RunSnapshot;
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -211,8 +211,8 @@ impl Run {
         else {
             return Err(Fault::Timing);
         };
-        let mut sequence = types::RandomSequence {
-            number: types::RandomNumber(self.carry.random),
+        let mut sequence = shared_random::RandomSequence {
+            number: shared_random::RandomNumber(self.carry.random),
         };
         let pending = matches!(self.carry.landing.phase(), landing_site::Phase::Pending);
         self.carry
@@ -422,8 +422,8 @@ impl Carry {
     }
 
     fn draw(&mut self) {
-        let mut sequence = types::RandomSequence {
-            number: types::RandomNumber(self.random),
+        let mut sequence = shared_random::RandomSequence {
+            number: shared_random::RandomNumber(self.random),
         };
         self.random = shared_random::advance_random(&mut sequence).0;
     }

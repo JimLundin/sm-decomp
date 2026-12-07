@@ -2,9 +2,9 @@ use data::assets::projectile as asset;
 use data::assets::samus::map;
 use data::pose::PoseId;
 use enum_map::EnumMap;
+use player::pose::FiringDirection;
 use projectiles as beam;
 use std::collections::BTreeMap;
-use types::FiringDirection;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fault {
@@ -224,7 +224,7 @@ impl PowerContent {
         self.muzzle_for(key)
     }
 
-    pub fn muzzle_for(&self, pose: types::Pose) -> Result<beam::Muzzle, Fault> {
+    pub fn muzzle_for(&self, pose: player::pose::Pose) -> Result<beam::Muzzle, Fault> {
         let muzzle = self.assets.muzzle(pose).ok_or(Fault::Muzzle)?;
         let aim = match muzzle.aim {
             asset::MuzzleAim::Forbidden => beam::MuzzleAim::Forbidden,

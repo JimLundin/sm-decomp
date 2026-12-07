@@ -320,9 +320,9 @@ impl Run {
         };
         let frame = FrameInput {
             work: match work {
-                0 => types::FrameEnd::NoneFinished,
-                1 => types::FrameEnd::OneFinished(pressed),
-                _ => types::FrameEnd::TwoFinished([pressed; 2]),
+                0 => scenes::menu::FrameEnd::NoneFinished,
+                1 => scenes::menu::FrameEnd::OneFinished(pressed),
+                _ => scenes::menu::FrameEnd::TwoFinished([pressed; 2]),
             },
             upload: if ended {
                 DriverUpload::Ended
@@ -579,7 +579,7 @@ impl Run {
             .filter(|kind| match kind {
                 rooms::Start::Fight => fight_visible,
                 rooms::Start::Discovery => intro.actors.discovery.as_ref().is_some_and(|room| {
-                    room.encounter().order != types::discovery::DiscoveryOrder::Hidden
+                    room.encounter().order != scenes::discovery::state::DiscoveryOrder::Hidden
                 }),
             });
         let content = self

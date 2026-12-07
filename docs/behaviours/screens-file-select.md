@@ -16,7 +16,7 @@ sounds it asks for, and where its load holds one frame of work across a finished
 introduces file select's owner. There is no old production owner to replace.
 
 **Reads.**
-- From the platform, at each frame end, the shared `types::FrameEnd` as the
+- From the platform, at each frame end, the shared `scenes::menu::FrameEnd` as the
   [title spec](screens-title.md)'s Reads give it: how many frames finished since the last frame
   end, 0, 1 or 2, each with the pad's buttons just pressed as it began, oldest first (borrowed
   until timing is modelled; MODEL decision 35). A frame finishes by a frame end the game was

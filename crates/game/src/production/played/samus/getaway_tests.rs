@@ -2,9 +2,10 @@ use super::{GetawayInputs, GetawayPass, TurnContent, step_getaway};
 use crate::production::played::{Content, Fault, Rules, tests};
 use crate::production::world::MovementWorld;
 use core::num::Wrapping;
-use player::movement::{Getaway, Outcome};
+use player::movement::{Direction, Getaway, Outcome};
+use player::pose::Action;
 use types::room_cell::CellKind;
-use types::{Action, Direction, Parts, Side, ZERO, button, fixed};
+use types::{Parts, Side, ZERO, button, fixed};
 
 const NO_PASS: GetawayInputs = GetawayInputs {
     view_left: Wrapping(0),
@@ -47,7 +48,10 @@ fn the_pass_keeps_ordinary_travel_and_the_next_turn_reads_the_completed_position
     let start = step_getaway(&mut her, &tests::inputs(button::LEFT), NO_PASS, &[], turn).unwrap();
     assert_eq!(her.movement.position.x, state.position.x);
     assert_eq!(her.movement.getaway, Getaway::Travelling(Side::Right));
-    assert_eq!(start.travelled, types::DirectionalTravels::default());
+    assert_eq!(
+        start.travelled,
+        player::movement::DirectionalTravels::default()
+    );
     assert_eq!(her.travelled.travels, start.travelled);
     assert_eq!(her.figure.pose.action, Action::Recoiling);
 
