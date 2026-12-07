@@ -1,6 +1,6 @@
 use types::{Cell, DoorwayId, Touch};
 
-use crate::passage::Door;
+use crate::doors::passage::Door;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Leads {

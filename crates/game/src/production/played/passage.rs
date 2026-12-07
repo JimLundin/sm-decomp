@@ -3,8 +3,10 @@ use super::{Content, Fault, Rules};
 use crate::production::connected::inputs::CameraInputs;
 use crate::production::room_loading::{self, CeresActors};
 use crate::production::shaft_entry;
+use rooms::doors::{
+    Arrival, Doors, Exports, FrameOfPlay, Palette, Passage, Phase, RoomCall, Scene,
+};
 use types::{Pair, Parts};
-use world_doors::{Arrival, Doors, Exports, FrameOfPlay, Palette, Passage, Phase, RoomCall, Scene};
 use world_shaft_entry::view::ViewStep;
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -225,7 +227,7 @@ impl super::State {
 
     pub(super) fn load_passage_contents(
         &mut self,
-        report: &world_doors::Report,
+        report: &rooms::doors::Report,
         passing: &Passing,
         content: &Content,
         palette: &mut Palette,
@@ -314,7 +316,7 @@ impl super::State {
                 ActorFetch::Place => {}
             }
         }
-        if exports.report.runs[world_doors::Activity::Blocks] {
+        if exports.report.runs[rooms::doors::Activity::Blocks] {
             self.passage.room.entry.run_blocks();
         }
     }
@@ -423,7 +425,7 @@ impl super::State {
     }
 }
 
-pub(super) fn draws_jump(doors: Doors, passing: &Passing, report: &world_doors::Report) -> bool {
+pub(super) fn draws_jump(doors: Doors, passing: &Passing, report: &rooms::doors::Report) -> bool {
     if matches!(
         doors,
         Doors::Passing(Passage {
@@ -433,7 +435,7 @@ pub(super) fn draws_jump(doors: Doors, passing: &Passing, report: &world_doors::
     ) {
         passing.work_begun
     } else {
-        report.runs[world_doors::Activity::Drawn]
+        report.runs[rooms::doors::Activity::Drawn]
     }
 }
 
@@ -521,8 +523,8 @@ pub(super) const fn doors_inputs<'a>(
     doorway: Option<Arrival>,
     passing: &Passing,
     content: &Content,
-) -> world_doors::Inputs<'a> {
-    world_doors::Inputs {
+) -> rooms::doors::Inputs<'a> {
+    rooms::doors::Inputs {
         play,
         turn_ready: passing.work_done,
         publishes: passing.publishes,

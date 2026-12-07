@@ -4,7 +4,7 @@ use boss_ceres_ridley::{
 };
 use data::assets::actors::{BabyShades, CeresRidleyColours};
 use data::assets::art::{Colour, ROW_COLOURS};
-use world_doors::Palette;
+use rooms::doors::Palette;
 
 use super::room_loading::SPRITE_ROW;
 

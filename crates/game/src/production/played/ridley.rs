@@ -4,7 +4,7 @@ use boss_ceres_ridley::{
     CeresRidley, Fight, FlybyRequests, GetawayEffects, GetawayView, RidleyColours, RidleyPhase,
     RidleyRun, RidleyTurn,
 };
-use world_doors::Palette;
+use rooms::doors::Palette;
 
 pub(super) fn run(
     ridley: CeresRidley,

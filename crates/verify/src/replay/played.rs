@@ -61,15 +61,15 @@ use platform::{
     Controller, fetch_under_way, fetching_contents, finished, music_ready, parity, polled,
     sounds_sent,
 };
+use rooms::doors::Doors;
 use std::path::Path;
-use world_doors::Doors;
 
 fn reference_rules() -> played::Rules {
     played::Rules {
         movement: samus_movement::Rules::default(),
         appearance: samus_appearance::Rules::VANILLA,
         camera: game::production::CameraRules::new(world_camera::Rules::REFERENCE),
-        doors: world_doors::Rules::default(),
+        doors: rooms::doors::Rules::default(),
         health: samus_health::Rules::REFERENCE,
         hud: interface_hud::Rules::reference(),
         ceres: boss_ceres_ridley::Rules::default(),
@@ -1041,8 +1041,8 @@ impl<'a> Run<'a> {
             == Some(data::assets::world::doorways::RIDLEY_TO_ESCAPE_58)
             && matches!(
                 self.state.passage.doors,
-                Doors::Passing(world_doors::Passage {
-                    phase: world_doors::Phase::Arriving { .. },
+                Doors::Passing(rooms::doors::Passage {
+                    phase: rooms::doors::Phase::Arriving { .. },
                     ..
                 })
             );
@@ -1187,8 +1187,8 @@ impl<'a> Run<'a> {
         let warning_turn = matches!(
             frame.doors_before,
             Doors::Play
-                | Doors::Passing(world_doors::Passage {
-                    phase: world_doors::Phase::Quieting { .. },
+                | Doors::Passing(rooms::doors::Passage {
+                    phase: rooms::doors::Phase::Quieting { .. },
                     ..
                 })
         );

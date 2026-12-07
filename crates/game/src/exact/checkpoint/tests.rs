@@ -66,20 +66,20 @@ fn held_clean_states_round_trip() {
     ));
 
     for phase in [
-        world_doors::Phase::Arriving {
+        rooms::doors::Phase::Arriving {
             placed: true,
-            fetching: world_doors::Fetching::Tiles,
+            fetching: rooms::doors::Fetching::Tiles,
         },
-        world_doors::Phase::Landing(world_doors::WorkFrames::new(1).unwrap()),
-        world_doors::Phase::Brightening(world_doors::FadeTime(14)),
+        rooms::doors::Phase::Landing(rooms::doors::WorkFrames::new(1).unwrap()),
+        rooms::doors::Phase::Brightening(rooms::doors::FadeTime(14)),
     ] {
-        round_trips(&world_doors::Doors::Passing(world_doors::Passage {
+        round_trips(&rooms::doors::Doors::Passing(rooms::doors::Passage {
             phase,
-            door: world_doors::Door {
+            door: rooms::doors::Door {
                 doorway: types::DoorwayId(2),
                 items_dark: true,
             },
-            arrival: Some(world_doors::Arrival {
+            arrival: Some(rooms::doors::Arrival {
                 way: types::Heading::Left,
                 view: view(),
                 speed: None,
@@ -88,14 +88,14 @@ fn held_clean_states_round_trip() {
             slide_frames: 4,
         }));
     }
-    round_trips(&world_doors::Doors::Play);
+    round_trips(&rooms::doors::Doors::Play);
 }
 
 #[test]
 fn work_frames_past_the_last_frame_are_refused() {
-    let past_the_slide = canonical::to_bytes(&(world_doors::LAST_BEFORE_THE_SLIDE + 1));
+    let past_the_slide = canonical::to_bytes(&(rooms::doors::LAST_BEFORE_THE_SLIDE + 1));
     assert!(
-        canonical::from_bytes::<world_doors::WorkFrames<{ world_doors::LAST_BEFORE_THE_SLIDE }>>(
+        canonical::from_bytes::<rooms::doors::WorkFrames<{ rooms::doors::LAST_BEFORE_THE_SLIDE }>>(
             &past_the_slide
         )
         .is_err()

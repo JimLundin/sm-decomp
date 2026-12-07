@@ -1,14 +1,14 @@
 use types::{Heading, Position, Set, px, set_of};
 
-use crate::colours::{ColourGroup, FadeTime, Palette, fade, head_for_dark, light_visor};
-use crate::io::{
+use crate::doors::colours::{ColourGroup, FadeTime, Palette, fade, head_for_dark, light_visor};
+use crate::doors::io::{
     Activity, Exports, Finishing, HerSound, Inputs, Report, RoomCall, RoomSound, Scene, SlideScreen,
 };
-use crate::passage::{
+use crate::doors::passage::{
     Arrival, Door, Doors, Fetching, LAST_BEFORE_THE_SLIDE, LAST_LANDING, Passage, Phase, WorkFrames,
 };
-use crate::rules::{Axis, Rules};
-use crate::view;
+use crate::doors::rules::{Axis, Rules};
+use crate::doors::view;
 
 impl Doors {
     #[must_use]
@@ -225,7 +225,7 @@ fn fetch(
     placed: bool,
     fetching: Fetching,
     palette: &mut Palette,
-    groups: &[ColourGroup; crate::colours::COLOURS],
+    groups: &[ColourGroup; crate::doors::colours::COLOURS],
     report: &mut Report,
 ) -> Phase {
     match fetching {

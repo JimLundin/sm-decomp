@@ -234,12 +234,12 @@ rule = "clippy::struct_excessive_bools"
 reason = "the vector file's shape: skid, moonwalk, push, leap, held and rising are each an optional bool key of `samus`"
 
 [[exception]]
-path = "crates/clean/world_doors/src/io.rs"
+path = "crates/clean/rooms/src/doors/io.rs"
 rule = "clippy::struct_excessive_bools"
 reason = "each is one answer of its own domain, as the spec lists the inputs"
 
 [[exception]]
-path = "crates/clean/world_doors/tests/vectors.rs"
+path = "crates/clean/rooms/tests/world_doors_vectors.rs"
 rule = "dead_code"
 reason = "it only says how she reached the cell: the cell is the one it stands for"
 

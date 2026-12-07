@@ -3,14 +3,14 @@
 use core::num::Wrapping;
 use std::collections::BTreeSet;
 
-use serde::Deserialize;
-use types::{
-    Cell, Colour, DoorwayId, Fixed, Heading, Pair, Parts, Position, Px, Set, Touch, Way, fixed,
-};
-use world_doors::{
+use rooms::doors::{
     Activity, Arrival, Axis, COLOURS, ColourGroup, Door, DoorCell, Doors, Exports, FadeTime,
     Fetching, Finishing, FrameOfPlay, HerSound, Inputs, Leads, Palette, Passage, Phase, RoomCall,
     RoomSound, Rules, Scene, SlideScreen, WorkFrames,
+};
+use serde::Deserialize;
+use types::{
+    Cell, Colour, DoorwayId, Fixed, Heading, Pair, Parts, Position, Px, Set, Touch, Way, fixed,
 };
 
 const UNNAMED_DOOR: Door = Door {

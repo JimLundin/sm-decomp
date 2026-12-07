@@ -22,7 +22,7 @@ save_files = { path = "../clean/save_files" }
 samus_appearance = { path = "../clean/samus_appearance" }
 samus_movement = { path = "../clean/samus_movement" }
 samus_intro_turns = { path = "../clean/samus_intro_turns" }
-world_doors = { path = "../clean/world_doors" }
+rooms = { path = "../clean/rooms" }
 weapons_projectiles = { path = "../clean/weapons_projectiles" }
 enemy_interactions = { path = "../clean/enemy_interactions" }
 scenes = { path = "../clean/scenes" }

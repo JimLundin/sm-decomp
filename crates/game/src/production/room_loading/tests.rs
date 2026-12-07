@@ -16,8 +16,8 @@ use data::id::{DoorwayId, RoomId, SpeciesId, TilesetId};
 use data::level::slope::{COLUMNS, Shape, Slopes, Square, Surface};
 use data::level::{Block, ScrollArea};
 use data::room::{Area, Screens, Scrollers};
+use rooms::doors::{COLOURS, Leads, Palette, RoomCall};
 use types::Side;
-use world_doors::{COLOURS, Leads, Palette, RoomCall};
 
 const fn test_random() -> types::RandomSequence {
     types::RandomSequence {
@@ -419,7 +419,7 @@ fn reached_door(
             way: types::Way::Move(Heading::Right),
         })
         .collect::<Vec<_>>();
-    world_doors::FrameOfPlay {
+    rooms::doors::FrameOfPlay {
         reached: &reached,
         door_cells: &door_cells,
         here_dark: false,

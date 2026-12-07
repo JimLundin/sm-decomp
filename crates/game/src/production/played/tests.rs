@@ -396,7 +396,7 @@ pub(super) fn rules() -> Rules {
         movement: samus_movement::Rules::default(),
         appearance: samus_appearance::Rules::VANILLA,
         camera: CameraRules::new(world_camera::Rules::REFERENCE),
-        doors: world_doors::Rules::default(),
+        doors: rooms::doors::Rules::default(),
         health: samus_health::Rules::REFERENCE,
         hud: interface_hud::Rules::reference(),
         ceres: boss_ceres_ridley::Rules::default(),
@@ -485,9 +485,9 @@ fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
     use types::{Buttons, button::JUMP};
 
     let mut state = state(Vec::new());
-    state.passage.doors = Doors::Passing(world_doors::Passage {
-        phase: world_doors::Phase::Brightening(world_doors::FadeTime(14)),
-        door: world_doors::Door {
+    state.passage.doors = Doors::Passing(rooms::doors::Passage {
+        phase: rooms::doors::Phase::Brightening(rooms::doors::FadeTime(14)),
+        door: rooms::doors::Door {
             doorway: types::DoorwayId(0),
             items_dark: false,
         },

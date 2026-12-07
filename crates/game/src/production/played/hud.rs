@@ -6,9 +6,9 @@ use interface_hud::{
     FinishedFrames, FrameInputs, FrameOutputs, MiniMapInputs, MovedBy, Mute, NewArea,
     OutOfPlayInputs, PassageDraws, Reserve, SelectButton, StartTime, Status, StockAtStart,
 };
+use rooms::doors::Activity;
 use types::supplies::{Ammo, ReserveMode, Supplies};
 use types::{Action, Facing, Pair, Parts};
-use world_doors::Activity;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct HudFrame {
@@ -131,7 +131,7 @@ impl super::State {
     }
 }
 
-pub(super) fn out_of_play(report: &world_doors::Report) -> OutOfPlayInputs<'_> {
+pub(super) fn out_of_play(report: &rooms::doors::Report) -> OutOfPlayInputs<'_> {
     OutOfPlayInputs {
         mini_map_turned_on: report.minimap_on,
         new_area: NewArea::SameArea,

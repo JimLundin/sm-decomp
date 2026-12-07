@@ -1,8 +1,8 @@
 use super::super::tests::{rules, state};
 use super::passage_lead;
 use crate::production::connected::inputs::{CameraFrame, Lead};
+use rooms::doors::RoomCall;
 use world_camera::{Camera, LeadSetting, Reading, RememberedPosition, ViewPosition};
-use world_doors::RoomCall;
 
 fn restored(camera: Camera, lead: LeadSetting, last_read: Reading) -> Camera {
     Camera::restore(
