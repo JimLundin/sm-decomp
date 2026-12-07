@@ -1,4 +1,4 @@
-use super::samus::{self, Between, TurnContent, TurnInputs};
+use super::samus::{self, TurnContent};
 use crate::production::room_loading;
 use crate::production::world::{MovementWorld, Refusal};
 use data::assets::intro::{IntroRoom, RoomCells};
@@ -91,7 +91,7 @@ const STANDING_LEFT: Pose = Pose {
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Actor {
-    pub samus: samus::State,
+    pub samus: player::State,
     pub health: player::health::State,
     pub shots: Box<projectiles::State>,
     pub carry: crate::production::played::intro_rooms::ActorCarry,
@@ -314,10 +314,10 @@ impl State {
             None => None,
             Some(_) => return Err(Fault::ActiveEncounter),
         };
-        let (her, ()) = actor
+        let her = actor
             .samus
-            .turn(
-                TurnInputs {
+            .frame(
+                &player::PlayerFrame {
                     held: pad.held,
                     pressed: pad.pressed,
                     parity,
@@ -338,6 +338,8 @@ impl State {
                     view_left: core::num::Wrapping(0),
                     getaway_slowdown: player::movement::GetawaySlowdown::NONE,
                     getaway_carry: types::ZERO,
+                    hit: None,
+                    energy,
                 },
                 &world,
                 TurnContent {
@@ -346,15 +348,8 @@ impl State {
                     movement_rules: motion.movement_rules,
                     appearance_rules: motion.appearance_rules,
                 },
-                |_| {
-                    Ok(Between {
-                        played: (),
-                        hit: None,
-                        energy,
-                    })
-                },
             )
-            .map_err(outside_room)?;
+            .map_err(|unplayed| outside_room(samus::unplayed(unplayed)))?;
         if her
             .outcome
             .as_ref()

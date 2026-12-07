@@ -5,7 +5,6 @@ use crate::production::connected::inputs::Inputs;
 use crate::production::played::{
     Content, Fault, State,
     ridley_picture::Spans,
-    samus::Her,
     samus_picture::{self, BodyDraws},
     station::Enemies,
 };
@@ -24,7 +23,7 @@ struct PictureFrame<'a> {
     timer: CountdownPicture,
     body: Option<BodyDraws>,
     held_body: Option<BodyDraws>,
-    samus_turn: Option<&'a mut Her>,
+    samus_turn: Option<&'a mut player::PlayerReport>,
 }
 
 impl State {
@@ -43,7 +42,7 @@ impl State {
 
     pub(in crate::production::played) fn play_body_picture(
         &self,
-        her: &Her,
+        her: &player::PlayerReport,
         health: player::health::PlayedFrame,
         view: Position,
         enemies: &Enemies,
@@ -62,7 +61,7 @@ impl State {
         enemies: &mut Enemies,
         hud: (&hud::HudState, &hud::FrameOutputs),
         body: (Position, Option<BodyDraws>),
-        (opportunity, samus_turn): (ShaftPictureOpportunity, &mut Her),
+        (opportunity, samus_turn): (ShaftPictureOpportunity, &mut player::PlayerReport),
         quake: (effects::quake::Offset, bool),
         content: &Content,
     ) -> Result<Spans, Fault> {

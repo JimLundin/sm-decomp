@@ -1,11 +1,9 @@
 use data::assets::samus::palettes::SamusPalettes;
 use enum_map::enum_map;
 use player::appearance::{
-    AppearanceFrame, AppearanceRules, AppearanceState, Clip, Figure, FrameOutputs, FramePart,
-    Inputs, MissingClip, Paces, PaletteObservations, PaletteOpportunity, PulseColours,
-    PulseObservations, Reading, Suit,
+    AppearanceFrame, AppearanceRules, AppearanceState, Clip, Figure, FrameOutputs, MissingClip,
+    Paces, PulseColours, Suit,
 };
-use types::Set;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FigureClip {
@@ -82,33 +80,6 @@ pub fn pulse_colours(palettes: &SamusPalettes) -> PulseColours {
             Suit::Gravity => suits.gravity,
         },
         cinematic_grey: palettes.cinematic_grey,
-    }
-}
-
-const PLAYED: [FramePart; 3] = [
-    FramePart::Preparation,
-    FramePart::Movement,
-    FramePart::Drawing,
-];
-
-#[must_use]
-pub(super) fn frame_of_play(inputs: Inputs, hurt: Option<PulseObservations>) -> AppearanceFrame {
-    let mut parts = Set::default();
-    for part in PLAYED {
-        parts[part] = true;
-    }
-    AppearanceFrame {
-        inputs,
-        parts,
-        item_controls: types::item_controls::ItemControlOutcome::Skipped,
-        palette: hurt.map_or(PaletteOpportunity::Absent, |pulse| {
-            PaletteOpportunity::Observed(PaletteObservations {
-                pulse,
-                room_colours: Reading::Unreadable,
-                levels: Reading::Unreadable,
-                effects: Reading::Unreadable,
-            })
-        }),
     }
 }
 

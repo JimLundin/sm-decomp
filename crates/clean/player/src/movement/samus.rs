@@ -1,4 +1,4 @@
-use crate::appearance::{DashReport, MoveEvent};
+use crate::appearance::{AppearanceMoves, DashReport, Figure, MoveEvent};
 use crate::movement::collide::{Bounds, Moved, Probe, Stop};
 use crate::movement::getaway::{DeferredMotion, Getaway};
 use crate::movement::jump_held::JumpHeld;
@@ -7,7 +7,7 @@ use crate::movement::run::Run;
 use crate::movement::tick::{MovementFrame, Tick};
 use crate::movement::vertical::Vertical;
 use types::{Action, Aim, Body, Buttons, Cell, Facing, Fixed, Hit, Item, Pose, Position};
-use types::{Set, Sprite, Touch, World, ZERO, button::SHOOT};
+use types::{Parts, Set, Sprite, Touch, World, ZERO, button::SHOOT};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Choices {
@@ -126,6 +126,21 @@ impl Outcome {
         moves[MoveEvent::PushStarted] = self.push_started;
         moves[MoveEvent::ForcedRecoil] = self.deferred_motion == DeferredMotion::Clear;
         moves
+    }
+
+    #[must_use]
+    pub fn touchdown_moves(&self, at: Position) -> AppearanceMoves {
+        AppearanceMoves::Moved {
+            pose_change: self.pose_change.map(|pose| Figure {
+                pose,
+                sprite: self.sprite,
+            }),
+            centre: types::Pair {
+                x: at.x.pixel(),
+                y: at.y.pixel(),
+            },
+            touchdown: self.touchdown_graphics,
+        }
     }
 }
 
