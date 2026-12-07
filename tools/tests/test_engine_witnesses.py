@@ -9,19 +9,21 @@ lazy from checks.runtime.process import ProcessResult
 
 from sm_tools.ci.core.witnesses import failures, verdict_without_output
 from sm_tools.ci.shell import witnesses
-from sm_tools.core.engine_runner import failed_line
+from sm_tools.core.engine_runner import FAILURE_WIDTH, failed_line
 from sm_tools.shell import engine_runner, process, run_context
 from tests.receipts import saved_receipt, witness_detail
 lazy from sm_tools.core.engine_runner import BuildGroup
 
 FIRST = "test::first"
 SECOND = "test::second"
-STATUS_OUTCOMES = FrozenOrderedDict[int, str]((
-    (0, "passed"),
-    (3, "incomplete"),
-    (4, "failed"),
-    (5, "failed"),
-))
+STATUS_OUTCOMES = FrozenOrderedDict[int, str](
+    (
+        (0, "passed"),
+        (3, "incomplete"),
+        (4, "failed"),
+        (5, "failed"),
+    )
+)
 
 
 @dataclass(frozen=True)
@@ -44,9 +46,7 @@ class Case:
             FrozenList(("passed", "passed")),
         ),
         Case(FIRST, FrozenList((FIRST,)), 0, 0, FrozenList(("passed",))),
-        Case(
-            "", FrozenList((FIRST,)), 0, 4, FrozenList(("incomplete", "failed"))
-        ),
+        Case("", FrozenList((FIRST,)), 0, 4, FrozenList(("incomplete", "failed"))),
         Case(
             "",
             FrozenList((FIRST, SECOND)),
@@ -103,9 +103,7 @@ def test_witness_selection_retains_completed_results_and_redacts_output(
             b"fixture contents",
         )
 
-    def build(
-        group: BuildGroup, _environment: Mapping[str, str]
-    ) -> tuple[Path]:
+    def build(group: BuildGroup, _environment: Mapping[str, str]) -> tuple[Path]:
         built.append(group)
         return (binary,)
 
@@ -138,11 +136,7 @@ def test_witness_selection_retains_completed_results_and_redacts_output(
     listing, *runs = commands
     assert tuple(listing) == ("--list", included)
     names = (
-        ()
-        if case.status == 4
-        else (case.target,)
-        if case.target
-        else (FIRST, SECOND)
+        () if case.status == 4 else (case.target,) if case.target else (FIRST, SECOND)
     )
     assert sorted(tuple(args) for args in runs) == sorted(
         (name, "--exact", included, "--color", "never") for name in names
@@ -183,7 +177,7 @@ def test_a_failed_witness_names_its_panic_site_but_not_its_output() -> None:
 
 
 def test_the_failed_line_is_bounded() -> None:
-    long = "x" * 300
+    long = "x" * (FAILURE_WIDTH + 100)
     line = failed_line(FrozenList((long, *(f"f{n}" for n in range(6)))))
-    assert line == (f"Failed 7: {long[:197]}...; f0; f1; f2; f3; 2 more")
+    assert line == (f"Failed 7: {long[: FAILURE_WIDTH - 3]}...; f0; f1; f2; f3; 2 more")
     assert failed_line(("only",)) == "Failed 1: only"
