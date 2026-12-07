@@ -1,4 +1,3 @@
-mod admission;
 #[cfg(test)]
 mod tests;
 
@@ -9,7 +8,7 @@ use data::assets::audio::ResidentAudio;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fault {
-    Invalid(&'static str),
+    Bank(data::assets::audio::Unfit),
     Refused(Inadmissible),
 }
 
@@ -22,7 +21,8 @@ pub struct Content {
 
 impl Content {
     pub fn resident(bank: ResidentAudio) -> Result<Self, AdmissionFault> {
-        admission::validate_bank(&bank).map_err(AdmissionFault::Audio)?;
+        bank.fits()
+            .map_err(|unfit| AdmissionFault::Audio(Fault::Bank(unfit)))?;
         let checked = Self::checked(bank.content, bank.instruments.len(), bank.echo_delay)?;
         Ok(Self {
             music_reply: Some(bank.music_reply),
