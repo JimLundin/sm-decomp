@@ -6,9 +6,9 @@ use enum_map::{Enum, EnumMap};
 use serde::{Deserialize, Serialize};
 use types::light::{FadeCount, ScreenLight};
 
+use render::colour_effects::ColourEffectRef;
 use render::plane::PlanePose;
 use types::bounded::Bounded;
-use types::colour_effects::ColourEffectRef;
 use types::program;
 use types::{Fixed, Pair, ZERO, bounded_quantity};
 

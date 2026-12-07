@@ -148,7 +148,7 @@ impl Shaft {
             run.subtitles == SubtitleChoice::WithJapanese,
             super::played::zebes::Colours {
                 palette: run.colours.clone(),
-                effects: types::colour_effects::ColourEffectsState::all_free(effects.places),
+                effects: render::colour_effects::ColourEffectsState::all_free(effects.places),
             },
             receipt.oam,
         );

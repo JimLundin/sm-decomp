@@ -1,5 +1,5 @@
 use crate::explosion::state::{ArtSet, MapDrawing, SpacePalette, StationFlashStyle};
-use types::colour_effects::ColourEffectRef;
+use render::colour_effects::ColourEffectRef;
 use types::{Fixed, Pair};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

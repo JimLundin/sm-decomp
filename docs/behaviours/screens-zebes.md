@@ -1,6 +1,6 @@
 # The flight to Zebes
 
-Mechanisms: types::colour_effects, types::light, render::plane
+Mechanisms: render::colour_effects, types::light, render::plane
 
 F4 owns the scene after the station explosion blacks out. It holds the picture and its timing
 through the cut that asks to load the Landing Site. Button presses never change the scene.

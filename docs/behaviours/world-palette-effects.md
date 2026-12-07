@@ -1,6 +1,6 @@
 # Colour effects
 
-Mechanisms: types::colour_effects, types::palette
+Mechanisms: render::colour_effects, types::palette
 
 A colour effect changes a run of the screen's colours through timed samples: each sample holds
 its colours for a number of frames, then the next one shows. An effect either ends after its
@@ -181,7 +181,7 @@ holds this frame writes nothing, so an earlier place's write shows over it
 
 ## Source references
 
-- [clean/types/src/colour_effects.rs](../../crates/clean/types/src/colour_effects.rs)
+- [clean/render/src/colour_effects.rs](../../crates/clean/render/src/colour_effects.rs)
   - `AfterTheLastSample` (`EffectEnd`)
 - [src/palette/advance.rs](../../crates/clean/effects/src/palette/advance.rs)
   - `AfterTheLastSample` (module, `Step::End`, `Step::Show`)
