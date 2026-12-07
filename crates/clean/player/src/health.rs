@@ -153,6 +153,11 @@ impl State {
     }
 
     #[must_use]
+    pub const fn energy_after_hit(self, impact: Impact) -> WholeEnergy {
+        self.hit(impact).0.whole
+    }
+
+    #[must_use]
     pub const fn refilled(self, capacity: WholeEnergy) -> Self {
         Self {
             energy: EnergyAmount {

@@ -440,7 +440,7 @@ impl State {
         if locked || self.station.pad_and_cover.holds_her() {
             Ok((self.samus.held(), played))
         } else {
-            let energy = self.energy_the_hit_leaves(hit, rules);
+            let energy = self.energy_the_hit_leaves(hit);
             self.her_frame(inputs, content, rules, &blocking, (hit, energy))
                 .map(|her| (her, played))
         }
