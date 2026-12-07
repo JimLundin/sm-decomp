@@ -2,7 +2,7 @@
 
 use core::num::Wrapping;
 
-use samus_intro_turns::{IntroTurnsState, PoseBodies, PoseHistory, control_turn};
+use player::intro_turns::{IntroTurnsState, PoseBodies, PoseHistory, control_turn};
 use serde::Deserialize;
 use types::item_controls::ItemControls;
 use types::playback::{ScenePhase, TimelinePlace};

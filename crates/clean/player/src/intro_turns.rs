@@ -1,5 +1,3 @@
-#![cfg(not(doctest))]
-
 mod control;
 mod state;
 

@@ -5,10 +5,10 @@ use data::assets::intro::{IntroRoom, RoomCells};
 use data::level::slope::Slopes;
 use interface_hud::{Ammo, SelectableItem, Selection};
 use player::appearance::Figure;
+use player::intro_turns::{IntroTurnsState, PoseBodies, control_turn};
 use rooms::intro_rooms::RoomCue;
 pub use rooms::intro_rooms::state::RoomStart as Start;
 use rooms::intro_rooms::state::{CollisionGrid, IntroActor};
-use samus_intro_turns::{IntroTurnsState, PoseBodies, control_turn};
 use serde::{Deserialize, Serialize};
 use types::item_controls::ItemControls;
 use types::playback::{ScenePhase, TimelinePlace};
@@ -95,7 +95,7 @@ pub struct Actor {
     pub health: player::health::State,
     pub shots: Box<weapons_projectiles::State>,
     pub carry: crate::production::played::intro_rooms::ActorCarry,
-    pub turns: samus_intro_turns::IntroTurnsState,
+    pub turns: player::intro_turns::IntroTurnsState,
 }
 
 impl Actor {

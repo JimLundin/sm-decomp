@@ -108,7 +108,7 @@ impl Battle {
         let turn = self
             .playback
             .turn(playback::WholeX(x.0), playback::CrossfadeCount(dissolve));
-        let control = samus_intro_turns::control_turn(phase);
+        let control = player::intro_turns::control_turn(phase);
         room.actor
             .sample_body(phase, motion.movement)
             .map_err(Fault::IntroRoom)?;
