@@ -155,7 +155,6 @@ mechanism and removes the copy.
 
 | Module | Its domain | Read by | Repeats |
 | --- | --- | --- | --- |
-| `types::ceres_blackout` | screens-blackout | screens-departure | finished work pass count |
 | `types::ceres_shaft` | boss-ceres-ridley | world-shaft-entry, the engine | |
 | `types::discovery` | screens-discovery | the engine | |
 | `types::file_select` | screens-file-select | save-files, screens-options | |

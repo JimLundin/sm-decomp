@@ -164,7 +164,7 @@ the handoff. Explosion setup owns subsequent changes to those that it uses.
     `RoomPass`, `RoomPass::countdown`, `room_pass`)
   - `LockedStatusBar` (`locked_pass`)
   - `PlatformWait` (`PLATFORM_DIMS`, `RoomWork::Locked`, `dim`, `locked_pass`, `waited`)
-- [clean/types/src/ceres_blackout.rs](../../crates/clean/types/src/ceres_blackout.rs)
+- [src/blackout/state.rs](../../crates/clean/scenes/src/blackout/state.rs)
   - `CutsMakeWork` (`StatusBarFrames`)
   - `DepartureHandoff` (`BlackoutTimer`, `CarriedRun`, `FinishedPasses`, `FlightRoute`,
     `ShaftStage`)
