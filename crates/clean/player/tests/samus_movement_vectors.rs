@@ -2258,10 +2258,10 @@ fn for_her_animation(after: &After, outcome: &Outcome) -> Vec<Compared> {
         flag(
             "dashing_after_moves",
             after.dashing_after_moves,
-            outcome.dashing_after_moves == Dashing::On,
+            outcome.dash.dashing_after_moves,
         ),
-        flag("dash_began", after.dash_began, outcome.dash_began),
-        flag("dash_lost", after.dash_lost, outcome.dash_lost),
+        flag("dash_began", after.dash_began, outcome.dash.began),
+        flag("dash_lost", after.dash_lost, outcome.dash.lost),
         flag("handed_over", after.handed_over, outcome.handed_over),
         flag("heading_down", after.heading_down, outcome.heading_down),
         (

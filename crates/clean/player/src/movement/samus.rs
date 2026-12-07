@@ -1,8 +1,8 @@
+use crate::appearance::DashReport;
 use crate::movement::collide::{Bounds, Moved, Probe, Stop};
 use crate::movement::getaway::{DeferredMotion, Getaway};
 use crate::movement::jump_held::JumpHeld;
 use crate::movement::knockback::Knockback;
-use crate::movement::run::Dashing;
 use crate::movement::run::Run;
 use crate::movement::tick::{Frame, Tick};
 use crate::movement::vertical::Vertical;
@@ -109,9 +109,7 @@ pub struct Outcome {
     pub placed: Option<Fixed>,
     pub position_after_moves: Position,
     pub rising: bool,
-    pub dashing_after_moves: Dashing,
-    pub dash_began: bool,
-    pub dash_lost: bool,
+    pub dash: DashReport,
     pub handed_over: bool,
     pub heading_down: bool,
     pub vertical_speed_after_moves: Fixed,
