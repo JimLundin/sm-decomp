@@ -98,7 +98,7 @@ pub struct PassageCheckpoint {
     station: types::StationId,
     map_room: interface_hud::Room,
     samus: super::samus::State,
-    camera: world_camera::Camera,
+    camera: camera::Camera,
     palette: Palette,
 }
 
@@ -477,7 +477,7 @@ pub(super) const fn enemies_run_before_fade(doors: Doors, passing: &Passing) -> 
 
 pub(super) fn scene(
     samus: &player::movement::Samus,
-    camera: &world_camera::Camera,
+    camera: &camera::Camera,
     palette: &Palette,
 ) -> Scene {
     Scene {

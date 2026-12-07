@@ -5,22 +5,18 @@ use super::connected::{
 use core::num::Wrapping;
 use types::Parts;
 
-pub(super) fn step(
-    camera: &mut world_camera::Camera,
-    rules: &world_camera::Rules,
-    frame: &world_camera::Frame<'_>,
-) {
+pub(super) fn step(camera: &mut camera::Camera, rules: &camera::Rules, frame: &camera::Frame<'_>) {
     *camera = camera.step(rules, frame);
 }
 
 pub(super) fn follow(
-    camera: &mut world_camera::Camera,
+    camera: &mut camera::Camera,
     previous: &player::movement::Samus,
     current: &player::movement::Samus,
     outputs: &player::movement::Outcome,
     input: &CameraInputs,
     input_frame: CameraFrame,
-    rules: &world_camera::Rules,
+    rules: &camera::Rules,
 ) -> Result<(), Fault> {
     if camera.seen() != previous.position {
         return Err(Fault::Camera);
@@ -36,19 +32,19 @@ pub(super) fn follow(
             Screen::Short => types::ScreenKind::Short,
         })
         .collect();
-    let room = world_camera::Room::new(
+    let room = camera::Room::new(
         screens,
         types::Pair {
             x: usize::from(width),
             y: usize::from(height),
         },
-        world_camera::Heights {
+        camera::Heights {
             while_not_rising: Wrapping(normal),
             while_rising: Wrapping(rising),
         },
     )
     .map_err(|_| Fault::Camera)?;
-    let frame = world_camera::Frame {
+    let frame = camera::Frame {
         samus: completed_samus(current, outputs),
         room: &room,
         lead: lead_changes(false, input_frame),
@@ -58,14 +54,14 @@ pub(super) fn follow(
     Ok(())
 }
 
-pub(super) fn lead_changes(room_built: bool, frame: CameraFrame) -> world_camera::LeadChanges {
-    world_camera::LeadChanges {
+pub(super) fn lead_changes(room_built: bool, frame: CameraFrame) -> camera::LeadChanges {
+    camera::LeadChanges {
         room_built,
         boss_sets: frame.lead_set.map(|lead| match lead {
-            Lead::Ahead => world_camera::LeadSetting::Ahead,
-            Lead::Left => world_camera::LeadSetting::KeepLeft,
-            Lead::Right => world_camera::LeadSetting::KeepRight,
-            Lead::Near => world_camera::LeadSetting::Near,
+            Lead::Ahead => camera::LeadSetting::Ahead,
+            Lead::Left => camera::LeadSetting::KeepLeft,
+            Lead::Right => camera::LeadSetting::KeepRight,
+            Lead::Near => camera::LeadSetting::Near,
         }),
     }
 }
@@ -73,15 +69,15 @@ pub(super) fn lead_changes(room_built: bool, frame: CameraFrame) -> world_camera
 pub(super) fn completed_samus(
     current: &player::movement::Samus,
     outputs: &player::movement::Outcome,
-) -> world_camera::Samus {
-    world_camera::Samus {
+) -> camera::Samus {
+    camera::Samus {
         position: current.position,
         facing: current.pose.facing,
-        motion: world_camera::Motion::Runs(world_camera::MotionOutputs {
+        motion: camera::Motion::Runs(camera::MotionOutputs {
             placed: outputs
                 .placed
                 .map(|placed| types::PlacementY(placed.pixel().0)),
-            turns: world_camera::TurnsRound {
+            turns: camera::TurnsRound {
                 skid: outputs.skidding,
                 moonwalk: current.pose.action == types::Action::Moonwalking,
                 push: current.knockback.push.is_some(),

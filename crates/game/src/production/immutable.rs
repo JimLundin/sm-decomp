@@ -1,15 +1,15 @@
 use std::sync::Arc;
 
 #[derive(Clone, Debug)]
-pub struct CameraRules(Arc<world_camera::Rules>);
+pub struct CameraRules(Arc<camera::Rules>);
 
 impl CameraRules {
     #[must_use]
-    pub fn new(rules: world_camera::Rules) -> Self {
+    pub fn new(rules: camera::Rules) -> Self {
         Self(Arc::new(rules))
     }
 
-    pub(super) fn get(&self) -> &world_camera::Rules {
+    pub(super) fn get(&self) -> &camera::Rules {
         &self.0
     }
 }

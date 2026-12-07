@@ -37,7 +37,7 @@ pub fn seed(
     movement: player::movement::Samus,
     appearance: player::appearance::AppearanceState,
     playing: Figure,
-    camera: world_camera::Camera,
+    camera: camera::Camera,
 ) -> Result<World, Fault> {
     if playing.pose != movement.pose
         || playing.sprite != Sprite::Plain

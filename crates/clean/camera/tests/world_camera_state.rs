@@ -1,6 +1,6 @@
+use camera::{Camera, LeadSetting, Reading, RememberedPosition, ViewPosition};
 use core::num;
 use types::{Pair, VerticalFraction, fixed};
-use world_camera::{Camera, LeadSetting, Reading, RememberedPosition, ViewPosition};
 
 #[test]
 fn every_receipt_can_be_restored_and_survives_position_placement() {

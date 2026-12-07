@@ -29,6 +29,7 @@ crate = "player"
 
 [[model]]
 name = "world-camera"
+crate = "camera"
 
 [[model]]
 name = "run-progress"

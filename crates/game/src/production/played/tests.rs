@@ -5,6 +5,7 @@ use crate::production::content::MovementContent;
 use crate::production::room_loading::Rooms;
 use crate::production::tests::{empty_world, fixtures};
 use crate::production::{FigureClip, PoseContent};
+use ::camera::{RememberedPosition, ViewPosition};
 use boss_ceres_ridley::{CeresDoor, Stage};
 use core::num::Wrapping;
 use data::assets::ridley_ribs::{Art as RibsArt, STRIP_WORDS, Strip};
@@ -14,7 +15,6 @@ use interface_hud::{
     CancelButton, CountdownRuns, FrameCount, HerMap, HudPictures, SelectButton, StockAtStart,
 };
 use types::{Pair, Set};
-use world_camera::{RememberedPosition, ViewPosition};
 
 pub(super) fn figure() -> Figure {
     Figure {
@@ -54,7 +54,7 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
             ),
             figure: figure(),
         },
-        camera: world_camera::Camera::initialise(
+        camera: ::camera::Camera::initialise(
             ViewPosition(Pair {
                 x: Wrapping(0),
                 y: Wrapping(0),
@@ -395,7 +395,7 @@ pub(super) fn rules() -> Rules {
     Rules {
         movement: player::movement::Rules::default(),
         appearance: player::appearance::Rules::VANILLA,
-        camera: CameraRules::new(world_camera::Rules::REFERENCE),
+        camera: CameraRules::new(::camera::Rules::REFERENCE),
         doors: rooms::doors::Rules::default(),
         health: player::health::Rules::REFERENCE,
         hud: interface_hud::Rules::reference(),

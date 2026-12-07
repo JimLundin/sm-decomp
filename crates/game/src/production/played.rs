@@ -97,7 +97,7 @@ pub struct State {
     pub clock_picture: clock_picture::ClockPicture,
     pub room_tiles: room_tiles::ShaftBackground,
     pub samus: samus::State,
-    pub camera: world_camera::Camera,
+    pub camera: ::camera::Camera,
     pub health: player::health::State,
     pub hud: interface_hud::HudState,
     pub progress: session::progress::Progress,
@@ -481,7 +481,7 @@ impl State {
         Ok(reach)
     }
 
-    fn ordinary_room(&self, inputs: &Inputs) -> Result<world_camera::Room, Fault> {
+    fn ordinary_room(&self, inputs: &Inputs) -> Result<::camera::Room, Fault> {
         if inputs.items[Item::VariaSuit] || inputs.items[Item::GravitySuit] {
             return Err(Fault::Suit);
         }

@@ -32,6 +32,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "camera"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "toml",
+ "types",
+ "vector_file",
+]
+
+[[package]]
 name = "canonical"
 version = "0.1.0"
 dependencies = [
@@ -143,6 +153,7 @@ name = "game"
 version = "0.1.0"
 dependencies = [
  "boss_ceres_ridley",
+ "camera",
  "canonical",
  "data",
  "effects",
@@ -162,7 +173,6 @@ dependencies = [
  "tilemap",
  "types",
  "weapons_projectiles",
- "world_camera",
 ]
 
 [[package]]
@@ -545,6 +555,7 @@ name = "verify"
 version = "0.1.0"
 dependencies = [
  "boss_ceres_ridley",
+ "camera",
  "canonical",
  "data",
  "effects",
@@ -567,7 +578,6 @@ dependencies = [
  "toml",
  "types",
  "weapons_projectiles",
- "world_camera",
 ]
 
 [[package]]
@@ -586,16 +596,6 @@ name = "winnow"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8c3b93199df0ab874cdf0c6a94f0a0dc3423fe41f1cafb62b8bd7b1deb277aef"
-
-[[package]]
-name = "world_camera"
-version = "0.1.0"
-dependencies = [
- "serde",
- "toml",
- "types",
- "vector_file",
-]
 
 [[package]]
 name = "zmij"

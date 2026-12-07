@@ -7,5 +7,5 @@ pub struct World {
     pub hud: Option<interface_hud::HudState>,
     pub early_map_position: Option<[u32; 2]>,
     pub appearance: Option<player::appearance::AppearanceState>,
-    pub camera: Option<world_camera::Camera>,
+    pub camera: Option<camera::Camera>,
 }
