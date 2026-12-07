@@ -4,7 +4,7 @@ use crate::state::video::{
     BgMode, CGRAM_COLOURS, Colour, Layer, NmiBatch, Registers, Video, VramWord,
 };
 use data::assets::countdown::Figures;
-use interface_hud::CountdownPicture;
+use hud::CountdownPicture;
 use scenes::blackout::TimerSprite;
 use serde::{Deserialize, Serialize};
 

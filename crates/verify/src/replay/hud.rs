@@ -1,7 +1,7 @@
 use super::{compare::Observation, data_failure, result::Outcome};
 use enum_map::enum_map;
 use game::production::hud::TilemapFault;
-use interface_hud::{
+use hud::{
     Ammo, Ammunition, BegunCountdown, CancelButton, ColourSet, Countdown, CountdownAge,
     CountdownInputs, CountdownPlace, CountdownRuns, Energy, Equipped, Facing, Flip, FrameCount,
     HerMap, HudGrid, HudPictures, HudState, Icons, Look, MapCellSet, MapPictures, MiniMapPower,
@@ -182,8 +182,8 @@ fn digits(wram: &[u8], at: usize) -> Result<u8, Outcome> {
     decimal(byte(wram, at)?).ok_or_else(|| countdown_unsupported("time not decimal"))
 }
 
-fn time_left(wram: &[u8]) -> Result<interface_hud::TimeLeft, Outcome> {
-    interface_hud::TimeLeft::new(
+fn time_left(wram: &[u8]) -> Result<hud::TimeLeft, Outcome> {
+    hud::TimeLeft::new(
         digits(wram, COUNTDOWN_MINUTES)?,
         digits(wram, COUNTDOWN_SECONDS)?,
         digits(wram, COUNTDOWN_HUNDREDTHS)?,
@@ -212,17 +212,14 @@ pub fn countdown_origin(wram: &[u8]) -> Result<Countdown, Outcome> {
     }))
 }
 
-pub(super) fn countdown_start(
-    start: &[u8],
-    end: &[u8],
-) -> Result<Option<interface_hud::StartTime>, Outcome> {
+pub(super) fn countdown_start(start: &[u8], end: &[u8]) -> Result<Option<hud::StartTime>, Outcome> {
     if byte(start, COUNTDOWN_STATUS)? != 0 || byte(end, COUNTDOWN_STATUS)? == 0 {
         return Ok(None);
     }
     if digits(end, COUNTDOWN_HUNDREDTHS)? != 0 {
         return Err(countdown_unsupported("start past whole seconds"));
     }
-    interface_hud::StartTime::new(
+    hud::StartTime::new(
         digits(end, COUNTDOWN_MINUTES)?,
         digits(end, COUNTDOWN_SECONDS)?,
     )
@@ -230,8 +227,8 @@ pub(super) fn countdown_start(
     .ok_or_else(|| countdown_unsupported("time past its seconds"))
 }
 
-pub(super) fn finished_frames(start: &[u8]) -> Result<interface_hud::FinishedFrames, Outcome> {
-    Ok(interface_hud::FinishedFrames(word(start, FINISHED_FRAMES)?))
+pub(super) fn finished_frames(start: &[u8]) -> Result<hud::FinishedFrames, Outcome> {
+    Ok(hud::FinishedFrames(word(start, FINISHED_FRAMES)?))
 }
 
 pub(super) fn countdown_inputs(start: &[u8], end: &[u8]) -> Result<CountdownInputs, Outcome> {
@@ -551,11 +548,11 @@ pub(super) fn state_fields(state: &HudState) -> Result<Vec<Observation>, Outcome
 
 pub(super) fn countdown_drawn(
     figures: &data::assets::countdown::Figures,
-    clock: interface_hud::BegunCountdown,
+    clock: hud::BegunCountdown,
 ) -> Option<(game::state::video::NmiBatch, usize)> {
     let (draw, sprites) = game::production::hud::CountdownFigures::new(figures)
         .ok()?
-        .sprites(interface_hud::CountdownPicture::Shown {
+        .sprites(hud::CountdownPicture::Shown {
             place: clock.place.whole_pixels(),
             time: clock.time_left,
         })?;

@@ -171,7 +171,7 @@ pub(in crate::replay) fn initial(production: &Production) -> Result<Vec<Observat
     )
 }
 
-pub(super) fn gauge_words(hud: &interface_hud::HudState) -> Result<[u16; GAUGE_WORDS], Outcome> {
+pub(super) fn gauge_words(hud: &hud::HudState) -> Result<[u16; GAUGE_WORDS], Outcome> {
     let encoded = tilemap(hud).map_err(|_| data_failure(None, "Health tail HUD tile encoding"))?;
     let mut gauge = [0; GAUGE_WORDS];
     for (slot, cell) in gauge

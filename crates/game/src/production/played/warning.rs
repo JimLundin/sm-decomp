@@ -78,15 +78,14 @@ impl Output {
         }
     }
 
-    pub(super) fn countdown_start(&self) -> Result<Option<interface_hud::StartTime>, Fault> {
+    pub(super) fn countdown_start(&self) -> Result<Option<hud::StartTime>, Fault> {
         self.activation
             .map(|activation| {
                 let time = activation.countdown;
                 if time.hundredths != 0 {
                     return Err(Fault::RidleyWarning);
                 }
-                interface_hud::StartTime::new(time.minutes, time.seconds)
-                    .ok_or(Fault::RidleyWarning)
+                hud::StartTime::new(time.minutes, time.seconds).ok_or(Fault::RidleyWarning)
             })
             .transpose()
     }

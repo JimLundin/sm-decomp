@@ -1,5 +1,5 @@
 use super::{AdmissionFault, ProductionFault, Unsupported};
-use interface_hud::{
+use hud::{
     Ammunition, CancelButton, Controls, CountdownInputs, Dropped, Energy, FrameCount, FrameInputs,
     HudPictures, HudState, MiniMapInputs, MiniMapPower, MovedBy, Mute, Reserve, Room, SelectButton,
     SelectableItem, Selection, Status, StockAtStart,
@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 pub struct Content {
     pub origin_identity: [u8; 32],
     pub pictures: HudPictures,
-    pub map: interface_hud::HerMap,
+    pub map: hud::HerMap,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -24,7 +24,7 @@ pub struct Context {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Rules {
     pub health: player::health::Rules,
-    pub hud: interface_hud::Rules,
+    pub hud: hud::Rules,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -73,7 +73,7 @@ pub struct Output {
 pub struct State {
     origin_identity: [u8; 32],
     health: player::health::State,
-    hud: interface_hud::HudState,
+    hud: hud::HudState,
     drawn_energy: u16,
     played: u64,
 }
@@ -150,7 +150,7 @@ impl State {
     fn hud_frame(
         &self,
         content: &Content,
-        rules: &interface_hud::Rules,
+        rules: &hud::Rules,
         input: &HudFrame,
         energy: u16,
     ) -> Result<HudState, ProductionFault> {

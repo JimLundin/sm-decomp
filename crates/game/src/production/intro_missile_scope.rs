@@ -3,7 +3,7 @@ use crate::{
     state::video::{NmiBatch, Oam},
     weapons_projectiles_bridge::Fault,
 };
-use interface_hud::Selection;
+use hud::Selection;
 use render::budget::Placing;
 use serde::{Deserialize, Serialize};
 use types::supplies::Stock;

@@ -24,7 +24,7 @@ pub(super) fn actual(frame: played::frame::State) -> [Observation; 2] {
     observations(frame.count, frame.finished_frames)
 }
 
-fn observations(count: interface_hud::FrameCount, finished_frames: u16) -> [Observation; 2] {
+fn observations(count: ::hud::FrameCount, finished_frames: u16) -> [Observation; 2] {
     [
         Observation::quantity("frame-count", i64::from(count.0)),
         Observation::quantity("finished-frames", i64::from(finished_frames)),

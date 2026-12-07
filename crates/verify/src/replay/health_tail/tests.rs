@@ -116,7 +116,7 @@ fn dormant_off_map_inputs_preserve_the_native_gauge_and_map() {
     let mut native_inputs = InputReader::HealthTail(inputs.clone());
     let original = owner(&production).unwrap();
     let mut powered_on_hud = original.hud().clone();
-    powered_on_hud.mini_map = interface_hud::MiniMapPower::On;
+    powered_on_hud.mini_map = ::hud::MiniMapPower::On;
     let mut other_content = content;
     let ProductionContent::HealthTail(contents) = &mut other_content else {
         panic!("scoped Health content");

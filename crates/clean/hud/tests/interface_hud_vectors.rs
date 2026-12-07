@@ -4,9 +4,7 @@ mod shape {
 
     use std::collections::BTreeMap;
 
-    use interface_hud::{
-        ColourSet, Flip, HudEvent, Look, Pair, Picture, Place, SelectableItem, Tile,
-    };
+    use hud::{ColourSet, Flip, HudEvent, Look, Pair, Picture, Place, SelectableItem, Tile};
     use serde::Deserialize;
 
     pub type HudPlaceIn = PlaceIn<32, 3>;
@@ -34,12 +32,12 @@ mod shape {
         pub _source: Source,
         #[serde(rename = "entries")]
         pub _entries: Vec<String>,
-        pub decision: interface_hud::ItemControls,
+        pub decision: hud::ItemControls,
         pub moved_by: MovedByIn,
         pub facing: FacingIn,
         pub select: Option<SelectIn>,
         pub cancel: Option<CancelIn>,
-        pub stock: BTreeMap<interface_hud::Ammo, u16>,
+        pub stock: BTreeMap<hud::Ammo, u16>,
         pub before: SelectionIn,
         pub after: SelectionIn,
         pub later_drop: Option<DropWhatIn>,
@@ -295,7 +293,7 @@ mod shape {
         pub moved_by: Option<MovedByIn>,
         pub sprites: Option<bool>,
         pub drawn: Option<bool>,
-        pub answer: Option<interface_hud::CountdownExpiry>,
+        pub answer: Option<hud::CountdownExpiry>,
         pub picture: Option<CountdownPictureIn>,
     }
 
@@ -685,7 +683,7 @@ mod shape {
 
     impl ItemName {
         pub const fn item(self) -> Option<SelectableItem> {
-            use interface_hud::Ammo;
+            use hud::Ammo;
             match self {
                 Self::None => None,
                 Self::Missiles => Some(SelectableItem::Ammo(Ammo::Missiles)),
@@ -713,7 +711,7 @@ mod convert {
     use std::collections::BTreeMap;
 
     use enum_map::{EnumMap, enum_map};
-    use interface_hud::{
+    use hud::{
         Alternation, Ammo, Ammunition, BegunCountdown, Boss, CancelButton, ColourSet, Controls,
         Countdown, CountdownAge, CountdownExpiry, CountdownInputs, CountdownPicture,
         CountdownPlace, CountdownRuns, Digit, Draw, Dropped, Energy, Equipped, Facing, Figure,
@@ -724,7 +722,7 @@ mod convert {
         PreviewCell, Reserve, ReserveMode, Room, Rules, Screen, SelectButton, SelectableItem,
         Selection, Shown, StartTime, Status, Stock, StockAtStart, Tile, TimeLeft,
     };
-    use interface_hud::{ItemControlAnswer, ItemControlOutcome};
+    use hud::{ItemControlAnswer, ItemControlOutcome};
     use serde::de::DeserializeOwned;
 
     use super::shape::{FacingIn, ItemControlsIn, ItemOutcomeIn, SelectionIn, SelectionModeIn};
@@ -1439,12 +1437,12 @@ mod convert {
                 let number = u16::try_from(y * HUD_COLUMNS + x).expect("invented cell");
                 hud.grid.set(
                     Pair { x, y },
-                    interface_hud::Tile::new(
+                    hud::Tile::new(
                         Look {
-                            picture: interface_hud::Picture::new(number).expect("invented picture"),
-                            flip: interface_hud::Flip::Both,
+                            picture: hud::Picture::new(number).expect("invented picture"),
+                            flip: hud::Flip::Both,
                         },
-                        interface_hud::ColourSet::new(u8::try_from(number % 8).expect("palette"))
+                        hud::ColourSet::new(u8::try_from(number % 8).expect("palette"))
                             .expect("invented colours"),
                     ),
                 );
@@ -1828,7 +1826,7 @@ mod convert {
             selection: selection(before.selection.item(), before.one_shot)?,
             explored: cell_set(&before.explored)?,
             mini_map: power(before.mini_map_off),
-            countdown: interface_hud::Countdown::Dormant,
+            countdown: hud::Countdown::Dormant,
         })
     }
 

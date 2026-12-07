@@ -159,7 +159,7 @@ dependencies = [
  "effects",
  "enemy_interactions",
  "enum-map",
- "interface_hud",
+ "hud",
  "player",
  "render",
  "rooms",
@@ -180,6 +180,19 @@ name = "hashbrown"
 version = "0.17.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ed5909b6e89a2db4456e54cd5f673791d7eca6732202bbf2a9cc504fe2f9b84a"
+
+[[package]]
+name = "hud"
+version = "0.1.0"
+dependencies = [
+ "enum-map",
+ "render",
+ "serde",
+ "serde-big-array",
+ "toml",
+ "types",
+ "vector_file",
+]
 
 [[package]]
 name = "hybrid-array"
@@ -213,19 +226,6 @@ checksum = "cc4e190f5d26ca7051642629da2c52fc03bde85a03197c99408dcd291734c855"
 dependencies = [
  "equivalent",
  "hashbrown",
-]
-
-[[package]]
-name = "interface_hud"
-version = "0.1.0"
-dependencies = [
- "enum-map",
- "render",
- "serde",
- "serde-big-array",
- "toml",
- "types",
- "vector_file",
 ]
 
 [[package]]
@@ -562,8 +562,8 @@ dependencies = [
  "enemy_interactions",
  "enum-map",
  "game",
+ "hud",
  "import",
- "interface_hud",
  "oracle_record",
  "player",
  "render",

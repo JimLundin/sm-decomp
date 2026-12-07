@@ -88,7 +88,7 @@ pub struct State {
     pub awaiting_actors: bool,
     pub room: Room,
     pub station: types::StationId,
-    pub map_room: interface_hud::Room,
+    pub map_room: hud::Room,
 }
 
 pub struct PassageCheckpoint {
@@ -96,7 +96,7 @@ pub struct PassageCheckpoint {
     doors: Doors,
     awaiting_actors: bool,
     station: types::StationId,
-    map_room: interface_hud::Room,
+    map_room: hud::Room,
     samus: super::samus::State,
     camera: camera::Camera,
     palette: Palette,
@@ -187,10 +187,7 @@ impl State {
     }
 }
 
-pub(super) fn map_room(
-    content: &Content,
-    through: types::DoorwayId,
-) -> Option<interface_hud::Room> {
+pub(super) fn map_room(content: &Content, through: types::DoorwayId) -> Option<hud::Room> {
     let world = &content.rooms.world;
     world
         .doorway(through)

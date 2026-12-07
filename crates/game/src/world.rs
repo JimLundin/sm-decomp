@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 pub struct World {
     pub movement: Option<player::movement::Samus>,
     pub playing: Option<player::appearance::Figure>,
-    pub hud: Option<interface_hud::HudState>,
+    pub hud: Option<hud::HudState>,
     pub early_map_position: Option<[u32; 2]>,
     pub appearance: Option<player::appearance::AppearanceState>,
     pub camera: Option<camera::Camera>,

@@ -12,7 +12,7 @@ impl State {
         mut frame: frame::State,
         quake: effects::quake::State,
         staging: Option<super::room_video::EnemyStaging>,
-    ) -> Result<(Self, (interface_hud::Room, data::room::Area)), Fault> {
+    ) -> Result<(Self, (hud::Room, data::room::Area)), Fault> {
         let NewGameBegins {
             start,
             room,
@@ -93,7 +93,7 @@ pub struct NewGameBegins<'a> {
     pub rooms: &'a crate::production::room_loading::Rooms,
     pub run: crate::production::room_loading::Run<'a>,
     pub colours: Palette,
-    pub hud: interface_hud::HudState,
+    pub hud: hud::HudState,
     pub screens: [types::ScreenKind; tilemap::SCREEN_COUNT],
 }
 

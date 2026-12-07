@@ -1,7 +1,7 @@
 use super::{Content, Fault, Rules};
 use crate::production::ridley;
 use boss_ceres_ridley::RidleyPlacing;
-use interface_hud::{
+use hud::{
     Ammunition, CancelButton, Controls, Countdown, CountdownInputs, CountdownRuns, Dropped, Energy,
     FinishedFrames, FrameInputs, FrameOutputs, MiniMapInputs, MovedBy, Mute, NewArea,
     OutOfPlayInputs, PassageDraws, Reserve, SelectButton, StartTime, Status, StockAtStart,
@@ -29,7 +29,7 @@ pub(in crate::production) fn unproduced(
     stock_at_start: StockAtStart,
     outputs: &FrameOutputs,
 ) -> Option<UnproducedInput> {
-    if outputs.selection_after_controls != interface_hud::Selection::None {
+    if outputs.selection_after_controls != hud::Selection::None {
         Some(UnproducedInput::Drop)
     } else if stock_at_start.equipped.grapple_beam {
         Some(UnproducedInput::GrappleBeam)
@@ -40,7 +40,7 @@ pub(in crate::production) fn unproduced(
 
 const MINI_MAP_RUNS: bool = true;
 
-pub(super) const fn countdown_begun(hud: &interface_hud::HudState) -> bool {
+pub(super) const fn countdown_begun(hud: &hud::HudState) -> bool {
     matches!(hud.countdown, Countdown::Begun(_))
 }
 
@@ -53,7 +53,7 @@ impl super::State {
         health: player::health::State,
         content: &Content,
         rules: &Rules,
-    ) -> Result<(interface_hud::HudState, FrameOutputs), Fault> {
+    ) -> Result<(hud::HudState, FrameOutputs), Fault> {
         let status =
             status(health.energy.whole, &self.progress.inventory.supplies).ok_or(Fault::Hud)?;
         let mut hud_state = self.hud.clone();
@@ -108,7 +108,7 @@ impl super::State {
                     .to_vec(),
             )?,
             mini_map_runs: MINI_MAP_RUNS,
-            mini_map_off: self.hud.mini_map == interface_hud::MiniMapPower::Off,
+            mini_map_off: self.hud.mini_map == hud::MiniMapPower::Off,
         })
     }
 
@@ -149,20 +149,20 @@ pub(in crate::production) fn status(
 ) -> Option<Status> {
     let ammunition = Ammunition::new(enum_map::EnumMap::from_fn(|ammo| {
         let kind = match ammo {
-            interface_hud::Ammo::Missiles => Ammo::Missiles,
-            interface_hud::Ammo::SuperMissiles => Ammo::SuperMissiles,
-            interface_hud::Ammo::PowerBombs => Ammo::PowerBombs,
+            hud::Ammo::Missiles => Ammo::Missiles,
+            hud::Ammo::SuperMissiles => Ammo::SuperMissiles,
+            hud::Ammo::PowerBombs => Ammo::PowerBombs,
         };
         let stock = supplies.ammunition[kind];
-        interface_hud::Stock {
+        hud::Stock {
             count: stock.count,
             capacity: stock.capacity,
         }
     }))?;
     let mode = if supplies.reserve.mode == ReserveMode::Automatic {
-        interface_hud::ReserveMode::Auto
+        hud::ReserveMode::Auto
     } else {
-        interface_hud::ReserveMode::Manual
+        hud::ReserveMode::Manual
     };
     Some(Status {
         energy: Energy {
@@ -244,10 +244,10 @@ fn hud_inputs<'a>(
     }
 }
 
-pub(in crate::production) const fn facing(facing: Facing) -> interface_hud::Facing {
+pub(in crate::production) const fn facing(facing: Facing) -> hud::Facing {
     match facing {
-        Facing::Screen => interface_hud::Facing::Screen,
-        Facing::Left | Facing::Right => interface_hud::Facing::Away,
+        Facing::Screen => hud::Facing::Screen,
+        Facing::Left | Facing::Right => hud::Facing::Away,
     }
 }
 

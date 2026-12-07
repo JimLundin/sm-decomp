@@ -71,7 +71,7 @@ fn reference_rules() -> played::Rules {
         camera: game::production::CameraRules::new(::camera::Rules::REFERENCE),
         doors: rooms::doors::Rules::default(),
         health: player::health::Rules::REFERENCE,
-        hud: interface_hud::Rules::reference(),
+        hud: ::hud::Rules::reference(),
         ceres: boss_ceres_ridley::Rules::default(),
         arrival: scenes::arrival::Rules::REFERENCE,
     }
