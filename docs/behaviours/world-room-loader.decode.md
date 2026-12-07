@@ -41,7 +41,10 @@ palette, not masked. Music is not compared: no content holds it (gaps).
 The reference model, model.py in the lane's collab folder under the temporary directory
 (room-loader-r1), runs each kind's script of family steps over the vector file's content table
 and compares every `after` field. On the 25 vectors it agrees
-with all 112 compared fields; a model that does nothing agrees with 32 of them. No recorded
+with all 114 compared fields; a model that does nothing agrees with 32 of them. Three changed
+orders each fail a vector: placements after the setup (RL-setup-order), species rows laid as
+each actor is placed (RL-colours-overlap), and the suit's row before the actors
+(RL-colours-overlap, RL-actors-cut-early, RL-actors-cut-graphics). No recorded
 scope compares the loader alone yet, so there is no per-frame count over the records: the
 rows the records witness are the domain specs' (world-doors, world-shaft-entry,
 world-landing-load, world-intro-rooms), whose own reference models and harnesses hold them.
@@ -50,5 +53,10 @@ The shared random values follow shared-random's rule (19, 368, 2113).
 ## Script order and the original
 
 The `Passage` script's contents steps follow `$82:E4A9`'s order (music queued, clears,
-`$82:EB6C`, colours, enemies, suit); the `Start` script follows `$80:A07B`'s. Only the setup
-before the actors and the actors' own stages are seen at a cut (gaps).
+`$82:EB6C`, colours, enemies, suit). The species rows are `$A0:8A1E`'s, laid as the enemies
+load and before any enemy's init AI lays its own colours. The `Start` script takes the
+`Passage` script's order, not `$80:A07B`'s (which fetches the tiles and colours, places the
+enemies, and only then lays out the level and runs the setup): the start is one turn with NMI
+off, so no cut or vector tells the two orders apart. Only the setup before the actors and the
+actors' own stages are seen at a cut (gaps). The old slots going is
+`boss_ceres_ridley::Clearing` today (`Leave(n)` at an interrupted cut, `Whole` otherwise).
