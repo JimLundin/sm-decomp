@@ -147,6 +147,9 @@ the handoff. Explosion setup owns subsequent changes to those that it uses.
 
 ## Order that matters
 
+Draw list: the countdown and her standing picture are rows of [the sprite draw
+list](sprite-draw-list.md).
+
 - On a wait or dimming pass the timer's sprites come first, then Samus's standing picture. The timer
   covers her where they overlap [B-locked-picture, R-wait-200].
 

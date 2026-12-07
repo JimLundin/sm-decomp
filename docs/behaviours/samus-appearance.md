@@ -1270,6 +1270,9 @@ is the signed result, -32,768 to 32,767. Each piece keeps its tile, palette, siz
 flips. Drawing reads her step without advancing its hold. The step picture is the same for
 every drawing of that figure and step, so a figure's picture changes only with her step.
 
+Draw list: her body's draws are rows of [the sprite draw list](sprite-draw-list.md), in `Samus` and
+`HeldSamus`.
+
 **Handing the pieces on.** Her body is up to three draws, handed on in the order above as the
 scene's picture order places her: the upper map as one `Wrapping` draw of its piece count, the
 chest as one `Lone` draw, and the lower map as one `Wrapping` draw of its piece count. A map the

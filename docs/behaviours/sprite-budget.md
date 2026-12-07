@@ -25,6 +25,9 @@ and size, and their clipping to the screen, belong to the picture's domain. Turn
 piece into the console's sprite memory, the hidden slots included, is encoding and stays with
 the engine. The domain shows nothing itself; it gives each piece's slot.
 
+Draw list: [the sprite draw list](sprite-draw-list.md) hands this domain each frame's draws, in the
+frame's order.
+
 A producer that rejects a sprite after starting to place it (a splash, or a shot's
 trail, found outside the picture) still writes its horizontal place into the next slot
 without taking it. That write is the producer's. It finds the slot from the slots used so far,
