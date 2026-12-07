@@ -1,14 +1,16 @@
+pub use state::{DemoCountdown, DemoWait, LeavePace, TitleStage, TitleState};
 pub use types::light::{FadeCount, Level, Levels, ScreenLight};
-pub use types::title::{DemoCountdown, DemoWait, LeavePace, TitleStage, TitleState};
 pub use types::{ControllerButton, FrameEnd};
 
 pub use end::end_frame;
 pub use frame::{TitleReport, TuneRequest, UnsupportedStage};
 pub use rules::Rules;
 
+mod state;
+
 mod rules {
+    use crate::title::state::{DemoWait, LeavePace};
     use types::light::{AtEnd, Due, FadeCount, FadeRow, Levels, Pace, Way};
-    use types::title::{DemoWait, LeavePace};
 
     const REFERENCE_FAST_STEP: u8 = 2;
 
@@ -57,7 +59,7 @@ mod rules {
 }
 
 mod frame {
-    use types::title::TitleState;
+    use crate::title::state::TitleState;
 
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
     pub enum TuneRequest {
@@ -77,8 +79,8 @@ mod frame {
 }
 
 mod end {
+    use crate::title::state::{DemoCountdown, TitleStage, TitleState};
     use types::light::{FadeCount, Progress, ScreenLight, fade};
-    use types::title::{DemoCountdown, TitleStage, TitleState};
     use types::{ControllerButton, FrameEnd, Members, Set, set_of};
 
     use crate::title::frame::{TitleReport, TuneRequest, UnsupportedStage};

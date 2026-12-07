@@ -1,4 +1,5 @@
-use types::file_select::{FileSelectStage, LoadStep, MenuPace, MenuPhase, MenuState};
+use crate::file_select::state::{FileSelectStage, MenuPace, MenuState};
+use types::file_select::{LoadStep, MenuPhase};
 use types::light::{Level, ScreenLight};
 
 use crate::file_select::cursor;

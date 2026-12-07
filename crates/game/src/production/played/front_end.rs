@@ -20,11 +20,13 @@ use crate::state::video::DmaChannel;
 pub use game_mode::ModeKind;
 use game_mode::SceneEnd;
 use scenes::boot::{DriverUpload, PowerOnState};
+use scenes::file_select::FileSelectState;
 use scenes::file_select::{FrameOfWork, SaveMemory};
 use scenes::intro::{IntroContent, IntroMusic, TrackReply};
-use types::file_select::{FileSelectState, WayOut as FileSelectWayOut};
-use types::options::{FileBegins, OptionsState, Settings, WayOut};
-use types::title::TitleState;
+use scenes::options::OptionsState;
+use scenes::title::TitleState;
+use types::file_select::WayOut as FileSelectWayOut;
+use types::options::{FileBegins, Settings, WayOut};
 use types::{ControllerButton, RandomSequence, Set};
 
 #[derive(Clone, Debug, PartialEq, Eq)]

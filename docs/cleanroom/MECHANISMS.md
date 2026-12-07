@@ -163,5 +163,4 @@ mechanism and removes the copy.
 | `types::options` | screens-options | boss-ceres-ridley, save-files, screens-blackout | |
 | `types::playback` | screens-playback | samus-intro-turns | |
 | `types::save_files` | save-files | samus-intro-entry, world-intro-rooms | |
-| `types::title` (root) | screens-title | screens-file-select | its dim delay repeats the light's pace |
 | `types::weapons` | weapons-projectiles | samus-intro-turns | |

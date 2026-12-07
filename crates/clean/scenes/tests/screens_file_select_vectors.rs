@@ -4,13 +4,13 @@ use scenes::file_select::{
     Beginning, FileSelectReport, FrameOfWork, MenuSound, Rules, SaveMemory, UnsupportedWayOut,
     begin_after_title, frame_end,
 };
+use scenes::file_select::{FileSelectStage, FileSelectState, MenuPace, MenuState};
+use scenes::title::{DemoCountdown, TitleStage, TitleState};
 use serde::Deserialize;
 use types::file_select::{
-    CopyAndClear, FileSelectStage, FileSelectState, HelmetTurn, LoadStep, MenuItem, MenuPace,
-    MenuPhase, MenuState, Slot, TurnLeft, WayOut,
+    CopyAndClear, HelmetTurn, LoadStep, MenuItem, MenuPhase, Slot, TurnLeft, WayOut,
 };
 use types::light::{FadeCount, Level, ScreenLight};
-use types::title::{DemoCountdown, TitleStage, TitleState};
 use types::{ControllerButton, FrameEnd, Set};
 
 const LOAD_ENDING_STEP: u8 = 4;

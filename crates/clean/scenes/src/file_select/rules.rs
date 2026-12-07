@@ -1,4 +1,5 @@
-use types::file_select::{HelmetTurn, MenuPace};
+use crate::file_select::state::MenuPace;
+use types::file_select::HelmetTurn;
 use types::light::{AtEnd, Due, FadeRow, Levels, Pace, Way};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

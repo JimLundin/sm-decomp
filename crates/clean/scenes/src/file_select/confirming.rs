@@ -1,5 +1,6 @@
+use crate::file_select::state::MenuState;
 use types::Set;
-use types::file_select::{MenuPhase, MenuState, Slot, TurnLeft};
+use types::file_select::{MenuPhase, Slot, TurnLeft};
 
 use crate::file_select::report::FileSelectReport;
 use crate::menu::MenuAction;
