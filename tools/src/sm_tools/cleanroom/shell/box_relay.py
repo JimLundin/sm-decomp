@@ -661,9 +661,9 @@ def image(name: str) -> int:
         stdout=subprocess.DEVNULL,
         check=False,
     ).returncode
-    if made != 0:
-        return made
-    return 0 if image_ok(name, layer) else 1
+    if image_ok(name, layer):
+        return 0
+    return made or 1
 
 
 def command(arguments: Sequence[str]) -> int:
