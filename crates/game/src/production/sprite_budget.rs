@@ -20,6 +20,15 @@ impl NmiBatch {
         sprite_budget::begin_frame(&mut self.sprites);
     }
 
+    #[must_use]
+    pub fn reaches_the_table_end(&self, draw: &SpriteDraw) -> bool {
+        u16::try_from(draw.pieces.len()).ok().is_none_or(|pieces| {
+            Rules::REFERENCE
+                .slots
+                .reaches_the_end(self.sprites, Pieces(pieces))
+        })
+    }
+
     pub fn draw_sprites(&mut self, placing: Placing, draw: &SpriteDraw) -> Result<(), Refusal> {
         self.place_draws(&runs(placing, &draw.pieces)?)
     }

@@ -209,7 +209,7 @@ the frame's first sprites under `Wrapping`.
   - `PastTheEndLandsBeyond` (`Placement::Beyond`, `SLOTS_PER_SETTING`)
   - `PastTheReachRefused` (`TableSize::reach`)
   - `WrappingDrawTakesTheNextSlots` (`LARGEST_TABLE`, `REFERENCE_SLOTS`, `SMALLEST_TABLE`)
-  - `WrappingDrawWraps` (`TableSize::wrapped`)
+  - `WrappingDrawWraps` (`TableSize::reaches_the_end`, `TableSize::wrapped`)
 - [clean/types/src/sprite_budget.rs](../../crates/clean/types/src/sprite_budget.rs)
   - `CappedDrawStopsWhenFull` (`Placing::Capped`)
   - `FrameBeginsEmpty` (`SlotsUsed::NONE`)
@@ -218,3 +218,4 @@ the frame's first sprites under `Wrapping`.
 - [game/src/production/sprite_budget.rs](../../crates/game/src/production/sprite_budget.rs)
   - `FrameBeginsEmpty` (`NmiBatch::restart_sprites`)
   - `LeftoverSlotsShowNothing` (`NmiBatch::finalise_oam`)
+  - `WrappingDrawWraps` (`NmiBatch::reaches_the_table_end`)
