@@ -1,9 +1,8 @@
 use std::fmt::Write as _;
 use std::fs;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-
-use std::sync::atomic::{AtomicUsize, Ordering};
 
 use crate::process::{Lane, git, host_git, inode, output, repo};
 use crate::run::{self, Sandbox};
@@ -758,10 +757,10 @@ impl Import {
     fn cargo_boxed(
         &self,
         scratch: &Path,
+        step: &str,
         env: &[(&str, &str)],
         args: &[&str],
     ) -> Result<std::process::Output, String> {
-        static RUNS: AtomicUsize = AtomicUsize::new(0);
         let (candidate, target) = (scratch.join("candidate"), scratch.join("target"));
         fs::create_dir_all(&target).map_err(|e| e.to_string())?;
         let mut cell = Sandbox::bare(&candidate, &self.repo, scratch)?;
@@ -771,10 +770,12 @@ impl Import {
         for (key, value) in env {
             cell.env(key, value);
         }
+        let mut scratch_hash = DefaultHasher::new();
+        scratch.hash(&mut scratch_hash);
         let name = format!(
-            "cleanroom-import-{}-{}",
+            "cleanroom-import-{}-{:016x}-{step}",
             std::process::id(),
-            RUNS.fetch_add(1, Ordering::Relaxed)
+            scratch_hash.finish()
         );
         let mut command = vec!["cargo"];
         command.extend(args);
@@ -797,6 +798,7 @@ impl Import {
         let conf = scratch.join("candidate/crates/clean").display().to_string();
         let capability = self.cargo_boxed(
             scratch,
+            "capability",
             &[("CLIPPY_CONF_DIR", &conf)],
             &[
                 &[
@@ -832,7 +834,7 @@ impl Import {
             args.extend(["-p", p]);
         }
         args.extend(["--", "-D", "warnings"]);
-        let lint = self.cargo_boxed(scratch, &[], &args)?;
+        let lint = self.cargo_boxed(scratch, "lint", &[], &args)?;
         let applied = format!(
             "{}..{}",
             before.get(..9).unwrap_or(before),
