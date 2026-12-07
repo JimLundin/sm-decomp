@@ -115,16 +115,14 @@ and the end of the fetch.
 ## Source references
 
 - [clean/rooms/src/shaft_entry/state.rs](../../crates/clean/rooms/src/shaft_entry/state.rs)
-  - `ShaftDoorSeals` (`CellKind`, `CellMark`, `DoorPlacement`, `OtherCellKind`, `PlaceHaze`,
-    `RoomCell`)
+  - `ShaftDoorSeals` (`DoorPlacement`)
   - `ShaftViewEnds` (`RoomView`, `ScreenMode`, `ViewSplit`)
   - `ShaftViewStarts` (`HoldTurns`, `RoomView`, `RotationDirection`, `RotationSample`,
     `RotationSeed`, `ScreenLines`, `ScreenMode`, `ViewSplit`)
 - [src/door.rs](../../crates/clean/rooms/src/shaft_entry/door.rs)
-  - `ShaftDoorSeals` (`CLOSING_PLACEMENT_TOP`, `DOOR_ROWS`, `FirstBlockScriptTurn`, `ShaftVersion`,
-    `block_script_turn`, `start_room_setup`)
+  - `ShaftDoorSeals` (`CLOSING_PLACEMENT_TOP`, `DOOR_ROWS`, `FirstBlockScriptTurn`, `RoomSetup`,
+    `ShaftVersion`, `block_script_turn`, `start_room_setup`)
 - [src/view.rs](../../crates/clean/rooms/src/shaft_entry/view.rs)
-  - `ShaftViewEnds` (`ViewStep::LineEffectsReleased`, `ViewStep::RoomBuilt`,
-    `ViewStep::ShaftExitSetup`)
+  - `ShaftViewEnds` (`after_call`, `after_door_setup`)
   - `ShaftViewStarts` (`FIRST_HOLD`, `HUD_LINES`, `IDENTITY`, `SHAFT_ENTRY_VIEW`, `SHAFT_PIVOT`,
-    `ViewStep::ShaftEntrySetup`)
+    `after_door_setup`)

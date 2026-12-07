@@ -1,5 +1,6 @@
-use crate::shaft_entry::state::{DoorPlacement, PlaceHaze};
-use types::room_cell::{CellKind, RoomCell};
+use crate::shaft_entry::state::DoorPlacement;
+use tilemap::RoomCells;
+use types::room_cell::CellKind;
 use types::{Cell, Pair};
 
 const DOOR_ROWS: [u16; 4] = [0, 1, 2, 3];
@@ -18,45 +19,28 @@ pub enum FirstBlockScriptTurn {
     SameTurn,
 }
 
-pub trait RoomGrid {
-    fn cell(&self, at: Cell) -> RoomCell;
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct CellChange {
-    pub at: Cell,
-    pub cell: RoomCell,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RoomSetup {
     Unchanged,
-    Sealed {
-        cells: Box<[CellChange; 4]>,
-        placement: DoorPlacement,
-        haze: PlaceHaze,
-    },
+    Sealed(DoorPlacement),
 }
 
 #[must_use]
 pub fn start_room_setup(
     version: ShaftVersion,
     door_top: Cell,
-    grid: &impl RoomGrid,
+    cells: &mut RoomCells,
     first_block_turn: FirstBlockScriptTurn,
-) -> RoomSetup {
+) -> Option<RoomSetup> {
     match version {
-        ShaftVersion::Ordinary => RoomSetup::Unchanged,
+        ShaftVersion::Ordinary => Some(RoomSetup::Unchanged),
         ShaftVersion::Escape => {
+            close(door_top, cells)?;
             let pending = DoorPlacement::Pending(door_top);
-            RoomSetup::Sealed {
-                cells: Box::new(closed_cells(door_top, grid)),
-                placement: match first_block_turn {
-                    FirstBlockScriptTurn::Later => pending,
-                    FirstBlockScriptTurn::SameTurn => block_script_turn(pending),
-                },
-                haze: PlaceHaze,
-            }
+            Some(RoomSetup::Sealed(match first_block_turn {
+                FirstBlockScriptTurn::Later => pending,
+                FirstBlockScriptTurn::SameTurn => block_script_turn(pending),
+            }))
         }
     }
 }
@@ -68,18 +52,16 @@ pub const fn block_script_turn(placement: DoorPlacement) -> DoorPlacement {
     }
 }
 
-fn closed_cells(door_top: Cell, grid: &impl RoomGrid) -> [CellChange; 4] {
-    DOOR_ROWS.map(|down| {
-        let at = Pair {
-            x: door_top.x,
-            y: door_top.y.wrapping_add(down),
-        };
-        CellChange {
-            at,
-            cell: RoomCell {
-                kind: CellKind::Solid,
-                ..grid.cell(at)
-            },
-        }
-    })
+fn close(door_top: Cell, cells: &mut RoomCells) -> Option<()> {
+    let door = DOOR_ROWS.map(|down| Pair {
+        x: door_top.x,
+        y: door_top.y.wrapping_add(down),
+    });
+    if door.iter().any(|&at| cells.get(at).is_none()) {
+        return None;
+    }
+    for at in door {
+        cells.get_mut(at)?.kind = CellKind::Solid;
+    }
+    Some(())
 }

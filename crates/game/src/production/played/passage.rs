@@ -6,7 +6,7 @@ use crate::production::shaft_entry;
 use rooms::doors::{
     Arrival, Doors, Exports, FrameOfPlay, Palette, Passage, Phase, RoomCall, Scene,
 };
-use rooms::shaft_entry::view::ViewStep;
+use rooms::shaft_entry::view;
 use types::{Pair, Parts};
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -365,10 +365,10 @@ impl super::State {
         match call {
             Some(RoomCall::LeaveRoom) => {
                 let mut room = self.passage.room.clone();
-                room.entry.view.step(ViewStep::LineEffectsReleased);
+                room.entry.view.room = view::after_call(room.entry.view.room, RoomCall::LeaveRoom);
                 loaded.room = Some(room);
             }
-            Some(RoomCall::BuildRoom(_)) => {
+            Some(built @ RoomCall::BuildRoom(_)) => {
                 let mut room = room_loading::room(
                     through,
                     run,
@@ -377,7 +377,7 @@ impl super::State {
                 )
                 .map_err(Fault::Load)?;
                 room.entry.view = self.passage.room.entry.view;
-                room.entry.view.step(ViewStep::RoomBuilt);
+                room.entry.view.room = view::after_call(room.entry.view.room, built);
                 room.entry.displayed = self.passage.room.entry.displayed;
                 loaded.room = Some(room);
             }

@@ -1,6 +1,7 @@
 pub mod doorways;
 pub mod rooms;
 
+pub use ::rooms::doors::DoorRule;
 pub use types::{BossKind, Event, Fixed, Heading, Item, Pair, Px, Set, Side};
 
 use crate::assets::actors::{DoorEnemyTiles, EnemyGraphics, EnemyTilePatch};
@@ -35,13 +36,6 @@ pub struct Doorway {
     pub room: RoomId,
     pub arrival: Arrival,
     pub rule: DoorRule,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum DoorRule {
-    FromCeresElevatorShaft,
-    Nothing,
-    ToCeresElevatorShaft,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

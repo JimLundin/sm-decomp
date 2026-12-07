@@ -8,6 +8,7 @@ description = "The world-doors, world-intro-rooms, world-landing-load and world-
 
 [dependencies]
 types = { path = "../types" }
+tilemap = { path = "../tilemap" }
 enum-map.workspace = true
 serde = { workspace = true, features = ["derive"] }
 

@@ -1,5 +1,6 @@
 use std::num::Wrapping;
 
+use crate::doors::{DoorRule, RoomCall};
 use crate::shaft_entry::state::{
     HoldTurns, RoomView, RotationDirection, RotationSample, RotationSeed, ScreenLines, ScreenMode,
     ViewSplit,
@@ -35,32 +36,35 @@ pub const SHAFT_ENTRY_VIEW: RoomView = RoomView {
     },
 };
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ViewStep {
-    LineEffectsReleased,
-    RoomBuilt,
-    ShaftEntrySetup,
-    ShaftExitSetup,
+#[must_use]
+pub const fn after_call(view: RoomView, call: RoomCall) -> RoomView {
+    match call {
+        RoomCall::LeaveRoom => RoomView {
+            split: ViewSplit::Unsplit,
+            ..view
+        },
+        RoomCall::BuildRoom(_) => RoomView {
+            affine: false,
+            ..view
+        },
+        RoomCall::DrawTopRow
+        | RoomCall::FetchTiles
+        | RoomCall::FetchContents
+        | RoomCall::AnimateTiles
+        | RoomCall::PlayMusic
+        | RoomCall::ReadLiquid => view,
+    }
 }
 
-impl ViewStep {
-    #[must_use]
-    pub const fn apply(self, view: RoomView) -> RoomView {
-        match self {
-            Self::LineEffectsReleased => RoomView {
-                split: ViewSplit::Unsplit,
-                ..view
-            },
-            Self::RoomBuilt => RoomView {
-                affine: false,
-                ..view
-            },
-            Self::ShaftEntrySetup => SHAFT_ENTRY_VIEW,
-            Self::ShaftExitSetup => RoomView {
-                affine: false,
-                mode: ScreenMode::Tiled,
-                ..view
-            },
-        }
+#[must_use]
+pub const fn after_door_setup(view: RoomView, rule: DoorRule) -> RoomView {
+    match rule {
+        DoorRule::ToCeresElevatorShaft => SHAFT_ENTRY_VIEW,
+        DoorRule::FromCeresElevatorShaft => RoomView {
+            affine: false,
+            mode: ScreenMode::Tiled,
+            ..view
+        },
+        DoorRule::Nothing => view,
     }
 }

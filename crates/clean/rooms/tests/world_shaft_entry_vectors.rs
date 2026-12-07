@@ -1,21 +1,22 @@
 #![cfg(test)]
 
-use std::collections::BTreeMap;
 use std::num::Wrapping;
 
+use rooms::doors::{DoorRule, RoomCall};
 use rooms::shaft_entry::door::{
-    CLOSING_PLACEMENT_TOP, CellChange, FirstBlockScriptTurn, RoomGrid, RoomSetup, ShaftVersion,
-    block_script_turn, start_room_setup,
+    CLOSING_PLACEMENT_TOP, FirstBlockScriptTurn, RoomSetup, ShaftVersion, block_script_turn,
+    start_room_setup,
 };
 use rooms::shaft_entry::state::{
     DoorPlacement, HoldTurns, RoomView, RotationDirection, RotationSample, RotationSeed,
     ScreenLines, ScreenMode, ViewSplit,
 };
-use rooms::shaft_entry::view::ViewStep;
+use rooms::shaft_entry::view::{after_call, after_door_setup};
 use serde::Deserialize;
+use tilemap::RoomCells;
 use types::ceres_shaft::ShaftView;
 use types::room_cell::{CellKind, Mark, RoomCell};
-use types::{Cell, Flip, Look, Pair, Picture};
+use types::{Cell, DoorwayId, Flip, Look, Pair, Picture};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -210,29 +211,27 @@ struct DoorRecord {
     cells: Vec<CellRecord>,
 }
 
-struct Grid(BTreeMap<[u16; 2], RoomCell>);
+const COLUMNS: u8 = 16;
+const ROWS: u16 = 48;
 
-impl RoomGrid for Grid {
-    fn cell(&self, at: Cell) -> RoomCell {
-        self.0[&[at.x, at.y]].clone()
-    }
+fn grid(cell_at: impl Fn(Cell) -> RoomCell) -> RoomCells {
+    let cells = (0..ROWS)
+        .flat_map(|y| (0..u16::from(COLUMNS)).map(move |x| Pair { x, y }))
+        .map(cell_at)
+        .collect();
+    RoomCells::new(COLUMNS, cells).expect("a shaft's cells")
 }
 
-impl Grid {
-    fn of(cells: &[CellRecord]) -> Self {
-        Self(
-            cells
-                .iter()
-                .map(|record| (record.at, record.cell()))
-                .collect(),
-        )
+fn grid_of(records: &[CellRecord]) -> RoomCells {
+    let mut cells = grid(|_| RoomCell {
+        kind: CellKind::Air,
+        look: Look::unflipped(Picture::new(0).expect("a picture")),
+        mark: Mark::Number(0),
+    });
+    for record in records {
+        *cells.get_mut(cell(record.at)).expect("a cell of the shaft") = record.cell();
     }
-
-    fn change(&mut self, changes: [CellChange; 4]) {
-        for change in changes {
-            self.0.insert([change.at.x, change.at.y], change.cell);
-        }
-    }
+    cells
 }
 
 fn file() -> File {
@@ -240,12 +239,14 @@ fn file() -> File {
     toml::from_str(&text).expect("a vector file the test knows every key of")
 }
 
-fn view_step(setup: Setup) -> ViewStep {
+const BUILD_ROOM: RoomCall = RoomCall::BuildRoom(DoorwayId(0));
+
+fn view_after(setup: Setup, view: RoomView) -> RoomView {
     match setup {
-        Setup::ShaftView => ViewStep::ShaftEntrySetup,
-        Setup::LeaveRoom => ViewStep::LineEffectsReleased,
-        Setup::BuildRoom => ViewStep::RoomBuilt,
-        Setup::ShaftExit => ViewStep::ShaftExitSetup,
+        Setup::ShaftView => after_door_setup(view, DoorRule::ToCeresElevatorShaft),
+        Setup::LeaveRoom => after_call(view, RoomCall::LeaveRoom),
+        Setup::BuildRoom => after_call(view, BUILD_ROOM),
+        Setup::ShaftExit => after_door_setup(view, DoorRule::FromCeresElevatorShaft),
         Setup::SealEntrance | Setup::RunBlockScripts | Setup::OrdinaryVersion => {
             panic!("{setup:?} is not a view step")
         }
@@ -255,14 +256,14 @@ fn view_step(setup: Setup) -> ViewStep {
 fn run_view(vector: &Vector) {
     let (before, after) = (vector.before.as_view(), vector.after.as_view());
     assert!(vector.input.door_top.is_none() && vector.input.then.is_none());
-    let view = view_step(vector.input.setup).apply(before.view());
+    let view = view_after(vector.input.setup, before.view());
     assert_eq!(view, after.view(), "{}", vector.id);
     assert_eq!(before.carried(), after.carried(), "{}", vector.id);
 }
 
 fn run_door(vector: &Vector) {
     let (before, after) = (vector.before.as_door(), vector.after.as_door());
-    let mut grid = Grid::of(&before.cells);
+    let mut grid = grid_of(&before.cells);
     let mut placement = if before.placement {
         DoorPlacement::Pending(cell(before.cells[0].at))
     } else {
@@ -285,14 +286,11 @@ fn run_door(vector: &Vector) {
     };
     if let Some(version) = version {
         let top = cell(vector.input.door_top.expect("a door top"));
-        match start_room_setup(version, top, &grid, first_block_turn) {
+        match start_room_setup(version, top, &mut grid, first_block_turn)
+            .expect("a door inside the shaft")
+        {
             RoomSetup::Unchanged => {}
-            RoomSetup::Sealed {
-                cells,
-                placement: next,
-                haze: _,
-            } => {
-                grid.change(*cells);
+            RoomSetup::Sealed(next) => {
                 placement = next;
                 haze = Some(HazeRecord::Placed);
             }
@@ -301,7 +299,7 @@ fn run_door(vector: &Vector) {
         assert_eq!(vector.input.setup, Setup::RunBlockScripts);
         placement = block_script_turn(placement);
     }
-    assert_eq!(grid.0, Grid::of(&after.cells).0, "{} cells", vector.id);
+    assert_eq!(grid, grid_of(&after.cells), "{} cells", vector.id);
     assert_eq!(
         matches!(placement, DoorPlacement::Pending(_)),
         after.placement,
@@ -359,30 +357,18 @@ struct Observation {
 }
 
 struct ShaftInTheGetaway {
-    grid: Grid,
+    grid: RoomCells,
 }
 
 impl ShaftInTheGetaway {
-    const COLUMNS: u16 = 16;
-    const ROWS: u16 = 48;
-
     fn new() -> Self {
-        let mut cells = BTreeMap::new();
-        for x in 0..Self::COLUMNS {
-            for y in 0..Self::ROWS {
-                let kind = Self::kind_in_column(x);
-                let look = Look::unflipped(Picture::new(y).expect("a picture"));
-                cells.insert(
-                    [x, y],
-                    RoomCell {
-                        kind,
-                        look,
-                        mark: Mark::Number(0),
-                    },
-                );
-            }
+        Self {
+            grid: grid(|at| RoomCell {
+                kind: Self::kind_in_column(at.x),
+                look: Look::unflipped(Picture::new(at.y).expect("a picture")),
+                mark: Mark::Number(0),
+            }),
         }
-        Self { grid: Grid(cells) }
     }
 
     fn kind_in_column(x: u16) -> CellKind {
@@ -394,15 +380,10 @@ impl ShaftInTheGetaway {
     }
 
     fn solid(&self) -> Vec<[u16; 2]> {
-        let mut solid: Vec<_> = self
-            .grid
-            .0
-            .iter()
-            .filter(|(_, cell)| cell.kind == CellKind::Solid)
-            .map(|(&at, _)| at)
-            .collect();
-        solid.sort_unstable_by_key(|&[x, y]| (y, x));
-        solid
+        (0..ROWS)
+            .flat_map(|y| (0..u16::from(COLUMNS)).map(move |x| [x, y]))
+            .filter(|&at| self.grid.get(cell(at)).expect("a cell").kind == CellKind::Solid)
+            .collect()
     }
 }
 
@@ -430,35 +411,26 @@ fn every_observation_holds() {
     for record in &file.observation {
         match record.id.as_str() {
             "R-entry-setup" => {
-                for step in [
-                    ViewStep::LineEffectsReleased,
-                    ViewStep::RoomBuilt,
-                    ViewStep::ShaftEntrySetup,
-                ] {
-                    view = step.apply(view);
+                for call in [RoomCall::LeaveRoom, BUILD_ROOM, RoomCall::FetchContents] {
+                    view = after_call(view, call);
                 }
+                view = after_door_setup(view, DoorRule::ToCeresElevatorShaft);
                 let setup = start_room_setup(
                     ShaftVersion::Escape,
                     CLOSING_PLACEMENT_TOP,
-                    &shaft.grid,
+                    &mut shaft.grid,
                     FirstBlockScriptTurn::Later,
                 );
-                let RoomSetup::Sealed {
-                    cells,
-                    placement: next,
-                    ..
-                } = setup
-                else {
+                let Some(RoomSetup::Sealed(next)) = setup else {
                     panic!("the escape version seals the door");
                 };
-                shaft.grid.change(*cells);
                 placement = next;
                 haze = HazeRecord::Placed;
             }
             "R-placement-retired" => placement = block_script_turn(placement),
-            "R-exit-split-ends" => view = ViewStep::LineEffectsReleased.apply(view),
-            "R-exit-built" => view = ViewStep::RoomBuilt.apply(view),
-            "R-exit-setup" => view = ViewStep::ShaftExitSetup.apply(view),
+            "R-exit-split-ends" => view = after_call(view, RoomCall::LeaveRoom),
+            "R-exit-built" => view = after_call(view, BUILD_ROOM),
+            "R-exit-setup" => view = after_door_setup(view, DoorRule::FromCeresElevatorShaft),
             other => panic!("unknown observation {other}"),
         }
         let id = &record.id;
