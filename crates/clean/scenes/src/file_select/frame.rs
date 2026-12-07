@@ -1,10 +1,11 @@
 use types::file_select::{FileSelectStage, FileSelectState, MenuPhase, WayOut};
 use types::{ControllerButton, FrameEnd, Set};
 
-use crate::file_select::input::{self, SaveMemory};
+use crate::file_select::input::SaveMemory;
 use crate::file_select::report::{FrameReport, Unsupported};
 use crate::file_select::rules::Rules;
 use crate::file_select::{choosing, confirming, fade, load};
+use crate::menu;
 
 pub fn frame_end(
     state: &mut FileSelectState,
@@ -15,7 +16,7 @@ pub fn frame_end(
     still_in(*state)?;
     let mut playing = *state;
     let mut reports = Vec::new();
-    for &pressed in input::finished_frames(&end) {
+    for &pressed in menu::finished_frames(&end) {
         still_in(playing)?;
         reports.push(finished_frame(&mut playing, pressed, save, *rules));
     }
@@ -60,9 +61,9 @@ pub fn finished_frame(
             rules.menu_brightens(),
             MenuPhase::Choosing,
         ),
-        MenuPhase::Choosing => choosing::choose(menu, input::actions(pressed), rules.helmet_turn),
+        MenuPhase::Choosing => choosing::choose(menu, menu::actions(pressed), rules.helmet_turn),
         MenuPhase::Confirming { chosen, turn_left } => {
-            confirming::turn(menu, chosen, turn_left, input::actions(pressed))
+            confirming::turn(menu, chosen, turn_left, menu::actions(pressed))
         }
         MenuPhase::Leaving => fade::frame(
             menu,

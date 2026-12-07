@@ -69,6 +69,6 @@ pub(super) fn step(
         finished,
         drawn: finished,
         end: None,
-        sounds: sounds.into_iter().map(Sound::Options).collect(),
+        sounds: sounds.into_iter().map(Sound::Menu).collect(),
     })
 }

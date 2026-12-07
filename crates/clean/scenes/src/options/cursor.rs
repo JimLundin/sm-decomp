@@ -1,7 +1,7 @@
 use types::options::{OptionsItem, SpecialItem};
 
-use crate::options::buttons::{Actions, MenuAction};
-use crate::options::frame::MenuSound;
+use crate::menu::{MenuAction, MenuSound};
+use types::Set;
 
 pub trait Ring: Copy {
     fn above(self) -> Self;
@@ -48,7 +48,7 @@ impl Ring for SpecialItem {
     }
 }
 
-pub fn moved<I: Ring>(cursor: I, actions: Actions, sounds: &mut Vec<MenuSound>) -> I {
+pub fn moved<I: Ring>(cursor: I, actions: Set<MenuAction>, sounds: &mut Vec<MenuSound>) -> I {
     let moved = if actions[MenuAction::Up] {
         cursor.above()
     } else if actions[MenuAction::Down] {

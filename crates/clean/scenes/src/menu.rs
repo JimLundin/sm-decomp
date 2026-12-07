@@ -1,18 +1,26 @@
+use core::slice;
+
 use enum_map::Enum;
-use types::{ControllerButton, Set};
+use types::{ControllerButton, FrameEnd, Set};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
-pub enum MenuAction {
+pub(crate) enum MenuAction {
+    Choose,
     Up,
     Down,
     Back,
-    Choose,
     Sideways,
 }
 
-pub type Actions = Set<MenuAction>;
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MenuSound {
+    MenuOpens,
+    CursorMoved,
+    ChoiceMade,
+    Selected,
+}
 
-const fn action(button: ControllerButton) -> Option<MenuAction> {
+const fn action_of(button: ControllerButton) -> Option<MenuAction> {
     match button {
         ControllerButton::A | ControllerButton::Start => Some(MenuAction::Choose),
         ControllerButton::B => Some(MenuAction::Back),
@@ -27,11 +35,19 @@ const fn action(button: ControllerButton) -> Option<MenuAction> {
     }
 }
 
-pub fn actions(pressed: Set<ControllerButton>) -> Actions {
+pub(crate) fn actions(pressed: Set<ControllerButton>) -> Set<MenuAction> {
     pressed
         .into_iter()
         .filter(|&(_, down)| down)
-        .filter_map(|(button, _)| action(button))
+        .filter_map(|(button, _)| action_of(button))
         .map(|action| (action, true))
         .collect()
+}
+
+pub(crate) const fn finished_frames(end: &FrameEnd) -> &[Set<ControllerButton>] {
+    match end {
+        FrameEnd::NoneFinished => &[],
+        FrameEnd::OneFinished(pressed) => slice::from_ref(pressed),
+        FrameEnd::TwoFinished(both) => both,
+    }
 }

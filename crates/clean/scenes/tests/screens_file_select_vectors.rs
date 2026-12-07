@@ -355,6 +355,7 @@ const fn sound_name(sound: MenuSound) -> &'static str {
         MenuSound::MenuOpens => "menu-opens",
         MenuSound::CursorMoved => "cursor-moved",
         MenuSound::ChoiceMade => "choice-made",
+        MenuSound::Selected => "selected",
     }
 }
 

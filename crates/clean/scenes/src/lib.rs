@@ -13,6 +13,7 @@ pub mod flashback;
 pub mod flight;
 pub mod hold;
 pub mod intro;
+pub mod menu;
 pub mod music;
 pub mod options;
 pub mod playback;

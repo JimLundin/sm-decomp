@@ -430,7 +430,7 @@ fn two_frames_finished_as_file_select_begins_play_the_loads_first_two_steps() {
         &mut state,
         end(types::FrameEnd::TwoFinished([Set::default(); 2])),
     );
-    assert_eq!(sounds, Ok(vec![Sound::FileSelect(MenuSound::MenuOpens)]));
+    assert_eq!(sounds, Ok(vec![Sound::Menu(MenuSound::MenuOpens)]));
     let State::Screens(screens) = &state else {
         panic!("the screens have stopped");
     };
@@ -488,8 +488,8 @@ fn two_frames_finished_in_the_open_menu_each_draw_and_ask_for_their_sounds() {
     assert_eq!(
         sounds,
         Ok(vec![
-            Sound::FileSelect(MenuSound::CursorMoved),
-            Sound::FileSelect(MenuSound::CursorMoved)
+            Sound::Menu(MenuSound::CursorMoved),
+            Sound::Menu(MenuSound::CursorMoved)
         ]),
         "each finished frame's sound, the first frame's first"
     );
@@ -558,7 +558,7 @@ fn counted(state: &State) -> u16 {
 
 #[test]
 fn two_frames_finished_in_the_options_play_in_turn_each_with_its_presses() {
-    use scenes::options::MenuSound;
+    use scenes::menu::MenuSound;
     use types::options::{OptionsItem, OptionsStage, OptionsState};
     let save = Begins(Some(FileBegins::Intro));
     let mut state = in_options(OptionsState {
@@ -575,7 +575,7 @@ fn two_frames_finished_in_the_options_play_in_turn_each_with_its_presses() {
     );
     assert_eq!(
         sounds,
-        Ok(vec![Sound::Options(MenuSound::CursorMoved)]),
+        Ok(vec![Sound::Menu(MenuSound::CursorMoved)]),
         "the second frame's presses are its own"
     );
     assert_eq!(

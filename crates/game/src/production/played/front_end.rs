@@ -135,8 +135,7 @@ pub struct FileStart {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Sound {
     Title(scenes::title::TuneRequest),
-    FileSelect(scenes::file_select::MenuSound),
-    Options(scenes::options::MenuSound),
+    Menu(scenes::menu::MenuSound),
     IntroMusic(MusicRequest),
     IntroClick,
     Appearance(samus_appearance::SoundOffer),

@@ -3,9 +3,10 @@ use types::file_select::FileSelectState;
 use types::title::{TitleStage, TitleState};
 
 use crate::file_select::frame;
-use crate::file_select::input::{self, SaveMemory};
+use crate::file_select::input::SaveMemory;
 use crate::file_select::report::FrameReport;
 use crate::file_select::rules::Rules;
+use crate::menu;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Beginning {
@@ -27,7 +28,7 @@ pub fn begin_after_title(
         return Beginning::TitleStillOn;
     }
     let mut state = FileSelectState::begin(title.screen);
-    let reports = input::finished_frames(&end)
+    let reports = menu::finished_frames(&end)
         .iter()
         .map(|&pressed| frame::finished_frame(&mut state, pressed, save, *rules))
         .collect();
