@@ -4,8 +4,8 @@ use super::{
 };
 use crate::production::played::intro::{self, EncounterReplies, PendingRoomCheckpoint, State};
 use crate::production::scene_mode;
-use screens_intro::intro::IntroStage;
-use screens_intro::{
+use scenes::intro::state::IntroStage;
+use scenes::intro::{
     DiscoveryRequest, FightReply, FlashbackRequest, IntroEvent, Report, Rules, TrackReply,
 };
 use types::options::Settings;
@@ -120,7 +120,7 @@ impl PlayingIntro {
         {
             let mut preview = self.scene.intro.clone();
             let frame =
-                screens_intro::begin_frame(&mut preview, true, track, &content.intro, rules);
+                scenes::intro::begin_frame(&mut preview, true, track, &content.intro, rules);
             if frame
                 .requests()
                 .any(|request| request == FlashbackRequest::StartZebesFight)

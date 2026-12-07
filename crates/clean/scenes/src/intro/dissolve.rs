@@ -1,8 +1,8 @@
-use crate::intro::{FadingColour, FadingColours, IntroStage, IntroState};
+use crate::intro::state::{FadingColour, FadingColours, IntroStage, IntroState};
 use types::{Colour, Palette};
 
-use crate::content::{Dissolve, IntroContent};
-use crate::report::{DiscoveryRequest, FlashbackRequest, IntroEvent, PictureLayout, Report};
+use crate::intro::content::{Dissolve, IntroContent};
+use crate::intro::report::{DiscoveryRequest, FlashbackRequest, IntroEvent, PictureLayout, Report};
 
 pub const DISSOLVE_FROM: u16 = 127;
 const ENCOUNTER_CLOSES_FROM: u16 = 1;

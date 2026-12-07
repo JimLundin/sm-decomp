@@ -122,7 +122,7 @@ use crate::replay::readers::ExpectedCut;
 use crate::replay::{Sources, compared, runner};
 use game::production::played::intro::{EncounterReplies, FightInput};
 use oracle_record::FrameRecord;
-use screens_intro::{
+use scenes::intro::{
     DiscoveryReply, DiscoveryRequest, IntroEvent, PictureLayout, Report, ScenePicture, TextTiles,
 };
 
@@ -343,7 +343,7 @@ impl SceneRun {
 
     fn advance(
         self,
-        content: &screens_intro::IntroContent,
+        content: &scenes::intro::IntroContent,
         began: &FrameRecord,
         previous: &FrameRecord,
         current: &FrameRecord,
@@ -362,7 +362,7 @@ impl SceneRun {
                 let (pending, report) = intro::interrupt_work_frame(
                     state,
                     controller.pressed != 0,
-                    screens_intro::TrackReply::NoneWaits,
+                    scenes::intro::TrackReply::NoneWaits,
                     content,
                     super::RULES,
                 )

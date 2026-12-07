@@ -1,28 +1,32 @@
-use crate::intro::{Baby, Caret, IntroStage, IntroState, RoomTurnCheckpoint, ScriptPlace};
+use crate::intro::state::{Baby, Caret, IntroStage, IntroState, RoomTurnCheckpoint, ScriptPlace};
 use serde::{Deserialize, Serialize};
 use types::light::Progress;
 use types::program::{self, StepIndex};
 use types::{Pair, Px};
 
-use crate::baby::{baby_crosses_the_picture, baby_leaves, baby_rises};
-use crate::content::IntroContent;
-use crate::delivery::{delivery_begins, examination_begins, page_four_begins};
-use crate::discovery::{DiscoveryReply, discovery_begins, discovery_signals, page_three_begins};
-use crate::dissolve::{Crossing, dissolve_frame};
-use crate::fade::{intro_ends, light_fades};
-use crate::flashback::{FightReply, battle_begins, fight_signals, hide_asked_in, page_two_begins};
-use crate::music::TrackReply;
-use crate::opening::{
+use crate::intro::baby::{baby_crosses_the_picture, baby_leaves, baby_rises};
+use crate::intro::content::IntroContent;
+use crate::intro::delivery::{delivery_begins, examination_begins, page_four_begins};
+use crate::intro::discovery::{
+    DiscoveryReply, discovery_begins, discovery_signals, page_three_begins,
+};
+use crate::intro::dissolve::{Crossing, dissolve_frame};
+use crate::intro::fade::{intro_ends, light_fades};
+use crate::intro::flashback::{
+    FightReply, battle_begins, fight_signals, hide_asked_in, page_two_begins,
+};
+use crate::intro::music::TrackReply;
+use crate::intro::opening::{
     first_tune, intro_begins, opening_brightens, opening_darkens, opening_loads, opening_pause,
     second_tune, second_tune_loads,
 };
-use crate::page_one::{page_one_brightens, page_one_is_made_ready, page_one_loads};
-use crate::pages::{
+use crate::intro::page_one::{page_one_brightens, page_one_is_made_ready, page_one_loads};
+use crate::intro::pages::{
     letter_is_typed, letters_glow, page_five_begins, press_turns_the_page, take_signal,
 };
-use crate::report::{DiscoveryRequest, FlashbackRequest, IntroEvent, Report, ShownPicture};
-use crate::rules::Rules;
-use crate::script::{IntroPictures, Letter, PictureName, Shows, walk};
+use crate::intro::report::{DiscoveryRequest, FlashbackRequest, IntroEvent, Report, ShownPicture};
+use crate::intro::rules::Rules;
+use crate::intro::script::{IntroPictures, Letter, PictureName, Shows, walk};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FrameInputs {

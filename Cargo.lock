@@ -81,9 +81,9 @@ dependencies = [
  "audio_transport",
  "canonical",
  "samus_appearance",
+ "scenes",
  "screens_explosion",
  "screens_flight",
- "screens_intro",
  "serde",
  "types",
  "world_blocks",
@@ -175,7 +175,6 @@ dependencies = [
  "screens_departure",
  "screens_explosion",
  "screens_flight",
- "screens_intro",
  "screens_zebes",
  "serde",
  "serde-big-array",
@@ -244,7 +243,7 @@ dependencies = [
  "data",
  "enum-map",
  "samus_appearance",
- "screens_intro",
+ "scenes",
  "serde",
  "sha2",
  "types",
@@ -474,17 +473,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "screens_intro"
-version = "0.1.0"
-dependencies = [
- "enum-map",
- "serde",
- "toml",
- "types",
- "vector_file",
-]
-
-[[package]]
 name = "screens_zebes"
 version = "0.1.0"
 dependencies = [
@@ -694,7 +682,6 @@ dependencies = [
  "screens_departure",
  "screens_explosion",
  "screens_flight",
- "screens_intro",
  "screens_zebes",
  "serde",
  "shared_random",

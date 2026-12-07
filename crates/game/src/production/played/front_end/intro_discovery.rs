@@ -1,7 +1,7 @@
 use super::super::{discovery, intro::Fault, intro_rooms as rooms};
 use super::ActorsContent;
 use crate::production::playback::{self, Playback};
-use screens_intro::DiscoveryReply;
+use scenes::intro::DiscoveryReply;
 use types::{Pair, Parity, Parts};
 
 #[derive(Clone, Debug, PartialEq, Eq)]

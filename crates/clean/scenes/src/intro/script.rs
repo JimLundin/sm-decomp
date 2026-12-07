@@ -1,4 +1,4 @@
-pub use crate::intro::{IntroPictures, Letter, PictureName, Script, Shows, Signal};
+pub use crate::intro::state::{IntroPictures, Letter, PictureName, Script, Shows, Signal};
 use types::program::{self, Cursor, Flow, Frames, NoRow};
 
 pub type Step = program::Step<IntroPictures>;

@@ -48,15 +48,15 @@ fn held_clean_states_round_trip() {
         own: types::RowColours([types::Colour::new(0x0123).unwrap(); 16]),
     });
 
-    round_trips(&screens_intro::RoomTurnAwaited::restore(
-        screens_intro::intro::RoomTurnCheckpoint {
-            hide: screens_intro::intro::FightHide::Asked,
+    round_trips(&scenes::intro::RoomTurnAwaited::restore(
+        scenes::intro::state::RoomTurnCheckpoint {
+            hide: scenes::intro::state::FightHide::Asked,
         },
     ));
-    round_trips(&screens_intro::FightReply::ReadyToReturn);
-    round_trips(&screens_intro::DiscoveryReply::ReadyForPageThree);
-    round_trips(&screens_intro::TrackReply::NoneWaits);
-    round_trips(&screens_intro::Language::Japanese);
+    round_trips(&scenes::intro::FightReply::ReadyToReturn);
+    round_trips(&scenes::intro::DiscoveryReply::ReadyForPageThree);
+    round_trips(&scenes::intro::TrackReply::NoneWaits);
+    round_trips(&scenes::intro::Language::Japanese);
 
     round_trips(&scenes::playback::Handoff::Release);
     round_trips(&scenes::playback::SceneStart::Discovery);

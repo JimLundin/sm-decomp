@@ -93,6 +93,7 @@ name = "screens-zebes"
 
 [[model]]
 name = "screens-intro"
+crate = "scenes"
 
 [[model]]
 name = "screens-flashback"

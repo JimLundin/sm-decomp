@@ -209,7 +209,7 @@ rule = "dead_code"
 reason = "read so the format is checked; the run is the same for both"
 
 [[exception]]
-path = "crates/clean/screens_intro/tests/vectors.rs"
+path = "crates/clean/scenes/tests/screens_intro_vectors.rs"
 rule = "dead_code"
 reason = "read only to refuse a source the format doesn't name"
 

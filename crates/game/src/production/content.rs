@@ -67,7 +67,7 @@ impl MovementContent {
 pub enum ProductionContent {
     Escape(Box<super::escape_departure::Content>),
     Blackout(Box<super::blackout::Content>),
-    Intro(Box<screens_intro::IntroContent>),
+    Intro(Box<scenes::intro::IntroContent>),
     IntroRooms(Box<super::played::intro_rooms::ScopedContent>),
     Flashback(Box<data::assets::flashback::Scene>),
     Playback(super::playback::Content),
@@ -87,7 +87,7 @@ pub enum ProductionContent {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ProductionRules {
     Blackout,
-    Intro(screens_intro::Rules),
+    Intro(scenes::intro::Rules),
     IntroRooms(Box<super::played::intro_rooms::ScopedRules>),
     Flashback(super::played::flashback::Rules),
     Playback,

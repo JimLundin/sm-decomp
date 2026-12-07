@@ -1,18 +1,18 @@
 use core::num::Wrapping;
 
-use crate::intro::{
+use crate::intro::state::{
     Caret, CaretScript, ClickTurn, ColourSet, EyesScript, Glow, IntroStage, IntroState, PageScript,
     ScriptPlace, TextPlace,
 };
 use types::{Pair, Px};
 
-use crate::content::IntroContent;
-use crate::dissolve::dissolve_begins;
-use crate::music::MusicRequest;
-use crate::report::{IntroEvent, Recoloured, Report};
-use crate::rules::Rules;
-use crate::scene::return_cued;
-use crate::script::{Letter, Shows, Signal, Step};
+use crate::intro::content::IntroContent;
+use crate::intro::dissolve::dissolve_begins;
+use crate::intro::music::MusicRequest;
+use crate::intro::report::{IntroEvent, Recoloured, Report};
+use crate::intro::rules::Rules;
+use crate::intro::scene::return_cued;
+use crate::intro::script::{Letter, Shows, Signal, Step};
 
 const CELL: u16 = 8;
 const GLOW_HOLD: u16 = 5;

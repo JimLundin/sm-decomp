@@ -10,7 +10,7 @@ use game::production::{
     AdvanceInput, Production, ProductionContent, ProductionOutputs, ProductionRules, ProductionSeed,
 };
 use game::state::owned::OwnedState;
-use screens_intro::Report;
+use scenes::intro::Report;
 
 pub(in crate::replay) struct Inputs {
     first: u64,
@@ -85,7 +85,7 @@ pub(in crate::replay) fn admit(case: &Case, sources: &Sources) -> Result<Admitte
         mut reading,
     } = Scenes::import(&sources.rom, Part::Flashback)?;
     let state = reading
-        .page_seed(&seed, screens_intro::intro::IntroStage::PageOneWaits)
+        .page_seed(&seed, scenes::intro::state::IntroStage::PageOneWaits)
         .map_err(|outcome| at(start, outcome))?;
     let mut controller = Controller::seeded(&seed.wram)?;
     let mut began = seed.clone();

@@ -3,11 +3,11 @@
 use core::num::Wrapping;
 
 use enum_map::EnumMap;
-use screens_intro::intro::{
+use scenes::intro::state::{
     Caret, CaretScript, ClickTurn, FadingColours, FightHide, FightVisibility, Glows, IntroStage,
     IntroState, PageScript, Pan, RoomTurnCheckpoint, ScriptPlace, StageWait, TextPlace,
 };
-use screens_intro::{
+use scenes::intro::{
     DiscoveryReply, DiscoveryRequest, DissolveSets, FightReply, FlashbackRequest,
     FrameAwaitingReply, FrameInputs, IntroContent, IntroEvent, Letter, Report, RoomTurnAwaited,
     Rules, Shows, Step, TextTiles, TrackReply, begin_frame, step,

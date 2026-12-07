@@ -1,11 +1,11 @@
-use crate::intro::{IntroStage, IntroState, PageScript, Pan};
+use crate::intro::state::{IntroStage, IntroState, PageScript, Pan};
 use serde::{Deserialize, Serialize};
 
-use crate::content::IntroContent;
-use crate::dissolve::Crossing;
-use crate::passage::{text_gives_way, text_returns};
-use crate::report::{DiscoveryRequest, IntroEvent, Report, ScenePicture};
-use crate::scene::return_cued;
+use crate::intro::content::IntroContent;
+use crate::intro::dissolve::Crossing;
+use crate::intro::passage::{text_gives_way, text_returns};
+use crate::intro::report::{DiscoveryRequest, IntroEvent, Report, ScenePicture};
+use crate::intro::scene::return_cued;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum DiscoveryReply {

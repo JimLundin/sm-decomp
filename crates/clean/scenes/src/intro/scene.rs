@@ -1,6 +1,6 @@
-use crate::intro::{ClickTurn, Glows, IntroStage, IntroState, Pan};
+use crate::intro::state::{ClickTurn, Glows, IntroStage, IntroState, Pan};
 
-use crate::report::{IntroEvent, Report, TextTiles};
+use crate::intro::report::{IntroEvent, Report, TextTiles};
 
 pub const SETTLED_PICTURE_HEIGHT: i16 = 8;
 

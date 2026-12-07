@@ -1,12 +1,12 @@
 use core::num::Wrapping;
 
-use crate::intro::{IntroState, PageScript};
+use crate::intro::state::{IntroState, PageScript};
 use types::{Pair, Px};
 
-use crate::content::IntroContent;
-use crate::dissolve::{Crossing, dissolve_begins};
-use crate::pages::begin_page;
-use crate::report::{IntroEvent, PictureLayout, Report, TextTiles};
+use crate::intro::content::IntroContent;
+use crate::intro::dissolve::{Crossing, dissolve_begins};
+use crate::intro::pages::begin_page;
+use crate::intro::report::{IntroEvent, PictureLayout, Report, TextTiles};
 
 const CARET_OFFSCREEN: Pair<Px> = Pair {
     x: Wrapping(8),

@@ -73,7 +73,7 @@ This round replaced code in `crates/game/src/production/played/`:
   IntroLendsHerEquipment parameter.
 - front_end/intro_actor.rs `Actors::equip` created the actor on the lend when there was none
   and wrote the missiles on the return; both wrote the map and the capacity. The model's lend
-  and return arms took that over. `Actors::equip` now converts `screens_intro::Equipment` into
+  and return arms took that over. `Actors::equip` now converts `scenes::intro::Equipment` into
   the model's own equipment change field for field (`missiles`, `missile_capacity`, and
   `ButtonSetting::Default` or `PlayersOwn` to the default or the player's own map), passes it
   to the model, and calls `Actor::created` when the model reports her creation. The model has

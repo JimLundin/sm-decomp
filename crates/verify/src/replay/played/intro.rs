@@ -12,12 +12,12 @@ use game::production::played::intro::{self, FightInput, FrameEnd};
 use import::intro::{ListPlaces, Places};
 use import::rom::Rom;
 use oracle_record::FrameRecord;
-use screens_intro::intro::{
+use scenes::intro::state::{
     Baby, BabyScript, Caret, CaretScript, ClickTurn, ColourSet, EyesScript, FadingColour,
     FadingColours, FightVisibility, Glow, Glows, IntroStage, IntroState, PageScript, Pan,
     ScriptPlace, Shows, StageWait, TextPlace,
 };
-use screens_intro::{
+use scenes::intro::{
     Equipment, FightReply, FlashbackRequest, IntroContent, IntroEvent, Language, MusicRequest,
     PictureLayout, Report as Frame, Rules, TextTiles, TrackReply,
 };
@@ -595,11 +595,11 @@ fn event_observation(events: &[IntroEvent]) -> Observation {
                     IntroEvent::TextUpdates(TextTiles::Resumed) => 7,
                     IntroEvent::Flashback(HideFightSamusAndShots) => 8,
                     IntroEvent::Layout(PlainText) => 9,
-                    IntroEvent::Discovery(screens_intro::DiscoveryRequest::StartDiscovery) => 10,
-                    IntroEvent::Discovery(screens_intro::DiscoveryRequest::FinishDiscovery) => 11,
-                    IntroEvent::PictureSelected(screens_intro::ScenePicture::Discovery) => 12,
-                    IntroEvent::PictureSelected(screens_intro::ScenePicture::Delivery) => 13,
-                    IntroEvent::PictureSelected(screens_intro::ScenePicture::Examination) => 14,
+                    IntroEvent::Discovery(scenes::intro::DiscoveryRequest::StartDiscovery) => 10,
+                    IntroEvent::Discovery(scenes::intro::DiscoveryRequest::FinishDiscovery) => 11,
+                    IntroEvent::PictureSelected(scenes::intro::ScenePicture::Discovery) => 12,
+                    IntroEvent::PictureSelected(scenes::intro::ScenePicture::Delivery) => 13,
+                    IntroEvent::PictureSelected(scenes::intro::ScenePicture::Examination) => 14,
                     IntroEvent::Layout(PictureLayout::PlainScene) => 15,
                     IntroEvent::Click | IntroEvent::EquipmentSet(_) => return None,
                 })

@@ -1,10 +1,10 @@
 use super::{Fault, FightInput, FrameEnd, State, admit, begins, content, play_work_frame, played};
 use data::assets::intro::{Colour, DissolveSets, Palette, Scene};
-use screens_intro::intro::{
+use scenes::intro::state::{
     ClickTurn, FadingColours, FightVisibility, Glows, IntroStage, IntroState, Shows, Signal,
     StageWait,
 };
-use screens_intro::{
+use scenes::intro::{
     Equipment, FightReply, FlashbackRequest, IntroEvent, Language, Rules, TrackReply,
 };
 
@@ -55,7 +55,7 @@ fn fading() -> State {
         colours: FadingColours::still_black(),
         dissolve: 0,
         height: 0,
-        pan: screens_intro::intro::Pan::AT_REST,
+        pan: scenes::intro::state::Pan::AT_REST,
         fight: FightVisibility::Hidden,
         baby: None,
         page: None,

@@ -556,7 +556,7 @@ impl Run {
         cut: u64,
     ) -> Result<screens::Pairs, Outcome> {
         use game::production::played::intro_rooms as rooms;
-        use screens_intro::intro::FightVisibility;
+        use scenes::intro::state::FightVisibility;
 
         let mut pairs = screens::Pairs::default();
         let discovery_selected = super::intro::delivery::discovery_selected(&record.wram)?;

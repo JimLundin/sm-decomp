@@ -46,8 +46,8 @@ pub(super) fn step(
         }
         Err(NextPiece(WayOut::IntroBegins)) => {
             let language = match menu.settings.language {
-                Language::English => screens_intro::Language::English,
-                Language::Japanese => screens_intro::Language::Japanese,
+                Language::English => scenes::intro::Language::English,
+                Language::Japanese => scenes::intro::Language::Japanese,
             };
             let begun = intro::begins(language).map_err(|_| Fault::IntroLanguage)?;
             return Ok(Stepped {
