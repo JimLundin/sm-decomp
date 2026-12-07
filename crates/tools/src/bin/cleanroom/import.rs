@@ -767,14 +767,24 @@ impl Import {
         commits: usize,
         out: &mut String,
     ) -> Result<(String, bool), String> {
-        run::image(&self.repo)?;
-        let packages = self.candidate(&scratch.join("candidate"))?;
+        let stopped = |out: &mut String, error: String| {
+            output(self.repo_git().args(["reset", "-q", "--hard", before]))?;
+            Err(format!(
+                "{out}the box couldn't lint the export's crates: {error}; nothing applied"
+            ))
+        };
+        let packages = match run::image(&self.repo)
+            .and_then(|()| self.candidate(&scratch.join("candidate")))
+        {
+            Ok(packages) => packages,
+            Err(error) => return stopped(out, error),
+        };
         let conf = scratch.join("candidate/crates/clean").display().to_string();
         let mut every = Vec::new();
         for p in &packages {
             every.extend(["-p", p.as_str()]);
         }
-        let capability = self.cargo_boxed(
+        let capability = match self.cargo_boxed(
             scratch,
             "capability",
             &[("CLIPPY_CONF_DIR", &conf)],
@@ -785,7 +795,10 @@ impl Import {
                 CAPABILITY,
             ]
             .concat(),
-        )?;
+        ) {
+            Ok(capability) => capability,
+            Err(error) => return stopped(out, error),
+        };
         if !capability.status.success() {
             out.push_str(&errors(&capability.stderr));
             output(self.repo_git().args(["reset", "-q", "--hard", before]))?;
@@ -805,7 +818,10 @@ impl Import {
             &["--", "-D", "warnings"],
         ]
         .concat();
-        let lint = self.cargo_boxed(scratch, "lint", &[], &args)?;
+        let lint = match self.cargo_boxed(scratch, "lint", &[], &args) {
+            Ok(lint) => lint,
+            Err(error) => return stopped(out, error),
+        };
         let applied = format!(
             "{}..{}",
             before.get(..9).unwrap_or(before),
