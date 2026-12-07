@@ -1639,7 +1639,7 @@ rule = "screens-discovery/DiscoveryRoomTurn"
 responsibility = "discovery"
 file = "crates/game/src/production/played/discovery.rs"
 before = "let report = self.encounter.step(state, &mut room, request, cut)?;"
-after = """let cut = if request == IntroRequest::FinishDiscovery { Cut::Unfinished } else { cut };
+after = """let cut = if request == Some(DiscoveryRequest::FinishDiscovery) { CutEnd::Unfinished } else { cut };
         let report = self.encounter.step(state, &mut room, request, cut)?;"""
 case = "discovery/egg-to-page-three"
 

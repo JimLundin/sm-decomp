@@ -35,7 +35,7 @@ impl DiscoveryRoom {
         let publication = art.turn(
             &mut encounter,
             discovery::CutEnd::Unfinished,
-            discovery::IntroRequest::StartDiscovery,
+            Some(discovery::DiscoveryRequest::StartDiscovery),
             || Err(Fault::IntroRoomTurn),
         )?;
         Ok(Self {
@@ -61,9 +61,9 @@ impl DiscoveryRoom {
     ) -> Result<DiscoveryTurn, Fault> {
         let art = content.discovery.as_ref().ok_or(Fault::DiscoveryRoom)?;
         let request = if closes {
-            discovery::IntroRequest::FinishDiscovery
+            Some(discovery::DiscoveryRequest::FinishDiscovery)
         } else {
-            discovery::IntroRequest::None
+            None
         };
         let mut sounds = Vec::new();
         let publication = art.turn(

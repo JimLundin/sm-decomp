@@ -12,7 +12,7 @@ use super::{
 use game::production::{
     Production, ProductionContent, ProductionRules, ProductionSeed,
     played::discovery::{
-        CutEnd, Discovery, DiscoveryOrder, DiscoveryState, Frame, IntroRequest, Publication,
+        CutEnd, Discovery, DiscoveryOrder, DiscoveryRequest, DiscoveryState, Frame, Publication,
         RoomView,
     },
 };
@@ -34,11 +34,11 @@ pub(super) fn completed(previous: &FrameRecord, current: &FrameRecord) -> bool {
 fn input(previous: &FrameRecord, current: &FrameRecord) -> Frame {
     let stage = word(current, 0x1f51);
     let request = if stage == 0xb250 && stage != word(previous, 0x1f51) {
-        IntroRequest::StartDiscovery
+        Some(DiscoveryRequest::StartDiscovery)
     } else if stage == 0xb3f4 && word(current, 0x1a4b) == 0 {
-        IntroRequest::FinishDiscovery
+        Some(DiscoveryRequest::FinishDiscovery)
     } else {
-        IntroRequest::None
+        None
     };
     let cut = if completed(previous, current) {
         CutEnd::Finished
@@ -97,7 +97,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
         window.cuts.clone(),
         |cut, previous, current| {
             let frame = input(previous, current);
-            if (frame.request == IntroRequest::StartDiscovery) != (cut == first) {
+            if (frame.request == Some(DiscoveryRequest::StartDiscovery)) != (cut == first) {
                 return Err(data_failure(Some(cut), "discovery room opening"));
             }
             inputs.push(frame);

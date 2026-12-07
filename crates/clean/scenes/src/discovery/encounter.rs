@@ -1,4 +1,5 @@
 use crate::cut::CutEnd;
+use crate::intro::DiscoveryRequest;
 use types::Pair;
 use types::discovery::{BabyMotion, DiscoveryOrder, DiscoveryState, Egg, Hatchling, Pulse};
 
@@ -9,13 +10,6 @@ use crate::discovery::room::DiscoveryRoom;
 use crate::discovery::rules::Rules;
 use crate::discovery::scene::{DiscoveryScene, SoundOffer};
 use crate::discovery::{pulse, shell, slime};
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum IntroRequest {
-    None,
-    StartDiscovery,
-    FinishDiscovery,
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ReadyForPageThree;
@@ -46,10 +40,11 @@ impl Encounter {
         &self,
         state: &mut DiscoveryState,
         room: &mut R,
-        request: IntroRequest,
+        request: Option<DiscoveryRequest>,
         cut: CutEnd,
     ) -> Result<Report<R::Figures>, R::Error> {
-        let placed = (request == IntroRequest::StartDiscovery && state.egg == Egg::Absent)
+        let placed = (request == Some(DiscoveryRequest::StartDiscovery)
+            && state.egg == Egg::Absent)
             .then(|| self.placed());
         let view = if cut == CutEnd::Finished
             && Self::room_turn_pending(placed.as_ref().unwrap_or(state))
@@ -68,7 +63,7 @@ impl Encounter {
             picture: Publication::Unpublished,
         };
         if let Some(view) = view {
-            if request == IntroRequest::FinishDiscovery {
+            if request == Some(DiscoveryRequest::FinishDiscovery) {
                 hide(state);
             } else {
                 self.finished_frame(state, view.centre, &mut report);
