@@ -21,7 +21,7 @@ use game::production::{
 };
 use game::state::video::{DmaChannel, Registers, VramWord};
 use oracle_record::FrameRecord;
-use screens_departure::EntryDoor;
+use scenes::departure::EntryDoor;
 use types::supplies::{Ammo, ReserveMode};
 
 fn bytes(field: &str, bytes: Vec<u8>) -> Observation {

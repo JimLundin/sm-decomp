@@ -124,7 +124,7 @@ pub(in crate::replay) fn check_placement_and_maps(
 pub(in crate::replay) fn origin(
     station: &game::production::played::explosion::State,
     record: &FrameRecord,
-) -> Result<(Carry, screens_departure::DepartureState), Outcome> {
+) -> Result<(Carry, scenes::departure::DepartureState), Outcome> {
     let (room, door, area, maps, shadow) = room(record)?;
     let carry = Carry {
         room,
@@ -151,7 +151,7 @@ pub(in crate::replay) fn origin(
             ..Video::default()
         },
     };
-    let dispatched = screens_departure::DepartureState::dispatched(departure::entry_door(door));
+    let dispatched = scenes::departure::DepartureState::dispatched(departure::entry_door(door));
     Ok((carry, dispatched))
 }
 

@@ -164,7 +164,7 @@ impl Shaft {
         Ok(Cinematics {
             run: departure::Run::from_station(
                 station,
-                screens_departure::DepartureState::dispatched(departure::entry_door(
+                scenes::departure::DepartureState::dispatched(departure::entry_door(
                     self.entry_door,
                 )),
                 carry,

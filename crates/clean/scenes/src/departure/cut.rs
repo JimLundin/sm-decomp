@@ -3,7 +3,7 @@ use types::ceres_blackout::FinishedPasses;
 use types::colour_effects::ColourEffectsState;
 use types::zebes::SubtitleChoice;
 
-use crate::state::FlightDestination;
+use crate::departure::state::FlightDestination;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CutEnd {

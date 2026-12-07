@@ -1,6 +1,6 @@
 #![cfg(test)]
 
-use screens_departure::{
+use scenes::departure::{
     CarriedDestination, Cut, CutEnd, CutTaken, DepartureScene, DepartureState, EntryDoor,
     FlightDestination, FlightStart, InheritedRun, LoadAsk, LoadOpening, LoadStage, LoaderWork,
     NextCut, RandomDraw, SceneReport, StationCuts, StationHandsOn, StationStage, take_cut,
