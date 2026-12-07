@@ -320,7 +320,7 @@ const INVENTED: Admission = Admission {
 fn refusal(change: impl FnOnce(&mut State, &mut Content)) -> Result<(), Inadmissible> {
     let (mut audio, mut content) = (new_audio(), invented_content());
     change(&mut audio, &mut content);
-    INVENTED.state(&audio, &content)
+    INVENTED.state(&audio, &content, None)
 }
 const fn live(voice: EffectVoiceId, cursor: usize) -> PartState {
     PartState::Live(LivePart {
@@ -669,4 +669,18 @@ fn a_rumble_on_release_still_observes_the_hold() {
     );
     assert!(sender.sender.queue.cues().is_empty());
     assert_eq!(sender.request, Request::Cue(CueId::ShaftExplosion));
+}
+#[test]
+fn admission_refuses_a_saved_reply_identity_other_than_the_resident_one() {
+    let (audio, content) = (new_audio(), invented_content());
+    let resident = audio.resident_music_reply.clone();
+    assert_eq!(INVENTED.state(&audio, &content, Some(&resident)), Ok(()));
+    let other = ResidentMusicReply {
+        original_byte: resident.original_byte.wrapping_add(1),
+        ..resident
+    };
+    assert_eq!(
+        INVENTED.state(&audio, &content, Some(&other)),
+        Err(Inadmissible::ResidentReply)
+    );
 }

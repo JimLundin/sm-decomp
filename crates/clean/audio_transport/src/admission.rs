@@ -1,13 +1,14 @@
 use crate::audio::{
     Content, CueId, EffectClip, EffectPartContent, EffectVoiceId, GroupState, MusicEvent,
-    PartState, Playback, Request, SenderProgress, SongMix, SongState, SoundGroup, State,
-    TrackContent, TrackPosition,
+    PartState, Playback, Request, ResidentMusicReply, SenderProgress, SongMix, SongState,
+    SoundGroup, State, TrackContent, TrackPosition,
 };
 use crate::music::fractional;
 use std::collections::BTreeSet;
 const MOST_ECHO_LEVEL: u8 = 127;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Inadmissible {
+    ResidentReply,
     SongGraph,
     EffectContent,
     SavedSong,
@@ -39,7 +40,15 @@ impl Admission {
         }
         Ok(())
     }
-    pub fn state(self, state: &State, content: &Content) -> Result<(), Inadmissible> {
+    pub fn state(
+        self,
+        state: &State,
+        content: &Content,
+        resident: Option<&ResidentMusicReply>,
+    ) -> Result<(), Inadmissible> {
+        if resident.is_some_and(|reply| *reply != state.resident_music_reply) {
+            return Err(Inadmissible::ResidentReply);
+        }
         self.content(content)?;
         if !self.admits_song(&state.song, content) {
             return Err(Inadmissible::SavedSong);
