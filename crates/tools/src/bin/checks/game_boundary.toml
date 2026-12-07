@@ -193,7 +193,7 @@ decisions = 13
 decisions = 34
 
 ["crates/game/src/production/played/samus.rs"]
-decisions = 12
+decisions = 11
 
 ["crates/game/src/production/played/samus_picture.rs"]
 decisions = 6

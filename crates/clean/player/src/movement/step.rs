@@ -1,3 +1,4 @@
+use crate::appearance::DashReport;
 use crate::movement::change::{PoseChange, Selection};
 use crate::movement::chart::{Choice, Decider};
 use crate::movement::getaway::{DeferredMotion, Getaway};
@@ -167,9 +168,11 @@ impl Samus {
             placed: change.placed,
             position_after_moves: made.left.position,
             rising: self.vertical.rising(),
-            dashing_after_moves: made.left.run.dashing,
-            dash_began: start.run.dashing == Dashing::Off && made.ran,
-            dash_lost: dashed && self.run.dashing == Dashing::Off,
+            dash: DashReport {
+                dashing_after_moves: made.left.run.dashing == Dashing::On,
+                began: start.run.dashing == Dashing::Off && made.ran,
+                lost: dashed && self.run.dashing == Dashing::Off,
+            },
             handed_over: change.handed_over,
             heading_down: made.left.vertical.heading_down(),
             vertical_speed_after_moves: made

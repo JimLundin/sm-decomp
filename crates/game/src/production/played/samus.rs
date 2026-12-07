@@ -4,9 +4,9 @@ use crate::production::animation;
 use crate::production::connected::inputs::Inputs;
 use crate::production::world::Refusal;
 use core::num::Wrapping;
-use player::appearance::{Ahead, DashReport, Figure, MissingClip, MoveEvent};
+use player::appearance::{Ahead, Figure, MissingClip, MoveEvent};
 use player::movement::{
-    Dashing, DrawnJumpHistory, JumpButton, JumpHeld, Outcome, StandingAnimation, Unmoved, WallTest,
+    DrawnJumpHistory, JumpButton, JumpHeld, Outcome, StandingAnimation, Unmoved, WallTest,
 };
 use serde::{Deserialize, Serialize};
 use types::{Parts, Pose, Px, Set};
@@ -402,12 +402,7 @@ fn turn_animation_inputs(
         figure: start,
         figure_after: after,
         moves,
-        dash: DashReport {
-            dashing_after_moves: outcome.dashing_after_moves == Dashing::On,
-            began: outcome.dash_began,
-            lost: outcome.dash_lost,
-        }
-        .dash(),
+        dash: outcome.dash.dash(),
         run_held: inputs.held.any(types::button::RUN),
         heading_down: outcome.heading_down,
         vertical_speed: outcome.vertical_speed_after_moves,
