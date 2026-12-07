@@ -3,7 +3,7 @@ use scenes::flight::state::{
     Keystroke, MusicRequest, RushSpeed, Scene, SceneSetup, SceneTurn, SpriteLooks, TuneDelay,
     WholePlace,
 };
-use scenes::flight::{MusicQueue, Rules};
+use scenes::flight::{Rules, TrackReply};
 use types::light::ScreenLight;
 use types::program::{Frames, Program, Step};
 use types::{
@@ -45,7 +45,7 @@ fn scene() -> Scene {
     }
 }
 
-const CLEAR: FrameEnd = FrameEnd::Finished(MusicQueue::Clear);
+const CLEAR: FrameEnd = FrameEnd::Finished(TrackReply::NoneWaits);
 
 #[test]
 fn the_setup_reports_music_requests_in_order() {

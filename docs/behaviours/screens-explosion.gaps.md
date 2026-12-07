@@ -9,7 +9,7 @@ the domain a gap belongs to.
 `game::production::played::explosion` runs the model. The departure holds the scene's State beside
 the display's palette and the colour effects' State, and steps a copy of both each cut, committing
 them with the cut's outputs only once every consumer accepts. Each cut gives the scene T1's
-completion and U1's music reply as a `MusicBusy` value. The scene's `StopColourEffects` and
+completion and U1's music reply as a `TrackReply` value. The scene's `StopColourEffects` and
 `StartColourEffect` go to
 `effects::palette::play_cut` in the order the scene asks, the start carrying the
 `ColourEffectRef` the scene's content names, then one advance for each frame the cut finished. The

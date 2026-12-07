@@ -124,7 +124,11 @@ pub(super) fn timing(previous: &FrameRecord, record: &FrameRecord) -> Result<Cut
     let frames = u8::try_from(word(record, FINISHED)?.wrapping_sub(word(previous, FINISHED)?))
         .map_err(|_| data_failure(Some(record.index), "station finished frames"))?;
     Ok(Cut::Finished {
-        music_busy: busy,
+        music: if busy {
+            scenes::explosion::TrackReply::TrackWaits
+        } else {
+            scenes::explosion::TrackReply::NoneWaits
+        },
         frames,
     })
 }

@@ -5,12 +5,12 @@ pub use picture::{Fault as PictureFault, publish};
 use super::frame;
 use crate::production::scene_mode;
 use scenes::flight::state::{Scene, State};
-use scenes::flight::{FrameReport, MusicQueue, RandomDraws, Rules, step};
+use scenes::flight::{FrameReport, RandomDraws, Rules, TrackReply, step};
 use types::light::ScreenLight;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FrameEnd {
-    Finished(MusicQueue),
+    Finished(TrackReply),
     Lagged,
 }
 

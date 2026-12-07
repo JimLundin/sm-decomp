@@ -12,8 +12,8 @@ use scenes::explosion::state::{
     PieceOffset, PlaneView, SkyContent, SpacePalette, SpriteDrawing, StationFlashStyle,
 };
 use scenes::explosion::{
-    CutEnd, DrawSubject, HoldFrames, MapRegion, MusicBusy, MusicDelay, MusicRequest, PiecePlace,
-    PublishedPicture, Rules, SceneDraw, SceneEvent, backdrop_frame, draws, step,
+    CutEnd, DrawSubject, HoldFrames, MapRegion, MusicDelay, MusicRequest, PiecePlace,
+    PublishedPicture, Rules, SceneDraw, SceneEvent, TrackReply, backdrop_frame, draws, step,
 };
 use serde::Deserialize;
 use types::colour_effects::ColourEffectRef;
@@ -126,8 +126,12 @@ impl Vector {
 }
 
 impl Vector {
-    fn music(&self) -> MusicBusy {
-        MusicBusy(self.music_busy.unwrap_or(true))
+    fn music(&self) -> TrackReply {
+        if self.music_busy.unwrap_or(true) {
+            TrackReply::TrackWaits
+        } else {
+            TrackReply::NoneWaits
+        }
     }
 }
 
@@ -852,7 +856,7 @@ fn imported_asteroid_motion_wraps_a_negative_fraction_after_addition() {
     let report = step(
         &mut state,
         CutEnd::Finished,
-        MusicBusy(true),
+        TrackReply::TrackWaits,
         &scene,
         Rules::SPACE_REFERENCE,
     )
@@ -889,7 +893,7 @@ fn an_imported_blank_holds_while_drifting_then_jumps_to_end() {
         let report = step(
             state,
             CutEnd::Finished,
-            MusicBusy(true),
+            TrackReply::TrackWaits,
             &scene,
             Rules::SPACE_REFERENCE,
         )

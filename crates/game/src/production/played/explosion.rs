@@ -2,8 +2,8 @@ use data::assets::explosion::Station;
 use effects::palette::Request;
 use scenes::explosion::state::{ExplosionStage, ExplosionState};
 use scenes::explosion::{
-    CutEnd, MapRegion, MusicBusy, OriginOutsideRows, PiecePlace, PublishedPicture, SceneDraw,
-    SceneEvent,
+    CutEnd, MapRegion, OriginOutsideRows, PiecePlace, PublishedPicture, SceneDraw, SceneEvent,
+    TrackReply,
 };
 use serde::{Deserialize, Serialize};
 use types::Pair;
@@ -16,7 +16,7 @@ use crate::state::video::{NmiBatch, Oam};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Cut {
     Unfinished,
-    Finished { music_busy: bool, frames: u8 },
+    Finished { music: TrackReply, frames: u8 },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -122,11 +122,9 @@ impl State {
             return Err(Fault::ZebesFlight);
         }
         let (completion, music, frames) = match cut {
-            Cut::Unfinished => (CutEnd::Unfinished, MusicBusy(false), 0),
+            Cut::Unfinished => (CutEnd::Unfinished, TrackReply::NoneWaits, 0),
             Cut::Finished { frames: 0, .. } => return Err(Fault::State),
-            Cut::Finished { music_busy, frames } => {
-                (CutEnd::Finished, MusicBusy(music_busy), frames)
-            }
+            Cut::Finished { music, frames } => (CutEnd::Finished, music, frames),
         };
         let mut next = self.clone();
         let report = scenes::explosion::step(

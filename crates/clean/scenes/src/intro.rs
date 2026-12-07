@@ -18,12 +18,13 @@ mod script;
 pub mod state;
 
 pub use crate::fade_rhythm::Rules;
+pub use crate::music::TrackReply;
 pub use content::{Dissolve, DissolveSets, IndexedColour, IntroContent};
 pub use discovery::DiscoveryReply;
 pub use flashback::FightReply;
 pub use frame::{FrameAwaitingReply, FrameInputs, RoomTurnAwaited, begin_frame, step};
 pub use language::{Language, Unsupported, plays};
-pub use music::{MusicRequest, TrackReply, Tune};
+pub use music::{MusicRequest, Tune};
 pub use report::{
     ButtonSetting, DiscoveryRequest, Equipment, FlashbackRequest, IntroEvent, PictureLayout,
     Recoloured, Report, ScenePicture, ShownPicture, TextTiles,
