@@ -347,7 +347,7 @@ struct Run<'a> {
     drawing: ridley::flyby::Drawing,
     warning_picture: warning::Picture,
     picture_scope: PictureScope,
-    slopes: world_blocks::SlopeShapes,
+    slopes: tilemap::SlopeShapes,
     witnesses: &'a witnesses::Witnesses,
     return_timing: return_timing::ReturnTiming,
     cartridge: Option<power_on::LiveCartridge>,

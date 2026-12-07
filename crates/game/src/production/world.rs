@@ -1,6 +1,6 @@
 use core::num::NonZeroU16;
+use tilemap::{BodySpan, CellMet, RoomContent, SpanStart};
 use types::{Block, Cell, GridCell, Hitbox, Pair, Span, Way, World};
-use world_blocks::{BodySpan, CellMet, RoomContent, SpanStart};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Refusal {
@@ -18,14 +18,14 @@ pub enum WorldFault {
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(try_from = "SavedWorld", into = "SavedWorld")]
 pub struct MovementWorld {
-    cells: world_blocks::RoomCells,
+    cells: tilemap::RoomCells,
     content: RoomContent,
     enemies: Vec<Hitbox>,
 }
 
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 struct SavedWorld {
-    cells: world_blocks::RoomCells,
+    cells: tilemap::RoomCells,
     content: RoomContent,
     enemies: Vec<Hitbox>,
 }
@@ -51,7 +51,7 @@ impl From<MovementWorld> for SavedWorld {
 
 impl MovementWorld {
     pub fn new(
-        cells: world_blocks::RoomCells,
+        cells: tilemap::RoomCells,
         content: RoomContent,
         enemies: Vec<Hitbox>,
     ) -> Result<Self, WorldFault> {
@@ -88,7 +88,7 @@ impl MovementWorld {
     }
 
     #[must_use]
-    pub const fn cells(&self) -> &world_blocks::RoomCells {
+    pub const fn cells(&self) -> &tilemap::RoomCells {
         &self.cells
     }
 
@@ -127,7 +127,7 @@ impl MovementWorld {
         self.cells.get(at).is_some()
     }
 
-    pub(crate) const fn cells_mut(&mut self) -> &mut world_blocks::RoomCells {
+    pub(crate) const fn cells_mut(&mut self) -> &mut tilemap::RoomCells {
         &mut self.cells
     }
 
@@ -136,9 +136,9 @@ impl MovementWorld {
             .zip(NonZeroU16::new(span.length.get()))
             .map_or_else(Vec::new, |(first, length)| {
                 let way = match span.way {
-                    types::SpanWay::Down => world_blocks::SpanWay::Down,
-                    types::SpanWay::Left => world_blocks::SpanWay::Left,
-                    types::SpanWay::Right => world_blocks::SpanWay::Right,
+                    types::SpanWay::Down => tilemap::SpanWay::Down,
+                    types::SpanWay::Left => tilemap::SpanWay::Left,
+                    types::SpanWay::Right => tilemap::SpanWay::Right,
                 };
                 let body = BodySpan { first, way, length };
                 self.cells.meets(&self.content, body)

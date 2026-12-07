@@ -94,7 +94,7 @@ pub struct NewGameBegins<'a> {
     pub run: crate::production::room_loading::Run<'a>,
     pub colours: Palette,
     pub hud: interface_hud::HudState,
-    pub screens: [types::ScreenKind; world_blocks::SCREEN_COUNT],
+    pub screens: [types::ScreenKind; tilemap::SCREEN_COUNT],
 }
 
 fn whole(place: Pair<types::Px>) -> Pair<types::Fixed> {

@@ -209,7 +209,7 @@ screen-fixed layer that shows the HUD and message box.
 
 `exact::tilemap::TileQueue` is the encoder for the VRAM write queue. The overlay's rows are one
 upload read from the HUD's buffer. The order of the queue and what its capacity drops are
-behaviour that world_blocks' spec gives; the encoder lays out each entry.
+behaviour that world-blocks' spec gives; the encoder lays out each entry.
 
 A line of blocks the camera brings into view is a `game::intent::LayerExposure`: the layer, a
 column (16 blocks down) or a row (17 across), its first block in the layer's level and the

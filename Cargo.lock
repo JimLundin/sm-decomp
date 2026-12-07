@@ -83,8 +83,8 @@ dependencies = [
  "samus_appearance",
  "scenes",
  "serde",
+ "tilemap",
  "types",
- "world_blocks",
  "world_intro_rooms",
 ]
 
@@ -171,9 +171,9 @@ dependencies = [
  "serde",
  "serde-big-array",
  "shared_random",
+ "tilemap",
  "types",
  "weapons_projectiles",
- "world_blocks",
  "world_camera",
  "world_doors",
  "world_intro_rooms",
@@ -238,8 +238,8 @@ dependencies = [
  "scenes",
  "serde",
  "sha2",
+ "tilemap",
  "types",
- "world_blocks",
 ]
 
 [[package]]
@@ -504,6 +504,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "tilemap"
+version = "0.1.0"
+dependencies = [
+ "enum-map",
+ "serde",
+ "toml",
+ "types",
+ "vector_file",
+]
+
+[[package]]
 name = "toml"
 version = "1.2.1+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -606,10 +617,10 @@ dependencies = [
  "scenes",
  "serde",
  "shared_random",
+ "tilemap",
  "toml",
  "types",
  "weapons_projectiles",
- "world_blocks",
  "world_camera",
  "world_doors",
  "world_intro_rooms",
@@ -632,17 +643,6 @@ name = "winnow"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8c3b93199df0ab874cdf0c6a94f0a0dc3423fe41f1cafb62b8bd7b1deb277aef"
-
-[[package]]
-name = "world_blocks"
-version = "0.1.0"
-dependencies = [
- "enum-map",
- "serde",
- "toml",
- "types",
- "vector_file",
-]
 
 [[package]]
 name = "world_camera"

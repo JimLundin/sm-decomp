@@ -13,7 +13,7 @@ types = { path = "../clean/types" }
 world_intro_rooms = { path = "../clean/world_intro_rooms" }
 scenes = { path = "../clean/scenes" }
 audio_transport = { path = "../clean/audio_transport" }
-world_blocks = { path = "../clean/world_blocks" }
+tilemap = { path = "../clean/tilemap" }
 serde = { workspace = true, features = ["derive"] }
 
 [lints]

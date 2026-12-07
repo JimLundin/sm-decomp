@@ -114,7 +114,7 @@ fn advance_without_enqueue(owner: &mut Production, input: Input<'_>) -> Box<Outp
 fn graphics_and_contact_obey_separate_permissions() {
     let air = data::level::cell::room_cell(data::level::Block::default(), None).unwrap();
     let open = MovementWorld::new(
-        world_blocks::RoomCells::new(128, vec![air; 12_800]).unwrap(),
+        tilemap::RoomCells::new(128, vec![air; 12_800]).unwrap(),
         game::production::room_loading::content([]),
         vec![],
     )

@@ -5,14 +5,14 @@ use crate::{
     MetRow, SlopeRow, SquareRow, SurfaceRow, True, cell, differ, flip, met, plain, slope_shape,
 };
 use serde::{Deserialize, Serialize};
+use tilemap::{
+    CellMet, DoorContact, DoorExit, DoorLeads, DoorRefusal, MissingShape, MotionRefusal, RoomCells,
+    RoomContent, RoomWorld, SlopeShapes,
+};
 use types::room_cell::{CellKind, DoorPlace, Mark, ShapeNumber, SlopeMark, TerrainGeometry};
 use types::{
     Block, Cell, DoorwayId, Fixed, GridCell, Heading, Pair, Parts, Span, SpanLength, SpanWay, Way,
     World, ZERO, fixed,
-};
-use world_blocks::{
-    CellMet, DoorContact, DoorExit, DoorLeads, DoorRefusal, MissingShape, MotionRefusal, RoomCells,
-    RoomContent, RoomWorld, SlopeShapes,
 };
 
 type At = (u16, u16);
@@ -604,7 +604,7 @@ struct TerrainSurface {
 }
 
 impl TerrainRow {
-    fn shape(&self) -> (ShapeNumber, world_blocks::SlopeShape) {
+    fn shape(&self) -> (ShapeNumber, tilemap::SlopeShape) {
         let (key, row) = match self {
             Self::Square(row) => (row.key, SlopeRow::Square(SquareRow { square: row.square })),
             Self::Surface(row) => (

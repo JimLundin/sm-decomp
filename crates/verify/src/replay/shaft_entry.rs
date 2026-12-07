@@ -212,8 +212,8 @@ fn grid(width: u16, cells: impl IntoIterator<Item = ([u8; 2], u8)>) -> Vec<u8> {
 
 fn live_grid(
     state: &State,
-    cells: &world_blocks::RoomCells,
-    slopes: &world_blocks::SlopeShapes,
+    cells: &tilemap::RoomCells,
+    slopes: &tilemap::SlopeShapes,
 ) -> Result<Vec<u8>, Outcome> {
     let mut bytes = u16::from(cells.width()).to_le_bytes().to_vec();
     for (index, cell) in cells.cells().iter().enumerate() {
@@ -244,8 +244,8 @@ const fn placement(placement: DoorPlacement) -> Option<[u16; 2]> {
 
 pub(super) fn fields(
     state: &State,
-    cells: &world_blocks::RoomCells,
-    slopes: &world_blocks::SlopeShapes,
+    cells: &tilemap::RoomCells,
+    slopes: &tilemap::SlopeShapes,
 ) -> Result<Vec<Observation>, Outcome> {
     let view = state.view;
     Ok(vec![
@@ -310,9 +310,8 @@ mod tests {
     #[test]
     fn shaft_grid_projection_checks_the_resolved_mark_even_after_a_seal() {
         let geometry = [[true, false], [false, false]];
-        let slopes = world_blocks::SlopeShapes(
-            [(ShapeNumber(4), world_blocks::SlopeShape::Square(geometry))].into(),
-        );
+        let slopes =
+            tilemap::SlopeShapes([(ShapeNumber(4), tilemap::SlopeShape::Square(geometry))].into());
         let source = Slope {
             shape: 4,
             bit5: true,
@@ -329,7 +328,7 @@ mod tests {
             look: types::Look::default(),
             mark: Mark::Slope(mark),
         };
-        let admit = |cell| world_blocks::RoomCells::new(1, vec![cell]).unwrap();
+        let admit = |cell| tilemap::RoomCells::new(1, vec![cell]).unwrap();
         assert_eq!(
             live_grid(&state, &admit(original.clone()), &slopes).unwrap(),
             [1, 0, 0, 0x80, 0x64]

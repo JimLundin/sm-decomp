@@ -156,7 +156,7 @@ impl State {
     pub fn fetch(
         &mut self,
         setup: Setup,
-        cells: &mut world_blocks::RoomCells,
+        cells: &mut tilemap::RoomCells,
     ) -> Result<(), super::room_loading::LoadFault> {
         let geometry = super::room_loading::LoadFault::Geometry;
         let sealed = match setup.room {
@@ -209,7 +209,7 @@ impl State {
     }
 }
 
-struct Grid<'a>(&'a world_blocks::RoomCells);
+struct Grid<'a>(&'a tilemap::RoomCells);
 
 impl RoomGrid for Grid<'_> {
     fn cell(&self, at: types::Cell) -> RoomCell {

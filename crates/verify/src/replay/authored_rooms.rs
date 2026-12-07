@@ -107,7 +107,7 @@ fn load_through(
             ceres: boss_ceres_ridley::Stage::Calm,
         },
         rooms,
-        &[types::ScreenKind::Closed; world_blocks::SCREEN_COUNT],
+        &[types::ScreenKind::Closed; tilemap::SCREEN_COUNT],
     )
 }
 

@@ -1,10 +1,10 @@
 use import::rom::{Lorom, Rom, RomAddress};
-use types::room_cell::{CellKind, Mark, ReactionName};
-use types::{Cell, Heading, Pair, ScreenKind, Way};
-use world_blocks::{
+use tilemap::{
     Direction, Frame, Line, Meeting, OtherParts, Place, Places, Report, Request, RoomCells,
     RoomContent, Rules, Run, SCREEN_COUNT, Screens, ScreensSize, State, View,
 };
+use types::room_cell::{CellKind, Mark, ReactionName};
+use types::{Cell, Heading, Pair, ScreenKind, Way};
 
 const CRUMBLE: &str = "crumble-1x1-regrows";
 const AT: Cell = Pair { x: 1, y: 1 };
@@ -122,7 +122,7 @@ fn native_block_import_runs_to_retirement() {
             "cell at turn {turn}"
         );
         assert!(matches!(cell.mark, Mark::Reacting(_)));
-        let place = &state.places.0[world_blocks::PLACE_COUNT - 1];
+        let place = &state.places.0[tilemap::PLACE_COUNT - 1];
         if turn == 51 {
             assert_eq!(*place, Place::Free);
         } else {

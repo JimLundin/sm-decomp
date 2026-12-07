@@ -296,7 +296,7 @@ fn a_new_games_start_loads_its_default_version_over_the_goal_it_began_with() {
         },
         &rooms(),
         &began,
-        &[types::ScreenKind::Closed; world_blocks::SCREEN_COUNT],
+        &[types::ScreenKind::Closed; tilemap::SCREEN_COUNT],
         &mut test_random(),
     )
     .unwrap();
@@ -323,7 +323,7 @@ fn a_new_games_start_loads_its_default_version_over_the_goal_it_began_with() {
             },
             &rooms(),
             &began,
-            &[types::ScreenKind::Closed; world_blocks::SCREEN_COUNT],
+            &[types::ScreenKind::Closed; tilemap::SCREEN_COUNT],
             &mut test_random(),
         )
         .map(|_| ()),
@@ -346,7 +346,7 @@ fn a_doorway_outside_the_world_loads_nothing() {
 }
 
 fn built(rooms: &Rooms) -> Result<super::Room, LoadFault> {
-    let before = [types::ScreenKind::Closed; world_blocks::SCREEN_COUNT];
+    let before = [types::ScreenKind::Closed; tilemap::SCREEN_COUNT];
     let progress = run_progress::Progress::default();
     let run = Run {
         progress: &progress,
@@ -398,7 +398,7 @@ fn building_the_room_gives_its_blocks_its_doors_by_cell_and_its_screens() {
         built.camera,
         CameraInputs {
             screens: core::iter::once(Screen::Short)
-                .chain([Screen::Closed; world_blocks::SCREEN_COUNT - 1])
+                .chain([Screen::Closed; tilemap::SCREEN_COUNT - 1])
                 .collect(),
             size: [1, 1],
             heights: [0x70, 0xa0],
@@ -718,7 +718,7 @@ fn a_rooms_scroll_cell_and_stand_in_start_through_the_blocks_and_a_placed_loop_i
         .0
         .iter()
         .filter_map(|place| {
-            if let world_blocks::Place::Scroll(scroll) = place {
+            if let tilemap::Place::Scroll(scroll) = place {
                 Some((scroll.cell, scroll.changes.clone()))
             } else {
                 None
@@ -729,7 +729,7 @@ fn a_rooms_scroll_cell_and_stand_in_start_through_the_blocks_and_a_placed_loop_i
         changes,
         [(
             at(3, 2),
-            vec![world_blocks::ScreenChange {
+            vec![tilemap::ScreenChange {
                 screen: at(0, 0),
                 becomes: types::ScreenKind::Closed,
             }]
