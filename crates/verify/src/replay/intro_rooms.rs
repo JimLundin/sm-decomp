@@ -502,7 +502,7 @@ pub(super) fn opening_fields(
         ));
         actual.push(quantity(
             "intro-actor.push-hold",
-            i64::from(room.actor.samus.movement.knockback.time_left.frames()),
+            i64::from(room.actor.samus.movement.knockback.time_left.get()),
         ));
         actual.extend(actor_fields(
             &room.actor,

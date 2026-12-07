@@ -9,7 +9,7 @@ lazy from checks.runtime.process import ProcessResult
 
 from sm_tools.ci.core.witnesses import failures, verdict_without_output
 from sm_tools.ci.shell import witnesses
-from sm_tools.core.engine_runner import failed_line
+from sm_tools.core.engine_runner import FAILURE_WIDTH, failed_line
 from sm_tools.shell import engine_runner, process, run_context
 from tests.receipts import saved_receipt, witness_detail
 lazy from sm_tools.core.engine_runner import BuildGroup
@@ -183,7 +183,9 @@ def test_a_failed_witness_names_its_panic_site_but_not_its_output() -> None:
 
 
 def test_the_failed_line_is_bounded() -> None:
-    long = "x" * 300
+    long = "x" * (FAILURE_WIDTH + 100)
     line = failed_line(FrozenList((long, *(f"f{n}" for n in range(6)))))
-    assert line == (f"Failed 7: {long[:197]}...; f0; f1; f2; f3; 2 more")
+    assert line == (
+        f"Failed 7: {long[: FAILURE_WIDTH - 3]}...; f0; f1; f2; f3; 2 more"
+    )
     assert failed_line(("only",)) == "Failed 1: only"

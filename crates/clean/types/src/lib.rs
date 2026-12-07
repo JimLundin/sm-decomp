@@ -232,46 +232,18 @@ pub struct SoundRequest {
     pub queue_allowance: QueueAllowance,
 }
 
-const LONGEST_PUSH: u8 = 45;
+const LONGEST_PUSH: u16 = 45;
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
-#[serde(try_from = "u8", into = "u8")]
-pub struct PushFrames(u8);
+bounded_quantity! {
+    pub struct PushFrames(Bounded<u8, 0, LONGEST_PUSH>) as u8;
+}
 
 impl PushFrames {
-    pub const NONE: Self = Self(0);
-
-    #[must_use]
-    pub const fn new(frames: u8) -> Option<Self> {
-        if frames <= LONGEST_PUSH {
-            Some(Self(frames))
-        } else {
-            None
-        }
-    }
-
-    #[must_use]
-    pub const fn frames(self) -> u8 {
-        self.0
-    }
+    pub const NONE: Self = Self(bounded::Bounded::LOWEST);
 
     #[must_use]
     pub const fn less_one(self) -> Self {
-        Self(self.0.saturating_sub(1))
-    }
-}
-
-impl TryFrom<u8> for PushFrames {
-    type Error = &'static str;
-
-    fn try_from(frames: u8) -> Result<Self, Self::Error> {
-        Self::new(frames).ok_or("a push lasts at most 45 frames")
-    }
-}
-
-impl From<PushFrames> for u8 {
-    fn from(time: PushFrames) -> Self {
-        time.frames()
+        Self(self.0.saturating_predecessor())
     }
 }
 

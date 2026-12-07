@@ -129,6 +129,10 @@ pub fn run(case: &Case, sources: &Sources) -> CaseResult {
     }
 }
 
+fn failure_text(fault: &impl std::fmt::Debug) -> String {
+    format!("{fault:?}")
+}
+
 fn data_failure(cut: Option<u64>, source: &str) -> Outcome {
     Outcome::DataFailure {
         cut,
@@ -141,14 +145,14 @@ fn sprite_refusal(
 ) -> impl FnOnce(game::production::sprite_budget::Refusal) -> Outcome {
     move |refusal| Outcome::Unsupported {
         cut,
-        dependency: format!("sprite budget {refusal:?}"),
+        dependency: format!("sprite budget {}", failure_text(&refusal)),
     }
 }
 
 fn unencodable(cut: Option<u64>) -> impl FnOnce(game::exact::save_files::Unencodable) -> Outcome {
     move |button| Outcome::Unsupported {
         cut,
-        dependency: format!("a save format word for {button:?}"),
+        dependency: format!("a save format word for {}", failure_text(&button)),
     }
 }
 
@@ -160,15 +164,15 @@ fn production_failure(cut: u64, fault: game::production::ProductionFault) -> Out
     match fault {
         game::production::ProductionFault::Connected(fault) => Outcome::Unsupported {
             cut: Some(cut),
-            dependency: format!("connected ordinary {fault:?}"),
+            dependency: format!("connected ordinary {}", failure_text(&fault)),
         },
         game::production::ProductionFault::Unsupported(dependency) => Outcome::Unsupported {
             cut: Some(cut),
-            dependency: format!("{dependency:?}"),
+            dependency: failure_text(&dependency),
         },
         game::production::ProductionFault::RoomLoad(fault) => Outcome::Unsupported {
             cut: Some(cut),
-            dependency: format!("room loading {fault:?}"),
+            dependency: format!("room loading {}", failure_text(&fault)),
         },
         game::production::ProductionFault::WrongScope => {
             data_failure(Some(cut), "production input scope")

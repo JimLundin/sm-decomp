@@ -34,6 +34,7 @@ pub fn declared(lib: &str) -> BTreeSet<String> {
             | Token::Number(_)
             | Token::TupleIndex
             | Token::Lifetime
+            | Token::Text(_)
             | Token::Punct(_) => {}
         }
     }

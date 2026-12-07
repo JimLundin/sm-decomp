@@ -24,7 +24,7 @@ pub(super) fn word(record: &FrameRecord, at: usize) -> Result<u16, Outcome> {
         .ok_or_else(|| data_failure(Some(record.index), "shaft native word"))
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 enum Overlay {
     Opening,
     Rumble { left: u16, wait: u16, next: u16 },
@@ -166,7 +166,7 @@ fn fields(
     reach_bytes.extend(reach.into_iter().flatten().flat_map(u16::to_le_bytes));
     vec![
         part("placed", vec![u8::from(placement)]),
-        part("overlay", format!("{overlay:?}").into_bytes()),
+        part("overlay", crate::replay::compare::framed(&overlay)),
         part("mounted-offsets", offsets),
         part("rotation", rotation_bytes),
         part("reach", reach_bytes),

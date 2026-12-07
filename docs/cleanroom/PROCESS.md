@@ -149,20 +149,24 @@ brief lists the files the round changed. Neither export holds `game`, `data`, `i
 rules of [MODEL §4](../architecture/MODEL.md#4-gates-and-lints) on every clean crate, the scan
 on the files the session changed, `cargo fmt --check`, `cargo clippy --workspace --all-targets
 -- -D warnings` and `cargo test --workspace`, which runs every domain's vector and spec tests.
-Decision 43 also puts in the room what CI runs on the clean crates short of replay: the
-dependency rows against the manifests, the shared-mechanism list and the specs' source
-references. Until `cleanroom test` runs them, the root runs `cargo checks crate-rules`, the
-`deny` and `mechanisms` suites and the doc links on the import's branch, and sends a failure
-back to the implementer as an import refusal.
+It also runs what CI runs on the clean crates short of replay, where a check exists: the code
+rules refuse a path dependency on anything but another clean crate or `vector_file`, it lists
+each `deny.toml` row a new dependency between clean crates needs (the import adds them), and
+it runs `cargo checks mechanisms` against the export's first commit. The specs' source
+references have no check yet: the root updates them from the implementer's report (step 7),
+and runs `cargo checks crate-rules`, the `deny` suite and the doc links on the import's branch.
 
-**What the tools do today.** `cargo cleanroom export` and `cargo cleanroom import` still build
-the single-crate export: the export holds `types`, the crate named by the domain's name with
-dashes as underscores, `vector_file`, and that domain's spec and vector file, and scaffolds that
-crate when it doesn't exist; the import applies commits to `types` and that crate only. For a
-domain whose area crate has another name, the export would make a new crate. Bringing both
-tools to this section is the first [work item](#work-items) of the resumed clean room, and no
-confined round launches before it lands. Mechanism specs, spec gates and repair lanes don't wait
-for it.
+**How the tools find the crates.** `cargo cleanroom export DOMAIN` reads the area crate from
+the domain's `[[model]]` entry in [domains.toml](../architecture/domains.toml) at the exported
+commit. It refuses a domain with no entry, or whose entry names `types` or a crate that doesn't
+exist, so the root adds a new domain's entry, naming an existing area crate, before the export. Its
+CLEANROOM.md names that crate. A review export refuses a brief that names no file under
+`crates/clean`, and leaves out every test target that reads `docs/`; it refuses one only when
+it is the last target that runs the vectors of a crate the brief names. `cargo cleanroom import DOMAIN` takes commits to the manifests and to the Rust
+files under `src/` and `tests/` of every clean crate the lane branch holds, refuses anything
+else. After the patches it commits `Cargo.lock` and the `deny.toml` wrapper rows that the
+round's new dependencies between clean crates need, and names each crates/README.md row the
+root updates after it.
 
 ## One engine, built from shared mechanisms
 
@@ -294,14 +298,14 @@ Each step names its owner, what it waits for, and its done-condition.
    last commit message and ORIG_HEAD beside them, a history that doesn't start at the export's
    commit, and a commit that touches anything but the manifests and the Rust files under `src/` and
    `tests/` of the existing clean crates (an attributes file, a build script, cargo configuration, a
-   hidden file or a new crate among them; [the tool](#the-export) still accepts only `types` and the
-   domain's crate). It then reruns the code rules on the export's head, each file read as git stores
+   hidden file or a new crate among them). It then reruns the code rules on the export's head, each file read as git stores
    it, the scan on each file the commits add or change (a hit that file didn't hold at the export's
    start is refused; the trunk's own hits don't block). The root reviews the mirror markers at the
    start of function bodies under [K10](../architecture/PRINCIPLES.md#coding-principles) and updates
    the specs' source references from the implementer's report. A manifest change that adds a
-   dependency between clean crates gets its rows in `deny.toml` and [crates](../../crates/README.md)
-   in the root's commit after the import. When the spec has Parameter entries and the domain has no
+   dependency between clean crates gets its `deny.toml` rows and `Cargo.lock` in a commit the
+   import makes after the patches, and its row in [crates](../../crates/README.md), which the import names, in the
+   root's commit after the import. When the spec has Parameter entries and the domain has no
    rule owners file, it names the file and the entries it must cover. It applies the commits to the
    lane branch, takes the branch back if the export's crates break the capability rule (clippy's
    forbidden lints), then lints every clean crate in the workspace, the trusted repeat of the
@@ -511,8 +515,8 @@ Each work issue contains:
 
 A round's work issue names the domain's area crate and the mechanism spec it builds on. A
 mechanism spec is a work issue of its own, a blocked-by link of each domain spec that states its
-rows. The first work item of the resumed clean room brings `cargo cleanroom export` and `cargo
-cleanroom import` to [the export](#the-export), and every confined round is blocked by it.
+rows. A new domain's issue adds its `[[model]]` entry, with the area crate that holds it,
+before the export, which reads the crate from it ([the export](#the-export)).
 
 The issue type is its kind: Task for a work issue, Feature for a milestone or umbrella whose work
 is its sub-issues, and Bug for a defect. An issue awaiting scope or priority has no type, and

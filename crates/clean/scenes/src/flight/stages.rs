@@ -12,8 +12,8 @@ use render::plane::{PlaneAngle, PlanePose, PlaneZoom};
 use types::program::{self, Cursor};
 use types::{Fixed, Pair, Parts};
 
+use crate::clip;
 use crate::fade_rhythm::Rules;
-use crate::flight::shows::{FlightShowOwner, PROGRAM_ENTRY};
 use crate::flight::sprites::vortex_turn;
 
 pub struct StageEvents {
@@ -137,7 +137,7 @@ fn turn_away(state: &mut State, scene: &Scene) {
         drifting: turn.sprites.map(|_, placement| placement.map(placed)),
         vortex: turn.vortex.map(|placement| VortexSprite {
             motion: placed(placement),
-            cursor: vortex_turn(PROGRAM_ENTRY, &scene.vortex),
+            cursor: vortex_turn(clip::START, &scene.vortex),
         }),
     };
 }
@@ -171,7 +171,7 @@ fn station_comes_into_view(
     rules: Rules,
 ) -> Option<TypedLetter> {
     state.pose = PLANE_AT_REST;
-    type_label(state, PROGRAM_ENTRY, label, rules)
+    type_label(state, clip::START, label, rules)
 }
 
 fn type_label(
@@ -180,7 +180,7 @@ fn type_label(
     label: &LabelProgram,
     rules: Rules,
 ) -> Option<TypedLetter> {
-    let ran = program::run(cursor, label, &mut FlightShowOwner);
+    let ran = clip::run(cursor, label);
     if let Some(after) = ran.after {
         state.stage = FlightStage::Label(after);
     } else {

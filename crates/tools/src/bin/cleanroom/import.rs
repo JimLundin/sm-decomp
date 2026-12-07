@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::fs;
 use std::hash::{DefaultHasher, Hash, Hasher};
@@ -5,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use crate::process::{Lane, git, host_git, inode, output, repo};
+use crate::rules::Edge;
 use crate::run::{self, Sandbox};
 use crate::{export, refusal, rules, scan, vocabulary};
 
@@ -253,9 +255,9 @@ fn unpack(mirror: &Mirror, rev: &str, paths: &[&str], dest: &Path) -> Result<(),
     Ok(())
 }
 
-const DENY: &str = "deny.toml";
-const PLAN: &str = "docs/architecture/domains.toml";
 const OWNERS: &str = "tools/cleanroom/adjusted_rule_owners";
+const DENY: &str = rules::DENY;
+const LOCK: &str = "Cargo.lock";
 
 fn wrappers(line: &str) -> Option<(&str, Vec<&str>, &str)> {
     let open = line
@@ -271,62 +273,34 @@ fn wrappers(line: &str) -> Option<(&str, Vec<&str>, &str)> {
     Some((head, names, tail))
 }
 
-fn register_deny(text: &str, krate: &str) -> Result<String, String> {
-    let row = |name: &str| format!("{{ crate = \"{name}\", wrappers = [");
+fn add_wrappers(text: &str, edges: &BTreeSet<Edge>) -> Result<String, String> {
+    let missing = rules::missing_rows(text, edges)?;
     let mut lines: Vec<String> = Vec::new();
-    let mut found = [false; 2];
-    let own = text
-        .lines()
-        .any(|l| l.trim_start().starts_with(&row(krate)));
     for line in text.lines() {
         let at = line.trim_start();
-        let shared = [row("types"), row("vector_file")]
+        let added: Vec<&str> = missing
             .iter()
-            .position(|r| at.starts_with(r));
-        let Some(which) = shared else {
+            .filter(|edge| at.starts_with(&format!("{{ crate = \"{}\", wrappers = [", edge.target)))
+            .map(|edge| edge.dependent.as_str())
+            .collect();
+        if added.is_empty() {
             lines.push(line.to_owned());
             continue;
-        };
-        if let Some(seen) = found.get_mut(which) {
-            *seen = true;
         }
         let (head, mut names, tail) =
             wrappers(line).ok_or_else(|| format!("{DENY}: unreadable row: {line}"))?;
-        if !names.contains(&krate) {
-            names.push(krate);
-            if which == 1 {
-                names.sort_unstable();
-            }
-        }
-        if which == 1 && !own {
-            lines.push(format!(
-                "  {}\"game\", \"verify\"], reason = \"MODEL §5: a model depends on types only\" }},",
-                row(krate)
-            ));
-        }
+        names.extend(added);
         let quoted: Vec<String> = names.iter().map(|n| format!("\"{n}\"")).collect();
         lines.push(format!("{head}{}{tail}", quoted.join(", ")));
     }
-    if found != [true; 2] {
-        return Err(format!("{DENY} has no row for types or vector_file"));
+    let edited = lines.join("\n") + "\n";
+    let left = rules::missing_rows(&edited, edges)?;
+    if let Some(edge) = left.first() {
+        return Err(format!(
+            "{edge}, and its row is not one line the import can extend"
+        ));
     }
-    Ok(lines.join("\n") + "\n")
-}
-
-fn register_model(text: &str, domain: &str) -> Result<String, String> {
-    let entry = format!("[[model]]\nname = \"{domain}\"\n");
-    if text.contains(&entry) {
-        return Ok(text.to_owned());
-    }
-    let last = text
-        .rfind("[[model]]\n")
-        .ok_or_else(|| format!("{PLAN} has no [[model]] entry"))?;
-    let end = text
-        .get(last..)
-        .and_then(|rest| rest.find("\n\n"))
-        .map_or(text.len(), |at| last.saturating_add(at).saturating_add(2));
-    let (before, after) = text.split_at(end);
-    Ok(format!("{before}{entry}\n{after}"))
+    Ok(edited)
 }
 
 fn parameter_entries(spec: &str) -> Vec<&str> {
@@ -351,13 +325,19 @@ fn parameter_entries(spec: &str) -> Vec<&str> {
     found
 }
 
-fn refused(path: &str, model: &str) -> Option<&'static str> {
-    let Some(rest) = path
-        .strip_prefix("crates/clean/types/")
-        .or_else(|| path.strip_prefix(model)?.strip_prefix('/'))
+fn refused(path: &str, crates: &[String]) -> Option<&'static str> {
+    let Some(inside) = path
+        .strip_prefix(export::CLEAN)
+        .and_then(|p| p.strip_prefix('/'))
     else {
-        return Some("is outside the shared types and the model");
+        return Some("is outside the clean crates");
     };
+    let Some((krate, rest)) = inside.split_once('/') else {
+        return Some("is not in a clean crate");
+    };
+    if !crates.iter().any(|c| c == krate) {
+        return Some("is in no existing clean crate: a round adds no crate");
+    }
     let parts: Vec<&str> = rest.split('/').collect();
     if parts.contains(&".gitattributes") {
         return Some("is an attributes file");
@@ -383,7 +363,7 @@ fn refused(path: &str, model: &str) -> Option<&'static str> {
 struct Import {
     repo: PathBuf,
     domain: String,
-    model: String,
+    crates: Vec<String>,
     mirror: Mirror,
     root: String,
 }
@@ -433,9 +413,20 @@ fn run_at(repo: &Path, lane: &Lane, name: &str) -> Result<(String, bool), String
             exported.trim()
         ));
     }
+    let plan = rules::PLAN;
+    let area = rules::area_crate(
+        &fs::read_to_string(repo.join(plan)).map_err(|e| format!("{plan}: {e}"))?,
+        name,
+    )?;
+    let crates = export::clean_crates(repo)?;
+    if area == "types" || !crates.contains(&area) {
+        return Err(format!(
+            "{plan} houses {name} in {area}, which is not an area crate on this branch"
+        ));
+    }
     let import = Import {
         domain: name.to_owned(),
-        model: format!("crates/clean/{}", name.replace('-', "_")),
+        crates,
         root: exported.trim().to_owned(),
         repo: repo.to_owned(),
         mirror,
@@ -481,7 +472,7 @@ impl Import {
             ])? {
                 let (meta, path) = line.split_once('\t').unwrap_or((&line, ""));
                 let mode = meta.split_whitespace().nth(1).unwrap_or_default();
-                if let Some(why) = refused(path, &self.model) {
+                if let Some(why) = refused(path, &self.crates) {
                     let _ = writeln!(out, "refused {short} {}: {path} {why}", subject.trim());
                     refused_any = true;
                 }
@@ -573,12 +564,6 @@ impl Import {
         host_git(&self.repo)
     }
 
-    fn cargo(&self) -> Command {
-        let mut cmd = Command::new("cargo");
-        cmd.current_dir(&self.repo);
-        cmd
-    }
-
     fn head(&self) -> Result<String, String> {
         Ok(output(self.repo_git().args(["rev-parse", "HEAD"]))?
             .trim()
@@ -592,9 +577,7 @@ impl Import {
         out: &mut String,
     ) -> Result<(String, bool), String> {
         let before = self.head()?;
-        self.scaffold(out)?;
         self.owners(out)?;
-        let scaffolded = self.head()?;
         let patches = self
             .mirror
             .git()
@@ -606,8 +589,8 @@ impl Import {
         let stdout = patches.stdout.ok_or("git format-patch gave no output")?;
         let applied = self
             .repo_git()
-            .args(["am", "-q", "--3way", "--include=crates/clean/types/*"])
-            .arg(format!("--include={}/*", self.model))
+            .args(["am", "-q", "--3way"])
+            .arg(format!("--include={}/*", export::CLEAN))
             .stdin(stdout)
             .status()
             .map_err(|e| e.to_string())?
@@ -615,70 +598,63 @@ impl Import {
         if !applied {
             let _ = self.repo_git().args(["am", "--abort"]).status();
             return Err(format!(
-                "{out}a patch didn't apply; the branch is at {scaffolded}"
+                "{out}a patch didn't apply; the branch is at {before}"
             ));
         }
-        self.applied(&before, &scaffolded, out)?;
+        self.applied(&before, out)?;
+        if let Err(error) = self.follow_manifests(out) {
+            output(self.repo_git().args(["reset", "-q", "--hard", &before]))?;
+            return Err(format!("{out}{error}; nothing applied"));
+        }
         self.clippy(scratch, &before, commits, out)
     }
 
-    fn scaffold(&self, out: &mut String) -> Result<(), String> {
-        let missing: Vec<&str> = ["crates/clean/types", self.model.as_str()]
-            .into_iter()
-            .filter(|dir| !self.repo.join(dir).join("Cargo.toml").exists())
-            .collect();
+    fn follow_manifests(&self, out: &mut String) -> Result<(), String> {
+        output(Command::new("cargo").current_dir(&self.repo).args([
+            "metadata",
+            "-q",
+            "--offline",
+            "--format-version",
+            "1",
+        ]))?;
+        let edges = rules::dependencies(&self.repo)?;
+        let text = fs::read_to_string(self.repo.join(DENY)).map_err(|e| format!("{DENY}: {e}"))?;
+        let missing = rules::missing_rows(&text, &edges)?;
         if !missing.is_empty() {
-            unpack(&self.mirror, &self.root, &missing, &self.repo)?;
-            output(
-                self.cargo()
-                    .args(["metadata", "-q", "--offline", "--format-version", "1"]),
-            )?;
-            let mut registered: Vec<&str> = Vec::new();
-            if missing.contains(&self.model.as_str()) {
-                self.register()?;
-                registered.extend([DENY, PLAN]);
-            }
-            output(
-                self.repo_git()
-                    .arg("add")
-                    .arg("--")
-                    .args(&missing)
-                    .args(&registered)
-                    .arg("Cargo.lock"),
-            )?;
-            output(self.repo_git().args([
-                "commit",
-                "-q",
-                "-m",
-                &format!(
-                    "Clean room: the empty clean crates for {}, as exported and registered [exact]",
-                    self.domain
-                ),
-            ]))?;
-            let _ = writeln!(out, "import: scaffold committed for {}", missing.join(" "));
-            if !registered.is_empty() {
-                let _ = writeln!(
-                    out,
-                    "import: registered the model in {}",
-                    registered.join(" and ")
-                );
-            }
+            fs::write(self.repo.join(DENY), add_wrappers(&text, &edges)?)
+                .map_err(|e| format!("{DENY}: {e}"))?;
         }
-        Ok(())
-    }
-
-    fn register(&self) -> Result<(), String> {
-        let read = |path: &str| {
-            fs::read_to_string(self.repo.join(path)).map_err(|e| format!("{path}: {e}"))
-        };
-        let krate = self.model.trim_start_matches("crates/clean/");
-        let edits = [
-            (DENY, register_deny(&read(DENY)?, krate)?),
-            (PLAN, register_model(&read(PLAN)?, &self.domain)?),
-        ];
-        for (path, text) in edits {
-            fs::write(self.repo.join(path), text).map_err(|e| format!("{path}: {e}"))?;
+        let followed = [DENY, LOCK];
+        let changed = output(
+            self.repo_git()
+                .args(["status", "--porcelain", "--"])
+                .args(followed),
+        )?;
+        if changed.trim().is_empty() {
+            return Ok(());
         }
+        output(self.repo_git().arg("add").arg("--").args(followed))?;
+        output(self.repo_git().args([
+            "commit",
+            "-q",
+            "-m",
+            &format!(
+                "Clean room: {DENY} and {LOCK} follow the manifests of {}'s round [exact]",
+                self.domain
+            ),
+        ]))?;
+        for edge in &missing {
+            let _ = writeln!(
+                out,
+                "import: {DENY}'s \"{}\" row now lists \"{}\"; add `{}` to the \"{}\" row of \
+                 crates/README.md's crate table",
+                edge.target, edge.dependent, edge.target, edge.dependent
+            );
+        }
+        let _ = writeln!(
+            out,
+            "import: {DENY} and {LOCK} committed as the manifests need"
+        );
         Ok(())
     }
 
@@ -697,14 +673,14 @@ impl Import {
         Ok(())
     }
 
-    fn applied(&self, before: &str, scaffolded: &str, out: &mut String) -> Result<(), String> {
+    fn applied(&self, before: &str, out: &mut String) -> Result<(), String> {
         let outside: Vec<String> =
             output(
                 self.repo_git()
-                    .args(["diff", "--name-only", scaffolded, "HEAD"]),
+                    .args(["diff", "--name-only", before, "HEAD"]),
             )?
             .lines()
-            .filter(|p| refused(p, &self.model).is_some())
+            .filter(|p| refused(p, &self.crates).is_some())
             .map(str::to_owned)
             .collect();
         let found = rules::check(&self.repo, &rules::Policy::load(&self.repo)?)?;
@@ -730,25 +706,24 @@ impl Import {
     fn candidate(&self, dir: &Path) -> Result<Vec<String>, String> {
         let head = self.head()?;
         let branch = Mirror(self.repo.clone());
-        unpack(&branch, &head, &["crates/clean"], dir)?;
-        let mut packages = Vec::new();
-        for entry in fs::read_dir(dir.join("crates/clean")).map_err(|e| e.to_string())? {
-            let path = entry.map_err(|e| e.to_string())?.path();
-            if path.join("Cargo.toml").exists()
-                && let Some(name) = path.file_name()
-            {
-                packages.push(name.to_string_lossy().into_owned());
-            }
-        }
-        packages.sort();
-        let carried: std::collections::BTreeSet<String> = packages
-            .iter()
-            .filter(|p| *p != "types")
-            .flat_map(|p| export::entries(&export::domain_of(p), export::Role::Implementer))
-            .filter(|path| !path.starts_with("crates/clean/"))
+        unpack(&branch, &head, &[export::CLEAN], dir)?;
+        let packages = export::clean_crates(dir)?;
+        let roots: Vec<&str> = export::entries(export::Role::Implementer)
+            .into_iter()
+            .filter(|root| *root != export::CLEAN)
             .collect();
-        let carried: Vec<&str> = carried.iter().map(String::as_str).collect();
-        unpack(&branch, &head, &carried, dir)?;
+        let listing = branch.text(
+            &[
+                &["ls-tree", "-r", "-z", "--name-only", &head, "--"][..],
+                &roots,
+            ]
+            .concat(),
+        )?;
+        let carried = export::carried_files(&listing);
+        if !carried.is_empty() {
+            let carried: Vec<&str> = carried.iter().map(String::as_str).collect();
+            unpack(&branch, &head, &carried, dir)?;
+        }
         export::manifest(&self.repo, &head, &packages, dir)?;
         export::vendor(&self.repo, &head, dir)?;
         Ok(packages)
@@ -792,26 +767,21 @@ impl Import {
         commits: usize,
         out: &mut String,
     ) -> Result<(String, bool), String> {
-        let package = self.model.trim_start_matches("crates/clean/");
         run::image(&self.repo)?;
         let packages = self.candidate(&scratch.join("candidate"))?;
         let conf = scratch.join("candidate/crates/clean").display().to_string();
+        let mut every = Vec::new();
+        for p in &packages {
+            every.extend(["-p", p.as_str()]);
+        }
         let capability = self.cargo_boxed(
             scratch,
             "capability",
             &[("CLIPPY_CONF_DIR", &conf)],
             &[
-                &[
-                    "clippy",
-                    "--frozen",
-                    "-p",
-                    "types",
-                    "-p",
-                    package,
-                    "--all-targets",
-                    "--no-deps",
-                    "--",
-                ][..],
+                &["clippy", "--frozen"][..],
+                &every,
+                &["--all-targets", "--no-deps", "--"],
                 CAPABILITY,
             ]
             .concat(),
@@ -823,17 +793,18 @@ impl Import {
                 "{out}the capability rule refused the export's crates; nothing applied"
             ));
         }
-        let mut args = vec![
-            "clippy",
-            "--frozen",
-            "--keep-going",
-            "--all-targets",
-            "--no-deps",
-        ];
-        for p in &packages {
-            args.extend(["-p", p]);
-        }
-        args.extend(["--", "-D", "warnings"]);
+        let args = [
+            &[
+                "clippy",
+                "--frozen",
+                "--keep-going",
+                "--all-targets",
+                "--no-deps",
+            ][..],
+            &every,
+            &["--", "-D", "warnings"],
+        ]
+        .concat();
         let lint = self.cargo_boxed(scratch, "lint", &[], &args)?;
         let applied = format!(
             "{}..{}",

@@ -1,16 +1,14 @@
 use core::num;
-use types::program::Frames;
+use types::program::{At, Cursor, Frames, Program, Step, StepIndex};
 
 use render::{Colour, RowColours};
 use types::{Pair, Parity, Px};
 
-use crate::flashback::clip;
+use crate::clip::{self, Clip, show};
 use crate::flashback::contacts::{ReturnDissolve, RoomPlay, ShotCandidate, ShotId};
 use crate::flashback::palette::{BOSS_PALETTE, FlashContents, FlashRow};
 use crate::flashback::rules::Rules;
-use crate::flashback::state::{
-    Brain, BrainPhase, BreathStep, ClipProgress, FlashBeats, PriorHits, ShakeBeats,
-};
+use crate::flashback::state::{Brain, BrainPhase, ClipImage, FlashBeats, PriorHits, ShakeBeats};
 
 pub const BRAIN_ORIGIN: Pair<Px> = Pair {
     x: num::Wrapping(56),
@@ -22,9 +20,12 @@ const WHITE: Colour = Colour::from_channels([31, 31, 31]);
 const BREATH_HOLD_BEATS: u16 = 16;
 const BREATH_HOLD: Frames = Frames::of::<BREATH_HOLD_BEATS>();
 
-const BREATH_FROM_START: ClipProgress<BreathStep> = ClipProgress {
-    step: BreathStep::First,
+const FIRST_BREATH: StepIndex = StepIndex(0);
+
+const BREATH_FROM_START: Cursor = Cursor {
+    at: At::On(FIRST_BREATH),
     hold: BREATH_HOLD,
+    counter: None,
 };
 
 pub const AT_START: Brain = Brain {
@@ -109,20 +110,20 @@ pub fn step(
     }
 }
 
-const fn next_breath(step: BreathStep) -> BreathStep {
-    match step {
-        BreathStep::First => BreathStep::Second,
-        BreathStep::Second => BreathStep::Third,
-        BreathStep::Third => BreathStep::Fourth,
-        BreathStep::Fourth => BreathStep::First,
-    }
+const BREATH_PICTURES: [ClipImage; 4] = [ClipImage(1), ClipImage(2), ClipImage(3), ClipImage(2)];
+
+pub fn breath() -> Program<Clip<ClipImage>> {
+    let pictures = BREATH_PICTURES.map(|picture| show(picture, BREATH_HOLD));
+    Program(
+        pictures
+            .into_iter()
+            .chain([Step::Goto(FIRST_BREATH)])
+            .collect(),
+    )
 }
 
 fn breathe(brain: &mut Brain) {
-    brain.breath = clip::advanced(brain.breath, |step| ClipProgress {
-        step: next_breath(step),
-        hold: BREATH_HOLD,
-    });
+    brain.breath = clip::advanced(brain.breath, &breath());
 }
 
 fn flash(brain: &mut Brain, normal_palette: RowColours) -> Option<FlashRow> {

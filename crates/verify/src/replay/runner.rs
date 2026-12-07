@@ -12,7 +12,10 @@ fn save_cut(production: &Production, cut: u64) -> Result<SavedProduction, Outcom
         .save()
         .map_err(|SaveFault::Unsupported(scope)| Outcome::Unsupported {
             cut: Some(cut),
-            dependency: format!("checkpoint codec for {scope:?}"),
+            dependency: format!(
+                "checkpoint codec for {}",
+                crate::replay::failure_text(&scope)
+            ),
         })
 }
 

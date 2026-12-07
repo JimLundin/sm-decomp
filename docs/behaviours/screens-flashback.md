@@ -50,10 +50,10 @@ The flashback model owns `EncounterState` and its encounter, animation and draw 
 | Flash replacement | Optional `FlashRow` with a row of image colours and a fill of 16 equal `Colour` values or the imported normal `RowColours` | Video palette writer |
 | Burst drawing | `BurstPlace`, `BurstSize`, image number, room position, image palette and draw rank | Video sprite producer |
 | Flash beats remaining | `FlashBeats`, 0 to 8 | BrainFlashes |
-| Mother Brain animation | `ClipStep`, with a hold in beats | BrainBreathes, ReturnToPage, output |
+| Mother Brain animation | a `program::Cursor` on its clip's rows, with a hold in beats | BrainBreathes, ReturnToPage, output |
 | Next pair | optional `RingPair`, first or second, with a hold in beats | RingsAppear, FightPictures |
-| Each ring | `RingPath`, two fixed-point pixel coordinates, `ClipStep` and hold in beats, draw rank | RingsAppear, RingsSweep, FightPictures, output |
-| Each burst | `BurstPlace` and size, a position in whole pixels, a delay or a `ClipStep` and hold in beats, draw rank | BurstsPulse, FightPictures, output |
+| Each ring | `RingPath`, two fixed-point pixel coordinates, a `program::Cursor` on its clip's rows with a hold in beats, draw rank | RingsAppear, RingsSweep, FightPictures, output |
+| Each burst | `BurstPlace` and size, a position in whole pixels, a `program::Cursor` on its clip's rows, whose first row is the delay, with a hold in beats, draw rank | BurstsPulse, FightPictures, output |
 | Room background Y | `RoomBackgroundY`, signed 16-bit whole pixels | BackgroundBobs, output |
 
 A caller can set, carry and restore this State. A live hold is positive. The pending pair reserves the foremost rank.
@@ -325,20 +325,20 @@ Cells: place, size, X and Y offset from Mother Brain in pixels, beats after the 
 ## Source references
 
 - [src/flashback/brain.rs](../../crates/clean/scenes/src/flashback/brain.rs)
-  - `BrainBreathes` (`BREATH_FROM_START`, `BREATH_HOLD`, `BREATH_HOLD_BEATS`, `breathe`,
-    `next_breath`)
+  - `BrainBreathes` (`BREATH_FROM_START`, `BREATH_HOLD`, `BREATH_HOLD_BEATS`, `BREATH_PICTURES`,
+    `FIRST_BREATH`, `breath`, `breathe`)
   - `BrainEndures` (`MissileImpact`, `Toll`, `crosses`, `endure`)
   - `BrainFlashes` (`HurtColours`, `flash`, `hurt_colours`)
   - `EncounterStarts` (`AT_START`)
   - `ReturnToPage` (`BREATH_FROM_START`, `FightCue::CuePageTwo`, `FightCue::HideSamus`,
     `shake`)
 - [src/flashback/bursts.rs](../../crates/clean/scenes/src/flashback/bursts.rs)
-  - `BurstsPulse` (`BLANK_HOLD`, `BLANK_HOLD_BEATS`, `BurstSize`, `BurstStart`, `CENTRE`,
-    `CENTRE_DELAY_BEATS`, `HIGH`, `HIGH_DELAY_BEATS`, `LARGE_IMAGE_HOLD_BEATS`, `LOW`, `LOWER_LEFT`,
-    `LOWER_LEFT_DELAY_BEATS`, `LOWER_RIGHT`, `LOWER_RIGHT_DELAY_BEATS`, `LOW_DELAY_BEATS`, module,
-    `NEAR`, `NEAR_DELAY_BEATS`, `SMALL_IMAGE_HOLD_BEATS`, `UPPER_LEFT`, `UPPER_LEFT_DELAY_BEATS`,
-    `UPPER_RIGHT`, `UPPER_RIGHT_DELAY_BEATS`, `burst_after`, `burst_start`, `image_hold`,
-    `next_burst_step`, `pulse`, `reserve`)
+- `BurstsPulse` (`BLANK_HOLD`, `BLANK_HOLD_BEATS`, `BURST_PICTURES`, `BurstSize`, `BurstStart`,
+    `CENTRE`, `CENTRE_DELAY_BEATS`, `FIRST_PICTURE`, `HIGH`, `HIGH_DELAY_BEATS`,
+    `LARGE_IMAGE_HOLD_BEATS`, `LOW`, `LOWER_LEFT`, `LOWER_LEFT_DELAY_BEATS`, `LOWER_RIGHT`,
+    `LOWER_RIGHT_DELAY_BEATS`, `LOW_DELAY_BEATS`, module, `NEAR`, `NEAR_DELAY_BEATS`,
+    `SMALL_IMAGE_HOLD_BEATS`, `UPPER_LEFT`, `UPPER_LEFT_DELAY_BEATS`, `UPPER_RIGHT`,
+    `UPPER_RIGHT_DELAY_BEATS`, `burst_clip`, `burst_start`, `image_hold`, `pulse`, `reserve`)
   - `FightPictures` (`reserve`)
 - [src/flashback/contacts.rs](../../crates/clean/scenes/src/flashback/contacts.rs)
   - `BrainEndures` (`RoomPlay::first_missile`)
@@ -350,24 +350,24 @@ Cells: place, size, X and Y offset from Mother Brain in pixels, beats after the 
   - `EncounterBeats` (module, `beat`)
   - `EncounterStarts` (module, `admit_start`, `first_beat`)
 - [src/flashback/pictures.rs](../../crates/clean/scenes/src/flashback/pictures.rs)
-  - `BrainBreathes` (`breath_image`)
-  - `BurstsPulse` (`burst_image`)
+  - `BrainBreathes` (`pictures`)
+  - `BurstsPulse` (`pictures`)
   - `EncounterStarts` (`BRAIN_ORIGIN`)
   - `FightPictures` (`BOSS_PALETTE`, `BURST_PALETTE`, module, `pictures`)
-  - `RingsAppear` (`ring_image`)
-  - `RingsSweep` (`ring_image`)
+  - `RingsAppear` (`pictures`)
+  - `RingsSweep` (`pictures`)
 - [src/flashback/ranks.rs](../../crates/clean/scenes/src/flashback/ranks.rs)
   - `FightPictures` (module, `PAIR_RANK`)
 - [src/flashback/rings.rs](../../crates/clean/scenes/src/flashback/rings.rs)
   - `EncounterStarts` (`FIRST_PAIR_DUE`, `FIRST_PAIR_WAIT_BEATS`)
   - `FightPictures` (`arrivals`)
-  - `RingsAppear` (`RING_IMAGE_HOLD`, `RING_IMAGE_HOLD_BEATS`, `RingStart`, `SECOND_PAIR_DUE`,
-    `SECOND_PAIR_WAIT_BEATS`, `after`, `arrivals`, `moving`, `next_ring_step`, `pair_paths`,
-    `ring_start`, `spawned`)
-  - `RingsSweep` (`BACK_HALF`, `FORWARD_HALF`, `HIT_TIMER_BEATS`, `RING_IMAGE_HOLD`,
-    `RING_IMAGE_HOLD_BEATS`, `RING_KNOCKBACK`, `RING_REACH`, `RING_ROWS`, `RING_ROWS_END`,
-    `RING_ROWS_TOP`, `RingEnd`, `RingKnockback`, `RingStart`, `SAMUS_EDGE`, `fate`,
-    `next_ring_step`, `reaches`, `ring_start`, `sweep`)
+  - `RingsAppear` (`FIRST_MOVING_LOOK`, `FORMING_PICTURES`, `MOVING_PICTURES`, `RING_IMAGE_HOLD`,
+    `RING_IMAGE_HOLD_BEATS`, `RingLook`, `RingStart`, `SECOND_PAIR_DUE`, `SECOND_PAIR_WAIT_BEATS`,
+    `after`, `arrivals`, `pair_paths`, `ring_clip`, `ring_start`, `spawned`)
+  - `RingsSweep` (`BACK_HALF`, `FORWARD_HALF`, `HIT_TIMER_BEATS`, `MOVING_PICTURES`,
+    `RING_IMAGE_HOLD`, `RING_IMAGE_HOLD_BEATS`, `RING_KNOCKBACK`, `RING_REACH`, `RING_ROWS`,
+    `RING_ROWS_END`, `RING_ROWS_TOP`, `RingEnd`, `RingKnockback`, `RingLook`, `RingStart`,
+    `SAMUS_EDGE`, `fate`, `reaches`, `ring_clip`, `ring_start`, `sweep`)
 - [src/flashback/rules.rs](../../crates/clean/scenes/src/flashback/rules.rs)
   - `BackgroundBobs` (`LONGEST_TRAVEL`, `REFERENCE_TRAVEL`, `Rules::shake_travel`, `ShakeTravel`)
   - `BrainEndures` (`ContactLine`, `ContactRules`, `HitThreshold`, `REFERENCE_CONTACT_LINE`,
@@ -375,12 +375,12 @@ Cells: place, size, X and Y offset from Mother Brain in pixels, beats after the 
   - `ReturnToPage` (`REFERENCE_SHAKE_HOLD`, `Rules::shake_hold`, `ShakeHold`)
 - [clean/scenes/src/flashback/state.rs](../../crates/clean/scenes/src/flashback/state.rs)
   - `BackgroundBobs` (`RoomBackgroundY`)
-  - `BrainBreathes` (`BreathStep`)
+  - `BrainBreathes` (`Brain::breath`)
   - `BrainEndures` (`BrainPhase::Endures`, `PriorHits`)
   - `BrainFlashes` (`FlashBeats`)
-  - `BurstsPulse` (`BurstPlace`, `BurstStep`)
+  - `BurstsPulse` (`BurstPlace`, `FlashbackBurst::clip`)
   - `EncounterStarts` (`PendingStart`)
-  - `FightPictures` (`DrawRank`)
+  - `FightPictures` (`ClipImage`, `DrawRank`)
   - `ReturnToPage` (`BrainPhase::Returning`, `BrainPhase::Shaking`, `ShakeBeats`)
-  - `RingsAppear` (`PairSchedule`, `RingPair`, `RingPath`, `RingStep`)
-  - `RingsSweep` (`RingStep`)
+  - `RingsAppear` (`PairSchedule`, `RingPair`, `RingPath`, `Ring::clip`)
+  - `RingsSweep` (`Ring::clip`)

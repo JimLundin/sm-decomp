@@ -1,12 +1,13 @@
 use std::fmt::Debug;
 use std::mem::size_of;
 
-use boss_ceres_ridley::Wait;
+use boss_ceres_ridley::{BurstWait, RumbleTurns, Wait};
 use canonical::{DecodeError, from_bytes, to_bytes};
 use player::health::ProtectionFrames;
 use render::light::{FadeCount, Level};
 use scenes::options::BlockSize;
 use serde::{Serialize, de::DeserializeOwned};
+use types::PushFrames;
 use types::program::{Frames, Times};
 use types::room_cell::{DoorPlace, ShapeNumber};
 
@@ -72,4 +73,18 @@ fn authored_shape_numbers_can_address_the_expanded_catalog() {
     for number in [0u16, 31, 32, u16::MAX] {
         assert_bytes(ShapeNumber(number), &number.to_le_bytes());
     }
+}
+
+#[test]
+fn push_frames_and_shaft_rumble_counts_use_a_byte() {
+    assert_bytes(PushFrames::NONE, &[0]);
+    assert_bytes(PushFrames::new(45).unwrap(), &[45]);
+    assert_bytes(RumbleTurns::ZERO, &[0]);
+    assert_bytes(RumbleTurns::MAX, &[48]);
+    assert_bytes(BurstWait::ZERO, &[0]);
+    assert_bytes(BurstWait::MAX, &[4]);
+
+    assert_eq!(from_bytes::<PushFrames>(&[46]), Err(DecodeError::Refused));
+    assert_eq!(from_bytes::<RumbleTurns>(&[49]), Err(DecodeError::Refused));
+    assert_eq!(from_bytes::<BurstWait>(&[5]), Err(DecodeError::Refused));
 }

@@ -179,7 +179,7 @@ impl LiveCartridge {
             .frame_end(&self.format, frame, super::finished(record))
             .map_err(|fault| Outcome::Unsupported {
                 cut: Some(cut),
-                dependency: format!("played cartridge {fault:?}"),
+                dependency: format!("played cartridge {}", crate::replay::failure_text(&fault)),
             })?;
         let entered = frame == save_files::FrameOfWork::Flight(save_files::FlightFrame::HandsOn);
         if entered {
@@ -348,7 +348,7 @@ impl Run {
             )
             .map_err(|fault| Outcome::Unsupported {
                 cut: Some(cut),
-                dependency: format!("played frame {fault:?}"),
+                dependency: format!("played frame {}", crate::replay::failure_text(&fault)),
             })?;
         if matches!(before, front_end::State::PowerOn(_))
             && matches!(self.state, front_end::State::Screens(_))
@@ -358,7 +358,10 @@ impl Run {
                     .boot(&self.format)
                     .map_err(|fault| Outcome::Unsupported {
                         cut: Some(cut),
-                        dependency: format!("cartridge startup {fault:?}"),
+                        dependency: format!(
+                            "cartridge startup {}",
+                            crate::replay::failure_text(&fault)
+                        ),
                     })?;
             if NUM_DEMO_SETS.read(&record.wram).ok() != Some(report.demos.sets()) {
                 return Err(Outcome::Difference {

@@ -1,7 +1,7 @@
 use core::num::Wrapping;
 
 use serde::{Deserialize, Serialize};
-use types::{Pair, Px};
+use types::{Pair, Px, bounded_end_steps, bounded_quantity};
 
 use crate::lights::{Lights, LightsInputs};
 use crate::rules::Rules;
@@ -10,66 +10,34 @@ use crate::station::{DoorColours, DoorPalette, Stage};
 const SMOKE_LIMIT: u16 = 16_384;
 const EXPLOSION_QUEUE_LIMIT: u8 = 6;
 
-macro_rules! rumble_count {
-    ($name:ident, $max:ident, $doc:literal) => {
-        #[doc = $doc]
-        #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-        #[serde(try_from = "u8", into = "u8")]
-        pub struct $name(u8);
+const RUMBLE_LENGTH: u16 = 48;
+const TURNS_BETWEEN_BURSTS: u16 = 4;
 
-        impl $name {
-            pub const MAX: Self = Self($max);
-            pub const ZERO: Self = Self(0);
-
-            #[must_use]
-            pub const fn new(value: u8) -> Option<Self> {
-                if value <= Self::MAX.0 {
-                    Some(Self(value))
-                } else {
-                    None
-                }
-            }
-
-            #[must_use]
-            pub const fn get(self) -> u8 {
-                self.0
-            }
-
-            #[must_use]
-            pub const fn count_down(self) -> Self {
-                Self(self.0.saturating_sub(1))
-            }
-        }
-
-        impl TryFrom<u8> for $name {
-            type Error = &'static str;
-
-            fn try_from(value: u8) -> Result<Self, Self::Error> {
-                Self::new(value).ok_or(concat!(stringify!($name), " is out of range"))
-            }
-        }
-
-        impl From<$name> for u8 {
-            fn from(value: $name) -> Self {
-                value.get()
-            }
-        }
-    };
+bounded_quantity! {
+    pub struct RumbleTurns(Bounded<u8, 0, RUMBLE_LENGTH>) as u8;
 }
 
-const RUMBLE_LENGTH: u8 = 48;
-const TURNS_BETWEEN_BURSTS: u8 = 4;
+bounded_end_steps! {
+    impl RumbleTurns {
+        pub const ZERO = LOWEST;
+        pub const MAX = HIGHEST;
+        pub fn count_up = ONE_ABOVE;
+        pub fn count_down = ONE_BELOW;
+    }
+}
 
-rumble_count!(
-    RumbleTurns,
-    RUMBLE_LENGTH,
-    "Spec: `OverlayRumbles`. Overlay turns left in the rumble, 0 through 48."
-);
-rumble_count!(
-    BurstWait,
-    TURNS_BETWEEN_BURSTS,
-    "Spec: `OverlayRumbles`. Turns until the next burst, 0 through 4."
-);
+bounded_quantity! {
+    pub struct BurstWait(Bounded<u8, 0, TURNS_BETWEEN_BURSTS>) as u8;
+}
+
+bounded_end_steps! {
+    impl BurstWait {
+        pub const ZERO = LOWEST;
+        pub const MAX = HIGHEST;
+        pub fn count_up = ONE_ABOVE;
+        pub fn count_down = ONE_BELOW;
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum BurstPoint {
@@ -124,7 +92,7 @@ pub const fn place_shaft_overlay(stage: Stage, anchor: Pair<Px>) -> Option<Overl
     })
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 pub enum RumbleParticle {
     Smoke,
     SmallExplosion,

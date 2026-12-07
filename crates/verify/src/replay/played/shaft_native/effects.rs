@@ -108,20 +108,16 @@ fn lights(before: &FrameRecord) -> Result<Lights, Outcome> {
 }
 
 fn observations(burst: Option<RumbleBurst>, lights: Option<Lights>) -> [Observation; 3] {
-    let field = |name: &str, value: String| Observation {
-        field: format!("shaft-actors.{name}"),
-        bytes: value.into_bytes(),
-    };
     [
-        field(
-            "burst-particle",
-            format!("{:?}", burst.map(|b| (b.particle, b.centre))),
+        Observation::encoded(
+            "shaft-actors.burst-particle",
+            &burst.map(|b| (b.particle, b.centre)),
         ),
-        field(
-            "burst-sound-limit",
-            format!("{:?}", burst.map(|b| b.sound_limit)),
+        Observation::encoded(
+            "shaft-actors.burst-sound-limit",
+            &burst.map(|b| b.sound_limit),
         ),
-        field("lights", format!("{lights:?}")),
+        Observation::encoded("shaft-actors.lights", &lights),
     ]
 }
 

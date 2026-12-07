@@ -1150,7 +1150,7 @@ struct HitRow {
 const fn hit_row(hit: Hit) -> HitRow {
     HitRow {
         side: side_name(hit.side),
-        push: hit.push.frames(),
+        push: hit.push.get(),
         worth: None,
     }
 }

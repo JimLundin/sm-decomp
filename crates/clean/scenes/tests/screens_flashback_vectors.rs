@@ -3,18 +3,16 @@
 use core::num;
 use std::collections::BTreeMap;
 
-use enum_map::Enum;
 use render::{Colour, RowColours};
 use scenes::flashback::{
-    Art, Brain, BrainPhase, BreathStep, BurstPlace, BurstSize, BurstStep, ClipProgress,
-    ContactLine, DrawRank, Effects, EncounterState, FightCue, FightDrawing, FlashBeats,
-    FlashContents, FlashRow, FlashbackBurst, HitThreshold, PairSchedule, PendingStart, PriorHits,
-    ReturnDissolve, Ring, RingKnockback, RingPair, RingPath, RingStep, RoomBackgroundY, RoomPlay,
-    Rules, ShakeBeats, ShakeHold, ShakeTravel, ShotCandidate, ShotId, ShotKind, admit_start, beat,
-    pictures,
+    Art, Brain, BrainPhase, BurstPlace, BurstSize, ContactLine, DrawRank, Effects, EncounterState,
+    FightCue, FightDrawing, FlashBeats, FlashContents, FlashRow, FlashbackBurst, HitThreshold,
+    PairSchedule, PendingStart, PriorHits, ReturnDissolve, Ring, RingKnockback, RingPair, RingPath,
+    RoomBackgroundY, RoomPlay, Rules, ShakeBeats, ShakeHold, ShakeTravel, ShotCandidate, ShotId,
+    ShotKind, admit_start, beat, pictures,
 };
 use serde::Deserialize;
-use types::program::Frames;
+use types::program::{At, Cursor, Frames, StepIndex};
 use types::{Pair, Parity, Side};
 
 #[derive(Deserialize)]
@@ -249,10 +247,7 @@ fn brain_of(doc: &BrainDoc) -> Brain {
     Brain {
         phase,
         flash: FlashBeats::new(doc.flash).expect("a flash"),
-        breath: ClipProgress {
-            step: BreathStep::from_usize(doc.step),
-            hold: hold(doc.hold),
-        },
+        breath: cursor(doc.step, doc.hold),
     }
 }
 
@@ -268,9 +263,23 @@ fn pair_of(doc: &PairDoc) -> PairSchedule {
     }
 }
 
-fn burst_step_of(step: i8) -> BurstStep {
-    let index = usize::try_from(step.wrapping_add(1)).expect("a burst step from -1");
-    BurstStep::from_usize(index)
+fn cursor(step: usize, beats: u16) -> Cursor {
+    Cursor {
+        at: At::On(StepIndex(step)),
+        hold: hold(beats),
+        counter: None,
+    }
+}
+
+fn step_of(cursor: Cursor) -> usize {
+    match cursor.at {
+        At::On(step) => step.0,
+        At::Before(step) => panic!("a clip stands before step {}", step.0),
+    }
+}
+
+fn burst_step_of(step: i8) -> usize {
+    usize::try_from(step.wrapping_add(1)).expect("a burst step from -1")
 }
 
 fn state_of(doc: &StateDoc) -> EncounterState {
@@ -290,10 +299,7 @@ fn state_of(doc: &StateDoc) -> EncounterState {
                 x: num::Wrapping(ring.x),
                 y: num::Wrapping(ring.y),
             },
-            clip: ClipProgress {
-                step: RingStep::from_usize(ring.step),
-                hold: hold(ring.hold),
-            },
+            clip: cursor(ring.step, ring.hold),
             rank: DrawRank(ring.rank),
         });
     }
@@ -303,10 +309,7 @@ fn state_of(doc: &StateDoc) -> EncounterState {
                 x: num::Wrapping(burst.x),
                 y: num::Wrapping(burst.y),
             },
-            clip: ClipProgress {
-                step: burst_step_of(burst.step),
-                hold: hold(burst.hold),
-            },
+            clip: cursor(burst_step_of(burst.step), burst.hold),
             rank: DrawRank(burst.rank),
         });
     }
@@ -323,7 +326,7 @@ fn brain_doc(brain: &Brain) -> BrainDoc {
         phase: phase.to_owned(),
         progress,
         flash: brain.flash.get(),
-        step: brain.breath.step.into_usize(),
+        step: step_of(brain.breath),
         hold: brain.breath.hold.get(),
     }
 }
@@ -345,7 +348,7 @@ fn doc_of(state: &EncounterState) -> StateDoc {
                 let doc = RingDoc {
                     x: ring.position.x.0,
                     y: ring.position.y.0,
-                    step: ring.clip.step.into_usize(),
+                    step: step_of(ring.clip),
                     hold: ring.clip.hold.get(),
                     rank: ring.rank.0,
                 };
@@ -358,7 +361,7 @@ fn doc_of(state: &EncounterState) -> StateDoc {
         .iter()
         .filter_map(|(place, burst)| {
             burst.map(|burst| {
-                let step = i8::try_from(burst.clip.step.into_usize())
+                let step = i8::try_from(step_of(burst.clip))
                     .expect("a small step")
                     .wrapping_sub(1);
                 let doc = BurstDoc {

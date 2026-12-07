@@ -284,8 +284,8 @@ behaviour exact. Use enums with data and newtypes, never raw numbers for a mode 
 - End every commit message with the trailer `Role: implementer`, and use the spec's words and entry
   ids in it.
 - Check with `cleanroom test`: the code rules on every clean crate, the scan on what you
-  changed, fmt, and clippy and the tests over the whole workspace, every domain's vectors
-  included.
+  changed, the shared-mechanism list, fmt, and clippy and the tests over the whole workspace,
+  every domain's vectors included.
 - Read only this repository; nothing else is in your workspace.
 - **Use nothing you remember about how the original game is programmed:** its code, its memory
   layout, disassemblies or annotated listings of it. Build only from the spec. If you notice you

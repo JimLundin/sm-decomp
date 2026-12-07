@@ -1,15 +1,13 @@
 use core::num;
-use types::program::Frames;
+use types::program::{Frames, Program, Step, StepIndex};
 
 use enum_map::EnumMap;
 use types::Pair;
 
+use crate::clip::{self, Clip, show};
 use crate::flashback::brain::BRAIN_ORIGIN;
-use crate::flashback::clip;
 use crate::flashback::ranks;
-use crate::flashback::state::{
-    BurstPlace, BurstStep, ClipProgress, EncounterState, FlashbackBurst,
-};
+use crate::flashback::state::{BurstPlace, ClipImage, EncounterState, FlashbackBurst};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BurstSize {
@@ -106,33 +104,31 @@ const fn image_hold(size: BurstSize) -> Frames {
 
 const BLANK_HOLD: Frames = Frames::of::<BLANK_HOLD_BEATS>();
 
-const fn next_burst_step(step: BurstStep) -> BurstStep {
-    match step {
-        BurstStep::Waiting | BurstStep::Blank => BurstStep::First,
-        BurstStep::First => BurstStep::Second,
-        BurstStep::Second => BurstStep::Third,
-        BurstStep::Third => BurstStep::Fourth,
-        BurstStep::Fourth => BurstStep::Fifth,
-        BurstStep::Fifth => BurstStep::Sixth,
-        BurstStep::Sixth => BurstStep::Blank,
-    }
-}
+const FIRST_PICTURE: StepIndex = StepIndex(1);
 
-fn burst_after(step: BurstStep, size: BurstSize) -> ClipProgress<BurstStep> {
-    let next = next_burst_step(step);
-    let hold = if next == BurstStep::Blank {
-        BLANK_HOLD
-    } else {
-        image_hold(size)
-    };
-    ClipProgress { step: next, hold }
+const BURST_PICTURES: [ClipImage; 6] = [
+    ClipImage(1),
+    ClipImage(2),
+    ClipImage(3),
+    ClipImage(4),
+    ClipImage(5),
+    ClipImage(6),
+];
+
+pub fn burst_clip(place: BurstPlace) -> Program<Clip<Option<ClipImage>>> {
+    let start = burst_start(place);
+    let hold = image_hold(start.size);
+    let pictures = BURST_PICTURES.map(|picture| show(Some(picture), hold));
+    let rows = core::iter::once(show(None, start.delay))
+        .chain(pictures)
+        .chain([show(None, BLANK_HOLD), Step::Goto(FIRST_PICTURE)]);
+    Program(rows.collect())
 }
 
 pub fn pulse(bursts: &mut EnumMap<BurstPlace, Option<FlashbackBurst>>) {
     for (place, slot) in bursts.iter_mut() {
         if let Some(burst) = slot {
-            let size = BurstSize::at(place);
-            burst.clip = clip::advanced(burst.clip, |step| burst_after(step, size));
+            burst.clip = clip::advanced(burst.clip, &burst_clip(place));
         }
     }
 }
@@ -146,10 +142,7 @@ pub fn reserve(state: &mut EncounterState) {
                 x: BRAIN_ORIGIN.x + num::Wrapping(start.offset.x.cast_unsigned()),
                 y: BRAIN_ORIGIN.y + num::Wrapping(start.offset.y.cast_unsigned()),
             },
-            clip: ClipProgress {
-                step: BurstStep::Waiting,
-                hold: start.delay,
-            },
+            clip: clip::advanced(clip::START, &burst_clip(place)),
             rank: ranks::claim(&mut taken),
         });
     }
