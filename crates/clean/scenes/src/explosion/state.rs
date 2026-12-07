@@ -1,5 +1,6 @@
 use core::num;
 
+use crate::hold::HoldFrames;
 use enum_map::{Enum, EnumMap};
 use serde::{Deserialize, Serialize};
 use types::light::{FadeCount, ScreenLight};
@@ -66,19 +67,6 @@ impl TryFrom<u8> for DarkFrames {
 impl From<DarkFrames> for u8 {
     fn from(frames: DarkFrames) -> Self {
         frames.get()
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct HoldFrames(pub num::NonZeroU16);
-
-impl HoldFrames {
-    #[must_use]
-    pub const fn counted_down(self) -> Option<Self> {
-        match num::NonZeroU16::new(self.0.get().saturating_sub(1)) {
-            Some(left) => Some(Self(left)),
-            None => None,
-        }
     }
 }
 

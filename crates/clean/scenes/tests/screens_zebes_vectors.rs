@@ -507,7 +507,7 @@ fn run(sample: &SampleScene, vector: &Vector) {
     let rules = vector
         .rules
         .as_ref()
-        .map_or(Rules::REFERENCE, |rules| Rules {
+        .map_or(Rules::PLANET_REFERENCE, |rules| Rules {
             hold_frames: HoldFrames::new(rules.hold_frames).unwrap(),
         });
     let subtitles = if vector.subtitle == Some(true) {
@@ -580,7 +580,7 @@ fn seen_in_order(stages: &[String]) -> Vec<String> {
 
 #[test]
 fn a_flight_is_seen_in_order_with_one_handoff_on_its_last_cut() {
-    let (stages, reports) = fly(SubtitleChoice::EnglishOnly, Rules::REFERENCE);
+    let (stages, reports) = fly(SubtitleChoice::EnglishOnly, Rules::PLANET_REFERENCE);
     let order = [
         "Revealing",
         "Caption",
@@ -611,7 +611,7 @@ fn a_flight_is_seen_in_order_with_one_handoff_on_its_last_cut() {
 #[test]
 fn the_subtitle_shows_only_when_chosen() {
     let japanese = |subtitles| {
-        let (_, reports) = fly(subtitles, Rules::REFERENCE);
+        let (_, reports) = fly(subtitles, Rules::PLANET_REFERENCE);
         let file = load();
         let scene = scene(&file.scene, None);
         let subtitle = scene.caption.japanese.unwrap().picture;
@@ -654,7 +654,7 @@ fn a_borrowed_lag_cut_holds_the_picture_and_sends_nothing() {
         let published = scenes::zebes::step(
             &mut state,
             &scene,
-            Rules::REFERENCE,
+            Rules::PLANET_REFERENCE,
             subtitles,
             FrameAdvance::Finished,
         );
@@ -662,7 +662,7 @@ fn a_borrowed_lag_cut_holds_the_picture_and_sends_nothing() {
         let lag = scenes::zebes::step(
             &mut state,
             &next_pack,
-            Rules::REFERENCE,
+            Rules::PLANET_REFERENCE,
             subtitles,
             FrameAdvance::BorrowedLag(&published.picture),
         );
@@ -674,7 +674,7 @@ fn a_borrowed_lag_cut_holds_the_picture_and_sends_nothing() {
     let finished = scenes::zebes::step(
         &mut state,
         &next_pack,
-        Rules::REFERENCE,
+        Rules::PLANET_REFERENCE,
         subtitles,
         FrameAdvance::Finished,
     );

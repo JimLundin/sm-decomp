@@ -1,5 +1,6 @@
 use core::num;
 
+use crate::hold::HoldFrames;
 use enum_map::{Enum, EnumMap};
 use serde::{Deserialize, Serialize};
 use types::bounded::Bounded;
@@ -108,22 +109,6 @@ impl QuarterBeat {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CaptionAge(pub u16);
-
-bounded_quantity! {
-    pub struct HoldFrames(Bounded<u16, 1, LONGEST_HOLD>) as u16;
-}
-
-impl HoldFrames {
-    pub const REFERENCE: Self = Self(Bounded::constant::<REFERENCE_HOLD_FRAMES>());
-
-    #[must_use]
-    pub const fn counted_down(self) -> Option<Self> {
-        Self::admitted(self.0.predecessor())
-    }
-}
-
-const LONGEST_HOLD: u16 = u16::MAX;
-const REFERENCE_HOLD_FRAMES: u16 = 64;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ZebesStage {

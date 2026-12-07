@@ -27,7 +27,7 @@ pub struct Rules {
 
 impl Rules {
     pub const REFERENCE: Self = Self {
-        scene: scenes::explosion::Rules::REFERENCE,
+        scene: scenes::explosion::Rules::SPACE_REFERENCE,
         effects: effects::palette::Rules::REFERENCE,
     };
 }

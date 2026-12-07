@@ -40,7 +40,7 @@ pub struct Rules {
 
 impl Rules {
     pub const REFERENCE: Self = Self {
-        scene: scenes::zebes::Rules::REFERENCE,
+        scene: scenes::zebes::Rules::PLANET_REFERENCE,
         effects: effects::palette::Rules::REFERENCE,
     };
 }
