@@ -97,10 +97,3 @@ fn a_restored_transport_plays_its_next_frame_as_the_carried_one() {
     assert_eq!(restored.state(), carried.state());
     assert_eq!(restored.save().unwrap(), carried.save().unwrap());
 }
-
-#[test]
-fn admission_refuses_a_queued_cue_of_another_group() {
-    let mut state = fixtures::transport();
-    state.senders[SoundGroup::Action].queue.push(CueId::Land);
-    assert!(matches!(admit(state), Err(AdmissionFault::Audio(_))));
-}

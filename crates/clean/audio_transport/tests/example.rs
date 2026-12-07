@@ -313,3 +313,226 @@ fn restore_effect_pitch_at_saved_boundaries() {
         assert_eq!(restored, audio);
     }
 }
+const INVENTED: Admission = Admission {
+    timbres: 1,
+    echo_delay: 2,
+};
+fn refusal(change: impl FnOnce(&mut State, &mut Content)) -> Result<(), Inadmissible> {
+    let (mut audio, mut content) = (new_audio(), invented_content());
+    change(&mut audio, &mut content);
+    INVENTED.state(&audio, &content)
+}
+const fn live(voice: EffectVoiceId, cursor: usize) -> PartState {
+    PartState::Live(LivePart {
+        voice,
+        cursor,
+        instruction: 1,
+        pitch: ep(13),
+        fraction: 0,
+        motion: None,
+    })
+}
+fn door_parts(audio: &mut State, parts: Vec<PartState>) {
+    audio.groups[SoundGroup::Contact].playback = Playback::Active {
+        cue: CueId::Door,
+        parts,
+    };
+}
+#[test]
+fn the_invented_content_and_state_are_admitted() {
+    assert_eq!(INVENTED.content(&invented_content()), Ok(()));
+    assert_eq!(refusal(|_, _| {}), Ok(()));
+    assert_eq!(
+        refusal(|audio, _| door_parts(
+            audio,
+            vec![live(EffectVoiceId::V7, 1), PartState::Finished]
+        )),
+        Ok(())
+    );
+}
+#[test]
+fn admission_refuses_a_song_graph_outside_its_shape() {
+    let refused = |change: fn(&mut TrackContent)| {
+        refusal(|_, content| change(&mut content.tracks[0])) == Err(Inadmissible::SongGraph)
+    };
+    assert!(refused(|track| track.phrases.clear()));
+    assert!(refused(|track| drop(track.phrases[0].remove(1))));
+    assert!(refused(|track| track.phrases[0].truncate(3)));
+    assert!(refused(|track| drop(track.phrases[1].remove(1))));
+    assert!(refused(|track| track.phrases[0][2] = MusicEvent::Repeat {
+        phrase: 2,
+        count: positive(2)
+    }));
+    assert!(refused(|track| track.phrases[1].insert(
+        0,
+        MusicEvent::Repeat {
+            phrase: 1,
+            count: positive(2)
+        }
+    )));
+    assert!(refused(|track| track.phrases[1].insert(
+        0,
+        MusicEvent::Timing {
+            duration: MusicTurns(positive(4)),
+            articulation: None
+        }
+    )));
+    assert!(refused(
+        |track| track.phrases[1][0] = MusicEvent::Timbre(TimbreId(1))
+    ));
+    assert!(refused(|track| track.phrases[1][0] = MusicEvent::EchoMix {
+        voices: BTreeSet::new(),
+        left: 128,
+        right: 0
+    }));
+    assert!(refused(|track| track.phrases[1][0] =
+        MusicEvent::EchoSpace {
+            delay: 3,
+            feedback: 0,
+            filter: 0
+        }));
+}
+#[test]
+fn admission_refuses_effect_content_beyond_its_group_or_timbres() {
+    let refused = |change: fn(&mut EffectClip)| {
+        refusal(|_, content| {
+            if let Some(clip) = content.effects.get_mut(&CueId::Door) {
+                change(clip);
+            }
+        }) == Err(Inadmissible::EffectContent)
+    };
+    assert!(refused(|clip| clip.parts.clear()));
+    assert!(refused(|clip| clip.parts.push(clip.parts[0].clone())));
+    assert!(refused(|clip| clip.parts[0].spans.clear()));
+    assert!(refused(|clip| clip.parts[0].loop_start = Some(1)));
+    assert!(refused(|clip| clip.parts[0].spans[0].timbre = TimbreId(1)));
+    assert!(refused(|clip| clip.parts[0].spans[0].pitch = ep(14)));
+    assert_eq!(
+        refusal(|_, content| {
+            let door = content.effects[&CueId::Door].clone();
+            content.effects.insert(CueId::Beam, door);
+        }),
+        Err(Inadmissible::EffectContent)
+    );
+}
+#[test]
+fn admission_refuses_a_saved_song_off_its_graph_or_mix() {
+    let refused = |change: fn(&mut SongState)| {
+        refusal(|audio, _| change(&mut audio.song)) == Err(Inadmissible::SavedSong)
+    };
+    assert!(refused(|song| song.tracks.truncate(1)));
+    assert!(refused(|song| song.mix.echo_delay = 3));
+    assert!(refused(|song| song.mix.feedback = 128));
+    assert!(refused(|song| song.mix.filter = 1));
+    assert!(refused(|song| song.mix.echo_left = 127 * 256 + 1));
+    assert!(refused(|song| song.mix.echo_right = 127 * 256 + 1));
+    assert!(refused(|song| song.tracks[0].timbre = TimbreId(1)));
+    assert!(refused(
+        |song| song.tracks[0].position = TrackPosition::Root { cursor: 4 }
+    ));
+    let repeated = |remaining, continuation| TrackPosition::Repeated {
+        phrase: 1,
+        cursor: 0,
+        remaining: positive(remaining),
+        continuation,
+    };
+    assert_eq!(
+        refusal(|audio, _| {
+            audio.song.mix.echo_left = 127 * 256;
+            audio.song.tracks[0].position = repeated(2, 3);
+        }),
+        Ok(())
+    );
+    for position in [repeated(3, 3), repeated(2, 2), repeated(2, 0)] {
+        assert_eq!(
+            refusal(|audio, _| audio.song.tracks[0].position = position),
+            Err(Inadmissible::SavedSong)
+        );
+    }
+}
+#[test]
+fn admission_refuses_a_queued_or_awaited_cue_of_another_group() {
+    assert_eq!(
+        refusal(|audio, _| audio.senders[SoundGroup::Action].queue.push(CueId::Land)),
+        Err(Inadmissible::SenderGroup)
+    );
+    assert_eq!(
+        refusal(|audio, _| {
+            audio.senders[SoundGroup::Action].progress = SenderProgress::AwaitCue(CueId::Land);
+        }),
+        Err(Inadmissible::SenderGroup)
+    );
+}
+#[test]
+fn admission_refuses_a_group_without_its_history_or_its_own_cues() {
+    assert_eq!(
+        refusal(|audio, _| audio.groups[SoundGroup::Contact].history.truncate(1)),
+        Err(Inadmissible::EffectHistory)
+    );
+    assert_eq!(
+        refusal(|audio, _| audio.request_lines[SoundGroup::Action] = Request::Cue(CueId::Land)),
+        Err(Inadmissible::RequestFamily)
+    );
+    let shaft = Request::Cue(CueId::ShaftExplosion);
+    assert_eq!(
+        refusal(|audio, _| audio.groups[SoundGroup::Ambient].staged = shaft),
+        Err(Inadmissible::RequestFamily)
+    );
+    assert_eq!(
+        refusal(|audio, content| {
+            let clip = content.effects[&CueId::Land].clone();
+            content.effects.insert(CueId::ShaftExplosion, clip);
+            audio.groups[SoundGroup::Ambient].staged = shaft;
+        }),
+        Ok(())
+    );
+    assert_eq!(
+        refusal(|audio, _| {
+            audio.groups[SoundGroup::Action].playback = Playback::Prepared { cue: CueId::Door };
+        }),
+        Err(Inadmissible::PreparedCue)
+    );
+}
+#[test]
+fn admission_refuses_live_parts_off_their_clip_or_voices() {
+    let two = |first, second| vec![live(first, 1), live(second, 1)];
+    assert_eq!(
+        refusal(|audio, content| {
+            content.effects.remove(&CueId::Door);
+            door_parts(audio, two(EffectVoiceId::V7, EffectVoiceId::V6));
+        }),
+        Err(Inadmissible::LiveCue)
+    );
+    assert_eq!(
+        refusal(|audio, _| door_parts(audio, vec![live(EffectVoiceId::V7, 1)])),
+        Err(Inadmissible::LivePartShape)
+    );
+    assert_eq!(
+        refusal(|audio, _| door_parts(audio, two(EffectVoiceId::V6, EffectVoiceId::V7))),
+        Err(Inadmissible::VoiceOrder)
+    );
+    assert_eq!(
+        refusal(|audio, _| door_parts(
+            audio,
+            vec![live(EffectVoiceId::V7, 2), PartState::Finished]
+        )),
+        Err(Inadmissible::LivePart)
+    );
+    assert_eq!(
+        refusal(|audio, _| {
+            audio.reservations.insert(EffectVoiceId::V6);
+            door_parts(audio, two(EffectVoiceId::V7, EffectVoiceId::V6));
+        }),
+        Err(Inadmissible::LivePart)
+    );
+    assert_eq!(
+        refusal(|audio, _| {
+            audio.groups[SoundGroup::Action].playback = Playback::Active {
+                cue: CueId::Beam,
+                parts: vec![live(EffectVoiceId::V7, 1)],
+            };
+            door_parts(audio, two(EffectVoiceId::V7, EffectVoiceId::V6));
+        }),
+        Err(Inadmissible::LivePart)
+    );
+}
