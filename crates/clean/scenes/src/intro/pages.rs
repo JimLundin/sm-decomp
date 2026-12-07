@@ -10,7 +10,7 @@ use crate::fade_rhythm::Rules;
 use crate::intro::content::IntroContent;
 use crate::intro::dissolve::dissolve_begins;
 use crate::intro::music::MusicRequest;
-use crate::intro::report::{IntroEvent, Recoloured, Report};
+use crate::intro::report::{IntroEvent, IntroReport, Recoloured};
 use crate::intro::scene::return_cued;
 use crate::intro::script::{Letter, Shows, Signal, Step};
 
@@ -18,13 +18,17 @@ const CELL: u16 = 8;
 const GLOW_HOLD: u16 = 5;
 const SPACE: char = ' ';
 
-pub fn page_five_begins(state: &mut IntroState, content: &IntroContent, report: &mut Report) {
+pub fn page_five_begins(state: &mut IntroState, content: &IntroContent, report: &mut IntroReport) {
     state.stage = IntroStage::ToText;
     begin_page(state, PageScript::Five, content);
     dissolve_begins(state, content, &content.text, report);
 }
 
-pub fn press_turns_the_page(state: &mut IntroState, content: &IntroContent, report: &mut Report) {
+pub fn press_turns_the_page(
+    state: &mut IntroState,
+    content: &IntroContent,
+    report: &mut IntroReport,
+) {
     state.stage = IntroStage::Text;
     report.events.push(IntroEvent::TextCleared);
     begin_page(state, PageScript::Six, content);
@@ -49,7 +53,7 @@ pub const fn caret_at_home(state: &mut IntroState, content: &IntroContent) {
     });
 }
 
-pub fn take_signal(state: &mut IntroState, signal: Signal, rules: Rules, report: &mut Report) {
+pub fn take_signal(state: &mut IntroState, signal: Signal, rules: Rules, report: &mut IntroReport) {
     match signal {
         Signal::PageFive => {
             if matches!(state.stage, IntroStage::Scene) {
@@ -90,7 +94,7 @@ pub fn letter_is_typed(
     state: &mut IntroState,
     letter: Letter,
     next: Option<&Step>,
-    report: &mut Report,
+    report: &mut IntroReport,
 ) {
     state.click = state.click.turned();
     if state.click == ClickTurn::On && letter.glyph != SPACE {
@@ -126,7 +130,7 @@ fn caret_ahead(typed: TextPlace, next: Option<&Step>) -> Pair<Px> {
     }
 }
 
-pub fn letters_glow(state: &mut IntroState, report: &mut Report) {
+pub fn letters_glow(state: &mut IntroState, report: &mut IntroReport) {
     state.glows.update(|glow| {
         if glow.left > 1 {
             return Some(Glow {

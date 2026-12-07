@@ -123,7 +123,8 @@ use crate::replay::{Sources, compared, runner};
 use game::production::played::intro::{EncounterReplies, FightInput};
 use oracle_record::FrameRecord;
 use scenes::intro::{
-    DiscoveryReply, DiscoveryRequest, IntroEvent, PictureLayout, Report, ScenePicture, TextTiles,
+    DiscoveryReply, DiscoveryRequest, IntroEvent, IntroReport, PictureLayout, ScenePicture,
+    TextTiles,
 };
 
 const EGG_SCRIPT: super::WramWord = wram("DISCOVERY_EGG_INSTRUCTION", 0x1b39);
@@ -349,7 +350,7 @@ impl SceneRun {
         current: &FrameRecord,
         controller: Controller,
         cut: u64,
-    ) -> Result<(Self, Option<Report>), Outcome> {
+    ) -> Result<(Self, Option<IntroReport>), Outcome> {
         let fault = |fault| Outcome::Unsupported {
             cut: None,
             dependency: format!("intro frame {fault:?}"),
@@ -411,7 +412,7 @@ fn project(
     began: &FrameRecord,
     current: &FrameRecord,
     actual: &intro::State,
-    report: Option<&Report>,
+    report: Option<&IntroReport>,
     partial: bool,
     resumed: bool,
 ) -> Result<(ExpectedCut, Vec<Observation>), Outcome> {

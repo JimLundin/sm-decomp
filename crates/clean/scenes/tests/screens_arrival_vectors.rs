@@ -4,7 +4,7 @@ use core::num;
 
 use scenes::arrival::state::{ArrivalStage, ArrivalState, PauseFrames, StatusBarWait};
 use scenes::arrival::{
-    LoadingNews, NewGameStart, Report, Rules, Start, SuitColours, a_new_game_begins, step,
+    ArrivalReport, LoadingNews, NewGameStart, Rules, Start, SuitColours, a_new_game_begins, step,
 };
 use serde::Deserialize;
 use types::light::{FadeCount, Level, ScreenLight};
@@ -268,7 +268,11 @@ fn news(inputs: Option<&InputsRow>) -> Set<LoadingNews> {
     news
 }
 
-fn output_mismatches(output: Option<&OutputRow>, report: &Report, goal: &Palette) -> Vec<String> {
+fn output_mismatches(
+    output: Option<&OutputRow>,
+    report: &ArrivalReport,
+    goal: &Palette,
+) -> Vec<String> {
     let mut wrong = Vec::new();
     let arrives = output.and_then(|o| o.arrives.as_ref()).map(place);
     let pad = output.and_then(|o| o.pad.as_ref()).map(place);
@@ -304,7 +308,7 @@ fn output_mismatches(output: Option<&OutputRow>, report: &Report, goal: &Palette
     wrong
 }
 
-fn colour_mismatches(row: &OutputRow, report: &Report, goal: &Palette) -> Vec<String> {
+fn colour_mismatches(row: &OutputRow, report: &ArrivalReport, goal: &Palette) -> Vec<String> {
     let Some(now) = &row.now else {
         return Vec::new();
     };

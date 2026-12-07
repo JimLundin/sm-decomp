@@ -1,7 +1,7 @@
 #![cfg(test)]
 
 use scenes::file_select::{
-    Beginning, FrameOfWork, FrameReport, MenuSound, Rules, SaveMemory, Unsupported,
+    Beginning, FileSelectReport, FrameOfWork, MenuSound, Rules, SaveMemory, UnsupportedWayOut,
     begin_after_title, frame_end,
 };
 use serde::Deserialize;
@@ -372,11 +372,11 @@ fn compare<T: PartialEq + std::fmt::Debug>(
     }
 }
 
-fn goes_on(frame: Option<&FrameReport>) -> bool {
+fn goes_on(frame: Option<&FileSelectReport>) -> bool {
     frame.is_some_and(|report| report.frame == FrameOfWork::GoesOn)
 }
 
-fn check_reports(failures: &mut Vec<String>, after: &After, reports: &[FrameReport]) {
+fn check_reports(failures: &mut Vec<String>, after: &After, reports: &[FileSelectReport]) {
     let expected = after.requests.clone().unwrap_or_default();
     let actual: Vec<String> = reports
         .iter()
@@ -451,7 +451,7 @@ fn check_state(failures: &mut Vec<String>, after: &After, state: &Flat) {
 fn check_played(
     failures: &mut Vec<String>,
     after: &After,
-    reports: &[FrameReport],
+    reports: &[FileSelectReport],
     state: FileSelectState,
 ) {
     check_reports(failures, after, reports);
@@ -463,8 +463,8 @@ fn run_from(vector: &Vector, before: &Before, save: &SaveAnswer) -> Vec<String> 
     let result = frame_end(&mut state, frame_end_of(vector), save, &rules(vector));
     let mut failures = Vec::new();
     match (result, vector.after.unsupported.unwrap_or(false)) {
-        (Err(Unsupported(_)), true) => {}
-        (Err(Unsupported(way)), false) => failures.push(format!("unsupported after {way:?}")),
+        (Err(UnsupportedWayOut(_)), true) => {}
+        (Err(UnsupportedWayOut(way)), false) => failures.push(format!("unsupported after {way:?}")),
         (Ok(_), true) => failures.push("expected unsupported".to_owned()),
         (Ok(reports), false) => check_played(&mut failures, &vector.after, &reports, state),
     }

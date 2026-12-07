@@ -11,7 +11,7 @@ pub struct Arrival {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Report {
+pub struct ArrivalReport {
     pub status_bar_up: Option<StatusBarUp>,
     pub arrival: Option<Arrival>,
     pub brightness: ScreenLight,

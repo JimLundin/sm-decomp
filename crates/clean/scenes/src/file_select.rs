@@ -13,5 +13,5 @@ pub use crate::menu::MenuSound;
 pub use begin::{Beginning, begin_after_title};
 pub use frame::frame_end;
 pub use input::SaveMemory;
-pub use report::{FrameOfWork, FrameReport, Unsupported};
+pub use report::{FileSelectReport, FrameOfWork, UnsupportedWayOut};
 pub use rules::Rules;

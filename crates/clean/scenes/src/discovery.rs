@@ -12,5 +12,5 @@ mod slime;
 pub use crate::cut::CutEnd;
 pub use crate::intro::DiscoveryRequest;
 pub use drawing::{Drawing, Figure, PictureGroup, Publication};
-pub use encounter::{Encounter, ReadyForPageThree, Report};
+pub use encounter::{DiscoveryReport, Encounter, ReadyForPageThree};
 pub use room::{DiscoveryRoom, RoomView};

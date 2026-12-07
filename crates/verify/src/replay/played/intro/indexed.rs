@@ -10,7 +10,7 @@ use game::production::{
     AdvanceInput, Production, ProductionContent, ProductionOutputs, ProductionRules, ProductionSeed,
 };
 use game::state::owned::OwnedState;
-use scenes::intro::Report;
+use scenes::intro::IntroReport;
 
 pub(in crate::replay) struct Inputs {
     first: u64,
@@ -50,7 +50,7 @@ fn lookup<T>(values: &[T], first: u64, cut: u64) -> Result<&T, Outcome> {
 
 pub(in crate::replay) fn actual(
     production: &Production,
-    report: Option<&Report>,
+    report: Option<&IntroReport>,
 ) -> Result<Vec<Observation>, Outcome> {
     let OwnedState::Intro(state) = production.state() else {
         return Err(data_failure(None, "intro owned scope"));

@@ -2,7 +2,9 @@ use crate::intro::state::{FadingColour, FadingColours, IntroStage, IntroState};
 use types::{Colour, Palette};
 
 use crate::intro::content::{Dissolve, IntroContent};
-use crate::intro::report::{DiscoveryRequest, FlashbackRequest, IntroEvent, PictureLayout, Report};
+use crate::intro::report::{
+    DiscoveryRequest, FlashbackRequest, IntroEvent, IntroReport, PictureLayout,
+};
 
 pub const DISSOLVE_FROM: u16 = 127;
 const ENCOUNTER_CLOSES_FROM: u16 = 1;
@@ -94,7 +96,7 @@ pub fn dissolve_begins(
     state: &mut IntroState,
     content: &IntroContent,
     black: &[u8],
-    report: &mut Report,
+    report: &mut IntroReport,
 ) {
     state.colours = FadingColours(content.full.0.map(at_full));
     for &index in black {
@@ -115,7 +117,7 @@ pub fn dissolve_frame(
     state: &mut IntroState,
     crossing: Crossing,
     content: &IntroContent,
-    report: &mut Report,
+    report: &mut IntroReport,
 ) {
     let count = state.dissolve;
     state.dissolve = count.wrapping_sub(1);
@@ -163,7 +165,7 @@ fn dissolve_ends(
     crossing: Crossing,
     content: &IntroContent,
     shown: &mut Palette,
-    report: &mut Report,
+    report: &mut IntroReport,
 ) {
     state.stage = crossing.settles_on();
     match crossing {

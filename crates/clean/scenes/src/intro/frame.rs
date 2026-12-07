@@ -24,7 +24,9 @@ use crate::intro::page_one::{page_one_brightens, page_one_is_made_ready, page_on
 use crate::intro::pages::{
     letter_is_typed, letters_glow, page_five_begins, press_turns_the_page, take_signal,
 };
-use crate::intro::report::{DiscoveryRequest, FlashbackRequest, IntroEvent, Report, ShownPicture};
+use crate::intro::report::{
+    DiscoveryRequest, FlashbackRequest, IntroEvent, IntroReport, ShownPicture,
+};
 use crate::intro::script::{IntroPictures, Letter, PictureName, Shows, walk};
 use crate::music::TrackReply;
 
@@ -41,7 +43,7 @@ pub fn step(
     inputs: FrameInputs,
     content: &IntroContent,
     rules: Rules,
-) -> Report {
+) -> IntroReport {
     begin_frame(state, inputs.pressed, inputs.track, content, rules)
         .finish(inputs.fight, inputs.discovery)
 }
@@ -53,7 +55,7 @@ pub fn begin_frame<'frame>(
     content: &'frame IntroContent,
     rules: Rules,
 ) -> FrameAwaitingReply<'frame> {
-    let mut report = Report::empty();
+    let mut report = IntroReport::empty();
     stage_step(state, pressed, track, content, rules, &mut report);
     FrameAwaitingReply {
         state,
@@ -69,7 +71,7 @@ pub struct FrameAwaitingReply<'frame> {
     state: &'frame mut IntroState,
     content: &'frame IntroContent,
     rules: Rules,
-    report: Report,
+    report: IntroReport,
 }
 
 impl FrameAwaitingReply<'_> {
@@ -99,7 +101,7 @@ impl FrameAwaitingReply<'_> {
     }
 
     #[must_use]
-    pub fn finish(self, fight: FightReply, discovery: DiscoveryReply) -> Report {
+    pub fn finish(self, fight: FightReply, discovery: DiscoveryReply) -> IntroReport {
         let Self {
             state,
             content,
@@ -117,7 +119,7 @@ impl FrameAwaitingReply<'_> {
         report
     }
 
-    pub fn interrupt(self) -> (Report, RoomTurnAwaited) {
+    pub fn interrupt(self) -> (IntroReport, RoomTurnAwaited) {
         let turn = RoomTurnAwaited::after(&self.report);
         (self.report, turn)
     }
@@ -130,7 +132,7 @@ pub struct RoomTurnAwaited {
 }
 
 impl RoomTurnAwaited {
-    fn after(stage_step: &Report) -> Self {
+    fn after(stage_step: &IntroReport) -> Self {
         Self::restore(RoomTurnCheckpoint {
             hide: hide_asked_in(stage_step),
         })
@@ -153,8 +155,8 @@ impl RoomTurnAwaited {
         rules: Rules,
         fight: FightReply,
         discovery: DiscoveryReply,
-    ) -> Report {
-        let mut report = Report::empty();
+    ) -> IntroReport {
+        let mut report = IntroReport::empty();
         self.complete(state, content, rules, fight, discovery, &mut report);
         report
     }
@@ -166,7 +168,7 @@ impl RoomTurnAwaited {
         rules: Rules,
         fight: FightReply,
         discovery: DiscoveryReply,
-        report: &mut Report,
+        report: &mut IntroReport,
     ) {
         self.saved.hide.takes_effect(state);
         fight_signals(state, fight, report);
@@ -186,7 +188,7 @@ fn stage_step(
     track: TrackReply,
     content: &IntroContent,
     rules: Rules,
-    report: &mut Report,
+    report: &mut IntroReport,
 ) {
     match state.stage {
         IntroStage::Begins => intro_begins(state, report),
@@ -263,7 +265,7 @@ fn take_picture_events(
     state: &mut IntroState,
     events: Vec<program::Event<'_, IntroPictures>>,
     rules: Rules,
-    report: &mut Report,
+    report: &mut IntroReport,
 ) -> Option<(StepIndex, Letter)> {
     let mut letter = None;
     for event in events {
@@ -279,7 +281,12 @@ fn take_picture_events(
     letter
 }
 
-fn baby_frame(state: &mut IntroState, content: &IntroContent, rules: Rules, report: &mut Report) {
+fn baby_frame(
+    state: &mut IntroState,
+    content: &IntroContent,
+    rules: Rules,
+    report: &mut IntroReport,
+) {
     baby_leaves(state);
     baby_rises(state);
     baby_crosses_the_picture(state);
@@ -297,7 +304,12 @@ fn baby_frame(state: &mut IntroState, content: &IntroContent, rules: Rules, repo
     take_picture_events(state, ran.handed, rules, report);
 }
 
-fn caret_frame(state: &mut IntroState, content: &IntroContent, rules: Rules, report: &mut Report) {
+fn caret_frame(
+    state: &mut IntroState,
+    content: &IntroContent,
+    rules: Rules,
+    report: &mut IntroReport,
+) {
     let Some(caret) = state.caret else {
         return;
     };
@@ -312,7 +324,12 @@ fn caret_frame(state: &mut IntroState, content: &IntroContent, rules: Rules, rep
     take_picture_events(state, ran.handed, rules, report);
 }
 
-fn page_frame(state: &mut IntroState, content: &IntroContent, rules: Rules, report: &mut Report) {
+fn page_frame(
+    state: &mut IntroState,
+    content: &IntroContent,
+    rules: Rules,
+    report: &mut IntroReport,
+) {
     let Some(page) = state.page else {
         return;
     };
@@ -324,7 +341,12 @@ fn page_frame(state: &mut IntroState, content: &IntroContent, rules: Rules, repo
     }
 }
 
-fn eyes_frame(state: &mut IntroState, content: &IntroContent, rules: Rules, report: &mut Report) {
+fn eyes_frame(
+    state: &mut IntroState,
+    content: &IntroContent,
+    rules: Rules,
+    report: &mut IntroReport,
+) {
     let Some(eyes) = state.eyes else {
         return;
     };
@@ -333,7 +355,7 @@ fn eyes_frame(state: &mut IntroState, content: &IntroContent, rules: Rules, repo
     take_picture_events(state, ran.handed, rules, report);
 }
 
-fn show_pictures(state: &IntroState, content: &IntroContent, report: &mut Report) {
+fn show_pictures(state: &IntroState, content: &IntroContent, report: &mut IntroReport) {
     report.eyes = state
         .eyes
         .and_then(|eyes| content.eyes[eyes.script].showing(eyes.cursor))

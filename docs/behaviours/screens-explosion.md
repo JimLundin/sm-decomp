@@ -333,7 +333,7 @@ offset from the drawing's origin, in signed whole pixels. A column offset is −
   - `SceneDrawOrder` (`DrawingAt<'_>::placed`, `FIRST_ROW_BELOW`, `HIGHEST_SHOWN_ROW`, module,
     `OriginOutsideRows`, `SPRITE_PLANE_COLUMNS`, `SceneDraw::budget`, `draws`, `piece_place`)
 - [src/explosion/frame.rs](../../crates/clean/scenes/src/explosion/frame.rs)
-  - `SceneDrawOrder` (`FrameReport::picture`, `FrameReport::plane`, `PublishedPicture`,
+  - `SceneDrawOrder` (`ExplosionReport::picture`, `ExplosionReport::plane`, `PublishedPicture`,
     `pictures_run`, `step`)
   - `SpaceDrifts` (`pictures_run`)
 - [src/explosion/opening.rs](../../crates/clean/scenes/src/explosion/opening.rs)

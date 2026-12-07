@@ -3,7 +3,7 @@ pub use types::title::{DemoCountdown, DemoWait, LeavePace, TitleStage, TitleStat
 pub use types::{ControllerButton, FrameEnd};
 
 pub use end::end_frame;
-pub use frame::{FrameReport, TuneRequest, Unsupported};
+pub use frame::{TitleReport, TuneRequest, UnsupportedStage};
 pub use rules::Rules;
 
 mod rules {
@@ -67,13 +67,13 @@ mod frame {
     }
 
     #[derive(Clone, Debug, PartialEq, Eq)]
-    pub struct FrameReport {
+    pub struct TitleReport {
         pub state: TitleState,
         pub tunes: Vec<TuneRequest>,
     }
 
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-    pub struct Unsupported;
+    pub struct UnsupportedStage;
 }
 
 mod end {
@@ -81,15 +81,15 @@ mod end {
     use types::title::{DemoCountdown, TitleStage, TitleState};
     use types::{ControllerButton, FrameEnd, Members, Set, set_of};
 
-    use crate::title::frame::{FrameReport, TuneRequest, Unsupported};
+    use crate::title::frame::{TitleReport, TuneRequest, UnsupportedStage};
     use crate::title::rules::Rules;
 
     pub fn end_frame(
         state: TitleState,
         rules: Rules,
         frame_end: &FrameEnd,
-    ) -> Result<FrameReport, Unsupported> {
-        let mut report = FrameReport {
+    ) -> Result<TitleReport, UnsupportedStage> {
+        let mut report = TitleReport {
             state,
             tunes: Vec::new(),
         };
@@ -104,14 +104,14 @@ mod end {
         Ok(report)
     }
 
-    const fn still_working(state: TitleState) -> Result<TitleState, Unsupported> {
+    const fn still_working(state: TitleState) -> Result<TitleState, UnsupportedStage> {
         match state.stage {
             TitleStage::Loading => Ok(TitleState {
                 stage: TitleStage::Loading,
                 screen: ScreenLight::BLACK,
             }),
             TitleStage::OpeningPlays | TitleStage::DemoBegins | TitleStage::FileSelectBegins => {
-                Err(Unsupported)
+                Err(UnsupportedStage)
             }
             TitleStage::Begun
             | TitleStage::SkipDimming
@@ -123,10 +123,10 @@ mod end {
     }
 
     fn finish_frame(
-        report: &mut FrameReport,
+        report: &mut TitleReport,
         rules: Rules,
         pressed: &Set<ControllerButton>,
-    ) -> Result<(), Unsupported> {
+    ) -> Result<(), UnsupportedStage> {
         let state = &mut report.state;
         match state.stage {
             TitleStage::Begun => state.stage = TitleStage::Loading,
@@ -140,7 +140,7 @@ mod end {
                 next_dim,
             } => leave(state, rules, countdown, next_dim),
             TitleStage::OpeningPlays | TitleStage::DemoBegins | TitleStage::FileSelectBegins => {
-                return Err(Unsupported);
+                return Err(UnsupportedStage);
             }
         }
         Ok(())
@@ -162,7 +162,7 @@ mod end {
         ]))
     }
 
-    fn finish_load(report: &mut FrameReport, rules: Rules, pressed: &Set<ControllerButton>) {
+    fn finish_load(report: &mut TitleReport, rules: Rules, pressed: &Set<ControllerButton>) {
         report
             .tunes
             .extend([TuneRequest::TitleMusic, TuneRequest::OpeningTheme]);

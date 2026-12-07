@@ -9,12 +9,12 @@ pub enum FrameOfWork {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct FrameReport {
+pub struct FileSelectReport {
     pub sounds: Vec<MenuSound>,
     pub frame: FrameOfWork,
 }
 
-impl FrameReport {
+impl FileSelectReport {
     pub const NOTHING: Self = Self {
         sounds: Vec::new(),
         frame: FrameOfWork::Ends,
@@ -30,4 +30,4 @@ impl FrameReport {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Unsupported(pub WayOut);
+pub struct UnsupportedWayOut(pub WayOut);

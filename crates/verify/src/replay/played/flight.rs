@@ -12,7 +12,7 @@ use oracle_record::FrameRecord;
 use scenes::flight::state::{
     Drifter, FlightStage, MusicRequest, Scene, State, TypedLetter, VortexLook,
 };
-use scenes::flight::{Appearance, FrameReport, Rules, TrackReply};
+use scenes::flight::{Appearance, FlightReport, Rules, TrackReply};
 use std::path::Path;
 use types::Fixed;
 use types::light::ScreenLight;
@@ -390,7 +390,7 @@ fn flight_compared(
 
 struct Run {
     journey: flight::Journey,
-    report: Option<FrameReport>,
+    report: Option<FlightReport>,
     scene: Scene,
     label_steps: u64,
     video: Box<Video>,
@@ -508,7 +508,7 @@ impl Run {
     fn compared(
         &mut self,
         state: &State,
-        report: Option<FrameReport>,
+        report: Option<FlightReport>,
         previous: &FrameRecord,
         current: &FrameRecord,
     ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
@@ -748,7 +748,7 @@ fn fixed(place: Fixed) -> i64 {
 
 fn played(
     state: &State,
-    report: &FrameReport,
+    report: &FlightReport,
     typed: Option<TypedLetter>,
     scene: &Scene,
 ) -> Fields {

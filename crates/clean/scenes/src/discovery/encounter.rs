@@ -15,7 +15,7 @@ use crate::discovery::{pulse, shell, slime};
 pub struct ReadyForPageThree;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Report<F> {
+pub struct DiscoveryReport<F> {
     pub sounds: Vec<SoundOffer>,
     pub cue: Option<ReadyForPageThree>,
     pub picture: Publication<F>,
@@ -42,7 +42,7 @@ impl Encounter {
         room: &mut R,
         request: Option<DiscoveryRequest>,
         cut: CutEnd,
-    ) -> Result<Report<R::Figures>, R::Error> {
+    ) -> Result<DiscoveryReport<R::Figures>, R::Error> {
         let placed = (request == Some(DiscoveryRequest::StartDiscovery)
             && state.egg == Egg::Absent)
             .then(|| self.placed());
@@ -57,7 +57,7 @@ impl Encounter {
             *state = placed;
         }
 
-        let mut report = Report {
+        let mut report = DiscoveryReport {
             sounds: Vec::new(),
             cue: None,
             picture: Publication::Unpublished,
@@ -126,7 +126,7 @@ impl Encounter {
         &self,
         state: &mut DiscoveryState,
         samus: Pair<i32>,
-        report: &mut Report<F>,
+        report: &mut DiscoveryReport<F>,
     ) {
         let (scene, rules) = (&self.scene, &self.rules);
         let turn = egg::advance(&mut state.egg, &scene.shell, rules, samus.x);

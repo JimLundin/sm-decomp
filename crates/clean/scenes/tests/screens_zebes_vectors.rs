@@ -4,9 +4,9 @@ use std::collections::BTreeMap;
 
 use enum_map::EnumMap;
 use scenes::zebes::{
-    CaptionAge, ColourEffectRequest, FlightView, FrameAdvance, FrameReport, HoldFrames,
-    MosaicWidth, PictureMotion, PlacedPictures, QuarterBeat, Rules, ScenePicture, StartingPalette,
-    UpwardSpeed, ZebesStage, ZebesState,
+    CaptionAge, ColourEffectRequest, FlightView, FrameAdvance, HoldFrames, MosaicWidth,
+    PictureMotion, PlacedPictures, QuarterBeat, Rules, ScenePicture, StartingPalette, UpwardSpeed,
+    ZebesReport, ZebesStage, ZebesState,
 };
 use serde::Deserialize;
 use types::colour_effects::ColourEffectRef;
@@ -383,7 +383,7 @@ fn check_state(id: &str, after: &Snapshot, actual: &ZebesState) {
     }
 }
 
-fn caption_events(report: &FrameReport, scene: &ZebesScene) -> Vec<String> {
+fn caption_events(report: &ZebesReport, scene: &ZebesScene) -> Vec<String> {
     match report.requests.colour_effect {
         Some(ColourEffectRequest::CaptionBrightens(effect)) => {
             assert_eq!(effect, scene.caption.brightening);
@@ -397,7 +397,7 @@ fn caption_events(report: &FrameReport, scene: &ZebesScene) -> Vec<String> {
     }
 }
 
-fn check_requests(id: &str, output: &Output, report: &FrameReport, scene: &ZebesScene) {
+fn check_requests(id: &str, output: &Output, report: &ZebesReport, scene: &ZebesScene) {
     if let Some(events) = &output.events {
         assert_eq!(&caption_events(report, scene), events, "{id}: events");
     }
@@ -432,7 +432,7 @@ fn check_requests(id: &str, output: &Output, report: &FrameReport, scene: &Zebes
     }
 }
 
-fn check_plane(id: &str, output: &Output, report: &FrameReport) {
+fn check_plane(id: &str, output: &Output, report: &ZebesReport) {
     let plane = report.picture.plane;
     if let Some(matrix) = output.matrix {
         let m = plane.matrix;
@@ -443,7 +443,7 @@ fn check_plane(id: &str, output: &Output, report: &FrameReport) {
     }
 }
 
-fn check_sprites(id: &str, report: &FrameReport, state: &ZebesState, scene: &ZebesScene) {
+fn check_sprites(id: &str, report: &ZebesReport, state: &ZebesState, scene: &ZebesScene) {
     let expected: Vec<_> = state
         .pictures
         .iter()
@@ -550,7 +550,7 @@ fn every_vector_passes() {
     }
 }
 
-fn fly(subtitles: SubtitleChoice, rules: Rules) -> (Vec<String>, Vec<FrameReport>) {
+fn fly(subtitles: SubtitleChoice, rules: Rules) -> (Vec<String>, Vec<ZebesReport>) {
     let file = load();
     let scene = scene(&file.scene, None);
     let mut state = ZebesState::pending();

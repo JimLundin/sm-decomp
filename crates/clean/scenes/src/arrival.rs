@@ -9,7 +9,7 @@ mod status_bar;
 
 pub use crate::fade_rhythm::Rules;
 pub use new_game::{NewGameStart, a_new_game_begins};
-pub use report::{Arrival, Report};
+pub use report::{Arrival, ArrivalReport};
 pub use start::{LoadingNews, Start, SuitColours};
 pub use status_bar::StatusBarUp;
 
@@ -23,7 +23,7 @@ pub fn step(
     suit: &SuitColours,
     goal: &Palette,
     rules: Rules,
-) -> Report {
+) -> ArrivalReport {
     let (status_bar_up, arrival) = match state.stage {
         ArrivalStage::Preparing => preparing_frame(state, news, start, suit, goal, rules),
         ArrivalStage::FadingIn => {
@@ -32,7 +32,7 @@ pub fn step(
         }
         ArrivalStage::Playing => (None, None),
     };
-    Report {
+    ArrivalReport {
         status_bar_up,
         arrival,
         brightness: state.brightness,

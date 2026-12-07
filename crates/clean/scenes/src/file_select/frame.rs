@@ -2,7 +2,7 @@ use types::file_select::{FileSelectStage, FileSelectState, MenuPhase, WayOut};
 use types::{ControllerButton, FrameEnd, Set};
 
 use crate::file_select::input::SaveMemory;
-use crate::file_select::report::{FrameReport, Unsupported};
+use crate::file_select::report::{FileSelectReport, UnsupportedWayOut};
 use crate::file_select::rules::Rules;
 use crate::file_select::{choosing, confirming, fade, load};
 use crate::menu;
@@ -12,7 +12,7 @@ pub fn frame_end(
     end: FrameEnd,
     save: &impl SaveMemory,
     rules: &Rules,
-) -> Result<Vec<FrameReport>, Unsupported> {
+) -> Result<Vec<FileSelectReport>, UnsupportedWayOut> {
     still_in(*state)?;
     let mut playing = *state;
     let mut reports = Vec::new();
@@ -24,10 +24,10 @@ pub fn frame_end(
     Ok(reports)
 }
 
-const fn still_in(state: FileSelectState) -> Result<(), Unsupported> {
+const fn still_in(state: FileSelectState) -> Result<(), UnsupportedWayOut> {
     match state.stage {
         FileSelectStage::Menu(menu) => match menu.phase {
-            MenuPhase::Out(way) => Err(Unsupported(way)),
+            MenuPhase::Out(way) => Err(UnsupportedWayOut(way)),
             MenuPhase::LoadEnding
             | MenuPhase::Brightening
             | MenuPhase::Choosing
@@ -43,7 +43,7 @@ pub fn finished_frame(
     pressed: Set<ControllerButton>,
     save: &impl SaveMemory,
     rules: Rules,
-) -> FrameReport {
+) -> FileSelectReport {
     let menu = match state.stage {
         FileSelectStage::Loading(step) => {
             let (next_stage, report) =
@@ -71,6 +71,6 @@ pub fn finished_frame(
             rules.menu_dims(),
             MenuPhase::Out(WayOut::OptionsBegin),
         ),
-        MenuPhase::Out(_) => FrameReport::NOTHING,
+        MenuPhase::Out(_) => FileSelectReport::NOTHING,
     }
 }

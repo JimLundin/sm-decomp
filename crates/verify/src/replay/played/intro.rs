@@ -18,8 +18,8 @@ use scenes::intro::state::{
     ScriptPlace, Shows, StageWait, TextPlace,
 };
 use scenes::intro::{
-    Equipment, FightReply, FlashbackRequest, IntroContent, IntroEvent, Language, MusicRequest,
-    PictureLayout, Report as Frame, Rules, TextTiles, TrackReply,
+    Equipment, FightReply, FlashbackRequest, IntroContent, IntroEvent, IntroReport as Frame,
+    Language, MusicRequest, PictureLayout, Rules, TextTiles, TrackReply,
 };
 use std::path::Path;
 use types::light::{FadeCount, Level, ScreenLight};

@@ -8,8 +8,8 @@ use scenes::discovery::scene::{
     ShellPictures, Shown, SoundOffer, SoundRef, SpriteRef, Track,
 };
 use scenes::discovery::{
-    CutEnd, DiscoveryRequest, DiscoveryRoom, Drawing, Encounter, Figure, PictureGroup, Publication,
-    Report, RoomView,
+    CutEnd, DiscoveryReport, DiscoveryRequest, DiscoveryRoom, Drawing, Encounter, Figure,
+    PictureGroup, Publication, RoomView,
 };
 use serde::Deserialize;
 use types::discovery::{
@@ -425,7 +425,7 @@ const fn speeds(motion: BabyMotion) -> (i8, i8) {
 
 fn observe(
     state: &DiscoveryState,
-    report: &Report<RoomFigure>,
+    report: &DiscoveryReport<RoomFigure>,
     drawings: &[Drawing],
     names: &Names,
 ) -> Fields {
@@ -547,8 +547,8 @@ fn inputs(inputs: &Inputs) -> (Pair<i32>, Option<DiscoveryRequest>, CutEnd) {
     )
 }
 
-fn quiet<F>() -> Report<F> {
-    Report {
+fn quiet<F>() -> DiscoveryReport<F> {
+    DiscoveryReport {
         sounds: Vec::new(),
         cue: None,
         picture: Publication::Unpublished,

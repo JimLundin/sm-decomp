@@ -5,9 +5,9 @@ use game_mode::{ModeKind, SceneEnd, hand_on};
 use scenes::departure::{DepartureScene, LoadAsk, SceneReport, StationStage};
 use scenes::explosion::SceneEvent;
 use scenes::explosion::state::ExplosionStage;
-use scenes::flight::FrameReport;
+use scenes::flight::FlightReport;
 use scenes::intro::state::IntroStage;
-use scenes::intro::{Equipment, IntroEvent, Report as IntroReport};
+use scenes::intro::{Equipment, IntroEvent, IntroReport};
 use types::file_select::{FileSelectStage, MenuPhase, MenuState, WayOut};
 use types::light::ScreenLight;
 use types::title::TitleStage;
@@ -43,7 +43,7 @@ pub(super) fn intro_end(before: IntroStage, report: Option<&IntroReport>) -> Opt
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Refused;
 
-pub(super) fn after_flight(report: Option<&FrameReport>) -> Result<Option<ScreenLight>, Refused> {
+pub(super) fn after_flight(report: Option<&FlightReport>) -> Result<Option<ScreenLight>, Refused> {
     let Some(done) = report.filter(|report| report.done) else {
         return Ok(None);
     };

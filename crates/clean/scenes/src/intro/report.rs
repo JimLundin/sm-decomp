@@ -89,7 +89,7 @@ pub struct Recoloured {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Report {
+pub struct IntroReport {
     pub colours: Option<Palette>,
     pub typed: Option<Letter>,
     pub recoloured: Vec<Recoloured>,
@@ -100,7 +100,7 @@ pub struct Report {
     pub music: Vec<MusicRequest>,
 }
 
-impl Report {
+impl IntroReport {
     #[must_use]
     pub const fn empty() -> Self {
         Self {

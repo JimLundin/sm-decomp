@@ -10,7 +10,7 @@ use scenes::flight::state::{
     VortexSprite,
 };
 use scenes::flight::{
-    Appearance, DrawnSprite, FlightView, FrameReport, Landing, PlaneOverflow, RandomDraws, Rules,
+    Appearance, DrawnSprite, FlightReport, FlightView, Landing, PlaneOverflow, RandomDraws, Rules,
     State, TrackReply, hands_on, step,
 };
 use serde::Deserialize;
@@ -642,7 +642,7 @@ fn run(vector: &Vector) -> Vec<String> {
     differences
 }
 
-fn plane_differences(output: &OutputRow, report: &FrameReport) -> Vec<String> {
+fn plane_differences(output: &OutputRow, report: &FlightReport) -> Vec<String> {
     let transform = report.plane.matrix;
     let got_transform = [transform.a, transform.b, transform.c, transform.d];
     let mut differences = Vec::new();
@@ -689,7 +689,7 @@ fn hand_on_difference(output: &OutputRow, actual: &State) -> Option<String> {
     (wanted != got).then(|| format!("hands_on: expected {wanted:?}, got {got:?}"))
 }
 
-fn event_differences(output: &OutputRow, report: &FrameReport) -> Vec<String> {
+fn event_differences(output: &OutputRow, report: &FlightReport) -> Vec<String> {
     let mut differences = Vec::new();
     if output.done.is_some_and(|wanted| wanted != report.done) {
         differences.push(format!(
@@ -788,7 +788,7 @@ fn every_vector_passes() {
 }
 
 fn check_picture(
-    report: &FrameReport,
+    report: &FlightReport,
     view: FlightView,
     origin: Pair<i16>,
     overflow: PlaneOverflow,

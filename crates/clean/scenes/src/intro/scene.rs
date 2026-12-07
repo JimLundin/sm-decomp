@@ -1,6 +1,6 @@
 use crate::intro::state::{ClickTurn, Glows, IntroStage, IntroState, Pan};
 
-use crate::intro::report::{IntroEvent, Report, TextTiles};
+use crate::intro::report::{IntroEvent, IntroReport, TextTiles};
 
 pub const SETTLED_PICTURE_HEIGHT: i16 = 8;
 
@@ -20,7 +20,7 @@ pub fn return_cued(
     state: &mut IntroState,
     shows: IntroStage,
     pending: IntroStage,
-    report: &mut Report,
+    report: &mut IntroReport,
 ) {
     if state.stage == shows {
         state.stage = pending;

@@ -9,4 +9,4 @@ pub use crate::fade_rhythm::Rules;
 pub use crate::flight::state::State;
 pub use crate::music::TrackReply;
 pub use drawing::{Appearance, DRAW_ORDER, DrawnSprite, Landing};
-pub use frame::{FlightView, FrameReport, PlaneOverflow, RandomDraws, hands_on, step};
+pub use frame::{FlightReport, FlightView, PlaneOverflow, RandomDraws, hands_on, step};

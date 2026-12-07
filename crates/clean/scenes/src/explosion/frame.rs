@@ -15,7 +15,7 @@ pub enum PublishedPicture {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct FrameReport {
+pub struct ExplosionReport {
     pub events: Vec<SceneEvent>,
     pub picture: PublishedPicture,
     pub plane: Option<PlaneTransform>,
@@ -27,7 +27,7 @@ pub fn step(
     music: TrackReply,
     scene: &ExplosionScene,
     rules: Rules,
-) -> Result<FrameReport, OriginOutsideRows> {
+) -> Result<ExplosionReport, OriginOutsideRows> {
     let started = state.stage;
     let mut next = state.clone();
     let events = match completion {
@@ -41,7 +41,7 @@ pub fn step(
         (PublishedPicture::None, None)
     };
     *state = next;
-    Ok(FrameReport {
+    Ok(ExplosionReport {
         events,
         picture,
         plane,
