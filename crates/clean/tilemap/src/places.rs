@@ -1,9 +1,9 @@
-use crate::block_program::{Blocks, Direction, OwnStep, PatternLine, Reaction};
+use crate::block_program::{Blocks, Direction, OwnStep, PatternLine, Reaction, Script};
 use types::bounded::Bounded;
 use types::program::{self, At, Cursor, Flow, Frames, Owner, StepIndex};
 use types::room_cell::{ReactingKind, ReactionName, RoomCell};
 use types::serde::{Deserialize, Serialize};
-use types::{Cell, Look, Script};
+use types::{Cell, Look};
 
 use crate::cells::{self, RoomCells, offset};
 use crate::content::RoomContent;

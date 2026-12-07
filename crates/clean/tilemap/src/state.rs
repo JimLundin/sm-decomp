@@ -3,13 +3,13 @@ use types::room_cell::{
     ReactsTo, RoomCell,
 };
 use types::serde::{Deserialize, Serialize};
-use types::{Cell, MetAs, Motion, Point, Set};
+use types::{Cell, MetAs, Set};
 
 use crate::cells::RoomCells;
 use crate::content::RoomContent;
 use crate::drawing::Drawing;
-use crate::frame::{Frame, Refused};
-use crate::inputs::{Meeting, Placement, Request, Run};
+use crate::frame::{Frame, Motion, Refused};
+use crate::inputs::{Meeting, Placement, Point, Request, Run};
 use crate::motion::by_kind;
 use crate::places::{Place, Places, Running, ScrollReaction, Touched};
 use crate::report::{Answer, Report};

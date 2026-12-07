@@ -1,6 +1,24 @@
+use enum_map::Enum;
 use types::room_cell::StandInWay;
 use types::serde::{Deserialize, Serialize};
-use types::{Cell, HitBy, Point, Screen, ScreenKind, Way};
+use types::{Cell, Screen, ScreenKind, Way};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Point {
+    Top,
+    Centre,
+    Bottom,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
+pub enum HitBy {
+    Beam,
+    Bomb,
+    Grapple,
+    Missile,
+    PowerBomb,
+    SuperMissile,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Request {
