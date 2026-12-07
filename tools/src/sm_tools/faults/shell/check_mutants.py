@@ -26,7 +26,7 @@ import msgspec
 from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.ci.shell.replay_data import check_cache, supplied
-from sm_tools.core.engine_runner import BuildError, CargoTarget
+from sm_tools.core.engine_runner import BuildError, CargoTarget, failed_line
 from sm_tools.faults.core.check_mutants import (
     ADAPTERS,
     BASELINE,
@@ -463,7 +463,7 @@ def check_baseline(build: Build, case: str) -> Logged[Receipt | None]:
 
 def check_fault(
     build: Build, ordinal: int, entry: Fault, baseline: Receipt
-) -> Logged[bool]:
+) -> Logged[str | None]:
     selected = {**build.environment, "GAMMA_ACTIVE": str(ordinal)}
     faulty = run_case(build.tree, entry.case, build.executable, selected)
     restored = run_case(
@@ -489,7 +489,7 @@ def until_missing(results: Iterable[Receipt | None]) -> Iterator[Receipt]:
 
 def replay_selectable(
     build: Build, faults: Sequence[Fault], frozen: FrozenInputs, workers: int
-) -> bool:
+) -> FrozenList[str]:
     cases = FrozenList(FrozenOrderedSet(entry.case for entry in faults))
     baseline_jobs = FrozenList(
         functools.partial(check_baseline, build, case) for case in cases
@@ -499,7 +499,7 @@ def replay_selectable(
     baselines = FrozenOrderedDict(zip(cases, found, strict=False))
     check_phase(build.tree, frozen, "baseline phase")
     if len(baselines) != len(cases):
-        return False
+        return FrozenList((f"BASELINE FAILED {cases[len(baselines)]}",))
     fault_jobs = FrozenList(
         functools.partial(check_fault, build, ordinal, entry, baseline)
         for ordinal, entry in enumerate(faults, 1)
@@ -507,7 +507,7 @@ def replay_selectable(
     )
     verdicts = FrozenList(in_order(fault_jobs, workers))
     check_phase(build.tree, frozen, "fault phase")
-    return all(verdicts)
+    return FrozenList(failure for failure in verdicts if failure is not None)
 
 
 def replay_environment(root: Path) -> FrozenOrderedDict[str, str]:
@@ -552,17 +552,19 @@ def selectable_build[V](
 def run_selectable(root: Path, inputs: FrozenInputs, loaded: Manifest) -> int:
     started = time.perf_counter()
 
-    def replay(build: Build, frozen: FrozenInputs) -> bool:
+    def replay(build: Build, frozen: FrozenInputs) -> FrozenList[str]:
         return replay_selectable(
             build, loaded.faults, frozen, len(os.sched_getaffinity(0))
         )
 
-    success = selectable_build(root, inputs, loaded, replay)
+    failures = selectable_build(root, inputs, loaded, replay)
     elapsed = time.perf_counter() - started
     print(
         timing(f"selectable faults={len(loaded.faults)}", elapsed), flush=True
     )
-    return 0 if success else 1
+    if failures:
+        print(failed_line(failures), flush=True)
+    return 1 if failures else 0
 
 
 def built(_build: Build, _frozen: FrozenInputs) -> int:

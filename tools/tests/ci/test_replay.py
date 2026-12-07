@@ -60,6 +60,8 @@ if role == "cargo":
 
 if role == "required-witnesses":
     print("witness log")
+    if status("WITNESS_STATUS"):
+        print("TEST FAILURE test::first at crates/verify/src/replay/first.rs:3:5")
     sys.exit(status("WITNESS_STATUS"))
 if args[0] == "list":
     print("\\n".join(f"case-{{n}}" for n in range(int(os.environ["FAKE_CASES"]))))
@@ -171,7 +173,8 @@ def fakes(
             result = process.run(
                 ("required-witnesses",), environment=environment
             )
-            log((result.stdout + result.stderr).decode("utf-8"))
+            for line in (result.stdout + result.stderr).decode().splitlines():
+                log(line)
             return JobResult("failed" if result.status else "passed")
 
         return Job("witnesses", FrozenList(), execute)
@@ -279,6 +282,7 @@ def test_a_failed_shard_fails_before_merging(
     lines = capsys.readouterr().out.splitlines()
     assert "::error::shard-1 failed with exit 17" in lines
     assert "shard 1/3 log" in lines
+    assert lines[-1] == "Failed 1: shard-1: shard 1/3 log"
     assert not receipt.exists()
 
 
@@ -294,6 +298,9 @@ def test_a_failed_witness_fails_with_its_log(
     lines = capsys.readouterr().out.splitlines()
     assert any(line.startswith("::error::witnesses ") for line in lines)
     assert "witness log" in lines
+    assert lines[-1] == (
+        "Failed 1: TEST FAILURE test::first at crates/verify/src/replay/first.rs:3:5"
+    )
     assert not receipt.exists()
 
 

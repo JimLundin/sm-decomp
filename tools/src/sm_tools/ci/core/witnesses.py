@@ -1,5 +1,6 @@
 import re
 from dataclasses import dataclass
+lazy from collections.abc import Sequence
 
 from ordered.types import FrozenList, FrozenOrderedSet
 
@@ -15,6 +16,13 @@ SUMMARY = re.compile(
 )
 LIST_SUMMARY = re.compile(r"^(\d+) tests?, \d+ benchmarks?$", re.MULTILINE)
 LISTED = ": test"
+PANIC = re.compile(r"^thread .* panicked at (\S+:\d+:\d+):$", re.MULTILINE)
+FAILURES = FrozenList((
+    "TEST FAILURE ",
+    "MISSING TEST ",
+    "MISSING REQUIRED WITNESS ",
+    "INFRASTRUCTURE FAILURE",
+))
 
 
 @dataclass(frozen=True, slots=True)
@@ -86,10 +94,12 @@ def verdict_without_output(name: str, status: int, stdout: str) -> Completion:
             reproduce = FrozenList((
                 f"Reproduce with uv run --locked --project tools run witnesses {name}",
             ))
+            found = PANIC.search(stdout) if status else None
+            place = f" at {found.group(1)}" if found else ""
             return Completion(
                 passed=status == 0,
                 lines=FrozenList((
-                    f"{verdict.label} {name}",
+                    f"{verdict.label} {name}{place}",
                     *(reproduce if status else ()),
                 )),
             )
@@ -102,3 +112,11 @@ def verdict_without_output(name: str, status: int, stdout: str) -> Completion:
 def passed(results: FrozenList[bool], *, selected: bool) -> str:
     label = "Selected tests" if selected else "Required witnesses"
     return f"{label} passed: {sum(results)}/{len(results)}"
+
+
+def failures(log: Sequence[str]) -> FrozenList[str]:
+    return FrozenList(
+        line
+        for line in log
+        if any(line.startswith(label) for label in FAILURES)
+    )
