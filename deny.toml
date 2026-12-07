@@ -31,7 +31,7 @@ deny = [
   { crate = "canonical", wrappers = ["data", "import", "game", "verify"], reason = "crates/README.md: the codec's users" },
   # The clean crates: each model's callers are listed below. A model depends on `types` and on
   # a model whose types it reads; `data` and `import` depend on a model whose content they hold.
-  { crate = "types", wrappers = ["data", "game", "import", "verify", "player", "tilemap", "world_camera", "interface_hud", "run_progress", "boss_ceres_ridley", "rooms", "weapons_projectiles", "play_time", "effects", "shared_random", "scenes", "sound", "save_files", "render", "session"], reason = "MODEL §5: the clean room's shared types" },
+  { crate = "types", wrappers = ["data", "game", "import", "verify", "player", "tilemap", "world_camera", "interface_hud", "run_progress", "boss_ceres_ridley", "rooms", "weapons_projectiles", "effects", "shared_random", "scenes", "sound", "save_files", "render", "session"], reason = "MODEL §5: the clean room's shared types" },
   { crate = "player", wrappers = ["data", "game", "import", "verify"], reason = "the importer writes the appearance model's clip and picture inputs" },
   { crate = "tilemap", wrappers = ["game", "verify", "data", "import", "rooms"], reason = "data holds the model's content in the model's own types; the importer writes the model's content types; rooms writes a room's cells" },
   { crate = "world_camera", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
@@ -42,14 +42,13 @@ deny = [
   { crate = "weapons_projectiles", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
   { crate = "enemy_interactions", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
   { crate = "sound", wrappers = ["game", "verify", "data"], reason = "data holds the model's content in the model's own types" },
-  { crate = "play_time", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
   { crate = "effects", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
   { crate = "scenes", wrappers = ["game", "verify", "data", "import"], reason = "data holds the model's content in the model's own types; the importer writes the model's content types" },
   { crate = "shared_random", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
   { crate = "save_files", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
   { crate = "render", wrappers = ["data", "game", "verify", "effects", "rooms", "boss_ceres_ridley", "interface_hud", "player", "scenes"], reason = "the frame in game terms: a model that draws describes its draws in render's types" },
   { crate = "session", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
-  { crate = "vector_file", wrappers = ["boss_ceres_ridley", "enemy_interactions", "session", "shared_random", "render", "play_time", "interface_hud", "run_progress", "player", "save_files", "scenes", "sound", "weapons_projectiles", "tilemap", "world_camera", "rooms", "effects"], reason = "MODEL §4: the clean models' vector tests read their vector files through it" },
+  { crate = "vector_file", wrappers = ["boss_ceres_ridley", "enemy_interactions", "session", "shared_random", "render", "interface_hud", "run_progress", "player", "save_files", "scenes", "sound", "weapons_projectiles", "tilemap", "world_camera", "rooms", "effects"], reason = "MODEL §4: the clean models' vector tests read their vector files through it" },
 ]
 
 # Only these versions may run a build script; a workspace crate's is refused.
