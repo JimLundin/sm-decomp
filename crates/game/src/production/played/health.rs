@@ -10,19 +10,8 @@ impl super::State {
         self.health.play_frame(impact(hit), &rules.health)
     }
 
-    pub(super) const fn energy_the_hit_leaves(
-        &self,
-        hit: Option<Contact>,
-        rules: &Rules,
-    ) -> types::WholeEnergy {
-        player::health::State {
-            pending_loss: player::health::EnergyAmount::ZERO,
-            ..self.health
-        }
-        .play_frame(impact(hit), &rules.health)
-        .state
-        .energy
-        .whole
+    pub(super) const fn energy_the_hit_leaves(&self, hit: Option<Contact>) -> types::WholeEnergy {
+        self.health.energy_after_hit(impact(hit))
     }
 }
 
