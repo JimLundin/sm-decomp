@@ -157,7 +157,7 @@ shared mechanisms above when its module lands.
 
 | Mechanism spec | Module | What it holds | How a spec states its rows | State |
 | --- | --- | --- | --- | --- |
-| [sprite-draw-list](../behaviours/sprite-draw-list.md) | `render::sprite` (planned) | a frame's draw requests from every drawing domain: figures of pieces, each request's place, layer and rank, colours, art base, placing, clip and window; the frame's order of layers; the count against the sprite budget | its figures as piece tables, and each request it gives with its layer, rank, colours, placing, clip and window | spec; first domain screens-discovery |
+| [sprite-draw-list](../behaviours/sprite-draw-list.md) | `render::sprite` (planned) | a frame's draw requests from every drawing domain: figures of pieces, each request's place, layer and rank, colours, art base, placing, clip and window; the frame's order of layers; the count against the sprite budget | its figures as piece tables, and each request it gives with its layer, rank, colours, placing, clip and window | spec; first domains screens-flight and screens-explosion |
 
 ## Domain modules
 

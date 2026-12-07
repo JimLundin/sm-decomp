@@ -37,12 +37,14 @@ per figure it wants drawn this frame. The frame's owner gives `render::sprite::S
   `render::sprite::SpriteWindow` (to add), or none.
 
 It reads the sprite budget's rules `render::budget::Rules` (landed) and steps its slots used,
-`render::budget::SlotsUsed` (landed).
+`render::budget::SlotsUsed` (landed). Whether a request holds its figure by value or by
+reference is the implementer's.
 
 **What it gives.** `render::sprite::SpriteFrame` (to add): each placed piece in the order the
 frame places it, with its placement `render::budget::Placement` (landed), its column, row, size,
-picture, colour row, priority and flips; each request's unshown count; the requests refused; and
-the slots that show nothing once the frame's drawing ends. The engine's sprite encoder writes it.
+picture, colour row, priority and flips; the requests their window dropped; each request's
+unshown count; the requests refused; and the slots that show nothing once the frame's drawing
+ends. The engine's sprite encoder writes it.
 
 **Leaves to others.** Which figures a domain draws, where, in which layer, with which colours,
 placing, clip and window, and the order of its own requests within a layer, are the drawing
@@ -55,8 +57,9 @@ layers a sprite over the backgrounds by its priority is the renderer's.
 
 **Replaces.** `game::intent::SpriteDraw`, `game::intent::SpritePiece` and
 `game::intent::Placing`; the order in which game hands each domain's draws to
-`NmiBatch::draw_sprites`; game's per-domain conversions of placed pieces; and
-`render::budget::picture_draws`, which splits a figure's lone pieces out. Each drawing domain's
+`NmiBatch::draw_sprites`; game's per-domain conversions of placed pieces; and, once its callers
+move, `render::budget::picture_draws`, which splits a figure's lone pieces out (it stays while
+game still calls it). Each drawing domain's
 own piece, figure, request, order and clip types go when its round moves it onto this list
 (Rows to come).
 
@@ -87,10 +90,10 @@ slots used, which the budget's spec lists as State.
 | a request's placing | the budget's `Placing`: `Wrapping`, `Capped` or `Lone` | `SpriteRequestsCountAgainstTheBudget` |
 | a request's clip | `SpriteClip`: `Wraps`, `LeavesOut(rows a to b)`, `Parks`, `Sinks` with or without the column's carry | the clip entries |
 | a request's window | `SpriteWindow`: rows `a` to `b`, and columns `c` to `d` or any column, each bound −32,768 to 32,767 with the first at most the second; or none | `SpriteWindowKeepsTheRequest` |
-| the frame's order | `SpriteFrameOrder`: an explicit list of layers, each at most once, front first | `SpriteLayersInFrameOrder` |
+| the frame's order | `SpriteFrameOrder`: an explicit list of layers, each at most once (a list naming one twice cannot be built), front first | `SpriteLayersInFrameOrder` |
 | a placed piece's column | 0 to 511, the sprite plane's column; columns 256 to 511 sit left of the screen | output |
 | a placed piece's row | 0 to 255, the sprite plane's row; rows 224 to 255 sit above the screen | output |
-| the frame | `SpriteFrame`: placed pieces, unshown counts, refused requests, hidden slots | output |
+| the frame | `SpriteFrame`: placed pieces, dropped requests, unshown counts, refused requests, hidden slots | output |
 
 `SpriteLayer` has these members, named by what they draw; their order in a frame is only ever
 the frame's `SpriteFrameOrder`:
@@ -121,8 +124,9 @@ taking its slot), or left out (taking no slot).
 - No window, any place → the request is kept [C-window-none].
 - A window, `py` from `a` to `b` and, where it bounds columns, `px` from `c` to `d` → kept
   [C-window-inside, C-window-at-the-edges].
-- A window, `py` below `a` or above `b` → the request draws nothing and takes no slot; the
-  next request draws as if it were absent [C-window-rows-outside, C-window-takes-no-slot].
+- A window, `py` below `a` or above `b` → the request is listed as dropped, draws nothing and
+  takes no slot; the next request draws as if it were absent [C-window-rows-outside,
+  C-window-takes-no-slot].
 - A window that bounds columns, `py` inside and `px` below `c` or above `d` → as above
   [C-window-columns-outside].
 - checked: constructed (C-window-none, C-window-inside, C-window-at-the-edges,
@@ -136,8 +140,8 @@ taking its slot), or left out (taking no slot).
 - params: none.
 - switch: none.
 - `Wraps`, a piece → shown at column `(px + dx) mod 512`, row `(py + dy) mod 256`
-  [C-wraps, C-wraps-around, C-order-layers].
-- checked: constructed (C-wraps, C-wraps-around, C-order-layers).
+  [C-wraps, C-wraps-around, C-order-layers, C-window-at-the-edges].
+- checked: constructed (C-wraps, C-wraps-around, C-order-layers, C-window-at-the-edges).
 
 ### SpritePiecesLeftOut
 
@@ -148,8 +152,8 @@ taking its slot), or left out (taking no slot).
 - `LeavesOut(a to b)`, a piece with `r = py + dy` as a signed 16-bit number from `a` to `b` →
   shown at column `(px + dx) mod 512`, row `r mod 256` [C-leaves-out, C-leaves-out-wraps-the-row].
 - The same, `r` below `a` or above `b` → left out [C-leaves-out, C-leaves-out-wraps-the-row].
-- Every piece left out → the request stays in the frame with no pieces and takes no slot
-  [C-leaves-out-all].
+- Every piece left out → no piece of the request is placed, it takes no slot, and the next
+  request takes the slot it would have taken [C-leaves-out-all].
 - checked: constructed (C-leaves-out, C-leaves-out-wraps-the-row, C-leaves-out-all).
 
 ### SpritePiecesPark
@@ -161,18 +165,19 @@ taking its slot), or left out (taking no slot).
   and row 224.
 - switch: none.
 - `Parks`, `py` from 0 to 255, `py + dy` from −32 to 223 → shown at column `(px + dx) mod 512`,
-  row `(py + dy) mod 256` [C-parks-on-screen].
+  row `(py + dy) mod 256` [C-parks-on-screen, C-parks-at-the-switch, C-window-inside].
 - `Parks`, `py` from 0 to 255, `py + dy` below −32 or above 223 → parked: column 384, row 224
-  [C-parks-on-screen].
+  [C-parks-on-screen, C-parks-at-the-switch].
 - `Parks`, `py` below 0 or above 255, `o + dy` at least 224 or below −32 → shown at column
   `(px + dx) mod 512`, row `(o + dy) mod 256` [C-parks-from-below, C-parks-from-above,
-  C-parks-from-far-below].
-- The same, `o + dy` from −32 to 223 → parked [C-parks-from-below, C-parks-from-above].
+  C-parks-from-far-below, C-parks-at-the-switch].
+- The same, `o + dy` from −32 to 223 → parked [C-parks-from-below, C-parks-from-above,
+  C-parks-at-the-switch].
 - So a figure placed from 256 to 382 rows down shows a piece that reaches row 480 or more at
   that row less 512, across the screen's top edge [C-parks-from-below]; one placed farther down
   shows its pieces by `o` alone [C-parks-from-far-below].
 - checked: constructed (C-parks-on-screen, C-parks-from-below, C-parks-from-above,
-  C-parks-from-far-below).
+  C-parks-from-far-below, C-parks-at-the-switch, C-window-inside).
 
 ### SpritePiecesSink
 
@@ -182,19 +187,20 @@ taking its slot), or left out (taking no slot).
   plane's left end shows one row lower.
 - params: the sinking row, 240.
 - switch: none.
-- The carry `k`: with the column's carry, `k = 1` when `(px mod 65,536) + w ≥ 65,536`, where `w`
-  is `dx mod 512` for a small piece and `dx mod 512 + 32,768` for a large one; else `k = 0`.
-  Without it, `k = 0` [C-sinks-carry, C-sinks-carry-sinks, C-sinks-without-the-carry].
+- The carry `k`: with the column's carry, `k = 1` for a large piece when
+  `(px mod 65,536) + (dx mod 512) ≥ 32,768`, and for a small one when it is at least 65,536;
+  else `k = 0`. Without it, `k = 0` [C-sinks-carry, C-sinks-carry-sinks,
+  C-sinks-without-the-carry].
 - `Sinks`, `py` from 0 to 255, `s = py + dy + k` from 0 to 255 → shown at column
-  `(px + dx) mod 512`, row `s` [C-sinks-on-screen, C-sinks-carry].
+  `(px + dx) mod 512`, row `s` [C-sinks-on-screen, C-sinks-carry, C-sinks-at-the-switch].
 - The same, `s` below 0 or above 255 → sunk: column `(px + dx) mod 512`, row 240
-  [C-sinks-on-screen, C-sinks-carry-sinks].
+  [C-sinks-on-screen, C-sinks-carry-sinks, C-sinks-at-the-switch].
 - `Sinks`, `py` below 0 or above 255, `s = o + dy + k`: `dy` at least 0 and `s` at least 256,
   or `dy` below 0 and `s` below 0 → shown at column `(px + dx) mod 512`, row `s mod 256`
-  [C-sinks-from-below, C-sinks-from-above].
-- The same, otherwise → sunk [C-sinks-from-below, C-sinks-from-above].
+  [C-sinks-from-below, C-sinks-from-above, C-sinks-at-the-switch].
+- The same, otherwise → sunk [C-sinks-from-below, C-sinks-from-above, C-sinks-at-the-switch].
 - checked: constructed (C-sinks-on-screen, C-sinks-from-below, C-sinks-from-above,
-  C-sinks-carry, C-sinks-carry-sinks, C-sinks-without-the-carry).
+  C-sinks-carry, C-sinks-carry-sinks, C-sinks-without-the-carry, C-sinks-at-the-switch).
 
 ## What a piece looks like
 
@@ -206,12 +212,13 @@ taking its slot), or left out (taking no slot).
 - switch: none.
 - `Own` → the piece's row (after `SpriteArtBaseCarries`) [C-colours-own].
 - `Replaced(r)` → row `r` [C-colours-replaced].
-- `Joined(r)` → row `q | r`, `q` the piece's row after `SpriteArtBaseCarries` [C-colours-joined,
-  C-art-base-carries].
+- `Joined(r)` → row `q | r`, `q` the piece's row after `SpriteArtBaseCarries`; where `q` and `r`
+  share a bit it counts once, so row 3 joined with 2 is 3 [C-colours-joined,
+  C-colours-joined-overlaps, C-art-base-carries].
 - Its size, priority and flips are the piece's own (after `SpriteArtBaseCarries`) whatever the
   colours [C-piece-passes-through].
 - checked: constructed (C-colours-own, C-colours-replaced, C-colours-joined,
-  C-piece-passes-through, C-art-base-carries).
+  C-colours-joined-overlaps, C-piece-passes-through, C-art-base-carries).
 
 ### SpriteArtBaseCarries
 
@@ -262,14 +269,17 @@ taking its slot), or left out (taking no slot).
   C-leaves-out-all].
 - A kept request, `Lone`, `n` pieces after the clip → `n` lone draws, one per piece in order
   (`LoneSpriteTakesTheNextSlot`, `PastTheEndLandsBeyond`) [C-count-lone-each-piece,
-  C-count-lone-past-the-end].
+  C-count-lone-past-the-end]. Unwitnessed: what a lone piece past the table's end does with a
+  column from 256 to 511 or a large size; no vector gives one.
 - A draw the budget refuses (`PastTheReachRefused`) → that draw places nothing, the request is
-  listed as refused, and the frame goes on with the next draw [C-count-refused].
+  listed as refused once for that draw, so a `Lone` request is listed once per refused piece,
+  and the frame goes on with the next draw [C-count-refused, C-count-refused-each-draw].
 - The frame's drawing ends → the budget's `LeftoverSlotsShowNothing` [C-frame-begins-empty,
   C-overflow-wrapping-covers-the-first, C-count-lone-past-the-end].
 - checked: constructed (C-frame-begins-empty, C-count-parked-takes-a-slot,
   C-count-lone-each-piece, C-count-lone-past-the-end, C-count-refused,
-  C-overflow-capped-loses-the-last-layer, C-overflow-wrapping-covers-the-first).
+  C-count-refused-each-draw, C-overflow-capped-loses-the-last-layer,
+  C-overflow-wrapping-covers-the-first, C-leaves-out-all).
 
 ### SpriteFrameShowsEachPiece
 
@@ -286,22 +296,6 @@ taking its slot), or left out (taking no slot).
 - checked: constructed (C-piece-passes-through, C-count-lone-past-the-end,
   C-overflow-capped-loses-the-last-layer).
 
-## The frames' orders
-
-Each frame's owner states its frame's order as one of these rows, front first. They are rows of
-this mechanism; the frame owners' specs cite them. The recorded witnesses are named in Rows to
-come.
-
-| Frame | Its order |
-| --- | --- |
-| play in a room | `ActorsDuringTurns`, `Countdown`, `Effects`, `Bursts`, `ActorShotsInFront`, `Actors(0)`, `Actors(1)`, `Actors(2)`, `Samus`, `SamusShots`, `Actors(3)`, `Actors(4)`, `Actors(5)`, `ActorShotsBehind`, `Actors(6)`, `Actors(7)`, `ActorsLast` |
-| play as the station's elevator takes her, and its blackout | `Countdown`, `ActorsDuringTurns`, `Effects`, `Bursts`, `ActorShotsInFront`, `Actors(0)`, `Actors(1)`, `Actors(2)`, `Samus`, `SamusShots`, `Actors(3)`, `Actors(4)`, `Actors(5)`, `ActorShotsBehind`, `Actors(6)`, `Actors(7)`, `ActorsLast` |
-| a passage between rooms | `ActorsDuringTurns`, `Effects`, `Bursts`, `ActorShotsInFront`, `Actors(0)`, `Actors(1)`, `Actors(2)`, `Samus`, `SamusShots`, `Actors(3)`, `Actors(4)`, `Actors(5)`, `ActorShotsBehind`, `Actors(6)`, `Actors(7)`, `ActorsLast`, `HeldSamus`, `Countdown` |
-| a played intro scene, the scene first | `SceneObjects`, `Samus`, `SamusShots` |
-| a played intro scene, Samus first | `Samus`, `SamusShots`, `SceneObjects` |
-| a played intro scene, Samus hidden | `SceneObjects` |
-| any other screen | `SceneObjects` |
-
 ## Order that matters
 
 The order decides two things a player sees. Where two sprites overlap, the one placed in the
@@ -314,6 +308,23 @@ the requests earliest in the order are covered and, once the frame ends, hidden
 sprites' size and place instead ([PastTheEndLandsBeyond](sprite-budget.md#pasttheendlandsbeyond))
 [C-count-lone-past-the-end]. A request's figure, place and colours are fixed when the domain
 gives it, so what it read then (a view before or after the scroll) is the domain's rule.
+
+Each frame's owner gives its frame's order as one of these rows, front first; the frame owners'
+specs cite them. The recorded witnesses are named in First domains and rows to come.
+
+| Frame | Its order |
+| --- | --- |
+| play in a room | `ActorsDuringTurns`, `Countdown`, `Effects`, `Bursts`, `ActorShotsInFront`, `Actors(0)`, `Actors(1)`, `Actors(2)`, `Samus`, `SamusShots`, `Actors(3)`, `Actors(4)`, `Actors(5)`, `ActorShotsBehind`, `Actors(6)`, `Actors(7)`, `ActorsLast` |
+| play as the station's elevator takes her, and its blackout (unwitnessed, below) | `Countdown`, `ActorsDuringTurns`, `Effects`, `Bursts`, `ActorShotsInFront`, `Actors(0)`, `Actors(1)`, `Actors(2)`, `Samus`, `SamusShots`, `Actors(3)`, `Actors(4)`, `Actors(5)`, `ActorShotsBehind`, `Actors(6)`, `Actors(7)`, `ActorsLast` |
+| a passage between rooms | `ActorsDuringTurns`, `Effects`, `Bursts`, `ActorShotsInFront`, `Actors(0)`, `Actors(1)`, `Actors(2)`, `Samus`, `SamusShots`, `Actors(3)`, `Actors(4)`, `Actors(5)`, `ActorShotsBehind`, `Actors(6)`, `Actors(7)`, `ActorsLast`, `HeldSamus`, `Countdown` |
+| a played intro scene, the scene first | `SceneObjects`, `Samus`, `SamusShots` |
+| a played intro scene, Samus first | `Samus`, `SamusShots`, `SceneObjects` |
+| a played intro scene, Samus hidden | `SceneObjects` |
+| any other screen | `SceneObjects` |
+
+Unwitnessed: the elevator and blackout row. No recorded frame shows its countdown, and the
+countdown may be drawn there twice in one frame, which a list naming each layer once cannot
+express. The row is confirmed or changed before the countdown or the blackout moves.
 
 ## The piece table
 
@@ -329,32 +340,53 @@ by a look pack (engine §3). Each piece is one row:
 | priority | 0 to 3 |
 | flips | none, across, down or both |
 
-The vectors write a piece as `{ x, y, picture }` with `size = "small"`, `row = 0`,
+The vectors write a piece as `{ x, y, picture }`, with `size = "small"`, `row = 0`,
 `priority = 0` and `flip = "none"` unless given, and `count = n` for `n` equal pieces in a row.
 
-## First domain and rows to come
+## First domains and rows to come
 
-**First: screens-discovery.** The implementer round that builds this mechanism moves
-[the baby's discovery](screens-discovery.md) onto it. Its drawing is the smallest of any domain
-whose frame has more than one layer, and it states every row kind: its figures (the shell, the
-baby, the fragments and the droplets) as piece tables; its requests in `SceneObjects` with the
-`Parks` clip, a rows window, `Capped` placing and replaced colours, ranked within the layer; and
-the frame's order chosen each frame from the three played intro scene rows, so a request in
-another domain's layer (Samus's) moves in front or behind it. Its recorded order vectors
-(screens-discovery R-order-zero, R-hide, R-after-hide) then witness this list. The clips `Wraps`,
-`LeavesOut` and `Sinks`, the `Lone` placing, own and joined colours and the art base are held by
-this spec's constructed vectors until their domains move.
+**First: screens-flight and screens-explosion.** The implementer round that builds this
+mechanism moves [the flight to the station](screens-flight.md) and
+[the station's explosion](screens-explosion.md) onto it. Each already holds its own copy of this
+list's parts: the parking clip, a rows test, capped draws and a fixed order of its sprites, all
+in one crate. Their figures are already content in the clean workspace. Neither needs another
+domain's requests, because each frame is `SceneObjects` alone. The flight's overflow is recorded
+(sprite-budget R-flight-full and R-flight-full-second). Their rows:
+
+| Row | The flight | The explosion |
+| --- | --- | --- |
+| frame's order | any other screen: `SceneObjects` | any other screen: `SceneObjects` |
+| requests | one per sprite drawn: each kind placed, the vortex with the figure its program shows | once pictures are placed, one per drawing: the large asteroids, each live burst showing a picture, the small asteroids, the background's current drawing |
+| figure | the kind's look | the drawing's pieces |
+| layer | `SceneObjects` | `SceneObjects` |
+| rank | its place in the flight's order: rushing stars 0, large asteroids 1, station 2, small asteroids 3, vortex 4, distant stars 5 | large asteroids 0; every burst 1, given in the bursts' front-to-back order; small asteroids 2; background 3 |
+| place | the sprite's place in whole px: the whole part of each of x and y, read as a signed 16-bit number | the drawing's place in whole px: an asteroid field's whole-px x and imported row, a burst's whole-px x and y, the background's imported place; each already a signed 16-bit number |
+| window | rows −128 to 382, any column | none |
+| clip | `Parks` | `Parks`; its rows stay 0 to 255, because the explosion refuses a step that would place a drawing outside them, so only the near arms apply |
+| placing | `Capped` | `Capped` |
+| colours and art base | `Own`, 0 | `Own`, 0; which colours its rows hold (the sky's or a burst track's) is `render::palette`'s, outside the request |
+
+Both domains' vectors stay unchanged. The flight's sprites drawn are its requests less those the
+frame lists as dropped, so a sprite left out by its rows is told apart from one whose look has no
+pieces. A domain reads its own pieces back from the frame: a
+placed piece at column `c`, row `r` is its `(c, r)` when `r` is at most 223 and `(c, r − 256)`
+when `r` is 224 or more, and a parked piece (column 384, row 224) is hidden. No vector of either
+domain shows a piece at column 384, row −32, the one place this reading cannot tell from parked.
+The budget draws each reports are one `Capped` draw per request with at least one piece, in the
+frame's order. A request with no pieces places nothing and takes no slot, as each domain's
+vectors have it. Under these rows the list's `Parks` and window arms give each domain's stated
+pieces: the flight's `PiecesArePlaced` and `OutOfRangeSpritesAreLeftOut`, and the explosion's
+`SceneDrawOrder`. No vector of the explosion checks a piece's colour row.
 
 **Rows to come**, each its domain's round or repair lane, and each a pointer in its spec:
 
 | Domain | Its rows |
 | --- | --- |
-| [screens-flight](screens-flight.md) | `SceneObjects`, `Parks`, rows window −128 to 382, `Capped`, ranked by the flight's order; witnessed by sprite-budget R-flight-full |
-| [screens-explosion](screens-explosion.md) | `SceneObjects`, `Parks`, `Capped` |
+| [screens-discovery](screens-discovery.md) | `SceneObjects`, the frame's order chosen each frame from the three played intro scene rows; its figures and rows stated when it moves; Samus's requests come from her domain or, until it moves, from game. Its recorded order vectors witness which order row is chosen, not this list |
 | [screens-zebes](screens-zebes.md), [screens-flashback](screens-flashback.md), [screens-intro](screens-intro.md) | `SceneObjects`; the flashback's ranks are its draw ranks, the intro's caret ranks ahead of the discovery |
-| [interface-hud](interface-hud.md) | `Countdown`, `Parks`, `Capped`, `Replaced(5)` |
+| [interface-hud](interface-hud.md) | `Countdown`, `Parks`, `Capped`, `Replaced(5)`; to confirm before it moves that its places' rows stay 0 to 255, or `Parks` gets a variant |
 | [samus-appearance](samus-appearance.md) | `Samus` and `HeldSamus`, `Wraps`, own colours: the upper and lower halves `Wrapping`, the chest piece `Lone` |
 | [weapons-projectiles](weapons-projectiles.md) | `SamusShots` and `Bursts`, `Wraps`, own colours |
-| [boss-ceres-ridley](boss-ceres-ridley.md) | `ActorsDuringTurns` (the early draws, `LeavesOut` rows 0 to 223), his actor depth (the body, `Sinks` with the column's carry, parts windowed −128 to 383), `ActorsLast` (the late draws; the door `Parks` and `Capped`); witnessed by its RP-order vectors |
+| [boss-ceres-ridley](boss-ceres-ridley.md) | `ActorsDuringTurns` (the early draws, `LeavesOut` rows 0 to 223), his actor depth (the body, `Sinks` with the column's carry, parts windowed −128 to 383; unwitnessed: whether his body's carry counts a large piece as this spec's carry does), `ActorsLast` (the late draws; the door `Parks` and `Capped`, to confirm before it moves that its places' rows stay 0 to 255, or `Parks` gets a variant); witnessed by its RP-order vectors |
 | [enemy-interactions](enemy-interactions.md) | the shaft's picture: the stationary effects in `ActorShotsInFront`, the overlay and the vents at their actor depths, joined colours and art base; witnessed by its R-shaft and R-effect order vectors |
 | [screens-blackout](screens-blackout.md) | the countdown and her held picture in the passage's order |

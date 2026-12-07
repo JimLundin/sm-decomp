@@ -46,7 +46,8 @@ rows of it, and become this mechanism's witnesses as their domains move:
   R-vent-first-left (high-priority shots, slots highest first, before the layer 2 overlay,
   Samus, and the layer 5 vents in slot order); boss-ceres-ridley RP-recorded-fight,
   RP-recorded-waiting, RP-recorded-getaway, RP-recorded-released (early, body, late).
-- **The intro's order switch**: screens-discovery R-order-zero, R-hide, R-after-hide.
+- Not a witness: screens-discovery R-order-zero, R-hide and R-after-hide show which order row
+  the intro chooses, not how the list orders or counts.
 - **Capped overflow in order**: sprite-budget R-flight-full and R-flight-full-second (row
   `any-fly-to-ceres`, frames 116 and 117: the flight's five objects in slot order, the last
   losing its pieces).
@@ -55,14 +56,19 @@ The constructed vectors are worked from the writers above with invented figures.
 
 ## Reference model
 
-The observer's scratch model (not kept in the repository) agrees with all 41 vectors. A do-nothing
-model (no sprite placed, no slot hidden) agrees with 0. Planted faults: the frame's order reversed
-fails 6 (C-order-layers, C-order-swapped, C-order-gameplay, C-overflow-capped-loses-the-last-layer,
-C-overflow-wrapping-covers-the-first, C-count-lone-past-the-end); the requests in the order given
-fails 7; ranks ignored fails C-order-rank; the column's carry ignored fails C-sinks-carry and
-C-sinks-carry-sinks; the art base's carry ignored fails C-art-base-carries and
-C-art-base-carries-on. No per-frame run over the cached records: this lane had no record cache; the
-rows above that witness the list in the records are other domains' vectors.
+The observer's scratch model (not kept in the repository) agrees with all 45 vectors. A
+do-nothing model (no sprite placed, no slot hidden) agrees with 0. Planted faults: the frame's
+order reversed fails 6 (C-order-layers, C-order-swapped, C-order-gameplay,
+C-overflow-capped-loses-the-last-layer, C-overflow-wrapping-covers-the-first,
+C-count-lone-past-the-end); the requests in the order given fails 7; ranks ignored fails
+C-order-rank; the column's carry ignored fails C-sinks-carry and C-sinks-carry-sinks; the art
+base's carry ignored fails C-art-base-carries and C-art-base-carries-on; joined colours added
+(`q + r`) instead of joined fails C-colours-joined-overlaps; the near rows of `Parks` and `Sinks`
+taken as 0 to 223 instead of 0 to 255 fails C-parks-at-the-switch and C-sinks-at-the-switch. The
+carry is computed in the spec's form (a large piece when `(px mod 65,536) + (dx mod 512)` is at
+least 32,768, a small one when at least 65,536). No per-frame run over the cached records: this
+lane had no record cache; the rows above that witness the list in the records are other domains'
+vectors.
 
 ## Harness note
 
