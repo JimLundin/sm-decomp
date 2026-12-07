@@ -3,8 +3,7 @@
 Mechanisms: types::button, render::light
 
 Mechanism spec: its music requests are rows of the
-[music request](audio-music-request.md#the-senders-rows): `sound::MusicRequest`, and its reply
-`sound::MusicReply`.
+[music request](audio-music-request.md#the-senders-rows): `sound::MusicRequest`.
 
 What the player sees from the end of the power-on sequence until file select begins: black
 while the title's pictures load, the opening lighting up and, when A, B or Start is pressed,
@@ -59,7 +58,7 @@ its `LightFades`. A skip button is A, B or Start.
 | screen | `ScreenLight`, the [screen-light spec](screen-light.md)'s: `Blank(Level)` or `Lit(Level)`; `Level` 0 to 15. While `SkipDimming` and `Leaving`, `Lit(1)` to `Lit(15)`; while `Brightening`, `Blank(0)` or `Lit(1)` to `Lit(14)` | `TitleLoads`, `SkipDims`, `TitleBrightens`, `TitleLeaves`, output |
 | countdown | `DemoCountdown`, finished frames: 1 to the demo wait while `TitleScreen`; 0 to the demo wait less one while `Leaving` | `TitleWaits`, output |
 | frames to the next dim | `FadeCount`, the screen-light spec's fade count: finished frames, 0 to 32,768, only while `Leaving` | `TitleLeaves` |
-| tunes asked for | `TuneRequest` list, oldest first, for the frame end: `TitleMusic` (the title's set of tunes), `OpeningTheme`, `TitleTheme` | output |
+| tunes asked for | `sound::MusicRequest` list, oldest first, for the frame end: `Set(title)`, `Track(opening_theme)`, `Track(title_theme)`, each `Usual` | output |
 
 The first four quantities are the owner's complete State: a caller can set any combination the
 table allows, read it back, carry it forward and restore it. The tunes asked for are output only,
@@ -86,8 +85,8 @@ power-on owner's screen (`Blank(15)`).
 - params: none
 - switch: fixed
 - `Loading`, a frame end with no frame finished → `Blank(0)` [R-loading, R-loading-still-dark].
-- `Loading`, a finished frame → asks for `TitleMusic` then `OpeningTheme`; the opening shows at
-  `Lit(15)`; then, if a skip button was just pressed as the frame began, the skip of
+- `Loading`, a finished frame → asks for `Set(title)` then `Track(opening_theme)`; the opening
+  shows at `Lit(15)`; then, if a skip button was just pressed as the frame began, the skip of
   `OpeningSkipped` in the same frame [R-two-frames, C-load-done-skip], otherwise
   `OpeningPlays` [C-load-done-no-press, C-load-done-other-button].
 - checked: oracle (R-loading, R-loading-still-dark, R-two-frames); original only for a load that
@@ -119,7 +118,7 @@ power-on owner's screen (`Blank(15)`).
 - `SkipDimming` at level `l` (or the opening at 15), a finished frame, `l - k` above 0 →
   `Lit(l - k)`, `SkipDimming` [R-two-frames, R-skip-dims, A-fast-step-3-dims].
 - The same, `l - k` at most 0 → the fade done at `Blank(0)`, and the stage `Preparing`, asks
-  for `TitleTheme` [R-skip-dark,
+  for `Track(title_theme)` [R-skip-dark,
   C-skip-dark-exact, A-fast-step-15-dark-at-once].
 - `SkipDimming`, a frame end with no frame finished → no change [C-unfinished-skip].
 - checked: oracle (R-two-frames, R-skip-dims, R-skip-dark); original only for other steps.

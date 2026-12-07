@@ -61,4 +61,4 @@ indices are compared through the waiting list, not as positions.
 
 No record cache was read for this spec. Each vector is constructed and worked by hand from the
 sources above; the observer's reference model, kept outside the repository, agrees with all
-26, and a do-nothing model with 2.
+28, and a do-nothing model with 2.
