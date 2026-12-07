@@ -1,5 +1,5 @@
 # Recorded Ceres clock and scheduler exemplars for the complete route.
-# The required prefix test consumes docs/behaviours/game-time-ceres.sources.toml.
+# The required prefix test consumes docs/behaviours/play-time-ceres.sources.toml.
 
 [[arithmetic]]
 id = "R-ceres-first-carry"
@@ -8,7 +8,7 @@ entries = ["PlayTimeAdvance"]
 before = { hours = 0, minutes = 0, seconds = 0, frames = 59 }
 after = { hours = 0, minutes = 0, seconds = 1, frames = 0 }
 
-# These timelines qualify the caller's work. The existing game-time.toml
+# These timelines qualify the caller's work. The existing play-time.toml
 # reader exercises only its separate arithmetic cases.
 [[schedule]]
 id = "R-ceres-arrival-work"

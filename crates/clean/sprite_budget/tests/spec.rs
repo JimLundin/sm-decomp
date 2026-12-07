@@ -1,7 +1,7 @@
-const SPEC: &str = include_str!("../../../../docs/behaviours/game-sprite-budget.md");
+const SPEC: &str = include_str!("../../../../docs/behaviours/sprite-budget.md");
 
 #[test]
 fn each_entry_is_checked_as_the_spec_says() -> Result<(), String> {
-    let vectors = vector_file::read("game-sprite-budget")?;
+    let vectors = vector_file::read("sprite-budget")?;
     vector_file::spec::check(SPEC, &vector_file::spec::cited(&vectors)?)
 }

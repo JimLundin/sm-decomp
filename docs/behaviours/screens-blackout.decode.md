@@ -92,7 +92,7 @@ blackout with finished count, Health, destination, subtitles, palette and OAM. I
 first blank state is ready at 241, after the interrupted save and the pending room
 publication. Hold the palette, OAM, VRAM, affine state and carried battery outside
 that scene constructor when the joined scheduler needs them. The existing
-`game_time::Clock`, RNG, world-quake and video commit APIs own their parts.
+`play_time::Clock`, RNG, world-quake and video commit APIs own their parts.
 The missing clean scene rule is the one-shot lock, hold/fade and ordered
 blank/save/ready report sequence. R2/T1 production owns work dispatch and resumes
 it across interrupts. The P2 and timing inputs never determine shaft geometry.

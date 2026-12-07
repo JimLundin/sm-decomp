@@ -941,7 +941,7 @@ countdown as the frame leaves it.
 - **The coordinator of time (T1):** the count of finished frames.
 - **The sprite encoder:** drawing the countdown's figures (`CountdownLayout`), each figure's
   pieces at its place, in the figures' order and in front of the room.
-- **The sprite budget (game-sprite-budget):** which of the countdown's pieces get a slot, from
+- **The sprite budget (sprite-budget):** which of the countdown's pieces get a slot, from
   its one `Capped` draw (`CountdownLayout`).
 - **The video encoder:** moving the HUD's cells to the screen every frame.
 - **The sound domain:** when the `Click` request is heard, or dropped.

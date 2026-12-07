@@ -149,7 +149,7 @@ Use [the replay transition](../cleanroom/PROCESS.md#replay-transition)
 when adding these cases. The scoped save witness can seed an earlier snapshot
 and supply causal inputs for the other owners. Its comparison reads the
 independent output records. Integrated replay must use live [Health](samus-health.md),
-[Run Progress](run-progress.md), [HUD](interface-hud.md), [Play Time](game-time.md)
+[Run Progress](run-progress.md), [HUD](interface-hud.md), [Play Time](play-time.md)
 and [Options](screens-options.md) state, the live maps and confirmed slot.
 Those producers and their handoffs must be available at capture. No case
 loads an oracle image at each write, reconstructs the run from the already

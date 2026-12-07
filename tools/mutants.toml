@@ -2303,7 +2303,7 @@ case = "played any-fly-to-ceres 0 802"
 
 [[fault]]
 name = "sprite-budget-flight-wraps"
-rule = "game-sprite-budget/CappedDrawStopsWhenFull"
+rule = "sprite-budget/CappedDrawStopsWhenFull"
 responsibility = "played"
 file = "crates/game/src/production/played/flight/picture.rs"
 before = "            .draw_sprites(draw.placing(), &pieces)"
@@ -2312,7 +2312,7 @@ case = "played any-fly-to-ceres 0 802"
 
 [[fault]]
 name = "sprite-budget-finish-hides-nothing"
-rule = "game-sprite-budget/LeftoverSlotsShowNothing"
+rule = "sprite-budget/LeftoverSlotsShowNothing"
 responsibility = "shaft-picture"
 file = "crates/game/src/production/sprite_budget.rs"
 before = "            self.oam.hide(hidden.first.get()..=hidden.last.get());"
