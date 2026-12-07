@@ -33,10 +33,10 @@ deny = [
   # a model whose types it reads; `data` and `import` depend on a model whose content they hold.
   { crate = "types", wrappers = ["data", "game", "import", "verify", "samus_movement", "tilemap", "world_camera", "interface_hud", "run_progress", "samus_appearance", "boss_ceres_ridley", "rooms", "weapons_projectiles", "game_time", "samus_health", "samus_intro_entry", "effects", "shared_random", "scenes", "sound", "save_files", "game_sprite_budget", "samus_intro_turns", "game_mode"], reason = "MODEL §5: the clean room's shared types" },
   { crate = "samus_movement", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
-  { crate = "tilemap", wrappers = ["game", "verify", "data", "import"], reason = "data holds the model's content in the model's own types; the importer writes the model's content types" },
+  { crate = "tilemap", wrappers = ["game", "verify", "data", "import", "rooms"], reason = "data holds the model's content in the model's own types; the importer writes the model's content types; rooms writes a room's cells" },
   { crate = "world_camera", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
   { crate = "interface_hud", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
-  { crate = "run_progress", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
+  { crate = "run_progress", wrappers = ["game", "verify", "data"], reason = "data holds a room version's condition in the model's own type" },
   { crate = "samus_appearance", wrappers = ["data", "game", "import", "verify"], reason = "the importer writes the appearance model's clip and picture inputs" },
   { crate = "boss_ceres_ridley", wrappers = ["game", "verify"], reason = "MODEL §5: a model depends on types only" },
   { crate = "rooms", wrappers = ["game", "verify", "data"], reason = "data holds the model's content in the model's own types; verify compares the model's State in the model's own types" },
