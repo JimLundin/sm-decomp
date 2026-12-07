@@ -1,7 +1,7 @@
 use data::assets::samus::body::BodyFrame;
 use data::assets::samus::{Chest, Frame, PoseArt, SamusAssets, SpriteId, SpriteSheet, map};
 use data::spritemap::{SpriteSize, SpritemapEntry};
-use samus_appearance::{
+use player::appearance::{
     ArtDisplacement, BodyPiece, ChestPiece, ObjectSize, ObjectStyle, StepPicture,
 };
 use types::Pair;

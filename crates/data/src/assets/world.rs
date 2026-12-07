@@ -75,7 +75,7 @@ pub struct Arrival {
     pub spawn: Option<types::Position>,
 }
 
-pub use run_progress::Condition;
+pub use session::progress::Condition;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct MapPlace {

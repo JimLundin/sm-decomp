@@ -22,10 +22,10 @@ use game::production::{
     ProductionSeed, played::intro_rooms as rooms,
 };
 use game::state::owned::OwnedState;
+use hud::{Ammo, SelectableItem, Selection};
 use import::rom::Rom;
-use interface_hud::{Ammo, SelectableItem, Selection};
+use projectiles as beam;
 use types::{Pair, Pose, Position};
-use weapons_projectiles as beam;
 
 pub(super) const ACTOR_FIELDS: usize = 18;
 
@@ -118,8 +118,8 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let missiles = ActorView::read(previous)?.missiles;
     let production_content = ProductionContent::IntroRooms(Box::new(content));
     let rules = ProductionRules::IntroRooms(Box::new(rooms::ScopedRules {
-        movement: samus_movement::Rules::default(),
-        appearance: samus_appearance::Rules::VANILLA,
+        movement: player::movement::Rules::default(),
+        appearance: player::appearance::Rules::VANILLA,
     }));
     let state = rooms::Scoped {
         rooms: rooms::State::new(actor, Some(backed_grid(previous)?)),
@@ -134,7 +134,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         finished: finished(&pending),
         pad: rooms::DemoPad::default(),
         items: movement::items(word(previous, source::EQUIPPED_ITEMS)?),
-        sounds_waiting: samus_appearance::SoundsWaiting::new(waiting)
+        sounds_waiting: player::appearance::SoundsWaiting::new(waiting)
             .ok_or_else(|| data_failure(Some(origin), "appearance sound queue count"))?,
         charge: appearance::charge(previous)?,
         hurt: appearance::hurt(previous)?,
@@ -224,9 +224,9 @@ pub(super) fn actor(wram: &[u8], content: &appearance::Content) -> Result<rooms:
             },
             demo: observed.demo,
         },
-        turns: samus_intro_turns::IntroTurnsState {
+        turns: player::intro_turns::IntroTurnsState {
             radius: observed.radius,
-            poses: samus_intro_turns::PoseHistory {
+            poses: player::intro_turns::PoseHistory {
                 last: pose(observed.prior_pose)?,
                 older: pose(observed.older_pose)?,
             },

@@ -39,7 +39,7 @@ pub(super) fn movement() -> (Production, ProductionContent, ProductionRules) {
     (production, content, rules)
 }
 
-fn movement_seed(samus: samus_movement::Samus) -> ProductionSeed {
+fn movement_seed(samus: player::movement::Samus) -> ProductionSeed {
     ProductionSeed::Systems(
         Box::new(World {
             movement: Some(samus),
@@ -256,7 +256,7 @@ fn falling_pad_chart_cancels_the_dash_only_on_the_fallback() {
     let mut seed = fixtures::samus();
     seed.pose.aim = types::Aim::Down;
     seed.run.dash = Wrapping(65536);
-    seed.run.dashing = samus_movement::Dashing::On;
+    seed.run.dashing = player::movement::Dashing::On;
     let world = empty_world();
     let world = world.whole();
 
@@ -265,13 +265,13 @@ fn falling_pad_chart_cancels_the_dash_only_on_the_fallback() {
             types::Buttons::default(),
             types::Aim::Down,
             types::ZERO,
-            samus_movement::Dashing::Off,
+            player::movement::Dashing::Off,
         ),
         (
             types::button::UP,
             types::Aim::Up,
             seed.run.dash,
-            samus_movement::Dashing::On,
+            player::movement::Dashing::On,
         ),
     ] {
         let mut production =
@@ -294,7 +294,7 @@ fn falling_pad_chart_cancels_the_dash_only_on_the_fallback() {
         assert_eq!(after.pose, types::Pose { aim, ..seed.pose });
         assert_eq!(after.run.dash, dash);
         assert_eq!(after.run.dashing, dashing);
-        assert_eq!(outputs.dash_lost, dashing == samus_movement::Dashing::Off);
+        assert_eq!(outputs.dash_lost, dashing == player::movement::Dashing::Off);
     }
 }
 
@@ -311,7 +311,8 @@ fn the_rooms_refusal_reaches_the_caller_and_leaves_her_state() {
     let before = production.clone();
     let world = terrain(32, vec![types::room_cell::CellKind::Air; 32]);
     let refused = production.advance(movement_frame(stimuli(), world.whole()));
-    let Err(ProductionFault::Movement(samus_movement::Unmoved::Refused(refused))) = refused else {
+    let Err(ProductionFault::Movement(player::movement::Unmoved::Refused(refused))) = refused
+    else {
         panic!("a refused frame: {refused:?}");
     };
     assert_eq!(refused.reason, world::Refusal::PastTheCells);

@@ -1,10 +1,10 @@
 use boss_ceres_ridley::Stage;
 use enemy_interactions::picture::{BodyChoice, ShaftPictureOpportunity, ShaftPictureOrder};
-use render::budget::Placing;
-use samus_appearance::{
+use player::appearance::{
     BodyDraw, OrdinaryBodyDraw, PassageDrawing, ProtectionTime, PushTime, RotatingView, ShaftView,
 };
-use samus_health::{PlayedFrame, ProtectionFrames};
+use player::health::{PlayedFrame, ProtectionFrames};
+use render::budget::Placing;
 use types::{Pair, Parity, Position};
 
 use crate::intent::SpriteDraw;
@@ -34,7 +34,7 @@ impl BodyDraws {
 pub(super) fn draw_facts(inputs: &Inputs) -> (Parity, bool) {
     (
         inputs.parity,
-        inputs.activities[samus_appearance::Activity::SpecialColourTime],
+        inputs.activities[player::appearance::Activity::SpecialColourTime],
     )
 }
 
@@ -92,7 +92,7 @@ impl State {
 
     pub(super) fn passage_shaft_body(
         &self,
-        samus: samus_movement::Samus,
+        samus: player::movement::Samus,
         camera: Position,
         (parity, timed_special_colour): (Parity, bool),
         content: &Content,

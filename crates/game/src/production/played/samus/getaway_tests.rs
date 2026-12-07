@@ -2,14 +2,14 @@ use super::{GetawayInputs, GetawayPass, TurnContent};
 use crate::production::played::{Content, Fault, Rules, tests};
 use crate::production::world::MovementWorld;
 use core::num::Wrapping;
-use samus_movement::{Getaway, Outcome};
+use player::movement::{Getaway, Outcome};
 use types::room_cell::CellKind;
 use types::{Action, Direction, Parts, Side, ZERO, button, fixed};
 
 const NO_PASS: GetawayInputs = GetawayInputs {
     view_left: Wrapping(0),
     pass: None,
-    slowdown: samus_movement::Slowdown::NONE,
+    slowdown: player::movement::Slowdown::NONE,
     carry: ZERO,
 };
 
@@ -198,9 +198,9 @@ fn a_missing_recoil_clip_leaves_the_pending_turn_and_its_appearance_intact() {
             figure,
             clip: content.appearance.get(figure).unwrap().clone(),
         }],
-        samus_appearance::Paces {
-            plain: samus_appearance::Pace(Vec::new()),
-            boosted: enum_map::EnumMap::from_fn(|_| samus_appearance::Pace(Vec::new())),
+        player::appearance::Paces {
+            plain: player::appearance::Pace(Vec::new()),
+            boosted: enum_map::EnumMap::from_fn(|_| player::appearance::Pace(Vec::new())),
         },
         crate::production::pulse_colours(&data::assets::samus::palettes::SamusPalettes::default()),
     )
@@ -237,7 +237,7 @@ fn slowdown_precedes_signed_room_carry_and_the_move_can_reverse() {
     let mut at_block = her.clone();
     at_block.movement.position.x = fixed(Wrapping(107), 0x8000);
     let with_room_carry = GetawayInputs {
-        slowdown: samus_movement::Slowdown::new(1).unwrap(),
+        slowdown: player::movement::Slowdown::new(1).unwrap(),
         carry: fixed(Wrapping(2), 0x4000),
         ..NO_PASS
     };

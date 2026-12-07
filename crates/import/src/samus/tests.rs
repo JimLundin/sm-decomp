@@ -138,7 +138,7 @@ fn shown_steps_project_the_cartridge_picture_and_strip_rows() {
             };
             if matches!(
                 pose.clip.at(step),
-                Some(samus_appearance::Instruction::Show(_))
+                Some(player::appearance::Instruction::Show(_))
             ) {
                 let actual = &target.frames[usize::from(step.0)];
                 let expected = body::step_picture(&raw.sheet, raw.chest, original);

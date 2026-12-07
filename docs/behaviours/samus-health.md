@@ -313,7 +313,7 @@ No source crash is reproduced.
 
 ## Source references
 
-- [src/lib.rs](../../crates/clean/samus_health/src/lib.rs)
+- [src/health.rs](../../crates/clean/player/src/health.rs)
   - `RingProtection` (`State::apply_ring_protection`)
   - `EnergyRefilled` (`State`, `State::refilled`)
   - `LowEnergyWarning` (`PlayedFrame::warning_sound`, `REFERENCE_THRESHOLD_COUNT`,
@@ -326,7 +326,7 @@ No source crash is reproduced.
     `ProtectionFrames::spent_one`, `State`)
   - `TailHit` (`EnergyAmount::less_whole`, `HIT_GRANT_FRAMES`, `Impact`, `ProtectionFrames`,
     `ProtectionFrames::HIT_GRANT`, `State`, `State::hit`)
-- [tests/vectors.rs](../../crates/clean/samus_health/tests/vectors.rs)
+- [tests/samus_health_vectors.rs](../../crates/clean/player/tests/samus_health_vectors.rs)
   - `EnergyRefilled` (`Refill`)
   - `LowEnergyWarning` (`excess_fractional_loss_clears_nonzero_starting_fraction`)
   - `PeriodicLoss` (`excess_fractional_loss_clears_nonzero_starting_fraction`)

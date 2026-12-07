@@ -2841,14 +2841,14 @@ collision body and speed content come from the existing pose and room inputs.
 
 ## Source references
 
-- [src/change.rs](../../crates/clean/samus_movement/src/change.rs)
+- [src/movement/change.rs](../../crates/clean/player/src/movement/change.rs)
   - `WallJump` (`Samus::take_pose`)
-- [src/collide.rs](../../crates/clean/samus_movement/src/collide.rs)
+- [src/movement/collide.rs](../../crates/clean/player/src/movement/collide.rs)
   - `TravelledDistances` (`Axis::signed_travel`, `Moved::accepted`)
-- [src/created.rs](../../crates/clean/samus_movement/src/created.rs)
+- [src/movement/created.rs](../../crates/clean/player/src/movement/created.rs)
   - `NewlyCreated` (module, `NewSamus`, `SIDE_BEFORE_ANY_HIT`, `Samus::appears`, `standing_still`)
   - `TheIntroStandsHerLeft` (module, `Samus::stand_still_facing_left`)
-- [src/lib.rs](../../crates/clean/samus_movement/src/lib.rs)
+- [src/movement.rs](../../crates/clean/player/src/movement.rs)
   - `GetawayArms`
   - `GetawayStarts`
   - `GetawayTravels`
@@ -2860,38 +2860,38 @@ collision body and speed content come from the existing pose and room inputs.
   - `TransitionFiringAim`
   - `TravelledDistances`
   - `WallJump`
-- [src/refused.rs](../../crates/clean/samus_movement/src/refused.rs)
+- [src/movement/refused.rs](../../crates/clean/player/src/movement/refused.rs)
   - `TheRoomRefuses` (module, `Question`, `Refused`)
-- [src/samus.rs](../../crates/clean/samus_movement/src/samus.rs)
+- [src/movement/samus.rs](../../crates/clean/player/src/movement/samus.rs)
   - `AcceptedFloorResponse` (`Outcome::floor_response`)
   - `RingPush` (`Samus::apply_ring_push`)
   - `TouchdownRequests` (`Outcome::touchdown_graphics`, `Outcome::touchdown_requests`)
   - `TransitionFiringAim` (`Outcome::pending_aim`)
   - `TravelledDistances` (`Outcome::travelled`)
-- [src/situation.rs](../../crates/clean/samus_movement/src/situation.rs)
+- [src/movement/situation.rs](../../crates/clean/player/src/movement/situation.rs)
   - `PadChart` (`FALLING::Situation::Row`, `FALLING_LET_GO`)
-- [src/step.rs](../../crates/clean/samus_movement/src/step.rs)
+- [src/movement/step.rs](../../crates/clean/player/src/movement/step.rs)
   - `GetawayTravels` (`Samus::react_after_draw`)
-- [src/tick.rs](../../crates/clean/samus_movement/src/tick.rs)
+- [src/movement/tick.rs](../../crates/clean/player/src/movement/tick.rs)
   - `TouchdownRequests` (`Frame::cinematic_active`, `Frame::sprite_before_movement`)
   - `TransitionFiringAim` (`Frame::cannon_heading`)
-- [src/touchdown.rs](../../crates/clean/samus_movement/src/touchdown.rs)
+- [src/movement/touchdown.rs](../../crates/clean/player/src/movement/touchdown.rs)
   - `TouchdownRequests` (`HARD_SPEED`, `LANDING_ALLOWANCE`, `LIBRARY_3`, module, `opportunities`,
     `request`)
-- [src/travel.rs](../../crates/clean/samus_movement/src/travel.rs)
+- [src/movement/travel.rs](../../crates/clean/player/src/movement/travel.rs)
   - `TravelledDistances` (module, `TravelKind`, `TravelledDistances`, `TravelledDistances::default`,
     `TravelledDistances::fresh`, `TravelledDistances::record`, `TravelledDistances::refresh`)
-- [tests/ordinary.rs](../../crates/clean/samus_movement/tests/ordinary.rs)
+- [tests/samus_movement_ordinary.rs](../../crates/clean/player/tests/samus_movement_ordinary.rs)
   - `Jumping` (`a_passage_then_an_active_frame_keep_one_history`,
     `an_active_frame_after_a_passage_counts_against_the_last_draw`)
-- [tests/spans.rs](../../crates/clean/samus_movement/tests/spans.rs)
+- [tests/samus_movement_spans.rs](../../crates/clean/player/tests/samus_movement_spans.rs)
   - `HerMotionAsksSpans`
-- [tests/state.rs](../../crates/clean/samus_movement/tests/state.rs)
+- [tests/samus_movement_state.rs](../../crates/clean/player/tests/samus_movement_state.rs)
   - `Dashing` (`complete_state_round_trip_and_retention`)
   - `Jumping` (`complete_state_round_trip_and_retention`)
   - `PushTime` (`knockback_round_trips_within_its_range`)
   - `TravelledDistances` (`complete_state_round_trip_and_retention`, `default_is_exactly_fresh`)
-- [tests/vectors.rs](../../crates/clean/samus_movement/tests/vectors.rs)
+- [tests/samus_movement_vectors.rs](../../crates/clean/player/tests/samus_movement_vectors.rs)
   - `AfterThePush` (`getaway_release_keeps_the_reduced_speed_through_limit_and_respects_seating`)
   - `AnimationEnds` (`animation_handover_bypasses_fit_at_every_supplied_target_height`)
   - `GetawayTravels` (`getaway_release_drops_the_command_when_fit_substitutes_a_pose`,

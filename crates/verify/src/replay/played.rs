@@ -66,12 +66,12 @@ use std::path::Path;
 
 fn reference_rules() -> played::Rules {
     played::Rules {
-        movement: samus_movement::Rules::default(),
-        appearance: samus_appearance::Rules::VANILLA,
-        camera: game::production::CameraRules::new(world_camera::Rules::REFERENCE),
+        movement: player::movement::Rules::default(),
+        appearance: player::appearance::Rules::VANILLA,
+        camera: game::production::CameraRules::new(::camera::Rules::REFERENCE),
         doors: rooms::doors::Rules::default(),
-        health: samus_health::Rules::REFERENCE,
-        hud: interface_hud::Rules::reference(),
+        health: player::health::Rules::REFERENCE,
+        hud: ::hud::Rules::reference(),
         ceres: boss_ceres_ridley::Rules::default(),
         arrival: scenes::arrival::Rules::REFERENCE,
     }
@@ -382,11 +382,6 @@ impl<'a> Run<'a> {
         Self::from_record(seed, content, witnesses::selected(case)?)
     }
 
-    #[cfg(test)]
-    fn admit(seed: &FrameRecord, content: &'a connected::Content) -> Result<Self, Outcome> {
-        Self::from_record(seed, content, witnesses::indexed()?)
-    }
-
     fn from_record(
         seed: &FrameRecord,
         content: &'a connected::Content,
@@ -411,7 +406,7 @@ impl<'a> Run<'a> {
         content: &'a connected::Content,
         witnesses: &'a witnesses::Witnesses,
     ) -> Result<Self, Outcome> {
-        let assets = content.movement.assets;
+        let assets = &content.movement.assets;
         let start = &assets.start;
         let rooms = &assets.rooms;
         let flyby = assets.ceres.flyby.clone();
@@ -689,7 +684,7 @@ impl<'a> Run<'a> {
         })?;
         let assets = explosion::live_content(
             &self.content.movement.rom,
-            self.content.movement.assets,
+            &self.content.movement.assets,
             &self.played,
             live.format.clone(),
             (hud_content, scene.ordinary().clone()),
@@ -823,9 +818,9 @@ impl<'a> Run<'a> {
         if matches!(doors, Doors::Passing(_)) {
             inputs.camera_frame.lead_set = None;
         }
-        inputs.activities[samus_appearance::Activity::SpecialColourTime] =
+        inputs.activities[player::appearance::Activity::SpecialColourTime] =
             super::appearance::activities(&previous.wram)?
-                [samus_appearance::Activity::SpecialColourTime];
+                [player::appearance::Activity::SpecialColourTime];
         (inputs.suit, inputs.grapple) = super::appearance::suit_and_grapple(&previous.wram)?;
         let owns_vent_draws = fetch_under_way(doors)
             && !fetching_contents(doors)
@@ -1239,7 +1234,8 @@ pub(super) fn authored_play() -> (
         appearance: appearance::Content::load(&sources.rom).unwrap(),
     };
     let seed = rows.record(0).unwrap();
-    let run = Run::admit(&seed, &content).unwrap();
+    let witnesses = witnesses::indexed().unwrap();
+    let run = Run::from_record(&seed, &content, &witnesses).unwrap();
     let hud = hud::frame(&run.room.hud, seed_controller(&seed).unwrap(), None);
     (run.state, run.played, run.rules, run.room.inputs, hud)
 }

@@ -1,8 +1,8 @@
 use super::{ProductionFault, Unsupported};
 use crate::{state::video::NmiBatch, weapons_projectiles_bridge::PowerContent};
+use projectiles as beam;
 use render::budget::Placing;
 use serde::{Deserialize, Serialize};
-use weapons_projectiles as beam;
 
 const BLOCK_PIXELS: u16 = 16;
 const BLOCKS_PER_SCREEN: u16 = 16;

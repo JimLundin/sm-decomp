@@ -1,5 +1,5 @@
 use crate::production::played::tests;
-use run_progress::{Pickup, Report, Rules};
+use session::progress::{Pickup, Report, Rules};
 use types::WholeEnergy;
 use types::supplies::{Ammo, Stock, Supply};
 
@@ -58,13 +58,13 @@ fn checkpoint_restores_tank_progress_and_asks_for_the_next_fill() {
     assert_eq!(restored.state(), first.state());
     assert_eq!(
         first_output,
-        ProductionOutputs::Progress(run_progress::Asked::FillEnergy(
+        ProductionOutputs::Progress(session::progress::Asked::FillEnergy(
             WholeEnergy::new(199).unwrap()
         ))
     );
     assert_eq!(
         restored.advance(AdvanceInput::Progress(&pickup)).unwrap(),
-        ProductionOutputs::Progress(run_progress::Asked::FillEnergy(
+        ProductionOutputs::Progress(session::progress::Asked::FillEnergy(
             WholeEnergy::new(299).unwrap()
         ))
     );

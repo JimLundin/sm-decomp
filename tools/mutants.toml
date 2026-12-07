@@ -61,7 +61,7 @@ rule = "interface-hud/HerBlink"
 responsibility = "played"
 file = "crates/game/src/production/played/hud.rs"
 before = '''                &hud_inputs(hud, self, samus, after_moves, status, content),'''
-after = '''                &interface_hud::FrameInputs { frame: interface_hud::FrameCount(hud_inputs(hud, self, samus, after_moves, status, content).frame.0.wrapping_add(8)), ..hud_inputs(hud, self, samus, after_moves, status, content) },'''
+after = '''                &hud::FrameInputs { frame: hud::FrameCount(hud_inputs(hud, self, samus, after_moves, status, content).frame.0.wrapping_add(8)), ..hud_inputs(hud, self, samus, after_moves, status, content) },'''
 case = "played chain-any-0001-DF45 0 41"
 
 [[fault]]
@@ -69,10 +69,10 @@ name = "appearance-double-update"
 rule = "samus-appearance/ClipPlays"
 responsibility = "appearance"
 file = "crates/game/src/production/animation.rs"
-before = '''let (after, outputs) = samus_appearance::update(*state, frame, content, rules)'''
-after = '''let (first, _) = samus_appearance::update(*state, frame, content, rules)
+before = '''let (after, outputs) = player::appearance::update(*state, frame, content, rules)'''
+after = '''let (first, _) = player::appearance::update(*state, frame, content, rules)
         .map_err(|MissingClip(figure)| ClipFault::Missing(figure))?;
-    let (after, outputs) = samus_appearance::update(first, frame, content, rules)'''
+    let (after, outputs) = player::appearance::update(first, frame, content, rules)'''
 case = "appearance/standing-clip"
 
 [[fault]]
@@ -137,7 +137,7 @@ responsibility = "appearance"
 file = "crates/game/src/production/connected.rs"
 before = '''    let appearance = state.appearance.as_mut().ok_or(Fault::Figure)?;'''
 after = '''    let appearance = state.appearance.as_mut().ok_or(Fault::Figure)?;
-    appearance.animation.playhead = samus_appearance::Playhead { step: samus_appearance::Step::FIRST, time_left: samus_appearance::Frames::NONE };'''
+    appearance.animation.playhead = player::appearance::Playhead { step: player::appearance::Step::FIRST, time_left: player::appearance::Frames::NONE };'''
 case = "connected-ordinary/carried-running-camera"
 
 [[fault]]
@@ -208,7 +208,7 @@ name = "connected-camera-view-reset"
 responsibility = "camera"
 file = "crates/game/src/production/camera_semantic.rs"
 before = '''    step(camera, rules, &frame);'''
-after = '''    *camera = camera.with_view(world_camera::ViewPosition(types::Pair { x: types::ZERO, y: types::ZERO }));
+after = '''    *camera = camera.with_view(camera::ViewPosition(types::Pair { x: types::ZERO, y: types::ZERO }));
     step(camera, rules, &frame);'''
 case = "connected-ordinary/carried-running-camera"
 
@@ -378,8 +378,8 @@ name = "played-health-tail-lands"
 rule = "samus-health/TailHit"
 responsibility = "played"
 file = "crates/game/src/production/played/health.rs"
-before = "None => samus_health::Impact::Absent,"
-after = "None => samus_health::Impact::EligibleHit { worth: types::WholeEnergy::new(boss_ceres_ridley::TAIL_DAMAGE).unwrap_or(types::WholeEnergy::ZERO) },"
+before = "None => player::health::Impact::Absent,"
+after = "None => player::health::Impact::EligibleHit { worth: types::WholeEnergy::new(boss_ceres_ridley::TAIL_DAMAGE).unwrap_or(types::WholeEnergy::ZERO) },"
 case = "played chain-any-0003-DFD7 0 41"
 
 [[fault]]
@@ -405,7 +405,7 @@ rule = "interface-hud/HerBlink"
 responsibility = "played"
 file = "crates/game/src/production/played/hud.rs"
 before = "frame: state.frame.count,"
-after = "frame: interface_hud::FrameCount(state.frame.count.0.wrapping_add(1)),"
+after = "frame: hud::FrameCount(state.frame.count.0.wrapping_add(1)),"
 case = "played chain-any-0003-DFD7 0 41"
 
 [[fault]]
@@ -503,7 +503,7 @@ name = "played-movement-choices-forgotten"
 responsibility = "played"
 file = "crates/game/src/production/played/samus.rs"
 before = "let moves = samus"
-after = '''samus.choices = samus_movement::Choices::starting_in(samus.pose);
+after = '''samus.choices = player::movement::Choices::starting_in(samus.pose);
         let moves = samus'''
 case = "played chain-any-0002-DF8D 0 30"
 
@@ -583,8 +583,8 @@ name = "played-ridley-met-as-another-boss"
 rule = "interface-hud/BossBlanksTheMap"
 responsibility = "played"
 file = "crates/game/src/production/ridley.rs"
-before = "Boss::CeresRidley => interface_hud::Boss::RidleyInCeres,"
-after = "Boss::CeresRidley => interface_hud::Boss::RidleyInNorfair,"
+before = "Boss::CeresRidley => hud::Boss::RidleyInCeres,"
+after = "Boss::CeresRidley => hud::Boss::RidleyInNorfair,"
 case = "played chain-any-0005-E06B 0 320"
 
 [[fault]]
@@ -704,8 +704,8 @@ name = "played-new-game-energy-lost"
 rule = "samus-health/PlayStarts"
 responsibility = "played"
 file = "crates/game/src/production/played/start.rs"
-before = "health: samus_health::State::start_of_play(energy),"
-after = "health: samus_health::State::start_of_play(energy.saturating_sub(types::WholeEnergy::MAX)),"
+before = "health: player::health::State::start_of_play(energy),"
+after = "health: player::health::State::start_of_play(energy.saturating_sub(types::WholeEnergy::MAX)),"
 case = "played any-ceres-arrival 0 222"
 
 [[fault]]
@@ -804,7 +804,7 @@ before = """let start = if warning::selected(&self.state.station) {
         } else {
             super::hud::countdown_start(&previous.wram, &current.wram)?
         };"""
-after = "let start = interface_hud::StartTime::new(1, 0);"
+after = "let start = ::hud::StartTime::new(1, 0);"
 case = "played chain-any-0003-DFD7 0 41"
 
 [[fault]]
@@ -955,7 +955,7 @@ rule = "interface-hud/HerBlink"
 responsibility = "played"
 file = "crates/game/src/production/played/arrival.rs"
 before = "            self.frame.count,"
-after = "            interface_hud::FrameCount(self.frame.count.0.wrapping_add(8)),"
+after = "            hud::FrameCount(self.frame.count.0.wrapping_add(8)),"
 case = "played any-fly-to-ceres 0 1437"
 
 [[fault]]
@@ -964,7 +964,7 @@ rule = "interface-hud/NewFileMiniMap"
 responsibility = "played"
 file = "crates/game/src/production/played/arrival.rs"
 before = "            preview,"
-after = "            &[[interface_hud::PreviewCell::Empty; 5]; 3],"
+after = "            &[[hud::PreviewCell::Empty; 5]; 3],"
 case = "played any-ceres-arrival 0 222"
 
 [[fault]]
@@ -1307,12 +1307,12 @@ name = "played-intro-creation-keeps-a-fraction"
 rule = "weapons-projectiles/NewlyCreated"
 responsibility = "played"
 file = "crates/game/src/production/played/intro_rooms.rs"
-before = "Box::new(weapons_projectiles::State::newly_created())"
+before = "Box::new(projectiles::State::newly_created())"
 after = '''Box::new({
-                let mut made = weapons_projectiles::State::newly_created();
-                made.slots[weapons_projectiles::ShotSlot::Slot0] = weapons_projectiles::ShotState::Free {
-                    trail: weapons_projectiles::FrameWord(0),
-                    retained_fraction: weapons_projectiles::Axes { x: weapons_projectiles::PixelFraction(0x8000), y: weapons_projectiles::PixelFraction(0) },
+                let mut made = projectiles::State::newly_created();
+                made.slots[projectiles::ShotSlot::Slot0] = projectiles::ShotState::Free {
+                    trail: projectiles::FrameWord(0),
+                    retained_fraction: projectiles::Axes { x: projectiles::PixelFraction(0x8000), y: projectiles::PixelFraction(0) },
                 };
                 made
             })'''
@@ -1332,8 +1332,8 @@ name = "played-intro-cannon-controls-ineligible"
 rule = "samus-appearance/CannonItemDelay"
 responsibility = "played"
 file = "crates/game/src/production/played/intro_rooms.rs"
-before = "eligibility: samus_appearance::ControlEligibility::Eligible,"
-after = "eligibility: samus_appearance::ControlEligibility::Ineligible,"
+before = "eligibility: player::appearance::ControlEligibility::Eligible,"
+after = "eligibility: player::appearance::ControlEligibility::Ineligible,"
 case = "played any-power-on 0 2220"
 
 [[fault]]
@@ -1592,7 +1592,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/front_end/intro_actor.rs"
 before = '                .map(super::Sound::Appearance)'
 after = '''                .map(|mut offer| {
-                    offer.queue = samus_appearance::SoundQueue::Footsteps;
+                    offer.queue = player::appearance::SoundQueue::Footsteps;
                     super::Sound::Appearance(offer)
                 })'''
 case = "played any-power-on 0 2614"
@@ -1723,7 +1723,7 @@ rule = "screens-blackout/PlatformWait"
 responsibility = "blackout"
 file = "crates/game/src/production/blackout.rs"
 before = '''                    .play(inputs, hud::moved_by(mover))'''
-after = '''                    .play(CountdownInputs { runs: interface_hud::CountdownRuns::MaintainCountdown, ..inputs }, interface_hud::MovedBy::Player)'''
+after = '''                    .play(CountdownInputs { runs: ::hud::CountdownRuns::MaintainCountdown, ..inputs }, ::hud::MovedBy::Player)'''
 case = "blackout/elevator-through-dispatch"
 
 [[fault]]
@@ -1921,8 +1921,8 @@ responsibility = "movement"
 file = "crates/game/src/production/played/samus.rs"
 before = "        let mut samus = self.movement;"
 after = '''        let mut samus = self.movement;
-        if matches!(samus.getaway, samus_movement::Getaway::Travelling(_)) {
-            samus.getaway = samus_movement::Getaway::Idle;
+        if matches!(samus.getaway, player::movement::Getaway::Travelling(_)) {
+            samus.getaway = player::movement::Getaway::Idle;
         }'''
 case = "movement/getaway-shove-floor-and-wall"
 rule = "samus-movement/GetawayTravels"
@@ -2076,9 +2076,9 @@ name = "played-new-samus-made-facing-left"
 rule = "samus-movement/NewlyCreated"
 responsibility = "played"
 file = "crates/game/src/production/played/start.rs"
-before = "let made = samus_movement::Samus::appears(her, facing);"
+before = "let made = player::movement::Samus::appears(her, facing);"
 after = '''let _ = facing;
-    let made = samus_movement::Samus::appears(her, types::Facing::Left);'''
+    let made = player::movement::Samus::appears(her, types::Facing::Left);'''
 case = "played any-ceres-arrival 0 222"
 
 [[fault]]
@@ -2349,7 +2349,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/front_end/intro.rs"
 before = '''    let end = scene_mode::intro_end(before, report.as_ref().map(|(report, _)| report));'''
 after = '''    let _ = scene_mode::intro_end(before, report.as_ref().map(|(report, _)| report));
-    let end = (before == IntroStage::Done).then_some(game_mode::SceneEnd::IntroFinished);'''
+    let end = (before == IntroStage::Done).then_some(session::mode::SceneEnd::IntroFinished);'''
 case = "played any-power-on 0 15196"
 
 [[fault]]

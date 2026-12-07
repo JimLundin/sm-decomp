@@ -35,7 +35,7 @@ impl ObservedCut {
 pub(super) enum Witness {
     WallCells {
         source: ObservedCut,
-        wall: samus_movement::WallTest,
+        wall: player::movement::WallTest,
         reached: Vec<types::Touch>,
     },
     CameraFollow {
@@ -279,7 +279,7 @@ fn weapons_recipe(
         actual,
         seed,
         content: production_content,
-        rules: ProductionRules::WeaponsContact(weapons_projectiles::Rules::REFERENCE),
+        rules: ProductionRules::WeaponsContact(projectiles::Rules::REFERENCE),
     })
 }
 
@@ -400,7 +400,7 @@ fn recipe(
             Actual::Progress,
             ProductionSeed::Progress(Box::new(progress::decode(wram)?)),
             ProductionContent::Progress,
-            ProductionRules::Progress(run_progress::Rules::reference()),
+            ProductionRules::Progress(session::progress::Rules::reference()),
         ),
         _ => return Err(data_failure(None, "recorded production recipe")),
     };

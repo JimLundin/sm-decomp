@@ -127,7 +127,7 @@ decisions = 5
 decisions = 45
 
 ["crates/game/src/production/played/front_end/intro_actor.rs"]
-decisions = 34
+decisions = 33
 
 ["crates/game/src/production/played/front_end/intro_cannon.rs"]
 decisions = 5

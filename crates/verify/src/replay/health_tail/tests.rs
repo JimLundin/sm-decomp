@@ -89,7 +89,7 @@ fn constructed_protected_duplicate_preserves_complete_carried_health() {
     let protected = advance(&mut duplicate, protected_cut, &repeated).unwrap();
     assert!(protected.eq(&native));
     assert!(duplicate.eq(&production));
-    assert_eq!(native.warning_sound, samus_health::WarningSound::None);
+    assert_eq!(native.warning_sound, player::health::WarningSound::None);
 }
 
 #[test]
@@ -116,7 +116,7 @@ fn dormant_off_map_inputs_preserve_the_native_gauge_and_map() {
     let mut native_inputs = InputReader::HealthTail(inputs.clone());
     let original = owner(&production).unwrap();
     let mut powered_on_hud = original.hud().clone();
-    powered_on_hud.mini_map = interface_hud::MiniMapPower::On;
+    powered_on_hud.mini_map = ::hud::MiniMapPower::On;
     let mut other_content = content;
     let ProductionContent::HealthTail(contents) = &mut other_content else {
         panic!("scoped Health content");

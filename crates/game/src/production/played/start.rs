@@ -1,8 +1,8 @@
 use super::{Fault, State, arrival, frame, samus};
+use camera::{Camera, RememberedPosition, ViewPosition};
 use data::assets::start::NewGame;
 use rooms::doors::{Doors, Palette};
 use types::{Pair, fixed};
-use world_camera::{Camera, RememberedPosition, ViewPosition};
 
 impl State {
     pub fn new_game(
@@ -12,7 +12,7 @@ impl State {
         mut frame: frame::State,
         quake: effects::quake::State,
         staging: Option<super::room_video::EnemyStaging>,
-    ) -> Result<(Self, (interface_hud::Room, data::room::Area)), Fault> {
+    ) -> Result<(Self, (hud::Room, data::room::Area)), Fault> {
         let NewGameBegins {
             start,
             room,
@@ -53,9 +53,9 @@ impl State {
                     ViewPosition(whole(handed_on.view)),
                     RememberedPosition(whole(handed_on.remembered)),
                 ),
-                health: samus_health::State::start_of_play(energy),
+                health: player::health::State::start_of_play(energy),
                 hud,
-                progress: run_progress::Progress::default(),
+                progress: session::progress::Progress::default(),
                 passage: super::passage::State {
                     doors: Doors::Play,
                     awaiting_actors: false,
@@ -93,7 +93,7 @@ pub struct NewGameBegins<'a> {
     pub rooms: &'a crate::production::room_loading::Rooms,
     pub run: crate::production::room_loading::Run<'a>,
     pub colours: Palette,
-    pub hud: interface_hud::HudState,
+    pub hud: hud::HudState,
     pub screens: [types::ScreenKind; tilemap::SCREEN_COUNT],
 }
 
@@ -109,20 +109,20 @@ pub(super) fn fresh(
     facing: types::Facing,
     energy: types::WholeEnergy,
 ) -> samus::State {
-    let made = samus_movement::Samus::appears(her, facing);
+    let made = player::movement::Samus::appears(her, facing);
     samus::State {
-        figure: samus_appearance::Figure {
+        figure: player::appearance::Figure {
             pose: made.samus.pose,
             sprite: types::Sprite::Plain,
         },
         last_draw_jump: made.last_draw,
         travelled: made.travelled,
         movement: made.samus,
-        appearance: samus_appearance::AppearanceState::initialized(energy),
+        appearance: player::appearance::AppearanceState::initialized(energy),
     }
 }
 
-pub(super) fn new_file_health(energy: u16) -> Result<samus_health::State, Fault> {
+pub(super) fn new_file_health(energy: u16) -> Result<player::health::State, Fault> {
     let energy = types::WholeEnergy::new(energy).ok_or(Fault::NewGame)?;
-    Ok(samus_health::State::start_of_play(energy))
+    Ok(player::health::State::start_of_play(energy))
 }

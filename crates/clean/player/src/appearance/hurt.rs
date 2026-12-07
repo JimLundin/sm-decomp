@@ -1,0 +1,94 @@
+use render::RowColours;
+use types::WholeEnergy;
+
+use crate::appearance::colours::{HurtCount, PulseObservations, Reading, Unrecognized};
+use crate::appearance::inputs::{Activity, GrappleActivity, Inputs, MoveEvent, PulseColours};
+use crate::appearance::sounds::{Sound, Spin};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum PulseTint {
+    Hurt,
+    Suit,
+}
+
+const PULSE: [PulseTint; 6] = [
+    PulseTint::Hurt,
+    PulseTint::Suit,
+    PulseTint::Hurt,
+    PulseTint::Suit,
+    PulseTint::Hurt,
+    PulseTint::Suit,
+];
+
+const HURT_SOUND_COUNT: u8 = 2;
+
+const SPIN_AGAIN_COUNT: u8 = 40;
+
+pub type Pulse = (HurtCount, Option<RowColours>, Option<Sound>);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Pulsed;
+
+pub type PulseOutcome = Result<Pulsed, Unrecognized>;
+
+#[must_use]
+pub fn pushed(count: HurtCount, inputs: &Inputs) -> HurtCount {
+    if inputs.moves[MoveEvent::PushStarted] {
+        HurtCount::STRUCK
+    } else {
+        count
+    }
+}
+
+pub fn pulse(
+    count: HurtCount,
+    observed: PulseObservations,
+    inputs: &Inputs,
+    colours: &PulseColours,
+) -> Result<Pulse, Unrecognized> {
+    if !count.pulsing() {
+        return Ok((count, None, None));
+    }
+    let cinematic = inputs.activities[Activity::Cinematic];
+    let row = match tint(count) {
+        None => None,
+        Some(PulseTint::Hurt) => Some(colours.hurt),
+        Some(PulseTint::Suit) if cinematic => Some(colours.cinematic_grey),
+        Some(PulseTint::Suit) => Some(colours.suits[observed.suit.read()?]),
+    };
+    let next = count.next();
+    let sound = if count.frames() == HURT_SOUND_COUNT {
+        (!cinematic).then_some(Sound::Hurt)
+    } else {
+        spin_again(next, observed.grapple, inputs)?
+    };
+    Ok((next, row, sound))
+}
+
+#[must_use]
+pub fn drawn(count: HurtCount, kept: WholeEnergy, energy: WholeEnergy) -> (HurtCount, WholeEnergy) {
+    let count = if energy < kept && !count.pulsing() {
+        HurtCount::STRUCK
+    } else {
+        count
+    };
+    (count, energy)
+}
+
+fn tint(count: HurtCount) -> Option<PulseTint> {
+    let place = usize::from(count.frames().checked_sub(1)?);
+    PULSE.get(place).copied()
+}
+
+fn spin_again(
+    reached: HurtCount,
+    grapple: Reading<GrappleActivity>,
+    inputs: &Inputs,
+) -> Result<Option<Sound>, Unrecognized> {
+    if reached.frames() != SPIN_AGAIN_COUNT {
+        return Ok(None);
+    }
+    let again =
+        grapple.read()? == GrappleActivity::Dormant && inputs.figure_after.pose.action.spins();
+    Ok(again.then(|| Spin::of(&inputs.items).sound()))
+}

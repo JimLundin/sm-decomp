@@ -5,9 +5,9 @@ use super::{
 };
 use crate::state::video::{DMA_CHANNELS, Video};
 use data::assets::countdown::IndirectHdmaStart;
-use game_mode::{ModeKind, SceneEnd};
 use scenes::zebes::content::SubtitleChoice;
 use serde::{Deserialize, Serialize};
+use session::mode::{ModeKind, SceneEnd};
 use types::landing_load::Destination;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -23,7 +23,7 @@ pub struct Shaft {
     pub room: departure::Room,
     pub entry_door: Option<types::DoorwayId>,
     pub landing: landing_site::State,
-    pub progress: run_progress::Progress,
+    pub progress: session::progress::Progress,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]

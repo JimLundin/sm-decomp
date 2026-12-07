@@ -9,7 +9,7 @@ pub(super) struct Carried {
     pub(super) screens: [[types::ScreenKind; 25]; 2],
     pub(super) play_time: types::PlayTime,
     pub(super) language: types::options::Language,
-    pub(super) health: samus_health::State,
+    pub(super) health: player::health::State,
     pub(super) bindings: crate::replay::hud::Bindings,
     pub(super) appearance: connected::AppearanceInputs,
     pub(super) quake: effects::quake::State,
@@ -65,7 +65,7 @@ pub(super) fn admit(
     frame: played::frame::State,
 ) -> Result<(seed::Room, played::State), Outcome> {
     let bad = || data_failure(None, "played new game's start");
-    let progress = run_progress::Progress::default();
+    let progress = session::progress::Progress::default();
     let ceres = boss_ceres_ridley::Stage::Calm;
     let room = import::world::id(start.room).ok_or_else(bad)?;
     let (mut state, map) = played::State::new_game(
@@ -108,16 +108,16 @@ pub(super) fn admit(
     ))
 }
 
-fn unseen_hud() -> Option<interface_hud::HudState> {
-    Some(interface_hud::HudState {
-        countdown: interface_hud::Countdown::Dormant,
-        grid: interface_hud::HudGrid::filled(interface_hud::Tile::new(
+fn unseen_hud() -> Option<hud::HudState> {
+    Some(hud::HudState {
+        countdown: hud::Countdown::Dormant,
+        grid: hud::HudGrid::filled(hud::Tile::new(
             types::Look::default(),
-            interface_hud::ColourSet::new(0)?,
+            hud::ColourSet::new(0)?,
         )),
-        shown: interface_hud::Shown::default(),
-        selection: interface_hud::Selection::None,
-        explored: interface_hud::MapCellSet::default(),
-        mini_map: interface_hud::MiniMapPower::On,
+        shown: hud::Shown::default(),
+        selection: hud::Selection::None,
+        explored: hud::MapCellSet::default(),
+        mini_map: hud::MiniMapPower::On,
     })
 }

@@ -1,0 +1,24 @@
+[package]
+name = "hud"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The hud model, built from its behaviour spec"
+
+[dependencies]
+render = { path = "../render" }
+types = { path = "../types" }
+enum-map = { workspace = true, features = ["serde"] }
+serde = { workspace = true, features = ["derive"] }
+serde-big-array.workspace = true
+
+[dev-dependencies]
+toml.workspace = true
+vector_file = { path = "../../vector_file" }
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true

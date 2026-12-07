@@ -173,7 +173,7 @@ fn step(
     }
     let activities = appearance::activities(contact)?;
     let (suit, grapple) = appearance::suit_and_grapple(animation)?;
-    if activities[samus_appearance::Activity::Cinematic] != (word(late, 0x1f51)? != 0) {
+    if activities[player::appearance::Activity::Cinematic] != (word(late, 0x1f51)? != 0) {
         return Err(data_failure(None, "connected cinematic lifetime"));
     }
     Ok(connected::inputs::Inputs {
@@ -182,7 +182,7 @@ fn step(
         items: borrowed.items,
         parity: borrowed.parity,
         energy: appearance::energy(animation)?,
-        liquid: samus_appearance::Liquid::NONE,
+        liquid: player::appearance::Liquid::NONE,
         sounds_waiting: appearance::sounds_waiting(animation)?,
         activities,
         charge: appearance::charge(animation)?,
@@ -213,7 +213,7 @@ pub(super) fn seed_inputs(
 pub(super) fn held_inputs(
     seed: &[u8],
     items: types::Set<types::Item>,
-    activities: types::Set<samus_appearance::Activity>,
+    activities: types::Set<player::appearance::Activity>,
     geometry: game::production::world::MovementWorld,
     camera: CameraInputs,
 ) -> Result<connected::inputs::Inputs, Outcome> {
@@ -229,10 +229,10 @@ pub(super) fn held_inputs(
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(super) struct AppearanceInputs {
-    pub(super) waiting: samus_appearance::SoundsWaiting,
-    pub(super) charge: samus_appearance::Charge,
-    pub(super) suit: samus_appearance::Suit,
-    pub(super) grapple: samus_appearance::GrappleActivity,
+    pub(super) waiting: player::appearance::SoundsWaiting,
+    pub(super) charge: player::appearance::Charge,
+    pub(super) suit: player::appearance::Suit,
+    pub(super) grapple: player::appearance::GrappleActivity,
 }
 
 impl AppearanceInputs {
@@ -250,7 +250,7 @@ impl AppearanceInputs {
         self,
         energy: types::WholeEnergy,
         items: types::Set<types::Item>,
-        activities: types::Set<samus_appearance::Activity>,
+        activities: types::Set<player::appearance::Activity>,
         geometry: game::production::world::MovementWorld,
         camera: CameraInputs,
         camera_frame: CameraFrame,
@@ -261,7 +261,7 @@ impl AppearanceInputs {
             items,
             parity: types::Parity::Even,
             energy,
-            liquid: samus_appearance::Liquid::NONE,
+            liquid: player::appearance::Liquid::NONE,
             sounds_waiting: self.waiting,
             activities,
             charge: self.charge,
@@ -380,8 +380,8 @@ pub(super) struct Choices {
     before: Chosen,
 }
 
-impl From<samus_movement::Choices> for Choices {
-    fn from(choices: samus_movement::Choices) -> Self {
+impl From<player::movement::Choices> for Choices {
+    fn from(choices: player::movement::Choices) -> Self {
         const fn class(pose: types::Pose) -> Chosen {
             if pose.action.spins() {
                 Chosen::Spin
@@ -399,17 +399,17 @@ impl From<samus_movement::Choices> for Choices {
 #[derive(Deserialize, serde::Serialize)]
 struct OrdinaryMovement {
     position: types::Position,
-    run: samus_movement::Run,
-    vertical: samus_movement::Vertical,
+    run: player::movement::Run,
+    vertical: player::movement::Vertical,
     pose: types::Pose,
     choices: Choices,
-    seat: samus_movement::Seat,
-    jump_held: samus_movement::JumpHeld,
-    knockback: samus_movement::Knockback,
+    seat: player::movement::Seat,
+    jump_held: player::movement::JumpHeld,
+    knockback: player::movement::Knockback,
 }
 
-pub(super) fn state_observation(state: &samus_movement::Samus) -> Observation {
-    let bytes = if state.getaway == samus_movement::Getaway::Idle
+pub(super) fn state_observation(state: &player::movement::Samus) -> Observation {
+    let bytes = if state.getaway == player::movement::Getaway::Idle
         && state.getaway_release_speed.is_none()
     {
         framed(&OrdinaryMovement {
@@ -431,7 +431,7 @@ pub(super) fn state_observation(state: &samus_movement::Samus) -> Observation {
     }
 }
 
-pub(super) fn playing_observation(figure: samus_appearance::Figure) -> Observation {
+pub(super) fn playing_observation(figure: player::appearance::Figure) -> Observation {
     Observation {
         field: "appearance.playing".into(),
         bytes: framed(&figure),
@@ -455,7 +455,7 @@ pub(super) fn expected(
 pub(super) fn actual(
     state: &game::World,
     content: &appearance::Content,
-    movement: Option<&samus_movement::Outcome>,
+    movement: Option<&player::movement::Outcome>,
 ) -> Result<Vec<Observation>, Outcome> {
     let (Some(samus), Some(appearance), Some(playing), Some(camera)) = (
         &state.movement,

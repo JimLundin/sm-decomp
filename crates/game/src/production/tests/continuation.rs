@@ -17,28 +17,28 @@ fn selected_camera_requires_state_at_admission() {
     );
 }
 
-fn camera_seed() -> world_camera::Camera {
+fn camera_seed() -> camera::Camera {
     let position = Pair {
         x: Wrapping(128 * 65536),
         y: Wrapping(128 * 65536),
     };
-    world_camera::Camera::restore(
-        world_camera::ViewPosition(Pair {
+    camera::Camera::restore(
+        camera::ViewPosition(Pair {
             x: Wrapping(0),
             y: Wrapping(0),
         }),
-        world_camera::RememberedPosition(position),
+        camera::RememberedPosition(position),
         types::VerticalFraction(0xBEEF),
-        world_camera::LeadSetting::Ahead,
-        world_camera::Reading::default(),
+        camera::LeadSetting::Ahead,
+        camera::Reading::default(),
     )
 }
 
-fn camera_room() -> world_camera::Room {
-    world_camera::Room::new(
+fn camera_room() -> camera::Room {
+    camera::Room::new(
         vec![types::ScreenKind::Open; 4],
         Pair { x: 2, y: 2 },
-        world_camera::Heights {
+        camera::Heights {
             while_not_rising: Wrapping(112),
             while_rising: Wrapping(128),
         },
@@ -46,20 +46,17 @@ fn camera_room() -> world_camera::Room {
     .unwrap()
 }
 
-fn stopped_camera<'a>(
-    camera: &world_camera::Camera,
-    room: &'a world_camera::Room,
-) -> world_camera::Frame<'a> {
-    world_camera::Frame {
-        samus: world_camera::Samus {
+fn stopped_camera<'a>(camera: &camera::Camera, room: &'a camera::Room) -> camera::Frame<'a> {
+    camera::Frame {
+        samus: camera::Samus {
             position: Pair {
                 y: Wrapping((128 * 65536) + 0x8000),
                 ..camera.seen()
             },
             facing: types::Facing::Right,
-            motion: world_camera::Motion::Runs(world_camera::MotionOutputs {
+            motion: camera::Motion::Runs(camera::MotionOutputs {
                 placed: None,
-                turns: world_camera::TurnsRound {
+                turns: camera::TurnsRound {
                     skid: false,
                     moonwalk: false,
                     push: false,
@@ -69,7 +66,7 @@ fn stopped_camera<'a>(
             }),
         },
         room,
-        lead: world_camera::LeadChanges::NONE,
+        lead: camera::LeadChanges::NONE,
         time_stopped: true,
     }
 }
@@ -118,7 +115,7 @@ fn stopped_camera_carries_fractional_receipt_through_checkpoint() {
     assert_eq!(held.vertical_fraction(), types::VerticalFraction(0x4000));
 }
 
-fn camera_frame<'a>(frame: &'a world_camera::Frame<'a>) -> AdvanceInput<'a> {
+fn camera_frame<'a>(frame: &'a camera::Frame<'a>) -> AdvanceInput<'a> {
     AdvanceInput::Systems(FrameInput {
         borrowed: Borrowed {
             camera: Some(frame),
@@ -127,7 +124,7 @@ fn camera_frame<'a>(frame: &'a world_camera::Frame<'a>) -> AdvanceInput<'a> {
     })
 }
 
-fn appearance_frame(frame: &samus_appearance::Frame) -> AdvanceInput<'_> {
+fn appearance_frame(frame: &player::appearance::Frame) -> AdvanceInput<'_> {
     AdvanceInput::Systems(FrameInput {
         borrowed: Borrowed {
             appearance: Some(frame),
@@ -140,9 +137,9 @@ fn animation() -> (
     Production,
     ProductionContent,
     ProductionRules,
-    samus_appearance::Frame,
+    player::appearance::Frame,
 ) {
-    use samus_appearance as animation;
+    use player::appearance as animation;
     let figure = animation::Figure {
         pose: super::fixtures::samus().pose,
         sprite: types::Sprite::Plain,
@@ -238,7 +235,7 @@ fn animation_carries_hold_through_restore_and_missing_clip_refuses_without_advan
     let held = production.world().unwrap().appearance.unwrap();
     assert_eq!(
         held.animation.playhead.time_left,
-        samus_appearance::Frames(2)
+        player::appearance::Frames(2)
     );
     let mut absent = frame.clone();
     absent.inputs.figure_after.sprite = types::Sprite::ScrewAttack;
@@ -256,10 +253,13 @@ fn animation_carries_hold_through_restore_and_missing_clip_refuses_without_advan
     }
     assert_eq!(restored.state(), production.state());
     let held = restored.world().unwrap().appearance.unwrap();
-    assert_eq!(held.animation.playhead.step, samus_appearance::Step::SECOND);
+    assert_eq!(
+        held.animation.playhead.step,
+        player::appearance::Step::SECOND
+    );
     assert_eq!(
         held.animation.playhead.time_left,
-        samus_appearance::Frames(6)
+        player::appearance::Frames(6)
     );
     assert_eq!(held.kept_action, types::Action::Spinning);
 }
@@ -312,6 +312,6 @@ fn selected_systems_commit_together_after_the_later_input_arrives() {
     );
     assert_eq!(
         world.appearance.unwrap().animation.playhead.time_left,
-        samus_appearance::Frames(2)
+        player::appearance::Frames(2)
     );
 }

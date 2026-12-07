@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn a_saved_ready_picture_publishes_without_drawing_it_again() {
     use data::spritemap::{Spritemap, SpritemapEntry};
-    use interface_hud::TimeLeft;
+    use hud::TimeLeft;
     use types::Pair;
 
     let digit = |tile| Spritemap {
@@ -20,7 +20,7 @@ fn a_saved_ready_picture_publishes_without_drawing_it_again() {
         digits: core::array::from_fn(|i| digit(u16::try_from(i).unwrap())),
     };
     let picture = |seconds| CountdownPicture::Shown {
-        place: interface_hud::PicturePlace::new(Pair { x: 128, y: 48 }).unwrap(),
+        place: hud::PicturePlace::new(Pair { x: 128, y: 48 }).unwrap(),
         time: TimeLeft::new(0, seconds, 0).unwrap(),
     };
     let mut direct = ClockPicture::default();

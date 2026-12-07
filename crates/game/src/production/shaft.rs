@@ -1,8 +1,8 @@
 use boss_ceres_ridley::passage_fade::PassageFade;
 use boss_ceres_ridley::{FadeSteps, Lights, LightsInputs, PadAndCover, Stage};
 use data::assets::actors::BeaconColours;
+use player::movement::Samus;
 use rooms::doors::{Doors, Palette, Passage, Phase};
-use samus_movement::Samus;
 
 pub const GONE: PadAndCover = PadAndCover {
     pad: None,

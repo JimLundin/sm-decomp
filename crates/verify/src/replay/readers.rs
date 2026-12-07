@@ -76,7 +76,7 @@ pub(super) enum ActualReader {
     HealthTail,
     SenderOffer(sound::SoundGroup),
     MovementTouchdown(Option<Box<game::production::movement_touchdown::Outputs>>),
-    NativeSearch(Option<Box<samus_movement::Outcome>>),
+    NativeSearch(Option<Box<player::movement::Outcome>>),
     Recorded(super::recorded::Actual),
     Audio(data::assets::audio::CueAliases),
     Movement,
@@ -218,7 +218,7 @@ impl InputReader {
     }
 }
 
-fn movement_state_fields(state: &samus_movement::Samus) -> Vec<Observation> {
+fn movement_state_fields(state: &player::movement::Samus) -> Vec<Observation> {
     use types::Parts;
 
     vec![
@@ -237,7 +237,7 @@ fn movement_state_fields(state: &samus_movement::Samus) -> Vec<Observation> {
 
 fn movement_actual(
     production: &Production,
-    outputs: &samus_movement::Outcome,
+    outputs: &player::movement::Outcome,
     cut: u64,
 ) -> Result<Vec<Observation>, Outcome> {
     let Some(state) = production.world().and_then(|world| world.movement.as_ref()) else {

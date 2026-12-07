@@ -1,7 +1,7 @@
 use super::{Answers, Fault, FileSelect, Options, Screen, Sound, Stepped, finished};
 use crate::production::played::intro;
-use game_mode::SceneEnd;
 use scenes::options::{FileStart, MenuBegins, NextPiece};
+use session::mode::SceneEnd;
 use types::options::WayOut;
 
 pub(super) fn begin(

@@ -9,7 +9,7 @@ use game::production::{MovementContent, PoseContent};
 use import::rom::Rom;
 use import::samus::rom_tables::records::Shot;
 use import::samus::rom_tables::records::animation::AnimationFrame;
-use samus_movement::{
+use player::movement::{
     Bounces, Carry, Choices, Dashing, FrameBefore, JumpHeld, Knockback, Phase, Push, PushFrames,
     Run, Samus, Seat, Vertical,
 };
@@ -34,7 +34,7 @@ pub struct Content {
     pub movement: MovementContent,
     pub clips: import::samus::clips::Clips,
     appearance: game::production::AppearanceContent,
-    pub(super) assets: &'static data::assets::Content,
+    pub(super) assets: data::assets::Content,
     pub(super) rom: Rom,
 }
 
@@ -77,7 +77,7 @@ impl Content {
 }
 
 pub fn seed(wram: &[u8]) -> Result<Samus, Outcome> {
-    if getaway(wram)? != samus_movement::Getaway::Idle {
+    if getaway(wram)? != player::movement::Getaway::Idle {
         return Err(unsupported("movement seed inside a getaway shove"));
     }
     observed_state(wram)
@@ -175,8 +175,8 @@ pub(super) fn observed_state(wram: &[u8]) -> Result<Samus, Outcome> {
     })
 }
 
-pub(super) fn getaway(wram: &[u8]) -> Result<samus_movement::Getaway, Outcome> {
-    use samus_movement::Getaway;
+pub(super) fn getaway(wram: &[u8]) -> Result<player::movement::Getaway, Outcome> {
+    use player::movement::Getaway;
     let field = |name, offset| word(wram, WramWord { name, offset });
     let handler = field("Samus movement handler", 0x0a58)?;
     let pose_turn = field("Samus pose turn handler", 0x0a5a)?;
@@ -231,7 +231,7 @@ pub struct Input {
     pub pad: Buttons,
     pub pressed: Buttons,
     pub items: Set<Item>,
-    pub ahead: samus_appearance::Ahead,
+    pub ahead: player::appearance::Ahead,
     pub elevator: bool,
     pub parity: Parity,
     pub world: MovementWorld,
@@ -367,21 +367,21 @@ pub(super) fn input_at(
         .get(usize::from(stage))
         .copied()
         .ok_or_else(|| data_failure(None, "appearance observed boost stage"))?;
-    let appearance = samus_appearance::AppearanceState {
-        animation: samus_appearance::Animation {
-            playhead: samus_appearance::Playhead {
+    let appearance = player::appearance::AppearanceState {
+        animation: player::appearance::Animation {
+            playhead: player::appearance::Playhead {
                 step,
-                time_left: samus_appearance::Frames(timer),
+                time_left: player::appearance::Frames(timer),
             },
             stage,
-            laps_left: samus_appearance::Laps::new(laps).map_or(
-                samus_appearance::LapsLeft::WithoutBooster,
-                samus_appearance::LapsLeft::WithBooster,
+            laps_left: player::appearance::Laps::new(laps).map_or(
+                player::appearance::LapsLeft::WithoutBooster,
+                player::appearance::LapsLeft::WithBooster,
             ),
         },
-        ..samus_appearance::AppearanceState::initialized(super::appearance::energy(wram)?)
+        ..player::appearance::AppearanceState::initialized(super::appearance::energy(wram)?)
     };
-    let ahead = samus_appearance::Ahead::of(&appearance, imported.figure, &content.appearance)
+    let ahead = player::appearance::Ahead::of(&appearance, imported.figure, &content.appearance)
         .map_err(|_| unsupported("actual movement pose animation content"))?;
     Ok(Input {
         sprite: observed_figure.figure.sprite,
@@ -462,10 +462,10 @@ pub(super) fn enemy_roster(wram: &[u8]) -> Result<Vec<types::Hitbox>, Outcome> {
 }
 
 pub(super) fn refused(
-    refused: &samus_movement::Refused<game::production::world::Refusal>,
+    refused: &player::movement::Refused<game::production::world::Refusal>,
 ) -> String {
     use game::production::world::Refusal;
-    use samus_movement::Question;
+    use player::movement::Question;
     let cell = match refused.question {
         Question::Span { cell, .. } => types::Cell::from(cell),
         Question::Touch(touch) => touch.cell,
@@ -689,11 +689,11 @@ pub(super) fn pose_observation(field: &str, pose: Pose) -> Observation {
     }
 }
 
-pub(super) fn wall(result: samus_movement::WallTest) -> Observation {
+pub(super) fn wall(result: player::movement::WallTest) -> Observation {
     let number = match result {
-        samus_movement::WallTest::Neither => 0,
-        samus_movement::WallTest::Readied => 1,
-        samus_movement::WallTest::Kicked => 2,
+        player::movement::WallTest::Neither => 0,
+        player::movement::WallTest::Readied => 1,
+        player::movement::WallTest::Kicked => 2,
     };
     Observation::quantity("movement.wall_test", number)
 }

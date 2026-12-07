@@ -31,10 +31,10 @@ impl Answers for Begins {
     fn pending_buttons(&self) -> Set<ControllerButton> {
         Set::default()
     }
-    fn sounds_waiting(&self) -> samus_appearance::SoundsWaiting {
+    fn sounds_waiting(&self) -> player::appearance::SoundsWaiting {
         NewGame.sounds_waiting()
     }
-    fn hurt(&self) -> Option<samus_appearance::PulseObservations> {
+    fn hurt(&self) -> Option<player::appearance::PulseObservations> {
         NewGame.hurt()
     }
     fn settled_random(&self) -> RandomSequence {
@@ -98,13 +98,15 @@ impl Answers for NewGame {
     fn pending_buttons(&self) -> Set<ControllerButton> {
         Set::default()
     }
-    fn sounds_waiting(&self) -> samus_appearance::SoundsWaiting {
-        samus_appearance::SoundsWaiting::new(0).unwrap()
+    fn sounds_waiting(&self) -> player::appearance::SoundsWaiting {
+        player::appearance::SoundsWaiting::new(0).unwrap()
     }
-    fn hurt(&self) -> Option<samus_appearance::PulseObservations> {
-        Some(samus_appearance::PulseObservations {
-            suit: samus_appearance::Reading::Read(samus_appearance::Suit::Power),
-            grapple: samus_appearance::Reading::Read(samus_appearance::GrappleActivity::Dormant),
+    fn hurt(&self) -> Option<player::appearance::PulseObservations> {
+        Some(player::appearance::PulseObservations {
+            suit: player::appearance::Reading::Read(player::appearance::Suit::Power),
+            grapple: player::appearance::Reading::Read(
+                player::appearance::GrappleActivity::Dormant,
+            ),
         })
     }
     fn settled_random(&self) -> RandomSequence {
@@ -323,7 +325,7 @@ fn options_begin() -> State {
         screen: ScreenLight::Blank(Level::new(0).unwrap()),
     };
     State::Screens(Screens {
-        next_owner: Some(game_mode::ModeKind::Options),
+        next_owner: Some(session::mode::ModeKind::Options),
         screen: Screen::FileSelect(super::FileSelect {
             menu,
             frame: scenes::file_select::FrameOfWork::Ends,
@@ -418,7 +420,7 @@ fn two_frames_finished_as_file_select_begins_play_the_loads_first_two_steps() {
         screen: ScreenLight::Blank(Level::new(7).unwrap()),
     };
     let mut state = State::Screens(Screens {
-        next_owner: Some(game_mode::ModeKind::FileSelect),
+        next_owner: Some(session::mode::ModeKind::FileSelect),
         screen: Screen::Title(title),
         counts: Counts {
             finished_frames: 5,
@@ -640,10 +642,10 @@ impl super::Platform for NewGame {
     fn intro_timing(&self) -> super::IntroTiming {
         Answers::intro_timing(self)
     }
-    fn sounds_waiting(&self) -> samus_appearance::SoundsWaiting {
+    fn sounds_waiting(&self) -> player::appearance::SoundsWaiting {
         Answers::sounds_waiting(self)
     }
-    fn hurt(&self) -> Option<samus_appearance::PulseObservations> {
+    fn hurt(&self) -> Option<player::appearance::PulseObservations> {
         Answers::hurt(self)
     }
     fn settled_random(&self) -> RandomSequence {

@@ -255,8 +255,8 @@ impl Run {
                 actors: Some(front_end::ActorsContent {
                     room: crate::replay::intro_rooms::room_content(path, &rom)?.0,
                     rules: game::production::played::intro_rooms::ScopedRules {
-                        movement: samus_movement::Rules::default(),
-                        appearance: samus_appearance::Rules::VANILLA,
+                        movement: player::movement::Rules::default(),
+                        appearance: player::appearance::Rules::VANILLA,
                     },
                     encounter: assets.scenes.flashback.clone(),
                     discovery: Some(
@@ -273,7 +273,7 @@ impl Run {
                         .map_err(|_| data_failure(None, "ordinary weapon content"))?,
                     )
                     .map_err(|_| data_failure(None, "intro missile content"))?,
-                    pad: assets.scenes.demo.clone(),
+                    pad: assets.scenes.demo,
                 }),
             },
             scenes,
@@ -453,7 +453,7 @@ impl Run {
             bindings: crate::replay::hud::Bindings::new(select, cancel),
             appearance: crate::replay::connected::AppearanceInputs {
                 waiting: crate::replay::appearance::sounds_waiting(&record.wram)?,
-                charge: samus_appearance::Charge::new(0)
+                charge: player::appearance::Charge::new(0)
                     .ok_or_else(|| data_failure(None, "intro actor charge"))?,
                 suit,
                 grapple,

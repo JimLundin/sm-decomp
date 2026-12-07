@@ -3,7 +3,7 @@ use crate::exact::tilemap::TileQueue;
 use crate::intent::{OverlayRows, TileWrite};
 use crate::production::hud::entries;
 use crate::state::video::NmiBatch;
-use interface_hud::{
+use hud::{
     CancelButton, Controls, CountdownInputs, CountdownPicture, Dropped, FinishedFrames, FrameCount,
     FrameInputs, HerMap, HudPictures, MiniMapInputs, MovedBy, Room, Rules, SelectButton,
     StockAtStart,
@@ -14,7 +14,7 @@ use types::Pair;
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct LockedHud {
-    pub model: interface_hud::HudState,
+    pub model: hud::HudState,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -30,7 +30,7 @@ pub struct HudContent {
 impl LockedHud {
     #[must_use]
     pub fn from_ordinary(
-        model: &interface_hud::HudState,
+        model: &hud::HudState,
         (pictures, map, room): (HudPictures, HerMap, Room),
         rules: Rules,
         frame: &crate::production::played::HudFrame,
@@ -117,9 +117,9 @@ pub(super) const fn moved_by(mover: Mover) -> MovedBy {
     }
 }
 
-pub(super) const fn runs(countdown: CountdownRuns) -> interface_hud::CountdownRuns {
+pub(super) const fn runs(countdown: CountdownRuns) -> hud::CountdownRuns {
     match countdown {
-        CountdownRuns::Counts => interface_hud::CountdownRuns::MaintainCountdown,
-        CountdownRuns::OnlyShows => interface_hud::CountdownRuns::PresentationOnly,
+        CountdownRuns::Counts => hud::CountdownRuns::MaintainCountdown,
+        CountdownRuns::OnlyShows => hud::CountdownRuns::PresentationOnly,
     }
 }

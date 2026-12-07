@@ -123,7 +123,7 @@ fn audio(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
 }
 
 pub(super) fn admit_movement(
-    state: samus_movement::Samus,
+    state: player::movement::Samus,
     movement: MovementContent,
 ) -> Result<(Production, ProductionContent, ProductionRules), AdmissionFault> {
     let content = ProductionContent::Systems(Box::new(Content {

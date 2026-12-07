@@ -8,7 +8,7 @@ description = "The importers: the player's ROM, read once at the edge, into our 
 
 [dependencies]
 data = { path = "../data" }
-samus_appearance = { path = "../clean/samus_appearance" }
+player = { path = "../clean/player" }
 types = { path = "../clean/types" }
 scenes = { path = "../clean/scenes" }
 tilemap = { path = "../clean/tilemap" }

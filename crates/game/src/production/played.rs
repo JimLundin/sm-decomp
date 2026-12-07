@@ -47,11 +47,11 @@ use crate::production::connected::inputs::Inputs;
 use crate::production::content::MovementContent;
 use crate::production::room_loading::{self, LoadFault, Rooms};
 use crate::production::shaft::LightsFault;
+use ::hud::{FrameOutputs, HerMap, HudPictures};
 use boss_ceres_ridley::{Lights, RidleyContent, RidleyPlacing, RidleyRun};
-use interface_hud::{FrameOutputs, HerMap, HudPictures};
 use passage::Passing;
+use player::appearance::Figure;
 use rooms::doors::{Activity, COLOURS, ColourGroup, Doors, Palette, RoomCall, Scene};
-use samus_appearance::Figure;
 use types::{Item, Pose};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -69,7 +69,7 @@ pub struct Content {
     pub colour_groups: [ColourGroup; COLOURS],
     pub rooms: Rooms,
     pub hud: HudPictures,
-    pub opening_hud: Option<(interface_hud::OpeningFrame, interface_hud::OpeningPreview)>,
+    pub opening_hud: Option<(::hud::OpeningFrame, ::hud::OpeningPreview)>,
     pub map: HerMap,
     pub start: scenes::arrival::Start,
     pub ridley: RidleyContent,
@@ -80,12 +80,12 @@ pub struct Content {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Rules {
-    pub movement: samus_movement::Rules,
-    pub appearance: samus_appearance::Rules,
+    pub movement: player::movement::Rules,
+    pub appearance: player::appearance::Rules,
     pub camera: CameraRules,
     pub doors: rooms::doors::Rules,
-    pub health: samus_health::Rules,
-    pub hud: interface_hud::Rules,
+    pub health: player::health::Rules,
+    pub hud: ::hud::Rules,
     pub ceres: boss_ceres_ridley::Rules,
     pub arrival: scenes::arrival::Rules,
 }
@@ -97,10 +97,10 @@ pub struct State {
     pub clock_picture: clock_picture::ClockPicture,
     pub room_tiles: room_tiles::ShaftBackground,
     pub samus: samus::State,
-    pub camera: world_camera::Camera,
-    pub health: samus_health::State,
-    pub hud: interface_hud::HudState,
-    pub progress: run_progress::Progress,
+    pub camera: ::camera::Camera,
+    pub health: player::health::State,
+    pub hud: ::hud::HudState,
+    pub progress: session::progress::Progress,
     pub passage: passage::State,
     pub shaft_sound: sound::RumbleSender,
     pub palette: Palette,
@@ -113,21 +113,21 @@ pub struct State {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Outputs {
     pub serviced_vram: Vec<crate::state::video::VramTransfer>,
-    pub movement: Option<samus_movement::Outcome>,
+    pub movement: Option<player::movement::Outcome>,
     pub samus_body: Option<core::ops::Range<usize>>,
     pub attached_ridley_door: Option<core::ops::Range<usize>>,
-    pub sounds: Vec<samus_appearance::SoundOffer>,
+    pub sounds: Vec<player::appearance::SoundOffer>,
     pub doors: rooms::doors::Report,
-    pub health: Option<samus_health::PlayedFrame>,
+    pub health: Option<player::health::PlayedFrame>,
     pub hud: Option<FrameOutputs>,
-    pub opening_hud: Option<interface_hud::UpperRow>,
+    pub opening_hud: Option<::hud::UpperRow>,
     pub ceres_doors: Vec<boss_ceres_ridley::Run>,
     pub lights: Option<Lights>,
     pub shaft_overlay_placement: Option<boss_ceres_ridley::OverlaySpriteUpload>,
     pub shaft_actors: Option<boss_ceres_ridley::OverlayTurn>,
     pub shaft_sound_offer: Option<sound::Offer>,
     pub elevator_reach: Option<boss_ceres_ridley::ElevatorLock>,
-    pub next_mode: Option<game_mode::ModeKind>,
+    pub next_mode: Option<session::mode::ModeKind>,
     pub ridley: Option<RidleyRun>,
     pub warning: Option<warning::Output>,
     pub steam_hit: Option<types::Hit>,
@@ -170,7 +170,7 @@ pub enum Fault {
     Clip(Figure),
     CameraRoom,
     Geometry,
-    Refused(samus_movement::Refused<super::world::Refusal>),
+    Refused(player::movement::Refused<super::world::Refusal>),
     Load(LoadFault),
     Suit,
     NewArea,
@@ -418,7 +418,7 @@ impl State {
         rules: &Rules,
         random: &mut types::RandomSequence,
         palette: &mut Palette,
-    ) -> Result<(samus::Her, (station::Enemies, samus_health::PlayedFrame)), Fault> {
+    ) -> Result<(samus::Her, (station::Enemies, player::health::PlayedFrame)), Fault> {
         let locked = self.elevator_locked();
         let at_start = if locked {
             None
@@ -451,7 +451,7 @@ impl State {
         &self,
         enemies: &mut station::Enemies,
         her: &mut samus::Her,
-        samus: &mut samus_movement::Samus,
+        samus: &mut player::movement::Samus,
         inputs: &Inputs,
         content: &Content,
     ) -> Result<Option<boss_ceres_ridley::ElevatorLock>, Fault> {
@@ -464,15 +464,15 @@ impl State {
         if let Some(reach) = reach {
             let clip = match reach.animation {
                 boss_ceres_ridley::ElevatorAnimation::StartStanding => {
-                    samus_appearance::StandingClip::Starts {
+                    player::appearance::StandingClip::Starts {
                         start_slowdown: inputs.liquid.start_slowdown,
                     }
                 }
                 boss_ceres_ridley::ElevatorAnimation::Preserve => {
-                    samus_appearance::StandingClip::Keeps
+                    player::appearance::StandingClip::Keeps
                 }
             };
-            let reach = samus_appearance::ElevatorReach {
+            let reach = player::appearance::ElevatorReach {
                 side: reach.standing,
                 clip,
             };
@@ -481,7 +481,7 @@ impl State {
         Ok(reach)
     }
 
-    fn ordinary_room(&self, inputs: &Inputs) -> Result<world_camera::Room, Fault> {
+    fn ordinary_room(&self, inputs: &Inputs) -> Result<::camera::Room, Fault> {
         if inputs.items[Item::VariaSuit] || inputs.items[Item::GravitySuit] {
             return Err(Fault::Suit);
         }
@@ -668,11 +668,11 @@ impl State {
 
     fn passage_jump(
         &self,
-        moved: &mut samus_movement::Samus,
+        moved: &mut player::movement::Samus,
         inputs: &Inputs,
         passing: &Passing,
         report: &rooms::doors::Report,
-    ) -> samus_movement::JumpButton {
+    ) -> player::movement::JumpButton {
         let mut last_draw_jump = self.samus.last_draw_jump;
         if passage::draws_jump(self.passage.doors, passing, report) {
             samus::passage_jump_draw(
@@ -686,7 +686,7 @@ impl State {
 
     fn passage_pad(
         &self,
-        moved: &mut samus_movement::Samus,
+        moved: &mut player::movement::Samus,
         report: &rooms::doors::Report,
         rules: &Rules,
     ) -> boss_ceres_ridley::PadAndCover {

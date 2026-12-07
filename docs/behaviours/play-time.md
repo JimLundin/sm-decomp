@@ -104,7 +104,7 @@ complete result. Other counters and hardware refreshes supply no opportunities.
 
 ## Source references
 
-- [src/lib.rs](../../crates/clean/play_time/src/lib.rs)
+- [src/play_time.rs](../../crates/clean/session/src/play_time.rs)
   - `PlayTimeAdvance` (`Clock`, `Clock::advance`, `QualifiedOpportunity`)
 - [clean/types/src/play_time.rs](../../crates/clean/types/src/play_time.rs)
   - `PlayTimeAdvance` (`LAST_HOUR`, `LAST_SUBDIVISION`, `PlayTime`)

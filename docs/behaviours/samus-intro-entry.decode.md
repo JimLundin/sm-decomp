@@ -63,7 +63,7 @@ This round replaced code in `crates/game/src/production/played/`:
 - `intro_rooms.rs` `Actor::enter` built the fresh hidden actor. The model now reports only her
   creation, and `Actor::created` builds the actor from it with the owners' initializers that
   exist: `start::fresh` at the creation's centre and facing (movement, appearance and figure),
-  `start::new_file_health` with the creation's energy, and `weapons_projectiles::State::reset`
+  `start::new_file_health` with the creation's energy, and `projectiles::State::reset`
   with zero fractions; the carry takes the creation's centre, selection and radii, and the
   standing pose `fresh` makes for its prior and older pose.
   `fresh` and `new_file_health` are stand-ins for samus-movement's NewlyCreated and

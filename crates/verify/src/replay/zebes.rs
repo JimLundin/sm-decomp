@@ -48,7 +48,7 @@ pub(super) fn starts(seed: &FrameRecord) -> Result<bool, Outcome> {
 }
 
 pub(super) fn content(rom: &std::path::Path) -> Result<data::assets::zebes::Zebes, Outcome> {
-    Ok(super::cartridge::load(rom)?.scenes.zebes.clone())
+    Ok(super::cartridge::load(rom)?.scenes.zebes)
 }
 
 pub(super) fn seed_state(

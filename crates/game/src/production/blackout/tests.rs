@@ -59,10 +59,10 @@ fn pending() -> (State, Content) {
             finished: FinishedPasses(19),
             status_bar_frames: StatusBarFrames(7),
         },
-        countdown: Countdown::Begun(interface_hud::BegunCountdown {
-            time_left: interface_hud::TimeLeft::RUN_OUT,
-            age: interface_hud::CountdownAge::BEGUN,
-            place: interface_hud::CountdownPlace::new(types::Pair {
+        countdown: Countdown::Begun(::hud::BegunCountdown {
+            time_left: ::hud::TimeLeft::RUN_OUT,
+            age: ::hud::CountdownAge::BEGUN,
+            place: ::hud::CountdownPlace::new(types::Pair {
                 x: 128 * 256,
                 y: 128 * 256,
             })
@@ -72,11 +72,11 @@ fn pending() -> (State, Content) {
         run: format.decode(&EncodedRun::zeroed()),
         live_map: ExploredCells::zeroed(),
         location: (Area::Ceres, StationId(0)),
-        health: samus_health::State {
-            energy: samus_health::EnergyAmount::ZERO,
-            pending_loss: samus_health::EnergyLoss::ZERO,
-            warning: samus_health::Warning::Off,
-            protection: samus_health::ProtectionFrames::ZERO,
+        health: player::health::State {
+            energy: player::health::EnergyAmount::ZERO,
+            pending_loss: player::health::EnergyLoss::ZERO,
+            warning: player::health::Warning::Off,
+            protection: player::health::ProtectionFrames::ZERO,
         },
         random: types::RandomSequence {
             number: types::RandomNumber(17),
@@ -235,7 +235,7 @@ fn an_unpublished_departure_cannot_be_admitted_as_finished() {
 
 fn standing_art() -> crate::samus_appearance_bridge::elevator::Art {
     use data::dma::GraphicsRef;
-    use samus_appearance::{
+    use player::appearance::{
         ArtDisplacement, BodyHalf, BodyPiece, ElevatorArt, ObjectSize, ObjectStyle,
         StandingPoseArt, StandingStepArt, Step,
     };
@@ -292,7 +292,7 @@ fn standing_art() -> crate::samus_appearance_bridge::elevator::Art {
 }
 
 fn standing_frame() -> StandingFrame {
-    use samus_appearance::{ElevatorProjection, ShaftView, Step};
+    use player::appearance::{ElevatorProjection, ShaftView, Step};
     use types::{Action, Aim, Body, Facing, Gun, Legs, Pair, Pose};
 
     StandingFrame {
@@ -393,7 +393,7 @@ fn standing_rows_and_oam_wait_for_publication_across_a_checkpoint() {
 
 #[test]
 fn unsupported_standing_looks_leave_the_room_unchanged() {
-    use samus_appearance::Step;
+    use player::appearance::Step;
     use types::{Aim, Pose};
 
     let (mut state, mut content) = pending();

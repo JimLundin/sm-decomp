@@ -3,12 +3,12 @@ use crate::production::room_loading;
 use crate::production::world::{MovementWorld, Refusal};
 use data::assets::intro::{IntroRoom, RoomCells};
 use data::level::slope::Slopes;
-use interface_hud::{Ammo, SelectableItem, Selection};
+use hud::{Ammo, SelectableItem, Selection};
+use player::appearance::Figure;
+use player::intro_turns::{IntroTurnsState, PoseBodies, control_turn};
 use rooms::intro_rooms::RoomCue;
 pub use rooms::intro_rooms::state::RoomStart as Start;
 use rooms::intro_rooms::state::{CollisionGrid, IntroActor};
-use samus_appearance::Figure;
-use samus_intro_turns::{IntroTurnsState, PoseBodies, control_turn};
 use serde::{Deserialize, Serialize};
 use types::item_controls::ItemControls;
 use types::playback::{ScenePhase, TimelinePlace};
@@ -92,10 +92,10 @@ const STANDING_LEFT: Pose = Pose {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Actor {
     pub samus: samus::State,
-    pub health: samus_health::State,
-    pub shots: Box<weapons_projectiles::State>,
+    pub health: player::health::State,
+    pub shots: Box<projectiles::State>,
     pub carry: crate::production::played::intro_rooms::ActorCarry,
-    pub turns: samus_intro_turns::IntroTurnsState,
+    pub turns: player::intro_turns::IntroTurnsState,
 }
 
 impl Actor {
@@ -124,15 +124,15 @@ impl Actor {
             .samus
             .appearance
             .place_standing(
-                Some(samus_appearance::StandingPlacement {
+                Some(player::appearance::StandingPlacement {
                     figure: placed,
                     remembered: self.turns.poses.last,
-                    start_slowdown: samus_appearance::Slowdown::NONE,
+                    start_slowdown: player::appearance::Slowdown::NONE,
                 }),
                 self.samus.figure,
                 appearance,
             )
-            .map_err(|samus_appearance::MissingClip(figure)| {
+            .map_err(|player::appearance::MissingClip(figure)| {
                 Fault::Samus(super::Fault::Clip(figure))
             })?;
         self.samus.movement.stand_still_facing_left();
@@ -140,15 +140,15 @@ impl Actor {
         Ok(figure.pose)
     }
 
-    pub fn created(creation: &samus_intro_entry::Creation) -> Result<Self, Fault> {
-        use samus_intro_entry::Creation;
+    pub fn created(creation: &player::intro_entry::Creation) -> Result<Self, Fault> {
+        use player::intro_entry::Creation;
         let health = super::start::new_file_health(creation.energy).map_err(Fault::Samus)?;
         let samus = super::start::fresh(Creation::CENTRE, Creation::FACING, health.energy.whole);
         let made = samus.movement.pose;
         Ok(Self {
             samus,
             health,
-            shots: Box::new(weapons_projectiles::State::newly_created()),
+            shots: Box::new(projectiles::State::newly_created()),
             carry: ActorCarry {
                 selection: selection(Creation::SELECTION),
                 demo: DemoPad::default(),
@@ -305,7 +305,7 @@ impl State {
         let actor = &mut self.actor;
         let world = content.room(active).world.within_rows();
         let mut activities = types::Set::default();
-        activities[samus_appearance::Activity::Cinematic] = true;
+        activities[player::appearance::Activity::Cinematic] = true;
         let energy = actor.health.energy.whole;
         let selected = match actor.carry.selection.item() {
             Some(SelectableItem::Ammo(Ammo::Missiles)) => {
@@ -323,22 +323,22 @@ impl State {
                     parity,
                     activities,
                     items: motion.items,
-                    liquid: samus_appearance::Liquid::NONE,
+                    liquid: player::appearance::Liquid::NONE,
                     sounds_waiting: motion.sounds_waiting,
                     charge: motion.charge,
                     hurt: motion.hurt,
                     item_controls: match item_controls {
-                        ItemControls::Ran => samus_appearance::ItemControls::Ran(
-                            samus_appearance::ItemControlAnswer {
+                        ItemControls::Ran => player::appearance::ItemControls::Ran(
+                            player::appearance::ItemControlAnswer {
                                 before: selected,
                                 after: selected,
-                                eligibility: samus_appearance::ControlEligibility::Eligible,
+                                eligibility: player::appearance::ControlEligibility::Eligible,
                             },
                         ),
-                        ItemControls::Skipped => samus_appearance::ItemControls::Skipped,
+                        ItemControls::Skipped => player::appearance::ItemControls::Skipped,
                     },
                     view_left: core::num::Wrapping(0),
-                    getaway_slowdown: samus_movement::Slowdown::NONE,
+                    getaway_slowdown: player::movement::Slowdown::NONE,
                     getaway_carry: types::ZERO,
                 },
                 &world,
@@ -380,19 +380,19 @@ impl State {
 pub struct Motion<'a> {
     pub movement: &'a super::MovementContent,
     pub appearance: &'a super::AppearanceContent,
-    pub movement_rules: &'a samus_movement::Rules,
-    pub appearance_rules: &'a samus_appearance::Rules,
+    pub movement_rules: &'a player::movement::Rules,
+    pub appearance_rules: &'a player::appearance::Rules,
     pub items: types::Set<types::Item>,
-    pub sounds_waiting: samus_appearance::SoundsWaiting,
-    pub charge: samus_appearance::Charge,
-    pub hurt: samus_appearance::PulseObservations,
+    pub sounds_waiting: player::appearance::SoundsWaiting,
+    pub charge: player::appearance::Charge,
+    pub hurt: player::appearance::PulseObservations,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FirstTurn {
-    pub movement: Option<samus_movement::Outcome>,
+    pub movement: Option<player::movement::Outcome>,
     pub colours: Option<render::RowColours>,
-    pub sounds: Vec<samus_appearance::SoundOffer>,
+    pub sounds: Vec<player::appearance::SoundOffer>,
 }
 
 const fn selection(item: Option<Selectable>) -> Selection {
@@ -412,7 +412,7 @@ const fn selection(item: Option<Selectable>) -> Selection {
 const fn outside_room(fault: super::Fault) -> Fault {
     let outside = matches!(
         fault,
-        super::Fault::Refused(samus_movement::Refused {
+        super::Fault::Refused(player::movement::Refused {
             reason: Refusal::PastTheCells | Refusal::PastTheRow,
             ..
         })
@@ -439,8 +439,8 @@ pub struct ScopedContent {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ScopedRules {
-    pub movement: samus_movement::Rules,
-    pub appearance: samus_appearance::Rules,
+    pub movement: player::movement::Rules,
+    pub appearance: player::appearance::Rules,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -449,9 +449,9 @@ pub struct Opportunity {
     pub finished: bool,
     pub pad: DemoPad,
     pub items: types::Set<types::Item>,
-    pub sounds_waiting: samus_appearance::SoundsWaiting,
-    pub charge: samus_appearance::Charge,
-    pub hurt: samus_appearance::PulseObservations,
+    pub sounds_waiting: player::appearance::SoundsWaiting,
+    pub charge: player::appearance::Charge,
+    pub hurt: player::appearance::PulseObservations,
 }
 
 impl Scoped {

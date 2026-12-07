@@ -1,12 +1,12 @@
 use super::super::{intro::Fault, intro_missiles as missiles, intro_rooms as rooms};
 use crate::weapons_projectiles_bridge::heading;
+use projectiles as w1;
 use types::save_files::Binding;
 use types::supplies::Stock;
 use types::{
     Action, Body, ControllerButton, Direction, DirectionalTravels, FiringDirection, Parts, Set,
     button,
 };
-use weapons_projectiles as w1;
 
 pub(super) const VIEW: w1::ScreenOrigin = w1::ScreenOrigin(w1::Axes { x: 0, y: 0 });
 
@@ -107,7 +107,7 @@ impl Cannon {
         Ok(result.candidates)
     }
 
-    pub(super) fn moved(&mut self, outcome: &samus_movement::Outcome) {
+    pub(super) fn moved(&mut self, outcome: &player::movement::Outcome) {
         self.pending = outcome.pending_aim.or(self.pending);
         self.travels = outcome.travelled;
     }

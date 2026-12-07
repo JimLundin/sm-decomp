@@ -1,7 +1,7 @@
 use crate::production::played::{Content, arrival, shaft, warning};
 use crate::production::{AppearanceContent, MovementContent, ridley};
 use crate::samus_appearance_bridge::body::BodyArt;
-use interface_hud::{HerMap, HudPictures};
+use hud::{HerMap, HudPictures};
 use rooms::doors::ColourGroup;
 use types::options::Language;
 
@@ -69,15 +69,15 @@ impl Content {
 
 fn opening(
     asset: &data::assets::start::Hud,
-) -> Result<(interface_hud::OpeningFrame, interface_hud::OpeningPreview), ImportFault> {
-    use interface_hud::{ColourSet, HudGrid, OpeningFrame, PreviewCell, Tile};
+) -> Result<(hud::OpeningFrame, hud::OpeningPreview), ImportFault> {
+    use hud::{ColourSet, HudGrid, OpeningFrame, PreviewCell, Tile};
 
     let tile = |cell: data::assets::art::Cell| {
         let colours = ColourSet::try_from(cell.palette.0).ok()?;
         cell.look().map(|look| Tile::new(look, colours))
     };
     let [upper, lower @ ..] = asset.frame;
-    let upper_row: interface_hud::UpperRow = upper
+    let upper_row: hud::UpperRow = upper
         .into_iter()
         .map(tile)
         .collect::<Option<Vec<_>>>()

@@ -7,27 +7,21 @@ publish.workspace = true
 description = "Production clean model ownership and exact output encoding"
 
 [dependencies]
-game_mode = { path = "../clean/game_mode" }
+session = { path = "../clean/session" }
 canonical = { path = "../canonical" }
-play_time = { path = "../clean/play_time" }
 sound = { path = "../clean/sound" }
 boss_ceres_ridley = { path = "../clean/boss_ceres_ridley" }
 tilemap = { path = "../clean/tilemap" }
-world_camera = { path = "../clean/world_camera" }
+camera = { path = "../clean/camera" }
 rooms = { path = "../clean/rooms" }
 effects = { path = "../clean/effects" }
-interface_hud = { path = "../clean/interface_hud" }
-samus_health = { path = "../clean/samus_health" }
-run_progress = { path = "../clean/run_progress" }
+hud = { path = "../clean/hud" }
 save_files = { path = "../clean/save_files" }
-samus_appearance = { path = "../clean/samus_appearance" }
-samus_movement = { path = "../clean/samus_movement" }
-samus_intro_entry = { path = "../clean/samus_intro_entry" }
-samus_intro_turns = { path = "../clean/samus_intro_turns" }
+player = { path = "../clean/player" }
 enemy_interactions = { path = "../clean/enemy_interactions" }
 shared_random = { path = "../clean/shared_random" }
 render = { path = "../clean/render" }
-weapons_projectiles = { path = "../clean/weapons_projectiles" }
+projectiles = { path = "../clean/projectiles" }
 scenes = { path = "../clean/scenes" }
 types = { path = "../clean/types" }
 data = { path = "../data" }

@@ -91,17 +91,17 @@ pub enum ProductionRules {
     IntroRooms(Box<super::played::intro_rooms::ScopedRules>),
     Flashback(super::played::flashback::Rules),
     Playback,
-    IntroMissiles(weapons_projectiles::Rules),
+    IntroMissiles(projectiles::Rules),
     Discovery,
     Departure(super::played::departure::Rules),
     LandingSite,
     Zebes(crate::production::played::zebes::Rules),
     HealthTail(Box<super::health_tail::Rules>),
-    MovementTouchdown(samus_movement::Rules),
+    MovementTouchdown(player::movement::Rules),
     Audio,
-    WeaponsContact(weapons_projectiles::Rules),
+    WeaponsContact(projectiles::Rules),
     Systems(Box<super::Rules>),
-    Progress(run_progress::Rules),
+    Progress(session::progress::Rules),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

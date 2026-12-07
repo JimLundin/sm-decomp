@@ -10,7 +10,7 @@ use data::assets::shaft::{Shaft, VentPictures};
 use enemy_interactions::picture::{
     FigureRequest, ScreenPoint, ShaftContribution, ShaftPictureOrder,
 };
-use interface_hud::CountdownPicture;
+use hud::CountdownPicture;
 use types::Pair;
 
 pub type ShaftDraw = ShaftContribution<ShaftSprite, u8>;

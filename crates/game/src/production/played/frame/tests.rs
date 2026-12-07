@@ -1,5 +1,5 @@
 use super::counted;
-use interface_hud::FrameCount;
+use hud::FrameCount;
 use rooms::doors::Finishing;
 
 #[test]

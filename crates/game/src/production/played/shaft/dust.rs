@@ -1,10 +1,10 @@
 use data::assets::samus::WallJumpDustArt;
 use enum_map::{Enum, enum_map};
+use player::appearance::{DustClip, DustLook, Figure, HerMoves, MissingHalfHeight};
 use render::budget::Placing;
-use samus_appearance::{DustClip, DustLook, Figure, HerMoves, MissingHalfHeight};
 use types::{Pair, Parts, Px};
 
-pub use samus_appearance::DustPlacement as Placement;
+pub use player::appearance::DustPlacement as Placement;
 
 use super::super::{Content, Fault, samus::Her, samus_picture::body_content};
 use crate::{intent::SpriteDraw, state::video::NmiBatch};

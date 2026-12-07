@@ -118,10 +118,10 @@ fn carried_hud(
     let (model, assets) = blackout::LockedHud::from_ordinary(
         &crate::replay::hud::decode_state(wram)?,
         (assets.pictures, map, map_room),
-        interface_hud::Rules::reference(),
+        ::hud::Rules::reference(),
         &ordinary,
     );
     state.hud = Some(model);
-    state.owners.countdown = interface_hud::Countdown::Dormant;
+    state.owners.countdown = ::hud::Countdown::Dormant;
     Ok(assets)
 }

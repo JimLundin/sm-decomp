@@ -14,7 +14,7 @@ use core::num::Wrapping;
 use game::production::connected::inputs::Inputs;
 use game::production::played;
 use game::production::played::samus::{GetawayInputs, GetawayPass, TurnContent};
-use samus_movement::Getaway;
+use player::movement::Getaway;
 use types::{Parts, Side};
 
 fn field(wram: &[u8], name: &'static str, offset: u16) -> Result<u16, Outcome> {
@@ -40,7 +40,7 @@ fn input(wram: &[u8], content: &movement::Content) -> Result<Opportunity, Outcom
     let picture_cursor = field(wram, "Ridley flyby picture cursor", 0x8026)?;
     let slowdown = u8::try_from(field(wram, "Samus horizontal slowdown", 0x0a66)?)
         .ok()
-        .and_then(samus_movement::Slowdown::new)
+        .and_then(player::movement::Slowdown::new)
         .ok_or_else(|| data_failure(None, "Samus horizontal slowdown range"))?;
     let carry = types::fixed(
         Wrapping(field(wram, "Samus horizontal room carry", 0x0b58)?),
@@ -187,7 +187,7 @@ fn advance(
     input: &Opportunity,
     content: TurnContent<'_>,
     cut: u64,
-) -> Result<samus_movement::Outcome, Outcome> {
+) -> Result<player::movement::Outcome, Outcome> {
     state
         .step_getaway(&input.samus, input.getaway, &input.doors, content)
         .map_err(|fault| Outcome::Unsupported {
@@ -209,8 +209,8 @@ pub(in crate::replay) fn run(
     let mut records = open_rows(sources, &lock, &case.row)?;
     let movement = movement::Content::load(&sources.rom)?;
     let appearance = appearance::Content::load(&sources.rom)?;
-    let movement_rules = samus_movement::Rules::default();
-    let appearance_rules = samus_appearance::Rules::VANILLA;
+    let movement_rules = player::movement::Rules::default();
+    let appearance_rules = player::appearance::Rules::VANILLA;
     let content = TurnContent {
         movement: &movement.movement,
         appearance: &appearance.appearance,

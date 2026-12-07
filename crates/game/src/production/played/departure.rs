@@ -76,7 +76,7 @@ pub struct Carry {
     pub video: Video,
     pub room: Room,
     pub landing: landing_site::State,
-    pub progress: run_progress::Progress,
+    pub progress: session::progress::Progress,
     pub publication: crate::state::video::Registers,
     pub random: u16,
 }
@@ -315,8 +315,8 @@ impl Run {
     }
 }
 
-type DepartureCut = scenes::departure::DepartureCut<samus_health::State, Oam>;
-type Taken = CutTaken<samus_health::State, Oam>;
+type DepartureCut = scenes::departure::DepartureCut<player::health::State, Oam>;
+type Taken = CutTaken<player::health::State, Oam>;
 
 const fn station_stage(stage: ExplosionStage) -> Result<StationStage, Fault> {
     Ok(match stage {
@@ -334,7 +334,7 @@ const fn station_stage(stage: ExplosionStage) -> Result<StationStage, Fault> {
 
 pub(in crate::production) fn hands_on(
     station: &explosion::State,
-) -> StationHandsOn<samus_health::State, Oam> {
+) -> StationHandsOn<player::health::State, Oam> {
     StationHandsOn {
         run: InheritedRun {
             finished: FinishedPasses(station.finished),
@@ -355,7 +355,7 @@ pub(in crate::production) fn hands_on(
     }
 }
 
-fn flight(start: FlightStart<samus_health::State, Oam>) -> zebes::State {
+fn flight(start: FlightStart<player::health::State, Oam>) -> zebes::State {
     let FlightStart { run, destination } = start;
     zebes::State::start(
         run.finished.0,

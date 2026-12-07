@@ -1,7 +1,7 @@
 use super::{compare::Observation, data_failure, result::Outcome};
 use core::num::Wrapping;
 use oracle_record::FrameRecord;
-use run_progress::{MapStatus, Progress, Report, ZebetiteCount};
+use session::progress::{MapStatus, Progress, Report, ZebetiteCount};
 use types::supplies::{Ammo, ReserveMode, Stock};
 use types::{Area, Beam, BossKind, DoorId, Event, Item, LocationId, Set, StationId, WholeEnergy};
 

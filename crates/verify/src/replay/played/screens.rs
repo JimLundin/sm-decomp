@@ -105,8 +105,8 @@ pub(super) fn finished_frames(
 pub(super) struct Borrowed {
     settled_random: RandomSequence,
     track: TrackReply,
-    waiting: samus_appearance::SoundsWaiting,
-    hurt: Option<samus_appearance::PulseObservations>,
+    waiting: player::appearance::SoundsWaiting,
+    hurt: Option<player::appearance::PulseObservations>,
     timing: game::production::played::front_end::IntroTiming,
 }
 
@@ -134,10 +134,10 @@ impl Platform for Borrowed {
     fn intro_timing(&self) -> game::production::played::front_end::IntroTiming {
         self.timing
     }
-    fn sounds_waiting(&self) -> samus_appearance::SoundsWaiting {
+    fn sounds_waiting(&self) -> player::appearance::SoundsWaiting {
         self.waiting
     }
-    fn hurt(&self) -> Option<samus_appearance::PulseObservations> {
+    fn hurt(&self) -> Option<player::appearance::PulseObservations> {
         self.hurt
     }
     fn settled_random(&self) -> RandomSequence {
@@ -240,7 +240,7 @@ pub(super) const fn sound_code(sound: Sound) -> Option<[u8; 3]> {
         Sound::Menu(MenuSound::ChoiceMade) => code(LIBRARY_ONE.tag, 0x2A),
         Sound::Menu(MenuSound::Selected) => code(LIBRARY_ONE.tag, 0x38),
         Sound::Appearance(offer) => {
-            use samus_appearance::{Sound as Cue, SoundQueue};
+            use player::appearance::{Sound as Cue, SoundQueue};
             let queue = match offer.queue {
                 SoundQueue::Footsteps => LIBRARY_THREE.tag,
                 SoundQueue::Samus => LIBRARY_ONE.tag,

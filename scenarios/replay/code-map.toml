@@ -200,7 +200,7 @@ targets = [
 [[rule]]
 id = "interface-hud/Exploring"
 targets = [
-  { role = "model", path = "crates/clean/interface_hud/src/mini_map.rs" },
+  { role = "model", path = "crates/clean/hud/src/mini_map.rs" },
   { role = "adapter", path = "crates/game/src/production/connected/early_map.rs" },
   { role = "navigation", path = "crates/verify/src/replay/early_map.rs" },
 ]
@@ -208,7 +208,7 @@ targets = [
 [[rule]]
 id = "interface-hud/HerBlink"
 targets = [
-  { role = "model", path = "crates/clean/interface_hud/src/mini_map.rs" },
+  { role = "model", path = "crates/clean/hud/src/mini_map.rs" },
   { role = "adapter", path = "crates/game/src/production/connected/early_map.rs" },
   { role = "adapter", path = "crates/game/src/production/entries.rs" },
   { role = "adapter", path = "crates/game/src/production/blackout/hud.rs" },
@@ -219,7 +219,7 @@ targets = [
 [[rule]]
 id = "interface-hud/MiniMapWindow"
 targets = [
-  { role = "model", path = "crates/clean/interface_hud/src/mini_map.rs" },
+  { role = "model", path = "crates/clean/hud/src/mini_map.rs" },
   { role = "adapter", path = "crates/game/src/production/connected/early_map.rs" },
   { role = "adapter", path = "crates/game/src/production/entries.rs" },
   { role = "adapter", path = "crates/game/src/production/blackout/hud.rs" },
@@ -230,14 +230,14 @@ targets = [
 [[rule]]
 id = "run-progress/EventsHappen"
 targets = [
-  { role = "model", path = "crates/clean/run_progress/src/report.rs" },
+  { role = "model", path = "crates/clean/session/src/progress/report.rs" },
   { role = "adapter", path = "crates/game/src/production/entries.rs" },
 ]
 
 [[rule]]
 id = "samus-appearance/ClipPlays"
 targets = [
-  { role = "model", path = "crates/clean/samus_appearance/src/play.rs" },
+  { role = "model", path = "crates/clean/player/src/appearance/play.rs" },
   { role = "adapter", path = "crates/game/src/production/animation.rs" },
   { role = "adapter", path = "crates/game/src/production/connected.rs" },
   { role = "adapter", path = "crates/game/src/production/played/samus.rs" },
@@ -246,49 +246,49 @@ targets = [
 [[rule]]
 id = "samus-health/LowEnergyWarning"
 targets = [
-  { role = "model", path = "crates/clean/samus_health/src/lib.rs" },
+  { role = "model", path = "crates/clean/player/src/health.rs" },
   { role = "adapter", path = "crates/game/src/production/health_tail.rs" },
 ]
 
 [[rule]]
 id = "samus-health/PeriodicLoss"
 targets = [
-  { role = "model", path = "crates/clean/samus_health/src/lib.rs" },
+  { role = "model", path = "crates/clean/player/src/health.rs" },
   { role = "adapter", path = "crates/game/src/production/health_tail.rs" },
 ]
 
 [[rule]]
 id = "samus-movement/TouchedCells"
 targets = [
-  { role = "model", path = "crates/clean/samus_movement/src/collide.rs" },
+  { role = "model", path = "crates/clean/player/src/movement/collide.rs" },
   { role = "adapter", path = "crates/game/src/production/movement.rs" },
 ]
 
 [[rule]]
 id = "samus-movement/TravelledDistances"
 targets = [
-  { role = "model", path = "crates/clean/samus_movement/src/travel.rs" },
+  { role = "model", path = "crates/clean/player/src/movement/travel.rs" },
   { role = "adapter", path = "crates/game/src/production/movement.rs" },
 ]
 
 [[rule]]
 id = "samus-movement/WallJump"
 targets = [
-  { role = "model", path = "crates/clean/samus_movement/src/moves.rs" },
+  { role = "model", path = "crates/clean/player/src/movement/moves.rs" },
   { role = "adapter", path = "crates/game/src/production/movement.rs" },
 ]
 
 [[rule]]
 id = "weapons-projectiles/BeamTrail"
 targets = [
-  { role = "model", path = "crates/clean/weapons_projectiles/src/lib.rs" },
+  { role = "model", path = "crates/clean/projectiles/src/lib.rs" },
   { role = "adapter", path = "crates/game/src/production/weapons.rs" },
 ]
 
 [[rule]]
 id = "weapons-projectiles/BeamVisibility"
 targets = [
-  { role = "model", path = "crates/clean/weapons_projectiles/src/lib.rs" },
+  { role = "model", path = "crates/clean/projectiles/src/lib.rs" },
   { role = "adapter", path = "crates/game/src/production/weapons.rs" },
   { role = "adapter", path = "crates/game/src/weapons_projectiles_bridge.rs" },
   { role = "adapter", path = "crates/game/src/exact/oam.rs" },
@@ -297,49 +297,49 @@ targets = [
 [[rule]]
 id = "weapons-projectiles/CannonOrigin"
 targets = [
-  { role = "model", path = "crates/clean/weapons_projectiles/src/lib.rs" },
+  { role = "model", path = "crates/clean/projectiles/src/lib.rs" },
   { role = "adapter", path = "crates/game/src/production/weapons.rs" },
 ]
 
 [[rule]]
 id = "weapons-projectiles/EndingShot"
 targets = [
-  { role = "model", path = "crates/clean/weapons_projectiles/src/lib.rs" },
+  { role = "model", path = "crates/clean/projectiles/src/lib.rs" },
   { role = "adapter", path = "crates/game/src/production/weapons.rs" },
 ]
 
 [[rule]]
 id = "weapons-projectiles/FlyingBeam"
 targets = [
-  { role = "model", path = "crates/clean/weapons_projectiles/src/lib.rs" },
+  { role = "model", path = "crates/clean/projectiles/src/lib.rs" },
   { role = "adapter", path = "crates/game/src/production/weapons.rs" },
 ]
 
 [[rule]]
 id = "weapons-projectiles/HoldingShoot"
 targets = [
-  { role = "model", path = "crates/clean/weapons_projectiles/src/lib.rs" },
+  { role = "model", path = "crates/clean/projectiles/src/lib.rs" },
   { role = "adapter", path = "crates/game/src/production/weapons.rs" },
 ]
 
 [[rule]]
 id = "weapons-projectiles/InheritedMotion"
 targets = [
-  { role = "model", path = "crates/clean/weapons_projectiles/src/lib.rs" },
+  { role = "model", path = "crates/clean/projectiles/src/lib.rs" },
   { role = "adapter", path = "crates/game/src/production/weapons.rs" },
 ]
 
 [[rule]]
 id = "weapons-projectiles/ShotSpacing"
 targets = [
-  { role = "model", path = "crates/clean/weapons_projectiles/src/lib.rs" },
+  { role = "model", path = "crates/clean/projectiles/src/lib.rs" },
   { role = "adapter", path = "crates/game/src/production/weapons.rs" },
 ]
 
 [[rule]]
 id = "world-camera/FollowingHer"
 targets = [
-  { role = "model", path = "crates/clean/world_camera/src/follow.rs" },
+  { role = "model", path = "crates/clean/camera/src/follow.rs" },
   { role = "adapter", path = "crates/game/src/production/entries.rs" },
   { role = "adapter", path = "crates/game/src/production/connected.rs" },
   { role = "adapter", path = "crates/game/src/production/camera_semantic.rs" },
@@ -348,7 +348,7 @@ targets = [
 [[rule]]
 id = "world-camera/RememberedHeightFraction"
 targets = [
-  { role = "model", path = "crates/clean/world_camera/src/lib.rs" },
+  { role = "model", path = "crates/clean/camera/src/lib.rs" },
   { role = "adapter", path = "crates/game/src/production/entries.rs" },
   { role = "adapter", path = "crates/game/src/production/connected.rs" },
   { role = "adapter", path = "crates/game/src/production/camera_semantic.rs" },
@@ -357,7 +357,7 @@ targets = [
 [[rule]]
 id = "world-camera/Remembering"
 targets = [
-  { role = "model", path = "crates/clean/world_camera/src/lib.rs" },
+  { role = "model", path = "crates/clean/camera/src/lib.rs" },
   { role = "adapter", path = "crates/game/src/production/entries.rs" },
   { role = "adapter", path = "crates/game/src/production/connected.rs" },
   { role = "adapter", path = "crates/game/src/production/camera_semantic.rs" },
@@ -366,7 +366,7 @@ targets = [
 [[rule]]
 id = "samus-movement/MovesAsShePosed"
 targets = [
-  { role = "model", path = "crates/clean/samus_movement/src/moves.rs" },
+  { role = "model", path = "crates/clean/player/src/movement/moves.rs" },
   { role = "adapter", path = "crates/game/src/production/movement.rs" },
   { role = "navigation", path = "crates/verify/src/replay/recorded.rs" },
   { role = "adapter", path = "crates/game/src/production/connected.rs" },
@@ -375,7 +375,7 @@ targets = [
 [[rule]]
 id = "samus-movement/Dash"
 targets = [
-  { role = "model", path = "crates/clean/samus_movement/src/run.rs" },
+  { role = "model", path = "crates/clean/player/src/movement/run.rs" },
   { role = "adapter", path = "crates/game/src/production/connected.rs" },
   { role = "adapter", path = "crates/game/src/production/connected/world.rs" },
   { role = "navigation", path = "docs/behaviours/samus-movement.md" },
@@ -384,7 +384,7 @@ targets = [
 [[rule]]
 id = "samus-movement/AimingAndShooting"
 targets = [
-  { role = "model", path = "crates/clean/samus_movement/src/chart.rs" },
+  { role = "model", path = "crates/clean/player/src/movement/chart.rs" },
   { role = "adapter", path = "crates/game/src/production/connected.rs" },
   { role = "adapter", path = "crates/game/src/production/connected/world.rs" },
   { role = "navigation", path = "docs/behaviours/samus-movement.md" },
@@ -393,7 +393,7 @@ targets = [
 [[rule]]
 id = "samus-movement/SlopesCarry"
 targets = [
-  { role = "model", path = "crates/clean/samus_movement/src/collide.rs" },
+  { role = "model", path = "crates/clean/player/src/movement/collide.rs" },
   { role = "adapter", path = "crates/game/src/production/connected.rs" },
   { role = "adapter", path = "crates/game/src/production/connected/world.rs" },
   { role = "navigation", path = "docs/behaviours/samus-movement.md" },
@@ -402,7 +402,7 @@ targets = [
 [[rule]]
 id = "samus-movement/SlopesSlowTheWalk"
 targets = [
-  { role = "model", path = "crates/clean/samus_movement/src/collide.rs" },
+  { role = "model", path = "crates/clean/player/src/movement/collide.rs" },
   { role = "adapter", path = "crates/game/src/production/connected.rs" },
   { role = "adapter", path = "crates/game/src/production/connected/world.rs" },
   { role = "navigation", path = "docs/behaviours/samus-movement.md" },
@@ -411,7 +411,7 @@ targets = [
 [[rule]]
 id = "samus-movement/FollowingTheGround"
 targets = [
-  { role = "model", path = "crates/clean/samus_movement/src/vertical.rs" },
+  { role = "model", path = "crates/clean/player/src/movement/vertical.rs" },
   { role = "adapter", path = "crates/game/src/production/connected.rs" },
   { role = "adapter", path = "crates/game/src/production/connected/world.rs" },
   { role = "navigation", path = "docs/behaviours/samus-movement.md" },
@@ -420,7 +420,7 @@ targets = [
 [[rule]]
 id = "samus-movement/AcceptedFloorResponse"
 targets = [
-  { role = "model", path = "crates/clean/samus_movement/src/change.rs" },
+  { role = "model", path = "crates/clean/player/src/movement/change.rs" },
   { role = "adapter", path = "crates/game/src/production/movement_touchdown.rs" },
   { role = "navigation", path = "crates/verify/src/replay/movement_touchdown.rs" },
   { role = "navigation", path = "docs/behaviours/samus-movement.md" },
@@ -429,8 +429,8 @@ targets = [
 [[rule]]
 id = "samus-movement/PoseFitAfterMoves"
 targets = [
-  { role = "model", path = "crates/clean/samus_movement/src/change.rs" },
-  { role = "model", path = "crates/clean/samus_movement/src/fit.rs" },
+  { role = "model", path = "crates/clean/player/src/movement/change.rs" },
+  { role = "model", path = "crates/clean/player/src/movement/fit.rs" },
   { role = "adapter", path = "crates/game/src/production/movement_touchdown.rs" },
   { role = "navigation", path = "crates/verify/src/replay/movement_touchdown.rs" },
   { role = "navigation", path = "docs/behaviours/samus-movement.md" },
@@ -439,10 +439,10 @@ targets = [
 [[rule]]
 id = "samus-movement/TouchdownRequests"
 targets = [
-  { role = "model", path = "crates/clean/samus_movement/src/touchdown.rs" },
+  { role = "model", path = "crates/clean/player/src/movement/touchdown.rs" },
   { role = "adapter", path = "crates/game/src/production/movement_touchdown.rs" },
   { role = "adapter", path = "crates/game/src/production/audio.rs" },
-  { role = "model", path = "crates/clean/samus_appearance/src/touchdown.rs" },
+  { role = "model", path = "crates/clean/player/src/appearance/touchdown.rs" },
   { role = "navigation", path = "crates/verify/src/replay/movement_touchdown.rs" },
   { role = "navigation", path = "docs/behaviours/samus-movement.md" },
 ]
@@ -450,7 +450,7 @@ targets = [
 [[rule]]
 id = "samus-health/EnergyRefilled"
 targets = [
-  { role = "model", path = "crates/clean/samus_health/src/lib.rs" },
+  { role = "model", path = "crates/clean/player/src/health.rs" },
   { role = "adapter", path = "crates/game/src/production/played/zebes.rs" },
   { role = "navigation", path = "crates/verify/src/replay/landing_site.rs" },
   { role = "navigation", path = "docs/behaviours/samus-health.md" },
@@ -459,7 +459,7 @@ targets = [
 [[rule]]
 id = "samus-health/TailHit"
 targets = [
-  { role = "model", path = "crates/clean/samus_health/src/lib.rs" },
+  { role = "model", path = "crates/clean/player/src/health.rs" },
   { role = "adapter", path = "crates/game/src/production/health_tail.rs" },
   { role = "navigation", path = "crates/verify/src/replay/health_tail.rs" },
 ]
@@ -467,7 +467,7 @@ targets = [
 [[rule]]
 id = "samus-health/ProtectionTime"
 targets = [
-  { role = "model", path = "crates/clean/samus_health/src/lib.rs" },
+  { role = "model", path = "crates/clean/player/src/health.rs" },
   { role = "adapter", path = "crates/game/src/production/health_tail.rs" },
   { role = "navigation", path = "crates/verify/src/replay/health_tail.rs" },
 ]
@@ -475,7 +475,7 @@ targets = [
 [[rule]]
 id = "interface-hud/EnergyGauge"
 targets = [
-  { role = "model", path = "crates/clean/interface_hud/src/status_bar.rs" },
+  { role = "model", path = "crates/clean/hud/src/status_bar.rs" },
   { role = "adapter", path = "crates/game/src/production/health_tail.rs" },
   { role = "navigation", path = "crates/verify/src/replay/health_tail/observations.rs" },
 ]
@@ -684,7 +684,7 @@ targets = [
 [[rule]]
 id = "weapons-projectiles/MissileRelease"
 targets = [
-  { role = "model", path = "crates/clean/weapons_projectiles/src/lib.rs" },
+  { role = "model", path = "crates/clean/projectiles/src/lib.rs" },
   { role = "adapter", path = "crates/game/src/production/intro_missile_scope.rs" },
   { role = "navigation", path = "crates/verify/src/replay/intro_missiles.rs" },
 ]
@@ -692,7 +692,7 @@ targets = [
 [[rule]]
 id = "weapons-projectiles/MissileTravel"
 targets = [
-  { role = "model", path = "crates/clean/weapons_projectiles/src/lib.rs" },
+  { role = "model", path = "crates/clean/projectiles/src/lib.rs" },
   { role = "adapter", path = "crates/game/src/production/intro_missile_scope.rs" },
   { role = "navigation", path = "crates/verify/src/replay/intro_missiles.rs" },
 ]
@@ -700,7 +700,7 @@ targets = [
 [[rule]]
 id = "weapons-projectiles/MissileBurst"
 targets = [
-  { role = "model", path = "crates/clean/weapons_projectiles/src/lib.rs" },
+  { role = "model", path = "crates/clean/projectiles/src/lib.rs" },
   { role = "adapter", path = "crates/game/src/production/intro_missile_scope.rs" },
   { role = "navigation", path = "crates/verify/src/replay/intro_missiles.rs" },
 ]
@@ -708,7 +708,7 @@ targets = [
 [[rule]]
 id = "weapons-projectiles/MissileExhaust"
 targets = [
-  { role = "model", path = "crates/clean/weapons_projectiles/src/lib.rs" },
+  { role = "model", path = "crates/clean/projectiles/src/lib.rs" },
   { role = "adapter", path = "crates/game/src/production/intro_missile_scope.rs" },
   { role = "navigation", path = "crates/verify/src/replay/intro_missiles.rs" },
 ]
@@ -716,7 +716,7 @@ targets = [
 [[rule]]
 id = "weapons-projectiles/CinematicMissilePictures"
 targets = [
-  { role = "model", path = "crates/clean/weapons_projectiles/src/lib.rs" },
+  { role = "model", path = "crates/clean/projectiles/src/lib.rs" },
   { role = "adapter", path = "crates/game/src/production/intro_missile_scope.rs" },
   { role = "navigation", path = "crates/verify/src/replay/intro_missiles.rs" },
 ]
@@ -724,7 +724,7 @@ targets = [
 [[rule]]
 id = "samus-movement/PadChart"
 targets = [
-  { role = "model", path = "crates/clean/samus_movement/src/situation.rs" },
+  { role = "model", path = "crates/clean/player/src/movement/situation.rs" },
   { role = "adapter", path = "crates/game/src/production/movement.rs" },
   { role = "adapter", path = "crates/game/src/production/played/samus.rs" },
   { role = "navigation", path = "crates/verify/src/replay/movement.rs" },
@@ -734,7 +734,7 @@ targets = [
 [[rule]]
 id = "samus-movement/BackwardLeap"
 targets = [
-  { role = "model", path = "crates/clean/samus_movement/src/chart/table.rs" },
+  { role = "model", path = "crates/clean/player/src/movement/chart/table.rs" },
   { role = "adapter", path = "crates/game/src/production/movement.rs" },
   { role = "navigation", path = "crates/verify/src/replay/movement.rs" },
   { role = "navigation", path = "docs/behaviours/samus-movement.md" },
@@ -743,7 +743,7 @@ targets = [
 [[rule]]
 id = "samus-movement/WhatHerMovesMet"
 targets = [
-  { role = "model", path = "crates/clean/samus_movement/src/chart/table.rs" },
+  { role = "model", path = "crates/clean/player/src/movement/chart/table.rs" },
   { role = "adapter", path = "crates/game/src/production/movement.rs" },
   { role = "navigation", path = "crates/verify/src/replay/movement.rs" },
   { role = "navigation", path = "docs/behaviours/samus-movement.md" },
@@ -1026,7 +1026,7 @@ targets = [
 [[rule]]
 id = "samus-movement/GetawayArms"
 targets = [
-  { role = "model", path = "crates/clean/samus_movement/src/step.rs" },
+  { role = "model", path = "crates/clean/player/src/movement/step.rs" },
   { role = "adapter", path = "crates/game/src/production/played/samus.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/getaway.rs" },
   { role = "navigation", path = "docs/behaviours/samus-movement.md" },
@@ -1035,7 +1035,7 @@ targets = [
 [[rule]]
 id = "samus-movement/GetawayStarts"
 targets = [
-  { role = "model", path = "crates/clean/samus_movement/src/step.rs" },
+  { role = "model", path = "crates/clean/player/src/movement/step.rs" },
   { role = "adapter", path = "crates/game/src/production/played/samus.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/getaway.rs" },
   { role = "navigation", path = "docs/behaviours/samus-movement.md" },
@@ -1044,7 +1044,7 @@ targets = [
 [[rule]]
 id = "samus-movement/GetawayTravels"
 targets = [
-  { role = "model", path = "crates/clean/samus_movement/src/moves.rs" },
+  { role = "model", path = "crates/clean/player/src/movement/moves.rs" },
   { role = "adapter", path = "crates/game/src/production/played/samus.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/getaway.rs" },
   { role = "navigation", path = "docs/behaviours/samus-movement.md" },
@@ -1095,7 +1095,7 @@ targets = [
 [[rule]]
 id = "samus-appearance/ElevatorStandingPicture"
 targets = [
-  { role = "model", path = "crates/clean/samus_appearance/src/elevator.rs" },
+  { role = "model", path = "crates/clean/player/src/appearance/elevator.rs" },
   { role = "adapter", path = "crates/game/src/samus_appearance_bridge/elevator.rs" },
   { role = "adapter", path = "crates/game/src/production/blackout/body.rs" },
   { role = "adapter", path = "crates/game/src/production/blackout.rs" },

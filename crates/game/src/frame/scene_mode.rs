@@ -1,7 +1,6 @@
 use super::played::{departure, explosion};
 use super::{ProductionSeed, escape_departure};
 use crate::state::video::Oam;
-use game_mode::{ModeKind, SceneEnd, hand_on};
 use render::light::ScreenLight;
 use scenes::departure::{DepartureScene, LoadAsk, SceneReport, StationStage};
 use scenes::explosion::SceneEvent;
@@ -11,6 +10,7 @@ use scenes::flight::FlightReport;
 use scenes::intro::state::IntroStage;
 use scenes::intro::{Equipment, IntroEvent, IntroReport};
 use scenes::title::TitleStage;
+use session::mode::{ModeKind, SceneEnd, hand_on};
 use types::file_select::{MenuPhase, WayOut};
 
 pub(super) fn require(active: ModeKind, end: SceneEnd, incoming: ModeKind) -> Option<ModeKind> {
@@ -103,7 +103,7 @@ pub(super) fn station_work(
     station: &explosion::State,
     handed_on: bool,
     continuing: impl FnOnce() -> Result<StationStage, departure::Fault>,
-) -> Result<SceneReport<samus_health::State, Oam>, departure::Fault> {
+) -> Result<SceneReport<player::health::State, Oam>, departure::Fault> {
     if handed_on {
         Ok(SceneReport::HandedOff(departure::hands_on(station)))
     } else {

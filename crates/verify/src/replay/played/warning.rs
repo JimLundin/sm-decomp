@@ -146,10 +146,8 @@ impl Picture {
         fields.extend(super::quake::actual(room, None));
         fields.extend(super::frame::actual(room.frame));
         fields.extend(super::hud::countdown(room.hud.countdown));
-        fields.push(super::hud::expiry_actual(
-            interface_hud::CountdownExpiry::NoExpiry,
-        ));
-        if let interface_hud::Countdown::Begun(clock) = room.hud.countdown {
+        fields.push(super::hud::expiry_actual(hud::CountdownExpiry::NoExpiry));
+        if let hud::Countdown::Begun(clock) = room.hud.countdown {
             let (batch, pieces_drawn) = crate::replay::hud::countdown_drawn(&self.timer, clock)
                 .ok_or_else(|| data_failure(None, "held countdown drawing"))?;
             let expected = crate::replay::blackout::observe::oam_bytes(&batch.oam);
@@ -178,9 +176,7 @@ impl Picture {
         let Frame { current, cut, .. } = *frame;
         let bad = || data_failure(Some(cut), "Ceres countdown drawing");
         let (mut fields, mut actual) = (Vec::new(), Vec::new());
-        if let interface_hud::Countdown::Begun(clock) =
-            crate::replay::hud::countdown_origin(&current.wram)?
-        {
+        if let hud::Countdown::Begun(clock) = crate::replay::hud::countdown_origin(&current.wram)? {
             let (batch, pieces_drawn) =
                 crate::replay::hud::countdown_drawn(&self.timer, clock).ok_or_else(bad)?;
             let shadow = native::contains_sprite_draw(

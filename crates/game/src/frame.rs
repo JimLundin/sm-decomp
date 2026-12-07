@@ -3,6 +3,8 @@ pub mod zebes;
 
 use crate::World;
 use enum_map::{Enum, EnumMap};
+use player::appearance;
+use player::movement::Rules as MovementRules;
 
 use super::{
     AdmissionFault, AppearanceContent, ProductionFault, Unsupported, animation, camera_semantic,
@@ -27,17 +29,17 @@ pub struct Content {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Rules {
-    pub movement: samus_movement::Rules,
-    pub appearance: samus_appearance::Rules,
-    pub camera: world_camera::Rules,
+    pub movement: player::movement::Rules,
+    pub appearance: player::appearance::Rules,
+    pub camera: camera::Rules,
 }
 
 impl Default for Rules {
     fn default() -> Self {
         Self {
-            movement: samus_movement::Rules::default(),
-            appearance: samus_appearance::Rules::VANILLA,
-            camera: world_camera::Rules::REFERENCE,
+            movement: MovementRules::default(),
+            appearance: appearance::Rules::VANILLA,
+            camera: camera::Rules::REFERENCE,
         }
     }
 }
@@ -46,8 +48,8 @@ impl Default for Rules {
 pub struct Borrowed<'a> {
     pub movement: Option<MovementFrame<'a>>,
     pub connected: Option<connected::FrameInput<'a>>,
-    pub appearance: Option<&'a samus_appearance::Frame>,
-    pub camera: Option<&'a world_camera::Frame<'a>>,
+    pub appearance: Option<&'a player::appearance::Frame>,
+    pub camera: Option<&'a camera::Frame<'a>>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -74,8 +76,8 @@ impl<'a> From<MovementFrame<'a>> for super::AdvanceInput<'a> {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Bus {
-    pub movement: Option<samus_movement::Outcome>,
-    pub appearance: Option<samus_appearance::FrameOutputs>,
+    pub movement: Option<player::movement::Outcome>,
+    pub appearance: Option<player::appearance::FrameOutputs>,
 }
 
 const ROOM_ORDER: &[System] = &[

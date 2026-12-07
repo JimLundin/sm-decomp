@@ -173,12 +173,8 @@ pub(super) fn read(root: &std::path::Path) -> Result<Witnesses, Outcome> {
 }
 
 #[cfg(test)]
-pub(super) fn indexed() -> Result<&'static Witnesses, Outcome> {
-    static INDEXED: std::sync::LazyLock<Result<Witnesses, Outcome>> =
-        std::sync::LazyLock::new(|| {
-            parse(include_str!("../../../../../scenarios/replay/index.toml"))
-        });
-    INDEXED.as_ref().map_err(Clone::clone)
+pub(super) fn indexed() -> Result<Witnesses, Outcome> {
+    parse(include_str!("../../../../../scenarios/replay/index.toml"))
 }
 
 pub(in crate::replay) fn selected(
