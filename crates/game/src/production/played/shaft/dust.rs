@@ -1,8 +1,8 @@
 use data::assets::samus::WallJumpDustArt;
 use enum_map::{Enum, enum_map};
-use player::appearance::{AppearanceMoves, DustClip, DustLook, Figure, MissingHalfHeight};
+use player::appearance::{DustClip, DustLook, MissingHalfHeight};
 use render::budget::Placing;
-use types::{Pair, Parts, Px};
+use types::{Pair, Px};
 
 pub use player::appearance::DustPlacement as Placement;
 
@@ -28,21 +28,8 @@ pub(super) fn advance(
         DustLook::Third => third,
         DustLook::Fourth => fourth,
     });
-    let moves = her
-        .outcome
-        .as_ref()
-        .map_or(AppearanceMoves::Held, |outcome| AppearanceMoves::Moved {
-            pose_change: outcome.pose_change.map(|pose| Figure {
-                pose,
-                sprite: outcome.sprite,
-            }),
-            centre: Pair {
-                x: her.samus.position.x.pixel(),
-                y: her.samus.position.y.pixel(),
-            },
-            touchdown: outcome.touchdown_graphics,
-        });
-    let drawing = moves
+    let drawing = her
+        .touchdown_moves()
         .dust_drawing(view, clip, &body_content(content))
         .map_err(|MissingHalfHeight(figure)| Fault::Body(figure.pose))?;
     Ok(her.draw_wall_jump_dust(drawing))
