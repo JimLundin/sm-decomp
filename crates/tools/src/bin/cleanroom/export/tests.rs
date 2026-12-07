@@ -19,7 +19,15 @@ fn the_export_s_git_never_packs_on_its_own() {
 }
 
 fn review_copy(files: &[(&str, &str)]) -> Result<Vec<String>, String> {
-    let dir = std::env::temp_dir().join(format!("cleanroom-review-{}", std::process::id()));
+    review_copy_of(files, "Review crates/clean/demo/tests/vectors.rs.")
+}
+
+fn review_copy_of(files: &[(&str, &str)], brief: &str) -> Result<Vec<String>, String> {
+    let dir = std::env::temp_dir().join(format!(
+        "cleanroom-review-{}-{}",
+        std::process::id(),
+        brief.len()
+    ));
     let _ = fs::remove_dir_all(&dir);
     let tests = dir.join("crates/clean/demo/tests");
     fs::create_dir_all(&tests).unwrap();
@@ -29,7 +37,8 @@ fn review_copy(files: &[(&str, &str)]) -> Result<Vec<String>, String> {
         fs::create_dir_all(file.parent().unwrap()).unwrap();
         fs::write(file, text).unwrap();
     }
-    let left = super::leave_out_spec_readers(&dir).map(|()| {
+    let reviewed = super::reviewed_crates(brief);
+    let left = super::leave_out_spec_readers(&dir, &reviewed).map(|()| {
         let mut kept: Vec<String> = fs::read_dir(&tests)
             .unwrap()
             .map(|f| f.unwrap().file_name().to_string_lossy().into_owned())
@@ -58,6 +67,21 @@ fn the_review_copy_keeps_a_test_that_runs_the_vectors() {
     let harness = format!("{spec}mod support;\n");
     let in_a_module = review_copy(&[("vectors.rs", &harness), ("support/mod.rs", run)]);
     assert!(in_a_module.is_err(), "{in_a_module:?}");
+    let elsewhere = review_copy_of(
+        &[("vectors.rs", &both)],
+        "Review crates/clean/player/src/lib.rs.",
+    );
+    assert_eq!(elsewhere.unwrap(), Vec::<String>::new());
+}
+
+#[test]
+fn the_crates_under_review_are_the_clean_crates_the_brief_names() {
+    let brief = "Read crates/clean/player/src/movement.rs and crates/clean/types/src/lib.rs,\n\
+                 then crates/clean/player/tests/x.rs; not crates/vector_file/src/lib.rs, \
+                 crates/clean/README or crates/clean/../game/src.";
+    let reviewed: Vec<String> = super::reviewed_crates(brief).into_iter().collect();
+    assert_eq!(reviewed, ["player", "types"]);
+    assert!(super::reviewed_crates("Review the change.").is_empty());
 }
 
 fn repo() -> &'static Path {

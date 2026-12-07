@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -197,7 +197,8 @@ impl Export<'_> {
         .trim()
         .to_owned();
         let area = area_of(&repo, &sha, self.domain)?;
-        if self.role == Role::Reviewer && !brief_text.contains(&format!("{CLEAN}/")) {
+        let reviewed = reviewed_crates(&brief_text);
+        if self.role == Role::Reviewer && reviewed.is_empty() {
             return Err(format!(
                 "a review brief lists the files the round changed, and this one names none \
                  under {CLEAN}"
@@ -216,7 +217,7 @@ impl Export<'_> {
         self.copy(&repo, &sha, &lane.export)?;
         Self::workspace(&repo, &sha, &lane.export)?;
         if self.role == Role::Reviewer {
-            leave_out_spec_readers(&lane.export)?;
+            leave_out_spec_readers(&lane.export, &reviewed)?;
         } else {
             fs::write(
                 lane.export.join("CLEANROOM.md"),
@@ -377,10 +378,29 @@ fn write(dest: &Path, path: &str, text: &str) -> Result<(), String> {
     fs::write(&target, text).map_err(|e| format!("{}: {e}", target.display()))
 }
 
-fn leave_out_spec_readers(dest: &Path) -> Result<(), String> {
+fn reviewed_crates(brief: &str) -> BTreeSet<String> {
+    let inside = format!("{CLEAN}/");
+    brief
+        .match_indices(&inside)
+        .filter_map(|(at, _)| {
+            let rest = brief.get(at.saturating_add(inside.len())..)?;
+            let (name, _) = rest.split_once('/')?;
+            let plain = !name.is_empty()
+                && name
+                    .chars()
+                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_');
+            plain.then(|| name.to_owned())
+        })
+        .collect()
+}
+
+fn leave_out_spec_readers(dest: &Path, reviewed: &BTreeSet<String>) -> Result<(), String> {
     let clean = dest.join("crates/clean");
     for krate in fs::read_dir(&clean).map_err(|e| e.to_string())? {
         let krate = krate.map_err(|e| e.to_string())?.path();
+        let under_review = krate
+            .file_name()
+            .is_some_and(|name| reviewed.contains(&*name.to_string_lossy()));
         let manifest = fs::read_to_string(krate.join("Cargo.toml")).unwrap_or_default();
         let mut left_out = Vec::new();
         for dir in ["src", "tests"] {
@@ -405,7 +425,7 @@ fn leave_out_spec_readers(dest: &Path) -> Result<(), String> {
             }
         }
         let (runs_vectors, kept_runs_vectors) = vector_targets(&krate.join("tests"), &left_out)?;
-        if runs_vectors && !kept_runs_vectors {
+        if under_review && runs_vectors && !kept_runs_vectors {
             return Err(format!(
                 "{}: every test target that runs vectors reads docs/, so leaving them out would \
                  hide the vector test from the blind review: move the spec check into \
