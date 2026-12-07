@@ -221,7 +221,7 @@ impl State {
     ) -> Result<Spans, Fault> {
         let (Some(art), Some(run), Some(clock)) = (
             content.ridley_picture.as_ref(),
-            enemies.ridley,
+            enemies.ridley.as_ref(),
             enemies.ridley_clock.as_mut(),
         ) else {
             return Ok(Spans {
