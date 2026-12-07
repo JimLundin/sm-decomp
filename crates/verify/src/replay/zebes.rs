@@ -31,7 +31,6 @@ const LANDING_SITE: u16 = 0x22;
 const CERES_START: u16 = 0x1f;
 const SUBTITLES: usize = 0x09e2;
 
-/// Each picture, its sprite slot and figure, and the field that observes its motion.
 const PICTURES: [(ZebesPicture, usize, u16, &str); 7] = [
     (ZebesPicture::Planet, 30, 0x9558, "motion.Planet"),
     (

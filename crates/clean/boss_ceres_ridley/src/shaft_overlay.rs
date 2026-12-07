@@ -14,7 +14,6 @@ const RUMBLE_LENGTH: u16 = 48;
 const TURNS_BETWEEN_BURSTS: u16 = 4;
 
 bounded_quantity! {
-    /// Spec: `OverlayRumbles`. Overlay turns left in the rumble, 0 through 48.
     pub struct RumbleTurns(Bounded<u8, 0, RUMBLE_LENGTH>) as u8;
 }
 
@@ -28,7 +27,6 @@ bounded_end_steps! {
 }
 
 bounded_quantity! {
-    /// Spec: `OverlayRumbles`. Turns until the next burst, 0 through 4.
     pub struct BurstWait(Bounded<u8, 0, TURNS_BETWEEN_BURSTS>) as u8;
 }
 

@@ -19,7 +19,6 @@ pub enum Token {
     TupleIndex,
     Lifetime,
     Punct(char),
-    /// A plain string literal's source text, kept only by [`lex_strings`].
     Text(String),
 }
 
@@ -165,7 +164,6 @@ pub fn lex(text: &str) -> Vec<(usize, Token)> {
     lexed(text, false)
 }
 
-/// The tokens of [`lex`] with each plain string literal kept as a [`Token::Text`].
 pub fn lex_strings(text: &str) -> Vec<(usize, Token)> {
     lexed(text, true)
 }
@@ -319,7 +317,6 @@ fn literals(text: &str) -> Vec<Literal> {
     })
 }
 
-/// Each token outside test code that `pick` spells, with the items it lies in.
 pub fn outside_tests(
     tokens: &[(usize, Token)],
     pick: impl Fn(&Token) -> Option<String>,
