@@ -1,4 +1,4 @@
-use types::discovery::Egg;
+use crate::discovery::state::Egg;
 
 use crate::discovery::rules::Rules;
 use crate::discovery::scene::{ShellPictures, SpriteRef};

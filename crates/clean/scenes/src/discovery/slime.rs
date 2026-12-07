@@ -1,5 +1,5 @@
+use crate::discovery::state::{DropletStage, Droplets, PieceId, RoomPoint, SlimeDroplet};
 use types::Pair;
-use types::discovery::{DropletStage, Droplets, PieceId, RoomPoint, SlimeDroplet};
 
 use crate::discovery::scene::{Animation, DropletContent};
 

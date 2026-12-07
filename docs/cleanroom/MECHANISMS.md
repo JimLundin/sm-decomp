@@ -156,7 +156,6 @@ mechanism and removes the copy.
 | Module | Its domain | Read by | Repeats |
 | --- | --- | --- | --- |
 | `types::ceres_shaft` | boss-ceres-ridley | world-shaft-entry, the engine | |
-| `types::discovery` | screens-discovery | the engine | |
 | `types::file_select` | screens-file-select | save-files, screens-options | |
 | `types::item_controls` | samus-intro-turns | the engine | |
 | `types::landing_load` | world-landing-load | screens-blackout hands on `Destination` | |

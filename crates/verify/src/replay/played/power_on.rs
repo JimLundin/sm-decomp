@@ -579,7 +579,7 @@ impl Run {
             .filter(|kind| match kind {
                 rooms::Start::Fight => fight_visible,
                 rooms::Start::Discovery => intro.actors.discovery.as_ref().is_some_and(|room| {
-                    room.encounter().order != types::discovery::DiscoveryOrder::Hidden
+                    room.encounter().order != scenes::discovery::state::DiscoveryOrder::Hidden
                 }),
             });
         let content = self

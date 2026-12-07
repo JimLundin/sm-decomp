@@ -9,7 +9,7 @@ pub enum OwnedState {
     LandingSite(Box<crate::production::played::landing_site::Run>),
     Zebes(Box<crate::production::played::zebes::Alone>),
     Flashback(Box<scenes::flashback::EncounterState>),
-    Discovery(Box<types::discovery::DiscoveryState>),
+    Discovery(Box<scenes::discovery::state::DiscoveryState>),
     HealthTail(Box<crate::production::health_tail::State>),
     MovementTouchdown(Box<crate::production::movement_touchdown::State>),
     Audio(Box<sound::State>),

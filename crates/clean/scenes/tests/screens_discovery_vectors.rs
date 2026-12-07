@@ -7,15 +7,15 @@ use scenes::discovery::scene::{
     Animation, DiscoveryScene, DrawingRef, DropletContent, FragmentContent, PaletteRef,
     ShellPictures, Shown, SoundOffer, SoundRef, SpriteRef, Track,
 };
+use scenes::discovery::state::{
+    BabyMotion, Coord, DiscoveryOrder, DiscoveryState, DropletStage, Droplets, Egg, FlyingFragment,
+    Fragments, Hatchling, Offset, PieceId, Pulse, RoomPoint, Slime, SlimeDroplet, Speed,
+};
 use scenes::discovery::{
     CutEnd, DiscoveryDrawing, DiscoveryReply, DiscoveryReport, DiscoveryRequest, DiscoveryRoom,
     Encounter, Figure, PictureGroup, Publication, RoomView,
 };
 use serde::Deserialize;
-use types::discovery::{
-    BabyMotion, Coord, DiscoveryOrder, DiscoveryState, DropletStage, Droplets, Egg, FlyingFragment,
-    Fragments, Hatchling, Offset, PieceId, Pulse, RoomPoint, Slime, SlimeDroplet, Speed,
-};
 use types::{Pair, QueueAllowance};
 
 const EIGHTH: i32 = 8_192;
