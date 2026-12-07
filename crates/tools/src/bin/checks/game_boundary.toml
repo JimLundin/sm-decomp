@@ -136,7 +136,7 @@ decisions = 34
 decisions = 5
 
 ["crates/game/src/production/played/front_end/intro_discovery.rs"]
-decisions = 8
+decisions = 7
 
 ["crates/game/src/production/played/front_end/options.rs"]
 decisions = 9

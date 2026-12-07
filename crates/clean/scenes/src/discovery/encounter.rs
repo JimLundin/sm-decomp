@@ -1,5 +1,5 @@
 use crate::cut::CutEnd;
-use crate::intro::DiscoveryRequest;
+use crate::intro::{DiscoveryReply, DiscoveryRequest};
 use types::Pair;
 use types::discovery::{BabyMotion, DiscoveryOrder, DiscoveryState, Egg, Hatchling, Pulse};
 
@@ -11,13 +11,10 @@ use crate::discovery::rules::Rules;
 use crate::discovery::scene::{DiscoveryScene, SoundOffer};
 use crate::discovery::{pulse, shell, slime};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ReadyForPageThree;
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DiscoveryReport<F> {
     pub sounds: Vec<SoundOffer>,
-    pub cue: Option<ReadyForPageThree>,
+    pub reply: DiscoveryReply,
     pub picture: Publication<F>,
 }
 
@@ -59,7 +56,7 @@ impl Encounter {
 
         let mut report = DiscoveryReport {
             sounds: Vec::new(),
-            cue: None,
+            reply: DiscoveryReply::Playing,
             picture: Publication::Unpublished,
         };
         if let Some(view) = view {
@@ -158,7 +155,7 @@ impl Encounter {
             rules.floor_y,
         );
         if turn == EggTurn::Opens {
-            report.cue = Some(ReadyForPageThree);
+            report.reply = DiscoveryReply::ReadyForPageThree;
         }
     }
 }

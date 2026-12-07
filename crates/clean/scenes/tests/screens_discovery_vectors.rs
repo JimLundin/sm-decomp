@@ -8,8 +8,8 @@ use scenes::discovery::scene::{
     ShellPictures, Shown, SoundOffer, SoundRef, SpriteRef, Track,
 };
 use scenes::discovery::{
-    CutEnd, DiscoveryDrawing, DiscoveryReport, DiscoveryRequest, DiscoveryRoom, Encounter, Figure,
-    PictureGroup, Publication, RoomView,
+    CutEnd, DiscoveryDrawing, DiscoveryReply, DiscoveryReport, DiscoveryRequest, DiscoveryRoom,
+    Encounter, Figure, PictureGroup, Publication, RoomView,
 };
 use serde::Deserialize;
 use types::discovery::{
@@ -495,7 +495,7 @@ fn observe(
                 .map(|offer| names.sound_name(*offer))
                 .collect(),
         ),
-        cue: Some(report.cue.is_some()),
+        cue: Some(report.reply == DiscoveryReply::ReadyForPageThree),
         fragments: Some(fragments.collect()),
         drops: Some(drops.collect()),
         room_work: None,
@@ -550,7 +550,7 @@ fn inputs(inputs: &Inputs) -> (Pair<i32>, Option<DiscoveryRequest>, CutEnd) {
 fn quiet<F>() -> DiscoveryReport<F> {
     DiscoveryReport {
         sounds: Vec::new(),
-        cue: None,
+        reply: DiscoveryReply::Playing,
         picture: Publication::Unpublished,
     }
 }
@@ -761,7 +761,7 @@ fn an_unfinished_finish_request_does_not_carry_into_the_next_cut() {
         .unwrap();
     assert_eq!(state.egg, Egg::Spent);
     assert_eq!(resumed.sounds, [encounter.scene.cry_sound]);
-    assert_eq!(resumed.cue, None);
+    assert_eq!(resumed.reply, DiscoveryReply::Playing);
     assert!(matches!(resumed.picture, Publication::Visible { .. }));
     assert_eq!(room.work, [RoomWork::Turn, RoomWork::Figures]);
 

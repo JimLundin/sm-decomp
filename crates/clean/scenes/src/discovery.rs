@@ -10,7 +10,7 @@ mod shell;
 mod slime;
 
 pub use crate::cut::CutEnd;
-pub use crate::intro::DiscoveryRequest;
+pub use crate::intro::{DiscoveryReply, DiscoveryRequest};
 pub use drawing::{DiscoveryDrawing, Figure, PictureGroup, Publication};
-pub use encounter::{DiscoveryReport, Encounter, ReadyForPageThree};
+pub use encounter::{DiscoveryReport, Encounter};
 pub use room::{DiscoveryRoom, RoomView};

@@ -46,7 +46,7 @@ egg and baby have no picture until their first finished frame.
 | Relative sprite order | `DiscoveryOrder`: `SceneFirst`, `SamusFirst` or `Hidden` | Discovery uses the incoming order for the room turn and the resulting order for the picture |
 | Room work | Room turn and room figures, each requested at most once per cut | Demo and room picture producer |
 | Picture publication | No publication, empty picture, or figures with `DiscoveryOrder` | Intro and E1 |
-| Sound and cue | Ordered U1 offers, each with a sound identity and maximum waiting sounds. Optional `ReadyForPageThree` | Output to audio and the intro |
+| Sound and cue | Ordered U1 offers, each with a sound identity and maximum waiting sounds. `DiscoveryReply`, `ReadyForPageThree` on the cue's cut and `Playing` on every other | Output to audio and the intro |
 
 ## Discovery content
 
