@@ -1,6 +1,6 @@
 # Play time: decode and harness
 
-Companion to the [play-time spec](game-time.md). Keep these notes outside confined
+Companion to the [play-time spec](play-time.md). Keep these notes outside confined
 exports.
 
 ## Sources
@@ -109,9 +109,9 @@ C-second-carry. Production must compare the
 entire carried clock against native readback, including after restoration of an in-flight shaft turn and before P2 captures
 the escape save.
 
-The source mapping in `game-time-ceres.sources.toml` pins each fixture ID and the
+The source mapping in `play-time-ceres.sources.toml` pins each fixture ID and the
 complete native row sequence. The production verifier must register an indexed
-game-time/ceres-continuous-clock case and a `played::play_time` consumer for
+play-time/ceres-continuous-clock case and a `played::play_time` consumer for
 all four components at every actual cut across that sequence, including held
 cuts and row changes. Start with the selected file's actual clock. Use the
 native clock as readback only. Require 3,115 scheduler advances, with one per

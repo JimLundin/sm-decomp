@@ -1,10 +1,10 @@
 [package]
-name = "game_time"
+name = "play_time"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
-description = "The game-time model, built from its behaviour spec"
+description = "The play-time model, built from its behaviour spec"
 
 [dependencies]
 types = { path = "../types" }

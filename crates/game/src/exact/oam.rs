@@ -4,7 +4,7 @@ use crate::intent::{Placing, ScreenPoint, SpriteDraw, SpritePiece};
 use crate::production::sprite_budget::Refusal;
 use crate::state::video::{NmiBatch, OAM_HIGH_BYTES, OAM_SPRITES, Oam, OamEntry};
 use data::spritemap::{SpriteSize, Spritemap};
-use game_sprite_budget::{Placement, SettingIndex, SlotIndex};
+use sprite_budget::{Placement, SettingIndex, SlotIndex};
 use types::Pair;
 use types::sprite_budget::Placing as Budget;
 

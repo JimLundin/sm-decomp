@@ -3,8 +3,8 @@
 Mechanisms: types::play_time
 
 The elapsed play time the player can see and keep with a run. Vectors:
-[game-time.toml](../../scenarios/vectors/game-time.toml) and
-[recorded Ceres cases](../../scenarios/vectors/game-time-ceres.toml).
+[play-time.toml](../../scenarios/vectors/play-time.toml) and
+[recorded Ceres cases](../../scenarios/vectors/play-time-ceres.toml).
 
 ## Header
 
@@ -104,7 +104,7 @@ complete result. Other counters and hardware refreshes supply no opportunities.
 
 ## Source references
 
-- [src/lib.rs](../../crates/clean/game_time/src/lib.rs)
+- [src/lib.rs](../../crates/clean/play_time/src/lib.rs)
   - `PlayTimeAdvance` (`Clock`, `Clock::advance`, `QualifiedOpportunity`)
 - [clean/types/src/play_time.rs](../../crates/clean/types/src/play_time.rs)
   - `PlayTimeAdvance` (`LAST_HOUR`, `LAST_SUBDIVISION`, `PlayTime`)

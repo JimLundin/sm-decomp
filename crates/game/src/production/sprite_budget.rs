@@ -1,4 +1,4 @@
-use game_sprite_budget::{PastTheReach, Placement, Rules};
+use sprite_budget::{PastTheReach, Placement, Rules};
 use types::sprite_budget::{Draw, Pieces, Placing, SlotsUsed};
 
 use crate::exact::oam::Unencodable;
@@ -17,7 +17,7 @@ pub enum Refusal {
 
 impl NmiBatch {
     pub const fn restart_sprites(&mut self) {
-        game_sprite_budget::begin_frame(&mut self.sprites);
+        sprite_budget::begin_frame(&mut self.sprites);
     }
 
     pub fn draw_sprites(&mut self, placing: Placing, draw: &SpriteDraw) -> Result<(), Refusal> {
@@ -39,7 +39,7 @@ impl NmiBatch {
         let mut used = self.sprites;
         let mut placed = Vec::new();
         for &(run, pieces) in requests {
-            let drawn = game_sprite_budget::draw(Rules::REFERENCE, &mut used, run)
+            let drawn = sprite_budget::draw(Rules::REFERENCE, &mut used, run)
                 .map_err(|PastTheReach| Refusal::PastTheReach)?;
             placed.extend(pieces.iter().zip(drawn.placements));
         }
@@ -54,15 +54,14 @@ impl NmiBatch {
     }
 
     pub fn finalise_oam(&mut self) {
-        if let Some(hidden) = game_sprite_budget::finish_frame(Rules::REFERENCE, &mut self.sprites)
-        {
+        if let Some(hidden) = sprite_budget::finish_frame(Rules::REFERENCE, &mut self.sprites) {
             self.oam.hide(hidden.first.get()..=hidden.last.get());
         }
     }
 
     pub fn write_clipped_puff_x(&mut self, x: u8) -> Result<(), Refusal> {
         let mut next = self.sprites;
-        let drawn = game_sprite_budget::draw(Rules::REFERENCE, &mut next, Draw::Lone)
+        let drawn = sprite_budget::draw(Rules::REFERENCE, &mut next, Draw::Lone)
             .map_err(|PastTheReach| Refusal::PastTheReach)?;
         match drawn.placements.first() {
             Some(&Placement::Slot(slot)) => self.oam.write_x(slot, x).map_err(Refusal::Unencodable),

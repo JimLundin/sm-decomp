@@ -1,6 +1,6 @@
 # The sprite budget: decode and harness
 
-Companion to the [sprite budget](game-sprite-budget.md). Keep this note outside confined exports.
+Companion to the [sprite budget](sprite-budget.md). Keep this note outside confined exports.
 
 ## Sources and ownership
 

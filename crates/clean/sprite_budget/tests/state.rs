@@ -1,5 +1,5 @@
-use game_sprite_budget::{Rules, TableSize, begin_frame, draw};
 use serde::{Deserialize, Serialize};
+use sprite_budget::{Rules, TableSize, begin_frame, draw};
 use types::sprite_budget::{Draw, Pieces, Placing, SlotsUsed};
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
