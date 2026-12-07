@@ -122,7 +122,6 @@ doesn't read them, but a model builds with them in the same way.
 | `Pose` and its parts | what Samus is doing: her body, action, aim, legs and facing |
 | `ControllerButton`, `Buttons` | the pad as named buttons, and a set of them |
 | `FrameEnd` | the frames of work that finished since the last frame end, with the buttons pressed as each began |
-| `GameFrames` | the game clock's wrapping count of finished frames |
 | `SoundRequest`, `SoundIdentity`, `QueueAllowance` | a sound a frame asks for, and how many the queue takes |
 | `Hit`, `PushFrames` | a hit she takes, and the frames it pushes her |
 | `Picture`, `Flip`, `Look` | a piece of art, its flip, and the art and colours that make a look |

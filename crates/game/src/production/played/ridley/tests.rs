@@ -76,7 +76,7 @@ fn ran_by(
     run(
         ridley(phase),
         Running::Play(Some(her)),
-        (random, types::GameFrames(0)),
+        (random, boss_ceres_ridley::GameFrames(0)),
         99,
         &content,
         &rules(),

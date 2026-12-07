@@ -15,9 +15,6 @@ pub mod landing_load;
 pub mod options;
 pub mod playback;
 pub mod program;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct GameFrames(pub u16);
 pub mod quake;
 pub mod room_cell;
 pub mod save_files;

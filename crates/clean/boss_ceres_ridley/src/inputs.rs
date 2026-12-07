@@ -5,6 +5,9 @@ use crate::station::{Shake, Stage};
 
 const LOW_12_BITS: u16 = 0x0FFF;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct GameFrames(pub u16);
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Inputs {
     pub her: Pair<Px>,
