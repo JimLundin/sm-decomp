@@ -1,14 +1,14 @@
-use core::marker::PhantomData;
 use core::num::Wrapping;
 use enum_map::{Enum, EnumMap};
 use serde::{Deserialize, Serialize};
 
 pub use render::piece::PieceOffset;
 
+use crate::clip::Clip;
 use render::Colour;
 use render::light::{FadeCount, ScreenLight};
 use render::plane::{PlaneAngle, PlanePose, PlaneZoom};
-use types::program::{self, Cursor, Frames, Program};
+use types::program::{Cursor, Program};
 use types::{Fixed, Pair, Parts, px};
 
 pub type WholePlace = Pair<i16>;
@@ -118,19 +118,8 @@ pub enum Keystroke {
     Pause,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct FlightShows<T>(PhantomData<T>);
-
-impl<T: program::Row> program::Family for FlightShows<T> {
-    type Shows = T;
-    type Hold = Frames;
-    type Signal = program::NoRow;
-    type Spawn = program::NoRow;
-    type Own = program::NoRow;
-}
-
-pub type LabelProgram = Program<FlightShows<Keystroke>>;
-pub type VortexProgram = Program<FlightShows<VortexLook>>;
+pub type LabelProgram = Program<Clip<Keystroke>>;
+pub type VortexProgram = Program<Clip<VortexLook>>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SceneSetup {

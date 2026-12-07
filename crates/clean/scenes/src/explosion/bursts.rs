@@ -1,8 +1,8 @@
 use core::num;
 
+use crate::clip;
 use crate::explosion::state::{
-    Burst, BurstFamily, BurstGroup, BurstId, BurstShow, BurstTrack, ExplosionState, PictureAge,
-    SpriteDrawing,
+    Burst, BurstGroup, BurstId, BurstShow, BurstTrack, ExplosionState, PictureAge, SpriteDrawing,
 };
 use enum_map::EnumMap;
 use render::plane::fixed_at;
@@ -176,25 +176,13 @@ pub fn update(bursts: &mut Vec<Burst>, tracks: &EnumMap<BurstGroup, BurstTrack>)
         burst.position.x += BURST_DRIFT.x;
         burst.position.y += BURST_DRIFT.y;
         let program = &tracks[burst.id.group].program;
-        let Some(cursor) = program::run(burst.cursor, program, &mut BurstPlayback).after else {
+        let Some(cursor) = clip::run(burst.cursor, program).after else {
             return false;
         };
         burst.cursor = cursor;
         true
     });
     bursts.sort_by_key(|burst| burst.id);
-}
-
-struct BurstPlayback;
-
-impl program::Owner<BurstFamily> for BurstPlayback {
-    fn frames(&self, hold: &program::Frames) -> program::Frames {
-        *hold
-    }
-
-    fn carry_out(&mut self, _own: &program::NoRow) -> program::Flow {
-        program::Flow::End
-    }
 }
 
 pub fn shown_drawing(track: &BurstTrack, cursor: program::Cursor) -> Option<&SpriteDrawing> {

@@ -6,6 +6,7 @@ pub use render::piece::PieceOffset;
 use serde::{Deserialize, Serialize};
 use types::program::Frames;
 
+use crate::clip::Clip;
 use render::colour_effects::ColourEffectRef;
 use render::plane::PlanePose;
 use types::bounded::Bounded;
@@ -160,20 +161,9 @@ pub enum BurstShow {
     Drawing(SpriteDrawing),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct BurstFamily;
-
-impl program::Family for BurstFamily {
-    type Shows = BurstShow;
-    type Hold = program::Frames;
-    type Signal = program::NoRow;
-    type Spawn = program::NoRow;
-    type Own = program::NoRow;
-}
-
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BurstTrack {
-    pub program: program::Program<BurstFamily>,
+    pub program: program::Program<Clip<BurstShow>>,
     pub palette: PictureColours,
 }
 
