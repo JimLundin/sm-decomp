@@ -1,7 +1,7 @@
 use types::Set;
 use types::file_select::{MenuPhase, MenuState, Slot, TurnLeft};
 
-use crate::file_select::report::FrameReport;
+use crate::file_select::report::FileSelectReport;
 use crate::menu::MenuAction;
 
 pub fn turn(
@@ -9,7 +9,7 @@ pub fn turn(
     chosen: Slot,
     turn_left: TurnLeft,
     pressed: Set<MenuAction>,
-) -> FrameReport {
+) -> FileSelectReport {
     menu.phase = match turn_left.counted_down() {
         Some(left) if !pressed[MenuAction::Choose] => MenuPhase::Confirming {
             chosen,
@@ -17,5 +17,5 @@ pub fn turn(
         },
         Some(_) | None => MenuPhase::Leaving,
     };
-    FrameReport::NOTHING
+    FileSelectReport::NOTHING
 }

@@ -51,7 +51,7 @@ impl FlightView {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct FrameReport {
+pub struct FlightReport {
     pub plane: PlaneTransform,
     pub view: FlightView,
     pub origin: WholePlace,
@@ -65,7 +65,7 @@ pub struct FrameReport {
     pub done: bool,
 }
 
-pub fn step(state: &mut State, scene: &Scene, music: TrackReply, rules: Rules) -> FrameReport {
+pub fn step(state: &mut State, scene: &Scene, music: TrackReply, rules: Rules) -> FlightReport {
     let random_draws = random_draws(state.stage);
     advance_vortex(&mut state.sprites, &scene.vortex);
     let StageEvents {
@@ -77,7 +77,7 @@ pub fn step(state: &mut State, scene: &Scene, music: TrackReply, rules: Rules) -
     }
     drift(&mut state.sprites);
     let sprites = drawn(&state.sprites, scene);
-    FrameReport {
+    FlightReport {
         plane: transform(state.pose),
         view: FlightView::for_stage(state.stage),
         origin: scene.origin,

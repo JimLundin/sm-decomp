@@ -4,7 +4,7 @@ use crate::production::sprite_budget::Refusal;
 use crate::state::video::Video;
 use data::assets::flight::{SpriteArt, SpritePictures};
 use data::spritemap::Spritemap;
-use scenes::flight::{Appearance, DrawnSprite, FrameReport, Landing};
+use scenes::flight::{Appearance, DrawnSprite, FlightReport, Landing};
 use types::Pair;
 use types::sprite_budget::{Draw, Pieces};
 
@@ -16,7 +16,7 @@ pub enum Fault {
 
 pub fn publish(
     video: &mut Video,
-    report: &FrameReport,
+    report: &FlightReport,
     pictures: &SpritePictures,
 ) -> Result<(), Fault> {
     let with_pieces = report

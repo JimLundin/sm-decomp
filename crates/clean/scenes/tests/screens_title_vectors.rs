@@ -4,7 +4,7 @@ use serde::Deserialize;
 
 use scenes::title::{
     ControllerButton, DemoCountdown, DemoWait, FadeCount, FrameEnd, LeavePace, Level, Levels,
-    Rules, ScreenLight, TitleStage, TitleState, TuneRequest, Unsupported, end_frame,
+    Rules, ScreenLight, TitleStage, TitleState, TuneRequest, UnsupportedStage, end_frame,
 };
 
 #[derive(Deserialize)]
@@ -173,7 +173,7 @@ fn mismatches(vector: &Vector) -> Vec<String> {
     let outcome = end_frame(before, rules(&vector.rules), &frame_end(vector));
     let after = &vector.after;
     let report = match (outcome, after.unsupported) {
-        (Err(Unsupported), true) => return Vec::new(),
+        (Err(UnsupportedStage), true) => return Vec::new(),
         (Ok(report), false) => report,
         (outcome, _) => return vec![format!("outcome {outcome:?}")],
     };

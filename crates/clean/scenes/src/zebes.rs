@@ -11,8 +11,8 @@ mod state;
 pub use crate::hold::{HoldFrames, Rules};
 pub use flight::{FrameAdvance, step};
 pub use report::{
-    BeginLandingSiteLoad, ColourEffectRequest, FrameReport, Handoff, PublishedPicture, Requests,
-    RestoreFullEnergy, SpriteDraw, StartingPalette,
+    BeginLandingSiteLoad, ColourEffectRequest, Handoff, PublishedPicture, Requests,
+    RestoreFullEnergy, SpriteDraw, StartingPalette, ZebesReport,
 };
 pub use state::{
     CaptionAge, FlightView, MosaicWidth, PictureMotion, PlacedPictures, QuarterBeat, ScenePicture,

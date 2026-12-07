@@ -16,5 +16,5 @@ pub use draws::{
     DrawOrigin, DrawSubject, OriginOutsideRows, PiecePlace, PlaneColumn, SceneDraw, ShownRow, draws,
 };
 pub use events::{MapRegion, MusicDelay, MusicRequest, SceneEvent};
-pub use frame::{FrameReport, PublishedPicture, step};
+pub use frame::{ExplosionReport, PublishedPicture, step};
 pub use sky::backdrop_frame;

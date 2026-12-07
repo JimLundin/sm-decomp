@@ -6,13 +6,13 @@ use crate::intro::fade::{SLOW_BRIGHTENS, SLOW_DARKENS, light_fades};
 use crate::intro::music::{
     MusicRequest, REQUEST_DELAY, Tune, tune_asked_for, tune_asked_to_follow,
 };
-use crate::intro::report::{Equipment, IntroEvent, Report};
+use crate::intro::report::{Equipment, IntroEvent, IntroReport};
 use crate::intro::scene::clear_scene;
 
 const COUNT_AS_THE_INTRO_BEGINS: u16 = 3;
 const AS_THE_INTRO_BEGINS: FadeCount = FadeCount::constant::<COUNT_AS_THE_INTRO_BEGINS>();
 
-pub fn intro_begins(state: &mut IntroState, report: &mut Report) {
+pub fn intro_begins(state: &mut IntroState, report: &mut IntroReport) {
     state.stage = IntroStage::OpeningLoads;
     clear_scene(state);
     state.wait = StageWait::ZERO;
@@ -38,7 +38,7 @@ pub fn opening_brightens(state: &mut IntroState) {
     }
 }
 
-pub fn opening_pause(state: &mut IntroState, report: &mut Report) {
+pub fn opening_pause(state: &mut IntroState, report: &mut IntroReport) {
     if holds(state) == Hold::RanOut {
         state.stage = IntroStage::FirstTune;
         state.wait = StageWait::FIRST_TUNE;
@@ -48,7 +48,7 @@ pub fn opening_pause(state: &mut IntroState, report: &mut Report) {
     }
 }
 
-pub fn first_tune(state: &mut IntroState, report: &mut Report) {
+pub fn first_tune(state: &mut IntroState, report: &mut IntroReport) {
     if holds(state) == Hold::RanOut {
         state.stage = IntroStage::SecondTuneLoads;
         report

@@ -1,7 +1,7 @@
 use types::zebes::{SubtitleChoice, ZebesScene};
 
 use crate::hold::Rules;
-use crate::zebes::report::{self, FrameReport, PublishedPicture, Requests};
+use crate::zebes::report::{self, PublishedPicture, Requests, ZebesReport};
 use crate::zebes::state::{ZebesStage, ZebesState};
 use crate::zebes::{approach, caption, handoff, hold, reveal, slide};
 
@@ -18,16 +18,16 @@ pub fn step(
     rules: Rules,
     subtitles: SubtitleChoice,
     advance: FrameAdvance<'_>,
-) -> FrameReport {
+) -> ZebesReport {
     match advance {
         FrameAdvance::Finished => {
             let requests = finish_frame(state, scene, rules, subtitles);
-            FrameReport {
+            ZebesReport {
                 picture: report::publish(state, scene),
                 requests,
             }
         }
-        FrameAdvance::BorrowedLag(picture) => FrameReport {
+        FrameAdvance::BorrowedLag(picture) => ZebesReport {
             picture: picture.clone(),
             requests: Requests::NONE,
         },

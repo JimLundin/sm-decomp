@@ -6,11 +6,15 @@ use crate::intro::dissolve::DISSOLVE_FROM;
 use crate::intro::fade::{SLOW_BRIGHTENS, light_fades};
 use crate::intro::music::{Tune, tune_asked_to_follow};
 use crate::intro::pages::{caret_at_home, place_page};
-use crate::intro::report::{IntroEvent, Report};
+use crate::intro::report::{IntroEvent, IntroReport};
 use crate::intro::scene::SETTLED_PICTURE_HEIGHT;
 use crate::music::TrackReply;
 
-pub fn page_one_is_made_ready(state: &mut IntroState, content: &IntroContent, report: &mut Report) {
+pub fn page_one_is_made_ready(
+    state: &mut IntroState,
+    content: &IntroContent,
+    report: &mut IntroReport,
+) {
     state.stage = IntroStage::PageOneLoads;
     report.events.push(IntroEvent::TextCleared);
     state.page = None;

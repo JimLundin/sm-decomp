@@ -1,4 +1,4 @@
-use scenes::zebes::{FrameAdvance, FrameReport, Rules, ZebesState, report};
+use scenes::zebes::{FrameAdvance, Rules, ZebesReport, ZebesState, report};
 use types::zebes::{SubtitleChoice, ZebesScene};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -19,7 +19,7 @@ pub fn step(
     rules: Rules,
     subtitles: SubtitleChoice,
     cut: Cut,
-) -> FrameReport {
+) -> ZebesReport {
     let held = (!cut.finished()).then(|| report::publish(state, scene));
     let advance = held
         .as_ref()

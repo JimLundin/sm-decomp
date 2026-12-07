@@ -7,8 +7,8 @@ use scenes::intro::state::{
 };
 use scenes::intro::{
     DiscoveryReply, DiscoveryRequest, Dissolve, DissolveSets, FightReply, FlashbackRequest,
-    FrameAwaitingReply, IndexedColour, IntroContent, Language, Report, RoomTurnAwaited, Rules,
-    TrackReply, Unsupported, begin_frame, plays,
+    FrameAwaitingReply, IndexedColour, IntroContent, IntroReport, Language, RoomTurnAwaited, Rules,
+    TrackReply, UnsupportedLanguage, begin_frame, plays,
 };
 use serde::{Deserialize, Serialize};
 use types::{Colour, Pair, Palette};
@@ -52,7 +52,7 @@ pub struct State {
     pub colours: Palette,
 }
 
-pub fn begins(language: Language) -> Result<State, Unsupported> {
+pub fn begins(language: Language) -> Result<State, UnsupportedLanguage> {
     let intro = IntroState {
         stage: IntroStage::Begins,
         wait: StageWait::ZERO,
@@ -81,7 +81,7 @@ pub fn admit(
     language: Language,
     intro: IntroState,
     colours: Palette,
-) -> Result<State, Unsupported> {
+) -> Result<State, UnsupportedLanguage> {
     plays(language)?;
     Ok(State { intro, colours })
 }
@@ -91,7 +91,7 @@ pub fn played(
     frame: FrameEnd,
     content: &IntroContent,
     rules: Rules,
-) -> Result<Option<Report>, Fault> {
+) -> Result<Option<IntroReport>, Fault> {
     let FrameEnd::Finished {
         pressed,
         track,
@@ -132,7 +132,7 @@ pub fn play_scene_frame(
     content: &IntroContent,
     rules: Rules,
     room_play: impl FnOnce(&FrameAwaitingReply<'_>) -> Result<EncounterReplies, Fault>,
-) -> Result<Report, Fault> {
+) -> Result<IntroReport, Fault> {
     if state.intro.stage == IntroStage::Done {
         return Err(Fault::FlightBegins);
     }
@@ -154,7 +154,7 @@ pub fn play_work_frame(
     content: &IntroContent,
     rules: Rules,
     room_play: impl FnOnce(&FrameAwaitingReply<'_>) -> Result<FightReply, Fault>,
-) -> Result<Report, Fault> {
+) -> Result<IntroReport, Fault> {
     play_scene_frame(state, pressed, track, content, rules, |room| {
         room_play(room).map(|fight| EncounterReplies {
             fight,
@@ -205,7 +205,7 @@ impl PendingRoom {
         content: &IntroContent,
         rules: Rules,
         replies: EncounterReplies,
-    ) -> (State, Report) {
+    ) -> (State, IntroReport) {
         let Self { mut state, turn } = self;
         let report = turn.resume(
             &mut state.intro,
@@ -227,7 +227,7 @@ pub fn interrupt_work_frame(
     track: TrackReply,
     content: &IntroContent,
     rules: Rules,
-) -> Result<(PendingRoom, Report), Fault> {
+) -> Result<(PendingRoom, IntroReport), Fault> {
     if state.intro.stage == IntroStage::Done {
         return Err(Fault::FlightBegins);
     }

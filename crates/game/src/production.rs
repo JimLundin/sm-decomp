@@ -122,7 +122,7 @@ pub enum AdvanceInput<'a> {
 pub enum ProductionOutputs {
     Explosion(Box<explosion::Output>),
     Blackout(Box<blackout::Output>),
-    Intro(Option<Box<scenes::intro::Report>>),
+    Intro(Option<Box<scenes::intro::IntroReport>>),
     IntroRooms(Option<Box<intro_rooms::FirstTurn>>),
     Flashback(flashback::Publication),
     Playback(playback::CutReport),

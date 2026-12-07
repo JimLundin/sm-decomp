@@ -3,7 +3,7 @@ use types::light::{Level, ScreenLight};
 
 use crate::file_select::cursor;
 use crate::file_select::input::SaveMemory;
-use crate::file_select::report::{FrameOfWork, FrameReport};
+use crate::file_select::report::{FileSelectReport, FrameOfWork};
 use crate::menu::MenuSound;
 
 #[derive(Clone, Copy)]
@@ -53,7 +53,7 @@ pub fn load_frame(
     screen: &mut ScreenLight,
     save: &impl SaveMemory,
     pace: MenuPace,
-) -> (FileSelectStage, FrameReport) {
+) -> (FileSelectStage, FileSelectReport) {
     let work = load_work(step);
     if let Some(shown) = work.screen {
         *screen = shown;
@@ -67,14 +67,14 @@ pub fn load_frame(
             fade_wait: pace.restart(),
         }),
     };
-    let report = FrameReport {
+    let report = FileSelectReport {
         sounds: work.sound.into_iter().collect(),
         frame: work.frame,
     };
     (stage, report)
 }
 
-pub const fn end_load(menu: &mut MenuState) -> FrameReport {
+pub const fn end_load(menu: &mut MenuState) -> FileSelectReport {
     menu.phase = MenuPhase::Brightening;
-    FrameReport::NOTHING
+    FileSelectReport::NOTHING
 }

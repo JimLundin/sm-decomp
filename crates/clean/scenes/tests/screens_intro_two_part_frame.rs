@@ -9,8 +9,8 @@ use scenes::intro::state::{
 };
 use scenes::intro::{
     DiscoveryReply, DiscoveryRequest, DissolveSets, FightReply, FlashbackRequest,
-    FrameAwaitingReply, FrameInputs, IntroContent, IntroEvent, Letter, Report, RoomTurnAwaited,
-    Rules, Shows, Step, TextTiles, TrackReply, begin_frame, step,
+    FrameAwaitingReply, FrameInputs, IntroContent, IntroEvent, IntroReport, Letter,
+    RoomTurnAwaited, Rules, Shows, Step, TextTiles, TrackReply, begin_frame, step,
 };
 use serde::{Deserialize, Serialize};
 use types::program::{At, Frames, Program, StepIndex};
@@ -95,7 +95,7 @@ fn requests(frame: &FrameAwaitingReply<'_>) -> Vec<FlashbackRequest> {
     frame.requests().collect()
 }
 
-fn text_updates(report: &Report) -> Vec<TextTiles> {
+fn text_updates(report: &IntroReport) -> Vec<TextTiles> {
     report
         .events
         .iter()
@@ -109,16 +109,16 @@ fn text_updates(report: &Report) -> Vec<TextTiles> {
         .collect()
 }
 
-fn two_part(state: &mut IntroState, scene: &IntroContent, fight: FightReply) -> Report {
+fn two_part(state: &mut IntroState, scene: &IntroContent, fight: FightReply) -> IntroReport {
     begin_frame(state, false, TrackReply::NoneWaits, scene, Rules::REFERENCE)
         .finish(fight, DiscoveryReply::Playing)
 }
 
-fn pressed_and_cut(state: &mut IntroState, scene: &IntroContent) -> (Report, RoomTurnAwaited) {
+fn pressed_and_cut(state: &mut IntroState, scene: &IntroContent) -> (IntroReport, RoomTurnAwaited) {
     begin_frame(state, true, TrackReply::NoneWaits, scene, Rules::REFERENCE).interrupt()
 }
 
-fn discovery_requests(report: &Report) -> Vec<DiscoveryRequest> {
+fn discovery_requests(report: &IntroReport) -> Vec<DiscoveryRequest> {
     report
         .events
         .iter()

@@ -1,6 +1,6 @@
 use data::assets::zebes::Zebes;
 use effects::palette::Request;
-use scenes::zebes::{ColourEffectRequest, FrameReport, Handoff, RestoreFullEnergy, ZebesStage};
+use scenes::zebes::{ColourEffectRequest, Handoff, RestoreFullEnergy, ZebesReport, ZebesStage};
 use serde::{Deserialize, Serialize};
 use types::colour_effects::ColourEffectsState;
 use types::zebes::SubtitleChoice;
@@ -77,7 +77,7 @@ pub struct Alone {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Output {
-    pub scene: FrameReport,
+    pub scene: ZebesReport,
     pub pages: Option<Box<Pages>>,
 }
 
@@ -220,7 +220,7 @@ impl State {
             .map_err(Fault::ColourEffect)
     }
 
-    fn draw(&mut self, content: &Zebes, report: &FrameReport) -> Result<(), Fault> {
+    fn draw(&mut self, content: &Zebes, report: &ZebesReport) -> Result<(), Fault> {
         let mut batch = NmiBatch {
             oam: self.oam,
             ..NmiBatch::default()

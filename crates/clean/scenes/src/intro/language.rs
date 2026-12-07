@@ -6,11 +6,11 @@ pub enum Language {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Unsupported(pub Language);
+pub struct UnsupportedLanguage(pub Language);
 
-pub const fn plays(language: Language) -> Result<(), Unsupported> {
+pub const fn plays(language: Language) -> Result<(), UnsupportedLanguage> {
     match language {
         Language::English => Ok(()),
-        Language::Japanese => Err(Unsupported(language)),
+        Language::Japanese => Err(UnsupportedLanguage(language)),
     }
 }

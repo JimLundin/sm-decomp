@@ -12,9 +12,9 @@ use scenes::intro::state::{
 };
 use scenes::intro::{
     DiscoveryReply, DiscoveryRequest, Dissolve, DissolveSets, Equipment, FightReply,
-    FlashbackRequest, FrameInputs, IndexedColour, IntroContent, IntroEvent, Letter, MusicRequest,
-    PictureLayout, PictureName, Report, RoomTurnAwaited, Rules, ScenePicture, Shows, Signal, Step,
-    TextTiles, TrackReply, Tune, begin_frame, step,
+    FlashbackRequest, FrameInputs, IndexedColour, IntroContent, IntroEvent, IntroReport, Letter,
+    MusicRequest, PictureLayout, PictureName, RoomTurnAwaited, Rules, ScenePicture, Shows, Signal,
+    Step, TextTiles, TrackReply, Tune, begin_frame, step,
 };
 use serde::{Deserialize, Serialize};
 use types::light::{FadeCount, Level, ScreenLight};
@@ -662,7 +662,7 @@ fn check_gone(failures: &mut Failures, gone: &[Gone], state: &IntroState) {
     }
 }
 
-fn check_shown(failures: &mut Failures, shown: &BTreeMap<String, String>, report: &Report) {
+fn check_shown(failures: &mut Failures, shown: &BTreeMap<String, String>, report: &IntroReport) {
     if shown.is_empty() {
         failures.check("colours taken", Some(false), report.colours.is_some());
         return;
@@ -677,11 +677,11 @@ fn check_shown(failures: &mut Failures, shown: &BTreeMap<String, String>, report
     }
 }
 
-fn happened(report: &Report, event: IntroEvent) -> bool {
+fn happened(report: &IntroReport, event: IntroEvent) -> bool {
     report.events.contains(&event)
 }
 
-fn check_output(failures: &mut Failures, output: &Output, report: &Report) {
+fn check_output(failures: &mut Failures, output: &Output, report: &IntroReport) {
     if let Some(shown) = &output.shown {
         check_shown(failures, shown, report);
     }
@@ -712,7 +712,7 @@ fn check_output(failures: &mut Failures, output: &Output, report: &Report) {
     check_flashback(failures, output, report);
 }
 
-fn check_flashback(failures: &mut Failures, output: &Output, report: &Report) {
+fn check_flashback(failures: &mut Failures, output: &Output, report: &IntroReport) {
     let requests: Vec<FlashbackRequest> = report
         .events
         .iter()
@@ -778,7 +778,7 @@ fn check_flashback(failures: &mut Failures, output: &Output, report: &Report) {
     failures.check("text updates", output.text_updates.map(Some), tiles);
 }
 
-fn discovery_requests(report: &Report) -> Vec<DiscoveryRequest> {
+fn discovery_requests(report: &IntroReport) -> Vec<DiscoveryRequest> {
     report
         .events
         .iter()
@@ -792,7 +792,7 @@ fn discovery_requests(report: &Report) -> Vec<DiscoveryRequest> {
         .collect()
 }
 
-fn selections(report: &Report) -> Vec<ScenePicture> {
+fn selections(report: &IntroReport) -> Vec<ScenePicture> {
     report
         .events
         .iter()
@@ -806,7 +806,7 @@ fn selections(report: &Report) -> Vec<ScenePicture> {
         .collect()
 }
 
-fn check_absent(failures: &mut Failures, absent: &[OutputField], report: &Report) {
+fn check_absent(failures: &mut Failures, absent: &[OutputField], report: &IntroReport) {
     for field in absent {
         let (name, there) = match field {
             OutputField::Discovery => ("discovery", !discovery_requests(report).is_empty()),
@@ -914,7 +914,12 @@ struct Checkpoint {
     whole: IntroState,
 }
 
-fn check_vector(failures: &mut Failures, vector: &Vector, state: &IntroState, report: &Report) {
+fn check_vector(
+    failures: &mut Failures,
+    vector: &Vector,
+    state: &IntroState,
+    report: &IntroReport,
+) {
     check_after(failures, &vector.after, state);
     check_gone(failures, vector.gone.as_deref().unwrap_or_default(), state);
     if let Some(output) = &vector.output {

@@ -5,7 +5,7 @@ pub use picture::{Fault as PictureFault, publish};
 use super::frame;
 use crate::production::scene_mode;
 use scenes::flight::state::{Scene, State};
-use scenes::flight::{FrameReport, RandomDraws, Rules, TrackReply, step};
+use scenes::flight::{FlightReport, RandomDraws, Rules, TrackReply, step};
 use types::light::ScreenLight;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -67,7 +67,7 @@ impl Journey {
         end: FrameEnd,
         scene: &Scene,
         rules: Rules,
-    ) -> Result<Option<FrameReport>, Fault> {
+    ) -> Result<Option<FlightReport>, Fault> {
         let finishing = frame::finishing(matches!(end, FrameEnd::Finished(_)));
         let (report, drew) = match &mut self.stage {
             Stage::Flight(_) if self.arrival_on_next_work.is_some() => {
@@ -97,7 +97,7 @@ impl Journey {
     }
 }
 
-fn played(state: &mut State, frame: FrameEnd, scene: &Scene, rules: Rules) -> Option<FrameReport> {
+fn played(state: &mut State, frame: FrameEnd, scene: &Scene, rules: Rules) -> Option<FlightReport> {
     let FrameEnd::Finished(music) = frame else {
         return None;
     };

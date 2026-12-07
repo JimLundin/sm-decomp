@@ -73,7 +73,7 @@ impl Requests {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct FrameReport {
+pub struct ZebesReport {
     pub picture: PublishedPicture,
     pub requests: Requests,
 }

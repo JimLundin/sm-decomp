@@ -6,7 +6,7 @@ use types::{Pair, Px};
 use crate::intro::content::IntroContent;
 use crate::intro::dissolve::Crossing;
 use crate::intro::passage::{text_gives_way, text_returns};
-use crate::intro::report::{IntroEvent, Report, ScenePicture};
+use crate::intro::report::{IntroEvent, IntroReport, ScenePicture};
 
 const DELIVERY_HEIGHT: i16 = 8;
 const DELIVERY_BABY_PLACE: Pair<Px> = Pair {
@@ -19,7 +19,7 @@ const EXAMINATION_BABY_PLACE: Pair<Px> = Pair {
     y: Wrapping(111),
 };
 
-pub fn delivery_begins(state: &mut IntroState, content: &IntroContent, report: &mut Report) {
+pub fn delivery_begins(state: &mut IntroState, content: &IntroContent, report: &mut IntroReport) {
     report
         .events
         .push(IntroEvent::PictureSelected(ScenePicture::Delivery));
@@ -29,7 +29,7 @@ pub fn delivery_begins(state: &mut IntroState, content: &IntroContent, report: &
     text_gives_way(state, Crossing::IntoDelivery, content, report);
 }
 
-pub fn page_four_begins(state: &mut IntroState, content: &IntroContent, report: &mut Report) {
+pub fn page_four_begins(state: &mut IntroState, content: &IntroContent, report: &mut IntroReport) {
     text_returns(
         state,
         Crossing::OutOfDelivery,
@@ -39,7 +39,11 @@ pub fn page_four_begins(state: &mut IntroState, content: &IntroContent, report: 
     );
 }
 
-pub fn examination_begins(state: &mut IntroState, content: &IntroContent, report: &mut Report) {
+pub fn examination_begins(
+    state: &mut IntroState,
+    content: &IntroContent,
+    report: &mut IntroReport,
+) {
     report
         .events
         .push(IntroEvent::PictureSelected(ScenePicture::Examination));

@@ -6,7 +6,7 @@ use types::{Pair, Px};
 use crate::intro::content::IntroContent;
 use crate::intro::dissolve::{Crossing, dissolve_begins};
 use crate::intro::pages::begin_page;
-use crate::intro::report::{IntroEvent, PictureLayout, Report, TextTiles};
+use crate::intro::report::{IntroEvent, IntroReport, PictureLayout, TextTiles};
 
 const CARET_OFFSCREEN: Pair<Px> = Pair {
     x: Wrapping(8),
@@ -17,7 +17,7 @@ pub fn text_gives_way(
     state: &mut IntroState,
     crossing: Crossing,
     content: &IntroContent,
-    report: &mut Report,
+    report: &mut IntroReport,
 ) {
     state.stage = crossing.stage();
     if let Some(caret) = &mut state.caret {
@@ -35,7 +35,7 @@ pub fn text_returns(
     crossing: Crossing,
     page: PageScript,
     content: &IntroContent,
-    report: &mut Report,
+    report: &mut IntroReport,
 ) {
     state.stage = crossing.stage();
     begin_page(state, page, content);

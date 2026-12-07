@@ -4,7 +4,7 @@ use types::title::{TitleStage, TitleState};
 
 use crate::file_select::frame;
 use crate::file_select::input::SaveMemory;
-use crate::file_select::report::FrameReport;
+use crate::file_select::report::FileSelectReport;
 use crate::file_select::rules::Rules;
 use crate::menu;
 
@@ -13,7 +13,7 @@ pub enum Beginning {
     TitleStillOn,
     Begun {
         state: FileSelectState,
-        reports: Vec<FrameReport>,
+        reports: Vec<FileSelectReport>,
     },
 }
 

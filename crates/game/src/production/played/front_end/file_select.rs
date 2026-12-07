@@ -1,6 +1,8 @@
 use super::{Fault, FileSelect, Screen, Sound, Stepped};
 use crate::production::scene_mode;
-use scenes::file_select::{Beginning, FrameOfWork, FrameReport, Rules, SaveMemory, Unsupported};
+use scenes::file_select::{
+    Beginning, FileSelectReport, FrameOfWork, Rules, SaveMemory, UnsupportedWayOut,
+};
 use types::file_select::FileSelectState;
 use types::title::TitleState;
 
@@ -24,11 +26,11 @@ pub(super) fn step(
 ) -> Result<Stepped, Fault> {
     let mut menu = file_select.menu;
     let reports = scenes::file_select::frame_end(&mut menu, work, save, &rules)
-        .map_err(|Unsupported(way)| Fault::FileSelectLeft(way))?;
+        .map_err(|UnsupportedWayOut(way)| Fault::FileSelectLeft(way))?;
     Ok(stepped(menu, &reports, file_select.frame))
 }
 
-fn stepped(menu: FileSelectState, reports: &[FrameReport], before: FrameOfWork) -> Stepped {
+fn stepped(menu: FileSelectState, reports: &[FileSelectReport], before: FrameOfWork) -> Stepped {
     let mut frame = before;
     let mut finished: u16 = 0;
     let mut drawn: u16 = 0;
