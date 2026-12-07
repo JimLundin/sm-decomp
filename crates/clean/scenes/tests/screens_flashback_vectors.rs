@@ -8,12 +8,13 @@ use render::{Colour, RowColours};
 use scenes::flashback::{
     Art, Brain, BrainPhase, BreathStep, BurstPlace, BurstSize, BurstStep, ClipProgress,
     ContactLine, DrawRank, Effects, EncounterState, FightCue, FightDrawing, FlashBeats,
-    FlashContents, FlashRow, FlashbackBurst, HitThreshold, HoldBeats, PairSchedule, PendingStart,
-    PriorHits, ReturnDissolve, Ring, RingKnockback, RingPair, RingPath, RingStep, RoomBackgroundY,
-    RoomPlay, Rules, ShakeBeats, ShakeHold, ShakeTravel, ShotCandidate, ShotId, ShotKind,
-    admit_start, beat, pictures,
+    FlashContents, FlashRow, FlashbackBurst, HitThreshold, PairSchedule, PendingStart, PriorHits,
+    ReturnDissolve, Ring, RingKnockback, RingPair, RingPath, RingStep, RoomBackgroundY, RoomPlay,
+    Rules, ShakeBeats, ShakeHold, ShakeTravel, ShotCandidate, ShotId, ShotKind, admit_start, beat,
+    pictures,
 };
 use serde::Deserialize;
+use types::program::Frames;
 use types::{Pair, Parity, Side};
 
 #[derive(Deserialize)]
@@ -209,8 +210,8 @@ fn name_of<K: Copy + PartialEq>(names: &[(&'static str, K)], key: K) -> String {
         .to_owned()
 }
 
-fn hold(beats: u16) -> HoldBeats {
-    HoldBeats::new(beats).expect("a live hold")
+fn hold(beats: u16) -> Frames {
+    Frames::new(beats).expect("a live hold")
 }
 
 fn rules_of(doc: Option<&RulesDoc>) -> Rules {

@@ -10,7 +10,7 @@ pub mod state;
 mod station;
 
 pub use crate::cut::CutEnd;
-pub use crate::hold::{HoldFrames, Rules};
+pub use crate::hold::Rules;
 pub use crate::music::TrackReply;
 pub use draws::{
     DrawOrigin, DrawSubject, OriginOutsideRows, PiecePlace, PlaneColumn, SceneDraw, ShownRow, draws,

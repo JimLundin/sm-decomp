@@ -212,7 +212,7 @@ picture and colour references before play. Language choice changes the subtitle'
   - `GunshipAppears` (`GUNSHIP_APPEARS`, module, `SETUP_POSE`, `begin_reveal`, `reveal`)
   - `PlanetAppears` (module, `PLANET_VIEW_POSE`, `planet_appears`)
 - [src/hold.rs](../../crates/clean/scenes/src/hold.rs)
-  - `PlanetHolds` (`HoldFrames`, `PLANET_HOLD_FRAMES`, `Rules::PLANET_REFERENCE`, `Rules::hold_frames`)
+  - `PlanetHolds` (`Frames`, `PLANET_HOLD_FRAMES`, `Rules::PLANET_REFERENCE`, `Rules::hold_frames`)
 - [src/zebes/slide.rs](../../crates/clean/scenes/src/zebes/slide.rs)
   - `PlanetAndStarsSlide` (`EXIT_Y`, module, `PLANET_ACCELERATION`, `STAR_ACCELERATION`, `rise`,
     `slide`)

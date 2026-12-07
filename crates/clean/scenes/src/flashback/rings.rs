@@ -1,5 +1,6 @@
 use core::num::Wrapping;
 use core::ops::Range;
+use types::program::Frames;
 
 use enum_map::EnumMap;
 use types::{Fixed, Pair, Parts, Px, Side, px};
@@ -7,8 +8,7 @@ use types::{Fixed, Pair, Parts, Px, Side, px};
 use crate::flashback::clip;
 use crate::flashback::ranks;
 use crate::flashback::state::{
-    ClipProgress, DrawRank, EncounterState, HoldBeats, PairSchedule, Ring, RingPair, RingPath,
-    RingStep,
+    ClipProgress, DrawRank, EncounterState, PairSchedule, Ring, RingPair, RingPath, RingStep,
 };
 
 const FIRST_PAIR_WAIT_BEATS: u16 = 74;
@@ -17,15 +17,15 @@ const RING_IMAGE_HOLD_BEATS: u16 = 10;
 
 pub const FIRST_PAIR_DUE: PairSchedule = PairSchedule {
     pair: RingPair::First,
-    hold: HoldBeats::of::<FIRST_PAIR_WAIT_BEATS>(),
+    hold: Frames::of::<FIRST_PAIR_WAIT_BEATS>(),
 };
 
 const SECOND_PAIR_DUE: PairSchedule = PairSchedule {
     pair: RingPair::Second,
-    hold: HoldBeats::of::<SECOND_PAIR_WAIT_BEATS>(),
+    hold: Frames::of::<SECOND_PAIR_WAIT_BEATS>(),
 };
 
-const RING_IMAGE_HOLD: HoldBeats = HoldBeats::of::<RING_IMAGE_HOLD_BEATS>();
+const RING_IMAGE_HOLD: Frames = Frames::of::<RING_IMAGE_HOLD_BEATS>();
 
 const RING_REACH: i32 = 8;
 const SAMUS_EDGE: i32 = 5;
@@ -170,7 +170,7 @@ fn arrivals(state: &mut EncounterState) -> Vec<(RingPath, Ring)> {
     let Some(schedule) = state.next_pair else {
         return Vec::new();
     };
-    if let Some(hold) = schedule.hold.counted_down() {
+    if let Some(hold) = schedule.hold.less_one() {
         state.next_pair = Some(PairSchedule { hold, ..schedule });
         return Vec::new();
     }
