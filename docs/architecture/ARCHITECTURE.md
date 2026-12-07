@@ -83,7 +83,8 @@ holds D1 through any path. Only the registry releases listed there can run build
 workspace lints forbid `#![feature]`, `allow`, undeclared cfgs such as `cfg(verify)`, unsafe code
 and, with `crates/clean/.clippy.toml`, the clean crates' file, network, process and environment
 access. `cargo checks crate-rules` finds what no tool sees: probe or observer names in the engine,
-SNES address literals (K1), `expect` in the engine (K8) and routine-label names (K9).
+SNES address literals (K1), `expect` in the engine (K8), routine-label names (K9) and Debug
+text in replay observations ([STATUS](../STATUS.md#running-indexed-replay)).
 
 ### 4.3 The trait budget
 

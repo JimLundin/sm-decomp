@@ -431,7 +431,7 @@ impl Run {
             .step(super::finished(previous), end, &self.scene, RULES)
             .map_err(|fault| Outcome::Unsupported {
                 cut: Some(cut),
-                dependency: format!("played frame {fault:?}"),
+                dependency: format!("played frame {}", crate::replay::failure_text(&fault)),
             })?;
         if let Some(report) = &report {
             flight::publish(&mut self.video, report, &self.pictures).map_err(

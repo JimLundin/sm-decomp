@@ -142,7 +142,10 @@ pub(super) fn admit_seed(
     .map_err(|fault| {
         data_failure(
             Some(seed.index),
-            &format!("flight production admission {fault:?}"),
+            &format!(
+                "flight production admission {}",
+                crate::replay::failure_text(&fault)
+            ),
         )
     })?;
     Ok((production, content, rules))
@@ -165,7 +168,7 @@ pub(super) fn advance(
         Ok(output @ ProductionOutputs::Zebes(_)) => Ok(output),
         Err(ProductionFault::Unsupported(Unsupported::Zebes(fault))) => Err(Outcome::Unsupported {
             cut: Some(cut),
-            dependency: format!("Zebes flight {fault:?}"),
+            dependency: format!("Zebes flight {}", crate::replay::failure_text(&fault)),
         }),
         _ => Err(data_failure(Some(cut), "flight production scope")),
     }

@@ -97,7 +97,10 @@ fn checked(lock: &Lock, seeds: &mut Seeds, movie: &str, listing: &Listing) -> Re
         return Err(wrong(format!("seeds at movie frame {}", run.seed)));
     }
     if listing.frames != run.frames().map(<[u64; 2]>::from) {
-        return Err(wrong(format!("holds movie frames {:?}", run.frames())));
+        return Err(wrong(format!(
+            "holds movie frames {}",
+            crate::replay::failure_text(&run.frames())
+        )));
     }
     if listing.power_on != run.power_on {
         return Err(wrong(format!("power_on is {}", run.power_on)));

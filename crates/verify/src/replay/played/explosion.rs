@@ -136,7 +136,7 @@ fn through(
             Err(fault) => {
                 return Err(data_failure(
                     Some(cut),
-                    &format!("departure advance {fault:?}"),
+                    &format!("departure advance {}", crate::replay::failure_text(&fault)),
                 ));
             }
         };
@@ -331,7 +331,12 @@ pub(in crate::replay) fn admit_seed(
         ProductionContent::Departure(Box::new(content.clone())),
         rules.clone(),
     )
-    .map_err(|why| data_failure(Some(record.index), &format!("departure intake {why:?}")))?;
+    .map_err(|why| {
+        data_failure(
+            Some(record.index),
+            &format!("departure intake {}", crate::replay::failure_text(&why)),
+        )
+    })?;
     Ok((
         production,
         ProductionContent::Departure(Box::new(content)),

@@ -353,7 +353,7 @@ impl SceneRun {
     ) -> Result<(Self, Option<IntroReport>), Outcome> {
         let fault = |fault| Outcome::Unsupported {
             cut: None,
-            dependency: format!("intro frame {fault:?}"),
+            dependency: format!("intro frame {}", crate::replay::failure_text(&fault)),
         };
         match self {
             Self::Opening(state) => {
