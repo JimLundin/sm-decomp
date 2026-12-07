@@ -19,7 +19,6 @@ shared_random = { path = "../clean/shared_random" }
 screens_zebes = { path = "../clean/screens_zebes" }
 game_time = { path = "../clean/game_time" }
 effects = { path = "../clean/effects" }
-screens_arrival = { path = "../clean/screens_arrival" }
 samus_health = { path = "../clean/samus_health" }
 run_progress = { path = "../clean/run_progress" }
 screens_blackout = { path = "../clean/screens_blackout" }

@@ -1,8 +1,8 @@
-use crate::arrival::{ArrivalState, PauseFrames, StatusBarWait};
+use crate::arrival::state::{ArrivalState, PauseFrames, StatusBarWait};
 use types::{Palette, RowColours};
 
-use crate::her_block::with_her_block;
-use crate::rules::Rules;
+use crate::arrival::her_block::with_her_block;
+use crate::arrival::rules::Rules;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StatusBarUp {

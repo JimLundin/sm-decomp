@@ -84,6 +84,7 @@ crate = "scenes"
 
 [[model]]
 name = "screens-arrival"
+crate = "scenes"
 
 [[model]]
 name = "screens-flight"

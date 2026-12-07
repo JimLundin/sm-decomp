@@ -71,7 +71,7 @@ pub struct Content {
     pub hud: HudPictures,
     pub opening_hud: Option<(interface_hud::OpeningFrame, interface_hud::OpeningPreview)>,
     pub map: HerMap,
-    pub start: screens_arrival::Start,
+    pub start: scenes::arrival::Start,
     pub ridley: RidleyContent,
     pub ridley_ribs_art: Option<data::assets::ridley_ribs::Art>,
     pub warning: Option<warning::Content>,
@@ -87,7 +87,7 @@ pub struct Rules {
     pub health: samus_health::Rules,
     pub hud: interface_hud::Rules,
     pub ceres: boss_ceres_ridley::Rules,
-    pub arrival: screens_arrival::Rules,
+    pub arrival: scenes::arrival::Rules,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

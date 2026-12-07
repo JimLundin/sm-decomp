@@ -1,8 +1,8 @@
-use crate::arrival::ArrivalState;
+use crate::arrival::state::ArrivalState;
 use types::light::ScreenLight;
 use types::{Facing, Pair, Palette, Px, StationId};
 
-use crate::start::Start;
+use crate::arrival::start::Start;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NewGameStart {

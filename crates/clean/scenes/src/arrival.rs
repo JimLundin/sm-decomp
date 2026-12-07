@@ -1,6 +1,3 @@
-#![cfg(not(doctest))]
-
-pub mod arrival;
 mod arrive;
 mod fade;
 mod her_block;
@@ -8,9 +5,8 @@ mod new_game;
 mod report;
 mod rules;
 mod start;
+pub mod state;
 mod status_bar;
-#[cfg(test)]
-mod vectors;
 
 pub use new_game::{NewGameStart, a_new_game_begins};
 pub use report::{Arrival, Report};
@@ -18,7 +14,7 @@ pub use rules::Rules;
 pub use start::{LoadingNews, Start, SuitColours};
 pub use status_bar::StatusBarUp;
 
-use crate::arrival::{ArrivalStage, ArrivalState};
+use crate::arrival::state::{ArrivalStage, ArrivalState};
 use types::{Palette, Set};
 
 pub fn step(

@@ -1,7 +1,7 @@
 use types::light::ScreenLight;
 use types::{Facing, Pair, Palette, Px};
 
-use crate::status_bar::StatusBarUp;
+use crate::arrival::status_bar::StatusBarUp;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Arrival {

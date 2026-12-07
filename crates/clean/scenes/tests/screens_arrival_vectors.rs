@@ -1,7 +1,9 @@
+#![cfg(test)]
+
 use core::num;
 
-use crate::arrival::{ArrivalStage, ArrivalState, PauseFrames, StatusBarWait};
-use crate::{
+use scenes::arrival::state::{ArrivalStage, ArrivalState, PauseFrames, StatusBarWait};
+use scenes::arrival::{
     LoadingNews, NewGameStart, Report, Rules, Start, SuitColours, a_new_game_begins, step,
 };
 use serde::Deserialize;

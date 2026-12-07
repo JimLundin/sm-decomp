@@ -1,7 +1,7 @@
-use crate::arrival::{ArrivalStage, ArrivalState};
+use crate::arrival::state::{ArrivalStage, ArrivalState};
 use types::light::{Progress, fade};
 
-use crate::rules::Rules;
+use crate::arrival::rules::Rules;
 
 pub fn fade_in_frame(state: &mut ArrivalState, rules: Rules) {
     let faded = fade(state.brightness, state.count, rules.picture_brightens());

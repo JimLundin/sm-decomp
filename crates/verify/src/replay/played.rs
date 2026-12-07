@@ -73,7 +73,7 @@ fn reference_rules() -> played::Rules {
         health: samus_health::Rules::REFERENCE,
         hud: interface_hud::Rules::reference(),
         ceres: boss_ceres_ridley::Rules::default(),
-        arrival: screens_arrival::Rules::REFERENCE,
+        arrival: scenes::arrival::Rules::REFERENCE,
     }
 }
 
