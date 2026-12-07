@@ -3,7 +3,7 @@ use render::RowColours;
 use serde::{Deserialize, Serialize};
 use types::{Fixed, Item, Pose, Set, Sprite, WholeEnergy, bounded_quantity};
 
-use crate::appearance::clip::{Clip, Paces, Slowdown};
+use crate::appearance::clip::{Clip, ClipSlowdown, Paces};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub struct Figure {
@@ -112,15 +112,15 @@ impl DashReport {
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub struct Liquid {
-    pub step_slowdown: Slowdown,
-    pub start_slowdown: Slowdown,
+    pub step_slowdown: ClipSlowdown,
+    pub start_slowdown: ClipSlowdown,
     pub submerged: bool,
 }
 
 impl Liquid {
     pub const NONE: Self = Self {
-        step_slowdown: Slowdown::NONE,
-        start_slowdown: Slowdown::NONE,
+        step_slowdown: ClipSlowdown::NONE,
+        start_slowdown: ClipSlowdown::NONE,
         submerged: false,
     };
 }

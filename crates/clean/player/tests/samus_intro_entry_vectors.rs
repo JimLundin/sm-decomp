@@ -7,7 +7,7 @@ use enum_map::EnumMap;
 use player::intro_entry::state::{
     ControlMapChoice, Creation, EquipmentChange, IntroFile, Presence, Supplies,
 };
-use player::intro_entry::{IntroEntryState, IntroInput, Rules, receive};
+use player::intro_entry::{IntroEntryRules, IntroEntryState, IntroInput, receive};
 use serde::Deserialize;
 use types::options::Settings;
 use types::save_files::{Binding, Control, ControlBindings};
@@ -236,8 +236,8 @@ const fn change(c: &ChangeRecord) -> EquipmentChange {
     }
 }
 
-fn rules(vector: &Vector) -> Rules {
-    let mut rules = Rules::reference();
+fn rules(vector: &Vector) -> IntroEntryRules {
+    let mut rules = IntroEntryRules::reference();
     if let Some(default_map) = &vector.rules.default_map {
         rules.default_map = map(default_map);
     }
@@ -262,7 +262,11 @@ fn blank_state() -> IntroEntryState {
             energy: blank.energy,
         },
     };
-    let creation = receive(&mut state, &Rules::reference(), IntroInput::File(blank));
+    let creation = receive(
+        &mut state,
+        &IntroEntryRules::reference(),
+        IntroInput::File(blank),
+    );
     assert_eq!(creation, None, "a file creates nothing");
     state
 }
@@ -441,7 +445,11 @@ fn the_state_round_trips_through_serde() {
         },
         map: ControlMapChoice::Default,
     };
-    let creation = receive(&mut state, &Rules::reference(), IntroInput::Change(lend));
+    let creation = receive(
+        &mut state,
+        &IntroEntryRules::reference(),
+        IntroInput::Change(lend),
+    );
     assert!(creation.is_some(), "the lend creates her");
     let text = toml::to_string(&state).unwrap();
     let back: IntroEntryState = toml::from_str(&text).unwrap();

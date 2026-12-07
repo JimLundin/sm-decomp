@@ -1,8 +1,8 @@
 use enum_map::Enum;
 use render::RowColours;
 use types::Set;
+use types::item_controls::ItemControlOutcome;
 
-use crate::appearance::cannon::ItemControls;
 use crate::appearance::colours::{
     DryColourOutcome, HurtCount, PaletteOpportunity, ordinary_dry_colours,
 };
@@ -12,7 +12,7 @@ use crate::appearance::moves::{
     fast_fall, recoil_restart, rising_hold, standing_restart, wall_jump_ready,
 };
 use crate::appearance::play::ClipPlay;
-use crate::appearance::rules::Rules;
+use crate::appearance::rules::AppearanceRules;
 use crate::appearance::run::{dash_began, dash_lost};
 use crate::appearance::sounds::{
     GraphicalContact, Sound, SoundOffer, at_the_door, foot_contact, spin_end, spin_start,
@@ -30,10 +30,10 @@ pub enum FramePart {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Frame {
+pub struct AppearanceFrame {
     pub inputs: Inputs,
     pub parts: Set<FramePart>,
-    pub item_controls: ItemControls,
+    pub item_controls: ItemControlOutcome,
     pub palette: PaletteOpportunity,
 }
 
@@ -49,9 +49,9 @@ pub struct FrameOutputs {
 
 pub fn update(
     state: AppearanceState,
-    frame: &Frame,
+    frame: &AppearanceFrame,
     content: &impl AppearanceContent,
-    rules: &Rules,
+    rules: &AppearanceRules,
 ) -> Result<(AppearanceState, FrameOutputs), MissingClip> {
     let (inputs, parts) = (&frame.inputs, &frame.parts);
     let state = if parts[FramePart::Initialization] {
@@ -126,7 +126,7 @@ fn move_her(
     at_start: Animation,
     inputs: &Inputs,
     content: &impl AppearanceContent,
-    rules: &Rules,
+    rules: &AppearanceRules,
     sounds: &mut Vec<Sound>,
 ) -> Result<(Animation, Option<GraphicalContact>), MissingClip> {
     let clip_at_start = clip_of(content, inputs.figure)?;

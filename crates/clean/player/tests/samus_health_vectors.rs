@@ -1,6 +1,5 @@
 use player::health::{
-    EnergyAmount, EnergyLoss, Impact, PlayedFrame, ProtectionFrames, Rules, State, Warning,
-    WarningSound,
+    EnergyAmount, HealthRules, Impact, PlayedFrame, ProtectionFrames, State, Warning, WarningSound,
 };
 use serde::Deserialize;
 use types::WholeEnergy;
@@ -88,7 +87,7 @@ impl From<Snapshot> for State {
                 whole: value.energy_whole,
                 fraction: value.energy_fraction,
             },
-            pending_loss: EnergyLoss {
+            pending_loss: EnergyAmount {
                 whole: value.pending_whole,
                 fraction: value.pending_fraction,
             },
@@ -132,10 +131,12 @@ fn restored(state: State) -> Result<State, Box<dyn std::error::Error>> {
 }
 
 impl Vector {
-    fn rules(&self) -> Rules {
-        self.rules.as_ref().map_or(Rules::REFERENCE, |rules| Rules {
-            warning_threshold: rules.warning_threshold,
-        })
+    fn rules(&self) -> HealthRules {
+        self.rules
+            .as_ref()
+            .map_or(HealthRules::REFERENCE, |rules| HealthRules {
+                warning_threshold: rules.warning_threshold,
+            })
     }
 }
 
@@ -175,7 +176,7 @@ fn verify_frame(vector: &Vector, start: State) -> Result<State, Box<dyn std::err
             next.state.pending_loss,
             next.warning_sound
         ),
-        (played.state.energy, EnergyLoss::ZERO, WarningSound::None),
+        (played.state.energy, EnergyAmount::ZERO, WarningSound::None),
         "{id} following frame"
     );
     Ok(played.state)
@@ -325,7 +326,7 @@ fn independent_state(whole: u16, fraction: u16, warning: Warning) -> Result<Stat
             whole: WholeEnergy::try_from(whole)?,
             fraction,
         },
-        pending_loss: EnergyLoss::ZERO,
+        pending_loss: EnergyAmount::ZERO,
         warning,
         protection: ProtectionFrames::ZERO,
     })
@@ -334,7 +335,7 @@ fn independent_state(whole: u16, fraction: u16, warning: Warning) -> Result<Stat
 fn check_independent_loss(mut state: State, pending: u16, fraction: u16) -> TestResult {
     let energy = state.energy;
     let warning = state.warning;
-    state.pending_loss = EnergyLoss {
+    state.pending_loss = EnergyAmount {
         whole: WholeEnergy::try_from(pending)?,
         fraction,
     };
@@ -343,13 +344,13 @@ fn check_independent_loss(mut state: State, pending: u16, fraction: u16) -> Test
     let mut fresh = restored(state)?;
     assert_eq!(fresh, state);
     for threshold in [0, 30, 32767] {
-        let rules = Rules {
+        let rules = HealthRules {
             warning_threshold: WholeEnergy::try_from(threshold)?,
         };
         fresh = restored(state)?;
         let played = state.play_frame(Impact::Absent, &rules);
         assert_eq!(fresh.play_frame(Impact::Absent, &rules), played);
-        assert_eq!(played.state.pending_loss, EnergyLoss::ZERO);
+        assert_eq!(played.state.pending_loss, EnergyAmount::ZERO);
         assert_eq!(restored(played.state)?, played.state);
     }
     Ok(())
@@ -377,7 +378,7 @@ fn excess_fractional_loss_clears_nonzero_starting_fraction() -> TestResult {
             whole: WholeEnergy::ZERO,
             fraction: 1,
         },
-        pending_loss: EnergyLoss {
+        pending_loss: EnergyAmount {
             whole: WholeEnergy::ZERO,
             fraction: 2,
         },
@@ -385,7 +386,7 @@ fn excess_fractional_loss_clears_nonzero_starting_fraction() -> TestResult {
         protection: ProtectionFrames::HIT_GRANT,
     };
 
-    let played = state.play_frame(Impact::Absent, &Rules::REFERENCE);
+    let played = state.play_frame(Impact::Absent, &HealthRules::REFERENCE);
     assert_eq!(
         played.state,
         State {
@@ -393,7 +394,7 @@ fn excess_fractional_loss_clears_nonzero_starting_fraction() -> TestResult {
                 whole: WholeEnergy::ZERO,
                 fraction: 0,
             },
-            pending_loss: EnergyLoss {
+            pending_loss: EnergyAmount {
                 whole: WholeEnergy::ZERO,
                 fraction: 0,
             },
@@ -408,11 +409,11 @@ fn excess_fractional_loss_clears_nonzero_starting_fraction() -> TestResult {
 
 #[test]
 fn checked_ranges() -> TestResult {
-    assert_eq!(Rules::REFERENCE.warning_threshold.get(), 30);
+    assert_eq!(HealthRules::REFERENCE.warning_threshold.get(), 30);
     assert_eq!(WholeEnergy::MAX.get(), 32767);
     assert!(WholeEnergy::new(32768).is_none());
-    assert!(toml::from_str::<Rules>("warning_threshold = 32768").is_err());
-    assert!(toml::from_str::<Rules>("warning_threshold = -1").is_err());
+    assert!(toml::from_str::<HealthRules>("warning_threshold = 32768").is_err());
+    assert!(toml::from_str::<HealthRules>("warning_threshold = -1").is_err());
     let state = independent_state(32767, 65535, Warning::On)?;
     let text = toml::to_string(&state)?;
     assert!(toml::from_str::<State>(&text.replace("32767", "32768")).is_err());
@@ -432,7 +433,7 @@ fn checked_ranges() -> TestResult {
 #[test]
 fn a_frame_spent_without_protection_leaves_none() -> TestResult {
     let state = independent_state(99, 0, Warning::Off)?;
-    let played = state.play_frame(Impact::Absent, &Rules::REFERENCE);
+    let played = state.play_frame(Impact::Absent, &HealthRules::REFERENCE);
     assert_eq!(played.protection_drawn, ProtectionFrames::ZERO);
     assert_eq!(played.state.protection, ProtectionFrames::ZERO);
     Ok(())

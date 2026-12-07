@@ -1,5 +1,5 @@
 use crate::movement::rows::{Drift, FORWARD, Moves, seen};
-use crate::movement::rules::{Gait, Limits, Rules};
+use crate::movement::rules::{Gait, Limits, MovementRules};
 use crate::movement::tick::Tick;
 use crate::movement::vertical::Contact;
 use types::button::{RUN, SIDES};
@@ -147,7 +147,7 @@ impl Run {
         }
     }
 
-    pub(crate) fn pushed(&mut self, r: &Rules) {
+    pub(crate) fn pushed(&mut self, r: &MovementRules) {
         if self.carry == Carry::CarriesOn {
             self.speed -= self.speed.min(r.push_brake);
         } else {
@@ -201,7 +201,7 @@ impl Run {
         }
     }
 
-    fn gain(&mut self, limits: Limits, r: &Rules) -> bool {
+    fn gain(&mut self, limits: Limits, r: &MovementRules) -> bool {
         let sum = self.speed + limits.step;
         self.speed = r.cap(sum, limits.top);
         self.speed != sum
@@ -220,7 +220,7 @@ impl Run {
         Stride::SpeedAndDash
     }
 
-    fn grow_dash(&mut self, cap: Fixed, r: &Rules) {
+    fn grow_dash(&mut self, cap: Fixed, r: &MovementRules) {
         let ((p, s), (cp, cs)) = (self.dash.words(), cap.words());
         self.dash = if part_below(p, cp) || part_below(s, cs) {
             self.dash + r.dash_gain

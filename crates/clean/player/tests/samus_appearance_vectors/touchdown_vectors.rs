@@ -1,5 +1,6 @@
 use player::appearance::{
-    Air, DustArrival, DustClip, DustDrawing, HerMoves, LandingAtmosphereCleared, UnsupportedAir,
+    Air, AppearanceMoves, DustArrival, DustClip, DustDrawing, LandingAtmosphereCleared,
+    UnsupportedAir,
 };
 use serde::Deserialize;
 use types::Side;
@@ -47,14 +48,14 @@ const VIEW: [u16; 2] = [0, 0];
 
 impl ArrivalVector {
     fn run(&self) {
-        let moves = self
-            .moves
-            .as_ref()
-            .map_or(HerMoves::Held, |moves| HerMoves::Moved {
-                pose_change: moves.pose_change.as_deref().map(figure),
-                centre: point(moves.centre),
-                touchdown: moves.touchdown,
-            });
+        let moves =
+            self.moves
+                .as_ref()
+                .map_or(AppearanceMoves::Held, |moves| AppearanceMoves::Moved {
+                    pose_change: moves.pose_change.as_deref().map(figure),
+                    centre: point(moves.centre),
+                    touchdown: moves.touchdown,
+                });
         let content = ArtContent {
             half_heights: self
                 .half_heights
@@ -136,7 +137,7 @@ enum AirName {
 fn touchdown_atmosphere_vectors() {
     let (file, _) = read_file();
     for vector in &file.touchdown_atmosphere {
-        let moves = HerMoves::Moved {
+        let moves = AppearanceMoves::Moved {
             pose_change: None,
             centre: point(VIEW),
             touchdown: vector.touchdown,

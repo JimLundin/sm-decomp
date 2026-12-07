@@ -16,7 +16,7 @@ impl super::State {
         rules: &Rules,
     ) -> types::WholeEnergy {
         player::health::State {
-            pending_loss: player::health::EnergyLoss::ZERO,
+            pending_loss: player::health::EnergyAmount::ZERO,
             ..self.health
         }
         .play_frame(impact(hit), &rules.health)

@@ -7,6 +7,9 @@ lazy from pathlib import PurePath
 
 from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
+SHOWN_FAILURES = 5
+FAILURE_WIDTH = 200
+
 
 @dataclass(frozen=True, slots=True)
 class CargoTarget:
@@ -195,6 +198,18 @@ class Receipt:
                     f"receipts = [{digests}]",
                 ))
         return "\n".join((*lines, ""))
+
+
+def failed_line(failures: Sequence[str]) -> str:
+    shown = FrozenList(
+        failure
+        if len(failure) <= FAILURE_WIDTH
+        else f"{failure[: FAILURE_WIDTH - 3]}..."
+        for failure in failures[:SHOWN_FAILURES]
+    )
+    rest = len(failures) - len(shown)
+    more = f"; {rest} more" if rest else ""
+    return f"Failed {len(failures)}: {'; '.join(shown)}{more}"
 
 
 def quote(value: str) -> str:

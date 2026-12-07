@@ -36,7 +36,7 @@ impl Frames {
     pub const LAST: Self = Self(1);
 
     #[must_use]
-    pub const fn slowed(self, slowdown: Slowdown) -> Self {
+    pub const fn slowed(self, slowdown: ClipSlowdown) -> Self {
         Self(self.0.saturating_add(slowdown.get()))
     }
 }
@@ -77,10 +77,10 @@ impl Hold {
 }
 
 bounded_quantity! {
-    pub struct Slowdown(Bounded<u8, 0, MOST_SLOWDOWN>) as u8;
+    pub struct ClipSlowdown(Bounded<u8, 0, MOST_SLOWDOWN>) as u8;
 }
 
-impl Slowdown {
+impl ClipSlowdown {
     pub const NONE: Self = Self(Bounded::LOWEST);
 }
 

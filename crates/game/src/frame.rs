@@ -4,7 +4,7 @@ pub mod zebes;
 use crate::World;
 use enum_map::{Enum, EnumMap};
 use player::appearance;
-use player::movement::Rules as MovementRules;
+use player::movement::MovementRules;
 
 use super::{
     AdmissionFault, AppearanceContent, ProductionFault, Unsupported, animation, camera_semantic,
@@ -29,8 +29,8 @@ pub struct Content {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Rules {
-    pub movement: player::movement::Rules,
-    pub appearance: player::appearance::Rules,
+    pub movement: player::movement::MovementRules,
+    pub appearance: player::appearance::AppearanceRules,
     pub camera: camera::Rules,
 }
 
@@ -38,7 +38,7 @@ impl Default for Rules {
     fn default() -> Self {
         Self {
             movement: MovementRules::default(),
-            appearance: appearance::Rules::VANILLA,
+            appearance: appearance::AppearanceRules::VANILLA,
             camera: camera::Rules::REFERENCE,
         }
     }
@@ -48,7 +48,7 @@ impl Default for Rules {
 pub struct Borrowed<'a> {
     pub movement: Option<MovementFrame<'a>>,
     pub connected: Option<connected::FrameInput<'a>>,
-    pub appearance: Option<&'a player::appearance::Frame>,
+    pub appearance: Option<&'a player::appearance::AppearanceFrame>,
     pub camera: Option<&'a camera::Frame<'a>>,
 }
 

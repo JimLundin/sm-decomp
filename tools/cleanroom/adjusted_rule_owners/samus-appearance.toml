@@ -6,15 +6,15 @@ test = "every_vector_passes"
 # Reviewed ownership of vector-format rule subtrees by Parameter entry.
 # Remove the whole subtree to restore reference semantics at the vector adapter.
 [owners]
-# Breathing: docs/behaviours/samus-appearance.md:175; crates/clean/player/tests/samus_appearance_vectors/main.rs:325
+# Breathing: docs/behaviours/samus-appearance.md:175; crates/clean/player/tests/samus_appearance_vectors/main.rs:326
 breathing_threshold = ["Breathing"]
-# StandingRestart: docs/behaviours/samus-appearance.md:284; crates/clean/player/tests/samus_appearance_vectors/main.rs:325
+# StandingRestart: docs/behaviours/samus-appearance.md:284; crates/clean/player/tests/samus_appearance_vectors/main.rs:326
 restart_frames = ["StandingRestart"]
-# FastFall: docs/behaviours/samus-appearance.md:327; crates/clean/player/tests/samus_appearance_vectors/main.rs:325
+# FastFall: docs/behaviours/samus-appearance.md:327; crates/clean/player/tests/samus_appearance_vectors/main.rs:326
 fast_fall_speed = ["FastFall"]
-# FastFall: docs/behaviours/samus-appearance.md:327; crates/clean/player/tests/samus_appearance_vectors/main.rs:325
+# FastFall: docs/behaviours/samus-appearance.md:327; crates/clean/player/tests/samus_appearance_vectors/main.rs:326
 fast_fall_frames = ["FastFall"]
-# RisingHold: docs/behaviours/samus-appearance.md:347; crates/clean/player/tests/samus_appearance_vectors/main.rs:325
+# RisingHold: docs/behaviours/samus-appearance.md:347; crates/clean/player/tests/samus_appearance_vectors/main.rs:326
 rising_frames = ["RisingHold"]
-# BoostStages: docs/behaviours/samus-appearance.md:385; crates/clean/player/tests/samus_appearance_vectors/main.rs:325
+# BoostStages: docs/behaviours/samus-appearance.md:385; crates/clean/player/tests/samus_appearance_vectors/main.rs:326
 laps_per_stage = ["BoostStages"]

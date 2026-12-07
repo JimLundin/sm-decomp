@@ -1,7 +1,7 @@
 #![cfg(test)]
 
 use core::num::Wrapping;
-use player::movement::{Frame, Outcome, Refused, Rules, Samus, Unmoved};
+use player::movement::{MovementFrame, MovementRules, Outcome, Refused, Samus, Unmoved};
 use types::{
     Block, Buttons, Cell, Facing, Hitbox, Pair, Parity, Pose, Position, Radius, Set, Span,
     SpanLength, Sprite, Way, World,
@@ -58,9 +58,9 @@ fn first_step(room: &SolidRoom) -> Result<Outcome, Unmoved<Overread>> {
         y: Wrapping(21),
     };
     let mut body = |_: Pose| narrow;
-    let frame = Frame {
+    let frame = MovementFrame {
         view_left: Wrapping(0),
-        getaway_slowdown: player::movement::Slowdown::NONE,
+        getaway_slowdown: player::movement::GetawaySlowdown::NONE,
         getaway_carry: types::ZERO,
         sprite_before_movement: Sprite::Plain,
         cinematic_active: false,
@@ -73,7 +73,7 @@ fn first_step(room: &SolidRoom) -> Result<Outcome, Unmoved<Overread>> {
         parity: Parity::Even,
         cannon_heading: &|_| None,
     };
-    let rules = Rules::default();
+    let rules = MovementRules::default();
     let moves = samus.moves(&frame, &mut body, room, &rules)?;
     Ok(samus.react(moves, None)?)
 }

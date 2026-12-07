@@ -4,10 +4,8 @@ use crate::production::animation;
 use crate::production::connected::inputs::Inputs;
 use crate::production::world::Refusal;
 use core::num::Wrapping;
-use player::appearance::{Ahead, DashReport, Figure, MissingClip, MoveEvent};
-use player::movement::{
-    Dashing, DrawnJumpHistory, JumpButton, JumpHeld, Outcome, StandingAnimation, Unmoved, WallTest,
-};
+use player::appearance::{Ahead, Figure, MissingClip};
+use player::movement::{DrawnJumpHistory, JumpButton, JumpHeld, Outcome, Unmoved};
 use serde::{Deserialize, Serialize};
 use types::{Parts, Pose, Px, Set};
 
@@ -25,7 +23,7 @@ impl State {
         Her {
             samus: self.movement,
             outcome: None,
-            push_at_draw: player::appearance::PushTime(self.movement.knockback.time_left.frames()),
+            push_at_draw: self.movement.knockback.time_left,
             appearance: self.appearance,
             figure: self.figure,
             colours: None,
@@ -49,14 +47,6 @@ impl State {
     }
 }
 
-pub(super) const fn jump_button(held: types::Buttons) -> JumpButton {
-    if held.any(types::button::JUMP) {
-        JumpButton::Held
-    } else {
-        JumpButton::Up
-    }
-}
-
 #[derive(Clone, Copy)]
 pub(super) struct TurnInputs {
     pub held: types::Buttons,
@@ -68,9 +58,9 @@ pub(super) struct TurnInputs {
     pub activities: Set<player::appearance::Activity>,
     pub charge: player::appearance::Charge,
     pub hurt: player::appearance::PulseObservations,
-    pub item_controls: player::appearance::ItemControls,
+    pub item_controls: types::item_controls::ItemControlOutcome,
     pub view_left: Px,
-    pub getaway_slowdown: player::movement::Slowdown,
+    pub getaway_slowdown: player::movement::GetawaySlowdown,
     pub getaway_carry: types::Fixed,
 }
 
@@ -89,9 +79,9 @@ impl From<&Inputs> for TurnInputs {
                 suit: player::appearance::Reading::Read(inputs.suit),
                 grapple: player::appearance::Reading::Read(inputs.grapple),
             },
-            item_controls: player::appearance::ItemControls::Skipped,
+            item_controls: types::item_controls::ItemControlOutcome::Skipped,
             view_left: Wrapping(0),
-            getaway_slowdown: player::movement::Slowdown::NONE,
+            getaway_slowdown: player::movement::GetawaySlowdown::NONE,
             getaway_carry: types::ZERO,
         }
     }
@@ -101,8 +91,8 @@ impl From<&Inputs> for TurnInputs {
 pub struct TurnContent<'a> {
     pub movement: &'a super::MovementContent,
     pub appearance: &'a super::AppearanceContent,
-    pub movement_rules: &'a player::movement::Rules,
-    pub appearance_rules: &'a player::appearance::Rules,
+    pub movement_rules: &'a player::movement::MovementRules,
+    pub appearance_rules: &'a player::appearance::AppearanceRules,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -112,7 +102,7 @@ pub struct GetawayPass;
 pub struct GetawayInputs {
     pub view_left: Px,
     pub pass: Option<GetawayPass>,
-    pub slowdown: player::movement::Slowdown,
+    pub slowdown: player::movement::GetawaySlowdown,
     pub carry: types::Fixed,
 }
 
@@ -189,7 +179,7 @@ impl State {
             moved.request_getaway();
         }
         let outcome = her.outcome.clone().ok_or(Fault::Geometry)?;
-        self.played(moved, &her, jump_button(inputs.held));
+        self.played(moved, &her, JumpButton::of(inputs.held));
         Ok(outcome)
     }
 
@@ -202,12 +192,10 @@ impl State {
     ) -> Result<(Her, T), Fault> {
         let start = self.figure;
         let (samus, outcome, between) = self.movement(inputs, world, &content, between)?;
-        let push_at_draw = player::appearance::PushTime(self.movement.knockback.time_left.frames())
-            .at_the_draw(
-                between
-                    .hit
-                    .and_then(|hit| core::num::NonZeroU8::new(hit.push().push.frames())),
-            );
+        let push_at_draw = player::appearance::push_at_the_draw(
+            self.movement.knockback.time_left,
+            between.hit.map(|hit| hit.push().push),
+        );
         let after = Figure {
             pose: samus.pose,
             sprite: outcome.sprite,
@@ -264,7 +252,7 @@ impl State {
             })
         };
         let heading = |pose| content.movement.cannon_heading(pose);
-        let frame = player::movement::Frame {
+        let frame = player::movement::MovementFrame {
             sprite_before_movement: start.sprite,
             cinematic_active: inputs.activities[player::appearance::Activity::Cinematic],
             pad: inputs.held,
@@ -308,7 +296,7 @@ pub(super) struct Between<T> {
 pub(super) struct Her {
     pub(super) samus: player::movement::Samus,
     pub(super) outcome: Option<Outcome>,
-    pub(super) push_at_draw: player::appearance::PushTime,
+    pub(super) push_at_draw: types::PushFrames,
     appearance: player::appearance::AppearanceState,
     figure: Figure,
     pub(super) colours: Option<render::RowColours>,
@@ -393,23 +381,11 @@ fn turn_animation_inputs(
     inputs: TurnInputs,
     energy: types::WholeEnergy,
 ) -> player::appearance::Inputs {
-    let mut moves = Set::default();
-    moves[MoveEvent::StandingRestart] = outcome.standing_animation == StandingAnimation::Restarts;
-    moves[MoveEvent::WallJumpReadied] = outcome.wall_test == WallTest::Readied;
-    moves[MoveEvent::HandedOver] = outcome.handed_over;
-    moves[MoveEvent::PushStarted] = outcome.push_started;
-    moves[MoveEvent::ForcedRecoil] =
-        outcome.deferred_motion == player::movement::DeferredMotion::Clear;
     player::appearance::Inputs {
         figure: start,
         figure_after: after,
-        moves,
-        dash: DashReport {
-            dashing_after_moves: outcome.dashing_after_moves == Dashing::On,
-            began: outcome.dash_began,
-            lost: outcome.dash_lost,
-        }
-        .dash(),
+        moves: outcome.appearance_moves(),
+        dash: outcome.dash.dash(),
         run_held: inputs.held.any(types::button::RUN),
         heading_down: outcome.heading_down,
         vertical_speed: outcome.vertical_speed_after_moves,

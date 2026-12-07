@@ -1,6 +1,6 @@
 use crate::movement::rows::Met;
-use crate::movement::rules::Rules;
-use crate::movement::tick::Frame;
+use crate::movement::rules::MovementRules;
+use crate::movement::tick::MovementFrame;
 use core::num::Wrapping;
 use types::button::JUMP;
 use types::{Action, Buttons, Pose};
@@ -23,11 +23,11 @@ impl JumpHeld {
         before: FrameBefore::Other,
     };
 
-    fn presses(self, r: &Rules) -> bool {
+    fn presses(self, r: &MovementRules) -> bool {
         self.before == FrameBefore::LandedOrEnded && counts(self.frames, r)
     }
 
-    pub(crate) fn pressed(self, pressed: Buttons, r: &Rules) -> Buttons {
+    pub(crate) fn pressed(self, pressed: Buttons, r: &MovementRules) -> Buttons {
         if self.presses(r) {
             Buttons(pressed.0 | JUMP.0)
         } else {
@@ -37,8 +37,8 @@ impl JumpHeld {
 
     pub(crate) fn then(
         self,
-        r: &Rules,
-        f: &Frame,
+        r: &MovementRules,
+        f: &MovementFrame,
         previous: JumpButton,
         before: FrameBefore,
     ) -> Self {
@@ -69,11 +69,12 @@ pub enum JumpButton {
 }
 
 impl JumpButton {
-    const fn of(pad: Buttons) -> Self {
+    #[must_use]
+    pub const fn of(pad: Buttons) -> Self {
         if pad.any(JUMP) { Self::Held } else { Self::Up }
     }
 
-    pub(crate) const fn previous_draw(f: &Frame) -> Self {
+    pub(crate) const fn previous_draw(f: &MovementFrame) -> Self {
         if f.pressed.any(JUMP) {
             Self::Up
         } else {
@@ -95,7 +96,7 @@ impl DrawnJumpHistory {
     }
 }
 
-fn counts(frames: Wrapping<u16>, r: &Rules) -> bool {
+fn counts(frames: Wrapping<u16>, r: &MovementRules) -> bool {
     r.held_through.contains(&frames.0) || r.held_long.contains(&frames.0)
 }
 

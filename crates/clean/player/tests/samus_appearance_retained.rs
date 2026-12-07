@@ -2,15 +2,15 @@
 
 use enum_map::EnumMap;
 use player::appearance::{
-    Activity, Animation, AppearanceContent, AppearanceState, CannonDelay, Charge,
-    ChargeGlowPosition, Clip, ColourSequences, Control, ControlEligibility, Dash, Figure, Frame,
-    FrameOutputs, FramePart, Frames, GrappleActivity, Hold, HurtCount, Inputs, Instruction,
-    ItemControlAnswer, ItemControls, Laps, LapsLeft, Liquid, MoveEvent, Pace, Paces,
-    PaletteObservations, PaletteOpportunity, Playhead, PulseColours, PulseObservations, Reading,
-    RoomColours, Rules, ShownFrames, Sound, SoundQueue, SoundsWaiting, Step, Suit, VisorDelay,
-    VisorStep, update,
+    Activity, Animation, AppearanceContent, AppearanceFrame, AppearanceRules, AppearanceState,
+    CannonDelay, Charge, ChargeGlowPosition, Clip, ColourSequences, Control, Dash, Figure,
+    FrameOutputs, FramePart, Frames, GrappleActivity, Hold, HurtCount, Inputs, Instruction, Laps,
+    LapsLeft, Liquid, MoveEvent, Pace, Paces, PaletteObservations, PaletteOpportunity, Playhead,
+    PulseColours, PulseObservations, Reading, RoomColours, ShownFrames, Sound, SoundQueue,
+    SoundsWaiting, Step, Suit, VisorDelay, VisorStep, update,
 };
 use render::{Colour, RowColours};
+use types::item_controls::{ItemControlAnswer, ItemControlOutcome};
 use types::{
     Action, Aim, Body, BoostStage, Facing, Gun, Item, Legs, Pose, QueueAllowance, Set, Sprite,
     WholeEnergy, ZERO, set_of,
@@ -127,11 +127,11 @@ fn inputs(figure: Figure, figure_after: Figure) -> Inputs {
     }
 }
 
-fn frame<const N: usize>(inputs: Inputs, parts: [FramePart; N]) -> Frame {
-    Frame {
+fn frame<const N: usize>(inputs: Inputs, parts: [FramePart; N]) -> AppearanceFrame {
+    AppearanceFrame {
         inputs,
         parts: set_of(parts),
-        item_controls: ItemControls::Skipped,
+        item_controls: ItemControlOutcome::Skipped,
         palette: PaletteOpportunity::Absent,
     }
 }
@@ -147,9 +147,14 @@ fn on_contact(stage: BoostStage, laps_left: LapsLeft) -> Animation {
     }
 }
 
-fn play(state: AppearanceState, frame: &Frame) -> (AppearanceState, FrameOutputs) {
-    update(state, frame, &OneClip::of(stride_clip()), &Rules::VANILLA)
-        .expect("expected a clip for every figure")
+fn play(state: AppearanceState, frame: &AppearanceFrame) -> (AppearanceState, FrameOutputs) {
+    update(
+        state,
+        frame,
+        &OneClip::of(stride_clip()),
+        &AppearanceRules::VANILLA,
+    )
+    .expect("expected a clip for every figure")
 }
 
 fn asked(outputs: &FrameOutputs) -> Vec<Sound> {
@@ -245,7 +250,7 @@ fn frames_shown_are_checked_and_counted_as_shown() {
         Some(126),
         "expected 126 frames built"
     );
-    let vanilla = Rules::VANILLA;
+    let vanilla = AppearanceRules::VANILLA;
     let counts = [
         vanilla.restart_frames,
         vanilla.fast_fall_frames,
@@ -255,14 +260,14 @@ fn frames_shown_are_checked_and_counted_as_shown() {
     assert_eq!(counts, [15, 7, 3], "expected the spec's frames shown");
     let text = toml::to_string(&vanilla).expect("expected the tuning to save");
     assert_eq!(
-        toml::from_str::<Rules>(&text).expect("expected the tuning to restore"),
+        toml::from_str::<AppearanceRules>(&text).expect("expected the tuning to restore"),
         vanilla,
         "expected the tuning restored as saved"
     );
     let beyond = text.replace("restart_frames = 15", "restart_frames = 127");
     assert_ne!(beyond, text, "expected restart_frames saved as 15: {text}");
     assert!(
-        toml::from_str::<Rules>(&beyond).is_err(),
+        toml::from_str::<AppearanceRules>(&beyond).is_err(),
         "expected a restored 127 frames refused"
     );
 }
@@ -316,7 +321,7 @@ fn a_contact_on_a_control_is_none() {
         appearance(animation),
         &frame(inputs(running, running), [FramePart::Movement]),
         &OneClip::of(clip),
-        &Rules::VANILLA,
+        &AppearanceRules::VANILLA,
     )
     .expect("expected a clip for every figure");
     assert_eq!(outputs.contact, None, "expected no contact on a control");
@@ -410,11 +415,11 @@ fn a_frame_plays_on_from_her_initialization() {
 #[test]
 fn item_controls_play_on_from_her_initialization() {
     let standing = upright(Action::Still);
-    let frame = Frame {
-        item_controls: ItemControls::Ran(ItemControlAnswer {
+    let frame = AppearanceFrame {
+        item_controls: ItemControlOutcome::Ran(ItemControlAnswer {
             before: None,
             after: None,
-            eligibility: ControlEligibility::Eligible,
+            eligible: true,
         }),
         ..frame(inputs(standing, standing), [FramePart::Initialization])
     };
@@ -530,7 +535,7 @@ fn the_pushs_poses_start_their_clips_as_any_pose_does() {
         hurt_count: HurtCount::NONE,
         ..appearance(on_contact(BoostStage::Stage0, LapsLeft::WithoutBooster))
     };
-    let first = Frame {
+    let first = AppearanceFrame {
         palette,
         ..frame(pushed, [FramePart::Movement])
     };
@@ -550,7 +555,7 @@ fn the_pushs_poses_start_their_clips_as_any_pose_does() {
         [Sound::Footstep],
         "expected the stride's sound alone"
     );
-    let second = Frame {
+    let second = AppearanceFrame {
         palette,
         ..frame(inputs(recoiling, leaping), [FramePart::Movement])
     };

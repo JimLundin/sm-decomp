@@ -71,6 +71,11 @@ def part_report(label: str, status: int, log: str) -> str:
     return "\n".join((f"::error::{label} failed with exit {status}", *lines))
 
 
+def last_line(label: str, log: str) -> str:
+    *_, last = ("no output", *filter(str.strip, log.splitlines()))
+    return f"{label}: {last.strip()}"
+
+
 def merge(
     binary: str, logs: PurePath, receipt: str, count: int
 ) -> FrozenList[str]:

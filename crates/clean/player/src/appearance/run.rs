@@ -2,7 +2,7 @@ use types::{Action, BoostStage, Item};
 
 use crate::appearance::clip::{Clip, Hold, Pace, Paces, Step};
 use crate::appearance::inputs::{Inputs, SoundsWaiting};
-use crate::appearance::rules::Rules;
+use crate::appearance::rules::AppearanceRules;
 use crate::appearance::state::{Animation, LapsLeft};
 
 #[must_use]
@@ -45,7 +45,7 @@ pub fn boosting_lap_stage(waiting: SoundsWaiting) -> BoostStage {
 }
 
 #[must_use]
-pub fn dash_began(animation: Animation, inputs: &Inputs, rules: &Rules) -> Animation {
+pub fn dash_began(animation: Animation, inputs: &Inputs, rules: &AppearanceRules) -> Animation {
     if !inputs.dash.began() {
         return animation;
     }

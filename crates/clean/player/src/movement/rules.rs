@@ -71,7 +71,7 @@ pub struct Bounce {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct Rules {
+pub struct MovementRules {
     pub speed_cap: SpeedCap,
     pub speeds: Speeds,
     pub brake: Fixed,
@@ -104,7 +104,7 @@ pub struct Rules {
     pub leap: Limits,
 }
 
-const VANILLA: Rules = Rules {
+const VANILLA: MovementRules = MovementRules {
     speed_cap: SpeedCap::Wordwise,
     speeds: Speeds {
         running: Limits {
@@ -195,13 +195,13 @@ const VANILLA: Rules = Rules {
     },
 };
 
-impl Default for Rules {
+impl Default for MovementRules {
     fn default() -> Self {
         VANILLA
     }
 }
 
-impl Rules {
+impl MovementRules {
     #[must_use]
     pub const fn limits(&self, gait: Gait) -> Limits {
         let s = &self.speeds;
