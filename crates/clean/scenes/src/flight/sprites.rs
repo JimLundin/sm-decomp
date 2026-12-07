@@ -1,10 +1,10 @@
 use core::num::Wrapping;
 
-use crate::flight::{DriftingSprite, FlightSprites, SpriteWrap, VortexProgram};
+use crate::flight::state::{DriftingSprite, FlightSprites, SpriteWrap, VortexProgram};
 use types::program::{self, Cursor};
 use types::{Fixed, Pair, Parts, fixed};
 
-use crate::shows::FlightShowOwner;
+use crate::flight::shows::FlightShowOwner;
 
 const STAR_SPEED_RISE: i16 = 128;
 const SPEED_TO_FRACTION: i32 = 256;

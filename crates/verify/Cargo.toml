@@ -16,7 +16,6 @@ world_blocks = { path = "../clean/world_blocks" }
 world_camera = { path = "../clean/world_camera" }
 interface_hud = { path = "../clean/interface_hud" }
 shared_random = { path = "../clean/shared_random" }
-screens_flight = { path = "../clean/screens_flight" }
 screens_zebes = { path = "../clean/screens_zebes" }
 game_time = { path = "../clean/game_time" }
 effects = { path = "../clean/effects" }

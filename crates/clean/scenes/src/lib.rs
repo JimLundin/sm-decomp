@@ -4,6 +4,7 @@ pub mod boot;
 pub mod discovery;
 pub mod file_select;
 pub mod flashback;
+pub mod flight;
 pub mod intro;
 pub mod options;
 pub mod playback;

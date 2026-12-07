@@ -4,8 +4,8 @@ pub use picture::{Fault as PictureFault, publish};
 
 use super::frame;
 use crate::production::scene_mode;
-use screens_flight::flight::{Scene, State};
-use screens_flight::{FrameReport, MusicQueue, RandomDraws, Rules, step};
+use scenes::flight::state::{Scene, State};
+use scenes::flight::{FrameReport, MusicQueue, RandomDraws, Rules, step};
 use types::light::ScreenLight;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

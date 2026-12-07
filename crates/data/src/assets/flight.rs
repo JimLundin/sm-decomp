@@ -1,4 +1,4 @@
-pub use screens_flight::flight::{
+pub use scenes::flight::state::{
     Drift, Drifter, Keystroke, LabelPlace, LabelProgram, Look, PieceOffset, RushSpeed, Scene,
     SceneSetup, SceneTurn, SpriteLooks, SpritePlacement, SpriteWrap, TypedLetter, VortexLook,
     VortexProgram, WholePlace,
