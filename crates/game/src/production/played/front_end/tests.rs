@@ -2,7 +2,7 @@ use super::{
     Answers, Content, Counts, Fault, FileStart, FrameInput, Options, Rules, Screen, Screens, Sound,
     State,
 };
-use screens_boot::{DriverUpload, FinishedFrames, PowerOnStage};
+use scenes::boot::{DriverUpload, FinishedFrames, PowerOnStage};
 use screens_intro::{IntroContent, TrackReply};
 use types::file_select::Slot;
 use types::light::{Level, ScreenLight};
@@ -166,7 +166,7 @@ fn step(state: &mut State, frame: FrameInput) -> Result<Vec<Sound>, Fault> {
     state.step(frame, &Rules::REFERENCE, &content(), &NewGame)
 }
 
-fn power_on(state: &State) -> screens_boot::PowerOnState {
+fn power_on(state: &State) -> scenes::boot::PowerOnState {
     match *state {
         State::PowerOn(boot) => boot.model,
         State::Screens(_) => panic!("the title has begun"),

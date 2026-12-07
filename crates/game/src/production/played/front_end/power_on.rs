@@ -1,7 +1,7 @@
 use super::{Answers, Boot, Content, Fault, FrameInput, FrameReport, Rules, Screens, State};
 use crate::production::scene_mode;
 use game_mode::{ModeKind, SceneEnd};
-use screens_boot::{FrameWork, Outcome};
+use scenes::boot::{FrameWork, Outcome};
 
 pub(super) fn step(
     mut boot: Boot,
@@ -18,11 +18,11 @@ pub(super) fn step(
     if work == FrameWork::Finished {
         boot.oam_dma.upload_oam();
     }
-    let boot_end = screens_boot::FrameEnd {
+    let boot_end = scenes::boot::FrameEnd {
         work,
         upload: end.upload,
     };
-    match screens_boot::step(rules.power_on, boot.model, boot_end) {
+    match scenes::boot::step(rules.power_on, boot.model, boot_end) {
         Outcome::PowerOn(next) => {
             boot.model = next;
             Ok((

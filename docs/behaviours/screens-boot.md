@@ -156,18 +156,18 @@ dark shows `Blank(0)` at that frame end, and `Blank(15)` from the next.
 
 ## Source references
 
-- [src/fade.rs](../../crates/clean/screens_boot/src/fade.rs)
+- [src/boot/fade.rs](../../crates/clean/scenes/src/boot/fade.rs)
   - `LogoBrightens` (`LogoFade::Brightens`, module)
   - `LogoDims` (`LogoFade::Dims`, module)
   - `LogoHeld`
-- [src/frame.rs](../../crates/clean/screens_boot/src/frame.rs)
+- [src/boot/frame.rs](../../crates/clean/scenes/src/boot/frame.rs)
   - `Settling` (`Outcome::TitleBegins`)
-- [src/power_on.rs](../../crates/clean/screens_boot/src/power_on.rs)
+- [src/boot/power_on.rs](../../crates/clean/scenes/src/boot/power_on.rs)
   - `FramesCounted` (`frames_counted`)
   - `LogoHeld` (`logo_held`)
   - `QuietUntilTheLogo` (`quiet_until_the_logo`)
   - `SoundLoads` (`sound_loads`)
-- [src/rules.rs](../../crates/clean/screens_boot/src/rules.rs)
+- [src/boot/rules.rs](../../crates/clean/scenes/src/boot/rules.rs)
   - `LogoBrightens` (`Rules::fade_step`, `Rules::logo_brightens`)
   - `LogoDims` (`Rules::fade_step`, `Rules::logo_dims`)
   - `LogoHeld` (`REFERENCE_HOLD`, `Rules::hold`)

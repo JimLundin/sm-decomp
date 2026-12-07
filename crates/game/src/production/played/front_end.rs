@@ -19,7 +19,7 @@ use super::frame::Counts;
 use crate::state::video::DmaChannel;
 pub use game_mode::ModeKind;
 use game_mode::SceneEnd;
-use screens_boot::{DriverUpload, PowerOnState};
+use scenes::boot::{DriverUpload, PowerOnState};
 use screens_file_select::{FrameOfWork, SaveMemory};
 use screens_intro::{IntroContent, MusicRequest, TrackReply};
 use types::file_select::{FileSelectState, WayOut as FileSelectWayOut};
@@ -84,7 +84,7 @@ const fn finished(work: types::FrameEnd) -> u16 {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rules {
-    pub power_on: screens_boot::Rules,
+    pub power_on: scenes::boot::Rules,
     pub title: screens_title::Rules,
     pub file_select: screens_file_select::Rules,
     pub intro: screens_intro::Rules,
@@ -92,7 +92,7 @@ pub struct Rules {
 
 impl Rules {
     pub const REFERENCE: Self = Self {
-        power_on: screens_boot::Rules::REFERENCE,
+        power_on: scenes::boot::Rules::REFERENCE,
         title: screens_title::Rules::REFERENCE,
         file_select: screens_file_select::Rules::REFERENCE,
         intro: screens_intro::Rules::REFERENCE,

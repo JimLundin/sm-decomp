@@ -1,6 +1,6 @@
 #![cfg(test)]
 
-use screens_boot::{
+use scenes::boot::{
     DriverUpload, FinishedFrames, FrameEnd, FrameWork, HoldFrames, Level, Levels, Outcome,
     PowerOnStage, PowerOnState, Rules, ScreenLight, step,
 };

@@ -80,6 +80,7 @@ name = "shared-random"
 
 [[model]]
 name = "screens-boot"
+crate = "scenes"
 
 [[model]]
 name = "screens-arrival"

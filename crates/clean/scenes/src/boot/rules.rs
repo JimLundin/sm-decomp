@@ -1,6 +1,6 @@
 use types::light::{AtEnd, FadeRow, Levels, Pace, Way};
 
-use crate::state::HoldFrames;
+use crate::boot::state::HoldFrames;
 
 const REFERENCE_HOLD: HoldFrames = HoldFrames(120);
 
