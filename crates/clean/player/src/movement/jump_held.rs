@@ -69,7 +69,8 @@ pub enum JumpButton {
 }
 
 impl JumpButton {
-    const fn of(pad: Buttons) -> Self {
+    #[must_use]
+    pub const fn of(pad: Buttons) -> Self {
         if pad.any(JUMP) { Self::Held } else { Self::Up }
     }
 

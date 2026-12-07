@@ -320,7 +320,7 @@ impl State {
         self.prepare_play_tiles(uploads, content, camera.position());
 
         self.samus
-            .played(samus, &her, samus::jump_button(inputs.held));
+            .played(samus, &her, player::movement::JumpButton::of(inputs.held));
         self.station.pad_and_cover = pad_and_cover;
         self.camera = camera;
         self.passage.doors = doors.doors;
@@ -678,7 +678,7 @@ impl State {
             samus::passage_jump_draw(
                 &mut moved.jump_held,
                 &mut last_draw_jump,
-                samus::jump_button(inputs.held),
+                player::movement::JumpButton::of(inputs.held),
             );
         }
         last_draw_jump
