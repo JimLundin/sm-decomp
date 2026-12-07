@@ -19,5 +19,5 @@ pub enum OwnedState {
         world: Box<crate::World>,
         selection: crate::production::Selection,
     },
-    Progress(Box<run_progress::Progress>),
+    Progress(Box<session::progress::Progress>),
 }

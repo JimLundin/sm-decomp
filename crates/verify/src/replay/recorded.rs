@@ -400,7 +400,7 @@ fn recipe(
             Actual::Progress,
             ProductionSeed::Progress(Box::new(progress::decode(wram)?)),
             ProductionContent::Progress,
-            ProductionRules::Progress(run_progress::Rules::reference()),
+            ProductionRules::Progress(session::progress::Rules::reference()),
         ),
         _ => return Err(data_failure(None, "recorded production recipe")),
     };

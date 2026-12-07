@@ -57,7 +57,7 @@ fn room(
     data.extend(canonical::to_bytes(shadow));
     Ok(bytes("room", data))
 }
-fn progress_fields(progress: &run_progress::Progress, energy: u16) -> Observation {
+fn progress_fields(progress: &session::progress::Progress, energy: u16) -> Observation {
     let inventory = &progress.inventory;
     let supplies = &inventory.supplies;
     let reserve = supplies.reserve;
@@ -82,9 +82,9 @@ fn progress_fields(progress: &run_progress::Progress, energy: u16) -> Observatio
         ReserveMode::Manual => 2,
     };
     let maps = progress.maps.into_array().map(|status| match status {
-        run_progress::MapStatus::Unmapped => 0_u8,
-        run_progress::MapStatus::Downloaded => 1,
-        run_progress::MapStatus::OnArrival => 2,
+        session::progress::MapStatus::Unmapped => 0_u8,
+        session::progress::MapStatus::Downloaded => 1,
+        session::progress::MapStatus::OnArrival => 2,
     });
     let stations = progress
         .stations

@@ -9,7 +9,7 @@ rule = "comment"
 reason = "the mirror marker names SwitchClick at the start of draw_status_bar"
 
 [[exception]]
-path = "crates/clean/run_progress/src/inventory.rs"
+path = "crates/clean/session/src/progress/inventory.rs"
 rule = "comment"
 reason = "the mirror marker names TakingItems at the start of take"
 
@@ -304,7 +304,7 @@ rule = "record-format"
 reason = "the clean crate reads its vector file as untyped TOML until the clean crates adopt the standards' data rules"
 
 [[exception]]
-path = "crates/clean/run_progress/tests/checkpoint.rs"
+path = "crates/clean/session/tests/run_progress_checkpoint.rs"
 rule = "record-format"
 reason = "the clean crate reads its vector file as untyped TOML until the clean crates adopt the standards' data rules"
 

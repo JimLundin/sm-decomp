@@ -72,9 +72,9 @@ dependencies = [
  "player",
  "render",
  "rooms",
- "run_progress",
  "scenes",
  "serde",
+ "session",
  "sound",
  "tilemap",
  "types",
@@ -152,7 +152,6 @@ dependencies = [
  "player",
  "render",
  "rooms",
- "run_progress",
  "save_files",
  "scenes",
  "serde",
@@ -303,17 +302,6 @@ dependencies = [
  "render",
  "serde",
  "tilemap",
- "toml",
- "types",
- "vector_file",
-]
-
-[[package]]
-name = "run_progress"
-version = "0.1.0"
-dependencies = [
- "enum-map",
- "serde",
  "toml",
  "types",
  "vector_file",
@@ -569,7 +557,6 @@ dependencies = [
  "player",
  "render",
  "rooms",
- "run_progress",
  "save_files",
  "scenes",
  "serde",

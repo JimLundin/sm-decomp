@@ -55,7 +55,7 @@ impl State {
                 ),
                 health: player::health::State::start_of_play(energy),
                 hud,
-                progress: run_progress::Progress::default(),
+                progress: session::progress::Progress::default(),
                 passage: super::passage::State {
                     doors: Doors::Play,
                     awaiting_actors: false,

@@ -14,7 +14,7 @@ use data::level::{BlockKind, ScrollArea};
 use data::plm::PlmKind;
 use data::room::Area;
 use rooms::doors::{COLOURS, DoorCell, Palette, RoomCall, Unlisted};
-use run_progress::{EnteredRoom, Progress, RoomStates, Version};
+use session::progress::{EnteredRoom, Progress, RoomStates, Version};
 use types::DoorwayId;
 use types::{BossKind, Item, Pair, Px, RandomSequence, Side};
 
@@ -657,7 +657,7 @@ fn contents(
 #[must_use]
 pub fn suit<'a>(
     rooms: &'a Rooms,
-    inventory: &run_progress::Inventory,
+    inventory: &session::progress::Inventory,
 ) -> &'a data::assets::art::RowColours {
     let suits = &rooms.samus.suits;
     let on = &inventory.items_switched_on;

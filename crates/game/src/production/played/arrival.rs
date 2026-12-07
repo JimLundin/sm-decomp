@@ -287,7 +287,7 @@ pub fn start(start: &data::assets::start::NewGame) -> Start {
     }
 }
 
-fn suit(content: &Content, inventory: &run_progress::Inventory) -> SuitColours {
+fn suit(content: &Content, inventory: &session::progress::Inventory) -> SuitColours {
     SuitColours(*crate::production::room_loading::suit(
         &content.rooms,
         inventory,

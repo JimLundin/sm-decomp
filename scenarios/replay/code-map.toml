@@ -230,7 +230,7 @@ targets = [
 [[rule]]
 id = "run-progress/EventsHappen"
 targets = [
-  { role = "model", path = "crates/clean/run_progress/src/report.rs" },
+  { role = "model", path = "crates/clean/session/src/progress/report.rs" },
   { role = "adapter", path = "crates/game/src/production/entries.rs" },
 ]
 

@@ -5,8 +5,8 @@ use enum_map::EnumMap;
 use serde::{Deserialize, Serialize};
 use types::{Area, BossKind, DoorId, Event, LocationId, Set, StationId, bounded_quantity};
 
-use crate::inventory::Inventory;
-use crate::places::{MapStatus, Remembered};
+use crate::progress::inventory::Inventory;
+use crate::progress::places::{MapStatus, Remembered};
 
 pub type Count = num::Wrapping<u16>;
 

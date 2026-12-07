@@ -7,7 +7,7 @@ use std::fmt::Debug;
 
 use enum_map::enum_map;
 
-use run_progress::{
+use session::progress::{
     Asked, Condition, EnteredRoom, Progress, RoomStates, Rules, Version, WholeEnergy,
 };
 use support::{Answers, Asks, Check, Named, State, Vector, VectorFile};

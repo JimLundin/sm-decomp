@@ -83,7 +83,7 @@ pub enum ProductionSeed {
     WeaponsContact(Box<weapons_projectiles::State>),
     IntroMissiles(Box<intro_missile_scope::State>),
     Systems(Box<World>, Selection),
-    Progress(Box<run_progress::Progress>),
+    Progress(Box<session::progress::Progress>),
 }
 
 pub enum AdvanceInput<'a> {
@@ -113,7 +113,7 @@ pub enum AdvanceInput<'a> {
         drawing: weapons::FlyingDraw<'a>,
     },
     Systems(FrameInput<'a>),
-    Progress(&'a [run_progress::Report]),
+    Progress(&'a [session::progress::Report]),
     Missing(Scope),
 }
 
@@ -135,7 +135,7 @@ pub enum ProductionOutputs {
     WeaponsContact(weapons::WeaponsOutputs),
     WeaponsContactDrawing(Box<weapons::ShotDrawingOutputs>),
     Systems(Box<Bus>),
-    Progress(run_progress::Asked),
+    Progress(session::progress::Asked),
 }
 
 #[derive(Debug, PartialEq, Eq)]

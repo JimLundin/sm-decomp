@@ -1,6 +1,6 @@
 use core::num;
 
-use run_progress::{
+use session::progress::{
     Ammo, MapStatus, Progress, Report, ReserveMode, Rules, WholeEnergy, ZebetiteCount,
 };
 use types::{Area, Beam, BossKind, DoorId, Event, Item, LocationId, StationId};
