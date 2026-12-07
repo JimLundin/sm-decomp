@@ -160,7 +160,7 @@ decisions = 24
 decisions = 27
 
 ["crates/game/src/production/played/landing_site.rs"]
-decisions = 53
+decisions = 46
 
 ["crates/game/src/production/played/passage.rs"]
 decisions = 46
@@ -241,7 +241,7 @@ decisions = 25
 decisions = 18
 
 ["crates/game/src/production/room_loading.rs"]
-decisions = 76
+decisions = 68
 
 ["crates/game/src/production/save_files.rs"]
 decisions = 9

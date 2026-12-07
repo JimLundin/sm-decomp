@@ -34,7 +34,7 @@ impl super::State {
         landing_site::AreaMaps,
     )> {
         let room = &self.passage.room;
-        let area = crate::production::room_loading::area(room.area).ok()?;
+        let area = types::Area::try_from(room.area).ok()?;
         let camera = self.camera.position();
         let samus = self.samus.movement.position;
         let stored = selected.maps[types::Area::Crateria]

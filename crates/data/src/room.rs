@@ -37,6 +37,37 @@ pub enum Area {
     Debug,
 }
 
+impl From<types::Area> for Area {
+    fn from(area: types::Area) -> Self {
+        match area {
+            types::Area::Crateria => Self::Crateria,
+            types::Area::Brinstar => Self::Brinstar,
+            types::Area::Norfair => Self::Norfair,
+            types::Area::WreckedShip => Self::WreckedShip,
+            types::Area::Maridia => Self::Maridia,
+            types::Area::Tourian => Self::Tourian,
+            types::Area::Ceres => Self::Ceres,
+        }
+    }
+}
+
+impl TryFrom<Area> for types::Area {
+    type Error = Area;
+
+    fn try_from(area: Area) -> Result<Self, Area> {
+        Ok(match area {
+            Area::Crateria => Self::Crateria,
+            Area::Brinstar => Self::Brinstar,
+            Area::Norfair => Self::Norfair,
+            Area::WreckedShip => Self::WreckedShip,
+            Area::Maridia => Self::Maridia,
+            Area::Tourian => Self::Tourian,
+            Area::Ceres => Self::Ceres,
+            Area::Debug => return Err(area),
+        })
+    }
+}
+
 impl TryFrom<u8> for Area {
     type Error = u8;
 
