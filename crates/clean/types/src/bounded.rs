@@ -128,7 +128,8 @@ macro_rules! storage_form {
                 }
             }
 
-            const fn successor(self) -> Option<Self> {
+            #[must_use]
+            pub const fn successor(self) -> Option<Self> {
                 match self.get().checked_add(1) {
                     Some(number) => Self::new(number),
                     None => None,

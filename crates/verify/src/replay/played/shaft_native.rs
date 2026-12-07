@@ -119,7 +119,7 @@ pub(super) fn fetch_retires(
         && matches!(
             doors,
             Doors::Passing(Passage { phase: Phase::Landing(frame), .. })
-                if frame == WorkFrames::FIRST
+                if frame == WorkFrames::LOWEST
         )
 }
 

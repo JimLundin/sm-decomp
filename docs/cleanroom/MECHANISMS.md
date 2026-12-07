@@ -32,7 +32,7 @@ them home, and none is added.
 when the minimum is at most the maximum and both endpoints fit the storage. Its checked
 constructor accepts only values in that range, and its getter returns the stored number.
 Named constants follow the same bounds. A checked step down returns one less within the range
-and no value at the minimum. Each quantity keeps its own type and its own rules for what
+and no value at the minimum, and a checked step up one more and no value at the maximum. Each quantity keeps its own type and its own rules for what
 happens there.
 
 For a saved quantity, the canonical codec writes its scalar as one byte or a little-endian

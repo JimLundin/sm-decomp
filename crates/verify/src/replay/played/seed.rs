@@ -239,7 +239,7 @@ pub(super) fn return_fetch(
         && read(0x0ff8)? == 0
         && read(0x1038)? == 0;
     let phase = if ended && super::finished(record) {
-        Phase::Landing(WorkFrames::FIRST)
+        Phase::Landing(WorkFrames::LOWEST)
     } else if awaiting_actors
         || (!ended && matches!(record.nmi(), Some(nmi) if nmi.interrupted_pc == 0x0082_e529))
     {

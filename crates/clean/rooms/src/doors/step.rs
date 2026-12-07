@@ -118,7 +118,7 @@ impl Passage {
             return Phase::Squaring;
         };
         let Some(crept) = view::squared(*camera, arrival.way) else {
-            return Phase::BeforeTheSlide(WorkFrames::FIRST);
+            return Phase::BeforeTheSlide(WorkFrames::LOWEST);
         };
         *camera = crept;
         Phase::Squaring
@@ -131,8 +131,8 @@ impl Passage {
         report: &mut Report,
         rules: &Rules,
     ) -> Phase {
-        match n.next() {
-            Some(next) if n == WorkFrames::FIRST => {
+        match n.successor() {
+            Some(next) if n == WorkFrames::LOWEST => {
                 if self
                     .arrival
                     .is_some_and(|arrival| arrival.way == Heading::Up)
@@ -185,7 +185,7 @@ impl Passage {
     }
 
     fn land(&self, n: WorkFrames<LAST_LANDING>, her: &mut Position, report: &mut Report) -> Phase {
-        let Some(next) = n.next() else {
+        let Some(next) = n.successor() else {
             report.call = Some(RoomCall::AnimateTiles);
             return Phase::Music { started: false };
         };
@@ -246,7 +246,7 @@ fn fetch(
         }
         Fetching::Done => {
             light_visor(palette, groups);
-            Phase::Landing(WorkFrames::FIRST)
+            Phase::Landing(WorkFrames::LOWEST)
         }
     }
 }
@@ -310,7 +310,7 @@ impl Phase {
                 Activity::Projectiles,
                 Activity::Tiles,
             ]),
-            Self::Landing(n) if n.next().is_none() => set_of([Activity::Tiles]),
+            Self::Landing(n) if n.successor().is_none() => set_of([Activity::Tiles]),
             Self::Arriving {
                 fetching: Fetching::Done,
                 ..

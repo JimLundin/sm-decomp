@@ -2,6 +2,7 @@ use std::collections::BTreeSet;
 
 use enum_map::Enum;
 use serde::{Deserialize, Serialize};
+use types::bounded::Bounded;
 use types::landing_load::Destination;
 use types::light::ScreenLight;
 use types::{Area, Colour, Picture, Set};
@@ -192,42 +193,14 @@ pub enum Scanning {
     Interlaced,
 }
 
-const LARGEST_BLOCK: u8 = 15;
+const LARGEST_BLOCK: u16 = 15;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "u8", into = "u8")]
-pub struct MosaicSize(u8);
+types::bounded_quantity! {
+    pub struct MosaicSize(Bounded<u8, 0, LARGEST_BLOCK>) as u8;
+}
 
 impl MosaicSize {
-    pub const NONE: Self = Self(0);
-
-    #[must_use]
-    pub const fn new(size: u8) -> Option<Self> {
-        if size <= LARGEST_BLOCK {
-            Some(Self(size))
-        } else {
-            None
-        }
-    }
-
-    #[must_use]
-    pub const fn get(self) -> u8 {
-        self.0
-    }
-}
-
-impl TryFrom<u8> for MosaicSize {
-    type Error = &'static str;
-
-    fn try_from(size: u8) -> Result<Self, Self::Error> {
-        Self::new(size).ok_or("a mosaic block size is 0 to 15")
-    }
-}
-
-impl From<MosaicSize> for u8 {
-    fn from(size: MosaicSize) -> Self {
-        size.get()
-    }
+    pub const NONE: Self = Self(Bounded::LOWEST);
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
