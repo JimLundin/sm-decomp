@@ -86,7 +86,6 @@ impl LiveRoom {
             return Err(Fault::State);
         }
         publish(&mut scene, room, publishes)?;
-        present(&mut room.room_video.video, &scene, publishes);
         live.scene = scene;
         Ok(live)
     }
@@ -120,7 +119,6 @@ impl LiveRoom {
             return Err(Fault::State);
         }
         publish(&mut scene, room, publishes)?;
-        present(&mut room.room_video.video, &scene, publishes);
         self.scene = scene;
         self.standing = Some(standing);
         Ok(self.awaits_blank().then_some(ReadyForBlank))
@@ -193,14 +191,11 @@ fn sprites(entries: &[[u8; 5]]) -> Vec<TimerSprite> {
         .collect()
 }
 
-const fn present(video: &mut Video, scene: &BlackoutState, publishes: bool) {
-    crate::exact::light::write(&mut video.batch.registers, scene.light);
-    if publishes {
-        crate::exact::light::write(&mut video.committed, scene.published.light);
-    }
-}
-
-fn publish(scene: &mut BlackoutState, room: &played::State, publishes: bool) -> Result<(), Fault> {
+fn publish(
+    scene: &mut BlackoutState,
+    room: &mut played::State,
+    publishes: bool,
+) -> Result<(), Fault> {
     if publishes {
         let colours = picture::colours(&room.room_video.video.memory.cgram)?;
         scenes::blackout::advance(scene, Part::Published(Box::new(colours)));
@@ -214,6 +209,11 @@ fn publish(scene: &mut BlackoutState, room: &played::State, publishes: bool) -> 
         || scene.status_bar_frames.0 != room.frame.count.0
     {
         return Err(Fault::State);
+    }
+    let video = &mut room.room_video.video;
+    crate::exact::light::write(&mut video.batch.registers, scene.light);
+    if publishes {
+        crate::exact::light::write(&mut video.committed, scene.published.light);
     }
     Ok(())
 }
