@@ -150,6 +150,9 @@ not establish that the existing World supports it.
 
 ## Order that matters
 
+Draw list: her shots' pictures are rows of [the sprite draw list](sprite-draw-list.md), in
+`SamusShots` and `Bursts`.
+
 The caller retains controls pressed this frame at the drawing phase after this frame's cannon and
 pose changes; the following cannon reads that retained value as `previous_new_press` through
 its configured shoot control. It is distinct from held-button history. A control-restoration

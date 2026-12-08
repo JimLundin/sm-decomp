@@ -1,16 +1,23 @@
 use crate::explosion::state::{
-    AsteroidField, BackdropFrame, BurstId, DrawingReference, ExplosionScene, ExplosionStage,
-    ExplosionState, PictureColours, PieceOffset, SpriteDrawing,
+    AsteroidField, BackdropFrame, BurstId, ExplosionScene, ExplosionStage, ExplosionState,
+    PictureColours, SpriteDrawing,
 };
-use render::budget::{Draw, Pieces};
+use render::budget::{self, Placing};
 use render::plane::whole_pixel;
+use render::sprite::{
+    SpriteClip, SpriteColours, SpriteDrawRequest, SpriteFrame, SpriteFrameOrder, SpriteLayer,
+    SpritePicture, SpriteRank, frame,
+};
 use types::Pair;
 
 use crate::explosion::{bursts, sky};
 
-const SPRITE_PLANE_COLUMNS: i32 = 512;
-const HIGHEST_SHOWN_ROW: i16 = -32;
-const FIRST_ROW_BELOW: i16 = 224;
+const LARGE_ASTEROIDS_RANK: SpriteRank = SpriteRank::of::<0>();
+const BURSTS_RANK: SpriteRank = SpriteRank::of::<1>();
+const SMALL_ASTEROIDS_PLACE: u16 = 2;
+const BACKGROUND_PLACE: u16 = 3;
+const SMALL_ASTEROIDS_RANK: SpriteRank = SpriteRank::of::<SMALL_ASTEROIDS_PLACE>();
+const BACKGROUND_RANK: SpriteRank = SpriteRank::of::<BACKGROUND_PLACE>();
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DrawSubject {
@@ -20,90 +27,40 @@ pub enum DrawSubject {
     Backdrop(BackdropFrame),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct DrawOrigin {
-    pub column: i32,
-    pub row: u8,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct PlaneColumn(i32);
-
-impl PlaneColumn {
-    #[must_use]
-    pub const fn wrapped(column: i32) -> Self {
-        Self(column.rem_euclid(SPRITE_PLANE_COLUMNS))
-    }
-
-    #[must_use]
-    pub const fn get(self) -> i32 {
-        self.0
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ShownRow(i16);
-
-impl ShownRow {
-    #[must_use]
-    pub const fn new(row: i16) -> Option<Self> {
-        if row >= HIGHEST_SHOWN_ROW && row < FIRST_ROW_BELOW {
-            Some(Self(row))
-        } else {
-            None
+impl DrawSubject {
+    const fn rank(self) -> SpriteRank {
+        match self {
+            Self::LargeAsteroids => LARGE_ASTEROIDS_RANK,
+            Self::Burst(_) => BURSTS_RANK,
+            Self::SmallAsteroids => SMALL_ASTEROIDS_RANK,
+            Self::Backdrop(_) => BACKGROUND_RANK,
         }
     }
-
-    #[must_use]
-    pub const fn get(self) -> i16 {
-        self.0
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PiecePlace {
-    Shown { column: PlaneColumn, row: ShownRow },
-    Hidden,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct SceneDraw {
+pub struct SceneDraw<'scene> {
     pub subject: DrawSubject,
-    pub drawing: DrawingReference,
-    pub origin: DrawOrigin,
-    pub colours: PictureColours,
-    pub pieces: Vec<PiecePlace>,
-}
-
-impl SceneDraw {
-    #[must_use]
-    pub fn budget(&self) -> Draw {
-        Draw::Capped(Pieces(u16::try_from(self.pieces.len()).unwrap_or(u16::MAX)))
-    }
+    pub drawing: &'scene SpriteDrawing,
+    pub place: Pair<i16>,
+    pub colours: &'scene PictureColours,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct OriginOutsideRows {
     pub subject: DrawSubject,
-    pub row: i32,
+    pub row: i16,
 }
 
-struct DrawingAt<'scene> {
-    subject: DrawSubject,
-    drawing: &'scene SpriteDrawing,
-    place: Pair<i16>,
-    colours: &'scene PictureColours,
-}
-
-pub fn draws(
+pub fn draws<'scene>(
     state: &ExplosionState,
-    scene: &ExplosionScene,
-) -> Result<Vec<SceneDraw>, OriginOutsideRows> {
+    scene: &'scene ExplosionScene,
+) -> Result<Vec<SceneDraw<'scene>>, OriginOutsideRows> {
     if matches!(state.stage, ExplosionStage::Pending(_)) {
         return Ok(Vec::new());
     }
     let sky = &scene.sky;
-    let asteroids = |field: AsteroidField, subject: DrawSubject| DrawingAt {
+    let asteroids = |field: AsteroidField, subject: DrawSubject| SceneDraw {
         subject,
         drawing: &sky.asteroids[field].drawing,
         place: Pair {
@@ -114,7 +71,7 @@ pub fn draws(
     };
     let shown_bursts = state.bursts.iter().filter_map(|burst| {
         let track = &scene.tracks[burst.id.group];
-        bursts::shown_drawing(track, burst.cursor).map(|drawing| DrawingAt {
+        bursts::shown_drawing(track, burst.cursor).map(|drawing| SceneDraw {
             subject: DrawSubject::Burst(burst.id),
             drawing,
             place: Pair {
@@ -125,7 +82,7 @@ pub fn draws(
         })
     });
     let backdrop = sky::backdrop_frame(state.age);
-    let background = DrawingAt {
+    let background = SceneDraw {
         subject: DrawSubject::Backdrop(backdrop),
         drawing: &sky.backdrop.drawings[backdrop],
         place: sky.backdrop.place,
@@ -137,40 +94,42 @@ pub fn draws(
             asteroids(AsteroidField::Small, DrawSubject::SmallAsteroids),
             background,
         ])
-        .map(DrawingAt::placed)
+        .map(SceneDraw::within_rows)
         .collect()
 }
 
-impl DrawingAt<'_> {
-    fn placed(self) -> Result<SceneDraw, OriginOutsideRows> {
-        let column = i32::from(self.place.x);
-        let row = i32::from(self.place.y);
-        let origin = DrawOrigin {
-            column,
-            row: u8::try_from(row).map_err(|_| OriginOutsideRows {
-                subject: self.subject,
-                row,
-            })?,
-        };
-        Ok(SceneDraw {
-            subject: self.subject,
-            drawing: self.drawing.reference.clone(),
-            origin,
-            colours: self.colours.clone(),
-            pieces: self
-                .drawing
-                .pieces
-                .iter()
-                .map(|&offset| piece_place(origin, offset))
-                .collect(),
-        })
-    }
+#[must_use]
+pub fn sprite_frame(draws: &[SceneDraw<'_>], sprite_budget: budget::Rules) -> SpriteFrame {
+    let requests: Vec<SpriteDrawRequest<'_>> = draws.iter().map(SceneDraw::request).collect();
+    frame(
+        sprite_budget,
+        &SpriteFrameOrder::ANY_OTHER_SCREEN,
+        &requests,
+    )
 }
 
-fn piece_place(origin: DrawOrigin, offset: PieceOffset) -> PiecePlace {
-    let top = i16::from(origin.row).wrapping_add(i16::from(offset.y()));
-    ShownRow::new(top).map_or(PiecePlace::Hidden, |row| PiecePlace::Shown {
-        column: PlaneColumn::wrapped(origin.column.wrapping_add(i32::from(offset.x()))),
-        row,
-    })
+impl<'scene> SceneDraw<'scene> {
+    fn within_rows(self) -> Result<Self, OriginOutsideRows> {
+        match u8::try_from(self.place.y) {
+            Ok(_) => Ok(self),
+            Err(_) => Err(OriginOutsideRows {
+                subject: self.subject,
+                row: self.place.y,
+            }),
+        }
+    }
+
+    const fn request(&self) -> SpriteDrawRequest<'scene> {
+        SpriteDrawRequest {
+            layer: SpriteLayer::SceneObjects,
+            rank: self.subject.rank(),
+            figure: &self.drawing.figure,
+            place: self.place,
+            colours: SpriteColours::Replaced(self.colours.row),
+            art_base: SpritePicture::FIRST,
+            placing: Placing::Capped,
+            clip: SpriteClip::Parks,
+            window: None,
+        }
+    }
 }

@@ -766,8 +766,8 @@ name = "played-flight-music-reversed"
 rule = "screens-flight/FlightIsMadeReady"
 responsibility = "played"
 file = "crates/game/src/production/played/flight.rs"
-before = "Some(step(state, scene, music, rules))"
-after = "let mut report = step(state, scene, music, rules); report.music.reverse(); Some(report)"
+before = "Some(step(state, scene, music, rules, sprite_budget))"
+after = "let mut report = step(state, scene, music, rules, sprite_budget); report.music.reverse(); Some(report)"
 case = "played any-fly-to-ceres 0 802"
 
 [[fault]]
@@ -784,14 +784,14 @@ name = "played-flight-vortex-first-show-held"
 rule = "screens-flight/VortexAlternates"
 responsibility = "played"
 file = "crates/game/src/production/played/flight.rs"
-before = "let report = played(flight, end, scene, rules);"
+before = "let report = played(flight, end, scene, rules, sprite_budget);"
 after = '''let mut delayed = scene.clone();
                 if let Some(types::program::Step::Show { hold, .. }) = delayed.vortex.0.first_mut() {
                     if let Some(longer) = types::program::Frames::new(hold.get().saturating_add(1)) {
                         *hold = longer;
                     }
                 }
-                let report = played(flight, end, &delayed, rules);'''
+                let report = played(flight, end, &delayed, rules, sprite_budget);'''
 case = "played any-fly-to-ceres 0 802"
 
 [[fault]]
@@ -2366,20 +2366,19 @@ after = '''    let drawing = match her.touchdown_moves() {
 case = "played chain-any-0010-DF8D 0 518"
 
 [[fault]]
-name = "played-flight-hidden-piece-moves"
+name = "played-flight-piece-row-moves"
 responsibility = "played"
-file = "crates/game/src/production/played/flight/picture.rs"
-before = "                    Landing::Hidden => HIDDEN_PIECE,"
-after = "                    Landing::Hidden => Pair { x: HIDDEN_PIECE.x, y: HIDDEN_PIECE.y.wrapping_add(1) },"
+file = "crates/game/src/exact/oam.rs"
+before = "            y: i32::from(piece.row),"
+after = "            y: i32::from(piece.row).wrapping_add(1),"
 case = "played any-fly-to-ceres 0 802"
 
 [[fault]]
-name = "sprite-budget-flight-wraps"
-rule = "sprite-budget/CappedDrawStopsWhenFull"
+name = "sprite-budget-flight-table-shrinks"
 responsibility = "played"
-file = "crates/game/src/production/played/flight/picture.rs"
-before = "            .draw_sprites(draw.placing(), &pieces)"
-after = "            .draw_sprites(render::budget::Placing::Wrapping, &pieces)"
+file = "crates/game/src/production/played/flight.rs"
+before = "let report = played(flight, end, scene, rules, sprite_budget);"
+after = "let report = played(flight, end, scene, rules, budget::Rules { slots: budget::TableSize::new(64).unwrap_or(sprite_budget.slots) });"
 case = "played any-fly-to-ceres 0 802"
 
 [[fault]]
@@ -2412,6 +2411,7 @@ before = '''        let report = scenes::explosion::step(
             music,
             &content.scene,
             rules.scene,
+            rules.sprites,
         )
         .map_err(Fault::Origin)?;'''
 after = '''        let mut scene = content.scene.clone();
@@ -2427,6 +2427,7 @@ after = '''        let mut scene = content.scene.clone();
             music,
             &scene,
             rules.scene,
+            rules.sprites,
         )
         .map_err(Fault::Origin)?;'''
 case = "explosion/dark-light-and-draws"
@@ -2442,6 +2443,7 @@ before = '''        let report = scenes::explosion::step(
             music,
             &content.scene,
             rules.scene,
+            rules.sprites,
         )
         .map_err(Fault::Origin)?;'''
 after = '''        let mut scene = content.scene.clone();
@@ -2459,6 +2461,7 @@ after = '''        let mut scene = content.scene.clone();
             music,
             &scene,
             rules.scene,
+            rules.sprites,
         )
         .map_err(Fault::Origin)?;'''
 case = "explosion/dark-light-and-draws"

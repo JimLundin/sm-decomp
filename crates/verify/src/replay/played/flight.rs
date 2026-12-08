@@ -271,8 +271,7 @@ impl Continuation {
     ) -> Result<(u64, Stop), Outcome> {
         let image = crate::replay::cartridge::open(rom)?;
         let assets = crate::replay::cartridge::from_rom(&image)?;
-        let scene = assets.scenes.flight.clone();
-        let pictures = assets.looks.flight;
+        let scene = assets.scenes.flight;
         let Self {
             journey,
             mut controller,
@@ -285,7 +284,6 @@ impl Continuation {
             scene,
             label_steps: 0,
             video: video.unwrap_or_else(|| RoomVideo::default().video),
-            pictures,
             image,
         };
         let mut held: u64 = 0;
@@ -402,7 +400,6 @@ struct Run {
     scene: Scene,
     label_steps: u64,
     video: Box<Video>,
-    pictures: data::assets::flight::SpritePictures,
     image: Rom,
 }
 
@@ -422,22 +419,20 @@ impl Run {
         };
         let report = self
             .journey
-            .step(super::finished(previous), &end, &self.scene, RULES)
+            .step(
+                super::finished(previous),
+                &end,
+                &self.scene,
+                RULES,
+                render::budget::Rules::REFERENCE,
+            )
             .map_err(|fault| Outcome::Unsupported {
                 cut: Some(cut),
                 dependency: format!("played frame {}", crate::replay::failure_text(&fault)),
             })?;
         if let Some(report) = &report {
-            flight::publish(&mut self.video, report, &self.pictures).map_err(
-                |fault| match fault {
-                    flight::PictureFault::Sprites(refusal) => {
-                        crate::replay::sprite_refusal(Some(cut))(refusal)
-                    }
-                    flight::PictureFault::Unmatched => {
-                        data_failure(Some(cut), "flight sprites against their drawings")
-                    }
-                },
-            )?;
+            flight::publish(&mut self.video, report)
+                .map_err(crate::replay::sprite_refusal(Some(cut)))?;
         }
         let oam_settled = match self.journey.stage {
             flight::Stage::Flight(state) => {
