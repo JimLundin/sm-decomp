@@ -184,7 +184,7 @@ impl State {
     ) -> Result<Exports, Fault> {
         let world = &content.rooms.world;
         let door_cells = room_loading::door_cells(
-            world,
+            &content.loader,
             self.room.id,
             &self.room.blocks.cells,
             &self.room.content,
@@ -210,7 +210,8 @@ impl State {
             &rules.doors,
         );
         if let Some(through) = exports.doors.doorway()
-            && room_loading::area_entered(world, through).map_err(Fault::Load)? != self.room.area
+            && room_loading::area_entered(&content.loader, through).map_err(Fault::Load)?
+                != self.room.area
         {
             return Err(Fault::NewArea);
         }

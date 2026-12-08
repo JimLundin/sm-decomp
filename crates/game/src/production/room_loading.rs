@@ -1,8 +1,7 @@
 use crate::content::loader;
 use data::assets::world::{self, ItemLighting, World};
-use data::room::Area;
 use rooms::doors::{DoorCell, Unlisted};
-use rooms::loader::RoomVersion;
+use rooms::loader::{DoorwayPlan, LoaderContent, RoomVersion};
 use session::progress::Version;
 use types::DoorwayId;
 
@@ -15,7 +14,6 @@ pub enum LoadFault {
     Room(DoorwayId),
     NotInWorld(data::id::RoomId),
     DoorNotListed(data::id::RoomId),
-    Area(Area),
     Tileset,
     Refused(rooms::RoomLoadRefusal),
     Start,
@@ -24,19 +22,17 @@ pub enum LoadFault {
 }
 
 pub fn door_cells(
-    world: &World,
+    loader: &LoaderContent,
     here: data::id::RoomId,
     cells: &tilemap::RoomCells,
     content: &tilemap::RoomContent,
 ) -> Result<Vec<DoorCell>, LoadFault> {
-    world.room(here).ok_or(LoadFault::NotInWorld(here))?;
-    DoorCell::of_room(cells, content, |exit| {
-        items_dark(world, entered_room(world, exit)?)
-    })
-    .map_err(|unlisted| match unlisted {
-        Unlisted::Refused(_) => LoadFault::DoorNotListed(here),
-        Unlisted::Beyond(fault) => fault,
-    })
+    DoorCell::of_room(cells, content, |exit| Ok(entered(loader, exit)?.items_dark)).map_err(
+        |unlisted| match unlisted {
+            Unlisted::Refused(_) => LoadFault::DoorNotListed(here),
+            Unlisted::Beyond(fault) => fault,
+        },
+    )
 }
 
 pub fn items_dark(world: &World, here: data::id::RoomId) -> Result<bool, LoadFault> {
@@ -44,17 +40,16 @@ pub fn items_dark(world: &World, here: data::id::RoomId) -> Result<bool, LoadFau
     Ok(room.item_lighting == ItemLighting::Dark)
 }
 
-fn entered_room(world: &World, through: DoorwayId) -> Result<data::id::RoomId, LoadFault> {
-    world
-        .doorway(through)
-        .map(|doorway| doorway.room)
+fn entered(loader: &LoaderContent, through: DoorwayId) -> Result<&DoorwayPlan, LoadFault> {
+    loader
+        .doorways
+        .get(&through)
         .ok_or(LoadFault::Room(through))
 }
 
-pub fn area_entered(world: &World, through: DoorwayId) -> Result<types::Area, LoadFault> {
-    let room = entered_room(world, through)?;
-    let area = world.room(room).ok_or(LoadFault::Room(through))?.place.area;
-    types::Area::try_from(area).map_err(LoadFault::Area)
+pub fn area_entered(loader: &LoaderContent, through: DoorwayId) -> Result<types::Area, LoadFault> {
+    let room = loader.rooms.get(&entered(loader, through)?.room);
+    room.map(|plan| plan.area).ok_or(LoadFault::Room(through))
 }
 
 pub fn arrival(world: &World, through: DoorwayId) -> Result<rooms::doors::Arrival, LoadFault> {

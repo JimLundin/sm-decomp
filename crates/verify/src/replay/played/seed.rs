@@ -292,12 +292,13 @@ pub(super) fn return_fetch(
 
 #[cfg(test)]
 pub(super) fn door_reached(
+    loader: &rooms::loader::LoaderContent,
     world: &world::World,
     room: &played::passage::Room,
     through: types::DoorwayId,
 ) -> Result<rooms::doors::Door, Outcome> {
     let bad = || data_failure(None, "played room doors");
-    let door_cells = room_loading::door_cells(world, room.id, &room.blocks.cells, &room.content)
+    let door_cells = room_loading::door_cells(loader, room.id, &room.blocks.cells, &room.content)
         .map_err(|_| bad())?;
     let cell = door_cells
         .iter()
