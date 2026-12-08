@@ -17,7 +17,7 @@ id = "C-split-ends"
 source = "constructed"
 entries = ["ShaftViewEnds"]
 before = { hud_lines = 31, enabled = true, room_mode = "Affine", hud_mode = "Tiled", matrix = [181, -181, 181, 181], pivot = [100, 900], rotation_sample = "OffCentre", next_direction = "Counterclockwise", hold = 7 }
-input = { setup = "LeaveRoom" }
+input = { setup = "LinesEnd" }
 after = { hud_lines = "None", enabled = true, room_mode = "Affine", hud_mode = "Tiled", matrix = [181, -181, 181, 181], pivot = [100, 900], rotation_sample = "OffCentre", next_direction = "Counterclockwise", hold = 7 }
 
 [[vector]]
@@ -25,7 +25,7 @@ id = "C-view-across-build"
 source = "constructed"
 entries = ["ShaftViewEnds"]
 before = { hud_lines = "None", enabled = true, room_mode = "Affine", hud_mode = "Tiled", matrix = [181, -181, 181, 181], pivot = [100, 900], rotation_sample = "OffCentre", next_direction = "Counterclockwise", hold = 7 }
-input = { setup = "BuildRoom" }
+input = { setup = "RoomLoaded" }
 after = { hud_lines = "None", enabled = false, room_mode = "Affine", hud_mode = "Tiled", matrix = [181, -181, 181, 181], pivot = [100, 900], rotation_sample = "OffCentre", next_direction = "Counterclockwise", hold = 7 }
 
 [[vector]]

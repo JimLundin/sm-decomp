@@ -16,7 +16,7 @@ Vectors name it `rS1`.
 | ShaftViewStarts | Room FX through `$89:AB82` selects `$88:D928..D94F` | A line program for the HUD and room modes. Its table uses 31 lines of the HUD mode, then 112 of the room mode. The second mode remains set after the program's last line. |
 | ShaftDoorSeals | Version `$8F:DF71` selects setup `$8F:C96E`, which places `$84:BA48` at (15, 38). There is no population placement in `$8F:C8BB`. | The placement's setup `$84:B9F1..BA47` preserves the low 12 bits of each of the four cell words and replaces the collision kind. It does not write any mark. Its one script instruction at `$84:AAE3` deletes the placement without a tile redraw. |
 | ShaftDoorSeals | The shaft setup falls through to `$8F:C976` and calls `$88:DDC7`. | The room places a haze program. `$88:DDC7` chooses its colour by whether Ceres Ridley is dead (`$88:DEEB`, red, at `rS2:222`). That choice belongs to [Ceres haze](world-haze.md), so the spec and vectors say only that a haze is placed. The ordinary shaft version uses `C976` without the four-cell placement. |
-| ShaftViewEnds | `$82:E2F7` deletes every HDMA object through `$88:82AC` as it loads the door header | The line program `$88:D945` goes with the haze program, so the split ends for any doorway. `rS1` shows both gone at 293. The world-doors spec calls this `LeaveRoom`. |
+| ShaftViewEnds | `$82:E2F7` deletes every HDMA object through `$88:82AC` as it loads the door header | The line program `$88:D945` goes with the haze program, so the split ends for any doorway. `rS1` shows both gone at 293. The world-doors spec has the passage end the line effects as it takes the arrival. |
 | ShaftViewEnds | `$82:E36E` calls `$88:82C1` after loading the room and state headers | `$88:8344` clears the affine bit `$7E:0783` for every room built. It doesn't touch `$7E:0056`, `$7E:0078..0083` or `$7E:07E1..07E3`. `rS1` shows the bit clear at 296 with the request still `07h`. |
 | ShaftViewEnds | Door rule `$8F:E513..E51E`, run at the contents fetch by `$82:EB6C` | Writes `09h` to the mode request `$7E:0056` and clears the affine bit again. `rS1` shows the request `09h` at 325. |
 
@@ -95,7 +95,7 @@ typed setup content for the loader. Apply the four-cell write to the built room 
 typed `data::level::Block`'s tile and enter its solid kind with the prior mark.
 Rebuild movement geometry and omit these four cells from the usable doorways.
 Carry the passage's already selected arrival through the slide. A loader that
-closes the cells during `BuildRoom` changes the pre-setup cut.
+closes the cells during `LoadRoom` changes the pre-setup cut.
 
 Publish a typed affine view and shaft rotation seed to the screen and actor
 consumers. Keep the mode request and the renderer's HUD mode separate.
@@ -112,7 +112,7 @@ proof must scope the setup fields. The full passage still needs actor clearance
 and placement at their own opportunities.
 
 Game differs from ShaftViewEnds in two places. `passage.rs` `load` copies the previous
-room's view, affine bit included, into the room `BuildRoom` makes, where the original clears
+room's view, affine bit included, into the room `LoadRoom` makes, where the original clears
 the bit at the build (`rS1:296`). `shaft_entry.rs` sets the exit's request to the stored HUD
 mode, where the original writes the tiled mode `09h`. The two agree while the HUD mode is
 `09h`. The copy of the transform into `displayed` is the display's per-cut upload (E4). It stays

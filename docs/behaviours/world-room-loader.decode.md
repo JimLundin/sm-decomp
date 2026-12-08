@@ -10,10 +10,10 @@ and a third, the intro's demo rooms, that writes the collision grid alone.
 
 | Entry | Original source |
 | --- | --- |
-| PassageLoad, `LeaveRoom` | `$82:E2F7` loads the door header and deletes the HDMA objects (`$88:82AC`). |
-| PassageLoad, `BuildRoom` | `$82:E36E`: map explored for an elevator (`$82:DF99`, `$82:DFB6`), the room header (`$82:DE6F`), the state header (`$82:DEF2`, which runs the state conditions), the room's special effects (`$88:82C1`, which clears the mode 7 bit), and the level, scroll and CRE data (`$82:EA73`). |
-| PassageLoad, `FetchTiles` | `$82:E3C0` places Samus, then decompresses the tileset's tiles to `$7E:2000` and its palettes to the target palettes, and uploads the tiles and the standard BG3 tiles. |
-| PassageLoad, `FetchContents` | `$82:E4A9`: enemy graphics, the room's music data queued, enemy projectiles, animated tiles, palette FX and PLMs cleared, then `$82:EB6C` (the room's PLMs in order, the door ASM, the room setup ASM), the FX header, the door closing PLM, the beam's tiles and palette, the common sprites', beams' and flashing target colours, enemies loaded and initialised, projectiles reset, Samus's suit target colours, the FX tilemap and the library background; then the wait for the slide at `$82:E526`. |
+| world-doors' `Squaring` (the line effects end; not the loader's) | `$82:E2F7` loads the door header and deletes the HDMA objects (`$88:82AC`). |
+| PassageLoad, the original's first frame of work (the call's frame) | `$82:E36E`: map explored for an elevator (`$82:DF99`, `$82:DFB6`), the room header (`$82:DE6F`), the state header (`$82:DEF2`, which runs the state conditions), the room's special effects (`$88:82C1`, which clears the mode 7 bit), and the level, scroll and CRE data (`$82:EA73`). |
+| PassageLoad, the original's second (LEGACY's "a passage's room whole on one frame") | `$82:E3C0` places Samus, then decompresses the tileset's tiles to `$7E:2000` and its palettes to the target palettes, and uploads the tiles and the standard BG3 tiles. |
+| PassageLoad, the original's third, over lag frames (the same LEGACY row) | `$82:E4A9`: enemy graphics, the room's music data queued, enemy projectiles, animated tiles, palette FX and PLMs cleared, then `$82:EB6C` (the room's PLMs in order, the door ASM, the room setup ASM), the FX header, the door closing PLM, the beam's tiles and palette, the common sprites', beams' and flashing target colours, enemies loaded and initialised, projectiles reset, Samus's suit target colours, the FX tilemap and the library background; then the wait for the slide at `$82:E526`. |
 | StartLoad | `$82:8000` (game states 6, 1Fh, 28h) runs the preface world-landing-load covers, then `$80:A07B` (start gameplay): `$82:E76B` (headers, tiles, palette), animated tiles cleared, `$88:82C1`, PLMs, projectiles and palette FX cleared, the beam, the common colours, enemies loaded, music queued and waited for, `$82:E7D3` (level, CRE, scrolls, PLMs, door ASM, room setup ASM), FX, library background, layer 2 and the visible room, then door transition function `$82:E737`, the passage's fade in. NMI is disabled from `$80:A09B` to `$80:A106`, so no cut falls inside. |
 | RoomLoadChoosesVersion | `$82:DEF2` through the state header list; run-progress's decode note holds the conditions. |
 | RoomLoadColours | The call at `$82:E4CC` (beam tiles and palette; it writes both palette buffers, which game's `room_loading::contents` follows), `$82:E4D0` (common, beam, flash target rows), `$A0:8A1E` (each enemy's palette to its population row), enemy init AI (Ceres doors and Ridley, boss-ceres-ridley's decode note), the call at `$82:E4E0` (suit). Her beam's colours: `$90:AC8D`/`$90:ACCD` and `$90:ACFC` index the beam palette pointers `$90:C3C9` by the equipped beams `$09A6` & FFFh, so Charge (bit 1000h) never changes them ([bank 90](https://patrickjohnston.org/bank/90)); the importer's `SamusPalettes::beam` clears Charge the same way. The colour sets' rows are in the RAM mapping below. |
@@ -25,39 +25,39 @@ and a third, the intro's demo rooms, that writes the collision grid alone.
 
 ## Harness note
 
-No replay case compares the loader as its own scope yet. Its parts are compared today through
-the domains whose rows they are: world-doors' passage cases (the build, tiles and contents
-turns), world-shaft-entry's `rS1` and `rS2` rows (the view reset, the entrance's rule, the setup
-and the interrupted contents cuts), world-landing-load's `any-zebes-arrival` cut 0, and
-world-intro-rooms' `any-intro-2219` starts. The integrator wires the loader's witnesses on those
+No replay case compares the loader as its own scope yet. Its parts are compared today through the
+domains whose rows they are: world-doors' passage cases (the call's cut and the cuts after the
+original's contents work), world-shaft-entry's `rS1` and `rS2` rows (the view reset, the entrance's
+rule, the setup and the interrupted contents cuts), world-landing-load's `any-zebes-arrival` cut 0,
+and world-intro-rooms' `any-intro-2219` starts. The integrator wires the loader's witnesses on those
 rows: the cells and marks (`$7F:0002`, `$7F:6402`), the scroll table (`$7E:CD20`), the target
 palette (`$7E:C200..C3FF`), the enemy population in its order (`$0F78` onward, one 64-byte slot an
-entry, slot order being the population's), and the HUD map place, at each cut of the build,
-tiles and contents calls. The colours the loading writes straight to the palette while the
+entry, slot order being the population's), and the HUD map place, at the call's cut and from the end
+of the original's contents work on. The colours the loading writes straight to the palette while the
 screen is dark (the beam's) are compared with the palette, not masked. Music is not compared: no
 content holds it (gaps).
 
-**Cuts inside the contents call's work.** The engine makes the contents ready on the frame the
-passage's contents turn is ready. world-doors' harness takes that as the first frame of
-`$82:E4A9`'s work, since every NMI through the work is a lag NMI and the records bound it only
-by the slide's end (world-doors' decode, borrowed timing): on `rS2` (`chain-any-0011-DF45`) it
-is interrupted cut 222, where `E4A9` takes effect (world-shaft-entry's decode, passage steps).
-From that cut until the original's work ends (by 234, the slide's end, on `rS2`), the original is
-part-way, and the harness leaves uncompared:
+**Cuts between the call and the end of the original's work.** The engine makes the whole room
+on the frame the passage's call is ready: the record whose door function has just run `$E36E`.
+The original fetches the tileset at `$E3C0` on the next frame of work and the contents at
+`$E4A9`, whose every NMI is a lag NMI, bounded only by the slide's end (world-doors' decode,
+borrowed timing). From the call's cut until `$E4A9`'s work ends (by 234, the slide's end, on
+`rS2`, `chain-any-0011-DF45`), the original is part-way, and the harness leaves uncompared:
+- the target palette's background rows (`$7E:C200..C2FF`) until `$E3C0` has run;
+- the sprite target colours (`$7E:C300..C3FF`) and the beam's shown row (`$7E:C1C0..C1DF`)
+  until `$E4A9`'s work has laid them (`$82:E4CC`/`$82:E4D0` first, the species, families and
+  suit after the enemies);
 - the old room's enemy slots, partly cleared (`rS2` 221 to 224: one hall vent and two hall doors
   left at 222);
 - the next room's population, partly placed or not yet begun (`rS2`'s destination slots first
   written at 225; `chain-any-0005-E06B` 183, Ridley listed and his door not);
-- the sprite target colours the species, the families and her suit lay (`$7E:C300..C3FF` but
-  for the beam's, flashing and common rows `$82:E4CC`/`$82:E4D0` write before the enemies);
-- where the work's first frame has not reached `$82:EB6C`: the placements, the setup's cells,
-  the entrance's line effects and the old belongings let go. On `rS2` it has: 222 shows the
-  setup's sealed cells, the placement and both line programs, which world-shaft-entry's
-  R-entry-setup compares there.
+- where the work has not reached `$82:EB6C`: the placements, the setup's cells, the entrance's
+  line effects and the old belongings let go. On `rS2` it has at 222: the setup's sealed cells,
+  the placement and both line programs, which world-shaft-entry's R-entry-setup compares there.
 
-This is LEGACY's "a room's actors placed whole". A case seeded at such a cut takes the
-loader's contents call whole on the observed State, so the State it carries holds the engine's
-whole contents.
+This is LEGACY's "a passage's room whole on one frame". A case seeded at such a cut takes the
+loader's one turn whole on the observed State, so the State it carries holds the engine's
+whole room.
 
 **Each sprite set's first colour.** The integrator's comparison of the sprite colours, target
 (`$7E:C300..C3FF`) and screen (`$7E:C100..C1FF`), excludes each sprite row's first colour
@@ -105,7 +105,7 @@ The shared random values follow shared-random's rule (19, 368, 2113).
 
 ## Order inside a call, and the original
 
-The contents call's parts follow `$82:E4A9`'s order (music queued, clears, `$82:EB6C`, colours,
+The original's contents work follows `$82:E4A9`'s order (music queued, clears, `$82:EB6C`, colours,
 enemies, suit), which shows only in §6's rules: the placements before the setup, the colours'
 layering, the population's order. The species' colours are `$A0:8A1E`'s, laid as the enemies
 load and before any enemy's init AI lays its own. `$80:A07B`'s start fetches the tiles and
@@ -148,22 +148,22 @@ spec has no such type: the population's giving clears the old room's actors, all
 - The HUD's room on a passage (Open question 11). The original writes the room's map X and Y
   and its width and height in blocks (`$07A1`, `$07A3`, `$07A5`, `$07A7`) in the room header
   load `$82:DE6F` (`$82:DE8F..DEB8`), which the door transition's `$82:E36E` calls at
-  `$82:E376`, on the build turn, under the dark screen. Game sets its `hud::Room` when the doors
+  `$82:E376`, on the call's frame, under the dark screen. Game sets its `hud::Room` when the doors
   reach `Doors::Play` (`crates/game/src/production/played/passage.rs`, `map_room`). The HUD
   reads the four fields only while the mini-map runs, in play, so the screen cannot tell the two
   apart; the HUD's state can. **Unconfirmed, no record read.** What settles it: on a passage row
   of world-doors' cases, `$07A1`, `$07A3`, `$07A5` and `$07A7` at the cut whose door transition
-  function has just run `$82:E36E` (the build turn) and at each later cut to the first of play:
-  the spec's reading holds when they hold the new room's values from the build turn's cut on.
+  function has just run `$82:E36E` (the call's frame) and at each later cut to the first of play:
+  the spec's reading holds when they hold the new room's values from the call's cut on.
 - The boss room's actors at frames 183 and 184 (Open question 12): on `chain-any-0005-E06B` the
   original's placing is part-way at 183 (Ridley's slot written, his door's not, by game's
   reading) and whole at 184. The spec reads both as frames of the passage's contents work; the
-  harness compares the population from the contents turn's ready frame on (the harness note).
-  boss-ceres-ridley's S-arrive-ridley reads the list whole at 184; whether 184 is the frame the
-  contents turn is ready on this record is not settled here: no record was read.
-- The first block-script turn: game retires the shaft's door placement when the doors' report
-  for the contents frame lists `Blocks` (`passage::finish_passage`); a start's PLM handler first
-  runs on the first gameplay frame after `$80:A07B`.
+  harness compares the population from the end of the original's contents work on (the harness
+  note). boss-ceres-ridley's S-arrive-ridley reads the list whole at 184.
+- The first block-script turn: the PLM handler at `$82:E53C` runs once as the slide ends, at the
+  end of `$E4A9`; world-doors' `Arriving` reports it (`Blocks`). Since the room is whole from the
+  call, that run is the shaft's setup's first turn. A start's PLM handler first runs on the first
+  gameplay frame after `$80:A07B`.
 - The population: each enemy population entry's slot is its index in the population (`$A0:8A1E`
   loads them in order; the importer's `ceres_doors` and `ceres_vents` keep that index). The
   overlay is a door entry with its own index. Game's `room_loading::placed` and `actors_of` are

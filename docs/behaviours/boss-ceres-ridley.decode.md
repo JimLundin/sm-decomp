@@ -2055,7 +2055,7 @@ The part-way cuts inside the passage's contents work (`chain-any-0010-DF8D` 222,
 cleared and 10 to 12 left, then the rest at 223; `chain-any-0005-E06B` 183, Ridley in slot 0
 alone, his own placing not yet run: `0FA8` 0, properties `0F86` 2800, until 184's `$A35B`,
 3C00) hold no vector since the spec gives the leaving and the placing whole (decision 44;
-LEGACY's "a room's actors placed whole").
+LEGACY's "a passage's room whole on one frame").
 
 The vectors' positions and her places are invented; phases, waits, random numbers, stages and
 turn counts are the record's.
