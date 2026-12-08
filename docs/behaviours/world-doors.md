@@ -10,6 +10,10 @@ moving as she was. Written behaviour first, from the oracle's records over time.
 
 Mechanisms: render::palette
 
+Mechanism spec: its music requests are rows of the
+[music request](audio-music-request.md#the-senders-rows): `sound::MusicRequest`, with the reply
+`sound::MusicReply` (`ArrivingMusic`).
+
 Room loader: [the room loader](world-room-loader.md)'s `PassageLoad` row; §1.5's one load is
 its turn, and what it loads is the loader's.
 
@@ -43,7 +47,12 @@ left it. The passage then sets it (§1.4); the camera doesn't run during the pas
 `WhatRuns`).
 
 **What it reads from audio (U1).** Whether the sound requests it waits on have all been sent
-(`Quieting`), and whether the new room's music is ready (`Landing`).
+(`Quieting`), and the music request's reply, `sound::MusicReply`: whether a music request still
+waits, and the set and track now current (`Arriving`, `Landing`).
+
+**What it reads from the room's loading (R2).** The room's music, `rooms::doors::RoomMusic`,
+which the round adds to this module: the set and track the next room's version names, handed
+over with the room built (world-room-loader's `RoomLoadAsksMusic`).
 
 **What it reads from the platform (T1).** Whether the passage turn is ready to
 advance and whether the frame publishes the prepared picture and counts. The recorded
@@ -123,7 +132,8 @@ it and its `after` reads it.
 | the HUD's colours | which of the 256 are the HUD's (content, `TheFades`): those always lit, the icon colours, and the escape timer's four | `TheFades` |
 | the escape's timer running | `bool` (B8) | `TheFades`, `WhatRuns` |
 | the sounds sent | `bool`: every sound request so far has been sent (U1) | `Quieting` |
-| the music ready | `bool`: no track waits in the queue of tracks, as this frame of work finds it (U1) | `Landing` |
+| the music's reply | `sound::MusicReply`, as this frame of work finds it (U1): whether a request still waits; the current set (`sound::MusicSet`, or none); the current track (`sound::MusicHeard`). The music is ready when no request waits | `Arriving`, `Landing` |
+| the room's music | `rooms::doors::RoomMusic` (to add), the next room's, from its load on: its set (`sound::MusicSet`, or none) and its track (`sound::MusicHeard`, or none) (R2's `RoomLoadAsksMusic`) | `Arriving`, `Landing` |
 | the passage turn ready | `bool`: this frame reaches the passage turn's completed changes, once per turn (borrowed timing until T1) | `PassageTime` |
 | frame publication | `bool`: this frame publishes the prepared picture, reads the pad and counts outside the slide's forced frames (borrowed timing until T1) | `FinishedFrames` |
 
@@ -145,7 +155,7 @@ it and its `after` reads it.
 | the next room's load | `load`, the held door's doorway (`DoorwayId`), once, on its frame of work (§1.5, `Building`); none on every other frame | R2 |
 | the old room's line effects end | `bool`, on the frame of work that takes the arrival (`Squaring`) | world-shaft-entry's `ShaftViewEnds` |
 | the room's sound requests | the silence on the first frame of work; sounds held off from then until play goes on, and let through when it does | U1 |
-| the next room's music | `sound::MusicRequest` (the music-request mechanism's): its set (`Set`) on `Arriving`'s second frame of work, its track (`Track`) as the music is ready (`Landing`), each the set and track the room's loading names | U1 |
+| the next room's music | `sound::MusicRequest`s (the music-request mechanism's), in order: on `Arriving`'s second frame of work, when the room names a set that is not the current one, silence (`Silence`, `Usual`) and then the set (`Set`, `Usual`); as the music is ready (`Landing`), when the room names a track and it is not already playing, the track (`Track`, or `Silence` for the room's silence, `After(8)`) | U1 |
 | her sound requests | `AtTheDoor` on the first frame of work, `SpinAgain` on the last (`Quieting`, `TheFades`) | samus-appearance |
 | the mini-map on | `true` on the first frame of work (H2's input `the mini-map turned on`) | H2 |
 
@@ -159,7 +169,8 @@ passage owns when; R2 owns what the room holds.
 
 What else the passage asks of others on its frames is its own output, not a load: the old room's
 line effects end as it takes the arrival (`Squaring`); the next room's music set is asked for and
-its track started (`Arriving`, `Landing`); the animated tiles run once and the blocks' run runs once
+its track started, each when the room's music names it and it isn't already current (`Arriving`,
+`Landing`); the animated tiles run once and the blocks' run runs once
 (`WhatRuns`).
 
 ---
@@ -447,8 +458,8 @@ Cells: phase, frames of work, next phase
   or pending → she is placed (`WhereSheLands`) and `placed` becomes true. This cut does
   not advance the slide [place-right, place-pending, C-authored-place-left, C-authored-place-up].
 - `Arriving`, `n` 0, its turn ready → `n` 1 [place-right]
-- `Arriving`, `n` 1, its turn ready → the next room's music set is asked for
-  (`sound::MusicRequest`, `Set`); `n` 2 [loading-waits]
+- `Arriving`, `n` 1, its turn ready → `n` 2, and the next room's music set is asked for
+  (`ArrivingMusic`) [loading-waits, music-set-same, music-set-none]
 - `Arriving`, `n` 2, the slide not yet ended → it stays [slide-left]
 - `Arriving`, `n` 2, the slide ended this frame → the blocks' run runs once
   (`WhatRuns`); her visor's colour becomes `(0, 31, 14)` (red, green, blue) at once;
@@ -489,20 +500,50 @@ Cells: phase, frames of work, next phase
 ### Landing
 - kind: mechanic.
 - summary: she settles across on the first frame of work after the slide and the animated tiles
-  run once on the second; the next room's track starts on the first frame of work after those
-  two that finds the music ready; she steps clear on the frame of work after it starts, and the
-  fade in begins on the next.
+  run once on the second; the first frame of work after those two that finds the music ready
+  asks for the next room's track, if it names one (`ArrivingMusic`); she steps clear on the frame
+  of work after it, and the fade in begins on the next.
 - params: none.
 - switch: Fixed.
 - `Landing(0)` → she settles across (`WhereSheLands`); `Landing(1)` [land-right]
 - `Landing(1)` → one run of the animated tiles (`WhatRuns`); `Music { started: false }`
   [settle]
-- `Music { started: false }`, the music ready → the next room's track starts
-  (`sound::MusicRequest`, `Track`); `Music { started: true }` [music-ready]
+- `Music { started: false }`, the music ready → the next room's track is asked for
+  (`ArrivingMusic`); `Music { started: true }`, whether or not it asked [music-ready,
+  music-track-same, music-track-no-set, music-silence, music-track-none]
 - `Music { started: false }`, the music not ready → it stays [music-waits, forced-wait]
 - `Music { started: true }` → she steps clear (`WhereSheLands`); `Brightening(0)` [clear-right]
 - checked: oracle (17 landings; the music waits: one frame of work in 16 passages, 25 frames of
   work over 66 frames in one); constructed.
+
+### ArrivingMusic
+- kind: mechanic.
+- summary: the passage asks for the next room's set as she arrives and for its track once the
+  music is ready, each only when the room names it and it isn't the music already current.
+- params: the delays: `Usual` for the silence and the set; `After(8)` for the track.
+- switch: Fixed.
+- Here the room's music is the next room's (`rooms::doors::RoomMusic`), and the current set and
+  track and whether a request waits are the music's reply as the frame of work finds it
+  (`sound::MusicReply`).
+- `Arriving`, `n` 1, the room names a set `s` that is not the current set → silence (`Silence`,
+  `Usual`), then `s` (`Set(s)`, `Usual`), in that order [loading-waits]
+- The same, the room names the current set, or no set → nothing is asked [music-set-same,
+  music-set-none]
+- `Music { started: false }`, the music ready, the room names a track `t` → `t` is asked
+  (`Track(t)`, `After(8)`), unless the room's set is the current set, none being none, and `t` is
+  the current track [music-ready, music-track-same, music-track-no-set, music-track-no-set-none]
+- The same, the room's track silence → silence is asked (`Silence`, `After(8)`), whatever is
+  current [music-silence]
+- The same, the room names no track → nothing is asked [music-track-none]
+- So a room that names no set finds its track already playing only while no set is current: with
+  a set current, its track is asked even when it is the current one [music-track-no-set,
+  music-track-no-set-none].
+- Only `Arriving` with `n` 1 on a ready turn asks for the set: a pending turn, and `Arriving` with
+  `n` 0, ask for nothing [work-pending-slide, place-right]
+- checked: oracle (the 17 cached passages: the set asked in the one passage whose room names a
+  set not current, Ridley's room; the track asked in the three whose room names a track and no
+  set and in Ridley's room's silence; nothing asked in the passage into a room naming the set
+  and track playing, nor in the twelve naming neither); constructed.
 
 ### SheKeepsHerMotion
 - kind: mechanic.

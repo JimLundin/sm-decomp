@@ -9,7 +9,7 @@ use session::progress::{Condition, Version};
 use tilemap::{PackedSlopes, Placement, RoomCells, RoomContent, ScreensAtStart, SlopeShapes};
 use types::{Area, Beam, Cell, DoorwayId, Item, Pair, Position, Set};
 
-use crate::doors::DoorRule;
+use crate::doors::{DoorRule, RoomMusic};
 use crate::intro_rooms::state::{CollisionGrid, RoomStart};
 use crate::loader::request::{RoomId, StartPlace};
 use crate::named_start::NamedStart;
@@ -82,6 +82,7 @@ pub struct VersionPlan {
     pub species: Vec<SpeciesRow>,
     pub population: Vec<PopulationEntry>,
     pub setup: VersionSetup,
+    pub music: RoomMusic,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

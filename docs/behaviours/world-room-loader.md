@@ -15,15 +15,16 @@ rules §6 states, each one the player can see. A flashback's room is a load of i
 own, with its own small state (`FlashbackLoad`). A domain whose behaviour is a room load states
 its rows of this mechanism and no load sequence of its own (§5).
 
-**What the player meets.** A passage's load happens while the screen is dark, on the frame of
-work before the view sets off (world-doors' `Building`): from the slide's first frame the view
-slides into the whole new room on the dark colours, she and the room's actors are still, and the
-screen comes up on it (world-doors' `TheFades`, `WhatRuns`). Its actors first act on the fade in's
-first frame (world-doors' `WhatRuns`, `Brightening`), and she moves when play goes on after it.
-The passage asks for the room's track on its own frame (world-doors' `Arriving`). Of the load
-itself the screen shows only her beam's colours, which the screen takes at once
-(`RoomLoadColours`). However many frames the original's work takes, the frames are the
-passage's: the slide runs on, and nothing of the room's contents shows before the fade in.
+**What the player meets.** A passage's load happens while the screen is dark, on the frame of work
+before the view sets off (world-doors' `Building`): from the slide's first frame the view slides
+into the whole new room on the dark colours, she and the room's actors are still, and the screen
+comes up on it (world-doors' `TheFades`, `WhatRuns`). Its actors first act on the fade in's first
+frame (world-doors' `WhatRuns`, `Brightening`), and she moves when play goes on after it. The
+passage asks for the room's music on its own frames (world-doors' `Arriving`, `Landing`), and the
+room's actors take their draws as they would on the first of those (`RoomLoadPlacesActors`). Of the
+load itself the screen shows only her beam's colours, which the screen takes at once
+(`RoomLoadColours`). However many frames the original's work takes, the frames are the passage's:
+the slide runs on, and nothing of the room's contents shows before the fade in.
 
 **Area crate.** `rooms`. The loader is a module of `rooms`, beside the doors, the shaft entry,
 the intro rooms and the landing load, whose load sequences become its rows (§5).
@@ -55,9 +56,9 @@ the intro rooms and the landing load, whose load sequences become its rows (§5)
   `session::progress::Progress` holds them, and the station's stage (boss-ceres-ridley §1.3),
   from which the loader derives the families' `actors::ceres::StationProgress` (§4).
 - What the families give back for the population, in the same turn: their answer, either their
-  reply, `actors::PopulationReply` (their own colours and the shared random number after their
-  draws), or `Unsupported`. The answer is `actors::FamiliesAnswer` (`Reply` or `Unsupported`)
-  (§4).
+  reply, `actors::PopulationReply` (their own colours and how many numbers they drew from the shared
+  random sequence), or `Unsupported`. The answer is `actors::FamiliesAnswer` (`Reply` or
+  `Unsupported`) (§4).
 
 **What it gives, each in the crate that receives it** (§4 states each exchange):
 - the blocks (`tilemap`): `tilemap::RoomCells`, `tilemap::RoomContent`,
@@ -87,17 +88,18 @@ the intro rooms and the landing load, whose load sequences become its rows (§5)
   shows, which `render` lays where the set shows them (MECHANISMS' `render::palette` row);
 - the HUD: `hud::Room` and the area, `types::Area`;
 - the actors: the new room's population, `actors::Population` (its entries
-  `actors::PopulationEntry`, each with its family `actors::ActorFamily`, in the population's
-  order), whole, with the run and the shared random number (§4). Its giving is the old room's
-  actors' going: they all go as the population is given. `actors::population` hands each
-  family's entries to that family's module; the Ceres family is `actors::ceres`, whose answer
-  is boss-ceres-ridley's §22.5;
+  `actors::PopulationEntry`, each with its family `actors::ActorFamily`, in the population's order),
+  whole, with the run and the number the families draw from (§4). Its giving is the old room's
+  actors' going: they all go as the population is given. `actors::population` hands each family's
+  entries to that family's module; the Ceres family is `actors::ceres`, whose answer is
+  boss-ceres-ridley's §22.5;
 - a start's places: her place in the room, a gap with samus-movement as owner (no receiving
   type yet); the view's place, `camera::ViewPosition` (world-camera);
-- the room's track, once the content holds it, for the passage to ask for on its frame
-  (world-doors' `Arriving`) as `sound::MusicRequest`, the music-request
-  mechanism's, and for a start to ask for in its turn; this spec defines no shape of its own
-  for it;
+- the room's music, to the passage, with the room built: `rooms::doors::RoomMusic`, **which the
+  round adds** to `rooms::doors`, the passage's module: the version's set (`sound::MusicSet`,
+  or none) and its track (`sound::MusicHeard`, the music-request mechanism's track or silence,
+  or none), as the content holds them (`RoomLoadAsksMusic`). The passage asks for them on its
+  own frames (world-doors' `Arriving`, `Landing`); the loader asks for nothing;
 - what the old room leaves behind: one `LetGo` cue per belonging, each its owner's own clearing
   (`RoomLoadLetsGo`);
 - the platform's uploads, named with the tiles: the tileset by its `rooms::TilesetId` (its
@@ -107,8 +109,9 @@ the intro rooms and the landing load, whose load sequences become its rows (§5)
   where it goes is world-blocks' (a gap, owner world-blocks);
 - the room's effects (world-haze, world-quake): **no receiving type yet** (Open questions).
 
-**Leaves to others.** When the passage's load comes, and when its track is asked for
-(world-doors). The old room's line effects at a passage, which end as the passage takes its
+**Leaves to others.** When the passage's load comes, and when and whether its set and track are
+asked for (world-doors). Which music a start asks for, and when (the start's own spec; Open
+question 5). The old room's line effects at a passage, which end as the passage takes its
 arrival (world-doors' `Squaring`, world-shaft-entry's `ShaftViewEnds`). What a version's setup and
 an entrance's rule do (world-shaft-entry and later setup specs). How each block placement takes
 its place (world-blocks). What each actor family does once placed (its own spec). Which version
@@ -215,6 +218,7 @@ owner's state.
 | the screens' kinds | `tilemap` |
 | the camera's room, a room built | the camera: `camera::Room`, and the room built as its lead change. Its run of screens is a second copy of the screens' kinds `tilemap` keeps; a scroll placement changes only `tilemap`'s (a gap, owners the camera and world-blocks) |
 | the door cells | the passage: `rooms::doors::DoorCell` list |
+| the room's music, its set and track | the passage: `rooms::doors::RoomMusic` |
 | the HUD's room and area | the HUD: `hud::Room` and `types::Area` |
 | the tileset, `rooms::TilesetId` | the platform, named for its uploads; nothing kept |
 | the room's tile colours, heading for | render (the colours by owner, §4) |
@@ -223,7 +227,7 @@ owner's state.
 | the shaft entry's view and door placement | the shaft entry |
 | her beam's, her suit's, the flashing and common sprites', each species' and each family's own colours | render (the colours by owner, §4) |
 | the population | `actors` (each family keeps its own actors) |
-| the shared random number after the population's draws | the run's random number (`shared_random`) |
+| the shared random number, stepped once per number the families drew | the run's random number (`shared_random`) |
 | her place and the view's place, at a start | her place: no receiving type yet (a gap, owner samus-movement); the view's: the camera, `camera::ViewPosition` |
 | the door cap behind her, at a passage | an event naming the doorway; world-blocks places it (a gap, owner world-blocks) |
 
@@ -235,7 +239,7 @@ stated once.
 | Table | Each row holds |
 | --- | --- |
 | rooms | its id; its area; its map place, `(x, y)` in map cells; its size, `w × h` screens, the one statement of it; its two aim heights in px; its conditional versions in order, each with its run-progress condition; its usual version; its start places in order |
-| versions | its cells; its terrain cells (each cell, shape number, flip and flag); its door exits (`tilemap::RoomContent`); its screens at start, the kinds only: a table of 50, or the room's own `w × h`; its block placements in order; its tileset; its starting tile patches; its species list in order (each species with its colours' owner, a `render::palette::ColourOwner`; the set the owner takes is `render`'s content, which the importer writes); its population in order (each entry its family, `actors`' closed enum with an `Other(species)` arm; its place, x and y in px; and the family's own parameter); its setup (none, or the shaft's setup with its version and the top cell of its door); its music (none yet: the content holds no track); its effects (later) |
+| versions | its cells; its terrain cells (each cell, shape number, flip and flag); its door exits (`tilemap::RoomContent`); its screens at start, the kinds only: a table of 50, or the room's own `w × h`; its block placements in order; its tileset; its starting tile patches; its species list in order (each species with its colours' owner, a `render::palette::ColourOwner`; the set the owner takes is `render`'s content, which the importer writes); its population in order (each entry its family, `actors`' closed enum with an `Other(species)` arm; its place, x and y in px; and the family's own parameter); its setup (none, or the shaft's setup with its version and the top cell of its door); its music: its set (none, or a set) and its track (none, silence, or a track) (`RoomLoadAsksMusic`); its effects (later) |
 | doorways | its id; the room it leads into; its rule (world-shaft-entry's rules, or none); whether the items show dark beyond it, which the passage reads through each door cell's leads (world-doors) |
 | start places | its room and number; the doorway it enters by, or none; her place and the view's place in the room |
 | tilesets | its id; the room's tile colours, eight sets; its tile sheet and its door tiles, which the platform uploads |
@@ -282,18 +286,22 @@ Listed alphabetically: the order is §3's and §6's.
 
 ### RoomLoadAsksMusic
 - kind: mechanic.
-- summary: the load names the room's track; a start asks for it in its turn, a passage on
-  its own frame.
+- summary: the load names the version's music, its set and its track, for the passage to ask
+  for; the loader asks for nothing itself.
 - params: none.
 - switch: none.
-- A passage's load, or a start load → the music's part is done and names no track yet: the
-  content holds no music [RL-passage-whole, RL-start-whole].
-- The same, once the content holds the version's track → the load names it. A start asks for
-  it with `sound::MusicRequest` in its turn. A passage asks for it on
-  `Arriving`'s second frame of work and starts it once the music is ready (world-doors'
-  `Arriving`, `Landing`), whatever frame the room was loaded on. No vector yet: the gaps notes
-  list the track assertions for then.
-- checked: constructed. The content holds no music yet (Open questions).
+- A passage's load, or a start load → the room's music is the version's: its set, a
+  `sound::MusicSet` or none, and its track, a `sound::MusicHeard` (a track, or
+  silence) or none, as the content holds them [RL-music-named, RL-music-silence, RL-music-none,
+  RL-passage-whole, RL-start-whole].
+- A version's none says the music goes on as it is: no set, or no track, is asked for by it.
+  Silence is a track the room asks for, which stops the music [RL-music-silence].
+- The room's music is handed to the passage with the room built, and the passage asks for it
+  (world-doors' `Arriving` for the set, `Landing` for the track), on its frames, whatever frame
+  the room was loaded on. At a start the loader names it and asks for nothing: which music a
+  start asks for is the start's (Open question 5) [RL-start-whole].
+- checked: oracle (the 17 cached passages: twelve rooms name neither, three a track and no
+  set, one the set and track already playing, one a set and silence); constructed.
 
 ### RoomLoadChoosesVersion
 - kind: mechanic.
@@ -415,15 +423,31 @@ Listed alphabetically: the order is §3's and §6's.
 - params: none.
 - switch: none.
 - A passage's load, or a start load → the population is given, every entry once, in
-  the population's order, with the run and the shared random number; each entry is its family,
-  its place and the family's own parameter. The giving is the old room's actors' going: they all
-  go as it is given [RL-actors-order, RL-start-whole, RL-passage-whole].
+  the population's order, with the run and the number the families draw from; each entry is
+  its family, its place and the family's own parameter. The giving is the old room's actors'
+  going: they all go as it is given [RL-actors-order, RL-start-whole, RL-passage-whole].
+- A passage's load → the number the families draw from is the one the shared random sequence
+  gives when the game places the room's actors: as the passage asks for the room's music set, on
+  world-doors' `Arriving` with `n` 1. world-doors' course puts three frames of work between its
+  load (`BeforeTheSlide(1)`) and that one: `BeforeTheSlide(2)`, `Arriving` with `n` 0 and
+  `Arriving` with `n` 1 (`PassageLoad`). The game draws once from the shared random sequence as
+  each frame of work starts (the game's schedule of draws, which no spec states yet: Open
+  question 15), and on every cached passage nothing else draws from it in between, so it is the
+  shared random number as the load's frame of work holds it, after that frame's own draw, stepped
+  once for each of those three [RL-actors-order, RL-passage-whole].
+- A start load → the number the families draw from is the shared random number as the start's
+  turn holds it [RL-colours-overlap, RL-start-whole, RL-actors-draw-start].
 - The population's order is the room's actors' own order from then on: the first entry acts
-  first and draws from the shared random sequence first, one family's rule at a time; the family
-  draws, the loader gives the order and the number (boss-ceres-ridley's `PopulationPlaced`)
-  [RL-actors-order, RL-colours-overlap].
-- The families' reply → its colours are laid (`RoomLoadColours`) and the shared random number
-  becomes the reply's, in the same turn [RL-actors-order, RL-colours-layered].
+  first and draws first, one family's rule at a time; the family draws, the loader gives the
+  order and the number (boss-ceres-ridley's `PopulationPlaced`) [RL-actors-order,
+  RL-colours-overlap].
+- The families' reply → its colours are laid (`RoomLoadColours`), and the shared random number
+  steps once for each number the reply says the families drew, in the same turn. After a
+  passage's load, the three frames of work that follow, the music set's the last, each draw once
+  as they start, so
+  from that frame on it is the number the families' last draw gave, as in the game
+  [RL-actors-order, RL-colours-overlap, RL-colours-layered, RL-passage-whole,
+  RL-actors-draw-start].
 - The answer `Unsupported` → the turn gives `FamilyUnsupported` and changes nothing: no part of
   the room is made ready, no actor goes and the shared random number stays [RL-family-unsupported].
 - The families' reply names an owner that has no set in `render`'s content → the turn gives
@@ -431,7 +455,10 @@ Listed alphabetically: the order is §3's and §6's.
 - An entry placed → its family does what its own spec states (boss-ceres-ridley §22.5 for the
   Ceres family); the loader names the entry. No vector here: the family's own vectors check
   what it does.
-- checked: constructed.
+- checked: oracle (the 17 cached passages: the 27 vents placed in three of them, 5, 11 and 11,
+  each wait from the number the rule gives, against none from the load frame's own number; and
+  the shared random number as the original's contents work ends, the load frame's stepped three
+  times and once per vent, on all 17); constructed.
 
 ### RoomLoadRefuses
 - kind: mechanic.
@@ -540,6 +567,8 @@ states them as this mechanism's rows without changing that spec's behaviour.
   `RoomLoadResetsView`, `RoomLoadLaysOutCells`, `RoomLoadMapsRoom`, `RoomLoadFetchesTiles`,
   `RoomLoadLetsGo`, `RoomLoadSetsUp`, `RoomLoadColours`, `RoomLoadPlacesActors`,
   `RoomLoadAsksMusic`) [RL-passage-whole, RL-actors-order, RL-screens-table].
+- The room's actors draw as the game places them, on world-doors' `Arriving` with `n` 1, three
+  frames of work after the load's (`RoomLoadPlacesActors`) [RL-actors-order].
 - So from that frame on the room is whole: the slide shows it, and her placing, the blocks'
   run as the slide ends, the animated tiles and the fade in read it (world-doors' `Building`).
   The original builds it over three frames of work; the cuts between them are LEGACY's ("a
@@ -589,14 +618,14 @@ Each is the receiving crate's type; this spec names it and does not restate it.
 | With | The loader gives | The loader takes |
 | --- | --- | --- |
 | `tilemap` | `tilemap::RoomCells`, `tilemap::RoomContent`, `tilemap::ScreensAtStart` (the version's kinds at the room's size) and `tilemap::SlopeShapes` with the room built; the block places emptied and `tilemap::Placement` in order with the contents | the screens the room before left (`tilemap::State`'s screens); its refusals: of the size (`tilemap::ScreensSize`), of a placement (`tilemap::Refused`), of a packed slope, of a door cell (`tilemap::DoorRefusal`) |
-| the passage (`rooms::doors`) | the room's `rooms::doors::DoorCell` list; the room's track, for the passage to ask for | its `load`, the doorway; the door cells' refusal of an exit to a doorway the content lacks |
+| the passage (`rooms::doors`) | the room's `rooms::doors::DoorCell` list; the room's music, `rooms::doors::RoomMusic` (to add), for the passage to ask for | its `load`, the doorway; the door cells' refusal of an exit to a doorway the content lacks |
 | the shaft entry | its room view after the line effects go, the view's reset and the entrance's rule; its door placement after the setup, with its first block-script turn; the room's packed slopes | nothing |
 | the camera | `camera::Room`, and a room built (its lead changes' `room_built`); at a start by a start place, `camera::ViewPosition` | `camera::Room`'s refusal, `camera::RoomError` |
 | render | the colours the screen shows and heads for, each laid by its owner (`render::palette::ColourOwner`) over the set `render::palette::OwnerSets` gives it (`RoomLoadColours`), at a passage and a start | the colours as they stand; which owners have a set, for `UnknownColourOwner` |
-| sound | at a start, `sound::MusicRequest`, once the content holds the room's track; at a passage the passage asks (world-doors' `Arriving`, `Landing`) | nothing; the passage reads the music ready (world-doors) |
+| sound | nothing: the passage asks for the room's music (world-doors' `Arriving`, `Landing`), reading `sound::MusicReply` | nothing |
 | the HUD | `hud::Room` and `types::Area` | nothing |
 | the run | `session::progress::EnteredRoom` | `session::progress::Version` |
-| `actors` | the population (`actors::Population`), whole and in order, with the run and the shared random number; its giving clears the old room's actors | the families' answer (`actors::FamiliesAnswer`): their reply (`actors::PopulationReply`), their own colours and the shared random number after their draws; or `Unsupported` |
+| `actors` | the population (`actors::Population`), whole and in order, with the run and the number the families draw from (`RoomLoadPlacesActors`); its giving clears the old room's actors | the families' answer (`actors::FamiliesAnswer`): their reply (`actors::PopulationReply`), their own colours and how many numbers they drew; or `Unsupported` |
 | each belonging's owner | `LetGo(belonging)` | nothing |
 | the platform | the tileset and the starting tile patches to upload | nothing |
 
@@ -612,8 +641,10 @@ module `actors::ceres`.
   take, with an `Other(species)` arm, which the loader refuses as `FamilyNotTaken` on the turn
   the version is chosen); its place, x and y in px; and the family's own parameter. An entry's
   place in the population's order is the actors' order: which acts and draws first
-  (`RoomLoadPlacesActors`). With it travel the run as the families read it, and the shared
-  random number as it stands when the population is given. The run reaches the families as
+  (`RoomLoadPlacesActors`). With it travel the run as the families read it, and the number the
+  families draw from: at a passage the shared random number stepped three times, for the frames
+  of work up to the one the game places them on; at a start the shared random number as it
+  stands (`RoomLoadPlacesActors`). The run reaches the families as
   `actors::ceres::StationProgress` (the station's stage and Ridley beaten), which the loader
   derives from the run at the giving and keeps no copy of: Ridley beaten from
   `session::progress::Progress`'s defeated bosses, the stage from the run's station stage
@@ -626,11 +657,11 @@ module `actors::ceres`.
 - The answer, one for the population, in the load's turn, `actors::FamiliesAnswer`:
   `Reply(actors::PopulationReply)`, the families' own colours, each naming the owner whose set it
   lays over (a `render::palette::ColourOwner`: its species', or one the family names, such as the
-  Ceres doors' shared colours), in the population's order, and the shared random number after their
-  draws; or `Unsupported`, when a family refuses a population it can't show (boss-ceres-ridley's
-  `PopulationUnsupported`). The loader lays a reply's colours (`RoomLoadColours`) and takes the
-  number; on `Unsupported` it gives `FamilyUnsupported` and the turn changes nothing
-  (`RoomLoadPlacesActors`).
+  Ceres doors' shared colours), in the population's order, and how many numbers they drew from the
+  number given, a count; or `Unsupported`, when a family refuses a population it can't show
+  (boss-ceres-ridley's `PopulationUnsupported`). The loader lays a reply's colours
+  (`RoomLoadColours`) and steps the shared random number once per number drawn; on `Unsupported` it
+  gives `FamilyUnsupported` and the turn changes nothing (`RoomLoadPlacesActors`).
 - The families' part, a row each: `actors` takes the population, and `actors::population` hands
   each family's entries, in the population's order, to that family's module. That dispatch is a
   row of the actors' population mechanism per family, so another family costs one row. Each
@@ -642,13 +673,17 @@ module `actors::ceres`.
   (boss-ceres-ridley's `PopulationPlaced`). The loader keeps none of them and no caller
   assembles them.
 
-What is the loader's: the population's order and its giving, the species' colours,
-laying the reply, carrying the random number. What is the family's is its own spec's: for the
-Ceres family, boss-ceres-ridley §22.5 (`PopulationStage`, `PopulationPlaced`,
-`PopulationColours`, `PopulationUnsupported`): a door's kind and facing and the colours its
-stage gives; Ridley placed or not by the run, and the stage he sets; a vent's facing, mount and
-draw; the shaft's overlay, an actor of its own; the station's actors its answer leaves as
+What is the loader's: the population's order and its giving, the species' colours, laying the reply,
+the number the families draw from and stepping the shared random number by their draws. What is the
+family's is its own spec's: for the Ceres family, boss-ceres-ridley §22.5 (`PopulationStage`,
+`PopulationPlaced`, `PopulationColours`, `PopulationUnsupported`): a door's kind and facing and the
+colours its stage gives; Ridley placed or not by the run, and the stage he sets; a vent's facing,
+mount and draw; the shaft's overlay, an actor of its own; the station's actors its answer leaves as
 `actors`' State; and its `Unsupported`, for a mounted vent outside the escape.
+
+**The reply's draws.** `actors::PopulationReply`'s draws: a count of the numbers the families
+drew, 0 to the population's entries (each Ceres entry draws at most once, a vent once), a `u16`;
+the round replaces the reply's random number with it.
 
 **Types the round reshapes in `actors`.** It drops the entry's slot (`actors::ActorSlot`) and
 `actors::Population`'s first slot, since the entries' order is the population's order;
@@ -724,9 +759,13 @@ hold the evidence.
    places (§ The content); until then both map to none and are `UnsupportedStart`. Owner: the
    importer. `Elsewhere` is `UnsupportedStart` until the save-file and import side maps a save's
    start place. Her place at a start has no receiving type yet: owner samus-movement.
-5. The room's music has no content yet, and its request is the music-request spec's (#1438);
-   the room's effects have no content and no receiving type yet. Owners: `sound` and
-   world-haze, world-quake; the haze's colour after Ridley is beaten is world-haze's.
+5. The room's music is content the importer writes for each version (§ The content): until it
+   does, every version names neither set nor track, and the passage asks for nothing. Which
+   music a start asks for, and when, is not stated: the original's start loads the version's
+   set within its turn and starts the track later, with her start. Owners: the importer (the
+   content), world-landing-load (a start's music). The room's effects have no content and no
+   receiving type yet. Owners: world-haze, world-quake; the haze's colour after Ridley is
+   beaten is world-haze's.
 6. Elevators, and the door into another area, are later pieces of R1 and later rows of
    `Passage`. Owner: R1.
 7. The placements and the cells: settled, both are ready in the load's one turn, the
@@ -762,3 +801,9 @@ hold the evidence.
 15. The colours by owner: `render::palette::ColourOwner`, `render::palette::SpriteSet` and
     `render`'s sharing rule are to add; the round adds the owner-keyed input to `render` first,
     and #1450's palette item covers the rest of `render::palette`. Owner: `render`.
+
+15. The game's schedule of draws from the shared random sequence: one as each frame of work
+    starts, which shared-random leaves to the game and no spec states. `RoomLoadPlacesActors`
+    relies on it, and on no other draw falling between a passage's load and the frame its
+    actors are placed (true on the 17 cached passages; a room whose setup or objects draw would
+    break it). Owner: the root names one (G2).

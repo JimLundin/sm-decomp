@@ -1,6 +1,7 @@
 #![cfg(test)]
 
 use core::num::Wrapping;
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 use actors::ceres::{CeresEntry, DoorEntry, Stage, VentFacing, VentMount};
@@ -13,7 +14,7 @@ use render::{
     ActorOwner, Colour, ColourOwner, OwnerSets, PALETTE_SLOTS, Palette, Palettes, ROW_COLOURS,
     RowColours, SeenColours, SpriteSet, TileColours,
 };
-use rooms::doors::{DoorCell, DoorRule};
+use rooms::doors::{DoorCell, DoorRule, RoomMusic};
 use rooms::intro_rooms::state::{CollisionGrid, DemoPad, GridSize, IntroActor, RoomStart};
 use rooms::landing_load::{Bytes, LoadPhase, Upload, UploadContent, UploadDestination};
 use rooms::loader::{
@@ -28,7 +29,8 @@ use rooms::shaft_entry::view::{HUD_LINES, SHAFT_ENTRY_VIEW};
 use rooms::{NamedStart, RoomLoadRefusal, RoomLoadRequest};
 use serde::Deserialize;
 use session::progress::{Condition, Progress, Version};
-use shared_random::{RandomNumber, RandomSequence, advance_random};
+use shared_random::{RandomNumber, RandomSequence};
+use sound::{MusicHeard, MusicSet, MusicTrack};
 use tilemap::{
     DoorExit, DoorLeads, PackedSlope, PackedSlopes, Place, Placement, Places, RoomCells,
     RoomContent, SCREEN_COUNT, Screens, ScreensAtStart, ScreensSize, SlopeShape, SlopeShapes,
@@ -104,7 +106,9 @@ struct After {
     cap_placed: Option<bool>,
     map: Option<MapRecord>,
     actors: Option<ActorsRecord>,
+    drawn_from: Option<u16>,
     random: Option<u16>,
+    music: Option<MusicRecord>,
     heading: Option<ColoursRecord>,
     showing: Option<ColoursRecord>,
 }
@@ -137,6 +141,13 @@ struct CameraRecord {
 struct KindAt {
     cell: [u16; 2],
     kind: CellKind,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MusicRecord {
+    set: String,
+    track: String,
 }
 
 #[derive(Deserialize)]
@@ -471,6 +482,23 @@ fn calm(cells_name: &str) -> VersionPlan {
         species: species_rows(&[("Drone", "DroneOwner")]),
         population: population(&["Drone"]),
         setup: VersionSetup::Nothing,
+        music: room_music(NONE, NONE),
+    }
+}
+
+const NONE: &str = "None";
+const SILENCE: &str = "Silence";
+
+fn room_music(set: &str, track: &str) -> RoomMusic {
+    RoomMusic {
+        set: (set != NONE).then(|| MusicSet::new(Cow::Owned(set.to_owned()))),
+        track: match track {
+            NONE => None,
+            SILENCE => Some(MusicHeard::Silence),
+            named => Some(MusicHeard::Track(MusicTrack::new(Cow::Owned(
+                named.to_owned(),
+            )))),
+        },
     }
 }
 
@@ -509,6 +537,7 @@ fn escape() -> VersionPlan {
             version: ShaftVersion::Escape,
             door_top: cell(DOOR_TOP),
         },
+        music: room_music("Lair", "Fight"),
         ..calm("EscapeCells")
     }
 }
@@ -565,7 +594,10 @@ fn hall() -> RoomPlan {
             },
             ConditionalVersion {
                 condition: Condition::EnteredBy(doorway("FromVault")),
-                plan: calm("BackCells"),
+                plan: VersionPlan {
+                    music: room_music(NONE, SILENCE),
+                    ..calm("BackCells")
+                },
             },
             ConditionalVersion {
                 condition: Condition::Has(Item::MorphBall),
@@ -928,6 +960,7 @@ struct Owners {
     blocks_content: RoomContent,
     packed_slopes: PackedSlopes,
     door_cells: Vec<DoorCell>,
+    music: RoomMusic,
     view: RoomView,
     camera: camera::Room,
     map: hud::Room,
@@ -945,6 +978,7 @@ impl Owners {
             blocks_content: &mut self.blocks_content,
             packed_slopes: &mut self.packed_slopes,
             door_cells: &mut self.door_cells,
+            music: &mut self.music,
             view: &mut self.view,
             camera: &mut self.camera,
             map: &mut self.map,
@@ -968,6 +1002,7 @@ fn owners() -> Owners {
         blocks_content: no_blocks(),
         packed_slopes: PackedSlopes(Vec::new()),
         door_cells: Vec::new(),
+        music: room_music(OLD, OLD),
         palettes: Palettes {
             current: old_palette(),
             target: old_palette(),
@@ -1089,9 +1124,7 @@ fn plan_of(content: &LoaderContent, destination: Option<RoomVersion>) -> &Versio
 }
 
 fn families_answer(population: &Population) -> FamiliesAnswer {
-    let mut random = RandomSequence {
-        number: population.random,
-    };
+    let mut draws = 0;
     let mut colours = Vec::new();
     for entry in &population.entries {
         let name = family_name(entry.family);
@@ -1099,7 +1132,7 @@ fn families_answer(population: &Population) -> FamiliesAnswer {
             return FamiliesAnswer::Unsupported;
         }
         if name == "Vent" {
-            advance_random(&mut random);
+            draws = u16::saturating_add(draws, 1);
         }
         let glow_name = format!("{name}Glow");
         if GLOWS.contains(&glow_name.as_str()) {
@@ -1114,10 +1147,7 @@ fn families_answer(population: &Population) -> FamiliesAnswer {
             });
         }
     }
-    FamiliesAnswer::Reply(PopulationReply {
-        colours,
-        random: random.number,
-    })
+    FamiliesAnswer::Reply(PopulationReply { colours, draws })
 }
 
 fn run(vector: &Vector, content: &LoaderContent) -> Outcome {
@@ -1339,6 +1369,7 @@ fn differences(vector: &Vector, outcome: &Outcome, content: &LoaderContent) -> V
     check_layout(&vector.after, outcome, content, &mut found);
     check_setup(&vector.after, outcome, &mut found);
     check_actors(&vector.after, outcome, &mut found);
+    check_music(&vector.after, outcome, &mut found);
     check_colours(&vector.after, outcome, content, &mut found);
     found.0
 }
@@ -1551,11 +1582,32 @@ fn check_actors(after: &After, outcome: &Outcome, found: &mut Found) {
             );
         }
     }
+    if let Some(drawn_from) = after.drawn_from {
+        let given: Vec<u16> = givings_now(outcome)
+            .iter()
+            .map(|population| population.random.0)
+            .collect();
+        found.check(
+            "drawn_from",
+            format!("{:?}", [drawn_from]),
+            format!("{given:?}"),
+        );
+    }
     if let Some(random) = after.random {
         found.check(
             "random",
             random.to_string(),
             outcome.owners.random.number.0.to_string(),
+        );
+    }
+}
+
+fn check_music(after: &After, outcome: &Outcome, found: &mut Found) {
+    if let Some(music) = &after.music {
+        found.check(
+            "music",
+            format!("{:?}", room_music(&music.set, &music.track)),
+            format!("{:?}", outcome.owners.music),
         );
     }
 }
