@@ -34,7 +34,8 @@ pub struct CeresOwners {
 }
 
 impl CeresOwners {
-    const fn of(self, door_owner: DoorOwner) -> ColourOwner {
+    #[must_use]
+    pub const fn of(self, door_owner: DoorOwner) -> ColourOwner {
         ColourOwner::Actor(match door_owner {
             DoorOwner::Doors => self.doors,
             DoorOwner::HisDoor => self.his_door,
