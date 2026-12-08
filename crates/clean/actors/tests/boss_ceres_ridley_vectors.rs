@@ -37,14 +37,14 @@ use actors::ceres::{
 };
 use actors::ceres::{
     AlternatingLook, Attack, Baby, BabyColours, BabyFigure, BabyLook, BabyRoutine, BeaconStep,
-    BodyColours, Boss, Bound, CeresDoor, CeresRidley, CoastRuns, ColourSet, Cover, DoorKind,
-    DoorPalette, EyeColours, FadeSets, FadeSteps, FidgetFigure, Fight, Figure, FigureLength,
-    FigureLook, FigureSequence, FirstPuffWait, FlightPhase, GetawayContent, GlowFigure, Her,
-    HoverRuns, Inputs, Lights, LightsInputs, Pad, PadAndCover, PadAndCoverStep, PadFigure, PadWait,
-    Phase, Puff, PuffFigure, Quarter, ReadyWait, RidleyContent, RidleyLook, RidleyPhase, RidleyRun,
-    RidleyWait, RoarWait, Rules, Shake, ShakeLayers, ShakeMotion, ShakeStart, ShownFigure, Stage,
-    TailCurl, TimedRoarFigure, TimedTakeOffFigure, Vent, VentFacing, VentPhase, Wait, WakeWait,
-    run_vents,
+    BodyColours, Boss, Bound, CeresDoor, CeresRidley, CoastRuns, ColourSet, Cover, DoorColours,
+    DoorKind, DoorOwner, EyeColours, FadeSets, FadeSteps, FidgetFigure, Fight, Figure,
+    FigureLength, FigureLook, FigureSequence, FirstPuffWait, FlightPhase, GetawayContent,
+    GlowFigure, Her, HoverRuns, Inputs, Lights, LightsInputs, Pad, PadAndCover, PadAndCoverStep,
+    PadFigure, PadWait, Phase, Puff, PuffFigure, Quarter, ReadyWait, RidleyContent, RidleyLook,
+    RidleyPhase, RidleyRun, RidleyWait, RoarWait, Rules, Shake, ShakeLayers, ShakeMotion,
+    ShakeStart, ShownFigure, Stage, TailCurl, TimedRoarFigure, TimedTakeOffFigure, Vent,
+    VentFacing, VentPhase, Wait, WakeWait, run_vents,
 };
 use actors::ceres::{
     FightColours, FightFacing, FightFlash, FightParts, FightPictureInputs, FightWings, FlashHalf,
@@ -87,7 +87,7 @@ struct VectorFile {
 
 impl VectorFile {
     fn check_tilting_room(&self) {
-        assert_eq!(self.shaft_overlay.len(), 7);
+        assert_eq!(self.shaft_overlay.len(), 10);
         assert_eq!(self.shaft_rotation.len(), 6);
         assert_eq!(self.shaft_reach.len(), 10);
         assert_eq!(self.shaft_vent_projection.len(), 3);
@@ -482,7 +482,7 @@ struct After {
     sound: bool,
     shake: Option<ShakeRow>,
     colours: Option<ColoursName>,
-    palette: Option<PaletteName>,
+    over: Option<DoorOwner>,
     #[serde(default)]
     drawn_with_ridley: bool,
 }
@@ -515,12 +515,6 @@ enum LayersName {
     Back,
     #[default]
     Whole,
-}
-
-#[derive(Deserialize, Debug, PartialEq, Eq, Clone, Copy)]
-enum PaletteName {
-    Doors,
-    Own,
 }
 
 #[derive(Deserialize, Clone, Copy)]
@@ -754,13 +748,6 @@ const fn colours_name(colours: ColourSet) -> ColoursName {
     }
 }
 
-const fn palette_name(palette: DoorPalette) -> PaletteName {
-    match palette {
-        DoorPalette::Doors => PaletteName::Doors,
-        DoorPalette::Own => PaletteName::Own,
-    }
-}
-
 fn rules(row: &RulesRow) -> Rules {
     let reference = Rules::default();
     Rules {
@@ -815,7 +802,7 @@ fn after(door: CeresDoor, sound: bool, shake: Option<ShakeStart>) -> After {
         sound,
         shake: shake.map(shake_row),
         colours: None,
-        palette: None,
+        over: None,
         drawn_with_ridley: door.phase.drawn_with_ridley(),
     }
 }
@@ -836,8 +823,8 @@ fn placed(vector: &Vector) -> After {
     let model = door(door_row(vector), Phase::Placed { wait: Wait::ONE });
     let placement = CeresDoor::place(model.kind, model.facing, model.position, door_stage(vector));
     After {
-        colours: Some(colours_name(placement.colours.set)),
-        palette: Some(palette_name(placement.colours.palette)),
+        colours: Some(colours_name(placement.colours.colours)),
+        over: Some(placement.colours.over),
         ..after(placement.door, false, None)
     }
 }
@@ -865,7 +852,7 @@ fn check_door(vector: &Vector, expected: &After) -> Option<String> {
     );
     let (actual, expected) = if vector.placing {
         let expected = After {
-            palette: Some(expected.palette.unwrap_or(PaletteName::Doors)),
+            over: Some(expected.over.unwrap_or(DoorOwner::Doors)),
             ..*expected
         };
         (placed(vector), expected)
@@ -1737,8 +1724,8 @@ fn check_backdrop(backdrop: actors::ceres::GetawayBackdrop, content: &GetawayCon
         assert_eq!(placement.door.kind, DoorKind::GetawayWall);
         assert_eq!(placement.door.phase, Phase::Placed { wait: Wait::ONE });
         assert_eq!(placement.door.position, position);
-        assert_eq!(placement.colours.palette, DoorPalette::Doors);
-        assert_eq!(placement.colours.set, ColourSet::Calm);
+        assert_eq!(placement.colours.over, DoorOwner::Doors);
+        assert_eq!(placement.colours.colours, ColourSet::Calm);
     }
     assert_eq!(actors::ceres::GetawayColours::FIRST_INDEX, 1);
     assert_eq!(backdrop.colours.background_body, content.body_colours);
@@ -3287,7 +3274,7 @@ struct StationAfter {
     hit: Option<FrameHitRow>,
     blocking: Option<Vec<usize>>,
     actors: Option<Vec<ActorName>>,
-    goal: Option<StageName>,
+    goal: Option<DoorColours>,
     colours: Option<Vec<ShownName>>,
     flyby: Option<FlybyRow>,
 }
@@ -3815,23 +3802,7 @@ impl StationVector {
             let blocking: Vec<usize> = frame.blocking.iter().map(|at| at.0).collect();
             compare(failures, id, "blocking", expected, &blocking);
         }
-        let goal = after.goal.map(|name| stage(name).door_colours());
-        compare(
-            failures,
-            id,
-            "goal",
-            &goal,
-            &frame.goal.map(|goal| goal.set),
-        );
-        if let Some(goal) = frame.goal {
-            compare(
-                failures,
-                id,
-                "goal palette",
-                &DoorPalette::Doors,
-                &goal.palette,
-            );
-        }
+        compare(failures, id, "goal", &after.goal, &frame.goal);
         let colours: Vec<ShownColours> = after
             .colours
             .iter()

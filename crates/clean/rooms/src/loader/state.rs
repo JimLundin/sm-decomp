@@ -16,15 +16,12 @@ pub struct RoomVersion {
     pub version: Version,
 }
 
-/// With the room's contents, whether the families have answered the population given them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum FamiliesStand {
     Awaited,
     Answered,
 }
 
-/// How much of the room is ready: at a passage, the calls the load has answered; a start goes
-/// from nothing to its contents in one turn.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum LoadReady {
     Nothing,

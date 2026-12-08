@@ -31,8 +31,6 @@ pub struct PopulationEntry {
     pub place: Pair<Px>,
 }
 
-/// A room's population, given once and whole. The entries' order is the order the actors take
-/// their turns and draw from the shared random sequence.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Population {
     pub entries: Vec<PopulationEntry>,
@@ -47,7 +45,6 @@ pub struct FamilyEntry<E> {
 }
 
 impl Population {
-    /// One family's entries, in the population's order.
     #[must_use]
     pub fn entries_of<E>(&self, family: fn(ActorFamily) -> Option<E>) -> Vec<FamilyEntry<E>> {
         self.entries
@@ -62,8 +59,6 @@ impl Population {
     }
 }
 
-/// A family's own colours, the colours the set of the owner they name shows; `render` lays them
-/// where that set shows them.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ColourRun {
     pub over: ColourOwner,

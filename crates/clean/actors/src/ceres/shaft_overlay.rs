@@ -5,7 +5,7 @@ use types::{Pair, Px, bounded_end_steps, bounded_quantity};
 
 use crate::ceres::lights::{Lights, LightsInputs};
 use crate::ceres::rules::Rules;
-use crate::ceres::station::{DoorColours, DoorPalette, Stage};
+use crate::ceres::station::{DoorColours, DoorOwner, Stage};
 
 const SMOKE_LIMIT: u16 = 16_384;
 const EXPLOSION_QUEUE_LIMIT: u8 = 6;
@@ -75,21 +75,18 @@ pub struct OverlayPlacement {
 }
 
 #[must_use]
-pub const fn place_shaft_overlay(stage: Stage, anchor: Pair<Px>) -> Option<OverlayPlacement> {
-    if !matches!(stage, Stage::Escape) {
-        return None;
-    }
-    Some(OverlayPlacement {
+pub const fn place_shaft_overlay(stage: Stage, anchor: Pair<Px>) -> OverlayPlacement {
+    OverlayPlacement {
         overlay: ShaftOverlay {
             anchor,
             phase: ShaftOverlayPhase::Opening,
         },
         upload: OverlaySpriteUpload,
         door_colours: DoorColours {
-            set: stage.door_colours(),
-            palette: DoorPalette::Doors,
+            colours: stage.door_colours(),
+            over: DoorOwner::Doors,
         },
-    })
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -116,11 +113,18 @@ pub struct OverlayTurn {
     pub start_rotation: Option<StartShaftRotation>,
 }
 
-#[must_use]
-pub const fn overlay_figure(overlay: &ShaftOverlay) -> Option<Pair<Px>> {
+const fn figure_after_turn(overlay: ShaftOverlay) -> Option<Pair<Px>> {
     match overlay.phase {
-        ShaftOverlayPhase::Rumbling { .. } => Some(overlay.anchor),
-        ShaftOverlayPhase::Opening | ShaftOverlayPhase::Hidden => None,
+        ShaftOverlayPhase::Opening | ShaftOverlayPhase::Rumbling { .. } => Some(overlay.anchor),
+        ShaftOverlayPhase::Hidden => None,
+    }
+}
+
+const fn rumble_starts() -> ShaftOverlayPhase {
+    ShaftOverlayPhase::Rumbling {
+        remaining: RumbleTurns::MAX,
+        wait: BurstWait::ZERO,
+        point: BurstPoint::First,
     }
 }
 
@@ -139,10 +143,9 @@ pub fn turn_shaft_overlay(
     overlay.phase = match overlay.phase {
         ShaftOverlayPhase::Opening => {
             out.lights = Some(Lights::step(lights, rules));
-            ShaftOverlayPhase::Rumbling {
-                remaining: RumbleTurns::MAX,
-                wait: BurstWait::ZERO,
-                point: BurstPoint::First,
+            match lights.stage {
+                Stage::Escape => rumble_starts(),
+                Stage::Calm | Stage::Getaway => ShaftOverlayPhase::Opening,
             }
         }
         ShaftOverlayPhase::Rumbling {
@@ -178,7 +181,7 @@ pub fn turn_shaft_overlay(
             ShaftOverlayPhase::Hidden
         }
     };
-    out.figure = overlay_figure(overlay);
+    out.figure = figure_after_turn(*overlay);
     out
 }
 

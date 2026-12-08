@@ -1,6 +1,7 @@
 # Shaft picture cases use invented figures, clips and coordinates.
 # actor = { count, shake } holds the incoming clock. For placement it is omitted.
-# vents contain per-slot B8 draws: absent figure means no visible puff.
+# vents contain B8's draws, one per vent: position, the vent's position among the station's
+# actors (boss-ceres-ridley §22, the population's order); absent figure means no visible puff.
 # effects contain occupied slots only. Missing frame means waiting for the first figure.
 # A clip is [[figure, duration], ...]. after.effects lists the surviving slots.
 # after.draw lists ordered [figure, screen x, screen y] triples when drawing is requested.
@@ -17,7 +18,7 @@ id = "C-vent-clock-wrap"
 source = "constructed"
 entries = ["ActorShake", "PictureWindow"]
 actor = { count = 65535, shake = 1 }
-vents = [{ slot = 2, ran = true, figure = 301, mount = [0, 100], offset = [-3, 2] }]
+vents = [{ position = 2, ran = true, figure = 301, mount = [0, 100], offset = [-3, 2] }]
 draw_view = [65535, 50]
 after = { actor = { count = 0, shake = 0 }, draw = [[301, -1, 52]] }
 
@@ -26,7 +27,7 @@ id = "C-vent-clock-skip"
 source = "constructed"
 entries = ["ShaftActorDraw", "ActorShake"]
 actor = { count = 61, shake = 1 }
-vents = [{ slot = 2, ran = false, figure = 301, mount = [35, 20], offset = [0, 0] }]
+vents = [{ position = 2, ran = false, figure = 301, mount = [35, 20], offset = [0, 0] }]
 refresh = true
 draw_view = [0, 0]
 after = { actor = { count = 61, shake = 1 }, draw = [] }
@@ -36,7 +37,7 @@ id = "C-vent-hidden-refresh"
 source = "constructed"
 entries = ["ShaftActorDraw", "ActorShake"]
 actor = { count = 12, shake = 1 }
-vents = [{ slot = 2, ran = true }]
+vents = [{ position = 2, ran = true }]
 refresh = true
 draw_view = [0, 0]
 after = { actor = { count = 13, shake = 2 }, draw = [] }
@@ -46,7 +47,7 @@ id = "C-vent-clipped-spends"
 source = "constructed"
 entries = ["ShaftActorDraw", "ActorShake", "PictureWindow"]
 actor = { count = 1, shake = 1 }
-vents = [{ slot = 2, ran = true, figure = 302, mount = [0, 100], offset = [-128, 0] }]
+vents = [{ position = 2, ran = true, figure = 302, mount = [0, 100], offset = [-128, 0] }]
 draw_view = [0, 0]
 after = { actor = { count = 2, shake = 0 }, draw = [] }
 
@@ -55,7 +56,7 @@ id = "C-vent-unshaken"
 source = "constructed"
 entries = ["ActorShake", "PictureWindow"]
 actor = { count = 2, shake = 0 }
-vents = [{ slot = 2, ran = true, figure = 303, mount = [100, 0], offset = [-3, 2] }]
+vents = [{ position = 2, ran = true, figure = 303, mount = [100, 0], offset = [-3, 2] }]
 draw_view = [30, 130]
 after = { actor = { count = 3, shake = 0 }, draw = [[303, 67, -128]] }
 
@@ -65,7 +66,7 @@ source = "constructed"
 entries = ["ShaftActorDraw", "ActorShake", "PictureWindow", "ShaftPictureOrder"]
 observation = "chain-any-0011-DF45, cut 166, vent 4. Translated art and origin."
 actor = { count = 86, shake = 2 }
-vents = [{ slot = 4, ran = true, figure = 304, mount = [30, 40], offset = [-5, 5] }]
+vents = [{ position = 4, ran = true, figure = 304, mount = [30, 40], offset = [-5, 5] }]
 refresh = true
 draw_view = [5, 10]
 after = { actor = { count = 87, shake = 2 }, draw = [[304, 19, 35]] }
@@ -173,7 +174,7 @@ source = "constructed"
 entries = ["ShaftPictureOrder"]
 clips = { Smoke = [[231, 5]], SmallExplosion = [[235, 3]] }
 effects = [{ slot = 1, kind = "Smoke", centre = [10, 10], frame = 0, remaining = 2 }, { slot = 12, kind = "SmallExplosion", centre = [12, 11], frame = 0, remaining = 2 }]
-vents = [{ slot = 5, ran = true, figure = 307, mount = [55, 65], offset = [0, 0] }, { slot = 2, ran = true, figure = 306, mount = [45, 70], offset = [0, 0] }]
+vents = [{ position = 5, ran = true, figure = 307, mount = [55, 65], offset = [0, 0] }, { position = 2, ran = true, figure = 306, mount = [45, 70], offset = [0, 0] }]
 overlay = [495, 33, 35]
 samus = [500, 10, 11]
 draw_view = [0, 0]
@@ -361,8 +362,9 @@ draw_view = [269, 300]
 effect_shake = [2, -2]
 after = { draw = [[230, 33, -128], [230, 33, 383]] }
 
-# Complete shaft composition. Draw names are invented opaque owner payloads. effects and
-# vents pair a stable slot and its draw. An ordered row may contain one or more sprite pieces.
+# Complete shaft composition. Draw names are invented opaque owner payloads. effects pair a
+# stable effect slot and its draw; vents pair the vent's position among the station's actors
+# (the population's order, boss-ceres-ridley §22) and its draw. An ordered row may contain one or more sprite pieces.
 # dust_visit reports the offer to Appearance, independent of its returned placement.
 # publishes describes the scheduler input. A held cut does not prepare even if it publishes.
 # An empty order with prepare = true starts a fresh empty picture.

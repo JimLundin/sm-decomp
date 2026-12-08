@@ -182,7 +182,10 @@ runner refuses it at cut 0 today. What it needs, as one admission of this row:
    `any-boundary:1` must be made by the seeds' movie frames: 8,315 + 223 = 8,538.
 
 **Harness cases** with the game's content (importer): H1, her suit's colours at cut 192 are the
-power suit's sixteen (samus-appearance's content); H2, the start's x and room (cut 192: `0080`,
+power suit's 15 seen colours (samus-appearance's content), at CGRAM 193-207. `$91:DEBA` copies 16
+words to `7EC180`; its first, CGRAM 192, sprite palette 4's transparent colour, equals the start's
+own block place 0 (H3 differs only at places 1, 2, 10, 11 and 12), so the screen at 192 is its
+goal and the spec lays only the 15; H2, the start's x and room (cut 192: `0080`,
 `DF45`); H3, the goal's 192-207 at cut 192: the start's goal colours for her block. The
 setup copies them into the goal at cut 184 from its working palette (`$82:806B`..`$82:8082`,
 "target Samus palette = Samus palette"), not from her suit: 5 of the 16 (block places 1, 2, 10,

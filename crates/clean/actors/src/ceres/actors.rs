@@ -396,13 +396,10 @@ impl StationActors {
         }
     }
 
-    /// `ActorsLeave`: every actor of the list goes, the head with them.
     pub fn leave(&mut self) {
         *self = Self::empty();
     }
 
-    /// `ActorsArrive`: the next room's actors make up the list, in the population's order; a
-    /// placed Ridley sets the stage his placing gives.
     #[must_use]
     pub fn arrive(
         &mut self,

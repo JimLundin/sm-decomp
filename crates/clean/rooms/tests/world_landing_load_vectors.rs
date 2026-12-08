@@ -3,6 +3,7 @@
 use enum_map::{EnumMap, enum_map};
 use render::Colour;
 use render::light::{Level, ScreenLight};
+use rooms::NamedStart;
 use rooms::landing_load::{
     BackgroundMode, Bg3Placement, Bytes, CellPriority, ColourRow, Colours, Display,
     DisplaySettings, ExploredMap, FillTile, LandingContent, LandingLoadState, Layer, LoadPhase,
@@ -10,7 +11,6 @@ use rooms::landing_load::{
     Scanning, Selection, TileSize, Unsupported, Upload, UploadContent, accept, drain, open,
 };
 use serde::Deserialize;
-use types::landing_load::Destination;
 use types::{Area, Picture};
 
 #[derive(Deserialize)]
@@ -218,10 +218,10 @@ fn entrance(name: &str) -> RoomEntrance {
     }
 }
 
-fn destination(name: &str) -> Destination {
+fn destination(name: &str) -> NamedStart {
     match name {
-        "LandingSite" => Destination::LandingSite,
-        "Other" => Destination::Elsewhere,
+        "LandingSite" => NamedStart::LandingSite,
+        "Other" => NamedStart::Elsewhere,
         other => panic!("unknown target {other}"),
     }
 }

@@ -201,7 +201,7 @@ on the next run (`Waiting`).
 | a sound | the doors' opening sound, with a queue limit of 6, or none (`Opening`) | output: audio (U1) |
 | a shake | none, or a shake moving diagonally, 1 px for 2 frames or 3 px for 4 frames, of `ShakeLayers` (listed alphabetically): `Back` (the second background and the enemies, not the first background) or `Whole` (both backgrounds and the enemies) (`EscapeShakes`) | output: the screen's shaking (R3) |
 | drawn with Ridley | `bool`, from its phase: Ridley's drawing draws it, closed (`DrawnWithRidley`) | output: Ridley's drawing (§12.4) |
-| the doors' colours | when the room places a door: which of the doors' two colour sets, `Calm` or `Escape`, the palette it is drawn with takes, and which palette, `Doors` (the one the doors share) or `Own` (a palette of its own) (`TheDoorsColours`); the colours each set shows are the doors' content | output: the passage's fade brings the screen to them (world-doors) |
+| the doors' colours | when the room places a door: which of the doors' two colour sets, `Calm` or `Escape`, it is drawn in, and the owner whose colours the set goes over, `Doors` (the colours every door kind and the overlay share) or `HisDoor` (his door's own), §22.5's owners (`TheDoorsColours`); the colours each set shows are the doors' content | output: the passage's fade brings the screen to them, as the goal of that owner's colours (world-doors) |
 
 ---
 
@@ -372,16 +372,18 @@ on the next run (`Waiting`).
 
 ### TheDoorsColours
 - kind: mechanic.
-- summary: when a room with doors starts, the doors' palette takes the doors' colours, another
+- summary: when a room with doors starts, the doors' owner takes the doors' colours, another
   set during the escape.
 - params: none (the two colour sets are the doors' content).
 - switch: Fixed.
-- A door placed, the stage `Calm` → the doors' colours are the `Calm` set, in the `Doors`
-  palette [D-placed-calm, W-placed]
-- A door placed, the stage `Escape` or `Getaway` → they are the `Escape` set, in the `Doors`
-  palette [D-placed-escape, D-placed-getaway, W-placed-getaway, R-placed-escape]
-- A `RidleyDoor` placed, the stage `Calm` → the `Calm` set, in its `Own` palette: while Ridley is
+- A door placed, the stage `Calm` → the doors' colours are the `Calm` set, over `Doors`
+  [D-placed-calm, W-placed]
+- A door placed, the stage `Escape` or `Getaway` → they are the `Escape` set, over `Doors`
+  [D-placed-escape, D-placed-getaway, W-placed-getaway, R-placed-escape]
+- A `RidleyDoor` placed, the stage `Calm` → the `Calm` set, over `HisDoor`: while Ridley is
   in the room his colours hold the doors' [R-placed-calm]
+- So the doors' fade goal names its owner, never a place among the screen's colours: `render`
+  lays the set where that owner's set shows it (MECHANISMS' `render::palette` row).
 - checked: oracle (two harness cases, H1 and H2, whose colours are the game's content);
   constructed (which set).
 
@@ -800,7 +802,7 @@ this spec allows and read it back.
 | the music's stop | `sound::MusicRequest` `Silence`, `Usual`, as he is placed | the music request |
 | the shake's stop | the screen's shake ends, as he is placed | the screen's shaking (R3) |
 | the stage | `Calm`, as he is placed | progress (P1) |
-| his room's colours | as he is placed, these goal colours: the baby's palette and the `Own` palette of his room's door take what his room's content holds for them; every colour the palette he is drawn in, the doors', shows turns black | the passage's fade (world-doors) |
+| his room's colours | as he is placed, these goal colours: `Baby` and `HisDoor` take what his room's content holds for them; every colour `Doors` shows, the colours he is drawn in, turns black (§22.5's owners) | the passage's fade (world-doors) |
 | the baby's colours | none, or one of the baby's colour sets, listed alphabetically: `Glow1`, `Glow2`, `Glow3`, `Rest`; the screen shows them in the baby's palette at once; the sets are content | the screen's colours (the renderer) |
 | the baby's cry | a sound, with a queue limit of 6, or none | audio (U1) |
 | his drawing | his look at his position, the baby's look at its position, and the door of his room while it is drawn with Ridley (`DrawnWithRidley`) | his picture (§23) |
@@ -2117,13 +2119,17 @@ actors' state. A passage restore additionally needs the passage owner's state.
 
 ## 18. The overlay in the shaft
 
-The room places the overlay alongside the actor covered by `ShaftWall`. The overlay's figure has an anchor in the room, in whole pixels. Its tiles and
-single figure are content. The caller gives the overlay its turn when the room's actors take
-one, including during the passage while its colours come up.
+The shaft places the overlay at every stage, at the head of its actors: before the escape it is
+the shaft's door standing whole, and in the escape it is the door the rumble blows away. The room
+places the overlay alongside the actor covered by `ShaftWall`. The overlay's figure has an
+anchor in the room, in whole pixels. Its tiles and single figure are content. The caller gives
+the overlay its turn when the room's actors take one, including during the passage while its
+colours come up.
 
 | Quantity | Type and units | Read by |
 | --- | --- | --- |
-| Overlay state | `Opening`, `Rumbling` with its counts and next point, or `Hidden` | OverlayRumbles |
+| Overlay state | `Opening`, `Rumbling` with its counts and next point, or `Hidden` | OverlayStands, OverlayRumbles |
+| Stage | `Stage` (§1.3), as the turn reads it (`StageAsLeft`) | OverlayStands, OverlayRumbles |
 | Rumble turns | Whole overlay turns remaining, 0 through 48 | OverlayRumbles |
 | Time to next burst | Whole overlay turns, 0 through 4. Zero is due on this turn | OverlayRumbles |
 | Next burst point | One of four points near the anchor, in their order below | OverlayRumbles |
@@ -2132,10 +2138,11 @@ one, including during the passage while its colours come up.
 | Burst intent | `Smoke` or `SmallExplosion`, with centre in whole room pixels | The dust and explosion player |
 | Start rotation | An event at the end of the rumble | The shaft's rotation |
 
-Cells: `Opening` is the unrun overlay. `Rumbling` holds the visible overlay and the three
-counts. `Hidden` still receives turns for the lights. The caller can restore its state
-and the anchor independently. The burst points in order, relative to the anchor, are
-`(2, 12)`, `(-2, 22)`, `(0, 4)`, and `(-4, -8)` px.
+Cells: `Opening` is the overlay before its rumble: the unrun overlay, and before the escape the
+overlay on every turn, as it never starts the rumble there. `Rumbling` holds the visible
+overlay and the three counts. `Hidden` still receives turns for the lights. The caller can
+restore its state and the anchor independently. The burst points in order, relative to the
+anchor, are `(2, 12)`, `(-2, 22)`, `(0, 4)`, and `(-4, -8)` px.
 
 ### OverlayAppears
 
@@ -2143,13 +2150,28 @@ and the anchor independently. The burst points in order, relative to the anchor,
 - summary: the shaft prepares the overlay as its actors arrive.
 - params: the overlay anchor, tiles and picture are content.
 - switch: Fixed.
-- The shaft places the overlay with stage `Escape` → `Opening`. Apply `TheDoorsColours`
-  and request the overlay's tile upload [C-overlay-placed].
+- The shaft places the overlay, at any stage → `Opening`. Apply `TheDoorsColours` for the
+  stage and request the overlay's tile upload [C-overlay-placed, C-overlay-placed-calm].
 - checked: oracle (room 2, the shaft's actor placement), constructed.
 
 The overlay's figure appears on its first actor turn. Its tiles use the sprite plane.
 The platform's looks write only their low part of the affine room tilemap. Both are
 display intents. The renderer and platform own transfers and when the picture appears.
+
+### OverlayStands
+
+- kind: mechanic.
+- summary: before the escape the shaft's door stands whole, and the lights run on its turns.
+- params: none.
+- switch: Fixed.
+- A turn in `Opening`, the stage `Calm` or `Getaway` → show the overlay figure and take one
+  turn of `BeaconCycles` and `PlatformTurns`. It stays `Opening`, with no burst, no sound and no
+  rotation [C-overlay-stands, C-overlay-stands-faded]
+- So before the escape the figure shows on every turn from the first, and the beacon and the
+  platform step on each of them (§7, Running); the rumble starts on the first turn the overlay
+  takes in the escape (`OverlayRumbles`).
+- checked: oracle (the shaft's calm turns in `any-ceres-arrival` and `chain-any-0001-DF45`, as
+  part 2's `BeaconCycles` and `PlatformTurns`); constructed.
 
 ### OverlayRumbles
 
@@ -2157,7 +2179,7 @@ display intents. The renderer and platform own transfers and when the picture ap
 - summary: the door rumbles, then the overlay disappears and the shaft can rotate.
 - params: 48 rumble turns, five turns between bursts, smoke for a draw below 16,384.
 - switch: Fixed.
-- The first turn in `Opening`, in the escape → show the overlay figure and take one turn
+- A turn in `Opening`, in the escape → show the overlay figure and take one turn
   of `BeaconCycles` and `PlatformTurns`. Start `Rumbling` with 48 turns, next burst due
   and the first point selected [C-overlay-first].
 - A turn in `Rumbling` with turns left and time left to the next burst → subtract one
@@ -2532,7 +2554,7 @@ The frames of the passage around that call show none of the actors (world-doors'
 | the shake under way | none, or the last shake an actor started this frame, with its strength, length, layers and motion, and the position of the actor that started it | the room's quake (R3), which then takes its own update |
 | the frame's hit | none, or the shared hit (§14.4) with its worth and the position of the actor it came from | samus-health and samus-movement, the same frame |
 | the boxes that block her | the positions of the actors whose boxes her motion meets this frame, in the room's order | samus-movement |
-| the colours shown | the colour sets the turns show, by name, each set's colours staying in the result of the actor that shows it; and the walls' colour set for the fade's goal | drawing; the fade (world-doors) |
+| the colours shown | the colour sets the turns show, by name, each set's colours staying in the result of the actor that shows it; and the walls' colour set for the fade's goal, with its owner, `Doors` (`TheDoorsColours`) | drawing; the fade (world-doors) |
 | the flyby's effects | the push for her movement, the shake and the picture's body colours of a flyby turn (`GetawayPass`, `GetawayPicture`), taking effect after her moves (`FlybyEffects`) | samus-movement, the room's quake, drawing |
 | the stage and Ridley beaten | as the turns leave them | progress (P1), the next frame |
 
@@ -2712,7 +2734,8 @@ The frames of the passage around that call show none of the actors (world-doors'
   glow's (`WarningGlow`) → it reaches the screen that turn, the only set any turn shows that
   frame [S-colours-beacon, S-colours-glow]
 - His turn places the walls → their colour set (`TheDoorsColours`, as it gives for the stage)
-  goes to the fade's goal, and the getaway's three reach the screen [S-walls-placed]
+  goes to the fade's goal over `Doors`, the owner every wall and door kind but his own door's
+  colours go over, and the getaway's three reach the screen [S-walls-placed]
 - checked: oracle (the waking's and the getaway's colours, `chain-any-0006-E0B5`); constructed.
 
 ### FlybyEffects
@@ -2795,9 +2818,9 @@ content.
 - A `RidleyDoor` entry → a `RidleyDoor` facing right; a `ShaftDoor` entry → a `ShaftDoor`
   facing left; a `GetawayWall` entry → a `GetawayWall` facing its side; each `Placed` with a
   wait of 1 [P-kinds, P-ridley-beaten]
-- An `Overlay` entry, the stage `Escape` → the overlay at its place, `Opening`, its tiles asked
-  for (`OverlayAppears`) [P-overlay-escape]
-- An `Overlay` entry, any other stage → no overlay; its colours as a door's [P-overlay-calm]
+- An `Overlay` entry, at any stage → the overlay at its place, `Opening`, its tiles asked for
+  (`OverlayAppears`); before the escape it stands (`OverlayStands`), and in the escape it
+  rumbles (`OverlayRumbles`) [P-overlay-escape, P-overlay-calm]
 - A Ridley entry, Ridley not beaten → Ridley placed (`RidleyPlaced`) [P-ridley-stage]
 - A Ridley entry, Ridley beaten → nothing placed and nothing given [P-ridley-beaten]
 - A vent entry → it draws once from the shared random number, in the population's order, and is
@@ -3022,14 +3045,14 @@ numbered as the tip's look.
 - params: none.
 - switch: Fixed.
 - With `Normal` for his parts (`FightParts`) → the tail's figures, the wings and the body take
-  piece palette 7, which the doors share with him (the `Doors` palette of `TheDoorsColours`)
-  [RP-order-late, RP-body, RP-recorded-fight]
+  piece palette 7, which the doors share with him (the set `Doors`' colours go over,
+  `TheDoorsColours`) [RP-order-late, RP-body, RP-recorded-fight]
 - `Hurt` → they take piece palette 0, the hurt palette [RP-hurt]
 - No parts this run (no `FightParts`) → the body takes piece palette 7 [RP-order-early,
   RP-recorded-waiting]
 - The baby → each piece keeps its own content palette [RP-order-early, RP-order-late,
   RP-hurt]
-- The door drawn with him → piece palette 2, the `Own` palette of the door of his room
+- The door drawn with him → piece palette 2, the set `HisDoor`'s colours go over
   (`TheDoorsColours`) [RP-door-still, RP-recorded-door-shift-1]
 - checked: oracle (the part colours, as `FightParts`; the body's palette taken from them agrees
   with the room's own choice when it draws him on all 1,113 cuts of his fight in

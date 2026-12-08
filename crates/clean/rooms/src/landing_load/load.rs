@@ -1,6 +1,5 @@
 use enum_map::EnumMap;
 use types::Area;
-use types::landing_load::Destination;
 
 use crate::landing_load::content::LandingContent;
 use crate::landing_load::rules::{Rules, Run};
@@ -8,6 +7,7 @@ use crate::landing_load::state::{
     Bytes, ExploredMap, LandingLoadState, LoadPhase, MapCell, PreparedMap, Upload, UploadContent,
     UploadDestination,
 };
+use crate::named_start::NamedStart;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Opening {
@@ -32,7 +32,7 @@ pub fn open(
     content: &LandingContent,
     stored: &EnumMap<Area, ExploredMap>,
 ) -> Opening {
-    if state.destination != Destination::LandingSite {
+    if state.destination != NamedStart::LandingSite {
         return Opening::OtherLoad;
     }
     if state.phase != LoadPhase::Pending {

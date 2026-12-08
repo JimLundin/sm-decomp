@@ -1,9 +1,10 @@
 use camera::RoomError;
-use enum_map::Enum;
 use render::NoOwnerSet;
 use serde::{Deserialize, Serialize};
 use tilemap::{DoorRefusal, Refused, SlopeRefusal};
 use types::DoorwayId;
+
+use crate::named_start::NamedStart;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct RoomId(pub u16);
@@ -15,13 +16,6 @@ pub struct StartPlace(pub u16);
 pub enum Entrance {
     Doorway(DoorwayId),
     Place(StartPlace),
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, Serialize, Deserialize)]
-pub enum NamedStart {
-    LandingSite,
-    StationStart,
-    Elsewhere,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
