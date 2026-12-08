@@ -6,7 +6,7 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use tilemap::{
-    CellMet, DoorContact, DoorExit, DoorLeads, DoorRefusal, MissingShape, MotionRefusal, RoomCells,
+    DoorContact, DoorExit, DoorLeads, DoorRefusal, MissingShape, MotionRefusal, RoomCells,
     RoomContent, RoomWorld, SlopeShapes,
 };
 use types::room_cell::{CellKind, DoorPlace, Mark, ShapeNumber, SlopeMark, TerrainGeometry};
@@ -202,7 +202,7 @@ fn empty(size: (u8, u16)) -> RoomCells {
     .unwrap()
 }
 
-fn world<'a>(
+pub(crate) fn world<'a>(
     cells: &'a RoomCells,
     content: &'a RoomContent,
 ) -> RoomWorld<'a, impl Fn(Cell, Way) -> Result<bool, MotionRefusal> + 'a> {
@@ -214,9 +214,9 @@ fn world<'a>(
     }
 }
 
-fn live_block(cells: &RoomCells, content: &RoomContent, at: At) -> CellMet {
+fn live_block(cells: &RoomCells, content: &RoomContent, at: At) -> Result<Block, MotionRefusal> {
     let room = world(cells, content);
-    CellMet::Room(room.span(Span::one(GridCell::try_from(cell(at)).unwrap()))().unwrap())
+    room.span(Span::one(GridCell::try_from(cell(at)).unwrap()))()
 }
 
 #[derive(Serialize, Deserialize)]
@@ -319,7 +319,7 @@ impl DoorsRow {
             differ(
                 &format!("collision {at:?}"),
                 &live_block(cells, content, at),
-                &CellMet::Room(block),
+                &Ok(block),
                 out,
             );
         }
@@ -348,7 +348,7 @@ impl DoorsRow {
         let live = world(cells, &unlisted);
         let span = Span::one(GridCell::try_from(at).unwrap());
         let refusal = DoorRefusal::Unlisted(key);
-        assert_eq!(live.span(span)(), Err(MotionRefusal::Door(refusal)));
+        assert_eq!(live.span(span)(), Ok(Block::Solid));
         assert_eq!(cells.door_contact(&unlisted, at), Err(refusal));
         let outside = cell((u16::from(self.size.0), 0));
         assert_eq!(live.door_contacts([outside, at]), Err(refusal));
@@ -802,7 +802,7 @@ impl TerrainStage {
 
 impl ProbeRow {
     fn check(&self, room: &RoomCells, content: &RoomContent) {
-        let CellMet::Room(Block::Slope(surface)) = live_block(room, content, self.at) else {
+        let Ok(Block::Slope(surface)) = live_block(room, content, self.at) else {
             panic!("expected surface")
         };
         let [x, y] = self
@@ -869,9 +869,7 @@ impl TerrainMove {
             x: x.pixel(),
             y: foot.pixel(),
         });
-        let CellMet::Room(Block::Stepped(quarters)) =
-            live_block(room, content, (first.x(), first.y()))
-        else {
+        let Ok(Block::Stepped(quarters)) = live_block(room, content, (first.x(), first.y())) else {
             panic!("expected stepped terrain")
         };
         let (column, row) = (

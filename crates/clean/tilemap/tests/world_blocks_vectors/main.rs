@@ -12,12 +12,12 @@ use tilemap::block_program::{
     PatternLine, Reaction, SoundRequest, content_frames,
 };
 use tilemap::{
-    Answer, Bodies, BodySpan, CellMet, Change, DoorLeads, Family, FirstStep, Frame, HitBy, HitRule,
-    HoldUntilRun, Line, Meeting, Motion, OtherDraw, OtherParts, PLACE_COUNT, Place, PlaceNumber,
+    Answer, Bodies, Change, DoorLeads, Family, FirstStep, Frame, HitBy, HitRule, HoldUntilRun,
+    Line, Meeting, Motion, MotionRefusal, OtherDraw, OtherParts, PLACE_COUNT, Place, PlaceNumber,
     Placement, Places, Point, Refused, Report, Request, RoomCells, RoomContent, Row, Rules, Run,
     Running, SCREEN_COUNT, ScreenChange, Screens, ScreensAtStart, ScreensSize, Script,
-    ScrollReaction, SlopeShape, SpanStart, SpanWay, Start, Starter, State, SurfaceDepth, TouchRule,
-    Touched, View,
+    ScrollReaction, SlopeShape, SpanWay, Start, Starter, State, SurfaceDepth, TouchRule, Touched,
+    View,
 };
 use types::program::{self, At, Cursor, Frames, Program, StepIndex};
 use types::room_cell::{
@@ -26,7 +26,7 @@ use types::room_cell::{
 };
 use types::{
     Block, Cell, Flip, GridCell, Heading, Look, MetAs, Pair, Picture, ScreenKind, Set, Slope,
-    SlopeFaces, SlopeFactor, Way,
+    SlopeFaces, SlopeFactor, Span, SpanLength, Way, World,
 };
 
 pub mod support {
@@ -1766,11 +1766,11 @@ fn motion_content(
     (content, shapes)
 }
 
-fn span(row: &AskRow) -> BodySpan {
-    BodySpan {
-        first: SpanStart::new(cell(row.at)).expect("a first cell, each 0 to 4,095"),
+fn span(row: &AskRow) -> Span {
+    Span {
+        first: GridCell::try_from(cell(row.at)).expect("a first cell, each 0 to 4,095"),
         way: span_way(&row.way),
-        length: num::NonZeroU16::new(row.cells.unwrap_or(1)).expect("a span of 1 or more cells"),
+        length: SpanLength::try_from(row.cells.unwrap_or(1)).expect("a span of 1 or more cells"),
     }
 }
 
@@ -1778,13 +1778,13 @@ fn depths(row: [u8; 16]) -> [num::Wrapping<u16>; 16] {
     row.map(|depth| num::Wrapping(u16::from(depth)))
 }
 
-fn met(row: &MetRow) -> CellMet {
+fn met(row: &MetRow) -> Result<Block, MotionRefusal> {
     let block = match row {
         MetRow::Word(word) => match word.as_str() {
             "Air" => Block::Air,
             "Solid" => Block::Solid,
             "Answered" => Block::Answered,
-            "Outside" => return CellMet::Outside,
+            "Outside" => return Err(MotionRefusal::Outside),
             other => panic!("unknown meets {other}"),
         },
         MetRow::Stepped(row) => {
@@ -1809,7 +1809,7 @@ fn met(row: &MetRow) -> CellMet {
             StandsForTarget::Word(other) => panic!("unknown stands_for {other}"),
         }),
     };
-    CellMet::Room(block)
+    Ok(block)
 }
 
 fn check_motion(reactions: &Reactions, vector: &MotionVector) -> Vec<String> {
@@ -1827,10 +1827,13 @@ fn check_motion(reactions: &Reactions, vector: &MotionVector) -> Vec<String> {
         "{}: one meets per ask",
         vector.id
     );
+    let world = authored::world(&cells, &content);
     let mut out = Vec::new();
     for (number, (ask, expected)) in vector.asks.iter().zip(&vector.after.meets).enumerate() {
-        let actual = cells.meets(&content, span(ask));
-        let expected: Vec<CellMet> = expected.iter().map(met).collect();
+        let span = span(ask);
+        let mut answer = world.span(span);
+        let actual: Vec<_> = (0..span.length.get()).map(|_| answer()).collect();
+        let expected: Vec<_> = expected.iter().map(met).collect();
         differ(&format!("ask {number} meets"), &actual, &expected, &mut out);
     }
     out
