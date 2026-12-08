@@ -7666,8 +7666,9 @@ after = { participation = "Skipped", shown = false, touch = false }
 # - population, in order, each entry's slot its index: { door = kind } with kind one of "Door",
 #   "RidleyDoor", "ShaftDoor", "GetawayWall", "Overlay", with facing ("Left" or "Right") for
 #   "Door" and side for "GetawayWall"; { vent = facing }, facing one of "Down", "Left",
-#   "Right", "Up", "ShaftLeft", "ShaftRight"; { ridley = true }. Places are outside every
-#   assertion.
+#   "Right", "Up", "ShaftLeft", "ShaftRight"; { ridley = true }; { other = species }, an entry
+#   of a family this family does not take (`actors::ActorFamily`'s `Other`), species a number.
+#   Places are outside every assertion.
 # - after: placed, in slot order, each { slot, actor, facing (doors and vents), phase, wait
 #   (when its phase has one), mounted (vents), upload (the overlay's tiles asked for) };
 #   stage, as the placing leaves it; random, the number in the reply; reply, the colours in
@@ -7763,4 +7764,14 @@ stage = "Calm"
 beaten = false
 random = 19
 population = [{ vent = "ShaftRight" }]
+after = { unsupported = true, placed = [], random = 19, reply = [] }
+
+[[population]]
+id = "P-other-unsupported"
+source = "constructed"
+entries = ["PopulationUnsupported"]
+stage = "Calm"
+beaten = false
+random = 19
+population = [{ door = "Door", facing = "Left" }, { other = 7 }]
 after = { unsupported = true, placed = [], random = 19, reply = [] }
