@@ -2746,7 +2746,9 @@ The room loader gives the family the next room's population
 with its slot (its index in the population), its place and the family's own parameter; with the
 run (Ridley beaten), the station's stage and the shared random number. The family places the
 entries in order, in their slots, and replies with its own colours and the random number after
-its draws. The list it keeps is `ActorsArrive`'s; the old room's actors left by `ActorsLeave`.
+its draws. The loader may give the population in increments, as the platform places them (its
+`Placed(n)`): the family places each increment as it comes and replies to each, and an entry
+after a Ridley placed in an earlier increment reads the stage his placing set, as within one. The list it keeps is `ActorsArrive`'s; the old room's actors left by `ActorsLeave`.
 This replaces the placing game does today.
 
 The family's parameter for each entry, as content gives it:
@@ -2812,6 +2814,10 @@ The family's parameter for each entry, as content gives it:
 - A `ShaftLeft` or `ShaftRight` vent at a stage other than `Escape`, or in a population with no
   `Overlay` entry → `Unsupported` (owner this spec): no row places a mounted vent outside the
   escape shaft, and the family reads no view to tell [P-vent-unsupported]
+- That the shaft's view is turned whenever a mounted vent is placed is a content fact, not
+  this family's check: the only version holding mounted vents is the shaft's escape version,
+  and every way into it runs the shaft's entry rule (world-room-loader § The content,
+  Mounted vents)
 - checked: constructed.
 
 ## 23. Part 7, Ridley's picture, piece by piece
