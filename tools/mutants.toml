@@ -2375,7 +2375,6 @@ case = "played any-fly-to-ceres 0 802"
 
 [[fault]]
 name = "sprite-budget-flight-table-shrinks"
-rule = "sprite-budget/CappedDrawStopsWhenFull"
 responsibility = "played"
 file = "crates/game/src/production/played/flight.rs"
 before = "let report = played(flight, end, scene, rules, sprite_budget);"
