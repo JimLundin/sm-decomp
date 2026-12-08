@@ -557,10 +557,7 @@ impl State {
             .load
             .map(|through| self.load_next_room(through, content, &mut palette, &mut random))
             .transpose()?;
-        if let Some(taken) = &taken {
-            self.room_video.upload_tileset_later(taken.uploads);
-        }
-        self.passage_video(exports.doors, passing, content)?;
+        self.passage_video(taken.as_ref(), passing, content)?;
         self.queue_ridley_ribs(&enemies, content)?;
         let ridley_placed = taken
             .as_ref()
