@@ -592,14 +592,11 @@ impl super::State {
             rules,
             &mut palette,
         )?;
-        let picture = enemies
-            .ridley
-            .as_ref()
-            .and_then(|run| run.getaway)
-            .ok_or(Fault::RidleyGetawayPush)?;
+        let run = enemies.ridley.as_ref().ok_or(Fault::RidleyGetawayPush)?;
+        let picture = run.getaway.ok_or(Fault::RidleyGetawayPush)?;
         let mut quake = enemies.quake;
         if let Some(requests) = enemies.flyby() {
-            ridley::flyby_after_moves(requests, &picture, &mut quake, &mut palette);
+            ridley::flyby_after_moves(requests, run, content, &mut quake, &mut palette)?;
         }
         let offsets = super::quake::update(&mut quake)?;
         enemies.shake_ridley(offsets.actors_asked);

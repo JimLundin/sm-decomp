@@ -1194,8 +1194,8 @@ targets = [
 id = "boss-ceres-ridley/ColoursWhere"
 targets = [
   { role = "model", path = "crates/clean/actors/src/ceres/colours_where.rs" },
-  { role = "adapter", path = "crates/game/src/production/ridley.rs" },
   { role = "adapter", path = "crates/game/src/production/played/ridley.rs" },
+  { role = "adapter", path = "crates/game/src/content/loader.rs" },
   { role = "navigation", path = "crates/verify/src/replay/played/flyby_scope.rs" },
 ]
 

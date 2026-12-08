@@ -367,6 +367,7 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
 
 fn ridley_content() -> actors::ceres::RidleyContent {
     actors::ceres::RidleyContent {
+        baby_sets: enum_map::EnumMap::from_fn(|_| render::SeenColours::BLACK),
         flyby: actors::ceres::FlybyContent {
             path: actors::ceres::FlybyPath {
                 first: actors::ceres::FlybyFrame {

@@ -27,6 +27,7 @@ fn waking() -> RidleyContent {
         ])
         .unwrap(),
         body_sets: FadeSets::new(vec![body(0x300), body(0x400)]).unwrap(),
+        baby_sets: content().ridley.baby_sets,
         getaway: content().ridley.getaway,
         flyby: content().ridley.flyby,
     }
@@ -101,7 +102,7 @@ fn unlit() -> Palettes {
 }
 
 #[test]
-fn the_eyes_step_shows_on_colours_12_to_14_of_his_palette() {
+fn the_eyes_step_shows_after_his_black_body_on_his_palette() {
     let mut palette = unlit();
     let phase = RidleyPhase::EyeFading {
         steps: NonZeroU16::MIN,
@@ -111,12 +112,13 @@ fn the_eyes_step_shows_on_colours_12_to_14_of_his_palette() {
         Ok(RidleyPhase::EyeFading { steps }) if steps.get() == 2
     ));
     let mut shown = unlit().current.0;
+    shown[HIS + 1..HIS + 12].fill(Colour::BLACK);
     shown[HIS + 12..HIS + 15].copy_from_slice(&[colour(0x201), colour(0x202), colour(0x203)]);
     assert_eq!(palette.current.0, shown);
 }
 
 #[test]
-fn the_bodys_set_shows_on_colours_1_to_11_of_both_his_palettes() {
+fn the_bodys_set_shows_on_both_his_palettes_with_his_last_eye() {
     let mut palette = unlit();
     let phase = RidleyPhase::BodyFading { sets: 0, runs: 1 };
     assert_eq!(
@@ -127,6 +129,7 @@ fn the_bodys_set_shows_on_colours_1_to_11_of_both_his_palettes() {
     for row in [SECOND, HIS] {
         shown[row + 1..row + 12].copy_from_slice(&body(0x300).0);
     }
+    shown[HIS + 12..HIS + 15].copy_from_slice(&[colour(0x201), colour(0x202), colour(0x203)]);
     assert_eq!(palette.current.0, shown);
 }
 
