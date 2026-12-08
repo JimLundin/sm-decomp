@@ -7650,7 +7650,8 @@ after = { participation = "Skipped", shown = false, touch = false }
 
 # [[population]]: the family's answer to the room loader's population (spec §22.5).
 # - stage: the station's stage as the run gives it, "Calm", "Escape" or "Getaway"; beaten:
-#   Ridley beaten; random: the shared random number given with the population, decimal.
+#   Ridley beaten; random: the number the population is given with, which the family draws
+#   from, decimal (the room loader's, world-room-loader's `RoomLoadPlacesActors`).
 # - population, in order: { door = kind } with kind one of "Door",
 #   "RidleyDoor", "ShaftDoor", "GetawayWall", "Overlay", with facing ("Left" or "Right") for
 #   "Door" and side for "GetawayWall"; { vent = facing }, facing one of "Down", "Left",
