@@ -1,7 +1,5 @@
 use game::production::played::zebes::Cut;
-use game::production::played::zebes::{
-    Alone, Colours, Flow, LoadDestination, Output, Rules, State,
-};
+use game::production::played::zebes::{Alone, Colours, Flow, Output, Rules, State};
 use game::production::{
     AdvanceInput, Production, ProductionContent, ProductionFault, ProductionOutputs,
     ProductionRules, ProductionSeed, Unsupported,
@@ -10,6 +8,7 @@ use game::state::owned::OwnedState;
 use game::state::video::Oam;
 use oracle_record::FrameRecord;
 use render::light::{FadeCount, ScreenLight};
+use rooms::NamedStart;
 use scenes::zebes::content::{StarField, SubtitleChoice};
 use scenes::zebes::{ColourEffectRequest, ZebesPicture, ZebesStage, ZebesView};
 use types::Fixed;
@@ -81,11 +80,8 @@ pub(super) fn seed_state(
             "blank station-to-Zebes landing context",
         ));
     }
-    let destination = match word(seed, DESTINATION)? {
-        LANDING_SITE => LoadDestination::LandingSite,
-        CERES_START => LoadDestination::CeresStart,
-        _ => return Err(data_failure(Some(seed.index), "flight loading context")),
-    };
+    let destination = destination(word(seed, DESTINATION)?)
+        .ok_or_else(|| data_failure(Some(seed.index), "flight loading context"))?;
     let content = content(rom)?;
     let palette = super::colour_effects::seed_palette(seed, "flight initial palette")?;
     let mut oam = Oam::default();
@@ -292,7 +288,7 @@ pub(super) fn actual(
         quantity("maximum", capacity.get()),
         quantity("finished", state.finished),
         quantity("flow", flow_word(state.flow)),
-        quantity("destination", destination_word(state.flow.destination())),
+        quantity("destination", destination_word(state.flow.destination())?),
     ];
     for (which, _, _, field) in PICTURES {
         let at = owned.pictures[which].map(|motion| {
@@ -357,10 +353,19 @@ pub(super) const fn flow_word(flow: Flow) -> u16 {
     }
 }
 
-pub(super) const fn destination_word(destination: LoadDestination) -> u16 {
+pub(super) const fn destination(word: u16) -> Option<NamedStart> {
+    match word {
+        LANDING_SITE => Some(NamedStart::LandingSite),
+        CERES_START => Some(NamedStart::StationStart),
+        _ => None,
+    }
+}
+
+pub(super) fn destination_word(destination: NamedStart) -> Result<u16, Outcome> {
     match destination {
-        LoadDestination::LandingSite => LANDING_SITE,
-        LoadDestination::CeresStart => CERES_START,
+        NamedStart::LandingSite => Ok(LANDING_SITE),
+        NamedStart::StationStart => Ok(CERES_START),
+        NamedStart::Elsewhere => Err(data_failure(None, "a destination without a word")),
     }
 }
 

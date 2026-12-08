@@ -3,8 +3,7 @@ use crate::cut::CutEnd;
 use crate::zebes::content::SubtitleChoice;
 use render::Palette;
 use render::colour_effects::ColourEffectsState;
-
-use crate::departure::state::FlightDestination;
+use rooms::NamedStart;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StationStage {
@@ -38,7 +37,7 @@ pub struct InheritedRun<Health, Sprites> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StationHandsOn<Health, Sprites> {
     pub run: InheritedRun<Health, Sprites>,
-    pub destination: FlightDestination,
+    pub destination: NamedStart,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -1,16 +1,6 @@
+use rooms::NamedStart;
 use serde::{Deserialize, Serialize};
 use types::DoorwayId;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum FlightDestination {
-    LandingSite,
-    BackToCeres,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum CarriedDestination {
-    LandingSite,
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum EntryDoor {
@@ -33,9 +23,9 @@ pub enum LoadStage {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum DepartureScene {
     Station(StationCuts),
-    Flight(CarriedDestination),
+    Flight(NamedStart),
     Loading {
-        destination: CarriedDestination,
+        destination: NamedStart,
         load: LoadStage,
     },
 }

@@ -1,10 +1,11 @@
 use super::Rules;
-use super::{Alone, Colours, Cut, Flow, LoadDestination, State};
+use super::{Alone, Colours, Cut, Flow, State};
 use crate::state::video::Oam;
 use data::assets::zebes::{EffectContent, Zebes};
 use enum_map::EnumMap;
 use player::health::{EnergyAmount, ProtectionFrames, Warning};
 use render::colour_effects::{ColourEffectRef, ColourEffectsState};
+use rooms::NamedStart;
 use scenes::zebes::content::{
     CaptionContent, CaptionHolds, DrawingPages, PageRefs, PaletteRef, PixelPoint, PlacedPicture,
     PlanetPictures, SpriteGraphicsRef, SpritePictureRef, StarField, SubtitleChoice,
@@ -86,7 +87,7 @@ fn handoff_refill_brings_energy_above_capacity_down_and_keeps_the_rest() {
         },
         Oam::default(),
         SubtitleChoice::EnglishOnly,
-        LoadDestination::LandingSite,
+        NamedStart::LandingSite,
     );
     flight.scene.stage = scenes::zebes::ZebesStage::Leaving;
     let content = bare_content();
@@ -98,7 +99,7 @@ fn handoff_refill_brings_energy_above_capacity_down_and_keeps_the_rest() {
             .advance(&content, Rules::REFERENCE, Cut::Finished, capacity)
             .unwrap();
         assert!(out.scene.requests.handoff.is_some());
-        assert_eq!(live.flow, Flow::Loading(LoadDestination::LandingSite));
+        assert_eq!(live.flow, Flow::Loading(NamedStart::LandingSite));
         assert_eq!(live.health, health.refilled(capacity));
         assert_eq!(live.validate(&content), Ok(()));
     }
@@ -112,7 +113,7 @@ fn distinct_seed_contexts_survive_checkpoint_encoding() {
         warning: Warning::Off,
         protection: ProtectionFrames::ZERO,
     };
-    for destination in [LoadDestination::LandingSite, LoadDestination::CeresStart] {
+    for destination in [NamedStart::LandingSite, NamedStart::StationStart] {
         let seeded = State::start(
             0,
             health,

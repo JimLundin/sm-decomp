@@ -35,7 +35,7 @@ fn direct_black_preserves_the_next_nmi_colour_writes() {
     };
     loader
         .advance(
-            scenes::departure::CarriedDestination::LandingSite,
+            rooms::NamedStart::LandingSite,
             &mut random,
             &mut video,
             &graphics,

@@ -105,10 +105,7 @@ pub(in crate::replay) fn actual(
             "context",
             [
                 state.finished,
-                u16::from(
-                    state.destination
-                        == game::production::played::explosion::Destination::LandingSite,
-                ),
+                u16::from(state.destination == rooms::NamedStart::LandingSite),
                 run.carry.progress.inventory.supplies.energy_capacity.get(),
                 u16::from(state.japanese_subtitles),
                 u16::from(scene.stage == ExplosionStage::Complete),

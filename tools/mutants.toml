@@ -1871,7 +1871,7 @@ rule = "screens-zebes/LandingSiteLoadBegins"
 responsibility = "played"
 file = "crates/game/src/production/played/zebes.rs"
 before = "self.flow = Flow::Loading(self.flow.destination());"
-after = "self.flow = Flow::Loading(LoadDestination::CeresStart);"
+after = "self.flow = Flow::Loading(NamedStart::StationStart);"
 case = "played chain-any-0011-DF45 239 2124"
 
 [[fault]]

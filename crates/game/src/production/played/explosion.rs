@@ -2,6 +2,7 @@ use data::assets::explosion::Station;
 use effects::palette::Request;
 use render::plane::PlaneTransform;
 use render::sprite::SpriteFrame;
+use rooms::NamedStart;
 use scenes::explosion::state::{ExplosionStage, ExplosionState};
 use scenes::explosion::{CutEnd, MapRegion, OriginOutsideRows, PublishedPicture, SceneEvent};
 use serde::{Deserialize, Serialize};
@@ -31,16 +32,10 @@ impl Rules {
     };
 }
 
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Destination {
-    LandingSite,
-    CeresStart,
-}
-
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct State {
     pub scene: ExplosionState,
-    pub destination: Destination,
+    pub destination: NamedStart,
     pub finished: u16,
     pub health: player::health::State,
     pub japanese_subtitles: bool,
@@ -83,7 +78,7 @@ impl State {
     pub fn start(
         finished: u16,
         health: player::health::State,
-        destination: Destination,
+        destination: NamedStart,
         japanese_subtitles: bool,
         colours: super::zebes::Colours,
         oam: Oam,
@@ -100,7 +95,7 @@ impl State {
     }
 
     pub(crate) fn validate(&self, content: &Station) -> Result<(), Fault> {
-        if self.destination != Destination::LandingSite {
+        if self.destination != NamedStart::LandingSite {
             return Err(Fault::State);
         }
         effects::palette::check_state(

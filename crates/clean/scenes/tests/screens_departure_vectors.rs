@@ -3,11 +3,12 @@
 use render::colour_effects::ColourEffectRef;
 use render::colour_effects::{ColourEffectsState, Place, RunningEffect};
 use render::{Colour, PALETTE_SLOTS, Palette};
+use rooms::NamedStart;
 use scenes::blackout::FinishedPasses;
 use scenes::departure::{
-    CarriedDestination, CutEnd, CutTaken, DepartureCut, DepartureScene, DepartureState, EntryDoor,
-    FlightDestination, FlightStart, InheritedRun, LoadAsk, LoadOpening, LoadStage, LoaderWork,
-    NextCut, RandomDraw, SceneReport, StationCuts, StationHandsOn, StationStage, take_cut,
+    CutEnd, CutTaken, DepartureCut, DepartureScene, DepartureState, EntryDoor, FlightStart,
+    InheritedRun, LoadAsk, LoadOpening, LoadStage, LoaderWork, NextCut, RandomDraw, SceneReport,
+    StationCuts, StationHandsOn, StationStage, take_cut,
 };
 use scenes::zebes::content::SubtitleChoice;
 use serde::Deserialize;
@@ -58,12 +59,6 @@ enum DoorName {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
-enum DestinationName {
-    LandingSite,
-    BackToCeres,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 enum StageName {
     Dark,
     Setup,
@@ -98,7 +93,7 @@ struct Before {
     first: Option<bool>,
     new_work: Option<bool>,
     door: Option<DoorName>,
-    destination: Option<DestinationName>,
+    destination: Option<NamedStart>,
     load_opened: Option<bool>,
 }
 
@@ -119,7 +114,7 @@ struct HandsOn {
     energy: u16,
     subtitles: SubtitleChoice,
     places: Option<PlacesName>,
-    destination: DestinationName,
+    destination: NamedStart,
 }
 
 #[derive(Deserialize)]
@@ -129,7 +124,7 @@ struct FlightExpected {
     energy: u16,
     subtitles: SubtitleChoice,
     places: Option<PlacesName>,
-    destination: DestinationName,
+    destination: NamedStart,
     colours: Origin,
     sprites: Origin,
 }
@@ -137,7 +132,7 @@ struct FlightExpected {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct OpenedFor {
-    destination: DestinationName,
+    destination: NamedStart,
     door: DoorName,
 }
 
@@ -148,7 +143,7 @@ struct After {
     first: Option<bool>,
     new_work: Option<bool>,
     door: Option<DoorName>,
-    destination: Option<DestinationName>,
+    destination: Option<NamedStart>,
     load_opened: Option<bool>,
     draws: usize,
     turns: Vec<TurnName>,
@@ -177,19 +172,6 @@ fn door_name(door: EntryDoor) -> DoorName {
     }
 }
 
-fn carried(name: DestinationName) -> CarriedDestination {
-    match name {
-        DestinationName::LandingSite => CarriedDestination::LandingSite,
-        DestinationName::BackToCeres => panic!("only the Landing Site can be carried"),
-    }
-}
-
-const fn destination_name(destination: CarriedDestination) -> DestinationName {
-    match destination {
-        CarriedDestination::LandingSite => DestinationName::LandingSite,
-    }
-}
-
 const fn next_cut(new_work: bool) -> NextCut {
     if new_work {
         NextCut::BeginsNewWork
@@ -199,7 +181,7 @@ const fn next_cut(new_work: bool) -> NextCut {
 }
 
 fn before_state(before: &Before) -> DepartureState {
-    let destination = carried(before.destination.unwrap_or(DestinationName::LandingSite));
+    let destination = before.destination.unwrap_or(NamedStart::LandingSite);
     let scene = match before.scene {
         SceneName::Station => DepartureScene::Station(if before.first.unwrap_or(false) {
             StationCuts::FirstToCome
@@ -260,10 +242,7 @@ fn hands_on(values: &HandsOn) -> StationHandsOn<Health, Origin> {
             sprites: Origin::Station,
             places: places(values.places),
         },
-        destination: match values.destination {
-            DestinationName::LandingSite => FlightDestination::LandingSite,
-            DestinationName::BackToCeres => FlightDestination::BackToCeres,
-        },
+        destination: values.destination,
     }
 }
 
@@ -333,11 +312,11 @@ const fn scene_name(scene: DepartureScene) -> SceneName {
     }
 }
 
-const fn kept_destination(scene: DepartureScene) -> Option<DestinationName> {
+const fn kept_destination(scene: DepartureScene) -> Option<NamedStart> {
     match scene {
         DepartureScene::Station(_) => None,
         DepartureScene::Flight(destination) | DepartureScene::Loading { destination, .. } => {
-            Some(destination_name(destination))
+            Some(destination)
         }
     }
 }
@@ -387,11 +366,7 @@ fn check_flight(id: &str, expected: &FlightExpected, start: &FlightStart<Health,
     assert_eq!(run.health, energy(expected.energy), "{id}: energy");
     assert_eq!(run.subtitles, expected.subtitles, "{id}: subtitles");
     assert_eq!(run.places, places(expected.places), "{id}: places");
-    assert_eq!(
-        destination_name(start.destination),
-        expected.destination,
-        "{id}: destination"
-    );
+    assert_eq!(start.destination, expected.destination, "{id}: destination");
     assert_eq!(expected.colours, Origin::Station, "{id}: colours");
     assert_eq!(*run.palette, station_palette(), "{id}: colours");
     assert_eq!(run.sprites, expected.sprites, "{id}: sprites");
@@ -399,8 +374,7 @@ fn check_flight(id: &str, expected: &FlightExpected, start: &FlightStart<Health,
 
 fn check_opening(id: &str, expected: &OpenedFor, opening: LoadOpening) {
     assert_eq!(
-        destination_name(opening.destination),
-        expected.destination,
+        opening.destination, expected.destination,
         "{id}: opened_for"
     );
     assert_eq!(
