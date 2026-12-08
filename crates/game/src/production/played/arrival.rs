@@ -280,9 +280,9 @@ pub fn start(start: &data::assets::start::NewGame) -> Start {
         y: core::num::Wrapping(y),
     };
     Start {
-        place: pair(start.her),
-        view: pair(start.view),
-        station: types::StationId(start.station),
+        place: pair(start.place.her),
+        view: pair(start.place.view),
+        station: types::StationId(start.place.key.number),
         own: start.her_row,
     }
 }

@@ -139,6 +139,7 @@ fn rooms_of(chosen: Version, default: Version) -> Rooms {
     };
     Rooms {
         world: World::new(vec![room], vec![doorway(CHOSEN), doorway(OTHER)]).unwrap(),
+        starts: data::assets::start::Starts::default(),
         tilesets: Tilesets {
             sets: vec![tileset(0, 0x0011), tileset(1, 0x0022)],
             ..Tilesets::default()
