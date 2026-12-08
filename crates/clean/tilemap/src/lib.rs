@@ -20,7 +20,8 @@ pub use crate::block_program::{
 };
 pub use cells::RoomCells;
 pub use content::{
-    DoorExit, DoorLeads, MissingShape, RoomContent, SlopeShape, SlopeShapes, SurfaceDepth,
+    DoorExit, DoorLeads, MissingShape, PackedSlope, PackedSlopes, RoomContent, SlopeShape,
+    SlopeShapes, SurfaceDepth,
 };
 pub use door_cells::{DoorContact, DoorRefusal};
 pub use drawing::{DrawLimits, Line, View};

@@ -5,6 +5,7 @@ mod support;
 
 use crate::support::fade::FadeStepsVector;
 use crate::support::picture::PictureVector;
+use crate::support::population::PopulationVector;
 use crate::support::shaft::{
     MountedVentVector, OverlayVector, ProjectionVector, ReachVector, RotationVector,
 };
@@ -28,11 +29,12 @@ const BODY_FADES_IN_MUSIC: MusicRequest = MusicRequest {
     delay: MusicDelay::Usual,
 };
 
+use actors::Clearing;
 use actors::ceres::{
-    ActorPosition, ActorsFrame, Clearing, FlybyRequests, FrameHit, FrameStart, HeadActor,
-    HerPresence, OverlayTurn, OwnTurns, PlacedWalls, RidleyColours, RidleyTurn, RoomActor,
-    RumbleBurst, RumbleParticle, ShakeUnderWay, ShownColours, StationActors, StationProgress,
-    TurnResult, VentTurn, WarningTurn,
+    ActorPosition, ActorsFrame, FlybyRequests, FrameHit, FrameStart, HeadActor, HerPresence,
+    OverlayTurn, OwnTurns, PlacedWalls, RidleyColours, RidleyTurn, RoomActor, RumbleBurst,
+    RumbleParticle, ShakeUnderWay, ShownColours, StationActors, StationProgress, TurnResult,
+    VentTurn, WarningTurn,
 };
 use actors::ceres::{
     AlternatingLook, Attack, Baby, BabyColours, BabyFigure, BabyLook, BabyRoutine, BeaconStep,
@@ -81,6 +83,7 @@ struct VectorFile {
     ridley_picture: Vec<PictureVector>,
     fade_steps: Vec<FadeStepsVector>,
     warning_schedule: Vec<ScheduleVector>,
+    population: Vec<PopulationVector>,
 }
 
 impl VectorFile {
@@ -168,6 +171,11 @@ impl VectorFile {
             )
             .chain(
                 self.warning_schedule
+                    .iter()
+                    .map(|v| (v.id.as_str(), v.entries.as_slice())),
+            )
+            .chain(
+                self.population
                     .iter()
                     .map(|v| (v.id.as_str(), v.entries.as_slice())),
             )
@@ -3127,6 +3135,17 @@ fn every_vector_passes() {
         station_failures.is_empty(),
         "{}",
         station_failures.join("\n")
+    );
+    assert_eq!(file.population.len(), 9);
+    let population_failures: Vec<String> = file
+        .population
+        .iter()
+        .flat_map(|vector| vector.source.check(|| vector.check()))
+        .collect();
+    assert!(
+        population_failures.is_empty(),
+        "{}",
+        population_failures.join("\n")
     );
     let later_failures = file.later_failures();
     assert!(later_failures.is_empty(), "{}", later_failures.join("\n"));

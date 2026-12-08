@@ -4,7 +4,7 @@ use types::{Pair, Px, ScreenKind};
 
 pub(crate) const SCREEN: Px = Wrapping(256);
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Heights {
     pub while_not_rising: Px,
     pub while_rising: Px,
@@ -27,7 +27,7 @@ pub enum RoomError {
     TooLarge,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Room {
     width: usize,
     pub(crate) last: Pair<Px>,

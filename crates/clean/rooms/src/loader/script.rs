@@ -4,7 +4,7 @@ use types::program::{Family, Frames, NoRow, Program, Step};
 use crate::loader::state::LoadKind;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct RoomLoading;
+pub enum RoomLoading {}
 
 impl Family for RoomLoading {
     type Shows = NoRow;
@@ -38,7 +38,6 @@ pub enum RoomLoadStep {
     LayColours,
     PlaceActors,
     LaySuitColours,
-    PlaceHer,
 }
 
 const PASSAGE: [RoomLoadStep; 16] = [
@@ -76,13 +75,10 @@ const START: [RoomLoadStep; 13] = [
     RoomLoadStep::LaySuitColours,
 ];
 
-const FLASHBACK: [RoomLoadStep; 2] = [RoomLoadStep::LayOutCells, RoomLoadStep::PlaceHer];
-
 const fn steps(kind: LoadKind) -> &'static [RoomLoadStep] {
     match kind {
         LoadKind::Passage(_) => &PASSAGE,
         LoadKind::Start(_) => &START,
-        LoadKind::Flashback(_) => &FLASHBACK,
     }
 }
 

@@ -1,4 +1,6 @@
 use serde::{Deserialize, Serialize};
+use types::bounded::Bounded;
+use types::bounded_quantity;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "u16", into = "u16")]
@@ -87,4 +89,67 @@ pub struct RowColours(pub [Colour; ROW_COLOURS]);
 pub struct Palettes {
     pub current: Palette,
     pub target: Palette,
+}
+
+const LAST_ROW_OF_A_KIND: u16 = 7;
+const LAST_COLOUR_IN_ROW: u16 = 15;
+const SPRITE_ROWS_FROM: usize = 8;
+
+bounded_quantity! {
+    pub struct BackgroundRow(Bounded<u8, 0, LAST_ROW_OF_A_KIND>) as u8;
+}
+
+bounded_quantity! {
+    pub struct SpriteRow(Bounded<u8, 0, LAST_ROW_OF_A_KIND>) as u8;
+}
+
+bounded_quantity! {
+    pub struct ColourInRow(Bounded<u8, 0, LAST_COLOUR_IN_ROW>) as u8;
+}
+
+impl BackgroundRow {
+    pub const FIRST: Self = Self(Bounded::LOWEST);
+}
+
+impl SpriteRow {
+    #[must_use]
+    pub const fn of<const ROW: u16>() -> Self {
+        Self(Bounded::constant::<ROW>())
+    }
+}
+
+impl ColourInRow {
+    pub const FIRST: Self = Self(Bounded::LOWEST);
+
+    #[must_use]
+    pub const fn of<const COLOUR: u16>() -> Self {
+        Self(Bounded::constant::<COLOUR>())
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PaletteRow {
+    Background(BackgroundRow),
+    Sprite(SpriteRow),
+}
+
+impl PaletteRow {
+    fn number(self) -> usize {
+        match self {
+            Self::Background(row) => usize::from(row.get()),
+            Self::Sprite(row) => SPRITE_ROWS_FROM.saturating_add(usize::from(row.get())),
+        }
+    }
+}
+
+impl Palette {
+    pub fn lay(&mut self, row: PaletteRow, from: ColourInRow, colours: &[Colour]) {
+        let first = row
+            .number()
+            .saturating_mul(ROW_COLOURS)
+            .saturating_add(usize::from(from.get()));
+        for (slot, colour) in self.0.iter_mut().skip(first).zip(colours) {
+            *slot = *colour;
+        }
+    }
 }

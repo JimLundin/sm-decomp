@@ -7,4 +7,7 @@ mod palette;
 pub mod piece;
 pub mod plane;
 
-pub use palette::{Colour, PALETTE_SLOTS, Palette, Palettes, ROW_COLOURS, RowColours};
+pub use palette::{
+    BackgroundRow, Colour, ColourInRow, PALETTE_SLOTS, Palette, PaletteRow, Palettes, ROW_COLOURS,
+    RowColours, SpriteRow,
+};

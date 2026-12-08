@@ -3,33 +3,40 @@
 use core::num::{NonZeroUsize, Wrapping};
 use std::collections::BTreeMap;
 
-use actors::ceres::Clearing;
-use camera::Heights;
-use render::{Colour, PALETTE_SLOTS, Palette, Palettes, ROW_COLOURS, RowColours};
-use rooms::doors::{DoorRule, RoomCall};
+use actors::ceres::{CeresEntry, DoorEntry, Stage, StationProgress, VentFacing, VentMount};
+use actors::{
+    ActorFamily, Clearing, ColourRun, Population, PopulationEntry, PopulationReply, Species,
+};
+use camera::{Heights, ViewPosition};
+use enum_map::EnumMap;
+use render::{Colour, ColourInRow, PALETTE_SLOTS, Palette, Palettes, ROW_COLOURS, RowColours};
+use render::{PaletteRow, SpriteRow};
+use rooms::doors::{Activity, DoorRule, RoomCall};
 use rooms::intro_rooms::state::{CollisionGrid, DemoPad, GridSize, IntroActor, RoomStart};
 use rooms::landing_load::{Bytes, LoadPhase, Upload, UploadContent, UploadDestination};
 use rooms::loader::{
-    ActorFamilies, ActorPlacement, ActorSlot, BeamColours, Belonging, ColourInRow,
-    ConditionalVersion, DoorwayPlan, Entrance, FlashbackRooms, HerColours, IntroRoom, LoadCue,
-    LoadKind, LoadWorld, LoaderContent, OwnColours, PlayRoom, RoomId, RoomLoadEvent, RoomLoadState,
-    RoomLoadStep, RoomPlan, Species, SpeciesRow, SpriteRow, SuitRows, Tileset, TilesetId,
-    VersionPlan, VersionSetup, script,
+    BeamColours, Belonging, ConditionalVersion, DoorwayPlan, Entrance, FlashbackLoad,
+    FlashbackRooms, HerColours, IntroRoom, LoadCue, LoadKind, LoadTurn, LoaderContent, NamedPlace,
+    PlayRoom, Resident, RoomId, RoomLoadEvent, RoomLoadState, RoomLoadStep, RoomPlan, SpeciesRow,
+    StartPlace, StartPlacePlan, SuitRows, Tileset, TilesetId, VersionPlan, VersionScreens,
+    VersionSetup, script,
 };
-use rooms::shaft_entry::door::ShaftVersion;
-use rooms::shaft_entry::state::ScreenMode;
-use rooms::shaft_entry::view::SHAFT_ENTRY_VIEW;
-use rooms::{RoomLoadProgress, RoomLoadRequest};
+use rooms::shaft_entry::door::{RoomSetup, ShaftVersion};
+use rooms::shaft_entry::state::{DoorPlacement, RoomView, ScreenLines, ViewSplit};
+use rooms::shaft_entry::view::{HUD_LINES, SHAFT_ENTRY_VIEW};
+use rooms::{NamedStart, RoomLoadProgress, RoomLoadRefusal, RoomLoadRequest};
 use serde::Deserialize;
 use session::progress::{Condition, Progress, Version};
 use shared_random::{RandomNumber, RandomSequence, advance_random};
 use tilemap::{
-    Place, Placement, Places, RoomCells, RoomContent, SCREEN_COUNT, Screens, ScreensAtStart,
-    ScreensSize, SlopeShapes,
+    DoorExit, DoorLeads, PackedSlopes, Place, Placement, Places, RoomCells, RoomContent,
+    SCREEN_COUNT, Screens, ScreensSize, SlopeShapes,
 };
 use types::program::{At, Step};
-use types::room_cell::{CellKind, Mark, RoomCell, StandInWay};
-use types::{Area, Beam, Cell, DoorwayId, Event, Item, Look, Pair, Picture, ScreenKind, set_of};
+use types::room_cell::{CellKind, DoorPlace, Mark, RoomCell, StandInWay};
+use types::{
+    Area, Beam, BossKind, Cell, DoorwayId, Item, Look, Pair, Picture, ScreenKind, Set, Side, set_of,
+};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -54,19 +61,42 @@ enum KindName {
     Flashback,
 }
 
+#[derive(Deserialize, Clone)]
+#[serde(untagged)]
+enum EntranceRecord {
+    Doorway(String),
+    Place { place: u16 },
+}
+
+#[derive(Deserialize, Clone)]
+#[serde(untagged)]
+enum CallRecord {
+    Plain(String),
+    Build {
+        #[serde(rename = "BuildRoom")]
+        doorway: String,
+    },
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Before {
     kind: KindName,
     doorway: Option<String>,
     room: Option<String>,
-    entrance: Option<String>,
+    entrance: Option<EntranceRecord>,
+    start: Option<NamedStart>,
     flashback: Option<RoomStart>,
-    events: Option<Vec<String>>,
+    defeated: Option<Vec<String>>,
+    items: Option<Vec<Item>>,
+    beams: Option<Vec<Beam>>,
     suit: Option<Vec<Item>>,
-    calls: Option<Vec<String>>,
+    calls: Option<Vec<CallRecord>>,
+    blocks_run: Option<bool>,
     preface: Option<String>,
     reached: Option<Reached>,
+    later: Option<Vec<Reached>>,
+    reply_late: Option<bool>,
     restores: Option<bool>,
     then: Option<Then>,
 }
@@ -82,6 +112,7 @@ struct Then {
 enum Reached {
     Word(RoomLoadProgress),
     Gone { gone: NonZeroUsize },
+    Placed { placed: NonZeroUsize },
 }
 
 impl Reached {
@@ -89,6 +120,7 @@ impl Reached {
         match self {
             Self::Word(progress) => progress,
             Self::Gone { gone } => RoomLoadProgress::Gone(gone),
+            Self::Placed { placed } => RoomLoadProgress::Placed(placed),
         }
     }
 }
@@ -96,24 +128,32 @@ impl Reached {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct After {
+    refused: Option<String>,
     version: Option<String>,
     done: Option<Vec<String>>,
     let_go: Option<Vec<Belonging>>,
-    view_affine: Option<bool>,
+    view: Option<ViewRecord>,
     cells: Option<String>,
     screens: Option<ScreensRecord>,
     screens_after_own: Option<ScreenKind>,
     camera: Option<CameraRecord>,
     placements: Option<Vec<(String, [u16; 2])>>,
-    rule_ran: Option<bool>,
     sealed: Option<Vec<[u16; 2]>>,
     kind_at: Option<KindAt>,
+    door_placement: Option<String>,
     cap_placed: Option<bool>,
     map: Option<MapRecord>,
     actors: Option<ActorsRecord>,
     random: Option<u16>,
     goal_rows: Option<Rows>,
     screen_rows: Option<Rows>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ViewRecord {
+    affine: bool,
+    split: String,
 }
 
 #[derive(Deserialize)]
@@ -147,12 +187,21 @@ struct MapRecord {
     area: Area,
 }
 
+#[derive(Deserialize, Debug)]
+#[serde(untagged)]
+enum ClearingRecord {
+    Count(usize),
+    Word(String),
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ActorsRecord {
     gone: Option<Vec<usize>>,
+    clearings: Option<Vec<ClearingRecord>>,
     graphics: Option<bool>,
     placed: Option<Vec<(String, usize)>>,
+    givings: Option<Vec<usize>>,
 }
 
 #[derive(Deserialize)]
@@ -171,7 +220,7 @@ enum RowRecord {
 
 const OLD: &str = "Old";
 const OLD_COLOUR: u16 = 0x7FFF;
-const NAMED_ROWS: [&str; 28] = [
+const NAMED_ROWS: [&str; 29] = [
     "Steel0",
     "Steel1",
     "Steel2",
@@ -197,13 +246,14 @@ const NAMED_ROWS: [&str; 28] = [
     "DroneColours",
     "VentColours",
     "HatchColours",
+    "LampColours",
+    "CrawlerColours",
     "VentGlow",
-    "Unused0",
-    "Unused1",
+    "LampGlow",
 ];
-const GLOW: &str = "VentGlow";
-const GLOW_FROM: u8 = 1;
 const GLOW_LENGTH: usize = 3;
+const VENT_GLOW_FROM: u8 = 1;
+const LAMP_GLOW_FROM: u8 = 0;
 
 fn row(name: &str) -> RowColours {
     let index = NAMED_ROWS
@@ -220,24 +270,20 @@ fn rows(prefix: &str) -> [RowColours; 8] {
     core::array::from_fn(|i| row(&format!("{prefix}{i}")))
 }
 
+fn glow_from(name: &str) -> Option<u8> {
+    match name {
+        "VentGlow" => Some(VENT_GLOW_FROM),
+        "LampGlow" => Some(LAMP_GLOW_FROM),
+        _ => None,
+    }
+}
+
 fn layered(layers: &[String]) -> [Colour; ROW_COLOURS] {
     let mut colours = [Colour::new(OLD_COLOUR).unwrap(); ROW_COLOURS];
-    for (order, name) in layers.iter().enumerate() {
-        let from = if name == GLOW {
-            usize::from(GLOW_FROM)
-        } else {
-            0
-        };
-        let length = if name == GLOW {
-            GLOW_LENGTH
-        } else {
-            ROW_COLOURS
-        };
-        assert!(
-            order == 0 || from != 0,
-            "a layer from colour 0 hides the rest"
-        );
+    for name in layers {
         let source = row(name).0;
+        let (from, length) =
+            glow_from(name).map_or((0, ROW_COLOURS), |from| (usize::from(from), GLOW_LENGTH));
         colours[from..from.strict_add(length)].copy_from_slice(&source[..length]);
     }
     colours
@@ -245,14 +291,12 @@ fn layered(layers: &[String]) -> [Colour; ROW_COLOURS] {
 
 const COLUMNS: u8 = 32;
 const ROWS: u16 = 16;
-const DOOR_COLUMN: u16 = 31;
-const DOOR_TOP: u16 = 8;
-const SEALED_BELOW: [u16; 3] = [9, 10, 11];
-const CELL_SETS: [(&str, u16); 4] = [
+const CELL_SETS: [(&str, u16); 5] = [
     ("Old", 100),
     ("CalmCells", 101),
     ("BackCells", 102),
-    ("AlarmedCells", 103),
+    ("EscapeCells", 103),
+    ("MixedCells", 104),
 ];
 
 fn picture_of(name: &str) -> u16 {
@@ -266,13 +310,9 @@ fn picture_of(name: &str) -> u16 {
 fn cells(name: &str) -> RoomCells {
     let picture = Picture::new(picture_of(name)).unwrap();
     let cells = (0..ROWS)
-        .flat_map(|y| (0..u16::from(COLUMNS)).map(move |x| Pair { x, y }))
-        .map(|at| RoomCell {
-            kind: if at.x == DOOR_COLUMN && SEALED_BELOW.contains(&at.y) {
-                CellKind::Solid
-            } else {
-                CellKind::Air
-            },
+        .flat_map(|_| 0..COLUMNS)
+        .map(|_| RoomCell {
+            kind: CellKind::Air,
             mark: Mark::Number(0),
             look: Look::unflipped(picture),
         })
@@ -280,93 +320,102 @@ fn cells(name: &str) -> RoomCells {
     RoomCells::new(COLUMNS, cells).unwrap()
 }
 
-const HALL: RoomId = RoomId(1);
-const FROM_SHAFT: DoorwayId = DoorwayId(1);
-const FROM_VAULT: DoorwayId = DoorwayId(2);
+const ROOMS: [(&str, u16); 10] = [
+    ("Hall", 1),
+    ("BadTiles", 2),
+    ("BadSpecies", 3),
+    ("BadScreens", 4),
+    ("BadPlace", 5),
+    ("BadExit", 6),
+    ("Vast", 7),
+    ("BadPart", 8),
+    ("BadFamily", 9),
+    ("Attic", 10),
+];
+const DOORWAYS: [(&str, u16); 6] = [
+    ("IntoShaft", 1),
+    ("FromVault", 2),
+    ("IntoVast", 3),
+    ("IntoAttic", 4),
+    ("IntoCellar", 5),
+    ("Nowhere", 6),
+];
+const SPECIES: [(&str, u16); 6] = [
+    ("Drone", 1),
+    ("Vent", 2),
+    ("Hatch", 3),
+    ("Lamp", 4),
+    ("Crawler", 5),
+    ("Ghost", 6),
+];
 const STEEL: TilesetId = TilesetId(1);
 const RUST: TilesetId = TilesetId(2);
-const DRONE: Species = Species(1);
-const VENT: Species = Species(2);
-const HATCH: Species = Species(3);
-const ALARM: Event = Event::TimeBombSet;
-const FLOOD: Event = Event::AcidReceded;
-const VERSIONS: [&str; 3] = ["Alarmed", "Back", "Flooded"];
+const GLASS: TilesetId = TilesetId(3);
+const VERSIONS: [&str; 3] = ["Escape", "Back", "Mixed"];
 const USUAL: &str = "Calm";
+const DOOR_TOP: [u16; 2] = [31, 8];
 
-fn doorway(name: &str) -> DoorwayId {
-    match name {
-        "FromShaft" => FROM_SHAFT,
-        "FromVault" => FROM_VAULT,
-        other => panic!("unknown doorway {other}"),
-    }
-}
-
-fn event(name: &str) -> Event {
-    match name {
-        "Alarm" => ALARM,
-        "Flood" => FLOOD,
-        other => panic!("unknown event {other}"),
-    }
-}
-
-fn species_name(species: Species) -> &'static str {
-    [(DRONE, "Drone"), (VENT, "Vent"), (HATCH, "Hatch")]
+fn named(table: &[(&str, u16)], name: &str) -> u16 {
+    table
         .iter()
-        .find(|(listed, _)| *listed == species)
-        .unwrap()
+        .find(|(listed, _)| *listed == name)
+        .unwrap_or_else(|| panic!("unknown name {name}"))
         .1
 }
 
-fn sprite_row(row: u8) -> SpriteRow {
-    SpriteRow::new(row).unwrap()
+fn room_id(name: &str) -> RoomId {
+    RoomId(named(&ROOMS, name))
 }
 
-const fn actor(species: Species) -> ActorPlacement {
-    ActorPlacement {
-        species,
-        place: Pair {
-            x: Wrapping(64),
-            y: Wrapping(64),
-        },
+fn doorway(name: &str) -> DoorwayId {
+    DoorwayId(named(&DOORWAYS, name))
+}
+
+fn species(name: &str) -> Species {
+    Species(named(&SPECIES, name))
+}
+
+fn family(name: &str) -> ActorFamily {
+    match name {
+        "Vent" => ActorFamily::Ceres(CeresEntry::Vent(VentMount::Facing(VentFacing::Up))),
+        "Drone" => ActorFamily::Ceres(CeresEntry::Door(DoorEntry::Door(Side::Left))),
+        "Hatch" => ActorFamily::Ceres(CeresEntry::Door(DoorEntry::Door(Side::Right))),
+        "Lamp" => ActorFamily::Ceres(CeresEntry::Door(DoorEntry::ShaftDoor)),
+        other => ActorFamily::Other(species(other)),
     }
+}
+
+fn family_name(family: ActorFamily) -> &'static str {
+    ["Vent", "Drone", "Hatch", "Lamp", "Crawler"]
+        .into_iter()
+        .find(|&name| self::family(name) == family)
+        .unwrap()
 }
 
 const fn cell([x, y]: [u16; 2]) -> Cell {
     Pair { x, y }
 }
 
-fn hall_size() -> ScreensSize {
-    ScreensSize::new(2, 1).unwrap()
+fn species_rows(list: &[(&str, u8)]) -> Vec<SpeciesRow> {
+    list.iter()
+        .map(|&(name, row)| SpeciesRow {
+            species: species(name),
+            row: SpriteRow::new(row).unwrap(),
+        })
+        .collect()
 }
 
-fn alarm_screens() -> [ScreenKind; SCREEN_COUNT] {
-    core::array::from_fn(|i| {
-        if i % 3 == 0 {
-            ScreenKind::Closed
-        } else {
-            ScreenKind::Open
-        }
-    })
-}
-
-fn calm(cells_name: &str) -> VersionPlan {
-    VersionPlan {
-        cells: cells(cells_name),
-        terrain: Vec::new(),
-        blocks: no_blocks(),
-        screens: ScreensAtStart::Preset {
-            size: hall_size(),
-            own: vec![ScreenKind::Open, ScreenKind::Closed],
-        },
-        placements: Vec::new(),
-        tileset: STEEL,
-        species: vec![SpeciesRow {
-            species: DRONE,
-            row: sprite_row(1),
-        }],
-        actors: vec![actor(DRONE)],
-        setup: VersionSetup::Nothing,
-    }
+fn population(names: &[&str]) -> Vec<Resident> {
+    names
+        .iter()
+        .map(|&name| Resident {
+            family: family(name),
+            place: Pair {
+                x: Wrapping(64),
+                y: Wrapping(64),
+            },
+        })
+        .collect()
 }
 
 const fn no_blocks() -> RoomContent {
@@ -376,80 +425,61 @@ const fn no_blocks() -> RoomContent {
     }
 }
 
-fn hall() -> RoomPlan {
-    let alarmed = VersionPlan {
-        cells: cells("AlarmedCells"),
-        screens: ScreensAtStart::Table {
-            size: hall_size(),
-            kinds: alarm_screens(),
-        },
+fn calm(cells_name: &str) -> VersionPlan {
+    VersionPlan {
+        cells: cells(cells_name),
+        slopes: PackedSlopes(Vec::new()),
+        blocks: no_blocks(),
+        screens: VersionScreens::Own(vec![ScreenKind::Open, ScreenKind::Closed]),
+        placements: Vec::new(),
+        tileset: STEEL,
+        patches: Vec::new(),
+        species: species_rows(&[("Drone", 1)]),
+        population: population(&["Drone"]),
+        setup: VersionSetup::Nothing,
+    }
+}
+
+fn escape_screens() -> [ScreenKind; SCREEN_COUNT] {
+    core::array::from_fn(|i| {
+        if i % 3 == 0 {
+            ScreenKind::Closed
+        } else {
+            ScreenKind::Open
+        }
+    })
+}
+
+fn escape() -> VersionPlan {
+    VersionPlan {
+        screens: VersionScreens::Table(escape_screens()),
         placements: vec![
             Placement::Scroll {
                 cell: cell([3, 4]),
                 changes: Vec::new(),
             },
             Placement::StandIn {
-                cell: cell([DOOR_COLUMN, DOOR_TOP]),
+                cell: cell(DOOR_TOP),
                 way: StandInWay::Across,
                 reach: -1,
             },
         ],
         tileset: RUST,
-        species: vec![
-            SpeciesRow {
-                species: DRONE,
-                row: sprite_row(1),
-            },
-            SpeciesRow {
-                species: VENT,
-                row: sprite_row(3),
-            },
-        ],
-        actors: vec![actor(DRONE), actor(VENT), actor(VENT)],
+        species: species_rows(&[("Drone", 1), ("Vent", 3), ("Lamp", 2)]),
+        population: population(&["Vent", "Vent", "Drone", "Lamp"]),
         setup: VersionSetup::Shaft {
             version: ShaftVersion::Escape,
-            door_top: cell([DOOR_COLUMN, DOOR_TOP]),
+            door_top: cell(DOOR_TOP),
         },
-        ..calm("AlarmedCells")
-    };
-    let flooded = VersionPlan {
-        species: vec![
-            SpeciesRow {
-                species: VENT,
-                row: sprite_row(3),
-            },
-            SpeciesRow {
-                species: HATCH,
-                row: sprite_row(3),
-            },
-            SpeciesRow {
-                species: DRONE,
-                row: sprite_row(4),
-            },
-        ],
-        actors: vec![actor(VENT), actor(HATCH), actor(DRONE)],
+        ..calm("EscapeCells")
+    }
+}
+
+fn mixed() -> VersionPlan {
+    VersionPlan {
+        species: species_rows(&[("Vent", 3), ("Hatch", 3), ("Drone", 4)]),
+        population: population(&["Vent", "Hatch", "Drone"]),
         ..calm("CalmCells")
-    };
-    RoomPlan {
-        area: Area::Ceres,
-        map_place: Pair { x: 3, y: 4 },
-        size: hall_size(),
-        heights: heights([40, 64]),
-        versions: vec![
-            ConditionalVersion {
-                condition: Condition::Happened(ALARM),
-                plan: alarmed,
-            },
-            ConditionalVersion {
-                condition: Condition::EnteredBy(FROM_VAULT),
-                plan: calm("BackCells"),
-            },
-            ConditionalVersion {
-                condition: Condition::Happened(FLOOD),
-                plan: flooded,
-            },
-        ],
-        usual: calm("CalmCells"),
     }
 }
 
@@ -458,6 +488,141 @@ const fn heights([while_not_rising, while_rising]: [u16; 2]) -> Heights {
         while_not_rising: Wrapping(while_not_rising),
         while_rising: Wrapping(while_rising),
     }
+}
+
+const HALL_SIZE: Pair<u8> = Pair { x: 2, y: 1 };
+
+fn place(doorway_name: Option<&str>) -> StartPlacePlan {
+    StartPlacePlan {
+        doorway: doorway_name.map(doorway),
+        her: Pair {
+            x: Wrapping(0),
+            y: Wrapping(0),
+        },
+        view: ViewPosition(Pair {
+            x: Wrapping(0),
+            y: Wrapping(0),
+        }),
+    }
+}
+
+fn defeated_condition() -> Condition {
+    Condition::Defeated(set_of([BossKind::MainBoss]))
+}
+
+fn hall() -> RoomPlan {
+    RoomPlan {
+        area: Area::Ceres,
+        map_place: Pair { x: 3, y: 4 },
+        size: HALL_SIZE,
+        heights: heights([40, 64]),
+        versions: vec![
+            ConditionalVersion {
+                condition: defeated_condition(),
+                plan: escape(),
+            },
+            ConditionalVersion {
+                condition: Condition::EnteredBy(doorway("FromVault")),
+                plan: calm("BackCells"),
+            },
+            ConditionalVersion {
+                condition: Condition::Has(Item::MorphBall),
+                plan: mixed(),
+            },
+        ],
+        usual: calm("CalmCells"),
+        start_places: vec![
+            place(Some("FromVault")),
+            place(None),
+            place(Some("IntoShaft")),
+            place(Some("IntoCellar")),
+        ],
+    }
+}
+
+fn faulty(usual: VersionPlan) -> RoomPlan {
+    RoomPlan {
+        versions: Vec::new(),
+        usual,
+        start_places: vec![place(None)],
+        ..hall()
+    }
+}
+
+fn bad_rooms() -> Vec<(&'static str, RoomPlan)> {
+    let vast_screens = vec![ScreenKind::Open; 56];
+    vec![
+        (
+            "BadTiles",
+            faulty(VersionPlan {
+                tileset: GLASS,
+                ..calm("CalmCells")
+            }),
+        ),
+        (
+            "BadSpecies",
+            faulty(VersionPlan {
+                species: species_rows(&[("Ghost", 2)]),
+                ..calm("CalmCells")
+            }),
+        ),
+        (
+            "BadScreens",
+            faulty(VersionPlan {
+                screens: VersionScreens::Own(vec![ScreenKind::Open]),
+                ..calm("CalmCells")
+            }),
+        ),
+        (
+            "BadPlace",
+            faulty(VersionPlan {
+                placements: vec![Placement::StandIn {
+                    cell: cell([40, 2]),
+                    way: StandInWay::Across,
+                    reach: -1,
+                }],
+                ..calm("CalmCells")
+            }),
+        ),
+        (
+            "BadExit",
+            faulty(VersionPlan {
+                blocks: RoomContent {
+                    reactions: BTreeMap::new(),
+                    doors: vec![DoorExit {
+                        key: DoorPlace(1),
+                        exit: DoorLeads::ToAnotherRoom(doorway("FromVault")),
+                    }],
+                },
+                ..calm("CalmCells")
+            }),
+        ),
+        (
+            "Vast",
+            RoomPlan {
+                size: Pair { x: 8, y: 7 },
+                ..faulty(VersionPlan {
+                    screens: VersionScreens::Own(vast_screens),
+                    ..calm("CalmCells")
+                })
+            },
+        ),
+        (
+            "BadPart",
+            faulty(VersionPlan {
+                placements: vec![Placement::OtherPart],
+                ..calm("CalmCells")
+            }),
+        ),
+        (
+            "BadFamily",
+            faulty(VersionPlan {
+                species: species_rows(&[("Crawler", 2)]),
+                population: population(&["Crawler"]),
+                ..calm("CalmCells")
+            }),
+        ),
+    ]
 }
 
 fn intro_grid(picture: u16, mark: u8) -> CollisionGrid {
@@ -480,27 +645,44 @@ const FIGHT_PICTURE: u16 = 200;
 const DISCOVERY_PICTURE: u16 = 201;
 const INTRO_OLD_PICTURE: u16 = 99;
 
+fn doorway_plan(room: &str, rule: DoorRule) -> DoorwayPlan {
+    DoorwayPlan {
+        room: room_id(room),
+        rule,
+        items_dark: false,
+    }
+}
+
 fn content() -> LoaderContent {
+    let mut rooms = BTreeMap::from([(room_id("Hall"), hall())]);
+    rooms.extend(
+        bad_rooms()
+            .into_iter()
+            .map(|(name, plan)| (room_id(name), plan)),
+    );
+    let mut named_starts = EnumMap::default();
+    named_starts[NamedStart::LandingSite] = Some(NamedPlace {
+        room: room_id("Hall"),
+        place: StartPlace(1),
+    });
     LoaderContent {
-        rooms: BTreeMap::from([(HALL, hall())]),
+        rooms,
         doorways: BTreeMap::from([
             (
-                FROM_SHAFT,
-                DoorwayPlan {
-                    room: HALL,
-                    rule: DoorRule::FromCeresElevatorShaft,
-                    items_dark: false,
-                },
+                doorway("IntoShaft"),
+                doorway_plan("Hall", DoorRule::ToCeresElevatorShaft),
             ),
             (
-                FROM_VAULT,
-                DoorwayPlan {
-                    room: HALL,
-                    rule: DoorRule::Nothing,
-                    items_dark: false,
-                },
+                doorway("FromVault"),
+                doorway_plan("Hall", DoorRule::Nothing),
+            ),
+            (doorway("IntoVast"), doorway_plan("Vast", DoorRule::Nothing)),
+            (
+                doorway("IntoAttic"),
+                doorway_plan("Attic", DoorRule::Nothing),
             ),
         ]),
+        named_starts,
         tilesets: BTreeMap::from([
             (
                 STEEL,
@@ -510,11 +692,11 @@ fn content() -> LoaderContent {
             ),
             (RUST, Tileset { rows: rows("Rust") }),
         ]),
-        species: BTreeMap::from([
-            (DRONE, row("DroneColours")),
-            (VENT, row("VentColours")),
-            (HATCH, row("HatchColours")),
-        ]),
+        species: SPECIES
+            .iter()
+            .filter(|(name, _)| *name != "Ghost")
+            .map(|&(name, id)| (Species(id), row(&format!("{name}Colours"))))
+            .collect(),
         her: HerColours {
             beams: vec![BeamColours {
                 switched_on: set_of([Beam::Wave]),
@@ -538,37 +720,17 @@ fn content() -> LoaderContent {
 
 const OLD_ACTORS: [usize; 2] = [0, 1];
 const FIRST_RANDOM: u16 = 19;
-
-struct Families {
-    standing: Vec<usize>,
-    gone: Vec<usize>,
-    placed: Vec<(Species, usize)>,
-    random: RandomSequence,
-}
-
-impl ActorFamilies for Families {
-    fn leave(&mut self, clearing: Clearing) {
-        let count = match clearing {
-            Clearing::Whole => self.standing.len(),
-            Clearing::Leave(count) => count.min(self.standing.len()),
-        };
-        self.gone.extend(self.standing.drain(..count));
-    }
-
-    fn place(&mut self, actor: &ActorPlacement, slot: ActorSlot) -> Option<OwnColours> {
-        self.placed.push((actor.species, slot.0));
-        (actor.species == VENT).then(|| {
-            advance_random(&mut self.random);
-            OwnColours {
-                from: ColourInRow::new(GLOW_FROM).unwrap(),
-                colours: row(GLOW).0[..GLOW_LENGTH].to_vec(),
-            }
-        })
-    }
-}
+const BASE_SPLIT: ViewSplit = ViewSplit::HudAbove(ScreenLines(20));
 
 fn old_palette() -> Palette {
     Palette([Colour::new(OLD_COLOUR).unwrap(); PALETTE_SLOTS])
+}
+
+fn old_screens() -> Screens {
+    Screens {
+        size: ScreensSize::new(1, 1).unwrap(),
+        kinds: [ScreenKind::Short; SCREEN_COUNT],
+    }
 }
 
 fn play_room() -> PlayRoom {
@@ -579,18 +741,19 @@ fn play_room() -> PlayRoom {
         blocks: tilemap::State {
             cells: cells(OLD),
             places,
-            screens: Screens {
-                size: ScreensSize::new(1, 1).unwrap(),
-                kinds: [ScreenKind::Short; SCREEN_COUNT],
-            },
+            screens: old_screens(),
         },
         blocks_content: no_blocks(),
+        slopes: PackedSlopes(Vec::new()),
         door_cells: Vec::new(),
         palettes: Palettes {
             current: old_palette(),
             target: old_palette(),
         },
-        view: SHAFT_ENTRY_VIEW,
+        view: RoomView {
+            split: BASE_SPLIT,
+            ..SHAFT_ENTRY_VIEW
+        },
         camera: camera::Room::new(
             vec![ScreenKind::Short; SCREEN_COUNT],
             Pair { x: 1, y: 1 },
@@ -602,6 +765,7 @@ fn play_room() -> PlayRoom {
             blocks: Pair { x: 16, y: 16 },
         },
         area: Area::Crateria,
+        random: RandomNumber(FIRST_RANDOM),
     }
 }
 
@@ -625,17 +789,28 @@ fn intro_room() -> IntroRoom {
 
 fn run_of(before: &Before) -> Progress {
     let mut run = Progress::default();
-    run.inventory.beams_switched_on = set_of([Beam::Wave]);
+    run.inventory.beams_switched_on = before.beams.as_ref().map_or_else(
+        || set_of([Beam::Wave]),
+        |beams| members(beams.iter().copied()),
+    );
     for item in before.suit.iter().flatten() {
         run.inventory.items_switched_on[*item] = true;
     }
-    for name in before.events.iter().flatten() {
-        run.events[event(name)] = true;
+    for item in before.items.iter().flatten() {
+        run.inventory.items[*item] = true;
+    }
+    for boss in before.defeated.iter().flatten() {
+        assert_eq!(boss, "CeresRidley");
+        run.defeated[Area::Ceres] = set_of([BossKind::MainBoss]);
     }
     run
 }
 
-fn room_call(name: &str, held: DoorwayId) -> RoomCall {
+fn room_call(record: &CallRecord, held: DoorwayId) -> RoomCall {
+    let name = match record {
+        CallRecord::Plain(name) => name.as_str(),
+        CallRecord::Build { doorway: other } => return RoomCall::BuildRoom(doorway(other)),
+    };
     match name {
         "LeaveRoom" => RoomCall::LeaveRoom,
         "DrawTopRow" => RoomCall::DrawTopRow,
@@ -665,26 +840,37 @@ fn preface(name: &str) -> LoadPhase {
     }
 }
 
-struct Outcome {
-    state: RoomLoadState,
-    play: PlayRoom,
-    intro: IntroRoom,
-    families: Families,
+#[derive(Default)]
+struct Seen {
+    refused: Option<RoomLoadRefusal>,
     events: Vec<RoomLoadEvent>,
+    standing: Vec<usize>,
+    gone: Vec<usize>,
+    reply_waiting: Option<PopulationReply>,
 }
 
-fn kind_of(before: &Before) -> LoadKind {
-    match before.kind {
+struct Outcome {
+    state: Option<RoomLoadState>,
+    play: PlayRoom,
+    intro: IntroRoom,
+    seen: Seen,
+}
+
+fn kind_of(before: &Before) -> Option<LoadKind> {
+    Some(match before.kind {
         KindName::Passage => LoadKind::Passage(doorway(before.doorway.as_deref().unwrap())),
-        KindName::Start => {
-            assert_eq!(before.room.as_deref(), Some("Hall"));
-            LoadKind::Start(RoomLoadRequest {
-                room: HALL,
-                entrance: Entrance::Doorway(doorway(before.entrance.as_deref().unwrap())),
-            })
-        }
-        KindName::Flashback => LoadKind::Flashback(before.flashback.unwrap()),
-    }
+        KindName::Start => LoadKind::Start(before.start.map_or_else(
+            || RoomLoadRequest::Into {
+                room: room_id(before.room.as_deref().unwrap()),
+                entrance: match before.entrance.clone().unwrap() {
+                    EntranceRecord::Doorway(name) => Entrance::Doorway(doorway(&name)),
+                    EntranceRecord::Place { place } => Entrance::Place(StartPlace(place)),
+                },
+            },
+            RoomLoadRequest::Named,
+        )),
+        KindName::Flashback => return None,
+    })
 }
 
 fn cues(before: &Before) -> Vec<LoadCue> {
@@ -695,81 +881,176 @@ fn cues(before: &Before) -> Vec<LoadCue> {
                 .calls
                 .iter()
                 .flatten()
-                .map(|name| LoadCue::Call(room_call(name, held)))
+                .map(|call| LoadCue::Call(room_call(call, held)))
                 .collect()
         }
         KindName::Start => vec![LoadCue::Preface(preface(
             before.preface.as_deref().unwrap(),
         ))],
-        KindName::Flashback => vec![LoadCue::Frame],
+        KindName::Flashback => Vec::new(),
     }
 }
 
-fn run(vector: &Vector) -> Outcome {
+struct Families<'c> {
+    content: &'c LoaderContent,
+    late_first: bool,
+}
+
+impl Families<'_> {
+    fn reply(&self, state: &RoomLoadState, population: &Population) -> PopulationReply {
+        let destination = state.destination.unwrap();
+        let plan = self.content.rooms[&destination.room]
+            .version(destination.version)
+            .unwrap();
+        let mut random = RandomSequence {
+            number: population.random,
+        };
+        let mut colours = Vec::new();
+        for entry in &population.entries {
+            let name = family_name(entry.family);
+            let row_of = || {
+                plan.species
+                    .iter()
+                    .find(|listed| listed.species == species(name))
+                    .unwrap()
+                    .row
+            };
+            let glow = format!("{name}Glow");
+            if name == "Vent" {
+                advance_random(&mut random);
+            }
+            if let Some(from) = glow_from(&glow) {
+                colours.push(ColourRun {
+                    row: row_of(),
+                    from: ColourInRow::new(from).unwrap(),
+                    colours: row(&glow).0[..GLOW_LENGTH].to_vec(),
+                });
+            }
+        }
+        PopulationReply {
+            colours,
+            random: random.number,
+        }
+    }
+}
+
+const STATION: StationProgress = StationProgress {
+    stage: Stage::Calm,
+    ridley_beaten: false,
+};
+
+struct Turns<'c> {
+    content: &'c LoaderContent,
+    run: Progress,
+    passage_runs: Set<Activity>,
+    families: Families<'c>,
+}
+
+impl Turns<'_> {
+    fn take(&mut self, outcome: &mut Outcome, cue: LoadCue, platform: RoomLoadProgress) {
+        let mut cue = cue;
+        let mut reply = outcome.seen.reply_waiting.take();
+        loop {
+            let turn = LoadTurn {
+                cue,
+                content: self.content,
+                run: &self.run,
+                station: STATION,
+                platform,
+                passage_runs: self.passage_runs,
+                reply: reply.take(),
+            };
+            let state = outcome.state.as_mut().unwrap();
+            let events = match state.turn(&mut outcome.play, &turn) {
+                Ok(events) => events,
+                Err(refusal) => {
+                    outcome.seen.refused = Some(refusal);
+                    return;
+                }
+            };
+            outcome.seen.refused = None;
+            for event in &events {
+                if let RoomLoadEvent::Clearing(clearing) = event {
+                    let standing = &mut outcome.seen.standing;
+                    let count = match clearing {
+                        Clearing::Whole => standing.len(),
+                        Clearing::Leave(count) => (*count).min(standing.len()),
+                    };
+                    outcome.seen.gone.extend(standing.drain(..count));
+                }
+            }
+            let given = events.iter().find_map(|event| {
+                let RoomLoadEvent::Population(population) = event else {
+                    return None;
+                };
+                Some(population.clone())
+            });
+            outcome.seen.events.extend(events);
+            let Some(population) = given else { return };
+            let answer = self.families.reply(state, &population);
+            if self.families.late_first {
+                self.families.late_first = false;
+                outcome.seen.reply_waiting = Some(answer);
+                return;
+            }
+            reply = Some(answer);
+            cue = LoadCue::Frame;
+        }
+    }
+}
+
+fn run(vector: &Vector, content: &LoaderContent) -> Outcome {
     let before = &vector.before;
-    let content = content();
-    let progress = run_of(before);
     let mut outcome = Outcome {
-        state: RoomLoadState::new(kind_of(before)),
+        state: None,
         play: play_room(),
         intro: intro_room(),
-        families: Families {
+        seen: Seen {
             standing: OLD_ACTORS.to_vec(),
-            gone: Vec::new(),
-            placed: Vec::new(),
-            random: RandomSequence {
-                number: RandomNumber(FIRST_RANDOM),
-            },
+            ..Seen::default()
         },
-        events: Vec::new(),
+    };
+    if before.kind == KindName::Flashback {
+        let mut load = FlashbackLoad::new(before.flashback.unwrap());
+        load.turn(&mut outcome.intro, &content.flashbacks);
+        assert!(load.done);
+        return outcome;
+    }
+    outcome.state = Some(RoomLoadState::new(kind_of(before).unwrap()));
+    let mut passage_runs = Set::default();
+    passage_runs[Activity::Blocks] = before.blocks_run == Some(true);
+    let mut turns = Turns {
+        content,
+        run: run_of(before),
+        passage_runs,
+        families: Families {
+            content,
+            late_first: before.reply_late == Some(true),
+        },
     };
     let reached = before
         .reached
         .map_or(RoomLoadProgress::Done, Reached::progress);
-    let mut turns: Vec<(LoadCue, RoomLoadProgress)> =
-        cues(before).into_iter().map(|cue| (cue, reached)).collect();
+    for cue in cues(before) {
+        turns.take(&mut outcome, cue, reached);
+    }
     if before.restores == Some(true) {
-        let then = before.then.as_ref().expect("a restored load's next report");
-        let turns_before = turns.len();
-        take_turns(&mut outcome, &turns, &content, &progress, before.kind);
         let saved = toml::to_string(&outcome.state).expect("a saved load");
-        outcome.state = toml::from_str(&saved).expect("a restored load");
-        turns = vec![(LoadCue::Frame, then.reached.progress())];
-        assert!(turns_before > 0);
+        outcome.state = Some(toml::from_str(&saved).expect("a restored load"));
+        let then = before.then.as_ref().expect("a restored load's next report");
+        turns.take(&mut outcome, LoadCue::Frame, then.reached.progress());
     } else {
         assert!(before.then.is_none());
     }
-    take_turns(&mut outcome, &turns, &content, &progress, before.kind);
-    outcome
-}
-
-fn take_turns(
-    outcome: &mut Outcome,
-    turns: &[(LoadCue, RoomLoadProgress)],
-    content: &LoaderContent,
-    progress: &Progress,
-    kind: KindName,
-) {
-    for &(cue, reached) in turns {
-        let world = match kind {
-            KindName::Flashback => LoadWorld::Intro(&mut outcome.intro),
-            KindName::Passage | KindName::Start => LoadWorld::Play(&mut outcome.play),
-        };
-        let events = outcome.state.turn(
-            cue,
-            world,
-            content,
-            progress,
-            &mut outcome.families,
-            reached,
-        );
-        outcome.events.extend(events);
+    for later in before.later.iter().flatten() {
+        turns.take(&mut outcome, LoadCue::Frame, later.progress());
     }
+    outcome
 }
 
 const fn part(step: RoomLoadStep) -> Option<&'static str> {
     match step {
-        RoomLoadStep::Await(_) | RoomLoadStep::PlaceHer => None,
+        RoomLoadStep::Await(_) => None,
         RoomLoadStep::LetGoLines | RoomLoadStep::LetGoRest => Some("RoomLoadLetsGo"),
         RoomLoadStep::ChooseVersion => Some("RoomLoadChoosesVersion"),
         RoomLoadStep::ResetView => Some("RoomLoadResetsView"),
@@ -783,7 +1064,10 @@ const fn part(step: RoomLoadStep) -> Option<&'static str> {
     }
 }
 
-fn done(state: &RoomLoadState) -> Vec<String> {
+fn done(state: Option<&RoomLoadState>) -> Vec<String> {
+    let Some(state) = state else {
+        return Vec::new();
+    };
     let script = script(state.kind);
     let reached = state
         .cursor
@@ -804,8 +1088,8 @@ fn done(state: &RoomLoadState) -> Vec<String> {
         .collect()
 }
 
-fn version_name(state: &RoomLoadState) -> String {
-    match state.version.map(|chosen| chosen.0) {
+fn version_name(state: Option<&RoomLoadState>) -> String {
+    match state.and_then(|state| state.destination).map(|d| d.version) {
         Some(Version::Conditional(index)) => VERSIONS[index].to_owned(),
         Some(Version::Default) => USUAL.to_owned(),
         None => "none chosen".to_owned(),
@@ -834,21 +1118,21 @@ fn looks_name(outcome: &Outcome) -> String {
         .map_or_else(|| format!("{looks:?}"), |(name, _)| (*name).to_owned())
 }
 
-fn screens_now(outcome: &Outcome, record: &ScreensRecord) -> (String, String) {
-    let screens = &outcome.play.blocks.screens;
-    let expected = match record {
+fn hall_screens_size() -> ScreensSize {
+    ScreensSize::new(HALL_SIZE.x, HALL_SIZE.y).unwrap()
+}
+
+fn screens_expected(record: &ScreensRecord) -> Screens {
+    match record {
         ScreensRecord::Named(name) => {
             assert_eq!(name, OLD);
-            Screens {
-                size: ScreensSize::new(1, 1).unwrap(),
-                kinds: [ScreenKind::Short; SCREEN_COUNT],
-            }
+            old_screens()
         }
         ScreensRecord::Table { table } => {
-            assert_eq!(table, "AlarmScreens");
+            assert_eq!(table, "EscapeScreens");
             Screens {
-                size: hall_size(),
-                kinds: alarm_screens(),
+                size: hall_screens_size(),
+                kinds: escape_screens(),
             }
         }
         ScreensRecord::Own { own, rest } => {
@@ -856,12 +1140,11 @@ fn screens_now(outcome: &Outcome, record: &ScreensRecord) -> (String, String) {
             let mut kinds = [ScreenKind::Short; SCREEN_COUNT];
             kinds[..own.len()].copy_from_slice(own);
             Screens {
-                size: hall_size(),
+                size: hall_screens_size(),
                 kinds,
             }
         }
-    };
-    (format!("{expected:?}"), format!("{screens:?}"))
+    }
 }
 
 fn placements_now(outcome: &Outcome) -> Vec<(String, [u16; 2])> {
@@ -881,13 +1164,9 @@ fn placements_now(outcome: &Outcome) -> Vec<(String, [u16; 2])> {
 
 fn sealed_now(outcome: &Outcome) -> Vec<[u16; 2]> {
     let blocks = &outcome.play.blocks.cells;
-    let laid = cells(&looks_name(outcome));
     (0..blocks.cells().len())
         .filter_map(|count| blocks.cell_at(count))
-        .filter(|&at| {
-            blocks.get(at).unwrap().kind == CellKind::Solid
-                && laid.get(at).unwrap().kind != CellKind::Solid
-        })
+        .filter(|&at| blocks.get(at).unwrap().kind == CellKind::Solid)
         .map(|at| [at.x, at.y])
         .collect()
 }
@@ -897,17 +1176,11 @@ fn rows_now(palette: &Palette, expected: &Rows) -> Vec<(String, String, String)>
         &palette.0[number.strict_mul(ROW_COLOURS)..number.strict_add(1).strict_mul(ROW_COLOURS)]
     };
     let old = layered(&[]);
-    match expected {
+    let wanted: Vec<(usize, [Colour; ROW_COLOURS])> = match expected {
         Rows::Named(name) => {
             assert_eq!(name, OLD);
             (0..PALETTE_SLOTS / ROW_COLOURS)
-                .map(|number| {
-                    (
-                        format!("r{number}"),
-                        format!("{old:?}"),
-                        format!("{:?}", row_of(number)),
-                    )
-                })
+                .map(|number| (number, old))
                 .collect()
         }
         Rows::Listed(rows) => rows
@@ -916,17 +1189,27 @@ fn rows_now(palette: &Palette, expected: &Rows) -> Vec<(String, String, String)>
                 let number: usize = key.strip_prefix('r').unwrap().parse().unwrap();
                 let wanted = match record {
                     RowRecord::One(name) if name == OLD => old,
-                    RowRecord::One(name) => row(name).0,
+                    RowRecord::One(name) => layered(core::slice::from_ref(name)),
                     RowRecord::Layers(layers) => layered(layers),
                 };
-                (
-                    key.clone(),
-                    format!("{wanted:?}"),
-                    format!("{:?}", row_of(number)),
-                )
+                (number, wanted)
             })
             .collect(),
-    }
+    };
+    wanted
+        .into_iter()
+        .map(|(number, wanted)| {
+            (
+                format!("r{number}"),
+                format!("{wanted:?}"),
+                format!("{:?}", row_of(number)),
+            )
+        })
+        .collect()
+}
+
+fn members<K: enum_map::Enum>(listed: impl Iterator<Item = K>) -> Set<K> {
+    listed.map(|member| (member, true)).collect()
 }
 
 struct Found(Vec<String>);
@@ -951,20 +1234,37 @@ fn differences(vector: &Vector, outcome: &Outcome) -> Vec<String> {
     found.0
 }
 
+fn split_name(split: ViewSplit) -> &'static str {
+    match split {
+        ViewSplit::Unsplit => "Unsplit",
+        ViewSplit::HudAbove(lines) if lines == HUD_LINES => "HudAbove",
+        ViewSplit::HudAbove(_) => "Split",
+    }
+}
+
 fn check_progress(after: &After, outcome: &Outcome, found: &mut Found) {
     let play = &outcome.play;
+    let state = outcome.state.as_ref();
+    found.check(
+        "refused",
+        after.refused.as_deref().unwrap_or("None"),
+        outcome
+            .seen
+            .refused
+            .map_or_else(|| "None".to_owned(), |refusal| format!("{refusal:?}")),
+    );
     if let Some(version) = &after.version {
-        found.check("version", version.clone(), version_name(&outcome.state));
+        found.check("version", version, version_name(state));
     }
     if let Some(expected) = &after.done {
         found.check(
             "done",
             format!("{expected:?}"),
-            format!("{:?}", done(&outcome.state)),
+            format!("{:?}", done(state)),
         );
     }
     if let Some(expected) = &after.let_go {
-        let gone = outcome.events.iter().filter_map(|event| {
+        let gone = outcome.seen.events.iter().filter_map(|event| {
             let RoomLoadEvent::LetGo(belonging) = event else {
                 return None;
             };
@@ -972,30 +1272,33 @@ fn check_progress(after: &After, outcome: &Outcome, found: &mut Found) {
         });
         found.check(
             "let_go",
-            format!("{:?}", set_of_list(expected.iter().copied())),
-            format!("{:?}", set_of_list(gone)),
+            format!("{:?}", members(expected.iter().copied())),
+            format!("{:?}", members(gone)),
         );
     }
-    if let Some(affine) = after.view_affine {
+    if let Some(view) = &after.view {
         found.check(
-            "view_affine",
-            affine.to_string(),
-            play.view.affine.to_string(),
+            "view",
+            format!("{} {}", view.affine, view.split),
+            format!("{} {}", play.view.affine, split_name(play.view.split)),
         );
     }
     if let Some(expected) = &after.cells {
-        found.check("cells", expected.clone(), looks_name(outcome));
+        found.check("cells", expected, looks_name(outcome));
     }
 }
 
 fn check_layout(after: &After, outcome: &Outcome, found: &mut Found) {
     let play = &outcome.play;
     if let Some(record) = &after.screens {
-        let (expected, actual) = screens_now(outcome, record);
-        found.check("screens", expected, actual);
+        found.check(
+            "screens",
+            format!("{:?}", screens_expected(record)),
+            format!("{:?}", play.blocks.screens),
+        );
     }
     if let Some(kind) = after.screens_after_own {
-        let own = usize::from(hall_size().across()).strict_mul(usize::from(hall_size().down()));
+        let own = usize::from(HALL_SIZE.x).strict_mul(usize::from(HALL_SIZE.y));
         let rest = &play.blocks.screens.kinds[own..];
         found.check(
             "screens_after_own",
@@ -1016,11 +1319,29 @@ fn check_layout(after: &After, outcome: &Outcome, found: &mut Found) {
         .unwrap();
         found.check(
             "camera",
-            format!("{expected:?}"),
-            format!("{:?}", play.camera),
+            "the room's camera",
+            if expected == play.camera {
+                "the room's camera".to_owned()
+            } else {
+                format!("{:?}", play.camera)
+            },
         );
-        let built = outcome.events.contains(&RoomLoadEvent::RoomBuilt);
+        let built = outcome.seen.events.contains(&RoomLoadEvent::RoomBuilt);
         found.check("camera built", camera.built.to_string(), built.to_string());
+    }
+}
+
+fn door_placement(outcome: &Outcome) -> &'static str {
+    let setup = outcome.seen.events.iter().find_map(|event| {
+        let RoomLoadEvent::SetUp(setup) = event else {
+            return None;
+        };
+        Some(*setup)
+    });
+    match setup {
+        Some(RoomSetup::Sealed(DoorPlacement::Pending(_))) => "Pending",
+        Some(RoomSetup::Sealed(DoorPlacement::Absent)) => "Absent",
+        Some(RoomSetup::Unchanged) | None => "None",
     }
 }
 
@@ -1031,13 +1352,6 @@ fn check_setup(after: &After, outcome: &Outcome, found: &mut Found) {
             "placements",
             format!("{expected:?}"),
             format!("{:?}", placements_now(outcome)),
-        );
-    }
-    if let Some(ran) = after.rule_ran {
-        found.check(
-            "rule_ran",
-            ran.to_string(),
-            (play.view.mode == ScreenMode::Tiled).to_string(),
         );
     }
     if let Some(sealed) = &after.sealed {
@@ -1057,8 +1371,15 @@ fn check_setup(after: &After, outcome: &Outcome, found: &mut Found) {
             ),
         );
     }
+    if let Some(expected) = &after.door_placement {
+        found.check("door_placement", expected, door_placement(outcome));
+    }
     if let Some(cap) = after.cap_placed {
-        let placed = outcome.events.contains(&RoomLoadEvent::CapBehindHer);
+        let placed = outcome
+            .seen
+            .events
+            .iter()
+            .any(|event| matches!(event, RoomLoadEvent::CapBehindHer(_)));
         found.check("cap_placed", cap.to_string(), placed.to_string());
     }
     if let Some(map) = &after.map {
@@ -1077,32 +1398,87 @@ fn check_setup(after: &After, outcome: &Outcome, found: &mut Found) {
     }
 }
 
+fn clearings_now(outcome: &Outcome) -> Vec<String> {
+    outcome
+        .seen
+        .events
+        .iter()
+        .filter_map(|event| {
+            let RoomLoadEvent::Clearing(clearing) = event else {
+                return None;
+            };
+            Some(match clearing {
+                Clearing::Whole => "Whole".to_owned(),
+                Clearing::Leave(count) => count.to_string(),
+            })
+        })
+        .collect()
+}
+
+fn givings_now(outcome: &Outcome) -> Vec<&Population> {
+    outcome
+        .seen
+        .events
+        .iter()
+        .filter_map(|event| {
+            let RoomLoadEvent::Population(population) = event else {
+                return None;
+            };
+            Some(population)
+        })
+        .collect()
+}
+
 fn check_actors(after: &After, outcome: &Outcome, found: &mut Found) {
     if let Some(actors) = &after.actors {
-        let families = &outcome.families;
         if let Some(gone) = &actors.gone {
             found.check(
                 "actors gone",
                 format!("{gone:?}"),
-                format!("{:?}", families.gone),
+                format!("{:?}", outcome.seen.gone),
+            );
+        }
+        if let Some(clearings) = &actors.clearings {
+            let expected: Vec<String> = clearings
+                .iter()
+                .map(|clearing| match clearing {
+                    ClearingRecord::Count(count) => count.to_string(),
+                    ClearingRecord::Word(word) => word.clone(),
+                })
+                .collect();
+            found.check(
+                "actors clearings",
+                format!("{expected:?}"),
+                format!("{:?}", clearings_now(outcome)),
             );
         }
         if let Some(graphics) = actors.graphics {
-            found.check(
-                "actors graphics",
-                graphics.to_string(),
-                outcome.state.reached.has_graphics().to_string(),
-            );
+            let has = outcome
+                .state
+                .is_some_and(|state| state.actors.reached.has_graphics());
+            found.check("actors graphics", graphics.to_string(), has.to_string());
         }
+        let givings = givings_now(outcome);
         if let Some(placed) = &actors.placed {
-            let actual: Vec<(String, usize)> = families
-                .placed
+            let actual: Vec<(String, usize)> = givings
                 .iter()
-                .map(|&(species, slot)| (species_name(species).to_owned(), slot))
+                .flat_map(|population| &population.entries)
+                .map(|entry: &PopulationEntry| (family_name(entry.family).to_owned(), entry.slot.0))
                 .collect();
             found.check(
                 "actors placed",
                 format!("{placed:?}"),
+                format!("{actual:?}"),
+            );
+        }
+        if let Some(expected) = &actors.givings {
+            let actual: Vec<usize> = givings
+                .iter()
+                .map(|population| population.entries.len())
+                .collect();
+            found.check(
+                "actors givings",
+                format!("{expected:?}"),
                 format!("{actual:?}"),
             );
         }
@@ -1111,7 +1487,7 @@ fn check_actors(after: &After, outcome: &Outcome, found: &mut Found) {
         found.check(
             "random",
             random.to_string(),
-            outcome.families.random.number.0.to_string(),
+            outcome.play.random.0.to_string(),
         );
     }
 }
@@ -1129,14 +1505,6 @@ fn check_colours(after: &After, outcome: &Outcome, found: &mut Found) {
     }
 }
 
-fn set_of_list(members: impl Iterator<Item = Belonging>) -> types::Set<Belonging> {
-    let mut set = types::Set::default();
-    for member in members {
-        set[member] = true;
-    }
-    set
-}
-
 fn vectors() -> Vec<Vector> {
     let text = vector_file::read("world-room-loader").expect("the vector file");
     toml::from_str::<File>(&text)
@@ -1148,15 +1516,29 @@ fn vectors() -> Vec<Vector> {
 fn every_vector_passes() {
     let vectors = vectors();
     assert!(!vectors.is_empty());
+    let content = content();
     let mut failures = Vec::new();
     for vector in &vectors {
         assert_eq!(vector.source, "constructed", "{}", vector.id);
         assert!(!vector.entries.is_empty(), "{}", vector.id);
-        let outcome = run(vector);
+        let outcome = run(vector, &content);
         let found = differences(vector, &outcome);
         if !found.is_empty() {
             failures.push(format!("{}: {found:?}", vector.id));
         }
     }
     assert!(failures.is_empty(), "{failures:#?}");
+}
+
+#[test]
+fn a_reply_lays_its_rows_where_the_palette_says() {
+    let mut palette = old_palette();
+    palette.lay(
+        PaletteRow::Sprite(SpriteRow::new(3).unwrap()),
+        ColourInRow::new(1).unwrap(),
+        &row("VentGlow").0[..GLOW_LENGTH],
+    );
+    let expected = layered(&["VentGlow".to_owned()]);
+    let laid = &palette.0[11 * ROW_COLOURS..12 * ROW_COLOURS];
+    assert_eq!(laid, &expected[..]);
 }

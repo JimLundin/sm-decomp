@@ -3,11 +3,12 @@ use std::collections::BTreeMap;
 use core::num;
 
 use crate::block_program::Reaction;
+use crate::cells::RoomCells;
 use types::room_cell::{
     CellKind, DoorPlace, Mark, ReactionName, RoomCell, ShapeNumber, SlopeMark, TerrainGeometry,
 };
 use types::serde::{Deserialize, Serialize};
-use types::{DoorwayId, Flip, Slope, SlopeFaces, SlopeFactor};
+use types::{Cell, DoorwayId, Flip, Slope, SlopeFaces, SlopeFactor};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(crate = "types::serde")]
@@ -95,6 +96,19 @@ impl RoomContent {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MissingShape(pub ShapeNumber);
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(crate = "types::serde")]
+pub struct PackedSlope {
+    pub at: Cell,
+    pub shape: ShapeNumber,
+    pub flip: Flip,
+    pub flag: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(crate = "types::serde")]
+pub struct PackedSlopes(pub Vec<PackedSlope>);
+
 impl SlopeShapes {
     pub fn place(
         &self,
@@ -106,6 +120,19 @@ impl SlopeShapes {
         let mark = self.resolve(shape, flip, flag)?;
         cell.kind = CellKind::Slope;
         cell.mark = Mark::Slope(mark);
+        Ok(())
+    }
+
+    pub fn place_packed(
+        &self,
+        cells: &mut RoomCells,
+        slopes: &PackedSlopes,
+    ) -> Result<(), MissingShape> {
+        for slope in &slopes.0 {
+            if let Some(cell) = cells.get_mut(slope.at) {
+                self.place(cell, slope.shape, slope.flip, slope.flag)?;
+            }
+        }
         Ok(())
     }
 
