@@ -325,7 +325,7 @@ responsibility = "played"
 file = "crates/game/src/content/loader.rs"
 before = "doors: actor_number(SpriteRow::CERES_DOORS),"
 after = "doors: actor_number(SpriteRow::RIDLEY_DOOR),"
-case = "played chain-any-0003-DFD7 0 300"
+case = "played chain-any-0003-DFD7 0 301"
 
 [[fault]]
 name = "played-contents-doors-escape-set"
@@ -334,7 +334,7 @@ responsibility = "played"
 file = "crates/game/src/content/loader.rs"
 before = "SeenColours(actors.ceres_doors.calm),"
 after = "SeenColours(actors.ceres_doors.escape),"
-case = "played chain-any-0003-DFD7 0 300"
+case = "played chain-any-0003-DFD7 0 301"
 
 [[fault]]
 name = "played-contents-flash-is-common"
@@ -342,7 +342,7 @@ responsibility = "played"
 file = "crates/game/src/content/loader.rs"
 before = "flashing: set(SpriteRow::FLASH)?,"
 after = "flashing: set(SpriteRow::COMMON)?,"
-case = "played chain-any-0003-DFD7 0 300"
+case = "played chain-any-0003-DFD7 0 301"
 
 [[fault]]
 name = "played-contents-common-is-flash"
@@ -350,7 +350,7 @@ responsibility = "played"
 file = "crates/game/src/content/loader.rs"
 before = "common: set(SpriteRow::COMMON)?,"
 after = "common: set(SpriteRow::FLASH)?,"
-case = "played chain-any-0003-DFD7 0 300"
+case = "played chain-any-0003-DFD7 0 301"
 
 [[fault]]
 name = "played-contents-beam-not-shown"
@@ -366,7 +366,7 @@ responsibility = "played"
 file = "crates/game/src/content/loader.rs"
 before = "owner: actor_owner(loaded.row),"
 after = "owner: actor_owner(SpriteRow::COMMON),"
-case = "played chain-any-0003-DFD7 0 300"
+case = "played chain-any-0003-DFD7 0 301"
 
 [[fault]]
 name = "played-contents-suit-varia"
@@ -374,7 +374,7 @@ responsibility = "played"
 file = "crates/game/src/content/loader.rs"
 before = "power: seen(&samus.suits.power)?,"
 after = "power: seen(&samus.suits.varia)?,"
-case = "played chain-any-0003-DFD7 0 300"
+case = "played chain-any-0003-DFD7 0 301"
 
 [[fault]]
 name = "played-ridley-room-baby-wears-door-colours"
