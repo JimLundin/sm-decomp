@@ -1,25 +1,15 @@
 use super::Fault;
 use hud::{
-    CancelButton, Controls, CountdownInputs, Dropped, Facing, FrameCount, FrameInputs, HerMap,
-    HudPictures, MiniMapInputs, MiniMapPower, MovedBy, Mute, Room, Rules, SelectButton, Selection,
-    Status, StockAtStart,
+    CancelButton, FrameInputs, HerMap, HudPictures, MiniMapInputs, MiniMapPower, Rules,
+    SelectButton, Selection,
 };
 use types::Parts;
 
 #[derive(Clone, Copy, Debug)]
-pub struct Inputs<'a> {
-    pub map: &'a HerMap,
-    pub room: Room,
-    pub frame: FrameCount,
-    pub controls: (SelectButton, CancelButton),
-    pub moved_by: MovedBy,
-    pub facing: Facing,
-    pub stock_at_start: StockAtStart,
-    pub status: Status,
-    pub muted_by: Option<Mute>,
-    pub countdown: CountdownInputs,
+pub struct MapFrame<'a> {
+    pub hud: FrameInputs,
     pub enabled: bool,
-    pub map_collected: bool,
+    pub map: &'a HerMap,
     pub pictures: &'a HudPictures,
     pub rules: &'a Rules,
 }
@@ -27,45 +17,30 @@ pub struct Inputs<'a> {
 pub(super) fn play(
     state: &mut hud::HudState,
     position: types::Position,
-    input: Inputs<'_>,
+    input: MapFrame<'_>,
 ) -> Result<(), Fault> {
-    if input.controls != (SelectButton::NotPressed, CancelButton::NotPressed)
+    let controls = input.hud.controls;
+    if (controls.select, controls.cancel) != (SelectButton::NotPressed, CancelButton::NotPressed)
         || state.selection != Selection::None
         || (state.mini_map == MiniMapPower::On) != input.enabled
     {
         return Err(Fault::HudMap);
     }
+    let mini_map = MiniMapInputs {
+        position: hud::Pair {
+            x: position.x.pixel().0,
+            y: position.y.pixel().0,
+        },
+        ..input.hud.mini_map
+    };
     let outputs = state
         .frame_of_play(
             input.rules,
             input.pictures,
+            input.map,
             &FrameInputs {
-                frame: input.frame,
-                stock_at_start: input.stock_at_start,
-                moved_by: input.moved_by,
-                controls: Controls {
-                    select: input.controls.0,
-                    cancel: input.controls.1,
-                    facing: input.facing,
-                },
-                mini_map: MiniMapInputs {
-                    runs: true,
-                    turned_on: false,
-                    position: hud::Pair {
-                        x: position.x.pixel().0,
-                        y: position.y.pixel().0,
-                    },
-                    room: input.room,
-                    map: input.map,
-                    map_collected: input.map_collected,
-                },
-                mother_brain_falls: false,
-                status: input.status,
-                collected: None,
-                muted_by: input.muted_by,
-                dropped_before_status_bar: Dropped::Nothing,
-                dropped_after_status_bar: Dropped::Nothing,
-                countdown: input.countdown,
+                mini_map,
+                ..input.hud
             },
         )
         .map_err(|_| Fault::HudMap)?;

@@ -1,8 +1,6 @@
 use super::{AdmissionFault, ProductionFault, Unsupported};
 use hud::{
-    Ammunition, CancelButton, Controls, CountdownInputs, Dropped, Energy, FrameCount, FrameInputs,
-    HudPictures, HudState, MiniMapInputs, MiniMapPower, MovedBy, Mute, Reserve, Room, SelectButton,
-    SelectableItem, Selection, Status, StockAtStart,
+    CancelButton, FrameInputs, HudPictures, HudState, MiniMapPower, SelectButton, Selection,
 };
 use player::health::{Impact, ProtectionFrames, WarningSound};
 use serde::{Deserialize, Serialize};
@@ -27,39 +25,12 @@ pub struct Rules {
     pub hud: hud::Rules,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct MapInput {
-    pub runs: bool,
-    pub turned_on: bool,
-    pub position: types::Pair<u16>,
-    pub room: Room,
-    pub map_collected: bool,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct HudFrame {
-    pub frame: FrameCount,
-    pub stock_at_start: StockAtStart,
-    pub moved_by: MovedBy,
-    pub controls: Controls,
-    pub map: MapInput,
-    pub capacity: u16,
-    pub reserve: Reserve,
-    pub ammunition: Ammunition,
-    pub mother_brain_falls: bool,
-    pub collected: Option<SelectableItem>,
-    pub muted_by: Option<Mute>,
-    pub dropped_before_status_bar: Dropped,
-    pub dropped_after_status_bar: Dropped,
-    pub countdown: CountdownInputs,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug)]
 pub struct Frame {
     pub played: u64,
     pub context: Context,
     pub tail: Impact,
-    pub hud: HudFrame,
+    pub hud: FrameInputs,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -132,13 +103,13 @@ impl State {
             return Err(missing());
         }
         let health = self.health.play_frame(frame.tail, &rules.health);
-        let energy = health.state.energy.whole.get();
+        let energy = health.state.energy.whole;
         let hud = self.hud_frame(content, &rules.hud, &frame.hud, energy)?;
         let played = self.played.checked_add(1).ok_or_else(missing)?;
         let gauge_redrawn = hud.shown.energy != self.hud.shown.energy;
         self.health = health.state;
         self.hud = hud;
-        self.drawn_energy = energy;
+        self.drawn_energy = energy.get();
         self.played = played;
         Ok(Output {
             warning_sound: health.warning_sound,
@@ -151,8 +122,8 @@ impl State {
         &self,
         content: &Content,
         rules: &hud::Rules,
-        input: &HudFrame,
-        energy: u16,
+        input: &FrameInputs,
+        energy: types::WholeEnergy,
     ) -> Result<HudState, ProductionFault> {
         let prior = &self.hud;
         if prior.selection != Selection::None
@@ -168,34 +139,8 @@ impl State {
             .frame_of_play(
                 rules,
                 &content.pictures,
-                &FrameInputs {
-                    frame: input.frame,
-                    stock_at_start: input.stock_at_start,
-                    moved_by: input.moved_by,
-                    controls: input.controls,
-                    mini_map: MiniMapInputs {
-                        runs: input.map.runs,
-                        turned_on: input.map.turned_on,
-                        position: input.map.position,
-                        room: input.map.room,
-                        map: &content.map,
-                        map_collected: input.map.map_collected,
-                    },
-                    mother_brain_falls: input.mother_brain_falls,
-                    status: Status {
-                        energy: Energy {
-                            now: energy,
-                            capacity: input.capacity,
-                        },
-                        reserve: input.reserve,
-                        ammunition: input.ammunition,
-                    },
-                    collected: input.collected,
-                    muted_by: input.muted_by,
-                    dropped_before_status_bar: input.dropped_before_status_bar,
-                    dropped_after_status_bar: input.dropped_after_status_bar,
-                    countdown: input.countdown,
-                },
+                &content.map,
+                &FrameInputs { energy, ..*input },
             )
             .map_err(|_| missing())?;
         if !outputs.events.is_empty() {

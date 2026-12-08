@@ -51,8 +51,8 @@ name = "hud-clock-offset"
 rule = "interface-hud/HerBlink"
 responsibility = "played"
 file = "crates/game/src/production/played/hud.rs"
-before = '''                &hud_inputs(hud, self, samus, after_moves, status, content),'''
-after = '''                &hud::FrameInputs { frame: hud::FrameCount(hud_inputs(hud, self, samus, after_moves, status, content).frame.0.wrapping_add(8)), ..hud_inputs(hud, self, samus, after_moves, status, content) },'''
+before = '''                &hud_inputs(hud, self, samus, after_moves, health.energy.whole),'''
+after = '''                &hud::FrameInputs { frame: hud::FrameCount(hud_inputs(hud, self, samus, after_moves, health.energy.whole).frame.0.wrapping_add(8)), ..hud_inputs(hud, self, samus, after_moves, health.energy.whole) },'''
 case = "played chain-any-0001-DF45 0 41"
 
 [[fault]]
@@ -262,7 +262,7 @@ case = "health/ceres-tail-drawing-gauge"
 name = "health-tail-stale-history-commit"
 responsibility = "health"
 file = "crates/game/src/production/health_tail.rs"
-before = '''self.drawn_energy = energy;'''
+before = '''self.drawn_energy = energy.get();'''
 after = '''let _ = energy;'''
 case = "health/ceres-tail-drawing-gauge"
 
@@ -272,7 +272,7 @@ rule = "interface-hud/EnergyGauge"
 responsibility = "health"
 file = "crates/game/src/production/health_tail.rs"
 before = '''let hud = self.hud_frame(content, &rules.hud, &frame.hud, energy)?;'''
-after = '''let hud = self.hud_frame(content, &rules.hud, &frame.hud, self.health.energy.whole.get())?;'''
+after = '''let hud = self.hud_frame(content, &rules.hud, &frame.hud, self.health.energy.whole)?;'''
 case = "health/ceres-tail-drawing-gauge"
 
 [[fault]]
@@ -431,8 +431,8 @@ name = "played-hud-energy-not-health"
 rule = "interface-hud/EnergyGauge"
 responsibility = "played"
 file = "crates/game/src/production/played/hud.rs"
-before = "now: energy.get(),"
-after = "now: energy.get().wrapping_sub(1),"
+before = "after_moves, health.energy.whole),"
+after = "after_moves, health.energy.whole.checked_sub(types::WholeEnergy::new(1).unwrap_or(types::WholeEnergy::ZERO)).unwrap_or(types::WholeEnergy::ZERO)),"
 case = "played chain-any-0003-DFD7 0 41"
 
 [[fault]]
@@ -2463,6 +2463,6 @@ name = "played-hud-capacity-not-inventory"
 rule = "interface-hud/EnergyGauge"
 responsibility = "played"
 file = "crates/game/src/production/played/arrival.rs"
-before = "capacity: inventory.supplies.energy_capacity.get(),"
-after = "capacity: inventory.supplies.energy_capacity.get().wrapping_add(1),"
+before = "&self.progress.inventory.supplies,"
+after = "&types::supplies::Supplies { energy_capacity: types::WholeEnergy::new(self.progress.inventory.supplies.energy_capacity.get().wrapping_add(1)).unwrap_or(types::WholeEnergy::MAX), ..self.progress.inventory.supplies },"
 case = "played any-power-on 0 9000"

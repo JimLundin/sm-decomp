@@ -1,13 +1,13 @@
 use std::path::Path;
 
 use ::hud::{
-    Ammo, Ammunition, CancelButton, Controls, CountdownInputs, Dropped, Equipped, Facing,
-    FrameCount, MovedBy, Reserve, ReserveMode, Room, SelectButton, Stock, StockAtStart,
+    Ammo, CancelButton, Controls, CountdownInputs, Dropped, Equipped, FrameCount, FrameInputs,
+    MiniMapInputs, MovedBy, Room, SelectButton, StockAtStart,
 };
 use enum_map::EnumMap;
-use game::production::health_tail::{HudFrame, MapInput};
 use serde::Deserialize;
-use types::Pair;
+use types::supplies::{Reserve, ReserveMode, Stock, Supplies};
+use types::{Facing, Pair, WholeEnergy};
 
 use super::{Window, WramTape};
 use crate::replay::{data_failure, hud, index::FixtureFile, result::Outcome};
@@ -99,7 +99,7 @@ pub(super) fn load(
     window: &Window<'_>,
     origin_pin: &str,
     origin_wram: &[u8],
-) -> Result<Vec<HudFrame>, Outcome> {
+) -> Result<Vec<FrameInputs>, Outcome> {
     let source: WramTape<Opportunity> = file.read(native)?;
     let opportunities = source.frames(window, origin_pin, |entry| entry.end_cut)?;
     let mut countdown = CountdownInputs {
@@ -108,10 +108,11 @@ pub(super) fn load(
         finished: hud::finished_frames(origin_wram)?,
     };
     let mut counts = hud::stock_at_start(origin_wram)?.counts;
+    let origin = hud::status(origin_wram)?;
     let mut frames = Vec::with_capacity(opportunities.len());
     for observed in opportunities {
-        let frame = inputs(observed, counts, countdown)?;
-        counts = EnumMap::from_fn(|ammo| frame.ammunition.of(ammo).count);
+        let frame = inputs(observed, counts, countdown, origin)?;
+        counts = EnumMap::from_fn(|ammo| frame.supplies.ammunition[ammo].count);
         countdown.finished.0 = countdown.finished.0.wrapping_add(1);
         frames.push(frame);
     }
@@ -122,7 +123,8 @@ fn inputs(
     observed: Opportunity,
     counts_at_start: EnumMap<Ammo, u16>,
     countdown: CountdownInputs,
-) -> Result<HudFrame, Outcome> {
+    (energy, origin): (WholeEnergy, Supplies),
+) -> Result<FrameInputs, Outcome> {
     let Opportunity {
         end_cut,
         frame_count,
@@ -152,15 +154,12 @@ fn inputs(
         return Err(data_failure(Some(end_cut), "Health tail HUD who moves her"));
     }
     let stock = |[count, capacity]: [u16; 2]| Stock { count, capacity };
-    let ammunition = Ammunition::new(enum_map::enum_map! {
-        Ammo::Missiles => stock(missiles),
-        Ammo::SuperMissiles => stock(super_missiles),
-        Ammo::PowerBombs => stock(power_bombs),
-    })
-    .ok_or_else(|| data_failure(Some(end_cut), "Health tail HUD ammunition range"))?;
+    let whole = |count| {
+        WholeEnergy::new(count).ok_or_else(|| data_failure(Some(end_cut), "Health tail HUD energy"))
+    };
     let pair = |[x, y]: [u16; 2]| Pair { x, y };
     let [x, y] = map.room_cell;
-    Ok(HudFrame {
+    Ok(FrameInputs {
         frame: FrameCount(frame_count),
         stock_at_start: StockAtStart {
             counts: counts_at_start,
@@ -180,9 +179,9 @@ fn inputs(
                 Cancel::Pressed => CancelButton::Pressed,
                 Cancel::Held => CancelButton::Held,
             },
-            facing: Facing::Away,
+            facing: Facing::Left,
         },
-        map: MapInput {
+        mini_map: MiniMapInputs {
             runs: map.runs,
             turned_on: map.events.turned_on,
             position: pair(map.position),
@@ -192,15 +191,23 @@ fn inputs(
             },
             map_collected: map.map_collected,
         },
-        capacity: energy_capacity,
-        reserve: Reserve {
-            energy: reserve_energy,
-            mode: match reserve_mode {
-                Refill::Auto => ReserveMode::Auto,
-                Refill::Manual => ReserveMode::Manual,
+        energy,
+        supplies: Supplies {
+            energy_capacity: whole(energy_capacity)?,
+            reserve: Reserve {
+                energy: whole(reserve_energy)?,
+                capacity: origin.reserve.capacity,
+                mode: match reserve_mode {
+                    Refill::Auto => ReserveMode::Automatic,
+                    Refill::Manual => ReserveMode::Manual,
+                },
+            },
+            ammunition: enum_map::enum_map! {
+                Ammo::Missiles => stock(missiles),
+                Ammo::SuperMissiles => stock(super_missiles),
+                Ammo::PowerBombs => stock(power_bombs),
             },
         },
-        ammunition,
         mother_brain_falls: map.events.mother_brain_falls,
         collected: None,
         muted_by: None,

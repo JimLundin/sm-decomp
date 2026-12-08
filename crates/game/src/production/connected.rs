@@ -11,7 +11,7 @@ use types::Facing;
 #[derive(Clone, Copy, Debug)]
 pub struct FrameInput<'a> {
     pub inputs: &'a inputs::Inputs,
-    pub map: Option<early_map::Inputs<'a>>,
+    pub map: Option<early_map::MapFrame<'a>>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

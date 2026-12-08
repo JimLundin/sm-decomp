@@ -16,7 +16,7 @@ use scenes::blackout::{
 use shared_random::{RandomNumber, RandomSequence};
 use std::num::Wrapping;
 use types::supplies::{Reserve, Supplies};
-use types::{Facing, Pair, WholeEnergy, file_select::Slot};
+use types::{Pair, WholeEnergy, file_select::Slot};
 
 fn oam(bytes: &[u8]) -> Option<Oam> {
     let (low, high) = bytes.split_at_checked(512)?;
@@ -169,15 +169,7 @@ pub(in crate::replay) fn ordinary(r: &FrameRecord) -> Result<OrdinaryHudInputs, 
     let bad = || data_failure(Some(r.index), "blackout ordinary HUD inputs");
     let ram = &r.wram;
     let capture = Capture::from_record(r).ok_or_else(bad)?;
-    let facing = if hud::facing(ram)? == ::hud::Facing::Screen {
-        Facing::Screen
-    } else {
-        match super::byte(ram, 0x0a1e)? {
-            4 => Facing::Left,
-            8 => Facing::Right,
-            _ => return Err(bad()),
-        }
-    };
+    let facing = hud::facing(ram)?;
     let (stock, room) = unproduced(r)?;
     Ok(OrdinaryHudInputs {
         stock,
