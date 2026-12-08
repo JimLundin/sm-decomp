@@ -757,6 +757,24 @@ def test_a_fault_in_the_exact_encoder_is_owned(
     assert check_mutants.run(("validate",), tmp_path) == 0
 
 
+def test_a_fault_in_the_content_loader_is_owned(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fabricated_repository(tmp_path, monkeypatch)
+    manifest = tmp_path / MANIFEST
+    write(
+        manifest,
+        manifest.read_text().replace(
+            'file = "crates/game/src/production.rs"',
+            'file = "crates/game/src/content/loader.rs"',
+        ),
+    )
+    write(
+        tmp_path / "crates/game/src/content/loader.rs", "let set = measured;\n"
+    )
+    assert check_mutants.run(("validate",), tmp_path) == 0
+
+
 def test_a_baseline_case_without_an_expected_outcome_stops_validation(
     tmp_path: Path,
 ) -> None:
