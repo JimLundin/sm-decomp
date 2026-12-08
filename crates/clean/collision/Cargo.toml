@@ -6,8 +6,11 @@ license.workspace = true
 publish.workspace = true
 description = "Who touches whom: ordinary power-shot contact with single-box doors, built from its behaviour spec"
 
-[dev-dependencies]
+[dependencies]
+types = { path = "../types" }
 serde = { workspace = true, features = ["derive"] }
+
+[dev-dependencies]
 toml.workspace = true
 vector_file = { path = "../../vector_file" }
 

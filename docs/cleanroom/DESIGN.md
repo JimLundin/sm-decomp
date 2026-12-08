@@ -130,6 +130,11 @@ The spec states the first kind; the second is yours to replace.
   it needs; a width matters only where the spec says a value wraps or stops at it), code
   pointers and jump tables (an enum and a `match`), and hardware layouts (packed bits,
   interleaved tables, one table indexed by another's position).
+- **Machine resources, replaced by the game's concepts:** a table of numbered slots, a row of
+  colour memory, a sprite table, a queue with numbered places, a stage counter for a routine
+  spread over frames. Model the room's actors, a door's colours, the pieces a frame shows and
+  the music the game asks for, with the order or limit the spec states as a rule
+  ([PRINCIPLES](../architecture/PRINCIPLES.md) P4 and P9).
 
 ## Names and docs
 

@@ -491,7 +491,7 @@ pub struct Slope {
     pub factor: SlopeFactor,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Hitbox {
     pub centre: Pair<Px>,
     pub radius: Radius,
