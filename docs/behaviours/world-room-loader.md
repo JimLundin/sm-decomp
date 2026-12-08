@@ -615,17 +615,18 @@ Each is the receiving crate's type; this spec names it and does not restate it.
 | the platform | the tileset and the starting tile patches to upload | `rooms::RoomLoadProgress` |
 
 **Carried across a cut.** Every value of these exchanges derives serde's `Serialize` and
-`Deserialize`, so a load carried across a cut carries what it handed over and what it awaits.
-Those that do not yet, each **to add** on its own type: `camera::Room` and `camera::RoomError`;
-`hud::Room`; `rooms::doors::DoorCell`; `tilemap::ScreensAtStart`, `tilemap::Refused`,
-`tilemap::DoorRefusal`, `tilemap::Placement`, `tilemap::SlopeShapes` and `tilemap::MissingShape`
-(and the new `tilemap::SlopeRefusal`); `actors::Population`, `actors::PopulationEntry`,
-`actors::ActorFamily` (with the Ceres family's parameter, `actors::ceres`' entry types),
-`actors::ActorSlot`, `actors::Species`, `actors::Clearing`, `actors::PopulationReply`,
-`actors::ColourRun` and `actors::ceres::StationProgress` (and the new `actors::FamiliesAnswer`).
-`rooms::RoomLoadRefusal` already derives them, and so must each owner's refusal it carries.
-Those that do already: `rooms::RoomLoadState` and its parts, `rooms::RoomLoadRequest`,
-`rooms::RoomLoadProgress`, `tilemap::PackedSlopes`, `tilemap::ScreensSize`.
+`Deserialize`, so a load carried across a cut carries what it handed over and what it awaits. Those
+that do not yet, each **to add** on its own type: `camera::Room` and `camera::RoomError`;
+`hud::Room`; `rooms::doors::DoorCell` and `rooms::doors::RoomCall`; `tilemap::ScreensAtStart`,
+`tilemap::Refused`, `tilemap::DoorRefusal`, `tilemap::Placement`, `tilemap::SlopeShapes` and
+`tilemap::MissingShape` (and the new `tilemap::SlopeRefusal`); `actors::Population`,
+`actors::PopulationEntry`, `actors::ActorFamily` (with the Ceres family's parameter,
+`actors::ceres`' entry types), `actors::ActorSlot`, `actors::Species`, `actors::Clearing`,
+`actors::PopulationReply`, `actors::ColourRun` and `actors::ceres::StationProgress` (and the new
+`actors::FamiliesAnswer`). `rooms::RoomLoadRefusal` already derives them, and so must each owner's
+refusal it carries. Those that do already: `rooms::RoomLoadState` and its parts,
+`rooms::RoomLoadRequest`, `rooms::RoomLoadProgress`, `tilemap::PackedSlopes`,
+`tilemap::ScreensSize`.
 
 **The actors' hand-over is data.** `actors` defines these types; the Ceres family is its
 module `actors::ceres`.
