@@ -27,7 +27,8 @@
 #     Every version's cells [31, 8], [31, 9], [31, 10] and [31, 11] are "Air". No version holds
 #     music (the spec's Open questions). The population's places and the families' parameters
 #     are outside every assertion.
-#     Its start places: 0 enters by "FromVault"; 1 by no doorway; 2 by "IntoShaft".
+#     Its start places: 0 enters by "FromVault"; 1 by no doorway; 2 by "IntoShaft"; 3 by
+#     "IntoCellar", a doorway the content lacks.
 #   - Rooms "BadTiles", "BadSpecies", "BadScreens", "BadPlace", "BadExit", "Vast", "BadPart"
 #     and "BadFamily": each as "Hall" with only its "Calm" version and one start place, 0, by
 #     no doorway, but with one fault: "BadTiles"' tileset is "Glass", which the content lacks;
@@ -50,8 +51,8 @@
 #   - The families' replies: a "Vent", as it is placed, draws once from the shared random
 #     sequence and replies "VentGlow" on its species' row from colour 1; a "Lamp" draws nothing
 #     and replies "LampGlow" on its species' row from colour 0; "Drone" and "Hatch" draw
-#     nothing and reply nothing. Unless before says otherwise, the families reply on the turn
-#     they are given the population.
+#     nothing and reply nothing. Unless before says otherwise, the families reply to each
+#     increment of the population on the turn they are given it.
 #   - A "Scroll" placement leaves its cell's kind; a "StandIn" placement makes its cell
 #     "StandIn". The shaft's escape setup makes its four door cells "Solid".
 #   - The flashbacks' rooms are world-intro-rooms' "Fight" and "Discovery" content.
@@ -75,9 +76,11 @@
 #   - reached: the platform's report at the contents turn's cut: "Setup" (the script stands at
 #     `PlaceActors`, the actors' part not begun), {gone = n} (the old actors in the first n
 #     slots gone), "Graphics" (all old actors gone, the new graphics fetched and the species
-#     rows laid), "Done" (the default).
+#     rows laid), {placed = n} (the first n entries of the population placed), "Done" (the
+#     default).
 #   - later: the platform's reports on the turns after, one per turn.
-#   - reply_late: the families do not reply on the turn they are given the population.
+#   - reply_late: the families do not reply on the turn they are given the population's first
+#     increment; that reply comes on the next turn.
 #   - restores: the load is saved and restored at the cut; then: the platform's next report.
 # - after:
 #   - refused: the last turn's refusal, or "None" (the default).
@@ -90,7 +93,8 @@
 #     door_placement, the shaft's door placement: "Pending", "Absent" (retired) or "None";
 #     cap_placed, the cap behind her placed; map ({cell, blocks, area}); actors ({gone = slots
 #     gone of the old room, clearings, the clearings given in order, each a count newly gone
-#     or "Whole", graphics, placed = [[species, slot]] in order}); random; goal_rows and
+#     or "Whole", graphics, placed = [[species, slot]] in order, givings, the increments of
+#     the population given in order, each its count of entries}); random; goal_rows and
 #     screen_rows: colour rows by number, "rN"; a row given as a list names its sources in
 #     layer order, each later one from its own first colour, a source laid again over itself
 #     listed once; "Old" is unchanged.
@@ -458,3 +462,31 @@ source = "constructed"
 entries = ["FlashbackLoad"]
 before = { kind = "Flashback", flashback = "Discovery" }
 after = { cells = "Discovery", let_go = [], screens = "Old", goal_rows = "Old" }
+
+[[vector]]
+id = "RL-actors-placed-cut"
+source = "constructed"
+entries = ["RoomLoadPlacesActors", "RoomLoadOrder", "RoomLoadColours"]
+before = { kind = "Passage", doorway = "IntoShaft", defeated = ["CeresRidley"], calls = ["LeaveRoom", "BuildRoom", "FetchTiles", "FetchContents"], reached = { placed = 1 } }
+after = { done = ["RoomLoadAsksMusic", "RoomLoadChoosesVersion", "RoomLoadFetchesTiles", "RoomLoadLaysOutCells", "RoomLoadLetsGo", "RoomLoadMapsRoom", "RoomLoadResetsView", "RoomLoadSetsUp"], actors = { gone = [0, 1], clearings = ["Whole"], graphics = true, placed = [["Vent", 0]], givings = [1] }, random = 368, goal_rows = { r11 = ["VentColours", "VentGlow"], r10 = "LampColours", r12 = "Old" } }
+
+[[vector]]
+id = "RL-actors-placed-rest"
+source = "constructed"
+entries = ["RoomLoadPlacesActors", "RoomLoadOrder"]
+before = { kind = "Passage", doorway = "IntoShaft", defeated = ["CeresRidley"], calls = ["LeaveRoom", "BuildRoom", "FetchTiles", "FetchContents"], reached = { placed = 1 }, restores = true, then = { reached = "Done" } }
+after = { done = ["RoomLoadAsksMusic", "RoomLoadChoosesVersion", "RoomLoadColours", "RoomLoadFetchesTiles", "RoomLoadLaysOutCells", "RoomLoadLetsGo", "RoomLoadMapsRoom", "RoomLoadPlacesActors", "RoomLoadResetsView", "RoomLoadSetsUp"], actors = { gone = [0, 1], clearings = ["Whole"], graphics = true, placed = [["Vent", 0], ["Vent", 1], ["Drone", 2], ["Lamp", 3]], givings = [1, 3] }, random = 2113, goal_rows = { r11 = ["VentColours", "VentGlow"], r10 = ["LampColours", "LampGlow"], r12 = "PowerSuit" } }
+
+[[vector]]
+id = "RL-reply-later"
+source = "constructed"
+entries = ["RoomLoadPlacesActors"]
+before = { kind = "Passage", doorway = "IntoShaft", defeated = ["CeresRidley"], calls = ["LeaveRoom", "BuildRoom", "FetchTiles", "FetchContents"], reply_late = true, later = ["Done"] }
+after = { done = ["RoomLoadAsksMusic", "RoomLoadChoosesVersion", "RoomLoadColours", "RoomLoadFetchesTiles", "RoomLoadLaysOutCells", "RoomLoadLetsGo", "RoomLoadMapsRoom", "RoomLoadPlacesActors", "RoomLoadResetsView", "RoomLoadSetsUp"], actors = { placed = [["Vent", 0], ["Vent", 1], ["Drone", 2], ["Lamp", 3]], givings = [4] }, random = 2113, goal_rows = { r11 = ["VentColours", "VentGlow"], r10 = ["LampColours", "LampGlow"], r12 = "PowerSuit" } }
+
+[[vector]]
+id = "RL-refuse-start-place-doorway"
+source = "constructed"
+entries = ["RoomLoadRefuses"]
+before = { kind = "Start", room = "Hall", entrance = { place = 3 }, preface = "Ready" }
+after = { refused = "UnknownDoorway", done = [], let_go = [], cells = "Old", goal_rows = "Old" }
