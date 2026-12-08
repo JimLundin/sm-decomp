@@ -1,9 +1,10 @@
 use enum_map::Enum;
 use render::{PALETTE_SLOTS, Palettes};
-use sound::{MusicRequest, MusicSet, MusicTrack};
+use sound::{MusicReply, MusicRequest};
 use types::{DoorwayId, Fixed, Pair, Position, Px, Set};
 
 use crate::doors::colours::ColourGroup;
+use crate::doors::music::RoomMusic;
 use crate::doors::passage::{Arrival, Doors};
 use crate::doors::touch::FrameOfPlay;
 
@@ -25,12 +26,11 @@ pub struct Inputs<'a> {
     pub turn_ready: bool,
     pub publishes: bool,
     pub sounds_sent: bool,
-    pub music_ready: bool,
     pub timer_running: bool,
     pub doorway: Option<Arrival>,
     pub groups: [ColourGroup; PALETTE_SLOTS],
-    pub music_set: &'a MusicSet,
-    pub music_track: &'a MusicTrack,
+    pub music_reply: &'a MusicReply,
+    pub room_music: &'a RoomMusic,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
@@ -75,7 +75,7 @@ pub struct Report {
     pub runs: Set<Activity>,
     pub load: Option<DoorwayId>,
     pub lines_end: bool,
-    pub music: Option<MusicRequest>,
+    pub music: Vec<MusicRequest>,
     pub room_sounds: Set<RoomSound>,
     pub her_sound: Option<HerSound>,
     pub finishing: Finishing,
@@ -99,7 +99,7 @@ impl Report {
             runs: Set::default(),
             load: None,
             lines_end: false,
-            music: None,
+            music: Vec::new(),
             room_sounds: Set::default(),
             her_sound: None,
             finishing,
