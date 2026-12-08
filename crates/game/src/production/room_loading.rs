@@ -81,19 +81,3 @@ pub fn version(world: &World, destination: RoomVersion) -> Option<&world::Versio
 }
 
 pub(crate) const SPRITE_ROWS_FROM: usize = 8;
-
-pub(crate) fn door_goal(
-    colours: actors::ceres::DoorColours,
-    sets: &enum_map::EnumMap<actors::ceres::ColourSet, render::SeenColours>,
-    owner_sets: &render::OwnerSets,
-    goal: &mut render::Palette,
-) -> Result<(), render::NoOwnerSet> {
-    use actors::ceres::DoorOwner;
-    use data::assets::actors::SpriteRow;
-    let row = match colours.over {
-        DoorOwner::Doors => SpriteRow::CERES_DOORS,
-        DoorOwner::HisDoor => SpriteRow::RIDLEY_DOOR,
-    };
-    let owner = render::ColourOwner::Actor(render::ActorOwner(u16::from(row.get())));
-    goal.lay(owner_sets, owner, &sets[colours.colours].0)
-}
