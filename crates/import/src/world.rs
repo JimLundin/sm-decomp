@@ -405,6 +405,8 @@ fn version(
         ceres_ridley: crate::actors::ceres_ridley(image, state.enemy_population)
             .map_err(in_room)?,
         ceres_vents: crate::actors::ceres_vents(image, state.enemy_population).map_err(in_room)?,
+        other_actors: crate::actors::other_actors(image, state.enemy_population)
+            .map_err(in_room)?,
         setup,
     })
 }

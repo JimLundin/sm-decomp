@@ -194,8 +194,9 @@ pub(super) fn world() -> data::assets::world::World {
         starting_enemy_tiles: Vec::new(),
         door_enemy_tiles: Vec::new(),
         ceres_doors: Vec::new(),
-        ceres_ridley: false,
+        ceres_ridley: None,
         ceres_vents: Vec::new(),
+        other_actors: Vec::new(),
         setup: RoomSetup::Nothing,
     };
     let room = Room {
