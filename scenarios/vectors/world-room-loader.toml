@@ -33,7 +33,7 @@
 #   - Rooms "BadTiles", "BadSpecies", "BadScreens", "BadPlace", "BadExit", "Vast", "Flat",
 #     "BadSlope", "FarSlope", "MarklessDoor", "UnlistedDoor", "ExitNowhere", "BadPart",
 #     "BadFamily" and "BadAnswer": each as "Hall" with only its "Calm" version and one start
-#     place, 0, by no doorway, but with one fault: "BadTiles"' tileset is "Glass", which the
+#     place, 0, by no doorway, but with one fault (two for "FarBoth" and "MixedDoors", below): "BadTiles"' tileset is "Glass", which the
 #     content lacks; "BadSpecies"' species list is ["Ghost", 2], which has no row;
 #     "BadScreens"' own screens are ["Open"]; "BadPlace" has a "StandIn" placement at [40, 2],
 #     outside its 32 × 16 cells; "BadExit"'s door exits list "FromVault" at a door place no
@@ -47,7 +47,10 @@
 #     placement at [3, 4], a part no clean model takes, which the content gives as such a part
 #     (`tilemap::Placement`'s other part); "BadFamily"'s species list is ["Crawler", 2] and its
 #     population ["Crawler", 0], a family no clean model takes; "BadAnswer"'s species list is
-#     ["Wisp", 2] and its population ["Wisp", 0].
+#     ["Wisp", 2] and its population ["Wisp", 0]. Rooms "FarBoth" and "MixedDoors" are as those,
+#     with two faults each: "FarBoth" has "BadPlace"'s placement and "BadSlope"'s slope;
+#     "MixedDoors" has "ExitNowhere"'s door cell [0, 8] and its exit, and a later cell, [0, 12],
+#     a door cell with no door mark. Cells are in order row by row from the top left.
 #   - Doorways "IntoShaft" (rule: the shaft's entry rule, world-shaft-entry's
 #     `ShaftViewStarts`) and "FromVault" (no rule) lead to "Hall"; "IntoVast" (no rule) leads to
 #     "Vast"; "IntoAttic" (no rule) leads to "Attic", which the content lacks.
@@ -565,3 +568,17 @@ source = "constructed"
 entries = ["RoomLoadPlacesActors"]
 before = { kind = "Start", room = "BadAnswer", entrance = { place = 0 }, preface = "Ready", later = ["Done"] }
 after = { refused = "FamilyUnsupported", done = ["RoomLoadAsksMusic", "RoomLoadChoosesVersion", "RoomLoadFetchesTiles", "RoomLoadLaysOutCells", "RoomLoadLetsGo", "RoomLoadMapsRoom", "RoomLoadResetsView", "RoomLoadSetsUp"], actors = { placed = [["Wisp", 0]], givings = [1] }, random = 19, goal_rows = { r10 = "WispColours", r12 = "Old" } }
+
+[[vector]]
+id = "RL-refuse-door-order"
+source = "constructed"
+entries = ["RoomLoadRefuses"]
+before = { kind = "Start", room = "MixedDoors", entrance = { place = 0 }, preface = "Ready" }
+after = { refused = "DoorCellRefused", done = [], let_go = [], cells = "Old" }
+
+[[vector]]
+id = "RL-refuse-placement-first"
+source = "constructed"
+entries = ["RoomLoadRefuses"]
+before = { kind = "Start", room = "FarBoth", entrance = { place = 0 }, preface = "Ready" }
+after = { refused = "PlacementOutside", done = [], let_go = [], cells = "Old" }
