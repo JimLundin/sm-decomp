@@ -58,6 +58,12 @@ part-way, and the harness leaves uncompared:
 This is LEGACY's "a room's actors placed whole". No indexed case starts at such a cut: the
 engine's State has no part-way contents to carry.
 
+**Each sprite set's first colour.** The integrator's comparison of the sprite colours, target
+(`$7E:C300..C3FF`) and screen (`$7E:C100..C1FF`), excludes each sprite row's first colour
+(every 16th word from `$C300` and from `$C100`): a sprite never shows it, and the original lays
+the Ceres doors' colours from colour 1 and his room's from colour 0 where the engine lays by
+owner. LEGACY's "Sprite colours: each set's first colour" names it.
+
 ## RAM mapping of the colours
 
 `render` lays each set of colours into the palette rows; the harness reads them back by row.
