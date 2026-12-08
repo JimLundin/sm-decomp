@@ -597,10 +597,7 @@ fn contents(
 
 const fn colour_sets(actors: &Actors) -> PopulationColourSets {
     PopulationColourSets {
-        doors: enum_map::EnumMap::from_array([
-            actors.ceres_doors.calm,
-            actors.ceres_doors.escape,
-        ]),
+        doors: enum_map::EnumMap::from_array([actors.ceres_doors.calm, actors.ceres_doors.escape]),
         ridley_room: RidleyRoomRows {
             baby: actors.ceres_ridley.baby,
             door_own: actors.ceres_ridley.door,
