@@ -1,6 +1,6 @@
 use super::{compare::Observation, data_failure, result::Outcome};
 use crate::source::WramWord;
-use boss_ceres_ridley::{AlternatingLook, Cover, Pad, PadAndCover, PadWait};
+use actors::ceres::{AlternatingLook, Cover, Pad, PadAndCover, PadWait};
 use core::num::Wrapping;
 use types::Pair;
 

@@ -106,8 +106,8 @@ fn the_switch_reads_her_facing_as_the_frame_begins() {
 
 #[test]
 fn the_shafts_lock_passes_the_elevator_as_who_moves_her() {
-    use boss_ceres_ridley::{BurstPoint, BurstWait, RumbleTurns, ShaftOverlayPhase};
-    use boss_ceres_ridley::{ShaftOverlay, ShaftRotation, TiltDirection};
+    use actors::ceres::{BurstPoint, BurstWait, RumbleTurns, ShaftOverlayPhase};
+    use actors::ceres::{ShaftOverlay, ShaftRotation, TiltDirection};
     use types::ceres_shaft::ShaftView;
 
     let mut played = state(Vec::new());

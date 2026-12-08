@@ -2,7 +2,7 @@ use super::connected::inputs::{CameraInputs, Screen};
 use super::played::passage::{ActorFetch, Room};
 use super::shaft_entry;
 use super::world::MovementWorld;
-use boss_ceres_ridley::{
+use ::actors::ceres::{
     CeresDoor, CeresRidley, ColourSet, DoorColours, DoorKind, DoorPalette, GoalColours,
     RidleyPlacing, Stage, Vent, VentFacing,
 };

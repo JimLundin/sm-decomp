@@ -1,4 +1,4 @@
-use boss_ceres_ridley::{FirstPuffWait, Puff, PuffFigure, Vent, VentFacing, VentPhase};
+use actors::ceres::{FirstPuffWait, Puff, PuffFigure, Vent, VentFacing, VentPhase};
 use core::num::{NonZeroU8, Wrapping};
 use types::{Hit, Pair};
 

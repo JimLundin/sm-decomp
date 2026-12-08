@@ -3,14 +3,14 @@ pub mod vent;
 
 use super::{Fault, Rules, station};
 use crate::production::shaft;
-use boss_ceres_ridley::TiltDirection;
-use boss_ceres_ridley::{
+use actors::actor::Participation;
+use actors::ceres::TiltDirection;
+use actors::ceres::{
     EarlierShaftPose, ElevatorLock, MountedVent, MountedVentParticipation, OverlayPlacement,
     OverlayTurn, PadAndCover, ShaftOverlay, ShaftPlacement, ShaftRotation, ShaftView,
     StartShaftRotation, TiltSample, TiltTrack, place_shaft_overlay, turn_shaft, turn_shaft_overlay,
 };
 use core::num::Wrapping;
-use enemy_interactions::actor::Participation;
 use types::{Pair, Parts as _, Side, VerticalSpeed};
 
 mod burst;
@@ -45,7 +45,7 @@ impl EscapeShaft {
 
     pub(super) fn place(
         entry: &crate::production::shaft_entry::View,
-        stage: boss_ceres_ridley::Stage,
+        stage: actors::ceres::Stage,
         actors: &mut crate::production::room_loading::CeresActors,
     ) -> Result<(Self, OverlayPlacement), Fault> {
         let placement = actors
@@ -111,7 +111,7 @@ impl EscapeShaft {
         &mut self,
         index: usize,
         camera: Pair<types::Px>,
-        her: Option<&boss_ceres_ridley::Her>,
+        her: Option<&actors::ceres::Her>,
         rules: &Rules,
     ) -> Option<MountedVentParticipation> {
         let view = self.rotation.view;
@@ -184,7 +184,7 @@ impl station::State {
 
 impl super::State {
     pub(super) fn calm_overlay(&self, rules: &Rules) -> Result<OverlayTurn, Fault> {
-        if self.station.stage == boss_ceres_ridley::Stage::Escape {
+        if self.station.stage == actors::ceres::Stage::Escape {
             return Err(Fault::Escape);
         }
         let lights = shaft::lights(

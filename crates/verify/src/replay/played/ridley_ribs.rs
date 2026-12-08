@@ -1,7 +1,7 @@
 use super::Frame;
 use crate::replay::{compare::Observation, data_failure, result::Outcome};
 use crate::source::{VRAM_WRITE_QUEUE, WramWord};
-use boss_ceres_ridley::{FightRibs, RibBeat as Beat, RibWait};
+use actors::ceres::{FightRibs, RibBeat as Beat, RibWait};
 use data::assets::ridley_ribs::STRIP_WORDS;
 use data::dma::BusAddress;
 use game::production::played;

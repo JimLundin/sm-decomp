@@ -1,6 +1,6 @@
 # Ceres-door contact integration gaps
 
-The [stateless model](enemy-interactions.md) decides ordinary power-shot consumption.
+The [stateless model](contact.md) decides ordinary power-shot consumption.
 `game::enemy_interactions_bridge::contact_door` applies the returned slot immediately to
 W1 while retaining its body. Checked OrdinaryPower gameplay exercises this seam before
 processing door AI; its continuous witness proves 183 accepted complete modeled State,

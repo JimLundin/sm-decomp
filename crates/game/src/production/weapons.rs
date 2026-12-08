@@ -19,8 +19,8 @@ pub struct ActorSlotIdentity(pub u8);
 pub struct DoorOpportunity {
     pub occurrence: ActorOccurrence,
     pub actor: ActorSlotIdentity,
-    pub conditions: enemy_interactions::ContactConditions,
-    pub door: enemy_interactions::DoorContact,
+    pub conditions: collision::ContactConditions,
+    pub door: collision::DoorContact,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
