@@ -246,10 +246,11 @@ its cells and screens on that frame; the tileset and its tile colours on the fir
 slide's work, as she is placed; then the contents, whose work runs over several lag frames of the
 slide, where the actors neither act nor show. The player sees the room only on the slide's dark
 colours and at the fade in. The video encoder (E2) uploads the tileset on the load's frame, two
-frames of work before the original's. The uploads are uncompared, and no played run or witness
-differs with the tileset uploaded on either frame. The encoder also draws the front layer in the
-mode the screen shows: the old room's until the slide's first frame of work, so the slide into the
-shaft draws its columns tiled.
+frames of work before the original's, and publishes the escape shaft overlay's art there too
+(`chain-any-0010-DF8D` hall/169, where the original publishes it at hall/222). The uploads are
+uncompared, and no played run or witness differs with the tileset uploaded on either frame. The
+encoder also draws the front layer in the mode the screen shows: the old room's until the slide's
+first frame of work, so the slide into the shaft draws its columns tiled.
 From the build frame's cut until the end of the original's contents work (the record's door
 function `$E36E` run, through `$E4A9`'s work), the replay leaves uncompared:
 - the colours the screen heads for: the room's tile colours until the tiles' frame of work has
