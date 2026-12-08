@@ -157,7 +157,7 @@ decisions = 27
 decisions = 46
 
 ["crates/game/src/production/played/passage.rs"]
-decisions = 42
+decisions = 41
 
 ["crates/game/src/production/played/play_time.rs"]
 decisions = 1
@@ -196,10 +196,10 @@ decisions = 5
 decisions = 6
 
 ["crates/game/src/production/played/shaft.rs"]
-decisions = 12
+decisions = 10
 
 ["crates/game/src/production/played/shaft/actor_picture.rs"]
-decisions = 8
+decisions = 4
 
 ["crates/game/src/production/played/shaft/burst.rs"]
 decisions = 19
@@ -235,7 +235,7 @@ decisions = 25
 decisions = 18
 
 ["crates/game/src/production/room_loading.rs"]
-decisions = 11
+decisions = 7
 
 ["crates/game/src/production/save_files.rs"]
 decisions = 9
