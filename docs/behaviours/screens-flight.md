@@ -369,6 +369,8 @@ and the imported drawing origin in whole pixels. Both are separate from the tran
 
 ## 8. The sprites drawn
 
+Draw list: these sprites are rows of [the sprite draw list](sprite-draw-list.md) in `SceneObjects`.
+
 ### OutOfRangeSpritesAreLeftOut
 - kind: mechanic.
 - summary: a sprite placed far above or under the screen is left out that frame; it keeps its

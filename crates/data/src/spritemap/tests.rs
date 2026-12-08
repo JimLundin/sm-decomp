@@ -9,3 +9,32 @@ fn every_attribute_word_round_trips() {
     assert!(flipped.flip_x && flipped.flip_y);
     assert_eq!(flipped.tile, 0x1FF);
 }
+
+#[test]
+fn a_spritemap_entry_is_a_figure_piece() {
+    let entry = SpritemapEntry {
+        x: -3,
+        y: 0xFE,
+        size: SpriteSize::Large,
+        attributes: SpriteAttributes::from_word(0x5D21),
+    };
+    let figure = Spritemap {
+        entries: vec![entry],
+    }
+    .figure()
+    .unwrap();
+    let [piece] = figure.pieces() else {
+        panic!("one entry is one piece");
+    };
+    assert_eq!((piece.offset.x(), piece.offset.y()), (-3, -2));
+    assert_eq!(piece.size, sprite::SpriteSize::Large);
+    assert_eq!(
+        (
+            piece.picture.get(),
+            piece.colour_row.get(),
+            piece.priority.get()
+        ),
+        (0x121, 6, 1)
+    );
+    assert_eq!(piece.flip, Flip::Across);
+}

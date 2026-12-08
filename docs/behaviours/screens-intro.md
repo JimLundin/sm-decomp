@@ -621,6 +621,8 @@ and its `after` reads them back.
 
 ## 11. Order that matters
 
+Draw list: the caret is a row of [the sprite draw list](sprite-draw-list.md) in `SceneObjects`.
+
 - **Within a frame:** first the stage's step (§3, §5's turns, §6–§10), then the baby (`BabyLeaves`,
   `BabyRises` or `BabyCrossesThePicture`, then its script), then the caret's script, then the
   page's script, then the eyes' script, then the glows. A page's signals take effect before its

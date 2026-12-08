@@ -1,5 +1,7 @@
 use crate::explosion::state::{ExplosionScene, ExplosionStage, ExplosionState};
+use render::budget;
 use render::plane::{PlaneTransform, transform};
+use render::sprite::SpriteFrame;
 use sound::MusicReply;
 
 use crate::cut::CutEnd;
@@ -9,25 +11,29 @@ use crate::explosion::{bursts, departure, opening, sky, station};
 use crate::hold::Rules;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum PublishedPicture {
-    Draws(Vec<SceneDraw>),
+pub enum PublishedPicture<'scene> {
+    Draws {
+        draws: Vec<SceneDraw<'scene>>,
+        sprite_frame: SpriteFrame,
+    },
     None,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ExplosionReport {
+pub struct ExplosionReport<'scene> {
     pub events: Vec<SceneEvent>,
-    pub picture: PublishedPicture,
+    pub picture: PublishedPicture<'scene>,
     pub plane: Option<PlaneTransform>,
 }
 
-pub fn step(
+pub fn step<'scene>(
     state: &mut ExplosionState,
     completion: CutEnd,
     music: &MusicReply,
-    scene: &ExplosionScene,
+    scene: &'scene ExplosionScene,
     rules: Rules,
-) -> Result<ExplosionReport, OriginOutsideRows> {
+    sprite_budget: budget::Rules,
+) -> Result<ExplosionReport<'scene>, OriginOutsideRows> {
     let started = state.stage;
     let mut next = state.clone();
     let events = match completion {
@@ -36,7 +42,14 @@ pub fn step(
     };
     let draws = draws::draws(&next, scene)?;
     let (picture, plane) = if completion == CutEnd::Finished && pictures_run(started, next.stage) {
-        (PublishedPicture::Draws(draws), Some(transform(next.pose)))
+        let sprite_frame = draws::sprite_frame(&draws, sprite_budget);
+        (
+            PublishedPicture::Draws {
+                draws,
+                sprite_frame,
+            },
+            Some(transform(next.pose)),
+        )
     } else {
         (PublishedPicture::None, None)
     };

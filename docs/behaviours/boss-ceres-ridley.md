@@ -2878,6 +2878,10 @@ Where the rest of the room's pictures fall around the body, and the order of the
 draws, are the frame's drawing order's (#1013, #1025), not this part's. This part says which of
 its draws go in each group and their order within it.
 
+Draw list: these draws are rows of [the sprite draw list](sprite-draw-list.md): the early draws in
+`ActorsDuringTurns`, the body at his actor depth, the late draws in `ActorsLast`; the frame's order
+is that spec's.
+
 The early draws are made during his turn, before the door's turn and before the view scrolls
 this frame. So they read the view before this frame's scroll, and the door as its last turn left
 it. The body and the late draws come after every turn and the scroll: they read the view after
