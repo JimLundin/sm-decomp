@@ -11,8 +11,6 @@ use types::{Flip, Pair};
 
 pub const HIDDEN_Y: u8 = 240;
 
-pub const PARKED: ScreenPoint = Pair { x: 0x180, y: 0xe0 };
-
 impl NmiBatch {
     pub const fn clear_high_oam(&mut self) {
         self.oam.high = [0; OAM_HIGH_BYTES];

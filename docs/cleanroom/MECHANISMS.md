@@ -163,7 +163,7 @@ own rounds or repair lanes.
 | Mechanism spec | Module | What it holds | How a spec states its rows | State and specs that use it |
 | --- | --- | --- | --- | --- |
 | [the music request](../behaviours/audio-music-request.md) | `sound::music_request` | `MusicRequest`, a change of music and its delay; the requests waiting and the countdown of the oldest; `MusicReply`, whether one waits and the set and track now current; the effects' hold after a change | a sender's row: on which pass it asks, its changes and delays in order, and whether it waits on the reply ([the senders' rows](../behaviours/audio-music-request.md#the-senders-rows)) | landed; screens-title, screens-intro, screens-flight, screens-explosion, screens-blackout, boss-ceres-ridley |
-| [sprite-draw-list](../behaviours/sprite-draw-list.md) | `render::sprite` (planned) | a frame's draw requests from every drawing domain: figures of pieces, each request's place, layer and rank, colours, art base, placing, clip and window; the frame's order of layers; the count against the sprite budget | its figures as piece tables, and each request it gives with its layer, rank, colours, placing, clip and window | spec; first domains screens-flight and screens-explosion |
+| [sprite-draw-list](../behaviours/sprite-draw-list.md) | `render::sprite` | a frame's draw requests from every drawing domain: figures of pieces, each request's place, layer and rank, colours, art base, placing, clip and window; the frame's order of layers; the count against the sprite budget | its figures as piece tables, and each request it gives with its layer, rank, colours, placing, clip and window | screens-flight, screens-explosion |
 
 ## Domain modules
 
