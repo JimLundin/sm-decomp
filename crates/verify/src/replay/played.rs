@@ -458,6 +458,14 @@ impl<'a> Run<'a> {
                 &format!("room content {}", crate::replay::failure_text(&fault)),
             )
         })?;
+        if room.contents.is_some() {
+            state.take_contents_call(&played).map_err(|fault| {
+                data_failure(
+                    None,
+                    &format!("seeded contents {}", crate::replay::failure_text(&fault)),
+                )
+            })?;
+        }
         let slopes = game::content::loader::slope_shapes(&rooms.slopes)
             .map_err(|_| data_failure(None, "shaft slope catalog"))?;
         Ok(Self {
@@ -510,7 +518,7 @@ impl<'a> Run<'a> {
             progress,
             passage: played::passage::State {
                 doors: pending.map_or(Doors::Play, |seed| Doors::Passing(seed.passage)),
-                load: None,
+                load: room.contents,
                 room: seeded,
                 station: seed::station_selector(&seed.wram)?,
                 map_room,

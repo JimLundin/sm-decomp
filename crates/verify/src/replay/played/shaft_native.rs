@@ -484,6 +484,7 @@ fn escape_shaft_from_boot_and_room_origin() -> Result<(), Outcome> {
     for (row, first, last) in [
         ("any-power-on", 0_u64, 13237_u64),
         ("chain-any-0010-DF8D", 0, 444),
+        ("chain-any-0006-E0B5", 1690, 3075),
         ("chain-any-0006-E0B5", 1270, 3075),
     ] {
         let report = super::play(&sources, row, first, last)?;

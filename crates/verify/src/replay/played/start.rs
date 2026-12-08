@@ -115,6 +115,7 @@ pub(super) fn admit(
             hud: super::hud::fresh(carried.bindings),
             ceres,
             map,
+            contents: None,
         },
         state,
     ))
