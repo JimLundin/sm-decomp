@@ -7,4 +7,4 @@ pub mod loader;
 mod placement;
 pub mod shaft_entry;
 
-pub use loader::{RoomLoadProgress, RoomLoadRequest};
+pub use loader::{NamedStart, RoomLoadProgress, RoomLoadRefusal, RoomLoadRequest};

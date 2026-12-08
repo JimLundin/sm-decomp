@@ -1,3 +1,4 @@
+use serde::{Deserialize, Serialize};
 use types::supplies::Ammo;
 use types::{Area, BossKind, DoorwayId, Event, Item, Members, Set};
 
@@ -42,7 +43,7 @@ pub struct RoomStates<'a> {
     pub conditional: &'a [Condition],
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Version {
     Conditional(usize),
     Default,

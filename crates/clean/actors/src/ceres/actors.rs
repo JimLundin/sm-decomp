@@ -1,4 +1,5 @@
 use crate::ceres::ceres_getaway::OutOfTheWay;
+use crate::clearing::Clearing;
 use serde::{Deserialize, Serialize};
 use types::{Hit, Pair, Px};
 
@@ -185,12 +186,6 @@ impl ActorsFrame {
             .iter()
             .flat_map(|turn| turn.colours.iter().copied())
     }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Clearing {
-    Leave(usize),
-    Whole,
 }
 
 struct TurnsSoFar<D> {

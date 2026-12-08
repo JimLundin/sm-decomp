@@ -1,65 +1,62 @@
-use actors::ceres::Clearing;
-use render::Colour;
-use types::{Pair, Px};
+use actors::Clearing;
 
-use crate::loader::colours::ColourInRow;
 use crate::loader::request::RoomLoadProgress;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct Species(pub u16);
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ActorPlacement {
-    pub species: Species,
-    pub place: Pair<Px>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ActorSlot(pub usize);
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct OwnColours {
-    pub from: ColourInRow,
-    pub colours: Vec<Colour>,
-}
-
-pub trait ActorFamilies {
-    fn leave(&mut self, clearing: Clearing);
-
-    fn place(&mut self, actor: &ActorPlacement, slot: ActorSlot) -> Option<OwnColours>;
-}
-
-pub fn leaving(was: RoomLoadProgress, now: RoomLoadProgress) -> Option<Clearing> {
-    match (was, now) {
-        (RoomLoadProgress::Graphics | RoomLoadProgress::Done, _)
-        | (RoomLoadProgress::Setup | RoomLoadProgress::Gone(_), RoomLoadProgress::Setup) => None,
-        (
-            RoomLoadProgress::Setup | RoomLoadProgress::Gone(_),
-            RoomLoadProgress::Graphics | RoomLoadProgress::Done,
-        ) => Some(Clearing::Whole),
-        (RoomLoadProgress::Setup, RoomLoadProgress::Gone(first)) => {
-            Some(Clearing::Leave(first.get()))
+impl RoomLoadProgress {
+    const fn gone(self) -> Option<usize> {
+        match self {
+            Self::Setup => Some(0),
+            Self::Gone(gone) => Some(gone.get()),
+            Self::Graphics | Self::Placed(_) | Self::Done => None,
         }
-        (RoomLoadProgress::Gone(before), RoomLoadProgress::Gone(first)) => first
-            .get()
-            .checked_sub(before.get())
-            .filter(|&more| more != 0)
-            .map(Clearing::Leave),
     }
-}
 
-pub fn furthest(was: RoomLoadProgress, now: RoomLoadProgress) -> RoomLoadProgress {
-    match (was, now) {
-        (RoomLoadProgress::Gone(before), RoomLoadProgress::Gone(first)) => {
-            RoomLoadProgress::Gone(before.max(first))
+    const fn placed_of_some(self) -> Option<usize> {
+        match self {
+            Self::Graphics => Some(0),
+            Self::Placed(placed) => Some(placed.get()),
+            Self::Setup | Self::Gone(_) | Self::Done => None,
         }
-        (RoomLoadProgress::Done, _)
-        | (RoomLoadProgress::Graphics, RoomLoadProgress::Setup | RoomLoadProgress::Gone(_))
-        | (RoomLoadProgress::Gone(_), RoomLoadProgress::Setup) => was,
-        (RoomLoadProgress::Setup, _)
-        | (
-            RoomLoadProgress::Graphics | RoomLoadProgress::Gone(_),
-            RoomLoadProgress::Graphics | RoomLoadProgress::Done,
-        ) => now,
+    }
+
+    #[must_use]
+    pub const fn has_graphics(self) -> bool {
+        self.gone().is_none()
+    }
+
+    #[must_use]
+    pub fn placed_of(self, count: usize) -> usize {
+        match self {
+            Self::Setup | Self::Gone(_) | Self::Graphics => 0,
+            Self::Placed(placed) => placed.get().min(count),
+            Self::Done => count,
+        }
+    }
+
+    #[must_use]
+    pub fn clearing_since(self, was: Self) -> Option<Clearing> {
+        match (was.gone(), self.gone()) {
+            (None, _) => None,
+            (Some(_), None) => Some(Clearing::Whole),
+            (Some(before), Some(after)) => after
+                .checked_sub(before)
+                .filter(|&newly| newly != 0)
+                .map(Clearing::Leave),
+        }
+    }
+
+    #[must_use]
+    pub const fn furthest(self, was: Self) -> Self {
+        let further = match (was.gone(), self.gone()) {
+            (Some(before), Some(after)) => after > before,
+            (Some(_), None) => true,
+            (None, Some(_)) => false,
+            (None, None) => match (was.placed_of_some(), self.placed_of_some()) {
+                (None, _) => false,
+                (Some(_), None) => true,
+                (Some(before), Some(after)) => after > before,
+            },
+        };
+        if further { self } else { was }
     }
 }

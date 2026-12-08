@@ -8,6 +8,7 @@ description = "The room's actors: the Ceres station's family and the shaft's act
 
 [dependencies]
 render = { path = "../render" }
+shared_random = { path = "../shared_random" }
 sound = { path = "../sound" }
 types = { path = "../types" }
 enum-map.workspace = true

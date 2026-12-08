@@ -1,4 +1,4 @@
-mod actors;
+pub(crate) mod actors;
 mod baby;
 pub mod ceres_fight;
 pub mod ceres_getaway;
@@ -6,6 +6,7 @@ pub mod ceres_progress;
 pub mod ceres_warning;
 mod colours_where;
 mod door;
+pub(crate) mod entry;
 mod fade_steps;
 mod fight_picture;
 mod fight_ribs;
@@ -24,6 +25,7 @@ mod pad_wait;
 pub mod passage_fade;
 mod phase;
 pub mod picture;
+mod placing;
 mod puff;
 mod reach;
 mod ridley;
@@ -56,7 +58,7 @@ pub use crate::ceres::ceres_warning::{
     WarningGlow, WarningHold, WarningPhase, WarningState, WarningTypingProgress,
 };
 pub use actors::{
-    ActorPosition, ActorsFrame, Clearing, DoorTurn, FlybyRequests, FrameHit, FrameStart, HeadActor,
+    ActorPosition, ActorsFrame, DoorTurn, FlybyRequests, FrameHit, FrameStart, HeadActor,
     HerPresence, OwnTurns, PlacedWalls, RidleyColours, RidleyTurn, RoomActor, ShakeUnderWay,
     ShownColours, StationActors, StationProgress, TurnResult, WarningTurn,
 };
@@ -66,6 +68,7 @@ pub use baby::{
 };
 pub use colours_where::{PaletteBank, PaletteColours};
 pub use door::{BOX_RADIUS, CeresDoor, DoorKind, OpeningSound, Placement, Run};
+pub use entry::{CeresEntry, DoorEntry, VentMount};
 pub use fade_steps::FadeSteps;
 pub use fight_picture::{
     FightColours, FightFacing, FightFlash, FightParts, FightPictureInputs, FightPictureOrder,
@@ -91,6 +94,10 @@ pub use look::AlternatingLook;
 pub use pad::{Cover, Pad, PadAndCover, PadAndCoverFigures, PadAndCoverStep, PadFigure};
 pub use pad_wait::PadWait;
 pub use phase::{Phase, Quarter, Wait};
+pub use placing::{
+    CeresPlacing, PlacedActor, PlacedEntry, PopulationAnswer, PopulationColourSets, RidleyRoomRows,
+    answer_population,
+};
 pub use puff::{Puff, PuffFigure, VentFacing};
 pub use ridley::{
     Boss, CeresRidley, Drawn, GoalColours, RidleyDrawing, RidleyFrame, RidleyPlacing, RidleyRun,

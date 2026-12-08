@@ -3,51 +3,33 @@ use session::progress::Version;
 use types::DoorwayId;
 use types::program::{At, Cursor, Frames, StepIndex};
 
-use crate::intro_rooms::state::RoomStart;
-use crate::loader::request::{Entrance, RoomLoadProgress, RoomLoadRequest};
+use crate::loader::request::{RoomId, RoomLoadProgress, RoomLoadRequest};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum LoadKind {
     Passage(DoorwayId),
     Start(RoomLoadRequest),
-    Flashback(RoomStart),
-}
-
-impl LoadKind {
-    #[must_use]
-    pub const fn entrance(self) -> Option<Entrance> {
-        match self {
-            Self::Passage(doorway) => Some(Entrance::Doorway(doorway)),
-            Self::Start(request) => Some(request.entrance),
-            Self::Flashback(_) => None,
-        }
-    }
-
-    #[must_use]
-    pub const fn doorway(self) -> Option<DoorwayId> {
-        match self.entrance() {
-            Some(Entrance::Doorway(doorway)) => Some(doorway),
-            Some(Entrance::Place(_)) | None => None,
-        }
-    }
-}
-
-#[derive(Serialize, Deserialize)]
-#[serde(remote = "Version")]
-enum SavedVersion {
-    Conditional(usize),
-    Default,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ChosenVersion(#[serde(with = "SavedVersion")] pub Version);
+pub struct Destination {
+    pub room: RoomId,
+    pub version: Version,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ActorsPart {
+    pub reached: RoomLoadProgress,
+    pub given: usize,
+    pub awaiting_reply: bool,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RoomLoadState {
     pub kind: LoadKind,
-    pub version: Option<ChosenVersion>,
+    pub destination: Option<Destination>,
     pub cursor: Option<Cursor>,
-    pub reached: RoomLoadProgress,
+    pub actors: ActorsPart,
 }
 
 const FIRST_STEP: Cursor = Cursor {
@@ -61,9 +43,13 @@ impl RoomLoadState {
     pub const fn new(kind: LoadKind) -> Self {
         Self {
             kind,
-            version: None,
+            destination: None,
             cursor: Some(FIRST_STEP),
-            reached: RoomLoadProgress::Setup,
+            actors: ActorsPart {
+                reached: RoomLoadProgress::Setup,
+                given: 0,
+                awaiting_reply: false,
+            },
         }
     }
 }

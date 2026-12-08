@@ -1,5 +1,6 @@
 use core::num::NonZeroUsize;
 
+use enum_map::Enum;
 use serde::{Deserialize, Serialize};
 use types::DoorwayId;
 
@@ -15,10 +16,17 @@ pub enum Entrance {
     Place(StartPlace),
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, Serialize, Deserialize)]
+pub enum NamedStart {
+    LandingSite,
+    StationStart,
+    Elsewhere,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct RoomLoadRequest {
-    pub room: RoomId,
-    pub entrance: Entrance,
+pub enum RoomLoadRequest {
+    Into { room: RoomId, entrance: Entrance },
+    Named(NamedStart),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -26,15 +34,26 @@ pub enum RoomLoadProgress {
     Setup,
     Gone(NonZeroUsize),
     Graphics,
+    Placed(NonZeroUsize),
     Done,
 }
 
-impl RoomLoadProgress {
-    #[must_use]
-    pub const fn has_graphics(self) -> bool {
-        match self {
-            Self::Setup | Self::Gone(_) => false,
-            Self::Graphics | Self::Done => true,
-        }
-    }
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum RoomLoadRefusal {
+    UnsupportedStart,
+    UnknownDoorway,
+    OtherDoorway,
+    UnknownRoom,
+    DoorwayIntoOtherRoom,
+    UnknownStartPlace,
+    UnknownVersion,
+    UnknownTileset,
+    UnknownSpecies,
+    ScreensNotRoomSize,
+    CameraRoom,
+    PlacementOutside,
+    ExitWithoutDoorCell,
+    NoBeamRow,
+    PartNotTaken,
+    FamilyNotTaken,
 }

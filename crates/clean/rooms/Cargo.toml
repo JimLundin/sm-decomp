@@ -12,13 +12,13 @@ camera = { path = "../camera" }
 hud = { path = "../hud" }
 render = { path = "../render" }
 session = { path = "../session" }
+shared_random = { path = "../shared_random" }
 types = { path = "../types" }
 tilemap = { path = "../tilemap" }
 enum-map.workspace = true
 serde = { workspace = true, features = ["derive"] }
 
 [dev-dependencies]
-shared_random = { path = "../shared_random" }
 toml.workspace = true
 vector_file = { path = "../../vector_file" }
 
