@@ -14,7 +14,7 @@ use crate::motion::by_kind;
 use crate::places::{Place, Places, Running, ScrollReaction, Touched};
 use crate::report::{Answer, Report};
 use crate::rules::{HoldUntilRun, Rules};
-use crate::screens::{Screens, ScreensAtStart};
+use crate::screens::{Screens, ScreensAtStart, ScreensSize};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(crate = "types::serde")]
@@ -30,8 +30,8 @@ const SCROLL_AIR: CellKind = CellKind::Reacting(ReactingKind {
 });
 
 impl State {
-    pub fn start_screens(&mut self, screens: &ScreensAtStart) {
-        self.screens.start(screens);
+    pub fn start_screens(&mut self, size: ScreensSize, screens: &ScreensAtStart) {
+        self.screens.start(size, screens);
     }
 
     pub fn start_placements(&mut self, placements: &[Placement]) -> Result<(), Refused> {

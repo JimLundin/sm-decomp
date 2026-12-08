@@ -1965,7 +1965,7 @@ draw is in the frame. `05E5` at cut 6 is the drawn number `CDA7`, not the frame'
 | the shake under way | `183E` type, `1840` frames left | types: `14h`/`1Ah` whole small/strong, `1Dh`/`23h` back small/strong (the flyby's is `23h` for 64), `21h` his sideways shake |
 | the random number | `05E5` | the main loop steps it once before the enemies (part 1's notes); the overlay's burst steps it again |
 | the stage, Ridley beaten | `093F` 0 calm, 1 getaway, 2 or more escape; beaten as part 3's notes | |
-| the clearing | the clear loop at `$A0:8A7F` (`$A0:8A6D`) zeroes the enemy RAM upward from slot 0; a cut inside it shows a prefix cleared | `Whole`, on the passage's contents call (world-room-loader); the prefix at an interrupted cut is inside the contents work, which the harness does not compare (world-room-loader's harness note) |
+| the clearing | the clear loop at `$A0:8A7F` (`$A0:8A6D`) zeroes the enemy RAM upward from slot 0; a cut inside it shows a prefix cleared | all of them, as the population is given on the passage's contents call (world-room-loader); the prefix at an interrupted cut is inside the contents work, which the harness does not compare (world-room-loader's harness note) |
 | the next room's actors | the population load `$A0:8A9E` at `$82:E4A9`, one slot at a time upward | the list whole, in the population's order (slot order), on the contents call; a cut inside the load shows a prefix (`chain-any-0005-E06B` cut 183: Ridley, his door at 184), not compared |
 | Ridley's getaway `WarningReady` | his slot's AI function (`0FA8`) after the flyby returns the room | his state (part 4c-3), read by the station as the frame starts |
 

@@ -62,8 +62,8 @@ impl Population {
     }
 }
 
-/// A family's own colours, laid over the set of the owner they name from its first seen colour:
-/// a set's first colour is never seen, so a run names none.
+/// A family's own colours, the colours the set of the owner they name shows; `render` lays them
+/// where that set shows them.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ColourRun {
     pub over: ColourOwner,

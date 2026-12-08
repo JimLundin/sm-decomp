@@ -3,11 +3,11 @@ use std::collections::BTreeMap;
 use actors::{PopulationEntry, Species};
 use camera::{Heights, ViewPosition};
 use enum_map::EnumMap;
-use render::{ColourOwner, RowColours};
+use render::{ColourOwner, SeenColours, TileColours};
 use serde::{Deserialize, Serialize};
 use session::progress::{Condition, Version};
-use tilemap::{PackedSlopes, Placement, RoomCells, RoomContent, SCREEN_COUNT, SlopeShapes};
-use types::{Area, Beam, Cell, DoorwayId, Item, Pair, Position, ScreenKind, Set};
+use tilemap::{PackedSlopes, Placement, RoomCells, RoomContent, ScreensAtStart, SlopeShapes};
+use types::{Area, Beam, Cell, DoorwayId, Item, Pair, Position, Set};
 
 use crate::doors::DoorRule;
 use crate::intro_rooms::state::{CollisionGrid, RoomStart};
@@ -20,16 +20,13 @@ pub struct TilesetId(pub u16);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct TilePatchId(pub u16);
 
-/// The room's tile colours: the eight sets the background takes.
-pub const TILE_COLOUR_SETS: usize = 8;
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LoaderContent {
     pub rooms: BTreeMap<RoomId, RoomPlan>,
     pub doorways: BTreeMap<DoorwayId, DoorwayPlan>,
     pub named_starts: EnumMap<NamedStart, Option<NamedPlace>>,
     pub tilesets: BTreeMap<TilesetId, Tileset>,
-    pub species: BTreeMap<Species, RowColours>,
+    pub species: BTreeMap<Species, SeenColours>,
     pub her: HerColours,
     pub slope_shapes: SlopeShapes,
     pub flashbacks: FlashbackRooms,
@@ -73,17 +70,12 @@ pub struct ConditionalVersion {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum VersionScreens {
-    Table([ScreenKind; SCREEN_COUNT]),
-    Own(Vec<ScreenKind>),
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct VersionPlan {
     pub cells: RoomCells,
     pub slopes: PackedSlopes,
     pub blocks: RoomContent,
-    pub screens: VersionScreens,
+    /// Its screens at start, the kinds only; `tilemap` lays them at the room's size.
+    pub screens: ScreensAtStart,
     pub placements: Vec<Placement>,
     pub tileset: TilesetId,
     pub patches: Vec<TilePatchId>,
@@ -110,28 +102,29 @@ pub enum VersionSetup {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Tileset {
-    pub colours: [RowColours; TILE_COLOUR_SETS],
+    pub colours: TileColours,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HerColours {
     pub beams: Vec<BeamColours>,
-    pub suits: SuitColours,
-    pub flashing: RowColours,
-    pub common: RowColours,
+    pub suits: LoaderSuitColours,
+    pub flashing: SeenColours,
+    pub common: SeenColours,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BeamColours {
     pub switched_on: Set<Beam>,
-    pub colours: RowColours,
+    pub colours: SeenColours,
 }
 
+/// The colours of each of her suits, which the loader lays as the one she wears.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct SuitColours {
-    pub power: RowColours,
-    pub varia: RowColours,
-    pub gravity: RowColours,
+pub struct LoaderSuitColours {
+    pub power: SeenColours,
+    pub varia: SeenColours,
+    pub gravity: SeenColours,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -159,7 +152,7 @@ impl HerColours {
     /// Her beam's colours are those of her beams other than Charge: Charge switched on changes
     /// none of them.
     #[must_use]
-    pub fn beam(&self, switched_on: &Set<Beam>) -> Option<&RowColours> {
+    pub fn beam(&self, switched_on: &Set<Beam>) -> Option<&SeenColours> {
         let mut charge_aside = *switched_on;
         charge_aside[Beam::Charge] = false;
         self.beams
@@ -169,9 +162,9 @@ impl HerColours {
     }
 }
 
-impl SuitColours {
+impl LoaderSuitColours {
     #[must_use]
-    pub fn worn(&self, switched_on: &Set<Item>) -> &RowColours {
+    pub fn worn(&self, switched_on: &Set<Item>) -> &SeenColours {
         if switched_on[Item::GravitySuit] {
             &self.gravity
         } else if switched_on[Item::VariaSuit] {

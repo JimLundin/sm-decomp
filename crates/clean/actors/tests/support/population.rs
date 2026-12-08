@@ -2,14 +2,14 @@ use crate::support::source::Source;
 use crate::{ActorName, actor_names, named_actor, station_actors};
 use actors::ceres::{
     CeresEntry, CeresOwners, ColourSet, DoorEntry, PlacedActor, PopulationColourSets,
-    RidleyRoomColours, SEEN_COLOURS, Stage, StationProgress, VentFacing, VentMount,
+    RidleyRoomColours, Stage, StationProgress, VentFacing, VentMount,
 };
 use actors::{
     ActorFamily, ColourRun, FamiliesAnswer, Population, PopulationEntry, answer_population,
 };
 use core::num::Wrapping;
 use enum_map::enum_map;
-use render::{ActorOwner, Colour, ColourOwner};
+use render::{ActorOwner, Colour, ColourOwner, SEEN_COLOURS, SeenColours};
 use serde::Deserialize;
 use shared_random::RandomNumber;
 use types::{Pair, Side};
@@ -171,9 +171,9 @@ fn colours_from(base: u16, length: u16) -> Vec<Colour> {
         .collect()
 }
 
-fn seen_set(base: u16) -> [Colour; SEEN_COLOURS] {
+fn seen_set(base: u16) -> SeenColours {
     let length = u16::try_from(SEEN_COLOURS).expect("a set's length");
-    colours_from(base, length).try_into().expect("a whole set")
+    SeenColours(colours_from(base, length).try_into().expect("a whole set"))
 }
 
 fn colour_sets() -> PopulationColourSets {
@@ -263,11 +263,11 @@ fn expected_run(row: &ReplyRow, sets: &PopulationColourSets) -> ColourRun {
         (ColoursName::RoomContent, OwnerName::Baby) => sets.ridley_room.baby,
         (ColoursName::RoomContent, OwnerName::HisDoor) => sets.ridley_room.his_door,
         (ColoursName::RoomContent, OwnerName::Doors) => panic!("no room content for the doors"),
-        (ColoursName::Black, _) => [Colour::BLACK; SEEN_COLOURS],
+        (ColoursName::Black, _) => SeenColours::BLACK,
     };
     ColourRun {
         over: row.over.owner(),
-        colours: colours.to_vec(),
+        colours: colours.0.to_vec(),
     }
 }
 

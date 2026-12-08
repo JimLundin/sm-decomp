@@ -75,22 +75,22 @@ the intro rooms and the landing load, whose load sequences become its rows (§5)
 - the colours, at a passage and at a start alike: the colours the screen shows and the colours
   it heads for, each set named by what it belongs to: the room's tiles, her beam, her suit, the
   flashing sprites, the common sprites, each species of the room, and each family's own colours
-  (`RoomLoadColours`), each named by its owner, `render::palette::ColourOwner`, **to add to
-  `render`**: `Tiles`, `Beam`, `Suit`, `Flashing`, `Common`, or `Actor(n)`, an owner the content
-  names for a species or a family's own colours, `n` the content's owner id, from 0 to the
-  content's actor owners less one and independent of the set the owner takes. `render` holds
-  which set each owner takes, `render::palette::SpriteSet`, **to add, replacing
-  `render::palette::SpriteRow`**: one of the eight sets of colours the sprites on the screen
-  share, 0 to 7, with the room's tiles in
-  the background's sets; and `render`'s rule, **to add**: owners that share a set show the
-  colours laid last. `render` lays the sets into the machine's colour memory. The round adds
-  this owner-keyed input to `render` first;
+  (`RoomLoadColours`), each named by its owner, `render::palette::ColourOwner`: `Tiles`,
+  `Beam`, `Suit`, `Flashing`, `Common`, or `Actor(n)` (`render::palette::ActorOwner`), an owner
+  the content names for a species or a family's own colours, `n` the content's owner id, from 0
+  to the content's actor owners less one and independent of the set the owner takes. `render`'s
+  content holds which set each owner takes (`render::palette::OwnerSets`), each a
+  `render::palette::SpriteSet`, one of the eight sets of colours the sprites on the screen
+  share, 0 to 7, with the room's tiles in the background's sets. `render` owns two rules: owners
+  that share a set show the colours laid last, and an owner's colours are the colours its set
+  shows, which `render` lays where the set shows them (MECHANISMS' `render::palette` row);
 - the HUD: `hud::Room` and the area, `types::Area`;
-- the actors: the old room's actors all gone at once (`actors::Clearing`'s `Whole`) and the new
-  room's population, `actors::Population` (its entries `actors::PopulationEntry`, each with its
-  family `actors::ActorFamily`, in the population's order), whole, with the run and the shared
-  random number (§4). `actors::population` hands each family's entries to that family's module;
-  the Ceres family is `actors::ceres`, whose answer is boss-ceres-ridley's §22.5;
+- the actors: the new room's population, `actors::Population` (its entries
+  `actors::PopulationEntry`, each with its family `actors::ActorFamily`, in the population's
+  order), whole, with the run and the shared random number (§4). Its giving is the old room's
+  actors' going: they all go as the population is given. `actors::population` hands each
+  family's entries to that family's module; the Ceres family is `actors::ceres`, whose answer
+  is boss-ceres-ridley's §22.5;
 - a start's places: her place in the room, a gap with samus-movement as owner (no receiving
   type yet); the view's place, `camera::ViewPosition` (world-camera);
 - the room's music: `sound::music_request::MusicRequest`, the music-request mechanism's, once
@@ -134,6 +134,10 @@ unknown doorway at an earlier cell:
 - `UnknownVersion`: the chosen version is not one of the room's;
 - `UnknownTileset`: the version's tileset is not in the content;
 - `UnknownSpecies`: a species of the version's list has no colours in the content;
+- `UnknownColourOwner`: an owner colours are laid over has no set in `render`'s content
+  (`render::palette::OwnerSets`): a species' owner in the version's list, checked as the version
+  is chosen; or an owner the families' reply names, met when the families answer, as
+  `FamilyUnsupported` is (`RoomLoadPlacesActors`);
 - `ScreensNotRoomSize`: a preset version's own screens are not `w × h` for the room's size;
 - `CameraRoom`: `camera::Room` refuses the room built from the version's screens, the room's
   size and its aim heights; it carries `camera::RoomError`;
@@ -179,8 +183,9 @@ scroll registers) stays game's encoder. Production builds no Landing Site room:
 
 **Notation.** Colours are named by their owner (`render::palette::ColourOwner`): the room's
 tiles (the tileset's), her beam, her suit, the flashing sprites, the common sprites, a species,
-a family's own. Which set an owner takes, and that owners sharing a set show the colours laid
-last, are `render`'s (MECHANISMS' `render::palette` row, to add). A turn is one of the
+a family's own. An owner's colours are the colours its set shows. Which set an owner takes,
+that owners sharing a set show the colours laid last, and where in its set an owner's colours
+show are `render`'s (MECHANISMS' `render::palette` row). A turn is one of the
 passage's calls or one start; a cut is a frame the records compare.
 
 ### What the loader remembers
@@ -318,6 +323,8 @@ Listed alphabetically: the order is §3's and §6's.
 - params: none.
 - switch: none.
 - The room's tile colours come with its tiles (`RoomLoadFetchesTiles`), apart from the sprites'.
+- Each owner's colours, a species' and a family's included, are the colours its set shows;
+  `render` lays them where the set shows them [RL-colours-layered].
 - A passage's contents call, or a start load → the colours the screen heads for take her beam's
   colours, those of the beams she has switched on, the flashing sprites' and the common
   sprites'; the screen shows her beam's colours at once as well, while it is dark
@@ -414,11 +421,10 @@ Listed alphabetically: the order is §3's and §6's.
   whole, in its order; they answer with their own colours, or `Unsupported`.
 - params: none.
 - switch: none.
-- A passage's contents call, or a start load → the old room's actors all go at once
-  (`actors::Clearing`'s `Whole`); then the population is given, every entry once, in the
-  population's order, with the run and the shared random number; each entry is its family, its
-  place and the family's own parameter [RL-actors-order, RL-start-whole,
-  RL-passage-other-calls].
+- A passage's contents call, or a start load → the population is given, every entry once, in
+  the population's order, with the run and the shared random number; each entry is its family,
+  its place and the family's own parameter. The giving is the old room's actors' going: they all
+  go as it is given [RL-actors-order, RL-start-whole, RL-passage-other-calls].
 - The population's order is the room's actors' own order from then on: the first entry acts
   first and draws from the shared random sequence first, one family's rule at a time; the family
   draws, the loader gives the order and the number (boss-ceres-ridley's `PopulationPlaced`)
@@ -434,6 +440,10 @@ Listed alphabetically: the order is §3's and §6's.
   the answer awaited. What the turn made ready before stands. Each later turn on which the answer
   is `Unsupported` gives `FamilyUnsupported` again; the population is not given again and the
   load never ends [RL-family-unsupported, RL-family-unsupported-holds].
+- The families' reply names an owner that has no set in `render`'s content → the turn gives
+  `UnknownColourOwner`, and the reply is held as `Unsupported` is: no colours of the families
+  are laid, the shared random number stays as it was given, and the contents stay unfinished with
+  the answer awaited [RL-refuse-reply-owner].
 - A load saved and restored between the passage's calls goes on from the call it awaits; the
   population is given once, on the contents call [RL-restore-between-calls].
 - An entry placed → its family does what its own spec states (boss-ceres-ridley §22.5 for the
@@ -454,7 +464,7 @@ Listed alphabetically: the order is §3's and §6's.
   first in the Boundary's order is given
 [RL-refuse-doorway, RL-refuse-passage-room, RL-refuse-room, RL-refuse-start-doorway,
   RL-refuse-start-place-doorway, RL-refuse-start-other-room, RL-refuse-start-place,
-  RL-refuse-tileset, RL-refuse-species, RL-refuse-screens, RL-refuse-camera,
+  RL-refuse-tileset, RL-refuse-species, RL-refuse-owner, RL-refuse-screens, RL-refuse-camera,
   RL-refuse-screens-held, RL-refuse-passage-version, RL-refuse-placement,
   RL-refuse-slope-shape, RL-refuse-slope-outside, RL-refuse-door-mark, RL-refuse-door-place,
   RL-refuse-exit, RL-refuse-exit-doorway, RL-refuse-beams, RL-refuse-part, RL-refuse-family,
@@ -471,6 +481,10 @@ Listed alphabetically: the order is §3's and §6's.
   [RL-refuse-elsewhere].
 - The families' answer `Unsupported` → `FamilyUnsupported`, met when the families answer
   (`RoomLoadPlacesActors`) [RL-family-unsupported].
+- A species' owner with no set in `render`'s content → `UnknownColourOwner`, as the version is
+  chosen, after `UnknownSpecies` [RL-refuse-owner]; an owner the families' reply names with no
+  set → `UnknownColourOwner`, met when the families answer (`RoomLoadPlacesActors`)
+  [RL-refuse-reply-owner].
 - A turn after a refused one → it checks afresh; the refusal a vector reads is the last turn's
   [RL-refused-then-built].
 - A passage's `BuildRoom` naming a doorway other than the load's → `OtherDoorway`; nothing
@@ -612,11 +626,11 @@ Each is the receiving crate's type; this spec names it and does not restate it.
 | the passage (`rooms::doors`) | the room's `rooms::doors::DoorCell` list, with the room built | each `rooms::doors::RoomCall`; whether the contents call's frame runs the block scripts; the door cells' refusal of an exit to a doorway the content lacks |
 | the shaft entry | its room view after the line effects go, the view's reset and the entrance's rule; its door placement after the setup, with its first block-script turn; the room's packed slopes | nothing |
 | the camera | `camera::Room`, and a room built (its lead changes' `room_built`); at a start by a start place, `camera::ViewPosition` | `camera::Room`'s refusal, `camera::RoomError` |
-| render | the colours the screen shows and heads for, each set by what it belongs to (`RoomLoadColours`), at a passage and a start: the exchange **to add to `render`** (§ Header; #1450's palette item) | the colours as they stand |
+| render | the colours the screen shows and heads for, each laid by its owner (`render::palette::ColourOwner`) over the set `render::palette::OwnerSets` gives it (`RoomLoadColours`), at a passage and a start | the colours as they stand; which owners have a set, for `UnknownColourOwner` |
 | sound | `sound::music_request::MusicRequest`, once the content holds the room's track | nothing; the passage reads the music ready (world-doors) |
 | the HUD | `hud::Room` and `types::Area` | nothing |
 | the run | `session::progress::EnteredRoom` | `session::progress::Version` |
-| `actors` | the old room's actors gone (`actors::Clearing`'s `Whole`); the population (`actors::Population`), whole and in order, with the run and the shared random number | the families' answer (`actors::FamiliesAnswer`): their reply (`actors::PopulationReply`), their own colours and the shared random number after their draws; or `Unsupported` |
+| `actors` | the population (`actors::Population`), whole and in order, with the run and the shared random number; its giving clears the old room's actors | the families' answer (`actors::FamiliesAnswer`): their reply (`actors::PopulationReply`), their own colours and the shared random number after their draws; or `Unsupported` |
 | each belonging's owner | `LetGo(belonging)` | nothing |
 | the platform | the tileset and the starting tile patches to upload | nothing |
 
@@ -627,7 +641,7 @@ and `camera::RoomError`; `hud::Room`; `rooms::doors::DoorCell` and `rooms::doors
 `tilemap::ScreensAtStart`, `tilemap::Refused`, `tilemap::DoorRefusal`, `tilemap::Placement`,
 `tilemap::SlopeShapes` and `tilemap::MissingShape` (and the new `tilemap::SlopeRefusal`);
 `actors::Population`, `actors::PopulationEntry`, `actors::ActorFamily` (with the Ceres family's
-parameter, `actors::ceres`' entry types), `actors::Species`, `actors::Clearing`,
+parameter, `actors::ceres`' entry types), `actors::Species`,
 `actors::PopulationReply`, `actors::ColourRun` and `actors::ceres::StationProgress` (and the new
 `actors::FamiliesAnswer`). `rooms::RoomLoadRefusal` already derives them, and so must each owner's
 refusal it carries. Those that do already: `rooms::RoomLoadState` and its parts,
@@ -635,8 +649,8 @@ refusal it carries. Those that do already: `rooms::RoomLoadState` and its parts,
 
 **The actors' hand-over is data.** `actors` defines these types; the Ceres family is its
 module `actors::ceres`.
-- The old room's actors: they all go at once, before the population is given
-  (`actors::Clearing`'s `Whole`). The loader gives no partial clearing.
+- The old room's actors: the population's giving is their going. They all go as it is given,
+  and none is left; the loader gives no event of its own for it.
 - The population, `actors::Population`: the version's entries in its order, given once, whole,
   each with its family (`actors::ActorFamily`, the closed enum of the families the clean models
   take, with an `Other(species)` arm, which the loader refuses as `FamilyNotTaken` on the turn
@@ -672,7 +686,7 @@ module `actors::ceres`.
   (boss-ceres-ridley's `PopulationPlaced`). The loader keeps none of them and no caller
   assembles them.
 
-What is the loader's: the population's order, the old actors' going, the species' colours,
+What is the loader's: the population's order and its giving, the species' colours,
 laying the reply, carrying the random number. What is the family's is its own spec's: for the
 Ceres family, boss-ceres-ridley §22.5 (`PopulationStage`, `PopulationPlaced`,
 `PopulationColours`, `PopulationUnsupported`): a door's kind and facing and the colours its
@@ -682,10 +696,11 @@ draw; the shaft's overlay, an actor of its own; the station's actors its answer 
 
 **Types the round reshapes in `actors`.** It drops the entry's slot (`actors::ActorSlot`) and
 `actors::Population`'s first slot, since the entries' order is the population's order;
-`actors::Clearing`'s `Leave(n)`, since the old room's actors go whole; and the colour run's
-sprite row and first colour (`actors::ColourRun`), which become the owner the colours lay over
-(`render::palette::ColourOwner`). A set's first colour is never seen (a sprite shows nothing
-where its colour is the set's first), so the run names no first colour.
+`actors::Clearing`, since the population's giving clears the old room's actors; and the
+colour run's sprite row and first colour (`actors::ColourRun`), which become the owner the
+colours lay over (`render::palette::ColourOwner`). A run's colours are the colours its owner's
+set shows, and `render` lays them where they show (MECHANISMS' `render::palette` row), so the
+run names no place in the set.
 
 **The belongings' owners.** Each `LetGo` is its owner's own clearing: her shots
 (weapons-projectiles), the enemy projectiles (the C1 collision and actor specs, per #1441), the
@@ -705,7 +720,7 @@ its clearing, that is a gap with that spec as owner.
 | [world-intro-rooms](world-intro-rooms.md) | `ShowIntroRoom`, `PlaceSamusInIntroRoom` | `FlashbackLoad` |
 | [world-blocks](world-blocks.md) | `RoomStart`, `DoorCells`, `SlopeCells` | `RoomLoadLaysOutCells` and `RoomLoadSetsUp` give the blocks their start |
 | [run-progress](run-progress.md) | `RoomStates` | `RoomLoadChoosesVersion` asks it |
-| [boss-ceres-ridley](boss-ceres-ridley.md) | §22.5's `PopulationStage`, `PopulationPlaced`, `PopulationColours`, `PopulationUnsupported`; `ActorsLeave`, `ActorsArrive` | `RoomLoadPlacesActors`: the Ceres family's answer to the population and the clearing |
+| [boss-ceres-ridley](boss-ceres-ridley.md) | §22.5's `PopulationStage`, `PopulationPlaced`, `PopulationColours`, `PopulationUnsupported`; `ActorsLeave`, `ActorsArrive` | `RoomLoadPlacesActors`: the Ceres family's answer to the population, whose giving clears the old room's actors |
 
 ## 6. Order that matters
 
