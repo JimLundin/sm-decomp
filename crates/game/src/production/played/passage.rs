@@ -320,6 +320,26 @@ impl super::State {
         }
     }
 
+    /// The passage's contents call, taken whole on this State as a passage frame takes it: the
+    /// room's actors, their colours and the escape shaft arrive together.
+    pub fn take_contents_call(&mut self, content: &Content) -> Result<(), Fault> {
+        let report = rooms::doors::Report {
+            call: Some(rooms::doors::RoomCall::FetchContents),
+            ..rooms::doors::Report::play()
+        };
+        let mut palette = self.palette.clone();
+        let mut random = self.frame.random;
+        let mut loaded = self.load_with_overlay(&report, content, &mut palette, &mut random)?;
+        let mut enemies = super::station::Enemies::none(self.quake);
+        let pad_and_cover = self.station.pad_and_cover;
+        self.station
+            .passed(&mut enemies, &mut loaded, pad_and_cover);
+        self.passage.passed(self.passage.doors, &mut loaded);
+        self.palette = palette;
+        self.frame.random = random;
+        Ok(())
+    }
+
     pub(super) fn load_with_overlay(
         &mut self,
         report: &rooms::doors::Report,

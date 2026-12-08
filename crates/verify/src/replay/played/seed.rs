@@ -90,6 +90,8 @@ pub(super) struct Room {
     pub(super) ceres: actors::ceres::Stage,
     pub(super) hud: super::hud::Held,
     pub(super) map: (hud::Room, types::Area),
+    /// Inside the passage's contents work, the load whose contents call the seed takes whole.
+    pub(super) contents: Option<rooms::loader::RoomLoadState>,
 }
 
 pub(super) fn room(
@@ -108,15 +110,12 @@ pub(super) fn room(
         });
     }
     let items = movement::items(word(seed, source::EQUIPPED_ITEMS)?);
-    if return_fetch(record, world)?.is_some_and(|seed| seed.awaiting_actors) {
-        return Err(Outcome::Unsupported {
-            cut: None,
-            dependency: "played seed inside the passage's contents work: the engine holds no \
-                         part-way contents"
-                .into(),
-        });
-    }
-    let geometry = movement::borrowed(seed, seed, &content.movement)?.world;
+    let inside_contents = return_fetch(record, world)?.filter(|seed| seed.awaiting_actors);
+    let geometry = if inside_contents.is_some() {
+        movement::level_world(seed, &content.movement, Vec::new())?
+    } else {
+        movement::borrowed(seed, seed, &content.movement)?.world
+    };
     let room = imported_room(seed, world)?;
     let geometry = game::production::world::MovementWorld::new(
         geometry.cells().clone(),
@@ -138,6 +137,17 @@ pub(super) fn room(
     )?;
     let entrance = import::world::doorway(RomAddress::new(0x83, entrance));
     let tileset = version_of(room, entrance, &progress).map(|version| version.tileset);
+    let contents = match (inside_contents, chosen_version(room, entrance, &progress)) {
+        (None, _) => None,
+        (Some(pending), Some(version)) => Some(rooms::loader::RoomLoadState {
+            kind: rooms::loader::LoadKind::Passage(pending.passage.door.doorway),
+            ready: rooms::loader::LoadReady::Tiles(rooms::loader::RoomVersion {
+                room: rooms::loader::RoomId(room.id.0),
+                version,
+            }),
+        }),
+        (Some(_), None) => return Err(data_failure(None, "played contents seed version")),
+    };
     let played = played::passage::Room {
         id: room.id,
         area,
@@ -156,6 +166,7 @@ pub(super) fn room(
     let held = Room {
         inputs,
         map,
+        contents,
         hud: super::hud::held(seed)?,
         ceres: match word(seed, source::CERES_STATUS)? {
             0 => actors::ceres::Stage::Calm,
@@ -336,6 +347,18 @@ pub(super) fn version_of<'a>(
     entered_by: Option<types::DoorwayId>,
     progress: &session::progress::Progress,
 ) -> Option<&'a world::Version> {
+    let place = match chosen_version(room, entered_by, progress)? {
+        session::progress::Version::Conditional(place) => place,
+        session::progress::Version::Default => room.conditional.len(),
+    };
+    room.version(place)
+}
+
+fn chosen_version(
+    room: &world::Room,
+    entered_by: Option<types::DoorwayId>,
+    progress: &session::progress::Progress,
+) -> Option<session::progress::Version> {
     let conditions: Vec<_> = room
         .conditional
         .iter()
@@ -345,13 +368,10 @@ pub(super) fn version_of<'a>(
         area: types::Area::try_from(room.place.area).ok()?,
         entered_by,
     };
-    let chosen = session::progress::RoomStates {
-        conditional: &conditions,
-    }
-    .choose(progress, entered);
-    let place = match chosen {
-        session::progress::Version::Conditional(place) => place,
-        session::progress::Version::Default => room.conditional.len(),
-    };
-    room.version(place)
+    Some(
+        session::progress::RoomStates {
+            conditional: &conditions,
+        }
+        .choose(progress, entered),
+    )
 }
