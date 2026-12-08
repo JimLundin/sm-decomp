@@ -465,7 +465,7 @@ after = '''            let her = self.her_frame(inputs, content, rules, &blockin
             moved.samus.movement.position = her.after_moves();
             let running = station::Running::Play(at_start.as_ref());
             let mut random = self.frame.drawn(passing);
-            let mut palette = self.palette;
+            let mut palette = self.palette.clone();
             let mut played = played;
             played.0.actors =
                 moved.enemies(running, &mut random, passing, content, rules, &mut palette)?.actors;

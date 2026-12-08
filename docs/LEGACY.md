@@ -252,9 +252,9 @@ sees no difference. At the interrupted cuts inside that work the replay leaves t
   cells, the entrance's line effects and the old room's belongings let go. On
   `chain-any-0011-DF45` 222 they are done and compared.
 
-A case seeded inside that work (`audio-sender/shaft-bursts` and the `chain-any-0006-E0B5` runs
-from 1690) takes the loader's contents turn whole on the observed State, so the State it carries
-from the seed holds the engine's whole contents.
+A case seeded inside that work (the indexed case audio-sender/shaft-bursts and the
+`chain-any-0006-E0B5` runs from 1690) takes the loader's contents turn whole on the observed
+State, so the State it carries from the seed holds the engine's whole contents.
 boss-ceres-ridley §22 states the leaving and the placing whole as well.
 
 ## Sprite colours: each set's first colour
