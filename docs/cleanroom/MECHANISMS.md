@@ -105,7 +105,7 @@ bounded_end_steps! {
 | `types::bounded` | a number within a fixed inclusive range | the units, bounds and rule at a limit, as in [checked ranges](#checked-ranges) | world-blocks, screen-light, screens-arrival, screens-options, boss-ceres-ridley, samus-health, audio-music-request |
 | `render::light` | the screen's light, blank or lit at a level from 0 to 15, a fade's count, and one rule that fades the light by a row | a fade row: which way, how many levels a step, its pace and count convention, how it ends | screens-boot, screen-light, screens-title, screens-file-select, screens-options, screens-arrival, screens-flight, world-landing-load, screens-intro, screens-explosion, screens-zebes, screens-blackout |
 | `render::colour_effects` | runs of colours stepped through timed samples, and the places that hold the running ones | a colour effect: its colours, each sample's hold, what happens at its end | screens-departure, screens-explosion, screens-zebes, world-palette-effects |
-| `render::palette` (root) | `Colour`, `Palette`, `RowColours`: a colour, a palette of colours, a row of a palette | the colours as values; a change of colour is a colour effect | boss-ceres-ridley, interface-hud, samus-appearance, screens-arrival, screens-blackout, screens-departure, screens-flight, screens-intro, world-doors, world-haze, world-landing-load, world-palette-effects, world-room-loader |
+| `render::palette` (root) | `Colour`, `Palette`, `RowColours`, `PaletteRow` (a `BackgroundRow` or a `SpriteRow`), `ColourInRow`, `Palette::lay`: a colour, a palette of colours, a row of a palette, which row and which colour in it, laying colours from one | the colours as values; a load lays colours into a row; a change of colour is a colour effect | boss-ceres-ridley, interface-hud, samus-appearance, screens-arrival, screens-blackout, screens-departure, screens-flight, screens-intro, world-doors, world-haze, world-landing-load, world-palette-effects, world-room-loader |
 | `render::piece` | a sprite piece's offset from its picture's origin: a column from -256 to 255 and a signed row | the offsets of a picture's pieces, as values | screens-explosion, screens-flight |
 | `render::plane` | a turning plane pose and its transform | an angle, checked zoom and signed `Pair<Fixed>` scroll give a matrix and whole-pixel scroll | plane, screens-zebes, screens-flight, screens-explosion |
 | `types::room_cell` | the room's cell: its kind, its mark and its look, as the room gives them | what a kind or a mark does, as each domain's own rule | world-blocks, world-room-loader |
@@ -181,7 +181,7 @@ mechanism spec lands ([engine §2](../architecture/engine.md#2-the-mechanisms)).
 | `actors::actor` | the shaft actors' clocks, their turn participation and their drawing visit | enemy-interactions |
 | `actors::effect` | the room's 18 slots of stationary bursts and their clips | enemy-interactions |
 | `actors::clearing` | `Clearing`, the old room's slots a room load lets go | world-room-loader, boss-ceres-ridley |
-| `actors::population` | the population a room load hands the families, its families' closed enum and their answer, a reply or `Unsupported` | world-room-loader, boss-ceres-ridley |
+| `actors::population` | the population a room load hands the families, its families' closed enum and their answer, a reply or `Unsupported`; one row per family hands that family its own entries, and the placed actors become `actors`' own State | world-room-loader, boss-ceres-ridley |
 
 ## Domain modules
 

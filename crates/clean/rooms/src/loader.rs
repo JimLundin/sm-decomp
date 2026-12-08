@@ -1,8 +1,8 @@
 mod actors;
-mod aim;
 mod content;
 mod flashback;
 mod request;
+mod resolve;
 mod script;
 mod state;
 mod turn;
@@ -17,5 +17,5 @@ pub use request::{
     Entrance, NamedStart, RoomId, RoomLoadProgress, RoomLoadRefusal, RoomLoadRequest, StartPlace,
 };
 pub use script::{Awaited, RoomLoadStep, RoomLoading, script};
-pub use state::{ActorsPart, ChosenLoad, Destination, LoadKind, LoadStands, RoomLoadState};
+pub use state::{ActorsPart, ChosenLoad, LoadKind, LoadStands, RoomLoadState, RoomVersion};
 pub use turn::{Belonging, LoadCue, LoadTurn, PlayRoom, RoomLoadEvent};

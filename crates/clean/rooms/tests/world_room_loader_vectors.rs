@@ -17,11 +17,11 @@ use rooms::doors::{Activity, DoorRule, RoomCall};
 use rooms::intro_rooms::state::{CollisionGrid, DemoPad, GridSize, IntroActor, RoomStart};
 use rooms::landing_load::{Bytes, LoadPhase, Upload, UploadContent, UploadDestination};
 use rooms::loader::{
-    BeamColours, Belonging, ConditionalVersion, Destination, DoorwayPlan, Entrance, FlashbackLoad,
+    BeamColours, Belonging, ConditionalVersion, DoorwayPlan, Entrance, FlashbackLoad,
     FlashbackRooms, HerColours, LoadCue, LoadKind, LoadStands, LoadTurn, LoaderContent, NamedPlace,
-    PlayRoom, RoomId, RoomLoadEvent, RoomLoadState, RoomLoadStep, RoomPlan, SpeciesRow, StartPlace,
-    StartPlacePlan, SuitRows, Tileset, TilesetId, VersionPlan, VersionScreens, VersionSetup,
-    script,
+    PlayRoom, RoomId, RoomLoadEvent, RoomLoadState, RoomLoadStep, RoomPlan, RoomVersion,
+    SpeciesRow, StartPlace, StartPlacePlan, SuitRows, Tileset, TilesetId, VersionPlan,
+    VersionScreens, VersionSetup, script,
 };
 use rooms::shaft_entry::door::{RoomSetup, ShaftVersion};
 use rooms::shaft_entry::state::{DoorPlacement, RoomView, ScreenLines, ViewSplit};
@@ -1072,7 +1072,7 @@ struct Families<'c> {
     late_first: bool,
 }
 
-fn destination(state: Option<&RoomLoadState>) -> Option<Destination> {
+fn destination(state: Option<&RoomLoadState>) -> Option<RoomVersion> {
     match state?.stands {
         LoadStands::Choosing(_) => None,
         LoadStands::Loading(loading) => Some(loading.destination),

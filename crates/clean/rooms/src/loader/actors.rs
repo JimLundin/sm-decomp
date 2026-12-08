@@ -11,17 +11,9 @@ impl RoomLoadProgress {
         }
     }
 
-    const fn placed_of_some(self) -> Option<usize> {
-        match self {
-            Self::Graphics => Some(0),
-            Self::Placed(placed) => Some(placed.get()),
-            Self::Setup | Self::Gone(_) | Self::Done => None,
-        }
-    }
-
     #[must_use]
-    pub const fn has_graphics(self) -> bool {
-        self.gone().is_none()
+    pub fn has_graphics(self) -> bool {
+        self >= Self::Graphics
     }
 
     #[must_use]
@@ -43,20 +35,5 @@ impl RoomLoadProgress {
                 .filter(|&newly| newly != 0)
                 .map(Clearing::Leave),
         }
-    }
-
-    #[must_use]
-    pub const fn furthest(self, was: Self) -> Self {
-        let further = match (was.gone(), self.gone()) {
-            (Some(before), Some(after)) => after > before,
-            (Some(_), None) => true,
-            (None, Some(_)) => false,
-            (None, None) => match (was.placed_of_some(), self.placed_of_some()) {
-                (None, _) => false,
-                (Some(_), None) => true,
-                (Some(before), Some(after)) => after > before,
-            },
-        };
-        if further { self } else { was }
     }
 }
