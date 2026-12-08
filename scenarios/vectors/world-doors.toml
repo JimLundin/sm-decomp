@@ -106,12 +106,12 @@ after = { phase = "Darkening", t = 5, her = ["0080.4000", "0094.FFFF"], seen = [
 # the contents still being fetched: the slide moves, the frame is finished anyway
 id = "work-pending-slide"
 source = "constructed"
-entries = ["PassageTime", "Sliding", "FinishedFrames"]
+entries = ["PassageTime", "Sliding", "FinishedFrames", "ArrivingMusic"]
 before = { phase = "Arriving", placed = true, n = 1, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 10 }
 her = ["FFF8.6400", "0094.FFFF"]
 seen = ["FFF8", "0094"]
 camera = ["FF2C.8000", "0000.2400"]
-inputs = { done = false }
+inputs = { done = false, room_music = { set = "Lair", track = "Fight" } }
 after = { phase = "Arriving", placed = true, n = 1, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 11, her = ["FFF9.2C00", "0094.FFFF"], seen = ["FFF9", "0094"], camera = ["FF30.8000", "0000.2400"], runs = [], sounds = [], her_sounds = [], finished = true, restart = true, screen = "FrontAndSprites" }
 
 [[vector]]
@@ -498,11 +498,12 @@ after = { phase = "Arriving", placed = false, n = 0, arrival = { way = "Up", vie
 # placed: the view's pixel plus her old pixel mod 256; the tiles fetched
 id = "place-right"
 source = "constructed"
-entries = ["WhereSheLands", "Arriving"]
+entries = ["WhereSheLands", "Arriving", "ArrivingMusic"]
 before = { phase = "Arriving", placed = false, n = 0, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 1 }
 her = ["00EC.C800", "0194.FFFF"]
 seen = ["00EC", "0194"]
 camera = ["0004.D900", "0000.A400"]
+inputs = { room_music = { set = "Lair", track = "Fight" } }
 after = { phase = "Arriving", placed = true, n = 1, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 1, her = ["00F0.C800", "0094.FFFF"], seen = ["00F0", "0094"], camera = ["0004.D900", "0000.A400"], runs = [], sounds = [], her_sounds = [], finished = true, restart = false }
 
 [[vector]]
@@ -877,6 +878,18 @@ seen = ["0080", "0094"]
 camera = ["0000.8000", "0000.2400"]
 inputs = { music = { set = "Station", track = "Theme" }, room_music = { track = "Theme" } }
 after = { phase = "Music", started = true, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 64, her = ["0080.4000", "0094.FFFF"], seen = ["0080", "0094"], camera = ["0000.8000", "0000.2400"], runs = [], sounds = [], music = ["Track(Theme) After(8)"], her_sounds = [], finished = true, restart = true, screen = "FrontAndSprites" }
+
+[[vector]]
+# no set current and the room names none: its track, the one playing, is not asked
+id = "music-track-no-set-none"
+source = "constructed"
+entries = ["ArrivingMusic"]
+before = { phase = "Music", started = false, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 64 }
+her = ["0080.4000", "0094.FFFF"]
+seen = ["0080", "0094"]
+camera = ["0000.8000", "0000.2400"]
+inputs = { music = { set = "None", track = "Theme" }, room_music = { track = "Theme" } }
+after = { phase = "Music", started = true, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 64, her = ["0080.4000", "0094.FFFF"], seen = ["0080", "0094"], camera = ["0000.8000", "0000.2400"], runs = [], sounds = [], her_sounds = [], finished = true, restart = true, screen = "FrontAndSprites" }
 
 [[vector]]
 # the room's track is silence: it is asked though the music is silent

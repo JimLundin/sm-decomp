@@ -500,9 +500,9 @@ Cells: phase, frames of work, next phase
 ### Landing
 - kind: mechanic.
 - summary: she settles across on the first frame of work after the slide and the animated tiles
-  run once on the second; the next room's track starts on the first frame of work after those
-  two that finds the music ready; she steps clear on the frame of work after it starts, and the
-  fade in begins on the next.
+  run once on the second; the first frame of work after those two that finds the music ready
+  asks for the next room's track, if it names one (`ArrivingMusic`); she steps clear on the frame
+  of work after it, and the fade in begins on the next.
 - params: none.
 - switch: Fixed.
 - `Landing(0)` → she settles across (`WhereSheLands`); `Landing(1)` [land-right]
@@ -530,13 +530,16 @@ Cells: phase, frames of work, next phase
 - The same, the room names the current set, or no set → nothing is asked [music-set-same,
   music-set-none]
 - `Music { started: false }`, the music ready, the room names a track `t` → `t` is asked
-  (`Track(t)`, `After(8)`), unless the room names the current set and `t` is the current track
-  [music-ready, music-track-same, music-track-no-set]
+  (`Track(t)`, `After(8)`), unless the room's set is the current set, none being none, and `t` is
+  the current track [music-ready, music-track-same, music-track-no-set, music-track-no-set-none]
 - The same, the room's track silence → silence is asked (`Silence`, `After(8)`), whatever is
   current [music-silence]
 - The same, the room names no track → nothing is asked [music-track-none]
-- So a room that names no set never finds its track already playing: its track is asked even
-  when it is the current one [music-track-no-set].
+- So a room that names no set finds its track already playing only while no set is current: with
+  a set current, its track is asked even when it is the current one [music-track-no-set,
+  music-track-no-set-none].
+- Only `Arriving` with `n` 1 on a ready turn asks for the set: a pending turn, and `Arriving` with
+  `n` 0, ask for nothing [work-pending-slide, place-right]
 - checked: oracle (the 17 cached passages: the set asked in the one passage whose room names a
   set not current, Ridley's room; the track asked in the three whose room names a track and no
   set and in Ridley's room's silence; nothing asked in the passage into a room naming the set

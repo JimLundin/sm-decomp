@@ -427,12 +427,14 @@ Listed alphabetically: the order is §3's and §6's.
   its family, its place and the family's own parameter. The giving is the old room's actors'
   going: they all go as it is given [RL-actors-order, RL-start-whole, RL-passage-whole].
 - A passage's load → the number the families draw from is the one the shared random sequence
-  gives when the room's actors are placed in the game: as the passage asks for the room's music
-  set, on `Arriving`'s second frame of work (world-doors), three frames of work after the load's.
-  The game draws once from the shared random sequence as each frame of work starts (the random
-  numbers' owner, G2; shared-random's `AdvanceRandom` is the draw), and nothing else draws from it
-  in between, so it is the shared random number as the load's frame of work holds it, after that
-  frame's own draw, stepped three times [RL-actors-order, RL-passage-whole].
+  gives when the game places the room's actors: as the passage asks for the room's music set, on
+  world-doors' `Arriving` with `n` 1. world-doors' course puts three frames of work between its
+  load (`BeforeTheSlide(1)`) and that one: `BeforeTheSlide(2)`, `Arriving` with `n` 0 and
+  `Arriving` with `n` 1 (`PassageLoad`). The game draws once from the shared random sequence as
+  each frame of work starts (the game's schedule of draws, which no spec states yet: Open
+  question 15), and on every cached passage nothing else draws from it in between, so it is the
+  shared random number as the load's frame of work holds it, after that frame's own draw, stepped
+  once for each of those three [RL-actors-order, RL-passage-whole].
 - A start load → the number the families draw from is the shared random number as the start's
   turn holds it [RL-colours-overlap, RL-start-whole, RL-actors-draw-start].
 - The population's order is the room's actors' own order from then on: the first entry acts
@@ -565,6 +567,8 @@ states them as this mechanism's rows without changing that spec's behaviour.
   `RoomLoadResetsView`, `RoomLoadLaysOutCells`, `RoomLoadMapsRoom`, `RoomLoadFetchesTiles`,
   `RoomLoadLetsGo`, `RoomLoadSetsUp`, `RoomLoadColours`, `RoomLoadPlacesActors`,
   `RoomLoadAsksMusic`) [RL-passage-whole, RL-actors-order, RL-screens-table].
+- The room's actors draw as the game places them, on world-doors' `Arriving` with `n` 1, three
+  frames of work after the load's (`RoomLoadPlacesActors`) [RL-actors-order].
 - So from that frame on the room is whole: the slide shows it, and her placing, the blocks'
   run as the slide ends, the animated tiles and the fade in read it (world-doors' `Building`).
   The original builds it over three frames of work; the cuts between them are LEGACY's ("a
@@ -676,6 +680,10 @@ family's is its own spec's: for the Ceres family, boss-ceres-ridley §22.5 (`Pop
 colours its stage gives; Ridley placed or not by the run, and the stage he sets; a vent's facing,
 mount and draw; the shaft's overlay, an actor of its own; the station's actors its answer leaves as
 `actors`' State; and its `Unsupported`, for a mounted vent outside the escape.
+
+**The reply's draws.** `actors::PopulationReply`'s draws: a count of the numbers the families
+drew, 0 to the population's entries (each Ceres entry draws at most once, a vent once), a `u16`;
+the round replaces the reply's random number with it.
 
 **Types the round reshapes in `actors`.** It drops the entry's slot (`actors::ActorSlot`) and
 `actors::Population`'s first slot, since the entries' order is the population's order;
@@ -793,3 +801,9 @@ hold the evidence.
 15. The colours by owner: `render::palette::ColourOwner`, `render::palette::SpriteSet` and
     `render`'s sharing rule are to add; the round adds the owner-keyed input to `render` first,
     and #1450's palette item covers the rest of `render::palette`. Owner: `render`.
+
+15. The game's schedule of draws from the shared random sequence: one as each frame of work
+    starts, which shared-random leaves to the game and no spec states. `RoomLoadPlacesActors`
+    relies on it, and on no other draw falling between a passage's load and the frame its
+    actors are placed (true on the 17 cached passages; a room whose setup or objects draw would
+    break it). Owner: the root names one (G2).

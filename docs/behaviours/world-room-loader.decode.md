@@ -37,7 +37,11 @@ palette (`$7E:C200..C3FF`), the enemy population in its order (`$0F78` onward, o
 entry, slot order being the population's), and the HUD map place, at the load's cut and from the end
 of the original's contents work on. The colours the loading writes straight to the palette while the
 screen is dark (the beam's) are compared with the palette, not masked. Music is not compared: no
-content holds it yet (gaps); once it does, the passage's music requests are world-doors'.
+content holds it yet (gaps); once it does, the passage's music requests are world-doors'. The
+families' draws (#1451): the integrator compares `$05E5` and each vent's wait `$0FAE` at the first
+record after `$E4A9` runs (`$099C` = `$E659`) on `chain-any-0008-E021`, `chain-any-0009-DFD7` and
+`chain-any-0010-DF8D` (records 220, 287 and 235), so the oracle claim of `RoomLoadPlacesActors` is a
+replay check.
 
 **Cuts between the load and the end of the original's work.** The engine makes the whole room
 on the frame the passage's load is ready: the record whose door function has just run `$E36E`.
