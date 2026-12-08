@@ -1,5 +1,5 @@
 use collision::{
-    Centre, ContactBox, ContactConditions, DoorContact, ProtectionFrames, Radii, ShotBody,
+    Centre, ContactBox, ContactConditions, ContactShot, DoorContact, ProtectionFrames, Radii,
     ShotCount, consumption,
 };
 use serde::Deserialize;
@@ -91,15 +91,15 @@ enum Shot {
 }
 
 impl Shot {
-    const fn body(self) -> ShotBody {
+    const fn contact(self) -> ContactShot {
         match self {
-            Self::Free {} => ShotBody::Free,
-            Self::Impact {} => ShotBody::Impact,
+            Self::Free {} => ContactShot::Free,
+            Self::Impact {} => ContactShot::Impact,
             Self::Power {
                 centre,
                 radius,
                 consumed,
-            } => ShotBody::Power {
+            } => ContactShot::Power {
                 figure: figure(centre, radius),
                 consumed,
             },
@@ -146,7 +146,7 @@ const fn figure(centre: [u16; 2], radius: [u16; 2]) -> ContactBox {
 }
 
 fn run_vector(vector: &Vector) {
-    let mut shots = vector.shots.map(Shot::body);
+    let mut shots = vector.shots.map(Shot::contact);
     let door = vector.door.contact();
     let facts = vector.conditions.facts();
     for _ in 0..vector.repeat.unwrap_or(1) {
@@ -164,10 +164,10 @@ fn run_vector(vector: &Vector) {
             .find(|(number, _)| Some(*number) == slot);
         if let Some((_, body)) = returned {
             assert!(
-                matches!(body, ShotBody::Power { .. }),
+                matches!(body, ContactShot::Power { .. }),
                 "returned slot must hold Power"
             );
-            if let ShotBody::Power { consumed, .. } = body {
+            if let ContactShot::Power { consumed, .. } = body {
                 *consumed = true;
             }
         }

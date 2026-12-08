@@ -1,9 +1,11 @@
 #![cfg(not(doctest))]
 
+use serde::{Deserialize, Serialize};
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ProtectionFrames(pub u16);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ShotCount(pub u16);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -66,7 +68,7 @@ impl ContactConditions {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ShotBody {
+pub enum ContactShot {
     Free,
     Impact,
     Power { figure: ContactBox, consumed: bool },
@@ -102,14 +104,14 @@ pub fn consumption<Slot>(
     conditions: ContactConditions,
     door: DoorContact,
     count: ShotCount,
-    shots: impl IntoIterator<Item = (Slot, ShotBody)>,
+    shots: impl IntoIterator<Item = (Slot, ContactShot)>,
 ) -> Option<Slot> {
     let door_box = conditions.allowed_box(door, count)?;
     shots.into_iter().find_map(|(slot, body)| match body {
-        ShotBody::Power {
+        ContactShot::Power {
             figure,
             consumed: _,
         } => figure.overlaps_door(door_box).then_some(slot),
-        ShotBody::Free | ShotBody::Impact => None,
+        ContactShot::Free | ContactShot::Impact => None,
     })
 }
