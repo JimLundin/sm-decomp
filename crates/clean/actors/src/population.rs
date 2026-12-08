@@ -8,8 +8,6 @@ pub use exchange::{
 use crate::ceres::actors::StationActors;
 use crate::ceres::placing::{CeresPlacing, PopulationColourSets, place_population};
 
-/// The population given: the old room's actors all go as it is given (`ActorsLeave`), then
-/// each family places its own entries, in the population's order.
 #[must_use]
 pub fn answer_population(
     population: &Population,
