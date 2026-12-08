@@ -13,7 +13,6 @@ use data::plm::{PlmKind, PlmPopulation};
 use data::room::RoomKey;
 use enum_map::EnumMap;
 use render::{ActorOwner, ColourOwner, OwnerSets, RowColours, SeenColours, SpriteSet, TileColours};
-use rooms::NamedStart;
 use rooms::loader::{
     BeamColours, ConditionalVersion, DoorwayPlan, EachSuitColours, FlashbackRooms, HerColours,
     LoaderContent, NamedPlace, RoomId, RoomPlan, SpeciesRow, StartPlace, StartPlacePlan,
@@ -67,7 +66,7 @@ pub fn loader_content(
         };
         for (name, key) in &rooms.starts.named {
             if *key == place.key {
-                named_starts[named_start(*name)] = Some(named);
+                named_starts[*name] = Some(named);
             }
         }
     }
@@ -143,13 +142,6 @@ pub fn flashback_rooms(intro: &IntroRooms) -> Result<FlashbackRooms, ContentFaul
             .content()
             .ok_or(ContentFault::FlashbackRoom)?,
     })
-}
-
-const fn named_start(name: data::assets::start::NamedStart) -> NamedStart {
-    match name {
-        data::assets::start::NamedStart::LandingSite => NamedStart::LandingSite,
-        data::assets::start::NamedStart::StationStart => NamedStart::StationStart,
-    }
 }
 
 fn start_place(place: &data::assets::start::StartPlace) -> StartPlacePlan {

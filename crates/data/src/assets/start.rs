@@ -1,5 +1,6 @@
 use crate::assets::art::{Cell, RowColours};
 use crate::room::{Area, DoorKey, RoomKey};
+pub use rooms::NamedStart;
 pub use types::{Flip, Look, Picture};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -20,12 +21,6 @@ pub struct StartPlace {
     pub doorway: Option<DoorKey>,
     pub view: (u16, u16),
     pub her: (u16, u16),
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum NamedStart {
-    LandingSite,
-    StationStart,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
