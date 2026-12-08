@@ -7659,3 +7659,108 @@ source = "chain-any-0010-DF8D:239"
 entries = ["MountedVentParticipation"]
 input = { offered = true, mount = [94, 108], camera = [0, 512], phase = "Placed", remaining = 11 }
 after = { participation = "Skipped", shown = false, touch = false }
+
+# [[population]]: the family's answer to the room loader's population (spec §22.5).
+# - stage: the station's stage as the run gives it, "Calm", "Escape" or "Getaway"; beaten:
+#   Ridley beaten; random: the shared random number given with the population, decimal.
+# - population, in order, each entry's slot its index: { door = kind } with kind one of "Door",
+#   "RidleyDoor", "ShaftDoor", "GetawayWall", "Overlay", with facing ("Left" or "Right") for
+#   "Door" and side for "GetawayWall"; { vent = facing }, facing one of "Down", "Left",
+#   "Right", "Up", "ShaftLeft", "ShaftRight"; { ridley = true }. Places are outside every
+#   assertion.
+# - after: placed, in slot order, each { slot, actor, facing (doors and vents), phase, wait
+#   (when its phase has one), mounted (vents), upload (the overlay's tiles asked for) };
+#   stage, as the placing leaves it; random, the number in the reply; reply, the colours in
+#   order, each { row (sprite row), from (first colour), colours }: "Calm" or "Escape" (the
+#   doors' set), "RoomContent" (his room's content for that row) or "Black"; unsupported,
+#   true when the family refuses the population (default false).
+
+[[population]]
+id = "P-door-escape"
+source = "constructed"
+entries = ["PopulationStage", "PopulationPlaced", "PopulationColours"]
+stage = "Escape"
+beaten = true
+random = 19
+population = [{ door = "Door", facing = "Left" }]
+after = { placed = [{ slot = 0, actor = "Door", facing = "Left", phase = "Placed", wait = 1 }], stage = "Escape", random = 19, reply = [{ row = 7, from = 1, colours = "Escape" }] }
+
+[[population]]
+id = "P-kinds"
+source = "constructed"
+entries = ["PopulationPlaced", "PopulationColours"]
+stage = "Calm"
+beaten = false
+random = 19
+population = [{ door = "ShaftDoor" }, { door = "GetawayWall", side = "Left" }, { door = "GetawayWall", side = "Right" }, { door = "Door", facing = "Right" }]
+after = { placed = [{ slot = 0, actor = "ShaftDoor", facing = "Left", phase = "Placed", wait = 1 }, { slot = 1, actor = "GetawayWall", facing = "Left", phase = "Placed", wait = 1 }, { slot = 2, actor = "GetawayWall", facing = "Right", phase = "Placed", wait = 1 }, { slot = 3, actor = "Door", facing = "Right", phase = "Placed", wait = 1 }], reply = [{ row = 7, from = 1, colours = "Calm" }, { row = 7, from = 1, colours = "Calm" }, { row = 7, from = 1, colours = "Calm" }, { row = 7, from = 1, colours = "Calm" }] }
+
+[[population]]
+id = "P-ridley-stage"
+source = "constructed"
+entries = ["PopulationStage", "PopulationPlaced", "PopulationColours"]
+stage = "Escape"
+beaten = false
+random = 19
+population = [{ ridley = true }, { door = "Door", facing = "Left" }]
+after = { placed = [{ slot = 0, actor = "Ridley", phase = "Holding" }, { slot = 1, actor = "Door", facing = "Left", phase = "Placed", wait = 1 }], stage = "Calm", reply = [{ row = 3, from = 0, colours = "RoomContent" }, { row = 2, from = 0, colours = "RoomContent" }, { row = 7, from = 1, colours = "Black" }, { row = 7, from = 1, colours = "Calm" }] }
+
+[[population]]
+id = "P-ridley-beaten"
+source = "constructed"
+entries = ["PopulationPlaced", "PopulationColours"]
+stage = "Calm"
+beaten = true
+random = 19
+population = [{ ridley = true }, { door = "RidleyDoor" }]
+after = { placed = [{ slot = 1, actor = "RidleyDoor", facing = "Right", phase = "Placed", wait = 1 }], stage = "Calm", reply = [{ row = 2, from = 1, colours = "Calm" }] }
+
+[[population]]
+id = "P-overlay-escape"
+source = "constructed"
+entries = ["PopulationStage", "PopulationPlaced"]
+stage = "Escape"
+beaten = true
+random = 19
+population = [{ door = "Overlay" }, { door = "ShaftDoor" }]
+after = { placed = [{ slot = 0, actor = "Overlay", phase = "Opening", upload = true }, { slot = 1, actor = "ShaftDoor", facing = "Left", phase = "Placed", wait = 1 }], reply = [{ row = 7, from = 1, colours = "Escape" }, { row = 7, from = 1, colours = "Escape" }] }
+
+[[population]]
+id = "P-overlay-calm"
+source = "constructed"
+entries = ["PopulationPlaced", "PopulationColours"]
+stage = "Calm"
+beaten = false
+random = 19
+population = [{ door = "Overlay" }]
+after = { placed = [], reply = [{ row = 7, from = 1, colours = "Calm" }] }
+
+[[population]]
+id = "P-vents-draw"
+source = "constructed"
+entries = ["PopulationPlaced", "PopulationColours"]
+stage = "Calm"
+beaten = false
+random = 19
+population = [{ vent = "Up" }, { vent = "Right" }]
+after = { placed = [{ slot = 0, actor = "Vent", facing = "Up", mounted = false, phase = "Placed", wait = 17 }, { slot = 1, actor = "Vent", facing = "Right", mounted = false, phase = "Placed", wait = 2 }], random = 2113, reply = [] }
+
+[[population]]
+id = "P-vent-mounted"
+source = "constructed"
+entries = ["PopulationPlaced"]
+stage = "Escape"
+beaten = true
+random = 19
+population = [{ door = "Overlay" }, { vent = "ShaftLeft" }]
+after = { placed = [{ slot = 0, actor = "Overlay", phase = "Opening", upload = true }, { slot = 1, actor = "Vent", facing = "Left", mounted = true, phase = "Placed", wait = 17 }], random = 368 }
+
+[[population]]
+id = "P-vent-unsupported"
+source = "constructed"
+entries = ["PopulationUnsupported"]
+stage = "Calm"
+beaten = false
+random = 19
+population = [{ vent = "ShaftRight" }]
+after = { unsupported = true, placed = [], random = 19, reply = [] }
