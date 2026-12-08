@@ -43,8 +43,8 @@ entry here becomes landed.
 | A wait in frames, `types::wait` | when a countdown runs out, using a checked range for its count | `types::wait` | #1161, #1216 | planned | a countdown with the same expiry rule |
 | Checked ranges, `Bounded<Storage, MIN, MAX>` | the checked number behind a domain quantity | `types::bounded` | #1216 | landed | a scalar with its own range check |
 | The HUD's inputs, `types::hud` | what the HUD reads each frame: energy, reserve, ammunition, status | `types::hud` | #1161 | planned | a copy of the HUD's inputs |
-| Actor slots, `Slots<P>` | the slot store of one actor family and its spawn and despawn rule | `types::slots` | #1177 | planned | a slot store, pool or spawn list |
-| The actor turn, `ActorTurn` | one actor's turn and its result: touches, shakes, sounds | `types::actor` | #1177 | planned | a turn method, result struct or fold per actor kind |
+| Actor slots, `Slots<P>` | the slot store of one actor family and its spawn and despawn rule | `actors` | #1177 | planned | a slot store, pool or spawn list |
+| The actor turn, `ActorTurn` | one actor's turn and its result: touches, shakes, sounds | `actors` | #1177 | planned | a turn method, result struct or fold per actor kind |
 | Phase tables, `types::phase` | a chain of phase rows: what each plays and when it exits | `types::phase` | #1175 | planned | a stage or phase enum with its own stepper, or a count per phase |
 | Sound cues, `CueKey` and the cue bank | a cue's key, and its group, protection and clip as a bank row | `types::cue`, `sound::audio` | #1173 | planned | a sound enum, channel or queue number, or a per-sound allowance |
 | The music request, `MusicRequest` | a change of music and its delay, the requests waiting, and the reply `MusicReply`; spec [audio-music-request](../behaviours/audio-music-request.md) | `sound` | #1438 | planned | its own music request, delay or "track waits" reply |
@@ -52,7 +52,7 @@ entry here becomes landed.
 | Sets of her poses, `PoseSet` | a set of poses, matched on each of a pose's parts | `types` | #1174 | planned | a pose matcher or a table of pose classes |
 | Her dress, `Dress`, and the medium, `Felt` | her suit and spin from her items, and the medium as her suit feels it | `types::dress`, `types::medium` | #1172 | planned | its own suit or spin from items, or a liquid table |
 | The plane's transform, `render::plane` | the rotated and zoomed plane's pose and its transform | `render::plane` | #1182 | landed | a rotate-and-zoom matrix, a sine table or a plane pose type |
-| Collision boxes and overlap rules, `types::collision` | boxes, edges and the three overlap rules | `types::collision` | #1176 | planned | its own hitbox, contact box table or overlap test |
+| Collision boxes and overlap rules, `collision` | boxes, edges and the three overlap rules; `Hitbox` stays in `types` | `collision` | #1176 | planned | its own hitbox, contact box table or overlap test |
 | The weapon table, `WeaponRow` | each beam, missile and bomb as a row with its motion | `types::weapons` | #1171 | planned | a fire, flight or burst function per weapon, or a match on the weapon's kind |
 | The behaviour catalogue, read from the spec | the behaviour entries, read from the spec by one test per crate | `vector_file::spec` | #1183 | landed | a catalogue struct of its own |
 | The State codec, `canonical` | every State's bytes, through serde | `canonical` | #1192 | landed | a codec, shape pin or field diff of its own |
@@ -118,9 +118,9 @@ slope cell holds its resolved `TerrainGeometry` and its flag. Checkpoints keep t
 
 ### Actor slots and the actor turn: `Slots<P>` and `ActorTurn` (#1177)
 
-- **Lives in** crates/clean/types/src/slots.rs (planned) and
-  crates/clean/types/src/actor.rs (planned). A family's own actors stay in its domain, such as
-  the station's in `boss_ceres_ridley`.
+- **Lives in** the area crate `actors` (crates/clean/actors, #1441), beside the families that
+  use it. Each family is a module of `actors`, such as the station's in `actors::ceres`, so a
+  room's mixed population is one plain-data store in one slot order.
 - **Holds** `Slots<P>`, one family's store with its `Pool` rule for taking and freeing a slot,
   and `ActorTurn<A>`, one actor's turn with what it touched, shook and sounded, which
   `take_turns` folds over the family.
@@ -186,13 +186,17 @@ slope cell holds its resolved `TerrainGeometry` and its flag. Checkpoints keep t
 - **Replaces** flight's and Zebes' copies of the rule, game's conversion for the explosion, and
   three pose types. About -190 lines.
 
-### Collision boxes and overlap rules: `types::collision` (#1176)
+### Collision boxes and overlap rules: `collision` (#1176)
 
-- **Lives in** crates/clean/types/src/collision.rs (planned), with `Hitbox` moved there.
-- **Holds** `Hitbox`, `Edges`, `FigureBox` and the three overlap rules: radii that overlap, radii
-  that overlap across the wrap, and edges that touch. The observer's entries go in
-  docs/behaviours/contact.md (planned).
-- **Replaces** enemy_interactions' `Centre`, `Radii` and `ContactBox`, the tail's `within`,
+- **Lives in** the area crate `collision` (crates/clean/collision, #1441), which depends on
+  `types` only and keeps no State. `Hitbox` stays in `types`, because `types::World` names it
+  for the solid actors movement reads. Contact with the room's cells stays on `types::World` and
+  `tilemap`; `collision` covers body against body.
+- **Holds** `Edges`, `FigureBox` and the three overlap rules: radii that overlap, radii that
+  overlap across the wrap, and edges that touch; the gate that says who can be touched; the
+  first overlapping shot; and one hit on her per frame. The turn loop in `actors` calls them for
+  each actor in turn order. The entries are in [contact](../behaviours/contact.md).
+- **Replaces** `collision`'s `Centre`, `Radii` and `ContactBox`, the tail's `within`,
   `reach.rs` and `BOX_RADIUS`, and with #1161's figures, Ridley's art types. About -260 lines.
 
 ### The weapon table: `WeaponRow` (#1171)

@@ -10,7 +10,7 @@ description = "Production clean model ownership and exact output encoding"
 session = { path = "../clean/session" }
 canonical = { path = "../canonical" }
 sound = { path = "../clean/sound" }
-boss_ceres_ridley = { path = "../clean/boss_ceres_ridley" }
+actors = { path = "../clean/actors" }
 tilemap = { path = "../clean/tilemap" }
 camera = { path = "../clean/camera" }
 rooms = { path = "../clean/rooms" }
@@ -18,7 +18,7 @@ effects = { path = "../clean/effects" }
 hud = { path = "../clean/hud" }
 save_files = { path = "../clean/save_files" }
 player = { path = "../clean/player" }
-enemy_interactions = { path = "../clean/enemy_interactions" }
+collision = { path = "../clean/collision" }
 shared_random = { path = "../clean/shared_random" }
 render = { path = "../clean/render" }
 projectiles = { path = "../clean/projectiles" }

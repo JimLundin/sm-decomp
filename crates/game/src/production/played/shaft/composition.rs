@@ -8,8 +8,8 @@ use crate::production::played::{
     samus_picture::{self, BodyDraws},
     station::Enemies,
 };
-use boss_ceres_ridley::VentTurn;
-use enemy_interactions::picture::{
+use actors::ceres::VentTurn;
+use actors::ceres::picture::{
     BodyChoice, DrawView, ElevatorAtStart, PreScrollView, ShaftContribution, ShaftPicture,
     ShaftPictureOpportunity, ShaftPictureOrder, ShaftPreparation, ShaftRoute,
 };

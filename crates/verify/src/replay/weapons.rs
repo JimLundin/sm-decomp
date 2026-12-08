@@ -230,16 +230,16 @@ fn opportunity(wram: &[u8], occurrence: usize, slot: usize) -> Result<DoorOpport
         return Err(unsupported("watched single-box Ceres door actor"));
     }
     let door = if w(0x0f86)? & 0x0400 != 0 {
-        enemy_interactions::DoorContact::Passable
+        collision::DoorContact::Passable
     } else if matches!(w(0x0f8e)?, 0 | 0x804d) {
-        enemy_interactions::DoorContact::WithoutFigure
+        collision::DoorContact::WithoutFigure
     } else {
-        enemy_interactions::DoorContact::Box(enemy_interactions::ContactBox {
-            centre: enemy_interactions::Centre {
+        collision::DoorContact::Box(collision::ContactBox {
+            centre: collision::Centre {
                 x: w(0x0f7a)?,
                 y: w(0x0f7e)?,
             },
-            radii: enemy_interactions::Radii {
+            radii: collision::Radii {
                 x: w(0x0f82)?,
                 y: w(0x0f84)?,
             },
@@ -249,13 +249,13 @@ fn opportunity(wram: &[u8], occurrence: usize, slot: usize) -> Result<DoorOpport
         occurrence: ActorOccurrence(occurrence),
         actor: ActorSlotIdentity(u8::try_from(slot).map_err(|_| data_failure(None, "actor slot"))?),
         door,
-        conditions: enemy_interactions::ContactConditions {
+        conditions: collision::ContactConditions {
             actor_updates_enabled: word(wram, 0x0e4c)? != 0,
             interactions_enabled: word(wram, 0x0e12)? == 0,
             samus_time_stopped: word(wram, 0x0a78)? != 0,
             enemies_stopped_in_time: word(wram, 0x185e)? != 0,
             processing_membership: true,
-            protection_remaining: enemy_interactions::ProtectionFrames(w(0x0fa0)?),
+            protection_remaining: collision::ProtectionFrames(w(0x0fa0)?),
         },
     })
 }

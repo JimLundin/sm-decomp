@@ -3,6 +3,19 @@
 version = 4
 
 [[package]]
+name = "actors"
+version = "0.1.0"
+dependencies = [
+ "enum-map",
+ "render",
+ "serde",
+ "sound",
+ "toml",
+ "types",
+ "vector_file",
+]
+
+[[package]]
 name = "app"
 version = "0.1.0"
 dependencies = [
@@ -17,19 +30,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d2f6c7dbe95a6ed67ad9f18e57daf93a2f034c524b99fd2b76d18fdfeb6660aa"
 dependencies = [
  "hybrid-array",
-]
-
-[[package]]
-name = "boss_ceres_ridley"
-version = "0.1.0"
-dependencies = [
- "enum-map",
- "render",
- "serde",
- "sound",
- "toml",
- "types",
- "vector_file",
 ]
 
 [[package]]
@@ -56,6 +56,16 @@ name = "cfg-if"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
+
+[[package]]
+name = "collision"
+version = "0.1.0"
+dependencies = [
+ "enum-map",
+ "serde",
+ "toml",
+ "vector_file",
+]
 
 [[package]]
 name = "cpufeatures"
@@ -113,16 +123,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "enemy_interactions"
-version = "0.1.0"
-dependencies = [
- "enum-map",
- "serde",
- "toml",
- "vector_file",
-]
-
-[[package]]
 name = "enum-map"
 version = "3.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -153,12 +153,12 @@ checksum = "00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826"
 name = "game"
 version = "0.1.0"
 dependencies = [
- "boss_ceres_ridley",
+ "actors",
  "camera",
  "canonical",
+ "collision",
  "data",
  "effects",
- "enemy_interactions",
  "enum-map",
  "hud",
  "player",
@@ -566,12 +566,12 @@ dependencies = [
 name = "verify"
 version = "0.1.0"
 dependencies = [
- "boss_ceres_ridley",
+ "actors",
  "camera",
  "canonical",
+ "collision",
  "data",
  "effects",
- "enemy_interactions",
  "enum-map",
  "game",
  "hud",

@@ -47,7 +47,7 @@ use crate::production::content::MovementContent;
 use crate::production::room_loading::{self, LoadFault, Rooms};
 use crate::production::shaft::LightsFault;
 use ::hud::{FrameOutputs, HerMap, HudPictures};
-use boss_ceres_ridley::{Lights, RidleyContent, RidleyPlacing, RidleyRun};
+use actors::ceres::{Lights, RidleyContent, RidleyPlacing, RidleyRun};
 use passage::Passing;
 use player::PlayerReport;
 use player::appearance::Figure;
@@ -88,7 +88,7 @@ pub struct Rules {
     pub doors: rooms::doors::Rules,
     pub health: player::health::HealthRules,
     pub hud: ::hud::Rules,
-    pub ceres: boss_ceres_ridley::Rules,
+    pub ceres: actors::ceres::Rules,
     pub arrival: scenes::arrival::Rules,
 }
 
@@ -123,12 +123,12 @@ pub struct Outputs {
     pub health: Option<PlayedFrame>,
     pub hud: Option<FrameOutputs>,
     pub opening_hud: Option<::hud::UpperRow>,
-    pub ceres_doors: Vec<boss_ceres_ridley::Run>,
+    pub ceres_doors: Vec<actors::ceres::Run>,
     pub lights: Option<Lights>,
-    pub shaft_overlay_placement: Option<boss_ceres_ridley::OverlaySpriteUpload>,
-    pub shaft_actors: Option<boss_ceres_ridley::OverlayTurn>,
+    pub shaft_overlay_placement: Option<actors::ceres::OverlaySpriteUpload>,
+    pub shaft_actors: Option<actors::ceres::OverlayTurn>,
     pub shaft_sound_offer: Option<sound::Offer>,
-    pub elevator_reach: Option<boss_ceres_ridley::ElevatorLock>,
+    pub elevator_reach: Option<actors::ceres::ElevatorLock>,
     pub next_mode: Option<session::mode::ModeKind>,
     pub ridley: Option<RidleyRun>,
     pub warning: Option<warning::Output>,
@@ -454,7 +454,7 @@ impl State {
         samus: &mut player::movement::Samus,
         inputs: &Inputs,
         content: &Content,
-    ) -> Result<Option<boss_ceres_ridley::ElevatorLock>, Fault> {
+    ) -> Result<Option<actors::ceres::ElevatorLock>, Fault> {
         let Some(shaft) = &mut enemies.shaft else {
             return Ok(None);
         };
@@ -463,12 +463,12 @@ impl State {
         let reach = shaft.late_turn(start, track, samus, self.samus.movement.choices.latest)?;
         if let Some(reach) = reach {
             let clip = match reach.animation {
-                boss_ceres_ridley::ElevatorAnimation::StartStanding => {
+                actors::ceres::ElevatorAnimation::StartStanding => {
                     player::appearance::StandingClip::Starts {
                         start_slowdown: inputs.liquid.start_slowdown,
                     }
                 }
-                boss_ceres_ridley::ElevatorAnimation::Preserve => {
+                actors::ceres::ElevatorAnimation::Preserve => {
                     player::appearance::StandingClip::Keeps
                 }
             };
@@ -589,7 +589,7 @@ impl State {
     }
     fn shaft_outputs(
         &mut self,
-        turn: Option<boss_ceres_ridley::OverlayTurn>,
+        turn: Option<actors::ceres::OverlayTurn>,
         doors: &rooms::doors::Report,
         passing: &Passing,
     ) -> Result<Option<sound::Offer>, Fault> {
@@ -640,7 +640,7 @@ impl State {
         }
         if let Some(placing) = ridley {
             self.meet_the_boss(placing, content, rules);
-            let boss_ceres_ridley::ShakeStop = placing.shake;
+            let actors::ceres::ShakeStop = placing.shake;
             quake::stop(&mut quake);
         }
         quake
@@ -678,7 +678,7 @@ impl State {
         moved: &mut player::movement::Samus,
         report: &rooms::doors::Report,
         rules: &Rules,
-    ) -> boss_ceres_ridley::PadAndCover {
+    ) -> actors::ceres::PadAndCover {
         if report.runs[Activity::Projectiles] {
             self.station.pad(moved, rules)
         } else {
