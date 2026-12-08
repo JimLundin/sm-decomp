@@ -61,7 +61,7 @@ in `crates/game/src/production/world.rs`,
 with the raising of that question after the step (played/samus.rs, at the frame's two steps;
 played/intro_rooms.rs; `connected.rs`): a refused frame reaches the caller with its question and
 the room's reason instead. The other adapters that implement `types::World` change with it:
-played/intro_rooms.rs' `Populated`; played/ceres_doors.rs' `WithDoors`; and verify's
+played/ceres_doors.rs' `WithDoors`; and verify's
 replay/native_search.rs `Guard`. Under spans world-blocks' count decides which cell is outside: a
 cell past the right edge that it counts into the next row is answered as that row's cell, and
 game keeps no coordinate check of its own (#1458).
