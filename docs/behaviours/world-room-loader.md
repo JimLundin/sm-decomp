@@ -38,10 +38,10 @@ the intro rooms and the landing load, whose load sequences become its rows (§5)
   landing load's receipts are (world-landing-load's `LoadProgresses`). Its values, in order: `Setup`
   (the actors' part not begun); `Gone(n)`, the old actors in the first `n` slots gone, `n` from 1 to
   the old room's actor count; `Graphics` (every old actor gone and the new graphics fetched);
-  `Placed(n)`, the first `n` entries of the population placed, `n` from 1 to the population's count;
-  `Done`. Precondition: it reads `Done` by the frame the passage's slide ends, and `Done` at once
-  for a start, so a start's `PlaceActors` never holds inside its one turn. It arrives as this type;
-  §4 states how it is read at a cut.
+  `Placed(n)`, the first `n` entries of the population placed, `n` from 1 to the population's count
+  less one (every entry placed reads `Done`); `Done`. Precondition: it reads `Done` by the frame the
+  passage's slide ends, and `Done` at once for a start, so a start's `PlaceActors` never holds
+  inside its one turn. It arrives as this type; §4 states how it is read at a cut.
 - Which version of the room loads: run-progress's
   [RoomStates](run-progress.md#roomstates), asked with `session::progress::EnteredRoom` and
   answered with `session::progress::Version`.
@@ -146,7 +146,7 @@ save and restore a load that a cut interrupts. A flashback's load remembers less
 | load kind | `Passage` with its doorway, or `Start` with its request (§3) | every entry |
 | destination | a room (`rooms::RoomId`) and its version | RoomLoadChoosesVersion, every part |
 | entrance | the doorway she came by; or the start's entrance, a doorway or a start place | RoomLoadChoosesVersion, RoomLoadSetsUp |
-| where the load stands | its script's `types::program` cursor (§3), 0 to the script's length less one; and within the actors' step how far it has got, one of `rooms::RoomLoadProgress`'s values (`Setup`, `Gone(n)` with `n` from 1 to the old room's actor count, `Graphics`, `Placed(n)` with `n` from 1 to the population's count, `Done`); and the population's entries given so far, and whether their reply has come | RoomLoadOrder |
+| where the load stands | its script's `types::program` cursor (§3), 0 to the script's length less one; and within the actors' step how far it has got, one of `rooms::RoomLoadProgress`'s values (`Setup`, `Gone(n)` with `n` from 1 to the old room's actor count, `Graphics`, `Placed(n)` with `n` from 1 to the population's count less one, `Done`); and the population's entries given so far, and whether their reply has come | RoomLoadOrder |
 
 ### What the load leaves
 
