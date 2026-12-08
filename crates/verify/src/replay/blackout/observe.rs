@@ -257,7 +257,10 @@ fn requests(out: &Output, capacity: u16) -> Vec<u8> {
             Request::DisableShaftInterrupts => req.push(3),
             Request::PrepareSpriteOnly => req.push(4),
             Request::CaptureEscapeSave(_) => req.push(5),
-            Request::StopMusic(delay) => req.extend([6, delay.0]),
+            Request::Music(request) => req.extend([
+                6,
+                u8::try_from(request.delay.passes().get()).unwrap_or(u8::MAX),
+            ]),
             Request::Silence(channel) => req.push(match channel {
                 SoundChannel::One => 7,
                 SoundChannel::Two => 8,

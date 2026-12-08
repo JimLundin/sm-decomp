@@ -1,10 +1,11 @@
 #![cfg(test)]
 
 use serde::Deserialize;
+use sound::{MusicChange, MusicDelay, MusicRequest, MusicSet, MusicTrack};
 
 use scenes::title::{
     ControllerButton, DemoCountdown, DemoWait, FadeCount, FrameEnd, LeavePace, Level, Levels,
-    Rules, ScreenLight, TitleStage, TitleState, TuneRequest, UnsupportedStage, end_frame,
+    Rules, ScreenLight, TitleStage, TitleState, UnsupportedStage, end_frame,
 };
 
 #[derive(Deserialize)]
@@ -126,12 +127,15 @@ const fn stage_name(stage: TitleStage) -> &'static str {
     }
 }
 
-fn tune(name: &str) -> TuneRequest {
-    match name {
-        "title-music" => TuneRequest::TitleMusic,
-        "opening-theme" => TuneRequest::OpeningTheme,
-        "title-theme" => TuneRequest::TitleTheme,
-        other => panic!("unknown tune {other}"),
+fn tune(name: &str) -> MusicRequest {
+    MusicRequest {
+        change: match name {
+            "title-music" => MusicChange::Set(MusicSet::TITLE),
+            "opening-theme" => MusicChange::Track(MusicTrack::OPENING_THEME),
+            "title-theme" => MusicChange::Track(MusicTrack::TITLE_THEME),
+            other => panic!("unknown tune {other}"),
+        },
+        delay: MusicDelay::Usual,
     }
 }
 
@@ -204,7 +208,7 @@ fn mismatches(vector: &Vector) -> Vec<String> {
             found.push(format!("next_dim {} != {next_dim:?}", expected.get()));
         }
     }
-    let tunes: Vec<TuneRequest> = after.requests.iter().map(|name| tune(name)).collect();
+    let tunes: Vec<MusicRequest> = after.requests.iter().map(|name| tune(name)).collect();
     if tunes != report.tunes {
         found.push(format!("requests {tunes:?} != {:?}", report.tunes));
     }

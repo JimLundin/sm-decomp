@@ -45,9 +45,9 @@
 #   letters typed as [{ letter, column, row }]; clicks, the number of clicks asked; cleared, the
 #   text cleared; caret_shown, whether the caret shows;
 #   equipment_returned, the equipment returned; equipment_lent, the equipment lent; music, the
-#   music's requests in order, each "stop", "load first", "load second", "load pages" or
-#   "play N" (play the loaded tune N frames after; a stop or a load is asked with the delay of
-#   8 frames); encounter, "start" for StartZebesFight or "end" for HideFightSamusAndShots;
+#   music's requests in order, each a sound::MusicRequest in the music bank's names:
+#   "silence", "set:opening_first", "set:opening_second", "set:intro_pages" (each asked with
+#   the usual delay of 8), or "track:T N" (the track T, asked with a delay of N); encounter, "start" for StartZebesFight or "end" for HideFightSamusAndShots;
 #   picture, "blend", "fight" or "text"; fight_lights and text_updates, boolean events.
 #   gone (optional): the parts no longer there.
 # - Discovery and delivery stages include "IntoDiscovery", "Discovery", "PageThreePending",
@@ -351,7 +351,7 @@ entries = ["PressTurnsThePage", "ScriptSteps"]
 before = { stage = "WaitingForPress", dissolve = 65535, eyes = { script = "eyes", step = 0, hold = 34 }, caret = { x = 8, y = 120, script = "caret_blink", step = -1, hold = 1 }, glows = [[21, 14, 2, 5], [20, 14, 3, 5]] }
 inputs = { press = true, scene = { caret_home = [8, 24], scripts = { eyes = [{ picture = "o", hold = 128 }], eyes_six = [{ picture = "s", hold = 64 }, { picture = "h", hold = 8 }, { picture = "t", hold = 16 }, { back = 2 }], page6 = [{ hold = 1 }, { letter = "C", column = 1, row = 4, hold = 5 }], caret_steady = [{ picture = "caret", hold = 5 }, { back = 0 }] } } }
 after = { stage = "Text", page = { script = "page6", step = 0, hold = 1 }, eyes = { script = "eyes_six", step = 0, hold = 64 }, caret = { x = 8, y = 24, script = "caret_steady", step = 0, hold = 5 }, click = false, glows = [[21, 14, 2, 4], [20, 14, 3, 4]] }
-output = { cleared = true, music = ["stop"] }
+output = { cleared = true, music = ["silence"] }
 
 [[vector]]
 id = "R-page6-caret"
@@ -439,7 +439,7 @@ source = "recorded"
 entries = ["IntroBegins"]
 before = { stage = "Begins", level = 0, screen = "Blanked", count = 0 }
 after = { stage = "OpeningLoads", dissolve = 0, height = 0, level = 0, screen = "Blanked", count = 3, click = false }
-output = { music = ["stop", "load first"], equipment_lent = true }
+output = { music = ["silence", "set:opening_first"], equipment_lent = true }
 gone = ["page", "eyes", "caret", "baby"]
 
 [[vector]]
@@ -511,7 +511,7 @@ source = "recorded"
 entries = ["OpeningUnfolds"]
 before = { stage = "OpeningPause", level = 15, screen = "Shown", wait = 1 }
 after = { stage = "FirstTune", level = 15, screen = "Shown", wait = 200 }
-output = { music = ["play 8"] }
+output = { music = ["track:captivity 8"] }
 
 [[vector]]
 id = "C-wait-zero"
@@ -519,7 +519,7 @@ source = "constructed"
 entries = ["OpeningUnfolds"]
 before = { stage = "OpeningPause", wait = 0 }
 after = { stage = "FirstTune", wait = 200 }
-output = { music = ["play 8"] }
+output = { music = ["track:captivity 8"] }
 
 [[vector]]
 id = "R-second-tune"
@@ -527,7 +527,7 @@ source = "recorded"
 entries = ["OpeningUnfolds"]
 before = { stage = "FirstTune", level = 15, screen = "Shown", wait = 1 }
 after = { stage = "SecondTuneLoads", level = 15, screen = "Shown" }
-output = { music = ["stop", "load second", "play 14"] }
+output = { music = ["silence", "set:opening_second", "track:galaxy_at_peace 14"] }
 
 [[vector]]
 id = "C-first-tune-zero"
@@ -535,7 +535,7 @@ source = "constructed"
 entries = ["OpeningUnfolds"]
 before = { stage = "FirstTune", wait = 0 }
 after = { stage = "SecondTuneLoads", wait = 65535 }
-output = { music = ["stop", "load second", "play 14"] }
+output = { music = ["silence", "set:opening_second", "track:galaxy_at_peace 14"] }
 
 [[vector]]
 id = "R-second-loaded"
@@ -604,7 +604,7 @@ entries = ["PageOneIsMadeReady", "ScriptSteps"]
 before = { stage = "PageOneMadeReady", level = 0, screen = "Blanked" }
 inputs = { scene = { caret_home = [8, 24], scripts = { eyes = [{ picture = "o", hold = 128 }, { picture = "h", hold = 10 }], caret_steady = [{ picture = "caret", hold = 5 }, { back = 0 }] } } }
 after = { stage = "PageOneLoads", dissolve = 127, height = 8, level = 0, screen = "Blanked", eyes = { script = "eyes", step = 0, hold = 128 }, caret = { x = 8, y = 24, script = "caret_steady", step = 0, hold = 5 } }
-output = { cleared = true, music = ["stop", "load pages", "play 14"], caret_shown = true }
+output = { cleared = true, music = ["silence", "set:intro_pages", "track:pages_theme 14"], caret_shown = true }
 gone = ["page"]
 
 [[vector]]

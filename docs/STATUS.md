@@ -539,7 +539,8 @@ cut 241. It holds through cut 1,004, movie frame 14,076, when the station
 dispatches the flight to Zebes. Cut 1,005 is the receiving flight boundary. The run carries the Landing Site
 destination, health, energy capacity, caption choice, palette and OAM.
 The platform supplies work completion at each cut. The music service supplies
-its busy reply after service.
+its reply after service: whether a request waits, and the current set and track named
+through the music bank. The engine does not yet hold the waiting requests.
 
 The played runs from cuts 239 and 241 check every cut from that intake, and the
 power-on run checks the same cuts. They compare the scene and its ordered

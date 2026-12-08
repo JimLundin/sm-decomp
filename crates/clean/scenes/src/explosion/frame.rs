@@ -1,12 +1,12 @@
 use crate::explosion::state::{ExplosionScene, ExplosionStage, ExplosionState};
 use render::plane::{PlaneTransform, transform};
+use sound::MusicReply;
 
 use crate::cut::CutEnd;
 use crate::explosion::draws::{self, OriginOutsideRows, SceneDraw};
 use crate::explosion::events::SceneEvent;
 use crate::explosion::{bursts, departure, opening, sky, station};
 use crate::hold::Rules;
-use crate::music::TrackReply;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PublishedPicture {
@@ -24,7 +24,7 @@ pub struct ExplosionReport {
 pub fn step(
     state: &mut ExplosionState,
     completion: CutEnd,
-    music: TrackReply,
+    music: &MusicReply,
     scene: &ExplosionScene,
     rules: Rules,
 ) -> Result<ExplosionReport, OriginOutsideRows> {
@@ -50,7 +50,7 @@ pub fn step(
 
 fn finish(
     state: &mut ExplosionState,
-    music: TrackReply,
+    music: &MusicReply,
     scene: &ExplosionScene,
     rules: Rules,
 ) -> Vec<SceneEvent> {
@@ -66,7 +66,7 @@ fn finish(
 
 fn apply_stage(
     state: &mut ExplosionState,
-    music: TrackReply,
+    music: &MusicReply,
     scene: &ExplosionScene,
     rules: Rules,
 ) -> Vec<SceneEvent> {

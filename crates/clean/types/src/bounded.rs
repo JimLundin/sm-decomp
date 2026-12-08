@@ -100,6 +100,21 @@ impl<S: Holds<MIN> + Holds<MAX>, const MIN: u16, const MAX: u16> Bounded<S, MIN,
     }
 }
 
+impl<S: Storage, const MIN: u16, const MAX: u16> Bounded<S, MIN, MAX> {
+    #[must_use]
+    pub const fn widened<const WIDE_MIN: u16, const WIDE_MAX: u16>(
+        self,
+    ) -> Bounded<S, WIDE_MIN, WIDE_MAX> {
+        const {
+            assert!(
+                WIDE_MIN <= MIN && MAX <= WIDE_MAX,
+                "a wider range holds the narrower"
+            );
+        };
+        Bounded(self.0)
+    }
+}
+
 macro_rules! storage_form {
     ($storage:ty, $number:ty, $store:path, $read:path) => {
         impl<const MIN: u16, const MAX: u16> Bounded<$storage, MIN, MAX> {

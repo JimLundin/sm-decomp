@@ -94,14 +94,14 @@ pub use pad_wait::PadWait;
 pub use phase::{Phase, Quarter, Wait};
 pub use puff::{Puff, PuffFigure, VentFacing};
 pub use ridley::{
-    Boss, CeresRidley, Drawn, GoalColours, MusicStop, RidleyDrawing, RidleyFrame, RidleyPlacing,
-    RidleyRun, RoomColours, ShakeStop,
+    Boss, CeresRidley, Drawn, GoalColours, RidleyDrawing, RidleyFrame, RidleyPlacing, RidleyRun,
+    RoomColours, ShakeStop,
 };
 pub use ridley_art::{
     ArtFigure, ArtPiece, BodyPart, LinkFigure, PictureFigure, PiecePalette, PieceSize, PieceX,
     RidleyArt, TIP_LOOKS, WING_BEATS, WingFigures,
 };
-pub use ridley_phase::{Attack, CoastRuns, FightMusic, FlightPhase, RidleyPhase, RoarSound};
+pub use ridley_phase::{Attack, CoastRuns, FlightPhase, RidleyPhase, RoarSound};
 pub use ridley_picture::{
     BodyDraw, BodyShake, BodyShakeFrames, DoorBeside, DrawnPiece, HisPicture, PictureDraw,
     RoomAsDrawn,
@@ -134,8 +134,7 @@ pub use waking::{
     RoarWait,
 };
 pub use warning::{
-    CountdownStart, EscapeActivation, EscapeTrack, WarningEffects, WarningInputs, WarningStroke,
-    step_warning,
+    CountdownStart, EscapeActivation, WarningEffects, WarningInputs, WarningStroke, step_warning,
 };
 pub use warning_picture::{
     PositionedGlyph, WarningArtUpdate, WarningColourPair, WarningColourWrite, WarningContent,

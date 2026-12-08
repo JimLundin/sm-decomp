@@ -20,8 +20,8 @@ use scenes::intro::state::{
     ScriptPlace, Shows, StageWait, TextPlace,
 };
 use scenes::intro::{
-    Equipment, FightReply, FlashbackRequest, IntroContent, IntroEvent, IntroMusic,
-    IntroReport as Frame, Language, PictureLayout, Rules, TextTiles, TrackReply,
+    Equipment, FightReply, FlashbackRequest, IntroContent, IntroEvent, IntroReport as Frame,
+    Language, PictureLayout, Rules, TextTiles,
 };
 use std::path::Path;
 use types::Pair;
@@ -525,11 +525,7 @@ fn frame_input(
         } else {
             FightInput::Integrated
         },
-        track: if super::music_ready(&began.wram)? {
-            TrackReply::NoneWaits
-        } else {
-            TrackReply::TrackWaits
-        },
+        music: super::music_reply(&began.wram)?,
     })
 }
 
@@ -555,7 +551,7 @@ fn actual(
     let outputs = Reported {
         caret_shown: report.caret.is_some(),
         clicks: count(report, IntroEvent::Click),
-        music: report.music.iter().copied().map(music_code).collect(),
+        music: report.music.iter().filter_map(music_code).collect(),
         returned: count(report, IntroEvent::EquipmentSet(Equipment::RETURNED)) > 0,
     };
     let mut outputs = outputs.observations();
@@ -1022,10 +1018,8 @@ fn music_requests(began: &FrameRecord, current: &FrameRecord) -> Result<Vec<u16>
         .collect()
 }
 
-fn music_code(request: IntroMusic) -> u16 {
-    use game::production::played::front_end::Sound;
-    super::screens::sound_code(Sound::IntroMusic(request))
-        .map_or(0, |[_, low, high]| u16::from_le_bytes([low, high]))
+fn music_code(request: &sound::MusicRequest) -> Option<u16> {
+    crate::replay::music_request::entry(&request.change)
 }
 
 fn returned(began: &FrameRecord, current: &FrameRecord) -> Result<bool, Outcome> {

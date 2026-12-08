@@ -1,6 +1,7 @@
 use crate::intro::state::{Baby, Caret, IntroStage, IntroState, RoomTurnCheckpoint, ScriptPlace};
 use render::light::Progress;
 use serde::{Deserialize, Serialize};
+use sound::MusicReply;
 use types::program::{self, StepIndex};
 use types::{Pair, Px};
 
@@ -28,35 +29,34 @@ use crate::intro::report::{
     DiscoveryRequest, FlashbackRequest, IntroEvent, IntroReport, ShownPicture,
 };
 use crate::intro::script::{IntroPictures, Letter, PictureName, Shows, walk};
-use crate::music::TrackReply;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FrameInputs {
     pub pressed: bool,
-    pub track: TrackReply,
+    pub music: MusicReply,
     pub fight: FightReply,
     pub discovery: DiscoveryReply,
 }
 
 pub fn step(
     state: &mut IntroState,
-    inputs: FrameInputs,
+    inputs: &FrameInputs,
     content: &IntroContent,
     rules: Rules,
 ) -> IntroReport {
-    begin_frame(state, inputs.pressed, inputs.track, content, rules)
+    begin_frame(state, inputs.pressed, &inputs.music, content, rules)
         .finish(inputs.fight, inputs.discovery)
 }
 
 pub fn begin_frame<'frame>(
     state: &'frame mut IntroState,
     pressed: bool,
-    track: TrackReply,
+    music: &MusicReply,
     content: &'frame IntroContent,
     rules: Rules,
 ) -> FrameAwaitingReply<'frame> {
     let mut report = IntroReport::empty();
-    stage_step(state, pressed, track, content, rules, &mut report);
+    stage_step(state, pressed, music, content, rules, &mut report);
     FrameAwaitingReply {
         state,
         content,
@@ -185,22 +185,22 @@ impl RoomTurnAwaited {
 fn stage_step(
     state: &mut IntroState,
     pressed: bool,
-    track: TrackReply,
+    music: &MusicReply,
     content: &IntroContent,
     rules: Rules,
     report: &mut IntroReport,
 ) {
     match state.stage {
         IntroStage::Begins => intro_begins(state, report),
-        IntroStage::OpeningLoads => opening_loads(state, track),
+        IntroStage::OpeningLoads => opening_loads(state, music),
         IntroStage::OpeningBrightens => opening_brightens(state),
         IntroStage::OpeningPause => opening_pause(state, report),
         IntroStage::FirstTune => first_tune(state, report),
-        IntroStage::SecondTuneLoads => second_tune_loads(state, track),
+        IntroStage::SecondTuneLoads => second_tune_loads(state, music),
         IntroStage::SecondTune => second_tune(state),
         IntroStage::OpeningDarkens => opening_darkens(state),
         IntroStage::PageOneMadeReady => page_one_is_made_ready(state, content, report),
-        IntroStage::PageOneLoads => page_one_loads(state, track),
+        IntroStage::PageOneLoads => page_one_loads(state, music),
         IntroStage::PageOneBrightens => page_one_brightens(state),
         IntroStage::PageOneWaits => {
             if pressed {

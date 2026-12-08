@@ -1,13 +1,13 @@
 use boss_ceres_ridley::ceres_progress::CeresDefeat;
 use boss_ceres_ridley::{
-    CountdownStart, EscapeTrack, HeadingHold, PositionedGlyph, Stage, StrokeBeat, SubtitleHold,
-    TypingWait, WARNING_GLOW_LOOKS, WarningArtProgress, WarningArtUpdate, WarningColourPair,
-    WarningContent, WarningEffects, WarningEnglishCell, WarningForeground, WarningGlow,
-    WarningInputs, WarningPalette, WarningPhase, WarningSheet, WarningState, WarningStroke,
-    WarningTypingProgress,
+    CountdownStart, HeadingHold, PositionedGlyph, Stage, StrokeBeat, SubtitleHold, TypingWait,
+    WARNING_GLOW_LOOKS, WarningArtProgress, WarningArtUpdate, WarningColourPair, WarningContent,
+    WarningEffects, WarningEnglishCell, WarningForeground, WarningGlow, WarningInputs,
+    WarningPalette, WarningPhase, WarningSheet, WarningState, WarningStroke, WarningTypingProgress,
 };
 use render::Colour;
 use serde::Deserialize;
+use sound::{MusicChange, MusicTrack};
 use types::options::Language;
 use types::{Look, Pair, Picture};
 
@@ -170,7 +170,7 @@ pub struct WarningEffectsRow {
     subtitle: Option<bool>,
     glyph: Option<GlyphRow>,
     glow_palette: Option<u8>,
-    music_delay: Option<u8>,
+    music_delay: Option<u16>,
     stroke: Option<bool>,
     stage: Option<EscapeStageRow>,
     defeat: Option<CeresDefeat>,
@@ -349,7 +349,10 @@ fn effects_row(
                 .collect(),
         );
     }
-    row.music_delay = effects.music.map(|EscapeTrack| EscapeTrack::DELAY);
+    row.music_delay = effects.music.as_ref().map(|request| {
+        assert_eq!(request.change, MusicChange::Track(MusicTrack::ESCAPE));
+        request.delay.passes().get()
+    });
     row.stroke = effects.stroke.map(|WarningStroke| {
         assert_eq!(WarningStroke::EFFECTS_CHANNEL, 2);
         assert_eq!(WarningStroke::QUEUE_LIMIT, 3);
