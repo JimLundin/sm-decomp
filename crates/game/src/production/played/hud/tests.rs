@@ -1,5 +1,5 @@
-use super::super::tests::{content, hud_frame, inputs, rules, state};
-use super::super::{State, arrival, passage};
+use super::super::State;
+use super::super::tests::{content, hud_frame, inputs, passing, rules, state};
 use super::{HudFrame, UnproducedInput, countdown_begun};
 use hud::{
     BegunCountdown, Countdown, CountdownAge, CountdownPlace, FrameOutputs, StartTime, TimeLeft,
@@ -7,26 +7,10 @@ use hud::{
 use types::Pair;
 
 fn frame_of_play(state: &mut State, hud: &HudFrame) -> FrameOutputs {
-    let passing = passage::Passing {
-        enemy_tiles: crate::production::played::passage::EnemyTileTransfer::Waiting,
-        shaft_background: crate::production::played::room_tiles::ShaftBackground::Pending,
-        shaft_raster: crate::production::played::passage::ShaftRaster::Pending,
-        room_hdma: crate::production::played::passage::RoomHdma::Hold,
-        work_begun: true,
-        work_done: true,
-        publishes: true,
-        audio: passage::PassageAudio {
-            shaft_reply: None,
-            sounds_sent: true,
-            music: crate::production::played::tests::MUSIC_READY,
-        },
-        random: None,
-        start: arrival::Readiness::NotYet,
-    };
     let outputs = state
         .step(
             &inputs(types::Buttons::default()),
-            &passing,
+            &passing(),
             hud,
             &content(),
             &rules(),
