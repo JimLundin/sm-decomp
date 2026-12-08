@@ -1,7 +1,7 @@
 pub mod exchange;
 
 pub use exchange::{
-    ActorFamily, ActorSlot, ColourRun, FamiliesAnswer, FamilyEntry, Population, PopulationEntry,
+    ActorFamily, ColourRun, FamiliesAnswer, FamilyEntry, Population, PopulationEntry,
     PopulationReply, Species,
 };
 

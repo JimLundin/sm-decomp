@@ -239,14 +239,31 @@ replay doesn't see the difference.
 
 ## Ceres station: a room's actors placed whole
 
-When a cut interrupts a door's passage while the next room's actors are being placed, the original
-can leave the list part-way: at `chain-any-0005-E06B` cut 183 Ridley is listed and his door is not
-yet. The engine places the whole population at once, on the passage's contents call
-(world-room-loader's `RoomLoadPlacesActors`, decision 44): those frames are the passage's slide,
-where the actors neither act nor show, so the player sees no difference. The replay compares the
-contents from the contents turn's ready frame on, and no indexed case starts inside that work
-(world-room-loader's decode notes, harness note). boss-ceres-ridley §22 still states a part-way
-placing in increments; that spec follows the loader's reshape (#1450).
+The engine makes a passage's room contents ready together, on the frame the contents call is
+ready, which world-doors' harness takes as the first frame of the original's contents work
+(world-room-loader's `PassageLoad` and `RoomLoadPlacesActors`, decision 44). The original's work
+runs over several lag frames of the slide, where the actors neither act nor show, so the player
+sees no difference. At the interrupted cuts inside that work the replay leaves these uncompared:
+- the old room's actors, part-way cleared (`chain-any-0011-DF45` 222 to 224);
+- the next room's population, part-way placed or not begun (`chain-any-0011-DF45` up to 225;
+  `chain-any-0005-E06B` 183, where Ridley is listed and his door is not yet);
+- the sprite colours the species, the families and her suit lay at those cuts;
+- where the work's first frame has not reached the room's setup: the placements, the setup's
+  cells, the entrance's line effects and the old room's belongings let go. On
+  `chain-any-0011-DF45` 222 they are done and compared.
+
+No indexed case starts inside that work (world-room-loader's decode notes, harness note).
+boss-ceres-ridley §22 states the leaving and the placing whole as well.
+
+## Sprite colours: each set's first colour
+
+A sprite shows nothing where its colour is its set's first, so the first colour of each sprite
+colour set is never shown. The original lays some owners' colours from the set's first colour
+(his room's, in Ridley's room) and others from the second (the Ceres doors'), and the engine
+lays each owner's colours without that distinction (world-room-loader's `RoomLoadColours`,
+boss-ceres-ridley's `PopulationColours`). The replay leaves each sprite set's first colour
+uncompared: the sprite target and screen colours exclude it (world-room-loader's decode notes,
+harness note).
 
 ## Ceres Ridley: his body's carry reads nine bits
 

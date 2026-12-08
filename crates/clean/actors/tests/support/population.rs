@@ -1,22 +1,22 @@
 use crate::support::source::Source;
 use crate::{ActorName, actor_names, named_actor, station_actors};
 use actors::ceres::{
-    CeresEntry, ColourSet, DOOR_SET_COLOURS, DoorEntry, PlacedActor, PlacedEntry,
-    PopulationColourSets, RidleyRoomRows, Stage, StationProgress, VentFacing, VentMount,
+    CeresEntry, CeresOwners, ColourSet, DoorEntry, PlacedActor, PopulationColourSets,
+    RidleyRoomColours, SEEN_COLOURS, Stage, StationProgress, VentFacing, VentMount,
 };
 use actors::{
-    ActorFamily, ActorSlot, ColourRun, FamiliesAnswer, Population, PopulationEntry,
-    answer_population,
+    ActorFamily, ColourRun, FamiliesAnswer, Population, PopulationEntry, answer_population,
 };
 use core::num::Wrapping;
 use enum_map::enum_map;
-use render::{Colour, ROW_COLOURS, RowColours};
+use render::{ActorOwner, Colour, ColourOwner};
 use serde::Deserialize;
 use shared_random::RandomNumber;
 use types::{Pair, Side};
 
-const OWN_ROW: u16 = 2;
-const BABY_ROW: u16 = 3;
+const DOORS_OWNER: ActorOwner = ActorOwner(0);
+const HIS_DOOR_OWNER: ActorOwner = ActorOwner(1);
+const BABY_OWNER: ActorOwner = ActorOwner(2);
 const CALM_BASE: u16 = 0x100;
 const ESCAPE_BASE: u16 = 0x200;
 const BABY_BASE: u16 = 0x300;
@@ -32,10 +32,6 @@ pub struct PopulationVector {
     stage: StageName,
     beaten: bool,
     random: u16,
-    #[serde(default)]
-    first: usize,
-    #[serde(default)]
-    held: Vec<ActorName>,
     population: Vec<EntryRow>,
     after: After,
 }
@@ -117,7 +113,6 @@ impl EntryRow {
 #[derive(Deserialize, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct PlacedRow {
-    slot: usize,
     actor: String,
     facing: Option<String>,
     phase: String,
@@ -137,9 +132,25 @@ enum ColoursName {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ReplyRow {
-    row: u16,
-    from: u16,
+    over: OwnerName,
     colours: ColoursName,
+}
+
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+enum OwnerName {
+    Doors,
+    HisDoor,
+    Baby,
+}
+
+impl OwnerName {
+    const fn owner(self) -> ColourOwner {
+        ColourOwner::Actor(match self {
+            Self::Doors => DOORS_OWNER,
+            Self::HisDoor => HIS_DOOR_OWNER,
+            Self::Baby => BABY_OWNER,
+        })
+    }
 }
 
 #[derive(Deserialize)]
@@ -160,25 +171,25 @@ fn colours_from(base: u16, length: u16) -> Vec<Colour> {
         .collect()
 }
 
-fn row_from(base: u16) -> RowColours {
-    let colours = colours_from(base, u16::try_from(ROW_COLOURS).expect("a row's length"));
-    RowColours(colours.try_into().expect("a whole row"))
-}
-
-fn door_set(base: u16) -> [Colour; DOOR_SET_COLOURS] {
-    let length = u16::try_from(DOOR_SET_COLOURS).expect("a set's length");
+fn seen_set(base: u16) -> [Colour; SEEN_COLOURS] {
+    let length = u16::try_from(SEEN_COLOURS).expect("a set's length");
     colours_from(base, length).try_into().expect("a whole set")
 }
 
 fn colour_sets() -> PopulationColourSets {
     PopulationColourSets {
         doors: enum_map! {
-            ColourSet::Calm => door_set(CALM_BASE),
-            ColourSet::Escape => door_set(ESCAPE_BASE),
+            ColourSet::Calm => seen_set(CALM_BASE),
+            ColourSet::Escape => seen_set(ESCAPE_BASE),
         },
-        ridley_room: RidleyRoomRows {
-            baby: row_from(BABY_BASE),
-            door_own: row_from(DOOR_BASE),
+        ridley_room: RidleyRoomColours {
+            baby: seen_set(BABY_BASE),
+            his_door: seen_set(DOOR_BASE),
+        },
+        owners: CeresOwners {
+            doors: DOORS_OWNER,
+            his_door: HIS_DOOR_OWNER,
+            baby: BABY_OWNER,
         },
     }
 }
@@ -191,9 +202,8 @@ fn name_of(debug: &str) -> String {
         .to_owned()
 }
 
-fn placed_row(entry: &PlacedEntry) -> PlacedRow {
-    let ActorSlot(slot) = entry.slot;
-    match &entry.actor {
+fn placed_row(actor: &PlacedActor) -> PlacedRow {
+    match actor {
         PlacedActor::Door(door) => {
             let wait = if let actors::ceres::Phase::Placed { wait } = door.phase {
                 Some(wait.get())
@@ -201,7 +211,6 @@ fn placed_row(entry: &PlacedEntry) -> PlacedRow {
                 None
             };
             PlacedRow {
-                slot,
                 actor: format!("{:?}", door.kind),
                 facing: Some(format!("{:?}", door.facing)),
                 phase: name_of(&format!("{:?}", door.phase)),
@@ -210,10 +219,9 @@ fn placed_row(entry: &PlacedEntry) -> PlacedRow {
                 upload: None,
             }
         }
-        PlacedActor::Vent(vent) => vent_row(slot, *vent, false),
-        PlacedActor::MountedVent(mounted) => vent_row(slot, mounted.vent, true),
+        PlacedActor::Vent(vent) => vent_row(*vent, false),
+        PlacedActor::MountedVent(mounted) => vent_row(mounted.vent, true),
         PlacedActor::Overlay(overlay) => PlacedRow {
-            slot,
             actor: "Overlay".to_owned(),
             facing: None,
             phase: name_of(&format!("{:?}", overlay.overlay.phase)),
@@ -222,7 +230,6 @@ fn placed_row(entry: &PlacedEntry) -> PlacedRow {
             upload: Some(true),
         },
         PlacedActor::Ridley(placing) => PlacedRow {
-            slot,
             actor: "Ridley".to_owned(),
             facing: None,
             phase: name_of(&format!("{:?}", placing.ridley.phase)),
@@ -233,14 +240,13 @@ fn placed_row(entry: &PlacedEntry) -> PlacedRow {
     }
 }
 
-fn vent_row(slot: usize, vent: actors::ceres::Vent, mounted: bool) -> PlacedRow {
+fn vent_row(vent: actors::ceres::Vent, mounted: bool) -> PlacedRow {
     let wait = if let actors::ceres::VentPhase::Placed(wait) = vent.phase {
         Some(u16::from(wait.get()))
     } else {
         None
     };
     PlacedRow {
-        slot,
         actor: "Vent".to_owned(),
         facing: Some(format!("{:?}", vent.facing)),
         phase: name_of(&format!("{:?}", vent.phase)),
@@ -250,31 +256,19 @@ fn vent_row(slot: usize, vent: actors::ceres::Vent, mounted: bool) -> PlacedRow 
     }
 }
 
-fn expected_run(row: &ReplyRow, sets: &PopulationColourSets) -> (u16, u16, Vec<Colour>) {
-    let colours = match row.colours {
-        ColoursName::Calm => sets.doors[ColourSet::Calm].to_vec(),
-        ColoursName::Escape => sets.doors[ColourSet::Escape].to_vec(),
-        ColoursName::RoomContent => {
-            let content = match row.row {
-                BABY_ROW => sets.ridley_room.baby,
-                OWN_ROW => sets.ridley_room.door_own,
-                _ => panic!("no room content for row {}", row.row),
-            };
-            content.0[usize::from(row.from)..].to_vec()
-        }
-        ColoursName::Black => {
-            vec![Colour::BLACK; ROW_COLOURS.saturating_sub(usize::from(row.from))]
-        }
+fn expected_run(row: &ReplyRow, sets: &PopulationColourSets) -> ColourRun {
+    let colours = match (row.colours, row.over) {
+        (ColoursName::Calm, _) => sets.doors[ColourSet::Calm],
+        (ColoursName::Escape, _) => sets.doors[ColourSet::Escape],
+        (ColoursName::RoomContent, OwnerName::Baby) => sets.ridley_room.baby,
+        (ColoursName::RoomContent, OwnerName::HisDoor) => sets.ridley_room.his_door,
+        (ColoursName::RoomContent, OwnerName::Doors) => panic!("no room content for the doors"),
+        (ColoursName::Black, _) => [Colour::BLACK; SEEN_COLOURS],
     };
-    (row.row, row.from, colours)
-}
-
-fn found_run(run: &ColourRun) -> (u16, u16, Vec<Colour>) {
-    (
-        run.row.get().into(),
-        run.from.get().into(),
-        run.colours.clone(),
-    )
+    ColourRun {
+        over: row.over.owner(),
+        colours: colours.to_vec(),
+    }
 }
 
 impl PopulationVector {
@@ -285,7 +279,6 @@ impl PopulationVector {
             y: Wrapping(PLACE),
         };
         let population = Population {
-            first: ActorSlot(self.first),
             entries: self
                 .population
                 .iter()
@@ -300,16 +293,12 @@ impl PopulationVector {
             },
             random: RandomNumber(self.random),
         };
-        let mut held = station_actors(&self.held, |&name| named_actor(name));
+        let mut held = station_actors(&[], |&name| named_actor(name));
         let placing = answer_population(&population, &mut held, &sets);
         let placed: Vec<_> = placing.placed.iter().map(placed_row).collect();
         let stage = placing.station.stage;
         let (random, reply, unsupported) = match &placing.answer {
-            FamiliesAnswer::Reply(reply) => (
-                reply.random.0,
-                reply.colours.iter().map(found_run).collect::<Vec<_>>(),
-                false,
-            ),
+            FamiliesAnswer::Reply(reply) => (reply.random.0, reply.colours.clone(), false),
             FamiliesAnswer::Unsupported => (self.random, Vec::new(), true),
         };
         let mut failures = Vec::new();

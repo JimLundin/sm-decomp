@@ -137,6 +137,9 @@ after = { placement = false, cells = [
 ] }
 
 [[observation]]
+# rS2 222 is the frame the passage's contents call is ready (world-room-loader's harness note):
+# the setup's fields here are the contents', compared; the original's actors are still part-way
+# there, which this observation leaves out
 id = "R-entry-setup"
 source = "rS2:222"
 entries = ["ShaftViewStarts", "ShaftDoorSeals"]
