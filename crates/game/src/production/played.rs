@@ -635,7 +635,7 @@ impl State {
                 passage::OUT_OF_PLAY,
                 hud::countdown_begun(&self.hud),
                 arrival,
-                passing,
+                (passing, &self.passage.room.music),
                 content,
             ),
             &rules.doors,

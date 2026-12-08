@@ -66,7 +66,11 @@ impl Run<'_> {
             audio: played::passage::PassageAudio {
                 shaft_reply: None,
                 sounds_sent: true,
-                music_ready: true,
+                music: sound::MusicReply {
+                    waiting: false,
+                    set: None,
+                    track: sound::MusicHeard::Silence,
+                },
             },
             random: None,
             start: played::arrival::Readiness::NotYet,

@@ -279,12 +279,15 @@ impl DoorCase {
             turn_ready: true,
             publishes: true,
             sounds_sent: true,
-            music_ready: true,
             timer_running: false,
             doorway: None,
             groups: [rooms::doors::ColourGroup::Other; render::PALETTE_SLOTS],
-            music_set: &passage::NO_ROOM_MUSIC.0,
-            music_track: &passage::NO_ROOM_MUSIC.1,
+            music_reply: &sound::MusicReply {
+                waiting: false,
+                set: None,
+                track: sound::MusicHeard::Silence,
+            },
+            room_music: &live.music,
         };
         let black = [render::Colour::BLACK; render::PALETTE_SLOTS];
         let scene = rooms::doors::Scene {

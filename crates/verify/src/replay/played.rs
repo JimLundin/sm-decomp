@@ -58,8 +58,8 @@ use game::production::played;
 use game::production::played::front_end::ModeKind;
 use oracle_record::FrameRecord;
 use platform::{
-    Controller, fetch_under_way, fetching_contents, finished, music_ready, music_reply, parity,
-    polled, sounds_sent,
+    Controller, fetch_under_way, fetching_contents, finished, music_reply, parity, polled,
+    sounds_sent,
 };
 use rooms::doors::Doors;
 use std::path::Path;
@@ -771,7 +771,7 @@ impl<'a> Run<'a> {
                     finished(current),
                 ),
                 sounds_sent: sounds_sent(&previous.wram)?,
-                music_ready: music_ready(&previous.wram)?,
+                music: music_reply(&previous.wram)?,
             },
             random: (matches!(doors, Doors::Passing(_))
                 && !owns_vent_draws

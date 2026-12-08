@@ -44,12 +44,14 @@ fn prove(sources: &Sources) -> Result<(), Outcome> {
             turn_ready: ready,
             publishes,
             sounds_sent: super::sounds_sent(&previous.wram)?,
-            music_ready: super::music_ready(&previous.wram)?,
             timer_running: matches!(hud.countdown, hud::Countdown::Begun(_)),
             doorway: Some(door.arrival),
             groups: colours::groups(),
-            music_set: &game::production::played::passage::NO_ROOM_MUSIC.0,
-            music_track: &game::production::played::passage::NO_ROOM_MUSIC.1,
+            music_reply: &super::music_reply(&previous.wram)?,
+            room_music: &rooms::doors::RoomMusic {
+                set: None,
+                track: None,
+            },
         };
         let exports = doors.step(scene, &inputs, &rules);
         scene = exports.scene.clone();
