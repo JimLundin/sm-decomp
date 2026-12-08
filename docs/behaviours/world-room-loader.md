@@ -83,7 +83,9 @@ the intro rooms and the landing load, whose load sequences become its rows (§5)
   to the content's actor owners less one and independent of the set the owner takes. `render`'s
   content holds which set each owner takes (`render::palette::OwnerSets`), each a
   `render::palette::SpriteSet`, one of the eight sets of colours the sprites on the screen
-  share, 0 to 7, with the room's tiles in the background's sets. `render` owns two rules: owners
+  share, 0 to 7, with the room's tiles in the background's sets; an `Actor` owner can take a
+  `render::palette::TileSet` instead, one of those eight (to add, boss-ceres-ridley's
+  `ColoursWhere`). `render` owns two rules: owners
   that share a set show the colours laid last, and an owner's colours are the colours its set
   shows, which `render` lays where the set shows them (MECHANISMS' `render::palette` row);
 - the HUD: `hud::Room` and the area, `types::Area`;

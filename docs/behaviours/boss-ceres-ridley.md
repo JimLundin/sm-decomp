@@ -35,7 +35,7 @@ shaft's rumble before the station blows up and its beacon during the escape; the
 steam; the falling debris and the dust. Part 6 (§22) puts the station's actors together: the order
 of their turns in a frame, the one hit a frame gives her, the walls joining the room's actors,
 and the actors leaving and arriving with the rooms. Part 7 (§23) puts Ridley's picture
-together, piece by piece, and says which palette each of his colour sets fills.
+together, piece by piece, and says whose colours each of his colour sets goes over.
 
 **What the third piece reads and leaves.** Its door and walls read what a door reads (§1.3) and
 whether Ridley is beaten (progress, P1). Ridley reads whether a door's passage is under way
@@ -473,6 +473,9 @@ on the next run (`Waiting`).
 7. §22.5: a Ridley entry and a `RidleyDoor` entry in one population both lay sprite row 2; the
    order between his room's colours and the door's set follows the population's order, which
    no vector here pins (Ridley's room's population order is the original's). Owner: this spec.
+8. The beacon's colours (`BeaconCycles`) and the warning's glow (`WarningGlow`) still reach the
+   screen by place in game, not by owner as `ColoursWhere` gives his. Owner: this spec, as a
+   follow-up item to #1457.
 
 ---
 
@@ -803,7 +806,7 @@ this spec allows and read it back.
 | the shake's stop | the screen's shake ends, as he is placed | the screen's shaking (R3) |
 | the stage | `Calm`, as he is placed | progress (P1) |
 | his room's colours | as he is placed, these goal colours: `Baby` and `HisDoor` take what his room's content holds for them; every colour `Doors` shows, the colours he is drawn in, turns black (§22.5's owners) | the passage's fade (world-doors) |
-| the baby's colours | none, or one of the baby's colour sets, listed alphabetically: `Glow1`, `Glow2`, `Glow3`, `Rest`; the screen shows them in the baby's palette at once; the sets are content | the screen's colours (the renderer) |
+| the baby's colours | none, or one of the baby's colour sets, listed alphabetically: `Glow1`, `Glow2`, `Glow3`, `Rest`; the screen shows them at once over `Baby` (`ColoursWhere`); the sets are content | the screen's colours (the renderer) |
 | the baby's cry | a sound, with a queue limit of 6, or none | audio (U1) |
 | his drawing | his look at his position, the baby's look at its position, and the door of his room while it is drawn with Ridley (`DrawnWithRidley`) | his picture (§23) |
 
@@ -930,8 +933,8 @@ read it back.
 
 | Output | Type | Read by |
 | --- | --- | --- |
-| the eye's colours | none, or one of the eye's colour sets: the screen shows it at once on colours 12 to 14 of the palette he is drawn in (the doors', §12.4) | the screen's colours (the renderer) |
-| the body's colours | none, or one of the body's colour sets: the screen shows it at once on colours 1 to 11 of the palette he is drawn in and of his second palette, which none of his figures in this part uses | the screen's colours (the renderer) |
+| the eye's colours | none, or one of the eye's colour sets: the screen shows it at once as the last three of his colours, over `Ridley`, the owner he is drawn in (`ColoursWhere`) | the screen's colours (the renderer) |
+| the body's colours | none, or one of the body's colour sets: the screen shows it at once as the first eleven of his colours, over `Ridley` and over `RidleySpecies`, his species' own, which none of his figures in this part wears (`ColoursWhere`) | the screen's colours (the renderer) |
 | tangible | `bool`: phase `ReadyToRoar`, `Roaring` or `TakingOff`; before, she, her touch and her shots go through him (§12) | the enemy framework (C1): her touch and her shots; his tail's hit (part 4b) |
 | moving | `bool`: any phase from `BodyFading` on: his tail and wings move, and the baby is drawn with them | his tail and wings (part 4b); drawing (C1) |
 | roaring | `bool`: phase `Roaring` with the roar's figure 2, 3 or 4 | his tail's whip sound and his fireballs (parts 4b and 4c) |
@@ -1395,7 +1398,7 @@ keep their incoming values through these runs.
 - switch: Fixed.
 - His coast ends → place the left and right getaway walls in `Placed` (§11). Select the body's
   colours for `BackgroundBody` and the same wall colours for `BackgroundWalls` and
-  `SpriteWalls`. Each selection starts after the transparent colour of its palette. He ends
+  `SpriteWalls`, each over its owner (`ColoursWhere`). He ends
   this run `GetawayReady`, with the station still `Calm` [RT-walls, RT-walls-and-tip]
 - The tail on this last run → keep its swing directions, angles, lag, marks, pace and offsets.
   It keeps each segment's swinging state. Relink its places from the stopped body with those
@@ -1471,7 +1474,7 @@ direction, pose, travel and release of the push. His pass deals no damage.
   Its drawing coefficients are `(c, s, −s, c)`, where
   `c = trunc(s(a + 64) × z / 256)` and `s = trunc(s(a) × z / 256)`.
   Select the body's set `floor(z / 256)`, counted from zero, for the 15
-  colours after transparency in `BackgroundBody`
+  colours of `BackgroundBody`, over `Flyby` (`ColoursWhere`)
   [G-first, G-negative-turn, G-pass]
 - A picture on a count of finished frames divisible by four → advance the baby
   one beat, wrapping after the fourth. Show the look of the new beat in the
@@ -2724,12 +2727,13 @@ The frames of the passage around that call show none of the actors (world-doors'
 - A turn of his that shows colour sets (`BabyCries`, `EyeFadesIn`, `BodyFadesIn`,
   `GetawayBackdrop`) → each reaches the screen that turn, on the colours its entry names
   [S-colours-waking, S-walls-placed]
-- The sets one turn of his shows cover different colours. The baby's covers its whole palette.
-  In the palette he is drawn in, the one the doors share, his eye's covers 12 to 14 and his
-  body's 1 to 11, as his body's does in his second palette. The getaway's three cover what
-  `GetawayBackdrop` names. His body's set and the getaway's never come in one turn: the body
-  fades in before he takes off, and the getaway's come as his coast ends. So no set covers
-  another's colours, and the player can't see their order [S-colours-waking]
+- The sets one turn of his shows go over different owners, or over different colours of one
+  (`ColoursWhere`). The baby's goes over `Baby`. His eye's or his body's goes over `Ridley` as his
+  colours, and his body's over `RidleySpecies` too; the eye fades in wholly before the body, so no
+  turn shows both. The getaway's three go over `Flyby`, `WallTiles` and `Doors`. His body's
+  set and the getaway's never come in one turn: the body fades in before he takes off, and the
+  getaway's come as his coast ends. So no set covers another's colours, and the player can't
+  see their order [S-colours-waking]
 - The overlay's turn shows the beacon's set (`BeaconCycles`), or the warning's turn shows the
   glow's (`WarningGlow`) → it reaches the screen that turn, the only set any turn shows that
   frame [S-colours-beacon, S-colours-glow]
@@ -2793,9 +2797,17 @@ colours, and his room's own colours for the baby and for his door. The owners ar
 `render::palette::ColourOwner::Actor` owners the content names (world-room-loader §4), each
 `Actor(n)` with `n` the content's owner id, independent of the set it takes: `Doors`, the colours
 every door kind and the overlay share; `HisDoor`, his door's own; `Baby`, the baby's. Each colour of
-the reply names the owner whose set it lays over. Which set each owner takes is `render`'s
-(MECHANISMS' `render::palette` row). Ridley darkening the doors' colours takes no colours from
-content.
+the reply names the owner whose set it lays over. His turns' colours (`ColoursWhere`) go over four
+more owners the content names: `Ridley`, the colours he is drawn in, which the content gives the
+set `Doors` takes, so the two show the colours laid last (MECHANISMS' `render::palette` row);
+`RidleySpecies`, his species' own, the owner the room's species list gives his species and the
+room loads with his colours (world-room-loader's `RoomLoadColours`), one owner, not a second id;
+`Flyby`, the colours his flyby picture is drawn in; and `WallTiles`, the colours of the walls'
+tiles on the room's background. `Flyby` and `WallTiles` take sets of the room's tiles, the others
+sets of the sprites. The family's reply and his turns' colours are both `actors::ColourRun`s: the
+family's own colours, each over its owner, which `render::palette::Palette::lay` lays. Which set
+each owner takes is `render`'s (MECHANISMS' `render::palette` row). Ridley darkening the doors'
+colours takes no colours from content.
 
 ### PopulationStage
 - kind: mechanic.
@@ -2896,6 +2908,9 @@ weapons-projectiles); where the room's other pictures fall in the frame (23.1).
 **What it replaces.** The order and clip game applies to his picture today: the sequence of
 the tail, wings, baby, door and body around Samus's picture; the seven links' figures; the
 top-edge clip; the door's shake, park and colours; and the colour rows his colour sets fill.
+Game lays those sets by place, in `crates/game/src/production/ridley.rs` (`show` and the
+`show_*` functions) and in `crates/game/src/production/played/ridley.rs` (`show`), from the
+places `actors::ceres`'s `colours_where` names. `ColoursWhere` gives each set by owner instead.
 
 ### 23.1 What it hands the sprite budget
 
@@ -3089,20 +3104,32 @@ numbered as the tip's look.
 
 ### ColoursWhere
 - kind: output.
-- summary: each colour set his turns show goes to the palette of the pieces that wear it.
+- summary: each colour set his turns show goes over the owner whose colours the pieces or the
+  picture that wear it are drawn in.
 - params: none.
 - switch: Fixed.
-- The baby's set (`BabyCries`) → piece palette 3, its colours 1 to 15 [RP-colours]
-- The eye's set (`EyeFadesIn`) → piece palette 7, colours 12 to 14 [RP-colours]
-- The body's set (`BodyFadesIn`) → piece palettes 7 and 1, colours 1 to 11 in each [RP-colours]
-- The getaway's `BackgroundBody` (`GetawayBackdrop`) → background palette 5, colours 1 to 15;
-  `BackgroundWalls` → background palette 2, colours 1 to 8; `SpriteWalls` → piece palette 7,
-  colours 1 to 8 [RP-colours-getaway]
-- The flyby's body colours (`GetawayPicture`) → background palette 5, colours 1 to 15
+- Each set goes over its owner as an `actors::ColourRun` (§22.5), its colours that owner's
+  colours in order from the first (MECHANISMS' `render::palette` row); a set shorter than the
+  owner's colours leaves the rest as they are. His colours, over `Ridley`, are fourteen: his
+  body's eleven, then his eye's three. The owners are §22.5's [RP-colours-eye, RP-colours-body,
+  RP-colours-getaway]
+- The baby's set (`BabyCries`) → its fifteen colours over `Baby` [RP-colours-eye]
+- The eye's set (`EyeFadesIn`) → his colours over `Ridley`: his body's black, as his placing
+  left it (`RidleyPlaced`), then the eye's set [RP-colours-eye]
+- The body's set (`BodyFadesIn`) → his colours over `Ridley`: the body's set, then his eye as its
+  fade left it, the set its last step names; and the body's set over `RidleySpecies`
+  [RP-colours-body, RP-colours-body-eye]
+- The getaway's `BackgroundBody` (`GetawayBackdrop`) → its fifteen colours over `Flyby`;
+  `BackgroundWalls` → the walls' eight over `WallTiles`; `SpriteWalls` → the walls' eight over
+  `Doors`, the owner every wall and door kind is drawn in (`TheDoorsColours`)
   [RP-colours-getaway]
-- So the eye's and body's fade changes the doors' palette too, and his body shows in the hurt
-  colours the frames he is hurt, while the door of his room keeps its palette.
-- checked: oracle (the waking's and the getaway's colours, as `ColoursTogether`); constructed.
+- The flyby's body colours (`GetawayPicture`) → their fifteen over `Flyby` [RP-colours-flyby]
+- So the eye's and body's fade changes the doors' colours too, and his body shows in the hurt
+  colours the frames he is hurt, while the door of his room keeps its own.
+- checked: oracle (the waking's and the getaway's colours, as `ColoursTogether`: on every frame
+  of `chain-any-0006-E0B5` from 145 to 1269, his owners' colours as these sets leave them; there
+  the room's tiles already hold the walls' eight, so the `WallTiles` arm is constructed only);
+  constructed.
 
 ### 23.2 Order that matters
 
