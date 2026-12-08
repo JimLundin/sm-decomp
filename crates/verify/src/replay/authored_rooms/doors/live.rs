@@ -56,7 +56,7 @@ impl Scenario {
         let mut fresh = state.clone();
         fresh.passage.room = load(&self.content.rooms).unwrap();
         fresh.passage.doors = Doors::Play;
-        fresh.passage.awaiting_actors = false;
+        fresh.passage.load = None;
         fresh.passage.station = self.source.passage.station;
         fresh.passage.map_room = self.source.passage.map_room;
         fresh.samus = self.source.samus.clone();
@@ -197,7 +197,6 @@ fn passing() -> played::passage::Passing {
         work_begun: true,
         work_done: true,
         publishes: true,
-        actor_fetch: passage::ActorFetch::Place,
         enemy_tiles: passage::EnemyTileTransfer::Waiting,
         shaft_background: room_tiles::ShaftBackground::Pending,
         shaft_raster: passage::ShaftRaster::Pending,
@@ -222,7 +221,7 @@ pub(super) fn run(case: &DoorCase) {
     assert!(source.station.escape_shaft.is_none());
     assert!(source.station.ridley.is_none());
     source.passage.doors = Doors::Play;
-    source.passage.awaiting_actors = false;
+    source.passage.load = None;
     input.held = button::RIGHT;
     input.pressed = button::RIGHT;
     let mut scenario = Scenario {

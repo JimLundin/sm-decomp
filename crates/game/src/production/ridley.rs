@@ -6,7 +6,8 @@ use data::assets::actors::{BabyShades, CeresRidleyColours};
 use data::assets::art::{Colour, ROW_COLOURS};
 use render::Palettes;
 
-use super::room_loading::SPRITE_ROW;
+/// The palette's first sprite row, past the backgrounds' eight.
+const SPRITE_ROW: usize = 8;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ColourFault;

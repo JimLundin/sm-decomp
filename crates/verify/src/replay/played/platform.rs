@@ -60,8 +60,30 @@ pub(in crate::replay) const fn finished(record: &FrameRecord) -> bool {
     matches!(record.cut, Cut::NmiReturn(nmi) if matches!(nmi.kind, NmiKind::Requested))
 }
 
-pub(super) fn actor_fetch(record: &FrameRecord) -> game::production::played::passage::ActorFetch {
-    use game::production::played::passage::ActorFetch;
+/// Whether the cut falls inside the original's work on a passage's contents (`$82:E4A9`), where
+/// the old room's actors are part-way cleared and the next room's part-way placed.
+pub(super) fn inside_contents_work(record: &FrameRecord) -> Result<bool, Outcome> {
+    let read = |offset| {
+        word(
+            &record.wram,
+            source::WramWord {
+                name: "contents work",
+                offset,
+            },
+        )
+    };
+    Ok(!finished(record) && read(0x0998)? == 11 && read(0x099c)? == 0xe4a9)
+}
+
+/// Where the cut leaves the original's contents work with the room's actors.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum ActorFetch {
+    Clearing(usize),
+    Graphics,
+    Place,
+}
+
+pub(super) fn actor_fetch(record: &FrameRecord) -> ActorFetch {
     match record.cut {
         Cut::NmiReturn(nmi) if matches!(nmi.interrupted_pc, 0x00a0_8a7f..=0x00a0_8a87) => {
             let ahead = match nmi.interrupted_pc {

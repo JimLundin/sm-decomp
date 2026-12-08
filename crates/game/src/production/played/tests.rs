@@ -76,7 +76,7 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
         progress: session::progress::Progress::default(),
         passage: passage::State {
             doors: Doors::Play,
-            awaiting_actors: false,
+            load: None,
             station: types::StationId(0),
             room: room(),
             map_room: hud::Room {
@@ -119,7 +119,6 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
                     .map(actors::ceres::RoomActor::Door)
                     .collect(),
             },
-            cleared: 0,
             vents: Vec::new(),
             pad_and_cover: crate::production::shaft::GONE,
             escape_shaft: None,
@@ -283,6 +282,8 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
     };
     Content {
         loader: loader(&rooms),
+        owner_sets: crate::content::loader::owner_sets().unwrap(),
+        ceres_colours: crate::content::loader::ceres_colours(&rooms.actors).unwrap(),
         samus_body_art: None,
         ridley_picture: None,
         clock_figures: clock_figures(),
@@ -459,7 +460,6 @@ pub(super) fn play_with(
 
 pub(super) fn passing() -> Passing {
     Passing {
-        actor_fetch: crate::production::played::passage::ActorFetch::Place,
         enemy_tiles: crate::production::played::passage::EnemyTileTransfer::Waiting,
         shaft_background: super::room_tiles::ShaftBackground::Pending,
         shaft_raster: crate::production::played::passage::ShaftRaster::Pending,

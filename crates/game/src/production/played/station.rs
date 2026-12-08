@@ -1,7 +1,5 @@
 use super::passage::Passing;
 use super::{Content, Fault, Rules, ceres_doors, ridley, shaft, warning};
-use crate::production::room_loading::{self, CeresActors};
-use actors::Clearing;
 use actors::actor::{ActorClock, Participation};
 use actors::ceres::ceres_warning::WarningState;
 use actors::ceres::{
@@ -16,7 +14,6 @@ use types::{Hit, Pair, Parts as _};
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct State {
     pub actors: StationActors,
-    pub cleared: usize,
     pub vents: Vec<Vent>,
     pub pad_and_cover: PadAndCover,
     pub escape_shaft: Option<shaft::EscapeShaft>,
@@ -96,24 +93,6 @@ impl Enemies {
     }
 }
 
-pub(super) fn listed(placed: &CeresActors) -> StationActors {
-    let head = if placed.ridley.is_some() {
-        Some(HeadActor::Ridley)
-    } else {
-        placed.shaft_overlay.map(|_| HeadActor::Overlay)
-    };
-    in_room_order(
-        head,
-        placed
-            .slots
-            .doors
-            .iter()
-            .copied()
-            .zip(placed.doors.iter().copied()),
-        placed.slots.vents.iter().copied(),
-    )
-}
-
 pub fn in_room_order(
     head: Option<HeadActor>,
     doors: impl Iterator<Item = (usize, CeresDoor)>,
@@ -128,14 +107,6 @@ pub fn in_room_order(
         head,
         rest: rest.into_iter().map(|(_, actor)| actor).collect(),
     }
-}
-
-fn vents_in(actors: &StationActors) -> usize {
-    actors
-        .rest
-        .iter()
-        .filter(|actor| matches!(actor, RoomActor::Vent))
-        .count()
 }
 
 impl State {
@@ -161,36 +132,6 @@ impl State {
     #[must_use]
     pub fn shaft_overlay(&self) -> bool {
         self.actors.head == Some(HeadActor::Overlay)
-    }
-
-    pub(super) fn leave(&mut self, clearing: Clearing) {
-        let vents_before = vents_in(&self.actors);
-        let had_head = self.actors.head.is_some();
-        let before = self.actors.rest.len().saturating_add(usize::from(had_head));
-        self.actors.leave(clearing);
-        let after = self
-            .actors
-            .rest
-            .len()
-            .saturating_add(usize::from(self.actors.head.is_some()));
-        self.cleared = self.cleared.saturating_add(before.saturating_sub(after));
-        let gone = vents_before.saturating_sub(vents_in(&self.actors));
-        if let Some(shaft) = &mut self.escape_shaft {
-            shaft.vents.drain(..gone.min(shaft.vents.len()));
-            let clocks = &mut shaft.actor_clocks.vents;
-            clocks.drain(..gone.min(clocks.len()));
-        } else {
-            self.vents.drain(..gone.min(self.vents.len()));
-        }
-        if had_head && self.actors.head.is_none() {
-            self.ridley = None;
-            self.warning = None;
-            self.escape_shaft = None;
-        }
-    }
-
-    pub(super) fn cleared_before(&mut self, first_live: usize) {
-        self.leave(Clearing::Leave(first_live.saturating_sub(self.cleared)));
     }
 
     pub(super) fn ran(&mut self, enemies: &mut Enemies) {
@@ -219,49 +160,24 @@ impl State {
     pub(super) fn passed(
         &mut self,
         enemies: &mut Enemies,
-        placed: Option<CeresActors>,
-        ridley_beaten: bool,
+        loaded: &mut super::passage::Loaded,
         pad_and_cover: PadAndCover,
     ) {
         self.ran(enemies);
-        if let Some(placed) = placed {
-            self.leave(Clearing::Whole);
-            let progress = self.actors.arrive(
-                listed(&placed),
-                placed.ridley.as_ref().map(|placing| placing.stage),
-                StationProgress {
-                    stage: self.stage,
-                    ridley_beaten,
-                },
-            );
-            self.stage = progress.stage;
-            self.cleared = 0;
+        if let Some(placed) = loaded.taken.placed.take() {
+            self.actors = placed.actors;
+            self.stage = placed.station.stage;
             self.vents = placed.vents;
             self.ridley = placed.ridley.map(|placing| placing.ridley);
             self.ridley_clock = ActorClock::default();
             self.warning = None;
+            self.escape_shaft = placed.shaft;
         }
         self.pad_and_cover = pad_and_cover;
     }
 }
 
 impl super::State {
-    pub(super) fn pass_station(
-        &mut self,
-        enemies: &mut Enemies,
-        loaded: &mut super::passage::Loaded,
-        pad_and_cover: PadAndCover,
-    ) {
-        let ridley_beaten = room_loading::ridley_beaten(&self.progress);
-        let placed = loaded.actors.take();
-        let placing = placed.is_some();
-        self.station
-            .passed(enemies, placed, ridley_beaten, pad_and_cover);
-        if placing {
-            self.station.escape_shaft = loaded.shaft.take();
-        }
-    }
-
     pub(super) fn enemy_contact(&self, content: &Content) -> Result<Option<Her>, Fault> {
         if self.station.ridley.is_none()
             && self.station.vents.is_empty()
@@ -315,7 +231,8 @@ impl super::State {
             },
             progress: StationProgress {
                 stage: station.stage,
-                ridley_beaten: room_loading::ridley_beaten(&self.progress),
+                ridley_beaten: self.progress.defeated[types::Area::Ceres]
+                    [types::BossKind::MainBoss],
             },
             shake_frames_left: self.quake.remaining().0,
             random: random.number.0,
@@ -358,7 +275,11 @@ impl super::State {
         }
         show_colours(&frame, &turns, content, palette)?;
         if let Some(colours) = frame.goal {
-            room_loading::door_goal(colours, &content.rooms.actors, &mut palette.target.0);
+            crate::production::room_loading::door_goal(
+                colours,
+                &content.rooms.actors,
+                &mut palette.target.0,
+            );
         }
         let ridley_clock = turns.ridley.as_ref().map(|_| {
             let mut clock = station.ridley_clock;

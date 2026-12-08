@@ -38,7 +38,7 @@ pub mod zebes;
 
 pub use crate::content::{ImportFault, RoomIntake};
 pub use hud::{HudFrame, UnproducedInput};
-pub use start::NewGameBegins;
+pub use start::{NewGameBegins, StartContent};
 
 use crate::production::CameraRules;
 use crate::production::animation::AppearanceContent;
@@ -72,6 +72,8 @@ pub struct Content {
     pub colour_groups: [ColourGroup; PALETTE_SLOTS],
     pub rooms: Rooms,
     pub loader: rooms::loader::LoaderContent,
+    pub owner_sets: render::OwnerSets,
+    pub ceres_colours: actors::ceres::PopulationColourSets,
     pub hud: HudPictures,
     pub opening_hud: Option<(::hud::OpeningFrame, ::hud::OpeningPreview)>,
     pub map: HerMap,
@@ -176,6 +178,7 @@ pub enum Fault {
     Geometry,
     Refused(player::movement::Refused<super::world::Refusal>),
     Load(LoadFault),
+    RoomLoad(rooms::RoomLoadRefusal),
     Suit,
     NewArea,
     Hud,
@@ -266,7 +269,7 @@ impl State {
         let (mut her, (mut enemies, health)) =
             self.play_actors_and_samus(inputs, passing, content, rules, &mut random, &mut palette)?;
         let uploads = samus::tiles(&her, content)?;
-        samus_picture::publish_suit_colours(&her, &mut palette);
+        samus_picture::publish_suit_colours(&her, &content.owner_sets, &mut palette);
         let mut samus = her.samus;
         let pad_and_cover = self.station.pad(&mut samus, rules);
         let camera = self.followed(&room, &her, &samus, inputs.camera_frame, rules);
@@ -554,10 +557,14 @@ impl State {
         let shaft_sound_offer =
             self.shaft_outputs(enemies.shaft_actors, &exports.report, passing)?;
         let ridley_placed = loaded
-            .actors
+            .taken
+            .placed
             .as_ref()
             .and_then(|placed| placed.ridley.clone());
-        let shaft_overlay_placement = loaded.shaft_placement.map(|placement| placement.upload);
+        let shaft_overlay_placement = loaded
+            .taken
+            .shaft_placement
+            .map(|placement| placement.upload);
         self.quake = self.passage_quake(
             enemies.quake,
             exports.report.call,
@@ -565,7 +572,8 @@ impl State {
             content,
             rules,
         );
-        self.pass_station(&mut enemies, &mut loaded, pad_and_cover);
+        self.station
+            .passed(&mut enemies, &mut loaded, pad_and_cover);
         self.samus.movement = moved;
         self.samus.last_draw_jump = drawn.last_draw_jump;
         self.apply_passage_view(content, view, seen, exports.report.layer_2);
@@ -575,7 +583,7 @@ impl State {
         self.frame = self.frame.after(exports.report.finishing, random);
         self.clock_picture = clock_picture;
         self.hud.out_of_play(&out_of_play);
-        self.finish_passage(&exports, loaded, passing, content);
+        self.finish_passage(&exports, &mut loaded);
         Ok(Outputs {
             ceres_doors: enemies.doors,
             lights: enemies.lights,

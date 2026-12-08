@@ -37,21 +37,53 @@ fn colours(wram: &[u8], at: usize) -> Result<[render::Colour; render::PALETTE_SL
     Ok(colours)
 }
 
+/// The palette's first sprite colour: sprite set `n` is palette row `8 + n`.
+const SPRITE_COLOURS: usize = 128;
+
+/// The colours compared: every one but each sprite set's first, which a sprite never shows
+/// (LEGACY's "Sprite colours: each set's first colour").
 pub(super) fn observations(palette: &Palettes) -> [Observation; 2] {
-    let bytes = |colours: &[render::Colour]| {
+    compared(palette, false)
+}
+
+/// The colours compared at a cut inside the original's contents work: the target's sprite sets
+/// the species, the families and her suit lay are part-way there, so only the beam's, the
+/// flashing and the common sets of the sprite target are compared (LEGACY's "a room's actors
+/// placed whole").
+pub(super) fn observations_inside_contents(palette: &Palettes) -> [Observation; 2] {
+    compared(palette, true)
+}
+
+fn compared(palette: &Palettes, inside_contents: bool) -> [Observation; 2] {
+    use data::assets::actors::SpriteRow;
+    let laid_first = [SpriteRow::BEAM, SpriteRow::FLASH, SpriteRow::COMMON];
+    let seen = |slot: usize, target: bool| {
+        let Some(sprite) = slot.checked_sub(SPRITE_COLOURS) else {
+            return true;
+        };
+        let set = sprite / render::ROW_COLOURS;
+        let first = sprite % render::ROW_COLOURS == 0;
+        let part_way = target
+            && inside_contents
+            && !laid_first.iter().any(|row| usize::from(row.get()) == set);
+        !first && !part_way
+    };
+    let bytes = |colours: &[render::Colour], target: bool| {
         colours
             .iter()
-            .flat_map(|colour| colour.bits().to_le_bytes())
+            .enumerate()
+            .filter(|&(slot, _)| seen(slot, target))
+            .flat_map(|(_, colour)| colour.bits().to_le_bytes())
             .collect()
     };
     [
         Observation {
             field: "doors.colours.screen".into(),
-            bytes: bytes(&palette.current.0),
+            bytes: bytes(&palette.current.0, false),
         },
         Observation {
             field: "doors.colours.goal".into(),
-            bytes: bytes(&palette.target.0),
+            bytes: bytes(&palette.target.0, true),
         },
     ]
 }

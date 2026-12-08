@@ -1,8 +1,10 @@
 use std::collections::BTreeMap;
 
 use actors::ceres::CeresEntry;
+use actors::ceres::{CeresOwners, PopulationColourSets, RidleyRoomColours, SEEN_COLOURS};
 use actors::{ActorFamily, PopulationEntry, Species};
 use data::assets::Rooms;
+use data::assets::actors::{Actors, SpriteRow};
 use data::assets::intro::RoomCells as IntroRooms;
 use data::assets::world::{self, Door};
 use data::level::slope::{Shape, Slopes};
@@ -10,9 +12,10 @@ use data::level::{BlockKind, ScrollArea};
 use data::plm::{PlmKind, PlmPopulation};
 use data::room::RoomKey;
 use enum_map::EnumMap;
+use render::{ActorOwner, ColourOwner, OwnerSets, SpriteSet};
 use rooms::loader::{
     BeamColours, ConditionalVersion, DoorwayPlan, FlashbackRooms, HerColours, LoaderContent,
-    NamedPlace, NamedStart, RoomId, RoomPlan, SpeciesRow, StartPlace, StartPlacePlan, SuitRows,
+    NamedPlace, NamedStart, RoomId, RoomPlan, SpeciesRow, StartPlace, StartPlacePlan, SuitColours,
     TilePatchId, Tileset, TilesetId, VersionPlan, VersionScreens, VersionSetup,
 };
 use rooms::shaft_entry::door::ShaftVersion;
@@ -84,6 +87,51 @@ pub fn loader_content(
     })
 }
 
+/// Each actor owner is named by the sprite set the cartridge lays its colours over, so owner `n`
+/// takes set `n`; her owners take the sets the cartridge gives them.
+pub fn owner_sets() -> Result<OwnerSets, ContentFault> {
+    let set = |row: SpriteRow| SpriteSet::new(row.get()).ok_or(ContentFault::SpriteRow);
+    Ok(OwnerSets {
+        beam: set(SpriteRow::BEAM)?,
+        suit: set(SpriteRow::SUIT)?,
+        flashing: set(SpriteRow::FLASH)?,
+        common: set(SpriteRow::COMMON)?,
+        actors: (0..SpriteRow::ROWS)
+            .map(|row| SpriteSet::new(row).ok_or(ContentFault::SpriteRow))
+            .collect::<Result<_, _>>()?,
+    })
+}
+
+fn actor_owner(row: SpriteRow) -> ColourOwner {
+    ColourOwner::Actor(actor_number(row))
+}
+
+fn actor_number(row: SpriteRow) -> ActorOwner {
+    ActorOwner(u16::from(row.get()))
+}
+
+/// The Ceres family's colours and the owners it lays them over.
+pub fn ceres_colours(actors: &Actors) -> Result<PopulationColourSets, ContentFault> {
+    let seen = |row: &render::RowColours| -> Result<[render::Colour; SEEN_COLOURS], ContentFault> {
+        row.0
+            .get(1..)
+            .and_then(|seen| seen.try_into().ok())
+            .ok_or(ContentFault::SpriteRow)
+    };
+    Ok(PopulationColourSets {
+        doors: EnumMap::from_array([actors.ceres_doors.calm, actors.ceres_doors.escape]),
+        ridley_room: RidleyRoomColours {
+            baby: seen(&actors.ceres_ridley.baby)?,
+            his_door: seen(&actors.ceres_ridley.door)?,
+        },
+        owners: CeresOwners {
+            doors: actor_number(SpriteRow::CERES_DOORS),
+            his_door: actor_number(SpriteRow::RIDLEY_DOOR),
+            baby: actor_number(SpriteRow::BABY),
+        },
+    })
+}
+
 pub fn flashback_rooms(intro: &IntroRooms) -> Result<FlashbackRooms, ContentFault> {
     Ok(FlashbackRooms {
         fight: intro.fight.content().ok_or(ContentFault::FlashbackRoom)?,
@@ -140,7 +188,7 @@ fn tilesets(rooms: &Rooms) -> BTreeMap<TilesetId, Tileset> {
             Some((
                 TilesetId(tileset.id.0),
                 Tileset {
-                    rows: rows.try_into().ok()?,
+                    colours: rows.try_into().ok()?,
                 },
             ))
         })
@@ -155,13 +203,13 @@ fn her_colours(rooms: &Rooms) -> HerColours {
             switched_on[Beam::Charge] = charge;
             BeamColours {
                 switched_on,
-                row: beam.palette,
+                colours: beam.palette,
             }
         })
     });
     HerColours {
         beams: beams.collect(),
-        suits: SuitRows {
+        suits: SuitColours {
             power: samus.suits.power,
             varia: samus.suits.varia,
             gravity: samus.suits.gravity,
@@ -240,7 +288,7 @@ fn version_plan(
             .map(|loaded| {
                 Ok(SpeciesRow {
                     species: Species(loaded.species.0),
-                    row: render::SpriteRow::new(loaded.row.get()).ok_or(ContentFault::SpriteRow)?,
+                    owner: actor_owner(loaded.row),
                 })
             })
             .collect::<Result<_, ContentFault>>()?,

@@ -137,6 +137,11 @@ pub(super) fn partial_palette(frame: &Frame<'_>, fade_steps: u8) -> bool {
     )
 }
 
+const PLACED_PART: &str = "placed";
+/// Whether the overlay was placed on the cut: inside the original's contents work the engine's
+/// placing, on the work's first frame, and the original's, part-way, fall on different cuts.
+pub(super) const PLACED: &str = "shaft-actors.placed";
+
 fn fields(
     overlay: Overlay,
     rotation: Rotation,
@@ -165,7 +170,7 @@ fn fields(
     let mut reach_bytes = vec![u8::from(reach.is_some())];
     reach_bytes.extend(reach.into_iter().flatten().flat_map(u16::to_le_bytes));
     vec![
-        part("placed", vec![u8::from(placement)]),
+        part(PLACED_PART, vec![u8::from(placement)]),
         part("overlay", crate::replay::compare::framed(&overlay)),
         part("mounted-offsets", offsets),
         part("rotation", rotation_bytes),
@@ -213,9 +218,7 @@ pub(super) fn expected(frame: &Frame<'_>) -> Result<Vec<Observation>, Outcome> {
 fn vent_slots(
     station: &game::production::played::station::State,
 ) -> impl Iterator<Item = usize> + '_ {
-    let first = station
-        .cleared
-        .saturating_add(usize::from(station.actors.head.is_some()));
+    let first = usize::from(station.actors.head.is_some());
     station
         .actors
         .rest
@@ -309,7 +312,6 @@ fn check_placement(
     use actors::ceres::Stage;
     use core::num::Wrapping;
     use data::assets::world::doorways::FALLING_TILE_TO_ELEVATOR;
-    use game::production::room_loading;
     use import::rom::Rom;
     use shared_random::{RandomNumber, RandomSequence};
     use types::Pair;
@@ -326,21 +328,49 @@ fn check_placement(
     let rooms = &crate::replay::cartridge::from_rom(&image)?.rooms;
     let progress = crate::replay::progress::decode(&before.wram)?;
     let view = crate::replay::shaft_entry::observed(before)?.view;
-    let actors = room_loading::ceres_shaft_actors(
-        FALLING_TILE_TO_ELEVATOR,
-        room_loading::Run {
-            progress: &progress,
-            ceres: Stage::Escape,
+    let unknown = || data_failure(Some(installed.index), "shaft population contents");
+    let room = rooms
+        .world
+        .doorway(FALLING_TILE_TO_ELEVATOR)
+        .and_then(|doorway| rooms.world.room(doorway.room))
+        .ok_or_else(unknown)?;
+    let version = super::seed::version_of(room, Some(FALLING_TILE_TO_ELEVATOR), &progress)
+        .ok_or_else(unknown)?;
+    let _ = view;
+    let population = actors::Population {
+        entries: game::content::loader::population(version),
+        station: actors::ceres::StationProgress {
+            stage: Stage::Escape,
+            ridley_beaten: progress.defeated[types::Area::Ceres][types::BossKind::MainBoss],
         },
-        rooms,
-        &view,
-        &mut placed_random,
-    )
-    .map_err(|_| data_failure(Some(installed.index), "shaft population contents"))?;
-    assert_eq!(actors.vents, vents);
-    assert_eq!(actors.mounted_vents, (2..13).collect::<Vec<_>>());
-    assert_eq!(actors.slots.vents, actors.mounted_vents);
-    for (&slot, vent) in native_slots.iter().zip(&actors.vents) {
+        random: placed_random.number,
+    };
+    let colours = game::content::loader::ceres_colours(&rooms.actors)
+        .map_err(|_| data_failure(Some(installed.index), "shaft colours"))?;
+    let placing = actors::answer_population(
+        &population,
+        &mut actors::ceres::StationActors::empty(),
+        &colours,
+    );
+    let actors::FamiliesAnswer::Reply(reply) = &placing.answer else {
+        panic!("shaft population unsupported");
+    };
+    placed_random.number = reply.random;
+    let mut mounted = Vec::new();
+    let mut anchor = None;
+    for placed in &placing.placed {
+        match placed {
+            actors::ceres::PlacedActor::MountedVent(vent) => mounted.push(vent.vent),
+            actors::ceres::PlacedActor::Overlay(placement) => {
+                anchor = Some(placement.overlay.anchor);
+            }
+            actors::ceres::PlacedActor::Door(_)
+            | actors::ceres::PlacedActor::Vent(_)
+            | actors::ceres::PlacedActor::Ridley(_) => {}
+        }
+    }
+    assert_eq!(mounted, vents);
+    for (&slot, vent) in native_slots.iter().zip(&mounted) {
         use crate::source::{ENEMY_DATA, ENEMY_PARAMETER_1};
         let tag = ENEMY_DATA
             .word(ENEMY_PARAMETER_1, slot)
@@ -355,9 +385,8 @@ fn check_placement(
         };
         assert_eq!(tag, expected, "shaft vent slot {slot} mounted tag");
     }
-    assert_eq!(actors.slots.doors, [1]);
     assert_eq!(
-        actors.shaft_overlay,
+        anchor,
         Some(Pair {
             x: Wrapping(word(installed, 0x0f7a)?),
             y: Wrapping(word(installed, 0x0f7e)?),
@@ -382,8 +411,8 @@ fn check_placement(
 #[test]
 #[ignore = "pinned record cache"]
 fn shaft_native_cuts_preserve_placement_and_reach() -> Result<(), Outcome> {
+    use super::platform::ActorFetch;
     use super::{platform::actor_fetch, tests};
-    use game::production::played::passage::ActorFetch;
 
     let sources: Sources = tests::sources();
     let lock = read_lock(&sources)?;

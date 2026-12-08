@@ -139,7 +139,7 @@ fn compare_live_overlay(
             field: "room-video.shaft-overlay-placement".into(),
         });
     }
-    if placed {
+    if placement_due {
         let strip = 0x7000..0x7200;
         let expected = record
             .vram
