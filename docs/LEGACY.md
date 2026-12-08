@@ -245,7 +245,10 @@ decision 44). The original builds it over three frames of work under the dark sc
 its cells and screens on that frame; the tileset and its tile colours on the first frame of the
 slide's work, as she is placed; then the contents, whose work runs over several lag frames of the
 slide, where the actors neither act nor show. The player sees the room only on the slide's dark
-colours and at the fade in, so sees no difference. From the build frame's cut until the end of
+colours and at the fade in, so sees no difference, as long as the video encoder (E2) keeps the
+original's frame for the tileset's upload: the slide shows the front layer through the HUD's lit
+colours, and an upload on the load's frame would show the next room's tiles two frames of work
+early. From the build frame's cut until the end of
 the original's contents work (the record's door function `$E36E` run, through `$E4A9`'s work),
 the replay leaves uncompared:
 - the colours the screen heads for: the room's tile colours until the tiles' frame of work has
@@ -256,8 +259,13 @@ the replay leaves uncompared:
   placed or not yet begun (`chain-any-0011-DF45` 222 to 225; `chain-any-0005-E06B` 183, where
   Ridley is listed and his door is not yet);
 - until the contents work reaches the room's setup: the placements, the setup's cells, the
-  entrance's line effects and the old room's belongings let go. On `chain-any-0011-DF45` 222 they
-  are done and compared;
+  old room's belongings let go but her shots, and the view the entrance's rule or the version's
+  setup leaves: the mode request, the affine view, the matrix, the pivot, the rotation seed and
+  the split. On `chain-any-0011-DF45` 222 they are done and compared; on `chain-any-0001-DF45`
+  (world-shaft-entry's `rS1`) the exit setup's view lands at 325, so 296 to 324 leave it out;
+- until the contents work has done them, after the setup: the shared random number after the
+  families' draws, the station's stage the placing sets, her shots in flight cleared and the
+  door cap closing behind her;
 - the tileset's and tile patches' uploads, which the platform times (T1, E2).
 
 The cases this touches are every replay that crosses a passage: the played runs

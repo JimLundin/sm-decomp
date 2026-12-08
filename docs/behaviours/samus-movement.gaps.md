@@ -131,3 +131,13 @@ fault loses that field. The next model must clear only when ordinary vertical te
     pose's body (held 4996 of 4996), which a 0 by 0 body would put through the floor. So the
     record's field the decode read as 0 by 0 is not the body her moves meet. The observer
     checks which writer gives her body after a creation and corrects the row.
+
+## Her liquid as a passage ends (filed by the observer, #1451)
+
+On a door's passage the original reads the liquid around her on the `Music { started: true }`
+frame of work (world-doors' `Landing`), the frame she steps clear, before her first frame of
+play: `$90:8E0F`, called at `$82:E725`. (`$90:F084` is not it: that runs only for elevators.)
+World-doors no longer reports it as a call (#1451), and this spec states no rule for when her
+liquid is read on entering a room. No record has been read for whether her first frame of play
+derives it again. Owner: samus-movement. Settled by: a passage row into a room with liquid,
+compared at the step-clear frame and at her first frame of play.

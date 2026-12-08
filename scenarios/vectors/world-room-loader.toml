@@ -97,8 +97,8 @@
 #     start, in place of room and entrance. flashback:
 #     "Fight" or "Discovery". defeated: bosses defeated. items: items she has. beams: her beams
 #     switched on. suit: the suits switched on.
-#   - calls: the passage's one call, ["LoadRoom"], one turn (world-doors §1.5), through the
-#     passage's doorway.
+#   - A "Passage" vector runs the passage's one load (world-doors §1.5), through its doorway; a
+#     "Start" vector runs the start's one turn.
 #   - preface: a start's preface phase as world-landing-load's `LoadProgresses` leaves it.
 # - after:
 #   - refused: the last turn's refusal, or "None" (the default).
@@ -120,21 +120,21 @@
 id = "RL-version-default"
 source = "constructed"
 entries = ["RoomLoadChoosesVersion"]
-before = { kind = "Passage", doorway = "IntoShaft", calls = ["LoadRoom"] }
+before = { kind = "Passage", doorway = "IntoShaft" }
 after = { version = "Calm", cells = "CalmCells" }
 
 [[vector]]
 id = "RL-version-condition"
 source = "constructed"
 entries = ["RoomLoadChoosesVersion"]
-before = { kind = "Passage", doorway = "FromVault", defeated = ["CeresRidley"], calls = ["LoadRoom"] }
+before = { kind = "Passage", doorway = "FromVault", defeated = ["CeresRidley"] }
 after = { version = "Escape", cells = "EscapeCells" }
 
 [[vector]]
 id = "RL-version-entered-by"
 source = "constructed"
 entries = ["RoomLoadChoosesVersion"]
-before = { kind = "Passage", doorway = "FromVault", calls = ["LoadRoom"] }
+before = { kind = "Passage", doorway = "FromVault" }
 after = { version = "Back", cells = "BackCells" }
 
 [[vector]]
@@ -178,35 +178,35 @@ source = "constructed"
 entries = ["RoomLoadLetsGo", "RoomLoadSetsUp", "RoomLoadAsksMusic", "RoomLoadColours", "RoomLoadFetchesTiles",
   "RoomLoadLaysOutCells", "RoomLoadMapsRoom", "RoomLoadResetsView", "RoomLoadPlacesActors", "PassageLoad",
   "RoomLoadOrder"]
-before = { kind = "Passage", doorway = "IntoShaft", calls = ["LoadRoom"] }
+before = { kind = "Passage", doorway = "IntoShaft" }
 after = { done = ["RoomLoadAsksMusic", "RoomLoadChoosesVersion", "RoomLoadColours", "RoomLoadFetchesTiles", "RoomLoadLaysOutCells", "RoomLoadLetsGo", "RoomLoadMapsRoom", "RoomLoadPlacesActors", "RoomLoadResetsView", "RoomLoadSetsUp"], let_go = ["AnimatedTiles", "BlockPlaces", "ColourEffects", "Projectiles", "Shots"], view = { affine = true, split = "HudAbove" }, placements = [], door_placement = "None", cap_placed = true, heading = { tiles = "Steel", flashing = "Flash", Drone = "DroneColours", suit = "PowerSuit", common = "Common", beam = "WaveBeam" }, showing = { tiles = "Old", suit = "Old", beam = "WaveBeam" } }
 
 [[vector]]
 id = "RL-screens-table"
 source = "constructed"
 entries = ["RoomLoadLaysOutCells", "PassageLoad"]
-before = { kind = "Passage", doorway = "FromVault", defeated = ["CeresRidley"], calls = ["LoadRoom"] }
+before = { kind = "Passage", doorway = "FromVault", defeated = ["CeresRidley"] }
 after = { version = "Escape", screens = { table = "EscapeScreens" }, placements = [["Scroll", [3, 4]], ["StandIn", [31, 8]]], camera = { size = [2, 1], heights = [40, 64], built = true } }
 
 [[vector]]
 id = "RL-screens-preset"
 source = "constructed"
 entries = ["RoomLoadLaysOutCells"]
-before = { kind = "Passage", doorway = "IntoShaft", calls = ["LoadRoom"] }
+before = { kind = "Passage", doorway = "IntoShaft" }
 after = { version = "Calm", screens = { own = ["Open", "Closed"], rest = "Kept" }, screens_after_own = "Short" }
 
 [[vector]]
 id = "RL-setup-order"
 source = "constructed"
 entries = ["RoomLoadSetsUp", "RoomLoadOrder"]
-before = { kind = "Passage", doorway = "IntoShaft", defeated = ["CeresRidley"], calls = ["LoadRoom"] }
+before = { kind = "Passage", doorway = "IntoShaft", defeated = ["CeresRidley"] }
 after = { version = "Escape", placements = [["Scroll", [3, 4]], ["StandIn", [31, 8]]], view = { affine = true, split = "HudAbove" }, sealed = [[31, 8], [31, 9], [31, 10], [31, 11]], kind_at = { cell = [31, 8], kind = "Solid" }, door_placement = "Pending", cap_placed = true }
 
 [[vector]]
 id = "RL-colours-layered"
 source = "constructed"
 entries = ["RoomLoadColours", "RoomLoadPlacesActors", "RoomLoadOrder"]
-before = { kind = "Passage", doorway = "IntoShaft", defeated = ["CeresRidley"], calls = ["LoadRoom"] }
+before = { kind = "Passage", doorway = "IntoShaft", defeated = ["CeresRidley"] }
 after = { heading = { tiles = "Rust", flashing = "Flash", Drone = "DroneColours", Lamp = ["LampColours", "LampGlow"], Vent = ["VentColours", "VentGlow"], suit = "PowerSuit", common = "Common", beam = "WaveBeam" }, showing = { Vent = "Old", beam = "WaveBeam" } }
 
 [[vector]]
@@ -227,7 +227,7 @@ after = { heading = { suit = "GravitySuit", beam = "WaveBeam" }, showing = { sui
 id = "RL-actors-order"
 source = "constructed"
 entries = ["RoomLoadPlacesActors", "RoomLoadOrder"]
-before = { kind = "Passage", doorway = "IntoShaft", defeated = ["CeresRidley"], calls = ["LoadRoom"] }
+before = { kind = "Passage", doorway = "IntoShaft", defeated = ["CeresRidley"] }
 after = { actors = { old = "Gone", placed = ["Vent", "Vent", "Drone", "Lamp"] }, random = 2113 }
 
 [[vector]]
@@ -248,7 +248,7 @@ after = { done = [], cells = "Old", heading = "Old", view = { affine = true, spl
 id = "RL-refuse-doorway"
 source = "constructed"
 entries = ["RoomLoadRefuses"]
-before = { kind = "Passage", doorway = "Nowhere", calls = ["LoadRoom"] }
+before = { kind = "Passage", doorway = "Nowhere" }
 after = { refused = "UnknownDoorway", done = [], let_go = [], view = { affine = true, split = "Split" } }
 
 [[vector]]
@@ -348,14 +348,14 @@ after = { refused = "FamilyNotTaken", done = [], let_go = [], cells = "Old", act
 id = "RL-refuse-passage-room"
 source = "constructed"
 entries = ["RoomLoadRefuses"]
-before = { kind = "Passage", doorway = "IntoAttic", calls = ["LoadRoom"] }
+before = { kind = "Passage", doorway = "IntoAttic" }
 after = { refused = "UnknownRoom", done = [], let_go = [], view = { affine = true, split = "Split" } }
 
 [[vector]]
 id = "RL-refuse-passage-version"
 source = "constructed"
 entries = ["RoomLoadRefuses"]
-before = { kind = "Passage", doorway = "IntoVast", calls = ["LoadRoom"] }
+before = { kind = "Passage", doorway = "IntoVast" }
 after = { refused = "ScreensNotHeld", done = [], let_go = [], cells = "Old", view = { affine = true, split = "Split" } }
 
 [[vector]]

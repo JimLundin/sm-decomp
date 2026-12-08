@@ -26,8 +26,8 @@ push's (§5). Going backwards is the camera's to work out (`GoingBackwards`) fro
 samus-movement gives: the skid (its output), the moonwalk (her pose), the push under way (`Push`,
 its §12) and her backward leap (`Leaping`), which keeps her facing while she travels against it.
 
-**What it reads from the room's loading and the doors.** That a room is built (the doors'
-`LoadRoom`): the lead setting goes back to `Ahead` (`TheLeadSetting`). On a frame her motion
+**What it reads from the room's loading and the doors.** That a room is built (the doors' the
+passage's `load`): the lead setting goes back to `Ahead` (`TheLeadSetting`). On a frame her motion
 doesn't run, that it doesn't (`HeldFrames`).
 
 **Not in this spec** (each an input where it feeds us, §1.3; §5 names who supplies each): a door's
@@ -86,7 +86,7 @@ until the next frame her motion runs.
 | rising | `bool`: she is rising, from the rise's start until it ends, a rise at 0 and the frame that spends the rise included: samus-movement's output (`RisingAndFalling`), or the knockback's while one moves her (§5) | `AimingHeight` |
 | the room's screens | a grid of the shared `ScreenKind` (`types`, the kind the blocks' scroll cells write), so many screens across (`w`) and down (`h`), and the run of screens the room's loading left after its last screen (`BelowTheRoom`) | `ClosedScreens`, `ShortScreens`, `Settling`, `RoomEdges`, `ScreensRunOn` |
 | the aim heights | the room's two distances in px: while she isn't rising, and while she rises | `AimingHeight` |
-| a room built | on a frame the room's loading builds a room (the doors' `LoadRoom`) | `TheLeadSetting` |
+| a room built | on a frame the room's loading builds a room (the doors' `load`) | `TheLeadSetting` |
 | a lead set | a `LeadSetting`, on a frame a boss sets one (the enemies'), or none | `TheLeadSetting` |
 | her motion runs | `bool`: false on a frame samus-movement's step doesn't run (the pad holds her); on such a frame the skid, the moonwalk, the push, the leap, the rise and the placement above aren't read. A frame she rides the elevator is one her motion runs (samus-movement's `RidingTheElevator`) | `HeldFrames` |
 | time stopped | `bool` | `TimeStopped` |

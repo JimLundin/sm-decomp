@@ -37,7 +37,7 @@ first, so the stored type is never read (the spec's "a start of 0 frames is a
 stop"; no Ceres producer stores 0).
 
 Stops: `$88:8350` (the effects' set-up for a new room, `$88:82C1`, inside
-world-doors' `LoadRoom`) zeroes the timer and leaves the type;
+world-doors' `load`) zeroes the timer and leaves the type;
 `$A6:A150..A153` (Ceres Ridley's placing) zeroes both.
 
 Outside Ceres, for later rounds: `$A0:9CB4`, `$A0:A1E6`, `$84:D539`,
@@ -112,7 +112,7 @@ duration and that both IRQ histories preserve both quantities.
 | R-quiet-frame | `chain-any-0003-DFD7`, the `postRTI9232 -> postRTI9233` interval | as landed |
 | R-small-starts, R-small-ends | `chain-any-0007-E06B`:2, 3 | a door's small shake: started at remaining 0, offsets −1 then +1 |
 | R-strong-starts .. R-strong-ends | `chain-any-0007-E06B`:6, 7, 8, 9 | a door's strong shake: +3, −3, −3, +3 |
-| R-stop-building | `chain-any-0007-E06B`:142 | the passage into room 4: `LoadRoom` zeroes 1 |
+| R-stop-building | `chain-any-0007-E06B`:142 | the passage into room 4: the passage's `load` zeroes 1 |
 | R-start-in-passage | `chain-any-0007-E06B`:219 | room 4's door starts a shake during the fade-in; no update |
 | R-getaway-starts | `chain-any-0006-E0B5`:1262 | the getaway's start, the type before it code 0 (Ridley's placing); BG1 is the getaway's picture, so the front offset is the rule's, not observed |
 | R-back-ends | `chain-any-0006-E0B5`:1325 | the getaway shake's last frame |
@@ -141,7 +141,7 @@ own vectors check).
   (`$091C` = 1): `$B7` keeps the last frame's value, so the record's back y
   offset is the change since the last cut. The touch of a door at
   `chain-any-0007-E06B`:96 starts a shake and steps it once (−1); the passage
-  then has no update and `LoadRoom` stops it, so `$B7` stays at −1 through
+  then has no update and the passage's `load` stops it, so `$B7` stays at −1 through
   the passage until the next room's scroll is set. The spec leaves the
   layers' places to their owners and says so.
 - **The getaway's picture.** `chain-any-0006-E0B5` cuts 1158-1270: the
@@ -227,7 +227,7 @@ cuts 0-99 play from their own seeds. What the integrator wires for the quake:
    a picture: no loop owner draws the layers or the enemies yet.
 4. **The passage.** No update on a passage's frames; the doors' runs on its
    frames of work still start shakes (row 0007 cut 219), and production
-   issues the stop at the `LoadRoom` call, room loading's effects set-up
+   issues the stop at the passage's `load`, room loading's effects set-up
    (row 0007 cut 142, row 0008 cut 147, both overrun cuts). The doors'
    model and boss-ceres-ridley's spec are unchanged, and so are world-doors'
    model and spec: only their inputs change. `Inputs::shake_frames_left`,
@@ -253,4 +253,4 @@ drawing (interface-hud, round 2 of the survey: `Fault::Hud` until it lands);
 time held (H1 and the x-ray scope: never in these rows); the random number
 the doors read (shared-random, already carried); the starts' choices
 (boss-ceres-ridley's `EscapeShakes`, already modelled); the stop at
-`LoadRoom` (world-doors and room loading).
+the passage's `load` (world-doors and room loading).

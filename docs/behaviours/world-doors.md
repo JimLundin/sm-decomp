@@ -10,7 +10,7 @@ moving as she was. Written behaviour first, from the oracle's records over time.
 
 Mechanisms: render::palette
 
-Room loader: [the room loader](world-room-loader.md)'s `PassageLoad` row; §1.5's one call is
+Room loader: [the room loader](world-room-loader.md)'s `PassageLoad` row; §1.5's one load is
 its turn, and what it loads is the loader's.
 
 **Scope: the first of the domain's pieces.** The plan's R1, doors and elevators between rooms,
@@ -57,7 +57,7 @@ State, but for the two quantities the passage sets. The HUD's and progress's Sta
 State on the frames the enemies don't run (`WhatRuns`).
 
 **Not in this spec** (§4 names who supplies each): loading the next room: its level, tiles,
-tilesets, enemies, objects, effects and music (R2, through the one call of §1.5); layer 2's
+tilesets, enemies, objects, effects and music (R2, through the one load of §1.5); layer 2's
 position over the arrival view (the backgrounds); the tile layers' drawing and their scroll
 registers (the video encoder); the colours each domain writes while the screen is dark (the
 enemies' and the room's, R2 and C1); what each running domain does on the frames it runs; which
@@ -142,23 +142,24 @@ it and its `after` reads it.
 | layer 2 | moved by the slide's steps with the view (`Sliding`) | the backgrounds; output |
 | the prepared colours | 256 colours from a ready fade turn, or her visor's (`Arriving`), carried until frame publication | the palettes and display |
 | the colours it heads for | 256: the dark colours, set on the first frame of work | the palettes; output |
-| the next room asked for | `RoomCall` (§1.5), once, on its frame of work, naming the held door's doorway (`Building`) | R2 |
+| the next room's load | `load`, the held door's doorway (`DoorwayId`), once, on its frame of work (§1.5, `Building`); none on every other frame | R2 |
 | the old room's line effects end | `bool`, on the frame of work that takes the arrival (`Squaring`) | world-shaft-entry's `ShaftViewEnds` |
-| the room's sound requests | the silence on the first frame of work; sounds held off from then until play goes on, and let through when it does; the next room's track asked for (`Arriving`) and started (`Landing`) | U1 |
+| the room's sound requests | the silence on the first frame of work; sounds held off from then until play goes on, and let through when it does | U1 |
+| the next room's music | `sound::MusicRequest` (the music-request mechanism's): its set (`Set`) on `Arriving`'s second frame of work, its track (`Track`) as the music is ready (`Landing`), each the set and track the room's loading names | U1 |
 | her sound requests | `AtTheDoor` on the first frame of work, `SpinAgain` on the last (`Quieting`, `TheFades`) | samus-appearance |
 | the mini-map on | `true` on the first frame of work (H2's input `the mini-map turned on`) | H2 |
 
-### 1.5 The room's call
+### 1.5 The room's load
 
 The passage asks the room's loading (R2) for the next room once, on the frame of work before the
-view sets off: `RoomCall::LoadRoom(doorway)`, the held door's doorway (`Building`). R2 makes the
+view sets off: the report's `load`, the held door's doorway (`Building`). R2 makes the
 next room whole on that frame (world-room-loader's `PassageLoad`), so everything the passage
 does after it, and every frame the screen shows from the slide on, is of the next room. The
 passage owns when; R2 owns what the room holds.
 
-What else the passage asks of others on its frames is its own output, not a call: the old
-room's line effects end as it takes the arrival (`Squaring`); the next room's track is asked for
-and started (`Arriving`, `Landing`); the animated tiles run once and the blocks' run runs once
+What else the passage asks of others on its frames is its own output, not a load: the old room's
+line effects end as it takes the arrival (`Squaring`); the next room's music set is asked for and
+its track started (`Arriving`, `Landing`); the animated tiles run once and the blocks' run runs once
 (`WhatRuns`).
 
 ---
@@ -368,7 +369,7 @@ Cells: phase, frames of work, next phase
   the video encoder's, E2); `BeforeTheSlide(1)` [prepare-up]
 - `BeforeTheSlide(0)`, another way → a frame of work that does nothing; `BeforeTheSlide(1)`
   [prepare]
-- `BeforeTheSlide(1)` → the next room is asked for (`LoadRoom`), through the held door's
+- `BeforeTheSlide(1)` → the next room is asked for (`load`), through the held door's
   doorway, and is whole from this frame on: the slide shows it, and her placing, the blocks' run,
   the animated tiles and the fade in read it; `BeforeTheSlide(2)` [building]
 - `BeforeTheSlide(2)` → the view sets off (`SettingOff`) [set-off-right]
@@ -439,15 +440,15 @@ Cells: phase, frames of work, next phase
 ### Arriving
 - kind: mechanic.
 - summary: she is placed in the next room as the slide begins; two frames of work follow, the
-  second asking for the next room's track; she lands on the frame the slide ends.
+  second asking for the next room's music set; she lands on the frame the slide ends.
 - params: none.
 - switch: Fixed.
 - The cut after `SettingOff` first begins in `Arriving` with `placed` false. Its turn ready
   or pending → she is placed (`WhereSheLands`) and `placed` becomes true. This cut does
   not advance the slide [place-right, place-pending, C-authored-place-left, C-authored-place-up].
 - `Arriving`, `n` 0, its turn ready → `n` 1 [place-right]
-- `Arriving`, `n` 1, its turn ready → the next room's track is asked for (a room sound request,
-  `TrackAsked`); `n` 2 [loading-waits]
+- `Arriving`, `n` 1, its turn ready → the next room's music set is asked for
+  (`sound::MusicRequest`, `Set`); `n` 2 [loading-waits]
 - `Arriving`, `n` 2, the slide not yet ended → it stays [slide-left]
 - `Arriving`, `n` 2, the slide ended this frame → the blocks' run runs once
   (`WhatRuns`); her visor's colour becomes `(0, 31, 14)` (red, green, blue) at once;
@@ -496,8 +497,8 @@ Cells: phase, frames of work, next phase
 - `Landing(0)` → she settles across (`WhereSheLands`); `Landing(1)` [land-right]
 - `Landing(1)` → one run of the animated tiles (`WhatRuns`); `Music { started: false }`
   [settle]
-- `Music { started: false }`, the music ready → the next room's track starts (a room sound
-  request, `TrackStarts`); `Music { started: true }` [music-ready]
+- `Music { started: false }`, the music ready → the next room's track starts
+  (`sound::MusicRequest`, `Track`); `Music { started: true }` [music-ready]
 - `Music { started: false }`, the music not ready → it stays [music-waits, forced-wait]
 - `Music { started: true }` → she steps clear (`WhereSheLands`); `Brightening(0)` [clear-right]
 - checked: oracle (17 landings; the music waits: one frame of work in 16 passages, 25 frames of
@@ -526,8 +527,11 @@ Cells: phase, frames of work, next phase
 - A frame of work of `Landing(1)` → the animated tiles run [settle]
 - The frame of work `Arriving` ends in → the blocks' run runs once (world-blocks'
   `TheScriptsRun`), before the colours come up [loading-done]
-- Every frame of work but the first and `Arriving`'s second (`n` 1) → the escape's timer is drawn,
-  as it stands, while it runs [timer-drawn, land-right, loading-done, dark-interrupted-ready]
+- Every frame of work but the first, `Arriving`'s second frame of work (`n` 1) and its wait at
+  `n` 2 until the slide ends → the escape's timer is drawn, as it stands, while it runs
+  [timer-drawn, land-right, dark-interrupted-ready]
+- `Arriving`'s second frame of work (`n` 1), and its wait at `n` 2 until the slide ends → the
+  timer is not drawn, though it runs [loading-waits, loading-done]
 - The first frame of work → the timer is drawn while it runs and the door doesn't keep the
   items dark [dark-timer, dark-timer-dark]
 - Any other frame of the passage → none of them runs [square-done, dark-end, dark-interrupted-pending, dark-interrupted-publish]
@@ -550,7 +554,7 @@ Cells: phase, frames of work, next phase
 
 ## 4. Out of scope, and who supplies it
 
-- **The room's loading (R2):** what the room's call (§1.5) loads, and the new room's colours; the
+- **The room's loading (R2):** what the room's load (§1.5) loads, and the new room's colours; the
   colours it and the enemies write straight to the screen while it is dark; the HUD's `a boss
   encountered` (interface-hud), on entering the room of a boss.
 - **The platform (T1):** both passage turn readiness and frame publication. The platform
@@ -570,7 +574,8 @@ Cells: phase, frames of work, next phase
 - **The enemies (C1) and their families:** what each does on the frames it runs; which run when
   out of view.
 - **samus-movement (S1):** which cells her moves and looks reach, and in what order; the liquid
-  around her in the next room, which she reads on the first frame of play.
+  around her in the next room, which is read on the frame she steps clear, before her first frame
+  of play (samus-movement's gaps: her liquid as a passage ends).
 - **world-blocks (W2):** how a door cell answers her motion: `Air` for a door to a doorway,
   `Solid` for one that leads nowhere; the caps on doors, which change what a door cell is.
 - **world-shaft-entry and the room's loading (R2):** a room setup that seals door cells solid

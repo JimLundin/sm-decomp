@@ -50,8 +50,8 @@
 #   tiles; "timer", the escape's timer drawn); load (absent unless the passage asks for the
 #   next room this frame, spec §1.5), N, the doorway it loads through; lines_end (true when the
 #   old room's line effects end this frame); sounds, the room's sound requests ("held", sounds
-#   held off; "let through"; "silence"; "track asked", the next room's track asked for;
-#   "track starts", the next room's track started);
+#   held off; "let through"; "silence"); music (absent unless the passage asks this frame),
+#   the next room's music request's change: "Set" (its set asked for) or "Track" (its track);
 #   her_sounds, the requests to her sounds ("at the door"; "spin again"); finished (the frame is
 #   a finished frame); restart (the HUD's frame count restarts this frame); screen (only on the
 #   frames that restart it: "FrontAndSprites" or "Sprites", what is shown below the HUD);
@@ -729,7 +729,8 @@ before = { phase = "Arriving", placed = true, n = 1, arrival = { way = "Right", 
 her = ["0000.6800", "0094.FFFF"]
 seen = ["0000", "0094"]
 camera = ["FF54.D900", "0000.A400"]
-after = { phase = "Arriving", placed = true, n = 2, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 22, her = ["0001.3000", "0094.FFFF"], seen = ["0001", "0094"], camera = ["FF58.D900", "0000.A400"], runs = [], sounds = ["track asked"], her_sounds = [], finished = true, restart = true, screen = "FrontAndSprites" }
+inputs = { timer = true }
+after = { phase = "Arriving", placed = true, n = 2, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 22, her = ["0001.3000", "0094.FFFF"], seen = ["0001", "0094"], camera = ["FF58.D900", "0000.A400"], runs = [], sounds = [], music = "Set", her_sounds = [], finished = true, restart = true, screen = "FrontAndSprites" }
 
 [[vector]]
 # the slide ends this frame: she lands next, the visor lit, the blocks run once
@@ -811,7 +812,7 @@ her = ["0080.4000", "0094.FFFF"]
 seen = ["0080", "0094"]
 camera = ["0000.8000", "0000.2400"]
 inputs = { music_ready = true }
-after = { phase = "Music", started = true, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 64, her = ["0080.4000", "0094.FFFF"], seen = ["0080", "0094"], camera = ["0000.8000", "0000.2400"], runs = [], sounds = ["track starts"], her_sounds = [], finished = true, restart = true, screen = "FrontAndSprites" }
+after = { phase = "Music", started = true, arrival = { way = "Right", view = ["0100", "0000"] }, slide = 64, her = ["0080.4000", "0094.FFFF"], seen = ["0080", "0094"], camera = ["0000.8000", "0000.2400"], runs = [], sounds = [], music = "Track", her_sounds = [], finished = true, restart = true, screen = "FrontAndSprites" }
 
 [[vector]]
 # waiting for the music, the work not done: still a finished frame, the count restarted

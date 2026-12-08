@@ -142,7 +142,7 @@ six hard-code a Parameter value on one way or one fade only:
 | the arrival: view | `0927`, `0929` (door destination, `[door + 6]`, `[door + 7]` × 100h, `$82:DE12`) | `0929` += 20h for `Up` at `$80:ADEB` |
 | the arrival: speed | `092D`.`092B` (`[door + 8]` / 100h; negative: C8h or 180h by the direction) | the doorway's "distance to spawn" |
 | the slide's frames | door transition frame counter `0925` | finished flag `0931` bit 15 |
-| the door: its doorway | door pointer `078D` (the door list's entry, a pointer into bank `$83`), with the door BTS `078F`; the importer's `DoorwayId` for that entry | set in the frame of the touch, held to the end of the passage; the room's loading reads it at `LoadRoom` |
+| the door: its doorway | door pointer `078D` (the door list's entry, a pointer into bank `$83`), with the door BTS `078F`; the importer's `DoorwayId` for that entry | set in the frame of the touch, held to the end of the passage; the room's loading reads it at the passage's `load` |
 | the door: items kept dark | `(07B3 \| 07B1) & 1` (the CRE bitsets: the destination's and the room she leaves, `$82:DDF1`) | the spec takes it at the touch; the original combines the two at the passage's start, which no cut between can tell apart |
 
 **Phases from `099C`** (the record at a frame of work holds the function the next frame of work
@@ -256,7 +256,7 @@ palette 4 colour 4).
 | TheFades | `$82:E1E1`..`$82:E267` (the target colours; the HUD's groups `$82:E1F1`..`$82:E264`), `$82:E2DB`, `$82:E737`, `$84:8270` (her spin's sound), `$82:E757` (sounds enabled) |
 | Fading | `$82:D961`, `$82:DA02`, `$82:DA4A`, `$82:DAA6` (the quotient through `$4204`/`$4206`/`$4214`) |
 | Squaring | `$82:E2F7` (the arrival, `$82:DE12`; the line effects end, `$88:82AC`), `$82:E310`, `$80:A3AB` (layer 2 and the BG scrolls each frame of it) |
-| Building | `$82:E353` (the top row drawn for `Up`, `$80:AD1D` → `$80:AF89`, the encoder's), `$82:E36E` (the call, `LoadRoom`; the original builds the rest of the room at `$E3C0` and `$E4A9`, LEGACY's "a passage's room whole on one frame") |
+| Building | `$82:E353` (the top row drawn for `Up`, `$80:AD1D` → `$80:AF89`, the encoder's), `$82:E36E` (the call, the passage's `load`; the original builds the rest of the room at `$E3C0` and `$E4A9`, LEGACY's "a passage's room whole on one frame") |
 | SettingOff | `$82:E38E`, `$80:AD30`..`$80:AE07` |
 | Sliding | `$80:AE4E`..`$80:B031`, run from the IRQ's begin-HUD commands (`$80:979B`, `$80:97FC`) |
 | Carrying | `$82:DE12` (the speed), `$80:AE82`, `$80:AEC6`, `$80:AF49`, `$80:AFCB` |

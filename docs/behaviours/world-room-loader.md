@@ -10,7 +10,7 @@ Vectors: [world-room-loader.toml](../../scenarios/vectors/world-room-loader.toml
 destination room: the cells she meets, the screens the view may show, the colours the screen
 heads for, the room's actors, effects and music, and the view's settings. Every play load
 makes the same parts of the room ready (§2), all in one turn: a passage's on the passage's one
-call, a start's once its preface is ready (§3). Within the turn no order is the spec's but the
+load, a start's once its preface is ready (§3). Within the turn no order is the spec's but the
 rules §6 states, each one the player can see. A flashback's room is a load of its
 own, with its own small state (`FlashbackLoad`). A domain whose behaviour is a room load states
 its rows of this mechanism and no load sequence of its own (§5).
@@ -29,8 +29,10 @@ passage's: the slide runs on, and nothing of the room's contents shows before th
 the intro rooms and the landing load, whose load sequences become its rows (§5).
 
 **What it reads, each in the crate that receives it.**
-- A passage's call: `rooms::doors::RoomCall`, one form, `LoadRoom` naming the doorway; the
-  passage owns when it comes (world-doors §1.5).
+- A passage's load: the passage report's `load`, the doorway it names (`types::DoorwayId`); the
+  passage owns when it comes (world-doors §1.5). A load the loader refuses is a fault of the
+  frame: the engine reports it and plays no further frame, so the passage never slides into a room
+  that is not whole.
 - A start's request: `rooms::RoomLoadRequest`. Either a room, a `rooms::RoomId` the content
   holds, with its entrance: a doorway into that room or one of the room's start places, counted
   from 0 to the room's start places less one (the content gives the count); or a named start,
@@ -40,7 +42,7 @@ the intro rooms and the landing load, whose load sequences become its rows (§5)
   destination is that spec's; a caller turns it into this type.
 - A start's preface: world-landing-load's `LoadProgresses` phase. Every start waits on its
   preface, the new game's included.
-- When the passage's call comes: on the frame its turn is ready (world-doors' `PassageTime`,
+- When the passage's load comes: on the frame its turn is ready (world-doors' `PassageTime`,
   borrowed timing until T1). The loader reads no progress of the platform's work: every part is
   ready together on that frame.
 - Which version of the room loads: run-progress's
@@ -93,7 +95,7 @@ the intro rooms and the landing load, whose load sequences become its rows (§5)
 - a start's places: her place in the room, a gap with samus-movement as owner (no receiving
   type yet); the view's place, `camera::ViewPosition` (world-camera);
 - the room's track, once the content holds it, for the passage to ask for on its frame
-  (world-doors' `Arriving`) as `sound::music_request::MusicRequest`, the music-request
+  (world-doors' `Arriving`) as `sound::MusicRequest`, the music-request
   mechanism's, and for a start to ask for in its turn; this spec defines no shape of its own
   for it;
 - what the old room leaves behind: one `LetGo` cue per belonging, each its owner's own clearing
@@ -105,7 +107,7 @@ the intro rooms and the landing load, whose load sequences become its rows (§5)
   where it goes is world-blocks' (a gap, owner world-blocks);
 - the room's effects (world-haze, world-quake): **no receiving type yet** (Open questions).
 
-**Leaves to others.** When the passage's call comes, and when its track is asked for
+**Leaves to others.** When the passage's load comes, and when its track is asked for
 (world-doors). The old room's line effects at a passage, which end as the passage takes its
 arrival (world-doors' `Squaring`, world-shaft-entry's `ShaftViewEnds`). What a version's setup and
 an entrance's rule do (world-shaft-entry and later setup specs). How each block placement takes
@@ -121,7 +123,7 @@ answer included, every refusal is met before the turn changes anything. Where a 
 one, it gives the first in this list's order. A refusal another owner's result gives is that result,
 carried in the refusal as its owner gives it; the loader restates none of its owner's conditions,
 and where one owner's result can name more than one fault, the first that owner's result gives is
-the turn's. On the turn that chooses the version the loader asks the owners in the list's order,
+the turn's. In its turn the loader asks the owners in the list's order,
 each on the version's own content, never on the room before: the camera; the blocks' screens; the
 placements; the packed slopes; `tilemap`'s door contacts over every cell of the version, in cell
 order (row by row from the top left); then the door cells' list, `rooms::doors::DoorCell::of_room`,
@@ -176,7 +178,7 @@ Content refused where it is imported never reaches the loader.
 screen, placement and slope assembly, colour layering, actor placing, map room and start), the room
 assembly in `crates/game/src/production/played/intro_rooms.rs` (`Room::new`), the load sequencing in
 `crates/game/src/production/played/passage.rs` (`load_with_overlay` and `Loaded`, and the
-call cues it hands the loader), the new game's
+load cues it hands the loader), the new game's
 room start in `crates/game/src/production/played/start.rs` (the station start, through
 `room_loading::start`), and the load choices in `crates/game/src/production/played/room_video.rs`,
 `room_bg1.rs`, `room_tiles.rs` and `room_palette.rs`. Their byte work (uploads, tilemap words,
@@ -188,7 +190,7 @@ scroll registers) stays game's encoder. Production builds no Landing Site room:
 tiles (the tileset's), her beam, her suit, the flashing sprites, the common sprites, a species,
 a family's own. An owner's colours are the colours its set shows. Which set an owner takes,
 that owners sharing a set show the colours laid last, and where in its set an owner's colours
-show are `render`'s (MECHANISMS' `render::palette` row). A turn is the passage's call or
+show are `render`'s (MECHANISMS' `render::palette` row). A turn is the passage's load or
 one start; a cut is a frame the records compare.
 
 ### What the loader remembers
@@ -284,10 +286,10 @@ Listed alphabetically: the order is §3's and §6's.
   its own frame.
 - params: none.
 - switch: none.
-- A passage's call, or a start load → the music's part is done and names no track yet: the
+- A passage's load, or a start load → the music's part is done and names no track yet: the
   content holds no music [RL-passage-whole, RL-start-whole].
 - The same, once the content holds the version's track → the load names it. A start asks for
-  it with `sound::music_request::MusicRequest` in its turn. A passage asks for it on
+  it with `sound::MusicRequest` in its turn. A passage asks for it on
   `Arriving`'s second frame of work and starts it once the music is ready (world-doors'
   `Arriving`, `Landing`), whatever frame the room was loaded on. No vector yet: the gaps notes
   list the track assertions for then.
@@ -319,7 +321,7 @@ Listed alphabetically: the order is §3's and §6's.
 - The room's tile colours come with its tiles (`RoomLoadFetchesTiles`), apart from the sprites'.
 - Each owner's colours, a species' and a family's included, are the colours its set shows;
   `render` lays them where the set shows them [RL-colours-layered].
-- A passage's call, or a start load → the colours the screen heads for take her beam's
+- A passage's load, or a start load → the colours the screen heads for take her beam's
   colours, those of the beams she has switched on, the flashing sprites' and the common
   sprites'; the screen shows her beam's colours at once as well, while it is dark
   [RL-passage-whole, RL-colours-layered].
@@ -342,10 +344,10 @@ Listed alphabetically: the order is §3's and §6's.
 - summary: the version's tileset gives the room's look and its tile colours.
 - params: none.
 - switch: none.
-- A passage's call, or a start load → the colours the screen heads for take the room's tile
+- A passage's load, or a start load → the colours the screen heads for take the room's tile
   colours, the tileset's; the screen's own colours keep theirs [RL-passage-whole,
   RL-start-whole].
-- The same call → the loader names to the platform the tileset (its tile sheet and door tiles)
+- The same turn → the loader names to the platform the tileset (its tile sheet and door tiles)
   and the version's starting tile patches; the platform uploads them (E2). No vector: the
   bytes are the platform's, outside the state this spec observes.
 - checked: constructed.
@@ -356,7 +358,7 @@ Listed alphabetically: the order is §3's and §6's.
   her motion and the camera read.
 - params: none.
 - switch: none.
-- A passage's call, or a start load → the cells are the version's, row by row from
+- A passage's load, or a start load → the cells are the version's, row by row from
   the top left at the room's width in cells, `16 × w` for a room `w` screens across; each
   terrain cell takes its resolved geometry (world-blocks' `SlopeCells`); each door cell names
   its room-local door place, and each door place its exit (world-blocks' `DoorCells`); the
@@ -385,7 +387,7 @@ Listed alphabetically: the order is §3's and §6's.
 - summary: what belongs to the old room goes before the new room's own starts.
 - params: none.
 - switch: none.
-- A passage's call, or a start load → the old room's block places are emptied
+- A passage's load, or a start load → the old room's block places are emptied
   (the loader's: `tilemap`'s placements then take places in an empty set); and the loader cues
   `LetGo` for the enemy projectiles, the animated tiles, the colour effects and her shots in
   flight, each its owner's own clearing [RL-passage-whole, RL-start-whole].
@@ -399,7 +401,7 @@ Listed alphabetically: the order is §3's and §6's.
 - summary: the HUD's map learns the room's place and size.
 - params: none.
 - switch: none.
-- A passage's call, or a start load → the HUD's room is the room's map place
+- A passage's load, or a start load → the HUD's room is the room's map place
   `(x, y + 1)` in map cells and its size in blocks, `16 × w` across and `16 × h` down, and its
   area is the room's area [RL-passage-whole, RL-start-whole].
 - The HUD's room changes on the load's cut, while the screen is dark, not on the frame the
@@ -412,7 +414,7 @@ Listed alphabetically: the order is §3's and §6's.
   whole, in its order; they answer in the same turn with their own colours, or `Unsupported`.
 - params: none.
 - switch: none.
-- A passage's call, or a start load → the population is given, every entry once, in
+- A passage's load, or a start load → the population is given, every entry once, in
   the population's order, with the run and the shared random number; each entry is its family,
   its place and the family's own parameter. The giving is the old room's actors' going: they all
   go as it is given [RL-actors-order, RL-start-whole, RL-passage-whole].
@@ -437,11 +439,11 @@ Listed alphabetically: the order is §3's and §6's.
   nothing.
 - params: none.
 - switch: none.
-- Any turn of a play load → before it makes anything ready, it checks what it can know on that turn:
-  the passage's doorway and its room, or the request's room and entrance; on the turn that chooses
-  the version, that version and everything it names (the Boundary's list). One fails → the turn
-  gives that refusal and changes nothing; a later turn checks again. Where more than one fails, the
-  first in the Boundary's order is given
+- A play load's turn → before it makes anything ready, it checks the passage's doorway and its
+  room, or the request's room and entrance, then the version it chooses and everything the
+  version names, then the families' answer (the Boundary's list). One fails → the turn gives that
+  refusal and changes nothing. Where more than one fails, the first in the Boundary's order is
+  given
 [RL-refuse-doorway, RL-refuse-passage-room, RL-refuse-room, RL-refuse-start-doorway,
   RL-refuse-start-place-doorway, RL-refuse-start-other-room, RL-refuse-start-place,
   RL-refuse-tileset, RL-refuse-species, RL-refuse-owner, RL-refuse-screens, RL-refuse-camera,
@@ -450,7 +452,7 @@ Listed alphabetically: the order is §3's and §6's.
   RL-refuse-exit, RL-refuse-exit-doorway, RL-refuse-beams, RL-refuse-part, RL-refuse-family,
   RL-refuse-door-order, RL-refuse-placement-first].
 - A refusal another owner's result gives → the loader asks that owner on the version's own
-  content, on the turn that chooses the version, and carries the owner's refusal as it is; it
+  content, in the load's turn, and carries the owner's refusal as it is; it
   checks none of the owner's conditions itself. It asks them in the Boundary's order: the door
   contacts over every cell before the door cells' list, so a cell without a mark later in the
   room is given before an exit to an unknown doorway earlier in it [RL-refuse-camera,
@@ -475,7 +477,7 @@ Listed alphabetically: the order is §3's and §6's.
   off.
 - params: none.
 - switch: none.
-- A passage's call, or a start load → the affine view is disabled, everything else of
+- A passage's load, or a start load → the affine view is disabled, everything else of
   the view kept, as world-shaft-entry's `ShaftViewEnds` states [RL-passage-whole,
   RL-start-entered-by].
 - checked: constructed (world-shaft-entry's R-exit-built and C-view-across-build check the
@@ -487,7 +489,7 @@ Listed alphabetically: the order is §3's and §6's.
   version's setup run.
 - params: none.
 - switch: none.
-- A passage's call, or a start load → the version's placements take places in the
+- A passage's load, or a start load → the version's placements take places in the
   version's order (world-blocks' `RoomStart`); then the rule of the entrance's doorway runs (at
   a start, the request's doorway or its start place's); then the version's setup runs
   [RL-passage-whole, RL-setup-order, RL-start-whole, RL-start-place-rule].
@@ -506,14 +508,14 @@ Listed alphabetically: the order is §3's and §6's.
 
 ## 3. The kinds of load
 
-A kind says when its one turn comes. A passage's turn is the passage's call, on the frame of
+A kind says when its one turn comes. A passage's turn is the passage's load, on the frame of
 work before the view sets off (world-doors §1.5, `Building`); a start's comes once its preface is
 ready. Either way every part of §2 is ready together on the turn's frame, and the loader keeps
 nothing after it.
 
 | Kind | Destination | Its turn | Ends in |
 | --- | --- | --- | --- |
-| `Passage` | the call's doorway | the passage's `LoadRoom` (`PassageLoad`) | the passage's `Landing`, then `TheFades`' brightening |
+| `Passage` | the load's doorway | the passage's `load` (`PassageLoad`) | the passage's `Landing`, then `TheFades`' brightening |
 | `Start` | the request's room and entrance | once the preface is `Ready` (`StartLoad`) | the screen coming up, which Open question 3 leaves open |
 
 Within a turn no order is the spec's but the rules of §6: a turn's
@@ -531,7 +533,7 @@ states them as this mechanism's rows without changing that spec's behaviour.
 - summary: a passage's room is whole on the frame the passage asks for it.
 - params: none.
 - switch: none.
-- The passage's `LoadRoom(doorway)` → every part of §2 is ready in that turn: the doorway's room,
+- The passage's `load` (its doorway) → every part of §2 is ready in that turn: the doorway's room,
   its version, the view reset, its cells, screens and door cells, the camera's room and the
   map's, its tiles and tile colours, the old room's belongings let go, the placements, rule and
   setup, the colours and the actors with the families' answer (`RoomLoadChoosesVersion`,
@@ -543,7 +545,7 @@ states them as this mechanism's rows without changing that spec's behaviour.
   The original builds it over three frames of work; the cuts between them are LEGACY's ("a
   passage's room whole on one frame").
 - checked: constructed (world-doors' `building` and world-shaft-entry's R-exit-built,
-  R-entry-setup witness the call on records).
+  R-entry-setup witness the load on records).
 
 ### StartLoad
 - kind: mechanic.
@@ -555,9 +557,8 @@ states them as this mechanism's rows without changing that spec's behaviour.
 - A start by name → as a start by the room and start place the content maps it to: the new
   game's `StationStart` enters the shaft room by its doorway, so the shaft's entry rule runs
   [RL-start-named, RL-start-station].
-- A start whose families answer `Unsupported` → its contents stay unfinished with
-  `FamilyUnsupported` (`RoomLoadPlacesActors`), the one way a start does not end in its turn
-  [RL-family-unsupported].
+- A start whose families answer `Unsupported` → `FamilyUnsupported`, and the turn changes
+  nothing (`RoomLoadPlacesActors`) [RL-family-unsupported].
 - A start request before its preface is `Ready` → nothing of §2 yet [RL-start-waits].
 - checked: constructed. How the screen comes up after a start is Open question 3, not this
   spec's.
@@ -588,11 +589,11 @@ Each is the receiving crate's type; this spec names it and does not restate it.
 | With | The loader gives | The loader takes |
 | --- | --- | --- |
 | `tilemap` | `tilemap::RoomCells`, `tilemap::RoomContent`, `tilemap::ScreensAtStart` (the version's kinds at the room's size) and `tilemap::SlopeShapes` with the room built; the block places emptied and `tilemap::Placement` in order with the contents | the screens the room before left (`tilemap::State`'s screens); its refusals: of the size (`tilemap::ScreensSize`), of a placement (`tilemap::Refused`), of a packed slope, of a door cell (`tilemap::DoorRefusal`) |
-| the passage (`rooms::doors`) | the room's `rooms::doors::DoorCell` list; the room's track, for the passage to ask for | its one `rooms::doors::RoomCall`; the door cells' refusal of an exit to a doorway the content lacks |
+| the passage (`rooms::doors`) | the room's `rooms::doors::DoorCell` list; the room's track, for the passage to ask for | its `load`, the doorway; the door cells' refusal of an exit to a doorway the content lacks |
 | the shaft entry | its room view after the line effects go, the view's reset and the entrance's rule; its door placement after the setup, with its first block-script turn; the room's packed slopes | nothing |
 | the camera | `camera::Room`, and a room built (its lead changes' `room_built`); at a start by a start place, `camera::ViewPosition` | `camera::Room`'s refusal, `camera::RoomError` |
 | render | the colours the screen shows and heads for, each laid by its owner (`render::palette::ColourOwner`) over the set `render::palette::OwnerSets` gives it (`RoomLoadColours`), at a passage and a start | the colours as they stand; which owners have a set, for `UnknownColourOwner` |
-| sound | `sound::music_request::MusicRequest`, once the content holds the room's track | nothing; the passage reads the music ready (world-doors) |
+| sound | at a start, `sound::MusicRequest`, once the content holds the room's track; at a passage the passage asks (world-doors' `Arriving`, `Landing`) | nothing; the passage reads the music ready (world-doors) |
 | the HUD | `hud::Room` and `types::Area` | nothing |
 | the run | `session::progress::EnteredRoom` | `session::progress::Version` |
 | `actors` | the population (`actors::Population`), whole and in order, with the run and the shared random number; its giving clears the old room's actors | the families' answer (`actors::FamiliesAnswer`): their reply (`actors::PopulationReply`), their own colours and the shared random number after their draws; or `Unsupported` |
@@ -660,14 +661,15 @@ run names no place in the set.
 **The belongings' owners.** Each `LetGo` is its owner's own clearing: her shots
 (weapons-projectiles), the enemy projectiles (the C1 collision and actor specs, per #1441), the
 colour effects (world-palette-effects), the animated tiles (no spec yet), the line effects
-(world-shaft-entry, done by the loader on the room view). Where the owner's spec does not state
+(world-shaft-entry: at a start the loader ends them on the room view; at a passage the passage's
+report does, as it takes the arrival). Where the owner's spec does not state
 its clearing, that is a gap with that spec as owner.
 
 ## 5. The domain specs as rows
 
 | Spec | Its entries | Rows of |
 | --- | --- | --- |
-| [world-doors](world-doors.md) | §1.5's call, `Building` | `PassageLoad`: when the call comes is the passage's; what it loads is this spec's |
+| [world-doors](world-doors.md) | §1.5's load, `Building` | `PassageLoad`: when the load comes is the passage's; what it loads is this spec's |
 | [world-shaft-entry](world-shaft-entry.md) | `ShaftViewStarts` | `RoomLoadSetsUp`: an entrance's rule |
 | [world-shaft-entry](world-shaft-entry.md) | `ShaftViewEnds` | `RoomLoadLetsGo` (the split) and `RoomLoadResetsView` (the affine view) |
 | [world-shaft-entry](world-shaft-entry.md) | `ShaftDoorSeals` | `RoomLoadSetsUp`: a version's setup, with its first block-script turn |
@@ -685,7 +687,7 @@ its clearing, that is a gap with that spec as owner.
   the placements before the setup, the colours' layering and the population's order.
 - params: none.
 - switch: none.
-- A passage's call → every part is ready together on the call's frame [RL-passage-whole].
+- A passage's load → every part is ready together on its frame [RL-passage-whole].
 - A load's contents → the placements take their places, then the entrance's rule and the
   version's setup run (`RoomLoadSetsUp`): a cell a setup changes shows the setup's kind
   [RL-setup-order].
@@ -702,7 +704,7 @@ first two, and its contents work can run over several lag frames of the slide. T
 the passage's: the slide runs on (world-doors' `FinishedFrames`), the room's colours are dark but
 for the HUD's and its actors neither act nor show (`WhatRuns`), so the player sees none of the
 work's progress, and no lag shows beyond the passage's own course, which world-doors states. The
-room is whole from the call's frame; the original's part-way state at the cuts after it, up to
+room is whole from the load's frame; the original's part-way state at the cuts after it, up to
 the end of its contents work, is LEGACY's ("a passage's room whole on one frame").
 
 ## 7. Open questions
@@ -746,7 +748,7 @@ hold the evidence.
     records.
 12. The boss room's actors at frames 183 and 184 of the boss record: the original's placing
     runs over both frames, inside the passage's contents work, where the player sees nothing.
-    The spec places the population whole on the passage's one call, and LEGACY's "a passage's
+    The spec places the population whole on the passage's one load, and LEGACY's "a passage's
     room whole on one frame" names the difference at those frames. Owner:
     this spec, with boss-ceres-ridley's S-arrive-ridley.
 13. Where the run's station stage lives: the loader's turn reads it beside
