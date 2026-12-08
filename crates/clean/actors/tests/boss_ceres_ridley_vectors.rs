@@ -29,7 +29,6 @@ const BODY_FADES_IN_MUSIC: MusicRequest = MusicRequest {
     delay: MusicDelay::Usual,
 };
 
-use actors::Clearing;
 use actors::ceres::{
     ActorPosition, ActorsFrame, FlybyRequests, FrameHit, FrameStart, HeadActor, HerPresence,
     OverlayTurn, OwnTurns, PlacedWalls, RidleyColours, RidleyTurn, RoomActor, RumbleBurst,
@@ -3858,7 +3857,7 @@ impl RoomsVector {
             stage: stage(self.stage.unwrap_or_default()),
             ridley_beaten: self.beaten.unwrap_or(false),
         };
-        actors.leave(Clearing::Whole);
+        actors.leave();
         if let Some(next) = &self.next {
             let placed = station_actors(next, |&name| named_actor(name));
             progress = actors.arrive(placed, self.placing_stage.map(stage), progress);

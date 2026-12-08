@@ -11,8 +11,9 @@ pub struct Start {
     pub own: RowColours,
 }
 
+/// Her suit's sixteen colours as it stands, which the arrival shows in her block.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct SuitColours(pub RowColours);
+pub struct ArrivalSuitColours(pub RowColours);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
 pub enum LoadingNews {

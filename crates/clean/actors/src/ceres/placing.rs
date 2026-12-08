@@ -1,5 +1,5 @@
 use enum_map::EnumMap;
-use render::{ActorOwner, Colour, ColourOwner};
+use render::{ActorOwner, ColourOwner, SeenColours};
 use shared_random::{RandomNumber, RandomSequence, advance_random};
 use types::{Pair, Px, Side};
 
@@ -13,21 +13,18 @@ use crate::ceres::station::{ColourSet, DoorColours, DoorPalette, Stage};
 use crate::ceres::steam::{MountedVent, Vent};
 use crate::population::exchange::{ColourRun, FamiliesAnswer, FamilyEntry, PopulationReply};
 
-/// The colours of a set a sprite can show: every one but the set's first.
-pub const SEEN_COLOURS: usize = 15;
-
 /// The family's colours as content gives them, each with the owner whose set it lays over.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PopulationColourSets {
-    pub doors: EnumMap<ColourSet, [Colour; SEEN_COLOURS]>,
+    pub doors: EnumMap<ColourSet, SeenColours>,
     pub ridley_room: RidleyRoomColours,
     pub owners: CeresOwners,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RidleyRoomColours {
-    pub baby: [Colour; SEEN_COLOURS],
-    pub his_door: [Colour; SEEN_COLOURS],
+    pub baby: SeenColours,
+    pub his_door: SeenColours,
 }
 
 /// The owners the content names for the family's colours.
@@ -76,7 +73,7 @@ struct Placing<'s> {
 }
 
 /// `PopulationPlaced`: places the family's entries whole, in the population's order, and makes
-/// them the station's actors; `PopulationUnsupported` leaves the actors as they were.
+/// them the station's actors; `PopulationUnsupported` places none.
 pub fn place_population(
     entries: &[FamilyEntry<CeresEntry>],
     station: StationProgress,
@@ -153,10 +150,10 @@ impl Placing<'_> {
         Some(())
     }
 
-    fn lay(&mut self, over: ColourOwner, colours: &[Colour]) {
+    fn lay(&mut self, over: ColourOwner, colours: &SeenColours) {
         self.colours.push(ColourRun {
             over,
-            colours: colours.to_vec(),
+            colours: colours.0.to_vec(),
         });
     }
 
@@ -220,10 +217,7 @@ impl Placing<'_> {
         let owners = sets.owners;
         self.lay(ColourOwner::Actor(owners.baby), &sets.ridley_room.baby);
         self.lay(owners.of(DoorPalette::Own), &sets.ridley_room.his_door);
-        self.lay(
-            owners.of(DoorPalette::Doors),
-            &[Colour::BLACK; SEEN_COLOURS],
-        );
+        self.lay(owners.of(DoorPalette::Doors), &SeenColours::BLACK);
         self.placed.push(PlacedActor::Ridley(Box::new(placing)));
     }
 }
