@@ -12,7 +12,7 @@ use crate::state::video::{
     VramTransfer, VramWord,
 };
 use ::hud::HudState;
-use boss_ceres_ridley::{AlternatingLook, OverlayTurn};
+use actors::ceres::{AlternatingLook, OverlayTurn};
 use data::assets::actors::{DoorEnemyTiles, EnemyTilePatch};
 use data::assets::art::TileSheet;
 use data::assets::landing_site::Graphics as StandardGraphics;

@@ -2,7 +2,7 @@ use super::Running;
 use crate::production::played::State;
 use crate::production::played::tests::{content, passing, play, rules, state};
 use crate::production::tests::fixtures;
-use boss_ceres_ridley::{
+use actors::ceres::{
     CeresDoor, CeresRidley, DoorKind, FlightPhase, Phase, RidleyPhase, Stage, Wait,
 };
 use core::num::Wrapping;
@@ -28,7 +28,7 @@ fn flying(phase: FlightPhase, position: Pair<i16>, speed: Pair<i16>) -> CeresRid
 fn his_room(ridley: CeresRidley, energy: u16, doors: Vec<CeresDoor>) -> State {
     let mut room = state(doors);
     room.station.ridley = Some(ridley);
-    room.station.actors.head = Some(boss_ceres_ridley::HeadActor::Ridley);
+    room.station.actors.head = Some(actors::ceres::HeadActor::Ridley);
     room.health.energy.whole = types::WholeEnergy::new(energy).unwrap();
     room
 }
@@ -93,8 +93,8 @@ fn his_sideways_shake_reaches_the_rooms_quake() {
 
 #[test]
 fn the_shaft_door_reads_the_overlay_bursts_draw() {
-    use boss_ceres_ridley::{BurstPoint, BurstWait, RumbleTurns, ShaftOverlayPhase};
-    use boss_ceres_ridley::{ShaftOverlay, ShaftRotation, TiltDirection};
+    use actors::ceres::{BurstPoint, BurstWait, RumbleTurns, ShaftOverlayPhase};
+    use actors::ceres::{ShaftOverlay, ShaftRotation, TiltDirection};
     use types::ceres_shaft::ShaftView;
 
     let door = CeresDoor {
@@ -106,7 +106,7 @@ fn the_shaft_door_reads_the_overlay_bursts_draw() {
     };
     let mut room = state(vec![door]);
     room.station.stage = Stage::Escape;
-    room.station.actors.head = Some(boss_ceres_ridley::HeadActor::Overlay);
+    room.station.actors.head = Some(actors::ceres::HeadActor::Overlay);
     room.station.escape_shaft = Some(super::shaft::EscapeShaft {
         overlay: ShaftOverlay {
             anchor: door.position,

@@ -1,10 +1,10 @@
 use super::word;
 use crate::replay::{compare::Observation, data_failure, result::Outcome};
-use core::num::NonZeroU16;
-use enemy_interactions::{
+use actors::{
+    ceres::picture::RoomPoint,
     effect::{ActiveEffect, Burst, BurstKind, EffectPhase, EffectSlots},
-    picture::RoomPoint,
 };
+use core::num::NonZeroU16;
 use oracle_record::FrameRecord;
 
 const SLOT_HEADER: usize = 0x1997;

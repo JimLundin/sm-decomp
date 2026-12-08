@@ -3,7 +3,7 @@
 use core::num::{NonZeroUsize, Wrapping};
 use std::collections::BTreeMap;
 
-use boss_ceres_ridley::Clearing;
+use actors::ceres::Clearing;
 use camera::Heights;
 use render::{Colour, PALETTE_SLOTS, Palette, Palettes, ROW_COLOURS, RowColours};
 use rooms::doors::{DoorRule, RoomCall};

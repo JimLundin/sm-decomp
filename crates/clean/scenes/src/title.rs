@@ -4,7 +4,7 @@ pub use state::{DemoCountdown, DemoWait, LeavePace, TitleStage, TitleState};
 pub use types::ControllerButton;
 
 pub use end::end_frame;
-pub use frame::{TitleReport, TuneRequest, UnsupportedStage};
+pub use frame::{TitleReport, UnsupportedStage};
 pub use rules::Rules;
 
 mod state;
@@ -54,18 +54,12 @@ mod rules {
 
 mod frame {
     use crate::title::state::TitleState;
-
-    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-    pub enum TuneRequest {
-        TitleMusic,
-        OpeningTheme,
-        TitleTheme,
-    }
+    use sound::MusicRequest;
 
     #[derive(Clone, Debug, PartialEq, Eq)]
     pub struct TitleReport {
         pub state: TitleState,
-        pub tunes: Vec<TuneRequest>,
+        pub tunes: Vec<MusicRequest>,
     }
 
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -79,8 +73,25 @@ mod end {
     use render::light::{FadeCount, Progress, ScreenLight, fade};
     use types::{ControllerButton, Members, Set, set_of};
 
-    use crate::title::frame::{TitleReport, TuneRequest, UnsupportedStage};
+    use crate::title::frame::{TitleReport, UnsupportedStage};
     use crate::title::rules::Rules;
+    use sound::{MusicChange, MusicDelay, MusicRequest, MusicSet, MusicTrack};
+
+    const TITLE_LOADS: [MusicRequest; 2] = [
+        MusicRequest {
+            change: MusicChange::Set(MusicSet::TITLE),
+            delay: MusicDelay::Usual,
+        },
+        MusicRequest {
+            change: MusicChange::Track(MusicTrack::OPENING_THEME),
+            delay: MusicDelay::Usual,
+        },
+    ];
+
+    const SKIP_DIMS: MusicRequest = MusicRequest {
+        change: MusicChange::Track(MusicTrack::TITLE_THEME),
+        delay: MusicDelay::Usual,
+    };
 
     pub fn end_frame(
         state: TitleState,
@@ -161,9 +172,7 @@ mod end {
     }
 
     fn finish_load(report: &mut TitleReport, rules: Rules, pressed: &Set<ControllerButton>) {
-        report
-            .tunes
-            .extend([TuneRequest::TitleMusic, TuneRequest::OpeningTheme]);
+        report.tunes.extend(TITLE_LOADS);
         report.state.screen = ScreenLight::FULL;
         if skip_pressed(pressed) {
             skip_dim(&mut report.state, &mut report.tunes, rules);
@@ -172,11 +181,11 @@ mod end {
         }
     }
 
-    fn skip_dim(state: &mut TitleState, tunes: &mut Vec<TuneRequest>, rules: Rules) {
+    fn skip_dim(state: &mut TitleState, tunes: &mut Vec<MusicRequest>, rules: Rules) {
         state.stage = match fades_without_count(&mut state.screen, rules.skip_dims()) {
             Progress::Going => TitleStage::SkipDimming,
             Progress::Done => {
-                tunes.push(TuneRequest::TitleTheme);
+                tunes.push(SKIP_DIMS);
                 TitleStage::Preparing
             }
         };

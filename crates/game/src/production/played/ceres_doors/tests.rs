@@ -1,7 +1,7 @@
 use crate::production::played::Fault;
 use crate::production::played::tests::{play, state};
 use crate::production::tests::fixtures;
-use boss_ceres_ridley::{CeresDoor, DoorKind, Phase, Quarter, Stage, Wait};
+use actors::ceres::{CeresDoor, DoorKind, Phase, Quarter, Stage, Wait};
 use core::num::Wrapping;
 use types::{Pair, Parts, Side};
 
@@ -56,7 +56,7 @@ fn in_the_escape_the_first_door_starts_a_shake_and_the_next_finds_it_under_way()
 
 #[test]
 fn a_doors_shake_moves_what_its_kind_moves_by_its_strength_diagonally_for_its_length() {
-    use boss_ceres_ridley::{Shake, ShakeLayers, ShakeMotion, ShakeStart};
+    use actors::ceres::{Shake, ShakeLayers, ShakeMotion, ShakeStart};
     use effects::quake::{QuakeDirection, QuakeDuration, QuakeReach, ShakeOrder};
     let start = |strength, layers| ShakeStart {
         shake: Shake {
@@ -85,7 +85,7 @@ fn a_doors_shake_moves_what_its_kind_moves_by_its_strength_diagonally_for_its_le
 fn the_escape_refuses_the_shafts_overlay_and_leaves_state_as_it_was() {
     let mut escaping = state(vec![door(opening_ends())]);
     escaping.station.stage = Stage::Escape;
-    escaping.station.actors.head = Some(boss_ceres_ridley::HeadActor::Overlay);
+    escaping.station.actors.head = Some(actors::ceres::HeadActor::Overlay);
     let before = escaping.clone();
     assert_eq!(
         play(&mut escaping, types::Buttons::default(), Stage::Escape),

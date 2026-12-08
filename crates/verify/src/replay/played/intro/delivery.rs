@@ -363,7 +363,7 @@ impl SceneRun {
                 let (pending, report) = intro::interrupt_work_frame(
                     state,
                     controller.pressed != 0,
-                    scenes::intro::TrackReply::NoneWaits,
+                    &super::super::music_reply(&began.wram)?,
                     content,
                     super::RULES,
                 )
@@ -390,10 +390,10 @@ impl SceneRun {
             }
             Self::Ready(mut state) => {
                 let frame = frame_input(Part::Delivery, controller, began, previous, current)?;
-                let frame = if let FrameEnd::Finished { pressed, track, .. } = frame {
+                let frame = if let FrameEnd::Finished { pressed, music, .. } = frame {
                     FrameEnd::Finished {
                         pressed,
-                        track,
+                        music,
                         fight: FightInput::ScopedScene(reply(began, current)?),
                     }
                 } else {

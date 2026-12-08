@@ -87,7 +87,7 @@ pub(super) fn station_selector(wram: &[u8]) -> Result<types::StationId, Outcome>
 #[derive(Clone)]
 pub(super) struct Room {
     pub(super) inputs: Inputs,
-    pub(super) ceres: boss_ceres_ridley::Stage,
+    pub(super) ceres: actors::ceres::Stage,
     pub(super) hud: super::hud::Held,
     pub(super) map: (hud::Room, data::room::Area),
 }
@@ -149,9 +149,9 @@ pub(super) fn room(
         map,
         hud: super::hud::held(seed)?,
         ceres: match word(seed, source::CERES_STATUS)? {
-            0 => boss_ceres_ridley::Stage::Calm,
-            1 => boss_ceres_ridley::Stage::Getaway,
-            2 => boss_ceres_ridley::Stage::Escape,
+            0 => actors::ceres::Stage::Calm,
+            1 => actors::ceres::Stage::Getaway,
+            2 => actors::ceres::Stage::Escape,
             _ => {
                 return Err(Outcome::Unsupported {
                     cut: None,

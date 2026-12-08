@@ -1,6 +1,6 @@
 use super::{Content, Fault, Rules, station};
 use crate::production::ridley;
-use boss_ceres_ridley::{
+use actors::ceres::{
     CeresRidley, Fight, FlybyRequests, GetawayEffects, GetawayView, RidleyColours, RidleyPhase,
     RidleyRun, RidleyTurn,
 };
@@ -9,7 +9,7 @@ use render::Palettes;
 pub(super) fn run(
     ridley: CeresRidley,
     running: station::Running<'_>,
-    (random, finished): (shared_random::RandomSequence, boss_ceres_ridley::GameFrames),
+    (random, finished): (shared_random::RandomSequence, actors::ceres::GameFrames),
     her_energy: u16,
     content: &Content,
     rules: &Rules,
@@ -17,7 +17,7 @@ pub(super) fn run(
     match ridley.phase {
         RidleyPhase::Attacking(_) => return Err(Fault::RidleyAttacks),
         RidleyPhase::FakeRetreat => return Err(Fault::RidleyGivesUp),
-        RidleyPhase::Getaway(boss_ceres_ridley::ceres_getaway::GetawayState::WarningReady) => {
+        RidleyPhase::Getaway(actors::ceres::ceres_getaway::GetawayState::WarningReady) => {
             return Err(Fault::RidleyWarning);
         }
         RidleyPhase::Getaway(_)
@@ -37,10 +37,10 @@ pub(super) fn run(
         station::Running::Passage => (true, None),
     };
     let run = ridley.run(
-        boss_ceres_ridley::RidleyFrame {
+        actors::ceres::RidleyFrame {
             passage_under_way,
             finished,
-            picture: boss_ceres_ridley::FightPictureInputs::LEFT_UNHURT,
+            picture: actors::ceres::FightPictureInputs::LEFT_UNHURT,
         },
         random.number.0,
         her,
@@ -109,9 +109,10 @@ pub(super) fn flyby_effects(
     palette: &mut Palettes,
 ) -> effects::quake::State {
     let mut quake = enemies.quake;
-    if let (Some(requests), Some(effects)) =
-        (enemies.flyby(), enemies.ridley.and_then(|run| run.getaway))
-    {
+    if let (Some(requests), Some(effects)) = (
+        enemies.flyby(),
+        enemies.ridley.as_ref().and_then(|run| run.getaway),
+    ) {
         if requests.push.is_some() {
             samus.request_getaway();
         }

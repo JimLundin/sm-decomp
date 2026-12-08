@@ -1,0 +1,466 @@
+use core::num::Wrapping;
+
+use crate::ceres::ceres_fight::RibLook;
+use crate::ceres::ceres_getaway::GetawayState;
+use crate::ceres::inputs::GameFrames;
+use sound::{MusicChange, MusicDelay, MusicRequest};
+use types::{Hit, Pair, Px};
+
+use crate::ceres::baby::{Baby, BabyColours, BabyCry, BabyLook};
+use crate::ceres::fight_picture::{
+    FightParts, FightPictureInputs, FightPictureOrder, FightPictureStage, TailIntent,
+};
+use crate::ceres::fight_ribs::FightRibs;
+use crate::ceres::fight_wings::FightWings;
+use crate::ceres::flight::{Bound, Fight, HoverRuns, Ruled, STILL, Speed, Steered, flown};
+use crate::ceres::flight_tail::{FlightTail, TAIL_SEGMENTS, TailSwish};
+use crate::ceres::flyby::{self, GetawayEffects};
+use crate::ceres::getaway::GetawayBackdrop;
+use crate::ceres::her::Her;
+use crate::ceres::ridley_phase::{FlightPhase, PhaseRun, PhaseStep, RidleyPhase, RoarSound};
+use crate::ceres::roar::RidleyLook;
+use crate::ceres::rules::Rules;
+use crate::ceres::station::{ShakeStart, Stage};
+use crate::ceres::tail::{TailCurl, place_at_rest, tail_hit};
+use crate::ceres::tail_aim::CeresAim;
+use crate::ceres::takeoff::{LIFT_OFF, TakeOffFigure, TakeOffStart, hopped};
+use crate::ceres::waking::{BodyColours, EyeColours, RidleyContent};
+
+const PLACE: Pair<Px> = Pair {
+    x: Wrapping(186),
+    y: Wrapping(169),
+};
+
+const NO_FRACTION: Pair<u8> = Pair { x: 0, y: 0 };
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CeresRidley {
+    pub phase: RidleyPhase,
+    pub look: Option<RidleyLook>,
+    pub position: Pair<Px>,
+    pub fraction: Pair<u8>,
+    pub speed: Pair<Speed>,
+    pub takeoff: Option<TakeOffFigure>,
+    pub hover_runs: HoverRuns,
+    pub baby: Baby,
+    pub curl: TailCurl,
+    pub flight_tail: Option<FlightTail>,
+    pub wings: FightWings,
+    pub ribs: FightRibs,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Boss {
+    CeresRidley,
+}
+
+const RIDLEY_PLACED: MusicRequest = MusicRequest {
+    change: MusicChange::Silence,
+    delay: MusicDelay::Usual,
+};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ShakeStop;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GoalColours {
+    BlackButFirst,
+    RoomContent,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RoomColours {
+    pub baby: GoalColours,
+    pub door: GoalColours,
+    pub ridley: GoalColours,
+}
+
+const ROOM_COLOURS: RoomColours = RoomColours {
+    baby: GoalColours::RoomContent,
+    door: GoalColours::RoomContent,
+    ridley: GoalColours::BlackButFirst,
+};
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RidleyPlacing {
+    pub ridley: CeresRidley,
+    pub boss: Boss,
+    pub music: MusicRequest,
+    pub shake: ShakeStop,
+    pub stage: Stage,
+    pub colours: RoomColours,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RidleyFrame {
+    pub passage_under_way: bool,
+    pub finished: GameFrames,
+    pub picture: FightPictureInputs,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RidleyRun {
+    pub ridley: CeresRidley,
+    pub cry: Option<BabyCry>,
+    pub colours: Option<BabyColours>,
+    pub eye_colours: Option<EyeColours>,
+    pub body_colours: Option<BodyColours>,
+    pub music: Option<MusicRequest>,
+    pub roar: Option<RoarSound>,
+    pub hit: Option<Hit>,
+    pub tail_places: Option<[Pair<Px>; TAIL_SEGMENTS]>,
+    pub swish: Option<TailSwish>,
+    pub bound: Option<Bound>,
+    pub shake: Option<ShakeStart>,
+    pub backdrop: Option<GetawayBackdrop>,
+    pub getaway: Option<GetawayEffects>,
+    pub parts: Option<FightParts>,
+    pub rib_reveal: Option<RibLook>,
+    pub hurt_refresh: Option<u16>,
+}
+
+impl RidleyRun {
+    const fn handoff(ridley: CeresRidley) -> Self {
+        Self {
+            ridley,
+            cry: None,
+            colours: None,
+            eye_colours: None,
+            body_colours: None,
+            music: None,
+            roar: None,
+            hit: None,
+            tail_places: None,
+            swish: None,
+            bound: None,
+            shake: None,
+            backdrop: None,
+            getaway: None,
+            parts: None,
+            rib_reveal: None,
+            hurt_refresh: None,
+        }
+    }
+
+    fn ordinary_picture(mut self, picture: FightPictureInputs) -> Self {
+        self.hurt_refresh = picture.flash.refresh();
+        if self.ridley.phase.moving() {
+            let ridley = &mut self.ridley;
+            ridley.wings = ridley.wings.ran(ridley.speed);
+            self.rib_reveal = ridley.ribs.run();
+            let tail = ridley
+                .tail()
+                .map(TailIntent::resting)
+                .or_else(|| ridley.flight_tail.as_ref().map(TailIntent::in_flight));
+            self.parts = Some(FightParts::at_anchor(
+                ridley.wings,
+                ridley.position,
+                tail,
+                picture,
+            ));
+        }
+        self
+    }
+
+    fn holding_the_baby(ridley: CeresRidley, random: u16) -> Self {
+        let baby = ridley.baby.run(ridley.position, random);
+        Self {
+            cry: baby.cry,
+            colours: baby.colours,
+            ..Self::handoff(CeresRidley {
+                baby: baby.baby,
+                ..ridley
+            })
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Drawn<L> {
+    pub look: L,
+    pub position: Pair<Px>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RidleyDrawing {
+    pub ridley: Option<Drawn<RidleyLook>>,
+    pub baby: Option<Drawn<BabyLook>>,
+    pub tail: Option<Pair<Px>>,
+}
+
+impl CeresRidley {
+    pub const SHOWN: bool = true;
+    pub const SOLID: bool = false;
+
+    #[must_use]
+    pub const fn place(ridley_beaten: bool) -> Option<RidleyPlacing> {
+        if ridley_beaten {
+            return None;
+        }
+        Some(RidleyPlacing {
+            ridley: Self {
+                phase: RidleyPhase::Holding,
+                look: None,
+                position: PLACE,
+                fraction: NO_FRACTION,
+                speed: STILL,
+                takeoff: None,
+                hover_runs: HoverRuns::NONE,
+                baby: Baby::NEW,
+                curl: TailCurl::PLACED,
+                flight_tail: None,
+                wings: FightWings::PLACED,
+                ribs: FightRibs::PLACED,
+            },
+            boss: Boss::CeresRidley,
+            music: RIDLEY_PLACED,
+            shake: ShakeStop,
+            stage: Stage::Calm,
+            colours: ROOM_COLOURS,
+        })
+    }
+
+    #[must_use]
+    pub fn run(
+        self,
+        frame: RidleyFrame,
+        random: u16,
+        her: Option<&Her>,
+        fight: Fight,
+        content: &RidleyContent,
+        rules: &Rules,
+    ) -> RidleyRun {
+        match self.phase.run(frame.passage_under_way, content, rules) {
+            PhaseStep::Waking(phase) => self
+                .waking(phase, random, her, rules)
+                .ordinary_picture(frame.picture),
+            PhaseStep::TakesOff => self
+                .took_off(random, her, rules)
+                .ordinary_picture(frame.picture),
+            PhaseStep::Flies(phase) => self.flying(phase, fight, random, her, rules, frame.picture),
+            PhaseStep::PullsAway => self
+                .pulls_away(random, her, rules)
+                .ordinary_picture(frame.picture),
+            PhaseStep::Coasts(runs) => {
+                let steered = Steered::coasts(runs, self.speed, self.hover_runs);
+                RidleyRun {
+                    backdrop: (steered.phase == RidleyPhase::GETAWAY_START)
+                        .then(|| content.getaway.prepare()),
+                    ..self
+                        .moved(&steered, random, her, rules)
+                        .ordinary_picture(frame.picture)
+                }
+            }
+            PhaseStep::Flyby(state) => flyby::step(state, frame.finished, &content.flyby)
+                .map_or_else(
+                    || RidleyRun::handoff(self),
+                    |(state, effects)| RidleyRun {
+                        getaway: Some(effects),
+                        ..RidleyRun::handoff(Self {
+                            phase: RidleyPhase::Getaway(state),
+                            ..self
+                        })
+                    },
+                ),
+            PhaseStep::HandedOver => RidleyRun::handoff(self),
+        }
+    }
+
+    fn waking(self, phase: PhaseRun, random: u16, her: Option<&Her>, rules: &Rules) -> RidleyRun {
+        let tail_runs = phase.phase.tail_at_rest();
+        let ridley = Self {
+            phase: phase.phase,
+            look: Some(phase.look),
+            curl: if tail_runs {
+                self.curl.curled(random)
+            } else {
+                self.curl
+            },
+            ..self
+        };
+        let run = RidleyRun::holding_the_baby(ridley, random);
+        RidleyRun {
+            eye_colours: phase.eye,
+            body_colours: phase.body,
+            music: phase.music,
+            roar: phase.roar,
+            hit: run.ridley.tail_hit(her, rules),
+            ..run
+        }
+    }
+
+    fn took_off(self, random: u16, her: Option<&Her>, rules: &Rules) -> RidleyRun {
+        Self {
+            look: Some(TakeOffFigure::START.look()),
+            takeoff: Some(TakeOffFigure::START),
+            flight_tail: Some(FlightTail::comes_loose(self.position)),
+            wings: self.wings.starting_takeoff(),
+            ..self
+        }
+        .moved(
+            &Steered {
+                phase: RidleyPhase::InFlight(FlightPhase::TakingOff),
+                speed: STILL,
+                hover_runs: self.hover_runs,
+            },
+            random,
+            her,
+            rules,
+        )
+    }
+
+    fn flying(
+        self,
+        phase: FlightPhase,
+        fight: Fight,
+        random: u16,
+        her: Option<&Her>,
+        rules: &Rules,
+        picture: FightPictureInputs,
+    ) -> RidleyRun {
+        match phase.rule(self.position, self.speed, self.hover_runs, fight, random) {
+            Ruled::PullAway => self
+                .pulls_away(random, her, rules)
+                .ordinary_picture(picture),
+            Ruled::FakeHandoff => RidleyRun {
+                hurt_refresh: picture.flash.refresh(),
+                ..RidleyRun::handoff(Self {
+                    phase: RidleyPhase::FakeRetreat,
+                    ..self
+                })
+            },
+            Ruled::FliesOn(steered) => {
+                let run = self
+                    .moved(&steered, random, her, rules)
+                    .ordinary_picture(picture);
+                RidleyRun {
+                    ridley: run.ridley.figure_stepped(),
+                    ..run
+                }
+            }
+        }
+    }
+
+    fn pulls_away(self, random: u16, her: Option<&Her>, rules: &Rules) -> RidleyRun {
+        let steered = Steered::pulls_away(self.position, self.speed, self.hover_runs);
+        self.moved(&steered, random, her, rules)
+    }
+
+    fn moved(self, steered: &Steered, random: u16, her: Option<&Her>, rules: &Rules) -> RidleyRun {
+        let moved = flown(self.position, self.fraction, steered);
+        let curl = self.curl.curled(random);
+        let mut tail = self
+            .flight_tail
+            .unwrap_or_else(|| FlightTail::comes_loose(self.position));
+        let swish = tail.run(
+            moved.position,
+            curl,
+            CeresAim {
+                phase: steered.phase,
+                random,
+            },
+            her,
+        );
+        let tail_places = tail.places();
+        let hit = tail_hit(
+            steered.phase.tangible(),
+            her,
+            tail_places[TAIL_SEGMENTS - 1],
+            rules.tail_reach,
+        );
+        let ridley = Self {
+            curl,
+            flight_tail: Some(tail),
+            phase: steered.phase,
+            hover_runs: steered.hover_runs,
+            position: moved.position,
+            fraction: moved.fraction,
+            speed: moved.speed,
+            ..self
+        };
+        RidleyRun {
+            bound: moved.bound,
+            shake: moved.shake,
+            hit,
+            tail_places: Some(tail_places),
+            swish,
+            ..RidleyRun::holding_the_baby(ridley, random)
+        }
+    }
+
+    fn figure_stepped(self) -> Self {
+        let Some(figure) = self.takeoff.map(TakeOffFigure::ran) else {
+            return self;
+        };
+        let stepped = Self {
+            takeoff: Some(figure),
+            look: Some(figure.look()),
+            ..self
+        };
+        match figure.starts() {
+            Some(TakeOffStart::Hop(hop)) => Self {
+                position: hopped(self.position, hop),
+                ..stepped
+            },
+            Some(TakeOffStart::LiftOff) => Self {
+                phase: RidleyPhase::InFlight(FlightPhase::Rising),
+                speed: LIFT_OFF,
+                ..stepped
+            },
+            None => stepped,
+        }
+    }
+
+    #[must_use]
+    pub fn tail(&self) -> Option<Pair<Px>> {
+        self.phase
+            .tail_at_rest()
+            .then(|| place_at_rest(self.position))
+    }
+
+    fn tail_hit(&self, her: Option<&Her>, rules: &Rules) -> Option<Hit> {
+        tail_hit(self.phase.tangible(), her, self.tail()?, rules.tail_reach)
+    }
+
+    #[must_use]
+    pub const fn picture_order(&self, door_attached: bool) -> FightPictureOrder {
+        self.picture_stage().order(door_attached)
+    }
+
+    const fn picture_stage(&self) -> FightPictureStage {
+        if matches!(
+            self.phase,
+            RidleyPhase::Getaway(GetawayState::FlyingPast(_) | GetawayState::WarningReady)
+        ) {
+            FightPictureStage::Getaway
+        } else if self.phase.moving() {
+            FightPictureStage::Fighting
+        } else {
+            FightPictureStage::BeforeOrdinaryAnimation
+        }
+    }
+
+    #[must_use]
+    pub fn drawing(&self) -> RidleyDrawing {
+        if self.picture_stage() == FightPictureStage::Getaway {
+            return RidleyDrawing {
+                ridley: None,
+                baby: None,
+                tail: None,
+            };
+        }
+        RidleyDrawing {
+            ridley: self.look.map(|look| Drawn {
+                look,
+                position: self.position,
+            }),
+            baby: self
+                .baby
+                .routine
+                .look()
+                .zip(self.baby.position)
+                .map(|(look, position)| Drawn { look, position }),
+            tail: self.tail(),
+        }
+    }
+}

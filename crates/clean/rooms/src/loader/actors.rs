@@ -1,4 +1,4 @@
-use boss_ceres_ridley::Clearing;
+use actors::ceres::Clearing;
 use render::Colour;
 use types::{Pair, Px};
 

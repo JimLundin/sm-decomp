@@ -1,5 +1,5 @@
 [[exception]]
-path = "crates/clean/boss_ceres_ridley/src/flight_tail.rs"
+path = "crates/clean/actors/src/ceres/flight_tail.rs"
 rule = "comment"
 reason = "the mirror marker names GetawayBackdrop at the start of run"
 
@@ -54,27 +54,27 @@ rule = "clippy::indexing_slicing"
 reason = "fixture bounds are asserted by vector decoding"
 
 [[exception]]
-path = "crates/clean/boss_ceres_ridley/tests/support/fade.rs"
+path = "crates/clean/actors/tests/support/fade.rs"
 rule = "dead_code"
 reason = "the record's row names the cut, for the observer"
 
 [[exception]]
-path = "crates/clean/boss_ceres_ridley/tests/support/picture.rs"
+path = "crates/clean/actors/tests/support/picture.rs"
 rule = "dead_code"
 reason = "the record's row names the cut, for the observer"
 
 [[exception]]
-path = "crates/clean/boss_ceres_ridley/tests/support/warning.rs"
+path = "crates/clean/actors/tests/support/warning.rs"
 rule = "dead_code"
 reason = "the record's row names the cut, for the observer"
 
 [[exception]]
-path = "crates/clean/boss_ceres_ridley/tests/vectors.rs"
+path = "crates/clean/actors/tests/boss_ceres_ridley_vectors.rs"
 rule = "dead_code"
 reason = "the record's row names the cut, for the observer"
 
 [[exception]]
-path = "crates/clean/boss_ceres_ridley/tests/vectors.rs"
+path = "crates/clean/actors/tests/boss_ceres_ridley_vectors.rs"
 rule = "clippy::struct_excessive_bools"
 reason = "the vector file's after holds shown, solid, sound and drawn_with_ridley as bools"
 
@@ -84,12 +84,12 @@ rule = "dead_code"
 reason = "the source says where a vector came from, not what it checks"
 
 [[exception]]
-path = "crates/clean/enemy_interactions/src/lib.rs"
+path = "crates/clean/collision/src/lib.rs"
 rule = "clippy::struct_excessive_bools"
 reason = "the spec declares five independent boolean facts"
 
 [[exception]]
-path = "crates/clean/enemy_interactions/tests/vectors.rs"
+path = "crates/clean/collision/tests/contact_vectors.rs"
 rule = "clippy::struct_excessive_bools"
 reason = "vector mirrors five independent facts"
 
