@@ -320,6 +320,9 @@ impl super::State {
         let mut palette = self.palette.clone();
         let mut random = self.frame.random;
         let taken = self.load_next_room(through, content, &mut palette, &mut random)?;
+        if random != self.frame.random {
+            return Err(Fault::FamiliesDrawAtSeed);
+        }
         let mut enemies = super::station::Enemies::none(self.quake);
         self.queue_ridley_ribs(&enemies, content)?;
         let ridley = taken
@@ -329,7 +332,6 @@ impl super::State {
         self.quake = self.passage_quake(enemies.quake, false, ridley.as_ref(), content, rules);
         self.station.passed(&mut enemies, Some(taken));
         self.palette = palette;
-        self.frame.random = random;
         Ok(())
     }
 

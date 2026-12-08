@@ -208,6 +208,7 @@ pub enum Fault {
     RidleyRibs,
     SamusTiles(Figure),
     Sprites(crate::production::sprite_budget::Refusal),
+    FamiliesDrawAtSeed,
 }
 
 impl State {

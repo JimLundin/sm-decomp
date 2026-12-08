@@ -468,10 +468,19 @@ impl<'a> Run<'a> {
         if let Some(through) = room.seeded_inside_contents {
             let taken = state.load_whole_at_seed(through, &played, &rules);
             taken.map_err(|fault| {
-                data_failure(
-                    None,
-                    &format!("seeded contents {}", crate::replay::failure_text(&fault)),
-                )
+                if fault == played::Fault::FamiliesDrawAtSeed {
+                    Outcome::Unsupported {
+                        cut: None,
+                        dependency:
+                            "played seed inside the contents work of a room whose families draw"
+                                .into(),
+                    }
+                } else {
+                    data_failure(
+                        None,
+                        &format!("seeded contents {}", crate::replay::failure_text(&fault)),
+                    )
+                }
             })?;
         }
         let slopes = game::content::loader::slope_shapes(&rooms.slopes)
