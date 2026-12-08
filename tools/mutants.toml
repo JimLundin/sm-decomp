@@ -1372,8 +1372,8 @@ responsibility = "played"
 file = "crates/game/src/production/played/front_end/intro.rs"
 before = '''                self.actors
                     .start(frame.state().height, actors_content(content)?)?;
-                self.pending = Some(Pending::Fight { pressed, track });'''
-after = '''                self.pending = Some(Pending::Fight { pressed, track });'''
+                self.pending = Some(Pending::Fight { pressed, music });'''
+after = '''                self.pending = Some(Pending::Fight { pressed, music });'''
 case = "played any-power-on 0 2219"
 
 [[fault]]
@@ -1589,7 +1589,10 @@ responsibility = "played"
 file = "crates/game/src/production/played/front_end/intro.rs"
 before = '''                    state.pending = Some(Pending::SpriteCommit);
                     drawn = 1;'''
-after = '''                    state.pending = Some(Pending::BeforeRoom { pressed, track });
+after = '''                    state.pending = Some(Pending::BeforeRoom {
+                        pressed,
+                        music: heard(answers)?,
+                    });
                     drawn = 1;'''
 case = "played any-power-on 0 2474"
 
@@ -2001,8 +2004,8 @@ name = "station-stalled-cut-finishes"
 rule = "screens-explosion/SceneStartsDark"
 responsibility = "explosion"
 file = "crates/game/src/production/played/explosion.rs"
-before = "Cut::Unfinished => (CutEnd::Unfinished, TrackReply::NoneWaits, 0),"
-after = "Cut::Unfinished => (CutEnd::Finished, TrackReply::NoneWaits, 1),"
+before = "Cut::Unfinished { music } => (CutEnd::Unfinished, music, 0),"
+after = "Cut::Unfinished { music } => (CutEnd::Finished, music, 1),"
 case = "explosion/dark-light-and-draws"
 
 # Guards the departure's random draw (screens-departure CinematicRandomDraws): the game advances
