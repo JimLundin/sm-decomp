@@ -84,24 +84,16 @@ pub(crate) const SPRITE_ROWS_FROM: usize = 8;
 
 pub(crate) fn door_goal(
     colours: actors::ceres::DoorColours,
-    actors: &data::assets::actors::Actors,
-    goal: &mut [render::Colour; render::PALETTE_SLOTS],
-) {
-    use actors::ceres::{ColourSet, DoorPalette};
+    sets: &enum_map::EnumMap<actors::ceres::ColourSet, render::SeenColours>,
+    owner_sets: &render::OwnerSets,
+    goal: &mut render::Palette,
+) -> Result<(), render::NoOwnerSet> {
+    use actors::ceres::DoorOwner;
     use data::assets::actors::SpriteRow;
-    use data::assets::art::ROW_COLOURS;
-    let shades = match colours.set {
-        ColourSet::Calm => &actors.ceres_doors.calm,
-        ColourSet::Escape => &actors.ceres_doors.escape,
+    let row = match colours.over {
+        DoorOwner::Doors => SpriteRow::CERES_DOORS,
+        DoorOwner::HisDoor => SpriteRow::RIDLEY_DOOR,
     };
-    let row = match colours.palette {
-        DoorPalette::Doors => SpriteRow::CERES_DOORS,
-        DoorPalette::Own => SpriteRow::RIDLEY_DOOR,
-    };
-    let rows = goal.as_chunks_mut::<ROW_COLOURS>().0.iter_mut();
-    if let Some(target) = rows.skip(SPRITE_ROWS_FROM).nth(usize::from(row.get())) {
-        for (place, &colour) in target.iter_mut().skip(1).zip(shades) {
-            *place = colour;
-        }
-    }
+    let owner = render::ColourOwner::Actor(render::ActorOwner(u16::from(row.get())));
+    goal.lay(owner_sets, owner, &sets[colours.colours].0)
 }

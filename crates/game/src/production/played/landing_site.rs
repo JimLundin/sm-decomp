@@ -351,7 +351,7 @@ fn pending(
     let fixed = video.committed.colour_math.fixed;
     Ok(LandingLoadState {
         destination: match destination {
-            CarriedDestination::LandingSite => types::landing_load::Destination::LandingSite,
+            CarriedDestination::LandingSite => rooms::NamedStart::LandingSite,
         },
         phase: LoadPhase::Pending,
         selection: Selection {

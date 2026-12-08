@@ -466,7 +466,7 @@ impl Turns<'_> {
                 answer: Some(placing.answer.clone()),
                 ..turn.clone()
             })?;
-            taken.placing(placing, held, &population, &self.room.entry.view)?;
+            taken.placing(placing, held, &self.room.entry.view)?;
         }
         Ok(taken)
     }
@@ -562,7 +562,6 @@ impl Taken {
         &mut self,
         placing: CeresPlacing,
         actors: StationActors,
-        population: &actors::Population,
         view: &shaft_entry::View,
     ) -> Result<(), Fault> {
         if placing.answer == FamiliesAnswer::Unsupported {
@@ -591,29 +590,12 @@ impl Taken {
                 view,
                 placement.overlay,
                 mounted,
-                &mounted_slots(population),
             )?);
             self.shaft_placement = Some(placement);
         }
         self.placed = Some(placed);
         Ok(())
     }
-}
-
-fn mounted_slots(population: &actors::Population) -> Vec<usize> {
-    use actors::ceres::{CeresEntry, VentMount};
-    (0..)
-        .zip(&population.entries)
-        .filter(|(_, entry)| {
-            matches!(
-                entry.family,
-                actors::ActorFamily::Ceres(CeresEntry::Vent(
-                    VentMount::ShaftLeft | VentMount::ShaftRight
-                ))
-            )
-        })
-        .map(|(slot, _)| slot)
-        .collect()
 }
 
 pub(super) const fn enemies_run_before_fade(doors: Doors, passing: &Passing) -> bool {

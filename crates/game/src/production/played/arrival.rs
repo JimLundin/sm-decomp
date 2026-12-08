@@ -4,7 +4,7 @@ use crate::production::scene_mode;
 use actors::ceres::PadAndCover;
 use rooms::doors::Finishing;
 use scenes::arrival::state::{ArrivalStage, ArrivalState, StatusBarWait};
-use scenes::arrival::{ArrivalSuitColours, LoadingNews, Start};
+use scenes::arrival::{LoadingNews, Start};
 use serde::{Deserialize, Serialize};
 use session::mode::ModeKind;
 
@@ -90,8 +90,13 @@ impl super::State {
                 &mut arrival,
                 news,
                 &content.start,
-                &suit(content, &self.progress.inventory),
+                content
+                    .loader
+                    .her
+                    .suits
+                    .worn(&self.progress.inventory.items_switched_on),
                 &self.palette.target,
+                &content.owner_sets,
                 rules.arrival,
             ))
         });
@@ -185,8 +190,13 @@ impl super::State {
             &mut arrival,
             types::Set::default(),
             &content.start,
-            &suit(content, &self.progress.inventory),
+            content
+                .loader
+                .her
+                .suits
+                .worn(&self.progress.inventory.items_switched_on),
             &self.palette.target,
+            &content.owner_sets,
             rules.arrival,
         );
         let mode =
@@ -288,17 +298,6 @@ pub fn start(
         station: types::StationId(place.key.number),
         own: start.her_row,
     }
-}
-
-fn suit(content: &Content, inventory: &session::progress::Inventory) -> ArrivalSuitColours {
-    let worn = content.loader.her.suits.worn(&inventory.items_switched_on);
-    let mut row = render::RowColours([render::Colour::BLACK; render::ROW_COLOURS]);
-    row.0
-        .iter_mut()
-        .skip(1)
-        .zip(worn.0)
-        .for_each(|(slot, colour)| *slot = colour);
-    ArrivalSuitColours(row)
 }
 
 #[cfg(test)]

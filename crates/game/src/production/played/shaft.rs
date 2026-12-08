@@ -47,11 +47,7 @@ impl EscapeShaft {
         entry: &crate::production::shaft_entry::View,
         overlay: ShaftOverlay,
         vents: Vec<MountedVent>,
-        slots: &[usize],
     ) -> Result<Self, Fault> {
-        if vents.len() != slots.len() {
-            return Err(Fault::Escape);
-        }
         let transform = entry.transform();
         let [x, y] = transform.centre;
         let next = Self::CENTRE_SAMPLE
@@ -78,8 +74,8 @@ impl EscapeShaft {
                     },
                 },
             },
+            actor_clocks: actor_picture::Clocks::placed(vents.len()),
             vents,
-            actor_clocks: actor_picture::Clocks::placed(slots)?,
             locked: false,
         })
     }

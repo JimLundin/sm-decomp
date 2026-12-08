@@ -191,8 +191,7 @@ fn as_the_start_is_ready_she_arrives_on_the_pad_with_her_suits_colours_and_the_f
     assert_eq!(arriving.samus.movement.pose.facing, types::Facing::Screen);
     assert!(arriving.station.pad_and_cover.holds_her());
     let screen = arriving.palette.current.0;
-    assert_eq!(screen[191].bits(), 0x7fff);
-    assert_eq!(screen[192], render::Colour::BLACK);
+    assert!(screen[191..193].iter().all(|colour| colour.bits() == 0x7fff));
     assert!(
         screen[193..208]
             .iter()

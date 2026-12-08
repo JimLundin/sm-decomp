@@ -13,10 +13,11 @@ use data::plm::{PlmKind, PlmPopulation};
 use data::room::RoomKey;
 use enum_map::EnumMap;
 use render::{ActorOwner, ColourOwner, OwnerSets, RowColours, SeenColours, SpriteSet, TileColours};
+use rooms::NamedStart;
 use rooms::loader::{
-    BeamColours, ConditionalVersion, DoorwayPlan, FlashbackRooms, HerColours, LoaderContent,
-    LoaderSuitColours, NamedPlace, NamedStart, RoomId, RoomPlan, SpeciesRow, StartPlace,
-    StartPlacePlan, TilePatchId, Tileset, TilesetId, VersionPlan, VersionSetup,
+    BeamColours, ConditionalVersion, DoorwayPlan, EachSuitColours, FlashbackRooms, HerColours,
+    LoaderContent, NamedPlace, RoomId, RoomPlan, SpeciesRow, StartPlace, StartPlacePlan,
+    TilePatchId, Tileset, TilesetId, VersionPlan, VersionSetup,
 };
 use rooms::shaft_entry::door::ShaftVersion;
 use tilemap::{
@@ -94,7 +95,7 @@ pub fn owner_sets() -> Result<OwnerSets, ContentFault> {
         suit: set(SpriteRow::SUIT)?,
         flashing: set(SpriteRow::FLASH)?,
         common: set(SpriteRow::COMMON)?,
-        actors: (0..SpriteRow::ROWS)
+        actors_by_number: (0..SpriteRow::ROWS)
             .map(|row| SpriteSet::new(row).ok_or(ContentFault::SpriteRow))
             .collect::<Result<_, _>>()?,
     })
@@ -213,7 +214,7 @@ fn her_colours(rooms: &Rooms) -> Result<HerColours, ContentFault> {
     }
     Ok(HerColours {
         beams,
-        suits: LoaderSuitColours {
+        suits: EachSuitColours {
             power: seen(&samus.suits.power)?,
             varia: seen(&samus.suits.varia)?,
             gravity: seen(&samus.suits.gravity)?,

@@ -149,7 +149,7 @@ impl State {
                 let Some(VentTurn::Mounted(result)) = turn.vent else {
                     return None;
                 };
-                Some(participation(result))
+                Some((turn.at, participation(result)))
             });
         let actors = ActorPictures::resolve(
             &mut shaft.actor_clocks,

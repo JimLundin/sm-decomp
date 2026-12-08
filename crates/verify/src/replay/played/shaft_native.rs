@@ -283,10 +283,14 @@ pub(super) fn actual(state: &State, outputs: Option<&Outputs>) -> Vec<Observatio
     let clocks = &shaft.actor_clocks;
     let overlay = clocks.overlay();
     observations.push(clock(0, overlay.count, overlay.shake));
-    observations.extend(clocks.vents.iter().map(|vent| {
-        let state = vent.state();
-        clock(usize::from(vent.slot), state.count, state.shake)
-    }));
+    observations.extend(
+        vent_slots(&state.station)
+            .zip(&clocks.vents)
+            .map(|(slot, vent)| {
+                let state = vent.state();
+                clock(slot, state.count, state.shake)
+            }),
+    );
     observations
 }
 
