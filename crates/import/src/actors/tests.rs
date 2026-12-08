@@ -211,3 +211,67 @@ fn ridleys_tail_worth_is_his_set_ups_load_and_other_code_there_is_refused() {
         assert_eq!(ceres_tail_worth(Lorom::new(&rom)), worth);
     }
 }
+
+fn population(entries: &[[u16; 8]]) -> Vec<u8> {
+    let mut bytes: Vec<u8> = entries
+        .iter()
+        .flatten()
+        .chain(&[0xffff])
+        .flat_map(|word| word.to_le_bytes())
+        .collect();
+    bytes.push(0);
+    image(RomAddress::new(0xa1, 0x8000), &bytes)
+}
+
+fn entry(species: u16, x: u16, parameters: [u16; 2]) -> [u16; 8] {
+    [species, x, 0x48, 0, 0, 0, parameters[0], parameters[1]]
+}
+
+#[test]
+fn every_population_entry_keeps_its_slot_place_and_parameter() {
+    let at = RomAddress::new(0xa1, 0x8000);
+    let image = population(&[
+        entry(CERES_DOOR_PLACE, 0x10, [3, 0]),
+        entry(CERES_RIDLEY_PLACE, 0x20, [0, 0]),
+        entry(0xd93f, 0x30, [7, 9]),
+        entry(CERES_STEAM_PLACE, 0x40, [4, 0]),
+    ]);
+    let rom = Lorom::new(&image);
+    let place = |x| Pair {
+        x: Wrapping(x),
+        y: Wrapping(0x48),
+    };
+    assert_eq!(
+        ceres_ridley(rom, at).unwrap(),
+        Some(CeresRidleyPlacement {
+            slot: 1,
+            position: place(0x20),
+        })
+    );
+    assert_eq!(
+        other_actors(rom, at).unwrap(),
+        [OtherActorPlacement {
+            slot: 2,
+            species: SIDEHOPPER,
+            position: place(0x30),
+            parameters: [7, 9],
+        }]
+    );
+    assert_eq!(ceres_doors(rom, at).unwrap()[0].slot, 0);
+    assert_eq!(ceres_vents(rom, at).unwrap()[0].slot, 3);
+}
+
+#[test]
+fn a_population_without_ridley_places_none_and_two_ridleys_or_an_unknown_species_are_refused() {
+    let at = RomAddress::new(0xa1, 0x8000);
+    let none = population(&[entry(CERES_DOOR_PLACE, 0x10, [3, 0])]);
+    assert_eq!(ceres_ridley(Lorom::new(&none), at).unwrap(), None);
+    assert_eq!(other_actors(Lorom::new(&none), at).unwrap(), []);
+    let twice = population(&[
+        entry(CERES_RIDLEY_PLACE, 0x10, [0, 0]),
+        entry(CERES_RIDLEY_PLACE, 0x20, [0, 0]),
+    ]);
+    assert!(ceres_ridley(Lorom::new(&twice), at).is_err());
+    let unknown = population(&[entry(0x1234, 0x10, [0, 0])]);
+    assert!(other_actors(Lorom::new(&unknown), at).is_err());
+}

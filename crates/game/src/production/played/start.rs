@@ -23,10 +23,11 @@ impl State {
             hud,
             screens,
         } = begins;
+        let place = rooms.starts.station_start().ok_or(Fault::NewGame)?;
         let (arrival_state, handed_on) = scenes::arrival::a_new_game_begins(
             brightness,
             colours.target.clone(),
-            &arrival::start(start),
+            &arrival::start(start, place),
         );
         let mut started = crate::production::room_loading::start(
             room,

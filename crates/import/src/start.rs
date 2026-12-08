@@ -1,42 +1,91 @@
 use crate::reader::{Reader, Refused, Why};
 use crate::rom::{Lorom, RomAddress};
 use data::assets::art::Cell;
-use data::assets::start::NewGame;
-use data::room::RoomKey;
+use data::assets::start::{NamedStart, NewGame, StartKey, StartPlace, Starts};
+use data::room::{Area, DoorKey, RoomKey};
 
 const AREAS: RomAddress = RomAddress::new(0x80, 0xc4b5);
-const CERES: usize = 6;
-const ROOM: usize = 0;
-const VIEW_X: usize = 6;
-const VIEW_Y: usize = 8;
-const OFFSET_Y: usize = 10;
-const OFFSET_X: usize = 12;
-const ENTRY: usize = 14;
+const LIST_BANK: u8 = 0x80;
+const LISTED: [Area; 8] = [
+    Area::Crateria,
+    Area::Brinstar,
+    Area::Norfair,
+    Area::WreckedShip,
+    Area::Maridia,
+    Area::Tourian,
+    Area::Ceres,
+    Area::Debug,
+];
+const ENTRY: u16 = 14;
 const HER_ROW: RomAddress = RomAddress::new(0x9a, 0x8180);
 const MIDDLE: u16 = 0x80;
-const STATION: u16 = 0;
+const NO_DOOR: u16 = 0;
+const STATION_START: StartKey = StartKey {
+    area: Area::Ceres,
+    number: 0,
+};
+const LANDING_SITE: StartKey = StartKey {
+    area: Area::Crateria,
+    number: 0x12,
+};
+const NAMED: [(NamedStart, StartKey); 2] = [
+    (NamedStart::LandingSite, LANDING_SITE),
+    (NamedStart::StationStart, STATION_START),
+];
 
 pub fn import(rom: Lorom<'_>) -> Result<NewGame, Refused> {
-    let read = Reader::new(rom, "new game starting station");
-    let list = read.word(read.advance(AREAS, CERES * 2)?)?;
-    let first = RomAddress::new(0x80, list);
-    let start = read.advance(first, usize::from(STATION) * ENTRY)?;
-    let view = (
-        read.word(read.advance(start, VIEW_X)?)?,
-        read.word(read.advance(start, VIEW_Y)?)?,
-    );
     Ok(NewGame {
-        room: RoomKey::from_room_pointer(read.word(read.advance(start, ROOM)?)?),
-        view,
+        her_row: Reader::new(rom, "new game Samus palette").palette(HER_ROW)?,
+    })
+}
+
+pub fn starts(rom: Lorom<'_>) -> Result<Starts, Refused> {
+    let read = Reader::new(rom, "load station lists");
+    let lists: [u16; LISTED.len()] = read.word_array(AREAS)?;
+    let mut places = Vec::new();
+    for (&area, &first) in LISTED.iter().zip(&lists) {
+        if area == Area::Debug {
+            continue;
+        }
+        let end = lists
+            .iter()
+            .copied()
+            .filter(|&other| other > first)
+            .min()
+            .ok_or_else(|| read.refused(Why::Layout))?;
+        let span = end.wrapping_sub(first);
+        if span % ENTRY != 0 {
+            return Err(read.refused(Why::Layout));
+        }
+        for number in 0..span / ENTRY {
+            places.push(place(read, StartKey { area, number }, first)?);
+        }
+    }
+    let starts = Starts {
+        places,
+        named: NAMED.to_vec(),
+    };
+    if NAMED.iter().any(|&(name, _)| starts.named(name).is_none()) {
+        return Err(read.refused(Why::Unknown));
+    }
+    Ok(starts)
+}
+
+fn place(read: Reader<'_>, key: StartKey, list: u16) -> Result<StartPlace, Refused> {
+    let at = read.advance(
+        RomAddress::new(LIST_BANK, list),
+        usize::from(key.number).wrapping_mul(usize::from(ENTRY)),
+    )?;
+    let [room, door, _, view_x, view_y, offset_y, offset_x] = read.word_array(at)?;
+    Ok(StartPlace {
+        key,
+        room: RoomKey::from_room_pointer(room),
+        doorway: (door != NO_DOOR).then(|| DoorKey::from_door_pointer(door)),
+        view: (view_x, view_y),
         her: (
-            view.0
-                .wrapping_add(MIDDLE)
-                .wrapping_add(read.word(read.advance(start, OFFSET_X)?)?),
-            view.1
-                .wrapping_add(read.word(read.advance(start, OFFSET_Y)?)?),
+            view_x.wrapping_add(MIDDLE).wrapping_add(offset_x),
+            view_y.wrapping_add(offset_y),
         ),
-        station: STATION,
-        her_row: read.record("new game Samus palette").palette(HER_ROW)?,
     })
 }
 
@@ -56,7 +105,10 @@ pub fn beam_tiles(rom: Lorom<'_>) -> Result<(data::dma::BusAddress, Vec<u16>), R
 #[cfg(test)]
 mod tests;
 
-pub fn hud(rom: Lorom<'_>, start: &NewGame) -> Result<Option<data::assets::start::Hud>, Refused> {
+pub fn hud(
+    rom: Lorom<'_>,
+    start: &StartPlace,
+) -> Result<Option<data::assets::start::Hud>, Refused> {
     let loaded =
         crate::room::decode(rom, start.room).map_err(|error| error.in_record("opening HUD"))?;
     if loaded.area != data::room::Area::Ceres {
@@ -113,7 +165,7 @@ fn map_masks(
 fn preview(
     rom: Lorom<'_>,
     loaded: &crate::room::Room,
-    start: &NewGame,
+    start: &StartPlace,
     masks: [u16; 3],
 ) -> Result<data::assets::start::MapPreview, Refused> {
     use data::map::{MAP_ROWS, PAGE_COLUMNS};

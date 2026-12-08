@@ -24,6 +24,7 @@ pub struct Content {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Rooms {
     pub world: world::World,
+    pub starts: start::Starts,
     pub tilesets: tilesets::Tilesets,
     pub actors: actors::Actors,
     pub samus: samus::palettes::SamusPalettes,

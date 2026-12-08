@@ -45,7 +45,7 @@ Positions and radii are whole pixels, unsigned 16-bit words; fractions do not af
 | protection remaining | `ProtectionFrames`, unsigned 16-bit count of frames as they stood at the start of this contact opportunity | ContactAllowed |
 | door contact | `DoorContact`: Passable, WithoutFigure or Box with centre and radii; visibility alone does not make a door passable | ContactAllowed, BoxOverlap |
 | shot count | `ShotCount`, unsigned 16-bit number of owned shots | ContactAllowed |
-| shots | five stable `ShotSlot` values, each Free, Impact or Power with centre, radii and consumed bool | FirstPowerShot |
+| shots | W1's five stable `ShotSlot` values, each Free, Impact or Power with centre, radii and consumed bool | FirstPowerShot |
 | consumption | optional `ShotSlot`, the shot this door spends | W1 EndingShot; output |
 
 The model combines these named conditions itself. The framework supplies facts, not an opaque
@@ -110,4 +110,6 @@ tangible shaft wall with a contact figure remains a Box.
     `axis_overlap`)
   - `ContactAllowed` (`ContactConditions`, `ContactConditions::allowed_box`, `DoorContact`,
     `ProtectionFrames`, `ShotCount`, `consumption`)
-  - `FirstPowerShot` (`SHOT_SLOTS`, `ShotBody`, `ShotSlot`, `Shots`, `consumption`)
+  - `FirstPowerShot` (`ShotBody`, `consumption`)
+- [projectiles/src/domain.rs](../../crates/clean/projectiles/src/domain.rs)
+  - `FirstPowerShot` (`ShotState::contact_body`, `State::contact_door`)
