@@ -39,6 +39,11 @@ fn colours(wram: &[u8], at: usize) -> Result<[render::Colour; render::PALETTE_SL
 
 const SPRITE_COLOURS: usize = 128;
 
+pub(super) fn shown(slot: usize) -> bool {
+    slot.checked_sub(SPRITE_COLOURS)
+        .is_none_or(|sprite| sprite % render::ROW_COLOURS != 0)
+}
+
 pub(super) fn observations(palette: &Palettes) -> [Observation; 2] {
     compared(palette, false)
 }
@@ -55,11 +60,10 @@ fn compared(palette: &Palettes, inside_contents: bool) -> [Observation; 2] {
             return true;
         };
         let set = sprite / render::ROW_COLOURS;
-        let first = sprite % render::ROW_COLOURS == 0;
         let part_way = target
             && inside_contents
             && !laid_first.iter().any(|row| usize::from(row.get()) == set);
-        !first && !part_way
+        shown(slot) && !part_way
     };
     let bytes = |colours: &[render::Colour], target: bool| {
         colours
