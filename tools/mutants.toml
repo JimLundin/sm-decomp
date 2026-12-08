@@ -743,8 +743,8 @@ name = "played-ridley-eye-not-shown"
 rule = "boss-ceres-ridley/EyeFadesIn"
 responsibility = "played"
 file = "crates/game/src/production/played/ridley.rs"
-before = "        RidleyColours::Eye => ridley::show_eye(run.eye_colours.ok_or_else(missing)?, palette),"
-after = "        RidleyColours::Eye => {\n            run.eye_colours.ok_or_else(missing)?;\n        }"
+before = "for laid in actors::ceres::colours_where(colours, run, &content.ridley, owners) {"
+after = "for laid in actors::ceres::colours_where(colours, run, &content.ridley, owners)\n        .into_iter()\n        .filter(|_| colours != RidleyColours::Eye)\n    {"
 case = "played chain-any-0006-E0B5 0 538"
 
 [[fault]]

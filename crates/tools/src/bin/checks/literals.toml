@@ -132,7 +132,6 @@
 
 ["crates/game/src/production/ridley.rs"]
 "fn flyby_content" = { "2" = 1 }
-"fn show_flyby" = { "15" = 1 }
 
 ["crates/game/src/production/room_loading.rs"]
 "const SPRITE_ROWS_FROM" = { "8" = 1 }

@@ -1,8 +1,7 @@
 use super::{Content, Fault, Rules, station};
-use crate::production::ridley;
 use actors::ceres::{
-    CeresRidley, Fight, FlybyRequests, GetawayEffects, GetawayView, RidleyColours, RidleyPhase,
-    RidleyRun, RidleyTurn,
+    CeresRidley, Fight, FlybyRequests, GetawayView, RidleyColours, RidleyPhase, RidleyRun,
+    RidleyTurn,
 };
 use render::Palettes;
 
@@ -78,27 +77,12 @@ pub(super) fn show(
     content: &Content,
     palette: &mut Palettes,
 ) -> Result<(), Fault> {
-    let missing = || Fault::StationActor;
-    match colours {
-        RidleyColours::Baby => ridley::show_baby(
-            run.colours.ok_or_else(missing)?,
-            &content.rooms.actors.ceres_ridley,
-            palette,
-        ),
-        RidleyColours::Eye => ridley::show_eye(run.eye_colours.ok_or_else(missing)?, palette),
-        RidleyColours::Body => ridley::show_body(run.body_colours.ok_or_else(missing)?, palette),
-        RidleyColours::GetawayBody
-        | RidleyColours::GetawayWalls
-        | RidleyColours::GetawaySpriteWalls => {
-            let backdrop = run.backdrop.ok_or_else(missing)?;
-            ridley::show_getaway(colours, backdrop.colours, palette);
-        }
-        RidleyColours::FlybyBody => match run.getaway.map(|getaway| getaway.view) {
-            Some(GetawayView::Flyby { body_colours, .. }) => {
-                ridley::show_flyby(&body_colours, palette);
-            }
-            _ => return Err(missing()),
-        },
+    let owners = content.ceres_colours.owners;
+    for laid in actors::ceres::colours_where(colours, run, &content.ridley, owners) {
+        palette
+            .current
+            .lay(&content.owner_sets, laid.over, &laid.colours)
+            .map_err(|_| Fault::StationActor)?;
     }
     Ok(())
 }
@@ -106,27 +90,26 @@ pub(super) fn show(
 pub(super) fn flyby_effects(
     enemies: &station::Enemies,
     samus: &mut player::movement::Samus,
+    content: &Content,
     palette: &mut Palettes,
-) -> effects::quake::State {
+) -> Result<effects::quake::State, Fault> {
     let mut quake = enemies.quake;
-    if let (Some(requests), Some(effects)) = (
-        enemies.flyby(),
-        enemies.ridley.as_ref().and_then(|run| run.getaway),
-    ) {
+    if let (Some(requests), Some(run)) = (enemies.flyby(), enemies.ridley.as_ref()) {
         if requests.push.is_some() {
             samus.request_getaway();
         }
-        flyby_after_moves(requests, &effects, &mut quake, palette);
+        flyby_after_moves(requests, run, content, &mut quake, palette)?;
     }
-    quake
+    Ok(quake)
 }
 
 pub(super) fn flyby_after_moves(
     requests: FlybyRequests,
-    effects: &GetawayEffects,
+    run: &RidleyRun,
+    content: &Content,
     quake: &mut effects::quake::State,
     palette: &mut Palettes,
-) {
+) -> Result<(), Fault> {
     if let Some(request) = requests.shake {
         effects::quake::start_or_stop(
             quake,
@@ -136,11 +119,10 @@ pub(super) fn flyby_after_moves(
             },
         );
     }
-    if let GetawayView::Flyby { body_colours, .. } = effects.view
-        && requests.body_colours
-    {
-        ridley::show_flyby(&body_colours, palette);
+    if requests.body_colours {
+        show(RidleyColours::FlybyBody, run, content, palette)?;
     }
+    Ok(())
 }
 
 #[cfg(test)]

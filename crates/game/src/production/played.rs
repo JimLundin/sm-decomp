@@ -299,7 +299,7 @@ impl State {
                 passing.publishes,
             )
             .ok_or(Fault::Hud)?;
-        let mut quake = ridley::flyby_effects(&enemies, &mut samus, &mut palette);
+        let mut quake = ridley::flyby_effects(&enemies, &mut samus, content, &mut palette)?;
         let elevator_reach =
             self.late_shaft_turn(&mut enemies, &mut her, &mut samus, inputs, content)?;
         let draw_shake = effects::quake::drawn_offset(quake, effects::quake::Time::Running);

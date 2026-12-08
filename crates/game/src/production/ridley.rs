@@ -1,12 +1,7 @@
-use actors::ceres::{
-    BabyColours, BodyColours, Boss, EyeColours, FadeSets, GetawayColours, GetawayContent,
-    PaletteBank, RidleyColours, RidleyContent,
-};
-use data::assets::actors::{BabyShades, CeresRidleyColours};
-use data::assets::art::{Colour, ROW_COLOURS};
-use render::Palettes;
-
-use super::room_loading::SPRITE_ROWS_FROM as SPRITE_ROW;
+use actors::ceres::{BodyColours, Boss, EyeColours, FadeSets, GetawayContent, RidleyContent};
+use data::assets::actors::CeresRidleyColours;
+use data::assets::art::Colour;
+use render::SeenColours;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ColourFault;
@@ -24,6 +19,9 @@ pub fn content(
 ) -> Result<RidleyContent, ColourFault> {
     Ok(RidleyContent {
         flyby: flyby_content(art)?,
+        baby_sets: enum_map::EnumMap::from_array(
+            [colours.glow1, colours.glow2, colours.glow3, colours.rest].map(SeenColours),
+        ),
         eye_steps: fade(&colours.eye_steps, EyeColours)?,
         body_sets: fade(&colours.body_sets, BodyColours)?,
         getaway: GetawayContent {
@@ -66,63 +64,10 @@ fn flyby_content(
     })
 }
 
-pub(super) fn show_flyby(body: &[render::Colour; 15], palette: &mut Palettes) {
-    show(RidleyColours::FlybyBody, body, palette);
-}
-
 fn fade<const N: usize, T: Copy>(
     sets: &[[Colour; N]],
     set: fn([render::Colour; N]) -> T,
 ) -> Result<FadeSets<T>, ColourFault> {
     let sets = sets.iter().copied().map(set).collect();
     FadeSets::new(sets).ok_or(ColourFault)
-}
-
-fn show(which: RidleyColours, colours: &[render::Colour], palette: &mut Palettes) {
-    let (rows, _) = palette.current.0.as_chunks_mut::<ROW_COLOURS>();
-    for span in which.colours_where() {
-        let bank = match span.bank {
-            PaletteBank::Backgrounds => 0,
-            PaletteBank::Pieces => SPRITE_ROW,
-        };
-        let shown = rows
-            .get_mut(bank.saturating_add(usize::from(span.palette)))
-            .and_then(|row| row.get_mut(usize::from(span.first)..=usize::from(span.last)));
-        for (colour, &set) in shown.into_iter().flatten().zip(colours) {
-            *colour = set;
-        }
-    }
-}
-
-pub fn show_baby(colours: BabyColours, content: &CeresRidleyColours, palette: &mut Palettes) {
-    let shades: &BabyShades = match colours {
-        BabyColours::Glow1 => &content.glow1,
-        BabyColours::Glow2 => &content.glow2,
-        BabyColours::Glow3 => &content.glow3,
-        BabyColours::Rest => &content.rest,
-    };
-    show(RidleyColours::Baby, shades, palette);
-}
-
-pub fn show_eye(colours: EyeColours, palette: &mut Palettes) {
-    show(RidleyColours::Eye, &colours.0, palette);
-}
-
-pub fn show_body(colours: BodyColours, palette: &mut Palettes) {
-    show(RidleyColours::Body, &colours.0, palette);
-}
-
-pub(super) fn show_getaway(which: RidleyColours, colours: GetawayColours, palette: &mut Palettes) {
-    let set: &[render::Colour] = match which {
-        RidleyColours::GetawayBody => &colours.background_body,
-        RidleyColours::GetawayWalls => &colours.background_walls,
-        RidleyColours::GetawaySpriteWalls => &colours.sprite_walls,
-        RidleyColours::Baby
-        | RidleyColours::Eye
-        | RidleyColours::Body
-        | RidleyColours::FlybyBody => {
-            return;
-        }
-    };
-    show(which, set, palette);
 }
