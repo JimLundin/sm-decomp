@@ -52,6 +52,15 @@ Room loading supplies placed doors and oriented terrain. The live grid replaces 
 and orientation in world-blocks' `motion::slope`. The room's `door_cells` supplies door contacts
 from that same grid.
 
+**The room answers her motion (#1458).** Her motion's question is a `types::Span`, and the room
+answers it as `types::World`, area crate `tilemap`: a `types::Block` for each of the span's cells,
+in its order, or the room's refusal. Outside the room is the one reason the room gives for a span's
+cell (`PastTheEdges`); a door mark past the room's list is solid to her (`DoorCells`). This replaces
+world-blocks' second answer to the same question, `RoomCells::meets` with its span types `SpanStart`
+and `BodySpan` and its answer `CellMet`, and the door refusal of the room's span answer. In game it
+replaces `crates/game/src/production/world.rs`' `Terrain` span answer with its refusals
+`PastTheCells` and `PastTheSpan`.
+
 **What samus-movement must add.** One output: each cell she is inside (`TouchedCells`) comes with
 its point, her top edge, her centre or her bottom edge, a stand-in already resolved to the cell it
 stands for. Every point is read: a scroll cell reacts only to her centre (`ScrollCells`), and a cell
@@ -227,7 +236,7 @@ The blocks' content repeats nothing, so the count is none in every vector.
 | the lines drawn | each frame, the lines its run draws, in order, the other parts' kept lines included at their places: each line's first cell `(x, y)`, its way, and its cells' looks, first cell first (`ShownAtTheFramesEnd`) | output: the tile encoder (E2), which places each in the screen's memory |
 | the sounds asked for | in order, each a sound (the script's) and its queue limit, a count (`Sounds`) | output: audio (U1) |
 | the screens | as in §1's table, after `ScrollCells` | the camera, in the same frame |
-| what her motion meets of a span | for each of its cells, in its order, one of: air; solid; answered per touch; a stepped cell, its four quarters each solid or open; a sloped floor or ceiling, its 16 depths and its walk factor; a stand-in, with the cell `(x, y)` it stands for or none; outside the room (§9) | samus-movement, whenever it asks |
+| what her motion meets of a span | for each of its cells, in its order, one of: air; solid; answered per touch; a stepped cell, its four quarters each solid or open; a sloped floor or ceiling, its 16 depths and its walk factor; a stand-in, with the cell `(x, y)` it stands for or none; or the room's refusal, outside the room (§9). A `types::Block` per cell of a `types::Span`, through `types::World`: one answer for each of the span's cells, its length in all; her motion asks for none past its last | samus-movement, whenever it asks |
 
 ---
 
@@ -1115,9 +1124,9 @@ the rule below, and the gaps record that no observation tells it from `Air`.
   she meets it is R1's (§8) [C-door-nowhere].
 - A cell replaced with solid → solid and no door contact. Other cells of the placement keep
   their exit. Replacing the sealed cell with its door cell makes it active again [C-door-wide].
-- A source mark outside its room's door list → the production contact path
-  refuses it. A scoped movement observation of the missing door answers solid
-  ([LEGACY](../LEGACY.md), [C-door-past-the-list]).
+- A door mark that names no door of the room's list → solid to her motion, wherever it lies in
+  a span, and the room doesn't refuse it; its door contact is refused
+  ([LEGACY](../LEGACY.md), [C-door-past-the-list, C-door-past-the-list-span]).
 - Restoring a current-build checkpoint restores the live cells that determine door contact.
   The same subsequent questions and inputs give the same collision and passage at the
   following cuts [C-door-wide].
@@ -1186,11 +1195,14 @@ the rule below, and the gaps record that no observation tells it from `Air`.
   `x` or `y` passes the edge of its range [C-span-left-edge-right, C-span-left-edge-left,
   C-span-left-past-zero, C-span-top-edge-down, C-span-top-wraps-down]
 - A count below `width × height` → she meets the room's cell at that count, `(count mod width,
-  count div width)`: one cell past the right edge is the next row's first [C-past-right], and one
-  left of the room can be a cell far below [C-past-left-far]
+  count div width)`, and the room never refuses it: one cell past the right edge is the next
+  row's first [C-past-right, C-span-past-the-row], and one left of the room can be a cell far
+  below [C-past-left-far]
 - A count of `width × height` or more → the cell is outside the room: this domain reports it
   outside, and the room refuses it, so her frame is refused ([samus-movement](samus-movement.md)'s
   `TheRoomRefuses`) [C-past-left, C-past-top, C-past-bottom]
+- Outside the room is the one reason the room refuses a cell of a span [C-span-past-the-row,
+  C-door-past-the-list-span]
 - So a span above a wide room can count into the room: at width 144, `(0, 4095)` counts
   `255 × 144 = 36,720`, which wraps to 3,952, the cell `(64, 27)` [C-past-top-wraps]; and a
   span leftward from a row's first cell goes on at the row above's last [C-span-left-edge-left].

@@ -811,6 +811,31 @@ migration renamed 251 cell kinds, 55 remembered kinds and 6 pattern cells; mappi
 to `Block` or `ReactingAir` gives the file as it was, vector for vector (migrate_check.py).
 
 
+### The room answers her motion (#1458)
+
+The amendment states one answer to her motion's span, the room as `types::World`, with outside the
+room as its one reason for a span's cell. Before it, tilemap answered the question twice:
+`RoomCells::meets` over its own span types (`SpanStart`, `BodySpan`, `CellMet`), which game's
+`crates/game/src/production/world.rs` `Terrain` read and converted, and `RoomWorld`, which only the
+authored vectors read and which refused a door mark past the list where `meets` gave solid. Game's
+`Terrain` added three reasons of its own: `PastTheCells` (the count past `w × h`, the spec's
+outside), `PastTheSpan` (a question past the span's last cell, which her motion never asks: player's
+`collide.rs` reads exactly the span's length) and `PastTheRow`. `PastTheRow` is game's coordinate
+check through `within_rows`, read by the intro (`intro_rooms.rs`, its first turn), `connected.rs`
+and verify's `native_search.rs`; the intro's `OutsideRoom` comes from the room's outside or from
+that check, and verify's `movement.rs` maps all three reasons to `Outside`. The original has no such
+check (`PastTheEdges`' sources above: the loops end on the span's count alone, and the width is read
+only as the multiplier and the down stride), so it is production's held boundary, recorded in
+samus-movement's gaps (39) and decode notes, not a rule of this domain's.
+
+New vectors: `C-door-past-the-list-span` (a door mark past the list inside a span, between air
+and outside) and `C-span-past-the-row` (a span that runs past a row's end into the next row,
+answered, then past the room's cells). Both are worked from the count rule above.
+
+The reference model is $TEMP/collab/room-world-refusals-model/model.py (local only): the §9 answer
+to each span, in the spec's terms. On the vector file it agrees with all 58 asked spans of §9's
+vectors; a model that answers air everywhere agrees with 11.
+
 ### Authored placement and original room marks
 
 The [room content contract](../architecture/assets.md#31-the-world-rooms-versions-levels-doors-af1)

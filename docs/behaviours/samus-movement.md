@@ -54,9 +54,9 @@ and its length, 1 or more cells. Its answer is world-blocks' §1.4 "what her mot
 span", one answer per cell in the span's order, where the room may refuse a cell. A touch of a
 cell answered per touch is a question too (`OtherBlockKinds`), which the room may refuse; the
 solid enemies, in the room's order, are not a question it refuses (`SolidEnemies`). The span and
-its answer are shared `types` items. world-blocks keeps its own span types until its next round
-(the #1091 world-blocks step in this stack); until then game converts between the two at its
-adapter, a residual that step removes. This replaces, in `crates/game/src/production/world.rs`,
+its answer are shared `types` items, and world-blocks answers them itself as `types::World`,
+outside the room its one reason for a span's cell (world-blocks' header, #1458). This replaces,
+in `crates/game/src/production/world.rs`,
 `MovementWorld::meets`' span of one cell and the recorded question (`Asking` and `Unanswered`),
 with the raising of that question after the step (played/samus.rs, at the frame's two steps;
 played/intro_rooms.rs; `connected.rs`): a refused frame reaches the caller with its question and

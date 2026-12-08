@@ -119,8 +119,8 @@ The following limits belong to retained clean models or content readers:
   width twice to a byte offset, the second add taking the first's carry, so a step whose first
   add passes FFFFh reads a word that straddles two cells. Only a span that starts far above or
   left of a wide room can reach it.
-- **A door block whose place is past its room's door list.** The movement observation adapter
-  treats a door without an admitted destination as solid. It does not follow whatever
+- **A door block whose place is past its room's door list.** The room answers her motion solid
+  for a door without an admitted destination. It does not follow whatever
   pointer the original reads after the list.
 - **A picture that starts on a full sprite table.** When a wrapping picture's first piece lands
   past the table's end (`PastTheEndLandsBeyond`) with its X ninth bit or size bit set, the
