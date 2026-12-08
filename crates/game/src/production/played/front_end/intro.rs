@@ -6,9 +6,10 @@ use crate::production::played::intro::{self, EncounterReplies, PendingRoomCheckp
 use crate::production::scene_mode;
 use scenes::intro::state::IntroStage;
 use scenes::intro::{
-    DiscoveryRequest, FightReply, FlashbackRequest, IntroEvent, IntroReport, Rules, TrackReply,
+    DiscoveryRequest, FightReply, FlashbackRequest, IntroEvent, IntroReport, Rules,
 };
 use scenes::menu::FrameEnd;
+use sound::MusicReply;
 use types::options::Settings;
 use types::{ControllerButton, Set};
 
@@ -35,13 +36,13 @@ enum Pending {
     Opening(Box<(State, IntroReport)>),
     Fight {
         pressed: Set<ControllerButton>,
-        track: TrackReply,
+        music: MusicReply,
     },
     Discovery(Box<PendingRoomCheckpoint>),
     SpriteCommit,
     BeforeRoom {
         pressed: Set<ControllerButton>,
-        track: TrackReply,
+        music: MusicReply,
     },
 }
 
@@ -57,7 +58,7 @@ impl PlayingIntro {
     fn begin_opening(
         &mut self,
         pressed: Set<ControllerButton>,
-        track: TrackReply,
+        music: &MusicReply,
         content: &Content,
         rules: Rules,
     ) -> Result<(), intro::Fault> {
@@ -65,7 +66,7 @@ impl PlayingIntro {
         let report = intro::play_work_frame(
             &mut scene,
             pressed.values().any(|&down| down),
-            track,
+            music,
             &content.intro,
             rules,
             |_| Ok(FightReply::Fighting),
@@ -87,7 +88,7 @@ impl PlayingIntro {
     fn interrupt(
         &mut self,
         pressed: Set<ControllerButton>,
-        track: TrackReply,
+        music: MusicReply,
         content: &Content,
         rules: Rules,
         timing: IntroTiming,
@@ -96,13 +97,13 @@ impl PlayingIntro {
             return Ok(());
         }
         if self.scene.intro.stage == IntroStage::Begins {
-            return self.begin_opening(pressed, track, content, rules);
+            return self.begin_opening(pressed, &music, content, rules);
         }
         if timing == IntroTiming::SettingUpDiscovery {
             let (pending, report) = intro::interrupt_work_frame(
                 self.scene.clone(),
                 pressed.values().any(|&down| down),
-                track,
+                &music,
                 &content.intro,
                 rules,
             )?;
@@ -121,7 +122,7 @@ impl PlayingIntro {
         {
             let mut preview = self.scene.intro.clone();
             let frame =
-                scenes::intro::begin_frame(&mut preview, true, track, &content.intro, rules);
+                scenes::intro::begin_frame(&mut preview, true, &music, &content.intro, rules);
             if frame
                 .requests()
                 .any(|request| request == FlashbackRequest::StartZebesFight)
@@ -131,7 +132,7 @@ impl PlayingIntro {
                 }
                 self.actors
                     .start(frame.state().height, actors_content(content)?)?;
-                self.pending = Some(Pending::Fight { pressed, track });
+                self.pending = Some(Pending::Fight { pressed, music });
             }
         }
         Ok(())
@@ -140,14 +141,14 @@ impl PlayingIntro {
     fn finish(
         &mut self,
         pressed: Set<ControllerButton>,
-        track: TrackReply,
+        music: MusicReply,
         count: u16,
         content: &Content,
         rules: Rules,
         replies: ActorReplies,
     ) -> Result<(IntroReport, Vec<Sound>), intro::Fault> {
         let parity = crate::production::played::frame::parity(count);
-        let (pressed, track, installed) = match self.pending.take() {
+        let (pressed, music, installed) = match self.pending.take() {
             Some(Pending::Opening(completed)) => {
                 let (scene, report) = *completed;
                 self.scene = scene;
@@ -173,10 +174,10 @@ impl PlayingIntro {
                 self.scene = scene;
                 return Ok((report, discovery.sounds));
             }
-            Some(Pending::Fight { pressed, track }) => (pressed, track, true),
-            Some(Pending::BeforeRoom { pressed, track }) => (pressed, track, false),
+            Some(Pending::Fight { pressed, music }) => (pressed, music, true),
+            Some(Pending::BeforeRoom { pressed, music }) => (pressed, music, false),
             Some(Pending::SpriteCommit) => return Err(intro::Fault::IntroTiming),
-            None => (pressed, track, false),
+            None => (pressed, music, false),
         };
         let actors = &mut self.actors;
         let mut flash = None;
@@ -184,7 +185,7 @@ impl PlayingIntro {
         let report = intro::play_scene_frame(
             &mut self.scene,
             pressed.values().any(|&down| down),
-            track,
+            &music,
             &content.intro,
             rules,
             |frame| {
@@ -239,6 +240,12 @@ impl PlayingIntro {
     }
 }
 
+fn heard(answers: &impl Answers) -> Result<MusicReply, Fault> {
+    answers
+        .music()
+        .ok_or(Fault::Intro(intro::Fault::UnobservedMusic))
+}
+
 fn actors_content(content: &Content) -> Result<&ActorsContent, intro::Fault> {
     content.actors.as_ref().ok_or(intro::Fault::ZebesFightRoom)
 }
@@ -260,13 +267,13 @@ pub(super) fn step(
                 && answers.intro_timing() != IntroTiming::SettingUpDiscovery =>
         {
             let pressed = answers.pending_buttons();
-            let track = answers.track();
+            let music = heard(answers)?;
             match answers.intro_timing() {
                 IntroTiming::FinalisingSprites => {
                     let report = state
                         .finish(
                             pressed,
-                            track,
+                            music,
                             count,
                             content,
                             rules,
@@ -278,7 +285,7 @@ pub(super) fn step(
                     Some(report)
                 }
                 IntroTiming::ClearingText | IntroTiming::PreparingReturn => {
-                    state.pending = Some(Pending::BeforeRoom { pressed, track });
+                    state.pending = Some(Pending::BeforeRoom { pressed, music });
                     drawn = 1;
                     None
                 }
@@ -296,7 +303,7 @@ pub(super) fn step(
         {
             state.pending = Some(Pending::BeforeRoom {
                 pressed: answers.pending_buttons(),
-                track: answers.track(),
+                music: heard(answers)?,
             });
             drawn = 1;
             None
@@ -305,7 +312,7 @@ pub(super) fn step(
             state
                 .interrupt(
                     answers.pending_buttons(),
-                    answers.track(),
+                    heard(answers)?,
                     content,
                     rules,
                     answers.intro_timing(),
@@ -325,7 +332,7 @@ pub(super) fn step(
                 state
                     .finish(
                         pressed,
-                        answers.track(),
+                        heard(answers)?,
                         count,
                         content,
                         rules,
@@ -356,8 +363,8 @@ fn sounds(report: Option<(IntroReport, Vec<Sound>)>) -> Vec<Sound> {
             .map(|_| Sound::IntroClick);
         report
             .music
-            .iter()
-            .map(|&request| Sound::IntroMusic(request))
+            .into_iter()
+            .map(Sound::Music)
             .chain(room_sounds)
             .chain(clicks)
             .collect()

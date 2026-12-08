@@ -17,10 +17,15 @@ use scenes::explosion::state::{
     SpacePalette, SpriteDrawing, StationFlashStyle,
 };
 use scenes::explosion::{
-    CutEnd, DrawSubject, MapRegion, MusicDelay, PiecePlace, PublishedPicture, Rules, SceneDraw,
-    SceneEvent, StationMusic, TrackReply, backdrop_frame, draws, step,
+    CutEnd, DrawSubject, MapRegion, PiecePlace, PublishedPicture, Rules, SceneDraw, SceneEvent,
+    backdrop_frame, draws, step,
 };
 use serde::Deserialize;
+use sound::{
+    MusicChange, MusicDelay, MusicHeard, MusicPasses, MusicReply, MusicRequest, MusicSet,
+    MusicTrack,
+};
+use std::borrow::Cow;
 use types::{Fixed, Pair, program};
 
 const SUBPIXELS_PER_PIXEL: f64 = 65_536.0;
@@ -100,7 +105,7 @@ struct Snapshot {
 struct Output {
     setup: Option<String>,
     palette: Option<String>,
-    music: Option<Vec<(String, u8)>>,
+    music: Option<Vec<(String, u16)>>,
     flash: Option<FlashRow>,
     map_writes: Option<Vec<(String, String)>>,
     begin_zebes: Option<bool>,
@@ -127,12 +132,8 @@ impl Vector {
 }
 
 impl Vector {
-    fn music(&self) -> TrackReply {
-        if self.music_busy.unwrap_or(true) {
-            TrackReply::TrackWaits
-        } else {
-            TrackReply::NoneWaits
-        }
+    fn music(&self) -> MusicReply {
+        music_reply(self.music_busy.unwrap_or(true))
     }
 }
 
@@ -598,12 +599,31 @@ fn expected_bursts(rows: &[BurstRow], scene: &ExplosionScene) -> Vec<BurstReadin
         .collect()
 }
 
-fn music_request(name: &str) -> StationMusic {
-    match name {
-        "Stop" => StationMusic::Stop,
-        "Ceres" => StationMusic::CeresMusicData,
-        "ZebesFlight" => StationMusic::ZebesFlightSong,
-        other => panic!("unknown music request {other}"),
+const USUAL_PASSES: u16 = 8;
+
+const fn music_reply(waiting: bool) -> MusicReply {
+    MusicReply {
+        waiting,
+        set: None,
+        track: MusicHeard::Silence,
+    }
+}
+
+fn music_request(change: &str, passes: u16) -> MusicRequest {
+    MusicRequest {
+        change: match change.split_once(':') {
+            None if change == "silence" => MusicChange::Silence,
+            Some(("track", name)) => {
+                MusicChange::Track(MusicTrack::new(Cow::Owned(name.to_owned())))
+            }
+            Some(("set", name)) => MusicChange::Set(MusicSet::new(Cow::Owned(name.to_owned()))),
+            _ => panic!("unknown music change {change}"),
+        },
+        delay: if passes == USUAL_PASSES {
+            MusicDelay::Usual
+        } else {
+            MusicDelay::After(MusicPasses::new(passes).expect("a delay in range"))
+        },
     }
 }
 
@@ -628,10 +648,7 @@ fn expected_events(output: &Output) -> Vec<SceneEvent> {
         .music
         .iter()
         .flatten()
-        .map(|(request, delay)| SceneEvent::RequestMusic {
-            request: music_request(request),
-            delay: MusicDelay(*delay),
-        });
+        .map(|(change, passes)| SceneEvent::RequestMusic(music_request(change, *passes)));
     let flash = output
         .flash
         .iter()
@@ -777,7 +794,7 @@ fn every_vector_passes() {
         let result = step(
             &mut state,
             vector.completion(),
-            vector.music(),
+            &vector.music(),
             &scene,
             rules,
         );
@@ -842,7 +859,7 @@ fn imported_asteroid_motion_wraps_a_negative_fraction_after_addition() {
     let report = step(
         &mut state,
         CutEnd::Finished,
-        TrackReply::TrackWaits,
+        &music_reply(true),
         &scene,
         Rules::SPACE_REFERENCE,
     )
@@ -879,7 +896,7 @@ fn an_imported_blank_holds_while_drifting_then_jumps_to_end() {
         let report = step(
             state,
             CutEnd::Finished,
-            TrackReply::TrackWaits,
+            &music_reply(true),
             &scene,
             Rules::SPACE_REFERENCE,
         )

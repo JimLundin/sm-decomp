@@ -1,9 +1,9 @@
 use super::{Fault, HudFrame, frame};
-use boss_ceres_ridley::GameFrames;
-use boss_ceres_ridley::ceres_progress::CeresDefeat;
-use boss_ceres_ridley::ceres_warning::WarningState;
-use boss_ceres_ridley::{
-    EscapeActivation, EscapeTrack, FadeSteps, PositionedGlyph, WarningArtUpdate, WarningColourPair,
+use actors::ceres::GameFrames;
+use actors::ceres::ceres_progress::CeresDefeat;
+use actors::ceres::ceres_warning::WarningState;
+use actors::ceres::{
+    EscapeActivation, FadeSteps, PositionedGlyph, WarningArtUpdate, WarningColourPair,
     WarningContent, WarningEnglishCell, WarningForeground, WarningInputs, WarningSheet,
     WarningStroke, step_warning, warning_schedule,
 };
@@ -59,7 +59,7 @@ pub struct Output {
     pub state: WarningState,
     pub art: Vec<SheetPatch>,
     pub text: Vec<Letter>,
-    pub music: Option<EscapeTrack>,
+    pub music: Option<sound::MusicRequest>,
     pub stroke: Option<WarningStroke>,
     pub activation: Option<EscapeActivation>,
     pub glow: Vec<(usize, Colour)>,

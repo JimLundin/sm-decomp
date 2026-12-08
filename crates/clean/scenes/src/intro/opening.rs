@@ -1,14 +1,39 @@
 use crate::intro::state::{Hold, IntroStage, IntroState, StageWait};
-use crate::music::TrackReply;
+use crate::music::{AFTER_ITS_SET, MUSIC_STOPS};
 use render::light::{FadeCount, Progress, ScreenLight};
+use sound::{MusicChange, MusicDelay, MusicReply, MusicRequest, MusicSet, MusicTrack};
 
 use crate::intro::fade::{SLOW_BRIGHTENS, SLOW_DARKENS, light_fades};
-use crate::intro::music::{IntroMusic, REQUEST_DELAY, Tune, tune_asked_for, tune_asked_to_follow};
 use crate::intro::report::{Equipment, IntroEvent, IntroReport};
 use crate::intro::scene::clear_scene;
 
 const COUNT_AS_THE_INTRO_BEGINS: u16 = 3;
 const AS_THE_INTRO_BEGINS: FadeCount = FadeCount::constant::<COUNT_AS_THE_INTRO_BEGINS>();
+
+const INTRO_BEGINS: [MusicRequest; 2] = [
+    MUSIC_STOPS,
+    MusicRequest {
+        change: MusicChange::Set(MusicSet::OPENING_FIRST),
+        delay: MusicDelay::Usual,
+    },
+];
+
+const OPENING_PAUSE_ENDS: MusicRequest = MusicRequest {
+    change: MusicChange::Track(MusicTrack::CAPTIVITY),
+    delay: MusicDelay::Usual,
+};
+
+const FIRST_TUNE_ENDS: [MusicRequest; 3] = [
+    MUSIC_STOPS,
+    MusicRequest {
+        change: MusicChange::Set(MusicSet::OPENING_SECOND),
+        delay: MusicDelay::Usual,
+    },
+    MusicRequest {
+        change: MusicChange::Track(MusicTrack::GALAXY_AT_PEACE),
+        delay: AFTER_ITS_SET,
+    },
+];
 
 pub fn intro_begins(state: &mut IntroState, report: &mut IntroReport) {
     state.stage = IntroStage::OpeningLoads;
@@ -16,14 +41,14 @@ pub fn intro_begins(state: &mut IntroState, report: &mut IntroReport) {
     state.wait = StageWait::ZERO;
     state.brightness = ScreenLight::BLACK;
     state.fade = AS_THE_INTRO_BEGINS;
-    report.music.extend(tune_asked_for(Tune::OpeningFirst));
+    report.music.extend(INTRO_BEGINS);
     report
         .events
         .push(IntroEvent::EquipmentSet(Equipment::LENT));
 }
 
-pub const fn opening_loads(state: &mut IntroState, track: TrackReply) {
-    if matches!(track, TrackReply::NoneWaits) {
+pub const fn opening_loads(state: &mut IntroState, music: &MusicReply) {
+    if !music.waiting {
         state.stage = IntroStage::OpeningBrightens;
         state.fade = SLOW_BRIGHTENS.begins();
     }
@@ -40,23 +65,19 @@ pub fn opening_pause(state: &mut IntroState, report: &mut IntroReport) {
     if holds(state) == Hold::RanOut {
         state.stage = IntroStage::FirstTune;
         state.wait = StageWait::FIRST_TUNE;
-        report.music.push(IntroMusic::Play {
-            after: REQUEST_DELAY,
-        });
+        report.music.push(OPENING_PAUSE_ENDS);
     }
 }
 
 pub fn first_tune(state: &mut IntroState, report: &mut IntroReport) {
     if holds(state) == Hold::RanOut {
         state.stage = IntroStage::SecondTuneLoads;
-        report
-            .music
-            .extend(tune_asked_to_follow(Tune::OpeningSecond));
+        report.music.extend(FIRST_TUNE_ENDS);
     }
 }
 
-pub const fn second_tune_loads(state: &mut IntroState, track: TrackReply) {
-    if matches!(track, TrackReply::NoneWaits) {
+pub const fn second_tune_loads(state: &mut IntroState, music: &MusicReply) {
+    if !music.waiting {
         state.stage = IntroStage::SecondTune;
         state.wait = StageWait::SECOND_TUNE;
     }

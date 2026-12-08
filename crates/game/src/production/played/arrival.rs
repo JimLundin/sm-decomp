@@ -1,7 +1,7 @@
 use super::passage::Passing;
 use super::{Content, Fault, Outputs, Rules, frame};
 use crate::production::scene_mode;
-use boss_ceres_ridley::PadAndCover;
+use actors::ceres::PadAndCover;
 use rooms::doors::Finishing;
 use scenes::arrival::state::{ArrivalStage, ArrivalState, StatusBarWait};
 use scenes::arrival::{LoadingNews, Start, SuitColours};

@@ -127,7 +127,7 @@ fn load_through(
         through,
         room_loading::Run {
             progress: &session::progress::Progress::default(),
-            ceres: boss_ceres_ridley::Stage::Calm,
+            ceres: actors::ceres::Stage::Calm,
         },
         rooms,
         &[types::ScreenKind::Closed; tilemap::SCREEN_COUNT],

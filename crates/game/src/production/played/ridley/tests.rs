@@ -2,7 +2,7 @@ use super::run;
 use crate::production::played::Fault;
 use crate::production::played::station::Running;
 use crate::production::played::tests::{content, rules};
-use boss_ceres_ridley::{
+use actors::ceres::{
     Attack, BodyColours, CeresRidley, EyeColours, FadeSets, FlightPhase, Her, RidleyContent,
     RidleyPhase,
 };
@@ -76,7 +76,7 @@ fn ran_by(
     run(
         ridley(phase),
         Running::Play(Some(her)),
-        (random, boss_ceres_ridley::GameFrames(0)),
+        (random, actors::ceres::GameFrames(0)),
         99,
         &content,
         &rules(),
@@ -167,7 +167,7 @@ fn a_run_in_an_attack_or_giving_up_is_refused_leaving_the_screen() {
     );
     assert_eq!(
         ran(
-            RidleyPhase::Getaway(boss_ceres_ridley::ceres_getaway::GetawayState::WarningReady),
+            RidleyPhase::Getaway(actors::ceres::ceres_getaway::GetawayState::WarningReady),
             &mut palette
         ),
         Err(Fault::RidleyWarning)

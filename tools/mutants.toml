@@ -39,11 +39,11 @@ case = "weapons-contact/M0-power-shot-drawing"
 
 [[fault]]
 name = "contact-disabled"
-rule = "enemy-interactions/ContactAllowed"
+rule = "contact/ContactAllowed"
 responsibility = "contact"
 file = "crates/game/src/production/weapons.rs"
 before = '''opportunity.conditions,'''
-after = '''enemy_interactions::ContactConditions { interactions_enabled: false, ..opportunity.conditions },'''
+after = '''collision::ContactConditions { interactions_enabled: false, ..opportunity.conditions },'''
 case = "weapons-contact/M0-four-searches"
 
 [[fault]]
@@ -389,7 +389,7 @@ rule = "samus-health/TailHit"
 responsibility = "played"
 file = "crates/game/src/production/played/health.rs"
 before = "None => player::health::Impact::Absent,"
-after = "None => player::health::Impact::EligibleHit { worth: types::WholeEnergy::new(boss_ceres_ridley::TAIL_DAMAGE).unwrap_or(types::WholeEnergy::ZERO) },"
+after = "None => player::health::Impact::EligibleHit { worth: types::WholeEnergy::new(actors::ceres::TAIL_DAMAGE).unwrap_or(types::WholeEnergy::ZERO) },"
 case = "played chain-any-0003-DFD7 0 41"
 
 [[fault]]
@@ -579,8 +579,8 @@ name = "played-ridley-slam-hold-one-longer"
 rule = "boss-ceres-ridley/SlamShut"
 responsibility = "played"
 file = "crates/verify/src/replay/played.rs"
-before = "ceres: boss_ceres_ridley::Rules::default(),"
-after = "ceres: boss_ceres_ridley::Rules { slam: boss_ceres_ridley::Wait::new(3).unwrap_or(boss_ceres_ridley::Rules::default().slam), ..boss_ceres_ridley::Rules::default() },"
+before = "ceres: actors::ceres::Rules::default(),"
+after = "ceres: actors::ceres::Rules { slam: actors::ceres::Wait::new(3).unwrap_or(actors::ceres::Rules::default().slam), ..actors::ceres::Rules::default() },"
 case = "played chain-any-0005-E06B 0 320"
 
 [[fault]]
@@ -752,7 +752,12 @@ name = "played-flight-lag-stepped"
 responsibility = "played"
 file = "crates/game/src/production/played/flight.rs"
 before = "let FrameEnd::Finished(music) = frame else {"
-after = '''let music = if let FrameEnd::Finished(music) = frame { music } else { TrackReply::NoneWaits };
+after = '''static NONE_WAITS: sound::MusicReply = sound::MusicReply {
+        waiting: false,
+        set: None,
+        track: sound::MusicHeard::Silence,
+    };
+    let music = if let FrameEnd::Finished(music) = frame { music } else { &NONE_WAITS };
     if false {'''
 case = "played any-fly-to-ceres 0 802"
 
@@ -1122,8 +1127,8 @@ name = "played-steam-contact-disabled"
 rule = "boss-ceres-ridley/PuffTouches"
 responsibility = "played"
 file = "crates/game/src/production/played/station.rs"
-before = "            boss_ceres_ridley::run_vents(vent, camera, her.as_ref(), &self.rules.ceres)"
-after = "            boss_ceres_ridley::run_vents(vent, camera, her.as_ref().filter(|_| false), &self.rules.ceres)"
+before = "            actors::ceres::run_vents(vent, camera, her.as_ref(), &self.rules.ceres)"
+after = "            actors::ceres::run_vents(vent, camera, her.as_ref().filter(|_| false), &self.rules.ceres)"
 case = "played chain-any-0009-DFD7 0 199"
 
 [[fault]]
@@ -1372,8 +1377,8 @@ responsibility = "played"
 file = "crates/game/src/production/played/front_end/intro.rs"
 before = '''                self.actors
                     .start(frame.state().height, actors_content(content)?)?;
-                self.pending = Some(Pending::Fight { pressed, track });'''
-after = '''                self.pending = Some(Pending::Fight { pressed, track });'''
+                self.pending = Some(Pending::Fight { pressed, music });'''
+after = '''                self.pending = Some(Pending::Fight { pressed, music });'''
 case = "played any-power-on 0 2219"
 
 [[fault]]
@@ -1589,7 +1594,10 @@ responsibility = "played"
 file = "crates/game/src/production/played/front_end/intro.rs"
 before = '''                    state.pending = Some(Pending::SpriteCommit);
                     drawn = 1;'''
-after = '''                    state.pending = Some(Pending::BeforeRoom { pressed, track });
+after = '''                    state.pending = Some(Pending::BeforeRoom {
+                        pressed,
+                        music: heard(answers)?,
+                    });
                     drawn = 1;'''
 case = "played any-power-on 0 2474"
 
@@ -1790,7 +1798,7 @@ rule = "boss-ceres-ridley/GetawayPass"
 responsibility = "ceres"
 file = "crates/game/src/production/played/station.rs"
 before = "            picture,"
-after = "            picture: boss_ceres_ridley::GetawayEffects { push: None, ..picture },"
+after = "            picture: actors::ceres::GetawayEffects { push: None, ..picture },"
 case = "ridley/alternate-flyby"
 
 [[fault]]
@@ -2001,8 +2009,8 @@ name = "station-stalled-cut-finishes"
 rule = "screens-explosion/SceneStartsDark"
 responsibility = "explosion"
 file = "crates/game/src/production/played/explosion.rs"
-before = "Cut::Unfinished => (CutEnd::Unfinished, TrackReply::NoneWaits, 0),"
-after = "Cut::Unfinished => (CutEnd::Finished, TrackReply::NoneWaits, 1),"
+before = "Cut::Unfinished { music } => (CutEnd::Unfinished, music, 0),"
+after = "Cut::Unfinished { music } => (CutEnd::Finished, music, 1),"
 case = "explosion/dark-light-and-draws"
 
 # Guards the departure's random draw (screens-departure CinematicRandomDraws): the game advances

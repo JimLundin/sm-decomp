@@ -2,6 +2,8 @@
 
 Mechanisms: types::bounded, render::palette, types::quake, render::budget
 
+Mechanism spec: its music requests are rows of the
+[music request](audio-music-request.md#the-senders-rows): `sound::MusicRequest`.
 Room loader: [the room loader](world-room-loader.md)'s `RoomLoadPlacesActors` row: the family's
 placing and leaving answer the loader's population and clearing (`actors`), and its reply's
 colours are the loader's to lay.
@@ -78,7 +80,7 @@ things it needs belong to every enemy, so they are the framework's, not this spe
    enemy that doesn't stop plasma) and do nothing to it. While it is passable none of this
    happens (`Solid`). Her motion reads the solid interaction membership selected when the frame
    began. Shots use the separate processing membership and the current door contact state
-   before that door runs, as [enemy-interactions](enemy-interactions.md) specifies. Her touch
+   before that door runs, as [contact](contact.md) specifies. Her touch
    has no response. Drawing reads the resulting door state (§4).
 4. **Placing.** When a room starts, the framework places each door from the room's content: its
    kind, its facing and its position, in the state `RoomStart` names. The getaway's walls are
@@ -327,7 +329,7 @@ on the next run (`Waiting`).
 - Her touch while it is solid does nothing to her or to it (Header, Solid contact; original
   only).
 - checked: oracle (whether it is solid, every frame of the cached rows); original only (her touch); shot selection and consumption are checked by
-  [enemy-interactions](enemy-interactions.md).
+  [contact](contact.md).
 
 ### Shown
 - kind: mechanic.
@@ -391,7 +393,7 @@ on the next run (`Waiting`).
   opening this frame still blocks her movement, and a door starting to close is not yet in that
   membership. Shots instead meet each processing door with its current contact state before
   that door runs; earlier actors' changes remain visible. Drawing reads the resulting door state
-  (`Solid`, `Shown`, [enemy-interactions](enemy-interactions.md)).
+  (`Solid`, `Shown`, [contact](contact.md)).
 - The doors take their turns in the room's order (§22), and a shake one starts is in the frames
   left the next one reads (`EscapeShakes`).
 - The opening sound is asked for in the run that takes `Opening(1)`'s figure.
@@ -452,7 +454,7 @@ on the next run (`Waiting`).
 ## 6. Open questions
 
 1. Her touch on a blocking door remains original-only. The recorded ordinary power-shot contact
-   is covered by [enemy-interactions](enemy-interactions.md);
+   is covered by [contact](contact.md);
    other beam families remain outside that first piece.
 2. `Getaway` with a door placed: no row places one in that stage (Ridley's getaway places its
    walls the frame before the getaway starts, still `Calm`). The arms that read it follow the
@@ -795,7 +797,7 @@ this spec allows and read it back.
 | Output | Type | Read by |
 | --- | --- | --- |
 | a boss encountered | Ridley in Ceres, as he is placed | interface-hud (`BossBlanksTheMap`) |
-| the music's stop | a request, as he is placed | audio (U1) |
+| the music's stop | `sound::MusicRequest` `Silence`, `Usual`, as he is placed | the music request |
 | the shake's stop | the screen's shake ends, as he is placed | the screen's shaking (R3) |
 | the stage | `Calm`, as he is placed | progress (P1) |
 | his room's colours | as he is placed, these goal colours: the baby's palette and the `Own` palette of his room's door take what his room's content holds for them; the palette he is drawn in, the doors', turns black, all but its first colour | the passage's fade (world-doors) |
@@ -931,7 +933,7 @@ read it back.
 | tangible | `bool`: phase `ReadyToRoar`, `Roaring` or `TakingOff`; before, she, her touch and her shots go through him (§12) | the enemy framework (C1): her touch and her shots; his tail's hit (part 4b) |
 | moving | `bool`: any phase from `BodyFading` on: his tail and wings move, and the baby is drawn with them | his tail and wings (part 4b); drawing (C1) |
 | roaring | `bool`: phase `Roaring` with the roar's figure 2, 3 or 4 | his tail's whip sound and his fireballs (parts 4b and 4c) |
-| the fight's music | a request, on the run he turns tangible | audio (U1) |
+| the fight's music | `sound::MusicRequest` `Track(station_theme)`, `Usual`, on the run he turns tangible | the music request |
 | the roar | a sound, with a queue limit of 6, on the run the roar's second figure starts | audio (U1) |
 | taking off | phase `TakingOff`: from that run on part 4c runs him | part 4c |
 | his drawing | his look at his position, and the baby as in §12.4 | drawing (C1) |
@@ -2003,7 +2005,7 @@ and art remain present. The room load owns disposal of the previous room's pictu
 - An art run with further runs in the schedule → `SettingArt` with the count
   just reached [WX-first, WX-art, WX-overlap].
 - The final art run → place the heading, enter `Heading` with 128 runs left and
-  request the escape track with a delay of 8 frames [WX-heading, WX-one-art-run].
+  request `Track(escape)` (`sound::MusicRequest`), `Usual` [WX-heading, WX-one-art-run].
 - checked: oracle (WX1 through WX14), with constructed art in vectors.
 
 ### WarningHeading
@@ -3063,27 +3065,27 @@ order here is in the vectors' `after` tables.
 
 ## Source references
 
-- [src/colours_where.rs](../../crates/clean/boss_ceres_ridley/src/colours_where.rs)
+- [src/ceres/colours_where.rs](../../crates/clean/actors/src/ceres/colours_where.rs)
   - `ColoursWhere` (module, `RidleyColours::colours_where`)
-- [src/fade_steps.rs](../../crates/clean/boss_ceres_ridley/src/fade_steps.rs)
+- [src/ceres/fade_steps.rs](../../crates/clean/actors/src/ceres/fade_steps.rs)
   - `FadeStepsTaken` (`FadeSteps`, `FadeSteps::taken`)
-- [src/fight_picture.rs](../../crates/clean/boss_ceres_ridley/src/fight_picture.rs)
+- [src/ceres/fight_picture.rs](../../crates/clean/actors/src/ceres/fight_picture.rs)
   - `FightParts` (`FightColours`, `FightFacing`, `FightFlash`, `FightParts`, `FlashHalf`,
     `TailIntent`, `TailTipLook`, `WingIntent`)
   - `FightPictureOrder` (`FightPictureOrder`, `FightPictureStage`)
-- [src/fight_ribs.rs](../../crates/clean/boss_ceres_ridley/src/fight_ribs.rs)
+- [src/ceres/fight_ribs.rs](../../crates/clean/actors/src/ceres/fight_ribs.rs)
   - `RibsBeat` (`FightRibs`, `RibBeat`, `RibWait`)
-- [src/fight_wings.rs](../../crates/clean/boss_ceres_ridley/src/fight_wings.rs)
+- [src/ceres/fight_wings.rs](../../crates/clean/actors/src/ceres/fight_wings.rs)
   - `WingsBeat` (`FightWings`, `WingCount`)
-- [src/flight_tail.rs](../../crates/clean/boss_ceres_ridley/src/flight_tail.rs)
+- [src/ceres/flight_tail.rs](../../crates/clean/actors/src/ceres/flight_tail.rs)
   - `GetawayBackdrop` (`FlightTail::run`)
-- [src/lights.rs](../../crates/clean/boss_ceres_ridley/src/lights.rs)
+- [src/ceres/lights.rs](../../crates/clean/actors/src/ceres/lights.rs)
   - `BeaconCycles` (`Lights::step`)
   - `PlatformTurns` (`Lights::step`)
-- [src/ridley_art.rs](../../crates/clean/boss_ceres_ridley/src/ridley_art.rs)
+- [src/ceres/ridley_art.rs](../../crates/clean/actors/src/ceres/ridley_art.rs)
   - `BodyParts` (`RidleyArt`)
   - `TailFigures` (`LinkFigure`, `RidleyArt`)
-- [src/ridley_picture.rs](../../crates/clean/boss_ceres_ridley/src/ridley_picture.rs)
+- [src/ceres/ridley_picture.rs](../../crates/clean/actors/src/ceres/ridley_picture.rs)
   - `BodyParts` (`HisPicture::body_draw`, `body_piece`, `body_pieces`, `shaken`)
   - `DoorWithHim` (`door_draw`, `door_shift`)
   - `PartPalettes` (`HisPicture::parts_palette`)
@@ -3091,31 +3093,32 @@ order here is in the vectors' `after` tables.
     `HisPicture::late_draws`, `HisPicture::tail_and_wings`)
   - `TailFigures` (`HisPicture::tail_and_wings`)
   - `TopEdgeClip` (`clipped`)
-- [src/shaft_overlay.rs](../../crates/clean/boss_ceres_ridley/src/shaft_overlay.rs)
+- [src/ceres/shaft_overlay.rs](../../crates/clean/actors/src/ceres/shaft_overlay.rs)
   - `OverlayAppears` (`OverlayPlacement`, `OverlaySpriteUpload`, `ShaftOverlay`,
     `ShaftOverlayPhase`, `place_shaft_overlay`)
   - `OverlayRumbles` (`BurstPoint`, `BurstWait`, `OverlayTurn`, `RumbleBurst`, `RumbleParticle`,
     `RumbleTurns`, `ShaftOverlayPhase`, `StartShaftRotation`, `overlay_figure`,
     `turn_shaft_overlay`)
   - `ShaftTilts` (`StartShaftRotation`)
-- [src/shaft_rotation.rs](../../crates/clean/boss_ceres_ridley/src/shaft_rotation.rs)
+- [src/ceres/shaft_rotation.rs](../../crates/clean/actors/src/ceres/shaft_rotation.rs)
   - `ElevatorReached` (`EarlierShaftPose`, `ElevatorAnimation`, `ElevatorLock`, `ShaftPlacement`,
     `elevator_reached`, `turn_shaft`)
   - `ShaftTilts` (`ShaftRotation`, `TiltDirection`, `TiltSample`, `TiltTrack`, `turn_shaft`,
     `turn_shaft_rotation`)
-- [src/steam.rs](../../crates/clean/boss_ceres_ridley/src/steam.rs)
+- [src/ceres/steam.rs](../../crates/clean/actors/src/ceres/steam.rs)
   - `VentDrawFollowsShaft` (`MountedVent`, `MountedVent::run`, `VentDrawOffset`,
     `projected_vent_offset`)
   - `VentInView` (`MountedVent::run`)
-- [src/warning.rs](../../crates/clean/boss_ceres_ridley/src/warning.rs)
-  - `WarningArt` (`EscapeTrack`, `WarningEffects`, `WarningEffects<'a, T>::load_art`,
+- [src/ceres/warning.rs](../../crates/clean/actors/src/ceres/warning.rs)
+  - `WarningArt` (`EscapeTrack`, replaced by `sound::MusicRequest`; `WarningEffects`,
+    `WarningEffects<'a, T>::load_art`,
     `WarningInputs`)
   - `WarningEnds` (`CountdownStart`, `EscapeActivation`, `WarningEffects`, `WarningInputs`)
   - `WarningGlow` (`WarningEffects`, `WarningInputs`, `WarningInputs::allows_glow`, `step_glow`)
   - `WarningHeading` (`WarningEffects`, `WarningEffects<'a, T>::subtitle_and_type`, `WarningInputs`,
     `hold_heading`)
   - `WarningTyping` (`WarningEffects`, `WarningEffects<'a, T>::type_next`, `WarningStroke`)
-- [src/warning_picture.rs](../../crates/clean/boss_ceres_ridley/src/warning_picture.rs)
+- [src/ceres/warning_picture.rs](../../crates/clean/actors/src/ceres/warning_picture.rs)
   - `WarningArt` (`WarningArtUpdate`, `WarningColourPair`, `WarningColourWrite`, `WarningContent`,
     `WarningForeground`, `WarningPalette`, `WarningPictureUpdates`, `WarningPictureUpdates<'_,
     T>::copy_colours`, `WarningSheet`)
@@ -3125,19 +3128,19 @@ order here is in the vectors' `after` tables.
     `WarningPictureUpdates`, `WarningTextWrite`)
   - `WarningTyping` (`PositionedGlyph`, `WarningContent`, `WarningEnglishCell`, `WarningPalette`,
     `WarningPictureUpdates`, `WarningTextWrite`)
-- [src/warning_schedule.rs](../../crates/clean/boss_ceres_ridley/src/warning_schedule.rs)
+- [src/ceres/warning_schedule.rs](../../crates/clean/actors/src/ceres/warning_schedule.rs)
   - `WarningSchedule` (`warning_schedule`)
-- [clean/boss_ceres_ridley/src/ceres_fight.rs](../../crates/clean/boss_ceres_ridley/src/ceres_fight.rs)
+- [clean/actors/src/ceres/ceres_fight.rs](../../crates/clean/actors/src/ceres/ceres_fight.rs)
   - `RibsBeat` (`RibLook`)
   - `WingsBeat` (`WingBeat`)
-- [clean/boss_ceres_ridley/src/ceres_getaway.rs](../../crates/clean/boss_ceres_ridley/src/ceres_getaway.rs)
+- [clean/actors/src/ceres/ceres_getaway.rs](../../crates/clean/actors/src/ceres/ceres_getaway.rs)
   - `GetawayPass` (`FlybyProgress`, `FlybyTurn`, `GetawayState`, `OutOfTheWay`)
   - `GetawayPicture` (`FlybyBabyBeat`, `FlybyBeats`, `FlybyWingBeat`)
-- [clean/boss_ceres_ridley/src/ceres_progress.rs](../../crates/clean/boss_ceres_ridley/src/ceres_progress.rs)
+- [clean/actors/src/ceres/ceres_progress.rs](../../crates/clean/actors/src/ceres/ceres_progress.rs)
   - `WarningEnds` (`CeresDefeat`)
 - [clean/types/src/ceres_shaft.rs](../../crates/clean/types/src/ceres_shaft.rs)
   - `ShaftTilts` (`ShaftView`)
-- [clean/boss_ceres_ridley/src/ceres_warning.rs](../../crates/clean/boss_ceres_ridley/src/ceres_warning.rs)
+- [clean/actors/src/ceres/ceres_warning.rs](../../crates/clean/actors/src/ceres/ceres_warning.rs)
   - `WarningArt` (`WarningArtProgress`, `WarningPhase`, `WarningState`, `WarningState::ready`)
   - `WarningEnds` (`WarningPhase`, `WarningState`)
   - `WarningGlow` (`WARNING_GLOW_LOOKS`, `WarningGlow`, `WarningState`)

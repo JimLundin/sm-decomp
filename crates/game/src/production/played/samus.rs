@@ -104,10 +104,10 @@ pub fn step_getaway(
     state: &mut player::State,
     inputs: &Inputs,
     getaway: GetawayInputs,
-    doors: &[boss_ceres_ridley::CeresDoor],
+    doors: &[actors::ceres::CeresDoor],
     content: TurnContent<'_>,
 ) -> Result<Outcome, Fault> {
-    let blocking = super::ceres_doors::blocking(doors, &boss_ceres_ridley::Rules::default());
+    let blocking = super::ceres_doors::blocking(doors, &actors::ceres::Rules::default());
     let world = super::ceres_doors::WithDoors::new(&inputs.geometry, &blocking);
     let her = state
         .frame(

@@ -241,17 +241,8 @@ fn outputs(
     }
     while from != end {
         let delta = usize::from(from);
-        let song = match word(now, 0x0619usize.saturating_add(delta))? {
-            0 => 0,
-            0xff2d => 1,
-            7 => 2,
-            _ => {
-                return Err(data_failure(
-                    Some(now.index),
-                    "native station music request",
-                ));
-            }
-        };
+        let song = station_song(word(now, 0x0619usize.saturating_add(delta))?)
+            .ok_or_else(|| data_failure(Some(now.index), "native station music request"))?;
         events.extend([3, song, word(now, 0x0629usize.saturating_add(delta))?]);
         from = from.wrapping_add(2) % 16;
     }
@@ -310,4 +301,13 @@ fn map(
             .map(|w| w.to_le_bytes()[0])
             .collect(),
     ))
+}
+
+pub(super) const fn station_song(entry: u16) -> Option<u16> {
+    match entry {
+        0 => Some(0),
+        0xff2d => Some(1),
+        7 => Some(2),
+        _ => None,
+    }
 }

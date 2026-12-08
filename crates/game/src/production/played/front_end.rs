@@ -21,7 +21,7 @@ use scenes::boot::{DriverUpload, PowerOnState};
 use scenes::file_select::FileSelectState;
 use scenes::file_select::WayOut as FileSelectWayOut;
 use scenes::file_select::{FrameOfWork, SaveMemory};
-use scenes::intro::{IntroContent, IntroMusic, TrackReply};
+use scenes::intro::IntroContent;
 use scenes::options::OptionsState;
 use scenes::options::WayOut;
 use scenes::title::TitleState;
@@ -125,7 +125,7 @@ pub trait Answers: SaveMemory {
     fn sounds_waiting(&self) -> player::appearance::SoundsWaiting;
     fn hurt(&self) -> Option<player::appearance::PulseObservations>;
     fn settled_random(&self) -> RandomSequence;
-    fn track(&self) -> TrackReply;
+    fn music(&self) -> Option<sound::MusicReply>;
     fn file(&self) -> Option<FileStart>;
 }
 
@@ -136,11 +136,10 @@ pub struct FileStart {
     pub actor: ActorFile,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Sound {
-    Title(scenes::title::TuneRequest),
+    Music(sound::MusicRequest),
     Menu(scenes::menu::MenuSound),
-    IntroMusic(IntroMusic),
     IntroClick,
     Appearance(player::appearance::SoundOffer),
     Discovery(scenes::discovery::scene::SoundOffer),

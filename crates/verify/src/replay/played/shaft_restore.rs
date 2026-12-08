@@ -1,7 +1,7 @@
 use super::Run;
 use super::{appearance, connected, movement, open_rows, polled, read_lock, seed_controller};
 use crate::replay::result::Outcome;
-use boss_ceres_ridley::{MountedVent, ShaftOverlay, ShaftRotation, TiltTrack, VentDrawOffset};
+use actors::ceres::{MountedVent, ShaftOverlay, ShaftRotation, TiltTrack, VentDrawOffset};
 use canonical::{from_bytes, to_bytes};
 use game::production::played::Outputs;
 use game::production::played::{Content, shaft};

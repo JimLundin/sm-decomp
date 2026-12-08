@@ -1,6 +1,6 @@
 use super::{compare::Observation, data_failure, result::Outcome};
 use crate::source::{self, SlotField};
-use boss_ceres_ridley::{CeresDoor, DoorKind, Figure, FigureLook, Phase, Quarter, Wait};
+use actors::ceres::{CeresDoor, DoorKind, Figure, FigureLook, Phase, Quarter, Wait};
 use core::num::Wrapping;
 use types::{Pair, Side};
 

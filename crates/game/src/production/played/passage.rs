@@ -300,7 +300,7 @@ impl super::State {
         if loaded.awaiting_actors {
             match passing.actor_fetch {
                 ActorFetch::Clearing(first_live) => self.station.cleared_before(first_live),
-                ActorFetch::Graphics => self.station.leave(boss_ceres_ridley::Clearing::Whole),
+                ActorFetch::Graphics => self.station.leave(actors::ceres::Clearing::Whole),
                 ActorFetch::Place => {}
             }
         }
@@ -426,7 +426,7 @@ pub(super) struct Loaded {
     pub(super) room: Option<Room>,
     pub(super) actors: Option<CeresActors>,
     pub(super) shaft: Option<super::shaft::EscapeShaft>,
-    pub(super) shaft_placement: Option<boss_ceres_ridley::OverlayPlacement>,
+    pub(super) shaft_placement: Option<actors::ceres::OverlayPlacement>,
 }
 
 impl Loaded {
@@ -445,7 +445,7 @@ impl Loaded {
         let shaft_arrival = setup.door == data::assets::world::DoorRule::ToCeresElevatorShaft
             && view.affine()
             && content.shaft_track.is_some()
-            && run.ceres == boss_ceres_ridley::Stage::Escape;
+            && run.ceres == actors::ceres::Stage::Escape;
         let mut actors = if shaft_arrival {
             room_loading::ceres_shaft_actors(through, run, &content.rooms, view, random)
         } else {

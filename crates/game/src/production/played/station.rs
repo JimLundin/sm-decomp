@@ -1,14 +1,14 @@
 use super::passage::Passing;
 use super::{Content, Fault, Rules, ceres_doors, ridley, shaft, warning};
 use crate::production::room_loading::{self, CeresActors};
-use boss_ceres_ridley::ceres_warning::WarningState;
-use boss_ceres_ridley::{
+use actors::actor::{ActorClock, Participation};
+use actors::ceres::ceres_warning::WarningState;
+use actors::ceres::{
     ActorPosition, ActorsFrame, CeresDoor, CeresRidley, Clearing, FlybyRequests, FrameStart,
     HeadActor, Her, HerPresence, Lights, OverlayTurn, OwnTurns, PadAndCover, PlacedWalls,
     RidleyColours, RidleyRun, RidleyTurn, RoomActor, ShownColours, Stage, StationActors,
     StationProgress, Vent, VentTurn, WarningTurn,
 };
-use enemy_interactions::actor::{ActorClock, Participation};
 use render::Palettes;
 use types::{Hit, Pair, Parts as _};
 
@@ -52,7 +52,7 @@ pub(super) struct Enemies {
     pub(super) vents: Option<Vec<Vent>>,
     pub(super) contact: Option<Contact>,
     pub(super) steam_hit: Option<Hit>,
-    pub(super) doors: Vec<boss_ceres_ridley::Run>,
+    pub(super) doors: Vec<actors::ceres::Run>,
     pub(super) lights: Option<Lights>,
     pub(super) shaft: Option<shaft::EscapeShaft>,
     pub(super) shaft_actors: Option<OverlayTurn>,
@@ -138,6 +138,18 @@ fn vents_in(actors: &StationActors) -> usize {
 }
 
 impl State {
+    #[must_use]
+    pub fn ridley_warning_ready(&self) -> bool {
+        self.ridley.is_some_and(|ridley| {
+            matches!(
+                ridley.phase,
+                actors::ceres::RidleyPhase::Getaway(
+                    actors::ceres::ceres_getaway::GetawayState::WarningReady
+                )
+            )
+        })
+    }
+
     pub fn doors(&self) -> impl Iterator<Item = &CeresDoor> {
         self.actors.rest.iter().filter_map(|actor| match actor {
             RoomActor::Door(door) => Some(door),
@@ -189,7 +201,7 @@ impl State {
         }
         if let Some(output) = &enemies.warning {
             self.warning = Some(output.state);
-        } else if let Some(run) = enemies.ridley {
+        } else if let Some(run) = &enemies.ridley {
             self.ridley = Some(run.ridley);
         }
         if let Some(clock) = enemies.ridley_clock {
@@ -215,7 +227,7 @@ impl State {
             self.leave(Clearing::Whole);
             let progress = self.actors.arrive(
                 listed(&placed),
-                placed.ridley.map(|placing| placing.stage),
+                placed.ridley.as_ref().map(|placing| placing.stage),
                 StationProgress {
                     stage: self.stage,
                     ridley_beaten,
@@ -290,14 +302,7 @@ impl super::State {
     ) -> Result<Enemies, Fault> {
         let station = &self.station;
         let mut actors = station.actors.clone();
-        let warning_ready = station.ridley.is_some_and(|ridley| {
-            matches!(
-                ridley.phase,
-                boss_ceres_ridley::RidleyPhase::Getaway(
-                    boss_ceres_ridley::ceres_getaway::GetawayState::WarningReady
-                )
-            )
-        });
+        let warning_ready = station.ridley_warning_ready();
         let start = FrameStart {
             her: Pair {
                 x: self.samus.movement.position.x.pixel(),
@@ -354,7 +359,7 @@ impl super::State {
         if let Some(colours) = frame.goal {
             room_loading::door_goal(colours, &content.rooms.actors, &mut palette.target.0);
         }
-        let ridley_clock = turns.ridley.map(|_| {
+        let ridley_clock = turns.ridley.as_ref().map(|_| {
             let mut clock = station.ridley_clock;
             clock.advance(Participation::Ran);
             clock
@@ -397,7 +402,7 @@ fn answered(
             let door = turn.door?;
             let index = turn.at.0.checked_sub(usize::from(actors.head.is_some()))?;
             match actors.rest.get(index)? {
-                RoomActor::Door(after) => Some(boss_ceres_ridley::Run {
+                RoomActor::Door(after) => Some(actors::ceres::Run {
                     door: *after,
                     sound: door.sound,
                     shake: turn.shake,
@@ -532,7 +537,7 @@ impl OwnTurns for Turns<'_> {
             self.running,
             (
                 self.random,
-                boss_ceres_ridley::GameFrames(self.state.frame.finished_frames),
+                actors::ceres::GameFrames(self.state.frame.finished_frames),
             ),
             self.state.health.energy.whole.get(),
             self.content,
@@ -544,8 +549,9 @@ impl OwnTurns for Turns<'_> {
                 return quiet;
             }
         };
+        let turn = ridley::turn(&run);
         self.ridley = Some(run);
-        ridley::turn(&run)
+        turn
     }
 
     fn warning(&mut self) -> WarningTurn {
@@ -629,7 +635,7 @@ impl OwnTurns for Turns<'_> {
                 );
         }
         let touch = if let Some(vent) = self.vents.get_mut(index..=index) {
-            boss_ceres_ridley::run_vents(vent, camera, her.as_ref(), &self.rules.ceres)
+            actors::ceres::run_vents(vent, camera, her.as_ref(), &self.rules.ceres)
         } else {
             self.refuse(Fault::StationActor);
             None
@@ -639,7 +645,7 @@ impl OwnTurns for Turns<'_> {
 }
 
 pub struct FlybyOutput {
-    pub picture: boss_ceres_ridley::GetawayEffects,
+    pub picture: actors::ceres::GetawayEffects,
     pub quake: effects::quake::Effects,
 }
 
@@ -668,6 +674,7 @@ impl super::State {
         )?;
         let picture = enemies
             .ridley
+            .as_ref()
             .and_then(|run| run.getaway)
             .ok_or(Fault::RidleyGetawayPush)?;
         let mut quake = enemies.quake;
@@ -687,7 +694,7 @@ impl super::State {
     }
 }
 
-pub(super) const fn placed_walls(backdrop: &boss_ceres_ridley::GetawayBackdrop) -> PlacedWalls {
+pub(super) const fn placed_walls(backdrop: &actors::ceres::GetawayBackdrop) -> PlacedWalls {
     PlacedWalls {
         left: backdrop.left_wall.door,
         right: backdrop.right_wall.door,

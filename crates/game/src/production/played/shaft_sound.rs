@@ -1,4 +1,4 @@
-use boss_ceres_ridley::OverlayTurn;
+use actors::ceres::OverlayTurn;
 use rooms::doors::{Report, RoomSound};
 use sound::audio::Request;
 use sound::{Offer, RUMBLE_ALLOWANCE, RumbleSender, RumbleTurn};

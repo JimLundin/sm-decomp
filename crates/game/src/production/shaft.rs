@@ -1,5 +1,5 @@
-use boss_ceres_ridley::passage_fade::PassageFade;
-use boss_ceres_ridley::{FadeSteps, Lights, LightsInputs, PadAndCover, Stage};
+use actors::ceres::passage_fade::PassageFade;
+use actors::ceres::{FadeSteps, Lights, LightsInputs, PadAndCover, Stage};
 use data::assets::actors::BeaconColours;
 use player::movement::Samus;
 use render::Palettes;
@@ -19,7 +19,7 @@ pub enum LightsFault {
 pub fn run_pad(
     pad_and_cover: PadAndCover,
     samus: &mut Samus,
-    rules: &boss_ceres_ridley::Rules,
+    rules: &actors::ceres::Rules,
 ) -> PadAndCover {
     let step = pad_and_cover.run(samus.position.y, rules);
     samus.position.y = step.her_y;
@@ -30,7 +30,7 @@ pub fn lights(
     finished_frames: u16,
     doors: Doors,
     stage: Stage,
-    rules: &boss_ceres_ridley::Rules,
+    rules: &actors::ceres::Rules,
 ) -> Result<Lights, LightsFault> {
     Ok(Lights::step(
         light_inputs(finished_frames, doors, stage)?,

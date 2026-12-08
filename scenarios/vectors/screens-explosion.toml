@@ -27,6 +27,9 @@
 # [column, row] in whole pixels for a shown piece, or "hidden".
 # begin = true starts from the State BeginStationExplosion gives; its before table is empty.
 # The setup cut's events go out in the order setup, palette, effects, music.
+# Output music lists the setup's sound::MusicRequests in order as [change, delay], the
+# change in the music bank's names ("silence", "set:S" or "track:T") and the delay
+# in passes.
 # output.refused is true when the step is refused. A refused step's after table is the
 # State before the step.
 # WaitingForMusic reads music_busy after audio service. Set it explicitly in those cases.
@@ -249,7 +252,7 @@ source = "constructed"
 entries = ["StationPictureArrives", "SceneStartsDark", "NavigationLightStarts", "SceneDrawOrder"]
 before = { "stage" = "Pending", "dark" = 0 }
 after = { "stage" = "WaitingForMusic", "level" = 0, "fade" = 1, "pose" = [0, 256, -44, -112], "age" = 2, "view" = "Station", "sky" = [80.5, 128.0625, 0], "draws" = [["large", 80, 159, "Sky"], ["small", 128, 96, "Sky"], ["backdrop-1", 112, 87, "Sky"]] }
-output = { "setup" = "TestStation", "palette" = "VioletPulse", "music" = [["Stop", 8], ["Ceres", 8], ["ZebesFlight", 14]], "effects" = [["stop"], ["start", "AmberBlink"]], "picture" = "draws" }
+output = { "setup" = "TestStation", "palette" = "VioletPulse", "music" = [["silence", 8], ["set:ceres", 8], ["track:escape", 14]], "effects" = [["stop"], ["start", "AmberBlink"]], "picture" = "draws" }
 scene = { "art" = "TestStation", "palette" = "VioletPulse", "light" = "AmberBlink" }
 
 [[vector]]
@@ -342,7 +345,7 @@ source = "recorded"
 entries = ["StationPictureArrives", "SceneStartsDark", "NavigationLightStarts", "SceneDrawOrder"]
 before = { "stage" = "Pending", "dark" = 0 }
 after = { "stage" = "WaitingForMusic", "level" = 0, "fade" = 1, "pose" = [0, 256, -44, -112], "age" = 2, "view" = "Station", "sky" = [80.5, 128.0625, 0], "draws" = [["large", 80, 159, "Sky"], ["small", 128, 96, "Sky"], ["backdrop-1", 112, 87, "Sky"]] }
-output = { "setup" = "StationArt", "palette" = "SpacePalette", "music" = [["Stop", 8], ["Ceres", 8], ["ZebesFlight", 14]], "effects" = [["stop"], ["start", "NavigationLight"]], "picture" = "draws" }
+output = { "setup" = "StationArt", "palette" = "SpacePalette", "music" = [["silence", 8], ["set:ceres", 8], ["track:escape", 14]], "effects" = [["stop"], ["start", "NavigationLight"]], "picture" = "draws" }
 
 [[vector]]
 id = "R-backdrop-turn"

@@ -1,5 +1,5 @@
-use boss_ceres_ridley::Stage;
-use enemy_interactions::picture::{BodyChoice, ShaftPictureOpportunity, ShaftPictureOrder};
+use actors::ceres::Stage;
+use actors::ceres::picture::{BodyChoice, ShaftPictureOpportunity, ShaftPictureOrder};
 use player::appearance::{BodyDraw, OrdinaryBodyDraw, PassageDrawing, RotatingView, ShaftView};
 use player::health::PlayedFrame;
 use render::budget::Placing;

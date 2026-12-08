@@ -7,7 +7,7 @@ use crate::production::tests::{empty_world, fixtures};
 use crate::production::{FigureClip, PoseContent};
 use ::camera::{RememberedPosition, ViewPosition};
 use ::hud;
-use boss_ceres_ridley::{CeresDoor, Stage};
+use actors::ceres::{CeresDoor, Stage};
 use core::num::Wrapping;
 use data::assets::ridley_ribs::{Art as RibsArt, STRIP_WORDS, Strip};
 use data::dma::BusAddress;
@@ -100,11 +100,11 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
             mini_map: hud::MiniMapPower::On,
         },
         station: station::State {
-            actors: boss_ceres_ridley::StationActors {
+            actors: actors::ceres::StationActors {
                 head: None,
                 rest: doors
                     .into_iter()
-                    .map(boss_ceres_ridley::RoomActor::Door)
+                    .map(actors::ceres::RoomActor::Door)
                     .collect(),
             },
             cleared: 0,
@@ -112,7 +112,7 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
             pad_and_cover: crate::production::shaft::GONE,
             escape_shaft: None,
             ridley: None,
-            ridley_clock: enemy_interactions::actor::ActorClock::default(),
+            ridley_clock: actors::actor::ActorClock::default(),
             warning: None,
             stage: Stage::Calm,
         },
@@ -323,13 +323,13 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
     }
 }
 
-fn ridley_content() -> boss_ceres_ridley::RidleyContent {
-    boss_ceres_ridley::RidleyContent {
-        flyby: boss_ceres_ridley::FlybyContent {
-            path: boss_ceres_ridley::FlybyPath {
-                first: boss_ceres_ridley::FlybyFrame {
+fn ridley_content() -> actors::ceres::RidleyContent {
+    actors::ceres::RidleyContent {
+        flyby: actors::ceres::FlybyContent {
+            path: actors::ceres::FlybyPath {
+                first: actors::ceres::FlybyFrame {
                     shift: types::Pair { x: 0, y: 0 },
-                    zoom: boss_ceres_ridley::FlybyZoom::new(0).unwrap(),
+                    zoom: actors::ceres::FlybyZoom::new(0).unwrap(),
                 },
                 rest: Vec::new(),
             },
@@ -337,7 +337,7 @@ fn ridley_content() -> boss_ceres_ridley::RidleyContent {
             baby_looks: enum_map::EnumMap::default(),
             wing_looks: enum_map::EnumMap::default(),
         },
-        getaway: boss_ceres_ridley::GetawayContent {
+        getaway: actors::ceres::GetawayContent {
             left_wall: types::Pair {
                 x: Wrapping(8),
                 y: Wrapping(127),
@@ -349,11 +349,11 @@ fn ridley_content() -> boss_ceres_ridley::RidleyContent {
             body_colours: [render::Colour::BLACK; 15],
             wall_colours: [render::Colour::BLACK; 8],
         },
-        eye_steps: boss_ceres_ridley::FadeSets::new(vec![boss_ceres_ridley::EyeColours(
+        eye_steps: actors::ceres::FadeSets::new(vec![actors::ceres::EyeColours(
             [render::Colour::BLACK; 3],
         )])
         .unwrap(),
-        body_sets: boss_ceres_ridley::FadeSets::new(vec![boss_ceres_ridley::BodyColours(
+        body_sets: actors::ceres::FadeSets::new(vec![actors::ceres::BodyColours(
             [render::Colour::BLACK; 11],
         )])
         .unwrap(),
@@ -399,7 +399,7 @@ pub(super) fn rules() -> Rules {
         doors: rooms::doors::Rules::default(),
         health: player::health::HealthRules::REFERENCE,
         hud: hud::Rules::reference(),
-        ceres: boss_ceres_ridley::Rules::default(),
+        ceres: actors::ceres::Rules::default(),
         arrival: scenes::arrival::Rules::REFERENCE,
     }
 }

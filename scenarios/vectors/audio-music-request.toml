@@ -1,0 +1,342 @@
+# A vector is a run of passes of the music request: its State before, the requests asked on each
+# pass, the changes that take effect, the reply senders read and the passes the effect step is
+# held, and its State after. Every vector here is constructed and worked by hand; the senders'
+# own recorded vectors pin their rows (the spec's senders' table).
+#
+# State: `waiting`, the waiting requests, oldest first; `left_behind`, the requests left behind,
+#   oldest first, empty when absent; `countdown`, "not-started" or the passes left for the
+#   oldest, 1 to 32768; `set`, "none" or a set; `track`, "silence" or a track; `hold`, the effect
+#   hold, 0 to 8.
+# A request is `{ change, delay }`: change "silence", "track:<track>" or "set:<set>"; delay
+#   "usual" or a named count of passes, 8 to 32768. Sets and tracks are invented registry names.
+# A run has `passes` passes, numbered from 0 (1 when absent). Each pass runs the music service,
+#   then the requests `asks` lists for it, in order, then the effect step. `asks` entries are
+#   `{ pass, requests, demo }`; `demo` is false when absent. `no_service` and `no_effect_step`
+#   list the passes that run no music service or no effect step.
+# Expected: `changes`, each `{ pass, change }`, every change that takes effect, and on no other
+#   pass; `waiting`, the passes, as inclusive `[first, last]` ranges joined where they meet, on
+#   which the reply read after the pass's requests says a request waits, and on no other;
+#   `held`, the passes, as such ranges, whose effect step is held; `after`, the State after the
+#   last pass. The reply's set and track are the State's.
+
+[[vector]]
+id = "C-idle"
+source = "constructed"
+entries = ["OldestCountsDown"]
+before = { waiting = [], countdown = "not-started", set = "none", track = "silence", hold = 0 }
+changes = []
+waiting = []
+held = []
+after = { waiting = [], countdown = "not-started", set = "none", track = "silence", hold = 0 }
+
+[[vector]]
+id = "C-join-order"
+source = "constructed"
+entries = ["RequestsWaitInOrder", "TheReply"]
+before = { waiting = [], countdown = "not-started", set = "alpha", track = "one", hold = 0 }
+asks = [{ pass = 0, requests = [{ change = "silence", delay = "usual" }, { change = "set:beta", delay = "usual" }, { change = "track:two", delay = 14 }] }]
+changes = []
+waiting = [[0, 0]]
+held = []
+after = { waiting = [{ change = "silence", delay = "usual" }, { change = "set:beta", delay = "usual" }, { change = "track:two", delay = 14 }], countdown = "not-started", set = "alpha", track = "one", hold = 0 }
+
+[[vector]]
+id = "C-demo-dropped"
+source = "constructed"
+entries = ["RequestsWaitInOrder"]
+before = { waiting = [], countdown = "not-started", set = "alpha", track = "one", hold = 0 }
+asks = [{ pass = 0, demo = true, requests = [{ change = "silence", delay = "usual" }, { change = "track:two", delay = 14 }] }]
+changes = []
+waiting = []
+held = []
+after = { waiting = [], countdown = "not-started", set = "alpha", track = "one", hold = 0 }
+
+[[vector]]
+id = "C-six-join"
+source = "constructed"
+entries = ["RequestsWaitInOrder"]
+before = { waiting = [{ change = "track:one", delay = "usual" }, { change = "track:two", delay = "usual" }, { change = "track:three", delay = "usual" }, { change = "track:one", delay = "usual" }, { change = "track:two", delay = "usual" }, { change = "track:three", delay = "usual" }], countdown = 5, set = "alpha", track = "one", hold = 0 }
+asks = [{ pass = 0, requests = [{ change = "silence", delay = "usual" }] }]
+changes = []
+waiting = [[0, 0]]
+held = []
+after = { waiting = [{ change = "track:one", delay = "usual" }, { change = "track:two", delay = "usual" }, { change = "track:three", delay = "usual" }, { change = "track:one", delay = "usual" }, { change = "track:two", delay = "usual" }, { change = "track:three", delay = "usual" }, { change = "silence", delay = "usual" }], countdown = 4, set = "alpha", track = "one", hold = 0 }
+
+[[vector]]
+id = "C-seven-drop"
+source = "constructed"
+entries = ["RequestsWaitInOrder"]
+before = { waiting = [{ change = "track:one", delay = "usual" }, { change = "track:two", delay = "usual" }, { change = "track:three", delay = "usual" }, { change = "track:one", delay = "usual" }, { change = "track:two", delay = "usual" }, { change = "track:three", delay = "usual" }, { change = "silence", delay = "usual" }], countdown = 5, set = "alpha", track = "one", hold = 0 }
+asks = [{ pass = 0, requests = [{ change = "set:beta", delay = "usual" }] }]
+changes = []
+waiting = [[0, 0]]
+held = []
+after = { waiting = [{ change = "track:one", delay = "usual" }, { change = "track:two", delay = "usual" }, { change = "track:three", delay = "usual" }, { change = "track:one", delay = "usual" }, { change = "track:two", delay = "usual" }, { change = "track:three", delay = "usual" }, { change = "silence", delay = "usual" }], countdown = 4, set = "alpha", track = "one", hold = 0 }
+
+# Seven waiting and one left behind: a usual request is still dropped, not swapped for the one
+# left behind.
+[[vector]]
+id = "C-seven-left-behind-drop"
+source = "constructed"
+entries = ["RequestsWaitInOrder"]
+before = { waiting = [{ change = "track:one", delay = "usual" }, { change = "track:two", delay = "usual" }, { change = "track:three", delay = "usual" }, { change = "track:one", delay = "usual" }, { change = "track:two", delay = "usual" }, { change = "track:three", delay = "usual" }, { change = "silence", delay = "usual" }], left_behind = [{ change = "track:two", delay = "usual" }], countdown = 5, set = "alpha", track = "one", hold = 0 }
+asks = [{ pass = 0, requests = [{ change = "set:beta", delay = "usual" }] }]
+changes = []
+waiting = [[0, 0]]
+held = []
+after = { waiting = [{ change = "track:one", delay = "usual" }, { change = "track:two", delay = "usual" }, { change = "track:three", delay = "usual" }, { change = "track:one", delay = "usual" }, { change = "track:two", delay = "usual" }, { change = "track:three", delay = "usual" }, { change = "silence", delay = "usual" }], left_behind = [{ change = "track:two", delay = "usual" }], countdown = 4, set = "alpha", track = "one", hold = 0 }
+
+# The same State with a named delay: the one left behind is lost, the request joins as the
+# eighth, and the oldest keeps counting.
+[[vector]]
+id = "C-seven-left-behind-named"
+source = "constructed"
+entries = ["TheEighthPlace"]
+before = { waiting = [{ change = "track:one", delay = "usual" }, { change = "track:two", delay = "usual" }, { change = "track:three", delay = "usual" }, { change = "track:one", delay = "usual" }, { change = "track:two", delay = "usual" }, { change = "track:three", delay = "usual" }, { change = "silence", delay = "usual" }], left_behind = [{ change = "track:two", delay = "usual" }], countdown = 5, set = "alpha", track = "one", hold = 0 }
+asks = [{ pass = 0, requests = [{ change = "set:beta", delay = 14 }] }]
+changes = []
+waiting = [[0, 0]]
+held = []
+after = { waiting = [{ change = "track:one", delay = "usual" }, { change = "track:two", delay = "usual" }, { change = "track:three", delay = "usual" }, { change = "track:one", delay = "usual" }, { change = "track:two", delay = "usual" }, { change = "track:three", delay = "usual" }, { change = "silence", delay = "usual" }, { change = "set:beta", delay = 14 }], left_behind = [], countdown = 4, set = "alpha", track = "one", hold = 0 }
+
+[[vector]]
+id = "C-start"
+source = "constructed"
+entries = ["OldestCountsDown"]
+before = { waiting = [{ change = "silence", delay = "usual" }], countdown = "not-started", set = "alpha", track = "one", hold = 0 }
+changes = []
+waiting = [[0, 0]]
+held = []
+after = { waiting = [{ change = "silence", delay = "usual" }], countdown = 8, set = "alpha", track = "one", hold = 0 }
+
+[[vector]]
+id = "C-start-named"
+source = "constructed"
+entries = ["OldestCountsDown"]
+before = { waiting = [{ change = "track:one", delay = 14 }, { change = "silence", delay = "usual" }], countdown = "not-started", set = "alpha", track = "silence", hold = 0 }
+changes = []
+waiting = [[0, 0]]
+held = []
+after = { waiting = [{ change = "track:one", delay = 14 }, { change = "silence", delay = "usual" }], countdown = 14, set = "alpha", track = "silence", hold = 0 }
+
+[[vector]]
+id = "C-start-longest"
+source = "constructed"
+entries = ["OldestCountsDown"]
+before = { waiting = [{ change = "track:one", delay = 32768 }], countdown = "not-started", set = "alpha", track = "silence", hold = 0 }
+changes = []
+waiting = [[0, 0]]
+held = []
+after = { waiting = [{ change = "track:one", delay = 32768 }], countdown = 32768, set = "alpha", track = "silence", hold = 0 }
+
+[[vector]]
+id = "C-count"
+source = "constructed"
+entries = ["OldestCountsDown"]
+before = { waiting = [{ change = "silence", delay = "usual" }], countdown = 5, set = "alpha", track = "one", hold = 0 }
+changes = []
+waiting = [[0, 0]]
+held = []
+after = { waiting = [{ change = "silence", delay = "usual" }], countdown = 4, set = "alpha", track = "one", hold = 0 }
+
+[[vector]]
+id = "C-count-longest"
+source = "constructed"
+entries = ["OldestCountsDown"]
+before = { waiting = [{ change = "track:one", delay = 32768 }], countdown = 32768, set = "alpha", track = "silence", hold = 0 }
+changes = []
+waiting = [[0, 0]]
+held = []
+after = { waiting = [{ change = "track:one", delay = 32768 }], countdown = 32767, set = "alpha", track = "silence", hold = 0 }
+
+[[vector]]
+id = "C-track-effect"
+source = "constructed"
+entries = ["OldestCountsDown", "TrackTakesEffect", "TheReply", "ChangesHoldTheEffects"]
+before = { waiting = [{ change = "track:two", delay = "usual" }], countdown = 1, set = "alpha", track = "silence", hold = 0 }
+passes = 2
+changes = [{ pass = 0, change = "track:two" }]
+waiting = []
+held = [[0, 1]]
+after = { waiting = [], countdown = "not-started", set = "alpha", track = "two", hold = 6 }
+
+[[vector]]
+id = "C-silence-then-next"
+source = "constructed"
+entries = ["TrackTakesEffect"]
+before = { waiting = [{ change = "silence", delay = "usual" }, { change = "track:three", delay = 14 }], countdown = 1, set = "alpha", track = "one", hold = 0 }
+changes = [{ pass = 0, change = "silence" }]
+waiting = [[0, 0]]
+held = [[0, 0]]
+after = { waiting = [{ change = "track:three", delay = 14 }], countdown = 14, set = "alpha", track = "silence", hold = 7 }
+
+[[vector]]
+id = "C-set-effect"
+source = "constructed"
+entries = ["OldestCountsDown", "SetTakesEffect"]
+before = { waiting = [{ change = "set:beta", delay = "usual" }, { change = "track:one", delay = 14 }], countdown = 1, set = "alpha", track = "two", hold = 0 }
+changes = [{ pass = 0, change = "set:beta" }]
+waiting = [[0, 0]]
+held = [[0, 0]]
+after = { waiting = [{ change = "track:one", delay = 14 }], countdown = "not-started", set = "beta", track = "two", hold = 7 }
+
+[[vector]]
+id = "C-set-then-start"
+source = "constructed"
+entries = ["SetTakesEffect"]
+before = { waiting = [{ change = "set:beta", delay = "usual" }, { change = "track:one", delay = 14 }], countdown = 1, set = "alpha", track = "silence", hold = 0 }
+passes = 2
+changes = [{ pass = 0, change = "set:beta" }]
+waiting = [[0, 1]]
+held = [[0, 1]]
+after = { waiting = [{ change = "track:one", delay = 14 }], countdown = 14, set = "beta", track = "silence", hold = 6 }
+
+[[vector]]
+id = "C-no-service"
+source = "constructed"
+entries = ["OldestCountsDown"]
+before = { waiting = [{ change = "silence", delay = "usual" }], countdown = 1, set = "alpha", track = "one", hold = 0 }
+asks = [{ pass = 0, requests = [{ change = "track:two", delay = 14 }] }]
+no_service = [0]
+changes = []
+waiting = [[0, 0]]
+held = []
+after = { waiting = [{ change = "silence", delay = "usual" }, { change = "track:two", delay = 14 }], countdown = 1, set = "alpha", track = "one", hold = 0 }
+
+[[vector]]
+id = "C-hold-counts"
+source = "constructed"
+entries = ["ChangesHoldTheEffects"]
+before = { waiting = [], countdown = "not-started", set = "alpha", track = "one", hold = 3 }
+passes = 3
+changes = []
+waiting = []
+held = [[0, 2]]
+after = { waiting = [], countdown = "not-started", set = "alpha", track = "one", hold = 0 }
+
+[[vector]]
+id = "C-hold-free"
+source = "constructed"
+entries = ["ChangesHoldTheEffects"]
+before = { waiting = [], countdown = "not-started", set = "alpha", track = "one", hold = 1 }
+passes = 2
+changes = []
+waiting = []
+held = [[0, 0]]
+after = { waiting = [], countdown = "not-started", set = "alpha", track = "one", hold = 0 }
+
+[[vector]]
+id = "C-hold-restarts"
+source = "constructed"
+entries = ["ChangesHoldTheEffects"]
+before = { waiting = [{ change = "track:one", delay = "usual" }], countdown = 1, set = "alpha", track = "silence", hold = 3 }
+changes = [{ pass = 0, change = "track:one" }]
+waiting = []
+held = [[0, 0]]
+after = { waiting = [], countdown = "not-started", set = "alpha", track = "one", hold = 7 }
+
+[[vector]]
+id = "C-no-effect-step"
+source = "constructed"
+entries = ["ChangesHoldTheEffects"]
+before = { waiting = [{ change = "track:one", delay = "usual" }], countdown = 1, set = "alpha", track = "silence", hold = 0 }
+passes = 2
+no_effect_step = [0]
+changes = [{ pass = 0, change = "track:one" }]
+waiting = []
+held = [[1, 1]]
+after = { waiting = [], countdown = "not-started", set = "alpha", track = "one", hold = 7 }
+
+# Three requests asked on one pass with none waiting: the silence takes effect on pass 9, the set
+# on 17, the third track's countdown of 14 starts on 18 and it takes effect on 32.
+[[vector]]
+id = "C-explosion-run"
+source = "constructed"
+entries = ["RequestsWaitInOrder", "OldestCountsDown", "TrackTakesEffect", "SetTakesEffect", "TheReply", "ChangesHoldTheEffects"]
+before = { waiting = [], countdown = "not-started", set = "alpha", track = "one", hold = 0 }
+passes = 40
+asks = [{ pass = 0, requests = [{ change = "silence", delay = "usual" }, { change = "set:beta", delay = "usual" }, { change = "track:three", delay = 14 }] }]
+changes = [{ pass = 9, change = "silence" }, { pass = 17, change = "set:beta" }, { pass = 32, change = "track:three" }]
+waiting = [[0, 31]]
+held = [[9, 24], [32, 39]]
+after = { waiting = [], countdown = "not-started", set = "beta", track = "three", hold = 0 }
+
+# A set and a track after 14: the set loads on pass 9 and the track's countdown starts on 10.
+[[vector]]
+id = "C-flight-run"
+source = "constructed"
+entries = ["OldestCountsDown", "SetTakesEffect", "TheReply"]
+before = { waiting = [], countdown = "not-started", set = "none", track = "silence", hold = 0 }
+passes = 25
+asks = [{ pass = 0, requests = [{ change = "set:beta", delay = "usual" }, { change = "track:one", delay = 14 }] }]
+changes = [{ pass = 9, change = "set:beta" }, { pass = 24, change = "track:one" }]
+waiting = [[0, 23]]
+held = [[9, 16], [24, 24]]
+after = { waiting = [], countdown = "not-started", set = "beta", track = "one", hold = 7 }
+
+# A set and a track, both usual: the set loads on pass 9 and the track plays on 18.
+[[vector]]
+id = "C-title-run"
+source = "constructed"
+entries = ["OldestCountsDown", "TheReply"]
+before = { waiting = [], countdown = "not-started", set = "none", track = "silence", hold = 0 }
+passes = 19
+asks = [{ pass = 0, requests = [{ change = "set:alpha", delay = "usual" }, { change = "track:one", delay = "usual" }] }]
+changes = [{ pass = 9, change = "set:alpha" }, { pass = 18, change = "track:one" }]
+waiting = [[0, 17]]
+held = [[9, 16], [18, 18]]
+after = { waiting = [], countdown = "not-started", set = "alpha", track = "one", hold = 7 }
+
+# The four vectors below reach the eighth place, which no current sender does.
+[[vector]]
+id = "C-eighth-joins-counting"
+source = "constructed"
+entries = ["TheEighthPlace"]
+before = { waiting = [{ change = "track:one", delay = "usual" }, { change = "track:two", delay = "usual" }, { change = "track:three", delay = "usual" }, { change = "track:one", delay = "usual" }, { change = "track:two", delay = "usual" }, { change = "track:three", delay = "usual" }, { change = "silence", delay = "usual" }], countdown = 5, set = "alpha", track = "one", hold = 0 }
+asks = [{ pass = 0, requests = [{ change = "track:two", delay = 14 }] }]
+changes = []
+waiting = [[0, 0]]
+held = []
+after = { waiting = [{ change = "track:one", delay = "usual" }, { change = "track:two", delay = "usual" }, { change = "track:three", delay = "usual" }, { change = "track:one", delay = "usual" }, { change = "track:two", delay = "usual" }, { change = "track:three", delay = "usual" }, { change = "silence", delay = "usual" }, { change = "track:two", delay = 14 }], countdown = 4, set = "alpha", track = "one", hold = 0 }
+
+# The set takes effect, so the countdown is not started when the eighth joins: all eight are left
+# behind and none starts on the next pass.
+[[vector]]
+id = "C-eighth-strands"
+source = "constructed"
+entries = ["TheEighthPlace"]
+before = { waiting = [{ change = "set:beta", delay = "usual" }, { change = "track:one", delay = "usual" }, { change = "track:two", delay = "usual" }, { change = "track:three", delay = "usual" }, { change = "track:one", delay = "usual" }, { change = "track:two", delay = "usual" }, { change = "track:three", delay = "usual" }], countdown = 1, set = "alpha", track = "one", hold = 0 }
+passes = 2
+asks = [{ pass = 0, requests = [{ change = "silence", delay = "usual" }, { change = "track:two", delay = 14 }] }]
+changes = [{ pass = 0, change = "set:beta" }]
+waiting = [[0, 1]]
+held = [[0, 1]]
+after = { waiting = [], left_behind = [{ change = "track:one", delay = "usual" }, { change = "track:two", delay = "usual" }, { change = "track:three", delay = "usual" }, { change = "track:one", delay = "usual" }, { change = "track:two", delay = "usual" }, { change = "track:three", delay = "usual" }, { change = "silence", delay = "usual" }, { change = "track:two", delay = 14 }], countdown = "not-started", set = "beta", track = "one", hold = 6 }
+
+# A request takes the place of the oldest left behind and plays; the seven others still count in
+# the reply.
+[[vector]]
+id = "C-left-behind-replaced"
+source = "constructed"
+entries = ["TheEighthPlace", "TheReply"]
+before = { waiting = [], left_behind = [{ change = "track:one", delay = "usual" }, { change = "track:two", delay = "usual" }, { change = "track:three", delay = "usual" }, { change = "track:one", delay = "usual" }, { change = "track:two", delay = "usual" }, { change = "track:three", delay = "usual" }, { change = "track:one", delay = "usual" }, { change = "track:two", delay = "usual" }], countdown = "not-started", set = "alpha", track = "silence", hold = 0 }
+passes = 10
+asks = [{ pass = 0, requests = [{ change = "track:three", delay = "usual" }] }]
+changes = [{ pass = 9, change = "track:three" }]
+waiting = [[0, 9]]
+held = [[9, 9]]
+after = { waiting = [], left_behind = [{ change = "track:two", delay = "usual" }, { change = "track:three", delay = "usual" }, { change = "track:one", delay = "usual" }, { change = "track:two", delay = "usual" }, { change = "track:three", delay = "usual" }, { change = "track:one", delay = "usual" }, { change = "track:two", delay = "usual" }], countdown = "not-started", set = "alpha", track = "three", hold = 7 }
+
+# With eight waiting and the oldest counting, a ninth request is lost and the seven after the
+# oldest are left behind; the oldest still plays.
+[[vector]]
+id = "C-ninth-lost"
+source = "constructed"
+entries = ["TheEighthPlace"]
+before = { waiting = [{ change = "track:one", delay = "usual" }, { change = "track:two", delay = "usual" }, { change = "track:three", delay = "usual" }, { change = "track:one", delay = "usual" }, { change = "track:two", delay = "usual" }, { change = "track:three", delay = "usual" }, { change = "silence", delay = "usual" }, { change = "track:two", delay = 14 }], countdown = 2, set = "alpha", track = "silence", hold = 0 }
+passes = 2
+asks = [{ pass = 0, requests = [{ change = "track:three", delay = "usual" }] }]
+changes = [{ pass = 1, change = "track:one" }]
+waiting = [[0, 1]]
+held = [[1, 1]]
+after = { waiting = [], left_behind = [{ change = "track:two", delay = "usual" }, { change = "track:three", delay = "usual" }, { change = "track:one", delay = "usual" }, { change = "track:two", delay = "usual" }, { change = "track:three", delay = "usual" }, { change = "silence", delay = "usual" }, { change = "track:two", delay = 14 }], countdown = "not-started", set = "alpha", track = "one", hold = 7 }

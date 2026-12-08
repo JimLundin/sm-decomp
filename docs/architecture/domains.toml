@@ -24,6 +24,10 @@ name = "audio-transport"
 crate = "sound"
 
 [[model]]
+name = "audio-music-request"
+crate = "sound"
+
+[[model]]
 name = "samus-movement"
 crate = "player"
 
@@ -49,6 +53,7 @@ crate = "player"
 
 [[model]]
 name = "boss-ceres-ridley"
+crate = "actors"
 
 [[model]]
 name = "screens-explosion"
@@ -71,7 +76,12 @@ name = "weapons-projectiles"
 crate = "projectiles"
 
 [[model]]
+name = "contact"
+crate = "collision"
+
+[[model]]
 name = "enemy-interactions"
+crate = "actors"
 
 [[model]]
 name = "samus-health"
@@ -343,7 +353,7 @@ status = "in-progress"
 
 [[domain]]
 id = "C1"
-model = "enemy-interactions"
+model = ["contact", "enemy-interactions"]
 status = "in-progress"
 name = "Fighting enemies"
 area = "enemy"

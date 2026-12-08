@@ -4,9 +4,8 @@ use scenes::intro::state::{
     ClickTurn, FadingColours, FightVisibility, Glows, IntroStage, IntroState, Shows, Signal,
     StageWait,
 };
-use scenes::intro::{
-    Equipment, FightReply, FlashbackRequest, IntroEvent, Language, Rules, TrackReply,
-};
+use scenes::intro::{Equipment, FightReply, FlashbackRequest, IntroEvent, Language, Rules};
+use sound::{MusicHeard, MusicReply};
 
 use render::light::{FadeCount, Level, ScreenLight};
 use types::program::{Frames, Program, Step};
@@ -69,9 +68,15 @@ fn fading() -> State {
     admit(Language::English, intro, Palette([Colour::BLACK; 256])).unwrap()
 }
 
+const NONE_WAITS: MusicReply = MusicReply {
+    waiting: false,
+    set: None,
+    track: MusicHeard::Silence,
+};
+
 const FINISHED: FrameEnd = FrameEnd::Finished {
     pressed: false,
-    track: TrackReply::NoneWaits,
+    music: NONE_WAITS,
     fight: FightInput::Integrated,
 };
 
@@ -101,7 +106,7 @@ fn the_fight_start_requires_its_room_to_run() {
     let content = content(&scene());
     let pressed = FrameEnd::Finished {
         pressed: true,
-        track: TrackReply::NoneWaits,
+        music: NONE_WAITS,
         fight: FightInput::Integrated,
     };
     assert_eq!(
@@ -124,7 +129,7 @@ fn room_play_sees_the_start_and_the_last_visible_frame() {
     play_work_frame(
         &mut state,
         true,
-        TrackReply::NoneWaits,
+        &NONE_WAITS,
         &content,
         Rules::REFERENCE,
         |room| {
@@ -140,7 +145,7 @@ fn room_play_sees_the_start_and_the_last_visible_frame() {
     let report = play_work_frame(
         &mut state,
         false,
-        TrackReply::NoneWaits,
+        &NONE_WAITS,
         &content,
         Rules::REFERENCE,
         |room| {

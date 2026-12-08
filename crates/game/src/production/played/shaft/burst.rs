@@ -1,22 +1,22 @@
 use super::EscapeShaft;
 use crate::production::played::Fault;
 use crate::state::video::NmiBatch;
-use boss_ceres_ridley::{RumbleBurst, RumbleParticle};
+use actors::ceres::{RumbleBurst, RumbleParticle};
+use actors::{
+    ceres::picture::{
+        Displacement, DrawView, FigureId, FigureRequest, PreScrollView, RoomPoint,
+        ShaftPictureOrder,
+    },
+    effect::{
+        ActiveEffect, Burst, BurstKind, ClipFrame, EffectClip, EffectClips, EffectPhase,
+        EffectSlots,
+    },
+};
 use data::assets::{
     fingerprint::ContentFingerprint,
     room_effects::{Picture, ShaftBurst},
 };
 use data::spritemap::SpriteSize;
-use enemy_interactions::{
-    effect::{
-        ActiveEffect, Burst, BurstKind, ClipFrame, EffectClip, EffectClips, EffectPhase,
-        EffectSlots,
-    },
-    picture::{
-        Displacement, DrawView, FigureId, FigureRequest, PreScrollView, RoomPoint,
-        ShaftPictureOrder,
-    },
-};
 use serde::{Deserialize, Serialize};
 use types::{Pair, Px};
 

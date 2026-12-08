@@ -7,7 +7,7 @@ publish.workspace = true
 description = "The world-doors, world-intro-rooms, world-landing-load, world-room-loader and world-shaft-entry models, built from their behaviour specs"
 
 [dependencies]
-boss_ceres_ridley = { path = "../boss_ceres_ridley" }
+actors = { path = "../actors" }
 camera = { path = "../camera" }
 hud = { path = "../hud" }
 render = { path = "../render" }

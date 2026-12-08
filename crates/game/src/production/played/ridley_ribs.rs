@@ -1,6 +1,6 @@
 use super::Fault;
 use crate::{exact::ridley_ribs, state::video::NmiBatch};
-use boss_ceres_ridley::{RibLook, RidleyRun};
+use actors::ceres::{RibLook, RidleyRun};
 use data::assets::ridley_ribs::Art;
 
 pub(super) fn queue(

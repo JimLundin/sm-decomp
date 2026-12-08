@@ -1,11 +1,13 @@
 # The mechanisms the models share
 
 The models of this engine share a few mechanisms: one shape each, that every domain fills with
-its own rows. What a frame shows, in game terms, is in `crates/clean/render`; the rest is in
-`crates/clean/types`. A screen's fade is rows of the screen's light, a colour cycle is rows of
-the colour effects, and a frame's draws go through the sprite budget. This list names each one,
-what it holds and how a spec states its rows. Every implementer's export carries it, and
-`cargo checks mechanisms` holds it to the modules of `types` and `render`.
+its own rows. What a frame shows, in game terms, is in `crates/clean/render`; a room's actors
+and their turns are in the area crate `actors`, and who touches whom in `collision`; the rest is
+in `crates/clean/types`. A screen's fade is rows of the screen's light, a colour cycle is rows
+of the colour effects, and a frame's draws go through the sprite budget. This list names each
+one, what it holds and how a spec states its rows. Every implementer's export carries it, and
+`cargo checks mechanisms` holds it to the modules of `types`, `render`, `actors` and
+`collision`.
 
 ## Building with a mechanism
 
@@ -64,6 +66,9 @@ literal, a constant name or a braced expression. The declaring crate uses serde,
 newtype saves and loads as the checked number. The `Storage` trait is sealed to the three
 forms above.
 
+A value moves into a wider range of the same storage with `widened`, which needs no check:
+the build refuses a range that does not hold the narrower one.
+
 Use `bounded_end_steps!` when the quantity stops at each end. Declare the two endpoint
 constants first, then the step up and the step down. A quantity with another rule at either
 end defines its own steps using the underlying range.
@@ -97,7 +102,7 @@ bounded_end_steps! {
 
 | Mechanism | What it holds | How a spec states its rows | Specs that use it |
 | --- | --- | --- | --- |
-| `types::bounded` | a number within a fixed inclusive range | the units, bounds and rule at a limit, as in [checked ranges](#checked-ranges) | world-blocks, screen-light, screens-arrival, screens-options, boss-ceres-ridley, samus-health |
+| `types::bounded` | a number within a fixed inclusive range | the units, bounds and rule at a limit, as in [checked ranges](#checked-ranges) | world-blocks, screen-light, screens-arrival, screens-options, boss-ceres-ridley, samus-health, audio-music-request |
 | `render::light` | the screen's light, blank or lit at a level from 0 to 15, a fade's count, and one rule that fades the light by a row | a fade row: which way, how many levels a step, its pace and count convention, how it ends | screens-boot, screen-light, screens-title, screens-file-select, screens-options, screens-arrival, screens-flight, world-landing-load, screens-intro, screens-explosion, screens-zebes, screens-blackout |
 | `render::colour_effects` | runs of colours stepped through timed samples, and the places that hold the running ones | a colour effect: its colours, each sample's hold, what happens at its end | screens-departure, screens-explosion, screens-zebes, world-palette-effects |
 | `render::palette` (root) | `Colour`, `Palette`, `RowColours`: a colour, a palette of colours, a row of a palette | the colours as values; a change of colour is a colour effect | boss-ceres-ridley, interface-hud, samus-appearance, screens-arrival, screens-blackout, screens-departure, screens-flight, screens-intro, world-doors, world-haze, world-landing-load, world-palette-effects, world-room-loader |
@@ -150,13 +155,26 @@ and `Flow::Hold` for the owner's answer.
 
 ## Mechanism specs
 
-A mechanism that an area crate owns has a spec of its own. A domain whose behaviour is a case of
-it states its rows in its spec and names the mechanism spec in its header; its model passes those
-rows to the owning crate's mechanism and writes no sequence of its own.
+Some mechanisms are owned by an area crate rather than by `types` or `render`. Each has its own
+mechanism spec, and a sender's spec names it on a `Mechanism spec:` line of its header.
 
-| Mechanism | Area crate | What it holds | How a spec states its rows | Specs whose rows it holds |
+| Mechanism spec | Area crate | What it holds | How a spec states its rows | Specs that use it |
 | --- | --- | --- | --- | --- |
-| [The room loader](../behaviours/world-room-loader.md) | `rooms` | a room load: its kind, its destination and version, and its script, rows of `types::program` whose family steps are the load's parts | a load's kind as a script of the loader's steps; an entrance's rule or a version's setup | world-doors, world-shaft-entry, world-intro-rooms, world-landing-load |
+| [the music request](../behaviours/audio-music-request.md) | `sound` (planned: its round adds the types) | `MusicRequest`, a change of music and its delay; the requests waiting and the countdown of the oldest; `MusicReply`, whether one waits and the set and track now current; the effects' hold after a change | a sender's row: on which pass it asks, its changes and delays in order, and whether it waits on the reply ([the senders' rows](../behaviours/audio-music-request.md#the-senders-rows)) | screens-title, screens-intro, screens-flight, screens-explosion, screens-blackout, boss-ceres-ridley |
+| [the room loader](../behaviours/world-room-loader.md) | `rooms` | a room load: its kind, its destination and version, and its script, rows of `types::program` whose family steps are the load's parts | a load's kind as a script of the loader's steps; an entrance's rule or a version's setup | world-doors, world-shaft-entry, world-intro-rooms, world-landing-load, boss-ceres-ridley |
+
+## Area crate modules
+
+These modules of `actors` and `collision` are a family's or a domain's own, not a shared
+mechanism, so a spec's `Mechanisms:` line doesn't name them. Each family of actors is a module
+of `actors`. `actor` and `effect` become rows of the actor slots and the actor turn when their
+mechanism spec lands ([engine §2](../architecture/engine.md#2-the-mechanisms)).
+
+| Module | What it holds | Its specs |
+| --- | --- | --- |
+| `actors::ceres` | the Ceres station's family: Ridley, the doors, the vents, the overlay, the shaft's rotation, the pad, the lights, the warning and the baby; `ceres::picture`, the return shaft's picture order and composition | boss-ceres-ridley, enemy-interactions |
+| `actors::actor` | the shaft actors' clocks, their turn participation and their drawing visit | enemy-interactions |
+| `actors::effect` | the room's 18 slots of stationary bursts and their clips | enemy-interactions |
 
 ## Domain modules
 
