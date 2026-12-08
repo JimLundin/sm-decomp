@@ -8,15 +8,7 @@ use game::production::played::warning_drawing::TextColours;
 use std::ops::Range;
 
 pub(super) fn selected(station: &played::station::State) -> bool {
-    station.warning.is_some()
-        || station.ridley.is_some_and(|ridley| {
-            matches!(
-                ridley.phase,
-                actors::ceres::RidleyPhase::Getaway(
-                    actors::ceres::ceres_getaway::GetawayState::WarningReady
-                )
-            )
-        })
+    station.warning.is_some() || station.ridley_warning_ready()
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
