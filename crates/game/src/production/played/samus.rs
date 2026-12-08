@@ -109,7 +109,15 @@ pub fn step_getaway(
     doors: &[actors::ceres::CeresDoor],
     content: TurnContent<'_>,
 ) -> Result<Outcome, Fault> {
-    let blocking = super::ceres_doors::blocking(doors, &actors::ceres::Rules::default());
+    let blocking = actors::ceres::StationActors {
+        head: None,
+        rest: doors
+            .iter()
+            .copied()
+            .map(actors::ceres::RoomActor::Door)
+            .collect(),
+    }
+    .blocking();
     let geometry = &inputs.geometry;
     let world = super::ceres_doors::WithDoors::new(geometry.room(), &blocking);
     let her = state
