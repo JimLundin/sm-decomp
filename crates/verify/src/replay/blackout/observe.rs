@@ -121,6 +121,37 @@ fn timer_oam(raw: &[u8]) -> Result<Vec<u8>, Outcome> {
     bytes.push(raw.get(516).ok_or_else(bad)? & 3);
     Ok(bytes)
 }
+const COLOUR_BYTES: usize = 2;
+const VRAM_BYTES: usize = game::state::video::VRAM_WORDS * COLOUR_BYTES;
+const CGRAM_BYTES: usize = render::PALETTE_SLOTS * COLOUR_BYTES;
+const OAM_BYTES: usize = game::state::video::OAM_SPRITES * 4 + game::state::video::OAM_HIGH_BYTES;
+const LATE_WORDS_BYTES: usize = 4;
+const DISPATCH_COLOURS: usize = VRAM_BYTES + CGRAM_BYTES + OAM_BYTES + LATE_WORDS_BYTES;
+const SPRITE_SETS_AT: usize = 8 * render::ROW_COLOURS * COLOUR_BYTES;
+const SET_BYTES: usize = render::ROW_COLOURS * COLOUR_BYTES;
+const SPRITE_SETS: usize = 8;
+
+pub(in crate::replay) fn sprite_firsts_unseen(fields: &mut [Observation]) {
+    for observed in fields
+        .iter_mut()
+        .filter(|observed| observed.field == super::MEMORY)
+    {
+        for colours in [VRAM_BYTES, DISPATCH_COLOURS] {
+            let firsts = (colours.saturating_add(SPRITE_SETS_AT)..)
+                .step_by(SET_BYTES)
+                .take(SPRITE_SETS);
+            for first in firsts {
+                if let Some(colour) = observed
+                    .bytes
+                    .get_mut(first..first.saturating_add(COLOUR_BYTES))
+                {
+                    colour.fill(0);
+                }
+            }
+        }
+    }
+}
+
 fn memory(vram: &[u16], cgram: impl IntoIterator<Item = u16>, oam: &[u8]) -> Vec<u8> {
     let mut data = words(vram.iter().copied().chain(cgram));
     data.extend_from_slice(oam);

@@ -264,8 +264,9 @@ colour set is never shown. The original lays some owners' colours from the set's
 (his room's, in Ridley's room) and others from the second (the Ceres doors'), and the engine
 lays each owner's colours without that distinction (world-room-loader's `RoomLoadColours`,
 boss-ceres-ridley's `PopulationColours`). The replay leaves each sprite set's first colour
-uncompared: the sprite target and screen colours exclude it (world-room-loader's decode notes,
-harness note).
+uncompared: the sprite target and screen colours exclude it, as do the arrival's colour memory and
+the blackout's in a played run, which carries the colours laid since the arrival
+(world-room-loader's decode notes, harness note).
 
 ## Ceres Ridley: his body's carry reads nine bits
 

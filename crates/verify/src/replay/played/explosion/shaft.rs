@@ -157,11 +157,11 @@ pub(super) fn check(
             });
         }
     }
-    compared(
-        cut,
-        &blackout::observe::expected(previous, current, true)?.fields,
-        &blackout::actual(production, output, true)?,
-    )?;
+    let mut expected = blackout::observe::expected(previous, current, true)?.fields;
+    let mut actual = blackout::actual(production, output, true)?;
+    blackout::observe::sprite_firsts_unseen(&mut expected);
+    blackout::observe::sprite_firsts_unseen(&mut actual);
+    compared(cut, &expected, &actual)?;
     compared(
         cut,
         &blackout::hud::expected(previous, current)?,
