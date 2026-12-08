@@ -33,7 +33,8 @@
 #   - Rooms "BadTiles", "BadSpecies", "BadScreens", "BadPlace", "BadExit", "Vast", "Flat",
 #     "BadSlope", "FarSlope", "MarklessDoor", "UnlistedDoor", "ExitNowhere", "BadPart",
 #     "BadFamily" and "BadAnswer": each as "Hall" with only its "Calm" version and one start
-#     place, 0, by no doorway, but with one fault (two for "FarBoth" and "MixedDoors", below): "BadTiles"' tileset is "Glass", which the
+#     place, 0, by no doorway, but with one fault (two for "FarBoth" and "MixedDoors", below):
+#     "BadTiles"' tileset is "Glass", which the
 #     content lacks; "BadSpecies"' species list is ["Ghost", 2], which has no row;
 #     "BadScreens"' own screens are ["Open"]; "BadPlace" has a "StandIn" placement at [40, 2],
 #     outside its 32 × 16 cells; "BadExit"'s door exits list "FromVault" at a door place no
