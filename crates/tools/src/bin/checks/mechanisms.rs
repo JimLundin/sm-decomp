@@ -7,13 +7,17 @@ use std::path::Path;
 use crate::changes;
 use crate::literals::{Token, lex};
 
-const CRATES: [(&str, &str); 2] = [
+const CRATES: [(&str, &str); 4] = [
     ("types", "crates/clean/types/src/lib.rs"),
     ("render", "crates/clean/render/src/lib.rs"),
+    ("actors", "crates/clean/actors/src/lib.rs"),
+    ("collision", "crates/clean/collision/src/lib.rs"),
 ];
+const AREA_CRATES: [&str; 2] = ["actors", "collision"];
 pub const LIST: &str = "docs/cleanroom/MECHANISMS.md";
 pub const SHARED: &str = "## Shared mechanisms";
 pub const DOMAIN: &str = "## Domain modules";
+pub const AREA: &str = "## Area crate modules";
 
 pub fn declared(lib: &str) -> BTreeSet<String> {
     let tokens = lex(lib);
@@ -48,9 +52,9 @@ pub fn qualified(krate: &str, lib: &str) -> BTreeSet<String> {
         .collect()
 }
 
-fn row_module(line: &str) -> Option<String> {
+fn row_module<'a>(line: &str, crates: impl IntoIterator<Item = &'a str>) -> Option<String> {
     let first = line.strip_prefix('|')?.split('|').next()?;
-    CRATES.iter().find_map(|(krate, _)| {
+    crates.into_iter().find_map(|krate| {
         let after = first.split(&format!("`{krate}::")).nth(1)?;
         let name: String = after
             .chars()
@@ -60,21 +64,27 @@ fn row_module(line: &str) -> Option<String> {
     })
 }
 
-pub fn listed(list: &str) -> (Vec<String>, Vec<String>) {
-    let (mut shared, mut domain) = (Vec::new(), Vec::new());
-    let mut section: Option<&mut Vec<String>> = None;
+pub fn listed(list: &str) -> (Vec<String>, Vec<String>, Vec<String>) {
+    let (mut shared, mut domain, mut area) = (Vec::new(), Vec::new(), Vec::new());
+    let mut section: Option<(&mut Vec<String>, bool)> = None;
     for line in list.lines() {
         if line.starts_with("## ") {
             section = match line.trim_end() {
-                SHARED => Some(&mut shared),
-                DOMAIN => Some(&mut domain),
+                SHARED => Some((&mut shared, false)),
+                DOMAIN => Some((&mut domain, false)),
+                AREA => Some((&mut area, true)),
                 _ => None,
             };
-        } else if let (Some(names), Some(name)) = (section.as_deref_mut(), row_module(line)) {
-            names.push(name);
+        } else if let Some((names, in_area)) = section.as_mut() {
+            let name = if *in_area {
+                row_module(line, AREA_CRATES)
+            } else {
+                row_module(line, CRATES.map(|(krate, _)| krate))
+            };
+            names.extend(name);
         }
     }
-    (shared, domain)
+    (shared, domain, area)
 }
 
 pub fn findings(
@@ -83,8 +93,8 @@ pub fn findings(
     at_base: Option<&str>,
     specs: &[(String, String)],
 ) -> Vec<String> {
-    let (shared, domain) = listed(list);
-    let rows: BTreeSet<&String> = shared.iter().chain(&domain).collect();
+    let (shared, domain, area) = listed(list);
+    let rows: BTreeSet<&String> = shared.iter().chain(&domain).chain(&area).collect();
     let mut out = Vec::new();
     for name in rows.iter().filter(|name| !declared.contains(**name)) {
         out.push(format!(
@@ -96,7 +106,8 @@ pub fn findings(
         out.push(format!(
             "mechanisms: `{name}` is a module {LIST} doesn't list: build with the mechanism \
              the list names for its shape, or add a row under \"Shared mechanisms\" with the \
-             rows it holds and the specs that state them"
+             rows it holds and the specs that state them; a family's or a domain's own module \
+             of an area crate takes a row under \"Area crate modules\""
         ));
     }
     if let Some(at_base) = at_base {
