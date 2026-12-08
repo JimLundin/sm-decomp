@@ -61,7 +61,6 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 name = "collision"
 version = "0.1.0"
 dependencies = [
- "enum-map",
  "serde",
  "toml",
  "vector_file",
@@ -290,6 +289,7 @@ dependencies = [
 name = "projectiles"
 version = "0.1.0"
 dependencies = [
+ "collision",
  "enum-map",
  "serde",
  "toml",

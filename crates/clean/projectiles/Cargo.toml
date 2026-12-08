@@ -7,6 +7,7 @@ publish.workspace = true
 description = "The weapons-projectiles model, built from its behaviour spec"
 
 [dependencies]
+collision = { path = "../collision" }
 types = { path = "../types" }
 enum-map = { workspace = true, features = ["serde"] }
 serde = { workspace = true, features = ["derive"] }

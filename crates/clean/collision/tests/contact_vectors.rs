@@ -1,6 +1,6 @@
 use collision::{
-    Centre, ContactBox, ContactConditions, DoorContact, ProtectionFrames, Radii, SHOT_SLOTS,
-    ShotBody, ShotCount, ShotSlot, Shots, consumption,
+    Centre, ContactBox, ContactConditions, DoorContact, ProtectionFrames, Radii, ShotBody,
+    ShotCount, consumption,
 };
 use serde::Deserialize;
 
@@ -145,40 +145,31 @@ const fn figure(centre: [u16; 2], radius: [u16; 2]) -> ContactBox {
     }
 }
 
-const fn slot_number(slot: Option<ShotSlot>) -> i16 {
-    match slot {
-        None => -1,
-        Some(ShotSlot::Slot0) => 0,
-        Some(ShotSlot::Slot1) => 1,
-        Some(ShotSlot::Slot2) => 2,
-        Some(ShotSlot::Slot3) => 3,
-        Some(ShotSlot::Slot4) => 4,
-    }
-}
-
 fn run_vector(vector: &Vector) {
-    let mut shots = Shots::from_array(vector.shots.map(Shot::body));
+    let mut shots = vector.shots.map(Shot::body);
     let door = vector.door.contact();
     let facts = vector.conditions.facts();
     for _ in 0..vector.repeat.unwrap_or(1) {
         let before = shots;
-        let slot = consumption(facts, door, ShotCount(vector.count), &shots);
+        let slot = consumption(facts, door, ShotCount(vector.count), (0_i16..).zip(shots));
         assert_eq!(
-            slot_number(slot),
+            slot.unwrap_or(-1),
             vector.after.slot,
             "{} consumption",
             vector.id
         );
         assert_eq!(shots, before, "{} must not mutate bodies", vector.id);
-        if let Some(slot) = slot {
-            let ShotBody::Power { consumed, .. } = &mut shots[slot] else {
-                assert!(
-                    matches!(shots[slot], ShotBody::Power { .. }),
-                    "returned slot must hold Power"
-                );
-                return;
-            };
-            *consumed = true;
+        let returned = (0_i16..)
+            .zip(&mut shots)
+            .find(|(number, _)| Some(*number) == slot);
+        if let Some((_, body)) = returned {
+            assert!(
+                matches!(body, ShotBody::Power { .. }),
+                "returned slot must hold Power"
+            );
+            if let ShotBody::Power { consumed, .. } = body {
+                *consumed = true;
+            }
         }
     }
     assert!(matches!(vector.source, Source::Constructed));
@@ -196,7 +187,6 @@ fn every_vector_runs() -> Result<(), Box<dyn std::error::Error>> {
     for vector in &suite.vector {
         vector.run();
     }
-    assert_eq!(SHOT_SLOTS.len(), 5);
     Ok(())
 }
 
