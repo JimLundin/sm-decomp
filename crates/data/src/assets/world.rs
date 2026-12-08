@@ -304,6 +304,10 @@ impl World {
     pub fn rooms(&self) -> impl Iterator<Item = &Room> {
         self.rooms.iter()
     }
+
+    pub fn doorways(&self) -> impl Iterator<Item = &Doorway> {
+        self.doorways.iter()
+    }
 }
 
 #[cfg(test)]

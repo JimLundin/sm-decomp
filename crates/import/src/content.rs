@@ -14,6 +14,7 @@ use crate::reader::{Refused, Why};
 fn rooms(rom: Lorom<'_>) -> Result<Rooms, Refused> {
     let world = world::import(rom, &world::LOADED)?;
     let starts = start::starts(rom)?;
+    world::check_mounted_vents(&world, &starts)?;
     Ok(Rooms {
         starts,
         tilesets: tileset::import(rom, &world)?,
