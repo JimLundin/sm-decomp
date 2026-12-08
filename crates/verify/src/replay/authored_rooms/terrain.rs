@@ -337,14 +337,18 @@ pub(super) fn run(case: &Terrain) {
     let mut room = loaded.unwrap();
     assert_eq!(case.asks.len(), case.geometry.len());
     for (&at, geometry) in case.asks.iter().zip(&case.geometry) {
-        assert_eq!(block_at(&room.geometry, at), geometry.block(), "{at:?}");
+        assert_eq!(
+            block_at(&super::geometry(&room), at),
+            geometry.block(),
+            "{at:?}"
+        );
     }
     for probe in &case.probe {
         assert!(matches!(
-            block_at(&room.geometry, probe.at.unwrap()),
+            block_at(&super::geometry(&room), probe.at.unwrap()),
             Block::Slope(_)
         ));
-        movement(probe, &room.geometry);
+        movement(probe, &super::geometry(&room));
     }
 
     let mut checkpoint = None;
@@ -352,10 +356,18 @@ pub(super) fn run(case: &Terrain) {
     for stage in &case.stage {
         match &stage.action {
             StageAction::Replace { replace, save } => {
-                room.geometry = replace_terrain(&room.geometry, replace);
-                assert_eq!(block_at(&room.geometry, replace.at), stage.meets.block());
+                room.blocks.cells = replace_terrain(&super::geometry(&room), replace)
+                    .cells()
+                    .clone();
+                assert_eq!(
+                    block_at(&super::geometry(&room), replace.at),
+                    stage.meets.block()
+                );
                 if stage.movement {
-                    live_cut = Some(movement(case.movement.as_ref().unwrap(), &room.geometry));
+                    live_cut = Some(movement(
+                        case.movement.as_ref().unwrap(),
+                        &super::geometry(&room),
+                    ));
                 }
                 if *save {
                     checkpoint = Some(room.checkpoint());
@@ -363,13 +375,20 @@ pub(super) fn run(case: &Terrain) {
             }
             StageAction::Restore { fresh, restore, at } => {
                 let mut target = load(case).unwrap();
-                assert_eq!(block_at(&target.geometry, *at), fresh.meets.block());
+                assert_eq!(
+                    block_at(&super::geometry(&target), *at),
+                    fresh.meets.block()
+                );
                 assert!(*restore);
                 target.restore(checkpoint.as_ref().unwrap()).unwrap();
-                assert_eq!(block_at(&target.geometry, *at), stage.meets.block());
+                assert_eq!(
+                    block_at(&super::geometry(&target), *at),
+                    stage.meets.block()
+                );
                 assert_eq!(target, room);
                 if stage.movement {
-                    let restored = movement(case.movement.as_ref().unwrap(), &target.geometry);
+                    let restored =
+                        movement(case.movement.as_ref().unwrap(), &super::geometry(&target));
                     assert_eq!(Some(restored), live_cut);
                 }
             }

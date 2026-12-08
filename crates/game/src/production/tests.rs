@@ -120,8 +120,14 @@ pub(super) fn terrain(
     width: u8,
     kinds: impl IntoIterator<Item = types::room_cell::CellKind>,
 ) -> world::MovementWorld {
-    let cells = tilemap::RoomCells::new(width, kinds.into_iter().map(cell).collect()).unwrap();
-    world::MovementWorld::new(cells, content(), Vec::new()).unwrap()
+    world::MovementWorld::new(terrain_cells(width, kinds), content(), Vec::new()).unwrap()
+}
+
+pub(super) fn terrain_cells(
+    width: u8,
+    kinds: impl IntoIterator<Item = types::room_cell::CellKind>,
+) -> tilemap::RoomCells {
+    tilemap::RoomCells::new(width, kinds.into_iter().map(cell).collect()).unwrap()
 }
 
 #[test]

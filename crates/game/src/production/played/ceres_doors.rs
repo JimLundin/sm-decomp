@@ -1,5 +1,5 @@
 use super::Fault;
-use crate::production::world::{MovementWorld, Refusal};
+use crate::production::world::{Refusal, Terrain};
 use actors::ceres::{
     ActorPosition, CeresDoor, FrameStart, HerPresence, OverlayTurn, OwnTurns, RidleyTurn,
     RoomActor, ShakeLayers, ShakeMotion, ShakeStart, Stage, StationActors, StationProgress,
@@ -94,15 +94,15 @@ pub(super) fn order(start: ShakeStart) -> Result<ShakeOrder, Fault> {
 }
 
 pub(super) struct WithDoors<'a> {
-    geometry: &'a MovementWorld,
+    geometry: Terrain<'a>,
     solid: Vec<Hitbox>,
 }
 
 impl<'a> WithDoors<'a> {
-    pub(super) fn new(geometry: &'a MovementWorld, blocking: &[Hitbox]) -> Self {
+    pub(super) fn new(geometry: Terrain<'a>, enemies: &[Hitbox], blocking: &[Hitbox]) -> Self {
         Self {
             geometry,
-            solid: geometry.enemies().iter().chain(blocking).cloned().collect(),
+            solid: enemies.iter().chain(blocking).cloned().collect(),
         }
     }
 }
@@ -111,11 +111,11 @@ impl types::World for WithDoors<'_> {
     type Reason = Refusal;
 
     fn span(&self, span: types::Span) -> impl FnMut() -> Result<types::Block, Refusal> {
-        types::World::span(self.geometry, span)
+        types::World::span(&self.geometry, span)
     }
 
     fn lets_through(&self, cell: types::Cell, way: types::Way) -> Result<bool, Refusal> {
-        types::World::lets_through(self.geometry, cell, way)
+        types::World::lets_through(&self.geometry, cell, way)
     }
 
     fn solid_enemies(&self) -> &[Hitbox] {

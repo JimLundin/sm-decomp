@@ -314,7 +314,12 @@ fn a_new_games_start_loads_its_default_version_over_the_goal_it_began_with() {
     assert_eq!(row(goal, 5), colours(0x0055));
     assert_eq!(started.actors.doors.len(), 1);
     assert_eq!(
-        door_cells(&rooms().world, started.room.id, &started.room.geometry),
+        door_cells(
+            &rooms().world,
+            started.room.id,
+            &started.room.blocks.cells,
+            &started.room.content
+        ),
         Err(LoadFault::DoorNotListed(ROOM)),
         "the fixture's door at place 5 is past the room's two doors"
     );
@@ -363,7 +368,7 @@ fn built(rooms: &Rooms) -> Result<super::Room, LoadFault> {
 #[test]
 fn building_the_room_gives_its_blocks_its_doors_by_cell_and_its_screens() {
     let built = built(&rooms()).unwrap();
-    let at = |x, y| built.geometry.one(types::Cell { x, y }).unwrap();
+    let at = |x, y| geometry(&built).one(types::Cell { x, y }).unwrap();
     assert_eq!(at(1, 0), types::Block::Solid);
     assert_eq!(at(0, 0), types::Block::Air);
     assert_eq!(
@@ -377,17 +382,18 @@ fn building_the_room_gives_its_blocks_its_doors_by_cell_and_its_screens() {
         "a door the room lacks doesn't"
     );
     assert_eq!(
-        door_cells(&rooms().world, built.id, &built.geometry),
+        door_cells(
+            &rooms().world,
+            built.id,
+            &built.blocks.cells,
+            &built.content
+        ),
         Err(LoadFault::DoorNotListed(ROOM)),
         "a door block whose place the room's doors lack is content the world rules out"
     );
-    let mut geometry = built.geometry.clone();
-    geometry
-        .cells_mut()
-        .get_mut(types::Cell { x: 2, y: 1 })
-        .unwrap()
-        .kind = types::room_cell::CellKind::Solid;
-    let cells: Vec<_> = door_cells(&rooms().world, built.id, &geometry)
+    let mut cells = built.blocks.cells.clone();
+    cells.get_mut(types::Cell { x: 2, y: 1 }).unwrap().kind = types::room_cell::CellKind::Solid;
+    let cells: Vec<_> = door_cells(&rooms().world, built.id, &cells, &built.content)
         .unwrap()
         .iter()
         .map(|door| match door.leads {
@@ -415,12 +421,8 @@ fn building_the_room_gives_its_blocks_its_doors_by_cell_and_its_screens() {
     );
 }
 
-fn reached_door(
-    world: &World,
-    grid: &super::MovementWorld,
-    reached: &[types::Cell],
-) -> Option<DoorwayId> {
-    let door_cells = door_cells(world, ROOM, grid).unwrap();
+fn reached_door(world: &World, grid: &super::Room, reached: &[types::Cell]) -> Option<DoorwayId> {
+    let door_cells = door_cells(world, ROOM, &grid.blocks.cells, &grid.content).unwrap();
     let reached = reached
         .iter()
         .map(|&cell| types::Touch {
@@ -488,7 +490,7 @@ fn an_authored_footprint_routes_its_active_cells_through_one_exit() {
 
     for cell in cells {
         assert_eq!(
-            reached_door(&rooms.world, &built_before.geometry, &[cell]),
+            reached_door(&rooms.world, &built_before, &[cell]),
             Some(CHOSEN)
         );
     }
@@ -497,8 +499,8 @@ fn an_authored_footprint_routes_its_active_cells_through_one_exit() {
     rooms.world = join(source);
     let mut after = built(&rooms).unwrap();
     for cell in cells {
-        assert_eq!(after.geometry.one(cell), Ok(types::Block::Air));
-        let through = reached_door(&rooms.world, &after.geometry, &[cell]).unwrap();
+        assert_eq!(geometry(&after).one(cell), Ok(types::Block::Air));
+        let through = reached_door(&rooms.world, &after, &[cell]).unwrap();
         assert_eq!(through, OTHER);
         assert_eq!(super::entered_room(&rooms.world, through), Ok(destination));
         let arrival = super::arrival(&rooms.world, through).unwrap();
@@ -506,48 +508,39 @@ fn an_authored_footprint_routes_its_active_cells_through_one_exit() {
         assert_eq!(arrival.view.x, Wrapping(512));
         assert_eq!(arrival.spawn, Some(target_spawn));
     }
-    assert_eq!(after.geometry.one(nowhere), Ok(types::Block::Solid));
-    assert_eq!(
-        reached_door(&rooms.world, &after.geometry, &[nowhere]),
-        None
-    );
+    assert_eq!(geometry(&after).one(nowhere), Ok(types::Block::Solid));
+    assert_eq!(reached_door(&rooms.world, &after, &[nowhere]), None);
 
     for (touches, selected) in [
         ([cells[0], other_door], CHOSEN),
         ([other_door, cells[0]], OTHER),
         ([cells[0], nowhere], OTHER),
     ] {
-        assert_eq!(
-            reached_door(&rooms.world, &after.geometry, &touches),
-            Some(selected)
-        );
+        assert_eq!(reached_door(&rooms.world, &after, &touches), Some(selected));
     }
 
     check_restored_seal(&rooms, &mut after, cells);
 }
 
 fn check_restored_seal(rooms: &Rooms, after: &mut super::Room, cells: [types::Cell; 3]) {
-    let open = after.geometry.cells().get(cells[1]).unwrap().clone();
+    let open = after.blocks.cells.get(cells[1]).unwrap().clone();
     let mut sealed = open.clone();
     sealed.kind = types::room_cell::CellKind::Solid;
-    *after.geometry.cells_mut().get_mut(cells[1]).unwrap() = sealed.clone();
+    *after.blocks.cells.get_mut(cells[1]).unwrap() = sealed.clone();
     let checkpoint = after.checkpoint();
     let mut fresh = built(rooms).unwrap();
-    assert_eq!(fresh.geometry.one(cells[1]), Ok(types::Block::Air));
-    assert_eq!(fresh.geometry.cells().get(cells[1]), Some(&open));
+    assert_eq!(geometry(&fresh).one(cells[1]), Ok(types::Block::Air));
+    assert_eq!(fresh.blocks.cells.get(cells[1]), Some(&open));
     fresh.restore(&checkpoint).unwrap();
-    assert_eq!(fresh.geometry.cells().get(cells[1]), Some(&sealed));
+    assert_eq!(fresh.blocks.cells.get(cells[1]), Some(&sealed));
     for (cell, passage, collision) in [
         (cells[0], Some(OTHER), types::Block::Air),
         (cells[1], None, types::Block::Solid),
         (cells[2], Some(OTHER), types::Block::Air),
     ] {
-        assert_eq!(
-            reached_door(&rooms.world, &fresh.geometry, &[cell]),
-            passage
-        );
-        assert_eq!(after.geometry.one(cell), Ok(collision));
-        assert_eq!(fresh.geometry.one(cell), Ok(collision));
+        assert_eq!(reached_door(&rooms.world, &fresh, &[cell]), passage);
+        assert_eq!(geometry(after).one(cell), Ok(collision));
+        assert_eq!(geometry(&fresh).one(cell), Ok(collision));
     }
 }
 
@@ -717,7 +710,7 @@ fn a_rooms_scroll_cell_and_stand_in_start_through_the_blocks_and_a_placed_loop_i
         entry(PlmKind::Extension(Extension::Left), 5, 2),
     ];
     let room = built(&rooms_of(placing.clone(), version(0))).unwrap();
-    let cells = room.geometry.cells();
+    let cells = &room.blocks.cells;
     let scroll = cells.get(at(3, 2)).unwrap();
     assert_eq!(
         scroll.kind,
@@ -731,6 +724,7 @@ fn a_rooms_scroll_cell_and_stand_in_start_through_the_blocks_and_a_placed_loop_i
         })
     ));
     let changes: Vec<_> = room
+        .blocks
         .places
         .0
         .iter()
@@ -756,7 +750,7 @@ fn a_rooms_scroll_cell_and_stand_in_start_through_the_blocks_and_a_placed_loop_i
     assert_eq!(stand_in.kind, CellKind::StandIn(StandInWay::Across));
     assert_eq!(stand_in.mark, Mark::Reach(1));
     assert_eq!(
-        room.geometry.one(at(5, 2)),
+        geometry(&room).one(at(5, 2)),
         Ok(types::Block::StandsFor(types::GridCell::new(6, 2)))
     );
     placing
@@ -790,4 +784,13 @@ fn a_version_placing_unplaced_plms_or_a_short_level_builds_no_room() {
             crate::content::loader::ContentFault::Geometry
         ))
     );
+}
+
+fn geometry(room: &super::Room) -> crate::production::world::MovementWorld {
+    crate::production::world::MovementWorld::new(
+        room.blocks.cells.clone(),
+        room.content.clone(),
+        Vec::new(),
+    )
+    .unwrap()
 }

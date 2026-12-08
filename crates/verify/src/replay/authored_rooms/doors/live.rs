@@ -33,7 +33,7 @@ impl Scenario {
             .unwrap();
         if below.is_multiple_of(16) {
             replace(
-                &mut state.passage.room.geometry,
+                &mut state.passage.room.blocks.cells,
                 cell([x / 16, below / 16]),
                 types::room_cell::CellKind::Solid,
             );
@@ -64,7 +64,7 @@ impl Scenario {
         fresh.palette.clone_from(&self.source.palette);
         fresh.restore_passage(&state.passage_checkpoint()).unwrap();
         assert!(
-            fresh.passage.room.geometry == state.passage.room.geometry,
+            fresh.passage.room.blocks.cells == state.passage.room.blocks.cells,
             "checkpoint restores live room geometry"
         );
         assert!(fresh == *state, "checkpoint restores the passage and Samus");
@@ -244,7 +244,7 @@ pub(super) fn run(case: &DoorCase) {
         }
         if let Some(at) = stage.seal {
             replace(
-                &mut origin.passage.room.geometry,
+                &mut origin.passage.room.blocks.cells,
                 cell(at),
                 types::room_cell::CellKind::Solid,
             );
@@ -265,7 +265,7 @@ pub(super) fn run(case: &DoorCase) {
         }
         if let Some(at) = stage.unseal {
             replace(
-                &mut origin.passage.room.geometry,
+                &mut origin.passage.room.blocks.cells,
                 cell(at),
                 types::room_cell::CellKind::Door,
             );

@@ -65,26 +65,15 @@ impl MovementWorld {
     }
 
     fn validate(&self) -> Result<(), WorldFault> {
-        let cells = &self.cells;
-        let width = u16::from(cells.width());
-        let count = cells.cells().len();
-        let height = u16::try_from(cells.height()).unwrap_or(u16::MAX);
-        for y in 0..height {
-            'cells: for x in 0..width {
-                let start = Pair { x, y };
-                let Some(mut at) = GridCell::new(x, y) else {
-                    continue 'cells;
-                };
-                for _ in 0..=count {
-                    match self.span(Span::one(at))() {
-                        Ok(Block::StandsFor(Some(next))) => at = next,
-                        Ok(_) | Err(_) => continue 'cells,
-                    }
-                }
-                return Err(WorldFault::StandInLoop(start));
-            }
+        self.terrain().validate()
+    }
+
+    #[must_use]
+    pub const fn terrain(&self) -> Terrain<'_> {
+        Terrain {
+            cells: &self.cells,
+            content: &self.content,
         }
-        Ok(())
     }
 
     #[must_use]
@@ -127,11 +116,46 @@ impl MovementWorld {
         self.cells.get(at).is_some()
     }
 
-    pub(crate) const fn cells_mut(&mut self) -> &mut tilemap::RoomCells {
-        &mut self.cells
+    fn answers(&self, span: Span, rows: bool) -> impl FnMut() -> Result<Block, Refusal> + '_ {
+        self.terrain().answers(span, rows)
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Terrain<'a> {
+    pub cells: &'a tilemap::RoomCells,
+    pub content: &'a RoomContent,
+}
+
+impl<'a> Terrain<'a> {
+    pub fn validate(self) -> Result<(), WorldFault> {
+        let cells = self.cells;
+        let width = u16::from(cells.width());
+        let count = cells.cells().len();
+        let height = u16::try_from(cells.height()).unwrap_or(u16::MAX);
+        for y in 0..height {
+            'cells: for x in 0..width {
+                let start = Pair { x, y };
+                let Some(mut at) = GridCell::new(x, y) else {
+                    continue 'cells;
+                };
+                for _ in 0..=count {
+                    match self.answers(Span::one(at), false)() {
+                        Ok(Block::StandsFor(Some(next))) => at = next,
+                        Ok(_) | Err(_) => continue 'cells,
+                    }
+                }
+                return Err(WorldFault::StandInLoop(start));
+            }
+        }
+        Ok(())
     }
 
-    fn answers(&self, span: Span, rows: bool) -> impl FnMut() -> Result<Block, Refusal> + '_ {
+    fn contains(self, at: Cell) -> bool {
+        self.cells.get(at).is_some()
+    }
+
+    fn answers(self, span: Span, rows: bool) -> impl FnMut() -> Result<Block, Refusal> + 'a {
         let met = SpanStart::new(span.first.into())
             .zip(NonZeroU16::new(span.length.get()))
             .map_or_else(Vec::new, |(first, length)| {
@@ -141,7 +165,7 @@ impl MovementWorld {
                     types::SpanWay::Right => tilemap::SpanWay::Right,
                 };
                 let body = BodySpan { first, way, length };
-                self.cells.meets(&self.content, body)
+                self.cells.meets(self.content, body)
             });
         let mut cells = met.into_iter();
         let mut at = Cell::from(span.first);
@@ -167,6 +191,22 @@ impl MovementWorld {
                 CellMet::Outside => Err(Refusal::PastTheCells),
             }
         }
+    }
+}
+
+impl World for Terrain<'_> {
+    type Reason = Refusal;
+
+    fn span(&self, span: Span) -> impl FnMut() -> Result<Block, Refusal> {
+        self.answers(span, false)
+    }
+
+    fn lets_through(&self, _: Cell, _: Way) -> Result<bool, Refusal> {
+        Err(Refusal::PerTouch)
+    }
+
+    fn solid_enemies(&self) -> &[Hitbox] {
+        &[]
     }
 }
 

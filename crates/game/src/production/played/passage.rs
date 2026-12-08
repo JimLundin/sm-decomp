@@ -14,9 +14,9 @@ pub struct Room {
     pub entered_through: Option<types::DoorwayId>,
     pub tileset: Option<data::id::TilesetId>,
     pub entry: shaft_entry::State,
-    pub geometry: crate::production::world::MovementWorld,
-    pub places: tilemap::Places,
-    pub screens: tilemap::Screens,
+    pub blocks: tilemap::State,
+    pub content: tilemap::RoomContent,
+    pub enemies: Vec<types::Hitbox>,
     pub camera: camera::Room,
 }
 
@@ -150,8 +150,13 @@ impl State {
         rules: &Rules,
     ) -> Result<Exports, Fault> {
         let world = &content.rooms.world;
-        let door_cells = room_loading::door_cells(world, self.room.id, &self.room.geometry)
-            .map_err(Fault::Load)?;
+        let door_cells = room_loading::door_cells(
+            world,
+            self.room.id,
+            &self.room.blocks.cells,
+            &self.room.content,
+        )
+        .map_err(Fault::Load)?;
         let play = FrameOfPlay {
             reached: her
                 .outcome
@@ -361,7 +366,7 @@ impl super::State {
                     through,
                     run,
                     &content.rooms,
-                    &self.passage.room.screens.kinds,
+                    &self.passage.room.blocks.screens.kinds,
                 )
                 .map_err(Fault::Load)?;
                 room.entry.view = self.passage.room.entry.view;
@@ -374,7 +379,7 @@ impl super::State {
                     .map_err(Fault::Load)?;
                 let mut room = self.passage.room.clone();
                 room.entry
-                    .fetch(setup, room.geometry.cells_mut())
+                    .fetch(setup, &mut room.blocks.cells)
                     .map_err(Fault::Load)?;
                 super::room_video::show_affine(&mut room.entry);
                 if through == data::assets::world::doorways::RIDLEY_TO_ESCAPE_58

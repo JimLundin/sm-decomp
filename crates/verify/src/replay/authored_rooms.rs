@@ -116,6 +116,15 @@ fn install(
     rooms.world = World::new(others, doors).unwrap();
 }
 
+fn geometry(room: &passage::Room) -> game::production::world::MovementWorld {
+    game::production::world::MovementWorld::new(
+        room.blocks.cells.clone(),
+        room.content.clone(),
+        room.enemies.clone(),
+    )
+    .unwrap()
+}
+
 fn load(rooms: &Rooms) -> Result<passage::Room, room_loading::LoadFault> {
     load_through(rooms, ENTRY)
 }

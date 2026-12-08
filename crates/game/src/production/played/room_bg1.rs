@@ -178,7 +178,7 @@ fn line_looks(
     start: BlockPoint,
 ) -> Option<Vec<BlockLook>> {
     let tileset = room.tileset?;
-    let cells = room.geometry.cells();
+    let cells = &room.blocks.cells;
     let width = usize::from(cells.width());
     let first = usize::from(start.y)
         .wrapping_mul(width)
