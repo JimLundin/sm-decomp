@@ -12,14 +12,14 @@ use types::{Area, BossKind, DoorwayId, Pair, Position, Set};
 
 use crate::doors::{Activity, DoorCell, RoomCall};
 use crate::landing_load::LoadPhase;
-use crate::loader::aim::{Aim, BuiltRoom, Resolved, doorway, refuse_if};
 use crate::loader::content::{
     LoaderContent, RoomPlan, TilePatchId, TilesetId, VersionPlan, VersionSetup,
 };
 use crate::loader::request::{RoomLoadProgress, RoomLoadRefusal};
+use crate::loader::resolve::{BuiltRoom, Resolved, RoomAndEntrance, doorway, refuse_if};
 use crate::loader::script::{Awaited, RoomLoadStep, RoomLoading, script};
 use crate::loader::state::{
-    ActorsPart, ChosenLoad, Destination, LoadKind, LoadStands, RoomLoadState,
+    ActorsPart, ChosenLoad, LoadKind, LoadStands, RoomLoadState, RoomVersion,
 };
 use crate::shaft_entry::door::{FirstBlockScriptTurn, RoomSetup, start_room_setup};
 use crate::shaft_entry::state::RoomView;
@@ -146,7 +146,11 @@ impl<'c> LoadTurn<'c> {
         }
     }
 
-    fn aim(&self, kind: LoadKind, awaited: Option<Awaited>) -> Result<Aim<'c>, RoomLoadRefusal> {
+    fn room_and_entrance(
+        &self,
+        kind: LoadKind,
+        awaited: Option<Awaited>,
+    ) -> Result<RoomAndEntrance<'c>, RoomLoadRefusal> {
         match kind {
             LoadKind::Passage(id) => {
                 let held = doorway(self.content, id)?;
@@ -155,9 +159,9 @@ impl<'c> LoadTurn<'c> {
                     && awaited == Some(Awaited::BuildRoom)
                     && !self.answers(Awaited::BuildRoom, kind);
                 refuse_if(other, RoomLoadRefusal::OtherDoorway)?;
-                Aim::through(held, self.content)
+                RoomAndEntrance::through(held, self.content)
             }
-            LoadKind::Start(request) => Aim::start(request, self.content),
+            LoadKind::Start(request) => RoomAndEntrance::start(request, self.content),
         }
     }
 
@@ -191,14 +195,16 @@ impl RoomLoadState {
             LoadStands::Done(_) => Ok(Vec::new()),
             LoadStands::Choosing(cursor) => self.choose(cursor, &script, room, turn),
             LoadStands::Loading(loading) => {
-                let aim = turn.aim(self.kind, awaited_at(&script, loading.cursor))?;
-                let resolved = aim.resolve(loading.destination.version, turn.content, turn.run)?;
+                let entering =
+                    turn.room_and_entrance(self.kind, awaited_at(&script, loading.cursor))?;
+                let resolved =
+                    entering.resolve(loading.destination.version, turn.content, turn.run)?;
                 let unsupported = loading.actors.awaiting_answer
                     && matches!(turn.answer, Some(FamiliesAnswer::Unsupported));
                 refuse_if(unsupported, RoomLoadRefusal::FamilyUnsupported)?;
                 let loader = Loader {
                     cue: Cue::new(turn, self.kind),
-                    aim,
+                    entering,
                     resolved,
                     room,
                     actors: loading.actors,
@@ -217,7 +223,7 @@ impl RoomLoadState {
         room: &mut PlayRoom<'_>,
         turn: &LoadTurn<'_>,
     ) -> Result<Vec<RoomLoadEvent>, RoomLoadRefusal> {
-        let aim = turn.aim(self.kind, awaited_at(script, cursor))?;
+        let entering = turn.room_and_entrance(self.kind, awaited_at(script, cursor))?;
         let mut choosing = ChoiceWalk {
             cue: Cue::new(turn, self.kind),
             view: *room.view,
@@ -233,16 +239,16 @@ impl RoomLoadState {
                 return Ok(choosing.events);
             }
         };
-        let version = aim.version(turn.run);
-        let resolved = aim.resolve(version, turn.content, turn.run)?;
+        let version = entering.version(turn.run);
+        let resolved = entering.resolve(version, turn.content, turn.run)?;
         *room.view = choosing.view;
-        let destination = Destination {
-            room: aim.room_id,
+        let destination = RoomVersion {
+            room: entering.room_id,
             version,
         };
         let loader = Loader {
             cue: choosing.cue,
-            aim,
+            entering,
             resolved,
             room,
             actors: ActorsPart::NOT_BEGUN,
@@ -256,7 +262,7 @@ impl RoomLoadState {
         &mut self,
         mut loader: Loader<'_, '_, '_, '_>,
         cursor: Cursor,
-        destination: Destination,
+        destination: RoomVersion,
         script: &Program<RoomLoading>,
     ) -> Vec<RoomLoadEvent> {
         let after = program::run(cursor, script, &mut loader).after;
@@ -338,7 +344,7 @@ impl Owner<RoomLoading> for ChoiceWalk<'_, '_> {
 
 struct Loader<'t, 'c, 'r, 'w> {
     cue: Cue<'t, 'c>,
-    aim: Aim<'c>,
+    entering: RoomAndEntrance<'c>,
     resolved: Resolved<'c>,
     room: &'r mut PlayRoom<'w>,
     actors: ActorsPart,
@@ -389,7 +395,7 @@ impl Loader<'_, '_, '_, '_> {
         self.room
             .lay_out(self.resolved.built.clone(), self.resolved.version);
         self.events.push(RoomLoadEvent::RoomBuilt);
-        if let Some(place) = self.aim.place {
+        if let Some(place) = self.entering.place {
             self.events.push(RoomLoadEvent::StartPlaced {
                 her: place.her,
                 view: place.view,
@@ -398,7 +404,7 @@ impl Loader<'_, '_, '_, '_> {
     }
 
     fn map_room(&mut self) {
-        self.room.map_room(self.aim.room);
+        self.room.map_room(self.entering.room);
     }
 
     fn fetch_tiles(&mut self) {
@@ -422,7 +428,7 @@ impl Loader<'_, '_, '_, '_> {
         let version = self.resolved.version;
         let room = &mut *self.room;
         room.blocks.lay_placements(&version.placements);
-        if let Some((_, doorway)) = self.aim.doorway {
+        if let Some((_, doorway)) = self.entering.doorway {
             *room.view = after_door_setup(*room.view, doorway.rule);
         }
         let first_turn = match self.cue.kind {
@@ -482,7 +488,7 @@ impl Loader<'_, '_, '_, '_> {
         if !was.has_graphics() && now.has_graphics() {
             self.lay_species_rows();
         }
-        self.actors.reached = now.furthest(was);
+        self.actors.reached = now.max(was);
         if self.give_increment() || self.actors.reached != RoomLoadProgress::Done {
             Flow::Stay
         } else {

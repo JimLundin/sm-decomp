@@ -12,7 +12,7 @@ pub enum LoadKind {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Destination {
+pub struct RoomVersion {
     pub room: RoomId,
     pub version: Version,
 }
@@ -34,7 +34,7 @@ impl ActorsPart {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ChosenLoad {
-    pub destination: Destination,
+    pub destination: RoomVersion,
     pub cursor: Cursor,
     pub actors: ActorsPart,
 }
@@ -43,7 +43,7 @@ pub struct ChosenLoad {
 pub enum LoadStands {
     Choosing(Cursor),
     Loading(ChosenLoad),
-    Done(Destination),
+    Done(RoomVersion),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
