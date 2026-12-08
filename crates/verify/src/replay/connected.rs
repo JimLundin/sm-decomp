@@ -3,7 +3,7 @@ use super::{appearance, camera, data_failure, movement, result::Outcome};
 use crate::lock::Sha256;
 use game::production::connected::{
     self,
-    inputs::{Activity, CameraFrame, CameraInputs, Lead, Screen},
+    inputs::{Activity, CameraFrame, CameraInputs},
 };
 use serde::Deserialize;
 use std::{collections::BTreeMap, path::Path};
@@ -96,9 +96,9 @@ pub(super) fn camera_input(bytes: &[u8]) -> Result<CameraInputs, Outcome> {
         .map_err(|_| data_failure(None, "connected camera screens"))?
         .iter()
         .map(|value| match value {
-            0 => Screen::Closed,
-            1 => Screen::Short,
-            _ => Screen::Open,
+            0 => types::ScreenKind::Closed,
+            1 => types::ScreenKind::Short,
+            _ => types::ScreenKind::Open,
         })
         .collect();
     Ok(CameraInputs {
@@ -108,12 +108,12 @@ pub(super) fn camera_input(bytes: &[u8]) -> Result<CameraInputs, Outcome> {
     })
 }
 
-fn lead(bytes: &[u8]) -> Result<Lead, Outcome> {
+fn lead(bytes: &[u8]) -> Result<::camera::LeadSetting, Outcome> {
     Ok(match word(bytes, 0x0941)? {
-        0 => Lead::Ahead,
-        2 => Lead::Near,
-        4 => Lead::Left,
-        6 => Lead::Right,
+        0 => ::camera::LeadSetting::Ahead,
+        2 => ::camera::LeadSetting::Near,
+        4 => ::camera::LeadSetting::KeepLeft,
+        6 => ::camera::LeadSetting::KeepRight,
         _ => return Err(data_failure(None, "connected camera lead")),
     })
 }

@@ -47,15 +47,6 @@ after = '''collision::ContactConditions { interactions_enabled: false, ..opportu
 case = "weapons-contact/M0-four-searches"
 
 [[fault]]
-name = "camera-follow-omitted"
-rule = "world-camera/FollowingHer"
-responsibility = "camera"
-file = "crates/game/src/production/camera_semantic.rs"
-before = '''*camera = camera.step(rules, frame);'''
-after = '''let _ = (camera, rules, frame);'''
-case = "camera/unchanged-centre-follow"
-
-[[fault]]
 name = "hud-clock-offset"
 rule = "interface-hud/HerBlink"
 responsibility = "played"
@@ -191,7 +182,7 @@ name = "connected-camera-omitted"
 rule = "world-camera/FollowingHer"
 responsibility = "camera"
 file = "crates/game/src/production/camera_semantic.rs"
-before = '''    step(camera, rules, &frame);'''
+before = '''    *camera = camera.step(rules, &frame);'''
 after = '''    let _ = (camera, rules, &frame);'''
 case = "connected-ordinary/carried-running-camera"
 
@@ -217,9 +208,9 @@ case = "connected-ordinary/carried-running-camera"
 name = "connected-camera-view-reset"
 responsibility = "camera"
 file = "crates/game/src/production/camera_semantic.rs"
-before = '''    step(camera, rules, &frame);'''
+before = '''    *camera = camera.step(rules, &frame);'''
 after = '''    *camera = camera.with_view(camera::ViewPosition(types::Pair { x: types::ZERO, y: types::ZERO }));
-    step(camera, rules, &frame);'''
+    *camera = camera.step(rules, &frame);'''
 case = "connected-ordinary/carried-running-camera"
 
 [[fault]]
