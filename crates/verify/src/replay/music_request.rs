@@ -1,5 +1,5 @@
 use super::{data_failure, result::Outcome};
-use data::assets::music::{SETS, rows};
+use data::assets::music::{SETS, SHARED_TRACKS, rows};
 use sound::{MusicChange, MusicHeard, MusicReply, MusicRequest};
 
 const SET_ENTRY: u16 = 0xff00;
@@ -38,13 +38,19 @@ pub(super) fn reply(waiting: bool, wram: &[u8]) -> Result<MusicReply, Outcome> {
     let track = match word(wram, CURRENT_TRACK)? {
         0 => MusicHeard::Silence,
         number => MusicHeard::Track(
-            rows()
-                .into_iter()
-                .find(|row| {
-                    Some(&row.set) == set.as_ref()
-                        && BEFORE_THE_FIRST_PLACE.saturating_add(row.place.get()) == number
+            SHARED_TRACKS
+                .iter()
+                .find(|&&(_, shared)| u16::from(shared) == number)
+                .map(|(track, _)| track.clone())
+                .or_else(|| {
+                    rows()
+                        .into_iter()
+                        .find(|row| {
+                            Some(&row.set) == set.as_ref()
+                                && BEFORE_THE_FIRST_PLACE.saturating_add(row.place.get()) == number
+                        })
+                        .map(|row| row.track)
                 })
-                .map(|row| row.track)
                 .ok_or_else(|| unnamed("track", number))?,
         ),
     };
@@ -93,9 +99,26 @@ mod tests {
     }
 
     #[test]
+    fn a_shared_track_is_named_in_any_set() {
+        let mut wram = vec![0_u8; 0x0800];
+        wram.splice(0x07f3..0x07f7, [0x2d, 0, 0x03, 0]);
+        let reply = super::reply(false, &wram).unwrap();
+        assert_eq!(
+            reply.track,
+            MusicHeard::Track(MusicTrack::new(std::borrow::Cow::Borrowed("elevator")))
+        );
+        wram.splice(0x07f5..0x07f7, [0x08, 0]);
+        let reply = super::reply(false, &wram).unwrap();
+        assert_eq!(
+            reply.track,
+            MusicHeard::Track(MusicTrack::new(std::borrow::Cow::Borrowed("time_up")))
+        );
+    }
+
+    #[test]
     fn a_number_the_bank_does_not_name_is_unsupported() {
         let mut wram = vec![0_u8; 0x0800];
-        wram.splice(0x07f3..0x07f7, [0x2d, 0, 0x08, 0]);
+        wram.splice(0x07f3..0x07f7, [0x2d, 0, 0x09, 0]);
         assert!(matches!(
             super::reply(false, &wram),
             Err(crate::replay::result::Outcome::Unsupported { .. })

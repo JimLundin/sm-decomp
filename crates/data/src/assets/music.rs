@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use sound::{MusicBankRow, MusicPlace, MusicSet, MusicTrack};
 
 pub const SETS: [(MusicSet, u8); 5] = [
@@ -8,7 +10,13 @@ pub const SETS: [(MusicSet, u8); 5] = [
     (MusicSet::CERES, 0x2D),
 ];
 
-const ROWS: [(MusicSet, MusicTrack, u16); 7] = [
+pub const SHARED_TRACKS: [(MusicTrack, u8); 3] = [
+    (MusicTrack::new(Cow::Borrowed("fanfare")), 0x01),
+    (MusicTrack::new(Cow::Borrowed("elevator")), 0x03),
+    (MusicTrack::new(Cow::Borrowed("before_the_statues")), 0x04),
+];
+
+const ROWS: [(MusicSet, MusicTrack, u16); 8] = [
     (MusicSet::TITLE, MusicTrack::OPENING_THEME, 1),
     (MusicSet::TITLE, MusicTrack::TITLE_THEME, 2),
     (MusicSet::OPENING_FIRST, MusicTrack::CAPTIVITY, 1),
@@ -16,6 +24,11 @@ const ROWS: [(MusicSet, MusicTrack, u16); 7] = [
     (MusicSet::INTRO_PAGES, MusicTrack::PAGES_THEME, 1),
     (MusicSet::CERES, MusicTrack::STATION_THEME, 1),
     (MusicSet::CERES, MusicTrack::ESCAPE, 3),
+    (
+        MusicSet::CERES,
+        MusicTrack::new(Cow::Borrowed("time_up")),
+        4,
+    ),
 ];
 
 #[must_use]
