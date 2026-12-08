@@ -74,7 +74,8 @@ the intro rooms and the landing load, whose load sequences become its rows (§5)
 - the actors: the old room's clearing (`actors::Clearing`) and the new room's population,
   `actors::Population` (its entries `actors::PopulationEntry`, each with its family
   `actors::ActorFamily` and slot `actors::ActorSlot`), with the run and the shared random number
-  (§4). The Ceres family is `actors::ceres`, whose answer is boss-ceres-ridley's §22.5;
+  (§4). `actors::population` hands each family's entries to that family's module; the Ceres
+  family is `actors::ceres`, whose answer is boss-ceres-ridley's §22.5;
 - a start's places: her place in the room, a gap with samus-movement as owner (no receiving
   type yet); the view's place, `camera::ViewPosition` (world-camera);
 - the room's music: `sound::music_request::MusicRequest`, the music-request mechanism's, once
@@ -654,19 +655,29 @@ module `actors::ceres`.
 - The answer, one for each increment, `actors::FamiliesAnswer` (**to add to `actors`**):
   `Reply(actors::PopulationReply)`, the families' own colours, each a run of colours naming its
   sprite row or rows and its first colour, in the population's order, and the shared random
-  number after their draws; or `Unsupported`, when a family does not take an entry it is given
-  (boss-ceres-ridley's `PopulationUnsupported`). The loader lays a reply's colours
+  number after their draws; or `Unsupported`, when a family refuses a population its rows don't
+  show (boss-ceres-ridley's `PopulationUnsupported`). The loader lays a reply's colours
   (`RoomLoadColours`) as it comes, takes the number, and goes on; on `Unsupported` it gives
   `FamilyUnsupported` and holds (`RoomLoadPlacesActors`). Each answer is awaited inside
   `PlaceActors`; no increment is given while one awaits its answer.
+- The families' part, a row each: `actors` takes the population, and `actors::population` hands
+  each family's entries, with their slots, to that family's module. That dispatch is a row of the
+  actors' population mechanism per family, so another family costs one row. Each family answers
+  only for its own entries, and a second family's entries never reach the Ceres placing. An
+  `Other(species)` entry reaches no family: the loader has refused it as `FamilyNotTaken` when the
+  version was chosen, so the dispatch has no refusal of its own.
+- What the answer leaves: the actors a family places are `actors`' own State, which the next
+  frame's turns read; for the Ceres family, the station's actors in slot order
+  (boss-ceres-ridley's `PopulationPlaced`). The loader keeps none of them and no caller
+  assembles them.
 
 What is the loader's: the order, the slots, the clearing's increments, the species rows,
 laying the reply, carrying the random number. What is the family's is its own spec's: for the
 Ceres family, boss-ceres-ridley §22.5 (`PopulationStage`, `PopulationPlaced`,
 `PopulationColours`, `PopulationUnsupported`): a door's kind and facing and the colours its
 stage gives; Ridley placed or not by the run, and the stage he sets; a vent's facing, mount and
-draw; the shaft's overlay, an actor with its own slot; and its `Unsupported`, for a mounted
-vent outside the escape and for an entry of a family it does not take.
+draw; the shaft's overlay, an actor with its own slot; the station's actors its answer leaves
+as `actors`' State; and its `Unsupported`, for a mounted vent outside the escape.
 
 **The platform's progress at a cut.** The platform reports `rooms::RoomLoadProgress` itself,
 read at the cut from where the actors' part stands: no old slot cleared → `Setup`; the first
