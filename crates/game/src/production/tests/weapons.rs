@@ -224,18 +224,18 @@ fn opportunity(occurrence: usize, x: Option<u16>) -> DoorOpportunity {
     DoorOpportunity {
         occurrence: ActorOccurrence(occurrence),
         actor: ActorSlotIdentity(u8::try_from(occurrence).unwrap()),
-        conditions: enemy_interactions::ContactConditions {
+        conditions: collision::ContactConditions {
             actor_updates_enabled: true,
             interactions_enabled: true,
             samus_time_stopped: false,
             enemies_stopped_in_time: false,
             processing_membership: true,
-            protection_remaining: enemy_interactions::ProtectionFrames(0),
+            protection_remaining: collision::ProtectionFrames(0),
         },
-        door: x.map_or(enemy_interactions::DoorContact::Passable, |x| {
-            enemy_interactions::DoorContact::Box(enemy_interactions::ContactBox {
-                centre: enemy_interactions::Centre { x, y: 128 },
-                radii: enemy_interactions::Radii { x: 16, y: 16 },
+        door: x.map_or(collision::DoorContact::Passable, |x| {
+            collision::DoorContact::Box(collision::ContactBox {
+                centre: collision::Centre { x, y: 128 },
+                radii: collision::Radii { x: 16, y: 16 },
             })
         }),
     }

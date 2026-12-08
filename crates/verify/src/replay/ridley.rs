@@ -1,6 +1,6 @@
 use super::{compare::Observation, data_failure, result::Outcome};
 use crate::source::{self, SlotField, WramWord};
-use boss_ceres_ridley::{
+use actors::ceres::{
     Attack, Baby, BabyFigure, BabyRoutine, CeresRidley, CoastRuns, FidgetFigure, FightWings,
     FigureLength as _, FlightPhase, FlightTail, GlowFigure, HoverRuns, LagCount, ReadyWait,
     RidleyLook, RidleyPhase, RidleyWait, RoarFigure, RoarWait, ShownFigure, SwingLag, SwingPace,
@@ -133,8 +133,8 @@ const fn flyby_holds_body(phase: RidleyPhase) -> bool {
     matches!(
         phase,
         RidleyPhase::Getaway(
-            boss_ceres_ridley::ceres_getaway::GetawayState::FlyingPast(_)
-                | boss_ceres_ridley::ceres_getaway::GetawayState::WarningReady
+            actors::ceres::ceres_getaway::GetawayState::FlyingPast(_)
+                | actors::ceres::ceres_getaway::GetawayState::WarningReady
         )
     )
 }
@@ -143,11 +143,11 @@ pub(super) fn seed(wram: &[u8]) -> Result<Option<CeresRidley>, Outcome> {
     Ok(observed(wram)?.map(|(ridley, _)| ridley))
 }
 
-pub(super) fn clock(wram: &[u8]) -> Result<enemy_interactions::actor::ActorClock, Outcome> {
+pub(super) fn clock(wram: &[u8]) -> Result<actors::actor::ActorClock, Outcome> {
     let Some(slot) = slot(wram)? else {
-        return Ok(enemy_interactions::actor::ActorClock::default());
+        return Ok(actors::actor::ActorClock::default());
     };
-    Ok(enemy_interactions::actor::ActorClock {
+    Ok(actors::actor::ActorClock {
         count: slot_word(wram, slot, source::ENEMY_FRAME_COUNTER)?,
         shake: slot_word(wram, slot, source::ENEMY_SHAKE_TIMER)?,
     })
@@ -399,7 +399,7 @@ fn phase(wram: &[u8], slot: u16) -> Result<RidleyPhase, Outcome> {
 }
 
 fn getaway(wram: &[u8], code: u16) -> Result<RidleyPhase, Outcome> {
-    use boss_ceres_ridley::ceres_getaway::{
+    use actors::ceres::ceres_getaway::{
         FlybyBabyBeat, FlybyBeats, FlybyProgress, FlybyTurn, FlybyWingBeat, GetawayState,
     };
     let get = |offset| {
@@ -546,13 +546,13 @@ fn phase_code(phase: RidleyPhase) -> (i64, u16, u8, u16) {
         RidleyPhase::Retreating => (14, 0, 0, 0),
         RidleyPhase::FakeRetreat => (15, 0, 0, 0),
         RidleyPhase::CoastingAbove(runs) => (16, 0, runs.runs(), 0),
-        RidleyPhase::Getaway(boss_ceres_ridley::ceres_getaway::GetawayState::GetawayReady(_)) => {
+        RidleyPhase::Getaway(actors::ceres::ceres_getaway::GetawayState::GetawayReady(_)) => {
             (17, 0, 0, 0)
         }
-        RidleyPhase::Getaway(boss_ceres_ridley::ceres_getaway::GetawayState::FlyingPast(_)) => {
+        RidleyPhase::Getaway(actors::ceres::ceres_getaway::GetawayState::FlyingPast(_)) => {
             (18, 0, 0, 0)
         }
-        RidleyPhase::Getaway(boss_ceres_ridley::ceres_getaway::GetawayState::WarningReady) => {
+        RidleyPhase::Getaway(actors::ceres::ceres_getaway::GetawayState::WarningReady) => {
             (19, 0, 0, 0)
         }
     }

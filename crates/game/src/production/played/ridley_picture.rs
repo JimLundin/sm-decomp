@@ -1,6 +1,6 @@
 use core::ops::Range;
 
-use boss_ceres_ridley::{
+use actors::ceres::{
     ArtPiece, BabyLook, BodyPart, BodyShake, BodyShakeFrames, DoorBeside, HisPicture, LinkFigure,
     PictureDraw, PictureFigure, PiecePalette, PieceSize, PieceX, RidleyArt, RidleyLook, RoomActor,
     RoomAsDrawn, StationActors, TIP_LOOKS, WING_BEATS, WingFigures,

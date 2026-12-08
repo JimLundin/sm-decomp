@@ -1,11 +1,13 @@
 # The mechanisms the models share
 
 The models of this engine share a few mechanisms: one shape each, that every domain fills with
-its own rows. What a frame shows, in game terms, is in `crates/clean/render`; the rest is in
-`crates/clean/types`. A screen's fade is rows of the screen's light, a colour cycle is rows of
-the colour effects, and a frame's draws go through the sprite budget. This list names each one,
-what it holds and how a spec states its rows. Every implementer's export carries it, and
-`cargo checks mechanisms` holds it to the modules of `types` and `render`.
+its own rows. What a frame shows, in game terms, is in `crates/clean/render`; a room's actors
+and their turns are in the area crate `actors`, and who touches whom in `collision`; the rest is
+in `crates/clean/types`. A screen's fade is rows of the screen's light, a colour cycle is rows
+of the colour effects, and a frame's draws go through the sprite budget. This list names each
+one, what it holds and how a spec states its rows. Every implementer's export carries it, and
+`cargo checks mechanisms` holds it to the modules of `types`, `render`, `actors` and
+`collision`.
 
 ## Building with a mechanism
 
@@ -159,6 +161,19 @@ mechanism spec, and a sender's spec names it on a `Mechanism spec:` line of its 
 | Mechanism spec | Area crate | What it holds | How a spec states its rows | Specs that use it |
 | --- | --- | --- | --- | --- |
 | [the music request](../behaviours/audio-music-request.md) | `sound` (planned: its round adds the types) | `MusicRequest`, a change of music and its delay; the requests waiting and the countdown of the oldest; `MusicReply`, whether one waits and the set and track now current; the effects' hold after a change | a sender's row: on which pass it asks, its changes and delays in order, and whether it waits on the reply ([the senders' rows](../behaviours/audio-music-request.md#the-senders-rows)) | screens-title, screens-intro, screens-flight, screens-explosion, screens-blackout, boss-ceres-ridley |
+
+## Area crate modules
+
+These modules of `actors` and `collision` are a family's or a domain's own, not a shared
+mechanism, so a spec's `Mechanisms:` line doesn't name them. Each family of actors is a module
+of `actors`. `actor` and `effect` become rows of the actor slots and the actor turn when their
+mechanism spec lands ([engine §2](../architecture/engine.md#2-the-mechanisms)).
+
+| Module | What it holds | Its specs |
+| --- | --- | --- |
+| `actors::ceres` | the Ceres station's family: Ridley, the doors, the vents, the overlay, the shaft's rotation, the pad, the lights, the warning and the baby; `ceres::picture`, the return shaft's picture order and composition | boss-ceres-ridley, enemy-interactions |
+| `actors::actor` | the shaft actors' clocks, their turn participation and their drawing visit | enemy-interactions |
+| `actors::effect` | the room's 18 slots of stationary bursts and their clips | enemy-interactions |
 
 ## Domain modules
 

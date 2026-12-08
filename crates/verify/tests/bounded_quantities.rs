@@ -1,7 +1,7 @@
 use std::fmt::Debug;
 use std::mem::size_of;
 
-use boss_ceres_ridley::{BurstWait, RumbleTurns, Wait};
+use actors::ceres::{BurstWait, RumbleTurns, Wait};
 use canonical::{DecodeError, from_bytes, to_bytes};
 use player::health::ProtectionFrames;
 use render::light::{FadeCount, Level};

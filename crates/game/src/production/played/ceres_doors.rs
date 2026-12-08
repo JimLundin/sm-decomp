@@ -1,6 +1,6 @@
 use super::Fault;
 use crate::production::world::{MovementWorld, Refusal};
-use boss_ceres_ridley::{
+use actors::ceres::{
     ActorPosition, CeresDoor, FrameStart, HerPresence, OverlayTurn, OwnTurns, RidleyTurn,
     RoomActor, ShakeLayers, ShakeMotion, ShakeStart, Stage, StationActors, StationProgress,
     VentTurn, WarningTurn,
@@ -9,7 +9,7 @@ use core::num::Wrapping;
 use effects::quake::{QuakeDirection, QuakeDuration, QuakeKind, QuakeReach, QuakeSize, ShakeOrder};
 use types::{Hitbox, Pair};
 
-pub(super) fn blocking(doors: &[CeresDoor], rules: &boss_ceres_ridley::Rules) -> Vec<Hitbox> {
+pub(super) fn blocking(doors: &[CeresDoor], rules: &actors::ceres::Rules) -> Vec<Hitbox> {
     let mut actors = StationActors {
         head: None,
         rest: doors.iter().copied().map(RoomActor::Door).collect(),

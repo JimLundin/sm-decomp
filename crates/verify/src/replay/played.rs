@@ -72,7 +72,7 @@ fn reference_rules() -> played::Rules {
         doors: rooms::doors::Rules::default(),
         health: player::health::HealthRules::REFERENCE,
         hud: ::hud::Rules::reference(),
-        ceres: boss_ceres_ridley::Rules::default(),
+        ceres: actors::ceres::Rules::default(),
         arrival: scenes::arrival::Rules::REFERENCE,
     }
 }
@@ -964,7 +964,7 @@ impl<'a> Run<'a> {
 
     fn blackout_turn(
         &mut self,
-        (reach, mode): (Option<boss_ceres_ridley::ElevatorLock>, Option<ModeKind>),
+        (reach, mode): (Option<actors::ceres::ElevatorLock>, Option<ModeKind>),
         before: (
             scenes::blackout::FinishedPasses,
             scenes::blackout::StatusBarFrames,

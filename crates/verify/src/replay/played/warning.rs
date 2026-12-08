@@ -2,7 +2,7 @@ use super::{Frame, played};
 use crate::replay::compare::Observation;
 use crate::replay::ridley_warning_native as native;
 use crate::replay::{data_failure, result::Outcome};
-use boss_ceres_ridley::ceres_warning::{StrokeBeat, TypingWait, WarningPhase};
+use actors::ceres::ceres_warning::{StrokeBeat, TypingWait, WarningPhase};
 use data::assets::ridley_warning::{Art, Place};
 use game::production::played::warning_drawing::TextColours;
 use std::ops::Range;
@@ -12,8 +12,8 @@ pub(super) fn selected(station: &played::station::State) -> bool {
         || station.ridley.is_some_and(|ridley| {
             matches!(
                 ridley.phase,
-                boss_ceres_ridley::RidleyPhase::Getaway(
-                    boss_ceres_ridley::ceres_getaway::GetawayState::WarningReady
+                actors::ceres::RidleyPhase::Getaway(
+                    actors::ceres::ceres_getaway::GetawayState::WarningReady
                 )
             )
         })
@@ -94,7 +94,7 @@ impl Picture {
     fn produced(
         &self,
         room: &played::State,
-        state: boss_ceres_ridley::ceres_warning::WarningState,
+        state: actors::ceres::ceres_warning::WarningState,
         warning: Option<&played::warning::Output>,
     ) -> Result<Vec<Observation>, Outcome> {
         let mut fields = warning_activity(room, state, warning)?;
@@ -138,7 +138,7 @@ impl Picture {
             .station
             .warning
             .or_else(|| {
-                selected(&room.station).then(boss_ceres_ridley::ceres_warning::WarningState::ready)
+                selected(&room.station).then(actors::ceres::ceres_warning::WarningState::ready)
             })
             .ok_or_else(|| data_failure(None, "held warning state"))?;
         let mut fields = self.produced(room, state, None)?;
@@ -218,7 +218,7 @@ impl Picture {
 
 fn warning_activity(
     room: &played::State,
-    state: boss_ceres_ridley::ceres_warning::WarningState,
+    state: actors::ceres::ceres_warning::WarningState,
     warning: Option<&played::warning::Output>,
 ) -> Result<Vec<Observation>, Outcome> {
     Ok(vec![
@@ -227,9 +227,9 @@ fn warning_activity(
         named(
             "stage",
             match room.station.stage {
-                boss_ceres_ridley::Stage::Calm => 0,
-                boss_ceres_ridley::Stage::Getaway => 1,
-                boss_ceres_ridley::Stage::Escape => 2,
+                actors::ceres::Stage::Calm => 0,
+                actors::ceres::Stage::Getaway => 1,
+                actors::ceres::Stage::Escape => 2,
             },
         ),
         named(

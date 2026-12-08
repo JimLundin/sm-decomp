@@ -1,6 +1,6 @@
 use super::{Content, Fault, Rules};
 use crate::production::ridley;
-use boss_ceres_ridley::RidleyPlacing;
+use actors::ceres::RidleyPlacing;
 use hud::{
     Ammunition, CancelButton, Controls, Countdown, CountdownInputs, CountdownRuns, Dropped, Energy,
     FinishedFrames, FrameInputs, FrameOutputs, MiniMapInputs, MovedBy, Mute, NewArea,

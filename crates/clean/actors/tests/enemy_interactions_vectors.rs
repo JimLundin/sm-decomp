@@ -1,0 +1,56 @@
+use serde::Deserialize;
+
+mod interactions {
+    pub mod composition;
+    pub mod shaft;
+}
+
+use interactions::{composition, shaft};
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Suite {
+    vector: Vec<shaft::Vector>,
+    shaft_picture: Vec<composition::Vector>,
+}
+
+#[derive(Deserialize)]
+enum Entry {
+    ShaftActorDraw,
+    ActorShake,
+    EffectSlots,
+    EffectClip,
+    PictureWindow,
+    ShaftPictureOrder,
+    ShaftPictureOpportunity,
+}
+
+#[derive(Deserialize)]
+enum Source {
+    #[serde(rename = "constructed")]
+    Constructed,
+}
+
+fn run(vector: &shaft::Vector) -> &[Entry] {
+    shaft::run(vector);
+    &vector.entries
+}
+
+#[test]
+fn every_vector_runs() -> Result<(), Box<dyn std::error::Error>> {
+    let suite: Suite = toml::from_str(&vector_file::read("enemy-interactions")?)?;
+    assert_eq!(suite.vector.len(), 34);
+    for vector in &suite.vector {
+        run(vector);
+    }
+    assert_eq!(suite.shaft_picture.len(), 14);
+    for vector in &suite.shaft_picture {
+        vector.run();
+    }
+    Ok(())
+}
+
+#[test]
+fn vector_schema_rejects_unknown_keys() {
+    assert!(toml::from_str::<Suite>("vector = []\nshaft_picture = []\nunknown = true").is_err());
+}
