@@ -1,5 +1,4 @@
 use serde::{Deserialize, Serialize};
-use types::bounded::Bounded;
 use types::bounded_quantity;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -92,52 +91,40 @@ pub struct Palettes {
 }
 
 const LAST_ROW_OF_A_KIND: u16 = 7;
-const LAST_COLOUR_IN_ROW: u16 = 15;
 const SPRITE_ROWS_FROM: usize = 8;
 const BACKGROUND_SETS: usize = 8;
+/// The colours of the background's eight sets of sixteen.
+const BACKGROUND_COLOURS: usize = 128;
+/// A sprite shows nothing where its colour is its set's first, so a sprite set's colours are
+/// seen from its second.
+const FIRST_SEEN: usize = 1;
 
-bounded_quantity! {
-    pub struct BackgroundRow(Bounded<u8, 0, LAST_ROW_OF_A_KIND>) as u8;
+/// The colours of a sprite set that a sprite can show: every one but the set's first.
+pub const SEEN_COLOURS: usize = 15;
+
+/// The colours a sprite owner's set shows, whole.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SeenColours(pub [Colour; SEEN_COLOURS]);
+
+impl SeenColours {
+    pub const BLACK: Self = Self([Colour::BLACK; SEEN_COLOURS]);
+}
+
+/// A tileset's colours: the background's eight sets, the room's tiles' own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TileColours(pub [RowColours; BACKGROUND_SETS]);
+
+impl TileColours {
+    /// The colours of the eight sets, set after set.
+    #[must_use]
+    pub fn colours(&self) -> Vec<Colour> {
+        self.0.iter().flat_map(|set| set.0).collect()
+    }
 }
 
 bounded_quantity! {
     /// One of the eight sets of colours the sprites on the screen share.
     pub struct SpriteSet(Bounded<u8, 0, LAST_ROW_OF_A_KIND>) as u8;
-}
-
-bounded_quantity! {
-    pub struct ColourInRow(Bounded<u8, 0, LAST_COLOUR_IN_ROW>) as u8;
-}
-
-impl BackgroundRow {
-    pub const FIRST: Self = Self(Bounded::LOWEST);
-}
-
-impl ColourInRow {
-    pub const FIRST: Self = Self(Bounded::LOWEST);
-    /// A sprite shows nothing where its colour is its set's first, so colours that name no
-    /// first colour start at the second.
-    pub const FIRST_SEEN: Self = Self::of::<1>();
-
-    #[must_use]
-    pub const fn of<const COLOUR: u16>() -> Self {
-        Self(Bounded::constant::<COLOUR>())
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum PaletteRow {
-    Background(BackgroundRow),
-    Sprite(SpriteSet),
-}
-
-impl PaletteRow {
-    fn number(self) -> usize {
-        match self {
-            Self::Background(row) => usize::from(row.get()),
-            Self::Sprite(set) => SPRITE_ROWS_FROM.saturating_add(usize::from(set.get())),
-        }
-    }
 }
 
 /// An owner the content names for a species' colours or a family's own, numbered from 0; the
@@ -168,66 +155,68 @@ pub struct OwnerSets {
     pub actors: Vec<SpriteSet>,
 }
 
-impl OwnerSets {
-    /// The first set `owner` takes and how many sets it spans, or none for an actor owner the
-    /// content gives no set.
-    #[must_use]
-    pub fn sets_of(&self, owner: ColourOwner) -> Option<(PaletteRow, usize)> {
-        let sprite = |set: SpriteSet| (PaletteRow::Sprite(set), 1);
-        match owner {
-            ColourOwner::Tiles => Some((
-                PaletteRow::Background(BackgroundRow::FIRST),
-                BACKGROUND_SETS,
-            )),
-            ColourOwner::Beam => Some(sprite(self.beam)),
-            ColourOwner::Suit => Some(sprite(self.suit)),
-            ColourOwner::Flashing => Some(sprite(self.flashing)),
-            ColourOwner::Common => Some(sprite(self.common)),
-            ColourOwner::Actor(ActorOwner(number)) => {
-                self.actors.get(usize::from(number)).copied().map(sprite)
-            }
+/// An owner colours were laid over that render's content gives no set; nothing was laid.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NoOwnerSet(pub ColourOwner);
+
+/// Where an owner's colours show: from the first colour they show, for as many as they span.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Shown {
+    first: usize,
+    span: usize,
+}
+
+impl Shown {
+    fn of_sprite_set(set: SpriteSet) -> Self {
+        let row = SPRITE_ROWS_FROM.saturating_add(usize::from(set.get()));
+        Self {
+            first: row.saturating_mul(ROW_COLOURS).saturating_add(FIRST_SEEN),
+            span: SEEN_COLOURS,
         }
+    }
+
+    const TILES: Self = Self {
+        first: 0,
+        span: BACKGROUND_COLOURS,
+    };
+}
+
+impl OwnerSets {
+    /// Whether render's content gives `owner` a set.
+    pub fn holds(&self, owner: ColourOwner) -> Result<(), NoOwnerSet> {
+        self.shown(owner).map(|_| ())
+    }
+
+    /// Where `owner`'s colours show: the tiles' over the background's eight sets whole, every
+    /// other owner's over its sprite set's seen colours.
+    fn shown(&self, owner: ColourOwner) -> Result<Shown, NoOwnerSet> {
+        let set = match owner {
+            ColourOwner::Tiles => return Ok(Shown::TILES),
+            ColourOwner::Beam => Some(self.beam),
+            ColourOwner::Suit => Some(self.suit),
+            ColourOwner::Flashing => Some(self.flashing),
+            ColourOwner::Common => Some(self.common),
+            ColourOwner::Actor(ActorOwner(number)) => self.actors.get(usize::from(number)).copied(),
+        };
+        set.map(Shown::of_sprite_set).ok_or(NoOwnerSet(owner))
     }
 }
 
 impl Palette {
-    pub fn lay(&mut self, row: PaletteRow, from: ColourInRow, colours: &[Colour]) {
-        let first = row
-            .number()
-            .saturating_mul(ROW_COLOURS)
-            .saturating_add(usize::from(from.get()));
-        for (slot, colour) in self.0.iter_mut().skip(first).zip(colours) {
-            *slot = *colour;
-        }
-    }
-
-    /// Lays colours over the sets `owner` takes, from `from`, never past them. Owners that share
-    /// a set show the colours laid last.
-    pub fn lay_owned(
+    /// Lays `owner`'s colours where its set shows them, from the first colour it shows and
+    /// never past the last. Owners that share a set show the colours laid last. An owner with
+    /// no set is refused and nothing is laid.
+    pub fn lay(
         &mut self,
         sets: &OwnerSets,
         owner: ColourOwner,
-        from: ColourInRow,
         colours: &[Colour],
-    ) {
-        let Some((row, spanned)) = sets.sets_of(owner) else {
-            return;
-        };
-        let room = spanned
-            .saturating_mul(ROW_COLOURS)
-            .saturating_sub(usize::from(from.get()));
-        self.lay(row, from, colours.get(..room).unwrap_or(colours));
-    }
-
-    /// The colours the sets `owner` takes now show: by the sharing rule, the colours laid last
-    /// over each.
-    #[must_use]
-    pub fn of_owner(&self, sets: &OwnerSets, owner: ColourOwner) -> &[Colour] {
-        let Some((row, spanned)) = sets.sets_of(owner) else {
-            return &[];
-        };
-        let first = row.number().saturating_mul(ROW_COLOURS);
-        let end = first.saturating_add(spanned.saturating_mul(ROW_COLOURS));
-        self.0.get(first..end).unwrap_or_default()
+    ) -> Result<(), NoOwnerSet> {
+        let Shown { first, span } = sets.shown(owner)?;
+        let slots = self.0.iter_mut().skip(first).take(span);
+        for (slot, colour) in slots.zip(colours) {
+            *slot = *colour;
+        }
+        Ok(())
     }
 }

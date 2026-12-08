@@ -1,5 +1,4 @@
 use crate::ceres::ceres_getaway::OutOfTheWay;
-use crate::clearing::Clearing;
 use serde::{Deserialize, Serialize};
 use types::{Hit, Pair, Px};
 
@@ -398,10 +397,8 @@ impl StationActors {
     }
 
     /// `ActorsLeave`: every actor of the list goes, the head with them.
-    pub fn leave(&mut self, clearing: Clearing) {
-        match clearing {
-            Clearing::Whole => *self = Self::empty(),
-        }
+    pub fn leave(&mut self) {
+        *self = Self::empty();
     }
 
     /// `ActorsArrive`: the next room's actors make up the list, in the population's order; a

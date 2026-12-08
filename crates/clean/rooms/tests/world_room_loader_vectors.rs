@@ -5,24 +5,24 @@ use std::collections::BTreeMap;
 
 use actors::ceres::{CeresEntry, DoorEntry, Stage, VentFacing, VentMount};
 use actors::{
-    ActorFamily, Clearing, ColourRun, FamiliesAnswer, Population, PopulationEntry, PopulationReply,
-    Species,
+    ActorFamily, ColourRun, FamiliesAnswer, Population, PopulationEntry, PopulationReply, Species,
 };
 use camera::{Heights, ViewPosition};
 use enum_map::EnumMap;
 use render::{
-    ActorOwner, Colour, ColourInRow, ColourOwner, OwnerSets, PALETTE_SLOTS, Palette, Palettes,
-    ROW_COLOURS, RowColours, SpriteSet,
+    ActorOwner, Colour, ColourOwner, OwnerSets, PALETTE_SLOTS, Palette, Palettes, ROW_COLOURS,
+    RowColours, SeenColours, SpriteSet, TileColours,
 };
 use rooms::doors::DoorCell;
 use rooms::doors::{Activity, DoorRule, RoomCall};
 use rooms::intro_rooms::state::{CollisionGrid, DemoPad, GridSize, IntroActor, RoomStart};
 use rooms::landing_load::{Bytes, LoadPhase, Upload, UploadContent, UploadDestination};
 use rooms::loader::{
-    BeamColours, Belonging, ConditionalVersion, DoorwayPlan, Entrance, FlashbackLoad,
-    FlashbackRooms, HerColours, LoadCue, LoadKind, LoadTurn, LoaderContent, NamedPlace, PlayRoom,
-    RoomId, RoomLoadEvent, RoomLoadState, RoomPlan, SpeciesRow, StartPlace, StartPlacePlan,
-    SuitColours, TILE_COLOUR_SETS, Tileset, TilesetId, VersionPlan, VersionScreens, VersionSetup,
+    BeamColours, Belonging, ConditionalVersion, DoorwayPlan, Entrance, FamiliesStand,
+    FlashbackLoad, FlashbackRooms, HerColours, LoadCue, LoadKind, LoadReady, LoadTurn,
+    LoaderContent, LoaderSuitColours, NamedPlace, PlayRoom, RoomId, RoomLoadEvent, RoomLoadState,
+    RoomPlan, SpeciesRow, StartPlace, StartPlacePlan, Tileset, TilesetId, VersionPlan,
+    VersionSetup,
 };
 use rooms::shaft_entry::door::{RoomSetup, ShaftVersion};
 use rooms::shaft_entry::state::{DoorPlacement, RoomView, ScreenLines, ViewSplit};
@@ -33,7 +33,7 @@ use session::progress::{Condition, Progress, Version};
 use shared_random::{RandomNumber, RandomSequence, advance_random};
 use tilemap::{
     DoorExit, DoorLeads, PackedSlope, PackedSlopes, Place, Placement, Places, RoomCells,
-    RoomContent, SCREEN_COUNT, Screens, ScreensSize, SlopeShape, SlopeShapes,
+    RoomContent, SCREEN_COUNT, Screens, ScreensAtStart, ScreensSize, SlopeShape, SlopeShapes,
 };
 use types::room_cell::{CellKind, DoorMark, DoorPlace, Mark, RoomCell, ShapeNumber, StandInWay};
 use types::{
@@ -195,7 +195,7 @@ enum RowRecord {
 
 const OLD: &str = "Old";
 const OLD_COLOUR: u16 = 0x7FFF;
-const NAMED_COLOURS: [&str; 30] = [
+const NAMED_COLOURS: [&str; 32] = [
     "Steel0",
     "Steel1",
     "Steel2",
@@ -226,52 +226,73 @@ const NAMED_COLOURS: [&str; 30] = [
     "WispColours",
     "VentGlow",
     "LampGlow",
+    "FlareColours",
+    "FlareGlow",
 ];
 const GLOW_LENGTH: usize = 3;
-const GLOWS: [&str; 2] = ["VentGlow", "LampGlow"];
+const GLOWS: [&str; 3] = ["VentGlow", "LampGlow", "FlareGlow"];
 
-fn colours(name: &str) -> RowColours {
+/// The named colours: sixteen, numbered apart from every other name's.
+fn named_colours(name: &str) -> impl Iterator<Item = Colour> {
     let index = NAMED_COLOURS
         .iter()
         .position(|&named| named == name)
         .unwrap_or_else(|| panic!("unknown colours {name}"));
     let base = index.strict_add(1).strict_mul(ROW_COLOURS);
-    RowColours(core::array::from_fn(|i| {
-        Colour::new(u16::try_from(base.strict_add(i)).unwrap()).unwrap()
+    (base..base.strict_add(ROW_COLOURS))
+        .map(|bits| Colour::new(u16::try_from(bits).unwrap()).unwrap())
+}
+
+/// The named colours as an owner's set shows them, whole.
+fn colours(name: &str) -> SeenColours {
+    let shown: Vec<Colour> = named_colours(name).collect();
+    SeenColours(core::array::from_fn(|i| shown[i]))
+}
+
+fn tile_colours(tileset: &str) -> TileColours {
+    TileColours(core::array::from_fn(|i| {
+        let row: Vec<Colour> = named_colours(&format!("{tileset}{i}")).collect();
+        RowColours(core::array::from_fn(|colour| row[colour]))
     }))
 }
 
-fn tile_colours(tileset: &str) -> [RowColours; TILE_COLOUR_SETS] {
-    core::array::from_fn(|i| colours(&format!("{tileset}{i}")))
-}
-
 fn glow(name: &str) -> Vec<Colour> {
-    colours(name).0[..GLOW_LENGTH].to_vec()
+    named_colours(name).take(GLOW_LENGTH).collect()
 }
 
-/// The colours one owner's set shows after `layers`, laid in order over "Old": a set's whole
-/// colours, or a glow over its first seen colours.
-fn layered(layers: &[String]) -> Vec<Colour> {
-    let mut set = Palette([Colour::new(OLD_COLOUR).unwrap(); PALETTE_SLOTS]);
+fn old_palette() -> Palette {
+    Palette([Colour::new(OLD_COLOUR).unwrap(); PALETTE_SLOTS])
+}
+
+/// The colours `owner`'s sets show in `palette`: the colours where render lays the owner's.
+fn shown_by(palette: &Palette, owner: ColourOwner) -> Vec<Colour> {
+    let mut probe = old_palette();
+    probe
+        .lay(&owner_sets(), owner, &[Colour::BLACK; PALETTE_SLOTS])
+        .unwrap();
+    palette
+        .0
+        .iter()
+        .zip(probe.0)
+        .filter(|&(_, probed)| probed == Colour::BLACK)
+        .map(|(&colour, _)| colour)
+        .collect()
+}
+
+/// The colours one owner's set shows after `layers`, laid in order over "Old": an owner's
+/// whole colours, or a glow over the first it shows.
+fn layered(owner: ColourOwner, layers: &[String]) -> Vec<Colour> {
+    let mut palette = old_palette();
     let sets = owner_sets();
     for name in layers.iter().filter(|name| *name != OLD) {
-        if GLOWS.contains(&name.as_str()) {
-            set.lay_owned(
-                &sets,
-                ColourOwner::Beam,
-                ColourInRow::FIRST_SEEN,
-                &glow(name),
-            );
+        let laid = if GLOWS.contains(&name.as_str()) {
+            glow(name)
         } else {
-            set.lay_owned(
-                &sets,
-                ColourOwner::Beam,
-                ColourInRow::FIRST,
-                &colours(name).0,
-            );
-        }
+            colours(name).0.to_vec()
+        };
+        palette.lay(&sets, owner, &laid).unwrap();
     }
-    set.of_owner(&sets, ColourOwner::Beam).to_vec()
+    shown_by(&palette, owner)
 }
 
 const COLUMNS: u8 = 32;
@@ -305,7 +326,7 @@ fn cells(name: &str) -> RoomCells {
     RoomCells::new(COLUMNS, cells).unwrap()
 }
 
-const ROOMS: [(&str, u16); 19] = [
+const ROOMS: [(&str, u16); 21] = [
     ("Hall", 1),
     ("BadTiles", 2),
     ("BadSpecies", 3),
@@ -325,6 +346,8 @@ const ROOMS: [(&str, u16); 19] = [
     ("BadAnswer", 17),
     ("FarBoth", 18),
     ("MixedDoors", 19),
+    ("BadOwner", 20),
+    ("BadGlow", 21),
 ];
 const DOORWAYS: [(&str, u16); 6] = [
     ("IntoShaft", 1),
@@ -334,7 +357,7 @@ const DOORWAYS: [(&str, u16); 6] = [
     ("IntoCellar", 5),
     ("Nowhere", 6),
 ];
-const SPECIES: [(&str, u16); 7] = [
+const SPECIES: [(&str, u16); 8] = [
     ("Drone", 1),
     ("Vent", 2),
     ("Hatch", 3),
@@ -342,9 +365,11 @@ const SPECIES: [(&str, u16); 7] = [
     ("Crawler", 5),
     ("Ghost", 6),
     ("Wisp", 7),
+    ("Flare", 8),
 ];
-/// Each actor owner's number and the set it takes.
-const ACTOR_OWNERS: [(&str, u8); 8] = [
+/// Each actor owner's number and the set it takes; `StrayOwner`, numbered after them, takes
+/// none.
+const ACTOR_OWNERS: [(&str, u8); 9] = [
     ("DroneOwner", D_SET),
     ("VentOwner", V_SET),
     ("HatchOwner", V_SET),
@@ -353,7 +378,9 @@ const ACTOR_OWNERS: [(&str, u8); 8] = [
     ("CrawlerOwner", L_SET),
     ("WispOwner", L_SET),
     ("MixedDroneOwner", SUIT_SET),
+    ("FlareOwner", L_SET),
 ];
+const STRAY_OWNER: &str = "StrayOwner";
 const FLASHING_SET: u8 = 0;
 const D_SET: u8 = 1;
 const L_SET: u8 = 2;
@@ -366,6 +393,7 @@ fn owner(name: &str) -> ColourOwner {
     let number = ACTOR_OWNERS
         .iter()
         .position(|(listed, _)| *listed == name)
+        .or_else(|| (name == STRAY_OWNER).then_some(ACTOR_OWNERS.len()))
         .unwrap_or_else(|| panic!("unknown owner {name}"));
     ColourOwner::Actor(ActorOwner(u16::try_from(number).unwrap()))
 }
@@ -417,12 +445,13 @@ fn family(name: &str) -> ActorFamily {
         "Hatch" => ActorFamily::Ceres(CeresEntry::Door(DoorEntry::Door(Side::Right))),
         "Lamp" => ActorFamily::Ceres(CeresEntry::Door(DoorEntry::ShaftDoor)),
         "Wisp" => ActorFamily::Ceres(CeresEntry::Vent(VentMount::ShaftLeft)),
+        "Flare" => ActorFamily::Ceres(CeresEntry::Door(DoorEntry::RidleyDoor)),
         other => ActorFamily::Other(species(other)),
     }
 }
 
 fn family_name(family: ActorFamily) -> &'static str {
-    ["Vent", "Drone", "Hatch", "Lamp", "Crawler", "Wisp"]
+    ["Vent", "Drone", "Hatch", "Lamp", "Crawler", "Wisp", "Flare"]
         .into_iter()
         .find(|&name| self::family(name) == family)
         .unwrap()
@@ -466,7 +495,7 @@ fn calm(cells_name: &str) -> VersionPlan {
         cells: cells(cells_name),
         slopes: PackedSlopes(Vec::new()),
         blocks: no_blocks(),
-        screens: VersionScreens::Own(vec![ScreenKind::Open, ScreenKind::Closed]),
+        screens: ScreensAtStart::Preset(vec![ScreenKind::Open, ScreenKind::Closed]),
         placements: Vec::new(),
         tileset: STEEL,
         patches: Vec::new(),
@@ -488,7 +517,7 @@ fn escape_screens() -> [ScreenKind; SCREEN_COUNT] {
 
 fn escape() -> VersionPlan {
     VersionPlan {
-        screens: VersionScreens::Table(escape_screens()),
+        screens: ScreensAtStart::Table(escape_screens()),
         placements: vec![
             Placement::Scroll {
                 cell: cell([3, 4]),
@@ -705,7 +734,7 @@ fn slope_faults() -> Vec<(&'static str, RoomPlan)> {
             RoomPlan {
                 size: Pair { x: 0, y: 1 },
                 ..faulty(VersionPlan {
-                    screens: VersionScreens::Own(Vec::new()),
+                    screens: ScreensAtStart::Preset(Vec::new()),
                     ..calm("CalmCells")
                 })
             },
@@ -715,6 +744,21 @@ fn slope_faults() -> Vec<(&'static str, RoomPlan)> {
             faulty(VersionPlan {
                 species: species_rows(&[("Wisp", "WispOwner")]),
                 population: population(&["Wisp"]),
+                ..calm("CalmCells")
+            }),
+        ),
+        (
+            "BadOwner",
+            faulty(VersionPlan {
+                species: species_rows(&[("Drone", STRAY_OWNER)]),
+                ..calm("CalmCells")
+            }),
+        ),
+        (
+            "BadGlow",
+            faulty(VersionPlan {
+                species: species_rows(&[("Flare", "FlareOwner")]),
+                population: population(&["Flare"]),
                 ..calm("CalmCells")
             }),
         ),
@@ -741,7 +785,7 @@ fn bad_rooms() -> Vec<(&'static str, RoomPlan)> {
         (
             "BadScreens",
             faulty(VersionPlan {
-                screens: VersionScreens::Own(vec![ScreenKind::Open]),
+                screens: ScreensAtStart::Preset(vec![ScreenKind::Open]),
                 ..calm("CalmCells")
             }),
         ),
@@ -770,7 +814,7 @@ fn bad_rooms() -> Vec<(&'static str, RoomPlan)> {
             RoomPlan {
                 size: Pair { x: 8, y: 7 },
                 ..faulty(VersionPlan {
-                    screens: VersionScreens::Own(vast_screens),
+                    screens: ScreensAtStart::Preset(vast_screens),
                     ..calm("CalmCells")
                 })
             },
@@ -881,7 +925,7 @@ fn content() -> LoaderContent {
                 switched_on: set_of([Beam::Wave]),
                 colours: colours("WaveBeam"),
             }],
-            suits: SuitColours {
+            suits: LoaderSuitColours {
                 power: colours("PowerSuit"),
                 varia: colours("VariaSuit"),
                 gravity: colours("GravitySuit"),
@@ -902,10 +946,6 @@ fn content() -> LoaderContent {
 
 const FIRST_RANDOM: u16 = 19;
 const BASE_SPLIT: ViewSplit = ViewSplit::HudAbove(ScreenLines(20));
-
-fn old_palette() -> Palette {
-    Palette([Colour::new(OLD_COLOUR).unwrap(); PALETTE_SLOTS])
-}
 
 fn old_screens() -> Screens {
     Screens {
@@ -1120,12 +1160,11 @@ fn families_answer(plan: &VersionPlan, population: &Population) -> FamiliesAnswe
         }
         let glow_name = format!("{name}Glow");
         if GLOWS.contains(&glow_name.as_str()) {
-            let over = plan
-                .species
-                .iter()
-                .find(|listed| listed.species == species(name))
-                .unwrap()
-                .owner;
+            let over = if name == "Flare" {
+                owner(STRAY_OWNER)
+            } else {
+                species_owner(Some(plan), name)
+            };
             colours.push(ColourRun {
                 over,
                 colours: glow(&glow_name),
@@ -1236,12 +1275,37 @@ fn run(vector: &Vector, content: &LoaderContent) -> Outcome {
     outcome
 }
 
+const BUILT_PARTS: &[&str] = &[
+    "RoomLoadChoosesVersion",
+    "RoomLoadLaysOutCells",
+    "RoomLoadMapsRoom",
+    "RoomLoadResetsView",
+];
+const TILES_PARTS: &[&str] = &["RoomLoadFetchesTiles"];
+const CONTENTS_PARTS: &[&str] = &["RoomLoadAsksMusic", "RoomLoadLetsGo", "RoomLoadSetsUp"];
+/// The parts the families' answer finishes: their colours and her suit's, and the actors.
+const ANSWERED_PARTS: &[&str] = &["RoomLoadColours", "RoomLoadPlacesActors"];
+
+/// The spec's parts each answered call has made ready (`PassageLoad`), alphabetically.
 fn done(state: Option<&RoomLoadState>) -> Vec<String> {
-    let mut parts: Vec<String> = state
+    let answered: &[&[&str]] = match state.map(|state| state.ready) {
+        None | Some(LoadReady::Nothing | LoadReady::LinesGone) => &[],
+        Some(LoadReady::RoomBuilt(_)) => &[BUILT_PARTS],
+        Some(LoadReady::Tiles(_)) => &[BUILT_PARTS, TILES_PARTS],
+        Some(LoadReady::Contents {
+            families: FamiliesStand::Awaited,
+            ..
+        }) => &[BUILT_PARTS, TILES_PARTS, CONTENTS_PARTS],
+        Some(LoadReady::Contents {
+            families: FamiliesStand::Answered,
+            ..
+        }) => &[BUILT_PARTS, TILES_PARTS, CONTENTS_PARTS, ANSWERED_PARTS],
+    };
+    let mut parts: Vec<String> = answered
         .iter()
-        .flat_map(|state| state.ready.parts())
-        .filter(|&(_, ready)| ready)
-        .map(|(part, _)| format!("RoomLoad{part:?}"))
+        .copied()
+        .flatten()
+        .map(|&part| part.to_owned())
         .collect();
     parts.sort();
     parts
@@ -1339,15 +1403,13 @@ fn colours_now(
     expected: &ColoursRecord,
     plan: Option<&VersionPlan>,
 ) -> Vec<(String, String, String)> {
-    let sets = owner_sets();
     let owners = match expected {
         ColoursRecord::Listed(owners) => owners,
         ColoursRecord::Named(name) => {
             assert_eq!(name, OLD);
-            let old = Palette([Colour::new(OLD_COLOUR).unwrap(); PALETTE_SLOTS]);
             return vec![(
                 "every set".to_owned(),
-                format!("{:?}", old.0),
+                format!("{:?}", old_palette().0),
                 format!("{:?}", palette.0),
             )];
         }
@@ -1359,18 +1421,23 @@ fn colours_now(
                 RowRecord::One(name) => core::slice::from_ref(name),
                 RowRecord::Layers(layers) => layers.as_slice(),
             };
-            let (owner_of, wanted) = match key.as_str() {
-                "tiles" => (ColourOwner::Tiles, tiles_expected(&layers[0])),
-                "beam" => (ColourOwner::Beam, layered(layers)),
-                "suit" => (ColourOwner::Suit, layered(layers)),
-                "flashing" => (ColourOwner::Flashing, layered(layers)),
-                "common" => (ColourOwner::Common, layered(layers)),
-                species_name => (species_owner(plan, species_name), layered(layers)),
+            let owner_of = match key.as_str() {
+                "tiles" => ColourOwner::Tiles,
+                "beam" => ColourOwner::Beam,
+                "suit" => ColourOwner::Suit,
+                "flashing" => ColourOwner::Flashing,
+                "common" => ColourOwner::Common,
+                species_name => species_owner(plan, species_name),
+            };
+            let wanted = if owner_of == ColourOwner::Tiles {
+                tiles_expected(&layers[0])
+            } else {
+                layered(owner_of, layers)
             };
             (
                 key.clone(),
                 format!("{wanted:?}"),
-                format!("{:?}", palette.of_owner(&sets, owner_of)),
+                format!("{:?}", shown_by(palette, owner_of)),
             )
         })
         .collect()
@@ -1378,9 +1445,9 @@ fn colours_now(
 
 fn tiles_expected(name: &str) -> Vec<Colour> {
     if name == OLD {
-        return vec![Colour::new(OLD_COLOUR).unwrap(); TILE_COLOUR_SETS.strict_mul(ROW_COLOURS)];
+        return shown_by(&old_palette(), ColourOwner::Tiles);
     }
-    tile_colours(name).iter().flat_map(|set| set.0).collect()
+    tile_colours(name).colours()
 }
 
 fn species_owner(plan: Option<&VersionPlan>, name: &str) -> ColourOwner {
@@ -1499,10 +1566,10 @@ fn check_layout(after: &After, outcome: &Outcome, content: &LoaderContent, found
     }
     if let Some(camera) = &after.camera {
         let [across, down] = camera.size;
-        let run = match &plan_of(content, outcome.state.as_ref()).screens {
-            VersionScreens::Table(kinds) => kinds.to_vec(),
-            VersionScreens::Own(own) => own.clone(),
-        };
+        let run = plan_of(content, outcome.state.as_ref())
+            .screens
+            .kinds()
+            .to_vec();
         let expected =
             camera::Room::new(run, Pair { x: across, y: down }, heights(camera.heights)).unwrap();
         found.check(
@@ -1602,14 +1669,11 @@ fn givings_now(outcome: &Outcome) -> Vec<&Population> {
 
 fn check_actors(after: &After, outcome: &Outcome, found: &mut Found) {
     if let Some(actors) = &after.actors {
+        let givings = givings_now(outcome);
         if let Some(old) = &actors.old {
-            let gone = outcome
-                .seen
-                .events
-                .contains(&RoomLoadEvent::Clearing(Clearing::Whole));
+            let gone = !givings.is_empty();
             found.check("actors old", old, if gone { "Gone" } else { "Kept" });
         }
-        let givings = givings_now(outcome);
         if let Some(placed) = &actors.placed {
             let actual: Vec<&str> = givings
                 .iter()
@@ -1685,10 +1749,24 @@ fn every_vector_passes() {
 #[test]
 fn owners_sharing_a_set_show_the_colours_laid_last() {
     let sets = owner_sets();
-    let mut palette = Palette([Colour::new(OLD_COLOUR).unwrap(); PALETTE_SLOTS]);
+    let mut palette = old_palette();
     let (vent, hatch) = (owner("VentOwner"), owner("HatchOwner"));
-    palette.lay_owned(&sets, vent, ColourInRow::FIRST, &colours("VentColours").0);
-    palette.lay_owned(&sets, hatch, ColourInRow::FIRST, &colours("HatchColours").0);
-    assert_eq!(palette.of_owner(&sets, vent), &colours("HatchColours").0);
-    assert_eq!(palette.of_owner(&sets, hatch), &colours("HatchColours").0);
+    palette.lay(&sets, vent, &colours("VentColours").0).unwrap();
+    palette
+        .lay(&sets, hatch, &colours("HatchColours").0)
+        .unwrap();
+    assert_eq!(shown_by(&palette, vent), colours("HatchColours").0);
+    assert_eq!(shown_by(&palette, hatch), colours("HatchColours").0);
+}
+
+#[test]
+fn a_lay_over_an_owner_with_no_set_lays_nothing() {
+    let mut palette = old_palette();
+    let stray = owner(STRAY_OWNER);
+    assert!(
+        palette
+            .lay(&owner_sets(), stray, &glow("FlareGlow"))
+            .is_err()
+    );
+    assert_eq!(palette, old_palette());
 }

@@ -1397,19 +1397,14 @@ fn placement(row: &PlacementRow) -> Placement {
     }
 }
 
-fn screens_at_start(row: &RoomScreensRow) -> ScreensAtStart {
+fn screens_at_start(row: &RoomScreensRow) -> (ScreensSize, ScreensAtStart) {
     let size = ScreensSize::new(row.across, row.down).expect("a room's size in screens");
-    match (&row.table, &row.preset) {
-        (Some(table), None) => ScreensAtStart::Table {
-            size,
-            kinds: fifty(screen_kinds(table)),
-        },
-        (None, Some(preset)) => ScreensAtStart::Preset {
-            size,
-            own: screen_kinds(preset),
-        },
+    let screens = match (&row.table, &row.preset) {
+        (Some(table), None) => ScreensAtStart::Table(fifty(screen_kinds(table))),
+        (None, Some(preset)) => ScreensAtStart::Preset(screen_kinds(preset)),
         _ => panic!("room_screens gives a table or a preset"),
-    }
+    };
+    (size, screens)
 }
 
 fn moving(she: Option<&SheRow>) -> Set<Motion> {
@@ -1435,15 +1430,17 @@ fn start_room(state: &mut State, frame: &FrameRow) {
     if frame.placements.is_none() && frame.room_screens.is_none() {
         return;
     }
-    let screens = frame.room_screens.as_ref().map_or_else(
-        || ScreensAtStart::Preset {
-            size: state.screens.size,
-            own: state.screens.kinds.to_vec(),
+    let (size, screens) = frame.room_screens.as_ref().map_or_else(
+        || {
+            (
+                state.screens.size,
+                ScreensAtStart::Preset(state.screens.kinds.to_vec()),
+            )
         },
         screens_at_start,
     );
     let placements: Vec<Placement> = frame.placements.iter().flatten().map(placement).collect();
-    state.start_screens(&screens);
+    state.start_screens(size, &screens);
     state
         .start_placements(&placements)
         .expect("placements in the room");

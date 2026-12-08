@@ -6,7 +6,8 @@ use render::light::{FadeCount, Level, ScreenLight};
 use render::{Colour, PALETTE_SLOTS, Palette, ROW_COLOURS, RowColours};
 use scenes::arrival::state::{ArrivalStage, ArrivalState, PauseFrames, StatusBarWait};
 use scenes::arrival::{
-    ArrivalReport, LoadingNews, NewGameStart, Rules, Start, SuitColours, a_new_game_begins, step,
+    ArrivalReport, ArrivalSuitColours, LoadingNews, NewGameStart, Rules, Start, a_new_game_begins,
+    step,
 };
 use serde::Deserialize;
 use types::{Facing, Pair, Set, StationId};
@@ -383,7 +384,7 @@ fn run_frame(vector: &Vector, mut state: ArrivalState) -> Vec<String> {
         .as_ref()
         .map_or(Rules::REFERENCE, |row| Rules { rhythm: row.rhythm });
     let inputs = vector.inputs.as_ref();
-    let suit = SuitColours(row_colours(inputs.and_then(|row| row.suit.as_ref())));
+    let suit = ArrivalSuitColours(row_colours(inputs.and_then(|row| row.suit.as_ref())));
     let goal_before = goal(inputs.and_then(|row| row.colours.as_ref()));
     let report = step(
         &mut state,
