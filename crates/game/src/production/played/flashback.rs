@@ -52,12 +52,12 @@ pub fn draw(state: &EncounterState, art: &Scene, camera: Pair<Px>) -> SpriteDraw
     draw
 }
 
-/// The palette's first sprite row, past the backgrounds' eight.
-const SPRITE_ROWS_FROM: usize = 8;
-
 pub fn publish_flash(palette: &mut Palette, flash: FlashRow) {
     let rows = palette.0.as_chunks_mut::<ROW_COLOURS>().0.iter_mut();
-    if let Some(row) = rows.skip(SPRITE_ROWS_FROM).nth(usize::from(flash.sprite.0)) {
+    if let Some(row) = rows
+        .skip(crate::production::room_loading::SPRITE_ROWS_FROM)
+        .nth(usize::from(flash.sprite.0))
+    {
         *row = flash.row_colours().0;
     }
 }

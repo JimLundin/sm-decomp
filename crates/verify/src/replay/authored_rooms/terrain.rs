@@ -258,7 +258,7 @@ fn block_at(world: &MovementWorld, [x, y]: [u16; 2]) -> Block {
     world.span(Span::one(GridCell::new(x, y).unwrap()))().unwrap()
 }
 
-fn load(case: &Terrain) -> Result<passage::Room, LoadFault> {
+fn load(case: &Terrain) -> Result<passage::Room, game::production::played::Fault> {
     let [width, height] = case.size;
     let (mut rooms, mut room) = super::authored_room(width, height);
     assert_eq!(case.version, "HallOpen");
@@ -327,9 +327,9 @@ pub(super) fn run(case: &Terrain) {
     if case.refused {
         assert!(matches!(
             loaded,
-            Err(LoadFault::Content(
+            Err(game::production::played::Fault::Load(LoadFault::Content(
                 game::content::loader::ContentFault::Slope
-            ))
+            )))
         ));
         return;
     }

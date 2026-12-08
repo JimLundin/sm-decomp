@@ -132,8 +132,6 @@ impl State {
         self.placement = door::block_script_turn(self.placement);
     }
 
-    /// The contents call's rest, after the load's setup: the shaft's rotation seeds from the
-    /// view the entrance's rule left, the setup's door placement is held, and the haze shows.
     pub fn fetched(
         &mut self,
         setup: Setup,

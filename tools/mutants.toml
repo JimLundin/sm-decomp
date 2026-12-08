@@ -319,60 +319,12 @@ after = "self.camera = self.camera;"
 case = "played chain-any-0003-DFD7 0 41"
 
 [[fault]]
-name = "played-room-tileset-colours-shifted"
-responsibility = "played"
-file = "crates/game/src/production/room_loading.rs"
-before = "for (slot, colour) in goal.iter_mut().zip(colours) {"
-after = "for (slot, colour) in goal.iter_mut().zip(colours.skip(1)) {"
-case = "played chain-any-0003-DFD7 0 257"
-
-[[fault]]
-name = "played-contents-beam-not-shown"
-responsibility = "played"
-file = "crates/game/src/production/room_loading.rs"
-before = "set(&mut screen, SpriteRow::BEAM, 0, &beam.0);"
-after = "set(&mut goal, SpriteRow::BEAM, 0, &beam.0);"
-case = "played chain-any-0003-DFD7 0 300"
-
-[[fault]]
-name = "played-contents-flash-is-common"
-responsibility = "played"
-file = "crates/game/src/production/room_loading.rs"
-before = "set(&mut goal, SpriteRow::FLASH, 0, &rooms.actors.flash.0);"
-after = "set(&mut goal, SpriteRow::FLASH, 0, &rooms.actors.common.0);"
-case = "played chain-any-0003-DFD7 0 300"
-
-[[fault]]
-name = "played-contents-common-is-flash"
-responsibility = "played"
-file = "crates/game/src/production/room_loading.rs"
-before = "set(&mut goal, SpriteRow::COMMON, 0, &rooms.actors.common.0);"
-after = "set(&mut goal, SpriteRow::COMMON, 0, &rooms.actors.flash.0);"
-case = "played chain-any-0003-DFD7 0 300"
-
-[[fault]]
-name = "played-contents-species-wrong-row"
-responsibility = "played"
-file = "crates/game/src/production/room_loading.rs"
-before = "set(&mut goal, loaded.row, 0, &own.0);"
-after = "set(&mut goal, SpriteRow::COMMON, 0, &own.0);"
-case = "played chain-any-0003-DFD7 0 300"
-
-[[fault]]
 name = "played-contents-doors-escape-set"
 rule = "boss-ceres-ridley/TheDoorsColours"
 responsibility = "played"
 file = "crates/game/src/production/room_loading.rs"
 before = "ColourSet::Calm => &actors.ceres_doors.calm,"
 after = "ColourSet::Calm => &actors.ceres_doors.escape,"
-case = "played chain-any-0003-DFD7 0 300"
-
-[[fault]]
-name = "played-contents-suit-varia"
-responsibility = "played"
-file = "crates/game/src/production/room_loading.rs"
-before = "&suits.power"
-after = "&suits.varia"
 case = "played chain-any-0003-DFD7 0 300"
 
 [[fault]]
@@ -589,14 +541,6 @@ responsibility = "played"
 file = "crates/game/src/production/played/ridley.rs"
 before = "station::Running::Passage => (true, None),"
 after = "station::Running::Passage => (false, None),"
-case = "played chain-any-0005-E06B 0 320"
-
-[[fault]]
-name = "played-ridley-room-colours-shifted"
-responsibility = "played"
-file = "crates/game/src/production/room_loading.rs"
-before = "GoalColours::RoomContent => set(goal, row, 0, own),"
-after = "GoalColours::RoomContent => set(goal, row, 1, own),"
 case = "played chain-any-0005-E06B 0 320"
 
 [[fault]]
@@ -918,14 +862,6 @@ after = "finished: FinishedFrames(state.frame.finished_frames.wrapping_add(1)),"
 case = "played chain-any-0007-E06B 0 258"
 
 [[fault]]
-name = "played-return-fetch-installs-during-graphics"
-responsibility = "played"
-file = "crates/game/src/production/played/passage.rs"
-before = "if loaded.awaiting_actors && passing.actor_fetch == ActorFetch::Place {"
-after = "if loaded.awaiting_actors && !matches!(passing.actor_fetch, ActorFetch::Clearing(_)) {"
-case = "played chain-any-0006-E0B5 1690 1781"
-
-[[fault]]
 name = "played-return-passage-drops-carried-position"
 responsibility = "played"
 file = "crates/game/src/production/played.rs"
@@ -972,7 +908,7 @@ name = "played-status-bar-leaves-her-block-goal"
 rule = "screens-arrival/TheStatusBarGoesUp"
 responsibility = "played"
 file = "crates/game/src/production/played/arrival.rs"
-before = "            self.palette.goal = up.goal.0;"
+before = "            self.palette.target.0 = up.goal.0;"
 after = "            let _ = up;"
 case = "played any-ceres-arrival 0 222"
 
@@ -1130,15 +1066,6 @@ file = "crates/game/src/production/played/station.rs"
 before = "            actors::ceres::run_vents(vent, camera, her.as_ref(), &self.rules.ceres)"
 after = "            actors::ceres::run_vents(vent, camera, her.as_ref().filter(|_| false), &self.rules.ceres)"
 case = "played chain-any-0009-DFD7 0 199"
-
-[[fault]]
-name = "played-steam-reuses-placement-seed"
-rule = "boss-ceres-ridley/VentPlaced"
-responsibility = "played"
-file = "crates/game/src/production/room_loading.rs"
-before = "vents.push(Vent::place(facing, vent.position, drawn.number.0));"
-after = "vents.push(Vent::place(facing, vent.position, random.number.0));"
-case = "played chain-any-0008-E021 0 263"
 
 [[fault]]
 name = "cinematic-missile-second-draw-omitted"
@@ -1971,9 +1898,10 @@ rule = "samus-movement/GetawayTravels"
 name = "getaway-locked-door-omitted"
 responsibility = "movement"
 file = "crates/game/src/production/played/samus.rs"
-before = '''    let world = super::ceres_doors::WithDoors::new(&inputs.geometry, &blocking);'''
+before = '''    let world =
+        super::ceres_doors::WithDoors::new(geometry.terrain(), geometry.enemies(), &blocking);'''
 after = '''    let _ = blocking;
-    let world = super::ceres_doors::WithDoors::new(&inputs.geometry, &[]);'''
+    let world = super::ceres_doors::WithDoors::new(geometry.terrain(), geometry.enemies(), &[]);'''
 case = "movement/getaway-shove-door"
 rule = "samus-movement/GetawayTravels"
 
@@ -2063,8 +1991,8 @@ name = "ridley-warning-glow-withheld"
 rule = "boss-ceres-ridley/WarningGlow"
 responsibility = "played"
 file = "crates/game/src/production/played/warning.rs"
-before = "        *palette\n            .screen\n            .get_mut(position)\n            .ok_or(Fault::RidleyWarning)? = colour;"
-after = "        if output.glow.len() != 3 {\n            *palette\n                .screen\n                .get_mut(position)\n                .ok_or(Fault::RidleyWarning)? = colour;\n        }"
+before = "        *palette\n            .current\n            .0\n            .get_mut(position)\n            .ok_or(Fault::RidleyWarning)? = colour;"
+after = "        if output.glow.len() != 3 {\n            *palette\n                .current\n                .0\n                .get_mut(position)\n                .ok_or(Fault::RidleyWarning)? = colour;\n        }"
 case = "played chain-any-0006-E0B5 0 3149"
 
 [[fault]]
@@ -2099,8 +2027,8 @@ case = "played chain-any-0010-DF8D 0 518"
 name = "played-return-retains-ridley-slot"
 responsibility = "played"
 file = "crates/game/src/production/played/station.rs"
-before = "        if had_head && self.actors.head.is_none() {\n            self.ridley = None;\n            self.warning = None;"
-after = "        if had_head && self.actors.head.is_none() {\n            self.warning = None;"
+before = "            self.ridley = placed.ridley.map(|placing| placing.ridley);"
+after = "            self.ridley = placed.ridley.map(|placing| placing.ridley).or(self.ridley.take());"
 case = "played chain-any-0006-E0B5 1270 2855"
 
 [[fault]]

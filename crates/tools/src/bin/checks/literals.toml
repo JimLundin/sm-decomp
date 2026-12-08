@@ -141,8 +141,7 @@
 "fn show_flyby" = { "15" = 1 }
 
 ["crates/game/src/production/room_loading.rs"]
-"const SPRITE_ROW" = { "8" = 1 }
-"fn map_room" = { "16" = 1 }
+"const SPRITE_ROWS_FROM" = { "8" = 1 }
 
 ["crates/game/src/production/weapons.rs"]
 "const BLOCKS_PER_SCREEN" = { "16" = 1 }

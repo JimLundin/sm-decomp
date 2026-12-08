@@ -290,8 +290,6 @@ pub fn start(
     }
 }
 
-/// Her suit's set as the arrival lays it: the set's first colour, which shows nothing, black,
-/// then the colours her worn suit shows.
 fn suit(content: &Content, inventory: &session::progress::Inventory) -> ArrivalSuitColours {
     let worn = content.loader.her.suits.worn(&inventory.items_switched_on);
     let mut row = render::RowColours([render::Colour::BLACK; render::ROW_COLOURS]);

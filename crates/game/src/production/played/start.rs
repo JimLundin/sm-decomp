@@ -122,8 +122,6 @@ pub(super) fn new_file_health(energy: u16) -> Result<player::health::State, Faul
     Ok(player::health::State::start_of_play(energy))
 }
 
-/// What a start's load reads: the room loader's content, the sets each colour owner takes, the
-/// families' colours and the cartridge's rooms its encoders upload from.
 #[derive(Clone, Copy)]
 pub struct StartContent<'a> {
     pub content: &'a rooms::loader::LoaderContent,
@@ -141,7 +139,6 @@ struct Started {
 }
 
 impl Started {
-    /// The station start's load, in one turn, and the families' answer to its population.
     fn load(
         content: &StartContent<'_>,
         room: Room,

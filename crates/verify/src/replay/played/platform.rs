@@ -60,8 +60,6 @@ pub(in crate::replay) const fn finished(record: &FrameRecord) -> bool {
     matches!(record.cut, Cut::NmiReturn(nmi) if matches!(nmi.kind, NmiKind::Requested))
 }
 
-/// Whether the cut falls inside the original's work on a passage's contents (`$82:E4A9`), where
-/// the old room's actors are part-way cleared and the next room's part-way placed.
 pub(super) fn inside_contents_work(record: &FrameRecord) -> Result<bool, Outcome> {
     let read = |offset| {
         word(
@@ -75,7 +73,6 @@ pub(super) fn inside_contents_work(record: &FrameRecord) -> Result<bool, Outcome
     Ok(!finished(record) && read(0x0998)? == 11 && read(0x099c)? == 0xe4a9)
 }
 
-/// Where the cut leaves the original's contents work with the room's actors.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum ActorFetch {
     Clearing(usize),

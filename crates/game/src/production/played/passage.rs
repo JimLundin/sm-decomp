@@ -28,8 +28,6 @@ pub struct Room {
 pub struct RoomCheckpoint(Vec<u8>);
 
 impl Room {
-    /// The room a start loads over: one cell and the screens carried from before, which the
-    /// load lays out afresh.
     #[must_use]
     pub fn before_start(kinds: [types::ScreenKind; tilemap::SCREEN_COUNT]) -> Option<Self> {
         let cell = types::room_cell::RoomCell {
@@ -119,7 +117,6 @@ pub struct PassageAudio {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct State {
     pub doors: Doors,
-    /// The room load the held doorway's passage drives.
     pub load: Option<RoomLoadState>,
     pub room: Room,
     pub station: types::StationId,
@@ -339,8 +336,6 @@ impl super::State {
         Ok(loaded)
     }
 
-    /// One turn of the held doorway's room load on the passage's call, and, when it gives the
-    /// population, the families' answer on a second turn of the same frame.
     pub(super) fn load(
         &self,
         report: &rooms::doors::Report,
@@ -423,19 +418,16 @@ impl super::State {
     }
 }
 
-/// A room load's State and what its turns lay over.
-pub(super) struct Turns<'p> {
-    pub(super) load: RoomLoadState,
-    pub(super) room: Room,
-    pub(super) map: hud::Room,
-    pub(super) palette: &'p mut Palettes,
-    pub(super) random: &'p mut shared_random::RandomSequence,
+pub struct Turns<'p> {
+    pub load: RoomLoadState,
+    pub room: Room,
+    pub map: hud::Room,
+    pub palette: &'p mut Palettes,
+    pub random: &'p mut shared_random::RandomSequence,
 }
 
 impl Turns<'_> {
-    /// One turn of the load and, when it gives the population, the families' answer on a second
-    /// turn, after `set_up` finishes what the contents' setup leaves to game.
-    pub(super) fn run(
+    pub fn run(
         &mut self,
         turn: &LoadTurn<'_>,
         entered: Option<types::DoorwayId>,
@@ -478,10 +470,8 @@ impl Turns<'_> {
     }
 }
 
-/// What game takes from a turn's events: the encoders' uploads, the setup's door and the
-/// families' answer to the population.
 #[derive(Default)]
-pub(super) struct Taken {
+pub struct Taken {
     pub(super) uploads: Option<data::id::TilesetId>,
     setup: Option<RoomSetup>,
     pub(super) placed: Option<Placed>,
@@ -489,8 +479,6 @@ pub(super) struct Taken {
 }
 
 impl Taken {
-    /// Takes the events and gives the population the families answer. The old room's actors
-    /// go whole as the answer's arrive (`Clearing::Whole` comes with every population).
     fn take(
         &mut self,
         events: &[RoomLoadEvent],
@@ -541,7 +529,6 @@ pub(super) struct Loaded {
     pub(super) taken: Taken,
 }
 
-/// The families' answer, as the station takes it.
 pub(super) struct Placed {
     pub(super) actors: StationActors,
     pub(super) station: actors::ceres::StationProgress,
@@ -593,8 +580,6 @@ impl Taken {
     }
 }
 
-/// The places in the population the mounted vents take, which the shaft's picture draws them
-/// by: the population gives its entries in the order of the cartridge's slots.
 fn mounted_slots(population: &actors::Population) -> Vec<usize> {
     use actors::ceres::{CeresEntry, VentMount};
     (0..)

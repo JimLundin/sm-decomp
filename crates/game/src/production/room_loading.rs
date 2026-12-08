@@ -70,7 +70,6 @@ pub fn arrival(world: &World, through: DoorwayId) -> Result<rooms::doors::Arriva
     })
 }
 
-/// The cartridge's version of a destination the load chose.
 #[must_use]
 pub fn version(world: &World, destination: RoomVersion) -> Option<&world::Version> {
     let room = world.room(data::id::RoomId(destination.room.0))?;
@@ -81,7 +80,8 @@ pub fn version(world: &World, destination: RoomVersion) -> Option<&world::Versio
     room.version(place)
 }
 
-/// Lays the doors' colours over the palette row the cartridge gives their palette.
+pub(crate) const SPRITE_ROWS_FROM: usize = 8;
+
 pub(crate) fn door_goal(
     colours: actors::ceres::DoorColours,
     actors: &data::assets::actors::Actors,
@@ -98,9 +98,8 @@ pub(crate) fn door_goal(
         DoorPalette::Doors => SpriteRow::CERES_DOORS,
         DoorPalette::Own => SpriteRow::RIDLEY_DOOR,
     };
-    let sprite_rows_from = 8;
     let rows = goal.as_chunks_mut::<ROW_COLOURS>().0.iter_mut();
-    if let Some(target) = rows.skip(sprite_rows_from).nth(usize::from(row.get())) {
+    if let Some(target) = rows.skip(SPRITE_ROWS_FROM).nth(usize::from(row.get())) {
         for (place, &colour) in target.iter_mut().skip(1).zip(shades) {
             *place = colour;
         }
