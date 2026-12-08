@@ -158,7 +158,7 @@ The room state a play load sets, and the step that sets it. Nothing else of the 
 | the version | `ChooseVersion` | the loader |
 | the doorway she came in by, or the start's entrance | the load's kind, from its first turn | the loader; the passage reads its own held door |
 | the cells, the door exits and the slopes resolved | `LayOutCells` | `tilemap` |
-| the room's packed slopes, which the shaft's turning reads | `LayOutCells` | the shaft entry: a type to add, `rooms::shaft_entry::PackedSlopes`, owner world-shaft-entry (a gap until that spec states it) |
+| the room's packed slopes, which the shaft's turning reads | `LayOutCells` | the shaft entry: `tilemap::PackedSlopes`, owner world-shaft-entry (a gap until that spec states it) |
 | the screens' kinds | `LayOutCells` | `tilemap` |
 | the camera's room, a room built | `LayOutCells` | the camera reads the loader's |
 | the door cells | `LayOutCells` | the passage |
