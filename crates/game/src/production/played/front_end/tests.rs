@@ -4,12 +4,18 @@ use super::{
 };
 use render::light::{Level, ScreenLight};
 use scenes::boot::{DriverUpload, FinishedFrames, PowerOnStage};
-use scenes::intro::{IntroContent, TrackReply};
+use scenes::intro::IntroContent;
 use scenes::title::TitleStage;
 use shared_random::{RandomNumber, RandomSequence};
 use types::file_select::Slot;
 use types::options::{FileBegins, Settings};
 use types::{ControllerButton, Set};
+
+const NONE_WAITS: sound::MusicReply = sound::MusicReply {
+    waiting: false,
+    set: None,
+    track: sound::MusicHeard::Silence,
+};
 
 struct NewGame;
 
@@ -42,8 +48,8 @@ impl Answers for Begins {
         NewGame.settled_random()
     }
 
-    fn track(&self) -> TrackReply {
-        TrackReply::NoneWaits
+    fn music(&self) -> Option<sound::MusicReply> {
+        Some(NONE_WAITS)
     }
 
     fn file(&self) -> Option<FileStart> {
@@ -116,8 +122,8 @@ impl Answers for NewGame {
         }
     }
 
-    fn track(&self) -> TrackReply {
-        TrackReply::NoneWaits
+    fn music(&self) -> Option<sound::MusicReply> {
+        Some(NONE_WAITS)
     }
 
     fn file(&self) -> Option<FileStart> {
@@ -264,7 +270,7 @@ fn the_options_hand_on_to_the_intro_which_begins_on_the_next_frame() {
     assert_eq!(intro_stage(&state), Some(IntroStage::OpeningLoads));
     assert!(matches!(
         sounds.as_slice(),
-        [Sound::IntroMusic(_), Sound::IntroMusic(_)]
+        [Sound::Music(_), Sound::Music(_)]
     ));
     let State::Screens(screens) = &state else {
         panic!("the intro has not begun");
@@ -660,8 +666,8 @@ impl super::Platform for NewGame {
     fn settled_random(&self) -> RandomSequence {
         Answers::settled_random(self)
     }
-    fn track(&self) -> TrackReply {
-        Answers::track(self)
+    fn music(&self) -> Option<sound::MusicReply> {
+        Answers::music(self)
     }
 }
 

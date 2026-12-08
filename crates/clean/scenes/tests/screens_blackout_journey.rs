@@ -7,12 +7,13 @@ use render::light::{Level, ScreenLight};
 use render::{Colour, PALETTE_SLOTS, Palette};
 use scenes::blackout::{
     BlackoutCut, BlackoutPhase, BlackoutPicture, BlackoutState, BlackoutTimer, CountdownRuns,
-    DepartureHandoff, FinishedPasses, FlightRoute, Health, MUSIC_STOP_DELAY, OrdinaryHudInputs,
-    PassSprite, Reach, Request, RoomName, RoomPass, RoomWork, ShaftStage, SoundChannel,
-    StatusBarFrames, StatusBarStock, Surroundings, TimerActivity, TimerCentiseconds, TimerSprite,
-    WaitPasses, WorkPass, advance,
+    DepartureHandoff, FinishedPasses, FlightRoute, Health, OrdinaryHudInputs, PassSprite, Reach,
+    Request, RoomName, RoomPass, RoomWork, ShaftStage, SoundChannel, StatusBarFrames,
+    StatusBarStock, Surroundings, TimerActivity, TimerCentiseconds, TimerSprite, WaitPasses,
+    WorkPass, advance,
 };
 use scenes::zebes::content::SubtitleChoice;
+use sound::{MusicChange, MusicDelay, MusicRequest};
 use types::landing_load::Destination;
 use types::options::Language;
 use types::save_files::ExploredCells;
@@ -172,7 +173,10 @@ fn the_scene_runs_from_the_reach_to_the_dispatch() {
         advance(&mut state, BlackoutCut::SaveCompleted),
         vec![
             Request::FinishSaveWrite,
-            Request::StopMusic(MUSIC_STOP_DELAY),
+            Request::Music(MusicRequest {
+                change: MusicChange::Silence,
+                delay: MusicDelay::Usual,
+            }),
             Request::Silence(SoundChannel::One),
             Request::Silence(SoundChannel::Two),
             Request::Silence(SoundChannel::Three),

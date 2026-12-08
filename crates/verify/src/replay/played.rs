@@ -58,8 +58,8 @@ use game::production::played;
 use game::production::played::front_end::ModeKind;
 use oracle_record::FrameRecord;
 use platform::{
-    Controller, fetch_under_way, fetching_contents, finished, music_ready, parity, polled,
-    sounds_sent,
+    Controller, fetch_under_way, fetching_contents, finished, music_ready, music_reply, parity,
+    polled, sounds_sent,
 };
 use rooms::doors::Doors;
 use std::path::Path;
@@ -1103,8 +1103,8 @@ impl<'a> Run<'a> {
                 actual.push(contact::actual("ridley.tail.hit", None));
                 actual.push(ridley::swish(false));
             }
-            if let Some(run) = outputs.ridley {
-                actual.extend(ridley::retreat::actual(&self.state, Some(&run)));
+            if let Some(run) = &outputs.ridley {
+                actual.extend(ridley::retreat::actual(&self.state, Some(run)));
                 if let Some(effects) = run.getaway {
                     actual.extend(self.drawing.actual(&self.state, effects)?);
                 }
@@ -1117,7 +1117,10 @@ impl<'a> Run<'a> {
             expected.extend(quake::expected(
                 previous,
                 current,
-                outputs.ridley.is_some_and(|run| run.getaway.is_some()),
+                outputs
+                    .ridley
+                    .as_ref()
+                    .is_some_and(|run| run.getaway.is_some()),
             )?);
             actual.extend(quake::actual(&self.state, outputs.quake));
             if owns_vent_draws

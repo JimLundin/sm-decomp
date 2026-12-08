@@ -9,15 +9,19 @@ use render::light::{FadeCount, Level, ScreenLight};
 use render::plane::{PlaneAngle, PlanePose, PlaneZoom, transform};
 use scenes::clip::Clip;
 use scenes::flight::state::{
-    Drift, Drifter, DriftingSprite, FlightMusic, FlightSprites, FlightStage, Keystroke, LabelPlace,
-    Look, PieceOffset, RushSpeed, Scene, SceneSetup, SceneTurn, SpriteLooks, SpritePlacement,
-    SpriteWrap, StarRush, TuneDelay, TypedLetter, VortexLook, VortexProgram, VortexSprite,
+    Drift, Drifter, DriftingSprite, FlightSprites, FlightStage, Keystroke, LabelPlace, Look,
+    PieceOffset, RushSpeed, Scene, SceneSetup, SceneTurn, SpriteLooks, SpritePlacement, SpriteWrap,
+    StarRush, TypedLetter, VortexLook, VortexProgram, VortexSprite,
 };
 use scenes::flight::{
     Appearance, DrawnSprite, FlightReport, FlightView, Landing, PlaneOverflow, RandomDraws, Rules,
-    State, TrackReply, hands_on, step,
+    State, hands_on, step,
 };
 use serde::Deserialize;
+use sound::{
+    MusicChange, MusicDelay, MusicHeard, MusicPasses, MusicReply, MusicRequest, MusicSet,
+    MusicTrack,
+};
 use types::program::{At, Cursor, Frames, Program, Step, StepIndex};
 use types::{Fixed, Pair, fixed};
 
@@ -287,17 +291,25 @@ struct MusicRow {
     delay: u16,
 }
 
-fn music_request(row: &MusicRow) -> FlightMusic {
-    let delay = TuneDelay(row.delay);
-    match row.request.as_str() {
-        "LoadCeresFlightTune" => FlightMusic::LoadCeresFlightTune(delay),
-        "PlayCeresFlightTune" => FlightMusic::PlayCeresFlightTune(delay),
-        other => panic!("unknown music request {other}"),
+const USUAL_PASSES: u16 = 8;
+
+fn music_request(row: &MusicRow) -> MusicRequest {
+    MusicRequest {
+        change: match row.request.as_str() {
+            "LoadCeresFlightTune" => MusicChange::Set(MusicSet::CERES),
+            "PlayCeresFlightTune" => MusicChange::Track(MusicTrack::STATION_THEME),
+            other => panic!("unknown music request {other}"),
+        },
+        delay: if row.delay == USUAL_PASSES {
+            MusicDelay::Usual
+        } else {
+            MusicDelay::After(MusicPasses::new(row.delay).expect("a delay in range"))
+        },
     }
 }
 
-fn music_difference(output: Option<&OutputRow>, got: &[FlightMusic]) -> Option<String> {
-    let wanted: Vec<FlightMusic> = output
+fn music_difference(output: Option<&OutputRow>, got: &[MusicRequest]) -> Option<String> {
+    let wanted: Vec<MusicRequest> = output
         .and_then(|output| output.music.as_ref())
         .map_or_else(Vec::new, |rows| rows.iter().map(music_request).collect());
     (wanted != got).then(|| format!("music: expected {wanted:?}, got {got:?}"))
@@ -593,10 +605,12 @@ fn vectors() -> Vec<Vector> {
         .vector
 }
 
-fn queue_status(track_waits: bool) -> TrackReply {
-    use TrackReply::{NoneWaits, TrackWaits};
-
-    if track_waits { TrackWaits } else { NoneWaits }
+const fn queue_status(track_waits: bool) -> MusicReply {
+    MusicReply {
+        waiting: track_waits,
+        set: None,
+        track: MusicHeard::Silence,
+    }
 }
 
 fn run(vector: &Vector) -> Vec<String> {
@@ -627,7 +641,7 @@ fn run(vector: &Vector) -> Vec<String> {
             .as_ref()
             .expect("a frame's vector has a before"),
     );
-    let report = step(&mut actual, &scene, music, rules);
+    let report = step(&mut actual, &scene, &music, rules);
     assert_eq!(transform(actual.pose), report.plane, "{}", vector.id);
     let mut differences = Vec::new();
     if actual != expected {
@@ -818,11 +832,11 @@ fn flight_display_selects_picture() {
     });
     let mut state = State::begins();
     let origin = whole([56, 24]);
-    let mut finish = |queue| step(&mut state, &scene, queue, Rules::REFERENCE);
+    let mut finish = |queue: &MusicReply| step(&mut state, &scene, queue, Rules::REFERENCE);
     let waiting = queue_status(true);
     let ready = queue_status(false);
     for _ in 0..2 {
-        let report = finish(waiting);
+        let report = finish(&waiting);
         check_picture(
             &report,
             FlightView::GunshipPlane,
@@ -831,7 +845,7 @@ fn flight_display_selects_picture() {
             ScreenRow::Blanked,
         );
     }
-    let first_visible = finish(ready);
+    let first_visible = finish(&ready);
     check_picture(
         &first_visible,
         FlightView::GunshipPlane,
@@ -839,7 +853,7 @@ fn flight_display_selects_picture() {
         PlaneOverflow::Transparent,
         ScreenRow::Shown,
     );
-    let turned = finish(ready);
+    let turned = finish(&ready);
     check_picture(
         &turned,
         FlightView::GunshipPlane,
@@ -850,7 +864,7 @@ fn flight_display_selects_picture() {
     assert_ne!(first_visible.plane.matrix, turned.plane.matrix);
 
     for _ in 0..351 {
-        let flying = finish(ready);
+        let flying = finish(&ready);
         check_picture(
             &flying,
             FlightView::GunshipPlane,
@@ -859,7 +873,7 @@ fn flight_display_selects_picture() {
             ScreenRow::Shown,
         );
     }
-    let station = finish(ready);
+    let station = finish(&ready);
     check_picture(
         &station,
         FlightView::StationTiles,
@@ -869,7 +883,7 @@ fn flight_display_selects_picture() {
     );
     assert_eq!(station.sprites.len(), 1);
     for _ in 0..30 {
-        let fading = finish(ready);
+        let fading = finish(&ready);
         check_picture(
             &fading,
             FlightView::StationTiles,
@@ -878,7 +892,7 @@ fn flight_display_selects_picture() {
             ScreenRow::Shown,
         );
     }
-    let last = finish(ready);
+    let last = finish(&ready);
     check_picture(
         &last,
         FlightView::StationTiles,
@@ -909,7 +923,7 @@ fn vortex_spends_its_hold_outside_the_view() {
         (first, Frames::ONE, 12),
         (second, Frames::ONE, 13),
     ] {
-        let picture = step(&mut state, &scene, queue_status(false), Rules::REFERENCE);
+        let picture = step(&mut state, &scene, &queue_status(false), Rules::REFERENCE);
         let vortex = state.sprites.vortex.unwrap();
         assert_eq!(vortex.cursor, Some(on_show(show, remaining)));
         assert_eq!(vortex.motion.place.x, part(x, "0000"));
@@ -928,7 +942,7 @@ fn station_keeps_the_imported_origin() {
     state.brightness = ScreenLight::FULL;
     state.pose.zoom = PlaneZoom::held(8160);
     let ready = queue_status(false);
-    let flying = step(&mut state, &scene, ready, Rules::REFERENCE);
+    let flying = step(&mut state, &scene, &ready, Rules::REFERENCE);
     check_picture(
         &flying,
         FlightView::GunshipPlane,
@@ -936,7 +950,7 @@ fn station_keeps_the_imported_origin() {
         PlaneOverflow::Transparent,
         ScreenRow::Shown,
     );
-    let station = step(&mut state, &scene, ready, Rules::REFERENCE);
+    let station = step(&mut state, &scene, &ready, Rules::REFERENCE);
     check_picture(
         &station,
         FlightView::StationTiles,

@@ -115,7 +115,7 @@ impl super::State {
 
     pub(super) fn meet_the_boss(
         &mut self,
-        placing: RidleyPlacing,
+        placing: &RidleyPlacing,
         content: &Content,
         rules: &Rules,
     ) {

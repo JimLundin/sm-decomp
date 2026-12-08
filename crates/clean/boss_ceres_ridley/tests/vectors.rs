@@ -16,6 +16,18 @@ use crate::support::warning::{
 use core::num;
 use core::num::Wrapping;
 
+use sound::{MusicChange, MusicDelay, MusicRequest, MusicTrack};
+
+const RIDLEY_PLACED_MUSIC: MusicRequest = MusicRequest {
+    change: MusicChange::Silence,
+    delay: MusicDelay::Usual,
+};
+
+const BODY_FADES_IN_MUSIC: MusicRequest = MusicRequest {
+    change: MusicChange::Track(MusicTrack::STATION_THEME),
+    delay: MusicDelay::Usual,
+};
+
 use boss_ceres_ridley::{
     ActorPosition, ActorsFrame, Clearing, FlybyRequests, FrameHit, FrameStart, HeadActor,
     HerPresence, OverlayTurn, OwnTurns, PlacedWalls, RidleyColours, RidleyTurn, RoomActor,
@@ -1578,7 +1590,7 @@ fn ridley_placed(vector: &Vector) -> RidleyAfter {
     RidleyAfter {
         present: Some(true),
         boss: Some(placing.boss == Boss::CeresRidley),
-        music_stops: Some(true),
+        music_stops: Some(placing.music == RIDLEY_PLACED_MUSIC),
         shake_stops: Some(true),
         stage_calm: Some(placing.stage == Stage::Calm),
         room_colours: Some(true),
@@ -1679,7 +1691,7 @@ fn flight_after(run: &RidleyRun, vector: &Vector) -> RidleyAfter {
         tangible: Some(ridley.phase.tangible()),
         moving: Some(ridley.phase.moving()),
         roaring: Some(ridley.phase.roaring()),
-        music: Some(run.music.is_some()),
+        music: Some(run.music.as_ref() == Some(&BODY_FADES_IN_MUSIC)),
         roar: Some(run.roar.is_some()),
         held: ridley.baby.position.map(point_row),
         bound: run.bound.map(bound_name),
@@ -1769,7 +1781,7 @@ fn ridley_run(vector: &Vector) -> RidleyAfter {
         tangible: Some(phase.tangible()),
         moving: Some(phase.moving()),
         roaring: Some(phase.roaring()),
-        music: Some(run.music.is_some()),
+        music: Some(run.music.as_ref() == Some(&BODY_FADES_IN_MUSIC)),
         roar: Some(run.roar.is_some()),
         eye_colours: run
             .eye_colours

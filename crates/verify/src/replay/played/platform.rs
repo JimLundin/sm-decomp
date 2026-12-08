@@ -153,6 +153,10 @@ pub(super) fn music_ready(wram: &[u8]) -> Result<bool, Outcome> {
     Ok(timers.iter().all(|&timer| timer == 0))
 }
 
+pub(super) fn music_reply(wram: &[u8]) -> Result<sound::MusicReply, Outcome> {
+    crate::replay::music_request::reply(!music_ready(wram)?, wram)
+}
+
 const SOUND_QUEUE_STARTS: usize = 0x0643;
 const SOUND_QUEUE_NEXTS: usize = 0x0646;
 const SOUND_LIBRARIES: usize = 3;

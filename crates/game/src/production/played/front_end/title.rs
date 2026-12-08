@@ -12,6 +12,6 @@ pub(super) fn step(title: TitleState, work: FrameEnd, rules: Rules) -> Result<St
         finished,
         drawn: finished,
         end: scene_mode::title_end(report.state.stage),
-        sounds: report.tunes.into_iter().map(Sound::Title).collect(),
+        sounds: report.tunes.into_iter().map(Sound::Music).collect(),
     })
 }
