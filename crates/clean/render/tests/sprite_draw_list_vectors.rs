@@ -15,21 +15,15 @@ use types::{Flip, Pair};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct VectorFile {
-    vector: Vec<Vector>,
+struct DrawListFile {
+    #[serde(rename = "vector")]
+    frames: Vec<Vector>,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Vector {
     id: String,
-    #[expect(
-        dead_code,
-        reason = "the source says where a vector came from; the run ignores it"
-    )]
-    source: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
     order: SpriteFrameOrder,
     figures: BTreeMap<String, Vec<PieceRow>>,
     requests: Vec<RequestRow>,
@@ -38,6 +32,10 @@ struct Vector {
     unshown: Option<Vec<UnshownRow>>,
     refused: Option<Vec<usize>>,
     hidden: HiddenRow,
+    #[serde(rename = "source")]
+    _source: String,
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -111,7 +109,7 @@ type Shown = (
 
 fn vectors() -> Vec<Vector> {
     let text = vector_file::read("sprite-draw-list").unwrap();
-    toml::from_str::<VectorFile>(&text).unwrap().vector
+    toml::from_str::<DrawListFile>(&text).unwrap().frames
 }
 
 fn named<T: DeserializeOwned>(word: &str) -> T {
@@ -280,17 +278,18 @@ fn run(vector: &Vector) -> Vec<String> {
 
 #[test]
 fn every_vector_passes() {
-    let vectors = vectors();
-    assert!(!vectors.is_empty());
-    let failures: Vec<String> = vectors
-        .iter()
-        .flat_map(|vector| {
-            run(vector)
-                .into_iter()
-                .map(move |difference| format!("{}: {difference}", vector.id))
-        })
-        .collect();
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    let frames = vectors();
+    assert!(!frames.is_empty());
+    let mut report = String::new();
+    for vector in &frames {
+        for difference in run(vector) {
+            report.push_str(&vector.id);
+            report.push_str(": ");
+            report.push_str(&difference);
+            report.push('\n');
+        }
+    }
+    assert!(report.is_empty(), "{report}");
 }
 
 #[test]

@@ -10,9 +10,9 @@ use render::colour_effects::ColourEffectRef;
 use render::light::{FadeCount, Level, ScreenLight};
 use render::piece::PieceOffset;
 use render::plane::{PlaneAngle, PlanePose, PlaneZoom, transform};
+use render::sprite::SpriteFrame;
 use render::sprite::{
-    SpriteColourRow, SpriteFigure, SpriteFrame, SpritePicture, SpritePiece, SpritePriority,
-    SpriteSize,
+    SpriteColourRow, SpriteFigure, SpritePicture, SpritePiece, SpritePriority, SpriteSize,
 };
 use scenes::clip;
 use scenes::explosion::state::{
