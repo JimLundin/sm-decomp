@@ -77,9 +77,11 @@ the intro rooms and the landing load, whose load sequences become its rows (§5)
   flashing sprites, the common sprites, each species of the room, and each family's own colours
   (`RoomLoadColours`), each named by its owner, `render::palette::ColourOwner`, **to add to
   `render`**: `Tiles`, `Beam`, `Suit`, `Flashing`, `Common`, or `Actor(n)`, an owner the content
-  names for a species or a family's own colours, `n` from 0 to the content's actor owners less
-  one. `render` holds which set each owner takes, `render::palette::SpriteSet`, **to add**: one
-  of the eight sets of colours the sprites on the screen share, 0 to 7, with the room's tiles in
+  names for a species or a family's own colours, `n` the content's owner id, from 0 to the
+  content's actor owners less one and independent of the set the owner takes. `render` holds
+  which set each owner takes, `render::palette::SpriteSet`, **to add, replacing
+  `render::palette::SpriteRow`**: one of the eight sets of colours the sprites on the screen
+  share, 0 to 7, with the room's tiles in
   the background's sets; and `render`'s rule, **to add**: owners that share a set show the
   colours laid last. `render` lays the sets into the machine's colour memory. The round adds
   this owner-keyed input to `render` first;
@@ -730,8 +732,9 @@ The original's work inside a passage's contents call can run over several frames
 are the passage's: the slide runs on (world-doors' `FinishedFrames`), the room's colours are
 dark and its actors neither act nor show (`WhatRuns`), so the player sees none of the work's
 progress, and no lag shows beyond the passage's own course, which world-doors states. The new
-room's actors first act on the fade in's first frame. A cut that falls inside that work shows
-nothing of the contents yet: they are ready on the frame the contents call comes.
+room's actors first act on the fade in's first frame. The contents are ready whole from the
+contents call's frame, the first frame of that work; the original's part-way state at the later
+cuts inside it is LEGACY's ("a room's actors placed whole").
 
 ## 7. Open questions
 

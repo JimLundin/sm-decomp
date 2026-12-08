@@ -255,6 +255,16 @@ sees no difference. At the interrupted cuts inside that work the replay leaves t
 No indexed case starts inside that work (world-room-loader's decode notes, harness note).
 boss-ceres-ridley §22 states the leaving and the placing whole as well.
 
+## Sprite colours: each set's first colour
+
+A sprite shows nothing where its colour is its set's first, so the first colour of each sprite
+colour set is never shown. The original lays some owners' colours from the set's first colour
+(his room's, in Ridley's room) and others from the second (the Ceres doors'), and the engine
+lays each owner's colours without that distinction (world-room-loader's `RoomLoadColours`,
+boss-ceres-ridley's `PopulationColours`). The replay leaves each sprite set's first colour
+uncompared: the sprite target and screen colours exclude it (world-room-loader's decode notes,
+harness note).
+
 ## Ceres Ridley: his body's carry reads nine bits
 
 The original's writer adds each body piece's whole stored x word, size flag included, to the

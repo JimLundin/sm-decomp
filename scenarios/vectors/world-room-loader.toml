@@ -13,17 +13,18 @@
 #     - "Escape", when Ceres Ridley is defeated (run-progress's `Defeated` with Ceres's boss,
 #       the condition Ceres's rooms give their escape versions): tileset "Rust"; screens at
 #       start, the table "EscapeScreens" (50 kinds); cells "EscapeCells"; placements, in order,
-#       ["Scroll", [3, 4]] then ["StandIn", [31, 8]]; species list, in order, ["Drone", "D"],
-#       ["Vent", "V"], ["Lamp", "L"] (species, the colour set it takes); population, in order,
-#       "Vent", "Vent", "Drone", "Lamp" (each entry's species); setup, the shaft's escape setup
+#       ["Scroll", [3, 4]] then ["StandIn", [31, 8]]; species list, in order,
+#       ["Drone", "DroneOwner"], ["Vent", "VentOwner"], ["Lamp", "LampOwner"] (species, its
+#       colours' owner); population, in order, "Vent", "Vent", "Drone", "Lamp" (each entry's
+#       species); setup, the shaft's escape setup
 #       (world-shaft-entry's `ShaftDoorSeals`) with its door's top cell [31, 8].
 #     - "Back", when she enters by the doorway "FromVault": as "Calm", but cells "BackCells".
 #     - "Mixed", when she has the morph ball (run-progress's `Has`): as "Calm", but species
-#       list, in order, ["Vent", "V"], ["Hatch", "V"], ["Drone", "Suit"], so the vent and the
-#       hatch share a set and the drone shares her suit's; population, in order, "Vent",
+#       list, in order, ["Vent", "VentOwner"], ["Hatch", "HatchOwner"], ["Drone",
+#       "MixedDroneOwner"]; population, in order, "Vent",
 #       "Hatch", "Drone".
 #     - "Calm", the usual version: tileset "Steel"; screens at start, the room's own
-#       ["Open", "Closed"]; cells "CalmCells"; no placements; species list ["Drone", "D"];
+#       ["Open", "Closed"]; cells "CalmCells"; no placements; species list ["Drone", "DroneOwner"];
 #       population "Drone"; no setup.
 #     Every version's cells [31, 8], [31, 9], [31, 10] and [31, 11] are "Air", and no version
 #     but those below has a packed slope or a door cell. No version holds music (the spec's
@@ -36,7 +37,7 @@
 #     "BadFamily" and "BadAnswer": each as "Hall" with only its "Calm" version and one start
 #     place, 0, by no doorway, but with one fault (two for "FarBoth" and "MixedDoors", below):
 #     "BadTiles"' tileset is "Glass", which the
-#     content lacks; "BadSpecies"' species list is ["Ghost", "L"], which has no colours;
+#     content lacks; "BadSpecies"' species list is ["Ghost", "GhostOwner"], which has no colours;
 #     "BadScreens"' own screens are ["Open"]; "BadPlace" has a "StandIn" placement at [40, 2],
 #     outside its 32 × 16 cells; "BadExit"'s door exits list "FromVault" at a door place no
 #     cell names; "Vast" is 8 screens across and 7 down, its own screens 56 "Open"; "Flat" is 0
@@ -47,9 +48,9 @@
 #     list; "ExitNowhere"'s cell [0, 8] is a door cell of door place 0, and its door exits lead
 #     door place 0 to "IntoCellar", a doorway the content lacks; "BadPart" has an item
 #     placement at [3, 4], a part no clean model takes, which the content gives as such a part
-#     (`tilemap::Placement`'s other part); "BadFamily"'s species list is ["Crawler", "L"] and
-#     its population "Crawler", a family no clean model takes; "BadAnswer"'s species list is
-#     ["Wisp", "L"] and its population "Wisp". Rooms "FarBoth" and "MixedDoors" are as those,
+#     (`tilemap::Placement`'s other part); "BadFamily"'s species list is
+#     ["Crawler", "CrawlerOwner"] and its population "Crawler", a family no clean model takes;
+#     "BadAnswer"'s species list is ["Wisp", "WispOwner"] and its population "Wisp". Rooms "FarBoth" and "MixedDoors" are as those,
 #     with two faults each: "FarBoth" has "BadPlace"'s placement and "BadSlope"'s slope;
 #     "MixedDoors" has "ExitNowhere"'s door cell [0, 8] and its exit, and a later cell, [0, 12],
 #     a door cell with no door mark. Cells are in order row by row from the top left.
@@ -59,9 +60,11 @@
 #   - Named starts: "LandingSite" is "Hall"'s start place 1; "StationStart" is "Hall"'s start
 #     place 2; "Elsewhere" the content does not map.
 #   - Slope shapes: shape 1 only.
-#   - Colour owners: each species' list entry names the set `render`'s content puts its colours
-#     in. Of the sprites' eight sets, her "Flashing", "Suit", "Common" and "Beam" colours take
-#     four; the species' owners take "D", "L" and "V" as their entries give.
+#   - render's content, each colour owner's set: her "Flashing", "Suit", "Common" and "Beam"
+#     owners take the sets "Flashing", "Suit", "Common" and "Beam"; "DroneOwner" takes "D";
+#     "VentOwner" and "HatchOwner" take "V", so the vent and the hatch share a set;
+#     "LampOwner", "GhostOwner", "CrawlerOwner" and "WispOwner" take "L"; "MixedDroneOwner"
+#     takes "Suit", her suit's set. The eighth set is unused.
 #   - Tileset "Steel" has the tile colours "Steel"; "Rust" has "Rust".
 #   - Her beam's colours: only for the beams ["Wave"], "WaveBeam" (Charge aside). The suits' colours
 #     "PowerSuit", "VariaSuit", "GravitySuit"; the flashing sprites' "Flash"; the common

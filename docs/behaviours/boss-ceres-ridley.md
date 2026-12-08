@@ -2763,10 +2763,12 @@ The family's parameter for each entry, as content gives it:
   vent mounted on the shaft's turning wall;
 - Ridley: no parameter.
 
-The family's colours, as content gives them: the doors' `Calm` and `Escape` colours, and his
-room's own colours for the baby and for his door. Each colour of the reply names the owner whose
-set it lays over (world-room-loader §4): `Doors`, the colours every door kind and the overlay
-share; `HisDoor`, his door's own; `Baby`, the baby's. Which set each owner takes is `render`'s
+The family's colours, as content gives them, each with its owner: the doors' `Calm` and `Escape`
+colours, and his room's own colours for the baby and for his door. The owners are
+`render::palette::ColourOwner::Actor` owners the content names (world-room-loader §4), each
+`Actor(n)` with `n` the content's owner id, independent of the set it takes: `Doors`, the colours
+every door kind and the overlay share; `HisDoor`, his door's own; `Baby`, the baby's. Each colour of
+the reply names the owner whose set it lays over. Which set each owner takes is `render`'s
 (MECHANISMS' `render::palette` row). Ridley darkening the doors' colours takes no colours from
 content.
 
