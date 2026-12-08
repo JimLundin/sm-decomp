@@ -1,12 +1,14 @@
-use render::{PALETTE_SLOTS, Palettes};
+use render::Palettes;
+use sound::{MusicChange, MusicDelay, MusicRequest};
 use types::{Heading, Position, Set, px, set_of};
 
 use crate::doors::colours::{ColourGroup, FadeTime, fade, head_for_dark, light_visor};
 use crate::doors::io::{
-    Activity, Exports, Finishing, HerSound, Inputs, Report, RoomCall, RoomSound, Scene, SlideScreen,
+    Activity, Exports, Finishing, HerSound, Inputs, Report, RoomSound, Scene, SlideScreen,
 };
 use crate::doors::passage::{
-    Arrival, Door, Doors, Fetching, LAST_BEFORE_THE_SLIDE, LAST_LANDING, Passage, Phase, WorkFrames,
+    Arrival, Door, Doors, LAST_ARRIVING, LAST_BEFORE_THE_SLIDE, LAST_LANDING, Passage, Phase,
+    WorkFrames,
 };
 use crate::doors::rules::{Axis, Rules};
 use crate::doors::view;
@@ -34,17 +36,14 @@ impl Passage {
         let mut report = Report::of_passage();
         report.finishing = self.finishing(inputs.publishes);
 
-        if let Phase::Arriving { placed, fetching } = self.phase {
+        if let Phase::Arriving { placed, n } = self.phase {
             if !placed {
                 scene.her = self
                     .arrival
                     .and_then(|arrival| arrival.spawn)
                     .unwrap_or_else(|| placement::on_screen(scene.her, scene.camera));
                 scene.seen = view::pixels(scene.her);
-                self.phase = Phase::Arriving {
-                    placed: true,
-                    fetching,
-                };
+                self.phase = Phase::Arriving { placed: true, n };
             } else if !self.slide_ended(rules) {
                 self.slide(&mut scene, &mut report, rules);
             }
@@ -92,14 +91,10 @@ impl Passage {
             }
             Phase::Squaring => Some(self.square(&mut scene.camera, inputs.doorway, report)),
             Phase::BeforeTheSlide(n) => Some(self.before_the_slide(n, scene, report, rules)),
-            Phase::Arriving { placed, fetching } => Some(fetch(
-                placed,
-                fetching,
-                &mut scene.palettes,
-                &inputs.groups,
-                report,
-            )),
-            Phase::Landing(n) => Some(self.land(n, &mut scene.her, report)),
+            Phase::Arriving { placed, n } => {
+                Some(arrive(placed, n, &mut scene.palettes, inputs, report))
+            }
+            Phase::Landing(n) => Some(self.land(n, &mut scene.her)),
             Phase::Music { started } => Some(music(started, &mut scene.her, inputs, report)),
             Phase::Brightening(t) => brighten(t, &mut scene.palettes, report, steps),
         }
@@ -114,7 +109,7 @@ impl Passage {
         let Some(arrival) = self.arrival else {
             if doorway.is_some() {
                 self.arrival = doorway;
-                report.call = Some(RoomCall::LeaveRoom);
+                report.lines_end = true;
             }
             return Phase::Squaring;
         };
@@ -138,13 +133,12 @@ impl Passage {
                     .arrival
                     .is_some_and(|arrival| arrival.way == Heading::Up)
                 {
-                    report.call = Some(RoomCall::DrawTopRow);
                     self.slide(scene, report, rules);
                 }
                 Phase::BeforeTheSlide(next)
             }
             Some(next) => {
-                report.call = Some(RoomCall::BuildRoom(self.door.doorway));
+                report.load = Some(self.door.doorway);
                 Phase::BeforeTheSlide(next)
             }
             None => {
@@ -154,7 +148,7 @@ impl Passage {
                 self.slide(scene, report, rules);
                 Phase::Arriving {
                     placed: false,
-                    fetching: Fetching::Tiles,
+                    n: WorkFrames::LOWEST,
                 }
             }
         }
@@ -185,9 +179,8 @@ impl Passage {
             .is_none_or(|arrival| self.slide_frames >= rules.slide_length[Axis::of(arrival.way)])
     }
 
-    fn land(&self, n: WorkFrames<LAST_LANDING>, her: &mut Position, report: &mut Report) -> Phase {
+    fn land(&self, n: WorkFrames<LAST_LANDING>, her: &mut Position) -> Phase {
         let Some(next) = n.successor() else {
-            report.call = Some(RoomCall::AnimateTiles);
             return Phase::Music { started: false };
         };
         if let Some(arrival) = self.arrival {
@@ -223,42 +216,36 @@ fn kept_lit(door: Door, timer_running: bool) -> Set<ColourGroup> {
     kept
 }
 
-fn fetch(
+fn arrive(
     placed: bool,
-    fetching: Fetching,
+    n: WorkFrames<LAST_ARRIVING>,
     palettes: &mut Palettes,
-    groups: &[ColourGroup; PALETTE_SLOTS],
+    inputs: &Inputs,
     report: &mut Report,
 ) -> Phase {
-    match fetching {
-        Fetching::Tiles => {
-            report.call = Some(RoomCall::FetchTiles);
-            Phase::Arriving {
-                placed,
-                fetching: Fetching::Contents,
-            }
-        }
-        Fetching::Contents => {
-            report.call = Some(RoomCall::FetchContents);
-            Phase::Arriving {
-                placed,
-                fetching: Fetching::Done,
-            }
-        }
-        Fetching::Done => {
-            light_visor(palettes, groups);
-            Phase::Landing(WorkFrames::LOWEST)
-        }
+    let Some(next) = n.successor() else {
+        light_visor(palettes, &inputs.groups);
+        return Phase::Landing(WorkFrames::LOWEST);
+    };
+    if n != WorkFrames::LOWEST {
+        report.music = Some(asked(MusicChange::Set(inputs.music_set.clone())));
+    }
+    Phase::Arriving { placed, n: next }
+}
+
+const fn asked(change: MusicChange) -> MusicRequest {
+    MusicRequest {
+        change,
+        delay: MusicDelay::Usual,
     }
 }
 
 fn music(started: bool, her: &mut Position, inputs: &Inputs, report: &mut Report) -> Phase {
     if started {
         *her = placement::stepped_clear(*her);
-        report.call = Some(RoomCall::ReadLiquid);
         Phase::Brightening(FadeTime::START)
     } else if inputs.music_ready {
-        report.call = Some(RoomCall::PlayMusic);
+        report.music = Some(asked(MusicChange::Track(inputs.music_track.clone())));
         Phase::Music { started: true }
     } else {
         Phase::Music { started: false }
@@ -292,13 +279,7 @@ impl Passage {
 
 impl Phase {
     const fn waits_for_slide(self) -> bool {
-        matches!(
-            self,
-            Self::Arriving {
-                fetching: Fetching::Done,
-                ..
-            }
-        )
+        matches!(self, Self::Arriving { n, .. } if n.successor().is_none())
     }
 
     fn what_runs(self, door: Door, timer_running: bool, steps: u8) -> Set<Activity> {
@@ -312,10 +293,7 @@ impl Phase {
                 Activity::Tiles,
             ]),
             Self::Landing(n) if n.successor().is_none() => set_of([Activity::Tiles]),
-            Self::Arriving {
-                fetching: Fetching::Done,
-                ..
-            } => set_of([Activity::Blocks]),
+            Self::Arriving { n, .. } if n.successor().is_none() => set_of([Activity::Blocks]),
             Self::Darkening(_)
             | Self::Landing(_)
             | Self::Arriving { .. }
@@ -327,21 +305,14 @@ impl Phase {
         runs
     }
 
-    const fn draws_timer(self, items_dark: bool) -> bool {
+    fn draws_timer(self, items_dark: bool) -> bool {
         match self {
             Self::Quieting { asked: false } => !items_dark,
-            Self::Arriving {
-                fetching: Fetching::Contents | Fetching::Done,
-                ..
-            } => false,
+            Self::Arriving { n, .. } => n == WorkFrames::LOWEST,
             Self::Quieting { asked: true }
             | Self::Darkening(_)
             | Self::Squaring
             | Self::BeforeTheSlide(_)
-            | Self::Arriving {
-                fetching: Fetching::Tiles,
-                ..
-            }
             | Self::Landing(_)
             | Self::Music { .. }
             | Self::Brightening(_) => true,

@@ -66,24 +66,25 @@ pub enum DoorRule {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Phase {
-    Arriving { placed: bool, fetching: Fetching },
+    Arriving {
+        placed: bool,
+        n: WorkFrames<LAST_ARRIVING>,
+    },
     BeforeTheSlide(WorkFrames<LAST_BEFORE_THE_SLIDE>),
     Brightening(FadeTime),
     Darkening(FadeTime),
     Landing(WorkFrames<LAST_LANDING>),
-    Music { started: bool },
-    Quieting { asked: bool },
+    Music {
+        started: bool,
+    },
+    Quieting {
+        asked: bool,
+    },
     Squaring,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Fetching {
-    Contents,
-    Done,
-    Tiles,
-}
-
 pub const LAST_BEFORE_THE_SLIDE: u16 = 2;
+pub const LAST_ARRIVING: u16 = 2;
 pub const LAST_LANDING: u16 = 1;
 
 pub type WorkFrames<const LAST: u16> = Bounded<u8, 0, LAST>;

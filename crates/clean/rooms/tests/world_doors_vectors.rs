@@ -1,15 +1,17 @@
 #![cfg(test)]
 
 use core::num::Wrapping;
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 
 use render::{Colour, PALETTE_SLOTS, Palette, Palettes};
 use rooms::doors::{
-    Activity, Arrival, Axis, ColourGroup, Door, DoorCell, Doors, Exports, FadeTime, Fetching,
-    Finishing, FrameOfPlay, HerSound, Inputs, Leads, Passage, Phase, RoomCall, RoomSound, Rules,
-    Scene, SlideScreen, WorkFrames,
+    Activity, Arrival, Axis, ColourGroup, Door, DoorCell, Doors, Exports, FadeTime, Finishing,
+    FrameOfPlay, HerSound, Inputs, Leads, Passage, Phase, RoomSound, Rules, Scene, SlideScreen,
+    WorkFrames,
 };
 use serde::Deserialize;
+use sound::{MusicChange, MusicDelay, MusicRequest, MusicSet, MusicTrack};
 use types::{Cell, DoorwayId, Fixed, Heading, Pair, Parts, Position, Px, Set, Touch, Way, fixed};
 
 const UNNAMED_DOOR: Door = Door {
@@ -61,7 +63,6 @@ struct PhaseRecord {
     n: Option<u8>,
     started: Option<bool>,
     placed: Option<bool>,
-    fetching: Option<FetchingName>,
     arrival: Option<ArrivalRecord>,
     slide: Option<u16>,
     door: Option<DoorRecord>,
@@ -83,7 +84,6 @@ impl PhaseRecord {
             n: None,
             started: None,
             placed: None,
-            fetching: None,
             arrival: None,
             slide: None,
             door: None,
@@ -114,13 +114,6 @@ enum PhaseName {
     Play,
     Quieting,
     Squaring,
-}
-
-#[derive(Deserialize, Debug, PartialEq, Eq, Clone, Copy)]
-enum FetchingName {
-    Contents,
-    Done,
-    Tiles,
 }
 
 #[derive(Deserialize, Debug, PartialEq, Eq, Clone)]
@@ -236,7 +229,6 @@ struct AfterRecord {
     n: Option<u8>,
     started: Option<bool>,
     placed: Option<bool>,
-    fetching: Option<FetchingName>,
     arrival: Option<ArrivalRecord>,
     slide: Option<u16>,
     door: Option<DoorRecord>,
@@ -246,8 +238,10 @@ struct AfterRecord {
     #[serde(default)]
     colours: Vec<GoalRecord>,
     runs: Vec<RunName>,
-    calls: Vec<CallName>,
+    load: Option<u16>,
+    lines_end: Option<bool>,
     sounds: Vec<SoundName>,
+    music: Option<MusicName>,
     her_sounds: Vec<HerSoundName>,
     finished: bool,
     restart: bool,
@@ -264,7 +258,6 @@ impl AfterRecord {
             n: self.n,
             started: self.started,
             placed: self.placed,
-            fetching: self.fetching,
             arrival: self.arrival.clone(),
             slide: self.slide,
             door: self.door,
@@ -291,15 +284,9 @@ enum RunName {
 }
 
 #[derive(Deserialize, Clone, Copy)]
-enum CallName {
-    LeaveRoom,
-    DrawTopRow,
-    BuildRoom(u16),
-    FetchTiles,
-    FetchContents,
-    AnimateTiles,
-    PlayMusic,
-    ReadLiquid,
+enum MusicName {
+    Set,
+    Track,
 }
 
 #[derive(Deserialize, Clone, Copy)]
@@ -399,22 +386,6 @@ fn arrival_record(arrival: Arrival) -> ArrivalRecord {
     }
 }
 
-const fn fetching(name: FetchingName) -> Fetching {
-    match name {
-        FetchingName::Contents => Fetching::Contents,
-        FetchingName::Done => Fetching::Done,
-        FetchingName::Tiles => Fetching::Tiles,
-    }
-}
-
-const fn fetching_name(fetching: Fetching) -> FetchingName {
-    match fetching {
-        Fetching::Contents => FetchingName::Contents,
-        Fetching::Done => FetchingName::Done,
-        Fetching::Tiles => FetchingName::Tiles,
-    }
-}
-
 fn phase(record: &PhaseRecord) -> Option<Phase> {
     let needs = |name: &str| -> ! { panic!("{:?} needs {name}", record.phase) };
     let t = || FadeTime(record.t.unwrap_or_else(|| needs("t")));
@@ -424,7 +395,7 @@ fn phase(record: &PhaseRecord) -> Option<Phase> {
         PhaseName::Play => return None,
         PhaseName::Arriving => Phase::Arriving {
             placed: flag(record.placed, "placed"),
-            fetching: fetching(record.fetching.unwrap_or_else(|| needs("fetching"))),
+            n: WorkFrames::new(n()).expect("n is 0 to 2"),
         },
         PhaseName::BeforeTheSlide => {
             Phase::BeforeTheSlide(WorkFrames::new(n()).expect("n is 0 to 2"))
@@ -475,9 +446,9 @@ const fn door_record(door: Door) -> DoorRecord {
 
 fn phase_record(phase: Phase) -> PhaseRecord {
     match phase {
-        Phase::Arriving { placed, fetching } => PhaseRecord {
+        Phase::Arriving { placed, n } => PhaseRecord {
             placed: Some(placed),
-            fetching: Some(fetching_name(fetching)),
+            n: Some(n.get()),
             ..PhaseRecord::named(PhaseName::Arriving)
         },
         Phase::BeforeTheSlide(n) => PhaseRecord {
@@ -619,6 +590,9 @@ impl PlayRecords {
     }
 }
 
+static ROOM_SET: MusicSet = MusicSet::new(Cow::Borrowed("the next room's set"));
+static ROOM_TRACK: MusicTrack = MusicTrack::new(Cow::Borrowed("the next room's track"));
+
 fn inputs<'a>(
     record: &InputsRecord,
     play: &'a PlayRecords,
@@ -642,6 +616,8 @@ fn inputs<'a>(
         timer_running: record.timer.unwrap_or(false),
         doorway: record.doorway.as_ref().map(arrival),
         groups,
+        music_set: &ROOM_SET,
+        music_track: &ROOM_TRACK,
     }
 }
 
@@ -660,18 +636,14 @@ fn runs(names: &[RunName]) -> Set<Activity> {
     set
 }
 
-fn call(names: &[CallName]) -> Option<RoomCall> {
-    assert!(names.len() <= 1, "at most one room's call a frame");
-    names.first().map(|&name| match name {
-        CallName::LeaveRoom => RoomCall::LeaveRoom,
-        CallName::DrawTopRow => RoomCall::DrawTopRow,
-        CallName::BuildRoom(doorway) => RoomCall::BuildRoom(DoorwayId(doorway)),
-        CallName::FetchTiles => RoomCall::FetchTiles,
-        CallName::FetchContents => RoomCall::FetchContents,
-        CallName::AnimateTiles => RoomCall::AnimateTiles,
-        CallName::PlayMusic => RoomCall::PlayMusic,
-        CallName::ReadLiquid => RoomCall::ReadLiquid,
-    })
+fn music(name: MusicName) -> MusicRequest {
+    MusicRequest {
+        change: match name {
+            MusicName::Set => MusicChange::Set(ROOM_SET.clone()),
+            MusicName::Track => MusicChange::Track(ROOM_TRACK.clone()),
+        },
+        delay: MusicDelay::Usual,
+    }
 }
 
 fn sounds(names: &[SoundName]) -> Set<RoomSound> {
@@ -755,7 +727,7 @@ fn differences(vector: &Vector, doors_before: Doors, exports: &Exports) -> Vec<S
         }
     };
     let scene = &exports.scene;
-    let report = exports.report;
+    let report = &exports.report;
     check(
         "phase",
         format!("{:?}", record_of(expected_doors)),
@@ -802,9 +774,19 @@ fn differences(vector: &Vector, doors_before: Doors, exports: &Exports) -> Vec<S
         format!("{:?}", report.runs),
     );
     check(
-        "calls",
-        format!("{:?}", call(&after.calls)),
-        format!("{:?}", report.call),
+        "load",
+        format!("{:?}", after.load.map(DoorwayId)),
+        format!("{:?}", report.load),
+    );
+    check(
+        "lines_end",
+        format!("{:?}", after.lines_end.unwrap_or(false)),
+        format!("{:?}", report.lines_end),
+    );
+    check(
+        "music",
+        format!("{:?}", after.music.map(music)),
+        format!("{:?}", report.music),
     );
     check(
         "sounds",
