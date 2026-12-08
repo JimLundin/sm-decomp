@@ -2027,8 +2027,8 @@ draw is in the frame. `05E5` at cut 6 is the drawn number `CDA7`, not the frame'
 
 - Compare per cut: each door's and the head's state (parts 1 to 4c), `1840`/`183E` after the
   turns and the quake's update, `05E5`, the hit's effects on her (samus-health,
-  samus-movement), and the population from the frame a door's passage's contents call is ready
-  on (world-room-loader's harness note); at interrupted cuts inside that work, none.
+  samus-movement), and the population from the end of the original's contents work on, after a
+  door's passage's one load (world-room-loader's harness note); at cuts before that end, none.
 - Masks: a vent's `0FA4` (the framework's, stepping only in view); the overlay's and vents'
   pictures (§18, §20, drawing).
 - The game copy to delete: `station.rs` `enemies`, `vent_turn`, `Enemies::contact`,

@@ -57,7 +57,7 @@ rotation is enabled, and the room's rotation owns counting from that hold.
 - The passage lets the room's line effects go as it takes the arrival → the split ends, and
   the whole screen uses the HUD's tiled mode. This holds for every doorway
   [C-split-ends, R-exit-split-ends].
-- The passage builds the next room → for every room built, disable the affine view. The
+- The passage loads the next room → for every room built, disable the affine view. The
   room mode request, the matrix, the pivot and the rotation seed keep their values
   [C-view-across-build, R-exit-built].
 - The passage reaches the exit setup from the shaft → disable the affine view and return the
@@ -91,13 +91,13 @@ schedule. The haze's colour is the haze's own choice.
 
 ## Order that matters
 
-Select and build the destination room before running these effects. The shaft's
-view and closed door are ready with the room's contents, on the passage's contents call
-(world-room-loader's `PassageLoad`), with the destination actors; the frames of that work
-are the slide's, with the room dark, and show neither. The slide continues, and the
-block-script turn retires the placement on the contents call's turn or a later one. When the
-setup and the first block-script turn fall on one turn, the setup comes first and the
-placement retires on that turn, with the four cells solid [C-seal-and-retire-same-turn].
+Select and build the destination room before running these effects. The shaft's view and
+closed door are ready in the passage's one load (world-room-loader's `PassageLoad`), with the
+rest of the room and its actors; the frames after it are the slide's, with the room dark, and
+show neither. The slide continues, and the placement retires on the first block-script turn,
+the blocks' run as the slide ends (world-doors' `Arriving`, `WhatRuns`). So the setup always
+comes first and that turn retires the placement, with the four cells solid: two steps, the setup
+then the block-script turn [C-seal-and-retire-same-turn].
 
 ## Out of scope, and who supplies it
 
@@ -110,7 +110,7 @@ placement retires on that turn, with the four cells solid [C-seal-and-retire-sam
   hall and the other Ceres rooms that share the shaft's room setup also place a haze. This
   spec places it only for the escape version.
 - **The shaft's tiles (room loading's platform side):** they come from the version's tileset,
-  which the passage's tile fetch uploads as it does for every room. Both versions of the shaft
+  which the passage's load names for upload as it does for every room. Both versions of the shaft
   use the same tiles; the escape version's tileset differs only in its colours.
 - **The later rumble, rotation and elevator arrival ([the Ceres actors](boss-ceres-ridley.md)).**
 

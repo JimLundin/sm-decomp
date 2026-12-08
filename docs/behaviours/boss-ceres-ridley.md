@@ -2539,10 +2539,10 @@ back.
 | the warning's turn | `WarningTurn`: whether it starts the escape (`WarningEnds`), and the glow's colours if it shows them (`WarningGlow`) | `StageAsLeft`, `ColoursTogether` |
 | the overlay's turn | `OverlayTurn`: whether it draws for a burst (`OverlayRumbles`), and the beacon's colour set if it shows one (`BeaconCycles`). The burst reads the number the frame's draw returns, the next after the frame's number; the station makes that draw, once (`BurstDrawsFirst`), and the caller doesn't advance the sequence for it | `BurstDrawsFirst`, `ColoursTogether` |
 | a vent's turn | `VentTurn`, per vent: optional puff touch with side and push (`PuffTouches`); a mounted vent also reports `MountedVentParticipation` | `FirstTouchWins`, output |
-| the next room's actors | a `StationActors` list, during a door's passage, on the passage's contents call, as the loader gives the next room's population (world-room-loader's `RoomLoadPlacesActors`): the actors the family's answer to the next room's population places, in the population's order, with the stage Ridley's placing sets when it places him (`RidleyPlaced`). They are `actors`' own State (§22.5's `PopulationPlaced`), not a list a caller assembles; part 6's vectors state them as that answer leaves them | `ActorsLeave`, `ActorsArrive` |
+| the next room's actors | a `StationActors` list, during a door's passage, on the passage's one load, as the loader gives the next room's population (world-room-loader's `RoomLoadPlacesActors`): the actors the family's answer to the next room's population places, in the population's order, with the stage Ridley's placing sets when it places him (`RidleyPlaced`). They are `actors`' own State (§22.5's `PopulationPlaced`), not a list a caller assembles; part 6's vectors state them as that answer leaves them | `ActorsLeave`, `ActorsArrive` |
 
-The giving of the next room's population is the old room's actors' leaving: on that one call of
-the passage, the contents call, the old room's actors leave (`ActorsLeave`) and the next room's
+The giving of the next room's population is the old room's actors' leaving: on the passage's one
+load, the old room's actors leave (`ActorsLeave`) and the next room's
 arrive (`ActorsArrive`), so the first of the next room's actors takes the head.
 The frames of the passage around that call show none of the actors (world-doors' `WhatRuns`).
 

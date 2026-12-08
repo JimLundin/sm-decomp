@@ -137,9 +137,9 @@ after = { placement = false, cells = [
 ] }
 
 [[observation]]
-# rS2 222 is the frame the passage's contents call is ready (world-room-loader's harness note):
-# the setup's fields here are the contents', compared; the original's actors are still part-way
-# there, which this observation leaves out
+# rS2 222 falls after the passage's load and inside the original's contents work, which has run
+# the setup by then (world-room-loader's harness note): the setup's fields are compared; the
+# original's actors are still part-way there, which this observation leaves out
 id = "R-entry-setup"
 source = "rS2:222"
 entries = ["ShaftViewStarts", "ShaftDoorSeals"]
@@ -194,11 +194,13 @@ rotation_sample = "Centre"
 hold = 60
 
 [[observation]]
+# rS1 296 is the passage's load: the engine has run the exit setup, which the original runs at
+# 325 inside its contents work, so the room's mode request is out of scope here (LEGACY's "a
+# passage's room whole on one frame")
 id = "R-exit-built"
 source = "rS1:296"
 entries = ["ShaftViewEnds"]
 cut = "Interrupted"
-room_mode = "Affine"
 ppu_mode = "Tiled"
 enabled = false
 hud_lines = "None"

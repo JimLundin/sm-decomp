@@ -11,7 +11,7 @@ and a third, the intro's demo rooms, that writes the collision grid alone.
 | Entry | Original source |
 | --- | --- |
 | world-doors' `Squaring` (the line effects end; not the loader's) | `$82:E2F7` loads the door header and deletes the HDMA objects (`$88:82AC`). |
-| PassageLoad, the original's first frame of work (the call's frame) | `$82:E36E`: map explored for an elevator (`$82:DF99`, `$82:DFB6`), the room header (`$82:DE6F`), the state header (`$82:DEF2`, which runs the state conditions), the room's special effects (`$88:82C1`, which clears the mode 7 bit), and the level, scroll and CRE data (`$82:EA73`). |
+| PassageLoad, the original's first frame of work (the load's frame) | `$82:E36E`: map explored for an elevator (`$82:DF99`, `$82:DFB6`), the room header (`$82:DE6F`), the state header (`$82:DEF2`, which runs the state conditions), the room's special effects (`$88:82C1`, which clears the mode 7 bit), and the level, scroll and CRE data (`$82:EA73`). |
 | PassageLoad, the original's second (LEGACY's "a passage's room whole on one frame") | `$82:E3C0` places Samus, then decompresses the tileset's tiles to `$7E:2000` and its palettes to the target palettes, and uploads the tiles and the standard BG3 tiles. |
 | PassageLoad, the original's third, over lag frames (the same LEGACY row) | `$82:E4A9`: enemy graphics, the room's music data queued, enemy projectiles, animated tiles, palette FX and PLMs cleared, then `$82:EB6C` (the room's PLMs in order, the door ASM, the room setup ASM), the FX header, the door closing PLM, the beam's tiles and palette, the common sprites', beams' and flashing target colours, enemies loaded and initialised, projectiles reset, Samus's suit target colours, the FX tilemap and the library background; then the wait for the slide at `$82:E526`. |
 | StartLoad | `$82:8000` (game states 6, 1Fh, 28h) runs the preface world-landing-load covers, then `$80:A07B` (start gameplay): `$82:E76B` (headers, tiles, palette), animated tiles cleared, `$88:82C1`, PLMs, projectiles and palette FX cleared, the beam, the common colours, enemies loaded, music queued and waited for, `$82:E7D3` (level, CRE, scrolls, PLMs, door ASM, room setup ASM), FX, library background, layer 2 and the visible room, then door transition function `$82:E737`, the passage's fade in. NMI is disabled from `$80:A09B` to `$80:A106`, so no cut falls inside. |
@@ -26,22 +26,22 @@ and a third, the intro's demo rooms, that writes the collision grid alone.
 ## Harness note
 
 No replay case compares the loader as its own scope yet. Its parts are compared today through the
-domains whose rows they are: world-doors' passage cases (the call's cut and the cuts after the
+domains whose rows they are: world-doors' passage cases (the load's cut and the cuts after the
 original's contents work), world-shaft-entry's `rS1` and `rS2` rows (the view reset, the entrance's
 rule, the setup and the interrupted contents cuts), world-landing-load's `any-zebes-arrival` cut 0,
 and world-intro-rooms' `any-intro-2219` starts. The integrator wires the loader's witnesses on those
 rows: the cells and marks (`$7F:0002`, `$7F:6402`), the scroll table (`$7E:CD20`), the target
 palette (`$7E:C200..C3FF`), the enemy population in its order (`$0F78` onward, one 64-byte slot an
-entry, slot order being the population's), and the HUD map place, at the call's cut and from the end
+entry, slot order being the population's), and the HUD map place, at the load's cut and from the end
 of the original's contents work on. The colours the loading writes straight to the palette while the
 screen is dark (the beam's) are compared with the palette, not masked. Music is not compared: no
 content holds it (gaps).
 
-**Cuts between the call and the end of the original's work.** The engine makes the whole room
-on the frame the passage's call is ready: the record whose door function has just run `$E36E`.
+**Cuts between the load and the end of the original's work.** The engine makes the whole room
+on the frame the passage's load is ready: the record whose door function has just run `$E36E`.
 The original fetches the tileset at `$E3C0` on the next frame of work and the contents at
 `$E4A9`, whose every NMI is a lag NMI, bounded only by the slide's end (world-doors' decode,
-borrowed timing). From the call's cut until `$E4A9`'s work ends (by 234, the slide's end, on
+borrowed timing). From the load's cut until `$E4A9`'s work ends (by 234, the slide's end, on
 `rS2`, `chain-any-0011-DF45`), the original is part-way, and the harness leaves uncompared:
 - the target palette's background rows (`$7E:C200..C2FF`) until `$E3C0` has run;
 - the sprite target colours (`$7E:C300..C3FF`) and the beam's shown row (`$7E:C1C0..C1DF`)
@@ -51,9 +51,14 @@ borrowed timing). From the call's cut until `$E4A9`'s work ends (by 234, the sli
   left at 222);
 - the next room's population, partly placed or not yet begun (`rS2`'s destination slots first
   written at 225; `chain-any-0005-E06B` 183, Ridley listed and his door not);
-- where the work has not reached `$82:EB6C`: the placements, the setup's cells, the entrance's
-  line effects and the old belongings let go. On `rS2` it has at 222: the setup's sealed cells,
-  the placement and both line programs, which world-shaft-entry's R-entry-setup compares there.
+- where the work has not reached `$82:EB6C`: the placements, the setup's cells, the view the
+  entrance's rule or the setup leaves (mode request, affine bit, matrix, pivot, rotation seed,
+  split; `rS1` 296 to 324, the exit setup landing at 325) and the old belongings let go;
+- until the work has done them, after `$82:EB6C`: the shared random number after the families'
+  draws, the station's stage, her shots cleared and the door cap behind her.
+
+On `rS2` the work has reached `$82:EB6C` at 222: the setup's sealed cells, the placement and
+both line programs, which world-shaft-entry's R-entry-setup compares there.
 
 This is LEGACY's "a passage's room whole on one frame". A case seeded at such a cut takes the
 loader's one turn whole on the observed State, so the State it carries holds the engine's
@@ -79,31 +84,26 @@ into its species' row (boss-ceres-ridley's decode). The vectors' sets map so: "F
 ## Reference model
 
 The reference model, model.py in the lane's collab folder under the temporary directory
-(room-loader-r1), runs each play kind's parts on its calls (a passage's four, a start's one
-turn), the turn's refusal checks in the Boundary's order (the owners' refusals as each owner's
-own condition: `camera::Room`'s side of 0, side past 256 or screens fewer than `w × h`;
-`tilemap::ScreensSize`'s 50; the placements', the packed slopes' and the door cells'), the named
-starts, the population given whole and its answer, late or `Unsupported`, the colours laid by
-owner into their sets, and the flashback's own load, over the vector file's content table, and
-compares every `after` field. On the 62 vectors it agrees with all 279 compared fields; a model
-that does nothing disagrees with 146 of them. The lane's mut.py plants changed rules, each of
-which fails a vector: the species' colours laid in reverse order (RL-colours-overlap); the
-families' answer taken on the turn it is given though late (RL-reply-waits); an `Unsupported`
-answer taken as a reply (RL-family-unsupported, RL-family-unsupported-holds); Charge counted
-in her beam's colours (RL-colours-charge). The refusals'
-order, the named starts and the setup are the same checks as before the reshape, on the same
-vectors. The lane's population_model.py runs boss-ceres-ridley's 10 `[[population]]` vectors
-(§22.5, the population given once, whole) and agrees with all 47 of their fields; a family that
-places nothing and replies nothing agrees with 22. Its popmut.py fails a vector for each of: a
-mounted vent placed without an overlay entry (P-vent-unsupported-no-overlay); the population
-placed out of its order (P-kinds, P-overlay-escape, P-ridley-stage, P-vent-mounted,
+(doors-one-call), runs each play load as one turn (a passage's load, a start's once its preface is
+ready), the turn's refusal checks in the Boundary's order (the owners' refusals as each owner's own
+condition: `camera::Room`'s side of 0, side past 256 or screens fewer than `w × h`;
+`tilemap::ScreensSize`'s 50; the placements', the packed slopes' and the door cells'), then the
+families' answer, a refusal of any of them leaving the turn's state untouched; the named starts, the
+population given whole, the colours laid by owner into their sets, and the flashback's own load,
+over the vector file's content table, and compares every `after` field. On the 52 vectors it agrees
+with all 236 compared fields; a model that does nothing disagrees with 100 of them, and round 3's
+four-call model with 42. The refusals' order, the named starts and the setup are the same checks as
+before, on the same vectors. The lane's population_model.py runs boss-ceres-ridley's 10
+`[[population]]` vectors (§22.5, the population given once, whole) and agrees with all 47 of their
+fields; a family that places nothing and replies nothing agrees with 22. Its popmut.py fails a
+vector for each of: a mounted vent placed without an overlay entry (P-vent-unsupported-no-overlay);
+the population placed out of its order (P-kinds, P-overlay-escape, P-ridley-stage, P-vent-mounted,
 P-vents-draw); his door's colours laid over the doors' (P-ridley-beaten, P-ridley-stage). The
 replies are keyed by owner (`Doors` sprite row 7, `HisDoor` 2, `Baby` 3); the original lays the
-doors' colours from colour 1 and his room's from colour 0, a difference in each set's first
-colour, which no sprite shows.
-The shared random values follow shared-random's rule (19, 368, 2113).
+doors' colours from colour 1 and his room's from colour 0, a difference in each set's first colour,
+which no sprite shows. The shared random values follow shared-random's rule (19, 368, 2113).
 
-## Order inside a call, and the original
+## Order inside a load, and the original
 
 The original's contents work follows `$82:E4A9`'s order (music queued, clears, `$82:EB6C`, colours,
 enemies, suit), which shows only in §6's rules: the placements before the setup, the colours'
@@ -148,13 +148,13 @@ spec has no such type: the population's giving clears the old room's actors, all
 - The HUD's room on a passage (Open question 11). The original writes the room's map X and Y
   and its width and height in blocks (`$07A1`, `$07A3`, `$07A5`, `$07A7`) in the room header
   load `$82:DE6F` (`$82:DE8F..DEB8`), which the door transition's `$82:E36E` calls at
-  `$82:E376`, on the call's frame, under the dark screen. Game sets its `hud::Room` when the doors
+  `$82:E376`, on the load's frame, under the dark screen. Game sets its `hud::Room` when the doors
   reach `Doors::Play` (`crates/game/src/production/played/passage.rs`, `map_room`). The HUD
   reads the four fields only while the mini-map runs, in play, so the screen cannot tell the two
   apart; the HUD's state can. **Unconfirmed, no record read.** What settles it: on a passage row
   of world-doors' cases, `$07A1`, `$07A3`, `$07A5` and `$07A7` at the cut whose door transition
-  function has just run `$82:E36E` (the call's frame) and at each later cut to the first of play:
-  the spec's reading holds when they hold the new room's values from the call's cut on.
+  function has just run `$82:E36E` (the load's frame) and at each later cut to the first of play:
+  the spec's reading holds when they hold the new room's values from the load's cut on.
 - The boss room's actors at frames 183 and 184 (Open question 12): on `chain-any-0005-E06B` the
   original's placing is part-way at 183 (Ridley's slot written, his door's not, by game's
   reading) and whole at 184. The spec reads both as frames of the passage's contents work; the
@@ -162,7 +162,7 @@ spec has no such type: the population's giving clears the old room's actors, all
   note). boss-ceres-ridley's S-arrive-ridley reads the list whole at 184.
 - The first block-script turn: the PLM handler at `$82:E53C` runs once as the slide ends, at the
   end of `$E4A9`; world-doors' `Arriving` reports it (`Blocks`). Since the room is whole from the
-  call, that run is the shaft's setup's first turn. A start's PLM handler first runs on the first
+  load, that run is the shaft's setup's first turn. A start's PLM handler first runs on the first
   gameplay frame after `$80:A07B`.
 - The population: each enemy population entry's slot is its index in the population (`$A0:8A1E`
   loads them in order; the importer's `ceres_doors` and `ceres_vents` keep that index). The

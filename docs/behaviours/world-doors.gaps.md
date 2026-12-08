@@ -83,3 +83,14 @@ or its dark flag against the two rooms' flags. Its effects are compared (the nex
 arrival, the fades), and planted faults on the door cells, the dark flags and the arrival each
 move 9 to 17 played runs. The return-fade witness builds its touch from the door the record
 names. A direct comparison of the held door goes to the domain's next round.
+
+### G10. The top row drawn before an upward slide (observer, #1451)
+
+For a door `Up`, the original draws the top row of tiles the slide first shows on
+`BeforeTheSlide(0)`, the frame of work before the passage's load, from the old room's level
+data, since the next room is built only on `BeforeTheSlide(1)` (decode notes: Building). The
+passage no longer reports it as a call; drawing the tile layers is the video encoder's (E2). E2
+states no row for which room's data that row is drawn from, so an encoder that draws it from the
+next room shows another row on that frame than the original. No cached row passes a door up.
+Owner: E2. Settled by: a passage up, comparing the tile layer at `BeforeTheSlide(0)` and
+`BeforeTheSlide(1)`.

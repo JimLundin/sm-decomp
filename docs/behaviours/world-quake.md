@@ -30,7 +30,7 @@ it. There is no old production owner of the shake to replace.
   `Back`, 3 px, diagonal, 64 frames). Who starts a shake, when, and of which
   kind are theirs.
 - **Stops** (borrowed): another part ends the shake under way. In the Ceres
-  rows the next room's building in a door's passage (world-doors' `LoadRoom`,
+  rows the next room's building in a door's passage (world-doors' `load`,
   the effects room loading prepares) stops it, and so does Ceres Ridley's
   placing (boss-ceres-ridley).
 

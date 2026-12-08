@@ -95,7 +95,7 @@ typed setup content for the loader. Apply the four-cell write to the built room 
 typed `data::level::Block`'s tile and enter its solid kind with the prior mark.
 Rebuild movement geometry and omit these four cells from the usable doorways.
 Carry the passage's already selected arrival through the slide. A loader that
-closes the cells during `LoadRoom` changes the pre-setup cut.
+closes the cells during the passage's `load` changes the pre-setup cut.
 
 Publish a typed affine view and shaft rotation seed to the screen and actor
 consumers. Keep the mode request and the renderer's HUD mode separate.
@@ -111,13 +111,13 @@ at the same early call, ahead of their independently visible cuts. An R2-only
 proof must scope the setup fields. The full passage still needs actor clearance
 and placement at their own opportunities.
 
-Game differs from ShaftViewEnds in two places. `passage.rs` `load` copies the previous
-room's view, affine bit included, into the room `LoadRoom` makes, where the original clears
-the bit at the build (`rS1:296`). `shaft_entry.rs` sets the exit's request to the stored HUD
-mode, where the original writes the tiled mode `09h`. The two agree while the HUD mode is
-`09h`. The copy of the transform into `displayed` is the display's per-cut upload (E4). It stays
-in platform display code that reads the model's view, and this domain's model doesn't produce it:
-the spec's vectors give the requested transform only.
+Game differs from ShaftViewEnds in two places. `passage.rs` `load` copies the previous room's view,
+affine bit included, into the room the passage's `load` makes, where the original clears the bit at
+the build (`rS1:296`). `shaft_entry.rs` sets the exit's request to the stored HUD mode, where the
+original writes the tiled mode `09h`. The two agree while the HUD mode is `09h`. The copy of the
+transform into `displayed` is the display's per-cut upload (E4). It stays in platform display code
+that reads the model's view, and this domain's model doesn't produce it: the spec's vectors give the
+requested transform only.
 
 ## Separate actor boundary and elevator handoff
 

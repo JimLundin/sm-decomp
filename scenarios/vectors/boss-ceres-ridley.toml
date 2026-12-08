@@ -6553,7 +6553,7 @@ after = ["Wide", 1]
 #   actors: the list after the frame; goal: the fade's goal the walls give, { colours, over }:
 #   the set TheDoorsColours gives the walls for the stage, "Calm" or "Escape", over its owner,
 #   "Doors"; colours: the sets the turns show; flyby: a flyby turn's effects, after her moves.
-# [[station_rooms]]: a door's passage's contents call, the actors leaving and arriving.
+# [[station_rooms]]: a door's passage's one load, the actors leaving and arriving.
 # - actors, stage and beaten: before. Without next, the old room's actors go.
 #   next: the actors room loading places on the call, after the old room's have left, in the
 #   population's order; placing_stage (with Ridley in next): the stage Ridley's placing sets;
@@ -6992,7 +6992,7 @@ actors = ["Warning", "Door", "Door", "Door"]
 after = { actors = [], stage = "Escape", beaten = true }
 
 [[station_rooms]]
-# recorded: the third room's doors and vents arrive in the escape, on the contents call
+# recorded: the third room's doors and vents arrive in the escape, on the passage's one load
 id = "S-arrive-escape"
 source = "oracle"
 row = "chain-any-0008-E021"

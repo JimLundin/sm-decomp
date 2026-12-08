@@ -169,7 +169,7 @@ before the next ordinary follow can overwrite it.
 | the y a placement put her at, if any | samus-movement's output | its pixel part is what the placements write to `0B14` (the pixel word only; `0B16` is kept); with none, `0B14` is not written. Samus-movement reports it as an option (`placed`), a placement of 0 px included, which the harness's `placement` passes through and the bridge's `settle` writes to `0B14`'s pixel |
 | the room's screens | `$7E:CD20`, 32h bytes, row-major, `07A9` across (`w`), `07AB` down (`h`); the shared `types::ScreenKind` | 0 `Closed` (red), 1 `Short` (blue), 2 `Open` (green), any other byte `Open` (below); the bytes from `w × h` on are the `below` run (index row × `w` + column, the room's rows continued), any value but 0 and 1 read as `Open` (only 0 and 1 are ever tested); past the 32h bytes, the RAM after it (docs/LEGACY.md) |
 | the aim heights | `07AD` (up scroller), `07AF` (down scroller), from the room header (`$82:DEC1`, `$82:DECA`) | `hn` = `07AD`, `hr` = `07AF`; 70h/A0h or 90h/A0h in the records |
-| a room built | `$88:82C1` runs (the room's building, and a room loaded from a save) | the doors' `LoadRoom` call, or the load |
+| a room built | `$88:82C1` runs (the room's building, and a room loaded from a save) | the doors' `load`, or the load |
 | a lead set | `0941` written by Crocomire (`$A4:8ABD` = 2, `$A4:97F6` = 6) and Kraid's room (`$A7:A9E7` = 2), and back to 0 at `$A4:90D8`, `$A4:9B8D`, `$A7:C594`; the tables `$90:963F` (facing right) and `$90:9647` (facing left): 60h/A0h, 40h/50h, 20h/20h, E0h/E0h | 0 in the records but for `boss-kraid-defeated`: 2 (`Near`) at frames 0 to 1036 in `A59F`, then 0 at 1037 with no door; no played run or case reads that row |
 | her motion runs | false when the current state handler `0A42` is `$90:E8CD` (an `RTL`: samus-movement's step doesn't run); true for `$90:E695`, and for `$90:E713` with the pose input handler `0A44` = `$90:E8EC`, the elevator's ride, which runs her movement handler (`$90:E94B`, `$90:A337`), samus-movement's `RidingTheElevator` | the only pairs in the records (findings) |
 | time stopped | `0A78` | ≠ 0 (time frozen: x-ray, the reserve tanks' refill); set in 704 record frames of six rows; in the 95 that scroll, none where an ease would have moved |
@@ -420,7 +420,7 @@ be verified on its own from the records, with her motion's outputs decoded as in
 - **The amendment's inputs (#1022):** whether her motion ran, from `0A42` at N+1 (above); the
   skid, the moonwalk, the push and the leap from samus-movement's outputs and State, never a
   ready-made bool; the lead setting is State, decoded from `0941` at N and compared at N+1, and
-  a room built is the doors' `LoadRoom` (the pair across a room change stays skipped, so the
+  a room built is the doors' `load` (the pair across a room change stays skipped, so the
   lead's reset is checked by the lead vectors and at the first pair of the next room, where
   `0941` must read 0).
 - **Compared at N+1:** camera x and y, pixel and subpixel parts. Where it last saw her is decoded
