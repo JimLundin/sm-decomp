@@ -157,12 +157,7 @@ impl State {
         }
     }
 
-    pub(super) fn passed(
-        &mut self,
-        enemies: &mut Enemies,
-        loaded: &mut super::passage::Loaded,
-        pad_and_cover: PadAndCover,
-    ) {
+    pub(super) fn passed(&mut self, enemies: &mut Enemies, loaded: &mut super::passage::Loaded) {
         self.ran(enemies);
         if let Some(placed) = loaded.taken.placed.take() {
             self.actors = placed.actors;
@@ -173,7 +168,6 @@ impl State {
             self.warning = None;
             self.escape_shaft = placed.shaft;
         }
-        self.pad_and_cover = pad_and_cover;
     }
 }
 

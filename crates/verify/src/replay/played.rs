@@ -77,6 +77,26 @@ fn reference_rules() -> played::Rules {
     }
 }
 
+const SEEDED_CONTENTS_WORK: played::passage::Passing = {
+    use played::{arrival, passage, room_tiles};
+    passage::Passing {
+        work_begun: false,
+        work_done: false,
+        publishes: false,
+        enemy_tiles: passage::EnemyTileTransfer::Waiting,
+        shaft_background: room_tiles::ShaftBackground::Pending,
+        shaft_raster: passage::ShaftRaster::Pending,
+        room_hdma: passage::RoomHdma::Hold,
+        audio: passage::PassageAudio {
+            shaft_reply: None,
+            sounds_sent: false,
+            music_ready: false,
+        },
+        random: None,
+        start: arrival::Readiness::NotYet,
+    }
+};
+
 pub const SEED_HELD: &[&str] = &[
     "equipped items",
     "time running",
@@ -458,8 +478,10 @@ impl<'a> Run<'a> {
                 &format!("room content {}", crate::replay::failure_text(&fault)),
             )
         })?;
+        let rules = reference_rules();
         if room.load_inside_contents.is_some() {
-            state.take_contents_call(&played).map_err(|fault| {
+            let taken = state.take_contents_call(&SEEDED_CONTENTS_WORK, &played, &rules);
+            taken.map_err(|fault| {
                 data_failure(
                     None,
                     &format!("seeded contents {}", crate::replay::failure_text(&fault)),
@@ -471,7 +493,7 @@ impl<'a> Run<'a> {
         Ok(Self {
             state,
             played,
-            rules: reference_rules(),
+            rules,
             room,
             content,
             hud,

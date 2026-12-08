@@ -545,35 +545,21 @@ impl State {
             .clock_picture
             .passage(&content.clock_figures, countdown, passing)
             .ok_or(Fault::Hud)?;
-        let mut loaded = self.load_passage_contents(
-            &exports.report,
-            passing,
-            content,
-            &mut palette,
-            &mut random,
-        )?;
-        self.queue_ridley_ribs(&enemies, content)?;
         self.prepare_passage_shaft_picture(&mut enemies, view, moved, inputs, content)?;
         let shaft_sound_offer =
             self.shaft_outputs(enemies.shaft_actors, &exports.report, passing)?;
-        let ridley_placed = loaded
-            .taken
-            .placed
-            .as_ref()
-            .and_then(|placed| placed.ridley.clone());
+        let (mut loaded, ridley_placed) = self.take_contents(
+            &exports.report,
+            passing,
+            (content, rules),
+            (&mut palette, &mut random),
+            &mut enemies,
+        )?;
+        self.station.pad_and_cover = pad_and_cover;
         let shaft_overlay_placement = loaded
             .taken
             .shaft_placement
             .map(|placement| placement.upload);
-        self.quake = self.passage_quake(
-            enemies.quake,
-            exports.report.call,
-            ridley_placed.as_ref(),
-            content,
-            rules,
-        );
-        self.station
-            .passed(&mut enemies, &mut loaded, pad_and_cover);
         self.samus.movement = moved;
         self.samus.last_draw_jump = drawn.last_draw_jump;
         self.apply_passage_view(content, view, seen, exports.report.layer_2);
