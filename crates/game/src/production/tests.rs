@@ -52,7 +52,7 @@ fn movement_seed(samus: player::movement::Samus) -> ProductionSeed {
 
 pub(super) fn movement_frame(
     inputs: MovementInputs,
-    world: world::Admitted<'_>,
+    world: &world::MovementWorld,
 ) -> AdvanceInput<'_> {
     MovementFrame { inputs, world }.into()
 }
@@ -134,7 +134,7 @@ pub(super) fn terrain_cells(
 fn carried_movement_and_restored_continuation_preserve_accumulated_fall() {
     let (mut carried, content, rules) = movement();
     let world = empty_world();
-    let frame = || movement_frame(stimuli(), world.whole());
+    let frame = || movement_frame(stimuli(), &world);
     let first = carried.advance(frame()).unwrap();
     let after_first = carried.world().unwrap().movement.as_ref().unwrap();
     let first_y = after_first.position.y;
@@ -173,7 +173,7 @@ fn unknown_movement_pose_refuses_without_committing() {
                     elevator_moving,
                     ..stimuli()
                 },
-                empty_world().whole()
+                &empty_world()
             )),
             Err(ProductionFault::Unsupported(Unsupported::PoseContent(
                 missing
@@ -201,7 +201,7 @@ fn admitted_screen_pose_still_refuses_a_moving_elevator() {
                 elevator_moving: true,
                 ..stimuli()
             },
-            empty_world().whole()
+            &empty_world()
         )),
         Err(ProductionFault::Unsupported(Unsupported::ElevatorBody)),
     );
@@ -265,7 +265,7 @@ fn falling_pad_chart_cancels_the_dash_only_on_the_fallback() {
     seed.run.dash = Wrapping(65536);
     seed.run.dashing = player::movement::Dashing::On;
     let world = empty_world();
-    let world = world.whole();
+    let world = &world;
 
     for (button, aim, dash, dashing) in [
         (
@@ -317,11 +317,11 @@ fn the_rooms_refusal_reaches_the_caller_and_leaves_her_state() {
     let (mut production, _, _) = movement();
     let before = production.clone();
     let world = terrain(32, vec![types::room_cell::CellKind::Air; 32]);
-    let refused = production.advance(movement_frame(stimuli(), world.whole()));
+    let refused = production.advance(movement_frame(stimuli(), &world));
     let Err(ProductionFault::Movement(player::movement::Unmoved::Refused(refused))) = refused
     else {
         panic!("a refused frame: {refused:?}");
     };
-    assert_eq!(refused.reason, world::Refusal::PastTheCells);
+    assert_eq!(refused.reason, tilemap::MotionRefusal::Outside);
     assert_eq!(production, before);
 }

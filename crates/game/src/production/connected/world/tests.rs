@@ -12,7 +12,7 @@ fn qualified(kind: CellKind, flip: types::Flip, shape: SlopeShape, at: Cell) -> 
     let cells = tilemap::RoomCells::new(1, vec![one]).unwrap();
     let world = MovementWorld::new(cells, content(), vec![]).unwrap();
     let guard = Guard {
-        world: world.within_rows(),
+        world: world.room(),
     };
     let Some(cell) = types::GridCell::new(at.x, at.y) else {
         return false;

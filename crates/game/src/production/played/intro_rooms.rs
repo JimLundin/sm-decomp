@@ -1,6 +1,6 @@
 use super::samus::{self, TurnContent};
 use crate::production::room_loading;
-use crate::production::world::{MovementWorld, Refusal};
+use crate::production::world::MovementWorld;
 use data::assets::intro::{IntroRoom, RoomCells};
 use hud::{Ammo, SelectableItem, Selection};
 use player::appearance::Figure;
@@ -285,7 +285,7 @@ impl State {
     ) -> Result<FirstTurn, Fault> {
         let active = self.active().ok_or(Fault::Order)?;
         let actor = &mut self.actor;
-        let world = content.world(active).within_rows();
+        let world = content.world(active).room();
         let mut activities = types::Set::default();
         activities[player::appearance::Activity::Cinematic] = true;
         let energy = actor.health.energy.whole;
@@ -388,7 +388,7 @@ const fn outside_room(fault: super::Fault) -> Fault {
     let outside = matches!(
         fault,
         super::Fault::Refused(player::movement::Refused {
-            reason: Refusal::PastTheCells | Refusal::PastTheRow,
+            reason: tilemap::MotionRefusal::Outside,
             ..
         })
     );

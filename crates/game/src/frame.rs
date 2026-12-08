@@ -54,7 +54,7 @@ pub struct Borrowed<'a> {
 #[derive(Clone, Copy, Debug)]
 pub struct MovementFrame<'a> {
     pub inputs: super::MovementInputs,
-    pub world: super::world::Admitted<'a>,
+    pub world: &'a super::world::MovementWorld,
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -183,7 +183,7 @@ fn step(
                     content,
                     &rules.movement,
                     &frame.inputs,
-                    &frame.world,
+                    &frame.world.room(),
                 )?
                 .map_err(ProductionFault::Movement)?,
             );

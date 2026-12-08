@@ -1,6 +1,5 @@
 use super::{compare::Observation, data_failure, movement, result::Outcome};
 use crate::{lock::Sha256, source};
-use game::production::world::Refusal;
 use game::production::{MovementFrame, Production, ProductionFault, ProductionOutputs};
 use player::movement::{Refused, Unmoved};
 use std::path::{Path, PathBuf};
@@ -174,7 +173,7 @@ impl Inputs {
             .advance(
                 MovementFrame {
                     inputs: inputs.stimuli(),
-                    world: inputs.world.within_rows(),
+                    world: &inputs.world,
                 }
                 .into(),
             )
@@ -182,7 +181,7 @@ impl Inputs {
                 let outside = matches!(
                     fault,
                     ProductionFault::Movement(Unmoved::Refused(Refused {
-                        reason: Refusal::PastTheRow | Refusal::PastTheCells,
+                        reason: tilemap::MotionRefusal::Outside,
                         ..
                     }))
                 );

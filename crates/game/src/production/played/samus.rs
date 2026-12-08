@@ -1,7 +1,7 @@
 use super::station::Contact;
 use super::{Content, Fault, Rules};
 use crate::production::connected::inputs::Inputs;
-use crate::production::world::{Refusal, Terrain};
+use crate::production::world;
 use core::num::Wrapping;
 use player::movement::{JumpButton, Outcome};
 use player::pose::Pose;
@@ -68,7 +68,7 @@ pub(super) const fn content<'a>(content: &'a Content, rules: &'a Rules) -> TurnC
     }
 }
 
-pub(super) const fn unplayed(unplayed: Unplayed<Refusal>) -> Fault {
+pub(super) const fn unplayed(unplayed: Unplayed<tilemap::MotionRefusal>) -> Fault {
     match unplayed {
         Unplayed::Clip(figure) => Fault::Clip(figure),
         Unplayed::Pose(pose) => Fault::Pose(pose),
@@ -87,11 +87,8 @@ impl super::State {
         (hit, energy): (Option<Contact>, types::WholeEnergy),
     ) -> Result<PlayerReport, Fault> {
         let room = &self.passage.room;
-        let terrain = Terrain {
-            cells: &room.blocks.cells,
-            content: &room.content,
-        };
-        let world = super::ceres_doors::WithDoors::new(terrain, &room.enemies, blocking);
+        let terrain = world::room(&room.blocks.cells, &room.content, &room.enemies);
+        let world = super::ceres_doors::WithDoors::new(terrain, blocking);
         self.samus
             .frame(
                 &PlayerFrame {
@@ -114,8 +111,7 @@ pub fn step_getaway(
 ) -> Result<Outcome, Fault> {
     let blocking = super::ceres_doors::blocking(doors, &actors::ceres::Rules::default());
     let geometry = &inputs.geometry;
-    let world =
-        super::ceres_doors::WithDoors::new(geometry.terrain(), geometry.enemies(), &blocking);
+    let world = super::ceres_doors::WithDoors::new(geometry.room(), &blocking);
     let her = state
         .frame(
             &PlayerFrame {

@@ -216,7 +216,7 @@ impl DoorCase {
         assert_eq!(self.asks.len(), expected.len());
         for (&[x, y], expected) in self.asks.iter().zip(expected) {
             let at = GridCell::new(x, y).unwrap();
-            let block = super::geometry(live).span(Span::one(at))().unwrap();
+            let block = super::geometry(live).room().span(Span::one(at))().unwrap();
             let (material, exit) = match expected {
                 Contact::Exit((material, id)) => (*material, Some(*id)),
                 Contact::Cell([material]) => (*material, None),

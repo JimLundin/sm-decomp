@@ -1235,8 +1235,8 @@ the rule below, and the gaps record that no observation tells it from `Air`.
    would check them; none is known.
 3. `PastTheEdges` and a door's mark past the room's doors have constructed vectors only. A cell
    this domain reports outside the room is refused, and game refuses her frame as typed
-   Unsupported ([samus-movement](samus-movement.md)'s `TheRoomRefuses`; its gaps, 39); the
-   integration's replay says whether a cached frame asks about one.
+   Unsupported ([samus-movement](samus-movement.md)'s `TheRoomRefuses`). In #1458's replay no
+   held frame asked about one.
 ## Source references
 
 - [clean/types/src/program.rs](../../crates/clean/types/src/program.rs)

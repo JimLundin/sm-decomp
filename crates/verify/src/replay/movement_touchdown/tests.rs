@@ -3,7 +3,7 @@ use super::*;
 use game::production::{
     ProductionFault, Unsupported,
     movement_touchdown::{Outputs, Publication},
-    world::Admitted,
+    world::MovementWorld,
 };
 use game::state::owned::OwnedState;
 
@@ -24,7 +24,7 @@ fn admitted_windows() -> [AdmittedCase; 2] {
     })
 }
 
-fn opportunity<'a>(inputs: &Inputs, world: Admitted<'a>) -> Input<'a> {
+fn opportunity<'a>(inputs: &'a Inputs, world: &'a MovementWorld) -> Input<'a> {
     Input {
         movement: inputs.movement,
         world,
@@ -41,7 +41,7 @@ fn incoherent_figure_refuses_and_restored_owner_plays_on() {
         let InputReader::MovementTouchdown(inputs) = admitted.inputs else {
             panic!("touchdown inputs");
         };
-        let asking = inputs.world.whole();
+        let asking = &inputs.world;
         let before = admitted.production.save().unwrap();
         let wrong_figure = AdvanceInput::MovementTouchdown(Input {
             movement: MovementInputs {
@@ -118,15 +118,14 @@ fn graphics_and_contact_obey_separate_permissions() {
         vec![],
     )
     .unwrap();
-    let open = open.whole();
     for admitted in admitted_windows() {
         let InputReader::MovementTouchdown(inputs) = admitted.inputs else {
             panic!("touchdown inputs");
         };
-        let asking = inputs.world.whole();
+        let asking = &inputs.world;
         let mut owner = admitted.production.clone();
         let mut no_floor = opportunity(&inputs, asking);
-        no_floor.world = open;
+        no_floor.world = &open;
         let no_contact = advance_without_enqueue(&mut owner, no_floor);
         assert!(no_contact.movement.floor_response.is_none());
         assert!(!no_contact.movement.touchdown_graphics);

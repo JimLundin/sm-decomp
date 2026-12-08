@@ -462,18 +462,16 @@ pub(super) fn enemy_roster(wram: &[u8]) -> Result<Vec<types::Hitbox>, Outcome> {
     Ok(boxes)
 }
 
-pub(super) fn refused(
-    refused: &player::movement::Refused<game::production::world::Refusal>,
-) -> String {
-    use game::production::world::Refusal;
+pub(super) fn refused(refused: &player::movement::Refused<tilemap::MotionRefusal>) -> String {
     use player::movement::Question;
+    use tilemap::MotionRefusal;
     let cell = match refused.question {
         Question::Span { cell, .. } => types::Cell::from(cell),
         Question::Touch(touch) => touch.cell,
     };
     let place = match refused.reason {
-        Refusal::PerTouch => "Touch",
-        Refusal::PastTheCells | Refusal::PastTheRow | Refusal::PastTheSpan => "Outside",
+        MotionRefusal::MissingTouchAnswer(_) => "Touch",
+        MotionRefusal::Outside => "Outside",
     };
     format!("blocks: {place}({}, {})", cell.x, cell.y)
 }

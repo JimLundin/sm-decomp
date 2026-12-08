@@ -31,7 +31,7 @@ impl State {
 
 pub struct Input<'a> {
     pub movement: MovementInputs,
-    pub world: super::world::Admitted<'a>,
+    pub world: &'a super::world::MovementWorld,
     pub suppression: OfferCurrent,
     pub audio: FrameCadence,
     pub graphics_area: Air,
@@ -69,7 +69,7 @@ pub(super) fn advance(
         content,
         rules,
         &input.movement,
-        &input.world,
+        &input.world.room(),
     )?
     .map_err(ProductionFault::Movement)?;
     let figure = Figure {
