@@ -97,10 +97,14 @@ const HUD_MAP_ROW_SHIFT: i32 = 1;
 const BLOCKS_PER_SCREEN: u16 = 16;
 const CERES_RIDLEY: (Area, BossKind) = (Area::Ceres, BossKind::MainBoss);
 
-const FLASHING_ROW: PaletteRow = PaletteRow::Sprite(SpriteRow::of::<0>());
-const SUIT_ROW: PaletteRow = PaletteRow::Sprite(SpriteRow::of::<4>());
-const COMMON_ROW: PaletteRow = PaletteRow::Sprite(SpriteRow::of::<5>());
-const BEAM_ROW: PaletteRow = PaletteRow::Sprite(SpriteRow::of::<6>());
+const FLASHING_COLOURS: u16 = 0;
+const SUIT_COLOURS: u16 = 4;
+const COMMON_SPRITES_COLOURS: u16 = 5;
+const BEAM_COLOURS: u16 = 6;
+
+const fn sprite_row<const ROW: u16>() -> PaletteRow {
+    PaletteRow::Sprite(SpriteRow::of::<ROW>())
+}
 const TILESET_ROWS: PaletteRow = PaletteRow::Background(BackgroundRow::FIRST);
 
 impl PlayRoom<'_> {
@@ -442,10 +446,10 @@ impl Loader<'_, '_, '_, '_> {
     fn lay_colours(&mut self) {
         let her = &self.cue.turn.content.her;
         let Palettes { current, target } = &mut *self.room.palettes;
-        lay_row(target, BEAM_ROW, self.resolved.beam);
-        lay_row(current, BEAM_ROW, self.resolved.beam);
-        lay_row(target, FLASHING_ROW, &her.flashing);
-        lay_row(target, COMMON_ROW, &her.common);
+        lay_row(target, sprite_row::<BEAM_COLOURS>(), self.resolved.beam);
+        lay_row(current, sprite_row::<BEAM_COLOURS>(), self.resolved.beam);
+        lay_row(target, sprite_row::<FLASHING_COLOURS>(), &her.flashing);
+        lay_row(target, sprite_row::<COMMON_SPRITES_COLOURS>(), &her.common);
     }
 
     fn lay_suit_colours(&mut self) {
@@ -455,7 +459,11 @@ impl Loader<'_, '_, '_, '_> {
             .her
             .suits
             .worn(&turn.run.inventory.items_switched_on);
-        lay_row(&mut self.room.palettes.target, SUIT_ROW, suit);
+        lay_row(
+            &mut self.room.palettes.target,
+            sprite_row::<SUIT_COLOURS>(),
+            suit,
+        );
     }
 
     fn place_actors(&mut self) -> Flow {

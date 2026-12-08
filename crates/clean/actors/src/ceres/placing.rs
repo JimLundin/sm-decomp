@@ -16,9 +16,9 @@ use crate::population::{
 
 pub const DOOR_SET_COLOURS: usize = 15;
 
-const DOORS_ROW: SpriteRow = SpriteRow::of::<7>();
-const DOOR_OWN_ROW: SpriteRow = SpriteRow::of::<2>();
-const BABY_ROW: SpriteRow = SpriteRow::of::<3>();
+const SHARED_DOORS_PALETTE: u16 = 7;
+const DOOR_OWN_PALETTE: u16 = 2;
+const BABY_PALETTE: u16 = 3;
 const PAST_THE_FIRST: ColourInRow = ColourInRow::of::<1>();
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -126,8 +126,8 @@ const fn door_kind(entry: DoorEntry) -> Option<(DoorKind, Side)> {
 
 const fn palette_row(palette: DoorPalette) -> SpriteRow {
     match palette {
-        DoorPalette::Doors => DOORS_ROW,
-        DoorPalette::Own => DOOR_OWN_ROW,
+        DoorPalette::Doors => SpriteRow::of::<SHARED_DOORS_PALETTE>(),
+        DoorPalette::Own => SpriteRow::of::<DOOR_OWN_PALETTE>(),
     }
 }
 
@@ -209,10 +209,10 @@ impl Placing<'_> {
         self.station.stage = placing.stage;
         let room = &self.sets.ridley_room;
         self.colours.extend([
-            room_row(BABY_ROW, &room.baby),
-            room_row(DOOR_OWN_ROW, &room.door_own),
+            room_row(SpriteRow::of::<BABY_PALETTE>(), &room.baby),
+            room_row(palette_row(DoorPalette::Own), &room.door_own),
             ColourRun {
-                row: DOORS_ROW,
+                row: palette_row(DoorPalette::Doors),
                 from: PAST_THE_FIRST,
                 colours: vec![
                     Colour::BLACK;
