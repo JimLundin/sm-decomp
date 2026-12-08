@@ -138,6 +138,18 @@ fn vents_in(actors: &StationActors) -> usize {
 }
 
 impl State {
+    #[must_use]
+    pub fn ridley_warning_ready(&self) -> bool {
+        self.ridley.is_some_and(|ridley| {
+            matches!(
+                ridley.phase,
+                actors::ceres::RidleyPhase::Getaway(
+                    actors::ceres::ceres_getaway::GetawayState::WarningReady
+                )
+            )
+        })
+    }
+
     pub fn doors(&self) -> impl Iterator<Item = &CeresDoor> {
         self.actors.rest.iter().filter_map(|actor| match actor {
             RoomActor::Door(door) => Some(door),
@@ -290,14 +302,7 @@ impl super::State {
     ) -> Result<Enemies, Fault> {
         let station = &self.station;
         let mut actors = station.actors.clone();
-        let warning_ready = station.ridley.is_some_and(|ridley| {
-            matches!(
-                ridley.phase,
-                actors::ceres::RidleyPhase::Getaway(
-                    actors::ceres::ceres_getaway::GetawayState::WarningReady
-                )
-            )
-        });
+        let warning_ready = station.ridley_warning_ready();
         let start = FrameStart {
             her: Pair {
                 x: self.samus.movement.position.x.pixel(),
