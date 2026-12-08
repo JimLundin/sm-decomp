@@ -1,7 +1,7 @@
 use super::{Content, Fault, Rules};
 use crate::production::room_loading::{self, LoadFault};
 use crate::production::shaft_entry;
-use actors::ceres::{CeresPlacing, PlacedActor, StationActors};
+use actors::ceres::{CeresPlacing, PlacedActor, RidleyPlacing, StationActors};
 use actors::{FamiliesAnswer, answer_population};
 use player::PlayerReport;
 use render::Palettes;
@@ -238,7 +238,7 @@ impl super::State {
         Ok(())
     }
 
-    pub(super) fn load_passage_contents(
+    fn load_passage_contents(
         &mut self,
         report: &rooms::doors::Report,
         passing: &Passing,
@@ -320,18 +320,52 @@ impl super::State {
         }
     }
 
-    pub fn take_contents_call(&mut self, content: &Content) -> Result<(), Fault> {
+    pub(super) fn take_contents(
+        &mut self,
+        report: &rooms::doors::Report,
+        passing: &Passing,
+        (content, rules): (&Content, &Rules),
+        (palette, random): (&mut Palettes, &mut shared_random::RandomSequence),
+        enemies: &mut super::station::Enemies,
+    ) -> Result<(Loaded, Option<RidleyPlacing>), Fault> {
+        let mut loaded = self.load_passage_contents(report, passing, content, palette, random)?;
+        self.queue_ridley_ribs(enemies, content)?;
+        let ridley_placed = loaded
+            .taken
+            .placed
+            .as_ref()
+            .and_then(|placed| placed.ridley.clone());
+        self.quake = self.passage_quake(
+            enemies.quake,
+            report.call,
+            ridley_placed.as_ref(),
+            content,
+            rules,
+        );
+        self.station.passed(enemies, &mut loaded);
+        Ok((loaded, ridley_placed))
+    }
+
+    pub fn take_contents_call(
+        &mut self,
+        passing: &Passing,
+        content: &Content,
+        rules: &Rules,
+    ) -> Result<(), Fault> {
         let report = rooms::doors::Report {
             call: Some(rooms::doors::RoomCall::FetchContents),
             ..rooms::doors::Report::play()
         };
         let mut palette = self.palette.clone();
         let mut random = self.frame.random;
-        let mut loaded = self.load_with_overlay(&report, content, &mut palette, &mut random)?;
         let mut enemies = super::station::Enemies::none(self.quake);
-        let pad_and_cover = self.station.pad_and_cover;
-        self.station
-            .passed(&mut enemies, &mut loaded, pad_and_cover);
+        let (mut loaded, _) = self.take_contents(
+            &report,
+            passing,
+            (content, rules),
+            (&mut palette, &mut random),
+            &mut enemies,
+        )?;
         self.passage.passed(self.passage.doors, &mut loaded);
         self.palette = palette;
         self.frame.random = random;
