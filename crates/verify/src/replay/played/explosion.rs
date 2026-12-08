@@ -102,14 +102,14 @@ fn through(
             Some(run) if run.loading() => {
                 Input::Loader(landing_work(run, &current, &assets.landing)?)
             }
-            Some(_) => Input::Scene(timing),
+            Some(_) => Input::Scene(timing.clone()),
             None => Input::Shaft {
                 work: crate::replay::blackout::work(&previous, &current, false)?,
-                station: timing,
+                station: timing.clone(),
             },
         };
-        let restored = shaft_checkpoint(&production, shaft_context, input, cut)?;
-        let output = match production.advance(AdvanceInput::Departure(input)) {
+        let restored = shaft_checkpoint(&production, shaft_context, &input, cut)?;
+        let output = match production.advance(AdvanceInput::Departure(input.clone())) {
             Ok(output) => output,
             Err(ProductionFault::Unsupported(Unsupported::Departure(Fault::Landing(
                 landing_site::Fault::Dma(game::exact::direct_dma::Fault::Source),
@@ -157,7 +157,7 @@ fn through(
         )
         .and_then(|()| {
             if let Some(run) = production.departure() {
-                carry::check(run, &current, timing, cut)?;
+                carry::check(run, &current, &timing, cut)?;
             }
             shaft::check_cartridge(&production, &current, cut)
         }) {
@@ -172,7 +172,7 @@ fn through(
 fn shaft_checkpoint(
     production: &Production,
     admitted: Option<(&ProductionContent, &ProductionRules)>,
-    input: Input,
+    input: &Input,
     cut: u64,
 ) -> Result<Option<Production>, Outcome> {
     use game::production::blackout::{Cut, Work};

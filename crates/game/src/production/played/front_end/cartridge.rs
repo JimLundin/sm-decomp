@@ -205,7 +205,7 @@ pub trait Platform {
     fn sounds_waiting(&self) -> player::appearance::SoundsWaiting;
     fn hurt(&self) -> Option<player::appearance::PulseObservations>;
     fn settled_random(&self) -> RandomSequence;
-    fn track(&self) -> scenes::intro::TrackReply;
+    fn music(&self) -> Option<sound::MusicReply>;
 }
 
 struct LiveAnswers<'a, P> {
@@ -241,8 +241,8 @@ impl<P: Platform> Answers for LiveAnswers<'_, P> {
         self.platform.settled_random()
     }
 
-    fn track(&self) -> scenes::intro::TrackReply {
-        self.platform.track()
+    fn music(&self) -> Option<sound::MusicReply> {
+        self.platform.music()
     }
 
     fn file(&self) -> Option<FileStart> {

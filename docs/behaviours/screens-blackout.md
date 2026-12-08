@@ -2,6 +2,9 @@
 
 Mechanisms: render::light, render::palette, types::supplies, types::whole_energy
 
+Mechanism spec: its music requests are rows of the
+[music request](audio-music-request.md#the-senders-rows): `sound::MusicRequest`.
+
 Vectors: [screens-blackout.toml](../../scenarios/vectors/screens-blackout.toml).
 
 ## Header
@@ -133,7 +136,11 @@ the handoff. Explosion setup owns subsequent changes to those that it uses.
 - switch: Fixed
 - end of the vertical interval while awaiting blank → shut off the shaft's interrupt and raster work and prepare the gameplay display mode with only sprites on its primary image, with colour blending and window masking off. Select the Zebes flight route and capture the active file from the live Ceres area and station, including her actual energy and elapsed play time [B-save-start].
 - save suspended after payload → hold the in-progress save, destination and room, along with the still-active timer and shaft stage. The earlier display publication and the pending final shaft picture both survive the interruption [B-save-start, B-save-restore].
-- save completed → clear the shaft stage and timer activity. Retain the timer digits and affine pose. Mark the station explosion pending with its carried destination. A pending explosion cannot dispatch before the final room publication [B-save-finish]. Request a music stop with delay 8 work intervals, then one silence on each of the three sound channels in order. The explosion owns its next setup and music requests [B-save-finish, B-save-restore].
+- save completed → clear the shaft stage and timer activity. Retain the timer digits and affine
+  pose. Mark the station explosion pending with its carried destination. A pending explosion cannot
+  dispatch before the final room publication [B-save-finish]. Request `Silence`
+  (`sound::MusicRequest`, delay `Usual`), then one silence on each of the three sound channels in
+  order. The explosion owns its next setup and music requests [B-save-finish, B-save-restore].
 - the requested display publication finishes the work → commit forced blank and the final prepared room picture with the updated display settings, count one finished work pass and retain the resulting state for the explosion. Keep the prepared timer sprites through the commit even after retiring the timer. This publication enables dispatch on a later work opportunity [B-publish, B-save-restore].
 - a new work opportunity after the final room publication → dispatch the pending explosion once. The
   explosion takes that same cut as its first [B-dispatch-once, R-dispatch-242].
@@ -159,7 +166,8 @@ list](sprite-draw-list.md).
   - `CutsMakeWork` (`Request::FinishSaveWrite`, `begin`, `publish`, `save_completed`)
   - `DepartureHandoff` (`MUSIC_STOP_DELAY`, `Request::CaptureEscapeSave`,
     `Request::DisableShaftInterrupts`, `Request::DispatchExplosion`, `Request::PrepareSpriteOnly`,
-    `Request::PrepareStationExplosion`, `Request::Silence`, `Request::StopMusic`,
+    `Request::PrepareStationExplosion`, `Request::Silence`,
+    `Request::StopMusic` (replaced by `sound::MusicRequest`),
     `SILENCED_CHANNELS`, `destination`, `dispatch`, `publish`, `save_completed`, `subtitles`,
     `vertical_interval_ended`)
   - `ElevatorStopsSamus` (`Request::StandAndLock`, `shaft_pass`)

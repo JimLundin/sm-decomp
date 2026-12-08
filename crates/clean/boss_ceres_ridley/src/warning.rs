@@ -4,6 +4,7 @@ use crate::ceres_warning::{
     WarningState, WarningTypingProgress,
 };
 use crate::inputs::GameFrames;
+use sound::{MusicChange, MusicDelay, MusicRequest, MusicTrack};
 use types::options::Language;
 
 use crate::fade_steps::FadeSteps;
@@ -39,12 +40,10 @@ const START_ESCAPE: EscapeActivation = EscapeActivation {
     },
 };
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct EscapeTrack;
-
-impl EscapeTrack {
-    pub const DELAY: u8 = 8;
-}
+const WARNING_ART: MusicRequest = MusicRequest {
+    change: MusicChange::Track(MusicTrack::ESCAPE),
+    delay: MusicDelay::Usual,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct WarningStroke;
@@ -73,7 +72,7 @@ impl WarningInputs {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WarningEffects<'a, T> {
     pub picture: WarningPictureUpdates<'a, T>,
-    pub music: Option<EscapeTrack>,
+    pub music: Option<MusicRequest>,
     pub stroke: Option<WarningStroke>,
     pub activation: Option<EscapeActivation>,
 }
@@ -102,7 +101,7 @@ impl<'a, T> WarningEffects<'a, T> {
             palette: WarningPalette::HeadingText,
             cells: content.heading,
         });
-        self.music = Some(EscapeTrack);
+        self.music = Some(WARNING_ART);
         WarningPhase::Heading(HeadingHold::FULL)
     }
 

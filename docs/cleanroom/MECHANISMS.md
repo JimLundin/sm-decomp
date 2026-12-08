@@ -64,6 +64,9 @@ literal, a constant name or a braced expression. The declaring crate uses serde,
 newtype saves and loads as the checked number. The `Storage` trait is sealed to the three
 forms above.
 
+A value moves into a wider range of the same storage with `widened`, which needs no check:
+the build refuses a range that does not hold the narrower one.
+
 Use `bounded_end_steps!` when the quantity stops at each end. Declare the two endpoint
 constants first, then the step up and the step down. A quantity with another rule at either
 end defines its own steps using the underlying range.
@@ -97,7 +100,7 @@ bounded_end_steps! {
 
 | Mechanism | What it holds | How a spec states its rows | Specs that use it |
 | --- | --- | --- | --- |
-| `types::bounded` | a number within a fixed inclusive range | the units, bounds and rule at a limit, as in [checked ranges](#checked-ranges) | world-blocks, screen-light, screens-arrival, screens-options, boss-ceres-ridley, samus-health |
+| `types::bounded` | a number within a fixed inclusive range | the units, bounds and rule at a limit, as in [checked ranges](#checked-ranges) | world-blocks, screen-light, screens-arrival, screens-options, boss-ceres-ridley, samus-health, audio-music-request |
 | `render::light` | the screen's light, blank or lit at a level from 0 to 15, a fade's count, and one rule that fades the light by a row | a fade row: which way, how many levels a step, its pace and count convention, how it ends | screens-boot, screen-light, screens-title, screens-file-select, screens-options, screens-arrival, screens-flight, world-landing-load, screens-intro, screens-explosion, screens-zebes, screens-blackout |
 | `render::colour_effects` | runs of colours stepped through timed samples, and the places that hold the running ones | a colour effect: its colours, each sample's hold, what happens at its end | screens-departure, screens-explosion, screens-zebes, world-palette-effects |
 | `render::palette` (root) | `Colour`, `Palette`, `RowColours`: a colour, a palette of colours, a row of a palette | the colours as values; a change of colour is a colour effect | boss-ceres-ridley, interface-hud, samus-appearance, screens-arrival, screens-blackout, screens-departure, screens-flight, screens-intro, world-doors, world-haze, world-landing-load, world-palette-effects |
@@ -151,12 +154,14 @@ and `Flow::Hold` for the owner's answer.
 ## Mechanism specs
 
 A mechanism spec states one mechanism that several domains are cases of, before their own specs
-state their rows of it (MODEL §1 decision 43). Its round builds the module named here and moves
-one domain onto it; the rest move in their own rounds or repair lanes. A row here moves to the
-shared mechanisms above when its module lands.
+state their rows of it (MODEL §1 decision 43). It belongs to an area crate, not to `types` or
+`render`'s shared modules, and a sender's spec names it on a `Mechanism spec:` line of its header.
+Its round builds the module named here and moves one domain or more onto it; the rest move in their
+own rounds or repair lanes.
 
-| Mechanism spec | Module | What it holds | How a spec states its rows | State |
+| Mechanism spec | Module | What it holds | How a spec states its rows | State and specs that use it |
 | --- | --- | --- | --- | --- |
+| [the music request](../behaviours/audio-music-request.md) | `sound::music_request` | `MusicRequest`, a change of music and its delay; the requests waiting and the countdown of the oldest; `MusicReply`, whether one waits and the set and track now current; the effects' hold after a change | a sender's row: on which pass it asks, its changes and delays in order, and whether it waits on the reply ([the senders' rows](../behaviours/audio-music-request.md#the-senders-rows)) | landed; screens-title, screens-intro, screens-flight, screens-explosion, screens-blackout, boss-ceres-ridley |
 | [sprite-draw-list](../behaviours/sprite-draw-list.md) | `render::sprite` (planned) | a frame's draw requests from every drawing domain: figures of pieces, each request's place, layer and rank, colours, art base, placing, clip and window; the frame's order of layers; the count against the sprite budget | its figures as piece tables, and each request it gives with its layer, rank, colours, placing, clip and window | spec; first domains screens-flight and screens-explosion |
 
 ## Domain modules

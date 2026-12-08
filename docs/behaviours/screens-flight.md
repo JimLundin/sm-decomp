@@ -2,6 +2,10 @@
 
 Mechanisms: render::light, render::palette, render::plane, types::program, render::budget
 
+Mechanism spec: its music requests are rows of the
+[music request](audio-music-request.md#the-senders-rows): `sound::MusicRequest`, and its reply
+`sound::MusicReply`.
+
 What the player sees after the intro's last page: the screen is dark while the flight is made
 ready and its music loads; then the gunship appears, seen from the front and turned, and rushes
 toward the camera past streaking stars; with a white flash the view cuts to the gunship from
@@ -27,8 +31,8 @@ stage and sprite motion. The drawing origin comes from the scene content and sta
 from the transform.
 
 **What it reads.**
-- **Whether a track waits to play in audio's queue of tracks** (U1, borrowed): the flight waits in the dark
-  while one does.
+- **Whether a request waits** (`sound::MusicReply`'s `waiting`, borrowed): the flight waits in the
+  dark while one does.
 - **The scene** (content, the flight's scene in our format): how it is made ready (the plane's
   angle, zoom and place, the gunship drawing's origin in whole pixels, and the rushing stars'
 place and speed), how it turns (the plane's angle
@@ -59,13 +63,13 @@ Its next frame of work is the new game's.
 lights) are the colour cycles' (the plan's R4). The pictures on the plane (the gunship from the
 front, then from behind), how the picture's layers mix as each stage sets them, and the sprites'
 pictures are content, drawn by the platform, and not compared here. Loading the flight's content
-(its colours included), its length and the lag frames are the platform's (T1). Loading and
-playing the music are audio's (U1). The flight borrows audio's reply about whether a track
-waits. Saving the file as the new game begins is P2's. Which pieces the screen has room for in a
-frame is the budget's (#1012). The flight hands it each sprite drawn, in order, as one capped
-draw with its count of pieces. Writing a piece's picture, flips, size and colour row into the
-screen's sprite table is the engine's encoding. What the random number is used for is its
-readers'.
+(its colours included), its length and the lag frames are the platform's (T1). Its music is
+asked through the music request (`sound::MusicRequest`). The flight borrows its reply's `waiting`
+(`sound::MusicReply`). Saving the file as the new game begins is P2's. Which pieces the screen
+has room for in a frame is the budget's (#1012). The flight hands it each sprite drawn, in order,
+as one capped draw with its count of pieces. Writing a piece's picture, flips, size and colour
+row into the screen's sprite table is the engine's encoding. What the random number is used for
+is its readers'.
 
 **What it extends.** The flight's frame report carries the music requests to audio, the
 sprites drawn with their pieces, the draws for the budget and the random draws.
@@ -116,7 +120,7 @@ of them in any value this spec allows, read them back, carry them and restore th
 
 | Input | Type | Read by |
 | --- | --- | --- |
-| a track waits | `bool`: a track waits to play in audio's queue of tracks as the frame's step runs (U1; borrowed) | `PictureAppears` |
+| a track waits | `sound::MusicReply`'s `waiting`: a request waits in the music request's queue as the frame's step runs (borrowed) | `PictureAppears` |
 | the sprites' looks | content: for each kind its look, the vortex its first and its second, each a list of pieces in order; each piece its offset from the sprite's place, x −256 to 255 and y −128 to 127 whole px, and its picture (carried, not read) | `PiecesArePlaced`, `SpritesDrawFrontToBack` |
 | the scene | content: made ready, the angle, the zoom (0 to 32,767), the plane's place (whole px) and the rushing stars' place and speed; the turn, the angle, the plane's place and the sprites placed, at most one of each kind (each a kind, a place, a drift and a wrap); the label and vortex programs, whose shows hold for 1 to 65,535 frames | `FlightIsMadeReady`, `ViewTurnsAway`, `StationComesIntoView`, `LabelIsTyped` |
 
@@ -132,7 +136,7 @@ of them in any value this spec allows, read them back, carry them and restore th
 | the random draws | a count of draws of the game's random number this frame, 0 or 1 (`EachFrameDrawsOnce`) | output (shared-random) |
 | a letter typed | an event: the letter and its place, as its step begins | output (the tile writing) |
 | the screen's brightness | `ScreenLight`, every frame | output (the renderer) |
-| the music requests | an ordered list of `FlightMusic` events, `LoadCeresFlightTune` and `PlayCeresFlightTune`, each with an unsigned 16-bit delay in frames | output (U1) |
+| the music requests | an ordered list of `sound::MusicRequest`: `Set(ceres)` and `Track(station_theme)`, each with its `MusicDelay` | output (the music request) |
 | the flight done | `bool`: the stage is `Done` | the caller: the next frame starts the new game |
 | the hand-on | once the flight is done, what the new game begins with: the screen's `ScreenLight` as the flight left it (`Blanked` at 0 when the fade ends it); none while it plays (`FlightEnds`) | the new game (screens-arrival) |
 
@@ -165,8 +169,8 @@ of them in any value this spec allows, read them back, carry them and restore th
   and the rushing stars at `(p, q)` with speed `v` → the stage `WaitingForMusic`; the angle `a`,
   the zoom `z`, the plane's position `(x.0, y.0)`, fractions 0; the sprites: the rushing stars
   alone at `(p.0, q.0)` with speed `v`; the flash `(0, 0, 0)`; the brightness `Blanked` at level
-  0. The frame reports `LoadCeresFlightTune` with delay 8, then `PlayCeresFlightTune` with delay
-  14 [R-setup, C-setup-lit]
+  0. The frame reports `Set(ceres)` with delay `Usual`, then `Track(station_theme)` with delay
+  `After(14)` [R-setup, C-setup-lit]
 - Any stage other than `Starting` → an empty list of music requests [R-wait, R-appear, C-done]
 - checked: oracle (recorded cases S1, S2, S3); constructed.
 
@@ -470,8 +474,8 @@ Draw list: these sprites are rows of [the sprite draw list](sprite-draw-list.md)
 
 - **The flight's loading and its lag (T1):** how long the first frame takes, and the frames that
   lag while the music loads.
-- **Audio (U1)** handles the requests, loads and plays the tune and supplies the borrowed reply
-  about whether a track waits.
+- **The music request** takes the flight's requests (`sound::MusicRequest`) and supplies the
+  borrowed reply's `waiting` (`sound::MusicReply`).
 - **The plane's drawing (E4, the platform):** the picture on the plane and its swap at the turn,
   and how the picture's layers mix as each stage sets them. E4 receives the scene's
   [shared transform](plane.md#planetransforms).

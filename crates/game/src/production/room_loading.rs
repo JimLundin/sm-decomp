@@ -118,7 +118,10 @@ fn placed(version: &world::Version, run: Run<'_>) -> Placed {
         door_colours: Vec::new(),
         shaft_overlay: None,
     };
-    let stage = ridley.map_or(run.ceres, |ridley| ridley.stage);
+    let stage = placed
+        .ridley
+        .as_ref()
+        .map_or(run.ceres, |ridley| ridley.stage);
     for door in &version.ceres_doors {
         let (kind, facing) = match door.kind {
             CeresDoorKind::Door(facing) => (DoorKind::Door, facing),
@@ -642,7 +645,7 @@ fn contents(
     }
     if fetched == ActorFetch::Place {
         let placed = placed(version, run);
-        if let Some(ridley) = placed.ridley {
+        if let Some(ridley) = &placed.ridley {
             room_colours(ridley, &rooms.actors.ceres_ridley, &mut goal);
         }
         for colours in placed.door_colours {
@@ -672,7 +675,7 @@ pub fn suit<'a>(
 }
 
 fn room_colours(
-    ridley: RidleyPlacing,
+    ridley: &RidleyPlacing,
     content: &actors::CeresRidleyColours,
     goal: &mut [render::Colour; COLOURS],
 ) {

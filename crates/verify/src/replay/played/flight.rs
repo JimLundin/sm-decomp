@@ -10,10 +10,8 @@ use game::state::video::Video;
 use import::rom::Rom;
 use oracle_record::FrameRecord;
 use render::light::ScreenLight;
-use scenes::flight::state::{
-    Drifter, FlightMusic, FlightStage, Scene, State, TypedLetter, VortexLook,
-};
-use scenes::flight::{Appearance, FlightReport, Rules, TrackReply};
+use scenes::flight::state::{Drifter, FlightStage, Scene, State, TypedLetter, VortexLook};
+use scenes::flight::{Appearance, FlightReport, Rules};
 use std::path::Path;
 use types::Fixed;
 use types::program::At;
@@ -418,17 +416,13 @@ impl Run {
     ) -> Result<(), Outcome> {
         let at = |outcome| super::at(cut, outcome);
         let end = if super::finished(current) {
-            FrameEnd::Finished(if super::music_ready(&began.wram).map_err(at)? {
-                TrackReply::NoneWaits
-            } else {
-                TrackReply::TrackWaits
-            })
+            FrameEnd::Finished(super::music_reply(&began.wram).map_err(at)?)
         } else {
             FrameEnd::Lagged
         };
         let report = self
             .journey
-            .step(super::finished(previous), end, &self.scene, RULES)
+            .step(super::finished(previous), &end, &self.scene, RULES)
             .map_err(|fault| Outcome::Unsupported {
                 cut: Some(cut),
                 dependency: format!("played frame {}", crate::replay::failure_text(&fault)),
@@ -609,13 +603,10 @@ fn recorded_music(previous: &FrameRecord, current: &FrameRecord) -> Result<Vec<[
         .collect()
 }
 
-fn played_music(requests: &[FlightMusic]) -> Vec<[u16; 2]> {
+fn played_music(requests: &[sound::MusicRequest]) -> Vec<[u16; 2]> {
     requests
         .iter()
-        .map(|request| match request {
-            FlightMusic::LoadCeresFlightTune(delay) => [0xff2d, delay.0],
-            FlightMusic::PlayCeresFlightTune(delay) => [0x0005, delay.0],
-        })
+        .filter_map(crate::replay::music_request::words)
         .collect()
 }
 

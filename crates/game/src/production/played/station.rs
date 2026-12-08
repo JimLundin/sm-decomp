@@ -189,7 +189,7 @@ impl State {
         }
         if let Some(output) = &enemies.warning {
             self.warning = Some(output.state);
-        } else if let Some(run) = enemies.ridley {
+        } else if let Some(run) = &enemies.ridley {
             self.ridley = Some(run.ridley);
         }
         if let Some(clock) = enemies.ridley_clock {
@@ -215,7 +215,7 @@ impl State {
             self.leave(Clearing::Whole);
             let progress = self.actors.arrive(
                 listed(&placed),
-                placed.ridley.map(|placing| placing.stage),
+                placed.ridley.as_ref().map(|placing| placing.stage),
                 StationProgress {
                     stage: self.stage,
                     ridley_beaten,
@@ -354,7 +354,7 @@ impl super::State {
         if let Some(colours) = frame.goal {
             room_loading::door_goal(colours, &content.rooms.actors, &mut palette.goal);
         }
-        let ridley_clock = turns.ridley.map(|_| {
+        let ridley_clock = turns.ridley.as_ref().map(|_| {
             let mut clock = station.ridley_clock;
             clock.advance(Participation::Ran);
             clock
@@ -544,8 +544,9 @@ impl OwnTurns for Turns<'_> {
                 return quiet;
             }
         };
+        let turn = ridley::turn(&run);
         self.ridley = Some(run);
-        ridley::turn(&run)
+        turn
     }
 
     fn warning(&mut self) -> WarningTurn {
@@ -668,6 +669,7 @@ impl super::State {
         )?;
         let picture = enemies
             .ridley
+            .as_ref()
             .and_then(|run| run.getaway)
             .ok_or(Fault::RidleyGetawayPush)?;
         let mut quake = enemies.quake;

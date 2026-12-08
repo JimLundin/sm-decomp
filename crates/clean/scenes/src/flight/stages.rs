@@ -1,14 +1,15 @@
 use crate::fading::fades;
-use crate::music::TrackReply;
+use crate::music::AFTER_ITS_SET;
 use core::num::Wrapping;
 
 use crate::flight::state::{
-    DriftingSprite, FlightMusic, FlightSprites, FlightStage, Keystroke, LabelProgram, Scene,
-    SceneSetup, SpritePlacement, StarRush, State, TuneDelay, TypedLetter, VortexSprite, place_at,
+    DriftingSprite, FlightSprites, FlightStage, Keystroke, LabelProgram, Scene, SceneSetup,
+    SpritePlacement, StarRush, State, TypedLetter, VortexSprite, place_at,
 };
 use render::Colour;
 use render::light::{Progress, ScreenLight};
 use render::plane::{PlaneAngle, PlanePose, PlaneZoom};
+use sound::{MusicChange, MusicDelay, MusicReply, MusicRequest, MusicSet, MusicTrack};
 use types::program::{self, Cursor};
 use types::{Fixed, Pair, Parts};
 
@@ -18,7 +19,7 @@ use crate::flight::sprites::vortex_turn;
 
 pub struct StageEvents {
     pub typed: Option<TypedLetter>,
-    pub music: Vec<FlightMusic>,
+    pub music: Vec<MusicRequest>,
 }
 
 impl StageEvents {
@@ -35,9 +36,15 @@ impl StageEvents {
     }
 }
 
-const CERES_FLIGHT_TUNE: [FlightMusic; 2] = [
-    FlightMusic::LoadCeresFlightTune(TuneDelay(8)),
-    FlightMusic::PlayCeresFlightTune(TuneDelay(14)),
+const FLIGHT_IS_MADE_READY: [MusicRequest; 2] = [
+    MusicRequest {
+        change: MusicChange::Set(MusicSet::CERES),
+        delay: MusicDelay::Usual,
+    },
+    MusicRequest {
+        change: MusicChange::Track(MusicTrack::STATION_THEME),
+        delay: AFTER_ITS_SET,
+    },
 ];
 
 const RUSH_ZOOM_STEP: i16 = -16;
@@ -65,7 +72,7 @@ const FLASH_WHITE: Colour = Colour::from_channels([31, 31, 31]);
 const PLANE_AT_REST: PlanePose =
     PlanePose::at(PlaneAngle::SQUARE, PlaneZoom::AT_SIZE, Pair { x: 0, y: 0 });
 
-pub fn advance(state: &mut State, scene: &Scene, music: TrackReply, rules: Rules) -> StageEvents {
+pub fn advance(state: &mut State, scene: &Scene, music: &MusicReply, rules: Rules) -> StageEvents {
     match state.stage {
         FlightStage::FlyingAway => StageEvents::typing(fly_away(state, scene, rules)),
         FlightStage::Label(progress) => {
@@ -102,17 +109,14 @@ fn make_ready(state: &mut State, setup: &SceneSetup) -> StageEvents {
     state.brightness = ScreenLight::BLACK;
     StageEvents {
         typed: None,
-        music: CERES_FLIGHT_TUNE.to_vec(),
+        music: FLIGHT_IS_MADE_READY.to_vec(),
     }
 }
 
-const fn appear(state: &mut State, music: TrackReply) {
-    match music {
-        TrackReply::TrackWaits => {}
-        TrackReply::NoneWaits => {
-            state.stage = FlightStage::RushingIn;
-            state.brightness = ScreenLight::FULL;
-        }
+const fn appear(state: &mut State, music: &MusicReply) {
+    if !music.waiting {
+        state.stage = FlightStage::RushingIn;
+        state.brightness = ScreenLight::FULL;
     }
 }
 

@@ -2,6 +2,10 @@
 
 Mechanisms: render::colour_effects, render::light, render::plane, types::program, render::budget
 
+Mechanism spec: its music requests are rows of the
+[music request](audio-music-request.md#the-senders-rows): `sound::MusicRequest`, and its reply
+`sound::MusicReply`.
+
 F4 owns the cinematic after the escape elevator blacks out and saves. It takes
 `BeginStationExplosion` from the scheduler and sends `BeginZebesFlight` on the cut
 that blanks. The scheduler carries the Landing Site destination through both scenes.
@@ -14,8 +18,8 @@ owners. Button presses leave the scene unchanged. It replaces the engine's own o
 its start of the navigation light and its choice of sprite order and hidden pieces.
 
 T1 supplies completed scene frames. How many frames a cut takes, the setup's two
-included, is T1's. U1 receives song requests. Each cut is given U1's reply, whether music is
-still busy (`TrackReply`), as a value with the cut. E2 installs the
+included, is T1's. The music request receives its requests. Each cut is given its reply, whether
+a request still waits (`sound::MusicReply`'s `waiting`), as a value with the cut. E2 installs the
 art. E4 draws the plane using the scene's [shared transform](plane.md#planetransforms),
 and E1 encodes the scene's ordered draws. The sprite
 budget places them, and the integrator loads the space palette on the scene's
@@ -44,7 +48,7 @@ Draw list: the scene's draws are rows of [the sprite draw list](sprite-draw-list
 | Asteroid x | `Fixed`, signed 16.16 pixels before wrapping into the field | SpaceDrifts, E1 |
 | Burst state | Each live burst's group and occurrence, signed sample age in frames, `Pair<Fixed>` position, and current sample in presentation order | StationBursts, E1 |
 | Hold | Whole frames left, 1 through 65,535 while Holding | SpaceHolds |
-| Music busy | `TrackReply`, given with each cut: whether a song request still waits in audio's queue after audio service on a completed WaitingForMusic frame (U1) | StationAwaitsMusic |
+| Music busy | `sound::MusicReply`'s `waiting`, given with each cut: whether a request still waits in the music request's queue after the music service on a completed WaitingForMusic frame | StationAwaitsMusic |
 
 A valid snapshot can be restored without retransmitting one-time outputs. Setup is
 scheduled while the display is blank. During scheduler stalls hold the last F4 picture
@@ -115,8 +119,9 @@ offset from the drawing's origin, in signed whole pixels. A column offset is −
   out in this order: install the art; replace the space palette with the imported
   palette; stop the running colour effects, then start the navigation light
   (`NavigationLightStarts`);
-  request music stop, Ceres music data, then the flight to Zebes song, with delays 8, 8
-  and 14 respectively. Keep the view blank and enter `WaitingForMusic` [R-setup, C-setup].
+  request `Silence`, `Set(ceres)`, then `Track(escape)` (`sound::MusicRequest`), with delays
+  `Usual`, `Usual` and `After(14)` respectively. Keep the view blank and enter
+  `WaitingForMusic` [R-setup, C-setup].
 - checked: oracle; constructed; replay setup witness.
 
 ### StationAwaitsMusic
@@ -351,7 +356,7 @@ offset from the drawing's origin, in signed whole pixels. A column offset is −
 - [src/hold.rs](../../crates/clean/scenes/src/hold.rs)
   - `SpaceHolds` (`Frames`, `Rules::SPACE_REFERENCE`, `Rules::hold_frames`, `SPACE_HOLD_FRAMES`)
 - [src/music.rs](../../crates/clean/scenes/src/music.rs)
-  - `StationAwaitsMusic` (`TrackReply`)
+  - `StationAwaitsMusic` (`TrackReply`, replaced by `sound::MusicReply`)
 - [clean/render/src/piece.rs](../../crates/clean/render/src/piece.rs)
   - `SceneDrawOrder` (`GREATEST_PIECE_X`, `LEAST_PIECE_X`, `PieceOffset`)
 - [src/explosion/sky.rs](../../crates/clean/scenes/src/explosion/sky.rs)
