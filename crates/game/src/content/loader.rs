@@ -447,14 +447,22 @@ pub fn packed_slopes(
 }
 
 #[must_use]
+/// The room's exits: each listed door some cell of the room is placed on, by its place in the
+/// list.
 pub fn room_content(room: &world::Room) -> RoomContent {
-    exits(room.doors.iter().zip(0_u16..).map(|(door, key)| DoorExit {
-        key: DoorPlace(key),
-        exit: match door.exit {
-            Door::To(through) => DoorLeads::ToAnotherRoom(through),
-            Door::Nowhere => DoorLeads::Nowhere,
-        },
-    }))
+    exits(
+        room.doors
+            .iter()
+            .zip(0_u16..)
+            .filter(|(door, _)| !door.footprint.is_empty())
+            .map(|(door, key)| DoorExit {
+                key: DoorPlace(key),
+                exit: match door.exit {
+                    Door::To(through) => DoorLeads::ToAnotherRoom(through),
+                    Door::Nowhere => DoorLeads::Nowhere,
+                },
+            }),
+    )
 }
 
 pub fn exits(doors: impl IntoIterator<Item = DoorExit>) -> RoomContent {

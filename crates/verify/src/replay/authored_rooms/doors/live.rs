@@ -1,5 +1,5 @@
 use super::{Approach, DoorCase, Motion, Transition, cell, position, replace};
-use crate::replay::authored_rooms::load;
+use crate::replay::authored_rooms::{load, loader};
 use game::production::{connected::inputs::Inputs, played};
 use rooms::doors::{Doors, Passage, Phase};
 use types::{Heading, Pair, Parts, button};
@@ -232,6 +232,7 @@ pub(super) fn run(case: &DoorCase) {
         hud,
     };
     scenario.content.rooms = case.rooms(None);
+    scenario.content.loader = loader(&scenario.content.rooms).unwrap();
     let mut origin = scenario.fresh();
     let mut saved = None;
     check(case, &scenario, &origin, &case.contacts);
@@ -239,6 +240,7 @@ pub(super) fn run(case: &DoorCase) {
     for stage in &case.stage {
         if let Some(redirect) = &stage.redirect {
             scenario.content.rooms = case.rooms(Some(redirect));
+            scenario.content.loader = loader(&scenario.content.rooms).unwrap();
             origin = scenario.fresh();
         }
         if let Some(at) = stage.seal {
