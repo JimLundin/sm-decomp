@@ -357,7 +357,9 @@ fn check_placement(
     let actors::FamiliesAnswer::Reply(reply) = &placing.answer else {
         panic!("shaft population unsupported");
     };
-    placed_random.number = reply.random;
+    for _ in 0..reply.draws {
+        shared_random::advance_random(&mut placed_random);
+    }
     let mut mounted = Vec::new();
     let mut anchor = None;
     for placed in &placing.placed {

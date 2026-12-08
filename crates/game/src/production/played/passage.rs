@@ -5,7 +5,7 @@ use actors::answer_population;
 use actors::ceres::{CeresPlacing, PlacedActor, StationActors};
 use player::PlayerReport;
 use render::Palettes;
-use rooms::doors::{Arrival, Doors, Exports, FrameOfPlay, Passage, Phase, Scene};
+use rooms::doors::{Arrival, Doors, Exports, FrameOfPlay, Passage, Phase, RoomMusic, Scene};
 use rooms::loader::{LoadTurn, PlayRoom, RoomLoad, RoomLoadEvent, RoomVersion};
 use rooms::shaft_entry::door::RoomSetup;
 use types::{Pair, Parts};
@@ -21,6 +21,7 @@ pub struct Room {
     pub content: tilemap::RoomContent,
     pub enemies: Vec<types::Hitbox>,
     pub camera: camera::Room,
+    pub music: RoomMusic,
 }
 
 pub struct RoomCheckpoint(Vec<u8>);
@@ -58,6 +59,10 @@ impl Room {
                 },
             )
             .ok()?,
+            music: RoomMusic {
+                set: None,
+                track: None,
+            },
         })
     }
 
@@ -72,7 +77,7 @@ impl Room {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Passing {
     pub work_begun: bool,
     pub work_done: bool,
@@ -105,11 +110,11 @@ pub enum RoomHdma {
     RidleyMainScreenComplete,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PassageAudio {
     pub shaft_reply: Option<sound::audio::Request>,
     pub sounds_sent: bool,
-    pub music_ready: bool,
+    pub music: sound::MusicReply,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -193,7 +198,13 @@ impl State {
         };
         let exports = self.doors.step(
             scene.clone(),
-            &doors_inputs(play, countdown_begun, None, passing, content),
+            &doors_inputs(
+                play,
+                countdown_begun,
+                None,
+                (passing, &self.room.music),
+                content,
+            ),
             &rules.doors,
         );
         if let Some(through) = exports.doors.doorway()
@@ -416,6 +427,7 @@ pub fn load(
                 blocks_content: &mut room.content,
                 packed_slopes: &mut room.entry.packed_slopes,
                 door_cells: &mut door_cells,
+                music: &mut room.music,
                 view: &mut room.entry.view.room,
                 camera: &mut room.camera,
                 map,
@@ -547,7 +559,7 @@ pub(super) const fn doors_inputs<'a>(
     play: FrameOfPlay<'a>,
     countdown_begun: bool,
     doorway: Option<Arrival>,
-    passing: &Passing,
+    (passing, room_music): (&'a Passing, &'a RoomMusic),
     content: &Content,
 ) -> rooms::doors::Inputs<'a> {
     rooms::doors::Inputs {
@@ -555,23 +567,13 @@ pub(super) const fn doors_inputs<'a>(
         turn_ready: passing.work_done,
         publishes: passing.publishes,
         sounds_sent: passing.audio.sounds_sent,
-        music_ready: passing.audio.music_ready,
         timer_running: countdown_begun,
         doorway,
         groups: content.colour_groups,
-        music_set: &NO_ROOM_MUSIC.0,
-        music_track: &NO_ROOM_MUSIC.1,
+        music_reply: &passing.audio.music,
+        room_music,
     }
 }
-
-pub static NO_ROOM_MUSIC: (sound::MusicSet, sound::MusicTrack) = (
-    sound::MusicSet::new(std::borrow::Cow::Borrowed(
-        "the room content holds no music",
-    )),
-    sound::MusicTrack::new(std::borrow::Cow::Borrowed(
-        "the room content holds no music",
-    )),
-);
 
 pub(super) const OUT_OF_PLAY: FrameOfPlay<'static> = FrameOfPlay {
     reached: &[],

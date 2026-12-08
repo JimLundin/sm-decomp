@@ -16,6 +16,12 @@ use hud::{
 };
 use types::{Pair, Set};
 
+pub(super) const MUSIC_READY: sound::MusicReply = sound::MusicReply {
+    waiting: false,
+    set: None,
+    track: sound::MusicHeard::Silence,
+};
+
 pub(super) fn figure() -> Figure {
     Figure {
         pose: fixtures::samus().pose,
@@ -46,6 +52,10 @@ fn room() -> passage::Room {
             },
         )
         .unwrap(),
+        music: rooms::doors::RoomMusic {
+            set: None,
+            track: None,
+        },
     }
 }
 
@@ -469,7 +479,7 @@ pub(super) fn passing() -> Passing {
         audio: passage::PassageAudio {
             shaft_reply: None,
             sounds_sent: true,
-            music_ready: true,
+            music: MUSIC_READY,
         },
         random: None,
         start: arrival::Readiness::NotYet,

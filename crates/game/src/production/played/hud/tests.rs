@@ -18,7 +18,7 @@ fn frame_of_play(state: &mut State, hud: &HudFrame) -> FrameOutputs {
         audio: passage::PassageAudio {
             shaft_reply: None,
             sounds_sent: true,
-            music_ready: true,
+            music: crate::production::played::tests::MUSIC_READY,
         },
         random: None,
         start: arrival::Readiness::NotYet,

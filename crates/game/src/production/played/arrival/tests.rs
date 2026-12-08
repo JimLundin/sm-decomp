@@ -35,7 +35,7 @@ fn frame(
         audio: PassageAudio {
             shaft_reply: None,
             sounds_sent: true,
-            music_ready: true,
+            music: crate::production::played::tests::MUSIC_READY,
         },
         random: None,
         start,
@@ -85,7 +85,7 @@ fn room_setup_publishes_once_and_leaves_state_when_the_hud_provider_is_missing()
         audio: PassageAudio {
             shaft_reply: None,
             sounds_sent: true,
-            music_ready: true,
+            music: crate::production::played::tests::MUSIC_READY,
         },
         random: None,
         start: Readiness::FinalMusicWait,
@@ -169,7 +169,7 @@ fn as_the_start_is_ready_she_arrives_on_the_pad_with_her_suits_colours_and_the_f
         audio: PassageAudio {
             shaft_reply: None,
             sounds_sent: true,
-            music_ready: true,
+            music: crate::production::played::tests::MUSIC_READY,
         },
         random: None,
         start: Readiness::Ready,
@@ -239,7 +239,7 @@ fn while_the_pad_holds_her_from_her_creation_no_body_of_hers_is_read() {
         audio: PassageAudio {
             shaft_reply: None,
             sounds_sent: true,
-            music_ready: true,
+            music: crate::production::played::tests::MUSIC_READY,
         },
         random: None,
         start: Readiness::Ready,

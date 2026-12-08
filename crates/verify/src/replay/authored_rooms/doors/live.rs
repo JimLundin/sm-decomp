@@ -203,7 +203,11 @@ fn passing() -> played::passage::Passing {
         audio: passage::PassageAudio {
             shaft_reply: None,
             sounds_sent: true,
-            music_ready: true,
+            music: sound::MusicReply {
+                waiting: false,
+                set: None,
+                track: sound::MusicHeard::Silence,
+            },
         },
         random: None,
         start: arrival::Readiness::NotYet,

@@ -638,8 +638,8 @@ case = "played chain-any-0006-E0B5 0 300"
 name = "played-music-always-ready"
 responsibility = "played"
 file = "crates/verify/src/replay/played.rs"
-before = "music_ready: music_ready(&previous.wram)?,"
-after = "music_ready: true,"
+before = "music: music_reply(&previous.wram)?,"
+after = "music: sound::MusicReply { waiting: false, ..music_reply(&previous.wram)? },"
 case = "played chain-any-0005-E06B 0 320"
 
 [[fault]]

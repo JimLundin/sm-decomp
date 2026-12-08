@@ -224,10 +224,10 @@ compared only at cuts whose work finished, since a lag cut finds a fade's step p
 lag cut in play is still a named stop: the M0 row has none, so no record yet shows how it plays.
 
 Through passages, the loop borrows audio replies and some random draws.
-Audio's answer to the passage, whether a track waits in
-the queue of tracks as the frame of work begins, is read from the record's music queue as the
-main loop's start steps it once (world-doors' decode); the passage into Ridley's room waits on it
-for 68 frames as his room's music loads; the earlier passages of these rows play as ready.
+Audio's answer to the passage is the music's reply: whether a request waits as the frame of work
+begins, read from the record's music queue as the main loop's start steps it once (world-doors'
+decode), and the set and track now current. The passage into Ridley's room waits on it for 68
+frames as his room's music loads; the earlier passages of these rows play as ready.
 Whether every sound request has been sent as the frame of work begins is read from the record at
 the preceding cut, since the original sends the sounds after the frame's work: each of the three
 sound libraries' next index at its start. The escape's passage out of room 4 waits on it, so
