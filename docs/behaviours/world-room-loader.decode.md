@@ -16,8 +16,8 @@ and a third, the intro's demo rooms, that writes the collision grid alone.
 | PassageLoad, `FetchContents` | `$82:E4A9`: enemy graphics, the room's music data queued, enemy projectiles, animated tiles, palette FX and PLMs cleared, then `$82:EB6C` (the room's PLMs in order, the door ASM, the room setup ASM), the FX header, the door closing PLM, the beam's tiles and palette, the common sprites', beams' and flashing target colours, enemies loaded and initialised, projectiles reset, Samus's suit target colours, the FX tilemap and the library background; then the wait for the slide at `$82:E526`. |
 | StartLoad | `$82:8000` (game states 6, 1Fh, 28h) runs the preface world-landing-load covers, then `$80:A07B` (start gameplay): `$82:E76B` (headers, tiles, palette), animated tiles cleared, `$88:82C1`, PLMs, projectiles and palette FX cleared, the beam, the common colours, enemies loaded, music queued and waited for, `$82:E7D3` (level, CRE, scrolls, PLMs, door ASM, room setup ASM), FX, library background, layer 2 and the visible room, then door transition function `$82:E737`, the passage's fade in. NMI is disabled from `$80:A09B` to `$80:A106`, so no cut falls inside. |
 | RoomLoadChoosesVersion | `$82:DEF2` through the state header list; run-progress's decode note holds the conditions. |
-| RoomLoadColours | The call at `$82:E4CC` (beam tiles and palette; it writes both palette buffers, which game's `room_loading::contents` follows), `$82:E4D0` (common, beam, flash target rows), `$A0:8A1E` (each enemy's palette to its population row), enemy init AI (Ceres doors and Ridley, boss-ceres-ridley's decode note), the call at `$82:E4E0` (suit). |
-| RoomLoadPlacesActors and RoomLoadOrder | `$82:E4D4` and `$82:E4D8` (enemies loaded, then initialised). Game's `passage::ActorFetch::Clearing`, `Graphics` and `Place` are the stages its harness reads from the records; which routine clears the old slots one by one is not pinned here (gaps). Interrupted cuts inside `$82:E4A9` on `chain-any-0011-DF45` (rS2 cut 222 in world-shaft-entry's decode note) show the setup's sealed cells with the actors still loading. |
+| RoomLoadColours | The call at `$82:E4CC` (beam tiles and palette; it writes both palette buffers, which game's `room_loading::contents` follows), `$82:E4D0` (common, beam, flash target rows), `$A0:8A1E` (each enemy's palette to its population row), enemy init AI (Ceres doors and Ridley, boss-ceres-ridley's decode note), the call at `$82:E4E0` (suit). The colour sets' rows are in the RAM mapping below. |
+| RoomLoadPlacesActors and RoomLoadOrder | `$82:E4D4` and `$82:E4D8` (enemies loaded, then initialised). The original clears the old slots and places the population one entry at a time, and the work can run over several frames inside `$82:E4A9`; interrupted cuts on `chain-any-0011-DF45` (rS2 cut 222 in world-shaft-entry's decode note) and `chain-any-0005-E06B` (cuts 183 and 184) show it part-way. Those frames are the passage's slide: the enemies neither run nor show (world-doors' `WhatRuns`), and the contents' work always ended before the slide did (world-doors' `PassageTime`). The spec makes the contents ready together on the call; the harness note states how the replay meets those cuts. |
 | RoomLoadMapsRoom | The room header's map X and Y (`$07A1`, `$07A3`) and size; game's `room_loading::map_room` adds one to Y for the HUD's map row. |
 | FlashbackLoad | world-intro-rooms' decode note. |
 
@@ -31,61 +31,61 @@ turns), world-shaft-entry's `rS1` and `rS2` rows (the view reset, the entrance's
 and the interrupted contents cuts), world-landing-load's `any-zebes-arrival` cut 0, and
 world-intro-rooms' `any-intro-2219` starts. The integrator wires the loader's witnesses on those
 rows: the cells and marks (`$7F:0002`, `$7F:6402`), the scroll table (`$7E:CD20`), the target
-palette (`$7E:C200..C3FF`), the enemy population and its slots (`$0F78` onward), and the HUD map
-place, at each cut of the build, tiles and contents turns. The colours the loading writes
-straight to the palette while the screen is dark (the beam's row) are compared with the
-palette, not masked. Music is not compared: no content holds it (gaps).
+palette (`$7E:C200..C3FF`), the enemy population in its order (`$0F78` onward, one 64-byte slot an
+entry, slot order being the population's), and the HUD map place, at each cut of the build,
+tiles and contents calls. The colours the loading writes straight to the palette while the
+screen is dark (the beam's) are compared with the palette, not masked. Music is not compared: no
+content holds it (gaps).
+
+**Cuts inside the contents call's work.** The engine makes the contents ready on the frame the
+passage's contents turn is ready (world-doors' `PassageTime`); before it, a cut holds the room
+as the tiles call left it. The original's work at such a cut is part-way: the setup's cells
+sealed, the old slots partly cleared, the population partly placed. The replay compares the
+loader's witnesses at the first cut of the contents turn's ready frame and later, and at an
+interrupted cut inside the work compares none of the contents' fields (the setup's cells, the
+enemy slots, the sprite palette rows); world-doors' and world-shaft-entry's own fields there are
+theirs. This is LEGACY's "a room's actors placed whole". No indexed case starts at such a cut:
+the engine's State has no part-way contents to carry.
+
+## RAM mapping of the colours
+
+`render` lays each set of colours into the palette rows; the harness reads them back by row.
+The room's tile colours are background rows 0 to 7 (`$7E:C200..C2FF` in the target palette).
+Of the sprite rows (`$7E:C300..C3FF`, sprite row `n` at palette row `8 + n`): the flashing
+sprites' set is sprite row 0, her suit's 4, the common sprites' 5, her beam's 6; a species' set
+is the sprite row 0 to 7 the content gives the species, which the importer writes as the
+species' set. A family's own colours are its init AI's writes
+into its species' row (boss-ceres-ridley's decode). The vectors' sets map so: "Flashing" row 0,
+"D" 1, "L" 2, "V" 3, "Suit" 4, "Common" 5, "Beam" 6.
 
 ## Reference model
 
 The reference model, model.py in the lane's collab folder under the temporary directory
-(room-loader-r1), runs each play kind's script of family steps, the turn's refusal checks in the
-Boundary's order (the owners' refusals as each owner's own condition: `camera::Room`'s side of 0,
-side past 256 or screens fewer than `w × h`; `tilemap::ScreensSize`'s 50; the placements', the
-packed slopes' and the door cells'), the named starts, the population's increments and their
-answers, `Unsupported` among them, and the flashback's own load over the vector file's content
-table, and compares every `after` field. On the 67 vectors it agrees with all 294 compared fields; a
-model that does nothing disagrees with 159 of them. It also runs boss-ceres-ridley's 10
-`[[population]]` vectors (§22.5, the Ceres family's answer) and agrees with all 29 of their fields;
-a family that places nothing and replies nothing disagrees with 18. Each of these changed rules
-fails a vector: an `Unsupported` answer taken as a reply (RL-family-unsupported,
-RL-family-unsupported-holds); the camera's refusal restated as the loader's own 50-screen check
-(RL-refuse-screens-held, RL-refuse-passage-version); a slope outside the cells passed over
-(RL-refuse-slope-outside); the station start unmapped (RL-start-station); the door cells' list asked
-in one pass in cell order, before the door contacts over every cell (RL-refuse-door-order); the
-slopes asked before the placements (RL-refuse-placement-first); a door cell with no mark passed
-over, or an `Other` entry placed by the Ceres family (the model cannot run); clearings sent as
-totals (RL-actors-clearings); a second `Whole` after `Graphics` (RL-actors-graphics-then-done); the
-reply not awaited (RL-reply-waits); a late reply never taken (RL-reply-later); the random number not
-carried through the reply (RL-actors-order, RL-actors-cut, RL-actors-placed-cut,
-RL-actors-placed-rest, RL-reply-later, RL-colours-overlap); `Placed(n)` read as `Graphics`, or as
-`Done`, or the population given whole at `Done` only (RL-actors-placed-cut, RL-actors-placed-rest);
-entries given again after a restore (RL-actors-placed-rest); a refusal kept after a later turn
-succeeds (RL-refused-then-built); named starts ignored (RL-start-named, RL-refuse-elsewhere); the
-version's checks before what the turn knows (RL-refuse-start-other-room); a passage's room unchecked
-(RL-refuse-passage-room); a passage's version unchecked (RL-refuse-passage-version); a start's
-doorway, or its start place's, unchecked (the model cannot run); the first block-script turn always
-later (RL-setup-same-turn); a start place's doorway ignored (RL-start-place, RL-start-place-rule).
-For §22.5, one per entry: `PopulationStage`, a placed Ridley setting no stage (P-ridley-stage);
-`PopulationPlaced`, a vent's wait `r mod 32` without the 1 (P-vents-draw, P-vent-mounted);
-`PopulationColours`, a calm `RidleyDoor` on row 7 (P-ridley-beaten); `PopulationUnsupported`, a
-mounted vent placed outside the escape (P-vent-unsupported, P-vent-mounted). The mutation runner is
-the lane's scratch mut4.py. Slots are each entry's index in the population, as the importer gives
-them (`crates/import/src/actors.rs`). No recorded scope compares the loader alone yet: the rows the
-records witness are the domain specs' (world-doors, world-shaft-entry, world-landing-load,
-world-intro-rooms, boss-ceres-ridley), whose own reference models and harnesses hold them. The
-shared random values follow shared-random's rule (19, 368, 2113).
+(room-loader-r1), runs each play kind's parts on its calls (a passage's four, a start's one
+turn), the turn's refusal checks in the Boundary's order (the owners' refusals as each owner's
+own condition: `camera::Room`'s side of 0, side past 256 or screens fewer than `w × h`;
+`tilemap::ScreensSize`'s 50; the placements', the packed slopes' and the door cells'), the named
+starts, the population given whole and its answer, late or `Unsupported`, the colours laid by
+owner into their sets, and the flashback's own load, over the vector file's content table, and
+compares every `after` field. On the 61 vectors it agrees with all 276 compared fields; a model
+that does nothing disagrees with 144 of them. The lane's mut.py plants changed rules, each of
+which fails a vector: the species' colours laid in reverse order (RL-colours-overlap); the
+families' answer taken on the turn it is given though late (RL-reply-waits); an `Unsupported`
+answer taken as a reply (RL-family-unsupported, RL-family-unsupported-holds). The refusals'
+order, the named starts and the setup are the same checks as before the reshape, on the same
+vectors. boss-ceres-ridley's `[[population]]` vectors are that spec's and were not re-run here.
+The shared random values follow shared-random's rule (19, 368, 2113).
 
-## Script order and the original
+## Order inside a call, and the original
 
-The `Passage` script's contents steps follow `$82:E4A9`'s order (music queued, clears,
-`$82:EB6C`, colours, enemies, suit). The species rows are `$A0:8A1E`'s, laid as the enemies
-load and before any enemy's init AI lays its own colours. The `Start` script takes the
-`Passage` script's order, not `$80:A07B`'s (which fetches the tiles and colours, places the
-enemies, and only then lays out the level and runs the setup): the start is one turn with NMI
-off, so no cut or vector tells the two orders apart. Only the setup before the actors and the
-actors' own stages are seen at a cut (gaps). The old slots going is
-`boss_ceres_ridley::Clearing` today (`Leave(n)` at an interrupted cut, `Whole` otherwise).
+The contents call's parts follow `$82:E4A9`'s order (music queued, clears, `$82:EB6C`, colours,
+enemies, suit), which shows only in §6's rules: the placements before the setup, the colours'
+layering, the population's order. The species' colours are `$A0:8A1E`'s, laid as the enemies
+load and before any enemy's init AI lays its own. `$80:A07B`'s start fetches the tiles and
+colours and places the enemies before it lays out the level and runs the setup; the start is
+one turn with NMI off, so no cut or vector tells the orders apart. The old slots going is
+`boss_ceres_ridley::Clearing` today (`Leave(n)` at an interrupted cut, `Whole` otherwise); the
+spec gives only `Whole`.
 
 ## Further sources
 
@@ -128,38 +128,12 @@ actors' own stages are seen at a cut (gaps). The old slots going is
   of world-doors' cases, `$07A1`, `$07A3`, `$07A5` and `$07A7` at the cut whose door transition
   function has just run `$82:E36E` (the build turn) and at each later cut to the first of play:
   the spec's reading holds when they hold the new room's values from the build turn's cut on.
-- The boss room's placing at frames 183 and 184 (Open question 12): the reading below, `Placed(1)`
-  at 183 and `Done` at 184, is **unconfirmed, no record read**. What settles it, on
-  `chain-any-0005-E06B` frames 183 and 184: the interrupted address and the stack (a return into
-  `$A0:8B8F` with `$0E54` = 0 means Ridley's initialisation AI is running, `Graphics`; a PC in
-  `$A0:8B90..8BB6`, or `$A0:8BB7..8BCE` with Y = 40h, means it has returned, `Placed(1)`); slot 0's
-  fields from `$0F78` (its species and the variables his initialisation `$A6:A0F5` writes, the
-  baby's state among them); whether that initialisation's call of `$90:A7E2` at `$A6:A122` has run
-  (interface-hud's decode, a boss encountered); and slot 1's fields from `$0FB8` (his door),
-  unwritten at 183 and written at 184 by the reading. If his initialisation has not returned at 183,
-  the frame reads `Graphics` and boss-ceres-ridley's S-arrive-ridley-first, which lists him there,
-  is the one to change.
-- The platform's progress: the harness reads it from where the cut interrupted `$A0:8A1E`'s
-  neighbours: inside the slot clear loop (`$A0:8A7F..8A87`, the slot from X, 64 bytes a slot)
-  `Gone(n)`, `n` the slots cleared so far, or `Setup` when none; inside the enemy graphics load
-  (`$A0:8AA9..8AB0`) `Graphics`; inside Initialise enemies' population loop (`$A0:8AF3..8BCE`,
-  which writes each slot's species at `$A0:8B2A` and runs its initialisation AI through
-  `$A0:8BE9`'s `JML [$1784]` from `$A0:8B8C`), `Placed(n)` with `n` the entries whose
-  initialisation AI has returned: Y / 40h at `$A0:8AF3..8B8F` and at `$A0:8BB7..8BCE` (Y already
-  advanced), `$0E54` / 40h while the AI runs (any bank, with the return into `$A0:8B8F` on the
-  stack), `$0E54` / 40h + 1 at `$A0:8B90..8BB6`; `n` = 0 reads `Graphics` (as
-  does `$A0:8AB2..8AF2`), `n` equal to the population's count reads `Done`; elsewhere `Done`.
-  Game's `passage::ActorFetch` is this reading under other names (`Clearing(0)` `Setup`,
-  `Clearing(n)` `Gone(n)`, `Graphics`, `Place` `Done`) and has no `Placed(n)`: it reads a cut
-  inside the population loop as `Place`. Its `Clearing(n)` is a total, which game turns into
-  increments (`station::cleared_before`); the spec's clearing carries the increment itself. The
-  boss record `chain-any-0005-E06B` frame 183 has Ridley's slot (slot 0, initialised) and not his
-  door's, frame 184 both: by this reading `Placed(1)` then `Done`. **Unconfirmed**: whether
-  Ridley's initialisation has run by frame 183 is not settled (the fields that settle it are
-  under "The boss room's placing" below). The boss vector S-arrive-ridley-first's comment says
-  his own placing has not run there, which this reading would make `Graphics` (nobody placed)
-  while `ActorsArrive` lists him. The loop addresses are from the bank A0 log, not yet from a
-  record's interrupted address.
+- The boss room's actors at frames 183 and 184 (Open question 12): on `chain-any-0005-E06B` the
+  original's placing is part-way at 183 (Ridley's slot written, his door's not, by game's
+  reading) and whole at 184. The spec reads both as frames of the passage's contents work; the
+  harness compares the population from the contents turn's ready frame on (the harness note).
+  Which frame that is on this record, and so whether boss-ceres-ridley's S-arrive-ridley-first
+  lists him at 183, is not settled here: no record was read.
 - The first block-script turn: game retires the shaft's door placement when the doors' report
   for the contents frame lists `Blocks` (`passage::finish_passage`); a start's PLM handler first
   runs on the first gameplay frame after `$80:A07B`.
@@ -175,13 +149,14 @@ actors' own stages are seen at a cut (gaps). The old slots going is
   the root's ruling on #1437, 2026-12-08). Round 2's `answer_population` passed over an `Other`
   entry and the loader waited on an `Unsupported` answer for ever; the loader now gives
   `FamilyUnsupported` each turn it meets that answer.
-- A mounted vent in a later increment: the steam's placing (`$A6:EFB1..EFF4`) sets the wait from
-  one draw and picks the clip and turn by the entry's parameter (subtypes 4 and 5 take the left
-  and right clips and the turning function `$A6:F019`); it reads no stage, no overlay and no
-  other slot. So the platform's split of the population changes nothing a vent's placing
-  shows, and an overlay placed in an earlier increment counts as the population's overlay
-  (`PopulationPlaced`, P-vent-mounted-later). The refusal without one stays the family's own,
-  for a case no row shows (P-vent-unsupported-later).
+- A mounted vent in a later increment (the loader now gives the population whole, so no later
+  increment comes from it; the rows below stay boss-ceres-ridley's until that spec follows): the
+  steam's placing (`$A6:EFB1..EFF4`) sets the wait from one draw and picks the clip and turn by the
+  entry's parameter (subtypes 4 and 5 take the left and right clips and the turning function
+  `$A6:F019`); it reads no stage, no overlay and no other slot. So the platform's split of the
+  population changes nothing a vent's placing shows, and an overlay placed in an earlier increment
+  counts as the population's overlay (`PopulationPlaced`, P-vent-mounted-later). The refusal without
+  one stays the family's own, for a case no row shows (P-vent-unsupported-later).
 - The content fact's evidence. Doorways: the importer's registry
   (`crates/data/src/assets/world/doorways.rs`) holds every doorway of the rooms imported; one leads
   into the Ceres elevator room, "Falling Tile Room to Ceres Elevator Room" (header `$83:AB58`), and
