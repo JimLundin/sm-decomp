@@ -1,6 +1,7 @@
 use super::{data_failure, result::Outcome};
 use data::assets::music::{SETS, SHARED_TRACKS, rows};
-use sound::{MusicChange, MusicHeard, MusicReply, MusicRequest};
+use sound::{MusicChange, MusicHeard, MusicReply, MusicRequest, MusicSet, MusicTrack};
+use std::borrow::Cow;
 
 const SET_ENTRY: u16 = 0xff00;
 const BEFORE_THE_FIRST_PLACE: u16 = 4;
@@ -31,8 +32,10 @@ pub(super) fn reply(waiting: bool, wram: &[u8]) -> Result<MusicReply, Outcome> {
         number => Some(
             SETS.iter()
                 .find(|&&(_, named)| u16::from(named) == number)
-                .map(|(set, _)| set.clone())
-                .ok_or_else(|| unnamed("set", number))?,
+                .map_or_else(
+                    || MusicSet::new(unnamed("set", number)),
+                    |(set, _)| set.clone(),
+                ),
         ),
     };
     let track = match word(wram, CURRENT_TRACK)? {
@@ -51,7 +54,7 @@ pub(super) fn reply(waiting: bool, wram: &[u8]) -> Result<MusicReply, Outcome> {
                         })
                         .map(|row| row.track)
                 })
-                .ok_or_else(|| unnamed("track", number))?,
+                .unwrap_or_else(|| MusicTrack::new(unnamed("track", number))),
         ),
     };
     Ok(MusicReply {
@@ -68,11 +71,8 @@ fn word(wram: &[u8], at: usize) -> Result<u16, Outcome> {
         .ok_or_else(|| data_failure(None, "current music"))
 }
 
-fn unnamed(kind: &str, number: u16) -> Outcome {
-    Outcome::Unsupported {
-        cut: None,
-        dependency: format!("the music bank names no {kind} {number:#06x}"),
-    }
+fn unnamed(kind: &str, number: u16) -> Cow<'static, str> {
+    Cow::Owned(format!("{kind} {number:#06x}"))
 }
 
 #[cfg(test)]
@@ -116,12 +116,17 @@ mod tests {
     }
 
     #[test]
-    fn a_number_the_bank_does_not_name_is_unsupported() {
+    fn a_number_the_bank_does_not_name_keeps_its_number() {
         let mut wram = vec![0_u8; 0x0800];
-        wram.splice(0x07f3..0x07f7, [0x2d, 0, 0x09, 0]);
-        assert!(matches!(
-            super::reply(false, &wram),
-            Err(crate::replay::result::Outcome::Unsupported { .. })
-        ));
+        wram.splice(0x07f3..0x07f7, [0x2e, 0, 0x09, 0]);
+        let reply = super::reply(false, &wram).unwrap();
+        assert_eq!(
+            reply.set,
+            Some(MusicSet::new(std::borrow::Cow::Borrowed("set 0x002e")))
+        );
+        assert_eq!(
+            reply.track,
+            MusicHeard::Track(MusicTrack::new(std::borrow::Cow::Borrowed("track 0x0009")))
+        );
     }
 }
