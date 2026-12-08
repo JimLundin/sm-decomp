@@ -5,6 +5,8 @@ use hud::{HerMap, HudPictures};
 use rooms::doors::ColourGroup;
 use types::options::Language;
 
+pub mod loader;
+
 pub struct RoomIntake {
     pub movement: MovementContent,
     pub appearance: AppearanceContent,
@@ -13,6 +15,7 @@ pub struct RoomIntake {
     pub map: HerMap,
     pub language: Language,
     pub preparing: bool,
+    pub room_of: loader::RoomOf,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -21,6 +24,7 @@ pub enum ImportFault {
     Ridley,
     Start,
     Warning,
+    Loader(loader::ContentFault),
 }
 
 impl Content {
@@ -53,6 +57,12 @@ impl Content {
             samus_body_art: Some(BodyArt::new(assets.samus_body.clone())),
             ridley_picture: Some(looks.ridley.clone()),
             colour_groups: intake.colour_groups,
+            loader: loader::loader_content(
+                &assets.rooms,
+                loader::flashback_rooms(&assets.scenes.intro_rooms).map_err(ImportFault::Loader)?,
+                intake.room_of,
+            )
+            .map_err(ImportFault::Loader)?,
             rooms: assets.rooms.clone(),
             hud: intake.hud,
             opening_hud: intake

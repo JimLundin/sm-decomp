@@ -1,7 +1,7 @@
 #![deny(clippy::float_arithmetic)]
 
 pub mod commit;
-mod content;
+pub mod content;
 pub mod exact;
 pub mod intent;
 pub mod production;

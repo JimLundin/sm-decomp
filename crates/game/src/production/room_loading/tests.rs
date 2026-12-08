@@ -782,6 +782,8 @@ fn a_version_placing_unplaced_plms_or_a_short_level_builds_no_room() {
     short.level.pop();
     assert_eq!(
         built(&rooms_of(short, version(0))),
-        Err(LoadFault::Geometry)
+        Err(LoadFault::Content(
+            crate::content::loader::ContentFault::Geometry
+        ))
     );
 }

@@ -110,7 +110,7 @@ pub(super) fn cell(kind: types::room_cell::CellKind) -> types::room_cell::RoomCe
 }
 
 pub(super) fn content() -> tilemap::RoomContent {
-    super::room_loading::content([tilemap::DoorExit {
+    crate::content::loader::exits([tilemap::DoorExit {
         key: types::room_cell::DoorPlace(0),
         exit: tilemap::DoorLeads::ToAnotherRoom(types::DoorwayId(0)),
     }])

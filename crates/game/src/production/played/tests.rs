@@ -233,6 +233,25 @@ pub(super) fn world() -> data::assets::world::World {
     World::new(vec![room], vec![back]).unwrap()
 }
 
+fn loader(rooms: &Rooms) -> rooms::loader::LoaderContent {
+    let no_room = rooms::intro_rooms::state::CollisionGrid {
+        size: rooms::intro_rooms::state::GridSize {
+            columns: 0,
+            rows: 0,
+        },
+        cells: Vec::new(),
+    };
+    let flashbacks = rooms::loader::FlashbackRooms {
+        fight: no_room.clone(),
+        discovery: no_room,
+    };
+    let roomless = Rooms {
+        world: data::assets::world::World::new(Vec::new(), Vec::new()).unwrap(),
+        ..rooms.clone()
+    };
+    crate::content::loader::loader_content(&roomless, flashbacks, |_| None).unwrap()
+}
+
 pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalettes) -> Content {
     let poses = data::assets::samus::map::MAP.iter().map(|entry| entry.key);
     let strips = |top, bottom| {
@@ -241,7 +260,17 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
             words: [word; STRIP_WORDS],
         })
     };
+    let rooms = Rooms {
+        world: world(),
+        starts: data::assets::start::Starts::default(),
+        tilesets: data::assets::tilesets::Tilesets::default(),
+        actors: data::assets::actors::Actors::default(),
+        samus: data::assets::samus::palettes::SamusPalettes::default(),
+        slopes: data::level::slope::Slopes::default(),
+        reactions: data::blocks::Reactions::default(),
+    };
     Content {
+        loader: loader(&rooms),
         samus_body_art: None,
         ridley_picture: None,
         clock_figures: clock_figures(),
@@ -291,15 +320,7 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
         )
         .unwrap(),
         colour_groups: [ColourGroup::Other; PALETTE_SLOTS],
-        rooms: Rooms {
-            world: world(),
-            starts: data::assets::start::Starts::default(),
-            tilesets: data::assets::tilesets::Tilesets::default(),
-            actors: data::assets::actors::Actors::default(),
-            samus: data::assets::samus::palettes::SamusPalettes::default(),
-            slopes: data::level::slope::Slopes::default(),
-            reactions: data::blocks::Reactions::default(),
-        },
+        rooms,
         hud: hud_pictures(),
         opening_hud: None,
         map: HerMap::default(),

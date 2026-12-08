@@ -57,7 +57,7 @@ use render::{PALETTE_SLOTS, Palettes};
 use rooms::doors::{Activity, ColourGroup, Doors, RoomCall, Scene};
 use types::Item;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 pub struct Content {
     pub clock_figures: data::assets::countdown::Figures,
     pub standing: Option<crate::samus_appearance_bridge::elevator::Art>,
@@ -71,6 +71,7 @@ pub struct Content {
     pub samus_body_art: Option<crate::samus_appearance_bridge::body::BodyArt>,
     pub colour_groups: [ColourGroup; PALETTE_SLOTS],
     pub rooms: Rooms,
+    pub loader: rooms::loader::LoaderContent,
     pub hud: HudPictures,
     pub opening_hud: Option<(::hud::OpeningFrame, ::hud::OpeningPreview)>,
     pub map: HerMap,

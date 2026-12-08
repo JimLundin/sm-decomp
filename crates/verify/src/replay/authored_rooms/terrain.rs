@@ -325,7 +325,12 @@ fn replace_terrain(world: &MovementWorld, replace: &Replacement) -> MovementWorl
 pub(super) fn run(case: &Terrain) {
     let loaded = load(case);
     if case.refused {
-        assert!(matches!(loaded, Err(LoadFault::Slope)));
+        assert!(matches!(
+            loaded,
+            Err(LoadFault::Content(
+                game::content::loader::ContentFault::Slope
+            ))
+        ));
         return;
     }
 
