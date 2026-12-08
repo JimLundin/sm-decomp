@@ -102,7 +102,7 @@ impl<'a> WithDoors<'a> {
     pub(super) fn new(geometry: &'a MovementWorld, blocking: &[Hitbox]) -> Self {
         Self {
             geometry,
-            solid: geometry.enemies().iter().chain(blocking).cloned().collect(),
+            solid: geometry.enemies().iter().chain(blocking).copied().collect(),
         }
     }
 }

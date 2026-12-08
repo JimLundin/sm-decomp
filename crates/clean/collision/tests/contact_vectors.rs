@@ -1,8 +1,10 @@
 use collision::{
-    Centre, ContactBox, ContactConditions, DoorContact, ProtectionFrames, Radii, ShotBody,
-    ShotCount, consumption,
+    ContactConditions, ContactShot, DoorContact, ProtectionFrames, ShotCount, consumption,
+    overlaps_door,
 };
 use serde::Deserialize;
+use std::num::Wrapping;
+use types::{Hitbox, Pair};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -91,15 +93,15 @@ enum Shot {
 }
 
 impl Shot {
-    const fn body(self) -> ShotBody {
+    const fn contact(self) -> ContactShot {
         match self {
-            Self::Free {} => ShotBody::Free,
-            Self::Impact {} => ShotBody::Impact,
+            Self::Free {} => ContactShot::Free,
+            Self::Impact {} => ContactShot::Impact,
             Self::Power {
                 centre,
                 radius,
                 consumed,
-            } => ShotBody::Power {
+            } => ContactShot::Power {
                 figure: figure(centre, radius),
                 consumed,
             },
@@ -136,17 +138,23 @@ impl Conditions {
     }
 }
 
-const fn figure(centre: [u16; 2], radius: [u16; 2]) -> ContactBox {
+const fn figure(centre: [u16; 2], radius: [u16; 2]) -> Hitbox {
     let [x, y] = centre;
     let [rx, ry] = radius;
-    ContactBox {
-        centre: Centre { x, y },
-        radii: Radii { x: rx, y: ry },
+    Hitbox {
+        centre: Pair {
+            x: Wrapping(x),
+            y: Wrapping(y),
+        },
+        radius: Pair {
+            x: Wrapping(rx),
+            y: Wrapping(ry),
+        },
     }
 }
 
 fn run_vector(vector: &Vector) {
-    let mut shots = vector.shots.map(Shot::body);
+    let mut shots = vector.shots.map(Shot::contact);
     let door = vector.door.contact();
     let facts = vector.conditions.facts();
     for _ in 0..vector.repeat.unwrap_or(1) {
@@ -164,10 +172,10 @@ fn run_vector(vector: &Vector) {
             .find(|(number, _)| Some(*number) == slot);
         if let Some((_, body)) = returned {
             assert!(
-                matches!(body, ShotBody::Power { .. }),
+                matches!(body, ContactShot::Power { .. }),
                 "returned slot must hold Power"
             );
-            if let ShotBody::Power { consumed, .. } = body {
+            if let ContactShot::Power { consumed, .. } = body {
                 *consumed = true;
             }
         }
@@ -194,7 +202,7 @@ fn every_vector_runs() -> Result<(), Box<dyn std::error::Error>> {
 fn full_word_domains_and_wrapped_large_radii() {
     let door = figure([0, 0], [u16::MAX, u16::MAX]);
     let shot = figure([0x8000, 0x8000], [u16::MAX, u16::MAX]);
-    assert!(shot.overlaps_door(door));
+    assert!(overlaps_door(shot, door));
     let facts = ContactConditions {
         actor_updates_enabled: true,
         interactions_enabled: true,
@@ -215,8 +223,14 @@ fn full_word_domains_and_wrapped_large_radii() {
         .allowed_box(DoorContact::Box(door), ShotCount(u16::MAX)),
         None
     );
-    assert!(figure([0x8000, 0x8000], [0x8001, 0x8001]).overlaps_door(figure([0, 0], [0, 0])));
-    assert!(!figure([0, 0], [0, 0]).overlaps_door(figure([0, 0], [0, 0])));
+    assert!(overlaps_door(
+        figure([0x8000, 0x8000], [0x8001, 0x8001]),
+        figure([0, 0], [0, 0])
+    ));
+    assert!(!overlaps_door(
+        figure([0, 0], [0, 0]),
+        figure([0, 0], [0, 0])
+    ));
 }
 
 #[test]

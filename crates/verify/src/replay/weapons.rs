@@ -5,6 +5,7 @@ use game::production::weapons::ActorSlotIdentity;
 use game::production::weapons::{ActorOccurrence, DoorOpportunity, QuietBeamWorld, WeaponsOutputs};
 use game::weapons_projectiles_bridge::{self as bridge, PowerContent};
 use projectiles as beam;
+use std::num::Wrapping;
 
 const HEADINGS: [beam::Heading; 10] = [
     beam::Heading::UpFacingRight,
@@ -234,14 +235,14 @@ fn opportunity(wram: &[u8], occurrence: usize, slot: usize) -> Result<DoorOpport
     } else if matches!(w(0x0f8e)?, 0 | 0x804d) {
         collision::DoorContact::WithoutFigure
     } else {
-        collision::DoorContact::Box(collision::ContactBox {
-            centre: collision::Centre {
-                x: w(0x0f7a)?,
-                y: w(0x0f7e)?,
+        collision::DoorContact::Box(types::Hitbox {
+            centre: types::Pair {
+                x: Wrapping(w(0x0f7a)?),
+                y: Wrapping(w(0x0f7e)?),
             },
-            radii: collision::Radii {
-                x: w(0x0f82)?,
-                y: w(0x0f84)?,
+            radius: types::Pair {
+                x: Wrapping(w(0x0f82)?),
+                y: Wrapping(w(0x0f84)?),
             },
         })
     };

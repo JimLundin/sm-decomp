@@ -67,7 +67,7 @@ pub(super) fn seed_with_roster(
             .iter()
             .filter(|door| door.phase.solid())
             .map(|door| door.hitbox())
-            .eq(native_boxes.iter().cloned())
+            .eq(native_boxes.iter().copied())
     {
         return Err(refuse(
             "played seed Ceres door boxes differ from the roster",
