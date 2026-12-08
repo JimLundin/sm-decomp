@@ -752,7 +752,12 @@ name = "played-flight-lag-stepped"
 responsibility = "played"
 file = "crates/game/src/production/played/flight.rs"
 before = "let FrameEnd::Finished(music) = frame else {"
-after = '''let music = if let FrameEnd::Finished(music) = frame { music } else { TrackReply::NoneWaits };
+after = '''static NONE_WAITS: sound::MusicReply = sound::MusicReply {
+        waiting: false,
+        set: None,
+        track: sound::MusicHeard::Silence,
+    };
+    let music = if let FrameEnd::Finished(music) = frame { music } else { &NONE_WAITS };
     if false {'''
 case = "played any-fly-to-ceres 0 802"
 
