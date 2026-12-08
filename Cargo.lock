@@ -9,6 +9,7 @@ dependencies = [
  "enum-map",
  "render",
  "serde",
+ "shared_random",
  "sound",
  "toml",
  "types",
