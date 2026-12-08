@@ -133,15 +133,76 @@ fn load_through(
     rooms: &Rooms,
     through: DoorwayId,
 ) -> Result<passage::Room, room_loading::LoadFault> {
-    room_loading::room(
-        through,
-        room_loading::Run {
-            progress: &session::progress::Progress::default(),
-            ceres: actors::ceres::Stage::Calm,
+    use room_loading::LoadFault;
+    use rooms::doors::RoomCall;
+    use rooms::loader::{LoadCue, LoadKind, LoadTurn, PlayRoom, RoomLoadState};
+
+    let no_room = rooms::intro_rooms::state::CollisionGrid {
+        size: rooms::intro_rooms::state::GridSize {
+            columns: 0,
+            rows: 0,
         },
-        rooms,
-        &[types::ScreenKind::Closed; tilemap::SCREEN_COUNT],
-    )
+        cells: Vec::new(),
+    };
+    let flashbacks = rooms::loader::FlashbackRooms {
+        fight: no_room.clone(),
+        discovery: no_room,
+    };
+    let loader = game::content::loader::loader_content(rooms, flashbacks, |_| None)
+        .map_err(LoadFault::Content)?;
+    let owner_sets = game::content::loader::owner_sets().map_err(LoadFault::Content)?;
+    let progress = session::progress::Progress::default();
+    let mut room = passage::Room::before_start([types::ScreenKind::Closed; tilemap::SCREEN_COUNT])
+        .ok_or(LoadFault::Geometry)?;
+    let mut map = hud::Room {
+        cell: Pair { x: 0, y: 0 },
+        blocks: Pair { x: 0, y: 0 },
+    };
+    let mut palettes = render::Palettes {
+        current: render::Palette([render::Colour::BLACK; render::PALETTE_SLOTS]),
+        target: render::Palette([render::Colour::BLACK; render::PALETTE_SLOTS]),
+    };
+    let mut random = shared_random::RandomSequence {
+        number: shared_random::RandomNumber(0),
+    };
+    let mut load = RoomLoadState::new(LoadKind::Passage(through));
+    let mut door_cells = Vec::new();
+    for call in [
+        RoomCall::LeaveRoom,
+        RoomCall::BuildRoom(through),
+        RoomCall::FetchTiles,
+        RoomCall::FetchContents,
+    ] {
+        let turn = LoadTurn {
+            cue: LoadCue::Call(call),
+            content: &loader,
+            owner_sets: &owner_sets,
+            run: &progress,
+            stage: actors::ceres::Stage::Calm,
+            passage_runs: types::Set::default(),
+            answer: None,
+        };
+        load.turn(
+            &mut PlayRoom {
+                blocks: &mut room.blocks,
+                blocks_content: &mut room.content,
+                packed_slopes: &mut room.entry.packed_slopes,
+                door_cells: &mut door_cells,
+                view: &mut room.entry.view.room,
+                camera: &mut room.camera,
+                map: &mut map,
+                area: &mut room.area,
+                palettes: &mut palettes,
+                random: &mut random,
+            },
+            &turn,
+        )
+        .map_err(LoadFault::Refused)?;
+    }
+    let destination = load.ready.destination().ok_or(LoadFault::Room(through))?;
+    room.id = RoomId(destination.room.0);
+    room.entered_through = Some(through);
+    Ok(room)
 }
 
 #[test]

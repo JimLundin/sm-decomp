@@ -1,11 +1,10 @@
 use crate::state::video::{BgMode, Mode7, Mode7Select};
 use data::assets::world::{DoorRule, RoomSetup};
-use rooms::shaft_entry::door::{self, FirstBlockScriptTurn, ShaftVersion};
+use rooms::shaft_entry::door;
 use rooms::shaft_entry::state::{
     DoorPlacement, HoldTurns, RoomView, RotationDirection, RotationSample, RotationSeed,
     ScreenMode, ViewSplit,
 };
-use rooms::shaft_entry::view;
 use serde::{Deserialize, Serialize};
 use types::Pair;
 use types::ceres_shaft::ShaftView;
@@ -133,31 +132,20 @@ impl State {
         self.placement = door::block_script_turn(self.placement);
     }
 
-    pub fn fetch(
+    /// The contents call's rest, after the load's setup: the shaft's rotation seeds from the
+    /// view the entrance's rule left, the setup's door placement is held, and the haze shows.
+    pub fn fetched(
         &mut self,
         setup: Setup,
-        cells: &mut tilemap::RoomCells,
+        sealing: Option<door::RoomSetup>,
     ) -> Result<(), super::room_loading::LoadFault> {
-        let mut view = self.view;
-        view.room = view::after_door_setup(view.room, setup.door);
         if setup.door == DoorRule::ToCeresElevatorShaft {
-            view.rotation = Rotation::seeded(view.room.rotation)?;
+            self.view.rotation = Rotation::seeded(self.view.room.rotation)?;
         }
-        let sealing = match setup.room.closing_anchor() {
-            Some([x, y]) => door::start_room_setup(
-                ShaftVersion::Escape,
-                Pair { x, y },
-                cells,
-                FirstBlockScriptTurn::Later,
-            )
-            .ok_or(super::room_loading::LoadFault::Geometry)?,
-            None => door::RoomSetup::Unchanged,
-        };
-        if let door::RoomSetup::Sealed(pending) = sealing {
+        if let Some(door::RoomSetup::Sealed(pending)) = sealing {
             self.placement = pending;
         }
-        self.view = view;
-        let haze_placed = sealing != door::RoomSetup::Unchanged
+        let haze_placed = sealing.is_some_and(|sealing| sealing != door::RoomSetup::Unchanged)
             || matches!(
                 setup.room,
                 RoomSetup::CeresHaze | RoomSetup::CeresRidleyHaze
@@ -170,6 +158,3 @@ impl State {
         Ok(())
     }
 }
-
-#[cfg(test)]
-mod tests;

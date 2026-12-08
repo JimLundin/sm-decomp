@@ -119,15 +119,11 @@ impl super::State {
         content: &Content,
         rules: &Rules,
     ) {
-        let room = self
-            .passage
-            .held()
-            .and_then(|through| super::passage::map_room(content, through));
         self.hud.boss_blanks_the_map(
             &rules.hud,
             &content.hud,
             ridley::encountered(placing.boss),
-            room.map_or(self.passage.map_room.cell, |room| room.cell),
+            self.passage.map_room.cell,
         );
     }
 }

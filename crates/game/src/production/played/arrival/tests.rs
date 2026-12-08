@@ -25,7 +25,6 @@ fn frame(
     start: Readiness,
 ) {
     let passing = Passing {
-        actor_fetch: crate::production::played::passage::ActorFetch::Place,
         enemy_tiles: crate::production::played::passage::EnemyTileTransfer::Waiting,
         shaft_background: crate::production::played::room_tiles::ShaftBackground::Pending,
         shaft_raster: crate::production::played::passage::ShaftRaster::Pending,
@@ -76,7 +75,6 @@ fn room_setup_publishes_once_and_leaves_state_when_the_hud_provider_is_missing()
     state.health.energy.whole = types::WholeEnergy::new(81).unwrap();
     let rules = rules();
     let mut passing = Passing {
-        actor_fetch: crate::production::played::passage::ActorFetch::Place,
         enemy_tiles: crate::production::played::passage::EnemyTileTransfer::Waiting,
         shaft_background: crate::production::played::room_tiles::ShaftBackground::Pending,
         shaft_raster: crate::production::played::passage::ShaftRaster::Pending,
@@ -155,14 +153,13 @@ fn room_setup_publishes_once_and_leaves_state_when_the_hud_provider_is_missing()
 #[test]
 fn as_the_start_is_ready_she_arrives_on_the_pad_with_her_suits_colours_and_the_fade_follows() {
     let mut content = content();
-    content.rooms.samus.suits.power = data::assets::art::RowColours(
+    content.loader.her.suits.power = data::assets::art::RowColours(
         [data::assets::art::Colour::new(0x0123).unwrap(); data::assets::art::ROW_COLOURS],
     );
     let mut arriving = preparing();
     arriving.palette.target.0 = [render::Colour::new(0x7fff).unwrap(); render::PALETTE_SLOTS];
     arriving.arrival.arrival.status_bar = StatusBarWait::Up;
     let passing = Passing {
-        actor_fetch: crate::production::played::passage::ActorFetch::Place,
         enemy_tiles: crate::production::played::passage::EnemyTileTransfer::Waiting,
         shaft_background: crate::production::played::room_tiles::ShaftBackground::Pending,
         shaft_raster: crate::production::played::passage::ShaftRaster::Pending,
@@ -229,7 +226,6 @@ fn while_the_pad_holds_her_from_her_creation_no_body_of_hers_is_read() {
     let mut arriving = preparing();
     arriving.arrival.arrival.status_bar = StatusBarWait::Up;
     let mut passing = Passing {
-        actor_fetch: crate::production::played::passage::ActorFetch::Place,
         enemy_tiles: crate::production::played::passage::EnemyTileTransfer::Waiting,
         shaft_background: crate::production::played::room_tiles::ShaftBackground::Pending,
         shaft_raster: crate::production::played::passage::ShaftRaster::Pending,

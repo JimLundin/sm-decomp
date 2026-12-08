@@ -291,10 +291,7 @@ pub fn start(
 }
 
 fn suit(content: &Content, inventory: &session::progress::Inventory) -> SuitColours {
-    SuitColours(*crate::production::room_loading::suit(
-        &content.rooms,
-        inventory,
-    ))
+    SuitColours(*content.loader.her.suits.worn(&inventory.items_switched_on))
 }
 
 #[cfg(test)]

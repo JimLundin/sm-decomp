@@ -31,15 +31,8 @@ pub(super) fn seed(
         door_slots.iter().copied().zip(doors),
         vent_slots.iter().copied(),
     );
-    let first_slot = door_slots.iter().chain(&vent_slots).min().copied();
-    let cleared = if head.is_some() {
-        0
-    } else {
-        first_slot.unwrap_or(0)
-    };
     Ok(played::station::State {
         actors,
-        cleared,
         vents: super::steam::decode(wram)?,
         pad_and_cover: shaft::pad_and_cover(wram)?,
         escape_shaft: None,

@@ -87,6 +87,14 @@ impl Content {
             .map(|(_, map)| map)
             .ok_or_else(|| data_failure(None, "HUD mapped area"))
     }
+
+    pub(super) fn map_in(&self, area: types::Area) -> Result<&HerMap, Outcome> {
+        self.maps
+            .iter()
+            .find(|(each, _)| types::Area::try_from(*each) == Ok(area))
+            .map(|(_, map)| map)
+            .ok_or_else(|| data_failure(None, "HUD mapped area"))
+    }
 }
 fn word(wram: &[u8], at: usize) -> Result<u16, Outcome> {
     let bytes = wram

@@ -89,7 +89,7 @@ pub(super) struct Room {
     pub(super) inputs: Inputs,
     pub(super) ceres: actors::ceres::Stage,
     pub(super) hud: super::hud::Held,
-    pub(super) map: (hud::Room, data::room::Area),
+    pub(super) map: (hud::Room, types::Area),
 }
 
 pub(super) fn room(
@@ -108,11 +108,15 @@ pub(super) fn room(
         });
     }
     let items = movement::items(word(seed, source::EQUIPPED_ITEMS)?);
-    let geometry = if return_fetch(record, world)?.is_some_and(|seed| seed.awaiting_actors) {
-        movement::level_world(seed, &content.movement, Vec::new())?
-    } else {
-        movement::borrowed(seed, seed, &content.movement)?.world
-    };
+    if return_fetch(record, world)?.is_some_and(|seed| seed.awaiting_actors) {
+        return Err(Outcome::Unsupported {
+            cut: None,
+            dependency: "played seed inside the passage's contents work: the engine holds no \
+                         part-way contents"
+                .into(),
+        });
+    }
+    let geometry = movement::borrowed(seed, seed, &content.movement)?.world;
     let room = imported_room(seed, world)?;
     let geometry = game::production::world::MovementWorld::new(
         geometry.cells().clone(),
@@ -121,7 +125,9 @@ pub(super) fn room(
     )
     .map_err(|_| data_failure(None, "played room geometry"))?;
     let inputs = connected::seed_inputs(seed, items, geometry)?;
-    let map = (room_loading::map_room(room), room.place.area);
+    let area = types::Area::try_from(room.place.area)
+        .map_err(|_| data_failure(None, "played room area"))?;
+    let map = (map_room(room), area);
     let progress = progress::decode(seed)?;
     let entrance = word(
         seed,
@@ -131,12 +137,10 @@ pub(super) fn room(
         },
     )?;
     let entrance = import::world::doorway(RomAddress::new(0x83, entrance));
-    let tileset = room_loading::tileset_of(room, entrance, &progress)
-        .map_err(|_| data_failure(None, "played room graphics"))?;
+    let tileset = version_of(room, entrance, &progress).map(|version| version.tileset);
     let played = played::passage::Room {
         id: room.id,
-        area: types::Area::try_from(room.place.area)
-            .map_err(|_| data_failure(None, "played room area"))?,
+        area,
         entered_through: entrance,
         tileset,
         entry: crate::replay::shaft_entry::seeded(record)?,
@@ -237,7 +241,7 @@ pub(super) fn return_fetch(
     let awaiting_actors = !ended
         && matches!(
             super::platform::actor_fetch(record),
-            played::passage::ActorFetch::Clearing(_) | played::passage::ActorFetch::Graphics
+            super::platform::ActorFetch::Clearing(_) | super::platform::ActorFetch::Graphics
         )
         && read(0x0f78)? == 0
         && read(0x0fb8)? == 0
@@ -312,4 +316,44 @@ pub(super) fn door_reached(
     }
     .door_gone_through()
     .ok_or_else(bad)
+}
+
+/// The seeded room's place on her map, as the HUD's mini-map reads it.
+fn map_room(room: &world::Room) -> hud::Room {
+    hud::Room {
+        cell: types::Pair {
+            x: i32::from(room.place.x),
+            y: i32::from(room.place.y).saturating_add(1),
+        },
+        blocks: types::Pair {
+            x: room.size.blocks_across(),
+            y: u16::from(room.size.height).wrapping_mul(16),
+        },
+    }
+}
+
+/// The cartridge's version of the seeded room the run chose.
+pub(super) fn version_of<'a>(
+    room: &'a world::Room,
+    entered_by: Option<types::DoorwayId>,
+    progress: &session::progress::Progress,
+) -> Option<&'a world::Version> {
+    let conditions: Vec<_> = room
+        .conditional
+        .iter()
+        .map(|entry| entry.condition)
+        .collect();
+    let entered = session::progress::EnteredRoom {
+        area: types::Area::try_from(room.place.area).ok()?,
+        entered_by,
+    };
+    let chosen = session::progress::RoomStates {
+        conditional: &conditions,
+    }
+    .choose(progress, entered);
+    let place = match chosen {
+        session::progress::Version::Conditional(place) => place,
+        session::progress::Version::Default => room.conditional.len(),
+    };
+    room.version(place)
 }

@@ -412,7 +412,7 @@ impl<'a> Run<'a> {
         let flyby = assets.ceres.flyby.clone();
         let (room, mut state) = match origin {
             Start::Preparing(brightness, frame, carried, admitting) => {
-                start::admit(carried, admitting, start, rooms, brightness, frame)?
+                start::admit(carried, admitting, start, assets, brightness, frame)?
             }
             Start::Room(seed) => Self::seeded(seed, content, rooms)?,
         };
@@ -446,7 +446,7 @@ impl<'a> Run<'a> {
                 appearance: content.appearance.appearance.clone(),
                 colour_groups: colours::groups(),
                 hud: hud.pictures,
-                map: hud.map_of(room.map.1)?.clone(),
+                map: hud.map_in(room.map.1)?.clone(),
                 language,
                 preparing: matches!(origin, Start::Preparing(..)),
                 room_of: import::world::id,
@@ -487,12 +487,8 @@ impl<'a> Run<'a> {
         let (mut room, mut seeded, progress) = seed::room(seed, content, &rooms.world)?;
         let (map_room, _) = room.map;
         let pending = seed::return_fetch(seed, &rooms.world)?;
-        let awaiting_actors = pending.is_some_and(|seed| seed.awaiting_actors);
-        let (ceres_doors, owns_roster) = if awaiting_actors {
-            (Vec::new(), false)
-        } else {
-            ceres_doors::seed_with_roster(&seed.wram, &seeded.enemies, pending.is_some())?
-        };
+        let (ceres_doors, owns_roster) =
+            ceres_doors::seed_with_roster(&seed.wram, &seeded.enemies, pending.is_some())?;
         if owns_roster {
             seeded.enemies = Vec::new();
             room.inputs.geometry.set_enemies(Vec::new());
@@ -514,7 +510,7 @@ impl<'a> Run<'a> {
             progress,
             passage: played::passage::State {
                 doors: pending.map_or(Doors::Play, |seed| Doors::Passing(seed.passage)),
-                awaiting_actors,
+                load: None,
                 room: seeded,
                 station: seed::station_selector(&seed.wram)?,
                 map_room,
@@ -749,7 +745,6 @@ impl<'a> Run<'a> {
                 && !shaft_native::fetch_retires(&self.state.station, doors),
             work_done: platform.ready || fetching_contents(doors),
             publishes: platform.publishes,
-            actor_fetch: platform::actor_fetch(current),
             enemy_tiles: platform::door_enemy_tiles(previous, current),
             shaft_background: platform::shaft_background(current, doors),
             shaft_raster: platform::shaft_raster(previous, current)?,
@@ -930,7 +925,7 @@ impl<'a> Run<'a> {
         }
         room_video::compare(
             &self.state.room_video,
-            outputs.shaft_overlay_placement.is_some(),
+            self.state.station.shaft_overlay(),
             passing,
             frame,
             expected,
@@ -1073,8 +1068,15 @@ impl<'a> Run<'a> {
         )?;
         self.population_fields(frame, retiring_return, &mut expected, &mut actual)?;
         if frame.witnesses.shaft()?.actors(frame.place) {
-            expected.extend(shaft_native::expected(frame)?);
-            actual.extend(shaft_native::actual(&self.state, Some(outputs)));
+            let inside_contents = platform::inside_contents_work(current)?;
+            let outside =
+                |observed: &Observation| !inside_contents || observed.field != shaft_native::PLACED;
+            expected.extend(shaft_native::expected(frame)?.into_iter().filter(outside));
+            actual.extend(
+                shaft_native::actual(&self.state, Some(outputs))
+                    .into_iter()
+                    .filter(outside),
+            );
         }
         if let Some(hud) = &outputs.hud {
             expected.push(hud::expiry_expected(&current.wram)?);
@@ -1143,7 +1145,8 @@ impl<'a> Run<'a> {
         actual: &mut Vec<Observation>,
     ) -> Result<(), Outcome> {
         let current = frame.current;
-        if retiring_return {
+        let inside_contents = platform::inside_contents_work(current)?;
+        if retiring_return && !inside_contents {
             if !finished(current) {
                 expected.extend(ceres_doors::expected(&current.wram)?);
                 actual.extend(ceres_doors::actual(&self.state.station));
@@ -1169,8 +1172,13 @@ impl<'a> Run<'a> {
             )?;
 
             if !finished(current) {
-                let observed = colours::observations(&colours::palette(&current.wram)?);
-                let played = colours::observations(&self.state.palette);
+                let laid = if inside_contents {
+                    colours::observations_inside_contents
+                } else {
+                    colours::observations
+                };
+                let observed = laid(&colours::palette(&current.wram)?);
+                let played = laid(&self.state.palette);
                 if shaft_native::partial_palette(frame, self.rules.doors.fade_steps) {
                     let [_, observed_goal] = observed;
                     let [_, played_goal] = played;
@@ -1180,10 +1188,12 @@ impl<'a> Run<'a> {
                     expected.extend(observed);
                     actual.extend(played);
                 }
-                expected.extend(ceres_doors::expected(&current.wram)?);
-                actual.extend(ceres_doors::actual(&self.state.station));
-                expected.push(steam::state(steam::decode_shaft(&current.wram)?.iter()));
-                actual.push(steam::station(&self.state.station));
+                if !inside_contents {
+                    expected.extend(ceres_doors::expected(&current.wram)?);
+                    actual.extend(ceres_doors::actual(&self.state.station));
+                    expected.push(steam::state(steam::decode_shaft(&current.wram)?.iter()));
+                    actual.push(steam::station(&self.state.station));
+                }
             }
         }
         Ok(())

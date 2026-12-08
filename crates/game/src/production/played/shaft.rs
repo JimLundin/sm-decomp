@@ -6,9 +6,9 @@ use crate::production::shaft;
 use actors::actor::Participation;
 use actors::ceres::TiltDirection;
 use actors::ceres::{
-    EarlierShaftPose, ElevatorLock, MountedVent, MountedVentParticipation, OverlayPlacement,
-    OverlayTurn, PadAndCover, ShaftOverlay, ShaftPlacement, ShaftRotation, ShaftView,
-    StartShaftRotation, TiltSample, TiltTrack, place_shaft_overlay, turn_shaft, turn_shaft_overlay,
+    EarlierShaftPose, ElevatorLock, MountedVent, MountedVentParticipation, OverlayTurn,
+    PadAndCover, ShaftOverlay, ShaftPlacement, ShaftRotation, ShaftView, StartShaftRotation,
+    TiltSample, TiltTrack, turn_shaft, turn_shaft_overlay,
 };
 use core::num::Wrapping;
 use types::{Pair, Parts as _, Side, VerticalSpeed};
@@ -45,14 +45,11 @@ impl EscapeShaft {
 
     pub(super) fn place(
         entry: &crate::production::shaft_entry::View,
-        stage: actors::ceres::Stage,
-        actors: &mut crate::production::room_loading::CeresActors,
-    ) -> Result<(Self, OverlayPlacement), Fault> {
-        let placement = actors
-            .shaft_overlay
-            .and_then(|anchor| place_shaft_overlay(stage, anchor))
-            .ok_or(Fault::Escape)?;
-        if actors.mounted_vents != actors.slots.vents {
+        overlay: ShaftOverlay,
+        vents: Vec<MountedVent>,
+        slots: &[usize],
+    ) -> Result<Self, Fault> {
+        if vents.len() != slots.len() {
             return Err(Fault::Escape);
         }
         let transform = entry.transform();
@@ -61,33 +58,30 @@ impl EscapeShaft {
             .checked_add_signed(isize::from(entry.rotation.sample))
             .filter(|&index| index < data::assets::shaft::ROTATION_SAMPLES)
             .ok_or(Fault::Escape)?;
-        Ok((
-            Self {
-                overlay: placement.overlay,
-                effects: ShaftEffects::default(),
-                rotation: ShaftRotation {
-                    active: false,
-                    next,
-                    direction: if entry.rotation.reverse {
-                        TiltDirection::Backward
-                    } else {
-                        TiltDirection::Forward
-                    },
-                    hold: entry.rotation.hold,
-                    view: ShaftView {
-                        matrix: transform.matrix,
-                        pivot: Pair {
-                            x: Wrapping(x.cast_unsigned()),
-                            y: Wrapping(y.cast_unsigned()),
-                        },
+        Ok(Self {
+            overlay,
+            effects: ShaftEffects::default(),
+            rotation: ShaftRotation {
+                active: false,
+                next,
+                direction: if entry.rotation.reverse {
+                    TiltDirection::Backward
+                } else {
+                    TiltDirection::Forward
+                },
+                hold: entry.rotation.hold,
+                view: ShaftView {
+                    matrix: transform.matrix,
+                    pivot: Pair {
+                        x: Wrapping(x.cast_unsigned()),
+                        y: Wrapping(y.cast_unsigned()),
                     },
                 },
-                vents: actors.vents.drain(..).map(MountedVent::new).collect(),
-                actor_clocks: actor_picture::Clocks::placed(&actors.slots.vents)?,
-                locked: false,
             },
-            placement,
-        ))
+            vents,
+            actor_clocks: actor_picture::Clocks::placed(slots)?,
+            locked: false,
+        })
     }
 
     pub(super) fn overlay_turn(

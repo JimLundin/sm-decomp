@@ -6,7 +6,6 @@ use render::budget::Placing;
 use types::{Pair, Parity, Position};
 
 use crate::intent::SpriteDraw;
-use crate::production::room_loading;
 use crate::samus_appearance_bridge::body::{HerBody, sprite_draw};
 use crate::state::video::NmiBatch;
 
@@ -135,11 +134,18 @@ pub(super) const fn body_content(content: &Content) -> HerBody<'_> {
     }
 }
 
-pub(super) fn publish_suit_colours(her: &PlayerReport, palette: &mut render::Palettes) {
-    if let (Some(row), Some(colours)) =
-        (room_loading::suit_row(&mut palette.current.0), her.colours)
-    {
-        *row = colours.0;
+pub(super) fn publish_suit_colours(
+    her: &PlayerReport,
+    sets: &render::OwnerSets,
+    palette: &mut render::Palettes,
+) {
+    if let Some(colours) = her.colours {
+        palette.current.lay_owned(
+            sets,
+            render::ColourOwner::Suit,
+            render::ColourInRow::FIRST,
+            &colours.0,
+        );
     }
 }
 
