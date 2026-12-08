@@ -1,8 +1,6 @@
 #![cfg(test)]
 
-use rooms::shaft_entry::door::{
-    CLOSING_PLACEMENT_TOP, FirstBlockScriptTurn, RoomSetup, ShaftVersion, start_room_setup,
-};
+use rooms::shaft_entry::door::{CLOSING_PLACEMENT_TOP, RoomSetup, ShaftVersion, start_room_setup};
 use tilemap::RoomCells;
 use types::room_cell::{CellKind, Mark, RoomCell, StandInWay};
 use types::{Cell, Flip, Look, Pair, Picture};
@@ -35,12 +33,7 @@ fn grid() -> RoomCells {
 
 fn sealed(grid: &RoomCells) -> RoomCells {
     let mut after = grid.clone();
-    let setup = start_room_setup(
-        ShaftVersion::Escape,
-        CLOSING_PLACEMENT_TOP,
-        &mut after,
-        FirstBlockScriptTurn::Later,
-    );
+    let setup = start_room_setup(ShaftVersion::Escape, CLOSING_PLACEMENT_TOP, &mut after);
     assert!(
         matches!(setup, Some(RoomSetup::Sealed(_))),
         "the escape version seals the door"

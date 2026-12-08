@@ -8,8 +8,7 @@ use crate::doors::{DoorCell, Unlisted};
 use crate::loader::content::{
     DoorwayPlan, LoaderContent, RoomPlan, StartPlacePlan, Tileset, VersionPlan,
 };
-use crate::loader::request::{Entrance, RoomId, RoomLoadRefusal, RoomLoadRequest};
-use crate::loader::state::RoomVersion;
+use crate::loader::request::{Entrance, RoomId, RoomLoadRefusal, RoomLoadRequest, RoomVersion};
 
 #[derive(Clone, Copy, Debug)]
 pub struct RoomAndEntrance<'c> {
@@ -42,11 +41,11 @@ pub struct Chosen<'c> {
     pub colours: ContentsColours<'c>,
 }
 
-pub const fn refuse_if(refused: bool, refusal: RoomLoadRefusal) -> Result<(), RoomLoadRefusal> {
+const fn refuse_if(refused: bool, refusal: RoomLoadRefusal) -> Result<(), RoomLoadRefusal> {
     if refused { Err(refusal) } else { Ok(()) }
 }
 
-pub fn doorway(
+fn doorway(
     content: &LoaderContent,
     id: DoorwayId,
 ) -> Result<(DoorwayId, &DoorwayPlan), RoomLoadRefusal> {
@@ -61,16 +60,7 @@ fn room(content: &LoaderContent, id: RoomId) -> Result<&RoomPlan, RoomLoadRefusa
     content.rooms.get(&id).ok_or(RoomLoadRefusal::UnknownRoom)
 }
 
-pub fn version_plan(
-    content: &LoaderContent,
-    destination: RoomVersion,
-) -> Result<&VersionPlan, RoomLoadRefusal> {
-    room(content, destination.room)?
-        .version(destination.version)
-        .ok_or(RoomLoadRefusal::UnknownVersion)
-}
-
-pub fn tileset<'c>(
+fn tileset<'c>(
     content: &'c LoaderContent,
     plan: &VersionPlan,
 ) -> Result<&'c Tileset, RoomLoadRefusal> {
@@ -113,19 +103,6 @@ fn beam<'c>(
         .ok_or(RoomLoadRefusal::NoBeamColours)
 }
 
-pub fn contents_colours<'c>(
-    content: &'c LoaderContent,
-    plan: &VersionPlan,
-    sets: &OwnerSets,
-    run: &Progress,
-) -> Result<ContentsColours<'c>, RoomLoadRefusal> {
-    let species = species_colours(content, plan, sets)?;
-    Ok(ContentsColours {
-        beam: beam(content, run)?,
-        species,
-    })
-}
-
 fn every_part_and_family_taken(plan: &VersionPlan) -> Result<(), RoomLoadRefusal> {
     let part_not_taken = plan
         .placements
@@ -140,15 +117,13 @@ fn every_part_and_family_taken(plan: &VersionPlan) -> Result<(), RoomLoadRefusal
 }
 
 impl<'c> RoomAndEntrance<'c> {
-    pub fn through(
-        doorway: (DoorwayId, &'c DoorwayPlan),
-        content: &'c LoaderContent,
-    ) -> Result<Self, RoomLoadRefusal> {
-        let room_id = doorway.1.room;
+    pub fn through(id: DoorwayId, content: &'c LoaderContent) -> Result<Self, RoomLoadRefusal> {
+        let entered = doorway(content, id)?;
+        let room_id = entered.1.room;
         Ok(Self {
             room_id,
             room: room(content, room_id)?,
-            doorway: Some(doorway),
+            doorway: Some(entered),
             place: None,
         })
     }

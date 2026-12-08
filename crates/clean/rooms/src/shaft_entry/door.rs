@@ -14,12 +14,6 @@ pub enum ShaftVersion {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FirstBlockScriptTurn {
-    Later,
-    SameTurn,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RoomSetup {
     Unchanged,
     Sealed(DoorPlacement),
@@ -30,17 +24,12 @@ pub fn start_room_setup(
     version: ShaftVersion,
     door_top: Cell,
     cells: &mut RoomCells,
-    first_block_turn: FirstBlockScriptTurn,
 ) -> Option<RoomSetup> {
     match version {
         ShaftVersion::Ordinary => Some(RoomSetup::Unchanged),
         ShaftVersion::Escape => {
             close(door_top, cells)?;
-            let pending = DoorPlacement::Pending(door_top);
-            Some(RoomSetup::Sealed(match first_block_turn {
-                FirstBlockScriptTurn::Later => pending,
-                FirstBlockScriptTurn::SameTurn => block_script_turn(pending),
-            }))
+            Some(RoomSetup::Sealed(DoorPlacement::Pending(door_top)))
         }
     }
 }
