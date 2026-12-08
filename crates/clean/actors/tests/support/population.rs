@@ -1,13 +1,15 @@
 use crate::support::source::Source;
+use crate::{ActorName, actor_names, named_actor, station_actors};
 use actors::ceres::{
-    CeresEntry, DOOR_SET_COLOURS, DoorEntry, PlacedActor, PlacedEntry, PopulationColourSets,
-    RidleyRoomRows, Stage, StationActors, StationProgress, VentFacing, VentMount,
-    answer_population,
+    CeresEntry, ColourSet, DOOR_SET_COLOURS, DoorEntry, PlacedActor, PlacedEntry,
+    PopulationColourSets, RidleyRoomRows, Stage, StationProgress, VentFacing, VentMount,
 };
 use actors::{
-    ActorFamily, ActorSlot, ColourRun, FamiliesAnswer, Population, PopulationEntry, Species,
+    ActorFamily, ActorSlot, ColourRun, FamiliesAnswer, Population, PopulationEntry,
+    answer_population,
 };
 use core::num::Wrapping;
+use enum_map::enum_map;
 use render::{Colour, ROW_COLOURS, RowColours};
 use serde::Deserialize;
 use shared_random::RandomNumber;
@@ -30,6 +32,10 @@ pub struct PopulationVector {
     stage: StageName,
     beaten: bool,
     random: u16,
+    #[serde(default)]
+    first: usize,
+    #[serde(default)]
+    held: Vec<ActorName>,
     population: Vec<EntryRow>,
     after: After,
 }
@@ -78,17 +84,9 @@ struct EntryRow {
     side: Option<Side>,
     vent: Option<VentName>,
     ridley: Option<bool>,
-    other: Option<u16>,
 }
 
 impl EntryRow {
-    fn family(&self) -> ActorFamily {
-        self.other.map_or_else(
-            || ActorFamily::Ceres(self.entry()),
-            |species| ActorFamily::Other(Species(species)),
-        )
-    }
-
     fn entry(&self) -> CeresEntry {
         if let Some(door) = self.door {
             let entry = match door {
@@ -153,6 +151,7 @@ struct After {
     reply: Option<Vec<ReplyRow>>,
     #[serde(default)]
     unsupported: bool,
+    held: Vec<ActorName>,
 }
 
 fn colours_from(base: u16, length: u16) -> Vec<Colour> {
@@ -173,8 +172,10 @@ fn door_set(base: u16) -> [Colour; DOOR_SET_COLOURS] {
 
 fn colour_sets() -> PopulationColourSets {
     PopulationColourSets {
-        calm: door_set(CALM_BASE),
-        escape: door_set(ESCAPE_BASE),
+        doors: enum_map! {
+            ColourSet::Calm => door_set(CALM_BASE),
+            ColourSet::Escape => door_set(ESCAPE_BASE),
+        },
         ridley_room: RidleyRoomRows {
             baby: row_from(BABY_BASE),
             door_own: row_from(DOOR_BASE),
@@ -251,8 +252,8 @@ fn vent_row(slot: usize, vent: actors::ceres::Vent, mounted: bool) -> PlacedRow 
 
 fn expected_run(row: &ReplyRow, sets: &PopulationColourSets) -> (u16, u16, Vec<Colour>) {
     let colours = match row.colours {
-        ColoursName::Calm => sets.calm.to_vec(),
-        ColoursName::Escape => sets.escape.to_vec(),
+        ColoursName::Calm => sets.doors[ColourSet::Calm].to_vec(),
+        ColoursName::Escape => sets.doors[ColourSet::Escape].to_vec(),
         ColoursName::RoomContent => {
             let content = match row.row {
                 BABY_ROW => sets.ridley_room.baby,
@@ -284,12 +285,12 @@ impl PopulationVector {
             y: Wrapping(PLACE),
         };
         let population = Population {
-            first: ActorSlot(0),
+            first: ActorSlot(self.first),
             entries: self
                 .population
                 .iter()
                 .map(|row| PopulationEntry {
-                    family: row.family(),
+                    family: ActorFamily::Ceres(row.entry()),
                     place,
                 })
                 .collect(),
@@ -299,7 +300,8 @@ impl PopulationVector {
             },
             random: RandomNumber(self.random),
         };
-        let placing = answer_population(&population, &StationActors::empty(), &sets);
+        let mut held = station_actors(&self.held, |&name| named_actor(name));
+        let placing = answer_population(&population, &mut held, &sets);
         let placed: Vec<_> = placing.placed.iter().map(placed_row).collect();
         let stage = placing.station.stage;
         let (random, reply, unsupported) = match &placing.answer {
@@ -340,6 +342,11 @@ impl PopulationVector {
         if let Some(expected) = after.random {
             differ("random", format!("{expected}"), format!("{random}"));
         }
+        differ(
+            "held",
+            format!("{:?}", after.held),
+            format!("{:?}", actor_names(&held)),
+        );
         if let Some(rows) = &after.reply {
             let expected: Vec<_> = rows.iter().map(|row| expected_run(row, &sets)).collect();
             differ("reply", format!("{expected:?}"), format!("{reply:?}"));
