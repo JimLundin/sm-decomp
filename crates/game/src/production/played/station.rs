@@ -157,9 +157,9 @@ impl State {
         }
     }
 
-    pub(super) fn passed(&mut self, enemies: &mut Enemies, loaded: &mut super::passage::Loaded) {
+    pub(super) fn passed(&mut self, enemies: &mut Enemies, taken: Option<super::passage::Taken>) {
         self.ran(enemies);
-        if let Some(placed) = loaded.taken.placed.take() {
+        if let Some(placed) = taken.and_then(|taken| taken.placed) {
             self.actors = placed.actors;
             self.stage = placed.station.stage;
             self.vents = placed.vents;

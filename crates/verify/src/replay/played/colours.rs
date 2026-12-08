@@ -4,6 +4,8 @@ use crate::replay::result::Outcome;
 use render::Palettes;
 use rooms::doors::ColourGroup;
 
+use super::platform::RoomLoadLeft;
+
 const SCREEN_COLOURS: usize = 0xc000;
 const GOAL_COLOURS: usize = 0xc200;
 
@@ -44,25 +46,15 @@ pub(super) fn shown(slot: usize) -> bool {
         .is_none_or(|sprite| sprite % render::ROW_COLOURS != 0)
 }
 
-pub(super) fn observations(palette: &Palettes) -> [Observation; 2] {
-    compared(palette, false)
-}
-
-pub(super) fn observations_inside_contents(palette: &Palettes) -> [Observation; 2] {
-    compared(palette, true)
-}
-
-fn compared(palette: &Palettes, inside_contents: bool) -> [Observation; 2] {
+pub(super) fn observations(palette: &Palettes, load: Option<RoomLoadLeft>) -> [Observation; 2] {
     use data::assets::actors::SpriteRow;
-    let laid_first = [SpriteRow::BEAM, SpriteRow::FLASH, SpriteRow::COMMON];
+    let beam = usize::from(SpriteRow::BEAM.get());
     let seen = |slot: usize, target: bool| {
         let Some(sprite) = slot.checked_sub(SPRITE_COLOURS) else {
-            return true;
+            return !(target && load == Some(RoomLoadLeft::Tiles));
         };
         let set = sprite / render::ROW_COLOURS;
-        let part_way = target
-            && inside_contents
-            && !laid_first.iter().any(|row| usize::from(row.get()) == set);
+        let part_way = load.is_some() && (target || set == beam);
         shown(slot) && !part_way
     };
     let bytes = |colours: &[render::Colour], target: bool| {

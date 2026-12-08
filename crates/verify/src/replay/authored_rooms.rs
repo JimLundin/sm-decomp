@@ -151,8 +151,6 @@ fn loader(
 
 fn load_through(rooms: &Rooms, through: DoorwayId) -> Result<passage::Room, played::Fault> {
     use room_loading::LoadFault;
-    use rooms::doors::RoomCall;
-    use rooms::loader::{LoadCue, LoadKind, LoadTurn, RoomLoadState};
 
     let content = |fault| played::Fault::Load(LoadFault::Content(fault));
     let loader = loader(rooms).map_err(content)?;
@@ -166,35 +164,29 @@ fn load_through(rooms: &Rooms, through: DoorwayId) -> Result<passage::Room, play
     let mut random = shared_random::RandomSequence {
         number: shared_random::RandomNumber(0),
     };
-    let mut turns = passage::Turns {
-        load: RoomLoadState::new(LoadKind::Passage(through)),
-        room: passage::Room::before_start([types::ScreenKind::Closed; tilemap::SCREEN_COUNT])
-            .ok_or(played::Fault::Load(LoadFault::Geometry))?,
-        map: hud::Room {
-            cell: Pair { x: 0, y: 0 },
-            blocks: Pair { x: 0, y: 0 },
-        },
-        palette: &mut palettes,
-        random: &mut random,
+    let mut room = passage::Room::before_start([types::ScreenKind::Closed; tilemap::SCREEN_COUNT])
+        .ok_or(played::Fault::Load(LoadFault::Geometry))?;
+    let mut map = hud::Room {
+        cell: Pair { x: 0, y: 0 },
+        blocks: Pair { x: 0, y: 0 },
     };
-    for call in [
-        RoomCall::LeaveRoom,
-        RoomCall::BuildRoom(through),
-        RoomCall::FetchTiles,
-        RoomCall::FetchContents,
-    ] {
-        let turn = LoadTurn {
-            cue: LoadCue::Call(call),
-            content: &loader,
-            owner_sets: &owner_sets,
-            run: &progress,
-            stage: actors::ceres::Stage::Calm,
-            passage_runs: types::Set::default(),
-            answer: None,
-        };
-        turns.run(&turn, Some(through), &ceres_colours, |_, _, _| Ok(()))?;
-    }
-    Ok(turns.room)
+    let turn = rooms::loader::LoadTurn {
+        load: rooms::loader::RoomLoad::Passage(through),
+        content: &loader,
+        owner_sets: &owner_sets,
+        run: &progress,
+        stage: actors::ceres::Stage::Calm,
+    };
+    let taken = passage::load(
+        &turn,
+        (&mut room, &mut map),
+        (&mut palettes, &mut random),
+        &ceres_colours,
+        |_, _, _| Ok(()),
+    )?;
+    room.tileset = taken.uploads;
+    room.entered_through = Some(through);
+    Ok(room)
 }
 
 #[test]

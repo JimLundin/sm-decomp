@@ -90,7 +90,7 @@ pub(super) struct Room {
     pub(super) ceres: actors::ceres::Stage,
     pub(super) hud: super::hud::Held,
     pub(super) map: (hud::Room, types::Area),
-    pub(super) load_inside_contents: Option<rooms::loader::RoomLoadState>,
+    pub(super) seeded_inside_contents: Option<types::DoorwayId>,
 }
 
 pub(super) fn room(
@@ -136,17 +136,6 @@ pub(super) fn room(
     )?;
     let entrance = import::world::doorway(RomAddress::new(0x83, entrance));
     let tileset = version_of(room, entrance, &progress).map(|version| version.tileset);
-    let contents = match (inside_contents, chosen_version(room, entrance, &progress)) {
-        (None, _) => None,
-        (Some(pending), Some(version)) => Some(rooms::loader::RoomLoadState {
-            kind: rooms::loader::LoadKind::Passage(pending.passage.door.doorway),
-            ready: rooms::loader::LoadReady::Tiles(rooms::loader::RoomVersion {
-                room: rooms::loader::RoomId(room.id.0),
-                version,
-            }),
-        }),
-        (Some(_), None) => return Err(data_failure(None, "played contents seed version")),
-    };
     let played = played::passage::Room {
         id: room.id,
         area,
@@ -165,7 +154,7 @@ pub(super) fn room(
     let held = Room {
         inputs,
         map,
-        load_inside_contents: contents,
+        seeded_inside_contents: inside_contents.map(|seed| seed.passage.door.doorway),
         hud: super::hud::held(seed)?,
         ceres: match word(seed, source::CERES_STATUS)? {
             0 => actors::ceres::Stage::Calm,
@@ -227,7 +216,7 @@ pub(super) fn return_fetch(
     world: &world::World,
 ) -> Result<Option<ReturnFetch>, Outcome> {
     use data::assets::world::{doorways::RIDLEY_TO_ESCAPE_58, rooms::CERES_RIDLEY_ROOM};
-    use rooms::doors::{Fetching, Passage, Phase, WorkFrames};
+    use rooms::doors::{Passage, Phase, WorkFrames};
 
     let wram = &record.wram;
     let read = |offset| {
@@ -264,7 +253,7 @@ pub(super) fn return_fetch(
     {
         Phase::Arriving {
             placed: true,
-            fetching: Fetching::Done,
+            n: WorkFrames::HIGHEST,
         }
     } else {
         return Ok(None);

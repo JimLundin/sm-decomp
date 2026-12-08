@@ -77,26 +77,6 @@ fn reference_rules() -> played::Rules {
     }
 }
 
-const SEEDED_CONTENTS_WORK: played::passage::Passing = {
-    use played::{arrival, passage, room_tiles};
-    passage::Passing {
-        work_begun: false,
-        work_done: false,
-        publishes: false,
-        enemy_tiles: passage::EnemyTileTransfer::Waiting,
-        shaft_background: room_tiles::ShaftBackground::Pending,
-        shaft_raster: passage::ShaftRaster::Pending,
-        room_hdma: passage::RoomHdma::Hold,
-        audio: passage::PassageAudio {
-            shaft_reply: None,
-            sounds_sent: false,
-            music_ready: false,
-        },
-        random: None,
-        start: arrival::Readiness::NotYet,
-    }
-};
-
 pub const SEED_HELD: &[&str] = &[
     "equipped items",
     "time running",
@@ -169,16 +149,19 @@ fn expected(
     let shaft_elevator = shaft_native::in_elevator(frame)?;
     let passing = !shaft_elevator && passage::passing(wram)?;
     fields.push(passage::observation(passing));
-    if (finished && !passing) || frame.witnesses.shaft()?.actors(frame.place) {
+    let load = platform::room_load_left(frame.current)?;
+    if load.is_none() && ((finished && !passing) || frame.witnesses.shaft()?.actors(frame.place)) {
         fields.push(frame::random_observation(frame::random(wram)?));
     }
     if finished {
-        fields.extend(colours::observations(&colours::palette(wram)?));
-        fields.extend(ceres_doors::expected(wram)?);
-        if !retiring_return {
-            fields.extend(ridley::expected(wram)?);
+        fields.extend(colours::observations(&colours::palette(wram)?, load));
+        if load.is_none() {
+            fields.extend(ceres_doors::expected(wram)?);
+            if !retiring_return {
+                fields.extend(ridley::expected(wram)?);
+            }
+            fields.push(steam::state(steam::decode_shaft(wram)?.iter()));
         }
-        fields.push(steam::state(steam::decode_shaft(wram)?.iter()));
     }
     fields.extend(shaft::expected(wram, shaft_elevator)?);
     fields.extend(health::parts(&health_tail::decode(wram, None)?));
@@ -197,7 +180,7 @@ fn actual(
     state: &played::State,
     content: &appearance::Content,
     hud: &super::hud::Content,
-    finished: bool,
+    current: &FrameRecord,
     hud_settled: bool,
     retiring_return: bool,
 ) -> Result<Vec<Observation>, Outcome> {
@@ -208,13 +191,16 @@ fn actual(
         Doors::Passing(_)
     )));
     fields.push(frame::random_observation(state.frame.random));
-    if finished {
-        fields.extend(colours::observations(&state.palette));
-        fields.extend(ceres_doors::actual(&state.station));
-        if !retiring_return {
-            fields.extend(ridley::actual(&state.station));
+    if finished(current) {
+        let load = platform::room_load_left(current)?;
+        fields.extend(colours::observations(&state.palette, load));
+        if load.is_none() {
+            fields.extend(ceres_doors::actual(&state.station));
+            if !retiring_return {
+                fields.extend(ridley::actual(&state.station));
+            }
+            fields.push(steam::station(&state.station));
         }
-        fields.push(steam::station(&state.station));
     }
     fields.extend(shaft::actual(&state.station));
     fields.extend(health::parts(&state.health));
@@ -479,8 +465,8 @@ impl<'a> Run<'a> {
             )
         })?;
         let rules = reference_rules();
-        if room.load_inside_contents.is_some() {
-            let taken = state.take_contents_call(&SEEDED_CONTENTS_WORK, &played, &rules);
+        if let Some(through) = room.seeded_inside_contents {
+            let taken = state.load_whole_at_seed(through, &played, &rules);
             taken.map_err(|fault| {
                 data_failure(
                     None,
@@ -540,7 +526,6 @@ impl<'a> Run<'a> {
             progress,
             passage: played::passage::State {
                 doors: pending.map_or(Doors::Play, |seed| Doors::Passing(seed.passage)),
-                load: room.load_inside_contents,
                 room: seeded,
                 station: seed::station_selector(&seed.wram)?,
                 map_room,
@@ -1092,15 +1077,15 @@ impl<'a> Run<'a> {
             &self.state,
             &self.content.appearance,
             &self.hud,
-            finished(current),
+            current,
             hud_settled,
             retiring_return,
         )?;
         self.population_fields(frame, retiring_return, &mut expected, &mut actual)?;
         if frame.witnesses.shaft()?.actors(frame.place) {
-            let inside_contents = platform::inside_contents_work(current)?;
+            let loading = platform::room_load_left(current)?.is_some();
             let outside =
-                |observed: &Observation| !inside_contents || observed.field != shaft_native::PLACED;
+                |observed: &Observation| !loading || observed.field != shaft_native::PLACED;
             expected.extend(shaft_native::expected(frame)?.into_iter().filter(outside));
             actual.extend(
                 shaft_native::actual(&self.state, Some(outputs))
@@ -1159,6 +1144,7 @@ impl<'a> Run<'a> {
             if owns_vent_draws
                 && !frame.witnesses.shaft()?.actors(frame.place)
                 && passage::passing(&current.wram)?
+                && platform::room_load_left(current)?.is_none()
             {
                 expected.push(frame::random_observation(frame::random(&current.wram)?));
             }
@@ -1175,8 +1161,8 @@ impl<'a> Run<'a> {
         actual: &mut Vec<Observation>,
     ) -> Result<(), Outcome> {
         let current = frame.current;
-        let inside_contents = platform::inside_contents_work(current)?;
-        if retiring_return && !inside_contents {
+        let load = platform::room_load_left(current)?;
+        if retiring_return && load.is_none() {
             if !finished(current) {
                 expected.extend(ceres_doors::expected(&current.wram)?);
                 actual.extend(ceres_doors::actual(&self.state.station));
@@ -1202,13 +1188,8 @@ impl<'a> Run<'a> {
             )?;
 
             if !finished(current) {
-                let laid = if inside_contents {
-                    colours::observations_inside_contents
-                } else {
-                    colours::observations
-                };
-                let observed = laid(&colours::palette(&current.wram)?);
-                let played = laid(&self.state.palette);
+                let observed = colours::observations(&colours::palette(&current.wram)?, load);
+                let played = colours::observations(&self.state.palette, load);
                 if shaft_native::partial_palette(frame, self.rules.doors.fade_steps) {
                     let [_, observed_goal] = observed;
                     let [_, played_goal] = played;
@@ -1218,7 +1199,7 @@ impl<'a> Run<'a> {
                     expected.extend(observed);
                     actual.extend(played);
                 }
-                if !inside_contents {
+                if load.is_none() {
                     expected.extend(ceres_doors::expected(&current.wram)?);
                     actual.extend(ceres_doors::actual(&self.state.station));
                     expected.push(steam::state(steam::decode_shaft(&current.wram)?.iter()));

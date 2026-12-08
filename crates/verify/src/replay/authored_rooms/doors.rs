@@ -283,6 +283,8 @@ impl DoorCase {
             timer_running: false,
             doorway: None,
             groups: [rooms::doors::ColourGroup::Other; render::PALETTE_SLOTS],
+            music_set: &passage::NO_ROOM_MUSIC.0,
+            music_track: &passage::NO_ROOM_MUSIC.1,
         };
         let black = [render::Colour::BLACK; render::PALETTE_SLOTS];
         let scene = rooms::doors::Scene {
@@ -347,7 +349,7 @@ impl DoorCase {
             );
             cut = cut.doors.step(cut.scene.clone(), inputs, rules);
             cuts.push(cut.clone());
-            if let Some(rooms::doors::RoomCall::BuildRoom(id)) = cut.report.call {
+            if let Some(id) = cut.report.load {
                 built = Some(super::load_through(rooms, id).unwrap().id);
             }
             if placing {

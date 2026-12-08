@@ -496,8 +496,8 @@ case = "played chain-any-0003-DFD7 0 344"
 name = "played-room-entered-keeps-the-last"
 responsibility = "played"
 file = "crates/game/src/production/played/passage.rs"
-before = "self.room = room;"
-after = "drop(room);"
+before = "room.id = data::id::RoomId(destination.room.0);"
+after = "drop(destination.room);"
 case = "played chain-any-0003-DFD7 0 786"
 
 [[fault]]

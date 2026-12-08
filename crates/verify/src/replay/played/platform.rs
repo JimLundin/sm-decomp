@@ -2,7 +2,7 @@ use super::word;
 use crate::replay::{data_failure, result::Outcome};
 use crate::source;
 use oracle_record::{Cut, FrameRecord, NmiKind};
-use rooms::doors::{Doors, Fetching, Passage, Phase};
+use rooms::doors::{Doors, Passage, Phase, WorkFrames};
 use types::Parity;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -60,17 +60,30 @@ pub(in crate::replay) const fn finished(record: &FrameRecord) -> bool {
     matches!(record.cut, Cut::NmiReturn(nmi) if matches!(nmi.kind, NmiKind::Requested))
 }
 
-pub(super) fn inside_contents_work(record: &FrameRecord) -> Result<bool, Outcome> {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum RoomLoadLeft {
+    Tiles,
+    Contents,
+}
+
+pub(super) fn room_load_left(record: &FrameRecord) -> Result<Option<RoomLoadLeft>, Outcome> {
     let read = |offset| {
         word(
             &record.wram,
             source::WramWord {
-                name: "contents work",
+                name: "room load work",
                 offset,
             },
         )
     };
-    Ok(!finished(record) && read(0x0998)? == 11 && read(0x099c)? == 0xe4a9)
+    if read(0x0998)? != 11 {
+        return Ok(None);
+    }
+    Ok(match read(0x099c)? {
+        0xe38e | 0xe3c0 => Some(RoomLoadLeft::Tiles),
+        0xe4a9 => Some(RoomLoadLeft::Contents),
+        _ => None,
+    })
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -117,30 +130,22 @@ pub(super) fn door_enemy_tiles(
     }
 }
 
-pub(super) const fn fetching_contents(doors: Doors) -> bool {
-    matches!(
-        doors,
-        Doors::Passing(Passage {
-            phase: Phase::Arriving {
-                fetching: Fetching::Contents,
-                ..
-            },
-            ..
-        })
-    )
+pub(super) fn fetching_contents(doors: Doors) -> bool {
+    arriving(doors).is_some_and(|n| n.successor() == Some(WorkFrames::HIGHEST))
 }
 
-pub(super) const fn fetch_under_way(doors: Doors) -> bool {
-    matches!(
-        doors,
+pub(super) fn fetch_under_way(doors: Doors) -> bool {
+    arriving(doors).is_some_and(|n| n != WorkFrames::LOWEST)
+}
+
+const fn arriving(doors: Doors) -> Option<WorkFrames<{ rooms::doors::LAST_ARRIVING }>> {
+    match doors {
         Doors::Passing(Passage {
-            phase: Phase::Arriving {
-                fetching: Fetching::Contents | Fetching::Done,
-                ..
-            },
+            phase: Phase::Arriving { n, .. },
             ..
-        })
-    )
+        }) => Some(n),
+        Doors::Passing(_) | Doors::Play => None,
+    }
 }
 
 const MUSIC_TIMERS: usize = 0x0629;

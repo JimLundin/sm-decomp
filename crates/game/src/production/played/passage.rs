@@ -1,14 +1,12 @@
 use super::{Content, Fault, Rules};
 use crate::production::room_loading::{self, LoadFault};
 use crate::production::shaft_entry;
-use actors::ceres::{CeresPlacing, PlacedActor, RidleyPlacing, StationActors};
-use actors::{FamiliesAnswer, answer_population};
+use actors::answer_population;
+use actors::ceres::{CeresPlacing, PlacedActor, StationActors};
 use player::PlayerReport;
 use render::Palettes;
-use rooms::doors::{Arrival, Doors, Exports, FrameOfPlay, Scene};
-use rooms::loader::{
-    LoadCue, LoadKind, LoadReady, LoadTurn, PlayRoom, RoomLoadEvent, RoomLoadState,
-};
+use rooms::doors::{Arrival, Doors, Exports, FrameOfPlay, Passage, Phase, Scene};
+use rooms::loader::{LoadTurn, PlayRoom, RoomLoad, RoomLoadEvent, RoomVersion};
 use rooms::shaft_entry::door::RoomSetup;
 use types::{Pair, Parts};
 
@@ -117,7 +115,6 @@ pub struct PassageAudio {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct State {
     pub doors: Doors,
-    pub load: Option<RoomLoadState>,
     pub room: Room,
     pub station: types::StationId,
     pub map_room: hud::Room,
@@ -126,7 +123,6 @@ pub struct State {
 pub struct PassageCheckpoint {
     room: RoomCheckpoint,
     doors: Doors,
-    load: Option<RoomLoadState>,
     station: types::StationId,
     map_room: hud::Room,
     samus: player::State,
@@ -141,7 +137,6 @@ impl super::State {
         PassageCheckpoint {
             room: passage.room.checkpoint(),
             doors: passage.doors,
-            load: passage.load,
             station: passage.station,
             map_room: passage.map_room,
             samus: self.samus.clone(),
@@ -156,7 +151,6 @@ impl super::State {
     ) -> Result<(), canonical::DecodeError> {
         self.passage.room.restore(&checkpoint.room)?;
         self.passage.doors = checkpoint.doors;
-        self.passage.load = checkpoint.load;
         self.passage.station = checkpoint.station;
         self.passage.map_room = checkpoint.map_room;
         self.samus = checkpoint.samus.clone();
@@ -209,15 +203,6 @@ impl State {
         }
         Ok(exports)
     }
-
-    pub(super) fn passed(&mut self, doors: Doors, loaded: &mut Loaded) {
-        if let Some(room) = loaded.room.take() {
-            self.room = room;
-        }
-        self.map_room = loaded.map_room;
-        self.doors = doors;
-        self.load = loaded.load.filter(|_| self.doors != Doors::Play);
-    }
 }
 
 impl super::State {
@@ -235,24 +220,22 @@ impl super::State {
         self.room_video
             .tileset(sheet)
             .ok_or(Fault::Load(LoadFault::Tileset))?;
+        self.passage.room.tileset = Some(tileset);
         Ok(())
     }
 
-    fn load_passage_contents(
+    pub(super) fn passage_video(
         &mut self,
-        report: &rooms::doors::Report,
+        doors: Doors,
         passing: &Passing,
         content: &Content,
-        palette: &mut Palettes,
-        random: &mut shared_random::RandomSequence,
-    ) -> Result<Loaded, Fault> {
-        let loaded = self.load_with_overlay(report, content, palette, random)?;
-        let destination = loaded.room.as_ref().unwrap_or(&self.passage.room);
+    ) -> Result<(), Fault> {
         let graphics = content.graphics.as_deref();
+        let room = &self.passage.room;
         match passing.room_hdma {
             RoomHdma::Reset => self.room_video.reset_ridley_main_screen(),
             RoomHdma::RidleyMainScreenComplete
-                if destination.id == data::assets::world::rooms::CERES_RIDLEY_ROOM =>
+                if room.id == data::assets::world::rooms::CERES_RIDLEY_ROOM =>
             {
                 self.room_video.finish_ridley_main_screen(
                     graphics.ok_or(Fault::RidleyMainScreen)?.ridley_main_screen,
@@ -261,46 +244,41 @@ impl super::State {
             RoomHdma::Hold | RoomHdma::RidleyMainScreenComplete => {}
         }
         let raster = (passing.shaft_raster == ShaftRaster::Finished
-            && destination.entry.haze == shaft_entry::Haze::Red
-            && destination.entry.view.room.split != rooms::shaft_entry::state::ViewSplit::Unsplit)
+            && room.entry.haze == shaft_entry::Haze::Red
+            && room.entry.view.room.split != rooms::shaft_entry::state::ViewSplit::Unsplit)
             .then(|| {
                 graphics
                     .map(|graphics| &graphics.shaft_raster)
                     .ok_or(Fault::ShaftRaster)
             })
             .transpose()?;
-        if let Some(tileset) = loaded.taken.uploads {
+        if slide_under_way(doors)
+            && let Some(tileset) = self.room_video.take_due_tileset()
+        {
             self.publish_tileset(tileset, content)?;
         } else {
             self.finish_shaft_background(
-                loaded.room.as_ref(),
                 passing.shaft_background,
                 graphics.map_or(&[], |graphics| graphics.shaft_effects.as_slice()),
             )?;
         }
-        if passing.enemy_tiles == EnemyTileTransfer::Published
-            && let Some(destination) = loaded.load.and_then(|load| load.ready.destination())
-        {
-            let tiles = &room_loading::version(&content.rooms.world, destination)
-                .ok_or(Fault::Load(LoadFault::Tileset))?
-                .door_enemy_tiles;
+        if passing.enemy_tiles == EnemyTileTransfer::Published {
             self.room_video
-                .install_door_enemy_tiles(tiles)
+                .install_door_enemy_tiles()
                 .ok_or(Fault::DoorEnemyGraphics)?;
         }
         if let Some(raster) = raster {
             self.room_video.finish_shaft_hdma(raster);
         }
-        Ok(loaded)
+        Ok(())
     }
 
     pub(super) fn finish_shaft_background(
         &mut self,
-        room: Option<&Room>,
         work: super::room_tiles::ShaftBackground,
         effects: &[u16],
     ) -> Result<(), Fault> {
-        if room.unwrap_or(&self.passage.room).entry.view.affine() {
+        if self.passage.room.entry.view.affine() {
             let mut background = self.room_tiles;
             background.advance(work);
             if background != self.room_tiles {
@@ -313,257 +291,178 @@ impl super::State {
         Ok(())
     }
 
-    pub(super) fn finish_passage(&mut self, exports: &Exports, loaded: &mut Loaded) {
-        self.passage.passed(exports.doors, loaded);
+    pub(super) fn finish_passage(&mut self, exports: &Exports) {
+        self.passage.doors = exports.doors;
         if exports.report.runs[rooms::doors::Activity::Blocks] {
             self.passage.room.entry.run_blocks();
         }
     }
 
-    pub(super) fn take_contents(
+    pub fn load_whole_at_seed(
         &mut self,
-        report: &rooms::doors::Report,
-        passing: &Passing,
-        (content, rules): (&Content, &Rules),
-        (palette, random): (&mut Palettes, &mut shared_random::RandomSequence),
-        enemies: &mut super::station::Enemies,
-    ) -> Result<(Loaded, Option<RidleyPlacing>), Fault> {
-        let mut loaded = self.load_passage_contents(report, passing, content, palette, random)?;
-        self.queue_ridley_ribs(enemies, content)?;
-        let ridley_placed = loaded
-            .taken
-            .placed
-            .as_ref()
-            .and_then(|placed| placed.ridley.clone());
-        self.quake = self.passage_quake(
-            enemies.quake,
-            report.call,
-            ridley_placed.as_ref(),
-            content,
-            rules,
-        );
-        self.station.passed(enemies, &mut loaded);
-        Ok((loaded, ridley_placed))
-    }
-
-    pub fn take_contents_call(
-        &mut self,
-        passing: &Passing,
+        through: types::DoorwayId,
         content: &Content,
         rules: &Rules,
     ) -> Result<(), Fault> {
-        let report = rooms::doors::Report {
-            call: Some(rooms::doors::RoomCall::FetchContents),
-            ..rooms::doors::Report::play()
-        };
         let mut palette = self.palette.clone();
         let mut random = self.frame.random;
+        let taken = self.load_next_room(through, content, &mut palette, &mut random)?;
         let mut enemies = super::station::Enemies::none(self.quake);
-        let (mut loaded, _) = self.take_contents(
-            &report,
-            passing,
-            (content, rules),
-            (&mut palette, &mut random),
-            &mut enemies,
-        )?;
-        self.passage.passed(self.passage.doors, &mut loaded);
+        self.queue_ridley_ribs(&enemies, content)?;
+        let ridley = taken
+            .placed
+            .as_ref()
+            .and_then(|placed| placed.ridley.clone());
+        self.quake = self.passage_quake(enemies.quake, false, ridley.as_ref(), content, rules);
+        self.station.passed(&mut enemies, Some(taken));
         self.palette = palette;
         self.frame.random = random;
         Ok(())
     }
 
-    pub(super) fn load_with_overlay(
+    pub(super) fn load_next_room(
         &mut self,
-        report: &rooms::doors::Report,
+        through: types::DoorwayId,
         content: &Content,
         palette: &mut Palettes,
         random: &mut shared_random::RandomSequence,
-    ) -> Result<Loaded, Fault> {
-        let loaded = self.load(report, content, palette, random)?;
-        if loaded.taken.shaft_placement.is_some() {
-            let art = &content.graphics.as_deref().ok_or(Fault::Escape)?.shaft;
-            super::room_video::ShaftOverlay::publish(&mut self.room_video.video, art)
-                .ok_or(Fault::Escape)?;
-        }
-        Ok(loaded)
-    }
-
-    pub(super) fn load(
-        &self,
-        report: &rooms::doors::Report,
-        content: &Content,
-        palette: &mut Palettes,
-        random: &mut shared_random::RandomSequence,
-    ) -> Result<Loaded, Fault> {
-        let Some(through) = self.passage.held() else {
-            return Ok(Loaded {
-                load: self.passage.load,
-                room: None,
-                map_room: self.passage.map_room,
-                taken: Taken::default(),
-            });
-        };
-        let kind = LoadKind::Passage(through);
-        let mut turns = Turns {
-            load: self
-                .passage
-                .load
-                .filter(|load| load.kind == kind)
-                .unwrap_or_else(|| RoomLoadState::new(kind)),
-            room: self.passage.room.clone(),
-            map: self.passage.map_room,
-            palette,
-            random,
-        };
+    ) -> Result<Taken, Fault> {
         let turn = LoadTurn {
-            cue: report.call.map_or(LoadCue::Frame, LoadCue::Call),
+            load: RoomLoad::Passage(through),
             content: &content.loader,
             owner_sets: &content.owner_sets,
             run: &self.progress,
             stage: self.station.stage,
-            passage_runs: report.runs,
-            answer: None,
         };
-        let taken = turns.run(
+        let ridley_beaten = self.progress.defeated[types::Area::Ceres][types::BossKind::MainBoss];
+        let passage = &mut self.passage;
+        let taken = load(
             &turn,
-            Some(through),
+            (&mut passage.room, &mut passage.map_room),
+            (palette, random),
             &content.ceres_colours,
-            |room, sealing, ready| {
-                if let Some(setup) = self.setup(through, ready, content)? {
-                    room.entry.fetched(setup, sealing).map_err(Fault::Load)?;
-                    super::room_video::show_affine(&mut room.entry);
-                }
+            |room, destination, sealing| {
+                let setup = setup(through, destination, ridley_beaten, content)?;
+                room.entry.fetched(setup, sealing).map_err(Fault::Load)?;
+                super::room_video::show_affine(&mut room.entry);
                 Ok(())
             },
         )?;
-        Ok(Loaded {
-            load: Some(turns.load),
-            room: Some(turns.room),
-            map_room: turns.map,
-            taken,
-        })
-    }
-
-    fn setup(
-        &self,
-        through: types::DoorwayId,
-        ready: LoadReady,
-        content: &Content,
-    ) -> Result<Option<shaft_entry::Setup>, Fault> {
-        let Some(destination) = ready.destination() else {
-            return Ok(None);
-        };
-        let unknown = || Fault::Load(LoadFault::Room(through));
-        let version =
-            room_loading::version(&content.rooms.world, destination).ok_or_else(unknown)?;
-        let door = content
-            .loader
-            .doorways
-            .get(&through)
-            .ok_or_else(unknown)?
-            .rule;
-        Ok(Some(shaft_entry::Setup {
-            door,
-            room: version.setup,
-            ridley_beaten: self.progress.defeated[types::Area::Ceres][types::BossKind::MainBoss],
-        }))
-    }
-}
-
-pub struct Turns<'p> {
-    pub load: RoomLoadState,
-    pub room: Room,
-    pub map: hud::Room,
-    pub palette: &'p mut Palettes,
-    pub random: &'p mut shared_random::RandomSequence,
-}
-
-impl Turns<'_> {
-    pub fn run(
-        &mut self,
-        turn: &LoadTurn<'_>,
-        entered: Option<types::DoorwayId>,
-        ceres_colours: &actors::ceres::PopulationColourSets,
-        set_up: impl FnOnce(&mut Room, Option<RoomSetup>, LoadReady) -> Result<(), Fault>,
-    ) -> Result<Taken, Fault> {
-        let events = self.turn(turn)?;
-        let mut taken = Taken::default();
-        let population = taken.take(&events, &mut self.room, entered, self.load.ready);
-        if let Some(population) = population {
-            set_up(&mut self.room, taken.setup, self.load.ready)?;
-            let mut held = StationActors::empty();
-            let placing = answer_population(&population, &mut held, ceres_colours);
-            self.turn(&LoadTurn {
-                cue: LoadCue::Frame,
-                answer: Some(placing.answer.clone()),
-                ..turn.clone()
-            })?;
-            taken.placing(placing, held, &self.room.entry.view)?;
+        passage.room.entered_through = Some(through);
+        let version = taken
+            .version
+            .and_then(|destination| room_loading::version(&content.rooms.world, destination))
+            .ok_or(Fault::Load(LoadFault::Room(through)))?;
+        self.room_video
+            .room_loaded(version.door_enemy_tiles.clone());
+        if taken.shaft_placement.is_some() {
+            let art = &content.graphics.as_deref().ok_or(Fault::Escape)?.shaft;
+            super::room_video::ShaftOverlay::publish(&mut self.room_video.video, art)
+                .ok_or(Fault::Escape)?;
         }
         Ok(taken)
     }
+}
 
-    fn turn(&mut self, turn: &LoadTurn<'_>) -> Result<Vec<RoomLoadEvent>, Fault> {
-        let room = &mut self.room;
-        let mut door_cells = Vec::new();
-        let mut play = PlayRoom {
-            blocks: &mut room.blocks,
-            blocks_content: &mut room.content,
-            packed_slopes: &mut room.entry.packed_slopes,
-            door_cells: &mut door_cells,
-            view: &mut room.entry.view.room,
-            camera: &mut room.camera,
-            map: &mut self.map,
-            area: &mut room.area,
-            palettes: self.palette,
-            random: self.random,
-        };
-        self.load.turn(&mut play, turn).map_err(Fault::RoomLoad)
+fn setup(
+    through: types::DoorwayId,
+    destination: RoomVersion,
+    ridley_beaten: bool,
+    content: &Content,
+) -> Result<shaft_entry::Setup, Fault> {
+    let unknown = || Fault::Load(LoadFault::Room(through));
+    let version = room_loading::version(&content.rooms.world, destination).ok_or_else(unknown)?;
+    let door = content
+        .loader
+        .doorways
+        .get(&through)
+        .ok_or_else(unknown)?
+        .rule;
+    Ok(shaft_entry::Setup {
+        door,
+        room: version.setup,
+        ridley_beaten,
+    })
+}
+
+const fn slide_under_way(doors: Doors) -> bool {
+    matches!(
+        doors,
+        Doors::Passing(Passage {
+            phase: Phase::Arriving { n, .. },
+            ..
+        }) if n.predecessor().is_some()
+    )
+}
+
+pub fn load(
+    turn: &LoadTurn<'_>,
+    (room, map): (&mut Room, &mut hud::Room),
+    (palette, random): (&mut Palettes, &mut shared_random::RandomSequence),
+    ceres_colours: &actors::ceres::PopulationColourSets,
+    set_up: impl FnOnce(&mut Room, RoomVersion, Option<RoomSetup>) -> Result<(), Fault>,
+) -> Result<Taken, Fault> {
+    let mut held = StationActors::empty();
+    let mut placing = None;
+    let mut door_cells = Vec::new();
+    let events = turn
+        .run(
+            &mut PlayRoom {
+                blocks: &mut room.blocks,
+                blocks_content: &mut room.content,
+                packed_slopes: &mut room.entry.packed_slopes,
+                door_cells: &mut door_cells,
+                view: &mut room.entry.view.room,
+                camera: &mut room.camera,
+                map,
+                area: &mut room.area,
+                palettes: palette,
+                random,
+            },
+            |population| {
+                let placed = answer_population(population, &mut held, ceres_colours);
+                let answer = placed.answer.clone();
+                placing = Some(placed);
+                answer
+            },
+        )
+        .map_err(Fault::RoomLoad)?;
+    let mut taken = Taken::default();
+    let mut setup = None;
+    for event in events {
+        match event {
+            RoomLoadEvent::RoomBuilt(destination) => {
+                room.id = data::id::RoomId(destination.room.0);
+                room.enemies = Vec::new();
+                room.entry.placement = rooms::shaft_entry::state::DoorPlacement::Absent;
+                room.entry.haze = shaft_entry::Haze::Absent;
+                taken.version = Some(destination);
+            }
+            RoomLoadEvent::Uploads { tileset, .. } => {
+                taken.uploads = Some(data::id::TilesetId(tileset.0));
+            }
+            RoomLoadEvent::SetUp(given) => setup = Some(given),
+            RoomLoadEvent::LetGo(_)
+            | RoomLoadEvent::StartPlaced { .. }
+            | RoomLoadEvent::CapBehindHer(_)
+            | RoomLoadEvent::Population(_) => {}
+        }
     }
+    if let Some(destination) = taken.version {
+        set_up(room, destination, setup)?;
+    }
+    if let Some(placing) = placing {
+        taken.placing(placing, held, &room.entry.view)?;
+    }
+    Ok(taken)
 }
 
 #[derive(Default)]
 pub struct Taken {
-    pub(super) uploads: Option<data::id::TilesetId>,
-    setup: Option<RoomSetup>,
+    pub(super) version: Option<RoomVersion>,
+    pub uploads: Option<data::id::TilesetId>,
     pub(super) placed: Option<Placed>,
     pub(super) shaft_placement: Option<actors::ceres::OverlayPlacement>,
-}
-
-impl Taken {
-    fn take(
-        &mut self,
-        events: &[RoomLoadEvent],
-        room: &mut Room,
-        entered: Option<types::DoorwayId>,
-        ready: LoadReady,
-    ) -> Option<actors::Population> {
-        let mut population = None;
-        for event in events {
-            match event {
-                RoomLoadEvent::RoomBuilt => {
-                    if let Some(destination) = ready.destination() {
-                        room.id = data::id::RoomId(destination.room.0);
-                    }
-                    room.entered_through = entered;
-                    room.enemies = Vec::new();
-                    room.entry.placement = rooms::shaft_entry::state::DoorPlacement::Absent;
-                    room.entry.haze = shaft_entry::Haze::Absent;
-                }
-                RoomLoadEvent::Uploads { tileset, .. } => {
-                    let id = data::id::TilesetId(tileset.0);
-                    room.tileset = Some(id);
-                    self.uploads = Some(id);
-                }
-                RoomLoadEvent::SetUp(setup) => self.setup = Some(*setup),
-                RoomLoadEvent::Population(given) => population = Some(given.clone()),
-                RoomLoadEvent::LetGo(_)
-                | RoomLoadEvent::StartPlaced { .. }
-                | RoomLoadEvent::CapBehindHer(_) => {}
-            }
-        }
-        population
-    }
 }
 
 pub(super) fn draws_jump(doors: Doors, passing: &Passing, report: &rooms::doors::Report) -> bool {
@@ -572,13 +471,6 @@ pub(super) fn draws_jump(doors: Doors, passing: &Passing, report: &rooms::doors:
     } else {
         report.runs[rooms::doors::Activity::Drawn]
     }
-}
-
-pub(super) struct Loaded {
-    pub(super) load: Option<RoomLoadState>,
-    pub(super) room: Option<Room>,
-    pub(super) map_room: hud::Room,
-    pub(super) taken: Taken,
 }
 
 pub(super) struct Placed {
@@ -596,9 +488,6 @@ impl Taken {
         actors: StationActors,
         view: &shaft_entry::View,
     ) -> Result<(), Fault> {
-        if placing.answer == FamiliesAnswer::Unsupported {
-            return Err(Fault::StationActor);
-        }
         let mut placed = Placed {
             actors,
             station: placing.station,
@@ -666,8 +555,19 @@ pub(super) const fn doors_inputs<'a>(
         timer_running: countdown_begun,
         doorway,
         groups: content.colour_groups,
+        music_set: &NO_ROOM_MUSIC.0,
+        music_track: &NO_ROOM_MUSIC.1,
     }
 }
+
+pub static NO_ROOM_MUSIC: (sound::MusicSet, sound::MusicTrack) = (
+    sound::MusicSet::new(std::borrow::Cow::Borrowed(
+        "the room content holds no music",
+    )),
+    sound::MusicTrack::new(std::borrow::Cow::Borrowed(
+        "the room content holds no music",
+    )),
+);
 
 pub(super) const OUT_OF_PLAY: FrameOfPlay<'static> = FrameOfPlay {
     reached: &[],
