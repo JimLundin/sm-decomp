@@ -166,7 +166,7 @@ fn expected(
     fields.extend(shaft::expected(wram, shaft_elevator)?);
     fields.extend(health::parts(&health_tail::decode(wram, None)?));
     if hud_settled {
-        fields.extend(hud::parts(super::hud::expected(wram, hud)?));
+        fields.extend(hud::settled(super::hud::expected(wram, hud)?, load));
         fields.extend(hud::countdown(super::hud::countdown_origin(wram)?));
     }
     fields.extend(frame::expected(wram)?);
@@ -184,6 +184,7 @@ fn actual(
     hud_settled: bool,
     retiring_return: bool,
 ) -> Result<Vec<Observation>, Outcome> {
+    let load = platform::room_load_left(current)?;
     let mut fields = samus::actual(&state.samus, content);
     fields.extend(camera::initial(&state.camera));
     fields.push(passage::observation(matches!(
@@ -192,7 +193,6 @@ fn actual(
     )));
     fields.push(frame::random_observation(state.frame.random));
     if finished(current) {
-        let load = platform::room_load_left(current)?;
         fields.extend(colours::observations(&state.palette, load));
         if load.is_none() {
             fields.extend(ceres_doors::actual(&state.station));
@@ -205,7 +205,7 @@ fn actual(
     fields.extend(shaft::actual(&state.station));
     fields.extend(health::parts(&state.health));
     if hud_settled {
-        fields.extend(hud::parts(super::hud::initial(&state.hud, hud)?));
+        fields.extend(hud::settled(super::hud::initial(&state.hud, hud)?, load));
         fields.extend(hud::countdown(state.hud.countdown));
     }
     fields.extend(frame::actual(state.frame));

@@ -1,4 +1,4 @@
-use super::platform::Controller;
+use super::platform::{Controller, RoomLoadLeft};
 use crate::replay::compare::Observation;
 use crate::replay::hud;
 use crate::replay::result::Outcome;
@@ -99,6 +99,16 @@ pub(super) fn expiry_actual(answer: CountdownExpiry) -> Observation {
 
 fn expiry(expired: bool) -> Observation {
     Observation::quantity("hud.countdown.expiry", i64::from(expired))
+}
+
+const MAP: [&str; 2] = ["hud.map-window", "hud.map-off"];
+
+pub(super) fn settled(fields: Vec<Observation>, load: Option<RoomLoadLeft>) -> Vec<Observation> {
+    let mut parts = parts(fields);
+    if load.is_some() {
+        parts.retain(|field| !MAP.contains(&field.field.as_str()));
+    }
+    parts
 }
 
 const MAP_WINDOW: core::ops::RangeInclusive<usize> = 26..=30;
