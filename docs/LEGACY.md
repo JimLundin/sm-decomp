@@ -241,10 +241,12 @@ replay doesn't see the difference.
 
 When a cut interrupts a door's passage while the next room's actors are being placed, the original
 can leave the list part-way: at `chain-any-0005-E06B` cut 183 Ridley is listed and his door is not
-yet. Game places the whole room at once, because the platform passes no placing progress beside
-the clearing. boss-ceres-ridley §22 states the part-way placing, and its vector checks the model.
-No played comparison starts at that cut, so the replay doesn't see the difference. It goes when
-room loading (R2) becomes a clean domain (#1023) and reports its progress.
+yet. The engine places the whole population at once, on the passage's contents call
+(world-room-loader's `RoomLoadPlacesActors`, decision 44): those frames are the passage's slide,
+where the actors neither act nor show, so the player sees no difference. The replay compares the
+contents from the contents turn's ready frame on, and no indexed case starts inside that work
+(world-room-loader's decode notes, harness note). boss-ceres-ridley §22 still states a part-way
+placing in increments; that spec follows the loader's reshape (#1450).
 
 ## Ceres Ridley: his body's carry reads nine bits
 
