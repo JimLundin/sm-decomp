@@ -11,7 +11,8 @@ use types::{Area, Beam, Cell, DoorwayId, Item, Pair, Position, Set};
 
 use crate::doors::DoorRule;
 use crate::intro_rooms::state::{CollisionGrid, RoomStart};
-use crate::loader::request::{NamedStart, RoomId, StartPlace};
+use crate::loader::request::{RoomId, StartPlace};
+use crate::named_start::NamedStart;
 use crate::shaft_entry::door::ShaftVersion;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]

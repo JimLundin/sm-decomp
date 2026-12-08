@@ -5,6 +5,7 @@ use core::num::Wrapping;
 use enum_map::EnumMap;
 use render::light::{Level, ScreenLight};
 use render::{Colour, PALETTE_SLOTS, Palette};
+use rooms::NamedStart;
 use scenes::blackout::{
     BlackoutCut, BlackoutPhase, BlackoutPicture, BlackoutState, BlackoutTimer, CountdownRuns,
     DepartureHandoff, FinishedPasses, FlightRoute, Health, OrdinaryHudInputs, PassSprite, Reach,
@@ -14,7 +15,6 @@ use scenes::blackout::{
 };
 use scenes::zebes::content::SubtitleChoice;
 use sound::{MusicChange, MusicDelay, MusicRequest};
-use types::landing_load::Destination;
 use types::options::Language;
 use types::save_files::ExploredCells;
 use types::supplies::{Reserve, ReserveMode, Stock, Supplies};
@@ -200,7 +200,7 @@ fn the_scene_runs_from_the_reach_to_the_dispatch() {
         [Request::DispatchExplosion(Box::new(DepartureHandoff {
             finished: before_blank.counted_up(),
             subtitles: SubtitleChoice::WithJapanese,
-            destination: Destination::LandingSite,
+            destination: NamedStart::LandingSite,
             sprites: timer_sprites(),
             colours: colours(3),
         }))],

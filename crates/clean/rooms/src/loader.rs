@@ -11,6 +11,6 @@ pub use content::{
     TilesetId, VersionPlan, VersionSetup,
 };
 pub use flashback::FlashbackLoad;
-pub use request::{Entrance, NamedStart, RoomId, RoomLoadRefusal, RoomLoadRequest, StartPlace};
+pub use request::{Entrance, RoomId, RoomLoadRefusal, RoomLoadRequest, StartPlace};
 pub use state::{FamiliesStand, LoadKind, LoadReady, RoomLoadState, RoomVersion};
 pub use turn::{Belonging, LoadCue, LoadTurn, PlayRoom, RoomLoadEvent};

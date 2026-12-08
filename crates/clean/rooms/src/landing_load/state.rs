@@ -5,8 +5,9 @@ use render::Colour;
 use render::light::ScreenLight;
 use serde::{Deserialize, Serialize};
 use types::bounded::Bounded;
-use types::landing_load::Destination;
 use types::{Area, Picture, Set};
+
+use crate::named_start::NamedStart;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum RoomEntrance {
@@ -240,7 +241,7 @@ pub struct Colours {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct LandingLoadState {
-    pub destination: Destination,
+    pub destination: NamedStart,
     pub phase: LoadPhase,
     pub selection: Selection,
     pub explored: ExploredMap,

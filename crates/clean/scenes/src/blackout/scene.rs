@@ -1,9 +1,9 @@
 use crate::zebes::content::SubtitleChoice;
 use render::Palette;
 use render::light::{AtEnd, FadeRow, Levels, Pace, Progress, Way};
+use rooms::NamedStart;
 use serde::{Deserialize, Serialize};
 use sound::MusicRequest;
-use types::landing_load::Destination;
 use types::options::Language;
 use types::supplies::Supplies;
 
@@ -88,7 +88,7 @@ impl RoomPass {
 pub struct DepartureHandoff {
     pub finished: FinishedPasses,
     pub subtitles: SubtitleChoice,
-    pub destination: Destination,
+    pub destination: NamedStart,
     pub sprites: Vec<TimerSprite>,
     pub colours: Palette,
 }
@@ -301,8 +301,8 @@ const fn subtitles(language: Language) -> SubtitleChoice {
     }
 }
 
-const fn destination(route: FlightRoute) -> Destination {
+const fn destination(route: FlightRoute) -> NamedStart {
     match route {
-        FlightRoute::ZebesFlight => Destination::LandingSite,
+        FlightRoute::ZebesFlight => NamedStart::LandingSite,
     }
 }
