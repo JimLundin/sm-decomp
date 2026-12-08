@@ -153,9 +153,8 @@ fn room_setup_publishes_once_and_leaves_state_when_the_hud_provider_is_missing()
 #[test]
 fn as_the_start_is_ready_she_arrives_on_the_pad_with_her_suits_colours_and_the_fade_follows() {
     let mut content = content();
-    content.loader.her.suits.power = data::assets::art::RowColours(
-        [data::assets::art::Colour::new(0x0123).unwrap(); data::assets::art::ROW_COLOURS],
-    );
+    content.loader.her.suits.power =
+        render::SeenColours([render::Colour::new(0x0123).unwrap(); render::SEEN_COLOURS]);
     let mut arriving = preparing();
     arriving.palette.target.0 = [render::Colour::new(0x7fff).unwrap(); render::PALETTE_SLOTS];
     arriving.arrival.arrival.status_bar = StatusBarWait::Up;
@@ -193,8 +192,9 @@ fn as_the_start_is_ready_she_arrives_on_the_pad_with_her_suits_colours_and_the_f
     assert!(arriving.station.pad_and_cover.holds_her());
     let screen = arriving.palette.current.0;
     assert_eq!(screen[191].bits(), 0x7fff);
+    assert_eq!(screen[192], render::Colour::BLACK);
     assert!(
-        screen[192..208]
+        screen[193..208]
             .iter()
             .all(|colour| colour.bits() == 0x0123)
     );

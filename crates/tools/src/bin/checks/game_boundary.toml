@@ -190,7 +190,7 @@ decisions = 34
 decisions = 5
 
 ["crates/game/src/production/played/samus_picture.rs"]
-decisions = 6
+decisions = 5
 
 ["crates/game/src/production/played/save_snapshot.rs"]
 decisions = 6

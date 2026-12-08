@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use actors::ceres::CeresEntry;
-use actors::ceres::{CeresOwners, PopulationColourSets, RidleyRoomColours, SEEN_COLOURS};
+use actors::ceres::{CeresOwners, PopulationColourSets, RidleyRoomColours};
 use actors::{ActorFamily, PopulationEntry, Species};
 use data::assets::Rooms;
 use data::assets::actors::{Actors, SpriteRow};
@@ -12,16 +12,16 @@ use data::level::{BlockKind, ScrollArea};
 use data::plm::{PlmKind, PlmPopulation};
 use data::room::RoomKey;
 use enum_map::EnumMap;
-use render::{ActorOwner, ColourOwner, OwnerSets, SpriteSet};
+use render::{ActorOwner, ColourOwner, OwnerSets, RowColours, SeenColours, SpriteSet, TileColours};
 use rooms::loader::{
     BeamColours, ConditionalVersion, DoorwayPlan, FlashbackRooms, HerColours, LoaderContent,
-    NamedPlace, NamedStart, RoomId, RoomPlan, SpeciesRow, StartPlace, StartPlacePlan, SuitColours,
-    TilePatchId, Tileset, TilesetId, VersionPlan, VersionScreens, VersionSetup,
+    LoaderSuitColours, NamedPlace, NamedStart, RoomId, RoomPlan, SpeciesRow, StartPlace,
+    StartPlacePlan, TilePatchId, Tileset, TilesetId, VersionPlan, VersionSetup,
 };
 use rooms::shaft_entry::door::ShaftVersion;
 use tilemap::{
     DoorExit, DoorLeads, PackedSlope, PackedSlopes, Placement, RoomCells, RoomContent,
-    ScreenChange, SlopeShape, SlopeShapes, SurfaceDepth,
+    ScreenChange, ScreensAtStart, SlopeShape, SlopeShapes, SurfaceDepth,
 };
 use types::room_cell::{DoorPlace, ShapeNumber, SlopeMark};
 use types::{Beam, Cell, Pair};
@@ -79,9 +79,9 @@ pub fn loader_content(
             .actors
             .species
             .iter()
-            .filter_map(|species| Some((Species(species.id.0), species.palette?)))
+            .filter_map(|species| Some((Species(species.id.0), seen(&species.palette?).ok()?)))
             .collect(),
-        her: her_colours(rooms),
+        her: her_colours(rooms)?,
         slope_shapes,
         flashbacks,
     })
@@ -112,14 +112,11 @@ fn actor_number(row: SpriteRow) -> ActorOwner {
 
 /// The Ceres family's colours and the owners it lays them over.
 pub fn ceres_colours(actors: &Actors) -> Result<PopulationColourSets, ContentFault> {
-    let seen = |row: &render::RowColours| -> Result<[render::Colour; SEEN_COLOURS], ContentFault> {
-        row.0
-            .get(1..)
-            .and_then(|seen| seen.try_into().ok())
-            .ok_or(ContentFault::SpriteRow)
-    };
     Ok(PopulationColourSets {
-        doors: EnumMap::from_array([actors.ceres_doors.calm, actors.ceres_doors.escape]),
+        doors: EnumMap::from_array([
+            SeenColours(actors.ceres_doors.calm),
+            SeenColours(actors.ceres_doors.escape),
+        ]),
         ridley_room: RidleyRoomColours {
             baby: seen(&actors.ceres_ridley.baby)?,
             his_door: seen(&actors.ceres_ridley.door)?,
@@ -130,6 +127,15 @@ pub fn ceres_colours(actors: &Actors) -> Result<PopulationColourSets, ContentFau
             baby: actor_number(SpriteRow::BABY),
         },
     })
+}
+
+/// The colours a sprite set shows: all of its row but the first, which shows none.
+fn seen(row: &RowColours) -> Result<SeenColours, ContentFault> {
+    row.0
+        .get(1..)
+        .and_then(|seen| seen.try_into().ok())
+        .map(SeenColours)
+        .ok_or(ContentFault::SpriteRow)
 }
 
 pub fn flashback_rooms(intro: &IntroRooms) -> Result<FlashbackRooms, ContentFault> {
@@ -188,35 +194,37 @@ fn tilesets(rooms: &Rooms) -> BTreeMap<TilesetId, Tileset> {
             Some((
                 TilesetId(tileset.id.0),
                 Tileset {
-                    colours: rows.try_into().ok()?,
+                    colours: TileColours(rows.try_into().ok()?),
                 },
             ))
         })
         .collect()
 }
 
-fn her_colours(rooms: &Rooms) -> HerColours {
+fn her_colours(rooms: &Rooms) -> Result<HerColours, ContentFault> {
     let samus = &rooms.samus;
-    let beams = samus.beams.iter().flat_map(|beam| {
-        [false, true].map(|charge| {
+    let mut beams = Vec::new();
+    for beam in &samus.beams {
+        let colours = seen(&beam.palette)?;
+        for charge in [false, true] {
             let mut switched_on = beam.beams;
             switched_on[Beam::Charge] = charge;
-            BeamColours {
+            beams.push(BeamColours {
                 switched_on,
-                colours: beam.palette,
-            }
-        })
-    });
-    HerColours {
-        beams: beams.collect(),
-        suits: SuitColours {
-            power: samus.suits.power,
-            varia: samus.suits.varia,
-            gravity: samus.suits.gravity,
-        },
-        flashing: rooms.actors.flash,
-        common: rooms.actors.common,
+                colours,
+            });
+        }
     }
+    Ok(HerColours {
+        beams,
+        suits: LoaderSuitColours {
+            power: seen(&samus.suits.power)?,
+            varia: seen(&samus.suits.varia)?,
+            gravity: seen(&samus.suits.gravity)?,
+        },
+        flashing: seen(&rooms.actors.flash)?,
+        common: seen(&rooms.actors.common)?,
+    })
 }
 
 fn room_plan(
@@ -303,12 +311,12 @@ fn version_plan(
     })
 }
 
-fn screens(scrolls: &[ScrollArea]) -> Result<VersionScreens, ContentFault> {
+fn screens(scrolls: &[ScrollArea]) -> Result<ScreensAtStart, ContentFault> {
     let kinds: Vec<_> = scrolls.iter().map(|area| area.screen()).collect();
     Ok(if kinds.len() == data::level::SCROLL_TABLE_BYTES {
-        VersionScreens::Table(kinds.try_into().map_err(|_| ContentFault::Geometry)?)
+        ScreensAtStart::Table(kinds.try_into().map_err(|_| ContentFault::Geometry)?)
     } else {
-        VersionScreens::Own(kinds)
+        ScreensAtStart::Preset(kinds)
     })
 }
 

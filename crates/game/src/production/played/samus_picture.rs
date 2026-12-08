@@ -138,15 +138,15 @@ pub(super) fn publish_suit_colours(
     her: &PlayerReport,
     sets: &render::OwnerSets,
     palette: &mut render::Palettes,
-) {
-    if let Some(colours) = her.colours {
-        palette.current.lay_owned(
-            sets,
-            render::ColourOwner::Suit,
-            render::ColourInRow::FIRST,
-            &colours.0,
-        );
-    }
+) -> Result<(), Fault> {
+    let Some(colours) = her.colours else {
+        return Ok(());
+    };
+    let seen = colours.0.get(1..).unwrap_or_default();
+    palette
+        .current
+        .lay(sets, render::ColourOwner::Suit, seen)
+        .map_err(|_| Fault::Suit)
 }
 
 fn shaft_draws_ordinary_body(opportunity: ShaftPictureOpportunity) -> bool {
