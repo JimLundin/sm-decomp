@@ -68,7 +68,29 @@ fn word(bytes: &[u8], at: usize) -> Result<u16, Outcome> {
     })?))
 }
 
-fn camera_input(bytes: &[u8]) -> Result<CameraInputs, Outcome> {
+pub(super) fn camera_room(bytes: &[u8]) -> Result<::camera::Room, Outcome> {
+    let run = crate::source::SCROLLS
+        .read(bytes)
+        .map_err(|_| data_failure(None, "played camera screens"))?
+        .iter()
+        .map(|value| match value {
+            0 => types::ScreenKind::Closed,
+            1 => types::ScreenKind::Short,
+            _ => types::ScreenKind::Open,
+        })
+        .collect();
+    let size = types::Pair {
+        x: usize::from(word(bytes, 0x07a9)?),
+        y: usize::from(word(bytes, 0x07ab)?),
+    };
+    let heights = ::camera::Heights {
+        while_not_rising: core::num::Wrapping(word(bytes, 0x07ad)?),
+        while_rising: core::num::Wrapping(word(bytes, 0x07af)?),
+    };
+    ::camera::Room::new(run, size, heights).map_err(|_| data_failure(None, "played camera room"))
+}
+
+pub(super) fn camera_input(bytes: &[u8]) -> Result<CameraInputs, Outcome> {
     let screens = crate::source::SCROLLS
         .read(bytes)
         .map_err(|_| data_failure(None, "connected camera screens"))?

@@ -60,7 +60,7 @@ fn a_held_frame_reads_her_as_her_motion_last_left_her() {
     };
     state.camera = restored(state.camera, LeadSetting::Ahead, last_read);
     let her = state.samus.held();
-    let room = super::room(&state.passage.room.camera).unwrap();
+    let room = state.passage.room.camera.clone();
     let camera = state.followed(&room, &her, &her.samus, NO_BOSS, &rules());
     assert_eq!(camera.last_read(), last_read);
 }

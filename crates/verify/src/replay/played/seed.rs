@@ -143,7 +143,7 @@ pub(super) fn room(
         geometry: inputs.geometry.clone(),
         places: tilemap::Places::default(),
         screens: screens(seed)?,
-        camera: inputs.camera.clone(),
+        camera: connected::camera_room(seed)?,
     };
     let held = Room {
         inputs,

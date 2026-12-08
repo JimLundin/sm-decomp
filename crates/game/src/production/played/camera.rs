@@ -1,8 +1,7 @@
-use super::{Fault, Rules};
+use super::Rules;
 use crate::production::camera_semantic;
-use crate::production::connected::inputs::{CameraFrame, CameraInputs, Screen};
+use crate::production::connected::inputs::CameraFrame;
 use camera::Camera;
-use core::num::Wrapping;
 use player::PlayerReport;
 
 impl super::State {
@@ -49,31 +48,6 @@ pub(super) fn passage_lead(
         matches!(call, Some(rooms::doors::RoomCall::BuildRoom(_))),
         inputs,
     ))
-}
-
-pub(super) fn room(input: &CameraInputs) -> Result<camera::Room, Fault> {
-    let [width, height] = input.size;
-    let [normal, rising] = input.heights;
-    camera::Room::new(
-        input
-            .screens
-            .iter()
-            .map(|screen| match screen {
-                Screen::Open => types::ScreenKind::Open,
-                Screen::Closed => types::ScreenKind::Closed,
-                Screen::Short => types::ScreenKind::Short,
-            })
-            .collect(),
-        types::Pair {
-            x: usize::from(width),
-            y: usize::from(height),
-        },
-        camera::Heights {
-            while_not_rising: Wrapping(normal),
-            while_rising: Wrapping(rising),
-        },
-    )
-    .map_err(|_| Fault::CameraRoom)
 }
 
 #[cfg(test)]

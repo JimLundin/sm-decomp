@@ -1,4 +1,3 @@
-use super::connected::inputs::{CameraInputs, Screen};
 use super::played::passage::{ActorFetch, Room};
 use super::shaft_entry;
 use super::world::MovementWorld;
@@ -9,6 +8,7 @@ use ::actors::ceres::{
     Vent, VentFacing, VentMount, answer_population,
 };
 use ::actors::{ActorSlot, FamiliesAnswer, Population};
+use core::num::Wrapping;
 use data::assets::actors::{self, Actors, SpriteRow};
 use data::assets::art::{Colour, ROW_COLOURS};
 use data::assets::world::{self, ItemLighting, World};
@@ -38,6 +38,7 @@ pub fn ridley_beaten(progress: &Progress) -> bool {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LoadFault {
     Content(loader::ContentFault),
+    CameraRoom(camera::RoomError),
     Room(DoorwayId),
     NotInWorld(data::id::RoomId),
     DoorNotListed(data::id::RoomId),
@@ -283,11 +284,18 @@ fn built(
         .map_err(LoadFault::Placement)?;
     let content = loader::room_content(room);
     let packed_slopes = loader::packed_slopes(&level, width).map_err(LoadFault::Content)?;
-    let camera = CameraInputs {
-        screens: blocks.screens.kinds.iter().copied().map(screen).collect(),
-        size: [room.size.width, room.size.height].map(u16::from),
-        heights: [room.scrollers.up, room.scrollers.down].map(u16::from),
-    };
+    let camera = camera::Room::new(
+        blocks.screens.kinds.to_vec(),
+        Pair {
+            x: usize::from(room.size.width),
+            y: usize::from(room.size.height),
+        },
+        camera::Heights {
+            while_not_rising: Wrapping(u16::from(room.scrollers.up)),
+            while_rising: Wrapping(u16::from(room.scrollers.down)),
+        },
+    )
+    .map_err(LoadFault::CameraRoom)?;
     Ok(Room {
         id: room.id,
         area: types::Area::try_from(room.place.area).map_err(LoadFault::Area)?,
@@ -303,14 +311,6 @@ fn built(
         screens: blocks.screens,
         camera,
     })
-}
-
-const fn screen(kind: types::ScreenKind) -> Screen {
-    match kind {
-        types::ScreenKind::Closed => Screen::Closed,
-        types::ScreenKind::Short => Screen::Short,
-        types::ScreenKind::Open => Screen::Open,
-    }
 }
 
 fn screens_at_start(
