@@ -756,9 +756,9 @@ sound, `$D2AA`, needs 8 or more), the whip targets.
    moving the read to the frame's start changes no played outcome. It is the integrator's.
 2. The verify reader (`crates/verify/src/replay/ridley.rs`) decodes the tip, the segments and the
    curl, and the hit from `18A8`/`0A54`/`18AA` as above.
-3. The vector harness, `crates/clean/actors/tests/boss_ceres_ridley_vectors.rs`, parses the T- fields
-   (`ridley.curl`, `her`, `ridley_after.curl`, `tail`, `hit`, `rules.tail_reach`); until it does, its
-   `deny_unknown_fields` rejects the file.
+3. The vector harness, `crates/clean/actors/tests/boss_ceres_ridley_vectors.rs`, parses the
+   T- fields (`ridley.curl`, `her`, `ridley_after.curl`, `tail`, `hit`, `rules.tail_reach`);
+   until it does, its `deny_unknown_fields` rejects the file.
 
 With part 4a, S4's knockback and samus-appearance's hurt colours, the played run's stop moves
 from 609 to 867, his take-off (part 4c).
