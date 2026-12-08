@@ -1,4 +1,4 @@
-use render::{Colour, ColourInRow, SpriteRow};
+use render::{Colour, ColourOwner};
 use serde::{Deserialize, Serialize};
 use shared_random::RandomNumber;
 use types::{Pair, Px};
@@ -8,9 +8,6 @@ use crate::ceres::entry::CeresEntry;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct Species(pub u16);
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-pub struct ActorSlot(pub usize);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ActorFamily {
@@ -34,9 +31,10 @@ pub struct PopulationEntry {
     pub place: Pair<Px>,
 }
 
+/// A room's population, given once and whole. The entries' order is the order the actors take
+/// their turns and draw from the shared random sequence.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Population {
-    pub first: ActorSlot,
     pub entries: Vec<PopulationEntry>,
     pub station: StationProgress,
     pub random: RandomNumber,
@@ -44,22 +42,18 @@ pub struct Population {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FamilyEntry<E> {
-    pub slot: ActorSlot,
     pub entry: E,
     pub place: Pair<Px>,
 }
 
 impl Population {
-    pub fn slotted(&self) -> impl Iterator<Item = (ActorSlot, &PopulationEntry)> {
-        (self.first.0..).map(ActorSlot).zip(&self.entries)
-    }
-
+    /// One family's entries, in the population's order.
     #[must_use]
     pub fn entries_of<E>(&self, family: fn(ActorFamily) -> Option<E>) -> Vec<FamilyEntry<E>> {
-        self.slotted()
-            .filter_map(|(slot, given)| {
+        self.entries
+            .iter()
+            .filter_map(|given| {
                 family(given.family).map(|entry| FamilyEntry {
-                    slot,
                     entry,
                     place: given.place,
                 })
@@ -68,10 +62,11 @@ impl Population {
     }
 }
 
+/// A family's own colours, laid over the set of the owner they name from its first seen colour:
+/// a set's first colour is never seen, so a run names none.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ColourRun {
-    pub row: SpriteRow,
-    pub from: ColourInRow,
+    pub over: ColourOwner,
     pub colours: Vec<Colour>,
 }
 
