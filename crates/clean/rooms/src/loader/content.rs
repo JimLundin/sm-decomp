@@ -74,7 +74,6 @@ pub struct VersionPlan {
     pub cells: RoomCells,
     pub slopes: PackedSlopes,
     pub blocks: RoomContent,
-    /// Its screens at start, the kinds only; `tilemap` lays them at the room's size.
     pub screens: ScreensAtStart,
     pub placements: Vec<Placement>,
     pub tileset: TilesetId,
@@ -87,7 +86,6 @@ pub struct VersionPlan {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SpeciesRow {
     pub species: Species,
-    /// The owner its colours lay over; the set that owner takes is `render`'s.
     pub owner: ColourOwner,
 }
 
@@ -108,7 +106,7 @@ pub struct Tileset {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HerColours {
     pub beams: Vec<BeamColours>,
-    pub suits: LoaderSuitColours,
+    pub suits: EachSuitColours,
     pub flashing: SeenColours,
     pub common: SeenColours,
 }
@@ -119,9 +117,8 @@ pub struct BeamColours {
     pub colours: SeenColours,
 }
 
-/// The colours of each of her suits, which the loader lays as the one she wears.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct LoaderSuitColours {
+pub struct EachSuitColours {
     pub power: SeenColours,
     pub varia: SeenColours,
     pub gravity: SeenColours,
@@ -149,8 +146,6 @@ impl RoomPlan {
 }
 
 impl HerColours {
-    /// Her beam's colours are those of her beams other than Charge: Charge switched on changes
-    /// none of them.
     #[must_use]
     pub fn beam(&self, switched_on: &Set<Beam>) -> Option<&SeenColours> {
         let mut charge_aside = *switched_on;
@@ -162,7 +157,7 @@ impl HerColours {
     }
 }
 
-impl LoaderSuitColours {
+impl EachSuitColours {
     #[must_use]
     pub fn worn(&self, switched_on: &Set<Item>) -> &SeenColours {
         if switched_on[Item::GravitySuit] {

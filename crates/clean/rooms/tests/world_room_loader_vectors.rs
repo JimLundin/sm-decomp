@@ -18,11 +18,10 @@ use rooms::doors::{Activity, DoorRule, RoomCall};
 use rooms::intro_rooms::state::{CollisionGrid, DemoPad, GridSize, IntroActor, RoomStart};
 use rooms::landing_load::{Bytes, LoadPhase, Upload, UploadContent, UploadDestination};
 use rooms::loader::{
-    BeamColours, Belonging, ConditionalVersion, DoorwayPlan, Entrance, FamiliesStand,
-    FlashbackLoad, FlashbackRooms, HerColours, LoadCue, LoadKind, LoadReady, LoadTurn,
-    LoaderContent, LoaderSuitColours, NamedPlace, PlayRoom, RoomId, RoomLoadEvent, RoomLoadState,
-    RoomPlan, SpeciesRow, StartPlace, StartPlacePlan, Tileset, TilesetId, VersionPlan,
-    VersionSetup,
+    BeamColours, Belonging, ConditionalVersion, DoorwayPlan, EachSuitColours, Entrance,
+    FamiliesStand, FlashbackLoad, FlashbackRooms, HerColours, LoadCue, LoadKind, LoadReady,
+    LoadTurn, LoaderContent, NamedPlace, PlayRoom, RoomId, RoomLoadEvent, RoomLoadState, RoomPlan,
+    SpeciesRow, StartPlace, StartPlacePlan, Tileset, TilesetId, VersionPlan, VersionSetup,
 };
 use rooms::shaft_entry::door::{RoomSetup, ShaftVersion};
 use rooms::shaft_entry::state::{DoorPlacement, RoomView, ScreenLines, ViewSplit};
@@ -232,7 +231,6 @@ const NAMED_COLOURS: [&str; 32] = [
 const GLOW_LENGTH: usize = 3;
 const GLOWS: [&str; 3] = ["VentGlow", "LampGlow", "FlareGlow"];
 
-/// The named colours: sixteen, numbered apart from every other name's.
 fn named_colours(name: &str) -> impl Iterator<Item = Colour> {
     let index = NAMED_COLOURS
         .iter()
@@ -243,7 +241,6 @@ fn named_colours(name: &str) -> impl Iterator<Item = Colour> {
         .map(|bits| Colour::new(u16::try_from(bits).unwrap()).unwrap())
 }
 
-/// The named colours as an owner's set shows them, whole.
 fn colours(name: &str) -> SeenColours {
     let shown: Vec<Colour> = named_colours(name).collect();
     SeenColours(core::array::from_fn(|i| shown[i]))
@@ -264,7 +261,6 @@ fn old_palette() -> Palette {
     Palette([Colour::new(OLD_COLOUR).unwrap(); PALETTE_SLOTS])
 }
 
-/// The colours `owner`'s sets show in `palette`: the colours where render lays the owner's.
 fn shown_by(palette: &Palette, owner: ColourOwner) -> Vec<Colour> {
     let mut probe = old_palette();
     probe
@@ -279,8 +275,6 @@ fn shown_by(palette: &Palette, owner: ColourOwner) -> Vec<Colour> {
         .collect()
 }
 
-/// The colours one owner's set shows after `layers`, laid in order over "Old": an owner's
-/// whole colours, or a glow over the first it shows.
 fn layered(owner: ColourOwner, layers: &[String]) -> Vec<Colour> {
     let mut palette = old_palette();
     let sets = owner_sets();
@@ -367,8 +361,6 @@ const SPECIES: [(&str, u16); 8] = [
     ("Wisp", 7),
     ("Flare", 8),
 ];
-/// Each actor owner's number and the set it takes; `StrayOwner`, numbered after them, takes
-/// none.
 const ACTOR_OWNERS: [(&str, u8); 9] = [
     ("DroneOwner", D_SET),
     ("VentOwner", V_SET),
@@ -405,7 +397,7 @@ fn owner_sets() -> OwnerSets {
         suit: set(SUIT_SET),
         flashing: set(FLASHING_SET),
         common: set(COMMON_SET),
-        actors: ACTOR_OWNERS
+        actors_by_number: ACTOR_OWNERS
             .iter()
             .map(|&(_, number)| set(number))
             .collect(),
@@ -925,7 +917,7 @@ fn content() -> LoaderContent {
                 switched_on: set_of([Beam::Wave]),
                 colours: colours("WaveBeam"),
             }],
-            suits: LoaderSuitColours {
+            suits: EachSuitColours {
                 power: colours("PowerSuit"),
                 varia: colours("VariaSuit"),
                 gravity: colours("GravitySuit"),
@@ -1143,8 +1135,6 @@ fn plan_of<'c>(content: &'c LoaderContent, state: Option<&RoomLoadState>) -> &'c
         .unwrap()
 }
 
-/// The vectors' families: a vent draws once and lays its glow over its species' owner, a lamp
-/// lays its glow over its species' owner, and a population holding a wisp is `Unsupported`.
 fn families_answer(plan: &VersionPlan, population: &Population) -> FamiliesAnswer {
     let mut random = RandomSequence {
         number: population.random,
@@ -1283,10 +1273,8 @@ const BUILT_PARTS: &[&str] = &[
 ];
 const TILES_PARTS: &[&str] = &["RoomLoadFetchesTiles"];
 const CONTENTS_PARTS: &[&str] = &["RoomLoadAsksMusic", "RoomLoadLetsGo", "RoomLoadSetsUp"];
-/// The parts the families' answer finishes: their colours and her suit's, and the actors.
 const ANSWERED_PARTS: &[&str] = &["RoomLoadColours", "RoomLoadPlacesActors"];
 
-/// The spec's parts each answered call has made ready (`PassageLoad`), alphabetically.
 fn done(state: Option<&RoomLoadState>) -> Vec<String> {
     let answered: &[&[&str]] = match state.map(|state| state.ready) {
         None | Some(LoadReady::Nothing | LoadReady::LinesGone) => &[],
@@ -1397,7 +1385,6 @@ fn sealed_now(outcome: &Outcome) -> Vec<[u16; 2]> {
         .collect()
 }
 
-/// Each owner the record names, with the colours expected and the colours its sets show.
 fn colours_now(
     palette: &Palette,
     expected: &ColoursRecord,
@@ -1447,7 +1434,7 @@ fn tiles_expected(name: &str) -> Vec<Colour> {
     if name == OLD {
         return shown_by(&old_palette(), ColourOwner::Tiles);
     }
-    tile_colours(name).colours()
+    tile_colours(name).set_after_set()
 }
 
 fn species_owner(plan: Option<&VersionPlan>, name: &str) -> ColourOwner {

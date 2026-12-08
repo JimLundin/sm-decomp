@@ -6,8 +6,8 @@ mod state;
 mod turn;
 
 pub use content::{
-    BeamColours, ConditionalVersion, DoorwayPlan, FlashbackRooms, HerColours, LoaderContent,
-    LoaderSuitColours, NamedPlace, RoomPlan, SpeciesRow, StartPlacePlan, TilePatchId, Tileset,
+    BeamColours, ConditionalVersion, DoorwayPlan, EachSuitColours, FlashbackRooms, HerColours,
+    LoaderContent, NamedPlace, RoomPlan, SpeciesRow, StartPlacePlan, TilePatchId, Tileset,
     TilesetId, VersionPlan, VersionSetup,
 };
 pub use flashback::FlashbackLoad;

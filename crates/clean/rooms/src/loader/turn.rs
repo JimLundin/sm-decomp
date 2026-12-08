@@ -39,7 +39,6 @@ pub struct PlayRoom<'w> {
     pub random: &'w mut RandomSequence,
 }
 
-/// What a turn comes with: one of the passage's calls, a start's preface, or neither.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LoadCue {
     Call(RoomCall),
@@ -51,12 +50,10 @@ pub enum LoadCue {
 pub struct LoadTurn<'c> {
     pub cue: LoadCue,
     pub content: &'c LoaderContent,
-    /// Which set each colour owner takes: `render`'s content.
     pub owner_sets: &'c OwnerSets,
     pub run: &'c Progress,
     pub stage: Stage,
     pub passage_runs: Set<Activity>,
-    /// The families' answer to the population, once it has come.
     pub answer: Option<FamiliesAnswer>,
 }
 
@@ -92,7 +89,6 @@ pub enum RoomLoadEvent {
     },
     SetUp(RoomSetup),
     CapBehindHer(DoorwayId),
-    /// The new room's population given; its giving is the old room's actors' going.
     Population(Population),
 }
 
@@ -126,8 +122,7 @@ impl PlayRoom<'_> {
 }
 
 impl LoadTurn<'_> {
-    /// The run as the families read it, derived at the giving.
-    fn station(&self) -> StationProgress {
+    fn station_progress(&self) -> StationProgress {
         let (area, boss) = CERES_RIDLEY;
         StationProgress {
             stage: self.stage,
@@ -135,9 +130,7 @@ impl LoadTurn<'_> {
         }
     }
 
-    /// Lays each owner's colours in order over a copy of `palette`; a lay over an owner with no
-    /// set refuses the turn, so a refused turn changes no colours.
-    fn laid<'o>(
+    fn with_colours_laid<'o>(
         &self,
         palette: &Palette,
         lays: impl IntoIterator<Item = (ColourOwner, &'o [Colour])>,
@@ -152,8 +145,6 @@ impl LoadTurn<'_> {
 }
 
 impl RoomLoadState {
-    /// One turn of the load. It checks what it can know before it makes anything ready, and a
-    /// refused turn changes nothing (`RoomLoadRefuses`).
     pub fn turn(
         &mut self,
         room: &mut PlayRoom<'_>,
@@ -164,7 +155,7 @@ impl RoomLoadState {
             room,
             events: Vec::new(),
         };
-        if let Some(ready) = loading.next(self.kind, self.ready)? {
+        if let Some(ready) = loading.ready_after_turn(self.kind, self.ready)? {
             self.ready = ready;
         }
         Ok(loading.events)
@@ -178,14 +169,12 @@ const fn awaiting(destination: RoomVersion) -> LoadReady {
     }
 }
 
-/// One turn's work on the room, and the events it gives.
 struct Loading<'t, 'c, 'r, 'w> {
     turn: &'t LoadTurn<'c>,
     room: &'r mut PlayRoom<'w>,
     events: Vec<RoomLoadEvent>,
 }
 
-/// The contents a turn lays: the version, the doorway she enters by and the colours.
 struct Contents<'c> {
     plan: &'c VersionPlan,
     entered: Option<&'c DoorwayPlan>,
@@ -193,10 +182,7 @@ struct Contents<'c> {
 }
 
 impl Loading<'_, '_, '_, '_> {
-    /// `PassageLoad` and `StartLoad`: what is ready and the turn's cue give the call's part,
-    /// done on this turn, and what is ready next; the families' answer finishes the contents.
-    /// Any other turn makes nothing ready.
-    fn next(
+    fn ready_after_turn(
         &mut self,
         kind: LoadKind,
         ready: LoadReady,
@@ -209,7 +195,7 @@ impl Loading<'_, '_, '_, '_> {
                     families: FamiliesStand::Awaited,
                 },
                 _,
-            ) => return self.answer(destination),
+            ) => return self.families_answered(destination),
             (LoadKind::Passage(held), LoadReady::Nothing, LoadCue::Call(RoomCall::LeaveRoom)) => {
                 self.leave_room(held)?
             }
@@ -236,7 +222,6 @@ impl Loading<'_, '_, '_, '_> {
         Ok(Some(next))
     }
 
-    /// The passage's `LeaveRoom`: the old room's line effects go.
     fn leave_room(&mut self, held: DoorwayId) -> Result<LoadReady, RoomLoadRefusal> {
         let content = self.turn.content;
         RoomAndEntrance::through(doorway(content, held)?, content)?;
@@ -244,8 +229,6 @@ impl Loading<'_, '_, '_, '_> {
         Ok(LoadReady::LinesGone)
     }
 
-    /// The passage's `BuildRoom`, naming the load's doorway: the version chosen and the room
-    /// built.
     fn build_room(
         &mut self,
         held: DoorwayId,
@@ -260,16 +243,14 @@ impl Loading<'_, '_, '_, '_> {
         Ok(LoadReady::RoomBuilt(chosen.destination))
     }
 
-    /// The passage's `FetchTiles`: `RoomLoadFetchesTiles`.
     fn fetch_tiles(&mut self, destination: RoomVersion) -> Result<LoadReady, RoomLoadRefusal> {
         let content = self.turn.content;
         let plan = version_plan(content, destination)?;
-        self.room.palettes.target = self.with_tiles(tileset(content, plan)?)?;
+        self.room.palettes.target = self.goal_with_tile_colours(tileset(content, plan)?)?;
         self.uploads(plan);
         Ok(LoadReady::Tiles(destination))
     }
 
-    /// The passage's `FetchContents`, entered by the held doorway.
     fn fetch_contents(
         &mut self,
         held: DoorwayId,
@@ -286,11 +267,10 @@ impl Loading<'_, '_, '_, '_> {
         };
         let (target, current) =
             self.contents_palettes(&contents.colours, &self.room.palettes.target)?;
-        self.contents(&contents, LoadKind::Passage(held), target, current);
+        self.lay_contents(&contents, LoadKind::Passage(held), target, current);
         Ok(awaiting(destination))
     }
 
-    /// A start, its preface ready: every part in one turn.
     fn start(&mut self, request: RoomLoadRequest) -> Result<LoadReady, RoomLoadRefusal> {
         let turn = self.turn;
         let entering = RoomAndEntrance::start(request, turn.content)?;
@@ -300,35 +280,35 @@ impl Loading<'_, '_, '_, '_> {
             entered: entering.doorway.map(|(_, entered)| entered),
             colours: chosen.colours,
         };
-        let tiles = self.with_tiles(chosen.tileset)?;
+        let tiles = self.goal_with_tile_colours(chosen.tileset)?;
         let (target, current) = self.contents_palettes(&contents.colours, &tiles)?;
         self.let_go_lines();
         self.build(&entering, chosen.built, chosen.plan);
         self.uploads(chosen.plan);
-        self.contents(&contents, LoadKind::Start(request), target, current);
+        self.lay_contents(&contents, LoadKind::Start(request), target, current);
         Ok(awaiting(chosen.destination))
     }
 
-    /// The families' answer, once it has come.
-    fn answer(&mut self, destination: RoomVersion) -> Result<Option<LoadReady>, RoomLoadRefusal> {
+    fn families_answered(
+        &mut self,
+        destination: RoomVersion,
+    ) -> Result<Option<LoadReady>, RoomLoadRefusal> {
         let Some(answer) = &self.turn.answer else {
             return Ok(None);
         };
-        self.take_answer(answer)?;
+        self.lay_families_colours(answer)?;
         Ok(Some(LoadReady::Contents {
             destination,
             families: FamiliesStand::Answered,
         }))
     }
 
-    /// `RoomLoadLetsGo`: the old room's line effects.
     fn let_go_lines(&mut self) {
         *self.room.view = split_ended(*self.room.view);
         self.events
             .push(RoomLoadEvent::LetGo(Belonging::LineEffects));
     }
 
-    /// `RoomLoadResetsView`, `RoomLoadLaysOutCells` and `RoomLoadMapsRoom`.
     fn build(&mut self, entering: &RoomAndEntrance<'_>, built: BuiltRoom, plan: &VersionPlan) {
         *self.room.view = affine_off(*self.room.view);
         self.room.lay_out(built, plan);
@@ -342,17 +322,14 @@ impl Loading<'_, '_, '_, '_> {
         self.room.map_room(entering.room);
     }
 
-    /// `RoomLoadFetchesTiles`: the colours the screen heads for, the tileset's tile colours
-    /// laid over them; the colours it shows keep theirs.
-    fn with_tiles(&self, tileset: &Tileset) -> Result<Palette, RoomLoadRefusal> {
-        let colours = tileset.colours.colours();
-        self.turn.laid(
+    fn goal_with_tile_colours(&self, tileset: &Tileset) -> Result<Palette, RoomLoadRefusal> {
+        let colours = tileset.colours.set_after_set();
+        self.turn.with_colours_laid(
             &self.room.palettes.target,
             [(ColourOwner::Tiles, colours.as_slice())],
         )
     }
 
-    /// `RoomLoadFetchesTiles`: the platform is named the tileset and the version's patches.
     fn uploads(&mut self, plan: &VersionPlan) {
         self.events.push(RoomLoadEvent::Uploads {
             tileset: plan.tileset,
@@ -360,9 +337,6 @@ impl Loading<'_, '_, '_, '_> {
         });
     }
 
-    /// `RoomLoadColours`, up to the families' answer: the colours the screen heads for take her
-    /// beam's, the flashing and common sprites', then each species' in the list's order; the
-    /// colours it shows take her beam's at once.
     fn contents_palettes(
         &self,
         colours: &ContentsColours<'_>,
@@ -379,14 +353,16 @@ impl Loading<'_, '_, '_, '_> {
             .species
             .iter()
             .map(|&(owner, colours)| (owner, colours.0.as_slice()));
-        let target = self.turn.laid(target, ahead.into_iter().chain(species))?;
-        let current = self.turn.laid(&self.room.palettes.current, [beam])?;
+        let target = self
+            .turn
+            .with_colours_laid(target, ahead.into_iter().chain(species))?;
+        let current = self
+            .turn
+            .with_colours_laid(&self.room.palettes.current, [beam])?;
         Ok((target, current))
     }
 
-    /// The contents, all on one turn, their colours laid. `RoomLoadAsksMusic` asks for nothing:
-    /// the content holds no track yet.
-    fn contents(
+    fn lay_contents(
         &mut self,
         contents: &Contents<'_>,
         kind: LoadKind,
@@ -399,14 +375,12 @@ impl Loading<'_, '_, '_, '_> {
         self.give_population(contents.plan);
     }
 
-    /// `RoomLoadLetsGo`: the rest of the old room.
     fn let_go_rest(&mut self) {
         self.room.blocks.places = Places::default();
         self.events
             .extend(GO_WITH_THE_REST.map(RoomLoadEvent::LetGo));
     }
 
-    /// `RoomLoadSetsUp`: the placements, then the entrance's rule, then the version's setup.
     fn set_up(&mut self, contents: &Contents<'_>, kind: LoadKind) {
         let version = contents.plan;
         let room = &mut *self.room;
@@ -432,20 +406,15 @@ impl Loading<'_, '_, '_, '_> {
         }
     }
 
-    /// `RoomLoadPlacesActors`: the population given once, whole, in its order, with the run
-    /// and the shared random number; its giving is the old room's actors' going.
     fn give_population(&mut self, plan: &VersionPlan) {
         self.events.push(RoomLoadEvent::Population(Population {
             entries: plan.population.clone(),
-            station: self.turn.station(),
+            station: self.turn.station_progress(),
             random: self.room.random.number,
         }));
     }
 
-    /// The families' answer: their reply's colours over the owners each names, in its order,
-    /// then her suit's last, and the shared random number after their draws. `Unsupported`,
-    /// or a reply over an owner with no set, changes nothing.
-    fn take_answer(&mut self, answer: &FamiliesAnswer) -> Result<(), RoomLoadRefusal> {
+    fn lay_families_colours(&mut self, answer: &FamiliesAnswer) -> Result<(), RoomLoadRefusal> {
         let FamiliesAnswer::Reply(reply) = answer else {
             return Err(RoomLoadRefusal::FamilyUnsupported);
         };
@@ -460,7 +429,8 @@ impl Loading<'_, '_, '_, '_> {
             .iter()
             .map(|run| (run.over, run.colours.as_slice()));
         let suit = (ColourOwner::Suit, suit.0.as_slice());
-        self.room.palettes.target = turn.laid(&self.room.palettes.target, runs.chain([suit]))?;
+        self.room.palettes.target =
+            turn.with_colours_laid(&self.room.palettes.target, runs.chain([suit]))?;
         self.room.random.number = reply.random;
         Ok(())
     }

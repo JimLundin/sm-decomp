@@ -95,8 +95,6 @@ enum SavedScreensAtStart {
     Preset(Vec<ScreenKind>),
 }
 
-/// A room's screens at its start, the kinds only: a table of 50, or the room's own, which
-/// `Screens::start` lays at the room's size.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(
     crate = "types::serde",
@@ -132,7 +130,6 @@ impl TryFrom<SavedScreensAtStart> for ScreensAtStart {
 }
 
 impl ScreensAtStart {
-    /// The kinds, in order: the table's 50, or the room's own.
     #[must_use]
     pub fn kinds(&self) -> &[ScreenKind] {
         match self {
@@ -157,9 +154,7 @@ impl Screens {
         }
     }
 
-    /// `RoomStart`: the screens take the room's size and its kinds at start, a table whole or
-    /// the room's own with the rest kept from the room before.
-    pub(crate) fn start(&mut self, size: ScreensSize, at_start: &ScreensAtStart) {
+    pub(crate) fn lay_at_room_start(&mut self, size: ScreensSize, at_start: &ScreensAtStart) {
         self.size = size;
         match at_start {
             ScreensAtStart::Table(kinds) => self.kinds = *kinds,
