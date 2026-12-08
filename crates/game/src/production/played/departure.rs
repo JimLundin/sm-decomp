@@ -7,9 +7,8 @@ use crate::state::video::{Oam, VRAM_WORDS, Video};
 use ::save_files::RunSnapshot;
 use scenes::blackout::FinishedPasses;
 use scenes::departure::{
-    CarriedDestination, CutEnd, CutTaken, DepartureScene, DepartureState, EntryDoor,
-    FlightDestination, FlightStart, InheritedRun, LoaderWork, RandomDraw, SceneReport,
-    StationHandsOn, StationStage, take_cut,
+    CutEnd, CutTaken, DepartureScene, DepartureState, EntryDoor, FlightStart, InheritedRun,
+    LoaderWork, RandomDraw, SceneReport, StationHandsOn, StationStage, take_cut,
 };
 use scenes::explosion::state::ExplosionStage;
 use scenes::zebes::content::SubtitleChoice;
@@ -348,10 +347,7 @@ pub(in crate::production) fn hands_on(
             sprites: station.oam,
             places: station.colours.effects.clone(),
         },
-        destination: match station.destination {
-            explosion::Destination::LandingSite => FlightDestination::LandingSite,
-            explosion::Destination::CeresStart => FlightDestination::BackToCeres,
-        },
+        destination: station.destination,
     }
 }
 
@@ -366,9 +362,7 @@ fn flight(start: FlightStart<player::health::State, Oam>) -> zebes::State {
         },
         run.sprites,
         run.subtitles,
-        match destination {
-            CarriedDestination::LandingSite => zebes::LoadDestination::LandingSite,
-        },
+        destination,
     )
 }
 

@@ -87,7 +87,7 @@ fn completed_station_and_restored_flight_refill_from_carried_progress() {
     let mut station = explosion::State::start(
         0,
         room.health,
-        explosion::Destination::LandingSite,
+        rooms::NamedStart::LandingSite,
         false,
         zebes::Colours {
             palette: render::Palette(room.palette.current.0),
@@ -157,7 +157,7 @@ fn completed_station_and_restored_flight_refill_from_carried_progress() {
         assert!(out.scene.requests.handoff.is_some());
         assert_eq!(
             flying.flow,
-            zebes::Flow::Loading(zebes::LoadDestination::LandingSite)
+            zebes::Flow::Loading(rooms::NamedStart::LandingSite)
         );
         assert_eq!(flying.health, room.health.refilled(capacity));
     }

@@ -46,7 +46,7 @@ gaps left to the engine in
 The departure model owns these quantities in `DepartureState`. A caller can set any value
 above and read it back. The station's hand-on
 values are an input on one cut, not State here. The subtitle choice is EnglishOnly or
-WithJapanese. A destination is LandingSite or BackToCeres; only LandingSite can be carried. The
+WithJapanese. A destination is a `rooms::NamedStart`; only LandingSite is carried. The
 random number is the random sequence's; this domain says on which cuts it advances.
 
 The flight asks for the Landing Site load only on a cut that finishes
@@ -68,8 +68,8 @@ cut is refused [D-loader-waits], is a state a caller can set but a run never rea
   Health, the subtitle choice, its last palette and sprites, the colour effects'
   places, and the destination, which this domain keeps. The flight takes that cut as its first
   [R-flight-1005, D-flight-starts].
-- the station hands off with the destination BackToCeres → refused: no flight starts, the cut
-  draws nothing and nothing changes [D-back-to-ceres-refused].
+- the station hands off with a destination other than LandingSite → refused: no flight starts,
+  the cut draws nothing and nothing changes [D-back-to-ceres-refused].
 - a cut while the flight runs → the flight takes it. The flight asking for the Landing Site load on
   a cut → the scene becomes Loading [R-flight-1014, R-handoff-2123].
 - loader work that opens the load, on a cut that begins new work while Loading → the load opens with
@@ -127,8 +127,7 @@ cut is refused [D-loader-waits], is a state a caller can set but a run never rea
     `next_cut_after`, `scene_cut`, `station_takes`, `take_cut`)
 - [clean/scenes/src/departure/state.rs](../../crates/clean/scenes/src/departure/state.rs)
   - `EntryDoorForgotten` (`EntryDoor`)
-  - `SceneTakesTheCut` (`DepartureScene`, `DepartureState::dispatched`,
-    `FlightDestination::BackToCeres`)
+  - `SceneTakesTheCut` (`DepartureScene`, `DepartureState::dispatched`)
 - [game/src/production/played/departure.rs](../../crates/game/src/production/played/departure.rs)
   - `CinematicRandomDraws` (`Run::scene_cut`)
   - `SceneTakesTheCut` (`Fault::Timing`, `Run::load`, `Run::scene_cut`, `hands_on`)

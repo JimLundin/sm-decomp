@@ -5,6 +5,7 @@ use data::assets::landing_site::Graphics;
 use data::map::MapCells;
 pub use data::room::Area;
 use enum_map::EnumMap;
+use rooms::NamedStart;
 use rooms::landing_load::{
     Bytes, Colours, Display, ExploredMap as ModelMap, LandingContent, LandingLoadState, LoadPhase,
     MAP_CELLS, Opening, PreparedMap, Progress, RoomEntrance, Rules, Selection, UploadContent,
@@ -12,12 +13,11 @@ use rooms::landing_load::{
 use shared_random::RandomSequence;
 use types::WholeEnergy;
 
-use super::zebes::{Flow, LoadDestination};
+use super::zebes::Flow;
 use crate::commit::{VRAM_CHANNEL, write_words};
 use crate::exact::direct_dma::{self, Transfer};
 use crate::exact::landing_load;
 use crate::state::video::{Registers, Video};
-use scenes::departure::CarriedDestination;
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ExploredMap {
@@ -101,7 +101,7 @@ impl State {
 
     pub fn advance(
         &mut self,
-        destination: CarriedDestination,
+        destination: NamedStart,
         random: &mut RandomSequence,
         video: &mut Video,
         content: &Graphics,
@@ -150,7 +150,7 @@ impl State {
 
     fn open(
         &mut self,
-        destination: CarriedDestination,
+        destination: NamedStart,
         random: &mut RandomSequence,
         video: &mut Video,
         content: &Graphics,
@@ -345,14 +345,12 @@ fn model_content(content: &Graphics) -> Result<LandingContent, Fault> {
 
 fn pending(
     carried: &Carried,
-    destination: CarriedDestination,
+    destination: NamedStart,
     video: &Video,
 ) -> Result<LandingLoadState, Fault> {
     let fixed = video.committed.colour_math.fixed;
     Ok(LandingLoadState {
-        destination: match destination {
-            CarriedDestination::LandingSite => rooms::NamedStart::LandingSite,
-        },
+        destination,
         phase: LoadPhase::Pending,
         selection: Selection {
             area: types::Area::try_from(carried.area).map_err(|_| Fault::Carried)?,
@@ -445,14 +443,14 @@ impl Run {
         content: &Graphics,
         work: Work,
     ) -> Result<(), Fault> {
-        let Flow::Loading(LoadDestination::LandingSite) = self.flow else {
+        let Flow::Loading(NamedStart::LandingSite) = self.flow else {
             return Err(Fault::Work);
         };
         let mut random = RandomSequence {
             number: shared_random::RandomNumber(self.random),
         };
         self.loader.advance(
-            CarriedDestination::LandingSite,
+            NamedStart::LandingSite,
             &mut random,
             &mut self.video,
             content,

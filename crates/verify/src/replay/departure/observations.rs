@@ -13,7 +13,6 @@ use game::production::{
     Production,
     played::{
         departure::{Room, Scene},
-        explosion,
         landing_site::{Area, AreaMaps, Entrance, Phase, ShadowTilemaps},
         zebes,
     },
@@ -313,10 +312,7 @@ pub(in crate::replay) fn actual(
         Scene::Station(s) => (
             u16::from(s.scene.stage == scenes::explosion::state::ExplosionStage::Complete),
             s.finished,
-            match s.destination {
-                explosion::Destination::LandingSite => 0x22,
-                explosion::Destination::CeresStart => 0x1f,
-            },
+            crate::replay::zebes::destination_word(s.destination)?,
             s.japanese_subtitles,
             &s.health,
         ),
@@ -333,7 +329,7 @@ pub(in crate::replay) fn actual(
             (
                 phase,
                 s.finished,
-                crate::replay::zebes::destination_word(s.flow.destination()),
+                crate::replay::zebes::destination_word(s.flow.destination())?,
                 s.subtitles_enabled(),
                 &s.health,
             )

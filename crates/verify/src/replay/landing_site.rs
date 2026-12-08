@@ -12,7 +12,7 @@ use game::production::played::landing_site::{
     Area, AreaMaps, Entrance, ExploredMap, Phase, Placement, Run, ShadowTilemaps, State,
     VideoControl, Work,
 };
-use game::production::played::zebes::{Flow, LoadDestination};
+use game::production::played::zebes::Flow;
 use game::production::{
     AdvanceInput, Production, ProductionContent, ProductionOutputs, ProductionRules, ProductionSeed,
 };
@@ -23,6 +23,7 @@ use game::state::video::{
 };
 use oracle_record::{Cut, FrameRecord};
 use render::budget::SlotsUsed;
+use rooms::NamedStart;
 use shared_random::{RandomNumber, RandomSequence};
 
 pub(super) fn placement(
@@ -214,7 +215,7 @@ fn carry_flight(
         ));
     };
     let state = &alone.flight;
-    if state.flow != Flow::Loading(LoadDestination::LandingSite) {
+    if state.flow != Flow::Loading(NamedStart::LandingSite) {
         return Err(data_failure(Some(departure), "landing pending departure"));
     }
     let current_area = Area::try_from(byte(&last, 0x079f)?)
@@ -512,7 +513,7 @@ pub(super) fn actual(production: &Production) -> Result<Vec<Observation>, Outcom
         Entrance::LandingSite => 0x12,
     };
     let flow = super::zebes::flow_word(run.flow);
-    let target = super::zebes::destination_word(run.flow.destination());
+    let target = super::zebes::destination_word(run.flow.destination())?;
     let phase = match loader.phase() {
         Phase::Pending => Vec::new(),
         Phase::Sprites(t) => canonical::to_bytes(&t),

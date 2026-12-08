@@ -135,16 +135,13 @@ impl Shaft {
         effects: effects::palette::Rules,
     ) -> Result<Cinematics, departure::Fault> {
         let run = &receipt.run;
-        let destination = match run.destination {
-            NamedStart::LandingSite => explosion::Destination::LandingSite,
-            NamedStart::StationStart | NamedStart::Elsewhere => {
-                return Err(departure::Fault::Station(explosion::Fault::State));
-            }
-        };
+        if run.destination != NamedStart::LandingSite {
+            return Err(departure::Fault::Station(explosion::Fault::State));
+        }
         let station = explosion::State::start(
             run.finished.0,
             receipt.health,
-            destination,
+            run.destination,
             run.subtitles == SubtitleChoice::WithJapanese,
             super::played::zebes::Colours {
                 palette: run.colours.clone(),

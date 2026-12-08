@@ -153,7 +153,7 @@ id = "D-back-to-ceres-refused"
 source = "constructed"
 entries = ["SceneTakesTheCut"]
 before = { scene = "Station", new_work = true, door = "None" }
-takes = [{ finished = true, station = "HandedOff", hands_on = { finished = 700, energy = 61, subtitles = "EnglishOnly", destination = "BackToCeres" } }]
+takes = [{ finished = true, station = "HandedOff", hands_on = { finished = 700, energy = 61, subtitles = "EnglishOnly", destination = "StationStart" } }]
 after = { scene = "Station", new_work = true, draws = 0, turns = ["Refused"] }
 
 [[vector]]

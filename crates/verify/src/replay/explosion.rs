@@ -4,7 +4,7 @@ pub(super) mod scoped;
 
 use super::data_failure;
 use super::result::Outcome;
-use game::production::played::explosion::{Cut, Destination, State};
+use game::production::played::explosion::{Cut, State};
 use game::state::video::{Oam, OamEntry};
 use oracle_record::{Cut as RecordCut, FrameRecord, NmiKind};
 
@@ -92,11 +92,8 @@ pub(super) fn seed_state(
     Ok(State::start(
         word(seed, FINISHED)?,
         super::health_tail::decode(&seed.wram, Some(seed.index))?,
-        match word(seed, DESTINATION)? {
-            0x22 => Destination::LandingSite,
-            0x1f => Destination::CeresStart,
-            _ => return Err(data_failure(Some(seed.index), "station entry destination")),
-        },
+        super::zebes::destination(word(seed, DESTINATION)?)
+            .ok_or_else(|| data_failure(Some(seed.index), "station entry destination"))?,
         word(seed, 0x09e2)? != 0,
         game::production::played::zebes::Colours {
             palette: super::colour_effects::seed_palette(seed, "station seed palette")?,

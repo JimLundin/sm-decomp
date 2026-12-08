@@ -63,10 +63,10 @@ The hand-on values on the HandedOff cut are game's `explosion::State` at that cu
 (12,738 on 1004, not the dispatch's 12,034, because setup counts two frames on 283, the count
 screens-explosion G1 leaves to T1), Health, the subtitle choice, the palette and OAM it last
 published, the colour effects' places (`effects`, with `E1B8` running, as screens-explosion's
-gaps hand them to the flight), and its destination (`BackToCeres` in the spec is game's
-`CeresStart`). The explosion's spec says the scheduler carries the destination through both
-scenes: game keeps it beside the station's State from the blackout's route, and this domain
-reads it on the hand-off cut.
+gaps hand them to the flight), and its destination (`StationStart` for the Ceres start). The
+explosion's spec says the scheduler carries the destination through both scenes: game keeps it
+beside the station's State from the blackout's route, and this domain reads it on the hand-off
+cut.
 
 Loader cuts. Game's `Input::Loader` clears `work_ready` after every accepted loader cut, and
 accepts `Work::Hold` before the open, after which it refuses the Open. The spec refuses any

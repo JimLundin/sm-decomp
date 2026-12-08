@@ -4,9 +4,9 @@ use crate::departure::cut::{
 };
 use crate::departure::outcome::{CutTaken, FlightStart, LoadOpening, RandomDraw};
 use crate::departure::state::{
-    CarriedDestination, DepartureScene, DepartureState, EntryDoor, FlightDestination, LoadStage,
-    NextCut, StationCuts,
+    DepartureScene, DepartureState, EntryDoor, LoadStage, NextCut, StationCuts,
 };
+use rooms::NamedStart;
 
 pub fn take_cut<Health, Sprites>(
     state: &mut DepartureState,
@@ -81,10 +81,10 @@ fn flight_starts<Health, Sprites>(
     end: CutEnd,
     hands_on: StationHandsOn<Health, Sprites>,
 ) -> CutTaken<Health, Sprites> {
-    let destination = match hands_on.destination {
-        FlightDestination::LandingSite => CarriedDestination::LandingSite,
-        FlightDestination::BackToCeres => return CutTaken::Refused,
-    };
+    let destination = hands_on.destination;
+    if destination != NamedStart::LandingSite {
+        return CutTaken::Refused;
+    }
     state.scene = DepartureScene::Flight(destination);
     let draw = flight_frame(state, end);
     let start = FlightStart {
@@ -96,7 +96,7 @@ fn flight_starts<Health, Sprites>(
 
 fn flight_takes<Health, Sprites>(
     state: &mut DepartureState,
-    destination: CarriedDestination,
+    destination: NamedStart,
     end: CutEnd,
     ask: LoadAsk,
 ) -> CutTaken<Health, Sprites> {
@@ -152,7 +152,7 @@ const fn loader_cut<Health, Sprites>(
 
 const fn loader_accepted<Health, Sprites>(
     state: &mut DepartureState,
-    destination: CarriedDestination,
+    destination: NamedStart,
     taken: CutTaken<Health, Sprites>,
 ) -> CutTaken<Health, Sprites> {
     state.scene = DepartureScene::Loading {

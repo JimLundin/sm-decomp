@@ -1,6 +1,7 @@
 use data::assets::zebes::Zebes;
 use effects::palette::Request;
 use render::colour_effects::ColourEffectsState;
+use rooms::NamedStart;
 use scenes::zebes::content::SubtitleChoice;
 use scenes::zebes::{
     ColourEffectRequest, LandingHandoff, RestoreFullEnergy, ZebesReport, ZebesStage,
@@ -14,20 +15,14 @@ use render::budget::Placing;
 use types::Pair;
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-pub enum LoadDestination {
-    LandingSite,
-    CeresStart,
-}
-
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Flow {
-    Flight(LoadDestination),
-    Loading(LoadDestination),
+    Flight(NamedStart),
+    Loading(NamedStart),
 }
 
 impl Flow {
     #[must_use]
-    pub const fn destination(self) -> LoadDestination {
+    pub const fn destination(self) -> NamedStart {
         match self {
             Self::Flight(destination) | Self::Loading(destination) => destination,
         }
@@ -97,7 +92,7 @@ pub enum Fault {
     Sprite,
     Sprites(crate::production::sprite_budget::Refusal),
     ColourEffect(effects::palette::Unsupported),
-    Destination(LoadDestination),
+    Destination(NamedStart),
     State,
     LandingSiteLoader,
 }
@@ -110,7 +105,7 @@ impl State {
         colours: Colours,
         oam: Oam,
         subtitles: SubtitleChoice,
-        destination: LoadDestination,
+        destination: NamedStart,
     ) -> Self {
         Self {
             scene: scenes::zebes::ZebesState::pending(),
@@ -129,7 +124,7 @@ impl State {
     }
 
     pub(crate) fn validate(&self, content: &Zebes) -> Result<(), Fault> {
-        if self.flow.destination() != LoadDestination::LandingSite {
+        if self.flow.destination() != NamedStart::LandingSite {
             return Err(Fault::Destination(self.flow.destination()));
         }
         if matches!(self.flow, Flow::Loading(_)) != (self.scene.stage == ZebesStage::Complete) {
@@ -152,8 +147,8 @@ impl State {
     ) -> Result<Output, Fault> {
         if let Flow::Loading(destination) = self.flow {
             return Err(match destination {
-                LoadDestination::LandingSite => Fault::LandingSiteLoader,
-                LoadDestination::CeresStart => Fault::Destination(destination),
+                NamedStart::LandingSite => Fault::LandingSiteLoader,
+                NamedStart::StationStart | NamedStart::Elsewhere => Fault::Destination(destination),
             });
         }
         let subtitles = if self.japanese_subtitles {

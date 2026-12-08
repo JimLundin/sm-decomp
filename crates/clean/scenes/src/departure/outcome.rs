@@ -1,5 +1,6 @@
 use crate::departure::cut::InheritedRun;
-use crate::departure::state::{CarriedDestination, EntryDoor};
+use crate::departure::state::EntryDoor;
+use rooms::NamedStart;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RandomDraw {
@@ -10,12 +11,12 @@ pub enum RandomDraw {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FlightStart<Health, Sprites> {
     pub run: InheritedRun<Health, Sprites>,
-    pub destination: CarriedDestination,
+    pub destination: NamedStart,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct LoadOpening {
-    pub destination: CarriedDestination,
+    pub destination: NamedStart,
     pub entry_door: EntryDoor,
 }
 
