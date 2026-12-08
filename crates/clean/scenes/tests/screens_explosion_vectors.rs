@@ -5,20 +5,25 @@ use core::num;
 use std::collections::BTreeMap;
 
 use enum_map::enum_map;
-use render::budget::{Draw, Pieces};
+use render::budget;
 use render::colour_effects::ColourEffectRef;
 use render::light::{FadeCount, Level, ScreenLight};
+use render::piece::PieceOffset;
 use render::plane::{PlaneAngle, PlanePose, PlaneZoom, transform};
+use render::sprite::{
+    SpriteColourRow, SpriteFigure, SpriteFrame, SpritePicture, SpritePiece, SpritePriority,
+    SpriteSize,
+};
 use scenes::clip;
 use scenes::explosion::state::{
     ArtSet, AsteroidContent, AsteroidField, BackdropContent, BackdropFrame, Burst, BurstGroup,
     BurstId, BurstShow, BurstTrack, DarkFrames, DrawingReference, ExplosionScene, ExplosionStage,
-    ExplosionState, MapDrawing, PictureAge, PictureColours, PieceOffset, PlaneView, SkyContent,
-    SpacePalette, SpriteDrawing, StationFlashStyle,
+    ExplosionState, MapDrawing, PictureAge, PictureColours, PlaneView, SkyContent, SpacePalette,
+    SpriteDrawing, StationFlashStyle,
 };
 use scenes::explosion::{
-    CutEnd, DrawSubject, MapRegion, PiecePlace, PublishedPicture, Rules, SceneDraw, SceneEvent,
-    backdrop_frame, draws, step,
+    CutEnd, DrawSubject, MapRegion, PublishedPicture, Rules, SceneDraw, SceneEvent, backdrop_frame,
+    draws, sprite_frame, step,
 };
 use serde::Deserialize;
 use sound::{
@@ -169,12 +174,26 @@ fn point(x: f64, y: f64) -> Pair<Fixed> {
 fn sprite(name: &str) -> SpriteDrawing {
     SpriteDrawing {
         reference: DrawingReference(name.to_owned()),
-        pieces: Vec::new(),
+        figure: SpriteFigure::EMPTY,
     }
 }
 
-fn piece((column, row): (i16, i8)) -> PieceOffset {
-    PieceOffset::new(column, row).expect("a column offset of -256 to 255")
+fn piece((column, row): (i16, i8)) -> SpritePiece {
+    SpritePiece {
+        offset: PieceOffset::new(column, row).expect("a column offset of -256 to 255"),
+        size: SpriteSize::Small,
+        picture: SpritePicture::FIRST,
+        colour_row: SpriteColourRow::FIRST,
+        priority: SpritePriority::BEHIND_ALL,
+        flip: types::Flip::None,
+    }
+}
+
+fn colours(name: &str) -> PictureColours {
+    PictureColours {
+        name: name.to_owned(),
+        row: SpriteColourRow::FIRST,
+    }
 }
 
 fn track(pictures: u8, frames: u16, blank: Option<u16>, passes: u16) -> BurstTrack {
@@ -196,17 +215,18 @@ fn track(pictures: u8, frames: u16, blank: Option<u16>, passes: u16) -> BurstTra
     rows.push(program::Step::End);
     BurstTrack {
         program: program::Program(rows),
-        palette: PictureColours("Bursts".to_owned()),
+        palette: colours("Bursts"),
     }
 }
 
 fn scene_for(row: Option<&SceneRow>) -> ExplosionScene {
     let mut scene = shipped_scene(row);
     for (name, pieces) in row.and_then(|r| r.pieces.as_ref()).into_iter().flatten() {
-        sky_drawing(&mut scene, name).pieces = pieces.iter().copied().map(piece).collect();
+        sky_drawing(&mut scene, name).figure =
+            SpriteFigure::new(pieces.iter().copied().map(piece).collect()).unwrap();
     }
-    for (name, colours) in row.and_then(|r| r.colours.as_ref()).into_iter().flatten() {
-        *named_colours(&mut scene, name) = PictureColours(colours.clone());
+    for (name, given) in row.and_then(|r| r.colours.as_ref()).into_iter().flatten() {
+        *named_colours(&mut scene, name) = colours(given);
     }
     scene
 }
@@ -267,7 +287,7 @@ fn shipped_scene(row: Option<&SceneRow>) -> ExplosionScene {
                     BackdropFrame::Second => sprite("PurpleSecond"),
                 },
             },
-            palette: PictureColours("Sky".to_owned()),
+            palette: colours("Sky"),
         },
         tracks: enum_map! {
             BurstGroup::Final => track(6, 5, None, 1),
@@ -539,17 +559,43 @@ fn subject_drawing(
 fn draw_row(draw: &SceneDraw) -> DrawRow {
     (
         subject_name(draw.subject),
-        draw.origin.column,
-        i32::from(draw.origin.row),
-        draw.colours.0.clone(),
+        i32::from(draw.place.x),
+        i32::from(draw.place.y),
+        draw.colours.name.clone(),
     )
 }
 
-fn place_row(place: PiecePlace) -> PlaceRow {
-    match place {
-        PiecePlace::Shown { column, row } => PlaceRow::At(column.get(), row.get()),
-        PiecePlace::Hidden => PlaceRow::Word("hidden".to_owned()),
-    }
+const PARKED: (u16, u8) = (384, 224);
+const FIRST_ROW_ABOVE: u8 = 224;
+const PLANE_ROWS: i16 = 256;
+
+fn place_rows(request: usize, frame: &SpriteFrame) -> Vec<PlaceRow> {
+    frame
+        .pieces
+        .iter()
+        .filter(|piece| piece.request.0 == request)
+        .map(|piece| {
+            if (piece.column, piece.row) == PARKED {
+                return PlaceRow::Word("hidden".to_owned());
+            }
+            let row = i16::from(piece.row);
+            let row = if piece.row < FIRST_ROW_ABOVE {
+                row
+            } else {
+                row.strict_sub(PLANE_ROWS)
+            };
+            PlaceRow::At(i32::from(piece.column), row)
+        })
+        .collect()
+}
+
+fn unshown(request: usize, frame: &SpriteFrame) -> usize {
+    frame
+        .unshown
+        .iter()
+        .filter(|unshown| unshown.request.0 == request)
+        .map(|unshown| usize::from(unshown.count.0))
+        .sum()
 }
 
 fn check_draws(
@@ -564,27 +610,28 @@ fn check_draws(
         let actual: Vec<DrawRow> = draws.iter().map(draw_row).collect();
         check(gaps, id, "draws", rows, &actual);
     }
+    let frame = sprite_frame(draws, budget::Rules::REFERENCE);
     if let Some(rows) = &vector.after.pieces {
         let actual: Vec<(String, Vec<PlaceRow>)> = draws
             .iter()
-            .filter(|draw| !draw.pieces.is_empty())
-            .map(|draw| {
-                let places = draw.pieces.iter().copied().map(place_row).collect();
-                (subject_name(draw.subject), places)
-            })
+            .enumerate()
+            .map(|(request, draw)| (subject_name(draw.subject), place_rows(request, &frame)))
+            .filter(|(_, places)| !places.is_empty())
             .collect();
         check(gaps, id, "pieces", rows, &actual);
     }
-    for draw in draws {
+    for (request, draw) in draws.iter().enumerate() {
         let expected = subject_drawing(draw.subject, state, scene);
-        check(gaps, id, "draw drawing", &expected, &draw.drawing);
-        let count = Pieces(u16::try_from(draw.pieces.len()).unwrap());
+        check(gaps, id, "draw drawing", &expected, &draw.drawing.reference);
+        let counted = place_rows(request, &frame)
+            .len()
+            .strict_add(unshown(request, &frame));
         check(
             gaps,
             id,
             "draw budget",
-            &Draw::Capped(count),
-            &draw.budget(),
+            &draw.drawing.figure.pieces().len(),
+            &counted,
         );
     }
 }
@@ -691,9 +738,15 @@ fn expected_events(output: &Output) -> Vec<SceneEvent> {
         .collect()
 }
 
-fn expected_picture(vector: &Vector, state_draws: Vec<SceneDraw>) -> PublishedPicture {
+fn expected_picture<'scene>(
+    vector: &Vector,
+    state_draws: Vec<SceneDraw<'scene>>,
+) -> PublishedPicture<'scene> {
     match vector.output.picture.as_deref() {
-        Some("draws") => PublishedPicture::Draws(state_draws),
+        Some("draws") => PublishedPicture::Draws {
+            sprite_frame: sprite_frame(&state_draws, budget::Rules::REFERENCE),
+            draws: state_draws,
+        },
         Some("none") => PublishedPicture::None,
         other => panic!("{}: output picture {other:?}", vector.id),
     }
@@ -797,6 +850,7 @@ fn every_vector_passes() {
             &vector.music(),
             &scene,
             rules,
+            budget::Rules::REFERENCE,
         );
         check_after(&mut gaps, vector, &state, &scene);
         let refused = vector.output.refused.unwrap_or(false);
@@ -807,7 +861,7 @@ fn every_vector_passes() {
             let expected = expected_picture(vector, state_draws);
             check(&mut gaps, &vector.id, "picture", &expected, &report.picture);
             let expected_plane = match expected {
-                PublishedPicture::Draws(_) => {
+                PublishedPicture::Draws { .. } => {
                     Some(transform(vector.after.pose.map_or(state.pose, pose_of)))
                 }
                 PublishedPicture::None => None,
@@ -862,14 +916,15 @@ fn imported_asteroid_motion_wraps_a_negative_fraction_after_addition() {
         &music_reply(true),
         &scene,
         Rules::SPACE_REFERENCE,
+        budget::Rules::REFERENCE,
     )
     .unwrap();
 
     assert_eq!(state.asteroids[AsteroidField::Large], subpixels(511.875));
-    let PublishedPicture::Draws(draws) = report.picture else {
+    let PublishedPicture::Draws { draws, .. } = report.picture else {
         panic!("the sky should publish on a finished music wait");
     };
-    assert_eq!(draws.first().unwrap().origin.column, 511);
+    assert_eq!(draws.first().unwrap().place.x, 511);
 }
 
 #[test]
@@ -899,9 +954,10 @@ fn an_imported_blank_holds_while_drifting_then_jumps_to_end() {
             &music_reply(true),
             &scene,
             Rules::SPACE_REFERENCE,
+            budget::Rules::REFERENCE,
         )
         .unwrap();
-        let PublishedPicture::Draws(draws) = report.picture else {
+        let PublishedPicture::Draws { draws, .. } = report.picture else {
             panic!("the sky should publish even when the burst is blank");
         };
         assert!(

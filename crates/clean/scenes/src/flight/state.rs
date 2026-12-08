@@ -2,12 +2,11 @@ use core::num::Wrapping;
 use enum_map::{Enum, EnumMap};
 use serde::{Deserialize, Serialize};
 
-pub use render::piece::PieceOffset;
-
 use crate::clip::Clip;
 use render::Colour;
 use render::light::{FadeCount, ScreenLight};
 use render::plane::{PlaneAngle, PlanePose, PlaneZoom};
+use render::sprite::{SpriteColourRow, SpriteFigure};
 use types::program::{Cursor, Program};
 use types::{Fixed, Pair, Parts, px};
 
@@ -90,14 +89,18 @@ pub struct FlightSprites {
     pub vortex: Option<VortexSprite>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
-pub struct Look(pub Vec<PieceOffset>);
-
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SpriteLooks {
-    pub rushing_stars: Look,
-    pub drifting: EnumMap<Drifter, Look>,
-    pub vortex: EnumMap<VortexLook, Look>,
+    pub rushing_stars: SpriteFigure,
+    pub drifting: EnumMap<Drifter, SpriteFigure>,
+    pub vortex: EnumMap<VortexLook, SpriteFigure>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SpriteColourRows {
+    pub rushing_stars: SpriteColourRow,
+    pub drifting: EnumMap<Drifter, SpriteColourRow>,
+    pub vortex: SpriteColourRow,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -153,6 +156,7 @@ pub struct Scene {
     pub label: LabelProgram,
     pub vortex: VortexProgram,
     pub looks: SpriteLooks,
+    pub colours: SpriteColourRows,
 }
 
 impl Scene {

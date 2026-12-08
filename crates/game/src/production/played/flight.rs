@@ -1,9 +1,8 @@
-mod picture;
-
-pub use picture::{Fault as PictureFault, publish};
-
 use super::frame;
 use crate::production::scene_mode;
+use crate::production::sprite_budget::Refusal;
+use crate::state::video::Video;
+use render::budget;
 use render::light::ScreenLight;
 use scenes::flight::state::{Scene, State};
 use scenes::flight::{FlightReport, RandomDraws, Rules, step};
@@ -68,6 +67,7 @@ impl Journey {
         end: &FrameEnd,
         scene: &Scene,
         rules: Rules,
+        sprite_budget: budget::Rules,
     ) -> Result<Option<FlightReport>, Fault> {
         let finishing = frame::finishing(matches!(end, FrameEnd::Finished(_)));
         let (report, drew) = match &mut self.stage {
@@ -77,7 +77,7 @@ impl Journey {
                 (None, begun)
             }
             Stage::Flight(flight) => {
-                let report = played(flight, end, scene, rules);
+                let report = played(flight, end, scene, rules, sprite_budget);
                 self.arrival_on_next_work =
                     scene_mode::after_flight(report.as_ref()).map_err(|_| Fault::HandedOn)?;
                 let draws = report
@@ -103,11 +103,20 @@ fn played(
     frame: &FrameEnd,
     scene: &Scene,
     rules: Rules,
+    sprite_budget: budget::Rules,
 ) -> Option<FlightReport> {
     let FrameEnd::Finished(music) = frame else {
         return None;
     };
-    Some(step(state, scene, music, rules))
+    Some(step(state, scene, music, rules, sprite_budget))
+}
+
+pub fn publish(video: &mut Video, report: &FlightReport) -> Result<(), Refusal> {
+    video.batch.write_sprite_frame(&report.sprite_frame)?;
+    video.upload_oam();
+    crate::exact::flight::write(&mut video.batch.registers, report);
+    video.commit_registers();
+    Ok(())
 }
 
 #[cfg(test)]

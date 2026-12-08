@@ -38,7 +38,7 @@ entry here becomes landed.
 | --- | --- | --- | --- | --- | --- |
 | Instruction lists, `Program<F>` | the steps an actor or scene runs: show, hold, repeat, signal, spawn, end | `types::program` | #1178, #1179, #1180, #1155 | landed | a script, animation track, frame list, typing effect or scripted reaction it steps itself |
 | The screen's light, `render::light` | the screen's level, blank or lit, and the fade rows that change it | `render::light` | #1181 | landed | a fade counter, a level or brightness type, or a fade-in or fade-out stage |
-| Sprite pieces, `render::sprite` | pieces, figures and their boxes, the plane's clip and the counted draw | `render::sprite` | #1161, #1176 | planned | its own sprite piece, offset, clip test or sprite count |
+| Sprite pieces and the draw list, `render::sprite` | pieces, figures and their boxes, each request's clip, the frame's order of layers and the counted draw | `render::sprite` | #1161, #1176, #1440 | planned; spec [sprite-draw-list](../behaviours/sprite-draw-list.md) | its own sprite piece, offset, clip test, draw order or sprite count |
 | The cut and what follows it, `types::cut` | a cut, what comes after it, and the count of finished frames | `types::cut` | #1161 | planned | a "frame finished" flag or a finished-frame counter |
 | A wait in frames, `types::wait` | when a countdown runs out, using a checked range for its count | `types::wait` | #1161, #1216 | planned | a countdown with the same expiry rule |
 | Checked ranges, `Bounded<Storage, MIN, MAX>` | the checked number behind a domain quantity | `types::bounded` | #1216 | landed | a scalar with its own range check |
@@ -87,9 +87,12 @@ entry here becomes landed.
 
 - **Lives in** `render::sprite`, beside the sprite budget and `render::piece`'s offset, and three
   modules of `types`: `cut`, `wait` and `hud`, added by one round.
-- **`render::sprite`** holds `Piece<L>`, `Figure<L>`, the plane's clip `Clip` and the counted draw
-  `Drawing<L>`. #1176 adds a figure's boxes and figures of parts. It replaces the flight's, the
-  explosion's and Ridley's piece types, appearance's `BodyObject` and the HUD's `FigurePieces`.
+- **`render::sprite`** holds the draw list that
+  [sprite-draw-list](../behaviours/sprite-draw-list.md) states (#1440): `SpritePiece`,
+  `SpriteFigure`, the request `SpriteDrawRequest` with its clip `SpriteClip`, the frame's order
+  `SpriteFrameOrder` and the counted frame `SpriteFrame`. #1176 adds a figure's boxes and figures
+  of parts. It replaces the flight's, the explosion's and Ridley's piece types, appearance's
+  `BodyObject`, the HUD's `FigurePieces`, each domain's own draw order and game's `SpriteDraw`.
 - **`types::cut`** holds `Cut<P>`, `NextCut` and `FinishedFrames`, in place of six copies of the
   finished cut and four finished-frame counters.
 - **`types::wait`** holds the countdown rule for waits that run out at their minimum. Its count

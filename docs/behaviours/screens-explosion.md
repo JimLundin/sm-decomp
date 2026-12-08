@@ -29,6 +29,9 @@ own `ColourEffectRef`, so its start request carries that effect.
 E3 owns the line-window presentation and draws the station flash on request. State
 and outputs use imported `ExplosionScene` content.
 
+Draw list: the scene's draws are rows of [the sprite draw list](sprite-draw-list.md) in
+`SceneObjects`.
+
 ## Values
 
 | Quantity | Domain type and units | Read by |
