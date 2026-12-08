@@ -9,7 +9,7 @@ use data::assets::art::{Colour, PaletteSet, RowColours as Row};
 use data::assets::samus::palettes::{BeamPalette, SamusPalettes, Suits};
 use data::assets::tilesets::{Tileset, Tilesets};
 use data::assets::world::{
-    Arrival, CeresDoorKind, CeresRidleyPlacement, Conditional, Door, DoorCellPlacement, DoorRule,
+    Arrival, CeresRidleyPlacement, Conditional, Door, DoorCellPlacement, DoorEntry, DoorRule,
     Doorway, Heading, ItemLighting, MapPlace, Pair, PlacedDoor, Room, RoomSetup, ScreenCoordinate,
     Version, World,
 };
@@ -50,7 +50,7 @@ fn version(tileset: u16) -> Version {
         }],
         starting_enemy_tiles: Vec::new(),
         door_enemy_tiles: Vec::new(),
-        ceres_doors: vec![placed(CeresDoorKind::Door(Side::Left))],
+        ceres_doors: vec![placed(DoorEntry::Door(Side::Left))],
         ceres_ridley: None,
         ceres_vents: Vec::new(),
         other_actors: Vec::new(),
@@ -58,7 +58,7 @@ fn version(tileset: u16) -> Version {
     }
 }
 
-fn placed(kind: CeresDoorKind) -> data::assets::world::CeresDoorPlacement {
+fn placed(kind: DoorEntry) -> data::assets::world::CeresDoorPlacement {
     data::assets::world::CeresDoorPlacement {
         slot: 0,
         kind,
@@ -552,7 +552,7 @@ fn no_actors() -> super::CeresActors {
         actors::ceres::CeresDoor::place(
             kind,
             facing,
-            placed(CeresDoorKind::ShaftDoor).position,
+            placed(DoorEntry::ShaftDoor).position,
             actors::ceres::Stage::Calm,
         )
         .door
@@ -583,7 +583,10 @@ fn ridleys_room() -> Version {
         species: CERES_RIDLEY,
         row: SpriteRow::new(1).unwrap(),
     });
-    ridley.ceres_doors = vec![placed(CeresDoorKind::RidleyDoor)];
+    ridley.ceres_doors = vec![data::assets::world::CeresDoorPlacement {
+        slot: 1,
+        ..placed(DoorEntry::RidleyDoor)
+    }];
     ridley.setup = RoomSetup::CeresRidleyHaze;
     ridley
 }
@@ -647,18 +650,18 @@ fn the_shafts_overlay_is_placed_and_sets_the_doors_colours() {
     };
     let mut shaft = version(1);
     shaft.ceres_doors = vec![
-        placed(CeresDoorKind::ShaftOverlay),
-        placed(CeresDoorKind::Door(Side::Left)),
+        placed(DoorEntry::Overlay),
+        placed(DoorEntry::Door(Side::Left)),
     ];
     let rooms = rooms_of(shaft, version(0));
     let actors = super::ceres_actors(CHOSEN, run, &rooms, &mut test_random()).unwrap();
     assert_eq!(
         actors.shaft_overlay,
-        Some(placed(CeresDoorKind::ShaftOverlay).position)
+        Some(placed(DoorEntry::Overlay).position)
     );
     assert_eq!(actors.doors.len(), 1);
     let mut overlay = version(1);
-    overlay.ceres_doors = vec![placed(CeresDoorKind::ShaftOverlay)];
+    overlay.ceres_doors = vec![placed(DoorEntry::Overlay)];
     let goal = loaded_from(
         RoomCall::FetchContents,
         CHOSEN,

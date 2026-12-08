@@ -3,12 +3,14 @@ use super::played::passage::{ActorFetch, Room};
 use super::shaft_entry;
 use super::world::MovementWorld;
 use ::actors::ceres::{
-    CeresDoor, CeresRidley, ColourSet, DoorColours, DoorKind, DoorPalette, GoalColours,
-    RidleyPlacing, Stage, Vent, VentFacing,
+    CeresDoor, CeresEntry, CeresRidley, ColourSet, DoorColours, DoorEntry, DoorKind, DoorPalette,
+    PopulationColourSets, RidleyPlacing, RidleyRoomRows, Stage, StationActors, StationProgress,
+    Vent, VentFacing, VentMount, answer_population,
 };
+use ::actors::{ActorFamily, ActorSlot, FamiliesAnswer, Population, PopulationEntry, Species};
 use data::assets::actors::{self, Actors, SpriteRow};
 use data::assets::art::{Colour, ROW_COLOURS};
-use data::assets::world::{self, CeresDoorKind, CeresVentFacing, Door, ItemLighting, World};
+use data::assets::world::{self, Door, ItemLighting, World};
 use data::level::slope::{Shape, Slopes};
 use data::level::{BlockKind, ScrollArea};
 use data::plm::PlmKind;
@@ -104,7 +106,6 @@ pub struct ActorSlots {
 struct Placed {
     ridley: Option<RidleyPlacing>,
     doors: Vec<CeresDoor>,
-    door_colours: Vec<DoorColours>,
     shaft_overlay: Option<Pair<Px>>,
 }
 
@@ -117,7 +118,6 @@ fn placed(version: &world::Version, run: Run<'_>) -> Placed {
     let mut placed = Placed {
         ridley,
         doors: Vec::new(),
-        door_colours: Vec::new(),
         shaft_overlay: None,
     };
     let stage = placed
@@ -126,18 +126,17 @@ fn placed(version: &world::Version, run: Run<'_>) -> Placed {
         .map_or(run.ceres, |ridley| ridley.stage);
     for door in &version.ceres_doors {
         let (kind, facing) = match door.kind {
-            CeresDoorKind::Door(facing) => (DoorKind::Door, facing),
-            CeresDoorKind::GetawayWall(side) => (DoorKind::GetawayWall, side),
-            CeresDoorKind::RidleyDoor => (DoorKind::RidleyDoor, Side::Right),
-            CeresDoorKind::ShaftDoor => (DoorKind::ShaftDoor, Side::Left),
-            CeresDoorKind::ShaftOverlay => {
+            DoorEntry::Door(facing) => (DoorKind::Door, facing),
+            DoorEntry::GetawayWall(side) => (DoorKind::GetawayWall, side),
+            DoorEntry::RidleyDoor => (DoorKind::RidleyDoor, Side::Right),
+            DoorEntry::ShaftDoor => (DoorKind::ShaftDoor, Side::Left),
+            DoorEntry::Overlay => {
                 placed.shaft_overlay = Some(door.position);
                 (DoorKind::Door, Side::Left)
             }
         };
         let placement = CeresDoor::place(kind, facing, door.position, stage);
-        placed.door_colours.push(placement.colours);
-        if door.kind != CeresDoorKind::ShaftOverlay {
+        if door.kind != DoorEntry::Overlay {
             placed.doors.push(placement.door);
         }
     }
@@ -200,13 +199,10 @@ fn actors_of(
     let mut vents = Vec::with_capacity(version.ceres_vents.len());
     let mut mounted_vents = Vec::new();
     for vent in &version.ceres_vents {
-        let (facing, mounted) = match vent.facing {
-            CeresVentFacing::Up => (VentFacing::Up, false),
-            CeresVentFacing::Left => (VentFacing::Left, false),
-            CeresVentFacing::Down => (VentFacing::Down, false),
-            CeresVentFacing::Right => (VentFacing::Right, false),
-            CeresVentFacing::ShaftLeft => (VentFacing::Left, true),
-            CeresVentFacing::ShaftRight => (VentFacing::Right, true),
+        let (facing, mounted) = match vent.mount {
+            VentMount::Facing(facing) => (facing, false),
+            VentMount::ShaftLeft => (VentFacing::Left, true),
+            VentMount::ShaftRight => (VentFacing::Right, true),
         };
         if mounted {
             if !mount_vents || placed.shaft_overlay.is_none() {
@@ -226,7 +222,7 @@ fn actors_of(
             doors: version
                 .ceres_doors
                 .iter()
-                .filter(|door| door.kind != CeresDoorKind::ShaftOverlay)
+                .filter(|door| door.kind != DoorEntry::Overlay)
                 .map(|door| door.slot)
                 .collect(),
         },
@@ -647,19 +643,87 @@ fn contents(
             set(&mut goal, loaded.row, 0, &own.0);
         }
     }
-    if fetched == ActorFetch::Place {
-        let placed = placed(version, run);
-        if let Some(ridley) = &placed.ridley {
-            room_colours(ridley, &rooms.actors.ceres_ridley, &mut goal);
-        }
-        for colours in placed.door_colours {
-            door_goal(colours, &rooms.actors, &mut goal);
-        }
-        set(&mut goal, SpriteRow::SUIT, 0, &suit(rooms, inventory).0);
-    }
     palette.current.0 = screen;
     palette.target.0 = goal;
+    if fetched == ActorFetch::Place {
+        let population = Population {
+            first: ActorSlot(0),
+            entries: population(version),
+            station: StationProgress {
+                stage: run.ceres,
+                ridley_beaten: ridley_beaten(run.progress),
+            },
+            random: shared_random::RandomNumber(0),
+        };
+        let placing = answer_population(
+            &population,
+            &StationActors::empty(),
+            &colour_sets(&rooms.actors),
+        );
+        let FamiliesAnswer::Reply(reply) = placing.answer else {
+            return Err(LoadFault::OtherActors);
+        };
+        for run in &reply.colours {
+            palette
+                .target
+                .lay(render::PaletteRow::Sprite(run.row), run.from, &run.colours);
+        }
+        set(
+            &mut palette.target.0,
+            SpriteRow::SUIT,
+            0,
+            &suit(rooms, inventory).0,
+        );
+    }
     Ok(())
+}
+
+const fn colour_sets(actors: &Actors) -> PopulationColourSets {
+    PopulationColourSets {
+        calm: actors.ceres_doors.calm,
+        escape: actors.ceres_doors.escape,
+        ridley_room: RidleyRoomRows {
+            baby: actors.ceres_ridley.baby,
+            door_own: actors.ceres_ridley.door,
+        },
+    }
+}
+
+fn population(version: &world::Version) -> Vec<PopulationEntry> {
+    let doors = version.ceres_doors.iter().map(|door| {
+        (
+            door.slot,
+            ActorFamily::Ceres(CeresEntry::Door(door.kind)),
+            door.position,
+        )
+    });
+    let vents = version.ceres_vents.iter().map(|vent| {
+        (
+            vent.slot,
+            ActorFamily::Ceres(CeresEntry::Vent(vent.mount)),
+            vent.position,
+        )
+    });
+    let ridley = version.ceres_ridley.iter().map(|ridley| {
+        (
+            ridley.slot,
+            ActorFamily::Ceres(CeresEntry::Ridley),
+            ridley.position,
+        )
+    });
+    let others = version.other_actors.iter().map(|other| {
+        (
+            other.slot,
+            ActorFamily::Other(Species(other.species.0)),
+            other.position,
+        )
+    });
+    let mut slotted: Vec<_> = doors.chain(vents).chain(ridley).chain(others).collect();
+    slotted.sort_by_key(|&(slot, _, _)| slot);
+    slotted
+        .into_iter()
+        .map(|(_, family, place)| PopulationEntry { family, place })
+        .collect()
 }
 
 #[must_use]
@@ -675,25 +739,6 @@ pub fn suit<'a>(
         &suits.varia
     } else {
         &suits.power
-    }
-}
-
-fn room_colours(
-    ridley: &RidleyPlacing,
-    content: &actors::CeresRidleyColours,
-    goal: &mut [render::Colour; PALETTE_SLOTS],
-) {
-    const BLACK: [Colour; ROW_COLOURS] = [Colour::BLACK; ROW_COLOURS];
-    let colours = ridley.colours;
-    for (palette, row, own) in [
-        (colours.baby, SpriteRow::BABY, &content.baby.0),
-        (colours.door, SpriteRow::RIDLEY_DOOR, &content.door.0),
-        (colours.ridley, SpriteRow::CERES_DOORS, &BLACK),
-    ] {
-        match palette {
-            GoalColours::RoomContent => set(goal, row, 0, own),
-            GoalColours::BlackButFirst => set(goal, row, 1, &BLACK),
-        }
     }
 }
 
