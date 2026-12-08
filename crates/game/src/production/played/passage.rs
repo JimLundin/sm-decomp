@@ -11,7 +11,7 @@ use types::{Pair, Parts};
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Room {
     pub id: data::id::RoomId,
-    pub area: data::room::Area,
+    pub area: types::Area,
     pub entered_through: Option<types::DoorwayId>,
     pub tileset: Option<data::id::TilesetId>,
     pub entry: shaft_entry::State,

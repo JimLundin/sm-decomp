@@ -135,7 +135,8 @@ pub(super) fn room(
         .map_err(|_| data_failure(None, "played room graphics"))?;
     let played = played::passage::Room {
         id: room.id,
-        area: room.place.area,
+        area: types::Area::try_from(room.place.area)
+            .map_err(|_| data_failure(None, "played room area"))?,
         entered_through: entrance,
         tileset,
         entry: crate::replay::shaft_entry::seeded(record)?,

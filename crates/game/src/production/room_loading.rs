@@ -282,7 +282,7 @@ fn built(
         .start_placements(&placements)
         .map_err(LoadFault::Placement)?;
     let content = loader::room_content(room);
-    let packed_slopes = shaft_entry::packed_slopes(level.into_iter().map(|block| block.kind));
+    let packed_slopes = loader::packed_slopes(&level, width).map_err(LoadFault::Content)?;
     let camera = CameraInputs {
         screens: blocks.screens.kinds.iter().copied().map(screen).collect(),
         size: [room.size.width, room.size.height].map(u16::from),
@@ -290,7 +290,7 @@ fn built(
     };
     Ok(Room {
         id: room.id,
-        area: room.place.area,
+        area: types::Area::try_from(room.place.area).map_err(LoadFault::Area)?,
         entered_through,
         tileset: Some(version.tileset),
         entry: shaft_entry::State {
@@ -411,9 +411,10 @@ fn entered_room(world: &World, through: DoorwayId) -> Result<data::id::RoomId, L
         .ok_or(LoadFault::Room(through))
 }
 
-pub fn area_entered(world: &World, through: DoorwayId) -> Result<Area, LoadFault> {
+pub fn area_entered(world: &World, through: DoorwayId) -> Result<types::Area, LoadFault> {
     let room = entered_room(world, through)?;
-    Ok(world.room(room).ok_or(LoadFault::Room(through))?.place.area)
+    let area = world.room(room).ok_or(LoadFault::Room(through))?.place.area;
+    types::Area::try_from(area).map_err(LoadFault::Area)
 }
 
 pub fn arrival(world: &World, through: DoorwayId) -> Result<rooms::doors::Arrival, LoadFault> {

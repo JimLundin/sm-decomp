@@ -26,7 +26,7 @@ pub(super) fn figure() -> Figure {
 fn room() -> passage::Room {
     passage::Room {
         id: data::assets::world::rooms::CERES_ELEVATOR_ROOM,
-        area: data::room::Area::Ceres,
+        area: types::Area::Ceres,
         entered_through: None,
         tileset: None,
         entry: crate::production::shaft_entry::State::default(),
