@@ -140,9 +140,13 @@ pub(super) fn room(
         entered_through: entrance,
         tileset,
         entry: crate::replay::shaft_entry::seeded(record)?,
-        geometry: inputs.geometry.clone(),
-        places: tilemap::Places::default(),
-        screens: screens(seed)?,
+        blocks: tilemap::State {
+            cells: inputs.geometry.cells().clone(),
+            places: tilemap::Places::default(),
+            screens: screens(seed)?,
+        },
+        content: inputs.geometry.content().clone(),
+        enemies: inputs.geometry.enemies().to_vec(),
         camera: connected::camera_room(seed)?,
     };
     let held = Room {
@@ -289,7 +293,8 @@ pub(super) fn door_reached(
     through: types::DoorwayId,
 ) -> Result<rooms::doors::Door, Outcome> {
     let bad = || data_failure(None, "played room doors");
-    let door_cells = room_loading::door_cells(world, room.id, &room.geometry).map_err(|_| bad())?;
+    let door_cells = room_loading::door_cells(world, room.id, &room.blocks.cells, &room.content)
+        .map_err(|_| bad())?;
     let cell = door_cells
         .iter()
         .find(|door| {

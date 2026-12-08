@@ -491,11 +491,11 @@ impl<'a> Run<'a> {
         let (ceres_doors, owns_roster) = if awaiting_actors {
             (Vec::new(), false)
         } else {
-            ceres_doors::seed_with_roster(&seed.wram, seeded.geometry.enemies(), pending.is_some())?
+            ceres_doors::seed_with_roster(&seed.wram, &seeded.enemies, pending.is_some())?
         };
         if owns_roster {
-            seeded.geometry.set_enemies(Vec::new());
-            room.inputs.geometry = seeded.geometry.clone();
+            seeded.enemies = Vec::new();
+            room.inputs.geometry.set_enemies(Vec::new());
         }
         let mut room_video = played::room_video::RoomVideo::default();
         let station = station::seed(&seed.wram, ceres_doors, room.ceres)?;
@@ -1157,7 +1157,7 @@ impl<'a> Run<'a> {
             let room = &self.state.passage.room;
             actual.extend(super::shaft_entry::fields(
                 &room.entry,
-                room.geometry.cells(),
+                &room.blocks.cells,
                 &self.slopes,
             )?);
             platform::compare_shaft_background(

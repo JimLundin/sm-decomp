@@ -206,11 +206,13 @@ impl DoorCase {
 
     fn check_contacts(&self, rooms: &Rooms, live: &passage::Room, expected: &[Contact]) {
         use types::{Block, GridCell, Span, World};
-        let marked = room_loading::door_cells(&rooms.world, live.id, &live.geometry).unwrap();
+        let marked =
+            room_loading::door_cells(&rooms.world, live.id, &live.blocks.cells, &live.content)
+                .unwrap();
         assert_eq!(self.asks.len(), expected.len());
         for (&[x, y], expected) in self.asks.iter().zip(expected) {
             let at = GridCell::new(x, y).unwrap();
-            let block = live.geometry.span(Span::one(at))().unwrap();
+            let block = super::geometry(live).span(Span::one(at))().unwrap();
             let (material, exit) = match expected {
                 Contact::Exit((material, id)) => (*material, Some(*id)),
                 Contact::Cell([material]) => (*material, None),
@@ -244,7 +246,7 @@ impl DoorCase {
             .iter()
             .find(|a| a.name == expected.approach)
             .unwrap();
-        let (samus, reached) = approach.travel(&live.geometry, &self.motion);
+        let (samus, reached) = approach.travel(&super::geometry(live), &self.motion);
         let contacts: Vec<_> = reached
             .iter()
             .filter(|touch| {
@@ -264,7 +266,9 @@ impl DoorCase {
                 .iter()
                 .all(|touch| touch.way == types::Way::Move(Heading::Right))
         );
-        let marked = room_loading::door_cells(&rooms.world, live.id, &live.geometry).unwrap();
+        let marked =
+            room_loading::door_cells(&rooms.world, live.id, &live.blocks.cells, &live.content)
+                .unwrap();
         let play = rooms::doors::FrameOfPlay {
             reached: &reached,
             door_cells: &marked,
@@ -419,10 +423,8 @@ impl Approach {
     }
 }
 
-fn replace(world: &mut MovementWorld, point: Cell, kind: types::room_cell::CellKind) {
-    let mut cells = world.cells().clone();
+fn replace(cells: &mut tilemap::RoomCells, point: Cell, kind: types::room_cell::CellKind) {
     cells.get_mut(point).unwrap().kind = kind;
-    *world = MovementWorld::new(cells, world.content().clone(), world.enemies().to_vec()).unwrap();
 }
 
 pub(super) fn run(case: &DoorCase) {
@@ -438,7 +440,7 @@ pub(super) fn run(case: &DoorCase) {
         }
         if let Some(at) = stage.seal {
             replace(
-                &mut live.geometry,
+                &mut live.blocks.cells,
                 cell(at),
                 types::room_cell::CellKind::Solid,
             );
@@ -449,14 +451,14 @@ pub(super) fn run(case: &DoorCase) {
         if stage.restore {
             let mut fresh = super::load(&rooms).unwrap();
             case.check_contacts(&rooms, &fresh, &stage.fresh.as_ref().unwrap().contacts);
-            assert_ne!(fresh.geometry, live.geometry);
+            assert_ne!(fresh.blocks.cells, live.blocks.cells);
             fresh.restore(checkpoint.as_ref().unwrap()).unwrap();
-            assert_eq!(fresh.geometry, live.geometry);
+            assert_eq!(fresh.blocks.cells, live.blocks.cells);
             live = fresh;
         }
         if let Some(at) = stage.unseal {
             replace(
-                &mut live.geometry,
+                &mut live.blocks.cells,
                 cell(at),
                 types::room_cell::CellKind::Door,
             );

@@ -30,9 +30,13 @@ fn room() -> passage::Room {
         entered_through: None,
         tileset: None,
         entry: crate::production::shaft_entry::State::default(),
-        geometry: empty_world(),
-        places: tilemap::Places::default(),
-        screens: crate::production::tests::screens(),
+        blocks: tilemap::State {
+            cells: empty_world().cells().clone(),
+            places: tilemap::Places::default(),
+            screens: crate::production::tests::screens(),
+        },
+        content: crate::production::tests::content(),
+        enemies: Vec::new(),
         camera: ::camera::Room::new(
             vec![types::ScreenKind::Open; 4],
             types::Pair { x: 2, y: 2 },
@@ -576,7 +580,7 @@ fn grounded() -> State {
     state.samus.figure.pose = samus.pose;
     state.samus.last_draw_jump = JumpButton::Held;
     let room = &mut state.passage.room;
-    room.geometry = crate::production::tests::terrain(
+    room.blocks.cells = crate::production::tests::terrain_cells(
         16,
         (0..16 * 16).map(|index| {
             if index < 16 * 8 {

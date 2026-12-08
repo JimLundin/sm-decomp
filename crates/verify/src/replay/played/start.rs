@@ -96,7 +96,12 @@ pub(super) fn admit(
         carried.health.energy.whole,
         progress.inventory.items_switched_on,
         types::Set::default(),
-        state.passage.room.geometry.clone(),
+        game::production::world::MovementWorld::new(
+            state.passage.room.blocks.cells.clone(),
+            state.passage.room.content.clone(),
+            state.passage.room.enemies.clone(),
+        )
+        .map_err(|_| bad())?,
         crate::replay::connected::camera_input(&admitting.wram)?,
         carried.camera_frame,
     );

@@ -1,7 +1,7 @@
 use super::station::Contact;
 use super::{Content, Fault, Rules};
 use crate::production::connected::inputs::Inputs;
-use crate::production::world::Refusal;
+use crate::production::world::{Refusal, Terrain};
 use core::num::Wrapping;
 use player::movement::{JumpButton, Outcome};
 use player::pose::Pose;
@@ -86,7 +86,12 @@ impl super::State {
         blocking: &[types::Hitbox],
         (hit, energy): (Option<Contact>, types::WholeEnergy),
     ) -> Result<PlayerReport, Fault> {
-        let world = super::ceres_doors::WithDoors::new(&self.passage.room.geometry, blocking);
+        let room = &self.passage.room;
+        let terrain = Terrain {
+            cells: &room.blocks.cells,
+            content: &room.content,
+        };
+        let world = super::ceres_doors::WithDoors::new(terrain, &room.enemies, blocking);
         self.samus
             .frame(
                 &PlayerFrame {
@@ -108,7 +113,9 @@ pub fn step_getaway(
     content: TurnContent<'_>,
 ) -> Result<Outcome, Fault> {
     let blocking = super::ceres_doors::blocking(doors, &actors::ceres::Rules::default());
-    let world = super::ceres_doors::WithDoors::new(&inputs.geometry, &blocking);
+    let geometry = &inputs.geometry;
+    let world =
+        super::ceres_doors::WithDoors::new(geometry.terrain(), geometry.enemies(), &blocking);
     let her = state
         .frame(
             &PlayerFrame {

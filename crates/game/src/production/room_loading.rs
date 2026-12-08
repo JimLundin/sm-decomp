@@ -1,6 +1,6 @@
 use super::played::passage::{ActorFetch, Room};
 use super::shaft_entry;
-use super::world::MovementWorld;
+use super::world::Terrain;
 use crate::content::loader;
 use ::actors::ceres::{
     CeresDoor, CeresRidley, ColourSet, DoorColours, DoorEntry, DoorKind, DoorPalette,
@@ -283,6 +283,12 @@ fn built(
         .start_placements(&placements)
         .map_err(LoadFault::Placement)?;
     let content = loader::room_content(room);
+    Terrain {
+        cells: &blocks.cells,
+        content: &content,
+    }
+    .validate()
+    .map_err(|_| LoadFault::Geometry)?;
     let packed_slopes = loader::packed_slopes(&level, width).map_err(LoadFault::Content)?;
     let camera = camera::Room::new(
         blocks.screens.kinds.to_vec(),
@@ -305,10 +311,9 @@ fn built(
             packed_slopes,
             ..shaft_entry::State::default()
         },
-        geometry: MovementWorld::new(blocks.cells, content, Vec::new())
-            .map_err(|_| LoadFault::Geometry)?,
-        places: blocks.places,
-        screens: blocks.screens,
+        blocks,
+        content,
+        enemies: Vec::new(),
         camera,
     })
 }
@@ -387,10 +392,11 @@ fn placements(
 pub fn door_cells(
     world: &World,
     here: data::id::RoomId,
-    geometry: &MovementWorld,
+    cells: &tilemap::RoomCells,
+    content: &tilemap::RoomContent,
 ) -> Result<Vec<DoorCell>, LoadFault> {
     world.room(here).ok_or(LoadFault::NotInWorld(here))?;
-    DoorCell::of_room(geometry.cells(), geometry.content(), |exit| {
+    DoorCell::of_room(cells, content, |exit| {
         items_dark(world, entered_room(world, exit)?)
     })
     .map_err(|unlisted| match unlisted {
