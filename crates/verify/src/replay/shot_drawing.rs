@@ -1,9 +1,7 @@
 use super::index::{Case, FixtureFile, InputProvider};
 use super::readers::Tape;
 use super::{compare::Observation, data_failure, result::Outcome, weapons};
-use enemy_interactions::{
-    Centre, ContactBox, ContactConditions, DoorContact, ProtectionFrames, Radii,
-};
+use collision::{Centre, ContactBox, ContactConditions, DoorContact, ProtectionFrames, Radii};
 use game::{
     production::{
         AdvanceInput,

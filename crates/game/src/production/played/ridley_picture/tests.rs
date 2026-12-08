@@ -2,7 +2,7 @@ use super::Figures;
 use crate::intent::SpriteDraw;
 use crate::production::played::station::Enemies;
 use crate::production::played::tests::{content, state};
-use boss_ceres_ridley::{BabyLook, HisPicture, RoomAsDrawn};
+use actors::ceres::{BabyLook, HisPicture, RoomAsDrawn};
 use core::num::Wrapping;
 use data::assets::ridley_picture::{Art, BodyLooks};
 use data::spritemap::{ExtendedMap, ExtendedPiece, SpriteAttributes, Spritemap, SpritemapEntry};
@@ -90,9 +90,9 @@ fn without_ridley_only_her_picture_is_written() {
     };
     let picture = HisPicture {
         parts: None,
-        order: boss_ceres_ridley::FightPictureStage::Fighting.order(false),
+        order: actors::ceres::FightPictureStage::Fighting.order(false),
         body: None,
-        baby: Some(boss_ceres_ridley::Drawn {
+        baby: Some(actors::ceres::Drawn {
             look: BabyLook::First,
             position: Pair {
                 x: Wrapping(0),

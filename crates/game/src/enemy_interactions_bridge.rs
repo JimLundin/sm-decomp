@@ -1,4 +1,4 @@
-use enemy_interactions as contact;
+use collision as contact;
 use projectiles as beam;
 
 #[must_use]

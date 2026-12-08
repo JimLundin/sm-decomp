@@ -9,7 +9,7 @@ description = "Record and input admission, the indexed production replay runner 
 [dependencies]
 sound = { path = "../clean/sound" }
 canonical = { path = "../canonical" }
-boss_ceres_ridley = { path = "../clean/boss_ceres_ridley" }
+actors = { path = "../clean/actors" }
 tilemap = { path = "../clean/tilemap" }
 camera = { path = "../clean/camera" }
 hud = { path = "../clean/hud" }
@@ -20,7 +20,7 @@ save_files = { path = "../clean/save_files" }
 player = { path = "../clean/player" }
 rooms = { path = "../clean/rooms" }
 projectiles = { path = "../clean/projectiles" }
-enemy_interactions = { path = "../clean/enemy_interactions" }
+collision = { path = "../clean/collision" }
 scenes = { path = "../clean/scenes" }
 render = { path = "../clean/render" }
 types = { path = "../clean/types" }

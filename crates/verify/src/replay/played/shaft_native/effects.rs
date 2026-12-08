@@ -2,7 +2,7 @@
 use super::SHAFT;
 use super::{Frame, Overlay, overlay, word};
 use crate::replay::{compare::Observation, data_failure, result::Outcome};
-use boss_ceres_ridley::{
+use actors::ceres::{
     AlternatingLook, BeaconStep, Lights, OverlayTurn, RumbleBurst, RumbleParticle,
 };
 use core::num::Wrapping;

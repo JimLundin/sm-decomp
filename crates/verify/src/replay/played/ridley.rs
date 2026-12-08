@@ -3,7 +3,7 @@ pub(super) mod retreat;
 use crate::replay::compare::Observation;
 use crate::replay::result::Outcome;
 use crate::replay::ridley;
-use boss_ceres_ridley::TAIL_SEGMENTS;
+use actors::ceres::TAIL_SEGMENTS;
 use game::production::played;
 use oracle_record::FrameRecord;
 use types::{Pair, Px};

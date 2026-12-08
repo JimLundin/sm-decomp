@@ -1,8 +1,8 @@
 use super::{Fault, HudFrame, frame};
-use boss_ceres_ridley::GameFrames;
-use boss_ceres_ridley::ceres_progress::CeresDefeat;
-use boss_ceres_ridley::ceres_warning::WarningState;
-use boss_ceres_ridley::{
+use actors::ceres::GameFrames;
+use actors::ceres::ceres_progress::CeresDefeat;
+use actors::ceres::ceres_warning::WarningState;
+use actors::ceres::{
     EscapeActivation, FadeSteps, PositionedGlyph, WarningArtUpdate, WarningColourPair,
     WarningContent, WarningEnglishCell, WarningForeground, WarningInputs, WarningSheet,
     WarningStroke, step_warning, warning_schedule,
