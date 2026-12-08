@@ -3136,7 +3136,7 @@ fn every_vector_passes() {
         "{}",
         station_failures.join("\n")
     );
-    assert_eq!(file.population.len(), 9);
+    assert_eq!(file.population.len(), 10);
     let population_failures: Vec<String> = file
         .population
         .iter()

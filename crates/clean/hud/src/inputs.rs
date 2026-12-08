@@ -121,7 +121,7 @@ pub struct Controls {
     pub facing: Facing,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Room {
     pub cell: Place,
     pub blocks: Pair<u16>,

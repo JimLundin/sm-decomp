@@ -62,25 +62,6 @@ const RIDLEY_PLACED: MusicRequest = MusicRequest {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ShakeStop;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum GoalColours {
-    BlackButFirst,
-    RoomContent,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct RoomColours {
-    pub baby: GoalColours,
-    pub door: GoalColours,
-    pub ridley: GoalColours,
-}
-
-const ROOM_COLOURS: RoomColours = RoomColours {
-    baby: GoalColours::RoomContent,
-    door: GoalColours::RoomContent,
-    ridley: GoalColours::BlackButFirst,
-};
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RidleyPlacing {
     pub ridley: CeresRidley,
@@ -88,7 +69,6 @@ pub struct RidleyPlacing {
     pub music: MusicRequest,
     pub shake: ShakeStop,
     pub stage: Stage,
-    pub colours: RoomColours,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -216,7 +196,6 @@ impl CeresRidley {
             music: RIDLEY_PLACED,
             shake: ShakeStop,
             stage: Stage::Calm,
-            colours: ROOM_COLOURS,
         })
     }
 

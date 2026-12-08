@@ -1,15 +1,16 @@
+use serde::{Deserialize, Serialize};
 use types::Side;
 
 use crate::ceres::puff::VentFacing;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum CeresEntry {
     Door(DoorEntry),
     Vent(VentMount),
     Ridley,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum DoorEntry {
     Door(Side),
     RidleyDoor,
@@ -18,7 +19,7 @@ pub enum DoorEntry {
     Overlay,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum VentMount {
     Facing(VentFacing),
     ShaftLeft,

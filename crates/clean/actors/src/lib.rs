@@ -8,5 +8,6 @@ mod population;
 
 pub use clearing::Clearing;
 pub use population::{
-    ActorFamily, ActorSlot, ColourRun, Population, PopulationEntry, PopulationReply, Species,
+    ActorFamily, ActorSlot, ColourRun, FamiliesAnswer, Population, PopulationEntry,
+    PopulationReply, Species,
 };

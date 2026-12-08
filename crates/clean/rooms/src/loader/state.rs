@@ -21,15 +21,35 @@ pub struct Destination {
 pub struct ActorsPart {
     pub reached: RoomLoadProgress,
     pub given: usize,
-    pub awaiting_reply: bool,
+    pub awaiting_answer: bool,
+}
+
+impl ActorsPart {
+    pub const NOT_BEGUN: Self = Self {
+        reached: RoomLoadProgress::Setup,
+        given: 0,
+        awaiting_answer: false,
+    };
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ChosenLoad {
+    pub destination: Destination,
+    pub cursor: Cursor,
+    pub actors: ActorsPart,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum LoadStands {
+    Choosing(Cursor),
+    Loading(ChosenLoad),
+    Done(Destination),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RoomLoadState {
     pub kind: LoadKind,
-    pub destination: Option<Destination>,
-    pub cursor: Option<Cursor>,
-    pub actors: ActorsPart,
+    pub stands: LoadStands,
 }
 
 const FIRST_STEP: Cursor = Cursor {
@@ -43,13 +63,7 @@ impl RoomLoadState {
     pub const fn new(kind: LoadKind) -> Self {
         Self {
             kind,
-            destination: None,
-            cursor: Some(FIRST_STEP),
-            actors: ActorsPart {
-                reached: RoomLoadProgress::Setup,
-                given: 0,
-                awaiting_reply: false,
-            },
+            stands: LoadStands::Choosing(FIRST_STEP),
         }
     }
 }

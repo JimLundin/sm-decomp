@@ -1,15 +1,14 @@
 use actors::ActorFamily;
-use render::RowColours;
-use session::progress::{Progress, Version};
-use tilemap::{Placement, RoomCells, ScreensSize};
-use types::room_cell::{CellKind, DoorPlace, Mark};
+use render::{RowColours, SpriteRow};
+use session::progress::{Condition, EnteredRoom, Progress, RoomStates, Version};
+use tilemap::{DoorContact, Placement, RoomCells, ScreensAtStart, ScreensSize};
 use types::{DoorwayId, Pair};
 
+use crate::doors::{DoorCell, Unlisted};
 use crate::loader::content::{
     DoorwayPlan, LoaderContent, RoomPlan, StartPlacePlan, Tileset, VersionPlan, VersionScreens,
 };
 use crate::loader::request::{Entrance, RoomId, RoomLoadRefusal, RoomLoadRequest};
-use crate::loader::state::LoadKind;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Aim<'c> {
@@ -19,139 +18,226 @@ pub struct Aim<'c> {
     pub place: Option<&'c StartPlacePlan>,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
+pub struct BuiltRoom {
+    pub cells: RoomCells,
+    pub screens: ScreensAtStart,
+    pub camera: camera::Room,
+    pub door_cells: Vec<DoorCell>,
+}
+
+#[derive(Clone, Debug)]
 pub struct Resolved<'c> {
     pub version: &'c VersionPlan,
     pub tileset: &'c Tileset,
     pub beam: &'c RowColours,
-    pub size: ScreensSize,
+    pub species_rows: Vec<(SpriteRow, &'c RowColours)>,
+    pub built: BuiltRoom,
 }
 
-const fn refuse_if(refused: bool, refusal: RoomLoadRefusal) -> Result<(), RoomLoadRefusal> {
+pub const fn refuse_if(refused: bool, refusal: RoomLoadRefusal) -> Result<(), RoomLoadRefusal> {
     if refused { Err(refusal) } else { Ok(()) }
 }
 
-pub fn aim(
-    kind: LoadKind,
+pub fn doorway(
     content: &LoaderContent,
-    other_doorway: bool,
-) -> Result<Aim<'_>, RoomLoadRefusal> {
-    let (asked, entrance) = match kind {
-        LoadKind::Passage(doorway) => (None, Entrance::Doorway(doorway)),
-        LoadKind::Start(RoomLoadRequest::Into { room, entrance }) => (Some(room), entrance),
-        LoadKind::Start(RoomLoadRequest::Named(start)) => {
-            let named = content.named_starts[start].ok_or(RoomLoadRefusal::UnsupportedStart)?;
-            (Some(named.room), Entrance::Place(named.place))
+    id: DoorwayId,
+) -> Result<(DoorwayId, &DoorwayPlan), RoomLoadRefusal> {
+    content
+        .doorways
+        .get(&id)
+        .map(|plan| (id, plan))
+        .ok_or(RoomLoadRefusal::UnknownDoorway)
+}
+
+fn room(content: &LoaderContent, id: RoomId) -> Result<&RoomPlan, RoomLoadRefusal> {
+    content.rooms.get(&id).ok_or(RoomLoadRefusal::UnknownRoom)
+}
+
+impl<'c> Aim<'c> {
+    pub fn through(
+        doorway: (DoorwayId, &'c DoorwayPlan),
+        content: &'c LoaderContent,
+    ) -> Result<Self, RoomLoadRefusal> {
+        let room_id = doorway.1.room;
+        Ok(Self {
+            room_id,
+            room: room(content, room_id)?,
+            doorway: Some(doorway),
+            place: None,
+        })
+    }
+
+    pub fn start(
+        request: RoomLoadRequest,
+        content: &'c LoaderContent,
+    ) -> Result<Self, RoomLoadRefusal> {
+        let (room_id, entrance) = match request {
+            RoomLoadRequest::Into { room, entrance } => (room, entrance),
+            RoomLoadRequest::Named(start) => {
+                let named = content.named_starts[start].ok_or(RoomLoadRefusal::UnsupportedStart)?;
+                (named.room, Entrance::Place(named.place))
+            }
+        };
+        let plan = content.rooms.get(&room_id);
+        let place = match entrance {
+            Entrance::Doorway(_) => None,
+            Entrance::Place(place) => plan.and_then(|plan| plan.start_place(place)),
+        };
+        let entered_by = match entrance {
+            Entrance::Doorway(id) => Some(id),
+            Entrance::Place(_) => place.and_then(|place| place.doorway),
+        };
+        let entered = entered_by.map(|id| doorway(content, id)).transpose()?;
+        let plan = room(content, room_id)?;
+        let into_other = entered.is_some_and(|(_, leads)| leads.room != room_id);
+        refuse_if(into_other, RoomLoadRefusal::DoorwayIntoOtherRoom)?;
+        let place_unknown = matches!(entrance, Entrance::Place(_)) && place.is_none();
+        refuse_if(place_unknown, RoomLoadRefusal::UnknownStartPlace)?;
+        Ok(Self {
+            room_id,
+            room: plan,
+            doorway: entered,
+            place,
+        })
+    }
+
+    pub fn version(&self, run: &Progress) -> Version {
+        let conditions: Vec<Condition> = self
+            .room
+            .versions
+            .iter()
+            .map(|version| version.condition)
+            .collect();
+        let entered = EnteredRoom {
+            area: self.room.area,
+            entered_by: self.doorway.map(|(id, _)| id),
+        };
+        RoomStates {
+            conditional: &conditions,
         }
-    };
-    let place = match entrance {
-        Entrance::Doorway(_) => None,
-        Entrance::Place(place) => asked
-            .and_then(|room| content.rooms.get(&room))
-            .and_then(|room| room.start_place(place)),
-    };
-    let entered_by = match entrance {
-        Entrance::Doorway(doorway) => Some(doorway),
-        Entrance::Place(_) => place.and_then(|place| place.doorway),
-    };
-    let doorway = entered_by
-        .map(|id| {
+        .choose(run, entered)
+    }
+
+    pub fn resolve(
+        &self,
+        version: Version,
+        content: &'c LoaderContent,
+        run: &Progress,
+    ) -> Result<Resolved<'c>, RoomLoadRefusal> {
+        let plan = self
+            .room
+            .version(version)
+            .ok_or(RoomLoadRefusal::UnknownVersion)?;
+        let tileset = content
+            .tilesets
+            .get(&plan.tileset)
+            .ok_or(RoomLoadRefusal::UnknownTileset)?;
+        let species_rows = plan
+            .species
+            .iter()
+            .map(|listed| {
+                content
+                    .species
+                    .get(&listed.species)
+                    .map(|colours| (listed.row, colours))
+                    .ok_or(RoomLoadRefusal::UnknownSpecies)
+            })
+            .collect::<Result<_, _>>()?;
+        let built = self.build(plan, content)?;
+        let beam = content
+            .her
+            .beam(&run.inventory.beams_switched_on)
+            .ok_or(RoomLoadRefusal::NoBeamRow)?;
+        let part_not_taken = plan
+            .placements
+            .iter()
+            .any(|placement| matches!(placement, Placement::OtherPart));
+        refuse_if(part_not_taken, RoomLoadRefusal::PartNotTaken)?;
+        let family_not_taken = plan
+            .population
+            .iter()
+            .any(|entry| matches!(entry.family, ActorFamily::Other(_)));
+        refuse_if(family_not_taken, RoomLoadRefusal::FamilyNotTaken)?;
+        Ok(Resolved {
+            version: plan,
+            tileset,
+            beam,
+            species_rows,
+            built,
+        })
+    }
+
+    fn build(
+        &self,
+        plan: &VersionPlan,
+        content: &LoaderContent,
+    ) -> Result<BuiltRoom, RoomLoadRefusal> {
+        let Pair { x: across, y: down } = self.room.size;
+        let run = match &plan.screens {
+            VersionScreens::Table(kinds) => kinds.to_vec(),
+            VersionScreens::Own(own) => own.clone(),
+        };
+        let own_screens = usize::from(across).saturating_mul(usize::from(down));
+        let preset_off_size =
+            matches!(plan.screens, VersionScreens::Own(_)) && run.len() != own_screens;
+        refuse_if(preset_off_size, RoomLoadRefusal::ScreensNotRoomSize)?;
+        let size = Pair {
+            x: usize::from(across),
+            y: usize::from(down),
+        };
+        let camera =
+            camera::Room::new(run, size, self.room.heights).map_err(RoomLoadRefusal::CameraRoom)?;
+        let held = ScreensSize::new(across, down).ok_or(RoomLoadRefusal::ScreensNotHeld)?;
+        plan.cells
+            .hold_placements(&plan.placements)
+            .map_err(RoomLoadRefusal::PlacementOutside)?;
+        let mut cells = plan.cells.clone();
+        content
+            .slope_shapes
+            .place_packed(&mut cells, &plan.slopes)
+            .map_err(RoomLoadRefusal::SlopeNotPlaced)?;
+        let every_cell = (0..cells.cells().len()).filter_map(|count| cells.cell_at(count));
+        let contacts = cells
+            .door_contacts(&plan.blocks, every_cell)
+            .map_err(RoomLoadRefusal::DoorCellRefused)?;
+        let exit_alone = plan.blocks.doors.iter().any(|exit| {
+            !contacts.iter().any(|contact| match *contact {
+                DoorContact::NoPassage(place) | DoorContact::Passage { place, .. } => {
+                    place == exit.key
+                }
+                DoorContact::NotDoor => false,
+            })
+        });
+        refuse_if(exit_alone, RoomLoadRefusal::ExitWithoutDoorCell)?;
+        let dark_beyond = |exit| {
             content
                 .doorways
-                .get(&id)
-                .map(|plan| (id, plan))
-                .ok_or(RoomLoadRefusal::UnknownDoorway)
+                .get(&exit)
+                .map(|doorway| doorway.items_dark)
+                .ok_or(exit)
+        };
+        let door_cells = DoorCell::of_room(&cells, &plan.blocks, dark_beyond).map_err(
+            |unlisted| match unlisted {
+                Unlisted::Refused(refusal) => RoomLoadRefusal::DoorCellRefused(refusal),
+                Unlisted::Beyond(exit) => RoomLoadRefusal::ExitToUnknownDoorway(exit),
+            },
+        )?;
+        let screens = match &plan.screens {
+            VersionScreens::Table(kinds) => ScreensAtStart::Table {
+                size: held,
+                kinds: *kinds,
+            },
+            VersionScreens::Own(own) => ScreensAtStart::Preset {
+                size: held,
+                own: own.clone(),
+            },
+        };
+        Ok(BuiltRoom {
+            cells,
+            screens,
+            camera,
+            door_cells,
         })
-        .transpose()?;
-    refuse_if(other_doorway, RoomLoadRefusal::OtherDoorway)?;
-    let room_id = asked
-        .or_else(|| doorway.map(|(_, plan)| plan.room))
-        .ok_or(RoomLoadRefusal::UnknownRoom)?;
-    let room = content
-        .rooms
-        .get(&room_id)
-        .ok_or(RoomLoadRefusal::UnknownRoom)?;
-    let into_other = asked.is_some() && doorway.is_some_and(|(_, plan)| plan.room != room_id);
-    refuse_if(into_other, RoomLoadRefusal::DoorwayIntoOtherRoom)?;
-    let place_unknown = matches!(entrance, Entrance::Place(_)) && place.is_none();
-    refuse_if(place_unknown, RoomLoadRefusal::UnknownStartPlace)?;
-    Ok(Aim {
-        room_id,
-        room,
-        doorway,
-        place,
-    })
-}
-
-fn has_door_cell(cells: &RoomCells, door: DoorPlace) -> bool {
-    cells.cells().iter().any(|cell| {
-        cell.kind == CellKind::Door && matches!(cell.mark, Mark::Door(mark) if mark.door == door)
-    })
-}
-
-fn screens_not_room_size(version: &VersionPlan, size: Pair<u8>) -> bool {
-    let screens = usize::from(size.x).saturating_mul(usize::from(size.y));
-    match &version.screens {
-        VersionScreens::Table(_) => false,
-        VersionScreens::Own(own) => own.len() != screens,
     }
-}
-
-pub fn resolve<'c>(
-    aim: &Aim<'c>,
-    version: Version,
-    content: &'c LoaderContent,
-    run: &Progress,
-) -> Result<Resolved<'c>, RoomLoadRefusal> {
-    let plan = aim
-        .room
-        .version(version)
-        .ok_or(RoomLoadRefusal::UnknownVersion)?;
-    let tileset = content
-        .tilesets
-        .get(&plan.tileset)
-        .ok_or(RoomLoadRefusal::UnknownTileset)?;
-    let unknown_species = plan
-        .species
-        .iter()
-        .any(|listed| !content.species.contains_key(&listed.species));
-    refuse_if(unknown_species, RoomLoadRefusal::UnknownSpecies)?;
-    let Pair { x: across, y: down } = aim.room.size;
-    refuse_if(
-        screens_not_room_size(plan, aim.room.size),
-        RoomLoadRefusal::ScreensNotRoomSize,
-    )?;
-    let size = ScreensSize::new(across, down).ok_or(RoomLoadRefusal::CameraRoom)?;
-    let outside = plan
-        .placements
-        .iter()
-        .filter_map(Placement::cell)
-        .any(|cell| plan.cells.get(cell).is_none());
-    refuse_if(outside, RoomLoadRefusal::PlacementOutside)?;
-    let exit_alone = plan
-        .blocks
-        .doors
-        .iter()
-        .any(|exit| !has_door_cell(&plan.cells, exit.key));
-    refuse_if(exit_alone, RoomLoadRefusal::ExitWithoutDoorCell)?;
-    let beam = content
-        .her
-        .beam(&run.inventory.beams_switched_on)
-        .ok_or(RoomLoadRefusal::NoBeamRow)?;
-    let part_not_taken = plan
-        .placements
-        .iter()
-        .any(|placement| matches!(placement, Placement::OtherPart));
-    refuse_if(part_not_taken, RoomLoadRefusal::PartNotTaken)?;
-    let family_not_taken = plan
-        .population
-        .iter()
-        .any(|resident| matches!(resident.family, ActorFamily::Other(_)));
-    refuse_if(family_not_taken, RoomLoadRefusal::FamilyNotTaken)?;
-    Ok(Resolved {
-        version: plan,
-        tileset,
-        beam,
-        size,
-    })
 }

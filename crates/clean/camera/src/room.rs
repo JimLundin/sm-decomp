@@ -1,10 +1,11 @@
 use core::num::Wrapping;
 
+use serde::{Deserialize, Serialize};
 use types::{Pair, Px, ScreenKind};
 
 pub(crate) const SCREEN: Px = Wrapping(256);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Heights {
     pub while_not_rising: Px,
     pub while_rising: Px,
@@ -20,14 +21,14 @@ impl Heights {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub enum RoomError {
     MissingScreens,
     NoScreens,
     TooLarge,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Room {
     width: usize,
     pub(crate) last: Pair<Px>,

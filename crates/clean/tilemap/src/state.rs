@@ -35,17 +35,15 @@ impl State {
     }
 
     pub fn start_placements(&mut self, placements: &[Placement]) -> Result<(), Refused> {
-        let outside = placements
-            .iter()
-            .filter_map(Placement::cell)
-            .find(|&cell| self.cells.get(cell).is_none());
-        if let Some(cell) = outside {
-            return Err(Refused::OutsideTheRoom(cell));
-        }
+        self.cells.hold_placements(placements)?;
+        self.lay_placements(placements);
+        Ok(())
+    }
+
+    pub fn lay_placements(&mut self, placements: &[Placement]) {
         for placement in placements {
             self.place(placement);
         }
-        Ok(())
     }
 
     fn place(&mut self, placement: &Placement) {
@@ -174,6 +172,16 @@ impl State {
                 },
             ),
         })
+    }
+}
+
+impl RoomCells {
+    pub fn hold_placements(&self, placements: &[Placement]) -> Result<(), Refused> {
+        let outside = placements
+            .iter()
+            .filter_map(Placement::cell)
+            .find(|&cell| self.get(cell).is_none());
+        outside.map_or(Ok(()), |cell| Err(Refused::OutsideTheRoom(cell)))
     }
 }
 
