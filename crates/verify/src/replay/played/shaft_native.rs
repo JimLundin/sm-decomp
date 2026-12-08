@@ -6,7 +6,7 @@ use super::Frame;
 #[cfg(test)]
 use super::{Sources, open_rows, read_lock};
 use crate::replay::{compare::Observation, data_failure, result::Outcome};
-use boss_ceres_ridley::{BurstPoint, ShaftOverlayPhase};
+use actors::ceres::{BurstPoint, ShaftOverlayPhase};
 use game::production::played::{Outputs, State};
 use oracle_record::FrameRecord;
 
@@ -221,7 +221,7 @@ fn vent_slots(
         .rest
         .iter()
         .enumerate()
-        .filter(|(_, actor)| matches!(actor, boss_ceres_ridley::RoomActor::Vent))
+        .filter(|(_, actor)| matches!(actor, actors::ceres::RoomActor::Vent))
         .map(move |(index, _)| first.saturating_add(index))
 }
 
@@ -252,7 +252,7 @@ pub(super) fn actual(state: &State, outputs: Option<&Outputs>) -> Vec<Observatio
         overlay,
         Rotation {
             turning: rotation.active,
-            forward: rotation.direction == boss_ceres_ridley::TiltDirection::Forward,
+            forward: rotation.direction == actors::ceres::TiltDirection::Forward,
             sample: u16::try_from(rotation.next).unwrap_or(u16::MAX),
             hold: rotation.hold,
             matrix: rotation.view.matrix,
@@ -306,7 +306,7 @@ fn check_placement(
     before: &FrameRecord,
     installed: &FrameRecord,
 ) -> Result<(), Outcome> {
-    use boss_ceres_ridley::Stage;
+    use actors::ceres::Stage;
     use core::num::Wrapping;
     use data::assets::world::doorways::FALLING_TILE_TO_ELEVATOR;
     use game::production::room_loading;
@@ -347,9 +347,9 @@ fn check_placement(
             .and_then(|field| field.read(&installed.wram))
             .map_err(|_| data_failure(Some(installed.index), "shaft mount tag"))?;
         let expected = match vent.facing {
-            boss_ceres_ridley::VentFacing::Left => 4,
-            boss_ceres_ridley::VentFacing::Right => 5,
-            boss_ceres_ridley::VentFacing::Up | boss_ceres_ridley::VentFacing::Down => {
+            actors::ceres::VentFacing::Left => 4,
+            actors::ceres::VentFacing::Right => 5,
+            actors::ceres::VentFacing::Up | actors::ceres::VentFacing::Down => {
                 panic!("shaft vent slot {slot} has nonhorizontal facing")
             }
         };
@@ -365,7 +365,7 @@ fn check_placement(
     );
     for (slot, vent) in (2..).zip(vents) {
         shared_random::advance_random(&mut random);
-        let boss_ceres_ridley::VentPhase::Placed(wait) = vent.phase else {
+        let actors::ceres::VentPhase::Placed(wait) = vent.phase else {
             panic!("shaft vent slot {slot} has already run");
         };
         assert_eq!(

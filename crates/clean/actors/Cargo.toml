@@ -1,0 +1,24 @@
+[package]
+name = "actors"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The room's actors: the Ceres station's family and the shaft's actor clocks and effect slots, built from their behaviour specs"
+
+[dependencies]
+render = { path = "../render" }
+sound = { path = "../sound" }
+types = { path = "../types" }
+enum-map.workspace = true
+serde = { workspace = true, features = ["derive"] }
+
+[dev-dependencies]
+toml.workspace = true
+vector_file = { path = "../../vector_file" }
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true

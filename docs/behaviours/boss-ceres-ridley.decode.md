@@ -615,7 +615,7 @@ Sprite palette 1 is drawn by none of his sprites in 0006 (OAM at 620 and 700 use
 4. The importer brings in the eye's step table (`$E269`, to its `FFh` before the eye's sets),
    the eye's 16 colour sets (`$E2AA`) and the body's 16 colour sets (`$E30A`) as content of
    Ceres Ridley; no ROM bytes in the vectors or the crate.
-5. The vector harness, `crates/clean/boss_ceres_ridley/tests/vectors.rs`, parses the F- form
+5. The vector harness, `crates/clean/actors/tests/boss_ceres_ridley_vectors.rs`, parses the F- form
    (`content`, the new phases and `ridley_after` fields).
 
 Played alone, room 6 (`chain-any-0006-E0B5`) holds through cut 538, the eye's first 26 of its 64
@@ -756,9 +756,9 @@ sound, `$D2AA`, needs 8 or more), the whip targets.
    moving the read to the frame's start changes no played outcome. It is the integrator's.
 2. The verify reader (`crates/verify/src/replay/ridley.rs`) decodes the tip, the segments and the
    curl, and the hit from `18A8`/`0A54`/`18AA` as above.
-3. The vector harness, `crates/clean/boss_ceres_ridley/tests/vectors.rs`, parses the T- fields
-   (`ridley.curl`, `her`, `ridley_after.curl`, `tail`, `hit`, `rules.tail_reach`); until it does, its
-   `deny_unknown_fields` rejects the file.
+3. The vector harness, `crates/clean/actors/tests/boss_ceres_ridley_vectors.rs`, parses the
+   T- fields (`ridley.curl`, `her`, `ridley_after.curl`, `tail`, `hit`, `rules.tail_reach`);
+   until it does, its `deny_unknown_fields` rejects the file.
 
 With part 4a, S4's knockback and samus-appearance's hurt colours, the played run's stop moves
 from 609 to 867, his take-off (part 4c).
@@ -913,7 +913,7 @@ runs the 48 L- vectors: 48 of 48 agree.
    same outcome with 0 as with the game's count.
 2. The verify reader (`crates/verify/src/replay/ridley.rs`) decodes the new phases, the
    take-off's figure from `0F92`/`0F94`, the speeds, fractions, `7E7800` and `7E783E`.
-3. The vector harness, `crates/clean/boss_ceres_ridley/tests/vectors.rs`, parses the L- form;
+3. The vector harness, `crates/clean/actors/tests/boss_ceres_ridley_vectors.rs`, parses the L- form;
    until it does, its `deny_unknown_fields` rejects the file.
 
 Played alone with this piece, the run would still lack his tail in flight: the first flight
@@ -2032,7 +2032,7 @@ draw is in the frame. `05E5` at cut 6 is the drawn number `CDA7`, not the frame'
 - The game copy to delete: `station.rs` `enemies`, `vent_turn`, `Enemies::contact`,
   `place_backdrop`, `retire_before`, `ran`, `passed`; `ceres_doors.rs` `run`, `WithDoors`;
   `ridley.rs` `finish_getaway`, `apply_getaway` and the colour sequence in `run`. A clean
-  station run in `boss_ceres_ridley` returns the turns' results in order (§22.3), the shake
+  station run in `actors::ceres` returns the turns' results in order (§22.3), the shake
   under way, the hit, the blocking boxes, the colours and the flyby's effects; game carries
   them out.
 

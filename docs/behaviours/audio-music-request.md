@@ -55,8 +55,8 @@ reply shape, in its clean crate, and game's conversions between them:
   tests/screens_explosion_vectors.rs, tests/screens_flight_vectors.rs,
   tests/screens_intro_two_part_frame.rs, tests/screens_intro_vectors.rs,
   tests/screens_title_vectors.rs);
-- `boss_ceres_ridley`: `FightMusic` (src/ridley_phase.rs), `MusicStop` (src/ridley.rs) and
-  `EscapeTrack` (src/warning.rs), their exports (src/lib.rs) and tests/support/warning.rs;
+- `actors`: `FightMusic` (src/ceres/ridley_phase.rs), `MusicStop` (src/ceres/ridley.rs) and
+  `EscapeTrack` (src/ceres/warning.rs), their exports (src/ceres.rs) and tests/support/warning.rs;
 - `game`: the front end's `Sound::IntroMusic` and its title and intro music (src/production/
   played/front_end.rs, front_end/cartridge.rs, front_end/intro.rs, front_end/tests.rs); the
   wiring that turns each request above into the audio side's input and supplies `TrackReply`

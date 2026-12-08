@@ -2,7 +2,7 @@ use crate::exact::oam::HIDDEN_Y;
 use crate::intent::{ScreenPoint, SpriteDraw};
 use crate::production::sprite_budget::Refusal;
 use crate::state::video::NmiBatch;
-use boss_ceres_ridley::{PuffFigure, VentFacing};
+use actors::ceres::{PuffFigure, VentFacing};
 use data::assets::{actors::SpriteRow, shaft::VentPictures};
 use render::budget::Placing;
 

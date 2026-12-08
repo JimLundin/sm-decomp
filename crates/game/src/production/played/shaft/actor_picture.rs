@@ -1,17 +1,15 @@
-use boss_ceres_ridley::{
-    MountedVent, MountedVentParticipation, OverlayTurn, PuffFigure, VentFacing,
-};
-use enemy_interactions::actor::{ActorClock, ActorDrawVisit, Participation, ShaftActor};
-use enemy_interactions::picture::{
+use actors::actor::{ActorClock, ActorDrawVisit, Participation, ShaftActor};
+use actors::ceres::picture::{
     Displacement, DrawView, FigureId, FigureRequest, PlacementSlot, PreScrollView, RoomPoint,
 };
+use actors::ceres::{MountedVent, MountedVentParticipation, OverlayTurn, PuffFigure, VentFacing};
 use serde::{Deserialize, Serialize};
 use types::{Pair, Px};
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct VentClock {
     pub slot: u16,
-    pub(super) clock: enemy_interactions::actor::ActorClock,
+    pub(super) clock: actors::actor::ActorClock,
 }
 
 impl VentClock {
@@ -97,7 +95,7 @@ impl ActorPictures {
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Clocks {
-    pub(super) overlay: enemy_interactions::actor::ActorClock,
+    pub(super) overlay: actors::actor::ActorClock,
     pub vents: Vec<VentClock>,
 }
 

@@ -1,7 +1,7 @@
 use crate::production::played::Fault;
 use crate::production::played::tests::{content, play, play_with, state};
 use crate::production::tests::fixtures;
-use boss_ceres_ridley::{PadAndCover, Stage};
+use actors::ceres::{PadAndCover, Stage};
 use core::num::Wrapping;
 use rooms::doors::{Doors, FadeTime, Passage};
 use types::{Pair, Parts};
@@ -13,11 +13,11 @@ fn on_the_pad(wait: u16) -> PadAndCover {
             x: her.x.pixel(),
             y: her.y.pixel(),
         },
-        &boss_ceres_ridley::Rules::default(),
+        &actors::ceres::Rules::default(),
     )
     .pad_and_cover;
     if let Some(pad) = placed.pad.as_mut() {
-        pad.wait = boss_ceres_ridley::PadWait::new(wait).unwrap();
+        pad.wait = actors::ceres::PadWait::new(wait).unwrap();
     }
     placed
 }
@@ -62,14 +62,14 @@ fn with_the_shafts_overlay_the_beacon_sets_its_colours_from_the_count_of_finishe
     }
     content.rooms.actors.beacon = beacon;
     let mut shaft = state(Vec::new());
-    shaft.station.actors.head = Some(boss_ceres_ridley::HeadActor::Overlay);
+    shaft.station.actors.head = Some(actors::ceres::HeadActor::Overlay);
     shaft.frame.finished_frames = 24;
     let outputs = play_with(&mut shaft, &content, types::Buttons::default(), Stage::Calm).unwrap();
     assert_eq!(
         outputs
             .lights
             .and_then(|lights| lights.beacon)
-            .map(boss_ceres_ridley::BeaconStep::place),
+            .map(actors::ceres::BeaconStep::place),
         Some(3)
     );
     let first = data::assets::actors::BeaconColours::FIRST;
@@ -100,7 +100,7 @@ fn the_beacon_shows_before_the_fade_in_takes_its_step_and_not_once_the_fade_out_
     };
     let fading = |phase| {
         let mut shaft = state(Vec::new());
-        shaft.station.actors.head = Some(boss_ceres_ridley::HeadActor::Overlay);
+        shaft.station.actors.head = Some(actors::ceres::HeadActor::Overlay);
         shaft.passage.doors = Doors::Passing(Passage {
             phase,
             door: rooms::doors::Door {

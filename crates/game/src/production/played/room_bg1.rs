@@ -50,7 +50,7 @@ impl super::State {
             y: view.y - step.y,
         };
         if step.x.negative()
-            && self.station.stage == boss_ceres_ridley::Stage::Escape
+            && self.station.stage == actors::ceres::Stage::Escape
             && self.passage.held() == Some(data::assets::world::doorways::FALLING_TILE_TO_ELEVATOR)
         {
             self.room_video.start_shaft_bg2_scroll(starting);
