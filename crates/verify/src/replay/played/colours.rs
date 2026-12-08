@@ -37,19 +37,12 @@ fn colours(wram: &[u8], at: usize) -> Result<[render::Colour; render::PALETTE_SL
     Ok(colours)
 }
 
-/// The palette's first sprite colour: sprite set `n` is palette row `8 + n`.
 const SPRITE_COLOURS: usize = 128;
 
-/// The colours compared: every one but each sprite set's first, which a sprite never shows
-/// (LEGACY's "Sprite colours: each set's first colour").
 pub(super) fn observations(palette: &Palettes) -> [Observation; 2] {
     compared(palette, false)
 }
 
-/// The colours compared at a cut inside the original's contents work: the target's sprite sets
-/// the species, the families and her suit lay are part-way there, so only the beam's, the
-/// flashing and the common sets of the sprite target are compared (LEGACY's "a room's actors
-/// placed whole").
 pub(super) fn observations_inside_contents(palette: &Palettes) -> [Observation; 2] {
     compared(palette, true)
 }

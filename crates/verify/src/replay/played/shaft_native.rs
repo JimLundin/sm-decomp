@@ -138,8 +138,6 @@ pub(super) fn partial_palette(frame: &Frame<'_>, fade_steps: u8) -> bool {
 }
 
 const PLACED_PART: &str = "placed";
-/// Whether the overlay was placed on the cut: inside the original's contents work the engine's
-/// placing, on the work's first frame, and the original's, part-way, fall on different cuts.
 pub(super) const PLACED: &str = "shaft-actors.placed";
 
 fn fields(
@@ -486,7 +484,6 @@ fn escape_shaft_from_boot_and_room_origin() -> Result<(), Outcome> {
     for (row, first, last) in [
         ("any-power-on", 0_u64, 13237_u64),
         ("chain-any-0010-DF8D", 0, 444),
-        ("chain-any-0006-E0B5", 1690, 3075),
         ("chain-any-0006-E0B5", 1270, 3075),
     ] {
         let report = super::play(&sources, row, first, last)?;

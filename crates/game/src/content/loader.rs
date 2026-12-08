@@ -87,8 +87,6 @@ pub fn loader_content(
     })
 }
 
-/// Each actor owner is named by the sprite set the cartridge lays its colours over, so owner `n`
-/// takes set `n`; her owners take the sets the cartridge gives them.
 pub fn owner_sets() -> Result<OwnerSets, ContentFault> {
     let set = |row: SpriteRow| SpriteSet::new(row.get()).ok_or(ContentFault::SpriteRow);
     Ok(OwnerSets {
@@ -110,7 +108,6 @@ fn actor_number(row: SpriteRow) -> ActorOwner {
     ActorOwner(u16::from(row.get()))
 }
 
-/// The Ceres family's colours and the owners it lays them over.
 pub fn ceres_colours(actors: &Actors) -> Result<PopulationColourSets, ContentFault> {
     Ok(PopulationColourSets {
         doors: EnumMap::from_array([
@@ -129,7 +126,6 @@ pub fn ceres_colours(actors: &Actors) -> Result<PopulationColourSets, ContentFau
     })
 }
 
-/// The colours a sprite set shows: all of its row but the first, which shows none.
 fn seen(row: &RowColours) -> Result<SeenColours, ContentFault> {
     row.0
         .get(1..)
@@ -455,8 +451,6 @@ pub fn packed_slopes(
 }
 
 #[must_use]
-/// The room's exits: each listed door some cell of the room is placed on, by its place in the
-/// list.
 pub fn room_content(room: &world::Room) -> RoomContent {
     exits(
         room.doors

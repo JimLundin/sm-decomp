@@ -318,7 +318,6 @@ pub(super) fn door_reached(
     .ok_or_else(bad)
 }
 
-/// The seeded room's place on her map, as the HUD's mini-map reads it.
 fn map_room(room: &world::Room) -> hud::Room {
     hud::Room {
         cell: types::Pair {
@@ -332,7 +331,6 @@ fn map_room(room: &world::Room) -> hud::Room {
     }
 }
 
-/// The cartridge's version of the seeded room the run chose.
 pub(super) fn version_of<'a>(
     room: &'a world::Room,
     entered_by: Option<types::DoorwayId>,

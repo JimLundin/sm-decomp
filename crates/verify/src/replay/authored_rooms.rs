@@ -8,7 +8,10 @@ use data::assets::{
 };
 use data::id::RoomId;
 use data::level::{Block, ScrollArea};
-use game::production::{played::passage, room_loading};
+use game::production::{
+    played::{self, passage},
+    room_loading,
+};
 use serde::Deserialize;
 use serde::de::{DeserializeOwned, IgnoredAny};
 use types::DoorwayId;
@@ -125,11 +128,10 @@ fn geometry(room: &passage::Room) -> game::production::world::MovementWorld {
     .unwrap()
 }
 
-fn load(rooms: &Rooms) -> Result<passage::Room, room_loading::LoadFault> {
+fn load(rooms: &Rooms) -> Result<passage::Room, played::Fault> {
     load_through(rooms, ENTRY)
 }
 
-/// The room loader's content of the authored rooms, with no flashback rooms.
 fn loader(
     rooms: &Rooms,
 ) -> Result<rooms::loader::LoaderContent, game::content::loader::ContentFault> {
@@ -147,23 +149,16 @@ fn loader(
     game::content::loader::loader_content(rooms, flashbacks, |_| None)
 }
 
-fn load_through(
-    rooms: &Rooms,
-    through: DoorwayId,
-) -> Result<passage::Room, room_loading::LoadFault> {
+fn load_through(rooms: &Rooms, through: DoorwayId) -> Result<passage::Room, played::Fault> {
     use room_loading::LoadFault;
     use rooms::doors::RoomCall;
-    use rooms::loader::{LoadCue, LoadKind, LoadTurn, PlayRoom, RoomLoadState};
+    use rooms::loader::{LoadCue, LoadKind, LoadTurn, RoomLoadState};
 
-    let loader = loader(rooms).map_err(LoadFault::Content)?;
-    let owner_sets = game::content::loader::owner_sets().map_err(LoadFault::Content)?;
+    let content = |fault| played::Fault::Load(LoadFault::Content(fault));
+    let loader = loader(rooms).map_err(content)?;
+    let owner_sets = game::content::loader::owner_sets().map_err(content)?;
+    let ceres_colours = game::content::loader::ceres_colours(&rooms.actors).map_err(content)?;
     let progress = session::progress::Progress::default();
-    let mut room = passage::Room::before_start([types::ScreenKind::Closed; tilemap::SCREEN_COUNT])
-        .ok_or(LoadFault::Geometry)?;
-    let mut map = hud::Room {
-        cell: Pair { x: 0, y: 0 },
-        blocks: Pair { x: 0, y: 0 },
-    };
     let mut palettes = render::Palettes {
         current: render::Palette([render::Colour::BLACK; render::PALETTE_SLOTS]),
         target: render::Palette([render::Colour::BLACK; render::PALETTE_SLOTS]),
@@ -171,8 +166,17 @@ fn load_through(
     let mut random = shared_random::RandomSequence {
         number: shared_random::RandomNumber(0),
     };
-    let mut load = RoomLoadState::new(LoadKind::Passage(through));
-    let mut door_cells = Vec::new();
+    let mut turns = passage::Turns {
+        load: RoomLoadState::new(LoadKind::Passage(through)),
+        room: passage::Room::before_start([types::ScreenKind::Closed; tilemap::SCREEN_COUNT])
+            .ok_or(played::Fault::Load(LoadFault::Geometry))?,
+        map: hud::Room {
+            cell: Pair { x: 0, y: 0 },
+            blocks: Pair { x: 0, y: 0 },
+        },
+        palette: &mut palettes,
+        random: &mut random,
+    };
     for call in [
         RoomCall::LeaveRoom,
         RoomCall::BuildRoom(through),
@@ -188,27 +192,9 @@ fn load_through(
             passage_runs: types::Set::default(),
             answer: None,
         };
-        load.turn(
-            &mut PlayRoom {
-                blocks: &mut room.blocks,
-                blocks_content: &mut room.content,
-                packed_slopes: &mut room.entry.packed_slopes,
-                door_cells: &mut door_cells,
-                view: &mut room.entry.view.room,
-                camera: &mut room.camera,
-                map: &mut map,
-                area: &mut room.area,
-                palettes: &mut palettes,
-                random: &mut random,
-            },
-            &turn,
-        )
-        .map_err(LoadFault::Refused)?;
+        turns.run(&turn, Some(through), &ceres_colours, |_, _, _| Ok(()))?;
     }
-    let destination = load.ready.destination().ok_or(LoadFault::Room(through))?;
-    room.id = RoomId(destination.room.0);
-    room.entered_through = Some(through);
-    Ok(room)
+    Ok(turns.room)
 }
 
 #[test]
