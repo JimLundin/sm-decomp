@@ -293,6 +293,10 @@ impl super::State {
 
     pub(super) fn finish_passage(&mut self, exports: &Exports) {
         self.passage.doors = exports.doors;
+        if exports.report.lines_end {
+            let view = &mut self.passage.room.entry.view.room;
+            *view = rooms::shaft_entry::view::split_ended(*view);
+        }
         if exports.report.runs[rooms::doors::Activity::Blocks] {
             self.passage.room.entry.run_blocks();
         }
