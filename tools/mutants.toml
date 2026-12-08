@@ -319,13 +319,13 @@ after = "self.camera = self.camera;"
 case = "played chain-any-0003-DFD7 0 41"
 
 [[fault]]
-name = "played-contents-doors-escape-set"
+name = "played-door-goal-owner"
 rule = "boss-ceres-ridley/TheDoorsColours"
 responsibility = "played"
 file = "crates/game/src/production/room_loading.rs"
-before = "ColourSet::Calm => &actors.ceres_doors.calm,"
-after = "ColourSet::Calm => &actors.ceres_doors.escape,"
-case = "played chain-any-0003-DFD7 0 300"
+before = "DoorOwner::Doors => SpriteRow::CERES_DOORS,"
+after = "DoorOwner::Doors => SpriteRow::RIDLEY_DOOR,"
+case = "played chain-any-0003-DFD7 0 2087"
 
 [[fault]]
 name = "played-contents-fetch-lag-read"
