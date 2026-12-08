@@ -132,7 +132,7 @@ fn the_scene_is_read_where_its_code_holds_it() {
             Step::Goto(StepIndex(0)),
         ]
     );
-    let piece = scene.looks.vortex[VortexLook::Second].0[0];
+    let piece = scene.looks.vortex[VortexLook::Second].pieces()[0].offset;
     assert_eq!((piece.x(), piece.y()), (-2, -3));
 }
 

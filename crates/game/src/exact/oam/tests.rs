@@ -189,3 +189,60 @@ fn an_empty_frame_hides_every_entry_and_clears_the_high_table() {
     assert!(empty.oam.low.iter().all(|entry| entry.y == HIDDEN_Y));
     assert_eq!(empty.oam.high, [0; _]);
 }
+
+#[test]
+fn a_sprite_frame_writes_its_pieces_and_hides_the_rest() {
+    use render::budget::{Placing as Budgeted, Rules};
+    use render::piece::PieceOffset;
+    use render::sprite::{
+        SpriteClip, SpriteColourRow, SpriteColours, SpriteDrawRequest, SpriteFigure,
+        SpriteFrameOrder, SpriteLayer, SpritePicture, SpritePiece as Piece, SpritePriority,
+        SpriteRank, SpriteSize as Size, frame,
+    };
+    let figure = SpriteFigure::new(vec![Piece {
+        offset: PieceOffset::new(4, -2).unwrap(),
+        size: Size::Large,
+        picture: SpritePicture::new(0x121).unwrap(),
+        colour_row: SpriteColourRow::FIRST,
+        priority: SpritePriority::new(2).unwrap(),
+        flip: types::Flip::Down,
+    }])
+    .unwrap();
+    let request = SpriteDrawRequest {
+        layer: SpriteLayer::SceneObjects,
+        rank: SpriteRank::of::<0>(),
+        figure: &figure,
+        place: Pair { x: 296, y: 12 },
+        colours: SpriteColours::Replaced(SpriteColourRow::new(5).unwrap()),
+        art_base: SpritePicture::FIRST,
+        placing: Budgeted::Capped,
+        clip: SpriteClip::Parks,
+        window: None,
+    };
+    let sprites = frame(
+        Rules::REFERENCE,
+        &SpriteFrameOrder::ANY_OTHER_SCREEN,
+        &[request],
+    );
+    let mut batch = batch(3);
+    batch.write_sprite_frame(&sprites).unwrap();
+    let written = look(0x121, 5, 2);
+    let [tile, attributes] = SpriteAttributes {
+        flip_y: true,
+        ..written
+    }
+    .word()
+    .to_le_bytes();
+    assert_eq!(
+        batch.oam.low[0],
+        OamEntry {
+            x: 44,
+            y: 10,
+            tile,
+            attributes,
+        }
+    );
+    assert_eq!(batch.oam.high[0], 0b11);
+    assert!(batch.oam.low[1..].iter().all(|entry| entry.y == HIDDEN_Y));
+    assert_eq!(batch.sprites, SlotsUsed::NONE);
+}

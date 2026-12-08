@@ -1,12 +1,13 @@
 use crate::flight::state::{FlightStage, Scene, State, TypedLetter, WholePlace};
 use render::Colour;
-use render::budget::Draw;
+use render::budget;
 use render::light::ScreenLight;
 use render::plane::{PlaneTransform, transform};
+use render::sprite::SpriteFrame;
 use sound::{MusicReply, MusicRequest};
 
 use crate::fade_rhythm::Rules;
-use crate::flight::drawing::{DrawnSprite, budget_draws, drawn};
+use crate::flight::drawing::{DrawnSprite, drawn};
 use crate::flight::sprites::{advance_vortex, drift, rush};
 use crate::flight::stages::{StageEvents, advance};
 
@@ -57,7 +58,7 @@ pub struct FlightReport {
     pub origin: WholePlace,
     pub flash: Colour,
     pub sprites: Vec<DrawnSprite>,
-    pub budget: Vec<Draw>,
+    pub sprite_frame: SpriteFrame,
     pub random_draws: RandomDraws,
     pub typed: Option<TypedLetter>,
     pub brightness: ScreenLight,
@@ -65,7 +66,13 @@ pub struct FlightReport {
     pub done: bool,
 }
 
-pub fn step(state: &mut State, scene: &Scene, music: &MusicReply, rules: Rules) -> FlightReport {
+pub fn step(
+    state: &mut State,
+    scene: &Scene,
+    music: &MusicReply,
+    rules: Rules,
+    sprite_budget: budget::Rules,
+) -> FlightReport {
     let random_draws = random_draws(state.stage);
     advance_vortex(&mut state.sprites, &scene.vortex);
     let StageEvents {
@@ -76,14 +83,14 @@ pub fn step(state: &mut State, scene: &Scene, music: &MusicReply, rules: Rules) 
         rush(&mut state.sprites, &mut state.pose.scroll);
     }
     drift(&mut state.sprites);
-    let sprites = drawn(&state.sprites, scene);
+    let (sprites, sprite_frame) = drawn(&state.sprites, scene, sprite_budget);
     FlightReport {
         plane: transform(state.pose),
         view: FlightView::for_stage(state.stage),
         origin: scene.origin,
         flash: state.flash,
-        budget: budget_draws(&sprites),
         sprites,
+        sprite_frame,
         random_draws,
         typed,
         brightness: state.brightness,

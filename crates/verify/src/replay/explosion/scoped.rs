@@ -8,7 +8,7 @@ use game::production::played::departure::Scene;
 use game::production::played::explosion::Output;
 use oracle_record::FrameRecord;
 use scenes::explosion::state::{BackdropFrame, BurstGroup, ExplosionStage};
-use scenes::explosion::{DrawSubject, PublishedPicture, SceneEvent};
+use scenes::explosion::{DrawSubject, SceneEvent};
 
 const PICTURES: usize = 0x1a5d;
 const XS: usize = 0x1a7d;
@@ -145,11 +145,8 @@ pub(in crate::replay) fn actual(
     };
     let mut requests = Vec::new();
     let mut drawn = Vec::new();
-    let listed = match output.map(|output| &output.picture) {
-        Some(PublishedPicture::Draws(published)) => published.clone(),
-        Some(PublishedPicture::None) | None => scenes::explosion::draws(scene, &content.scene)
-            .map_err(|_| data_failure(None, "station scoped draws"))?,
-    };
+    let listed = scenes::explosion::draws(scene, &content.scene)
+        .map_err(|_| data_failure(None, "station scoped draws"))?;
     for event in output.map_or(&[][..], |output| &output.events) {
         if matches!(event, SceneEvent::StopColourEffects) {
             requests.push(8);
@@ -175,19 +172,15 @@ pub(in crate::replay) fn actual(
                 (BURST, group_id(id.group), sample)
             }
         };
-        let [x, column_high, ..] = draw.origin.column.to_le_bytes();
         drawn.extend([
             kind,
             group,
             shown,
-            u16::from_le_bytes([x, column_high]),
-            u16::from(draw.origin.row),
+            draw.place.x.cast_unsigned(),
+            draw.place.y.cast_unsigned(),
         ]);
     }
-    let draws_published = matches!(
-        output.map(|output| &output.picture),
-        Some(PublishedPicture::Draws(_))
-    );
+    let draws_published = output.is_some_and(|output| output.picture.is_some());
     let plane_handed_over = output.is_some_and(|output| output.plane.is_some());
     Ok(vec![
         quantity("stage", stage),

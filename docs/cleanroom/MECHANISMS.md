@@ -110,6 +110,7 @@ bounded_end_steps! {
 | `render::plane` | a turning plane pose and its transform | an angle, checked zoom and signed `Pair<Fixed>` scroll give a matrix and whole-pixel scroll | plane, screens-zebes, screens-flight, screens-explosion |
 | `types::room_cell` | the room's cell: its kind, its mark and its look, as the room gives them | what a kind or a mark does, as each domain's own rule | world-blocks |
 | `render::budget` | the draws a frame hands the sprite budget, in the order the frame makes them, the slots used so far, and where each piece lands in the frame's sprite table | the draws a domain makes each frame, in its order | boss-ceres-ridley, sprite-budget, interface-hud, samus-appearance, screens-explosion, screens-flight |
+| `render::sprite` | the draw list: requests to draw a figure of pieces at a place, each with its layer, rank, colours, art base, clip, window and placing, a frame's order of layers, and the frame of placed pieces it gives through `render::budget` | a domain's rows: its frame's order and each request's figure, layer, rank, place, window, clip, placing, colours and art base | sprite-draw-list, screens-explosion, screens-flight |
 | `types::program` | a list of steps and a cursor that walks it: shows with their holds, go-tos, counted repeats, signals and spawns, and each family's own steps, which its owner answers | a script: its steps in order, each show's hold, where a go-to or a repeat leads, what a signal or a family step hands its owner | world-blocks, screens-explosion, screens-flashback, screens-flight, screens-intro |
 | `types::quake` | a quake's kind and length: its size, reach and direction, and how many frames it shakes | a quake request: its size, reach, direction and length | boss-ceres-ridley, world-quake |
 | `types::play_time` (root) | `PlayTime`: hours, minutes, seconds and frames of play | when the clock runs | play-time, save-files |
@@ -155,12 +156,16 @@ and `Flow::Hold` for the owner's answer.
 
 ## Mechanism specs
 
-Some mechanisms are owned by an area crate rather than by `types` or `render`. Each has its own
-mechanism spec, and a sender's spec names it on a `Mechanism spec:` line of its header.
+A mechanism spec states one mechanism that several domains are cases of, before their own specs
+state their rows of it (MODEL §1 decision 43). It belongs to an area crate, not to `types` or
+`render`'s shared modules, and a sender's spec names it on a `Mechanism spec:` line of its header.
+Its round builds the module named here and moves one domain or more onto it; the rest move in their
+own rounds or repair lanes.
 
-| Mechanism spec | Area crate | What it holds | How a spec states its rows | Specs that use it |
+| Mechanism spec | Module | What it holds | How a spec states its rows | State and specs that use it |
 | --- | --- | --- | --- | --- |
-| [the music request](../behaviours/audio-music-request.md) | `sound` (planned: its round adds the types) | `MusicRequest`, a change of music and its delay; the requests waiting and the countdown of the oldest; `MusicReply`, whether one waits and the set and track now current; the effects' hold after a change | a sender's row: on which pass it asks, its changes and delays in order, and whether it waits on the reply ([the senders' rows](../behaviours/audio-music-request.md#the-senders-rows)) | screens-title, screens-intro, screens-flight, screens-explosion, screens-blackout, boss-ceres-ridley |
+| [the music request](../behaviours/audio-music-request.md) | `sound::music_request` | `MusicRequest`, a change of music and its delay; the requests waiting and the countdown of the oldest; `MusicReply`, whether one waits and the set and track now current; the effects' hold after a change | a sender's row: on which pass it asks, its changes and delays in order, and whether it waits on the reply ([the senders' rows](../behaviours/audio-music-request.md#the-senders-rows)) | landed; screens-title, screens-intro, screens-flight, screens-explosion, screens-blackout, boss-ceres-ridley |
+| [sprite-draw-list](../behaviours/sprite-draw-list.md) | `render::sprite` (planned) | a frame's draw requests from every drawing domain: figures of pieces, each request's place, layer and rank, colours, art base, placing, clip and window; the frame's order of layers; the count against the sprite budget | its figures as piece tables, and each request it gives with its layer, rank, colours, placing, clip and window | spec; first domains screens-flight and screens-explosion |
 
 ## Area crate modules
 

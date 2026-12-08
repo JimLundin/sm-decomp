@@ -1,4 +1,6 @@
-use types::Pair;
+use render::piece::PieceOffset;
+use render::sprite::{self, SpriteColourRow, SpriteFigure, SpritePicture, SpritePriority};
+use types::{Flip, Pair};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum SpriteSize {
@@ -50,6 +52,43 @@ pub struct SpritemapEntry {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Spritemap {
     pub entries: Vec<SpritemapEntry>,
+}
+
+impl SpritemapEntry {
+    #[must_use]
+    pub fn piece(self) -> Option<sprite::SpritePiece> {
+        let SpriteAttributes {
+            tile,
+            palette,
+            priority,
+            flip_x,
+            flip_y,
+        } = self.attributes;
+        Some(sprite::SpritePiece {
+            offset: PieceOffset::new(self.x, self.y.cast_signed())?,
+            size: match self.size {
+                SpriteSize::Small => sprite::SpriteSize::Small,
+                SpriteSize::Large => sprite::SpriteSize::Large,
+            },
+            picture: SpritePicture::new(tile)?,
+            colour_row: SpriteColourRow::new(palette)?,
+            priority: SpritePriority::new(priority)?,
+            flip: match (flip_x, flip_y) {
+                (false, false) => Flip::None,
+                (true, false) => Flip::Across,
+                (false, true) => Flip::Down,
+                (true, true) => Flip::Both,
+            },
+        })
+    }
+}
+
+impl Spritemap {
+    #[must_use]
+    pub fn figure(&self) -> Option<SpriteFigure> {
+        let pieces = self.entries.iter().map(|entry| entry.piece());
+        SpriteFigure::new(pieces.collect::<Option<_>>()?)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
