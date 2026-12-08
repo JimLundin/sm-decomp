@@ -1,13 +1,14 @@
 use super::passage::Passing;
 use super::{Content, Fault, Rules, ceres_doors, ridley, shaft, warning};
 use crate::production::room_loading::{self, CeresActors};
+use actors::Clearing;
 use actors::actor::{ActorClock, Participation};
 use actors::ceres::ceres_warning::WarningState;
 use actors::ceres::{
-    ActorPosition, ActorsFrame, CeresDoor, CeresRidley, Clearing, FlybyRequests, FrameStart,
-    HeadActor, Her, HerPresence, Lights, OverlayTurn, OwnTurns, PadAndCover, PlacedWalls,
-    RidleyColours, RidleyRun, RidleyTurn, RoomActor, ShownColours, Stage, StationActors,
-    StationProgress, Vent, VentTurn, WarningTurn,
+    ActorPosition, ActorsFrame, CeresDoor, CeresRidley, FlybyRequests, FrameStart, HeadActor, Her,
+    HerPresence, Lights, OverlayTurn, OwnTurns, PadAndCover, PlacedWalls, RidleyColours, RidleyRun,
+    RidleyTurn, RoomActor, ShownColours, Stage, StationActors, StationProgress, Vent, VentTurn,
+    WarningTurn,
 };
 use render::Palettes;
 use types::{Hit, Pair, Parts as _};

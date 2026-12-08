@@ -300,7 +300,7 @@ impl super::State {
         if loaded.awaiting_actors {
             match passing.actor_fetch {
                 ActorFetch::Clearing(first_live) => self.station.cleared_before(first_live),
-                ActorFetch::Graphics => self.station.leave(actors::ceres::Clearing::Whole),
+                ActorFetch::Graphics => self.station.leave(actors::Clearing::Whole),
                 ActorFetch::Place => {}
             }
         }
