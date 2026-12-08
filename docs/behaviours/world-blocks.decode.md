@@ -825,8 +825,9 @@ check through `within_rows`, read by the intro (`intro_rooms.rs`, its first turn
 and verify's `native_search.rs`; the intro's `OutsideRoom` comes from the room's outside or from
 that check, and verify's `movement.rs` maps all three reasons to `Outside`. The original has no such
 check (`PastTheEdges`' sources above: the loops end on the span's count alone, and the width is read
-only as the multiplier and the down stride), so it was production's held boundary (samus-movement's gaps 39), not a rule of this domain's;
-#1458 removed the check and closed that gap.
+only as the multiplier and the down stride), so it was production's held boundary
+(samus-movement's gaps 39), not a rule of this domain's; #1458 removed the check and closed
+that gap.
 
 New vectors: `C-door-past-the-list-span` (a door mark past the list inside a span, between air
 and outside) and `C-span-past-the-row` (a span that runs past a row's end into the next row,
