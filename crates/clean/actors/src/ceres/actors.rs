@@ -413,6 +413,13 @@ impl StationActors {
         self.rest.drain(..from_rest);
     }
 
+    pub(crate) fn join(&mut self, placed: Self) {
+        if self.head.is_none() && self.rest.is_empty() {
+            self.head = placed.head;
+        }
+        self.rest.extend(placed.rest);
+    }
+
     #[must_use]
     pub fn arrive(
         &mut self,
@@ -421,10 +428,7 @@ impl StationActors {
         progress: StationProgress,
     ) -> StationProgress {
         let ridley_placed = placed.head == Some(HeadActor::Ridley);
-        if self.head.is_none() && self.rest.is_empty() {
-            self.head = placed.head;
-        }
-        self.rest.extend(placed.rest);
+        self.join(placed);
         ridley_stage
             .filter(|_| ridley_placed)
             .map_or(progress, |stage| StationProgress { stage, ..progress })

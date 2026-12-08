@@ -31,7 +31,7 @@ pub enum RoomLoadRequest {
     Named(NamedStart),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum RoomLoadProgress {
     Setup,
     Gone(NonZeroUsize),

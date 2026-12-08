@@ -11,7 +11,7 @@ use crate::loader::content::{
 use crate::loader::request::{Entrance, RoomId, RoomLoadRefusal, RoomLoadRequest};
 
 #[derive(Clone, Copy, Debug)]
-pub struct Aim<'c> {
+pub struct RoomAndEntrance<'c> {
     pub room_id: RoomId,
     pub room: &'c RoomPlan,
     pub doorway: Option<(DoorwayId, &'c DoorwayPlan)>,
@@ -54,7 +54,7 @@ fn room(content: &LoaderContent, id: RoomId) -> Result<&RoomPlan, RoomLoadRefusa
     content.rooms.get(&id).ok_or(RoomLoadRefusal::UnknownRoom)
 }
 
-impl<'c> Aim<'c> {
+impl<'c> RoomAndEntrance<'c> {
     pub fn through(
         doorway: (DoorwayId, &'c DoorwayPlan),
         content: &'c LoaderContent,
