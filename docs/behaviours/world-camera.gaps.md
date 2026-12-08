@@ -147,7 +147,7 @@ timing unproved:
 
 The engine builds a room only in a door's passage, so a frame of play and the connected loop
 change the lead with no room built; a passage frame builds one when the doors' call is
-`BuildRoom`. One cached row sets a lead: `boss-kraid-defeated` holds `Near` (`0941` = 2) in Kraid's
+`LoadRoom`. One cached row sets a lead: `boss-kraid-defeated` holds `Near` (`0941` = 2) in Kraid's
 room from frame 0 to 1036, and a boss sets `Ahead` at frame 1037 with no door. No played run or
 case reads that row, so no case yet shows a boss's lead. A played cut the doors run takes no
 boss's lead: no boss runs there, and a change in `0941` on it is the camera's own reset as the

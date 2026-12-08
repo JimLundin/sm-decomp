@@ -79,7 +79,7 @@ arms; `ref/run.py VECTORS` runs every vector through it: 70 of 70 agree, every f
 - `set-off-right` (SettingOff, Sliding, Carrying): the arrival's x `0100` less 256 is `0000`, the
   step makes it `0004`; her x `00EC.0000` + `0.C800` = `00EC.C800`; seen `00EC`; slide 1.
 - `place-right` (WhereSheLands, Arriving): x `0004` + `EC` = `00F0`, y `0000` + `94` = `0094`,
-  subpixels kept; the slide doesn't step on the placing frame; `FetchTiles`.
+  subpixels kept; the slide doesn't step on the placing frame; `n` 1.
 - `slide-down` (Sliding, Carrying, FinishedFrames): y `0240.8000` + `1.8000` = `0242.0000`, the
   view `0250` + 4 = `0254`; a finished frame and a restart, the work done not read.
 - `slide-adjusted-down-end` (Sliding, F5): with 41 frames, frame 41: she `0280.8000` +
@@ -142,15 +142,15 @@ six hard-code a Parameter value on one way or one fade only:
 | the arrival: view | `0927`, `0929` (door destination, `[door + 6]`, `[door + 7]` × 100h, `$82:DE12`) | `0929` += 20h for `Up` at `$80:ADEB` |
 | the arrival: speed | `092D`.`092B` (`[door + 8]` / 100h; negative: C8h or 180h by the direction) | the doorway's "distance to spawn" |
 | the slide's frames | door transition frame counter `0925` | finished flag `0931` bit 15 |
-| the door: its doorway | door pointer `078D` (the door list's entry, a pointer into bank `$83`), with the door BTS `078F`; the importer's `DoorwayId` for that entry | set in the frame of the touch, held to the end of the passage; the room's loading reads it at `BuildRoom` |
+| the door: its doorway | door pointer `078D` (the door list's entry, a pointer into bank `$83`), with the door BTS `078F`; the importer's `DoorwayId` for that entry | set in the frame of the touch, held to the end of the passage; the room's loading reads it at `LoadRoom` |
 | the door: items kept dark | `(07B3 \| 07B1) & 1` (the CRE bitsets: the destination's and the room she leaves, `$82:DDF1`) | the spec takes it at the touch; the original combines the two at the passage's start, which no cut between can tell apart |
 
 **Phases from `099C`** (the record at a frame of work holds the function the next frame of work
 runs, which is the phase the spec names): `Quieting { asked: false }` game state 9 or Ah (`$E169`,
 `$E17D`, `$E1B7`); `Quieting { asked: true }` `$E29E`; `Darkening` `$E2DB`; `Squaring` `$E2F7`
 (arrival not taken) and `$E310`; `BeforeTheSlide(n)`, `n` the frames of work since the squaring
-ended: `$E353`, `$E36E`, `$E38E`; `Arriving` `$E3C0` (fetching `Tiles`) and `$E4A9` with `0931`
-bit 15 clear (`Contents` or `Done`: a record can't tell the contents fetched from the contents
+ended: `$E353`, `$E36E`, `$E38E`; `Arriving` `$E3C0` (`n` 0) and `$E4A9` with `0931`
+bit 15 clear (`n` 1 or 2: a record can't tell the contents fetched from the contents
 being fetched, so the harness compares the two as one); `Landing(n)`, `n` the frames of work
 since the slide ended: `$E4A9` with `0931` bit 15 set (its NMI wait at `$82:E540` passed: the
 snap follows), then `$E659`; `Music { started: false }` `$E664`, `{ started: true }` `$E6A2`;
@@ -255,12 +255,12 @@ palette 4 colour 4).
 | Quieting | `$82:E1B7` (`05F7`, `$84:8250`, sound 71h, `05F5`), `$82:E29E` |
 | TheFades | `$82:E1E1`..`$82:E267` (the target colours; the HUD's groups `$82:E1F1`..`$82:E264`), `$82:E2DB`, `$82:E737`, `$84:8270` (her spin's sound), `$82:E757` (sounds enabled) |
 | Fading | `$82:D961`, `$82:DA02`, `$82:DA4A`, `$82:DAA6` (the quotient through `$4204`/`$4206`/`$4214`) |
-| Squaring | `$82:E2F7` (the arrival, `$82:DE12`; `LeaveRoom`), `$82:E310`, `$80:A3AB` (layer 2 and the BG scrolls each frame of it) |
-| Building | `$82:E353` (`DrawTopRow` for `Up`, `$80:AD1D` → `$80:AF89`), `$82:E36E` (`BuildRoom`) |
+| Squaring | `$82:E2F7` (the arrival, `$82:DE12`; the line effects end, `$88:82AC`), `$82:E310`, `$80:A3AB` (layer 2 and the BG scrolls each frame of it) |
+| Building | `$82:E353` (the top row drawn for `Up`, `$80:AD1D` → `$80:AF89`, the encoder's), `$82:E36E` (the call, `LoadRoom`; the original builds the rest of the room at `$E3C0` and `$E4A9`, LEGACY's "a passage's room whole on one frame") |
 | SettingOff | `$82:E38E`, `$80:AD30`..`$80:AE07` |
 | Sliding | `$80:AE4E`..`$80:B031`, run from the IRQ's begin-HUD commands (`$80:979B`, `$80:97FC`) |
 | Carrying | `$82:DE12` (the speed), `$80:AE82`, `$80:AEC6`, `$80:AF49`, `$80:AFCB` |
-| Arriving | `$82:E3C0` (placing, `FetchTiles`), `$82:E4A9`..`$82:E524` (`FetchContents`: `$82:E4AA`..`$82:E4E0` and the library background), `$82:E526` (the wait), `$82:E52B` (the visor), `$82:E53C` (the PLM handler) |
+| Arriving | `$82:E3C0` (placing, `n` 0), `$82:E4A9`..`$82:E524` (`n` 1, the track queued; the original's contents: `$82:E4AA`..`$82:E4E0` and the library background), `$82:E526` (the wait), `$82:E52B` (the visor), `$82:E53C` (the PLM handler) |
 | WhereSheLands | `$82:E3C5`..`$82:E3E2` (placing), `$82:E547`..`$82:E55F` (the snap), `$82:E6A2`..`$82:E6E8` (stepping clear; the bottom row's branch is unfinished: `CMP #$00E0` falls through) |
 | Landing | `$82:E540`..`$82:E564`, `$82:E659` (`$87:8064`), `$82:E664` (`$80:8EF4`, `$82:E0D5`), `$82:E6A2` (`$90:F084`, the liquid) |
 | SheKeepsHerMotion | the records (nothing in the passage writes her pose or speeds) |

@@ -237,25 +237,34 @@ is the scene's picture order, so the body goes back when Ridley's picture order 
 body a drawing in the getaway. No played comparison covers the body's slots there, so the
 replay doesn't see the difference.
 
-## Ceres station: a room's actors placed whole
+## A passage's room whole on one frame
 
-The engine makes a passage's room contents ready together, on the frame the contents call is
-ready, which world-doors' harness takes as the first frame of the original's contents work
-(world-room-loader's `PassageLoad` and `RoomLoadPlacesActors`, decision 44). The original's work
-runs over several lag frames of the slide, where the actors neither act nor show, so the player
-sees no difference. At the interrupted cuts inside that work the replay leaves these uncompared:
-- the old room's actors, part-way cleared (`chain-any-0011-DF45` 222 to 224);
-- the next room's population, part-way placed or not begun (`chain-any-0011-DF45` up to 225;
-  `chain-any-0005-E06B` 183, where Ridley is listed and his door is not yet);
-- the sprite colours the species, the families and her suit lay at those cuts;
-- where the work's first frame has not reached the room's setup: the placements, the setup's
-  cells, the entrance's line effects and the old room's belongings let go. On
-  `chain-any-0011-DF45` 222 they are done and compared.
+The engine makes a passage's next room whole on one frame: the frame of work before the view sets
+off, when the passage asks for it (world-doors' `Building`, world-room-loader's `PassageLoad`,
+decision 44). The original builds it over three frames of work under the dark screen: the room,
+its cells and screens on that frame; the tileset and its tile colours on the first frame of the
+slide's work, as she is placed; then the contents, whose work runs over several lag frames of the
+slide, where the actors neither act nor show. The player sees the room only on the slide's dark
+colours and at the fade in, so sees no difference. From the build frame's cut until the end of
+the original's contents work (the record's door function `$E36E` run, through `$E4A9`'s work),
+the replay leaves uncompared:
+- the colours the screen heads for: the room's tile colours until the tiles' frame of work has
+  run, and the sprite colours (the species', the families', her suit's, the flashing, common
+  and beam sets) until the contents work has laid them;
+- the colours the screen shows for her beam's set, until the contents work has laid them;
+- the old room's actors, part-way cleared or not yet, and the next room's population, part-way
+  placed or not yet begun (`chain-any-0011-DF45` 222 to 225; `chain-any-0005-E06B` 183, where
+  Ridley is listed and his door is not yet);
+- until the contents work reaches the room's setup: the placements, the setup's cells, the
+  entrance's line effects and the old room's belongings let go. On `chain-any-0011-DF45` 222 they
+  are done and compared;
+- the tileset's and tile patches' uploads, which the platform times (T1, E2).
 
-A case seeded inside that work (the indexed cases audio-sender/shaft-bursts and
-enemy-interactions/shaft-actor-picture, and the `chain-any-0006-E0B5` runs from 1690) takes the
-loader's contents turn whole on the observed State, so the State it carries from the seed holds
-the engine's whole contents.
+The cases this touches are every replay that crosses a passage: the played runs
+`chain-any-0001` to `chain-any-0011`, world-doors' passage rows, world-shaft-entry's
+`rS1` and `rS2`, and the indexed cases seeded inside the contents work (audio-sender/shaft-bursts,
+enemy-interactions/shaft-actor-picture). A case seeded inside that work takes the loader's one
+turn whole on the observed State, so the State it carries from the seed holds the whole room.
 boss-ceres-ridley §22 states the leaving and the placing whole as well.
 
 ## Sprite colours: each set's first colour

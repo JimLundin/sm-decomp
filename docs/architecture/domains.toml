@@ -334,9 +334,9 @@ before = ["R2", "R4", "S5"]
 
 # Wave 2: the engine past slice 0, toward the milestone: doors, rooms and the fight.
 
-# world-shaft-entry carries room loading's view effects for every LeaveRoom and BuildRoom, and
-# the static shaft entry: it sets the affine view and temporarily closes the passage. The Ceres
-# actors own the mounted vents and rotation.
+# world-shaft-entry carries room loading's view effects for every passage: the line effects
+# ending and the room loaded, and the static shaft entry: it sets the affine view and temporarily
+# closes the passage. The Ceres actors own the mounted vents and rotation.
 [[domain]]
 id = "R1"
 name = "Doors and elevators"
