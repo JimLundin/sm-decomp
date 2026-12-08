@@ -33,7 +33,15 @@ fn room() -> passage::Room {
         geometry: empty_world(),
         places: tilemap::Places::default(),
         screens: crate::production::tests::screens(),
-        camera: inputs(types::Buttons::default()).camera,
+        camera: ::camera::Room::new(
+            vec![types::ScreenKind::Open; 4],
+            types::Pair { x: 2, y: 2 },
+            ::camera::Heights {
+                while_not_rising: Wrapping(112),
+                while_rising: Wrapping(128),
+            },
+        )
+        .unwrap(),
     }
 }
 

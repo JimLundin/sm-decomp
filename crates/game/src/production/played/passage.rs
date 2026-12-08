@@ -1,5 +1,4 @@
 use super::{Content, Fault, Rules};
-use crate::production::connected::inputs::CameraInputs;
 use crate::production::room_loading::{self, CeresActors};
 use crate::production::shaft_entry;
 use player::PlayerReport;
@@ -18,7 +17,7 @@ pub struct Room {
     pub geometry: crate::production::world::MovementWorld,
     pub places: tilemap::Places,
     pub screens: tilemap::Screens,
-    pub camera: CameraInputs,
+    pub camera: camera::Room,
 }
 
 pub struct RoomCheckpoint(Vec<u8>);

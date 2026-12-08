@@ -97,7 +97,7 @@ pub(super) fn admit(
         progress.inventory.items_switched_on,
         types::Set::default(),
         state.passage.room.geometry.clone(),
-        state.passage.room.camera.clone(),
+        crate::replay::connected::camera_input(&admitting.wram)?,
         carried.camera_frame,
     );
     state.play_time = carried.play_time;

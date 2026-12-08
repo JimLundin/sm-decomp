@@ -488,7 +488,7 @@ impl State {
         if inputs.items[Item::VariaSuit] || inputs.items[Item::GravitySuit] {
             return Err(Fault::Suit);
         }
-        camera::room(&self.passage.room.camera)
+        Ok(self.passage.room.camera.clone())
     }
 
     fn pass(

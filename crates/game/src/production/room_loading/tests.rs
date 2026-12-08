@@ -1,5 +1,5 @@
 use super::{LoadFault, Rooms, Run, door_cells, load, room};
-use crate::production::connected::inputs::{CameraInputs, Screen};
+
 use core::num::Wrapping;
 use data::assets::actors::{
     Actors, CERES_DOOR, CERES_RIDLEY, CeresDoorColours, CeresRidleyColours, EnemyGraphics, Species,
@@ -401,13 +401,17 @@ fn building_the_room_gives_its_blocks_its_doors_by_cell_and_its_screens() {
     );
     assert_eq!(
         built.camera,
-        CameraInputs {
-            screens: core::iter::once(Screen::Short)
-                .chain([Screen::Closed; tilemap::SCREEN_COUNT - 1])
+        camera::Room::new(
+            core::iter::once(types::ScreenKind::Short)
+                .chain([types::ScreenKind::Closed; tilemap::SCREEN_COUNT - 1])
                 .collect(),
-            size: [1, 1],
-            heights: [0x70, 0xa0],
-        }
+            types::Pair { x: 1, y: 1 },
+            camera::Heights {
+                while_not_rising: core::num::Wrapping(0x70),
+                while_rising: core::num::Wrapping(0xa0),
+            },
+        )
+        .unwrap()
     );
 }
 
