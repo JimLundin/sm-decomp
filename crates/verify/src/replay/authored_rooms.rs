@@ -129,14 +129,10 @@ fn load(rooms: &Rooms) -> Result<passage::Room, room_loading::LoadFault> {
     load_through(rooms, ENTRY)
 }
 
-fn load_through(
+/// The room loader's content of the authored rooms, with no flashback rooms.
+fn loader(
     rooms: &Rooms,
-    through: DoorwayId,
-) -> Result<passage::Room, room_loading::LoadFault> {
-    use room_loading::LoadFault;
-    use rooms::doors::RoomCall;
-    use rooms::loader::{LoadCue, LoadKind, LoadTurn, PlayRoom, RoomLoadState};
-
+) -> Result<rooms::loader::LoaderContent, game::content::loader::ContentFault> {
     let no_room = rooms::intro_rooms::state::CollisionGrid {
         size: rooms::intro_rooms::state::GridSize {
             columns: 0,
@@ -148,8 +144,18 @@ fn load_through(
         fight: no_room.clone(),
         discovery: no_room,
     };
-    let loader = game::content::loader::loader_content(rooms, flashbacks, |_| None)
-        .map_err(LoadFault::Content)?;
+    game::content::loader::loader_content(rooms, flashbacks, |_| None)
+}
+
+fn load_through(
+    rooms: &Rooms,
+    through: DoorwayId,
+) -> Result<passage::Room, room_loading::LoadFault> {
+    use room_loading::LoadFault;
+    use rooms::doors::RoomCall;
+    use rooms::loader::{LoadCue, LoadKind, LoadTurn, PlayRoom, RoomLoadState};
+
+    let loader = loader(rooms).map_err(LoadFault::Content)?;
     let owner_sets = game::content::loader::owner_sets().map_err(LoadFault::Content)?;
     let progress = session::progress::Progress::default();
     let mut room = passage::Room::before_start([types::ScreenKind::Closed; tilemap::SCREEN_COUNT])
