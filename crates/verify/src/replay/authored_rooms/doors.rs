@@ -282,11 +282,7 @@ impl DoorCase {
             timer_running: false,
             doorway: None,
             groups: [rooms::doors::ColourGroup::Other; render::PALETTE_SLOTS],
-            music_reply: &sound::MusicReply {
-                waiting: false,
-                set: None,
-                track: sound::MusicHeard::Silence,
-            },
+            music_reply: &crate::replay::music_request::READY_IN_SILENCE,
             room_music: &live.music,
         };
         let black = [render::Colour::BLACK; render::PALETTE_SLOTS];

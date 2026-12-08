@@ -50,12 +50,6 @@ fn an_adjusted_origin_reaches_the_station_tiles(rom: &std::path::Path) {
     use import::rom::Rom;
     use scenes::flight::{FlightView, Rules, State, step};
     use types::Pair;
-    const NONE_WAITS: sound::MusicReply = sound::MusicReply {
-        waiting: false,
-        set: None,
-        track: sound::MusicHeard::Silence,
-    };
-
     let vectors: DisplayVectors = toml::from_str(include_str!(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../../scenarios/vectors/screens-flight-display.toml"
@@ -77,7 +71,7 @@ fn an_adjusted_origin_reaches_the_station_tiles(rom: &std::path::Path) {
             let report = step(
                 &mut state,
                 &scene,
-                &NONE_WAITS,
+                &crate::replay::music_request::READY_IN_SILENCE,
                 Rules::REFERENCE,
                 render::budget::Rules::REFERENCE,
             );

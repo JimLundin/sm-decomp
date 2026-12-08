@@ -10,6 +10,11 @@ use rooms::loader::{LoadTurn, PlayRoom, RoomLoad, RoomLoadEvent, RoomVersion};
 use rooms::shaft_entry::door::RoomSetup;
 use types::{Pair, Parts};
 
+pub const NO_MUSIC_NAMED: RoomMusic = RoomMusic {
+    set: None,
+    track: None,
+};
+
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Room {
     pub id: data::id::RoomId,
@@ -59,10 +64,7 @@ impl Room {
                 },
             )
             .ok()?,
-            music: RoomMusic {
-                set: None,
-                track: None,
-            },
+            music: NO_MUSIC_NAMED,
         })
     }
 

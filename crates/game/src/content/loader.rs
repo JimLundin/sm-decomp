@@ -14,7 +14,6 @@ use data::room::RoomKey;
 use enum_map::EnumMap;
 use render::{ActorOwner, ColourOwner, OwnerSets, RowColours, SeenColours, SpriteSet, TileColours};
 use rooms::NamedStart;
-use rooms::doors::RoomMusic;
 use rooms::loader::{
     BeamColours, ConditionalVersion, DoorwayPlan, EachSuitColours, FlashbackRooms, HerColours,
     LoaderContent, NamedPlace, RoomId, RoomPlan, SpeciesRow, StartPlace, StartPlacePlan,
@@ -306,10 +305,7 @@ fn version_plan(
                 version: ShaftVersion::Escape,
                 door_top: Cell { x, y },
             }),
-        music: RoomMusic {
-            set: None,
-            track: None,
-        },
+        music: crate::production::played::passage::NO_MUSIC_NAMED,
     })
 }
 

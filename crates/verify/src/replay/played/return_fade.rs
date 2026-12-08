@@ -48,10 +48,7 @@ fn prove(sources: &Sources) -> Result<(), Outcome> {
             doorway: Some(door.arrival),
             groups: colours::groups(),
             music_reply: &super::music_reply(&previous.wram)?,
-            room_music: &rooms::doors::RoomMusic {
-                set: None,
-                track: None,
-            },
+            room_music: &game::production::played::passage::NO_MUSIC_NAMED,
         };
         let exports = doors.step(scene, &inputs, &rules);
         scene = exports.scene.clone();
