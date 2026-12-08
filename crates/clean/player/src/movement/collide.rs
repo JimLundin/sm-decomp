@@ -176,7 +176,7 @@ impl Axis {
         self.put(self.ahead(pixel), sub, Some(stop))
     }
 
-    fn enemy(&self, e: &Hitbox) -> Option<Moved> {
+    fn enemy(&self, e: Hitbox) -> Option<Moved> {
         let ((ea, ec), (era, erc)) = (e.centre.along(self.heading), e.radius.along(self.heading));
         let gap = self.ahead(ea) - era - self.ra;
         let push = if grows(self.heading) {
@@ -373,7 +373,7 @@ impl<W: World> Tick<'_, W> {
     }
 
     fn enemies(&self, a: &Axis) -> Option<Moved> {
-        self.world.solid_enemies().iter().find_map(|e| a.enemy(e))
+        self.world.solid_enemies().iter().find_map(|&e| a.enemy(e))
     }
 
     pub fn go(&mut self, a: Axis) -> Asked<Moved, W> {

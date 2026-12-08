@@ -199,8 +199,8 @@ slope cell holds its resolved `TerrainGeometry` and its flag. Checkpoints keep t
   overlap across the wrap, and edges that touch; the gate that says who can be touched; the
   first overlapping shot; and one hit on her per frame. The turn loop in `actors` calls them for
   each actor in turn order. The entries are in [contact](../behaviours/contact.md).
-- **Replaces** `collision`'s `Centre`, `Radii` and `ContactBox`, the tail's `within`,
-  `reach.rs` and `BOX_RADIUS`, and with #1161's figures, Ridley's art types. About -260 lines.
+- **Replaces** the tail's `within`, `reach.rs` and `BOX_RADIUS`, and with #1161's figures,
+  Ridley's art types. About -260 lines.
 
 ### The weapon table: `WeaponRow` (#1171)
 

@@ -1,8 +1,9 @@
 # Principles
 
-Jim agreed these principles on 2026-11-05. Every decision in [ARCHITECTURE.md](ARCHITECTURE.md)
-cites the principles it follows; [MODEL.md](MODEL.md) applies them to the game code. "How we know"
-is a check that runs or a question a reviewer asks, never a line count.
+Jim agreed these principles on 2026-11-05, and P4 and P9 as they stand on 2026-12-08. Every
+decision in [ARCHITECTURE.md](ARCHITECTURE.md) cites the principles it follows; [MODEL.md](MODEL.md)
+applies them to the game code. "How we know" is a check that runs or a question a reviewer asks,
+never a line count.
 
 ## The thesis (Jim, 2026-11-05)
 
@@ -34,11 +35,16 @@ vectors before its code lands.
 LEGACY, meaningful mutants and the land tool remain. Previous executable gameplay is removed;
 reviewed services remain by responsibility. Indexed replay uses the actual production entry.
 
-**P4. Observable hardware behaviour is part of the model. Replay limits are explicit.** The Tick is
-a frame boundary with observed NMI, line order and lag requirements. Scoped transport
-or motion entries do not imply a complete clock or frame dispatcher. An oracle's shortcuts (line-granular
-interrupts, its colour conversion) live in the Reference profile and in LEGACY, never in the shape
-of the Tick. *How we know:* swapping oracles changes `OracleRules` and locks, not types.
+**P4. The SNES is modelled by what it does, never by how it is built.** What the machine does
+that a player can see or feel is a rule: the frame and its lag, the order a frame's updates read
+each other's results, a limit on how many sprites show. Each is stated in the domain's terms ("at
+most 128 sprite pieces show; later ones drop"), and the platform edge (`render`, the loop runner,
+the encoders) carries it out. The machine's resources (its memory layout, its slot tables, its
+colour memory rows, its sprite table, its sound queue) are no part of the model. Replay limits are
+explicit. An oracle's shortcuts (line-granular interrupts, its colour conversion) live in the
+Reference profile and in LEGACY, never in the shape of the Tick.
+*How we know:* swapping oracles changes `OracleRules` and locks, not types. Review question: "is
+this type a thing in the game, or a place in the machine?"
 
 **P5. One authority per piece of state. Translation goes one way.** The engine owns its state. The
 only translation is oracle machine state into engine terms, in verification. Nothing translates back.
@@ -62,11 +68,18 @@ in globals, in caches that outlive a Tick, or in another process.
 *How we know:* an indexed case's checkpoint continuation gives the same results as the run it
 was saved from, and a one-field mutant is reported at the right cut and field.
 
-**P9. Name the original's mechanisms. Don't emulate them, and don't flatten them away.** Its waits,
-interrupt work, instruction lists and limits become typed engine concepts, not a CPU model and not
-timing hidden inside a pass.
-*How we know:* every wait site the oracle stops at maps to a named `Wait`. The decoder rejects a stack
-it can't map instead of guessing.
+**P9. Model the game's domain, from how the code behaves.** Read the original to learn what
+happens, then model that as Super Metroid's own concepts: rooms, doors, Samus, her shots, enemies,
+bosses, scenes, music. Each rule is named after what the player meets, and holds the values that
+rule needs. Where the original's order or limit is load-bearing (a shot checked before another, a
+wait the player sees), state that order or limit as the rule it is, and choose the data shape that
+says it plainly. The original's devices (its routines and their stages across frames, its
+instruction lists, its tables indexed by slot, its queues and command words) are how one program
+held the behaviour; ours holds it in the domain's shapes.
+*How we know:* each type and step in `crates/clean` names a game concept or a rule, and a spec
+reads as what happens, not as what the original does next. The spec gate and the round gate
+refuse a type, a stage list or a store that mirrors a machine resource or a routine's steps (MODEL
+§1 decision 44).
 
 **P10. Acceptance executes production with carried State against independent expectations.**
 Scoped and integrated cases use the same entry and runner. Compared cuts and outputs must
