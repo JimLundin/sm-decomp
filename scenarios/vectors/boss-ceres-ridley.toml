@@ -7658,7 +7658,8 @@ after = { participation = "Skipped", shown = false, touch = false }
 #   assertion.
 # - after: placed, in the population's order, each { actor, facing (doors and vents), phase, wait
 #   (when its phase has one), mounted (vents), upload (the overlay's tiles asked for) };
-#   stage, as the placing leaves it; random, the number in the reply; reply, the colours in
+#   stage, as the placing leaves it; draws, how many numbers the reply says the family drew;
+#   reply, the colours in
 #   order, each { over (the owner whose set it lays over: "Doors", the colours every door kind
 #   and the overlay share; "HisDoor", his door's own; "Baby", the baby's), colours }: "Calm" or
 #   "Escape" (the doors' colours), "RoomContent" (his room's colours for that owner) or
@@ -7674,7 +7675,7 @@ stage = "Escape"
 beaten = true
 random = 19
 population = [{ door = "Door", facing = "Left" }]
-after = { placed = [{ actor = "Door", facing = "Left", phase = "Placed", wait = 1 }], stage = "Escape", random = 19, reply = [{ over = "Doors", colours = "Escape" }], held = ["Door"] }
+after = { placed = [{ actor = "Door", facing = "Left", phase = "Placed", wait = 1 }], stage = "Escape", draws = 0, reply = [{ over = "Doors", colours = "Escape" }], held = ["Door"] }
 
 [[population]]
 id = "P-kinds"
@@ -7734,7 +7735,7 @@ stage = "Calm"
 beaten = false
 random = 19
 population = [{ vent = "Up" }, { vent = "Right" }]
-after = { placed = [{ actor = "Vent", facing = "Up", mounted = false, phase = "Placed", wait = 17 }, { actor = "Vent", facing = "Right", mounted = false, phase = "Placed", wait = 2 }], random = 2113, reply = [], held = ["Vent", "Vent"] }
+after = { placed = [{ actor = "Vent", facing = "Up", mounted = false, phase = "Placed", wait = 17 }, { actor = "Vent", facing = "Right", mounted = false, phase = "Placed", wait = 2 }], draws = 2, reply = [], held = ["Vent", "Vent"] }
 
 [[population]]
 id = "P-vent-mounted"
@@ -7744,7 +7745,7 @@ stage = "Escape"
 beaten = true
 random = 19
 population = [{ door = "Overlay" }, { vent = "ShaftLeft" }]
-after = { placed = [{ actor = "Overlay", phase = "Opening", upload = true }, { actor = "Vent", facing = "Left", mounted = true, phase = "Placed", wait = 17 }], random = 368, held = ["Overlay", "Vent"] }
+after = { placed = [{ actor = "Overlay", phase = "Opening", upload = true }, { actor = "Vent", facing = "Left", mounted = true, phase = "Placed", wait = 17 }], draws = 1, held = ["Overlay", "Vent"] }
 
 [[population]]
 id = "P-vent-unsupported"
@@ -7754,7 +7755,7 @@ stage = "Calm"
 beaten = false
 random = 19
 population = [{ vent = "ShaftRight" }]
-after = { unsupported = true, placed = [], random = 19, reply = [], held = [] }
+after = { unsupported = true, placed = [], reply = [], held = [] }
 
 [[population]]
 # the escape, a mounted vent with no overlay among the population's entries
@@ -7765,4 +7766,4 @@ stage = "Escape"
 beaten = true
 random = 19
 population = [{ door = "ShaftDoor" }, { vent = "ShaftRight" }]
-after = { unsupported = true, placed = [], random = 19, reply = [], held = [] }
+after = { unsupported = true, placed = [], reply = [], held = [] }
