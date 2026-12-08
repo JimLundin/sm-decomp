@@ -158,7 +158,7 @@ impl OwnerName {
 struct After {
     placed: Vec<PlacedRow>,
     stage: Option<StageName>,
-    random: Option<u16>,
+    draws: Option<u16>,
     reply: Option<Vec<ReplyRow>>,
     #[serde(default)]
     unsupported: bool,
@@ -297,9 +297,9 @@ impl PopulationVector {
         let placing = answer_population(&population, &mut held, &sets);
         let placed: Vec<_> = placing.placed.iter().map(placed_row).collect();
         let stage = placing.station.stage;
-        let (random, reply, unsupported) = match &placing.answer {
-            FamiliesAnswer::Reply(reply) => (reply.random.0, reply.colours.clone(), false),
-            FamiliesAnswer::Unsupported => (self.random, Vec::new(), true),
+        let (draws, reply, unsupported) = match &placing.answer {
+            FamiliesAnswer::Reply(reply) => (reply.draws, reply.colours.clone(), false),
+            FamiliesAnswer::Unsupported => (0, Vec::new(), true),
         };
         let mut failures = Vec::new();
         let mut differ = |what: &str, expected: String, found: String| {
@@ -328,8 +328,8 @@ impl PopulationVector {
                 format!("{stage:?}"),
             );
         }
-        if let Some(expected) = after.random {
-            differ("random", format!("{expected}"), format!("{random}"));
+        if let Some(expected) = after.draws {
+            differ("draws", format!("{expected}"), format!("{draws}"));
         }
         differ(
             "held",

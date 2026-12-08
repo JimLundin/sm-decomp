@@ -175,7 +175,26 @@ frames: `05B6` steps, `05B5` the HUD's count; the slide's screen: `$212C` = 11h 
 | the room's door cells | level data `7F:0002` (block type 9, a door) and its BTS `7F:6402`; the door list at `[07B5]` in bank `$8F`, entry `BTS & 7Fh`; an entry whose destination room header is `$8000` or more is a door to that doorway, one below is `Nowhere` (an elevator's) | the importer's `data::assets::world::Door::{To, Nowhere}` by `data::level::DoorBlock::place` |
 | the room she is in keeps the items dark | the room's CRE bitset bit 0 (`07B3` before the passage) | the importer's `ItemLighting::Dark` |
 | the sounds sent | `0643`..`0648`: each of the three queues' next index − start index, `& Fh`, is 0 | `$82:E2B0` |
-| the music ready | the music queue at the record before the frame of work, after one step of `$80:8F0C` (run by the HDMA object handler `$88:84B9` at the main loop's start, `$82:894B`): if the music timer `063F` is 1, the entry at the start index `063B` leaves; ready when every timer `0629`..`0637` is then 0 (`$80:8EF4`) | 41 of 41 waiting frames of work |
+| the music's reply: whether a request waits | the music queue at the record before the frame of work, after one step of `$80:8F0C` (run by the HDMA object handler `$88:84B9` at the main loop's start, `$82:894B`): if the music timer `063F` is 1, the entry at the start index `063B` leaves; ready when every timer `0629`..`0637` is then 0 (`$80:8EF4`) | 41 of 41 waiting frames of work |
+| the music's reply: the current set and track | `07F3` (the music data index, written when a set's entry leaves the queue, `$80:8F65`) and `07F5` (the track, written when a track's entry leaves, `$80:8F21`, its value `& 7Fh`, 0 silence) | |
+| the room's music | the state header's music data index `07CB` (0: none) and track `07C9` (0: none; `80h`: silence), loaded with the room at `$82:DEF2` | world-room-loader's decode note |
+
+**The room's music (`ArrivingMusic`, #1451).** `$82:E4A9`, `Arriving`'s second frame of work, calls
+`$82:E071`: in no demo, `07CB` not 0 and not `07F3` → `$80:8FC1` with 0 (silence) and then `07CB |
+FF00h` (the set), each queued with timer 8 and dropped when seven wait (`Usual`). `$82:E664`, `Music
+{ started: false }`, returns while `$80:8EF4` finds an entry queued; on the frame it finds none it
+moves on to `$E6A2` and calls `$82:E0D5`: in no demo, `07C9` not 0, and `(07CB, 07C9)` not `(07F3,
+07F5)` → `$80:8FF7` with `07C9` and `Y` = 6, which it raises to 8 and never drops (`After(8)`). The
+compare is of the raw bytes: a room's set 0 (none) never equals a loaded set, so a track with no set
+is always queued; and `07F5` holds at most `7Fh`, so a room's `80h` (silence, `$80:8F1F` masking it
+to 0) is always queued. The 17 cached passages agree: Ridley's room (`chain-any-0005-E06B`, `07CB` =
+`24h` against `07F3` = `2Dh`) gains entries 0 and `FF24h`, timers 8, at the record after `$E4A9`
+runs (179), then Ridley's own silence (`$A6`'s placing, 184), and the track `80h`, timer 8, at
+`$E6A2` (279); `chain-0014-96BA`, `area-norfair` (track 5) and `chain-0097-ACF0` (track 3), each
+with set 0, gain their track at `$E6A2`; `chain-0224-D0B9` (`1Bh`/6, playing) and the twelve naming
+neither gain nothing. Script: music.py in $TEMP/collab/doors-obs-1451/ (local only). In the played
+runs the reply's waiting is read from the records (the harness's borrowed input above) and the
+requests are not compared: no content holds the room's music yet.
 | the doorway's room keeps the items dark | the destination room's CRE bitset bit 0, which `$82:DDF1` loads to `07B3` | read with the room she leaves by `$82:E221`, `$80:9773`, `$80:97DC` (the door's items kept dark, above) |
 | the timer | `0943` ≠ 0 | |
 | the passage turn ready | the completed darkening turn can precede the requested cut | T1 timing; see Ceres return below |

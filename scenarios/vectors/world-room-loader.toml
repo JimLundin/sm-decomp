@@ -17,18 +17,20 @@
 #       ["Drone", "DroneOwner"], ["Vent", "VentOwner"], ["Lamp", "LampOwner"] (species, its
 #       colours' owner); population, in order, "Vent", "Vent", "Drone", "Lamp" (each entry's
 #       species); setup, the shaft's escape setup
-#       (world-shaft-entry's `ShaftDoorSeals`) with its door's top cell [31, 8].
-#     - "Back", when she enters by the doorway "FromVault": as "Calm", but cells "BackCells".
+#       (world-shaft-entry's `ShaftDoorSeals`) with its door's top cell [31, 8]; music, the set
+#       "Lair" and the track "Fight".
+#     - "Back", when she enters by the doorway "FromVault": as "Calm", but cells "BackCells" and
+#       music, no set and the track silence.
 #     - "Mixed", when she has the morph ball (run-progress's `Has`): as "Calm", but species
 #       list, in order, ["Vent", "VentOwner"], ["Hatch", "HatchOwner"], ["Drone",
 #       "MixedDroneOwner"]; population, in order, "Vent",
 #       "Hatch", "Drone".
 #     - "Calm", the usual version: tileset "Steel"; screens at start, the room's own
 #       ["Open", "Closed"]; cells "CalmCells"; no placements; species list ["Drone", "DroneOwner"];
-#       population "Drone"; no setup.
+#       population "Drone"; no setup; music, neither set nor track.
 #     Every version's cells [31, 8], [31, 9], [31, 10] and [31, 11] are "Air", and no version
-#     but those below has a packed slope or a door cell. No version holds music (the spec's
-#     Open questions). The population's places and the families' parameters
+#     but those below has a packed slope or a door cell. Every other room's versions hold
+#     neither set nor track. The population's places and the families' parameters
 #     are outside every assertion.
 #     Its start places: 0 enters by "FromVault"; 1 by no doorway; 2 by "IntoShaft"; 3 by
 #     "IntoCellar", a doorway the content lacks.
@@ -75,12 +77,14 @@
 #   - Species' colours: "Drone" "DroneColours", "Vent" "VentColours", "Hatch" "HatchColours",
 #     "Lamp" "LampColours", "Crawler" "CrawlerColours", "Wisp" "WispColours", "Flare"
 #     "FlareColours".
-#   - The families' replies: a "Vent", as it is placed, draws once from the shared random
-#     sequence and replies "VentGlow" over part of its species' colours; a "Lamp" draws nothing
+#   - The families' replies: a "Vent", as it is placed, draws once, the population's first
+#     vent from the number the population is given with, each later one from the number the
+#     draw before it gave, and replies "VentGlow" over part of its species' colours; a "Lamp" draws nothing
 #     and replies "LampGlow" over the start of its species' colours; "Drone" and "Hatch" draw
 #     nothing and reply nothing; a "Flare" draws nothing and replies "FlareGlow" over
 #     "StrayOwner"; the families answer `Unsupported` to a population holding a
-#     "Wisp". The families answer the population in the turn it is given.
+#     "Wisp". The families answer the population in the turn it is given, saying how many
+#     numbers they drew: one per vent.
 #   - A "Scroll" placement leaves its cell's kind; a "StandIn" placement makes its cell
 #     "StandIn". The shaft's escape setup makes its four door cells "Solid".
 #   - The flashbacks' rooms are world-intro-rooms' "Fight" and "Discovery" content.
@@ -110,7 +114,10 @@
 #     door_placement, the shaft's door placement: "Pending", "Absent" (retired) or "None";
 #     cap_placed, the cap behind her placed; map ({cell, blocks, area}); actors ({old, the old
 #     room's actors, "Kept" or "Gone"; placed, the population's entries given, by species, in
-#     the population's order; given, the population given}); random; heading and showing, the
+#     the population's order; given, the population given}); drawn_from, the number the
+#     population is given with, decimal; random, the shared random number as the turn leaves
+#     it, decimal; music ({set, the version's set or "None"; track, its track, "Silence" or
+#     "None"}), the room's music handed to the passage; heading and showing, the
 #     colours the screen heads for and the colours it shows, by what they belong to: "tiles",
 #     "beam", "suit", "flashing", "common", or a species of the room. A value given as a list
 #     names the colours laid in that owner's set in layer order, each later one over part of
@@ -179,7 +186,7 @@ entries = ["RoomLoadLetsGo", "RoomLoadSetsUp", "RoomLoadAsksMusic", "RoomLoadCol
   "RoomLoadLaysOutCells", "RoomLoadMapsRoom", "RoomLoadResetsView", "RoomLoadPlacesActors", "PassageLoad",
   "RoomLoadOrder"]
 before = { kind = "Passage", doorway = "IntoShaft" }
-after = { done = ["RoomLoadAsksMusic", "RoomLoadChoosesVersion", "RoomLoadColours", "RoomLoadFetchesTiles", "RoomLoadLaysOutCells", "RoomLoadLetsGo", "RoomLoadMapsRoom", "RoomLoadPlacesActors", "RoomLoadResetsView", "RoomLoadSetsUp"], let_go = ["AnimatedTiles", "BlockPlaces", "ColourEffects", "Projectiles", "Shots"], view = { affine = true, split = "HudAbove" }, placements = [], door_placement = "None", cap_placed = true, heading = { tiles = "Steel", flashing = "Flash", Drone = "DroneColours", suit = "PowerSuit", common = "Common", beam = "WaveBeam" }, showing = { tiles = "Old", suit = "Old", beam = "WaveBeam" } }
+after = { done = ["RoomLoadAsksMusic", "RoomLoadChoosesVersion", "RoomLoadColours", "RoomLoadFetchesTiles", "RoomLoadLaysOutCells", "RoomLoadLetsGo", "RoomLoadMapsRoom", "RoomLoadPlacesActors", "RoomLoadResetsView", "RoomLoadSetsUp"], let_go = ["AnimatedTiles", "BlockPlaces", "ColourEffects", "Projectiles", "Shots"], view = { affine = true, split = "HudAbove" }, placements = [], door_placement = "None", cap_placed = true, drawn_from = 10838, random = 19, music = { set = "None", track = "None" }, heading = { tiles = "Steel", flashing = "Flash", Drone = "DroneColours", suit = "PowerSuit", common = "Common", beam = "WaveBeam" }, showing = { tiles = "Old", suit = "Old", beam = "WaveBeam" } }
 
 [[vector]]
 id = "RL-screens-table"
@@ -214,7 +221,7 @@ id = "RL-colours-overlap"
 source = "constructed"
 entries = ["RoomLoadColours", "RoomLoadOrder"]
 before = { kind = "Start", room = "Hall", entrance = "IntoShaft", items = ["MorphBall"], preface = "Ready" }
-after = { version = "Mixed", heading = { Vent = ["HatchColours", "VentGlow"], Hatch = ["HatchColours", "VentGlow"], suit = "PowerSuit", Drone = "PowerSuit" }, actors = { placed = ["Vent", "Hatch", "Drone"] }, random = 368 }
+after = { version = "Mixed", heading = { Vent = ["HatchColours", "VentGlow"], Hatch = ["HatchColours", "VentGlow"], suit = "PowerSuit", Drone = "PowerSuit" }, actors = { placed = ["Vent", "Hatch", "Drone"] }, drawn_from = 19, random = 368 }
 
 [[vector]]
 id = "RL-colours-suit"
@@ -228,14 +235,14 @@ id = "RL-actors-order"
 source = "constructed"
 entries = ["RoomLoadPlacesActors", "RoomLoadOrder"]
 before = { kind = "Passage", doorway = "IntoShaft", defeated = ["CeresRidley"] }
-after = { actors = { old = "Gone", placed = ["Vent", "Vent", "Drone", "Lamp"] }, random = 2113 }
+after = { actors = { old = "Gone", placed = ["Vent", "Vent", "Drone", "Lamp"] }, drawn_from = 10838, random = 2113 }
 
 [[vector]]
 id = "RL-start-whole"
 source = "constructed"
 entries = ["StartLoad", "RoomLoadLetsGo", "RoomLoadLaysOutCells", "RoomLoadFetchesTiles", "RoomLoadSetsUp", "RoomLoadAsksMusic", "RoomLoadMapsRoom", "RoomLoadPlacesActors"]
 before = { kind = "Start", room = "Hall", entrance = "IntoShaft", preface = "Ready" }
-after = { version = "Calm", done = ["RoomLoadAsksMusic", "RoomLoadChoosesVersion", "RoomLoadColours", "RoomLoadFetchesTiles", "RoomLoadLaysOutCells", "RoomLoadLetsGo", "RoomLoadMapsRoom", "RoomLoadPlacesActors", "RoomLoadResetsView", "RoomLoadSetsUp"], let_go = ["AnimatedTiles", "BlockPlaces", "ColourEffects", "LineEffects", "Projectiles", "Shots"], view = { affine = true, split = "HudAbove" }, cells = "CalmCells", screens = { own = ["Open", "Closed"], rest = "Kept" }, camera = { size = [2, 1], heights = [40, 64], built = true }, map = { cell = [3, 5], blocks = [32, 16], area = "Ceres" }, door_placement = "None", cap_placed = false, actors = { old = "Gone", placed = ["Drone"] }, heading = { tiles = "Steel", flashing = "Flash", Drone = "DroneColours", suit = "PowerSuit", common = "Common", beam = "WaveBeam" }, showing = { tiles = "Old", beam = "WaveBeam" } }
+after = { version = "Calm", done = ["RoomLoadAsksMusic", "RoomLoadChoosesVersion", "RoomLoadColours", "RoomLoadFetchesTiles", "RoomLoadLaysOutCells", "RoomLoadLetsGo", "RoomLoadMapsRoom", "RoomLoadPlacesActors", "RoomLoadResetsView", "RoomLoadSetsUp"], let_go = ["AnimatedTiles", "BlockPlaces", "ColourEffects", "LineEffects", "Projectiles", "Shots"], view = { affine = true, split = "HudAbove" }, cells = "CalmCells", screens = { own = ["Open", "Closed"], rest = "Kept" }, camera = { size = [2, 1], heights = [40, 64], built = true }, map = { cell = [3, 5], blocks = [32, 16], area = "Ceres" }, door_placement = "None", cap_placed = false, actors = { old = "Gone", placed = ["Drone"] }, drawn_from = 19, random = 19, music = { set = "None", track = "None" }, heading = { tiles = "Steel", flashing = "Flash", Drone = "DroneColours", suit = "PowerSuit", common = "Common", beam = "WaveBeam" }, showing = { tiles = "Old", beam = "WaveBeam" } }
 
 [[vector]]
 id = "RL-start-waits"
@@ -483,3 +490,31 @@ source = "constructed"
 entries = ["RoomLoadColours"]
 before = { kind = "Start", room = "Hall", entrance = "IntoShaft", beams = ["Wave", "Charge"], preface = "Ready" }
 after = { refused = "None", heading = { beam = "WaveBeam" }, showing = { beam = "WaveBeam" } }
+
+[[vector]]
+id = "RL-music-named"
+source = "constructed"
+entries = ["RoomLoadAsksMusic", "PassageLoad"]
+before = { kind = "Passage", doorway = "FromVault", defeated = ["CeresRidley"] }
+after = { version = "Escape", music = { set = "Lair", track = "Fight" } }
+
+[[vector]]
+id = "RL-music-silence"
+source = "constructed"
+entries = ["RoomLoadAsksMusic"]
+before = { kind = "Passage", doorway = "FromVault" }
+after = { version = "Back", music = { set = "None", track = "Silence" } }
+
+[[vector]]
+id = "RL-music-none"
+source = "constructed"
+entries = ["RoomLoadAsksMusic"]
+before = { kind = "Passage", doorway = "IntoShaft" }
+after = { version = "Calm", music = { set = "None", track = "None" } }
+
+[[vector]]
+id = "RL-actors-draw-start"
+source = "constructed"
+entries = ["RoomLoadPlacesActors"]
+before = { kind = "Start", room = "Hall", entrance = "FromVault", defeated = ["CeresRidley"], preface = "Ready" }
+after = { version = "Escape", actors = { old = "Gone", placed = ["Vent", "Vent", "Drone", "Lamp"] }, drawn_from = 19, random = 2113, music = { set = "Lair", track = "Fight" } }

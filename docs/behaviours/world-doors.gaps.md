@@ -94,3 +94,17 @@ states no row for which room's data that row is drawn from, so an encoder that d
 next room shows another row on that frame than the original. No cached row passes a door up.
 Owner: E2. Settled by: a passage up, comparing the tile layer at `BeforeTheSlide(0)` and
 `BeforeTheSlide(1)`.
+
+### G11. Ridley's silence as he is placed, beside the passage's own (observer, #1451)
+
+Into Ridley's room the original asks, on `Arriving`'s second frame of work, the passage's silence
+and the room's set (`ArrivingMusic`) and then Ridley's own silence as he is placed
+(boss-ceres-ridley's `RidleyPlaced`, a sender row of the music request): `chain-any-0005-E06B`
+records 179 and 184 (decode notes, the room's music). The room loader answers the population on
+the load's frame, three frames of work earlier, so a placing that asks for music there would ask
+before the passage's requests and three frames early, and the set would load at another frame,
+moving the end of the passage's wait for the music. Neither request reaches the music today: game
+wires no placing's music and reads the music's readiness from the records. Owners: this spec and
+boss-ceres-ridley, before either request is wired. Settled by: a rule that a placing's music
+requests at a passage join on `Arriving`'s second frame of work after the passage's own, checked
+on `chain-any-0005-E06B`'s queue from 179 to 279.

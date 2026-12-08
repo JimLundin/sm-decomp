@@ -7,11 +7,14 @@ use std::collections::BTreeSet;
 use render::{Colour, PALETTE_SLOTS, Palette, Palettes};
 use rooms::doors::{
     Activity, Arrival, Axis, ColourGroup, Door, DoorCell, Doors, Exports, FadeTime, Finishing,
-    FrameOfPlay, HerSound, Inputs, Leads, Passage, Phase, RoomSound, Rules, Scene, SlideScreen,
-    WorkFrames,
+    FrameOfPlay, HerSound, Inputs, Leads, Passage, Phase, RoomMusic, RoomSound, Rules, Scene,
+    SlideScreen, WorkFrames,
 };
 use serde::Deserialize;
-use sound::{MusicChange, MusicDelay, MusicRequest, MusicSet, MusicTrack};
+use sound::{
+    MusicChange, MusicDelay, MusicHeard, MusicPasses, MusicReply, MusicRequest, MusicSet,
+    MusicTrack,
+};
 use types::{Cell, DoorwayId, Fixed, Heading, Pair, Parts, Position, Px, Set, Touch, Way, fixed};
 
 const UNNAMED_DOOR: Door = Door {
@@ -185,9 +188,25 @@ struct InputsRecord {
     turn_ready: Option<bool>,
     publishes: Option<bool>,
     sounds_sent: Option<bool>,
-    music_ready: Option<bool>,
+    music: Option<MusicReplyRecord>,
+    room_music: Option<RoomMusicRecord>,
     timer: Option<bool>,
     doorway: Option<ArrivalRecord>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MusicReplyRecord {
+    waiting: Option<bool>,
+    set: Option<String>,
+    track: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RoomMusicRecord {
+    set: Option<String>,
+    track: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -241,7 +260,8 @@ struct AfterRecord {
     load: Option<u16>,
     lines_end: Option<bool>,
     sounds: Vec<SoundName>,
-    music: Option<MusicName>,
+    #[serde(default)]
+    music: Vec<String>,
     her_sounds: Vec<HerSoundName>,
     finished: bool,
     restart: bool,
@@ -281,12 +301,6 @@ enum RunName {
     Projectiles,
     Tiles,
     Timer,
-}
-
-#[derive(Deserialize, Clone, Copy)]
-enum MusicName {
-    Set,
-    Track,
 }
 
 #[derive(Deserialize, Clone, Copy)]
@@ -548,6 +562,8 @@ fn palettes(colours: &[ColourRecord]) -> Palettes {
 struct PlayRecords {
     reached: Vec<Touch>,
     door_cells: Vec<DoorCell>,
+    music_reply: MusicReply,
+    room_music: RoomMusic,
 }
 
 const fn cell([x, y]: [u16; 2]) -> Cell {
@@ -586,12 +602,81 @@ impl PlayRecords {
                     },
                 })
                 .collect(),
+            music_reply: music_reply(record.music.as_ref()),
+            room_music: room_music(record.room_music.as_ref()),
         }
     }
 }
 
-static ROOM_SET: MusicSet = MusicSet::new(Cow::Borrowed("the next room's set"));
-static ROOM_TRACK: MusicTrack = MusicTrack::new(Cow::Borrowed("the next room's track"));
+const NONE: &str = "None";
+const SILENCE: &str = "Silence";
+const CURRENT_SET: &str = "Station";
+const CURRENT_TRACK: &str = "Theme";
+
+fn set_named(name: &str) -> Option<MusicSet> {
+    (name != NONE).then(|| MusicSet::new(Cow::Owned(name.to_owned())))
+}
+
+fn heard(name: &str) -> MusicHeard {
+    if name == SILENCE {
+        MusicHeard::Silence
+    } else {
+        MusicHeard::Track(MusicTrack::new(Cow::Owned(name.to_owned())))
+    }
+}
+
+fn music_reply(record: Option<&MusicReplyRecord>) -> MusicReply {
+    let (waiting, set, track) = record.map_or((None, None, None), |record| {
+        (
+            record.waiting,
+            record.set.as_deref(),
+            record.track.as_deref(),
+        )
+    });
+    MusicReply {
+        waiting: waiting.unwrap_or(false),
+        set: set_named(set.unwrap_or(CURRENT_SET)),
+        track: heard(track.unwrap_or(CURRENT_TRACK)),
+    }
+}
+
+fn room_music(record: Option<&RoomMusicRecord>) -> RoomMusic {
+    let (set, track) = record.map_or((None, None), |record| {
+        (record.set.as_deref(), record.track.as_deref())
+    });
+    RoomMusic {
+        set: set_named(set.unwrap_or(NONE)),
+        track: track.filter(|&name| name != NONE).map(heard),
+    }
+}
+
+fn named_inside<'t>(text: &'t str, kind: &str) -> Option<&'t str> {
+    text.strip_prefix(kind)?
+        .strip_prefix('(')?
+        .strip_suffix(')')
+}
+
+fn music_request(text: &str) -> MusicRequest {
+    let (change, delay) = text
+        .split_once(' ')
+        .unwrap_or_else(|| panic!("a request is its change and its delay: {text}"));
+    let change = if change == SILENCE {
+        MusicChange::Silence
+    } else if let Some(set) = named_inside(change, "Set") {
+        MusicChange::Set(set_named(set).expect("a set asked for is named"))
+    } else if let Some(track) = named_inside(change, "Track") {
+        MusicChange::Track(MusicTrack::new(Cow::Owned(track.to_owned())))
+    } else {
+        panic!("an unknown change: {change}")
+    };
+    let delay = if delay == "Usual" {
+        MusicDelay::Usual
+    } else {
+        let passes = named_inside(delay, "After").expect("a delay is Usual or After(n)");
+        MusicDelay::After(MusicPasses::new(passes.parse().unwrap()).expect("passes in range"))
+    };
+    MusicRequest { change, delay }
+}
 
 fn inputs<'a>(
     record: &InputsRecord,
@@ -612,12 +697,11 @@ fn inputs<'a>(
         turn_ready,
         publishes,
         sounds_sent: record.sounds_sent.unwrap_or(true),
-        music_ready: record.music_ready.unwrap_or(true),
         timer_running: record.timer.unwrap_or(false),
         doorway: record.doorway.as_ref().map(arrival),
         groups,
-        music_set: &ROOM_SET,
-        music_track: &ROOM_TRACK,
+        music_reply: &play.music_reply,
+        room_music: &play.room_music,
     }
 }
 
@@ -634,16 +718,6 @@ fn runs(names: &[RunName]) -> Set<Activity> {
         }] = true;
     }
     set
-}
-
-fn music(name: MusicName) -> MusicRequest {
-    MusicRequest {
-        change: match name {
-            MusicName::Set => MusicChange::Set(ROOM_SET.clone()),
-            MusicName::Track => MusicChange::Track(ROOM_TRACK.clone()),
-        },
-        delay: MusicDelay::Usual,
-    }
 }
 
 fn sounds(names: &[SoundName]) -> Set<RoomSound> {
@@ -717,6 +791,10 @@ impl Vector {
     }
 }
 
+fn music_requests(texts: &[String]) -> Vec<MusicRequest> {
+    texts.iter().map(|text| music_request(text)).collect()
+}
+
 fn differences(vector: &Vector, doors_before: Doors, exports: &Exports) -> Vec<String> {
     let after = &vector.after;
     let expected_doors = doors(&after.phase_record());
@@ -785,7 +863,7 @@ fn differences(vector: &Vector, doors_before: Doors, exports: &Exports) -> Vec<S
     );
     check(
         "music",
-        format!("{:?}", after.music.map(music)),
+        format!("{:?}", music_requests(&after.music)),
         format!("{:?}", report.music),
     );
     check(

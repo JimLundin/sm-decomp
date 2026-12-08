@@ -68,7 +68,7 @@ pub struct ColourRun {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PopulationReply {
     pub colours: Vec<ColourRun>,
-    pub random: RandomNumber,
+    pub draws: u16,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
