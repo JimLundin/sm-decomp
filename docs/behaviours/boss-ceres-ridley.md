@@ -466,6 +466,9 @@ on the next run (`Waiting`).
    once beaten (`RidleyPlaced`) follow the original.
 6. Part 3: where Ridley's drawing puts the door it draws, and how the screen's shake moves it, are
    answered in Part 7 (§23, `DoorWithHim`).
+7. §22.5: a Ridley entry and a `RidleyDoor` entry in one population both lay sprite row 2; the
+   order between his room's colours and the door's set follows the population's order, which
+   no vector here pins (Ridley's room's population order is the original's). Owner: this spec.
 
 ---
 
@@ -2735,6 +2738,81 @@ turns, each reads what earlier ones left: the shake under way, the number the ov
 stage and Ridley beaten. The engine carries out the turns' results in turn order. A flyby turn's
 effects take effect after her moves. The walls placed in a turn first run on the next frame.
 Every order here is in the vectors' `after` tables.
+
+### 22.5 The room loader's population
+
+The room loader gives the family the next room's population
+([world-room-loader](world-room-loader.md)'s `RoomLoadPlacesActors`): its entries in order, each
+with its slot (its index in the population), its place and the family's own parameter; with the
+run (Ridley beaten), the station's stage and the shared random number. The family places the
+entries in order, in their slots, and replies with its own colours and the random number after
+its draws. The list it keeps is `ActorsArrive`'s; the old room's actors left by `ActorsLeave`.
+This replaces the placing game does today.
+
+The family's parameter for each entry, as content gives it:
+- a door: `Door` with its facing, `Left` or `Right`; `RidleyDoor`; `ShaftDoor`; `GetawayWall`
+  with its side, `Left` or `Right`; or `Overlay`, the shaft's overlay;
+- a vent: its facing, `Down`, `Left`, `Right` or `Up`, or `ShaftLeft` or `ShaftRight` for a
+  vent mounted on the shaft's turning wall;
+- Ridley: no parameter.
+
+### PopulationStage
+- kind: mechanic.
+- summary: the stage each entry reads is the station's, until a placed Ridley sets his.
+- params: none.
+- switch: Fixed.
+- An entry before any placed Ridley in the population's order → it reads the station's stage
+  as the run gives it [P-door-escape, P-overlay-escape]
+- An entry after a Ridley placed in this population → it reads the stage his placing sets,
+  `Calm` (`RidleyPlaced`) [P-ridley-stage]
+- checked: constructed (ActorsArrive's S-arrive-ridley-stage holds the stage itself).
+
+### PopulationPlaced
+- kind: mechanic.
+- summary: each entry becomes its actor in its slot, as the family's own placing states.
+- params: none.
+- switch: Fixed.
+- A `Door` entry → a `Door` facing its facing, at its place, `Placed` with a wait of 1
+  (`RoomStart`) [P-door-escape, P-kinds]
+- A `RidleyDoor` entry → a `RidleyDoor` facing right; a `ShaftDoor` entry → a `ShaftDoor`
+  facing left; a `GetawayWall` entry → a `GetawayWall` facing its side; each `Placed` with a
+  wait of 1 [P-kinds, P-ridley-beaten]
+- An `Overlay` entry, the stage `Escape` → the overlay at its place, `Opening`, its tiles asked
+  for (`OverlayAppears`) [P-overlay-escape]
+- An `Overlay` entry, any other stage → no overlay; its colours as a door's [P-overlay-calm]
+- A Ridley entry, Ridley not beaten → Ridley placed (`RidleyPlaced`) [P-ridley-stage]
+- A Ridley entry, Ridley beaten → nothing placed and nothing given [P-ridley-beaten]
+- A vent entry → it draws once from the shared random number, in the population's order, and is
+  `Placed(1 + (r mod 32))` facing its facing (`VentPlaced`); a `ShaftLeft` or `ShaftRight` vent
+  faces left or right and is mounted (§20) [P-vents-draw, P-vent-mounted]
+- The reply's random number is the one after the last draw [P-vents-draw]
+- checked: constructed.
+
+### PopulationColours
+- kind: mechanic.
+- summary: the family replies with the colours its placed actors give, in the population's
+  order.
+- params: none.
+- switch: Fixed.
+- A door entry of any kind, or an overlay entry → the doors' colour set its stage gives
+  (`TheDoorsColours`), on sprite row 7 (the `Doors` palette) from colour 1; a `RidleyDoor` at
+  the stage `Calm` → on sprite row 2 (its `Own` palette) instead [P-door-escape, P-kinds,
+  P-overlay-calm, P-ridley-beaten]
+- A Ridley placed → sprite row 3 (the baby's) and sprite row 2 (his door's `Own` palette) take
+  his room's content from colour 0, and sprite row 7 turns black from colour 1 (`RidleyPlaced`)
+  [P-ridley-stage]
+- A vent → no colours [P-vents-draw]
+- checked: constructed.
+
+### PopulationUnsupported
+- kind: mechanic.
+- summary: a population the original's rows don't show is refused, not guessed.
+- params: none.
+- switch: Fixed.
+- A `ShaftLeft` or `ShaftRight` vent at a stage other than `Escape`, or in a population with no
+  `Overlay` entry → `Unsupported` (owner this spec): no row places a mounted vent outside the
+  escape shaft, and the family reads no view to tell [P-vent-unsupported]
+- checked: constructed.
 
 ## 23. Part 7, Ridley's picture, piece by piece
 

@@ -14,8 +14,8 @@
 #       the condition Ceres's rooms give their escape versions): tileset "Rust"; screens at
 #       start, the table "EscapeScreens" (50 kinds); cells "EscapeCells"; placements, in order,
 #       ["Scroll", [3, 4]] then ["StandIn", [31, 8]]; species list, in order, ["Drone", 1],
-#       ["Vent", 3], ["Lamp", 2] (species, sprite row); population, in order, ["Drone", 2],
-#       ["Vent", 0], ["Vent", 1], ["Lamp", "none"] (species, slot); setup, the shaft's escape
+#       ["Vent", 3], ["Lamp", 2] (species, sprite row); population, in order, ["Vent", 0],
+#       ["Vent", 1], ["Drone", 2], ["Lamp", 3] (species, slot: its index); setup, the shaft's escape
 #       setup (world-shaft-entry's `ShaftDoorSeals`) with its door's top cell [31, 8].
 #     - "Back", when she enters by the doorway "FromVault": as "Calm", but cells "BackCells".
 #     - "Mixed", when she has the morph ball (run-progress's `Has`): as "Calm", but species
@@ -25,7 +25,8 @@
 #       ["Open", "Closed"]; cells "CalmCells"; no placements; species list ["Drone", 1];
 #       population ["Drone", 0]; no setup.
 #     Every version's cells [31, 8], [31, 9], [31, 10] and [31, 11] are "Air". No version holds
-#     music (the spec's Open questions). The population's places are outside every assertion.
+#     music (the spec's Open questions). The population's places and the families' parameters
+#     are outside every assertion.
 #     Its start places: 0 enters by "FromVault"; 1 by no doorway; 2 by "IntoShaft".
 #   - Rooms "BadTiles", "BadSpecies", "BadScreens", "BadPlace", "BadExit", "Vast", "BadPart"
 #     and "BadFamily": each as "Hall" with only its "Calm" version and one start place, 0, by
@@ -37,16 +38,20 @@
 #     at [3, 4], a part no clean model takes; "BadFamily"'s species list is ["Crawler", 2] and
 #     its population ["Crawler", 0], a family no clean model takes.
 #   - Doorways "IntoShaft" (rule: the shaft's entry rule, world-shaft-entry's
-#     `ShaftViewStarts`) and "FromVault" (no rule) lead to "Hall".
+#     `ShaftViewStarts`) and "FromVault" (no rule) lead to "Hall"; "IntoVast" (no rule) leads to
+#     "Vast"; "IntoAttic" (no rule) leads to "Attic", which the content lacks.
+#   - Named starts: "LandingSite" is "Hall"'s start place 1; "Elsewhere" the content does not
+#     map yet.
 #   - Tileset "Steel" has colour rows "Steel0" to "Steel7"; "Rust" has "Rust0" to "Rust7".
 #   - Her beam rows: only for the beams ["Wave"], "WaveBeam". The suits' rows "PowerSuit",
 #     "VariaSuit", "GravitySuit"; the flashing row "Flash"; the common sprites' row "Common".
 #   - Species rows: "Drone" "DroneColours", "Vent" "VentColours", "Hatch" "HatchColours",
 #     "Lamp" "LampColours", "Crawler" "CrawlerColours".
 #   - The families' replies: a "Vent", as it is placed, draws once from the shared random
-#     sequence and replies "VentGlow" on its species' row from colour 1; a "Lamp" entry has no
-#     actor and replies "LampGlow" on its species' row from colour 0; "Drone" and "Hatch" draw
-#     nothing and reply nothing.
+#     sequence and replies "VentGlow" on its species' row from colour 1; a "Lamp" draws nothing
+#     and replies "LampGlow" on its species' row from colour 0; "Drone" and "Hatch" draw
+#     nothing and reply nothing. Unless before says otherwise, the families reply on the turn
+#     they are given the population.
 #   - A "Scroll" placement leaves its cell's kind; a "StandIn" placement makes its cell
 #     "StandIn". The shaft's escape setup makes its four door cells "Solid".
 #   - The flashbacks' rooms are world-intro-rooms' "Fight" and "Discovery" content.
@@ -59,7 +64,8 @@
 #     random 19.
 # - before:
 #   - kind: "Passage", "Start" or "Flashback". doorway: the passage's held doorway. room and
-#     entrance: a start request's; the entrance a doorway's name or {place = n}. flashback:
+#     entrance: a start request's; the entrance a doorway's name or {place = n}. start: a named
+#     start, in place of room and entrance. flashback:
 #     "Fight" or "Discovery". defeated: bosses defeated. items: items she has. beams: her beams
 #     switched on. suit: the suits switched on.
 #   - calls: the passage's calls, in order, each one turn (world-doors §1.5); a call
@@ -71,9 +77,10 @@
 #     slots gone), "Graphics" (all old actors gone, the new graphics fetched and the species
 #     rows laid), "Done" (the default).
 #   - later: the platform's reports on the turns after, one per turn.
+#   - reply_late: the families do not reply on the turn they are given the population.
 #   - restores: the load is saved and restored at the cut; then: the platform's next report.
 # - after:
-#   - refused: the turn's refusal, or "None" (the default).
+#   - refused: the last turn's refusal, or "None" (the default).
 #   - version; done, the parts of §2 whose every step in the kind's script (§3) is done,
 #     alphabetically by entry; let_go, what went; view ({affine, split}: "Split", "Unsplit",
 #     or "HudAbove", the shaft entry's 31 lines); cells; screens ({table = name} or
@@ -247,14 +254,14 @@ id = "RL-actors-order"
 source = "constructed"
 entries = ["RoomLoadPlacesActors"]
 before = { kind = "Passage", doorway = "IntoShaft", defeated = ["CeresRidley"], calls = ["LeaveRoom", "BuildRoom", "FetchTiles", "FetchContents"], reached = "Done" }
-after = { actors = { gone = [0, 1], clearings = ["Whole"], graphics = true, placed = [["Drone", 2], ["Vent", 0], ["Vent", 1]] }, random = 2113 }
+after = { actors = { gone = [0, 1], clearings = ["Whole"], graphics = true, placed = [["Vent", 0], ["Vent", 1], ["Drone", 2], ["Lamp", 3]] }, random = 2113 }
 
 [[vector]]
 id = "RL-actors-cut"
 source = "constructed"
 entries = ["RoomLoadPlacesActors", "RoomLoadOrder", "PassageLoad"]
 before = { kind = "Passage", doorway = "IntoShaft", defeated = ["CeresRidley"], calls = ["LeaveRoom", "BuildRoom", "FetchTiles", "FetchContents"], reached = { gone = 1 }, restores = true, then = { reached = "Done" } }
-after = { sealed = [[31, 8], [31, 9], [31, 10], [31, 11]], actors = { gone = [0, 1], clearings = [1, "Whole"], graphics = true, placed = [["Drone", 2], ["Vent", 0], ["Vent", 1]] }, random = 2113 }
+after = { sealed = [[31, 8], [31, 9], [31, 10], [31, 11]], actors = { gone = [0, 1], clearings = [1, "Whole"], graphics = true, placed = [["Vent", 0], ["Vent", 1], ["Drone", 2], ["Lamp", 3]] }, random = 2113 }
 
 [[vector]]
 id = "RL-actors-clearings"
@@ -282,7 +289,7 @@ id = "RL-start-whole"
 source = "constructed"
 entries = ["StartLoad", "RoomLoadLetsGo", "RoomLoadLaysOutCells", "RoomLoadFetchesTiles", "RoomLoadSetsUp", "RoomLoadAsksMusic", "RoomLoadMapsRoom", "RoomLoadPlacesActors"]
 before = { kind = "Start", room = "Hall", entrance = "IntoShaft", preface = "Ready" }
-after = { version = "Calm", done = ["RoomLoadAsksMusic", "RoomLoadChoosesVersion", "RoomLoadColours", "RoomLoadFetchesTiles", "RoomLoadLaysOutCells", "RoomLoadLetsGo", "RoomLoadMapsRoom", "RoomLoadPlacesActors", "RoomLoadResetsView", "RoomLoadSetsUp"], let_go = ["AnimatedTiles", "BlockPlaces", "ColourEffects", "LineEffects", "Projectiles", "Shots"], view = { affine = true, split = "HudAbove" }, cells = "CalmCells", screens = { own = ["Open", "Closed"], rest = "Kept" }, camera = { size = [2, 1], heights = [40, 64], built = true }, map = { cell = [3, 5], blocks = [32, 16], area = "Ceres" }, door_placement = "None", cap_placed = false, actors = { gone = [0, 1], graphics = true, placed = [["Drone", 0]] }, goal_rows = { r0 = "Steel0", r7 = "Steel7", r8 = "Flash", r9 = "DroneColours", r12 = "PowerSuit", r13 = "Common", r14 = "WaveBeam" }, screen_rows = { r14 = "WaveBeam", r0 = "Old" } }
+after = { version = "Calm", done = ["RoomLoadAsksMusic", "RoomLoadChoosesVersion", "RoomLoadColours", "RoomLoadFetchesTiles", "RoomLoadLaysOutCells", "RoomLoadLetsGo", "RoomLoadMapsRoom", "RoomLoadPlacesActors", "RoomLoadResetsView", "RoomLoadSetsUp"], let_go = ["AnimatedTiles", "BlockPlaces", "ColourEffects", "LineEffects", "Projectiles", "Shots"], view = { affine = true, split = "HudAbove" }, cells = "CalmCells", screens = { own = ["Open", "Closed"], rest = "Kept" }, camera = { size = [2, 1], heights = [40, 64], built = true }, map = { cell = [3, 5], blocks = [32, 16], area = "Ceres" }, door_placement = "None", cap_placed = false, actors = { gone = [0, 1], clearings = ["Whole"], graphics = true, placed = [["Drone", 0]] }, goal_rows = { r0 = "Steel0", r7 = "Steel7", r8 = "Flash", r9 = "DroneColours", r12 = "PowerSuit", r13 = "Common", r14 = "WaveBeam" }, screen_rows = { r14 = "WaveBeam", r0 = "Old" } }
 
 [[vector]]
 id = "RL-start-waits"
@@ -374,6 +381,69 @@ source = "constructed"
 entries = ["RoomLoadRefuses"]
 before = { kind = "Start", room = "BadFamily", entrance = { place = 0 }, preface = "Ready" }
 after = { refused = "FamilyNotTaken", done = [], let_go = [], cells = "Old", actors = { gone = [], graphics = false, placed = [] } }
+
+[[vector]]
+id = "RL-refuse-passage-room"
+source = "constructed"
+entries = ["RoomLoadRefuses"]
+before = { kind = "Passage", doorway = "IntoAttic", calls = ["LeaveRoom"] }
+after = { refused = "UnknownRoom", done = [], let_go = [], view = { affine = true, split = "Split" } }
+
+[[vector]]
+id = "RL-refuse-passage-version"
+source = "constructed"
+entries = ["RoomLoadRefuses"]
+before = { kind = "Passage", doorway = "IntoVast", calls = ["LeaveRoom", "BuildRoom"] }
+after = { refused = "CameraRoom", done = [], let_go = ["LineEffects"], cells = "Old", view = { affine = true, split = "Unsplit" } }
+
+[[vector]]
+id = "RL-refused-then-built"
+source = "constructed"
+entries = ["RoomLoadRefuses"]
+before = { kind = "Passage", doorway = "IntoShaft", calls = ["LeaveRoom", { BuildRoom = "FromVault" }, "BuildRoom"] }
+after = { refused = "None", version = "Calm", cells = "CalmCells", done = ["RoomLoadChoosesVersion", "RoomLoadLaysOutCells", "RoomLoadMapsRoom", "RoomLoadResetsView"] }
+
+[[vector]]
+id = "RL-refuse-start-doorway"
+source = "constructed"
+entries = ["RoomLoadRefuses"]
+before = { kind = "Start", room = "Hall", entrance = "Nowhere", preface = "Ready" }
+after = { refused = "UnknownDoorway", done = [], let_go = [], cells = "Old" }
+
+[[vector]]
+id = "RL-refuse-start-other-room"
+source = "constructed"
+entries = ["RoomLoadRefuses"]
+before = { kind = "Start", room = "BadTiles", entrance = "IntoShaft", preface = "Ready" }
+after = { refused = "DoorwayIntoOtherRoom", done = [], let_go = [], cells = "Old" }
+
+[[vector]]
+id = "RL-refuse-elsewhere"
+source = "constructed"
+entries = ["RoomLoadRefuses"]
+before = { kind = "Start", start = "Elsewhere", preface = "Ready" }
+after = { refused = "UnsupportedStart", done = [], let_go = [], cells = "Old" }
+
+[[vector]]
+id = "RL-start-named"
+source = "constructed"
+entries = ["RoomLoadChoosesVersion", "StartLoad"]
+before = { kind = "Start", start = "LandingSite", preface = "Ready" }
+after = { refused = "None", version = "Calm", cells = "CalmCells", view = { affine = false, split = "Unsplit" } }
+
+[[vector]]
+id = "RL-actors-graphics-then-done"
+source = "constructed"
+entries = ["RoomLoadPlacesActors"]
+before = { kind = "Passage", doorway = "IntoShaft", calls = ["LeaveRoom", "BuildRoom", "FetchTiles", "FetchContents"], reached = "Graphics", later = ["Done"] }
+after = { actors = { gone = [0, 1], clearings = ["Whole"], graphics = true, placed = [["Drone", 0]] }, goal_rows = { r9 = "DroneColours", r12 = "PowerSuit" } }
+
+[[vector]]
+id = "RL-reply-waits"
+source = "constructed"
+entries = ["RoomLoadPlacesActors"]
+before = { kind = "Passage", doorway = "IntoShaft", defeated = ["CeresRidley"], calls = ["LeaveRoom", "BuildRoom", "FetchTiles", "FetchContents"], reply_late = true }
+after = { done = ["RoomLoadAsksMusic", "RoomLoadChoosesVersion", "RoomLoadFetchesTiles", "RoomLoadLaysOutCells", "RoomLoadLetsGo", "RoomLoadMapsRoom", "RoomLoadResetsView", "RoomLoadSetsUp"], goal_rows = { r11 = "VentColours", r10 = "LampColours", r12 = "Old" }, random = 19 }
 
 [[vector]]
 id = "RL-flashback-fight"

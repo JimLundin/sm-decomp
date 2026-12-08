@@ -39,17 +39,24 @@ palette, not masked. Music is not compared: no content holds it (gaps).
 ## Reference model
 
 The reference model, model.py in the lane's collab folder under the temporary directory
-(room-loader-r1), runs each play kind's script of family steps, the turn's refusal checks and
-the flashback's own load over the vector file's content table, and compares every `after`
-field. On the 43 vectors it agrees with all 192 compared fields; a model that does nothing
-agrees with 82 of them. Each of these changed rules fails a vector: clearings sent as totals
-(RL-actors-clearings); slots taken by place in the order (RL-actors-order, RL-actors-cut); the
-first block-script turn always later (RL-setup-same-turn); a start place's doorway ignored
-(RL-start-place, RL-start-place-rule); no refusal checks (the model cannot run). No recorded
-scope compares the loader alone yet, so there is no per-frame count over the records: the
-rows the records witness are the domain specs' (world-doors, world-shaft-entry,
-world-landing-load, world-intro-rooms), whose own reference models and harnesses hold them.
-The shared random values follow shared-random's rule (19, 368, 2113).
+(room-loader-r1), runs each play kind's script of family steps, the turn's refusal checks in
+the Boundary's order, the named starts and the flashback's own load over the vector file's
+content table, and compares every `after` field. On the 52 vectors it agrees with all 226
+compared fields; a model that does nothing agrees with 99 of them. Each of these changed rules
+fails a vector: clearings sent as totals (RL-actors-clearings); a second `Whole` after
+`Graphics` (RL-actors-graphics-then-done); the reply not awaited (RL-reply-waits); the random
+number not carried through the reply (RL-actors-order, RL-actors-cut, RL-colours-overlap); a
+refusal kept after a later turn succeeds (RL-refused-then-built); named starts ignored
+(RL-start-named, RL-refuse-elsewhere); the version's checks before what the turn knows
+(RL-refuse-start-other-room); a passage's room unchecked (RL-refuse-passage-room); a passage's
+version unchecked (RL-refuse-passage-version); a start's doorway unchecked (the model cannot
+run); the first block-script turn always later (RL-setup-same-turn); a start place's doorway
+ignored (RL-start-place, RL-start-place-rule). Slots are each entry's index in the population,
+as the importer gives them (`crates/import/src/actors.rs`). No recorded scope compares the
+loader alone yet: the rows the records witness are the domain specs' (world-doors,
+world-shaft-entry, world-landing-load, world-intro-rooms, boss-ceres-ridley), whose own
+reference models and harnesses hold them. The shared random values follow shared-random's rule
+(19, 368, 2113).
 
 ## Script order and the original
 
@@ -66,9 +73,9 @@ actors' own stages are seen at a cut (gaps). The old slots going is
 
 - A start's entrance: `$82:E7D3` runs the door ASM of the load station entry's door pointer
   (`$078D`), and the state header's door condition reads that same pointer, so a start's version
-  and its rule follow the start place's doorway. The new game into Ceres runs no preface
-  (the round's integration finding; not re-read here); its load station entry is the Ceres
-  start, which the importer has not written yet.
+  and its rule follow the start place's doorway. The new game into Ceres runs the preface as
+  every start does (this note's StartLoad row); its load station entry is the Ceres start,
+  which the importer has not written yet.
 - The platform's progress: the harness reads it from where the cut interrupted `$A0:8A1E`'s
   neighbours: inside the slot clear loop (`$A0:8A7F..8A87`, the slot from X, 64 bytes a slot)
   `Gone(n)`, `n` the slots cleared so far, or `Setup` when none; inside the enemy graphics load
@@ -79,7 +86,9 @@ actors' own stages are seen at a cut (gaps). The old slots going is
 - The first block-script turn: game retires the shaft's door placement when the doors' report
   for the contents frame lists `Blocks` (`passage::finish_passage`); a start's PLM handler first
   runs on the first gameplay frame after `$80:A07B`.
-- The population: game's `room_loading::placed` and `actors_of` (door kinds and facings,
-  Ridley by `ridley_beaten`, the stage, the vents' facings, the mounted vents in the escape with
-  the shaft's view turned, one shared draw per vent in content order, the overlay a door entry
-  with no slot) are the Ceres family's rules for `actors::ceres`.
+- The population: each enemy population entry's slot is its index in the population
+  (`$A0:8A1E` loads them in order; the importer's `ceres_doors` and `ceres_vents` keep that
+  index). The overlay is a door entry with its own index. Game's `room_loading::placed` and
+  `actors_of` are replaced by boss-ceres-ridley §22.5; game's guard on mounted vents (the
+  escape, with the shaft's view turned) becomes that section's `PopulationUnsupported`, which
+  reads no view.
