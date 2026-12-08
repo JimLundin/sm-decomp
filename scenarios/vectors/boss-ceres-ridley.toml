@@ -25,7 +25,7 @@
 #   figure its phase holds, { look, facing } with look one of "Ajar1", "Ajar2", "Ajar3", "Closed",
 #   "Open", or absent for none (spec §1, Figures); shown and solid, bools; sound, whether it asked for the doors' opening sound (queue limit 6);
 #   shake (absent for none): { pixels, frames }; colours (placing only): which of the doors'
-#   two colour sets the doors' palette takes, "Calm" or "Escape" (spec §1.4).
+#   two colour sets the doors take, "Calm" or "Escape", over "Doors" (spec §1.4).
 # - The vectors hold the doors' and her positions, invented: no door's position is the game's.
 #   The cases the records show are each such a run moved, with her, to an invented place; the
 #   comment gives its recorded case by its id (R1 to R18), whose row and frame the observer keeps. The rest (every edge of the reach, wrapping, the getaway, the
@@ -1021,7 +1021,8 @@ lights_after = { step = 4, platform = "Second" }
 #   - after.drawn_with_ridley (optional, default false, compared on every door vector, part 1's
 #     included): whether Ridley's drawing draws the door;
 #   - after.shake.layers (optional, default "Whole"): "Back" or "Whole";
-#   - after.palette (placing only, optional, default "Doors"): "Doors" or "Own".
+#   - after.over (placing only, optional, default "Doors"): the owner whose colours the doors'
+#     set goes over, "Doors" or "HisDoor" (spec §22.5's owners).
 #   - rules may also hold slam (frames, SlamShut). Without it: slam 2.
 # - Ridley's vectors (ids K-) have no door, before, her or after; instead:
 #   - ridley_placing = true: the room places him; beaten (optional, default false).
@@ -1052,7 +1053,7 @@ source = "constructed"
 entries = ["RoomStart", "TheDoorsColours"]
 placing = true
 door = { kind = "RidleyDoor", facing = "Right", position = ["0140", "0090"] }
-after = { phase = "Placed", wait = 1, shown = true, solid = true, sound = false, colours = "Calm", palette = "Own" }
+after = { phase = "Placed", wait = 1, shown = true, solid = true, sound = false, colours = "Calm", over = "HisDoor" }
 
 [[vector]]
 # placed in the escape (no row): the escape set, in the doors' palette
@@ -1062,7 +1063,7 @@ entries = ["TheDoorsColours"]
 placing = true
 door = { kind = "RidleyDoor", facing = "Right", position = ["0140", "0090"] }
 stage = "Escape"
-after = { phase = "Placed", wait = 1, shown = true, solid = true, sound = false, colours = "Escape", palette = "Doors" }
+after = { phase = "Placed", wait = 1, shown = true, solid = true, sound = false, colours = "Escape", over = "Doors" }
 
 [[vector]]
 # recorded case N2: its first run, with her near: it stands open, hidden, and lets her by
@@ -1288,7 +1289,7 @@ source = "constructed"
 entries = ["TheDoorsColours"]
 placing = true
 door = { kind = "GetawayWall", facing = "Left", position = ["0100", "0200"] }
-after = { phase = "Placed", wait = 1, shown = true, solid = true, sound = false, colours = "Calm", palette = "Doors" }
+after = { phase = "Placed", wait = 1, shown = true, solid = true, sound = false, colours = "Calm", over = "Doors" }
 
 [[vector]]
 # placed in the getaway (no row): the escape set
@@ -1298,7 +1299,7 @@ entries = ["TheDoorsColours"]
 placing = true
 door = { kind = "GetawayWall", facing = "Right", position = ["01F0", "0200"] }
 stage = "Getaway"
-after = { phase = "Placed", wait = 1, shown = true, solid = true, sound = false, colours = "Escape", palette = "Doors" }
+after = { phase = "Placed", wait = 1, shown = true, solid = true, sound = false, colours = "Escape", over = "Doors" }
 
 [[vector]]
 # recorded case N13: its first run in the getaway: shown, passable
@@ -5922,6 +5923,15 @@ finished = 10789
 warning_after = { phase = "Escape", glow = 2 }
 warning_effects = {}
 
+# [[shaft_overlay]] (spec §18): one placing or one turn of the shaft's overlay. input: place
+# (true for the placing), anchor = [x, y] (whole room px), stage (optional, default "Escape"),
+# count (the count of finished frames), fade_steps (FadeStepsTaken's steps), drawn_random (the
+# number the burst's draw returns); before and after: phase, "Opening", "Rumbling" (with
+# remaining, wait and point, 0 to 3 in §18's order) or "Hidden"; output: upload (the tiles
+# asked for), door_colours (TheDoorsColours' set), figure (the figure shown at the anchor),
+# beacon (BeaconCycles' step, absent for none), platform (PlatformTurns' look), particle,
+# centre and sound_limit (the burst), start_rotation.
+
 [[shaft_overlay]]
 id = "C-overlay-placed"
 source = "constructed"
@@ -5929,6 +5939,37 @@ entries = ["OverlayAppears"]
 input = { place = true, anchor = [160, 224] }
 after = { phase = "Opening" }
 output = { upload = true, door_colours = "Escape" }
+
+[[shaft_overlay]]
+# before the escape the shaft still places the overlay, its tiles asked for, in the calm set
+id = "C-overlay-placed-calm"
+source = "constructed"
+entries = ["OverlayAppears"]
+input = { place = true, anchor = [160, 224], stage = "Calm" }
+after = { phase = "Opening" }
+output = { upload = true, door_colours = "Calm" }
+
+[[shaft_overlay]]
+# a calm turn: the figure shows and the lights step; count 77 → beacon (77 / 8) mod 8 = 1,
+# platform (77 / 2) mod 2 = 0, First; no rumble starts
+id = "C-overlay-stands"
+source = "constructed"
+entries = ["OverlayStands"]
+before = { phase = "Opening" }
+input = { anchor = [160, 224], stage = "Calm", count = 77, fade_steps = 0 }
+after = { phase = "Opening" }
+output = { figure = true, beacon = 1, platform = "First" }
+
+[[shaft_overlay]]
+# the getaway is not the escape: the overlay stands; the fade has taken 2 steps, so no beacon
+# step; count 13 → platform (13 / 2) mod 2 = 0, First
+id = "C-overlay-stands-faded"
+source = "constructed"
+entries = ["OverlayStands"]
+before = { phase = "Opening" }
+input = { anchor = [160, 224], stage = "Getaway", count = 13, fade_steps = 2 }
+after = { phase = "Opening" }
+output = { figure = true, platform = "First" }
 
 [[shaft_overlay]]
 id = "C-overlay-first"
@@ -6509,8 +6550,9 @@ after = ["Wide", 1]
 #   random: the number after the turns; stage and beaten: as the turns leave them;
 #   hit (absent for none): { side, push, worth (whole energy), by (position) };
 #   blocking: the positions whose boxes her motion meets this frame;
-#   actors: the list after the frame; goal: the stage whose set TheDoorsColours gives the walls,
-#   for the fade; colours: the sets the turns show; flyby: a flyby turn's effects, after her moves.
+#   actors: the list after the frame; goal: the fade's goal the walls give, { colours, over }:
+#   the set TheDoorsColours gives the walls for the stage, "Calm" or "Escape", over its owner,
+#   "Doors"; colours: the sets the turns show; flyby: a flyby turn's effects, after her moves.
 # [[station_rooms]]: a door's passage's contents call, the actors leaving and arriving.
 # - actors, stage and beaten: before. Without next, the old room's actors go.
 #   next: the actors room loading places on the call, after the old room's have left, in the
@@ -6747,7 +6789,7 @@ actors = [
   { actor = "Ridley", turn = { walls = true, colours = ["GetawayBody", "GetawayWalls", "GetawaySpriteWalls"] } },
   { actor = "Door", door = { kind = "RidleyDoor", facing = "Right", position = ["0020", "0090"] }, before = { phase = "Locked", wait = 2 } },
 ]
-after = { turns = [{ at = 0, placed = 2, colours = ["GetawayBody", "GetawayWalls", "GetawaySpriteWalls"] }, { at = 1 }], doors = [{ phase = "Locked", wait = 1, read = 0 }, { phase = "Placed", wait = 1 }, { phase = "Placed", wait = 1 }], actors = ["Ridley", "Door", "Door", "Door"], goal = "Calm", colours = ["GetawayBody", "GetawayWalls", "GetawaySpriteWalls"], stage = "Calm" }
+after = { turns = [{ at = 0, placed = 2, colours = ["GetawayBody", "GetawayWalls", "GetawaySpriteWalls"] }, { at = 1 }], doors = [{ phase = "Locked", wait = 1, read = 0 }, { phase = "Placed", wait = 1 }, { phase = "Placed", wait = 1 }], actors = ["Ridley", "Door", "Door", "Door"], goal = { colours = "Calm", over = "Doors" }, colours = ["GetawayBody", "GetawayWalls", "GetawaySpriteWalls"], stage = "Calm" }
 
 [[station]]
 # recorded: the frame after, the walls' first turn comes after his and the door's
@@ -7682,7 +7724,7 @@ stage = "Calm"
 beaten = false
 random = 19
 population = [{ door = "Overlay" }]
-after = { placed = [], reply = [{ over = "Doors", colours = "Calm" }], held = [] }
+after = { placed = [{ actor = "Overlay", phase = "Opening", upload = true }], reply = [{ over = "Doors", colours = "Calm" }], held = ["Overlay"] }
 
 [[population]]
 id = "P-vents-draw"

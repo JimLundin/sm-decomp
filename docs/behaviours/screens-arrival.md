@@ -39,8 +39,10 @@ ending and the credits.
   from, and the start's own goal colours for her block (sixteen colours, which are not her
   suit's). Its room and its enemies are the room loading's (R2, with the enemy framework's
   placing, C1).
-- **Her suit's colours** (samus-appearance's content): the sixteen colours of her suit as it
-  stands, the power suit's at a new game.
+- **Her suit's colours** (samus-appearance's content): the colours her suit shows as it stands,
+  the power suit's at a new game: 15 colours over `render::palette::ColourOwner::Suit`, the
+  colours its set shows (MECHANISMS' `render::palette` row, the seen colours), the same colours a
+  room load lays over `Suit` (world-room-loader's `RoomLoadColours`).
 - **The screen's goal colours** (the door passage's palette, world-doors), as they stand: as
   the new game begins (`ANewGameBegins`), then the room's as the start's loading writes them (R2),
   and her block, 192 to 207, the start's own from the frame the status bar goes up
@@ -117,7 +119,7 @@ saved forms. The rhythm uses the same checked quantity as the fade count and is 
 | the pause begins | `bool`: the loader begins the room's music pause this frame, the pause before the status bar goes up (the start's loading, R2, with T1's lag; borrowed) | `TheStatusBarGoesUp` |
 | the start ready | `bool`: the game has made the start ready this frame (the start's loading, R2 and C1, with T1's lag; borrowed) | `StartsInTheDark`, `ArrivesAtTheTop` |
 | the start | content: her place as the start loads her `(x, y)`, px, 16-bit; the view's place `(x, y)`, px, 16-bit; the station she starts from, a station of the start's area; the start's own goal colours for her block, sixteen 15-bit colours (the room is R2's) | `ANewGameBegins`, `TheStatusBarGoesUp`, `ArrivesAtTheTop` |
-| her suit's colours | sixteen 15-bit colours (samus-appearance's content, her suit as it stands) | `ArrivesAtTheTop` |
+| her suit's colours | the 15 colours her suit shows, 15-bit, over `Suit` (samus-appearance's content, her suit as it stands; `render::palette`'s seen colours) | `ArrivesAtTheTop` |
 | the screen's goal colours | 256 15-bit colours (world-doors' palette) as they stand: 192 to 207 the start's own from `TheStatusBarGoesUp`, the rest as the room's loading left them (R2) over the goal as it stood when the new game began (`ANewGameBegins`) | `TheStatusBarGoesUp`, `ArrivesAtTheTop` |
 
 ### 1.4 What it reports (Outputs)
@@ -211,10 +213,11 @@ saved forms. The rhythm uses the same checked quantity as the fade count and is 
 - So the player sees the mini-map on from the moment the picture first shows: the status bar
   goes up with it on (interface-hud `NewFileMiniMap`), and the arrival's showing it changes
   nothing they can see.
-- The same arrival → every one of the screen's colours takes its goal, then colours 192 to 207
-  take her suit's sixteen, in order, and colour 223 is black (`0000`); the goal colours are left
-  as they are [C-arrival-colours, C-bar-up-and-ready]
-- So her colours on the screen are her suit's even where the goal holds others, and colour 223
+- The same arrival → every one of the screen's colours takes its goal, then her suit's colours
+  go over `Suit`, which `render` lays where her set shows them (193 to 207, in order), and colour
+  223 is black (`0000`); her set's first colour, 192, is never seen and keeps its goal; the goal
+  colours are left as they are [C-arrival-colours, C-bar-up-and-ready]
+- So the colours her suit shows are her suit's even where the goal holds others, and colour 223
   is black on the screen while its goal holds what the room gave it: a later fade heads for the
   goal (world-doors).
 - checked: oracle (recorded cases S2, S3) for her place, the pad and the colours; constructed
@@ -270,8 +273,8 @@ saved forms. The rhythm uses the same checked quantity as the fade count and is 
   her block's goal takes the start's own colours on the same frame. On a frame where both happen
   (a wait of `Pausing(20)` with the start ready), the bar goes up and she arrives. Neither reads
   what the other leaves, so their order decides nothing anyone sees: the status bar's report
-  carries her block's goal, the start's own sixteen, and the screen's colours have her suit's
-  sixteen in 192 to 207 and colour 223 black (C-bar-up-and-ready).
+  carries her block's goal, the start's own sixteen, and the screen's colours show her suit's
+  colours over `Suit` and colour 223 black (C-bar-up-and-ready).
   The start is made ready later (eight frames later in the record), so on that frame the goal
   handed to world-doors already holds the start's own colours in her block, and the frame count
   interface-hud reads as the status bar goes up is that frame's.
