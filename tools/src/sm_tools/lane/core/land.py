@@ -1,3 +1,4 @@
+import re
 from dataclasses import dataclass
 from itertools import accumulate
 from pathlib import PurePath
@@ -32,7 +33,14 @@ PREREVIEW = FrozenList((
     "prereview",
 ))
 VOLUME = FrozenList(("uv", "run", "--locked", "--project", "tools", "volume"))
-ENGINE_GROWTH = "Engine growth: "
+MILESTONE = "Milestone: "
+START_LINE = (
+    "Engine at start: <revision> (<lines> lines). Closes only below that"
+    " (MODEL §1 decision 38)."
+)
+ENGINE_AT_START = re.compile(
+    r"^Engine at start: (\S+) \((\d+) lines\)", re.MULTILINE
+)
 
 
 class LandingError(Exception):
@@ -193,34 +201,71 @@ def landed_comment(notes: str, head: str) -> str:
     )
 
 
-def justified(body: str) -> bool:
-    return any(
-        line.startswith(ENGINE_GROWTH)
-        and line.removeprefix(ENGINE_GROWTH).strip()
+@dataclass(frozen=True, slots=True)
+class Budget:
+    milestone: int
+    start: str
+    lines: int
+
+
+def named_milestone(body: str) -> int | None:
+    named = FrozenList(
+        line.removeprefix(MILESTONE).strip()
         for line in body.splitlines()
+        if line.startswith(MILESTONE)
+    )
+    match named:
+        case ["none"]:
+            return None
+        case [number] if number.isdigit():
+            return int(number)
+        case _:
+            message = (
+                f"the body needs one line '{MILESTONE}N', N the number of the milestone it"
+                f" lands in, or '{MILESTONE}none' for a landing that leaves the engine alone"
+            )
+            raise LandingError(message)
+
+
+def budget(milestone: int, description: str) -> Budget:
+    found = ENGINE_AT_START.search(description)
+    if found is None:
+        message = (
+            f"milestone {milestone}'s description has no start line; add"
+            f" '{START_LINE}' and run this again"
+        )
+        raise LandingError(message)
+    return Budget(milestone, found.group(1), int(found.group(2)))
+
+
+def standing(plan: Budget, running: int, own: int) -> str:
+    return (
+        f"milestone {plan.milestone}: engine {plan.lines} → {plan.lines + running}"
+        f" since {plan.start[:9]}, running {running:+d}; this landing {own:+d}"
     )
 
 
-def growth_refused(
-    grown: int | None, body: str, base: str
-) -> LandingError | None:
-    if grown is None:
-        return LandingError(
-            f"volume named no engine change since {base[:9]}; read its output above"
-        )
-    if grown <= 0 or justified(body):
+def over_budget(plan: Budget, running: int, own: int) -> LandingError | None:
+    if running <= 0 or own <= 0:
         return None
     message = (
-        f"the engine grows by {grown} code lines since {base[:9]}: add a line"
-        f" '{ENGINE_GROWTH}<the feature or readability gain it buys>' to the body, then run this again"
+        f"milestone {plan.milestone} runs {running:+d} lines over its start and this"
+        f" landing grows the engine by {own:+d}: land shrinking changes first"
     )
     return LandingError(message)
 
 
-def growth_hint(grown: int | None) -> str | None:
-    if grown is None or grown <= 0:
+def unbudgeted(own: int) -> LandingError | None:
+    if own == 0:
         return None
-    return (
-        f"dry run: the engine grows by {grown} code lines, so the body needs a line"
-        f" '{ENGINE_GROWTH}<the feature or readability gain it buys>'"
+    message = (
+        f"the engine changes by {own:+d} lines under '{MILESTONE}none'; name the"
+        " milestone it lands in"
+    )
+    return LandingError(message)
+
+
+def unmeasured(revision: str) -> LandingError:
+    return LandingError(
+        f"volume named no engine change since {revision[:9]}; read its output above"
     )

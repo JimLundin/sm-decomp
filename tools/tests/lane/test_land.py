@@ -40,6 +40,11 @@ ENVIRONMENT = FrozenOrderedDict({
 STALE_HEAD = "0" * 40
 SHRINKS = "engine change -2 since 0123456789\n"
 GROWS = "engine change +2 since 0123456789\n"
+START = "2efa8c8c6"
+DESCRIPTION = (
+    f"Shared mechanisms.\n\nEngine at start: {START} (60282 lines). Closes only"
+    " below that (MODEL §1 decision 38).\n"
+)
 
 
 class FakeGitHub:
@@ -57,6 +62,8 @@ class FakeGitHub:
         self.state: str = state
         self.stale: int = stale
         self.failures: int = failures
+        self.description: str = DESCRIPTION
+        self.milestones: list[int] = []
         self.listing: str | None = None
         self.jobs_payload: str | None = None
         self.job_requests: list[tuple[int, int]] = []
@@ -105,6 +112,10 @@ class FakeGitHub:
             raise LandingError(message)
         return self.jobs_payload
 
+    def milestone(self, number: int) -> str:
+        self.milestones.append(number)
+        return self.description
+
     def comment(self, pr: int, body: str) -> None:
         assert body
         self.comments.append(pr)
@@ -117,6 +128,7 @@ class FakeGitHub:
             self.ci,
             self.comment,
             self.jobs,
+            self.milestone,
         )
 
 
@@ -126,7 +138,8 @@ class Options:
     dry_run: bool = False
     checks: Sequence[Sequence[str]] = RECORDING
     volume: str = SHRINKS
-    body: str = "The body.\n"
+    running: str = SHRINKS
+    body: str = "The body.\n\nMilestone: 5\n"
 
 
 def commit(path: Path, name: str) -> str:
@@ -177,7 +190,9 @@ class Fixture:
                 github.github(),
                 lambda _worktree, _base: chosen.checks,
                 lambda: None,
-                lambda _worktree, _base: chosen.volume,
+                lambda _worktree, revision: (
+                    chosen.running if revision == START else chosen.volume
+                ),
             )
         except LandingError as error:
             return error.code, f"{self.capsys.readouterr().out}{error}\n"
@@ -370,41 +385,109 @@ def test_a_dry_run_pushes_nothing_and_names_what_landing_would_remove(
     assert (fixture.root / "lane-a").exists()
 
 
-def test_an_engine_that_grows_lands_only_with_a_growth_line(
+def test_a_landing_prints_its_milestone_running_total(fixture: Fixture) -> None:
+    _ = fixture.lane("lane/a", "main", "a.txt")
+    github = FakeGitHub(fixture.repo)
+    code, out = fixture.run_land(
+        "budget", ("lane/a",), github, Options(volume=GROWS)
+    )
+    assert code == 0, out
+    assert github.milestones == [5]
+    assert (
+        f"milestone 5: engine 60282 → 60280 since {START}, running -2;"
+        " this landing +2"
+    ) in out
+
+
+def test_a_growing_landing_over_its_milestone_start_is_refused_before_the_proof(
     fixture: Fixture,
 ) -> None:
     _ = fixture.lane("lane/a", "main", "a.txt")
     before = output(fixture.origin, "for-each-ref")
     code, out = fixture.run_land(
-        "grows", ("lane/a",), FakeGitHub(fixture.repo), Options(volume=GROWS)
-    )
-    assert code == 1, out
-    assert "engine change +2 since 0123456789" in out
-    assert "the engine grows by 2 code lines" in out
-    assert "Engine growth: " in out
-    assert output(fixture.origin, "for-each-ref") == before
-    code, out = fixture.run_land(
-        "grows",
+        "over",
         ("lane/a",),
         FakeGitHub(fixture.repo),
-        Options(volume=GROWS, body="Engine growth: the fade table's rows.\n"),
+        Options(volume=GROWS, running=GROWS, checks=FAILING),
     )
-    assert code == 0, out
-    assert output(fixture.origin, "log", "-1", "--format=%s", "main") == "a.txt"
+    assert code == 1, out
+    assert "running +2; this landing +2" in out
+    assert "milestone 5 runs +2 lines over its start" in out
+    assert "grows the engine by +2" in out
+    assert "failed with status" not in out
+    assert output(fixture.origin, "for-each-ref") == before
 
 
-def test_a_dry_run_names_the_growth_line_the_body_needs(
+def test_a_shrinking_landing_lands_while_its_milestone_is_over(
     fixture: Fixture,
 ) -> None:
+    _ = fixture.lane("lane/a", "main", "a.txt")
+    code, out = fixture.run_land(
+        "down", ("lane/a",), FakeGitHub(fixture.repo), Options(running=GROWS)
+    )
+    assert code == 0, out
+    assert "running +2; this landing -2" in out
+
+
+@pytest.mark.parametrize(
+    "body",
+    ["No milestone.\n", "Milestone: five\n", "Milestone: 5\nMilestone: 4\n"],
+)
+def test_a_body_without_one_milestone_line_is_refused(
+    fixture: Fixture, body: str
+) -> None:
+    _ = fixture.lane("lane/a", "main", "a.txt")
+    code, out = fixture.run_land(
+        "nameless", ("lane/a",), FakeGitHub(fixture.repo), Options(body=body)
+    )
+    assert code == 1, out
+    assert "the body needs one line 'Milestone: N'" in out
+
+
+def test_milestone_none_lands_only_an_unchanged_engine(
+    fixture: Fixture,
+) -> None:
+    _ = fixture.lane("lane/a", "main", "a.txt")
+    github = FakeGitHub(fixture.repo)
+    unchanged = "engine change +0 since 0123456789\n"
+    none = "Milestone: none\n"
+    code, out = fixture.run_land(
+        "docs", ("lane/a",), github, Options(volume=GROWS, body=none)
+    )
+    assert code == 1, out
+    assert "the engine changes by +2 lines under 'Milestone: none'" in out
+    code, out = fixture.run_land(
+        "docs", ("lane/a",), github, Options(volume=unchanged, body=none)
+    )
+    assert code == 0, out
+    assert github.milestones == []
+
+
+def test_a_milestone_without_its_start_line_is_refused(
+    fixture: Fixture,
+) -> None:
+    _ = fixture.lane("lane/a", "main", "a.txt")
+    github = FakeGitHub(fixture.repo)
+    github.description = "No budget yet.\n"
+    code, out = fixture.run_land("startless", ("lane/a",), github)
+    assert code == 1, out
+    assert (
+        "milestone 5's description has no start line; add 'Engine at start: "
+        in out
+    )
+
+
+def test_a_dry_run_prints_the_budget_and_its_refusal(fixture: Fixture) -> None:
     _ = fixture.lane("lane/a", "main", "a.txt")
     code, out = fixture.run_land(
         "dry",
         ("lane/a",),
         FakeGitHub(fixture.repo),
-        Options(dry_run=True, volume=GROWS),
+        Options(dry_run=True, volume=GROWS, running=GROWS),
     )
     assert code == 0, out
-    assert "the body needs a line 'Engine growth: " in out
+    assert "running +2; this landing +2" in out
+    assert "dry run: milestone 5 runs +2 lines over its start" in out
 
 
 def test_a_volume_without_its_change_line_stops_the_landing(

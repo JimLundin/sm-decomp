@@ -111,8 +111,8 @@ landing.
    too. Run `uv run --locked --project tools volume origin/main` on the landing branch and report
    `crates/game`'s net change and the engine's: a net gain the integration doesn't explain is a
    finding for the integrator, and each piece of wiring a shared type or a model output would
-   remove is named. When the engine grows, write the landing body's `Engine growth:` line in the
-   verdict: the feature or the readability gain those lines buy. Run the Rust runner's
+   remove is named. Report the round's net engine change against the brief's estimate of what it
+   deletes, and name the milestone for the landing body's `Milestone:` line. Run the Rust runner's
    duplication unit against origin/main as described in [BUILDING](../../../docs/BUILDING.md).
    Each new clone it reports is a finding for the change that adds it. Read the round's whole
    diff, the neighbouring crates' edits included, and measure its duplication as
