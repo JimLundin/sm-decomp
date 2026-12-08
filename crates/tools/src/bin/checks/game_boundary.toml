@@ -3,9 +3,6 @@
 # clean round or dispatch for the loop runner; the list only shrinks.
 # `cargo checks game-boundary --write` rewrites it from the working tree.
 
-["crates/game/src/enemy_interactions_bridge.rs"]
-decisions = 8
-
 ["crates/game/src/production.rs"]
 decisions = 54
 
