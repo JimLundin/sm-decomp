@@ -2748,8 +2748,9 @@ run (Ridley beaten), the station's stage and the shared random number. The famil
 entries in order, in their slots, and replies with its own colours and the random number after
 its draws. The loader may give the population in increments, as the platform places them (its
 `Placed(n)`): the family places each increment as it comes and replies to each, and an entry
-after a Ridley placed in an earlier increment reads the stage his placing set, as within one. The list it keeps is `ActorsArrive`'s; the old room's actors left by `ActorsLeave`.
-This replaces the placing game does today.
+after a Ridley placed in an earlier increment reads the stage his placing set, as within one.
+The list it keeps is `ActorsArrive`'s; the old room's actors left by `ActorsLeave`. This
+replaces the placing game does today.
 
 The family's parameter for each entry, as content gives it:
 - a door: `Door` with its facing, `Left` or `Right`; `RidleyDoor`; `ShaftDoor`; `GetawayWall`
