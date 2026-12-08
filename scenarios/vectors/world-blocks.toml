@@ -3829,6 +3829,19 @@ room = { width = 1, height = 1, doors = [true, true], cells = [{ at = [0, 0], ki
 asks = [{ at = [0, 0], way = "Right" }]
 after = { meets = [["Solid"]] }
 
+# a door's mark past the room's one door, inside a span of 4: solid, and the span reads on to the
+# door that leads (air) and then past the room's 3 cells (outside)
+[[vector]]
+id = "C-door-past-the-list-span"
+source = "constructed"
+entries = ["DoorCells", "PastTheEdges"]
+room = { width = 3, height = 1, doors = [true], cells = [
+  { at = [1, 0], kind = "Door", door = 1 },
+  { at = [2, 0], kind = "Door", door = 0 },
+] }
+asks = [{ at = [0, 0], way = "Right", cells = 4 }]
+after = { meets = [["Air", "Solid", "Air", "Outside"]] }
+
 # --- Slopes ------------------------------------------------------------------------------------
 
 # a square shape solid in its lower right quarter, unflipped
@@ -4060,6 +4073,20 @@ room = { width = 4, height = 3, cells = [
 ] }
 asks = [{ at = [0, 1], way = "Left", cells = 2 }]
 after = { meets = [["Solid", "Answered"]] }
+
+# a room 3 by 2: a span of 5 rightward from (2, 0) counts 2 to 6, so its cells past row 0's end are
+# row 1's (0, 1), (1, 1) and (2, 1), answered, and the fifth is past the room's 6 cells; a span of
+# 2 down from (1, 1) counts 4, then 7, outside
+[[vector]]
+id = "C-span-past-the-row"
+source = "constructed"
+entries = ["PastTheEdges"]
+room = { width = 3, height = 2, cells = [
+  { at = [0, 1], kind = "Solid" },
+  { at = [1, 1], kind = "TouchBlock", reaction = "crumble" },
+] }
+asks = [{ at = [2, 0], way = "Right", cells = 5 }, { at = [1, 1], way = "Down", cells = 2 }]
+after = { meets = [["Air", "Solid", "Answered", "Air", "Outside"], ["Answered", "Outside"]] }
 
 # a span of two leftward from the room's first cell: it counts 0, then 32,767, outside
 [[vector]]

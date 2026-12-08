@@ -3296,8 +3296,10 @@ played/samus.rs (both steps of the frame, ~217 and ~256), played/intro_rooms.rs 
 `connected.rs` (~239). The other `types::World` adapters: played/intro_rooms.rs' `Populated`
 (538-565, `Fault::OutsideRoom` from `contains(at)`, a coordinate test that disagrees with
 world-blocks' count past the right edge), played/ceres_doors.rs' `WithDoors` (~118-137) and
-verify's replay/native_search.rs `Guard` (~164-177). world-blocks' `BodySpan`, `SpanStart`,
-`SpanWay` and `CellMet` stay until its #1091 step, so game converts at its adapter until then.
+verify's replay/native_search.rs `Guard` (~164-177). Since #1458 game asks world-blocks' room
+through `types::World` and keeps no span answer of its own; its row check (`PastTheRow`, read by
+the intro's first turn, `connected.rs` and native search) stays over that answer until gaps 39 is
+settled.
 
 ### Harness note
 
