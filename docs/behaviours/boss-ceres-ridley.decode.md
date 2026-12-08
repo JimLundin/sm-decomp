@@ -2077,7 +2077,7 @@ turn counts are the record's.
 | PartPalettes | The part colours word at `$7E:7818`: `0E00h` (palette 7) normally, `0000h` (palette 0) on the hurt half of the flash cycle (`$A6:D4DA..D4F8`). The baby passes palette 0 at `$A6:BF2C`, so its maps' own palette bits stand. The door passes `0400h` (palette 2) at `$A6:A314`. The game's writer ORs the palette into each piece's attribute word. Every imported piece of the tail, wing, body and door maps has palette bits 0, so the OR is the selected palette. The importer must check this (finding for the integrator). |
 | DoorWithHim | `$A6:A2FA..A320`. `$0FEA` (enemy 1 drawn by Ridley) gates the draw. X origin is `$0FBA` plus the word at `$A6:A321 + ($1840 & 3)`. Y origin is `$0FBE`'s low byte. Neither subtracts the camera. The map is `$A6:A329`. `$81:879F` writes the pieces. With an 8-bit Y and its carry, a piece outside `[-32,224)` is parked at X `180h`, Y `E0h`. The writer stops at the table's end. |
 | DoorWithHim, the shifts | The table `dw 0000, FFFC, FFFF, 0003` is read with a byte index, so the words read are `0000`, `FC00`, `FFFC` and `FFFF` for `$1840 & 3` = 0 to 3. `FC00h` is −1,024. The OAM X is nine bits, so it matches 0 on the screen, and the spec states 0. If the sprite rule ever reads X beyond nine bits, this is the place to look. |
-| ColoursWhere | production/ridley.rs today: the baby's sets to sprite row 3, colours 1 to 15; the eye's to row 7, colours 12 to 14; the body's to rows 7 and 1, colours 1 to 11; the getaway's to BG row 5, BG row 2 and sprite row 7 from colour 1; the flyby's body to BG row 5 from colour 1. Rows are `data::assets::actors::SpriteRow` (`CERES_DOORS` 7, `RIDLEY_SECOND` 1, `RIDLEY_DOOR` 2, `BABY` 3). The original's baby instruction `$A6:BFE1` writes sprite palette 3, colours 1 to 15 (CGRAM index `$0162`), which matches the row game uses. The other rows are game's current choice, matched by the cached replay's CGRAM comparison. |
+| ColoursWhere | The owners' sets in his room, from game's content (`data::assets::actors::SpriteRow`): `Baby` sprite palette 3 (`BABY`), `Doors` and `Ridley` sprite palette 7 (`CERES_DOORS`), `RidleySpecies` sprite palette 1 (`RIDLEY_SECOND`, his species' set in the room's enemy set, the loader's species owner 1), `Flyby` BG palette 5 and `WallTiles` BG palette 2 (whose colours 9 to Eh the beacon uses in the shaft). CGRAM `21h..28h` never change in the record: the room's tiles already hold the walls' eight. Each lay starts at the set's colour 1. The baby's instruction `$A6:BFE1` writes sprite palette 3, colours 1 to 15 (CGRAM index `$0162`). The eye's fade writes CGRAM `FCh..FEh` only, the body's fade `F1h..FBh` and `91h..9Bh` only; the spec's fourteen-colour lay over `Ridley` agrees because `F1h..FBh` are 0 on every eye frame (the placing's black goal, faded in by 184 of `chain-any-0005-E06B`) and `FCh..FEh` hold the last eye step on every body frame (`chain-any-0006-E0B5` 514-528 eye, 579-610 body). The getaway (1157) writes `51h..5Fh`, `21h..28h` and `F1h..F8h`; the flyby `51h..5Fh` (1158-1254). |
 
 ### State (the RAM mapping)
 
@@ -2151,6 +2151,12 @@ cuts of `chain-any-0006-E0B5` with Ridley present and `$7E:7804` set.
   word that overflows.
 - No new masks. The writer of each compared byte is the existing room renderer plus this part's
   draws.
+- ColoursWhere (#1457): CGRAM, the screen's colours, at the owners' colours above, against the
+  replay's existing `ridley.flyby.colours` output and the room's palette comparison. The
+  observer's reference applied the spec's lays to the colours of cut N−1, with each set's
+  colours taken from cut N, on `chain-any-0006-E0B5` 145 to 1269: 1,125 of 1,125 cuts agree
+  (65 with his owners' colours changed); the do-nothing model agrees on 1,060. The check is of
+  the lays' owners and shape: the sets' contents are content and stay out of the vectors.
 
 ### Recorded cases
 

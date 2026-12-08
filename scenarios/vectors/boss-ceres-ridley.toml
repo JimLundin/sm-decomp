@@ -7051,12 +7051,17 @@ after = { actors = ["Ridley", "Door"], stage = "Calm", beaten = false }
 #   before and after whether it is drawn with him (DrawnWithRidley) before and after its turn.
 # - order: FightPictureOrder's { opportunity, baby }.
 # - colours (ColoursWhere's vectors only): the colour sets shown, by name; "FlybyBody" is
-#   GetawayPicture's body colours.
+#   GetawayPicture's body colours. sets: invented content for them, each colour a 15-bit word in
+#   decimal: Baby (the baby's set shown, 15), Eye (the eye's set shown, 3), Body (the body's set
+#   shown, 11), EyeSteps (the eye's steps in order, each its set's 3), GetawayBody (15), Walls
+#   (the walls' 8, which GetawayWalls and GetawaySpriteWalls both show) and FlybyBody (15).
 # - after: early, the early draws in order; body (absent for none), the body's draw; late, the
 #   late draws in order; body_shake (when given with frames over 0), his shake's frames left
 #   after the draw. A draw is { figure, placing, pieces }, each piece [x, y, look, palette]
 #   on the screen, a parked one at its parked place. For ColoursWhere, colours: in the order
-#   shown, { set, palette = [plane, number], first, last }, the colours of that palette it fills.
+#   laid, { set, over, colours }: the set shown, the owner it goes over ("Baby", "Doors",
+#   "Flyby", "Ridley", "RidleySpecies" or "WallTiles", spec §22.5) and the colours laid over
+#   it, from the owner's first.
 # Recorded vectors (source "oracle") keep the record's positions, view, frames left, phases and
 # order; their row and frame name the record's cut. Every figure and his look are invented.
 
@@ -7385,20 +7390,49 @@ order = { opportunity = "After", baby = false }
 after = { early = [], late = [] }
 
 [[ridley_picture]]
-# his waking's sets and the baby's
-id = "RP-colours"
+# the baby's set and his eye's: his body still black, as his placing left it
+id = "RP-colours-eye"
 source = "constructed"
 entries = ["ColoursWhere"]
-colours = ["Baby", "Eye", "Body"]
-after = { colours = [{ set = "Baby", palette = ["Sprite", 3], first = 1, last = 15 }, { set = "Eye", palette = ["Sprite", 7], first = 12, last = 14 }, { set = "Body", palette = ["Sprite", 7], first = 1, last = 11 }, { set = "Body", palette = ["Sprite", 1], first = 1, last = 11 }] }
+colours = ["Baby", "Eye"]
+sets = { Baby = [101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115], Eye = [201, 202, 203] }
+after = { colours = [{ set = "Baby", over = "Baby", colours = [101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115] }, { set = "Eye", over = "Ridley", colours = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 201, 202, 203] }] }
 
 [[ridley_picture]]
-# the getaway's three sets and the flyby's body
+# his body's set: his eye as its fade left it, the set of the last of its two steps
+id = "RP-colours-body"
+source = "constructed"
+entries = ["ColoursWhere"]
+colours = ["Body"]
+sets = { Body = [301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311], EyeSteps = [[201, 202, 203], [211, 212, 213]] }
+after = { colours = [{ set = "Body", over = "Ridley", colours = [301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 211, 212, 213] }, { set = "Body", over = "RidleySpecies", colours = [301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311] }] }
+
+[[ridley_picture]]
+# his body's set when the eye's last step names its first step's set again
+id = "RP-colours-body-eye"
+source = "constructed"
+entries = ["ColoursWhere"]
+colours = ["Body"]
+sets = { Body = [301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311], EyeSteps = [[201, 202, 203], [211, 212, 213], [201, 202, 203]] }
+after = { colours = [{ set = "Body", over = "Ridley", colours = [301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 201, 202, 203] }, { set = "Body", over = "RidleySpecies", colours = [301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311] }] }
+
+[[ridley_picture]]
+# the getaway's three sets: the walls' eight over their tiles and over the doors' owner
 id = "RP-colours-getaway"
 source = "constructed"
 entries = ["ColoursWhere"]
-colours = ["GetawayBody", "GetawayWalls", "GetawaySpriteWalls", "FlybyBody"]
-after = { colours = [{ set = "GetawayBody", palette = ["Background", 5], first = 1, last = 15 }, { set = "GetawayWalls", palette = ["Background", 2], first = 1, last = 8 }, { set = "GetawaySpriteWalls", palette = ["Sprite", 7], first = 1, last = 8 }, { set = "FlybyBody", palette = ["Background", 5], first = 1, last = 15 }] }
+colours = ["GetawayBody", "GetawayWalls", "GetawaySpriteWalls"]
+sets = { GetawayBody = [401, 402, 403, 404, 405, 406, 407, 408, 409, 410, 411, 412, 413, 414, 415], Walls = [501, 502, 503, 504, 505, 506, 507, 508] }
+after = { colours = [{ set = "GetawayBody", over = "Flyby", colours = [401, 402, 403, 404, 405, 406, 407, 408, 409, 410, 411, 412, 413, 414, 415] }, { set = "GetawayWalls", over = "WallTiles", colours = [501, 502, 503, 504, 505, 506, 507, 508] }, { set = "GetawaySpriteWalls", over = "Doors", colours = [501, 502, 503, 504, 505, 506, 507, 508] }] }
+
+[[ridley_picture]]
+# the flyby's body colours
+id = "RP-colours-flyby"
+source = "constructed"
+entries = ["ColoursWhere"]
+colours = ["FlybyBody"]
+sets = { FlybyBody = [601, 602, 603, 604, 605, 606, 607, 608, 609, 610, 611, 612, 613, 614, 615] }
+after = { colours = [{ set = "FlybyBody", over = "Flyby", colours = [601, 602, 603, 604, 605, 606, 607, 608, 609, 610, 611, 612, 613, 614, 615] }] }
 
 [[ridley_picture]]
 # recorded: before his fight, the baby and door ahead of the layers; his look and the figures invented
