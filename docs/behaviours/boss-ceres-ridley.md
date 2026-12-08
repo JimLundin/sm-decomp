@@ -805,7 +805,7 @@ this spec allows and read it back.
 | the music's stop | `sound::MusicRequest` `Silence`, `Usual`, as he is placed | the music request |
 | the shake's stop | the screen's shake ends, as he is placed | the screen's shaking (R3) |
 | the stage | `Calm`, as he is placed | progress (P1) |
-| his room's colours | as he is placed, these goal colours: `Baby` and `HisDoor` take what his room's content holds for them; every colour `Doors` shows, the colours he is drawn in, turns black (§22.5's owners) | the passage's fade (world-doors) |
+| his room's colours | as he is placed, these goal colours: `Baby` and `HisDoor` take what his room's content holds for them; every colour `Doors` shows turns black, and with them `Ridley`'s, the colours he is drawn in, because the two share the set (§22.5's owners) | the passage's fade (world-doors) |
 | the baby's colours | none, or one of the baby's colour sets, listed alphabetically: `Glow1`, `Glow2`, `Glow3`, `Rest`; the screen shows them at once over `Baby` (`ColoursWhere`); the sets are content | the screen's colours (the renderer) |
 | the baby's cry | a sound, with a queue limit of 6, or none | audio (U1) |
 | his drawing | his look at his position, the baby's look at its position, and the door of his room while it is drawn with Ridley (`DrawnWithRidley`) | his picture (§23) |
@@ -3063,8 +3063,8 @@ numbered as the tip's look.
 - params: none.
 - switch: Fixed.
 - With `Normal` for his parts (`FightParts`) → the tail's figures, the wings and the body take
-  piece palette 7, which the doors share with him (the set `Doors`' colours go over,
-  `TheDoorsColours`) [RP-order-late, RP-body, RP-recorded-fight]
+  piece palette 7, the set `Ridley`'s colours go over, which `Doors` shares with him
+  (`TheDoorsColours`) [RP-order-late, RP-body, RP-recorded-fight]
 - `Hurt` → they take piece palette 0, the hurt palette [RP-hurt]
 - No parts this run (no `FightParts`) → the body takes piece palette 7 [RP-order-early,
   RP-recorded-waiting]
