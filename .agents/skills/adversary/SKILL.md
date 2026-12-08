@@ -59,6 +59,12 @@ the delta, and check each earlier finding as resolved.
    4. Which mechanism spec the domain is a case of (the room loader, the draw list, the music
       request, the actor), and whether the spec states rows of it. A spec that describes a second
       sequence for something a mechanism spec covers gets REWORK.
+   5. Which game concept or rule each entry and each named type is
+      ([MODEL](../../../docs/architecture/MODEL.md) §1 decision 44). Ask of each: "is this a
+      thing in the game, or a place in the machine?" An entry or a type that mirrors a machine
+      resource (numbered slots, colour memory rows, the sprite table, a driver's queue, a command
+      word) or a routine's stages across frames gets REWORK, with the domain rule it should
+      state instead.
 
    Done when each answer names its mechanism and rows, or the approved design issue the spec
    cites for a shape no mechanism holds. A spec that brings its own version of a listed shape
@@ -98,7 +104,8 @@ landing.
    Unsupported boundary never earns behaviour acceptance.
 6. **Shape and size** (MODEL §1 decisions 19 and 38). Judge size by how the code reads, against
    this code base alone. In the model and in the integration diff, give concrete findings
-   for duplication, a function doing two jobs, near-duplicate types and the conversions between
+   for a type or step that mirrors a machine resource or a routine's steps (decision 44),
+   duplication, a function doing two jobs, near-duplicate types and the conversions between
    them, state held twice, an adapter working around an interface that can't say what the model
    needs, and code larger than an explicit form needs; code crammed to save lines is a finding
    too. Run `uv run --locked --project tools volume origin/main` on the landing branch and report
@@ -129,5 +136,5 @@ landing.
    the crate that should give it. A shape the model or the wiring holds that another domain also
    holds is a mechanism finding for the root. Done when each added line is platform code or a
    finding.
-10. **The spec delta**, when step 3 didn't gate it: the spec-gate checks 1 to 4 on what changed.
+10. **The spec delta**, when step 3 didn't gate it: the spec-gate checks 1 to 5 on what changed.
 11. **Verdict:** MERGE, MERGE AFTER FIXES, or REWORK.
