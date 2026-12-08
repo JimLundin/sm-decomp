@@ -6,6 +6,7 @@ use crate::weapons_projectiles_bridge::{PowerContent, clip_id, firing_direction,
 use data::assets::{projectile as asset, samus};
 use player::pose::FiringDirection;
 use projectiles as beam;
+use std::num::Wrapping;
 
 fn content() -> PowerContent {
     let clip = asset::Clip {
@@ -233,9 +234,15 @@ fn opportunity(occurrence: usize, x: Option<u16>) -> DoorOpportunity {
             protection_remaining: collision::ProtectionFrames(0),
         },
         door: x.map_or(collision::DoorContact::Passable, |x| {
-            collision::DoorContact::Box(collision::ContactBox {
-                centre: collision::Centre { x, y: 128 },
-                radii: collision::Radii { x: 16, y: 16 },
+            collision::DoorContact::Box(types::Hitbox {
+                centre: types::Pair {
+                    x: Wrapping(x),
+                    y: Wrapping(128),
+                },
+                radius: types::Pair {
+                    x: Wrapping(16),
+                    y: Wrapping(16),
+                },
             })
         }),
     }

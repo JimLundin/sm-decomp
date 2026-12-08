@@ -106,8 +106,7 @@ tangible shaft wall with a contact figure remains a Box.
 ## Source references
 
 - [src/lib.rs](../../crates/clean/collision/src/lib.rs)
-  - `BoxOverlap` (`Centre`, `ContactBox`, `ContactBox::overlaps_door`, `Radii`, `SIGN_BIT`,
-    `axis_overlap`)
+  - `BoxOverlap` (`SIGN_BIT`, `axis_overlap`, `overlaps_door`)
   - `ContactAllowed` (`ContactConditions`, `ContactConditions::allowed_box`, `DoorContact`,
     `ProtectionFrames`, `ShotCount`, `consumption`)
   - `FirstPowerShot` (`ContactShot`, `consumption`)

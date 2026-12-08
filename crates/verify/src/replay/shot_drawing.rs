@@ -1,7 +1,7 @@
 use super::index::{Case, FixtureFile, InputProvider};
 use super::readers::Tape;
 use super::{compare::Observation, data_failure, result::Outcome, weapons};
-use collision::{Centre, ContactBox, ContactConditions, DoorContact, ProtectionFrames, Radii};
+use collision::{ContactConditions, DoorContact, ProtectionFrames};
 use game::{
     production::{
         AdvanceInput,
@@ -12,6 +12,7 @@ use game::{
 use projectiles as beam;
 use render::budget::SlotsUsed;
 use serde::Deserialize;
+use std::num::Wrapping;
 use std::path::Path;
 
 #[derive(Deserialize)]
@@ -95,9 +96,15 @@ impl Actor {
         } else if !self.box_live {
             DoorContact::WithoutFigure
         } else {
-            DoorContact::Box(ContactBox {
-                centre: Centre { x, y },
-                radii: Radii { x: rx, y: ry },
+            DoorContact::Box(types::Hitbox {
+                centre: types::Pair {
+                    x: Wrapping(x),
+                    y: Wrapping(y),
+                },
+                radius: types::Pair {
+                    x: Wrapping(rx),
+                    y: Wrapping(ry),
+                },
             })
         };
         self.kind == "CeresDoor"

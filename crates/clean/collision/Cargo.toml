@@ -7,6 +7,7 @@ publish.workspace = true
 description = "Who touches whom: ordinary power-shot contact with single-box doors, built from its behaviour spec"
 
 [dependencies]
+types = { path = "../types" }
 serde = { workspace = true, features = ["derive"] }
 
 [dev-dependencies]
