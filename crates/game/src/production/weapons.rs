@@ -329,11 +329,7 @@ pub(super) fn update(
 pub(super) fn contact(state: &mut beam::State, opportunity: DoorOpportunity) -> DoorReceipt {
     DoorReceipt {
         opportunity,
-        consumed: crate::enemy_interactions_bridge::contact_door(
-            state,
-            opportunity.conditions,
-            opportunity.door,
-        ),
+        consumed: state.contact_door(opportunity.conditions, opportunity.door),
     }
 }
 

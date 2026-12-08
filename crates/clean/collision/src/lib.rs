@@ -1,7 +1,5 @@
 #![cfg(not(doctest))]
 
-use enum_map::{Enum, EnumMap};
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ProtectionFrames(pub u16);
 
@@ -67,31 +65,12 @@ impl ContactConditions {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
-pub enum ShotSlot {
-    Slot0,
-    Slot1,
-    Slot2,
-    Slot3,
-    Slot4,
-}
-
-pub const SHOT_SLOTS: [ShotSlot; 5] = [
-    ShotSlot::Slot0,
-    ShotSlot::Slot1,
-    ShotSlot::Slot2,
-    ShotSlot::Slot3,
-    ShotSlot::Slot4,
-];
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ShotBody {
     Free,
     Impact,
     Power { figure: ContactBox, consumed: bool },
 }
-
-pub type Shots = EnumMap<ShotSlot, ShotBody>;
 
 const SIGN_BIT: u16 = 0x8000;
 
@@ -119,18 +98,18 @@ impl ContactBox {
 }
 
 #[must_use]
-pub fn consumption(
+pub fn consumption<Slot>(
     conditions: ContactConditions,
     door: DoorContact,
     count: ShotCount,
-    shots: &Shots,
-) -> Option<ShotSlot> {
+    shots: impl IntoIterator<Item = (Slot, ShotBody)>,
+) -> Option<Slot> {
     let door_box = conditions.allowed_box(door, count)?;
-    SHOT_SLOTS.into_iter().find(|slot| match shots[*slot] {
+    shots.into_iter().find_map(|(slot, body)| match body {
         ShotBody::Power {
             figure,
             consumed: _,
-        } => figure.overlaps_door(door_box),
-        ShotBody::Free | ShotBody::Impact => false,
+        } => figure.overlaps_door(door_box).then_some(slot),
+        ShotBody::Free | ShotBody::Impact => None,
     })
 }

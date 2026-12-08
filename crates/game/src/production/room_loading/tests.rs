@@ -9,8 +9,9 @@ use data::assets::art::{Colour, PaletteSet, RowColours as Row};
 use data::assets::samus::palettes::{BeamPalette, SamusPalettes, Suits};
 use data::assets::tilesets::{Tileset, Tilesets};
 use data::assets::world::{
-    Arrival, CeresDoorKind, Conditional, Door, DoorCellPlacement, DoorRule, Doorway, Heading,
-    ItemLighting, MapPlace, Pair, PlacedDoor, Room, RoomSetup, ScreenCoordinate, Version, World,
+    Arrival, CeresDoorKind, CeresRidleyPlacement, Conditional, Door, DoorCellPlacement, DoorRule,
+    Doorway, Heading, ItemLighting, MapPlace, Pair, PlacedDoor, Room, RoomSetup, ScreenCoordinate,
+    Version, World,
 };
 use data::id::{RoomId, SpeciesId, TilesetId};
 use data::level::slope::{COLUMNS, Shape, Slopes, Square, Surface};
@@ -50,8 +51,9 @@ fn version(tileset: u16) -> Version {
         starting_enemy_tiles: Vec::new(),
         door_enemy_tiles: Vec::new(),
         ceres_doors: vec![placed(CeresDoorKind::Door(Side::Left))],
-        ceres_ridley: false,
+        ceres_ridley: None,
         ceres_vents: Vec::new(),
+        other_actors: Vec::new(),
         setup: RoomSetup::CeresHaze,
     }
 }
@@ -138,6 +140,7 @@ fn rooms_of(chosen: Version, default: Version) -> Rooms {
     };
     Rooms {
         world: World::new(vec![room], vec![doorway(CHOSEN), doorway(OTHER)]).unwrap(),
+        starts: data::assets::start::Starts::default(),
         tilesets: Tilesets {
             sets: vec![tileset(0, 0x0011), tileset(1, 0x0022)],
             ..Tilesets::default()
@@ -569,7 +572,13 @@ fn no_actors() -> super::CeresActors {
 
 fn ridleys_room() -> Version {
     let mut ridley = version(1);
-    ridley.ceres_ridley = true;
+    ridley.ceres_ridley = Some(CeresRidleyPlacement {
+        slot: 0,
+        position: Pair {
+            x: Wrapping(0x80),
+            y: Wrapping(0x80),
+        },
+    });
     ridley.enemies.push(EnemyGraphics {
         species: CERES_RIDLEY,
         row: SpriteRow::new(1).unwrap(),
@@ -600,7 +609,7 @@ fn ridleys_room_places_him_first_and_the_door_of_his_room_unless_he_is_beaten() 
     let beaten = super::ceres_actors(CHOSEN, run(&progress), &rooms, &mut test_random()).unwrap();
     assert_eq!(beaten.ridley, None);
     let mut unplaced = ridleys_room();
-    unplaced.ceres_ridley = false;
+    unplaced.ceres_ridley = None;
     assert_eq!(
         super::ceres_actors(
             CHOSEN,

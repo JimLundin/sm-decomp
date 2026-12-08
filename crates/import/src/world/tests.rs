@@ -405,3 +405,146 @@ fn each_doorway_names_the_rule_its_door_code_runs() {
         Ok(DoorRule::Nothing)
     );
 }
+
+fn vented(facing: world::CeresVentFacing) -> Version {
+    Version {
+        level: Vec::new(),
+        scrolls: Vec::new(),
+        tileset: CERES_ELEVATOR,
+        back: Back::Level,
+        plms: data::plm::PlmPopulation::default(),
+        enemies: Vec::new(),
+        starting_enemy_tiles: Vec::new(),
+        door_enemy_tiles: Vec::new(),
+        ceres_doors: Vec::new(),
+        ceres_ridley: None,
+        ceres_vents: vec![world::CeresVentPlacement {
+            slot: 0,
+            facing,
+            position: Pair {
+                x: core::num::Wrapping(0),
+                y: core::num::Wrapping(0),
+            },
+        }],
+        other_actors: Vec::new(),
+        setup: RoomSetup::Nothing,
+    }
+}
+
+fn shaft(escape: world::CeresVentFacing, ways_in: &[(DoorwayId, DoorRule)]) -> World {
+    let room = Room {
+        id: CERES_ELEVATOR_ROOM,
+        place: MapPlace {
+            area: data::room::Area::Ceres,
+            x: 0,
+            y: 0,
+        },
+        size: Screens {
+            width: 0,
+            height: 0,
+        },
+        scrollers: data::room::Scrollers { up: 0, down: 0 },
+        item_lighting: world::ItemLighting::Lit,
+        doors: Vec::new(),
+        conditional: vec![Conditional {
+            condition: world::Condition::PowerBombs,
+            version: vented(escape),
+        }],
+        default: vented(world::CeresVentFacing::Up),
+    };
+    let doorway = |&(id, rule): &(DoorwayId, DoorRule)| Doorway {
+        id,
+        room: CERES_ELEVATOR_ROOM,
+        arrival: Arrival {
+            way: Heading::Down,
+            view: Pair {
+                x: ScreenCoordinate(0),
+                y: ScreenCoordinate(0),
+            },
+            speed: None,
+            spawn: None,
+        },
+        rule,
+    };
+    World::new(vec![room], ways_in.iter().map(doorway).collect()).unwrap()
+}
+
+fn starts_by(door: Option<u16>) -> data::assets::start::Starts {
+    let key = data::assets::start::StartKey {
+        area: data::room::Area::Ceres,
+        number: 0,
+    };
+    data::assets::start::Starts {
+        places: vec![data::assets::start::StartPlace {
+            key,
+            room: RoomKey::from_room_pointer(0xdf45),
+            doorway: door.map(data::room::DoorKey::from_door_pointer),
+            view: (0, 0),
+            her: (0x80, 0x48),
+        }],
+        named: Vec::new(),
+    }
+}
+
+#[test]
+fn a_room_with_mounted_vents_is_entered_only_by_the_shafts_entry_rule() {
+    let entry = (FALLING_TILE_TO_ELEVATOR, DoorRule::ToCeresElevatorShaft);
+    let by_rule = shaft(world::CeresVentFacing::ShaftLeft, &[entry]);
+    assert_eq!(
+        check_mounted_vents(&by_rule, &starts_by(Some(0xab58))),
+        Ok(())
+    );
+    let refused = Err(room_refusal(
+        CERES_ELEVATOR_ROOM,
+        "mounted vent entry",
+        Why::Layout,
+    ));
+    let by_other_door = shaft(
+        world::CeresVentFacing::ShaftRight,
+        &[entry, (ELEVATOR_TO_FALLING_TILE, DoorRule::Nothing)],
+    );
+    assert_eq!(
+        check_mounted_vents(&by_other_door, &starts_by(Some(0xab58))),
+        refused
+    );
+    assert_eq!(check_mounted_vents(&by_rule, &starts_by(None)), refused);
+    assert_eq!(
+        check_mounted_vents(&by_rule, &starts_by(Some(0xab4c))),
+        refused
+    );
+    assert_eq!(
+        check_mounted_vents(&by_rule, &starts_by(Some(0x1234))),
+        refused
+    );
+}
+
+#[test]
+fn a_room_without_mounted_vents_may_be_entered_any_way() {
+    let unmounted = shaft(
+        world::CeresVentFacing::Left,
+        &[(FALLING_TILE_TO_ELEVATOR, DoorRule::Nothing)],
+    );
+    assert_eq!(check_mounted_vents(&unmounted, &starts_by(None)), Ok(()));
+}
+
+#[test]
+fn the_imported_shafts_escape_holds_mounted_vents_and_every_way_in_runs_its_entry_rule() {
+    let Some(cartridge) = rom() else {
+        return;
+    };
+    let world = import(cartridge.lorom(), &LOADED).unwrap();
+    let starts = crate::start::starts(cartridge.lorom()).unwrap();
+    let mounted: Vec<_> = world
+        .rooms()
+        .filter(|room| holds_mounted_vents(room))
+        .map(|room| room.id)
+        .collect();
+    assert_eq!(mounted, [CERES_ELEVATOR_ROOM]);
+    assert_eq!(check_mounted_vents(&world, &starts), Ok(()));
+    let ridley = world.room(CERES_RIDLEY_ROOM).unwrap();
+    assert!(
+        std::iter::once(&ridley.default)
+            .chain(ridley.conditional.iter().map(|entry| &entry.version))
+            .any(|version| version.ceres_ridley.is_some())
+    );
+}

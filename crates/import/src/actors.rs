@@ -8,7 +8,8 @@ use data::assets::actors::{
 };
 use data::assets::art::{Colour, ROW_COLOURS};
 use data::assets::world::{
-    CeresDoorKind, CeresDoorPlacement, CeresVentFacing, CeresVentPlacement, Pair, Side,
+    CeresDoorKind, CeresDoorPlacement, CeresRidleyPlacement, CeresVentFacing, CeresVentPlacement,
+    OtherActorPlacement, Pair, Side,
 };
 use data::id::SpeciesId;
 use data::spritemap::Spritemap;
@@ -143,12 +144,56 @@ pub fn ceres_doors(rom: Lorom<'_>, at: RomAddress) -> Result<Vec<CeresDoorPlacem
         .collect()
 }
 
-pub fn ceres_ridley(rom: Lorom<'_>, at: RomAddress) -> Result<bool, Refused> {
+pub fn ceres_ridley(
+    rom: Lorom<'_>,
+    at: RomAddress,
+) -> Result<Option<CeresRidleyPlacement>, Refused> {
     let ridley = SpeciesKey(CERES_RIDLEY_PLACE);
-    Ok(crate::enemy::population(rom, at)?
+    let mut placed = crate::enemy::population(rom, at)?
+        .placements
+        .into_iter()
+        .enumerate()
+        .filter(|(_, placed)| placed.species == ridley)
+        .map(|(slot, placed)| CeresRidleyPlacement {
+            slot,
+            position: Pair {
+                x: Wrapping(placed.x),
+                y: Wrapping(placed.y),
+            },
+        });
+    let first = placed.next();
+    if placed.next().is_some() {
+        return Err(Refused::new("Ceres Ridley placements", Why::Layout));
+    }
+    Ok(first)
+}
+
+pub fn other_actors(rom: Lorom<'_>, at: RomAddress) -> Result<Vec<OtherActorPlacement>, Refused> {
+    let ceres = [CERES_DOOR_PLACE, CERES_RIDLEY_PLACE, CERES_STEAM_PLACE].map(SpeciesKey);
+    crate::enemy::population(rom, at)?
         .placements
         .iter()
-        .any(|placed| placed.species == ridley))
+        .enumerate()
+        .filter(|(_, placed)| !ceres.contains(&placed.species))
+        .map(|(slot, placed)| {
+            Ok(OtherActorPlacement {
+                slot,
+                species: species_id(placed.species)
+                    .ok_or_else(|| Refused::new("population species", Why::Unknown))?,
+                position: Pair {
+                    x: Wrapping(placed.x),
+                    y: Wrapping(placed.y),
+                },
+                parameters: [placed.parameter_1, placed.parameter_2],
+            })
+        })
+        .collect()
+}
+
+fn species_id(key: SpeciesKey) -> Option<SpeciesId> {
+    PLACES
+        .iter()
+        .find_map(|&(id, pointer)| (SpeciesKey(pointer) == key).then_some(id))
 }
 
 pub fn ceres_vents(rom: Lorom<'_>, at: RomAddress) -> Result<Vec<CeresVentPlacement>, Refused> {
@@ -201,10 +246,7 @@ pub fn graphics_set(rom: Lorom<'_>, at: RomAddress) -> Result<Vec<EnemyGraphics>
         if species == END_OF_SET {
             return Ok(set);
         }
-        let id = PLACES
-            .iter()
-            .find_map(|&(id, pointer)| (pointer == species).then_some(id))
-            .ok_or_else(|| read.refused(Why::Unknown))?;
+        let id = species_id(SpeciesKey(species)).ok_or_else(|| read.refused(Why::Unknown))?;
         let [row, _] = read.word(read.advance(place, 2)?)?.to_le_bytes();
         set.push(EnemyGraphics {
             species: id,
