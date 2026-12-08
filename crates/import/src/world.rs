@@ -27,7 +27,7 @@ use data::assets::world::{
 };
 use data::id::{RoomId, TilesetId};
 use data::level::{Block, BlockKind};
-use data::room::{RoomKey, Screens};
+use data::room::{DOOR_BANK, RoomKey, Screens};
 use types::DoorwayId;
 
 const PLACES: [(RoomId, u16); 10] = [
@@ -42,8 +42,6 @@ const PLACES: [(RoomId, u16); 10] = [
     (CONSTRUCTION_ZONE, 0x9f11),
     (BLUE_BRINSTAR_ELEVATOR_ROOM, 0x97b5),
 ];
-
-const DOOR_BANK: u8 = 0x83;
 
 const ROOM_BANK: u8 = 0x8f;
 

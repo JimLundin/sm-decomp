@@ -67,7 +67,7 @@ pub(super) fn admit(
     let bad = || data_failure(None, "played new game's start");
     let progress = session::progress::Progress::default();
     let ceres = actors::ceres::Stage::Calm;
-    let room = import::world::id(start.room).ok_or_else(bad)?;
+    let room = import::world::id(start.place.room).ok_or_else(bad)?;
     let (mut state, map) = played::State::new_game(
         played::NewGameBegins {
             start,
