@@ -4,12 +4,6 @@ use crate::intro_rooms::state::{CollisionGrid, IntroActor, RoomStart};
 use crate::intro_rooms::{RoomCue, place_samus_in_intro_room, show_intro_room};
 use crate::loader::content::FlashbackRooms;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct IntroRoom {
-    pub grid: CollisionGrid,
-    pub her: IntroActor,
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FlashbackLoad {
     pub start: RoomStart,
@@ -22,19 +16,16 @@ impl FlashbackLoad {
         Self { start, done: false }
     }
 
-    pub fn turn(&mut self, intro: &mut IntroRoom, rooms: &FlashbackRooms) {
+    pub fn turn(&mut self, rooms: &FlashbackRooms, her: &mut IntroActor) -> Option<CollisionGrid> {
         if self.done {
-            return;
+            return None;
         }
         let start = self.start;
-        show_intro_room(
-            &mut intro.grid,
-            RoomCue::Opens {
-                start,
-                content: rooms.of(start),
-            },
-        );
-        place_samus_in_intro_room(&mut intro.her, start);
+        let content = rooms.of(start);
+        let mut grid = content.clone();
+        show_intro_room(&mut grid, RoomCue::Opens { start, content });
+        place_samus_in_intro_room(her, start);
         self.done = true;
+        Some(grid)
     }
 }

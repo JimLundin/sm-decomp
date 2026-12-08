@@ -1,10 +1,11 @@
+use serde::{Deserialize, Serialize};
 use types::bounded::Bounded;
 use types::bounded_quantity;
 
 const FIGURES: u16 = 7;
 const FIGURE_HOLD: u8 = 3;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum VentFacing {
     Down,
     Left,

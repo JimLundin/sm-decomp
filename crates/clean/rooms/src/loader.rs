@@ -9,13 +9,13 @@ mod turn;
 
 pub use content::{
     BACKGROUND_ROWS, BeamColours, ConditionalVersion, DoorwayPlan, FlashbackRooms, HerColours,
-    LoaderContent, NamedPlace, Resident, RoomPlan, SpeciesRow, StartPlacePlan, SuitRows,
-    TilePatchId, Tileset, TilesetId, VersionPlan, VersionScreens, VersionSetup,
+    LoaderContent, NamedPlace, RoomPlan, SpeciesRow, StartPlacePlan, SuitRows, TilePatchId,
+    Tileset, TilesetId, VersionPlan, VersionScreens, VersionSetup,
 };
-pub use flashback::{FlashbackLoad, IntroRoom};
+pub use flashback::FlashbackLoad;
 pub use request::{
     Entrance, NamedStart, RoomId, RoomLoadProgress, RoomLoadRefusal, RoomLoadRequest, StartPlace,
 };
 pub use script::{Awaited, RoomLoadStep, RoomLoading, script};
-pub use state::{ActorsPart, Destination, LoadKind, RoomLoadState};
+pub use state::{ActorsPart, ChosenLoad, Destination, LoadKind, LoadStands, RoomLoadState};
 pub use turn::{Belonging, LoadCue, LoadTurn, PlayRoom, RoomLoadEvent};

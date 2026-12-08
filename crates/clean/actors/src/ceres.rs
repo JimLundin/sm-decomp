@@ -95,13 +95,12 @@ pub use pad::{Cover, Pad, PadAndCover, PadAndCoverFigures, PadAndCoverStep, PadF
 pub use pad_wait::PadWait;
 pub use phase::{Phase, Quarter, Wait};
 pub use placing::{
-    CeresPlacing, PlacedActor, PlacedEntry, PopulationAnswer, PopulationColourSets, RidleyRoomRows,
+    CeresPlacing, DOOR_SET_COLOURS, PlacedActor, PlacedEntry, PopulationColourSets, RidleyRoomRows,
     answer_population,
 };
 pub use puff::{Puff, PuffFigure, VentFacing};
 pub use ridley::{
-    Boss, CeresRidley, Drawn, GoalColours, RidleyDrawing, RidleyFrame, RidleyPlacing, RidleyRun,
-    RoomColours, ShakeStop,
+    Boss, CeresRidley, Drawn, RidleyDrawing, RidleyFrame, RidleyPlacing, RidleyRun, ShakeStop,
 };
 pub use ridley_art::{
     ArtFigure, ArtPiece, BodyPart, LinkFigure, PictureFigure, PiecePalette, PieceSize, PieceX,

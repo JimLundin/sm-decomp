@@ -1,22 +1,23 @@
 use std::collections::BTreeMap;
 
-use actors::{ActorFamily, Species};
+use actors::{PopulationEntry, Species};
 use camera::{Heights, ViewPosition};
 use enum_map::EnumMap;
 use render::{RowColours, SpriteRow};
+use serde::{Deserialize, Serialize};
 use session::progress::{Condition, Version};
 use tilemap::{PackedSlopes, Placement, RoomCells, RoomContent, SCREEN_COUNT, SlopeShapes};
-use types::{Area, Beam, Cell, DoorwayId, Item, Pair, Position, Px, ScreenKind, Set};
+use types::{Area, Beam, Cell, DoorwayId, Item, Pair, Position, ScreenKind, Set};
 
 use crate::doors::DoorRule;
 use crate::intro_rooms::state::{CollisionGrid, RoomStart};
 use crate::loader::request::{NamedStart, RoomId, StartPlace};
 use crate::shaft_entry::door::ShaftVersion;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct TilesetId(pub u16);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct TilePatchId(pub u16);
 
 pub const BACKGROUND_ROWS: usize = 8;
@@ -76,12 +77,6 @@ pub enum VersionScreens {
     Own(Vec<ScreenKind>),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Resident {
-    pub family: ActorFamily,
-    pub place: Pair<Px>,
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct VersionPlan {
     pub cells: RoomCells,
@@ -92,7 +87,7 @@ pub struct VersionPlan {
     pub tileset: TilesetId,
     pub patches: Vec<TilePatchId>,
     pub species: Vec<SpeciesRow>,
-    pub population: Vec<Resident>,
+    pub population: Vec<PopulationEntry>,
     pub setup: VersionSetup,
 }
 

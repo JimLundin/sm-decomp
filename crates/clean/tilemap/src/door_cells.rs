@@ -1,4 +1,5 @@
 use types::room_cell::{CellKind, DoorMark, DoorPlace, Mark, RoomCell};
+use types::serde::{Deserialize, Serialize};
 use types::{Cell, DoorwayId};
 
 use crate::cells::RoomCells;
@@ -11,7 +12,8 @@ pub enum DoorContact {
     Passage { place: DoorPlace, exit: DoorwayId },
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(crate = "types::serde")]
 pub enum DoorRefusal {
     Outside(Cell),
     MissingMark,

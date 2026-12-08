@@ -46,7 +46,8 @@ pub enum Run {
     Paused,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(crate = "types::serde")]
 pub enum Placement {
     Scroll {
         cell: Cell,

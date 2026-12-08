@@ -1,38 +1,42 @@
-use actors::ceres::StationProgress;
-use actors::{ActorSlot, Clearing, Population, PopulationEntry, PopulationReply};
+use actors::ceres::{Stage, StationProgress};
+use actors::{ActorSlot, Clearing, FamiliesAnswer, Population, PopulationReply};
 use camera::ViewPosition;
 use enum_map::Enum;
-use render::{BackgroundRow, ColourInRow, PaletteRow, Palettes, RowColours, SpriteRow};
+use render::{BackgroundRow, ColourInRow, Palette, PaletteRow, Palettes, RowColours, SpriteRow};
 use serde::Deserialize;
-use session::progress::{Condition, EnteredRoom, Progress, RoomStates};
-use shared_random::RandomNumber;
-use tilemap::{PackedSlopes, Places, ScreensAtStart};
-use types::program::{self, Flow, Frames, Owner, Program, Step};
-use types::{Area, DoorwayId, Pair, Position, Set};
+use session::progress::Progress;
+use shared_random::RandomSequence;
+use tilemap::{PackedSlopes, Places, RoomContent};
+use types::program::{self, At, Cursor, Flow, Frames, Owner, Program, Step};
+use types::{Area, BossKind, DoorwayId, Pair, Position, Set};
 
 use crate::doors::{Activity, DoorCell, RoomCall};
 use crate::landing_load::LoadPhase;
-use crate::loader::aim::{Aim, Resolved, aim, resolve};
-use crate::loader::content::{LoaderContent, TilePatchId, TilesetId, VersionScreens, VersionSetup};
+use crate::loader::aim::{Aim, BuiltRoom, Resolved, doorway, refuse_if};
+use crate::loader::content::{
+    LoaderContent, RoomPlan, TilePatchId, TilesetId, VersionPlan, VersionSetup,
+};
 use crate::loader::request::{RoomLoadProgress, RoomLoadRefusal};
 use crate::loader::script::{Awaited, RoomLoadStep, RoomLoading, script};
-use crate::loader::state::{ActorsPart, Destination, LoadKind, RoomLoadState};
+use crate::loader::state::{
+    ActorsPart, ChosenLoad, Destination, LoadKind, LoadStands, RoomLoadState,
+};
 use crate::shaft_entry::door::{FirstBlockScriptTurn, RoomSetup, start_room_setup};
 use crate::shaft_entry::state::RoomView;
 use crate::shaft_entry::view::{affine_off, after_door_setup, split_ended};
 
-#[derive(Clone, Debug)]
-pub struct PlayRoom {
-    pub blocks: tilemap::State,
-    pub blocks_content: tilemap::RoomContent,
-    pub slopes: PackedSlopes,
-    pub door_cells: Vec<DoorCell>,
-    pub palettes: Palettes,
-    pub view: RoomView,
-    pub camera: camera::Room,
-    pub map: hud::Room,
-    pub area: Area,
-    pub random: RandomNumber,
+#[derive(Debug)]
+pub struct PlayRoom<'w> {
+    pub blocks: &'w mut tilemap::State,
+    pub blocks_content: &'w mut RoomContent,
+    pub packed_slopes: &'w mut PackedSlopes,
+    pub door_cells: &'w mut Vec<DoorCell>,
+    pub view: &'w mut RoomView,
+    pub camera: &'w mut camera::Room,
+    pub map: &'w mut hud::Room,
+    pub area: &'w mut Area,
+    pub palettes: &'w mut Palettes,
+    pub random: &'w mut RandomSequence,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -47,10 +51,10 @@ pub struct LoadTurn<'c> {
     pub cue: LoadCue,
     pub content: &'c LoaderContent,
     pub run: &'c Progress,
-    pub station: StationProgress,
-    pub platform: RoomLoadProgress,
+    pub stage: Stage,
+    pub platform_progress: RoomLoadProgress,
     pub passage_runs: Set<Activity>,
-    pub reply: Option<PopulationReply>,
+    pub answer: Option<FamiliesAnswer>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, Deserialize)]
@@ -91,18 +95,40 @@ pub enum RoomLoadEvent {
 
 const HUD_MAP_ROW_SHIFT: i32 = 1;
 const BLOCKS_PER_SCREEN: u16 = 16;
-const FLASHING_SPRITE_ROW: u16 = 0;
-const SUIT_SPRITE_ROW: u16 = 4;
-const COMMON_SPRITE_ROW: u16 = 5;
-const BEAM_SPRITE_ROW: u16 = 6;
+const CERES_RIDLEY: (Area, BossKind) = (Area::Ceres, BossKind::MainBoss);
 
-const FLASHING_ROW: PaletteRow = PaletteRow::Sprite(SpriteRow::of::<FLASHING_SPRITE_ROW>());
-const SUIT_ROW: PaletteRow = PaletteRow::Sprite(SpriteRow::of::<SUIT_SPRITE_ROW>());
-const COMMON_ROW: PaletteRow = PaletteRow::Sprite(SpriteRow::of::<COMMON_SPRITE_ROW>());
-const BEAM_ROW: PaletteRow = PaletteRow::Sprite(SpriteRow::of::<BEAM_SPRITE_ROW>());
+const FLASHING_ROW: PaletteRow = PaletteRow::Sprite(SpriteRow::of::<0>());
+const SUIT_ROW: PaletteRow = PaletteRow::Sprite(SpriteRow::of::<4>());
+const COMMON_ROW: PaletteRow = PaletteRow::Sprite(SpriteRow::of::<5>());
+const BEAM_ROW: PaletteRow = PaletteRow::Sprite(SpriteRow::of::<6>());
 const TILESET_ROWS: PaletteRow = PaletteRow::Background(BackgroundRow::FIRST);
 
-impl LoadTurn<'_> {
+impl PlayRoom<'_> {
+    fn lay_out(&mut self, built: BuiltRoom, version: &VersionPlan) {
+        self.blocks.cells = built.cells;
+        self.blocks.start_screens(&built.screens);
+        version.blocks.clone_into(self.blocks_content);
+        version.slopes.clone_into(self.packed_slopes);
+        *self.door_cells = built.door_cells;
+        *self.camera = built.camera;
+    }
+
+    fn map_room(&mut self, plan: &RoomPlan) {
+        *self.map = hud::Room {
+            cell: Pair {
+                x: plan.map_place.x,
+                y: plan.map_place.y.saturating_add(HUD_MAP_ROW_SHIFT),
+            },
+            blocks: Pair {
+                x: u16::from(plan.size.x).saturating_mul(BLOCKS_PER_SCREEN),
+                y: u16::from(plan.size.y).saturating_mul(BLOCKS_PER_SCREEN),
+            },
+        };
+        *self.area = plan.area;
+    }
+}
+
+impl<'c> LoadTurn<'c> {
     fn answers(&self, awaited: Awaited, kind: LoadKind) -> bool {
         match (awaited, self.cue) {
             (Awaited::LeaveRoom, LoadCue::Call(RoomCall::LeaveRoom))
@@ -116,22 +142,35 @@ impl LoadTurn<'_> {
         }
     }
 
-    fn names_other_doorway(&self, awaited: Option<Awaited>, kind: LoadKind) -> bool {
-        matches!(
-            (awaited, self.cue),
-            (
-                Some(Awaited::BuildRoom),
-                LoadCue::Call(RoomCall::BuildRoom(_))
-            )
-        ) && !self.answers(Awaited::BuildRoom, kind)
+    fn aim(&self, kind: LoadKind, awaited: Option<Awaited>) -> Result<Aim<'c>, RoomLoadRefusal> {
+        match kind {
+            LoadKind::Passage(id) => {
+                let held = doorway(self.content, id)?;
+                let builds = matches!(self.cue, LoadCue::Call(RoomCall::BuildRoom(_)));
+                let other = builds
+                    && awaited == Some(Awaited::BuildRoom)
+                    && !self.answers(Awaited::BuildRoom, kind);
+                refuse_if(other, RoomLoadRefusal::OtherDoorway)?;
+                Aim::through(held, self.content)
+            }
+            LoadKind::Start(request) => Aim::start(request, self.content),
+        }
+    }
+
+    fn station(&self) -> StationProgress {
+        let (area, boss) = CERES_RIDLEY;
+        StationProgress {
+            stage: self.stage,
+            ridley_beaten: self.run.defeated[area][boss],
+        }
     }
 }
 
-fn awaited_at(script: &Program<RoomLoading>, state: &RoomLoadState) -> Option<Awaited> {
-    let program::At::Before(step) = state.cursor?.at else {
+fn awaited_at(script: &Program<RoomLoading>, cursor: Cursor) -> Option<Awaited> {
+    let At::Before(step) = cursor.at else {
         return None;
     };
-    let Step::Family(RoomLoadStep::Await(awaited)) = script.0.get(step.0)? else {
+    let Some(Step::Family(RoomLoadStep::Await(awaited))) = script.0.get(step.0) else {
         return None;
     };
     Some(*awaited)
@@ -140,78 +179,185 @@ fn awaited_at(script: &Program<RoomLoading>, state: &RoomLoadState) -> Option<Aw
 impl RoomLoadState {
     pub fn turn(
         &mut self,
-        room: &mut PlayRoom,
+        room: &mut PlayRoom<'_>,
         turn: &LoadTurn<'_>,
     ) -> Result<Vec<RoomLoadEvent>, RoomLoadRefusal> {
-        let Some(cursor) = self.cursor else {
-            return Ok(Vec::new());
-        };
         let script = script(self.kind);
-        let other = turn.names_other_doorway(awaited_at(&script, self), self.kind);
-        let aim = aim(self.kind, turn.content, other)?;
-        let resolved = self
-            .destination
-            .map(|destination| resolve(&aim, destination.version, turn.content, turn.run))
-            .transpose()?;
-        let mut work = Work {
-            kind: self.kind,
-            destination: self.destination,
-            actors: self.actors,
-            room: room.clone(),
-            turn,
+        match self.stands {
+            LoadStands::Done(_) => Ok(Vec::new()),
+            LoadStands::Choosing(cursor) => self.choose(cursor, &script, room, turn),
+            LoadStands::Loading(loading) => {
+                let aim = turn.aim(self.kind, awaited_at(&script, loading.cursor))?;
+                let resolved = aim.resolve(loading.destination.version, turn.content, turn.run)?;
+                let unsupported = loading.actors.awaiting_answer
+                    && matches!(turn.answer, Some(FamiliesAnswer::Unsupported));
+                refuse_if(unsupported, RoomLoadRefusal::FamilyUnsupported)?;
+                let loader = Loader {
+                    cue: Cue::new(turn, self.kind),
+                    aim,
+                    resolved,
+                    room,
+                    actors: loading.actors,
+                    answer_taken: false,
+                    events: Vec::new(),
+                };
+                Ok(self.go_on(loader, loading.cursor, loading.destination, &script))
+            }
+        }
+    }
+
+    fn choose(
+        &mut self,
+        cursor: Cursor,
+        script: &Program<RoomLoading>,
+        room: &mut PlayRoom<'_>,
+        turn: &LoadTurn<'_>,
+    ) -> Result<Vec<RoomLoadEvent>, RoomLoadRefusal> {
+        let aim = turn.aim(self.kind, awaited_at(script, cursor))?;
+        let mut choosing = ChoiceWalk {
+            cue: Cue::new(turn, self.kind),
+            view: *room.view,
+            events: Vec::new(),
+            reached_choice: false,
+        };
+        let after = program::run(cursor, script, &mut choosing).after;
+        let at_choice = match after {
+            Some(at_choice) if choosing.reached_choice => at_choice,
+            _ => {
+                *room.view = choosing.view;
+                self.stands = LoadStands::Choosing(after.unwrap_or(cursor));
+                return Ok(choosing.events);
+            }
+        };
+        let version = aim.version(turn.run);
+        let resolved = aim.resolve(version, turn.content, turn.run)?;
+        *room.view = choosing.view;
+        let destination = Destination {
+            room: aim.room_id,
+            version,
+        };
+        let loader = Loader {
+            cue: choosing.cue,
             aim,
             resolved,
-            cue_taken: false,
-            reply_taken: false,
-            events: Vec::new(),
-            refusal: None,
+            room,
+            actors: ActorsPart::NOT_BEGUN,
+            answer_taken: false,
+            events: choosing.events,
         };
-        let after = program::run(cursor, &script, &mut work).after;
-        if let Some(refusal) = work.refusal {
-            return Err(refusal);
-        }
-        *self = Self {
-            kind: self.kind,
-            destination: work.destination,
-            cursor: after,
-            actors: work.actors,
-        };
-        *room = work.room;
-        Ok(work.events)
+        Ok(self.go_on(loader, at_choice, destination, script))
+    }
+
+    fn go_on(
+        &mut self,
+        mut loader: Loader<'_, '_, '_, '_>,
+        cursor: Cursor,
+        destination: Destination,
+        script: &Program<RoomLoading>,
+    ) -> Vec<RoomLoadEvent> {
+        let after = program::run(cursor, script, &mut loader).after;
+        self.stands = after.map_or(LoadStands::Done(destination), |cursor| {
+            LoadStands::Loading(ChosenLoad {
+                destination,
+                cursor,
+                actors: loader.actors,
+            })
+        });
+        loader.events
     }
 }
 
-struct Work<'t, 'c> {
-    kind: LoadKind,
-    destination: Option<Destination>,
-    actors: ActorsPart,
-    room: PlayRoom,
+struct Cue<'t, 'c> {
     turn: &'t LoadTurn<'c>,
-    aim: Aim<'c>,
-    resolved: Option<Resolved<'c>>,
-    cue_taken: bool,
-    reply_taken: bool,
-    events: Vec<RoomLoadEvent>,
-    refusal: Option<RoomLoadRefusal>,
+    kind: LoadKind,
+    taken: bool,
 }
 
-impl Owner<RoomLoading> for Work<'_, '_> {
+impl<'t, 'c> Cue<'t, 'c> {
+    const fn new(turn: &'t LoadTurn<'c>, kind: LoadKind) -> Self {
+        Self {
+            turn,
+            kind,
+            taken: false,
+        }
+    }
+
+    fn wait_for(&mut self, awaited: Awaited) -> Flow {
+        if !self.taken && self.turn.answers(awaited, self.kind) {
+            self.taken = true;
+            Flow::Next
+        } else {
+            Flow::Stay
+        }
+    }
+}
+
+fn let_go_lines(view: &mut RoomView, events: &mut Vec<RoomLoadEvent>) -> Flow {
+    *view = split_ended(*view);
+    events.push(RoomLoadEvent::LetGo(Belonging::LineEffects));
+    Flow::Next
+}
+
+struct ChoiceWalk<'t, 'c> {
+    cue: Cue<'t, 'c>,
+    view: RoomView,
+    events: Vec<RoomLoadEvent>,
+    reached_choice: bool,
+}
+
+impl Owner<RoomLoading> for ChoiceWalk<'_, '_> {
     fn frames(&self, hold: &Frames) -> Frames {
         *hold
     }
 
     fn carry_out(&mut self, step: &RoomLoadStep) -> Flow {
         match *step {
-            RoomLoadStep::Await(awaited) => self.wait_for(awaited),
-            RoomLoadStep::ChooseVersion => self.choose_version(),
+            RoomLoadStep::Await(awaited) => self.cue.wait_for(awaited),
+            RoomLoadStep::LetGoLines => let_go_lines(&mut self.view, &mut self.events),
+            RoomLoadStep::ChooseVersion => {
+                self.reached_choice = true;
+                Flow::Stay
+            }
+            RoomLoadStep::LetGoRest
+            | RoomLoadStep::ResetView
+            | RoomLoadStep::LayOutCells
+            | RoomLoadStep::MapRoom
+            | RoomLoadStep::FetchTiles
+            | RoomLoadStep::AskMusic
+            | RoomLoadStep::SetUp
+            | RoomLoadStep::LayColours
+            | RoomLoadStep::PlaceActors
+            | RoomLoadStep::LaySuitColours => Flow::Stay,
+        }
+    }
+}
+
+struct Loader<'t, 'c, 'r, 'w> {
+    cue: Cue<'t, 'c>,
+    aim: Aim<'c>,
+    resolved: Resolved<'c>,
+    room: &'r mut PlayRoom<'w>,
+    actors: ActorsPart,
+    answer_taken: bool,
+    events: Vec<RoomLoadEvent>,
+}
+
+impl Owner<RoomLoading> for Loader<'_, '_, '_, '_> {
+    fn frames(&self, hold: &Frames) -> Frames {
+        *hold
+    }
+
+    fn carry_out(&mut self, step: &RoomLoadStep) -> Flow {
+        match *step {
+            RoomLoadStep::Await(awaited) => self.cue.wait_for(awaited),
+            RoomLoadStep::LetGoLines => let_go_lines(self.room.view, &mut self.events),
+            RoomLoadStep::ChooseVersion | RoomLoadStep::AskMusic => Flow::Next,
             RoomLoadStep::PlaceActors => self.place_actors(),
-            RoomLoadStep::LetGoLines => self.part(Self::let_go_lines),
             RoomLoadStep::LetGoRest => self.part(Self::let_go_rest),
             RoomLoadStep::ResetView => self.part(Self::reset_view),
             RoomLoadStep::LayOutCells => self.part(Self::lay_out_cells),
             RoomLoadStep::MapRoom => self.part(Self::map_room),
             RoomLoadStep::FetchTiles => self.part(Self::fetch_tiles),
-            RoomLoadStep::AskMusic => Flow::Next,
             RoomLoadStep::SetUp => self.part(Self::set_up),
             RoomLoadStep::LayColours => self.part(Self::lay_colours),
             RoomLoadStep::LaySuitColours => self.part(Self::lay_suit_colours),
@@ -219,107 +365,25 @@ impl Owner<RoomLoading> for Work<'_, '_> {
     }
 }
 
-impl Work<'_, '_> {
+impl Loader<'_, '_, '_, '_> {
     fn part(&mut self, part: fn(&mut Self)) -> Flow {
         part(self);
         Flow::Next
     }
 
-    fn wait_for(&mut self, awaited: Awaited) -> Flow {
-        if !self.cue_taken && self.turn.answers(awaited, self.kind) {
-            self.cue_taken = true;
-            Flow::Next
-        } else {
-            Flow::Stay
-        }
-    }
-
-    fn let_go(&mut self, belonging: Belonging) {
-        self.events.push(RoomLoadEvent::LetGo(belonging));
-    }
-
-    fn let_go_lines(&mut self) {
-        self.room.view = split_ended(self.room.view);
-        self.let_go(Belonging::LineEffects);
-    }
-
     fn let_go_rest(&mut self) {
         self.room.blocks.places = Places::default();
-        for belonging in GO_WITH_THE_REST {
-            self.let_go(belonging);
-        }
-    }
-
-    fn choose_version(&mut self) -> Flow {
-        let aim = self.aim;
-        let conditions: Vec<Condition> = aim
-            .room
-            .versions
-            .iter()
-            .map(|version| version.condition)
-            .collect();
-        let entered = EnteredRoom {
-            area: aim.room.area,
-            entered_by: aim.doorway.map(|(doorway, _)| doorway),
-        };
-        let states = RoomStates {
-            conditional: &conditions,
-        };
-        let version = states.choose(self.turn.run, entered);
-        match resolve(&aim, version, self.turn.content, self.turn.run) {
-            Ok(resolved) => {
-                self.resolved = Some(resolved);
-                self.destination = Some(Destination {
-                    room: aim.room_id,
-                    version,
-                });
-                Flow::Next
-            }
-            Err(refusal) => {
-                self.refusal = Some(refusal);
-                Flow::Stay
-            }
-        }
+        self.events
+            .extend(GO_WITH_THE_REST.map(RoomLoadEvent::LetGo));
     }
 
     const fn reset_view(&mut self) {
-        self.room.view = affine_off(self.room.view);
+        *self.room.view = affine_off(*self.room.view);
     }
 
     fn lay_out_cells(&mut self) {
-        let Some(resolved) = self.resolved else {
-            return;
-        };
-        let content = self.turn.content;
-        let version = resolved.version;
-        let room = &mut self.room;
-        let mut cells = version.cells.clone();
-        content
-            .slope_shapes
-            .place_packed(&mut cells, &version.slopes)
-            .unwrap_or_default();
-        room.blocks.cells = cells;
-        room.slopes = version.slopes.clone();
-        room.blocks
-            .start_screens(&at_start(&version.screens, resolved));
-        room.blocks_content = version.blocks.clone();
-        let dark_beyond = |exit| {
-            content
-                .doorways
-                .get(&exit)
-                .map(|doorway| doorway.items_dark)
-                .ok_or(exit)
-        };
-        room.door_cells = DoorCell::of_room(&room.blocks.cells, &room.blocks_content, dark_beyond)
-            .unwrap_or_default();
-        let size = Pair {
-            x: usize::from(resolved.size.across()),
-            y: usize::from(resolved.size.down()),
-        };
-        let screens = room.blocks.screens.kinds.to_vec();
-        if let Ok(camera) = camera::Room::new(screens, size, self.aim.room.heights) {
-            room.camera = camera;
-        }
+        self.room
+            .lay_out(self.resolved.built.clone(), self.resolved.version);
         self.events.push(RoomLoadEvent::RoomBuilt);
         if let Some(place) = self.aim.place {
             self.events.push(RoomLoadEvent::StartPlaced {
@@ -330,47 +394,35 @@ impl Work<'_, '_> {
     }
 
     fn map_room(&mut self) {
-        let plan = self.aim.room;
-        self.room.map = hud::Room {
-            cell: Pair {
-                x: plan.map_place.x,
-                y: plan.map_place.y.saturating_add(HUD_MAP_ROW_SHIFT),
-            },
-            blocks: Pair {
-                x: u16::from(plan.size.x).saturating_mul(BLOCKS_PER_SCREEN),
-                y: u16::from(plan.size.y).saturating_mul(BLOCKS_PER_SCREEN),
-            },
-        };
-        self.room.area = plan.area;
+        self.room.map_room(self.aim.room);
     }
 
     fn fetch_tiles(&mut self) {
-        let Some(resolved) = self.resolved else {
-            return;
-        };
-        let colours: Vec<_> = resolved.tileset.rows.iter().flat_map(|row| row.0).collect();
+        let colours: Vec<_> = self
+            .resolved
+            .tileset
+            .rows
+            .iter()
+            .flat_map(|row| row.0)
+            .collect();
         let target = &mut self.room.palettes.target;
         target.lay(TILESET_ROWS, ColourInRow::FIRST, &colours);
+        let version = self.resolved.version;
         self.events.push(RoomLoadEvent::Uploads {
-            tileset: resolved.version.tileset,
-            patches: resolved.version.patches.clone(),
+            tileset: version.tileset,
+            patches: version.patches.clone(),
         });
     }
 
     fn set_up(&mut self) {
-        let Some(resolved) = self.resolved else {
-            return;
-        };
-        let version = resolved.version;
-        let room = &mut self.room;
-        room.blocks
-            .start_placements(&version.placements)
-            .unwrap_or_default();
+        let version = self.resolved.version;
+        let room = &mut *self.room;
+        room.blocks.lay_placements(&version.placements);
         if let Some((_, doorway)) = self.aim.doorway {
-            room.view = after_door_setup(room.view, doorway.rule);
+            *room.view = after_door_setup(*room.view, doorway.rule);
         }
-        let first_turn = match self.kind {
-            LoadKind::Passage(_) if self.turn.passage_runs[Activity::Blocks] => {
+        let first_turn = match self.cue.kind {
+            LoadKind::Passage(_) if self.cue.turn.passage_runs[Activity::Blocks] => {
                 FirstBlockScriptTurn::SameTurn
             }
             LoadKind::Passage(_) | LoadKind::Start(_) => FirstBlockScriptTurn::Later,
@@ -381,56 +433,52 @@ impl Work<'_, '_> {
                 start_room_setup(version, door_top, &mut room.blocks.cells, first_turn)
             }
         };
-        if let Some(setup) = setup {
-            self.events.push(RoomLoadEvent::SetUp(setup));
-        }
-        if let LoadKind::Passage(doorway) = self.kind {
+        self.events.extend(setup.map(RoomLoadEvent::SetUp));
+        if let LoadKind::Passage(doorway) = self.cue.kind {
             self.events.push(RoomLoadEvent::CapBehindHer(doorway));
         }
     }
 
     fn lay_colours(&mut self) {
-        let Some(resolved) = self.resolved else {
-            return;
-        };
-        let her = &self.turn.content.her;
-        let Palettes { current, target } = &mut self.room.palettes;
-        lay_row(target, BEAM_ROW, resolved.beam);
-        lay_row(current, BEAM_ROW, resolved.beam);
+        let her = &self.cue.turn.content.her;
+        let Palettes { current, target } = &mut *self.room.palettes;
+        lay_row(target, BEAM_ROW, self.resolved.beam);
+        lay_row(current, BEAM_ROW, self.resolved.beam);
         lay_row(target, FLASHING_ROW, &her.flashing);
         lay_row(target, COMMON_ROW, &her.common);
     }
 
     fn lay_suit_colours(&mut self) {
-        let switched_on = &self.turn.run.inventory.items_switched_on;
-        let suit = self.turn.content.her.suits.worn(switched_on);
+        let turn = self.cue.turn;
+        let suit = turn
+            .content
+            .her
+            .suits
+            .worn(&turn.run.inventory.items_switched_on);
         lay_row(&mut self.room.palettes.target, SUIT_ROW, suit);
     }
 
     fn place_actors(&mut self) -> Flow {
-        if self.actors.awaiting_reply {
-            let Some(reply) = self.turn.reply.as_ref().filter(|_| !self.reply_taken) else {
+        if self.actors.awaiting_answer {
+            let answer = self.cue.turn.answer.as_ref().filter(|_| !self.answer_taken);
+            let Some(FamiliesAnswer::Reply(reply)) = answer else {
                 return Flow::Stay;
             };
-            self.reply_taken = true;
+            self.answer_taken = true;
             self.take_reply(reply);
         }
         let was = self.actors.reached;
-        let now = self.turn.platform;
-        if let Some(clearing) = now.clearing_since(was) {
-            self.events.push(RoomLoadEvent::Clearing(clearing));
-        }
+        let now = self.cue.turn.platform_progress;
+        self.events
+            .extend(now.clearing_since(was).map(RoomLoadEvent::Clearing));
         if !was.has_graphics() && now.has_graphics() {
             self.lay_species_rows();
         }
         self.actors.reached = now.furthest(was);
-        if self.give_increment() {
-            return Flow::Stay;
-        }
-        if self.actors.reached == RoomLoadProgress::Done {
-            Flow::Next
-        } else {
+        if self.give_increment() || self.actors.reached != RoomLoadProgress::Done {
             Flow::Stay
+        } else {
+            Flow::Next
         }
     }
 
@@ -439,69 +487,39 @@ impl Work<'_, '_> {
         for run in &reply.colours {
             target.lay(PaletteRow::Sprite(run.row), run.from, &run.colours);
         }
-        self.room.random = reply.random;
-        self.actors.awaiting_reply = false;
+        self.room.random.number = reply.random;
+        self.actors.awaiting_answer = false;
     }
 
     fn lay_species_rows(&mut self) {
-        let Some(resolved) = self.resolved else {
-            return;
-        };
-        for listed in &resolved.version.species {
-            if let Some(colours) = self.turn.content.species.get(&listed.species) {
-                let target = &mut self.room.palettes.target;
-                lay_row(target, PaletteRow::Sprite(listed.row), colours);
-            }
+        let target = &mut self.room.palettes.target;
+        for &(row, colours) in &self.resolved.species_rows {
+            lay_row(target, PaletteRow::Sprite(row), colours);
         }
     }
 
     fn give_increment(&mut self) -> bool {
-        let Some(resolved) = self.resolved else {
-            return false;
-        };
-        let population = &resolved.version.population;
+        let population = &self.resolved.version.population;
         let up_to = self.actors.reached.placed_of(population.len());
         let from = self.actors.given;
-        let Some(residents) = population
+        let Some(entries) = population
             .get(from..up_to)
             .filter(|given| !given.is_empty())
         else {
             return false;
         };
-        let entries = residents
-            .iter()
-            .zip(from..)
-            .map(|(resident, slot)| PopulationEntry {
-                slot: ActorSlot(slot),
-                family: resident.family,
-                place: resident.place,
-            })
-            .collect();
         self.events.push(RoomLoadEvent::Population(Population {
-            entries,
-            station: self.turn.station,
-            random: self.room.random,
+            first: ActorSlot(from),
+            entries: entries.to_vec(),
+            station: self.cue.turn.station(),
+            random: self.room.random.number,
         }));
         self.actors.given = up_to;
-        self.actors.awaiting_reply = true;
+        self.actors.awaiting_answer = true;
         true
     }
 }
 
-fn lay_row(palette: &mut render::Palette, row: PaletteRow, colours: &RowColours) {
+fn lay_row(palette: &mut Palette, row: PaletteRow, colours: &RowColours) {
     palette.lay(row, ColourInRow::FIRST, &colours.0);
-}
-
-fn at_start(screens: &VersionScreens, resolved: Resolved<'_>) -> ScreensAtStart {
-    let size = resolved.size;
-    match screens {
-        VersionScreens::Table(kinds) => ScreensAtStart::Table {
-            size,
-            kinds: *kinds,
-        },
-        VersionScreens::Own(own) => ScreensAtStart::Preset {
-            size,
-            own: own.clone(),
-        },
-    }
 }

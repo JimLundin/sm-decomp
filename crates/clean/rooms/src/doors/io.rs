@@ -1,5 +1,6 @@
 use enum_map::Enum;
 use render::{PALETTE_SLOTS, Palettes};
+use serde::{Deserialize, Serialize};
 use types::{DoorwayId, Fixed, Pair, Position, Px, Set};
 
 use crate::doors::colours::ColourGroup;
@@ -40,7 +41,7 @@ pub enum Activity {
     Timer,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum RoomCall {
     LeaveRoom,
     DrawTopRow,

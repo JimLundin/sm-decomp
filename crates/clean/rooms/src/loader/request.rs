@@ -1,7 +1,9 @@
 use core::num::NonZeroUsize;
 
+use camera::RoomError;
 use enum_map::Enum;
 use serde::{Deserialize, Serialize};
+use tilemap::{DoorRefusal, Refused, SlopeRefusal};
 use types::DoorwayId;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -50,10 +52,15 @@ pub enum RoomLoadRefusal {
     UnknownTileset,
     UnknownSpecies,
     ScreensNotRoomSize,
-    CameraRoom,
-    PlacementOutside,
+    CameraRoom(RoomError),
+    ScreensNotHeld,
+    PlacementOutside(Refused),
+    SlopeNotPlaced(SlopeRefusal),
+    DoorCellRefused(DoorRefusal),
     ExitWithoutDoorCell,
+    ExitToUnknownDoorway(DoorwayId),
     NoBeamRow,
     PartNotTaken,
     FamilyNotTaken,
+    FamilyUnsupported,
 }

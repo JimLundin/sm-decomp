@@ -31,7 +31,8 @@ pub struct DoorExit {
     pub exit: DoorLeads,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(crate = "types::serde")]
 pub struct SlopeShapes(pub BTreeMap<ShapeNumber, SlopeShape>);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -93,8 +94,16 @@ impl RoomContent {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(crate = "types::serde")]
 pub struct MissingShape(pub ShapeNumber);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(crate = "types::serde")]
+pub enum SlopeRefusal {
+    MissingShape(MissingShape),
+    Outside(Cell),
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(crate = "types::serde")]
@@ -117,9 +126,7 @@ impl SlopeShapes {
         flip: Flip,
         flag: bool,
     ) -> Result<(), MissingShape> {
-        let mark = self.resolve(shape, flip, flag)?;
-        cell.kind = CellKind::Slope;
-        cell.mark = Mark::Slope(mark);
+        stamp(cell, self.resolve(shape, flip, flag)?);
         Ok(())
     }
 
@@ -127,10 +134,21 @@ impl SlopeShapes {
         &self,
         cells: &mut RoomCells,
         slopes: &PackedSlopes,
-    ) -> Result<(), MissingShape> {
-        for slope in &slopes.0 {
-            if let Some(cell) = cells.get_mut(slope.at) {
-                self.place(cell, slope.shape, slope.flip, slope.flag)?;
+    ) -> Result<(), SlopeRefusal> {
+        let marks = slopes
+            .0
+            .iter()
+            .map(|slope| {
+                cells.get(slope.at).ok_or(SlopeRefusal::Outside(slope.at))?;
+                let mark = self
+                    .resolve(slope.shape, slope.flip, slope.flag)
+                    .map_err(SlopeRefusal::MissingShape)?;
+                Ok((slope.at, mark))
+            })
+            .collect::<Result<Vec<_>, SlopeRefusal>>()?;
+        for (at, mark) in marks {
+            if let Some(cell) = cells.get_mut(at) {
+                stamp(cell, mark);
             }
         }
         Ok(())
@@ -148,6 +166,11 @@ impl SlopeShapes {
             flag,
         })
     }
+}
+
+fn stamp(cell: &mut RoomCell, mark: SlopeMark) {
+    cell.kind = CellKind::Slope;
+    cell.mark = Mark::Slope(mark);
 }
 
 const FAR_PAST: u8 = 17;

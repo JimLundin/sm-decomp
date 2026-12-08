@@ -1,9 +1,10 @@
+use serde::{Deserialize, Serialize};
 use tilemap::{DoorContact, DoorRefusal, RoomCells, RoomContent};
 use types::{Cell, DoorwayId, Touch};
 
 use crate::doors::passage::Door;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Leads {
     Doorway {
         doorway: DoorwayId,
@@ -12,7 +13,7 @@ pub enum Leads {
     Nowhere,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DoorCell {
     pub cell: Cell,
     pub leads: Leads,
