@@ -3260,7 +3260,7 @@ whatever memory a block index reaches: it is the interface by which a room that 
 | Entry | Source |
 | --- | --- |
 | HerMotionAsksSpans | the spans' lengths: `$94:9495` (Y span: `((0AFA + 0B00 − 1) − ((0AFA − 0B00) & FFF0h)) >> 4`, 16-bit, the count of blocks less 1) and `$94:94B5` (X span, the same with `0AF6`/`0AFE`); horizontal `$94:9543`: the top boundary's row `(0AFA − 0B00) >> 4` multiplied by the room width `07A5` through `$4202`/`$4203` (8 bits by 8 bits, so the row counts mod 256), plus the target edge `$20 >> 4`, then `X += 2 × width` per block (way `Down`); vertical `$94:959E` (left to right: the target row times the width plus `(0AF6 − 0AFE) >> 4`, `X += 2`, way `Right`) and `$94:95F5` (right to left: plus `(0AF6 + 0AFE − 1) >> 4`, `X −= 2`, way `Left`), chosen by `05B6` bit 0 in `$94:9763` (moves) and `$94:96E3` (looks); the near-wall test `$94:967F` and the aim step `$94:971E` both run `$94:9543`; pose fit's and the shrink's looks `$94:96AB` → `$94:96E3`; each scan stops at the first carry set (`$94:952C`/`$94:9515`); the inside points `$94:9B60`, one block each through `$94:9C1D`; the slope checks `$94:87F4` (one block at `0AF6` and the edge's row); the stand-ins `$94:9411`/`$94:9447` (block index ± BTS, or ± BTS × width, then re-dispatch) |
-| TheRoomRefuses | no refusal in the original: the scans `$94:9543`, `$94:959E` and `$94:95F5` read a block index past the level data as whatever memory follows the room's blocks, which no producer supplies (world-blocks decode, `PastTheEdges`); a touch of an answered block is its reaction's carry (`$94:90CB`/`$94:9102`, `$94:932D`/`$94:934C`), which no producer feeds yet (#1023); game's adapter records both today (production/world.rs, `Unanswered::Outside`, `Unanswered::Touch`) |
+| TheRoomRefuses | no refusal in the original: the scans `$94:9543`, `$94:959E` and `$94:95F5` read a block index past the level data as whatever memory follows the room's blocks, which no producer supplies (world-blocks decode, `PastTheEdges`); a touch of an answered block is its reaction's carry (`$94:90CB`/`$94:9102`, `$94:932D`/`$94:934C`), which no producer feeds yet (#1023); game's adapter records both today (production/world.rs: `MotionRefusal::Outside` and `MissingTouchAnswer`) |
 
 **The length.** The span's length is the count `$9495`/`$94B5` leaves plus 1. Across the room's
 top or left edge the 16-bit subtraction wraps, so a top edge at FFF6h and a bottom at 001Fh give
@@ -3293,9 +3293,7 @@ world-blocks' `StandIns` answers the cell `(x, y)` a stand-in stands for, always
 **What game replaces.** production/world.rs: `MovementWorld::meets` (a `BodySpan` of one cell,
 way `Right`), `Asking` with its `unanswered` record and `Unanswered`; the after-step raising in
 played/samus.rs (both steps of the frame, ~217 and ~256), played/intro_rooms.rs (~468) and
-`connected.rs` (~239). The other `types::World` adapters: played/intro_rooms.rs' `Populated`
-(538-565, `Fault::OutsideRoom` from `contains(at)`, a coordinate test that disagrees with
-world-blocks' count past the right edge), played/ceres_doors.rs' `WithDoors` (~118-137) and
+`connected.rs` (~239). The other `types::World` adapters: played/ceres_doors.rs' `WithDoors` (~118-137) and
 verify's replay/native_search.rs `Guard` (~164-177). Since #1458 game asks world-blocks' room
 through `types::World` and keeps no span answer or row check of its own. With the row check
 (`PastTheRow`, read by the intro's first turn, `connected.rs` and native search) gone, the intro's
