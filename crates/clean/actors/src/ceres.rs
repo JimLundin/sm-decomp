@@ -95,7 +95,7 @@ pub use pad::{Cover, Pad, PadAndCover, PadAndCoverFigures, PadAndCoverStep, PadF
 pub use pad_wait::PadWait;
 pub use phase::{Phase, Quarter, Wait};
 pub use placing::{
-    CeresOwners, CeresPlacing, PlacedActor, PopulationColourSets, RidleyRoomColours, SEEN_COLOURS,
+    CeresOwners, CeresPlacing, PlacedActor, PopulationColourSets, RidleyRoomColours,
 };
 pub use puff::{Puff, PuffFigure, VentFacing};
 pub use ridley::{

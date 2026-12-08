@@ -10,7 +10,7 @@ mod status_bar;
 pub use crate::fade_rhythm::Rules;
 pub use new_game::{NewGameStart, a_new_game_begins};
 pub use report::{Arrival, ArrivalReport};
-pub use start::{LoadingNews, Start, SuitColours};
+pub use start::{ArrivalSuitColours, LoadingNews, Start};
 pub use status_bar::StatusBarUp;
 
 use crate::arrival::state::{ArrivalStage, ArrivalState};
@@ -21,7 +21,7 @@ pub fn step(
     state: &mut ArrivalState,
     news: Set<LoadingNews>,
     start: &Start,
-    suit: &SuitColours,
+    suit: &ArrivalSuitColours,
     goal: &Palette,
     rules: Rules,
 ) -> ArrivalReport {
@@ -45,7 +45,7 @@ fn preparing_frame(
     state: &mut ArrivalState,
     news: Set<LoadingNews>,
     start: &Start,
-    suit: &SuitColours,
+    suit: &ArrivalSuitColours,
     goal: &Palette,
     rules: Rules,
 ) -> (Option<StatusBarUp>, Option<Arrival>) {

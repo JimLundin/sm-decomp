@@ -111,7 +111,7 @@ load and before any enemy's init AI lays its own. `$80:A07B`'s start fetches the
 colours and places the enemies before it lays out the level and runs the setup; the start is
 one turn with NMI off, so no cut or vector tells the orders apart. The old slots going is
 `boss_ceres_ridley::Clearing` today (`Leave(n)` at an interrupted cut, `Whole` otherwise); the
-spec gives only `Whole`.
+spec has no such type: the population's giving clears the old room's actors, all of them.
 
 ## Further sources
 

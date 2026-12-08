@@ -5,8 +5,8 @@ Mechanisms: types::bounded, render::palette, types::quake, render::budget
 Mechanism spec: its music requests are rows of the
 [music request](audio-music-request.md#the-senders-rows): `sound::MusicRequest`.
 Room loader: [the room loader](world-room-loader.md)'s `RoomLoadPlacesActors` row: the family's
-placing and leaving answer the loader's population and clearing (`actors`), and its reply's
-colours are the loader's to lay.
+placing answers the loader's population (`actors`), whose giving is the old room's actors'
+leaving, and its reply's colours are the loader's to lay.
 
 What the player sees the doors of the Ceres station do: a closed door that slides open as Samus
 comes near and shuts behind her once she has gone, the hiss it makes as it opens, the door in the
@@ -201,7 +201,7 @@ on the next run (`Waiting`).
 | a sound | the doors' opening sound, with a queue limit of 6, or none (`Opening`) | output: audio (U1) |
 | a shake | none, or a shake moving diagonally, 1 px for 2 frames or 3 px for 4 frames, of `ShakeLayers` (listed alphabetically): `Back` (the second background and the enemies, not the first background) or `Whole` (both backgrounds and the enemies) (`EscapeShakes`) | output: the screen's shaking (R3) |
 | drawn with Ridley | `bool`, from its phase: Ridley's drawing draws it, closed (`DrawnWithRidley`) | output: Ridley's drawing (§12.4) |
-| the doors' colours | when the room places a door: which of the doors' two colour sets, `Calm` or `Escape`, the palette it is drawn with takes, and which palette, `Doors` (the one the doors share) or `Own` (a palette of its own) (`TheDoorsColours`); the 15 colours of each set are the doors' content | output: the passage's fade brings the screen to them (world-doors) |
+| the doors' colours | when the room places a door: which of the doors' two colour sets, `Calm` or `Escape`, the palette it is drawn with takes, and which palette, `Doors` (the one the doors share) or `Own` (a palette of its own) (`TheDoorsColours`); the colours each set shows are the doors' content | output: the passage's fade brings the screen to them (world-doors) |
 
 ---
 
@@ -800,7 +800,7 @@ this spec allows and read it back.
 | the music's stop | `sound::MusicRequest` `Silence`, `Usual`, as he is placed | the music request |
 | the shake's stop | the screen's shake ends, as he is placed | the screen's shaking (R3) |
 | the stage | `Calm`, as he is placed | progress (P1) |
-| his room's colours | as he is placed, these goal colours: the baby's palette and the `Own` palette of his room's door take what his room's content holds for them; the palette he is drawn in, the doors', turns black, all but its first colour | the passage's fade (world-doors) |
+| his room's colours | as he is placed, these goal colours: the baby's palette and the `Own` palette of his room's door take what his room's content holds for them; every colour the palette he is drawn in, the doors', shows turns black | the passage's fade (world-doors) |
 | the baby's colours | none, or one of the baby's colour sets, listed alphabetically: `Glow1`, `Glow2`, `Glow3`, `Rest`; the screen shows them in the baby's palette at once; the sets are content | the screen's colours (the renderer) |
 | the baby's cry | a sound, with a queue limit of 6, or none | audio (U1) |
 | his drawing | his look at his position, the baby's look at its position, and the door of his room while it is drawn with Ridley (`DrawnWithRidley`) | his picture (§23) |
@@ -1388,7 +1388,8 @@ keep their incoming values through these runs.
 
 - kind: mechanic.
 - summary: when he finishes coasting, the two wall actors are placed and the picture takes its colours.
-- params: the wall positions, the getaway body's 15 colours and the walls' eight colours are content.
+- params: the wall positions, the colours the getaway body's set shows and the walls' eight
+  colours are content.
 - switch: Fixed.
 - His coast ends → place the left and right getaway walls in `Placed` (§11). Select the body's
   colours for `BackgroundBody` and the same wall colours for `BackgroundWalls` and
@@ -2516,11 +2517,11 @@ back.
 | the warning's turn | `WarningTurn`: whether it starts the escape (`WarningEnds`), and the glow's colours if it shows them (`WarningGlow`) | `StageAsLeft`, `ColoursTogether` |
 | the overlay's turn | `OverlayTurn`: whether it draws for a burst (`OverlayRumbles`), and the beacon's colour set if it shows one (`BeaconCycles`). The burst reads the number the frame's draw returns, the next after the frame's number; the station makes that draw, once (`BurstDrawsFirst`), and the caller doesn't advance the sequence for it | `BurstDrawsFirst`, `ColoursTogether` |
 | a vent's turn | `VentTurn`, per vent: optional puff touch with side and push (`PuffTouches`); a mounted vent also reports `MountedVentParticipation` | `FirstTouchWins`, output |
-| the old room's going | `Clearing`'s `Whole`, during a door's passage, on the passage's contents call (world-room-loader's `RoomLoadPlacesActors`): every actor of the list leaves | `ActorsLeave` |
-| the next room's actors | a `StationActors` list, during a door's passage, on the same call, after the old room's have left: the actors the family's answer to the next room's population places, in the population's order, with the stage Ridley's placing sets when it places him (`RidleyPlaced`). They are `actors`' own State (§22.5's `PopulationPlaced`), not a list a caller assembles; part 6's vectors state them as that answer leaves them | `ActorsArrive` |
+| the next room's actors | a `StationActors` list, during a door's passage, on the passage's contents call, as the loader gives the next room's population (world-room-loader's `RoomLoadPlacesActors`): the actors the family's answer to the next room's population places, in the population's order, with the stage Ridley's placing sets when it places him (`RidleyPlaced`). They are `actors`' own State (§22.5's `PopulationPlaced`), not a list a caller assembles; part 6's vectors state them as that answer leaves them | `ActorsLeave`, `ActorsArrive` |
 
-The old room's actors leave and the next room's arrive on one call of the passage, the contents
-call, `ActorsLeave` before `ActorsArrive`, so the first of the next room's actors takes the head.
+The giving of the next room's population is the old room's actors' leaving: on that one call of
+the passage, the contents call, the old room's actors leave (`ActorsLeave`) and the next room's
+arrive (`ActorsArrive`), so the first of the next room's actors takes the head.
 The frames of the passage around that call show none of the actors (world-doors' `WhatRuns`).
 
 ### 22.3 What it reports (Outputs)
@@ -2671,8 +2672,8 @@ The frames of the passage around that call show none of the actors (world-doors'
 - summary: as she passes into the next room, the old room's actors all leave.
 - params: none.
 - switch: Fixed.
-- The old room's going (`Whole`) → every actor of the list leaves, Ridley, the warning or the
-  overlay at the head with them [S-leave-all]
+- The next room's population given (22.2) → every actor of the list leaves, Ridley, the warning
+  or the overlay at the head with them, before the next room's arrive [S-leave-all]
 - The stage and Ridley beaten stay as they were [S-leave-all]
 - checked: oracle (his room cleared whole in `chain-any-0006-E0B5`); constructed.
 
@@ -2823,8 +2824,8 @@ content.
 - A Ridley placed → his room's colours over `Baby` and over `HisDoor`, then the doors'
   colours darkened to black, over `Doors` (`RidleyPlaced`) [P-ridley-stage]
 - A vent → no colours [P-vents-draw]
-- Each set's first colour is never seen (a sprite shows nothing where its colour is the set's
-  first), so the reply does not say whether a colour run starts there or at the next.
+- The family's colours are the colours each owner's set shows, and `render` lays them where
+  the set shows them (MECHANISMS' `render::palette` row), so the reply names no place in a set.
 - checked: constructed.
 
 ### PopulationUnsupported

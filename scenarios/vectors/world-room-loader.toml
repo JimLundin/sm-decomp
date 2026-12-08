@@ -34,7 +34,7 @@
 #     "IntoCellar", a doorway the content lacks.
 #   - Rooms "BadTiles", "BadSpecies", "BadScreens", "BadPlace", "BadExit", "Vast", "Flat",
 #     "BadSlope", "FarSlope", "MarklessDoor", "UnlistedDoor", "ExitNowhere", "BadPart",
-#     "BadFamily" and "BadAnswer": each as "Hall" with only its "Calm" version and one start
+#     "BadFamily", "BadAnswer", "BadOwner" and "BadGlow": each as "Hall" with only its "Calm" version and one start
 #     place, 0, by no doorway, but with one fault (two for "FarBoth" and "MixedDoors", below):
 #     "BadTiles"' tileset is "Glass", which the
 #     content lacks; "BadSpecies"' species list is ["Ghost", "GhostOwner"], which has no colours;
@@ -50,7 +50,9 @@
 #     placement at [3, 4], a part no clean model takes, which the content gives as such a part
 #     (`tilemap::Placement`'s other part); "BadFamily"'s species list is
 #     ["Crawler", "CrawlerOwner"] and its population "Crawler", a family no clean model takes;
-#     "BadAnswer"'s species list is ["Wisp", "WispOwner"] and its population "Wisp". Rooms "FarBoth" and "MixedDoors" are as those,
+#     "BadAnswer"'s species list is ["Wisp", "WispOwner"] and its population "Wisp";
+#     "BadOwner"'s species list is ["Drone", "StrayOwner"], an owner render's content gives no
+#     set; "BadGlow"'s species list is ["Flare", "FlareOwner"] and its population "Flare". Rooms "FarBoth" and "MixedDoors" are as those,
 #     with two faults each: "FarBoth" has "BadPlace"'s placement and "BadSlope"'s slope;
 #     "MixedDoors" has "ExitNowhere"'s door cell [0, 8] and its exit, and a later cell, [0, 12],
 #     a door cell with no door mark. Cells are in order row by row from the top left.
@@ -63,18 +65,21 @@
 #   - render's content, each colour owner's set: her "Flashing", "Suit", "Common" and "Beam"
 #     owners take the sets "Flashing", "Suit", "Common" and "Beam"; "DroneOwner" takes "D";
 #     "VentOwner" and "HatchOwner" take "V", so the vent and the hatch share a set;
-#     "LampOwner", "GhostOwner", "CrawlerOwner" and "WispOwner" take "L"; "MixedDroneOwner"
-#     takes "Suit", her suit's set. The eighth set is unused.
+#     "LampOwner", "GhostOwner", "CrawlerOwner", "WispOwner" and "FlareOwner" take "L";
+#     "MixedDroneOwner" takes "Suit", her suit's set; "StrayOwner" takes no set. The eighth set
+#     is unused.
 #   - Tileset "Steel" has the tile colours "Steel"; "Rust" has "Rust".
 #   - Her beam's colours: only for the beams ["Wave"], "WaveBeam" (Charge aside). The suits' colours
 #     "PowerSuit", "VariaSuit", "GravitySuit"; the flashing sprites' "Flash"; the common
 #     sprites' "Common".
 #   - Species' colours: "Drone" "DroneColours", "Vent" "VentColours", "Hatch" "HatchColours",
-#     "Lamp" "LampColours", "Crawler" "CrawlerColours", "Wisp" "WispColours".
+#     "Lamp" "LampColours", "Crawler" "CrawlerColours", "Wisp" "WispColours", "Flare"
+#     "FlareColours".
 #   - The families' replies: a "Vent", as it is placed, draws once from the shared random
 #     sequence and replies "VentGlow" over part of its species' colours; a "Lamp" draws nothing
 #     and replies "LampGlow" over the start of its species' colours; "Drone" and "Hatch" draw
-#     nothing and reply nothing; the families answer `Unsupported` to a population holding a
+#     nothing and reply nothing; a "Flare" draws nothing and replies "FlareGlow" over
+#     "StrayOwner"; the families answer `Unsupported` to a population holding a
 #     "Wisp". Unless before says otherwise, the families answer the population on the turn
 #     they are given it.
 #   - A "Scroll" placement leaves its cell's kind; a "StandIn" placement makes its cell
@@ -327,6 +332,22 @@ source = "constructed"
 entries = ["RoomLoadRefuses"]
 before = { kind = "Start", room = "BadSpecies", entrance = { place = 0 }, preface = "Ready" }
 after = { refused = "UnknownSpecies", done = [], let_go = [], cells = "Old", heading = "Old" }
+
+[[vector]]
+# a species whose colours' owner takes no set in render's content
+id = "RL-refuse-owner"
+source = "constructed"
+entries = ["RoomLoadRefuses"]
+before = { kind = "Start", room = "BadOwner", entrance = { place = 0 }, preface = "Ready" }
+after = { refused = "UnknownColourOwner", done = [], let_go = [], cells = "Old", heading = "Old" }
+
+[[vector]]
+# the families' reply lays over an owner that takes no set: held as Unsupported is
+id = "RL-refuse-reply-owner"
+source = "constructed"
+entries = ["RoomLoadPlacesActors", "RoomLoadRefuses"]
+before = { kind = "Start", room = "BadGlow", entrance = { place = 0 }, preface = "Ready" }
+after = { refused = "UnknownColourOwner", done = ["RoomLoadAsksMusic", "RoomLoadChoosesVersion", "RoomLoadFetchesTiles", "RoomLoadLaysOutCells", "RoomLoadLetsGo", "RoomLoadMapsRoom", "RoomLoadResetsView", "RoomLoadSetsUp"], actors = { old = "Gone", placed = ["Flare"], given = true }, random = 19, heading = { flashing = "Flash", Flare = "FlareColours", suit = "Old", beam = "WaveBeam" } }
 
 [[vector]]
 id = "RL-refuse-screens"

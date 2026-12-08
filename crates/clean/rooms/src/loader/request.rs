@@ -1,5 +1,6 @@
 use camera::RoomError;
 use enum_map::Enum;
+use render::NoOwnerSet;
 use serde::{Deserialize, Serialize};
 use tilemap::{DoorRefusal, Refused, SlopeRefusal};
 use types::DoorwayId;
@@ -40,6 +41,7 @@ pub enum RoomLoadRefusal {
     UnknownVersion,
     UnknownTileset,
     UnknownSpecies,
+    UnknownColourOwner(NoOwnerSet),
     ScreensNotRoomSize,
     CameraRoom(RoomError),
     ScreensNotHeld,

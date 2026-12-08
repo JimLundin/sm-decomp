@@ -91,16 +91,12 @@ impl TryFrom<SavedScreens> for Screens {
 #[derive(Serialize, Deserialize)]
 #[serde(crate = "types::serde", rename = "ScreensAtStart")]
 enum SavedScreensAtStart {
-    Table {
-        size: ScreensSize,
-        kinds: Vec<ScreenKind>,
-    },
-    Preset {
-        size: ScreensSize,
-        own: Vec<ScreenKind>,
-    },
+    Table(Vec<ScreenKind>),
+    Preset(Vec<ScreenKind>),
 }
 
+/// A room's screens at its start, the kinds only: a table of 50, or the room's own, which
+/// `Screens::start` lays at the room's size.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(
     crate = "types::serde",
@@ -108,24 +104,15 @@ enum SavedScreensAtStart {
     try_from = "SavedScreensAtStart"
 )]
 pub enum ScreensAtStart {
-    Table {
-        size: ScreensSize,
-        kinds: [ScreenKind; SCREEN_COUNT],
-    },
-    Preset {
-        size: ScreensSize,
-        own: Vec<ScreenKind>,
-    },
+    Table([ScreenKind; SCREEN_COUNT]),
+    Preset(Vec<ScreenKind>),
 }
 
 impl From<ScreensAtStart> for SavedScreensAtStart {
     fn from(screens: ScreensAtStart) -> Self {
         match screens {
-            ScreensAtStart::Table { size, kinds } => Self::Table {
-                size,
-                kinds: kinds.into(),
-            },
-            ScreensAtStart::Preset { size, own } => Self::Preset { size, own },
+            ScreensAtStart::Table(kinds) => Self::Table(kinds.into()),
+            ScreensAtStart::Preset(own) => Self::Preset(own),
         }
     }
 }
@@ -135,13 +122,23 @@ impl TryFrom<SavedScreensAtStart> for ScreensAtStart {
 
     fn try_from(saved: SavedScreensAtStart) -> Result<Self, Self::Error> {
         Ok(match saved {
-            SavedScreensAtStart::Table { size, kinds } => Self::Table {
-                size,
-                kinds: <[ScreenKind; SCREEN_COUNT]>::try_from(kinds)
+            SavedScreensAtStart::Table(kinds) => Self::Table(
+                <[ScreenKind; SCREEN_COUNT]>::try_from(kinds)
                     .map_err(|_| "a table of screens holds 50 kinds")?,
-            },
-            SavedScreensAtStart::Preset { size, own } => Self::Preset { size, own },
+            ),
+            SavedScreensAtStart::Preset(own) => Self::Preset(own),
         })
+    }
+}
+
+impl ScreensAtStart {
+    /// The kinds, in order: the table's 50, or the room's own.
+    #[must_use]
+    pub fn kinds(&self) -> &[ScreenKind] {
+        match self {
+            Self::Table(kinds) => kinds,
+            Self::Preset(own) => own,
+        }
     }
 }
 
@@ -160,14 +157,13 @@ impl Screens {
         }
     }
 
-    pub(crate) fn start(&mut self, at_start: &ScreensAtStart) {
+    /// `RoomStart`: the screens take the room's size and its kinds at start, a table whole or
+    /// the room's own with the rest kept from the room before.
+    pub(crate) fn start(&mut self, size: ScreensSize, at_start: &ScreensAtStart) {
+        self.size = size;
         match at_start {
-            ScreensAtStart::Table { size, kinds } => {
-                self.size = *size;
-                self.kinds = *kinds;
-            }
-            ScreensAtStart::Preset { size, own } => {
-                self.size = *size;
+            ScreensAtStart::Table(kinds) => self.kinds = *kinds,
+            ScreensAtStart::Preset(own) => {
                 for (slot, kind) in self.kinds.iter_mut().zip(own).take(size.count()) {
                     *slot = *kind;
                 }
