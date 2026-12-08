@@ -801,8 +801,7 @@ hold the evidence.
 15. The colours by owner: `render::palette::ColourOwner`, `render::palette::SpriteSet` and
     `render`'s sharing rule are to add; the round adds the owner-keyed input to `render` first,
     and #1450's palette item covers the rest of `render::palette`. Owner: `render`.
-
-15. The game's schedule of draws from the shared random sequence: one as each frame of work
+16. The game's schedule of draws from the shared random sequence: one as each frame of work
     starts, which shared-random leaves to the game and no spec states. `RoomLoadPlacesActors`
     relies on it, and on no other draw falling between a passage's load and the frame its
     actors are placed (true on the 17 cached passages; a room whose setup or objects draw would

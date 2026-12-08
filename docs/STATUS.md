@@ -57,12 +57,12 @@ her moves, the energy Health leaves and its held neighbours. While a passage run
 its step outside play, turned on when the doors turn the mini-map on. The run also compares
 Health's State (energy, pending loss, warning, protection) and the HUD's State (the mini-map's
 window, the status bar, the explored cells, the values last shown, the selection and the
-mini-map's off), each part by name: Health at every cut, the HUD at every cut but the lag cuts
-of the contents' fetch, from its first frame to the slide's end, which can find the fetch
-part-done (Ridley's placing blanks the mini-map within it, below). The game's count of finished frames, which the
-HUD reads as a frame begins (her cell's blink), is the played owner's too: a finished frame
-counts it, and each frame on which the doors restart it (world-doors' `FinishedFrames`) counts
-from 0. It is compared as `frame-count` at every cut. A frame whose moves
+mini-map's off), each part by name: Health at every cut, the HUD at every cut but the
+mini-map's window and off from the load's cut until the original's contents work ends, which can
+find that work part-done (Ridley's placing blanks the mini-map within it, below). The game's count
+of finished frames, which the HUD reads as a frame begins (her cell's blink), is the played owner's
+too: a finished frame counts it, and each frame on which the doors restart it (world-doors'
+`FinishedFrames`) counts from 0. It is compared as `frame-count` at every cut. A frame whose moves
 reach a door to a room plays out whole; from the next, while the passage runs, the doors step
 alone and move her position, the view, where the camera last saw her and the colours. As each
 of the passage's calls is done, the room's loading
@@ -73,24 +73,25 @@ version's imported level and scroll areas: what her moves meet (its blocks, with
 scroll PLMs and extensions place, and no actor's box), its doors to other rooms by cell, and
 the camera's room (its screens, size and scrollers; the scroll areas past a preset room's
 screens stay as they were), and turns the camera's lead back to ahead, as the original's build
-does. The blocks PLMs place are set as the room is built, where the original sets them as its
-contents are fetched; nothing reads her room between, and a version placing PLMs whose blocks
-no owner places is refused at the build. Fetching the tiles heads the colours for the tileset's. Fetching
-the contents heads the sprite rows for her suit's, the species' the version loads, the common
-sprites' and the flashing enemies' palettes, then Ridley's room's colours where it places him
-and the Ceres doors' colour set for the station's stage in the palette each door's placing names
+does. The passage's one load builds the whole room on the frame the passage asks for it; the
+original builds it over three frames of work, the tiles and the contents after the room (LEGACY's
+"A passage's room whole on one frame"). The blocks PLMs place are set as the room is built, and a
+version placing PLMs whose blocks no owner places is refused at the build. The load heads the
+colours for the tileset's, and the sprite rows for her suit's, the species' the version loads,
+the common sprites' and the flashing enemies' palettes, then Ridley's room's colours where it places
+him and the Ceres doors' colour set for the station's stage in the palette each door's placing names
 (boss-ceres-ridley's `TheDoorsColours`), and refuses a version placing any other actor, whose
 box no owner here places. The
 room's setup and the door's own code are not run: the world names each by what it does
-(`RoomSetup`, `DoorRule`), and fetching the contents refuses each that no owner models as a
+(`RoomSetup`, `DoorRule`), and the load refuses each that no owner models as a
 named Unsupported (`LoadFault::RoomSetup`, `LoadFault::DoorRule`). It lets through only what
 changes nothing play reads: no code; the station's haze (`RoomSetup::CeresHaze`), the setup
 of the rooms on 0001's and 0003's paths, which only blends a backdrop colour over the screen;
 the haze of Ridley's room (`RoomSetup::CeresRidleyHaze`), which also sets the tile bases and
 the screen mode its floor is drawn with, which the loop doesn't draw; and the way out of the station's elevator room (`DoorRule::FromCeresElevatorShaft`), which
 only turns the screen out of its rotating view: it sets the mode 7 flag and the PPU's fake mode,
-which no loop owner produces and the run does not compare. The way into it is still refused. Fetching
-the contents also shows her shots' palette for the beams she has switched on at once. Each later
+which no loop owner produces and the run does not compare. The way into it is still refused. The
+load also shows her shots' palette for the beams she has switched on at once. Each later
 cut's only new input is the movie's pad from the preceding vblank. The controller starts as the
 seed leaves it, with the game's last read and the buttons that went down at it, so a button
 held through the seed is not pressed again on the first cut. Her kept action, which the
@@ -151,7 +152,7 @@ her moves, reading where she was at the end of the last frame and the station's 
 motion meets the boxes of the doors that were solid as the frame began. The original meets the
 boxes in slot order and the held boxes keep no slots, so the doors' boxes come last and the
 runner refuses a seed holding an actor box in a slot after a door's. In a passage the doors run on the frames of work the passage says the enemies run.
-Fetching the next room's contents lets the last room's doors go and places the next room's
+The next room's load lets the last room's doors go and places the next room's
 from the imported world: the version her progress chooses lists the Ceres doors its enemy
 population places. The run compares how many doors the room holds, and each door's phase, wait, figure,
 shown and solid, by its place (`ceres.0.phase`), at every cut whose frame of work finished,
@@ -215,11 +216,10 @@ Lag is borrowed until the platform's costs are modelled (MODEL decision 35); `BO
 it. The runner reads one fact per cut from the record: whether the NMI found the frame's work
 finished. A lag NMI finds it part-done, so the game commits no new picture (the screen keeps the
 previous snapshot) and the work runs on into the next frame. In a passage this is the doors'
-"work done" input: the phase holds, and only the placing and the slide move. The contents'
-fetch is the exception, borrowed as done on its first frame. Its work waits on its own uploads,
-so every NMI through it is a lag NMI, and none says when its colours were set. The record shows
-them set within the slide and the visor lit as the slide ends, and only a fetch done before
-the slide's end does that. Its first frame is the earliest such frame. The colours are
+"work done" input: the phase holds, and only the placing and the slide move. The original's
+contents work waits on its own uploads, so every NMI through it is a lag NMI, and none says when
+its colours were set; the engine's one load sets them on the load's frame, and the run leaves
+them uncompared until that work has laid them (LEGACY). The colours are
 compared only at cuts whose work finished, since a lag cut finds a fade's step part-done. A
 lag cut in play is still a named stop: the M0 row has none, so no record yet shows how it plays.
 
@@ -237,11 +237,11 @@ frame draws the game's random number once (shared-random's `AdvanceRandom`) as i
 whenever the last NMI found the last frame's work finished. In play the played State carries the
 number from the seed and every draw is the loop's; it is compared as `random` at every finished
 cut in play. The room loader advances the sequence once for each vent in slot order and carries
-that number through the contents fetch. Room 4's cut 219 compares the result and all five room 3
+that number through the load. Room 4's cut 219 compares the result and all five room 3
 vents. Elsewhere in a passage, the number before the frame's draw comes from the preceding cut.
 
 Ridley's room as she enters (boss-ceres-ridley part 3) plays from room 5's passage into it.
-Fetching the contents of a version whose population places Ceres Ridley places him first
+Loading a version whose population places Ceres Ridley places him first
 (`CeresRidley::place`, his own place whatever the placement says, unless progress counts the
 station's boss beaten), then the door of his room (`RidleyDoor`, the first parameter 3). The
 importer names the door actors' first parameters 3, 5 and 6 as the door of his room and the
@@ -249,7 +249,7 @@ getaway's two walls; the walls are placed by his getaway, a later piece, so no p
 these rows places them. His placing hands on a boss encountered, which the HUD meets outside a
 frame of play (interface-hud's `BossBlanksTheMap`, Ridley in Ceres: no screens explored), its
 one producer here; the stage, which the played State carries from the seed and his placing sets
-(calm); his room's colours, which the contents' fetch writes as the fade's goal (the baby's and
+(calm); his room's colours, which the load writes as the fade's goal (the baby's and
 the door's own palette from his room's imported colours, the doors' palette black but for its
 first colour, then the door's calm set in its own palette); the music's stop, which is produced
 and not compared (audio's boundary is not in the loop); and the shake's stop, which stops the

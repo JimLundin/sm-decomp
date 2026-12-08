@@ -88,7 +88,7 @@ start, last pause and status bar report respectively.
 | the rhythm `d` | `0723` | 1 from cut 184 to 221, 0 from 222; a rule in the spec, not State |
 | her place at the arrival | `0AF6`, `0AFA` | x 80h from the load station (written at cut 3 with y 48h); y 0 at 192 |
 | the screen's colours | `7EC000..7EC1FF`; goal `7EC200..7EC3FF` | world-doors' palette, as the played runner compares them |
-| the room's music (spec §5, U1's) | music queue `0619`/`0629`: at 192, entries 1 and 2 hold a music stop (track 0) with timer 20h, then the room's track 6 with timer 8; the music timer is 32 at 193 | `$82:E118` queues the stop with A's delay (`$80:8FF7`), then the track (`$80:8FC1`, the queue's own wait). A = 20h is a leftover register value (the index of the second projectile spawned), not a chosen wait. The played runner compares no music request (it borrows the queue only as `music_ready`), so the request stays U1's and outside this spec |
+| the room's music (spec §5, U1's) | music queue `0619`/`0629`: at 192, entries 1 and 2 hold a music stop (track 0) with timer 20h, then the room's track 6 with timer 8; the music timer is 32 at 193 | `$82:E118` queues the stop with A's delay (`$80:8FF7`), then the track (`$80:8FC1`, the queue's own wait). A = 20h is a leftover register value (the index of the second projectile spawned), not a chosen wait. The played runner compares no music request (it borrows the queue only as the music's reply, `MusicReply`), so the request stays U1's and outside this spec |
 
 ## Harness (for the integrator)
 
