@@ -5,27 +5,32 @@ use core::num::{NonZeroU8, Wrapping};
 use data::assets::explosion::{
     ArtSet, AsteroidContent, AsteroidField, BackdropContent, BackdropFrame, BurstGroup, BurstShow,
     BurstTrack, DrawingReference, ExplosionScene, MapDrawing, Pair, Palette, PictureColours,
-    PieceOffset, SkyContent, SpacePalette, SpriteDrawing, Station, StationFlashStyle,
+    SkyContent, SpacePalette, SpriteColourRow, SpriteDrawing, Station, StationFlashStyle,
 };
 use data::assets::zebes::EffectContent;
-use data::spritemap::Spritemap;
 use enum_map::enum_map;
 use types::program::{Frames, Program, Step, StepIndex, Times};
 
 const SCENE: u8 = 0x8b;
 const ART_BANK: u8 = 0x8c;
 
-fn colour_group(read: Reader<'_>, value: u16) -> Result<u8, Refused> {
+fn colour_group(read: Reader<'_>, name: &str, value: u16) -> Result<PictureColours, Refused> {
     if value & !0x0e00 != 0 {
         return Err(read.refused(Why::Layout));
     }
-    u8::try_from(value >> 9).map_err(|_| read.refused(Why::Layout))
+    let row = u8::try_from(value >> 9)
+        .ok()
+        .and_then(SpriteColourRow::new)
+        .ok_or_else(|| read.refused(Why::Layout))?;
+    Ok(PictureColours {
+        name: name.into(),
+        row,
+    })
 }
 
 struct Drawings<'a> {
     read: Reader<'a>,
     sheet: SheetBuilder<'a>,
-    pictures: Vec<(DrawingReference, Spritemap)>,
 }
 
 impl Drawings<'_> {
@@ -38,17 +43,11 @@ impl Drawings<'_> {
             .sheet
             .get(id)
             .ok_or_else(|| read.refused(Why::Unknown))?;
-        let pieces = drawing
-            .entries
-            .iter()
-            .map(|entry| {
-                PieceOffset::new(entry.x, entry.y.cast_signed())
-                    .ok_or_else(|| read.refused(Why::Layout))
-            })
-            .collect::<Result<_, Refused>>()?;
-        let reference = DrawingReference(name);
-        self.pictures.push((reference.clone(), drawing.clone()));
-        Ok(SpriteDrawing { reference, pieces })
+        let figure = drawing.figure().ok_or_else(|| read.refused(Why::Layout))?;
+        Ok(SpriteDrawing {
+            reference: DrawingReference(name),
+            figure,
+        })
     }
 
     fn asteroid(
@@ -71,7 +70,12 @@ impl Drawings<'_> {
         })
     }
 
-    fn track(&mut self, name: &str, list: u16) -> Result<BurstTrack, Refused> {
+    fn track(
+        &mut self,
+        name: &str,
+        list: u16,
+        colours: &PictureColours,
+    ) -> Result<BurstTrack, Refused> {
         let record = format!("station burst track {name}");
         let read = self.read.record(&record);
         let list = Place::new(SCENE, list);
@@ -129,7 +133,7 @@ impl Drawings<'_> {
         steps.push(Step::End);
         Ok(BurstTrack {
             program: Program(steps),
-            palette: PictureColours("bursts".into()),
+            palette: colours.clone(),
         })
     }
 }
@@ -146,8 +150,13 @@ pub fn import(rom: Lorom<'_>) -> Result<Station, Refused> {
     let mut art = Drawings {
         read,
         sheet: SheetBuilder::new(read),
-        pictures: Vec::new(),
     };
+    let sky_colours = colour_group(read, "sky", read.operand(Place::new(SCENE, 0xbfbf), 0xa9)?)?;
+    let burst_colours = colour_group(
+        read,
+        "bursts",
+        read.operand(Place::new(SCENE, 0xc464), 0xa9)?,
+    )?;
     let backdrop = BackdropContent {
         place: Pair {
             x: read.operand(Place::new(SCENE, 0xbfa5), 0xa9)?.cast_signed(),
@@ -161,13 +170,13 @@ pub fn import(rom: Lorom<'_>) -> Result<Station, Refused> {
     let sky = SkyContent {
         asteroids: enum_map! {AsteroidField::Large => art.asteroid("large-asteroids", 0xbf22, 0xbf39, 0xcc3f)?, AsteroidField::Small => art.asteroid("small-asteroids", 0xbf76, 0xbf8d, 0xcc4f)?},
         backdrop,
-        palette: PictureColours("sky".into()),
+        palette: sky_colours,
     };
     let tracks = enum_map! {
-        BurstGroup::First => art.track("first",0xccdb)?,
-        BurstGroup::Middle => art.track("middle",0xccf5)?,
-        BurstGroup::Last => art.track("last",0xcd1b)?,
-        BurstGroup::Final => art.track("final",0xce1b)?,
+        BurstGroup::First => art.track("first", 0xccdb, &burst_colours)?,
+        BurstGroup::Middle => art.track("middle", 0xccf5, &burst_colours)?,
+        BurstGroup::Last => art.track("last", 0xcd1b, &burst_colours)?,
+        BurstGroup::Final => art.track("final", 0xce1b, &burst_colours)?,
     };
     let (light, navigation) = crate::zebes::navigation_light(rom)?;
     let scene = ExplosionScene {
@@ -224,17 +233,6 @@ pub fn import(rom: Lorom<'_>) -> Result<Station, Refused> {
         empty_map: region(0xc00..0xf00)?,
         plane_tiles,
         sprite_tiles,
-        drawings: art.pictures,
-        colours: vec![
-            (
-                PictureColours("sky".into()),
-                colour_group(read, read.operand(Place::new(SCENE, 0xbfbf), 0xa9)?)?,
-            ),
-            (
-                PictureColours("bursts".into()),
-                colour_group(read, read.operand(Place::new(SCENE, 0xc464), 0xa9)?)?,
-            ),
-        ],
         palette,
         effects: EffectContent::from([(light, navigation)]),
     })

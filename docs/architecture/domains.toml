@@ -166,6 +166,10 @@ name = "sprite-budget"
 crate = "render"
 
 [[model]]
+name = "sprite-draw-list"
+crate = "render"
+
+[[model]]
 name = "world-palette-effects"
 crate = "effects"
 
