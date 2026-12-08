@@ -55,8 +55,9 @@ part-way, and the harness leaves uncompared:
   setup's sealed cells, the placement and both line programs, which world-shaft-entry's
   R-entry-setup compares there.
 
-This is LEGACY's "a room's actors placed whole". No indexed case starts at such a cut: the
-engine's State has no part-way contents to carry.
+This is LEGACY's "a room's actors placed whole". A case seeded at such a cut takes the
+loader's contents call whole on the observed State, so the State it carries holds the engine's
+whole contents.
 
 **Each sprite set's first colour.** The integrator's comparison of the sprite colours, target
 (`$7E:C300..C3FF`) and screen (`$7E:C100..C1FF`), excludes each sprite row's first colour
