@@ -353,6 +353,26 @@ Jim's decisions, 2026-11-12, on the review of the project's direction:
 
     The round is [PROCESS](../cleanroom/PROCESS.md#a-round); the implementer's rules are
     [DESIGN](../cleanroom/DESIGN.md).
+44. **We model the game and the machine as behaviour, not as a machine** (Jim, 2026-12-08). We
+    read how the original's code behaves and model that as Super Metroid's domain; we don't
+    emulate the SNES or the original's program. [PRINCIPLES](PRINCIPLES.md) P4 and P9 state the
+    rule. So:
+    - **Domain concepts, not machine resources.** A clean crate's types and steps name game
+      concepts and rules. Memory layouts, slot tables, colour memory rows, the sprite table, the
+      sound driver's queue, command words and a routine's stages across frames stay out of the
+      clean crates.
+    - **A load-bearing order or limit is a rule.** When the player can observe an order or a
+      limit (which actor takes its turn first, how many sprite pieces show, which request a
+      full queue drops), the spec states it as a rule in the domain's terms, and the model
+      holds it in the shape that says it plainly.
+    - **The platform edge carries the machine's effects.** Laying colours, sprite pieces and
+      tiles into the machine's forms is the job of `render` and game's encoders.
+    - **The gates enforce it.** The spec gate gives REWORK to a spec whose entries mirror a
+      machine resource or a routine's steps; the round gate gives the same finding on the model.
+    - **Landed code is reshaped by area.** Each area whose landed model holds a machine shape
+      gets a repair or a round, filed under one milestone. The room loader's round 3 waits for
+      its spec to be reshaped under this decision before it lands.
+
 
 What this rules out: code whose structure is the original's routines. That means a function per
 bank routine, branches in the 65816's order, flags re-derived from `wrapping_sub`, and module docs
