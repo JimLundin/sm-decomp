@@ -325,6 +325,25 @@ impl ShotState {
             Self::Flying { body, .. } | Self::Impact { body } => Some(body),
         }
     }
+    fn contact_body(&self) -> collision::ShotBody {
+        match self {
+            Self::Free { .. } => collision::ShotBody::Free,
+            Self::Impact { .. } => collision::ShotBody::Impact,
+            Self::Flying { body, consumed } => collision::ShotBody::Power {
+                figure: collision::ContactBox {
+                    centre: collision::Centre {
+                        x: body.position.x.integer(),
+                        y: body.position.y.integer(),
+                    },
+                    radii: collision::Radii {
+                        x: u16::from(body.radius.x.0),
+                        y: u16::from(body.radius.y.0),
+                    },
+                },
+                consumed: *consumed,
+            },
+        }
+    }
     pub(crate) const fn body_mut(&mut self) -> Option<&mut ShotBody> {
         match self {
             Self::Free { .. } => None,
@@ -379,6 +398,20 @@ impl State {
         if let ShotState::Flying { consumed, .. } = &mut self.slots[slot] {
             *consumed = true;
         }
+    }
+    pub fn contact_door(
+        &mut self,
+        conditions: collision::ContactConditions,
+        door: collision::DoorContact,
+    ) -> Option<ShotSlot> {
+        let shots = ShotSlot::DESCENDING
+            .into_iter()
+            .rev()
+            .map(|slot| (slot, self.slots[slot].contact_body()));
+        let slot =
+            collision::consumption(conditions, door, collision::ShotCount(self.count.0), shots)?;
+        self.consume(slot);
+        Some(slot)
     }
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

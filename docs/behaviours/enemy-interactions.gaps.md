@@ -1,7 +1,7 @@
 # Ceres-door contact integration gaps
 
 The [stateless model](contact.md) decides ordinary power-shot consumption.
-`game::enemy_interactions_bridge::contact_door` applies the returned slot immediately to
+`projectiles::State::contact_door` applies the returned slot immediately to
 W1 while retaining its body. Checked OrdinaryPower gameplay exercises this seam before
 processing door AI; its continuous witness proves 183 accepted complete modeled State,
 owner and OAM cuts. Legacy retains its existing projectile path. Wider producer/caller and
@@ -15,7 +15,7 @@ passage capabilities remain incomplete.
 | Unsupported actors, multibox and weapons | Broader actors need their own temporal proof or actual pre-contact producer. Other weapons need typed capabilities; reject unsupported edges rather than turn them into misses. |
 
 The Ceres region limits this harness's declared coverage, not production permission.
-A supported door relocated to another region still uses the same bridge. Stale marker
+A supported door relocated to another region still uses the same call. Stale marker
 writers outside Ceres belong to other actors and weapon capabilities.
 
 The verifier reconstructs source-backed processing selection, including the global off-screen override and raw DAFF exclusion, from the preceding cut on its proven caller route, and
