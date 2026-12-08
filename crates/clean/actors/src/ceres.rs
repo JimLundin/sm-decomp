@@ -25,7 +25,7 @@ mod pad_wait;
 pub mod passage_fade;
 mod phase;
 pub mod picture;
-mod placing;
+pub(crate) mod placing;
 mod puff;
 mod reach;
 mod ridley;
@@ -96,7 +96,6 @@ pub use pad_wait::PadWait;
 pub use phase::{Phase, Quarter, Wait};
 pub use placing::{
     CeresPlacing, DOOR_SET_COLOURS, PlacedActor, PlacedEntry, PopulationColourSets, RidleyRoomRows,
-    answer_population,
 };
 pub use puff::{Puff, PuffFigure, VentFacing};
 pub use ridley::{

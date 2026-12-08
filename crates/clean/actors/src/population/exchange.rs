@@ -18,6 +18,16 @@ pub enum ActorFamily {
     Other(Species),
 }
 
+impl ActorFamily {
+    #[must_use]
+    pub const fn ceres(self) -> Option<CeresEntry> {
+        match self {
+            Self::Ceres(entry) => Some(entry),
+            Self::Other(_) => None,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PopulationEntry {
     pub family: ActorFamily,
@@ -32,9 +42,29 @@ pub struct Population {
     pub random: RandomNumber,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FamilyEntry<E> {
+    pub slot: ActorSlot,
+    pub entry: E,
+    pub place: Pair<Px>,
+}
+
 impl Population {
     pub fn slotted(&self) -> impl Iterator<Item = (ActorSlot, &PopulationEntry)> {
         (self.first.0..).map(ActorSlot).zip(&self.entries)
+    }
+
+    #[must_use]
+    pub fn entries_of<E>(&self, family: fn(ActorFamily) -> Option<E>) -> Vec<FamilyEntry<E>> {
+        self.slotted()
+            .filter_map(|(slot, given)| {
+                family(given.family).map(|entry| FamilyEntry {
+                    slot,
+                    entry,
+                    place: given.place,
+                })
+            })
+            .collect()
     }
 }
 

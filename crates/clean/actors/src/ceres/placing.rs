@@ -1,8 +1,9 @@
+use enum_map::EnumMap;
 use render::{Colour, ColourInRow, ROW_COLOURS, RowColours, SpriteRow};
-use shared_random::{RandomSequence, advance_random};
+use shared_random::{RandomNumber, RandomSequence, advance_random};
 use types::{Pair, Px, Side};
 
-use crate::ceres::actors::{HeadActor, StationActors, StationProgress};
+use crate::ceres::actors::{HeadActor, RoomActor, StationActors, StationProgress};
 use crate::ceres::door::{CeresDoor, DoorKind};
 use crate::ceres::entry::{CeresEntry, DoorEntry, VentMount};
 use crate::ceres::puff::VentFacing;
@@ -10,8 +11,8 @@ use crate::ceres::ridley::{CeresRidley, RidleyPlacing};
 use crate::ceres::shaft_overlay::{OverlayPlacement, place_shaft_overlay};
 use crate::ceres::station::{ColourSet, DoorColours, DoorPalette, Stage};
 use crate::ceres::steam::{MountedVent, Vent};
-use crate::population::{
-    ActorFamily, ActorSlot, ColourRun, FamiliesAnswer, Population, PopulationEntry, PopulationReply,
+use crate::population::exchange::{
+    ActorSlot, ColourRun, FamiliesAnswer, FamilyEntry, PopulationReply,
 };
 
 pub const DOOR_SET_COLOURS: usize = 15;
@@ -23,8 +24,7 @@ const PAST_THE_FIRST: ColourInRow = ColourInRow::of::<1>();
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PopulationColourSets {
-    pub calm: [Colour; DOOR_SET_COLOURS],
-    pub escape: [Colour; DOOR_SET_COLOURS],
+    pub doors: EnumMap<ColourSet, [Colour; DOOR_SET_COLOURS]>,
     pub ridley_room: RidleyRoomRows,
 }
 
@@ -32,15 +32,6 @@ pub struct PopulationColourSets {
 pub struct RidleyRoomRows {
     pub baby: RowColours,
     pub door_own: RowColours,
-}
-
-impl PopulationColourSets {
-    const fn of(&self, set: ColourSet) -> &[Colour; DOOR_SET_COLOURS] {
-        match set {
-            ColourSet::Calm => &self.calm,
-            ColourSet::Escape => &self.escape,
-        }
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -74,36 +65,35 @@ struct Placing<'s> {
     colours: Vec<ColourRun>,
 }
 
-#[must_use]
-pub fn answer_population(
-    population: &Population,
-    held: &StationActors,
+pub fn place_population(
+    entries: &[FamilyEntry<CeresEntry>],
+    station: StationProgress,
+    random: RandomNumber,
+    held: &mut StationActors,
     sets: &PopulationColourSets,
 ) -> CeresPlacing {
     let overlay_entered = held.head == Some(HeadActor::Overlay)
-        || population
-            .entries
+        || entries
             .iter()
-            .any(|entry| entry.family == ActorFamily::Ceres(CeresEntry::Door(DoorEntry::Overlay)));
+            .any(|given| given.entry == CeresEntry::Door(DoorEntry::Overlay));
     let mut placing = Placing {
         sets,
-        station: population.station,
-        random: RandomSequence {
-            number: population.random,
-        },
+        station,
+        random: RandomSequence { number: random },
         overlay_entered,
         placed: Vec::new(),
         colours: Vec::new(),
     };
-    for (slot, entry) in population.slotted() {
-        if placing.place(slot, *entry).is_none() {
+    for given in entries {
+        if placing.place(given).is_none() {
             return CeresPlacing {
                 placed: Vec::new(),
-                station: population.station,
+                station,
                 answer: FamiliesAnswer::Unsupported,
             };
         }
     }
+    held.join(placing.placed.iter().map(|placed| &placed.actor).collect());
     CeresPlacing {
         placed: placing.placed,
         station: placing.station,
@@ -111,6 +101,23 @@ pub fn answer_population(
             colours: placing.colours,
             random: placing.random.number,
         }),
+    }
+}
+
+impl<'p> FromIterator<&'p PlacedActor> for StationActors {
+    fn from_iter<I: IntoIterator<Item = &'p PlacedActor>>(placed: I) -> Self {
+        let mut listed = Self::empty();
+        for actor in placed {
+            match actor {
+                PlacedActor::Door(door) => listed.rest.push(RoomActor::Door(*door)),
+                PlacedActor::Vent(_) | PlacedActor::MountedVent(_) => {
+                    listed.rest.push(RoomActor::Vent);
+                }
+                PlacedActor::Overlay(_) => listed.head = Some(HeadActor::Overlay),
+                PlacedActor::Ridley(_) => listed.head = Some(HeadActor::Ridley),
+            }
+        }
+        listed
     }
 }
 
@@ -132,13 +139,11 @@ const fn palette_row(palette: DoorPalette) -> SpriteRow {
 }
 
 impl Placing<'_> {
-    fn place(&mut self, slot: ActorSlot, entry: PopulationEntry) -> Option<()> {
-        let ActorFamily::Ceres(ceres) = entry.family else {
-            return None;
-        };
-        match ceres {
-            CeresEntry::Door(door) => self.door(slot, door, entry.place),
-            CeresEntry::Vent(mount) => self.vent(slot, mount, entry.place)?,
+    fn place(&mut self, given: &FamilyEntry<CeresEntry>) -> Option<()> {
+        let FamilyEntry { slot, entry, place } = *given;
+        match entry {
+            CeresEntry::Door(door) => self.door(slot, door, place),
+            CeresEntry::Vent(mount) => self.vent(slot, mount, place)?,
             CeresEntry::Ridley => self.ridley(slot),
         }
         Some(())
@@ -148,7 +153,7 @@ impl Placing<'_> {
         self.colours.push(ColourRun {
             row: palette_row(colours.palette),
             from: PAST_THE_FIRST,
-            colours: self.sets.of(colours.set).to_vec(),
+            colours: self.sets.doors[colours.set].to_vec(),
         });
     }
 
