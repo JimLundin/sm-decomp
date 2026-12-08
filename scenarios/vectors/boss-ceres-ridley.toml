@@ -6549,7 +6549,9 @@ after = ["Wide", 1]
 #   position of the actor that started it; started: the positions whose turns started a shake;
 #   random: the number after the turns; stage and beaten: as the turns leave them;
 #   hit (absent for none): { side, push, worth (whole energy), by (position) };
-#   blocking: the positions whose boxes her motion meets this frame;
+#   blocking: the boxes that block her, in the room's order, each { centre = [x, y] in hex,
+#   radius = [x, y] px }: the actors as stated, asked before any turn, answer them, and a frame
+#   they run reports the same boxes (SolidAsTheFrameBegan);
 #   actors: the list after the frame; goal: the fade's goal the walls give, { colours, over }:
 #   the set TheDoorsColours gives the walls for the stage, "Calm" or "Escape", over its owner,
 #   "Doors"; colours: the sets the turns show; flyby: a flyby turn's effects, after her moves.
@@ -6878,7 +6880,7 @@ actors = [
   { actor = "Door", door = { kind = "Door", facing = "Right", position = ["0110", "0100"] }, before = { phase = "Opening", step = 4, wait = 1 } },
   { actor = "Door", door = { kind = "Door", facing = "Left", position = ["0400", "0100"] }, before = { phase = "Open", wait = 1 } },
 ]
-after = { doors = [{ phase = "Open", wait = 2 }, { phase = "Closing", step = 1, wait = 5 }], blocking = [0] }
+after = { doors = [{ phase = "Open", wait = 2 }, { phase = "Closing", step = 1, wait = 5 }], blocking = [{ centre = ["0110", "0100"], radius = [8, 32] }] }
 
 [[station]]
 id = "S-solid-order"
@@ -6890,7 +6892,11 @@ actors = [
   { actor = "Door", door = { kind = "Door", facing = "Left", position = ["0400", "0100"] }, before = { phase = "Closed", wait = 2 } },
   { actor = "Door", door = { kind = "ShaftDoor", facing = "Left", position = ["0600", "0100"] }, before = { phase = "Wall", wait = 1 } },
 ]
-after = { blocking = [0, 1, 2] }
+after = { blocking = [
+  { centre = ["0020", "0090"], radius = [8, 32] },
+  { centre = ["0400", "0100"], radius = [8, 32] },
+  { centre = ["0600", "0100"], radius = [8, 32] },
+] }
 
 [[station]]
 id = "S-solid-walls"
@@ -6903,7 +6909,28 @@ actors = [
   { actor = "Door", door = { kind = "GetawayWall", facing = "Left", position = ["0008", "0080"] }, before = { phase = "Placed", wait = 1 } },
   { actor = "Door", door = { kind = "GetawayWall", facing = "Right", position = ["00F8", "0080"] }, before = { phase = "Placed", wait = 1 } },
 ]
-after = { blocking = [1] }
+after = { blocking = [{ centre = ["0020", "0090"], radius = [8, 32] }] }
+
+[[station]]
+# a frame the actors don't run: asked, they answer the boxes of their solid doors as they stand,
+# the closed door's and the wall's but not the open door's, and nothing of them changes
+id = "S-solid-asked"
+source = "constructed"
+entries = ["SolidAsTheFrameBegan"]
+runs = false
+stage = "Escape"
+her = ["0100", "0100"]
+actors = [
+  { actor = "Overlay", turn = { burst = true } },
+  { actor = "Door", door = { kind = "Door", facing = "Left", position = ["0300", "0100"] }, before = { phase = "Closed", wait = 2 } },
+  { actor = "Vent", turn = {} },
+  { actor = "Door", door = { kind = "Door", facing = "Right", position = ["0040", "0100"] }, before = { phase = "Open", wait = 1 } },
+  { actor = "Door", door = { kind = "ShaftDoor", facing = "Left", position = ["0500", "01A0"] }, before = { phase = "Wall", wait = 1 } },
+]
+after = { doors = [{ phase = "Closed", wait = 2 }, { phase = "Open", wait = 1 }, { phase = "Wall", wait = 1 }], blocking = [
+  { centre = ["0300", "0100"], radius = [8, 32] },
+  { centre = ["0500", "01A0"], radius = [8, 32] },
+] }
 
 [[station]]
 id = "S-colours-waking"

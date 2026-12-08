@@ -2556,10 +2556,15 @@ The frames of the passage around that call show none of the actors (world-doors'
 | the turns' results | in turn order, one per actor that took a turn: its position, and what its turn did that a later turn or the engine acts on: the shake it started, the number it drew, the stage and Ridley beaten it set, whether its touch became the frame's hit, the actors it placed and the colour sets it showed. A door's phase, step and wait after its turn are in the list (22.1), in part 1's form, not in its result | the engine, which carries each turn out in this order; a cut part-way through the turns finds those before it carried out |
 | the shake under way | none, or the last shake an actor started this frame, with its strength, length, layers and motion, and the position of the actor that started it | the room's quake (R3), which then takes its own update |
 | the frame's hit | none, or the shared hit (§14.4) with its worth and the position of the actor it came from | samus-health and samus-movement, the same frame |
-| the boxes that block her | the positions of the actors whose boxes her motion meets this frame, in the room's order | samus-movement |
+| the boxes that block her | `types::Hitbox` list: the boxes the actors answered as the frame began, before any turn (`SolidAsTheFrameBegan`) | samus-movement, as the solid enemies her motion meets |
 | the colours shown | the colour sets the turns show, by name, each set's colours staying in the result of the actor that shows it; and the walls' colour set for the fade's goal, with its owner, `Doors` (`TheDoorsColours`) | drawing; the fade (world-doors) |
 | the flyby's effects | the push for her movement, the shake and the picture's body colours of a flyby turn (`GetawayPass`, `GetawayPicture`), taking effect after her moves (`FlybyEffects`) | samus-movement, the room's quake, drawing |
 | the stage and Ridley beaten | as the turns leave them | progress (P1), the next frame |
+
+**What it answers when asked.** The room's actors, as they stand, answer the boxes that block
+her: a `types::Hitbox` list, each the box (§1) of one of their doors, in the room's order
+(`SolidAsTheFrameBegan`). Asking takes no turn and changes nothing, so a caller can ask on a
+frame the actors don't run.
 
 ### ActorsTakeTurns
 - kind: mechanic.
@@ -2652,16 +2657,22 @@ The frames of the passage around that call show none of the actors (world-doors'
 
 ### SolidAsTheFrameBegan
 - kind: mechanic.
-- summary: her motion meets the boxes of the doors that were solid as the frame began, in the
-  room's order.
+- summary: the actors answer the boxes of their solid doors, in the room's order; her motion
+  meets those they answered as the frame began.
 - params: none.
 - switch: Fixed.
-- A door, its kind not `GetawayWall`, solid in the phase it began the frame in (`Solid`) → its
-  box is among those her motion meets this frame, at its position in the room's order
-  [S-solid-before, S-solid-order]
-- A door passable as the frame began → its box is not among them, even if its turn makes it
-  solid [S-solid-before]
+- A door, its kind not `GetawayWall`, solid in its phase (`Solid`) → its box (§1), centred on its
+  position, is among those the actors answer, in the room's order [S-solid-before,
+  S-solid-order, S-solid-asked]
+- A passable door → its box is not among them [S-solid-before, S-solid-asked]
 - A `GetawayWall` → never among them, solid or not [S-solid-walls]
+- Ridley, the warning, the overlay and a vent → no box among them [S-solid-walls,
+  S-solid-asked]
+- A frame the actors run → the boxes it reports are those the actors answered as the frame
+  began, before any turn: a door's turn that makes it solid or passable changes them from the
+  next frame [S-solid-before]
+- A frame the actors don't run → they answer as they stand, and nothing of them changes
+  [S-solid-asked]
 - So a door that opens this frame still stops her this frame, and a door that starts closing
   stops her from the next.
 - checked: oracle (as `Solid`); constructed.
