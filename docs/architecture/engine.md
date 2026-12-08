@@ -47,6 +47,7 @@ entry here becomes landed.
 | The actor turn, `ActorTurn` | one actor's turn and its result: touches, shakes, sounds | `types::actor` | #1177 | planned | a turn method, result struct or fold per actor kind |
 | Phase tables, `types::phase` | a chain of phase rows: what each plays and when it exits | `types::phase` | #1175 | planned | a stage or phase enum with its own stepper, or a count per phase |
 | Sound cues, `CueKey` and the cue bank | a cue's key, and its group, protection and clip as a bank row | `types::cue`, `sound::audio` | #1173 | planned | a sound enum, channel or queue number, or a per-sound allowance |
+| The music request, `MusicRequest` | a change of music and its delay, the requests waiting, and the reply `MusicReply`; spec [audio-music-request](../behaviours/audio-music-request.md) | `sound` | #1438 | planned | its own music request, delay or "track waits" reply |
 | Her supplies, `Supplies` | energy capacity, the reserve and each ammunition's count and capacity | `types::supplies` | #1138 | landed | a copy of her energy, a count and capacity pair, or an ammunition or selection enum |
 | Sets of her poses, `PoseSet` | a set of poses, matched on each of a pose's parts | `types` | #1174 | planned | a pose matcher or a table of pose classes |
 | Her dress, `Dress`, and the medium, `Felt` | her suit and spin from her items, and the medium as her suit feels it | `types::dress`, `types::medium` | #1172 | planned | its own suit or spin from items, or a liquid table |

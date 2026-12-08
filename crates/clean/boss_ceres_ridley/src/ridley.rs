@@ -3,6 +3,7 @@ use core::num::Wrapping;
 use crate::ceres_fight::RibLook;
 use crate::ceres_getaway::GetawayState;
 use crate::inputs::GameFrames;
+use sound::{MusicChange, MusicDelay, MusicRequest};
 use types::{Hit, Pair, Px};
 
 use crate::baby::{Baby, BabyColours, BabyCry, BabyLook};
@@ -16,7 +17,7 @@ use crate::flight_tail::{FlightTail, TAIL_SEGMENTS, TailSwish};
 use crate::flyby::{self, GetawayEffects};
 use crate::getaway::GetawayBackdrop;
 use crate::her::Her;
-use crate::ridley_phase::{FightMusic, FlightPhase, PhaseRun, PhaseStep, RidleyPhase, RoarSound};
+use crate::ridley_phase::{FlightPhase, PhaseRun, PhaseStep, RidleyPhase, RoarSound};
 use crate::roar::RidleyLook;
 use crate::rules::Rules;
 use crate::station::{ShakeStart, Stage};
@@ -53,8 +54,10 @@ pub enum Boss {
     CeresRidley,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct MusicStop;
+const RIDLEY_PLACED: MusicRequest = MusicRequest {
+    change: MusicChange::Silence,
+    delay: MusicDelay::Usual,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ShakeStop;
@@ -78,11 +81,11 @@ const ROOM_COLOURS: RoomColours = RoomColours {
     ridley: GoalColours::BlackButFirst,
 };
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RidleyPlacing {
     pub ridley: CeresRidley,
     pub boss: Boss,
-    pub music: MusicStop,
+    pub music: MusicRequest,
     pub shake: ShakeStop,
     pub stage: Stage,
     pub colours: RoomColours,
@@ -95,14 +98,14 @@ pub struct RidleyFrame {
     pub picture: FightPictureInputs,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RidleyRun {
     pub ridley: CeresRidley,
     pub cry: Option<BabyCry>,
     pub colours: Option<BabyColours>,
     pub eye_colours: Option<EyeColours>,
     pub body_colours: Option<BodyColours>,
-    pub music: Option<FightMusic>,
+    pub music: Option<MusicRequest>,
     pub roar: Option<RoarSound>,
     pub hit: Option<Hit>,
     pub tail_places: Option<[Pair<Px>; TAIL_SEGMENTS]>,
@@ -210,7 +213,7 @@ impl CeresRidley {
                 ribs: FightRibs::PLACED,
             },
             boss: Boss::CeresRidley,
-            music: MusicStop,
+            music: RIDLEY_PLACED,
             shake: ShakeStop,
             stage: Stage::Calm,
             colours: ROOM_COLOURS,
@@ -229,7 +232,7 @@ impl CeresRidley {
     ) -> RidleyRun {
         match self.phase.run(frame.passage_under_way, content, rules) {
             PhaseStep::Waking(phase) => self
-                .waking(&phase, random, her, rules)
+                .waking(phase, random, her, rules)
                 .ordinary_picture(frame.picture),
             PhaseStep::TakesOff => self
                 .took_off(random, her, rules)
@@ -263,7 +266,7 @@ impl CeresRidley {
         }
     }
 
-    fn waking(self, phase: &PhaseRun, random: u16, her: Option<&Her>, rules: &Rules) -> RidleyRun {
+    fn waking(self, phase: PhaseRun, random: u16, her: Option<&Her>, rules: &Rules) -> RidleyRun {
         let tail_runs = phase.phase.tail_at_rest();
         let ridley = Self {
             phase: phase.phase,

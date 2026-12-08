@@ -155,7 +155,12 @@ pub(in crate::replay) fn origin(
     Ok((carry, dispatched))
 }
 
-pub(super) fn check(run: &Run, record: &FrameRecord, timing: Cut, cut: u64) -> Result<(), Outcome> {
+pub(super) fn check(
+    run: &Run,
+    record: &FrameRecord,
+    timing: &Cut,
+    cut: u64,
+) -> Result<(), Outcome> {
     let carry = &run.carry;
     let differs = |field: &str| Outcome::Difference {
         cut,

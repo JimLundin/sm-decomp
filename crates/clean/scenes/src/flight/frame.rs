@@ -1,14 +1,14 @@
-use crate::flight::state::{FlightMusic, FlightStage, Scene, State, TypedLetter, WholePlace};
+use crate::flight::state::{FlightStage, Scene, State, TypedLetter, WholePlace};
 use render::Colour;
 use render::budget::Draw;
 use render::light::ScreenLight;
 use render::plane::{PlaneTransform, transform};
+use sound::{MusicReply, MusicRequest};
 
 use crate::fade_rhythm::Rules;
 use crate::flight::drawing::{DrawnSprite, budget_draws, drawn};
 use crate::flight::sprites::{advance_vortex, drift, rush};
 use crate::flight::stages::{StageEvents, advance};
-use crate::music::TrackReply;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RandomDraws {
@@ -61,11 +61,11 @@ pub struct FlightReport {
     pub random_draws: RandomDraws,
     pub typed: Option<TypedLetter>,
     pub brightness: ScreenLight,
-    pub music: Vec<FlightMusic>,
+    pub music: Vec<MusicRequest>,
     pub done: bool,
 }
 
-pub fn step(state: &mut State, scene: &Scene, music: TrackReply, rules: Rules) -> FlightReport {
+pub fn step(state: &mut State, scene: &Scene, music: &MusicReply, rules: Rules) -> FlightReport {
     let random_draws = random_draws(state.stage);
     advance_vortex(&mut state.sprites, &scene.vortex);
     let StageEvents {

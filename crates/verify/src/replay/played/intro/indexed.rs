@@ -25,7 +25,7 @@ impl Inputs {
     ) -> Result<ProductionOutputs, Outcome> {
         let frame = lookup(&self.frames, self.first, cut)?;
         production
-            .advance(AdvanceInput::Intro(*frame))
+            .advance(AdvanceInput::Intro(frame.clone()))
             .map_err(|fault| production_failure(cut, fault))
     }
 }

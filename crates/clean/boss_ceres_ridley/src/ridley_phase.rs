@@ -1,6 +1,7 @@
 use core::num;
 
 use crate::ceres_getaway::{FlybyBeats, GetawayState};
+use sound::{MusicChange, MusicDelay, MusicRequest, MusicTrack};
 
 use crate::ridley_wait::RidleyWait;
 use crate::roar::{RidleyLook, RoarFigure};
@@ -43,8 +44,10 @@ pub enum RidleyPhase {
     Waiting { wait: RidleyWait },
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct FightMusic;
+const BODY_FADES_IN: MusicRequest = MusicRequest {
+    change: MusicChange::Track(MusicTrack::STATION_THEME),
+    delay: MusicDelay::Usual,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RoarSound;
@@ -58,7 +61,7 @@ pub struct PhaseRun {
     pub look: RidleyLook,
     pub eye: Option<EyeColours>,
     pub body: Option<BodyColours>,
-    pub music: Option<FightMusic>,
+    pub music: Option<MusicRequest>,
     pub roar: Option<RoarSound>,
 }
 
@@ -196,7 +199,7 @@ fn body_step(sets: u16, runs: u8, content: &RidleyContent, rules: &Rules) -> Pha
     } else {
         PhaseRun {
             body: Some(content.body_sets.last()),
-            music: Some(FightMusic),
+            music: Some(BODY_FADES_IN),
             ..PhaseRun::at_rest(RidleyPhase::ReadyToRoar {
                 wait: ReadyWait::FULL,
             })

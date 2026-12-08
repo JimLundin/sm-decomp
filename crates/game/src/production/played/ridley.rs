@@ -109,9 +109,10 @@ pub(super) fn flyby_effects(
     palette: &mut Palette,
 ) -> effects::quake::State {
     let mut quake = enemies.quake;
-    if let (Some(requests), Some(effects)) =
-        (enemies.flyby(), enemies.ridley.and_then(|run| run.getaway))
-    {
+    if let (Some(requests), Some(effects)) = (
+        enemies.flyby(),
+        enemies.ridley.as_ref().and_then(|run| run.getaway),
+    ) {
         if requests.push.is_some() {
             samus.request_getaway();
         }

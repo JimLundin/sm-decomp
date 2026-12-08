@@ -8,6 +8,7 @@ description = "The boss-ceres-ridley model, built from its behaviour spec"
 
 [dependencies]
 render = { path = "../render" }
+sound = { path = "../sound" }
 types = { path = "../types" }
 enum-map.workspace = true
 serde = { workspace = true, features = ["derive"] }

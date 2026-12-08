@@ -6,11 +6,12 @@ use super::frame;
 use crate::production::scene_mode;
 use render::light::ScreenLight;
 use scenes::flight::state::{Scene, State};
-use scenes::flight::{FlightReport, RandomDraws, Rules, TrackReply, step};
+use scenes::flight::{FlightReport, RandomDraws, Rules, step};
+use sound::MusicReply;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FrameEnd {
-    Finished(TrackReply),
+    Finished(MusicReply),
     Lagged,
 }
 
@@ -64,7 +65,7 @@ impl Journey {
     pub fn step(
         &mut self,
         begun: bool,
-        end: FrameEnd,
+        end: &FrameEnd,
         scene: &Scene,
         rules: Rules,
     ) -> Result<Option<FlightReport>, Fault> {
@@ -97,7 +98,12 @@ impl Journey {
     }
 }
 
-fn played(state: &mut State, frame: FrameEnd, scene: &Scene, rules: Rules) -> Option<FlightReport> {
+fn played(
+    state: &mut State,
+    frame: &FrameEnd,
+    scene: &Scene,
+    rules: Rules,
+) -> Option<FlightReport> {
     let FrameEnd::Finished(music) = frame else {
         return None;
     };

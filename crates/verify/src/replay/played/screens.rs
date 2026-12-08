@@ -1,4 +1,4 @@
-use super::platform::{Controller, music_ready};
+use super::platform::{Controller, music_reply};
 use super::word;
 use crate::replay::compare::Observation;
 use crate::replay::{data_failure, result::Outcome};
@@ -7,7 +7,6 @@ use game::production::played::front_end::{ModeKind, Platform, Screen, Screens, S
 use oracle_record::FrameRecord;
 use scenes::file_select::{FileSelectStage, MenuState};
 use scenes::file_select::{MenuItem, MenuPhase, WayOut as FileSelectWayOut};
-use scenes::intro::{IntroMusic, TrackReply, Tune};
 use scenes::options::{DissolveCursor, OptionsItem, OptionsStage, SpecialItem, WayOut};
 use scenes::title::TitleStage;
 use shared_random::RandomSequence;
@@ -73,6 +72,7 @@ const LIBRARY_THREE: Library = Library {
 };
 const RING: usize = 16;
 const MUSIC: u8 = 0;
+const SILENCE: u16 = 0;
 
 struct Library {
     tag: u8,
@@ -105,7 +105,7 @@ pub(super) fn finished_frames(
 
 pub(super) struct Borrowed {
     settled_random: RandomSequence,
-    track: TrackReply,
+    music: Option<sound::MusicReply>,
     waiting: player::appearance::SoundsWaiting,
     hurt: Option<player::appearance::PulseObservations>,
     timing: game::production::played::front_end::IntroTiming,
@@ -122,11 +122,7 @@ impl Borrowed {
             waiting: crate::replay::appearance::sounds_waiting(&began.wram)?,
             hurt: crate::replay::appearance::hurt(&began.wram).ok(),
             settled_random: super::frame::random(&previous.wram)?,
-            track: if music_ready(&began.wram)? {
-                TrackReply::NoneWaits
-            } else {
-                TrackReply::TrackWaits
-            },
+            music: music_reply(&began.wram).ok(),
         })
     }
 }
@@ -145,8 +141,8 @@ impl Platform for Borrowed {
         self.settled_random
     }
 
-    fn track(&self) -> TrackReply {
-        self.track
+    fn music(&self) -> Option<sound::MusicReply> {
+        self.music.clone()
     }
 }
 
@@ -227,15 +223,14 @@ const fn code(queue: u8, number: u16) -> [u8; 3] {
     [queue, low, high]
 }
 
-pub(super) const fn sound_code(sound: Sound) -> Option<[u8; 3]> {
+pub(super) fn sound_code(sound: Sound) -> Option<[u8; 3]> {
     use scenes::menu::MenuSound;
-    use scenes::title::TuneRequest;
     Some(match sound {
-        Sound::Title(TuneRequest::TitleMusic) => code(MUSIC, 0xFF03),
-        Sound::Title(TuneRequest::OpeningTheme) | Sound::IntroMusic(IntroMusic::Play { .. }) => {
-            code(MUSIC, 0x0005)
+        Sound::Music(request) => {
+            return crate::replay::music_request::entry(&request.change)
+                .filter(|&entry| entry != SILENCE)
+                .map(|entry| code(MUSIC, entry));
         }
-        Sound::Title(TuneRequest::TitleTheme) => code(MUSIC, 0x0006),
         Sound::Menu(MenuSound::MenuOpens) => code(LIBRARY_THREE.tag, 0x01),
         Sound::Menu(MenuSound::CursorMoved) => code(LIBRARY_ONE.tag, 0x37),
         Sound::Menu(MenuSound::ChoiceMade) => code(LIBRARY_ONE.tag, 0x2A),
@@ -262,10 +257,6 @@ pub(super) const fn sound_code(sound: Sound) -> Option<[u8; 3]> {
             let [library, number] = offer.sound.0.to_be_bytes();
             [library, number, 0]
         }
-        Sound::IntroMusic(IntroMusic::Stop) => return None,
-        Sound::IntroMusic(IntroMusic::Load(Tune::OpeningFirst)) => code(MUSIC, 0xFF3F),
-        Sound::IntroMusic(IntroMusic::Load(Tune::OpeningSecond)) => code(MUSIC, 0xFF42),
-        Sound::IntroMusic(IntroMusic::Load(Tune::Pages)) => code(MUSIC, 0xFF36),
         Sound::IntroClick => code(LIBRARY_THREE.tag, 0x0D),
     })
 }

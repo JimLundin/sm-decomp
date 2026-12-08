@@ -101,7 +101,7 @@ impl Rules {
     };
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Input {
     Shaft {
         work: crate::production::blackout::Cut,
@@ -186,7 +186,7 @@ impl Run {
     ) -> Result<ProductionOutputs, Fault> {
         match input {
             Input::Loader(work) => self.load(content, work),
-            Input::Scene(cut) => self.scene_cut(content, rules, cut),
+            Input::Scene(cut) => self.scene_cut(content, rules, &cut),
             Input::Shaft { .. } => Err(Fault::Timing),
         }
     }
@@ -237,7 +237,7 @@ impl Run {
         &mut self,
         content: &Content,
         rules: Rules,
-        cut: explosion::Cut,
+        cut: &explosion::Cut,
     ) -> Result<ProductionOutputs, Fault> {
         let finished = matches!(cut, explosion::Cut::Finished { .. });
         let end = if finished {
@@ -378,7 +378,7 @@ impl Carry {
         content: &Content,
         rules: Rules,
         station: &mut explosion::State,
-        cut: explosion::Cut,
+        cut: &explosion::Cut,
     ) -> Result<explosion::Output, Fault> {
         let out = station
             .advance(&content.station, rules.station, cut)
