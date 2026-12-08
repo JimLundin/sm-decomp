@@ -88,8 +88,9 @@ The following limits belong to retained clean models or content readers:
 - **Samus's motion in the demos.** The clean movement end-of-animation handover follows its
   play contract. The original demo handler can hand over regardless of a jump on the last
   frame. Demo integration and movement outside the model's poses remain unsupported.
-- **The HUD spec's defined domain.** Missile counts and capacities are limited to 999,
-  super missiles and power bombs to 99. An unselected one-shot item is not representable.
+- **The HUD spec's defined domain.** A missile count past 999, or a super missile or power
+  bomb count past 99, shows its last digits; the original reads past its digit table there and
+  shows other pictures. An unselected one-shot item is not representable.
   Outside-map cells follow the stated blank, uncharted and unexplored rule, except the named
   `LastColumnsShift` beyond pictures. Exploring an outside-map cell changes nothing.
   The original can read adjoining bitmap or map data there. See

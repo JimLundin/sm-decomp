@@ -45,7 +45,8 @@
 #   explored (optional, default none): the explored cells, [column, row] on her map.
 # - inputs (spec §1.3):
 #   - energy = [now, capacity]; reserve (optional, default 0): the energy in the reserve tanks;
-#     auto_reserve (optional, default false): the reserve tanks are set to refill on their own.
+#     reserve_mode (optional, default "NoTank"): "Automatic" (they refill on their own),
+#     "Manual" (they refill by hand) or "NoTank" (she has none), types::supplies::ReserveMode.
 #   - missiles, super_missiles, power_bombs (optional, default [0, 0]): [count, capacity].
 #   - equipped (optional, default none): "GrappleBeam", "XRayScope" when she has them on as the
 #     frame begins (spec §1.3, her stock as the frame begins: only Select reads it).
@@ -57,8 +58,9 @@
 #     "Pressed" when item cancel goes down this frame, "Held" when it is held from before.
 #   - moved_by (optional, default "Player"): who moves her as the frame begins, "Player",
 #     "Demo" (a demo that plays by itself), "Held" (someone else holds her) or "Elevator" (the
-#     station's elevator holds her); faces_screen (optional, default false): her pose as the
-#     frame begins faces the screen (spec §1.3, she can switch).
+#     station's elevator holds her); facing (optional, default "Right"): which way her pose
+#     as the frame begins faces, "Left", "Right" or "Screen", types::Facing (spec §1.3, she
+#     can switch).
 #   - muted_by (optional, default none): "SpinJump", "WallJump", "Grapple" or "TimeStopped", why a
 #     switch makes no click (spec `SwitchClick`; listed alphabetically, the order means nothing).
 #   - dropped (optional, default none): { what, when }, another domain drops the selection
@@ -95,6 +97,7 @@
 #   that of every other vector, is worked from the spec's rules.
 # - The other constructed vectors (C): cases no record reaches (skipping an item she lacks, the
 #   one-shot item and its flash, a shot's cancel, a drop, an icon appearing, a capacity of 0,
+#   counts past their cells, no reserve tank,
 #   more than fourteen tanks, the clicks' other mutes, a mini-map that doesn't update, a
 #   collected map, the diagonal picture, the map's first and last columns, cells outside the
 #   map, spec §1.5, each boss, a step outside play, the stock Select reads as the frame begins
@@ -141,10 +144,11 @@ explored = [[32, 20], [33, 19], [33, 20]]
 [vector.inputs]
 energy = [338, 399]
 reserve = 0
-auto_reserve = true
+reserve_mode = "Automatic"
 missiles = [17, 35]
 super_missiles = [7, 15]
 power_bombs = [2, 10]
+facing = "Left"
 [vector.inputs.mini_map]
 runs = true
 position = [1807, 105]
@@ -180,12 +184,13 @@ explored = [[22, 7], [23, 7], [24, 6], [24, 7], [25, 6], [26, 6]]
 [vector.inputs]
 energy = [505, 599]
 reserve = 4
-auto_reserve = true
+reserve_mode = "Automatic"
 missiles = [19, 65]
 super_missiles = [15, 15]
 power_bombs = [0, 10]
 equipped = ["XRayScope"]
 muted_by = "SpinJump"
+facing = "Left"
 [vector.inputs.mini_map]
 runs = true
 position = [95, 149]
@@ -221,7 +226,7 @@ explored = [[11, 14], [11, 15], [12, 14], [14, 13], [14, 14], [14, 15]]
 [vector.inputs]
 energy = [999, 1099]
 reserve = 0
-auto_reserve = true
+reserve_mode = "Automatic"
 missiles = [29, 165]
 super_missiles = [5, 35]
 power_bombs = [7, 35]
@@ -261,7 +266,7 @@ explored = [[32, 11], [32, 12], [33, 11], [33, 12], [34, 11]]
 [vector.inputs]
 energy = [300, 1099]
 reserve = 0
-auto_reserve = true
+reserve_mode = "Automatic"
 missiles = [32, 180]
 super_missiles = [10, 40]
 power_bombs = [10, 40]
@@ -301,12 +306,12 @@ explored = [[26, 13]]
 [vector.inputs]
 energy = [99, 99]
 reserve = 0
-auto_reserve = false
+reserve_mode = "NoTank"
 missiles = [0, 0]
 super_missiles = [0, 0]
 power_bombs = [0, 0]
 moved_by = "Held"
-faces_screen = true
+facing = "Screen"
 [vector.inputs.mini_map]
 runs = true
 position = [1408, 3]
@@ -341,11 +346,12 @@ explored = [[10, 23], [11, 23], [12, 23]]
 [vector.inputs]
 energy = [804, 899]
 reserve = 1
-auto_reserve = true
+reserve_mode = "Automatic"
 missiles = [12, 115]
 super_missiles = [4, 20]
 power_bombs = [4, 25]
 equipped = ["GrappleBeam", "XRayScope"]
+facing = "Left"
 [vector.inputs.mini_map]
 runs = true
 position = [194, 395]
@@ -380,12 +386,13 @@ explored = [[38, 11], [39, 11], [40, 11]]
 [vector.inputs]
 energy = [174, 1099]
 reserve = 0
-auto_reserve = true
+reserve_mode = "Automatic"
 missiles = [34, 180]
 super_missiles = [10, 40]
 power_bombs = [10, 40]
 equipped = ["GrappleBeam", "XRayScope"]
 muted_by = "Grapple"
+facing = "Left"
 [vector.inputs.mini_map]
 runs = true
 position = [1732, 133]
@@ -421,10 +428,11 @@ explored = [[32, 20], [33, 19], [33, 20]]
 [vector.inputs]
 energy = [333, 399]
 reserve = 0
-auto_reserve = true
+reserve_mode = "Automatic"
 missiles = [17, 35]
 super_missiles = [7, 15]
 power_bombs = [2, 10]
+facing = "Left"
 [vector.inputs.mini_map]
 runs = true
 position = [1832, 116]
@@ -460,12 +468,13 @@ explored = [[10, 23], [11, 23], [12, 23]]
 [vector.inputs]
 energy = [804, 899]
 reserve = 1
-auto_reserve = true
+reserve_mode = "Automatic"
 missiles = [12, 115]
 super_missiles = [4, 20]
 power_bombs = [4, 25]
 equipped = ["GrappleBeam", "XRayScope"]
 select = "Pressed"
+facing = "Left"
 [vector.inputs.mini_map]
 runs = true
 position = [69, 144]
@@ -502,7 +511,7 @@ explored = [[34, 7], [35, 7], [36, 7]]
 [vector.inputs]
 energy = [485, 599]
 reserve = 4
-auto_reserve = true
+reserve_mode = "Automatic"
 missiles = [14, 60]
 super_missiles = [13, 15]
 power_bombs = [1, 10]
@@ -545,12 +554,13 @@ explored = [[10, 23], [11, 23], [12, 23]]
 [vector.inputs]
 energy = [804, 899]
 reserve = 1
-auto_reserve = true
+reserve_mode = "Automatic"
 missiles = [12, 115]
 super_missiles = [4, 20]
 power_bombs = [4, 25]
 equipped = ["GrappleBeam", "XRayScope"]
 select = "Pressed"
+facing = "Left"
 [vector.inputs.mini_map]
 runs = true
 position = [69, 144]
@@ -587,7 +597,7 @@ explored = [[13, 17], [13, 18], [14, 17], [14, 18]]
 [vector.inputs]
 energy = [1, 999]
 reserve = 0
-auto_reserve = true
+reserve_mode = "Automatic"
 missiles = [20, 155]
 super_missiles = [1, 30]
 power_bombs = [7, 35]
@@ -629,7 +639,7 @@ explored = [[29, 18], [30, 18], [31, 18]]
 [vector.inputs]
 energy = [397, 399]
 reserve = 0
-auto_reserve = true
+reserve_mode = "Automatic"
 missiles = [18, 35]
 super_missiles = [6, 15]
 power_bombs = [2, 10]
@@ -670,11 +680,12 @@ explored = [[32, 20], [33, 19], [33, 20]]
 [vector.inputs]
 energy = [397, 399]
 reserve = 0
-auto_reserve = true
+reserve_mode = "Automatic"
 missiles = [17, 35]
 super_missiles = [7, 15]
 power_bombs = [1, 10]
 cancel = "Pressed"
+facing = "Left"
 [vector.inputs.mini_map]
 runs = true
 position = [2002, 139]
@@ -711,7 +722,7 @@ explored = [[19, 15], [19, 17], [20, 15], [20, 16], [21, 16]]
 [vector.inputs]
 energy = [896, 1099]
 reserve = 0
-auto_reserve = true
+reserve_mode = "Automatic"
 missiles = [34, 175]
 super_missiles = [8, 40]
 power_bombs = [6, 35]
@@ -754,12 +765,12 @@ explored = [[26, 13]]
 [vector.inputs]
 energy = [99, 99]
 reserve = 0
-auto_reserve = false
+reserve_mode = "NoTank"
 missiles = [0, 0]
 super_missiles = [0, 0]
 power_bombs = [0, 0]
 moved_by = "Held"
-faces_screen = true
+facing = "Screen"
 [vector.inputs.mini_map]
 runs = true
 position = [1408, 257]
@@ -795,12 +806,12 @@ explored = [[27, 6]]
 [vector.inputs]
 energy = [99, 99]
 reserve = 0
-auto_reserve = false
+reserve_mode = "NoTank"
 missiles = [0, 0]
 super_missiles = [0, 0]
 power_bombs = [0, 0]
 moved_by = "Held"
-faces_screen = true
+facing = "Screen"
 [vector.inputs.mini_map]
 runs = true
 position = [1152, 515]
@@ -837,7 +848,7 @@ explored = [[18, 21], [19, 21]]
 [vector.inputs]
 energy = [99, 99]
 reserve = 0
-auto_reserve = false
+reserve_mode = "NoTank"
 missiles = [0, 0]
 super_missiles = [0, 0]
 power_bombs = [0, 0]
@@ -1052,7 +1063,7 @@ missiles = [5, 5]
 super_missiles = [5, 5]
 power_bombs = [5, 5]
 select = "Pressed"
-faces_screen = true
+facing = "Screen"
 [vector.after]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "Missiles" }
 selection = "Missiles"
@@ -1108,7 +1119,7 @@ energy = [299, 299]
 missiles = [5, 5]
 super_missiles = [5, 5]
 power_bombs = [5, 5]
-faces_screen = true
+facing = "Screen"
 dropped = { what = "Selection" }
 [vector.after]
 controls = { selection = "Missiles", one_shot = true }
@@ -1293,6 +1304,31 @@ super_missiles = [3, 0]
 power_bombs = [5, 5]
 [vector.after]
 shown = { energy = 299, missiles = 5, super_missiles = 0, power_bombs = 5, selection = "None" }
+selection = "None"
+one_shot = false
+
+[[vector]]
+# Counts past what their cells hold: 1,234 missiles show 234 and 117 super
+# missiles 17
+id = "C-ammo-past-cells"
+source = "constructed"
+entries = ["AmmoCounts"]
+frame = 8
+[vector.before]
+hud = [
+  "0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 082:5 1F0:5 082:5h 0B4:3 106:5 106:5h 0B4:3 098:5 09E:5 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3",
+  "0B4:3 0A1:2 0A1:2 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0AC:5 0E5:5 0AC:5h 0B4:3 0A8:5 0A8:5h 0B4:3 074:5v 18C:5 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3",
+  "0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 1AB:3 1AB:3 0B4:3 0B4:3 097:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3",
+]
+shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
+[vector.inputs]
+energy = [299, 299]
+missiles = [1234, 1500]
+super_missiles = [117, 120]
+power_bombs = [5, 5]
+[vector.after]
+changed = { "10,2" = "0DB:3", "11,2" = "1F7:3", "12,2" = "1A1:3", "14,2" = "061:3", "15,2" = "195:3" }
+shown = { energy = 299, missiles = 1234, super_missiles = 117, power_bombs = 5, selection = "None" }
 selection = "None"
 one_shot = false
 
@@ -1594,8 +1630,34 @@ energy = [299, 299]
 missiles = [5, 5]
 super_missiles = [5, 5]
 power_bombs = [5, 5]
-auto_reserve = false
+reserve_mode = "Manual"
 reserve = 50
+[vector.after]
+shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
+selection = "None"
+one_shot = false
+
+[[vector]]
+# She has no reserve tank: the sign's cells keep what they show, as when
+# they are set to refill by hand
+id = "C-sign-no-tank"
+source = "constructed"
+entries = ["AutoReserveSign"]
+frame = 8
+[vector.before]
+hud = [
+  "0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 082:5 1F0:5 082:5h 0B4:3 106:5 106:5h 0B4:3 098:5 09E:5 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3",
+  "0B4:3 0A1:2 0A1:2 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0AC:5 0E5:5 0AC:5h 0B4:3 0A8:5 0A8:5h 0B4:3 074:5v 18C:5 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3",
+  "0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 1AB:3 1AB:3 0B4:3 0B4:3 097:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3",
+]
+shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
+[vector.inputs]
+energy = [299, 299]
+missiles = [5, 5]
+super_missiles = [5, 5]
+power_bombs = [5, 5]
+reserve_mode = "NoTank"
+reserve = 0
 [vector.after]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
@@ -1619,7 +1681,7 @@ energy = [299, 299]
 missiles = [5, 5]
 super_missiles = [5, 5]
 power_bombs = [5, 5]
-auto_reserve = true
+reserve_mode = "Automatic"
 reserve = 50
 [vector.after]
 changed = { "8,0" = "182:7", "9,0" = "1A5:7", "8,1" = "18F:7", "9,1" = "0FF:7", "8,2" = "0A3:7h", "9,2" = "0CA:7" }
@@ -1645,7 +1707,7 @@ energy = [299, 299]
 missiles = [5, 5]
 super_missiles = [5, 5]
 power_bombs = [5, 5]
-auto_reserve = true
+reserve_mode = "Automatic"
 reserve = 0
 [vector.after]
 changed = { "8,0" = "182:3", "9,0" = "1A5:3", "8,1" = "18F:3", "9,1" = "0FF:3", "8,2" = "0A3:3h", "9,2" = "0CA:3" }
@@ -1672,7 +1734,7 @@ energy = [299, 299]
 missiles = [5, 5]
 super_missiles = [5, 5]
 power_bombs = [5, 5]
-auto_reserve = false
+reserve_mode = "Manual"
 reserve = 50
 [vector.after]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
@@ -1698,7 +1760,7 @@ energy = [299, 299]
 missiles = [5, 5]
 super_missiles = [5, 5]
 power_bombs = [5, 5]
-auto_reserve = false
+reserve_mode = "Manual"
 reserve = 50
 [vector.after]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
@@ -3044,12 +3106,12 @@ explored = [[26, 13]]
 [vector.inputs]
 energy = [99, 99]
 reserve = 0
-auto_reserve = false
+reserve_mode = "NoTank"
 missiles = [0, 0]
 super_missiles = [0, 0]
 power_bombs = [0, 0]
 moved_by = "Held"
-faces_screen = true
+facing = "Screen"
 [vector.inputs.mini_map]
 runs = true
 position = [1408, 257]
@@ -3503,7 +3565,7 @@ explored = [[10, 23], [11, 23], [12, 23]]
 [vector.inputs]
 energy = [804, 899]
 reserve = 1
-auto_reserve = true
+reserve_mode = "Automatic"
 missiles = [12, 115]
 super_missiles = [4, 20]
 power_bombs = [4, 25]
@@ -5231,6 +5293,8 @@ countdown = "Dormant"
 
 # Isolated item-controls opportunities. Selection stores an optional item and mode.
 # An omitted mode is ordinary. Missing buttons are neutral and missing stock counts are zero.
+# facing is which way her pose faces as the turn begins, "Left", "Right" or "Screen"
+# (types::Facing).
 # An absent identity is None. `switched` says whether the controls publish a switch event.
 # The optional later drop is applied after the controls, so only end_selection sees it.
 
@@ -5240,7 +5304,7 @@ source = "constructed"
 entries = ["Switching", "CyclingItems"]
 decision = "Skipped"
 moved_by = "Demo"
-facing = "Away"
+facing = "Left"
 select = "Pressed"
 before = { item = "Missiles", mode = "OneShot" }
 stock = { SuperMissiles = 1 }
@@ -5254,7 +5318,7 @@ source = "constructed"
 entries = ["Switching", "CyclingItems", "OneShotItem"]
 decision = "Ran"
 moved_by = "Demo"
-facing = "Away"
+facing = "Right"
 before = { item = "Missiles", mode = "OneShot" }
 stock = { Missiles = 1 }
 after = { item = "Missiles", mode = "OneShot" }
@@ -5281,7 +5345,7 @@ source = "constructed"
 entries = ["Switching", "CyclingItems"]
 decision = "Ran"
 moved_by = "Elevator"
-facing = "Away"
+facing = "Left"
 select = "Pressed"
 before = {}
 stock = { Missiles = 1 }
@@ -5295,7 +5359,7 @@ source = "constructed"
 entries = ["Switching", "CancellingTheItem"]
 decision = "Ran"
 moved_by = "Player"
-facing = "Away"
+facing = "Right"
 select = "Pressed"
 cancel = "Pressed"
 before = { item = "Missiles", mode = "OneShot" }
@@ -5310,7 +5374,7 @@ source = "constructed"
 entries = ["Switching", "CyclingItems", "OneShotItem"]
 decision = "Ran"
 moved_by = "Demo"
-facing = "Away"
+facing = "Left"
 select = "Pressed"
 cancel = "Held"
 before = {}

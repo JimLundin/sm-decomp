@@ -1,6 +1,6 @@
 # The HUD, and the mini-map: behaviour spec
 
-Mechanisms: render::palette, render::budget, types::supplies
+Mechanisms: render::palette, render::budget, types::supplies, types::whole_energy
 
 What the player sees in the status bar at the top of the screen while playing: the energy, its
 tanks, the ammunition counts, the sign that says the reserve tanks refill on their own, which item
@@ -12,6 +12,23 @@ time. Vectors: [`scenarios/vectors/interface-hud.toml`](../../scenarios/vectors/
 
 Draw list: the countdown's draw is a row of [the sprite draw list](sprite-draw-list.md), in
 `Countdown`.
+
+**Exchanges.** It reads her supplies as `types::supplies::Supplies`: her energy capacity, her
+reserve tanks (`types::supplies::Reserve`, with its `types::supplies::ReserveMode`) and each
+ammunition's `types::supplies::Stock`. It reads her energy now as `types::WholeEnergy` and which
+way she faces as `types::Facing`. The items it selects are `types::supplies::Selectable`, with
+`types::supplies::Ammo`. It keeps no copy of these types. Her map and the HUD's pictures are
+content, given beside each frame's inputs, so a frame's inputs hold no part of her map (§1.3).
+
+**Old code it replaces.** Game's conversions into the HUD's copies of those types, `status` and
+`facing` in `crates/game/src/production/played/hud.rs`. The HUD's items already are the shared
+`Selectable` and `Ammo`, so game's matches that map each of them to itself go too: `selected_item`
+in `crates/game/src/production/played/save_snapshot.rs`, `selection` in
+`crates/game/src/production/played/intro_rooms.rs`, and the `Ammo` match in `status`.
+
+And the structs that restate a frame's inputs without her map: `HudFrame` and `MapInput` in
+`crates/game/src/production/health_tail.rs`, and `Inputs` in
+`crates/game/src/production/connected/early_map.rs`.
 
 **Scope.** The status bar, its mini-map, and the escape countdown displayed over the room (§5.1):
 its start, its wait, its running down, its slide into the corner, its picture, where its word
@@ -92,13 +109,13 @@ when Select cycles.
 | Input | Type | Read by |
 | --- | --- | --- |
 | frame count | 0 to 255: the count of frames the game has finished, mod 256, as this frame begins (a frame the game didn't finish in time, a lag frame, isn't one) | `OneShotFlash`, `HerBlink` |
-| energy | now and capacity, counts, as the frame ends: after this frame's damage | `EnergyGauge` |
-| reserve | the energy in the reserve tanks, a count; whether they refill on their own (`auto`) | `AutoReserveSign` |
-| missiles, super missiles, power bombs | each a count and a capacity, as the frame ends: after this frame's shots and pickups | `AmmoCounts` |
+| energy | now, `types::WholeEnergy`, and capacity, `Supplies`' energy capacity, as the frame ends: after this frame's damage | `EnergyGauge` |
+| reserve | `Supplies`' reserve: the energy in the reserve tanks, and their mode: they refill on their own (`Automatic`), by hand (`Manual`), or she has none (`NoTank`) | `AutoReserveSign` |
+| missiles, super missiles, power bombs | `Supplies`' ammunition: each a count and a capacity, 0 to 65,535 (`types::supplies::Stock`), as the frame ends: after this frame's shots and pickups | `AmmoCounts` |
 | her stock as the frame begins | the counts of missiles, super missiles and power bombs, and whether she has the grapple beam on, and the x-ray scope, as they were before this frame's shots and pickups: as the last frame ended | `CyclingItems` |
 | item select, item cancel | each: pressed this frame (it went down), or (cancel) held from before | `CyclingItems`, `CancellingTheItem`, `OneShotItem` |
 | who moves her | the player; a demo that plays by itself; someone else holds her (a scene, a station, a hit's push); or the station's elevator holds her, from the frame after she reaches it (she is locked, the screen blacks out). As the frame begins. The opening's scenes aren't frames of play (below) | `CyclingItems`, `CancellingTheItem`, `CountdownShown` |
-| she faces the screen | `bool`: her pose as the frame begins (as the last frame left it) faces the screen | `CyclingItems`, `CancellingTheItem` |
+| which way she faces | `types::Facing`, left, right or the screen: her pose as the frame begins (as the last frame left it) | `CyclingItems`, `CancellingTheItem` |
 | the selection dropped | none, or what another domain drops this step, and when: the selection (and with it the one-shot item) or the one-shot item alone; in a frame of play, before the status bar is drawn or after it. §6 names who: the weapons drop the selection before the status bar after a shot. When two drops arrive in one frame, the selection's wins | `CancellingTheItem`, `OutOfPlay` |
 | why no click | none, or she spin jumps, she wall jumps, the grapple beam is out, time is stopped | `SwitchClick` |
 | collected | an item whose pickup this frame draws its icon, or none | `IconsAppear` |
@@ -109,7 +126,7 @@ when Select cycles.
 | Mother Brain falls | `bool`: her first form falls this frame, her brain in the tank destroyed (supplied by her fight) | `BossBlanksTheMap` |
 | her position | x, y: whole pixels in her room: samus-movement's `her position after her moves` ([`MovesAsShePosed`](samus-movement.md#movesassheposed)), before the aim change's step and the pose change move her | `Exploring`, `MiniMapStill` |
 | her room | its top-left cell on her map, and its size in 16 px blocks across and down | `Exploring`, `MiniMapStill` |
-| her map | each cell's picture with its flips; the cells it charts; whether she has collected it; its beyond pictures (`LastColumnsShift`) | `MiniMapWindow`, `DiagonalPicture` |
+| her map | content, given beside the frame's inputs as the pictures are: each cell's picture with its flips; the cells it charts; whether she has collected it; its beyond pictures (`LastColumnsShift`) | `MiniMapWindow`, `DiagonalPicture` |
 | the HUD's pictures | content, by name (§1.4), from the importer | every entry that draws a cell |
 | room setup puts up the new-file HUD | an event for the prepared Ceres room, before arrival | `NewFileStatusBar`, `NewFileMiniMap` |
 | the opening frame of the status bar | one row of 32 cells above the three HUD rows, then three rows of 32 cells (§1.4), from the importer | `NewFileStatusBar` |
@@ -179,8 +196,8 @@ rule says what it shows, and no vector or record checks it.
 The spec defines the HUD on these inputs; outside them the original reads past its tables, and
 this spec chooses instead (stated simplifications, docs/LEGACY.md):
 
-- missiles, count and capacity, at most 999; super missiles and power bombs at most 99. No vanilla
-  capacity comes near (230, 50 and 50).
+- a count of missiles past 999, or of super missiles or power bombs past 99, shows its last
+  three or two digits (`AmmoCounts`). No vanilla capacity comes near (230, 50 and 50).
 - A cell outside the map's 64 columns and 32 rows (a row before 0 or past 31; a column past 63,
   except the beyond pictures `LastColumnsShift` reads) is unexplored and uncharted, and its picture
   is the map's blank; exploring it changes nothing. The window reaches such a cell with her cell
@@ -249,12 +266,14 @@ this spec chooses instead (stated simplifications, docs/LEGACY.md):
 - switch: none.
 - A count whose capacity isn't 0 and isn't the count last shown → the count last shown becomes
   it, and its digits are drawn [C-R2, C-R7, C-R8, C-icon-drawn, C-ammo-unchanged-stale]
-- Missiles' digits → `n div 100`, `(n mod 100) div 10`, `n mod 10` [C-R2, C-R7]
-- Super missiles' and power bombs' digits → `n div 10`, `n mod 10` [C-R2, C-R8]
+- Missiles' digits → `(n div 100) mod 10`, `(n div 10) mod 10`, `n mod 10` [C-R2, C-R7,
+  C-ammo-past-cells]
+- Super missiles' and power bombs' digits → `(n div 10) mod 10`, `n mod 10` [C-R2, C-R8,
+  C-ammo-past-cells]
 - So with a capacity of 0 nothing is drawn and the count last shown stays (C-ammo-no-capacity),
   and a count that is the one last shown leaves its cells as they are (C-ammo-unchanged-stale).
 - checked: oracle (the harness cases R2, R7, R8); constructed (C-R2, C-R7, C-R8,
-  C-ammo-no-capacity, C-ammo-unchanged-stale).
+  C-ammo-no-capacity, C-ammo-unchanged-stale, C-ammo-past-cells).
 
 ### AutoReserveSign
 - kind: mechanic.
@@ -262,11 +281,13 @@ this spec chooses instead (stated simplifications, docs/LEGACY.md):
   them and dim when they are empty.
 - params: the sign's pictures (§1.4).
 - switch: none.
-- Reserve tanks on `auto`, with energy in them → the sign, lit [C-R2, C-R6, C-sign-lights]
-- Reserve tanks on `auto`, empty → the sign, dim [C-R1, C-R3, C-sign-dims]
-- So set to refill by hand, the sign's cells keep what they show (C-sign-manual, C-R5).
-- checked: oracle (the harness cases R1, R2, R3, R6); constructed (C-R1, C-R2, C-R3, C-R6,
-  C-sign-manual, C-sign-lights, C-sign-dims).
+- Reserve tanks `Automatic`, with energy in them → the sign, lit [C-R2, C-R6, C-sign-lights]
+- Reserve tanks `Automatic`, empty → the sign, dim [C-R1, C-R3, C-sign-dims]
+- So with no reserve tank (`NoTank`) the sign's cells keep what they show (C-R5, C-sign-no-tank),
+  and so they do set to refill by hand (`Manual`, C-sign-manual).
+- checked: oracle (the harness cases R1, R2, R3, R5, R6); constructed (C-R1, C-R2, C-R3, C-R5,
+  C-R6, C-sign-manual, C-sign-no-tank, C-sign-lights, C-sign-dims). No record has the tanks set
+  to refill by hand.
 
 ### SelectionHighlight
 - kind: mechanic.
@@ -351,6 +372,8 @@ this spec chooses instead (stated simplifications, docs/LEGACY.md):
   C-select-held, C-select-elevator]
 - A demo that plays by itself moves her, she doesn't face the screen → she can switch, as the
   player can [C-select-demo]
+- She faces left or right → she can switch either way: only facing the screen stops her
+  [C-R9, C-R11, C-select-demo]
 - So the pose that counts is hers as the frame begins: on the frame she turns to face the
   screen she can still switch, and on the frame she turns away from it she can't yet.
 - So none is always there to land on (C-R15, C-select-nothing-to-have).
@@ -905,7 +928,7 @@ countdown as the frame leaves it.
   the acid, during a frame of play.
 - **Her control (samus-movement, the stations, cinematics and the intro):** `the mini-map runs`,
   false while she is held at a station, drained, entering or leaving the gunship, or shown by the
-  game's opening; `who moves her` and `she faces the screen`, as the frame begins.
+  game's opening; `who moves her` and `which way she faces`, as the frame begins.
 - **Her motion (samus-movement):** `her position` each frame of play, her position after her
   moves (`MovesAsShePosed`).
 - **The bosses' domain (the fight with Mother Brain):** `Mother Brain falls`, when her first
