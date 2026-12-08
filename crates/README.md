@@ -5,7 +5,7 @@ The rebuild's crates, as planned in
 
 | Crate | Owns | Workspace dependencies |
 | --- | --- | --- |
-| `data` | Imported records, IDs and platform types. | `canonical`, `session`, `player`, `scenes`, `sound`, `render`, `types`, `tilemap`, `rooms` |
+| `data` | Imported records, IDs and platform types. | `actors`, `canonical`, `session`, `player`, `scenes`, `sound`, `render`, `types`, `tilemap`, `rooms` |
 | `game` | production admission, complete owned clean State, concrete selected recipes and their adapters. No pixels, samples, files, devices or addresses. | `actors`, `canonical`, `collision`, `data`, `session`, `shared_random`, `render`, `hud`, `player`, `save_files`, `scenes`, `sound`, `types`, `projectiles`, `tilemap`, `camera`, `rooms`, `effects` |
 | `app` | `super-metroid` currently returns `UnsupportedPowerOn`. Application admission and effect delivery are the target. | `data`, `game` |
 | `import` | the importers ([assets.md §5](../docs/architecture/assets.md#5-the-importers)): the only code that knows the ROM's layout of the content it writes, into `data`'s formats, and the content cache, which it writes with the shared codec ([assets.md §6](../docs/architecture/assets.md#6-loading-at-runtime)). `game` never reaches it. | `canonical`, `data`, `player`, `scenes`, `types`, `tilemap` |

@@ -1,6 +1,7 @@
 pub mod doorways;
 pub mod rooms;
 
+pub use ::actors::ceres::{DoorEntry, VentFacing, VentMount};
 pub use ::rooms::doors::DoorRule;
 pub use types::{BossKind, Event, Fixed, Heading, Item, Pair, Px, Set, Side};
 
@@ -124,34 +125,15 @@ pub struct CeresRidleyPlacement {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CeresVentPlacement {
     pub slot: usize,
-    pub facing: CeresVentFacing,
+    pub mount: VentMount,
     pub position: Pair<Px>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum CeresVentFacing {
-    Up,
-    Left,
-    Down,
-    Right,
-    ShaftLeft,
-    ShaftRight,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CeresDoorPlacement {
     pub slot: usize,
-    pub kind: CeresDoorKind,
+    pub kind: DoorEntry,
     pub position: Pair<Px>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum CeresDoorKind {
-    Door(Side),
-    GetawayWall(Side),
-    RidleyDoor,
-    ShaftDoor,
-    ShaftOverlay,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

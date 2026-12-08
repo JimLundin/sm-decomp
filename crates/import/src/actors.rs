@@ -8,8 +8,8 @@ use data::assets::actors::{
 };
 use data::assets::art::{Colour, ROW_COLOURS};
 use data::assets::world::{
-    CeresDoorKind, CeresDoorPlacement, CeresRidleyPlacement, CeresVentFacing, CeresVentPlacement,
-    OtherActorPlacement, Pair, Side,
+    CeresDoorPlacement, CeresRidleyPlacement, CeresVentPlacement, DoorEntry, OtherActorPlacement,
+    Pair, Side, VentFacing, VentMount,
 };
 use data::id::SpeciesId;
 use data::spritemap::Spritemap;
@@ -203,18 +203,18 @@ pub fn ceres_vents(rom: Lorom<'_>, at: RomAddress) -> Result<Vec<CeresVentPlacem
         .enumerate()
         .filter(|(_, placed)| placed.species == SpeciesKey(CERES_STEAM_PLACE))
         .map(|(slot, placed)| {
-            let facing = match placed.parameter_1 {
-                0 => CeresVentFacing::Up,
-                1 => CeresVentFacing::Left,
-                2 => CeresVentFacing::Down,
-                3 => CeresVentFacing::Right,
-                4 => CeresVentFacing::ShaftLeft,
-                5 => CeresVentFacing::ShaftRight,
+            let mount = match placed.parameter_1 {
+                0 => VentMount::Facing(VentFacing::Up),
+                1 => VentMount::Facing(VentFacing::Left),
+                2 => VentMount::Facing(VentFacing::Down),
+                3 => VentMount::Facing(VentFacing::Right),
+                4 => VentMount::ShaftLeft,
+                5 => VentMount::ShaftRight,
                 _ => return Err(Refused::new("Ceres steam vent direction", Why::Unknown)),
             };
             Ok(CeresVentPlacement {
                 slot,
-                facing,
+                mount,
                 position: Pair {
                     x: Wrapping(placed.x),
                     y: Wrapping(placed.y),
@@ -224,15 +224,15 @@ pub fn ceres_vents(rom: Lorom<'_>, at: RomAddress) -> Result<Vec<CeresVentPlacem
         .collect()
 }
 
-const fn ceres_door_kind(parameter: u16) -> Option<CeresDoorKind> {
+const fn ceres_door_kind(parameter: u16) -> Option<DoorEntry> {
     match parameter {
-        0 => Some(CeresDoorKind::Door(Side::Right)),
-        1 => Some(CeresDoorKind::Door(Side::Left)),
-        2 => Some(CeresDoorKind::ShaftOverlay),
-        3 => Some(CeresDoorKind::RidleyDoor),
-        4 => Some(CeresDoorKind::ShaftDoor),
-        5 => Some(CeresDoorKind::GetawayWall(Side::Left)),
-        6 => Some(CeresDoorKind::GetawayWall(Side::Right)),
+        0 => Some(DoorEntry::Door(Side::Right)),
+        1 => Some(DoorEntry::Door(Side::Left)),
+        2 => Some(DoorEntry::Overlay),
+        3 => Some(DoorEntry::RidleyDoor),
+        4 => Some(DoorEntry::ShaftDoor),
+        5 => Some(DoorEntry::GetawayWall(Side::Left)),
+        6 => Some(DoorEntry::GetawayWall(Side::Right)),
         _ => None,
     }
 }

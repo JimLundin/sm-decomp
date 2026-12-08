@@ -36,7 +36,7 @@ deny = [
   { crate = "tilemap", wrappers = ["game", "verify", "data", "import", "rooms"], reason = "data holds the model's content in the model's own types; the importer writes the model's content types; rooms writes a room's cells" },
   { crate = "camera", wrappers = ["game", "verify", "rooms"], reason = "MODEL decision 43: clean crates read the model's types; game runs the model and verify checks it" },
   { crate = "hud", wrappers = ["game", "verify", "rooms"], reason = "MODEL decision 43: clean crates read the model's types; game runs the model and verify checks it" },
-  { crate = "actors", wrappers = ["game", "verify", "rooms"], reason = "MODEL decision 43: clean crates read the model's types; game runs the models and verify checks them" },
+  { crate = "actors", wrappers = ["game", "verify", "rooms", "data"], reason = "MODEL decision 43: clean crates read the model's types; game runs the models and verify checks them; data holds the model's content in the model's own types" },
   { crate = "rooms", wrappers = ["game", "verify", "data"], reason = "data holds the model's content in the model's own types; verify compares the model's State in the model's own types" },
   { crate = "projectiles", wrappers = ["game", "verify"], reason = "game runs the model and verify checks it" },
   { crate = "collision", wrappers = ["game", "verify", "projectiles"], reason = "game runs the model and verify checks it; projectiles gives its shots to contact in contact's types" },
