@@ -247,7 +247,9 @@ Each step names its owner, what it waits for, and its done-condition.
      they take a brief.
 3. **Spec gate** (adversary), after 1 and 2, on a domain's first spec and on a spec delta that
    adds a mechanism (a new table, interpreter or kind of state) or crosses into another domain
-   (MODEL §1 decision 20). It gates the spec and the brief together, and checks its design fit,
+   (MODEL §1 decision 20). It gates the spec and the brief together, checks that each entry and
+   type is a game concept or a rule rather than a machine resource or a routine's step (decision
+   44), and checks its design fit,
    the mechanism its quantities and schedules are rows of. That is a landed mechanism of
    [MECHANISMS](MECHANISMS.md), a mechanism spec or a planned one of
    [engine](../architecture/engine.md). A spec with its own stage machine, fade, list
@@ -368,7 +370,9 @@ Each step names its owner, what it waits for, and its done-condition.
     3. Together the two parts read the leaks, the spec delta when step 3 didn't gate it, replay
        provider independence, carried production State, case outcomes and first differences
        against `main`, and the blind review.
-    4. Both parts judge size by readability (decision 38). The model part reads the model for
+    4. Both parts judge size by readability (decision 38). The model part reads each new type and
+       step for a game concept or a rule, and gives a finding for one that mirrors a machine
+       resource or a routine's steps (decision 44). It reads the model for
        duplication, near-duplicate types and code larger than an explicit form needs, and for a
        shape the [engine's shared mechanisms](../architecture/engine.md) hold. The integration
        part reports `crates/game`'s net change and names each piece of wiring that a shared type
