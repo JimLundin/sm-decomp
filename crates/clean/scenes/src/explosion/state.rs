@@ -2,13 +2,13 @@ use core::num;
 
 use enum_map::{Enum, EnumMap};
 use render::light::{FadeCount, ScreenLight};
-pub use render::piece::PieceOffset;
 use serde::{Deserialize, Serialize};
 use types::program::Frames;
 
 use crate::clip::Clip;
 use render::colour_effects::ColourEffectRef;
 use render::plane::PlanePose;
+use render::sprite::{SpriteColourRow, SpriteFigure};
 use types::bounded::Bounded;
 use types::program;
 use types::{Fixed, Pair, ZERO, bounded_quantity};
@@ -129,11 +129,14 @@ pub struct DrawingReference(pub String);
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SpriteDrawing {
     pub reference: DrawingReference,
-    pub pieces: Vec<PieceOffset>,
+    pub figure: SpriteFigure,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct PictureColours(pub String);
+pub struct PictureColours {
+    pub name: String,
+    pub row: SpriteColourRow,
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AsteroidContent {
