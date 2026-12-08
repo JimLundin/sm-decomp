@@ -247,17 +247,24 @@ Jim's decisions, 2026-11-12, on the review of the project's direction:
     the audio waveform is never compared (decision 23). A scene's music requests are its
     domain's output at that boundary, not audio's (U1's) (Jim, 2026-11-25); a spec that still
     gives them to audio follows at its next touch.
-38. **The engine stays small enough to read** (Jim, 2026-11-28, 2026-11-29 and 2026-11-30). All
-    code that ends up in the app binary, crates/app and every crate it links, is kept small and
-    readable. It grows only for a feature or for better readability: a round or landing that
-    grows it names in its body the feature or the readability gain those lines buy.
-    `uv run --locked --project tools volume REV` measures the change, and each session review
-    reports it. Size is judged by readability
-    and against this code base alone: duplication, near-duplicate types
-    and the conversions between them, state held twice, an adapter that works around an interface
-    which can't say what the model needs, and code larger than an explicit form needs are findings;
-    code crammed to save lines is a finding just as much. The round gate reads both the model and
-    game's wiring this way, and an integration that grows `crates/game` names why.
+38. **The engine shrinks, milestone by milestone** (Jim, 2026-11-28, 2026-11-29, 2026-11-30 and
+    2026-12-08). All code that ends up in the app binary, crates/app and every crate it links, is
+    kept small and readable, and each milestone ends with it smaller than it started.
+    `uv run --locked --project tools volume REV` measures it.
+    - **Each milestone has a line budget.** Its GitHub description records the revision it
+      started at and the engine's size there. A milestone closes only when the engine is
+      smaller than at its start. A landing inside it may grow the engine while the milestone's
+      running total is zero or negative.
+    - **`land` holds the budget.** Every landing names its milestone. `land` prints the
+      milestone's running total from its start revision and, once that total is positive,
+      refuses a landing that grows the engine, until shrinking landings bring it back down.
+    - **Size is judged by readability.** Duplication, near-duplicate types and the conversions
+      between them, state held twice, an adapter that works around an interface which can't say
+      what the model needs, and code larger than an explicit form needs are findings; code
+      crammed to save lines is a finding just as much. The round gate reads both the model and
+      game's wiring this way.
+    - **A round's brief states what it deletes.** A new mechanism names the copies it replaces
+      and roughly their lines; the round gate reports the round's net change against that.
 39. **A landing rests on its recorded passes** (Jim, 2026-11-28 and 2026-11-29). CI doesn't
     repeat what already ran locally. The standards' runners run every check, the repository's
     own as suites of `checks.toml`, and record each pass as a note on refs/notes/checks under
