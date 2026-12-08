@@ -24,35 +24,47 @@
 #     - "Calm", the usual version: tileset "Steel"; screens at start, the room's own
 #       ["Open", "Closed"]; cells "CalmCells"; no placements; species list ["Drone", 1];
 #       population ["Drone", 0]; no setup.
-#     Every version's cells [31, 8], [31, 9], [31, 10] and [31, 11] are "Air". No version holds
-#     music (the spec's Open questions). The population's places and the families' parameters
+#     Every version's cells [31, 8], [31, 9], [31, 10] and [31, 11] are "Air", and no version
+#     but those below has a packed slope or a door cell. No version holds music (the spec's
+#     Open questions). The population's places and the families' parameters
 #     are outside every assertion.
 #     Its start places: 0 enters by "FromVault"; 1 by no doorway; 2 by "IntoShaft"; 3 by
 #     "IntoCellar", a doorway the content lacks.
-#   - Rooms "BadTiles", "BadSpecies", "BadScreens", "BadPlace", "BadExit", "Vast", "BadPart"
-#     and "BadFamily": each as "Hall" with only its "Calm" version and one start place, 0, by
-#     no doorway, but with one fault: "BadTiles"' tileset is "Glass", which the content lacks;
-#     "BadSpecies"' species list is ["Ghost", 2], which has no row; "BadScreens"' own screens
-#     are ["Open"]; "BadPlace" has a "StandIn" placement at [40, 2], outside its 32 × 16 cells;
-#     "BadExit"'s door exits list "FromVault" at a door place no cell names; "Vast" is 8
-#     screens across and 7 down, its own screens 56 "Open"; "BadPart" has an "Item" placement
-#     at [3, 4], a part no clean model takes; "BadFamily"'s species list is ["Crawler", 2] and
-#     its population ["Crawler", 0], a family no clean model takes.
+#   - Rooms "BadTiles", "BadSpecies", "BadScreens", "BadPlace", "BadExit", "Vast", "Flat",
+#     "BadSlope", "FarSlope", "MarklessDoor", "UnlistedDoor", "ExitNowhere", "BadPart",
+#     "BadFamily" and "BadAnswer": each as "Hall" with only its "Calm" version and one start
+#     place, 0, by no doorway, but with one fault: "BadTiles"' tileset is "Glass", which the
+#     content lacks; "BadSpecies"' species list is ["Ghost", 2], which has no row;
+#     "BadScreens"' own screens are ["Open"]; "BadPlace" has a "StandIn" placement at [40, 2],
+#     outside its 32 × 16 cells; "BadExit"'s door exits list "FromVault" at a door place no
+#     cell names; "Vast" is 8 screens across and 7 down, its own screens 56 "Open"; "Flat" is 0
+#     screens across and 1 down, its own screens none; "BadSlope" has a packed slope of shape 31
+#     at [2, 3], a shape the content lacks; "FarSlope" has a packed slope of shape 1 at [40, 2],
+#     outside its cells; "MarklessDoor"'s cell [0, 8] is a door cell with no door mark;
+#     "UnlistedDoor"'s cell [0, 8] is a door cell of door place 2, which its door exits do not
+#     list; "ExitNowhere"'s cell [0, 8] is a door cell of door place 0, and its door exits lead
+#     door place 0 to "IntoCellar", a doorway the content lacks; "BadPart" has an item
+#     placement at [3, 4], a part no clean model takes, which the content gives as such a part
+#     (`tilemap::Placement`'s other part); "BadFamily"'s species list is ["Crawler", 2] and its
+#     population ["Crawler", 0], a family no clean model takes; "BadAnswer"'s species list is
+#     ["Wisp", 2] and its population ["Wisp", 0].
 #   - Doorways "IntoShaft" (rule: the shaft's entry rule, world-shaft-entry's
 #     `ShaftViewStarts`) and "FromVault" (no rule) lead to "Hall"; "IntoVast" (no rule) leads to
 #     "Vast"; "IntoAttic" (no rule) leads to "Attic", which the content lacks.
-#   - Named starts: "LandingSite" is "Hall"'s start place 1; "Elsewhere" the content does not
-#     map yet.
+#   - Named starts: "LandingSite" is "Hall"'s start place 1; "StationStart" is "Hall"'s start
+#     place 2; "Elsewhere" the content does not map.
+#   - Slope shapes: shape 1 only.
 #   - Tileset "Steel" has colour rows "Steel0" to "Steel7"; "Rust" has "Rust0" to "Rust7".
 #   - Her beam rows: only for the beams ["Wave"], "WaveBeam". The suits' rows "PowerSuit",
 #     "VariaSuit", "GravitySuit"; the flashing row "Flash"; the common sprites' row "Common".
 #   - Species rows: "Drone" "DroneColours", "Vent" "VentColours", "Hatch" "HatchColours",
-#     "Lamp" "LampColours", "Crawler" "CrawlerColours".
+#     "Lamp" "LampColours", "Crawler" "CrawlerColours", "Wisp" "WispColours".
 #   - The families' replies: a "Vent", as it is placed, draws once from the shared random
 #     sequence and replies "VentGlow" on its species' row from colour 1; a "Lamp" draws nothing
 #     and replies "LampGlow" on its species' row from colour 0; "Drone" and "Hatch" draw
-#     nothing and reply nothing. Unless before says otherwise, the families reply to each
-#     increment of the population on the turn they are given it.
+#     nothing and reply nothing; the families answer `Unsupported` to any increment holding a
+#     "Wisp". Unless before says otherwise, the families answer each increment of the
+#     population on the turn they are given it.
 #   - A "Scroll" placement leaves its cell's kind; a "StandIn" placement makes its cell
 #     "StandIn". The shaft's escape setup makes its four door cells "Solid".
 #   - The flashbacks' rooms are world-intro-rooms' "Fight" and "Discovery" content.
@@ -79,8 +91,8 @@
 #     rows laid), {placed = n} (the first n entries of the population placed), "Done" (the
 #     default).
 #   - later: the platform's reports on the turns after, one per turn.
-#   - reply_late: the families do not reply on the turn they are given the population's first
-#     increment; that reply comes on the next turn.
+#   - reply_late: the families do not answer on the turn they are given the population's first
+#     increment; that answer comes on the next turn.
 #   - restores: the load is saved and restored at the cut; then: the platform's next report.
 # - after:
 #   - refused: the last turn's refusal, or "None" (the default).
@@ -362,7 +374,7 @@ after = { refused = "ExitWithoutDoorCell", done = [], let_go = [], cells = "Old"
 id = "RL-refuse-camera"
 source = "constructed"
 entries = ["RoomLoadRefuses"]
-before = { kind = "Start", room = "Vast", entrance = { place = 0 }, preface = "Ready" }
+before = { kind = "Start", room = "Flat", entrance = { place = 0 }, preface = "Ready" }
 after = { refused = "CameraRoom", done = [], let_go = [], cells = "Old" }
 
 [[vector]]
@@ -398,7 +410,7 @@ id = "RL-refuse-passage-version"
 source = "constructed"
 entries = ["RoomLoadRefuses"]
 before = { kind = "Passage", doorway = "IntoVast", calls = ["LeaveRoom", "BuildRoom"] }
-after = { refused = "CameraRoom", done = [], let_go = ["LineEffects"], cells = "Old", view = { affine = true, split = "Unsplit" } }
+after = { refused = "ScreensNotHeld", done = [], let_go = ["LineEffects"], cells = "Old", view = { affine = true, split = "Unsplit" } }
 
 [[vector]]
 id = "RL-refused-then-built"
@@ -490,3 +502,66 @@ source = "constructed"
 entries = ["RoomLoadRefuses"]
 before = { kind = "Start", room = "Hall", entrance = { place = 3 }, preface = "Ready" }
 after = { refused = "UnknownDoorway", done = [], let_go = [], cells = "Old", goal_rows = "Old" }
+
+[[vector]]
+id = "RL-refuse-screens-held"
+source = "constructed"
+entries = ["RoomLoadRefuses"]
+before = { kind = "Start", room = "Vast", entrance = { place = 0 }, preface = "Ready" }
+after = { refused = "ScreensNotHeld", done = [], let_go = [], cells = "Old" }
+
+[[vector]]
+id = "RL-refuse-slope-shape"
+source = "constructed"
+entries = ["RoomLoadRefuses", "RoomLoadLaysOutCells"]
+before = { kind = "Start", room = "BadSlope", entrance = { place = 0 }, preface = "Ready" }
+after = { refused = "SlopeNotPlaced", done = [], let_go = [], cells = "Old", goal_rows = "Old" }
+
+[[vector]]
+id = "RL-refuse-slope-outside"
+source = "constructed"
+entries = ["RoomLoadRefuses", "RoomLoadLaysOutCells"]
+before = { kind = "Start", room = "FarSlope", entrance = { place = 0 }, preface = "Ready" }
+after = { refused = "SlopeNotPlaced", done = [], let_go = [], cells = "Old", goal_rows = "Old" }
+
+[[vector]]
+id = "RL-refuse-door-mark"
+source = "constructed"
+entries = ["RoomLoadRefuses", "RoomLoadLaysOutCells"]
+before = { kind = "Start", room = "MarklessDoor", entrance = { place = 0 }, preface = "Ready" }
+after = { refused = "DoorCellRefused", done = [], let_go = [], cells = "Old", goal_rows = "Old" }
+
+[[vector]]
+id = "RL-refuse-door-place"
+source = "constructed"
+entries = ["RoomLoadRefuses", "RoomLoadLaysOutCells"]
+before = { kind = "Start", room = "UnlistedDoor", entrance = { place = 0 }, preface = "Ready" }
+after = { refused = "DoorCellRefused", done = [], let_go = [], cells = "Old", goal_rows = "Old" }
+
+[[vector]]
+id = "RL-refuse-exit-doorway"
+source = "constructed"
+entries = ["RoomLoadRefuses", "RoomLoadLaysOutCells"]
+before = { kind = "Start", room = "ExitNowhere", entrance = { place = 0 }, preface = "Ready" }
+after = { refused = "ExitToUnknownDoorway", done = [], let_go = [], cells = "Old", goal_rows = "Old" }
+
+[[vector]]
+id = "RL-start-station"
+source = "constructed"
+entries = ["StartLoad", "RoomLoadChoosesVersion", "RoomLoadSetsUp"]
+before = { kind = "Start", start = "StationStart", preface = "Ready" }
+after = { refused = "None", version = "Calm", cells = "CalmCells", view = { affine = true, split = "HudAbove" } }
+
+[[vector]]
+id = "RL-family-unsupported"
+source = "constructed"
+entries = ["RoomLoadPlacesActors", "RoomLoadRefuses", "StartLoad"]
+before = { kind = "Start", room = "BadAnswer", entrance = { place = 0 }, preface = "Ready" }
+after = { refused = "FamilyUnsupported", done = ["RoomLoadAsksMusic", "RoomLoadChoosesVersion", "RoomLoadFetchesTiles", "RoomLoadLaysOutCells", "RoomLoadLetsGo", "RoomLoadMapsRoom", "RoomLoadResetsView", "RoomLoadSetsUp"], actors = { gone = [0, 1], clearings = ["Whole"], graphics = true, placed = [["Wisp", 0]], givings = [1] }, random = 19, goal_rows = { r8 = "Flash", r10 = "WispColours", r12 = "Old", r14 = "WaveBeam" } }
+
+[[vector]]
+id = "RL-family-unsupported-holds"
+source = "constructed"
+entries = ["RoomLoadPlacesActors"]
+before = { kind = "Start", room = "BadAnswer", entrance = { place = 0 }, preface = "Ready", later = ["Done"] }
+after = { refused = "FamilyUnsupported", done = ["RoomLoadAsksMusic", "RoomLoadChoosesVersion", "RoomLoadFetchesTiles", "RoomLoadLaysOutCells", "RoomLoadLetsGo", "RoomLoadMapsRoom", "RoomLoadResetsView", "RoomLoadSetsUp"], actors = { placed = [["Wisp", 0]], givings = [1] }, random = 19, goal_rows = { r10 = "WispColours", r12 = "Old" } }
