@@ -154,7 +154,7 @@ fn expected(
         fields.push(frame::random_observation(frame::random(wram)?));
     }
     if finished {
-        fields.extend(colours::observations(&colours::palette(wram)?, load));
+        fields.extend(colours::observations(&colours::palette(wram)?, load, true));
         if load.is_none() {
             fields.extend(ceres_doors::expected(wram)?);
             if !retiring_return {
@@ -193,7 +193,7 @@ fn actual(
     )));
     fields.push(frame::random_observation(state.frame.random));
     if finished(current) {
-        fields.extend(colours::observations(&state.palette, load));
+        fields.extend(colours::observations(&state.palette, load, true));
         if load.is_none() {
             fields.extend(ceres_doors::actual(&state.station));
             if !retiring_return {
@@ -1188,8 +1188,9 @@ impl<'a> Run<'a> {
             )?;
 
             if !finished(current) {
-                let observed = colours::observations(&colours::palette(&current.wram)?, load);
-                let played = colours::observations(&self.state.palette, load);
+                let observed =
+                    colours::observations(&colours::palette(&current.wram)?, load, false);
+                let played = colours::observations(&self.state.palette, load, false);
                 if shaft_native::partial_palette(frame, self.rules.doors.fade_steps) {
                     let [_, observed_goal] = observed;
                     let [_, played_goal] = played;

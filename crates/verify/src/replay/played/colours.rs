@@ -46,15 +46,22 @@ pub(super) fn shown(slot: usize) -> bool {
         .is_none_or(|sprite| sprite % render::ROW_COLOURS != 0)
 }
 
-pub(super) fn observations(palette: &Palettes, load: Option<RoomLoadLeft>) -> [Observation; 2] {
+pub(super) fn observations(
+    palette: &Palettes,
+    load: Option<RoomLoadLeft>,
+    finished: bool,
+) -> [Observation; 2] {
     use data::assets::actors::SpriteRow;
     let beam = usize::from(SpriteRow::BEAM.get());
+    let laid_first = [SpriteRow::BEAM, SpriteRow::FLASH, SpriteRow::COMMON];
+    let contents_under_way = load == Some(RoomLoadLeft::Contents) && !finished;
     let seen = |slot: usize, target: bool| {
         let Some(sprite) = slot.checked_sub(SPRITE_COLOURS) else {
             return !(target && load == Some(RoomLoadLeft::Tiles));
         };
         let set = sprite / render::ROW_COLOURS;
-        let part_way = load.is_some() && (target || set == beam);
+        let laid = contents_under_way && laid_first.iter().any(|row| usize::from(row.get()) == set);
+        let part_way = load.is_some() && (target || set == beam) && !laid;
         shown(slot) && !part_way
     };
     let bytes = |colours: &[render::Colour], target: bool| {
