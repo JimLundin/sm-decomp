@@ -3,11 +3,13 @@
 use core::num;
 
 use render::light::{FadeCount, Level, ScreenLight};
-use render::{Colour, PALETTE_SLOTS, Palette, ROW_COLOURS, RowColours};
+use render::{
+    Colour, OwnerSets, PALETTE_SLOTS, Palette, ROW_COLOURS, RowColours, SEEN_COLOURS, SeenColours,
+    SpriteSet,
+};
 use scenes::arrival::state::{ArrivalStage, ArrivalState, PauseFrames, StatusBarWait};
 use scenes::arrival::{
-    ArrivalReport, ArrivalSuitColours, LoadingNews, NewGameStart, Rules, Start, a_new_game_begins,
-    step,
+    ArrivalReport, LoadingNews, NewGameStart, Rules, Start, a_new_game_begins, step,
 };
 use serde::Deserialize;
 use types::{Facing, Pair, Set, StationId};
@@ -217,6 +219,27 @@ fn row_colours(row: Option<&Vec<String>>) -> RowColours {
     colours
 }
 
+fn suit_colours(row: Option<&Vec<String>>) -> SeenColours {
+    let mut colours = SeenColours([Colour::BLACK; SEEN_COLOURS]);
+    for (slot, text) in colours.0.iter_mut().zip(row.into_iter().flatten()) {
+        *slot = colour(text);
+    }
+    colours
+}
+
+const HER_SPRITE_SET: u8 = 4;
+
+fn owner_sets() -> OwnerSets {
+    let her = SpriteSet::new(HER_SPRITE_SET).unwrap();
+    OwnerSets {
+        beam: her,
+        suit: her,
+        flashing: her,
+        common: her,
+        actors_by_number: Vec::new(),
+    }
+}
+
 fn goal(row: Option<&GoalColoursRow>) -> Palette {
     let Some(row) = row else {
         return Palette([Colour::BLACK; PALETTE_SLOTS]);
@@ -384,7 +407,7 @@ fn run_frame(vector: &Vector, mut state: ArrivalState) -> Vec<String> {
         .as_ref()
         .map_or(Rules::REFERENCE, |row| Rules { rhythm: row.rhythm });
     let inputs = vector.inputs.as_ref();
-    let suit = ArrivalSuitColours(row_colours(inputs.and_then(|row| row.suit.as_ref())));
+    let suit = suit_colours(inputs.and_then(|row| row.suit.as_ref()));
     let goal_before = goal(inputs.and_then(|row| row.colours.as_ref()));
     let report = step(
         &mut state,
@@ -392,6 +415,7 @@ fn run_frame(vector: &Vector, mut state: ArrivalState) -> Vec<String> {
         &start(inputs),
         &suit,
         &goal_before,
+        &owner_sets(),
         rules,
     );
     let mut wrong = Vec::new();

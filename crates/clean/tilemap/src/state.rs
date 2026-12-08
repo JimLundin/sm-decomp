@@ -31,7 +31,7 @@ const SCROLL_AIR: CellKind = CellKind::Reacting(ReactingKind {
 
 impl State {
     pub fn start_screens(&mut self, size: ScreensSize, screens: &ScreensAtStart) {
-        self.screens.start(size, screens);
+        self.screens.lay_at_room_start(size, screens);
     }
 
     pub fn start_placements(&mut self, placements: &[Placement]) -> Result<(), Refused> {
