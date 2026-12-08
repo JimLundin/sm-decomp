@@ -29,20 +29,24 @@ impl Room {
     fn new(content: IntroRoom, slopes: &Slopes) -> Result<Self, Fault> {
         let opened = content.content().ok_or(Fault::Layout)?;
         let width = u8::try_from(content.size.columns).map_err(|_| Fault::Layout)?;
-        let slopes = room_loading::slope_shapes(slopes)
-            .map_err(|fault| Fault::Samus(super::Fault::Load(fault)))?;
+        let slopes = crate::content::loader::slope_shapes(slopes).map_err(|fault| {
+            Fault::Samus(super::Fault::Load(room_loading::LoadFault::Content(fault)))
+        })?;
         let cells = content
             .cells
             .into_iter()
             .map(|block| {
-                let slope = room_loading::resolved_slope(block.kind, &slopes)
-                    .map_err(|fault| Fault::Samus(super::Fault::Load(fault)))?;
+                let slope = crate::content::loader::resolved_slope(block.kind, &slopes).map_err(
+                    |fault| {
+                        Fault::Samus(super::Fault::Load(room_loading::LoadFault::Content(fault)))
+                    },
+                )?;
                 data::level::cell::room_cell(block, slope.map(types::room_cell::Mark::Slope))
                     .ok_or(Fault::Layout)
             })
             .collect::<Result<Vec<_>, _>>()?;
         let cells = tilemap::RoomCells::new(width, cells).ok_or(Fault::Layout)?;
-        let content_of = room_loading::content([]);
+        let content_of = crate::content::loader::exits([]);
         let world = MovementWorld::new(cells, content_of, Vec::new()).map_err(|_| Fault::Layout)?;
         Ok(Self { opened, world })
     }

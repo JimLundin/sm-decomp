@@ -114,7 +114,7 @@ fn graphics_and_contact_obey_separate_permissions() {
     let air = data::level::cell::room_cell(data::level::Block::default(), None).unwrap();
     let open = MovementWorld::new(
         tilemap::RoomCells::new(128, vec![air; 12_800]).unwrap(),
-        game::production::room_loading::content([]),
+        game::content::loader::exits([]),
         vec![],
     )
     .unwrap();

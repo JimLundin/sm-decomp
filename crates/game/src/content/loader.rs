@@ -1,0 +1,452 @@
+use std::collections::BTreeMap;
+
+use actors::ceres::CeresEntry;
+use actors::{ActorFamily, PopulationEntry, Species};
+use data::assets::Rooms;
+use data::assets::intro::RoomCells as IntroRooms;
+use data::assets::world::{self, Door};
+use data::level::slope::{Shape, Slopes};
+use data::level::{BlockKind, ScrollArea};
+use data::plm::{PlmKind, PlmPopulation};
+use data::room::RoomKey;
+use enum_map::EnumMap;
+use rooms::loader::{
+    BeamColours, ConditionalVersion, DoorwayPlan, FlashbackRooms, HerColours, LoaderContent,
+    NamedPlace, NamedStart, RoomId, RoomPlan, SpeciesRow, StartPlace, StartPlacePlan, SuitRows,
+    TilePatchId, Tileset, TilesetId, VersionPlan, VersionScreens, VersionSetup,
+};
+use rooms::shaft_entry::door::ShaftVersion;
+use tilemap::{
+    DoorExit, DoorLeads, PackedSlope, PackedSlopes, Placement, RoomCells, RoomContent,
+    ScreenChange, SlopeShape, SlopeShapes, SurfaceDepth,
+};
+use types::room_cell::{DoorPlace, ShapeNumber, SlopeMark};
+use types::{Beam, Cell, Pair};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ContentFault {
+    Area(data::room::Area),
+    Cell(data::blocks::Refused),
+    Geometry,
+    Slope,
+    SpriteRow,
+    StartPlace,
+    FlashbackRoom,
+}
+
+pub type RoomOf = fn(RoomKey) -> Option<data::id::RoomId>;
+
+pub fn loader_content(
+    rooms: &Rooms,
+    flashbacks: FlashbackRooms,
+    room_of: RoomOf,
+) -> Result<LoaderContent, ContentFault> {
+    let slope_shapes = slope_shapes(&rooms.slopes)?;
+    let mut plans = rooms
+        .world
+        .rooms()
+        .map(|room| Ok((RoomId(room.id.0), room_plan(room, rooms, &slope_shapes)?)))
+        .collect::<Result<BTreeMap<_, _>, ContentFault>>()?;
+    let mut named_starts = EnumMap::default();
+    for place in &rooms.starts.places {
+        let Some((room, plan)) = room_of(place.room)
+            .and_then(|room| plans.get_mut(&RoomId(room.0)).map(|plan| (room, plan)))
+        else {
+            continue;
+        };
+        let number =
+            u16::try_from(plan.start_places.len()).map_err(|_| ContentFault::StartPlace)?;
+        plan.start_places.push(start_place(place));
+        let named = NamedPlace {
+            room: RoomId(room.0),
+            place: StartPlace(number),
+        };
+        for (name, key) in &rooms.starts.named {
+            if *key == place.key {
+                named_starts[named_start(*name)] = Some(named);
+            }
+        }
+    }
+    Ok(LoaderContent {
+        rooms: plans,
+        doorways: doorways(&rooms.world),
+        named_starts,
+        tilesets: tilesets(rooms),
+        species: rooms
+            .actors
+            .species
+            .iter()
+            .filter_map(|species| Some((Species(species.id.0), species.palette?)))
+            .collect(),
+        her: her_colours(rooms),
+        slope_shapes,
+        flashbacks,
+    })
+}
+
+pub fn flashback_rooms(intro: &IntroRooms) -> Result<FlashbackRooms, ContentFault> {
+    Ok(FlashbackRooms {
+        fight: intro.fight.content().ok_or(ContentFault::FlashbackRoom)?,
+        discovery: intro
+            .discovery
+            .content()
+            .ok_or(ContentFault::FlashbackRoom)?,
+    })
+}
+
+const fn named_start(name: data::assets::start::NamedStart) -> NamedStart {
+    match name {
+        data::assets::start::NamedStart::LandingSite => NamedStart::LandingSite,
+        data::assets::start::NamedStart::StationStart => NamedStart::StationStart,
+    }
+}
+
+fn start_place(place: &data::assets::start::StartPlace) -> StartPlacePlan {
+    let whole = |(x, y): (u16, u16)| Pair {
+        x: types::fixed(core::num::Wrapping(x), 0),
+        y: types::fixed(core::num::Wrapping(y), 0),
+    };
+    StartPlacePlan {
+        doorway: None,
+        her: whole(place.her),
+        view: camera::ViewPosition(whole(place.view)),
+    }
+}
+
+fn doorways(world: &world::World) -> BTreeMap<types::DoorwayId, DoorwayPlan> {
+    world
+        .doorways()
+        .map(|doorway| {
+            let items_dark = world
+                .room(doorway.room)
+                .is_some_and(|room| room.item_lighting == world::ItemLighting::Dark);
+            let plan = DoorwayPlan {
+                room: RoomId(doorway.room.0),
+                rule: doorway.rule,
+                items_dark,
+            };
+            (doorway.id, plan)
+        })
+        .collect()
+}
+
+fn tilesets(rooms: &Rooms) -> BTreeMap<TilesetId, Tileset> {
+    rooms
+        .tilesets
+        .sets
+        .iter()
+        .filter_map(|tileset| {
+            let rows: Vec<_> = tileset.palettes.rows().copied().collect();
+            Some((
+                TilesetId(tileset.id.0),
+                Tileset {
+                    rows: rows.try_into().ok()?,
+                },
+            ))
+        })
+        .collect()
+}
+
+fn her_colours(rooms: &Rooms) -> HerColours {
+    let samus = &rooms.samus;
+    let beams = samus.beams.iter().flat_map(|beam| {
+        [false, true].map(|charge| {
+            let mut switched_on = beam.beams;
+            switched_on[Beam::Charge] = charge;
+            BeamColours {
+                switched_on,
+                row: beam.palette,
+            }
+        })
+    });
+    HerColours {
+        beams: beams.collect(),
+        suits: SuitRows {
+            power: samus.suits.power,
+            varia: samus.suits.varia,
+            gravity: samus.suits.gravity,
+        },
+        flashing: rooms.actors.flash,
+        common: rooms.actors.common,
+    }
+}
+
+fn room_plan(
+    room: &world::Room,
+    rooms: &Rooms,
+    shapes: &SlopeShapes,
+) -> Result<RoomPlan, ContentFault> {
+    let area = types::Area::try_from(room.place.area).map_err(ContentFault::Area)?;
+    let blocks = room_content(room);
+    let version = |place: usize, version: &world::Version| {
+        version_plan(room, place, version, &blocks, rooms, shapes)
+    };
+    let versions = room
+        .conditional
+        .iter()
+        .enumerate()
+        .map(|(place, conditional)| {
+            Ok(ConditionalVersion {
+                condition: conditional.condition,
+                plan: version(place, &conditional.version)?,
+            })
+        })
+        .collect::<Result<_, ContentFault>>()?;
+    Ok(RoomPlan {
+        area,
+        map_place: Pair {
+            x: i32::from(room.place.x),
+            y: i32::from(room.place.y),
+        },
+        size: Pair {
+            x: room.size.width,
+            y: room.size.height,
+        },
+        heights: camera::Heights {
+            while_not_rising: core::num::Wrapping(u16::from(room.scrollers.up)),
+            while_rising: core::num::Wrapping(u16::from(room.scrollers.down)),
+        },
+        versions,
+        usual: version(room.conditional.len(), &room.default)?,
+        start_places: Vec::new(),
+    })
+}
+
+fn version_plan(
+    room: &world::Room,
+    place: usize,
+    version: &world::Version,
+    blocks: &RoomContent,
+    rooms: &Rooms,
+    shapes: &SlopeShapes,
+) -> Result<VersionPlan, ContentFault> {
+    let level = room.level(place).ok_or(ContentFault::Geometry)?;
+    let width = room.size.blocks_across();
+    let across = room.size.width;
+    Ok(VersionPlan {
+        cells: cells(&level, width, room.place.area, &rooms.reactions, shapes)?,
+        slopes: packed_slopes(&level, width)?,
+        blocks: blocks.clone(),
+        screens: screens(&version.scrolls)?,
+        placements: placements(&version.plms, across)?,
+        tileset: TilesetId(version.tileset.0),
+        patches: (0..version.starting_enemy_tiles.len())
+            .map(|patch| u16::try_from(patch).map(TilePatchId))
+            .collect::<Result<_, _>>()
+            .map_err(|_| ContentFault::Geometry)?,
+        species: version
+            .enemies
+            .iter()
+            .map(|loaded| {
+                Ok(SpeciesRow {
+                    species: Species(loaded.species.0),
+                    row: render::SpriteRow::new(loaded.row.get()).ok_or(ContentFault::SpriteRow)?,
+                })
+            })
+            .collect::<Result<_, ContentFault>>()?,
+        population: population(version),
+        setup: version
+            .setup
+            .closing_anchor()
+            .map_or(VersionSetup::Nothing, |[x, y]| VersionSetup::Shaft {
+                version: ShaftVersion::Escape,
+                door_top: Cell { x, y },
+            }),
+    })
+}
+
+fn screens(scrolls: &[ScrollArea]) -> Result<VersionScreens, ContentFault> {
+    let kinds: Vec<_> = scrolls.iter().map(|area| area.screen()).collect();
+    Ok(if kinds.len() == data::level::SCROLL_TABLE_BYTES {
+        VersionScreens::Table(kinds.try_into().map_err(|_| ContentFault::Geometry)?)
+    } else {
+        VersionScreens::Own(kinds)
+    })
+}
+
+fn placements(plms: &PlmPopulation, across: u8) -> Result<Vec<Placement>, ContentFault> {
+    plms.entries
+        .iter()
+        .map(|entry| {
+            let cell = Cell {
+                x: u16::from(entry.x),
+                y: u16::from(entry.y),
+            };
+            Ok(match entry.kind {
+                PlmKind::Scroll(id) => Placement::Scroll {
+                    cell,
+                    changes: plms
+                        .changes(id)
+                        .ok_or(ContentFault::Geometry)?
+                        .iter()
+                        .map(|change| ScreenChange {
+                            screen: Pair {
+                                x: u16::from(change.screen.checked_rem(across).unwrap_or(0)),
+                                y: u16::from(change.screen.checked_div(across).unwrap_or(0)),
+                            },
+                            becomes: change.area.screen(),
+                        })
+                        .collect(),
+                },
+                PlmKind::Extension(extension) => {
+                    let kind = BlockKind::from(extension);
+                    let (
+                        types::room_cell::CellKind::StandIn(way),
+                        Some(types::room_cell::Mark::Reach(reach)),
+                    ) = (
+                        data::level::cell::cell_kind(kind),
+                        data::level::cell::layout_mark(kind),
+                    )
+                    else {
+                        return Err(ContentFault::Geometry);
+                    };
+                    Placement::StandIn { cell, way, reach }
+                }
+                PlmKind::Item(..) | PlmKind::Unmodelled { .. } => Placement::OtherPart,
+            })
+        })
+        .collect()
+}
+
+#[must_use]
+pub fn population(version: &world::Version) -> Vec<PopulationEntry> {
+    let doors = version.ceres_doors.iter().map(|door| {
+        (
+            door.slot,
+            ActorFamily::Ceres(CeresEntry::Door(door.kind)),
+            door.position,
+        )
+    });
+    let vents = version.ceres_vents.iter().map(|vent| {
+        (
+            vent.slot,
+            ActorFamily::Ceres(CeresEntry::Vent(vent.mount)),
+            vent.position,
+        )
+    });
+    let ridley = version.ceres_ridley.iter().map(|ridley| {
+        (
+            ridley.slot,
+            ActorFamily::Ceres(CeresEntry::Ridley),
+            ridley.position,
+        )
+    });
+    let others = version.other_actors.iter().map(|other| {
+        (
+            other.slot,
+            ActorFamily::Other(Species(other.species.0)),
+            other.position,
+        )
+    });
+    let mut slotted: Vec<_> = doors.chain(vents).chain(ridley).chain(others).collect();
+    slotted.sort_by_key(|&(slot, _, _)| slot);
+    slotted
+        .into_iter()
+        .map(|(_, family, place)| PopulationEntry { family, place })
+        .collect()
+}
+
+pub fn cells(
+    level: &[data::level::Block],
+    width: u16,
+    area: data::room::Area,
+    reactions: &data::blocks::Reactions,
+    slopes: &SlopeShapes,
+) -> Result<RoomCells, ContentFault> {
+    let cells = level
+        .iter()
+        .map(|block| {
+            reactions
+                .room_cell(*block, area, resolved_slope(block.kind, slopes)?)
+                .map_err(ContentFault::Cell)
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    RoomCells::new(
+        u8::try_from(width).map_err(|_| ContentFault::Geometry)?,
+        cells,
+    )
+    .ok_or(ContentFault::Geometry)
+}
+
+fn packed_slopes(level: &[data::level::Block], width: u16) -> Result<PackedSlopes, ContentFault> {
+    let slopes = (0_u16..).zip(level).filter_map(|(index, block)| {
+        let BlockKind::Slope(mark) = block.kind else {
+            return None;
+        };
+        let at = Cell {
+            x: index.checked_rem(width)?,
+            y: index.checked_div(width)?,
+        };
+        Some(PackedSlope {
+            at,
+            shape: ShapeNumber(mark.shape),
+            flip: mark.flip(),
+            flag: mark.bit5,
+        })
+    });
+    let slopes: Vec<_> = slopes.collect();
+    let every_block = level
+        .iter()
+        .filter(|block| matches!(block.kind, BlockKind::Slope(_)));
+    if every_block.count() == slopes.len() {
+        Ok(PackedSlopes(slopes))
+    } else {
+        Err(ContentFault::Geometry)
+    }
+}
+
+#[must_use]
+pub fn room_content(room: &world::Room) -> RoomContent {
+    exits(room.doors.iter().zip(0_u16..).map(|(door, key)| DoorExit {
+        key: DoorPlace(key),
+        exit: match door.exit {
+            Door::To(through) => DoorLeads::ToAnotherRoom(through),
+            Door::Nowhere => DoorLeads::Nowhere,
+        },
+    }))
+}
+
+pub fn exits(doors: impl IntoIterator<Item = DoorExit>) -> RoomContent {
+    RoomContent {
+        reactions: BTreeMap::new(),
+        doors: doors.into_iter().collect(),
+    }
+}
+
+pub fn slope_shapes(slopes: &Slopes) -> Result<SlopeShapes, ContentFault> {
+    let shapes = slopes.shapes().enumerate().map(|(number, shape)| {
+        let number = u16::try_from(number).map_err(|_| ContentFault::Slope)?;
+        let resolved = match shape {
+            Shape::Square(square) => SlopeShape::Square(
+                [false, true]
+                    .map(|bottom| [false, true].map(|right| square.solid_at(right, bottom))),
+            ),
+            Shape::Surface(surface) => SlopeShape::Surface {
+                depths: surface
+                    .tops
+                    .map(SurfaceDepth::new)
+                    .map(|depth| depth.ok_or(ContentFault::Slope))
+                    .into_iter()
+                    .collect::<Result<Vec<_>, _>>()?
+                    .try_into()
+                    .map_err(|_| ContentFault::Slope)?,
+                factor: types::SlopeFactor(surface.factor),
+            },
+        };
+        Ok((ShapeNumber(number), resolved))
+    });
+    Ok(SlopeShapes(shapes.collect::<Result<_, _>>()?))
+}
+
+pub fn resolved_slope(
+    kind: BlockKind,
+    slopes: &SlopeShapes,
+) -> Result<Option<SlopeMark>, ContentFault> {
+    let BlockKind::Slope(mark) = kind else {
+        return Ok(None);
+    };
+    slopes
+        .resolve(ShapeNumber(mark.shape), mark.flip(), mark.bit5)
+        .map(Some)
+        .map_err(|_| ContentFault::Slope)
+}

@@ -525,12 +525,14 @@ pub(super) fn level_cells(
         .zip(bts)
         .map(|(bytes, bts)| data::level::Block::new(u16::from_le_bytes(*bytes), *bts))
         .collect();
-    let cells = game::production::room_loading::cells(
+    let shapes = game::content::loader::slope_shapes(&content.assets.rooms.slopes)
+        .map_err(|_| data_failure(None, "slope shapes"))?;
+    let cells = game::content::loader::cells(
         &level,
         width,
         room.area,
         &content.assets.rooms.reactions,
-        &content.assets.rooms.slopes,
+        &shapes,
     )
     .map_err(|_| data_failure(None, "level cells"))?;
     let doors = room
@@ -549,7 +551,7 @@ pub(super) fn level_cells(
                 }
             },
         });
-    let room = game::production::room_loading::content(doors);
+    let room = game::content::loader::exits(doors);
     Ok((cells, room))
 }
 

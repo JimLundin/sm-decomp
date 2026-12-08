@@ -2,16 +2,16 @@ use super::connected::inputs::{CameraInputs, Screen};
 use super::played::passage::{ActorFetch, Room};
 use super::shaft_entry;
 use super::world::MovementWorld;
+use crate::content::loader;
 use ::actors::ceres::{
-    CeresDoor, CeresEntry, CeresRidley, ColourSet, DoorColours, DoorEntry, DoorKind, DoorPalette,
+    CeresDoor, CeresRidley, ColourSet, DoorColours, DoorEntry, DoorKind, DoorPalette,
     PopulationColourSets, RidleyPlacing, RidleyRoomRows, Stage, StationActors, StationProgress,
     Vent, VentFacing, VentMount, answer_population,
 };
-use ::actors::{ActorFamily, ActorSlot, FamiliesAnswer, Population, PopulationEntry, Species};
+use ::actors::{ActorSlot, FamiliesAnswer, Population};
 use data::assets::actors::{self, Actors, SpriteRow};
 use data::assets::art::{Colour, ROW_COLOURS};
-use data::assets::world::{self, Door, ItemLighting, World};
-use data::level::slope::{Shape, Slopes};
+use data::assets::world::{self, ItemLighting, World};
 use data::level::{BlockKind, ScrollArea};
 use data::plm::PlmKind;
 use data::room::Area;
@@ -37,6 +37,7 @@ pub fn ridley_beaten(progress: &Progress) -> bool {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LoadFault {
+    Content(loader::ContentFault),
     Room(DoorwayId),
     NotInWorld(data::id::RoomId),
     DoorNotListed(data::id::RoomId),
@@ -47,10 +48,8 @@ pub enum LoadFault {
     OtherActors,
     TurningShaftVent,
     UnplacedPart,
-    Cell(data::blocks::Refused),
     Placement(tilemap::Refused),
 
-    Slope,
     Start,
     Geometry,
     ShaftSeed,
@@ -263,13 +262,9 @@ fn built(
     }
     let width = room.size.blocks_across();
     let level = room.level(version_place).ok_or(LoadFault::Geometry)?;
-    let cells = cells(
-        &level,
-        width,
-        room.place.area,
-        &rooms.reactions,
-        &rooms.slopes,
-    )?;
+    let shapes = loader::slope_shapes(&rooms.slopes).map_err(LoadFault::Content)?;
+    let cells = loader::cells(&level, width, room.place.area, &rooms.reactions, &shapes)
+        .map_err(LoadFault::Content)?;
     let size =
         tilemap::ScreensSize::new(room.size.width, room.size.height).ok_or(LoadFault::Geometry)?;
     let at_start = screens_at_start(&version.scrolls, size)?;
@@ -286,7 +281,7 @@ fn built(
     blocks
         .start_placements(&placements)
         .map_err(LoadFault::Placement)?;
-    let content = imported_exits(room);
+    let content = loader::room_content(room);
     let packed_slopes = shaft_entry::packed_slopes(level.into_iter().map(|block| block.kind));
     let camera = CameraInputs {
         screens: blocks.screens.kinds.iter().copied().map(screen).collect(),
@@ -387,91 +382,6 @@ fn placements(
             })
         })
         .collect()
-}
-
-pub fn cells(
-    level: &[data::level::Block],
-    width: u16,
-    area: Area,
-    reactions: &data::blocks::Reactions,
-    slopes: &Slopes,
-) -> Result<tilemap::RoomCells, LoadFault> {
-    let slopes = slope_shapes(slopes)?;
-    let cells = level
-        .iter()
-        .map(|block| {
-            reactions
-                .room_cell(*block, area, resolved_slope(block.kind, &slopes)?)
-                .map_err(LoadFault::Cell)
-        })
-        .collect::<Result<Vec<_>, _>>()?;
-    tilemap::RoomCells::new(u8::try_from(width).map_err(|_| LoadFault::Geometry)?, cells)
-        .ok_or(LoadFault::Geometry)
-}
-
-#[must_use]
-pub fn imported_exits(room: &world::Room) -> tilemap::RoomContent {
-    content(
-        room.doors
-            .iter()
-            .zip(0_u16..=u16::MAX)
-            .map(|(door, key)| tilemap::DoorExit {
-                key: types::room_cell::DoorPlace(key),
-                exit: match door.exit {
-                    Door::To(through) => tilemap::DoorLeads::ToAnotherRoom(through),
-                    Door::Nowhere => tilemap::DoorLeads::Nowhere,
-                },
-            }),
-    )
-}
-
-pub fn content(doors: impl IntoIterator<Item = tilemap::DoorExit>) -> tilemap::RoomContent {
-    tilemap::RoomContent {
-        reactions: std::collections::BTreeMap::new(),
-        doors: doors.into_iter().collect(),
-    }
-}
-
-pub fn slope_shapes(slopes: &Slopes) -> Result<tilemap::SlopeShapes, LoadFault> {
-    let shapes = slopes.shapes().enumerate().map(|(number, shape)| {
-        let number = u16::try_from(number).map_err(|_| LoadFault::Slope)?;
-        let resolved = match shape {
-            Shape::Square(square) => tilemap::SlopeShape::Square(
-                [false, true]
-                    .map(|bottom| [false, true].map(|right| square.solid_at(right, bottom))),
-            ),
-            Shape::Surface(surface) => tilemap::SlopeShape::Surface {
-                depths: surface
-                    .tops
-                    .map(tilemap::SurfaceDepth::new)
-                    .map(|depth| depth.ok_or(LoadFault::Slope))
-                    .into_iter()
-                    .collect::<Result<Vec<_>, _>>()?
-                    .try_into()
-                    .map_err(|_| LoadFault::Slope)?,
-                factor: types::SlopeFactor(surface.factor),
-            },
-        };
-        Ok((types::room_cell::ShapeNumber(number), resolved))
-    });
-    Ok(tilemap::SlopeShapes(shapes.collect::<Result<_, _>>()?))
-}
-
-pub(super) fn resolved_slope(
-    kind: BlockKind,
-    slopes: &tilemap::SlopeShapes,
-) -> Result<Option<types::room_cell::SlopeMark>, LoadFault> {
-    let BlockKind::Slope(mark) = kind else {
-        return Ok(None);
-    };
-    slopes
-        .resolve(
-            types::room_cell::ShapeNumber(mark.shape),
-            mark.flip(),
-            mark.bit5,
-        )
-        .map(Some)
-        .map_err(|_| LoadFault::Slope)
 }
 
 pub fn door_cells(
@@ -648,7 +558,7 @@ fn contents(
     if fetched == ActorFetch::Place {
         let population = Population {
             first: ActorSlot(0),
-            entries: population(version),
+            entries: loader::population(version),
             station: StationProgress {
                 stage: run.ceres,
                 ridley_beaten: ridley_beaten(run.progress),
@@ -687,43 +597,6 @@ const fn colour_sets(actors: &Actors) -> PopulationColourSets {
             door_own: actors.ceres_ridley.door,
         },
     }
-}
-
-fn population(version: &world::Version) -> Vec<PopulationEntry> {
-    let doors = version.ceres_doors.iter().map(|door| {
-        (
-            door.slot,
-            ActorFamily::Ceres(CeresEntry::Door(door.kind)),
-            door.position,
-        )
-    });
-    let vents = version.ceres_vents.iter().map(|vent| {
-        (
-            vent.slot,
-            ActorFamily::Ceres(CeresEntry::Vent(vent.mount)),
-            vent.position,
-        )
-    });
-    let ridley = version.ceres_ridley.iter().map(|ridley| {
-        (
-            ridley.slot,
-            ActorFamily::Ceres(CeresEntry::Ridley),
-            ridley.position,
-        )
-    });
-    let others = version.other_actors.iter().map(|other| {
-        (
-            other.slot,
-            ActorFamily::Other(Species(other.species.0)),
-            other.position,
-        )
-    });
-    let mut slotted: Vec<_> = doors.chain(vents).chain(ridley).chain(others).collect();
-    slotted.sort_by_key(|&(slot, _, _)| slot);
-    slotted
-        .into_iter()
-        .map(|(_, family, place)| PopulationEntry { family, place })
-        .collect()
 }
 
 #[must_use]

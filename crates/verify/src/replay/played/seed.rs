@@ -116,7 +116,7 @@ pub(super) fn room(
     let room = imported_room(seed, world)?;
     let geometry = game::production::world::MovementWorld::new(
         geometry.cells().clone(),
-        room_loading::imported_exits(room),
+        game::content::loader::room_content(room),
         geometry.enemies().to_vec(),
     )
     .map_err(|_| data_failure(None, "played room geometry"))?;

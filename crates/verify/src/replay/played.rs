@@ -449,6 +449,7 @@ impl<'a> Run<'a> {
                 map: hud.map_of(room.map.1)?.clone(),
                 language,
                 preparing: matches!(origin, Start::Preparing(..)),
+                room_of: import::world::id,
             },
         )
         .map_err(|fault| {
@@ -457,7 +458,7 @@ impl<'a> Run<'a> {
                 &format!("room content {}", crate::replay::failure_text(&fault)),
             )
         })?;
-        let slopes = game::production::room_loading::slope_shapes(&rooms.slopes)
+        let slopes = game::content::loader::slope_shapes(&rooms.slopes)
             .map_err(|_| data_failure(None, "shaft slope catalog"))?;
         Ok(Self {
             state,
