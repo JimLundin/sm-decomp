@@ -1,74 +1,56 @@
+use render::{ActorOwner, Colour, ColourOwner};
+
 use crate::ceres::actors::RidleyColours;
+use crate::ceres::flyby::GetawayView;
+use crate::ceres::placing::CeresOwners;
+use crate::ceres::ridley::RidleyRun;
+use crate::ceres::waking::{BodyColours, EyeColours, RidleyContent};
+use crate::population::exchange::ColourRun;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PaletteBank {
-    Backgrounds,
-    Pieces,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct PaletteColours {
-    pub bank: PaletteBank,
-    pub palette: u8,
-    pub first: u8,
-    pub last: u8,
-}
-
-const BABY: [PaletteColours; 1] = [PaletteColours {
-    bank: PaletteBank::Pieces,
-    palette: 3,
-    first: 1,
-    last: 15,
-}];
-const EYE: [PaletteColours; 1] = [PaletteColours {
-    bank: PaletteBank::Pieces,
-    palette: 7,
-    first: 12,
-    last: 14,
-}];
-const BODY: [PaletteColours; 2] = [
-    PaletteColours {
-        bank: PaletteBank::Pieces,
-        palette: 7,
-        first: 1,
-        last: 11,
-    },
-    PaletteColours {
-        bank: PaletteBank::Pieces,
-        palette: 1,
-        first: 1,
-        last: 11,
-    },
-];
-const BACKGROUND_BODY: [PaletteColours; 1] = [PaletteColours {
-    bank: PaletteBank::Backgrounds,
-    palette: 5,
-    first: 1,
-    last: 15,
-}];
-const BACKGROUND_WALLS: [PaletteColours; 1] = [PaletteColours {
-    bank: PaletteBank::Backgrounds,
-    palette: 2,
-    first: 1,
-    last: 8,
-}];
-const SPRITE_WALLS: [PaletteColours; 1] = [PaletteColours {
-    bank: PaletteBank::Pieces,
-    palette: 7,
-    first: 1,
-    last: 8,
-}];
-
-impl RidleyColours {
-    #[must_use]
-    pub const fn colours_where(self) -> &'static [PaletteColours] {
-        match self {
-            Self::Baby => &BABY,
-            Self::Eye => &EYE,
-            Self::Body => &BODY,
-            Self::GetawayBody | Self::FlybyBody => &BACKGROUND_BODY,
-            Self::GetawayWalls => &BACKGROUND_WALLS,
-            Self::GetawaySpriteWalls => &SPRITE_WALLS,
-        }
+#[must_use]
+pub fn colours_where(
+    shown: RidleyColours,
+    run: &RidleyRun,
+    content: &RidleyContent,
+    owners: CeresOwners,
+) -> Vec<ColourRun> {
+    let getaway = &content.getaway;
+    let with_backdrop =
+        |owner, colours: &[Colour]| run.backdrop.map(|_| vec![over(owner, colours)]);
+    match shown {
+        RidleyColours::Baby => run
+            .colours
+            .map(|set| vec![over(owners.baby, &content.baby_sets[set].0)]),
+        RidleyColours::Eye => run
+            .eye_colours
+            .map(|eye| vec![over(owners.ridley, &his_colours(BodyColours::BLACK, eye))]),
+        RidleyColours::Body => run.body_colours.map(|body| {
+            let eye = content.eye_steps.last();
+            vec![
+                over(owners.ridley, &his_colours(body, eye)),
+                over(owners.ridley_species, &body.0),
+            ]
+        }),
+        RidleyColours::GetawayBody => with_backdrop(owners.flyby, &getaway.body_colours),
+        RidleyColours::GetawayWalls => with_backdrop(owners.wall_tiles, &getaway.wall_colours),
+        RidleyColours::GetawaySpriteWalls => with_backdrop(owners.doors, &getaway.wall_colours),
+        RidleyColours::FlybyBody => match run.getaway.map(|effects| effects.view) {
+            Some(GetawayView::Flyby { body_colours, .. }) => {
+                Some(vec![over(owners.flyby, &body_colours)])
+            }
+            Some(GetawayView::Room) | None => None,
+        },
     }
+    .unwrap_or_default()
+}
+
+fn over(owner: ActorOwner, colours: &[Colour]) -> ColourRun {
+    ColourRun {
+        over: ColourOwner::Actor(owner),
+        colours: colours.to_vec(),
+    }
+}
+
+fn his_colours(body: BodyColours, eye: EyeColours) -> Vec<Colour> {
+    body.0.into_iter().chain(eye.0).collect()
 }

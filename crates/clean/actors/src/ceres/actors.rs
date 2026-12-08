@@ -63,7 +63,7 @@ impl FrameStart {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 pub enum RidleyColours {
     Baby,
     Eye,

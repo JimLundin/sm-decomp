@@ -1,5 +1,7 @@
-use render::Colour;
+use enum_map::EnumMap;
+use render::{Colour, SeenColours};
 
+use crate::ceres::baby::BabyColours;
 use crate::ceres::flyby::FlybyContent;
 use crate::ceres::getaway::GetawayContent;
 
@@ -11,6 +13,10 @@ pub struct EyeColours(pub [Colour; EYE_COLOURS]);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BodyColours(pub [Colour; BODY_COLOURS]);
+
+impl BodyColours {
+    pub const BLACK: Self = Self([Colour::BLACK; BODY_COLOURS]);
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FadeSets<T> {
@@ -51,6 +57,7 @@ impl<T: Copy> FadeSets<T> {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RidleyContent {
+    pub baby_sets: EnumMap<BabyColours, SeenColours>,
     pub eye_steps: FadeSets<EyeColours>,
     pub body_sets: FadeSets<BodyColours>,
     pub getaway: GetawayContent,
