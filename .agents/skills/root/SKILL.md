@@ -183,9 +183,9 @@ Land in the background, from the main checkout, with
 landing order and the body giving each change's commits, its review, evidence, ratchet deltas and
 its line change for the model, game and the tests apart (`uv run --locked --project tools volume
 origin/main`), and game's decisions outside the platform before and after (`cargo checks
-game-boundary`'s baseline total). When the engine grows, the body has a line `Engine growth:
-<the feature or readability gain it buys>`: code grows only for a feature or for better
-readability (MODEL §1 decision 38). It lands on `main` only by fast-forward, onto a head whose
+game-boundary`'s baseline total). The body names its milestone on a line `Milestone: N`, N the
+milestone's number, or `Milestone: none` for a landing that leaves the engine unchanged, such
+as tools or docs (MODEL §1 decision 38). It lands on `main` only by fast-forward, onto a head whose
 recorded passes CI confirmed: CI runs only the units without a pass (MODEL §1 decision 39).
 
 1. It picks each lane's commits that origin/main lacks onto land/NAME, in a worktree at
@@ -193,9 +193,14 @@ recorded passes CI confirmed: CI runs only the units without a pass (MODEL §1 d
    reading every hunk, run `git cherry-pick --continue`, then the same command again. It skips
    a commit that `main` already has, as the same patch, under the same author, date and subject,
    or as a pick that changes nothing.
-   It then prints `volume` against the landing's base. When the engine grows and the body
-   has no `Engine growth:` line, it stops with exit 1 before the proof; add the line and run it
-   again. A dry run names the line the body needs.
+   It then prints `volume` against the landing's base and holds the milestone's line budget.
+   It reads the milestone's start revision from the line `Engine at start: <revision> (<lines>
+   lines)` in its GitHub description, measures the engine from there to the landing head and
+   prints `milestone N: engine <start> → <head>`, the running total and this landing's change.
+   It stops with exit 1 before the proof when the running total is positive and this landing
+   grows the engine; land shrinking changes first. It also stops when the body has no
+   `Milestone:` line, when the milestone's description has no start line, and when a
+   `Milestone: none` landing changes the engine. A dry run prints the same lines.
 2. It runs the full proof there, from the pinned standards: the Rust and Python runners,
    prereview against the landing's base, then both runners with `--verify`. A unit already
    passed on the same inputs prints `passed (recorded)`. It stops before any push when a command

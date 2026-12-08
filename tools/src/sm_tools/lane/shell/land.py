@@ -24,16 +24,20 @@ from sm_tools.lane.core.land import (
     LandingError,
     RunListingError,
     WorkflowRun,
+    budget,
     conflict,
     failed_check,
-    growth_hint,
-    growth_refused,
     held,
     landed_comment,
+    named_milestone,
     notes_rejected,
     on,
+    over_budget,
     proving,
     queue_summary,
+    standing,
+    unbudgeted,
+    unmeasured,
     worktrees,
 )
 from sm_tools.lane.core.worktree import GH_SECONDS
@@ -52,6 +56,7 @@ class GitHub:
     ci: Callable[[str, str], WorkflowRun | None]
     comment: Callable[[int, str], None]
     jobs: Callable[[int, int], str]
+    milestone: Callable[[int], str]
 
 
 def gh(*arguments: str, timeout: int = GH_SECONDS) -> str:
@@ -127,6 +132,15 @@ class Gh:
             "--paginate",
             "--slurp",
             timeout=POLL_SECONDS,
+        )
+
+    @staticmethod
+    def milestone(number: int) -> str:
+        return gh(
+            "api",
+            f"repos/{{owner}}/{{repo}}/milestones/{number}",
+            "--jq",
+            ".description",
         )
 
     @staticmethod
@@ -277,20 +291,49 @@ def body_text(body_file: Path) -> str:
         raise LandingError(message) from error
 
 
-def measure(landing: Landing, volume: Callable[[Path, str], str]) -> None:
-    landing_base = base(landing)
-    measured = volume(landing.worktree, landing_base)
-    print(measured, end="", flush=True)
+def engine_change(
+    landing: Landing, volume: Callable[[Path, str], str], revision: str
+) -> tuple[str, int]:
+    measured = volume(landing.worktree, revision)
     grown = change(measured)
-    match landing.body:
+    if grown is None:
+        print(measured, end="", flush=True)
+        raise unmeasured(revision)
+    return measured, grown
+
+
+def hold_budget(
+    landing: Landing,
+    github: GitHub,
+    volume: Callable[[Path, str], str],
+    own: int,
+) -> None:
+    if landing.body_file is None:
+        message = "no --body-file, so no milestone to measure against"
+        raise LandingError(message)
+    match named_milestone(body_text(landing.body_file)):
         case None:
-            if hint := growth_hint(grown):
-                print(hint, flush=True)
-        case body_file:
-            if refused := growth_refused(
-                grown, body_text(body_file), landing_base
-            ):
-                raise refused
+            refused = unbudgeted(own)
+        case number:
+            plan = budget(number, github.milestone(number))
+            _, running = engine_change(landing, volume, plan.start)
+            print(standing(plan, running, own), flush=True)
+            refused = over_budget(plan, running, own)
+    if refused is not None:
+        raise refused
+
+
+def measure(
+    landing: Landing, github: GitHub, volume: Callable[[Path, str], str]
+) -> None:
+    measured, own = engine_change(landing, volume, base(landing))
+    print(measured, end="", flush=True)
+    try:
+        hold_budget(landing, github, volume, own)
+    except LandingError as refused:
+        if landing.body is not None:
+            raise
+        print(f"dry run: {refused}", flush=True)
 
 
 def open_pr(
@@ -505,7 +548,7 @@ def land(
         clean(landing, "origin/main", dry_run=landing.title is None)
         return
     pick(landing)
-    measure(landing, volume)
+    measure(landing, github, volume)
     head = prove(landing, checks(landing.worktree, base(landing)))
     print(f"CHECKED {head[:9]} {landing.branch}", flush=True)
     match landing.body:
@@ -590,7 +633,13 @@ def run(arguments: Sequence[str]) -> int:
         parsed.body_file,
     )
     github = GitHub(
-        Gh.open_pr, Gh.create_pr, Gh.pr_head, Gh.ci, Gh.comment, Gh.jobs
+        Gh.open_pr,
+        Gh.create_pr,
+        Gh.pr_head,
+        Gh.ci,
+        Gh.comment,
+        Gh.jobs,
+        Gh.milestone,
     )
     try:
         land(landing, github, checks_in, wait_a_poll, engine_volume)

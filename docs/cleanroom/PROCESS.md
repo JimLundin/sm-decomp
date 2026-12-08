@@ -243,6 +243,8 @@ Each step names its owner, what it waits for, and its done-condition.
    - names only spec entries and shape findings;
    - names the domain's area crate and module, and the neighbouring crates whose mechanisms the
      spec's rows belong to;
+   - names what the round deletes: for a new mechanism, the copies it replaces and roughly their
+     lines (MODEL §1 decision 38);
    - passes the scan, which `cargo cleanroom export` and `cargo cleanroom run` run before
      they take a brief.
 3. **Spec gate** (adversary), after 1 and 2, on a domain's first spec and on a spec delta that
@@ -376,11 +378,10 @@ Each step names its owner, what it waits for, and its done-condition.
        duplication, near-duplicate types and code larger than an explicit form needs, and for a
        shape the [engine's shared mechanisms](../architecture/engine.md) hold. The integration
        part reports `crates/game`'s net change and names each piece of wiring that a shared type
-       or a model output would remove. The gate reports the engine's change from
-       `uv run --locked --project tools volume origin/main`. When the engine grows, the verdict
-       gives the `Engine growth:` line for the landing body: the feature or the readability gain
-       those lines buy. A net gain without one is a finding for the integrator, and so is code
-       crammed to save lines.
+       or a model output would remove. The gate reports the round's net engine change from
+       `uv run --locked --project tools volume origin/main` against the brief's estimate of what
+       the round deletes, and names the milestone the round lands in. A net gain over that
+       estimate is a finding for the integrator, and so is code crammed to save lines.
     5. Duplication is measured on the round's whole diff against its base, and the round may
        not raise it (decision 43). The gate runs the Rust runner's duplication unit
        (`gate rust release --checks=duplication --suites= --duplication-base=origin/main .`,
@@ -414,9 +415,10 @@ Each step names its owner, what it waits for, and its done-condition.
     complete reviewed baseline with its exact expected Unsupported boundaries and the played runs
     among its required witnesses, and the full fault run. A landing that fails sends the failing
     change back ([root](../../.agents/skills/root/SKILL.md#landing)). The landing body gives the
-    round's line change for the model, game's wiring and the tests apart, and the gate's
-    `Engine growth:` line when the engine grows: the land tool stops a growing landing without
-    one. The Rust runner's duplication unit flags new Rust clones against origin/main.
+    round's line change for the model, game's wiring and the tests apart, and a line
+    `Milestone: N` naming the milestone the round lands in. The land tool holds that milestone's
+    line budget (MODEL §1 decision 38). The Rust runner's duplication unit flags new Rust clones
+    against origin/main.
 12. **Queue** (root). Every gap goes to the observer, and every shape finding to the next brief.
     A finding that names a shape another domain also holds is a mechanism item: its mechanism
     spec, then a round in the area crate that owns the shape, or a repair lane when moving the
