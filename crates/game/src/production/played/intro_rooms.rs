@@ -2,7 +2,7 @@ use super::samus::{self, TurnContent};
 use crate::production::room_loading;
 use crate::production::world::MovementWorld;
 use data::assets::intro::{IntroRoom, RoomCells};
-use hud::{Ammo, SelectableItem, Selection};
+use hud::Selection;
 use player::appearance::Figure;
 use player::intro_turns::{IntroTurnsState, PoseBodies, control_turn};
 use player::pose::Pose;
@@ -132,7 +132,7 @@ impl Actor {
             health,
             shots: Box::new(projectiles::State::newly_created()),
             carry: ActorCarry {
-                selection: selection(Creation::SELECTION),
+                selection: Creation::SELECTION.map_or(Selection::None, Selection::Item),
                 demo: DemoPad::default(),
             },
             turns: IntroTurnsState::created(Creation::CENTRE, made, Creation::RADIUS),
@@ -219,14 +219,14 @@ impl State {
         let mut placed = IntroActor {
             centre: actor.samus.movement.position,
             previous: actor.turns.previous_centre,
-            selection: super::save_snapshot::selected_item(actor.carry.selection),
+            selection: actor.carry.selection.item(),
             pad: rooms::intro_rooms::state::DemoPad {
                 held: actor.carry.demo.held,
                 pressed: actor.carry.demo.pressed,
             },
         };
         rooms::intro_rooms::place_samus_in_intro_room(&mut placed, start);
-        let selection = selection(placed.selection);
+        let selection = placed.selection.map_or(Selection::None, Selection::Item);
         let standing = actor.stand_left(appearance)?;
         actor.samus.movement.position = placed.centre;
         actor.turns.start_room(standing, placed.previous);
@@ -289,12 +289,10 @@ impl State {
         let mut activities = types::Set::default();
         activities[player::appearance::Activity::Cinematic] = true;
         let energy = actor.health.energy.whole;
-        let selected = match actor.carry.selection.item() {
-            Some(SelectableItem::Ammo(Ammo::Missiles)) => {
-                Some(Selectable::Ammo(supplies::Ammo::Missiles))
-            }
-            None => None,
-            Some(_) => return Err(Fault::ActiveEncounter),
+        let selected @ (None | Some(Selectable::Ammo(supplies::Ammo::Missiles))) =
+            actor.carry.selection.item()
+        else {
+            return Err(Fault::ActiveEncounter);
         };
         let her = actor
             .samus
@@ -368,20 +366,6 @@ pub struct FirstTurn {
     pub movement: Option<player::movement::Outcome>,
     pub colours: Option<render::RowColours>,
     pub sounds: Vec<player::appearance::SoundOffer>,
-}
-
-const fn selection(item: Option<Selectable>) -> Selection {
-    let item = match item {
-        None => return Selection::None,
-        Some(Selectable::Ammo(ammo)) => SelectableItem::Ammo(match ammo {
-            supplies::Ammo::Missiles => Ammo::Missiles,
-            supplies::Ammo::SuperMissiles => Ammo::SuperMissiles,
-            supplies::Ammo::PowerBombs => Ammo::PowerBombs,
-        }),
-        Some(Selectable::GrappleBeam) => SelectableItem::GrappleBeam,
-        Some(Selectable::XRayScope) => SelectableItem::XRayScope,
-    };
-    Selection::Item(item)
 }
 
 const fn outside_room(fault: super::Fault) -> Fault {

@@ -142,7 +142,7 @@ decisions = 0
 decisions = 2
 
 ["crates/game/src/production/played/hud.rs"]
-decisions = 17
+decisions = 10
 
 ["crates/game/src/production/played/intro.rs"]
 decisions = 33
@@ -151,7 +151,7 @@ decisions = 33
 decisions = 24
 
 ["crates/game/src/production/played/intro_rooms.rs"]
-decisions = 27
+decisions = 17
 
 ["crates/game/src/production/played/landing_site.rs"]
 decisions = 45
@@ -193,7 +193,7 @@ decisions = 5
 decisions = 5
 
 ["crates/game/src/production/played/save_snapshot.rs"]
-decisions = 6
+decisions = 0
 
 ["crates/game/src/production/played/shaft.rs"]
 decisions = 10

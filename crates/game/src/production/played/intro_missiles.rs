@@ -1,7 +1,7 @@
 use crate::intent::SpriteDraw;
 use crate::weapons_projectiles_bridge::{Fault, PowerContent, picture};
 use data::assets::projectile as asset;
-use hud::{Ammo, SelectableItem, Selection};
+use hud::{Ammo, Selectable, Selection};
 use projectiles as w1;
 use std::collections::BTreeMap;
 use types::Pair;
@@ -123,7 +123,7 @@ pub struct Owners<'a> {
     pub protection: &'a mut u16,
 }
 
-pub const ITEM: SelectableItem = SelectableItem::Ammo(Ammo::Missiles);
+pub const ITEM: Selectable = Selectable::Ammo(Ammo::Missiles);
 
 pub struct Prepared {
     state: w1::State,

@@ -141,7 +141,7 @@ fn dormant_off_map_inputs_preserve_the_native_gauge_and_map() {
     assert!(powered_on.eq(&before));
 
     for frame in &mut inputs.frames {
-        let map = &mut frame.hud.map;
+        let map = &mut frame.hud.mini_map;
         map.position = types::Pair {
             x: u16::MAX,
             y: u16::MAX,

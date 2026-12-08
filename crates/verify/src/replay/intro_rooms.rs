@@ -22,7 +22,7 @@ use game::production::{
     ProductionSeed, played::intro_rooms as rooms,
 };
 use game::state::owned::OwnedState;
-use hud::{Ammo, SelectableItem, Selection};
+use hud::{Ammo, Selectable, Selection};
 use import::rom::Rom;
 use player::pose::Pose;
 use projectiles as beam;
@@ -224,7 +224,7 @@ pub(super) fn actor(wram: &[u8], content: &appearance::Content) -> Result<rooms:
         carry: rooms::ActorCarry {
             selection: match observed.selected {
                 0 => Selection::None,
-                1 => Selection::Item(SelectableItem::Ammo(Ammo::Missiles)),
+                1 => Selection::Item(Selectable::Ammo(Ammo::Missiles)),
                 _ => return Err(data_failure(None, "intro room prior item selection")),
             },
             demo: observed.demo,
@@ -447,7 +447,7 @@ fn actor_fields(
     let playhead = actor.samus.appearance.animation.playhead;
     let selected = match carry.selection {
         Selection::None => 0,
-        Selection::Item(SelectableItem::Ammo(Ammo::Missiles)) => 1,
+        Selection::Item(Selectable::Ammo(Ammo::Missiles)) => 1,
         Selection::Item(_) | Selection::OneShot(_) => {
             return Err(data_failure(None, "intro room played item selection"));
         }

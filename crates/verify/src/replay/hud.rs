@@ -2,13 +2,14 @@ use super::{compare::Observation, data_failure, result::Outcome};
 use enum_map::enum_map;
 use game::production::hud::TilemapFault;
 use hud::{
-    Ammo, Ammunition, BegunCountdown, CancelButton, ColourSet, Countdown, CountdownAge,
-    CountdownInputs, CountdownPlace, CountdownRuns, Energy, Equipped, Facing, Flip, FrameCount,
-    HerMap, HudGrid, HudPictures, HudState, Icons, Look, MapCellSet, MapPictures, MiniMapPower,
-    MovedBy, Mute, Pair, Picture, Place, Reserve, ReserveMode, Room, SelectButton, SelectableItem,
-    Selection, Shown, Status, Stock, StockAtStart, Tile,
+    Ammo, BegunCountdown, CancelButton, ColourSet, Countdown, CountdownAge, CountdownInputs,
+    CountdownPlace, CountdownRuns, Equipped, Flip, FrameCount, HerMap, HudGrid, HudPictures,
+    HudState, Icons, Look, MapCellSet, MapPictures, MiniMapPower, MovedBy, Mute, Pair, Picture,
+    Place, Room, SelectButton, Selectable, Selection, Shown, StockAtStart, Tile,
 };
 use std::path::Path;
+use types::supplies::{Reserve, ReserveMode, Stock, Supplies};
+use types::{Facing, WholeEnergy};
 
 #[derive(Clone)]
 pub struct Content {
@@ -123,14 +124,14 @@ fn look(value: u16) -> Result<Look, Outcome> {
         },
     })
 }
-fn item(value: u16) -> Result<Option<SelectableItem>, Outcome> {
+fn item(value: u16) -> Result<Option<Selectable>, Outcome> {
     Ok(match value {
         0 => None,
-        1 => Some(SelectableItem::Ammo(Ammo::Missiles)),
-        2 => Some(SelectableItem::Ammo(Ammo::SuperMissiles)),
-        3 => Some(SelectableItem::Ammo(Ammo::PowerBombs)),
-        4 => Some(SelectableItem::GrappleBeam),
-        5 => Some(SelectableItem::XRayScope),
+        1 => Some(Selectable::Ammo(Ammo::Missiles)),
+        2 => Some(Selectable::Ammo(Ammo::SuperMissiles)),
+        3 => Some(Selectable::Ammo(Ammo::PowerBombs)),
+        4 => Some(Selectable::GrappleBeam),
+        5 => Some(Selectable::XRayScope),
         _ => return Err(data_failure(None, "HUD item code")),
     })
 }
@@ -310,33 +311,37 @@ pub(super) fn stock_at_start(start: &[u8]) -> Result<StockAtStart, Outcome> {
     })
 }
 
-pub(super) fn status(end: &[u8]) -> Result<Status, Outcome> {
+pub(super) fn status(end: &[u8]) -> Result<(WholeEnergy, Supplies), Outcome> {
+    let whole = |at: usize| {
+        WholeEnergy::new(word(end, at)?).ok_or_else(|| data_failure(None, "HUD energy range"))
+    };
     let stock = |at: usize| {
         Ok::<_, Outcome>(Stock {
             count: word(end, at)?,
             capacity: word(end, at.saturating_add(2))?,
         })
     };
-    Ok(Status {
-        energy: Energy {
-            now: word(end, 0x09c2)?,
-            capacity: word(end, 0x09c4)?,
-        },
-        reserve: Reserve {
-            energy: word(end, 0x09d6)?,
-            mode: match word(end, 0x09c0)? {
-                1 => ReserveMode::Auto,
-                0 | 2 => ReserveMode::Manual,
-                _ => return Err(data_failure(None, "HUD reserve mode")),
+    Ok((
+        whole(0x09c2)?,
+        Supplies {
+            energy_capacity: whole(0x09c4)?,
+            reserve: Reserve {
+                energy: whole(0x09d6)?,
+                capacity: whole(0x09d4)?,
+                mode: match word(end, 0x09c0)? {
+                    0 => ReserveMode::NoTank,
+                    1 => ReserveMode::Automatic,
+                    2 => ReserveMode::Manual,
+                    _ => return Err(data_failure(None, "HUD reserve mode")),
+                },
+            },
+            ammunition: enum_map! {
+                Ammo::Missiles => stock(0x09c6)?,
+                Ammo::SuperMissiles => stock(0x09ca)?,
+                Ammo::PowerBombs => stock(0x09ce)?,
             },
         },
-        ammunition: Ammunition::new(enum_map! {
-            Ammo::Missiles => stock(0x09c6)?,
-            Ammo::SuperMissiles => stock(0x09ca)?,
-            Ammo::PowerBombs => stock(0x09ce)?,
-        })
-        .ok_or_else(|| data_failure(None, "HUD ammunition range"))?,
-    })
+    ))
 }
 
 pub(super) fn time_stopped(wram: &[u8]) -> Result<bool, Outcome> {
@@ -370,12 +375,22 @@ pub(super) fn moved_by(start: &[u8]) -> Result<MovedBy, Outcome> {
     })
 }
 
-pub(super) fn facing(start: &[u8]) -> Result<Facing, Outcome> {
-    Ok(if matches!(word(start, 0x0a1c)?, 0 | 0x9b) {
-        Facing::Screen
-    } else {
-        Facing::Away
+pub(super) fn position(start: &[u8]) -> Result<Pair<u16>, Outcome> {
+    Ok(Pair {
+        x: word(start, 0x0af6)?,
+        y: word(start, 0x0afa)?,
     })
+}
+
+pub(super) fn facing(start: &[u8]) -> Result<Facing, Outcome> {
+    if matches!(word(start, 0x0a1c)?, 0 | 0x9b) {
+        return Ok(Facing::Screen);
+    }
+    match word(start, 0x0a1e)?.to_le_bytes()[0] {
+        4 => Ok(Facing::Left),
+        8 => Ok(Facing::Right),
+        _ => Err(data_failure(None, "HUD facing")),
+    }
 }
 
 pub(super) fn countdown_runs(start: &[u8], end: &[u8]) -> Result<CountdownRuns, Outcome> {
@@ -480,14 +495,14 @@ pub(super) fn native_fields(wram: &[u8]) -> Result<Vec<Observation>, Outcome> {
     ));
     Ok(fields)
 }
-const fn item_code(item: Option<SelectableItem>) -> u16 {
+const fn item_code(item: Option<Selectable>) -> u16 {
     match item {
         None => 0,
-        Some(SelectableItem::Ammo(Ammo::Missiles)) => 1,
-        Some(SelectableItem::Ammo(Ammo::SuperMissiles)) => 2,
-        Some(SelectableItem::Ammo(Ammo::PowerBombs)) => 3,
-        Some(SelectableItem::GrappleBeam) => 4,
-        Some(SelectableItem::XRayScope) => 5,
+        Some(Selectable::Ammo(Ammo::Missiles)) => 1,
+        Some(Selectable::Ammo(Ammo::SuperMissiles)) => 2,
+        Some(Selectable::Ammo(Ammo::PowerBombs)) => 3,
+        Some(Selectable::GrappleBeam) => 4,
+        Some(Selectable::XRayScope) => 5,
     }
 }
 pub(super) fn explored_bitmap(state: &HudState) -> Vec<u8> {

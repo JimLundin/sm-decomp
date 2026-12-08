@@ -1,24 +1,9 @@
 use ::save_files::{Gear, RunSnapshot, Stored};
 use data::map::MapCells;
-use hud::{self as hud, HudState, SelectableItem, Selection};
+use hud::HudState;
 use types::save_files::ExploredCells;
-use types::supplies::{Ammo, Selectable, Stock};
+use types::supplies::Stock;
 use types::{Area, Pair, StationId};
-
-pub(super) const fn selected_item(selection: Selection) -> Option<Selectable> {
-    match selection.item() {
-        None => None,
-        Some(SelectableItem::Ammo(hud::Ammo::Missiles)) => Some(Selectable::Ammo(Ammo::Missiles)),
-        Some(SelectableItem::Ammo(hud::Ammo::SuperMissiles)) => {
-            Some(Selectable::Ammo(Ammo::SuperMissiles))
-        }
-        Some(SelectableItem::Ammo(hud::Ammo::PowerBombs)) => {
-            Some(Selectable::Ammo(Ammo::PowerBombs))
-        }
-        Some(SelectableItem::GrappleBeam) => Some(Selectable::GrappleBeam),
-        Some(SelectableItem::XRayScope) => Some(Selectable::XRayScope),
-    }
-}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Capture {
@@ -57,7 +42,7 @@ pub fn capture(
     };
     run.profile.reserve_mode = Stored::Known(supplies.reserve.mode);
     run.profile.ammunition = supplies.ammunition;
-    run.profile.weapon = Stored::Known(selected_item(room.hud.selection));
+    run.profile.weapon = Stored::Known(room.hud.selection.item());
     run.profile.play_time = room.play_time;
     run.progress.events = progress.events;
     run.progress.bosses = progress.defeated;

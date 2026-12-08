@@ -54,7 +54,7 @@ fn complete_origin_restore_and_actual_tilemap_preserve_observations() {
     let decoded = decode_state(&selected).unwrap();
     assert_eq!(
         decoded.selection,
-        Selection::OneShot(SelectableItem::GrappleBeam)
+        Selection::OneShot(Selectable::GrappleBeam)
     );
     assert_eq!(decoded.mini_map, MiniMapPower::Off);
 }

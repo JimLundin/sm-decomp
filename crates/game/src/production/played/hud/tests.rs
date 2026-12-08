@@ -57,22 +57,13 @@ fn a_running_countdown_takes_the_rhythm_of_the_count_of_finished_frames_state_ca
     }
 }
 
-fn inputs_after<'a>(
-    played: &State,
-    after: &player::movement::Samus,
-    content: &'a super::super::Content,
-) -> hud::FrameInputs<'a> {
+fn inputs_after(played: &State, after: &player::movement::Samus) -> hud::FrameInputs {
     super::hud_inputs(
         &hud_frame(),
         played,
         after,
         after.position,
-        super::status(
-            played.health.energy.whole,
-            &played.progress.inventory.supplies,
-        )
-        .unwrap(),
-        content,
+        played.health.energy.whole,
     )
 }
 
@@ -82,9 +73,8 @@ fn the_switch_reads_her_facing_as_the_frame_begins() {
     played.samus.movement.pose.facing = types::Facing::Screen;
     let mut after = played.samus.movement;
     after.pose.facing = types::Facing::Left;
-    let content = content();
-    let inputs = inputs_after(&played, &after, &content);
-    assert_eq!(inputs.controls.facing, hud::Facing::Screen);
+    let inputs = inputs_after(&played, &after);
+    assert_eq!(inputs.controls.facing, types::Facing::Screen);
 }
 
 #[test]
@@ -123,13 +113,12 @@ fn the_shafts_lock_passes_the_elevator_as_who_moves_her() {
         effects: crate::production::played::shaft::ShaftEffects::default(),
         locked,
     };
-    let content = content();
     for (locked, moved_by) in [
         (false, hud::MovedBy::Player),
         (true, hud::MovedBy::Elevator),
     ] {
         played.station.escape_shaft = Some(shaft(locked));
-        assert_eq!(inputs_after(&played, &after, &content).moved_by, moved_by);
+        assert_eq!(inputs_after(&played, &after).moved_by, moved_by);
     }
 }
 
@@ -148,7 +137,7 @@ fn hud_frame_of(played: &State, hud: &HudFrame) -> Result<(), super::super::Faul
 }
 
 fn selected() -> hud::Selection {
-    hud::Selection::Item(hud::SelectableItem::Ammo(hud::Ammo::Missiles))
+    hud::Selection::Item(hud::Selectable::Ammo(hud::Ammo::Missiles))
 }
 
 #[test]

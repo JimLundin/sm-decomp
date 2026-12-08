@@ -213,10 +213,11 @@ struct Current {
 #[derive(Clone, Copy)]
 struct HudNeighbours {
     stock_at_start: ::hud::StockAtStart,
-    status: ::hud::Status,
+    status: (types::WholeEnergy, types::supplies::Supplies),
     muted_by: Option<::hud::Mute>,
     moved_by: ::hud::MovedBy,
-    facing: ::hud::Facing,
+    facing: types::Facing,
+    position: Pair<u16>,
     countdown: ::hud::CountdownInputs,
 }
 
@@ -230,6 +231,7 @@ impl HudNeighbours {
             muted_by: hud::muted_by(&end.wram)?,
             moved_by: hud::moved_by(&start.wram)?,
             facing: hud::facing(&start.wram)?,
+            position: hud::position(&start.wram)?,
             countdown: hud::countdown_inputs(&start.wram, &end.wram)?,
         })
     }
@@ -384,21 +386,33 @@ impl InputTape {
             borrowed: game::production::Borrowed {
                 connected: Some(production::FrameInput {
                     inputs: &current.movement,
-                    map: Some(map::Inputs {
+                    map: Some(map::MapFrame {
+                        hud: ::hud::FrameInputs {
+                            frame: ::hud::FrameCount(map.frame_count),
+                            stock_at_start: neighbours.stock_at_start,
+                            moved_by: neighbours.moved_by,
+                            controls: ::hud::Controls {
+                                select: ::hud::SelectButton::NotPressed,
+                                cancel: ::hud::CancelButton::NotPressed,
+                                facing: neighbours.facing,
+                            },
+                            mini_map: ::hud::MiniMapInputs {
+                                runs: true,
+                                turned_on: map.turned_on,
+                                position: neighbours.position,
+                                room: hud::room_from_words(map.room_origin, map.room_size_blocks),
+                                map_collected: map.map_collected,
+                            },
+                            mother_brain_falls: map.mother_brain_falls,
+                            energy: neighbours.status.0,
+                            supplies: neighbours.status.1,
+                            collected: None,
+                            muted_by: neighbours.muted_by,
+                            dropped_before_status_bar: ::hud::Dropped::Nothing,
+                            dropped_after_status_bar: ::hud::Dropped::Nothing,
+                            countdown: neighbours.countdown,
+                        },
                         enabled: map.enabled,
-                        room: hud::room_from_words(map.room_origin, map.room_size_blocks),
-                        frame: ::hud::FrameCount(map.frame_count),
-                        controls: (
-                            ::hud::SelectButton::NotPressed,
-                            ::hud::CancelButton::NotPressed,
-                        ),
-                        moved_by: neighbours.moved_by,
-                        facing: neighbours.facing,
-                        stock_at_start: neighbours.stock_at_start,
-                        status: neighbours.status,
-                        muted_by: neighbours.muted_by,
-                        countdown: neighbours.countdown,
-                        map_collected: map.map_collected,
                         map: self.hud.map_area(map.area)?,
                         pictures: &self.hud.pictures,
                         rules: &self.rules,

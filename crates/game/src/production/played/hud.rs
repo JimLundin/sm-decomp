@@ -2,14 +2,13 @@ use super::{Content, Fault, Rules};
 use crate::production::ridley;
 use actors::ceres::RidleyPlacing;
 use hud::{
-    Ammunition, CancelButton, Controls, Countdown, CountdownInputs, CountdownRuns, Dropped, Energy,
-    FinishedFrames, FrameInputs, FrameOutputs, MiniMapInputs, MovedBy, Mute, NewArea,
-    OutOfPlayInputs, PassageDraws, Reserve, SelectButton, StartTime, Status, StockAtStart,
+    CancelButton, Controls, Countdown, CountdownInputs, CountdownRuns, Dropped, FinishedFrames,
+    FrameInputs, FrameOutputs, MiniMapInputs, MovedBy, Mute, NewArea, OutOfPlayInputs,
+    PassageDraws, SelectButton, StartTime, StockAtStart,
 };
 use player::pose::Action;
 use rooms::doors::Activity;
-use types::supplies::{Ammo, ReserveMode, Supplies};
-use types::{Facing, Pair, Parts};
+use types::{Pair, Parts};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct HudFrame {
@@ -55,14 +54,13 @@ impl super::State {
         content: &Content,
         rules: &Rules,
     ) -> Result<(hud::HudState, FrameOutputs), Fault> {
-        let status =
-            status(health.energy.whole, &self.progress.inventory.supplies).ok_or(Fault::Hud)?;
         let mut hud_state = self.hud.clone();
         let outputs = hud_state
             .frame_of_play(
                 &rules.hud,
                 &content.hud,
-                &hud_inputs(hud, self, samus, after_moves, status, content),
+                &content.map,
+                &hud_inputs(hud, self, samus, after_moves, health.energy.whole),
             )
             .map_err(|_| Fault::Hud)?;
         if let Some(input) = unproduced(hud.stock_at_start, &outputs) {
@@ -140,48 +138,13 @@ pub(super) fn out_of_play(report: &rooms::doors::Report) -> OutOfPlayInputs<'_> 
     }
 }
 
-pub(in crate::production) fn status(
-    energy: types::WholeEnergy,
-    supplies: &Supplies,
-) -> Option<Status> {
-    let ammunition = Ammunition::new(enum_map::EnumMap::from_fn(|ammo| {
-        let kind = match ammo {
-            hud::Ammo::Missiles => Ammo::Missiles,
-            hud::Ammo::SuperMissiles => Ammo::SuperMissiles,
-            hud::Ammo::PowerBombs => Ammo::PowerBombs,
-        };
-        let stock = supplies.ammunition[kind];
-        hud::Stock {
-            count: stock.count,
-            capacity: stock.capacity,
-        }
-    }))?;
-    let mode = if supplies.reserve.mode == ReserveMode::Automatic {
-        hud::ReserveMode::Auto
-    } else {
-        hud::ReserveMode::Manual
-    };
-    Some(Status {
-        energy: Energy {
-            now: energy.get(),
-            capacity: supplies.energy_capacity.get(),
-        },
-        reserve: Reserve {
-            energy: supplies.reserve.energy.get(),
-            mode,
-        },
-        ammunition,
-    })
-}
-
-fn hud_inputs<'a>(
+fn hud_inputs(
     hud: &HudFrame,
     state: &super::State,
     samus: &player::movement::Samus,
     after_moves: types::Position,
-    status: Status,
-    content: &'a Content,
-) -> FrameInputs<'a> {
+    energy: types::WholeEnergy,
+) -> FrameInputs {
     let (select, cancel) = hud.buttons;
     let pose = samus.pose;
     FrameInputs {
@@ -195,7 +158,7 @@ fn hud_inputs<'a>(
         controls: Controls {
             select,
             cancel,
-            facing: facing(state.samus.movement.pose.facing),
+            facing: state.samus.movement.pose.facing,
         },
         mini_map: MiniMapInputs {
             runs: MINI_MAP_RUNS,
@@ -205,11 +168,11 @@ fn hud_inputs<'a>(
                 y: after_moves.y.pixel().0,
             },
             room: state.passage.map_room,
-            map: &content.map,
             map_collected: hud.map_collected,
         },
         mother_brain_falls: false,
-        status,
+        energy,
+        supplies: state.progress.inventory.supplies,
         collected: None,
         muted_by: match pose.action {
             Action::Spinning => Some(Mute::SpinJump),
@@ -238,13 +201,6 @@ fn hud_inputs<'a>(
             start: hud.countdown_starts,
             finished: FinishedFrames(state.frame.finished_frames),
         },
-    }
-}
-
-pub(in crate::production) const fn facing(facing: Facing) -> hud::Facing {
-    match facing {
-        Facing::Screen => hud::Facing::Screen,
-        Facing::Left | Facing::Right => hud::Facing::Away,
     }
 }
 

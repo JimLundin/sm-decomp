@@ -60,8 +60,6 @@ impl LockedHud {
             return Err(Fault::Hud);
         }
         let ordinary = &bar.ordinary;
-        let status =
-            crate::production::played::hud::status(bar.energy, &bar.supplies).ok_or(Fault::Hud)?;
         let frame = FrameInputs {
             frame: FrameCount(bar.frame.0),
             stock_at_start: content.stock,
@@ -69,7 +67,7 @@ impl LockedHud {
             controls: Controls {
                 select: SelectButton::NotPressed,
                 cancel: CancelButton::NotPressed,
-                facing: crate::production::played::hud::facing(ordinary.facing),
+                facing: ordinary.facing,
             },
             mini_map: MiniMapInputs {
                 runs: ordinary.mini_map_runs,
@@ -79,11 +77,11 @@ impl LockedHud {
                     y: ordinary.position.y.0,
                 },
                 room: content.room,
-                map: &content.map,
                 map_collected: content.map_collected,
             },
             mother_brain_falls: false,
-            status,
+            energy: bar.energy,
+            supplies: bar.supplies,
             collected: None,
             muted_by: None,
             dropped_before_status_bar: Dropped::Nothing,
@@ -96,7 +94,7 @@ impl LockedHud {
         };
         let out = self
             .model
-            .frame_of_play(&content.rules, &content.pictures, &frame)
+            .frame_of_play(&content.rules, &content.pictures, &content.map, &frame)
             .map_err(|_| Fault::Timer)?;
         if let Some(input) = crate::production::played::hud::unproduced(content.stock, &out) {
             return Err(Fault::HudInput(input));
