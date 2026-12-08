@@ -1,8 +1,8 @@
 use crate::reader::{Place, Reader, Refused, Why};
 use crate::rom::Lorom;
 use data::assets::flight::{
-    Drift, Drifter, Keystroke, LabelPlace, LabelProgram, Look, PieceOffset, PlaneAngle, PlaneZoom,
-    RushSpeed, Scene, SceneSetup, SceneTurn, SpriteArt, SpriteLooks, SpritePictures,
+    Drift, Drifter, Keystroke, LabelPlace, LabelProgram, PlaneAngle, PlaneZoom, RushSpeed, Scene,
+    SceneSetup, SceneTurn, SpriteColourRow, SpriteColourRows, SpriteFigure, SpriteLooks,
     SpritePlacement, SpriteWrap, TypedLetter, VortexLook, VortexProgram, WholePlace,
 };
 use data::spritemap::Spritemap;
@@ -120,13 +120,15 @@ pub fn import(rom: Lorom<'_>) -> Result<Scene, Refused> {
             *sprite = Some(placement(read.record(&name), placed.place, placed.drift)?);
         }
     }
+    let pictures = sprite_pictures(rom)?;
     Ok(Scene {
         origin,
         setup,
         turn,
         label: label(read.record("Ceres flight label"))?,
         vortex: vortex(read.record("Ceres flight vortex program"))?,
-        looks: looks(read.record("Ceres flight drawings"), &sprite_pictures(rom)?)?,
+        looks: looks(read.record("Ceres flight drawings"), &pictures)?,
+        colours: colours(&pictures),
     })
 }
 
@@ -138,22 +140,46 @@ fn placement(read: Reader<'_>, at: [u16; 2], routine: u16) -> Result<SpritePlace
     })
 }
 
+struct SpriteArt {
+    map: Spritemap,
+    colours: SpriteColourRow,
+}
+
+struct SpritePictures {
+    rushing: SpriteArt,
+    large_asteroids: SpriteArt,
+    station: SpriteArt,
+    small_asteroids: SpriteArt,
+    vortex: SpriteArt,
+    distant_stars: SpriteArt,
+    alternate_vortex: Spritemap,
+}
+
+impl SpritePictures {
+    const fn drifting(&self, kind: Drifter) -> &SpriteArt {
+        match kind {
+            Drifter::Station => &self.station,
+            Drifter::SmallAsteroids => &self.small_asteroids,
+            Drifter::LargeAsteroids => &self.large_asteroids,
+            Drifter::DistantStars => &self.distant_stars,
+        }
+    }
+
+    const fn vortex_look(&self, look: VortexLook) -> &Spritemap {
+        match look {
+            VortexLook::First => &self.vortex.map,
+            VortexLook::Second => &self.alternate_vortex,
+        }
+    }
+}
+
 fn looks(read: Reader<'_>, pictures: &SpritePictures) -> Result<SpriteLooks, Refused> {
-    let look = |map: &Spritemap| -> Result<Look, Refused> {
-        map.entries
-            .iter()
-            .map(|entry| {
-                PieceOffset::new(entry.x, entry.y.cast_signed())
-                    .ok_or_else(|| read.refused(Why::Layout))
-            })
-            .collect::<Result<_, _>>()
-            .map(Look)
-    };
-    let mut drifting = EnumMap::default();
+    let look = |map: &Spritemap| map.figure().ok_or_else(|| read.refused(Why::Layout));
+    let mut drifting = EnumMap::from_fn(|_| SpriteFigure::EMPTY);
     for (kind, to) in &mut drifting {
         *to = look(&pictures.drifting(kind).map)?;
     }
-    let mut vortex = EnumMap::default();
+    let mut vortex = EnumMap::from_fn(|_| SpriteFigure::EMPTY);
     for (shown, to) in &mut vortex {
         *to = look(pictures.vortex_look(shown))?;
     }
@@ -164,7 +190,15 @@ fn looks(read: Reader<'_>, pictures: &SpritePictures) -> Result<SpriteLooks, Ref
     })
 }
 
-pub fn sprite_pictures(rom: Lorom<'_>) -> Result<SpritePictures, Refused> {
+fn colours(pictures: &SpritePictures) -> SpriteColourRows {
+    SpriteColourRows {
+        rushing_stars: pictures.rushing.colours,
+        drifting: EnumMap::from_fn(|kind| pictures.drifting(kind).colours),
+        vortex: pictures.vortex.colours,
+    }
+}
+
+fn sprite_pictures(rom: Lorom<'_>) -> Result<SpritePictures, Refused> {
     let read = Reader::new(rom, "Ceres flight drawings");
     let load_map = |read: Reader<'_>, list, offset| {
         let pointer = read.word(read.advance(Place::new(CODE, list), offset)?)?;
@@ -182,7 +216,8 @@ pub fn sprite_pictures(rom: Lorom<'_>) -> Result<SpritePictures, Refused> {
         }
         Ok(SpriteArt {
             map: load_map(read, list, 2)?,
-            palette: bits.to_le_bytes()[1] >> 1,
+            colours: SpriteColourRow::new(bits.to_le_bytes()[1] >> 1)
+                .ok_or_else(|| read.refused(Why::Layout))?,
         })
     };
     Ok(SpritePictures {
