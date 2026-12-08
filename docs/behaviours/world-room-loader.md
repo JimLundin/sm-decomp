@@ -772,7 +772,7 @@ hold the evidence.
     runs over both frames, inside the passage's contents work, where the player sees nothing.
     The spec places the population whole on the contents call, and LEGACY's "a room's actors
     placed whole" names the difference at those frames. Owner:
-    this spec, with boss-ceres-ridley's S-arrive-ridley-first.
+    this spec, with boss-ceres-ridley's S-arrive-ridley.
 13. Where the run's station stage lives: the loader's turn reads it beside
     `session::progress::Progress`, which holds no stage, and derives
     `actors::ceres::StationProgress` from both at each giving (§4). The engine carries the stage

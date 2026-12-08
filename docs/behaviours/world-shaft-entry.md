@@ -92,13 +92,12 @@ schedule. The haze's colour is the haze's own choice.
 ## Order that matters
 
 Select and build the destination room before running these effects. The shaft's
-view and closed door can already be visible at an interrupted cut while the passage
-is fetching the room's contents. Keep both effects through the rest of that work.
-The slide continues and the block-script turn can retire the placement before the
-passing work finishes. When the setup and the first block-script turn fall on one turn,
-the setup comes first and the placement retires on that turn, with the four cells solid
-[C-seal-and-retire-same-turn]. The destination actors may initialize between the setup
-and the end of the fetch.
+view and closed door are ready with the room's contents, on the passage's contents call
+(world-room-loader's `PassageLoad`), with the destination actors; the frames of that work
+are the slide's, with the room dark, and show neither. The slide continues, and the
+block-script turn retires the placement on the contents call's turn or a later one. When the
+setup and the first block-script turn fall on one turn, the setup comes first and the
+placement retires on that turn, with the four cells solid [C-seal-and-retire-same-turn].
 
 ## Out of scope, and who supplies it
 

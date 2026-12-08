@@ -245,8 +245,8 @@ yet. The engine places the whole population at once, on the passage's contents c
 (world-room-loader's `RoomLoadPlacesActors`, decision 44): those frames are the passage's slide,
 where the actors neither act nor show, so the player sees no difference. The replay compares the
 contents from the contents turn's ready frame on, and no indexed case starts inside that work
-(world-room-loader's decode notes, harness note). boss-ceres-ridley §22 still states a part-way
-placing in increments; that spec follows the loader's reshape (#1450).
+(world-room-loader's decode notes, harness note). boss-ceres-ridley §22 states the leaving and
+the placing whole as well.
 
 ## Ceres Ridley: his body's carry reads nine bits
 
