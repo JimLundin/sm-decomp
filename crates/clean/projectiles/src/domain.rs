@@ -1,3 +1,4 @@
+pub use collision::ShotCount;
 use core::num;
 use enum_map::{Enum, EnumMap};
 use serde::{Deserialize, Serialize};
@@ -62,8 +63,6 @@ pub struct Axes<T> {
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FrameWord(pub u16);
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ShotCount(pub u16);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FixedPosition(pub u32);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -325,11 +324,11 @@ impl ShotState {
             Self::Flying { body, .. } | Self::Impact { body } => Some(body),
         }
     }
-    fn contact_body(&self) -> collision::ShotBody {
+    fn contact_shot(&self) -> collision::ContactShot {
         match self {
-            Self::Free { .. } => collision::ShotBody::Free,
-            Self::Impact { .. } => collision::ShotBody::Impact,
-            Self::Flying { body, consumed } => collision::ShotBody::Power {
+            Self::Free { .. } => collision::ContactShot::Free,
+            Self::Impact { .. } => collision::ContactShot::Impact,
+            Self::Flying { body, consumed } => collision::ContactShot::Power {
                 figure: collision::ContactBox {
                     centre: collision::Centre {
                         x: body.position.x.integer(),
@@ -407,9 +406,8 @@ impl State {
         let shots = ShotSlot::DESCENDING
             .into_iter()
             .rev()
-            .map(|slot| (slot, self.slots[slot].contact_body()));
-        let slot =
-            collision::consumption(conditions, door, collision::ShotCount(self.count.0), shots)?;
+            .map(|slot| (slot, self.slots[slot].contact_shot()));
+        let slot = collision::consumption(conditions, door, self.count, shots)?;
         self.consume(slot);
         Some(slot)
     }
