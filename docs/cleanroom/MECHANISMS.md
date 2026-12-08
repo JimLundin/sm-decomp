@@ -193,7 +193,6 @@ mechanism and removes the copy.
 | `types::ceres_shaft` | boss-ceres-ridley: `ShaftView`, the shaft's turned view | world-shaft-entry, the engine | |
 | `types::file_select` | screens-file-select: `Slot` and the load step | save-files | |
 | `types::item_controls` | samus-intro-turns | the engine | |
-| `types::landing_load` | world-landing-load | screens-blackout hands on `Destination` | |
 | `types::options` | screens-options: the settings, their language and how a file begins | boss-ceres-ridley, save-files, screens-blackout | |
 | `types::playback` | screens-playback | samus-intro-turns | |
 | `types::save_files` | save-files: the control bindings, a map's explored cells and the completion mark | samus-intro-entry, world-intro-rooms, the content data | |
