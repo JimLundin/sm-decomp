@@ -4,9 +4,8 @@ use crate::intent::{BlockLine, BlockLook, LayerExposure, LevelLayer};
 use crate::state::render::BlockPoint;
 use crate::state::video::{Scroll, VramWord};
 use data::assets::tilesets::Tilesets;
-use data::assets::world::DoorRule;
 use data::level::Tile;
-use rooms::doors::{Doors, Passage, Phase};
+use rooms::doors::{Doors, Passage, Phase, WorkFrames};
 use types::{Pair, Parts, Position, Px};
 
 const BLOCK_PIXEL_SHIFT: u32 = 4;
@@ -113,7 +112,7 @@ impl super::State {
         background: BlockPoint,
     ) {
         let room = &self.passage.room;
-        if room.entry.view.affine() && !self.tiled_shaft_exit(content) {
+        if room.entry.view.affine() && !self.shows_the_old_mode() {
             return;
         }
         let Some(looks) = line_looks(room, &content.rooms.tilesets, line, level) else {
@@ -132,18 +131,18 @@ impl super::State {
         );
     }
 
-    fn tiled_shaft_exit(&self, content: &super::Content) -> bool {
+    const fn shows_the_old_mode(&self) -> bool {
         matches!(
             self.passage.doors,
             Doors::Passing(Passage {
-                phase: Phase::BeforeTheSlide(_) | Phase::Arriving { .. },
+                phase: Phase::BeforeTheSlide(_)
+                    | Phase::Arriving {
+                        n: WorkFrames::LOWEST,
+                        ..
+                    },
                 ..
             })
-        ) && self
-            .passage
-            .held()
-            .and_then(|through| content.rooms.world.doorway(through))
-            .is_some_and(|doorway| doorway.rule == DoorRule::FromCeresElevatorShaft)
+        )
     }
 }
 

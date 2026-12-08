@@ -248,9 +248,10 @@ slide, where the actors neither act nor show. The player sees the room only on t
 colours and at the fade in, so sees no difference, as long as the video encoder (E2) keeps the
 original's frame for the tileset's upload: the slide shows the front layer through the HUD's lit
 colours, and an upload on the load's frame would show the next room's tiles two frames of work
-early. From the build frame's cut until the end of
-the original's contents work (the record's door function `$E36E` run, through `$E4A9`'s work),
-the replay leaves uncompared:
+early. The encoder also draws the front layer in the mode the screen shows: the old room's
+until the slide's first frame of work, so the slide into the shaft draws its columns tiled.
+From the build frame's cut until the end of the original's contents work (the record's door
+function `$E36E` run, through `$E4A9`'s work), the replay leaves uncompared:
 - the colours the screen heads for: the room's tile colours until the tiles' frame of work has
   run, and the sprite colours (the species', the families', her suit's, the flashing, common
   and beam sets) until the contents work has laid them;

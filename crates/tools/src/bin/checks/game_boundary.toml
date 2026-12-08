@@ -175,7 +175,7 @@ decisions = 23
 decisions = 3
 
 ["crates/game/src/production/played/room_bg1.rs"]
-decisions = 26
+decisions = 25
 
 ["crates/game/src/production/played/room_palette.rs"]
 decisions = 1
