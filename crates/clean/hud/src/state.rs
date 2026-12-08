@@ -1,7 +1,7 @@
 use enum_map::EnumMap;
+use types::supplies::{Ammo, Selectable};
 
 use crate::countdown::Countdown;
-use crate::item::{Ammo, SelectableItem};
 use crate::map::MapCellSet;
 use crate::tile::HudGrid;
 
@@ -9,19 +9,19 @@ use crate::tile::HudGrid;
 pub struct Shown {
     pub energy: u16,
     pub ammo: EnumMap<Ammo, u16>,
-    pub highlighted: Option<SelectableItem>,
+    pub highlighted: Option<Selectable>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Selection {
     None,
-    Item(SelectableItem),
-    OneShot(SelectableItem),
+    Item(Selectable),
+    OneShot(Selectable),
 }
 
 impl Selection {
     #[must_use]
-    pub const fn item(self) -> Option<SelectableItem> {
+    pub const fn item(self) -> Option<Selectable> {
         match self {
             Self::None => None,
             Self::Item(item) | Self::OneShot(item) => Some(item),
@@ -29,7 +29,7 @@ impl Selection {
     }
 
     #[must_use]
-    pub const fn one_shot(self) -> Option<SelectableItem> {
+    pub const fn one_shot(self) -> Option<Selectable> {
         match self {
             Self::None | Self::Item(_) => None,
             Self::OneShot(item) => Some(item),

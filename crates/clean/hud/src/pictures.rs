@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
+use types::supplies::{Ammo, Selectable};
 use types::{Look, Picture};
 
-use crate::item::{Ammo, SelectableItem};
 use crate::tile::{BLANK_COLOURS, Tile};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
@@ -15,13 +15,13 @@ pub struct Icons {
 
 impl Icons {
     #[must_use]
-    pub fn of(&self, item: SelectableItem) -> [&[Look]; 2] {
+    pub fn of(&self, item: Selectable) -> [&[Look]; 2] {
         match item {
-            SelectableItem::Ammo(Ammo::Missiles) => rows(&self.missiles),
-            SelectableItem::Ammo(Ammo::SuperMissiles) => rows(&self.super_missiles),
-            SelectableItem::Ammo(Ammo::PowerBombs) => rows(&self.power_bombs),
-            SelectableItem::GrappleBeam => rows(&self.grapple_beam),
-            SelectableItem::XRayScope => rows(&self.x_ray_scope),
+            Selectable::Ammo(Ammo::Missiles) => rows(&self.missiles),
+            Selectable::Ammo(Ammo::SuperMissiles) => rows(&self.super_missiles),
+            Selectable::Ammo(Ammo::PowerBombs) => rows(&self.power_bombs),
+            Selectable::GrappleBeam => rows(&self.grapple_beam),
+            Selectable::XRayScope => rows(&self.x_ray_scope),
         }
     }
 }

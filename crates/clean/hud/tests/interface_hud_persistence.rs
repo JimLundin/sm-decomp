@@ -8,13 +8,14 @@
 
 use enum_map::enum_map;
 use hud::{
-    Ammo, Ammunition, BegunCountdown, CancelButton, ColourSet, Controls, Countdown, CountdownAge,
-    CountdownInputs, CountdownPlace, CountdownRuns, Dropped, Energy, Equipped, Facing,
-    FinishedFrames, Flip, FrameCount, FrameInputs, Grid, HerMap, HudEvent, HudGrid, HudPictures,
-    HudState, Icons, Look, MapCellSet, MiniMapInputs, MiniMapPower, MovedBy, Pair, Picture,
-    Reserve, ReserveMode, Room, Rules, SelectButton, SelectableItem, Selection, Shown, StartTime,
-    Status, Stock, StockAtStart, Tile, TimeLeft, UnsupportedFrame,
+    Ammo, BegunCountdown, CancelButton, ColourSet, Controls, Countdown, CountdownAge,
+    CountdownInputs, CountdownPlace, CountdownRuns, Dropped, Equipped, FinishedFrames, Flip,
+    FrameCount, FrameInputs, Grid, HerMap, HudEvent, HudGrid, HudPictures, HudState, Icons, Look,
+    MapCellSet, MiniMapInputs, MiniMapPower, MovedBy, Pair, Picture, Room, Rules, SelectButton,
+    Selectable, Selection, Shown, StartTime, StockAtStart, Tile, TimeLeft, UnsupportedFrame,
 };
+use types::supplies::{Reserve, ReserveMode, Stock, Supplies};
+use types::{Facing, WholeEnergy};
 
 fn begun() -> Countdown {
     Countdown::Begun(BegunCountdown {
@@ -72,9 +73,9 @@ fn state() -> HudState {
         shown: Shown {
             energy: u16::MAX,
             ammo: enum_map! { Ammo::Missiles => 0, Ammo::SuperMissiles => 999, Ammo::PowerBombs => u16::MAX },
-            highlighted: Some(SelectableItem::XRayScope),
+            highlighted: Some(Selectable::XRayScope),
         },
-        selection: Selection::OneShot(SelectableItem::Ammo(Ammo::Missiles)),
+        selection: Selection::OneShot(Selectable::Ammo(Ammo::Missiles)),
         explored,
         mini_map: MiniMapPower::Off,
         countdown: hud::Countdown::Dormant,
@@ -154,7 +155,7 @@ fn fresh_restoration_continues_with_equal_complete_state_and_events() {
         controls: Controls {
             select: SelectButton::Pressed,
             cancel: CancelButton::Held,
-            facing: Facing::Away,
+            facing: Facing::Left,
         },
         mini_map: MiniMapInputs {
             runs: true,
@@ -164,25 +165,22 @@ fn fresh_restoration_continues_with_equal_complete_state_and_events() {
                 cell: at(32, 30),
                 blocks: Pair { x: 16, y: 16 },
             },
-            map: &map,
             map_collected: true,
         },
         mother_brain_falls: false,
-        status: Status {
-            energy: Energy {
-                now: 349,
-                capacity: 1499,
-            },
+        energy: WholeEnergy::new(349).unwrap(),
+        supplies: Supplies {
+            energy_capacity: WholeEnergy::new(1499).unwrap(),
             reserve: Reserve {
-                energy: 1,
-                mode: ReserveMode::Auto,
+                energy: WholeEnergy::new(1).unwrap(),
+                capacity: WholeEnergy::new(100).unwrap(),
+                mode: ReserveMode::Automatic,
             },
-            ammunition: Ammunition::new(enum_map! {
+            ammunition: enum_map! {
                 Ammo::Missiles => Stock { count: 999, capacity: 999 },
                 Ammo::SuperMissiles => Stock { count: 99, capacity: 99 },
                 Ammo::PowerBombs => Stock { count: 0, capacity: 99 },
-            })
-            .unwrap(),
+            },
         },
         collected: None,
         muted_by: None,
@@ -195,12 +193,14 @@ fn fresh_restoration_continues_with_equal_complete_state_and_events() {
         },
     };
     let rules = Rules::reference();
-    let outputs = control.frame_of_play(&rules, &pictures, &inputs).unwrap();
+    let outputs = control
+        .frame_of_play(&rules, &pictures, &map, &inputs)
+        .unwrap();
     assert_eq!(
-        restored.frame_of_play(&rules, &pictures, &inputs),
+        restored.frame_of_play(&rules, &pictures, &map, &inputs),
         Ok(outputs.clone())
     );
-    let super_missiles = SelectableItem::Ammo(Ammo::SuperMissiles);
+    let super_missiles = Selectable::Ammo(Ammo::SuperMissiles);
     assert_eq!(
         outputs.events,
         vec![
@@ -222,18 +222,18 @@ fn fresh_restoration_continues_with_equal_complete_state_and_events() {
     inputs.mini_map.room.cell = at(63, 30);
     let restored = &mut restore(restored);
     assert_eq!(
-        restored.frame_of_play(&rules, &pictures, &inputs),
-        control.frame_of_play(&rules, &pictures, &inputs)
+        restored.frame_of_play(&rules, &pictures, &map, &inputs),
+        control.frame_of_play(&rules, &pictures, &map, &inputs)
     );
     assert_eq!(*restored, control);
 }
 
-fn check_switch_outcome(outcome: hud::ItemControlOutcome, after: SelectableItem) {
+fn check_switch_outcome(outcome: hud::ItemControlOutcome, after: Selectable) {
     assert_eq!(
         outcome,
         hud::ItemControlOutcome::Ran(hud::ItemControlAnswer {
             eligible: true,
-            before: Some(SelectableItem::Ammo(Ammo::Missiles)),
+            before: Some(Selectable::Ammo(Ammo::Missiles)),
             after: Some(after),
         })
     );
@@ -255,7 +255,7 @@ fn a_start_on_a_frame_that_only_shows_the_countdown_is_refused_before_any_effect
         controls: Controls {
             select: SelectButton::Pressed,
             cancel: CancelButton::NotPressed,
-            facing: Facing::Away,
+            facing: Facing::Left,
         },
         mini_map: MiniMapInputs {
             runs: true,
@@ -265,25 +265,22 @@ fn a_start_on_a_frame_that_only_shows_the_countdown_is_refused_before_any_effect
                 cell: at(10, 10),
                 blocks: Pair { x: 16, y: 16 },
             },
-            map: &map,
             map_collected: false,
         },
         mother_brain_falls: false,
-        status: Status {
-            energy: Energy {
-                now: 7,
-                capacity: 99,
-            },
+        energy: WholeEnergy::new(7).unwrap(),
+        supplies: Supplies {
+            energy_capacity: WholeEnergy::new(99).unwrap(),
             reserve: Reserve {
-                energy: 0,
-                mode: ReserveMode::Auto,
+                energy: WholeEnergy::ZERO,
+                capacity: WholeEnergy::new(100).unwrap(),
+                mode: ReserveMode::Automatic,
             },
-            ammunition: Ammunition::new(enum_map! {
+            ammunition: enum_map! {
                 Ammo::Missiles => Stock { count: 5, capacity: 5 },
                 Ammo::SuperMissiles => Stock { count: 5, capacity: 5 },
                 Ammo::PowerBombs => Stock { count: 5, capacity: 5 },
-            })
-            .unwrap(),
+            },
         },
         collected: None,
         muted_by: None,
@@ -296,7 +293,7 @@ fn a_start_on_a_frame_that_only_shows_the_countdown_is_refused_before_any_effect
         },
     };
     assert_eq!(
-        hud.frame_of_play(&Rules::reference(), &pictures(), &inputs),
+        hud.frame_of_play(&Rules::reference(), &pictures(), &map, &inputs),
         Err(UnsupportedFrame::StartWhileOnlyShown)
     );
     assert_eq!(hud, before);

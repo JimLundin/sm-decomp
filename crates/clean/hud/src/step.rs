@@ -3,6 +3,7 @@ use types::item_controls::{ItemControlOutcome, ItemControls};
 use crate::countdown::{CountdownAnswer, CountdownPicture, UnsupportedFrame};
 use crate::events::HudEvent;
 use crate::inputs::{FrameInputs, NewArea, OutOfPlayInputs};
+use crate::map::HerMap;
 use crate::pictures::HudPictures;
 use crate::rules::Rules;
 use crate::state::{HudState, Selection};
@@ -20,7 +21,8 @@ impl HudState {
         &mut self,
         rules: &Rules,
         pictures: &HudPictures,
-        inputs: &FrameInputs<'_>,
+        map: &HerMap,
+        inputs: &FrameInputs,
     ) -> Result<FrameOutputs, UnsupportedFrame> {
         let countdown = self.countdown.play(inputs.countdown, inputs.moved_by)?;
         let (item_control_outcome, switched) = self.selection.run_item_controls(
@@ -30,7 +32,7 @@ impl HudState {
             inputs.stock_at_start,
         );
         let selection_after_controls = self.selection;
-        self.mini_map_turn(rules, pictures, inputs);
+        self.mini_map_turn(rules, pictures, map, inputs);
         self.selection.apply_drop(inputs.dropped_before_status_bar);
         let click = self.draw_status_bar(rules, pictures, inputs);
         self.selection.apply_drop(inputs.dropped_after_status_bar);

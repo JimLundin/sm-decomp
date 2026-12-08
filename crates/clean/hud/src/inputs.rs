@@ -1,74 +1,14 @@
 use enum_map::EnumMap;
-use types::Pair;
+use types::supplies::{Ammo, Selectable, Supplies};
+use types::{Facing, Pair, WholeEnergy};
 
 use crate::countdown::{CountdownInputs, PassageDraws};
 use crate::grid::Place;
-use crate::her_control::{Facing, MovedBy};
-use crate::item::{Ammo, SelectableItem};
-use crate::map::{HerMap, MapCellSet};
+use crate::her_control::MovedBy;
+use crate::map::MapCellSet;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct FrameCount(pub u8);
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Energy {
-    pub now: u16,
-    pub capacity: u16,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum ReserveMode {
-    Auto,
-    Manual,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Reserve {
-    pub energy: u16,
-    pub mode: ReserveMode,
-}
-
-const fn largest_allowed(ammo: Ammo) -> u16 {
-    match ammo {
-        Ammo::Missiles => 999,
-        Ammo::SuperMissiles | Ammo::PowerBombs => 99,
-    }
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
-pub struct Stock {
-    pub count: u16,
-    pub capacity: u16,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Ammunition(EnumMap<Ammo, Stock>);
-
-impl Ammunition {
-    #[must_use]
-    pub fn new(stocks: EnumMap<Ammo, Stock>) -> Option<Self> {
-        stocks
-            .iter()
-            .all(|(ammo, stock)| stock.count.max(stock.capacity) <= largest_allowed(ammo))
-            .then_some(Self(stocks))
-    }
-
-    #[must_use]
-    pub fn of(&self, ammo: Ammo) -> &Stock {
-        &self.0[ammo]
-    }
-
-    pub fn stocks(&self) -> impl Iterator<Item = (Ammo, &Stock)> {
-        self.0.iter()
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Status {
-    pub energy: Energy,
-    pub reserve: Reserve,
-    pub ammunition: Ammunition,
-}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Equipped {
@@ -84,11 +24,11 @@ pub struct StockAtStart {
 
 impl StockAtStart {
     #[must_use]
-    pub fn has(&self, item: SelectableItem) -> bool {
+    pub fn has(&self, item: Selectable) -> bool {
         match item {
-            SelectableItem::Ammo(ammo) => self.counts[ammo] != 0,
-            SelectableItem::GrappleBeam => self.equipped.grapple_beam,
-            SelectableItem::XRayScope => self.equipped.x_ray_scope,
+            Selectable::Ammo(ammo) => self.counts[ammo] != 0,
+            Selectable::GrappleBeam => self.equipped.grapple_beam,
+            Selectable::XRayScope => self.equipped.x_ray_scope,
         }
     }
 }
@@ -128,12 +68,11 @@ pub struct Room {
 }
 
 #[derive(Clone, Copy, Debug)]
-pub struct MiniMapInputs<'map> {
+pub struct MiniMapInputs {
     pub runs: bool,
     pub turned_on: bool,
     pub position: Pair<u16>,
     pub room: Room,
-    pub map: &'map HerMap,
     pub map_collected: bool,
 }
 
@@ -145,15 +84,16 @@ pub enum Dropped {
 }
 
 #[derive(Clone, Copy, Debug)]
-pub struct FrameInputs<'map> {
+pub struct FrameInputs {
     pub frame: FrameCount,
     pub stock_at_start: StockAtStart,
     pub moved_by: MovedBy,
     pub controls: Controls,
-    pub mini_map: MiniMapInputs<'map>,
+    pub mini_map: MiniMapInputs,
     pub mother_brain_falls: bool,
-    pub status: Status,
-    pub collected: Option<SelectableItem>,
+    pub energy: WholeEnergy,
+    pub supplies: Supplies,
+    pub collected: Option<Selectable>,
     pub muted_by: Option<Mute>,
     pub dropped_before_status_bar: Dropped,
     pub dropped_after_status_bar: Dropped,

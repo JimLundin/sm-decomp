@@ -1,7 +1,7 @@
 use types::Look;
+use types::supplies::{Ammo, Selectable};
 
 use crate::grid::{Place, at, plus};
-use crate::item::{Ammo, SelectableItem};
 
 pub const TANKS: [Place; 14] = [
     at(1, 1),
@@ -36,13 +36,13 @@ pub const fn ammo_digits(ammo: Ammo) -> &'static [Place] {
 
 pub const RESERVE_SIGN: Place = at(8, 0);
 
-pub const fn icon_top_left(item: SelectableItem) -> Place {
+pub const fn icon_top_left(item: Selectable) -> Place {
     match item {
-        SelectableItem::Ammo(Ammo::Missiles) => at(10, 0),
-        SelectableItem::Ammo(Ammo::SuperMissiles) => at(14, 0),
-        SelectableItem::Ammo(Ammo::PowerBombs) => at(17, 0),
-        SelectableItem::GrappleBeam => at(20, 0),
-        SelectableItem::XRayScope => at(23, 0),
+        Selectable::Ammo(Ammo::Missiles) => at(10, 0),
+        Selectable::Ammo(Ammo::SuperMissiles) => at(14, 0),
+        Selectable::Ammo(Ammo::PowerBombs) => at(17, 0),
+        Selectable::GrappleBeam => at(20, 0),
+        Selectable::XRayScope => at(23, 0),
     }
 }
 

@@ -1,7 +1,9 @@
 use serde::{Deserialize, Serialize};
+use types::WholeEnergy;
+use types::supplies::Supplies;
 
 use crate::countdown::Countdown;
-use crate::inputs::{Energy, FrameCount};
+use crate::inputs::FrameCount;
 use crate::map::MapCellSet;
 use crate::mini_map::OpeningPreview;
 use crate::pictures::HudPictures;
@@ -31,7 +33,8 @@ impl HudState {
         opening: &OpeningFrame,
         preview: &OpeningPreview,
         frame: FrameCount,
-        fresh_energy: Energy,
+        fresh_energy: WholeEnergy,
+        fresh_supplies: &Supplies,
     ) -> NewFileHud {
         let mut state = Self {
             grid: opening.lower_rows,
@@ -41,7 +44,7 @@ impl HudState {
             mini_map: MiniMapPower::On,
             countdown: Countdown::Dormant,
         };
-        state.energy_gauge(pictures, fresh_energy);
+        state.energy_gauge(pictures, fresh_energy, fresh_supplies);
         state.draw_opening_preview(rules, pictures, preview, frame);
         NewFileHud {
             upper_row: opening.upper_row,
