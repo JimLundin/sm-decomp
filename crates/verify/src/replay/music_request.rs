@@ -3,6 +3,12 @@ use data::assets::music::{SETS, SHARED_TRACKS, rows};
 use sound::{MusicChange, MusicHeard, MusicReply, MusicRequest, MusicSet, MusicTrack};
 use std::borrow::Cow;
 
+pub(super) const READY_IN_SILENCE: MusicReply = MusicReply {
+    waiting: false,
+    set: None,
+    track: MusicHeard::Silence,
+};
+
 const SET_ENTRY: u16 = 0xff00;
 const BEFORE_THE_FIRST_PLACE: u16 = 4;
 const CURRENT_SET: usize = 0x07f3;

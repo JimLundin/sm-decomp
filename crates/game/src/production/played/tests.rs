@@ -52,10 +52,7 @@ fn room() -> passage::Room {
             },
         )
         .unwrap(),
-        music: rooms::doors::RoomMusic {
-            set: None,
-            track: None,
-        },
+        music: passage::NO_MUSIC_NAMED,
     }
 }
 

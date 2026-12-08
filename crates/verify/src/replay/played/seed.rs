@@ -150,10 +150,7 @@ pub(super) fn room(
         content: inputs.geometry.content().clone(),
         enemies: inputs.geometry.enemies().to_vec(),
         camera: connected::camera_room(seed)?,
-        music: rooms::doors::RoomMusic {
-            set: None,
-            track: None,
-        },
+        music: played::passage::NO_MUSIC_NAMED,
     };
     let held = Room {
         inputs,
