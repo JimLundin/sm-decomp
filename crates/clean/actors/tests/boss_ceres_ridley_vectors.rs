@@ -61,7 +61,7 @@ use actors::ceres::{
 };
 use actors::ceres::{GameFrames, QuakeRequest};
 use enum_map::{Enum, enum_map};
-use render::Colour;
+use render::{Colour, SeenColours};
 use serde::Deserialize;
 use types::quake::{QuakeDirection, QuakeDuration, QuakeKind, QuakeReach, QuakeSize};
 use types::{Hit, Pair, Parts, Picture, PushFrames, Px, Side};
@@ -181,7 +181,7 @@ impl VectorFile {
     }
 
     fn later_failures(&self) -> Vec<String> {
-        assert_eq!(self.ridley_picture.len(), 38);
+        assert_eq!(self.ridley_picture.len(), 41);
         assert_eq!(self.fade_steps.len(), 7);
         assert_eq!(self.warning_schedule.len(), 5);
         self.ridley_picture
@@ -1457,6 +1457,7 @@ fn ridley_content(row: &ContentRow) -> RidleyContent {
         .map(|set| BodyColours(core::array::from_fn(|_| numbered_colour(set))))
         .collect();
     RidleyContent {
+        baby_sets: enum_map! { _ => SeenColours::BLACK },
         eye_steps: FadeSets::new(eye_steps).expect("the eye has at least one step"),
         body_sets: FadeSets::new(body_sets).expect("the body has at least one set"),
         flyby: flyby_content(1),
@@ -1727,10 +1728,6 @@ fn check_backdrop(backdrop: actors::ceres::GetawayBackdrop, content: &GetawayCon
         assert_eq!(placement.colours.over, DoorOwner::Doors);
         assert_eq!(placement.colours.colours, ColourSet::Calm);
     }
-    assert_eq!(actors::ceres::GetawayColours::FIRST_INDEX, 1);
-    assert_eq!(backdrop.colours.background_body, content.body_colours);
-    assert_eq!(backdrop.colours.background_walls, content.wall_colours);
-    assert_eq!(backdrop.colours.sprite_walls, content.wall_colours);
 }
 
 fn ridley_run(vector: &Vector) -> RidleyAfter {

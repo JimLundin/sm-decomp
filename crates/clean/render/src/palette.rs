@@ -94,9 +94,9 @@ const LAST_ROW_OF_A_KIND: u16 = 7;
 const SPRITE_ROWS_FROM: usize = 8;
 const BACKGROUND_SETS: usize = 8;
 const BACKGROUND_COLOURS: usize = BACKGROUND_SETS * ROW_COLOURS;
-const SPRITE_SET_FIRST_COLOUR_UNSEEN: usize = 1;
+const SET_FIRST_COLOUR_UNSEEN: usize = 1;
 
-pub const SEEN_COLOURS: usize = ROW_COLOURS - SPRITE_SET_FIRST_COLOUR_UNSEEN;
+pub const SEEN_COLOURS: usize = ROW_COLOURS - SET_FIRST_COLOUR_UNSEEN;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SeenColours(pub [Colour; SEEN_COLOURS]);
@@ -119,6 +119,16 @@ bounded_quantity! {
     pub struct SpriteSet(Bounded<u8, 0, LAST_ROW_OF_A_KIND>) as u8;
 }
 
+bounded_quantity! {
+    pub struct TileSet(Bounded<u8, 0, LAST_ROW_OF_A_KIND>) as u8;
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ActorSet {
+    Sprite(SpriteSet),
+    Tile(TileSet),
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct ActorOwner(pub u16);
 
@@ -138,7 +148,7 @@ pub struct OwnerSets {
     pub suit: SpriteSet,
     pub flashing: SpriteSet,
     pub common: SpriteSet,
-    pub actors_by_number: Vec<SpriteSet>,
+    pub actors_by_number: Vec<ActorSet>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -151,14 +161,20 @@ struct ShownColours {
 }
 
 impl ShownColours {
-    fn of_sprite_set(set: SpriteSet) -> Self {
-        let row = SPRITE_ROWS_FROM.saturating_add(usize::from(set.get()));
+    const fn of_row(row: usize) -> Self {
         Self {
             first: row
                 .saturating_mul(ROW_COLOURS)
-                .saturating_add(SPRITE_SET_FIRST_COLOUR_UNSEEN),
+                .saturating_add(SET_FIRST_COLOUR_UNSEEN),
             span: SEEN_COLOURS,
         }
+    }
+
+    fn of_set(set: ActorSet) -> Self {
+        Self::of_row(match set {
+            ActorSet::Sprite(set) => SPRITE_ROWS_FROM.saturating_add(usize::from(set.get())),
+            ActorSet::Tile(set) => usize::from(set.get()),
+        })
     }
 
     const BACKGROUND_SETS_WHOLE: Self = Self {
@@ -175,16 +191,16 @@ impl OwnerSets {
     fn shown(&self, owner: ColourOwner) -> Result<ShownColours, NoOwnerSet> {
         let set = match owner {
             ColourOwner::Tiles => return Ok(ShownColours::BACKGROUND_SETS_WHOLE),
-            ColourOwner::Beam => Some(self.beam),
-            ColourOwner::Suit => Some(self.suit),
-            ColourOwner::Flashing => Some(self.flashing),
-            ColourOwner::Common => Some(self.common),
-            ColourOwner::Actor(ActorOwner(number)) => {
-                self.actors_by_number.get(usize::from(number)).copied()
-            }
+            ColourOwner::Beam => ActorSet::Sprite(self.beam),
+            ColourOwner::Suit => ActorSet::Sprite(self.suit),
+            ColourOwner::Flashing => ActorSet::Sprite(self.flashing),
+            ColourOwner::Common => ActorSet::Sprite(self.common),
+            ColourOwner::Actor(ActorOwner(number)) => *self
+                .actors_by_number
+                .get(usize::from(number))
+                .ok_or(NoOwnerSet(owner))?,
         };
-        set.map(ShownColours::of_sprite_set)
-            .ok_or(NoOwnerSet(owner))
+        Ok(ShownColours::of_set(set))
     }
 }
 
@@ -200,7 +216,7 @@ impl Palette {
     }
 
     pub fn lay_over_sprite_set(&mut self, set: SpriteSet, colours: &SeenColours) {
-        self.lay_where_shown(ShownColours::of_sprite_set(set), &colours.0);
+        self.lay_where_shown(ShownColours::of_set(ActorSet::Sprite(set)), &colours.0);
     }
 
     fn lay_where_shown(&mut self, ShownColours { first, span }: ShownColours, colours: &[Colour]) {

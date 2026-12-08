@@ -31,6 +31,10 @@ pub struct CeresOwners {
     pub doors: ActorOwner,
     pub his_door: ActorOwner,
     pub baby: ActorOwner,
+    pub ridley: ActorOwner,
+    pub ridley_species: ActorOwner,
+    pub flyby: ActorOwner,
+    pub wall_tiles: ActorOwner,
 }
 
 impl CeresOwners {

@@ -66,7 +66,7 @@ pub use baby::{
     Baby, BabyColours, BabyCry, BabyFigure, BabyLook, BabyRoutine, BabyRun, FidgetFigure,
     GlowFigure,
 };
-pub use colours_where::{PaletteBank, PaletteColours};
+pub use colours_where::colours_where;
 pub use door::{BOX_RADIUS, CeresDoor, DoorKind, OpeningSound, Placement, Run};
 pub use entry::{CeresEntry, DoorEntry, VentMount};
 pub use fade_steps::FadeSteps;
@@ -86,7 +86,7 @@ pub use flyby::{
     FlybyBabyLook, FlybyContent, FlybyFrame, FlybyPath, FlybyTransform, FlybyZoom, GetawayEffects,
     GetawaySound, GetawayView, QuakeRequest,
 };
-pub use getaway::{GetawayBackdrop, GetawayColours, GetawayContent};
+pub use getaway::{GetawayBackdrop, GetawayContent};
 pub use her::Her;
 pub use inputs::{GameFrames, Inputs};
 pub use lights::{BeaconStep, Lights, LightsInputs};

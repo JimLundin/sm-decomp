@@ -14,9 +14,15 @@ use serde::Deserialize;
 use shared_random::RandomNumber;
 use types::{Pair, Side};
 
-const DOORS_OWNER: ActorOwner = ActorOwner(0);
-const HIS_DOOR_OWNER: ActorOwner = ActorOwner(1);
-const BABY_OWNER: ActorOwner = ActorOwner(2);
+pub const CERES_OWNERS: CeresOwners = CeresOwners {
+    doors: ActorOwner(0),
+    his_door: ActorOwner(1),
+    baby: ActorOwner(2),
+    ridley: ActorOwner(3),
+    ridley_species: ActorOwner(4),
+    flyby: ActorOwner(5),
+    wall_tiles: ActorOwner(6),
+};
 const CALM_BASE: u16 = 0x100;
 const ESCAPE_BASE: u16 = 0x200;
 const BABY_BASE: u16 = 0x300;
@@ -137,18 +143,26 @@ struct ReplyRow {
 }
 
 #[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-enum OwnerName {
+pub enum OwnerName {
     Doors,
     HisDoor,
     Baby,
+    Ridley,
+    RidleySpecies,
+    Flyby,
+    WallTiles,
 }
 
 impl OwnerName {
-    const fn owner(self) -> ColourOwner {
+    pub const fn owner(self) -> ColourOwner {
         ColourOwner::Actor(match self {
-            Self::Doors => DOORS_OWNER,
-            Self::HisDoor => HIS_DOOR_OWNER,
-            Self::Baby => BABY_OWNER,
+            Self::Doors => CERES_OWNERS.doors,
+            Self::HisDoor => CERES_OWNERS.his_door,
+            Self::Baby => CERES_OWNERS.baby,
+            Self::Ridley => CERES_OWNERS.ridley,
+            Self::RidleySpecies => CERES_OWNERS.ridley_species,
+            Self::Flyby => CERES_OWNERS.flyby,
+            Self::WallTiles => CERES_OWNERS.wall_tiles,
         })
     }
 }
@@ -186,11 +200,7 @@ fn colour_sets() -> PopulationColourSets {
             baby: seen_set(BABY_BASE),
             his_door: seen_set(DOOR_BASE),
         },
-        owners: CeresOwners {
-            doors: DOORS_OWNER,
-            his_door: HIS_DOOR_OWNER,
-            baby: BABY_OWNER,
-        },
+        owners: CERES_OWNERS,
     }
 }
 
@@ -262,7 +272,7 @@ fn expected_run(row: &ReplyRow, sets: &PopulationColourSets) -> ColourRun {
         (ColoursName::Escape, _) => sets.doors[ColourSet::Escape],
         (ColoursName::RoomContent, OwnerName::Baby) => sets.ridley_room.baby,
         (ColoursName::RoomContent, OwnerName::HisDoor) => sets.ridley_room.his_door,
-        (ColoursName::RoomContent, OwnerName::Doors) => panic!("no room content for the doors"),
+        (ColoursName::RoomContent, owner) => panic!("no room content for {owner:?}"),
         (ColoursName::Black, _) => SeenColours::BLACK,
     };
     ColourRun {

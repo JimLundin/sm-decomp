@@ -16,21 +16,9 @@ pub struct GetawayContent {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct GetawayColours {
-    pub background_body: [Colour; BODY_COLOURS],
-    pub background_walls: [Colour; WALL_COLOURS],
-    pub sprite_walls: [Colour; WALL_COLOURS],
-}
-
-impl GetawayColours {
-    pub const FIRST_INDEX: usize = 1;
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct GetawayBackdrop {
     pub left_wall: Placement,
     pub right_wall: Placement,
-    pub colours: GetawayColours,
 }
 
 impl GetawayContent {
@@ -48,11 +36,6 @@ impl GetawayContent {
                 self.right_wall,
                 Stage::Calm,
             ),
-            colours: GetawayColours {
-                background_body: self.body_colours,
-                background_walls: self.wall_colours,
-                sprite_walls: self.wall_colours,
-            },
         }
     }
 }

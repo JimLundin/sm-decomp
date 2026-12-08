@@ -17,7 +17,7 @@ pub enum BabyLook {
     Third,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
 pub enum BabyColours {
     Glow1,
     Glow2,

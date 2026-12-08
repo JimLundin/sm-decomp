@@ -11,8 +11,8 @@ use actors::{
 use camera::{Heights, ViewPosition};
 use enum_map::EnumMap;
 use render::{
-    ActorOwner, Colour, ColourOwner, OwnerSets, PALETTE_SLOTS, Palette, Palettes, ROW_COLOURS,
-    RowColours, SeenColours, SpriteSet, TileColours,
+    ActorOwner, ActorSet, Colour, ColourOwner, OwnerSets, PALETTE_SLOTS, Palette, Palettes,
+    ROW_COLOURS, RowColours, SeenColours, SpriteSet, TileColours,
 };
 use rooms::doors::{DoorCell, DoorRule, RoomMusic};
 use rooms::intro_rooms::state::{CollisionGrid, DemoPad, GridSize, IntroActor, RoomStart};
@@ -387,7 +387,7 @@ fn owner_sets() -> OwnerSets {
         common: set(COMMON_SET),
         actors_by_number: ACTOR_OWNERS
             .iter()
-            .map(|&(_, number)| set(number))
+            .map(|&(_, number)| ActorSet::Sprite(set(number)))
             .collect(),
     }
 }

@@ -1,19 +1,24 @@
 use core::num::Wrapping;
 use std::collections::BTreeMap;
 
+use actors::ColourRun;
 use actors::ceres::ceres_fight::WingBeat;
 use actors::ceres::{
-    ArtFigure, ArtPiece, BabyLook, BodyPart, BodyShake, BodyShakeFrames, DoorBeside, Drawn,
-    FightColours, FightParts, FightPictureOrder, HisPicture, LinkFigure, PaletteBank, PictureDraw,
-    PictureFigure, PiecePalette, PieceSize, PieceX, RidleyArt, RidleyColours, RidleyLook,
-    RoomAsDrawn, RoomLayerOrder, TIP_LOOKS, TailIntent, TailTipLook, WING_BEATS, WingFigures,
-    WingIntent,
+    ArtFigure, ArtPiece, BabyColours, BabyLook, BodyColours, BodyPart, BodyShake, BodyShakeFrames,
+    CeresDoor, CeresRidley, DoorBeside, DoorKind, Drawn, EyeColours, FadeSets, FightColours,
+    FightParts, FightPictureInputs, FightPictureOrder, FlybyZoom, GetawayBackdrop, GetawayContent,
+    GetawayEffects, GetawayView, HisPicture, LinkFigure, PictureDraw, PictureFigure, PiecePalette,
+    PieceSize, PieceX, RidleyArt, RidleyColours, RidleyContent, RidleyLook, RidleyRun, RoomAsDrawn,
+    RoomLayerOrder, Stage, TIP_LOOKS, TailIntent, TailTipLook, WING_BEATS, WingFigures, WingIntent,
+    colours_where,
 };
 use enum_map::enum_map;
 use render::budget::Placing;
+use render::{Colour, SeenColours};
 use serde::Deserialize;
 use types::{Pair, Px, Side};
 
+use super::population::{CERES_OWNERS, OwnerName};
 use super::source::Source;
 
 #[derive(Deserialize)]
@@ -158,42 +163,25 @@ struct DrawRow {
     pieces: Vec<(i16, i16, String, u8)>,
 }
 
-#[derive(Deserialize, Debug, PartialEq, Eq, Clone, Copy)]
-enum SetName {
-    Baby,
-    Eye,
-    Body,
-    GetawayBody,
-    GetawayWalls,
-    GetawaySpriteWalls,
-    FlybyBody,
-}
-
-const fn colour_set(name: SetName) -> RidleyColours {
-    match name {
-        SetName::Baby => RidleyColours::Baby,
-        SetName::Eye => RidleyColours::Eye,
-        SetName::Body => RidleyColours::Body,
-        SetName::GetawayBody => RidleyColours::GetawayBody,
-        SetName::GetawayWalls => RidleyColours::GetawayWalls,
-        SetName::GetawaySpriteWalls => RidleyColours::GetawaySpriteWalls,
-        SetName::FlybyBody => RidleyColours::FlybyBody,
-    }
-}
-
-#[derive(Deserialize, Debug, PartialEq, Eq, Clone, Copy)]
-enum BankName {
-    Background,
-    Sprite,
-}
-
 #[derive(Deserialize, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct ColourRow {
-    set: SetName,
-    palette: (BankName, u8),
-    first: u8,
-    last: u8,
+    set: RidleyColours,
+    over: OwnerName,
+    colours: Vec<u16>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "PascalCase")]
+struct SetsRow {
+    baby: Option<Vec<u16>>,
+    eye: Option<Vec<u16>>,
+    body: Option<Vec<u16>>,
+    #[serde(default)]
+    eye_steps: Vec<Vec<u16>>,
+    getaway_body: Option<Vec<u16>>,
+    walls: Option<Vec<u16>>,
+    flyby_body: Option<Vec<u16>>,
 }
 
 #[derive(Deserialize, Debug, PartialEq, Eq, Default)]
@@ -236,7 +224,8 @@ pub struct PictureVector {
     baby: Option<PlacedRow<BabyName>>,
     door: Option<DoorRow>,
     order: Option<OrderRow>,
-    colours: Option<Vec<SetName>>,
+    colours: Option<Vec<RidleyColours>>,
+    sets: Option<SetsRow>,
     after: PictureAfter,
 }
 
@@ -313,12 +302,43 @@ fn draw_row(draw: &PictureDraw<&str>) -> DrawRow {
 
 impl PictureVector {
     pub fn check(&self) -> Option<String> {
-        let actual = self
-            .colours
-            .as_ref()
-            .map_or_else(|| self.picture(), |sets| colours_where(sets));
+        if let Some(shown) = &self.colours {
+            return self.check_colours(shown);
+        }
+        let actual = self.picture();
         (actual != self.after)
             .then(|| format!("{}: expected {:?}, got {actual:?}", self.id, self.after))
+    }
+
+    fn check_colours(&self, shown: &[RidleyColours]) -> Option<String> {
+        let sets = self
+            .sets
+            .as_ref()
+            .expect("ColoursWhere's vectors give sets");
+        let content = ridley_content(sets);
+        let run = shown_run(sets, &content);
+        let actual: Vec<(RidleyColours, ColourRun)> = shown
+            .iter()
+            .flat_map(|&set| {
+                colours_where(set, &run, &content, CERES_OWNERS)
+                    .into_iter()
+                    .map(move |laid| (set, laid))
+            })
+            .collect();
+        let expected: Vec<(RidleyColours, ColourRun)> = self
+            .after
+            .colours
+            .iter()
+            .flatten()
+            .map(|row| {
+                let laid = ColourRun {
+                    over: row.over.owner(),
+                    colours: colours(&row.colours),
+                };
+                (row.set, laid)
+            })
+            .collect();
+        (actual != expected).then(|| format!("{}: expected {expected:?}, got {actual:?}", self.id))
     }
 
     fn figure_pieces(&self) -> Vec<(PictureFigure, Vec<ArtPiece<&str>>)> {
@@ -513,29 +533,75 @@ fn art<'a>(
     }
 }
 
-fn colours_where(sets: &[SetName]) -> PictureAfter {
-    let colours = sets
+const BABY_SHOWN: BabyColours = BabyColours::Glow2;
+
+fn colours(row: &[u16]) -> Vec<Colour> {
+    row.iter()
+        .map(|&bits| Colour::new(bits).expect("a set's colour is a colour"))
+        .collect()
+}
+
+fn set<const LENGTH: usize>(row: &[u16]) -> [Colour; LENGTH] {
+    colours(row).try_into().expect("a set has its length")
+}
+
+fn ridley_content(sets: &SetsRow) -> RidleyContent {
+    let stand_in = crate::ridley_content(&crate::stand_in_content());
+    let baby = sets
+        .baby
+        .as_deref()
+        .map_or(SeenColours::BLACK, |row| SeenColours(set(row)));
+    let eye_steps = sets
+        .eye_steps
         .iter()
-        .flat_map(|&set| {
-            colour_set(set)
-                .colours_where()
-                .iter()
-                .map(move |colours| ColourRow {
-                    set,
-                    palette: (
-                        match colours.bank {
-                            PaletteBank::Backgrounds => BankName::Background,
-                            PaletteBank::Pieces => BankName::Sprite,
-                        },
-                        colours.palette,
-                    ),
-                    first: colours.first,
-                    last: colours.last,
-                })
-        })
+        .map(|step| EyeColours(set(step)))
         .collect();
-    PictureAfter {
-        colours: Some(colours),
-        ..PictureAfter::default()
+    let getaway = stand_in.getaway;
+    RidleyContent {
+        baby_sets: enum_map! {
+            shown => if shown == BABY_SHOWN { baby } else { SeenColours::BLACK },
+        },
+        eye_steps: FadeSets::new(eye_steps).unwrap_or_else(|| stand_in.eye_steps.clone()),
+        getaway: GetawayContent {
+            body_colours: sets
+                .getaway_body
+                .as_deref()
+                .map_or(getaway.body_colours, set),
+            wall_colours: sets.walls.as_deref().map_or(getaway.wall_colours, set),
+            ..getaway
+        },
+        ..stand_in
+    }
+}
+
+fn shown_run(sets: &SetsRow, content: &RidleyContent) -> RidleyRun {
+    let wall =
+        |side, position| CeresDoor::place(DoorKind::GetawayWall, side, position, Stage::Calm);
+    let getaway = &content.getaway;
+    let backdrop = (sets.getaway_body.is_some() || sets.walls.is_some()).then(|| GetawayBackdrop {
+        left_wall: wall(Side::Left, getaway.left_wall),
+        right_wall: wall(Side::Right, getaway.right_wall),
+    });
+    let flyby = sets.flyby_body.as_deref().map(|row| GetawayEffects {
+        stage: None,
+        sound: None,
+        push: None,
+        quake: None,
+        view: GetawayView::Flyby {
+            transform: GetawayView::Room.transform(),
+            zoom: FlybyZoom::new(0).expect("no zoom is a zoom"),
+            body_colours: set(row),
+            baby_look: None,
+            wing_look: None,
+        },
+    });
+    let placed = CeresRidley::place(false).expect("placed").ridley;
+    RidleyRun {
+        colours: sets.baby.as_ref().map(|_| BABY_SHOWN),
+        eye_colours: sets.eye.as_deref().map(set).map(EyeColours),
+        body_colours: sets.body.as_deref().map(set).map(BodyColours),
+        backdrop,
+        getaway: flyby,
+        ..crate::picture_turn(placed, FightPictureInputs::LEFT_UNHURT)
     }
 }
