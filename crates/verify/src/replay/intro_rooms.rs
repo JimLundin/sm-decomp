@@ -168,8 +168,12 @@ pub(super) fn room_content(
     rom: &Rom,
 ) -> Result<(rooms::ScopedContent, appearance::Content), Outcome> {
     let assets = super::cartridge::from_rom(rom)?;
-    let rooms = rooms::Content::new(assets.scenes.intro_rooms.clone(), &assets.rooms.slopes)
-        .map_err(|_| data_failure(None, "intro room collision content"))?;
+    let bad = || data_failure(None, "intro room collision content");
+    let intro = &assets.scenes.intro_rooms;
+    let flashbacks = game::content::loader::flashback_rooms(intro).map_err(|_| bad())?;
+    let loader = game::content::loader::loader_content(&assets.rooms, flashbacks, |_| None)
+        .map_err(|_| bad())?;
+    let rooms = rooms::Content::new(intro.clone(), &loader).map_err(|_| bad())?;
     let movement = movement::Content::load(path)?;
     let appearance = appearance::Content::from_rom(rom)?;
     Ok((
@@ -622,13 +626,13 @@ pub(super) fn populated(
         });
     }
     if let Some(room) = room {
-        let [width, height] = content.dimensions(room);
-        actual.push(quantity("intro-room.width", i64::from(width)));
-        actual.push(quantity("intro-room.height", i64::from(height)));
+        let opened = content.opened.of(room);
+        actual.push(quantity("intro-room.width", i64::from(opened.size.columns)));
+        actual.push(quantity("intro-room.height", i64::from(opened.size.rows)));
         actual.push(Observation {
             field: "intro-room.populated".to_owned(),
-            bytes: content
-                .populated(room)
+            bytes: opened
+                .cells
                 .iter()
                 .flat_map(|cell| cell::word(cell.kind, cell.look).to_le_bytes())
                 .collect(),
