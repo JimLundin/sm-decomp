@@ -320,8 +320,6 @@ impl super::State {
         }
     }
 
-    /// The passage's contents call, taken whole on this State as a passage frame takes it: the
-    /// room's actors, their colours and the escape shaft arrive together.
     pub fn take_contents_call(&mut self, content: &Content) -> Result<(), Fault> {
         let report = rooms::doors::Report {
             call: Some(rooms::doors::RoomCall::FetchContents),

@@ -458,7 +458,7 @@ impl<'a> Run<'a> {
                 &format!("room content {}", crate::replay::failure_text(&fault)),
             )
         })?;
-        if room.contents.is_some() {
+        if room.load_inside_contents.is_some() {
             state.take_contents_call(&played).map_err(|fault| {
                 data_failure(
                     None,
@@ -518,7 +518,7 @@ impl<'a> Run<'a> {
             progress,
             passage: played::passage::State {
                 doors: pending.map_or(Doors::Play, |seed| Doors::Passing(seed.passage)),
-                load: room.contents,
+                load: room.load_inside_contents,
                 room: seeded,
                 station: seed::station_selector(&seed.wram)?,
                 map_room,
