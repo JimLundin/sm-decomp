@@ -1,6 +1,6 @@
 use super::{Begun, Readiness, State};
-use crate::production::played::passage::{PassageAudio, Passing};
-use crate::production::played::tests::{content, hud_frame, inputs, rules, state};
+use crate::production::played::passage::Passing;
+use crate::production::played::tests::{content, hud_frame, inputs, passing, rules, state};
 use core::num::Wrapping;
 use render::light::{Level, ScreenLight};
 use scenes::arrival::state::{ArrivalStage, ArrivalState, StatusBarWait};
@@ -25,20 +25,11 @@ fn frame(
     start: Readiness,
 ) {
     let passing = Passing {
-        enemy_tiles: crate::production::played::passage::EnemyTileTransfer::Waiting,
-        shaft_background: crate::production::played::room_tiles::ShaftBackground::Pending,
-        shaft_raster: crate::production::played::passage::ShaftRaster::Pending,
-        room_hdma: crate::production::played::passage::RoomHdma::Hold,
         work_begun,
         work_done,
         publishes: work_done,
-        audio: PassageAudio {
-            shaft_reply: None,
-            sounds_sent: true,
-            music: crate::production::played::tests::MUSIC_READY,
-        },
-        random: None,
         start,
+        ..passing()
     };
     state
         .step(
@@ -75,20 +66,8 @@ fn room_setup_publishes_once_and_leaves_state_when_the_hud_provider_is_missing()
     state.health.energy.whole = types::WholeEnergy::new(81).unwrap();
     let rules = rules();
     let mut passing = Passing {
-        enemy_tiles: crate::production::played::passage::EnemyTileTransfer::Waiting,
-        shaft_background: crate::production::played::room_tiles::ShaftBackground::Pending,
-        shaft_raster: crate::production::played::passage::ShaftRaster::Pending,
-        room_hdma: crate::production::played::passage::RoomHdma::Hold,
-        work_begun: true,
-        work_done: true,
-        publishes: true,
-        audio: PassageAudio {
-            shaft_reply: None,
-            sounds_sent: true,
-            music: crate::production::played::tests::MUSIC_READY,
-        },
-        random: None,
         start: Readiness::FinalMusicWait,
+        ..passing()
     };
     assert!(
         state
@@ -159,20 +138,8 @@ fn as_the_start_is_ready_she_arrives_on_the_pad_with_her_suits_colours_and_the_f
     arriving.palette.target.0 = [render::Colour::new(0x7fff).unwrap(); render::PALETTE_SLOTS];
     arriving.arrival.arrival.status_bar = StatusBarWait::Up;
     let passing = Passing {
-        enemy_tiles: crate::production::played::passage::EnemyTileTransfer::Waiting,
-        shaft_background: crate::production::played::room_tiles::ShaftBackground::Pending,
-        shaft_raster: crate::production::played::passage::ShaftRaster::Pending,
-        room_hdma: crate::production::played::passage::RoomHdma::Hold,
-        work_begun: true,
-        work_done: true,
-        publishes: true,
-        audio: PassageAudio {
-            shaft_reply: None,
-            sounds_sent: true,
-            music: crate::production::played::tests::MUSIC_READY,
-        },
-        random: None,
         start: Readiness::Ready,
+        ..passing()
     };
     arriving
         .step(
@@ -229,20 +196,8 @@ fn while_the_pad_holds_her_from_her_creation_no_body_of_hers_is_read() {
     let mut arriving = preparing();
     arriving.arrival.arrival.status_bar = StatusBarWait::Up;
     let mut passing = Passing {
-        enemy_tiles: crate::production::played::passage::EnemyTileTransfer::Waiting,
-        shaft_background: crate::production::played::room_tiles::ShaftBackground::Pending,
-        shaft_raster: crate::production::played::passage::ShaftRaster::Pending,
-        room_hdma: crate::production::played::passage::RoomHdma::Hold,
-        work_begun: true,
-        work_done: true,
-        publishes: true,
-        audio: PassageAudio {
-            shaft_reply: None,
-            sounds_sent: true,
-            music: crate::production::played::tests::MUSIC_READY,
-        },
-        random: None,
         start: Readiness::Ready,
+        ..passing()
     };
     let step = |state: &mut crate::production::played::State, passing: &Passing| {
         state.step(
