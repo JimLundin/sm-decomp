@@ -23,8 +23,8 @@ use data::assets::world::rooms::{
     MORPH_BALL_ROOM,
 };
 use data::assets::world::{
-    self, Arrival, Back, CeresVentFacing, Conditional, DoorRule, Doorway, Heading, Item, MapPlace,
-    Pair, Room, RoomSetup, ScreenCoordinate, Version, World,
+    self, Arrival, Back, Conditional, DoorRule, Doorway, Heading, Item, MapPlace, Pair, Room,
+    RoomSetup, ScreenCoordinate, VentMount, Version, World,
 };
 use data::id::{RoomId, TilesetId};
 use data::level::{Block, BlockKind};
@@ -443,12 +443,7 @@ fn holds_mounted_vents(room: &Room) -> bool {
         .map(|entry| &entry.version)
         .chain(std::iter::once(&room.default))
         .flat_map(|version| &version.ceres_vents)
-        .any(|vent| {
-            matches!(
-                vent.facing,
-                CeresVentFacing::ShaftLeft | CeresVentFacing::ShaftRight
-            )
-        })
+        .any(|vent| matches!(vent.mount, VentMount::ShaftLeft | VentMount::ShaftRight))
 }
 
 fn room_refusal(room: RoomId, record: &str, why: Why) -> Refused {

@@ -406,7 +406,7 @@ fn each_doorway_names_the_rule_its_door_code_runs() {
     );
 }
 
-fn vented(facing: world::CeresVentFacing) -> Version {
+fn vented(mount: world::VentMount) -> Version {
     Version {
         level: Vec::new(),
         scrolls: Vec::new(),
@@ -420,7 +420,7 @@ fn vented(facing: world::CeresVentFacing) -> Version {
         ceres_ridley: None,
         ceres_vents: vec![world::CeresVentPlacement {
             slot: 0,
-            facing,
+            mount,
             position: Pair {
                 x: core::num::Wrapping(0),
                 y: core::num::Wrapping(0),
@@ -431,7 +431,7 @@ fn vented(facing: world::CeresVentFacing) -> Version {
     }
 }
 
-fn shaft(escape: world::CeresVentFacing, ways_in: &[(DoorwayId, DoorRule)]) -> World {
+fn shaft(escape: world::VentMount, ways_in: &[(DoorwayId, DoorRule)]) -> World {
     let room = Room {
         id: CERES_ELEVATOR_ROOM,
         place: MapPlace {
@@ -450,7 +450,7 @@ fn shaft(escape: world::CeresVentFacing, ways_in: &[(DoorwayId, DoorRule)]) -> W
             condition: world::Condition::PowerBombs,
             version: vented(escape),
         }],
-        default: vented(world::CeresVentFacing::Up),
+        default: vented(world::VentMount::Facing(world::VentFacing::Up)),
     };
     let doorway = |&(id, rule): &(DoorwayId, DoorRule)| Doorway {
         id,
@@ -489,7 +489,7 @@ fn starts_by(door: Option<u16>) -> data::assets::start::Starts {
 #[test]
 fn a_room_with_mounted_vents_is_entered_only_by_the_shafts_entry_rule() {
     let entry = (FALLING_TILE_TO_ELEVATOR, DoorRule::ToCeresElevatorShaft);
-    let by_rule = shaft(world::CeresVentFacing::ShaftLeft, &[entry]);
+    let by_rule = shaft(world::VentMount::ShaftLeft, &[entry]);
     assert_eq!(
         check_mounted_vents(&by_rule, &starts_by(Some(0xab58))),
         Ok(())
@@ -500,7 +500,7 @@ fn a_room_with_mounted_vents_is_entered_only_by_the_shafts_entry_rule() {
         Why::Layout,
     ));
     let by_other_door = shaft(
-        world::CeresVentFacing::ShaftRight,
+        world::VentMount::ShaftRight,
         &[entry, (ELEVATOR_TO_FALLING_TILE, DoorRule::Nothing)],
     );
     assert_eq!(
@@ -521,7 +521,7 @@ fn a_room_with_mounted_vents_is_entered_only_by_the_shafts_entry_rule() {
 #[test]
 fn a_room_without_mounted_vents_may_be_entered_any_way() {
     let unmounted = shaft(
-        world::CeresVentFacing::Left,
+        world::VentMount::Facing(world::VentFacing::Left),
         &[(FALLING_TILE_TO_ELEVATOR, DoorRule::Nothing)],
     );
     assert_eq!(check_mounted_vents(&unmounted, &starts_by(None)), Ok(()));
