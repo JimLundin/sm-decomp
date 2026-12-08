@@ -68,15 +68,20 @@ fn an_adjusted_origin_reaches_the_station_tiles(rom: &std::path::Path) {
         .unwrap();
     let image = Rom::new(std::fs::read(rom).unwrap()).unwrap();
     let assets = crate::replay::cartridge::from_rom(&image).unwrap();
-    let mut scene = assets.scenes.flight.clone();
+    let mut scene = assets.scenes.flight;
     scene.origin = Pair { x, y };
-    let pictures = &assets.looks.flight;
     let mut state = State::begins();
     let mut video = Video::default();
     let report = (0..802)
         .find_map(|_| {
-            let report = step(&mut state, &scene, &NONE_WAITS, Rules::REFERENCE);
-            flight::publish(&mut video, &report, pictures).unwrap();
+            let report = step(
+                &mut state,
+                &scene,
+                &NONE_WAITS,
+                Rules::REFERENCE,
+                render::budget::Rules::REFERENCE,
+            );
+            flight::publish(&mut video, &report).unwrap();
             (report.view == FlightView::StationTiles).then_some(report)
         })
         .unwrap();
