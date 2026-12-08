@@ -3,7 +3,7 @@ use types::{Buttons, Item, Parity, Set};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CameraInputs {
-    pub screens: Vec<Screen>,
+    pub screens: Vec<types::ScreenKind>,
     pub size: [u16; 2],
     pub heights: [u16; 2],
 }
@@ -11,22 +11,7 @@ pub struct CameraInputs {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CameraFrame {
     pub time_stopped: bool,
-    pub lead_set: Option<Lead>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Screen {
-    Open,
-    Closed,
-    Short,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Lead {
-    Ahead,
-    Left,
-    Right,
-    Near,
+    pub lead_set: Option<camera::LeadSetting>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

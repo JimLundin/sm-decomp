@@ -7,8 +7,7 @@ use player::appearance;
 use player::movement::MovementRules;
 
 use super::{
-    AdmissionFault, AppearanceContent, ProductionFault, Unsupported, animation, camera_semantic,
-    connected, movement,
+    AdmissionFault, AppearanceContent, ProductionFault, Unsupported, animation, connected, movement,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
@@ -207,7 +206,7 @@ fn step(
                 return Err(ProductionFault::WrongScope);
             };
             let frame = borrowed.camera.ok_or(missing)?;
-            camera_semantic::step(state, &rules.camera, frame);
+            *state = state.step(&rules.camera, frame);
         }
     }
     Ok(())

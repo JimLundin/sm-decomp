@@ -1,6 +1,6 @@
 use super::super::tests::{rules, state};
 use super::passage_lead;
-use crate::production::connected::inputs::{CameraFrame, Lead};
+use crate::production::connected::inputs::CameraFrame;
 use camera::{Camera, LeadSetting, Reading, RememberedPosition, ViewPosition};
 
 fn restored(camera: Camera, lead: LeadSetting, last_read: Reading) -> Camera {
@@ -34,7 +34,7 @@ fn a_passage_loading_the_room_turns_the_lead_back_to_ahead() {
         LeadSetting::KeepLeft
     );
     let boss = CameraFrame {
-        lead_set: Some(Lead::Near),
+        lead_set: Some(camera::LeadSetting::Near),
         ..NO_BOSS
     };
     assert_eq!(

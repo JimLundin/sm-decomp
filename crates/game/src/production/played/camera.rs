@@ -13,9 +13,7 @@ impl super::State {
         inputs: CameraFrame,
         rules: &Rules,
     ) -> Camera {
-        let mut camera = self.camera;
-        camera_semantic::step(
-            &mut camera,
+        self.camera.step(
             rules.camera.get(),
             &camera::Frame {
                 samus: seen(her, samus),
@@ -23,8 +21,7 @@ impl super::State {
                 lead: camera_semantic::lead_changes(false, inputs),
                 time_stopped: inputs.time_stopped,
             },
-        );
-        camera
+        )
     }
 }
 

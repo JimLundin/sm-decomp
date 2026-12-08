@@ -1,13 +1,9 @@
 use super::connected::{
     Fault,
-    inputs::{CameraFrame, CameraInputs, Lead, Screen},
+    inputs::{CameraFrame, CameraInputs},
 };
 use core::num::Wrapping;
 use types::Parts;
-
-pub(super) fn step(camera: &mut camera::Camera, rules: &camera::Rules, frame: &camera::Frame<'_>) {
-    *camera = camera.step(rules, frame);
-}
 
 pub(super) fn follow(
     camera: &mut camera::Camera,
@@ -23,17 +19,8 @@ pub(super) fn follow(
     }
     let [width, height] = input.size;
     let [normal, rising] = input.heights;
-    let screens = input
-        .screens
-        .iter()
-        .map(|screen| match screen {
-            Screen::Open => types::ScreenKind::Open,
-            Screen::Closed => types::ScreenKind::Closed,
-            Screen::Short => types::ScreenKind::Short,
-        })
-        .collect();
     let room = camera::Room::new(
-        screens,
+        input.screens.clone(),
         types::Pair {
             x: usize::from(width),
             y: usize::from(height),
@@ -50,19 +37,14 @@ pub(super) fn follow(
         lead: lead_changes(false, input_frame),
         time_stopped: input_frame.time_stopped,
     };
-    step(camera, rules, &frame);
+    *camera = camera.step(rules, &frame);
     Ok(())
 }
 
-pub(super) fn lead_changes(room_built: bool, frame: CameraFrame) -> camera::LeadChanges {
+pub(super) const fn lead_changes(room_built: bool, frame: CameraFrame) -> camera::LeadChanges {
     camera::LeadChanges {
         room_built,
-        boss_sets: frame.lead_set.map(|lead| match lead {
-            Lead::Ahead => camera::LeadSetting::Ahead,
-            Lead::Left => camera::LeadSetting::KeepLeft,
-            Lead::Right => camera::LeadSetting::KeepRight,
-            Lead::Near => camera::LeadSetting::Near,
-        }),
+        boss_sets: frame.lead_set,
     }
 }
 
