@@ -2,7 +2,6 @@ use super::samus::{self, TurnContent};
 use crate::production::room_loading;
 use crate::production::world::{MovementWorld, Refusal};
 use data::assets::intro::{IntroRoom, RoomCells};
-use data::level::slope::Slopes;
 use hud::{Ammo, SelectableItem, Selection};
 use player::appearance::Figure;
 use player::intro_turns::{IntroTurnsState, PoseBodies, control_turn};
@@ -10,78 +9,56 @@ use player::pose::Pose;
 use rooms::intro_rooms::RoomCue;
 pub use rooms::intro_rooms::state::RoomStart as Start;
 use rooms::intro_rooms::state::{CollisionGrid, IntroActor};
+use rooms::loader::{FlashbackRooms, LoaderContent};
 use serde::{Deserialize, Serialize};
+use tilemap::SlopeShapes;
 use types::item_controls::{ItemControlAnswer, ItemControlOutcome, ItemControls};
 use types::playback::{ScenePhase, TimelinePlace};
-use types::room_cell::RoomCell;
 use types::supplies::{self, Selectable};
 use types::{Buttons, Parity};
 
 pub const RULE: &str = "world-intro-rooms/ShowIntroRoom";
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct Room {
-    opened: CollisionGrid,
-    world: MovementWorld,
-}
-
-impl Room {
-    fn new(content: IntroRoom, slopes: &Slopes) -> Result<Self, Fault> {
-        let opened = content.content().ok_or(Fault::Layout)?;
-        let width = u8::try_from(content.size.columns).map_err(|_| Fault::Layout)?;
-        let slopes = crate::content::loader::slope_shapes(slopes).map_err(|fault| {
-            Fault::Samus(super::Fault::Load(room_loading::LoadFault::Content(fault)))
-        })?;
-        let cells = content
-            .cells
-            .into_iter()
-            .map(|block| {
-                let slope = crate::content::loader::resolved_slope(block.kind, &slopes).map_err(
-                    |fault| {
-                        Fault::Samus(super::Fault::Load(room_loading::LoadFault::Content(fault)))
-                    },
-                )?;
-                data::level::cell::room_cell(block, slope.map(types::room_cell::Mark::Slope))
-                    .ok_or(Fault::Layout)
-            })
-            .collect::<Result<Vec<_>, _>>()?;
-        let cells = tilemap::RoomCells::new(width, cells).ok_or(Fault::Layout)?;
-        let content_of = crate::content::loader::exits([]);
-        let world = MovementWorld::new(cells, content_of, Vec::new()).map_err(|_| Fault::Layout)?;
-        Ok(Self { opened, world })
-    }
+fn world(content: IntroRoom, slopes: &SlopeShapes) -> Result<MovementWorld, Fault> {
+    let width = u8::try_from(content.size.columns).map_err(|_| Fault::Layout)?;
+    let cells = content
+        .cells
+        .into_iter()
+        .map(|block| {
+            let slope =
+                crate::content::loader::resolved_slope(block.kind, slopes).map_err(|fault| {
+                    Fault::Samus(super::Fault::Load(room_loading::LoadFault::Content(fault)))
+                })?;
+            data::level::cell::room_cell(block, slope.map(types::room_cell::Mark::Slope))
+                .ok_or(Fault::Layout)
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let cells = tilemap::RoomCells::new(width, cells).ok_or(Fault::Layout)?;
+    let content_of = crate::content::loader::exits([]);
+    MovementWorld::new(cells, content_of, Vec::new()).map_err(|_| Fault::Layout)
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Content {
-    fight: Room,
-    discovery: Room,
+    pub opened: FlashbackRooms,
+    fight: MovementWorld,
+    discovery: MovementWorld,
 }
 
 impl Content {
-    pub fn new(cells: RoomCells, slopes: &Slopes) -> Result<Self, Fault> {
+    pub fn new(cells: RoomCells, loader: &LoaderContent) -> Result<Self, Fault> {
         Ok(Self {
-            fight: Room::new(cells.fight, slopes)?,
-            discovery: Room::new(cells.discovery, slopes)?,
+            opened: loader.flashbacks.clone(),
+            fight: world(cells.fight, &loader.slope_shapes)?,
+            discovery: world(cells.discovery, &loader.slope_shapes)?,
         })
     }
 
-    const fn room(&self, start: Start) -> &Room {
+    const fn world(&self, start: Start) -> &MovementWorld {
         match start {
             Start::Fight => &self.fight,
             Start::Discovery => &self.discovery,
         }
-    }
-
-    #[must_use]
-    pub const fn dimensions(&self, start: Start) -> [u16; 2] {
-        let size = self.room(start).opened.size;
-        [size.columns, size.rows]
-    }
-
-    #[must_use]
-    pub fn populated(&self, start: Start) -> &[RoomCell] {
-        &self.room(start).opened.cells
     }
 }
 
@@ -263,7 +240,7 @@ impl State {
                 grid,
                 RoomCue::Opens {
                     start,
-                    content: &content.room(start).opened,
+                    content: content.opened.of(start),
                 },
             );
         }
@@ -308,7 +285,7 @@ impl State {
     ) -> Result<FirstTurn, Fault> {
         let active = self.active().ok_or(Fault::Order)?;
         let actor = &mut self.actor;
-        let world = content.room(active).world.within_rows();
+        let world = content.world(active).within_rows();
         let mut activities = types::Set::default();
         activities[player::appearance::Activity::Cinematic] = true;
         let energy = actor.health.energy.whole;
