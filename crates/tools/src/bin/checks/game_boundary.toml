@@ -253,7 +253,7 @@ decisions = 9
 decisions = 37
 
 ["crates/game/src/production/world.rs"]
-decisions = 16
+decisions = 5
 
 ["crates/game/src/samus_appearance_bridge.rs"]
 decisions = 0

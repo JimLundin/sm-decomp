@@ -3297,9 +3297,10 @@ played/samus.rs (both steps of the frame, ~217 and ~256), played/intro_rooms.rs 
 (538-565, `Fault::OutsideRoom` from `contains(at)`, a coordinate test that disagrees with
 world-blocks' count past the right edge), played/ceres_doors.rs' `WithDoors` (~118-137) and
 verify's replay/native_search.rs `Guard` (~164-177). Since #1458 game asks world-blocks' room
-through `types::World` and keeps no span answer of its own; its row check (`PastTheRow`, read by
-the intro's first turn, `connected.rs` and native search) stays over that answer until gaps 39 is
-settled.
+through `types::World` and keeps no span answer or row check of its own. With the row check
+(`PastTheRow`, read by the intro's first turn, `connected.rs` and native search) gone, the intro's
+indexed first turns, the connected and native-search witnesses and the played run any-power-on
+hold as before: no held frame asked about a cell past a row's end.
 
 ### Harness note
 

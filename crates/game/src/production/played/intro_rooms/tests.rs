@@ -1,6 +1,6 @@
 #[test]
 fn a_cell_outside_the_populated_rectangle_is_the_intros_refusal_and_a_touch_is_her_turns() {
-    use crate::production::world::Refusal;
+    use tilemap::MotionRefusal;
     let refused = |reason| {
         super::super::Fault::Refused(player::movement::Refused {
             question: player::movement::Question::Touch(types::Touch {
@@ -11,16 +11,18 @@ fn a_cell_outside_the_populated_rectangle_is_the_intros_refusal_and_a_touch_is_h
         })
     };
     assert_eq!(
-        super::outside_room(refused(Refusal::PastTheCells)),
+        super::outside_room(refused(MotionRefusal::Outside)),
         super::Fault::OutsideRoom
     );
     assert_eq!(
-        super::outside_room(refused(Refusal::PastTheRow)),
-        super::Fault::OutsideRoom
-    );
-    assert_eq!(
-        super::outside_room(refused(Refusal::PerTouch)),
-        super::Fault::Samus(refused(Refusal::PerTouch))
+        super::outside_room(refused(MotionRefusal::MissingTouchAnswer(types::Cell {
+            x: 1,
+            y: 2
+        }))),
+        super::Fault::Samus(refused(MotionRefusal::MissingTouchAnswer(types::Cell {
+            x: 1,
+            y: 2
+        })))
     );
     assert_eq!(
         super::outside_room(super::super::Fault::Geometry),

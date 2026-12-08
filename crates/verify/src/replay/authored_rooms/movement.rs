@@ -91,13 +91,7 @@ pub(super) fn advance(
         animation_ends: None,
     };
     let ProductionOutputs::Systems(bus) = owner
-        .advance(
-            MovementFrame {
-                inputs,
-                world: world.whole(),
-            }
-            .into(),
-        )
+        .advance(MovementFrame { inputs, world }.into())
         .unwrap()
     else {
         panic!("movement output")

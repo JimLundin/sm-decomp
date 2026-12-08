@@ -160,7 +160,7 @@ impl Inputs {
         owner
             .advance(AdvanceInput::MovementTouchdown(Input {
                 movement: self.movement,
-                world: self.world.whole(),
+                world: &self.world,
                 suppression: self.suppression,
                 audio: sender_offer::offers_only(),
                 graphics_area: self.air,

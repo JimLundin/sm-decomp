@@ -1,13 +1,14 @@
-use crate::production::world::{Admitted, Refusal};
+use crate::production::world::Room;
+use tilemap::MotionRefusal;
 use types::{Block, Cell, Hitbox, Span, Way, World};
 
 pub(super) struct Guard<'a> {
-    pub world: Admitted<'a>,
+    pub world: Room<'a>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Unqualified {
-    Room(Refusal),
+    Room(MotionRefusal),
     Family,
 }
 

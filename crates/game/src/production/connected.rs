@@ -96,7 +96,7 @@ pub(super) fn frame(
         .map_err(|_| Fault::Figure)?;
 
     let guard = world::Guard {
-        world: input.geometry.within_rows(),
+        world: input.geometry.room(),
     };
     let outcome = super::movement::advance_scoped(
         movement,

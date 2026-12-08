@@ -201,7 +201,7 @@ impl InputReader {
                     .advance(
                         game::production::MovementFrame {
                             inputs: inputs.stimuli(),
-                            world: inputs.world.whole(),
+                            world: &inputs.world,
                         }
                         .into(),
                     )

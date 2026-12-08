@@ -1,5 +1,5 @@
 use super::Fault;
-use crate::production::world::{Refusal, Terrain};
+use crate::production::world::Room;
 use actors::ceres::{
     ActorPosition, CeresDoor, FrameStart, HerPresence, OverlayTurn, OwnTurns, RidleyTurn,
     RoomActor, ShakeLayers, ShakeMotion, ShakeStart, Stage, StationActors, StationProgress,
@@ -94,27 +94,27 @@ pub(super) fn order(start: ShakeStart) -> Result<ShakeOrder, Fault> {
 }
 
 pub(super) struct WithDoors<'a> {
-    geometry: Terrain<'a>,
+    geometry: Room<'a>,
     solid: Vec<Hitbox>,
 }
 
 impl<'a> WithDoors<'a> {
-    pub(super) fn new(geometry: Terrain<'a>, enemies: &[Hitbox], blocking: &[Hitbox]) -> Self {
+    pub(super) fn new(geometry: Room<'a>, blocking: &[Hitbox]) -> Self {
         Self {
+            solid: geometry.enemies.iter().chain(blocking).copied().collect(),
             geometry,
-            solid: enemies.iter().chain(blocking).copied().collect(),
         }
     }
 }
 
 impl types::World for WithDoors<'_> {
-    type Reason = Refusal;
+    type Reason = tilemap::MotionRefusal;
 
-    fn span(&self, span: types::Span) -> impl FnMut() -> Result<types::Block, Refusal> {
+    fn span(&self, span: types::Span) -> impl FnMut() -> Result<types::Block, Self::Reason> {
         types::World::span(&self.geometry, span)
     }
 
-    fn lets_through(&self, cell: types::Cell, way: types::Way) -> Result<bool, Refusal> {
+    fn lets_through(&self, cell: types::Cell, way: types::Way) -> Result<bool, Self::Reason> {
         types::World::lets_through(&self.geometry, cell, way)
     }
 

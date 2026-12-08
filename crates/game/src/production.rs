@@ -192,7 +192,7 @@ pub enum ProductionFault {
     Connected(connected::Fault),
     WrongScope,
     Unsupported(Unsupported),
-    Movement(player::movement::Unmoved<world::Refusal>),
+    Movement(player::movement::Unmoved<tilemap::MotionRefusal>),
     Weapons(crate::weapons_projectiles_bridge::Fault),
     Appearance(ClipFault),
 }

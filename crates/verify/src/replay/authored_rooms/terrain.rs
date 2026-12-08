@@ -255,7 +255,7 @@ fn assert_movement(samus: &Samus, after: &After) {
 }
 
 fn block_at(world: &MovementWorld, [x, y]: [u16; 2]) -> Block {
-    world.span(Span::one(GridCell::new(x, y).unwrap()))().unwrap()
+    world.room().span(Span::one(GridCell::new(x, y).unwrap()))().unwrap()
 }
 
 fn load(case: &Terrain) -> Result<passage::Room, game::production::played::Fault> {

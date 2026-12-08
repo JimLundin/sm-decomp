@@ -117,8 +117,8 @@ case = "movement-native-occupied-first-search"
 name = "movement-required-enemy-input-omitted"
 responsibility = "movement"
 file = "crates/game/src/production/world.rs"
-before = "&self.world.enemies"
-after = "&[]"
+before = "room(&self.cells, &self.content, &self.enemies)"
+after = "room(&self.cells, &self.content, &[])"
 case = "movement-native-enemy-stop-terrain-absence"
 
 [[fault]]
@@ -1954,10 +1954,9 @@ rule = "samus-movement/GetawayTravels"
 name = "getaway-locked-door-omitted"
 responsibility = "movement"
 file = "crates/game/src/production/played/samus.rs"
-before = '''    let world =
-        super::ceres_doors::WithDoors::new(geometry.terrain(), geometry.enemies(), &blocking);'''
+before = '''    let world = super::ceres_doors::WithDoors::new(geometry.room(), &blocking);'''
 after = '''    let _ = blocking;
-    let world = super::ceres_doors::WithDoors::new(geometry.terrain(), geometry.enemies(), &[]);'''
+    let world = super::ceres_doors::WithDoors::new(geometry.room(), &[]);'''
 case = "movement/getaway-shove-door"
 rule = "samus-movement/GetawayTravels"
 

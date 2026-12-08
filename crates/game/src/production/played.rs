@@ -176,7 +176,7 @@ pub enum Fault {
     Clip(Figure),
     CameraRoom,
     Geometry,
-    Refused(player::movement::Refused<super::world::Refusal>),
+    Refused(player::movement::Refused<tilemap::MotionRefusal>),
     Load(LoadFault),
     RoomLoad(rooms::RoomLoadRefusal),
     Suit,
