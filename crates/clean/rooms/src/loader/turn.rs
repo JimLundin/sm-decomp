@@ -5,11 +5,11 @@ use enum_map::Enum;
 use render::{Colour, ColourOwner, OwnerSets, Palette, Palettes};
 use serde::Deserialize;
 use session::progress::Progress;
-use shared_random::RandomSequence;
+use shared_random::{RandomNumber, RandomSequence, advance_random};
 use tilemap::{PackedSlopes, Places, RoomContent};
 use types::{Area, BossKind, DoorwayId, Pair, Position};
 
-use crate::doors::DoorCell;
+use crate::doors::{DoorCell, RoomMusic};
 use crate::landing_load::LoadPhase;
 use crate::loader::content::{LoaderContent, RoomPlan, TilePatchId, TilesetId, VersionSetup};
 use crate::loader::request::{RoomLoad, RoomLoadRefusal, RoomVersion};
@@ -24,6 +24,7 @@ pub struct PlayRoom<'w> {
     pub blocks_content: &'w mut RoomContent,
     pub packed_slopes: &'w mut PackedSlopes,
     pub door_cells: &'w mut Vec<DoorCell>,
+    pub music: &'w mut RoomMusic,
     pub view: &'w mut RoomView,
     pub camera: &'w mut camera::Room,
     pub map: &'w mut hud::Room,
@@ -76,6 +77,7 @@ pub enum RoomLoadEvent {
     Population(Population),
 }
 
+const PASSAGE_WORK_BEFORE_PLACING: u16 = 3;
 const HUD_MAP_ROW_SHIFT: i32 = 1;
 const BLOCKS_PER_SCREEN: u16 = 16;
 const CERES_RIDLEY: (Area, BossKind) = (Area::Ceres, BossKind::MainBoss);
@@ -99,7 +101,7 @@ impl LoadTurn<'_> {
         let population = Population {
             entries: chosen.plan.population.clone(),
             station: self.station_progress(),
-            random: room.random.number,
+            random: self.drawn_from(*room.random),
         };
         let FamiliesAnswer::Reply(reply) = families(&population) else {
             return Err(RoomLoadRefusal::FamilyUnsupported);
@@ -121,9 +123,18 @@ impl LoadTurn<'_> {
             current: before_families.current,
             target,
         };
-        room.random.number = reply.random;
+        step_random(room.random, reply.draws);
         events.push(RoomLoadEvent::Population(population));
         Ok(events)
+    }
+
+    fn drawn_from(&self, mut random: RandomSequence) -> RandomNumber {
+        let frames_of_work = match self.load {
+            RoomLoad::Passage(_) => PASSAGE_WORK_BEFORE_PLACING,
+            RoomLoad::Start { .. } => 0,
+        };
+        step_random(&mut random, frames_of_work);
+        random.number
     }
 
     fn station_progress(&self) -> StationProgress {
@@ -173,6 +184,12 @@ impl LoadTurn<'_> {
     }
 }
 
+fn step_random(random: &mut RandomSequence, times: u16) {
+    for _ in 0..times {
+        advance_random(random);
+    }
+}
+
 impl PlayRoom<'_> {
     fn make_ready(
         &mut self,
@@ -193,6 +210,7 @@ impl PlayRoom<'_> {
         plan.blocks.clone_into(self.blocks_content);
         plan.slopes.clone_into(self.packed_slopes);
         *self.door_cells = built.door_cells;
+        plan.music.clone_into(self.music);
         *self.camera = built.camera;
         events.push(RoomLoadEvent::RoomBuilt(chosen.destination));
         if let Some(place) = entering.place {

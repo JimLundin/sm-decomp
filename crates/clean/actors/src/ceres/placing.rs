@@ -63,6 +63,7 @@ struct Placing<'s> {
     sets: &'s PopulationColourSets,
     station: StationProgress,
     random: RandomSequence,
+    draws: u16,
     overlay_entered: bool,
     placed: Vec<PlacedActor>,
     colours: Vec<ColourRun>,
@@ -82,6 +83,7 @@ pub fn place_population(
         sets,
         station,
         random: RandomSequence { number: random },
+        draws: 0,
         overlay_entered,
         placed: Vec::new(),
         colours: Vec::new(),
@@ -101,7 +103,7 @@ pub fn place_population(
         station: placing.station,
         answer: FamiliesAnswer::Reply(PopulationReply {
             colours: placing.colours,
-            random: placing.random.number,
+            draws: placing.draws,
         }),
     }
 }
@@ -174,6 +176,7 @@ impl Placing<'_> {
     }
 
     fn draw(&mut self) -> u16 {
+        self.draws = self.draws.saturating_add(1);
         advance_random(&mut self.random).0
     }
 

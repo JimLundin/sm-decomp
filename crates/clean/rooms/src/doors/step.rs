@@ -1,5 +1,4 @@
 use render::Palettes;
-use sound::{MusicChange, MusicDelay, MusicRequest};
 use types::{Heading, Position, Set, px, set_of};
 
 use crate::doors::colours::{ColourGroup, FadeTime, fade, head_for_dark, light_visor};
@@ -228,27 +227,22 @@ fn arrive(
         return Phase::Landing(WorkFrames::LOWEST);
     };
     if n != WorkFrames::LOWEST {
-        report.music = Some(asked(MusicChange::Set(inputs.music_set.clone())));
+        report.music = inputs.room_music.set_requests(inputs.music_reply);
     }
     Phase::Arriving { placed, n: next }
-}
-
-const fn asked(change: MusicChange) -> MusicRequest {
-    MusicRequest {
-        change,
-        delay: MusicDelay::Usual,
-    }
 }
 
 fn music(started: bool, her: &mut Position, inputs: &Inputs, report: &mut Report) -> Phase {
     if started {
         *her = placement::stepped_clear(*her);
         Phase::Brightening(FadeTime::START)
-    } else if inputs.music_ready {
-        report.music = Some(asked(MusicChange::Track(inputs.music_track.clone())));
-        Phase::Music { started: true }
-    } else {
+    } else if inputs.music_reply.waiting {
         Phase::Music { started: false }
+    } else {
+        report
+            .music
+            .extend(inputs.room_music.track_request(inputs.music_reply));
+        Phase::Music { started: true }
     }
 }
 
