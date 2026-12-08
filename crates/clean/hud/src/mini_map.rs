@@ -4,6 +4,7 @@ use types::{Look, Pair, Picture, Screen};
 use crate::grid::{Place, at, plus};
 use crate::inputs::{FrameCount, FrameInputs, MiniMapInputs};
 use crate::layout::{HER_CELL, WINDOW_REACH};
+use crate::map::HerMap;
 use crate::pictures::HudPictures;
 use crate::rules::{Boss, Rules};
 use crate::state::{HudState, MiniMapPower};
@@ -124,7 +125,8 @@ impl HudState {
         &mut self,
         rules: &Rules,
         pictures: &HudPictures,
-        inputs: &FrameInputs<'_>,
+        map: &HerMap,
+        inputs: &FrameInputs,
     ) {
         let mini_map = &inputs.mini_map;
         self.mini_map_turned_on(mini_map.turned_on);
@@ -132,11 +134,11 @@ impl HudState {
             self.boss_blanks_the_map(rules, pictures, Boss::MotherBrain, mini_map.room.cell);
         }
         if self.mini_map_updates(mini_map) {
-            self.explore_and_draw_mini_map(rules, pictures, mini_map, inputs.frame);
+            self.explore_and_draw_mini_map(rules, pictures, map, mini_map, inputs.frame);
         }
     }
 
-    fn mini_map_updates(&self, inputs: &MiniMapInputs<'_>) -> bool {
+    fn mini_map_updates(&self, inputs: &MiniMapInputs) -> bool {
         let blocks = inputs.room.blocks;
         inputs.runs
             && self.mini_map == MiniMapPower::On
@@ -148,17 +150,18 @@ impl HudState {
         &mut self,
         rules: &Rules,
         pictures: &HudPictures,
-        inputs: &MiniMapInputs<'_>,
+        map: &HerMap,
+        inputs: &MiniMapInputs,
         frame: FrameCount,
     ) {
         let her = screen_cell(inputs.room.cell, her_screen(inputs.position));
         self.explored.insert(her);
         let reading = reading(her.x);
         for (place, offset) in window() {
-            let cell = self.window_cell(inputs, pictures, reading, plus(her, offset));
+            let cell = self.window_cell(map, inputs, pictures, reading, plus(her, offset));
             self.grid.set(place, cell.tile(pictures));
         }
-        if let WindowCell::Explored(look) = self.window_cell(inputs, pictures, reading, her)
+        if let WindowCell::Explored(look) = self.window_cell(map, inputs, pictures, reading, her)
             && is_diagonal(look.picture, pictures.diagonal)
         {
             self.explored.insert(plus(her, ABOVE));
@@ -205,20 +208,20 @@ impl HudState {
 
     fn window_cell(
         &self,
-        inputs: &MiniMapInputs<'_>,
+        map: &HerMap,
+        inputs: &MiniMapInputs,
         pictures: &HudPictures,
         reading: Reading,
         seen: Place,
     ) -> WindowCell {
         let state = plus(seen, reading.state);
-        let look = inputs
-            .map
+        let look = map
             .pictures
             .get(plus(seen, reading.picture))
             .unwrap_or(pictures.map_blank);
         if self.explored.contains(state) {
             WindowCell::Explored(look)
-        } else if inputs.map_collected && inputs.map.charted.contains(state) {
+        } else if inputs.map_collected && map.charted.contains(state) {
             WindowCell::Charted(look)
         } else {
             WindowCell::Blank

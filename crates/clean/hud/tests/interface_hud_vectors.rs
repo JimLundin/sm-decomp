@@ -4,8 +4,10 @@ mod shape {
 
     use std::collections::BTreeMap;
 
-    use hud::{ColourSet, Flip, HudEvent, Look, Pair, Picture, Place, SelectableItem, Tile};
+    use hud::{ColourSet, Flip, HudEvent, Look, Pair, Picture, Place, Selectable, Tile};
     use serde::Deserialize;
+    use types::supplies::ReserveMode;
+    use types::{Facing, WholeEnergy};
 
     pub type HudPlaceIn = PlaceIn<32, 3>;
     pub type MapPlaceIn = PlaceIn<64, 32>;
@@ -34,7 +36,7 @@ mod shape {
         pub _entries: Vec<String>,
         pub decision: hud::ItemControls,
         pub moved_by: MovedByIn,
-        pub facing: FacingIn,
+        pub facing: Facing,
         pub select: Option<SelectIn>,
         pub cancel: Option<CancelIn>,
         pub stock: BTreeMap<hud::Ammo, u16>,
@@ -44,12 +46,6 @@ mod shape {
         pub end_selection: Option<SelectionIn>,
         pub outcome: ItemOutcomeIn,
         pub switched: bool,
-    }
-
-    #[derive(Deserialize, Clone, Copy)]
-    pub enum FacingIn {
-        Away,
-        Screen,
     }
 
     #[derive(Deserialize)]
@@ -89,7 +85,7 @@ mod shape {
         pub _entries: Vec<String>,
         pub rules: Option<RulesIn>,
         pub frame: u8,
-        pub energy: [u16; 2],
+        pub energy: [WholeEnergy; 2],
         pub opening_fill: TileIn,
         pub opening: BTreeMap<OpeningPlaceIn, TileIn>,
         pub preview: BTreeMap<PreviewPlaceIn, PictureIn>,
@@ -277,7 +273,7 @@ mod shape {
         pub before: CurrentCountdownIn,
         pub expected: CountdownExpected,
         pub after: CurrentCountdownIn,
-        pub energy: Option<u16>,
+        pub energy: Option<WholeEnergy>,
         #[serde(rename = "protection_frames")]
         pub _protection_frames: Option<u16>,
         pub frames: Vec<CountdownFrameIn>,
@@ -434,9 +430,9 @@ mod shape {
     #[derive(Deserialize, Default)]
     #[serde(deny_unknown_fields)]
     pub struct InputsIn {
-        pub energy: Option<[u16; 2]>,
-        pub reserve: Option<u16>,
-        pub auto_reserve: Option<bool>,
+        pub energy: Option<[WholeEnergy; 2]>,
+        pub reserve: Option<WholeEnergy>,
+        pub reserve_mode: Option<ReserveMode>,
         pub missiles: Option<[u16; 2]>,
         pub super_missiles: Option<[u16; 2]>,
         pub power_bombs: Option<[u16; 2]>,
@@ -445,7 +441,7 @@ mod shape {
         pub select: Option<SelectIn>,
         pub cancel: Option<CancelIn>,
         pub moved_by: Option<MovedByIn>,
-        pub faces_screen: Option<bool>,
+        pub facing: Option<Facing>,
         pub muted_by: Option<MuteIn>,
         pub dropped: Option<DroppedIn>,
         pub new_area: Option<NewAreaIn>,
@@ -682,15 +678,15 @@ mod shape {
     }
 
     impl ItemName {
-        pub const fn item(self) -> Option<SelectableItem> {
+        pub const fn item(self) -> Option<Selectable> {
             use hud::Ammo;
             match self {
                 Self::None => None,
-                Self::Missiles => Some(SelectableItem::Ammo(Ammo::Missiles)),
-                Self::SuperMissiles => Some(SelectableItem::Ammo(Ammo::SuperMissiles)),
-                Self::PowerBombs => Some(SelectableItem::Ammo(Ammo::PowerBombs)),
-                Self::GrappleBeam => Some(SelectableItem::GrappleBeam),
-                Self::XRayScope => Some(SelectableItem::XRayScope),
+                Self::Missiles => Some(Selectable::Ammo(Ammo::Missiles)),
+                Self::SuperMissiles => Some(Selectable::Ammo(Ammo::SuperMissiles)),
+                Self::PowerBombs => Some(Selectable::Ammo(Ammo::PowerBombs)),
+                Self::GrappleBeam => Some(Selectable::GrappleBeam),
+                Self::XRayScope => Some(Selectable::XRayScope),
             }
         }
     }
@@ -712,20 +708,21 @@ mod convert {
 
     use enum_map::{EnumMap, enum_map};
     use hud::{
-        Alternation, Ammo, Ammunition, BegunCountdown, Boss, CancelButton, ColourSet, Controls,
-        Countdown, CountdownAge, CountdownExpiry, CountdownInputs, CountdownPicture,
-        CountdownPlace, CountdownRuns, Digit, Draw, Dropped, Energy, Equipped, Facing, Figure,
-        FigurePieces, FinishedFrames, FrameCount, FrameInputs, FrameOutputs, HerMap, HudEvent,
-        HudGrid, HudPictures, HudState, Icons, Look, MapCellSet, MapPictures, MiniMapInputs,
-        MiniMapPower, MovedBy, Mute, NewArea, NewFileHud, OpeningFrame, OpeningPreview,
-        OutOfPlayInputs, Pair, PassageDraws, PicturePlace, Pieces, Place, PlacedFigure,
-        PreviewCell, Reserve, ReserveMode, Room, Rules, Screen, SelectButton, SelectableItem,
-        Selection, Shown, StartTime, Status, Stock, StockAtStart, Tile, TimeLeft,
+        Alternation, Ammo, BegunCountdown, Boss, CancelButton, ColourSet, Controls, Countdown,
+        CountdownAge, CountdownExpiry, CountdownInputs, CountdownPicture, CountdownPlace,
+        CountdownRuns, Digit, Draw, Dropped, Equipped, Figure, FigurePieces, FinishedFrames,
+        FrameCount, FrameInputs, FrameOutputs, HerMap, HudEvent, HudGrid, HudPictures, HudState,
+        Icons, Look, MapCellSet, MapPictures, MiniMapInputs, MiniMapPower, MovedBy, Mute, NewArea,
+        NewFileHud, OpeningFrame, OpeningPreview, OutOfPlayInputs, Pair, PassageDraws,
+        PicturePlace, Pieces, Place, PlacedFigure, PreviewCell, Room, Rules, Screen, SelectButton,
+        Selectable, Selection, Shown, StartTime, StockAtStart, Tile, TimeLeft,
     };
     use hud::{ItemControlAnswer, ItemControlOutcome};
     use serde::de::DeserializeOwned;
+    use types::supplies::{Reserve, ReserveMode, Stock, Supplies};
+    use types::{Facing, WholeEnergy};
 
-    use super::shape::{FacingIn, ItemControlsIn, ItemOutcomeIn, SelectionIn, SelectionModeIn};
+    use super::shape::{ItemControlsIn, ItemOutcomeIn, SelectionIn, SelectionModeIn};
 
     use super::shape::{
         AfterIn, BeforeIn, BegunIn, BossName, BossScreensIn, CancelIn, CountdownExpected,
@@ -743,7 +740,7 @@ mod convert {
     const MAP_ROWS: i32 = 32;
 
     enum Step<'a> {
-        FrameOfPlay(FrameInputs<'a>),
+        FrameOfPlay(FrameInputs),
         OutOfPlay(OutOfPlayInputs<'a>),
         BossEncountered(Boss, Place),
     }
@@ -754,6 +751,7 @@ mod convert {
             state: &mut HudState,
             rules: &Rules,
             pictures: &HudPictures,
+            map: &HerMap,
         ) -> Result<(Vec<HudEvent>, Option<Selection>), String> {
             match self {
                 Self::FrameOfPlay(inputs) => {
@@ -762,7 +760,7 @@ mod convert {
                         events,
                         ..
                     } = state
-                        .frame_of_play(rules, pictures, inputs)
+                        .frame_of_play(rules, pictures, map, inputs)
                         .map_err(|refused| format!("frame refused: {refused:?}"))?;
                     Ok((events, Some(selection_after_controls)))
                 }
@@ -859,9 +857,9 @@ mod convert {
                 .as_ref()
                 .map(|area| cell_set(&area.explored))
                 .transpose()?;
-            let step = self.step(frame, &map, new_area.as_ref())?;
+            let step = self.step(frame, new_area.as_ref())?;
             let mut after = before.clone();
-            let (events, after_controls) = step.take(&mut after, &rules, pictures)?;
+            let (events, after_controls) = step.take(&mut after, &rules, pictures, &map)?;
             let expected = expected_state(&self.after, &before)?;
             let expected_events: Vec<HudEvent> = self.after.events.iter().map(|e| e.0).collect();
             let mut problems = differences(&expected, &after, &expected_events, &events);
@@ -883,12 +881,11 @@ mod convert {
         fn step<'a>(
             &self,
             frame: Option<FrameCount>,
-            map: &'a HerMap,
             new_area: Option<&'a MapCellSet>,
         ) -> Result<Step<'a>, String> {
             match (self.step, frame) {
                 (StepIn::Frame, Some(frame)) => {
-                    frame_inputs(frame, &self.inputs, map).map(Step::FrameOfPlay)
+                    frame_inputs(frame, &self.inputs).map(Step::FrameOfPlay)
                 }
                 (StepIn::Frame, None) => Err("a Frame step has a frame".to_owned()),
                 (StepIn::BossEvent, None) => boss_event(&self.inputs),
@@ -908,12 +905,14 @@ mod convert {
                 pictures: MapPictures::filled(pictures.map_blank),
                 charted: MapCellSet::default(),
             };
+            let energy = self.energy.unwrap_or(WholeEnergy::ZERO);
+            let capacity = WholeEnergy::new(COUNTDOWN_CAPACITY).ok_or("capacity out of range")?;
             let energy_inputs = InputsIn {
-                energy: Some([self.energy.unwrap_or(0), COUNTDOWN_CAPACITY]),
-                faces_screen: Some(true),
+                energy: Some([energy, capacity]),
+                facing: Some(Facing::Screen),
                 ..InputsIn::default()
             };
-            let mut inputs = frame_inputs(FrameCount(0), &energy_inputs, &map)?;
+            let mut inputs = frame_inputs(FrameCount(0), &energy_inputs)?;
             let mut hud = countdown_fixture(pictures)?;
             hud.countdown = current_countdown(&self.before)?;
             let mut problems = Vec::new();
@@ -923,7 +922,7 @@ mod convert {
                     return Err(format!("frame {index} follows a refused frame"));
                 }
                 let played = match frame.step {
-                    None => play_frame(&mut hud, frame, &mut inputs, pictures)?,
+                    None => play_frame(&mut hud, frame, &mut inputs, pictures, &map)?,
                     Some(CountdownStepIn::OutOfPlay) => Some(passage_step(&mut hud, frame)?),
                 };
                 refused = played.is_none();
@@ -960,7 +959,8 @@ mod convert {
                 &opening,
                 &preview,
                 FrameCount(self.frame),
-                Energy { now, capacity },
+                now,
+                &fresh_supplies(capacity),
             );
             let after = &self.after;
             let mut grid = opening.lower_rows;
@@ -1000,7 +1000,8 @@ mod convert {
             &opening,
             &preview,
             FrameCount(case.frame),
-            Energy { now, capacity },
+            now,
+            &fresh_supplies(capacity),
         )
         .state;
         let map = HerMap {
@@ -1016,7 +1017,8 @@ mod convert {
             .frame_of_play(
                 &rules,
                 pictures,
-                &frame_inputs(FrameCount(0), &quiet, &map)?,
+                &map,
+                &frame_inputs(FrameCount(0), &quiet)?,
             )
             .map_err(|refused| format!("frame refused: {refused:?}"))?;
         Ok((setup, played))
@@ -1172,17 +1174,16 @@ mod convert {
             upper_row: [blank; 32],
             lower_rows: HudGrid::filled(blank),
         };
-        let energy = setup.shown.energy;
+        let energy = WholeEnergy::new(setup.shown.energy)
+            .ok_or_else(|| format!("{}: energy out of range", setup.id))?;
         let hud = HudState::new_file(
             &rules,
             pictures,
             &opening,
             &preview,
             frame,
-            Energy {
-                now: energy,
-                capacity: energy,
-            },
+            energy,
+            &fresh_supplies(energy),
         );
         Ok(hud.state)
     }
@@ -1192,8 +1193,9 @@ mod convert {
     fn play_frame(
         hud: &mut HudState,
         frame: &CountdownFrameIn,
-        inputs: &mut FrameInputs<'_>,
+        inputs: &mut FrameInputs,
         pictures: &HudPictures,
+        map: &HerMap,
     ) -> Result<Option<StepOutputs>, String> {
         if frame.sprites.is_some() || frame.drawn.is_some() {
             return Err("only a step outside play has sprites or drawn".to_owned());
@@ -1216,7 +1218,7 @@ mod convert {
             finished: FinishedFrames(frame.finished.unwrap_or(0)),
         };
         let before = hud.clone();
-        let result = hud.frame_of_play(&Rules::reference(), pictures, inputs);
+        let result = hud.frame_of_play(&Rules::reference(), pictures, map, inputs);
         if result.is_err() && *hud != before {
             return Err("a refused frame changed the State".to_owned());
         }
@@ -1451,8 +1453,8 @@ mod convert {
         hud.shown.energy = 299;
         hud.shown.ammo =
             enum_map! { Ammo::Missiles => 5, Ammo::SuperMissiles => 99, Ammo::PowerBombs => 7 };
-        hud.shown.highlighted = Some(SelectableItem::XRayScope);
-        hud.selection = Selection::OneShot(SelectableItem::GrappleBeam);
+        hud.shown.highlighted = Some(Selectable::XRayScope);
+        hud.selection = Selection::OneShot(Selectable::GrappleBeam);
         hud.explored.insert(Pair { x: 31, y: 30 });
         hud.explored.insert(Pair { x: 32, y: 31 });
         hud.explored.insert(Pair { x: 63, y: 31 });
@@ -1504,7 +1506,7 @@ mod convert {
         let InputsIn {
             energy: None,
             reserve: None,
-            auto_reserve: None,
+            reserve_mode: None,
             missiles: None,
             super_missiles: None,
             power_bombs: None,
@@ -1513,7 +1515,7 @@ mod convert {
             select: None,
             cancel: None,
             moved_by: None,
-            faces_screen: None,
+            facing: None,
             muted_by: None,
             dropped: None,
             new_area: None,
@@ -1555,7 +1557,7 @@ mod convert {
         let InputsIn {
             energy: None,
             reserve: None,
-            auto_reserve: None,
+            reserve_mode: None,
             missiles: None,
             super_missiles: None,
             power_bombs: None,
@@ -1564,7 +1566,7 @@ mod convert {
             select: None,
             cancel: None,
             moved_by: None,
-            faces_screen: None,
+            facing: None,
             muted_by: None,
             dropped,
             new_area: _,
@@ -1621,11 +1623,19 @@ mod convert {
         }
     }
 
-    fn frame_inputs<'map>(
-        frame: FrameCount,
-        inputs: &InputsIn,
-        map: &'map HerMap,
-    ) -> Result<FrameInputs<'map>, String> {
+    fn fresh_supplies(capacity: WholeEnergy) -> Supplies {
+        Supplies {
+            energy_capacity: capacity,
+            reserve: Reserve {
+                energy: WholeEnergy::ZERO,
+                capacity: WholeEnergy::ZERO,
+                mode: ReserveMode::NoTank,
+            },
+            ammunition: enum_map! { _ => Stock::EMPTY },
+        }
+    }
+
+    fn frame_inputs(frame: FrameCount, inputs: &InputsIn) -> Result<FrameInputs, String> {
         if inputs.new_area.is_some() {
             return Err("only an OutOfPlay step has a new_area".to_owned());
         }
@@ -1634,35 +1644,32 @@ mod convert {
             let [count, capacity] = stock.unwrap_or([0, 0]);
             Stock { count, capacity }
         };
-        let ammunition = Ammunition::new(enum_map! {
-            Ammo::Missiles => stock(inputs.missiles),
-            Ammo::SuperMissiles => stock(inputs.super_missiles),
-            Ammo::PowerBombs => stock(inputs.power_bombs),
-        })
-        .ok_or("ammunition outside the HUD's domain")?;
-        let mode = if inputs.auto_reserve.unwrap_or(false) {
-            ReserveMode::Auto
-        } else {
-            ReserveMode::Manual
+        let reserve = inputs.reserve.unwrap_or(WholeEnergy::ZERO);
+        let supplies = Supplies {
+            energy_capacity: capacity,
+            reserve: Reserve {
+                energy: reserve,
+                capacity: reserve,
+                mode: inputs.reserve_mode.unwrap_or(ReserveMode::NoTank),
+            },
+            ammunition: enum_map! {
+                Ammo::Missiles => stock(inputs.missiles),
+                Ammo::SuperMissiles => stock(inputs.super_missiles),
+                Ammo::PowerBombs => stock(inputs.power_bombs),
+            },
         };
-        let (mini_map, mother_brain_falls) = mini_map_inputs(inputs.mini_map.as_ref(), map)?;
+        let (mini_map, mother_brain_falls) = mini_map_inputs(inputs.mini_map.as_ref())?;
         let (dropped_before_status_bar, dropped_after_status_bar) =
             frame_drops(inputs.dropped.as_ref());
         Ok(FrameInputs {
             frame,
-            stock_at_start: stock_at_start(inputs, &ammunition),
+            stock_at_start: stock_at_start(inputs, &supplies.ammunition),
             moved_by: moved_by(inputs.moved_by),
             controls: controls(inputs),
             mini_map,
             mother_brain_falls,
-            status: Status {
-                energy: Energy { now, capacity },
-                reserve: Reserve {
-                    energy: inputs.reserve.unwrap_or(0),
-                    mode,
-                },
-                ammunition,
-            },
+            energy: now,
+            supplies,
             collected: inputs.collected.and_then(ItemName::item),
             muted_by: inputs.muted_by.and_then(|mute| match mute {
                 MuteIn::None => None,
@@ -1681,10 +1688,10 @@ mod convert {
         })
     }
 
-    fn stock_at_start(inputs: &InputsIn, at_end: &Ammunition) -> StockAtStart {
+    fn stock_at_start(inputs: &InputsIn, at_end: &EnumMap<Ammo, Stock>) -> StockAtStart {
         let given = inputs.at_start.as_ref();
         let count = |ammo: Ammo, at_start: Option<[u16; 2]>| {
-            at_start.map_or_else(|| at_end.of(ammo).count, |[count, _capacity]| count)
+            at_start.map_or(at_end[ammo].count, |[count, _capacity]| count)
         };
         let mut equipped = Equipped::default();
         for equipment in inputs.equipped.iter().flatten() {
@@ -1706,11 +1713,7 @@ mod convert {
     }
 
     fn controls(inputs: &InputsIn) -> Controls {
-        let facing = if inputs.faces_screen.unwrap_or(false) {
-            Facing::Screen
-        } else {
-            Facing::Away
-        };
+        let facing = inputs.facing.unwrap_or(Facing::Right);
         buttons_at_entry(inputs.select, inputs.cancel, facing)
     }
 
@@ -1733,10 +1736,7 @@ mod convert {
         }
     }
 
-    fn mini_map_inputs<'map>(
-        mini_map: Option<&MiniMapIn>,
-        map: &'map HerMap,
-    ) -> Result<(MiniMapInputs<'map>, bool), String> {
+    fn mini_map_inputs(mini_map: Option<&MiniMapIn>) -> Result<(MiniMapInputs, bool), String> {
         let idle = MiniMapIn {
             runs: Some(false),
             turned_on: None,
@@ -1770,7 +1770,6 @@ mod convert {
                 cell: point(room.map_or([0, 0], |room| room.cell)),
                 blocks: Pair { x: across, y: down },
             },
-            map,
             map_collected: mini_map.map.as_ref().is_some_and(|map| map.collected),
         };
         Ok((inputs, falls))
@@ -1860,17 +1859,13 @@ mod convert {
     impl ItemControlsIn {
         pub fn check(&self) -> Result<(), String> {
             let mut selected = self.before.selection()?;
-            let facing = match self.facing {
-                FacingIn::Away => Facing::Away,
-                FacingIn::Screen => Facing::Screen,
-            };
             let stock = StockAtStart {
                 counts: EnumMap::from_fn(|ammo| self.stock.get(&ammo).copied().unwrap_or_default()),
                 equipped: Equipped::default(),
             };
             let (outcome, event) = selected.run_item_controls(
                 self.decision,
-                buttons_at_entry(self.select, self.cancel, facing),
+                buttons_at_entry(self.select, self.cancel, self.facing),
                 moved_by(Some(self.moved_by)),
                 stock,
             );
@@ -1929,7 +1924,7 @@ mod convert {
         }
     }
 
-    fn selection(item: Option<SelectableItem>, one_shot: bool) -> Result<Selection, String> {
+    fn selection(item: Option<Selectable>, one_shot: bool) -> Result<Selection, String> {
         match (item, one_shot) {
             (None, false) => Ok(Selection::None),
             (None, true) => Err("one_shot with none selected".to_owned()),
@@ -2103,7 +2098,7 @@ fn the_setup_state_carries_into_play() {
     }
 }
 
-const UNKNOWN: [(&str, &str); 50] = [
+const UNKNOWN: [(&str, &str); 52] = [
     (
         "id = \"C-new-file-energy\"",
         "id = \"C-new-file-energy\"\nspeed = 1",
@@ -2161,12 +2156,14 @@ const UNKNOWN: [(&str, &str); 50] = [
         "shown = { energy = 333,",
         "shown = { speed = 1, energy = 333,",
     ),
-    ("faces_screen = true", "faces_screen = true\nspeed = 1"),
+    ("facing = \"Screen\"", "facing = \"Screen\"\nspeed = 1"),
     (
-        "faces_screen = true",
-        "faces_screen = true\nshot_cancels = true",
+        "facing = \"Screen\"",
+        "facing = \"Screen\"\nshot_cancels = true",
     ),
-    ("faces_screen = true", "can_switch = true"),
+    ("facing = \"Screen\"", "can_switch = true"),
+    ("facing = \"Left\"", "facing = \"Away\""),
+    ("reserve_mode = \"Manual\"", "reserve_mode = \"Auto\""),
     ("runs = true", "runs = true\nspeed = 1"),
     ("blocks = [128, 32] }", "blocks = [128, 32], speed = 1 }"),
     ("collected = false", "collected = false\nspeed = 1"),

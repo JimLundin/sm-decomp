@@ -28,13 +28,11 @@ pub use figures::{
     COUNTDOWN_COLOURS, CountdownFigures, Digit, Figure, FigurePieces, PlacedFigure, SpriteColourSet,
 };
 pub use grid::{Grid, Place};
-pub use her_control::{Facing, MovedBy};
+pub use her_control::MovedBy;
 pub use inputs::{
-    Ammunition, CancelButton, Controls, Dropped, Energy, Equipped, FrameCount, FrameInputs,
-    MiniMapInputs, Mute, NewArea, OutOfPlayInputs, Reserve, ReserveMode, Room, SelectButton,
-    Status, Stock, StockAtStart,
+    CancelButton, Controls, Dropped, Equipped, FrameCount, FrameInputs, MiniMapInputs, Mute,
+    NewArea, OutOfPlayInputs, Room, SelectButton, StockAtStart,
 };
-pub use item::{Ammo, SelectableItem};
 pub use map::{HerMap, MapCellSet, MapPictures};
 pub use mini_map::{OpeningPreview, PreviewCell};
 pub use new_file::{NewFileHud, OpeningFrame, UpperRow};
@@ -45,5 +43,5 @@ pub use state::{HudState, MiniMapPower, Selection, Shown};
 pub use step::FrameOutputs;
 pub use tile::{ColourSet, HudGrid, Tile};
 pub use types::item_controls::{ItemControlAnswer, ItemControlOutcome, ItemControls};
-pub use types::supplies::Selectable;
+pub use types::supplies::{Ammo, Selectable};
 pub use types::{Flip, Look, Pair, Picture, Screen};

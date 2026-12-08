@@ -1,11 +1,12 @@
 use std::{iter, mem};
 
-use types::Look;
+use enum_map::EnumMap;
+use types::supplies::{Ammo, Reserve, ReserveMode, Selectable, Stock, Supplies};
+use types::{Look, WholeEnergy};
 
 use crate::events::HudEvent;
 use crate::grid::Place;
-use crate::inputs::{Ammunition, Energy, FrameCount, FrameInputs, Reserve, ReserveMode};
-use crate::item::SelectableItem;
+use crate::inputs::{FrameCount, FrameInputs};
 use crate::layout::{ENERGY_DIGITS, RESERVE_SIGN, TANKS, ammo_digits, icon_top_left, laid};
 use crate::pictures::{HudPictures, rows};
 use crate::rules::Rules;
@@ -23,12 +24,12 @@ impl HudState {
         &mut self,
         rules: &Rules,
         pictures: &HudPictures,
-        inputs: &FrameInputs<'_>,
+        inputs: &FrameInputs,
     ) -> Option<HudEvent> {
         // Spec: SwitchClick.
-        self.energy_gauge(pictures, inputs.status.energy);
-        self.ammo_counts(pictures, &inputs.status.ammunition);
-        self.reserve_sign(pictures, inputs.status.reserve);
+        self.energy_gauge(pictures, inputs.energy, &inputs.supplies);
+        self.ammo_counts(pictures, &inputs.supplies.ammunition);
+        self.reserve_sign(pictures, inputs.supplies.reserve);
         if let Some(item) = inputs.collected {
             self.icon_appears(pictures, item);
         }
@@ -37,23 +38,29 @@ impl HudState {
         (highlight_moved && inputs.muted_by.is_none()).then_some(HudEvent::Click)
     }
 
-    pub(crate) fn energy_gauge(&mut self, pictures: &HudPictures, energy: Energy) {
-        if mem::replace(&mut self.shown.energy, energy.now) == energy.now {
+    pub(crate) fn energy_gauge(
+        &mut self,
+        pictures: &HudPictures,
+        energy: WholeEnergy,
+        supplies: &Supplies,
+    ) {
+        let now = energy.get();
+        if mem::replace(&mut self.shown.energy, now) == now {
             return;
         }
-        self.draw_number(pictures, &ENERGY_DIGITS, energy.now);
+        self.draw_number(pictures, &ENERGY_DIGITS, now);
         let full_tank = Tile::new(pictures.full_tank, FULL_TANK_COLOURS);
         let empty_tank = Tile::new(pictures.empty_tank, EMPTY_TANK_COLOURS);
-        let tanks = usize::from(energy.capacity / ENERGY_PER_TANK);
-        let full = usize::from(energy.now / ENERGY_PER_TANK);
+        let tanks = usize::from(supplies.energy_capacity.get() / ENERGY_PER_TANK);
+        let full = usize::from(now / ENERGY_PER_TANK);
         for (tank, &place) in TANKS.iter().enumerate().take(tanks) {
             self.grid
                 .set(place, if tank < full { full_tank } else { empty_tank });
         }
     }
 
-    fn ammo_counts(&mut self, pictures: &HudPictures, ammunition: &Ammunition) {
-        for (ammo, stock) in ammunition.stocks() {
+    fn ammo_counts(&mut self, pictures: &HudPictures, ammunition: &EnumMap<Ammo, Stock>) {
+        for (ammo, stock) in ammunition {
             if stock.capacity != 0
                 && mem::replace(&mut self.shown.ammo[ammo], stock.count) != stock.count
             {
@@ -74,10 +81,10 @@ impl HudState {
     }
 
     fn reserve_sign(&mut self, pictures: &HudPictures, reserve: Reserve) {
-        if reserve.mode == ReserveMode::Manual {
+        if reserve.mode != ReserveMode::Automatic {
             return;
         }
-        let colours = if reserve.energy == 0 {
+        let colours = if reserve.energy == WholeEnergy::ZERO {
             SIGN_DIM
         } else {
             SIGN_LIT
@@ -85,7 +92,7 @@ impl HudState {
         self.write(laid(RESERVE_SIGN, rows(&pictures.reserve_sign)), colours);
     }
 
-    fn icon_appears(&mut self, pictures: &HudPictures, item: SelectableItem) {
+    fn icon_appears(&mut self, pictures: &HudPictures, item: Selectable) {
         let top_left = icon_top_left(item);
         let shows_blank_picture = self
             .grid
@@ -125,7 +132,7 @@ impl HudState {
         self.colour_icon(pictures, item, colours);
     }
 
-    fn colour_icon(&mut self, pictures: &HudPictures, item: SelectableItem, colours: ColourSet) {
+    fn colour_icon(&mut self, pictures: &HudPictures, item: Selectable, colours: ColourSet) {
         let blank_cell = pictures.blank_cell();
         for (place, _) in laid(icon_top_left(item), pictures.icons.of(item)) {
             if let Some(tile) = self.grid.get(place).filter(|&tile| tile != blank_cell) {
