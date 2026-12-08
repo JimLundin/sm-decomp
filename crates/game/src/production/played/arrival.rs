@@ -4,7 +4,7 @@ use crate::production::scene_mode;
 use actors::ceres::PadAndCover;
 use rooms::doors::Finishing;
 use scenes::arrival::state::{ArrivalStage, ArrivalState, StatusBarWait};
-use scenes::arrival::{LoadingNews, Start, SuitColours};
+use scenes::arrival::{ArrivalSuitColours, LoadingNews, Start};
 use serde::{Deserialize, Serialize};
 use session::mode::ModeKind;
 
@@ -290,8 +290,17 @@ pub fn start(
     }
 }
 
-fn suit(content: &Content, inventory: &session::progress::Inventory) -> SuitColours {
-    SuitColours(*content.loader.her.suits.worn(&inventory.items_switched_on))
+/// Her suit's set as the arrival lays it: the set's first colour, which shows nothing, black,
+/// then the colours her worn suit shows.
+fn suit(content: &Content, inventory: &session::progress::Inventory) -> ArrivalSuitColours {
+    let worn = content.loader.her.suits.worn(&inventory.items_switched_on);
+    let mut row = render::RowColours([render::Colour::BLACK; render::ROW_COLOURS]);
+    row.0
+        .iter_mut()
+        .skip(1)
+        .zip(worn.0)
+        .for_each(|(slot, colour)| *slot = colour);
+    ArrivalSuitColours(row)
 }
 
 #[cfg(test)]

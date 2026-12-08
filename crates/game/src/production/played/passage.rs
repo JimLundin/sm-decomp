@@ -517,8 +517,7 @@ impl Taken {
                 }
                 RoomLoadEvent::SetUp(setup) => self.setup = Some(*setup),
                 RoomLoadEvent::Population(given) => population = Some(given.clone()),
-                RoomLoadEvent::Clearing(_)
-                | RoomLoadEvent::LetGo(_)
+                RoomLoadEvent::LetGo(_)
                 | RoomLoadEvent::StartPlaced { .. }
                 | RoomLoadEvent::CapBehindHer(_) => {}
             }

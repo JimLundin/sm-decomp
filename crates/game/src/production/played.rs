@@ -269,7 +269,7 @@ impl State {
         let (mut her, (mut enemies, health)) =
             self.play_actors_and_samus(inputs, passing, content, rules, &mut random, &mut palette)?;
         let uploads = samus::tiles(&her, content)?;
-        samus_picture::publish_suit_colours(&her, &content.owner_sets, &mut palette);
+        samus_picture::publish_suit_colours(&her, &content.owner_sets, &mut palette)?;
         let mut samus = her.samus;
         let pad_and_cover = self.station.pad(&mut samus, rules);
         let camera = self.followed(&room, &her, &samus, inputs.camera_frame, rules);
