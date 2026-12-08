@@ -197,7 +197,16 @@ fn origin(
     sources: &Sources,
 ) -> Result<(Through, Scene), Outcome> {
     let image = Rom::new(std::fs::read(&sources.rom).unwrap()).unwrap();
-    let rooms = &crate::replay::cartridge::from_rom(&image)?.rooms;
+    let assets = crate::replay::cartridge::from_rom(&image)?;
+    let rooms = &assets.rooms;
+    let bad = || super::data_failure(None, "return door loader");
+    let flashbacks = game::content::loader::flashback_rooms(&assets.scenes.intro_rooms);
+    let loader = game::content::loader::loader_content(
+        rooms,
+        flashbacks.map_err(|_| bad())?,
+        import::world::id,
+    )
+    .map_err(|_| bad())?;
     let content = super::connected::Content {
         movement: movement::Content::load(&sources.rom)?,
         appearance: super::appearance::Content::load(&sources.rom)?,
@@ -207,7 +216,7 @@ fn origin(
     let identity = import::world::doorway(RomAddress::new(0x83, pointer)).unwrap();
     let door = Through {
         doorway: identity,
-        held: seed::door_reached(&rooms.world, &room, identity)?,
+        held: seed::door_reached(&loader, &rooms.world, &room, identity)?,
         arrival: game::production::room_loading::arrival(&rooms.world, identity)
             .map_err(|_| super::data_failure(None, "return door arrival"))?,
     };
