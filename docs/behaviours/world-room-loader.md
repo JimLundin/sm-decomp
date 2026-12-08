@@ -49,7 +49,7 @@ the intro rooms and the landing load, whose load sequences become its rows (§5)
   loader gives it.
 - The carried run: her items (beam and suit, switched on) and the run's progress, as
   `session::progress::Progress` holds them, and the station's stage (boss-ceres-ridley §1.3),
-  which travel with the population (§4).
+  from which the loader derives the families' `actors::ceres::StationProgress` (§4).
 - What the families give back for each increment of the population: their answer, either their
   reply, `actors::PopulationReply` (their colours and the shared random number after their
   draws), or `Unsupported`. The answer is `actors::FamiliesAnswer` (`Reply` or `Unsupported`),
@@ -100,7 +100,14 @@ display, E4, world-shaft-entry's Out of scope).
 its typed refusal, `rooms::RoomLoadRefusal`, changes nothing and keeps its cursor
 (`RoomLoadRefuses`). Where a turn meets more than one, it gives the first in this list's order.
 A refusal another owner's result gives is that result, carried in the refusal as its owner gives
-it; the loader restates none of its owner's conditions:
+it; the loader restates none of its owner's conditions, and where one owner's result can name
+more than one fault, the first that owner's result gives is the turn's. On the turn that chooses
+the version the loader asks the owners in the list's order, each on the version's own content,
+never on the room before: the camera; the blocks' screens; the placements; the packed slopes;
+`tilemap`'s door contacts over every cell of the version, in cell order (row by row from the top
+left); then the door cells' list, `rooms::doors::DoorCell::of_room`, in cell order. So a door
+cell `tilemap` refuses anywhere in the room is given before an exit to an unknown doorway at an
+earlier cell:
 - `UnsupportedStart`: a named start the content maps to no room and start place (`Elsewhere`
   always: owner the save-file and import side);
 - `UnknownDoorway`: the passage's doorway, the start's doorway or its start place's doorway is
@@ -116,17 +123,23 @@ it; the loader restates none of its owner's conditions:
 - `CameraRoom`: `camera::Room` refuses the room built from the version's screens, the room's
   size and its aim heights; it carries `camera::RoomError`;
 - `ScreensNotHeld`: `tilemap::ScreensSize` refuses the room's size;
-- `PlacementOutside`: `tilemap`'s start of the placements refuses one against the version's
-  cells; it carries `tilemap::Refused`;
+- `PlacementOutside`: `tilemap`'s check of the placements against the version's cells refuses
+  one; it carries `tilemap::Refused` (its `OutsideTheRoom`). The check reads the version's cells
+  and changes nothing: a check apart from `tilemap::State`'s start of the placements, which reads
+  the state's own cells (the room before, on this turn), **to add to `tilemap`**;
 - `SlopeNotPlaced`: `tilemap`'s placing of the version's packed slopes (`tilemap::SlopeShapes`
-  with `tilemap::PackedSlopes`) refuses one: its shape is not among the content's slope shapes,
-  or its cell is outside the version's cells. It carries `tilemap`'s refusal, whose outside arm
-  is **to add to `tilemap`** (its placing passes over such a slope now);
-- `DoorCellRefused`: `tilemap`'s door contact refuses a cell of the version, a door cell with no
-  door mark or one whose door place no exit lists; it carries `tilemap::DoorRefusal`;
+  with `tilemap::PackedSlopes`), on the version's cells, refuses one: its shape is not among the
+  content's slope shapes, or its cell is outside the version's cells. It carries
+  `tilemap::SlopeRefusal`, **to add to `tilemap`**: `MissingShape(shape)` or `Outside(cell)`, the
+  first slope in the version's order that fails. The placing checks every slope before it stamps
+  any, so a refused placing leaves no cell half laid (today it gives `tilemap::MissingShape`
+  after stamping the slopes before it, and passes over a slope outside the cells);
+- `DoorCellRefused`: `tilemap`'s door contacts over every cell of the version, in cell order,
+  refuse one: a door cell with no door mark, or one whose door place no exit lists; it carries
+  `tilemap::DoorRefusal`;
 - `ExitWithoutDoorCell`: an exit of the version's door exits has no door cell in its cells;
-- `ExitToUnknownDoorway`: the door cells' list (`rooms::doors::DoorCell::of_room`) meets an exit
-  whose doorway is not in the content;
+- `ExitToUnknownDoorway`: the door cells' list (`rooms::doors::DoorCell::of_room`), in cell
+  order, meets an exit whose doorway is not in the content (its `Beyond` arm);
 - `NoBeamRow`: the content has no beam row for the beams she has switched on;
 - `PartNotTaken`: a placement is of a part no clean model takes yet (world-blocks' gaps);
 - `FamilyNotTaken`: the population holds an entry whose family is `actors::ActorFamily`'s
@@ -183,7 +196,7 @@ changes. Each value handed over is carried, saved and restored with its owner's 
 | the cells, the door exits and the slopes resolved | `LayOutCells` | `tilemap` (`tilemap::State`, `tilemap::RoomContent`) |
 | the room's packed slopes, which the shaft's turning reads | `LayOutCells` | the shaft entry: `tilemap::PackedSlopes` (world-shaft-entry states no row for it: a gap) |
 | the screens' kinds | `LayOutCells` | `tilemap` |
-| the camera's room, a room built | `LayOutCells` | the camera: `camera::Room`, and the room built as its lead change |
+| the camera's room, a room built | `LayOutCells` | the camera: `camera::Room`, and the room built as its lead change. Its run of screens is a second copy of the screens' kinds `tilemap` keeps; a scroll placement changes only `tilemap`'s (a gap, owners the camera and world-blocks) |
 | the door cells | `LayOutCells` | the passage: `rooms::doors::DoorCell` list |
 | the HUD's room and area | `MapRoom` | the HUD: `hud::Room` and `types::Area` |
 | the tileset, `rooms::TilesetId` | `FetchTiles` | the platform, named for its uploads; nothing kept |
@@ -430,12 +443,16 @@ Listed alphabetically: the order is §3's and §6's.
   RL-refuse-tileset, RL-refuse-species, RL-refuse-screens, RL-refuse-camera,
   RL-refuse-screens-held, RL-refuse-passage-version, RL-refuse-placement,
   RL-refuse-slope-shape, RL-refuse-slope-outside, RL-refuse-door-mark, RL-refuse-door-place,
-  RL-refuse-exit, RL-refuse-exit-doorway, RL-refuse-beams, RL-refuse-part, RL-refuse-family].
+  RL-refuse-exit, RL-refuse-exit-doorway, RL-refuse-beams, RL-refuse-part, RL-refuse-family,
+  RL-refuse-door-order, RL-refuse-placement-first].
 - A refusal another owner's result gives → the loader asks that owner on the version's own
   content, on the turn that chooses the version, and carries the owner's refusal as it is; it
-  checks none of the owner's conditions itself [RL-refuse-camera, RL-refuse-screens-held,
-  RL-refuse-slope-shape, RL-refuse-slope-outside, RL-refuse-door-mark, RL-refuse-door-place,
-  RL-refuse-exit-doorway].
+  checks none of the owner's conditions itself. It asks them in the Boundary's order: the door
+  contacts over every cell before the door cells' list, so a cell without a mark later in the
+  room is given before an exit to an unknown doorway earlier in it [RL-refuse-camera,
+  RL-refuse-screens-held, RL-refuse-slope-shape, RL-refuse-slope-outside, RL-refuse-door-mark,
+  RL-refuse-door-place, RL-refuse-exit-doorway, RL-refuse-door-order,
+  RL-refuse-placement-first].
 - A named start the content maps to no room and start place → `UnsupportedStart`
   [RL-refuse-elsewhere].
 - The families' answer `Unsupported` → `FamilyUnsupported`, met inside `PlaceActors`
@@ -597,10 +614,21 @@ Each is the receiving crate's type; this spec names it and does not restate it.
 | each belonging's owner | `LetGo(belonging)` | nothing |
 | the platform | the tileset and the starting tile patches to upload | `rooms::RoomLoadProgress` |
 
+**Carried across a cut.** Every value of these exchanges derives serde's `Serialize` and
+`Deserialize`, so a load carried across a cut carries what it handed over and what it awaits.
+Those that do not yet, each **to add** on its own type: `camera::Room` and `camera::RoomError`;
+`hud::Room`; `rooms::doors::DoorCell`; `tilemap::ScreensAtStart`, `tilemap::Refused`,
+`tilemap::DoorRefusal`, `tilemap::Placement`, `tilemap::SlopeShapes` and `tilemap::MissingShape`
+(and the new `tilemap::SlopeRefusal`); `actors::Population`, `actors::PopulationEntry`,
+`actors::ActorFamily` (with the Ceres family's parameter, `actors::ceres`' entry types),
+`actors::ActorSlot`, `actors::Species`, `actors::Clearing`, `actors::PopulationReply`,
+`actors::ColourRun` and `actors::ceres::StationProgress` (and the new `actors::FamiliesAnswer`).
+`rooms::RoomLoadRefusal` already derives them, and so must each owner's refusal it carries.
+Those that do already: `rooms::RoomLoadState` and its parts, `rooms::RoomLoadRequest`,
+`rooms::RoomLoadProgress`, `tilemap::PackedSlopes`, `tilemap::ScreensSize`.
+
 **The actors' hand-over is data.** `actors` defines these types; the Ceres family is its
-module `actors::ceres`. Each derives serde's `Serialize` and `Deserialize`, as every value of
-this section's exchanges does, so a load carried across a cut carries what it handed over and
-what it awaits.
+module `actors::ceres`.
 - The clearing, `actors::Clearing`: `Leave(n)`, the `n` slots newly gone since the last
   clearing, counted from the first slot still held; or `Whole`, every slot still held. The
   family's leaving drains from the front, so the loader sends only increments.
@@ -610,15 +638,18 @@ what it awaits.
   an `Other(species)` arm, which the loader refuses as `FamilyNotTaken` on the turn the version
   is chosen); its slot, its index in the population (`actors::ActorSlot`); its place, x and y in
   px; and the family's own parameter. With it travel the run as the families read it, and the
-  shared random number as it stands when the increment is given. The run is the one record of
-  it: her items and the run's progress (`session::progress::Progress`, whose defeated bosses say
-  whether Ridley is beaten), and the station's stage (boss-ceres-ridley §1.3). The population
-  carries no second Ridley beaten of its own.
-- The station's stage between increments: the run carries it. An increment's answer leaves the
-  stage its placing set (a placed Ridley sets `Calm`, boss-ceres-ridley's `PopulationStage`); the
-  engine carries it into the run as it carries a frame's turns' results (boss-ceres-ridley
-  §22.4), and the next increment is given with the run as it then stands. The loader holds no
-  stage and gives none of its own.
+  shared random number as it stands when the increment is given. The run reaches the families
+  as `actors::ceres::StationProgress` (the station's stage and Ridley beaten), which the loader
+  derives from the run at each giving and keeps no copy of: Ridley beaten from
+  `session::progress::Progress`'s defeated bosses, the stage from the run's station stage
+  (boss-ceres-ridley §1.3), which the loader's turn reads beside `Progress`. `actors` reads no
+  `session` type; the derived `StationProgress` is the one Ridley beaten the families see.
+- The station's stage between increments: the run carries it, and
+  `actors::ceres::StationProgress` carries it across each hand-over. An increment's answer leaves
+  the stage its placing set (a placed Ridley sets `Calm`, boss-ceres-ridley's `PopulationStage`);
+  the engine carries it into the run's station stage as it carries a frame's turns' results
+  (boss-ceres-ridley §22.4), and the next increment's `StationProgress` is derived from the run
+  as it then stands. The loader holds no stage between turns.
 - The answer, one for each increment, `actors::FamiliesAnswer` (**to add to `actors`**):
   `Reply(actors::PopulationReply)`, the families' own colours, each a run of colours naming its
   sprite row or rows and its first colour, in the population's order, and the shared random
@@ -732,6 +763,11 @@ hold the evidence.
     boss record's frame 183 (Ridley's slot placed, his door's not) and `Done` on frame 184.
     **Unconfirmed**: no record was read for it; the gaps notes name the fields. Owner: this
     spec, with boss-ceres-ridley's S-arrive-ridley-first.
-13. The station's stage in the run: the run carries it between increments (§4), but
-    `session::progress::Progress` holds no stage; the engine carries it beside the run until P1
-    places it. Owners: boss-ceres-ridley and P1.
+13. Where the run's station stage lives: the loader's turn reads it beside
+    `session::progress::Progress`, which holds no stage, and derives
+    `actors::ceres::StationProgress` from both at each giving (§4). The engine carries the stage
+    beside `Progress` until P1 gives it a place in the run. Owners: boss-ceres-ridley and P1.
+14. Two copies of the screens' kinds: the loader hands the room's screens to `tilemap` and, as
+    `camera::Room`'s run, to the camera. A scroll placement changes `tilemap`'s alone, so the
+    camera's copy can go stale within the room. Which owner keeps the one copy the other reads
+    is not stated. Owners: the camera and world-blocks.

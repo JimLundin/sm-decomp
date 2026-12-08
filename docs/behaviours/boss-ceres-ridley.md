@@ -2745,17 +2745,16 @@ Every order here is in the vectors' `after` tables.
 
 The room loader gives the family the next room's population
 ([world-room-loader](world-room-loader.md)'s `RoomLoadPlacesActors`): its entries in order, each
-with its slot (its index in the population), its place and the family's own parameter; with the
-run, from which the family reads Ridley beaten (the run's defeated bosses) and the station's
-stage; and with the shared random number. The family places the entries in order, in their
-slots, and answers with its own colours and the random number after its draws, or
-`Unsupported`. The loader may give the population in increments, as the platform places them
-(its `Placed(n)`): the family places each increment as it comes and answers each, and an entry
-after a Ridley placed in an earlier increment reads the stage his placing set, as within one.
-The run carries that stage from one increment to the next (world-room-loader §4); the family
-reads it there and keeps no second copy.
-The list it keeps is `ActorsArrive`'s; the old room's actors left by `ActorsLeave`. This
-replaces the placing game does today.
+with its slot (its index in the population), its place and the family's own parameter; with the run
+as `StationProgress`, the station's stage and Ridley beaten, which the loader derives from the run
+at each giving (world-room-loader §4); and with the shared random number. The family places the
+entries in order, in their slots, and answers with its own colours and the random number after its
+draws, or `Unsupported`. The loader may give the population in increments, as the platform places
+them (its `Placed(n)`): the family places each increment as it comes and answers each, and an entry
+after a Ridley placed in an earlier increment reads the stage his placing set, as within one. The
+run carries that stage from one increment to the next (world-room-loader §4); the family reads it in
+each increment's `StationProgress` and keeps no second copy. The list it keeps is `ActorsArrive`'s;
+the old room's actors left by `ActorsLeave`. This replaces the placing game does today.
 
 The family's parameter for each entry, as content gives it:
 - a door: `Door` with its facing, `Left` or `Right`; `RidleyDoor`; `ShaftDoor`; `GetawayWall`

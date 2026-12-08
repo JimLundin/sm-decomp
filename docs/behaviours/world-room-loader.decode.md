@@ -44,18 +44,20 @@ Boundary's order (the owners' refusals as each owner's own condition: `camera::R
 side past 256 or screens fewer than `w × h`; `tilemap::ScreensSize`'s 50; the placements', the
 packed slopes' and the door cells'), the named starts, the population's increments and their
 answers, `Unsupported` among them, and the flashback's own load over the vector file's content
-table, and compares every `after` field. On the 65 vectors it agrees with all 286 compared fields; a
-model that does nothing disagrees with 157 of them. It also runs boss-ceres-ridley's 10
+table, and compares every `after` field. On the 67 vectors it agrees with all 294 compared fields; a
+model that does nothing disagrees with 159 of them. It also runs boss-ceres-ridley's 10
 `[[population]]` vectors (§22.5, the Ceres family's answer) and agrees with all 29 of their fields;
 a family that places nothing and replies nothing disagrees with 18. Each of these changed rules
 fails a vector: an `Unsupported` answer taken as a reply (RL-family-unsupported,
 RL-family-unsupported-holds); the camera's refusal restated as the loader's own 50-screen check
 (RL-refuse-screens-held, RL-refuse-passage-version); a slope outside the cells passed over
-(RL-refuse-slope-outside); the station start unmapped (RL-start-station); a door cell with no mark
-passed over, or an `Other` entry placed by the Ceres family (the model cannot run); clearings sent
-as totals (RL-actors-clearings); a second `Whole` after `Graphics` (RL-actors-graphics-then-done);
-the reply not awaited (RL-reply-waits); a late reply never taken (RL-reply-later); the random number
-not carried through the reply (RL-actors-order, RL-actors-cut, RL-actors-placed-cut,
+(RL-refuse-slope-outside); the station start unmapped (RL-start-station); the door cells' list asked
+in one pass in cell order, before the door contacts over every cell (RL-refuse-door-order); the
+slopes asked before the placements (RL-refuse-placement-first); a door cell with no mark passed
+over, or an `Other` entry placed by the Ceres family (the model cannot run); clearings sent as
+totals (RL-actors-clearings); a second `Whole` after `Graphics` (RL-actors-graphics-then-done); the
+reply not awaited (RL-reply-waits); a late reply never taken (RL-reply-later); the random number not
+carried through the reply (RL-actors-order, RL-actors-cut, RL-actors-placed-cut,
 RL-actors-placed-rest, RL-reply-later, RL-colours-overlap); `Placed(n)` read as `Graphics`, or as
 `Done`, or the population given whole at `Done` only (RL-actors-placed-cut, RL-actors-placed-rest);
 entries given again after a restore (RL-actors-placed-rest); a refusal kept after a later turn
