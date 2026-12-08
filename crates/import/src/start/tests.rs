@@ -17,21 +17,11 @@ fn put(image: &mut [u8], at: usize, words: &[u16]) {
 }
 
 #[test]
-fn the_start_is_ceres_first_with_her_in_the_middle_of_the_view_offset_by_its_own() {
+fn the_new_games_colour_row_is_her_row_of_sixteen_words() {
     let mut image = vec![0_u8; 0x0d_0200];
-    put(&mut image, 0x44c1, &[0xd000]);
-    put(
-        &mut image,
-        0x5000,
-        &[0xdf45, 0, 0, 0x0100, 0x0200, 0x0048, 0x0010],
-    );
     let row: Vec<u16> = (0x0100..0x0110).collect();
     put(&mut image, 0x0d_0180, &row);
     let start = super::import(Lorom::new(&image)).unwrap();
-    assert_eq!(start.place.room, RoomKey::from_room_pointer(0xdf45));
-    assert_eq!(start.place.doorway, None);
-    assert_eq!(start.place.view, (0x0100, 0x0200));
-    assert_eq!(start.place.her, (0x0100 + 0x80 + 0x10, 0x0200 + 0x48));
     assert_eq!(start.her_row.0[3].bits(), 0x0103);
     assert!(super::import(Lorom::new(&image[..0x4000])).is_err());
 }
@@ -138,7 +128,6 @@ fn the_named_starts_are_the_landing_site_and_ceres_elevator_shaft() {
     assert_eq!(station.doorway, Some(DoorKey::from_door_pointer(0xab58)));
     assert_eq!(station.view, (0, 0));
     assert_eq!(station.her, (128, 72));
-    assert_eq!(super::import(cartridge.lorom()).unwrap().place, *station);
     let landing = starts.named(NamedStart::LandingSite).unwrap();
     assert_eq!(landing.room, RoomKey::from_room_pointer(0x91f8));
     assert_eq!(landing.doorway, Some(DoorKey::from_door_pointer(0x88fe)));

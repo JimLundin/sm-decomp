@@ -34,10 +34,8 @@ const NAMED: [(NamedStart, StartKey); 2] = [
 ];
 
 pub fn import(rom: Lorom<'_>) -> Result<NewGame, Refused> {
-    let read = Reader::new(rom, "new game starting station");
     Ok(NewGame {
-        place: place(read, STATION_START, list(read, STATION_START.area)?)?,
-        her_row: read.record("new game Samus palette").palette(HER_ROW)?,
+        her_row: Reader::new(rom, "new game Samus palette").palette(HER_ROW)?,
     })
 }
 
@@ -71,15 +69,6 @@ pub fn starts(rom: Lorom<'_>) -> Result<Starts, Refused> {
         return Err(read.refused(Why::Unknown));
     }
     Ok(starts)
-}
-
-fn list(read: Reader<'_>, area: Area) -> Result<u16, Refused> {
-    let lists: [u16; LISTED.len()] = read.word_array(AREAS)?;
-    LISTED
-        .iter()
-        .zip(lists)
-        .find_map(|(&listed, list)| (listed == area).then_some(list))
-        .ok_or_else(|| read.refused(Why::Unknown))
 }
 
 fn place(read: Reader<'_>, key: StartKey, list: u16) -> Result<StartPlace, Refused> {
@@ -116,9 +105,12 @@ pub fn beam_tiles(rom: Lorom<'_>) -> Result<(data::dma::BusAddress, Vec<u16>), R
 #[cfg(test)]
 mod tests;
 
-pub fn hud(rom: Lorom<'_>, start: &NewGame) -> Result<Option<data::assets::start::Hud>, Refused> {
-    let loaded = crate::room::decode(rom, start.place.room)
-        .map_err(|error| error.in_record("opening HUD"))?;
+pub fn hud(
+    rom: Lorom<'_>,
+    start: &StartPlace,
+) -> Result<Option<data::assets::start::Hud>, Refused> {
+    let loaded =
+        crate::room::decode(rom, start.room).map_err(|error| error.in_record("opening HUD"))?;
     if loaded.area != data::room::Area::Ceres {
         return Ok(None);
     }
@@ -173,7 +165,7 @@ fn map_masks(
 fn preview(
     rom: Lorom<'_>,
     loaded: &crate::room::Room,
-    start: &NewGame,
+    start: &StartPlace,
     masks: [u16; 3],
 ) -> Result<data::assets::start::MapPreview, Refused> {
     use data::map::{MAP_ROWS, PAGE_COLUMNS};
@@ -186,11 +178,10 @@ fn preview(
         .find(|map| map.area == loaded.area)
         .ok_or_else(|| read.refused(Why::Layout))?;
     let left = usize::from(loaded.map_position.x)
-        .saturating_add(usize::from(start.place.her.0 / 256))
+        .saturating_add(usize::from(start.her.0 / 256))
         .checked_sub(2)
         .ok_or_else(|| read.refused(Why::Layout))?;
-    let top =
-        usize::from(loaded.map_position.y).saturating_add(usize::from(start.place.her.1 / 256));
+    let top = usize::from(loaded.map_position.y).saturating_add(usize::from(start.her.1 / 256));
     let columns = usize::from(PAGE_COLUMNS);
     let mut preview = [[None; 5]; 3];
     for (y, (row, mask)) in preview.iter_mut().zip(masks).enumerate() {

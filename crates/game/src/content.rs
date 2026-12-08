@@ -19,6 +19,7 @@ pub struct RoomIntake {
 pub enum ImportFault {
     Hud,
     Ridley,
+    Start,
     Warning,
 }
 
@@ -59,7 +60,14 @@ impl Content {
                 .then(|| opening(&assets.screens.opening))
                 .transpose()?,
             map: intake.map,
-            start: arrival::start(&assets.start),
+            start: arrival::start(
+                &assets.start,
+                assets
+                    .rooms
+                    .starts
+                    .station_start()
+                    .ok_or(ImportFault::Start)?,
+            ),
             ridley,
             ridley_ribs_art: Some(looks.ridley_ribs.clone()),
             warning,
