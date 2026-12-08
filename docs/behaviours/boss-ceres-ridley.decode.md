@@ -2013,11 +2013,11 @@ draw is in the frame. `05E5` at cut 6 is the drawn number `CDA7`, not the frame'
   nothing another actor leaves. Over rows 0005 to 0011 the overlay's bursts and the vents'
   placing are the only frames where the number takes more than one step, and Ridley and the
   warning never draw.
-- **Walls and her motion.** `WithDoors::new` puts every door solid by phase among her blocking
-  boxes, so a wall in `Placed` (the frame after his coast ends, `chain-any-0006-E0B5` cut 1158)
-  blocks her in production. The original's walls never block her (Header). She stands far from
-  the room's sides on that cut, so no record shows the difference. `SolidAsTheFrameBegan` follows
-  the original (`S-solid-walls`).
+- **Walls and her motion.** The original's walls never block her (Header), and the station's
+  answer leaves them out (`SolidAsTheFrameBegan`, `S-solid-walls`), so a wall in `Placed` (the
+  frame after his coast ends, `chain-any-0006-E0B5` cut 1158) is not among the boxes `WithDoors`
+  gives her motion. She stands far from the room's sides on that cut, so no record shows a wall
+  that blocked her.
 - **His hits taken.** played/ridley.rs holds his hits taken at 0. That is a stand-in for her
   shots' count on him (§15's input), not this part's; the integrator supplies it or returns
   Unsupported. It is outside #1007's list.
@@ -2039,6 +2039,10 @@ draw is in the frame. `05E5` at cut 6 is the drawn number `CDA7`, not the frame'
   station run in `actors::ceres` returns the turns' results in order (§22.3), the shake
   under way, the hit, the blocking boxes, the colours and the flyby's effects; game carries
   them out.
+- The game copy the boxes' question deletes (#1460): `ceres_doors.rs` `blocking` and
+  `NoOtherTurns`, a turn simulated to learn which doors block, and `station.rs` `answered`'s
+  mapping of the frame's positions back to door boxes. Game asks the actors instead
+  (`SolidAsTheFrameBegan`).
 
 ### Recorded cases
 

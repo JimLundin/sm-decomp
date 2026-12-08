@@ -6933,6 +6933,34 @@ after = { doors = [{ phase = "Closed", wait = 2 }, { phase = "Open", wait = 1 },
 ] }
 
 [[station]]
+# the frame after S-solid-before: the door that opened lets her through, the one that started
+# closing now blocks her
+id = "S-solid-next"
+source = "constructed"
+entries = ["SolidAsTheFrameBegan"]
+runs = false
+her = ["0100", "0100"]
+actors = [
+  { actor = "Door", door = { kind = "Door", facing = "Right", position = ["0110", "0100"] }, before = { phase = "Open", wait = 2 } },
+  { actor = "Door", door = { kind = "Door", facing = "Left", position = ["0400", "0100"] }, before = { phase = "Closing", step = 1, wait = 5 } },
+]
+after = { blocking = [{ centre = ["0400", "0100"], radius = [8, 32] }] }
+
+[[station]]
+# the warning at the head has no box; the door behind it answers its own
+id = "S-solid-warning"
+source = "constructed"
+entries = ["SolidAsTheFrameBegan"]
+runs = false
+stage = "Getaway"
+her = ["0100", "0100"]
+actors = [
+  { actor = "Warning", turn = {} },
+  { actor = "Door", door = { kind = "RidleyDoor", facing = "Right", position = ["0020", "0090"] }, before = { phase = "Locked", wait = 2 } },
+]
+after = { blocking = [{ centre = ["0020", "0090"], radius = [8, 32] }] }
+
+[[station]]
 id = "S-colours-waking"
 source = "constructed"
 entries = ["ColoursTogether"]
