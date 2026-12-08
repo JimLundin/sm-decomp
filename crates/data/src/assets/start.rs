@@ -4,7 +4,6 @@ pub use types::{Flip, Look, Picture};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NewGame {
-    pub place: StartPlace,
     pub her_row: RowColours,
 }
 
@@ -47,6 +46,11 @@ impl Starts {
             .iter()
             .find_map(|&(known, key)| (known == name).then_some(key))
             .and_then(|key| self.place(key))
+    }
+
+    #[must_use]
+    pub fn station_start(&self) -> Option<&StartPlace> {
+        self.named(NamedStart::StationStart)
     }
 
     pub fn entering(&self, room: RoomKey) -> impl Iterator<Item = &StartPlace> {

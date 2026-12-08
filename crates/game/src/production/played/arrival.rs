@@ -274,15 +274,18 @@ fn news(readiness: Readiness) -> types::Set<LoadingNews> {
 }
 
 #[must_use]
-pub fn start(start: &data::assets::start::NewGame) -> Start {
+pub fn start(
+    start: &data::assets::start::NewGame,
+    place: &data::assets::start::StartPlace,
+) -> Start {
     let pair = |(x, y): (u16, u16)| types::Pair {
         x: core::num::Wrapping(x),
         y: core::num::Wrapping(y),
     };
     Start {
-        place: pair(start.place.her),
-        view: pair(start.place.view),
-        station: types::StationId(start.place.key.number),
+        place: pair(place.her),
+        view: pair(place.view),
+        station: types::StationId(place.key.number),
         own: start.her_row,
     }
 }

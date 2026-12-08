@@ -51,6 +51,20 @@ fn a_name_mapped_to_no_place_names_none() {
 }
 
 #[test]
+fn the_station_start_is_the_place_its_name_maps_to() {
+    let mut starts = starts();
+    assert_eq!(starts.station_start(), None);
+    starts.named.push((
+        NamedStart::StationStart,
+        StartKey {
+            area: Area::Ceres,
+            number: 0,
+        },
+    ));
+    assert_eq!(starts.station_start(), Some(&place(Area::Ceres, 0, 0xdf45)));
+}
+
+#[test]
 fn the_places_into_a_room_are_every_place_naming_it() {
     let starts = starts();
     let numbers: Vec<_> = starts
