@@ -110,6 +110,7 @@ struct Placed {
 fn placed(version: &world::Version, run: Run<'_>) -> Placed {
     let ridley = version
         .ceres_ridley
+        .is_some()
         .then(|| CeresRidley::place(ridley_beaten(run.progress)))
         .flatten();
     let mut placed = Placed {
@@ -188,7 +189,8 @@ fn actors_of(
 ) -> Result<CeresActors, LoadFault> {
     let placed = placed(version, run);
     let owned = |species| {
-        species == actors::CERES_DOOR || (version.ceres_ridley && species == actors::CERES_RIDLEY)
+        species == actors::CERES_DOOR
+            || (version.ceres_ridley.is_some() && species == actors::CERES_RIDLEY)
     };
     if !version.enemies.iter().all(|loaded| owned(loaded.species)) {
         return Err(LoadFault::OtherActors);

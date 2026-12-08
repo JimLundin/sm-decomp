@@ -7,10 +7,10 @@ use data::id::RoomId;
 use data::level::{BlockKind, ScrollArea};
 use data::plm::PlmPopulation;
 use data::room::{
-    Area, BossKind, Event, MapPosition, ROOM_BANK, RoomKey, Screens, Scrollers, Set, event,
+    Area, BossKind, DOOR_BANK, Event, MapPosition, ROOM_BANK, RoomKey, Screens, Scrollers, Set,
+    event,
 };
 
-const DOOR_BANK: u8 = 0x83;
 const BANK_ROM: u16 = 0x8000;
 const FX_BANK: u8 = 0x83;
 const ENEMY_POPULATION_BANK: u8 = 0xa1;

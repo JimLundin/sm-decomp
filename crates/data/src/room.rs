@@ -4,6 +4,7 @@ pub use types::{BossKind, Event, Set};
 use crate::address::RomAddress;
 
 pub const ROOM_BANK: u8 = 0x8f;
+pub const DOOR_BANK: u8 = 0x83;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct RoomKey(pub RomAddress);
@@ -19,6 +20,16 @@ impl RoomKey {
     #[must_use]
     pub fn room_pointer(self) -> Option<u16> {
         (self.0.bank == ROOM_BANK).then_some(self.0.offset)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct DoorKey(pub RomAddress);
+
+impl DoorKey {
+    #[must_use]
+    pub const fn from_door_pointer(pointer: u16) -> Self {
+        Self(RomAddress::new(DOOR_BANK, pointer))
     }
 }
 

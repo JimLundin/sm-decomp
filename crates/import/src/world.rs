@@ -5,6 +5,7 @@ use crate::reader::{Reader, Refused, Why};
 use crate::rom::{Lorom, RomAddress};
 use crate::room::{self, BossBits, RoomState};
 use crate::tileset::TilesetIndex;
+use data::assets::start::Starts;
 use data::assets::tilesets::{
     BRINSTAR, CERES, CERES_ELEVATOR, CERES_ELEVATOR_ESCAPE, CERES_ESCAPE, CERES_RIDLEY,
     CERES_RIDLEY_ESCAPE,
@@ -22,12 +23,12 @@ use data::assets::world::rooms::{
     MORPH_BALL_ROOM,
 };
 use data::assets::world::{
-    self, Arrival, Back, Conditional, DoorRule, Doorway, Heading, Item, MapPlace, Pair, Room,
-    RoomSetup, ScreenCoordinate, Version, World,
+    self, Arrival, Back, CeresVentFacing, Conditional, DoorRule, Doorway, Heading, Item, MapPlace,
+    Pair, Room, RoomSetup, ScreenCoordinate, Version, World,
 };
 use data::id::{RoomId, TilesetId};
 use data::level::{Block, BlockKind};
-use data::room::{RoomKey, Screens};
+use data::room::{DOOR_BANK, RoomKey, Screens};
 use types::DoorwayId;
 
 const PLACES: [(RoomId, u16); 10] = [
@@ -42,8 +43,6 @@ const PLACES: [(RoomId, u16); 10] = [
     (CONSTRUCTION_ZONE, 0x9f11),
     (BLUE_BRINSTAR_ELEVATOR_ROOM, 0x97b5),
 ];
-
-const DOOR_BANK: u8 = 0x83;
 
 const ROOM_BANK: u8 = 0x8f;
 
@@ -405,8 +404,51 @@ fn version(
         ceres_ridley: crate::actors::ceres_ridley(image, state.enemy_population)
             .map_err(in_room)?,
         ceres_vents: crate::actors::ceres_vents(image, state.enemy_population).map_err(in_room)?,
+        other_actors: crate::actors::other_actors(image, state.enemy_population)
+            .map_err(in_room)?,
         setup,
     })
+}
+
+pub fn check_mounted_vents(world: &World, starts: &Starts) -> Result<(), Refused> {
+    let turns = |door: DoorwayId| {
+        world
+            .doorway(door)
+            .is_some_and(|doorway| doorway.rule == DoorRule::ToCeresElevatorShaft)
+    };
+    for room in world.rooms().filter(|room| holds_mounted_vents(room)) {
+        let refused = || room_refusal(room.id, "mounted vent entry", Why::Layout);
+        if world
+            .doorways()
+            .any(|doorway| doorway.room == room.id && !turns(doorway.id))
+        {
+            return Err(refused());
+        }
+        let key = key(room.id).ok_or_else(refused)?;
+        if !starts.entering(key).all(|place| {
+            place
+                .doorway
+                .and_then(|door| doorway(door.0))
+                .is_some_and(turns)
+        }) {
+            return Err(refused());
+        }
+    }
+    Ok(())
+}
+
+fn holds_mounted_vents(room: &Room) -> bool {
+    room.conditional
+        .iter()
+        .map(|entry| &entry.version)
+        .chain(std::iter::once(&room.default))
+        .flat_map(|version| &version.ceres_vents)
+        .any(|vent| {
+            matches!(
+                vent.facing,
+                CeresVentFacing::ShaftLeft | CeresVentFacing::ShaftRight
+            )
+        })
 }
 
 fn room_refusal(room: RoomId, record: &str, why: Why) -> Refused {

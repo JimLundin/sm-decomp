@@ -13,7 +13,10 @@ use crate::reader::{Refused, Why};
 
 fn rooms(rom: Lorom<'_>) -> Result<Rooms, Refused> {
     let world = world::import(rom, &world::LOADED)?;
+    let starts = start::starts(rom)?;
+    world::check_mounted_vents(&world, &starts)?;
     Ok(Rooms {
+        starts,
         tilesets: tileset::import(rom, &world)?,
         world,
         actors: actors::import(rom)?,
@@ -33,7 +36,11 @@ pub struct Places {
 
 pub fn content(image: &Rom) -> Result<(Content, Places), Refused> {
     let rom = image.lorom();
-    let start = start::import(rom)?;
+    let rooms = rooms(rom)?;
+    let station = rooms
+        .starts
+        .station_start()
+        .ok_or_else(|| Refused::new("station start", Why::Unknown))?;
     let (intro, intro_places) = intro::import_with_places(rom)?;
     let projectile::Imported {
         content: projectiles,
@@ -44,14 +51,14 @@ pub fn content(image: &Rom) -> Result<(Content, Places), Refused> {
         samus::clips::Clips::from_lists(&samus.delays, &samus::rom_tables::animation::paces(rom)?)?;
     let (samus_body, standing_samus) = samus::art_from_tables(&samus)?;
     let content = Content {
-        rooms: rooms(rom)?,
         screens: Screens {
             hud: hud::load(rom)?,
-            opening: start::hud(rom, &start)?
+            opening: start::hud(rom, station)?
                 .ok_or_else(|| Refused::new("opening HUD", Why::Unknown))?,
             maps: map::load(rom)?,
         },
-        start,
+        start: start::import(rom)?,
+        rooms,
         save: save_files::load(rom)?,
         scenes: Scenes {
             intro,
