@@ -8,11 +8,11 @@ mod view;
 
 pub use colours::{ColourGroup, FadeTime};
 pub use io::{
-    Activity, Exports, Finishing, HerSound, Inputs, Report, RoomCall, RoomSound, Scene, SlideScreen,
+    Activity, Exports, Finishing, HerSound, Inputs, Report, RoomSound, Scene, SlideScreen,
 };
 pub use passage::{
-    Arrival, Door, DoorRule, Doors, Fetching, LAST_BEFORE_THE_SLIDE, LAST_LANDING, Passage, Phase,
-    WorkFrames,
+    Arrival, Door, DoorRule, Doors, LAST_ARRIVING, LAST_BEFORE_THE_SLIDE, LAST_LANDING, Passage,
+    Phase, WorkFrames,
 };
 pub use rules::{Axis, Rules};
 pub use touch::{DoorCell, FrameOfPlay, Leads, Unlisted};

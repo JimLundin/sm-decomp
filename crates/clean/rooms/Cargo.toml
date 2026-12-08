@@ -13,6 +13,7 @@ hud = { path = "../hud" }
 render = { path = "../render" }
 session = { path = "../session" }
 shared_random = { path = "../shared_random" }
+sound = { path = "../sound" }
 types = { path = "../types" }
 tilemap = { path = "../tilemap" }
 enum-map.workspace = true

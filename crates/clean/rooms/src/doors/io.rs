@@ -1,6 +1,6 @@
 use enum_map::Enum;
 use render::{PALETTE_SLOTS, Palettes};
-use serde::{Deserialize, Serialize};
+use sound::{MusicRequest, MusicSet, MusicTrack};
 use types::{DoorwayId, Fixed, Pair, Position, Px, Set};
 
 use crate::doors::colours::ColourGroup;
@@ -29,6 +29,8 @@ pub struct Inputs<'a> {
     pub timer_running: bool,
     pub doorway: Option<Arrival>,
     pub groups: [ColourGroup; PALETTE_SLOTS],
+    pub music_set: &'a MusicSet,
+    pub music_track: &'a MusicTrack,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
@@ -39,18 +41,6 @@ pub enum Activity {
     Projectiles,
     Tiles,
     Timer,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum RoomCall {
-    LeaveRoom,
-    DrawTopRow,
-    BuildRoom(DoorwayId),
-    FetchTiles,
-    FetchContents,
-    AnimateTiles,
-    PlayMusic,
-    ReadLiquid,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
@@ -79,11 +69,13 @@ pub enum Finishing {
     Restarts(SlideScreen),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Report {
     pub passing: bool,
     pub runs: Set<Activity>,
-    pub call: Option<RoomCall>,
+    pub load: Option<DoorwayId>,
+    pub lines_end: bool,
+    pub music: Option<MusicRequest>,
     pub room_sounds: Set<RoomSound>,
     pub her_sound: Option<HerSound>,
     pub finishing: Finishing,
@@ -105,7 +97,9 @@ impl Report {
         Self {
             passing,
             runs: Set::default(),
-            call: None,
+            load: None,
+            lines_end: false,
+            music: None,
             room_sounds: Set::default(),
             her_sound: None,
             finishing,
