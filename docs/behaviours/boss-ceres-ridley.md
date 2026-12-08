@@ -2499,7 +2499,8 @@ them and, on a door's passage, the next room's actors as room loading (R2) place
 each actor's own
 turn gives (§§2 to 20), the frame's random number (G2), the shake's frames left as the frame
 starts (R3), and the stage and whether Ridley is beaten (P1). It gives the room's quake the
-shakes in the order they start, her health and her motion the frame's one hit, the fade the
+shakes in the order they start, her health and her motion the frame's one hit, her motion the
+boxes that block her (`types::Hitbox`, `types::World`'s solid enemies), the fade the
 walls' colours, drawing the colour sets each turn shows, and the engine each turn's results in
 order. Left to others: which frames the actors run and where those frames fall among her own
 work (the frame's order and the door passage); what each actor's own turn does (§§2 to 20); how
@@ -2556,7 +2557,7 @@ The frames of the passage around that call show none of the actors (world-doors'
 | the turns' results | in turn order, one per actor that took a turn: its position, and what its turn did that a later turn or the engine acts on: the shake it started, the number it drew, the stage and Ridley beaten it set, whether its touch became the frame's hit, the actors it placed and the colour sets it showed. A door's phase, step and wait after its turn are in the list (22.1), in part 1's form, not in its result | the engine, which carries each turn out in this order; a cut part-way through the turns finds those before it carried out |
 | the shake under way | none, or the last shake an actor started this frame, with its strength, length, layers and motion, and the position of the actor that started it | the room's quake (R3), which then takes its own update |
 | the frame's hit | none, or the shared hit (§14.4) with its worth and the position of the actor it came from | samus-health and samus-movement, the same frame |
-| the boxes that block her | `types::Hitbox` list: the boxes the actors answered as the frame began, before any turn (`SolidAsTheFrameBegan`) | samus-movement, as the solid enemies her motion meets |
+| the boxes that block her | `types::Hitbox` list: the boxes the actors answered as the frame began, before any turn (`SolidAsTheFrameBegan`) | samus-movement, as `types::World`'s solid enemies |
 | the colours shown | the colour sets the turns show, by name, each set's colours staying in the result of the actor that shows it; and the walls' colour set for the fade's goal, with its owner, `Doors` (`TheDoorsColours`) | drawing; the fade (world-doors) |
 | the flyby's effects | the push for her movement, the shake and the picture's body colours of a flyby turn (`GetawayPass`, `GetawayPicture`), taking effect after her moves (`FlybyEffects`) | samus-movement, the room's quake, drawing |
 | the stage and Ridley beaten | as the turns leave them | progress (P1), the next frame |
@@ -2667,10 +2668,10 @@ frame the actors don't run.
 - A passable door → its box is not among them [S-solid-before, S-solid-asked]
 - A `GetawayWall` → never among them, solid or not [S-solid-walls]
 - Ridley, the warning, the overlay and a vent → no box among them [S-solid-walls,
-  S-solid-asked]
+  S-solid-asked, S-solid-warning]
 - A frame the actors run → the boxes it reports are those the actors answered as the frame
   began, before any turn: a door's turn that makes it solid or passable changes them from the
-  next frame [S-solid-before]
+  next frame [S-solid-before, S-solid-next]
 - A frame the actors don't run → they answer as they stand, and nothing of them changes
   [S-solid-asked]
 - So a door that opens this frame still stops her this frame, and a door that starts closing
