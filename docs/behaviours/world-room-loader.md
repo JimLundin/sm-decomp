@@ -75,11 +75,14 @@ the intro rooms and the landing load, whose load sequences become its rows (§5)
 - the colours, at a passage and at a start alike: the colours the screen shows and the colours
   it heads for, each set named by what it belongs to: the room's tiles, her beam, her suit, the
   flashing sprites, the common sprites, each species of the room, and each family's own colours
-  (`RoomLoadColours`). `render` lays them into the machine's colour memory. The exchange that
-  takes colours by what they belong to is **not yet in `render::palette`**, whose types are
-  rows (`Palettes`, `PaletteRow`, `ColourInRow`): the round adds it to `render` first, the input
-  #1450's palette item names. Until then the loader would hand `render::palette::Palettes`'
-  `current` and `target`, which is the machine's form;
+  (`RoomLoadColours`), each named by its owner, `render::palette::ColourOwner`, **to add to
+  `render`**: `Tiles`, `Beam`, `Suit`, `Flashing`, `Common`, or `Actor(n)`, an owner the content
+  names for a species or a family's own colours, `n` from 0 to the content's actor owners less
+  one. `render` holds which set each owner takes, `render::palette::SpriteSet`, **to add**: one
+  of the eight sets of colours the sprites on the screen share, 0 to 7, with the room's tiles in
+  the background's sets; and `render`'s rule, **to add**: owners that share a set show the
+  colours laid last. `render` lays the sets into the machine's colour memory. The round adds
+  this owner-keyed input to `render` first;
 - the HUD: `hud::Room` and the area, `types::Area`;
 - the actors: the old room's actors all gone at once (`actors::Clearing`'s `Whole`) and the new
   room's population, `actors::Population` (its entries `actors::PopulationEntry`, each with its
@@ -150,7 +153,8 @@ unknown doorway at an earlier cell:
 - `ExitWithoutDoorCell`: an exit of the version's door exits has no door cell in its cells;
 - `ExitToUnknownDoorway`: the door cells' list (`rooms::doors::DoorCell::of_room`), in cell
   order, meets an exit whose doorway is not in the content (its `Beyond` arm);
-- `NoBeamColours`: the content has no beam colours for the beams she has switched on;
+- `NoBeamColours`: the content has no beam colours for the beams she has switched on, Charge
+  aside;
 - `PartNotTaken`: a placement is of a part no clean model takes yet (world-blocks' gaps);
 - `FamilyNotTaken`: the population holds an entry whose family is `actors::ActorFamily`'s
   `Other(species)`;
@@ -171,13 +175,11 @@ scroll registers) stays game's encoder. Production builds no Landing Site room:
 `crates/game/src/production/played/landing_site.rs` runs only the landing load's preface
 (world-landing-load), so the `LandingSite` start replaces no game code.
 
-**Notation.** A set of colours is named by what it belongs to: the room's tiles (the
-tileset's), her beam, her suit, the flashing sprites, the common sprites, a species, a family's
-own. The sprites on the screen share eight sets of colours: her beam, her suit, the flashing
-sprites and the common sprites hold four of them, and the content gives each species of a room
-one of the eight (§ The content). Owners that share a set show the same colours, the ones laid
-last (`RoomLoadColours`). A turn is one of the passage's calls or one start; a cut is a frame
-the records compare.
+**Notation.** Colours are named by their owner (`render::palette::ColourOwner`): the room's
+tiles (the tileset's), her beam, her suit, the flashing sprites, the common sprites, a species,
+a family's own. Which set an owner takes, and that owners sharing a set show the colours laid
+last, are `render`'s (MECHANISMS' `render::palette` row, to add). A turn is one of the
+passage's calls or one start; a cut is a frame the records compare.
 
 ### What the loader remembers
 
@@ -232,7 +234,7 @@ stated once.
 | Table | Each row holds |
 | --- | --- |
 | rooms | its id; its area; its map place, `(x, y)` in map cells; its size, `w × h` screens, the one statement of it; its two aim heights in px; its conditional versions in order, each with its run-progress condition; its usual version; its start places in order |
-| versions | its cells; its terrain cells (each cell, shape number, flip and flag); its door exits (`tilemap::RoomContent`); its screens at start, the kinds only: a table of 50, or the room's own `w × h`; its block placements in order; its tileset; its starting tile patches; its species list in order (each species with the one of the sprites' eight colour sets it takes, which the importer writes and `render` lays); its population in order (each entry its family, `actors`' closed enum with an `Other(species)` arm; its place, x and y in px; and the family's own parameter); its setup (none, or the shaft's setup with its version and the top cell of its door); its music (none yet: the content holds no track); its effects (later) |
+| versions | its cells; its terrain cells (each cell, shape number, flip and flag); its door exits (`tilemap::RoomContent`); its screens at start, the kinds only: a table of 50, or the room's own `w × h`; its block placements in order; its tileset; its starting tile patches; its species list in order (each species with its colours' owner, a `render::palette::ColourOwner`; the set the owner takes is `render`'s content, which the importer writes); its population in order (each entry its family, `actors`' closed enum with an `Other(species)` arm; its place, x and y in px; and the family's own parameter); its setup (none, or the shaft's setup with its version and the top cell of its door); its music (none yet: the content holds no track); its effects (later) |
 | doorways | its id; the room it leads into; its rule (world-shaft-entry's rules, or none); whether the items show dark beyond it, which the passage reads through each door cell's leads (world-doors) |
 | start places | its room and number; the doorway it enters by, or none; her place and the view's place in the room |
 | tilesets | its id; the room's tile colours, eight sets; its tile sheet and its door tiles, which the platform uploads |
@@ -282,8 +284,8 @@ Listed alphabetically: the order is §3's and §6's.
 - summary: the room's music is asked for as the room's contents are fetched.
 - params: none.
 - switch: none.
-- A passage's contents call, or a start load → the `AskMusic` step is done and gives
-  nothing yet: the content holds no music [RL-passage-contents, RL-start-whole].
+- A passage's contents call, or a start load → the music's part is done and asks for nothing
+  yet: the content holds no music [RL-passage-contents, RL-start-whole].
 - The same, once the content holds the version's track → the track is asked for with
   `sound::music_request::MusicRequest`; the passage's `PlayMusic` starts it once the music is
   ready (world-doors' `Landing`). No vector yet: the gaps notes list the track assertions for
@@ -309,8 +311,8 @@ Listed alphabetically: the order is §3's and §6's.
 
 ### RoomLoadColours
 - kind: mechanic.
-- summary: each set of the room's colours is laid in one order, so where two owners share a set
-  of colours, both show the colours laid later.
+- summary: the room's colours are laid by owner in one order; where `render` puts two owners
+  in one set, both show the colours laid later (`render`'s rule).
 - params: none.
 - switch: none.
 - The room's tile colours come with its tiles (`RoomLoadFetchesTiles`), apart from the sprites'.
@@ -318,18 +320,19 @@ Listed alphabetically: the order is §3's and §6's.
   colours, those of the beams she has switched on, the flashing sprites' and the common
   sprites'; the screen shows her beam's colours at once as well, while it is dark
   [RL-passage-contents, RL-colours-layered].
+- Her beam's colours are those of her beams other than Charge: Charge switched on changes none
+  of them, so Wave and Charge show the Wave beam's colours [RL-colours-charge].
 - The same, then → each species of the version's species list lays its colours, in the list's
-  order; a later species that takes the same set as an earlier one, or as one of hers, lays its
-  colours over them [RL-colours-layered, RL-colours-overlap].
+  order [RL-colours-layered, RL-colours-overlap].
 - The same, as the families answer the population → each family's own colours, as the reply
-  gives them, are laid over its species' colours, in the reply's order [RL-colours-layered,
+  gives them, are laid over the owner each names, in the reply's order [RL-colours-layered,
   RL-colours-overlap].
 - The same, last → her suit's colours: the gravity suit's when switched on, else the varia
-  suit's when switched on, else the power suit's; they overwrite a species' colours in her
-  suit's set [RL-colours-overlap, RL-colours-suit, RL-passage-contents].
-- So the screen comes up on the colours laid last in each set: a species that shares her suit's
-  set shows her suit's colours, and two species that share a set show the later one's, with the
-  family's own colours over them.
+  suit's when switched on, else the power suit's [RL-colours-overlap, RL-colours-suit,
+  RL-passage-contents].
+- So the screen comes up on the colours laid last in each set: by `render`'s rule, a species
+  that `render` puts in her suit's set shows her suit's colours, and two species in one set show
+  the later one's, with the family's own colours over them [RL-colours-overlap].
 - Until the families' answer comes, her suit's colours are not laid and the part is not done
   [RL-reply-waits].
 - checked: constructed.
@@ -518,7 +521,7 @@ each call's parts together, on the frame the passage makes the call (world-doors
 screen shows none of them apart: the room is dark until the fade in, and its actors are still
 until then (world-doors' `WhatRuns`). The loader keeps them because they are the passage's own
 course, which world-doors states, and the records compare the room at the cuts between them.
-Whether the calls themselves are the original's staging is #1450's question for world-doors.
+Collapsing them into one call is #1451's (world-doors: one call for a passage's room load).
 
 | Kind | Destination | When its parts are ready | Ends in |
 | --- | --- | --- | --- |
@@ -649,13 +652,13 @@ module `actors::ceres`.
   population reads that stage; the engine carries it into the run's station stage as it carries
   a frame's turns' results (boss-ceres-ridley §22.4). The loader holds no stage between turns.
 - The answer, one for the population, `actors::FamiliesAnswer` (**to add to `actors`**):
-  `Reply(actors::PopulationReply)`, the families' own colours, each laid over its species'
-  colours, in the population's order, and the shared random number after their draws; or
-  `Unsupported`, when a family refuses a population it can't show (boss-ceres-ridley's
-  `PopulationUnsupported`). The loader lays a reply's colours (`RoomLoadColours`), takes the
-  number, and the contents are done; on `Unsupported` it gives `FamilyUnsupported` and the
-  contents wait (`RoomLoadPlacesActors`). The population is not given again while its answer is
-  awaited.
+  `Reply(actors::PopulationReply)`, the families' own colours, each naming the owner whose set it
+  lays over (a `render::palette::ColourOwner`: its species', or one the family names, such as the
+  Ceres doors' shared colours), in the population's order, and the shared random number after their
+  draws; or `Unsupported`, when a family refuses a population it can't show (boss-ceres-ridley's
+  `PopulationUnsupported`). The loader lays a reply's colours (`RoomLoadColours`), takes the number,
+  and the contents are done; on `Unsupported` it gives `FamilyUnsupported` and the contents wait
+  (`RoomLoadPlacesActors`). The population is not given again while its answer is awaited.
 - The families' part, a row each: `actors` takes the population, and `actors::population` hands
   each family's entries, in the population's order, to that family's module. That dispatch is a
   row of the actors' population mechanism per family, so another family costs one row. Each
@@ -675,11 +678,12 @@ stage gives; Ridley placed or not by the run, and the stage he sets; a vent's fa
 draw; the shaft's overlay, an actor of its own; the station's actors its answer leaves as
 `actors`' State; and its `Unsupported`, for a mounted vent outside the escape.
 
-**Types the round reshapes in `actors`** (#1450's slot item, not this spec's to change): the
-entry's slot (`actors::ActorSlot`) and `actors::Population`'s first slot are the population's
-order, which the entries' order already says; `actors::Clearing`'s `Leave(n)` and the colour
-run's sprite row and first colour (`actors::ColourRun`) are machine forms, which the loader no
-longer uses or names.
+**Types the round reshapes in `actors`.** It drops the entry's slot (`actors::ActorSlot`) and
+`actors::Population`'s first slot, since the entries' order is the population's order;
+`actors::Clearing`'s `Leave(n)`, since the old room's actors go whole; and the colour run's
+sprite row and first colour (`actors::ColourRun`), which become the owner the colours lay over
+(`render::palette::ColourOwner`). A set's first colour is never seen (a sprite shows nothing
+where its colour is the set's first), so the run names no first colour.
 
 **The belongings' owners.** Each `LetGo` is its owner's own clearing: her shots
 (weapons-projectiles), the enemy projectiles (the C1 collision and actor specs, per #1441), the
@@ -781,7 +785,6 @@ hold the evidence.
     `camera::Room`'s run, to the camera. A scroll placement changes `tilemap`'s alone, so the
     camera's copy can go stale within the room. Which owner keeps the one copy the other reads
     is not stated. Owners: the camera and world-blocks.
-15. The colours by what they belong to: `render::palette`'s types are rows, so no type yet takes
-    a room's colours by owner (the room's tiles, her beam, her suit, the flashing and common
-    sprites, each species, each family's own) and lays them into the machine's rows. The round
-    adds that input to `render` first; #1450's palette item owns its shape. Owner: `render`.
+15. The colours by owner: `render::palette::ColourOwner`, `render::palette::SpriteSet` and
+    `render`'s sharing rule are to add; the round adds the owner-keyed input to `render` first,
+    and #1450's palette item covers the rest of `render::palette`. Owner: `render`.

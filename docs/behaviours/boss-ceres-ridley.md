@@ -2763,9 +2763,12 @@ The family's parameter for each entry, as content gives it:
   vent mounted on the shaft's turning wall;
 - Ridley: no parameter.
 
-The family's colours, as content gives them: the doors' `Calm` and `Escape` sets, and his
-room's two rows, the baby's and his door's `Own` palette. The row he turns black (sprite row 7)
-takes no colours from content.
+The family's colours, as content gives them: the doors' `Calm` and `Escape` colours, and his
+room's own colours for the baby and for his door. Each colour of the reply names the owner whose
+set it lays over (world-room-loader §4): `Doors`, the colours every door kind and the overlay
+share; `HisDoor`, his door's own; `Baby`, the baby's. Which set each owner takes is `render`'s
+(MECHANISMS' `render::palette` row). Ridley darkening the doors' colours takes no colours from
+content.
 
 ### PopulationStage
 - kind: mechanic.
@@ -2809,17 +2812,17 @@ takes no colours from content.
 ### PopulationColours
 - kind: mechanic.
 - summary: the family replies with the colours its placed actors give, in the population's
-  order.
+  order, each over the owner it names.
 - params: none.
 - switch: Fixed.
-- A door entry of any kind, or an overlay entry → the doors' colour set its stage gives
-  (`TheDoorsColours`), on sprite row 7 (the `Doors` palette) from colour 1; a `RidleyDoor` at
-  the stage `Calm` → on sprite row 2 (its `Own` palette) instead [P-door-escape, P-kinds,
-  P-overlay-calm, P-ridley-beaten]
-- A Ridley placed → sprite row 3 (the baby's) and sprite row 2 (his door's `Own` palette) take
-  his room's content from colour 0, and sprite row 7 turns black from colour 1 (`RidleyPlaced`)
-  [P-ridley-stage]
+- A door entry of any kind, or an overlay entry → the doors' colours its stage gives
+  (`TheDoorsColours`), over `Doors`; a `RidleyDoor` at the stage `Calm` → over `HisDoor`
+  instead [P-door-escape, P-kinds, P-overlay-calm, P-ridley-beaten]
+- A Ridley placed → his room's colours over `Baby` and over `HisDoor`, then the doors'
+  colours darkened to black, over `Doors` (`RidleyPlaced`) [P-ridley-stage]
 - A vent → no colours [P-vents-draw]
+- Each set's first colour is never seen (a sprite shows nothing where its colour is the set's
+  first), so the reply does not say whether a colour run starts there or at the next.
 - checked: constructed.
 
 ### PopulationUnsupported
