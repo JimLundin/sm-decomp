@@ -5,7 +5,7 @@ use actors::answer_population;
 use actors::ceres::{CeresPlacing, PlacedActor, StationActors};
 use player::PlayerReport;
 use render::Palettes;
-use rooms::doors::{Arrival, Doors, Exports, FrameOfPlay, Passage, Phase, RoomMusic, Scene};
+use rooms::doors::{Arrival, Doors, Exports, FrameOfPlay, RoomMusic, Scene};
 use rooms::loader::{LoadTurn, PlayRoom, RoomLoad, RoomLoadEvent, RoomVersion};
 use rooms::shaft_entry::door::RoomSetup;
 use types::{Pair, Parts};
@@ -237,7 +237,7 @@ impl super::State {
 
     pub(super) fn passage_video(
         &mut self,
-        doors: Doors,
+        taken: Option<&Taken>,
         passing: &Passing,
         content: &Content,
     ) -> Result<(), Fault> {
@@ -263,9 +263,7 @@ impl super::State {
                     .ok_or(Fault::ShaftRaster)
             })
             .transpose()?;
-        if slide_under_way(doors)
-            && let Some(tileset) = self.room_video.take_due_tileset()
-        {
+        if let Some(tileset) = taken.and_then(|taken| taken.uploads) {
             self.publish_tileset(tileset, content)?;
         } else {
             self.finish_shaft_background(
@@ -398,16 +396,6 @@ fn setup(
         room: version.setup,
         ridley_beaten,
     })
-}
-
-const fn slide_under_way(doors: Doors) -> bool {
-    matches!(
-        doors,
-        Doors::Passing(Passage {
-            phase: Phase::Arriving { n, .. },
-            ..
-        }) if n.predecessor().is_some()
-    )
 }
 
 pub fn load(
