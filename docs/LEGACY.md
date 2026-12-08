@@ -255,6 +255,8 @@ the replay leaves uncompared:
   run, and the sprite colours (the species', the families', her suit's, the flashing, common
   and beam sets) until the contents work has laid them;
 - the colours the screen shows for her beam's set, until the contents work has laid them;
+- the HUD's map, its window and whether it is off: a boss's room turns it off on the build
+  frame, where the original's contents work turns it off when it meets the boss;
 - the old room's actors, part-way cleared or not yet, and the next room's population, part-way
   placed or not yet begun (`chain-any-0011-DF45` 222 to 225; `chain-any-0005-E06B` 183, where
   Ridley is listed and his door is not yet);
