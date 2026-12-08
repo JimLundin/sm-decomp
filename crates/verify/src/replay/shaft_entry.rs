@@ -1,9 +1,10 @@
 use super::{compare::Observation, data_failure, result::Outcome};
 use crate::source;
 use core::num::Wrapping;
-use data::level::{Block, cell};
+use data::level::{Block, Slope, cell};
 use game::{
-    production::shaft_entry::{Haze, Rotation, State, View, packed_slopes},
+    content::loader::packed_slopes,
+    production::shaft_entry::{Haze, Rotation, State, View},
     state::video::{BgMode, Mode7, Mode7Select},
 };
 use oracle_record::FrameRecord;
@@ -11,7 +12,6 @@ use rooms::shaft_entry::state::{
     DoorPlacement, HoldTurns, RoomView, RotationDirection, RotationSample, RotationSeed,
     ScreenLines, ScreenMode, ViewSplit,
 };
-use std::collections::BTreeMap;
 use types::Pair;
 use types::ceres_shaft::ShaftView;
 use types::room_cell::{Mark, ShapeNumber};
@@ -92,7 +92,7 @@ pub(super) fn observed(record: &FrameRecord) -> Result<State, Outcome> {
     };
     let [scale_x, shear_x, shear_y, scale_y, centre_x, centre_y] = record.ppu.m7;
     Ok(State {
-        packed_slopes: BTreeMap::new(),
+        packed_slopes: tilemap::PackedSlopes(Vec::new()),
         placement,
         displayed: Mode7 {
             select: Mode7Select(record.ppu.m7sel),
@@ -162,9 +162,12 @@ fn view_bytes(hud: BgMode, room: BgMode, lines: u8, affine: bool, transform: &Mo
 
 pub(super) fn seeded(record: &FrameRecord) -> Result<State, Outcome> {
     let mut state = observed(record)?;
-    let (_, cells) = recorded_cells(record)?;
-    state.packed_slopes =
-        packed_slopes(cells.map(|(word, mark)| Block::new(u16::from_le_bytes(word), mark).kind));
+    let (width, cells) = recorded_cells(record)?;
+    let level: Vec<_> = cells
+        .map(|(word, mark)| Block::new(u16::from_le_bytes(word), mark))
+        .collect();
+    state.packed_slopes = packed_slopes(&level, width)
+        .map_err(|_| data_failure(Some(record.index), "shaft packed slopes"))?;
     Ok(state)
 }
 
@@ -212,8 +215,18 @@ fn live_grid(
     slopes: &tilemap::SlopeShapes,
 ) -> Result<Vec<u8>, Outcome> {
     let mut bytes = u16::from(cells.width()).to_le_bytes().to_vec();
-    for (index, cell) in cells.cells().iter().enumerate() {
-        let source = state.packed_slopes.get(&index).copied();
+    let width = u16::from(cells.width());
+    for (index, cell) in (0_u16..).zip(cells.cells()) {
+        let at = types::Cell {
+            x: index.checked_rem(width).unwrap_or(0),
+            y: index.checked_div(width).unwrap_or(0),
+        };
+        let source = state
+            .packed_slopes
+            .0
+            .iter()
+            .find(|slope| slope.at == at)
+            .map(|slope| Slope::packed(slope.shape.0, slope.flip, slope.flag));
         if let Mark::Slope(live) = cell.mark {
             let source = source.ok_or_else(|| data_failure(None, "shaft packed slope source"))?;
             let resolved = slopes
@@ -300,7 +313,6 @@ pub(super) fn expected(record: &FrameRecord) -> Result<Vec<Observation>, Outcome
 #[cfg(test)]
 mod tests {
     use super::*;
-    use data::level::Slope;
     use types::room_cell::{CellKind, RoomCell, TerrainGeometry};
 
     #[test]
@@ -315,7 +327,12 @@ mod tests {
             y_flip: false,
         };
         let state = State {
-            packed_slopes: [(0, source)].into(),
+            packed_slopes: tilemap::PackedSlopes(vec![tilemap::PackedSlope {
+                at: types::Cell { x: 0, y: 0 },
+                shape: ShapeNumber(source.shape),
+                flip: source.flip(),
+                flag: source.bit5,
+            }]),
             ..State::default()
         };
         let mark = slopes.resolve(ShapeNumber(4), source.flip(), true).unwrap();

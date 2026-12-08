@@ -1,6 +1,5 @@
 use crate::state::video::{BgMode, Mode7, Mode7Select};
 use data::assets::world::{DoorRule, RoomSetup};
-use data::level::{BlockKind, Slope};
 use rooms::shaft_entry::door::{self, FirstBlockScriptTurn, ShaftVersion};
 use rooms::shaft_entry::state::{
     DoorPlacement, HoldTurns, RoomView, RotationDirection, RotationSample, RotationSeed,
@@ -8,7 +7,6 @@ use rooms::shaft_entry::state::{
 };
 use rooms::shaft_entry::view;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
 use types::Pair;
 use types::ceres_shaft::ShaftView;
 
@@ -111,7 +109,7 @@ impl View {
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct State {
-    pub packed_slopes: BTreeMap<usize, Slope>,
+    pub packed_slopes: tilemap::PackedSlopes,
     pub placement: rooms::shaft_entry::state::DoorPlacement,
     pub haze: Haze,
     pub displayed: Mode7,
@@ -121,26 +119,13 @@ pub struct State {
 impl Default for State {
     fn default() -> Self {
         Self {
-            packed_slopes: BTreeMap::new(),
+            packed_slopes: tilemap::PackedSlopes(Vec::new()),
             placement: DoorPlacement::Absent,
             haze: Haze::Absent,
             displayed: Mode7::default(),
             view: View::default(),
         }
     }
-}
-
-pub fn packed_slopes(kinds: impl IntoIterator<Item = BlockKind>) -> BTreeMap<usize, Slope> {
-    kinds
-        .into_iter()
-        .enumerate()
-        .filter_map(|(index, kind)| {
-            let BlockKind::Slope(slope) = kind else {
-                return None;
-            };
-            Some((index, slope))
-        })
-        .collect()
 }
 
 impl State {

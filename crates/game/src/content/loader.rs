@@ -368,7 +368,10 @@ pub fn cells(
     .ok_or(ContentFault::Geometry)
 }
 
-fn packed_slopes(level: &[data::level::Block], width: u16) -> Result<PackedSlopes, ContentFault> {
+pub fn packed_slopes(
+    level: &[data::level::Block],
+    width: u16,
+) -> Result<PackedSlopes, ContentFault> {
     let slopes = (0_u16..).zip(level).filter_map(|(index, block)| {
         let BlockKind::Slope(mark) = block.kind else {
             return None;

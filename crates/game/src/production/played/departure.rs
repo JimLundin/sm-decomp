@@ -34,7 +34,7 @@ impl super::State {
         landing_site::AreaMaps,
     )> {
         let room = &self.passage.room;
-        let area = types::Area::try_from(room.area).ok()?;
+        let area = room.area;
         let camera = self.camera.position();
         let samus = self.samus.movement.position;
         let stored = selected.maps[types::Area::Crateria]
@@ -51,7 +51,7 @@ impl super::State {
                 station: self.passage.station.0,
             },
             room.entered_through,
-            room.area,
+            landing_site::Area::from(room.area),
             landing_site::AreaMaps {
                 active: landing_site::ExploredMap {
                     cells: super::save_snapshot::explored(&self.hud),

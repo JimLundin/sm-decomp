@@ -137,7 +137,7 @@ pub(super) const fn flip(across: bool, down: bool) -> Flip {
     }
 }
 
-const fn flips(flip: Flip) -> (bool, bool) {
+pub(super) const fn flips(flip: Flip) -> (bool, bool) {
     match flip {
         Flip::None => (false, false),
         Flip::Across => (true, false),

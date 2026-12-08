@@ -65,6 +65,17 @@ impl Slope {
     }
 
     #[must_use]
+    pub const fn packed(shape: u16, flip: types::Flip, bit5: bool) -> Self {
+        let (x_flip, y_flip) = cell::flips(flip);
+        Self {
+            shape,
+            bit5,
+            x_flip,
+            y_flip,
+        }
+    }
+
+    #[must_use]
     pub const fn flip(self) -> types::Flip {
         cell::flip(self.x_flip, self.y_flip)
     }
