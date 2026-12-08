@@ -69,7 +69,6 @@ impl State {
                 progress: session::progress::Progress::default(),
                 passage: super::passage::State {
                     doors: Doors::Play,
-                    load: None,
                     room: started.room,
                     station: handed_on.station,
                     map_room: map.0,
@@ -141,39 +140,38 @@ struct Started {
 impl Started {
     fn load(
         content: &StartContent<'_>,
-        room: Room,
+        mut room: Room,
         palette: &mut Palettes,
         random: &mut shared_random::RandomSequence,
     ) -> Result<Self, Fault> {
-        use rooms::loader::{LoadCue, LoadKind, LoadTurn, RoomLoadState};
         let progress = session::progress::Progress::default();
-        let mut turns = super::passage::Turns {
-            load: RoomLoadState::new(LoadKind::Start(rooms::RoomLoadRequest::Named(
-                rooms::NamedStart::StationStart,
-            ))),
-            room,
-            map: hud::Room {
-                cell: types::Pair { x: 0, y: 0 },
-                blocks: types::Pair { x: 0, y: 0 },
-            },
-            palette,
-            random,
+        let mut map = hud::Room {
+            cell: types::Pair { x: 0, y: 0 },
+            blocks: types::Pair { x: 0, y: 0 },
         };
-        let turn = LoadTurn {
-            cue: LoadCue::Preface(rooms::landing_load::LoadPhase::Ready),
+        let turn = rooms::loader::LoadTurn {
+            load: rooms::loader::RoomLoad::Start {
+                request: rooms::RoomLoadRequest::Named(rooms::NamedStart::StationStart),
+                preface: rooms::landing_load::LoadPhase::Ready,
+            },
             content: content.content,
             owner_sets: content.owner_sets,
             run: &progress,
             stage: actors::ceres::Stage::Calm,
-            passage_runs: types::Set::default(),
-            answer: None,
         };
-        let taken = turns.run(&turn, None, content.ceres_colours, |_, _, _| Ok(()))?;
+        let taken = super::passage::load(
+            &turn,
+            (&mut room, &mut map),
+            (palette, random),
+            content.ceres_colours,
+            |_, _, _| Ok(()),
+        )?;
+        room.tileset = taken.uploads;
         let placed = taken.placed.ok_or(Fault::NewGame)?;
         Ok(Self {
-            uploads: turns.load.ready.destination(),
-            room: turns.room,
-            map: turns.map,
+            uploads: taken.version,
+            room,
+            map,
             actors: placed.actors,
             vents: placed.vents,
         })

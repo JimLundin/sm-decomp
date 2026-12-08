@@ -67,7 +67,7 @@ fn held_clean_states_round_trip() {
     for phase in [
         rooms::doors::Phase::Arriving {
             placed: true,
-            fetching: rooms::doors::Fetching::Tiles,
+            n: rooms::doors::WorkFrames::new(1).unwrap(),
         },
         rooms::doors::Phase::Landing(rooms::doors::WorkFrames::new(1).unwrap()),
         rooms::doors::Phase::Brightening(rooms::doors::FadeTime(14)),

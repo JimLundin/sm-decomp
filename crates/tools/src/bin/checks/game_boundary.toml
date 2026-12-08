@@ -79,7 +79,7 @@ decisions = 26
 decisions = 27
 
 ["crates/game/src/production/played/camera.rs"]
-decisions = 1
+decisions = 0
 
 ["crates/game/src/production/played/ceres_doors.rs"]
 decisions = 4
@@ -157,7 +157,7 @@ decisions = 27
 decisions = 45
 
 ["crates/game/src/production/played/passage.rs"]
-decisions = 41
+decisions = 36
 
 ["crates/game/src/production/played/play_time.rs"]
 decisions = 1

@@ -76,7 +76,6 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
         progress: session::progress::Progress::default(),
         passage: passage::State {
             doors: Doors::Play,
-            load: None,
             station: types::StationId(0),
             room: room(),
             map_room: hud::Room {

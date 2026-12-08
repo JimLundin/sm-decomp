@@ -2,7 +2,6 @@ use super::super::tests::{rules, state};
 use super::passage_lead;
 use crate::production::connected::inputs::{CameraFrame, Lead};
 use camera::{Camera, LeadSetting, Reading, RememberedPosition, ViewPosition};
-use rooms::doors::RoomCall;
 
 fn restored(camera: Camera, lead: LeadSetting, last_read: Reading) -> Camera {
     Camera::restore(
@@ -20,33 +19,26 @@ const NO_BOSS: CameraFrame = CameraFrame {
 };
 
 #[test]
-fn a_passage_building_the_room_turns_the_lead_back_to_ahead() {
+fn a_passage_loading_the_room_turns_the_lead_back_to_ahead() {
     let keep_left = restored(
         state(Vec::new()).camera,
         LeadSetting::KeepLeft,
         Reading::default(),
     );
-    let built = Some(RoomCall::BuildRoom(types::DoorwayId(0)));
     assert_eq!(
-        passage_lead(keep_left, built, NO_BOSS).lead(),
+        passage_lead(keep_left, true, NO_BOSS).lead(),
         LeadSetting::Ahead
     );
-    for call in [
-        None,
-        Some(RoomCall::LeaveRoom),
-        Some(RoomCall::FetchContents),
-    ] {
-        assert_eq!(
-            passage_lead(keep_left, call, NO_BOSS).lead(),
-            LeadSetting::KeepLeft
-        );
-    }
+    assert_eq!(
+        passage_lead(keep_left, false, NO_BOSS).lead(),
+        LeadSetting::KeepLeft
+    );
     let boss = CameraFrame {
         lead_set: Some(Lead::Near),
         ..NO_BOSS
     };
     assert_eq!(
-        passage_lead(keep_left, built, boss).lead(),
+        passage_lead(keep_left, true, boss).lead(),
         LeadSetting::Near
     );
 }

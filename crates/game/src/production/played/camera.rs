@@ -39,15 +39,8 @@ fn seen(her: &PlayerReport, samus: &player::movement::Samus) -> camera::Samus {
     )
 }
 
-pub(super) fn passage_lead(
-    camera: Camera,
-    call: Option<rooms::doors::RoomCall>,
-    inputs: CameraFrame,
-) -> Camera {
-    camera.change_lead(camera_semantic::lead_changes(
-        matches!(call, Some(rooms::doors::RoomCall::BuildRoom(_))),
-        inputs,
-    ))
+pub(super) fn passage_lead(camera: Camera, loaded: bool, inputs: CameraFrame) -> Camera {
+    camera.change_lead(camera_semantic::lead_changes(loaded, inputs))
 }
 
 #[cfg(test)]

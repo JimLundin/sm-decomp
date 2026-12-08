@@ -18,6 +18,7 @@ use data::assets::art::TileSheet;
 use data::assets::landing_site::Graphics as StandardGraphics;
 use data::assets::shaft::{OVERLAY_BYTES, OVERLAY_SOURCE, Shaft};
 use data::dma::{BusAddress, ENEMY_TILE_BUFFER, Graphics};
+use data::id::TilesetId;
 use render::budget::Placing;
 use serde::{Deserialize, Serialize};
 use types::{Parts, Position};
@@ -118,6 +119,8 @@ pub struct RoomVideo {
     shaft_bg2: Option<Box<[u16]>>,
     enemy_uploads: Option<EnemyUploads>,
     effects_initialized: bool,
+    tileset_due: Option<TilesetId>,
+    door_enemy_tiles: Vec<DoorEnemyTiles>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -142,6 +145,8 @@ impl Default for RoomVideo {
             shaft_bg2: None,
             enemy_uploads: None,
             effects_initialized: false,
+            tileset_due: None,
+            door_enemy_tiles: Vec::new(),
         }
     }
 }
@@ -345,7 +350,20 @@ impl RoomVideo {
         });
     }
 
-    pub(super) fn install_door_enemy_tiles(&mut self, tiles: &[DoorEnemyTiles]) -> Option<()> {
+    pub(super) fn room_loaded(&mut self, door_enemy_tiles: Vec<DoorEnemyTiles>) {
+        self.door_enemy_tiles = door_enemy_tiles;
+    }
+
+    pub(super) const fn upload_tileset_later(&mut self, tileset: Option<TilesetId>) {
+        self.tileset_due = tileset;
+    }
+
+    pub(super) const fn take_due_tileset(&mut self) -> Option<TilesetId> {
+        self.tileset_due.take()
+    }
+
+    pub(super) fn install_door_enemy_tiles(&mut self) -> Option<()> {
+        let tiles = &self.door_enemy_tiles;
         let vram = &mut self.video.memory.vram;
         if tiles.is_empty()
             || !tiles.iter().all(|tile| {

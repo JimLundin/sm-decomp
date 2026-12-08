@@ -48,6 +48,8 @@ fn prove(sources: &Sources) -> Result<(), Outcome> {
             timer_running: matches!(hud.countdown, hud::Countdown::Begun(_)),
             doorway: Some(door.arrival),
             groups: colours::groups(),
+            music_set: &game::production::played::passage::NO_ROOM_MUSIC.0,
+            music_track: &game::production::played::passage::NO_ROOM_MUSIC.1,
         };
         let exports = doors.step(scene, &inputs, &rules);
         scene = exports.scene.clone();
@@ -61,13 +63,7 @@ fn prove(sources: &Sources) -> Result<(), Outcome> {
         if exports.report.finishing == Finishing::Finished {
             clock.count.0 = clock.count.0.wrapping_add(1);
             clock.finished_frames = clock.finished_frames.wrapping_add(1);
-            physical = scene
-                .palettes
-                .current
-                .0
-                .iter()
-                .map(|colour| colour.bits())
-                .collect();
+            physical = bits(&scene.palettes.current);
         }
         if let Some((saved_doors, saved_scene, mut saved_timing)) = restored.take() {
             let ready_after_restore = saved_timing.ready(
@@ -102,7 +98,7 @@ fn prove(sources: &Sources) -> Result<(), Outcome> {
             clock,
             &hud,
             &physical,
-            exports.report,
+            &exports.report,
             complete,
             fade,
         )?;
@@ -127,7 +123,7 @@ fn compare(
     clock: game::production::played::frame::State,
     hud: &hud::HudState,
     physical: &[u16],
-    report: rooms::doors::Report,
+    report: &rooms::doors::Report,
     complete: bool,
     fade: &super::witnesses::shaft::Fade,
 ) -> Result<(), Outcome> {
@@ -254,6 +250,10 @@ fn check(cut: u64, field: &str, same: bool) -> Result<(), Outcome> {
             field: field.to_owned(),
         })
     }
+}
+
+fn bits(palette: &render::Palette) -> Vec<u16> {
+    palette.0.iter().map(|colour| colour.bits()).collect()
 }
 
 fn doors_draw(report: &rooms::doors::Report) -> hud::PassageDraws {

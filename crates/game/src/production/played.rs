@@ -54,7 +54,7 @@ use player::appearance::Figure;
 use player::health::PlayedFrame;
 use player::pose::Pose;
 use render::{PALETTE_SLOTS, Palettes};
-use rooms::doors::{Activity, ColourGroup, Doors, RoomCall, Scene};
+use rooms::doors::{Activity, ColourGroup, Doors, Scene};
 use types::Item;
 
 #[derive(Clone, Debug)]
@@ -548,28 +548,47 @@ impl State {
         self.prepare_passage_shaft_picture(&mut enemies, view, moved, inputs, content)?;
         let shaft_sound_offer =
             self.shaft_outputs(enemies.shaft_actors, &exports.report, passing)?;
-        let (mut loaded, ridley_placed) = self.take_contents(
-            &exports.report,
-            passing,
-            (content, rules),
-            (&mut palette, &mut random),
-            &mut enemies,
-        )?;
         self.station.pad_and_cover = pad_and_cover;
-        let shaft_overlay_placement = loaded
-            .taken
-            .shaft_placement
-            .map(|placement| placement.upload);
         self.samus.movement = moved;
         self.samus.last_draw_jump = drawn.last_draw_jump;
         self.apply_passage_view(content, view, seen, exports.report.layer_2);
-        self.camera = camera::passage_lead(self.camera, exports.report.call, inputs.camera_frame);
+        let taken = exports
+            .report
+            .load
+            .map(|through| self.load_next_room(through, content, &mut palette, &mut random))
+            .transpose()?;
+        if let Some(taken) = &taken {
+            self.room_video.upload_tileset_later(taken.uploads);
+        }
+        self.passage_video(exports.doors, passing, content)?;
+        self.queue_ridley_ribs(&enemies, content)?;
+        let ridley_placed = taken
+            .as_ref()
+            .and_then(|taken| taken.placed.as_ref())
+            .and_then(|placed| placed.ridley.clone());
+        self.quake = self.passage_quake(
+            enemies.quake,
+            taken.is_some(),
+            ridley_placed.as_ref(),
+            content,
+            rules,
+        );
+        let shaft_overlay_placement = taken
+            .as_ref()
+            .and_then(|taken| taken.shaft_placement)
+            .map(|placement| placement.upload);
+        self.station.passed(&mut enemies, taken);
+        self.camera = camera::passage_lead(
+            self.camera,
+            exports.report.load.is_some(),
+            inputs.camera_frame,
+        );
         self.palette = palette;
         self.prepare_room_palette(passing.publishes);
         self.frame = self.frame.after(exports.report.finishing, random);
         self.clock_picture = clock_picture;
         self.hud.out_of_play(&out_of_play);
-        self.finish_passage(&exports, &mut loaded);
+        self.finish_passage(&exports);
         Ok(Outputs {
             ceres_doors: enemies.doors,
             lights: enemies.lights,
@@ -626,12 +645,12 @@ impl State {
     fn passage_quake(
         &mut self,
         mut quake: effects::quake::State,
-        call: Option<RoomCall>,
+        loaded: bool,
         ridley: Option<&RidleyPlacing>,
         content: &Content,
         rules: &Rules,
     ) -> effects::quake::State {
-        if matches!(call, Some(RoomCall::BuildRoom(_))) {
+        if loaded {
             quake::stop(&mut quake);
         }
         if let Some(placing) = ridley {
