@@ -101,9 +101,13 @@ actors' own stages are seen at a cut (gaps). The old slots going is
   inside the population loop as `Place`. Its `Clearing(n)` is a total, which game turns into
   increments (`station::cleared_before`); the spec's clearing carries the increment itself. The
   boss record `chain-any-0005-E06B` frame 183 has Ridley's slot (slot 0, initialised) and not his
-  door's, frame 184 both: by this reading `Placed(1)` then `Done`; the integrator confirms the
-  reading on that pair (the loop addresses are from the bank A0 log, not yet from a record's
-  interrupted address).
+  door's, frame 184 both: by this reading `Placed(1)` then `Done`. **Unconfirmed**: whether
+  Ridley's initialisation has run by frame 183 is not settled. The boss vector
+  S-arrive-ridley-first's comment says his own placing has not run there, which this reading
+  would make `Graphics` (nobody placed) while `ActorsArrive` lists him. No record cache was
+  reachable from this lane to read slot 0's initialised fields (his phase and wait, the baby's
+  state) at frame 183. The integrator settles the reading on that frame pair before wiring it;
+  the loop addresses are from the bank A0 log, not yet from a record's interrupted address.
 - The first block-script turn: game retires the shaft's door placement when the doors' report
   for the contents frame lists `Blocks` (`passage::finish_passage`); a start's PLM handler first
   runs on the first gameplay frame after `$80:A07B`.
