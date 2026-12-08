@@ -220,7 +220,7 @@ decisions = 2
 decisions = 0
 
 ["crates/game/src/production/played/station.rs"]
-decisions = 51
+decisions = 49
 
 ["crates/game/src/production/played/warning.rs"]
 decisions = 12

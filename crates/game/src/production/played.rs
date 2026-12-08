@@ -442,7 +442,11 @@ impl State {
             palette,
         )?;
         let hit = enemies.contact();
-        let blocking = enemies.blocking.clone();
+        let blocking = enemies
+            .frame
+            .as_ref()
+            .map(|frame| frame.blocking.clone())
+            .unwrap_or_default();
         let played = (enemies, self.health_frame(hit, rules));
         if locked || self.station.pad_and_cover.holds_her() {
             Ok((self.samus.held(), played))

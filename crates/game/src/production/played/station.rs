@@ -54,7 +54,6 @@ pub(super) struct Enemies {
     pub(super) lights: Option<Lights>,
     pub(super) shaft: Option<shaft::EscapeShaft>,
     pub(super) shaft_actors: Option<OverlayTurn>,
-    pub(super) blocking: Vec<types::Hitbox>,
     pub(super) quake: effects::quake::State,
 }
 
@@ -87,7 +86,6 @@ impl Enemies {
             lights: None,
             shaft: None,
             shaft_actors: None,
-            blocking: Vec::new(),
             quake,
         }
     }
@@ -307,14 +305,6 @@ fn answered(
         at.0.checked_sub(usize::from(before.head.is_some()))
             .and_then(|index| before.rest.get(index))
     };
-    let blocking = frame
-        .blocking
-        .iter()
-        .filter_map(|&at| match at_start(at) {
-            Some(RoomActor::Door(door)) => Some(door.hitbox()),
-            Some(RoomActor::Vent) | None => None,
-        })
-        .collect();
     let doors = frame
         .turns
         .iter()
@@ -351,7 +341,6 @@ fn answered(
         contact,
         steam_hit,
         doors,
-        blocking,
         frame: Some(frame),
         ..Enemies::none(quake)
     })
