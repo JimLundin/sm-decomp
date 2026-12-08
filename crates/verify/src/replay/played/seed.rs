@@ -90,8 +90,7 @@ pub(super) struct Room {
     pub(super) ceres: actors::ceres::Stage,
     pub(super) hud: super::hud::Held,
     pub(super) map: (hud::Room, types::Area),
-    /// Inside the passage's contents work, the load whose contents call the seed takes whole.
-    pub(super) contents: Option<rooms::loader::RoomLoadState>,
+    pub(super) load_inside_contents: Option<rooms::loader::RoomLoadState>,
 }
 
 pub(super) fn room(
@@ -166,7 +165,7 @@ pub(super) fn room(
     let held = Room {
         inputs,
         map,
-        contents,
+        load_inside_contents: contents,
         hud: super::hud::held(seed)?,
         ceres: match word(seed, source::CERES_STATUS)? {
             0 => actors::ceres::Stage::Calm,
