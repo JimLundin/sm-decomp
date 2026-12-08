@@ -64,7 +64,7 @@ use enum_map::{Enum, enum_map};
 use render::{Colour, SeenColours};
 use serde::Deserialize;
 use types::quake::{QuakeDirection, QuakeDuration, QuakeKind, QuakeReach, QuakeSize};
-use types::{Hit, Pair, Parts, Picture, PushFrames, Px, Side};
+use types::{Hit, Hitbox, Pair, Parts, Picture, PushFrames, Px, Side};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -3102,7 +3102,7 @@ fn every_vector_passes() {
     for vector in &file.fight_ribs {
         vector.source.check(|| vector.check());
     }
-    assert_eq!(file.station.len(), 29);
+    assert_eq!(file.station.len(), 32);
     assert_eq!(file.station_rooms.len(), 4);
     let station_failures: Vec<String> = file
         .station
@@ -3269,11 +3269,31 @@ struct StationAfter {
     stage: Option<StageName>,
     beaten: Option<bool>,
     hit: Option<FrameHitRow>,
-    blocking: Option<Vec<usize>>,
+    blocking: Option<Vec<BoxRow>>,
     actors: Option<Vec<ActorName>>,
     goal: Option<DoorColours>,
     colours: Option<Vec<ShownName>>,
     flyby: Option<FlybyRow>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BoxRow {
+    centre: [String; 2],
+    radius: [u16; 2],
+}
+
+impl BoxRow {
+    fn hitbox(&self) -> Hitbox {
+        let [x, y] = self.radius;
+        Hitbox {
+            centre: position(&self.centre),
+            radius: Pair {
+                x: Wrapping(x),
+                y: Wrapping(y),
+            },
+        }
+    }
 }
 
 #[derive(Deserialize, Debug, PartialEq, Eq)]
@@ -3689,6 +3709,7 @@ impl StationVector {
     fn check(&self) -> Vec<String> {
         let start = self.start();
         let mut actors = self.actors();
+        let asked = actors.blocking();
         let frame = self.run(&mut actors, &start);
         let turns = frame
             .as_ref()
@@ -3710,6 +3731,13 @@ impl StationVector {
             .collect();
         if let Some(expected) = &after.started {
             compare(&mut failures, id, "started", expected, &started);
+        }
+        if let Some(expected) = &after.blocking {
+            let expected: Vec<Hitbox> = expected.iter().map(BoxRow::hitbox).collect();
+            compare(&mut failures, id, "blocking asked", &expected, &asked);
+            if let Some(frame) = &frame {
+                compare(&mut failures, id, "blocking", &expected, &frame.blocking);
+            }
         }
         self.check_frame(&mut failures, frame.as_ref(), &start);
         if let Some(expected) = &after.actors {
@@ -3795,10 +3823,6 @@ impl StationVector {
             by: ActorPosition(row.by),
         });
         compare(failures, id, "hit", &hit, &frame.hit);
-        if let Some(expected) = &after.blocking {
-            let blocking: Vec<usize> = frame.blocking.iter().map(|at| at.0).collect();
-            compare(failures, id, "blocking", expected, &blocking);
-        }
         compare(failures, id, "goal", &after.goal, &frame.goal);
         let colours: Vec<ShownColours> = after
             .colours
