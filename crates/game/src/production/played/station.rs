@@ -275,13 +275,15 @@ impl super::State {
         }
         show_colours(&frame, &turns, content, palette)?;
         if let Some(colours) = frame.goal {
-            crate::production::room_loading::door_goal(
-                colours,
-                &content.ceres_colours.doors,
-                &content.owner_sets,
-                &mut palette.target,
-            )
-            .map_err(|_| Fault::StationActor)?;
+            let ceres = &content.ceres_colours;
+            palette
+                .target
+                .lay(
+                    &content.owner_sets,
+                    ceres.owners.of(colours.over),
+                    &ceres.doors[colours.colours].0,
+                )
+                .map_err(|_| Fault::StationActor)?;
         }
         let ridley_clock = turns.ridley.as_ref().map(|_| {
             let mut clock = station.ridley_clock;

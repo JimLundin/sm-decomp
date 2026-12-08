@@ -322,9 +322,9 @@ case = "played chain-any-0003-DFD7 0 41"
 name = "played-door-goal-owner"
 rule = "boss-ceres-ridley/TheDoorsColours"
 responsibility = "played"
-file = "crates/game/src/production/room_loading.rs"
-before = "DoorOwner::Doors => SpriteRow::CERES_DOORS,"
-after = "DoorOwner::Doors => SpriteRow::RIDLEY_DOOR,"
+file = "crates/game/src/content/loader.rs"
+before = "doors: actor_number(SpriteRow::CERES_DOORS),"
+after = "doors: actor_number(SpriteRow::RIDLEY_DOOR),"
 case = "played chain-any-0003-DFD7 0 2087"
 
 [[fault]]
