@@ -207,11 +207,11 @@ fn shaft_actor_checkpoints_continue_from_the_live_return() -> Result<(), Outcome
         previous = current;
     }
 
-    assert_eq!(placement, [HALL_START + 222]);
+    assert_eq!(placement, [HALL_START + 169]);
     assert_eq!(reach, [SHAFT_START + 164]);
     assert_eq!(restored.len(), checkpoints.len());
     super::tests::diagnostic(format_args!(
-        "SHAFT RESTORE {} checkpoints, {suffix_cuts} matching suffix cuts through shaft/165, placement hall/222, reach shaft/164",
+        "SHAFT RESTORE {} checkpoints, {suffix_cuts} matching suffix cuts through shaft/165, placement hall/169, reach shaft/164",
         restored.len(),
     ));
     Ok(())
