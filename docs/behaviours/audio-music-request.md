@@ -83,8 +83,8 @@ audio side plays while a set loads and after it: the sequencer (U2). How long a 
 in video frames: the pass that loads it runs long, and its extra frames are lag, borrowed until
 T1. Whether a pass runs the music service and the effect step at all: the caller, as
 audio-transport's `FrameCadence` borrows whether a frame runs a sender service. Which music a
-room asks for: the rooms ([world-doors](world-doors.md),
-[screens-arrival](screens-arrival.md)), whose rows are not stated on this request yet.
+room asks for: the rooms ([world-doors](world-doors.md)' `ArrivingMusic`, a row below;
+[screens-arrival](screens-arrival.md), whose rows are not stated on this request yet).
 
 **Notation.** A pass is one pass of the game's work: normally one video frame. Delays and
 countdowns count passes. A pass runs, in order: the music service, then the game's work (where
@@ -138,8 +138,8 @@ place. No sender does this. These are the rows the senders below use:
 | waiting requests | list of `MusicRequest`, oldest first, 0 to 8 | `RequestsWaitInOrder`, `TheEighthPlace`, `OldestCountsDown`, `TheReply` |
 | requests left behind | list of `MusicRequest`, oldest first, 0 to 8 | `TheEighthPlace`, `TheReply` |
 | countdown | `MusicCountdown`: `NotStarted`, or `Left(n)`, the passes left for the oldest waiting request, `n` 1 to 32,768; a row of the planned wait in frames, `types::wait` ([engine](../architecture/engine.md), #1161) | `OldestCountsDown` |
-| current set | `MusicSet`, or none before the first set loads | `TheReply`; the rooms, not yet as rows |
-| current track | `MusicTrack`, or silence | `TheReply`; the rooms, not yet as rows |
+| current set | `MusicSet`, or none before the first set loads | `TheReply`; the passage's `ArrivingMusic` |
+| current track | `MusicTrack`, or silence | `TheReply`; the passage's `ArrivingMusic` |
 | effect hold | `MusicEffectHold`, passes, 0 to 8; a row of the planned wait in frames, `types::wait` (#1161) | `ChangesHoldTheEffects` |
 
 These are the mechanism's State: a caller can set any combination the table allows, read it
@@ -290,6 +290,8 @@ entries' rules.
 | explosion `StationPictureArrives` | the station's setup completes | `Silence` 8, `Set(ceres)` 8, `Track(escape)` 14 | `StationAwaitsMusic`, while `WaitingForMusic` | [screens-explosion.toml R-setup, R-music-waits, R-music-ready] |
 | blackout `DepartureHandoff` | the save completes | `Silence` 8 | no | [screens-blackout.toml B-save-finish] |
 | Ridley `RidleyPlaced` | he is placed | `Silence` 8 | no | [boss-ceres-ridley.toml K-placed] |
+| passage `ArrivingMusic` | `Arriving`'s second frame of work, the next room naming a set `s` not current | `Silence` 8, `Set(s)` 8 | no | [world-doors.toml loading-waits, music-set-same, music-set-none] |
+| passage `ArrivingMusic` | the frame of work in `Music { started: false }` that finds none waiting, the next room naming a track `t` not playing with its set | `Track(t)` `After(8)`, or `Silence` `After(8)` for the room's silence | `Landing`, while `Music { started: false }` | [world-doors.toml music-ready, music-track-same, music-track-no-set, music-silence, music-track-none] |
 | Ridley `BodyFadesIn` | he turns tangible | `Track(station_theme)` 8 | no | [boss-ceres-ridley.toml F-body-last] |
 | Ridley `WarningArt` | the warning's final art run | `Track(escape)` 8 | no | [boss-ceres-ridley.toml WX-heading] |
 

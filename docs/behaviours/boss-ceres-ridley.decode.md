@@ -1000,9 +1000,11 @@ falls through from `$F131` into `$F135`.
   screw attack); the other branch is out of scope.
 - The first touching vent wins: the touch sets `18A8` = 60h, so the next slot's `$9A95` returns.
 - The random number: `$EFD8` draws one (`$80:8111`) per vent as the room places it, so
-  `0FAE` = 1 + (new number & 1Fh). Where these draws fall among the room's other placing draws
-  is R2's. The individual room seeds are after loading. Replay from room 4 into room 3
-  compares the five new vent states and the resulting random number at the settled cut 219.
+  `0FAE` = 1 + (new number & 1Fh). Where these draws fall among the room's other placing draws is
+  R2's: at a passage they come on `$82:E4A9`'s frame of work, three main-loop steps after the load's
+  (world-room-loader's decode note, `RoomLoadPlacesActors`, #1451). The individual room seeds are
+  after loading. Replay from room 4 into room 3 compares the five new vent states and the resulting
+  random number at the settled cut 219.
 
 ### Outputs
 

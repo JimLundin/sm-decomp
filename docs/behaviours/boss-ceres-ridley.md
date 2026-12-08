@@ -2765,15 +2765,16 @@ The room loader gives the family the next room's population
 ([world-room-loader](world-room-loader.md)'s `RoomLoadPlacesActors`), once and whole: its entries
 in order, each with its place and the family's own parameter; with the run as `StationProgress`,
 the station's stage and Ridley beaten, which the loader derives from the run at the giving
-(world-room-loader §4); and with the shared random number. The population is given to `actors`,
+(world-room-loader §4); and with the number it draws from, which the loader gives
+(world-room-loader's `RoomLoadPlacesActors`). The population is given to `actors`,
 and `actors::population` hands each family's entries to that family's module, as one row of the
 actors' population mechanism per family: this family's row gives it the entries of
 `actors::ActorFamily`'s `Ceres` arm, in the population's order, and another family costs one
 row. Each family answers only for its own entries, so a second family's entries never reach this
 placing, and an `Other(species)` entry reaches no family: the loader refuses it as
 `FamilyNotTaken` when the version is chosen (world-room-loader's `RoomLoadRefuses`). The family
-places its entries in the population's order and answers once, with its own colours and the
-random number after its draws, or `Unsupported`. An entry after a placed Ridley reads the stage
+places its entries in the population's order and answers once, with its own colours and how
+many numbers it drew, or `Unsupported`. An entry after a placed Ridley reads the stage
 his placing set (`PopulationStage`); the family keeps no second copy of the stage. The actors it
 places are `actors`' own State, the station's actors (22.1) that `ActorsArrive` joins once
 `ActorsLeave` has let the old room's go; the next frame's turns read that list
@@ -2823,10 +2824,12 @@ content.
   rumbles (`OverlayRumbles`) [P-overlay-escape, P-overlay-calm]
 - A Ridley entry, Ridley not beaten → Ridley placed (`RidleyPlaced`) [P-ridley-stage]
 - A Ridley entry, Ridley beaten → nothing placed and nothing given [P-ridley-beaten]
-- A vent entry → it draws once from the shared random number, in the population's order, and is
+- A vent entry → it draws once, in the population's order: the first vent from the number
+  given, each later one from the number the draw before it gave; and is
   `Placed(1 + (r mod 32))` facing its facing (`VentPlaced`); a `ShaftLeft` or `ShaftRight` vent
   faces left or right and is mounted (§20) [P-vents-draw, P-vent-mounted]
-- The reply's random number is the one after the last draw [P-vents-draw]
+- The reply says how many numbers the family drew: one per vent placed [P-vents-draw,
+  P-vent-mounted, P-door-escape]
 - The reply → its placed actors are the station's actors (22.1), `actors`' own State, in the
   population's order, Ridley or the overlay at the head (`ActorsArrive`); the next frame's turns
   read the list as held (`ActorsTakeTurns`), so the population's order is the order the actors
@@ -2858,7 +2861,7 @@ content.
 - switch: Fixed.
 - A `ShaftLeft` or `ShaftRight` vent at a stage other than `Escape`, or in a population with no
   overlay entry → `Unsupported` (owner this spec) for the whole population: nothing placed, no
-  colours, the random number as given. No row places a mounted vent outside the escape shaft,
+  colours, nothing drawn. No row places a mounted vent outside the escape shaft,
   and the family reads no view to tell [P-vent-unsupported, P-vent-unsupported-no-overlay]
 - `Unsupported` → the station's actors stay as they were [P-vent-unsupported,
   P-vent-unsupported-no-overlay]
