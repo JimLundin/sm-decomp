@@ -277,9 +277,11 @@ impl super::State {
         if let Some(colours) = frame.goal {
             crate::production::room_loading::door_goal(
                 colours,
-                &content.rooms.actors,
-                &mut palette.target.0,
-            );
+                &content.ceres_colours.doors,
+                &content.owner_sets,
+                &mut palette.target,
+            )
+            .map_err(|_| Fault::StationActor)?;
         }
         let ridley_clock = turns.ridley.as_ref().map(|_| {
             let mut clock = station.ridley_clock;

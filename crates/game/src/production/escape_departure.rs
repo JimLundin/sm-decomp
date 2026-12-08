@@ -5,10 +5,10 @@ use super::{
 };
 use crate::state::video::{DMA_CHANNELS, Video};
 use data::assets::countdown::IndirectHdmaStart;
+use rooms::NamedStart;
 use scenes::zebes::content::SubtitleChoice;
 use serde::{Deserialize, Serialize};
 use session::mode::{ModeKind, SceneEnd};
-use types::landing_load::Destination;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Content {
@@ -136,8 +136,8 @@ impl Shaft {
     ) -> Result<Cinematics, departure::Fault> {
         let run = &receipt.run;
         let destination = match run.destination {
-            Destination::LandingSite => explosion::Destination::LandingSite,
-            Destination::Elsewhere => {
+            NamedStart::LandingSite => explosion::Destination::LandingSite,
+            NamedStart::StationStart | NamedStart::Elsewhere => {
                 return Err(departure::Fault::Station(explosion::Fault::State));
             }
         };

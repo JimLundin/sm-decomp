@@ -1,14 +1,15 @@
 use actors::actor::{ActorClock, ActorDrawVisit, Participation, ShaftActor};
 use actors::ceres::picture::{
-    Displacement, DrawView, FigureId, FigureRequest, PlacementSlot, PreScrollView, RoomPoint,
+    Displacement, DrawView, FigureId, FigureRequest, PreScrollView, RoomPoint,
 };
-use actors::ceres::{MountedVent, MountedVentParticipation, OverlayTurn, PuffFigure, VentFacing};
+use actors::ceres::{
+    ActorPosition, MountedVent, MountedVentParticipation, OverlayTurn, PuffFigure, VentFacing,
+};
 use serde::{Deserialize, Serialize};
 use types::{Pair, Px};
 
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct VentClock {
-    pub slot: u16,
     pub(super) clock: actors::actor::ActorClock,
 }
 
@@ -37,7 +38,7 @@ impl ActorPictures {
         clocks: &mut Clocks,
         overlay: OverlayTurn,
         radius: u16,
-        vents: impl Iterator<Item = (MountedVent, Participation)>,
+        vents: impl Iterator<Item = (MountedVent, (ActorPosition, Participation))>,
         views: (PreScrollView, DrawView),
         refresh: bool,
     ) -> Self {
@@ -58,14 +59,14 @@ impl ActorPictures {
         }
         let vents = vents
             .zip(&mut clocks.vents)
-            .filter_map(|((vent, turn), slot)| {
+            .filter_map(|((vent, (position, turn)), slot)| {
                 let request = vent.vent.shown_puff_figure().and_then(|figure| {
                     let narrow = |value: i32| {
                         let [lo, hi, ..] = value.to_le_bytes();
                         i16::from_le_bytes([lo, hi])
                     };
                     let actor = ShaftActor::Vent {
-                        slot: PlacementSlot(usize::from(slot.slot)),
+                        position,
                         mount: room_point(vent.vent.position),
                         offset: Displacement {
                             dx: narrow(vent.offset.0.x),
@@ -100,30 +101,11 @@ pub struct Clocks {
 }
 
 impl Clocks {
-    pub(in crate::production::played) fn placed(
-        vents: &[usize],
-    ) -> Result<Self, crate::production::played::Fault> {
-        if vents
-            .windows(2)
-            .any(|pair| matches!(pair, [left, right] if left >= right))
-        {
-            return Err(crate::production::played::Fault::Escape);
-        }
-        let vents = vents
-            .iter()
-            .map(|&slot| {
-                let slot =
-                    u16::try_from(slot).map_err(|_| crate::production::played::Fault::Escape)?;
-                Ok(VentClock {
-                    slot,
-                    clock: ActorClock::default(),
-                })
-            })
-            .collect::<Result<_, _>>()?;
-        Ok(Self {
+    pub(in crate::production::played) fn placed(vents: usize) -> Self {
+        Self {
             overlay: ActorClock::default(),
-            vents,
-        })
+            vents: vec![VentClock::default(); vents],
+        }
     }
 
     #[must_use]
