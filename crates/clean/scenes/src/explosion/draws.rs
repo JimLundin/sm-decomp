@@ -14,8 +14,10 @@ use crate::explosion::{bursts, sky};
 
 const LARGE_ASTEROIDS_RANK: SpriteRank = SpriteRank::of::<0>();
 const BURSTS_RANK: SpriteRank = SpriteRank::of::<1>();
-const SMALL_ASTEROIDS_RANK: SpriteRank = SpriteRank::of::<2>();
-const BACKGROUND_RANK: SpriteRank = SpriteRank::of::<3>();
+const SMALL_ASTEROIDS_PLACE: u16 = 2;
+const BACKGROUND_PLACE: u16 = 3;
+const SMALL_ASTEROIDS_RANK: SpriteRank = SpriteRank::of::<SMALL_ASTEROIDS_PLACE>();
+const BACKGROUND_RANK: SpriteRank = SpriteRank::of::<BACKGROUND_PLACE>();
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DrawSubject {
