@@ -17,6 +17,11 @@ const ROWS_DRAWN: SpriteWindow = SpriteWindow {
     columns: None,
 };
 
+const STATION_PLACE: u16 = 2;
+const SMALL_ASTEROIDS_PLACE: u16 = 3;
+const VORTEX_PLACE: u16 = 4;
+const DISTANT_STARS_PLACE: u16 = 5;
+
 pub const DRAW_ORDER: [(FlightSprite, SpriteRank); 6] = [
     (FlightSprite::RushingStars, SpriteRank::of::<0>()),
     (
@@ -25,16 +30,16 @@ pub const DRAW_ORDER: [(FlightSprite, SpriteRank); 6] = [
     ),
     (
         FlightSprite::Drifting(Drifter::Station),
-        SpriteRank::of::<2>(),
+        SpriteRank::of::<STATION_PLACE>(),
     ),
     (
         FlightSprite::Drifting(Drifter::SmallAsteroids),
-        SpriteRank::of::<3>(),
+        SpriteRank::of::<SMALL_ASTEROIDS_PLACE>(),
     ),
-    (FlightSprite::Vortex, SpriteRank::of::<4>()),
+    (FlightSprite::Vortex, SpriteRank::of::<VORTEX_PLACE>()),
     (
         FlightSprite::Drifting(Drifter::DistantStars),
-        SpriteRank::of::<5>(),
+        SpriteRank::of::<DISTANT_STARS_PLACE>(),
     ),
 ];
 
