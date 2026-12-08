@@ -5,7 +5,7 @@ pub use ::rooms::doors::DoorRule;
 pub use types::{BossKind, Event, Fixed, Heading, Item, Pair, Px, Set, Side};
 
 use crate::assets::actors::{DoorEnemyTiles, EnemyGraphics, EnemyTilePatch};
-use crate::id::{RoomId, TilesetId};
+use crate::id::{RoomId, SpeciesId, TilesetId};
 use crate::level::{Block, BlockKind, ScrollArea};
 use crate::plm::PlmPopulation;
 use crate::room::{Area, Screens, Scrollers};
@@ -101,9 +101,24 @@ pub struct Version {
     pub starting_enemy_tiles: Vec<EnemyTilePatch>,
     pub door_enemy_tiles: Vec<DoorEnemyTiles>,
     pub ceres_doors: Vec<CeresDoorPlacement>,
-    pub ceres_ridley: bool,
+    pub ceres_ridley: Option<CeresRidleyPlacement>,
     pub ceres_vents: Vec<CeresVentPlacement>,
+    pub other_actors: Vec<OtherActorPlacement>,
     pub setup: RoomSetup,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct OtherActorPlacement {
+    pub slot: usize,
+    pub species: SpeciesId,
+    pub position: Pair<Px>,
+    pub parameters: [u16; 2],
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CeresRidleyPlacement {
+    pub slot: usize,
+    pub position: Pair<Px>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
