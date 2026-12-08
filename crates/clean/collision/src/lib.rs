@@ -1,6 +1,7 @@
 #![cfg(not(doctest))]
 
 use serde::{Deserialize, Serialize};
+use types::{Hitbox, Px};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ProtectionFrames(pub u16);
@@ -9,28 +10,10 @@ pub struct ProtectionFrames(pub u16);
 pub struct ShotCount(pub u16);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Centre {
-    pub x: u16,
-    pub y: u16,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Radii {
-    pub x: u16,
-    pub y: u16,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ContactBox {
-    pub centre: Centre,
-    pub radii: Radii,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DoorContact {
     Passable,
     WithoutFigure,
-    Box(ContactBox),
+    Box(Hitbox),
 }
 
 #[expect(
@@ -49,7 +32,7 @@ pub struct ContactConditions {
 
 impl ContactConditions {
     #[must_use]
-    pub const fn allowed_box(self, door: DoorContact, count: ShotCount) -> Option<ContactBox> {
+    pub const fn allowed_box(self, door: DoorContact, count: ShotCount) -> Option<Hitbox> {
         if !self.actor_updates_enabled
             || !self.interactions_enabled
             || self.samus_time_stopped
@@ -71,18 +54,14 @@ impl ContactConditions {
 pub enum ContactShot {
     Free,
     Impact,
-    Power { figure: ContactBox, consumed: bool },
+    Power { figure: Hitbox, consumed: bool },
 }
 
 const SIGN_BIT: u16 = 0x8000;
 
-const fn axis_overlap(
-    shot_centre: u16,
-    door_centre: u16,
-    shot_radius: u16,
-    door_radius: u16,
-) -> bool {
-    let delta = shot_centre.wrapping_sub(door_centre);
+const fn axis_overlap(shot_centre: Px, door_centre: Px, shot_radius: Px, door_radius: Px) -> bool {
+    let (shot_radius, door_radius) = (shot_radius.0, door_radius.0);
+    let delta = shot_centre.0.wrapping_sub(door_centre.0);
     let distance = if delta & SIGN_BIT != 0 {
         delta.wrapping_neg()
     } else {
@@ -91,12 +70,10 @@ const fn axis_overlap(
     distance < shot_radius || distance.wrapping_sub(shot_radius) < door_radius
 }
 
-impl ContactBox {
-    #[must_use]
-    pub const fn overlaps_door(self, door: Self) -> bool {
-        axis_overlap(self.centre.x, door.centre.x, self.radii.x, door.radii.x)
-            && axis_overlap(self.centre.y, door.centre.y, self.radii.y, door.radii.y)
-    }
+#[must_use]
+pub const fn overlaps_door(shot: Hitbox, door: Hitbox) -> bool {
+    axis_overlap(shot.centre.x, door.centre.x, shot.radius.x, door.radius.x)
+        && axis_overlap(shot.centre.y, door.centre.y, shot.radius.y, door.radius.y)
 }
 
 #[must_use]
@@ -111,7 +88,7 @@ pub fn consumption<Slot>(
         ContactShot::Power {
             figure,
             consumed: _,
-        } => figure.overlaps_door(door_box).then_some(slot),
+        } => overlaps_door(figure, door_box).then_some(slot),
         ContactShot::Free | ContactShot::Impact => None,
     })
 }

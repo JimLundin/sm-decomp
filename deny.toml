@@ -31,7 +31,7 @@ deny = [
   { crate = "canonical", wrappers = ["data", "import", "game", "verify"], reason = "crates/README.md: the codec's users" },
   # The clean crates: each model's callers are listed below. A model depends on `types` and on
   # a model whose types it reads; `data` and `import` depend on a model whose content they hold.
-  { crate = "types", wrappers = ["data", "game", "import", "verify", "player", "tilemap", "camera", "hud", "actors", "rooms", "projectiles", "effects", "scenes", "sound", "save_files", "render", "session"], reason = "MODEL §5: the clean room's shared types" },
+  { crate = "types", wrappers = ["data", "game", "import", "verify", "player", "tilemap", "camera", "hud", "actors", "rooms", "projectiles", "effects", "scenes", "sound", "save_files", "render", "session", "collision"], reason = "MODEL §5: the clean room's shared types" },
   { crate = "player", wrappers = ["data", "game", "import", "verify"], reason = "the importer writes the appearance model's clip and picture inputs" },
   { crate = "tilemap", wrappers = ["game", "verify", "data", "import", "rooms"], reason = "data holds the model's content in the model's own types; the importer writes the model's content types; rooms writes a room's cells" },
   { crate = "camera", wrappers = ["game", "verify"], reason = "game runs the model and verify checks it" },

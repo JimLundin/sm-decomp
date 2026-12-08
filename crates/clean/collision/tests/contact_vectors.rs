@@ -1,8 +1,10 @@
 use collision::{
-    Centre, ContactBox, ContactConditions, ContactShot, DoorContact, ProtectionFrames, Radii,
-    ShotCount, consumption,
+    ContactConditions, ContactShot, DoorContact, ProtectionFrames, ShotCount, consumption,
+    overlaps_door,
 };
 use serde::Deserialize;
+use std::num::Wrapping;
+use types::{Hitbox, Pair};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -136,12 +138,18 @@ impl Conditions {
     }
 }
 
-const fn figure(centre: [u16; 2], radius: [u16; 2]) -> ContactBox {
+const fn figure(centre: [u16; 2], radius: [u16; 2]) -> Hitbox {
     let [x, y] = centre;
     let [rx, ry] = radius;
-    ContactBox {
-        centre: Centre { x, y },
-        radii: Radii { x: rx, y: ry },
+    Hitbox {
+        centre: Pair {
+            x: Wrapping(x),
+            y: Wrapping(y),
+        },
+        radius: Pair {
+            x: Wrapping(rx),
+            y: Wrapping(ry),
+        },
     }
 }
 
@@ -194,7 +202,7 @@ fn every_vector_runs() -> Result<(), Box<dyn std::error::Error>> {
 fn full_word_domains_and_wrapped_large_radii() {
     let door = figure([0, 0], [u16::MAX, u16::MAX]);
     let shot = figure([0x8000, 0x8000], [u16::MAX, u16::MAX]);
-    assert!(shot.overlaps_door(door));
+    assert!(overlaps_door(shot, door));
     let facts = ContactConditions {
         actor_updates_enabled: true,
         interactions_enabled: true,
@@ -215,8 +223,14 @@ fn full_word_domains_and_wrapped_large_radii() {
         .allowed_box(DoorContact::Box(door), ShotCount(u16::MAX)),
         None
     );
-    assert!(figure([0x8000, 0x8000], [0x8001, 0x8001]).overlaps_door(figure([0, 0], [0, 0])));
-    assert!(!figure([0, 0], [0, 0]).overlaps_door(figure([0, 0], [0, 0])));
+    assert!(overlaps_door(
+        figure([0x8000, 0x8000], [0x8001, 0x8001]),
+        figure([0, 0], [0, 0])
+    ));
+    assert!(!overlaps_door(
+        figure([0, 0], [0, 0]),
+        figure([0, 0], [0, 0])
+    ));
 }
 
 #[test]

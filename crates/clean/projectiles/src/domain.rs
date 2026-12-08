@@ -329,14 +329,14 @@ impl ShotState {
             Self::Free { .. } => collision::ContactShot::Free,
             Self::Impact { .. } => collision::ContactShot::Impact,
             Self::Flying { body, consumed } => collision::ContactShot::Power {
-                figure: collision::ContactBox {
-                    centre: collision::Centre {
-                        x: body.position.x.integer(),
-                        y: body.position.y.integer(),
+                figure: types::Hitbox {
+                    centre: types::Pair {
+                        x: num::Wrapping(body.position.x.integer()),
+                        y: num::Wrapping(body.position.y.integer()),
                     },
-                    radii: collision::Radii {
-                        x: u16::from(body.radius.x.0),
-                        y: u16::from(body.radius.y.0),
+                    radius: types::Pair {
+                        x: num::Wrapping(u16::from(body.radius.x.0)),
+                        y: num::Wrapping(u16::from(body.radius.y.0)),
                     },
                 },
                 consumed: *consumed,
