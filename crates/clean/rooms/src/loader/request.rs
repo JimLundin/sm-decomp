@@ -1,5 +1,3 @@
-use core::num::NonZeroUsize;
-
 use camera::RoomError;
 use enum_map::Enum;
 use serde::{Deserialize, Serialize};
@@ -31,15 +29,6 @@ pub enum RoomLoadRequest {
     Named(NamedStart),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-pub enum RoomLoadProgress {
-    Setup,
-    Gone(NonZeroUsize),
-    Graphics,
-    Placed(NonZeroUsize),
-    Done,
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum RoomLoadRefusal {
     UnsupportedStart,
@@ -59,7 +48,7 @@ pub enum RoomLoadRefusal {
     DoorCellRefused(DoorRefusal),
     ExitWithoutDoorCell,
     ExitToUnknownDoorway(DoorwayId),
-    NoBeamRow,
+    NoBeamColours,
     PartNotTaken,
     FamilyNotTaken,
     FamilyUnsupported,

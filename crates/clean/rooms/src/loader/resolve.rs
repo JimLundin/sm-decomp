@@ -1,5 +1,5 @@
 use actors::ActorFamily;
-use render::{RowColours, SpriteRow};
+use render::{ColourOwner, RowColours};
 use session::progress::{Condition, EnteredRoom, Progress, RoomStates, Version};
 use tilemap::{DoorContact, Placement, RoomCells, ScreensAtStart, ScreensSize};
 use types::{DoorwayId, Pair};
@@ -31,7 +31,8 @@ pub struct Resolved<'c> {
     pub version: &'c VersionPlan,
     pub tileset: &'c Tileset,
     pub beam: &'c RowColours,
-    pub species_rows: Vec<(SpriteRow, &'c RowColours)>,
+    /// Each species' owner and colours, in the version's list order.
+    pub species: Vec<(ColourOwner, &'c RowColours)>,
     pub built: BuiltRoom,
 }
 
@@ -133,14 +134,14 @@ impl<'c> RoomAndEntrance<'c> {
             .tilesets
             .get(&plan.tileset)
             .ok_or(RoomLoadRefusal::UnknownTileset)?;
-        let species_rows = plan
+        let species = plan
             .species
             .iter()
             .map(|listed| {
                 content
                     .species
                     .get(&listed.species)
-                    .map(|colours| (listed.row, colours))
+                    .map(|colours| (listed.owner, colours))
                     .ok_or(RoomLoadRefusal::UnknownSpecies)
             })
             .collect::<Result<_, _>>()?;
@@ -148,7 +149,7 @@ impl<'c> RoomAndEntrance<'c> {
         let beam = content
             .her
             .beam(&run.inventory.beams_switched_on)
-            .ok_or(RoomLoadRefusal::NoBeamRow)?;
+            .ok_or(RoomLoadRefusal::NoBeamColours)?;
         let part_not_taken = plan
             .placements
             .iter()
@@ -163,7 +164,7 @@ impl<'c> RoomAndEntrance<'c> {
             version: plan,
             tileset,
             beam,
-            species_rows,
+            species,
             built,
         })
     }

@@ -397,29 +397,15 @@ impl StationActors {
         }
     }
 
+    /// `ActorsLeave`: every actor of the list goes, the head with them.
     pub fn leave(&mut self, clearing: Clearing) {
-        let leaving = match clearing {
-            Clearing::Whole => {
-                *self = Self::empty();
-                return;
-            }
-            Clearing::Leave(0) => return,
-            Clearing::Leave(leaving) => leaving,
-        };
-        let head_left = self.head.take().is_some();
-        let from_rest = leaving
-            .saturating_sub(usize::from(head_left))
-            .min(self.rest.len());
-        self.rest.drain(..from_rest);
-    }
-
-    pub(crate) fn join(&mut self, placed: Self) {
-        if self.head.is_none() && self.rest.is_empty() {
-            self.head = placed.head;
+        match clearing {
+            Clearing::Whole => *self = Self::empty(),
         }
-        self.rest.extend(placed.rest);
     }
 
+    /// `ActorsArrive`: the next room's actors make up the list, in the population's order; a
+    /// placed Ridley sets the stage his placing gives.
     #[must_use]
     pub fn arrive(
         &mut self,
@@ -428,7 +414,7 @@ impl StationActors {
         progress: StationProgress,
     ) -> StationProgress {
         let ridley_placed = placed.head == Some(HeadActor::Ridley);
-        self.join(placed);
+        *self = placed;
         ridley_stage
             .filter(|_| ridley_placed)
             .map_or(progress, |stage| StationProgress { stage, ..progress })

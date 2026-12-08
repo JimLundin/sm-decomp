@@ -3120,7 +3120,7 @@ fn every_vector_passes() {
         vector.source.check(|| vector.check());
     }
     assert_eq!(file.station.len(), 29);
-    assert_eq!(file.station_rooms.len(), 9);
+    assert_eq!(file.station_rooms.len(), 4);
     let station_failures: Vec<String> = file
         .station
         .iter()
@@ -3136,7 +3136,7 @@ fn every_vector_passes() {
         "{}",
         station_failures.join("\n")
     );
-    assert_eq!(file.population.len(), 12);
+    assert_eq!(file.population.len(), 10);
     let population_failures: Vec<String> = file
         .population
         .iter()
@@ -3341,22 +3341,9 @@ struct RoomsVector {
     stage: Option<StageName>,
     beaten: Option<bool>,
     actors: Vec<ActorName>,
-    clearing: Option<ClearingRow>,
     next: Option<Vec<ActorName>>,
     placing_stage: Option<StageName>,
     after: RoomsAfter,
-}
-
-#[derive(Deserialize)]
-#[serde(untagged)]
-enum ClearingRow {
-    Leave(usize),
-    Named(WholeName),
-}
-
-#[derive(Deserialize)]
-enum WholeName {
-    Whole,
 }
 
 #[derive(Deserialize)]
@@ -3871,11 +3858,7 @@ impl RoomsVector {
             stage: stage(self.stage.unwrap_or_default()),
             ridley_beaten: self.beaten.unwrap_or(false),
         };
-        match &self.clearing {
-            Some(ClearingRow::Leave(n)) => actors.leave(Clearing::Leave(*n)),
-            Some(ClearingRow::Named(WholeName::Whole)) => actors.leave(Clearing::Whole),
-            None => {}
-        }
+        actors.leave(Clearing::Whole);
         if let Some(next) = &self.next {
             let placed = station_actors(next, |&name| named_actor(name));
             progress = actors.arrive(placed, self.placing_stage.map(stage), progress);

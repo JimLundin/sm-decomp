@@ -9,6 +9,6 @@ pub mod plane;
 pub mod sprite;
 
 pub use palette::{
-    BackgroundRow, Colour, ColourInRow, PALETTE_SLOTS, Palette, PaletteRow, Palettes, ROW_COLOURS,
-    RowColours, SpriteRow,
+    ActorOwner, BackgroundRow, Colour, ColourInRow, ColourOwner, OwnerSets, PALETTE_SLOTS, Palette,
+    PaletteRow, Palettes, ROW_COLOURS, RowColours, SpriteSet,
 };
