@@ -73,7 +73,12 @@ which fails a vector: the species' colours laid in reverse order (RL-colours-ove
 families' answer taken on the turn it is given though late (RL-reply-waits); an `Unsupported`
 answer taken as a reply (RL-family-unsupported, RL-family-unsupported-holds). The refusals'
 order, the named starts and the setup are the same checks as before the reshape, on the same
-vectors. boss-ceres-ridley's `[[population]]` vectors are that spec's and were not re-run here.
+vectors. The lane's population_model.py runs boss-ceres-ridley's 10 `[[population]]` vectors
+(§22.5, the population given once, whole) and agrees with all 47 of their fields; a family that
+places nothing and replies nothing agrees with 22. Its popmut.py fails a vector for each of: a
+mounted vent placed without an overlay entry (P-vent-unsupported-no-overlay); the population
+placed out of its order (P-kinds, P-overlay-escape, P-ridley-stage, P-vent-mounted,
+P-vents-draw).
 The shared random values follow shared-random's rule (19, 368, 2113).
 
 ## Order inside a call, and the original
@@ -132,8 +137,8 @@ spec gives only `Whole`.
   original's placing is part-way at 183 (Ridley's slot written, his door's not, by game's
   reading) and whole at 184. The spec reads both as frames of the passage's contents work; the
   harness compares the population from the contents turn's ready frame on (the harness note).
-  Which frame that is on this record, and so whether boss-ceres-ridley's S-arrive-ridley-first
-  lists him at 183, is not settled here: no record was read.
+  boss-ceres-ridley's S-arrive-ridley reads the list whole at 184; whether 184 is the frame the
+  contents turn is ready on this record is not settled here: no record was read.
 - The first block-script turn: game retires the shaft's door placement when the doors' report
   for the contents frame lists `Blocks` (`passage::finish_passage`); a start's PLM handler first
   runs on the first gameplay frame after `$80:A07B`.
@@ -149,14 +154,11 @@ spec gives only `Whole`.
   the root's ruling on #1437, 2026-12-08). Round 2's `answer_population` passed over an `Other`
   entry and the loader waited on an `Unsupported` answer for ever; the loader now gives
   `FamilyUnsupported` each turn it meets that answer.
-- A mounted vent in a later increment (the loader now gives the population whole, so no later
-  increment comes from it; the rows below stay boss-ceres-ridley's until that spec follows): the
-  steam's placing (`$A6:EFB1..EFF4`) sets the wait from one draw and picks the clip and turn by the
-  entry's parameter (subtypes 4 and 5 take the left and right clips and the turning function
-  `$A6:F019`); it reads no stage, no overlay and no other slot. So the platform's split of the
-  population changes nothing a vent's placing shows, and an overlay placed in an earlier increment
-  counts as the population's overlay (`PopulationPlaced`, P-vent-mounted-later). The refusal without
-  one stays the family's own, for a case no row shows (P-vent-unsupported-later).
+- A mounted vent's placing: the steam's placing (`$A6:EFB1..EFF4`) sets the wait from one draw
+  and picks the clip and turn by the entry's parameter (subtypes 4 and 5 take the left and right
+  clips and the turning function `$A6:F019`); it reads no stage, no overlay and no other slot.
+  The family's refusal of a mounted vent outside the escape or without an overlay entry is the
+  family's own, for a case no row shows (P-vent-unsupported, P-vent-unsupported-no-overlay).
 - The content fact's evidence. Doorways: the importer's registry
   (`crates/data/src/assets/world/doorways.rs`) holds every doorway of the rooms imported; one leads
   into the Ceres elevator room, "Falling Tile Room to Ceres Elevator Room" (header `$83:AB58`), and

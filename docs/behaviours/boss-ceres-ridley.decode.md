@@ -1965,8 +1965,8 @@ draw is in the frame. `05E5` at cut 6 is the drawn number `CDA7`, not the frame'
 | the shake under way | `183E` type, `1840` frames left | types: `14h`/`1Ah` whole small/strong, `1Dh`/`23h` back small/strong (the flyby's is `23h` for 64), `21h` his sideways shake |
 | the random number | `05E5` | the main loop steps it once before the enemies (part 1's notes); the overlay's burst steps it again |
 | the stage, Ridley beaten | `093F` 0 calm, 1 getaway, 2 or more escape; beaten as part 3's notes | |
-| the clearing | the clear loop at `$A0:8A7F` (`$A0:8A6D`) zeroes the enemy RAM upward from slot 0; a cut inside it shows a prefix cleared | `Leave(n)`: the slots cleared since the previous step; `Whole`: the loop finished. Room loading's (R2). No spec states its progress yet (world-doors' `FetchContents` names only what it fetches and clears), so game supplies it from the records: `verify`'s played/platform.rs derives `ActorFetch::Clearing` from the cut's register |
-| the next room's actors | the population load `$A0:8A9E` at `$82:E4A9`, one slot at a time upward | the slots filled since the previous step; a cut inside the load shows a prefix of the next room's list (`chain-any-0005-E06B` cut 183: Ridley, his door at 184). R2's; game supplies it from the records until then |
+| the clearing | the clear loop at `$A0:8A7F` (`$A0:8A6D`) zeroes the enemy RAM upward from slot 0; a cut inside it shows a prefix cleared | `Whole`, on the passage's contents call (world-room-loader); the prefix at an interrupted cut is inside the contents work, which the harness does not compare (world-room-loader's harness note) |
+| the next room's actors | the population load `$A0:8A9E` at `$82:E4A9`, one slot at a time upward | the list whole, in the population's order (slot order), on the contents call; a cut inside the load shows a prefix (`chain-any-0005-E06B` cut 183: Ridley, his door at 184), not compared |
 | Ridley's getaway `WarningReady` | his slot's AI function (`0FA8`) after the flyby returns the room | his state (part 4c-3), read by the station as the frame starts |
 
 ### Sources per entry
@@ -2026,7 +2026,8 @@ draw is in the frame. `05E5` at cut 6 is the drawn number `CDA7`, not the frame'
 
 - Compare per cut: each door's and the head's state (parts 1 to 4c), `1840`/`183E` after the
   turns and the quake's update, `05E5`, the hit's effects on her (samus-health,
-  samus-movement), and the population at interrupted cuts of a door's passage.
+  samus-movement), and the population from the frame a door's passage's contents call is ready
+  on (world-room-loader's harness note); at interrupted cuts inside that work, none.
 - Masks: a vent's `0FA4` (the framework's, stepping only in view); the overlay's and vents'
   pictures (§18, §20, drawing).
 - The game copy to delete: `station.rs` `enemies`, `vent_turn`, `Enemies::contact`,
@@ -2045,12 +2046,15 @@ draw is in the frame. `05E5` at cut 6 is the drawn number `CDA7`, not the frame'
 | S-walls-placed | `chain-any-0006-E0B5` | 1157 | walls in slots 2 and 3, turn count 0 |
 | S-getaway-walls-first, S-walls-first-turn | `chain-any-0006-E0B5` | 1158 | `093F` 1; walls' first turn, `Standing` |
 | S-escape-start | `chain-any-0006-E0B5` | 1586 | `093F` 2; his door let go, back small shake `1Dh`; walls hide |
-| S-leave-part | `chain-any-0010-DF8D` | 222 | slots 0 to 9 cleared, 10 to 12 left |
-| S-leave-rest | `chain-any-0010-DF8D` | 223 | the rest cleared |
 | S-leave-all | `chain-any-0006-E0B5` | 1690 | all cleared |
 | S-arrive-escape | `chain-any-0008-E021` | 180 | two doors and five vents placed |
-| S-arrive-ridley-first | `chain-any-0005-E06B` | 183 | Ridley in slot 0 alone, from none at 182. He is listed, but his own placing has not run: `0FA8` 0, properties `0F86` 2800, until 184 (`$A35B`, 3C00). No per-run comparison of his state starts at 183 |
-| S-arrive-ridley | `chain-any-0005-E06B` | 184 | his door joins in slot 1 |
+| S-arrive-ridley | `chain-any-0005-E06B` | 184 | the placing whole: Ridley in slot 0, his door in slot 1 |
+
+The part-way cuts inside the passage's contents work (`chain-any-0010-DF8D` 222, slots 0 to 9
+cleared and 10 to 12 left, then the rest at 223; `chain-any-0005-E06B` 183, Ridley in slot 0
+alone, his own placing not yet run: `0FA8` 0, properties `0F86` 2800, until 184's `$A35B`,
+3C00) hold no vector since the spec gives the leaving and the placing whole (decision 44;
+LEGACY's "a room's actors placed whole").
 
 The vectors' positions and her places are invented; phases, waits, random numbers, stages and
 turn counts are the record's.

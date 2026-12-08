@@ -2465,11 +2465,12 @@ them up. In the shaft the overlay goes first, then the shaft's door, then the st
 walls. The other rooms run their doors and vents in the order the room places them. What one
 actor does can change what a later one sees in the same frame: the station already shaking, a
 fresh random number, the stage the escape has reached. Only one actor's touch throws her back
-in a frame. As she passes into the next room the old room's actors leave, first to last, and
-the next room's actors take their place.
+in a frame. As she passes into the next room the old room's actors all leave, and the next
+room's actors take their place, in the order the next room places them.
 
 **What this part reads and leaves.** It reads the room's actors in the order the room places
-them and how far the next room's preparation has got (room loading, R2), what each actor's own
+them and, on a door's passage, the next room's actors as room loading (R2) places them, what
+each actor's own
 turn gives (§§2 to 20), the frame's random number (G2), the shake's frames left as the frame
 starts (R3), and the stage and whether Ridley is beaten (P1). It gives the room's quake the
 shakes in the order they start, her health and her motion the frame's one hit, the fade the
@@ -2515,12 +2516,12 @@ back.
 | the warning's turn | `WarningTurn`: whether it starts the escape (`WarningEnds`), and the glow's colours if it shows them (`WarningGlow`) | `StageAsLeft`, `ColoursTogether` |
 | the overlay's turn | `OverlayTurn`: whether it draws for a burst (`OverlayRumbles`), and the beacon's colour set if it shows one (`BeaconCycles`). The burst reads the number the frame's draw returns, the next after the frame's number; the station makes that draw, once (`BurstDrawsFirst`), and the caller doesn't advance the sequence for it | `BurstDrawsFirst`, `ColoursTogether` |
 | a vent's turn | `VentTurn`, per vent: optional puff touch with side and push (`PuffTouches`); a mounted vent also reports `MountedVentParticipation` | `FirstTouchWins`, output |
-| the clearing | `Clearing`, during a door's passage: how far room loading (R2) has got clearing the old room when the frame's work is cut off. `Leave(n)`, the next `n` of the room's actors from the front of the list leave at this step, `n` from 0 to the list's length; or `Whole`, every actor left leaves. Until R2 is a clean domain, game passes it through from the platform | `ActorsLeave` |
-| the next room's actors | a `StationActors` list, during a door's passage: how far room loading (R2) has got placing the next room's actors when the frame's work is cut off. The actors it places at this step, in the next room's order, after any it placed before; with the stage Ridley's placing sets when it places him (`RidleyPlaced`). They are the actors the family's answer to the step's increment places, `actors`' own State (§22.5's `PopulationPlaced`), not a list a caller assembles; part 6's vectors state them as that answer leaves them | `ActorsArrive` |
+| the old room's going | `Clearing`'s `Whole`, during a door's passage, on the passage's contents call (world-room-loader's `RoomLoadPlacesActors`): every actor of the list leaves | `ActorsLeave` |
+| the next room's actors | a `StationActors` list, during a door's passage, on the same call, after the old room's have left: the actors the family's answer to the next room's population places, in the population's order, with the stage Ridley's placing sets when it places him (`RidleyPlaced`). They are `actors`' own State (§22.5's `PopulationPlaced`), not a list a caller assembles; part 6's vectors state them as that answer leaves them | `ActorsArrive` |
 
-A step is one cut of a door's passage: the progress room loading reports there, applied by
-`ActorsLeave` and then `ActorsArrive`. The next room's actors arrive only once the clearing is
-`Whole`, so the first of them to arrive takes the head (`ActorsArrive`).
+The old room's actors leave and the next room's arrive on one call of the passage, the contents
+call, `ActorsLeave` before `ActorsArrive`, so the first of the next room's actors takes the head.
+The frames of the passage around that call show none of the actors (world-doors' `WhatRuns`).
 
 ### 22.3 What it reports (Outputs)
 
@@ -2667,36 +2668,29 @@ A step is one cut of a door's passage: the progress room loading reports there, 
 
 ### ActorsLeave
 - kind: mechanic.
-- summary: as the next room is prepared, the old room's actors leave, first to last.
+- summary: as she passes into the next room, the old room's actors all leave.
 - params: none.
 - switch: Fixed.
-- The clearing is `Leave(n)` → the first `n` actors of the list leave; the rest stay as they
-  were, in their order [S-leave-part, S-leave-head, S-leave-none]
-- The clearing is `Whole` → every actor left leaves [S-leave-all, S-leave-rest]
-- The head leaves → Ridley, the warning or the overlay leaves with it [S-leave-head]
-- The stage and Ridley beaten stay as they were [S-leave-head]
-- So a cut part-way through the clearing finds the earlier actors gone and the later ones
-  still there.
-- checked: oracle (the clearing of the second room in `chain-any-0010-DF8D`, part-way and then
-  whole, and of his room in `chain-any-0006-E0B5`); constructed.
+- The old room's going (`Whole`) → every actor of the list leaves, Ridley, the warning or the
+  overlay at the head with them [S-leave-all]
+- The stage and Ridley beaten stay as they were [S-leave-all]
+- checked: oracle (his room cleared whole in `chain-any-0006-E0B5`); constructed.
 
 ### ActorsArrive
 - kind: mechanic.
-- summary: the next room's actors join the list as room loading places them.
+- summary: the next room's actors join the list as room loading places them, in the
+  population's order.
 - params: none.
 - switch: Fixed.
-- Room loading places actors at this step → they join the end of the list, in the next room's
-  order [S-arrive-escape, S-arrive-ridley-first, S-arrive-ridley]
-- Room loading places the next room's first actors, which it does only once the clearing is
-  `Whole` (22.2) → the first of them takes the head [S-arrive-escape, S-arrive-ridley-first]
+- Room loading places the next room's actors, after the old room's have left (22.2) → they make
+  up the list, in the population's order, the first of them at the head [S-arrive-escape,
+  S-arrive-ridley]
 - It places Ridley → the stage becomes the one his placing sets (`RidleyPlaced`)
   [S-arrive-ridley-stage]
 - It places no Ridley → the stage stays as it was [S-arrive-escape, S-arrive-ridley]
-- So a cut part-way through the placing finds the first actors of the next room's list placed
-  and the rest not yet.
-- checked: oracle (each room start of the cached Ceres rows, the part-way cut of his room's
-  placing included, for the list); constructed (the stage his placing sets: no record shows when
-  it is set, as the stage is `Calm` before and after).
+- checked: oracle (each room start of the cached Ceres rows, with the placing whole, for the
+  list); constructed (the stage his placing sets: no record shows when it is set, as the stage
+  is `Calm` before and after).
 
 ### ColoursTogether
 - kind: output.
@@ -2744,25 +2738,23 @@ Every order here is in the vectors' `after` tables.
 ### 22.5 The room loader's population
 
 The room loader gives the family the next room's population
-([world-room-loader](world-room-loader.md)'s `RoomLoadPlacesActors`): its entries in order, each
-with its slot (its index in the population), its place and the family's own parameter; with the run
-as `StationProgress`, the station's stage and Ridley beaten, which the loader derives from the run
-at each giving (world-room-loader §4); and with the shared random number. The population is given
-to `actors`, and `actors::population` hands each family's entries to that family's module, as one
-row of the actors' population mechanism per family: this family's row gives it the entries of
-`actors::ActorFamily`'s `Ceres` arm, each with its slot, and another family costs one row. Each
-family answers only for its own entries, so a second family's entries never reach this placing,
-and an `Other(species)` entry reaches no family: the loader refuses it as `FamilyNotTaken` when
-the version is chosen (world-room-loader's `RoomLoadRefuses`). The family places its entries in
-order, in their slots, and answers with its own colours and the random number after its draws, or
-`Unsupported`. The loader may give the population in increments, as the platform places
-them (its `Placed(n)`): the family places each increment as it comes and answers each, and an entry
-after a Ridley placed in an earlier increment reads the stage his placing set, as within one. The
-run carries that stage from one increment to the next (world-room-loader §4); the family reads it in
-each increment's `StationProgress` and keeps no second copy. The actors it places are `actors`' own
-State, the station's actors (22.1) that `ActorsArrive` joins once `ActorsLeave` has let the old
-room's go; the next frame's turns read that list (`ActorsTakeTurns`), and no caller assembles it
-(`PopulationPlaced`). This replaces the placing game does today.
+([world-room-loader](world-room-loader.md)'s `RoomLoadPlacesActors`), once and whole: its entries
+in order, each with its place and the family's own parameter; with the run as `StationProgress`,
+the station's stage and Ridley beaten, which the loader derives from the run at the giving
+(world-room-loader §4); and with the shared random number. The population is given to `actors`,
+and `actors::population` hands each family's entries to that family's module, as one row of the
+actors' population mechanism per family: this family's row gives it the entries of
+`actors::ActorFamily`'s `Ceres` arm, in the population's order, and another family costs one
+row. Each family answers only for its own entries, so a second family's entries never reach this
+placing, and an `Other(species)` entry reaches no family: the loader refuses it as
+`FamilyNotTaken` when the version is chosen (world-room-loader's `RoomLoadRefuses`). The family
+places its entries in the population's order and answers once, with its own colours and the
+random number after its draws, or `Unsupported`. An entry after a placed Ridley reads the stage
+his placing set (`PopulationStage`); the family keeps no second copy of the stage. The actors it
+places are `actors`' own State, the station's actors (22.1) that `ActorsArrive` joins once
+`ActorsLeave` has let the old room's go; the next frame's turns read that list
+(`ActorsTakeTurns`), and no caller assembles it (`PopulationPlaced`). This replaces the placing
+game does today.
 
 The family's parameter for each entry, as content gives it:
 - a door: `Door` with its facing, `Left` or `Right`; `RidleyDoor`; `ShaftDoor`; `GetawayWall`
@@ -2788,7 +2780,8 @@ takes no colours from content.
 
 ### PopulationPlaced
 - kind: mechanic.
-- summary: each entry becomes its actor in its slot, as the family's own placing states.
+- summary: each entry becomes its actor, in the population's order, as the family's own placing
+  states.
 - params: none.
 - switch: Fixed.
 - A `Door` entry → a `Door` facing its facing, at its place, `Placed` with a wait of 1
@@ -2804,17 +2797,13 @@ takes no colours from content.
 - A vent entry → it draws once from the shared random number, in the population's order, and is
   `Placed(1 + (r mod 32))` facing its facing (`VentPlaced`); a `ShaftLeft` or `ShaftRight` vent
   faces left or right and is mounted (§20) [P-vents-draw, P-vent-mounted]
-- A `ShaftLeft` or `ShaftRight` vent in a later increment, the overlay placed by an earlier one of
-  this population (the head of the station's actors) → placed and drawn as in one increment:
-  placing a vent reads no other actor, so where the platform splits the population changes
-  nothing [P-vent-mounted-later]
 - The reply's random number is the one after the last draw [P-vents-draw]
-- The reply → its placed actors are the station's actors (22.1), `actors`' own State: each joins
-  the list in slot order, after those an earlier increment of this population placed, Ridley or
-  the overlay at the head (`ActorsArrive`), and the next frame's turns read the list as held
-  (`ActorsTakeTurns`). An entry that places nothing adds nothing [P-door-escape, P-kinds,
-  P-ridley-stage, P-ridley-beaten, P-overlay-escape, P-overlay-calm, P-vents-draw,
-  P-vent-mounted, P-held-later, P-vent-mounted-later]
+- The reply → its placed actors are the station's actors (22.1), `actors`' own State, in the
+  population's order, Ridley or the overlay at the head (`ActorsArrive`); the next frame's turns
+  read the list as held (`ActorsTakeTurns`), so the population's order is the order the actors
+  take their turns. An entry that places nothing adds nothing, and the next actor takes its
+  place in the order [P-door-escape, P-kinds, P-ridley-stage, P-ridley-beaten, P-overlay-escape,
+  P-overlay-calm, P-vents-draw, P-vent-mounted]
 - checked: constructed.
 
 ### PopulationColours
@@ -2839,13 +2828,11 @@ takes no colours from content.
 - params: none.
 - switch: Fixed.
 - A `ShaftLeft` or `ShaftRight` vent at a stage other than `Escape`, or in a population with no
-  overlay, neither among the increment's entries nor placed by an earlier increment (the head of
-  the station's actors) → `Unsupported` (owner this spec) for the whole increment: nothing
-  placed, no colours, the random number as given. No row places a mounted vent outside the
-  escape shaft, and the family reads no view to tell [P-vent-unsupported,
-  P-vent-unsupported-later]
+  overlay entry → `Unsupported` (owner this spec) for the whole population: nothing placed, no
+  colours, the random number as given. No row places a mounted vent outside the escape shaft,
+  and the family reads no view to tell [P-vent-unsupported, P-vent-unsupported-no-overlay]
 - `Unsupported` → the station's actors stay as they were [P-vent-unsupported,
-  P-vent-unsupported-later]
+  P-vent-unsupported-no-overlay]
 - That the shaft's view is turned whenever a mounted vent is placed is a content fact, not
   this family's check: the only version holding mounted vents is the shaft's escape version,
   and every way into it runs the shaft's entry rule (world-room-loader § The content,
