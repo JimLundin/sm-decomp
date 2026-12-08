@@ -1,5 +1,5 @@
 use super::{Shows, baby, observations, observed, seed, tail_segments};
-use boss_ceres_ridley::{
+use actors::ceres::{
     BabyRoutine, FlightPhase, RidleyLook, RidleyPhase, RoarFigure, TakeOffFigure,
     TimedTakeOffFigure,
 };
@@ -35,7 +35,7 @@ fn his_take_off_decodes_from_his_slot_and_his_hovers_word() {
     write(&mut wram, 0x201A, u16::MAX);
     write(&mut wram, 0x201C, u16::MAX);
     let flying = seed(&wram).unwrap().unwrap();
-    assert_eq!(flying.ribs.beat, boss_ceres_ridley::RibBeat::Wide);
+    assert_eq!(flying.ribs.beat, actors::ceres::RibBeat::Wide);
     assert_eq!(flying.ribs.remaining.get(), 7);
     assert_eq!(flying.phase, RidleyPhase::InFlight(FlightPhase::TakingOff));
     assert_eq!(flying.look, Some(RidleyLook::TakeOff1));
@@ -80,7 +80,7 @@ fn ridley_and_the_baby_decode_from_his_slot_and_its_words() {
         write(&mut wram, at, value);
     }
     let (ridley, seen) = observed(&wram).unwrap().unwrap();
-    assert_eq!(ridley.ribs, boss_ceres_ridley::FightRibs::PLACED);
+    assert_eq!(ridley.ribs, actors::ceres::FightRibs::PLACED);
     assert!(matches!(ridley.phase, RidleyPhase::Waiting { wait } if wait.runs() == 7));
     assert!(matches!(ridley.baby.routine, BabyRoutine::Showing(shown) if shown.runs() == 3));
     assert_eq!(seen, Shows::of(ridley.phase));

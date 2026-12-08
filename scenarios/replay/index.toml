@@ -768,7 +768,7 @@ kind = "scoped"
 row = "chain-any-0003-DFD7"
 start = { source = "cache-cut", frame = 156 }
 end = { cut_inclusive = 160 }
-rules = ["weapons-projectiles/ShotSpacing", "weapons-projectiles/HoldingShoot", "weapons-projectiles/CannonOrigin", "weapons-projectiles/InheritedMotion", "weapons-projectiles/FlyingBeam", "enemy-interactions/ContactAllowed", "enemy-interactions/BoxOverlap", "enemy-interactions/FirstPowerShot"]
+rules = ["weapons-projectiles/ShotSpacing", "weapons-projectiles/HoldingShoot", "weapons-projectiles/CannonOrigin", "weapons-projectiles/InheritedMotion", "weapons-projectiles/FlyingBeam", "contact/ContactAllowed", "contact/BoxOverlap", "contact/FirstPowerShot"]
 profile = "reference"
 responsibilities = ["weapons", "contact"]
 content = "player-rom-import"
@@ -796,7 +796,7 @@ kind = "scoped"
 row = "chain-any-0003-DFD7"
 start = { source = "cache-cut", frame = 156 }
 end = { cut_inclusive = 161 }
-rules = ["weapons-projectiles/ShotSpacing", "weapons-projectiles/HoldingShoot", "weapons-projectiles/CannonOrigin", "weapons-projectiles/InheritedMotion", "weapons-projectiles/FlyingBeam", "weapons-projectiles/BeamTrail", "weapons-projectiles/BeamVisibility", "weapons-projectiles/EndingShot", "enemy-interactions/ContactAllowed", "enemy-interactions/BoxOverlap", "enemy-interactions/FirstPowerShot"]
+rules = ["weapons-projectiles/ShotSpacing", "weapons-projectiles/HoldingShoot", "weapons-projectiles/CannonOrigin", "weapons-projectiles/InheritedMotion", "weapons-projectiles/FlyingBeam", "weapons-projectiles/BeamTrail", "weapons-projectiles/BeamVisibility", "weapons-projectiles/EndingShot", "contact/ContactAllowed", "contact/BoxOverlap", "contact/FirstPowerShot"]
 profile = "reference"
 responsibilities = ["weapons", "contact"]
 content = "player-rom-import"

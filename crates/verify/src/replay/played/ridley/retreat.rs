@@ -1,7 +1,7 @@
 use crate::replay::compare::Observation;
 use crate::replay::result::Outcome;
 use crate::replay::{ceres, data_failure};
-use boss_ceres_ridley::{Bound, CeresDoor, DoorKind, Phase, RidleyPhase, RidleyRun, Stage};
+use actors::ceres::{Bound, CeresDoor, DoorKind, Phase, RidleyPhase, RidleyRun, Stage};
 use game::production::played;
 use oracle_record::FrameRecord;
 
@@ -33,7 +33,7 @@ const fn retreat_phase(phase: RidleyPhase) -> bool {
         phase,
         RidleyPhase::Retreating
             | RidleyPhase::CoastingAbove(_)
-            | RidleyPhase::Getaway(boss_ceres_ridley::ceres_getaway::GetawayState::GetawayReady(_))
+            | RidleyPhase::Getaway(actors::ceres::ceres_getaway::GetawayState::GetawayReady(_))
     )
 }
 

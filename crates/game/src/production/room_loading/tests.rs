@@ -226,7 +226,7 @@ fn loaded_from(
         through,
         Run {
             progress,
-            ceres: boss_ceres_ridley::Stage::Calm,
+            ceres: actors::ceres::Stage::Calm,
         },
         rooms,
         &mut palette,
@@ -293,7 +293,7 @@ fn a_new_games_start_loads_its_default_version_over_the_goal_it_began_with() {
         ROOM,
         Run {
             progress: &session::progress::Progress::default(),
-            ceres: boss_ceres_ridley::Stage::Calm,
+            ceres: actors::ceres::Stage::Calm,
         },
         &rooms(),
         &began,
@@ -320,7 +320,7 @@ fn a_new_games_start_loads_its_default_version_over_the_goal_it_began_with() {
             RoomId(9),
             Run {
                 progress: &session::progress::Progress::default(),
-                ceres: boss_ceres_ridley::Stage::Calm,
+                ceres: actors::ceres::Stage::Calm,
             },
             &rooms(),
             &began,
@@ -351,7 +351,7 @@ fn built(rooms: &Rooms) -> Result<super::Room, LoadFault> {
     let progress = session::progress::Progress::default();
     let run = Run {
         progress: &progress,
-        ceres: boss_ceres_ridley::Stage::Calm,
+        ceres: actors::ceres::Stage::Calm,
     };
     room(CHOSEN, run, rooms, &before)
 }
@@ -545,11 +545,11 @@ fn check_restored_seal(rooms: &Rooms, after: &mut super::Room, cells: [types::Ce
 
 fn no_actors() -> super::CeresActors {
     let door = |kind, facing| {
-        boss_ceres_ridley::CeresDoor::place(
+        actors::ceres::CeresDoor::place(
             kind,
             facing,
             placed(CeresDoorKind::ShaftDoor).position,
-            boss_ceres_ridley::Stage::Calm,
+            actors::ceres::Stage::Calm,
         )
         .door
     };
@@ -561,7 +561,7 @@ fn no_actors() -> super::CeresActors {
         vents: Vec::new(),
         mounted_vents: Vec::new(),
         ridley: None,
-        doors: vec![door(boss_ceres_ridley::DoorKind::Door, Side::Left)],
+        doors: vec![door(actors::ceres::DoorKind::Door, Side::Left)],
         shaft_overlay: None,
     }
 }
@@ -583,20 +583,17 @@ fn ridleys_room_places_him_first_and_the_door_of_his_room_unless_he_is_beaten() 
     fn run(progress: &session::progress::Progress) -> Run<'_> {
         Run {
             progress,
-            ceres: boss_ceres_ridley::Stage::Calm,
+            ceres: actors::ceres::Stage::Calm,
         }
     }
     let mut progress = session::progress::Progress::default();
     let rooms = rooms_of(ridleys_room(), version(0));
     let actors = super::ceres_actors(CHOSEN, run(&progress), &rooms, &mut test_random()).unwrap();
     let placing = actors.ridley.unwrap();
-    assert_eq!(placing.stage, boss_ceres_ridley::Stage::Calm);
-    assert_eq!(placing.boss, boss_ceres_ridley::Boss::CeresRidley);
+    assert_eq!(placing.stage, actors::ceres::Stage::Calm);
+    assert_eq!(placing.boss, actors::ceres::Boss::CeresRidley);
     assert_eq!(actors.doors.len(), 1);
-    assert_eq!(
-        actors.doors[0].kind,
-        boss_ceres_ridley::DoorKind::RidleyDoor
-    );
+    assert_eq!(actors.doors[0].kind, actors::ceres::DoorKind::RidleyDoor);
     assert_eq!(actors.doors[0].facing, Side::Right);
     progress.defeated[types::Area::Ceres][types::BossKind::MainBoss] = true;
     let beaten = super::ceres_actors(CHOSEN, run(&progress), &rooms, &mut test_random()).unwrap();
@@ -635,7 +632,7 @@ fn the_shafts_overlay_is_placed_and_sets_the_doors_colours() {
     let progress = session::progress::Progress::default();
     let run = Run {
         progress: &progress,
-        ceres: boss_ceres_ridley::Stage::Calm,
+        ceres: actors::ceres::Stage::Calm,
     };
     let mut shaft = version(1);
     shaft.ceres_doors = vec![
@@ -672,7 +669,7 @@ fn a_version_placing_another_actor_places_no_doors() {
     let progress = session::progress::Progress::default();
     let run = Run {
         progress: &progress,
-        ceres: boss_ceres_ridley::Stage::Calm,
+        ceres: actors::ceres::Stage::Calm,
     };
     let rooms = rooms_of(other, version(0));
     assert_eq!(

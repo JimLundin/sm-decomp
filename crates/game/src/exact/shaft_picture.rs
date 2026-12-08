@@ -5,11 +5,9 @@ use crate::production::played::samus_picture::BodyDraws;
 use crate::production::played::shaft::{BurstArt, dust, vent};
 use crate::production::played::{Content, Fault};
 use crate::state::video::NmiBatch;
-use boss_ceres_ridley::{PuffFigure, VentFacing};
+use actors::ceres::picture::{FigureRequest, ScreenPoint, ShaftContribution, ShaftPictureOrder};
+use actors::ceres::{PuffFigure, VentFacing};
 use data::assets::shaft::{Shaft, VentPictures};
-use enemy_interactions::picture::{
-    FigureRequest, ScreenPoint, ShaftContribution, ShaftPictureOrder,
-};
 use hud::CountdownPicture;
 use types::Pair;
 
