@@ -1,12 +1,12 @@
 use core::num::Wrapping;
 
 use actors::ceres::{
-    AlternatingLook, BurstPoint, BurstWait, ColourSet, DoorPalette, EarlierShaftPose,
+    AlternatingLook, BurstPoint, BurstWait, ColourSet, DoorOwner, EarlierShaftPose,
     ElevatorAnimation, ElevatorLock, FadeSteps, FirstPuffWait, Her, LightsInputs, MountedVent,
     MountedVentParticipation, Puff, PuffFigure, Rules, RumbleParticle, RumbleTurns, ShaftOverlay,
     ShaftOverlayPhase, ShaftPlacement, ShaftRotation, ShaftView, Stage, StartShaftRotation,
     TiltDirection, TiltSample, TiltTrack, Vent, VentDrawOffset, VentFacing, VentPhase, VentTurn,
-    elevator_reached, overlay_figure, place_shaft_overlay, turn_shaft_overlay, turn_shaft_rotation,
+    elevator_reached, place_shaft_overlay, turn_shaft_overlay, turn_shaft_rotation,
 };
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use types::{Facing, Hit, Pair, PushFrames, Px, Side, VerticalSpeed};
@@ -131,6 +131,7 @@ struct OverlayInput {
     #[serde(default)]
     place: bool,
     anchor: [u16; 2],
+    stage: Option<Stage>,
     count: Option<u16>,
     fade_steps: Option<u8>,
     drawn_random: Option<u16>,
@@ -150,6 +151,7 @@ enum ParticleRow {
 
 #[derive(Deserialize, Copy, Clone, Debug, PartialEq, Eq)]
 enum DoorColoursRow {
+    Calm,
     Escape,
 }
 
@@ -171,6 +173,10 @@ struct OverlayOutput {
 }
 
 impl OverlayVector {
+    fn stage(&self) -> Stage {
+        self.input.stage.unwrap_or(Stage::Escape)
+    }
+
     pub fn check(&self) {
         let anchor = point(self.input.anchor);
         let (overlay, actual) = if self.input.place {
@@ -192,16 +198,17 @@ impl OverlayVector {
 
     fn place(&self, anchor: Pair<Px>) -> (ShaftOverlay, OverlayOutput) {
         assert!(self.before.is_none());
-        let placed = place_shaft_overlay(Stage::Escape, anchor).unwrap();
-        assert_eq!(placed.door_colours.set, ColourSet::Escape);
-        assert_eq!(placed.door_colours.palette, DoorPalette::Doors);
-        assert_eq!(overlay_figure(&placed.overlay), None);
+        let placed = place_shaft_overlay(self.stage(), anchor);
+        assert_eq!(placed.door_colours.over, DoorOwner::Doors);
         let actors::ceres::OverlaySpriteUpload = placed.upload;
         (
             placed.overlay,
             OverlayOutput {
                 upload: true,
-                door_colours: Some(DoorColoursRow::Escape),
+                door_colours: Some(match placed.door_colours.colours {
+                    ColourSet::Calm => DoorColoursRow::Calm,
+                    ColourSet::Escape => DoorColoursRow::Escape,
+                }),
                 ..OverlayOutput::default()
             },
         )
@@ -218,7 +225,7 @@ impl OverlayVector {
         let turn = turn_shaft_overlay(
             &mut overlay,
             LightsInputs {
-                stage: Stage::Escape,
+                stage: self.stage(),
                 finished_frames: self.input.count.unwrap_or(0),
                 fade_steps_taken: FadeSteps::new(self.input.fade_steps.unwrap_or(0)).unwrap(),
             },

@@ -9,11 +9,10 @@ use crate::ceres::entry::{CeresEntry, DoorEntry, VentMount};
 use crate::ceres::puff::VentFacing;
 use crate::ceres::ridley::{CeresRidley, RidleyPlacing};
 use crate::ceres::shaft_overlay::{OverlayPlacement, place_shaft_overlay};
-use crate::ceres::station::{ColourSet, DoorColours, DoorPalette, Stage};
+use crate::ceres::station::{ColourSet, DoorColours, DoorOwner, Stage};
 use crate::ceres::steam::{MountedVent, Vent};
 use crate::population::exchange::{ColourRun, FamiliesAnswer, FamilyEntry, PopulationReply};
 
-/// The family's colours as content gives them, each with the owner whose set it lays over.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PopulationColourSets {
     pub doors: EnumMap<ColourSet, SeenColours>,
@@ -27,21 +26,18 @@ pub struct RidleyRoomColours {
     pub his_door: SeenColours,
 }
 
-/// The owners the content names for the family's colours.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CeresOwners {
-    /// The colours every door kind and the overlay share.
     pub doors: ActorOwner,
-    /// His door's own.
     pub his_door: ActorOwner,
     pub baby: ActorOwner,
 }
 
 impl CeresOwners {
-    const fn of(self, palette: DoorPalette) -> ColourOwner {
-        ColourOwner::Actor(match palette {
-            DoorPalette::Doors => self.doors,
-            DoorPalette::Own => self.his_door,
+    const fn of(self, door_owner: DoorOwner) -> ColourOwner {
+        ColourOwner::Actor(match door_owner {
+            DoorOwner::Doors => self.doors,
+            DoorOwner::HisDoor => self.his_door,
         })
     }
 }
@@ -55,7 +51,6 @@ pub enum PlacedActor {
     Ridley(Box<RidleyPlacing>),
 }
 
-/// The family's answer to a population, and the actors it placed, in the population's order.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CeresPlacing {
     pub placed: Vec<PlacedActor>,
@@ -72,8 +67,6 @@ struct Placing<'s> {
     colours: Vec<ColourRun>,
 }
 
-/// `PopulationPlaced`: places the family's entries whole, in the population's order, and makes
-/// them the station's actors; `PopulationUnsupported` places none.
 pub fn place_population(
     entries: &[FamilyEntry<CeresEntry>],
     station: StationProgress,
@@ -159,7 +152,7 @@ impl Placing<'_> {
 
     fn lay_door_colours(&mut self, colours: DoorColours) {
         let sets = self.sets;
-        self.lay(sets.owners.of(colours.palette), &sets.doors[colours.set]);
+        self.lay(sets.owners.of(colours.over), &sets.doors[colours.colours]);
     }
 
     fn door(&mut self, entry: DoorEntry, place: Pair<Px>) {
@@ -174,14 +167,9 @@ impl Placing<'_> {
     }
 
     fn overlay(&mut self, place: Pair<Px>) {
-        let stage = self.station.stage;
-        if let Some(overlay) = place_shaft_overlay(stage, place) {
-            self.placed.push(PlacedActor::Overlay(overlay));
-        }
-        self.lay_door_colours(DoorColours {
-            set: stage.door_colours(),
-            palette: DoorPalette::Doors,
-        });
+        let placement = place_shaft_overlay(self.station.stage, place);
+        self.lay_door_colours(placement.door_colours);
+        self.placed.push(PlacedActor::Overlay(placement));
     }
 
     fn draw(&mut self) -> u16 {
@@ -198,10 +186,12 @@ impl Placing<'_> {
         Some(())
     }
 
-    /// `PopulationUnsupported`: a mounted vent outside the escape, or in a population with no
-    /// overlay entry, is refused.
+    fn mounted_vent_supported(&self) -> bool {
+        self.station.stage == Stage::Escape && self.overlay_entered
+    }
+
     fn mounted(&mut self, facing: VentFacing, place: Pair<Px>) -> Option<PlacedActor> {
-        if self.station.stage != Stage::Escape || !self.overlay_entered {
+        if !self.mounted_vent_supported() {
             return None;
         }
         let vent = Vent::place(facing, place, self.draw());
@@ -216,8 +206,8 @@ impl Placing<'_> {
         let sets = self.sets;
         let owners = sets.owners;
         self.lay(ColourOwner::Actor(owners.baby), &sets.ridley_room.baby);
-        self.lay(owners.of(DoorPalette::Own), &sets.ridley_room.his_door);
-        self.lay(owners.of(DoorPalette::Doors), &SeenColours::BLACK);
+        self.lay(owners.of(DoorOwner::HisDoor), &sets.ridley_room.his_door);
+        self.lay(owners.of(DoorOwner::Doors), &SeenColours::BLACK);
         self.placed.push(PlacedActor::Ridley(Box::new(placing)));
     }
 }

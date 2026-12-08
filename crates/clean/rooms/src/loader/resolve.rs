@@ -19,7 +19,6 @@ pub struct RoomAndEntrance<'c> {
     pub place: Option<&'c StartPlacePlan>,
 }
 
-/// The room the version's cells, screens and door cells build, as its owners take it.
 #[derive(Clone, Debug)]
 pub struct BuiltRoom {
     pub cells: RoomCells,
@@ -28,16 +27,12 @@ pub struct BuiltRoom {
     pub door_cells: Vec<DoorCell>,
 }
 
-/// The colours the contents lay beyond her own: her beam's, and each species' owner and
-/// colours, in the version's list order.
 #[derive(Clone, Debug)]
 pub struct ContentsColours<'c> {
     pub beam: &'c SeenColours,
     pub species: Vec<(ColourOwner, &'c SeenColours)>,
 }
 
-/// The turn that chooses the version: the version and everything it names, checked in the
-/// Boundary's order.
 #[derive(Clone, Debug)]
 pub struct Chosen<'c> {
     pub destination: RoomVersion,
@@ -66,7 +61,6 @@ fn room(content: &LoaderContent, id: RoomId) -> Result<&RoomPlan, RoomLoadRefusa
     content.rooms.get(&id).ok_or(RoomLoadRefusal::UnknownRoom)
 }
 
-/// The destination's version, as a later call finds it.
 pub fn version_plan(
     content: &LoaderContent,
     destination: RoomVersion,
@@ -86,8 +80,7 @@ pub fn tileset<'c>(
         .ok_or(RoomLoadRefusal::UnknownTileset)
 }
 
-/// Each species' owner and colours: every species has colours, then every owner a set.
-fn species<'c>(
+fn species_colours<'c>(
     content: &'c LoaderContent,
     plan: &VersionPlan,
     sets: &OwnerSets,
@@ -120,22 +113,20 @@ fn beam<'c>(
         .ok_or(RoomLoadRefusal::NoBeamColours)
 }
 
-/// The contents' colours, as the contents call finds them.
 pub fn contents_colours<'c>(
     content: &'c LoaderContent,
     plan: &VersionPlan,
     sets: &OwnerSets,
     run: &Progress,
 ) -> Result<ContentsColours<'c>, RoomLoadRefusal> {
-    let species = species(content, plan, sets)?;
+    let species = species_colours(content, plan, sets)?;
     Ok(ContentsColours {
         beam: beam(content, run)?,
         species,
     })
 }
 
-/// `PartNotTaken` and `FamilyNotTaken`: a placement or a family no clean model takes yet.
-fn taken(plan: &VersionPlan) -> Result<(), RoomLoadRefusal> {
+fn every_part_and_family_taken(plan: &VersionPlan) -> Result<(), RoomLoadRefusal> {
     let part_not_taken = plan
         .placements
         .iter()
@@ -196,8 +187,7 @@ impl<'c> RoomAndEntrance<'c> {
         })
     }
 
-    /// `RoomLoadChoosesVersion`: run-progress's choice, entered by the entrance's doorway.
-    fn version(&self, run: &Progress) -> Version {
+    fn version_the_run_chooses(&self, run: &Progress) -> Version {
         let conditions: Vec<Condition> = self
             .room
             .versions
@@ -214,23 +204,22 @@ impl<'c> RoomAndEntrance<'c> {
         .choose(run, entered)
     }
 
-    /// Chooses the version and checks it and everything it names, in the Boundary's order.
     pub fn choose(
         &self,
         content: &'c LoaderContent,
         sets: &OwnerSets,
         run: &Progress,
     ) -> Result<Chosen<'c>, RoomLoadRefusal> {
-        let version = self.version(run);
+        let version = self.version_the_run_chooses(run);
         let plan = self
             .room
             .version(version)
             .ok_or(RoomLoadRefusal::UnknownVersion)?;
         let tileset = tileset(content, plan)?;
-        let species = species(content, plan, sets)?;
+        let species = species_colours(content, plan, sets)?;
         let built = self.build(plan, content)?;
         let beam = beam(content, run)?;
-        taken(plan)?;
+        every_part_and_family_taken(plan)?;
         Ok(Chosen {
             destination: RoomVersion {
                 room: self.room_id,

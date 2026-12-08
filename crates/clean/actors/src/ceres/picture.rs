@@ -2,6 +2,8 @@ use std::cmp::Reverse;
 
 use serde::{Deserialize, Serialize};
 
+use crate::ceres::actors::ActorPosition;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RoomPoint {
     pub x: u16,
@@ -75,9 +77,6 @@ impl EffectSlot {
         self.0
     }
 }
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct PlacementSlot(pub usize);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum BodyChoice {
@@ -184,7 +183,7 @@ pub enum ShaftPictureOrder {
     Overlay,
     Dust,
     Body(BodyChoice),
-    Vent(PlacementSlot),
+    Vent(ActorPosition),
     HeldBody,
 }
 

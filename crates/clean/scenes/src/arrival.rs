@@ -10,23 +10,24 @@ mod status_bar;
 pub use crate::fade_rhythm::Rules;
 pub use new_game::{NewGameStart, a_new_game_begins};
 pub use report::{Arrival, ArrivalReport};
-pub use start::{ArrivalSuitColours, LoadingNews, Start};
+pub use start::{LoadingNews, Start};
 pub use status_bar::StatusBarUp;
 
 use crate::arrival::state::{ArrivalStage, ArrivalState};
-use render::Palette;
+use render::{OwnerSets, Palette, SeenColours};
 use types::Set;
 
 pub fn step(
     state: &mut ArrivalState,
     news: Set<LoadingNews>,
     start: &Start,
-    suit: &ArrivalSuitColours,
+    suit: &SeenColours,
     goal: &Palette,
+    sets: &OwnerSets,
     rules: Rules,
 ) -> ArrivalReport {
     let (status_bar_up, arrival) = match state.stage {
-        ArrivalStage::Preparing => preparing_frame(state, news, start, suit, goal, rules),
+        ArrivalStage::Preparing => preparing_frame(state, news, start, suit, goal, sets, rules),
         ArrivalStage::FadingIn => {
             fade::fade_in_frame(state, rules);
             (None, None)
@@ -45,8 +46,9 @@ fn preparing_frame(
     state: &mut ArrivalState,
     news: Set<LoadingNews>,
     start: &Start,
-    suit: &ArrivalSuitColours,
+    suit: &SeenColours,
     goal: &Palette,
+    sets: &OwnerSets,
     rules: Rules,
 ) -> (Option<StatusBarUp>, Option<Arrival>) {
     let status_bar_up = status_bar::the_status_bar_goes_up(
@@ -56,7 +58,8 @@ fn preparing_frame(
         goal,
         rules,
     );
+    let goal_now = status_bar_up.as_ref().map_or(goal, |up| &up.goal);
     let arrival = news[LoadingNews::StartReady]
-        .then(|| arrive::arrives_at_the_top(state, start, suit, goal, rules));
+        .then(|| arrive::arrives_at_the_top(state, start, suit, goal_now, sets, rules));
     (status_bar_up, arrival)
 }

@@ -140,7 +140,8 @@ layer of the play row (the stationary effects in `ActorShotsInFront`); the order
 that spec's.
 
 These rows use [the sprite budget](sprite-budget.md). Each contribution retains the
-owner's placing, piece counts and within-row order. Stable slots rank figures within their row.
+owner's placing, piece counts and within-row order. Stable effect slots rank the effects within
+their row; the mounted vents keep the population's order.
 
 | Contribution, earliest first | Ordinary play | Passage | Within the row |
 | --- | --- | --- | --- |
@@ -149,9 +150,13 @@ owner's placing, piece counts and within-row order. Stable slots rank figures wi
 | shaft overlay | when drawn | when drawn | overlay figure |
 | wall-jump dust | any placement from the dust visit | absent | dust owner's placement |
 | Samus at the body opportunity | standing or ordinary | standing or ordinary | body owner's order |
-| mounted vents | present figures | present figures | increasing room placement slot |
+| mounted vents | present figures | present figures | the population's order: the order the vents take their turns among the station's actors (boss-ceres-ridley's `ActorsTakeTurns`, §22.5's `PopulationPlaced`) |
 | Samus's held body | absent | when supplied | held body owner's order |
 
+The vents' order is seen: where two puffs overlap, the earlier vent's shows in front, and the
+sprite budget's limits fall on the later one's pieces first. It is the order the vents take their
+turns, so the picture reads it from the station's actors and needs no slot of its own
+[C-effects-order, C-shaft-all-ordinary].
 The body row omits the ordinary body when Appearance withholds it. The dust row carries
 the horizontal-only placement from Appearance as well as a full sprite.
 A horizontal-only placement takes no sprite slot [C-shaft-dust-horizontal]. The effect and

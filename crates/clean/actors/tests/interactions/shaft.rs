@@ -1,10 +1,11 @@
 use core::num;
 
 use actors::actor::{ActorClock, ActorDrawVisit, Participation, ShaftActor};
+use actors::ceres::ActorPosition;
 use actors::ceres::picture::{
-    BodyChoice, Displacement, DrawView, ElevatorAtStart, FigureId, FigureRequest, PlacementSlot,
-    PreScrollView, RoomPoint, ScreenPoint, ShaftContribution, ShaftPicture,
-    ShaftPictureOpportunity, ShaftPictureOrder, ShaftRoute,
+    BodyChoice, Displacement, DrawView, ElevatorAtStart, FigureId, FigureRequest, PreScrollView,
+    RoomPoint, ScreenPoint, ShaftContribution, ShaftPicture, ShaftPictureOpportunity,
+    ShaftPictureOrder, ShaftRoute,
 };
 use actors::effect::{
     ActiveEffect, Burst, BurstKind, ClipFrame, EffectClip, EffectClips, EffectPhase, EffectSlots,
@@ -71,7 +72,7 @@ impl From<Clock> for ActorClock {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Vent {
-    slot: usize,
+    position: usize,
     ran: bool,
     figure: Option<u16>,
     mount: Option<[u16; 2]>,
@@ -82,7 +83,7 @@ impl Vent {
     fn shown(&self) -> Option<(ShaftActor, FigureId)> {
         Some((
             ShaftActor::Vent {
-                slot: PlacementSlot(self.slot),
+                position: ActorPosition(self.position),
                 mount: point(self.mount?),
                 offset: displacement(self.offset?),
             },

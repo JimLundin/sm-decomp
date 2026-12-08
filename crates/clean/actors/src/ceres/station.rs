@@ -26,22 +26,23 @@ impl Stage {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, Deserialize)]
 pub enum ColourSet {
     Calm,
     Escape,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum DoorPalette {
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+pub enum DoorOwner {
     Doors,
-    Own,
+    HisDoor,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct DoorColours {
-    pub set: ColourSet,
-    pub palette: DoorPalette,
+    pub colours: ColourSet,
+    pub over: DoorOwner,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
