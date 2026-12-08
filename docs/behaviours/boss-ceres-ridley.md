@@ -2516,7 +2516,7 @@ back.
 | the overlay's turn | `OverlayTurn`: whether it draws for a burst (`OverlayRumbles`), and the beacon's colour set if it shows one (`BeaconCycles`). The burst reads the number the frame's draw returns, the next after the frame's number; the station makes that draw, once (`BurstDrawsFirst`), and the caller doesn't advance the sequence for it | `BurstDrawsFirst`, `ColoursTogether` |
 | a vent's turn | `VentTurn`, per vent: optional puff touch with side and push (`PuffTouches`); a mounted vent also reports `MountedVentParticipation` | `FirstTouchWins`, output |
 | the clearing | `Clearing`, during a door's passage: how far room loading (R2) has got clearing the old room when the frame's work is cut off. `Leave(n)`, the next `n` of the room's actors from the front of the list leave at this step, `n` from 0 to the list's length; or `Whole`, every actor left leaves. Until R2 is a clean domain, game passes it through from the platform | `ActorsLeave` |
-| the next room's actors | a `StationActors` list, during a door's passage: how far room loading (R2) has got placing the next room's actors when the frame's work is cut off. The actors it places at this step, in the next room's order, after any it placed before; with the stage Ridley's placing sets when it places him (`RidleyPlaced`). Until R2 is a clean domain, game passes it through from the platform | `ActorsArrive` |
+| the next room's actors | a `StationActors` list, during a door's passage: how far room loading (R2) has got placing the next room's actors when the frame's work is cut off. The actors it places at this step, in the next room's order, after any it placed before; with the stage Ridley's placing sets when it places him (`RidleyPlaced`). They are the actors the family's answer to the step's increment places, `actors`' own State (§22.5's `PopulationPlaced`), not a list a caller assembles; part 6's vectors state them as that answer leaves them | `ActorsArrive` |
 
 A step is one cut of a door's passage: the progress room loading reports there, applied by
 `ActorsLeave` and then `ActorsArrive`. The next room's actors arrive only once the clearing is
@@ -2747,14 +2747,22 @@ The room loader gives the family the next room's population
 ([world-room-loader](world-room-loader.md)'s `RoomLoadPlacesActors`): its entries in order, each
 with its slot (its index in the population), its place and the family's own parameter; with the run
 as `StationProgress`, the station's stage and Ridley beaten, which the loader derives from the run
-at each giving (world-room-loader §4); and with the shared random number. The family places the
-entries in order, in their slots, and answers with its own colours and the random number after its
-draws, or `Unsupported`. The loader may give the population in increments, as the platform places
+at each giving (world-room-loader §4); and with the shared random number. The population is given
+to `actors`, and `actors::population` hands each family's entries to that family's module, as one
+row of the actors' population mechanism per family: this family's row gives it the entries of
+`actors::ActorFamily`'s `Ceres` arm, each with its slot, and another family costs one row. Each
+family answers only for its own entries, so a second family's entries never reach this placing,
+and an `Other(species)` entry reaches no family: the loader refuses it as `FamilyNotTaken` when
+the version is chosen (world-room-loader's `RoomLoadRefuses`). The family places its entries in
+order, in their slots, and answers with its own colours and the random number after its draws, or
+`Unsupported`. The loader may give the population in increments, as the platform places
 them (its `Placed(n)`): the family places each increment as it comes and answers each, and an entry
 after a Ridley placed in an earlier increment reads the stage his placing set, as within one. The
 run carries that stage from one increment to the next (world-room-loader §4); the family reads it in
-each increment's `StationProgress` and keeps no second copy. The list it keeps is `ActorsArrive`'s;
-the old room's actors left by `ActorsLeave`. This replaces the placing game does today.
+each increment's `StationProgress` and keeps no second copy. The actors it places are `actors`' own
+State, the station's actors (22.1) that `ActorsArrive` joins once `ActorsLeave` has let the old
+room's go; the next frame's turns read that list (`ActorsTakeTurns`), and no caller assembles it
+(`PopulationPlaced`). This replaces the placing game does today.
 
 The family's parameter for each entry, as content gives it:
 - a door: `Door` with its facing, `Left` or `Right`; `RidleyDoor`; `ShaftDoor`; `GetawayWall`
@@ -2796,7 +2804,17 @@ takes no colours from content.
 - A vent entry → it draws once from the shared random number, in the population's order, and is
   `Placed(1 + (r mod 32))` facing its facing (`VentPlaced`); a `ShaftLeft` or `ShaftRight` vent
   faces left or right and is mounted (§20) [P-vents-draw, P-vent-mounted]
+- A `ShaftLeft` or `ShaftRight` vent in a later increment, the overlay placed by an earlier one of
+  this population (the head of the station's actors) → placed and drawn as in one increment:
+  placing a vent reads no other actor, so where the platform splits the population changes
+  nothing [P-vent-mounted-later]
 - The reply's random number is the one after the last draw [P-vents-draw]
+- The reply → its placed actors are the station's actors (22.1), `actors`' own State: each joins
+  the list in slot order, after those an earlier increment of this population placed, Ridley or
+  the overlay at the head (`ActorsArrive`), and the next frame's turns read the list as held
+  (`ActorsTakeTurns`). An entry that places nothing adds nothing [P-door-escape, P-kinds,
+  P-ridley-stage, P-ridley-beaten, P-overlay-escape, P-overlay-calm, P-vents-draw,
+  P-vent-mounted, P-held-later, P-vent-mounted-later]
 - checked: constructed.
 
 ### PopulationColours
@@ -2817,16 +2835,17 @@ takes no colours from content.
 
 ### PopulationUnsupported
 - kind: mechanic.
-- summary: a population the original's rows don't show, or an entry the family does not take, is
-  refused, not guessed.
+- summary: a population the original's rows don't show is refused, not guessed.
 - params: none.
 - switch: Fixed.
-- An entry whose family is not this family's, `actors::ActorFamily`'s `Other(species)` →
-  `Unsupported` for the whole population: nothing placed, no colours, the random number as given
-  [P-other-unsupported]
 - A `ShaftLeft` or `ShaftRight` vent at a stage other than `Escape`, or in a population with no
-  `Overlay` entry → `Unsupported` (owner this spec): no row places a mounted vent outside the
-  escape shaft, and the family reads no view to tell [P-vent-unsupported]
+  overlay, neither among the increment's entries nor placed by an earlier increment (the head of
+  the station's actors) → `Unsupported` (owner this spec) for the whole increment: nothing
+  placed, no colours, the random number as given. No row places a mounted vent outside the
+  escape shaft, and the family reads no view to tell [P-vent-unsupported,
+  P-vent-unsupported-later]
+- `Unsupported` → the station's actors stay as they were [P-vent-unsupported,
+  P-vent-unsupported-later]
 - That the shaft's view is turned whenever a mounted vent is placed is a content fact, not
   this family's check: the only version holding mounted vents is the shaft's escape version,
   and every way into it runs the shaft's entry rule (world-room-loader § The content,

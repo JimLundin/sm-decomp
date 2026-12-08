@@ -169,10 +169,19 @@ actors' own stages are seen at a cut (gaps). The old slots going is
   replaced by boss-ceres-ridley §22.5. Game's guard on mounted vents (the escape, with the shaft's
   view turned: `room_loading::ceres_actors`' `mount_vents`) is split: the escape and the overlay
   are the family's `PopulationUnsupported`; the turned view is the content fact the spec's § The
-  content states (Mounted vents), which nobody checks at run time. The family's answer to an
-  entry it does not take is `Unsupported` too (`PopulationUnsupported`); round 2's
-  `answer_population` passed over an `Other` entry, and the loader waited on an `Unsupported`
-  answer for ever. Now the loader gives `FamilyUnsupported` each turn it meets that answer.
+  content states (Mounted vents), which nobody checks at run time. An `Other` entry never
+  reaches a family: the loader refuses it as `FamilyNotTaken` when the version is chosen, and
+  `actors::population` hands each family only its own entries (#1441's correction, 2026-12-07;
+  the root's ruling on #1437, 2026-12-08). Round 2's `answer_population` passed over an `Other`
+  entry and the loader waited on an `Unsupported` answer for ever; the loader now gives
+  `FamilyUnsupported` each turn it meets that answer.
+- A mounted vent in a later increment: the steam's placing (`$A6:EFB1..EFF4`) sets the wait from
+  one draw and picks the clip and turn by the entry's parameter (subtypes 4 and 5 take the left
+  and right clips and the turning function `$A6:F019`); it reads no stage, no overlay and no
+  other slot. So the platform's split of the population changes nothing a vent's placing
+  shows, and an overlay placed in an earlier increment counts as the population's overlay
+  (`PopulationPlaced`, P-vent-mounted-later). The refusal without one stays the family's own,
+  for a case no row shows (P-vent-unsupported-later).
 - The content fact's evidence. Doorways: the importer's registry
   (`crates/data/src/assets/world/doorways.rs`) holds every doorway of the rooms imported; one leads
   into the Ceres elevator room, "Falling Tile Room to Ceres Elevator Room" (header `$83:AB58`), and
