@@ -4,18 +4,23 @@ use core::num::Wrapping;
 
 use enum_map::{EnumMap, enum_map};
 use render::Colour;
-use render::budget::{Draw, Pieces, Placing};
+use render::budget::{self, Draw, Pieces, Placing};
 use render::light::{FadeCount, Level, ScreenLight};
+use render::piece::PieceOffset;
 use render::plane::{PlaneAngle, PlanePose, PlaneZoom, transform};
+use render::sprite::{
+    SpriteColourRow, SpriteFigure, SpriteFrame, SpritePicture, SpritePiece, SpritePriority,
+    SpriteSize,
+};
 use scenes::clip::Clip;
 use scenes::flight::state::{
-    Drift, Drifter, DriftingSprite, FlightSprites, FlightStage, Keystroke, LabelPlace, Look,
-    PieceOffset, RushSpeed, Scene, SceneSetup, SceneTurn, SpriteLooks, SpritePlacement, SpriteWrap,
+    Drift, Drifter, DriftingSprite, FlightSprites, FlightStage, Keystroke, LabelPlace, RushSpeed,
+    Scene, SceneSetup, SceneTurn, SpriteColourRows, SpriteLooks, SpritePlacement, SpriteWrap,
     StarRush, TypedLetter, VortexLook, VortexProgram, VortexSprite,
 };
 use scenes::flight::{
-    Appearance, DrawnSprite, FlightReport, FlightView, Landing, PlaneOverflow, RandomDraws, Rules,
-    State, hands_on, step,
+    Appearance, DrawnSprite, FlightReport, FlightView, PlaneOverflow, RandomDraws, Rules, State,
+    hands_on, step,
 };
 use serde::Deserialize;
 use sound::{
@@ -490,9 +495,28 @@ fn turn(row: &TurnRow) -> SceneTurn {
     }
 }
 
-fn look(row: Option<&Vec<PieceOffset>>) -> Look {
-    Look(row.cloned().unwrap_or_default())
+const fn stand_in_piece(offset: PieceOffset) -> SpritePiece {
+    SpritePiece {
+        offset,
+        size: SpriteSize::Small,
+        picture: SpritePicture::FIRST,
+        colour_row: SpriteColourRow::FIRST,
+        priority: SpritePriority::BEHIND_ALL,
+        flip: types::Flip::None,
+    }
 }
+
+fn look(row: Option<&Vec<PieceOffset>>) -> SpriteFigure {
+    row.map_or(SpriteFigure::EMPTY, |offsets| {
+        SpriteFigure::new(offsets.iter().copied().map(stand_in_piece).collect()).unwrap()
+    })
+}
+
+const STAND_IN_COLOURS: SpriteColourRows = SpriteColourRows {
+    rushing_stars: SpriteColourRow::FIRST,
+    drifting: EnumMap::from_array([SpriteColourRow::FIRST; 4]),
+    vortex: SpriteColourRow::FIRST,
+};
 
 fn looks(row: Option<&LooksRow>) -> SpriteLooks {
     let given = |each: fn(&LooksRow) -> Option<&Vec<PieceOffset>>| look(row.and_then(each));
@@ -596,6 +620,7 @@ fn scene(row: Option<&SceneRow>) -> Scene {
         label: Program(label),
         vortex: vortex_program(row.and_then(|row| row.vortex.as_ref())),
         looks: looks(row.and_then(|row| row.looks.as_ref())),
+        colours: STAND_IN_COLOURS,
     }
 }
 
@@ -641,7 +666,7 @@ fn run(vector: &Vector) -> Vec<String> {
             .as_ref()
             .expect("a frame's vector has a before"),
     );
-    let report = step(&mut actual, &scene, &music, rules);
+    let report = step(&mut actual, &scene, &music, rules, budget::Rules::REFERENCE);
     assert_eq!(transform(actual.pose), report.plane, "{}", vector.id);
     let mut differences = Vec::new();
     if actual != expected {
@@ -652,7 +677,11 @@ fn run(vector: &Vector) -> Vec<String> {
         differences.extend(plane_differences(output, &report));
         differences.extend(event_differences(output, &report));
         differences.extend(hand_on_difference(output, &actual));
-        differences.extend(drawn_difference(output, &report.sprites));
+        differences.extend(drawn_difference(
+            output,
+            &report.sprites,
+            &report.sprite_frame,
+        ));
     }
     differences
 }
@@ -730,11 +759,9 @@ fn event_differences(output: &OutputRow, report: &FlightReport) -> Vec<String> {
     }
     if let Some(budget) = output.budget.as_ref() {
         let wanted: Vec<Draw> = budget.iter().map(budget_draw).collect();
-        if wanted != report.budget {
-            differences.push(format!(
-                "budget: expected {wanted:?}, got {:?}",
-                report.budget
-            ));
+        let got = capped_draws(report);
+        if wanted != got {
+            differences.push(format!("budget: expected {wanted:?}, got {got:?}"));
         }
     }
     if let Some(wanted) = output.random_draws.map(random_draws)
@@ -760,31 +787,78 @@ fn appearance(row: &DrawnRow) -> Appearance {
     }
 }
 
-fn landing(row: &PieceRow) -> Landing {
+const PARKED: (u16, u8) = (384, 224);
+const FIRST_ROW_ABOVE: u8 = 224;
+const PLANE_ROWS: i16 = 256;
+
+fn landing(row: &PieceRow) -> Option<Pair<i16>> {
     match row {
-        PieceRow::Shown(place) => Landing::Shown(whole(*place)),
-        PieceRow::Hidden(word) if word == "hidden" => Landing::Hidden,
+        PieceRow::Shown(place) => Some(whole(*place)),
+        PieceRow::Hidden(word) if word == "hidden" => None,
         PieceRow::Hidden(other) => panic!("a piece is [x, y] or \"hidden\", not {other:?}"),
     }
 }
 
-fn drawn_as(row: &DrawnRow, got: &DrawnSprite) -> bool {
-    appearance(row) == got.appearance
-        && Pair { x: row.x, y: row.y } == got.place
-        && row
-            .pieces
-            .as_ref()
-            .is_none_or(|pieces| pieces.iter().map(landing).collect::<Vec<_>>() == got.pieces)
+fn pieces_of(sprite: &DrawnSprite, frame: &SpriteFrame) -> Vec<Option<Pair<i16>>> {
+    frame
+        .pieces
+        .iter()
+        .filter(|piece| piece.request == sprite.request)
+        .map(|piece| {
+            let row = i16::from(piece.row);
+            let y = if piece.row < FIRST_ROW_ABOVE {
+                row
+            } else {
+                row.strict_sub(PLANE_ROWS)
+            };
+            ((piece.column, piece.row) != PARKED).then(|| Pair {
+                x: i16::try_from(piece.column).unwrap(),
+                y,
+            })
+        })
+        .collect()
 }
 
-fn drawn_difference(output: &OutputRow, got: &[DrawnSprite]) -> Option<String> {
+fn capped_draws(report: &FlightReport) -> Vec<Draw> {
+    let frame = &report.sprite_frame;
+    report
+        .sprites
+        .iter()
+        .map(|sprite| {
+            let unshown = frame
+                .unshown
+                .iter()
+                .filter(|unshown| unshown.request == sprite.request)
+                .map(|unshown| unshown.count.0)
+                .sum::<u16>();
+            let placed = pieces_of(sprite, frame).len();
+            Pieces(u16::try_from(placed).unwrap().strict_add(unshown))
+        })
+        .filter(|&count| count != Pieces(0))
+        .map(Draw::Capped)
+        .collect()
+}
+
+fn drawn_as(row: &DrawnRow, got: &DrawnSprite, frame: &SpriteFrame) -> bool {
+    appearance(row) == got.appearance
+        && Pair { x: row.x, y: row.y } == got.place
+        && row.pieces.as_ref().is_none_or(|pieces| {
+            pieces.iter().map(landing).collect::<Vec<_>>() == pieces_of(got, frame)
+        })
+}
+
+fn drawn_difference(
+    output: &OutputRow,
+    got: &[DrawnSprite],
+    frame: &SpriteFrame,
+) -> Option<String> {
     let wanted = output.drawn.as_ref()?;
     let same = wanted.len() == got.len()
         && wanted
             .iter()
             .zip(got)
-            .all(|(row, sprite)| drawn_as(row, sprite));
-    (!same).then(|| format!("drawn: got {got:?}"))
+            .all(|(row, sprite)| drawn_as(row, sprite, frame));
+    (!same).then(|| format!("drawn: got {got:?}, frame {frame:?}"))
 }
 
 #[test]
@@ -832,7 +906,15 @@ fn flight_display_selects_picture() {
     });
     let mut state = State::begins();
     let origin = whole([56, 24]);
-    let mut finish = |queue: &MusicReply| step(&mut state, &scene, queue, Rules::REFERENCE);
+    let mut finish = |queue: &MusicReply| {
+        step(
+            &mut state,
+            &scene,
+            queue,
+            Rules::REFERENCE,
+            budget::Rules::REFERENCE,
+        )
+    };
     let waiting = queue_status(true);
     let ready = queue_status(false);
     for _ in 0..2 {
@@ -923,12 +1005,18 @@ fn vortex_spends_its_hold_outside_the_view() {
         (first, Frames::ONE, 12),
         (second, Frames::ONE, 13),
     ] {
-        let picture = step(&mut state, &scene, &queue_status(false), Rules::REFERENCE);
+        let picture = step(
+            &mut state,
+            &scene,
+            &queue_status(false),
+            Rules::REFERENCE,
+            budget::Rules::REFERENCE,
+        );
         let vortex = state.sprites.vortex.unwrap();
         assert_eq!(vortex.cursor, Some(on_show(show, remaining)));
         assert_eq!(vortex.motion.place.x, part(x, "0000"));
         assert_eq!(picture.sprites, []);
-        assert_eq!(picture.budget, []);
+        assert_eq!(picture.sprite_frame.pieces, []);
     }
 }
 
@@ -942,7 +1030,13 @@ fn station_keeps_the_imported_origin() {
     state.brightness = ScreenLight::FULL;
     state.pose.zoom = PlaneZoom::held(8160);
     let ready = queue_status(false);
-    let flying = step(&mut state, &scene, &ready, Rules::REFERENCE);
+    let flying = step(
+        &mut state,
+        &scene,
+        &ready,
+        Rules::REFERENCE,
+        budget::Rules::REFERENCE,
+    );
     check_picture(
         &flying,
         FlightView::GunshipPlane,
@@ -950,7 +1044,13 @@ fn station_keeps_the_imported_origin() {
         PlaneOverflow::Transparent,
         ScreenRow::Shown,
     );
-    let station = step(&mut state, &scene, &ready, Rules::REFERENCE);
+    let station = step(
+        &mut state,
+        &scene,
+        &ready,
+        Rules::REFERENCE,
+        budget::Rules::REFERENCE,
+    );
     check_picture(
         &station,
         FlightView::StationTiles,

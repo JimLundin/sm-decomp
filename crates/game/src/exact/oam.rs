@@ -3,14 +3,13 @@ use core::ops::{Range, RangeInclusive};
 use crate::intent::{Placing, ScreenPoint, SpriteDraw, SpritePiece};
 use crate::production::sprite_budget::Refusal;
 use crate::state::video::{NmiBatch, OAM_HIGH_BYTES, OAM_SPRITES, Oam, OamEntry};
-use data::spritemap::{SpriteSize, Spritemap};
+use data::spritemap::{SpriteAttributes, SpriteSize, Spritemap};
 use render::budget::Placing as Budget;
-use render::budget::{Placement, SettingIndex, SlotIndex};
-use types::Pair;
+use render::budget::{Placement, SettingIndex, SlotIndex, SlotsUsed};
+use render::sprite::{self, SpriteFrame, SpritePlacedPiece};
+use types::{Flip, Pair};
 
 pub const HIDDEN_Y: u8 = 240;
-
-pub const PARKED: ScreenPoint = Pair { x: 0x180, y: 0xe0 };
 
 impl NmiBatch {
     pub const fn clear_high_oam(&mut self) {
@@ -30,6 +29,55 @@ impl NmiBatch {
             }
         }
         self.draw_sprites(Budget::Wrapping, &draw)
+    }
+
+    pub fn write_sprite_frame(&mut self, frame: &SpriteFrame) -> Result<(), Refusal> {
+        if !frame.refused.is_empty() {
+            return Err(Refusal::PastTheReach);
+        }
+        let placed: Vec<_> = frame
+            .pieces
+            .iter()
+            .map(|piece| (placed_piece(piece), piece.placement))
+            .collect();
+        for (piece, placement) in &placed {
+            Oam::encodable(piece, *placement).map_err(Refusal::Unencodable)?;
+        }
+        self.clear_high_oam();
+        for (piece, placement) in &placed {
+            self.oam.write(piece, *placement);
+        }
+        if let Some(hidden) = frame.hidden {
+            self.oam.hide(hidden.first.get()..=hidden.last.get());
+        }
+        self.sprites = SlotsUsed::NONE;
+        Ok(())
+    }
+}
+
+fn placed_piece(piece: &SpritePlacedPiece) -> SpritePiece {
+    let (flip_x, flip_y) = match piece.flip {
+        Flip::None => (false, false),
+        Flip::Across => (true, false),
+        Flip::Down => (false, true),
+        Flip::Both => (true, true),
+    };
+    SpritePiece {
+        at: Pair {
+            x: i32::from(piece.column),
+            y: i32::from(piece.row),
+        },
+        look: SpriteAttributes {
+            tile: piece.picture.get(),
+            palette: piece.colour_row.get(),
+            priority: piece.priority.get(),
+            flip_x,
+            flip_y,
+        },
+        placing: Placing::Mapped(match piece.size {
+            sprite::SpriteSize::Small => SpriteSize::Small,
+            sprite::SpriteSize::Large => SpriteSize::Large,
+        }),
     }
 }
 

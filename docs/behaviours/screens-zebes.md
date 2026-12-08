@@ -15,6 +15,9 @@ owner receive the two events on the final cut.
 
 ## Values the scene carries
 
+Draw list: the planet, stars and label are rows of [the sprite draw list](sprite-draw-list.md) in
+`SceneObjects`.
+
 Screens-zebes owns `ZebesState` and the quantities that change as the flight plays.
 The admitted scene content and the subtitle choice keep their shared types.
 

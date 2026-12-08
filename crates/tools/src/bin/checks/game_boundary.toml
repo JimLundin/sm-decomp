@@ -100,16 +100,13 @@ decisions = 8
 decisions = 11
 
 ["crates/game/src/production/played/explosion.rs"]
-decisions = 36
+decisions = 30
 
 ["crates/game/src/production/played/flashback.rs"]
 decisions = 12
 
 ["crates/game/src/production/played/flight.rs"]
 decisions = 9
-
-["crates/game/src/production/played/flight/picture.rs"]
-decisions = 12
 
 ["crates/game/src/production/played/frame.rs"]
 decisions = 11

@@ -223,6 +223,9 @@ the release has already happened.
 
 ## Order that matters
 
+Draw list: the encounter's pictures are rows of [the sprite draw list](sprite-draw-list.md) in
+`SceneObjects`, and `DiscoveryOrder` chooses the frame's order among its played intro scene rows.
+
 In back-to-front terms, the airborne and splashing droplets are behind the shell fragments,
 which are behind the baby, which is behind the shell. Within a cohort, the first listed
 picture has foreground precedence. The intro's caret, when drawn, has precedence over

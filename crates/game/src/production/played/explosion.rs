@@ -1,16 +1,13 @@
 use data::assets::explosion::Station;
 use effects::palette::Request;
-use render::budget::{Draw, Placing};
 use render::plane::PlaneTransform;
+use render::sprite::SpriteFrame;
 use scenes::explosion::state::{ExplosionStage, ExplosionState};
-use scenes::explosion::{
-    CutEnd, MapRegion, OriginOutsideRows, PiecePlace, PublishedPicture, SceneDraw, SceneEvent,
-};
+use scenes::explosion::{CutEnd, MapRegion, OriginOutsideRows, PublishedPicture, SceneEvent};
 use serde::{Deserialize, Serialize};
 use sound::MusicReply;
 use types::Pair;
 
-use crate::intent::{self, SpriteDraw, SpritePiece};
 use crate::state::video::{NmiBatch, Oam};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -23,12 +20,14 @@ pub enum Cut {
 pub struct Rules {
     pub scene: scenes::explosion::Rules,
     pub effects: effects::palette::Rules,
+    pub sprites: render::budget::Rules,
 }
 
 impl Rules {
     pub const REFERENCE: Self = Self {
         scene: scenes::explosion::Rules::SPACE_REFERENCE,
         effects: effects::palette::Rules::REFERENCE,
+        sprites: render::budget::Rules::REFERENCE,
     };
 }
 
@@ -64,7 +63,7 @@ pub enum Pages {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Output {
     pub events: Vec<SceneEvent>,
-    pub picture: PublishedPicture,
+    pub picture: Option<SpriteFrame>,
     pub plane: Option<AffinePlane>,
     pub pages: Vec<Pages>,
 }
@@ -133,6 +132,7 @@ impl State {
             music,
             &content.scene,
             rules.scene,
+            rules.sprites,
         )
         .map_err(Fault::Origin)?;
         next.finished = next.finished.wrapping_add(u16::from(frames));
@@ -142,8 +142,12 @@ impl State {
             next.receive(content, event, &mut pages, &mut requests)?;
         }
         next.play_colours(content, rules.effects, &requests, frames)?;
-        if let PublishedPicture::Draws(draws) = &report.picture {
-            next.draw(content, draws)?;
+        let picture = match report.picture {
+            PublishedPicture::Draws { sprite_frame, .. } => Some(sprite_frame),
+            PublishedPicture::None => None,
+        };
+        if let Some(sprite_frame) = &picture {
+            next.draw(sprite_frame)?;
         }
         let plane = report
             .plane
@@ -151,7 +155,7 @@ impl State {
         *self = next;
         Ok(Output {
             events: report.events,
-            picture: report.picture,
+            picture,
             plane,
             pages,
         })
@@ -211,55 +215,15 @@ impl State {
             .map_err(Fault::ColourEffect)
     }
 
-    fn draw(&mut self, content: &Station, draws: &[SceneDraw]) -> Result<(), Fault> {
+    fn draw(&mut self, sprite_frame: &SpriteFrame) -> Result<(), Fault> {
         let mut batch = NmiBatch {
             oam: self.oam,
             ..NmiBatch::default()
         };
-        batch.clear_high_oam();
-        for draw in draws {
-            let Draw::Capped(_) = draw.budget() else {
-                return Err(Fault::Artwork);
-            };
-            batch
-                .draw_sprites(Placing::Capped, &encoded(content, draw)?)
-                .map_err(Fault::Sprites)?;
-        }
-        batch.finalise_oam();
+        batch
+            .write_sprite_frame(sprite_frame)
+            .map_err(Fault::Sprites)?;
         self.oam = batch.oam;
         Ok(())
     }
-}
-
-fn encoded(content: &Station, draw: &SceneDraw) -> Result<SpriteDraw, Fault> {
-    let (_, map) = content
-        .drawings
-        .iter()
-        .find(|(reference, _)| reference == &draw.drawing)
-        .ok_or(Fault::Artwork)?;
-    let (_, group) = content
-        .colours
-        .iter()
-        .find(|(colours, _)| colours == &draw.colours)
-        .ok_or(Fault::Artwork)?;
-    if map.entries.len() != draw.pieces.len() {
-        return Err(Fault::Artwork);
-    }
-    let mut sprite = SpriteDraw::default();
-    for (entry, place) in map.entries.iter().zip(&draw.pieces) {
-        let mut look = entry.attributes;
-        look.palette = *group;
-        sprite.pieces.push(SpritePiece {
-            at: match *place {
-                PiecePlace::Shown { column, row } => Pair {
-                    x: column.get(),
-                    y: i32::from(row.get()),
-                },
-                PiecePlace::Hidden => crate::exact::oam::PARKED,
-            },
-            look,
-            placing: intent::Placing::Mapped(entry.size),
-        });
-    }
-    Ok(sprite)
 }
