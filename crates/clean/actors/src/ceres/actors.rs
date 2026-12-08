@@ -1,6 +1,6 @@
 use crate::ceres::ceres_getaway::OutOfTheWay;
 use serde::{Deserialize, Serialize};
-use types::{Hit, Pair, Px};
+use types::{Hit, Hitbox, Pair, Px};
 
 use crate::ceres::door::{CeresDoor, DoorKind, OpeningSound};
 use crate::ceres::flyby::QuakeRequest;
@@ -172,7 +172,7 @@ pub struct ActorsFrame {
     pub turns: Vec<TurnResult>,
     pub shake: Option<ShakeUnderWay>,
     pub hit: Option<FrameHit>,
-    pub blocking: Vec<ActorPosition>,
+    pub blocking: Vec<Hitbox>,
     pub goal: Option<DoorColours>,
     pub flyby: Option<FlybyRequests>,
     pub progress: StationProgress,
@@ -337,16 +337,16 @@ impl StationActors {
         }
     }
 
-    fn blocking(&self) -> Vec<ActorPosition> {
-        let first = self.first_behind_head();
+    #[must_use]
+    pub fn blocking(&self) -> Vec<Hitbox> {
         self.rest
             .iter()
-            .enumerate()
-            .filter(|(_, actor)| match actor {
-                RoomActor::Door(door) => door.kind != DoorKind::GetawayWall && door.phase.solid(),
-                RoomActor::Vent => false,
+            .filter_map(|actor| match actor {
+                RoomActor::Door(door) => Some(*door),
+                RoomActor::Vent => None,
             })
-            .map(|(index, _)| ActorPosition(first.saturating_add(index)))
+            .filter(|door| door.kind != DoorKind::GetawayWall && door.phase.solid())
+            .map(CeresDoor::hitbox)
             .collect()
     }
 
@@ -357,8 +357,8 @@ impl StationActors {
         next_random: impl FnOnce(u16) -> u16,
         rules: &Rules,
     ) -> ActorsFrame {
-        self.warning_takes_his_place(start);
         let blocking = self.blocking();
+        self.warning_takes_his_place(start);
         let actors_before = self.rest.len();
         let mut frame = TurnsSoFar {
             progress: start.progress,
