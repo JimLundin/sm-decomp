@@ -1,8 +1,8 @@
 use serde::{Deserialize, Serialize};
 
+use crate::ceres::actors::ActorPosition;
 use crate::ceres::picture::{
-    Displacement, DrawView, FigureId, FigureRequest, PlacementSlot, PreScrollView, RoomPoint,
-    ShaftPictureOrder,
+    Displacement, DrawView, FigureId, FigureRequest, PreScrollView, RoomPoint, ShaftPictureOrder,
 };
 
 const SHAKE_REFRESH: u16 = 2;
@@ -57,7 +57,7 @@ pub enum ShaftActor {
         radius: u16,
     },
     Vent {
-        slot: PlacementSlot,
+        position: ActorPosition,
         mount: RoomPoint,
         offset: Displacement,
     },
@@ -105,7 +105,7 @@ impl ActorDrawVisit {
                 ShaftPictureOrder::Overlay,
             ),
             ShaftActor::Vent {
-                slot,
+                position,
                 mount,
                 offset,
             } => {
@@ -113,7 +113,7 @@ impl ActorDrawVisit {
                 if !origin.in_picture_window() {
                     return None;
                 }
-                (origin, ShaftPictureOrder::Vent(slot))
+                (origin, ShaftPictureOrder::Vent(position))
             }
         };
         Some(FigureRequest {

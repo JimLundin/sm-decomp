@@ -116,7 +116,7 @@ pub use rules::Rules;
 pub use shaft_overlay::{
     BurstPoint, BurstWait, OverlayPlacement, OverlaySpriteUpload, OverlayTurn, RumbleBurst,
     RumbleParticle, RumbleTurns, ShaftOverlay, ShaftOverlayPhase, StartShaftRotation,
-    overlay_figure, place_shaft_overlay, turn_shaft_overlay,
+    place_shaft_overlay, turn_shaft_overlay,
 };
 pub use shaft_rotation::{
     EarlierShaftPose, ElevatorAnimation, ElevatorLock, ShaftPlacement, ShaftRotation, ShaftTurn,
@@ -124,7 +124,7 @@ pub use shaft_rotation::{
 };
 pub use shown::{FigureLength, FigureSequence, NextFigure, ShownFigure};
 pub use station::{
-    ColourSet, DoorColours, DoorPalette, Shake, ShakeLayers, ShakeMotion, ShakeStart, Stage,
+    ColourSet, DoorColours, DoorOwner, Shake, ShakeLayers, ShakeMotion, ShakeStart, Stage,
 };
 pub use steam::{
     FirstPuffWait, MountedVent, MountedVentParticipation, Vent, VentDrawOffset, VentPhase,

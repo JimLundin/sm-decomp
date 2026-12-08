@@ -7,9 +7,7 @@ use crate::ceres::figure::{Figure, figures};
 use crate::ceres::inputs::Inputs;
 use crate::ceres::phase::{Phase, Quarter, Wait};
 use crate::ceres::rules::Rules;
-use crate::ceres::station::{
-    DoorColours, DoorPalette, ShakeLayers, ShakeMotion, ShakeStart, Stage,
-};
+use crate::ceres::station::{DoorColours, DoorOwner, ShakeLayers, ShakeMotion, ShakeStart, Stage};
 
 pub const BOX_RADIUS: Radius = Pair {
     x: Wrapping(8),
@@ -47,11 +45,11 @@ impl DoorKind {
         }
     }
 
-    const fn palette(self, stage: Stage) -> DoorPalette {
+    const fn colours_over(self, stage: Stage) -> DoorOwner {
         if matches!((self, stage), (Self::RidleyDoor, Stage::Calm)) {
-            DoorPalette::Own
+            DoorOwner::HisDoor
         } else {
-            DoorPalette::Doors
+            DoorOwner::Doors
         }
     }
 }
@@ -122,8 +120,8 @@ impl CeresDoor {
     #[must_use]
     pub const fn colours(self, stage: Stage) -> DoorColours {
         DoorColours {
-            set: stage.door_colours(),
-            palette: self.kind.palette(stage),
+            colours: stage.door_colours(),
+            over: self.kind.colours_over(stage),
         }
     }
 
