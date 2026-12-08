@@ -498,7 +498,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/passage.rs"
 before = "room.id = data::id::RoomId(destination.room.0);"
 after = "drop(destination.room);"
-case = "played chain-any-0003-DFD7 0 786"
+case = "played chain-any-0003-DFD7 0 2541"
 
 [[fault]]
 name = "played-pad-carry-dropped"
