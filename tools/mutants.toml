@@ -325,7 +325,72 @@ responsibility = "played"
 file = "crates/game/src/content/loader.rs"
 before = "doors: actor_number(SpriteRow::CERES_DOORS),"
 after = "doors: actor_number(SpriteRow::RIDLEY_DOOR),"
-case = "played chain-any-0003-DFD7 0 2087"
+case = "played chain-any-0003-DFD7 0 300"
+
+[[fault]]
+name = "played-contents-doors-escape-set"
+rule = "boss-ceres-ridley/TheDoorsColours"
+responsibility = "played"
+file = "crates/game/src/content/loader.rs"
+before = "SeenColours(actors.ceres_doors.calm),"
+after = "SeenColours(actors.ceres_doors.escape),"
+case = "played chain-any-0003-DFD7 0 300"
+
+[[fault]]
+name = "played-contents-flash-is-common"
+responsibility = "played"
+file = "crates/game/src/content/loader.rs"
+before = "flashing: set(SpriteRow::FLASH)?,"
+after = "flashing: set(SpriteRow::COMMON)?,"
+case = "played chain-any-0003-DFD7 0 300"
+
+[[fault]]
+name = "played-contents-common-is-flash"
+responsibility = "played"
+file = "crates/game/src/content/loader.rs"
+before = "common: set(SpriteRow::COMMON)?,"
+after = "common: set(SpriteRow::FLASH)?,"
+case = "played chain-any-0003-DFD7 0 300"
+
+[[fault]]
+name = "played-contents-beam-not-shown"
+responsibility = "played"
+file = "crates/game/src/content/loader.rs"
+before = "beam: set(SpriteRow::BEAM)?,"
+after = "beam: set(SpriteRow::SUIT)?,"
+case = "played chain-any-0003-DFD7 0 300"
+
+[[fault]]
+name = "played-contents-species-wrong-row"
+responsibility = "played"
+file = "crates/game/src/content/loader.rs"
+before = "owner: actor_owner(loaded.row),"
+after = "owner: actor_owner(SpriteRow::COMMON),"
+case = "played chain-any-0003-DFD7 0 300"
+
+[[fault]]
+name = "played-contents-suit-varia"
+responsibility = "played"
+file = "crates/game/src/content/loader.rs"
+before = "power: seen(&samus.suits.power)?,"
+after = "power: seen(&samus.suits.varia)?,"
+case = "played chain-any-0003-DFD7 0 300"
+
+[[fault]]
+name = "played-ridley-room-baby-wears-door-colours"
+responsibility = "played"
+file = "crates/game/src/content/loader.rs"
+before = "baby: seen(&actors.ceres_ridley.baby)?,"
+after = "baby: seen(&actors.ceres_ridley.door)?,"
+case = "played chain-any-0005-E06B 0 320"
+
+[[fault]]
+name = "played-room-tileset-colours-shifted"
+responsibility = "played"
+file = "crates/game/src/content/loader.rs"
+before = "let rows: Vec<_> = tileset.palettes.rows().copied().collect();"
+after = "let rows: Vec<_> = tileset.palettes.rows().skip(1).chain(tileset.palettes.rows().take(1)).copied().collect();"
+case = "played chain-any-0003-DFD7 0 257"
 
 [[fault]]
 name = "played-contents-fetch-lag-read"
