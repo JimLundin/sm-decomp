@@ -4,8 +4,7 @@ use std::num::Wrapping;
 
 use rooms::doors::DoorRule;
 use rooms::shaft_entry::door::{
-    CLOSING_PLACEMENT_TOP, FirstBlockScriptTurn, RoomSetup, ShaftVersion, block_script_turn,
-    start_room_setup,
+    CLOSING_PLACEMENT_TOP, RoomSetup, ShaftVersion, block_script_turn, start_room_setup,
 };
 use rooms::shaft_entry::state::{
     DoorPlacement, HoldTurns, RoomView, RotationDirection, RotationSample, RotationSeed,
@@ -67,8 +66,8 @@ impl Record {
 #[derive(Clone, Copy, Deserialize, PartialEq, Eq, Debug)]
 enum Setup {
     ShaftView,
-    LeaveRoom,
-    BuildRoom,
+    LinesEnd,
+    RoomLoaded,
     ShaftExit,
     SealEntrance,
     RunBlockScripts,
@@ -242,8 +241,8 @@ fn file() -> File {
 fn view_after(setup: Setup, view: RoomView) -> RoomView {
     match setup {
         Setup::ShaftView => after_door_setup(view, DoorRule::ToCeresElevatorShaft),
-        Setup::LeaveRoom => split_ended(view),
-        Setup::BuildRoom => affine_off(view),
+        Setup::LinesEnd => split_ended(view),
+        Setup::RoomLoaded => affine_off(view),
         Setup::ShaftExit => after_door_setup(view, DoorRule::FromCeresElevatorShaft),
         Setup::SealEntrance | Setup::RunBlockScripts | Setup::OrdinaryVersion => {
             panic!("{setup:?} is not a view step")
@@ -268,25 +267,18 @@ fn run_door(vector: &Vector) {
         DoorPlacement::Absent
     };
     let mut haze = before.haze;
-    let first_block_turn = match vector.input.then {
-        None => FirstBlockScriptTurn::Later,
-        Some(Setup::RunBlockScripts) => FirstBlockScriptTurn::SameTurn,
-        Some(other) => panic!("{other:?} can't follow a setup"),
-    };
     let version = match vector.input.setup {
         Setup::SealEntrance => Some(ShaftVersion::Escape),
         Setup::OrdinaryVersion => Some(ShaftVersion::Ordinary),
         Setup::ShaftView
-        | Setup::LeaveRoom
-        | Setup::BuildRoom
+        | Setup::LinesEnd
+        | Setup::RoomLoaded
         | Setup::ShaftExit
         | Setup::RunBlockScripts => None,
     };
     if let Some(version) = version {
         let top = cell(vector.input.door_top.expect("a door top"));
-        match start_room_setup(version, top, &mut grid, first_block_turn)
-            .expect("a door inside the shaft")
-        {
+        match start_room_setup(version, top, &mut grid).expect("a door inside the shaft") {
             RoomSetup::Unchanged => {}
             RoomSetup::Sealed(next) => {
                 placement = next;
@@ -295,7 +287,11 @@ fn run_door(vector: &Vector) {
         }
     } else {
         assert_eq!(vector.input.setup, Setup::RunBlockScripts);
-        placement = block_script_turn(placement);
+    }
+    match vector.input.then {
+        None if version.is_some() => {}
+        None | Some(Setup::RunBlockScripts) => placement = block_script_turn(placement),
+        Some(other) => panic!("{other:?} can't follow a setup"),
     }
     assert_eq!(grid, grid_of(&after.cells), "{} cells", vector.id);
     assert_eq!(
@@ -313,7 +309,7 @@ fn every_vector_passes() {
     assert!(!file.vector.is_empty());
     for vector in &file.vector {
         match vector.input.setup {
-            Setup::ShaftView | Setup::LeaveRoom | Setup::BuildRoom | Setup::ShaftExit => {
+            Setup::ShaftView | Setup::LinesEnd | Setup::RoomLoaded | Setup::ShaftExit => {
                 run_view(vector);
             }
             Setup::SealEntrance | Setup::RunBlockScripts | Setup::OrdinaryVersion => {
@@ -336,7 +332,7 @@ struct Observation {
     _entries: Vec<String>,
     #[expect(dead_code, reason = "the cut's kind is the display's")]
     cut: String,
-    room_mode: ScreenMode,
+    room_mode: Option<ScreenMode>,
     #[expect(dead_code, reason = "the screen's mode is the display's")]
     ppu_mode: ScreenMode,
     enabled: bool,
@@ -411,12 +407,8 @@ fn every_observation_holds() {
             "R-entry-setup" => {
                 view = affine_off(split_ended(view));
                 view = after_door_setup(view, DoorRule::ToCeresElevatorShaft);
-                let setup = start_room_setup(
-                    ShaftVersion::Escape,
-                    CLOSING_PLACEMENT_TOP,
-                    &mut shaft.grid,
-                    FirstBlockScriptTurn::Later,
-                );
+                let setup =
+                    start_room_setup(ShaftVersion::Escape, CLOSING_PLACEMENT_TOP, &mut shaft.grid);
                 let Some(RoomSetup::Sealed(next)) = setup else {
                     panic!("the escape version seals the door");
                 };
@@ -425,12 +417,16 @@ fn every_observation_holds() {
             }
             "R-placement-retired" => placement = block_script_turn(placement),
             "R-exit-split-ends" => view = split_ended(view),
-            "R-exit-built" => view = affine_off(view),
-            "R-exit-setup" => view = after_door_setup(view, DoorRule::FromCeresElevatorShaft),
+            "R-exit-built" => {
+                view = after_door_setup(affine_off(view), DoorRule::FromCeresElevatorShaft);
+            }
+            "R-exit-setup" => {}
             other => panic!("unknown observation {other}"),
         }
         let id = &record.id;
-        assert_eq!(view.mode, record.room_mode, "{id}");
+        if let Some(mode) = record.room_mode {
+            assert_eq!(view.mode, mode, "{id}");
+        }
         assert_eq!(view.affine, record.enabled, "{id}");
         assert_eq!(view.split, record.hud_lines.split(), "{id}");
         assert_eq!(view.transform.matrix, record.requested_matrix, "{id}");

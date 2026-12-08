@@ -1,9 +1,11 @@
 use camera::RoomError;
 use render::NoOwnerSet;
 use serde::{Deserialize, Serialize};
+use session::progress::Version;
 use tilemap::{DoorRefusal, Refused, SlopeRefusal};
 use types::DoorwayId;
 
+use crate::landing_load::LoadPhase;
 use crate::named_start::NamedStart;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -24,11 +26,25 @@ pub enum RoomLoadRequest {
     Named(NamedStart),
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RoomLoad {
+    Passage(DoorwayId),
+    Start {
+        request: RoomLoadRequest,
+        preface: LoadPhase,
+    },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RoomVersion {
+    pub room: RoomId,
+    pub version: Version,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum RoomLoadRefusal {
     UnsupportedStart,
     UnknownDoorway,
-    OtherDoorway,
     UnknownRoom,
     DoorwayIntoOtherRoom,
     UnknownStartPlace,

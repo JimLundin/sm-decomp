@@ -13,15 +13,14 @@ use render::{
     ActorOwner, Colour, ColourOwner, OwnerSets, PALETTE_SLOTS, Palette, Palettes, ROW_COLOURS,
     RowColours, SeenColours, SpriteSet, TileColours,
 };
-use rooms::doors::DoorCell;
-use rooms::doors::{Activity, DoorRule, RoomCall};
+use rooms::doors::{DoorCell, DoorRule};
 use rooms::intro_rooms::state::{CollisionGrid, DemoPad, GridSize, IntroActor, RoomStart};
 use rooms::landing_load::{Bytes, LoadPhase, Upload, UploadContent, UploadDestination};
 use rooms::loader::{
     BeamColours, Belonging, ConditionalVersion, DoorwayPlan, EachSuitColours, Entrance,
-    FamiliesStand, FlashbackLoad, FlashbackRooms, HerColours, LoadCue, LoadKind, LoadReady,
-    LoadTurn, LoaderContent, NamedPlace, PlayRoom, RoomId, RoomLoadEvent, RoomLoadState, RoomPlan,
-    SpeciesRow, StartPlace, StartPlacePlan, Tileset, TilesetId, VersionPlan, VersionSetup,
+    FlashbackLoad, FlashbackRooms, HerColours, LoadTurn, LoaderContent, NamedPlace, PlayRoom,
+    RoomId, RoomLoad, RoomLoadEvent, RoomPlan, RoomVersion, SpeciesRow, StartPlace, StartPlacePlan,
+    Tileset, TilesetId, VersionPlan, VersionSetup,
 };
 use rooms::shaft_entry::door::{RoomSetup, ShaftVersion};
 use rooms::shaft_entry::state::{DoorPlacement, RoomView, ScreenLines, ViewSplit};
@@ -70,16 +69,6 @@ enum EntranceRecord {
     Place { place: u16 },
 }
 
-#[derive(Deserialize, Clone)]
-#[serde(untagged)]
-enum CallRecord {
-    Plain(String),
-    Build {
-        #[serde(rename = "BuildRoom")]
-        doorway: String,
-    },
-}
-
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Before {
@@ -93,19 +82,7 @@ struct Before {
     items: Option<Vec<Item>>,
     beams: Option<Vec<Beam>>,
     suit: Option<Vec<Item>>,
-    calls: Option<Vec<CallRecord>>,
-    blocks_run: Option<bool>,
     preface: Option<String>,
-    turns_after: Option<usize>,
-    reply_late: Option<bool>,
-    restores: Option<bool>,
-    then: Option<Then>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Then {
-    calls: Vec<CallRecord>,
 }
 
 #[derive(Deserialize)]
@@ -1048,24 +1025,6 @@ fn run_of(before: &Before) -> Progress {
     run
 }
 
-fn room_call(record: &CallRecord, held: DoorwayId) -> RoomCall {
-    let name = match record {
-        CallRecord::Plain(name) => name.as_str(),
-        CallRecord::Build { doorway: other } => return RoomCall::BuildRoom(doorway(other)),
-    };
-    match name {
-        "LeaveRoom" => RoomCall::LeaveRoom,
-        "DrawTopRow" => RoomCall::DrawTopRow,
-        "BuildRoom" => RoomCall::BuildRoom(held),
-        "FetchTiles" => RoomCall::FetchTiles,
-        "FetchContents" => RoomCall::FetchContents,
-        "AnimateTiles" => RoomCall::AnimateTiles,
-        "PlayMusic" => RoomCall::PlayMusic,
-        "ReadLiquid" => RoomCall::ReadLiquid,
-        other => panic!("unknown call {other}"),
-    }
-}
-
 const SPRITES_UPLOAD: Upload = Upload {
     content: UploadContent::SpriteGraphics,
     destination: UploadDestination::SpritePage,
@@ -1086,56 +1045,50 @@ fn preface(name: &str) -> LoadPhase {
 struct Seen {
     refused: Option<RoomLoadRefusal>,
     events: Vec<RoomLoadEvent>,
-    answer: Option<FamiliesAnswer>,
 }
 
 struct Outcome {
-    state: Option<RoomLoadState>,
     owners: Owners,
     seen: Seen,
 }
 
-fn kind_of(before: &Before) -> Option<LoadKind> {
-    Some(match before.kind {
-        KindName::Passage => LoadKind::Passage(doorway(before.doorway.as_deref().unwrap())),
-        KindName::Start => LoadKind::Start(before.start.map_or_else(
-            || RoomLoadRequest::Into {
-                room: room_id(before.room.as_deref().unwrap()),
-                entrance: match before.entrance.clone().unwrap() {
-                    EntranceRecord::Doorway(name) => Entrance::Doorway(doorway(&name)),
-                    EntranceRecord::Place { place } => Entrance::Place(StartPlace(place)),
-                },
-            },
-            RoomLoadRequest::Named,
-        )),
-        KindName::Flashback => return None,
-    })
-}
-
-fn cues(before: &Before, calls: &[CallRecord]) -> Vec<LoadCue> {
+fn load_of(before: &Before) -> RoomLoad {
     match before.kind {
-        KindName::Passage => {
-            let held = doorway(before.doorway.as_deref().unwrap());
-            calls
-                .iter()
-                .map(|call| LoadCue::Call(room_call(call, held)))
-                .collect()
-        }
-        KindName::Start => vec![LoadCue::Preface(preface(
-            before.preface.as_deref().unwrap(),
-        ))],
-        KindName::Flashback => Vec::new(),
+        KindName::Passage => RoomLoad::Passage(doorway(before.doorway.as_deref().unwrap())),
+        KindName::Start => RoomLoad::Start {
+            request: before.start.map_or_else(
+                || RoomLoadRequest::Into {
+                    room: room_id(before.room.as_deref().unwrap()),
+                    entrance: match before.entrance.clone().unwrap() {
+                        EntranceRecord::Doorway(name) => Entrance::Doorway(doorway(&name)),
+                        EntranceRecord::Place { place } => Entrance::Place(StartPlace(place)),
+                    },
+                },
+                RoomLoadRequest::Named,
+            ),
+            preface: preface(before.preface.as_deref().unwrap()),
+        },
+        KindName::Flashback => panic!("a flashback is a load of its own"),
     }
 }
 
-fn plan_of<'c>(content: &'c LoaderContent, state: Option<&RoomLoadState>) -> &'c VersionPlan {
-    let destination = state.and_then(|state| state.ready.destination()).unwrap();
+fn destination(outcome: &Outcome) -> Option<RoomVersion> {
+    outcome.seen.events.iter().find_map(|event| {
+        let RoomLoadEvent::RoomBuilt(destination) = event else {
+            return None;
+        };
+        Some(*destination)
+    })
+}
+
+fn plan_of(content: &LoaderContent, destination: Option<RoomVersion>) -> &VersionPlan {
+    let destination = destination.unwrap();
     content.rooms[&destination.room]
         .version(destination.version)
         .unwrap()
 }
 
-fn families_answer(plan: &VersionPlan, population: &Population) -> FamiliesAnswer {
+fn families_answer(population: &Population) -> FamiliesAnswer {
     let mut random = RandomSequence {
         number: population.random,
     };
@@ -1153,7 +1106,7 @@ fn families_answer(plan: &VersionPlan, population: &Population) -> FamiliesAnswe
             let over = if name == "Flare" {
                 owner(STRAY_OWNER)
             } else {
-                species_owner(Some(plan), name)
+                owner(&format!("{name}Owner"))
             };
             colours.push(ColourRun {
                 over,
@@ -1167,63 +1120,9 @@ fn families_answer(plan: &VersionPlan, population: &Population) -> FamiliesAnswe
     })
 }
 
-struct Turns<'c> {
-    content: &'c LoaderContent,
-    sets: OwnerSets,
-    run: Progress,
-    passage_runs: Set<Activity>,
-    reply_late: bool,
-}
-
-impl Turns<'_> {
-    fn take(&mut self, outcome: &mut Outcome, cue: LoadCue) {
-        let gave = self.one_turn(outcome, cue);
-        let Some(population) = gave else { return };
-        let plan = plan_of(self.content, outcome.state.as_ref());
-        outcome.seen.answer = Some(families_answer(plan, &population));
-        if self.reply_late {
-            self.reply_late = false;
-        } else {
-            let again = self.one_turn(outcome, LoadCue::Frame);
-            assert!(again.is_none(), "the population is given once");
-        }
-    }
-
-    fn one_turn(&self, outcome: &mut Outcome, cue: LoadCue) -> Option<Population> {
-        let turn = LoadTurn {
-            cue,
-            content: self.content,
-            owner_sets: &self.sets,
-            run: &self.run,
-            stage: Stage::Calm,
-            passage_runs: self.passage_runs,
-            answer: outcome.seen.answer.clone(),
-        };
-        let state = outcome.state.as_mut().unwrap();
-        match state.turn(&mut outcome.owners.play_room(), &turn) {
-            Ok(events) => {
-                outcome.seen.refused = None;
-                let given = events.iter().find_map(|event| {
-                    let RoomLoadEvent::Population(population) = event else {
-                        return None;
-                    };
-                    Some(population.clone())
-                });
-                outcome.seen.events.extend(events);
-                given
-            }
-            Err(refusal) => {
-                outcome.seen.refused = Some(refusal);
-                None
-            }
-        }
-    }
-}
-
 fn run(vector: &Vector, content: &LoaderContent) -> Outcome {
     let before = &vector.before;
     let mut outcome = Outcome {
-        state: None,
         owners: owners(),
         seen: Seen::default(),
     };
@@ -1236,74 +1135,46 @@ fn run(vector: &Vector, content: &LoaderContent) -> Outcome {
         assert!(load.done);
         return outcome;
     }
-    outcome.state = Some(RoomLoadState::new(kind_of(before).unwrap()));
-    let mut passage_runs = Set::default();
-    passage_runs[Activity::Blocks] = before.blocks_run == Some(true);
-    let mut turns = Turns {
+    let sets = owner_sets();
+    let run = run_of(before);
+    let turn = LoadTurn {
+        load: load_of(before),
         content,
-        sets: owner_sets(),
-        run: run_of(before),
-        passage_runs,
-        reply_late: before.reply_late == Some(true),
+        owner_sets: &sets,
+        run: &run,
+        stage: Stage::Calm,
     };
-    for cue in cues(before, before.calls.as_deref().unwrap_or_default()) {
-        turns.take(&mut outcome, cue);
-    }
-    if before.restores == Some(true) {
-        let saved = toml::to_string(&outcome.state).expect("a saved load");
-        outcome.state = Some(toml::from_str(&saved).expect("a restored load"));
-        let then = before.then.as_ref().expect("the calls after the restore");
-        for cue in cues(before, &then.calls) {
-            turns.take(&mut outcome, cue);
-        }
-    } else {
-        assert!(before.then.is_none());
-    }
-    for _ in 0..before.turns_after.unwrap_or(0) {
-        turns.take(&mut outcome, LoadCue::Frame);
+    match turn.run(&mut outcome.owners.play_room(), families_answer) {
+        Ok(events) => outcome.seen.events = events,
+        Err(refusal) => outcome.seen.refused = Some(refusal),
     }
     outcome
 }
 
-const BUILT_PARTS: &[&str] = &[
+const ALL_PARTS: [&str; 10] = [
+    "RoomLoadAsksMusic",
     "RoomLoadChoosesVersion",
+    "RoomLoadColours",
+    "RoomLoadFetchesTiles",
     "RoomLoadLaysOutCells",
+    "RoomLoadLetsGo",
     "RoomLoadMapsRoom",
+    "RoomLoadPlacesActors",
     "RoomLoadResetsView",
+    "RoomLoadSetsUp",
 ];
-const TILES_PARTS: &[&str] = &["RoomLoadFetchesTiles"];
-const CONTENTS_PARTS: &[&str] = &["RoomLoadAsksMusic", "RoomLoadLetsGo", "RoomLoadSetsUp"];
-const ANSWERED_PARTS: &[&str] = &["RoomLoadColours", "RoomLoadPlacesActors"];
 
-fn done(state: Option<&RoomLoadState>) -> Vec<String> {
-    let answered: &[&[&str]] = match state.map(|state| state.ready) {
-        None | Some(LoadReady::Nothing | LoadReady::LinesGone) => &[],
-        Some(LoadReady::RoomBuilt(_)) => &[BUILT_PARTS],
-        Some(LoadReady::Tiles(_)) => &[BUILT_PARTS, TILES_PARTS],
-        Some(LoadReady::Contents {
-            families: FamiliesStand::Awaited,
-            ..
-        }) => &[BUILT_PARTS, TILES_PARTS, CONTENTS_PARTS],
-        Some(LoadReady::Contents {
-            families: FamiliesStand::Answered,
-            ..
-        }) => &[BUILT_PARTS, TILES_PARTS, CONTENTS_PARTS, ANSWERED_PARTS],
+fn done(outcome: &Outcome) -> Vec<String> {
+    let parts: &[&str] = if destination(outcome).is_some() {
+        &ALL_PARTS
+    } else {
+        &[]
     };
-    let mut parts: Vec<String> = answered
-        .iter()
-        .copied()
-        .flatten()
-        .map(|&part| part.to_owned())
-        .collect();
-    parts.sort();
-    parts
+    parts.iter().map(|&part| part.to_owned()).collect()
 }
 
-fn version_name(state: Option<&RoomLoadState>) -> String {
-    match state
-        .and_then(|state| state.ready.destination())
-        .map(|destination| destination.version)
-    {
+fn version_name(outcome: &Outcome) -> String {
+    match destination(outcome).map(|destination| destination.version) {
         Some(Version::Conditional(index)) => VERSIONS[index].to_owned(),
         Some(Version::Default) => USUAL.to_owned(),
         None => "none chosen".to_owned(),
@@ -1486,7 +1357,6 @@ fn name_of(debug: &str) -> String {
 
 fn check_progress(after: &After, outcome: &Outcome, found: &mut Found) {
     let play = &outcome.owners;
-    let state = outcome.state.as_ref();
     found.check(
         "refused",
         after.refused.as_deref().unwrap_or("None"),
@@ -1496,13 +1366,13 @@ fn check_progress(after: &After, outcome: &Outcome, found: &mut Found) {
         ),
     );
     if let Some(version) = &after.version {
-        found.check("version", version, version_name(state));
+        found.check("version", version, version_name(outcome));
     }
     if let Some(expected) = &after.done {
         found.check(
             "done",
             format!("{expected:?}"),
-            format!("{:?}", done(state)),
+            format!("{:?}", done(outcome)),
         );
     }
     if let Some(expected) = &after.let_go {
@@ -1553,7 +1423,7 @@ fn check_layout(after: &After, outcome: &Outcome, content: &LoaderContent, found
     }
     if let Some(camera) = &after.camera {
         let [across, down] = camera.size;
-        let run = plan_of(content, outcome.state.as_ref())
+        let run = plan_of(content, destination(outcome))
             .screens
             .kinds()
             .to_vec();
@@ -1568,7 +1438,7 @@ fn check_layout(after: &After, outcome: &Outcome, content: &LoaderContent, found
                 format!("{:?}", play.camera)
             },
         );
-        let built = outcome.seen.events.contains(&RoomLoadEvent::RoomBuilt);
+        let built = destination(outcome).is_some();
         found.check("camera built", camera.built.to_string(), built.to_string());
     }
 }
@@ -1691,11 +1561,7 @@ fn check_actors(after: &After, outcome: &Outcome, found: &mut Found) {
 }
 
 fn check_colours(after: &After, outcome: &Outcome, content: &LoaderContent, found: &mut Found) {
-    let chosen = outcome
-        .state
-        .as_ref()
-        .and_then(|state| state.ready.destination())
-        .map(|_| plan_of(content, outcome.state.as_ref()));
+    let chosen = destination(outcome).map(|built| plan_of(content, Some(built)));
     let palettes = &outcome.owners.palettes;
     for (name, record, palette) in [
         ("heading", &after.heading, &palettes.target),
