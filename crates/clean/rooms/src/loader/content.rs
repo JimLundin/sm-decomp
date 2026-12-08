@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use actors::{PopulationEntry, Species};
 use camera::{Heights, ViewPosition};
 use enum_map::EnumMap;
-use render::{RowColours, SpriteRow};
+use render::{ColourOwner, RowColours};
 use serde::{Deserialize, Serialize};
 use session::progress::{Condition, Version};
 use tilemap::{PackedSlopes, Placement, RoomCells, RoomContent, SCREEN_COUNT, SlopeShapes};
@@ -20,9 +20,10 @@ pub struct TilesetId(pub u16);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct TilePatchId(pub u16);
 
-pub const BACKGROUND_ROWS: usize = 8;
+/// The room's tile colours: the eight sets the background takes.
+pub const TILE_COLOUR_SETS: usize = 8;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LoaderContent {
     pub rooms: BTreeMap<RoomId, RoomPlan>,
     pub doorways: BTreeMap<DoorwayId, DoorwayPlan>,
@@ -47,7 +48,7 @@ pub struct DoorwayPlan {
     pub items_dark: bool,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RoomPlan {
     pub area: Area,
     pub map_place: hud::Place,
@@ -94,7 +95,8 @@ pub struct VersionPlan {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SpeciesRow {
     pub species: Species,
-    pub row: SpriteRow,
+    /// The owner its colours lay over; the set that owner takes is `render`'s.
+    pub owner: ColourOwner,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -108,13 +110,13 @@ pub enum VersionSetup {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Tileset {
-    pub rows: [RowColours; BACKGROUND_ROWS],
+    pub colours: [RowColours; TILE_COLOUR_SETS],
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HerColours {
     pub beams: Vec<BeamColours>,
-    pub suits: SuitRows,
+    pub suits: SuitColours,
     pub flashing: RowColours,
     pub common: RowColours,
 }
@@ -122,11 +124,11 @@ pub struct HerColours {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BeamColours {
     pub switched_on: Set<Beam>,
-    pub row: RowColours,
+    pub colours: RowColours,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct SuitRows {
+pub struct SuitColours {
     pub power: RowColours,
     pub varia: RowColours,
     pub gravity: RowColours,
@@ -154,16 +156,20 @@ impl RoomPlan {
 }
 
 impl HerColours {
+    /// Her beam's colours are those of her beams other than Charge: Charge switched on changes
+    /// none of them.
     #[must_use]
     pub fn beam(&self, switched_on: &Set<Beam>) -> Option<&RowColours> {
+        let mut charge_aside = *switched_on;
+        charge_aside[Beam::Charge] = false;
         self.beams
             .iter()
-            .find(|beam| beam.switched_on == *switched_on)
-            .map(|beam| &beam.row)
+            .find(|beam| beam.switched_on == charge_aside)
+            .map(|beam| &beam.colours)
     }
 }
 
-impl SuitRows {
+impl SuitColours {
     #[must_use]
     pub fn worn(&self, switched_on: &Set<Item>) -> &RowColours {
         if switched_on[Item::GravitySuit] {

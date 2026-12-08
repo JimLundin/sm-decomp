@@ -6511,10 +6511,10 @@ after = ["Wide", 1]
 #   blocking: the positions whose boxes her motion meets this frame;
 #   actors: the list after the frame; goal: the stage whose set TheDoorsColours gives the walls,
 #   for the fade; colours: the sets the turns show; flyby: a flyby turn's effects, after her moves.
-# [[station_rooms]]: one step of a door's passage, the actors leaving and arriving.
-# - actors, stage and beaten: before. clearing: Leave(n) as n, or "Whole".
-#   next: the actors room loading places at this step, in the next room's order, given only once
-#   the clearing is "Whole"; placing_stage (with Ridley in next): the stage Ridley's placing sets;
+# [[station_rooms]]: a door's passage's contents call, the actors leaving and arriving.
+# - actors, stage and beaten: before. Without next, the old room's actors go.
+#   next: the actors room loading places on the call, after the old room's have left, in the
+#   population's order; placing_stage (with Ridley in next): the stage Ridley's placing sets;
 #   absent where the record can't show it, and then after holds no stage and any stage serves.
 # - after: actors, stage, beaten.
 # The positions are invented. Recorded vectors (source "oracle") keep the record's phases, waits,
@@ -6933,50 +6933,9 @@ actors = [
 ]
 after = { started = [], flyby = { colours = true } }
 
-[[station_rooms]]
-# recorded: part-way through clearing the second room, the first ten actors have left
-id = "S-leave-part"
-source = "oracle"
-row = "chain-any-0010-DF8D"
-frame = 222
-entries = ["ActorsLeave"]
-stage = "Escape"
-beaten = true
-actors = ["Vent", "Vent", "Vent", "Vent", "Vent", "Vent", "Vent", "Vent", "Vent", "Vent", "Vent", "Door", "Door"]
-clearing = 10
-after = { actors = ["Vent", "Door", "Door"], stage = "Escape", beaten = true }
 
-[[station_rooms]]
-# recorded: the next step clears the rest
-id = "S-leave-rest"
-source = "oracle"
-row = "chain-any-0010-DF8D"
-frame = 223
-entries = ["ActorsLeave"]
-stage = "Escape"
-beaten = true
-actors = ["Vent", "Door", "Door"]
-clearing = "Whole"
-after = { actors = [], stage = "Escape", beaten = true }
 
-[[station_rooms]]
-id = "S-leave-head"
-source = "constructed"
-entries = ["ActorsLeave"]
-stage = "Escape"
-beaten = true
-actors = ["Warning", "Door", "Door", "Door"]
-clearing = 1
-after = { actors = ["Door", "Door", "Door"], stage = "Escape", beaten = true }
 
-[[station_rooms]]
-id = "S-leave-none"
-source = "constructed"
-entries = ["ActorsLeave"]
-stage = "Calm"
-actors = ["Overlay", "Door"]
-clearing = 0
-after = { actors = ["Overlay", "Door"], stage = "Calm", beaten = false }
 
 [[station_rooms]]
 # recorded: his room cleared whole
@@ -6988,11 +6947,10 @@ entries = ["ActorsLeave"]
 stage = "Escape"
 beaten = true
 actors = ["Warning", "Door", "Door", "Door"]
-clearing = "Whole"
 after = { actors = [], stage = "Escape", beaten = true }
 
 [[station_rooms]]
-# recorded: the third room's doors and vents arrive in the escape, all at one step
+# recorded: the third room's doors and vents arrive in the escape, on the contents call
 id = "S-arrive-escape"
 source = "oracle"
 row = "chain-any-0008-E021"
@@ -7004,29 +6962,17 @@ actors = []
 next = ["Door", "Door", "Vent", "Vent", "Vent", "Vent", "Vent"]
 after = { actors = ["Door", "Door", "Vent", "Vent", "Vent", "Vent", "Vent"], stage = "Escape", beaten = true }
 
-[[station_rooms]]
-# recorded: his room's placing is part-way: Ridley is listed, his door not yet; his own placing
-# hasn't run, so the stage it sets isn't observed here
-id = "S-arrive-ridley-first"
-source = "oracle"
-row = "chain-any-0005-E06B"
-frame = 183
-entries = ["ActorsArrive"]
-stage = "Calm"
-actors = []
-next = ["Ridley"]
-after = { actors = ["Ridley"], beaten = false }
 
 [[station_rooms]]
-# recorded: at the next step his door joins, behind him
+# recorded: his room's actors once the placing is whole, his door behind him
 id = "S-arrive-ridley"
 source = "oracle"
 row = "chain-any-0005-E06B"
 frame = 184
 entries = ["ActorsArrive"]
 stage = "Calm"
-actors = ["Ridley"]
-next = ["Door"]
+actors = []
+next = ["Ridley", "Door"]
 after = { actors = ["Ridley", "Door"], stage = "Calm", beaten = false }
 
 [[station_rooms]]
@@ -7663,23 +7609,20 @@ after = { participation = "Skipped", shown = false, touch = false }
 # [[population]]: the family's answer to the room loader's population (spec §22.5).
 # - stage: the station's stage as the run gives it, "Calm", "Escape" or "Getaway"; beaten:
 #   Ridley beaten; random: the shared random number given with the population, decimal.
-# - population, in order, each entry's slot its index: { door = kind } with kind one of "Door",
+# - population, in order: { door = kind } with kind one of "Door",
 #   "RidleyDoor", "ShaftDoor", "GetawayWall", "Overlay", with facing ("Left" or "Right") for
 #   "Door" and side for "GetawayWall"; { vent = facing }, facing one of "Down", "Left",
 #   "Right", "Up", "ShaftLeft", "ShaftRight"; { ridley = true }. Places are outside every
 #   assertion.
-# - first (optional, default 0): the slot of the increment's first entry; a later increment's
-#   continues from the slots an earlier one gave. held (optional, default []): the station's
-#   actors as `actors` holds them when the increment comes, those an earlier increment of the
-#   population placed, in the list's order, each "Door" (the walls and every door kind), "Vent",
-#   "Ridley" or "Overlay", as part 6's lists name them.
-# - after: placed, in slot order, each { slot, actor, facing (doors and vents), phase, wait
+# - after: placed, in the population's order, each { actor, facing (doors and vents), phase, wait
 #   (when its phase has one), mounted (vents), upload (the overlay's tiles asked for) };
 #   stage, as the placing leaves it; random, the number in the reply; reply, the colours in
-#   order, each { row (sprite row), from (first colour), colours }: "Calm" or "Escape" (the
-#   doors' set), "RoomContent" (his room's content for that row) or "Black"; unsupported,
-#   true when the family refuses the population (default false); held, the station's actors
-#   `actors` holds after the answer, in the list's order, named as in held.
+#   order, each { over (the owner whose set it lays over: "Doors", the colours every door kind
+#   and the overlay share; "HisDoor", his door's own; "Baby", the baby's), colours }: "Calm" or
+#   "Escape" (the doors' colours), "RoomContent" (his room's colours for that owner) or
+#   "Black"; unsupported, true when the family refuses the population (default false); held, the station's actors
+#   `actors` holds after the answer, in the list's order, each "Door" (the walls and every door
+#   kind), "Vent", "Ridley" or "Overlay", as part 6's lists name them.
 
 [[population]]
 id = "P-door-escape"
@@ -7689,7 +7632,7 @@ stage = "Escape"
 beaten = true
 random = 19
 population = [{ door = "Door", facing = "Left" }]
-after = { placed = [{ slot = 0, actor = "Door", facing = "Left", phase = "Placed", wait = 1 }], stage = "Escape", random = 19, reply = [{ row = 7, from = 1, colours = "Escape" }], held = ["Door"] }
+after = { placed = [{ actor = "Door", facing = "Left", phase = "Placed", wait = 1 }], stage = "Escape", random = 19, reply = [{ over = "Doors", colours = "Escape" }], held = ["Door"] }
 
 [[population]]
 id = "P-kinds"
@@ -7699,7 +7642,7 @@ stage = "Calm"
 beaten = false
 random = 19
 population = [{ door = "ShaftDoor" }, { door = "GetawayWall", side = "Left" }, { door = "GetawayWall", side = "Right" }, { door = "Door", facing = "Right" }]
-after = { placed = [{ slot = 0, actor = "ShaftDoor", facing = "Left", phase = "Placed", wait = 1 }, { slot = 1, actor = "GetawayWall", facing = "Left", phase = "Placed", wait = 1 }, { slot = 2, actor = "GetawayWall", facing = "Right", phase = "Placed", wait = 1 }, { slot = 3, actor = "Door", facing = "Right", phase = "Placed", wait = 1 }], reply = [{ row = 7, from = 1, colours = "Calm" }, { row = 7, from = 1, colours = "Calm" }, { row = 7, from = 1, colours = "Calm" }, { row = 7, from = 1, colours = "Calm" }], held = ["Door", "Door", "Door", "Door"] }
+after = { placed = [{ actor = "ShaftDoor", facing = "Left", phase = "Placed", wait = 1 }, { actor = "GetawayWall", facing = "Left", phase = "Placed", wait = 1 }, { actor = "GetawayWall", facing = "Right", phase = "Placed", wait = 1 }, { actor = "Door", facing = "Right", phase = "Placed", wait = 1 }], reply = [{ over = "Doors", colours = "Calm" }, { over = "Doors", colours = "Calm" }, { over = "Doors", colours = "Calm" }, { over = "Doors", colours = "Calm" }], held = ["Door", "Door", "Door", "Door"] }
 
 [[population]]
 id = "P-ridley-stage"
@@ -7709,7 +7652,7 @@ stage = "Escape"
 beaten = false
 random = 19
 population = [{ ridley = true }, { door = "Door", facing = "Left" }]
-after = { placed = [{ slot = 0, actor = "Ridley", phase = "Holding" }, { slot = 1, actor = "Door", facing = "Left", phase = "Placed", wait = 1 }], stage = "Calm", reply = [{ row = 3, from = 0, colours = "RoomContent" }, { row = 2, from = 0, colours = "RoomContent" }, { row = 7, from = 1, colours = "Black" }, { row = 7, from = 1, colours = "Calm" }], held = ["Ridley", "Door"] }
+after = { placed = [{ actor = "Ridley", phase = "Holding" }, { actor = "Door", facing = "Left", phase = "Placed", wait = 1 }], stage = "Calm", reply = [{ over = "Baby", colours = "RoomContent" }, { over = "HisDoor", colours = "RoomContent" }, { over = "Doors", colours = "Black" }, { over = "Doors", colours = "Calm" }], held = ["Ridley", "Door"] }
 
 [[population]]
 id = "P-ridley-beaten"
@@ -7719,7 +7662,7 @@ stage = "Calm"
 beaten = true
 random = 19
 population = [{ ridley = true }, { door = "RidleyDoor" }]
-after = { placed = [{ slot = 1, actor = "RidleyDoor", facing = "Right", phase = "Placed", wait = 1 }], stage = "Calm", reply = [{ row = 2, from = 1, colours = "Calm" }], held = ["Door"] }
+after = { placed = [{ actor = "RidleyDoor", facing = "Right", phase = "Placed", wait = 1 }], stage = "Calm", reply = [{ over = "HisDoor", colours = "Calm" }], held = ["Door"] }
 
 [[population]]
 id = "P-overlay-escape"
@@ -7729,7 +7672,7 @@ stage = "Escape"
 beaten = true
 random = 19
 population = [{ door = "Overlay" }, { door = "ShaftDoor" }]
-after = { placed = [{ slot = 0, actor = "Overlay", phase = "Opening", upload = true }, { slot = 1, actor = "ShaftDoor", facing = "Left", phase = "Placed", wait = 1 }], reply = [{ row = 7, from = 1, colours = "Escape" }, { row = 7, from = 1, colours = "Escape" }], held = ["Overlay", "Door"] }
+after = { placed = [{ actor = "Overlay", phase = "Opening", upload = true }, { actor = "ShaftDoor", facing = "Left", phase = "Placed", wait = 1 }], reply = [{ over = "Doors", colours = "Escape" }, { over = "Doors", colours = "Escape" }], held = ["Overlay", "Door"] }
 
 [[population]]
 id = "P-overlay-calm"
@@ -7739,7 +7682,7 @@ stage = "Calm"
 beaten = false
 random = 19
 population = [{ door = "Overlay" }]
-after = { placed = [], reply = [{ row = 7, from = 1, colours = "Calm" }], held = [] }
+after = { placed = [], reply = [{ over = "Doors", colours = "Calm" }], held = [] }
 
 [[population]]
 id = "P-vents-draw"
@@ -7749,7 +7692,7 @@ stage = "Calm"
 beaten = false
 random = 19
 population = [{ vent = "Up" }, { vent = "Right" }]
-after = { placed = [{ slot = 0, actor = "Vent", facing = "Up", mounted = false, phase = "Placed", wait = 17 }, { slot = 1, actor = "Vent", facing = "Right", mounted = false, phase = "Placed", wait = 2 }], random = 2113, reply = [], held = ["Vent", "Vent"] }
+after = { placed = [{ actor = "Vent", facing = "Up", mounted = false, phase = "Placed", wait = 17 }, { actor = "Vent", facing = "Right", mounted = false, phase = "Placed", wait = 2 }], random = 2113, reply = [], held = ["Vent", "Vent"] }
 
 [[population]]
 id = "P-vent-mounted"
@@ -7759,7 +7702,7 @@ stage = "Escape"
 beaten = true
 random = 19
 population = [{ door = "Overlay" }, { vent = "ShaftLeft" }]
-after = { placed = [{ slot = 0, actor = "Overlay", phase = "Opening", upload = true }, { slot = 1, actor = "Vent", facing = "Left", mounted = true, phase = "Placed", wait = 17 }], random = 368, held = ["Overlay", "Vent"] }
+after = { placed = [{ actor = "Overlay", phase = "Opening", upload = true }, { actor = "Vent", facing = "Left", mounted = true, phase = "Placed", wait = 17 }], random = 368, held = ["Overlay", "Vent"] }
 
 [[population]]
 id = "P-vent-unsupported"
@@ -7772,41 +7715,12 @@ population = [{ vent = "ShaftRight" }]
 after = { unsupported = true, placed = [], random = 19, reply = [], held = [] }
 
 [[population]]
-# a later increment: Ridley came in the first, his door comes now and joins the list after him
-id = "P-held-later"
-source = "constructed"
-entries = ["PopulationPlaced"]
-stage = "Calm"
-beaten = false
-random = 19
-first = 1
-held = ["Ridley"]
-population = [{ door = "RidleyDoor" }]
-after = { placed = [{ slot = 1, actor = "RidleyDoor", facing = "Right", phase = "Placed", wait = 1 }], stage = "Calm", random = 19, reply = [{ row = 2, from = 1, colours = "Calm" }], held = ["Ridley", "Door"] }
-
-[[population]]
-# a later increment of the shaft's escape: the overlay came in the first, the mounted vent now,
-# placed and drawn as in one increment
-id = "P-vent-mounted-later"
-source = "constructed"
-entries = ["PopulationPlaced"]
-stage = "Escape"
-beaten = true
-random = 19
-first = 1
-held = ["Overlay"]
-population = [{ vent = "ShaftLeft" }]
-after = { placed = [{ slot = 1, actor = "Vent", facing = "Left", mounted = true, phase = "Placed", wait = 17 }], random = 368, reply = [], held = ["Overlay", "Vent"] }
-
-[[population]]
-# a later increment in the escape with no overlay placed before it or among its entries
-id = "P-vent-unsupported-later"
+# the escape, a mounted vent with no overlay among the population's entries
+id = "P-vent-unsupported-no-overlay"
 source = "constructed"
 entries = ["PopulationUnsupported"]
 stage = "Escape"
 beaten = true
 random = 19
-first = 1
-held = ["Door"]
-population = [{ vent = "ShaftRight" }]
-after = { unsupported = true, placed = [], random = 19, reply = [], held = ["Door"] }
+population = [{ door = "ShaftDoor" }, { vent = "ShaftRight" }]
+after = { unsupported = true, placed = [], random = 19, reply = [], held = [] }
