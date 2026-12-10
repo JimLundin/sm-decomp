@@ -7,6 +7,7 @@ from sm_tools.ci.core.steps import (
     gate_command,
     latest_receipts,
     project_arguments,
+    runs_ignored_tests,
     stale_caches,
     verified,
     verify_error,
@@ -89,6 +90,15 @@ def listed(*entries: tuple[int, str, str]) -> bytes:
         {"id": number, "key": key, "createdAt": created}
         for number, key, created in entries
     ]).encode()
+
+
+def test_only_the_rust_gate_with_release_tests_runs_the_ignored_tests() -> None:
+    release = "--checks=format,test,test-release,duplication"
+    assert runs_ignored_tests("rust", release)
+    assert not runs_ignored_tests("python", release)
+    assert not runs_ignored_tests("rust", RUST_CHECKS)
+    assert not runs_ignored_tests("rust", "--suite=test-release")
+    assert not runs_ignored_tests("rust", "--checks=test-release-notes")
 
 
 def test_stale_caches_are_those_created_before_the_saved_one() -> None:
