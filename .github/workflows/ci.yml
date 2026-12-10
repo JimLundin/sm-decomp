@@ -12,8 +12,10 @@ name: CI
 # each push to main the figures job appends the pushed commit's figures to its note, which the
 # dashboard's trend reads. The
 # nightly run takes the release tier with --no-cache, the backstop for a local
-# environment that drifts, and saves main's build cache. A dispatched run with a target runs only
-# that replay case or verify library test.
+# environment that drifts, and saves main's build cache. Its Rust gate also runs the ignored tests
+# with the replay data's witness environment, and its Python gate counts the tools' lines with the
+# pinned scc. A dispatched run with nightly set runs the same on its branch. A dispatched run with
+# a target runs only that replay case or verify library test.
 on:
   pull_request:
   push:
@@ -25,6 +27,10 @@ on:
       target:
         description: codebase-report for the project dashboard, indexed case ID, exact verify library test name, played for the M0 room alone, or replay::played::tests::reviewed_runs_hold to hold every reviewed played run (empty runs full CI)
         type: string
+        required: false
+      nightly:
+        description: run full CI as the nightly run does, at the release tier without the cache
+        type: boolean
         required: false
 
 permissions:
@@ -49,12 +55,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     env:
-      TIER: ${{ github.event_name == 'schedule' && 'release --no-cache' || 'step' }}
-      RUST_CHECKS: --checks=format,lint,test,workflows,doc-links${{ github.event_name == 'schedule' && ',test-release,duplication' || '' }}
+      TIER: ${{ (github.event_name == 'schedule' || inputs.nightly) && 'release --no-cache' || 'step' }}
+      RUST_CHECKS: --checks=format,lint,test,workflows,doc-links${{ (github.event_name == 'schedule' || inputs.nightly) && ',test-release,duplication' || '' }}
       DUPLICATION_BASE: >-
         ${{ github.event.pull_request.base.sha ||
             (github.event.before != '0000000000000000000000000000000000000000' && github.event.before) ||
-            (github.event_name == 'schedule' && github.sha) || 'origin/main' }}
+            ((github.event_name == 'schedule' || inputs.nightly) && github.sha) || 'origin/main' }}
     steps:
       - name: Name the replay data folder
         run: echo "SM_REPLAY_DATA=$RUNNER_TEMP/replay-data" >>"$GITHUB_ENV"
@@ -98,6 +104,11 @@ jobs:
       - name: Run the Rust gate and the suites
         if: steps.verify.outputs.missing != '0'
         run: uv run --project tools --locked ci-steps gate rust
+      # The release tier's volume unit counts the tools' lines with the pinned scc.
+      - if: ${{ !cancelled() && (github.event_name == 'schedule' || inputs.nightly) }}
+        uses: ./.github/actions/scc
+        with:
+          token: ${{ github.token }}
       - name: Run the Python gate on the tools
         if: ${{ !cancelled() && steps.verify.outputs.missing != '0' }}
         run: uv run --project tools --locked ci-steps gate python
@@ -149,16 +160,9 @@ jobs:
       - name: Fetch the checks notes that hold each commit's figures
         run: git fetch -q --no-tags origin '+refs/notes/checks:refs/notes/checks'
       - uses: ./.github/actions/tools
-      - name: Install the pinned line counter
-        working-directory: ${{ runner.temp }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release download "v$SCC" -R boyter/scc -p scc_Linux_x86_64.tar.gz -p checksums.txt
-          sha256sum --check --ignore-missing checksums.txt
-          mkdir -p bin
-          tar -xzf scc_Linux_x86_64.tar.gz -C bin scc
-          echo "$RUNNER_TEMP/bin" >>"$GITHUB_PATH"
+      - uses: ./.github/actions/scc
+        with:
+          token: ${{ github.token }}
       # The newest unexpired receipts artifact from main; the section says so when there is none.
       - name: Download main's latest runner receipts
         env:

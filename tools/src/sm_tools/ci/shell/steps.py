@@ -21,13 +21,14 @@ from sm_tools.ci.core.steps import (
     latest_receipts,
     project_arguments,
     reproduce,
+    runs_ignored_tests,
     stale_caches,
     verified,
     verify_error,
 )
+from sm_tools.ci.shell.replay_data import supplied
 from sm_tools.shell.process import checked, logged, run
 
-SCHEDULE = "schedule"
 STEP = "step"
 VERIFY = "--verify"
 
@@ -95,7 +96,7 @@ def verify_log(language: str) -> str:
 
 
 def verify() -> int:
-    if variable("GITHUB_EVENT_NAME") == SCHEDULE:
+    if variable("TIER") != STEP:
         appended("GITHUB_OUTPUT", SCHEDULED)
         return 0
     logs = "".join(verify_log(language) for language in LANGUAGES)
@@ -105,6 +106,12 @@ def verify() -> int:
 
 
 def gate(language: str) -> int:
+    if runs_ignored_tests(language, variable("RUST_CHECKS")):
+        return supplied(lambda: gated(language))
+    return gated(language)
+
+
+def gated(language: str) -> int:
     base = os.environ.get("DUPLICATION_BASE")
     project = project_arguments(language, variable("RUST_CHECKS"), base)
     tier = FrozenList(variable("TIER").split())

@@ -1,0 +1,22 @@
+name: Pinned line counter
+description: >-
+  Installs scc at the standards' SCC pin from its release, checked against the release's
+  checksums, and puts it on PATH. The volume unit and the dashboard count lines with it.
+inputs:
+  token:
+    description: The token gh downloads the release with.
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Install the pinned line counter
+      shell: bash
+      working-directory: ${{ runner.temp }}
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+      run: |
+        gh release download "v$SCC" -R boyter/scc -p scc_Linux_x86_64.tar.gz -p checksums.txt
+        sha256sum --check --ignore-missing checksums.txt
+        mkdir -p bin
+        tar -xzf scc_Linux_x86_64.tar.gz -C bin scc
+        echo "$RUNNER_TEMP/bin" >>"$GITHUB_PATH"
