@@ -1,4 +1,3 @@
-from pathlib import Path
 lazy from collections.abc import Sequence
 
 import pytest
@@ -24,9 +23,8 @@ from sm_tools.repository.core.data import (
 )
 from sm_tools.repository.core.progress import measure, stretch_gap
 from sm_tools.repository.shell.progress import read_admitted, read_progress
+from sm_tools.shell.checkout import ROOT
 lazy from sm_tools.repository.core.data import FrameSpan
-
-ROOT = Path(__file__).resolve().parent.parent.parent.parent
 
 
 def held(*runs: tuple[int, int]) -> list[FrameSpan]:

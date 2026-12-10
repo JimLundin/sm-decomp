@@ -1,3 +1,8 @@
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent.parent.parent.parent
+LOCK = "Cargo.lock"
+(ROOT,) = (
+    folder
+    for folder in Path(__file__).resolve().parents
+    if (folder / LOCK).is_file()
+)
