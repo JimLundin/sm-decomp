@@ -712,7 +712,7 @@ impl<'a> Run<'a> {
             &self.content.movement.rom,
             &self.content.movement.assets,
             &self.played,
-            live.format.clone(),
+            live.file.format.clone(),
             (hud_content, scene.ordinary().clone()),
         )?;
         let live = self.cartridge.take().ok_or_else(|| {

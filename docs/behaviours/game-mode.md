@@ -16,7 +16,8 @@ The platform supplies work opportunities and publication. The connected running 
 uses the order specified below.
 
 This replaces the forward hand-ons in game production's played/front_end.rs
-(`Screens::step`), played/flight.rs (the intro and arrival joins) and
+(`Screens::step`), frame/power_on.rs (the run's change from the screens to the flight),
+played/flight.rs (the intro and arrival joins) and
 played/departure.rs (the station and Landing Site load joins). The blackout's dispatch report
 comes from the [blackout](screens-blackout.md#departurehandoff). The running mode can be checked
 at a replay cut. A replay seed's initial mode is supplied by the caller.

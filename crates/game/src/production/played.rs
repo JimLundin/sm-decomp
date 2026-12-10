@@ -17,6 +17,8 @@ pub mod intro_rooms;
 pub mod landing_site;
 pub mod passage;
 pub mod play_time;
+#[path = "../frame/power_on.rs"]
+pub mod power_on;
 pub mod quake;
 mod ridley;
 mod ridley_picture;

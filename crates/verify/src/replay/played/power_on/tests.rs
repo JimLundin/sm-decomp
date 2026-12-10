@@ -89,10 +89,9 @@ fn power_on_resumes_after_opening_and_battle_setup() {
         uninterrupted.step(&began, &previous, &frame, cut).unwrap();
         for fork in &mut resumed {
             fork.step(&began, &previous, &frame, cut).unwrap();
-            assert_eq!(fork.state, uninterrupted.state, "front end at {cut}");
             assert_eq!(
-                fork.cartridge, uninterrupted.cartridge,
-                "cartridge at {cut}"
+                fork.played.stage, uninterrupted.played.stage,
+                "front end and cartridge at {cut}"
             );
         }
         if checkpoints.contains(&cut) {
@@ -139,7 +138,10 @@ fn discovery_seed(
     }
 
     let mut scenes = super::Scenes::import(&sources.rom, super::Part::Delivery).unwrap();
-    let super::front_end::State::Screens(screens) = &mut run.state else {
+    let super::runner::Stage::Screens { state, .. } = &mut run.played.stage else {
+        panic!("front end stage");
+    };
+    let super::front_end::State::Screens(screens) = state else {
         panic!("intro front end");
     };
     let super::front_end::Screen::Intro(intro) = &mut screens.screen else {
@@ -270,20 +272,21 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
                 )
                 .unwrap_or_else(|fault| panic!("discovery production cut {cut}: {fault:?}"))
         };
-        let sound = advance(&mut run.state, &mut run.cartridge);
+        let super::runner::Stage::Screens {
+            state: live,
+            cartridge: live_cartridge,
+        } = &mut run.played.stage
+        else {
+            panic!("front end stage at {cut}");
+        };
+        let sound = advance(live, live_cartridge);
         for (state, cartridge) in &mut restored {
             assert!(advance(state, cartridge) == sound, "sound at {cut}");
-            assert!(*state == run.state, "front end at {cut}");
-            assert!(*cartridge == run.cartridge, "cartridge at {cut}");
+            assert!(state == live, "front end at {cut}");
+            assert!(cartridge == live_cartridge, "cartridge at {cut}");
         }
-        let discovery = checked_discovery_room(
-            cut,
-            *cuts.start(),
-            &run.state,
-            &mut scenes,
-            &previous,
-            &current,
-        );
+        let discovery =
+            checked_discovery_room(cut, *cuts.start(), live, &mut scenes, &previous, &current);
         let publication =
             (finished || cut == *cuts.start()).then(|| discovery.publication.as_ref().unwrap());
         witness
@@ -298,7 +301,7 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
             .unwrap();
         recorded_interruptions += usize::from(!discovery::completed(&previous, &current));
         if !finished {
-            restored.push((run.state.clone(), run.cartridge.clone()));
+            restored.push((live.clone(), live_cartridge.clone()));
         }
         controller = controller.read(current.pad.0, super::polled(&current));
         if finished {

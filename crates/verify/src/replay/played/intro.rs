@@ -428,7 +428,11 @@ impl Run {
                         controller,
                         carry: *carry,
                     };
-                    let next = checkpoint.continue_flight(journey, cut)?;
+                    let run = game::production::played::power_on::Run::in_flight(
+                        journey,
+                        game::production::played::room_video::RoomVideo::default().video,
+                    );
+                    let next = checkpoint.continue_flight(run, cut)?;
                     let (more, stop) =
                         next.through(rows, rom, current, cut.saturating_add(1)..=end, None)?;
                     return Ok((held.saturating_add(1).saturating_add(more), stop));
@@ -456,20 +460,19 @@ pub(super) struct Departure {
 impl Departure {
     pub(super) fn continue_flight(
         self,
-        journey: game::production::played::flight::Journey,
+        run: game::production::played::power_on::Run,
         cut: u64,
     ) -> Result<super::flight::Continuation, Outcome> {
+        use game::production::played::{flight::Journey, power_on::Stage};
         let restored = super::flight::restored(&self, cut, "intro departure checkpoint")?;
+        let after = Journey::after_intro(&restored.intro, restored.frame);
+        if !matches!(&run.stage, Stage::Flight(flight) if Some(flight.journey) == after) {
+            return Err(Outcome::CheckpointFailure { cut });
+        }
         Ok(super::flight::Continuation {
-            journey: game::production::played::flight::Journey::after_intro(
-                &restored.intro,
-                restored.frame,
-            )
-            .filter(|after| *after == journey)
-            .ok_or(Outcome::CheckpointFailure { cut })?,
+            run,
             controller: restored.controller,
             carry: restored.carry,
-            video: None,
         })
     }
 }

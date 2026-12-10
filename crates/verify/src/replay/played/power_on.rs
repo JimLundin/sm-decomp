@@ -9,7 +9,8 @@ use crate::source::{NUM_DEMO_SETS, SAMUS_PROFILE};
 use ::save_files::{BatteryImage, RunSnapshot};
 use front_end::{Cartridge, CartridgeFrame, Content, FrameInput, Rules};
 use game::exact::save_files::{Format, profile_bytes};
-use game::production::played::{flight::Journey, front_end};
+use game::production::played::front_end;
+use game::production::played::power_on as runner;
 use game::state::video::{DMA_CHANNELS, DmaChannel, Registers, Video};
 use oracle_record::{ApuAccess, ApuAccessKind, FrameRecord};
 use render::light::ScreenLight;
@@ -91,7 +92,7 @@ pub(super) fn play(
         if current.video_frame != previous.video_frame.wrapping_add(1) {
             return Err(data_failure(Some(cut), "played rows join"));
         }
-        let (owner, journey) = match run.step(&began, &previous, &current, cut) {
+        let (owner, handed_on) = match run.step(&began, &previous, &current, cut) {
             Ok(output) => output,
             Err(outcome) => return Ok(report(held, Stop::At(outcome))),
         };
@@ -109,9 +110,9 @@ pub(super) fn play(
         }
         held = held.saturating_add(1);
         if cut < end
-            && let Some(journey) = journey
+            && let Some(left) = handed_on
         {
-            let continuation = run.flight(journey, &current, cut)?;
+            let continuation = run.flight(&left, &current, cut)?;
             let (more, stop) = run.continue_flight(
                 continuation,
                 rows,
@@ -131,8 +132,7 @@ pub(super) fn play(
 
 #[derive(Clone)]
 struct Run {
-    state: front_end::State,
-    cartridge: Cartridge,
+    played: runner::Run,
     extra_finished: Vec<u64>,
     format: Format,
     content: Content,
@@ -143,32 +143,75 @@ struct Run {
     controller: Controller,
     queues: Option<Queues>,
     sounds: Vec<[u8; 3]>,
-    video: Option<Box<Video>>,
 }
 
 #[derive(Clone)]
-pub(super) struct LiveCartridge {
-    pub(super) cartridge: Cartridge,
+pub(super) struct SelectedFile {
     pub(super) format: Format,
     selected: Option<Slot>,
     started: RunSnapshot,
 }
 
-impl LiveCartridge {
-    fn new(cartridge: Cartridge, format: Format) -> Result<Self, Outcome> {
-        let selected = cartridge.state.active;
+impl SelectedFile {
+    fn new(cartridge: &Cartridge, format: Format) -> Result<Self, Outcome> {
         let started = cartridge
             .started()
             .cloned()
             .ok_or_else(|| data_failure(None, "Ceres flight requires the selected file"))?;
         Ok(Self {
-            cartridge,
             format,
-            selected,
+            selected: cartridge.state.active,
             started,
         })
     }
 
+    pub(super) fn observe(
+        &self,
+        cartridge: &mut Cartridge,
+        record: &FrameRecord,
+        cut: u64,
+        entered: bool,
+    ) -> Result<(), Outcome> {
+        if entered {
+            cartridge.state = super::flight::restored(
+                &cartridge.state,
+                cut,
+                "Ceres arrival cartridge checkpoint",
+            )?;
+        }
+        self.compare(cartridge, record, cut)
+    }
+
+    fn compare(
+        &self,
+        cartridge: &Cartridge,
+        record: &FrameRecord,
+        cut: u64,
+    ) -> Result<(), Outcome> {
+        if cartridge.state.active != self.selected || cartridge.started() != Some(&self.started) {
+            return Err(Outcome::Difference {
+                cut,
+                field: "save-files.selected-file".into(),
+            });
+        }
+        compare_battery(cartridge, &self.format, record, cut)
+    }
+
+    pub(super) const fn live(self, cartridge: Cartridge) -> LiveCartridge {
+        LiveCartridge {
+            cartridge,
+            file: self,
+        }
+    }
+}
+
+#[derive(Clone)]
+pub(super) struct LiveCartridge {
+    pub(super) cartridge: Cartridge,
+    pub(super) file: SelectedFile,
+}
+
+impl LiveCartridge {
     pub(super) fn observe(
         &mut self,
         record: &FrameRecord,
@@ -176,28 +219,12 @@ impl LiveCartridge {
         frame: save_files::FrameOfWork,
     ) -> Result<(), Outcome> {
         self.cartridge
-            .frame_end(&self.format, frame, super::finished(record))
+            .frame_end(&self.file.format, frame, super::finished(record))
             .map_err(|fault| Outcome::Unsupported {
                 cut: Some(cut),
                 dependency: format!("played cartridge {}", crate::replay::failure_text(&fault)),
             })?;
-        let entered = frame == save_files::FrameOfWork::Flight(save_files::FlightFrame::HandsOn);
-        if entered {
-            self.cartridge.state = super::flight::restored(
-                &self.cartridge.state,
-                cut,
-                "Ceres arrival cartridge checkpoint",
-            )?;
-        }
-        if self.cartridge.state.active != self.selected
-            || self.cartridge.started() != Some(&self.started)
-        {
-            return Err(Outcome::Difference {
-                cut,
-                field: "save-files.selected-file".into(),
-            });
-        }
-        compare_battery(&self.cartridge, &self.format, record, cut)
+        self.file.compare(&self.cartridge, record, cut)
     }
 }
 
@@ -211,6 +238,59 @@ pub(super) fn compare_oam_dma(
             cut,
             field: "video.dma[0]".into(),
         });
+    }
+    Ok(())
+}
+
+fn screens_fault(cut: u64, fault: runner::Fault) -> Outcome {
+    let dependency = match fault {
+        runner::Fault::Boot(fault) => {
+            format!("cartridge startup {}", crate::replay::failure_text(&fault))
+        }
+        runner::Fault::Screens(fault) => {
+            format!("played frame {}", crate::replay::failure_text(&fault))
+        }
+        runner::Fault::Flight(_)
+        | runner::Fault::Sprites(_)
+        | runner::Fault::Cartridge(_)
+        | runner::Fault::OtherStage => {
+            format!("played frame {}", crate::replay::failure_text(&fault))
+        }
+    };
+    Outcome::Unsupported {
+        cut: Some(cut),
+        dependency,
+    }
+}
+
+fn compare_working_profile(
+    cartridge: &Cartridge,
+    record: &FrameRecord,
+    cut: u64,
+) -> Result<(), Outcome> {
+    let Some(run) = cartridge.started() else {
+        return Ok(());
+    };
+    let profile = profile_bytes(&run.profile).map_err(unencodable(Some(cut)))?;
+    if SAMUS_PROFILE.read(&record.wram).ok() != Some(&profile) {
+        return Err(Outcome::Difference {
+            cut,
+            field: "save-files.working-profile".to_owned(),
+        });
+    }
+    Ok(())
+}
+
+fn compare_carried_hardware(
+    state: &front_end::State,
+    cartridge: &Cartridge,
+    format: &Format,
+    record: &FrameRecord,
+    cut: u64,
+) -> Result<(), Outcome> {
+    compare_oam_dma(state.oam_dma(), record, cut)?;
+    if matches!(state, front_end::State::Screens(_)) {
+        compare_battery(cartridge, format, record, cut)?;
     }
     Ok(())
 }
@@ -245,9 +325,12 @@ impl Run {
         let scenes = Scenes::from_rom(&rom, Part::Opening)?;
         let format = Format(assets.save.clone());
         let cartridge = Cartridge::power_on(&format, &battery);
+        let video = Box::new(Video {
+            dma: [DmaChannel::AT_POWER_ON; DMA_CHANNELS],
+            ..Video::default()
+        });
         Ok(Self {
-            state: front_end::State::AT_POWER_ON,
-            cartridge,
+            played: runner::Run::at_power_on(cartridge, video),
             extra_finished: rows.witnesses()?.front_end()?.extra_finished(row).to_vec(),
             format,
             content: Content {
@@ -283,10 +366,6 @@ impl Run {
             controller: Controller::default(),
             queues: None,
             sounds: Vec::new(),
-            video: Some(Box::new(Video {
-                dma: [DmaChannel::AT_POWER_ON; DMA_CHANNELS],
-                ..Video::default()
-            })),
         })
     }
 
@@ -296,8 +375,10 @@ impl Run {
         previous: &FrameRecord,
         record: &FrameRecord,
         cut: u64,
-    ) -> Result<(front_end::ModeKind, Option<Journey>), Outcome> {
-        let before = self.state.clone();
+    ) -> Result<(front_end::ModeKind, Option<Box<front_end::State>>), Outcome> {
+        let (before, cartridge) = self.screens(cut)?;
+        let before = before.clone();
+        let was_started = cartridge.started().is_some();
         let ended = matches!(before, front_end::State::PowerOn(_)) && upload_ended(&record.apu_log);
         let loading = matches!(before, front_end::State::PowerOn(power_on) if power_on.model.stage == PowerOnStage::SoundLoading);
         if ended && !loading {
@@ -332,11 +413,9 @@ impl Run {
         };
         let answers =
             Borrowed::read(began, previous, record).map_err(|outcome| super::at(cut, outcome))?;
-        let was_started = self.cartridge.started().is_some();
-        let report = self
-            .state
-            .step_with_cartridge_report(
-                &mut self.cartridge,
+        let stepped = self
+            .played
+            .step_screens(
                 &self.format,
                 &CartridgeFrame {
                     end: frame,
@@ -346,38 +425,20 @@ impl Run {
                     platform: &answers,
                 },
             )
-            .map_err(|fault| Outcome::Unsupported {
-                cut: Some(cut),
-                dependency: format!("played frame {}", crate::replay::failure_text(&fault)),
-            })?;
-        if matches!(before, front_end::State::PowerOn(_))
-            && matches!(self.state, front_end::State::Screens(_))
+            .map_err(|fault| screens_fault(cut, fault))?;
+        if let Some(booted) = &stepped.booted
+            && NUM_DEMO_SETS.read(&record.wram).ok() != Some(booted.demos.sets())
         {
-            let report =
-                self.cartridge
-                    .boot(&self.format)
-                    .map_err(|fault| Outcome::Unsupported {
-                        cut: Some(cut),
-                        dependency: format!(
-                            "cartridge startup {}",
-                            crate::replay::failure_text(&fault)
-                        ),
-                    })?;
-            if NUM_DEMO_SETS.read(&record.wram).ok() != Some(report.demos.sets()) {
-                return Err(Outcome::Difference {
-                    cut,
-                    field: "save-files.demos".to_owned(),
-                });
-            }
+            return Err(Outcome::Difference {
+                cut,
+                field: "save-files.demos".to_owned(),
+            });
         }
-        self.compare_carried_hardware(record, cut)?;
-        if !was_started {
-            self.compare_working_profile(record, cut)?;
-        }
+        let after = self.compare_hand_on(stepped.left.as_deref(), was_started, record, cut)?;
         if ended {
             self.ended = Some(cut);
         }
-        match (&before, self.state.clone()) {
+        match (&before, after) {
             (front_end::State::PowerOn(before), front_end::State::PowerOn(after)) => {
                 self.compare_power_on(before.model, after.model, record, finished, cut)
             }
@@ -386,46 +447,73 @@ impl Run {
                     self.queues =
                         Some(Queues::read(previous).map_err(|outcome| super::at(cut, outcome))?);
                 }
-                self.sounds
-                    .extend(report.sounds.into_iter().filter_map(screens::sound_code));
+                self.sounds.extend(
+                    stepped
+                        .frame
+                        .sounds
+                        .into_iter()
+                        .filter_map(screens::sound_code),
+                );
                 self.compare_screens(&after, previous, record, finished, cut)
             }
             (front_end::State::Screens(_), front_end::State::PowerOn(_)) => {
                 Err(data_failure(Some(cut), "played front end back at power-on"))
             }
         }?;
-        Ok((report.mode, report.ceres_flight))
+        Ok((stepped.frame.mode, stepped.left))
     }
 
-    fn compare_working_profile(&self, record: &FrameRecord, cut: u64) -> Result<(), Outcome> {
-        let Some(run) = self.cartridge.started() else {
-            return Ok(());
+    fn compare_hand_on(
+        &self,
+        left: Option<&front_end::State>,
+        was_started: bool,
+        record: &FrameRecord,
+        cut: u64,
+    ) -> Result<front_end::State, Outcome> {
+        let (after, cartridge) = match (left, &self.played.stage) {
+            (None, runner::Stage::Screens { state, cartridge }) => (state, cartridge),
+            (
+                Some(left),
+                runner::Stage::Flight(runner::Flight {
+                    cartridge: Some(cartridge),
+                    ..
+                }),
+            ) => (left, cartridge),
+            _ => return Err(data_failure(Some(cut), "played front end hand-on")),
         };
-        let profile = profile_bytes(&run.profile).map_err(unencodable(Some(cut)))?;
-        if SAMUS_PROFILE.read(&record.wram).ok() != Some(&profile) {
-            return Err(Outcome::Difference {
-                cut,
-                field: "save-files.working-profile".to_owned(),
-            });
+        compare_carried_hardware(after, cartridge, &self.format, record, cut)?;
+        if !was_started {
+            compare_working_profile(cartridge, record, cut)?;
         }
-        Ok(())
+        Ok(after.clone())
+    }
+
+    fn screens(&self, cut: u64) -> Result<(&front_end::State, &Cartridge), Outcome> {
+        match &self.played.stage {
+            runner::Stage::Screens { state, cartridge } => Ok((state, cartridge)),
+            runner::Stage::Flight(_) => Err(data_failure(Some(cut), "played front end in flight")),
+        }
     }
 
     fn compare_carried_hardware(&self, record: &FrameRecord, cut: u64) -> Result<(), Outcome> {
-        compare_oam_dma(self.state.oam_dma(), record, cut)?;
-        if matches!(self.state, front_end::State::Screens(_)) {
-            compare_battery(&self.cartridge, &self.format, record, cut)?;
-        }
-        Ok(())
+        let (state, cartridge) = self.screens(cut)?;
+        compare_carried_hardware(state, cartridge, &self.format, record, cut)
     }
 
     fn flight(
-        &mut self,
-        journey: Journey,
+        &self,
+        left: &front_end::State,
         record: &FrameRecord,
         cut: u64,
     ) -> Result<super::flight::Continuation, Outcome> {
-        let front_end::State::Screens(screens) = &self.state else {
+        let runner::Stage::Flight(runner::Flight {
+            cartridge: Some(cartridge),
+            ..
+        }) = &self.played.stage
+        else {
+            return Err(data_failure(Some(cut), "flight hand-on before the flight"));
+        };
+        let front_end::State::Screens(screens) = left else {
             return Err(data_failure(
                 Some(cut),
                 "flight hand-on outside the screens",
@@ -445,8 +533,7 @@ impl Run {
         let (suit, grapple) = crate::replay::appearance::suit_and_grapple(&record.wram)?;
         let carry = super::start::Carried {
             screens: super::start::screens_before(&record.wram)?,
-            play_time: self
-                .cartridge
+            play_time: cartridge
                 .started()
                 .ok_or_else(|| data_failure(None, "selected play time"))?
                 .profile
@@ -468,18 +555,13 @@ impl Run {
                 shake: None,
             },
         };
-        let mut continuation = super::intro::Departure {
+        super::intro::Departure {
             intro: intro.scene.clone(),
             frame: screens.counts.before_room(),
             controller: self.controller,
             carry,
         }
-        .continue_flight(journey, cut)?;
-        if let Some(mut video) = self.video.take() {
-            video.dma[0] = self.state.oam_dma();
-            continuation.video = Some(video);
-        }
-        Ok(continuation)
+        .continue_flight(self.played.clone(), cut)
     }
 
     fn continue_flight(
@@ -490,8 +572,15 @@ impl Run {
         previous: FrameRecord,
         cuts: core::ops::RangeInclusive<u64>,
     ) -> Result<(u64, Stop), Outcome> {
-        let live = LiveCartridge::new(self.cartridge, self.format)?;
-        continuation.through(rows, rom, previous, cuts, Some(live))
+        let runner::Stage::Flight(runner::Flight {
+            cartridge: Some(cartridge),
+            ..
+        }) = &continuation.run.stage
+        else {
+            return Err(data_failure(None, "Ceres flight requires the cartridge"));
+        };
+        let file = SelectedFile::new(cartridge, self.format)?;
+        continuation.through(rows, rom, previous, cuts, Some(file))
     }
 
     fn compare_power_on(

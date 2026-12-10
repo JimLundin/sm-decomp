@@ -120,4 +120,4 @@ pub fn publish(video: &mut Video, report: &FlightReport) -> Result<(), Refusal> 
 }
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

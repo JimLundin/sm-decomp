@@ -52,9 +52,11 @@ Landing Site loader. A late-flight fault delays admission by one work opportunit
 first differ at movie cut 7512.
 
 In the continuous run, replace the routing that looks at the record or tests the adapter's
-internal state. In `crates/verify/src/replay/played/power_on.rs`, `Run::flight` hands off to
-the flight. In `crates/verify/src/replay/played.rs`, `awaits_blank` and `take_departure` switch
-to the departure flow. Keep WRAM
+internal state. Game's `played::power_on::Run` changes from the screens to the flight itself.
+In `crates/verify/src/replay/played/power_on.rs`, `Run::flight` still gathers what the new
+game's start borrows from the record. In `crates/verify/src/replay/played/flight.rs`,
+`new_game` hands the flight on to the rooms. In `crates/verify/src/replay/played.rs`,
+`awaits_blank` and `take_departure` switch to the departure flow. Keep WRAM
 decodes used for comparisons and independent scoped seed admission. `flight::starts` is such a
 seed classifier in `played::play`. A seeded replay can still name its starting scene in the
 adapter. A running scene emits the end report that drives the model.

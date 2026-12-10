@@ -16,7 +16,7 @@ use types::program::{Frames, Program, Step};
 
 const AT: WholePlace = Pair { x: 0, y: 0 };
 
-fn scene() -> Scene {
+pub(in crate::production::played) fn scene() -> Scene {
     Scene {
         origin: AT,
         setup: SceneSetup {
@@ -53,7 +53,7 @@ fn scene() -> Scene {
     }
 }
 
-const CLEAR: FrameEnd = FrameEnd::Finished(MusicReply {
+pub(in crate::production::played) const CLEAR: FrameEnd = FrameEnd::Finished(MusicReply {
     waiting: false,
     set: None,
     track: MusicHeard::Silence,
