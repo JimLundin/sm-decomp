@@ -1,4 +1,4 @@
-from pathlib import Path
+lazy from pathlib import Path
 
 import pytest
 
@@ -16,6 +16,7 @@ from sm_tools.repository.shell.progress import (
     read_owned,
     read_progress,
 )
+from sm_tools.shell.checkout import ROOT
 from sm_tools.shell.repository_data import RepositoryDataError
 
 
@@ -145,9 +146,7 @@ issues = []
 
 
 def test_every_reviewed_admitted_item_names_an_issue() -> None:
-    root = Path(__file__).resolve().parent.parent.parent
-
-    owners = read_owned(root)
+    owners = read_owned(ROOT)
 
     assert owners
     assert all(owner.borrowed or owner.seed_held for owner in owners)
@@ -193,6 +192,4 @@ def test_an_admitted_item_needs_its_kind_of_owner(
 
 
 def test_every_reviewed_masked_field_names_an_issue_or_a_tag() -> None:
-    root = Path(__file__).resolve().parent.parent.parent
-
-    assert read_by_tag(root)
+    assert read_by_tag(ROOT)
