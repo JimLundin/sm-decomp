@@ -69,6 +69,7 @@ from sm_tools.repository.core import rust
 from sm_tools.repository.core.cargo_graph import closure
 from sm_tools.repository.shell.inventory import graph
 from sm_tools.shell import process, repository_data
+from sm_tools.shell.checkout import ROOT
 from sm_tools.shell.engine_runner import (
     messages,
     reported_executable,
@@ -76,7 +77,6 @@ from sm_tools.shell.engine_runner import (
 )
 lazy from sm_tools.repository.core.cargo_graph import Resolved
 
-(ROOT,) = Path(__file__).resolve().parents[5:6]
 REPLAY_PACKAGES = FrozenOrderedSet(("verify",))
 REPLAY_EDGES = FrozenOrderedSet(("normal", "build"))
 REPLAY_CRASH_SIGNALS = (

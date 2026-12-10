@@ -1,5 +1,5 @@
-from pathlib import Path
 lazy from collections.abc import Sequence
+lazy from pathlib import Path
 
 from ordered.types import FrozenList, FrozenOrderedDict
 
@@ -12,6 +12,7 @@ from sm_tools.ci.shell.codebase import (
 )
 from sm_tools.core.engine_runner import Receipt, Result
 from sm_tools.repository.core.data import ReceiptResult, RunnerReceipt
+from sm_tools.shell.checkout import ROOT
 
 REVISION = "0123456789abcdef0123456789abcdef01234567"
 COMMIT = f"https://github.com/JimLundin/sm-decomp/commit/{REVISION}"
@@ -91,8 +92,7 @@ def test_the_section_reads_what_the_runner_writes(tmp_path: Path) -> None:
 def test_the_document_and_the_page_hold_the_same_sections(
     tmp_path: Path,
 ) -> None:
-    root = Path(__file__).resolve().parent.parent.parent.parent
-    markdown = sections(root, None, ())
+    markdown = sections(ROOT, None, ())
 
     written(tmp_path, markdown, '{"tree":{}}')
 

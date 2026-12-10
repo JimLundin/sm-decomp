@@ -42,9 +42,8 @@ from sm_tools.faults.shell.check_mutants import (
     sync_tree,
 )
 from sm_tools.shell import process, repository_data, run
+from sm_tools.shell.checkout import ROOT
 from tests.faults.outcomes import outcome
-
-(ROOT,) = Path(__file__).resolve().parents[3:4]
 
 
 def roster() -> FrozenList[Fault]:

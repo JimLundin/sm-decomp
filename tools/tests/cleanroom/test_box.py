@@ -1,16 +1,13 @@
 import ast
 import sys
-from pathlib import Path
 
 import pytest
 from ordered.types import FrozenList
 
+from sm_tools.shell.checkout import ROOT
 from sm_tools.shell.process import run
 
-BOX = (
-    Path(__file__).resolve().parent.parent.parent
-    / "src/sm_tools/cleanroom/shell/box.py"
-)
+BOX = ROOT / "tools/src/sm_tools/cleanroom/shell/box.py"
 BOX_PYTHON = (3, 12)
 IMPORT_ALONE = """import importlib.util, sys
 spec = importlib.util.spec_from_file_location("box", sys.argv[1])

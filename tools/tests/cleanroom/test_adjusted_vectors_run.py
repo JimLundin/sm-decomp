@@ -1,6 +1,6 @@
 import sys
-from pathlib import Path
 lazy from collections.abc import Callable, Mapping, Sequence
+lazy from pathlib import Path
 
 import pytest
 from checks.runtime.process import run as run_process
@@ -43,13 +43,10 @@ from sm_tools.cleanroom.shell.adjusted_vectors_run import (
 )
 from sm_tools.core.engine_runner import BuildGroup, CargoTarget
 from sm_tools.shell import engine_runner, run_context
+from sm_tools.shell.checkout import ROOT
 from tests.receipts import saved_receipt
 
-FIXTURES = (
-    Path(__file__).resolve().parent.parent.parent
-    / "cleanroom"
-    / "adjusted_vectors_fixtures"
-)
+FIXTURES = ROOT / "tools/cleanroom/adjusted_vectors_fixtures"
 NONE: FrozenList[str] = FrozenList()
 STEP = FrozenOrderedSet(("Step",))
 MARGIN = FrozenOrderedSet(("Margin",))
