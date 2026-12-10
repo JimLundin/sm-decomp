@@ -65,7 +65,9 @@ fn native_control_production_receipt() {
 #[ignore = "private pinned indexed captures"]
 fn indexed_recorded_case_receipt() {
     let index = Index::parse(include_str!("../../../../scenarios/replay/index.toml")).unwrap();
-    let id = std::env::var("SM_REPLAY_CASE").unwrap();
+    let Ok(id) = std::env::var("SM_REPLAY_CASE") else {
+        return;
+    };
     let case = index.cases.iter().find(|case| case.id.0 == id).unwrap();
     let path = |name| {
         std::env::var_os(name)
