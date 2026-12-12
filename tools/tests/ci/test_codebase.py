@@ -1,12 +1,16 @@
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 
-import msgspec
 from ordered.types import FrozenList
+from pydantic import ConfigDict, with_config
+from pydantic.alias_generators import to_camel
+from std.decode import decoded_json
 
 from sm_tools.ci.core.codebase import admitted_markdown, embedded_tree
 from sm_tools.repository.core.data import Admitted
 from sm_tools.repository.core.files import tagged
 from sm_tools.repository.core.progress import by_tag, owned
+from sm_tools.shell import decoding
 lazy from sm_tools.repository.core.files import Counts
 
 type File = tuple[str, int, int, int, int]
@@ -14,14 +18,16 @@ type Directory = Mapping[str, Mapping[str, File] | File]
 FIELDS = ("language", "lines", "code", "comments", "blanks")
 
 
-class Report(msgspec.Struct, frozen=True, rename="camel"):
+@with_config(ConfigDict(alias_generator=to_camel))
+@dataclass(frozen=True, slots=True)
+class Report:
     revision: str
     file_fields: Sequence[str]
     tree: Mapping[str, Directory | File]
 
 
 def decoded(encoded: str) -> Report:
-    return msgspec.json.decode(encoded, type=Report)
+    return decoding.decoded(decoded_json(encoded, schema=Report), "report")
 
 
 def tree(measurements: Mapping[str, tuple[str, Counts]]) -> str:

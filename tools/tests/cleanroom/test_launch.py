@@ -1,35 +1,44 @@
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
-import msgspec
+from std.decode import decoded_json, decoded_toml
+from std.schema import JsonValue
 lazy import pytest
 
 from sm_tools.cleanroom.core.confine import Role
 from sm_tools.cleanroom.shell.cleanroom import USAGE, main
 from sm_tools.cleanroom.shell.launch import CONFINED, Confined, settings
 from sm_tools.shell.checkout import ROOT
+from sm_tools.shell.decoding import decoded
 
 WORKTREE = Path("/lanes/world-doors-r2")
 
-type Section = Mapping[str, object]
+type Section = Mapping[str, JsonValue]
 
 
-class Permissions(msgspec.Struct, frozen=True):
+@dataclass(frozen=True, slots=True)
+class Permissions:
     deny: Sequence[str]
 
 
-class Written(msgspec.Struct, frozen=True):
+@dataclass(frozen=True, slots=True)
+class Written:
     permissions: Permissions
 
 
 def written(role: Role) -> bytes:
     path = Path(ROOT, CONFINED)
-    confined = msgspec.toml.decode(path.read_bytes(), type=Confined)
+    text = path.read_text(encoding="utf-8")
+    confined = decoded(decoded_toml(text, schema=Confined), str(path))
     return settings(confined, role, WORKTREE)
 
 
 def denied(role: Role) -> Sequence[str]:
-    return msgspec.json.decode(written(role), type=Written).permissions.deny
+    found = decoded(
+        decoded_json(written(role).decode(), schema=Written), "settings"
+    )
+    return found.permissions.deny
 
 
 def read_rule(path: str) -> str:
@@ -64,8 +73,9 @@ def test_both_roles_lose_the_web_and_the_git_history() -> None:
 
 
 def test_the_sandbox_holds_the_denies_for_every_command() -> None:
-    found = msgspec.json.decode(
-        written(Role.IMPLEMENTER), type=Mapping[str, Section]
+    text = written(Role.IMPLEMENTER).decode()
+    found = decoded(
+        decoded_json(text, schema=Mapping[str, Section]), "settings"
     )
 
     match found:

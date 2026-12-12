@@ -135,7 +135,7 @@ def test_the_ledger_matches_the_code_and_only_shrinks() -> None:
 def test_the_written_ledger_counts_each_module_including_zero() -> None:
     text = game_boundary.written(found(played=(3, 9), fade=()))
     assert boundary_command.parsed(text) == ledger(fade=0, played=2)
-    with pytest.raises(Exception, match="leaks"):
+    with pytest.raises(ValueError, match="Invalid data for dict"):
         _ = boundary_command.parsed(
             f'["{PLAYED}"]\ndecisions = 2\nleaks = []\n'
         )

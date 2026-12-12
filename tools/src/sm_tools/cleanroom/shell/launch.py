@@ -1,22 +1,29 @@
+import json
 import shlex
+from dataclasses import dataclass
 from pathlib import Path
 lazy from collections.abc import Sequence
 
-import msgspec
 from ordered.types import FrozenList
+from std.decode import closed_record, decoded_toml
 
 from sm_tools.cleanroom.core.confine import Role, deny_rules
 from sm_tools.lane.shell.worktree import add_lane
+from sm_tools.shell.decoding import decoded
 
 CONFINED = Path("tools/cleanroom/confined.toml")
 TOOLCHAIN = ("~/.cargo", "~/.rustup")
 
 
-class RoleDenial(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
+@closed_record
+@dataclass(frozen=True, slots=True)
+class RoleDenial:
     deny: Sequence[str]
 
 
-class Confined(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
+@closed_record
+@dataclass(frozen=True, slots=True)
+class Confined:
     shared: Sequence[str]
     commands: Sequence[str]
     implementer: RoleDenial
@@ -34,21 +41,25 @@ def denied(confined: Confined, role: Role) -> FrozenList[str]:
 
 def settings(confined: Confined, role: Role, worktree: Path) -> bytes:
     rules = deny_rules(str(worktree), denied(confined, role), confined.commands)
-    return msgspec.json.encode({
-        "permissions": {
-            "deny": list(rules),
-            "defaultMode": "acceptEdits",
-            "blockReadsOutsideWorkingDirectories": True,
-            "blockWritesOutsideWorkingDirectories": True,
+    return json.dumps(
+        {
+            "permissions": {
+                "deny": list(rules),
+                "defaultMode": "acceptEdits",
+                "blockReadsOutsideWorkingDirectories": True,
+                "blockWritesOutsideWorkingDirectories": True,
+            },
+            "sandbox": {
+                "enabled": True,
+                "failIfUnavailable": True,
+                "allowUnsandboxedCommands": False,
+                "autoAllowBashIfSandboxed": True,
+                "filesystem": {"allowRead": list(TOOLCHAIN)},
+            },
         },
-        "sandbox": {
-            "enabled": True,
-            "failIfUnavailable": True,
-            "allowUnsandboxedCommands": False,
-            "autoAllowBashIfSandboxed": True,
-            "filesystem": {"allowRead": list(TOOLCHAIN)},
-        },
-    })
+        ensure_ascii=False,
+        separators=(",", ":"),
+    ).encode()
 
 
 def settings_path(worktree: Path) -> Path:
@@ -56,7 +67,8 @@ def settings_path(worktree: Path) -> Path:
 
 
 def write_settings(role: Role, worktree: Path) -> Path:
-    confined = msgspec.toml.decode(CONFINED.read_bytes(), type=Confined)
+    text = CONFINED.read_text(encoding="utf-8")
+    confined = decoded(decoded_toml(text, schema=Confined), str(CONFINED))
     written = settings_path(worktree)
     _ = written.write_bytes(settings(confined, role, worktree))
     return written

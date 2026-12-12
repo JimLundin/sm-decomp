@@ -2,18 +2,23 @@ import csv
 import io
 import shutil
 import tempfile
+from dataclasses import dataclass
 from pathlib import Path
-lazy from collections.abc import Sequence
+from typing import Annotated
+lazy from collections.abc import Mapping, Sequence
 
-import msgspec
 from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from pydantic import BeforeValidator, ConfigDict, with_config
+from pydantic.alias_generators import to_pascal
 from standards_rust.gates.rust import read_metadata
 from standards_rust.rules.cargo import relative, workspace
+from std.decode import validated
 lazy from standards_rust.rules.cargo import CargoMetadata
 
 from sm_tools.lane.shell.worktree import standards
-from sm_tools.repository.core.cargo_graph import read_graph
 from sm_tools.repository.core.files import pinned, tagged, wrong_scc
+from sm_tools.repository.core.cargo_graph import read_graph
+from sm_tools.shell.decoding import decoded
 from sm_tools.shell.process import run
 lazy from sm_tools.repository.core.cargo_graph import Graph
 lazy from sm_tools.repository.core.files import Counts, Repository
@@ -33,13 +38,22 @@ SCC_OPTIONS = FrozenList((
 ))
 
 
-class SccRow(msgspec.Struct, frozen=True, rename="pascal"):
+type Count = Annotated[int, BeforeValidator(int)]
+
+
+@with_config(ConfigDict(alias_generator=to_pascal))
+@dataclass(frozen=True, slots=True)
+class SccRow:
     language: str
     provider: str
-    lines: int
-    code: int
-    comments: int
-    blanks: int
+    lines: Count
+    code: Count
+    comments: Count
+    blanks: Count
+
+
+def scc_row(line: Mapping[str, str]) -> SccRow:
+    return decoded(validated(line, schema=SccRow), "scc")
 
 
 def output(command: Sequence[str], root: Path) -> str:
@@ -83,7 +97,7 @@ def measured(
         csv_text = output((scc, *SCC_OPTIONS, "--", *arguments), root)
     rows: list[tuple[str, tuple[str, Counts]]] = []
     for line in csv.DictReader(io.StringIO(csv_text)):
-        row = msgspec.convert(line, type=SccRow, strict=False)
+        row = scc_row(line)
         path, language = row.provider, row.language
         counts: Counts = {
             "lines": row.lines,

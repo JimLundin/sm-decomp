@@ -8,7 +8,6 @@ import re
 import signal
 import sys
 import time
-import tomllib
 from collections.abc import (
     Callable,
     Generator,
@@ -20,10 +19,13 @@ from collections.abc import (
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
-from typing import Annotated, Literal
+from typing import Annotated
 
-import msgspec
 from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from pydantic import Field
+from std.decode import closed_record, decoded_toml
+from std.result import Ok
+lazy from std.schema import TomlValue
 
 from sm_tools.ci.shell.replay_data import check_cache, supplied
 from sm_tools.core.engine_runner import BuildError, CargoTarget, failed_line
@@ -70,6 +72,7 @@ from sm_tools.repository.core.cargo_graph import closure
 from sm_tools.repository.shell.inventory import graph
 from sm_tools.shell import process, repository_data
 from sm_tools.shell.checkout import ROOT
+from sm_tools.shell.decoding import decoded
 from sm_tools.shell.engine_runner import (
     messages,
     reported_executable,
@@ -96,8 +99,13 @@ REPLAY_SOURCES = ("SM_ROM", "SM_CACHE", "SM_AUDIO_NATIVE")
 type Listing = Callable[[Path], FrozenOrderedSet[Path]]
 
 
-class FaultRow(msgspec.Struct, forbid_unknown_fields=True):
-    name: Annotated[str, msgspec.Meta(min_length=1)]
+type Named = Annotated[str, Field(min_length=1)]
+
+
+@closed_record
+@dataclass(frozen=True, slots=True)
+class FaultRow:
+    name: Named
     responsibility: str
     file: str
     before: str
@@ -106,35 +114,34 @@ class FaultRow(msgspec.Struct, forbid_unknown_fields=True):
     rule: str | None = None
 
 
-class FaultDocument(msgspec.Struct, frozen=True):
-    fault: Annotated[Sequence[FaultRow], msgspec.Meta(min_length=1)]
+@dataclass(frozen=True, slots=True)
+class FaultDocument:
+    fault: Annotated[Sequence[FaultRow], Field(min_length=1)]
     runtime_callers: Mapping[
-        str,
-        Annotated[
-            Sequence[Annotated[str, msgspec.Meta(min_length=1)]],
-            msgspec.Meta(min_length=1),
-        ],
+        str, Annotated[Sequence[Named], Field(min_length=1)]
     ] = FrozenOrderedDict[str, Sequence[str]]()
 
 
-class ReplayOutcome(msgspec.Struct, frozen=True):
+@dataclass(frozen=True, slots=True)
+class ReplayOutcome:
     status: str
 
 
-class ReplayCaseRow(msgspec.Struct, frozen=True):
+@dataclass(frozen=True, slots=True)
+class ReplayCaseRow:
     id: str
     outcome: ReplayOutcome
 
 
-class ReplayReceipt(msgspec.Struct, frozen=True):
-    format: Literal[1]
-    cases: Annotated[
-        Sequence[ReplayCaseRow], msgspec.Meta(min_length=1, max_length=1)
-    ]
+@dataclass(frozen=True, slots=True)
+class ReplayReceipt:
+    format: Annotated[int, Field(ge=1, le=1)]
+    cases: Annotated[Sequence[ReplayCaseRow], Field(min_length=1, max_length=1)]
 
 
-class RawReceipt(msgspec.Struct, frozen=True):
-    cases: Sequence[Mapping[str, object]]
+@dataclass(frozen=True, slots=True)
+class RawReceipt:
+    cases: Sequence[Mapping[str, TomlValue]]
 
 
 PLAYED_STATUS = re.compile(r"(?: stop=At\(|^replay: played: )(\w+) ")
@@ -142,10 +149,8 @@ WORD_START = re.compile(r"(?<!^)(?=[A-Z])")
 
 
 def fault_manifest(source: str) -> Manifest:
+    data = decoded(decoded_toml(source, schema=FaultDocument), MANIFEST)
     try:
-        data = msgspec.convert(
-            tomllib.loads(source), type=FaultDocument, strict=True
-        )
         roster = FrozenList(
             Fault(
                 row.name,
@@ -206,16 +211,18 @@ def receipt(output: str, case: str) -> Receipt | None:
         start = output.find(prefix)
         if start < 0:
             continue
-        try:
-            parsed = tomllib.loads(output[start:].removeprefix("replay: "))
-            [observed] = msgspec.convert(
-                parsed, type=ReplayReceipt, strict=True
-            ).cases
-            [raw] = msgspec.convert(parsed, type=RawReceipt, strict=True).cases
-        except ValueError:
-            continue
-        if observed.id == case:
-            return receipt_of(raw, observed.outcome.status)
+        text = output[start:].removeprefix("replay: ")
+        match (
+            decoded_toml(text, schema=ReplayReceipt),
+            decoded_toml(text, schema=RawReceipt),
+        ):
+            case (
+                Ok(ReplayReceipt(cases=[observed])),
+                Ok(RawReceipt([raw])),
+            ) if observed.id == case:
+                return receipt_of(raw, observed.outcome.status)
+            case _:
+                pass
     return None
 
 

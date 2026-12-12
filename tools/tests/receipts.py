@@ -1,16 +1,23 @@
+from dataclasses import dataclass
 lazy from collections.abc import Mapping, Sequence
 lazy from pathlib import Path
 
-import msgspec
+from std.decode import closed_record, decoded_toml
+
+from sm_tools.shell.decoding import decoded
 
 
-class SavedResult(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
+@closed_record
+@dataclass(frozen=True, slots=True)
+class SavedResult:
     name: str
     outcome: str
     receipts: Sequence[str]
 
 
-class SavedReceipt(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
+@closed_record
+@dataclass(frozen=True, slots=True)
+class SavedReceipt:
     revision: str
     selection: str
     passed: bool
@@ -19,17 +26,21 @@ class SavedReceipt(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
     job: Sequence[SavedResult] = ()
 
 
-class WitnessRow(msgspec.Struct, frozen=True):
+@dataclass(frozen=True, slots=True)
+class WitnessRow:
     outcome: str
 
 
-class WitnessDetail(msgspec.Struct, frozen=True):
+@dataclass(frozen=True, slots=True)
+class WitnessDetail:
     witness: Sequence[WitnessRow]
 
 
 def saved_receipt(path: Path) -> SavedReceipt:
-    return msgspec.toml.decode(path.read_bytes(), type=SavedReceipt)
+    text = path.read_text(encoding="utf-8")
+    return decoded(decoded_toml(text, schema=SavedReceipt), str(path))
 
 
 def witness_detail(path: Path) -> WitnessDetail:
-    return msgspec.toml.decode(path.read_bytes(), type=WitnessDetail)
+    text = path.read_text(encoding="utf-8")
+    return decoded(decoded_toml(text, schema=WitnessDetail), str(path))

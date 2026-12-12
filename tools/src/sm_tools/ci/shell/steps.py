@@ -2,11 +2,15 @@ import io
 import os
 import sys
 import zipfile
+from dataclasses import dataclass
 from pathlib import Path
 lazy from collections.abc import Sequence
 
-import msgspec
 from ordered.types import FrozenList
+from pydantic import ConfigDict, with_config
+from pydantic.alias_generators import to_camel
+from std.decode import decoded_json
+from std.result import Err, Ok
 
 from sm_tools.ci.core.steps import (
     LANGUAGES,
@@ -27,29 +31,35 @@ from sm_tools.ci.core.steps import (
     verify_error,
 )
 from sm_tools.ci.shell.replay_data import supplied
+from sm_tools.shell.decoding import decoded
 from sm_tools.shell.process import checked, logged, run
 
 STEP = "step"
 VERIFY = "--verify"
 
 
-class CacheRecord(msgspec.Struct, frozen=True, rename="camel"):
+@with_config(ConfigDict(alias_generator=to_camel))
+@dataclass(frozen=True, slots=True)
+class CacheRecord:
     id: int
     key: str
     created_at: str
 
 
-class RunRecord(msgspec.Struct, frozen=True):
+@dataclass(frozen=True, slots=True)
+class RunRecord:
     head_branch: str | None = None
 
 
-class ArtifactRecord(msgspec.Struct, frozen=True):
+@dataclass(frozen=True, slots=True)
+class ArtifactRecord:
     id: int
     expired: bool = False
     workflow_run: RunRecord = RunRecord()
 
 
-class ArtifactListing(msgspec.Struct, frozen=True):
+@dataclass(frozen=True, slots=True)
+class ArtifactListing:
     artifacts: Sequence[ArtifactRecord] = ()
 
 
@@ -67,10 +77,11 @@ def appended(name: str, text: str) -> None:
 
 
 def unit_of(line: str) -> Unit | None:
-    try:
-        return msgspec.json.decode(line, type=Unit)
-    except msgspec.DecodeError:
-        return None
+    match decoded_json(line, schema=Unit):
+        case Ok(unit):
+            return unit
+        case Err():
+            return None
 
 
 def units(log: str) -> FrozenList[Unit]:
@@ -145,10 +156,10 @@ def api(path: str, *arguments: str) -> bytes:
 
 
 def artifacts(listing: bytes) -> FrozenList[Artifact]:
-    decoded = msgspec.json.decode(listing, type=ArtifactListing)
+    found = decoded_json(listing.decode(), schema=ArtifactListing)
     return FrozenList(
         Artifact(found.id, found.expired, found.workflow_run.head_branch)
-        for found in decoded.artifacts
+        for found in decoded(found, "gh api").artifacts
     )
 
 
@@ -173,9 +184,10 @@ def current() -> int:
 
 
 def caches(listing: bytes) -> FrozenList[Cache]:
-    decoded = msgspec.json.decode(listing, type=Sequence[CacheRecord])
+    listed = decoded_json(listing.decode(), schema=Sequence[CacheRecord])
     return FrozenList(
-        Cache(found.id, found.key, found.created_at) for found in decoded
+        Cache(found.id, found.key, found.created_at)
+        for found in decoded(listed, "gh cache list")
     )
 
 

@@ -1,6 +1,6 @@
 lazy from pathlib import Path
 
-import msgspec
+from std.decode import decoded_toml
 
 from sm_tools.ci.core import literals as core
 from sm_tools.ci.shell.game_source import (
@@ -10,14 +10,13 @@ from sm_tools.ci.shell.game_source import (
     printed,
     working_files,
 )
+from sm_tools.shell.decoding import decoded
 
 
 def check(root: Path, commit: str) -> int:
-    ledger = msgspec.toml.decode(
-        (root / core.LEDGER).read_bytes(),
-        type=dict[str, dict[str, dict[str, int]]],
-        strict=True,
-    )
+    text = (root / core.LEDGER).read_text(encoding="utf-8")
+    found = decoded_toml(text, schema=dict[str, dict[str, dict[str, int]]])
+    ledger = decoded(found, core.LEDGER)
     return printed(
         core.findings(
             core.sightings(working_files(root)),

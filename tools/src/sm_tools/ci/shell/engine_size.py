@@ -1,7 +1,7 @@
 import sys
 from pathlib import Path
 
-import msgspec
+from std.decode import decoded_toml
 
 from sm_tools.ci.core.engine_size import (
     Elf,
@@ -12,6 +12,7 @@ from sm_tools.ci.core.engine_size import (
     sizes,
     with_rust_names,
 )
+from sm_tools.shell.decoding import decoded
 from sm_tools.shell.process import CommandError, checked, run
 
 BUILD = ("cargo", "build", "--locked", "-q", "--release", "-p", "app")
@@ -42,9 +43,10 @@ def read_elf(binary: Path) -> Elf:
 
 def recorded(baseline: Path, current: Sizes, *, write: bool) -> Sizes:
     if write:
-        _ = baseline.write_bytes(msgspec.toml.encode(current))
+        _ = baseline.write_text(current.toml(), encoding="utf-8")
         return current
-    return msgspec.toml.decode(baseline.read_bytes(), type=Sizes)
+    found = decoded_toml(baseline.read_text(encoding="utf-8"), schema=Sizes)
+    return decoded(found, str(baseline))
 
 
 def engine_report(binary: Path, baseline: Path, *, write: bool) -> str:
@@ -59,7 +61,7 @@ def build_report(*, write: bool) -> int:
 def printed(*, write: bool) -> int:
     try:
         print(engine_report(BINARY, BASELINE, write=write), end="")
-    except (OSError, ValueError, CommandError, msgspec.MsgspecError) as error:
+    except (OSError, ValueError, CommandError) as error:
         print(f"engine-size: {error}", file=sys.stderr)
         return 1
     return 0

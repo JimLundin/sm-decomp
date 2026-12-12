@@ -630,6 +630,7 @@ dependencies = [
     { name = "markdown-it-py" },
     { name = "msgspec" },
     { name = "ordered" },
+    { name = "std" },
     { name = "tree-sitter" },
     { name = "tree-sitter-rust" },
 ]
@@ -652,6 +653,7 @@ requires-dist = [
     { name = "markdown-it-py", specifier = "==4.3.0" },
     { name = "msgspec", specifier = "==0.23.0" },
     { name = "ordered", git = "https://github.com/JimLundin/standards?subdirectory=python%2Fordered&rev=3c3260440e76e3d47e0dfdd7efc42a8c65913db1" },
+    { name = "std", git = "https://github.com/orchestra-dev/std.git?rev=bce5db63c8cb273dd169c6137eda066ac2e9b87c" },
     { name = "tree-sitter", specifier = "==0.27.0" },
     { name = "tree-sitter-rust", specifier = "==0.24.2" },
 ]
@@ -704,6 +706,14 @@ source = { git = "https://github.com/JimLundin/standards?subdirectory=packages%2
 dependencies = [
     { name = "checks" },
     { name = "ordered" },
+]
+
+[[package]]
+name = "std"
+version = "0.1.0"
+source = { git = "https://github.com/orchestra-dev/std.git?rev=bce5db63c8cb273dd169c6137eda066ac2e9b87c#bce5db63c8cb273dd169c6137eda066ac2e9b87c" }
+dependencies = [
+    { name = "pydantic" },
 ]
 
 [[package]]

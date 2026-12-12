@@ -4,8 +4,8 @@ lazy from pathlib import Path
 
 import pytest
 from checks.runtime.process import run as run_process
-from msgspec.json import decode
 from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.decode import decoded_json
 lazy from checks.runtime.process import ProcessResult
 
 from sm_tools.cleanroom.core.adjusted_vectors_run import (
@@ -44,6 +44,7 @@ from sm_tools.cleanroom.shell.adjusted_vectors_run import (
 from sm_tools.core.engine_runner import BuildGroup, CargoTarget
 from sm_tools.shell import engine_runner, run_context
 from sm_tools.shell.checkout import ROOT
+from sm_tools.shell.decoding import decoded
 from tests.receipts import saved_receipt
 
 FIXTURES = ROOT / "tools/cleanroom/adjusted_vectors_fixtures"
@@ -160,7 +161,8 @@ def fake_test(
 def receipts(receipt: Path) -> FrozenList[tuple[FrozenList[str], str]]:
     found: list[tuple[FrozenList[str], str]] = []
     for line in receipt.read_text(encoding="utf-8").splitlines():
-        arguments, text = decode(line, type=tuple[list[str], str])
+        listed = decoded_json(line, schema=tuple[list[str], str])
+        arguments, text = decoded(listed, str(receipt))
         found.append((FrozenList(arguments), text))
     return FrozenList(found)
 

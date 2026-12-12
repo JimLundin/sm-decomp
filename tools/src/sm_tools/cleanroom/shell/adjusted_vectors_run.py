@@ -10,8 +10,9 @@ from pathlib import Path
 from typing import Annotated, NotRequired, TypedDict, cast
 lazy from collections.abc import Callable, Mapping, Sequence
 
-import msgspec
 from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from pydantic import Field
+from std.decode import validated
 
 from sm_tools.cleanroom.core.adjusted_vectors_run import (
     CLEAN_CRATES,
@@ -44,13 +45,14 @@ from sm_tools.cleanroom.core.adjusted_vectors_run import (
 )
 from sm_tools.core.engine_runner import BuildContext, BuildRequest, CargoTarget
 from sm_tools.shell import engine_runner, process, repository_data, run_context
+from sm_tools.shell.decoding import decoded
 from sm_tools.shell.engine_runner import Job, JobResult
 
 RULES_TABLE = "[vector.rules]"
 VECTOR_TABLE = "[[vector]]"
 INLINE_RULES = re.compile(r"rules\s*=")
 VECTOR_ID = re.compile(r'^(id\s*=\s*)"[^"]*"')
-SELECTION = r"\A[A-Za-z_][A-Za-z_0-9]*(?:::[A-Za-z_][A-Za-z_0-9]*)*\Z"
+SELECTION = r"\A[A-Za-z_][A-Za-z_0-9]*(?:::[A-Za-z_][A-Za-z_0-9]*)*\z"
 
 type TomlValue = (
     str
@@ -78,37 +80,26 @@ def parsed(text: str, what: str) -> TomlTable:
 class VectorRow(TypedDict, total=False):
     id: str
     entries: Sequence[str]
-    rules: Mapping[str, object]
+    rules: Mapping[str, TomlValue]
 
 
 class VectorDocument(TypedDict):
     vector: NotRequired[Sequence[VectorRow]]
 
 
+def converted[T](value: object, schema: type[T], origin: str) -> T:
+    return decoded(validated(value, schema=schema), origin, CannotProbeError)
+
+
 def vectors(text: str) -> FrozenList[TomlTable]:
     rows = parsed(text, "the vector file").get("vector", [])
-    try:
-        return FrozenList(
-            cast(
-                "list[TomlTable]",
-                msgspec.convert(
-                    rows, type=list[dict[str, object]], strict=True
-                ),
-            )
-        )
-    except msgspec.ValidationError as error:
-        message = f"the vector file: {error}"
-        raise CannotProbeError(message) from error
+    return FrozenList(converted(rows, list[TomlTable], "the vector file"))
 
 
 def candidates(text: str) -> FrozenList[Candidate]:
-    try:
-        document = msgspec.convert(
-            parsed(text, "the vector file"), type=VectorDocument, strict=True
-        )
-    except msgspec.ValidationError as error:
-        message = f"the vector file: {error}"
-        raise CannotProbeError(message) from error
+    document = converted(
+        parsed(text, "the vector file"), VectorDocument, "the vector file"
+    )
     return FrozenList(
         Candidate(
             index,
@@ -194,12 +185,8 @@ def renamed(lines: Sequence[str], probe_id: str) -> FrozenList[str]:
 
 
 def rules_of(row: TomlTable) -> TomlTable:
-    return cast(
-        "TomlTable",
-        msgspec.convert(
-            row.get("rules", {}), type=dict[str, object], strict=True
-        ),
-    )
+    found = validated(row.get("rules", {}), schema=dict[str, TomlValue])
+    return decoded(found, "the vector rules")
 
 
 def remaining_rules(
@@ -294,7 +281,7 @@ def probe(
 
 
 class ProbeSelection(TypedDict):
-    test: Annotated[str, msgspec.Meta(pattern=SELECTION)]
+    test: Annotated[str, Field(pattern=SELECTION)]
 
 
 class Reviewed(TypedDict):
@@ -303,15 +290,13 @@ class Reviewed(TypedDict):
 
 
 def reviewed(text: str | None, domain: str) -> Reviewed | None:
-    if text is None:
-        return None
-    try:
-        return msgspec.convert(
-            parsed(text, f"{domain}: {domain}.toml"), type=Reviewed, strict=True
+    return (
+        converted(
+            parsed(text, f"{domain}: {domain}.toml"), Reviewed, f"{domain}.toml"
         )
-    except msgspec.ValidationError as error:
-        message = f"{domain}.toml: {error}"
-        raise CannotProbeError(message) from error
+        if text is not None
+        else None
+    )
 
 
 def rule_owners(

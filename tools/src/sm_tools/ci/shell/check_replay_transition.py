@@ -1,13 +1,15 @@
 import argparse
 import hashlib
 import sys
-import tomllib
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Literal
 lazy from collections.abc import Mapping, Sequence
 
-import msgspec
 from ordered.types import FrozenList
+from pydantic import Field
+from std.decode import decoded_toml, validated
+from std.schema import TomlValue
 
 from sm_tools.ci.core.check_replay_transition import (
     DESCRIPTION,
@@ -23,41 +25,47 @@ from sm_tools.ci.core.check_replay_transition import (
     validate,
 )
 from sm_tools.shell.checkout import ROOT
+from sm_tools.shell.decoding import decoded
 from sm_tools.shell.repository_data import baseline
 lazy from sm_tools.repository.core.data import BaselineCase
 
-SHA256 = r"\A[0-9a-f]{64}\Z"
+type Sha256 = Annotated[str, Field(pattern=r"\A[0-9a-f]{64}\z")]
 
 
 class Arguments(argparse.Namespace):
     root: Path = ROOT
 
 
-class SnapshotRow(msgspec.Struct, frozen=True):
+@dataclass(frozen=True, slots=True)
+class SnapshotRow:
     path: str
     text: str
-    sha256: Annotated[str, msgspec.Meta(pattern=SHA256)]
+    sha256: Sha256
     noncomment_lines: int
 
 
-class HistoricalRow(msgspec.Struct, frozen=True):
+@dataclass(frozen=True, slots=True)
+class HistoricalRow:
     source_path: str
     identity: str
-    source_sha256: Annotated[str, msgspec.Meta(pattern=SHA256)]
+    source_sha256: Sha256
     before_values: Sequence[int]
 
 
-class RequirementRow(HistoricalRow, frozen=True):
+@dataclass(frozen=True, slots=True)
+class RequirementRow(HistoricalRow):
     meaning: str
 
 
-class PriorDocument(msgspec.Struct, frozen=True):
+@dataclass(frozen=True, slots=True)
+class PriorDocument:
     source: str
     snapshot: Sequence[SnapshotRow]
     requirement: Sequence[RequirementRow] = ()
 
 
-class ClaimRow(HistoricalRow, frozen=True):
+@dataclass(frozen=True, slots=True)
+class ClaimRow(HistoricalRow):
     disposition: str
     reason: str
     witness_case_ids: Sequence[str]
@@ -65,66 +73,59 @@ class ClaimRow(HistoricalRow, frozen=True):
     test_ids: Sequence[str] = ()
 
 
-class CheckRow(msgspec.Struct, frozen=True):
+@dataclass(frozen=True, slots=True)
+class CheckRow:
     id: str
     status: str
-    receipt_sha256: Annotated[str, msgspec.Meta(pattern=SHA256)]
+    receipt_sha256: Sha256
 
 
-class TransitionDocument(msgspec.Struct, frozen=True):
-    format: Literal[1]
+@dataclass(frozen=True, slots=True)
+class TransitionDocument:
+    format: Annotated[int, Field(ge=1, le=1)]
     source: str
     status: Literal["reviewed"]
-    review_sha256: Annotated[str, msgspec.Meta(pattern=SHA256)]
+    review_sha256: Sha256
     claim: Sequence[ClaimRow]
     development_check: Sequence[CheckRow] = ()
 
 
-def decoded[T](path: str, source: str, schema: type[T]) -> T:
-    try:
-        return msgspec.convert(tomllib.loads(source), type=schema, strict=True)
-    except (ValueError, TypeError) as error:
-        message = f"{path}: {error}"
-        raise ValueError(message) from error
+def document[T](path: str, source: str, schema: type[T]) -> T:
+    return decoded(decoded_toml(source, schema=schema), path)
 
 
 def snapshot_entries(
-    fields: Mapping[str, object], prefix: str
+    fields: Mapping[str, TomlValue], prefix: str
 ) -> FrozenList[Entry]:
     entries: list[Entry] = []
     for name, value in fields.items():
         identity = f"{prefix}{name}"
-        if isinstance(value, dict):
-            table = msgspec.convert(value, type=dict[str, object], strict=True)
-            entries.extend(snapshot_entries(table, f"{identity}."))
+        if isinstance(value, Mapping):
+            entries.extend(snapshot_entries(value, f"{identity}."))
         else:
-            try:
-                count = msgspec.convert(value, type=int, strict=True)
-            except msgspec.ValidationError as error:
-                message = f"{identity}: {error}"
-                raise ValueError(message) from error
+            count = decoded(validated(value, schema=int), identity)
             entries.append((identity, FrozenList((count,))))
     return FrozenList(entries)
 
 
 def toml_entries(path: str, source: str) -> FrozenList[Entry]:
-    values = decoded(path, source, dict[str, object])
+    values = document(path, source, dict[str, TomlValue])
     try:
         listed = values.get("row")
         if listed is not None:
-            rows = msgspec.convert(
-                listed, type=list[dict[str, object]], strict=True
+            rows = decoded(
+                validated(listed, schema=list[dict[str, TomlValue]]), "row"
             )
             return FrozenList(
                 entry
                 for row in rows
                 for entry in snapshot_entries(
                     {key: value for key, value in row.items() if key != "row"},
-                    f"{msgspec.convert(row.get('row'), type=str, strict=True)}/",
+                    f"{decoded(validated(row.get('row'), schema=str), 'row')}/",
                 )
             )
-        tables = msgspec.convert(
-            values, type=dict[str, dict[str, object]], strict=True
+        tables = decoded(
+            validated(values, schema=dict[str, dict[str, TomlValue]]), "table"
         )
         return FrozenList(
             entry
@@ -204,7 +205,7 @@ def historical_claim(row: HistoricalRow) -> HistoricalClaim:
 
 
 def prior_claims(path: str, source: str) -> PriorClaims:
-    values = decoded(path, source, PriorDocument)
+    values = document(path, source, PriorDocument)
     return PriorClaims(
         values.source,
         FrozenList(snapshot(row) for row in values.snapshot),
@@ -216,7 +217,7 @@ def prior_claims(path: str, source: str) -> PriorClaims:
 
 
 def transition_ledger(path: str, source: str) -> Transition:
-    values = decoded(path, source, TransitionDocument)
+    values = document(path, source, TransitionDocument)
     return Transition(
         values.source,
         FrozenList(

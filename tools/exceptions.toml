@@ -4,11 +4,6 @@ rule = "print"
 reason = "the content shell tells the operator when the pinned ROM is missing"
 
 [[exception]]
-path = "src/sm_tools/ci/shell/check_replay_transition.py"
-rule = "banned-api"
-reason = "the replay transition check's shell reads the three ledger files and writes the core's verdict to stdout or stderr"
-
-[[exception]]
 path = "src/sm_tools/ci/shell/volume.py"
 rule = "print"
 reason = "the volume shell prints the core's report and its usage"
@@ -107,11 +102,6 @@ reason = "runs the Rust runner, cargo and du with fixed arguments to build the s
 path = "src/sm_tools/lane/shell/worktree.py"
 rule = "start-process-with-partial-path"
 reason = "runs uv, cargo, du and gh by name from PATH, as the owner's shell does"
-
-[[exception]]
-path = "src/sm_tools/faults/shell/check_mutants.py"
-rule = "banned-api"
-reason = "the fault runner's shell reads argv, the environment and the clock, and writes the build's errors to stderr for the core"
 
 [[exception]]
 path = "src/sm_tools/faults/shell/check_mutants.py"
@@ -235,13 +225,13 @@ names = [
     "TransitionDocument.format",
     "TransitionDocument.review_sha256",
 ]
-reason = "msgspec reads the historical claims and transition ledger through these schema fields"
+reason = "the decoder reads the historical claims and transition ledger through these schema fields"
 
 [[exception]]
 path = "src/sm_tools/faults/shell/check_mutants.py"
 rule = "unused"
 names = ["ReplayReceipt.format"]
-reason = "msgspec reads these schema fields to check the fault manifest and replay receipt"
+reason = "the decoder reads these schema fields to check the fault manifest and replay receipt"
 
 [[exception]]
 path = "src/sm_tools/shell/run.py"
