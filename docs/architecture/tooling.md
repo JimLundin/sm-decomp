@@ -161,7 +161,7 @@ that executes it, and native access to lsnes. The Python commands select and cal
 | `box-relay` | Private cleanroom process for the launcher. Keep its host and confined process roles and request policy. Only the launcher supplies its transport and scan arguments. |
 | `check-mutants` | `run faults`, `run faults build`, `check faults-manifest`, and `report rule-coverage [LOG ...]` for the step suite, fault authors, commit suite and evidence report respectively. |
 | `check-replay-transition` | `check replay-transition` for replay preflight. Select the model root in the caller and pass a fixture root directly in tests. Drop the public `--root` override. |
-| `ci-steps` | `run ci STEP` for the workflow's run steps (#1416): `verify`, `run`, `summary`, `receipts`, `current` and `prune-caches`, so each step runs one command. |
+| `ci-steps` | `run ci STEP` for the workflow's run steps (#1416): `verify`, `summary`, `receipts`, `current` and `prune-caches`, so each step runs one command. |
 | `codebase-report` | `report dashboard DEST` writes the Pages artifact for CI using the same report document as the other views. |
 | `land` | `lane land NAME LANES...` for the root. `--title` and `--body-file` describe the PR, `--after` orders stacked landings and `--dry-run` proves a batch locally. |
 | `movie-inputs` | `oracle movie-inputs MOVIE OUTPUT --rom ROM` for the capture operator, who supplies the ROM against which the movie is checked. |

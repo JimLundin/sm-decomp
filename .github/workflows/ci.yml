@@ -97,9 +97,10 @@ jobs:
         uses: ./.github/actions/scc
         with:
           token: ${{ github.token }}
+      # The runner writes a JSON line per check; the summary step reads them back.
       - name: Run the checks without a pass
         if: steps.verify.outputs.missing != '0'
-        run: uv run --project tools --locked ci-steps run
+        run: uv run --frozen -q --all-packages --project "$STANDARDS/checks" python -I -m checks run | tee "$RUNNER_TEMP/run.jsonl"
       # The Pages job builds the receipt section from main's latest runner receipts (#1336).
       - name: Keep main's runner receipts
         if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.verify.outputs.missing != '0' }}

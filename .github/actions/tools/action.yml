@@ -7,7 +7,7 @@ runs:
   steps:
     - name: Check out the pinned standards
       shell: bash
-      run: python3 .github/actions/tools/standards.py
+      run: python3 tools/src/sm_tools/ci/shell/standards_checkout.py
     - uses: astral-sh/setup-uv@v7
       with:
         version: ${{ env.UV }}
