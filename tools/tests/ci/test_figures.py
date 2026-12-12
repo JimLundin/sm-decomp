@@ -6,13 +6,8 @@ import pytest
 from ordered.types import FrozenOrderedDict
 
 from sm_tools.ci.core.trend import Figures, noted
-from sm_tools.ci.shell.figures import FiguresError, record, run
+from sm_tools.ci.shell.figures import FiguresError, opened, record, run
 from sm_tools.lane.shell.land import output
-from sm_tools.repository.core.notes import (
-    NOTES,
-    NOTES_BACKOFF_SECONDS,
-    NOTES_TRIES,
-)
 
 FIXTURE_GIT = FrozenOrderedDict({
     "GIT_AUTHOR_NAME": "fixture",
@@ -22,6 +17,7 @@ FIXTURE_GIT = FrozenOrderedDict({
     "GIT_CONFIG_GLOBAL": os.devnull,
     "GIT_CONFIG_NOSYSTEM": "1",
 })
+NOTES = "refs/notes/checks"
 FIGURES = Figures(12, 9, 340)
 LINE = "figures held=12 alone=9 decisions=340"
 
@@ -48,14 +44,6 @@ def noted_on_origin(clone: Path, message: str) -> None:
     _ = output(clone, "push", "-q", "origin", NOTES)
 
 
-def no_pause(_seconds: float) -> None:
-    pass
-
-
-def merged_nothing(_root: Path) -> None:
-    return None
-
-
 @pytest.fixture
 def pushed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Pushed:
     for name, value in FIXTURE_GIT.items():
@@ -74,34 +62,28 @@ def pushed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Pushed:
 
 def test_a_pushed_commit_gets_its_figures_once(pushed: Pushed) -> None:
     noted_on_origin(pushed.theirs, "rust lint .")
-    out = record(pushed.ours, pushed.commit, measure, no_pause)
+    out = record(opened(pushed.ours), pushed.commit, measure)
     assert out == f"recorded {LINE} for {pushed.commit[:9]}"
     assert pushed.on_origin().splitlines() == ["rust lint .", "", LINE]
-    again = record(pushed.theirs, pushed.commit, measure, no_pause)
+    again = record(opened(pushed.theirs), pushed.commit, measure)
     assert again == f"{pushed.commit[:9]} already records its figures"
     assert pushed.on_origin().count(LINE) == 1
     assert noted(pushed.on_origin()) == FIGURES
 
 
 def test_a_commit_without_a_note_on_origin_gets_one(pushed: Pushed) -> None:
-    _ = record(pushed.ours, pushed.commit, measure, no_pause)
+    _ = record(opened(pushed.ours), pushed.commit, measure)
     assert pushed.on_origin().splitlines() == [LINE]
 
 
 def test_a_notes_push_that_loses_a_race_merges_and_retries(
-    pushed: Pushed, monkeypatch: pytest.MonkeyPatch
+    pushed: Pushed,
 ) -> None:
-    pauses: list[float] = []
-
     def racing(root: Path) -> Figures:
         noted_on_origin(pushed.theirs, "python lint tools")
         return measure(root)
 
-    monkeypatch.setattr(
-        "sm_tools.ci.shell.figures.merged_from_origin", merged_nothing
-    )
-    _ = record(pushed.ours, pushed.commit, racing, pauses.append)
-    assert pauses == [NOTES_BACKOFF_SECONDS]
+    _ = record(opened(pushed.ours), pushed.commit, racing)
     assert pushed.on_origin().splitlines() == [LINE, "python lint tools"]
 
 
@@ -111,10 +93,8 @@ def test_a_notes_push_origin_keeps_rejecting_fails_by_name(
     hook = pushed.origin / "hooks" / "pre-receive"
     _ = hook.write_text("#!/bin/sh\necho busy >&2\nexit 1\n", encoding="utf-8")
     hook.chmod(0o755)
-    pauses: list[float] = []
-    with pytest.raises(FiguresError, match=f"{NOTES}, rejected {NOTES_TRIES}"):
-        _ = record(pushed.ours, pushed.commit, measure, pauses.append)
-    assert len(pauses) == NOTES_TRIES - 1
+    with pytest.raises(FiguresError, match=f"push {NOTES}: git push failed"):
+        _ = record(opened(pushed.ours), pushed.commit, measure)
 
 
 def test_an_unknown_revision_fails_by_status(

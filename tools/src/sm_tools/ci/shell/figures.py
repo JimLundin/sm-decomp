@@ -1,15 +1,14 @@
 import argparse
 import sys
-import time
 from pathlib import Path
 lazy from collections.abc import Callable, Sequence
 
-from checks.runtime.git import git
+from checks.runtime import notes
+from checks.runtime.git import git, repository, top
+lazy from checks.runtime.git import Repository
 
 from sm_tools.ci.core.trend import Figures, figures_line, noted
 from sm_tools.ci.shell.trend import measured
-from sm_tools.repository.core.notes import NOTES, NOTES_TRIES
-from sm_tools.shell.notes import merged_from_origin, rejection
 from sm_tools.shell.repository_data import RepositoryDataError
 
 
@@ -19,30 +18,36 @@ class FiguresError(Exception):
 
 
 def note_of(root: Path, commit: str) -> str:
-    done = git(str(root), "notes", f"--ref={NOTES}", "show", commit)
+    done = git(str(root), "notes", f"--ref={notes.REF}", "show", commit)
     return done.stdout if done.returncode == 0 else ""
 
 
+def opened(root: Path) -> Repository:
+    repo = repository(str(root))
+    if repo is None:
+        step = "open the repository"
+        raise FiguresError(step, str(root))
+    return repo
+
+
 def record(
-    root: Path,
-    commit: str,
-    measure: Callable[[Path], Figures],
-    pause: Callable[[float], None],
+    repo: Repository, commit: str, measure: Callable[[Path], Figures]
 ) -> str:
-    _ = merged_from_origin(root)
+    root = Path(top(repo))
+    _ = notes.fetch(repo)
     if noted(note_of(root, commit)) is not None:
         return f"{commit[:9]} already records its figures"
     line = figures_line(measure(root))
     appended = git(
-        str(root), "notes", f"--ref={NOTES}", "append", "-m", line, commit
+        str(root), "notes", f"--ref={notes.REF}", "append", "-m", line, commit
     )
     if appended.returncode != 0:
         step = f"append to {commit[:9]}'s note"
         raise FiguresError(step, appended.stderr)
-    reason = rejection(root, pause)
-    if reason is not None:
-        step = f"push {NOTES}, rejected {NOTES_TRIES} times"
-        raise FiguresError(step, reason)
+    failed = notes.push(repo)
+    if failed is not None:
+        step = f"push {notes.REF}: {failed.operation} failed"
+        raise FiguresError(step, failed.diagnostic)
     return f"recorded {line} for {commit[:9]}"
 
 
@@ -71,7 +76,7 @@ def run(arguments: Sequence[str]) -> int:
     root = Path.cwd()
     try:
         commit = commit_of(root, parsed.revision)
-        print(record(root, commit, measured, time.sleep), flush=True)
+        print(record(opened(root), commit, measured), flush=True)
     except (FiguresError, OSError, RepositoryDataError) as error:
         print(error, file=sys.stderr)
         return 1

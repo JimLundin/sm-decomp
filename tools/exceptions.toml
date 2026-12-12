@@ -387,11 +387,6 @@ rule = "shell"
 reason = "shell-effect: 5 functions here made more than two decisions before the pin move in #1416 brought the shell limit; moving them into the core is follow-up work"
 
 [[exception]]
-path = "src/sm_tools/lane/shell/github.py"
-rule = "shell"
-reason = "shell-effect: 1 function here made more than two decisions before the pin move in #1416 brought the shell limit; moving them into the core is follow-up work"
-
-[[exception]]
 path = "src/sm_tools/lane/shell/land.py"
 rule = "shell"
 reason = "shell-effect: 14 functions here made more than two decisions before the pin move in #1416 brought the shell limit; moving them into the core is follow-up work"
@@ -425,11 +420,6 @@ reason = "shell-effect: 2 functions here made more than two decisions before the
 path = "src/sm_tools/shell/engine_runner.py"
 rule = "shell"
 reason = "shell-effect: 4 functions here made more than two decisions before the pin move in #1416 brought the shell limit; moving them into the core is follow-up work"
-
-[[exception]]
-path = "src/sm_tools/shell/notes.py"
-rule = "shell"
-reason = "shell-effect: 1 function here made more than two decisions before the pin move in #1416 brought the shell limit; moving them into the core is follow-up work"
 
 [[exception]]
 path = "src/sm_tools/shell/repository_data.py"
