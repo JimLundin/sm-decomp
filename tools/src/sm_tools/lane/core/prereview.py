@@ -2,7 +2,12 @@ import re
 from dataclasses import dataclass
 lazy from collections.abc import Mapping, Sequence
 
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    grouped,
+)
 
 from sm_tools.repository.core.markdown import link_only, parse
 
@@ -66,12 +71,15 @@ def added_lines(diff: str) -> FrozenList[Added]:
     )
 
 
+def added_path(added: Added) -> str:
+    return added.path
+
+
 def changed_numbers(diff: str) -> FrozenOrderedDict[str, FrozenOrderedSet[int]]:
-    changed: dict[str, list[int]] = {}
-    for added in added_lines(diff):
-        changed.setdefault(added.path, []).append(added.number)
+    changed = grouped(added_lines(diff), by=added_path)
     return FrozenOrderedDict(
-        (path, FrozenOrderedSet(numbers)) for path, numbers in changed.items()
+        (path, FrozenOrderedSet(added.number for added in lines))
+        for path, lines in changed.items()
     )
 
 
@@ -96,6 +104,10 @@ def all_lines(text: str) -> FrozenOrderedSet[int]:
 
 def reported(found: Sequence[str]) -> FrozenList[str]:
     return FrozenList(f"prereview: {finding}" for finding in found)
+
+
+def finding_status(found: Sequence[str]) -> int:
+    return 1 if found else 0
 
 
 def changed_docs(

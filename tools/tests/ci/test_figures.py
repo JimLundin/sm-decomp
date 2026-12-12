@@ -9,7 +9,7 @@ lazy from checks.runtime.git import Repository
 
 from sm_tools.ci.core.trend import Figures, noted
 from sm_tools.ci.shell.figures import opened, record, run
-from sm_tools.lane.shell.land import output
+from tests.git_output import output
 
 FIXTURE_GIT = FrozenOrderedDict({
     "GIT_AUTHOR_NAME": "fixture",

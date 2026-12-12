@@ -1,43 +1,33 @@
 import sys
+from functools import partial
 from pathlib import Path
 lazy from collections.abc import Sequence
 
 from checks.runtime.git import git
 from std.collections import FrozenList
+from std.result import Err, Ok
+lazy from std.result import Result
 
-from sm_tools.lane.core.prereview import changed_docs, doc_findings, reported
+from sm_tools.lane.core.prereview import (
+    changed_docs,
+    doc_findings,
+    finding_status,
+    reported,
+)
 
 
-class GitError(Exception):
-    def __init__(self, arguments: Sequence[str], stderr: str) -> None:
-        super().__init__(f"git {' '.join(arguments)} failed: {stderr.strip()}")
-
-
-def read(*arguments: str, cwd: Path) -> str:
+def read(*arguments: str, cwd: Path) -> Result[str, str]:
     done = git(str(cwd), *arguments)
     if done.returncode != 0:
-        raise GitError(arguments, done.stderr)
-    return done.stdout
+        return Err(f"git {' '.join(arguments)} failed: {done.stderr.strip()}")
+    return Ok(done.stdout)
 
 
-def findings(root: Path, base: str) -> FrozenList[str]:
-    left = read("merge-base", base, "HEAD", cwd=root).strip()
-    diff = read(
-        "diff",
-        "-U0",
-        "--find-renames",
-        "--no-ext-diff",
-        "--no-color",
-        left,
-        "--",
-        "*.md",
-        cwd=root,
-    )
-    untracked = read(
-        "ls-files", "-o", "--exclude-standard", "--", "*.md", cwd=root
-    ).splitlines()
+def doc_lines(changes: tuple[str, str], *, root: Path) -> FrozenList[str]:
+    diff, untracked = changes
     changed = changed_docs(
-        diff, {path: (root / path).read_text() for path in untracked}
+        diff,
+        {path: (root / path).read_text() for path in untracked.splitlines()},
     )
     return FrozenList(
         finding
@@ -46,19 +36,44 @@ def findings(root: Path, base: str) -> FrozenList[str]:
     )
 
 
+def changed_since(left: str, *, root: Path) -> Result[FrozenList[str], str]:
+    diff = read(
+        "diff",
+        "-U0",
+        "--find-renames",
+        "--no-ext-diff",
+        "--no-color",
+        left.strip(),
+        "--",
+        "*.md",
+        cwd=root,
+    )
+    untracked = read(
+        "ls-files", "-o", "--exclude-standard", "--", "*.md", cwd=root
+    )
+    return (diff & untracked) >> partial(doc_lines, root=root)
+
+
+def findings(root: Path, base: str) -> Result[FrozenList[str], str]:
+    left = read("merge-base", base, "HEAD", cwd=root)
+    return left >> partial(changed_since, root=root)
+
+
+def top(found: str) -> Path:
+    return Path(found.strip())
+
+
 def run(arguments: Sequence[str]) -> int:
     base = next(iter(arguments), "origin/main")
-    try:
-        root = Path(
-            read("rev-parse", "--show-toplevel", cwd=Path.cwd()).strip()
-        )
-        found = findings(root, base)
-    except GitError as error:
-        print(f"prereview: {error}", file=sys.stderr)
-        return 2
-    for line in reported(found):
-        print(line)
-    return 1 if found else 0
+    root = read("rev-parse", "--show-toplevel", cwd=Path.cwd()) >> top
+    match root >> partial(findings, base=base):
+        case Err(reason):
+            print(f"prereview: {reason}", file=sys.stderr)
+            return 2
+        case Ok(found):
+            for line in reported(found):
+                print(line)
+            return finding_status(found)
 
 
 def main() -> int:

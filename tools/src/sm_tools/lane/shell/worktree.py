@@ -7,14 +7,17 @@ import sys
 import tempfile
 import time
 from collections import Counter
+from functools import partial
 from pathlib import Path
 lazy from collections.abc import Generator, Iterator, Mapping, Sequence
 
 from checks.runtime.git import git
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.result import Err, Ok, each, partitioned
+lazy from std.result import Result
 
 from sm_tools.ci.shell.mtimes import date_since
-from sm_tools.lane.core.land import LandingError, gated
+from sm_tools.lane.core.land import Refused, gated
 from sm_tools.lane.core.pyproject import Pyproject
 from sm_tools.lane.core.worktree import (
     ADD_LOCK,
@@ -135,9 +138,7 @@ def uncommitted(path: Path) -> FrozenList[str]:
         "--porcelain",
         "--untracked-files=all",
     )
-    if status.returncode:
-        message = f"git status in {path}: {status.stderr.strip()}"
-        raise LandingError(message)
+    status.check_returncode()
     return FrozenList(
         line[3:] for line in status.stdout.splitlines() if line[3:]
     )
@@ -168,7 +169,9 @@ def last_activity(path: Path, changed: Sequence[str]) -> float | None:
     return max(times) if times else None
 
 
-def identity(repo: Path, revisions: str) -> FrozenOrderedSet[str]:
+def identity(
+    repo: Path, revisions: str
+) -> Result[FrozenOrderedSet[str], Refused]:
     logged = git(
         str(repo),
         "log",
@@ -178,8 +181,8 @@ def identity(repo: Path, revisions: str) -> FrozenOrderedSet[str]:
     )
     if logged.returncode:
         message = f"git log {revisions}: {logged.stderr.strip()}"
-        raise LandingError(message)
-    return FrozenOrderedSet(logged.stdout.splitlines())
+        return Err(Refused(message=message))
+    return Ok(FrozenOrderedSet(logged.stdout.splitlines()))
 
 
 def landed(checkout: Checkout, repo: Path) -> bool:
@@ -192,11 +195,14 @@ def landed(checkout: Checkout, repo: Path) -> bool:
             f"refs/heads/{checkout.branch}",
         ).stdout.split()
         *_, base = created or ("origin/main",)
-        try:
-            mine = identity(repo, f"{base}..{checkout.branch}")
-            return bool(mine) and mine <= identity(repo, f"{base}..origin/main")
-        except LandingError:
-            return False
+        found = identity(repo, f"{base}..{checkout.branch}") & identity(
+            repo, f"{base}..origin/main"
+        )
+        match found:
+            case Ok((mine, main)):
+                return bool(mine) and mine <= main
+            case Err():
+                return False
     return head_on_main(checkout, repo)
 
 
@@ -376,9 +382,7 @@ def capped(path: Path, repo: Path, seed: Path) -> str | None:
         return None
     available: list[BuildUsage] = []
     for checkout in targets:
-        with contextlib.suppress(
-            OSError, subprocess.CalledProcessError, LandingError
-        ):
+        with contextlib.suppress(OSError, subprocess.CalledProcessError):
             available.append(build_usage(checkout, repo, lane=True))
     return refusal(reason, available)
 
@@ -561,11 +565,6 @@ def show_standards(top: Path) -> int:
     return 0
 
 
-class ClaimError(Exception):
-    def __init__(self, message: str) -> None:
-        super().__init__(message)
-
-
 def home_environment() -> dict[str, str] | None:
     if os.environ.get("GH_TOKEN"):
         return None
@@ -583,7 +582,9 @@ def home_environment() -> dict[str, str] | None:
     return {**os.environ, "GH_TOKEN": token} if token else None
 
 
-def home(command: Sequence[str], environment: Mapping[str, str] | None) -> None:
+def home(
+    command: Sequence[str], *, environment: Mapping[str, str] | None
+) -> Result[None, str]:
     named = " ".join(command[:3])
     try:
         done = subprocess.run(
@@ -595,31 +596,33 @@ def home(command: Sequence[str], environment: Mapping[str, str] | None) -> None:
             timeout=GH_SECONDS,
             check=False,
         )
-    except subprocess.TimeoutExpired as error:
-        message = f"{named} timed out after {GH_SECONDS} s"
-        raise ClaimError(message) from error
+    except subprocess.TimeoutExpired:
+        return Err(f"{named} timed out after {GH_SECONDS} s")
     except OSError as error:
-        message = f"{named} could not start: {error}"
-        raise ClaimError(message) from error
+        return Err(f"{named} could not start: {error}")
     if done.returncode:
         said = done.stderr + done.stdout
-        message = f"{named}: {' '.join(said.split())}"
-        raise ClaimError(message)
+        return Err(f"{named}: {' '.join(said.split())}")
+    return Ok(None)
+
+
+def claim(
+    number: int, environment: Mapping[str, str] | None
+) -> Result[int, str]:
+    ran = each(partial(home, environment=environment))(claim_commands(number))
+    match ran:
+        case Ok():
+            print(claimed(number))
+            return Ok(number)
+        case Err(reason):
+            print(claim_failed(number, reason), file=sys.stderr)
+            return Err(reason)
 
 
 def claim_all(issues: Sequence[int]) -> bool:
     environment = home_environment()
-    failed = False
-    for number in issues:
-        try:
-            for command in claim_commands(number):
-                home(command, environment)
-        except ClaimError as error:
-            print(claim_failed(number, str(error)), file=sys.stderr)
-            failed = True
-        else:
-            print(claimed(number))
-    return not failed
+    claims = FrozenList(claim(number, environment) for number in issues)
+    return not partitioned(claims).errors
 
 
 PRUNE_FLAGS = FrozenList(((), ("--dry-run",)))

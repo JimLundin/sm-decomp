@@ -5,6 +5,8 @@ from pathlib import PurePath
 lazy from collections.abc import Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.record import record
+from std.result import Err, Ok, Result
 
 PR_TRIES = 6
 POLL_SECONDS = 15
@@ -42,15 +44,15 @@ ENGINE_AT_START = re.compile(
 )
 
 
-class LandingError(Exception):
-    def __init__(self, message: str, code: int = 1) -> None:
-        super().__init__(message)
-        self.code: int = code
+@record
+class Refused:
+    message: str
+    status: int = 1
 
 
-class RunListingError(LandingError):
-    def __init__(self, message: str) -> None:
-        super().__init__(message)
+@record
+class UnreadableRuns:
+    message: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -101,10 +103,10 @@ def on(cherry: str) -> bool:
 
 def conflict(
     commit: str, lane: str, files: Sequence[str], worktree: PurePath
-) -> LandingError:
-    return LandingError(
-        f"CONFLICT {commit[:9]} from {lane}: {' '.join(files)}; resolve it in {worktree}, run git cherry-pick --continue, then run this again",
-        2,
+) -> Refused:
+    return Refused(
+        message=f"CONFLICT {commit[:9]} from {lane}: {' '.join(files)}; resolve it in {worktree}, run git cherry-pick --continue, then run this again",
+        status=2,
     )
 
 
@@ -181,7 +183,7 @@ class Budget:
     lines: int
 
 
-def named_milestone(body: str) -> int | None:
+def named_milestone(body: str) -> Result[int | None, Refused]:
     named = FrozenList(
         line.removeprefix(MILESTONE).strip()
         for line in body.splitlines()
@@ -189,26 +191,26 @@ def named_milestone(body: str) -> int | None:
     )
     match named:
         case ["none"]:
-            return None
+            return Ok(None)
         case [number] if number.isdigit():
-            return int(number)
+            return Ok(int(number))
         case _:
             message = (
                 f"the body needs one line '{MILESTONE}N', N the number of the milestone it"
                 f" lands in, or '{MILESTONE}none' for a landing that leaves the engine alone"
             )
-            raise LandingError(message)
+            return Err(Refused(message=message))
 
 
-def budget(milestone: int, description: str) -> Budget:
+def budget(milestone: int, description: str) -> Result[Budget, Refused]:
     found = ENGINE_AT_START.search(description)
     if found is None:
         message = (
             f"milestone {milestone}'s description has no start line; add"
             f" '{START_LINE}' and run this again"
         )
-        raise LandingError(message)
-    return Budget(milestone, found.group(1), int(found.group(2)))
+        return Err(Refused(message=message))
+    return Ok(Budget(milestone, found.group(1), int(found.group(2))))
 
 
 def standing(plan: Budget, running: int, own: int) -> str:
@@ -218,27 +220,27 @@ def standing(plan: Budget, running: int, own: int) -> str:
     )
 
 
-def over_budget(plan: Budget, running: int, own: int) -> LandingError | None:
+def over_budget(plan: Budget, running: int, own: int) -> Result[None, Refused]:
     if running <= 0 or own <= 0:
-        return None
+        return Ok(None)
     message = (
         f"milestone {plan.milestone} runs {running:+d} lines over its start and this"
         f" landing grows the engine by {own:+d}: land shrinking changes first"
     )
-    return LandingError(message)
+    return Err(Refused(message=message))
 
 
-def unbudgeted(own: int) -> LandingError | None:
+def unbudgeted(own: int) -> Result[None, Refused]:
     if own == 0:
-        return None
+        return Ok(None)
     message = (
         f"the engine changes by {own:+d} lines under '{MILESTONE}none'; name the"
         " milestone it lands in"
     )
-    return LandingError(message)
+    return Err(Refused(message=message))
 
 
-def unmeasured(revision: str) -> LandingError:
-    return LandingError(
-        f"volume named no engine change since {revision[:9]}; read its output above"
+def unmeasured(revision: str) -> Refused:
+    return Refused(
+        message=f"volume named no engine change since {revision[:9]}; read its output above"
     )
