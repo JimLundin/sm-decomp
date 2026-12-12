@@ -1,0 +1,1 @@
+python types tools/tests/ci/test_figures.py::test_a_notes_push_origin_keeps_rejecting_fails_by_name
