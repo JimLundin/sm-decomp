@@ -1,29 +1,35 @@
-import stat
 import sys
 from pathlib import Path
 from random import SystemRandom
-lazy from collections.abc import Iterator, Sequence
+lazy from collections.abc import Sequence
+
+import msgspec
 
 from sm_tools.cleanroom.core.lexicon import Plain, lines
+from sm_tools.cleanroom.core.scan import report, scan
+from sm_tools.cleanroom.shell.rules import (
+    LEXICON,
+    UnreadableError,
+    check,
+    files,
+    load_lexicon,
+    load_policy,
+    scan_path,
+)
 from sm_tools.repository.core import rust
 
-LEXICON = Path("tools/cleanroom/scan_lexicon")
 SALT_BYTES = 8
-USAGE = "usage: cleanroom lexicon LOGS_DIR... -- ROUTES"
+USAGE = (
+    "usage: cleanroom lexicon LOGS_DIR... -- ROUTES\n"
+    "       cleanroom check [ROOT]\n"
+    "       cleanroom scan [--lexicon DIR] PATH..."
+)
 
 
 def read(path: Path) -> str:
     return (
         sys.stdin.buffer.read() if path == Path("-") else path.read_bytes()
     ).decode("utf-8")
-
-
-def files(path: Path) -> Iterator[Path]:
-    if stat.S_ISDIR(path.stat().st_mode):
-        for child in sorted(path.iterdir()):
-            yield from files(child)
-    else:
-        yield path
 
 
 def add_routes(plain: Plain, routes: str) -> None:
@@ -59,8 +65,40 @@ def build_lexicon(logs: Sequence[str], routes: Path, salt: str) -> str:
     return summary
 
 
+def run_check(root: Path) -> tuple[str, bool]:
+    found = check(root, load_policy(Path()))
+    listed = "".join(f"{finding.text()}\n" for finding in found)
+    return f"{listed}rules: {len(found)} findings\n", bool(found)
+
+
+def run_scan(lexicon: Path, paths: Sequence[str]) -> tuple[str, bool]:
+    vocabulary = load_lexicon(lexicon)
+    found = tuple(
+        finding
+        for path in paths
+        for finding in (
+            scan(vocabulary, "-", read(Path(path)))
+            if path == "-"
+            else scan_path(vocabulary, Path(path))
+        )
+    )
+    return report(found), bool(found)
+
+
 def run(args: Sequence[str], *, salt: str | None = None) -> tuple[str, bool]:
     match list(args):
+        case ["check"]:
+            return run_check(Path())
+        case ["check", root] if not root.startswith("--"):
+            return run_check(Path(root))
+        case ["scan", "--lexicon", lexicon, *paths] if paths and not any(
+            path.startswith("--") for path in paths
+        ):
+            return run_scan(Path(lexicon), paths)
+        case ["scan", *paths] if paths and not any(
+            path.startswith("--") for path in paths
+        ):
+            return run_scan(LEXICON, paths)
         case ["lexicon", *logs, "--", routes] if "--" not in logs:
             return build_lexicon(
                 logs,
@@ -77,7 +115,12 @@ def main() -> int:
         return 0
     try:
         output, failed = run(sys.argv[1:])
-    except (OSError, ValueError) as error:
+    except (
+        OSError,
+        ValueError,
+        UnreadableError,
+        msgspec.MsgspecError,
+    ) as error:
         print(error, file=sys.stderr)
         return 2
     print(output, end="")

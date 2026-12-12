@@ -184,7 +184,7 @@ that executes it, and native access to lsnes. The Python commands select and cal
 | `tools engine-size` | `report size` reads the release binary and the reviewed size reference. Keep `--write` for the operator recording a new reference. The engine-size suite uses the same reader. A valid measurement reports the delta regardless of its sign. |
 | `tools manifest` | Delete the `baseline`, `index`, `domains` and `lock` projections. The Python data reader replaces the cargo subprocess for all four. |
 | `cargo cleanroom export`, `launch`, `run`, `import`, `test` | Python cleanroom commands with the same roles. The root supplies `--commit` for an amended spec, `--review` for a blind export, and `run --probe` before a confined session. `test` stays available inside the export. |
-| `cargo cleanroom check`, `scan` | `check cleanroom` applies trusted policy to the supplied root. `cleanroom scan PATH...` calls the address and route rules on files or stdin. Pass fixture lexicons through the test interface. |
+| `cargo cleanroom check`, `scan` | Done: Python `cleanroom check [ROOT]` applies trusted policy to the supplied root, and `cleanroom scan [--lexicon DIR] PATH...` calls the address and route rules on files or stdin. The Rust export, import and run still call the Rust rules and scan until they move. |
 | `cargo cleanroom lexicon`, `names` | Keep a Python `cleanroom lexicon` for the maintainer rebuilding the salted data. The mirror is deleted, per its verdict above. Make `names` private to the host relay. The confined user receives the existing scan result. |
 
 Update CI, the suite commands, their input paths and role instructions with each move. Keep the

@@ -435,15 +435,6 @@ fn check_crate(
         for (tag, detail) in checked.check(&manifest, workspace) {
             push(format!("{rel}/Cargo.toml"), tag, detail);
         }
-        for path in manifest::path_dependencies(&manifest).unwrap_or_default() {
-            if clean_target(name, &path).is_none() {
-                push(
-                    format!("{rel}/Cargo.toml"),
-                    "dep-path",
-                    format!("\"{path}\" is not another clean crate or {VECTOR_FILE}"),
-                );
-            }
-        }
     }
     let mut library: Vec<(String, String)> = Vec::new();
     for (path, link) in &files {

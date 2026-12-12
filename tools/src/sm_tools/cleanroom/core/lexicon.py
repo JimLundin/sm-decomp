@@ -1,8 +1,9 @@
 import re
+from dataclasses import dataclass
 from typing import final
 lazy from collections.abc import Iterator, Sequence
 
-from ordered.types import FrozenOrderedSet
+from ordered.types import FrozenList, FrozenOrderedSet
 
 ADDRESS_DIGITS = 4
 MAX_U32 = (1 << 32) - 1
@@ -115,3 +116,46 @@ class Plain:
         }
         summary = f"lexicon: {len(self.addresses)} addresses, {len(self.routes)} routes\n"
         return files, summary
+
+
+@dataclass(frozen=True, slots=True)
+class Route:
+    length: int
+    hash: int
+
+
+@dataclass(frozen=True, slots=True)
+class Lexicon:
+    salt: str
+    addresses: FrozenOrderedSet[int]
+    routes: FrozenList[Route]
+
+    def has(self, item: str) -> bool:
+        return salted_hash(self.salt, item) in self.addresses
+
+
+def parse_hash(text: str) -> int | str:
+    return int(text, 16) if HEX.fullmatch(text) else f"bad hash {text}"
+
+
+def parse_route(line: str) -> Route | str:
+    length, separator, digest = line.partition(" ")
+    value = parse_hash(digest)
+    if not separator or not length.isdigit() or isinstance(value, str):
+        return f"bad route {line}"
+    return Route(int(length), value)
+
+
+def parse_lexicon(salt: str, addresses: str, routes: str) -> Lexicon | str:
+    hashes = FrozenList(parse_hash(line) for line in lines(addresses) if line)
+    parsed = FrozenList(parse_route(line) for line in lines(routes) if line)
+    error = next(
+        (found for found in (*hashes, *parsed) if isinstance(found, str)), None
+    )
+    if error is not None:
+        return error
+    return Lexicon(
+        salt.strip(),
+        FrozenOrderedSet(value for value in hashes if isinstance(value, int)),
+        FrozenList(route for route in parsed if isinstance(route, Route)),
+    )

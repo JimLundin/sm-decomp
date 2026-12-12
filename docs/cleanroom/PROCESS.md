@@ -237,7 +237,7 @@ Each step names its owner, what it waits for, and its done-condition.
      to that test through `SM_VECTOR_FILE`;
    - `docs/behaviours/<domain>.decode.md` holds the sources and the harness note;
    - the observer's reference model agrees with every vector;
-   - `cargo cleanroom scan` finds 0 on the spec and vectors;
+   - `uv run --locked --project tools cleanroom scan` finds 0 on the spec and vectors;
    - the doc links pass.
 2. **Brief** (root), after 1. Done when the brief:
    - names only spec entries and shape findings;

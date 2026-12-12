@@ -452,7 +452,7 @@ rule).
 
 ## 4. Gates and lints
 
-`cleanroom check` (crates/tools/src/bin/cleanroom) applies the gates and lints to the clean
+`cleanroom check` (tools/src/sm_tools/cleanroom) applies the gates and lints to the clean
 crates; the crate rules, `cleanroom test` in the box and the import run it. Test code is
 `#[cfg(test)]` items, `tests` directories and `tests.rs` files.
 

@@ -295,17 +295,6 @@ fn the_dependencies_are_the_paths_to_other_clean_crates_and_the_vector_reader() 
         edge("demo", "vector_file"),
     ];
     assert_eq!(edges.into_iter().collect::<Vec<_>>(), want);
-    let found = tags(&ws.0);
-    let outside: Vec<&String> = found
-        .iter()
-        .filter(|f| f.contains(": dep-path: "))
-        .collect();
-    assert_eq!(outside.len(), 2, "{found:#?}");
-    assert!(
-        outside.iter().any(|f| f.contains("\"../../game\"")),
-        "{found:#?}"
-    );
-    assert!(outside.iter().any(|f| f.contains("\".\"")), "{found:#?}");
 }
 
 #[test]

@@ -71,7 +71,7 @@ design doc in `docs/architecture` and the engine's current code for your domain.
 8. **Read it as the adversary will.** Look for routine-named headings, a step list that follows
    a routine, an enum ordered like a RAM code, a word the lexicon flags, a rule or a shape
    another landed spec already states, an exchange type restated, and a name without its domain. Run
-   `cargo cleanroom scan` on the spec and vectors,
+   `uv run --locked --project tools cleanroom scan` on the spec and vectors,
    `uv run --frozen -q --project "$STANDARDS/checks" python -I -m checks gate rust commit --checks=doc-links --suites= .`, and
    `uv run --locked --project tools mechanisms BASE` against the spec's base. Done when all
    three pass.
