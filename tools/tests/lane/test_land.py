@@ -6,18 +6,22 @@ lazy from collections.abc import Sequence
 lazy from pathlib import Path
 
 import pytest
+from std import runtime
 from std.collections import FrozenList, FrozenOrderedDict
+from std.result import Err, Ok
+lazy from std.result import Result
 
 from sm_tools.lane.core.land import (
     PR_TRIES,
-    LandingError,
     Proof,
-    RunListingError,
+    Refused,
+    UnreadableRuns,
     WorkflowRun,
 )
 from sm_tools.lane.shell import land as lane_land
 from sm_tools.lane.shell.github import ci_run
-from sm_tools.lane.shell.land import Landing, output, pick
+from sm_tools.lane.shell.land import Failure, Landing, pick
+from tests.git_output import output
 
 RECORDING = FrozenList((
     FrozenList(("git", "notes", "--ref=checks", "add", "-f", "-m", "a pass")),
@@ -65,8 +69,8 @@ class FakeGitHub:
         self.comments: list[int] = []
         self.noted_before_pr: list[bool] = []
 
-    def open_pr(self, branch: str) -> int | None:
-        return self.prs.get(branch)
+    def open_pr(self, branch: str) -> Result[int | None, Refused]:
+        return Ok(self.prs.get(branch))
 
     def create_pr(self, branch: str, title: str, body_file: Path) -> None:
         assert title
@@ -78,34 +82,34 @@ class FakeGitHub:
             return
         self.prs |= {branch: len(self.prs) + 1}
 
-    def pr_head(self, pr: int) -> str:
+    def pr_head(self, pr: int) -> Result[str, Refused]:
         if self.failures:
             self.failures -= 1
-            message = "gh pr view: connection reset"
-            raise LandingError(message)
+            return Err(Refused(message="gh pr view: connection reset"))
         if self.stale:
             self.stale -= 1
-            return STALE_HEAD
+            return Ok(STALE_HEAD)
         branch = next(b for b, n in self.prs.items() if n == pr)
-        return output(self.repo, "rev-parse", f"origin/{branch}")
+        return Ok(output(self.repo, "rev-parse", f"origin/{branch}"))
 
-    def ci(self, branch: str, head: str) -> WorkflowRun | None:
+    def ci(self, branch: str, head: str) -> Result[WorkflowRun | None, Failure]:
         if self.listing is not None:
             return ci_run(self.listing, head)
         pushed = output(self.repo, "rev-parse", f"origin/{branch}")
-        return (
+        return Ok(
             WorkflowRun(head, "completed", self.state, "pull_request")
             if pushed == head and self.state != "pending"
             else None
         )
 
-    def milestone(self, number: int) -> str:
+    def milestone(self, number: int) -> Result[str, Refused]:
         self.milestones.append(number)
-        return self.description
+        return Ok(self.description)
 
-    def comment(self, pr: int, body: str) -> None:
+    def comment(self, pr: int, body: str) -> Result[None, Refused]:
         assert body
         self.comments.append(pr)
+        return Ok(None)
 
     def github(self) -> lane_land.GitHub:
         return lane_land.GitHub(
@@ -171,19 +175,24 @@ class Fixture:
             title,
             self.root / "body.md",
         )
-        try:
-            lane_land.land(
-                landing,
-                github.github(),
-                lambda _worktree, _base: Proof(chosen.checks, chosen.push),
-                lambda: None,
-                lambda _worktree, revision: (
-                    chosen.running if revision == START else chosen.volume
-                ),
-            )
-        except LandingError as error:
-            return error.code, f"{self.capsys.readouterr().out}{error}\n"
-        return 0, self.capsys.readouterr().out
+        landed = lane_land.land(
+            landing,
+            github.github(),
+            lambda _worktree, _base: Ok(Proof(chosen.checks, chosen.push)),
+            lambda: None,
+            lambda _worktree, revision: Ok(
+                chosen.running if revision == START else chosen.volume
+            ),
+        )
+        match runtime.run(landed):
+            case Ok():
+                return 0, self.capsys.readouterr().out
+            case Err(Refused() as refused):
+                out = self.capsys.readouterr().out
+                return refused.status, f"{out}{refused.message}\n"
+            case Err(unreadable):
+                out = self.capsys.readouterr().out
+                return 1, f"{out}{unreadable.message}\n"
 
     def main_tip(self) -> str:
         return output(self.origin, "rev-parse", "main")
@@ -330,7 +339,8 @@ def test_a_red_run_or_a_moved_main_lands_nothing(fixture: Fixture) -> None:
     _ = fixture.lane("lane/b", "main", "b.txt")
     github = FakeGitHub(fixture.repo)
     _ = output(fixture.repo, "fetch", "-q", "origin")
-    pick(Landing(fixture.repo, "moved", FrozenList(("lane/b",)), None))
+    picked = pick(Landing(fixture.repo, "moved", FrozenList(("lane/b",)), None))
+    assert runtime.run(picked) == Ok(None)
     moved = fixture.lane("lane/other", "main", "other.txt")
     _ = output(moved, "push", "-q", "origin", "HEAD:main")
     code, out = fixture.run_land("moved", ("lane/b",), github)
@@ -492,15 +502,15 @@ def test_a_volume_without_its_change_line_stops_the_landing(
 
 
 def test_ci_run_reads_only_the_pull_request_run_on_the_head() -> None:
-    assert ci_run(runs(), "h") is None
+    assert ci_run(runs(), "h") == Ok(None)
     listing = runs(
         ("old", "completed", "success", "pull_request"),
         ("h", "completed", "success", "push"),
         ("h", "in_progress", "", "pull_request"),
         ("h", "completed", "success", "pull_request"),
     )
-    assert ci_run(listing, "h") == WorkflowRun(
-        "h", "in_progress", "", "pull_request"
+    assert ci_run(listing, "h") == Ok(
+        WorkflowRun("h", "in_progress", "", "pull_request")
     )
 
 
@@ -514,8 +524,11 @@ def test_ci_run_reads_only_the_pull_request_run_on_the_head() -> None:
     ],
 )
 def test_malformed_run_listings_are_refused(listing: str) -> None:
-    with pytest.raises(RunListingError):
-        _ = ci_run(listing, "h")
+    match ci_run(listing, "h"):
+        case Err(UnreadableRuns()):
+            pass
+        case found:
+            pytest.fail(f"accepted: {found}")
 
 
 def test_a_malformed_run_listing_stops_the_wait_at_once(
@@ -554,9 +567,11 @@ def test_waits_through_a_stale_head_and_transient_gh_failures(
     assert output(fixture.origin, "log", "-1", "--format=%s", "main") == "a.txt"
 
 
-def interrupted(landing: Landing, target: str, *, dry_run: bool) -> None:
+def interrupted(
+    landing: Landing, target: str, *, dry_run: bool
+) -> Result[None, Refused]:
     message = f"interrupted {landing.name} at {target} dry={dry_run}"
-    raise LandingError(message)
+    return Err(Refused(message=message))
 
 
 def test_a_rerun_after_landing_goes_straight_to_cleanup(
@@ -675,7 +690,11 @@ def test_landing_proves_then_verifies_each_gate_from_the_pinned_standards(
     _ = (full / "checks/pyproject.toml").write_text("")
     monkeypatch.setenv("STANDARDS", str(full))
 
-    proof = lane_land.checks_in(tmp_path, "origin/main")
+    match lane_land.checks_in(tmp_path, "origin/main"):
+        case Ok(proof):
+            pass
+        case refused:
+            pytest.fail(f"refused: {refused}")
     match proof.commands:
         case [rust, python, _, rust_verify, python_verify]:
             pass

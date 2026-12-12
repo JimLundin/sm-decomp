@@ -22,8 +22,8 @@ from sm_tools.ci.core.trend import (
     trend_markdown,
 )
 from sm_tools.ci.shell.trend import main_history, measured
-from sm_tools.lane.shell.land import output
 from sm_tools.shell.checkout import ROOT
+from tests.git_output import output
 
 FIXTURE_GIT = FrozenOrderedDict({
     "GIT_AUTHOR_NAME": "fixture",

@@ -12,9 +12,11 @@ lazy from collections.abc import Generator, Iterator, Mapping, Sequence
 
 from checks.runtime.git import git
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.result import Err, Ok
+lazy from std.result import Result
 
 from sm_tools.ci.shell.mtimes import date_since
-from sm_tools.lane.core.land import LandingError, gated
+from sm_tools.lane.core.land import Refused, gated
 from sm_tools.lane.core.pyproject import Pyproject
 from sm_tools.lane.core.worktree import (
     ADD_LOCK,
@@ -135,9 +137,7 @@ def uncommitted(path: Path) -> FrozenList[str]:
         "--porcelain",
         "--untracked-files=all",
     )
-    if status.returncode:
-        message = f"git status in {path}: {status.stderr.strip()}"
-        raise LandingError(message)
+    status.check_returncode()
     return FrozenList(
         line[3:] for line in status.stdout.splitlines() if line[3:]
     )
@@ -168,7 +168,9 @@ def last_activity(path: Path, changed: Sequence[str]) -> float | None:
     return max(times) if times else None
 
 
-def identity(repo: Path, revisions: str) -> FrozenOrderedSet[str]:
+def identity(
+    repo: Path, revisions: str
+) -> Result[FrozenOrderedSet[str], Refused]:
     logged = git(
         str(repo),
         "log",
@@ -178,8 +180,8 @@ def identity(repo: Path, revisions: str) -> FrozenOrderedSet[str]:
     )
     if logged.returncode:
         message = f"git log {revisions}: {logged.stderr.strip()}"
-        raise LandingError(message)
-    return FrozenOrderedSet(logged.stdout.splitlines())
+        return Err(Refused(message=message))
+    return Ok(FrozenOrderedSet(logged.stdout.splitlines()))
 
 
 def landed(checkout: Checkout, repo: Path) -> bool:
@@ -192,11 +194,14 @@ def landed(checkout: Checkout, repo: Path) -> bool:
             f"refs/heads/{checkout.branch}",
         ).stdout.split()
         *_, base = created or ("origin/main",)
-        try:
-            mine = identity(repo, f"{base}..{checkout.branch}")
-            return bool(mine) and mine <= identity(repo, f"{base}..origin/main")
-        except LandingError:
-            return False
+        found = identity(repo, f"{base}..{checkout.branch}") & identity(
+            repo, f"{base}..origin/main"
+        )
+        match found:
+            case Ok((mine, main)):
+                return bool(mine) and mine <= main
+            case Err():
+                return False
     return head_on_main(checkout, repo)
 
 
@@ -376,9 +381,7 @@ def capped(path: Path, repo: Path, seed: Path) -> str | None:
         return None
     available: list[BuildUsage] = []
     for checkout in targets:
-        with contextlib.suppress(
-            OSError, subprocess.CalledProcessError, LandingError
-        ):
+        with contextlib.suppress(OSError, subprocess.CalledProcessError):
             available.append(build_usage(checkout, repo, lane=True))
     return refusal(reason, available)
 
