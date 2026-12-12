@@ -89,7 +89,11 @@ def measured(
         csv_text = output((scc, *SCC_OPTIONS, "--", *arguments), root)
     rows: list[tuple[str, tuple[str, Counts]]] = []
     for line in csv.DictReader(io.StringIO(csv_text)):
-        row = msgspec.convert(line, type=SccRow, strict=False)
+        try:
+            row = msgspec.convert(line, type=SccRow, strict=False)
+        except msgspec.ValidationError as error:
+            message = f"scc: {error}"
+            raise SystemExit(message) from error
         path, language = row.provider, row.language
         counts: Counts = {
             "lines": row.lines,

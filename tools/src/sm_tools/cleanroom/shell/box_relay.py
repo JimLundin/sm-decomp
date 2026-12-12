@@ -180,7 +180,10 @@ def request_of(body: bytes) -> MessageRequestWire | str:
     extra = min((key for key in request if key not in MEMBERS), default=None)
     if extra is not None:
         return f"the request member {extra!r}"
-    return msgspec.convert(request, type=MessageRequestWire, strict=True)
+    try:
+        return msgspec.convert(request, type=MessageRequestWire, strict=True)
+    except msgspec.ValidationError:
+        return "a body that is not a JSON object"
 
 
 def image_inline(value: object) -> bool:

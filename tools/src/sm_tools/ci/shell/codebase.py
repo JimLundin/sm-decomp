@@ -84,8 +84,12 @@ DOCUMENT_HEADING = "# Replay progress and runner receipts\n\n"
 
 
 def written(destination: Path, markdown: str, tree: str) -> None:
-    renderer = MarkdownIt("commonmark", {"html": False}).enable("table")
-    progress = cast("str", renderer.render(markdown))
+    try:
+        renderer = MarkdownIt("commonmark", {"html": False}).enable("table")
+        progress = cast("str", renderer.render(markdown))
+    except (KeyError, ValueError) as error:
+        message = f"codebase-report: the progress Markdown: {error}"
+        raise SystemExit(message) from error
     template = (
         Path(__file__).with_name("report.html").read_text(encoding="utf-8")
     )

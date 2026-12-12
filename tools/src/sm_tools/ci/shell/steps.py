@@ -125,7 +125,11 @@ def api(path: str, *arguments: str) -> bytes:
 
 
 def artifacts(listing: bytes) -> FrozenList[Artifact]:
-    decoded = msgspec.json.decode(listing, type=ArtifactListing)
+    try:
+        decoded = msgspec.json.decode(listing, type=ArtifactListing)
+    except msgspec.DecodeError as error:
+        message = f"ci-steps: the artifact listing: {error}"
+        raise SystemExit(message) from error
     return FrozenList(
         Artifact(found.id, found.expired, found.workflow_run.head_branch)
         for found in decoded.artifacts
@@ -153,7 +157,11 @@ def current() -> int:
 
 
 def caches(listing: bytes) -> FrozenList[Cache]:
-    decoded = msgspec.json.decode(listing, type=Sequence[CacheRecord])
+    try:
+        decoded = msgspec.json.decode(listing, type=Sequence[CacheRecord])
+    except msgspec.DecodeError as error:
+        message = f"ci-steps: the cache listing: {error}"
+        raise SystemExit(message) from error
     return FrozenList(
         Cache(found.id, found.key, found.created_at) for found in decoded
     )

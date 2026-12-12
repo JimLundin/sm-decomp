@@ -41,10 +41,14 @@ def read_elf(binary: Path) -> Elf:
 
 
 def recorded(baseline: Path, current: Sizes, *, write: bool) -> Sizes:
-    if write:
-        _ = baseline.write_bytes(msgspec.toml.encode(current))
-        return current
-    return msgspec.toml.decode(baseline.read_bytes(), type=Sizes)
+    try:
+        if write:
+            _ = baseline.write_bytes(msgspec.toml.encode(current))
+            return current
+        return msgspec.toml.decode(baseline.read_bytes(), type=Sizes)
+    except msgspec.MsgspecError as error:
+        message = f"{baseline}: {error}"
+        raise ValueError(message) from error
 
 
 def engine_report(binary: Path, baseline: Path, *, write: bool) -> str:

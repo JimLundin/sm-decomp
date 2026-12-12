@@ -15,7 +15,11 @@ class Module(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
 
 
 def parsed(text: str) -> FrozenOrderedDict[str, int]:
-    modules = msgspec.toml.decode(text, type=dict[str, Module], strict=True)
+    try:
+        modules = msgspec.toml.decode(text, type=dict[str, Module], strict=True)
+    except msgspec.DecodeError as error:
+        message = f"{core.LEDGER}: {error}"
+        raise ValueError(message) from error
     return FrozenOrderedDict((p, m.decisions) for p, m in modules.items())
 
 

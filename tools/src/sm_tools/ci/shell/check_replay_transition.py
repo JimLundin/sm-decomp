@@ -95,7 +95,13 @@ def snapshot_entries(
     for name, value in fields.items():
         identity = f"{prefix}{name}"
         if isinstance(value, dict):
-            table = msgspec.convert(value, type=dict[str, object], strict=True)
+            try:
+                table = msgspec.convert(
+                    value, type=dict[str, object], strict=True
+                )
+            except msgspec.ValidationError as error:
+                message = f"{identity}: {error}"
+                raise ValueError(message) from error
             entries.extend(snapshot_entries(table, f"{identity}."))
         else:
             try:

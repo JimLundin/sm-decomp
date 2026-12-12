@@ -194,12 +194,14 @@ def renamed(lines: Sequence[str], probe_id: str) -> FrozenList[str]:
 
 
 def rules_of(row: TomlTable) -> TomlTable:
-    return cast(
-        "TomlTable",
-        msgspec.convert(
+    try:
+        rules = msgspec.convert(
             row.get("rules", {}), type=dict[str, object], strict=True
-        ),
-    )
+        )
+    except msgspec.ValidationError as error:
+        message = f"rules: {error}"
+        raise CannotProbeError(message) from error
+    return cast("TomlTable", rules)
 
 
 def remaining_rules(

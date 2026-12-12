@@ -13,11 +13,15 @@ from sm_tools.ci.shell.game_source import (
 
 
 def check(root: Path, commit: str) -> int:
-    ledger = msgspec.toml.decode(
-        (root / core.LEDGER).read_bytes(),
-        type=dict[str, dict[str, dict[str, int]]],
-        strict=True,
-    )
+    try:
+        ledger = msgspec.toml.decode(
+            (root / core.LEDGER).read_bytes(),
+            type=dict[str, dict[str, dict[str, int]]],
+            strict=True,
+        )
+    except msgspec.DecodeError as error:
+        message = f"{core.LEDGER}: {error}"
+        raise SystemExit(message) from error
     return printed(
         core.findings(
             core.sightings(working_files(root)),
