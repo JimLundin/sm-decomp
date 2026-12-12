@@ -1,10 +1,12 @@
 # The repository's own checks, which the standards' runner runs for the Rust part after its
 # own checks (docs/BUILDING.md). A check without paths or packages reads the whole part. The ROM
-# checks' runners supply the installed replay data themselves.
+# checks' runners supply the installed replay data themselves. The Rust part selects the checks
+# it ran before the standards pin moved; the Python tools take every standards check.
 
 [[part]]
 language = "rust"
 path = "."
+checks = ["format", "lint", "test", "doc-links", "duplication", "workflows"]
 
 [[part]]
 language = "python"
