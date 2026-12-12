@@ -3,7 +3,6 @@ from dataclasses import dataclass
 from itertools import accumulate
 from pathlib import PurePath
 lazy from collections.abc import Sequence
-lazy from datetime import datetime
 
 from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
@@ -22,7 +21,7 @@ SUCCESS = "success"
 HEAD_PREFIX = "branch refs/heads/"
 WORKTREE_PREFIX = "worktree "
 IGNORED = "!! "
-RUN_FIELDS = "headSha,status,conclusion,event,databaseId,attempt"
+RUN_FIELDS = "headSha,status,conclusion,event"
 RUST_CHECKS = "--checks=format,lint,test,workflows,doc-links"
 PREREVIEW = FrozenList((
     "uv",
@@ -60,36 +59,6 @@ class WorkflowRun:
     status: str
     conclusion: str
     event: str
-    id: int | None = None
-    attempt: int | None = None
-
-
-@dataclass(frozen=True, slots=True)
-class JobTiming:
-    name: str
-    created: datetime
-    started: datetime
-    completed: datetime | None
-
-    @property
-    def queued(self) -> float:
-        return (self.started - self.created).total_seconds()
-
-
-def queue_summary(jobs: Sequence[JobTiming]) -> str:
-    if not jobs:
-        return "job queue times unavailable"
-    longest = max(jobs, key=lambda job: job.queued)
-    detail = ", ".join(f"{job.name} {job.queued:g}s" for job in jobs)
-    noun = "timed job" if len(jobs) == 1 else "timed jobs"
-    summary = (
-        f"{len(jobs)} {noun}, queue max {longest.queued:g}s ({longest.name})"
-    )
-    ends = [job.completed for job in jobs if job.completed is not None]
-    if len(ends) == len(jobs):
-        wall = max(ends) - min(job.created for job in jobs)
-        summary += f", total wall {wall.total_seconds():g}s"
-    return f"{summary}. Job queues: {detail}"
 
 
 def held(status: str) -> str | None:
@@ -139,7 +108,7 @@ def conflict(
     )
 
 
-def gate(standards: str, language: str, *rest: str) -> FrozenList[str]:
+def checks(standards: str, *arguments: str) -> FrozenList[str]:
     return FrozenList((
         "uv",
         "run",
@@ -151,11 +120,12 @@ def gate(standards: str, language: str, *rest: str) -> FrozenList[str]:
         "-I",
         "-m",
         "checks",
-        "gate",
-        language,
-        "step",
-        *rest,
+        *arguments,
     ))
+
+
+def gate(standards: str, language: str, *rest: str) -> FrozenList[str]:
+    return checks(standards, "gate", language, "step", *rest)
 
 
 def gated(
@@ -174,23 +144,26 @@ def gated(
     ))
 
 
-def proving(standards: str, base: str) -> FrozenList[FrozenList[str]]:
-    return FrozenList((
-        *gated(standards, base),
-        FrozenList((*PREREVIEW, base)),
-        *gated(standards, base, "--verify"),
-    ))
+@dataclass(frozen=True, slots=True)
+class Proof:
+    commands: Sequence[Sequence[str]]
+    push: Sequence[str]
+
+
+def proving(standards: str, base: str) -> Proof:
+    return Proof(
+        FrozenList((
+            *gated(standards, base),
+            FrozenList((*PREREVIEW, base)),
+            *gated(standards, base, "--verify"),
+        )),
+        checks(standards, "push-passes"),
+    )
 
 
 def failed_check(command: Sequence[str], status: int) -> str:
     return (
         f"{' '.join(command)} failed with status {status}; nothing was pushed"
-    )
-
-
-def notes_rejected(notes: str, tries: int, reason: str) -> LandingError:
-    return LandingError(
-        f"origin rejected {notes} {tries} times, merging its notes before each retry: {reason}; run this again"
     )
 
 

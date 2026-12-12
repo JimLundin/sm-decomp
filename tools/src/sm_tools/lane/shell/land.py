@@ -3,12 +3,11 @@ import shutil
 import subprocess
 import sys
 import time
-from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 lazy from collections.abc import Callable, Sequence
 
-from checks.runtime import process
+from checks.runtime import notes, process
 from checks.runtime.git import git
 from ordered.types import FrozenList
 
@@ -22,6 +21,7 @@ from sm_tools.lane.core.land import (
     SUCCESS,
     VOLUME,
     LandingError,
+    Proof,
     RunListingError,
     WorkflowRun,
     budget,
@@ -30,22 +30,18 @@ from sm_tools.lane.core.land import (
     held,
     landed_comment,
     named_milestone,
-    notes_rejected,
     on,
     over_budget,
     proving,
-    queue_summary,
     standing,
     unbudgeted,
     unmeasured,
     worktrees,
 )
 from sm_tools.lane.core.worktree import GH_SECONDS
-from sm_tools.lane.shell.github import ci_run, job_timings
+from sm_tools.lane.shell.github import ci_run
 from sm_tools.lane.shell.scratch import scratch
 from sm_tools.lane.shell.worktree import add, identity, seed_dir, standards
-from sm_tools.repository.core.notes import NOTES, NOTES_TRIES
-from sm_tools.shell.notes import rejection
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,7 +51,6 @@ class GitHub:
     pr_head: Callable[[int], str]
     ci: Callable[[str, str], WorkflowRun | None]
     comment: Callable[[int, str], None]
-    jobs: Callable[[int, int], str]
     milestone: Callable[[int], str]
 
 
@@ -123,16 +118,6 @@ class Gh:
             RUN_FIELDS,
         )
         return ci_run(listing, head)
-
-    @staticmethod
-    def jobs(run_id: int, attempt: int) -> str:
-        return gh(
-            "api",
-            f"repos/{{owner}}/{{repo}}/actions/runs/{run_id}/attempts/{attempt}/jobs",
-            "--paginate",
-            "--slurp",
-            timeout=POLL_SECONDS,
-        )
 
     @staticmethod
     def milestone(number: int) -> str:
@@ -371,15 +356,6 @@ def ci_now(
     return run
 
 
-def report_run(github: GitHub, pr: int, run: WorkflowRun) -> None:
-    label = f"#{pr} run {run.id}" if run.id is not None else f"#{pr}"
-    timings = FrozenList()
-    if run.id is not None and run.attempt is not None:
-        with suppress(LandingError):
-            timings = job_timings(github.jobs(run.id, run.attempt))
-    print(f"{label}: {queue_summary(timings)}", flush=True)
-
-
 def polled_ci(
     landing: Landing, github: GitHub, pr: int, head: str
 ) -> WorkflowRun | None:
@@ -410,7 +386,6 @@ def wait_for_ci(
     for _ in range(POLLS):
         run = polled_ci(landing, github, pr, head)
         if run and run.status == "completed" and run.conclusion != PENDING:
-            report_run(github, pr, run)
             finished(run, head)
             return
         wait()
@@ -499,14 +474,6 @@ def clean(landing: Landing, target: str, *, dry_run: bool) -> None:
             clean_remote(repo, branch, target, dry_run=dry_run)
 
 
-def push_notes(
-    worktree: Path, pause: Callable[[float], None] = time.sleep
-) -> None:
-    reason = rejection(worktree, pause)
-    if reason is not None:
-        raise notes_rejected(NOTES, NOTES_TRIES, reason)
-
-
 def merge(
     landing: Landing,
     github: GitHub,
@@ -514,7 +481,6 @@ def merge(
     body_file: Path,
     wait: Callable[[], None],
 ) -> None:
-    push_notes(landing.worktree)
     _ = output(landing.worktree, "push", "-q", "-u", "origin", landing.branch)
     pr = open_pr(github, landing, body_file, wait)
     print(f"#{pr} opened for {landing.branch}", flush=True)
@@ -527,7 +493,7 @@ def merge(
     _ = output(landing.repo, "push", "-q", "origin", f"{head}:refs/heads/main")
     print(f"landed #{pr} at {head[:9]}", flush=True)
     try:
-        github.comment(pr, landed_comment(NOTES, head))
+        github.comment(pr, landed_comment(notes.REF, head))
     except LandingError as error:
         print(f"could not comment on #{pr}: {error}", flush=True)
 
@@ -535,7 +501,7 @@ def merge(
 def land(
     landing: Landing,
     github: GitHub,
-    checks: Callable[[Path, str], Sequence[Sequence[str]]],
+    checks: Callable[[Path, str], Proof],
     wait: Callable[[], None],
     volume: Callable[[Path, str], str],
 ) -> None:
@@ -549,21 +515,23 @@ def land(
         return
     pick(landing)
     measure(landing, github, volume)
-    head = prove(landing, checks(landing.worktree, base(landing)))
+    proof = checks(landing.worktree, base(landing))
+    head = prove(landing, proof.commands)
     print(f"CHECKED {head[:9]} {landing.branch}", flush=True)
     match landing.body:
         case None:
-            planned = f"push {NOTES} and {landing.branch} at {head[:9]}"
+            planned = f"push {notes.REF} and {landing.branch} at {head[:9]}"
             print(
                 f"dry run: would {planned}, open its PR and land it", flush=True
             )
             clean(landing, head, dry_run=True)
         case body_file:
+            _ = prove(landing, (proof.push,))
             merge(landing, github, head, body_file, wait)
             clean(landing, head, dry_run=False)
 
 
-def checks_in(worktree: Path, landing_base: str) -> FrozenList[FrozenList[str]]:
+def checks_in(worktree: Path, landing_base: str) -> Proof:
     match standards(worktree):
         case Path() as full:
             return proving(str(full), landing_base)
@@ -633,13 +601,7 @@ def run(arguments: Sequence[str]) -> int:
         parsed.body_file,
     )
     github = GitHub(
-        Gh.open_pr,
-        Gh.create_pr,
-        Gh.pr_head,
-        Gh.ci,
-        Gh.comment,
-        Gh.jobs,
-        Gh.milestone,
+        Gh.open_pr, Gh.create_pr, Gh.pr_head, Gh.ci, Gh.comment, Gh.milestone
     )
     try:
         land(landing, github, checks_in, wait_a_poll, engine_volume)

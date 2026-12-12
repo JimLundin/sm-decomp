@@ -206,11 +206,13 @@ without a pass (MODEL §1 decision 39).
    prereview against the landing's base, then both runners with `--verify`. A unit already
    passed on the same inputs prints `passed (recorded)`. It stops before any push when a command
    fails, so a batch whose checks fail is found from the runners' lines, before CI.
-3. It pushes refs/notes/checks and land/NAME, then opens its PR, retrying `gh pr create`, and
-   stops when no PR opens. When another runner's notes push wins the race, it fetches origin's
-   notes, merges them into its own and pushes again, up to 5 times. CI verifies the head against
-   the notes and runs only the units without a pass. The tool waits for that run, polling through
-   gh and fetch failures until it times out, then fast-forwards `main` to the head.
+3. It pushes refs/notes/checks with the pinned standards' `checks push-passes`, then land/NAME,
+   then opens its PR, retrying `gh pr create`, and stops when no PR opens. When another runner's
+   notes push wins the race, `push-passes` fetches origin's notes, merges them into its own and
+   pushes again, up to 3 tries. CI verifies the head against the notes and runs only the units
+   without a pass. The tool waits for that run, polling through gh and fetch failures until it
+   times out, then fast-forwards `main` to the head. `tuner report gate` reads the run's job
+   times.
 4. It removes the worktree, local branch and remote branch of each lane and of the landing once
    all their commits are on `main`, by hash or as the same patch. A worktree stays when it has
    uncommitted changes or ignored files other than `target/` and Python caches, and so does a

@@ -2,6 +2,7 @@ import os
 lazy from pathlib import Path
 
 import pytest
+from checks.runtime.notes import REF as NOTES
 from hypothesis import given
 from hypothesis import strategies as st
 from ordered.types import FrozenList, FrozenOrderedDict
@@ -22,7 +23,6 @@ from sm_tools.ci.core.trend import (
 )
 from sm_tools.ci.shell.trend import main_history, measured
 from sm_tools.lane.shell.land import output
-from sm_tools.repository.core.notes import NOTES
 from sm_tools.shell.checkout import ROOT
 
 FIXTURE_GIT = FrozenOrderedDict({

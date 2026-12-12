@@ -296,7 +296,8 @@ The trend beneath the frontier walks the first-parent history of HEAD and reads 
 `figures held=H alone=A decisions=D` line in each commit's note on refs/notes/checks. CI on
 `main` is its only writer: on each push to `main` its `figures` job runs
 `uv run --project tools --locked figures "$GITHUB_SHA"`, which appends the line to that commit's
-note unless the note already holds one, and pushes the notes, merging origin's before each retry.
+note unless the note already holds one, and pushes the notes through the pinned standards'
+notes push, which merges origin's before each retry.
 Pull requests and scheduled runs record nothing, and commits from before the first measured one
 are not backfilled. The trend starts at the first commit with figures and shows a commit without
 them as a gap; fetch the notes first to see it locally.

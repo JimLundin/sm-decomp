@@ -11,24 +11,20 @@ from ordered.types import FrozenList, FrozenOrderedDict
 from sm_tools.lane.core.land import (
     PR_TRIES,
     LandingError,
+    Proof,
     RunListingError,
     WorkflowRun,
 )
 from sm_tools.lane.shell import land as lane_land
 from sm_tools.lane.shell.github import ci_run
-from sm_tools.lane.shell.land import Landing, output, pick, push_notes
-from sm_tools.repository.core.notes import (
-    NOTES,
-    NOTES_BACKOFF_SECONDS,
-    NOTES_TRIES,
-)
+from sm_tools.lane.shell.land import Landing, output, pick
 
 RECORDING = FrozenList((
     FrozenList(("git", "notes", "--ref=checks", "add", "-f", "-m", "a pass")),
 ))
-FAILING = FrozenList((
-    FrozenList((sys.executable, "-c", "raise SystemExit(3)")),
-))
+FAIL = FrozenList((sys.executable, "-c", "raise SystemExit(3)"))
+FAILING = FrozenList((FAIL,))
+PUSH_PASSES = FrozenList((sys.executable, "-I", "-m", "checks", "push-passes"))
 ENVIRONMENT = FrozenOrderedDict({
     "GIT_AUTHOR_NAME": "fixture",
     "GIT_AUTHOR_EMAIL": "fixture@invalid",
@@ -65,8 +61,6 @@ class FakeGitHub:
         self.description: str = DESCRIPTION
         self.milestones: list[int] = []
         self.listing: str | None = None
-        self.jobs_payload: str | None = None
-        self.job_requests: list[tuple[int, int]] = []
         self.prs: dict[str, int] = {}
         self.comments: list[int] = []
         self.noted_before_pr: list[bool] = []
@@ -105,13 +99,6 @@ class FakeGitHub:
             else None
         )
 
-    def jobs(self, run_id: int, attempt: int) -> str:
-        self.job_requests.append((run_id, attempt))
-        if self.jobs_payload is None:
-            message = "Actions jobs unavailable"
-            raise LandingError(message)
-        return self.jobs_payload
-
     def milestone(self, number: int) -> str:
         self.milestones.append(number)
         return self.description
@@ -127,7 +114,6 @@ class FakeGitHub:
             self.pr_head,
             self.ci,
             self.comment,
-            self.jobs,
             self.milestone,
         )
 
@@ -137,6 +123,7 @@ class Options:
     after: str | None = None
     dry_run: bool = False
     checks: Sequence[Sequence[str]] = RECORDING
+    push: Sequence[str] = PUSH_PASSES
     volume: str = SHRINKS
     running: str = SHRINKS
     body: str = "The body.\n\nMilestone: 5\n"
@@ -188,7 +175,7 @@ class Fixture:
             lane_land.land(
                 landing,
                 github.github(),
-                lambda _worktree, _base: chosen.checks,
+                lambda _worktree, _base: Proof(chosen.checks, chosen.push),
                 lambda: None,
                 lambda _worktree, revision: (
                     chosen.running if revision == START else chosen.volume
@@ -226,8 +213,8 @@ def fixture(
     return made
 
 
-def runs(*rows: tuple[str, str, str, str, int, int]) -> str:
-    keys = ("headSha", "status", "conclusion", "event", "databaseId", "attempt")
+def runs(*rows: tuple[str, str, str, str]) -> str:
+    keys = ("headSha", "status", "conclusion", "event")
     return json.dumps([dict(zip(keys, row, strict=True)) for row in rows])
 
 
@@ -507,66 +494,14 @@ def test_a_volume_without_its_change_line_stops_the_landing(
 def test_ci_run_reads_only_the_pull_request_run_on_the_head() -> None:
     assert ci_run(runs(), "h") is None
     listing = runs(
-        ("old", "completed", "success", "pull_request", 10, 1),
-        ("h", "completed", "success", "push", 11, 1),
-        ("h", "in_progress", "", "pull_request", 12, 2),
-        ("h", "completed", "success", "pull_request", 9, 1),
+        ("old", "completed", "success", "pull_request"),
+        ("h", "completed", "success", "push"),
+        ("h", "in_progress", "", "pull_request"),
+        ("h", "completed", "success", "pull_request"),
     )
     assert ci_run(listing, "h") == WorkflowRun(
-        "h", "in_progress", "", "pull_request", 12, 2
+        "h", "in_progress", "", "pull_request"
     )
-
-
-def test_landing_reports_queues_for_the_verified_run(fixture: Fixture) -> None:
-    lane = fixture.lane("lane/a", "main", "a.txt")
-    head = output(lane, "rev-parse", "HEAD")
-    github = FakeGitHub(fixture.repo)
-    github.listing = runs(
-        (head, "completed", "success", "push", 11, 1),
-        (head, "completed", "success", "pull_request", 12, 2),
-        (head, "completed", "success", "pull_request", 9, 1),
-    )
-    github.jobs_payload = """[
-        {"jobs": [
-            {"name": "checks", "conclusion": "success",
-             "created_at": "2026-11-30T14:54:50Z", "started_at": "2026-11-30T14:54:52Z",
-             "completed_at": "2026-11-30T14:55:28Z"},
-            {"name": "target", "conclusion": "skipped",
-             "created_at": "2026-11-30T14:54:50Z", "started_at": "2026-11-30T14:54:50Z",
-             "completed_at": "2026-11-30T14:54:50Z"}
-        ]},
-        {"jobs": [
-            {"name": "more-checks", "conclusion": "success",
-             "created_at": "2026-11-30T14:54:55Z", "started_at": "2026-11-30T14:54:59Z",
-             "completed_at": "2026-11-30T14:55:15Z"},
-            {"name": "cancelled", "conclusion": "cancelled", "started_at": null}
-        ]}
-    ]"""
-    code, out = fixture.run_land("timed", ("lane/a",), github)
-    assert (code, fixture.main_tip()) == (0, head), out
-    assert github.job_requests == [(12, 2)]
-    assert (
-        "#1 run 12: 2 timed jobs, queue max 4s (more-checks), total wall 38s"
-        in out
-    )
-    assert "Job queues: checks 2s, more-checks 4s" in out
-
-
-@pytest.mark.parametrize(
-    "payload", [None, "garbled", '[{"jobs":[{"conclusion":"skipped"}]}]']
-)
-def test_unavailable_job_timings_leave_landing_verification_intact(
-    fixture: Fixture, payload: str | None
-) -> None:
-    lane = fixture.lane("lane/a", "main", "a.txt")
-    head = output(lane, "rev-parse", "HEAD")
-    github = FakeGitHub(fixture.repo)
-    github.listing = runs((head, "completed", "success", "pull_request", 12, 2))
-    github.jobs_payload = payload
-    code, out = fixture.run_land("untimed", ("lane/a",), github)
-    assert (code, fixture.main_tip()) == (0, head), out
-    assert github.job_requests == [(12, 2)]
-    assert "#1 run 12: job queue times unavailable" in out
 
 
 @pytest.mark.parametrize(
@@ -707,6 +642,20 @@ def test_the_checks_notes_are_pushed_before_the_pr_opens(
     assert f"CHECKED {fixture.main_tip()[:9]} land/noted" in out
 
 
+def test_a_failed_passes_push_stops_before_the_branch_is_pushed(
+    fixture: Fixture,
+) -> None:
+    _ = fixture.lane("lane/a", "main", "a.txt")
+    github = FakeGitHub(fixture.repo)
+    code, out = fixture.run_land(
+        "unpushed", ("lane/a",), github, Options(push=FAIL)
+    )
+    assert code == 1, out
+    assert "failed with status 3; nothing was pushed" in out
+    assert not output(fixture.origin, "ls-remote", ".", "land/unpushed")
+    assert github.noted_before_pr == []
+
+
 def test_a_dry_run_pushes_no_notes(fixture: Fixture) -> None:
     _ = fixture.lane("lane/a", "main", "a.txt")
     github = FakeGitHub(fixture.repo)
@@ -718,69 +667,6 @@ def test_a_dry_run_pushes_no_notes(fixture: Fixture) -> None:
     assert not output(fixture.origin, "ls-remote", ".", "refs/notes/checks")
 
 
-def note(clone: Path, message: str) -> None:
-    _ = output(clone, "notes", f"--ref={NOTES}", "add", "-f", "-m", message)
-
-
-@dataclass(frozen=True, slots=True)
-class Racers:
-    origin: Path
-    ours: Path
-    theirs: Path
-
-    def on_origin(self) -> str:
-        return output(self.origin, "notes", f"--ref={NOTES}", "show", "main")
-
-
-@pytest.fixture
-def racers(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Racers:
-    for name, value in ENVIRONMENT.items():
-        monkeypatch.setenv(name, value)
-    origin = tmp_path / "origin.git"
-    _ = output(tmp_path, "init", "-q", "--bare", "-b", "main", str(origin))
-    seeded = tmp_path / "seeded"
-    _ = output(tmp_path, "init", "-q", "-b", "main", str(seeded))
-    _ = commit(seeded, "base.txt")
-    _ = output(seeded, "push", "-q", str(origin), "main")
-    clones = (tmp_path / "ours", tmp_path / "theirs")
-    for clone in clones:
-        _ = output(tmp_path, "clone", "-q", str(origin), str(clone))
-    return Racers(origin, *clones)
-
-
-def test_a_notes_push_that_loses_a_race_merges_and_keeps_both(
-    racers: Racers,
-) -> None:
-    note(racers.theirs, "rust lint .")
-    note(racers.ours, "python lint tools")
-    _ = output(racers.theirs, "push", "-q", "origin", NOTES)
-    pauses: list[float] = []
-    push_notes(racers.ours, pauses.append)
-    assert racers.on_origin().splitlines() == [
-        "python lint tools",
-        "rust lint .",
-    ]
-    assert pauses == [NOTES_BACKOFF_SECONDS]
-
-
-def test_a_notes_push_origin_keeps_rejecting_fails_by_name(
-    racers: Racers,
-) -> None:
-    note(racers.theirs, "rust lint .")
-    _ = output(racers.theirs, "push", "-q", "origin", NOTES)
-    hook = racers.origin / "hooks" / "pre-receive"
-    _ = hook.write_text("#!/bin/sh\necho busy >&2\nexit 1\n", encoding="utf-8")
-    hook.chmod(0o755)
-    note(racers.ours, "python lint tools")
-    pauses: list[float] = []
-    with pytest.raises(
-        LandingError, match=f"rejected {NOTES} {NOTES_TRIES} times"
-    ):
-        push_notes(racers.ours, pauses.append)
-    assert len(pauses) == NOTES_TRIES - 1
-    assert pauses == sorted(pauses)
-
-
 def test_landing_proves_then_verifies_each_gate_from_the_pinned_standards(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -789,12 +675,13 @@ def test_landing_proves_then_verifies_each_gate_from_the_pinned_standards(
     _ = (full / "checks/pyproject.toml").write_text("")
     monkeypatch.setenv("STANDARDS", str(full))
 
-    match lane_land.checks_in(tmp_path, "origin/main"):
+    proof = lane_land.checks_in(tmp_path, "origin/main")
+    match proof.commands:
         case [rust, python, _, rust_verify, python_verify]:
             pass
         case checks:
             pytest.fail(f"unexpected checks: {checks}")
-    gate = (
+    pinned = (
         "uv",
         "run",
         "--frozen",
@@ -805,8 +692,9 @@ def test_landing_proves_then_verifies_each_gate_from_the_pinned_standards(
         "-I",
         "-m",
         "checks",
-        "gate",
     )
+    assert tuple(proof.push) == (*pinned, "push-passes")
+    gate = (*pinned, "gate")
     rust_tail = (
         "--checks=format,lint,test,workflows,doc-links",
         "--duplication-base=origin/main",
