@@ -1,0 +1,286 @@
+lazy from collections.abc import Sequence
+lazy from pathlib import Path
+
+import pytest
+from checks.runtime.git import git
+from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+
+from sm_tools.ci.core import game_boundary, literals
+from sm_tools.ci.core.game_source import added_places, holds_tests
+from sm_tools.ci.core.literals import MOVE, REWRITE, Key, Sighting
+from sm_tools.ci.shell import game_boundary as boundary_command
+from sm_tools.ci.shell import literals as literals_command
+
+PRODUCTION = "crates/game/src/production/"
+PLAYED = f"{PRODUCTION}played.rs"
+NEW = f"{PRODUCTION}fade.rs"
+BRIDGE = "crates/game/src/samus_appearance_bridge/import.rs"
+NONE = FrozenOrderedSet[tuple[str, int]]()
+
+DECIDING = """
+fn step(x: u8, list: &[u8]) -> u8 {
+    let kept: Vec<u8> = list.to_vec();
+    if x >= 128 { return 0 }
+    for item in list { let _ = item; }
+    while false {}
+    loop { break }
+    let y = match x { 0 => 1, _ => 2 };
+    let z = matches!(y, 1 | 2) && x != 3 && x == 4 && x <= 5;
+    let mut s = 1; s >>= 1; s <<= 1;
+    // if 7 >= 8 in a comment
+    let t = "if 9 == 10";
+    y
+}
+impl<T> Trait for Kind<T> where T: for<'a> Fn(&'a u8) {}
+#[cfg(test)]
+mod tests {
+    fn a() { if true {} }
+}
+#[test]
+fn b() { assert!(1 == 1); }
+#[cfg(test)]
+mod more;
+fn after(a: u8, b: Option<Vec<u8>>) -> bool { a > 2 && b.is_some() || a < 1 }
+fn wrapped(a: u8) -> bool {
+    a.saturating_add(1)
+        > 2
+}
+fn generic() -> Result<
+    u8,
+> {
+    assert!(x < y && y > z && Vec::<u8>::new().is_empty());
+}
+"""
+
+NUMBERED = """
+impl Arrival {
+    const MUSIC_WAITS: u8 = 20;
+    pub const fn step(self, x: &'static str) -> [u8; 4] {
+        let s = "7 in a string"; let r = br"8 raw"; let c = '9'; let b = b'\\x0A';
+        // 10 in a comment
+        /* 11 /* nested */ 12 */
+        let t = self.0 + 1 + 0u8 + 1_u16 + 0x01;
+        for i in 0..32 { t = t.max(2.5) }
+    }
+}
+const LAYOUT: [[u8; 2]; 2] = [[3, 4], [5, 6]];
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a() { assert_eq!(f(), 99); }
+}
+#[cfg(test)]
+mod more;
+fn after() { let x = 77; }
+impl<'a, T> Trait<'a> for Kind<T> where T: Copy { fn get(&self) -> u8 { 9 } }
+const A: u8 = { r##"5 "# 6"##; 7 };
+"""
+
+
+def test_a_decision_is_a_branch_a_loop_an_arm_or_a_comparison() -> None:
+    lines = (4, 4, 5, 6, 7, 8, 8, 9, 9, 9, 9, 24, 24, 27, 32, 32)
+    assert game_boundary.decisions(DECIDING) == lines
+
+
+def test_the_platform_is_the_loader_the_loop_the_encoders_and_the_outputs() -> (
+    None
+):
+    inside = "lib.rs content/rooms.rs frame/bus.rs world.rs exact/oam.rs"
+    outputs = (
+        "commit.rs intent.rs state/video.rs state/video_flags.rs state/sram.rs"
+    )
+    outside = (
+        "production.rs production/world.rs state/owned.rs exactly.rs framed.rs"
+    )
+    assert all(map(game_boundary.platform, f"{inside} {outputs}".split()))
+    assert not any(map(game_boundary.platform, outside.split()))
+
+
+def found(**modules: Sequence[int]) -> FrozenOrderedDict[str, Sequence[int]]:
+    return FrozenOrderedDict(
+        (f"{PRODUCTION}{n}.rs", v) for n, v in modules.items()
+    )
+
+
+def ledger(**modules: int) -> FrozenOrderedDict[str, int]:
+    return FrozenOrderedDict(
+        (f"{PRODUCTION}{n}.rs", v) for n, v in modules.items()
+    )
+
+
+def every(findings: Sequence[str], text: str) -> bool:
+    return bool(findings) and all(text in finding for finding in findings)
+
+
+def test_the_ledger_matches_the_code_and_only_shrinks() -> None:
+    base = ledger(played=2)
+    added = FrozenOrderedSet(((PLAYED, 12),))
+    check = game_boundary.findings
+    assert check(found(played=(3, 9)), NONE, base, base) == ()
+    assert every(check(found(played=(3, 9), fade=()), NONE, base, base), NEW)
+    assert every(
+        check(found(played=(3, 9, 12)), added, base, base), "lines 12."
+    )
+    assert every(check(found(played=(3,)), NONE, base, base), "lower it")
+    assert check(found(played=(3,)), NONE, ledger(played=1), base) == ()
+    assert every(check({}, NONE, base, base), "remove it")
+    raised = check(found(played=(3, 9, 12)), NONE, ledger(played=3), base)
+    assert every(raised, "only shrinks")
+    adds = check(
+        found(played=(3, 9), fade=()), NONE, ledger(played=2, fade=0), base
+    )
+    assert every(adds, "ledger adds")
+
+
+def test_the_written_ledger_counts_each_module_including_zero() -> None:
+    text = game_boundary.written(found(played=(3, 9), fade=()))
+    assert boundary_command.parsed(text) == ledger(fade=0, played=2)
+    with pytest.raises(Exception, match="leaks"):
+        _ = boundary_command.parsed(
+            f'["{PLAYED}"]\ndecisions = 2\nleaks = []\n'
+        )
+
+
+def test_each_literal_is_named_by_its_items_and_tests_zero_and_one_are_left_out() -> (
+    None
+):
+    step = "impl Arrival::fn step"
+    layout = FrozenList((12, "const LAYOUT", spelling) for spelling in "223456")
+    assert FrozenList(
+        (seen.line, seen.key.item, seen.key.spelling)
+        for seen in literals.literals("a.rs", NUMBERED)
+    ) == (
+        (3, "impl Arrival::const MUSIC_WAITS", "20"),
+        (4, step, "4"),
+        (8, step, "0x01"),
+        (9, step, "32"),
+        (9, step, "2.5"),
+        *layout,
+        (20, "fn after", "77"),
+        (21, "impl<'_,T>Trait<'_>for Kind<T>::fn get", "9"),
+        (22, "const A", "7"),
+    )
+
+
+def test_the_literal_scope_includes_outer_bridges_and_leaves_out_encoding_and_state() -> (
+    None
+):
+    inside = "samus_appearance_bridge/import.rs weapons_projectiles_bridge.rs exact_adapter.rs"
+    outside = "exact.rs exact/tilemap.rs state.rs state/video.rs bridge/tests/clips.rs"
+    game = "crates/game/src/"
+    assert all(literals.covered(game + path) for path in inside.split())
+    assert not any(literals.covered(game + path) for path in outside.split())
+
+
+def seen(item: str, spelling: str, *lines: int) -> FrozenList[Sighting]:
+    return FrozenList(Sighting(Key("a.rs", item, spelling), n) for n in lines)
+
+
+def listed(*rows: tuple[str, str, int]) -> FrozenOrderedDict[Key, int]:
+    return FrozenOrderedDict((Key("a.rs", i, s), n) for i, s, n in rows)
+
+
+def test_a_new_literal_fails_on_its_added_line_and_the_ledger_holds_the_rest() -> (
+    None
+):
+    now = (*seen("fn a", "20", 3, 9), *seen("fn b", "7", 12))
+    held = listed(("fn a", "20", 1), ("fn b", "7", 1))
+    added = FrozenOrderedSet((("a.rs", 9), ("a.rs", 12)))
+    new = (
+        f"literal: a.rs:9: `20` in `fn a` is new behaviour: {MOVE}. If the line"
+        f" only moved, {REWRITE}"
+    )
+    assert literals.findings(now, added, held, held) == (new,)
+
+
+def test_the_ledger_lowers_with_the_code_and_never_grows() -> None:
+    now = seen("fn a", "20", 3)
+    grown = listed(("fn a", "20", 1), ("fn c", "5", 1))
+    at_base = listed(("fn a", "20", 1))
+    lower = f"literal ledger: a.rs: `fn c` holds 0 `5` and the ledger lists 1: lower it; {REWRITE}"
+    only = f"literal ledger: lists `5` 1 times, 0 at the base: the ledger only shrinks; {MOVE}"
+    assert literals.findings(now, NONE, grown, at_base) == (lower, only)
+    assert literals.findings(now, NONE, at_base, at_base) == ()
+
+
+def test_the_written_ledger_reads_back_as_its_counts() -> None:
+    counts = listed(("fn a", "20", 2), ("fn a", "7", 1), ("fn b", "7", 1))
+    assert '"fn a" = { "20" = 2, "7" = 1 }' in literals.written(counts)
+    rows = {"a.rs": {"fn a": {"20": 2, "7": 1}, "fn b": {"7": 1}}}
+    assert literals.flat(rows) == counts
+
+
+def test_a_patch_gives_its_added_lines_numbered_in_the_new_file() -> None:
+    patch = (
+        "diff --git a/a.rs b/a.rs\n--- a/a.rs\n+++ b/a.rs\n@@ -3 +3,2 @@ fn a() {\n"
+        "-old\n+new\n++++ looks like a header\ndiff --git a/gone.rs b/gone.rs\n"
+        "--- a/gone.rs\n+++ /dev/null\n@@ -1 +0,0 @@\n-x\n"
+    )
+    places = added_places(patch, {"b.rs": "first\n"})
+    assert tuple(places) == (("a.rs", 3), ("a.rs", 4), ("b.rs", 1))
+
+
+def test_test_files_are_named_tests_or_end_in_tests_or_sit_under_a_tests_directory() -> (
+    None
+):
+    tests = "played/tests.rs tests/weapons.rs samus/getaway_tests.rs"
+    assert all(holds_tests(PRODUCTION + path) for path in tests.split())
+    assert not holds_tests(f"{PRODUCTION}played/contests.rs")
+
+
+@pytest.fixture
+def repo(tmp_path: Path) -> Path:
+    (tmp_path / BRIDGE).parent.mkdir(parents=True)
+    (tmp_path / "tools/ledgers").mkdir(parents=True)
+    _ = (tmp_path / BRIDGE).write_text("const BRANCH_SPIN: usize = 0x01;\n")
+    git(str(tmp_path), "init", "-q", "-b", "main").check_returncode()
+    assert (
+        literals_command.write(tmp_path)
+        == boundary_command.write(tmp_path)
+        == 0
+    )
+    git(str(tmp_path), "add", "-A").check_returncode()
+    who = ("-c", "user.name=fixture", "-c", "user.email=fixture@invalid")
+    git(str(tmp_path), *who, "commit", "-q", "-m", "base").check_returncode()
+    return tmp_path
+
+
+def test_an_added_bridge_literal_fails_even_after_rewriting_the_ledger(
+    repo: Path,
+) -> None:
+    check = literals_command.check
+    assert check(repo, "HEAD") == 0
+    spin = "const BRANCH_SPIN: usize = 0x01;\n"
+    _ = (repo / BRIDGE).write_text(
+        f"{spin}const BRANCH_SCREW_ATTACK: usize = 0x15;\n"
+    )
+    assert check(repo, "HEAD") == 1
+    assert literals_command.write(repo) == 0
+    assert check(repo, "HEAD") == 1
+    _ = (repo / BRIDGE).write_text("")
+    assert check(repo, "HEAD") == 1
+    assert literals_command.write(repo) == 0
+    assert check(repo, "HEAD") == 0
+
+
+PLANTS = (
+    (BRIDGE, "fn spin(x: u8) -> bool { x == 0 }\n", "lines 1.", "only shrinks"),
+    (NEW, "pub fn fade() {}\n", "outside game's platform", "ledger adds"),
+)
+
+
+@pytest.mark.parametrize("plant", PLANTS)
+def test_game_boundary_fails_on_a_plant_even_after_rewriting_the_ledger(
+    repo: Path,
+    capsys: pytest.CaptureFixture[str],
+    plant: tuple[str, str, str, str],
+) -> None:
+    path, text, first, after_write = plant
+    assert boundary_command.check(repo, "HEAD") == 0
+    (repo / path).parent.mkdir(parents=True, exist_ok=True)
+    _ = (repo / path).write_text(text)
+    assert boundary_command.check(repo, "HEAD") == 1
+    assert first in capsys.readouterr().out
+    assert boundary_command.write(repo) == 0
+    assert boundary_command.check(repo, "HEAD") == 1
+    assert after_write in capsys.readouterr().out

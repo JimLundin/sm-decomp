@@ -1,7 +1,5 @@
-# Game's numeric literals outside exact, state and tests,
-# by file, then item, then spelling with its count. Counts by spelling cannot grow
-# relative to the same scope at the merge base.
-# `cargo checks literals --write` rewrites it from the working tree.
+# Game's numeric literals outside exact, state and tests, by file, item and spelling.
+# `literals --write` rewrites it from the working tree.
 
 ["crates/game/src/commit.rs"]
 "const OAM_BYTES" = { "544" = 1 }

@@ -202,10 +202,10 @@ schedule, the encoders and the outputs. Every rule of what the player sees or he
 comes from a clean model, the order of a frame and the sequence of scenes included. The
 integrator writes game code only of those four kinds. Where a model's output or a schedule row
 the wiring needs is missing, the integration returns a typed Unsupported and reports a finding,
-which goes back to a clean round through the observer. `cargo checks game-boundary` refuses a
+which goes back to a clean round through the observer. The `game-boundary` suite refuses a
 module added to game outside the platform and a decision added to a module outside it. Its
-baseline holds the modules there today, with the behaviour the design review of 2026-11-30 found
-in each, and only shrinks.
+ledger, `tools/ledgers/game_boundary.toml`, counts the decisions of each module there today and
+only shrinks.
 
 ## A round
 
@@ -346,9 +346,9 @@ Each step names its owner, what it waits for, and its done-condition.
      State, declared observations and inputs, null evidence and available complete continuations;
    - the old code it replaces is deleted;
    - the game code it adds is platform code ([Game holds the platform](#game-holds-the-platform)),
-     and `cargo checks game-boundary origin/main` passes, so game gains no decision; it adds no
-     `match` that converts one clean type into another, which no check counts yet and the round
-     gate reads for;
+     and `uv run --locked --project tools game-boundary origin/main` passes, so game gains no
+     decision; it adds no `match` that converts one clean type into another, which no check counts
+     yet and the round gate reads for;
    - the narrow checks pass at the head the integrator hands to the gate
      ([lane](../../.agents/skills/lane/SKILL.md#prove-it)): `--affected`, the affected suites,
      the affected crates' tests and replay cases, prereview, the required witnesses whose code
@@ -388,11 +388,11 @@ Each step names its owner, what it waits for, and its done-condition.
        as [BUILDING](../BUILDING.md) shows), which must report no new clone; `cargo checks
        mechanisms origin/main`, whose domain modules of `types` only shrink; `cargo checks
        copies origin/main`, which refuses a block game copies from `verify` or `import`; and
-       `cargo checks game-boundary origin/main`, whose decisions only shrink. It reads the diff
-       for what no check counts yet: two types with equal fields, a public name defined twice in
-       `crates/clean`, a conversion between two clean types, and a module added to `types` that
-       one area crate reads. Each is a finding, and so is a new rule that copies one a
-       neighbour's mechanism already states.
+       `uv run --locked --project tools game-boundary origin/main`, whose decisions only shrink. It
+       reads the diff for what no check counts yet: two types with equal fields, a public name
+       defined twice in `crates/clean`, a conversion between two clean types, and a module added
+       to `types` that one area crate reads. Each is a finding, and so is a new rule that copies
+       one a neighbour's mechanism already states.
     6. The gate says whether the next round needs a blind review.
     7. A finding that only corrects wording (stale docs, a gaps line, a ledger record's
        description, a missing limit) is fixed by the root on the landing branch. The adversary

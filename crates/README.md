@@ -71,13 +71,14 @@ The Rust runner's duplication unit uses jscpd to flag new Rust clones against
 origin/main. The following suites also read what a change adds since that base.
 [`cargo checks copies BASE`](tools/src/bin/checks/copies.rs) refuses a block of lines added to
 `game`'s non-test code that `verify` or `import` holds.
-[`cargo checks literals BASE`](tools/src/bin/checks/literals.rs) refuses a numeric literal added
-to `game`'s production code unless [its baseline](tools/src/bin/checks/literals.toml) lists it.
-The baseline only shrinks. Production behaviour comes from a clean round through the observer.
-[`cargo checks game-boundary BASE`](tools/src/bin/checks/game_boundary.rs) refuses a module
+[`literals BASE`](../tools/src/sm_tools/ci/core/literals.py) refuses a numeric literal added
+to `game`'s production code unless [its ledger](../tools/ledgers/literals.toml) lists it.
+The ledger only shrinks. Production behaviour comes from a clean round through the observer.
+[`game-boundary BASE`](../tools/src/sm_tools/ci/core/game_boundary.py) refuses a module
 added to `game` outside its platform (the content loader, the loop runner, the encoders and the
 outputs) and a decision added to a module outside it, against
-[its baseline](tools/src/bin/checks/game_boundary.toml), which only shrinks.
+[its ledger](../tools/ledgers/game_boundary.toml), which only shrinks. Both run from `tools/`
+(`uv run --locked --project tools game-boundary origin/main`), and `--write` rewrites the ledger.
 [`cargo checks mechanisms BASE`](tools/src/bin/checks/mechanisms.rs) holds
 [the shared-mechanism list](../docs/cleanroom/MECHANISMS.md), which every implementer's export
 carries, to the modules of `types`, `render`, `actors` and `collision`; its domain modules only
