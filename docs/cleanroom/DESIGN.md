@@ -141,7 +141,7 @@ The spec states the first kind; the second is yours to replace.
 - Rust follows the shared comment keep-list. An approved mirror marker has the form
   `// Spec: LeadingHer.` as the first line inside a visible function's body. Use it when the
   brief calls for an explicit link and report the entry id and item. The coordinator records
-  comment exceptions and updates the spec's source references outside the export.
+  comment exceptions and updates the spec's source references after the session.
 - A type has a `Default` only where the spec gives its default value (a new file, an empty
   set). A stand-in for content a caller hasn't supplied gets a named constructor that says what
   it is, never a `Default` that reads as real content.
@@ -193,8 +193,8 @@ is imported, so keep to them as you go:
   something your model needs and std lacks, ask for it in your report and say what it would
   model. Your own `cargo clippy` refuses the standard library's file, network, process,
   environment and terminal paths (`crates/clean/.clippy.toml`), and no attribute lifts that.
-- Each crate's src/lib.rs begins with the line `#![cfg(not(doctest))]`, which the export
-  writes. Keep it first and unchanged. It hides the crate from `cargo test --doc`.
+- Each crate's src/lib.rs begins with the line `#![cfg(not(doctest))]`. Keep it first and unchanged.
+  It hides the crate from `cargo test --doc`.
 
 ## What a modern developer would expect
 
@@ -288,10 +288,10 @@ behaviour exact. Use enums with data and newtypes, never raw numbers for a mode 
   name it in your report, and the root lists it in MECHANISMS.
 - End every commit message with the trailer `Role: implementer`, and use the spec's words and entry
   ids in it.
-- Check with `cleanroom test`: the code rules on every clean crate, the scan on what you
-  changed, the shared-mechanism list, fmt, and clippy and the tests over the whole workspace,
-  every domain's vectors included.
-- Read only this repository; nothing else is in your workspace.
+- Check each clean crate you changed with `cargo fmt --check`, `cargo clippy --all-targets --
+  -D warnings` and `cargo test`, each with `-p <crate>`. The root runs the code rules and the
+  scan on your branch.
+- Read only what your session's settings allow.
 - **Use nothing you remember about how the original game is programmed:** its code, its memory
   layout, disassemblies or annotated listings of it. Build only from the spec. If you notice you
   recognise something from such a source, say so in your report and don't use it.

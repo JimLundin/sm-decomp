@@ -39,7 +39,7 @@ The fault builder compares normal and instrumented dependencies and enabled feat
 selector may change the graph. These queries replace four package listings and their path parsers.
 A clean-room check starts with the actual files in its supplied directory and a
 trusted policy from outside that directory. It must see unexpected files, malformed manifests and
-symlinks before invoking Cargo on an export.
+symlinks before invoking Cargo.
 
 Use one tree-sitter Rust parser for item paths, attributes, tokens, comments, module declarations
 and source ranges. The fault anchor finder, comment marker check, literal lexer and clean-room
@@ -151,14 +151,14 @@ revision. A missing receipt is unmeasured and a failed run shows its failure.
 ## Command surface
 
 Use six Python entry points under `tools/`. `check` evaluates rules, `run` executes verification,
-`report` reads measurements, `lane` manages worktrees and landing, `cleanroom` runs the confined
-workflow, and `oracle` prepares captures and replay data. Rust owns the game, the verification
-that executes it, and native access to lsnes. The Python commands select and call those binaries.
+`report` reads measurements, `lane` manages worktrees and landing, `cleanroom` launches the confined
+sessions and checks the clean crates, and `oracle` prepares captures and replay data. Rust owns the
+game, the verification that executes it, and native access to lsnes. The Python commands select and
+call those binaries.
 
 | Existing Python script | Destination and caller |
 | --- | --- |
 | `adjusted-vectors-run` | `run vectors [DOMAIN ...]` for the step suite. Move `--missing` to `check adjusted-missing [DOMAIN ...]` for the suite and observer. Validate owner and probe selection in `run vectors`. The ownership-only query stays private unless a caller needs it. |
-| `box-relay` | Private cleanroom process for the launcher. Keep its host and confined process roles and request policy. Only the launcher supplies its transport and scan arguments. |
 | `check-mutants` | `run faults`, `run faults build`, `check faults-manifest`, and `report rule-coverage [LOG ...]` for the step suite, fault authors, commit suite and evidence report respectively. |
 | `check-replay-transition` | `check replay-transition` for replay preflight. Select the model root in the caller and pass a fixture root directly in tests. Drop the public `--root` override. |
 | `ci-steps` | `run ci STEP` for the workflow's run steps (#1416): `verify`, `gate rust` and `gate python`, `summary`, `receipts`, `current` and `prune-caches`, so each step runs one command. |
@@ -183,9 +183,9 @@ that executes it, and native access to lsnes. The Python commands select and cal
 | `tools cache-check` | Native reader in `oracle` with the same arguments and output. Update the recorder's build and default executable together. Retain its documented reader and lock overrides, lock-only count and row lookup, including `--carry-watches` on reuse. |
 | `tools engine-size` | Done: Python `engine-size [--write]` builds `app`, reads the release binary and the reviewed size reference, and prints the same report as the Rust reader did. The engine-size suite runs it. |
 | `tools manifest` | Delete the `baseline`, `index`, `domains` and `lock` projections. The Python data reader replaces the cargo subprocess for all four. |
-| `cargo cleanroom export`, `launch`, `run`, `import`, `test` | Done: Python `cleanroom export`, `launch`, `run`, `run --probe` and `import`. The root supplies `--commit` for an amended spec and `--review` for a blind export. `cleanroom test` runs inside the box from the modules it imports. |
+| `cargo cleanroom export`, `launch`, `run`, `import`, `test` | Replaced by Python `cleanroom launch ROLE BRANCH PATH BASE BRIEF`, which makes a worktree and writes the role's deny settings (Jim, 2026-12-12). The export, the box, the relay and `cleanroom test` are removed. |
 | `cargo cleanroom check`, `scan` | Done: Python `cleanroom check [ROOT]` applies trusted policy to the supplied root, and `cleanroom scan [--lexicon DIR] PATH...` calls the address and route rules on files or stdin. |
-| `cargo cleanroom lexicon`, `names` | Done: Python `cleanroom lexicon` for the maintainer rebuilding the salted data, and `--relay-names`, private to the host relay. The confined user receives the existing scan result. |
+| `cargo cleanroom lexicon`, `names` | Done: Python `cleanroom lexicon` for the maintainer rebuilding the salted data. `names` is removed with the relay. |
 
 Update CI, the suite commands, their input paths and role instructions with each move. The
 `tools` package and its Cargo aliases are removed: every command above has a Python or crate owner.
@@ -208,15 +208,15 @@ value and zero. A captured example or a generated receipt cannot become its own 
 | Replay played.toml, stretches.toml | Rust played declarations, verify progress and its stretch reader | One movie progress document with separate run and stretch tables. A run declares proof over cuts. A stretch names a display interval. Only observed continuous runs from power-on advance the frontier. |
 | Replay `prior-claims.toml`, `transition.toml`, `held-state-transition.toml` | Python transition check reads the frozen source and reviewed dispositions. STATUS links the held-state comparison for people. | Keep independent historical inputs. The 35,181-line transition records 2,905 claim dispositions. Share a claim identity and counts type across source and dispositions. Retain the separate held-state evidence with its before and after receipt pins. |
 | `crates/verify/required-witnesses.toml` | Python required-witness selector | Keep the grouped exact libtest names as the runner's witness selection. The Rust replay index has its own played-witness declarations. |
-| `docs/architecture/domains.toml` | Rust progress milestone reader and cleanroom import, Python fault coverage via `tools manifest domains` | Keep model registration and milestone membership together. Report and rules query the typed model list. |
+| `docs/architecture/domains.toml` | Rust progress milestone reader, Python fault coverage via `tools manifest domains` | Keep model registration and milestone membership together. Report and rules query the typed model list. |
 | `scenarios/vectors/`, 42 files, and one adjusted-vector fixture | Domain Rust tests, `vector_file`, verify readers, Python adjusted-vector tools | Keep vectors with their domains and use the same typed header for rule, field and probe selection. Domain payloads retain their own types and invented content. |
-| `tools/cleanroom/adjusted_rule_owners/`, 22 files, and adjusted_probe_tests.toml | Python adjusted-vector checker. Python cleanroom import checks whether the owner's file exists and reports when one must be written | Use one per-domain format for override-key or terminal-mechanism ownership by Parameter entries and for probe test selection. Keep reviewed owner choices when a probe changes. |
+| `tools/cleanroom/adjusted_rule_owners/`, 22 files, and adjusted_probe_tests.toml | Python adjusted-vector checker | Use one per-domain format for override-key or terminal-mechanism ownership by Parameter entries and for probe test selection. Keep reviewed owner choices when a probe changes. |
 | `tools/mutants.toml` | Python fault builder, coverage check and runner | Keep fault identity, source edit, runtime owner and witness together. The runner receipt references the fault ID. |
 | `docs/behaviours/play-time-ceres.sources.toml`, `world_blocks_writers.toml` in verify observation | Rust `play_time::continuous` reads the first. The world-blocks decode notes link the second. | Keep observer evidence in its own format for each observation. These mappings have different fields and visibility from clean vectors. |
 | `scenarios/engine-size.toml` | Python `engine-size` reads and writes the reviewed reference | Done: one Python reader, whose report matched the Rust reader's on the same release ELF. Per-crate code bytes and source lines are separate measures. |
 | Game-boundary and literal count tables | Rust `checks` rules and their `--write` modes | Apply the ledger decisions above. Keep reviewable decision and literal counts. |
 | Root and tools exception tables, `checks.toml` | Standards runners and the local Rust comment adapter | One exception file, one suite manifest. Suites describe commands and inputs. Exceptions describe reviewed waivers. |
-| 51 Cargo manifests, Cargo config, nextest config, both Clippy configs, `rustfmt.toml`, `rust-toolchain.toml`, `deny.toml`, `tools/pyproject.toml` | Cargo, nextest, Clippy, rustfmt, rustup, cargo-deny, uv and their configured tools. Cleanroom checks also read manifests as submitted. | Keep each tool's format. A model consumer uses the standards' Cargo graph. The cleanroom admission check inspects manifests before build. |
+| 51 Cargo manifests, Cargo config, nextest config, both Clippy configs, `rustfmt.toml`, `rust-toolchain.toml`, `deny.toml`, `tools/pyproject.toml` | Cargo, nextest, Clippy, rustfmt, rustup, cargo-deny, uv and their configured tools. Cleanroom checks also read manifests as submitted. | Keep each tool's format. A model consumer uses the standards' Cargo graph. |
 | 87 clean-room rule fixture TOMLs | Python cleanroom rule tests | Keep the 87 sample Cargo manifests as test inputs, including intentionally invalid examples. |
 
 **Room-seed equivalence.** `movies/` contains eleven TOMLs including the catalogue. Three 100%
@@ -247,16 +247,14 @@ Use `msgspec.convert` with a `TypedDict` and `strict=True` at the shell boundary
 failure needs runtime checking. The package has a CPython 3.15 Linux wheel. In a Python 3.15
 probe, version 0.23.0 accepted an integer frame count and rejected a missing count, a Boolean and
 a numeric string. Use a typed projection for the fields a reader owns. A format that must reject
-unknown fields needs an explicit closed schema at its boundary. The relay must check its allowed
-keys and reject duplicate members before projecting a request.
-Keep those protocol checks at the receiving boundary.
+unknown fields needs an explicit closed schema at its boundary.
 
 | Replace | Keep at the caller that needs the result |
 | --- | --- |
 | `sm_tools.core.decoded` table, string, list and integer extractors. `sm_tools.core.manifests` and the cargo-backed `sm_tools.shell.manifests` adapter. | Read index, baseline, domains and lock directly. Refuse a malformed field at the path that supplied it. Compare the projections and rejections with the Rust index snapshot reader, lock parser and baseline reader. A checked run still enforces its index pin and floor. |
 | TOML and nested-row decoding in `ci.core.check_replay_transition`, `ci.core.required_witnesses` and `faults.core.check_mutants`. | Reject malformed or duplicate exact test names. A fault anchor must identify its intended edit. The transition compares every historical digest and count with the reviewed source. These are rule verdicts on typed values. |
 | Primitive decoding of room seeds in `oracle.core.relock` and of adjusted owners, probe tests and vector metadata in `cleanroom.core.adjusted_vectors_run`. | The capture planner resolves a capture and seed index. Adjusted probes require a declared owner and an observable test result. Both report a missing reference by identity. |
-| Uses of the shared decoder on Cargo messages, GitHub responses, fault receipts and cleanroom relay requests. | Declare separate wire types in the shells that receive these payloads. Share the Cargo adapter. Preserve the relay's field allowlist, size limits and rejection of duplicate JSON members before interpreting a request. |
+| Uses of the shared decoder on Cargo messages, GitHub responses and fault receipts. | Declare separate wire types in the shells that receive these payloads. Share the Cargo adapter. |
 
 For the transition, check format, status and SHA-256 syntax in the shell. The rule compares
 the complete set of historical identities and rejects duplicate IDs, changed counts or digests,

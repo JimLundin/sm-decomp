@@ -10,7 +10,7 @@ Jim approved these designs on 2026-11-30, within the runtime pack rule of
 [§3](#3-looks-and-sounds-load-at-runtime). Their proposals are the design reviews under the
 [#1170](https://github.com/JimLundin/sm-decomp/issues/1170) umbrella. A mechanism marked
 **planned** is approved and not on `main` yet; its issue builds it. The mechanisms on `main` are
-[MECHANISMS](../cleanroom/MECHANISMS.md), which every implementer's export carries; the round
+[MECHANISMS](../cleanroom/MECHANISMS.md), which every implementer reads; the round
 that lands a planned one adds its row there, and its entry here becomes landed.
 
 ## 1. How a spec and a change use this list

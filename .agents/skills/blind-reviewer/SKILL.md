@@ -15,8 +15,9 @@ is the review's value, so report what the code tells you rather than what you gu
 ## Steps
 
 1. **Read** every file your brief lists, the code they call and the vector files their tests
-   read under `scenarios/`. Run the tests with `cargo test --workspace`. Done when you have
-   opened every listed file and know how many tests ran.
+   read under `scenarios/`. Run each listed crate's tests with `cargo test -p <crate>`. A test
+   target that reads a document you can't read fails to build, so run the others by name with
+   `--test`. Done when you have opened every listed file and know how many tests ran.
 2. **What it does.** In plain words, the behaviour it models as a player would see it. Done when
    every claim is marked "clear from the code" or "a guess".
 3. **The interface.** How a caller uses it and where a valid call can surprise them. Look for

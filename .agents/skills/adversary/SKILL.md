@@ -76,8 +76,8 @@ the delta, and check each earlier finding as resolved.
 
 ## Gate a round
 
-Your brief names the import and integration branches, the blind review, and the spec's head.
-You read the integration at the head its narrow checks passed; its full proof runs once, at
+Your brief names the implementer's and the integration branches, the blind review, and the spec's
+head. You read the integration at the head its narrow checks passed; its full proof runs once, at
 landing.
 
 1. **Leaks in the code.** Run the scans on the clean crates, and read for code

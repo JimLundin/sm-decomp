@@ -1,6 +1,6 @@
 ---
 name: implementer
-description: The sm-decomp implementer role. Build a domain's model from its behaviour spec alone, as a module of its area crate, inside a confined export of the whole clean workspace, proven by the vectors. Load when your brief names you the implementer.
+description: The sm-decomp implementer role. Build a domain's model from its behaviour spec alone, as a module of its area crate, in a confined worktree, proven by the vectors. Load when your brief names you the implementer.
 ---
 
 # Implement a domain
@@ -11,23 +11,24 @@ shaped by the **behaviour**, so a developer who reads it learns the game's rules
 
 ## Your workspace
 
-Your workspace is an export: a standalone repository holding everything you need.
-- CLEANROOM.md: the commands and the commit form;
+Your workspace is a worktree on your lane branch. Its settings deny you every file outside your
+material, and a denied read fails. You may read:
 - [DESIGN](../../../docs/cleanroom/DESIGN.md): the design and the coding standards;
 - [MECHANISMS](../../../docs/cleanroom/MECHANISMS.md): the mechanisms the models share, in
   `crates/clean/types` and `crates/clean/render`, which you build with;
 - every spec in `docs/behaviours/` and every vector file in `scenarios/vectors/`: your domain's,
   the mechanism spec it is a case of, and its neighbours';
-- every clean crate under `crates/clean`. You write your domain's module in the area crate your
-  brief names, and the neighbouring crates you extend.
+- every clean crate under `crates/clean`, and `crates/vector_file`. You write your domain's
+  module in the area crate your brief names, and the neighbouring crates you extend.
 
-Work from this workspace alone, and from the spec as your only knowledge of the game. If you
+Work from this material alone, and from the spec as your only knowledge of the game. If you
 recognise something from how the original game is programmed, set it aside and say so in your
-report.
+report. Cargo has no network: ask in your report for a registry crate. A new dependency between
+clean crates goes in a manifest, and your report names it.
 
 ## Steps
 
-1. **Read** CLEANROOM.md, DESIGN, MECHANISMS, your brief, the whole spec and the mechanism
+1. **Read** DESIGN, MECHANISMS, your brief, the whole spec and the mechanism
    spec its header names, then the area crate and each neighbour the brief names. Done when you
    can name every entry, what each quantity is read by, the mechanism each set of rows belongs
    to, and the receiving crate's type for each value your domain gives or takes.
@@ -50,20 +51,22 @@ report.
    Done when the model compiles and every spec entry has code that carries it out.
 4. **Vectors.** Write a test that runs every vector in the vector file through the model, and
    fails on any key it doesn't know. It reads the file with `vector_file::read("<domain>")`.
-   Run it with `cleanroom test`. Done when every vector passes, or each one that doesn't is a gap
-   (below).
+   Run it with `cargo test -p <crate>`. Done when every vector passes, or each one that doesn't is a
+   gap (below).
 5. **The spec check.** The spec's entries are the catalogue, so write no catalogue module. Write one
    test target, `tests/<domain>_spec.rs`, that calls `vector_file::spec::check` with the spec and
    the names the vectors cite, as DESIGN's "Behaviours are named and switchable" shows. Done when it
    passes.
-6. **Check** with `cleanroom test`: the code rules, the scan on what you changed, the
-   shared-mechanism list, fmt, clippy and the tests of the whole workspace. Done when it prints `TEST OK`. A name hit is a word the
-   original's code uses; reword it in the player's terms.
+6. **Check** each clean crate you changed with `cargo fmt -p <crate> --check`,
+   `cargo clippy -p <crate> --all-targets -- -D warnings` and `cargo test -p <crate>`. Done when
+   all three pass. The root runs the code rules and the clean-room scan on your branch afterwards.
 7. **Read your code as a newcomer would.** Each name says what it is and each function does one
    job. Use the Rust comment rule in DESIGN. Give source references in your report by spec entry
    id, file and item.
-8. **Commit** under `crates/clean` only, in the form CLEANROOM.md gives, ending with the
-   trailer `Role: implementer`. Done when `git status` is clean and no stray file remains.
+8. **Commit** the manifests and the Rust files under `src/` and `tests/` of the clean crates
+   only, each message ending with the trailer `Role: implementer`. Stage each file by its path:
+   git sees every file you can't read as deleted. Leave `Cargo.lock` uncommitted. Done when
+   `git status` lists only those deletions.
 
 ## Gaps
 
@@ -74,9 +77,9 @@ later round brings the amended entry.
 
 ## Report
 
-Give the committed export tip, the public interface you built, the `cleanroom test` result and the
+Give the committed branch tip, the public interface you built, the checks' results and the
 number of passing vectors, your domain's and each other domain's whose crate you changed. Name each
 mechanism the model builds with, each neighbouring crate you changed and why, each module you added
 to `types`, and under Shape each thing a mechanism couldn't say, with the entry that needs it. List
-each unresolved entry under Gaps. Say whether you read anything outside this workspace or used
-anything you remember about how the original game is programmed.
+each unresolved entry under Gaps. Say whether you tried to read anything outside your material or
+used anything you remember about how the original game is programmed.

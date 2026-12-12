@@ -78,11 +78,10 @@ outputs) and a decision added to a module outside it, against
 [its ledger](../tools/ledgers/game_boundary.toml), which only shrinks. Both run from `tools/`
 (`uv run --locked --project tools game-boundary origin/main`), and `--write` rewrites the ledger.
 [`mechanisms BASE`](../tools/src/sm_tools/ci/core/mechanisms.py) holds
-[the shared-mechanism list](../docs/cleanroom/MECHANISMS.md), which every implementer's export
-carries, to the modules of `types`, `render`, `actors` and `collision`; its domain modules only
+[the shared-mechanism list](../docs/cleanroom/MECHANISMS.md), which every implementer
+reads, to the modules of `types`, `render`, `actors` and `collision`; its domain modules only
 shrink.
 
 Cargo checks registry downloads against the checksums in `Cargo.lock`.
 [`deny.toml`](../deny.toml) lists the versions permitted to run a build script; a workspace
 crate's build.rs is not among them, so the `deny` suite refuses it.
-Clean-room exports take their locked sources along for offline builds.

@@ -1,0 +1,77 @@
+# What each confined role may not read (docs/cleanroom/PROCESS.md, Who sees what). Paths are
+# gitignore patterns from the top of the round's worktree; `cleanroom launch` makes each a Read
+# deny rule, which Claude Code also gives the Bash sandbox. The manifests, Cargo.lock,
+# rust-toolchain.toml, clippy.toml, rustfmt.toml and .config stay readable: cargo reads them.
+
+# Denied to both roles.
+shared = [
+    ".agents/skills/adversary",
+    ".agents/skills/architecture-review",
+    ".agents/skills/coordinator",
+    ".agents/skills/handoff",
+    ".agents/skills/implement",
+    ".agents/skills/integrator",
+    ".agents/skills/lane",
+    ".agents/skills/observer",
+    ".agents/skills/root",
+    ".github",
+    "AGENTS.md",
+    "README.md",
+    "checks.toml",
+    "deny.toml",
+    "exceptions.toml",
+    "movies",
+    "rom",
+    "tools",
+    "docs/*.md",
+    "docs/architecture",
+    "docs/replay-findings",
+    "docs/behaviours/*.*.md",
+    "docs/behaviours/*.toml",
+    "docs/cleanroom/PROCESS.md",
+    "crates/README.md",
+    "crates/app/src",
+    "crates/canonical/src",
+    "crates/canonical/tests",
+    "crates/data/src",
+    "crates/game/src",
+    "crates/import/src",
+    "crates/oracle/src",
+    "crates/oracle_record/src",
+    "crates/verify/src",
+    "crates/verify/tests",
+    "crates/verify/required-witnesses.toml",
+    "scenarios/engine-size.toml",
+    "scenarios/locks",
+    "scenarios/replay",
+]
+
+# Bash commands denied to both roles: git's readers of history, which the sandbox can't hold
+# back, and the staging of every change, since git sees each hidden file as deleted.
+commands = [
+    "git add -A",
+    "git add --all",
+    "git add .",
+    "git archive",
+    "git blame",
+    "git cat-file",
+    "git commit -a",
+    "git commit -am",
+    "git commit --all",
+    "git diff",
+    "git grep",
+    "git log",
+    "git show",
+    "git stash",
+    "git worktree",
+]
+
+[implementer]
+deny = [".agents/skills/blind-reviewer"]
+
+[reviewer]
+deny = [
+    ".agents/skills/implementer",
+    "docs/behaviours",
+    "docs/cleanroom",
+]
