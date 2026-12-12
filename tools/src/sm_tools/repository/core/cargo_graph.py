@@ -1,9 +1,13 @@
 from dataclasses import dataclass
+from functools import partial
 from pathlib import PurePosixPath
 lazy from collections.abc import Mapping, Sequence
 
 from standards_rust.rules.cargo import relative
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.record import record
+from std.result import Err, Ok, collected
+lazy from std.result import Result
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,9 +66,13 @@ class Graph:
     nodes: FrozenOrderedDict[str, Resolved]
 
 
-class IncompleteGraphError(ValueError):
-    def __init__(self, node: str) -> None:
-        super().__init__(f"Cargo metadata lists no package for {node}")
+@record
+class Unlisted:
+    node: str
+
+    @property
+    def message(self) -> str:
+        return f"Cargo metadata lists no package for {self.node}"
 
 
 def edge_kinds(edge: EdgePayload) -> FrozenOrderedSet[str]:
@@ -79,41 +87,43 @@ def local_path(package: PackagePayload, root: str) -> str | None:
             return None
 
 
-def package_for(
-    packages: Mapping[str, PackagePayload], node: NodePayload
-) -> PackagePayload:
-    match packages.get(node.id):
-        case None:
-            raise IncompleteGraphError(node.id)
-        case package:
-            return package
-
-
 def resolved_of(
     node: NodePayload, packages: Mapping[str, PackagePayload], root: str
-) -> Resolved:
-    package = package_for(packages, node)
-    return Resolved(
-        node.id,
-        package.name,
-        package.version,
-        local_path(package, root),
-        FrozenList(node.features),
-        FrozenOrderedDict((edge.pkg, edge_kinds(edge)) for edge in node.deps),
-    )
+) -> Result[Resolved, Unlisted]:
+    match packages.get(node.id):
+        case None:
+            return Err(Unlisted(node=node.id))
+        case package:
+            return Ok(
+                Resolved(
+                    node.id,
+                    package.name,
+                    package.version,
+                    local_path(package, root),
+                    FrozenList(node.features),
+                    FrozenOrderedDict(
+                        (edge.pkg, edge_kinds(edge)) for edge in node.deps
+                    ),
+                )
+            )
 
 
-def graph_of(payload: MetadataPayload) -> Graph:
+def graph_with(
+    members: FrozenOrderedSet[str], nodes: FrozenList[Resolved]
+) -> Graph:
+    return Graph(members, FrozenOrderedDict((node.id, node) for node in nodes))
+
+
+def graph_of(payload: MetadataPayload) -> Result[Graph, Unlisted]:
     packages = FrozenOrderedDict(
         (package.id, package) for package in payload.packages
     )
     nodes = payload.resolve.nodes if payload.resolve is not None else ()
-    return Graph(
-        FrozenOrderedSet(payload.workspace_members),
-        FrozenOrderedDict(
-            (node.id, resolved_of(node, packages, payload.workspace_root))
-            for node in nodes
-        ),
+    resolved = collected(
+        resolved_of(node, packages, payload.workspace_root) for node in nodes
+    )
+    return resolved >> partial(
+        graph_with, FrozenOrderedSet(payload.workspace_members)
     )
 
 
