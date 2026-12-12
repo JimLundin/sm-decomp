@@ -79,7 +79,8 @@ The oracle drives lsnes rr2-beta23 as a separate process and links no emulator c
 
 `uv run --locked --project tools engine-size` builds `app` in its release profile and reports the
 release binary's file size, its approximate stripped size and its section sizes against the
-committed baseline, with the largest crates and functions by code bytes. `--write` records the build
+committed baseline, with the largest crates and functions by code bytes. It reads the binary with
+binutils' `readelf` and `c++filt`. `--write` records the build
 as the new baseline. The `engine-size` suite runs it and prints the report into its log. No size
 fails it.
 

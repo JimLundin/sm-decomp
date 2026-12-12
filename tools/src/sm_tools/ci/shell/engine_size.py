@@ -3,13 +3,41 @@ from pathlib import Path
 
 import msgspec
 
-from sm_tools.ci.core.engine_size import Sizes, parse, report, sizes
-from sm_tools.shell.process import run
+from sm_tools.ci.core.engine_size import (
+    Elf,
+    Sizes,
+    readelf_sections,
+    readelf_symtab_functions,
+    report,
+    sizes,
+    with_rust_names,
+)
+from sm_tools.shell.process import CommandError, checked, run
 
 BUILD = ("cargo", "build", "--locked", "-q", "--release", "-p", "app")
 BINARY = Path("target/release/super-metroid")
 BASELINE = Path("scenarios/engine-size.toml")
 USAGE = "usage: engine-size [--write]"
+DEMANGLE = ("c++filt", "--no-verbose", "--format=rust")
+
+
+def listed(*command: str) -> str:
+    return checked(command).decode("utf-8", errors="replace")
+
+
+def read_elf(binary: Path) -> Elf:
+    found = readelf_symtab_functions(
+        listed("readelf", "--syms", "--wide", str(binary))
+    )
+    names = "".join(f"{item.name}\n" for item in found).encode()
+    shown = checked(DEMANGLE, stdin=names).decode("utf-8", errors="replace")
+    return Elf(
+        binary.stat().st_size,
+        readelf_sections(
+            listed("readelf", "--section-headers", "--wide", str(binary))
+        ),
+        with_rust_names(found, shown.splitlines()),
+    )
 
 
 def recorded(baseline: Path, current: Sizes, *, write: bool) -> Sizes:
@@ -20,7 +48,7 @@ def recorded(baseline: Path, current: Sizes, *, write: bool) -> Sizes:
 
 
 def engine_report(binary: Path, baseline: Path, *, write: bool) -> str:
-    elf = parse(binary.read_bytes())
+    elf = read_elf(binary)
     return report(recorded(baseline, sizes(elf), write=write), elf)
 
 
@@ -31,7 +59,7 @@ def build_report(*, write: bool) -> int:
 def printed(*, write: bool) -> int:
     try:
         print(engine_report(BINARY, BASELINE, write=write), end="")
-    except (OSError, ValueError, msgspec.MsgspecError) as error:
+    except (OSError, ValueError, CommandError, msgspec.MsgspecError) as error:
         print(f"engine-size: {error}", file=sys.stderr)
         return 1
     return 0

@@ -188,7 +188,7 @@ command = ["uv", "run", "-q", "--locked", "--project", "tools", "engine-size"]
 [[suite.when]]
 tier = "step"
 packages = ["app"]
-paths = ["tools/src/sm_tools/ci/shell/engine_size.py", "tools/src/sm_tools/ci/core/engine_size.py", "tools/src/sm_tools/ci/core/rust_symbols.py"]
+paths = ["tools/src/sm_tools/ci/shell/engine_size.py", "tools/src/sm_tools/ci/core/engine_size.py"]
 
 [[suite]]
 name = "replay"
