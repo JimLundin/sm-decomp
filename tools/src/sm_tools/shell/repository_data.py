@@ -1,23 +1,118 @@
+from dataclasses import dataclass
+from typing import Annotated, Literal, NotRequired, TypedDict
 lazy from collections.abc import Iterable, Sequence
 lazy from pathlib import Path
 
-import msgspec
 from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from pydantic import Field
+from std.decode import closed_record, decoded_toml
 
 from sm_tools.repository.core.data import (
-    Domains,
-    ReplayBaseline,
-    ReplayIndex,
-    ReplayLock,
-)
-lazy from sm_tools.repository.core.data import (
-    BaselineCase,
-    IndexCase,
-    LockRow,
+    Admitted,
+    Milestone,
     Model,
+    PlayedRun,
+    ReceiptResult,
+    Responsibility,
+    RunnerReceipt,
+    RunOutcome,
+    Stretch,
 )
+from sm_tools.shell import decoding
+lazy from sm_tools.repository.core.data import BaselineCase, IndexCase
 
 MAX_SEED_INDEX = 2**32 - 1
+
+type Frame = Annotated[int, Field(ge=0)]
+type Issue = Annotated[int, Field(ge=1)]
+type DomainTag = Annotated[str, Field(pattern=r"^[A-Z][0-9]+\z")]
+type Named = Annotated[str, Field(min_length=1)]
+
+
+class ReplayBaseline(TypedDict):
+    format: Annotated[int, Field(ge=0, le=(1 << 16) - 1)]
+    case: Sequence[BaselineCase]
+
+
+class IndexRow(TypedDict):
+    id: Named
+    inputs: str
+    responsibilities: Annotated[Sequence[Responsibility], Field(min_length=1)]
+    rules: Sequence[str]
+
+
+class ReplayIndex(TypedDict):
+    format: Annotated[int, Field(ge=2, le=2)]
+    engine_api: Literal["production-v1"]
+    observation_schema: Literal["semantic-v1"]
+    case: Annotated[Sequence[IndexRow], Field(min_length=1)]
+
+
+@dataclass(frozen=True, slots=True)
+class MilestoneRow(Milestone):
+    ends: Annotated[str, Field(pattern=r"^[^:]+:[0-9]+\z")]
+
+
+class Domains(TypedDict):
+    model: NotRequired[Sequence[Model]]
+    milestone: NotRequired[MilestoneRow]
+
+
+@dataclass(frozen=True, slots=True)
+class StretchRow(Stretch):
+    frames: tuple[Frame, Frame]
+
+
+@dataclass(frozen=True, slots=True)
+class OutcomeRow(RunOutcome):
+    cut: Frame | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class RunRow(PlayedRun):
+    start: Frame
+    end: Frame
+    held: Frame
+    outcome: OutcomeRow
+    seed_frame: Frame
+
+
+@dataclass(frozen=True, slots=True)
+class AdmittedRow(Admitted):
+    item: Named
+    issues: Sequence[Issue] = ()
+    tags: Sequence[DomainTag] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class MovieProgress:
+    run: Sequence[RunRow]
+    stretch: Sequence[StretchRow]
+    admitted: Sequence[AdmittedRow] = ()
+
+
+@closed_record
+@dataclass(frozen=True, slots=True)
+class ResultRow(ReceiptResult):
+    pass
+
+
+@closed_record
+@dataclass(frozen=True, slots=True)
+class ReceiptRow(RunnerReceipt):
+    revision: Annotated[str, Field(pattern=r"^[0-9a-f]{40}\z")]
+    build: Sequence[ResultRow] = ()
+    job: Sequence[ResultRow] = ()
+
+
+class LockRow(TypedDict):
+    id: str
+    start: Annotated[str, Field(pattern=r"^(?:power-on|[^:]+:[0-9]+)\z")]
+
+
+class ReplayLock(TypedDict):
+    format: Annotated[int, Field(ge=2, le=2)]
+    row: NotRequired[Sequence[LockRow]]
 
 
 class RepositoryDataError(ValueError):
@@ -29,10 +124,12 @@ def decoded[Document](
     name: object, data: bytes, schema: type[Document]
 ) -> Document:
     try:
-        return msgspec.toml.decode(data, type=schema, strict=True)
-    except (UnicodeError, msgspec.DecodeError) as error:
+        text = data.decode()
+    except UnicodeError as error:
         message = f"{name}: {error}"
         raise RepositoryDataError(message) from error
+    found = decoded_toml(text, schema=schema)
+    return decoding.decoded(found, str(name), RepositoryDataError)
 
 
 def read[Document](path: Path, schema: type[Document]) -> Document:

@@ -3,7 +3,7 @@ lazy from pathlib import Path
 
 lazy from ordered.types import FrozenList
 
-from sm_tools.repository.core.data import Domains, MovieProgress, MovieSeeds
+from sm_tools.repository.core.data import MovieSeeds
 from sm_tools.repository.core.progress import (
     by_tag,
     measure,
@@ -11,7 +11,12 @@ from sm_tools.repository.core.progress import (
     stretch_gap,
     unowned,
 )
-from sm_tools.shell.repository_data import RepositoryDataError, read
+from sm_tools.shell.repository_data import (
+    Domains,
+    MovieProgress,
+    RepositoryDataError,
+    read,
+)
 lazy from sm_tools.repository.core.data import Admitted, Milestone, RoomSeedRow
 lazy from sm_tools.repository.core.progress import Owned, Progress, Tagged
 

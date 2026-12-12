@@ -19,7 +19,6 @@ from sm_tools.ci.core.codebase import (
 )
 from sm_tools.ci.core.trend import trend_markdown
 from sm_tools.ci.shell.trend import main_history
-from sm_tools.repository.core.data import RunnerReceipt
 from sm_tools.repository.shell.inventory import inventory, output, pinned_scc
 from sm_tools.repository.shell.progress import (
     read_admitted,
@@ -27,8 +26,9 @@ from sm_tools.repository.shell.progress import (
     read_owned,
     read_progress,
 )
-from sm_tools.shell.repository_data import read
+from sm_tools.shell.repository_data import ReceiptRow, read
 lazy from sm_tools.ci.core.trend import Point
+lazy from sm_tools.repository.core.data import RunnerReceipt
 
 
 class Arguments(argparse.Namespace):
@@ -40,7 +40,7 @@ def read_receipts(folder: Path | None) -> FrozenList[RunnerReceipt]:
     if folder is None:
         return FrozenList()
     return FrozenList(
-        read(path, RunnerReceipt) for path in sorted(folder.glob("*.toml"))
+        read(path, ReceiptRow) for path in sorted(folder.glob("*.toml"))
     )
 
 

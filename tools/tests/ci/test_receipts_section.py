@@ -13,6 +13,7 @@ from sm_tools.ci.shell.codebase import (
 from sm_tools.core.engine_runner import Receipt, Result
 from sm_tools.repository.core.data import ReceiptResult, RunnerReceipt
 from sm_tools.shell.checkout import ROOT
+from sm_tools.shell.repository_data import ReceiptRow, ResultRow
 
 REVISION = "0123456789abcdef0123456789abcdef01234567"
 COMMIT = f"https://github.com/JimLundin/sm-decomp/commit/{REVISION}"
@@ -78,13 +79,13 @@ def test_the_section_reads_what_the_runner_writes(tmp_path: Path) -> None:
     (tmp_path / "played.details").mkdir()
 
     assert read_receipts(tmp_path) == FrozenList((
-        RunnerReceipt(
+        ReceiptRow(
             REVISION,
             "played",
             passed=False,
             inputs={"rom_sha256": "ab"},
-            build=[ReceiptResult("app", "passed", ["cd"])],
-            job=[ReceiptResult("chain", "failed", [])],
+            build=[ResultRow("app", "passed", ["cd"])],
+            job=[ResultRow("chain", "failed", [])],
         ),
     ))
 

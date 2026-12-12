@@ -195,7 +195,7 @@ rule = "print"
 reason = "the Rust comment check shell writes locations and its verdict to stdout"
 
 [[exception]]
-path = "src/sm_tools/repository/core/data.py"
+path = "src/sm_tools/shell/repository_data.py"
 rule = "unused"
 names = [
     "ReplayBaseline.format",
@@ -204,7 +204,7 @@ names = [
     "ReplayIndex.observation_schema",
     "ReplayLock.format",
 ]
-reason = "msgspec reads these TypedDict fields by name to enforce repository data schemas"
+reason = "the decoder reads these TypedDict fields by name to enforce repository data schemas"
 
 [[exception]]
 path = "src/sm_tools/shell/engine_runner.py"
