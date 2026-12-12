@@ -1,0 +1,1 @@
+python unused-tests tools/tests/cleanroom/test_rules.py::test_a_crate_reads_the_spec_and_vectors_of_each_domain_it_holds
