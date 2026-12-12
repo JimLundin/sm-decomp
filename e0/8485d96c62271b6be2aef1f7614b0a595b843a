@@ -1,0 +1,1 @@
+python structure tools/tests/lane/test_worktree.py::test_prune_removes_a_build_after_its_tracked_origin_branch_is_deleted

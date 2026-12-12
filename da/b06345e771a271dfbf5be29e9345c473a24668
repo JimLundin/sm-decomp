@@ -1,0 +1,1 @@
+python structure tools/tests/ci/test_crate_rules.py::test_each_rule_finds_its_form

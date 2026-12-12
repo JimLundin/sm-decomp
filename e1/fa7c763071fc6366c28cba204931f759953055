@@ -1,0 +1,1 @@
+python structure tools/tests/ci/test_codebase.py::test_embedding_does_not_let_a_name_end_the_script_element
