@@ -1,0 +1,1 @@
+python guarded-vendor-calls tools/src/sm_tools/shell/repository_data.py::lock_start
