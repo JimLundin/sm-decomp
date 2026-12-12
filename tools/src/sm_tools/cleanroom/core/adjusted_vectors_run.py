@@ -1,8 +1,15 @@
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
+from enum import Enum
+from functools import partial
+from typing import Protocol, final
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.effect import Effect, Service
+from std.result import Err, Ok
+from std.stream import streamed
+lazy from std.result import Result
 
 USAGE = """Require each Parameter entry's adjusted vector to depend on the value it adjusts.
 
@@ -80,9 +87,9 @@ TEST_LINE = re.compile(
 type Owners = Mapping[str, FrozenOrderedSet[str]]
 
 
-class CannotProbeError(Exception):
-    def __init__(self, reason: str) -> None:
-        super().__init__(reason)
+@dataclass(frozen=True, slots=True)
+class CannotProbe:
+    reason: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -136,10 +143,17 @@ class Report:
     unproven: int
 
 
-class UnansweredProbeError(Exception):
-    def __init__(self, request: RunProbe) -> None:
-        super().__init__()
-        self.request: RunProbe = request
+class Answer(Enum):
+    PASSED = "passed"
+    FAILED = "failed"
+
+
+class ProbesPort(Protocol):
+    def answer(self, request: RunProbe, /) -> Effect[Answer, CannotProbe]: ...
+
+
+@final
+class Probes(Service[ProbesPort]): ...
 
 
 def parameter_entries(spec: str) -> FrozenList[str]:
@@ -154,18 +168,31 @@ def parameter_entries(spec: str) -> FrozenList[str]:
     return FrozenList(found)
 
 
+def candidate_refusals(
+    candidate: Candidate, entries: Sequence[str], owners: Owners
+) -> Iterator[CannotProbe]:
+    for rule in candidate.rules:
+        owner = owners.get(rule)
+        if not owner or not owner <= FrozenOrderedSet(entries):
+            reason = f"{candidate.id}: missing or unknown owner for {rule}"
+            yield CannotProbe(reason)
+        elif len(owner & candidate.entries) > 1:
+            yield CannotProbe(f"{candidate.id}: ambiguous owners for {rule}")
+
+
 def check_owners(
     candidates: Sequence[Candidate], entries: Sequence[str], owners: Owners
-) -> None:
-    for candidate in candidates:
-        for rule in candidate.rules:
-            owner = owners.get(rule)
-            if not owner or not owner <= FrozenOrderedSet(entries):
-                message = f"{candidate.id}: missing or unknown owner for {rule}"
-                raise CannotProbeError(message)
-            if len(owner & candidate.entries) > 1:
-                message = f"{candidate.id}: ambiguous owners for {rule}"
-                raise CannotProbeError(message)
+) -> Result[None, CannotProbe]:
+    refusals = (
+        refusal
+        for candidate in candidates
+        for refusal in candidate_refusals(candidate, entries, owners)
+    )
+    match next(refusals, None):
+        case None:
+            return Ok(None)
+        case refusal:
+            return Err(refusal)
 
 
 def owned(
@@ -178,96 +205,110 @@ def owned(
     )
 
 
-class Proof:
-    def __init__(
-        self,
-        candidates: Sequence[Candidate],
-        entries: Sequence[str],
-        owners: Owners,
-        answers: Sequence[bool],
-    ) -> None:
-        self.candidates: Sequence[Candidate] = candidates
-        self.entries: FrozenList[str] = FrozenList(entries)
-        self.owners: Owners = owners
-        self.answers: FrozenList[bool] = FrozenList(answers)
-        self.asked: int = 0
-        self.depending: dict[tuple[str, str], bool] = {}
-
-    def run(self, request: RunProbe) -> bool:
-        pending = self.answers[self.asked : self.asked + 1]
-        if not pending:
-            raise UnansweredProbeError(request)
-        self.asked += 1
-        (answer,) = pending
-        return answer
-
-    def depends(self, candidate: Candidate, entry: str) -> bool:
-        removed = owned(candidate, entry, self.owners)
-        return bool(removed) and self.remembered(candidate, entry, removed)
-
-    def remembered(
-        self, candidate: Candidate, entry: str, removed: FrozenOrderedSet[str]
-    ) -> bool:
-        key = (candidate.id, entry)
-        if key not in self.depending:
-            self.depending.update({key: self.measured(candidate, removed)})
-        return self.depending.get(key, False)
-
-    def measured(
-        self, candidate: Candidate, removed: FrozenOrderedSet[str]
-    ) -> bool:
-        fails_at_reference = not self.run(RunProbe(candidate, removed))
-        if fails_at_reference and not self.run(RunProbe(candidate)):
-            message = f"{candidate.id}: the test refuses a copy of it"
-            raise CannotProbeError(message)
-        return fails_at_reference
-
-    def others(self, candidate: Candidate, entry: str) -> FrozenList[str]:
-        return FrozenList(
-            other
-            for other in self.entries
-            if other != entry and other in candidate.entries
-        )
-
-    def verdict(
-        self, entry: str, adjusting_candidates: Sequence[Candidate]
-    ) -> Verdict:
-        adjusting = sorted(
-            (c for c in adjusting_candidates if entry in c.entries),
-            key=lambda c: len(self.others(c, entry)),
-        )
-        if not adjusting:
-            return Unadjusted()
-        return next(
-            (
-                Proven(c.id, self.others(c, entry))
-                for c in adjusting
-                if self.depends(c, entry)
-            ),
-            Unproven(),
-        )
-
-    def verdicts(self) -> Verdicts:
-        if not self.run(RunProbe(None)):
-            message = "the probed test fails on the committed vectors"
-            raise CannotProbeError(message)
-        check_owners(self.candidates, self.entries, self.owners)
-        return FrozenOrderedDict(
-            (entry, self.verdict(entry, self.candidates))
-            for entry in self.entries
-        )
+def _asked(
+    probes: ProbesPort, *, request: RunProbe
+) -> Effect[Answer, CannotProbe]:
+    return probes.answer(request)
 
 
-def step(
+def answered(request: RunProbe) -> Effect[Answer, CannotProbe, Probes]:
+    return Probes.need() >> partial(_asked, request=request)
+
+
+def others(
+    entries: Sequence[str], candidate: Candidate, entry: str
+) -> FrozenList[str]:
+    return FrozenList(
+        other
+        for other in entries
+        if other != entry and other in candidate.entries
+    )
+
+
+def copy_accepted(
+    answer: Answer, *, entry: str, candidate: Candidate, entries: Sequence[str]
+) -> Result[Proven, CannotProbe]:
+    if answer is Answer.FAILED:
+        reason = f"{candidate.id}: the test refuses a copy of it"
+        return Err(CannotProbe(reason))
+    return Ok(Proven(candidate.id, others(entries, candidate, entry)))
+
+
+def at_reference(
+    answer: Answer, *, entry: str, candidate: Candidate, entries: Sequence[str]
+) -> Effect[Verdict, CannotProbe, Probes] | Ok[Verdict]:
+    if answer is Answer.PASSED:
+        return Ok(Unproven())
+    accepted = partial(
+        copy_accepted, entry=entry, candidate=candidate, entries=entries
+    )
+    return answered(RunProbe(candidate)) >> accepted
+
+
+def tried(
+    candidate: Candidate, *, entry: str, entries: Sequence[str], owners: Owners
+) -> Effect[Verdict, CannotProbe, Probes] | Ok[Verdict]:
+    removed = owned(candidate, entry, owners)
+    if not removed:
+        return Ok(Unproven())
+    reference = partial(
+        at_reference, entry=entry, candidate=candidate, entries=entries
+    )
+    return answered(RunProbe(candidate, removed)) >> reference
+
+
+def first_proven(tries: FrozenList[Verdict]) -> Verdict:
+    return next(
+        (found for found in tries if isinstance(found, Proven)), Unproven()
+    )
+
+
+def verdict(
+    entry: str,
+    *,
     candidates: Sequence[Candidate],
     entries: Sequence[str],
     owners: Owners,
-    answers: Sequence[bool],
-) -> RunProbe | Verdicts:
-    try:
-        return Proof(candidates, entries, owners, answers).verdicts()
-    except UnansweredProbeError as pending:
-        return pending.request
+) -> Effect[Verdict, CannotProbe, Probes] | Ok[Verdict]:
+    adjusting = FrozenList(
+        sorted(
+            (c for c in candidates if entry in c.entries),
+            key=lambda c: len(others(entries, c, entry)),
+        )
+    )
+    if not adjusting:
+        return Ok(Unadjusted())
+    each_candidate = partial(tried, entry=entry, entries=entries, owners=owners)
+    tries = streamed(adjusting) >> each_candidate
+    found = tries.until(lambda tried: isinstance(tried, Proven)).collected()
+    return found >> first_proven
+
+
+def committed(answer: Answer) -> Result[None, CannotProbe]:
+    if answer is Answer.FAILED:
+        reason = "the probed test fails on the committed vectors"
+        return Err(CannotProbe(reason))
+    return Ok(None)
+
+
+def by_entry(found: FrozenList[Verdict], *, entries: Sequence[str]) -> Verdicts:
+    return FrozenOrderedDict(zip(entries, found, strict=True))
+
+
+def verdicts(
+    candidates: Sequence[Candidate], entries: Sequence[str], owners: Owners
+) -> Effect[Verdicts, CannotProbe, Probes]:
+    each_entry = partial(
+        verdict, candidates=candidates, entries=entries, owners=owners
+    )
+    every_entry = (streamed(FrozenList(entries)) >> each_entry).collected()
+    return (
+        answered(RunProbe(None))
+        >> committed
+        >> check_owners(candidates, entries, owners)
+        >> every_entry
+        >> partial(by_entry, entries=entries)
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -279,38 +320,43 @@ class SuiteCounts:
     measured: int
 
 
-def suite_counts(printed: str) -> SuiteCounts:
+def suite_counts(printed: str) -> Result[SuiteCounts, CannotProbe]:
     summaries = FrozenList(SUMMARY.finditer(printed))
     running = FrozenList(RUNNING.finditer(printed))
     if len(summaries) != 1 or len(running) != 1:
-        message = "the runner did not complete exactly one test suite"
-        raise CannotProbeError(message)
+        reason = "the runner did not complete exactly one test suite"
+        return Err(CannotProbe(reason))
     (summary,), (started,) = summaries, running
     passed, failed, ignored, measured = (
         int(summary.group(group)) for group in range(2, 6)
     )
     total = passed + failed + ignored + measured
     if passed + failed == 0 or int(started.group(1)) != total:
-        message = "the runner did not execute a nonempty consistent test suite"
-        raise CannotProbeError(message)
-    return SuiteCounts(summary.group(1), passed, failed, ignored, measured)
+        reason = "the runner did not execute a nonempty consistent test suite"
+        return Err(CannotProbe(reason))
+    return Ok(SuiteCounts(summary.group(1), passed, failed, ignored, measured))
 
 
-def check_alone(printed: str, counts: SuiteCounts, selected: str) -> None:
+def alone(
+    counts: SuiteCounts, *, printed: str, selected: str | None
+) -> Result[SuiteCounts, CannotProbe]:
+    if selected is None:
+        return Ok(counts)
     names = FrozenList(
         (found.group(1), found.group(2))
         for found in TEST_LINE.finditer(printed)
     )
-    verdict = "ok" if counts.status == "ok" else "FAILED"
-    alone = FrozenList(((selected, verdict),))
+    status = "ok" if counts.status == "ok" else "FAILED"
+    expected = FrozenList(((selected, status),))
     if (
         counts.passed + counts.failed != 1
         or counts.ignored
         or counts.measured
-        or names != alone
+        or names != expected
     ):
-        message = "the exact selected direct-vector test did not execute alone"
-        raise CannotProbeError(message)
+        reason = "the exact selected direct-vector test did not execute alone"
+        return Err(CannotProbe(reason))
+    return Ok(counts)
 
 
 def completed_test(
@@ -318,11 +364,18 @@ def completed_test(
     returncode: int,
     failure_code: int,
     selected: str | None = None,
-) -> bool:
+) -> Result[bool, CannotProbe]:
     printed = output.decode("utf-8", errors="replace")
-    counts = suite_counts(printed)
-    if selected is not None:
-        check_alone(printed, counts, selected)
+    checked = partial(alone, printed=printed, selected=selected)
+    finished = partial(
+        completed, returncode=returncode, failure_code=failure_code
+    )
+    return suite_counts(printed) >> checked >> finished
+
+
+def completed(
+    counts: SuiteCounts, *, returncode: int, failure_code: int
+) -> Result[bool, CannotProbe]:
     passed = counts.status == "ok" and counts.failed == 0 and returncode == 0
     failed = (
         counts.status == "FAILED"
@@ -330,9 +383,9 @@ def completed_test(
         and returncode == failure_code
     )
     if passed == failed:
-        message = "test completion and process status disagree"
-        raise CannotProbeError(message)
-    return passed
+        reason = "test completion and process status disagree"
+        return Err(CannotProbe(reason))
+    return Ok(passed)
 
 
 def test_command(executable: str, selection: str | None) -> FrozenList[str]:

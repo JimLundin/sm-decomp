@@ -1,8 +1,11 @@
 from dataclasses import dataclass
+from functools import partial
 from pathlib import PurePosixPath
 lazy from collections.abc import Container, Iterator, Mapping, Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.result import Err, Ok, collected
+lazy from std.result import Result
 
 from sm_tools.cleanroom.core.layering import layering
 from sm_tools.cleanroom.core.source_rules import LiteralInclude, OtherInclude
@@ -72,31 +75,52 @@ def normal(path: str) -> str | None:
     return "/".join(parts)
 
 
+@dataclass(frozen=True, slots=True)
+class Unpinned:
+    name: str
+
+    def text(self) -> str:
+        return f"{self.name} needs an exact workspace version"
+
+
+@dataclass(frozen=True, slots=True)
+class NotThreeColumns:
+    line: str
+
+    def text(self) -> str:
+        return f"allowed_deps.txt: `{self.line}` is not three columns"
+
+
 def approval_row(
     name: str, kinds: str, features: str, pinned: Dependencies
-) -> tuple[str, Approval] | str:
+) -> Result[tuple[str, Approval], Unpinned]:
     found = pinned.get(name)
     version = found.table.version if found is not None else None
     if version is None or not version.startswith("="):
-        return f"{name} needs an exact workspace version"
-    return name, Approval(
-        version,
-        FrozenOrderedSet(kinds.split(",")),
-        FrozenOrderedSet(f for f in features.split(",") if f != "-"),
-    )
+        return Err(Unpinned(name))
+    return Ok((
+        name,
+        Approval(
+            version,
+            FrozenOrderedSet(kinds.split(",")),
+            FrozenOrderedSet(f for f in features.split(",") if f != "-"),
+        ),
+    ))
+
+
+def columns(line: str) -> list[str]:
+    text, _, _ = line.partition("#")
+    return text.split()
 
 
 def approval_line(
     line: str, pinned: Dependencies
-) -> tuple[str, Approval] | str | None:
-    text, _, _ = line.partition("#")
-    match text.split():
-        case []:
-            return None
+) -> Result[tuple[str, Approval], Unpinned | NotThreeColumns]:
+    match columns(line):
         case [name, kinds, features]:
             return approval_row(name, kinds, features, pinned)
         case _:
-            return f"allowed_deps.txt: `{line}` is not three columns"
+            return Err(NotThreeColumns(line))
 
 
 def denied_lints(workspace: WorkspaceTable) -> FrozenOrderedSet[str]:
@@ -114,19 +138,26 @@ def denied_lints(workspace: WorkspaceTable) -> FrozenOrderedSet[str]:
 
 def policy(
     workspace: WorkspaceTable, allowed: str, model_crates: Mapping[str, str]
-) -> Policy | str:
-    rows = FrozenList(
-        row
+) -> Result[Policy, Unpinned | NotThreeColumns]:
+    rows = collected(
+        approval_line(line, workspace.dependencies)
         for line in allowed.splitlines()
-        if (row := approval_line(line, workspace.dependencies)) is not None
+        if columns(line)
     )
-    error = next((row for row in rows if isinstance(row, str)), None)
-    if error is not None:
-        return error
-    approved = FrozenOrderedDict(
-        row for row in rows if not isinstance(row, str)
+    return rows >> partial(
+        approved_policy, workspace=workspace, model_crates=model_crates
     )
-    return Policy(denied_lints(workspace), approved, model_crates)
+
+
+def approved_policy(
+    rows: FrozenList[tuple[str, Approval]],
+    *,
+    workspace: WorkspaceTable,
+    model_crates: Mapping[str, str],
+) -> Policy:
+    return Policy(
+        denied_lints(workspace), FrozenOrderedDict(rows), model_crates
+    )
 
 
 def overridden(found: Dependency) -> bool:
@@ -138,25 +169,24 @@ def overridden(found: Dependency) -> bool:
 
 def inherited(
     name: str, found: Dependency, workspace: WorkspaceTable
-) -> Dependency | Finding:
+) -> Result[Dependency, Finding]:
     base = workspace.dependencies.get(name) if found.table.workspace else None
     if base is None:
-        return Finding(
-            "", "dep-workspace", f"{name}: missing workspace dependency"
-        )
+        message = f"{name}: missing workspace dependency"
+        return Err(Finding("", "dep-workspace", message))
     if overridden(found):
         message = f"{name}: invalid override on an inherited dependency"
-        return Finding("", "dep-registry", message)
+        return Err(Finding("", "dep-registry", message))
     features = (*(base.table.features or ()), *(found.table.features or ()))
-    return with_features(base, features)
+    return Ok(with_features(base, features))
 
 
 def resolve(
     name: str, found: Dependency, workspace: WorkspaceTable
-) -> Dependency | Finding:
+) -> Result[Dependency, Finding]:
     if found.table.workspace is not None:
         return inherited(name, found, workspace)
-    return found
+    return Ok(found)
 
 
 def remote(found: Dependency) -> bool:
@@ -212,11 +242,11 @@ def dependency_findings(
     workspace: WorkspaceTable,
     approved: Mapping[str, Approval],
 ) -> Iterator[Finding]:
-    found = resolve(name, raw, workspace)
-    if isinstance(found, Finding):
-        yield found
-    else:
-        yield from registry_findings(name, kind, found, approved)
+    match resolve(name, raw, workspace):
+        case Ok(found):
+            yield from registry_findings(name, kind, found, approved)
+        case Err(finding):
+            yield finding
 
 
 def manifest_findings(

@@ -3,6 +3,7 @@ from pathlib import Path
 lazy from collections.abc import Sequence
 
 import pytest
+from std.result import Err
 
 from sm_tools.cleanroom.core import rules
 from sm_tools.cleanroom.core.layering import module_of
@@ -100,6 +101,20 @@ def test_an_inherited_dependency_takes_the_workspace_version_and_features(
     assert refused(tags(demo), "dep-registry")
     workspace(demo, 'toml = { version = "=1", registry = "other" }')
     assert refused(tags(demo), "dep-git")
+
+
+def test_allowed_deps_refuse_short_rows_and_unpinned_crates(
+    tmp_path: Path,
+) -> None:
+    workspace(tmp_path, 'loose = "1"')
+    found = shell.workspace(tmp_path / "Cargo.toml")
+    short = "loose normal # no features"
+    assert rules.policy(found, "loose normal -\n", {}) == Err(
+        rules.Unpinned("loose")
+    )
+    assert rules.policy(found, f"# note\n\n{short}\n", {}) == Err(
+        rules.NotThreeColumns(short)
+    )
 
 
 def test_an_unreadable_manifest_fails_the_command(demo: Path) -> None:

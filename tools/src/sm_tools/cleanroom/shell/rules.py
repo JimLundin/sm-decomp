@@ -3,6 +3,7 @@ from pathlib import Path
 lazy from collections.abc import Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict
+from std.result import Err, Ok
 
 from sm_tools.cleanroom.core import rules
 from sm_tools.cleanroom.core.lexicon import Lexicon, parse_lexicon
@@ -58,9 +59,11 @@ def load_policy(trusted: Path) -> rules.Policy:
         read(trusted / rules.ALLOWED_DEPS),
         crates,
     )
-    if isinstance(found, str):
-        raise UnreadableError(found)
-    return found
+    match found:
+        case Ok(policy):
+            return policy
+        case Err(refusal):
+            raise UnreadableError(refusal.text())
 
 
 def tree(directory: Path) -> FrozenList[tuple[str, Path]]:
@@ -109,9 +112,11 @@ def load_lexicon(directory: Path) -> Lexicon:
         read(directory / "addresses"),
         read(directory / "routes"),
     )
-    if isinstance(found, str):
-        raise UnreadableError(found)
-    return found
+    match found:
+        case Ok(lexicon):
+            return lexicon
+        case Err(refusal):
+            raise UnreadableError(refusal.text())
 
 
 def files(path: Path) -> Iterator[Path]:

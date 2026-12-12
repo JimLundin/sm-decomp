@@ -1,5 +1,6 @@
 lazy from pathlib import Path
 
+import pytest
 from std.collections import FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.oracle.core.relock import (
@@ -10,8 +11,10 @@ from sm_tools.oracle.core.relock import (
     Cut,
     TableSeed,
     Verdict,
+    indexed_seeds,
     plan_order,
     rung_for,
+    window_order,
 )
 from sm_tools.oracle.shell.relock import Relock
 
@@ -19,6 +22,7 @@ ROOM = 0xDF45
 CUT = Cut("any", 0, "any-boundary", 1, "DF45", 8538)
 WITH_COUNTER = TableSeed("DF45", 8538, 7839)
 WITHOUT_COUNTER = TableSeed("DF45", 8538, None)
+CUT_SEED = TableSeed("DF46", 100, None)
 
 
 def record(
@@ -132,3 +136,29 @@ def test_a_table_without_a_frame_counter_takes_the_captures(
     assert "frame counter 7839, table 7838" in late
     on_time = check(tmp_path, record(counter=7838), WITHOUT_COUNTER)
     assert outcome(on_time) == (True, True)
+
+
+def test_seeds_index_by_capture_and_refuse_a_seed_given_twice() -> None:
+    seeds = (
+        ("b", 2, WITH_COUNTER),
+        ("a", 1, WITHOUT_COUNTER),
+        ("b", 1, CUT_SEED),
+    )
+    assert indexed_seeds(seeds) == {
+        "a": {1: WITHOUT_COUNTER},
+        "b": {2: WITH_COUNTER, 1: CUT_SEED},
+    }
+    with pytest.raises(ValueError, match="capture b: seed 2 given twice"):
+        _ = indexed_seeds((*seeds, ("b", 2, CUT_SEED)))
+
+
+def test_windows_run_longest_reach_first_with_their_cuts_in_plan_order() -> (
+    None
+):
+    early = Cut("m", 0, "c", 1, "DF45", 10)
+    late = Cut("m", 0, "c", 2, "DF45", 90)
+    other = Cut("n", 5, "c", 3, "DF45", 50)
+    assert [
+        (window.movie, window.rung, window.cuts)
+        for window in window_order((early, other, late))
+    ] == [("m", 0, (early, late)), ("n", 5, (other,))]

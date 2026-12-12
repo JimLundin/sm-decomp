@@ -1,11 +1,15 @@
 import re
-from collections import Counter
 from dataclasses import dataclass
 from enum import StrEnum
 from itertools import pairwise
 lazy from collections.abc import Iterator, Sequence
 
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    tally,
+)
 
 from sm_tools.cleanroom.core.lexicon import Lexicon, lines
 
@@ -270,7 +274,7 @@ def added(
     lex: Lexicon, path: str, start: str | None, head: str
 ) -> FrozenList[Finding]:
     before = scan(lex, path, start) if start is not None else FrozenList()
-    seen = Counter((finding.kind, finding.detail) for finding in before)
+    seen = tally((finding.kind, finding.detail) for finding in before)
     after = scan(lex, path, head)
     keys = FrozenList((finding.kind, finding.detail) for finding in after)
     return FrozenList(
@@ -281,7 +285,7 @@ def added(
 
 
 def report(findings: Sequence[Finding]) -> str:
-    counts = Counter(finding.kind for finding in findings)
+    counts = tally(finding.kind for finding in findings)
     listed = "".join(f"{finding.text()}\n" for finding in findings)
     summary = ", ".join(f"{kind} {counts.get(kind, 0)}" for kind in Class)
     return f"{listed}counts: {summary}\n"
