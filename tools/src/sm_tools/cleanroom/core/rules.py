@@ -9,11 +9,10 @@ from sm_tools.cleanroom.core.source_rules import LiteralInclude, OtherInclude
 from sm_tools.cleanroom.core.source_rules import check as check_source
 from sm_tools.cleanroom.core.tokens import Toks, toks
 from sm_tools.repository.core.cargo_manifest import (
+    Dependencies,
     Dependency,
     Manifest,
-    RawDependency,
     WorkspaceTable,
-    dependency,
     lint_level,
     with_features,
 )
@@ -74,10 +73,10 @@ def normal(path: str) -> str | None:
 
 
 def approval_row(
-    name: str, kinds: str, features: str, pinned: Mapping[str, RawDependency]
+    name: str, kinds: str, features: str, pinned: Dependencies
 ) -> tuple[str, Approval] | str:
-    raw = pinned.get(name)
-    version = dependency(raw).table.version if raw is not None else None
+    found = pinned.get(name)
+    version = found.table.version if found is not None else None
     if version is None or not version.startswith("="):
         return f"{name} needs an exact workspace version"
     return name, Approval(
@@ -88,7 +87,7 @@ def approval_row(
 
 
 def approval_line(
-    line: str, pinned: Mapping[str, RawDependency]
+    line: str, pinned: Dependencies
 ) -> tuple[str, Approval] | str | None:
     text, _, _ = line.partition("#")
     match text.split():
@@ -148,18 +147,13 @@ def inherited(
     if overridden(found):
         message = f"{name}: invalid override on an inherited dependency"
         return Finding("", "dep-registry", message)
-    definition = dependency(base)
-    features = (
-        *(definition.table.features or ()),
-        *(found.table.features or ()),
-    )
-    return with_features(definition, features)
+    features = (*(base.table.features or ()), *(found.table.features or ()))
+    return with_features(base, features)
 
 
 def resolve(
-    name: str, raw: RawDependency, workspace: WorkspaceTable
+    name: str, found: Dependency, workspace: WorkspaceTable
 ) -> Dependency | Finding:
-    found = dependency(raw)
     if found.table.workspace is not None:
         return inherited(name, found, workspace)
     return found
@@ -213,7 +207,7 @@ def registry_findings(
 
 def dependency_findings(
     name: str,
-    raw: RawDependency,
+    raw: Dependency,
     kind: str,
     workspace: WorkspaceTable,
     approved: Mapping[str, Approval],

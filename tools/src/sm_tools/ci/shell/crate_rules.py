@@ -2,7 +2,7 @@ import sys
 from pathlib import Path
 
 from sm_tools.ci.core.crate_rules import inventory_findings, source_findings
-from sm_tools.repository.core.cargo_graph import read_graph
+from sm_tools.repository.shell.cargo_graph import read_graph
 from sm_tools.repository.shell.inventory import output
 from sm_tools.shell.sources import rust_sources
 

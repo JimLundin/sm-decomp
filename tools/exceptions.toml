@@ -176,11 +176,6 @@ reason = "runs git by name from PATH with fixed arguments to list, compare and f
 
 [[exception]]
 path = "src/sm_tools/repository/core/*.py"
-rule = "PUR001:msgspec"
-reason = "the repository core declares frozen msgspec records and decodes them from text the shell has read; msgspec performs no effect"
-
-[[exception]]
-path = "src/sm_tools/repository/core/*.py"
 rule = "PUR001:standards_rust.rules.cargo"
 reason = "the standards' Cargo model is its own bottom layer: frozen package records and pure path functions over them"
 

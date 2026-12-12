@@ -2,7 +2,7 @@ import pytest
 from ordered.types import FrozenList, FrozenOrderedDict
 
 from sm_tools.ci.core.crate_rules import inventory_findings, source_findings
-from sm_tools.repository.core.cargo_graph import read_graph
+from sm_tools.repository.shell.cargo_graph import read_graph
 
 GAME = "crates/game/src/state.rs"
 REPLAY = "crates/verify/src/replay.rs"

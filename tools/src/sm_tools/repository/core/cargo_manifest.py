@@ -1,38 +1,16 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 lazy from collections.abc import Iterator, Mapping, Sequence
 
-import msgspec
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-
-type RawDependency = str | Mapping[str, object]
-type Dependencies = Mapping[str, RawDependency]
-
-TABLE_KEYS = FrozenOrderedSet((
-    "version",
-    "features",
-    "package",
-    "path",
-    "git",
-    "registry",
-    "registry-index",
-    "workspace",
-    "default-features",
-))
+from ordered.types import FrozenList, FrozenOrderedDict
 
 
-def no_dependencies() -> Dependencies:
-    return FrozenOrderedDict[str, RawDependency]()
-
-
-def no_levels() -> Mapping[str, str | LintLevel]:
-    return FrozenOrderedDict[str, str | LintLevel]()
-
-
-class LintLevel(msgspec.Struct, frozen=True):
+@dataclass(frozen=True, slots=True)
+class LintLevel:
     level: str
 
 
-class DependencyTable(msgspec.Struct, frozen=True, rename="kebab"):
+@dataclass(frozen=True, slots=True)
+class DependencyTable:
     version: str | None = None
     features: Sequence[str] | None = None
     package: str | None = None
@@ -43,13 +21,29 @@ class DependencyTable(msgspec.Struct, frozen=True, rename="kebab"):
     workspace: bool | None = None
 
 
-class Scope(msgspec.Struct, frozen=True, rename="kebab"):
-    dependencies: Dependencies = msgspec.field(default_factory=no_dependencies)
-    dev_dependencies: Dependencies = msgspec.field(
+@dataclass(frozen=True, slots=True)
+class Dependency:
+    table: DependencyTable
+    extra: FrozenList[str]
+
+
+type Dependencies = Mapping[str, Dependency]
+
+
+def no_dependencies() -> Dependencies:
+    return FrozenOrderedDict[str, Dependency]()
+
+
+def no_levels() -> Mapping[str, str | LintLevel]:
+    return FrozenOrderedDict[str, str | LintLevel]()
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Scope:
+    dependencies: Dependencies = field(default_factory=no_dependencies)
+    dev_dependencies: Dependencies = field(default_factory=no_dependencies)
+    dev_dependencies_underscore: Dependencies = field(
         default_factory=no_dependencies
-    )
-    dev_dependencies_underscore: Dependencies = msgspec.field(
-        default_factory=no_dependencies, name="dev_dependencies"
     )
 
     def kinds(self) -> Iterator[tuple[Dependencies, str]]:
@@ -58,7 +52,8 @@ class Scope(msgspec.Struct, frozen=True, rename="kebab"):
         yield self.dev_dependencies_underscore, "dev"
 
 
-class Lints(msgspec.Struct, frozen=True):
+@dataclass(frozen=True, slots=True)
+class Lints:
     workspace: bool | None = None
 
 
@@ -66,9 +61,10 @@ def no_targets() -> Mapping[str, Scope]:
     return FrozenOrderedDict[str, Scope]()
 
 
-class Manifest(Scope, frozen=True, rename="kebab"):
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Manifest(Scope):
     lints: Lints | None = None
-    target: Mapping[str, Scope] = msgspec.field(default_factory=no_targets)
+    target: Mapping[str, Scope] = field(default_factory=no_targets)
 
     def scopes(self) -> Iterator[tuple[Dependencies, str]]:
         yield from self.kinds()
@@ -76,50 +72,24 @@ class Manifest(Scope, frozen=True, rename="kebab"):
             yield from scope.kinds()
 
 
-class LintTables(msgspec.Struct, frozen=True):
-    rust: Mapping[str, str | LintLevel] = msgspec.field(
-        default_factory=no_levels
-    )
-    clippy: Mapping[str, str | LintLevel] = msgspec.field(
-        default_factory=no_levels
-    )
-
-
-class WorkspaceTable(msgspec.Struct, frozen=True):
-    dependencies: Dependencies = msgspec.field(default_factory=no_dependencies)
-    lints: LintTables = msgspec.field(default_factory=LintTables)
-
-
-class WorkspaceManifest(msgspec.Struct, frozen=True):
-    workspace: WorkspaceTable = msgspec.field(default_factory=WorkspaceTable)
-
-
 @dataclass(frozen=True, slots=True)
-class Dependency:
-    table: DependencyTable
-    extra: FrozenList[str]
+class LintTables:
+    rust: Mapping[str, str | LintLevel] = field(default_factory=no_levels)
+    clippy: Mapping[str, str | LintLevel] = field(default_factory=no_levels)
 
 
-def dependency(raw: RawDependency) -> Dependency:
-    if isinstance(raw, str):
-        return Dependency(DependencyTable(version=raw), FrozenList())
-    return Dependency(
-        msgspec.convert(raw, DependencyTable),
-        FrozenList(key for key in raw if key not in TABLE_KEYS),
-    )
+def no_lints() -> LintTables:
+    return LintTables()
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class WorkspaceTable:
+    dependencies: Dependencies = field(default_factory=no_dependencies)
+    lints: LintTables = field(default_factory=no_lints)
 
 
 def with_features(found: Dependency, features: Sequence[str]) -> Dependency:
-    table = msgspec.structs.replace(found.table, features=features)
-    return Dependency(table, found.extra)
-
-
-def manifest(text: str) -> Manifest:
-    return msgspec.toml.decode(text, type=Manifest)
-
-
-def workspace(text: str) -> WorkspaceTable:
-    return msgspec.toml.decode(text, type=WorkspaceManifest).workspace
+    return Dependency(replace(found.table, features=features), found.extra)
 
 
 def lint_level(value: str | LintLevel) -> str:
