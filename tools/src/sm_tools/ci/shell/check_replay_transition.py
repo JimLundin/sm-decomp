@@ -88,6 +88,22 @@ def decoded[T](path: str, source: str, schema: type[T]) -> T:
         raise ValueError(message) from error
 
 
+def table_of(value: object, *, identity: str) -> dict[str, object]:
+    try:
+        return msgspec.convert(value, type=dict[str, object], strict=True)
+    except msgspec.ValidationError as error:
+        message = f"{identity}: {error}"
+        raise ValueError(message) from error
+
+
+def count_of(value: object, *, identity: str) -> int:
+    try:
+        return msgspec.convert(value, type=int, strict=True)
+    except msgspec.ValidationError as error:
+        message = f"{identity}: {error}"
+        raise ValueError(message) from error
+
+
 def snapshot_entries(
     fields: Mapping[str, object], prefix: str
 ) -> FrozenList[Entry]:
@@ -95,20 +111,10 @@ def snapshot_entries(
     for name, value in fields.items():
         identity = f"{prefix}{name}"
         if isinstance(value, dict):
-            try:
-                table = msgspec.convert(
-                    value, type=dict[str, object], strict=True
-                )
-            except msgspec.ValidationError as error:
-                message = f"{identity}: {error}"
-                raise ValueError(message) from error
+            table = table_of(value, identity=identity)
             entries.extend(snapshot_entries(table, f"{identity}."))
         else:
-            try:
-                count = msgspec.convert(value, type=int, strict=True)
-            except msgspec.ValidationError as error:
-                message = f"{identity}: {error}"
-                raise ValueError(message) from error
+            count = count_of(value, identity=identity)
             entries.append((identity, FrozenList((count,))))
     return FrozenList(entries)
 

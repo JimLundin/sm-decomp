@@ -3,7 +3,7 @@ import io
 import shutil
 import tempfile
 from pathlib import Path
-lazy from collections.abc import Sequence
+lazy from collections.abc import Mapping, Sequence
 
 import msgspec
 from standards_rust.rules.cargo import (
@@ -72,6 +72,14 @@ def worktree_paths(root: Path) -> FrozenList[str]:
     )
 
 
+def scc_row(line: Mapping[str, str]) -> SccRow:
+    try:
+        return msgspec.convert(line, type=SccRow, strict=False)
+    except msgspec.ValidationError as error:
+        message = f"scc: {error}"
+        raise SystemExit(message) from error
+
+
 def measured(
     root: Path, scc: str, paths: Sequence[str]
 ) -> FrozenOrderedDict[str, tuple[str, Counts]]:
@@ -89,11 +97,7 @@ def measured(
         csv_text = output((scc, *SCC_OPTIONS, "--", *arguments), root)
     rows: list[tuple[str, tuple[str, Counts]]] = []
     for line in csv.DictReader(io.StringIO(csv_text)):
-        try:
-            row = msgspec.convert(line, type=SccRow, strict=False)
-        except msgspec.ValidationError as error:
-            message = f"scc: {error}"
-            raise SystemExit(message) from error
+        row = scc_row(line)
         path, language = row.provider, row.language
         counts: Counts = {
             "lines": row.lines,
