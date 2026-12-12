@@ -3,8 +3,9 @@ lazy from collections.abc import Mapping, Sequence
 
 from ordered.types import FrozenList, FrozenOrderedSet
 
-from sm_tools.ci.core.game_source import GAME, Place, holds_tests, quoted
+from sm_tools.ci.core.game_source import GAME, Place, quoted
 from sm_tools.repository.core import rust
+from sm_tools.repository.core.rust import holds_tests
 
 USAGE = "usage: game-boundary BASE|--write\n"
 LEDGER = "tools/ledgers/game_boundary.toml"

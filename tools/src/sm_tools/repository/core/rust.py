@@ -1,6 +1,7 @@
 import re
 from dataclasses import dataclass
 from enum import Enum, auto
+from pathlib import PurePosixPath
 lazy from collections.abc import Iterator, Sequence
 
 import tree_sitter_rust
@@ -102,49 +103,23 @@ def visible_opening_comment_lines(syntax: RustSyntax) -> Iterator[int]:
             yield line
 
 
-SKIPPED = FrozenOrderedSet(("line_comment", "block_comment", "char_literal"))
+COMMENTS = FrozenOrderedSet(("line_comment", "block_comment"))
+SKIPPED = COMMENTS | FrozenOrderedSet(("char_literal",))
 STRINGS = FrozenOrderedSet(("string_literal", "raw_string_literal"))
-SPLIT = FrozenOrderedSet(("::", "..", "..=", "=>", "&&", "||", "<<", ">>"))
 
 
-def leaf_tokens(text: str) -> FrozenList[str]:
-    if text in SPLIT:
-        return FrozenList(text)
-    return FrozenList((text,) if text else ())
+def in_tests(path: str) -> bool:
+    file = PurePosixPath(path)
+    return "tests" in file.parts[:-1] or file.name == "tests.rs"
 
 
-def expanded(
-    node: Node, source: bytes
-) -> tuple[FrozenList[Node], FrozenList[str]]:
-    if node.type in SKIPPED:
-        return FrozenList(), FrozenList()
-    if node.type in STRINGS:
-        return FrozenList(), FrozenList(('""',))
-    if node.child_count:
-        return FrozenList(reversed(node.children)), FrozenList()
-    return FrozenList(), leaf_tokens(
-        source[node.start_byte : node.end_byte].decode()
-    )
-
-
-def rust_tokens(src: str) -> list[str]:
-    source = src.encode()
-    pending = [Parser(RUST).parse(source).root_node]
-    tokens: list[str] = []
-    while pending:
-        children, found = expanded(pending.pop(), source)
-        pending.extend(children)
-        tokens.extend(found)
-    return tokens
+def holds_tests(path: str) -> bool:
+    return in_tests(path) or path.endswith("_tests.rs")
 
 
 TEST_ATTRIBUTES = FrozenOrderedSet(("#[test]", "#[cfg(test)]"))
 OPAQUE = SKIPPED | STRINGS
-BESIDE_ITEMS = FrozenOrderedSet((
-    "line_comment",
-    "block_comment",
-    "attribute_item",
-))
+BESIDE_ITEMS = COMMENTS | FrozenOrderedSet(("attribute_item",))
 ITEM_KEYWORDS: FrozenOrderedDict[str, str] = FrozenOrderedDict((
     ("function_item", "fn"),
     ("function_signature_item", "fn"),
@@ -300,7 +275,6 @@ WHOLE = FrozenOrderedSet((
     "float_literal",
     "metavariable",
 ))
-COMMENTS = FrozenOrderedSet(("line_comment", "block_comment"))
 IDENT = re.compile(r"\w+")
 
 
