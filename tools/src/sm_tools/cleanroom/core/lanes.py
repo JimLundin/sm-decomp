@@ -2,7 +2,7 @@ import re
 from dataclasses import dataclass
 lazy from collections.abc import Mapping
 
-from ordered.types import FrozenOrderedDict
+from std.collections import FrozenOrderedDict
 
 PLAIN_NAME = re.compile(r"[a-z0-9]([a-z0-9-]*[a-z0-9])?")
 REFUSED = "; nothing applied"

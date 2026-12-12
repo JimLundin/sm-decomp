@@ -267,7 +267,7 @@ Jim's decisions, 2026-11-12, on the review of the project's direction:
       and roughly their lines; the round gate reports the round's net change against that.
 39. **A landing rests on its recorded passes** (Jim, 2026-11-28 and 2026-11-29). CI doesn't
     repeat what already ran locally. The standards' runners run every check, the repository's
-    own as suites of `checks.toml`, and record each pass as a note on refs/notes/checks under
+    own as the `[[check]]` tables of `checks.toml`, and record each pass as a note on refs/notes/checks under
     a key of the files it read, the standards and the tools. The land tool runs them on the
     landing's tree, verifies them and pushes the notes; CI verifies the head against them and
     runs only the units without a pass. A main push to a checked head runs nothing. Each check

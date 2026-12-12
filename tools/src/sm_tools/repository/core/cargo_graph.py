@@ -3,8 +3,8 @@ from pathlib import PurePosixPath
 lazy from collections.abc import Mapping, Sequence
 
 import msgspec
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from standards_rust.rules.cargo import relative
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 
 class EdgeKindPayload(msgspec.Struct, frozen=True):
@@ -69,7 +69,9 @@ def edge_kinds(edge: EdgePayload) -> FrozenOrderedSet[str]:
 def local_path(package: PackagePayload, root: str) -> str | None:
     match package:
         case PackagePayload(source=None, manifest_path=str(manifest)):
-            return relative(PurePosixPath(manifest).parent.as_posix(), root)
+            return relative(
+                PurePosixPath(manifest).parent.as_posix(), root=root
+            )
         case _:
             return None
 

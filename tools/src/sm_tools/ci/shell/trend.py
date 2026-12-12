@@ -1,7 +1,7 @@
 lazy from pathlib import Path
 
 from checks.runtime import notes
-lazy from ordered.types import FrozenList
+lazy from std.collections import FrozenList
 
 from sm_tools.ci.core.codebase import held_alone
 from sm_tools.ci.core.game_boundary import LEDGER

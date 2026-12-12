@@ -4,6 +4,13 @@ from dataclasses import dataclass
 lazy from collections.abc import Generator, Mapping, Sequence
 lazy from pathlib import Path
 
+IDENTITY = (
+    "-c",
+    "user.name=sm-tools",
+    "-c",
+    "user.email=sm-tools@sm-decomp.invalid",
+)
+
 
 @dataclass(frozen=True, slots=True)
 class Finished:
@@ -52,6 +59,15 @@ def checked(
     if done.status:
         raise CommandError(command, done.status)
     return done.stdout
+
+
+def git(directory: str, *arguments: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ("git", "-C", directory, *IDENTITY, *arguments),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
 
 
 def logged(command: Sequence[str], log: Path) -> int:

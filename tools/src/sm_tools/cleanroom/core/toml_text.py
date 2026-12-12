@@ -1,7 +1,7 @@
 import re
 lazy from collections.abc import Iterator, Mapping, Sequence
 
-from ordered.types import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict
 
 type Scalar = str | bool | int | Sequence[str]
 type Value = Scalar | Table | Sequence[Table]

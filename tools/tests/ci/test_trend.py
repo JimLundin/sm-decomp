@@ -5,7 +5,7 @@ import pytest
 from checks.runtime.notes import REF as NOTES
 from hypothesis import given
 from hypothesis import strategies as st
-from ordered.types import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict
 
 from sm_tools.ci.core.trend import (
     GAP,

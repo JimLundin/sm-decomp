@@ -3,8 +3,8 @@ from itertools import islice
 from pathlib import PurePosixPath
 lazy from collections.abc import Iterator, Mapping, Sequence
 
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-lazy from ordered.types import OrderedCollection
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+lazy from std.collections import OrderedCollection
 
 from sm_tools.cleanroom.core.export import CLEAN, PLAN, VECTOR_FILE
 from sm_tools.cleanroom.core.lanes import REFUSED, Refusal

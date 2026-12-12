@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.ci.core.mechanisms import CRATES, LIST, SPECS, findings, is_spec
 from sm_tools.repository.core.rust import top_level_modules

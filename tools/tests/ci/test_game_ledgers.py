@@ -2,14 +2,14 @@ lazy from collections.abc import Sequence
 lazy from pathlib import Path
 
 import pytest
-from checks.runtime.git import git
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.ci.core import game_boundary, literals
 from sm_tools.ci.core.literals import MOVE, REWRITE, Key, Sighting
 from sm_tools.ci.shell import game_boundary as boundary_command
 from sm_tools.ci.shell import literals as literals_command
 from sm_tools.repository.core.rust import holds_tests
+from sm_tools.shell.process import git
 
 PRODUCTION = "crates/game/src/production/"
 PLAYED = f"{PRODUCTION}played.rs"

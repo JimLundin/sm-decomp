@@ -2,7 +2,7 @@ import sys
 from pathlib import Path
 lazy from collections.abc import Callable, Sequence
 
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.lane.core.prereview import Added, added_lines
 from sm_tools.shell.process import CommandError, checked

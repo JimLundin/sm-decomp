@@ -2,7 +2,7 @@ import ast
 import sys
 
 import pytest
-from ordered.types import FrozenList
+from std.collections import FrozenList
 
 from sm_tools.shell.checkout import ROOT
 from sm_tools.shell.process import run

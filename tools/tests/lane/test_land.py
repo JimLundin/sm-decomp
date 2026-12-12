@@ -6,7 +6,7 @@ lazy from collections.abc import Sequence
 lazy from pathlib import Path
 
 import pytest
-from ordered.types import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict
 
 from sm_tools.lane.core.land import (
     PR_TRIES,
@@ -21,10 +21,10 @@ from sm_tools.lane.shell.land import Landing, output, pick
 
 RECORDING = FrozenList((
     FrozenList(("git", "notes", "--ref=checks", "add", "-f", "-m", "a pass")),
+    FrozenList(("git", "push", "-q", "origin", "refs/notes/checks")),
 ))
 FAIL = FrozenList((sys.executable, "-c", "raise SystemExit(3)"))
 FAILING = FrozenList((FAIL,))
-PUSH_PASSES = FrozenList((sys.executable, "-I", "-m", "checks", "push-passes"))
 ENVIRONMENT = FrozenOrderedDict({
     "GIT_AUTHOR_NAME": "fixture",
     "GIT_AUTHOR_EMAIL": "fixture@invalid",
@@ -123,7 +123,6 @@ class Options:
     after: str | None = None
     dry_run: bool = False
     checks: Sequence[Sequence[str]] = RECORDING
-    push: Sequence[str] = PUSH_PASSES
     volume: str = SHRINKS
     running: str = SHRINKS
     body: str = "The body.\n\nMilestone: 5\n"
@@ -175,7 +174,7 @@ class Fixture:
             lane_land.land(
                 landing,
                 github.github(),
-                lambda _worktree, _base: Proof(chosen.checks, chosen.push),
+                lambda _worktree, _base: Proof(chosen.checks),
                 lambda: None,
                 lambda _worktree, revision: (
                     chosen.running if revision == START else chosen.volume
@@ -299,7 +298,7 @@ def test_a_failed_check_names_its_status_and_pushes_nothing(
         "crash", ("lane/a",), FakeGitHub(fixture.repo), Options(checks=FAILING)
     )
     assert code == 1, out
-    assert "failed with status 3; nothing was pushed" in out
+    assert "failed with status 3; the landing branch was not pushed" in out
     refs = output(fixture.origin, "for-each-ref", "--format=%(refname)")
     assert "refs/heads/land/crash" not in refs.split()
 
@@ -358,16 +357,16 @@ def test_after_builds_on_an_earlier_landing_and_waits_for_it(
     assert output(fixture.origin, "log", "-1", "--format=%s", "main") == "b.txt"
 
 
-def test_a_dry_run_pushes_nothing_and_names_what_landing_would_remove(
+def test_a_dry_run_pushes_no_branch_and_names_what_landing_would_remove(
     fixture: Fixture,
 ) -> None:
     _ = fixture.lane("lane/a", "main", "a.txt")
-    before = output(fixture.origin, "for-each-ref")
+    before = output(fixture.origin, "for-each-ref", "refs/heads")
     code, out = fixture.run_land(
         "dry", ("lane/a",), FakeGitHub(fixture.repo), Options(dry_run=True)
     )
     assert code == 0, out
-    assert output(fixture.origin, "for-each-ref") == before
+    assert output(fixture.origin, "for-each-ref", "refs/heads") == before
     assert "would remove origin/lane/a" in out
     assert (fixture.root / "lane-a").exists()
 
@@ -642,32 +641,7 @@ def test_the_checks_notes_are_pushed_before_the_pr_opens(
     assert f"CHECKED {fixture.main_tip()[:9]} land/noted" in out
 
 
-def test_a_failed_passes_push_stops_before_the_branch_is_pushed(
-    fixture: Fixture,
-) -> None:
-    _ = fixture.lane("lane/a", "main", "a.txt")
-    github = FakeGitHub(fixture.repo)
-    code, out = fixture.run_land(
-        "unpushed", ("lane/a",), github, Options(push=FAIL)
-    )
-    assert code == 1, out
-    assert "failed with status 3; nothing was pushed" in out
-    assert not output(fixture.origin, "ls-remote", ".", "land/unpushed")
-    assert github.noted_before_pr == []
-
-
-def test_a_dry_run_pushes_no_notes(fixture: Fixture) -> None:
-    _ = fixture.lane("lane/a", "main", "a.txt")
-    github = FakeGitHub(fixture.repo)
-    code, out = fixture.run_land(
-        "dry", ("lane/a",), github, Options(dry_run=True)
-    )
-    assert code == 0, out
-    assert "would push refs/notes/checks" in out
-    assert not output(fixture.origin, "ls-remote", ".", "refs/notes/checks")
-
-
-def test_landing_proves_then_verifies_each_gate_from_the_pinned_standards(
+def test_landing_runs_then_verifies_the_checks_of_the_pinned_standards(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     full = tmp_path / "standards"
@@ -676,16 +650,12 @@ def test_landing_proves_then_verifies_each_gate_from_the_pinned_standards(
     monkeypatch.setenv("STANDARDS", str(full))
 
     proof = lane_land.checks_in(tmp_path, "origin/main")
-    match proof.commands:
-        case [rust, python, _, rust_verify, python_verify]:
-            pass
-        case checks:
-            pytest.fail(f"unexpected checks: {checks}")
     pinned = (
         "uv",
         "run",
         "--frozen",
         "-q",
+        "--all-packages",
         "--project",
         f"{full}/checks",
         "python",
@@ -693,20 +663,10 @@ def test_landing_proves_then_verifies_each_gate_from_the_pinned_standards(
         "-m",
         "checks",
     )
-    assert tuple(proof.push) == (*pinned, "push-passes")
-    gate = (*pinned, "gate")
-    rust_tail = (
-        "--checks=format,lint,test,workflows,doc-links",
-        "--duplication-base=origin/main",
-        ".",
-    )
-    assert tuple(rust) == (*gate, "rust", "step", *rust_tail)
-    assert tuple(python) == (*gate, "python", "step", "tools")
-    assert tuple(rust_verify) == (*gate, "rust", "step", "--verify", *rust_tail)
-    assert tuple(python_verify) == (
-        *gate,
-        "python",
-        "step",
-        "--verify",
-        "tools",
-    )
+    match proof.commands:
+        case [run, prereview, verify]:
+            assert tuple(run) == (*pinned, "run")
+            assert tuple(prereview)[-2:] == ("prereview", "origin/main")
+            assert tuple(verify) == (*pinned, "verify")
+        case checks:
+            pytest.fail(f"unexpected checks: {checks}")

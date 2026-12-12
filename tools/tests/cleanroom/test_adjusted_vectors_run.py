@@ -5,7 +5,7 @@ lazy from pathlib import Path
 import pytest
 from checks.runtime.process import run as run_process
 from msgspec.json import decode
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 lazy from checks.runtime.process import ProcessResult
 
 from sm_tools.cleanroom.core.adjusted_vectors_run import (

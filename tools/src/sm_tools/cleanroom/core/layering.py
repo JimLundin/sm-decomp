@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 lazy from collections.abc import Container, Iterator, Sequence
 
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 lazy from sm_tools.cleanroom.core.tokens import Toks
 

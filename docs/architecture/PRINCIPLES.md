@@ -228,10 +228,8 @@ Model the domain with types, not raw numbers:
   tolerates one, keep a named variant (`Unknown(u16)`) and list it in LEGACY. Stay byte-exact: the
   original's value goes back out wherever it is observed.
 
-CI's rust job and the local source gate use
-`cargo clippy --locked --workspace --all-targets --no-deps` to lint every workspace crate
-under its manifest policy. `uv run --locked --project tools gate` also promotes all warnings to
-errors. Clippy loads `crates/clean/.clippy.toml` for the clean crates and `clippy.toml` for the
+The standards' `lint` check runs clippy over every workspace crate under its manifest policy
+and promotes all warnings to errors. Clippy loads `crates/clean/.clippy.toml` for the clean crates and `clippy.toml` for the
 other crates. Fix findings at the source.
 
 Shared check, documentation and data rules are in [RULES](../RULES.md#authority-and-shared-guardrails).

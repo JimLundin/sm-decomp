@@ -5,7 +5,7 @@ import urllib.parse
 from dataclasses import dataclass, field
 lazy from collections.abc import Mapping, Sequence
 
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 USAGE = """The API path out of `cleanroom run`'s box.
 

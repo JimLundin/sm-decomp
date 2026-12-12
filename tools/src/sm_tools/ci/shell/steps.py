@@ -6,10 +6,10 @@ from pathlib import Path
 lazy from collections.abc import Sequence
 
 import msgspec
-from ordered.types import FrozenList
+from std.collections import FrozenList
 
 from sm_tools.ci.core.steps import (
-    LANGUAGES,
+    CHECK_RECORD,
     RECEIPTS,
     SCHEDULED,
     USAGE,
@@ -17,20 +17,16 @@ from sm_tools.ci.core.steps import (
     Cache,
     Unit,
     checks_command,
-    gate_command,
+    failed,
     latest_receipts,
-    project_arguments,
     reproduce,
-    runs_ignored_tests,
     stale_caches,
     verified,
     verify_error,
 )
-from sm_tools.ci.shell.replay_data import supplied
 from sm_tools.shell.process import checked, logged, run
 
-STEP = "step"
-VERIFY = "--verify"
+RUN_LOG = "run.jsonl"
 
 
 class CacheRecord(msgspec.Struct, frozen=True, rename="camel"):
@@ -77,60 +73,42 @@ def units(log: str) -> FrozenList[Unit]:
     return FrozenList(
         unit
         for line in log.splitlines()
-        if line.startswith("{") and (unit := unit_of(line)) is not None
+        if line.startswith("{")
+        and (unit := unit_of(line)) is not None
+        and unit.record == CHECK_RECORD
     )
-
-
-def verify_log(language: str) -> str:
-    project = project_arguments(language, variable("RUST_CHECKS"), None)
-    command = gate_command(
-        variable("STANDARDS"), language, (STEP, VERIFY), project
-    )
-    done = run(command)
-    log = (done.stdout + done.stderr).decode("utf-8", errors="replace")
-    print(log, end="")
-    error = verify_error(language, done.status, units(log))
-    if error is not None:
-        raise SystemExit(error)
-    return log
 
 
 def verify() -> int:
-    if variable("TIER") != STEP:
+    if variable("SCHEDULED") == "true":
         appended("GITHUB_OUTPUT", SCHEDULED)
         return 0
-    logs = "".join(verify_log(language) for language in LANGUAGES)
-    _ = temp("verify.jsonl").write_text(logs, encoding="utf-8")
-    appended("GITHUB_OUTPUT", verified(units(logs)).outputs())
+    done = run(checks_command(variable("STANDARDS"), "verify"))
+    log = (done.stdout + done.stderr).decode("utf-8", errors="replace")
+    print(log, end="")
+    found = units(log)
+    error = verify_error(done.status, found)
+    if error is not None:
+        raise SystemExit(error)
+    _ = temp("verify.jsonl").write_text(log, encoding="utf-8")
+    appended("GITHUB_OUTPUT", verified(found).outputs())
     return 0
 
 
-def gate(language: str) -> int:
-    if runs_ignored_tests(language, variable("RUST_CHECKS")):
-        return supplied(lambda: gated(language))
-    return gated(language)
-
-
-def gated(language: str) -> int:
-    base = os.environ.get("DUPLICATION_BASE")
-    project = project_arguments(language, variable("RUST_CHECKS"), base)
-    tier = FrozenList(variable("TIER").split())
-    command = gate_command(variable("STANDARDS"), language, tier, project)
-    log = temp(f"{language}.jsonl")
+def checks_run() -> int:
+    command = checks_command(variable("STANDARDS"), "run")
+    log = temp(RUN_LOG)
     status = logged(command, log)
     print(log.read_text(encoding="utf-8", errors="replace"), end="")
     return status
 
 
 def summary() -> int:
-    for language in LANGUAGES:
-        results = temp(f"{language}.jsonl")
-        if results.is_file():
-            command = checks_command(
-                variable("STANDARDS"), "summary", str(results)
-            )
-            done = run(command, capture_stderr=False)
-            print(done.stdout.decode("utf-8", errors="replace"), end="")
+    results = temp(RUN_LOG)
+    if results.is_file():
+        log = results.read_text(encoding="utf-8", errors="replace")
+        for line in failed(units(log)):
+            print(line)
     print(reproduce(variable("GITHUB_SHA"), variable("GITHUB_RUN_ID")))
     return 0
 
@@ -207,8 +185,8 @@ def main() -> int:
     match FrozenList(sys.argv[1:]):
         case ["verify"]:
             status = verify()
-        case ["gate", "rust" | "python" as language]:
-            status = gate(language)
+        case ["run"]:
+            status = checks_run()
         case ["summary"]:
             status = summary()
         case ["receipts"]:

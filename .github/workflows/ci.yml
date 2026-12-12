@@ -1,21 +1,17 @@
 name: CI
 
 # The only workflow. Each run step runs one command; the logic lives in the tools' ci-steps
-# (#1416). The checks job runs the pinned standards' gate (docs/BUILDING.md). The Rust
-# gate runs format, lint, test, workflows, Markdown links and the checks.toml suites, including
-# rust-comments. The Python gate checks tools. Each pass gets a note on refs/notes/checks, so the
-# job first verifies the head against the notes on origin and runs nothing more when every unit
-# has one: a head its landing checked passes here without a build. Otherwise it restores the
-# build, fetches the ROM only when a ROM suite (replay, content-tests or faults) lacks a pass, runs
-# both gates, which run only the units without a pass and push the passes they record, and
-# summarises the failed units. On main it uploads the runner receipts, which the codebase-report job renders. On
-# each push to main the figures job appends the pushed commit's figures to its note, which the
-# dashboard's trend reads. The
-# nightly run takes the release tier with --no-cache, the backstop for a local
-# environment that drifts, and saves main's build cache. Its Rust gate also runs the ignored tests
-# with the replay data's witness environment, and its Python gate counts the tools' lines with the
-# pinned scc. A dispatched run with nightly set runs the same on its branch. A dispatched run with
-# a target runs only that replay case or verify library test.
+# (#1416). The checks job runs the pinned standards' checks over the parts of checks.toml, the
+# Rust workspace with its checks and the Python tools (docs/BUILDING.md). Each pass gets a note on
+# refs/notes/checks, so the job first verifies the head against the notes on origin and runs
+# nothing more when every check has one: a head its landing checked passes here without a build.
+# Otherwise it restores the build, fetches the ROM only when a ROM check (replay, content-tests or
+# faults) lacks a pass, runs the checks without a pass, which push the passes they record, and
+# summarises the failed checks. On main it uploads the runner receipts, which the codebase-report
+# job renders. On each push to main the figures job appends the pushed commit's figures to its
+# note, which the dashboard's trend reads. The nightly run fetches the ROM and saves main's build
+# cache. A dispatched run with nightly set runs the same on its branch. A dispatched run with a
+# target runs only that replay case or verify library test.
 on:
   pull_request:
   push:
@@ -55,12 +51,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     env:
-      TIER: ${{ (github.event_name == 'schedule' || inputs.nightly) && 'release --no-cache' || 'step' }}
-      RUST_CHECKS: --checks=format,lint,test,workflows,doc-links${{ (github.event_name == 'schedule' || inputs.nightly) && ',test-release,duplication' || '' }}
-      DUPLICATION_BASE: >-
-        ${{ github.event.pull_request.base.sha ||
-            (github.event.before != '0000000000000000000000000000000000000000' && github.event.before) ||
-            ((github.event_name == 'schedule' || inputs.nightly) && github.sha) || 'origin/main' }}
+      SCHEDULED: ${{ (github.event_name == 'schedule' || inputs.nightly) && 'true' || '' }}
     steps:
       - name: Name the replay data folder
         run: echo "SM_REPLAY_DATA=$RUNNER_TEMP/replay-data" >>"$GITHUB_ENV"
@@ -74,7 +65,7 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-nextest@${{ env.NEXTEST }}
-      - name: Find the units without a recorded pass
+      - name: Find the checks without a recorded pass
         id: verify
         run: uv run --project tools --locked ci-steps verify
       - if: steps.verify.outputs.missing != '0'
@@ -93,25 +84,22 @@ jobs:
           ssh-key: ${{ secrets.SM_ROM_DEPLOY_KEY }}
           path: rom
           persist-credentials: false
-      # The ignored rom folder keeps the ci-data checkout out of the units' keys. replay-data
+      # The ignored rom folder keeps the ci-data checkout out of the checks' keys. replay-data
       # decrypts the ROM and checks it, then installs the record cache and the native fixtures
-      # from their one pinned asset, which the ROM suites' runners read through SM_REPLAY_DATA.
+      # from their one pinned asset, which the ROM checks' runners read through SM_REPLAY_DATA.
       - name: Decrypt the ROM and install the replay data
         if: steps.verify.outputs.rom == 'true'
         env:
           SM_ROM_KEY: ${{ secrets.SM_ROM_KEY }}
         run: uv run --project tools --locked replay-data fetch --sealed-rom rom/payload.enc rom/sm.smc "$SM_REPLAY_DATA"
-      - name: Run the Rust gate and the suites
-        if: steps.verify.outputs.missing != '0'
-        run: uv run --project tools --locked ci-steps gate rust
-      # The release tier's volume unit counts the tools' lines with the pinned scc.
-      - if: ${{ !cancelled() && (github.event_name == 'schedule' || inputs.nightly) }}
+      # The volume checks count lines with the pinned scc.
+      - if: steps.verify.outputs.missing != '0'
         uses: ./.github/actions/scc
         with:
           token: ${{ github.token }}
-      - name: Run the Python gate on the tools
-        if: ${{ !cancelled() && steps.verify.outputs.missing != '0' }}
-        run: uv run --project tools --locked ci-steps gate python
+      - name: Run the checks without a pass
+        if: steps.verify.outputs.missing != '0'
+        run: uv run --project tools --locked ci-steps run
       # The Pages job builds the receipt section from main's latest runner receipts (#1336).
       - name: Keep main's runner receipts
         if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.verify.outputs.missing != '0' }}
@@ -121,7 +109,7 @@ jobs:
           path: target/engine-runs/*.toml
           if-no-files-found: ignore
           retention-days: 90
-      - name: Summarise the failed units
+      - name: Summarise the failed checks
         if: failure()
         run: uv run --project tools --locked ci-steps summary
       - if: steps.verify.outputs.missing != '0'

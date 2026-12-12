@@ -11,7 +11,7 @@ lazy from collections.abc import Generator, Iterator, Mapping
 lazy from pathlib import Path
 
 import pytest
-from ordered.types import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict
 
 from sm_tools.cleanroom.core.box_relay import (
     SCAN_CALLS,

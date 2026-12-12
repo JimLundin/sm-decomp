@@ -8,60 +8,45 @@ Credits and licences for the tools and data the project uses are [below](#credit
 ```sh
 cargo build --release -p app             # the production application: target/release/super-metroid
 cargo build --profile verify -p verify --bin replay  # indexed replay: target/verify/replay
-gate() { uv run --frozen -q --project "$STANDARDS/checks" python -I -m checks gate "$@"; }
-gate rust step --checks=format,lint,test,workflows,doc-links .
-gate python step tools
+checks() { uv run --frozen -q --all-packages --project "$STANDARDS/checks" python -I -m checks "$@"; }
+checks run                               # every check of both parts that has no pass
+checks verify                            # runs nothing; names each check without a pass
 uv run --locked --project tools volume [REV] # the code lines in the app binary, and their change
 ```
 
 ## The checks
 
-The [standards](https://github.com/JimLundin/standards)' gate runs every check locally and in
-CI. In `tools/pyproject.toml`, the `checks` and `ordered` dependencies pin one standards revision.
+The [standards](https://github.com/orchestra-dev/standards)' runner runs every check locally and
+in CI. In `tools/pyproject.toml`, the `checks` and `standards-rust` dependencies pin one standards
+revision, and `std` the revision of the shared collections that standards uses.
 `worktree add` and `uv run --locked --project tools worktree standards` fetch and print its
-checkout under `$TEMP/sm-standards/<rev>`. Set `STANDARDS` to that checkout. `gate` above is
-`checks gate` run from it, with the language, the tier and the project. The `step` tier runs where
-the owner allows it. On the devbox set `STANDARDS_LOCAL_TIERS=1`. Each Rust runner checks its own version
-of `rust-decisions` when it is on `PATH`. Omit it from the check environment for these
-commands. Standards runs take no machine lock, so lanes and landings run their checks side
-by side.
+checkout under `$TEMP/sm-standards/<rev>`. Set `STANDARDS` to that checkout. `checks` above is
+the runner run from it. Standards runs take no machine lock, so lanes and landings run their
+checks side by side.
 
-The repository root is a Rust project for the gate. It runs the format, lint and test units of
-each package and the tests with cargo-nextest at the standards' `NEXTEST` pin, and checks
-Markdown links and anchors. The `release` tier also uses jscpd to find new Rust clones against
-the base.
-The detector covers Rust throughout the repository, including tests, and requires a match of
-at least 70 tokens across eight lines. CI uses the pull request's base
-commit or the previous tip on pushes to main. Scheduled runs scan the scheduled main
-commit against itself. Manual runs compare against origin/main.
-To run only the duplication unit locally, fetch origin/main and run:
+[`checks.toml`](../checks.toml) declares two parts: the repository root, a Rust project, and
+`tools/`, a Python project of its own held to the Python standard with its tests. `checks run
+[PART...]` runs the checks of the named parts, or of both. Each part runs the standards' checks
+of its language (format, lint, the tests with cargo-nextest at the standards' `NEXTEST` pin,
+duplication, volume, the ast-grep rules, the exceptions, workflows, Markdown and doc-link checks
+and the others the standards declare) in a fast stage, then its tests and the root's own checks
+in a slow stage that runs only when the fast stage passes. Only shell modules take entries in
+`tools/exceptions.toml`.
 
-```sh
-STANDARDS_LOCAL_TIERS=1 gate rust release --checks=duplication --suites= --duplication-base=origin/main .
-```
-
-The Rust gate also runs the suites of [`checks.toml`](../checks.toml): the dependency rules
+The root's own checks are the `[[check]]` tables of `checks.toml`: the dependency rules
 (`cargo deny`), the crate, copy, literal, game-boundary, mechanism and clean-room checks,
-the shared Rust comment check, the verifier's importer list (`verify` reads content through
-`import::content`, and the other `import` paths it may name are the address lookups listed in
-[`verify_imports.py`](../tools/src/sm_tools/ci/core/verify_imports.py)), the planted faults'
-manifest and the adjusted vectors. The `step` tier
-adds the adjusted vectors' probes, the engine's size,
-replay, the content tests and the faults. `tools/` is a Python project of its own, held to the
-Python standard with its tests. Only shell modules take entries in `tools/exceptions.toml`.
+the mirror markers of the Rust comment exceptions, the verifier's importer list (`verify` reads
+content through `import::content`, and the other `import` paths it may name are the address
+lookups listed in [`verify_imports.py`](../tools/src/sm_tools/ci/core/verify_imports.py)), the
+planted faults' manifest, the adjusted vectors and their probes, the engine's size, replay, the
+content tests and the faults. Run one on its own with its `command` from `checks.toml`.
 
-Run the Rust comment check on its own with
-`gate rust step --checks= --suite=rust-comments .`. The suite imports the shared
-rule from the `checks` Python package. Update that dependency when advancing the standards
-revision pinned in `tools/pyproject.toml`.
-
-Each unit is a check over a scope, keyed on the files it reads, the standards and the tools, and
-each pass is a note on refs/notes/checks that the runner pushes to origin. A unit whose key has
-a pass prints `passed (recorded)` and doesn't run, so CI and the landing run only what changed
-since a lane's run. `--verify` runs nothing and names each unit without a pass; `--affected`
-names the packages and suites without one; `--suite=NAME` runs one suite. Each unit prints one
-line, and the run's last line names the folder of the units' logs. `.config/nextest.toml` starts
-the longest test first, verify's check of the committed runs against the lock.
+Each check is keyed on the files it reads, the standards and the tools, and each pass is a note
+on refs/notes/checks that `checks run` pushes to origin. A check whose key has a pass doesn't
+run again, so CI and the landing run only what changed since a lane's run. `checks verify` runs
+nothing and fails naming each check without a pass. Each check prints one JSON line.
+`.config/nextest.toml` starts the longest test first, verify's check of the committed runs
+against the lock.
 
 The application currently refuses power-on with an explicit missing-production-owner result.
 Building it does not imply playable boot or whole-movie support. Use indexed scoped cases to
@@ -187,7 +172,7 @@ seed's hard links need the seed and the lanes on one file system, so point `TEMP
 folder in your shell's profile:
 
 ```sh
-export TEMP=$HOME/scratch STANDARDS_LOCAL_TIERS=1
+export TEMP=$HOME/scratch
 mkdir -p "$TEMP/collab"
 ```
 
@@ -256,7 +241,7 @@ Rebuild the salted scanner data with
 - **The box is proven.**
   `uv run --locked --project tools pytest -m slow tools/tests/cleanroom/test_run.py` runs the
   box on a probe export: it reads the export and nothing beside it, the checkout or the decode
-  notes. The Python gate leaves slow tests out, so run it after a change to the box. Before each
+  notes. The Python part's tests leave slow tests out, so run it after a change to the box. Before each
   round the root runs `cleanroom run --probe DOMAIN` on the real export and CLI.
 
 ### First run on the box

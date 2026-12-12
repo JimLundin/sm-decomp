@@ -1,27 +1,24 @@
 import re
 from dataclasses import replace
 from pathlib import Path
+lazy from collections.abc import Sequence
 
-from checks.base.catalog import validate
-from checks.base.comments import Source, sources
-from checks.base.exceptions import COMMENT, Exceptions, Issue
-from checks.gates.shared import exceptions_at
-from checks.rules.repository.comment_rule import comment_issues, file_issues
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from standards_rust.rules.catalog import RUST_RULES
+import msgspec
+from checks.base.exceptions import COMMENT
+from standards_rust.rules.policy import source_issues
+from standards_rust.rules.sources import rust_source
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+lazy from checks.base.comments import Source
 
 from sm_tools.repository.core import rust
-from sm_tools.shell.process import checked
 from sm_tools.shell.repository_data import crate_domains
 
 CLEAN = Path("crates/clean")
 DOMAINS = Path("docs/architecture/domains.toml")
+EXCEPTIONS = Path("exceptions.toml")
 ENTRY = re.compile(r"^### ([A-Za-z0-9]+)\s*$", re.MULTILINE)
 MARKER = re.compile(r"// Spec: ([A-Za-z0-9]+)\.")
-FIXTURES = FrozenOrderedSet((
-    "tools/cleanroom/rule_fixtures/**/*.rs",
-    "tools/cleanroom/scan_fixtures/*.rs",
-))
+NO_MARKER = "comment exception requires a mirror marker at the start of a visible function"
 
 
 def permitted_marker_lines(path: Path, source: Source) -> FrozenOrderedSet[int]:
@@ -50,15 +47,21 @@ def permitted_marker_lines(path: Path, source: Source) -> FrozenOrderedSet[int]:
     )
 
 
-def marker_issues(file: str, source: Source) -> FrozenList[Issue]:
+def comment_lines(file: str, source: Source) -> FrozenList[str]:
+    return FrozenList(
+        f"{issue.location}: {issue.message}"
+        for issue in source_issues(FrozenOrderedDict(((file, source),)))
+        if issue.rule == COMMENT
+    )
+
+
+def marker_issues(file: str) -> FrozenList[str]:
+    source = rust_source(Path(file).read_text(encoding="utf-8"))
     allowed = permitted_marker_lines(Path(file), source)
     if not allowed:
         return FrozenList((
-            Issue(
-                file,
-                "comment exception requires a mirror marker at the start of a visible function",
-            ),
-            *file_issues("rust", file, source),
+            f"{file}: {NO_MARKER}",
+            *comment_lines(file, source),
         ))
     ordinary = replace(
         source,
@@ -68,69 +71,42 @@ def marker_issues(file: str, source: Source) -> FrozenList[Issue]:
             if comment.line not in allowed
         ),
     )
-    return FrozenList(file_issues("rust", file, ordinary))
+    return comment_lines(file, ordinary)
+
+
+class ExceptionEntry(msgspec.Struct, frozen=True):
+    path: str
+    rule: str
+
+
+class ExceptionsFile(msgspec.Struct, frozen=True):
+    exception: Sequence[ExceptionEntry] = ()
+
+
+def excepted_files() -> FrozenList[str]:
+    try:
+        entries = msgspec.toml.decode(
+            EXCEPTIONS.read_bytes(), type=ExceptionsFile
+        ).exception
+    except msgspec.DecodeError as error:
+        message = f"{EXCEPTIONS}: {error}"
+        raise SystemExit(message) from error
+    return FrozenList(
+        entry.path
+        for entry in entries
+        if entry.rule == COMMENT
+        and entry.path.endswith(".rs")
+        and Path(entry.path).is_file()
+    )
 
 
 def main() -> int:
-    files = FrozenList(
-        name
-        for name in checked((
-            "git",
-            "ls-files",
-            "--cached",
-            "--others",
-            "--exclude-standard",
-            "-z",
-            "--",
-            "*.rs",
-        ))
-        .decode()
-        .split("\0")
-        if name and Path(name).is_file()
-    )
-    loaded = exceptions_at(".")
-    exceptions = Exceptions(
-        FrozenList(entry for entry in loaded.entries if entry.rule == COMMENT),
-        loaded.problems,
-    )
-    texts = FrozenOrderedDict(
-        (name, Path(name).read_text(encoding="utf-8")) for name in files
-    )
-    parsed = sources("rust", texts)
-    markers = Exceptions(
-        FrozenList(
-            entry for entry in exceptions.entries if entry.path not in FIXTURES
-        ),
-        FrozenList(),
-    )
-    issues = (
-        *validate(RUST_RULES, exceptions, files, FrozenOrderedSet()),
-        *(
-            Issue(
-                entry.path,
-                "a Rust comment exception must name one checked Rust file",
-            )
-            for entry in markers.entries
-            if entry.path not in parsed
-        ),
-        *comment_issues(
-            "rust",
-            FrozenOrderedDict(
-                (file, source)
-                for file, source in parsed.items()
-                if not exceptions.covers(COMMENT, file)
-            ),
-        ),
-        *(
-            issue
-            for file, source in parsed.items()
-            if markers.covers(COMMENT, file)
-            for issue in marker_issues(file, source)
-        ),
+    issues = FrozenList(
+        issue for file in excepted_files() for issue in marker_issues(file)
     )
     if issues:
         for issue in issues:
-            print(f"{issue.path}: {issue.message}")
+            print(issue)
         print(f"Found {len(issues)} issues")
         return 1
     print("All checks passed")

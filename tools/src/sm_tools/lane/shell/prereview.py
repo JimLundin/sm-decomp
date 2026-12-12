@@ -2,10 +2,10 @@ import sys
 from pathlib import Path
 lazy from collections.abc import Sequence
 
-from checks.runtime.git import git
-from ordered.types import FrozenList
+from std.collections import FrozenList
 
 from sm_tools.lane.core.prereview import changed_docs, doc_findings, reported
+from sm_tools.shell.process import git
 
 
 class GitError(Exception):

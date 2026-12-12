@@ -2,8 +2,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from checks.runtime.git import git
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.ci.core.volume import (
     USAGE,
@@ -21,6 +20,7 @@ from sm_tools.repository.shell.inventory import (
     pinned_scc,
     worktree_paths,
 )
+from sm_tools.shell.process import git
 lazy from sm_tools.repository.core.cargo_graph import Graph
 
 type Counts = FrozenOrderedDict[str, int]

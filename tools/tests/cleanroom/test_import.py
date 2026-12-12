@@ -7,7 +7,7 @@ lazy from collections.abc import Mapping, Sequence
 
 import msgspec
 import pytest
-from ordered.types import FrozenList, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedSet
 
 from sm_tools.cleanroom.core.admission import (
     DENY,

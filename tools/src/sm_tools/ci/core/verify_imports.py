@@ -1,7 +1,7 @@
 import re
 from dataclasses import dataclass
 
-from ordered.types import FrozenList, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedSet
 
 ENTRY = FrozenOrderedSet(("content", "Places", "rom", "reader"))
 ADDRESS_LOOKUPS = FrozenOrderedSet((

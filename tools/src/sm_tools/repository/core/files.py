@@ -3,10 +3,10 @@ from pathlib import PurePosixPath
 from typing import Literal, TypedDict
 lazy from collections.abc import Mapping, Sequence
 
-from ordered.types import FrozenOrderedDict, FrozenOrderedSet
 from standards_rust.rules.cargo import owner
-lazy from ordered.types import FrozenList
+from std.collections import FrozenOrderedDict, FrozenOrderedSet
 lazy from standards_rust.rules.cargo import Package
+lazy from std.collections import FrozenList
 
 from sm_tools.repository.core.rust import holds_tests
 
@@ -88,7 +88,7 @@ def tagged(
 ) -> FrozenOrderedDict[str, File]:
     rows: list[tuple[str, File]] = []
     for path in paths:
-        crate = owner(path, packages)
+        crate = owner(path, packages=packages)
         language, counts = measurements.get(path, (None, None))
         rows.append((
             path,

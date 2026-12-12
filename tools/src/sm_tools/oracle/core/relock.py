@@ -2,8 +2,8 @@ import re
 from dataclasses import dataclass
 lazy from collections.abc import Mapping, Sequence
 
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-lazy from ordered.types import OrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+lazy from std.collections import OrderedSet
 
 from sm_tools.oracle.core.scenario_seeds import SCENARIOS, planned_words
 

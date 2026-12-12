@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from itertools import dropwhile, starmap
 lazy from collections.abc import Sequence
 
-from ordered.types import FrozenList
+from std.collections import FrozenList
 
 FIGURES = "figures"
 LINE = re.compile(r"^figures held=(\d+) alone=(\d+) decisions=(\d+)$")

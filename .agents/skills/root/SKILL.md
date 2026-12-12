@@ -202,17 +202,15 @@ without a pass (MODEL §1 decision 39).
    grows the engine; land shrinking changes first. It also stops when the body has no
    `Milestone:` line, when the milestone's description has no start line, and when a
    `Milestone: none` landing changes the engine. A dry run prints the same lines.
-2. It runs the full proof there, from the pinned standards: the Rust and Python runners,
-   prereview against the landing's base, then both runners with `--verify`. A unit already
-   passed on the same inputs prints `passed (recorded)`. It stops before any push when a command
-   fails, so a batch whose checks fail is found from the runners' lines, before CI.
-3. It pushes refs/notes/checks with the pinned standards' `checks push-passes`, then land/NAME,
-   then opens its PR, retrying `gh pr create`, and stops when no PR opens. When another runner's
-   notes push wins the race, `push-passes` fetches origin's notes, merges them into its own and
-   pushes again, up to 3 tries. CI verifies the head against the notes and runs only the units
-   without a pass. The tool waits for that run, polling through gh and fetch failures until it
-   times out, then fast-forwards `main` to the head. `tuner report gate` reads the run's job
-   times.
+2. It runs the full proof there, from the pinned standards: `checks run`, prereview against the
+   landing's base, then `checks verify`. A check already passed on the same inputs doesn't run
+   again. `checks run` pushes the notes of the passes it records to refs/notes/checks, merging
+   origin's notes when another runner's push wins the race. It stops before pushing the branch
+   when a command fails, so a batch whose checks fail is found from the runner's lines, before CI.
+3. It pushes land/NAME, then opens its PR, retrying `gh pr create`, and stops when no PR opens.
+   CI verifies the head against the notes and runs only the checks without a pass. The tool
+   waits for that run, polling through gh and fetch failures until it times out, then
+   fast-forwards `main` to the head. `tuner report gate` reads the run's job times.
 4. It removes the worktree, local branch and remote branch of each lane and of the landing once
    all their commits are on `main`, by hash or as the same patch. A worktree stays when it has
    uncommitted changes or ignored files other than `target/` and Python caches, and so does a

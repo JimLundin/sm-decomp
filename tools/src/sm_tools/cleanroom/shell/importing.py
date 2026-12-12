@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 lazy from collections.abc import Mapping, Sequence
 
-from ordered.types import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict
 
 from sm_tools.cleanroom.core.admission import (
     CAPABILITY,

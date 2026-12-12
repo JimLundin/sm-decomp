@@ -6,10 +6,10 @@ from pathlib import Path
 lazy from collections.abc import Mapping, Sequence
 
 import msgspec
-import ordered
+import std
 import tree_sitter
 import tree_sitter_rust
-from ordered.types import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict
 
 import sm_tools
 from sm_tools.cleanroom.core.lanes import Refusal
@@ -46,7 +46,7 @@ from sm_tools.cleanroom.shell.lane import (
 from sm_tools.cleanroom.shell.rules import LEXICON, load_lexicon
 
 GIT_READ_ONLY = FrozenList(("config", "info", "hooks"))
-THIRD_PARTY = FrozenList((msgspec, ordered, tree_sitter, tree_sitter_rust))
+THIRD_PARTY = FrozenList((msgspec, std, tree_sitter, tree_sitter_rust))
 EXECUTABLE = 0o755
 PYCACHE = "__pycache__"
 

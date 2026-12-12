@@ -3,7 +3,7 @@ lazy from collections.abc import Callable
 lazy from pathlib import Path
 
 import msgspec
-from ordered.types import FrozenList
+from std.collections import FrozenList
 
 from sm_tools.cleanroom.core.export import Export, lane_name
 from sm_tools.cleanroom.core.launch import ResultEvent, report

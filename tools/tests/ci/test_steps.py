@@ -4,21 +4,26 @@ from sm_tools.ci.core.steps import (
     SCHEDULED,
     Unit,
     Verified,
-    gate_command,
+    checks_command,
+    failed,
     latest_receipts,
-    project_arguments,
-    runs_ignored_tests,
     stale_caches,
     verified,
     verify_error,
 )
 from sm_tools.ci.shell.steps import artifacts, caches, units
 
-RUST_CHECKS = "--checks=format,lint"
 
-
-def line(unit: str, status: str) -> str:
-    return json.dumps({"unit": unit, "status": status, "record": "unit"})
+def line(check: str, status: str, reason: str | None = None) -> str:
+    return json.dumps({
+        "language": "rust",
+        "kind": "check",
+        "check": check,
+        "scope": ".",
+        "status": status,
+        "reason": {"text": reason, "fix": None} if reason else None,
+        "record": "check",
+    })
 
 
 def test_verified_counts_unproven_units_and_needs_the_rom_for_a_rom_suite() -> (
@@ -44,44 +49,43 @@ def test_scheduled_runs_mark_every_unit_missing() -> None:
     assert SCHEDULED == "missing=all\nrom=true\n"
 
 
-def test_verify_error_only_when_a_failure_names_no_missing_unit() -> None:
-    assert verify_error("rust", 0, ()) is None
-    assert verify_error("rust", 1, (Unit("lint", "unproven"),)) is None
-    error = verify_error("python", 2, units("Traceback"))
+def test_verify_error_only_when_a_failure_names_no_missing_check() -> None:
+    assert verify_error(0, ()) is None
+    assert verify_error(1, (Unit("lint", "unproven"),)) is None
+    error = verify_error(2, units("Traceback"))
     assert error == (
-        "::error::python --verify failed without naming a missing unit (status 2)"
+        "::error::checks verify failed without naming a missing check (status 2)"
     )
 
 
-def test_gate_commands_follow_the_language() -> None:
-    rust = project_arguments("rust", RUST_CHECKS, "abc123")
-    assert tuple(rust) == (RUST_CHECKS, "--duplication-base=abc123", ".")
-    assert tuple(project_arguments("rust", RUST_CHECKS, None)) == (
-        RUST_CHECKS,
-        ".",
-    )
-    assert tuple(project_arguments("python", RUST_CHECKS, "abc123")) == (
-        "tools",
-    )
-    command = gate_command(
-        "/s", "python", ("release", "--no-cache"), ("tools",)
-    )
-    assert tuple(command) == (
+def test_the_summary_names_each_failed_check_with_its_reason() -> None:
+    log = "\n".join((
+        line("lint", "passed"),
+        line("rules", "failed", "3 findings"),
+        json.dumps({
+            "status": "failed",
+            "errors": [],
+            "logs": "/l",
+            "record": "run",
+        }),
+    ))
+    assert tuple(failed(units(log))) == ("rust rules . failed: 3 findings",)
+
+
+def test_checks_commands_run_the_pinned_standards() -> None:
+    assert tuple(checks_command("/s", "verify")) == (
         "uv",
         "run",
         "--frozen",
         "-q",
+        "--all-packages",
         "--project",
         "/s/checks",
         "python",
         "-I",
         "-m",
         "checks",
-        "gate",
-        "python",
-        "release",
-        "--no-cache",
-        "tools",
+        "verify",
     )
 
 
@@ -90,16 +94,6 @@ def listed(*entries: tuple[int, str, str]) -> bytes:
         {"id": number, "key": key, "createdAt": created}
         for number, key, created in entries
     ]).encode()
-
-
-def test_only_the_rust_gate_with_release_tests_runs_the_ignored_tests() -> None:
-    release = "--checks=format,test,test-release,duplication"
-    assert runs_ignored_tests("rust", release)
-    assert runs_ignored_tests("rust", "--checks=test-release")
-    assert not runs_ignored_tests("python", release)
-    assert not runs_ignored_tests("rust", RUST_CHECKS)
-    assert not runs_ignored_tests("rust", "--suite=test-release")
-    assert not runs_ignored_tests("rust", "--checks=test-release-notes")
 
 
 def test_stale_caches_are_those_created_before_the_saved_one() -> None:

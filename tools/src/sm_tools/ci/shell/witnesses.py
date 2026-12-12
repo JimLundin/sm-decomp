@@ -9,7 +9,7 @@ from typing import Annotated, cast
 lazy from collections.abc import Callable, Mapping, Sequence
 
 import msgspec
-from ordered.types import FrozenList, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedSet
 
 from sm_tools.ci.core.witnesses import (
     DESCRIPTION,

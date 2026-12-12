@@ -4,7 +4,7 @@ from itertools import accumulate
 from pathlib import PurePath
 lazy from collections.abc import Sequence
 
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 PR_TRIES = 6
 POLL_SECONDS = 15
@@ -22,7 +22,6 @@ HEAD_PREFIX = "branch refs/heads/"
 WORKTREE_PREFIX = "worktree "
 IGNORED = "!! "
 RUN_FIELDS = "headSha,status,conclusion,event"
-RUST_CHECKS = "--checks=format,lint,test,workflows,doc-links"
 PREREVIEW = FrozenList((
     "uv",
     "run",
@@ -114,6 +113,7 @@ def checks(standards: str, *arguments: str) -> FrozenList[str]:
         "run",
         "--frozen",
         "-q",
+        "--all-packages",
         "--project",
         f"{standards}/checks",
         "python",
@@ -124,47 +124,23 @@ def checks(standards: str, *arguments: str) -> FrozenList[str]:
     ))
 
 
-def gate(standards: str, language: str, *rest: str) -> FrozenList[str]:
-    return checks(standards, "gate", language, "step", *rest)
-
-
-def gated(
-    standards: str, base: str, *modes: str
-) -> FrozenList[FrozenList[str]]:
-    return FrozenList((
-        gate(
-            standards,
-            "rust",
-            *modes,
-            RUST_CHECKS,
-            f"--duplication-base={base}",
-            ".",
-        ),
-        gate(standards, "python", *modes, "tools"),
-    ))
-
-
 @dataclass(frozen=True, slots=True)
 class Proof:
     commands: Sequence[Sequence[str]]
-    push: Sequence[str]
 
 
 def proving(standards: str, base: str) -> Proof:
     return Proof(
         FrozenList((
-            *gated(standards, base),
+            checks(standards, "run"),
             FrozenList((*PREREVIEW, base)),
-            *gated(standards, base, "--verify"),
-        )),
-        checks(standards, "push-passes"),
+            checks(standards, "verify"),
+        ))
     )
 
 
 def failed_check(command: Sequence[str], status: int) -> str:
-    return (
-        f"{' '.join(command)} failed with status {status}; nothing was pushed"
-    )
+    return f"{' '.join(command)} failed with status {status}; the landing branch was not pushed"
 
 
 def landed_comment(notes: str, head: str) -> str:

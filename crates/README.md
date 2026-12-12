@@ -65,8 +65,8 @@ the engine, no routine-label names, and `Colour` declared only by `render` and g
 video state). The Rust runner's lint unit runs the lints, and the `crate-rules` suite
 the crate rules.
 
-The Rust runner's duplication unit uses jscpd to flag new Rust clones against
-origin/main. The following suites also read what a change adds since that base.
+The standards' duplication check uses jscpd to flag Rust clones. The following checks of
+`checks.toml` read what a change adds since that base.
 [`copies BASE`](../tools/src/sm_tools/ci/core/copies.py) refuses a block of lines added to
 `game`'s non-test code that `verify` or `import` holds.
 [`literals BASE`](../tools/src/sm_tools/ci/core/literals.py) refuses a numeric literal added

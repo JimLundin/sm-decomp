@@ -155,7 +155,7 @@ It also runs what CI runs on the clean crates short of replay, where a check exi
 rules refuse a path dependency on anything but another clean crate or `vector_file`, and it
 lists each `deny.toml` row a new dependency between clean crates needs (the import adds them).
 The specs' source references have no check yet: the root updates them from the implementer's
-report (step 7), and runs the `crate-rules`, `mechanisms` and `deny` suites and the doc links on
+report (step 7), and runs the `crate-rules`, `mechanisms` and `deny` checks of `checks.toml` on
 the import's branch.
 
 **How the tools find the crates.** `cleanroom export DOMAIN` reads the area crate from the domain's
@@ -350,7 +350,7 @@ Each step names its owner, what it waits for, and its done-condition.
      decision; it adds no `match` that converts one clean type into another, which no check counts
      yet and the round gate reads for;
    - the narrow checks pass at the head the integrator hands to the gate
-     ([lane](../../.agents/skills/lane/SKILL.md#prove-it)): `--affected`, the affected suites,
+     ([lane](../../.agents/skills/lane/SKILL.md#prove-it)): `checks verify`, the affected checks,
      the affected crates' tests and replay cases, prereview, the required witnesses whose code
      reads a changed item, and the played runs or faults only when the change touches them.
      The full proof runs once, at landing (step 11);
@@ -383,10 +383,9 @@ Each step names its owner, what it waits for, and its done-condition.
        the round deletes, and names the milestone the round lands in. A net gain over that
        estimate is a finding for the integrator, and so is code crammed to save lines.
     5. Duplication is measured on the round's whole diff against its base, and the round may
-       not raise it (decision 43). The gate runs the Rust runner's duplication unit
-       (`gate rust release --checks=duplication --suites= --duplication-base=origin/main .`,
-       as [BUILDING](../BUILDING.md) shows), which must report no new clone; the `mechanisms`
-       suite, whose domain modules of `types` only shrink; the `copies` suite, which refuses a
+       not raise it (decision 43). The gate reads the standards' `duplication` check of `checks run`
+       ([BUILDING](../BUILDING.md)), which must report no new clone; the `mechanisms`
+       check, whose domain modules of `types` only shrink; the `copies` check, which refuses a
        block game copies from `verify` or `import`; and `uv run --locked --project tools
        game-boundary origin/main`, whose decisions only shrink. It reads the diff
        for what no check counts yet: two types with equal fields, a public name defined twice in

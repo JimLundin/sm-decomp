@@ -1,14 +1,17 @@
 import argparse
+import os
 import sys
 from pathlib import Path
 lazy from collections.abc import Callable, Sequence
 
 from checks.runtime import notes
-from checks.runtime.git import git, repository, top
+from checks.runtime.git import repository, top
+from std.result import Err
 lazy from checks.runtime.git import Repository
 
 from sm_tools.ci.core.trend import Figures, figures_line, noted
 from sm_tools.ci.shell.trend import measured
+from sm_tools.shell.process import git
 from sm_tools.shell.repository_data import RepositoryDataError
 
 
@@ -23,18 +26,18 @@ def note_of(root: Path, commit: str) -> str:
 
 
 def opened(root: Path) -> Repository:
-    repo = repository(str(root))
-    if repo is None:
+    found = repository(str(root))
+    if isinstance(found, Err):
         step = "open the repository"
         raise FiguresError(step, str(root))
-    return repo
+    return found.value
 
 
 def record(
     repo: Repository, commit: str, measure: Callable[[Path], Figures]
 ) -> str:
     root = Path(top(repo))
-    _ = notes.fetch(repo)
+    _ = notes.fetch(repo, environment=os.environ)
     if noted(note_of(root, commit)) is not None:
         return f"{commit[:9]} already records its figures"
     line = figures_line(measure(root))
@@ -44,7 +47,7 @@ def record(
     if appended.returncode != 0:
         step = f"append to {commit[:9]}'s note"
         raise FiguresError(step, appended.stderr)
-    failed = notes.push(repo)
+    failed = notes.push(repo, environment=os.environ)
     if failed is not None:
         step = f"push {notes.REF}: {failed.operation} failed"
         raise FiguresError(step, failed.diagnostic)

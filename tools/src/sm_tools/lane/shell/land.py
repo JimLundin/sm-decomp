@@ -7,9 +7,8 @@ from dataclasses import dataclass
 from pathlib import Path
 lazy from collections.abc import Callable, Sequence
 
-from checks.runtime import notes, process
-from checks.runtime.git import git
-from ordered.types import FrozenList
+from checks.runtime import notes
+from std.collections import FrozenList
 
 from sm_tools.ci.core.volume import change
 from sm_tools.lane.core.land import (
@@ -42,6 +41,7 @@ from sm_tools.lane.core.worktree import GH_SECONDS
 from sm_tools.lane.shell.github import ci_run
 from sm_tools.lane.shell.scratch import scratch
 from sm_tools.lane.shell.worktree import add, identity, seed_dir, standards
+from sm_tools.shell.process import git
 
 
 @dataclass(frozen=True, slots=True)
@@ -56,8 +56,14 @@ class GitHub:
 
 def gh(*arguments: str, timeout: int = GH_SECONDS) -> str:
     try:
-        done = process.run("gh", *arguments, timeout=timeout)
-    except process.TimedOutError as error:
+        done = subprocess.run(
+            ("gh", *arguments),
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as error:
         message = f"gh {' '.join(arguments[:2])} timed out"
         raise LandingError(message) from error
     if done.returncode != 0:
@@ -204,7 +210,10 @@ def start(landing: Landing) -> None:
 
 def picked_as_user(worktree: Path, commit: str) -> bool:
     command = ("git", "-C", str(worktree), "cherry-pick", "--ff", commit)
-    return process.run(*command).returncode == 0
+    return (
+        subprocess.run(command, capture_output=True, check=False).returncode
+        == 0
+    )
 
 
 def pick_one(worktree: Path, commit: str, lane: str) -> None:
@@ -520,13 +529,12 @@ def land(
     print(f"CHECKED {head[:9]} {landing.branch}", flush=True)
     match landing.body:
         case None:
-            planned = f"push {notes.REF} and {landing.branch} at {head[:9]}"
+            planned = f"push {landing.branch} at {head[:9]}"
             print(
                 f"dry run: would {planned}, open its PR and land it", flush=True
             )
             clean(landing, head, dry_run=True)
         case body_file:
-            _ = prove(landing, (proof.push,))
             merge(landing, github, head, body_file, wait)
             clean(landing, head, dry_run=False)
 

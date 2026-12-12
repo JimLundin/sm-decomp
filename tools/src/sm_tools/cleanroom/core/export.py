@@ -4,8 +4,8 @@ from enum import Enum, auto
 from pathlib import PurePosixPath
 lazy from collections.abc import Iterator, Mapping, Sequence
 
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-lazy from ordered.types import OrderedCollection
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+lazy from std.collections import OrderedCollection
 
 from sm_tools.cleanroom.core.lanes import Refusal
 from sm_tools.cleanroom.core.tokens import Toks, toks

@@ -1,9 +1,10 @@
 import json
+from pathlib import PurePosixPath
 lazy from pathlib import Path
 
 import pytest
-from ordered.types import FrozenOrderedDict
 from standards_rust.rules.cargo import Package
+from std.collections import FrozenOrderedDict
 
 from sm_tools.ci.core.volume import change, counted, no_app, report
 from sm_tools.ci.shell.volume import binary, counts
@@ -74,7 +75,8 @@ def test_the_crates_are_the_app_s_normal_and_build_workspace_closure() -> None:
 def test_each_crate_sums_its_own_src_files_only() -> None:
     directories = ("crates/app", "crates/clean/types", "crates/game")
     packages = tuple(
-        Package(path.rsplit("/", 1).pop(), path) for path in directories
+        Package(name=path.rsplit("/", 1).pop(), path=PurePosixPath(path))
+        for path in directories
     )
     measurements: dict[str, tuple[str, Counts]] = {
         path: (

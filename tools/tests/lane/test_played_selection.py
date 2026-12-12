@@ -3,7 +3,7 @@ lazy from collections.abc import Mapping, Sequence
 lazy from pathlib import Path
 
 import pytest
-from ordered.types import FrozenOrderedDict
+from std.collections import FrozenOrderedDict
 
 from sm_tools.lane.shell.played_selection import played_jobs
 from sm_tools.shell import process

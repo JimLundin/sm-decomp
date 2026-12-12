@@ -2,8 +2,8 @@ import sys
 lazy from pathlib import Path
 
 import msgspec
-from ordered.types import FrozenOrderedDict
-lazy from ordered.types import FrozenList
+from std.collections import FrozenOrderedDict
+lazy from std.collections import FrozenList
 
 from sm_tools.ci.core import game_boundary as core
 from sm_tools.ci.shell.game_source import added, command, printed, working_files

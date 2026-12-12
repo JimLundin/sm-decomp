@@ -7,7 +7,8 @@ dependencies = [
     "checks",
     "markdown-it-py==4.3.0",
     "msgspec==0.23.0",
-    "ordered",
+    "standards-rust",
+    "std",
     "tree-sitter==0.27.0",
     "tree-sitter-rust==0.24.2",
 ]
@@ -53,8 +54,9 @@ dev = [
 required-version = ">=0.13"
 
 [tool.uv.sources]
-checks = { git = "https://github.com/JimLundin/standards", subdirectory = "checks", rev = "3c3260440e76e3d47e0dfdd7efc42a8c65913db1" }
-ordered = { git = "https://github.com/JimLundin/standards", subdirectory = "python/ordered", rev = "3c3260440e76e3d47e0dfdd7efc42a8c65913db1" }
+checks = { git = "https://github.com/orchestra-dev/standards", subdirectory = "checks", rev = "8259e00941ab699e9b602dd7871db24d631bdafa" }
+standards-rust = { git = "https://github.com/orchestra-dev/standards", subdirectory = "packages/rust", rev = "8259e00941ab699e9b602dd7871db24d631bdafa" }
+std = { git = "https://github.com/orchestra-dev/std.git", rev = "885bd56e790c2d929ae984c7492f457bc3524ca8" }
 
 [tool.importlinter]
 root_package = "sm_tools"

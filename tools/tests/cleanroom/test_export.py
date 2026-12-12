@@ -2,7 +2,7 @@ from pathlib import Path
 lazy from collections.abc import Mapping
 
 import pytest
-from ordered.types import FrozenList
+from std.collections import FrozenList
 
 from sm_tools.cleanroom.core.export import (
     CLEAN,

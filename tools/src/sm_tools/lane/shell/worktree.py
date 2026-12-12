@@ -10,11 +10,10 @@ from collections import Counter
 from pathlib import Path
 lazy from collections.abc import Generator, Iterator, Mapping, Sequence
 
-from checks.runtime.git import git
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.ci.shell.mtimes import date_since
-from sm_tools.lane.core.land import LandingError, gated
+from sm_tools.lane.core.land import LandingError
 from sm_tools.lane.core.pyproject import Pyproject
 from sm_tools.lane.core.worktree import (
     ADD_LOCK,
@@ -50,10 +49,11 @@ from sm_tools.lane.core.worktree import (
     usage_row,
 )
 from sm_tools.lane.shell.scratch import scratch
+from sm_tools.shell.process import git
 from sm_tools.shell.repository_data import RepositoryDataError, read
 
 GH = "gh"
-STANDARDS_URL = "https://github.com/JimLundin/standards"
+STANDARDS_URL = "https://github.com/orchestra-dev/standards"
 STANDARDS = "STANDARDS"
 GATE_PROJECT = "checks/pyproject.toml"
 
@@ -489,11 +489,6 @@ def build_seed(seed: Path) -> int:
         added = ("worktree", "add", "-q", "--detach", str(seed), "origin/main")
         git(".", *added).check_returncode()
     (seed / SEEDED).unlink(missing_ok=True)
-    place = standards(seed)
-    if place is None:
-        return 1
-    rust, _ = gated(str(place), "origin/main")
-    _ = subprocess.run(rust, cwd=seed, check=True)
     _ = subprocess.run(
         SEED_BUILD,
         cwd=seed,
@@ -543,7 +538,7 @@ def standards(top: Path) -> Path | None:
 def pinned_standards(top: Path) -> Path | None:
     config = top / "tools/pyproject.toml"
     try:
-        rev = read(config, Pyproject).tool.uv.sources.ordered.rev
+        rev = read(config, Pyproject).tool.uv.sources.checks.rev
     except (OSError, RepositoryDataError) as error:
         print(f"could not read the standards pin: {error}. Set {STANDARDS}.")
         return None

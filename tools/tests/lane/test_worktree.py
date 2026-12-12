@@ -10,12 +10,12 @@ lazy from collections.abc import Mapping
 lazy from pathlib import Path
 
 import pytest
-from checks.runtime.git import git
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.lane.core.worktree import ADD_LOCK, GB, BuildUsage, Checkout
 from sm_tools.lane.shell import worktree
 from sm_tools.lane.shell.worktree import run
+from sm_tools.shell.process import git
 
 IDENTITY = FrozenOrderedDict({
     "GIT_AUTHOR_NAME": "worktree-check",
@@ -651,7 +651,7 @@ def test_standards_uses_the_pinned_checkout(
     config.parent.mkdir()
     _ = config.write_text(
         f"""[tool.uv.sources]
-ordered = {{ rev = "{pin}" }}
+checks = {{ rev = "{pin}" }}
 """
     )
     full = tmp_path / "sm-standards" / pin

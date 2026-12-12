@@ -6,8 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 lazy from collections.abc import Callable, Mapping, Sequence
 
-from checks.runtime.git import git
-from ordered.types import FrozenList
+from std.collections import FrozenList
 
 from sm_tools.ci.core.replay_selection import (
     INDEX,
@@ -36,6 +35,7 @@ from sm_tools.shell.engine_runner import (
     publish,
     workspace_packages,
 )
+from sm_tools.shell.process import git
 
 VERIFY = Path("crates/verify")
 

@@ -1,179 +1,140 @@
-# The repository's own checks, run as suites of the standards' Rust gate after its
-# format, lint and test units (docs/BUILDING.md). The Rust comment suite calls the shared
-# comment rule. A suite without paths or packages reads the
-# whole project. The ROM suites' runners supply the installed replay data themselves.
+# The repository's own checks, which the standards' runner runs for the Rust part after its
+# own checks (docs/BUILDING.md). A check without paths or packages reads the whole part. The ROM
+# checks' runners supply the installed replay data themselves.
 
-# The Markdown outside docs/: the root files, the agent skills, the crates' guide and the
-# clean-room tools' fixture specs, which their tests read as a project's docs.
-[docs]
-folder = "docs"
-files = [
-    ".agents/skills/adversary/SKILL.md",
-    ".agents/skills/architecture-review/SKILL.md",
-    ".agents/skills/blind-reviewer/SKILL.md",
-    ".agents/skills/coordinator/SKILL.md",
-    ".agents/skills/handoff/SKILL.md",
-    ".agents/skills/implement/SKILL.md",
-    ".agents/skills/implementer/SKILL.md",
-    ".agents/skills/integrator/SKILL.md",
-    ".agents/skills/lane/SKILL.md",
-    ".agents/skills/observer/SKILL.md",
-    ".agents/skills/root/SKILL.md",
-    "AGENTS.md",
-    "README.md",
-    "crates/README.md",
-    "tools/cleanroom/adjusted_vectors_fixtures/docs/behaviours/demo.md",
-    "tools/cleanroom/rule_fixtures/clean/docs/behaviours/demo.md",
-    "tools/cleanroom/rule_fixtures/include-path__other-spec/docs/behaviours/other.md",
-    "tools/cleanroom/scan_fixtures/clean.md",
-]
+[[part]]
+language = "rust"
+path = "."
 
-[[suite]]
+[[part]]
+language = "python"
+path = "tools"
+
+[[check]]
 name = "rust-comments"
-command = ["uv", "run", "--locked", "--project", "tools", "rust-comments"]
+command = ["uv", "run", "-q", "--locked", "--project", "tools", "rust-comments"]
 tools = ["PYTHON"]
-[[suite.when]]
-tier = "commit"
 paths = [
-    "**/*.rs",
-    "docs/behaviours/*.md",
+    "crates",
+    "docs/behaviours",
+    "docs/architecture/domains.toml",
     "exceptions.toml",
     "tools/pyproject.toml",
     "tools/uv.lock",
     "tools/src/sm_tools/ci/shell/rust_comments.py",
     "tools/src/sm_tools/repository/core/rust.py",
-    "tools/src/sm_tools/shell/process.py",
+    "tools/src/sm_tools/shell/repository_data.py",
 ]
 
-[[suite]]
+[[check]]
 name = "deny"
 command = ["cargo", "deny", "--locked", "check", "bans"]
-[[suite.when]]
-tier = "commit"
-paths = ["deny.toml", "Cargo.lock", "**/Cargo.toml", "**/build.rs"]
+paths = ["deny.toml", "Cargo.lock", "crates"]
 
-[[suite]]
+[[check]]
 name = "verify-imports"
 command = ["uv", "run", "-q", "--locked", "--project", "tools", "verify-imports"]
 tools = ["PYTHON"]
-[[suite.when]]
-tier = "commit"
 paths = [
-    "crates/verify/**/*.rs",
+    "crates/verify",
     "tools/pyproject.toml",
     "tools/uv.lock",
-    "tools/src/sm_tools/ci/*/verify_imports.py",
+    "tools/src/sm_tools/ci/core/verify_imports.py",
+    "tools/src/sm_tools/ci/shell/verify_imports.py",
     "tools/src/sm_tools/shell/checkout.py",
 ]
 
-[[suite]]
+[[check]]
 name = "crate-rules"
 command = ["uv", "run", "-q", "--locked", "--project", "tools", "crate-rules"]
 tools = ["PYTHON"]
-[[suite.when]]
-tier = "commit"
 paths = [
     "Cargo.toml",
     "Cargo.lock",
-    "crates/**",
+    "crates",
     "tools/pyproject.toml",
     "tools/uv.lock",
-    "tools/src/sm_tools/ci/*/crate_rules.py",
+    "tools/src/sm_tools/ci/core/crate_rules.py",
+    "tools/src/sm_tools/ci/shell/crate_rules.py",
     "tools/src/sm_tools/repository/core/cargo_graph.py",
     "tools/src/sm_tools/repository/core/rust.py",
     "tools/src/sm_tools/repository/shell/inventory.py",
     "tools/src/sm_tools/shell/process.py",
 ]
 
-[[suite]]
+[[check]]
 name = "copies"
 command = ["uv", "run", "-q", "--locked", "--project", "tools", "copies", "origin/main"]
-[[suite.when]]
-tier = "commit"
 
-[[suite]]
+[[check]]
 name = "literals"
 command = ["uv", "run", "-q", "--locked", "--project", "tools", "literals", "origin/main"]
-[[suite.when]]
-tier = "commit"
 
-[[suite]]
+[[check]]
 name = "game-boundary"
 command = ["uv", "run", "-q", "--locked", "--project", "tools", "game-boundary", "origin/main"]
-[[suite.when]]
-tier = "commit"
 
-[[suite]]
+[[check]]
 name = "mechanisms"
 command = ["uv", "run", "-q", "--locked", "--project", "tools", "mechanisms", "origin/main"]
-[[suite.when]]
-tier = "commit"
 
-[[suite]]
+[[check]]
 name = "clean-room"
 command = ["uv", "run", "-q", "--locked", "--project", "tools", "cleanroom", "check"]
 tools = ["PYTHON"]
-[[suite.when]]
-tier = "commit"
 
-[[suite]]
+[[check]]
 name = "faults-manifest"
 command = ["uv", "run", "-q", "--locked", "--project", "tools", "check-mutants", "validate"]
-[[suite.when]]
-tier = "commit"
 packages = ["verify"]
 paths = [
     "tools/mutants.toml",
-    "tools/src/sm_tools/faults/**",
+    "tools/src/sm_tools/faults",
     "tools/src/sm_tools/repository/core/rust.py",
-    "tools/src/sm_tools/core/**",
+    "tools/src/sm_tools/core",
     "tools/src/sm_tools/repository/core/data.py",
     "tools/src/sm_tools/shell/repository_data.py",
     "tools/src/sm_tools/shell/engine_runner.py",
     "tools/src/sm_tools/shell/process.py",
     "tools/pyproject.toml",
     "tools/uv.lock",
-    "docs/behaviours/**",
+    "docs/behaviours",
     "docs/architecture/domains.toml",
-    "crates/game/src/production/**",
+    "crates/game/src/production",
     "crates/game/src/production.rs",
     "crates/verify/src/replay/played.rs",
     "scenarios/replay/index.toml",
     "scenarios/replay/baseline.toml",
 ]
 
-[[suite]]
+[[check]]
 name = "adjusted-missing"
 command = ["uv", "run", "-q", "--locked", "--project", "tools", "adjusted-vectors-run", "--missing"]
-[[suite.when]]
-tier = "commit"
 paths = [
-    "docs/behaviours/**",
-    "scenarios/vectors/**",
-    "crates/clean/**",
-    "tools/cleanroom/**",
-    "tools/src/sm_tools/cleanroom/**",
+    "docs/behaviours",
+    "scenarios/vectors",
+    "crates/clean",
+    "tools/cleanroom",
+    "tools/src/sm_tools/cleanroom",
     "tools/src/sm_tools/core/engine_runner.py",
     "tools/src/sm_tools/shell/engine_runner.py",
     "tools/pyproject.toml",
     "tools/uv.lock",
 ]
 
-[[suite]]
+[[check]]
 name = "adjusted-vectors"
 command = ["uv", "run", "-q", "--locked", "--project", "tools", "run", "vectors"]
-[[suite.when]]
-tier = "step"
 paths = [
-    "docs/behaviours/**",
-    "scenarios/vectors/**",
-    "crates/clean/**",
-    "crates/vector_file/**",
+    "docs/behaviours",
+    "scenarios/vectors",
+    "crates/clean",
+    "crates/vector_file",
     "Cargo.toml",
     "Cargo.lock",
     "rust-toolchain.toml",
-    "tools/cleanroom/**",
-    "tools/src/sm_tools/cleanroom/**",
+    "tools/cleanroom",
+    "tools/src/sm_tools/cleanroom",
     "tools/src/sm_tools/core/engine_runner.py",
     "tools/src/sm_tools/shell/engine_runner.py",
     "tools/src/sm_tools/shell/run_context.py",
@@ -182,49 +143,54 @@ paths = [
     "tools/uv.lock",
 ]
 
-[[suite]]
+[[check]]
 name = "engine-size"
 command = ["uv", "run", "-q", "--locked", "--project", "tools", "engine-size"]
-[[suite.when]]
-tier = "step"
 packages = ["app"]
-paths = ["tools/src/sm_tools/ci/shell/engine_size.py", "tools/src/sm_tools/ci/core/engine_size.py"]
+paths = [
+    "tools/src/sm_tools/ci/shell/engine_size.py",
+    "tools/src/sm_tools/ci/core/engine_size.py",
+]
 
-[[suite]]
+[[check]]
 name = "replay"
 command = ["uv", "run", "-q", "--locked", "--project", "tools", "run", "baseline", "target/replay-receipt.toml"]
-[[suite.when]]
-tier = "step"
 packages = ["verify"]
 paths = [
-    "tools/src/sm_tools/ci/*/replay_selection.py",
-    "tools/src/sm_tools/ci/*/check_replay_transition.py",
-    "tools/src/sm_tools/ci/*/witnesses.py",
-    "tools/src/sm_tools/core/**",
+    "tools/src/sm_tools/ci/core/replay_selection.py",
+    "tools/src/sm_tools/ci/shell/replay_selection.py",
+    "tools/src/sm_tools/ci/core/check_replay_transition.py",
+    "tools/src/sm_tools/ci/shell/check_replay_transition.py",
+    "tools/src/sm_tools/ci/core/witnesses.py",
+    "tools/src/sm_tools/ci/shell/witnesses.py",
+    "tools/src/sm_tools/core",
     "tools/src/sm_tools/repository/core/data.py",
     "tools/src/sm_tools/shell/repository_data.py",
     "tools/src/sm_tools/shell/engine_runner.py",
     "tools/src/sm_tools/shell/run.py",
     "tools/src/sm_tools/shell/run_context.py",
-    "scenarios/replay/**",
-    "movies/room-seeds-*.toml",
+    "scenarios/replay",
+    "movies/room-seeds-100.toml",
+    "movies/room-seeds-any.toml",
+    "movies/room-seeds-low.toml",
+    "movies/room-seeds-spore.toml",
     "scenarios/locks/lsnes.toml",
-    "tools/src/sm_tools/ci/*/replay_data.py",
+    "tools/src/sm_tools/ci/core/replay_data.py",
+    "tools/src/sm_tools/ci/shell/replay_data.py",
     "tools/src/sm_tools/lane/shell/scratch.py",
     "tools/pyproject.toml",
     "tools/uv.lock",
 ]
 
-[[suite]]
+[[check]]
 name = "content-tests"
 command = ["uv", "run", "-q", "--locked", "--project", "tools", "run", "content"]
-[[suite.when]]
-tier = "step"
 packages = ["data", "import"]
 paths = [
     ".config/nextest.toml",
-    "tools/src/sm_tools/ci/*/content.py",
-    "tools/src/sm_tools/ci/*/replay_data.py",
+    "tools/src/sm_tools/ci/shell/content.py",
+    "tools/src/sm_tools/ci/core/replay_data.py",
+    "tools/src/sm_tools/ci/shell/replay_data.py",
     "tools/src/sm_tools/core/engine_runner.py",
     "tools/src/sm_tools/shell/engine_runner.py",
     "tools/src/sm_tools/shell/process.py",
@@ -235,27 +201,29 @@ paths = [
     "tools/uv.lock",
 ]
 
-[[suite]]
+[[check]]
 name = "faults"
 command = ["uv", "run", "-q", "--locked", "--project", "tools", "run", "faults"]
-[[suite.when]]
-tier = "step"
 packages = ["verify", "game"]
 paths = [
-    "docs/behaviours/**",
+    "docs/behaviours",
     "docs/architecture/domains.toml",
-    "scenarios/replay/**",
-    "movies/room-seeds-*.toml",
+    "scenarios/replay",
+    "movies/room-seeds-100.toml",
+    "movies/room-seeds-any.toml",
+    "movies/room-seeds-low.toml",
+    "movies/room-seeds-spore.toml",
     "scenarios/locks/lsnes.toml",
     "tools/mutants.toml",
-    "tools/src/sm_tools/faults/**",
+    "tools/src/sm_tools/faults",
     "tools/src/sm_tools/repository/core/rust.py",
-    "tools/src/sm_tools/core/**",
+    "tools/src/sm_tools/core",
     "tools/src/sm_tools/repository/core/data.py",
     "tools/src/sm_tools/shell/repository_data.py",
     "tools/src/sm_tools/shell/engine_runner.py",
     "tools/src/sm_tools/shell/process.py",
-    "tools/src/sm_tools/ci/*/replay_data.py",
+    "tools/src/sm_tools/ci/core/replay_data.py",
+    "tools/src/sm_tools/ci/shell/replay_data.py",
     "tools/src/sm_tools/shell/run.py",
     "tools/src/sm_tools/lane/shell/scratch.py",
     "tools/pyproject.toml",

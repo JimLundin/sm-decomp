@@ -5,7 +5,7 @@ from contextlib import contextmanager
 from pathlib import Path
 lazy from collections.abc import Generator, Sequence
 
-from ordered.types import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict
 
 from sm_tools.cleanroom.core.export import PLAN, area_crate
 from sm_tools.cleanroom.core.lanes import git_breach_refusal

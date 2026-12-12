@@ -5,7 +5,7 @@ from itertools import islice
 from pathlib import PurePosixPath
 lazy from collections.abc import Iterator, Mapping
 
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from tree_sitter import Node, Parser
 
 from sm_tools.repository.core.rust import (

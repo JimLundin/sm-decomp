@@ -1,40 +1,55 @@
 from dataclasses import dataclass
 lazy from collections.abc import Sequence
 
-from ordered.types import FrozenList, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedSet
 
-USAGE = """usage: ci-steps verify | gate rust|python | summary | receipts | current
+USAGE = """usage: ci-steps verify | run | summary | receipts | current
        ci-steps prune-caches FAMILY KEY
 
 The logic of CI's run steps (.github/workflows/ci.yml and its actions), so each step runs one
 command. Each reads the runner's environment (RUNNER_TEMP, STANDARDS, GITHUB_OUTPUT, ...).
 
-verify: above the step tier, marks every unit missing and the ROM needed. Otherwise runs each
-  gate's --verify, keeps its lines in RUNNER_TEMP/verify.jsonl, and writes how many units lack a pass
-  and whether a ROM suite (replay, content-tests or faults) is among them to GITHUB_OUTPUT.
-gate: runs the Rust or the Python gate at TIER and keeps its lines in RUNNER_TEMP/<lang>.jsonl.
-  The Rust gate whose checks hold test-release runs the ignored tests, which read the installed
-  replay data, so it runs with that data's witness environment.
-summary: summarises each gate's failed units and says how to reproduce the run.
+verify: on a scheduled run, marks every check missing and the ROM needed. Otherwise runs the
+  standards' checks verify, keeps its lines in RUNNER_TEMP/verify.jsonl, and writes how many checks
+  lack a pass and whether a ROM check (replay, content-tests or faults) is among them to
+  GITHUB_OUTPUT.
+run: runs the standards' checks run and keeps its lines in RUNNER_TEMP/run.jsonl.
+summary: names each failed check with its reason and says how to reproduce the run.
 receipts: downloads main's newest unexpired runner receipts and names their folder in GITHUB_ENV.
 current: writes current=true to GITHUB_OUTPUT when GITHUB_SHA is still main's head.
 prune-caches: deletes the cache family's caches on main created before the cache KEY."""
 UNPROVEN = "unproven"
-ROM_SUITES = FrozenOrderedSet(("replay", "content-tests", "faults"))
+CHECK_RECORD = "check"
+FAILED = FrozenOrderedSet(("failed", "unproven"))
+ROM_CHECKS = FrozenOrderedSet(("replay", "content-tests", "faults"))
 SCHEDULED = "missing=all\nrom=true\n"
-LANGUAGES = FrozenList(("rust", "python"))
-PYTHON_PROJECT = "tools"
-RUST_PROJECT = "."
-RELEASE_TESTS = "test-release"
-CHECKS = "--checks="
 RECEIPTS = "runner-receipts"
 MAIN = "main"
 
 
 @dataclass(frozen=True, slots=True)
+class Reason:
+    text: str = ""
+    fix: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class Unit:
-    unit: str = ""
+    check: str = ""
     status: str = ""
+    language: str = ""
+    scope: str = ""
+    reason: Reason | None = None
+    record: str = ""
+
+    def summary(self) -> str:
+        told = f": {self.reason.text}" if self.reason is not None else ""
+        fix = (
+            f"; {self.reason.fix}"
+            if self.reason is not None and self.reason.fix
+            else ""
+        )
+        return f"{self.language} {self.check} {self.scope} {self.status}{told}{fix}"
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,39 +78,23 @@ class Verified:
 
 def verified(found: Sequence[Unit]) -> Verified:
     unproven = FrozenList(
-        unit.unit for unit in found if unit.status == UNPROVEN
+        unit.check for unit in found if unit.status == UNPROVEN
     )
-    rom = any(unit in ROM_SUITES for unit in unproven)
+    rom = any(check in ROM_CHECKS for check in unproven)
     return Verified(len(unproven), rom)
 
 
-def verify_error(
-    language: str, status: int, found: Sequence[Unit]
-) -> str | None:
+def verify_error(status: int, found: Sequence[Unit]) -> str | None:
     if status == 0 or verified(found).missing:
         return None
     return (
-        f"::error::{language} --verify failed without naming a missing unit"
+        f"::error::checks verify failed without naming a missing check"
         f" (status {status})"
     )
 
 
-def project_arguments(
-    language: str, rust_checks: str, duplication_base: str | None
-) -> FrozenList[str]:
-    if language != "rust":
-        return FrozenList((PYTHON_PROJECT,))
-    base = (
-        (f"--duplication-base={duplication_base}",)
-        if duplication_base is not None
-        else ()
-    )
-    return FrozenList((rust_checks, *base, RUST_PROJECT))
-
-
-def runs_ignored_tests(language: str, rust_checks: str) -> bool:
-    names = rust_checks.removeprefix(CHECKS).split(",")
-    return language == "rust" and RELEASE_TESTS in names
+def failed(found: Sequence[Unit]) -> FrozenList[str]:
+    return FrozenList(unit.summary() for unit in found if unit.status in FAILED)
 
 
 def checks_command(standards: str, *arguments: str) -> FrozenList[str]:
@@ -104,6 +103,7 @@ def checks_command(standards: str, *arguments: str) -> FrozenList[str]:
         "run",
         "--frozen",
         "-q",
+        "--all-packages",
         "--project",
         f"{standards}/checks",
         "python",
@@ -112,12 +112,6 @@ def checks_command(standards: str, *arguments: str) -> FrozenList[str]:
         "checks",
         *arguments,
     ))
-
-
-def gate_command(
-    standards: str, language: str, tier: Sequence[str], project: Sequence[str]
-) -> FrozenList[str]:
-    return checks_command(standards, "gate", language, *tier, *project)
 
 
 def stale_caches(caches: Sequence[Cache], key: str) -> FrozenList[int]:

@@ -6,9 +6,15 @@ from pathlib import Path
 lazy from collections.abc import Sequence
 
 import msgspec
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from standards_rust.gates.rust import read_metadata
-from standards_rust.rules.cargo import relative, workspace
+from standards_rust.rules.cargo import (
+    MetadataPayload,
+    metadata_of,
+    relative,
+    workspace,
+)
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.decode import decode_json
+from std.result import Err
 lazy from standards_rust.rules.cargo import CargoMetadata
 
 from sm_tools.lane.shell.worktree import standards
@@ -104,9 +110,14 @@ def measured(
 
 
 def metadata(root: Path, *options: str) -> CargoMetadata:
-    return read_metadata(
-        output(("cargo", "metadata", "--format-version", "1", *options), root)
+    text = output(
+        ("cargo", "metadata", "--format-version", "1", *options), root
     )
+    found = metadata_of(decode_json(text, schema=MetadataPayload))
+    if isinstance(found, Err):
+        message = f"cargo metadata in {root}: {found.error.message}"
+        raise SystemExit(message)
+    return found.value
 
 
 def graph(root: Path, *, locked: bool = True) -> Graph:
@@ -123,10 +134,10 @@ def inventory(
     members = metadata(root, "--locked", "--no-deps")
     packages = workspace(members)
     tests = FrozenList(
-        relative(target.source, str(root))
+        relative(target.source, root=str(root))
         for package in members.packages
         for target in package.targets
-        if "test" in target.kinds and target.source is not None
+        if "test" in target.kinds
     )
     regular = FrozenList(
         path

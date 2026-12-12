@@ -4,7 +4,7 @@ lazy from collections.abc import Sequence
 lazy from typing import TextIO
 
 import msgspec
-from ordered.types import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict
 
 from sm_tools.cleanroom.core.admission import DENY, edges, missing_rows
 from sm_tools.cleanroom.core.box_relay import ScanFile

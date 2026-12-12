@@ -5,7 +5,7 @@ from pathlib import Path
 lazy from collections.abc import Sequence
 
 import pytest
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.cleanroom.core.box_relay import ScanFile
 from sm_tools.cleanroom.core.lexicon import Lexicon, salted_hash

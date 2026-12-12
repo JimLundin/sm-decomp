@@ -8,7 +8,7 @@ class DependencyPin:
 
 @dataclass(frozen=True, slots=True)
 class UvSources:
-    ordered: DependencyPin
+    checks: DependencyPin
 
 
 @dataclass(frozen=True, slots=True)

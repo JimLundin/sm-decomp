@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from itertools import accumulate, groupby
 lazy from collections.abc import Iterator, Sequence
 
-from ordered.types import FrozenList, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedSet
 
 from sm_tools.cleanroom.core.lexicon import lines
 

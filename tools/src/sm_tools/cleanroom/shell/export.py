@@ -3,8 +3,8 @@ import shutil
 from pathlib import Path
 lazy from collections.abc import Container, Sequence
 
-from ordered.types import FrozenList
-lazy from ordered.types import OrderedCollection
+from std.collections import FrozenList
+lazy from std.collections import OrderedCollection
 
 from sm_tools.cleanroom.core.export import (
     ALLOWED_DEPS,

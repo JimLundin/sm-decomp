@@ -1,6 +1,6 @@
 from collections import Counter
 
-from ordered.types import FrozenList
+from std.collections import FrozenList
 
 from sm_tools.cleanroom.core.lexicon import lines
 

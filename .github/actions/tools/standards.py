@@ -9,13 +9,13 @@ import subprocess
 import tomllib
 from pathlib import Path
 
-REPOSITORY = "https://github.com/JimLundin/standards"
+REPOSITORY = "https://github.com/orchestra-dev/standards"
 
 
 def pinned() -> str:
     with Path("tools/pyproject.toml").open("rb") as file:
         project = tomllib.load(file)
-    return project["tool"]["uv"]["sources"]["ordered"]["rev"]
+    return project["tool"]["uv"]["sources"]["checks"]["rev"]
 
 
 def git(*arguments: str) -> None:

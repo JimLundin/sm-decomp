@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 lazy from collections.abc import Sequence
 
-from ordered.types import FrozenList
+from std.collections import FrozenList
 
 USAGE = """usage: worktree add <branch> <path> <base> (--issue N... | --no-issue)
        | seed | standards | status | usage | prune [--dry-run]
