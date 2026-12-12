@@ -10,6 +10,7 @@ import sm_tools.ci.shell.game_boundary
 import sm_tools.ci.shell.literals
 from sm_tools.ci.core import game_boundary, literals
 from sm_tools.ci.core.literals import MOVE, REWRITE, Key, Sighting
+from sm_tools.ci.shell.game_boundary import parsed
 from sm_tools.repository.core.rust import holds_tests
 from sm_tools.shell.process import git
 
@@ -136,13 +137,9 @@ def test_the_ledger_matches_the_code_and_only_shrinks() -> None:
 
 def test_the_written_ledger_counts_each_module_including_zero() -> None:
     text = game_boundary.written(found(played=(3, 9), fade=()))
-    assert sm_tools.ci.shell.game_boundary.parsed(text) == ledger(
-        fade=0, played=2
-    )
+    assert parsed(text) == ledger(fade=0, played=2)
     with pytest.raises(Exception, match="leaks"):
-        _ = sm_tools.ci.shell.game_boundary.parsed(
-            f'["{PLAYED}"]\ndecisions = 2\nleaks = []\n'
-        )
+        _ = parsed(f'["{PLAYED}"]\ndecisions = 2\nleaks = []\n')
 
 
 def test_each_literal_is_named_by_its_items_and_tests_zero_and_one_are_left_out() -> (

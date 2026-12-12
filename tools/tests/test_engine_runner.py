@@ -50,7 +50,7 @@ with Path(__file__).with_name("calls.jsonl").open("a") as calls:
 @final
 @record
 class CargoCall:
-    command: tuple[str, ...]
+    command: Sequence[str]
     cwd: str
     environment: Mapping[str, str]
 
@@ -236,13 +236,11 @@ def assert_published(
         selection="vectors",
         passed=True,
         inputs=FrozenOrderedDict({"bundle": "pinned"}),
-        build=FrozenList((
-            SavedResult(name=build.name, outcome="passed", receipts=()),
-        )),
-        job=FrozenList(
-            SavedResult(name=name, outcome="passed", receipts=(digest,))
+        build=[SavedResult(name=build.name, outcome="passed", receipts=[])],
+        job=[
+            SavedResult(name=name, outcome="passed", receipts=[digest])
             for name in ("first", "second")
-        ),
+        ],
     )
 
 
@@ -417,13 +415,13 @@ def test_workspace_package_id_comes_from_cargo_metadata(tmp_path: Path) -> None:
     packages = workspace_packages(tmp_path, str(cargo))
     (call,) = cargo_calls(cargo)
     assert call.cwd == str(tmp_path)
-    assert call.command == (
+    assert call.command == [
         "metadata",
         "--locked",
         "--no-deps",
         "--format-version",
         "1",
-    )
+    ]
     context = BuildContext(tmp_path, tmp_path / "target", "verify")
     target = CargoTarget(
         packages.get(package, ""), "different_name", "lib", test=True

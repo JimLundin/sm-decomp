@@ -237,7 +237,7 @@ def parallel_replay(
     return replay
 
 
-def manifest_order_log() -> tuple[str, ...]:
+def manifest_order_log() -> FrozenList[str]:
     restored = (started(None), f"RESTORED PASS {CASE}")
     passed = receipt(outcome("pass"), CASE)
     difference = receipt(outcome("difference"), CASE)
@@ -245,7 +245,7 @@ def manifest_order_log() -> tuple[str, ...]:
     assert difference is not None
     digest = passed.digest
     crash = crash_receipt(CASE, -11).digest
-    return (
+    return FrozenList((
         started(None),
         f"BASELINE PASS {CASE}",
         started("1"),
@@ -266,7 +266,7 @@ def manifest_order_log() -> tuple[str, ...]:
         "SELECTOR OFF fault=crash",
         *restored,
         f"RECEIPTS crash {digest} {crash} {digest}",
-    )
+    ))
 
 
 def test_parallel_faults_report_each_verdict_whole_in_manifest_order(

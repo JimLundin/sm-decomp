@@ -1,5 +1,5 @@
 from typing import assert_never, final
-lazy from collections.abc import Mapping
+lazy from collections.abc import Mapping, Sequence
 lazy from pathlib import Path
 
 from std.decode import closed_record, decode_toml
@@ -13,7 +13,7 @@ from std.result import Err, Ok
 class SavedResult:
     name: str
     outcome: str
-    receipts: tuple[str, ...]
+    receipts: Sequence[str]
 
 
 @final
@@ -24,8 +24,8 @@ class SavedReceipt:
     selection: str
     passed: bool
     inputs: Mapping[str, str]
-    build: tuple[SavedResult, ...] = ()
-    job: tuple[SavedResult, ...] = ()
+    build: Sequence[SavedResult] = ()
+    job: Sequence[SavedResult] = ()
 
 
 @final
@@ -37,7 +37,7 @@ class WitnessRow:
 @final
 @record
 class WitnessDetail:
-    witness: tuple[WitnessRow, ...]
+    witness: Sequence[WitnessRow]
 
 
 def decoded[T](path: Path, schema: type[T]) -> T:

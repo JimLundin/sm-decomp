@@ -43,7 +43,7 @@ def test_the_movies_cells_draw_each_frame_once_in_order() -> None:
         firsts = FrozenList(first for first, _ in cells)
         following = FrozenList((1, *(last + 1 for _, last in cells[:-1])))
         assert firsts == following, total
-        _, last = cells[-1]
+        *_, (_, last) = cells
         assert last == total
     assert cell_frames(0, 15_196) == (1, 379)
     assert cell_frames(39, 15_196) == (14_817, 15_196)

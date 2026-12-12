@@ -4,7 +4,7 @@ from os import environ, urandom
 from pathlib import Path
 from shutil import copytree, rmtree
 from typing import Final, final
-lazy from collections.abc import Mapping
+lazy from collections.abc import Mapping, Sequence
 
 import pytest
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
@@ -406,8 +406,11 @@ def test_a_new_dependency_extends_its_target_s_deny_row_and_nothing_else() -> (
     assert missing_rows(deny_rows(after), found) == FrozenList()
     old, new = before.splitlines(), after.splitlines()
     assert len(old) == len(new)
+    numbered = FrozenOrderedDict(enumerate(new))
     changed = FrozenList(
-        (was, new[at]) for at, was in enumerate(old) if was != new[at]
+        (was, numbered.get(at, ""))
+        for at, was in enumerate(old)
+        if was != numbered.get(at)
     )
     assert len(changed) == 1
     for was, now in changed:
@@ -430,7 +433,7 @@ class ReasonRow:
 @final
 @record
 class ReasonBans:
-    deny: tuple[ReasonRow, ...]
+    deny: Sequence[ReasonRow]
 
 
 @final

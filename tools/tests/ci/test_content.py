@@ -28,10 +28,12 @@ def test_content_records_the_locked_nextest_selection(
     tmp_path: Path, status: int
 ) -> None:
     cargo = fake_cargo(tmp_path / "bin", status)
+    rom = str(tmp_path / "installed/sm.smc")
+    cache = str(tmp_path / "installed/cache")
     fixtures: FrozenOrderedDict[str, str] = FrozenOrderedDict((
         ("PATH", f"{cargo.parent}{pathsep}"),
-        ("SM_ROM", str(tmp_path / "installed/sm.smc")),
-        ("SM_CACHE", str(tmp_path / "installed/cache")),
+        ("SM_ROM", rom),
+        ("SM_CACHE", cache),
     ))
     output = tmp_path / "receipt.toml"
     receipt = run_selection(
@@ -48,8 +50,8 @@ def test_content_records_the_locked_nextest_selection(
     logged = cargo.with_name("cargo.log").read_text(encoding="utf-8")
     assert logged.splitlines() == [
         str(tmp_path),
-        fixtures["SM_ROM"],
-        fixtures["SM_CACHE"],
+        rom,
+        cache,
         "nextest",
         "run",
         "--locked",

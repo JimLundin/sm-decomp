@@ -10,7 +10,6 @@ from typing import Final, final
 lazy from collections.abc import Callable, Iterator, Sequence
 
 import pytest
-from msgspec.json import decode
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.ci.core.replay_data import INSTALLED, PINS, stamp
@@ -23,6 +22,7 @@ from sm_tools.faults.core.check_mutants import (
     PLAYED_RUNNER,
     Fault,
     Manifest,
+    Receipt,
     Replay,
     catalogue_rules,
     detected,
@@ -41,7 +41,6 @@ from sm_tools.faults.shell.check_mutants import (
     coverage_inputs,
     fault_manifest,
     receipt,
-    receipt_of,
     replay_result,
     replay_selectable,
     scratch_files,
@@ -213,8 +212,8 @@ class SharedBuild:
     def __init__(self, made: Build, frozen: FrozenInputs) -> None:
         self.made: Final = made
         self.frozen: Final = frozen
-        self.builds: Final = Log[Path]()
-        self.replays: Final = Log[int]()
+        self.builds: Final[Log[Path]] = Log()
+        self.replays: Final[Log[int]] = Log()
 
     def captured(self, _root: Path) -> FrozenInputs:
         return self.frozen
@@ -864,8 +863,12 @@ def test_a_played_run_kills_on_any_difference_or_data_failure() -> None:
         "report": stopped.strip(),
         "outcome": FrozenOrderedDict({"status": "difference"}),
     })
-    reported = decode(dumps(observed, default=dict), type=Mapping[str, object])
-    assert receipt(stopped, case) == receipt_of(reported, "difference")
+    canonical = dumps(
+        observed, default=dict, sort_keys=True, separators=(",", ":")
+    )
+    assert receipt(stopped, case) == Receipt(
+        canonical=canonical, status="difference", passed=False
+    )
     for output in (
         played_report("End", row="row-2"),
         played_report("End") * 2,
