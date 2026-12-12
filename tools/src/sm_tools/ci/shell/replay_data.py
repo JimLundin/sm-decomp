@@ -12,6 +12,8 @@ from pathlib import Path
 lazy from collections.abc import Callable, Mapping, Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict
+from std.result import Err, Ok
+lazy from std.result import Result
 
 from sm_tools.ci.core.replay_data import (
     ASSET,
@@ -230,23 +232,23 @@ def installed() -> Path:
 
 def witnessed(
     receipts: Path, pins: Pins = PINS
-) -> FrozenOrderedDict[str, str] | str:
+) -> Result[FrozenOrderedDict[str, str], str]:
     destination = installed()
     resolved = destination.resolve()
     if refusal := stale(str(destination), stamped(resolved), pins):
-        return refusal
+        return Err(refusal)
     if not (resolved / ROM_LINK).is_file():
-        return no_rom(str(destination))
-    return witness(resolved, ROOT, receipts)
+        return Err(no_rom(str(destination)))
+    return Ok(witness(resolved, ROOT, receipts))
 
 
 def supplied(command: Callable[[], int], pins: Pins = PINS) -> int:
     with tempfile.TemporaryDirectory(prefix="receipts.") as receipts:
         match witnessed(Path(receipts), pins):
-            case str() as refusal:
+            case Err(refusal):
                 print(refusal)
                 return 3
-            case found:
+            case Ok(found):
                 kept = os.environ.copy()
                 os.environ.update(found)
                 try:

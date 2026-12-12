@@ -10,7 +10,7 @@ from pydantic import ConfigDict, with_config
 from pydantic.alias_generators import to_camel
 from std.collections import FrozenList
 from std.decode import decoded_json
-from std.result import Err, Ok
+from std.result import partitioned
 
 from sm_tools.ci.core.steps import (
     LANGUAGES,
@@ -76,20 +76,12 @@ def appended(name: str, text: str) -> None:
         _ = file.write(text)
 
 
-def unit_of(line: str) -> Unit | None:
-    match decoded_json(line, schema=Unit):
-        case Ok(unit):
-            return unit
-        case Err():
-            return None
-
-
 def units(log: str) -> FrozenList[Unit]:
-    return FrozenList(
-        unit
+    return partitioned(
+        decoded_json(line, schema=Unit)
         for line in log.splitlines()
-        if line.startswith("{") and (unit := unit_of(line)) is not None
-    )
+        if line.startswith("{")
+    ).values
 
 
 def verify_log(language: str) -> str:
