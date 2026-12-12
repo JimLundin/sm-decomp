@@ -1,0 +1,1 @@
+python guarded-vendor-calls tools/tests/cleanroom/test_adjusted_vectors_run.py::test_a_later_vector_proves_what_an_earlier_one_does_not

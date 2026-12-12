@@ -1,0 +1,1 @@
+python guarded-vendor-calls tools/tests/cleanroom/test_box_relay.py::test_scan_rows_have_exactly_a_text_path_and_head

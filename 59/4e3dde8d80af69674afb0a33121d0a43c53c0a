@@ -1,0 +1,1 @@
+python guarded-vendor-calls tools/tests/cleanroom/test_import.py::test_a_patch_may_touch_only_the_sources_and_manifests_of_the_clean_crates
