@@ -17,17 +17,15 @@ all-features = true
 wildcards = "allow"
 multiple-versions = "allow"
 deny = [
-  { crate = "serde_json", wrappers = [], reason = "JSON is a tooling boundary" },
+  { crate = "serde_json", wrappers = [], reason = "JSON is a tooling boundary, and the tooling is Python" },
   # The engine.
   { crate = "data", wrappers = ["import", "game", "app", "oracle", "verify"], reason = "crates/README.md: only these crates depend on data" },
   { crate = "game", wrappers = ["app", "verify"], reason = "rule 2: nothing below app or verify depends on game" },
   # Only the importer knows the ROM's layout: game and data never reach it.
   { crate = "import", wrappers = ["verify"], reason = "rule 2: game, data and app do not depend on import" },
-  # Verification and the oracle: no engine crate reaches them (rule 1); oracle depends only on
-  # data and its record types (rule 3).
-  { crate = "oracle", wrappers = [], reason = "rule 1: engine crates don't depend on oracle" },
+  # The record types are the oracle's and the verifier's (rule 3). No crate depends on oracle or
+  # verify (rule 1): crates/README.md's table holds their dependents, and it lists none.
   { crate = "oracle_record", wrappers = ["oracle", "verify"], reason = "rule 3: the record types are the oracle's and the verifier's" },
-  { crate = "verify", wrappers = [], reason = "rule 1: engine crates don't depend on verify" },
   { crate = "canonical", wrappers = ["data", "import", "game", "verify"], reason = "crates/README.md: the codec's users" },
   # The clean crates: each model's callers are listed below. A model depends on `types` and on
   # a model whose types it reads; `data` and `import` depend on a model whose content they hold.
@@ -52,5 +50,5 @@ deny = [
 
 # Only these versions may run a build script; a workspace crate's is refused.
 [bans.build]
-allow-build-scripts = ["libc@0.2.191", "proc-macro2@1.0.107", "quote@1.0.47", "serde@1.0.229", "serde_core@1.0.229", "serde_json@1.0.154", "zmij@1.0.23"]
+allow-build-scripts = ["libc@0.2.191", "proc-macro2@1.0.107", "quote@1.0.47", "serde@1.0.229", "serde_core@1.0.229"]
 include-workspace = true

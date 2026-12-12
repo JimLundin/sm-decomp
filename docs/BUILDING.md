@@ -77,10 +77,11 @@ The oracle drives lsnes rr2-beta23 as a separate process and links no emulator c
 `SM_LSNES` to its executable or put it on `PATH` as `lsnes` to capture
 ([ORACLE §2](ORACLE.md#2-toolchain-and-layout)); building and testing the oracle crate need neither.
 
-`uv run --locked --project tools engine-size` builds `app` in its release profile and reports the release
-binary's file size, its approximate stripped size and its section sizes against the committed
-baseline, with the largest crates and functions by code bytes. `--write` records the build as the
-new baseline. The `engine-size` suite runs it and prints the report into its log. No size fails it.
+`uv run --locked --project tools engine-size` builds `app` in its release profile and reports the
+release binary's file size, its approximate stripped size and its section sizes against the
+committed baseline, with the largest crates and functions by code bytes. `--write` records the build
+as the new baseline. The `engine-size` suite runs it and prints the report into its log. No size
+fails it.
 
 CI (`.github/workflows/ci.yml`) runs [the two runners](#the-checks), so only the units without a
 recorded pass run there. [STATUS](STATUS.md) shows how to run replay locally.
@@ -225,15 +226,17 @@ it holds. `worktree add --issue N` claims the issue the lane works on
 **The seed** is the warm build new lanes start from: `uv run --locked --project tools worktree seed`
 once, and again after big landings ([lane](../.agents/skills/lane/SKILL.md#resources)).
 
-**The clean room.** `uv run --locked --project tools cleanroom export` writes exports under `$CLEANROOM_ROOT` (default
-`/cleanroom`, outside the home), and `uv run --locked --project tools cleanroom run` starts a session on one in a box: a
-docker container from the image `sm-cleanroom-root:1`, with no network, whose file system holds
-the export, a temporary `/tmp`, and read-only `/usr`, toolchain, CLI, the tools project's Python
-and the modules `cleanroom test` imports, with the files it reads. The session needs an API key: `ANTHROPIC_API_KEY` in the environment,
-an `apiKeyHelper` or `ANTHROPIC_*` lines in `~/.claude/settings.json`, or a settings file named
-by `CLEANROOM_AUTH`. A relay outside the box adds it to each request, so it never enters the
-box. The relay is the tools project's `box-relay`, which the tool runs on the tools project's Python. The box's first process is
-`tools/src/sm_tools/cleanroom/shell/box.py`, which the host's `/usr/bin/python3` runs inside it.
+**The clean room.** `cleanroom` below is `uv run --locked --project tools cleanroom`.
+`cleanroom export` writes exports under `$CLEANROOM_ROOT` (default `/cleanroom`, outside the
+home), and `cleanroom run` starts a session on one in a box: a docker container from the image
+`sm-cleanroom-root:1`, with no network, whose file system holds the export, a temporary `/tmp`, and
+read-only `/usr`, toolchain, CLI, the tools project's Python and the modules `cleanroom test`
+imports, with the files it reads. The session needs an API key: `ANTHROPIC_API_KEY` in the
+environment, an `apiKeyHelper` or `ANTHROPIC_*` lines in `~/.claude/settings.json`, or a settings
+file named by `CLEANROOM_AUTH`. A relay outside the box adds it to each request, so it never enters
+the box. The relay is the tools project's `box-relay`, which the tool runs on the tools project's
+Python. The box's first process is `tools/src/sm_tools/cleanroom/shell/box.py`, which the host's
+`/usr/bin/python3` runs inside it.
 
 Rebuild the salted scanner data with
 `uv run --locked --project tools cleanroom lexicon LOGS_DIR... -- ROUTES`.
@@ -245,14 +248,15 @@ Rebuild the salted scanner data with
   host tools run git in the repositories they find there (VS Code's source control runs
   `git status` in every repository under its workspace, with the repository's own
   configuration), and the session writes the export. For the same reason, don't open
-  `/cleanroom` in VS Code or run git there yourself; `uv run --locked --project tools cleanroom import` reads an export
+  `/cleanroom` in VS Code or run git there yourself; `cleanroom import` reads an export
   through a mirror of its objects alone.
 - **Docker runs as you.** `docker info` works without `sudo` (your user is in the `docker`
   group). The box needs nothing else changed on the host.
-- **The box is proven.** `uv run --locked --project tools pytest -m slow tools/tests/cleanroom/test_run.py`
-  runs the box on a probe export: it reads the export and nothing beside it, the checkout or the
-  decode notes. The Python gate leaves slow tests out, so run it after a change to the box. Before each round the root runs
-  `uv run --locked --project tools cleanroom run --probe DOMAIN` on the real export and CLI.
+- **The box is proven.**
+  `uv run --locked --project tools pytest -m slow tools/tests/cleanroom/test_run.py` runs the
+  box on a probe export: it reads the export and nothing beside it, the checkout or the decode
+  notes. The Python gate leaves slow tests out, so run it after a change to the box. Before each
+  round the root runs `cleanroom run --probe DOMAIN` on the real export and CLI.
 
 ### First run on the box
 
