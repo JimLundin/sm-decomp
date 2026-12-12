@@ -2,7 +2,7 @@
 resolver = "3"
 members = [
     # The rebuild (docs/architecture/ARCHITECTURE.md §4, crates/README.md).
-    "crates/app", "crates/canonical", "crates/clean/*", "crates/data", "crates/game", "crates/import", "crates/oracle", "crates/oracle_record", "crates/tools", "crates/vector_file", "crates/verify",
+    "crates/app", "crates/canonical", "crates/clean/*", "crates/data", "crates/game", "crates/import", "crates/oracle", "crates/oracle_record", "crates/vector_file", "crates/verify",
 ]
 
 [workspace.package]
@@ -13,10 +13,8 @@ publish = false
 
 [workspace.dependencies]
 enum-map = "=3.1.0"
-rustc-demangle = "=0.1.28"
 serde = "=1.0.229"
 serde-big-array = "=0.5.1"
-serde_json = "=1.0.154"
 sha2 = { version = "=0.11.0", default-features = false }
 toml = "=1.2.1"
 

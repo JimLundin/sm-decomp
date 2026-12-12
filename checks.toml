@@ -121,7 +121,7 @@ name = "faults-manifest"
 command = ["uv", "run", "-q", "--locked", "--project", "tools", "check-mutants", "validate"]
 [[suite.when]]
 tier = "commit"
-packages = ["tools", "verify"]
+packages = ["verify"]
 paths = [
     "tools/mutants.toml",
     "tools/src/sm_tools/faults/**",
@@ -178,7 +178,6 @@ paths = [
     "tools/src/sm_tools/shell/engine_runner.py",
     "tools/src/sm_tools/shell/run_context.py",
     "tools/src/sm_tools/shell/run.py",
-    ".cargo/config.toml",
     "tools/pyproject.toml",
     "tools/uv.lock",
 ]
@@ -188,15 +187,15 @@ name = "engine-size"
 command = ["uv", "run", "-q", "--locked", "--project", "tools", "engine-size"]
 [[suite.when]]
 tier = "step"
-packages = ["app", "tools"]
-paths = ["tools/src/sm_tools/ci/shell/engine_size.py"]
+packages = ["app"]
+paths = ["tools/src/sm_tools/ci/shell/engine_size.py", "tools/src/sm_tools/ci/core/engine_size.py", "tools/src/sm_tools/ci/core/rust_symbols.py"]
 
 [[suite]]
 name = "replay"
 command = ["uv", "run", "-q", "--locked", "--project", "tools", "run", "baseline", "target/replay-receipt.toml"]
 [[suite.when]]
 tier = "step"
-packages = ["tools", "verify"]
+packages = ["verify"]
 paths = [
     "tools/src/sm_tools/ci/*/replay_selection.py",
     "tools/src/sm_tools/ci/*/check_replay_transition.py",
@@ -241,7 +240,7 @@ name = "faults"
 command = ["uv", "run", "-q", "--locked", "--project", "tools", "run", "faults"]
 [[suite.when]]
 tier = "step"
-packages = ["tools", "verify", "game"]
+packages = ["verify", "game"]
 paths = [
     "docs/behaviours/**",
     "docs/architecture/domains.toml",
