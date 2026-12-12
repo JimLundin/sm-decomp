@@ -1,0 +1,1 @@
+python guarded-vendor-calls tools/src/sm_tools/ci/shell/steps.py::CacheRecord

@@ -1,0 +1,1 @@
+python guarded-vendor-calls tools/tests/cleanroom/test_box_relay.py::test_beside_the_scan_a_request_goes_with_the_key_its_host_and_allowed_headers
