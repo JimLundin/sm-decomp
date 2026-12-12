@@ -1,6 +1,6 @@
 import fcntl
-import json
 import os
+import shutil
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -25,38 +25,26 @@ IDENTITY = FrozenOrderedDict({
 })
 LOCKS = FrozenList((".cargo-lock", ".cargo-build-lock", ".cargo-artifact-lock"))
 DEP_INFO = FrozenList(("deps/x.d", ".fingerprint/x-1/dep-lib-x"))
-FAKE_GH = f"""#!{sys.executable}
+FAKE_TOOL = f"""#!{sys.executable}
 import os
 import sys
 import time
 
-args = sys.argv[1:]
-with open(os.environ["FAKE_GH_LOG"], "a", encoding="utf-8") as log:
-    log.write(" ".join(args) + "\\n")
-called = " ".join(args[:2])
-if called == os.environ.get("FAKE_GH_HANG"):
+args = [os.path.basename(sys.argv[0]), *sys.argv[1:]]
+token = os.environ.get("GH_TOKEN")
+with open(os.environ["FAKE_TOOL_LOG"], "a", encoding="utf-8") as log:
+    log.write(" ".join(args) + f" @{{os.path.basename(os.getcwd())}} token={{token}}\\n")
+called = " ".join(args)
+if called == os.environ.get("FAKE_TOOL_HANG"):
     time.sleep(30)
-if called == os.environ.get("FAKE_GH_FAIL"):
-    print("HTTP 401: Bad credentials", file=sys.stderr)
+if called == os.environ.get("FAKE_TOOL_FAIL"):
+    print("home: refused sm-decomp #9: Work starts once everything blocking it is built")
     sys.exit(1)
-if called == "api --paginate":
-    issue = args[-1].split("/")[4]
-    print(os.environ.get(f"FAKE_GH_BLOCKED_BY_{{issue}}", "[[]]"))
-if called == "project item-list":
-    print(os.environ.get("FAKE_GH_ITEM", "PVTI_item"))
+if called == "gh auth token":
+    print(os.environ.get("FAKE_GH_TOKEN", ""))
 """
-BLOCKED_BY = (
-    "api --paginate --slurp repos/{{owner}}/{{repo}}/issues/{}/dependencies/blocked_by"
-    "?per_page=100"
-)
-FADE_NUMBER = 99001
-FADE_URL = f"https://github.com/JimLundin/sm-decomp/issues/{FADE_NUMBER}"
-ASSIGN = "issue edit {} --add-assignee @me"
-SET_STATUS = (
-    "project item-edit --project-id PVT_kwHOBXamYs4BtuOi --id PVTI_item"
-    " --field-id PVTSSF_lAHOBXamYs4BtuOizhr2SXA"
-    " --single-select-option-id c447b4f3"
-)
+MOVE = "home issue move sm-decomp {} status in-progress"
+ASSIGN = "home issue assign sm-decomp {}"
 NO_ISSUE = FrozenList(("--no-issue",))
 SOURCES = FrozenOrderedDict({
     ".gitignore": "target/",
@@ -64,6 +52,11 @@ SOURCES = FrozenOrderedDict({
     "changed.rs": "old",
     "deleted.rs": "gone",
 })
+
+
+def command_of(line: str) -> str:
+    command, _, _ = line.partition(" @")
+    return command
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,10 +72,14 @@ class Fixture:
         return self.seed / "target/debug"
 
     @property
-    def gh_calls(self) -> FrozenList[str]:
-        log = self.tmp / "gh.log"
+    def tool_log(self) -> FrozenList[str]:
+        log = self.tmp / "tools.log"
         text = log.read_text("utf-8") if log.exists() else ""
         return FrozenList(text.splitlines())
+
+    @property
+    def gh_calls(self) -> FrozenList[str]:
+        return FrozenList(map(command_of, self.tool_log))
 
     def git(self, *arguments: str, cwd: Path | None = None) -> str:
         done = git(str(cwd or self.repo), *arguments)
@@ -143,12 +140,17 @@ def fixture(
     (standards / "checks").mkdir(parents=True)
     _ = (standards / "checks/pyproject.toml").write_text("")
     monkeypatch.setenv("STANDARDS", str(standards))
-    fake_gh = tmp_path / "bin/gh"
-    fake_gh.parent.mkdir()
-    _ = fake_gh.write_text(FAKE_GH, "utf-8")
-    fake_gh.chmod(0o755)
-    monkeypatch.setenv("PATH", str(fake_gh.parent), prepend=os.pathsep)
-    monkeypatch.setenv("FAKE_GH_LOG", str(tmp_path / "gh.log"))
+    tools = tmp_path / "bin"
+    tools.mkdir()
+    for name in ("gh", "home"):
+        fake = tools / name
+        _ = fake.write_text(FAKE_TOOL, "utf-8")
+        fake.chmod(0o755)
+    monkeypatch.setenv("PATH", str(tools), prepend=os.pathsep)
+    monkeypatch.setenv("FAKE_TOOL_LOG", str(tmp_path / "tools.log"))
+    monkeypatch.setenv("HOME", str(tmp_path))
+    (tmp_path / "projects").mkdir()
+    monkeypatch.setenv("GH_TOKEN", "set")
     monkeypatch.chdir(repo)
     made = Fixture(tmp_path, repo, seed, monkeypatch, capsys)
     _ = made.git("init", "-q", "-b", "main", ".")
@@ -524,11 +526,6 @@ def test_status_marks_a_quiet_lane_silent_and_held_work_dirty(
         FrozenList(("--issue", "7", "--no-issue")),
         FrozenList(("--no-issue", "--no-issue")),
         FrozenList(("--isue", "7")),
-        FrozenList(("--issue", "7", "--unblocked")),
-        FrozenList(("--issue", "7", "--unblocked", " ")),
-        FrozenList(("--issue", "7", "--unblocked", "a", "--unblocked", "b")),
-        FrozenList(("--no-issue", "--unblocked", "a")),
-        FrozenList(("--unblocked", "a")),
     ],
 )
 def test_add_takes_its_issues_or_no_issue(
@@ -540,86 +537,46 @@ def test_add_takes_its_issues_or_no_issue(
     assert not fixture.gh_calls
 
 
-def test_add_claims_each_issue_and_status_names_them(fixture: Fixture) -> None:
+def test_add_claims_each_issue_through_home_and_status_names_them(
+    fixture: Fixture,
+) -> None:
     out = fixture.add(
         "claimed",
         "main",
         {},
         FrozenList(("--issue", "12", "--issue", "40", "--issue", "12")),
     )
-    assert "worktree: claimed #12: assigned to you, In progress" in out
-    assert "worktree: claimed #40: assigned to you, In progress" in out
-    query = (
-        "project item-list 1 --owner JimLundin --format json --limit 500"
-        " -q .items[] | select(.content.number == {}) | .id"
+    assert "worktree: claimed #12: assigned to you, in-progress" in out
+    assert "worktree: claimed #40: assigned to you, in-progress" in out
+    assert fixture.tool_log == FrozenList(
+        f"{command} @projects token=set"
+        for command in (
+            MOVE.format(12),
+            ASSIGN.format(12),
+            MOVE.format(40),
+            ASSIGN.format(40),
+        )
     )
-    assert fixture.gh_calls == FrozenList((
-        BLOCKED_BY.format(12),
-        BLOCKED_BY.format(40),
-        ASSIGN.format(12),
-        query.format(12),
-        SET_STATUS,
-        ASSIGN.format(40),
-        query.format(40),
-        SET_STATUS,
-    ))
     _ = fixture.add("unowned", "main", {})
-    assert len(fixture.gh_calls) == 8, "--no-issue called gh"
+    assert len(fixture.gh_calls) == 4, "--no-issue ran home"
     assert run(("status",)) == 0
     rows = fixture.capsys.readouterr().out.splitlines()
     assert any(row.startswith("claimed  #12 #40  ") for row in rows), rows
     assert any(row.startswith("unowned  no issue  ") for row in rows), rows
 
 
-def claim_failure(fixture: Fixture, environment: Mapping[str, str]) -> str:
+def test_home_gets_the_gh_token_when_none_is_set(fixture: Fixture) -> None:
+    fixture.monkeypatch.delenv("GH_TOKEN")
     out = fixture.add(
-        "unclaimed", "main", environment, FrozenList(("--issue", "9"))
+        "token",
+        "main",
+        {"FAKE_GH_TOKEN": "from-gh"},
+        FrozenList(("--issue", "5")),
     )
-    assert (fixture.tmp / "unclaimed/.git").exists()
-    assert "worktree: standards (STANDARDS) are at" in out
-    assert "worktree: CLAIM FAILED for #9: " in out
-    assert "Claim it by hand: gh issue edit 9 --add-assignee @me" in out
-    assert run(("status",)) == 0
-    status = fixture.capsys.readouterr().out
-    assert any(row.startswith("unclaimed  #9  ") for row in status.splitlines())
-    return out
-
-
-def test_a_gh_failure_keeps_the_lane_and_says_how_to_claim(
-    fixture: Fixture,
-) -> None:
-    out = claim_failure(fixture, {"FAKE_GH_FAIL": "issue edit"})
-    assert "gh issue edit: HTTP 401: Bad credentials" in out
-    assert len(fixture.gh_calls) == 2
-
-
-def test_an_issue_off_the_board_is_a_failed_claim(fixture: Fixture) -> None:
-    out = claim_failure(fixture, {"FAKE_GH_ITEM": ""})
-    assert "#9 is not on the sm-decomp board" in out
-    assert len(fixture.gh_calls) == 3
-
-
-def test_a_hung_gh_times_out(fixture: Fixture) -> None:
-    fixture.monkeypatch.setattr(worktree, "GH_SECONDS", 1)
-    out = claim_failure(fixture, {"FAKE_GH_HANG": "project item-edit"})
-    assert "gh project item-edit timed out after 1 s" in out
-
-
-def fade_blocks_screens_arrival(fixture: Fixture) -> None:
-    closed = {
-        "number": 12,
-        "state": "closed",
-        "html_url": "https://github.com/JimLundin/sm-decomp/issues/12",
-    }
-    fade = {
-        "number": FADE_NUMBER,
-        "state": "open",
-        "html_url": FADE_URL,
-        "title": "Share the fade count and light types",
-    }
-    fixture.monkeypatch.setenv(
-        "FAKE_GH_BLOCKED_BY_1091", json.dumps([[closed], [fade]])
-    )
+    assert "from-gh" not in out
+    token, move, *_ = fixture.tool_log
+    assert token.startswith("gh auth token @")
+    assert move == f"{MOVE.format(5)} @projects token=from-gh"
 
 
 def assert_no_lane(fixture: Fixture, lane: str) -> None:
@@ -627,106 +584,51 @@ def assert_no_lane(fixture: Fixture, lane: str) -> None:
     assert not fixture.git("branch", "--list", lane)
 
 
-def test_an_open_dependency_prevents_all_claims(fixture: Fixture) -> None:
-    fade_blocks_screens_arrival(fixture)
-    lane = "screens-arrival"
-    status = run((
-        "add",
-        lane,
-        str(fixture.tmp / lane),
-        "main",
-        "--issue",
-        "12",
-        "--issue",
-        "1091",
-    ))
-    assert status == 1
-    assert_no_lane(fixture, lane)
-    assert fixture.gh_calls == FrozenList((
-        BLOCKED_BY.format(12),
-        BLOCKED_BY.format(1091),
-    ))
-    error = fixture.capsys.readouterr().err
-    assert "1091" in error
-    assert f"gh issue view {FADE_URL}" in error
-    assert error.count("gh issue view") == 1
-
-
-def test_an_override_claims_the_blocked_issue_and_prints_its_reason(
-    fixture: Fixture,
-) -> None:
-    fade_blocks_screens_arrival(fixture)
-    reason = "The fade mechanism is on the agreed base."
-    out = fixture.add(
-        "screens-arrival",
-        "main",
-        {},
-        FrozenList(("--unblocked", reason, "--issue", "1091")),
-    )
-    first, second, *_ = fixture.gh_calls
-    assert first == BLOCKED_BY.format(1091)
-    assert second == ASSIGN.format(1091)
-    audit = next(line for line in out.splitlines() if "coord-log:" in line)
-    assert "screens-arrival" in audit
-    assert "#1091" in audit
-    assert reason in audit
-
-
-def test_closed_dependencies_allow_a_claim(fixture: Fixture) -> None:
-    closed = {"number": FADE_NUMBER, "state": "closed", "html_url": FADE_URL}
-    _ = fixture.add(
-        "ready",
-        "main",
-        {"FAKE_GH_BLOCKED_BY_1091": json.dumps([[closed]])},
-        FrozenList(("--issue", "1091")),
-    )
-    first, second, *_ = fixture.gh_calls
-    assert first == BLOCKED_BY.format(1091)
-    assert second == ASSIGN.format(1091)
-
-
-@pytest.mark.parametrize(
-    "environment",
-    [
-        {"FAKE_GH_FAIL": "api --paginate"},
-        {"FAKE_GH_BLOCKED_BY_1091": "not JSON"},
-        {"FAKE_GH_BLOCKED_BY_1091": "[[{}]]"},
-    ],
-)
-def test_an_unreadable_dependency_list_prevents_even_an_override(
-    fixture: Fixture, environment: Mapping[str, str]
-) -> None:
+def claim_failure(fixture: Fixture, environment: Mapping[str, str]) -> str:
     for name, value in environment.items():
         fixture.monkeypatch.setenv(name, value)
     status = run((
         "add",
-        "unknown",
-        str(fixture.tmp / "unknown"),
-        "main",
-        "--issue",
-        "1091",
-        "--unblocked",
-        "The dependency should be closed.",
-    ))
-    assert status == 1
-    assert_no_lane(fixture, "unknown")
-    assert fixture.gh_calls == FrozenList((BLOCKED_BY.format(1091),))
-    assert "#1091" in fixture.capsys.readouterr().err
-
-
-def test_a_missing_gh_prevents_add_with_an_issue(fixture: Fixture) -> None:
-    fixture.monkeypatch.setattr(worktree, "GH", str(fixture.tmp / "no-gh"))
-    status = run((
-        "add",
-        "nogh",
-        str(fixture.tmp / "nogh"),
+        "unclaimed",
+        str(fixture.tmp / "unclaimed"),
         "main",
         "--issue",
         "9",
     ))
     assert status == 1
-    assert_no_lane(fixture, "nogh")
-    assert "#9" in fixture.capsys.readouterr().err
+    assert_no_lane(fixture, "unclaimed")
+    err = fixture.capsys.readouterr().err
+    assert "worktree: CLAIM FAILED for #9: " in err
+    hand = f"Claim it by hand: cd ~/projects && {MOVE.format(9)} && {ASSIGN.format(9)}"
+    assert hand in err
+    return err
+
+
+def test_a_blocked_issue_stops_add_with_homes_reason(fixture: Fixture) -> None:
+    err = claim_failure(fixture, {"FAKE_TOOL_FAIL": MOVE.format(9)})
+    assert "Work starts once everything blocking it is built" in err
+    assert fixture.gh_calls == FrozenList((MOVE.format(9),))
+
+
+def test_a_failed_assign_stops_add(fixture: Fixture) -> None:
+    _ = claim_failure(fixture, {"FAKE_TOOL_FAIL": ASSIGN.format(9)})
+    assert fixture.gh_calls == FrozenList((MOVE.format(9), ASSIGN.format(9)))
+
+
+def test_a_hung_home_times_out(fixture: Fixture) -> None:
+    fixture.monkeypatch.setattr(worktree, "GH_SECONDS", 1)
+    err = claim_failure(fixture, {"FAKE_TOOL_HANG": MOVE.format(9)})
+    assert "home issue move timed out after 1 s" in err
+
+
+def test_a_missing_home_stops_add(fixture: Fixture) -> None:
+    (fixture.tmp / "bin/home").unlink()
+    git_folder = Path(shutil.which("git") or "git").parent
+    fixture.monkeypatch.setenv(
+        "PATH", f"{fixture.tmp / 'bin'}{os.pathsep}{git_folder}"
+    )
+    err = claim_failure(fixture, {})
+    assert "home issue move could not start" in err
 
 
 def test_an_unowned_python_add_still_checks_the_cap(fixture: Fixture) -> None:

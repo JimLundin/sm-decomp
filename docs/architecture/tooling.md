@@ -175,7 +175,7 @@ that executes it, and native access to lsnes. The Python commands select and cal
 | `required-witnesses` | `run witnesses [TEST]` for the baseline and the workflow's exact-test target. |
 | `rust-comments` | `check rust-comments` for the commit suite, with shared comment policy and the local marker rule. |
 | `volume` | `report volume [REV]` for a lane or session comparing its working tree with a revision. The landing consumes the signed engine delta. |
-| `worktree` | `lane worktree add`, `status`, `usage`, `prune` and `seed`. The coordinator supplies `--issue` or `--no-issue`, records the reason for `--unblocked`, and uses `prune --dry-run` to inspect the result. |
+| `worktree` | `lane worktree add`, `status`, `usage`, `prune` and `seed`. The coordinator supplies `--issue` or `--no-issue` and uses `prune --dry-run` to inspect the result. |
 
 | Existing Rust command | Destination and caller |
 | --- | --- |

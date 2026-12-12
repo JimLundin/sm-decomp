@@ -541,20 +541,14 @@ is its sub-issues, and Bug for a defect. An issue awaiting scope or priority has
   link to its replacement: `gh issue close N --reason "not planned" --comment "Replaced by #M"`.
 
 The [sm-decomp board](https://github.com/users/JimLundin/projects/1) shows each issue's Status.
-GitHub adds every new issue as Backlog, moves it to In review when a PR links it, and to Done
-when it closes. A lane claims its issue as it starts: `uv run --locked --project tools worktree
-add <branch> <path> <base> --issue N` assigns the issue and sets it In progress, and `worktree
-status` shows each lane's issues. At each other state change, the agent sets the Status: Ready
-once the issue has a type, and In progress when it is assigned outside `worktree add`. A blocked
-issue still shows as blocked through its blocked-by links. With the issue number in `N` and the
-option's ID in `STATUS` (Ready `72e8f45b`, In progress `c447b4f3`):
-
-```sh
-item=$(gh project item-list 1 --owner JimLundin --format json --limit 500 \
-  -q ".items[] | select(.content.number == $N) | .id")
-gh project item-edit --project-id PVT_kwHOBXamYs4BtuOi --id "$item" \
-  --field-id PVTSSF_lAHOBXamYs4BtuOizhr2SXA --single-select-option-id "$STATUS"
-```
+The `home` CLI (`~/projects/home.toml`) manages it, run from `~/projects`. GitHub adds every new
+issue as backlog, moves it to in-review when a PR links it, and to done when it closes. A lane
+claims its issue as it starts: `uv run --locked --project tools worktree add <branch> <path>
+<base> --issue N` runs `home issue move sm-decomp N status in-progress`, which home's flow refuses
+while a blocker is open, then `home issue assign sm-decomp N`, and `worktree status` shows each
+lane's issues. At each other state change, the agent moves the Status with `home issue move
+sm-decomp N status S`: ready once the issue has a type, and in-progress when it is assigned
+outside `worktree add`.
 
 Update the body at ownership, scope or state changes rather than posting each tool action.
 

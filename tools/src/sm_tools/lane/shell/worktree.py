@@ -8,10 +8,9 @@ import tempfile
 import time
 from collections import Counter
 from pathlib import Path
-lazy from collections.abc import Generator, Iterator, Sequence
+lazy from collections.abc import Generator, Iterator, Mapping, Sequence
 
 from checks.runtime.git import git
-from msgspec import DecodeError
 from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.ci.shell.mtimes import date_since
@@ -19,13 +18,9 @@ from sm_tools.lane.core.land import LandingError, gated
 from sm_tools.lane.core.pyproject import Pyproject
 from sm_tools.lane.core.worktree import (
     ADD_LOCK,
-    BOARD_ID,
-    BOARD_NUMBER,
-    BOARD_OWNER,
     CHECK_IN,
     GATE_PID,
     GH_SECONDS,
-    IN_PROGRESS,
     ISSUES_FILE,
     LANE_GB,
     LANE_MAX,
@@ -34,18 +29,16 @@ from sm_tools.lane.core.worktree import (
     SEED_BUILD,
     SEED_FOLDER,
     SEEDED,
-    STATUS_FIELD,
     USAGE,
     BuildUsage,
     Checkout,
     Lane,
-    LaneClaims,
     checkouts,
+    claim_commands,
     claim_failed,
     claimed,
     claims_of,
     cold,
-    item_query,
     pruned_line,
     recorded,
     refusal,
@@ -56,7 +49,6 @@ from sm_tools.lane.core.worktree import (
     status_row,
     usage_row,
 )
-from sm_tools.lane.shell.github import blockers
 from sm_tools.lane.shell.scratch import scratch
 from sm_tools.shell.repository_data import RepositoryDataError, read
 
@@ -574,85 +566,60 @@ class ClaimError(Exception):
         super().__init__(message)
 
 
-def gh(repo: Path, *arguments: str) -> str:
-    named = " ".join(arguments[:2])
+def home_environment() -> dict[str, str] | None:
+    if os.environ.get("GH_TOKEN"):
+        return None
     try:
         done = subprocess.run(
-            (GH, *arguments),
-            cwd=repo,
+            (GH, "auth", "token"),
+            capture_output=True,
+            text=True,
+            timeout=GH_SECONDS,
+            check=False,
+        )
+    except OSError, subprocess.TimeoutExpired:
+        return None
+    token = done.stdout.strip()
+    return {**os.environ, "GH_TOKEN": token} if token else None
+
+
+def home(command: Sequence[str], environment: Mapping[str, str] | None) -> None:
+    named = " ".join(command[:3])
+    try:
+        done = subprocess.run(
+            command,
+            cwd=Path.home() / "projects",
+            env=environment,
             capture_output=True,
             text=True,
             timeout=GH_SECONDS,
             check=False,
         )
     except subprocess.TimeoutExpired as error:
-        message = f"gh {named} timed out after {GH_SECONDS} s"
+        message = f"{named} timed out after {GH_SECONDS} s"
         raise ClaimError(message) from error
     except OSError as error:
-        message = f"gh {named} could not start: {error}"
+        message = f"{named} could not start: {error}"
         raise ClaimError(message) from error
     if done.returncode:
-        message = f"gh {named}: {done.stderr.strip()}"
+        said = done.stderr + done.stdout
+        message = f"{named}: {' '.join(said.split())}"
         raise ClaimError(message)
-    return done.stdout
 
 
-def board_item(number: int, repo: Path) -> str:
-    item = gh(
-        repo,
-        "project",
-        "item-list",
-        BOARD_NUMBER,
-        "--owner",
-        BOARD_OWNER,
-        "--format",
-        "json",
-        "--limit",
-        "500",
-        "-q",
-        item_query(number),
-    ).strip()
-    if not item:
-        message = f"#{number} is not on the sm-decomp board"
-        raise ClaimError(message)
-    return item
-
-
-def assign_in_progress(number: int, repo: Path) -> None:
-    _ = gh(repo, "issue", "edit", str(number), "--add-assignee", "@me")
-    _ = gh(
-        repo,
-        "project",
-        "item-edit",
-        "--project-id",
-        BOARD_ID,
-        "--id",
-        board_item(number, repo),
-        "--field-id",
-        STATUS_FIELD,
-        "--single-select-option-id",
-        IN_PROGRESS,
-    )
-
-
-def claim(number: int, repo: Path) -> str | None:
-    try:
-        assign_in_progress(number, repo)
-    except ClaimError as error:
-        print(claim_failed(number, str(error)), file=sys.stderr)
-        return None
-    return claimed(number)
-
-
-def claim_all(path: Path, issues: Sequence[int], repo: Path) -> None:
-    if not issues:
-        return
-    _ = issues_path(path).write_text(
-        "".join(f"{number}\n" for number in issues), "utf-8"
-    )
+def claim_all(issues: Sequence[int]) -> bool:
+    environment = home_environment()
+    failed = False
     for number in issues:
-        if line := claim(number, repo):
-            print(line)
+        try:
+            for command in claim_commands(number):
+                home(command, environment)
+        except ClaimError as error:
+            print(claim_failed(number, str(error)), file=sys.stderr)
+            failed = True
+        else:
+            print(claimed(number))
+    return not failed
 
 
 PRUNE_FLAGS = FrozenList(((), ("--dry-run",)))
@@ -662,53 +629,20 @@ def seed_dir() -> Path:
     return Path(os.environ.get("SM_SEED_DIR") or scratch() / SEED_FOLDER)
 
 
-def blockers_for(repo: Path, issues: Sequence[int]) -> FrozenList[str]:
-    lines: list[str] = []
-    for number in issues:
-        try:
-            endpoint = f"repos/{{owner}}/{{repo}}/issues/{number}/dependencies/blocked_by"
-            payload = gh(
-                repo, "api", "--paginate", "--slurp", f"{endpoint}?per_page=100"
-            )
-            lines.extend(blockers(number, payload))
-        except (ClaimError, DecodeError) as error:
-            message = (
-                f"could not check blocked-by issues for #{number}: {error}"
-            )
-            raise ClaimError(message) from error
-    return FrozenList(lines)
-
-
-def claim_refusal(
-    path: Path, repo: Path, seed: Path, claims: LaneClaims
-) -> int:
-    if refused := capped(path, repo, seed):
-        print(refused, file=sys.stderr)
-        return 3
-    try:
-        blockers = blockers_for(repo, claims.issues)
-    except ClaimError as error:
-        print(f"worktree: {error}", file=sys.stderr)
-        return 1
-    if not blockers or claims.reason is not None:
-        return 0
-    for line in blockers:
-        print(f"worktree: {line}", file=sys.stderr)
-    return 1
-
-
-def add_lane(branch: str, path: Path, base: str, claims: LaneClaims) -> int:
+def add_lane(branch: str, path: Path, base: str, issues: Sequence[int]) -> int:
     repo = Path.cwd()
     seed = seed_dir()
-    if claims.issues and (refused := claim_refusal(path, repo, seed, claims)):
-        return refused
+    if issues and (refused := capped(path, repo, seed)):
+        print(refused, file=sys.stderr)
+        return 3
+    if not claim_all(issues):
+        return 1
     if added := add(branch, path, base, seed, repo):
         return added
-    if claims.reason is not None:
-        issues = ", ".join(f"#{number}" for number in claims.issues)
-        audit = f"{branch} used --unblocked for {issues} with reason {claims.reason!r}"
-        print(f"worktree: coord-log: {audit}")
-    claim_all(path, claims.issues, repo)
+    if issues:
+        _ = issues_path(path).write_text(
+            "".join(f"{number}\n" for number in issues), "utf-8"
+        )
     _ = show_standards(path)
     return 0
 
@@ -716,9 +650,9 @@ def add_lane(branch: str, path: Path, base: str, claims: LaneClaims) -> int:
 def run(arguments: Sequence[str]) -> int:
     match tuple(arguments):
         case ("add", branch, path, base, *flags) if (
-            claims := claims_of(flags)
+            issues := claims_of(flags)
         ) is not None:
-            return add_lane(branch, Path(path), base, claims)
+            return add_lane(branch, Path(path), base, issues)
         case ("standards",):
             return show_standards(Path.cwd())
         case ("seed",):
