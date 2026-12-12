@@ -6,13 +6,8 @@ from ordered.types import FrozenOrderedDict
 lazy from ordered.types import FrozenList
 
 from sm_tools.ci.core import game_boundary as core
-from sm_tools.ci.shell.game_source import (
-    added,
-    command,
-    file_at,
-    printed,
-    working_files,
-)
+from sm_tools.ci.shell.game_source import added, command, printed, working_files
+from sm_tools.shell.changes import file_at
 
 
 class Module(msgspec.Struct, frozen=True, forbid_unknown_fields=True):

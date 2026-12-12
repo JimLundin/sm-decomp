@@ -8,6 +8,7 @@ lazy from collections.abc import Iterator, Mapping
 from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from tree_sitter import Node, Parser
 
+from sm_tools.ci.core.game_source import holds_tests
 from sm_tools.repository.core.rust import RUST
 lazy from sm_tools.repository.core.cargo_graph import Graph
 
@@ -313,10 +314,6 @@ def debug_text(path: str, node: Node) -> Iterator[Finding]:
         yield from debug_text(path, child)
 
 
-def test_path(path: str) -> bool:
-    return path.endswith(("/tests.rs", "_tests.rs")) or "/tests/" in path
-
-
 def replay_findings(trees: Mapping[str, Node]) -> Iterator[Finding]:
     replay = FrozenOrderedDict(
         (path, root)
@@ -330,7 +327,7 @@ def replay_findings(trees: Mapping[str, Node]) -> Iterator[Finding]:
     )
     for path, root in replay.items():
         module = path.removesuffix(".rs")
-        if test_path(path) or any(
+        if holds_tests(path) or any(
             module == test or module.startswith(f"{test}/") for test in tested
         ):
             continue
