@@ -205,6 +205,13 @@ def test_run_faults_uses_the_selectable_runner(
     assert calls == [(ROOT, frozen, loaded)]
 
 
+def capturing(frozen: FrozenInputs) -> Callable[[Path], FrozenInputs]:
+    def captured(_root: Path) -> FrozenInputs:
+        return frozen
+
+    return captured
+
+
 def test_build_shares_the_selectable_build_and_replays_nothing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -214,9 +221,6 @@ def test_build_shares_the_selectable_build_and_replays_nothing(
     made = Build(ROOT, ROOT / "replay", {})
     builds: list[Path] = []
     replays: list[int] = []
-
-    def captured(_root: Path) -> FrozenInputs:
-        return frozen
 
     def building[V](
         root: Path,
@@ -237,7 +241,7 @@ def test_build_shares_the_selectable_build_and_replays_nothing(
         replays.append(workers)
         return FrozenList()
 
-    monkeypatch.setattr(check_mutants, "capture", captured)
+    monkeypatch.setattr(check_mutants, "capture", capturing(frozen))
     monkeypatch.setattr(check_mutants, "selectable_build", building)
     monkeypatch.setattr(check_mutants, "replay_selectable", replaying)
     assert check_mutants.faults(("build",), ROOT) == 0
@@ -383,11 +387,8 @@ def test_a_failed_build_names_the_fault_each_error_is_in(
     assert capsys.readouterr().err.splitlines() == [f"{named} (src/lib.rs:1)"]
 
 
-def test_frozen_inputs_preserve_dirty_missing_and_untracked_file_states(
-    tmp_path: Path,
-) -> None:
-    root = tmp_path / "repository"
-    _ = process.checked(("git", "init", "-q", str(root)), cwd=tmp_path)
+def dirty_repository(root: Path, parent: Path) -> tuple[Path, Path, Path]:
+    _ = process.checked(("git", "init", "-q", str(root)), cwd=parent)
     tracked = root / "tracked.rs"
     absent = root / "absent.rs"
     _ = tracked.write_bytes(b"initial\n")
@@ -397,6 +398,27 @@ def test_frozen_inputs_preserve_dirty_missing_and_untracked_file_states(
     absent.unlink()
     untracked = root / "config.toml"
     _ = untracked.write_bytes(b"input\n")
+    return tracked, absent, untracked
+
+
+def refused_then_restored(
+    inputs: FrozenInputs, root: Path, *, path: Path, changed: bytes
+) -> None:
+    original = path.read_bytes() if path.exists() else None
+    _ = path.write_bytes(changed)
+    with pytest.raises(ValueError, match="worktree inputs changed"):
+        _ = inputs.check(root)
+    if original is None:
+        path.unlink()
+    else:
+        _ = path.write_bytes(original)
+
+
+def test_frozen_inputs_preserve_dirty_missing_and_untracked_file_states(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "repository"
+    tracked, absent, untracked = dirty_repository(root, tmp_path)
     inputs = capture(root)
     _ = inputs.check(root)
     for path, changed in (
@@ -405,14 +427,7 @@ def test_frozen_inputs_preserve_dirty_missing_and_untracked_file_states(
         (untracked, b"changed\n"),
         (root / "new.rs", b"new\n"),
     ):
-        original = path.read_bytes() if path.exists() else None
-        _ = path.write_bytes(changed)
-        with pytest.raises(ValueError, match="worktree inputs changed"):
-            _ = inputs.check(root)
-        if original is None:
-            path.unlink()
-        else:
-            _ = path.write_bytes(original)
+        refused_then_restored(inputs, root, path=path, changed=changed)
     untracked.unlink()
     with pytest.raises(ValueError, match="worktree inputs changed"):
         _ = inputs.check(root)

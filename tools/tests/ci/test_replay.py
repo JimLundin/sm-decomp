@@ -126,6 +126,13 @@ def fakes(
     *,
     actual_build: bool = False,
 ) -> Path:
+    log = fake_programs(tmp_path, monkeypatch)
+    fake_transition(log, monkeypatch, transition_status)
+    fake_witnesses(monkeypatch, actual_build=actual_build)
+    return log
+
+
+def fake_programs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     for role in ("replay", "required-witnesses", "cargo"):
         fake = tmp_path / role
         _ = fake.write_text(FAKE)
@@ -148,7 +155,12 @@ def fakes(
     ):
         monkeypatch.setenv(name, value)
     monkeypatch.delenv("SM_BUNDLE", raising=False)
+    return log
 
+
+def fake_transition(
+    log: Path, monkeypatch: pytest.MonkeyPatch, transition_status: int
+) -> None:
     def transition(_root: Path) -> int:
         with log.open("a") as written:
             _ = written.write(f"{TRANSITION_CALL}\n")
@@ -156,6 +168,10 @@ def fakes(
 
     monkeypatch.setattr(check_replay_transition, "check", transition)
 
+
+def fake_witnesses(
+    monkeypatch: pytest.MonkeyPatch, *, actual_build: bool
+) -> None:
     def package(_checkout: Path, _environment: Mapping[str, str]) -> str:
         return "verify"
 
@@ -184,7 +200,6 @@ def fakes(
     else:
         monkeypatch.setattr(replay_selection, "verify_package", package)
     monkeypatch.setattr(witnesses, "job", fake_witness)
-    return log
 
 
 def calls(log: Path) -> FrozenList[FrozenList[str]]:

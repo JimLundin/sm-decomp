@@ -131,6 +131,16 @@ def fixture(
     repo = tmp_path / "repo"
     repo.mkdir()
     seed = tmp_path / "seed"
+    fake_environment(tmp_path, seed, monkeypatch)
+    monkeypatch.chdir(repo)
+    made = Fixture(tmp_path, repo, seed, monkeypatch, capsys)
+    seeded_history(made)
+    return made
+
+
+def fake_environment(
+    tmp_path: Path, seed: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     for name, value in IDENTITY.items():
         monkeypatch.setenv(name, value)
     monkeypatch.setenv("SM_SEED_DIR", str(seed))
@@ -151,8 +161,10 @@ def fixture(
     monkeypatch.setenv("HOME", str(tmp_path))
     (tmp_path / "projects").mkdir()
     monkeypatch.setenv("GH_TOKEN", "set")
-    monkeypatch.chdir(repo)
-    made = Fixture(tmp_path, repo, seed, monkeypatch, capsys)
+
+
+def seeded_history(made: Fixture) -> None:
+    repo, seed = made.repo, made.seed
     _ = made.git("init", "-q", "-b", "main", ".")
     _ = made.git("config", "commit.gpgsign", "false")
     for name, text in SOURCES.items():
@@ -166,7 +178,6 @@ def fixture(
     _ = (repo / "added.rs").write_text("added\n")
     _ = made.git("add", "-A")
     _ = made.git("commit", "-q", "-m", "base")
-    return made
 
 
 def check_lane(
@@ -185,6 +196,17 @@ def check_lane(
     assert linked(built / "deps/x.rlib", seed / "deps/x.rlib") == (
         lane == "linked"
     )
+    assert_unshared(built, seed)
+    rlib = built / "deps/x.rlib"
+    assert newer(path / "changed.rs", rlib), "a changed source looks built"
+    assert newer(path / "added.rs", rlib), "an added source looks built"
+    assert not newer(path / "same.rs", rlib), (
+        "an unchanged source looks changed"
+    )
+    assert not fixture.git("status", "--porcelain", cwd=path)
+
+
+def assert_unshared(built: Path, seed: Path) -> None:
     for lock in LOCKS:
         assert (seed / lock).is_file(), f"the seed's {lock} is missing"
         (built / lock).touch()
@@ -194,13 +216,6 @@ def check_lane(
         assert not linked(built / info, seed / info), f"{info} is shared"
         _ = (built / info).write_text("rewritten\n")
         assert (seed / info).read_text() == "info\n"
-    rlib = built / "deps/x.rlib"
-    assert newer(path / "changed.rs", rlib), "a changed source looks built"
-    assert newer(path / "added.rs", rlib), "an added source looks built"
-    assert not newer(path / "same.rs", rlib), (
-        "an unchanged source looks changed"
-    )
-    assert not fixture.git("status", "--porcelain", cwd=path)
 
 
 def test_an_unbuilt_seed_starts_cold(fixture: Fixture) -> None:

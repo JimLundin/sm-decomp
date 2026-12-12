@@ -280,6 +280,13 @@ def test_the_import_refuses_an_export_whose_git_holds_more_than_a_session_leaves
     found.commit(TRAILER)
     exported = found.lane.export / ".git"
     assert git_breaches(found.lane) == FrozenList()
+    refuses_planted_git_files(found, exported)
+    refuses_foreign_git_config(found, exported)
+    refuses_a_replaced_git_folder(found, exported)
+    refuses_a_nested_git(found)
+
+
+def refuses_planted_git_files(found: Round, exported: Path) -> None:
     for made, said in (
         ("hooks/post-checkout", "is not the empty exported folder"),
         ("info/attributes", "is not the empty exported folder"),
@@ -293,10 +300,16 @@ def test_the_import_refuses_an_export_whose_git_holds_more_than_a_session_leaves
         assert said in found.refusal(), made
         (exported / made).unlink()
     (exported / "hooks/sub").rmdir()
+
+
+def refuses_foreign_git_config(found: Round, exported: Path) -> None:
     config = (exported / "config").read_bytes()
     write(exported, "config", "[core]\n\tfsmonitor = /bin/true\n")
     assert "is not the exported configuration" in found.refusal()
     _ = (exported / "config").write_bytes(config)
+
+
+def refuses_a_replaced_git_folder(found: Round, exported: Path) -> None:
     moved = found.base / "moved-git"
     _ = exported.rename(moved)
     _ = shutil.copytree(moved, exported)
@@ -306,6 +319,9 @@ def test_the_import_refuses_an_export_whose_git_holds_more_than_a_session_leaves
     (exported / "refs/link").symlink_to("/etc")
     assert "is not a file or folder" in found.refusal()
     (exported / "refs/link").unlink()
+
+
+def refuses_a_nested_git(found: Round) -> None:
     for made, folder in (("target/x/.git", True), ("src/.git", False)):
         path = found.lane.export / MODEL / made
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -450,17 +466,7 @@ def test_the_import_commits_the_deny_rows_and_lock_a_round_s_dependencies_need(
     tmp_path: Path,
 ) -> None:
     found = Round(tmp_path)
-    write(
-        found.repo,
-        "Cargo.toml",
-        '[workspace]\nmembers = ["crates/clean/*"]\nresolver = "3"\n\n[workspace.package]\nversion = "0.0.0"\nedition = "2024"\nlicense = "MIT"\npublish = false\n\n[workspace.lints.rust]\nunsafe_code = "forbid"\n',
-    )
-    write(found.repo, DENY, DENY_RULES)
-    for krate in ("types", "world_haze", "../vector_file"):
-        name = krate.removeprefix("../")
-        write(found.repo, f"crates/clean/{krate}/Cargo.toml", manifest(name))
-        write(found.repo, f"crates/clean/{krate}/src/lib.rs", "//! A crate.\n")
-    _ = found.repo_git("add", "-A")
+    trusted_workspace(found)
     _ = found.repo_git("commit", "-q", "-m", "trusted")
     imported = found.found()
     _ = follow_manifests(imported)
@@ -476,6 +482,26 @@ def test_the_import_commits_the_deny_rows_and_lock_a_round_s_dependencies_need(
     write(found.repo, f"{MODEL}/Cargo.toml", depends)
     _ = found.repo_git("commit", "-q", "-am", "applied")
     out = follow_manifests(imported)
+    assert_rows_committed(found, imported, out=out, trusted=trusted)
+
+
+def trusted_workspace(found: Round) -> None:
+    write(
+        found.repo,
+        "Cargo.toml",
+        '[workspace]\nmembers = ["crates/clean/*"]\nresolver = "3"\n\n[workspace.package]\nversion = "0.0.0"\nedition = "2024"\nlicense = "MIT"\npublish = false\n\n[workspace.lints.rust]\nunsafe_code = "forbid"\n',
+    )
+    write(found.repo, DENY, DENY_RULES)
+    for krate in ("types", "world_haze", "../vector_file"):
+        name = krate.removeprefix("../")
+        write(found.repo, f"crates/clean/{krate}/Cargo.toml", manifest(name))
+        write(found.repo, f"crates/clean/{krate}/src/lib.rs", "//! A crate.\n")
+    _ = found.repo_git("add", "-A")
+
+
+def assert_rows_committed(
+    found: Round, imported: Import, *, out: str, trusted: str
+) -> None:
     assert not found.repo_git("status", "--porcelain")
     assert (
         found.repo_git("show", "--name-only", "--format=", "HEAD")

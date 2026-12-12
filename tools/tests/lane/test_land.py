@@ -256,9 +256,7 @@ def test_lands_lanes_and_removes_only_landed_ones(fixture: Fixture) -> None:
     ]
 
 
-def test_a_conflict_stops_and_a_rerun_continues_after_its_resolution(
-    fixture: Fixture,
-) -> None:
+def conflicting_lanes(fixture: Fixture) -> None:
     one = fixture.lane("lane/one", "main", "same.txt")
     _ = (one / "same.txt").write_text("one\n", encoding="utf-8")
     _ = output(one, "commit", "-qam", "one edits")
@@ -269,6 +267,12 @@ def test_a_conflict_stops_and_a_rerun_continues_after_its_resolution(
     _ = output(two, "commit", "-qm", "two adds")
     _ = commit(two, "after.txt")
     _ = output(two, "push", "-q", "origin", "lane/two")
+
+
+def test_a_conflict_stops_and_a_rerun_continues_after_its_resolution(
+    fixture: Fixture,
+) -> None:
+    conflicting_lanes(fixture)
     github = FakeGitHub(fixture.repo)
     code, out = fixture.run_land("conflict", ("lane/one", "lane/two"), github)
     assert code == 2, out

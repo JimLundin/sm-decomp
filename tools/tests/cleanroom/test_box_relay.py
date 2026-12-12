@@ -27,6 +27,7 @@ from sm_tools.cleanroom.shell.box_relay import (
     orphaned,
     refusal,
     relay_for,
+    Server,
     relay_server,
     scan_files,
 )
@@ -380,6 +381,20 @@ def rig(
     api = ThreadingHTTPServer(("127.0.0.1", 0), SeenApi)
     api_port = api.server_port
     monkeypatch.chdir(lane)
+    server = started_relay(lane, api_port, scan=scan)
+    with ThreadPoolExecutor() as pool:
+        _ = pool.submit(api.serve_forever)
+        _ = pool.submit(server.serve_forever)
+        try:
+            yield Rig(api_port, lane, requests)
+        finally:
+            server.shutdown()
+            server.server_close()
+            api.shutdown()
+            api.server_close()
+
+
+def started_relay(lane: Path, api_port: int, *, scan: bool) -> Server:
     settings = {
         "env": {
             "ANTHROPIC_BASE_URL": f"http://127.0.0.1:{api_port}/lms/proxy/anthropic",
@@ -395,17 +410,7 @@ def rig(
     scanning = (str(scanner), str(lane), "crates/clean/a") if scan else None
     relay = relay_for(auth, SOCKET, scanning)
     assert not isinstance(relay, str)
-    server = relay_server(SOCKET, relay)
-    with ThreadPoolExecutor() as pool:
-        _ = pool.submit(api.serve_forever)
-        _ = pool.submit(server.serve_forever)
-        try:
-            yield Rig(api_port, lane, requests)
-        finally:
-            server.shutdown()
-            server.server_close()
-            api.shutdown()
-            api.server_close()
+    return relay_server(SOCKET, relay)
 
 
 @pytest.fixture

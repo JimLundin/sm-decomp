@@ -211,6 +211,38 @@ def started(ordinal: str | None) -> str:
     return f"TIMING replay case={CASE} seconds={seconds:.6f}"
 
 
+def parallel_lines() -> tuple[str, ...]:
+    restored = (started(None), f"RESTORED PASS {CASE}")
+    passed = receipt(outcome("pass"), CASE)
+    difference = receipt(outcome("difference"), CASE)
+    assert passed is not None
+    assert difference is not None
+    digest = passed.digest
+    crash = crash_receipt(CASE, -11).digest
+    return (
+        started(None),
+        f"BASELINE PASS {CASE}",
+        started("1"),
+        f"KILLED kill: {CASE} difference",
+        "SELECTOR OFF fault=kill",
+        *restored,
+        f"RECEIPTS kill {digest} {difference.digest} {digest}",
+        started("2"),
+        f"SURVIVED survivor: {CASE} status=pass exit=0",
+        "SELECTOR OFF fault=survivor",
+        *restored,
+        started("3"),
+        f"INVALID invalid: {CASE} status=unsupported exit=1",
+        "SELECTOR OFF fault=invalid",
+        *restored,
+        started("4"),
+        f"KILLED crash: {CASE} crash exit=-11",
+        "SELECTOR OFF fault=crash",
+        *restored,
+        f"RECEIPTS crash {digest} {crash} {digest}",
+    )
+
+
 def test_parallel_faults_report_each_verdict_whole_in_manifest_order(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -257,35 +289,7 @@ def test_parallel_faults_report_each_verdict_whole_in_manifest_order(
         for line in capsys.readouterr().out.splitlines()
         if not line.startswith("TIMING input-check ")
     )
-    restored = (started(None), f"RESTORED PASS {CASE}")
-    passed = receipt(outcome("pass"), CASE)
-    difference = receipt(outcome("difference"), CASE)
-    assert passed is not None
-    assert difference is not None
-    digest = passed.digest
-    crash = crash_receipt(CASE, -11).digest
-    assert lines == (
-        started(None),
-        f"BASELINE PASS {CASE}",
-        started("1"),
-        f"KILLED kill: {CASE} difference",
-        "SELECTOR OFF fault=kill",
-        *restored,
-        f"RECEIPTS kill {digest} {difference.digest} {digest}",
-        started("2"),
-        f"SURVIVED survivor: {CASE} status=pass exit=0",
-        "SELECTOR OFF fault=survivor",
-        *restored,
-        started("3"),
-        f"INVALID invalid: {CASE} status=unsupported exit=1",
-        "SELECTOR OFF fault=invalid",
-        *restored,
-        started("4"),
-        f"KILLED crash: {CASE} crash exit=-11",
-        "SELECTOR OFF fault=crash",
-        *restored,
-        f"RECEIPTS crash {digest} {crash} {digest}",
-    )
+    assert lines == parallel_lines()
 
 
 def test_a_build_error_names_the_fault_whose_arm_it_is_in() -> None:

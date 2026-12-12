@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-lazy from collections.abc import Mapping
+lazy from collections.abc import Callable, Mapping
 lazy from pathlib import Path
 
 import pytest
@@ -69,16 +69,33 @@ def test_witness_selection_retains_completed_results_and_redacts_output(
     capsys: pytest.CaptureFixture[str],
     case: Case,
 ) -> None:
-    verify = tmp_path / "crates/verify"
-    verify.mkdir(parents=True)
-    _ = (verify / "required-witnesses.toml").write_text(
-        f'group = ["{FIRST}", "{SECOND}"]\n', encoding="utf-8"
-    )
-    binary = tmp_path / "verify"
-    binary.touch()
     commands: list[FrozenList[str]] = []
     built: list[BuildGroup] = []
+    output = tmp_path / "receipt.toml"
+    patch_witnesses(
+        tmp_path, monkeypatch, libtest=fake_libtest(case, commands), built=built
+    )
+    monkeypatch.setenv("SM_RUN_RECEIPT", str(output))
+    assert witnesses.run((case.target,) if case.target else ()) == case.status
+    assert len(built) == 1
+    (job,) = saved_receipt(output).job
+    assert job.outcome == STATUS_OUTCOMES.get(case.status)
+    (digest,) = job.receipts
+    detail = output.with_name("receipt.toml.details") / f"{digest}.toml"
+    contents = detail.read_text(encoding="utf-8")
+    assert (
+        FrozenList(row.outcome for row in witness_detail(detail).witness)
+        == case.outcomes
+    )
+    assert_commands(commands, case)
+    logs = capsys.readouterr()
+    assert "fixture contents" not in contents + logs.out + logs.err
 
+
+type Libtest = Callable[..., process.Finished]
+
+
+def fake_libtest(case: Case, commands: list[FrozenList[str]]) -> Libtest:
     def libtest(
         _binary: Path, _cwd: Path, _environment: Mapping[str, str], *args: str
     ) -> process.Finished:
@@ -103,6 +120,24 @@ def test_witness_selection_retains_completed_results_and_redacts_output(
             b"fixture contents",
         )
 
+    return libtest
+
+
+def patch_witnesses(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    libtest: Libtest,
+    built: list[BuildGroup],
+) -> None:
+    verify = tmp_path / "crates/verify"
+    verify.mkdir(parents=True)
+    _ = (verify / "required-witnesses.toml").write_text(
+        f'group = ["{FIRST}", "{SECOND}"]\n', encoding="utf-8"
+    )
+    binary = tmp_path / "verify"
+    binary.touch()
+
     def build(
         group: BuildGroup, _environment: Mapping[str, str]
     ) -> tuple[Path]:
@@ -116,24 +151,14 @@ def test_witness_selection_retains_completed_results_and_redacts_output(
         assert directory == str(tmp_path)
         return run_process("echo", "revision")
 
-    output = tmp_path / "receipt.toml"
-    monkeypatch.setenv("SM_RUN_RECEIPT", str(output))
     monkeypatch.setattr(witnesses, "ROOT", tmp_path)
     monkeypatch.setattr(witnesses, "workspace_packages", metadata)
     monkeypatch.setattr(witnesses, "libtest", libtest)
     monkeypatch.setattr(engine_runner, "build", build)
     monkeypatch.setattr(run_context, "git", revision)
-    assert witnesses.run((case.target,) if case.target else ()) == case.status
-    assert len(built) == 1
-    (job,) = saved_receipt(output).job
-    assert job.outcome == STATUS_OUTCOMES.get(case.status)
-    (digest,) = job.receipts
-    detail = output.with_name("receipt.toml.details") / f"{digest}.toml"
-    contents = detail.read_text(encoding="utf-8")
-    assert (
-        FrozenList(row.outcome for row in witness_detail(detail).witness)
-        == case.outcomes
-    )
+
+
+def assert_commands(commands: list[FrozenList[str]], case: Case) -> None:
     included = "--include-ignored" if case.target else "--ignored"
     listing, *runs = commands
     assert tuple(listing) == ("--list", included)
@@ -147,8 +172,6 @@ def test_witness_selection_retains_completed_results_and_redacts_output(
     assert sorted(tuple(args) for args in runs) == sorted(
         (name, "--exact", included, "--color", "never") for name in names
     )
-    logs = capsys.readouterr()
-    assert "fixture contents" not in contents + logs.out + logs.err
 
 
 LIBTEST_FAILURE = f"""
