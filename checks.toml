@@ -87,7 +87,7 @@ paths = [
 
 [[suite]]
 name = "copies"
-command = ["cargo", "checks", "copies", "origin/main"]
+command = ["uv", "run", "-q", "--locked", "--project", "tools", "copies", "origin/main"]
 [[suite.when]]
 tier = "commit"
 
@@ -105,7 +105,7 @@ tier = "commit"
 
 [[suite]]
 name = "mechanisms"
-command = ["cargo", "checks", "mechanisms", "origin/main"]
+command = ["uv", "run", "-q", "--locked", "--project", "tools", "mechanisms", "origin/main"]
 [[suite.when]]
 tier = "commit"
 

@@ -95,7 +95,7 @@ pub fn lane_name(domain: &str, role: Role) -> String {
     }
 }
 
-pub const MECHANISMS: &str = "docs/cleanroom/MECHANISMS.md";
+const MECHANISMS: &str = "docs/cleanroom/MECHANISMS.md";
 pub const CLEAN: &str = "crates/clean";
 const SPECS: &str = "docs/behaviours/";
 const VECTORS: &str = "scenarios/vectors/";

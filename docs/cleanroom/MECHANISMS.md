@@ -6,7 +6,7 @@ and their turns are in the area crate `actors`, and who touches whom in `collisi
 in `crates/clean/types`. A screen's fade is rows of the screen's light, a colour cycle is rows
 of the colour effects, and a frame's draws go through the sprite budget. This list names each
 one, what it holds and how a spec states its rows. Every implementer's export carries it, and
-`cargo checks mechanisms` holds it to the modules of `types`, `render`, `actors` and
+the `mechanisms` suite holds it to the modules of `types`, `render`, `actors` and
 `collision`.
 
 ## Building with a mechanism
