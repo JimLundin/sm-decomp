@@ -1,0 +1,1 @@
+python unused-tests tools/tests/cleanroom/test_box.py::test_python_3_12_imports_the_box_without_site_packages
