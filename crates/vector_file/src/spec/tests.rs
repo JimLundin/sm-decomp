@@ -39,40 +39,30 @@ A section: its heading has no kind line.
 - checked: constructed.
 ";
 
-fn entry(id: &str, summary: &str, kinds: &[Kind], switch: Switch, checked: Checked) -> Entry {
-    Entry {
-        id: id.to_owned(),
-        summary: summary.to_owned(),
-        kinds: kinds.to_vec(),
-        switch,
-        checked,
-    }
-}
-
 #[test]
 fn an_entry_is_a_heading_with_a_kind_line() {
     let expected = vec![
-        entry(
-            "DoorOpens",
-            "The door opens when she shoots it, and stays open.",
-            &[Kind::Mechanic],
-            Switch::Fixed,
-            Checked::ByVectors,
-        ),
-        entry(
-            "LateFrame",
-            "The frame after a load is late.",
-            &[Kind::Mechanic, Kind::Quirk],
-            Switch::Parameter,
-            Checked::OriginalOnly,
-        ),
-        entry(
-            "SoundCue",
-            "A cue plays.",
-            &[Kind::Timing, Kind::Output],
-            Switch::Fixed,
-            Checked::ByVectors,
-        ),
+        Entry {
+            id: "DoorOpens".to_owned(),
+            summary: "The door opens when she shoots it, and stays open.".to_owned(),
+            kinds: vec![Kind::Mechanic],
+            switch: Switch::Fixed,
+            checked: Checked::ByVectors,
+        },
+        Entry {
+            id: "LateFrame".to_owned(),
+            summary: "The frame after a load is late.".to_owned(),
+            kinds: vec![Kind::Mechanic, Kind::Quirk],
+            switch: Switch::Parameter,
+            checked: Checked::OriginalOnly,
+        },
+        Entry {
+            id: "SoundCue".to_owned(),
+            summary: "A cue plays.".to_owned(),
+            kinds: vec![Kind::Timing, Kind::Output],
+            switch: Switch::Fixed,
+            checked: Checked::ByVectors,
+        },
     ];
     assert_eq!(entries(SPEC), Ok(expected));
 }
@@ -180,10 +170,7 @@ fn every_behaviour_spec_reads() {
     for file in fs::read_dir(&folder).unwrap() {
         let path = file.unwrap().path();
         let name = path.file_name().unwrap().to_string_lossy().into_owned();
-        if name
-            .strip_suffix(".md")
-            .is_none_or(|domain| domain.contains('.'))
-        {
+        if !matches!(name.strip_suffix(".md"), Some(domain) if !domain.contains('.')) {
             continue;
         }
         let found = entries(&fs::read_to_string(&path).unwrap());

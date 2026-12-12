@@ -18,7 +18,11 @@ macro_rules! fixed_length {
         impl $name {
             #[must_use]
             pub fn new(values: Vec<$value>) -> Option<Self> {
-                (values.len() == $len).then_some(Self(values))
+                if values.len() == $len {
+                    Some(Self(values))
+                } else {
+                    None
+                }
             }
 
             #[must_use]

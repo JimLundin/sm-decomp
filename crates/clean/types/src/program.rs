@@ -161,20 +161,26 @@ pub fn run<'p, F: Family>(
 }
 
 impl<'p, F: Family> Walk<'p, F> {
+    const fn cursor(&self, at: At, hold: Frames) -> Cursor {
+        Cursor {
+            at,
+            hold,
+            counter: self.counter,
+        }
+    }
+
     fn from(mut self, mut at: StepIndex, owner: &mut impl Owner<F>) -> Ran<'p, F> {
         let after = loop {
             let program = self.program;
             let first_time = self.reached.insert((at, self.counter));
             let step = program.0.get(at.0).filter(|_| first_time);
-            match step.map_or(Went::Ends, |step| self.take(step, at, owner)) {
+            let went = match step {
+                Some(step) => self.take(step, at, owner),
+                None => Went::Ends,
+            };
+            match went {
                 Went::To(next) => at = next,
-                Went::Holds(stands, hold) => {
-                    break Some(Cursor {
-                        at: stands,
-                        hold,
-                        counter: self.counter,
-                    });
-                }
+                Went::Holds(stands, hold) => break Some(self.cursor(stands, hold)),
                 Went::Ends => break None,
             }
         };

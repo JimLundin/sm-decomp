@@ -62,8 +62,7 @@ fn lean_tier(root: &Path, row: &Row, frames: u64) -> std::io::Result<()> {
     );
     for number in 0..frames {
         let offset = records.len();
-        let whole = usize::try_from(number)
-            .is_ok_and(|position| position.is_multiple_of(lean::KEY_INTERVAL));
+        let whole = matches!(usize::try_from(number), Ok(position) if position.is_multiple_of(lean::KEY_INTERVAL));
         lean::encode(&frame(number), &mut memories, whole, &mut records);
         let length = records.len().saturating_sub(offset);
         let _ = writeln!(index, "{number} {offset} {length} V");

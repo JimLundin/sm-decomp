@@ -215,7 +215,9 @@ impl Writer<'_> {
 
     fn seq16(&mut self, words: &[u16]) {
         self.len(words.len());
-        words.iter().for_each(|&word| self.u16(word));
+        for &word in words {
+            self.u16(word);
+        }
     }
 
     fn option<T: ?Sized>(&mut self, value: Option<&T>, write: impl FnOnce(&mut Self, &T)) {
@@ -246,9 +248,9 @@ impl Writer<'_> {
             p,
             emulation,
         } = *cpu;
-        [a, x, y, s, pc, d]
-            .into_iter()
-            .for_each(|word| self.u16(word));
+        for word in [a, x, y, s, pc, d] {
+            self.u16(word);
+        }
         self.bytes(&[k, db, p]);
         self.bool(emulation);
     }
@@ -284,13 +286,13 @@ impl Writer<'_> {
         self.bytes(&[inidisp, obsel, bgmode, mosaic]);
         self.bytes(&bg_sc);
         self.bytes(&[bg12nba, bg34nba]);
-        bg_scroll
-            .as_flattened()
-            .iter()
-            .for_each(|&scroll| self.u16(scroll));
+        for &scroll in bg_scroll.as_flattened() {
+            self.u16(scroll);
+        }
         self.u8(m7sel);
-        m7.iter()
-            .for_each(|&value| self.bytes(&value.to_le_bytes()));
+        for value in m7 {
+            self.bytes(&value.to_le_bytes());
+        }
         self.bytes(&window_select);
         self.bytes(&window_positions);
         self.bytes(&[wbglog, wobjlog]);

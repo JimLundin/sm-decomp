@@ -45,7 +45,9 @@ pub fn encode(record: &FrameRecord, memories: &mut Memories, whole: bool, out: &
     codec::encode(&rest, &mut rest_bytes);
     push_len(out, rest_bytes.len());
     out.extend_from_slice(&rest_bytes);
-    lengths.iter().for_each(|&length| push_len(out, length));
+    for &length in &lengths {
+        push_len(out, length);
+    }
     if changes {
         let runs = runs(&memories.image, &image);
         push_len(out, runs.len());
@@ -75,7 +77,8 @@ fn runs(old: &[u8], new: &[u8]) -> Vec<core::ops::Range<usize>> {
         .iter()
         .zip(new)
         .enumerate()
-        .filter_map(|(at, (was, is))| (was != is).then_some(at));
+        .filter(|(_, (was, is))| was != is)
+        .map(|(at, _)| at);
     for at in changed {
         match runs.last_mut() {
             Some(run) if at.saturating_sub(run.end) < RUN_HEADER => run.end = at.saturating_add(1),

@@ -129,10 +129,8 @@ struct Records {
 
 impl Records {
     fn read_bytes(&mut self, entry: &Entry, bytes: &mut Vec<u8>) -> Result<(), CacheError> {
-        let within = entry
-            .offset
-            .checked_add(entry.length)
-            .is_some_and(|end| end <= self.length);
+        let within =
+            matches!(entry.offset.checked_add(entry.length), Some(end) if end <= self.length);
         let start = u64::try_from(entry.offset)
             .ok()
             .filter(|_| within)
@@ -210,10 +208,7 @@ fn parse_index(path: &Path, text: &str) -> Result<Index, CacheError> {
         };
         match key {
             "" if line == LEAN_HEAD => Ok(line.to_owned()),
-            "" if LEAN_HEAD
-                .rsplit_once(' ')
-                .is_some_and(|(layout, _)| line.starts_with(layout)) =>
-            {
+            "" if matches!(LEAN_HEAD.rsplit_once(' '), Some((layout, _)) if line.starts_with(layout)) => {
                 Err(CacheError::OlderFormat(path.to_owned()))
             }
             "" => Err(malformed()),

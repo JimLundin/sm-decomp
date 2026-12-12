@@ -133,20 +133,22 @@ fn program_o() -> Vec<Step<Letters>> {
     vec![show('A', 3), own(), repeat(0, 2), show('B', 2)]
 }
 
-fn case(
-    steps: Vec<Step<Letters>>,
-    cursor: Cursor,
-    mut owner: Answering,
+struct Expected<'h> {
     after: Option<Cursor>,
-    expected: &[Handed],
+    handed: &'h [Handed],
     carried_out: u32,
-) {
+}
+
+fn case(steps: Vec<Step<Letters>>, cursor: Cursor, mut owner: Answering, expected: &Expected<'_>) {
     let program = Program(steps);
     let ran = run(cursor, &program, &mut owner);
-    assert_eq!(ran.after, after, "the cursor after");
+    assert_eq!(ran.after, expected.after, "the cursor after");
     let given: Vec<Handed> = ran.handed.iter().map(handed).collect();
-    assert_eq!(given, expected, "what was handed out");
-    assert_eq!(owner.carried_out, carried_out, "times own was carried out");
+    assert_eq!(given, expected.handed, "what was handed out");
+    assert_eq!(
+        owner.carried_out, expected.carried_out,
+        "times own was carried out"
+    );
 }
 
 #[test]
@@ -155,9 +157,11 @@ fn pr_go_on() {
         vec![show('A', 2), goto(0)],
         on(0, 1, Some(1)),
         any(),
-        Some(on(0, 2, Some(1))),
-        &[Handed::Show('A', 0)],
-        0,
+        &Expected {
+            after: Some(on(0, 2, Some(1))),
+            handed: &[Handed::Show('A', 0)],
+            carried_out: 0,
+        },
     );
 }
 
@@ -167,15 +171,26 @@ fn pr_go_on_past_end() {
         vec![show('A', 1), goto(5)],
         on(0, 1, None),
         any(),
-        None,
-        &[],
-        0,
+        &Expected {
+            after: None,
+            handed: &[],
+            carried_out: 0,
+        },
     );
 }
 
 #[test]
 fn pr_past_last() {
-    case(vec![show('A', 1)], on(0, 1, None), any(), None, &[], 0);
+    case(
+        vec![show('A', 1)],
+        on(0, 1, None),
+        any(),
+        &Expected {
+            after: None,
+            handed: &[],
+            carried_out: 0,
+        },
+    );
 }
 
 #[test]
@@ -184,9 +199,11 @@ fn pr_never_holds() {
         vec![show('A', 1), goto(2), goto(1)],
         on(0, 1, None),
         any(),
-        None,
-        &[],
-        0,
+        &Expected {
+            after: None,
+            handed: &[],
+            carried_out: 0,
+        },
     );
 }
 
@@ -196,9 +213,11 @@ fn pr_repeat_starts() {
         program_r(),
         on(0, 1, None),
         any(),
-        Some(on(0, 1, Some(2))),
-        &[Handed::Signal('s'), Handed::Show('A', 0)],
-        0,
+        &Expected {
+            after: Some(on(0, 1, Some(2))),
+            handed: &[Handed::Signal('s'), Handed::Show('A', 0)],
+            carried_out: 0,
+        },
     );
 }
 
@@ -208,9 +227,11 @@ fn pr_repeat_again() {
         program_r(),
         on(0, 1, Some(2)),
         any(),
-        Some(on(0, 1, Some(1))),
-        &[Handed::Signal('s'), Handed::Show('A', 0)],
-        0,
+        &Expected {
+            after: Some(on(0, 1, Some(1))),
+            handed: &[Handed::Signal('s'), Handed::Show('A', 0)],
+            carried_out: 0,
+        },
     );
 }
 
@@ -220,9 +241,11 @@ fn pr_repeat_last() {
         program_r(),
         on(0, 1, Some(1)),
         any(),
-        Some(on(3, 4, None)),
-        &[Handed::Signal('s'), Handed::Show('B', 3)],
-        0,
+        &Expected {
+            after: Some(on(3, 4, None)),
+            handed: &[Handed::Signal('s'), Handed::Show('B', 3)],
+            carried_out: 0,
+        },
     );
 }
 
@@ -232,9 +255,11 @@ fn pr_repeat_once() {
         vec![show('A', 1), repeat(0, 1), show('B', 4)],
         on(0, 1, None),
         any(),
-        Some(on(2, 4, None)),
-        &[Handed::Show('B', 2)],
-        0,
+        &Expected {
+            after: Some(on(2, 4, None)),
+            handed: &[Handed::Show('B', 2)],
+            carried_out: 0,
+        },
     );
 }
 
@@ -244,9 +269,11 @@ fn pr_repeat_no_hold() {
         vec![show('A', 1), repeat(1, 65_535), show('B', 2)],
         on(0, 1, None),
         any(),
-        Some(on(2, 2, None)),
-        &[Handed::Show('B', 2)],
-        0,
+        &Expected {
+            after: Some(on(2, 2, None)),
+            handed: &[Handed::Show('B', 2)],
+            carried_out: 0,
+        },
     );
 }
 
@@ -256,9 +283,11 @@ fn pr_spawn() {
         vec![show('A', 1), spawn(), show('B', 2)],
         on(0, 1, None),
         any(),
-        Some(on(2, 2, None)),
-        &[Handed::Spawn('x'), Handed::Show('B', 2)],
-        0,
+        &Expected {
+            after: Some(on(2, 2, None)),
+            handed: &[Handed::Spawn('x'), Handed::Show('B', 2)],
+            carried_out: 0,
+        },
     );
 }
 
@@ -268,9 +297,11 @@ fn pr_own_next() {
         program_o(),
         on(0, 1, Some(1)),
         answering(Flow::Next),
-        Some(on(3, 2, None)),
-        &[Handed::Show('B', 3)],
-        1,
+        &Expected {
+            after: Some(on(3, 2, None)),
+            handed: &[Handed::Show('B', 3)],
+            carried_out: 1,
+        },
     );
 }
 
@@ -280,9 +311,11 @@ fn pr_own_goto() {
         program_o(),
         on(0, 1, None),
         answering(Flow::Goto(StepIndex(3))),
-        Some(on(3, 2, None)),
-        &[Handed::Show('B', 3)],
-        1,
+        &Expected {
+            after: Some(on(3, 2, None)),
+            handed: &[Handed::Show('B', 3)],
+            carried_out: 1,
+        },
     );
 }
 
@@ -292,9 +325,11 @@ fn pr_own_hold() {
         program_o(),
         on(0, 1, Some(1)),
         answers(Some(Flow::Hold(frames(5))), Holds::Twice),
-        Some(on(1, 5, Some(1))),
-        &[],
-        1,
+        &Expected {
+            after: Some(on(1, 5, Some(1))),
+            handed: &[],
+            carried_out: 1,
+        },
     );
 }
 
@@ -304,9 +339,11 @@ fn pr_own_hold_counts() {
         program_o(),
         on(1, 5, Some(1)),
         any(),
-        Some(on(1, 4, Some(1))),
-        &[],
-        0,
+        &Expected {
+            after: Some(on(1, 4, Some(1))),
+            handed: &[],
+            carried_out: 0,
+        },
     );
 }
 
@@ -316,9 +353,11 @@ fn pr_own_stay() {
         program_o(),
         on(0, 1, Some(1)),
         answering(Flow::Stay),
-        Some(before(1, 1, Some(1))),
-        &[],
-        1,
+        &Expected {
+            after: Some(before(1, 1, Some(1))),
+            handed: &[],
+            carried_out: 1,
+        },
     );
 }
 
@@ -328,9 +367,11 @@ fn pr_own_stay_again() {
         program_o(),
         before(1, 1, Some(1)),
         answering(Flow::Next),
-        Some(on(3, 2, None)),
-        &[Handed::Show('B', 3)],
-        1,
+        &Expected {
+            after: Some(on(3, 2, None)),
+            handed: &[Handed::Show('B', 3)],
+            carried_out: 1,
+        },
     );
 }
 
@@ -340,9 +381,11 @@ fn pr_own_end() {
         program_o(),
         on(0, 1, Some(1)),
         answering(Flow::End),
-        None,
-        &[],
-        1,
+        &Expected {
+            after: None,
+            handed: &[],
+            carried_out: 1,
+        },
     );
 }
 
@@ -352,9 +395,11 @@ fn pr_hold_by_owner() {
         vec![show('A', 1), show('B', 3)],
         on(0, 1, None),
         answers(None, Holds::Twice),
-        Some(on(1, 6, None)),
-        &[Handed::Show('B', 1)],
-        0,
+        &Expected {
+            after: Some(on(1, 6, None)),
+            handed: &[Handed::Show('B', 1)],
+            carried_out: 0,
+        },
     );
 }
 
@@ -364,9 +409,11 @@ fn pr_before_counts() {
         vec![signal(), show('A', 2)],
         before(1, 3, None),
         any(),
-        Some(before(1, 2, None)),
-        &[],
-        0,
+        &Expected {
+            after: Some(before(1, 2, None)),
+            handed: &[],
+            carried_out: 0,
+        },
     );
 }
 

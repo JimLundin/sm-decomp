@@ -36,6 +36,9 @@ pedantic = { level = "deny", priority = -1 }
 nursery = { level = "deny", priority = -1 }
 # Error contracts belong in the design or behaviour docs under K10.
 missing_errors_doc = "allow"
+# These two suggest `map_or`, which the standards' clippy config disallows for a `match` or an `if`.
+option_if_let_else = "allow"
+map_unwrap_or = "allow"
 unwrap_used = "deny"
 expect_used = "deny"
 panic = "deny"

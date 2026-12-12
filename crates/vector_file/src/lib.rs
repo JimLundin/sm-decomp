@@ -16,14 +16,12 @@ pub fn read(domain: &str) -> Result<String, String> {
 }
 
 fn path(chosen: Option<OsString>, domain: &str) -> PathBuf {
-    chosen.map_or_else(
-        || {
-            Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("../../scenarios/vectors")
-                .join(format!("{domain}.toml"))
-        },
-        PathBuf::from,
-    )
+    match chosen {
+        Some(file) => PathBuf::from(file),
+        None => Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../scenarios/vectors")
+            .join(format!("{domain}.toml")),
+    }
 }
 
 #[cfg(test)]

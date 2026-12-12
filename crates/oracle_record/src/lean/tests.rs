@@ -63,7 +63,10 @@ fn a_chain_decodes_to_its_records() {
         let decoded = decode(bytes, &mut memories);
         assert_eq!(decoded.map(|decoded| same(&decoded, record)), Ok(true));
     }
-    let whole = encoded.first().map_or(0, Vec::len);
+    let whole = match encoded.first() {
+        Some(first) => first.len(),
+        None => 0,
+    };
     assert!(
         encoded
             .iter()

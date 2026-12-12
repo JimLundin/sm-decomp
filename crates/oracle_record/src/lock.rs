@@ -63,9 +63,10 @@ impl TryFrom<&str> for Sha256 {
 
 impl fmt::Display for Sha256 {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.0
-            .iter()
-            .try_for_each(|byte| write!(formatter, "{byte:02x}"))
+        for byte in &self.0 {
+            write!(formatter, "{byte:02x}")?;
+        }
+        Ok(())
     }
 }
 
@@ -323,6 +324,36 @@ fn inline_section(line: usize, key: &str, value: Value) -> Result<Section, LockE
     Ok(section)
 }
 
+fn file_line(
+    parsed: Option<Line>,
+    number: usize,
+    head: &mut Section,
+    rows: &mut Vec<Section>,
+) -> Result<(), LockError> {
+    match parsed {
+        None => Ok(()),
+        Some(Line::ArrayHead(name)) if name == "row" => {
+            rows.push(Section::new(number));
+            Ok(())
+        }
+        Some(Line::ArrayHead(name)) => Err(LockError {
+            line: number,
+            kind: ErrorKind::UnknownSection(name),
+        }),
+        Some(Line::Pair { key, value }) => rows.last_mut().unwrap_or(head).push(number, key, value),
+    }
+}
+
+fn unique(parsed: &[Row], row: Row, line: usize) -> Result<Row, LockError> {
+    if parsed.iter().any(|known| known.id == row.id) {
+        return Err(LockError {
+            line,
+            kind: ErrorKind::DuplicateRow(row.id),
+        });
+    }
+    Ok(row)
+}
+
 fn header(mut section: Section) -> Result<Header, LockError> {
     let format = section.required("format", integer)?;
     if format != FORMAT {
@@ -386,33 +417,13 @@ impl Lock {
         for (index, source) in text.lines().enumerate() {
             let number = index.saturating_add(1);
             let parsed = text::line(source).map_err(|kind| LockError { line: number, kind })?;
-            match parsed {
-                None => {}
-                Some(Line::ArrayHead(name)) if name == "row" => rows.push(Section::new(number)),
-                Some(Line::ArrayHead(name)) => {
-                    return Err(LockError {
-                        line: number,
-                        kind: ErrorKind::UnknownSection(name),
-                    });
-                }
-                Some(Line::Pair { key, value }) => {
-                    rows.last_mut()
-                        .unwrap_or(&mut head)
-                        .push(number, key, value)?;
-                }
-            }
+            file_line(parsed, number, &mut head, &mut rows)?;
         }
         let header = header(head)?;
         let mut parsed: Vec<Row> = Vec::with_capacity(rows.len());
         for section in rows {
             let line = section.line;
-            let row = row(section)?;
-            if parsed.iter().any(|known| known.id == row.id) {
-                return Err(LockError {
-                    line,
-                    kind: ErrorKind::DuplicateRow(row.id),
-                });
-            }
+            let row = unique(&parsed, row(section)?, line)?;
             parsed.push(row);
         }
         Ok(Self {
