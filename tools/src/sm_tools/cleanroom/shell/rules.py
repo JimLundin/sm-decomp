@@ -10,7 +10,6 @@ from sm_tools.cleanroom.core.lexicon import Lexicon, parse_lexicon
 from sm_tools.cleanroom.core.scan import Finding as ScanFinding
 from sm_tools.cleanroom.core.scan import must_decode, scan, utf8
 from sm_tools.repository.core import cargo_manifest
-from sm_tools.repository.core.cargo_deny import DenyRow, deny_rows
 from sm_tools.shell.repository_data import RepositoryDataError, model_crates
 
 LEXICON = Path("tools/cleanroom/scan_lexicon")
@@ -55,10 +54,6 @@ def manifest(path: Path) -> cargo_manifest.Manifest:
 def workspace(path: Path) -> cargo_manifest.WorkspaceTable:
     text = read(path) if path.is_file() else ""
     return decoded(path, cargo_manifest.workspace, text)
-
-
-def deny(path: Path) -> FrozenList[DenyRow]:
-    return FrozenList(decoded(path, deny_rows, read(path)))
 
 
 def load_policy(trusted: Path) -> rules.Policy:

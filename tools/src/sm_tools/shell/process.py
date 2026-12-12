@@ -63,19 +63,6 @@ def inherited(command: Sequence[str]) -> int:
     return subprocess.run(command, check=False).returncode
 
 
-def redirected(
-    command: Sequence[str], stdin: Path, stdout: Path, log: Path
-) -> int:
-    with (
-        stdin.open("rb") as source,
-        stdout.open("wb") as output,
-        log.open("wb") as errors,
-    ):
-        return subprocess.run(
-            command, stdin=source, stdout=output, stderr=errors, check=False
-        ).returncode
-
-
 @contextmanager
 def running(command: Sequence[str], log: Path) -> Generator[None]:
     with log.open("wb") as errors:

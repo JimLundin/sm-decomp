@@ -1,4 +1,4 @@
-# Clean crates and isolated exports use these test allowances and structural limits.
+# Clean crates use these test allowances and structural limits.
 # Tests may unwrap, expect, panic and index (the project's testing principle). These only loosen
 # lints that the new crates deny through [workspace.lints].
 allow-expect-in-tests = true

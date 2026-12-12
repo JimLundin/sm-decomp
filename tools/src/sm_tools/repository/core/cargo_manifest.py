@@ -1,5 +1,4 @@
 from dataclasses import dataclass
-from typing import Literal
 lazy from collections.abc import Iterator, Mapping, Sequence
 
 import msgspec
@@ -125,40 +124,3 @@ def workspace(text: str) -> WorkspaceTable:
 
 def lint_level(value: str | LintLevel) -> str:
     return value if isinstance(value, str) else value.level
-
-
-class Package(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
-    edition: str
-    license: str
-    publish: bool
-    version: str
-
-
-class ExportedDependency(msgspec.Struct, frozen=True, rename="kebab"):
-    default_features: bool | None = None
-    features: Sequence[str] | None = None
-    package: str | None = None
-    version: str | None = None
-
-
-type Level = Literal["allow", "expect", "warn", "deny", "forbid"]
-
-
-class PrioritisedLint(msgspec.Struct, frozen=True):
-    level: Level
-    priority: int | None = None
-
-
-class ExportedWorkspace(msgspec.Struct, frozen=True):
-    resolver: str
-    package: Package
-    dependencies: Mapping[str, str | ExportedDependency]
-    lints: Mapping[str, Mapping[str, Level | PrioritisedLint]]
-
-
-class ExportedRoot(msgspec.Struct, frozen=True):
-    workspace: ExportedWorkspace
-
-
-def exported_workspace(text: str) -> ExportedWorkspace:
-    return msgspec.toml.decode(text, type=ExportedRoot, strict=True).workspace

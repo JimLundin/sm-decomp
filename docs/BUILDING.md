@@ -166,7 +166,7 @@ CI runs on Ubuntu 24.04. The following setup also supports local builds and repl
 **Tools.** Install rustup; the first `cargo` in the checkout installs the channel and
 components of `rust-toolchain.toml` (`rustup show` does it at once). Install a C toolchain
 (`build-essential`), git, [uv](https://docs.astral.sh/uv/) at the standards' `UV` pin,
-Python 3.12 or later as `/usr/bin/python3`, which runs the confined box's first process, the
+Python 3.12 or later as `/usr/bin/python3`, the
 [Claude Code CLI](https://docs.claude.com/en/docs/claude-code) as
 `claude` on `PATH`, `gh` logged in (`gh auth login`), `openssl` and `xz-utils`, `cargo-deny`
 0.22.0, which the `deny` suite runs, `cargo-nextest` at the standards' `NEXTEST` pin, which runs
@@ -227,39 +227,18 @@ it holds. `worktree add --issue N` claims the issue the lane works on
 **The seed** is the warm build new lanes start from: `uv run --locked --project tools worktree seed`
 once, and again after big landings ([lane](../.agents/skills/lane/SKILL.md#resources)).
 
-**The clean room.** `cleanroom` below is `uv run --locked --project tools cleanroom`.
-`cleanroom export` writes exports under `$CLEANROOM_ROOT` (default `/cleanroom`, outside the
-home), and `cleanroom run` starts a session on one in a box: a docker container from the image
-`sm-cleanroom-root:1`, with no network, whose file system holds the export, a temporary `/tmp`, and
-read-only `/usr`, toolchain, CLI, the tools project's Python and the modules `cleanroom test`
-imports, with the files it reads. The session needs an API key: `ANTHROPIC_API_KEY` in the
-environment, an `apiKeyHelper` or `ANTHROPIC_*` lines in `~/.claude/settings.json`, or a settings
-file named by `CLEANROOM_AUTH`. A relay outside the box adds it to each request, so it never enters
-the box. The relay is the tools project's `box-relay`, which the tool runs on the tools project's
-Python. The box's first process is `tools/src/sm_tools/cleanroom/shell/box.py`, which the host's
-`/usr/bin/python3` runs inside it.
+**The clean room.** A confined session runs Claude Code with Bash sandboxing, which needs
+bubblewrap and socat (`sudo apt-get install bubblewrap socat`). On Ubuntu 24.04, AppArmor stops
+bubblewrap until it has a profile; Claude Code's
+[sandbox troubleshooting](https://code.claude.com/docs/en/sandbox-troubleshooting) gives the
+profile for `/etc/apparmor.d/bwrap`. `bwrap --ro-bind / / --unshare-user --unshare-net true`
+exits 0 once the sandbox can start. The settings `cleanroom launch` writes refuse to start a
+session without it ([PROCESS](cleanroom/PROCESS.md#the-deny-list)).
 
 Rebuild the salted scanner data with
 `uv run --locked --project tools cleanroom lexicon LOGS_DIR... -- ROUTES`.
 
-### Before any confined session on the box
-
-- **The exports' root is outside the home.** Make `/cleanroom` once, owned by you and private
-  (`sudo install -d -o "$USER" -m 700 /cleanroom`). The tool refuses a root under the home:
-  host tools run git in the repositories they find there (VS Code's source control runs
-  `git status` in every repository under its workspace, with the repository's own
-  configuration), and the session writes the export. For the same reason, don't open
-  `/cleanroom` in VS Code or run git there yourself; `cleanroom import` reads an export
-  through a mirror of its objects alone.
-- **Docker runs as you.** `docker info` works without `sudo` (your user is in the `docker`
-  group). The box needs nothing else changed on the host.
-- **The box is proven.**
-  `uv run --locked --project tools pytest -m slow tools/tests/cleanroom/test_run.py` runs the
-  box on a probe export: it reads the export and nothing beside it, the checkout or the decode
-  notes. The Python gate leaves slow tests out, so run it after a change to the box. Before each
-  round the root runs `cleanroom run --probe DOMAIN` on the real export and CLI.
-
-### First run on the box
+### First run
 
 1. The two runners above pass, and `uv run --locked --project tools pytest tools/tests/lane`
    passes.

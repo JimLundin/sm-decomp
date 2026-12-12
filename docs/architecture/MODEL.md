@@ -116,8 +116,8 @@ Jim's decisions, 2026-11-12, on the review of the project's direction:
     follows each behaviour round (Jim, 2026-11-28): before a domain's next behaviour round, the
     shape findings queued for it that remove code run as a cut round, or its queue says why none
     is due.
-20. **A round's fixed cost is cut where automation already holds the barrier.** The export,
-    the box, the scans and the code rules hold the clean room on every round. The
+20. **A round's fixed cost is cut where automation already holds the barrier.** The confined
+    sessions' deny rules, the scans and the code rules hold the clean room on every round. The
     adversary gates a domain's first spec, and later a spec delta that adds a mechanism (a
     new table, interpreter or kind of state) or crosses into another domain; any other
     amendment goes on the round gate's review. The blind review runs on a domain's first
@@ -316,9 +316,9 @@ Jim's decisions, 2026-11-12, on the review of the project's direction:
     indexed replay as the proof stand too. Hiding the clean crates from each other bought no
     protection, since they hold nothing of the original, and cost the copies decision 42
     repaired. So:
-    - **The export is the whole clean workspace.** The implementer receives every crate under
+    - **The implementer reads the whole clean workspace.** The implementer reads every crate under
       `crates/clean`, `vector_file`, every behaviour spec and every vector file; the blind
-      reviewer receives the same without the specs. Nothing derived from the original enters:
+      reviewer reads the same without the specs. Nothing derived from the original enters:
       no decode notes, gaps notes, bank logs, records, `verify`, `import`, `data` or `game`.
     - **A round works in an area crate.** The area crates are the crates of `crates/clean`
       but `types`; `actors` and `collision` join them when their design is approved. A domain
@@ -348,9 +348,8 @@ Jim's decisions, 2026-11-12, on the review of the project's direction:
       never an enum's declaration order. Two types with one meaning keep one variant order.
     - **Nothing domain-specific in `types`.** `types` holds what at least two area crates read.
       A domain's State, Rules and content types live with the domain.
-    - **The room runs the clean crates' checks.** The implementer's check in the export runs
-      what CI runs on the clean crates short of replay, and spec source references are checked,
-      not hand-kept.
+    - **The root runs the clean crates' checks** on the implementer's branch: the code rules,
+      the scan and Clippy over every clean crate.
     - **Duplication is measured each round.** The round gate measures duplication in the clean
       crates against the round's base, and a round may not raise it.
     - **The order.** A mechanism that `main` holds two or more copies of comes before a
@@ -453,8 +452,8 @@ rule).
 ## 4. Gates and lints
 
 `cleanroom check` (tools/src/sm_tools/cleanroom) applies the gates and lints to the clean
-crates; the crate rules, `cleanroom test` in the box and the import run it. Test code is
-`#[cfg(test)]` items, `tests` directories and `tests.rs` files.
+crates; the `clean-room` suite and the root's check of a confined session's branch run it. Test code
+is `#[cfg(test)]` items, `tests` directories and `tests.rs` files.
 
 A clean crate's `include_str!` takes only its domain's spec and the clean crates' sources, and
 `include!` takes nothing. Its vector test reads the vector file when it runs, through
@@ -495,11 +494,11 @@ workspace = true` is present, without which clippy stops applying the workspace 
   `cleanroom check`'s L2 exempts the same values.
 - **Gates** are hard ceilings on the clean crates.
   - **G5, the clean room's clippy configuration** (`crates/clean/.clippy.toml`, which
-    `cleanroom export` copies to the same place and the trunk's gate and CI's rust job run on its
-    clean crates): at most one `bool` parameter (`max-fn-params-bools = 1`), no block nested 5
-    deep (`excessive_nesting`, denied in `[workspace.lints]` and off wherever no threshold is
-    set), cognitive complexity at most 15. `too-many-arguments-threshold` stays at 7: a lower
-    one would make a struct of the arguments a compliance tool.
+    the trunk's gate and CI's rust job run on its clean crates): at most one `bool` parameter
+    (`max-fn-params-bools = 1`), no block nested 5 deep (`excessive_nesting`, denied in
+    `[workspace.lints]` and off wherever no threshold is set), cognitive complexity at most 15.
+    `too-many-arguments-threshold` stays at 7: a lower one would make a struct of the arguments a
+    compliance tool.
   - **G7, `layering`** (`cleanroom check`, over a crate's library sources together): a
     crate's modules name each other in one direction only. A file's module is its path; a
     reference is a path through `crate::`, `super::`, `self::` or a child module's name, `use`
@@ -558,34 +557,23 @@ and everything an implementer will see, and tries to prove a leak; it succeeds b
 It gates when decision 20 says. A leak it finds stops the work until it is removed; a reduced
 leak is not a fixed one.
 
-**The clean room is enforced by construction, not by trust (Jim, 2026-11-07).** Every worktree
-shares one object store and every ref, so a sparse checkout is not enough. So:
-- **The implementer works in an export,** not a worktree: a fresh repository of one commit that
-  `cleanroom export` builds with `git archive` from a fixed list. The list is the clean workspace
-  decision 43 names, with [DESIGN](../cleanroom/DESIGN.md), MECHANISMS and the implementer skill;
-  [PROCESS](../cleanroom/PROCESS.md#the-export) lists it. It has no history,
-  no other refs and no remote, and lives outside the home. Results come back as patches, applied by
-  `cleanroom import`, which reads the export through a mirror of its objects alone, at most
-  `CLEANROOM_MIRROR_MAX_MB` (1024). The box mounts the export's .git/config, .git/info and
-  .git/hooks read-only. Since a session can still move `.git` aside and make another, `export`
-  records the folder's inode and the config's bytes in the lane folder, and `run` and `import`
-  refuse an export whose `.git` differs from them or holds anything a session's git doesn't leave.
-- **The session runs in a box.** `cleanroom run` starts the agent in a container with no
-  network whose file system is the export, the toolchain and the tool, so nothing else is
-  there to read. The model's API is the one way out, through a relay that holds the
-  credential and refuses a request that asks the API itself to reach the web. The CLI runs
-  with `--bare`, no setting sources, an empty MCP configuration and no slash commands. A Rust
-  test proves the box reads its export and nothing beside it.
-- **Scans run on everything that enters the export or the clean crates**, briefs included
-  (`cleanroom scan`; `cleanroom export` and `run` scan the brief, and `cleanroom test` and the
-  import scan what the implementer changed, `cleanroom test` through the relay, since the
-  lexicon stays outside the box):
+**The clean room is a deny rule on the session (Jim, 2026-12-12).** The export, the box and
+its relay were more machinery than the barrier needs, and didn't make better code. So:
+- **A confined session works in an ordinary worktree.** `cleanroom launch` makes it from the
+  round's base and writes the session's Claude Code settings beside it, which deny reading every
+  path outside the role's column, the web tools and git's readers of history
+  ([PROCESS](../cleanroom/PROCESS.md#the-deny-list)). The settings turn on the Bash sandbox,
+  which enforces the same paths on every command, and block reads outside the worktree. The
+  session's commits come back as an ordinary branch.
+- **Scans run on everything that reaches a confined session or the clean crates**, briefs
+  included: the root runs `cleanroom scan` on each brief and on the files the implementer's
+  branch changed. The lexicon is outside the session's column:
   - addresses in every form: `$XX:XXXX`, split bank/offset pairs, `RomAddress`/`Source::bank`, and
     a hashed set of the original's known WRAM and ROM addresses;
   - names, against a lexicon drawn from the bank logs, with a reviewed allowlist of player vocabulary;
   - shape: enums whose variant order equals a RAM code's values, fields decoded as one word copied
     as-is;
-- **Briefs are saved and scanned before the spawn.** The root and the observer are relays too.
+- **Briefs are saved and scanned before the spawn.**
 - **The clean crates** are the area crates and `types` (decision 43). They depend on each other, the
   standard library and the registry crates of `tools/cleanroom/allowed_deps.txt` (decision 12); the
   root declares those in a clean crate's `Cargo.toml`. They contain **no address, bank, RAM,
@@ -596,9 +584,9 @@ shares one object store and every ref, so a sparse checkout is not enough. So:
 - **No addresses where an implementer can see them.** `Source:` lines live only in the observer's
   decode notes. The spec carries behaviour ids, summaries, kinds, switches, rules, parameters
   and vectors.
-- **A round changes the clean crates only through implementer commits.** The import refuses
-  any commit to them that lacks the trailer `Role: implementer`. Outside a round, a repair lane
-  (decision 42) or the engineer's mechanical edits change them, and neither changes behaviour.
+- **A round changes the clean crates only through implementer commits.** The root's check
+  refuses any commit to them that lacks the trailer `Role: implementer`. Outside a round, a repair
+  lane (decision 42) or the engineer's mechanical edits change them, and neither changes behaviour.
   An integrator who needs a model change asks for it.
 
 **What the implementer may read:** the clean room's design, the clean workspace (every clean

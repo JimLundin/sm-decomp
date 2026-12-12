@@ -14,7 +14,6 @@ dependencies = [
 
 [project.scripts]
 adjusted-vectors-run = "sm_tools.cleanroom.shell.adjusted_vectors_run:main"
-box-relay = "sm_tools.cleanroom.shell.box_relay:main"
 cleanroom = "sm_tools.cleanroom.shell.cleanroom:main"
 copies = "sm_tools.ci.shell.copies:main"
 check-mutants = "sm_tools.faults.shell.check_mutants:main"

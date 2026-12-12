@@ -91,11 +91,11 @@ ROM-derived bytes never go in commits or logs ([ORACLE §7](ORACLE.md#7-data-the
 
 ## The clean room
 
-13. The implementer's export is the whole clean workspace, and a domain is a module of its area
+13. The implementer reads the whole clean workspace, and a domain is a module of its area
     crate; a change that keeps every behaviour is a repair lane, not a round
     ([MODEL decisions 42 and 43](architecture/MODEL.md#1-the-goal-and-what-is-exact),
-    [PROCESS](cleanroom/PROCESS.md#the-export)).
-13a. Implementers never see the original; the export, the box and the scans enforce it
+    [PROCESS](cleanroom/PROCESS.md#the-deny-list)).
+13a. Implementers never see the original; the session's deny rules and the scans enforce it
     ([MODEL §5](architecture/MODEL.md#5-how-the-work-is-planned)). A domain is verifiable on
     its own and planned by mechanism (MODEL §5).
 13b. Specs are cut by mechanism first; an exchange is the receiving crate's type; the
