@@ -326,7 +326,7 @@ reason = "the figures shell prints the line it recorded, or that the commit alre
 [[exception]]
 path = "src/sm_tools/ci/shell/engine_size.py"
 rule = "print"
-reason = "the engine-size suite prints the size report the Rust tool writes"
+reason = "the engine-size suite prints the size report into its log"
 
 # The shell limits arrived with the standards pin move in #1416. These files held their
 # functions before the rule; moving the decisions into the core is follow-up work.
