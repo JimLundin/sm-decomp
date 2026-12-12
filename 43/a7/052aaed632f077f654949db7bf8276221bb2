@@ -1,0 +1,1 @@
+python types tools/tests/faults/test_check_mutants.py::kill_block
