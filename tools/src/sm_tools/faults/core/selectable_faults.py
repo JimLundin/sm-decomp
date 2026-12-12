@@ -1,9 +1,17 @@
 import re
-from dataclasses import dataclass
+from functools import reduce
 from pathlib import PurePosixPath
+from typing import Final, final
 lazy from collections.abc import Mapping, Sequence
 
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedSet,
+)
+from std.record import record
+from std.result import Err, Ok, Result, collected
 
 from sm_tools.faults.core.check_mutants import (
     Fault,
@@ -15,16 +23,17 @@ from sm_tools.repository.core.rust import RustSyntax
 lazy from sm_tools.core.engine_runner import BuildError
 lazy from sm_tools.repository.core.rust import RustFunction, Span
 
-SELECTOR_VERSION = "0.8.0"
-SELECTOR = f"cargo-gamma-rt v{SELECTOR_VERSION} []"
-SELECTOR_DEPENDENCY = (
+SELECTOR_VERSION: Final = "0.8.0"
+SELECTOR: Final = f"cargo-gamma-rt v{SELECTOR_VERSION} []"
+SELECTOR_DEPENDENCY: Final = (
     f'\n[dependencies.cargo-gamma-rt]\nversion = "={SELECTOR_VERSION}"\n'
 )
-ORIGINAL_ARM = b"/* original */ _ => "
-ARM = re.compile(rb"/\* (?:fault (\d+)|original) \*/ ")
+ORIGINAL_ARM: Final = b"/* original */ _ => "
+ARM: Final = re.compile(rb"/\* (?:fault (\d+)|original) \*/ ")
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Replacement:
     ordinal: int
     start: int
@@ -32,27 +41,34 @@ class Replacement:
     after: bytes
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Edit:
     start: int
     end: int
     text: bytes
 
 
-def shared_prefix(left: bytes, right: bytes) -> int:
+@final
+@record
+class Variant:
+    ordinal: int
+    function: RustFunction
+    body: Span
+    modified: bytes
+
+
+def shared_prefix(left: bytes, *, right: bytes) -> int:
+    shortest = min(len(left), len(right))
     return next(
-        (
-            index
-            for index, (first, second) in enumerate(
-                zip(left, right, strict=False)
-            )
-            if first != second
-        ),
-        min(len(left), len(right)),
+        (index for index in range(shortest) if left[index] != right[index]),
+        shortest,
     )
 
 
-def innermost(syntax: RustSyntax, left: int, right: int) -> RustFunction | None:
+def innermost(
+    syntax: RustSyntax, *, left: int, right: int
+) -> RustFunction | None:
     return max(
         (
             function
@@ -66,29 +82,35 @@ def innermost(syntax: RustSyntax, left: int, right: int) -> RustFunction | None:
 
 
 def variant(
-    source: bytes, syntax: RustSyntax, edit: Replacement
-) -> tuple[RustFunction, Span, bytes]:
-    prefix = shared_prefix(edit.before, edit.after)
+    source: bytes, *, syntax: RustSyntax, edit: Replacement
+) -> Result[Variant, ValueError]:
+    prefix = shared_prefix(edit.before, right=edit.after)
     before, after = edit.before[prefix:], edit.after[prefix:]
-    suffix = shared_prefix(before[::-1], after[::-1])
+    suffix = shared_prefix(before[::-1], right=after[::-1])
     left, right = edit.start + prefix, edit.start + len(edit.before) - suffix
-    function = innermost(syntax, left, right)
+    function = innermost(syntax, left=left, right=right)
     if function is None:
-        message = f"fault {edit.ordinal} must change a Rust function body"
-        raise ValueError(message)
+        return Err(
+            ValueError(f"fault {edit.ordinal} must change a Rust function body")
+        )
     body = function.body
     if body is None or not body.start < left <= right < body.end:
-        message = f"fault {edit.ordinal} changes the function signature"
-        raise ValueError(message)
-    modified = (
-        source[body.start : left]
-        + after[: len(after) - suffix]
-        + source[right : body.end]
+        return Err(
+            ValueError(f"fault {edit.ordinal} changes the function signature")
+        )
+    return Ok(
+        Variant(
+            ordinal=edit.ordinal,
+            function=function,
+            body=body,
+            modified=source[body.start : left]
+            + after[: len(after) - suffix]
+            + source[right : body.end],
+        )
     )
-    return function, body, modified
 
 
-def guarded(original: bytes, alternatives: Sequence[bytes]) -> bytes:
+def guarded(original: bytes, *, alternatives: Sequence[bytes]) -> bytes:
     return (
         b"{ match ::gamma_rt::active() { "
         + b"\n".join(alternatives)
@@ -101,18 +123,33 @@ def guarded(original: bytes, alternatives: Sequence[bytes]) -> bytes:
 
 def instrument_file(
     source: bytes,
+    *,
     syntax: RustSyntax,
     replacements: Sequence[Replacement],
     callers: Sequence[str],
-) -> bytes:
+) -> Result[bytes, ValueError]:
     if syntax.has_error:
-        message = "could not parse the original Rust source"
-        raise ValueError(message)
-    variants = FrozenList(
-        variant(source, syntax, edit) for edit in replacements
-    )
+        return Err(ValueError("could not parse the original Rust source"))
+    match collected(
+        variant(source, syntax=syntax, edit=edit) for edit in replacements
+    ):
+        case Ok(variants):
+            return guarded_file(
+                source, syntax=syntax, variants=variants, callers=callers
+            )
+        case failure:
+            return failure
+
+
+def guarded_file(
+    source: bytes,
+    *,
+    syntax: RustSyntax,
+    variants: Sequence[Variant],
+    callers: Sequence[str],
+) -> Result[bytes, ValueError]:
     changed = FrozenOrderedDict(
-        (function, body) for function, body, _ in variants
+        (found.function, found.body) for found in variants
     )
     qualifiers = FrozenList(
         function
@@ -121,52 +158,73 @@ def instrument_file(
         and (function.name in callers or function in changed)
     )
     found = FrozenOrderedSet(function.name for function in qualifiers)
-    remaining = [caller for caller in callers if caller not in found]
-    if remaining:
-        message = f"missing const caller(s): {remaining}"
-        raise ValueError(message)
-    edits = FrozenList((
-        *(
-            Edit(function.const.start, function.const.end, b"")
-            for function in qualifiers
-            if function.const is not None
-        ),
-        *(
-            Edit(
-                body.start,
-                body.end,
-                guarded(
-                    source[body.start : body.end],
-                    FrozenList(
-                        arm(edit.ordinal) + modified + b","
-                        for edit, (owner, _, modified) in zip(
-                            replacements, variants, strict=True
-                        )
-                        if owner == function
-                    ),
-                ),
-            )
-            for function, body in changed.items()
-        ),
-    ))
-    output = source
-    boundary = len(source)
-    for edit in sorted(
-        edits, key=lambda edit: (edit.start, edit.end, edit.text), reverse=True
+    if remaining := FrozenList(
+        caller for caller in callers if caller not in found
     ):
-        if edit.end > boundary:
-            message = "overlapping Rust function bodies or const callers"
-            raise ValueError(message)
-        boundary = edit.start
-        output = output[: edit.start] + edit.text + output[edit.end :]
-    return output
+        listed = ", ".join(repr(caller) for caller in remaining)
+        return Err(ValueError(f"missing const caller(s): [{listed}]"))
+    return applied(
+        source,
+        edits=FrozenList((
+            *(
+                Edit(
+                    start=function.const.start, end=function.const.end, text=b""
+                )
+                for function in qualifiers
+                if function.const is not None
+            ),
+            *(
+                Edit(
+                    start=body.start,
+                    end=body.end,
+                    text=guarded(
+                        source[body.start : body.end],
+                        alternatives=FrozenList(
+                            arm(alternative.ordinal)
+                            + alternative.modified
+                            + b","
+                            for alternative in variants
+                            if alternative.function == function
+                        ),
+                    ),
+                )
+                for function, body in changed.items()
+            ),
+        )),
+    )
+
+
+def applied(
+    source: bytes, *, edits: Sequence[Edit]
+) -> Result[bytes, ValueError]:
+    ordered = FrozenList(
+        sorted(
+            edits,
+            key=lambda edit: (edit.start, edit.end, edit.text),
+            reverse=True,
+        )
+    )
+    boundaries = (len(source), *(edit.start for edit in ordered))
+    if any(edit.end > boundaries[index] for index, edit in enumerate(ordered)):
+        return Err(
+            ValueError("overlapping Rust function bodies or const callers")
+        )
+    return Ok(
+        reduce(
+            lambda output, edit: (
+                output[: edit.start] + edit.text + output[edit.end :]
+            ),
+            ordered,
+            source,
+        )
+    )
 
 
 def arm(ordinal: int) -> bytes:
     return f"/* fault {ordinal} */ {ordinal} => ".encode()
 
 
-def fault_at(source: bytes, offset: int) -> int | None:
+def fault_at(source: bytes, *, offset: int) -> int | None:
     arms = FrozenList(ARM.finditer(source, 0, offset))
     ordinal = next((found.group(1) for found in reversed(arms)), None)
     return int(ordinal) if ordinal else None
@@ -179,20 +237,19 @@ def located(error: BuildError) -> str:
 
 
 def named_error(
-    error: BuildError, sources: Mapping[str, bytes], faults: Sequence[Fault]
+    error: BuildError, *, sources: Mapping[str, bytes], faults: Sequence[Fault]
 ) -> str:
     source = sources.get(error.file) if error.file else None
     ordinal = (
-        fault_at(source, error.start)
+        fault_at(source, offset=error.start)
         if source is not None and error.start is not None
         else None
     )
-    named = (
+    match (
         faults[ordinal - 1 : ordinal]
         if ordinal is not None and ordinal > 0
         else ()
-    )
-    match named:
+    ):
         case (fault,):
             return f"fault {fault.name} does not compile: {located(error)}"
         case _:
@@ -200,23 +257,33 @@ def named_error(
 
 
 def source_bytes(
-    files: Mapping[PurePosixPath, bytes], path: PurePosixPath
-) -> bytes:
+    files: Mapping[PurePosixPath, bytes], *, path: PurePosixPath
+) -> Result[bytes, ValueError]:
     match files.get(path):
         case bytes() as found:
-            return found
+            return Ok(found)
         case _:
-            message = f"{path}: no such source"
-            raise ValueError(message)
+            return Err(ValueError(f"{path}: no such source"))
 
 
-def syntax_of(syntax: Mapping[str, RustSyntax], file: str) -> RustSyntax:
+def source_of(
+    file: str, *, files: Mapping[PurePosixPath, bytes]
+) -> Result[bytes, ValueError]:
+    match source_path(file):
+        case Ok(path):
+            return source_bytes(files, path=path)
+        case failure:
+            return failure
+
+
+def syntax_of(
+    syntax: Mapping[str, RustSyntax], *, file: str
+) -> Result[RustSyntax, ValueError]:
     match syntax.get(file):
         case RustSyntax() as found:
-            return found
+            return Ok(found)
         case _:
-            message = f"{file}: no parsed syntax"
-            raise ValueError(message)
+            return Err(ValueError(f"{file}: no parsed syntax"))
 
 
 def crate_of(file: str) -> str:
@@ -233,59 +300,144 @@ def instrumented_files(loaded: Manifest) -> FrozenList[str]:
     )
 
 
-def selectable_sources(
+def replacement(
+    entry: Fault, *, ordinal: int, files: Mapping[PurePosixPath, bytes]
+) -> Result[Replacement, ValueError]:
+    match source_of(entry.file, files=files):
+        case Ok(source):
+            anchored = require_unique_anchor(entry, source=source)
+        case failure:
+            return failure
+    match anchored:
+        case Ok(start):
+            return Ok(
+                Replacement(
+                    ordinal=ordinal,
+                    start=start,
+                    before=entry.before.encode(),
+                    after=entry.after.encode(),
+                )
+            )
+        case failure:
+            return failure
+
+
+def change_of(
+    file: str, *, files: Mapping[PurePosixPath, bytes], loaded: Manifest
+) -> Result[tuple[str, FrozenList[Replacement]], ValueError]:
+    match collected(
+        replacement(entry, ordinal=ordinal, files=files)
+        for ordinal, entry in enumerate(loaded.faults, 1)
+        if entry.file == file
+    ):
+        case Ok(replacements):
+            return Ok((file, replacements))
+        case failure:
+            return failure
+
+
+def instrumented(
+    file: str,
+    *,
+    replacements: Sequence[Replacement],
     files: Mapping[PurePosixPath, bytes],
     syntax: Mapping[str, RustSyntax],
     loaded: Manifest,
-) -> FrozenOrderedDict[PurePosixPath, bytes]:
-    changes = FrozenOrderedDict(
-        (
-            file,
-            FrozenList(
-                Replacement(
-                    ordinal,
-                    require_unique_anchor(
-                        entry, source_bytes(files, source_path(file))
-                    ),
-                    entry.before.encode(),
-                    entry.after.encode(),
-                )
-                for ordinal, entry in enumerate(loaded.faults, 1)
-                if entry.file == file
-            ),
-        )
+) -> Result[tuple[PurePosixPath, bytes], ValueError]:
+    match source_of(file, files=files) & syntax_of(syntax, file=file):
+        case Ok((source, parsed)):
+            edited = instrument_file(
+                source,
+                syntax=parsed,
+                replacements=replacements,
+                callers=loaded.callers.get(file, FrozenList[str]()),
+            )
+        case failure:
+            return failure
+    match edited:
+        case Ok(text):
+            return Ok((PurePosixPath(file), text))
+        case failure:
+            return failure
+
+
+def cargo_manifest(
+    path: PurePosixPath, *, files: Mapping[PurePosixPath, bytes]
+) -> Result[tuple[PurePosixPath, bytes], ValueError]:
+    match source_bytes(files, path=path):
+        case Ok(source):
+            return Ok((path, source + SELECTOR_DEPENDENCY.encode()))
+        case failure:
+            return failure
+
+
+def selectable_sources(
+    files: Mapping[PurePosixPath, bytes],
+    *,
+    syntax: Mapping[str, RustSyntax],
+    loaded: Manifest,
+) -> Result[FrozenOrderedDict[PurePosixPath, bytes], ValueError]:
+    match collected(
+        change_of(file, files=files, loaded=loaded)
         for file in instrumented_files(loaded)
-    )
-    instrumented = FrozenOrderedDict(
-        (
-            source_path(file),
-            instrument_file(
-                source_bytes(files, source_path(file)),
-                syntax_of(syntax, file),
-                replacements,
-                loaded.callers.get(file, FrozenList[str]()),
-            ),
-        )
-        for file, replacements in changes.items()
-    )
+    ):
+        case Ok(changes):
+            return selectable_tree(
+                files, changes=changes, syntax=syntax, loaded=loaded
+            )
+        case failure:
+            return failure
+
+
+def selectable_tree(
+    files: Mapping[PurePosixPath, bytes],
+    *,
+    changes: Sequence[tuple[str, Sequence[Replacement]]],
+    syntax: Mapping[str, RustSyntax],
+    loaded: Manifest,
+) -> Result[FrozenOrderedDict[PurePosixPath, bytes], ValueError]:
     crates = sorted(
         FrozenOrderedSet(crate_of(entry.file) for entry in loaded.faults)
     )
-    manifests = FrozenOrderedDict(
-        (path, source_bytes(files, path) + SELECTOR_DEPENDENCY.encode())
-        for path in (
-            PurePosixPath("crates", crate, "Cargo.toml") for crate in crates
+    match collected(
+        instrumented(
+            file,
+            replacements=replacements,
+            files=files,
+            syntax=syntax,
+            loaded=loaded,
         )
-    )
-    return FrozenOrderedDict(files) | instrumented | manifests
+        for file, replacements in changes
+    ) & collected(
+        cargo_manifest(
+            PurePosixPath("crates", crate, "Cargo.toml"), files=files
+        )
+        for crate in crates
+    ):
+        case Ok((edited, appended)):
+            return Ok(
+                FrozenOrderedDict(files)
+                | FrozenOrderedDict(edited)
+                | FrozenOrderedDict(appended)
+            )
+        case failure:
+            return failure
 
 
 def check_selector_dependencies(
-    normal: FrozenOrderedSet[str], selectable: FrozenOrderedSet[str]
-) -> None:
-    if any(package.startswith("cargo-gamma-rt v") for package in normal):
-        message = "normal replay already links the fault selector"
-        raise ValueError(message)
-    if selectable != normal | FrozenOrderedSet((SELECTOR,)):
-        message = "the selectable build changed another dependency or feature"
-        raise ValueError(message)
+    normal: OrderedSet[str], *, selectable: OrderedSet[str]
+) -> Result[None, ValueError]:
+    linked = any(package.startswith("cargo-gamma-rt v") for package in normal)
+    match (linked, selectable == normal | FrozenOrderedSet((SELECTOR,))):
+        case (True, _):
+            return Err(
+                ValueError("normal replay already links the fault selector")
+            )
+        case (False, False):
+            return Err(
+                ValueError(
+                    "the selectable build changed another dependency or feature"
+                )
+            )
+        case _:
+            return Ok(None)

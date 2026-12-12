@@ -1,48 +1,71 @@
-import hashlib
-import json
 import re
-from dataclasses import dataclass
+from hashlib import sha256
+from itertools import accumulate
+from json import dumps
 from pathlib import PurePath, PurePosixPath
+from re import MULTILINE, Pattern, escape
+from typing import Final, final
 lazy from collections.abc import Container, Iterator, Mapping, Sequence
 
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedSet,
+)
+from std.record import record
+from std.result import Err, Ok, Result, collected
 
 lazy from sm_tools.repository.core.data import BaselineCase, IndexCase
 
-PLAYED = "played "
-PLAYED_LOCK = "scenarios/locks/lsnes.toml"
-PLAYED_RUNNER = "crates/verify/src/replay/played.rs"
-PLAYED_RUNNER_OWNERS = PurePosixPath(PLAYED_RUNNER).with_suffix("")
-PRODUCTION = PurePosixPath("crates/game/src/production")
-EXACT = PurePosixPath("crates/game/src/exact")
-CONTENT = PurePosixPath("crates/game/src/content")
-ADAPTERS = FrozenOrderedSet((
+PLAYED: Final = "played "
+PLAYED_LOCK: Final = "scenarios/locks/lsnes.toml"
+PLAYED_RUNNER: Final = "crates/verify/src/replay/played.rs"
+PLAYED_RUNNER_OWNERS: Final = PurePosixPath(PLAYED_RUNNER).with_suffix("")
+PRODUCTION: Final = PurePosixPath("crates/game/src/production")
+EXACT: Final = PurePosixPath("crates/game/src/exact")
+CONTENT: Final = PurePosixPath("crates/game/src/content")
+ADAPTERS: Final = FrozenOrderedSet((
     PurePosixPath("crates/game/src/production.rs"),
     PurePosixPath(PLAYED_RUNNER),
 ))
-OWNER_FOLDERS = FrozenList((PRODUCTION, EXACT, CONTENT, PLAYED_RUNNER_OWNERS))
-OUTSIDE = (
+OWNER_FOLDERS: Final = FrozenList((
+    PRODUCTION,
+    EXACT,
+    CONTENT,
+    PLAYED_RUNNER_OWNERS,
+))
+OUTSIDE: Final = (
     "fault source is outside game's production, exact or content code, "
     "or verify's played runner"
 )
-NOT_RUST = "fault source must be Rust"
-MANIFEST = "tools/mutants.toml"
-SELECTABLE = "target/selectable-faults"
-INDEX = "scenarios/replay/index.toml"
-BASELINE = "scenarios/replay/baseline.toml"
-DOMAINS = "docs/architecture/domains.toml"
-BEHAVIOURS = "docs/behaviours"
-DETECTIONS = FrozenList(("difference", "data-failure", "checkpoint-failure"))
-RUST_PANIC = 101
-REPORTED_EXITS = FrozenList((0, 1))
-CHANGED_INPUTS = "worktree inputs changed; coordinator must reconcile"
-CATALOGUE_ENTRY = re.compile(r"###\s*([^\W\d_]\w*)")
-SECONDS = r" seconds=\d+\.\d{6}\n"
-INPUT_CHECK = rf"(?:TIMING input-check{SECONDS})?"
-COMPILATION = rf"(?:TIMING compilation{SECONDS})?"
+NOT_RUST: Final = "fault source must be Rust"
+UNWITNESSED: Final = (
+    "fault must witness its responsibility in a reviewed Pass case"
+)
+MANIFEST: Final = "tools/mutants.toml"
+SELECTABLE: Final = "target/selectable-faults"
+INDEX: Final = "scenarios/replay/index.toml"
+BASELINE: Final = "scenarios/replay/baseline.toml"
+DOMAINS: Final = "docs/architecture/domains.toml"
+BEHAVIOURS: Final = "docs/behaviours"
+DETECTIONS: Final = FrozenList((
+    "difference",
+    "data-failure",
+    "checkpoint-failure",
+))
+RUST_PANIC: Final = 101
+REPORTED_EXITS: Final = FrozenList((0, 1))
+CHANGED_INPUTS: Final = "worktree inputs changed; coordinator must reconcile"
+CATALOGUE_ENTRY: Final = re.compile(r"###\s*([^\W\d_]\w*)")
+FENCE: Final = "```"
+SECONDS: Final = r" seconds=\d+\.\d{6}\n"
+INPUT_CHECK: Final = rf"(?:TIMING input-check{SECONDS})?"
+COMPILATION: Final = rf"(?:TIMING compilation{SECONDS})?"
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Fault:
     name: str
     responsibility: str
@@ -53,26 +76,30 @@ class Fault:
     rule: str | None = None
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Manifest:
     faults: FrozenList[Fault]
     callers: FrozenOrderedDict[str, FrozenList[str]]
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class ReplayCase:
     responsibilities: FrozenList[str]
     rules: FrozenList[str]
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Coverage:
     cases: FrozenOrderedDict[str, ReplayCase]
     supported: FrozenOrderedSet[str]
     rules: FrozenList[str]
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Receipt:
     canonical: str
     status: str
@@ -80,80 +107,133 @@ class Receipt:
 
     @property
     def digest(self) -> str:
-        return hashlib.sha256(self.canonical.encode()).hexdigest()
+        return sha256(self.canonical.encode()).hexdigest()
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Replay:
     status: int
     receipt: Receipt | None
     seconds: float = 0.0
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Logged[V]:
     value: V
     lines: FrozenList[str]
 
 
-def timing(subject: str, seconds: float) -> str:
+@final
+@record
+class CatalogueEntry:
+    path: str
+    rule: str
+
+
+def timing(subject: str, *, seconds: float) -> str:
     return f"TIMING {subject} seconds={seconds:.6f}"
 
 
-def source_path(source: str) -> PurePosixPath:
+def source_path(source: str) -> Result[PurePosixPath, ValueError]:
     relative = PurePosixPath(source)
     if relative.is_absolute() or ".." in relative.parts:
-        message = "fault source must be relative without traversal"
-        raise ValueError(message)
-    return owned_source(relative, ADAPTERS, OWNER_FOLDERS)
+        return Err(
+            ValueError("fault source must be relative without traversal")
+        )
+    return owned_source(relative, adapters=ADAPTERS, folders=OWNER_FOLDERS)
 
 
 def owned_source[P: PurePath](
-    path: P, adapters: Container[PurePath], folders: Sequence[PurePath]
-) -> P:
-    if path not in adapters and not any(
+    path: P, *, adapters: Container[PurePath], folders: Sequence[PurePath]
+) -> Result[P, ValueError]:
+    owned = path in adapters or any(
         path.is_relative_to(folder) for folder in folders
-    ):
-        raise ValueError(OUTSIDE)
-    if path.suffix != ".rs":
-        raise ValueError(NOT_RUST)
-    return path
+    )
+    match (owned, path.suffix):
+        case (True, ".rs"):
+            return Ok(path)
+        case (True, _):
+            return Err(ValueError(NOT_RUST))
+        case _:
+            return Err(ValueError(OUTSIDE))
+
+
+def caller_file(
+    file: str, *, functions: Sequence[str]
+) -> Result[PurePosixPath, ValueError]:
+    if len(functions) != len(FrozenOrderedSet(functions)):
+        return Err(
+            ValueError(f"{file}: runtime callers must name distinct functions")
+        )
+    return source_path(file)
 
 
 def manifest(
-    roster: FrozenList[Fault], callers: FrozenOrderedDict[str, FrozenList[str]]
-) -> Manifest:
-    names = FrozenOrderedSet(entry.name for entry in roster)
-    if len(names) != len(roster):
-        message = "fault names must be unique"
-        raise ValueError(message)
-    for file, functions in callers.items():
-        if len(functions) != len(FrozenOrderedSet(functions)):
-            message = f"{file}: runtime callers must name distinct functions"
-            raise ValueError(message)
-        _ = source_path(file)
-    return Manifest(roster, callers)
+    roster: Sequence[Fault], *, callers: Mapping[str, Sequence[str]]
+) -> Result[Manifest, ValueError]:
+    if len(FrozenOrderedSet(entry.name for entry in roster)) != len(roster):
+        return Err(ValueError("fault names must be unique"))
+    match collected(
+        caller_file(file, functions=functions)
+        for file, functions in callers.items()
+    ):
+        case Ok():
+            return Ok(
+                Manifest(
+                    faults=FrozenList(roster),
+                    callers=FrozenOrderedDict(
+                        (file, FrozenList(functions))
+                        for file, functions in callers.items()
+                    ),
+                )
+            )
+        case failure:
+            return failure
 
 
 def catalogue_entries(spec: str) -> Iterator[str]:
-    fenced = False
-    for line in (line.strip() for line in spec.splitlines()):
-        if line.startswith("```"):
-            fenced = not fenced
-        elif not fenced and (entry := CATALOGUE_ENTRY.fullmatch(line)):
-            yield entry.group(1)
+    lines = FrozenList(line.strip() for line in spec.splitlines())
+    fences = FrozenList(
+        accumulate((int(line.startswith(FENCE)) for line in lines), initial=0)
+    )
+    return (
+        entry.group(1)
+        for index, line in enumerate(lines)
+        if outside_fences(line, fences=fences[index])
+        if (entry := CATALOGUE_ENTRY.fullmatch(line))
+    )
 
 
-def catalogue_rules(specs: Mapping[str, str]) -> FrozenList[str]:
-    rules = FrozenOrderedSet[str]()
-    for path, spec in specs.items():
-        for name in catalogue_entries(spec):
-            rule = f"{PurePosixPath(path).stem}/{name}"
-            if rule in rules:
-                message = f"{path}: duplicate catalogue entry {rule}"
-                raise ValueError(message)
-            rules |= FrozenOrderedSet((rule,))
-    return FrozenList(sorted(rules))
+def outside_fences(line: str, *, fences: int) -> bool:
+    return not line.startswith(FENCE) and not fences % 2
+
+
+def catalogue_rules(
+    specs: Mapping[str, str],
+) -> Result[FrozenList[str], ValueError]:
+    entries = FrozenList(
+        CatalogueEntry(path=path, rule=f"{PurePosixPath(path).stem}/{name}")
+        for path, spec in specs.items()
+        for name in catalogue_entries(spec)
+    )
+    first = FrozenOrderedDict(
+        (entry.rule, index)
+        for index, entry in reversed(FrozenList(enumerate(entries)))
+    )
+    match next(
+        (
+            entry
+            for index, entry in enumerate(entries)
+            if first.get(entry.rule) != index
+        ),
+        None,
+    ):
+        case CatalogueEntry(path=path, rule=rule):
+            return Err(ValueError(f"{path}: duplicate catalogue entry {rule}"))
+        case _:
+            return Ok(FrozenList(sorted(entry.rule for entry in entries)))
 
 
 def expects_pass(case: BaselineCase) -> bool:
@@ -166,15 +246,16 @@ def expects_pass(case: BaselineCase) -> bool:
 
 def coverage(
     index: Sequence[IndexCase],
+    *,
     baseline: Sequence[BaselineCase],
-    rules: FrozenList[str],
+    rules: Sequence[str],
 ) -> Coverage:
     cases = FrozenOrderedDict(
         (
             case.get("id"),
             ReplayCase(
-                FrozenList(case.get("responsibilities")),
-                FrozenList(case.get("rules")),
+                responsibilities=FrozenList(case.get("responsibilities")),
+                rules=FrozenList(case.get("rules")),
             ),
         )
         for case in index
@@ -182,79 +263,132 @@ def coverage(
     supported = FrozenOrderedSet(
         case.get("id") for case in baseline if expects_pass(case)
     )
-    return Coverage(cases, supported, rules)
+    return Coverage(cases=cases, supported=supported, rules=FrozenList(rules))
 
 
-def case_of(known: Coverage, case_id: str) -> ReplayCase:
+def case_of(known: Coverage, *, case_id: str) -> Result[ReplayCase, ValueError]:
     match known.cases.get(case_id):
         case ReplayCase() as case:
-            return case
+            return Ok(case)
         case _:
-            message = f"case {case_id} is not in the replay index"
-            raise ValueError(message)
+            return Err(ValueError(f"case {case_id} is not in the replay index"))
 
 
-def required_owners(known: Coverage) -> FrozenOrderedSet[str]:
-    return FrozenOrderedSet(
-        owner
-        for case in known.supported
-        for owner in case_of(known, case).responsibilities
-    ) | FrozenOrderedSet(("played",))
+def required_owners(
+    known: Coverage,
+) -> Result[FrozenOrderedSet[str], ValueError]:
+    match collected(case_of(known, case_id=case) for case in known.supported):
+        case Ok(cases):
+            return Ok(
+                FrozenOrderedSet(
+                    owner for case in cases for owner in case.responsibilities
+                )
+                | FrozenOrderedSet(("played",))
+            )
+        case failure:
+            return failure
 
 
-def validate_witness(known: Coverage, entry: Fault) -> None:
+def validate_witness(
+    known: Coverage, *, entry: Fault
+) -> Result[PurePosixPath, ValueError]:
     if entry.case.startswith(PLAYED):
         if entry.responsibility != "played":
-            message = "a played fault must belong to the played responsibility"
-            raise ValueError(message)
-    elif (
-        entry.case not in known.supported
-        or entry.responsibility
-        not in case_of(known, entry.case).responsibilities
-    ):
-        message = (
-            "fault must witness its responsibility in a reviewed Pass case"
-        )
-        raise ValueError(message)
-    _ = source_path(entry.file)
+            return Err(
+                ValueError(
+                    "a played fault must belong to the played responsibility"
+                )
+            )
+        return source_path(entry.file)
+    if entry.case not in known.supported:
+        return Err(ValueError(UNWITNESSED))
+    match case_of(known, case_id=entry.case):
+        case Ok(case) if entry.responsibility in case.responsibilities:
+            return source_path(entry.file)
+        case Ok():
+            return Err(ValueError(UNWITNESSED))
+        case failure:
+            return failure
 
 
-def validate_rule(known: Coverage, entry: Fault) -> None:
+def validate_rule(
+    known: Coverage, *, entry: Fault
+) -> Result[Fault, ValueError]:
     if entry.rule is None:
-        return
+        return Ok(entry)
     if entry.rule not in known.rules:
-        message = (
-            f"fault {entry.name} names unknown catalogue rule {entry.rule}"
+        return Err(
+            ValueError(
+                f"fault {entry.name} names unknown catalogue rule {entry.rule}"
+            )
         )
-        raise ValueError(message)
-    case = known.cases.get(entry.case)
-    if case is not None and entry.rule not in case.rules:
-        message = f"case {entry.case} does not witness {entry.rule} for fault {entry.name}"
-        raise ValueError(message)
+    match known.cases.get(entry.case):
+        case ReplayCase(rules=rules) if entry.rule not in rules:
+            return Err(
+                ValueError(
+                    f"case {entry.case} does not witness {entry.rule} for fault {entry.name}"
+                )
+            )
+        case _:
+            return Ok(entry)
 
 
-def validate_coverage(known: Coverage, faults: Sequence[Fault]) -> None:
-    for entry in faults:
-        validate_witness(known, entry)
-    if FrozenOrderedSet(entry.responsibility for entry in faults) != (
-        required_owners(known)
+def owners_covered(
+    known: Coverage, *, faults: Sequence[Fault]
+) -> Result[Coverage, ValueError]:
+    match required_owners(known):
+        case Ok(owners) if (
+            FrozenOrderedSet(entry.responsibility for entry in faults) != owners
+        ):
+            return Err(
+                ValueError(
+                    "every supported replay responsibility needs a production fault"
+                )
+            )
+        case Ok():
+            return Ok(known)
+        case failure:
+            return failure
+
+
+def case_rules_known(known: Coverage) -> Result[Coverage, ValueError]:
+    match next(
+        (
+            (case_id, rule)
+            for case_id, case in known.cases.items()
+            for rule in case.rules
+            if rule not in known.rules
+        ),
+        None,
     ):
-        message = (
-            "every supported replay responsibility needs a production fault"
-        )
-        raise ValueError(message)
-    for case_id, case in known.cases.items():
-        unknown = next(
-            (rule for rule in case.rules if rule not in known.rules), None
-        )
-        if unknown is not None:
-            message = f"case {case_id} names unknown catalogue rule {unknown}"
-            raise ValueError(message)
-    for entry in faults:
-        validate_rule(known, entry)
+        case (case_id, unknown):
+            return Err(
+                ValueError(
+                    f"case {case_id} names unknown catalogue rule {unknown}"
+                )
+            )
+        case _:
+            return Ok(known)
 
 
-def require_unique_anchor(entry: Fault, source: bytes) -> int:
+def validate_coverage(
+    known: Coverage, *, faults: Sequence[Fault]
+) -> Result[None, ValueError]:
+    match (
+        collected(validate_witness(known, entry=entry) for entry in faults)
+        & owners_covered(known, faults=faults)
+        & case_rules_known(known)
+        & collected(validate_rule(known, entry=entry) for entry in faults)
+    ):
+        case Ok():
+            return Ok(None)
+        case failure:
+            return failure
+
+
+def require_unique_anchor(
+    entry: Fault, *, source: bytes
+) -> Result[int, ValueError]:
     before = entry.before.encode()
     start = source.find(before)
     if (
@@ -263,31 +397,38 @@ def require_unique_anchor(entry: Fault, source: bytes) -> int:
         or start < 0
         or source.find(before, start + 1) >= 0
     ):
-        message = f"fault {entry.name} must replace one unique changed fragment of {entry.file}"
-        raise ValueError(message)
-    return start
+        return Err(
+            ValueError(
+                f"fault {entry.name} must replace one unique changed fragment of {entry.file}"
+            )
+        )
+    return Ok(start)
 
 
 def validate_anchors(
-    faults: Sequence[Fault], sources: Mapping[str, bytes]
-) -> None:
-    for entry in faults:
-        _ = require_unique_anchor(entry, sources.get(entry.file, b""))
+    faults: Sequence[Fault], *, sources: Mapping[str, bytes]
+) -> Result[FrozenList[int], ValueError]:
+    return collected(
+        require_unique_anchor(entry, source=sources.get(entry.file, b""))
+        for entry in faults
+    )
 
 
 def check_inputs[P](
     frozen: Mapping[P, bytes | None],
-    listed: FrozenOrderedSet[P],
+    *,
+    listed: OrderedSet[P],
     current: Mapping[P, bytes | None],
-) -> None:
+) -> Result[None, ValueError]:
     if listed != frozen.keys() or any(
         current.get(path) != original for path, original in frozen.items()
     ):
-        raise ValueError(CHANGED_INPUTS)
+        return Err(ValueError(CHANGED_INPUTS))
+    return Ok(None)
 
 
 def replay_command(
-    case: str, executable: str, environment: Mapping[str, str]
+    case: str, *, executable: str, environment: Mapping[str, str]
 ) -> FrozenList[str]:
     if case.startswith(PLAYED):
         command = (executable, *case.split(), "--lock", PLAYED_LOCK)
@@ -310,48 +451,52 @@ def replay_command(
     ))
 
 
-def replay_timing(case: str, replay: Replay) -> str:
-    return timing(f"replay case={case}", replay.seconds)
+def replay_timing(case: str, *, replay: Replay) -> str:
+    return timing(f"replay case={case}", seconds=replay.seconds)
 
 
-def crash_receipt(case: str, status: int) -> Receipt:
-    canonical = json.dumps(
-        {"id": case, "outcome": {"status": "crash", "exit": status}},
+def crash_receipt(case: str, *, status: int) -> Receipt:
+    canonical = dumps(
+        FrozenOrderedDict({
+            "id": case,
+            "outcome": FrozenOrderedDict({"status": "crash", "exit": status}),
+        }),
         sort_keys=True,
         separators=(",", ":"),
+        default=dict,
     )
-    return Receipt(canonical, "crash", passed=False)
+    return Receipt(canonical=canonical, status="crash", passed=False)
 
 
 def detected(
-    entry: Fault, replay: Replay, crashes: Sequence[int]
+    entry: Fault, *, replay: Replay, crashes: Sequence[int]
 ) -> Logged[Receipt | None]:
     observed = replay.receipt
     status = observed.status if observed is not None else None
     code = replay.status
     if code in crashes:
         return Logged(
-            crash_receipt(entry.case, code),
-            FrozenList((
+            value=crash_receipt(entry.case, status=code),
+            lines=FrozenList((
                 f"KILLED {entry.name}: {entry.case} crash exit={code}",
             )),
         )
     if code in REPORTED_EXITS and status in DETECTIONS:
         return Logged(
-            observed,
-            FrozenList((f"KILLED {entry.name}: {entry.case} {status}",)),
+            value=observed,
+            lines=FrozenList((f"KILLED {entry.name}: {entry.case} {status}",)),
         )
     verdict = "SURVIVED" if status == "pass" else "INVALID"
     return Logged(
-        None,
-        FrozenList((
+        value=None,
+        lines=FrozenList((
             f"{verdict} {entry.name}: {entry.case} status={status} exit={code}",
         )),
     )
 
 
 def restored_pass(
-    entry: Fault, replay: Replay, baseline: Receipt, faulty: Receipt | None
+    entry: Fault, *, replay: Replay, baseline: Receipt, faulty: Receipt | None
 ) -> Logged[bool]:
     restored = replay.receipt
     if (
@@ -374,16 +519,20 @@ def restored_pass(
     )
 
 
-def baseline_verdict(case: str, replay: Replay) -> Logged[Receipt | None]:
+def baseline_verdict(case: str, *, replay: Replay) -> Logged[Receipt | None]:
     baseline = replay.receipt
-    started = replay_timing(case, replay)
+    started = replay_timing(case, replay=replay)
     if replay.status or baseline is None or not baseline.passed:
-        return Logged(None, FrozenList((started, f"BASELINE FAILED {case}")))
-    return Logged(baseline, FrozenList((started, f"BASELINE PASS {case}")))
+        return Logged(
+            value=None, lines=FrozenList((started, f"BASELINE FAILED {case}"))
+        )
+    return Logged(
+        value=baseline, lines=FrozenList((started, f"BASELINE PASS {case}"))
+    )
 
 
 def fault_failure(
-    entry: Fault, detection: Logged[Receipt | None], *, restored: bool
+    entry: Fault, *, detection: Logged[Receipt | None], restored: bool
 ) -> str | None:
     if restored:
         return None
@@ -395,27 +544,32 @@ def fault_failure(
 
 def fault_verdict(
     entry: Fault,
+    *,
     faulty: Replay,
     restored: Replay,
     baseline: Receipt,
     crashes: Sequence[int],
 ) -> Logged[str | None]:
-    detection = detected(entry, faulty, crashes)
-    restoration = restored_pass(entry, restored, baseline, detection.value)
+    detection = detected(entry, replay=faulty, crashes=crashes)
+    restoration = restored_pass(
+        entry, replay=restored, baseline=baseline, faulty=detection.value
+    )
     return Logged(
-        fault_failure(entry, detection, restored=restoration.value),
-        FrozenList((
-            replay_timing(entry.case, faulty),
+        value=fault_failure(
+            entry, detection=detection, restored=restoration.value
+        ),
+        lines=FrozenList((
+            replay_timing(entry.case, replay=faulty),
             *detection.lines,
             f"SELECTOR OFF fault={entry.name}",
-            replay_timing(entry.case, restored),
+            replay_timing(entry.case, replay=restored),
             *restoration.lines,
         )),
     )
 
 
-def kill_and_restoration(entry: Fault) -> re.Pattern[str]:
-    name, case = re.escape(entry.name), re.escape(entry.case)
+def kill_and_restoration(entry: Fault) -> Pattern[str]:
+    name, case = escape(entry.name), escape(entry.case)
     replay = rf"TIMING replay case={case}{SECONDS}"
     kill = rf"^{replay}KILLED {name}: {case} [^\n]+\n"
     rebuilt = (
@@ -423,22 +577,19 @@ def kill_and_restoration(entry: Fault) -> re.Pattern[str]:
     )
     selector_off = rf"SELECTOR OFF fault={name}\n{INPUT_CHECK}"
     resumed = rf"{replay}{INPUT_CHECK}RESTORED PASS {case}$(?!\nRESTORED PASS )"
-    return re.compile(
-        f"{kill}(?:{rebuilt}|{selector_off}){resumed}", re.MULTILINE
-    )
+    return re.compile(f"{kill}(?:{rebuilt}|{selector_off}){resumed}", MULTILINE)
 
 
 def rule_coverage(
-    rules: Sequence[str], faults: Sequence[Fault], logs: Sequence[str]
+    rules: Sequence[str], *, faults: Sequence[Fault], logs: Sequence[str]
 ) -> FrozenList[str]:
     def status(rule: str) -> str:
-        confirmed = FrozenList(
+        if confirmed := FrozenList(
             entry.name
             for entry in faults
             if entry.rule == rule
             and any(kill_and_restoration(entry).search(log) for log in logs)
-        )
-        if confirmed:
+        ):
             return f"killed through {', '.join(confirmed)}"
         return "unknown"
 
