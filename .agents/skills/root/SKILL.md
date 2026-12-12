@@ -120,8 +120,8 @@ From a checkout of the round's branch, with the toolchain's bin directory on `PA
    the file and the entries. Commit that file before the checks, with an owner for each rule: the
    owner is a reviewed choice. When the import adds a module to `types`, commit its row under the
    shared mechanisms of [MECHANISMS](../../../docs/cleanroom/MECHANISMS.md) before the checks,
-   with what it holds, how a spec states its rows and the specs that use it; `cargo checks
-   mechanisms` refuses the branch until it is listed. On `IMPORT CLIPPY FAIL`, commit a
+   with what it holds, how a spec states its rows and the specs that use it; the `mechanisms`
+   suite refuses the branch until it is listed. On `IMPORT CLIPPY FAIL`, commit a
    mechanical fix yourself, right after the import, as `[exact]` naming the lint it answers. Send
    anything that changes an item's logic back to an implementer
    ([PROCESS](../../../docs/cleanroom/PROCESS.md#a-round), step 7), as a follow-up session on the
