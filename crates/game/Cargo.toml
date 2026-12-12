@@ -6,6 +6,10 @@ license.workspace = true
 publish.workspace = true
 description = "Production clean model ownership and exact output encoding"
 
+# Named, so cargo loads the workspace in a confined session, which sees no src/ here.
+[lib]
+path = "src/lib.rs"
+
 [dependencies]
 session = { path = "../clean/session" }
 canonical = { path = "../canonical" }
