@@ -1,10 +1,9 @@
 import re
-from collections import Counter
 from dataclasses import dataclass
 from itertools import islice
 lazy from collections.abc import Sequence
 
-from std.collections import FrozenList, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedSet, grouped
 
 SECTION_HEADER_BYTES = 64
 LISTED = 10
@@ -175,11 +174,10 @@ def by_size(row: tuple[str, int]) -> tuple[int, str]:
 
 
 def by_crate(found: Sequence[Function]) -> FrozenList[tuple[str, int]]:
-    owners = FrozenList((crate_of(item), item.size) for item in found)
-    totals = Counter(name for name, _ in owners)
+    owners = grouped(found, by=crate_of)
     sized = (
-        (name, sum(size for owner, size in owners if owner == name))
-        for name in totals
+        (name, sum(item.size for item in items))
+        for name, items in owners.items()
     )
     return FrozenList(sorted(sized, key=by_size))
 

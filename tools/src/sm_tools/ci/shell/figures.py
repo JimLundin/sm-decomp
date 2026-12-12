@@ -1,20 +1,31 @@
 import argparse
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 lazy from collections.abc import Callable, Sequence
 
 from checks.runtime import notes
 from checks.runtime.git import git, repository, top
+from std import runtime
+from std.effect import do
+from std.result import Err, Ok, outcome
 lazy from checks.runtime.git import Repository
+lazy from std.effect import Steps
+lazy from std.result import Result
 
 from sm_tools.ci.core.trend import Figures, figures_line, noted
 from sm_tools.ci.shell.trend import measured
 from sm_tools.shell.repository_data import RepositoryDataError
 
 
-class FiguresError(Exception):
-    def __init__(self, step: str, reason: str) -> None:
-        super().__init__(f"could not {step}: {reason}")
+@dataclass(frozen=True, slots=True)
+class Unrecorded:
+    step: str
+    reason: str
+
+    @property
+    def message(self) -> str:
+        return f"could not {self.step}: {self.reason}"
 
 
 def note_of(root: Path, commit: str) -> str:
@@ -22,41 +33,45 @@ def note_of(root: Path, commit: str) -> str:
     return done.stdout if done.returncode == 0 else ""
 
 
-def opened(root: Path) -> Repository:
-    repo = repository(str(root))
-    if repo is None:
-        step = "open the repository"
-        raise FiguresError(step, str(root))
-    return repo
+def opened(root: Path) -> Result[Repository, Unrecorded]:
+    unopened = Unrecorded("open the repository", str(root))
+    return outcome(repository(str(root)), otherwise=unopened)
 
 
 def record(
     repo: Repository, commit: str, measure: Callable[[Path], Figures]
-) -> str:
+) -> Result[str, Unrecorded]:
     root = Path(top(repo))
     _ = notes.fetch(repo)
     if noted(note_of(root, commit)) is not None:
-        return f"{commit[:9]} already records its figures"
+        return Ok(f"{commit[:9]} already records its figures")
     line = figures_line(measure(root))
     appended = git(
         str(root), "notes", f"--ref={notes.REF}", "append", "-m", line, commit
     )
     if appended.returncode != 0:
         step = f"append to {commit[:9]}'s note"
-        raise FiguresError(step, appended.stderr)
+        return Err(Unrecorded(step, appended.stderr))
     failed = notes.push(repo)
     if failed is not None:
         step = f"push {notes.REF}: {failed.operation} failed"
-        raise FiguresError(step, failed.diagnostic)
-    return f"recorded {line} for {commit[:9]}"
+        return Err(Unrecorded(step, failed.diagnostic))
+    return Ok(f"recorded {line} for {commit[:9]}")
 
 
-def commit_of(root: Path, revision: str) -> str:
+def commit_of(root: Path, revision: str) -> Result[str, Unrecorded]:
     done = git(str(root), "rev-parse", "--verify", f"{revision}^{{commit}}")
     if done.returncode != 0:
         step = f"read {revision} as a commit"
-        raise FiguresError(step, done.stderr)
-    return done.stdout.strip()
+        return Err(Unrecorded(step, done.stderr))
+    return Ok(done.stdout.strip())
+
+
+@do
+def recorded(root: Path, revision: str) -> Steps[str, Unrecorded]:
+    commit = yield from commit_of(root, revision)
+    repo = yield from opened(root)
+    return (yield from record(repo, commit, measured))
 
 
 class Arguments(argparse.Namespace):
@@ -73,14 +88,18 @@ def run(arguments: Sequence[str]) -> int:
     )
     _ = parsing.add_argument("revision", nargs="?", default="HEAD")
     parsed = parsing.parse_args(arguments, namespace=Arguments())
-    root = Path.cwd()
     try:
-        commit = commit_of(root, parsed.revision)
-        print(record(opened(root), commit, measured), flush=True)
-    except (FiguresError, OSError, RepositoryDataError) as error:
+        found = runtime.run(recorded(Path.cwd(), parsed.revision))
+    except (OSError, RepositoryDataError) as error:
         print(error, file=sys.stderr)
         return 1
-    return 0
+    match found:
+        case Ok(line):
+            print(line, flush=True)
+            return 0
+        case Err(unrecorded):
+            print(unrecorded.message, file=sys.stderr)
+            return 1
 
 
 def main() -> int:

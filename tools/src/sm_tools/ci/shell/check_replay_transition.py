@@ -9,6 +9,8 @@ lazy from collections.abc import Mapping, Sequence
 from pydantic import Field
 from std.collections import FrozenList
 from std.decode import decoded_toml, validated
+from std.result import Err, Ok
+from std.runtime import run
 from std.schema import TomlValue
 
 from sm_tools.ci.core.check_replay_transition import (
@@ -246,19 +248,26 @@ def checked(
     transition_path: str = "transition.toml",
 ) -> Outcome:
     try:
-        count = validate(
-            prior_claims(prior_path, prior),
-            transition_ledger(transition_path, transition),
-            cases,
+        found = run(
+            validate(
+                prior_claims(prior_path, prior),
+                transition_ledger(transition_path, transition),
+                cases,
+            )
         )
     except (ValueError, KeyError, TypeError, IndexError) as error:
         return failed(error)
-    return Outcome(
-        0, f"REPLAY TRANSITION OK: {count} historical claims accounted for"
-    )
+    match found:
+        case Ok(count):
+            return Outcome(
+                0,
+                f"REPLAY TRANSITION OK: {count} historical claims accounted for",
+            )
+        case Err(invalid):
+            return failed(invalid.message)
 
 
-def failed(error: Exception) -> Outcome:
+def failed(error: Exception | str) -> Outcome:
     return Outcome(1, f"REPLAY TRANSITION FAIL: {error}")
 
 

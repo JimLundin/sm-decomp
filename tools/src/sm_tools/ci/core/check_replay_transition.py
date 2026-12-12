@@ -2,6 +2,10 @@ from dataclasses import dataclass
 lazy from collections.abc import Mapping, Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.effect import do
+from std.result import Err, Ok
+lazy from std.effect import Steps
+lazy from std.result import Result
 
 lazy from sm_tools.repository.core.data import BaselineCase
 
@@ -23,9 +27,13 @@ type Atom = tuple[str, FrozenList[int]]
 type Entry = tuple[str, FrozenList[int]]
 
 
-class InvalidTransitionError(ValueError):
-    def __init__(self, identity: str) -> None:
-        super().__init__(f"transition does not hold: {identity}")
+@dataclass(frozen=True, slots=True)
+class InvalidTransition:
+    identity: str
+
+    @property
+    def message(self) -> str:
+        return f"transition does not hold: {self.identity}"
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,26 +95,28 @@ class Transition:
     checks: FrozenList[DevelopmentCheck]
 
 
-def require(identity: str, *, holds: bool) -> None:
-    if not holds:
-        raise InvalidTransitionError(identity)
+type Checked[T = None] = Steps[T, InvalidTransition]
 
 
-def prior_atoms(prior: PriorClaims) -> FrozenOrderedDict[Key, Atom]:
+def require(identity: str, *, holds: bool) -> Result[None, InvalidTransition]:
+    return Ok(None) if holds else Err(InvalidTransition(identity))
+
+
+def prior_atoms(prior: PriorClaims) -> Checked[FrozenOrderedDict[Key, Atom]]:
     atoms = FrozenOrderedDict[Key, Atom]()
     for snapshot in prior.snapshots:
         path = snapshot.path
-        require(
+        yield from require(
             f"snapshot pin: {path}",
             holds=snapshot.actual_digest == snapshot.digest,
         )
-        require(
+        yield from require(
             f"snapshot count: {path}",
             holds=snapshot.actual_lines == snapshot.noncomment_lines,
         )
         for identity, counts in snapshot.entries:
             key = (path, identity)
-            require(
+            yield from require(
                 f"duplicate historical identity: {path}/{identity}",
                 holds=key not in atoms,
             )
@@ -116,16 +126,16 @@ def prior_atoms(prior: PriorClaims) -> FrozenOrderedDict[Key, Atom]:
     for requirement in prior.requirements:
         claim = requirement.claim
         key = claim.key
-        require(
+        yield from require(
             f"duplicate explicit requirement: {'/'.join(key)}",
             holds=key not in atoms,
         )
-        require(
+        yield from require(
             "explicit requirement meaning",
             holds=bool(requirement.meaning.strip()),
         )
         atoms |= FrozenOrderedDict(((key, (claim.digest, claim.counts)),))
-    require("empty historical claims", holds=bool(atoms))
+    yield from require("empty historical claims", holds=bool(atoms))
     return atoms
 
 
@@ -134,31 +144,35 @@ def check_claim(
     label: str,
     floors: Mapping[str, BaselineCase],
     internal: Mapping[str, DevelopmentCheck],
-) -> None:
+) -> Checked:
     disposition = claim.kind
-    require(
+    yield from require(
         f"unresolved disposition: {label}", holds=disposition in DISPOSITIONS
     )
-    require(f"missing reason: {label}", holds=bool(claim.reason.strip()))
+    yield from require(
+        f"missing reason: {label}", holds=bool(claim.reason.strip())
+    )
     witnesses = claim.witnesses
-    require(
+    yield from require(
         f"duplicate witness: {label}",
         holds=len(FrozenOrderedSet(witnesses)) == len(witnesses),
     )
     for witness in witnesses:
-        require(
+        yield from require(
             f"missing replacement case: {label}/{witness}",
             holds=witness in floors,
         )
     lost = bool(claim.losses)
     if disposition in WITNESSED:
-        check_witnessed(witnesses, label, floors)
+        yield from check_witnessed(witnesses, label, floors)
     if disposition in LOSSY:
-        require(f"undisclosed loss: {label}", holds=lost)
+        yield from require(f"undisclosed loss: {label}", holds=lost)
     if disposition == "preserved":
-        require(f"preserved claim with loss: {label}", holds=not lost)
+        yield from require(
+            f"preserved claim with loss: {label}", holds=not lost
+        )
     if disposition == "internal":
-        check_internal(claim, label, internal)
+        yield from check_internal(claim, label, internal)
 
 
 def passing_behaviour(case: BaselineCase | None) -> bool:
@@ -181,9 +195,11 @@ def baseline_id(case: BaselineCase) -> str:
 
 def check_witnessed(
     witnesses: Sequence[str], label: str, floors: Mapping[str, BaselineCase]
-) -> None:
-    require(f"replacement without witness: {label}", holds=bool(witnesses))
-    require(
+) -> Checked:
+    yield from require(
+        f"replacement without witness: {label}", holds=bool(witnesses)
+    )
+    yield from require(
         f"replacement without passing behaviour: {label}",
         holds=any(
             passing_behaviour(floors.get(witness)) for witness in witnesses
@@ -193,49 +209,56 @@ def check_witnessed(
 
 def check_internal(
     claim: Disposition, label: str, internal: Mapping[str, DevelopmentCheck]
-) -> None:
+) -> Checked:
     _, identity = claim.claim.key
-    require(
+    yield from require(
         f"gameplay claim cannot become a content check: {label}",
         holds=identity.startswith("content/") and not claim.witnesses,
     )
     checks = claim.checks
-    require(
+    yield from require(
         f"missing content proof: {label}",
         holds=bool(checks) and not claim.losses,
     )
     for check in checks:
         found = internal.get(check)
-        require(
+        yield from require(
             f"unmeasured content check: {label}/{check}",
             holds=found is not None and found.status == "pass",
         )
 
 
+@do
 def validate(
     prior: PriorClaims, transition: Transition, baseline: Sequence[BaselineCase]
-) -> int:
-    require("historical source", holds=transition.source == prior.source)
-    atoms = prior_atoms(prior)
+) -> Checked[int]:
+    yield from require(
+        "historical source", holds=transition.source == prior.source
+    )
+    atoms = yield from prior_atoms(prior)
     floors = FrozenOrderedDict((baseline_id(row), row) for row in baseline)
-    require("duplicate replacement case", holds=len(floors) == len(baseline))
+    yield from require(
+        "duplicate replacement case", holds=len(floors) == len(baseline)
+    )
     internal = FrozenOrderedDict((row.id, row) for row in transition.checks)
-    require(
+    yield from require(
         "duplicate content check", holds=len(internal) == len(transition.checks)
     )
     seen = FrozenOrderedSet[Key]()
     for claim in transition.claims:
         key = claim.claim.key
         label = "/".join(key)
-        require(
+        yield from require(
             f"unknown or duplicate claim: {label}",
             holds=key in atoms and key not in seen,
         )
         seen |= FrozenOrderedSet((key,))
-        require(
+        yield from require(
             f"changed historical claim: {label}",
             holds=(claim.claim.digest, claim.claim.counts) == atoms.get(key),
         )
-        check_claim(claim, label, floors, internal)
-    require("unclassified historical claims", holds=len(seen) == len(atoms))
+        yield from check_claim(claim, label, floors, internal)
+    yield from require(
+        "unclassified historical claims", holds=len(seen) == len(atoms)
+    )
     return len(seen)
