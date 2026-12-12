@@ -1,4 +1,5 @@
 import re
+import sys
 from dataclasses import replace
 from pathlib import Path
 lazy from collections.abc import Sequence
@@ -106,8 +107,8 @@ def main() -> int:
     )
     if issues:
         for issue in issues:
-            print(issue)
-        print(f"Found {len(issues)} issues")
+            _ = sys.stdout.write(f"{issue}\n")
+        _ = sys.stdout.write(f"Found {len(issues)} issues\n")
         return 1
-    print("All checks passed")
+    _ = sys.stdout.write("All checks passed\n")
     return 0

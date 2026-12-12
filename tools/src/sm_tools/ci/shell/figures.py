@@ -79,9 +79,10 @@ def run(arguments: Sequence[str]) -> int:
     root = Path.cwd()
     try:
         commit = commit_of(root, parsed.revision)
-        print(record(opened(root), commit, measured), flush=True)
+        _ = sys.stdout.write(f"{record(opened(root), commit, measured)}\n")
+        _ = sys.stdout.flush()
     except (FiguresError, OSError, RepositoryDataError) as error:
-        print(error, file=sys.stderr)
+        _ = sys.stderr.write(f"{error}\n")
         return 1
     return 0
 

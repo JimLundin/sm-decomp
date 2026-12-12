@@ -54,7 +54,7 @@ def run(args: Sequence[str]) -> int:
         return status
     rom = ROOT / environment.get("SM_ROM", "")
     if not rom.is_file():
-        print(no_rom(str((ROOT / (cache or "")).parent)), file=sys.stderr)
+        _ = sys.stderr.write(f"{no_rom(str((ROOT / (cache or '')).parent))}\n")
         return 3
     receipt = execute(
         "content",

@@ -35,10 +35,10 @@ def dispatch(arguments: Sequence[str]) -> int:
         case ["content", *args]:
             command = content.run
         case ["--help"] | ["-h"]:
-            print(USAGE)
+            _ = sys.stdout.write(f"{USAGE}\n")
             return 0
         case _:
-            print(USAGE, file=sys.stderr)
+            _ = sys.stderr.write(f"{USAGE}\n")
             return 2
     return replay_data.supplied(lambda: command(args))
 

@@ -85,7 +85,7 @@ def verify() -> int:
         return 0
     done = run(checks_command(variable("STANDARDS"), "verify"))
     log = (done.stdout + done.stderr).decode("utf-8", errors="replace")
-    print(log, end="")
+    _ = sys.stdout.write(log)
     found = units(log)
     error = verify_error(done.status, found)
     if error is not None:
@@ -99,7 +99,7 @@ def checks_run() -> int:
     command = checks_command(variable("STANDARDS"), "run")
     log = temp(RUN_LOG)
     status = logged(command, log)
-    print(log.read_text(encoding="utf-8", errors="replace"), end="")
+    _ = sys.stdout.write(log.read_text(encoding="utf-8", errors="replace"))
     return status
 
 
@@ -108,8 +108,10 @@ def summary() -> int:
     if results.is_file():
         log = results.read_text(encoding="utf-8", errors="replace")
         for line in failed(units(log)):
-            print(line)
-    print(reproduce(variable("GITHUB_SHA"), variable("GITHUB_RUN_ID")))
+            _ = sys.stdout.write(f"{line}\n")
+    _ = sys.stdout.write(
+        f"{reproduce(variable('GITHUB_SHA'), variable('GITHUB_RUN_ID'))}\n"
+    )
     return 0
 
 
@@ -177,7 +179,7 @@ def prune_caches(family: str, key: str) -> int:
 
 
 def usage() -> int:
-    print(USAGE, file=sys.stderr)
+    _ = sys.stderr.write(f"{USAGE}\n")
     return 2
 
 

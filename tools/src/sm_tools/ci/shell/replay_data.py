@@ -115,7 +115,7 @@ def pack(source: Path, rom: Path, out: Path, pins: Pins = PINS) -> None:
         asset = out / asset_name(sha256(plain))
         run(encrypting(str(plain), str(asset)), env)
     lines = packed(asset.name, sha256(asset), asset.stat().st_size, str(asset))
-    print("\n".join(lines))
+    _ = sys.stdout.write(f"{'\n'.join(lines)}\n")
 
 
 def checked(archive: tarfile.TarFile) -> tarfile.TarFile:
@@ -211,14 +211,14 @@ def current(destination: Path, pins: Pins = PINS) -> str | None:
 
 def check(destination: Path, pins: Pins = PINS) -> int:
     if refusal := current(destination, pins):
-        print(refusal)
+        _ = sys.stdout.write(f"{refusal}\n")
         return 3
     return 0
 
 
 def check_cache(cache: str | None, root: Path) -> int:
     if not cache:
-        print("SM_CACHE is required; run through the runner", file=sys.stderr)
+        _ = sys.stderr.write("SM_CACHE is required; run through the runner\n")
         return 2
     return check((root / cache).parent)
 
@@ -244,7 +244,7 @@ def supplied(command: Callable[[], int], pins: Pins = PINS) -> int:
     with tempfile.TemporaryDirectory(prefix="receipts.") as receipts:
         match witnessed(Path(receipts), pins):
             case str() as refusal:
-                print(refusal)
+                _ = sys.stdout.write(f"{refusal}\n")
                 return 3
             case found:
                 kept = os.environ.copy()

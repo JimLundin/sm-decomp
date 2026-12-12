@@ -62,9 +62,8 @@ def box(port: int, sock_path: str, seconds: float, *argv: str) -> int:
     try:
         return child.wait(timeout=seconds)
     except subprocess.TimeoutExpired:
-        print(
-            f"box_relay: the session passed its {seconds:g} s deadline; stopped",
-            file=sys.stderr,
+        _ = sys.stderr.write(
+            f"box_relay: the session passed its {seconds:g} s deadline; stopped\n"
         )
         child.kill()
         _ = child.wait()
@@ -78,7 +77,7 @@ def main() -> int:
                 int(port), sock_path, float(seconds), command, *arguments
             )
         case _:
-            print(USAGE, file=sys.stderr)
+            _ = sys.stderr.write(f"{USAGE}\n")
             return 2
 
 

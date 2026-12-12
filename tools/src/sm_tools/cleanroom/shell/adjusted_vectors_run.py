@@ -505,7 +505,7 @@ def run_domains(
         unproven = 0
         for found, proof in zip(loaded, proofs, strict=True):
             done = report(found.name, FrozenOrderedDict(proof.result()))
-            print("\n".join(done.lines))
+            _ = sys.stdout.write(f"{'\n'.join(done.lines)}\n")
             unproven += done.unproven
         return unproven
 
@@ -624,7 +624,7 @@ def check_domain_owners(root: Path, name: str) -> None:
     except CannotProbeError as error:
         message = f"{name}: {error}"
         raise CannotProbeError(message) from None
-    print(owners_line(name))
+    _ = sys.stdout.write(f"{owners_line(name)}\n")
 
 
 def missing_in(root: Path, name: str) -> int:
@@ -637,12 +637,12 @@ def missing_in(root: Path, name: str) -> int:
     found = missing(
         name, spec.read_text(encoding="utf-8"), vector_candidates(text, path)
     )
-    print("\n".join(found.lines))
+    _ = sys.stdout.write(f"{'\n'.join(found.lines)}\n")
     return found.unproven
 
 
 def refuse(error: str) -> int:
-    print(f"{NAME}: {error}", file=sys.stderr)
+    _ = sys.stderr.write(f"{NAME}: {error}\n")
     return 2
 
 
@@ -661,7 +661,7 @@ def checked(root: Path, mode: str, named: Sequence[str]) -> int:
 
 def run(arguments: Sequence[str], root: Path) -> int:
     if FrozenList(arguments) in HELP:
-        print(USAGE)
+        _ = sys.stdout.write(f"{USAGE}\n")
         return 0
     first, *rest = arguments or ("",)
     mode = first if first in {"--missing", "--owners"} else ""

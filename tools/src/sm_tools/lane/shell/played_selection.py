@@ -42,7 +42,8 @@ def output(
     ) as child:
         stdout: IO[str] | None = child.stdout
         for line in stdout or ():
-            print(line, end="", flush=True)
+            _ = sys.stdout.write(line)
+            _ = sys.stdout.flush()
             lines.append(line)
     return child.returncode, "".join(lines)
 
@@ -88,9 +89,8 @@ def reviewed_job(
         try:
             result = verdict_without_output(TEST, status, text)
         except ValueError:
-            print(
-                f"played: {TEST} did not complete as the one test",
-                file=sys.stderr,
+            _ = sys.stderr.write(
+                f"played: {TEST} did not complete as the one test\n"
             )
             return JobResult("incomplete")
         return JobResult("passed" if result.passed else "failed")
@@ -178,7 +178,7 @@ def run(arguments: Sequence[str]) -> int:
     if missing := next(
         (name for name in REQUIRED if not os.environ.get(name)), None
     ):
-        print(f"played: set {missing}", file=sys.stderr)
+        _ = sys.stderr.write(f"played: set {missing}\n")
         return 2
     top = git(".", "rev-parse", "--show-toplevel")
     top.check_returncode()

@@ -1,4 +1,5 @@
 import argparse
+import sys
 import zipfile
 from pathlib import Path
 lazy from collections.abc import Sequence
@@ -57,5 +58,5 @@ def run(argv: Sequence[str]) -> int:
     _ = args.output.write_text(
         inputs_text(frames), encoding="ascii", newline="\r\n"
     )
-    print(imported(frames))
+    _ = sys.stdout.write(f"{imported(frames)}\n")
     return 0

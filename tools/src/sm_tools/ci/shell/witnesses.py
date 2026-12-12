@@ -268,6 +268,6 @@ def run(args: Sequence[str]) -> int:
         KeyError,
         process.CommandError,
     ) as error:
-        print(f"INFRASTRUCTURE FAILURE: {error}", file=sys.stderr)
+        _ = sys.stderr.write(f"INFRASTRUCTURE FAILURE: {error}\n")
         return 3
     return exit_status(receipt, missing_test=missing_test)

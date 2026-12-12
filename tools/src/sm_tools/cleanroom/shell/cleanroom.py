@@ -169,7 +169,7 @@ def run(args: Sequence[str], *, salt: str | None = None) -> tuple[str, bool]:
 
 def main() -> int:
     if sys.argv[1:] in (["--help"], ["-h"]):
-        print(USAGE)
+        _ = sys.stdout.write(f"{USAGE}\n")
         return 0
     try:
         output, failed = run(sys.argv[1:])
@@ -179,7 +179,7 @@ def main() -> int:
         UnreadableError,
         msgspec.MsgspecError,
     ) as error:
-        print(error, file=sys.stderr)
+        _ = sys.stderr.write(f"{error}\n")
         return 2
-    print(output, end="")
+    _ = sys.stdout.write(output)
     return int(failed)

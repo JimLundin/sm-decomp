@@ -226,7 +226,8 @@ class Relock:
         seconds = round(time.monotonic() - begun)
         with log.open("a", encoding="utf-8") as output:
             _ = output.write(window_log(window, status, seconds))
-        print(window_done(window, status, seconds), flush=True)
+        _ = sys.stdout.write(f"{window_done(window, status, seconds)}\n")
+        _ = sys.stdout.flush()
 
     def cut_phase(self) -> None:
         order = window_order(self.cuts())
@@ -251,7 +252,8 @@ class Relock:
         status = logged(command, log)
         with log.open("a", encoding="utf-8") as output:
             _ = output.write(derived(derivation, status) + "\n")
-        print(derive_done(derivation, status), flush=True)
+        _ = sys.stdout.write(f"{derive_done(derivation, status)}\n")
+        _ = sys.stdout.flush()
 
     def derive_phase(self) -> None:
         self.staggered(
@@ -305,7 +307,8 @@ class Relock:
             _ = (realigned / f"{seed_name(cut.index)}{suffix}").replace(
                 stem.with_suffix(suffix)
             )
-        print(realign_done(cut, counter, expected), flush=True)
+        _ = sys.stdout.write(f"{realign_done(cut, counter, expected)}\n")
+        _ = sys.stdout.flush()
 
     def check_cut(self, cut: Cut) -> Verdict:
         stem = seed_path(self.out, cut.capture, cut.index)
@@ -342,7 +345,7 @@ class Relock:
         _ = (self.logs / "check.txt").write_text(
             "".join(f"{line}\n" for line in lines)
         )
-        print(summary)
+        _ = sys.stdout.write(f"{summary}\n")
         return failures == 0
 
     def run(self, phase: str) -> bool:
@@ -413,7 +416,7 @@ def pack(tree: Path, rom: Path) -> None:
     )
     if decrypted.stdout != plain.read_bytes():
         raise ValueError(not_decrypted(name))
-    print(pinned(name, sha256(encrypted), str(encrypted)))
+    _ = sys.stdout.write(f"{pinned(name, sha256(encrypted), str(encrypted))}\n")
 
 
 def compared(old: Path, work: Path, capture: str, index: str) -> str:
@@ -449,7 +452,7 @@ def ppu_recut(
     lock = repository_data.seed_starts(ROOT / LOCK)
     wanted = FrozenOrderedSet(lock_start(lock, row, str(LOCK)) for row in rows)
     targets = recut_targets(records, wanted)
-    print(recut_count(targets))
+    _ = sys.stdout.write(f"{recut_count(targets)}\n")
     lines = recut_lines(plan_path.read_text(encoding="utf-8"))
     recut = logs / "plan.txt"
     _ = recut.write_text(recut_plan(targets, lines, str(plan_path)))
@@ -464,7 +467,7 @@ def ppu_recut(
     )
     _ = relock.run("cut")
     _ = relock.run("realign")
-    print(f"cut in {round(time.monotonic() - begun)}s")
+    _ = sys.stdout.write(f"cut in {round(time.monotonic() - begun)}s\n")
     report = FrozenList(
         compared(old, work, capture, index) for capture, index in targets
     )
@@ -473,9 +476,9 @@ def ppu_recut(
     _ = (logs / "compare.txt").write_text(
         "".join(f"{line}\n" for line in (*report, summary))
     )
-    print(summary)
+    _ = sys.stdout.write(f"{summary}\n")
     if failures:
-        print("\n".join(failures), file=sys.stderr)
+        _ = sys.stderr.write(f"{'\n'.join(failures)}\n")
         return False
     tree = work / BUNDLE
     shutil.rmtree(tree, ignore_errors=True)
@@ -492,7 +495,9 @@ def ppu_recut(
 def dispatch(arguments: Sequence[str], environment: Mapping[str, str]) -> int:
     match arguments:
         case ["plan", native, ladders]:
-            print("\n".join(plan_seeds(Path(native), Path(ladders))))
+            _ = sys.stdout.write(
+                f"{'\n'.join(plan_seeds(Path(native), Path(ladders)))}\n"
+            )
             return 0
         case ["cut", plan_path, out, logs, *rest]:
             phase, *windows = rest or (ALL_PHASES,)
@@ -511,7 +516,7 @@ def dispatch(arguments: Sequence[str], environment: Mapping[str, str]) -> int:
             )
             return 0 if recut else 1
         case _:
-            print(USAGE, file=sys.stderr)
+            _ = sys.stderr.write(f"{USAGE}\n")
             return 2
 
 
@@ -519,5 +524,5 @@ def run(arguments: Sequence[str], environment: Mapping[str, str]) -> int:
     try:
         return dispatch(arguments, environment)
     except ValueError as error:
-        print(f"relock: {error}", file=sys.stderr)
+        _ = sys.stderr.write(f"relock: {error}\n")
         return 2

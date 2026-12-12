@@ -75,10 +75,10 @@ def main() -> int:
         case [revision]:
             earlier = revision
         case _:
-            print(USAGE, file=sys.stderr)
+            _ = sys.stderr.write(f"{USAGE}\n")
             return 2
     root = Path(git(".", "rev-parse", "--show-toplevel").stdout.strip())
     scc = pinned_scc(root)
     before = (earlier, at(earlier, root, scc)) if earlier is not None else None
-    print(report(counts(root, scc), before), end="")
+    _ = sys.stdout.write(report(counts(root, scc), before))
     return 0

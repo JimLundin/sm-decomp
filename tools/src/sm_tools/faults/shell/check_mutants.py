@@ -293,7 +293,8 @@ def build_executable(
     )
     built = process.run(command, cwd=root)
     elapsed = time.perf_counter() - started
-    print(timing("compilation", elapsed), flush=True)
+    _ = sys.stdout.write(f"{timing('compilation', elapsed)}\n")
+    _ = sys.stdout.flush()
     report = messages(built.stdout.decode("utf-8", errors="replace"))
     if built.status:
         errors = FrozenList(
@@ -305,7 +306,7 @@ def build_executable(
             if error.file and (root / error.file).is_file()
         )
         for error in errors:
-            print(named_error(error, sources, faults), file=sys.stderr)
+            _ = sys.stderr.write(f"{named_error(error, sources, faults)}\n")
         raise process.CommandError(command, built.status)
     packages = workspace_packages(root, cargo())
     match packages.get(root.resolve() / "crates/verify"):
@@ -450,7 +451,8 @@ def in_order[V](
             for future in futures:
                 done = future.result()
                 for line in done.lines:
-                    print(line, flush=True)
+                    _ = sys.stdout.write(f"{line}\n")
+                    _ = sys.stdout.flush()
                 yield done.value
         finally:
             pool.shutdown(cancel_futures=True)
@@ -474,7 +476,8 @@ def check_fault(
 
 def check_phase(tree: Path, frozen: FrozenInputs, phase: str) -> None:
     try:
-        print(frozen.check(tree), flush=True)
+        _ = sys.stdout.write(f"{frozen.check(tree)}\n")
+        _ = sys.stdout.flush()
     except ValueError as error:
         message = f"{phase}: {error}"
         raise ValueError(message) from error
@@ -539,15 +542,18 @@ def selectable_build[V](
         fcntl.flock(lock, fcntl.LOCK_EX)
         tree = scratch / "source"
         sync_tree(root, tree, selectable_files(root, inputs, loaded))
-        print(inputs.check(root), flush=True)
+        _ = sys.stdout.write(f"{inputs.check(root)}\n")
+        _ = sys.stdout.flush()
         check_dependencies(root, tree)
         frozen = capture(tree, scratch_files)
         executable = build_executable(
             tree, target=scratch / "build", faults=loaded.faults
         )
-        print(frozen.check(tree), flush=True)
+        _ = sys.stdout.write(f"{frozen.check(tree)}\n")
+        _ = sys.stdout.flush()
         used = use(Build(tree, executable, environment), frozen)
-        print(inputs.check(root), flush=True)
+        _ = sys.stdout.write(f"{inputs.check(root)}\n")
+        _ = sys.stdout.flush()
     return used
 
 
@@ -561,11 +567,13 @@ def run_selectable(root: Path, inputs: FrozenInputs, loaded: Manifest) -> int:
 
     failures = selectable_build(root, inputs, loaded, replay)
     elapsed = time.perf_counter() - started
-    print(
-        timing(f"selectable faults={len(loaded.faults)}", elapsed), flush=True
+    _ = sys.stdout.write(
+        f"{timing(f'selectable faults={len(loaded.faults)}', elapsed)}\n"
     )
+    _ = sys.stdout.flush()
     if failures:
-        print(failed_line(failures), flush=True)
+        _ = sys.stdout.write(f"{failed_line(failures)}\n")
+        _ = sys.stdout.flush()
     return 1 if failures else 0
 
 
@@ -577,7 +585,8 @@ def build_selectable(root: Path, inputs: FrozenInputs, loaded: Manifest) -> int:
     started = time.perf_counter()
     status = selectable_build(root, inputs, loaded, built)
     elapsed = time.perf_counter() - started
-    print(timing("selectable build", elapsed), flush=True)
+    _ = sys.stdout.write(f"{timing('selectable build', elapsed)}\n")
+    _ = sys.stdout.flush()
     return status
 
 
@@ -629,7 +638,9 @@ def run(arguments: Sequence[str], root: Path) -> int:
         logs = FrozenList(
             log.read_text(encoding="utf-8") for log in parsed.logs
         )
-        print("\n".join(rule_coverage(known.rules, loaded.faults, logs)))
+        _ = sys.stdout.write(
+            f"{'\n'.join(rule_coverage(known.rules, loaded.faults, logs))}\n"
+        )
     return 0
 
 

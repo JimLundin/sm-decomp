@@ -573,14 +573,15 @@ def serve(
     auth = load_auth(auth_path)
     relay = auth if isinstance(auth, str) else relay_for(auth, sock_path, scan)
     if isinstance(relay, str):
-        print(relay, file=sys.stderr)
+        _ = sys.stderr.write(f"{relay}\n")
         return 1
     if parent is not None:
         threading.Thread(
             target=watch_parent, args=(parent,), daemon=True
         ).start()
     with relay_server(sock_path, relay) as server:
-        print(f"{NAME}: ready", file=sys.stderr, flush=True)
+        _ = sys.stderr.write(f"{NAME}: ready\n")
+        _ = sys.stderr.flush()
         server.serve_forever()
     return 0
 
@@ -589,16 +590,16 @@ def env(auth_path: str, port: int) -> int:
     auth = load_auth(auth_path)
     base = auth if isinstance(auth, str) else upstream(auth.env)
     if isinstance(base, str) or isinstance(auth, str):
-        print(base, file=sys.stderr)
+        _ = sys.stderr.write(f"{base}\n")
         return 1
     boxed = box_env(auth, base, port)
     if boxed.kept:
-        print(kept_line(boxed.kept), file=sys.stderr)
+        _ = sys.stderr.write(f"{kept_line(boxed.kept)}\n")
     if boxed.refusal is not None:
-        print(boxed.refusal, file=sys.stderr)
+        _ = sys.stderr.write(f"{boxed.refusal}\n")
         return 1
     for key, value in boxed.lines.items():
-        print(f"{key}={value}")
+        _ = sys.stdout.write(f"{key}={value}\n")
     return 0
 
 
@@ -685,7 +686,7 @@ def chosen(args: Sequence[str], scan: tuple[str, str, str] | None) -> int:
         case ["image", name]:
             return image(name)
         case _:
-            print(USAGE, file=sys.stderr)
+            _ = sys.stderr.write(f"{USAGE}\n")
             return 2
 
 

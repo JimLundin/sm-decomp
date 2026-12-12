@@ -117,7 +117,8 @@ def publish(source: Path, target: Path) -> None:
 def record(batch: Batch, row: str) -> bool:
     if ROW.fullmatch(row):
         return record_valid(batch, row)
-    print(invalid_row(row), file=sys.stderr, flush=True)
+    _ = sys.stderr.write(f"{invalid_row(row)}\n")
+    _ = sys.stderr.flush()
     return False
 
 
@@ -126,7 +127,8 @@ def record_valid(batch: Batch, row: str) -> bool:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            print(waits(row), flush=True)
+            _ = sys.stdout.write(f"{waits(row)}\n")
+            _ = sys.stdout.flush()
             fcntl.flock(lock, fcntl.LOCK_EX)
         return record_locked(batch, row)
 
@@ -134,7 +136,8 @@ def record_valid(batch: Batch, row: str) -> bool:
 def record_locked(batch: Batch, row: str) -> bool:
     if (batch.bundle / "pads" / f"{row}.pads").is_file():
         return record_padded(batch, row)
-    print(no_pads(row), flush=True)
+    _ = sys.stdout.write(f"{no_pads(row)}\n")
+    _ = sys.stdout.flush()
     return False
 
 
@@ -159,7 +162,8 @@ def record_padded(batch: Batch, row: str) -> bool:
                 batch, row, carried_watches(batch, row, requested)
             )
         case frames:
-            print(cached(row, frames), flush=True)
+            _ = sys.stdout.write(f"{cached(row, frames)}\n")
+            _ = sys.stdout.flush()
             return True
 
 
@@ -193,9 +197,11 @@ def record_fresh(batch: Batch, row: str, requested: str) -> bool:
         published = frames is not None
         if published:
             publish(staged / row, target)
-            print(recorded(row, frames, seconds), flush=True)
+            _ = sys.stdout.write(f"{recorded(row, frames, seconds)}\n")
+            _ = sys.stdout.flush()
     if not published:
-        print(failed(row, seconds, str(log)), flush=True)
+        _ = sys.stdout.write(f"{failed(row, seconds, str(log))}\n")
+        _ = sys.stdout.flush()
     return published
 
 
@@ -247,7 +253,7 @@ def record_rows(
     )
     checker = cache_reader(environment)
     if refusal := reader_refusal(checker, lock, environment):
-        print(refusal, file=sys.stderr)
+        _ = sys.stderr.write(f"{refusal}\n")
         return 2
     oracle = FrozenList(
         shlex.split(
@@ -264,16 +270,16 @@ def batch(
     arguments: Sequence[str], stdin: TextIO, environment: Mapping[str, str]
 ) -> int:
     if not usable_arguments(arguments):
-        print(USAGE, file=sys.stderr)
+        _ = sys.stderr.write(f"{USAGE}\n")
         return 2
     jobs = jobs_of(arguments)
     if not POSITIVE.fullmatch(jobs):
-        print(JOBS_REFUSAL, file=sys.stderr)
+        _ = sys.stderr.write(f"{JOBS_REFUSAL}\n")
         return 2
     rows_file, *paths = arguments[:JOBS_ARGUMENT]
     bundle, rom, cache = (Path(path) for path in paths)
     if missing := missing_input(bundle, rom):
-        print(missing, file=sys.stderr)
+        _ = sys.stderr.write(f"{missing}\n")
         return 1
     (cache / ".logs").mkdir(parents=True, exist_ok=True)
     (cache / ".locks").mkdir(exist_ok=True)

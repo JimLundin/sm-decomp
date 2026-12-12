@@ -278,11 +278,9 @@ def outcome(root: Path) -> Outcome:
 
 def check(root: Path) -> int:
     result = outcome(root)
-    print(
-        result.line,
-        file=sys.stderr if result.status else sys.stdout,
-        flush=True,
-    )
+    stream = sys.stderr if result.status else sys.stdout
+    _ = stream.write(f"{result.line}\n")
+    _ = stream.flush()
     return result.status
 
 

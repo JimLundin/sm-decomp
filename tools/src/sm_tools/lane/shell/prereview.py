@@ -54,10 +54,10 @@ def run(arguments: Sequence[str]) -> int:
         )
         found = findings(root, base)
     except GitError as error:
-        print(f"prereview: {error}", file=sys.stderr)
+        _ = sys.stderr.write(f"prereview: {error}\n")
         return 2
     for line in reported(found):
-        print(line)
+        _ = sys.stdout.write(f"{line}\n")
     return 1 if found else 0
 
 

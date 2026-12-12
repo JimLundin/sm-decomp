@@ -88,9 +88,9 @@ def restore(root: Path) -> int:
     commit = built_from(root)
     if commit is None:
         touch_all(root)
-        print(NO_RECORD)
+        _ = sys.stdout.write(f"{NO_RECORD}\n")
         return 0
-    print(date_since(root, commit))
+    _ = sys.stdout.write(f"{date_since(root, commit)}\n")
     return 0
 
 
@@ -98,7 +98,7 @@ def record(root: Path) -> int:
     commit = git(str(root), "rev-parse", "--verify", "HEAD").stdout.strip()
     (root / RECORD).parent.mkdir(parents=True, exist_ok=True)
     _ = (root / RECORD).write_text(commit + "\n", encoding="utf-8")
-    print(recorded_line(commit))
+    _ = sys.stdout.write(f"{recorded_line(commit)}\n")
     return 0
 
 
@@ -109,5 +109,5 @@ def main() -> int:
         case ["restore"]:
             return restore(Path.cwd())
         case _:
-            print(USAGE, file=sys.stderr)
+            _ = sys.stderr.write(f"{USAGE}\n")
             return 2

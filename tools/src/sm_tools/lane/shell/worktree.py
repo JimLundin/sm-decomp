@@ -335,14 +335,14 @@ def build_usage(checkout: Checkout, repo: Path, *, lane: bool) -> BuildUsage:
 
 def usage(repo: Path, seed: Path) -> int:
     seed = seed.resolve()
-    print(
-        f"{'TARGET':>12}  {'ON MAIN':>7}  {'RECLAIMABLE':>12}  BRANCH  WORKTREE"
+    _ = sys.stdout.write(
+        f"{'TARGET':>12}  {'ON MAIN':>7}  {'RECLAIMABLE':>12}  BRANCH  WORKTREE\n"
     )
     for index, checkout in enumerate(worktrees(repo)):
         build = build_usage(
             checkout, repo, lane=index > 0 and is_lane(checkout, seed)
         )
-        print(usage_row(build))
+        _ = sys.stdout.write(f"{usage_row(build)}\n")
     return 0
 
 
@@ -398,17 +398,19 @@ def prune_target(
 ) -> None:
     on_main = landed(checkout, repo)
     if blocker := prune_blocker(checkout, repo, on_main=on_main):
-        print(f"kept {target}: {blocker}")
+        _ = sys.stdout.write(f"kept {target}: {blocker}\n")
         return
     with gate_available(Path(checkout.path), create=not dry_run) as available:
         if not available:
-            print(f"kept {target}: a gate holds its lock")
+            _ = sys.stdout.write(f"kept {target}: a gate holds its lock\n")
         elif target_of(checkout) is not None:
             _, size = target_sizes(target)
             if dry_run or removed(
                 checkout, target, repo, seed, on_main=on_main
             ):
-                print(pruned_line(checkout, size, dry_run=dry_run))
+                _ = sys.stdout.write(
+                    f"{pruned_line(checkout, size, dry_run=dry_run)}\n"
+                )
 
 
 def removed(
@@ -418,10 +420,10 @@ def removed(
     head = git(str(path), "rev-parse", "HEAD")
     head.check_returncode()
     if head.stdout.strip() != checkout.head:
-        print(f"kept {target}: its head changed")
+        _ = sys.stdout.write(f"kept {target}: its head changed\n")
         return False
     if blocker := prune_blocker(checkout, repo, on_main=on_main):
-        print(f"kept {target}: {blocker}")
+        _ = sys.stdout.write(f"kept {target}: {blocker}\n")
         return False
     lane = is_lane(checkout, seed.resolve())
     if lane:
@@ -433,7 +435,7 @@ def status(repo: Path, seed: Path) -> int:
     now = time.time()
     check_in = limit("SM_LANE_CHECK_IN", CHECK_IN)
     for lane in lanes(repo, seed):
-        print(status_row(lane, now, check_in))
+        _ = sys.stdout.write(f"{status_row(lane, now, check_in)}\n")
     return 0
 
 
@@ -452,13 +454,13 @@ def add_and_seed(
     branch: str, path: Path, base: str, seed: Path, repo: Path
 ) -> int:
     if refused := capped(path, repo, seed):
-        print(refused, file=sys.stderr)
+        _ = sys.stderr.write(f"{refused}\n")
         return 3
     added = git(
         str(repo), "worktree", "add", "-q", "-b", branch, str(path), base
     )
     if added.returncode != 0:
-        print(added.stderr, end="", file=sys.stderr)
+        _ = sys.stderr.write(added.stderr)
         return added.returncode
     commit = (
         git(str(seed), "rev-parse", "-q", "--verify", "HEAD")
@@ -470,13 +472,13 @@ def add_and_seed(
         or commit.returncode != 0
         or not (seed / SEEDED).is_file()
     ):
-        print(cold(str(seed)))
+        _ = sys.stdout.write(f"{cold(str(seed))}\n")
         return 0
     how = take_build(seed, path / "target")
     dated = date_since(path, commit.stdout.strip())
     short = git(str(seed), "rev-parse", "--short", "HEAD").stdout.strip()
-    print(seeded(how, short))
-    print(dated)
+    _ = sys.stdout.write(f"{seeded(how, short)}\n")
+    _ = sys.stdout.write(f"{dated}\n")
     return 0
 
 
@@ -503,7 +505,7 @@ def build_seed(seed: Path) -> int:
         check=True,
     )
     short = git(str(seed), "rev-parse", "--short", "HEAD").stdout.strip()
-    print(seed_built(short, size.stdout))
+    _ = sys.stdout.write(f"{seed_built(short, size.stdout)}\n")
     return 0
 
 
@@ -531,7 +533,7 @@ def standards(top: Path) -> Path | None:
         return None
     if (place / GATE_PROJECT).is_file():
         return place
-    print(f"no standards gate at {place}. Set {STANDARDS}.")
+    _ = sys.stdout.write(f"no standards gate at {place}. Set {STANDARDS}.\n")
     return None
 
 
@@ -540,7 +542,9 @@ def pinned_standards(top: Path) -> Path | None:
     try:
         rev = read(config, Pyproject).tool.uv.sources.checks.rev
     except (OSError, RepositoryDataError) as error:
-        print(f"could not read the standards pin: {error}. Set {STANDARDS}.")
+        _ = sys.stdout.write(
+            f"could not read the standards pin: {error}. Set {STANDARDS}.\n"
+        )
         return None
     place = scratch() / "sm-standards" / rev
     if not (place / GATE_PROJECT).is_file():
@@ -552,7 +556,7 @@ def show_standards(top: Path) -> int:
     full = standards(top)
     if full is None:
         return 1
-    print(f"worktree: standards (STANDARDS) are at {full}")
+    _ = sys.stdout.write(f"worktree: standards (STANDARDS) are at {full}\n")
     return 0
 
 
@@ -610,10 +614,10 @@ def claim_all(issues: Sequence[int]) -> bool:
             for command in claim_commands(number):
                 home(command, environment)
         except ClaimError as error:
-            print(claim_failed(number, str(error)), file=sys.stderr)
+            _ = sys.stderr.write(f"{claim_failed(number, str(error))}\n")
             failed = True
         else:
-            print(claimed(number))
+            _ = sys.stdout.write(f"{claimed(number)}\n")
     return not failed
 
 
@@ -628,7 +632,7 @@ def add_lane(branch: str, path: Path, base: str, issues: Sequence[int]) -> int:
     repo = Path.cwd()
     seed = seed_dir()
     if issues and (refused := capped(path, repo, seed)):
-        print(refused, file=sys.stderr)
+        _ = sys.stderr.write(f"{refused}\n")
         return 3
     if not claim_all(issues):
         return 1
@@ -658,7 +662,7 @@ def run(arguments: Sequence[str]) -> int:
             report = usage if command == "usage" else status
             return report(Path.cwd(), seed_dir())
         case _:
-            print(USAGE, file=sys.stderr)
+            _ = sys.stderr.write(f"{USAGE}\n")
             return 2
 
 

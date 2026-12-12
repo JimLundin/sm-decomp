@@ -133,7 +133,8 @@ def run_case(name: str, extra: FrozenList[str], *, raw: bool = False) -> int:
     head.check_returncode()
     revision = head.stdout.strip()
     command = reproduction(name, extra, raw=raw)
-    print(f"Reproduce on {revision} with {command}", flush=True)
+    _ = sys.stdout.write(f"Reproduce on {revision} with {command}\n")
+    _ = sys.stdout.flush()
     observed, options = extract_write(extra)
     override = environment.get("SM_REPLAY_BIN")
     builds = replay_build(
@@ -209,7 +210,10 @@ def baseline_parts(
             log = (result.stdout + result.stderr).decode(
                 "utf-8", errors="replace"
             )
-            print(part_report(f"shard-{shard}", status, log), flush=True)
+            _ = sys.stdout.write(
+                f"{part_report(f'shard-{shard}', status, log)}\n"
+            )
+            _ = sys.stdout.flush()
             if status:
                 failed.append(last_line(f"shard-{shard}", log))
         witnesses = witnessed.result()
@@ -229,7 +233,8 @@ def baseline_parts(
 
 def report_failures(named: Sequence[str], *, passed: bool) -> None:
     if not passed and named:
-        print(failed_line(named), flush=True)
+        _ = sys.stdout.write(f"{failed_line(named)}\n")
+        _ = sys.stdout.flush()
 
 
 def run_baseline(receipt: str) -> int:
@@ -238,7 +243,7 @@ def run_baseline(receipt: str) -> int:
     if status := check_cache(environment.get("SM_CACHE"), checkout):
         return status
     if missing := missing_input(environment):
-        print(missing, file=sys.stderr)
+        _ = sys.stderr.write(f"{missing}\n")
         return 2
     if status := transition():
         return status
@@ -269,14 +274,13 @@ def run_baseline(receipt: str) -> int:
             location = scratch / "witnesses"
             location.mkdir()
             result = witness.run(artifacts, location)
-            print(
-                part_report(
-                    "witnesses",
-                    int(result.outcome != "passed"),
-                    "\n".join(witness_log),
-                ),
-                flush=True,
+            report = part_report(
+                "witnesses",
+                int(result.outcome != "passed"),
+                "\n".join(witness_log),
             )
+            _ = sys.stdout.write(f"{report}\n")
+            _ = sys.stdout.flush()
             return result
 
         parts, shard_failures = baseline_parts(

@@ -16,10 +16,10 @@ def dispatch(arguments: Sequence[str]) -> int:
         case ["movie-inputs", *args]:
             return movie_inputs.run(args)
         case ["--help"] | ["-h"]:
-            print(USAGE)
+            _ = sys.stdout.write(f"{USAGE}\n")
             return 0
         case _:
-            print(USAGE, file=sys.stderr)
+            _ = sys.stderr.write(f"{USAGE}\n")
             return 2
 
 

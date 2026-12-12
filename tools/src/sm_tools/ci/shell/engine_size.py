@@ -58,9 +58,9 @@ def build_report(*, write: bool) -> int:
 
 def printed(*, write: bool) -> int:
     try:
-        print(engine_report(BINARY, BASELINE, write=write), end="")
+        _ = sys.stdout.write(engine_report(BINARY, BASELINE, write=write))
     except (OSError, ValueError, CommandError, msgspec.MsgspecError) as error:
-        print(f"engine-size: {error}", file=sys.stderr)
+        _ = sys.stderr.write(f"engine-size: {error}\n")
         return 1
     return 0
 
@@ -72,5 +72,5 @@ def main() -> int:
         case ["--write"]:
             return build_report(write=True)
         case _:
-            print(USAGE, file=sys.stderr)
+            _ = sys.stderr.write(f"{USAGE}\n")
             return 2

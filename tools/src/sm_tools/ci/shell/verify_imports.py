@@ -1,3 +1,5 @@
+import sys
+
 from sm_tools.ci.core.verify_imports import findings
 from sm_tools.shell.checkout import ROOT
 
@@ -13,6 +15,8 @@ def main() -> int:
         )
     )
     for finding in found:
-        print(finding.text())
-    print(f"verify-imports: {len(found)} importer paths outside the list")
+        _ = sys.stdout.write(f"{finding.text()}\n")
+    _ = sys.stdout.write(
+        f"verify-imports: {len(found)} importer paths outside the list\n"
+    )
     return 1 if found else 0
