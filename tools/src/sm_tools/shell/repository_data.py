@@ -4,7 +4,12 @@ lazy from collections.abc import Iterable, Sequence
 lazy from pathlib import Path
 
 from pydantic import Field
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    tally,
+)
 from std.decode import closed_record, decoded_toml
 
 from sm_tools.repository.core.data import (
@@ -137,12 +142,12 @@ def read[Document](path: Path, schema: type[Document]) -> Document:
 
 
 def unique_ids(path: Path, ids: Iterable[str]) -> None:
-    seen = FrozenOrderedSet[str]()
-    for identity in ids:
-        if identity in seen:
-            message = f"{path}: duplicate id {identity}"
-            raise RepositoryDataError(message)
-        seen |= FrozenOrderedSet((identity,))
+    repeated = next(
+        (identity for identity, count in tally(ids).items() if count > 1), None
+    )
+    if repeated is not None:
+        message = f"{path}: duplicate id {repeated}"
+        raise RepositoryDataError(message)
 
 
 def baseline(path: Path) -> Sequence[BaselineCase]:
