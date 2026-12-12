@@ -1,6 +1,7 @@
 lazy from pathlib import Path
 
 import pytest
+from std.collections import FrozenList, FrozenOrderedDict
 
 from sm_tools.repository.core.data import (
     Admitted,
@@ -21,7 +22,7 @@ from sm_tools.shell.repository_data import RepositoryDataError
 
 
 def test_progress_counts_overlaps_once_and_preserves_gaps() -> None:
-    runs = [
+    runs = FrozenList((
         PlayedRun(
             "power-on", 0, 12, 4, RunOutcome("unsupported", 5), 0, power_on=True
         ),
@@ -36,11 +37,14 @@ def test_progress_counts_overlaps_once_and_preserves_gaps() -> None:
             7,
             power_on=False,
         ),
-    ]
+    ))
     progress = measure(
         Milestone("Example", "any", "any-example:1"),
         12,
-        [Stretch("First", (1, 5), 1), Stretch("Second", (6, 12), 2)],
+        FrozenList((
+            Stretch("First", (1, 5), 1),
+            Stretch("Second", (6, 12), 2),
+        )),
         runs,
     )
 
@@ -61,7 +65,7 @@ def test_progress_counts_overlaps_once_and_preserves_gaps() -> None:
 
 
 def test_report_uses_the_named_end_seed(tmp_path: Path) -> None:
-    documents = {
+    documents = FrozenOrderedDict({
         "docs/architecture/domains.toml": """[milestone]
 name = "Example"
 movie = "any"
@@ -93,7 +97,7 @@ name = "First"
 frames = [1, 8]
 issue = 1
 """,
-    }
+    })
     for name, content in documents.items():
         path = tmp_path / name
         path.parent.mkdir(exist_ok=True, parents=True)
@@ -109,19 +113,21 @@ issue = 1
 
 
 def test_admitted_items_are_listed_under_each_owning_issue() -> None:
-    owners = owned([
-        Admitted("borrowed", "lag", [1049]),
-        Admitted("borrowed", "lag and audio", [1049, 1050]),
-        Admitted("seed-held", "the language", [1153]),
-    ])
+    owners = owned(
+        FrozenList((
+            Admitted("borrowed", "lag", FrozenList((1049,))),
+            Admitted("borrowed", "lag and audio", FrozenList((1049, 1050))),
+            Admitted("seed-held", "the language", FrozenList((1153,))),
+        ))
+    )
 
     assert [
-        (owner.issue, list(owner.borrowed), list(owner.seed_held))
+        (owner.issue, FrozenList(owner.borrowed), FrozenList(owner.seed_held))
         for owner in owners
     ] == [
-        (1049, ["lag", "lag and audio"], []),
-        (1050, ["lag and audio"], []),
-        (1153, [], ["the language"]),
+        (1049, ("lag", "lag and audio"), ()),
+        (1050, ("lag and audio",), ()),
+        (1153, (), ("the language",)),
     ]
 
 
@@ -153,29 +159,33 @@ def test_every_reviewed_admitted_item_names_an_issue() -> None:
 
 
 def test_a_masked_item_is_listed_under_its_issues_and_its_tags() -> None:
-    admitted = [
-        Admitted("masked", "OAM: the caret", tags=["E1"]),
-        Admitted("masked", "partial writes during lag", [1049], ["E2"]),
-    ]
+    admitted = FrozenList((
+        Admitted("masked", "OAM: the caret", tags=FrozenList(("E1",))),
+        Admitted(
+            "masked",
+            "partial writes during lag",
+            FrozenList((1049,)),
+            FrozenList(("E2",)),
+        ),
+    ))
 
-    assert [(owner.issue, list(owner.masked)) for owner in owned(admitted)] == [
-        (1049, ["partial writes during lag"])
-    ]
-    assert [(group.tag, list(group.masked)) for group in by_tag(admitted)] == [
-        ("E1", ["OAM: the caret"]),
-        ("E2", ["partial writes during lag"]),
-    ]
+    assert [
+        (owner.issue, FrozenList(owner.masked)) for owner in owned(admitted)
+    ] == [(1049, ("partial writes during lag",))]
+    assert [
+        (group.tag, FrozenList(group.masked)) for group in by_tag(admitted)
+    ] == [("E1", ("OAM: the caret",)), ("E2", ("partial writes during lag",))]
 
 
 @pytest.mark.parametrize(
     ("entry", "why"),
-    [
+    FrozenList((
         ('kind = "masked"\nitem = "OAM"\n', "no issues and no domain tag"),
         (
             'kind = "borrowed"\nitem = "lag"\nissues = [1049]\ntags = ["T1"]\n',
             "only a masked item",
         ),
-    ],
+    )),
 )
 def test_an_admitted_item_needs_its_kind_of_owner(
     tmp_path: Path, entry: str, why: str

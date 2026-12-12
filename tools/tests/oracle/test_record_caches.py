@@ -1,19 +1,21 @@
-import io
-import struct
-import sys
-from collections import Counter
 from concurrent.futures import Future, ThreadPoolExecutor, wait
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from hashlib import sha256
-lazy from collections.abc import Mapping, Sequence
+from io import StringIO
+from itertools import accumulate
+from struct import pack
+from sys import executable
+from typing import Final, final
+lazy from collections.abc import Iterator, Mapping, Sequence
 lazy from pathlib import Path
 
 import pytest
 from std.collections import FrozenList, FrozenOrderedDict
+from std.record import record
 
 from sm_tools.oracle.shell.record_caches import AMBIENT, batch, cache_reader
 
-STUB = f"""#!{sys.executable}
+STUB: Final = f"""#!{executable}
 import os, shutil, sys, time
 from pathlib import Path
 
@@ -61,9 +63,10 @@ if "--watch-pcs" in options:
     (cache / row / "hits.txt").write_text(
         "# watched " + ",".join(f"{{pc:06x}}" for pc in addresses) + "\\n# frame pc line dot peek\\n")
 """
-POLLS = 250
-POLL_SECONDS = 0.02
-WAIT_SECONDS = 10
+POLLS: Final = 250
+POLL_SECONDS: Final = 0.02
+WAIT_SECONDS: Final = 10
+NO_OVERRIDES: Final = FrozenOrderedDict[str, str]()
 
 
 def digest(data: bytes) -> str:
@@ -71,13 +74,13 @@ def digest(data: bytes) -> str:
 
 
 def lean_record() -> bytes:
-    core = struct.pack("<4sBQIHBI??", b"SMFR", 2, 0, 0, 0, 1, 0, 0, 0)
+    core = pack("<4sBQIHBI??", b"SMFR", 2, 0, 0, 0, 1, 0, 0, 0)
     cpu = bytes(16)
     memories = bytes(5 * 4)
     ppu = bytes(153)
     events = bytes(4 + 4)
     frame = core + cpu + memories + ppu + events
-    return struct.pack("<4sBBI", b"SMFL", 1, 0, len(frame)) + frame + memories
+    return pack("<4sBBI", b"SMFL", 1, 0, len(frame)) + frame + memories
 
 
 @pytest.fixture(scope="module")
@@ -85,7 +88,7 @@ def checker_override(tmp_path_factory: pytest.TempPathFactory) -> str:
     (checker,) = cache_reader(FrozenOrderedDict({**AMBIENT, "SM_TOOLS": ""}))
     override = tmp_path_factory.mktemp("cache-reader") / "tools"
     _ = override.write_text(
-        f"""#!{sys.executable}
+        f"""#!{executable}
 import os, sys
 
 if sys.argv[1] != "cache-check":
@@ -97,7 +100,8 @@ os.execv({checker!r}, [{checker!r}, *sys.argv[2:]])
     return str(override)
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Rig:
     root: Path
     checker_override: str
@@ -206,13 +210,13 @@ frames = 1
         *rows: str,
         watches: str = "",
         jobs: int = 2,
-        env: Mapping[str, str] | None = None,
+        env: Mapping[str, str] = NO_OVERRIDES,
     ) -> int:
         self.write_inputs(rows)
         return batch(
             self.arguments(jobs),
-            io.StringIO("\n".join(rows)),
-            self.environment(watches, env or {}),
+            StringIO("\n".join(rows)),
+            self.environment(watches, env),
         )
 
     def assert_recorded(self, *rows: str, watches: str = "") -> None:
@@ -221,7 +225,7 @@ frames = 1
 
 @pytest.fixture
 def rig(tmp_path: Path, checker_override: str) -> Rig:
-    made = Rig(tmp_path, checker_override)
+    made = Rig(root=tmp_path, checker_override=checker_override)
     (made.bundle / "pads").mkdir(parents=True)
     made.state.parent.mkdir(parents=True)
     _ = made.state.write_bytes(b"synthetic seed")
@@ -247,7 +251,7 @@ def test_failed_last_worker_fails_batch(rig: Rig) -> None:
     rig.add_pad("failed")
     assert rig.run_batch("first", "failed", jobs=8) != 0
     assert (rig.cache / "first" / "lean.txt").is_file()
-    assert Counter(rig.called()) == Counter(("first", "failed"))
+    assert sorted(rig.called()) == ["failed", "first"]
 
 
 def test_worker_can_start_when_a_later_worker_finishes_first(rig: Rig) -> None:
@@ -255,7 +259,7 @@ def test_worker_can_start_when_a_later_worker_finishes_first(rig: Rig) -> None:
         rig.add_pad(row)
     (rig.fixtures / "await-third").touch()
     rig.assert_recorded("first", "second", "third")
-    assert Counter(rig.called()) == Counter(("first", "second", "third"))
+    assert sorted(rig.called()) == ["first", "second", "third"]
 
 
 def test_warm_reuse_requires_records_and_requested_watches(rig: Rig) -> None:
@@ -268,7 +272,12 @@ def test_warm_reuse_requires_records_and_requested_watches(rig: Rig) -> None:
     _ = (directory / "hits.txt").write_text("# watched 0080aa\n")
     rig.assert_recorded("warm", watches="828080")
     rig.assert_recorded("warm", watches="82:8080,$+00:80AA")
-    assert rig.run_batch("warm", watches="82:8080", env={"SM_TOOLS": ""}) == 0
+    assert (
+        rig.run_batch(
+            "warm", watches="82:8080", env=FrozenOrderedDict({"SM_TOOLS": ""})
+        )
+        == 0
+    )
     assert rig.called() == ("warm",) * 4
 
 
@@ -306,15 +315,15 @@ def test_unusable_checker_or_lock_preserves_warm_row(rig: Rig) -> None:
     index = rig.cache / "warm" / "lean.txt"
     original = index.read_bytes()
     old_tools = rig.root / "old-tools"
-    _ = old_tools.write_text(f"#!{sys.executable}\nraise SystemExit(1)\n")
+    _ = old_tools.write_text(f"#!{executable}\nraise SystemExit(1)\n")
     old_tools.chmod(0o755)
     malformed_lock = rig.root / "malformed.toml"
     _ = malformed_lock.write_text("invalid")
     for change in (
-        {"SM_TOOLS": str(old_tools)},
-        {"SM_TOOLS": "true"},
-        {"SM_LOCK": str(malformed_lock)},
-        {"SM_LOCK": str(rig.root / "missing.toml")},
+        FrozenOrderedDict({"SM_TOOLS": str(old_tools)}),
+        FrozenOrderedDict({"SM_TOOLS": "true"}),
+        FrozenOrderedDict({"SM_LOCK": str(malformed_lock)}),
+        FrozenOrderedDict({"SM_LOCK": str(rig.root / "missing.toml")}),
     ):
         assert rig.run_batch("warm", env=change) != 0, change
         assert index.read_bytes() == original
@@ -329,13 +338,19 @@ def wait_for(signal: Path, running: Future[int]) -> None:
     pytest.fail(f"worker did not reach {signal.name}")
 
 
-def first_line(running: Future[int], capsys: pytest.CaptureFixture[str]) -> str:
-    seen = ""
+def printed(
+    running: Future[int], capsys: pytest.CaptureFixture[str]
+) -> Iterator[str]:
     for _ in range(POLLS):
-        seen += capsys.readouterr().out
-        if "\n" in seen:
-            break
+        yield capsys.readouterr().out
         _ = wait((running,), timeout=POLL_SECONDS)
+
+
+def first_line(running: Future[int], capsys: pytest.CaptureFixture[str]) -> str:
+    seen = next(
+        (text for text in accumulate(printed(running, capsys)) if "\n" in text),
+        "",
+    )
     return next(iter(seen.splitlines(keepends=True)), "")
 
 
@@ -348,11 +363,11 @@ def test_parallel_requests_keep_both_watch_sets(
     def started(
         pool: ThreadPoolExecutor, watches: str, *, held: bool
     ) -> Future[int]:
-        hold = {"HOLD_ORACLE": "1" if held else ""}
+        hold = FrozenOrderedDict({"HOLD_ORACLE": "1" if held else ""})
         return pool.submit(
             batch,
             rig.arguments(2),
-            io.StringIO("warm\n"),
+            StringIO("warm\n"),
             rig.environment(watches, hold),
         )
 
@@ -373,14 +388,20 @@ def test_parallel_requests_keep_both_watch_sets(
     assert rig.called() == ("warm", "warm")
 
 
+def contents(folder: Path) -> FrozenOrderedDict[str, bytes]:
+    return FrozenOrderedDict(
+        (file.name, file.read_bytes()) for file in folder.iterdir()
+    )
+
+
 def test_failed_watch_refresh_preserves_previous_cache(rig: Rig) -> None:
     rig.add_pad("warm")
     rig.assert_recorded("warm")
     row = rig.cache / "warm"
-    original = {file.name: file.read_bytes() for file in row.iterdir()}
+    original = contents(row)
     (rig.fixtures / "interrupt").touch()
     assert rig.run_batch("warm", watches="828080") != 0
-    assert {file.name: file.read_bytes() for file in row.iterdir()} == original
+    assert contents(row) == original
     rig.assert_recorded("warm")
     assert rig.called() == ("warm", "warm")
 

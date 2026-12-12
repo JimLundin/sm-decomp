@@ -1,35 +1,61 @@
-lazy from collections.abc import Mapping, Sequence
+from typing import assert_never, final
+lazy from collections.abc import Mapping
 lazy from pathlib import Path
 
-import msgspec
+from std.decode import closed_record, decode_toml
+from std.record import record
+from std.result import Err, Ok
 
 
-class SavedResult(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
+@final
+@closed_record
+@record
+class SavedResult:
     name: str
     outcome: str
-    receipts: Sequence[str]
+    receipts: tuple[str, ...]
 
 
-class SavedReceipt(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
+@final
+@closed_record
+@record
+class SavedReceipt:
     revision: str
     selection: str
     passed: bool
     inputs: Mapping[str, str]
-    build: Sequence[SavedResult] = ()
-    job: Sequence[SavedResult] = ()
+    build: tuple[SavedResult, ...] = ()
+    job: tuple[SavedResult, ...] = ()
 
 
-class WitnessRow(msgspec.Struct, frozen=True):
+@final
+@record
+class WitnessRow:
     outcome: str
 
 
-class WitnessDetail(msgspec.Struct, frozen=True):
-    witness: Sequence[WitnessRow]
+@final
+@record
+class WitnessDetail:
+    witness: tuple[WitnessRow, ...]
+
+
+def decoded[T](path: Path, schema: type[T]) -> T:
+    match result := decode_toml(
+        path.read_text(encoding="utf-8"), schema=schema
+    ):
+        case Ok(value=value):
+            return value
+        case Err(error=error):
+            message = f"{path}: {error.message}"
+            raise ValueError(message)
+        case _:
+            assert_never(result)
 
 
 def saved_receipt(path: Path) -> SavedReceipt:
-    return msgspec.toml.decode(path.read_bytes(), type=SavedReceipt)
+    return decoded(path, SavedReceipt)
 
 
 def witness_detail(path: Path) -> WitnessDetail:
-    return msgspec.toml.decode(path.read_bytes(), type=WitnessDetail)
+    return decoded(path, WitnessDetail)
