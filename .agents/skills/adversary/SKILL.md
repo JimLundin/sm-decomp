@@ -126,9 +126,9 @@ landing.
    things.
 8. **The old code** the model replaces is deleted, and the affected crates' tests and replay
    cases pass.
-9. **Game's boundary.** Run `cargo checks game-boundary origin/main` and `cargo checks
-   mechanisms origin/main` on the integration's head. Read each line the integration adds to
-   `crates/game` against the platform
+9. **Game's boundary.** Run `uv run --locked --project tools game-boundary origin/main` and
+   `cargo checks mechanisms origin/main` on the integration's head. Read each line the
+   integration adds to `crates/game` against the platform
    ([PROCESS](../../../docs/cleanroom/PROCESS.md#game-holds-the-platform)): the content loader,
    the loop runner, the encoders and the outputs. A `match` that converts one clean type into
    another is a finding wherever it sits. A decision in a platform module that says what

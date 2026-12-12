@@ -1,8 +1,9 @@
+import re
 from dataclasses import dataclass
-lazy from collections.abc import Iterator
+lazy from collections.abc import Iterator, Sequence
 
 import tree_sitter_rust
-from ordered.types import FrozenList, FrozenOrderedSet
+from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from tree_sitter import Language, Node, Parser
 
 RUST = Language(tree_sitter_rust.language())
@@ -123,3 +124,137 @@ def rust_tokens(src: str) -> list[str]:
         pending.extend(children)
         tokens.extend(found)
     return tokens
+
+
+TEST_ATTRIBUTES = FrozenOrderedSet(("#[test]", "#[cfg(test)]"))
+OPAQUE = SKIPPED | STRINGS
+BESIDE_ITEMS = FrozenOrderedSet((
+    "line_comment",
+    "block_comment",
+    "attribute_item",
+))
+ITEM_KEYWORDS: FrozenOrderedDict[str, str] = FrozenOrderedDict((
+    ("function_item", "fn"),
+    ("function_signature_item", "fn"),
+    ("const_item", "const"),
+    ("static_item", "static"),
+    ("struct_item", "struct"),
+    ("enum_item", "enum"),
+    ("union_item", "union"),
+    ("trait_item", "trait"),
+    ("mod_item", "mod"),
+    ("type_item", "type"),
+    ("associated_type", "type"),
+))
+IMPL_END = FrozenOrderedSet(("declaration_list", "where_clause", ";"))
+WORD = re.compile(r"[\w']")
+
+
+@dataclass(frozen=True, slots=True)
+class Leaf:
+    kind: str
+    text: str
+    parent: str
+    item: str
+    line: int
+    span: Span
+
+
+def text_of(source: bytes, node: Node) -> str:
+    return source[node.start_byte : node.end_byte].decode()
+
+
+def header_tokens(source: bytes, node: Node) -> FrozenList[str]:
+    if node.type in OPAQUE:
+        return FrozenList()
+    if node.type == "lifetime":
+        return FrozenList(("'_",))
+    if not node.child_count:
+        return FrozenList((text_of(source, node),))
+    return FrozenList(
+        token for part in node.children for token in header_tokens(source, part)
+    )
+
+
+def spoken(tokens: Sequence[str]) -> str:
+    return "".join(
+        f" {token}" if WORD.match(before) and WORD.match(token) else token
+        for before, token in zip(("", *tokens), tokens, strict=False)
+    )
+
+
+def impl_name(source: bytes, node: Node) -> str:
+    header: list[Node] = []
+    for part in node.children:
+        if part.type in IMPL_END:
+            break
+        if header or part.type == "impl":
+            header.append(part)
+    return spoken(
+        FrozenList(
+            token for part in header for token in header_tokens(source, part)
+        )
+    )
+
+
+def item_name(source: bytes, node: Node) -> str | None:
+    if node.type == "impl_item":
+        return impl_name(source, node)
+    keyword = ITEM_KEYWORDS.get(node.type)
+    found = child(node, keyword) if keyword else None
+    name = found.next_sibling if found else None
+    return f"{keyword} {text_of(source, name)}" if name else None
+
+
+def test_attribute(source: bytes, node: Node) -> bool:
+    spelt = "".join(text_of(source, node).split())
+    return node.type == "attribute_item" and spelt in TEST_ATTRIBUTES
+
+
+def production_children(source: bytes, node: Node) -> FrozenList[Node]:
+    kept: list[Node] = []
+    test_next = False
+    for part in node.children:
+        if test_attribute(source, part):
+            test_next = True
+        elif test_next and part.type not in BESIDE_ITEMS:
+            test_next = False
+        else:
+            kept.append(part)
+    return FrozenList(kept)
+
+
+def inside(
+    source: bytes, node: Node, items: FrozenList[str]
+) -> FrozenList[tuple[Node, FrozenList[str]]]:
+    name = item_name(source, node)
+    inner = FrozenList((*items, name)) if name else items
+    return FrozenList(
+        (part, inner) for part in reversed(production_children(source, node))
+    )
+
+
+def leaf(source: bytes, node: Node, items: FrozenList[str]) -> Leaf:
+    return Leaf(
+        node.type,
+        text_of(source, node),
+        node.parent.type if node.parent else "",
+        "::".join(items),
+        node.start_point.row + 1,
+        Span(node.start_byte, node.end_byte),
+    )
+
+
+def production_leaves(source: bytes) -> FrozenList[Leaf]:
+    root = Parser(RUST).parse(source).root_node
+    pending: list[tuple[Node, FrozenList[str]]] = [(root, FrozenList())]
+    leaves: list[Leaf] = []
+    while pending:
+        node, items = pending.pop()
+        if node.type in OPAQUE:
+            continue
+        if node.child_count:
+            pending.extend(inside(source, node, items))
+        else:
+            leaves.append(leaf(source, node, items))
+    return FrozenList(leaves)

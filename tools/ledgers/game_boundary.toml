@@ -1,7 +1,5 @@
-# The modules of game outside its platform, with the decisions each holds, as
-# `cargo checks game-boundary` counts them. Each decision is either behaviour for a
-# clean round or dispatch for the loop runner; the list only shrinks.
-# `cargo checks game-boundary --write` rewrites it from the working tree.
+# The decisions of each module of game outside its platform; it only shrinks.
+# `game-boundary --write` rewrites it from the working tree.
 
 ["crates/game/src/production.rs"]
 decisions = 54
@@ -112,7 +110,7 @@ decisions = 11
 decisions = 7
 
 ["crates/game/src/production/played/front_end/cartridge.rs"]
-decisions = 28
+decisions = 27
 
 ["crates/game/src/production/played/front_end/file_select.rs"]
 decisions = 5

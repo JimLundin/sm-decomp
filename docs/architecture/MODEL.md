@@ -339,8 +339,8 @@ Jim's decisions, 2026-11-12, on the review of the project's direction:
       draw list, the music request, the actor. A domain's spec states its rows of it. The spec
       gate refuses a spec that describes a second sequence for something a mechanism spec
       covers.
-    - **Game gets no decisions from a round.** A round is refused when `cargo checks
-      game-boundary` counts a decision more, or when game gains a `match` that converts one
+    - **Game gets no decisions from a round.** A round is refused when the
+      `game-boundary` suite counts a decision more, or when game gains a `match` that converts one
       clean type into another.
     - **Names and ranges.** A public name is unique across `crates/clean` and carries its
       domain (`FlightReport`, not `Report`). A counted or ranged quantity uses

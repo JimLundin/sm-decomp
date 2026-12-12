@@ -151,13 +151,6 @@ pub fn changed_paths(root: &Path, base: &str, directory: &str) -> Result<BTreeSe
         .collect())
 }
 
-pub fn places(added: &[Added]) -> BTreeSet<(&str, usize)> {
-    added
-        .iter()
-        .map(|line| (line.path.as_str(), line.line))
-        .collect()
-}
-
 pub fn files_at(
     root: &Path,
     commit: &str,

@@ -37,9 +37,10 @@ return a typed Unsupported and report a finding that goes back to a clean round.
    interface that can't say what the model needs, report a finding for the shared type in
    [MECHANISMS](../../../docs/cleanroom/MECHANISMS.md) or the model output that removes it (MODEL
    §1 decision 38). Game gains no decision from a round (decision 43): add no `match` that
-   converts one clean type into another. Done when `cargo checks game-boundary origin/main`
-   passes: it refuses a new module in game outside the platform and a decision added to a module
-   outside it, and its error names the platform.
+   converts one clean type into another. Done when
+   `uv run --locked --project tools game-boundary origin/main` passes: it refuses a new module in
+   game outside the platform and a decision added to a module outside it, and its error names the
+   platform.
 3. **Index witnesses.** Add short cases in `scenarios/replay/index.toml` and independent observation
    providers under `crates/verify/src/replay`. The common runner advances production from one seed;
    expected observations never become inputs or later seeds. State the rules, comparison fields,
@@ -72,5 +73,5 @@ return a typed Unsupported and report a finding that goes back to a clean round.
    evidence, continuations, first divergences, fault proof, explicit coverage losses and missing
    dependencies, removed owners, `crates/game`'s net lines from `uv run --locked --project tools
    volume origin/main` with a reason for each added piece of wiring, game's decisions outside the
-   platform before and after (the `game-boundary` baseline's total), each finding you sent back
+   platform before and after (the total `game-boundary` prints), each finding you sent back
    to a clean round, the runners' lines, exact head and turnaround.

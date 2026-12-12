@@ -182,11 +182,12 @@ Land in the background, from the main checkout, with
 `uv run --locked --project tools land NAME LANE... --title TITLE --body-file BODY`, the lanes in
 landing order and the body giving each change's commits, its review, evidence, ratchet deltas and
 its line change for the model, game and the tests apart (`uv run --locked --project tools volume
-origin/main`), and game's decisions outside the platform before and after (`cargo checks
-game-boundary`'s baseline total). The body names its milestone on a line `Milestone: N`, N the
-milestone's number, or `Milestone: none` for a landing that leaves the engine unchanged, such
-as tools or docs (MODEL §1 decision 38). It lands on `main` only by fast-forward, onto a head whose
-recorded passes CI confirmed: CI runs only the units without a pass (MODEL §1 decision 39).
+origin/main`), and game's decisions outside the platform before and after (the total
+`uv run --locked --project tools game-boundary origin/main` prints). The body names its milestone
+on a line `Milestone: N`, N the milestone's number, or `Milestone: none` for a landing that
+leaves the engine unchanged, such as tools or docs (MODEL §1 decision 38). It lands on `main`
+only by fast-forward, onto a head whose recorded passes CI confirmed: CI runs only the units
+without a pass (MODEL §1 decision 39).
 
 1. It picks each lane's commits that origin/main lacks onto land/NAME, in a worktree at
    $TEMP/collab/land-NAME. At a conflict it stops with exit 2. Resolve the conflict there,

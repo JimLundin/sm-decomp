@@ -93,13 +93,13 @@ tier = "commit"
 
 [[suite]]
 name = "literals"
-command = ["cargo", "checks", "literals", "origin/main"]
+command = ["uv", "run", "-q", "--locked", "--project", "tools", "literals", "origin/main"]
 [[suite.when]]
 tier = "commit"
 
 [[suite]]
 name = "game-boundary"
-command = ["cargo", "checks", "game-boundary", "origin/main"]
+command = ["uv", "run", "-q", "--locked", "--project", "tools", "game-boundary", "origin/main"]
 [[suite.when]]
 tier = "commit"
 
