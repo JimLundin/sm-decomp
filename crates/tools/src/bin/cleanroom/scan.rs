@@ -11,10 +11,6 @@ pub enum Class {
     Route,
 }
 
-impl Class {
-    pub const ALL: [Self; 3] = [Self::AddressForm, Self::AddressKnown, Self::Route];
-}
-
 impl fmt::Display for Class {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {

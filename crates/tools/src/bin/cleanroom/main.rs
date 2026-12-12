@@ -16,71 +16,19 @@ mod routes;
 use std::fmt::Write as _;
 use std::fs;
 use std::io::{Read as _, Write as _};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::ExitCode;
 
 use lexicon::Lexicon;
-use scan::{Class, Finding};
 
 const USAGE: &str = "usage: cleanroom export [--commit COMMIT] [--review] DOMAIN BRIEF\n       \
                      cleanroom launch [--commit COMMIT] [--review] DOMAIN BRIEF\n       \
                      cleanroom run NAME [BRIEF]\n       \
                      cleanroom run --probe NAME\n       \
                      cleanroom import NAME\n       \
-                     cleanroom test\n       \
-                     cleanroom check [ROOT]\n       \
-                     cleanroom scan [--lexicon DIR] PATH...";
+                     cleanroom test";
 
 const DEFAULT_LEXICON: &str = "tools/cleanroom/scan_lexicon";
-
-fn files(path: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
-    if fs::metadata(path)
-        .map_err(|e| format!("{}: {e}", path.display()))?
-        .is_dir()
-    {
-        let mut entries = directory_entries(
-            fs::read_dir(path)
-                .map_err(|e| format!("{}: {e}", path.display()))?
-                .map(|entry| entry.map(|entry| entry.path())),
-        )
-        .map_err(|e| format!("{}: {e}", path.display()))?;
-        entries.sort();
-        for entry in entries {
-            files(&entry, out)?;
-        }
-    } else {
-        out.push(path.to_owned());
-    }
-    Ok(())
-}
-
-fn directory_entries(
-    entries: impl Iterator<Item = std::io::Result<PathBuf>>,
-) -> std::io::Result<Vec<PathBuf>> {
-    entries.collect()
-}
-
-fn source_text(
-    path: &Path,
-    explicit: bool,
-    bytes: std::io::Result<Vec<u8>>,
-) -> Result<Option<String>, String> {
-    let bytes = bytes.map_err(|e| format!("{}: {e}", path.display()))?;
-    match String::from_utf8(bytes) {
-        Ok(src) => Ok(Some(src)),
-        Err(e)
-            if explicit
-                || path.extension().and_then(|e| e.to_str()).is_some_and(|e| {
-                    ["rs", "md", "toml"]
-                        .iter()
-                        .any(|source| e.eq_ignore_ascii_case(source))
-                }) =>
-        {
-            Err(format!("{}: {e}", path.display()))
-        }
-        Err(_) => Ok(None),
-    }
-}
 
 fn read(path: &str) -> Result<String, String> {
     if path == "-" {
@@ -91,76 +39,6 @@ fn read(path: &str) -> Result<String, String> {
         return Ok(s);
     }
     fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))
-}
-
-type Options<'a> = (Vec<(&'a str, &'a str)>, &'a [String]);
-
-fn options<'a>(args: &'a [String], flags: &[&str]) -> Result<Options<'a>, String> {
-    let mut found = Vec::new();
-    let mut rest = args;
-    while let Some(flag) = rest.first().filter(|flag| flag.starts_with("--")) {
-        let [_, value, tail @ ..] = rest else {
-            return Err(USAGE.to_owned());
-        };
-        if !flags.contains(&flag.as_str()) || value.starts_with("--") {
-            return Err(USAGE.to_owned());
-        }
-        found.push((flag.as_str(), value.as_str()));
-        rest = tail;
-    }
-    if rest.iter().any(|arg| arg.starts_with("--")) {
-        return Err(USAGE.to_owned());
-    }
-    Ok((found, rest))
-}
-
-fn option<'a>(found: &[(&str, &'a str)], flag: &str, default: &'a str) -> &'a str {
-    found
-        .iter()
-        .find(|(f, _)| *f == flag)
-        .map_or(default, |(_, v)| v)
-}
-
-fn report(findings: &[Finding], out: &mut String) {
-    for f in findings {
-        let _ = writeln!(out, "{}:{}: {}: {}", f.path, f.line, f.class, f.detail);
-    }
-    let counts: Vec<String> = Class::ALL
-        .iter()
-        .map(|class| {
-            format!(
-                "{class} {}",
-                findings.iter().filter(|f| f.class == *class).count()
-            )
-        })
-        .collect();
-    let _ = writeln!(out, "counts: {}", counts.join(", "));
-}
-
-fn run_scan(args: &[String]) -> Result<(String, bool), String> {
-    let (opts, paths) = options(args, &["--lexicon"])?;
-    if paths.is_empty() {
-        return Err(USAGE.to_owned());
-    }
-    let lex = Lexicon::load(Path::new(option(&opts, "--lexicon", DEFAULT_LEXICON)))?;
-    let mut findings = Vec::new();
-    for path in paths {
-        if path == "-" {
-            scan::file(&lex, "-", &read("-")?, &mut findings);
-            continue;
-        }
-        let mut list = Vec::new();
-        files(Path::new(path), &mut list)?;
-        for file in list {
-            let Some(src) = source_text(&file, file == Path::new(path), fs::read(&file))? else {
-                continue;
-            };
-            scan::file(&lex, &file.display().to_string(), &src, &mut findings);
-        }
-    }
-    let mut out = String::new();
-    report(&findings, &mut out);
-    Ok((out, !findings.is_empty()))
 }
 
 fn vocabulary(root: &Path) -> Result<Lexicon, String> {
@@ -218,21 +96,6 @@ fn run_launch(args: &[String]) -> Result<(String, bool), String> {
     launch::launch(&export, brief)
 }
 
-fn run_check(args: &[String]) -> Result<(String, bool), String> {
-    let root = match args {
-        [] => Path::new("."),
-        [root] => Path::new(root),
-        _ => return Err(USAGE.to_owned()),
-    };
-    let found = rules::check(root, &rules::Policy::load(Path::new("."))?)?;
-    let mut out = String::new();
-    for finding in &found {
-        let _ = writeln!(out, "{finding}");
-    }
-    let _ = writeln!(out, "rules: {} findings", found.len());
-    Ok((out, !found.is_empty()))
-}
-
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result = match args.as_slice() {
@@ -246,8 +109,6 @@ fn main() -> ExitCode {
         [command, lane] if command == "--relay-names" => {
             read("-").and_then(|r| run::names(&r, Path::new("."), Path::new(lane)))
         }
-        [command, rest @ ..] if command == "check" => run_check(rest),
-        [command, rest @ ..] if command == "scan" => run_scan(rest),
         _ => Err(USAGE.to_owned()),
     };
     match result {
@@ -265,6 +126,3 @@ fn main() -> ExitCode {
         }
     }
 }
-
-#[cfg(test)]
-mod tests;

@@ -1,5 +1,6 @@
 import re
 from dataclasses import dataclass
+from enum import Enum, auto
 lazy from collections.abc import Iterator, Sequence
 
 import tree_sitter_rust
@@ -269,3 +270,98 @@ def production_leaves(source: bytes) -> FrozenList[Leaf]:
         else:
             leaves.append(leaf(source, node, items))
     return FrozenList(leaves)
+
+
+class Kind(Enum):
+    WORD = auto()
+    NUM = auto()
+    FIELD = auto()
+    LIT = auto()
+    LIFE = auto()
+    OPEN = auto()
+    CLOSE = auto()
+    PUNCT = auto()
+
+
+@dataclass(frozen=True, slots=True)
+class Token:
+    kind: Kind
+    text: str
+    line: int
+
+
+WHOLE = FrozenOrderedSet((
+    "string_literal",
+    "raw_string_literal",
+    "char_literal",
+    "lifetime",
+    "label",
+    "integer_literal",
+    "float_literal",
+    "metavariable",
+))
+COMMENTS = FrozenOrderedSet(("line_comment", "block_comment"))
+IDENT = re.compile(r"\w+")
+
+
+def leaf_kind(text: str) -> Kind:
+    match text:
+        case "(" | "[" | "{":
+            return Kind.OPEN
+        case ")" | "]" | "}":
+            return Kind.CLOSE
+        case _ if IDENT.fullmatch(text):
+            return Kind.WORD
+        case _:
+            return Kind.PUNCT
+
+
+def typed_leaf(
+    kind: str, text: str, line: int, previous: Token | None
+) -> FrozenList[Token]:
+    match kind:
+        case "string_literal" | "raw_string_literal" | "char_literal":
+            return FrozenList((Token(Kind.LIT, text, line),))
+        case "lifetime" | "label":
+            return FrozenList((Token(Kind.LIFE, text, line),))
+        case "integer_literal" | "float_literal":
+            field = previous is not None and previous.text == "."
+            number = Kind.FIELD if field else Kind.NUM
+            return FrozenList((Token(number, text, line),))
+        case "metavariable":
+            return FrozenList((
+                Token(Kind.PUNCT, "$", line),
+                Token(Kind.WORD, text.removeprefix("$"), line),
+            ))
+        case _ if text.endswith("!") and IDENT.fullmatch(text[:-1]):
+            return FrozenList((
+                Token(Kind.WORD, text[:-1], line),
+                Token(Kind.PUNCT, "!", line),
+            ))
+        case _:
+            return FrozenList(
+                (Token(leaf_kind(text), text, line),) if text else ()
+            )
+
+
+def typed_tokens(src: str) -> FrozenList[Token]:
+    source = src.encode()
+    pending = [Parser(RUST).parse(source).root_node]
+    tokens: list[Token] = []
+    previous: Token | None = None
+    while pending:
+        node = pending.pop()
+        if node.type in COMMENTS:
+            continue
+        if node.child_count and node.type not in WHOLE:
+            pending.extend(reversed(node.children))
+            continue
+        found = typed_leaf(
+            node.type,
+            source[node.start_byte : node.end_byte].decode(),
+            node.start_point.row + 1,
+            previous,
+        )
+        tokens.extend(found)
+        previous = next(reversed(found), previous)
+    return FrozenList(tokens)

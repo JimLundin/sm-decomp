@@ -111,7 +111,8 @@ tier = "commit"
 
 [[suite]]
 name = "clean-room"
-command = ["cargo", "cleanroom", "check"]
+command = ["uv", "run", "-q", "--locked", "--project", "tools", "cleanroom", "check"]
+tools = ["PYTHON"]
 [[suite.when]]
 tier = "commit"
 
