@@ -20,7 +20,7 @@ MIN_FIXTURES = 70
 
 
 def tags(root: Path, policy: rules.Policy | None = None) -> list[str]:
-    found = shell.check(root, policy or shell.load_policy(REPO))
+    found = shell.check(root, policy=policy or shell.load_policy(REPO))
     return [finding.text() for finding in found]
 
 
@@ -193,10 +193,16 @@ def test_a_crate_reads_the_spec_and_vectors_of_each_domain_it_holds(
     assert refused(found, "include-path")
     assert refused(found, "vector-read")
     both = rules.Policy(
-        policy.denied, policy.approved, {"demo": "demo", "other": "demo"}
+        denied=policy.denied,
+        approved=policy.approved,
+        model_crates={"demo": "demo", "other": "demo"},
     )
     assert tags(demo, both) == []
-    other = rules.Policy(policy.denied, policy.approved, {"other": "demo"})
+    other = rules.Policy(
+        denied=policy.denied,
+        approved=policy.approved,
+        model_crates={"other": "demo"},
+    )
     assert refused(tags(demo, other), "vector-read")
 
 

@@ -1,7 +1,6 @@
 import base64
 import os
 import shutil
-from itertools import starmap
 from pathlib import Path
 lazy from collections.abc import Mapping, Sequence
 
@@ -68,7 +67,7 @@ def test_a_patch_may_touch_only_the_sources_and_manifests_of_the_clean_crates() 
         "crates/clean/player/src/movement.rs",
         "crates/clean/player/Cargo.toml",
     ):
-        assert refused(path, CRATES) is None, path
+        assert refused(path, crates=CRATES) is None, path
     for path in (
         "crates/clean/world_hazel/src/lib.rs",
         "crates/clean/world_hazel/Cargo.toml",
@@ -91,7 +90,7 @@ def test_a_patch_may_touch_only_the_sources_and_manifests_of_the_clean_crates() 
         "crates/clean/world_haze/benches/b.rs",
         "crates/clean/world_haze/Cargo.lock",
     ):
-        assert refused(path, CRATES) is not None, path
+        assert refused(path, crates=CRATES) is not None, path
 
 
 def write(directory: Path, path: str, text: str) -> None:
@@ -103,7 +102,9 @@ def write(directory: Path, path: str, text: str) -> None:
 class Round:
     def __init__(self, base: Path) -> None:
         self.base: Path = base
-        self.lane: Lane = Lane(base / "world-haze", base / "world-haze.lane")
+        self.lane: Lane = Lane(
+            export=base / "world-haze", dir=base / "world-haze.lane"
+        )
         self.repo: Path = base / "repo"
         for directory in (self.lane.export, self.lane.dir, self.repo):
             directory.mkdir(parents=True)
@@ -148,19 +149,19 @@ class Round:
         self, repo: Path | None = None, root: str | None = None
     ) -> Import:
         start = self.export_git("rev-list", "--max-parents=0", "HEAD").strip()
-        mirror = mirror_of(self.lane, self.base / "mirror.git", 1024)
+        mirror = mirror_of(self.lane, at=self.base / "mirror.git", max_mb=1024)
         return Import(
-            repo or self.repo,
-            "world-haze",
-            CRATES,
-            mirror,
-            root if root is not None else start,
+            repo=repo or self.repo,
+            domain="world-haze",
+            crates=CRATES,
+            mirror=mirror,
+            root=root if root is not None else start,
         )
 
     def refusal(self) -> str:
         before = self.head()
         with pytest.raises(CleanroomError) as refused_import:
-            _ = run_at(self.repo, self.lane, "world-haze")
+            _ = run_at(self.repo, lane=self.lane, name="world-haze")
         assert self.head() == before
         assert not self.repo_git("status", "--porcelain")
         return str(refused_import.value)
@@ -198,7 +199,7 @@ def test_the_import_refuses_a_domain_with_no_model_entry(
     write(found.repo, PLAN, '[[model]]\nname = "world-quake"\n')
     _ = found.repo_git("commit", "-q", "-am", "plan")
     with pytest.raises(CleanroomError, match=r"no \[\[model\]\] entry"):
-        _ = run_at(found.repo, found.lane, "world-haze")
+        _ = run_at(found.repo, lane=found.lane, name="world-haze")
 
 
 def test_the_import_takes_commits_to_a_neighbouring_clean_crate(
@@ -322,8 +323,10 @@ def test_the_mirror_refuses_objects_over_its_cap(tmp_path: Path) -> None:
     write(found.lane.export, f"{MODEL}/src/big.rs", noise)
     found.commit(TRAILER)
     with pytest.raises(CleanroomError, match="over CLEANROOM_MIRROR_MAX_MB=1"):
-        _ = mirror_of(found.lane, tmp_path / "small.git", 1)
-    assert mirror_of(found.lane, tmp_path / "large.git", 1024).path.is_dir()
+        _ = mirror_of(found.lane, at=tmp_path / "small.git", max_mb=1)
+    assert mirror_of(
+        found.lane, at=tmp_path / "large.git", max_mb=1024
+    ).path.is_dir()
 
 
 def test_the_code_rules_read_what_an_attributes_file_would_leave_out(
@@ -340,7 +343,7 @@ def test_the_code_rules_read_what_an_attributes_file_would_leave_out(
     )
     found.commit(TRAILER)
     with pytest.raises(CleanroomError, match=r"src/hidden\.rs: include-path"):
-        _ = rules(found.found(REPO, ""), tmp_path / "head", "")
+        _ = rules(found.found(REPO, ""), head=tmp_path / "head", out="")
 
 
 def test_the_code_rules_run_again_on_the_applied_branch(tmp_path: Path) -> None:
@@ -354,7 +357,7 @@ def test_the_code_rules_run_again_on_the_applied_branch(tmp_path: Path) -> None:
     _ = found.repo_git("add", "-A")
     _ = found.repo_git("commit", "-q", "-m", "applied")
     with pytest.raises(CleanroomError, match=r"src/extra\.rs: include-path"):
-        checked_branch(found.found(root=""), before, "")
+        checked_branch(found.found(root=""), before=before, out="")
     assert found.head().strip() == before
 
 
@@ -370,7 +373,10 @@ def trunk(path: str) -> str:
 
 
 def wanted(*pairs: tuple[str, str]) -> FrozenOrderedSet[Edge]:
-    return FrozenOrderedSet(sorted(starmap(Edge, pairs)))
+    return FrozenOrderedSet(
+        Edge(dependent=dependent, target=target)
+        for dependent, target in sorted(pairs)
+    )
 
 
 def test_a_new_dependency_extends_its_target_s_deny_row_and_nothing_else() -> (
@@ -378,12 +384,12 @@ def test_a_new_dependency_extends_its_target_s_deny_row_and_nothing_else() -> (
 ):
     before = trunk(DENY)
     found = wanted(("camera", "render"), ("camera", "types"))
-    missing = missing_rows(deny_rows(before), found)
-    assert missing == FrozenList((Edge("camera", "render"),))
+    missing = missing_rows(deny_rows(before), wanted=found)
+    assert missing == FrozenList((Edge(dependent="camera", target="render"),))
     assert not isinstance(missing, Refusal)
-    after = add_wrappers(before, missing)
+    after = add_wrappers(before, missing=missing)
     assert isinstance(after, str)
-    assert missing_rows(deny_rows(after), found) == FrozenList()
+    assert missing_rows(deny_rows(after), wanted=found) == FrozenList()
     old, new = before.splitlines(), after.splitlines()
     assert len(old) == len(new)
     changed = [
@@ -393,8 +399,10 @@ def test_a_new_dependency_extends_its_target_s_deny_row_and_nothing_else() -> (
     for was, now in changed:
         assert 'crate = "render"' in was
         assert '"scenes", "camera"]' in now
-    assert add_wrappers(after, FrozenList()) == after
-    unknown = missing_rows(deny_rows(before), wanted(("camera", "world_fog")))
+    assert add_wrappers(after, missing=FrozenList()) == after
+    unknown = missing_rows(
+        deny_rows(before), wanted=wanted(("camera", "world_fog"))
+    )
     assert isinstance(unknown, Refusal)
     assert unextended(found) is not None
     assert unextended(FrozenList()) is None
@@ -421,9 +429,9 @@ def reason(text: str, target: str) -> str:
 def test_an_area_crate_s_extended_row_says_a_clean_crate_reads_it() -> None:
     before = trunk(DENY)
     found = wanted(("hud", "camera"), ("shared_random", "types"))
-    missing = missing_rows(deny_rows(before), found)
+    missing = missing_rows(deny_rows(before), wanted=found)
     assert not isinstance(missing, Refusal)
-    after = add_wrappers(before, missing)
+    after = add_wrappers(before, missing=missing)
     assert isinstance(after, str)
     was = reason(before, "camera")
     said = (
@@ -431,8 +439,8 @@ def test_an_area_crate_s_extended_row_says_a_clean_crate_reads_it() -> None:
     )
     assert reason(after, "camera") == said
     assert reason(after, "types") == reason(before, "types")
-    assert missing_rows(deny_rows(after), found) == FrozenList()
-    bare = add_wrappers(DENY_RULES, wanted(("hud", "world_quake")))
+    assert missing_rows(deny_rows(after), wanted=found) == FrozenList()
+    bare = add_wrappers(DENY_RULES, missing=wanted(("hud", "world_quake")))
     assert isinstance(bare, str)
     assert reason(bare, "world_quake") == READ_BY_CLEAN_CRATES
 
@@ -486,9 +494,9 @@ def test_the_import_commits_the_deny_rows_and_lock_a_round_s_dependencies_need(
     assert found_edges == wanted(
         ("world_haze", "types"), ("world_haze", "vector_file")
     )
-    assert missing_rows(deny_rows(trunk_of(found.repo)), found_edges) == (
-        FrozenList()
-    )
+    assert missing_rows(
+        deny_rows(trunk_of(found.repo)), wanted=found_edges
+    ) == (FrozenList())
     assert 'add `types` to the "world_haze" row of crates/README.md' in out
     assert '"types"' in (found.repo / "Cargo.lock").read_text(encoding="utf-8")
     head = found.head()
@@ -532,12 +540,16 @@ def scratch_of(found: Round) -> Path:
 def test_the_import_lints_a_model_in_the_box(tmp_path: Path) -> None:
     found = Round(tmp_path)
     imported, before = applied(found, {})
-    clean, failed = clippy(imported, scratch_of(found), before, 1, "")
+    clean, failed = clippy(
+        imported, scratch=scratch_of(found), before=before, count=1, out=""
+    )
     assert not failed, clean
     assert "IMPORT OK 1 commits" in clean
     write(found.repo, f"{MODEL}/src/lib.rs", "//! A crate.\npub fn f() {}\n")
     _ = found.repo_git("commit", "-q", "-am", "not const")
-    lint, failed = clippy(imported, scratch_of(found), before, 1, "")
+    lint, failed = clippy(
+        imported, scratch=scratch_of(found), before=before, count=1, out=""
+    )
     assert failed, lint
     assert "this could be a `const fn`" in lint
 
@@ -553,7 +565,13 @@ def test_an_import_the_box_cannot_lint_says_what_it_did_and_why_it_stopped(
     _ = found.repo_git("commit", "-q", "-m", "applied")
     out = "import: the code rules pass\n"
     with pytest.raises(CleanroomError) as stopped:
-        _ = clippy(found.found(), scratch_of(found), before, 1, out)
+        _ = clippy(
+            found.found(),
+            scratch=scratch_of(found),
+            before=before,
+            count=1,
+            out=out,
+        )
     assert str(stopped.value).startswith(out)
     assert "the box couldn't lint the export's crates" in str(stopped.value)
     assert found.head().strip() == before
@@ -583,7 +601,9 @@ def test_the_box_lints_crates_whose_tests_include_their_specs(
             "crates/clean/world_mist/tests/spec.rs": spec_test("world-mist"),
         },
     )
-    lint, failed = clippy(imported, scratch_of(found), before, 1, "")
+    lint, failed = clippy(
+        imported, scratch=scratch_of(found), before=before, count=1, out=""
+    )
     assert not failed, lint
     assert "IMPORT OK 1 commits" in lint
 
@@ -609,7 +629,9 @@ def test_the_boxed_clippy_refuses_a_model_that_reaches_outside_its_process(
     lib = f"//! A crate.\n\n/// Reaches outside.\n#[must_use]\npub fn reach() -> usize {{\n    {call}\n}}\n"
     imported, before = applied(found, {f"{MODEL}/src/lib.rs": lib})
     with pytest.raises(CleanroomError) as refused_lint:
-        _ = clippy(imported, scratch_of(found), before, 1, "")
+        _ = clippy(
+            imported, scratch=scratch_of(found), before=before, count=1, out=""
+        )
     assert "the capability rule refused" in str(refused_lint.value)
     assert f"disallowed method `{path}`" in str(refused_lint.value)
     assert found.head().strip() == before
@@ -630,7 +652,9 @@ def test_a_build_script_the_rules_miss_runs_in_the_box_and_writes_nothing_on_the
     imported, before = applied(
         found, {f"{MODEL}/build.rs": script, "crates/clean/.clippy.toml": ""}
     )
-    out, failed = clippy(imported, scratch_of(found), before, 1, "")
+    out, failed = clippy(
+        imported, scratch=scratch_of(found), before=before, count=1, out=""
+    )
     assert not failed, out
     assert any(
         path.name == "ran"

@@ -1,13 +1,15 @@
-import hashlib
-import json
 import re
-import urllib.parse
-from dataclasses import dataclass, field
+from dataclasses import field
+from hashlib import sha256
+from json import dumps
+from typing import Final, final
+from urllib.parse import urlsplit
 lazy from collections.abc import Mapping, Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.record import record
 
-USAGE = """The API path out of `cleanroom run`'s box.
+USAGE: Final = """The API path out of `cleanroom run`'s box.
 
 The box (a container with no network) holds no credential. Its CLI talks plain HTTP to
 127.0.0.1 inside the box; the box's first process forwards each connection there to a Unix
@@ -53,40 +55,40 @@ could read either otherwise than the relay does.
                               /usr-merged symlinks and an empty configuration, made here, so no
                               registry is reached."""
 
-NAME = "box_relay"
-DEFAULT_BASE = "https://api.anthropic.com"
-BASE_URL = "ANTHROPIC_BASE_URL"
-API_KEY = "ANTHROPIC_API_KEY"
-BEARER_SETTING = "ANTHROPIC_AUTH_TOKEN"
-CUSTOM_HEADERS = "ANTHROPIC_CUSTOM_HEADERS"
-PLACEHOLDER_KEY = "cleanroom-relay"
-CREDENTIALS = FrozenList((API_KEY, BEARER_SETTING))
-SETTINGS_THE_BOX_GETS = re.compile(
+NAME: Final = "box_relay"
+DEFAULT_BASE: Final = "https://api.anthropic.com"
+BASE_URL: Final = "ANTHROPIC_BASE_URL"
+API_KEY: Final = "ANTHROPIC_API_KEY"
+BEARER_SETTING: Final = "ANTHROPIC_AUTH_TOKEN"
+CUSTOM_HEADERS: Final = "ANTHROPIC_CUSTOM_HEADERS"
+PLACEHOLDER_KEY: Final = "cleanroom-relay"
+CREDENTIALS: Final = FrozenList((API_KEY, BEARER_SETTING))
+SETTINGS_THE_BOX_GETS: Final = re.compile(
     r"(ANTHROPIC_(MODEL|SMALL_FAST_MODEL|DEFAULT_[A-Z]+_MODEL)|CLAUDE_CODE_DISABLE_[A-Z_]+)"
 )
-CLIENT_HEADERS = re.compile(
+CLIENT_HEADERS: Final = re.compile(
     r"(content-type|accept|accept-encoding|accept-language|user-agent|x-app|anthropic-[a-z0-9-]+|x-stainless-[a-z0-9-]+|x-claude-[a-z0-9-]+)"
 )
-REPLACED_HEADERS = FrozenOrderedSet((
+REPLACED_HEADERS: Final = FrozenOrderedSet((
     "host",
     "content-length",
     "connection",
     "authorization",
     "x-api-key",
 ))
-HOP_BY_HOP = FrozenOrderedSet((
+HOP_BY_HOP: Final = FrozenOrderedSet((
     "connection",
     "keep-alive",
     "transfer-encoding",
     "content-length",
 ))
-BETA = "anthropic-beta"
-ENDPOINTS = FrozenList((
+BETA: Final = "anthropic-beta"
+ENDPOINTS: Final = FrozenList((
     FrozenList(("v1", "messages")),
     FrozenList(("v1", "messages", "count_tokens")),
 ))
-QUERIES = FrozenList(("", "beta=true"))
-CLI_BETAS = FrozenOrderedSet((
+QUERIES: Final = FrozenList(("", "beta=true"))
+CLI_BETAS: Final = FrozenOrderedSet((
     "claude-code-20250219",
     "interleaved-thinking-2025-05-14",
     "context-management-2025-06-27",
@@ -96,32 +98,34 @@ CLI_BETAS = FrozenOrderedSet((
     "effort-2025-11-24",
     "thinking-display-updates-2026-08-18",
 ))
-HELPER_SECONDS = 300
-MAX_BODY = 64 << 20
-SCAN_TARGET = "/cleanroom/scan"
-SCAN_CALLS = 100
-SCAN_BYTES = 4 << 20
-SCAN_CALL_BYTES = 256 << 10
-SCAN_SESSION_BYTES = 2 << 20
-SCAN_FILES = 64
-SCAN_SESSION_FILES = 1024
-SCAN_LINES = 200
-SCAN_PATH = re.compile(r"crates/clean/[A-Za-z0-9_./-]+")
-SCANNER_EXITS = FrozenOrderedSet((0, 1))
-OK = 200
-BAD_REQUEST = 400
-TOO_LARGE = 413
-TOO_MANY = 429
-FAILED = 500
+HELPER_SECONDS: Final = 300
+MAX_BODY: Final = 64 << 20
+SCAN_TARGET: Final = "/cleanroom/scan"
+SCAN_CALLS: Final = 100
+SCAN_BYTES: Final = 4 << 20
+SCAN_CALL_BYTES: Final = 256 << 10
+SCAN_SESSION_BYTES: Final = 2 << 20
+SCAN_FILES: Final = 64
+SCAN_SESSION_FILES: Final = 1024
+SCAN_LINES: Final = 200
+SCAN_PATH: Final = re.compile(r"crates/clean/[A-Za-z0-9_./-]+")
+SCANNER_EXITS: Final = FrozenOrderedSet((0, 1))
+OK: Final = 200
+BAD_REQUEST: Final = 400
+TOO_LARGE: Final = 413
+TOO_MANY: Final = 429
+FAILED: Final = 500
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class ScanFile:
     path: str
     head: str
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class ScanAnswer:
     path: str
     hits: str
@@ -129,7 +133,15 @@ class ScanAnswer:
     new_bytes: int
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
+class Answered:
+    file: ScanFile
+    answer: ScanAnswer
+
+
+@final
+@record
 class ScanSession:
     calls: int = 0
     spent: int = 0
@@ -139,7 +151,8 @@ class ScanSession:
     )
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Charge:
     session: ScanSession
     cost: int
@@ -148,20 +161,23 @@ class Charge:
     fresh: int
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class ScanReply:
     status: int
     text: str
     note: str
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Auth:
     env: FrozenOrderedDict[str, str]
     helper: str | None
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Upstream:
     scheme: str
     host: str
@@ -170,14 +186,16 @@ class Upstream:
     path: str
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class BoxEnv:
     lines: FrozenOrderedDict[str, str]
     kept: FrozenList[str]
     refusal: str | None
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Forwarded:
     headers: FrozenOrderedDict[str, str]
     unlisted_betas: FrozenList[str]
@@ -192,9 +210,7 @@ def scan_paths_valid(files: Sequence[ScanFile]) -> bool:
 
 
 def asked(file: ScanFile) -> str:
-    return hashlib.sha256(
-        json.dumps([file.path, file.head]).encode()
-    ).hexdigest()
+    return sha256(dumps((file.path, file.head)).encode()).hexdigest()
 
 
 def hit_line_prefixes(model: str) -> FrozenList[str]:
@@ -203,36 +219,37 @@ def hit_line_prefixes(model: str) -> FrozenList[str]:
 
 
 def admitted(
-    call: int, files: FrozenList[ScanFile] | None
-) -> FrozenList[ScanFile] | ScanReply:
+    call: int, *, files: Sequence[ScanFile] | None
+) -> Sequence[ScanFile] | ScanReply:
     if call > SCAN_CALLS:
         return ScanReply(
-            TOO_MANY,
-            f"the scan answers {SCAN_CALLS} calls a session",
-            f"call {call}: refused, over {SCAN_CALLS} a session",
+            status=TOO_MANY,
+            text=f"the scan answers {SCAN_CALLS} calls a session",
+            note=f"call {call}: refused, over {SCAN_CALLS} a session",
         )
     if files is None or not scan_paths_valid(files):
         return ScanReply(
-            BAD_REQUEST,
-            "not a scan request",
-            f"call {call}: refused, not a scan request",
+            status=BAD_REQUEST,
+            text="not a scan request",
+            note=f"call {call}: refused, not a scan request",
         )
     if len(files) > SCAN_FILES:
         return ScanReply(
-            TOO_LARGE,
-            f"a scan call holds at most {SCAN_FILES} files",
-            f"call {call}: refused, {len(files)} files, over {SCAN_FILES} a call",
+            status=TOO_LARGE,
+            text=f"a scan call holds at most {SCAN_FILES} files",
+            note=f"call {call}: refused, {len(files)} files, over {SCAN_FILES} a call",
         )
     return files
 
 
 def checked_answers(
     call: int,
+    *,
     files: Sequence[ScanFile],
     returncode: int,
-    answers: FrozenList[ScanAnswer] | None,
+    answers: Sequence[ScanAnswer] | None,
     stderr: str,
-) -> FrozenList[ScanAnswer] | ScanReply:
+) -> FrozenList[Answered] | ScanReply:
     paths = FrozenList(file.path for file in files)
     if (
         returncode not in SCANNER_EXITS
@@ -240,24 +257,22 @@ def checked_answers(
         or FrozenList(answer.path for answer in answers) != paths
     ):
         return ScanReply(
-            FAILED,
-            "the scan failed",
-            f"call {call}: the scanner failed: {stderr}",
+            status=FAILED,
+            text="the scan failed",
+            note=f"call {call}: the scanner failed: {stderr}",
         )
-    return answers
-
-
-def charge(
-    session: ScanSession,
-    files: Sequence[ScanFile],
-    answers: Sequence[ScanAnswer],
-) -> Charge:
-    fresh = FrozenList(
-        (file, answer)
-        for file, answer in zip(files, answers, strict=False)
-        if asked(file) not in session.answered
+    return FrozenList(
+        Answered(file=file, answer=answer)
+        for number, file in enumerate(files)
+        for answer in answers[number : number + 1]
     )
-    cost = sum(answer.new_bytes for _, answer in fresh)
+
+
+def charge(session: ScanSession, *, answered: Sequence[Answered]) -> Charge:
+    fresh = FrozenList(
+        pair for pair in answered if asked(pair.file) not in session.answered
+    )
+    cost = sum(pair.answer.new_bytes for pair in fresh)
     spent = session.spent + cost
     counted = session.files + len(fresh)
     within = (
@@ -267,100 +282,113 @@ def charge(
     )
     after = (
         ScanSession(
-            session.calls,
-            spent,
-            counted,
-            session.answered
-            | FrozenOrderedSet(asked(file) for file, _ in fresh),
+            calls=session.calls,
+            spent=spent,
+            files=counted,
+            answered=session.answered
+            | FrozenOrderedSet(asked(pair.file) for pair in fresh),
         )
         if within
         else session
     )
-    return Charge(after, cost, spent, counted, len(fresh))
+    return Charge(
+        session=after, cost=cost, spent=spent, counted=counted, fresh=len(fresh)
+    )
 
 
-def hit_lines(file: ScanFile, answer: ScanAnswer) -> str:
-    text = file.head.splitlines()
+def hit_lines(pair: Answered) -> str:
+    text = pair.file.head.splitlines()
     hit = "\n".join(
         f"    {n}: {''.join(text[int(n) - 1 : int(n)]) if int(n) > 0 else ''}"
-        for n in answer.lines.split(",")
+        for n in pair.answer.lines.split(",")
         if n
     )
-    return f"  {file.path}: {answer.hits} hits\n{hit}"
+    return f"  {pair.file.path}: {pair.answer.hits} hits\n{hit}"
 
 
-def over_budget(call: int, charged: Charge) -> ScanReply | None:
+def over_budget(call: int, *, charged: Charge) -> ScanReply | None:
     if charged.cost > SCAN_CALL_BYTES:
         return ScanReply(
-            TOO_LARGE,
-            f"a scan call holds at most {SCAN_CALL_BYTES} bytes of new lines",
-            f"call {call}: refused, {charged.cost} new bytes, over {SCAN_CALL_BYTES} a call",
+            status=TOO_LARGE,
+            text=f"a scan call holds at most {SCAN_CALL_BYTES} bytes of new lines",
+            note=f"call {call}: refused, {charged.cost} new bytes, over {SCAN_CALL_BYTES} a call",
         )
     if charged.spent > SCAN_SESSION_BYTES:
         return ScanReply(
-            TOO_MANY,
-            f"the scan reads {SCAN_SESSION_BYTES} bytes of new lines a session",
-            f"call {call}: refused, {charged.cost} new bytes, over {SCAN_SESSION_BYTES} a session",
+            status=TOO_MANY,
+            text=f"the scan reads {SCAN_SESSION_BYTES} bytes of new lines a session",
+            note=f"call {call}: refused, {charged.cost} new bytes, over {SCAN_SESSION_BYTES} a session",
         )
     if charged.counted > SCAN_SESSION_FILES:
         return ScanReply(
-            TOO_MANY,
-            f"the scan reads {SCAN_SESSION_FILES} new files a session",
-            f"call {call}: refused, {charged.fresh} new files, over {SCAN_SESSION_FILES} a session",
+            status=TOO_MANY,
+            text=f"the scan reads {SCAN_SESSION_FILES} new files a session",
+            note=f"call {call}: refused, {charged.fresh} new files, over {SCAN_SESSION_FILES} a session",
         )
     return None
 
 
+def reported_lines(
+    pair: Answered, *, hit_lines_for: Sequence[str]
+) -> Sequence[str]:
+    shown = pair.answer.lines and any(
+        pair.file.path.startswith(prefix) for prefix in hit_lines_for
+    )
+    return pair.answer.lines.split(",")[:SCAN_LINES] if shown else ()
+
+
 def scan_reply(
     call: int,
-    answered: Sequence[tuple[ScanFile, ScanAnswer]],
+    *,
+    answered: Sequence[Answered],
     body_bytes: int,
     charged: Charge,
-    hit_lines_for: FrozenList[str],
+    hit_lines_for: Sequence[str],
 ) -> ScanReply:
-    if refused := over_budget(call, charged):
+    if refused := over_budget(call, charged=charged):
         return refused
-    note = [
-        (
-            f"call {call}: {len(answered)} files, {body_bytes} bytes, {charged.cost} new, {charged.spent} new this session"
-        )
-    ]
-    reply: list[str] = []
-    for file, answer in answered:
-        numbers = (
-            answer.lines.split(",")[:SCAN_LINES]
-            if answer.lines and file.path.startswith(hit_lines_for)
-            else []
-        )
-        reply.append(f"{answer.path}\t{answer.hits}\t{','.join(numbers)}\n")
-        if answer.hits != "0":
-            note.append(hit_lines(file, answer))
-    return ScanReply(OK, "".join(reply), "\n".join(note))
+    summary = f"call {call}: {len(answered)} files, {body_bytes} bytes, {charged.cost} new, {charged.spent} new this session"
+    reply = "".join(
+        f"{pair.answer.path}\t{pair.answer.hits}\t{','.join(reported_lines(pair, hit_lines_for=hit_lines_for))}\n"
+        for pair in answered
+    )
+    note = "\n".join((
+        summary,
+        *(hit_lines(pair) for pair in answered if pair.answer.hits != "0"),
+    ))
+    return ScanReply(status=OK, text=reply, note=note)
 
 
 def upstream(env: Mapping[str, str]) -> Upstream | str:
-    url = urllib.parse.urlsplit(env.get(BASE_URL, DEFAULT_BASE))
+    url = urlsplit(env.get(BASE_URL, DEFAULT_BASE))
     extras = (url.query, url.fragment, url.username, url.password)
     if url.scheme not in {"https", "http"} or not url.hostname or any(extras):
         return f"{NAME}: the base URL is not a plain http(s) URL"
-    return Upstream(url.scheme, url.hostname, url.port, url.netloc, url.path)
+    return Upstream(
+        scheme=url.scheme,
+        host=url.hostname,
+        port=url.port,
+        netloc=url.netloc,
+        path=url.path,
+    )
 
 
-def box_env(auth: Auth, base: Upstream, port: int) -> BoxEnv:
+def stays_outside(key: str, *, passed: Mapping[str, str]) -> bool:
+    return key not in passed and key not in CREDENTIALS and key != BASE_URL
+
+
+def box_env(auth: Auth, *, base: Upstream, port: int) -> BoxEnv:
     env = auth.env
-    lines = {
-        key: value
+    passed = FrozenOrderedDict(
+        (key, value)
         for key, value in env.items()
         if SETTINGS_THE_BOX_GETS.fullmatch(key)
-    }
-    kept = FrozenList(
-        sorted(
-            key
-            for key in env
-            if key not in lines and key not in CREDENTIALS and key != BASE_URL
-        )
     )
-    lines.update({
+    kept = FrozenList(
+        sorted(key for key in env if stays_outside(key, passed=passed))
+    )
+    lines = FrozenOrderedDict({
+        **passed,
         BASE_URL: f"http://127.0.0.1:{port}{base.path.rstrip('/')}",
         API_KEY: PLACEHOLDER_KEY,
     })
@@ -370,7 +398,11 @@ def box_env(auth: Auth, base: Upstream, port: int) -> BoxEnv:
         if credential
         else f"{NAME}: no credential: no apiKeyHelper, {API_KEY} or {BEARER_SETTING}"
     )
-    return BoxEnv(FrozenOrderedDict(sorted(lines.items())), kept, refused)
+    return BoxEnv(
+        lines=FrozenOrderedDict(sorted(lines.items())),
+        kept=kept,
+        refusal=refused,
+    )
 
 
 def kept_line(kept: Sequence[str]) -> str:
@@ -378,38 +410,45 @@ def kept_line(kept: Sequence[str]) -> str:
 
 
 def custom_headers(env: Mapping[str, str]) -> FrozenOrderedDict[str, str]:
-    found: dict[str, str] = {}
-    for line in env.get(CUSTOM_HEADERS, "").splitlines():
-        name, sep, value = line.partition(":")
-        if sep and name.strip():
-            found.update({name.strip(): value.strip()})
-    return FrozenOrderedDict(found)
+    return FrozenOrderedDict(
+        (name.strip(), value.strip())
+        for line in env.get(CUSTOM_HEADERS, "").splitlines()
+        for name, sep, value in (line.partition(":"),)
+        if sep and name.strip()
+    )
 
 
 def credential_headers(
-    custom: Mapping[str, str], env: Mapping[str, str], helper_value: str | None
+    custom: Mapping[str, str],
+    *,
+    env: Mapping[str, str],
+    helper_value: str | None,
 ) -> FrozenOrderedDict[str, str]:
-    out = dict(custom)
+    out = FrozenOrderedDict(custom)
     if helper_value is not None:
-        out.update({
+        return out | FrozenOrderedDict({
             "x-api-key": helper_value,
             "authorization": f"Bearer {helper_value}",
         })
-        return FrozenOrderedDict(out)
     bearer = env.get(BEARER_SETTING)
-    if bearer is not None:
-        out.update({"authorization": f"Bearer {bearer}"})
     key = env.get(API_KEY)
-    if key is not None:
-        out.update({"x-api-key": key})
-    return FrozenOrderedDict(out)
+    with_bearer = out | (
+        FrozenOrderedDict({"authorization": f"Bearer {bearer}"})
+        if bearer is not None
+        else FrozenOrderedDict[str, str]()
+    )
+    return with_bearer | (
+        FrozenOrderedDict({"x-api-key": key})
+        if key is not None
+        else FrozenOrderedDict[str, str]()
+    )
 
 
 def base_prefix(base: Upstream) -> FrozenList[str]:
     return FrozenList(segment for segment in base.path.split("/") if segment)
 
 
-def allowed_target(target: str, prefix: Sequence[str]) -> str | None:
+def allowed_target(target: str, *, prefix: Sequence[str]) -> str | None:
     path, _, query = target.partition("?")
     if (
         any(
@@ -439,35 +478,43 @@ def folded(headers: Sequence[tuple[str, str]]) -> bool:
     return any("\r" in value or "\n" in value for _, value in headers)
 
 
-def has_header(headers: Sequence[tuple[str, str]], name: str) -> bool:
+def has_header(headers: Sequence[tuple[str, str]], *, name: str) -> bool:
     return any(key.lower() == name for key, _ in headers)
 
 
-def first_header(headers: Sequence[tuple[str, str]], name: str) -> str | None:
+def first_header(
+    headers: Sequence[tuple[str, str]], *, name: str
+) -> str | None:
     return next((value for key, value in headers if key.lower() == name), None)
 
 
 def explicit_length(
-    headers: Sequence[tuple[str, str]], limit: int
+    headers: Sequence[tuple[str, str]], *, limit: int
 ) -> int | None:
-    length = int(first_header(headers, "content-length") or 0)
-    if length < 0 or length > limit or has_header(headers, "transfer-encoding"):
+    length = int(first_header(headers, name="content-length") or 0)
+    if (
+        length < 0
+        or length > limit
+        or has_header(headers, name="transfer-encoding")
+    ):
         return None
     return length
 
 
 def forwarded(headers: Sequence[tuple[str, str]]) -> Forwarded:
-    out = {
-        key.lower(): value
+    passed = FrozenOrderedDict(
+        (key.lower(), value)
         for key, value in headers
-        if CLIENT_HEADERS.fullmatch(key.lower())
-    }
+        if CLIENT_HEADERS.fullmatch(key.lower()) and key.lower() != BETA
+    )
     kept, unlisted = betas(
         FrozenList(value for key, value in headers if key.lower() == BETA)
     )
-    _ = out.pop(BETA, None)
-    if kept:
-        out.update({BETA: ",".join(kept)})
+    out = passed | (
+        FrozenOrderedDict({BETA: ",".join(kept)})
+        if kept
+        else FrozenOrderedDict[str, str]()
+    )
     dropped = FrozenList(
         sorted(
             FrozenOrderedSet(
@@ -478,11 +525,11 @@ def forwarded(headers: Sequence[tuple[str, str]]) -> Forwarded:
             - REPLACED_HEADERS
         )
     )
-    return Forwarded(FrozenOrderedDict(out), unlisted, dropped)
+    return Forwarded(headers=out, unlisted_betas=unlisted, dropped=dropped)
 
 
 def with_credential(
-    headers: Mapping[str, str], credential: Mapping[str, str]
+    headers: Mapping[str, str], *, credential: Mapping[str, str]
 ) -> FrozenOrderedDict[str, str]:
     return FrozenOrderedDict({**headers, **credential})
 
@@ -496,4 +543,4 @@ def relayed_response_headers(
 
 
 def layer_id(tar: bytes) -> str:
-    return f"sha256:{hashlib.sha256(tar).hexdigest()}"
+    return f"sha256:{sha256(tar).hexdigest()}"

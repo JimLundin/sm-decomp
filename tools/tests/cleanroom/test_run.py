@@ -49,7 +49,7 @@ REPEATED = 20_000
 
 
 def lane_at(base: Path, name: str) -> Lane:
-    lane = Lane(base / name, base / f"{name}.lane")
+    lane = Lane(export=base / name, dir=base / f"{name}.lane")
     lane.export.mkdir(parents=True)
     lane.dir.mkdir(parents=True)
     init(lane.export)
@@ -73,18 +73,18 @@ def test_the_probe_records_the_cli_and_refuses_a_changed_one(
     lane.record_git()
     cli = fake_cli(tmp_path, "9.9.9 (Claude Code)")
     record = tmp_path / "cli-version"
-    said, failed = probe_at(lane, REPO, cli, record)
+    said, failed = probe_at(lane, repo=REPO, binary=cli, record=record)
     assert not failed, said
     assert "CONFINED\nCLI 9.9.9 (Claude Code)\nPROBE OK" in said
     assert record.read_text() == "9.9.9 (Claude Code)"
-    check_probed(cli, record)
+    check_probed(cli, record=record)
     _ = record.write_text("1.0.0 (Claude Code)")
-    said, failed = probe_at(lane, REPO, cli, record)
+    said, failed = probe_at(lane, repo=REPO, binary=cli, record=record)
     assert failed
     assert "the last passing probe ran 1.0.0" in said
     assert record.read_text() == "1.0.0 (Claude Code)"
     with pytest.raises(CleanroomError):
-        check_probed(cli, record)
+        check_probed(cli, record=record)
 
 
 def test_the_cli_loads_no_settings_mcp_servers_or_commands_of_its_own() -> None:
@@ -100,14 +100,16 @@ def test_the_scan_answers_counts_lines_and_new_bytes_and_never_the_words() -> (
     None
 ):
     lexicon = Lexicon(
-        "s", FrozenOrderedSet((salted_hash("s", "w:AB12"),)), FrozenList()
+        salt="s",
+        addresses=FrozenOrderedSet((salted_hash("s", item="w:AB12"),)),
+        routes=FrozenList(),
     )
     files = FrozenList((
-        ScanFile("a.rs", "fn f() {}\nlet x = 0xAB12;\n"),
-        ScanFile("b.rs", "0xAB12\nnew\n"),
+        ScanFile(path="a.rs", head="fn f() {}\nlet x = 0xAB12;\n"),
+        ScanFile(path="b.rs", head="0xAB12\nnew\n"),
     ))
     out, failed = names_answer(
-        lexicon, files, FrozenOrderedDict({"b.rs": "0xAB12\n"})
+        lexicon, files=files, starts=FrozenOrderedDict({"b.rs": "0xAB12\n"})
     )
     assert out == "a.rs\t1\t2\t26\nb.rs\t0\t\t4\n"
     assert failed
@@ -134,9 +136,9 @@ def test_a_request_cannot_name_a_file_s_start_and_pays_for_every_line(
         f"[[file]]\npath = \"{path}\"\nstart = '''{w}'''\nhead = '''{w}'''\n"
     )
     with pytest.raises(CleanroomError):
-        _ = names(named.encode(), REPO, lane.dir)
+        _ = names(named.encode(), trusted=REPO, lane=lane.dir)
     row = f"[[file]]\npath = \"{path}\"\nhead = '''{w}'''\n"
-    out, _ = names(f"{row}\n{row}".encode(), REPO, lane.dir)
+    out, _ = names(f"{row}\n{row}".encode(), trusted=REPO, lane=lane.dir)
     charged = [charge(line) for line in out.splitlines()]
     assert charged == [len(w), len(w)]
 
@@ -156,11 +158,11 @@ def test_the_scan_reads_the_start_from_the_lane_s_baseline_alone(
     shutil.rmtree(lane.export)
     request = request_body(
         FrozenList((
-            ScanFile(path, "//! Haze.\nx\n"),
-            ScanFile("crates/clean/haze/src/new.rs", "//! Haze.\n"),
+            ScanFile(path=path, head="//! Haze.\nx\n"),
+            ScanFile(path="crates/clean/haze/src/new.rs", head="//! Haze.\n"),
         ))
     )
-    out, _ = names(request, REPO, lane.dir)
+    out, _ = names(request, trusted=REPO, lane=lane.dir)
     assert out == f"{path}\t0\t\t2\ncrates/clean/haze/src/new.rs\t0\t\t10\n"
 
 
@@ -184,8 +186,11 @@ def test_the_box_asks_the_relay_for_the_name_scan(tmp_path: Path) -> None:
     path, seen = tmp_path / "api.sock", tmp_path / "request"
     server = (sys.executable, "-I", "-c", SERVER, str(path), str(seen))
     with process.running(server, tmp_path / "relay.log"):
-        wait_for(path, tmp_path / "relay.log")
-        reply = post(path, request_body(FrozenList((ScanFile("a.rs", "x"),))))
+        wait_for(path, log=tmp_path / "relay.log")
+        reply = post(
+            path,
+            body=request_body(FrozenList((ScanFile(path="a.rs", head="x"),))),
+        )
     assert reply_body(reply) == "a.rs\t2\t3,7\n"
     request = seen.read_bytes().decode()
     assert request.startswith("POST /cleanroom/scan HTTP/1.1\r\n")
@@ -194,7 +199,7 @@ def test_the_box_asks_the_relay_for_the_name_scan(tmp_path: Path) -> None:
 
 def boxed(sandbox: Sandbox, argv: Sequence[str]) -> process.Finished:
     name = f"cleanroom-probe-{os.getpid()}"
-    return process.run(sandbox.command(name, argv), stdin=b"")
+    return process.run(sandbox.command(name, argv=argv), stdin=b"")
 
 
 @pytest.mark.slow
@@ -208,7 +213,7 @@ def test_the_box_reads_its_export_and_nothing_outside_it(
     _ = (export / ".git/config").write_text("")
     _ = (export / "inside.txt").write_text("inside")
     _ = (tmp_path / "outside.txt").write_text("outside")
-    sandbox = new(export, REPO, lane)
+    sandbox = new(export, repo=REPO, lane=lane)
 
     def wrote(path: Path) -> bool:
         argv = ("/bin/sh", "-c", f"echo x >> '{path}'")
@@ -238,12 +243,15 @@ def test_the_box_reads_its_export_and_nothing_outside_it(
 def test_the_box_s_tools_hold_no_route_in_plain_text_or_hashed(
     tmp_path: Path,
 ) -> None:
-    box_site(tmp_path / "site", REPO)
+    box_site(tmp_path / "site", repo=REPO)
     salt = (REPO / "tools/cleanroom/scan_lexicon/salt").read_text().strip()
     hashes = FrozenOrderedSet(
         swapped
         for plain in PLAIN_ROUTES
-        for found in (salted_hash(salt, plain), salted_hash("route", plain))
+        for found in (
+            salted_hash(salt, item=plain),
+            salted_hash("route", item=plain),
+        )
         for swapped in (found, int.from_bytes(found.to_bytes(WORD), "little"))
     )
     for path in (tmp_path / "site").rglob("*"):
@@ -267,10 +275,10 @@ def test_the_box_s_tools_are_refused_when_they_hold_a_route(
     salt = (REPO / lexicon / "salt").read_text().strip()
     word = "cargo_status"
     _ = routes.write_text(
-        f"{routes.read_text()}{len(word)} {salted_hash(salt, word):016x}\n"
+        f"{routes.read_text()}{len(word)} {salted_hash(salt, item=word):016x}\n"
     )
     with pytest.raises(CleanroomError, match="hold what the clean room hides"):
-        box_site(tmp_path / "site", tmp_path / "repo")
+        box_site(tmp_path / "site", repo=tmp_path / "repo")
 
 
 def test_the_host_relay_keeps_the_name_scan_protocol(tmp_path: Path) -> None:
@@ -280,7 +288,7 @@ def test_the_host_relay_keeps_the_name_scan_protocol(tmp_path: Path) -> None:
     lane.mkdir()
     _ = (lane / "export-root").write_text("fixture\n")
     _ = (lexicon / "salt").write_text("fixture\n")
-    hashed = salted_hash("fixture", "sprocket")
+    hashed = salted_hash("fixture", item="sprocket")
     _ = (lexicon / "routes").write_text(f"8 {hashed:016x}\n")
     _ = (lexicon / "addresses").write_text("")
 

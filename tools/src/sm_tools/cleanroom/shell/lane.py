@@ -1,13 +1,15 @@
 import os
-import shlex
-import shutil
-import stat
-from dataclasses import dataclass
 from enum import Enum, auto
+from os import DirEntry, scandir, stat_result
 from pathlib import Path
+from shlex import join
+from shutil import copyfile
+from stat import S_ISDIR
+from typing import Final, final
 lazy from collections.abc import Iterator, Mapping, Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict
+from std.record import record
 
 from sm_tools.cleanroom.core.admission import (
     GitSnapshot,
@@ -25,7 +27,7 @@ from sm_tools.cleanroom.core.lanes import (
 )
 from sm_tools.shell.process import Finished, run
 
-EXPORTS = "/cleanroom"
+EXPORTS: Final = "/cleanroom"
 
 
 class CleanroomError(ValueError):
@@ -54,14 +56,14 @@ def finished(
     try:
         return run(command, cwd=cwd, environment=environment, stdin=stdin)
     except OSError as error:
-        message = f"{shlex.join(command)}: {error}"
+        message = f"{join(command)}: {error}"
         raise CleanroomError(message) from error
 
 
-def checked(done: Finished, command: Sequence[str]) -> bytes:
+def checked(done: Finished, *, command: Sequence[str]) -> bytes:
     if done.status:
         said = done.stderr.decode("utf-8", errors="replace").strip()
-        message = f"{shlex.join(command)} failed: {said}"
+        message = f"{join(command)} failed: {said}"
         raise CleanroomError(message)
     return done.stdout
 
@@ -74,10 +76,11 @@ def output(
     stdin: bytes = b"",
 ) -> str:
     done = finished(command, cwd=cwd, environment=environment, stdin=stdin)
-    return checked(done, command).decode("utf-8")
+    return checked(done, command=command).decode("utf-8")
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Git:
     prefix: FrozenList[str]
     environment: Mapping[str, str]
@@ -98,20 +101,20 @@ class Git:
     def bytes(self, *args: str) -> bytes:
         command = self.command(*args)
         done = finished(command, environment=self.environment)
-        return checked(done, command)
+        return checked(done, command=command)
 
 
 def host_git(directory: Path) -> Git:
     return Git(
-        FrozenList(("git", *NO_ATTRIBUTES, "-C", str(directory))),
-        host_environment(os.environ),
+        prefix=FrozenList(("git", *NO_ATTRIBUTES, "-C", str(directory))),
+        environment=host_environment(os.environ),
     )
 
 
 def git(directory: Path) -> Git:
     return Git(
-        FrozenList(("git", *ISOLATED_CONFIG, "-C", str(directory))),
-        isolated_environment(os.environ),
+        prefix=FrozenList(("git", *ISOLATED_CONFIG, "-C", str(directory))),
+        environment=isolated_environment(os.environ),
     )
 
 
@@ -119,7 +122,7 @@ def repository() -> Path:
     return Path(host_git(Path())("rev-parse", "--show-toplevel").strip())
 
 
-def resolved(path: Path, what: str) -> Path:
+def resolved(path: Path, *, what: str) -> Path:
     try:
         return path.resolve(strict=True)
     except OSError as error:
@@ -129,15 +132,16 @@ def resolved(path: Path, what: str) -> Path:
 
 def exports_root() -> Path:
     root = resolved(
-        Path(os.environ.get("CLEANROOM_ROOT", EXPORTS)), "the exports' root"
+        Path(os.environ.get("CLEANROOM_ROOT", EXPORTS)),
+        what="the exports' root",
     )
     home = os.environ.get("HOME")
     known = str(Path(home).resolve()) if home else None
-    refuse(home_refusal(str(root), known))
+    refuse(home_refusal(str(root), home=known))
     return root
 
 
-def metadata(path: Path) -> os.stat_result:
+def metadata(path: Path) -> stat_result:
     try:
         return path.lstat()
     except OSError as error:
@@ -150,7 +154,8 @@ def inode(path: Path) -> str:
     return f"{found.st_dev} {found.st_ino}\n"
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Lane:
     export: Path
     dir: Path
@@ -159,7 +164,7 @@ class Lane:
     def of(cls, name: str) -> Lane:
         refuse(name_refusal(name))
         root = exports_root()
-        return cls(root / name, root / f"{name}.lane")
+        return cls(export=root / name, dir=root / f"{name}.lane")
 
     @property
     def brief(self) -> Path:
@@ -184,7 +189,7 @@ class Lane:
     def record_git(self) -> None:
         exported = self.export / ".git"
         _ = self.git_inode.write_text(inode(exported), encoding="utf-8")
-        _ = shutil.copyfile(exported / "config", self.git_config)
+        _ = copyfile(exported / "config", self.git_config)
 
 
 def read_text(path: Path) -> str:
@@ -195,7 +200,7 @@ def read_text(path: Path) -> str:
         raise CleanroomError(message) from error
 
 
-def write_text(path: Path, text: str) -> None:
+def write_text(path: Path, *, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     _ = path.write_text(text, encoding="utf-8")
 
@@ -221,14 +226,14 @@ class Kind(Enum):
     OTHER = auto()
 
 
-def kind_of(entry: os.DirEntry[str]) -> Kind:
+def kind_of(entry: DirEntry[str]) -> Kind:
     if entry.is_dir(follow_symlinks=False):
         return Kind.FOLDER
     return Kind.FILE if entry.is_file(follow_symlinks=False) else Kind.OTHER
 
 
 def walked(top: Path) -> Iterator[tuple[Path, Kind]]:
-    for entry in sorted(os.scandir(top), key=lambda found: found.name):
+    for entry in sorted(scandir(top), key=lambda found: found.name):
         kind = kind_of(entry)
         yield Path(entry.path), kind
         yield from walked(Path(entry.path)) if kind is Kind.FOLDER else ()
@@ -236,28 +241,31 @@ def walked(top: Path) -> Iterator[tuple[Path, Kind]]:
 
 def empty_folder(path: Path) -> bool:
     try:
-        return stat.S_ISDIR(path.lstat().st_mode) and not any(path.iterdir())
+        return S_ISDIR(path.lstat().st_mode) and not any(path.iterdir())
     except OSError:
         return False
 
 
-def snapshot(lane: Lane, src: Path) -> GitSnapshot:
+def snapshot(lane: Lane, *, src: Path) -> GitSnapshot:
     pointers = (
         src / "objects/info/alternates",
         src / "objects/info/http-alternates",
     )
     return GitSnapshot(
-        str(src),
-        held_bytes(src / "config") == read_bytes(lane.git_config),
-        FrozenOrderedDict(
+        src=str(src),
+        config_matches=held_bytes(src / "config")
+        == read_bytes(lane.git_config),
+        empty_folders=FrozenOrderedDict(
             (folder, empty_folder(src / folder)) for folder in ("info", "hooks")
         ),
-        FrozenList(sorted(path.name for path in src.iterdir())),
-        FrozenList(
+        names=FrozenList(sorted(path.name for path in src.iterdir())),
+        odd=FrozenList(
             str(path) for path, kind in walked(src) if kind is Kind.OTHER
         ),
-        FrozenList(str(path) for path in pointers if os.path.lexists(path)),
-        FrozenList(
+        pointers=FrozenList(
+            str(path) for path in pointers if os.path.lexists(path)
+        ),
+        nested=FrozenList(
             str(path)
             for path, _ in walked(lane.export)
             if path.name == ".git" and not path.is_relative_to(src)
@@ -270,8 +278,8 @@ def git_breaches(lane: Lane) -> FrozenList[str]:
     found = metadata(src)
     early = first_breach(
         str(src),
-        is_dir=stat.S_ISDIR(found.st_mode),
+        is_dir=S_ISDIR(found.st_mode),
         recorded=read_bytes(lane.git_inode).decode("utf-8", errors="replace"),
         actual=f"{found.st_dev} {found.st_ino}\n",
     )
-    return early or breaches(snapshot(lane, src))
+    return early or breaches(snapshot(lane, src=src))

@@ -50,7 +50,7 @@ def review_copy(
     for name, text in files.items():
         (tests / name).parent.mkdir(parents=True, exist_ok=True)
         _ = (tests / name).write_text(text)
-    leave_out(root, reviewed_crates(brief))
+    leave_out(root, reviewed=reviewed_crates(brief))
     return sorted(path.name for path in tests.iterdir())
 
 
@@ -84,7 +84,9 @@ def test_a_source_that_reads_docs_cannot_be_left_out(tmp_path: Path) -> None:
     with pytest.raises(
         CleanroomError, match="reads docs/ and can't be left out"
     ):
-        leave_out(tmp_path, reviewed_crates("crates/clean/demo/src/lib.rs"))
+        leave_out(
+            tmp_path, reviewed=reviewed_crates("crates/clean/demo/src/lib.rs")
+        )
 
 
 def test_the_crates_under_review_are_the_clean_crates_the_brief_names() -> None:
@@ -92,9 +94,11 @@ def test_the_crates_under_review_are_the_clean_crates_the_brief_names() -> None:
     assert list(reviewed_crates(brief)) == ["player", "types"]
     named = reviewed_crates("Review the change.")
     assert not named
-    assert review_refusal(Role.REVIEWER, named) is not None
-    assert review_refusal(Role.IMPLEMENTER, named) is None
-    assert review_refusal(Role.REVIEWER, reviewed_crates(brief)) is None
+    assert review_refusal(Role.REVIEWER, reviewed=named) is not None
+    assert review_refusal(Role.IMPLEMENTER, reviewed=named) is None
+    assert (
+        review_refusal(Role.REVIEWER, reviewed=reviewed_crates(brief)) is None
+    )
 
 
 def test_the_export_carries_specs_and_vector_files_but_no_note_beside_them() -> (
@@ -188,27 +192,27 @@ def test_the_export_of_the_trunk_holds_every_clean_crate_spec_and_vector_file() 
 
 def test_a_domain_exports_from_the_area_crate_its_model_entry_names() -> None:
     head = host_git(REPO)("rev-parse", "HEAD").strip()
-    assert area_of(REPO, head, "samus-movement") == "player"
-    assert area_of(REPO, head, "shared-random") == "shared_random"
+    assert area_of(REPO, commit=head, domain="samus-movement") == "player"
+    assert area_of(REPO, commit=head, domain="shared-random") == "shared_random"
     with pytest.raises(CleanroomError, match=r"no \[\[model\]\] entry"):
-        _ = area_of(REPO, head, "world-fog")
+        _ = area_of(REPO, commit=head, domain="world-fog")
 
 
 def test_the_implementer_s_export_carries_the_shared_mechanisms() -> None:
     assert MECHANISMS in entries(Role.IMPLEMENTER)
     assert MECHANISMS not in entries(Role.REVIEWER)
-    template = cleanroom_md("screens-title", "scenes")
+    template = cleanroom_md("screens-title", area="scenes")
     assert MECHANISMS in template
     assert "`crates/clean/scenes`" in template
 
 
 def test_the_export_arguments_take_a_commit_and_a_review_in_any_order() -> None:
     assert export_args(["d", "b.md"]) == (
-        Export("d", "HEAD", Role.IMPLEMENTER),
+        Export(domain="d", commit="HEAD", role=Role.IMPLEMENTER),
         "b.md",
     )
     assert export_args(["--review", "--commit", "c", "d", "b.md"]) == (
-        Export("d", "c", Role.REVIEWER),
+        Export(domain="d", commit="c", role=Role.REVIEWER),
         "b.md",
     )
     assert export_args(["--commit", "c"]) is None

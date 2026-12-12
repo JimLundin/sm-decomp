@@ -1,10 +1,12 @@
 import re
-from dataclasses import dataclass
 from enum import Enum, auto
 from pathlib import PurePosixPath
+from re import fullmatch
+from typing import Final, final
 lazy from collections.abc import Iterator, Mapping, Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.record import record
 lazy from std.collections import OrderedCollection
 
 from sm_tools.cleanroom.core.lanes import Refusal
@@ -18,34 +20,34 @@ lazy from sm_tools.repository.core.cargo_manifest import (
     PrioritisedLint,
 )
 
-CLEAN = "crates/clean"
-VECTOR_FILE = "crates/vector_file"
-MECHANISMS = "docs/cleanroom/MECHANISMS.md"
-PLAN = "docs/architecture/domains.toml"
-ALLOWED_DEPS = "tools/cleanroom/allowed_deps.txt"
-SPECS = "docs/behaviours/"
-VECTORS = "scenarios/vectors/"
-IGNORED = "/target\n/vendor\n"
-OFFLINE = "[net]\noffline = true\n"
-VENDORED = '\n[source.crates-io]\nreplace-with = "vendored"\n\n[source.vendored]\ndirectory = "vendor/crates-io"\n'
-REGISTRY = 'source = "registry+'
-SHARED_ENTRIES = (
+CLEAN: Final = "crates/clean"
+VECTOR_FILE: Final = "crates/vector_file"
+MECHANISMS: Final = "docs/cleanroom/MECHANISMS.md"
+PLAN: Final = "docs/architecture/domains.toml"
+ALLOWED_DEPS: Final = "tools/cleanroom/allowed_deps.txt"
+SPECS: Final = "docs/behaviours/"
+VECTORS: Final = "scenarios/vectors/"
+IGNORED: Final = "/target\n/vendor\n"
+OFFLINE: Final = "[net]\noffline = true\n"
+VENDORED: Final = '\n[source.crates-io]\nreplace-with = "vendored"\n\n[source.vendored]\ndirectory = "vendor/crates-io"\n'
+REGISTRY: Final = 'source = "registry+'
+SHARED_ENTRIES: Final = (
     CLEAN,
     VECTOR_FILE,
     "scenarios/vectors",
     "rust-toolchain.toml",
     "clippy.toml",
 )
-IMPLEMENTER_ENTRIES = (
+IMPLEMENTER_ENTRIES: Final = (
     "docs/behaviours",
     "docs/cleanroom/DESIGN.md",
     MECHANISMS,
     ".agents/skills/implementer/SKILL.md",
 )
-REVIEWER_ENTRIES = (".agents/skills/blind-reviewer/SKILL.md",)
-CRATE_NAME = re.compile(r"[a-z0-9_]+")
-NAMED_CRATE = re.compile(r"crates/clean/(?=([^/]*)/)")
-INCLUDES = FrozenOrderedSet(("include", "include_str", "include_bytes"))
+REVIEWER_ENTRIES: Final = (".agents/skills/blind-reviewer/SKILL.md",)
+CRATE_NAME: Final = re.compile(r"[a-z0-9_]+")
+NAMED_CRATE: Final = re.compile(r"crates/clean/(?=([^/]*)/)")
+INCLUDES: Final = FrozenOrderedSet(("include", "include_str", "include_bytes"))
 
 
 class Role(Enum):
@@ -53,7 +55,8 @@ class Role(Enum):
     REVIEWER = auto()
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Export:
     domain: str
     commit: str
@@ -61,20 +64,20 @@ class Export:
 
 
 def export_args(
-    args: Sequence[str], commit: str = "HEAD", role: Role = Role.IMPLEMENTER
+    args: Sequence[str], *, commit: str = "HEAD", role: Role = Role.IMPLEMENTER
 ) -> tuple[Export, str] | None:
     match args:
         case ["--commit", value, *rest]:
-            return export_args(rest, value, role)
+            return export_args(rest, commit=value, role=role)
         case ["--review", *rest]:
-            return export_args(rest, commit, Role.REVIEWER)
+            return export_args(rest, commit=commit, role=Role.REVIEWER)
         case [domain, brief]:
-            return Export(domain, commit, role), brief
+            return Export(domain=domain, commit=commit, role=role), brief
         case _:
             return None
 
 
-def lane_name(domain: str, role: Role) -> str:
+def lane_name(domain: str, *, role: Role) -> str:
     return f"{domain}-review" if role is Role.REVIEWER else domain
 
 
@@ -83,19 +86,19 @@ def entries(role: Role) -> FrozenList[str]:
     return FrozenList((*SHARED_ENTRIES, *own))
 
 
-def stem(path: str, prefix: str, suffix: str) -> str | None:
+def stem(path: str, *, prefix: str, suffix: str) -> str | None:
     if not path.startswith(prefix) or not path.endswith(suffix):
         return None
     return path.removeprefix(prefix).removesuffix(suffix)
 
 
 def carried(path: str) -> bool:
-    spec = stem(path, SPECS, ".md")
-    vector = stem(path, VECTORS, ".toml")
+    spec = stem(path, prefix=SPECS, suffix=".md")
+    vector = stem(path, prefix=VECTORS, suffix=".toml")
     if path.startswith(SPECS):
-        return spec is not None and re.fullmatch(r"[^./]+", spec) is not None
+        return spec is not None and fullmatch(r"[^./]+", spec) is not None
     if path.startswith(VECTORS):
-        return vector is not None and re.fullmatch(r"[^/]+", vector) is not None
+        return vector is not None and fullmatch(r"[^/]+", vector) is not None
     return True
 
 
@@ -106,7 +109,7 @@ def carried_files(listing: str) -> FrozenList[str]:
 
 
 def missing_root(
-    roots: Sequence[str], files: Sequence[str], commit: str
+    roots: Sequence[str], *, files: Sequence[str], commit: str
 ) -> Refusal | None:
     missing = (
         root
@@ -116,36 +119,38 @@ def missing_root(
         )
     )
     root = next(missing, None)
-    return Refusal(f"{root} is not in {commit}") if root is not None else None
+    return (
+        Refusal(text=f"{root} is not in {commit}") if root is not None else None
+    )
 
 
-def area_crate(crates: Mapping[str, str], domain: str) -> str | Refusal:
+def area_crate(crates: Mapping[str, str], *, domain: str) -> str | Refusal:
     found = crates.get(domain)
     return (
         found
         if found is not None
         else Refusal(
-            f"{domain} has no [[model]] entry in {PLAN}: a new domain is a [[model]] entry naming the existing area crate that holds it, added before the export"
+            text=f"{domain} has no [[model]] entry in {PLAN}: a new domain is a [[model]] entry naming the existing area crate that holds it, added before the export"
         )
     )
 
 
-def housed_area(crates: Mapping[str, str], domain: str) -> str | Refusal:
-    krate = area_crate(crates, domain)
+def housed_area(crates: Mapping[str, str], *, domain: str) -> str | Refusal:
+    krate = area_crate(crates, domain=domain)
     if krate == "types":
         return Refusal(
-            f"{PLAN}: {domain} is housed in types, which holds nothing domain-specific"
+            text=f"{PLAN}: {domain} is housed in types, which holds nothing domain-specific"
         )
     return krate
 
 
 def absent_area(
-    krate: str, domain: str, commit: str, listed: str
+    krate: str, *, domain: str, commit: str, listed: str
 ) -> Refusal | None:
     if listed.strip():
         return None
     return Refusal(
-        f"{domain}'s area crate {CLEAN}/{krate} is not in {commit}: a round adds no crate, and a new crate needs a design Jim approves"
+        text=f"{domain}'s area crate {CLEAN}/{krate} is not in {commit}: a round adds no crate, and a new crate needs a design Jim approves"
     )
 
 
@@ -161,11 +166,11 @@ def reviewed_crates(brief: str) -> FrozenOrderedSet[str]:
 
 
 def review_refusal(
-    role: Role, reviewed: OrderedCollection[str]
+    role: Role, *, reviewed: OrderedCollection[str]
 ) -> Refusal | None:
     if role is Role.REVIEWER and not reviewed:
         return Refusal(
-            f"a review brief lists the files the round changed, and this one names none under {CLEAN}"
+            text=f"a review brief lists the files the round changed, and this one names none under {CLEAN}"
         )
     return None
 
@@ -200,14 +205,16 @@ def approved_names(approved: str) -> Iterator[str]:
 
 
 def exported_dependencies(
-    workspace: ExportedWorkspace, approved: str
+    workspace: ExportedWorkspace, *, approved: str
 ) -> Table | Refusal:
     names = FrozenList(approved_names(approved))
     unknown = next(
         (name for name in names if name not in workspace.dependencies), None
     )
     if unknown is not None:
-        return Refusal(f"{unknown} is approved but not a workspace dependency")
+        return Refusal(
+            text=f"{unknown} is approved but not a workspace dependency"
+        )
     return FrozenOrderedDict(
         (name, dependency_table(found))
         for name in sorted(FrozenOrderedSet(names))
@@ -216,9 +223,9 @@ def exported_dependencies(
 
 
 def exported_manifest(
-    workspace: ExportedWorkspace, approved: str, members: Sequence[str]
+    workspace: ExportedWorkspace, *, approved: str, members: Sequence[str]
 ) -> str | Refusal:
-    dependencies = exported_dependencies(workspace, approved)
+    dependencies = exported_dependencies(workspace, approved=approved)
     if isinstance(dependencies, Refusal):
         return dependencies
     lints = FrozenOrderedDict(
@@ -232,20 +239,24 @@ def exported_manifest(
         for group, table in sorted(workspace.lints.items())
     )
     package = workspace.package
-    return toml_text({
-        "workspace": FrozenOrderedDict({
-            "dependencies": dependencies,
-            "lints": lints,
-            "members": FrozenList(f"{CLEAN}/{member}" for member in members),
-            "package": FrozenOrderedDict({
-                "edition": package.edition,
-                "license": package.license,
-                "publish": package.publish,
-                "version": package.version,
-            }),
-            "resolver": workspace.resolver,
+    return toml_text(
+        FrozenOrderedDict({
+            "workspace": FrozenOrderedDict({
+                "dependencies": dependencies,
+                "lints": lints,
+                "members": FrozenList(
+                    f"{CLEAN}/{member}" for member in members
+                ),
+                "package": FrozenOrderedDict({
+                    "edition": package.edition,
+                    "license": package.license,
+                    "publish": package.publish,
+                    "version": package.version,
+                }),
+                "resolver": workspace.resolver,
+            })
         })
-    })
+    )
 
 
 def vendored(lock: str) -> bool:
@@ -256,21 +267,21 @@ def vendor_config(lock: str) -> str:
     return OFFLINE + (VENDORED if vendored(lock) else "")
 
 
-def reads_docs_at(found: Toks, index: int) -> bool:
+def reads_docs_at(found: Toks, *, index: int) -> bool:
     literal = found.get(index + 3)
     return (
         found.text(index) in INCLUDES
-        and found.punct(index + 1, "!")
-        and found.is_kind(index + 2, Kind.OPEN)
+        and found.punct(index + 1, text="!")
+        and found.is_kind(index + 2, kind=Kind.OPEN)
+        and found.is_kind(index + 3, kind=Kind.LIT)
         and literal is not None
-        and literal.kind == Kind.LIT
         and "docs/" in literal.text
     )
 
 
 def reads_docs(text: str) -> bool:
     found = toks(text)
-    return any(reads_docs_at(found, index) for index in found.indices())
+    return any(reads_docs_at(found, index=index) for index in found.indices())
 
 
 def reads_vectors(text: str) -> bool:
@@ -278,9 +289,18 @@ def reads_vectors(text: str) -> bool:
     return any(
         found.word(index)
         and found.text(index) == "vector_file"
-        and found.punct(index + 1, "::")
+        and found.punct(index + 1, text="::")
         and found.text(index + 2) == "read"
         for index in found.indices()
+    )
+
+
+def declares_module(found: Toks, *, index: int) -> bool:
+    return (
+        found.word(index)
+        and found.text(index) == "mod"
+        and found.word(index + 1)
+        and found.punct(index + 2, text=";")
     )
 
 
@@ -289,20 +309,18 @@ def file_modules(text: str) -> FrozenList[str]:
     return FrozenList(
         found.text(index + 1)
         for index in found.indices()
-        if found.word(index)
-        and found.text(index) == "mod"
-        and found.word(index + 1)
-        and found.punct(index + 2, ";")
+        if declares_module(found, index=index)
     )
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Source:
     path: str
     text: str
 
 
-def target_folders(path: PurePosixPath, text: str) -> FrozenList[str] | None:
+def target_folders(path: PurePosixPath, *, text: str) -> FrozenList[str] | None:
     match path.parts:
         case (_,):
             return FrozenList((*file_modules(text), path.stem))
@@ -312,7 +330,7 @@ def target_folders(path: PurePosixPath, text: str) -> FrozenList[str] | None:
             return None
 
 
-def reaches(root: PurePosixPath, folders: Sequence[str], path: str) -> bool:
+def reaches(root: PurePosixPath, *, folders: Sequence[str], path: str) -> bool:
     found = PurePosixPath(path)
     return found == root or any(
         found.is_relative_to(PurePosixPath(folder))
@@ -321,25 +339,27 @@ def reaches(root: PurePosixPath, folders: Sequence[str], path: str) -> bool:
     )
 
 
-def runs_vectors(tests: Sequence[Source], source: Source) -> bool:
+def runs_vectors(tests: Sequence[Source], *, source: Source) -> bool:
     root = PurePosixPath(source.path)
-    folders = target_folders(root, source.text)
+    folders = target_folders(root, text=source.text)
     return folders is not None and any(
-        reaches(root, folders, other.path) and reads_vectors(other.text)
+        reaches(root, folders=folders, path=other.path)
+        and reads_vectors(other.text)
         for other in tests
     )
 
 
 def vector_targets(
-    tests: Sequence[Source], left_out: Sequence[str]
+    tests: Sequence[Source], *, left_out: Sequence[str]
 ) -> tuple[bool, bool]:
     running = FrozenList(
-        source.path for source in tests if runs_vectors(tests, source)
+        source.path for source in tests if runs_vectors(tests, source=source)
     )
     return bool(running), any(path not in left_out for path in running)
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class ReviewCrate:
     shown: str
     under_review: bool
@@ -348,7 +368,7 @@ class ReviewCrate:
     tests: Sequence[Source]
 
 
-def kept_in(krate: ReviewCrate, folder: str, source: Source) -> bool:
+def kept_in(krate: ReviewCrate, *, folder: str, source: Source) -> bool:
     name = PurePosixPath(source.path).name
     return folder == "src" or f"tests/{name}" in krate.manifest
 
@@ -364,24 +384,24 @@ def left_out(krate: ReviewCrate) -> FrozenList[str] | Refusal:
         (
             f"{krate.shown}/{folder}/{source.path}"
             for folder, source in readers
-            if kept_in(krate, folder, source)
+            if kept_in(krate, folder=folder, source=source)
         ),
         None,
     )
     if kept is not None:
         return Refusal(
-            f"{kept} reads docs/ and can't be left out of a code-only copy"
+            text=f"{kept} reads docs/ and can't be left out of a code-only copy"
         )
     dropped = FrozenList(source.path for _, source in readers)
-    runs, kept_runs = vector_targets(krate.tests, dropped)
+    runs, kept_runs = vector_targets(krate.tests, left_out=dropped)
     if krate.under_review and runs and not kept_runs:
         return Refusal(
-            f"{krate.shown}: every test target that runs vectors reads docs/, so leaving them out would hide the vector test from the blind review: move the spec check into tests/spec.rs"
+            text=f"{krate.shown}: every test target that runs vectors reads docs/, so leaving them out would hide the vector test from the blind review: move the spec check into tests/spec.rs"
         )
     return FrozenList(f"tests/{path}" for path in dropped)
 
 
-def cleanroom_md(domain: str, area: str) -> str:
+def cleanroom_md(domain: str, *, area: str) -> str:
     return f"""# Clean room: {domain}
 
 This repository is everything you may read: every clean crate, every behaviour spec and every

@@ -1,16 +1,17 @@
 import sys
 from pathlib import Path
 from random import SystemRandom
+from typing import Final
 lazy from collections.abc import Sequence
 
 import msgspec
 from std.collections import FrozenList
 
+import sm_tools.cleanroom.shell.run
 from sm_tools.cleanroom.core.export import export_args
 from sm_tools.cleanroom.core.lexicon import Plain, lines
 from sm_tools.cleanroom.core.scan import report, scan
 from sm_tools.cleanroom.shell import importing
-from sm_tools.cleanroom.shell import run as run_session
 from sm_tools.cleanroom.shell.export import write
 from sm_tools.cleanroom.shell.launch import launch
 from sm_tools.cleanroom.shell.rules import (
@@ -22,10 +23,11 @@ from sm_tools.cleanroom.shell.rules import (
     load_policy,
     scan_path,
 )
+from sm_tools.cleanroom.shell.run import names, probe
 from sm_tools.repository.core.rust import typed_tokens
 
-SALT_BYTES = 8
-USAGE = (
+SALT_BYTES: Final = 8
+USAGE: Final = (
     "usage: cleanroom export [--commit COMMIT] [--review] DOMAIN BRIEF\n"
     "       cleanroom launch [--commit COMMIT] [--review] DOMAIN BRIEF\n"
     "       cleanroom run NAME [BRIEF]\n"
@@ -43,13 +45,11 @@ def read(path: Path) -> str:
     ).decode("utf-8")
 
 
-def add_routes(plain: Plain, routes: str) -> None:
-    plain.routes |= dict.fromkeys(
-        line.lower() for line in lines(routes) if line
-    )
+def add_routes(plain: Plain, *, routes: str) -> None:
+    plain.routed(FrozenList(line.lower() for line in lines(routes) if line))
 
 
-def bank_logs(plain: Plain, logs: Sequence[str]) -> None:
+def bank_logs(plain: Plain, *, logs: Sequence[str]) -> None:
     for directory in logs:
         for log in sorted(files(Path(directory))):
             if log.suffix == ".txt":
@@ -58,18 +58,19 @@ def bank_logs(plain: Plain, logs: Sequence[str]) -> None:
 
 def observe_sources(plain: Plain) -> None:
     for source in sorted(files(Path("crates/verify/src"))):
-        if source.suffix == ".rs":
-            tokens = typed_tokens(read(source))
-            plain.observer_rust(FrozenList(token.text for token in tokens))
+        if source.suffix != ".rs":
+            continue
+        tokens = typed_tokens(read(source))
+        plain.observer_rust(FrozenList(token.text for token in tokens))
 
 
-def build_lexicon(logs: Sequence[str], routes: Path, salt: str) -> str:
+def build_lexicon(logs: Sequence[str], *, routes: Path, salt: str) -> str:
     plain = Plain()
-    bank_logs(plain, logs)
+    bank_logs(plain, logs=logs)
     observe_sources(plain)
     for path in sorted(Path("docs/behaviours").glob("*.decode.md")):
         plain.decode_notes(read(path))
-    add_routes(plain, read(routes))
+    add_routes(plain, routes=read(routes))
     outputs, summary = plain.contents(salt)
     LEXICON.mkdir(parents=True, exist_ok=True)
     for name, body in outputs.items():
@@ -78,20 +79,20 @@ def build_lexicon(logs: Sequence[str], routes: Path, salt: str) -> str:
 
 
 def run_check(root: Path) -> tuple[str, bool]:
-    found = check(root, load_policy(Path()))
+    found = check(root, policy=load_policy(Path()))
     listed = "".join(f"{finding.text()}\n" for finding in found)
     return f"{listed}rules: {len(found)} findings\n", bool(found)
 
 
-def run_scan(lexicon: Path, paths: Sequence[str]) -> tuple[str, bool]:
+def run_scan(lexicon: Path, *, paths: Sequence[str]) -> tuple[str, bool]:
     vocabulary = load_lexicon(lexicon)
-    found = tuple(
+    found = FrozenList(
         finding
         for path in paths
         for finding in (
-            scan(vocabulary, "-", read(Path(path)))
+            scan(vocabulary, path="-", src=read(Path(path)))
             if path == "-"
-            else scan_path(vocabulary, Path(path))
+            else scan_path(vocabulary, path=Path(path))
         )
     )
     return report(found), bool(found)
@@ -99,12 +100,12 @@ def run_scan(lexicon: Path, paths: Sequence[str]) -> tuple[str, bool]:
 
 def run_export(args: Sequence[str]) -> tuple[str, bool]:
     export, brief = parsed(export_args(args))
-    return write(export, Path(brief)), False
+    return write(export, brief=Path(brief)), False
 
 
 def run_launch(args: Sequence[str]) -> tuple[str, bool]:
     export, brief = parsed(export_args(args))
-    return launch(export, Path(brief))
+    return launch(export, brief=Path(brief))
 
 
 def parsed[Value](found: Value | None) -> Value:
@@ -114,17 +115,19 @@ def parsed[Value](found: Value | None) -> Value:
 
 
 def run_lane(args: Sequence[str]) -> tuple[str, bool]:
-    match list(args):
+    match FrozenList(args):
         case ["--probe", name]:
-            return run_session.probe(name)
+            return probe(name)
         case [name, *brief] if len(brief) <= 1 and not name.startswith("--"):
-            return run_session.run(name, next((Path(b) for b in brief), None))
+            return sm_tools.cleanroom.shell.run.run(
+                name, brief=next((Path(b) for b in brief), None)
+            )
         case _:
             raise ValueError(USAGE)
 
 
 def session(args: Sequence[str]) -> tuple[str, bool]:
-    match list(args):
+    match FrozenList(args):
         case ["export", *rest]:
             return run_export(rest)
         case ["launch", *rest]:
@@ -134,15 +137,15 @@ def session(args: Sequence[str]) -> tuple[str, bool]:
         case ["import", name]:
             return importing.run(name)
         case ["--relay-names", lane]:
-            return run_session.names(
-                sys.stdin.buffer.read(), Path(), Path(lane)
+            return names(
+                sys.stdin.buffer.read(), trusted=Path(), lane=Path(lane)
             )
         case _:
             raise ValueError(USAGE)
 
 
 def run(args: Sequence[str], *, salt: str | None = None) -> tuple[str, bool]:
-    match list(args):
+    match FrozenList(args):
         case ["export" | "launch" | "run" | "import" | "--relay-names", *_]:
             return session(args)
         case ["check"]:
@@ -152,23 +155,23 @@ def run(args: Sequence[str], *, salt: str | None = None) -> tuple[str, bool]:
         case ["scan", "--lexicon", lexicon, *paths] if paths and not any(
             path.startswith("--") for path in paths
         ):
-            return run_scan(Path(lexicon), paths)
+            return run_scan(Path(lexicon), paths=paths)
         case ["scan", *paths] if paths and not any(
             path.startswith("--") for path in paths
         ):
-            return run_scan(LEXICON, paths)
+            return run_scan(LEXICON, paths=paths)
         case ["lexicon", *logs, "--", routes] if "--" not in logs:
             return build_lexicon(
                 logs,
-                Path(routes),
-                salt or SystemRandom().randbytes(SALT_BYTES).hex(),
+                routes=Path(routes),
+                salt=salt or SystemRandom().randbytes(SALT_BYTES).hex(),
             ), False
         case _:
             raise ValueError(USAGE)
 
 
 def main() -> int:
-    if sys.argv[1:] in (["--help"], ["-h"]):
+    if sys.argv[1:] == ["--help"] or sys.argv[1:] == ["-h"]:
         print(USAGE)
         return 0
     try:

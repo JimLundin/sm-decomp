@@ -1,18 +1,27 @@
-from dataclasses import dataclass
+from itertools import accumulate
+from typing import Final, final
 lazy from collections.abc import Container, Iterator, Sequence
 
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedSet,
+)
+from std.record import record
 
+from sm_tools.cleanroom.core.tokens import Jump
 lazy from sm_tools.cleanroom.core.tokens import Toks
 
-ROOTS = FrozenOrderedSet(("crate", "super", "self"))
-QUALIFIERS = FrozenOrderedSet(("::", "."))
-LEAVES = FrozenList(("lib", "main", "mod"))
-CFG_TEST_LENGTH = 7
-ONE_WAY = "modules import in one direction only"
+ROOTS: Final = FrozenOrderedSet(("crate", "super", "self"))
+QUALIFIERS: Final = FrozenOrderedSet(("::", "."))
+LEAVES: Final = FrozenList(("lib", "main", "mod"))
+CFG_TEST_LENGTH: Final = 7
+ONE_WAY: Final = "modules import in one direction only"
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Edge:
     source: str
     target: str
@@ -20,13 +29,14 @@ class Edge:
     line: int
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Cycle:
     file: int
     detail: str
 
 
-def leaf_parent(stem: str, leaf: str) -> str | None:
+def leaf_parent(stem: str, *, leaf: str) -> str | None:
     rest = stem.removesuffix(leaf)
     whole = stem.endswith(leaf) and (not rest or rest.endswith("/"))
     return rest.rstrip("/") if whole else None
@@ -34,7 +44,7 @@ def leaf_parent(stem: str, leaf: str) -> str | None:
 
 def module_of(path: str) -> str:
     stem = path.removesuffix(".rs")
-    parents = (leaf_parent(stem, leaf) for leaf in LEAVES)
+    parents = (leaf_parent(stem, leaf=leaf) for leaf in LEAVES)
     module = next((rest for rest in parents if rest is not None), stem)
     return f"crate::{module.replace('/', '::')}" if module else "crate"
 
@@ -44,13 +54,23 @@ def parent(module: str) -> str:
     return up if separator else module
 
 
+def test_span(toks: Toks, *, at: int) -> Jump[range]:
+    if not toks.cfg_test_at(at):
+        return Jump(found=(), resume=at + 1)
+    end = toks.after_item(at + CFG_TEST_LENGTH)
+    return Jump(found=(range(at, end),), resume=end)
+
+
 def test_spans(toks: Toks) -> Iterator[range]:
-    at = 0
-    while at < toks.size:
-        test = toks.cfg_test_at(at)
-        end = toks.after_item(at + CFG_TEST_LENGTH) if test else at + 1
-        yield from (range(at, end),) if test else ()
-        at = end
+    nothing: Jump[range] = Jump(found=(), resume=0)
+    jumps = accumulate(
+        toks.indices(),
+        lambda jump, at: (
+            jump.skipped() if jump.held(at) else test_span(toks, at=at)
+        ),
+        initial=nothing,
+    )
+    return (span for jump in jumps for span in jump.found)
 
 
 def test_items(toks: Toks) -> FrozenOrderedSet[int]:
@@ -59,14 +79,15 @@ def test_items(toks: Toks) -> FrozenOrderedSet[int]:
     )
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Walk:
     toks: Toks
     modules: Container[str]
     source: str
     file: int
 
-    def step(self, at: int, current: str) -> str | None:
+    def step(self, at: int, *, current: str) -> str | None:
         name = self.toks.text(at)
         child = f"{current}::{name}"
         match name:
@@ -79,36 +100,40 @@ class Walk:
             case _:
                 return child if child in self.modules else None
 
-    def path_end(self, at: int, current: str) -> tuple[int, str]:
+    def path_end(self, at: int, *, current: str) -> tuple[int, str]:
         toks = self.toks
-        while at < toks.size and toks.word(at):
-            following = self.step(at, current)
-            if following is None:
-                break
-            current = following
-            if toks.text(at + 1) != "::":
-                break
-            at += 2
-        return at, current
+        if not (at < toks.size and toks.word(at)):
+            return at, current
+        following = self.step(at, current=current)
+        if following is None:
+            return at, current
+        if toks.text(at + 1) != "::":
+            return at, following
+        return self.path_end(at + 2, current=following)
 
-    def group(self, open_at: int, target: str) -> Iterator[Edge]:
+    def group(self, open_at: int, *, target: str) -> Iterator[Edge]:
         toks = self.toks
         for index, depth in toks.levels(
-            open_at + 1, toks.after_group(open_at) - 1
+            open_at + 1, end=toks.after_group(open_at) - 1
         ):
             first = index == open_at + 1 or toks.text(index - 1) == ","
             if depth == 0 and first:
-                yield from self.references(index, target)
+                yield from self.references(index, current=target)
 
-    def references(self, at: int, current: str) -> Iterator[Edge]:
-        end_at, target = self.path_end(at, current)
+    def references(self, at: int, *, current: str) -> Iterator[Edge]:
+        end_at, target = self.path_end(at, current=current)
         if self.toks.text(end_at) == "{":
-            yield from self.group(end_at, target)
+            yield from self.group(end_at, target=target)
         elif target != self.source:
-            yield Edge(self.source, target, self.file, self.toks.line(at))
+            yield Edge(
+                source=self.source,
+                target=target,
+                file=self.file,
+                line=self.toks.line(at),
+            )
 
 
-def starts_path(toks: Toks, at: int, skip: Container[int]) -> bool:
+def starts_path(toks: Toks, *, at: int, skip: Container[int]) -> bool:
     return (
         at not in skip
         and toks.word(at)
@@ -118,31 +143,39 @@ def starts_path(toks: Toks, at: int, skip: Container[int]) -> bool:
 
 
 def file_edges(
-    toks: Toks, modules: Container[str], source: str, file: int
+    toks: Toks, *, modules: Container[str], source: str, file: int
 ) -> Iterator[Edge]:
     skip = test_items(toks)
-    walk = Walk(toks, modules, source, file)
+    walk = Walk(toks=toks, modules=modules, source=source, file=file)
     for at in toks.indices():
         word = toks.text(at)
         rooted = word in ROOTS or f"{source}::{word}" in modules
-        if starts_path(toks, at, skip) and rooted:
-            yield from walk.references(at, source)
+        if starts_path(toks, at=at, skip=skip) and rooted:
+            yield from walk.references(at, current=source)
 
 
-def reachable(edges: Sequence[Edge], start: str) -> FrozenOrderedSet[str]:
-    seen = FrozenOrderedSet((start,))
-    frontier = FrozenOrderedSet((start,))
-    while frontier:
-        found = FrozenOrderedSet(
-            edge.target for edge in edges if edge.source in frontier
-        )
-        frontier = FrozenOrderedSet(m for m in found if m not in seen)
-        seen |= found
-    return seen
+def grown(
+    edges: Sequence[Edge], *, seen: OrderedSet[str], frontier: OrderedSet[str]
+) -> FrozenOrderedSet[str]:
+    if not frontier:
+        return FrozenOrderedSet(seen)
+    found = FrozenOrderedSet(
+        edge.target for edge in edges if edge.source in frontier
+    )
+    return grown(
+        edges,
+        seen=FrozenOrderedSet((*seen, *found)),
+        frontier=FrozenOrderedSet(m for m in found if m not in seen),
+    )
 
 
-def reaches(edges: Sequence[Edge], start: str, goal: str) -> bool:
-    seen = reachable(edges, start)
+def reachable(edges: Sequence[Edge], *, start: str) -> FrozenOrderedSet[str]:
+    first = FrozenOrderedSet((start,))
+    return grown(edges, seen=first, frontier=first)
+
+
+def reaches(edges: Sequence[Edge], *, start: str, goal: str) -> bool:
+    seen = reachable(edges, start=start)
     return any(edge.target == goal for edge in edges if edge.source in seen)
 
 
@@ -162,7 +195,8 @@ def cycle(edge: Edge) -> Cycle:
     names = f"{edge.source} names {edge.target}"
     reach = f"{edge.target} reaches {edge.source}"
     return Cycle(
-        edge.file, f"line {edge.line}: {names}, and {reach}: {ONE_WAY}"
+        file=edge.file,
+        detail=f"line {edge.line}: {names}, and {reach}: {ONE_WAY}",
     )
 
 
@@ -172,11 +206,13 @@ def layering(files: Sequence[tuple[str, Toks]]) -> FrozenList[Cycle]:
         FrozenList(
             edge
             for file, (path, toks) in enumerate(files)
-            for edge in file_edges(toks, modules, module_of(path), file)
+            for edge in file_edges(
+                toks, modules=modules, source=module_of(path), file=file
+            )
         )
     )
     return FrozenList(
         cycle(edge)
         for edge in edges
-        if reaches(edges, edge.target, edge.source)
+        if reaches(edges, start=edge.target, goal=edge.source)
     )

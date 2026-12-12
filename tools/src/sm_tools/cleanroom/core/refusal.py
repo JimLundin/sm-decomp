@@ -1,11 +1,11 @@
-from collections import Counter
+from typing import Final
 
-from std.collections import FrozenList
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.cleanroom.core.lexicon import lines
 
-BRIEF = "refusal-brief.md"
-SCAN = "scan: "
+BRIEF: Final = "refusal-brief.md"
+SCAN: Final = "scan: "
 
 
 def redacted(line: str) -> tuple[str, str] | None:
@@ -29,17 +29,18 @@ def finding(line: str) -> str:
     return f"- {line}\n"
 
 
-def brief(domain: str, export_commit: str, head: str, refused: str) -> str:
+def brief(domain: str, *, export_commit: str, head: str, refused: str) -> str:
     said = FrozenList(line for line in lines(refused) if line.strip())
-    hits = Counter(
+    paths = FrozenList(
         path
         for line in said
         if (found := redacted(line))
         for path, _ in (found,)
     )
-    by_file = "".join(
-        f"- {path}: {count}\n" for path, count in sorted(hits.items())
+    hits = FrozenOrderedDict(
+        (path, paths.count(path)) for path in sorted(FrozenOrderedSet(paths))
     )
+    by_file = "".join(f"- {path}: {count}\n" for path, count in hits.items())
     counted = (
         f"\nThe clean-room scan's hits, by file (remove what each line holds so `cleanroom test` reports none):\n\n{by_file}"
         if hits

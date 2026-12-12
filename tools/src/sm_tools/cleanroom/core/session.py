@@ -1,8 +1,10 @@
-import ast
+from ast import Import, ImportFrom, parse, walk
 from pathlib import PurePosixPath
+from typing import Final
 lazy from collections.abc import Iterator, Mapping, Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+lazy from std.collections import OrderedSet
 
 from sm_tools.cleanroom.core.lanes import Refusal
 from sm_tools.cleanroom.core.lexicon import Lexicon, lines
@@ -10,18 +12,18 @@ from sm_tools.cleanroom.core.scan import added
 from sm_tools.cleanroom.core.toml_text import toml_text
 lazy from sm_tools.cleanroom.core.box_relay import ScanFile
 
-IMAGE = "sm-cleanroom-root:1"
-BOX_TMP = PurePosixPath("/", "tmp")
-TOOLS = "/opt/cleanroom"
-RUSTUP = "/opt/rustup"
-SOCKET = "/opt/cleanroom/api.sock"
-PORT = "8765"
-SESSION_SECONDS = "21600"
-SCAN_TARGET = "/cleanroom/scan"
-BOX_PYTHON = f"{TOOLS}/python/bin/python3"
-BOX_SITE = f"{TOOLS}/site"
-SESSION_MODULE = "sm_tools.cleanroom.shell.session"
-PROXIES = FrozenList((
+IMAGE: Final = "sm-cleanroom-root:1"
+BOX_TMP: Final = PurePosixPath("/", "tmp")
+TOOLS: Final = "/opt/cleanroom"
+RUSTUP: Final = "/opt/rustup"
+SOCKET: Final = "/opt/cleanroom/api.sock"
+PORT: Final = "8765"
+SESSION_SECONDS: Final = "21600"
+SCAN_TARGET: Final = "/cleanroom/scan"
+BOX_PYTHON: Final = f"{TOOLS}/python/bin/python3"
+BOX_SITE: Final = f"{TOOLS}/site"
+SESSION_MODULE: Final = "sm_tools.cleanroom.shell.session"
+PROXIES: Final = FrozenList((
     "cargo",
     "cargo-clippy",
     "cargo-fmt",
@@ -31,10 +33,13 @@ PROXIES = FrozenList((
     "rustfmt",
     "rustup",
 ))
-TRUSTED = FrozenList(("Cargo.toml", "tools/cleanroom/allowed_deps.txt"))
-SESSION_TRUSTED = FrozenList(("deny.toml", "docs/architecture/domains.toml"))
-SYSTEM = FrozenList(("/usr", "/etc/alternatives", "/etc/ld.so.cache"))
-CONTAINER = FrozenList((
+TRUSTED: Final = FrozenList(("Cargo.toml", "tools/cleanroom/allowed_deps.txt"))
+SESSION_TRUSTED: Final = FrozenList((
+    "deny.toml",
+    "docs/architecture/domains.toml",
+))
+SYSTEM: Final = FrozenList(("/usr", "/etc/alternatives", "/etc/ld.so.cache"))
+CONTAINER: Final = FrozenList((
     "run",
     "--rm",
     "-i",
@@ -53,7 +58,7 @@ CONTAINER = FrozenList((
     "--security-opt",
     "no-new-privileges",
 ))
-BOX_ENVIRONMENT = FrozenOrderedDict({
+BOX_ENVIRONMENT: Final = FrozenOrderedDict({
     "PATH": f"{TOOLS}/bin:{TOOLS}:/usr/local/bin:/usr/bin:/bin",
     "HOME": str(BOX_TMP),
     "TMPDIR": str(BOX_TMP),
@@ -67,24 +72,26 @@ BOX_ENVIRONMENT = FrozenOrderedDict({
     "GIT_COMMITTER_NAME": "implementer",
     "GIT_COMMITTER_EMAIL": "implementer@cleanroom.invalid",
 })
-PROBE = (
+PROBE: Final = (
     "ok=1; touch .probe && rm .probe || { echo 'cannot write the export'; "
     'ok=0; }; for p in "$@"; do if ls "$p" >/dev/null 2>&1; then echo '
     '"reads $p"; ok=0; else echo "cannot read $p"; fi; done; [ $ok = 1 ] '
     "&& echo CONFINED"
 )
-LAUNCHER = (
+LAUNCHER: Final = (
     "#!/bin/sh\n"
     f'exec {BOX_PYTHON} -I -c \'import sys; sys.path.insert(0, "{BOX_SITE}"); '
-    f'from {SESSION_MODULE} import main; sys.exit(main(sys.argv[1:], sys.stdout, sys.stderr))\' "$@"\n'
+    f'from {SESSION_MODULE} import main; sys.exit(main(sys.argv[1:], out=sys.stdout, err=sys.stderr))\' "$@"\n'
 )
 
 
 def mount(
-    source: str, target: str, *, writable: bool
+    source: str, *, target: str, writable: bool
 ) -> FrozenList[str] | Refusal:
     if any(mark in text for text in (source, target) for mark in ",\n"):
-        return Refusal(f"can't mount {source}: it holds a comma or a newline")
+        return Refusal(
+            text=f"can't mount {source}: it holds a comma or a newline"
+        )
     mode = "" if writable else ",readonly"
     return FrozenList(("--mount", f"type=bind,src={source},dst={target}{mode}"))
 
@@ -97,11 +104,11 @@ def environment(values: Mapping[str, str]) -> FrozenList[str]:
     )
 
 
-def user(uid: int, gid: int, workdir: str) -> FrozenList[str]:
+def user(uid: int, *, gid: int, workdir: str) -> FrozenList[str]:
     return FrozenList(("--user", f"{uid}:{gid}", "--workdir", workdir))
 
 
-def passwd(uid: int, gid: int) -> str:
+def passwd(uid: int, *, gid: int) -> str:
     return f"implementer:x:{uid}:{gid}::{BOX_TMP}:/bin/sh\n"
 
 
@@ -147,7 +154,7 @@ def box_argv(model: str) -> FrozenList[str]:
 
 
 def probe_outside(
-    repo: str, lane: str, record: str, home: str
+    repo: str, *, lane: str, record: str, home: str
 ) -> FrozenList[str]:
     return FrozenList((
         f"{repo}/AGENTS.md",
@@ -159,7 +166,7 @@ def probe_outside(
 
 
 def probe_verdict(
-    confined: str, version: str, last: str | None, record: str
+    confined: str, *, version: str, last: str | None, record: str
 ) -> tuple[str, bool]:
     seen = f"{confined}CLI {version}\n"
     if "CONFINED" not in lines(confined) or not version:
@@ -175,16 +182,17 @@ def probe_verdict(
     return f"{seen}PROBE OK {version}\n", False
 
 
-def probed_refusal(now: str, last: str) -> Refusal | None:
+def probed_refusal(now: str, *, last: str) -> Refusal | None:
     if last.strip() == now:
         return None
     return Refusal(
-        f"the CLI is {now} and no passing probe ran it; run `cleanroom run --probe NAME` first"
+        text=f"the CLI is {now} and no passing probe ran it; run `cleanroom run --probe NAME` first"
     )
 
 
 def run_verdict(
     name: str,
+    *,
     transcript: str,
     breaches: Sequence[str],
     status: int,
@@ -210,10 +218,10 @@ def request_body(files: Sequence[ScanFile]) -> bytes:
         FrozenOrderedDict({"path": file.path, "head": file.head})
         for file in files
     )
-    return toml_text({"file": rows}).encode()
+    return toml_text(FrozenOrderedDict({"file": rows})).encode()
 
 
-def new_bytes(head: str, start: str | None) -> int:
+def new_bytes(head: str, *, start: str | None) -> int:
     held = FrozenOrderedSet(lines(start or ""))
     return sum(
         len(line.encode()) + 1 for line in lines(head) if line not in held
@@ -221,23 +229,25 @@ def new_bytes(head: str, start: str | None) -> int:
 
 
 def answer(
-    lexicon: Lexicon, file: ScanFile, start: str | None
+    lexicon: Lexicon, *, file: ScanFile, start: str | None
 ) -> tuple[str, int]:
-    found = added(lexicon, file.path, start, file.head)
+    found = added(lexicon, path=file.path, start=start, head=file.head)
     hit_lines = ",".join(
         str(line) for line in sorted(FrozenOrderedSet(f.line for f in found))
     )
-    shown = f"{file.path}\t{len(found)}\t{hit_lines}\t{new_bytes(file.head, start)}\n"
+    shown = f"{file.path}\t{len(found)}\t{hit_lines}\t{new_bytes(file.head, start=start)}\n"
     return shown, len(found)
 
 
 def names_answer(
     lexicon: Lexicon,
+    *,
     files: Sequence[ScanFile],
     starts: Mapping[str, str | None],
 ) -> tuple[str, bool]:
     answers = FrozenList(
-        answer(lexicon, file, starts.get(file.path)) for file in files
+        answer(lexicon, file=file, start=starts.get(file.path))
+        for file in files
     )
     return "".join(text for text, _ in answers), sum(
         count for _, count in answers
@@ -250,7 +260,7 @@ def reply_body(reply: bytes) -> str | Refusal:
     )
     if not head.startswith(("HTTP/1.1 200", "HTTP/1.0 200")):
         status = next(iter(lines(head)), "")
-        return Refusal(f"the clean-room scan refused: {status}")
+        return Refusal(text=f"the clean-room scan refused: {status}")
     return text
 
 
@@ -265,7 +275,7 @@ def hit_line(line: str) -> tuple[str, int] | Refusal:
         case [path, hits, numbers, *_] if hits.isdigit():
             pass
         case _:
-            return Refusal(f"the clean-room scan answered {line}")
+            return Refusal(text=f"the clean-room scan answered {line}")
     at = f", on lines {numbers}" if numbers else ""
     count = int(hits)
     shown = (
@@ -286,7 +296,7 @@ def name_hits(answers: str) -> tuple[str, int] | Refusal:
 
 
 def test_failures(
-    rules: int, names: int, statuses: Mapping[str, int]
+    rules: int, *, names: int, statuses: Mapping[str, int]
 ) -> FrozenList[str]:
     counted = (
         *((f"code rules ({rules})",) if rules else ()),
@@ -305,11 +315,11 @@ def test_verdict(failed: Sequence[str]) -> tuple[str, bool]:
 
 
 def imported_names(source: str) -> Iterator[str]:
-    for node in ast.walk(ast.parse(source)):
+    for node in walk(parse(source)):
         match node:
-            case ast.Import(names=names):
+            case Import(names=names):
                 yield from (alias.name for alias in names)
-            case ast.ImportFrom(module=str() as module, names=names):
+            case ImportFrom(module=str() as module, names=names):
                 yield module
                 yield from (f"{module}.{alias.name}" for alias in names)
             case _:
@@ -321,7 +331,9 @@ def parents(module: str) -> Iterator[str]:
     yield from (".".join(parts[:end]) for end in range(1, len(parts) + 1))
 
 
-def imported_modules(sources: Mapping[str, str], module: str) -> Iterator[str]:
+def imported_modules(
+    sources: Mapping[str, str], *, module: str
+) -> Iterator[str]:
     return (
         parent
         for name in imported_names(sources.get(module, ""))
@@ -330,23 +342,23 @@ def imported_modules(sources: Mapping[str, str], module: str) -> Iterator[str]:
     )
 
 
-def closure(sources: Mapping[str, str], entry: str) -> FrozenOrderedSet[str]:
+def closure(sources: Mapping[str, str], *, entry: str) -> FrozenOrderedSet[str]:
     entries = (name for name in parents(entry) if name in sources)
-    return closure_of(sources, FrozenOrderedSet(entries))
+    return closure_of(sources, found=FrozenOrderedSet(entries))
 
 
 def closure_of(
-    sources: Mapping[str, str], found: FrozenOrderedSet[str]
+    sources: Mapping[str, str], *, found: OrderedSet[str]
 ) -> FrozenOrderedSet[str]:
     grown = FrozenOrderedSet((
         *found,
         *(
             name
             for module in found
-            for name in imported_modules(sources, module)
+            for name in imported_modules(sources, module=module)
         ),
     ))
-    return found if grown == found else closure_of(sources, grown)
+    return grown if grown == found else closure_of(sources, found=grown)
 
 
 def relay_values(text: str) -> FrozenOrderedDict[str, str]:

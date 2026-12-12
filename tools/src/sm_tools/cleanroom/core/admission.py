@@ -1,10 +1,11 @@
-from dataclasses import dataclass
-from itertools import islice
+from itertools import islice, pairwise
 from pathlib import PurePosixPath
+from typing import Final, final
 lazy from collections.abc import Iterator, Mapping, Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-lazy from std.collections import OrderedCollection
+from std.record import record
+lazy from std.collections import OrderedCollection, OrderedSet
 
 from sm_tools.cleanroom.core.export import CLEAN, PLAN, VECTOR_FILE
 from sm_tools.cleanroom.core.lanes import REFUSED, Refusal
@@ -13,15 +14,17 @@ from sm_tools.cleanroom.core.rules import normal
 from sm_tools.repository.core.cargo_manifest import Manifest, dependency
 lazy from sm_tools.repository.core.cargo_deny import DenyRow
 
-DENY = "deny.toml"
-LOCK = "Cargo.lock"
-OWNERS = "tools/cleanroom/adjusted_rule_owners"
-READ_BY_CLEAN_CRATES = "MODEL decision 43: clean crates read the model's types"
-WRAPPERS = "wrappers = ["
-SHARED_ROWS = ("types", "vector_file")
-LINKS = FrozenOrderedSet(("120000", "160000"))
-PLAIN_MODES = FrozenOrderedSet(("100644", "100755"))
-GIT_ENTRIES = FrozenOrderedSet((
+DENY: Final = "deny.toml"
+LOCK: Final = "Cargo.lock"
+OWNERS: Final = "tools/cleanroom/adjusted_rule_owners"
+READ_BY_CLEAN_CRATES: Final = (
+    "MODEL decision 43: clean crates read the model's types"
+)
+WRAPPERS: Final = "wrappers = ["
+SHARED_ROWS: Final = ("types", "vector_file")
+LINKS: Final = FrozenOrderedSet(("120000", "160000"))
+PLAIN_MODES: Final = FrozenOrderedSet(("100644", "100755"))
+GIT_ENTRIES: Final = FrozenOrderedSet((
     "objects",
     "refs",
     "HEAD",
@@ -33,16 +36,17 @@ GIT_ENTRIES = FrozenOrderedSet((
     "info",
     "hooks",
 ))
-ERROR_LINES = 20
-PARAMETER = "parameter"
-SWITCH = "- switch:"
-MARKED = FrozenOrderedDict({
+ERROR_LINES: Final = 20
+PARAMETER: Final = "parameter"
+SWITCH: Final = "- switch:"
+MARKED: Final = FrozenOrderedDict({
     ".gitattributes": "is an attributes file",
     ".cargo": "is cargo configuration",
 })
 
 
-@dataclass(frozen=True, slots=True, order=True)
+@final
+@record
 class Edge:
     dependent: str
     target: str
@@ -73,7 +77,7 @@ def kind_refusal(rest: str) -> str | None:
             return "is not the manifest or a Rust source under src/ or tests/"
 
 
-def refused(path: str, crates: Sequence[str]) -> str | None:
+def refused(path: str, *, crates: Sequence[str]) -> str | None:
     inside = path.removeprefix(f"{CLEAN}/")
     krate, separator, rest = inside.partition("/")
     if inside == path:
@@ -92,18 +96,19 @@ def raw_mode(line: str) -> tuple[str, str]:
 
 
 def change_refusals(
-    title: str, raw: Sequence[str], crates: Sequence[str]
+    title: str, *, raw: Sequence[str], crates: Sequence[str]
 ) -> Iterator[str]:
     for line in raw:
         mode, path = raw_mode(line)
-        why = refused(path, crates)
+        why = refused(path, crates=crates)
         if why is not None:
             yield f"refused {title}: {path} {why}"
         if mode in LINKS:
             yield f"refused {title}: {path} is a symlink or submodule"
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Commit:
     short: str
     subject: str
@@ -112,14 +117,16 @@ class Commit:
 
 
 def commit_refusals(
-    commits: Sequence[Commit], crates: Sequence[str]
+    commits: Sequence[Commit], *, crates: Sequence[str]
 ) -> FrozenList[str]:
     return FrozenList(
         line
         for commit in commits
         for line in (
             *change_refusals(
-                f"{commit.short} {commit.subject.strip()}", commit.raw, crates
+                f"{commit.short} {commit.subject.strip()}",
+                raw=commit.raw,
+                crates=crates,
             ),
             *(
                 ()
@@ -132,8 +139,8 @@ def commit_refusals(
     )
 
 
-def refusal(out: str, why: str) -> Refusal:
-    return Refusal(f"{out}{why}{REFUSED}")
+def refusal(out: str, *, why: str) -> Refusal:
+    return Refusal(text=f"{out}{why}{REFUSED}")
 
 
 def heading_entry(line: str) -> str | None:
@@ -148,21 +155,26 @@ def parameter_switch(line: str) -> bool:
     )
 
 
-def entries_in(spec: str) -> Iterator[str]:
-    entry = None
-    for line in lines(spec):
-        if line.startswith("### "):
-            entry = heading_entry(line)
-        elif entry is not None and parameter_switch(line):
-            yield entry
-            entry = None
+def section_entry(section: Sequence[str]) -> str | None:
+    heading, *body = section
+    switched = any(map(parameter_switch, body))
+    return heading_entry(heading) if switched else None
+
+
+def sections(spec: str) -> Iterator[FrozenList[str]]:
+    rows = FrozenList(lines(spec))
+    starts = FrozenList(
+        index for index, line in enumerate(rows) if line.startswith("### ")
+    )
+    return (rows[start:end] for start, end in pairwise((*starts, len(rows))))
 
 
 def parameter_entries(spec: str) -> FrozenList[str]:
-    return FrozenList(entries_in(spec))
+    found = map(section_entry, sections(spec))
+    return FrozenList(entry for entry in found if entry is not None)
 
 
-def clean_target(krate: str, path: str) -> str | None:
+def clean_target(krate: str, *, path: str) -> str | None:
     target = None if path.startswith("/") else normal(f"{CLEAN}/{krate}/{path}")
     if target is None:
         return None
@@ -179,23 +191,27 @@ def path_dependencies(manifest: Manifest) -> Iterator[str]:
                 yield path
 
 
+def edge_order(edge: Edge) -> tuple[str, str]:
+    return edge.dependent, edge.target
+
+
 def edges(manifests: Mapping[str, Manifest]) -> FrozenOrderedSet[Edge]:
     found = (
-        Edge(krate, target)
+        Edge(dependent=krate, target=target)
         for krate, manifest in manifests.items()
         for path in path_dependencies(manifest)
-        if (target := clean_target(krate, path)) is not None
+        if (target := clean_target(krate, path=path)) is not None
     )
-    return FrozenOrderedSet(sorted(FrozenOrderedSet(found)))
+    return FrozenOrderedSet(sorted(FrozenOrderedSet(found), key=edge_order))
 
 
 def missing_rows(
-    rows: Sequence[DenyRow], wanted: FrozenOrderedSet[Edge]
+    rows: Sequence[DenyRow], *, wanted: OrderedSet[Edge]
 ) -> FrozenList[Edge] | Refusal:
     held = FrozenOrderedDict((row.name, row.wrappers) for row in rows)
     unknown = next((edge for edge in wanted if edge.target not in held), None)
     if unknown is not None:
-        return Refusal(f"{DENY} has no row for {unknown.target}")
+        return Refusal(text=f"{DENY} has no row for {unknown.target}")
     return FrozenList(
         edge
         for edge in wanted
@@ -203,7 +219,8 @@ def missing_rows(
     )
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Row:
     head: str
     names: FrozenList[str]
@@ -216,7 +233,11 @@ def row(line: str) -> Row | None:
     if not separator or not closing:
         return None
     names = (name.strip().strip('"') for name in listed.split(","))
-    return Row(f"{head}{WRAPPERS}", FrozenList(filter(None, names)), f"]{tail}")
+    return Row(
+        head=f"{head}{WRAPPERS}",
+        names=FrozenList(filter(None, names)),
+        tail=f"]{tail}",
+    )
 
 
 def read_by_clean_crates(tail: str) -> str:
@@ -228,19 +249,21 @@ def read_by_clean_crates(tail: str) -> str:
     return tail.replace(" }", f', reason = "{READ_BY_CLEAN_CRATES}" }}', 1)
 
 
-def starts_row(line: str, krate: str) -> bool:
+def starts_row(line: str, *, krate: str) -> bool:
     return line.lstrip().startswith(f'{{ crate = "{krate}", {WRAPPERS}')
 
 
-def extended(line: str, missing: OrderedCollection[Edge]) -> str | Refusal:
+def extended(line: str, *, missing: OrderedCollection[Edge]) -> str | Refusal:
     added = FrozenList(
-        edge.dependent for edge in missing if starts_row(line, edge.target)
+        edge.dependent
+        for edge in missing
+        if starts_row(line, krate=edge.target)
     )
     if not added:
         return line
     found = row(line)
     if found is None:
-        return Refusal(f"{DENY}: unreadable row: {line}")
+        return Refusal(text=f"{DENY}: unreadable row: {line}")
     quoted = ", ".join(f'"{name}"' for name in (*found.names, *added))
     shared = any(
         line.lstrip().startswith(f'{{ crate = "{krate}",')
@@ -250,8 +273,10 @@ def extended(line: str, missing: OrderedCollection[Edge]) -> str | Refusal:
     return f"{found.head}{quoted}{tail}"
 
 
-def add_wrappers(text: str, missing: OrderedCollection[Edge]) -> str | Refusal:
-    rows = FrozenList(extended(line, missing) for line in lines(text))
+def add_wrappers(
+    text: str, *, missing: OrderedCollection[Edge]
+) -> str | Refusal:
+    rows = FrozenList(extended(line, missing=missing) for line in lines(text))
     bad = next((found for found in rows if isinstance(found, Refusal)), None)
     if bad is not None:
         return bad
@@ -262,14 +287,15 @@ def unextended(left: OrderedCollection[Edge]) -> Refusal | None:
     first = next(iter(left), None)
     return (
         Refusal(
-            f"{first.text()}, and its row is not one line the import can extend"
+            text=f"{first.text()}, and its row is not one line the import can extend"
         )
         if first is not None
         else None
     )
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class TreeEntry:
     path: str
     object: str
@@ -280,23 +306,25 @@ def plain_path(path: str) -> bool:
     return bool(parts) and not path.startswith("/") and ".." not in parts
 
 
-def tree_entry(entry: str, revision: str) -> TreeEntry | Refusal:
+def tree_entry(entry: str, *, revision: str) -> TreeEntry | Refusal:
     meta, _, path = entry.partition("\t")
     match meta.split(" "):
         case [mode, _, identity]:
             pass
         case _:
-            return Refusal(f"can't read the tree entry {entry}")
+            return Refusal(text=f"can't read the tree entry {entry}")
     if mode not in PLAIN_MODES or not plain_path(path):
-        return Refusal(f"{path} in {revision} is not a plain file")
-    return TreeEntry(path, identity)
+        return Refusal(text=f"{path} in {revision} is not a plain file")
+    return TreeEntry(path=path, object=identity)
 
 
 def tree_entries(
-    listing: str, revision: str
+    listing: str, *, revision: str
 ) -> FrozenList[TreeEntry] | Refusal:
     found = FrozenList(
-        tree_entry(entry, revision) for entry in listing.split("\0") if entry
+        tree_entry(entry, revision=revision)
+        for entry in listing.split("\0")
+        if entry
     )
     bad = next((entry for entry in found if isinstance(entry, Refusal)), None)
     if bad is not None:
@@ -313,7 +341,7 @@ def errors(stderr: str) -> str:
     return "".join(f"{line}\n" for line in islice(shown, ERROR_LINES))
 
 
-def owner_line(domain: str, spec: str, *, owned: bool) -> str:
+def owner_line(domain: str, *, spec: str, owned: bool) -> str:
     found = parameter_entries(spec)
     if not found or owned:
         return ""
@@ -338,7 +366,8 @@ def followed_message(domain: str) -> str:
     )
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class GitSnapshot:
     src: str
     config_matches: bool
@@ -390,7 +419,7 @@ def breaches(found: GitSnapshot) -> FrozenList[str]:
     )
 
 
-CAPABILITY = FrozenList((
+CAPABILITY: Final = FrozenList((
     "-A",
     "warnings",
     "-A",
@@ -402,57 +431,61 @@ CAPABILITY = FrozenList((
     "-A",
     "clippy::restriction",
 ))
-MEGABYTE = 1 << 20
+MEGABYTE: Final = 1 << 20
 
 
-def checkout_refusal(branch: str, dirty: str) -> Refusal | None:
+def checkout_refusal(branch: str, *, dirty: str) -> Refusal | None:
     if branch.strip() and not dirty.strip():
         return None
-    return Refusal("check out the lane branch, with nothing uncommitted, first")
+    return Refusal(
+        text="check out the lane branch, with nothing uncommitted, first"
+    )
 
 
 def mirror_cap(text: str) -> int | Refusal:
     if text.isdigit():
         return int(text)
     return Refusal(
-        f"CLEANROOM_MIRROR_MAX_MB={text}: not a whole number of megabytes"
+        text=f"CLEANROOM_MIRROR_MAX_MB={text}: not a whole number of megabytes"
     )
 
 
-def cap_refusal(objects: str, size: int, max_mb: int) -> Refusal | None:
+def cap_refusal(objects: str, *, size: int, max_mb: int) -> Refusal | None:
     if size <= max_mb * MEGABYTE:
         return None
     return Refusal(
-        f"{objects} holds {size} bytes, over CLEANROOM_MIRROR_MAX_MB={max_mb}"
+        text=f"{objects} holds {size} bytes, over CLEANROOM_MIRROR_MAX_MB={max_mb}"
     )
 
 
-def history_refusal(roots: Sequence[str], exported: str) -> Refusal | None:
+def history_refusal(roots: Sequence[str], *, exported: str) -> Refusal | None:
     if FrozenList(roots) == FrozenList((exported,)):
         return None
     return Refusal(
-        f"the export's history doesn't start at its export commit {exported}"
+        text=f"the export's history doesn't start at its export commit {exported}"
     )
 
 
-def area_refusal(name: str, area: str, crates: Sequence[str]) -> Refusal | None:
+def area_refusal(
+    name: str, *, area: str, crates: Sequence[str]
+) -> Refusal | None:
     if area != "types" and area in crates:
         return None
     return Refusal(
-        f"{PLAN} houses {name} in {area}, which is not an area crate on this branch"
+        text=f"{PLAN} houses {name} in {area}, which is not an area crate on this branch"
     )
 
 
-def commits_refusal(merges: str, listed: Sequence[str]) -> Refusal | None:
+def commits_refusal(merges: str, *, listed: Sequence[str]) -> Refusal | None:
     if merges.strip():
-        return Refusal("the export holds a merge commit")
+        return Refusal(text="the export holds a merge commit")
     if not listed:
-        return Refusal("no commits after the export's")
+        return Refusal(text="no commits after the export's")
     return None
 
 
 def lint_failure(
-    out: str, findings: Sequence[str], outside: Sequence[str]
+    out: str, *, findings: Sequence[str], outside: Sequence[str]
 ) -> Refusal:
     listed = "".join(f"{finding}\n" for finding in findings)
     beyond = (
@@ -461,5 +494,5 @@ def lint_failure(
         else ""
     )
     return Refusal(
-        f"{out}{listed}{beyond}the applied branch fails the checks{REFUSED}"
+        text=f"{out}{listed}{beyond}the applied branch fails the checks{REFUSED}"
     )

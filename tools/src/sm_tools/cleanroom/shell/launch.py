@@ -1,9 +1,10 @@
-from dataclasses import dataclass
+from typing import Final, Protocol, final
 lazy from collections.abc import Callable
 lazy from pathlib import Path
 
 import msgspec
 from std.collections import FrozenList
+from std.record import record
 
 from sm_tools.cleanroom.core.export import Export, lane_name
 from sm_tools.cleanroom.core.launch import ResultEvent, report
@@ -15,41 +16,37 @@ from sm_tools.cleanroom.shell.lane import CleanroomError, Lane
 type Done = tuple[str, bool]
 
 
-class ResultWire(msgspec.Struct, frozen=True, rename={"kind": "type"}):
-    kind: str
-    result: str | None = None
-    total_cost_usd: float | None = None
-    duration_ms: int | None = None
-    num_turns: int | None = None
-    is_error: bool | None = None
+@final
+@record
+class TranscriptEvent:
+    type: str
 
 
-@dataclass(frozen=True, slots=True)
+class ExportStep(Protocol):
+    def __call__(self, export: Export, *, brief: Path) -> str: ...
+
+
+@final
+@record
 class Steps:
-    export: Callable[[Export, Path], str]
+    export: ExportStep
     probe: Callable[[str], Done]
     run: Callable[[str], Done]
 
 
-CONFINED = Steps(write, run.probe, run.run)
+CONFINED: Final = Steps(export=write, probe=run.probe, run=run.run)
 
 
 def event(line: str) -> ResultEvent | None:
     try:
-        found = msgspec.json.decode(line, type=ResultWire)
+        found = msgspec.json.decode(line, type=TranscriptEvent)
+        return (
+            msgspec.json.decode(line, type=ResultEvent)
+            if found.type == "result"
+            else None
+        )
     except msgspec.DecodeError:
         return None
-    return (
-        ResultEvent(
-            found.result,
-            found.total_cost_usd,
-            found.duration_ms,
-            found.num_turns,
-            found.is_error,
-        )
-        if found.kind == "result"
-        else None
-    )
 
 
 def last_result(transcript: str) -> ResultEvent | None:
@@ -61,15 +58,15 @@ def last_result(transcript: str) -> ResultEvent | None:
     return next((item for item in found if item is not None), None)
 
 
-def session_report(transcript: str, scans: str) -> str:
-    return report(last_result(transcript), scans)
+def session_report(transcript: str, *, scans: str) -> str:
+    return report(last_result(transcript), scans=scans)
 
 
-def stopped(out: str, name: str, step: str, said: str) -> Done:
+def stopped(out: str, *, name: str, step: str, said: str) -> Done:
     return f"{out}{said}\nLAUNCH STOPPED {name} at the {step}\n", True
 
 
-def attempt(step: Callable[[str], Done], name: str) -> Done:
+def attempt(step: Callable[[str], Done], *, name: str) -> Done:
     try:
         said, failed = step(name)
     except CleanroomError as error:
@@ -84,20 +81,22 @@ def read_or_empty(path: Path) -> str:
         return ""
 
 
-def launch_with(steps: Steps, export: Export, brief: Path, lane: Path) -> Done:
-    name = lane_name(export.domain, export.role)
+def launch_with(
+    steps: Steps, *, export: Export, brief: Path, lane: Path
+) -> Done:
+    name = lane_name(export.domain, role=export.role)
     try:
-        out = steps.export(export, brief)
+        out = steps.export(export, brief=brief)
     except CleanroomError as error:
-        return stopped("", name, "export", str(error))
+        return stopped("", name=name, step="export", said=str(error))
     for step, done in (("probe", steps.probe), ("run", steps.run)):
-        said, failed = attempt(done, name)
+        said, failed = attempt(done, name=name)
         if failed:
-            return stopped(out, name, step, said)
+            return stopped(out, name=name, step=step, said=said)
         out += said
     lane_report = session_report(
         read_or_empty(lane / "transcript.jsonl"),
-        read_or_empty(lane / "scan.log"),
+        scans=read_or_empty(lane / "scan.log"),
     )
     return (
         f"{out}{lane_report}LAUNCH OK {name}: read the report, then import or send it back\n",
@@ -105,6 +104,8 @@ def launch_with(steps: Steps, export: Export, brief: Path, lane: Path) -> Done:
     )
 
 
-def launch(export: Export, brief: Path) -> Done:
-    name = lane_name(export.domain, export.role)
-    return launch_with(CONFINED, export, brief, Lane.of(name).dir)
+def launch(export: Export, *, brief: Path) -> Done:
+    name = lane_name(export.domain, role=export.role)
+    return launch_with(
+        CONFINED, export=export, brief=brief, lane=Lane.of(name).dir
+    )

@@ -22,6 +22,7 @@ from sm_tools.cleanroom.core.box_relay import (
     betas,
 )
 from sm_tools.cleanroom.shell.box_relay import (
+    ScanCommand,
     auth_of,
     command,
     orphaned,
@@ -49,7 +50,7 @@ def test_the_two_calls_of_a_session_pass() -> None:
         "/lms/proxy/anthropic/v1/messages?beta=true",
         "/lms/proxy/anthropic/v1/messages/count_tokens",
     ):
-        assert allowed_target(target, PREFIX) == target
+        assert allowed_target(target, prefix=PREFIX) == target
 
 
 def test_every_other_api_path_is_refused() -> None:
@@ -63,7 +64,7 @@ def test_every_other_api_path_is_refused() -> None:
         "/lms/proxy/anthropic/v1/messages?beta=true&x=1",
         "/v1/messages",
     ):
-        assert allowed_target(target, PREFIX) is None
+        assert allowed_target(target, prefix=PREFIX) is None
 
 
 def test_everything_else_is_refused() -> None:
@@ -85,7 +86,7 @@ def test_everything_else_is_refused() -> None:
         "/lms/proxy/anthropic/../anthropic/v1/messages",
         "*",
     ):
-        assert allowed_target(target, PREFIX) is None
+        assert allowed_target(target, prefix=PREFIX) is None
 
 
 def user(*blocks: object) -> dict[str, object]:
@@ -387,15 +388,19 @@ def rig(
             "ANTHROPIC_CUSTOM_HEADERS": "X-Gateway-Key: gw",
         }
     }
-    auth = auth_of(settings, None)
+    auth = auth_of(settings, process_key=None)
     assert isinstance(auth, Auth)
     scanner = lane / "scanner"
     _ = scanner.write_text(f"#!{sys.executable} -I\n{FAKE_SCANNER}")
     scanner.chmod(0o700)
-    scanning = (str(scanner), str(lane), "crates/clean/a") if scan else None
-    relay = relay_for(auth, SOCKET, scanning)
+    scanning = (
+        ScanCommand(exe=str(scanner), repo=str(lane), model="crates/clean/a")
+        if scan
+        else None
+    )
+    relay = relay_for(auth, sock_path=SOCKET, scan=scanning)
     assert not isinstance(relay, str)
-    server = relay_server(SOCKET, relay)
+    server = relay_server(SOCKET, relay=relay)
     with ThreadPoolExecutor() as pool:
         _ = pool.submit(api.serve_forever)
         _ = pool.submit(server.serve_forever)

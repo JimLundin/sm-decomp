@@ -1,10 +1,14 @@
 import socket
+from functools import partial
 from pathlib import Path
+from socket import AF_UNIX, SOCK_STREAM
+from typing import Final, final
 lazy from collections.abc import Sequence
 lazy from typing import TextIO
 
 import msgspec
 from std.collections import FrozenList, FrozenOrderedDict
+from std.record import record
 
 from sm_tools.cleanroom.core.admission import DENY, edges, missing_rows
 from sm_tools.cleanroom.core.box_relay import ScanFile
@@ -35,8 +39,8 @@ from sm_tools.cleanroom.shell.rules import (
 from sm_tools.shell import process
 lazy from sm_tools.repository.core.cargo_manifest import Manifest
 
-CHUNK = 65536
-CARGO_STEPS = FrozenOrderedDict({
+CHUNK: Final = 65536
+CARGO_STEPS: Final = FrozenOrderedDict({
     "fmt": ("fmt", "--check"),
     "clippy": (
         "clippy",
@@ -48,7 +52,7 @@ CARGO_STEPS = FrozenOrderedDict({
     ),
     "tests": ("test", "--workspace"),
 })
-USAGE = "usage: cleanroom test"
+USAGE: Final = "usage: cleanroom test"
 
 
 def manifests(root: Path) -> FrozenOrderedDict[str, Manifest]:
@@ -60,15 +64,12 @@ def manifests(root: Path) -> FrozenOrderedDict[str, Manifest]:
 
 
 def received(connection: socket.socket) -> bytes:
-    reply = b""
-    while chunk := connection.recv(CHUNK):
-        reply += chunk
-    return reply
+    return b"".join(iter(partial(connection.recv, CHUNK), b""))
 
 
-def post(path: Path, body: bytes) -> bytes:
+def post(path: Path, *, body: bytes) -> bytes:
     try:
-        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
+        with socket.socket(AF_UNIX, SOCK_STREAM) as connection:
             connection.connect(str(path))
             connection.sendall(scan_post(body))
             return received(connection)
@@ -110,9 +111,9 @@ def new_names(path: Path) -> tuple[str, int]:
     if not changed:
         return "", 0
     files = FrozenList(
-        ScanFile(name, read_text(Path(name))) for name in changed
+        ScanFile(path=name, head=read_text(Path(name))) for name in changed
     )
-    reply = accepted(reply_body(post(path, request_body(files))))
+    reply = accepted(reply_body(post(path, body=request_body(files))))
     return accepted(name_hits(reply))
 
 
@@ -123,32 +124,44 @@ def cargo_status(args: Sequence[str]) -> int:
         return 1
 
 
-def findings(trusted: Path, path: Path) -> tuple[str, int, int]:
+@final
+@record
+class Findings:
+    said: str
+    rules: int
+    names: int
+
+
+def findings(trusted: Path, *, path: Path) -> Findings:
     here = Path()
-    found = check(here, load_policy(trusted))
+    found = check(here, policy=load_policy(trusted))
     rules = "".join(f"{finding.text()}\n" for finding in found)
     names, hits = new_names(path)
-    rows = accepted(missing_rows(deny(trusted / DENY), edges(manifests(here))))
+    rows = accepted(
+        missing_rows(deny(trusted / DENY), wanted=edges(manifests(here)))
+    )
     added = "".join(f"{edge.text()}: the import adds it\n" for edge in rows)
-    return f"{rules}{names}{added}", len(found), hits
+    return Findings(said=f"{rules}{names}{added}", rules=len(found), names=hits)
 
 
-def test(out: TextIO, trusted: Path, path: Path) -> tuple[str, bool]:
-    said, rules, hits = findings(trusted, path)
-    _ = out.write(said)
+def test(out: TextIO, *, trusted: Path, path: Path) -> tuple[str, bool]:
+    found = findings(trusted, path=path)
+    _ = out.write(found.said)
     out.flush()
     statuses = FrozenOrderedDict(
         (label, cargo_status(args)) for label, args in CARGO_STEPS.items()
     )
-    return test_verdict(test_failures(rules, hits, statuses))
+    return test_verdict(
+        test_failures(found.rules, names=found.names, statuses=statuses)
+    )
 
 
-def main(args: Sequence[str], out: TextIO, err: TextIO) -> int:
-    if list(args) != ["test"]:
+def main(args: Sequence[str], *, out: TextIO, err: TextIO) -> int:
+    if FrozenList(args) != FrozenList(("test",)):
         _ = err.write(f"{USAGE}\n")
         return 2
     try:
-        said, failed = test(out, Path(TOOLS), Path(SOCKET))
+        said, failed = test(out, trusted=Path(TOOLS), path=Path(SOCKET))
     except (
         OSError,
         ValueError,

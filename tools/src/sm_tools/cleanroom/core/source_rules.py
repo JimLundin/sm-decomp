@@ -1,10 +1,18 @@
-from dataclasses import dataclass
 from enum import Enum, auto
-lazy from collections.abc import Container, Iterator, Mapping
+from itertools import accumulate, pairwise
+from typing import Final, assert_never, final
+lazy from collections.abc import (
+    Callable,
+    Container,
+    Iterator,
+    Mapping,
+    Sequence,
+)
 
-from std.collections import FrozenList, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.record import record
 
-from sm_tools.cleanroom.core.tokens import Toks, literal_path
+from sm_tools.cleanroom.core.tokens import Jump, Toks, literal_path
 from sm_tools.repository.core.rust import Kind
 
 
@@ -16,19 +24,22 @@ class Region(Enum):
     TEST = auto()
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Hit:
     tag: str
     detail: str
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class LiteralInclude:
     path: str
     text: bool
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class OtherInclude:
     call: str
 
@@ -36,27 +47,28 @@ class OtherInclude:
 type Include = LiteralInclude | OtherInclude
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Source:
     hits: FrozenList[Hit]
     includes: FrozenList[Include]
     vector_reads: FrozenList[str | None]
 
 
-INCLUDES = FrozenOrderedSet(("include", "include_str"))
-READERS = FrozenOrderedSet(("include", "include_str", "include_bytes"))
-SPEC_READERS = FrozenOrderedSet(("entries", "check", "cited"))
-LINT_LEVELS = FrozenOrderedSet(("allow", "expect", "warn"))
-ITEM_ENDS = FrozenOrderedSet(("pub", "mut"))
-TYPE_ITEMS = FrozenOrderedSet(("struct", "enum", "union", "type"))
-VALUE_ITEMS = FrozenOrderedSet(("const", "static"))
-NOT_VALUES = FrozenOrderedSet(("fn", "unsafe", "extern"))
-LOCAL_FOLLOWERS = FrozenOrderedSet(("(", "::", ":"))
-GROUP_STARTS = FrozenOrderedSet(("{", ","))
-UNIMPORTED = FrozenOrderedSet(("self", "as"))
-BOOLEANS = FrozenOrderedSet(("true", "false"))
-STD = FrozenOrderedSet(("std", "core", "alloc"))
-KEYWORDS = FrozenOrderedSet((
+INCLUDES: Final = FrozenOrderedSet(("include", "include_str"))
+READERS: Final = FrozenOrderedSet(("include", "include_str", "include_bytes"))
+SPEC_READERS: Final = FrozenOrderedSet(("entries", "check", "cited"))
+LINT_LEVELS: Final = FrozenOrderedSet(("allow", "expect", "warn"))
+ITEM_ENDS: Final = FrozenOrderedSet(("pub", "mut"))
+TYPE_ITEMS: Final = FrozenOrderedSet(("struct", "enum", "union", "type"))
+VALUE_ITEMS: Final = FrozenOrderedSet(("const", "static"))
+NOT_VALUES: Final = FrozenOrderedSet(("fn", "unsafe", "extern"))
+LOCAL_FOLLOWERS: Final = FrozenOrderedSet(("(", "::", ":"))
+GROUP_STARTS: Final = FrozenOrderedSet(("{", ","))
+UNIMPORTED: Final = FrozenOrderedSet(("self", "as"))
+BOOLEANS: Final = FrozenOrderedSet(("true", "false"))
+STD: Final = FrozenOrderedSet(("std", "core", "alloc"))
+KEYWORDS: Final = FrozenOrderedSet((
     "as",
     "async",
     "await",
@@ -92,7 +104,7 @@ KEYWORDS = FrozenOrderedSet((
     "while",
     "yield",
 ))
-SUFFIXES = FrozenList((
+SUFFIXES: Final = FrozenList((
     "i8",
     "i16",
     "i32",
@@ -106,154 +118,159 @@ SUFFIXES = FrozenList((
     "u128",
     "usize",
 ))
-FLOATS = FrozenList(("f32", "f64"))
-RADIX_PREFIXES = ("0x", "0o", "0b")
-LOCAL_STARTS = FrozenOrderedSet("abcdefghijklmnopqrstuvwxyz_")
-SMALL = FrozenOrderedSet(("", "1"))
-CFG_TEST_LENGTH = 7
-SUPPRESSES = "suppresses a lint the workspace denies"
-THROUGH_ENUM = "(name a variant through its enum)"
-MIN_LOOKUP_ROWS = 2
+FLOATS: Final = FrozenList(("f32", "f64"))
+RADIX_PREFIXES: Final = ("0x", "0o", "0b")
+LOCAL_STARTS: Final = FrozenOrderedSet("abcdefghijklmnopqrstuvwxyz_")
+SMALL: Final = FrozenOrderedSet(("", "1"))
+CFG_TEST_LENGTH: Final = 7
+SUPPRESSES: Final = "suppresses a lint the workspace denies"
+THROUGH_ENUM: Final = "(name a variant through its enum)"
+MIN_LOOKUP_ROWS: Final = 2
 
 
 def check(toks: Toks, *, test_file: bool, denied: Container[str]) -> Source:
     return Source(
-        FrozenList((
+        hits=FrozenList((
             *renames(toks),
-            *lints(toks, regions(toks), test_file=test_file, denied=denied),
+            *lints(
+                toks, region=regions(toks), test_file=test_file, denied=denied
+            ),
         )),
-        FrozenList(includes(toks)),
-        FrozenList(vector_reads(toks)),
+        includes=FrozenList(includes(toks)),
+        vector_reads=FrozenList(vector_reads(toks)),
     )
 
 
-def std_group_renamed(toks: Toks, at: int) -> bool:
+def std_group_renamed(toks: Toks, *, at: int) -> bool:
     return any(
         toks.text(index - 1) in GROUP_STARTS
         and toks.text(index) == "self"
         and toks.text(index + 1) == "as"
-        for index in toks.indices(at + 3, toks.after_group(at + 2))
+        for index in toks.indices(at + 3, end=toks.after_group(at + 2))
     )
 
 
-def statement_end(toks: Toks, at: int) -> int:
+def statement_end(toks: Toks, *, at: int) -> int:
     return next(
-        (index for index in toks.indices(at) if toks.punct(index, ";")),
+        (index for index in toks.indices(at) if toks.punct(index, text=";")),
         toks.size,
     )
 
 
-def use_reader(toks: Toks, at: int) -> str | None:
+def use_reader(toks: Toks, *, at: int) -> str | None:
     return next(
         (
             toks.text(index)
-            for index in toks.indices(at, statement_end(toks, at))
+            for index in toks.indices(at, end=statement_end(toks, at=at))
             if toks.word(index) and toks.text(index) in READERS
         ),
         None,
     )
 
 
-def path_attribute(toks: Toks, at: int) -> bool:
+def path_attribute(toks: Toks, *, at: int) -> bool:
     open_at = toks.attribute_at(at)
     return open_at is not None and any(
-        toks.text(index) == "path" and toks.punct(index + 1, "=")
-        for index in toks.indices(open_at, toks.after_group(open_at))
+        toks.text(index) == "path" and toks.punct(index + 1, text="=")
+        for index in toks.indices(open_at, end=toks.after_group(open_at))
     )
 
 
-def std_hits(toks: Toks, at: int) -> Iterator[Hit]:
+def std_hits(toks: Toks, *, at: int) -> Iterator[Hit]:
     first, second, third, fourth = (toks.text(at + k) for k in range(4))
     if (first, second) == ("std", "as") and toks.word(at + 2):
-        yield Hit("std-alias", f"std as {third}")
+        yield Hit(tag="std-alias", detail=f"std as {third}")
     if (first, second, third) == ("std", "::", "{") and std_group_renamed(
-        toks, at
+        toks, at=at
     ):
-        yield Hit("std-alias", "std::{self as ..}")
+        yield Hit(tag="std-alias", detail="std::{self as ..}")
     if (first, second, third) == ("std", "::", "$") and toks.word(at + 3):
-        yield Hit("std-macro-ident", f"std::${fourth}")
+        yield Hit(tag="std-macro-ident", detail=f"std::${fourth}")
     if first in STD and second == "::" and third in INCLUDES:
-        yield Hit("macro-path", f"{first}::{third}")
+        yield Hit(tag="macro-path", detail=f"{first}::{third}")
 
 
-def renames_at(toks: Toks, at: int) -> Iterator[Hit]:
-    yield from std_hits(toks, at)
+def renames_at(toks: Toks, *, at: int) -> Iterator[Hit]:
+    yield from std_hits(toks, at=at)
     use = toks.word(at) and toks.text(at) == "use"
-    reader = use_reader(toks, at) if use else None
+    reader = use_reader(toks, at=at) if use else None
     if reader is not None:
-        yield Hit("macro-path", f"use .. {reader}")
-    if path_attribute(toks, at):
-        yield Hit("path-attr", "#[path = ..]")
+        yield Hit(tag="macro-path", detail=f"use .. {reader}")
+    if path_attribute(toks, at=at):
+        yield Hit(tag="path-attr", detail="#[path = ..]")
 
 
 def renames(toks: Toks) -> Iterator[Hit]:
     for at in toks.indices():
-        yield from renames_at(toks, at)
+        yield from renames_at(toks, at=at)
 
 
-def include_call(toks: Toks, at: int) -> bool:
+def include_call(toks: Toks, *, at: int) -> bool:
     return (
         toks.word(at)
         and toks.text(at) in INCLUDES
-        and toks.punct(at + 1, "!")
-        and toks.is_kind(at + 2, Kind.OPEN)
+        and toks.punct(at + 1, text="!")
+        and toks.is_kind(at + 2, kind=Kind.OPEN)
     )
 
 
-def include_at(toks: Toks, at: int) -> Include:
+def include_at(toks: Toks, *, at: int) -> Include:
     name = toks.text(at)
-    closed = toks.is_kind(at + 4, Kind.CLOSE)
+    closed = toks.is_kind(at + 4, kind=Kind.CLOSE)
     path = literal_path(toks.get(at + 3)) if closed else None
     if path is not None:
-        return LiteralInclude(path, text=name == "include_str")
-    return OtherInclude(f"{name}!(..)")
+        return LiteralInclude(path=path, text=name == "include_str")
+    return OtherInclude(call=f"{name}!(..)")
 
 
 def includes(toks: Toks) -> Iterator[Include]:
     return (
-        include_at(toks, at) for at in toks.indices() if include_call(toks, at)
+        include_at(toks, at=at)
+        for at in toks.indices()
+        if include_call(toks, at=at)
     )
 
 
-def vector_read(toks: Toks, at: int) -> str | None:
+def vector_read(toks: Toks, *, at: int) -> str | None:
     call = (
-        toks.punct(at + 1, "::")
+        toks.punct(at + 1, text="::")
         and toks.text(at + 2) == "read"
         and toks.text(at + 3) == "("
-        and toks.is_kind(at + 5, Kind.CLOSE)
+        and toks.is_kind(at + 5, kind=Kind.CLOSE)
     )
     return literal_path(toks.get(at + 4)) if call else None
 
 
-def spec_reader(toks: Toks, at: int) -> bool:
+def spec_reader(toks: Toks, *, at: int) -> bool:
     return (
-        toks.punct(at + 1, "::")
+        toks.punct(at + 1, text="::")
         and toks.text(at + 2) == "spec"
-        and toks.punct(at + 3, "::")
+        and toks.punct(at + 3, text="::")
         and toks.text(at + 4) in SPEC_READERS
         and toks.text(at + 5) == "("
     )
 
 
-def reads_vector_file(toks: Toks, at: int) -> bool:
-    local_fn = toks.text(at + 1) == "(" and not toks.punct(at - 1, "::")
+def reads_vector_file(toks: Toks, *, at: int) -> bool:
+    local_fn = toks.text(at + 1) == "(" and not toks.punct(at - 1, text="::")
     return (
         toks.word(at)
         and toks.text(at) == "vector_file"
         and not local_fn
-        and not spec_reader(toks, at)
+        and not spec_reader(toks, at=at)
     )
 
 
 def vector_reads(toks: Toks) -> Iterator[str | None]:
     return (
-        vector_read(toks, at)
+        vector_read(toks, at=at)
         for at in toks.indices()
-        if reads_vector_file(toks, at)
+        if reads_vector_file(toks, at=at)
     )
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Span:
     start: int
     end: int
@@ -263,11 +280,11 @@ class Span:
         return ((index, self.region) for index in range(self.start, self.end))
 
 
-def constant_value(toks: Toks, start: int) -> tuple[int, int] | None:
+def constant_value(toks: Toks, *, start: int) -> tuple[int, int] | None:
     end = next(
         (
             index
-            for index, depth in toks.levels(start, toks.size)
+            for index, depth in toks.levels(start, end=toks.size)
             if depth == 0 and toks.text(index) == ";"
         ),
         toks.size,
@@ -275,7 +292,7 @@ def constant_value(toks: Toks, start: int) -> tuple[int, int] | None:
     equals = next(
         (
             index
-            for index, depth in toks.levels(start, end)
+            for index, depth in toks.levels(start, end=end)
             if depth == 0 and toks.text(index) == "="
         ),
         None,
@@ -283,251 +300,384 @@ def constant_value(toks: Toks, start: int) -> tuple[int, int] | None:
     return (equals, end) if equals is not None else None
 
 
-def ends_item(toks: Toks, previous: int) -> bool:
+def ends_item(toks: Toks, *, previous: int) -> bool:
     return (
         previous < 0
-        or toks.punct(previous, ";")
-        or toks.opens(previous, "{")
-        or toks.is_kind(previous, Kind.CLOSE)
+        or toks.punct(previous, text=";")
+        or toks.opens(previous, text="{")
+        or toks.is_kind(previous, kind=Kind.CLOSE)
         or (toks.word(previous) and toks.text(previous) in ITEM_ENDS)
     )
 
 
 def value_spans(
-    toks: Toks, at: int, value: tuple[int, int]
+    toks: Toks, *, at: int, value: tuple[int, int]
 ) -> FrozenList[Span]:
     equals, stop = value
-    logic = Data(toks, equals + 1, stop).behaviour()
+    logic = Parser(toks=toks, limit=stop).behaviour(equals + 1)
     return FrozenList((
-        Span(at, equals + 1, Region.TYPES),
-        Span(equals + 1, stop, Region.LOGIC if logic else Region.DATA),
-        Span(stop, stop + 1, Region.TYPES),
+        Span(start=at, end=equals + 1, region=Region.TYPES),
+        Span(
+            start=equals + 1,
+            end=stop,
+            region=Region.LOGIC if logic else Region.DATA,
+        ),
+        Span(start=stop, end=stop + 1, region=Region.TYPES),
     ))
 
 
-def value_item(toks: Toks, at: int) -> tuple[int, int] | None:
+def value_item(toks: Toks, *, at: int) -> tuple[int, int] | None:
     plain = toks.text(at) in VALUE_ITEMS and toks.text(at + 1) not in NOT_VALUES
-    return constant_value(toks, at) if plain else None
+    return constant_value(toks, start=at) if plain else None
 
 
-def item_spans(toks: Toks, at: int, previous: int) -> FrozenList[Span]:
-    item = toks.word(at) and ends_item(toks, previous)
+def item_spans(toks: Toks, *, at: int, previous: int) -> FrozenList[Span]:
+    item = toks.word(at) and ends_item(toks, previous=previous)
     if item and toks.text(at) in TYPE_ITEMS:
-        return FrozenList((Span(at, toks.after_item(at), Region.TYPES),))
-    value = value_item(toks, at) if item else None
+        return FrozenList((
+            Span(start=at, end=toks.after_item(at), region=Region.TYPES),
+        ))
+    value = value_item(toks, at=at) if item else None
     if value is not None:
-        return value_spans(toks, at, value)
-    return FrozenList((Span(at, at + 1, Region.LOGIC),))
+        return value_spans(toks, at=at, value=value)
+    return FrozenList((Span(start=at, end=at + 1, region=Region.LOGIC),))
 
 
-def spans_at(toks: Toks, at: int, previous: int) -> FrozenList[Span]:
+def spans_at(toks: Toks, *, at: int, previous: int) -> FrozenList[Span]:
     open_at = toks.attribute_at(at)
     if toks.cfg_test_at(at):
         end = toks.after_item(at + CFG_TEST_LENGTH)
-        return FrozenList((Span(at, end, Region.TEST),))
+        return FrozenList((Span(start=at, end=end, region=Region.TEST),))
     if open_at is not None:
-        return FrozenList((Span(at, toks.after_group(open_at), Region.ATTR),))
-    return item_spans(toks, at, previous)
+        return FrozenList((
+            Span(start=at, end=toks.after_group(open_at), region=Region.ATTR),
+        ))
+    return item_spans(toks, at=at, previous=previous)
+
+
+def _walk[T](
+    toks: Toks,
+    *,
+    step: Callable[[int], Jump[T]],
+    start: int = 0,
+    end: int | None = None,
+) -> Iterator[T]:
+    jumps = accumulate(
+        toks.indices(start, end=end),
+        lambda jump, at: jump.skipped() if jump.held(at) else step(at),
+        initial=Jump[T](found=(), resume=start),
+    )
+    return (found for jump in jumps for found in jump.found)
+
+
+def region_jump(toks: Toks, *, at: int) -> Jump[Span]:
+    spans = spans_at(toks, at=at, previous=at - 1)
+    return Jump(found=spans, resume=max(span.end for span in spans))
 
 
 def item_regions(toks: Toks) -> Iterator[Span]:
-    at = 0
-    while at < toks.size:
-        spans = spans_at(toks, at, at - 1)
-        yield from spans
-        at = max(span.end for span in spans)
+    return _walk(toks, step=lambda at: region_jump(toks, at=at))
 
 
 def regions(toks: Toks) -> Mapping[int, Region]:
-    region = {
-        index: kind
+    region = FrozenOrderedDict(
+        (index, kind)
         for span in item_regions(toks)
         for index, kind in span.marks()
         if index < toks.size
-    }
-    data = FrozenList(lookups(toks, region))
-    return region | {
-        index: Region.DATA
-        for start, end in data
-        for index in range(start, min(end, toks.size))
-    }
+    )
+    data = FrozenList(lookups(toks, region=region))
+    return FrozenOrderedDict((
+        *region.items(),
+        *(
+            (index, Region.DATA)
+            for start, end in data
+            for index in range(start, min(end, toks.size))
+        ),
+    ))
 
 
-class Data:
-    __slots__: tuple[str, ...] = ("at", "limit", "toks")
+@final
+@record
+class Going:
+    at: int
 
-    def __init__(self, toks: Toks, at: int, limit: int) -> None:
-        self.toks: Toks = toks
-        self.at: int = at
-        self.limit: int = limit
 
-    def behaviour(self) -> bool:
-        return not (self.expr() and self.at == self.limit)
+@final
+@record
+class Done:
+    at: int | None
 
-    def tok(self, kind: Kind, text: str = "") -> bool:
+
+type Loop = Going | Done
+
+
+def _advanced(state: Loop, *, step: Callable[[int], Loop]) -> Loop:
+    match state:
+        case Going(at=at):
+            return step(at)
+        case Done():
+            return state
+        case _:
+            assert_never(state)
+
+
+def _repeated(
+    start: int, *, step: Callable[[int], Loop], limit: int
+) -> int | None:
+    states = accumulate(
+        range(limit - start + 2),
+        lambda state, _: _advanced(state, step=step),
+        initial=Going(at=start),
+    )
+    return next((state.at for state in states if isinstance(state, Done)), None)
+
+
+def _otherwise(
+    found: int | None, *, then: Callable[[], int | None]
+) -> int | None:
+    return found if found is not None else then()
+
+
+def _after(
+    found: int | None, *, step: Callable[[int], int | None]
+) -> int | None:
+    return step(found) if found is not None else None
+
+
+@final
+@record
+class Parser:
+    toks: Toks
+    limit: int
+
+    def behaviour(self, at: int) -> bool:
+        return self.expr(at) != self.limit
+
+    def tok(self, at: int, *, kind: Kind, text: str = "") -> bool:
         return (
-            self.at < self.limit
-            and self.toks.is_kind(self.at, kind)
-            and (not text or self.toks.text(self.at) == text)
+            at < self.limit
+            and self.toks.is_kind(at, kind=kind)
+            and (not text or self.toks.text(at) == text)
         )
 
-    def take(self, kind: Kind, text: str = "") -> bool:
-        found = self.tok(kind, text)
-        self.at += int(found)
-        return found
+    def take(self, at: int, *, kind: Kind, text: str = "") -> int | None:
+        return at + 1 if self.tok(at, kind=kind, text=text) else None
 
-    def rewind(self, start: int) -> bool:
-        self.at = start
-        return False
+    def close(self, at: int) -> int | None:
+        return self.take(at, kind=Kind.CLOSE)
 
-    def number(self) -> bool:
-        return self.take(Kind.NUM) or self.take(Kind.LIT)
+    def number(self, at: int) -> int | None:
+        return _otherwise(
+            self.take(at, kind=Kind.NUM),
+            then=lambda: self.take(at, kind=Kind.LIT),
+        )
 
-    def literal(self) -> bool:
-        start = self.at
+    def literal(self, at: int) -> int | None:
+        return _otherwise(
+            self.number(at),
+            then=lambda: _after(
+                self.take(at, kind=Kind.PUNCT, text="-"), step=self.number
+            ),
+        )
+
+    def range_dots(self, at: int) -> int | None:
+        return _otherwise(
+            self.take(at, kind=Kind.PUNCT, text=".."),
+            then=lambda: self.take(at, kind=Kind.PUNCT, text="..="),
+        )
+
+    def expr(self, at: int) -> int | None:
+        dots = _after(self.range_end(at), step=self.range_dots)
+        if dots is not None:
+            return self.range_end(dots)
+        return _otherwise(self.number(at), then=lambda: self.unary(at))
+
+    def unary(self, at: int) -> int | None:
+        if self.tok(at, kind=Kind.PUNCT, text="-"):
+            return self.number(at + 1)
+        if self.tok(at, kind=Kind.PUNCT, text="&"):
+            return self.expr(at + 1)
+        if self.tok(at, kind=Kind.OPEN, text="("):
+            return self.list(at + 1)
+        if self.tok(at, kind=Kind.OPEN, text="["):
+            return self.array(at + 1)
+        return self.named(at)
+
+    def starts_path(self, at: int) -> bool:
+        return self.tok(at, kind=Kind.WORD) or self.tok(
+            at, kind=Kind.PUNCT, text="::"
+        )
+
+    def named(self, at: int) -> int | None:
+        if not self.starts_path(at):
+            return None
+        return _after(self.path(at), step=self.arguments)
+
+    def arguments(self, at: int) -> int | None:
+        if self.tok(at, kind=Kind.OPEN, text="("):
+            return self.list(at + 1)
+        if self.tok(at, kind=Kind.OPEN, text="{"):
+            return self.fields(at + 1)
+        return at
+
+    def name(self, at: int) -> int | None:
+        found = (
+            self.tok(at, kind=Kind.WORD) and self.toks.text(at) not in KEYWORDS
+        )
+        return at + 1 if found else None
+
+    def path(self, at: int) -> int | None:
+        colons = self.take(at, kind=Kind.PUNCT, text="::")
+        start = colons if colons is not None else at
+        return _after(
+            self.name(start), step=lambda end: path_rest(self, at=end)
+        )
+
+    def range_end(self, at: int) -> int | None:
+        literal = self.literal(at)
+        if literal is not None:
+            return literal
+        end = self.path(at) if self.starts_path(at) else None
+        open_after = end is not None and (
+            self.tok(end, kind=Kind.OPEN, text="(")
+            or self.tok(end, kind=Kind.OPEN, text="{")
+        )
+        return None if open_after else end
+
+    def list(self, at: int) -> int | None:
+        return _repeated(
+            at,
+            step=lambda step_at: _items_step(self, at=step_at, item=self.expr),
+            limit=self.limit,
+        )
+
+    def array(self, at: int) -> int | None:
+        semicolon = _after(
+            self.expr(at),
+            step=lambda end: self.take(end, kind=Kind.PUNCT, text=";"),
+        )
+        if semicolon is not None:
+            return _after(self.expr(semicolon), step=self.close)
+        return self.list(at)
+
+    def fields(self, at: int) -> int | None:
+        return _repeated(
+            at,
+            step=lambda step_at: fields_step(self, at=step_at),
+            limit=self.limit,
+        )
+
+    def field(self, at: int) -> int | None:
+        named = _otherwise(
+            self.take(at, kind=Kind.WORD),
+            then=lambda: self.take(at, kind=Kind.NUM),
+        )
+        colon = _after(
+            named, step=lambda end: self.take(end, kind=Kind.PUNCT, text=":")
+        )
+        return self.expr(colon) if colon is not None else named
+
+    def key(self, at: int) -> bool:
+        literal = self.literal(at)
+        if literal is not None:
+            ranged = _after(self.range_dots(literal), step=self.literal)
+            return self.limit in {literal, ranged}
+        end = self.path(at)
+        upper = end is not None and self.toks.text(end - 1)[:1].isupper()
         return (
-            self.number()
-            or (self.take(Kind.PUNCT, "-") and self.number())
-            or self.rewind(start)
+            end is not None
+            and upper
+            and variant_fields(self.toks, open_at=end, end=self.limit)
         )
 
-    def range_dots(self) -> bool:
-        return self.take(Kind.PUNCT, "..") or self.take(Kind.PUNCT, "..=")
 
-    def expr(self) -> bool:
-        start = self.at
-        if self.range_end() and self.range_dots():
-            return self.range_end()
-        self.at = start
-        return self.number() or self.unary()
-
-    def unary(self) -> bool:
-        if self.take(Kind.PUNCT, "-"):
-            return self.number()
-        if self.take(Kind.PUNCT, "&"):
-            return self.expr()
-        if self.take(Kind.OPEN, "("):
-            return self.list()
-        if self.take(Kind.OPEN, "["):
-            return self.array()
-        return self.named()
-
-    def named(self) -> bool:
-        start = self.tok(Kind.WORD) or self.tok(Kind.PUNCT, "::")
-        return start and self.path() and self.arguments()
-
-    def arguments(self) -> bool:
-        if self.take(Kind.OPEN, "("):
-            return self.list()
-        return not self.take(Kind.OPEN, "{") or self.fields()
-
-    def name(self) -> bool:
-        found = self.tok(Kind.WORD) and self.toks.text(self.at) not in KEYWORDS
-        self.at += int(found)
-        return found
-
-    def path(self) -> bool:
-        _ = self.take(Kind.PUNCT, "::")
-        named = self.name()
-        while named and self.take(Kind.PUNCT, "::"):
-            named = self.name()
-        return named
-
-    def range_end(self) -> bool:
-        return self.literal() or (
-            (self.tok(Kind.WORD) or self.tok(Kind.PUNCT, "::"))
-            and self.path()
-            and not self.tok(Kind.OPEN, "(")
-            and not self.tok(Kind.OPEN, "{")
-        )
-
-    def list(self) -> bool:
-        while not self.take(Kind.CLOSE):
-            item = self.expr()
-            if not (item and self.take(Kind.PUNCT, ",")):
-                return item and self.take(Kind.CLOSE)
-        return True
-
-    def array(self) -> bool:
-        start = self.at
-        if self.expr() and self.take(Kind.PUNCT, ";"):
-            return self.expr() and self.take(Kind.CLOSE)
-        return self.rewind(start) or self.list()
-
-    def fields(self) -> bool:
-        while not self.take(Kind.CLOSE):
-            if self.take(Kind.PUNCT, ".."):
-                return self.expr() and self.take(Kind.CLOSE)
-            item = self.field()
-            if not (item and self.take(Kind.PUNCT, ",")):
-                return item and self.take(Kind.CLOSE)
-        return True
-
-    def field(self) -> bool:
-        named = self.take(Kind.WORD) or self.take(Kind.NUM)
-        return named and (not self.take(Kind.PUNCT, ":") or self.expr())
-
-    def key(self) -> bool:
-        start = self.at
-        end = self.limit
-        if self.literal():
-            return self.at == end or (
-                self.range_dots() and self.literal() and self.at == end
-            )
-        self.at = start
-        upper = self.path() and self.toks.text(self.at - 1)[:1].isupper()
-        return upper and variant_fields(self.toks, self.at, end)
+def path_rest(parser: Parser, *, at: int) -> int | None:
+    colons = parser.take(at, kind=Kind.PUNCT, text="::")
+    if colons is None:
+        return at
+    return _after(
+        parser.name(colons), step=lambda end: path_rest(parser, at=end)
+    )
 
 
-def variant_fields(toks: Toks, open_at: int, end: int) -> bool:
+def _items_step(
+    parser: Parser, *, at: int, item: Callable[[int], int | None]
+) -> Loop:
+    closed = parser.close(at)
+    if closed is not None:
+        return Done(at=closed)
+    found = item(at)
+    if found is None:
+        return Done(at=None)
+    comma = parser.take(found, kind=Kind.PUNCT, text=",")
+    return (
+        Going(at=comma) if comma is not None else Done(at=parser.close(found))
+    )
+
+
+def fields_step(parser: Parser, *, at: int) -> Loop:
+    dots = parser.take(at, kind=Kind.PUNCT, text="..")
+    if dots is not None:
+        return Done(at=_after(parser.expr(dots), step=parser.close))
+    return _items_step(parser, at=at, item=parser.field)
+
+
+def variant_fields(toks: Toks, *, open_at: int, end: int) -> bool:
     fields = (
-        toks.opens(open_at, "(")
+        toks.opens(open_at, text="(")
         and toks.after_group(open_at) == end
         and all(
-            stop <= start or pattern(toks, start, stop)
-            for start, stop in split_top(toks, open_at + 1, end - 1, ",")
+            stop <= start or pattern(toks, start=start, end=stop)
+            for start, stop in split_top(
+                toks, start=open_at + 1, end=end - 1, separator=","
+            )
         )
     )
     return open_at == end or fields
 
 
 def split_top(
-    toks: Toks, start: int, end: int, separator: str
+    toks: Toks, *, start: int, end: int, separator: str
 ) -> FrozenList[tuple[int, int]]:
-    cuts = FrozenList((
-        *(
-            index
-            for index, depth in toks.levels(start, end)
-            if depth == 0 and toks.punct(index, separator)
-        ),
-        end,
-    ))
-    starts = (start, *(cut + 1 for cut in cuts))
-    return FrozenList(zip(starts, cuts, strict=False))
-
-
-def pattern(toks: Toks, start: int, end: int) -> bool:
-    wildcard = end == start + 1 and toks.text(start) == "_"
-    return wildcard or all(
-        Data(toks, part, stop).key()
-        for part, stop in split_top(toks, start, end, "|")
+    cuts = (
+        index
+        for index, depth in toks.levels(start, end=end)
+        if depth == 0 and toks.punct(index, text=separator)
+    )
+    return FrozenList(
+        (before + 1, cut) for before, cut in pairwise((start - 1, *cuts, end))
     )
 
 
-def top_find(toks: Toks, start: int, end: int, text: str) -> int | None:
+def pattern(toks: Toks, *, start: int, end: int) -> bool:
+    wildcard = end == start + 1 and toks.text(start) == "_"
+    return wildcard or all(
+        Parser(toks=toks, limit=stop).key(part)
+        for part, stop in split_top(toks, start=start, end=end, separator="|")
+    )
+
+
+def top_text(toks: Toks, *, index: int, depth: int, text: str) -> bool:
+    return (
+        depth == 0
+        and toks.text(index) == text
+        and not toks.is_kind(index, kind=Kind.LIT)
+    )
+
+
+def top_find(toks: Toks, *, start: int, end: int, text: str) -> int | None:
     return next(
         (
             index
-            for index, depth in toks.levels(start, end)
-            if depth == 0
-            and toks.text(index) == text
-            and not toks.is_kind(index, Kind.LIT)
+            for index, depth in toks.levels(start, end=end)
+            if top_text(toks, index=index, depth=depth, text=text)
         ),
         None,
     )
 
 
-def local_name(toks: Toks, index: int, start: int, end: int) -> bool:
+def local_name(toks: Toks, *, index: int, start: int, end: int) -> bool:
     text = toks.text(index)
     return (
         toks.word(index)
@@ -538,86 +688,92 @@ def local_name(toks: Toks, index: int, start: int, end: int) -> bool:
     )
 
 
-def names_local(toks: Toks, start: int, end: int) -> bool:
+def names_local(toks: Toks, *, start: int, end: int) -> bool:
     return any(
-        local_name(toks, index, start, end) for index in range(start, end)
+        local_name(toks, index=index, start=start, end=end)
+        for index in range(start, end)
     )
 
 
-def row(toks: Toks, start: int, end: int) -> tuple[int, int] | None:
-    arrow = top_find(toks, start, end, "=>")
+def row(toks: Toks, *, start: int, end: int) -> tuple[int, int] | None:
+    arrow = top_find(toks, start=start, end=end, text="=>")
     if arrow is None:
         return None
     value = arrow + 1
     data = (
         end > value
-        and not Data(toks, value, end).behaviour()
-        and not names_local(toks, value, end)
+        and not Parser(toks=toks, limit=end).behaviour(value)
+        and not names_local(toks, start=value, end=end)
     )
-    return (value, end) if data and pattern(toks, start, arrow) else None
+    return (
+        (value, end) if data and pattern(toks, start=start, end=arrow) else None
+    )
 
 
 def rows(
-    toks: Toks, start: int, end: int
+    toks: Toks, *, start: int, end: int
 ) -> FrozenList[tuple[int, int]] | None:
     found = FrozenList(
-        row(toks, part, stop)
-        for part, stop in split_top(toks, start, end, ",")
+        row(toks, start=part, end=stop)
+        for part, stop in split_top(toks, start=start, end=end, separator=",")
         if stop > part
     )
     kept = FrozenList(value for value in found if value is not None)
     return kept if len(kept) == len(found) else None
 
 
-def match_rows(toks: Toks, at: int) -> FrozenList[tuple[int, int]] | None:
-    open_at = top_find(toks, at + 1, toks.size, "{")
-    if open_at is None or not toks.is_kind(open_at, Kind.OPEN):
+def match_rows(toks: Toks, *, at: int) -> FrozenList[tuple[int, int]] | None:
+    open_at = top_find(toks, start=at + 1, end=toks.size, text="{")
+    if open_at is None or not toks.is_kind(open_at, kind=Kind.OPEN):
         return None
-    found = rows(toks, open_at + 1, toks.after_group(open_at) - 1)
+    found = rows(toks, start=open_at + 1, end=toks.after_group(open_at) - 1)
     return found if len(found or ()) >= MIN_LOOKUP_ROWS else None
 
 
-def lookup(toks: Toks, at: int) -> FrozenList[tuple[int, int]] | None:
+def lookup(toks: Toks, *, at: int) -> FrozenList[tuple[int, int]] | None:
     enum_map = (
         toks.text(at) == "enum_map"
         and toks.text(at + 1) == "!"
-        and toks.is_kind(at + 2, Kind.OPEN)
+        and toks.is_kind(at + 2, kind=Kind.OPEN)
     )
     if toks.text(at) == "match":
-        return match_rows(toks, at)
+        return match_rows(toks, at=at)
     if enum_map:
-        return rows(toks, at + 3, toks.after_group(at + 2) - 1)
+        return rows(toks, start=at + 3, end=toks.after_group(at + 2) - 1)
     return None
 
 
 def lookups(
-    toks: Toks, region: Mapping[int, Region]
+    toks: Toks, *, region: Mapping[int, Region]
 ) -> Iterator[tuple[int, int]]:
     for at in toks.indices():
         if region.get(at) == Region.LOGIC and toks.word(at):
-            yield from lookup(toks, at) or ()
+            yield from lookup(toks, at=at) or ()
 
 
-def lint_name(toks: Toks, at: int) -> tuple[str, int]:
+def lint_name(toks: Toks, *, at: int) -> tuple[str, int]:
     name = toks.text(at)
     if toks.text(at + 1) == "::" and toks.word(at + 2):
         return f"{name}::{toks.text(at + 2)}", at + 2
     return name, at
 
 
-def lint_names(toks: Toks, start: int, end: int) -> Iterator[str]:
-    at = start
-    while at < end:
-        if toks.text(at) == "reason" and toks.text(at + 1) == "=":
-            at += 3
-            continue
-        if toks.word(at):
-            name, at = lint_name(toks, at)
-            yield name
-        at += 1
+def lint_name_jump(toks: Toks, *, at: int) -> Jump[str]:
+    if toks.text(at) == "reason" and toks.text(at + 1) == "=":
+        return Jump(found=(), resume=at + 3)
+    if not toks.word(at):
+        return Jump(found=(), resume=at + 1)
+    name, last = lint_name(toks, at=at)
+    return Jump(found=(name,), resume=last + 1)
 
 
-def lint_level(toks: Toks, at: int) -> bool:
+def lint_names(toks: Toks, *, start: int, end: int) -> Iterator[str]:
+    return _walk(
+        toks, step=lambda at: lint_name_jump(toks, at=at), start=start, end=end
+    )
+
+
+def lint_level(toks: Toks, *, at: int) -> bool:
     return (
         toks.word(at)
         and toks.text(at) in LINT_LEVELS
@@ -626,59 +782,82 @@ def lint_level(toks: Toks, at: int) -> bool:
 
 
 def denied_lints(
-    toks: Toks, at: int, stop: int, denied: Container[str]
+    toks: Toks, *, at: int, stop: int, denied: Container[str]
 ) -> Iterator[Hit]:
     level = toks.text(at)
     return (
-        Hit("lint-attr", f"line {toks.line(at)}: {level}({lint}) {SUPPRESSES}")
-        for lint in lint_names(toks, at + 2, stop - 1)
+        Hit(
+            tag="lint-attr",
+            detail=f"line {toks.line(at)}: {level}({lint}) {SUPPRESSES}",
+        )
+        for lint in lint_names(toks, start=at + 2, end=stop - 1)
         if lint in denied
     )
 
 
+def lint_attr_jump(toks: Toks, *, at: int, denied: Container[str]) -> Jump[Hit]:
+    if not lint_level(toks, at=at):
+        return Jump(found=(), resume=at + 1)
+    stop = toks.after_group(at + 1)
+    return Jump(
+        found=FrozenList(denied_lints(toks, at=at, stop=stop, denied=denied)),
+        resume=stop,
+    )
+
+
 def lint_attr(
-    toks: Toks, start: int, end: int, denied: Container[str]
+    toks: Toks, *, start: int, end: int, denied: Container[str]
 ) -> Iterator[Hit]:
-    at = start
-    while at < end:
-        if not lint_level(toks, at):
-            at += 1
-            continue
-        stop = toks.after_group(at + 1)
-        yield from denied_lints(toks, at, stop, denied)
-        at = stop
+    return _walk(
+        toks,
+        step=lambda at: lint_attr_jump(toks, at=at, denied=denied),
+        start=start,
+        end=end,
+    )
 
 
-def use_end(toks: Toks, at: int) -> int:
-    end = at
-    while end < toks.size and not toks.punct(end, ";"):
-        end = toks.after_group(end) if toks.is_kind(end, Kind.OPEN) else end + 1
-    return end
+def use_end_jump(toks: Toks, *, at: int) -> Jump[int]:
+    if toks.is_kind(at, kind=Kind.OPEN):
+        return Jump(found=(), resume=toks.after_group(at))
+    return Jump(found=(at,) if toks.punct(at, text=";") else (), resume=at + 1)
 
 
-def group_names(toks: Toks, open_at: int) -> str:
-    names = FrozenList(
-        toks.text(index)
-        for index, depth in toks.levels(
-            open_at + 1, toks.after_group(open_at) - 1
-        )
-        if depth == 0
+def use_end(toks: Toks, *, at: int) -> int:
+    return next(
+        _walk(toks, step=lambda index: use_end_jump(toks, at=index), start=at),
+        max(at, toks.size),
+    )
+
+
+def group_name(toks: Toks, *, index: int, depth: int) -> bool:
+    return (
+        depth == 0
         and toks.word(index)
         and toks.text(index) not in UNIMPORTED
         and toks.text(index - 1) != "as"
     )
+
+
+def group_names(toks: Toks, *, open_at: int) -> str:
+    names = FrozenList(
+        toks.text(index)
+        for index, depth in toks.levels(
+            open_at + 1, end=toks.after_group(open_at) - 1
+        )
+        if group_name(toks, index=index, depth=depth)
+    )
     return f"{{{', '.join(names)}}}" if names else ""
 
 
-def imported_names(toks: Toks, at: int) -> str:
+def imported_names(toks: Toks, *, at: int) -> str:
     if toks.text(at) == "*":
         return "*"
     if toks.word(at):
         return toks.text(at)
-    return group_names(toks, at) if toks.opens(at, "{") else ""
+    return group_names(toks, open_at=at) if toks.opens(at, text="{") else ""
 
 
-def enum_path(toks: Toks, index: int) -> bool:
+def enum_path(toks: Toks, *, index: int) -> bool:
     name = toks.text(index)
     return (
         toks.word(index)
@@ -688,19 +867,21 @@ def enum_path(toks: Toks, index: int) -> bool:
     )
 
 
-def variant_imports(toks: Toks, at: int) -> Iterator[Hit]:
-    for index in toks.indices(at + 1, use_end(toks, at)):
+def variant_imports(toks: Toks, *, at: int) -> Iterator[Hit]:
+    for index in toks.indices(at + 1, end=use_end(toks, at=at)):
         names = (
-            imported_names(toks, index + 2) if enum_path(toks, index) else ""
+            imported_names(toks, at=index + 2)
+            if enum_path(toks, index=index)
+            else ""
         )
         if names:
             yield Hit(
-                "variant-import",
-                f"line {toks.line(index)}: {toks.text(index)}::{names} {THROUGH_ENUM}",
+                tag="variant-import",
+                detail=f"line {toks.line(index)}: {toks.text(index)}::{names} {THROUGH_ENUM}",
             )
 
 
-def stripped(text: str, suffixes: FrozenList[str]) -> str:
+def stripped(text: str, *, suffixes: Sequence[str]) -> str:
     suffix = next((end for end in suffixes if text.endswith(end)), "")
     return text.removesuffix(suffix) if suffix else text
 
@@ -716,9 +897,9 @@ def ascii_digit(char: str) -> bool:
 def zero_or_one(text: str) -> bool:
     plain = text.replace("_", "")
     if plain.startswith(RADIX_PREFIXES):
-        digits = stripped(plain[2:], SUFFIXES)
+        digits = stripped(plain[2:], suffixes=SUFFIXES)
         return bool(digits) and small(digits)
-    value = stripped(plain, FrozenList((*SUFFIXES, *FLOATS)))
+    value = stripped(plain, suffixes=(*SUFFIXES, *FLOATS))
     whole, _, fraction = value.partition(".")
     return (
         any(ascii_digit(c) for c in value)
@@ -728,57 +909,61 @@ def zero_or_one(text: str) -> bool:
     )
 
 
-def magic(toks: Toks, at: int, region: Region | None) -> bool:
+def magic(toks: Toks, *, at: int, region: Region | None) -> bool:
     return (
         region == Region.LOGIC
-        and toks.is_kind(at, Kind.NUM)
+        and toks.is_kind(at, kind=Kind.NUM)
         and not zero_or_one(toks.text(at))
         and not (toks.text(at - 1) == ";" and toks.text(at + 1) == "]")
     )
 
 
-def code_hits(toks: Toks, at: int, region: Region | None) -> Iterator[Hit]:
+def code_hits(toks: Toks, *, at: int, region: Region | None) -> Iterator[Hit]:
     if toks.word(at) and toks.text(at) == "use" and toks.text(at + 1) != "<":
-        yield from variant_imports(toks, at)
-    if magic(toks, at, region):
-        yield Hit("magic-literal", f"line {toks.line(at)}: {toks.text(at)}")
-
-
-@dataclass(frozen=True, slots=True)
-class Step:
-    hits: FrozenList[Hit]
-    end: int
+        yield from variant_imports(toks, at=at)
+    if magic(toks, at=at, region=region):
+        yield Hit(
+            tag="magic-literal", detail=f"line {toks.line(at)}: {toks.text(at)}"
+        )
 
 
 def lint_step(
     toks: Toks,
+    *,
     at: int,
     region: Mapping[int, Region],
-    *,
     test_file: bool,
     denied: Container[str],
-) -> Step:
+) -> Jump[Hit]:
     here = region.get(at)
     in_test = test_file or here == Region.TEST
     open_at = toks.attribute_at(at)
     if open_at is not None:
         end = toks.after_group(open_at)
-        hits = lint_attr(toks, at, end, denied) if not in_test else ()
-        return Step(FrozenList(hits), end)
-    return Step(
-        FrozenList(code_hits(toks, at, here) if not in_test else ()), at + 1
+        hits = (
+            lint_attr(toks, start=at, end=end, denied=denied)
+            if not in_test
+            else ()
+        )
+        return Jump(found=FrozenList(hits), resume=end)
+    return Jump(
+        found=FrozenList(
+            code_hits(toks, at=at, region=here) if not in_test else ()
+        ),
+        resume=at + 1,
     )
 
 
 def lints(
     toks: Toks,
-    region: Mapping[int, Region],
     *,
+    region: Mapping[int, Region],
     test_file: bool,
     denied: Container[str],
 ) -> Iterator[Hit]:
-    at = 0
-    while at < toks.size:
-        step = lint_step(toks, at, region, test_file=test_file, denied=denied)
-        yield from step.hits
-        at = step.end
+    return _walk(
+        toks,
+        step=lambda at: lint_step(
+            toks, at=at, region=region, test_file=test_file, denied=denied
+        ),
+    )

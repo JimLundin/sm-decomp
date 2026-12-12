@@ -52,9 +52,12 @@ class Fake:
 
 
 def launched(fake: Fake, role: Role) -> tuple[str, bool]:
-    steps = Steps(fake.export, fake.probe, fake.run)
+    steps = Steps(export=fake.export, probe=fake.probe, run=fake.run)
     return launch_with(
-        steps, Export("world-doors", "abc", role), Path("brief.md"), fake.lane
+        steps,
+        export=Export(domain="world-doors", commit="abc", role=role),
+        brief=Path("brief.md"),
+        lane=fake.lane,
     )
 
 
@@ -104,8 +107,8 @@ def test_a_long_result_is_cut_and_a_missing_one_is_named() -> None:
         + "x" * 2000
         + '","total_cost_usd":1,"duration_ms":1000,"is_error":true}'
     )
-    cut = session_report(long, "")
-    missing = session_report('{"type":"system"}\nnot json\n', "")
+    cut = session_report(long, scans="")
+    missing = session_report('{"type":"system"}\nnot json\n', scans="")
     assert "(cut at 1500 of 2000 characters)" in cut
     assert "cost $1.00, duration 0m01s, unknown turns, ended an error" in cut
     assert "the transcript holds no result event" in missing

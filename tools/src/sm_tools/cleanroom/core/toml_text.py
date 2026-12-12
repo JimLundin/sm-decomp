@@ -1,4 +1,5 @@
 import re
+from typing import Final
 lazy from collections.abc import Iterator, Mapping, Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict
@@ -7,8 +8,8 @@ type Scalar = str | bool | int | Sequence[str]
 type Value = Scalar | Table | Sequence[Table]
 type Table = Mapping[str, Value]
 
-BARE_KEY = re.compile(r"[A-Za-z0-9_-]+")
-ESCAPES = FrozenOrderedDict({
+BARE_KEY: Final = re.compile(r"[A-Za-z0-9_-]+")
+ESCAPES: Final = FrozenOrderedDict({
     '"': '\\"',
     "\\": "\\\\",
     "\b": "\\b",
@@ -17,8 +18,8 @@ ESCAPES = FrozenOrderedDict({
     "\f": "\\f",
     "\r": "\\r",
 })
-CONTROL_END = 0x20
-DELETE = 0x7F
+CONTROL_END: Final = 0x20
+DELETE: Final = 0x7F
 
 
 def escaped(char: str) -> str:
@@ -61,31 +62,31 @@ def plain(table: Table) -> str:
     )
 
 
-def sections(path: str, table: Table, header: str) -> Iterator[str]:
+def sections(path: str, *, table: Table, header: str) -> Iterator[str]:
     values = plain(table)
     if values or header.startswith("[["):
         yield f"{header}\n{values}"
     for name, value in table.items():
-        yield from nested(f"{path}.{key(name)}", value)
+        yield from nested(f"{path}.{key(name)}", value=value)
 
 
-def nested(path: str, value: Value) -> Iterator[str]:
+def nested(path: str, *, value: Value) -> Iterator[str]:
     match value:
         case Mapping():
-            yield from sections(path, value, f"[{path}]")
+            yield from sections(path, table=value, header=f"[{path}]")
         case str() | bool() | int():
             pass
         case _:
             for table in value:
                 if isinstance(table, Mapping):
-                    yield from sections(path, table, f"[[{path}]]")
+                    yield from sections(path, table=table, header=f"[[{path}]]")
 
 
 def toml_text(document: Table) -> str:
     parts = FrozenList(
         part
         for name, value in document.items()
-        for part in nested(key(name), value)
+        for part in nested(key(name), value=value)
     )
     top = plain(document)
     return "\n".join((top, *parts) if top else parts)

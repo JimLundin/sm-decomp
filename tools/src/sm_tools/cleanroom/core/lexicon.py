@@ -1,20 +1,26 @@
 import re
-from dataclasses import dataclass
-from typing import final
-lazy from collections.abc import Iterator, Sequence
+from functools import reduce
+from re import finditer, split
+from typing import Final, final
+lazy from collections.abc import Iterable, Iterator, Sequence
 
-from std.collections import FrozenList, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.record import record
 
-ADDRESS_DIGITS = 4
-MAX_U32 = (1 << 32) - 1
-HEX = re.compile(r"[a-fA-F0-9]+")
+ADDRESS_DIGITS: Final = 4
+MAX_U32: Final = (1 << 32) - 1
+HEX: Final = re.compile(r"[a-fA-F0-9]+")
+FNV_OFFSET: Final = 0xCBF29CE484222325
+FNV_PRIME: Final = 0x100000001B3
+U64_MASK: Final = (1 << 64) - 1
 
 
-def salted_hash(salt: str, item: str) -> int:
-    value = 0xCBF29CE484222325
-    for byte in f"{salt}\0{item}".encode():
-        value = ((value ^ byte) * 0x100000001B3) & ((1 << 64) - 1)
-    return value
+def hash_step(value: int, byte: int) -> int:
+    return ((value ^ byte) * FNV_PRIME) & U64_MASK
+
+
+def salted_hash(salt: str, *, item: str) -> int:
+    return reduce(hash_step, f"{salt}\0{item}".encode(), FNV_OFFSET)
 
 
 def lines(text: str) -> Iterator[str]:
@@ -25,7 +31,7 @@ def lines(text: str) -> Iterator[str]:
 
 
 def literal(token: str) -> int | None:
-    value, *_ = re.split(r"[ui]", token.replace("_", ""), maxsplit=1)
+    value, *_ = split(r"[ui]", token.replace("_", ""), maxsplit=1)
     try:
         numeric = (
             int(value, 0) if value.startswith(("0x", "0b")) else int(value)
@@ -40,11 +46,49 @@ def quoted_parts(line: str) -> Iterator[str]:
         yield from quoted.split(".")
 
 
+def heading_addresses(line: str, *, bank: str) -> Iterator[str]:
+    address, separator, _ = line.partition(": ")
+    start, _, _ = address.partition("..")
+    offset = start.upper()
+    if not (
+        separator and len(offset) == ADDRESS_DIGITS and HEX.fullmatch(offset)
+    ):
+        return
+    yield f"o:{offset}"
+    if bank:
+        yield f"r:{bank}{offset}"
+
+
+def log_line_addresses(line: str, *, bank: str) -> Iterator[str]:
+    heading = line.lstrip().removeprefix(";;; $")
+    if heading != line.lstrip():
+        yield from heading_addresses(heading, bank=bank)
+        return
+    yield from (
+        f"w:{match.group(1).upper()}"
+        for match in finditer(r"\[\$7E:(.{4})", line)
+    )
+
+
+def offset_address(tokens: Sequence[str], *, index: int) -> int | None:
+    match tokens[index : index + 3]:
+        case ["offset", ":", number]:
+            return literal(number)
+        case _:
+            return None
+
+
 @final
 class Plain:
     def __init__(self) -> None:
-        self.addresses = dict[str, None]()
-        self.routes = dict[str, None]()
+        self.addresses: FrozenOrderedSet[str] = FrozenOrderedSet()
+        self.routes: FrozenOrderedSet[str] = FrozenOrderedSet()
+
+    def _addressed(self, found: Iterable[str]) -> None:
+        self.addresses = FrozenOrderedSet((*self.addresses, *found))
+
+    def routed(self, markers: Sequence[str]) -> None:
+        self.routes = FrozenOrderedSet((*self.routes, *markers))
 
     def bank_log(self, src: str) -> None:
         bank = next(
@@ -55,83 +99,64 @@ class Plain:
             ),
             "",
         )
-        for line in lines(src):
-            heading = line.lstrip().removeprefix(";;; $")
-            if heading != line.lstrip():
-                self.heading(bank, heading)
-                continue
-            self.addresses |= dict.fromkeys(
-                f"w:{match.group(1).upper()}"
-                for match in re.finditer(r"\[\$7E:(.{4})", line)
-            )
-
-    def heading(self, bank: str, line: str) -> None:
-        address, separator, _ = line.partition(": ")
-        start, _, _ = address.partition("..")
-        offset = start.upper()
-        if (
-            separator
-            and len(offset) == ADDRESS_DIGITS
-            and HEX.fullmatch(offset)
-        ):
-            found = (
-                (f"o:{offset}", f"r:{bank}{offset}")
-                if bank
-                else (f"o:{offset}",)
-            )
-            self.addresses |= dict.fromkeys(found)
+        self._addressed(
+            address
+            for line in lines(src)
+            for address in log_line_addresses(line, bank=bank)
+        )
 
     def observer_rust(self, tokens: Sequence[str]) -> None:
-        for index, token in enumerate(tokens):
-            match (token, tokens[index + 1 : index + 3]):
-                case ("offset", [":", number]):
-                    if (value := literal(number)) is not None:
-                        self.addresses |= {f"w:{value:04X}": None}
-                case _:
-                    pass
+        values = (
+            offset_address(tokens, index=index) for index in range(len(tokens))
+        )
+        self._addressed(
+            f"w:{value:04X}" for value in values if value is not None
+        )
 
     def decode_notes(self, src: str) -> None:
-        self.addresses |= dict.fromkeys(
+        self._addressed(
             f"w:{part.upper()}"
             for line in lines(src)
             for part in quoted_parts(line)
             if len(part) == ADDRESS_DIGITS and HEX.fullmatch(part)
         )
 
-    def contents(self, salt: str) -> tuple[dict[str, str], str]:
-        files = {
+    def contents(self, salt: str) -> tuple[FrozenOrderedDict[str, str], str]:
+        files = FrozenOrderedDict({
             "addresses": "".join(
                 f"{value:016x}\n"
                 for value in sorted(
                     FrozenOrderedSet(
-                        salted_hash(salt, item) for item in self.addresses
+                        salted_hash(salt, item=item) for item in self.addresses
                     )
                 )
             ),
             "routes": "".join(
-                f"{len(marker.encode())} {salted_hash(salt, marker):016x}\n"
+                f"{len(marker.encode())} {salted_hash(salt, item=marker):016x}\n"
                 for marker in self.routes
             ),
             "salt": f"{salt}\n",
-        }
+        })
         summary = f"lexicon: {len(self.addresses)} addresses, {len(self.routes)} routes\n"
         return files, summary
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Route:
     length: int
     hash: int
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Lexicon:
     salt: str
     addresses: FrozenOrderedSet[int]
     routes: FrozenList[Route]
 
     def has(self, item: str) -> bool:
-        return salted_hash(self.salt, item) in self.addresses
+        return salted_hash(self.salt, item=item) in self.addresses
 
 
 def parse_hash(text: str) -> int | str:
@@ -143,10 +168,10 @@ def parse_route(line: str) -> Route | str:
     value = parse_hash(digest)
     if not separator or not length.isdigit() or isinstance(value, str):
         return f"bad route {line}"
-    return Route(int(length), value)
+    return Route(length=int(length), hash=value)
 
 
-def parse_lexicon(salt: str, addresses: str, routes: str) -> Lexicon | str:
+def parse_lexicon(salt: str, *, addresses: str, routes: str) -> Lexicon | str:
     hashes = FrozenList(parse_hash(line) for line in lines(addresses) if line)
     parsed = FrozenList(parse_route(line) for line in lines(routes) if line)
     error = next(
@@ -155,7 +180,11 @@ def parse_lexicon(salt: str, addresses: str, routes: str) -> Lexicon | str:
     if error is not None:
         return error
     return Lexicon(
-        salt.strip(),
-        FrozenOrderedSet(value for value in hashes if isinstance(value, int)),
-        FrozenList(route for route in parsed if isinstance(route, Route)),
+        salt=salt.strip(),
+        addresses=FrozenOrderedSet(
+            value for value in hashes if isinstance(value, int)
+        ),
+        routes=FrozenList(
+            route for route in parsed if isinstance(route, Route)
+        ),
     )
