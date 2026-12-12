@@ -1,0 +1,1 @@
+python guarded-vendor-calls tools/tests/cleanroom/test_run.py::test_the_box_reads_its_export_and_nothing_outside_it

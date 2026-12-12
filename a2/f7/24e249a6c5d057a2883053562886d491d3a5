@@ -1,0 +1,1 @@
+python guarded-vendor-calls tools/tests/oracle/test_record_caches.py::test_unusable_checker_or_lock_preserves_warm_row
