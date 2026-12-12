@@ -1,17 +1,17 @@
-import asyncio
-import contextlib
-import io
-import json
-import os
-import sys
+from asyncio import open_unix_connection, run
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from typing import ClassVar
+from json import dumps
+from os import getpid, getppid
+from sys import executable
+from typing import Final, final, override
 lazy from collections.abc import Generator, Iterator, Mapping
 lazy from pathlib import Path
 
 import pytest
 from std.collections import FrozenList, FrozenOrderedDict
+from std.record import record
 
 from sm_tools.cleanroom.core.box_relay import (
     SCAN_CALLS,
@@ -22,6 +22,7 @@ from sm_tools.cleanroom.core.box_relay import (
     betas,
 )
 from sm_tools.cleanroom.shell.box_relay import (
+    Server,
     auth_of,
     command,
     orphaned,
@@ -31,16 +32,28 @@ from sm_tools.cleanroom.shell.box_relay import (
     scan_files,
 )
 
-PREFIX = FrozenList(("lms", "proxy", "anthropic"))
-BASE64 = FrozenOrderedDict({
+PREFIX: Final = FrozenList(("lms", "proxy", "anthropic"))
+BASE64: Final = FrozenOrderedDict({
     "type": "base64",
     "media_type": "image/png",
     "data": "AA==",
 })
-SOCKET = "api.sock"
-HIGHEST_PID = 1 << 22
+SOCKET: Final = "api.sock"
+HIGHEST_PID: Final = 1 << 22
 
-type Seen = list[tuple[str, dict[str, str]]]
+type Request = tuple[str, FrozenOrderedDict[str, str]]
+
+
+@final
+class Log[T]:
+    def __init__(self) -> None:
+        self._entries: FrozenList[T] = FrozenList()
+
+    def add(self, entry: T) -> None:
+        self._entries = FrozenList((*self._entries, entry))
+
+    def entries(self) -> FrozenList[T]:
+        return self._entries
 
 
 def test_the_two_calls_of_a_session_pass() -> None:
@@ -88,15 +101,17 @@ def test_everything_else_is_refused() -> None:
         assert allowed_target(target, PREFIX) is None
 
 
-def user(*blocks: object) -> dict[str, object]:
-    return {
+def user(*blocks: object) -> FrozenOrderedDict[str, object]:
+    return FrozenOrderedDict({
         "model": "m",
-        "messages": [{"role": "user", "content": list(blocks)}],
-    }
+        "messages": FrozenList((
+            FrozenOrderedDict({"role": "user", "content": FrozenList(blocks)}),
+        )),
+    })
 
 
 def refused(body: object) -> str | None:
-    return refusal(json.dumps(body).encode())
+    return refusal(dumps(body, default=dict).encode())
 
 
 def test_a_body_that_is_not_a_json_object_is_refused() -> None:
@@ -105,7 +120,7 @@ def test_a_body_that_is_not_a_json_object_is_refused() -> None:
 
 
 def test_content_block_kind_must_be_text() -> None:
-    assert refused(user({"type": []})) is not None
+    assert refused(user(FrozenOrderedDict({"type": FrozenList()}))) is not None
 
 
 def test_a_repeated_member_is_refused() -> None:
@@ -130,146 +145,206 @@ def test_every_server_tool_is_refused() -> None:
         "advisor_20260301",
         None,
     ):
-        assert refused({"model": "m", "tools": [{"type": kind, "name": "t"}]})
+        assert refused(
+            FrozenOrderedDict({
+                "model": "m",
+                "tools": FrozenList((
+                    FrozenOrderedDict({"type": kind, "name": "t"}),
+                )),
+            })
+        )
 
 
 def test_a_member_that_names_an_outside_service_is_refused() -> None:
     for member in ("mcp_servers", "container", "betas", "service_tier"):
-        assert refused({"model": "m", member: []}) is not None
+        assert (
+            refused(FrozenOrderedDict({"model": "m", member: FrozenList()}))
+            is not None
+        )
 
 
 def test_a_file_a_document_or_an_upload_is_refused() -> None:
     blocks: FrozenList[Mapping[str, object]] = FrozenList((
-        {
+        FrozenOrderedDict({
             "type": "document",
-            "source": {"type": "url", "url": "https://x/a.pdf"},
-        },
-        {"type": "document", "source": {"type": "base64", "data": "AA=="}},
-        {"type": "document", "source": {"type": "file", "file_id": "f"}},
-        {"type": "image", "source": {"type": "url", "url": "https://x/a.png"}},
-        {"type": "image", "source": {"type": "file", "file_id": "f"}},
-        {"type": "container_upload", "file_id": "f"},
-        {
+            "source": FrozenOrderedDict({
+                "type": "url",
+                "url": "https://x/a.pdf",
+            }),
+        }),
+        FrozenOrderedDict({
+            "type": "document",
+            "source": FrozenOrderedDict({"type": "base64", "data": "AA=="}),
+        }),
+        FrozenOrderedDict({
+            "type": "document",
+            "source": FrozenOrderedDict({"type": "file", "file_id": "f"}),
+        }),
+        FrozenOrderedDict({
+            "type": "image",
+            "source": FrozenOrderedDict({
+                "type": "url",
+                "url": "https://x/a.png",
+            }),
+        }),
+        FrozenOrderedDict({
+            "type": "image",
+            "source": FrozenOrderedDict({"type": "file", "file_id": "f"}),
+        }),
+        FrozenOrderedDict({"type": "container_upload", "file_id": "f"}),
+        FrozenOrderedDict({
             "type": "search_result",
             "source": "https://x",
             "title": "t",
-            "content": [],
-        },
-        {
+            "content": FrozenList(),
+        }),
+        FrozenOrderedDict({
             "type": "server_tool_use",
             "id": "s",
             "name": "web_search",
-            "input": {},
-        },
-        {"type": "web_search_tool_result", "tool_use_id": "s", "content": []},
-        {
+            "input": FrozenOrderedDict[str, object](),
+        }),
+        FrozenOrderedDict({
+            "type": "web_search_tool_result",
+            "tool_use_id": "s",
+            "content": FrozenList(),
+        }),
+        FrozenOrderedDict({
             "type": "mcp_tool_use",
             "id": "m",
             "name": "x",
             "server_name": "s",
-            "input": {},
-        },
-        {
+            "input": FrozenOrderedDict[str, object](),
+        }),
+        FrozenOrderedDict({
             "type": "tool_result",
             "tool_use_id": "t",
-            "content": [
-                {
+            "content": FrozenList((
+                FrozenOrderedDict({
                     "type": "document",
-                    "source": {"type": "url", "url": "https://x/a.pdf"},
-                }
-            ],
-        },
-        {
+                    "source": FrozenOrderedDict({
+                        "type": "url",
+                        "url": "https://x/a.pdf",
+                    }),
+                }),
+            )),
+        }),
+        FrozenOrderedDict({
             "type": "tool_result",
             "tool_use_id": "t",
-            "content": [
-                {
+            "content": FrozenList((
+                FrozenOrderedDict({
                     "type": "image",
-                    "source": {"type": "url", "url": "https://x/a.png"},
-                }
-            ],
-        },
+                    "source": FrozenOrderedDict({
+                        "type": "url",
+                        "url": "https://x/a.png",
+                    }),
+                }),
+            )),
+        }),
     ))
     for block in blocks:
         assert refused(user(block)) is not None
-    system = [{"type": "document", "source": dict(BASE64)}]
-    assert refused({"model": "m", "system": system}) is not None
+    system = FrozenList((
+        FrozenOrderedDict({"type": "document", "source": BASE64}),
+    ))
+    assert (
+        refused(FrozenOrderedDict({"model": "m", "system": system})) is not None
+    )
 
 
 def test_the_cli_s_own_requests_pass() -> None:
-    body: dict[str, object] = {
+    body = FrozenOrderedDict({
         "model": "m",
         "max_tokens": 1,
         "stream": True,
-        "metadata": {"user_id": "u"},
-        "thinking": {"type": "adaptive"},
-        "output_config": {"effort": "medium"},
-        "context_management": {
-            "edits": [{"type": "clear_thinking_20251015", "keep": "all"}]
-        },
-        "system": [
-            {
+        "metadata": FrozenOrderedDict({"user_id": "u"}),
+        "thinking": FrozenOrderedDict({"type": "adaptive"}),
+        "output_config": FrozenOrderedDict({"effort": "medium"}),
+        "context_management": FrozenOrderedDict({
+            "edits": FrozenList((
+                FrozenOrderedDict({
+                    "type": "clear_thinking_20251015",
+                    "keep": "all",
+                }),
+            ))
+        }),
+        "system": FrozenList((
+            FrozenOrderedDict({
                 "type": "text",
                 "text": "s",
-                "cache_control": {"type": "ephemeral"},
-            }
-        ],
-        "tools": [
-            {
+                "cache_control": FrozenOrderedDict({"type": "ephemeral"}),
+            }),
+        )),
+        "tools": FrozenList((
+            FrozenOrderedDict({
                 "name": "Bash",
                 "description": "web_search url",
-                "input_schema": {"type": "object"},
-            },
-            {
+                "input_schema": FrozenOrderedDict({"type": "object"}),
+            }),
+            FrozenOrderedDict({
                 "type": "custom",
                 "name": "Read",
-                "input_schema": {"type": "object"},
-            },
-        ],
-        "tool_choice": {"type": "auto"},
-        "messages": [
-            {"role": "user", "content": "plain"},
-            {
+                "input_schema": FrozenOrderedDict({"type": "object"}),
+            }),
+        )),
+        "tool_choice": FrozenOrderedDict({"type": "auto"}),
+        "messages": FrozenList((
+            FrozenOrderedDict({"role": "user", "content": "plain"}),
+            FrozenOrderedDict({
                 "role": "user",
-                "content": [
-                    {"type": "text", "text": '"type": "url"'},
-                    {"type": "image", "source": dict(BASE64)},
-                ],
-            },
-            {
+                "content": FrozenList((
+                    FrozenOrderedDict({
+                        "type": "text",
+                        "text": '"type": "url"',
+                    }),
+                    FrozenOrderedDict({"type": "image", "source": BASE64}),
+                )),
+            }),
+            FrozenOrderedDict({
                 "role": "assistant",
-                "content": [
-                    {"type": "thinking", "thinking": "t", "signature": "s"},
-                    {"type": "redacted_thinking", "data": "d"},
-                    {
+                "content": FrozenList((
+                    FrozenOrderedDict({
+                        "type": "thinking",
+                        "thinking": "t",
+                        "signature": "s",
+                    }),
+                    FrozenOrderedDict({
+                        "type": "redacted_thinking",
+                        "data": "d",
+                    }),
+                    FrozenOrderedDict({
                         "type": "tool_use",
                         "id": "t",
                         "name": "Bash",
-                        "input": {"url": "https://x"},
-                    },
-                ],
-            },
-            {
+                        "input": FrozenOrderedDict({"url": "https://x"}),
+                    }),
+                )),
+            }),
+            FrozenOrderedDict({
                 "role": "user",
-                "content": [
-                    {
+                "content": FrozenList((
+                    FrozenOrderedDict({
                         "type": "tool_result",
                         "tool_use_id": "t",
                         "content": "out",
-                    },
-                    {
+                    }),
+                    FrozenOrderedDict({
                         "type": "tool_result",
                         "tool_use_id": "t",
                         "is_error": True,
-                        "content": [
-                            {"type": "text", "text": "x"},
-                            {"type": "image", "source": dict(BASE64)},
-                        ],
-                    },
-                ],
-            },
-        ],
-    }
+                        "content": FrozenList((
+                            FrozenOrderedDict({"type": "text", "text": "x"}),
+                            FrozenOrderedDict({
+                                "type": "image",
+                                "source": BASE64,
+                            }),
+                        )),
+                    }),
+                )),
+            }),
+        )),
+    })
     assert refused(body) is None
 
 
@@ -283,51 +358,63 @@ def test_only_the_cli_s_betas_are_kept() -> None:
 
 
 def test_only_the_cli_lines_enter_the_box(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    settings = {
-        "env": {
+    settings = FrozenOrderedDict({
+        "env": FrozenOrderedDict({
             "ANTHROPIC_BASE_URL": "https://gw.example/lms/proxy/anthropic",
             "ANTHROPIC_AUTH_TOKEN": "tok-secret",
             "ANTHROPIC_CUSTOM_HEADERS": "X-Gateway-Key: gw-secret",
             "ANTHROPIC_FOUNDRY_API_KEY": "fk-secret",
             "ANTHROPIC_MODEL": "opus",
             "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
-        }
-    }
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-    monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps(settings)))
-    assert command(("env", "-", "8765")) == 0
+        })
+    })
+    path = tmp_path / "settings.json"
+    _ = path.write_text(dumps(settings, default=dict), encoding="utf-8")
+    assert command(("env", str(path), "8765")) == 0
     printed = capsys.readouterr()
-    lines = dict(line.split("=", 1) for line in printed.out.splitlines())
-    assert lines == {
+    lines = FrozenOrderedDict(
+        (key, value)
+        for key, _, value in (
+            line.partition("=") for line in printed.out.splitlines()
+        )
+    )
+    assert lines == FrozenOrderedDict({
         "ANTHROPIC_API_KEY": "cleanroom-relay",
         "ANTHROPIC_BASE_URL": "http://127.0.0.1:8765/lms/proxy/anthropic",
         "ANTHROPIC_MODEL": "opus",
         "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
-    }
+    })
     assert "ANTHROPIC_CUSTOM_HEADERS" in printed.err
     assert "secret" not in printed.err
 
 
-class Api(BaseHTTPRequestHandler):
-    seen: ClassVar[Seen]
-
-    def answer(self) -> None:
-        _ = self.rfile.read(int(self.headers.get("content-length") or 0))
-        headers = {key.lower(): value for key, value in self.headers.items()}
-        self.seen.append((self.requestline, headers))
-        self.send_response(200)
-        self.send_header("content-length", "2")
-        self.end_headers()
-        _ = self.wfile.write(b"ok")
-
-
-for method in ("GET", "POST"):
-    setattr(Api, f"do_{method}", Api.answer)
+def answer(handler: BaseHTTPRequestHandler, requests: Log[Request]) -> None:
+    _ = handler.rfile.read(int(handler.headers.get("content-length") or 0))
+    headers = FrozenOrderedDict(
+        (key.lower(), value) for key, value in handler.headers.items()
+    )
+    requests.add((handler.requestline, headers))
+    handler.send_response(200)
+    handler.send_header("content-length", "2")
+    handler.end_headers()
+    _ = handler.wfile.write(b"ok")
 
 
-FAKE_SCANNER = """import pathlib, sys, tomllib
+def api_handler(requests: Log[Request]) -> type[BaseHTTPRequestHandler]:
+    @final
+    class Api(BaseHTTPRequestHandler):
+        @override
+        def parse_request(self) -> bool:
+            if super().parse_request():
+                answer(self, requests)
+            return False
+
+    return Api
+
+
+FAKE_SCANNER: Final = """import pathlib, sys, tomllib
 body = sys.stdin.read()
 for f in tomllib.loads(body)["file"]:
     start = pathlib.Path(sys.argv[2], "baseline", f["path"])
@@ -341,7 +428,7 @@ sys.exit(1 if "quux" in body else 0)
 
 
 async def exchanged(sock_path: str, raw: bytes) -> bytes:
-    reader, writer = await asyncio.open_unix_connection(sock_path)
+    reader, writer = await open_unix_connection(sock_path)
     writer.write(raw)
     await writer.drain()
     data = await reader.read()
@@ -350,15 +437,19 @@ async def exchanged(sock_path: str, raw: bytes) -> bytes:
     return data
 
 
+@final
+@record
 class Rig:
-    def __init__(self, api_port: int, lane: Path, seen: Seen) -> None:
-        self.api_port: int = api_port
-        self.lane: Path = lane
-        self.seen: Seen = seen
-        self.sock_path: str = SOCKET
+    api_port: int
+    lane: Path
+    requests: Log[Request]
+    sock_path: str
+
+    def seen(self) -> FrozenList[Request]:
+        return self.requests.entries()
 
     def exchange(self, raw: bytes) -> bytes:
-        return asyncio.run(exchanged(self.sock_path, raw))
+        return run(exchanged(self.sock_path, raw))
 
     def send(self, raw: bytes) -> int:
         _, status, *_ = self.exchange(raw).split(b" ", 2)
@@ -368,39 +459,43 @@ class Rig:
         return (self.lane / "scan.log").read_text(encoding="utf-8")
 
 
-@contextlib.contextmanager
-def rig(
-    lane: Path, monkeypatch: pytest.MonkeyPatch, *, scan: bool
-) -> Generator[Rig]:
-    requests: Seen = []
-
-    class SeenApi(Api):
-        seen: ClassVar[Seen] = requests
-
-    api = ThreadingHTTPServer(("127.0.0.1", 0), SeenApi)
-    api_port = api.server_port
-    monkeypatch.chdir(lane)
-    settings = {
-        "env": {
+def relay_to(
+    api_port: int, lane: Path, sock_path: str, *, scan: bool
+) -> Server:
+    settings = FrozenOrderedDict({
+        "env": FrozenOrderedDict({
             "ANTHROPIC_BASE_URL": f"http://127.0.0.1:{api_port}/lms/proxy/anthropic",
             "ANTHROPIC_AUTH_TOKEN": "SECRET-TOKEN",
             "ANTHROPIC_CUSTOM_HEADERS": "X-Gateway-Key: gw",
-        }
-    }
+        })
+    })
     auth = auth_of(settings, None)
     assert isinstance(auth, Auth)
     scanner = lane / "scanner"
-    _ = scanner.write_text(f"#!{sys.executable} -I\n{FAKE_SCANNER}")
+    _ = scanner.write_text(f"#!{executable} -I\n{FAKE_SCANNER}")
     scanner.chmod(0o700)
     scanning = (str(scanner), str(lane), "crates/clean/a") if scan else None
-    relay = relay_for(auth, SOCKET, scanning)
+    relay = relay_for(auth, sock_path, scanning)
     assert not isinstance(relay, str)
-    server = relay_server(SOCKET, relay)
+    return relay_server(sock_path, relay)
+
+
+@contextmanager
+def rig(lane: Path, *, scan: bool) -> Generator[Rig]:
+    requests = Log[Request]()
+    api = ThreadingHTTPServer(("127.0.0.1", 0), api_handler(requests))
+    sock_path = str(lane / SOCKET)
+    server = relay_to(api.server_port, lane, sock_path, scan=scan)
     with ThreadPoolExecutor() as pool:
         _ = pool.submit(api.serve_forever)
         _ = pool.submit(server.serve_forever)
         try:
-            yield Rig(api_port, lane, requests)
+            yield Rig(
+                api_port=api.server_port,
+                lane=lane,
+                requests=requests,
+                sock_path=sock_path,
+            )
         finally:
             server.shutdown()
             server.server_close()
@@ -409,14 +504,14 @@ def rig(
 
 
 @pytest.fixture
-def relay(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Rig]:
-    with rig(tmp_path, monkeypatch, scan=False) as started:
+def relay(tmp_path: Path) -> Iterator[Rig]:
+    with rig(tmp_path, scan=False) as started:
         yield started
 
 
 @pytest.fixture
-def scanning(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Rig]:
-    with rig(tmp_path, monkeypatch, scan=True) as started:
+def scanning(tmp_path: Path) -> Iterator[Rig]:
+    with rig(tmp_path, scan=True) as started:
         yield started
 
 
@@ -425,7 +520,7 @@ def goes_with_the_key_its_host_and_allowed_headers(rig: Rig) -> None:
         b"POST /lms/proxy/anthropic/v1/messages?beta=true HTTP/1.1\r\nHost: evil.example\r\nContent-Length: 2\r\nX-Api-Key: cleanroom-relay\r\nAnthropic-Version: 1\r\nAnthropic-Beta: claude-code-20250219,files-api-2025-04-14\r\nanthropic-beta: mcp-client-2025-04-04\r\nX-Original-URL: /admin\r\nX-Forwarded-Host: evil.example\r\nForwarded: host=evil\r\nConnection: close\r\n\r\n{}"
     )
     assert status == 200
-    (line, headers), *_ = rig.seen
+    (line, headers), *_ = rig.seen()
     assert line == "POST /lms/proxy/anthropic/v1/messages?beta=true HTTP/1.1"
     assert headers.get("host") == f"127.0.0.1:{rig.api_port}"
     assert headers.get("authorization") == "Bearer SECRET-TOKEN"
@@ -457,7 +552,7 @@ def never_reach_the_api(rig: Rig) -> None:
         b"POST /lms/proxy/anthropic/v1/messages HTTP/1.1\r\nContent-Length: 2\r\nAnthropic-Beta: claude-code-20250219\r\n files-api-2025-04-14\r\n\r\n{}",
     ):
         assert rig.send(raw) in {400, 403, 405}
-    assert rig.seen == []
+    assert rig.seen() == ()
 
 
 def test_a_request_goes_with_the_key_its_host_and_allowed_headers(
@@ -508,7 +603,7 @@ def test_the_box_gets_counts_and_lines_and_the_scan_is_logged_not_forwarded(
     assert reply.endswith(
         b"\r\n\r\ncrates/clean/a/src/lib.rs\t1\t2\ncrates/clean/a/src/b.rs\t0\t\n"
     ), reply
-    assert scanning.seen == []
+    assert scanning.seen() == ()
     log = scanning.log()
     assert "call 1: 2 files" in log
     assert "crates/clean/a/src/lib.rs: 1 hits\n    2: let quux = 1;" in log
@@ -615,12 +710,12 @@ def test_a_request_that_is_not_a_scan_is_refused(scanning: Rig) -> None:
         b"GET /cleanroom/scan HTTP/1.1\r\n\r\n",
     ):
         assert scanning.send(raw) == 400
-    assert scanning.seen == []
+    assert scanning.seen() == ()
 
 
 def test_a_session_gets_a_capped_number_of_scans(scanning: Rig) -> None:
     request = scan_request(("crates/clean/a/src/lib.rs", "fine\n"))
-    statuses = [scanning.send(request) for _ in range(SCAN_CALLS + 1)]
+    statuses = FrozenList(scanning.send(request) for _ in range(SCAN_CALLS + 1))
     *allowed, refused = statuses
     assert allowed == [200] * SCAN_CALLS
     assert refused == 429
@@ -628,6 +723,6 @@ def test_a_session_gets_a_capped_number_of_scans(scanning: Rig) -> None:
 
 
 def test_the_relay_exits_with_its_parent() -> None:
-    assert not orphaned(os.getppid())
-    assert orphaned(os.getpid())
+    assert not orphaned(getppid())
+    assert orphaned(getpid())
     assert orphaned(HIGHEST_PID + 1)

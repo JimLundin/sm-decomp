@@ -1,6 +1,8 @@
+from typing import Final
+
 from sm_tools.cleanroom.core.refusal import brief
 
-REFUSAL = (
+REFUSAL: Final = (
     "import: 3 commits\nscan: crates/clean/demo/src/lib.rs:12: routine: InventedWordOne\nscan: crates/clean/demo/src/lib.rs:40: address: InventedWordTwo\nscan: crates/clean/demo/src/state.rs:7: routine: InventedWordThree\n"
     "the clean-room scan finds 3 hits the export's start doesn't hold; nothing applied"
 )

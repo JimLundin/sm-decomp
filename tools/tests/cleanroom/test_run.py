@@ -1,7 +1,9 @@
-import os
-import shutil
-import sys
+from itertools import pairwise
+from os import getpid
 from pathlib import Path
+from shutil import copytree, rmtree
+from sys import executable
+from typing import Final
 lazy from collections.abc import Sequence
 
 import pytest
@@ -28,10 +30,10 @@ from sm_tools.cleanroom.shell.sandbox import (
 from sm_tools.cleanroom.shell.session import post
 from sm_tools.shell import process
 
-REPO = Path(__file__).resolve().parent.parent.parent.parent
-CLEANROOM = Path(sys.executable).with_name("cleanroom")
-EXECUTABLE = 0o755
-PLAIN_ROUTES = FrozenList((
+REPO: Final = Path(__file__).resolve().parent.parent.parent.parent
+CLEANROOM: Final = Path(executable).with_name("cleanroom")
+EXECUTABLE: Final = 0o755
+PLAIN_ROUTES: Final = FrozenList((
     "patrickjohnston",
     "bank log",
     "c4a/logs",
@@ -44,8 +46,8 @@ PLAIN_ROUTES = FrozenList((
     "verify/src",
     "rom/sm.smc",
 ))
-WORD = 8
-REPEATED = 20_000
+WORD: Final = 8
+REPEATED: Final = 20_000
 
 
 def lane_at(base: Path, name: str) -> Lane:
@@ -79,9 +81,9 @@ def test_the_probe_records_the_cli_and_refuses_a_changed_one(
     assert record.read_text() == "9.9.9 (Claude Code)"
     check_probed(cli, record)
     _ = record.write_text("1.0.0 (Claude Code)")
-    said, failed = probe_at(lane, REPO, cli, record)
-    assert failed
-    assert "the last passing probe ran 1.0.0" in said
+    refusal, refused = probe_at(lane, REPO, cli, record)
+    assert refused
+    assert "the last passing probe ran 1.0.0" in refusal
     assert record.read_text() == "1.0.0 (Claude Code)"
     with pytest.raises(CleanroomError):
         check_probed(cli, record)
@@ -89,7 +91,7 @@ def test_the_probe_records_the_cli_and_refuses_a_changed_one(
 
 def test_the_cli_loads_no_settings_mcp_servers_or_commands_of_its_own() -> None:
     argv = session_argv("opus")
-    following = dict(zip(argv, (*argv[1:], ""), strict=True))
+    following = FrozenOrderedDict(pairwise((*argv, "")))
     for flag in ("--bare", "--strict-mcp-config", "--disable-slash-commands"):
         assert flag in argv
     assert not following.get("--setting-sources")
@@ -137,8 +139,8 @@ def test_a_request_cannot_name_a_file_s_start_and_pays_for_every_line(
         _ = names(named.encode(), REPO, lane.dir)
     row = f"[[file]]\npath = \"{path}\"\nhead = '''{w}'''\n"
     out, _ = names(f"{row}\n{row}".encode(), REPO, lane.dir)
-    charged = [charge(line) for line in out.splitlines()]
-    assert charged == [len(w), len(w)]
+    charged = FrozenList(charge(line) for line in out.splitlines())
+    assert charged == (len(w), len(w))
 
 
 def test_the_scan_reads_the_start_from_the_lane_s_baseline_alone(
@@ -153,7 +155,7 @@ def test_the_scan_reads_the_start_from_the_lane_s_baseline_alone(
     _ = exported("commit", "-q", "-m", "export")
     _ = lane.export_root.write_text(exported("rev-parse", "HEAD"))
     baseline(lane)
-    shutil.rmtree(lane.export)
+    rmtree(lane.export)
     request = request_body(
         FrozenList((
             ScanFile(path, "//! Haze.\nx\n"),
@@ -164,7 +166,7 @@ def test_the_scan_reads_the_start_from_the_lane_s_baseline_alone(
     assert out == f"{path}\t0\t\t2\ncrates/clean/haze/src/new.rs\t0\t\t10\n"
 
 
-SERVER = """
+SERVER: Final = """
 import socket, sys
 from pathlib import Path
 with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as listener:
@@ -182,7 +184,7 @@ with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as listener:
 
 def test_the_box_asks_the_relay_for_the_name_scan(tmp_path: Path) -> None:
     path, seen = tmp_path / "api.sock", tmp_path / "request"
-    server = (sys.executable, "-I", "-c", SERVER, str(path), str(seen))
+    server = (executable, "-I", "-c", SERVER, str(path), str(seen))
     with process.running(server, tmp_path / "relay.log"):
         wait_for(path, tmp_path / "relay.log")
         reply = post(path, request_body(FrozenList((ScanFile("a.rs", "x"),))))
@@ -193,7 +195,7 @@ def test_the_box_asks_the_relay_for_the_name_scan(tmp_path: Path) -> None:
 
 
 def boxed(sandbox: Sandbox, argv: Sequence[str]) -> process.Finished:
-    name = f"cleanroom-probe-{os.getpid()}"
+    name = f"cleanroom-probe-{getpid()}"
     return process.run(sandbox.command(name, argv), stdin=b"")
 
 
@@ -219,7 +221,9 @@ def test_the_box_reads_its_export_and_nothing_outside_it(
 
     assert wrote(export / "written.txt")
     git_files = ("config", "info/attributes", "hooks/pre-commit")
-    assert not [name for name in git_files if wrote(export / ".git" / name)]
+    assert not FrozenList(
+        name for name in git_files if wrote(export / ".git" / name)
+    )
     assert boxed(sandbox, ("/usr/bin/cat", str(export / "inside.txt"))).stdout
     outside = (
         tmp_path / "outside.txt",
@@ -229,7 +233,7 @@ def test_the_box_reads_its_export_and_nothing_outside_it(
         REPO / "tools/cleanroom/scan_lexicon/routes",
         Path("/opt/cleanroom/tools/cleanroom/scan_lexicon/salt"),
     )
-    assert not [path for path in outside if read(path)]
+    assert not FrozenList(path for path in outside if read(path))
     usage = boxed(sandbox, ("/opt/cleanroom/cleanroom",))
     assert usage.status == 2, usage.stderr
     assert usage.stderr == b"usage: cleanroom test\n"
@@ -241,28 +245,36 @@ def test_the_box_s_tools_hold_no_route_in_plain_text_or_hashed(
     box_site(tmp_path / "site", REPO)
     salt = (REPO / "tools/cleanroom/scan_lexicon/salt").read_text().strip()
     hashes = FrozenOrderedSet(
+        spelling for plain in PLAIN_ROUTES for spelling in hashed(salt, plain)
+    )
+    for path in (tmp_path / "site").rglob("*"):
+        if not path.is_file():
+            continue
+        data = path.read_bytes()
+        text = data.lower().decode("utf-8", errors="replace")
+        assert not FrozenList(
+            plain for plain in PLAIN_ROUTES if plain in text
+        ), path
+        words = (
+            int.from_bytes(data[at : at + WORD], "little")
+            for at in range(len(data) - WORD + 1)
+        )
+        assert hashes.isdisjoint(words), path
+
+
+def hashed(salt: str, plain: str) -> FrozenList[int]:
+    return FrozenList(
         swapped
-        for plain in PLAIN_ROUTES
         for found in (salted_hash(salt, plain), salted_hash("route", plain))
         for swapped in (found, int.from_bytes(found.to_bytes(WORD), "little"))
     )
-    for path in (tmp_path / "site").rglob("*"):
-        if path.is_file():
-            data = path.read_bytes()
-            text = data.lower().decode("utf-8", errors="replace")
-            assert not [plain for plain in PLAIN_ROUTES if plain in text], path
-            words = (
-                int.from_bytes(data[at : at + WORD], "little")
-                for at in range(len(data) - WORD + 1)
-            )
-            assert hashes.isdisjoint(words), path
 
 
 def test_the_box_s_tools_are_refused_when_they_hold_a_route(
     tmp_path: Path,
 ) -> None:
     lexicon = Path("tools/cleanroom/scan_lexicon")
-    _ = shutil.copytree(REPO / lexicon, tmp_path / "repo" / lexicon)
+    _ = copytree(REPO / lexicon, tmp_path / "repo" / lexicon)
     routes = tmp_path / "repo" / lexicon / "routes"
     salt = (REPO / lexicon / "salt").read_text().strip()
     word = "cargo_status"

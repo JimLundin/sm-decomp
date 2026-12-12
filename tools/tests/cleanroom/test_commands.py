@@ -1,27 +1,30 @@
 from pathlib import Path
+from sys import executable
+from typing import Final
 
-lazy import pytest
+from sm_tools.shell.process import run
 
-from sm_tools.cleanroom.shell.cleanroom import run
+LEXICON_RUN: Final = """from sm_tools.cleanroom.shell.cleanroom import run
+summary, failed = run(["lexicon", "logs", "--", "routes"], salt="fixture")
+print(summary, end="")
+raise SystemExit(int(failed))
+"""
 
 
-def test_lexicon_writes_salted_inputs_for_the_scanner(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.chdir(tmp_path)
+def test_lexicon_writes_salted_inputs_for_the_scanner(tmp_path: Path) -> None:
     for folder in ("logs", "crates/verify/src", "docs/behaviours"):
-        Path(folder).mkdir(parents=True)
-    Path("crates/verify/src/source.rs").touch()
-    _ = Path("logs/fixture.txt").write_text(
+        (tmp_path / folder).mkdir(parents=True)
+    (tmp_path / "crates/verify/src/source.rs").touch()
+    _ = (tmp_path / "logs/fixture.txt").write_text(
         "$AA:9000\n;;; $9000: Synthetic Routine Marker\n", encoding="utf-8"
     )
-    _ = Path("routes").write_text("invented route\n", encoding="utf-8")
+    _ = (tmp_path / "routes").write_text("invented route\n", encoding="utf-8")
 
-    summary, failed = run(["lexicon", "logs", "--", "routes"], salt="fixture")
+    ran = run((executable, "-c", LEXICON_RUN), cwd=tmp_path)
 
-    assert not failed
-    assert summary == "lexicon: 2 addresses, 1 routes\n"
-    output = Path("tools/cleanroom/scan_lexicon")
+    assert not ran.status, ran.output()
+    assert ran.stdout.decode() == "lexicon: 2 addresses, 1 routes\n"
+    output = tmp_path / "tools/cleanroom/scan_lexicon"
     assert sorted(path.name for path in output.iterdir()) == [
         "addresses",
         "routes",

@@ -101,10 +101,12 @@ class Git:
         return checked(done, command)
 
 
-def host_git(directory: Path) -> Git:
+def host_git(
+    directory: Path, *, environment: Mapping[str, str] = os.environ
+) -> Git:
     return Git(
         FrozenList(("git", *NO_ATTRIBUTES, "-C", str(directory))),
-        host_environment(os.environ),
+        host_environment(environment),
     )
 
 

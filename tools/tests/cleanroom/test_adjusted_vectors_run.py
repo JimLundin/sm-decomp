@@ -1,9 +1,11 @@
+import os
 import sys
+from typing import Final, final
 lazy from collections.abc import Callable, Mapping, Sequence
 lazy from pathlib import Path
 
 import pytest
-from checks.runtime.process import run as run_process
+from checks.runtime import process
 from msgspec.json import decode
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 lazy from checks.runtime.process import ProcessResult
@@ -18,7 +20,7 @@ from sm_tools.cleanroom.core.adjusted_vectors_run import (
     completed_test,
     parameter_entries,
 )
-from sm_tools.cleanroom.shell import adjusted_vectors_run as shell
+from sm_tools.cleanroom.shell import adjusted_vectors_run
 from sm_tools.cleanroom.shell.adjusted_vectors_run import (
     TomlTable,
     candidates,
@@ -35,24 +37,18 @@ from sm_tools.cleanroom.shell.adjusted_vectors_run import (
     run,
     vectors,
 )
-from sm_tools.cleanroom.shell.adjusted_vectors_run import (
-    domains as every_selected,
-)
-from sm_tools.cleanroom.shell.adjusted_vectors_run import (
-    test_target as target_of,
-)
 from sm_tools.core.engine_runner import BuildGroup, CargoTarget
 from sm_tools.shell import engine_runner, run_context
 from sm_tools.shell.checkout import ROOT
 from tests.receipts import saved_receipt
 
-FIXTURES = ROOT / "tools/cleanroom/adjusted_vectors_fixtures"
-NONE: FrozenList[str] = FrozenList()
-STEP = FrozenOrderedSet(("Step",))
-MARGIN = FrozenOrderedSet(("Margin",))
-STEP_OWNERS: Owners = FrozenOrderedDict({"step": STEP})
+FIXTURES: Final = ROOT / "tools/cleanroom/adjusted_vectors_fixtures"
+NONE: Final[FrozenList[str]] = FrozenList()
+STEP: Final = FrozenOrderedSet(("Step",))
+MARGIN: Final = FrozenOrderedSet(("Margin",))
+STEP_OWNERS: Final[Owners] = FrozenOrderedDict({"step": STEP})
 
-SPEC = """\
+SPEC: Final = """\
 ### Fixed
 - switch: none.
 
@@ -63,7 +59,7 @@ SPEC = """\
 - switch: parameter.
 """
 
-REFERENCE = """\
+REFERENCE: Final = """\
 [[vector]]
 id = "reference"
 entries = ["Fixed", "Step", "Margin"]
@@ -71,9 +67,9 @@ before = 2
 after = 3
 """
 
-GOOD = b"running 1 test\ntest direct ... ok\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s\n"
-PASSED = b"running 2 tests\ntest result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n"
-FAILED = b"running 2 tests\ntest result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n"
+GOOD: Final = b"running 1 test\ntest direct ... ok\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s\n"
+PASSED: Final = b"running 2 tests\ntest result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n"
+FAILED: Final = b"running 2 tests\ntest result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n"
 
 
 def vector(body: str) -> str:
@@ -86,9 +82,24 @@ def integer(row: Mapping[str, object], key: str, default: int = 0) -> int:
     return value
 
 
-def rules(row: TomlTable) -> TomlTable:
-    value = row.get("rules", {})
-    return value if isinstance(value, dict) else {}
+def rules(row: TomlTable) -> Mapping[str, object]:
+    match row.get("rules"):
+        case dict() as found:
+            return found
+        case _:
+            return FrozenOrderedDict()
+
+
+@final
+class Log[T]:
+    def __init__(self) -> None:
+        self._entries: FrozenList[T] = FrozenList()
+
+    def add(self, entry: T) -> None:
+        self._entries = FrozenList((*self._entries, entry))
+
+    def entries(self) -> FrozenList[T]:
+        return self._entries
 
 
 def ids(text: str) -> FrozenList[str]:
@@ -126,7 +137,7 @@ def model(step_rule: str = "step", id_ends: str = "") -> Callable[[str], bool]:
     return answer
 
 
-FAKE_TEST = """import json, os, sys, tomllib
+FAKE_TEST: Final = """import json, os, sys, tomllib
 with open(os.environ.get("SM_VECTOR_FILE", {committed!r}), "rb") as vectors:
     TEXT = vectors.read()
 rows = tomllib.loads(TEXT.decode())["vector"]
@@ -157,12 +168,16 @@ def fake_test(
     return executable
 
 
+def receipt_row(line: str) -> tuple[FrozenList[str], str]:
+    arguments, text = decode(line, type=tuple[list[str], str])
+    return FrozenList(arguments), text
+
+
 def receipts(receipt: Path) -> FrozenList[tuple[FrozenList[str], str]]:
-    found: list[tuple[FrozenList[str], str]] = []
-    for line in receipt.read_text(encoding="utf-8").splitlines():
-        arguments, text = decode(line, type=tuple[list[str], str])
-        found.append((FrozenList(arguments), text))
-    return FrozenList(found)
+    return FrozenList(
+        receipt_row(line)
+        for line in receipt.read_text(encoding="utf-8").splitlines()
+    )
 
 
 def proof_of(
@@ -171,7 +186,7 @@ def proof_of(
     return prove(
         text,
         parameter_entries(SPEC),
-        {"step": STEP, "margin": MARGIN},
+        FrozenOrderedDict({"step": STEP, "margin": MARGIN}),
         model(step_rule, id_ends),
     )
 
@@ -199,7 +214,10 @@ def test_a_vector_that_fails_at_the_reference_rules_proves_its_entry() -> None:
     inline = vector(
         'id = "adjusted"\nentries = ["Step"]\nrules = { step = 3 }\nbefore = 2\nafter = 5\n'
     )
-    expected = {"Step": Proven("adjusted", NONE), "Margin": Unadjusted()}
+    expected = FrozenOrderedDict({
+        "Step": Proven("adjusted", NONE),
+        "Margin": Unadjusted(),
+    })
     assert proof_of(inline) == expected
     table = vector(
         'id = "adjusted"\nentries = [\n  "Step",\n]\nbefore = 2\nafter = 5\n\n[vector.rules]\nstep = 3\n'
@@ -211,41 +229,50 @@ def test_empty_rules_adjust_nothing() -> None:
     empty = vector(
         'id = "empty"\nentries = ["Step"]\nrules = {}\nbefore = 2\nafter = 3\n'
     )
-    assert proof_of(empty) == {"Step": Unadjusted(), "Margin": Unadjusted()}
+    assert proof_of(empty) == FrozenOrderedDict({
+        "Step": Unadjusted(),
+        "Margin": Unadjusted(),
+    })
 
 
 def test_the_reference_value_proves_nothing() -> None:
     same = vector(
         'id = "same"\nentries = ["Step"]\nrules = { step = 1 }\nbefore = 2\nafter = 3\n'
     )
-    assert proof_of(same) == {"Step": Unproven(), "Margin": Unadjusted()}
+    assert proof_of(same) == FrozenOrderedDict({
+        "Step": Unproven(),
+        "Margin": Unadjusted(),
+    })
 
 
 def test_a_rule_the_case_does_not_reach_proves_nothing() -> None:
     other = vector(
         'id = "other"\nentries = ["Step"]\nrules = { margin = 9 }\nbefore = 2\nafter = 3\n'
     )
-    assert proof_of(other) == {"Step": Unproven(), "Margin": Unadjusted()}
+    assert proof_of(other) == FrozenOrderedDict({
+        "Step": Unproven(),
+        "Margin": Unadjusted(),
+    })
 
 
 def test_a_later_vector_proves_what_an_earlier_one_does_not() -> None:
     both = vector(
         'id = "same"\nentries = ["Step"]\nrules = { step = 1 }\nbefore = 2\nafter = 3\n\n[[vector]]\nid = "adjusted"\nentries = ["Step"]\nrules = { step = 3 }\nbefore = 2\nafter = 5\n'
     )
-    assert proof_of(both) == {
+    assert proof_of(both) == FrozenOrderedDict({
         "Step": Proven("adjusted", NONE),
         "Margin": Unadjusted(),
-    }
+    })
 
 
 def test_a_vector_of_its_own_is_preferred_and_a_shared_one_says_so() -> None:
     shared = vector(
         'id = "shared"\nentries = ["Step", "Margin"]\nrules = { step = 3 }\nbefore = 2\nafter = 5\n\n[[vector]]\nid = "own"\nentries = ["Fixed", "Step"]\nrules = { step = 4 }\nbefore = 2\nafter = 6\n'
     )
-    assert proof_of(shared) == {
+    assert proof_of(shared) == FrozenOrderedDict({
         "Step": Proven("own", NONE),
         "Margin": Unproven(),
-    }
+    })
 
 
 def test_a_model_that_ignores_the_rule_fails_before_any_probe() -> None:
@@ -257,10 +284,10 @@ def test_a_model_that_ignores_the_rule_fails_before_any_probe() -> None:
 
 
 def test_a_test_that_refuses_the_copy_itself_proves_nothing() -> None:
-    strict = vector(
+    shared_id = vector(
         'id = "x-d"\nentries = ["Step"]\nrules = { step = 3 }\nbefore = 2\nafter = 5\n'
     ).replace('"reference"', '"x-d"', 1)
-    strict = strict.replace(
+    strict = shared_id.replace(
         'id = "x-d"\nentries = ["Step"]', 'id = "y-d"\nentries = ["Step"]'
     )
     with pytest.raises(CannotProbeError):
@@ -272,21 +299,21 @@ def test_a_fixed_count_adapter_accepts_control_and_refutes_reference() -> None:
         'id = "adjusted"\nentries = ["Step"]\nrules = { step = 3 }\nbefore = 2\nafter = 5\n'
     )
     run_model = model()
-    observed: list[tuple[FrozenList[str], bool]] = []
+    observed = Log[tuple[FrozenList[str], bool]]()
 
     def fixed_count_adapter(probed: str) -> bool:
         passed = len(vectors(probed)) == 2 and run_model(probed)
-        observed.append((ids(probed), passed))
+        observed.add((ids(probed), passed))
         return passed
 
-    assert prove(text, ("Step",), STEP_OWNERS, fixed_count_adapter) == {
-        "Step": Proven("adjusted", NONE)
-    }
-    assert observed == [
+    assert prove(
+        text, ("Step",), STEP_OWNERS, fixed_count_adapter
+    ) == FrozenOrderedDict({"Step": Proven("adjusted", NONE)})
+    assert observed.entries() == (
         (("reference", "adjusted"), True),
         (("reference", "adjusted-probe"), False),
         (("reference", "adjusted-probe"), True),
-    ]
+    )
 
 
 def test_dependent_failure_cannot_credit_an_ignored_direct_parameter() -> None:
@@ -297,10 +324,11 @@ def test_dependent_failure_cannot_credit_an_ignored_direct_parameter() -> None:
         text = vector(
             f'id = "adjusted"\nentries = ["Step"]\nrules = {{ step = {step} }}\nbefore = 2\nafter = {after}\n'
         )
-        text += (
-            f'[[dependent]]\nbase = "adjusted"\nrules = {{ step = {step} }}\n'
+        linked = (
+            text
+            + f'[[dependent]]\nbase = "adjusted"\nrules = {{ step = {step} }}\n'
         )
-        dependent = parsed(text, "the vector file").get("dependent")
+        dependent = parsed(linked, "the vector file").get("dependent")
         reads = "ignored" if after == 3 else "step"
 
         def direct(
@@ -309,15 +337,17 @@ def test_dependent_failure_cannot_credit_an_ignored_direct_parameter() -> None:
             assert parsed(probed, "the probe").get("dependent") == dependent
             return model(reads)(probed)
 
-        assert prove(text, ("Step",), STEP_OWNERS, direct) == {"Step": expected}
+        assert prove(
+            linked, ("Step",), STEP_OWNERS, direct
+        ) == FrozenOrderedDict({"Step": expected})
 
 
 def failing_at(call: int) -> Callable[[str], bool]:
-    calls: list[str] = []
+    calls = Log[str]()
 
     def direct(probed: str) -> bool:
-        calls.append(probed)
-        if len(calls) == call:
+        calls.add(probed)
+        if len(calls.entries()) == call:
             message = "runner failure"
             raise CannotProbeError(message)
         return model()(probed)
@@ -371,11 +401,11 @@ def patch_runner(
     build: Callable[[BuildGroup, Mapping[str, str]], FrozenList[Path]],
 ) -> None:
     def packages(_root: Path) -> Mapping[Path, str]:
-        return {root / "crates/clean/demo": "demo"}
+        return FrozenOrderedDict({root / "crates/clean/demo": "demo"})
 
     def revision(directory: str, *_arguments: str) -> ProcessResult:
         assert directory == str(root)
-        return run_process("echo", "test-revision")
+        return process.run("echo", "test-revision")
 
     monkeypatch.delenv("SM_RUN_RECEIPT", raising=False)
     monkeypatch.setattr(engine_runner, "build", build)
@@ -396,14 +426,14 @@ def test_one_build_answers_every_probe_of_its_vectors(
     )
     path = demo(tmp_path, text, "direct")
     receipt = tmp_path / "receipt"
-    builds: list[bytes] = []
+    builds = Log[bytes]()
 
     def build(
         group: BuildGroup, _environment: Mapping[str, str]
     ) -> FrozenList[Path]:
         assert [target.name for target in group.targets] == ["demo"]
-        builds.append(path.read_bytes())
-        built = tmp_path / f"build-{len(builds)}"
+        builds.add(path.read_bytes())
+        built = tmp_path / f"build-{len(builds.entries())}"
         built.mkdir()
         return FrozenList((fake_test(built, path, receipt),))
 
@@ -414,7 +444,7 @@ def test_one_build_answers_every_probe_of_its_vectors(
         in capsys.readouterr().out
     )
     assert path.read_bytes() == text.encode()
-    assert builds == [text.encode()]
+    assert builds.entries() == (text.encode(),)
     aggregate = tmp_path / "target/engine-runs/vectors.toml"
     assert saved_receipt(aggregate).passed
     runs = receipts(receipt)
@@ -438,9 +468,7 @@ def test_one_build_answers_every_probe_of_its_vectors(
     ]
 
 
-def test_a_probe_reaches_the_test_through_its_own_file(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_probe_reaches_the_test_through_its_own_file(tmp_path: Path) -> None:
     committed = vector('id = "a"\nbefore = 2\nafter = 3\n')
     probed = vector('id = "b"\nbefore = 2\nafter = 4\n')
     path = tmp_path / "demo.toml"
@@ -449,8 +477,11 @@ def test_a_probe_reaches_the_test_through_its_own_file(
     executable = fake_test(tmp_path, path, receipt)
     scratch = tmp_path / "scratch"
     scratch.mkdir()
-    monkeypatch.setenv("SM_VECTOR_FILE", str(tmp_path / "stale.toml"))
-    assert passes(executable, tmp_path, None)
+    stale = FrozenOrderedDict({
+        **os.environ,
+        "SM_VECTOR_FILE": str(tmp_path / "stale.toml"),
+    })
+    assert passes(executable, tmp_path, None, environment=stale)
     assert not file_runs(executable, tmp_path, None, scratch)(probed)
     assert [t for _, t in receipts(receipt)] == [
         committed.rstrip(),
@@ -476,30 +507,49 @@ def test_linked_files_require_valid_reviewed_test_selection() -> None:
             _ = reviewed(f"{owners}[probe]\n{selection}", "demo")
     selected = reviewed(f'{owners}[probe]\ntest = "vectors::direct"\n', "demo")
     assert probe_test(selected, "demo", text) == "vectors::direct"
-    assert rule_owners(selected, "demo", required=True) == {"step": STEP}
+    assert rule_owners(selected, "demo", required=True) == FrozenOrderedDict({
+        "step": STEP
+    })
     moved = reviewed(f'{owners}[probe]\ntest = "vectors::other"\n', "demo")
     assert probe_test(moved, "demo", text) == "vectors::other"
-    assert rule_owners(moved, "demo", required=True) == {"step": STEP}
+    assert rule_owners(moved, "demo", required=True) == FrozenOrderedDict({
+        "step": STEP
+    })
+
+
+def expected_row(
+    row: TomlTable, without: Sequence[str] | None
+) -> FrozenOrderedDict[str, object]:
+    renamed = FrozenOrderedDict[str, object]({**row, "id": "adjusted-probe"})
+    if without is None:
+        return renamed
+    dropped = FrozenOrderedSet(without or rules(row))
+    left = FrozenOrderedDict(
+        (rule, value)
+        for rule, value in rules(row).items()
+        if rule not in dropped
+    )
+    kept = FrozenOrderedDict(
+        (key, value) for key, value in renamed.items() if key != "rules"
+    )
+    return FrozenOrderedDict({**kept, "rules": left}) if left else kept
 
 
 def expected_file(
     text: str, *, without: Sequence[str] | None
-) -> dict[str, object]:
+) -> FrozenOrderedDict[str, object]:
     before, row, *after = vectors(text)
-    renamed: TomlTable = {**row, "id": "adjusted-probe"}
-    if without is not None:
-        dropped = FrozenOrderedSet(without or tuple(rules(row)))
-        left: TomlTable = {
-            rule: value
-            for rule, value in rules(row).items()
-            if rule not in dropped
-        }
-        kept = {key: value for key, value in renamed.items() if key != "rules"}
-        renamed = {**kept, "rules": left} if left else kept
-    return {
+    return FrozenOrderedDict({
         **parsed(text, "the vector file"),
-        "vector": [before, renamed, *after],
-    }
+        "vector": FrozenList((before, expected_row(row, without), *after)),
+    })
+
+
+def probed_file(probed: str) -> FrozenOrderedDict[str, object]:
+    return FrozenOrderedDict({
+        **parsed(probed, "the probe"),
+        "vector": vectors(probed),
+    })
 
 
 def test_replacement_preserves_all_other_parsed_content() -> None:
@@ -515,7 +565,7 @@ def test_replacement_preserves_all_other_parsed_content() -> None:
         for keep_rules in (False, True):
             probed = probe(text, candidate, keep_rules=keep_rules)
             expected = expected_file(text, without=None if keep_rules else ())
-            assert parsed(probed, "the probe") == expected
+            assert probed_file(probed) == expected
 
 
 def test_a_probe_id_collision_is_refused() -> None:
@@ -530,21 +580,21 @@ def test_two_overrides_do_not_credit_an_ignored_parameter() -> None:
     text = vector(
         'id = "shared"\nentries = ["Step", "Margin"]\nrules = { step = 3, margin = 9 }\nbefore = 2\nafter = 5\n'
     )
-    assert proof_of(text) == {
+    assert proof_of(text) == FrozenOrderedDict({
         "Step": Proven("shared", FrozenList(("Margin",))),
         "Margin": Unproven(),
-    }
+    })
 
 
 def test_shared_vector_proves_each_executed_parameter_separately() -> None:
     text = vector(
         'id = "shared"\nentries = ["Step", "Margin"]\nrules = { step = 3, margin = 9 }\nbefore = 2\nafter = 14\n'
     )
-    probes: list[Mapping[str, object]] = []
+    probes = Log[Mapping[str, object]]()
 
     def answer(probed: str) -> bool:
         rows = vectors(probed)
-        probes.append(rules(second(rows)))
+        probes.add(rules(second(rows)))
         return len(rows) == 2 and all(
             integer(row, "after")
             == integer(row, "before")
@@ -553,13 +603,13 @@ def test_shared_vector_proves_each_executed_parameter_separately() -> None:
             for row in rows
         )
 
-    owners: Owners = {"step": STEP, "margin": MARGIN}
-    assert prove(text, ("Step", "Margin"), owners, answer) == {
+    owners: Owners = FrozenOrderedDict({"step": STEP, "margin": MARGIN})
+    assert prove(text, ("Step", "Margin"), owners, answer) == FrozenOrderedDict({
         "Step": Proven("shared", FrozenList(("Margin",))),
         "Margin": Proven("shared", FrozenList(("Step",))),
-    }
-    assert {"margin": 9} in probes
-    assert {"step": 3} in probes
+    })
+    assert {"margin": 9} in probes.entries()
+    assert {"step": 3} in probes.entries()
 
 
 def test_missing_unknown_or_ambiguous_ownership_refuses() -> None:
@@ -569,9 +619,9 @@ def test_missing_unknown_or_ambiguous_ownership_refuses() -> None:
     unknown = FrozenOrderedSet(("Unknown",))
     both = FrozenOrderedSet(("Step", "Margin"))
     owners: FrozenList[Owners] = FrozenList((
-        {},
-        {"step": STEP, "margin": unknown},
-        {"step": STEP, "margin": both},
+        FrozenOrderedDict(),
+        FrozenOrderedDict({"step": STEP, "margin": unknown}),
+        FrozenOrderedDict({"step": STEP, "margin": both}),
     ))
     for owned in owners:
         with pytest.raises(CannotProbeError):
@@ -594,10 +644,10 @@ def test_the_owners_check_refuses_an_unowned_override_and_runs_no_test(
     )
     metadata = tmp_path / "tools/cleanroom/adjusted_rule_owners/demo.toml"
     metadata.parent.mkdir(parents=True)
-    ran: list[Sequence[object]] = []
+    ran = Log[Sequence[object]]()
 
     def no_process(*args: object) -> None:
-        ran.append(args)
+        ran.add(args)
 
     monkeypatch.setattr("subprocess.run", no_process)
     for owners, refused in (
@@ -610,7 +660,7 @@ def test_the_owners_check_refuses_an_unowned_override_and_runs_no_test(
                 check_domain_owners(tmp_path, "demo")
         else:
             check_domain_owners(tmp_path, "demo")
-    assert ran == []
+    assert ran.entries() == ()
 
 
 def test_a_shared_rule_owner_is_proven_only_by_separate_entry_witnesses() -> (
@@ -619,22 +669,26 @@ def test_a_shared_rule_owner_is_proven_only_by_separate_entry_witnesses() -> (
     text = vector(
         'id = "step"\nentries = ["Step"]\nrules = { step = 3 }\nbefore = 2\nafter = 5\n\n[[vector]]\nid = "margin"\nentries = ["Margin"]\nrules = { step = 4 }\nbefore = 2\nafter = 6\n'
     )
-    owners: Owners = {"step": FrozenOrderedSet(("Step", "Margin"))}
-    assert prove(text, ("Step", "Margin"), owners, model()) == {
+    owners: Owners = FrozenOrderedDict({
+        "step": FrozenOrderedSet(("Step", "Margin"))
+    })
+    assert prove(
+        text, ("Step", "Margin"), owners, model()
+    ) == FrozenOrderedDict({
         "Step": Proven("step", NONE),
         "Margin": Proven("margin", NONE),
-    }
+    })
 
 
 def test_runner_error_after_a_probe_propagates() -> None:
     text = vector(
         'id = "adjusted"\nentries = ["Step"]\nrules = { step = 3 }\nbefore = 2\nafter = 5\n'
     )
-    calls: list[str] = []
+    calls = Log[str]()
 
     def answer(probed: str) -> bool:
-        calls.append(probed)
-        if len(calls) == 2:
+        calls.add(probed)
+        if len(calls.entries()) == 2:
             raise ConnectionResetError
         return True
 
@@ -657,15 +711,13 @@ def test_selective_replacement_preserves_nested_unrelated_overrides() -> None:
             keep_rules=False,
             remove_rules=FrozenOrderedSet(("step",)),
         )
-        assert parsed(probed, "the probe") == expected_file(
-            text, without=("step",)
-        )
+        assert probed_file(probed) == expected_file(text, without=("step",))
 
 
 def test_ownership_metadata_is_required_only_when_adjusted_candidates_exist() -> (
     None
 ):
-    assert rule_owners(None, "demo", required=False) == {}
+    assert rule_owners(None, "demo", required=False) == FrozenOrderedDict()
     with pytest.raises(CannotProbeError):
         _ = rule_owners(None, "demo", required=True)
     for text in (
@@ -676,7 +728,9 @@ def test_ownership_metadata_is_required_only_when_adjusted_candidates_exist() ->
         with pytest.raises(CannotProbeError):
             _ = reviewed(text, "demo")
     found = reviewed('[owners]\nstep = ["Step"]\n', "demo")
-    assert rule_owners(found, "demo", required=True) == {"step": STEP}
+    assert rule_owners(found, "demo", required=True) == FrozenOrderedDict({
+        "step": STEP
+    })
 
 
 def test_completed_nonempty_test_results_are_the_only_model_answers() -> None:
@@ -721,7 +775,7 @@ def test_reference_only_crash_or_launch_failure_cannot_prove_a_parameter(
     def build(
         _group: BuildGroup, _environment: Mapping[str, str]
     ) -> FrozenList[Path]:
-        built = tmp_path / f"build-{len(list(tmp_path.glob('build-*')))}"
+        built = tmp_path / f"build-{len(FrozenList(tmp_path.glob('build-*')))}"
         built.mkdir()
         return FrozenList((fake_test(built, path, receipt, "crash"),))
 
@@ -753,21 +807,21 @@ def test_linux_selects_dedicated_vectors_or_library_adapter(
 ) -> None:
     tests = tmp_path / "crates/clean/demo/tests"
     tests.mkdir(parents=True)
-    assert target_of("demo", "demo", tmp_path, "demo-id") == CargoTarget(
-        "demo-id", "demo", "lib", test=True
-    )
+    assert adjusted_vectors_run.test_target(
+        "demo", "demo", tmp_path, "demo-id"
+    ) == CargoTarget("demo-id", "demo", "lib", test=True)
     _ = (tests / "other.rs").write_text(
         "// Invented target.\n", encoding="utf-8"
     )
-    assert target_of("demo", "demo", tmp_path, "demo-id") == CargoTarget(
-        "demo-id", "demo", "lib", test=True
-    )
+    assert adjusted_vectors_run.test_target(
+        "demo", "demo", tmp_path, "demo-id"
+    ) == CargoTarget("demo-id", "demo", "lib", test=True)
     _ = (tests / "vectors.rs").write_text(
         "// Invented vector adapter.\n", encoding="utf-8"
     )
-    assert target_of("demo", "demo", tmp_path, "demo-id") == CargoTarget(
-        "demo-id", "vectors", "test", test=True
-    )
+    assert adjusted_vectors_run.test_target(
+        "demo", "demo", tmp_path, "demo-id"
+    ) == CargoTarget("demo-id", "vectors", "test", test=True)
 
 
 def test_nested_vectors_select_the_integration_target(tmp_path: Path) -> None:
@@ -776,9 +830,9 @@ def test_nested_vectors_select_the_integration_target(tmp_path: Path) -> None:
     _ = (tests / "main.rs").write_text(
         "// Invented vector adapter.\n", encoding="utf-8"
     )
-    assert target_of("demo", "demo", tmp_path, "demo-id") == CargoTarget(
-        "demo-id", "vectors", "test", test=True
-    )
+    assert adjusted_vectors_run.test_target(
+        "demo", "demo", tmp_path, "demo-id"
+    ) == CargoTarget("demo-id", "vectors", "test", test=True)
 
 
 def test_a_domain_in_another_crate_selects_its_own_vector_target(
@@ -789,22 +843,22 @@ def test_a_domain_in_another_crate_selects_its_own_vector_target(
     _ = (tests / "vectors.rs").write_text(
         "// Invented vector adapter of another domain.\n", encoding="utf-8"
     )
-    assert target_of("demo-one", "area", tmp_path, "area-id") == CargoTarget(
-        "area-id", "area", "lib", test=True
-    )
+    assert adjusted_vectors_run.test_target(
+        "demo-one", "area", tmp_path, "area-id"
+    ) == CargoTarget("area-id", "area", "lib", test=True)
     _ = (tests / "demo_one_vectors.rs").write_text(
         "// Invented vector adapter.\n", encoding="utf-8"
     )
-    assert target_of("demo-one", "area", tmp_path, "area-id") == CargoTarget(
-        "area-id", "demo_one_vectors", "test", test=True
-    )
+    assert adjusted_vectors_run.test_target(
+        "demo-one", "area", tmp_path, "area-id"
+    ) == CargoTarget("area-id", "demo_one_vectors", "test", test=True)
     (tests / "demo_two_vectors").mkdir()
     _ = (tests / "demo_two_vectors/main.rs").write_text(
         "// Invented vector adapter.\n", encoding="utf-8"
     )
-    assert target_of("demo-two", "area", tmp_path, "area-id") == CargoTarget(
-        "area-id", "demo_two_vectors", "test", test=True
-    )
+    assert adjusted_vectors_run.test_target(
+        "demo-two", "area", tmp_path, "area-id"
+    ) == CargoTarget("area-id", "demo_two_vectors", "test", test=True)
 
 
 def test_the_model_entry_names_the_crate_and_one_target_serves_one_domain(
@@ -831,10 +885,10 @@ crate = "area"
 """,
         newline="\n",
     )
-    assert every_selected(tmp_path) == ("demo-one", "demo-two")
+    assert adjusted_vectors_run.domains(tmp_path) == ("demo-one", "demo-two")
 
     def packages(_root: Path) -> Mapping[Path, str]:
-        return {tmp_path / "crates/clean/area": "area"}
+        return FrozenOrderedDict({tmp_path / "crates/clean/area": "area"})
 
     monkeypatch.setattr(engine_runner, "workspace_packages", packages)
     with pytest.raises(CannotProbeError, match="shares the target area"):
@@ -847,32 +901,34 @@ def every_domain(_root: Path) -> FrozenList[str]:
 
 def selected_by(
     arguments: Sequence[str], root: Path, monkeypatch: pytest.MonkeyPatch
-) -> tuple[list[str], list[Sequence[str]]]:
-    owners_checked: list[str] = []
-    domains_probed: list[Sequence[str]] = []
+) -> tuple[FrozenList[str], FrozenList[FrozenList[str]]]:
+    owners_checked = Log[str]()
+    domains_probed = Log[FrozenList[str]]()
 
     def check_owners(_root: Path, name: str) -> None:
-        owners_checked.append(name)
+        owners_checked.add(name)
 
     def check_probes(_root: Path, names: Sequence[str]) -> int:
-        domains_probed.append(tuple(names))
+        domains_probed.add(FrozenList(names))
         return 0
 
-    monkeypatch.setattr(shell, "domains", every_domain)
-    monkeypatch.setattr(shell, "check_domain_owners", check_owners)
-    monkeypatch.setattr(shell, "check_domains", check_probes)
+    monkeypatch.setattr(adjusted_vectors_run, "domains", every_domain)
+    monkeypatch.setattr(
+        adjusted_vectors_run, "check_domain_owners", check_owners
+    )
+    monkeypatch.setattr(adjusted_vectors_run, "check_domains", check_probes)
     assert run(arguments, root) == 0
-    return owners_checked, domains_probed
+    return owners_checked.entries(), domains_probed.entries()
 
 
 def test_owners_selects_the_check_and_its_domains(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     for arguments, owners, probed in (
-        (("--owners",), ["alpha", "beta"], []),
-        (("--owners", "beta"), ["beta"], []),
-        ((), [], [("alpha", "beta")]),
-        (("beta",), [], [("beta",)]),
+        (("--owners",), FrozenList(("alpha", "beta")), FrozenList()),
+        (("--owners", "beta"), FrozenList(("beta",)), FrozenList()),
+        ((), FrozenList(), FrozenList((("alpha", "beta"),))),
+        (("beta",), FrozenList(), FrozenList((("beta",),))),
     ):
         assert selected_by(arguments, tmp_path, monkeypatch) == (owners, probed)
 
@@ -894,13 +950,13 @@ def test_a_toml_error_in_the_owners_or_the_vectors_is_a_refusal(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     owners = "tools/cleanroom/adjusted_rule_owners/demo.toml"
-    valid = {
+    valid = FrozenOrderedDict({
         "docs/behaviours/demo.md": SPEC,
         "scenarios/vectors/demo.toml": vector(
             'id = "step"\nentries = ["Step"]\nrules = { step = 3 }\nbefore = 2\nafter = 5\n'
         ),
         owners: '[owners]\nstep = ["Step"]\n',
-    }
+    })
     for case, broken in enumerate((
         None,
         owners,

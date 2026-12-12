@@ -1,8 +1,9 @@
 from pathlib import Path
-lazy from collections.abc import Mapping
+from typing import Final
+lazy from collections.abc import Mapping, Sequence
 
 import pytest
-from std.collections import FrozenList
+from std.collections import FrozenList, FrozenOrderedDict
 
 from sm_tools.cleanroom.core.export import (
     CLEAN,
@@ -22,12 +23,12 @@ from sm_tools.cleanroom.core.toml_text import toml_text
 from sm_tools.cleanroom.shell.export import area_of, init, leave_out
 from sm_tools.cleanroom.shell.lane import CleanroomError, git, host_git
 
-REPO = Path(__file__).resolve().parent.parent.parent.parent
-SPEC = (
+REPO: Final = Path(__file__).resolve().parent.parent.parent.parent
+SPEC: Final = (
     'const SPEC: &str = include_str!("../../../../docs/behaviours/demo.md");\n'
 )
-RUN = 'fn vectors() -> String { vector_file::read("demo").unwrap() }\n'
-MIN_SPECS = 20
+RUN: Final = 'fn vectors() -> String { vector_file::read("demo").unwrap() }\n'
+MIN_SPECS: Final = 20
 
 
 def test_the_export_s_git_never_packs_on_its_own(tmp_path: Path) -> None:
@@ -43,7 +44,7 @@ def review_copy(
     root: Path,
     files: Mapping[str, str],
     brief: str = "Review crates/clean/demo/tests/vectors.rs.",
-) -> list[str]:
+) -> FrozenList[str]:
     tests = root / "crates/clean/demo/tests"
     tests.mkdir(parents=True)
     _ = (root / "crates/clean/demo/Cargo.toml").write_text("[package]\n")
@@ -51,7 +52,7 @@ def review_copy(
         (tests / name).parent.mkdir(parents=True, exist_ok=True)
         _ = (tests / name).write_text(text)
     leave_out(root, reviewed_crates(brief))
-    return sorted(path.name for path in tests.iterdir())
+    return FrozenList(sorted(path.name for path in tests.iterdir()))
 
 
 def test_the_review_copy_keeps_a_test_that_runs_the_vectors(
@@ -61,20 +62,25 @@ def test_the_review_copy_keeps_a_test_that_runs_the_vectors(
     with pytest.raises(
         CleanroomError, match="every test target that runs vectors reads docs/"
     ):
-        _ = review_copy(tmp_path / "combined", {"vectors.rs": both})
-    split = {"spec.rs": SPEC, "vectors.rs": RUN}
-    assert review_copy(tmp_path / "split", split) == ["vectors.rs"]
-    checked = {"spec.rs": both, "vectors.rs": RUN}
-    assert review_copy(tmp_path / "checked", checked) == ["vectors.rs"]
-    harness = {"vectors.rs": f"{SPEC}mod support;\n", "support/mod.rs": RUN}
+        _ = review_copy(
+            tmp_path / "combined", FrozenOrderedDict({"vectors.rs": both})
+        )
+    split = FrozenOrderedDict({"spec.rs": SPEC, "vectors.rs": RUN})
+    assert review_copy(tmp_path / "split", split) == ("vectors.rs",)
+    checked = FrozenOrderedDict({"spec.rs": both, "vectors.rs": RUN})
+    assert review_copy(tmp_path / "checked", checked) == ("vectors.rs",)
+    harness = FrozenOrderedDict({
+        "vectors.rs": f"{SPEC}mod support;\n",
+        "support/mod.rs": RUN,
+    })
     with pytest.raises(CleanroomError):
         _ = review_copy(tmp_path / "module", harness)
     elsewhere = review_copy(
         tmp_path / "elsewhere",
-        {"vectors.rs": both},
+        FrozenOrderedDict({"vectors.rs": both}),
         "Review crates/clean/player/src/lib.rs.",
     )
-    assert elsewhere == []
+    assert not elsewhere
 
 
 def test_a_source_that_reads_docs_cannot_be_left_out(tmp_path: Path) -> None:
@@ -89,7 +95,7 @@ def test_a_source_that_reads_docs_cannot_be_left_out(tmp_path: Path) -> None:
 
 def test_the_crates_under_review_are_the_clean_crates_the_brief_names() -> None:
     brief = "Read crates/clean/player/src/movement.rs and crates/clean/types/src/lib.rs,\nthen crates/clean/player/tests/x.rs; not crates/vector_file/src/lib.rs, crates/clean/README or crates/clean/../game/src."
-    assert list(reviewed_crates(brief)) == ["player", "types"]
+    assert FrozenList(reviewed_crates(brief)) == ("player", "types")
     named = reviewed_crates("Review the change.")
     assert not named
     assert review_refusal(Role.REVIEWER, named) is not None
@@ -118,14 +124,14 @@ def test_the_export_carries_specs_and_vector_files_but_no_note_beside_them() -> 
             "docs/cleanroom/DESIGN.md",
         ))
     )
-    assert list(carried_files(listing)) == [
+    assert FrozenList(carried_files(listing)) == (
         "crates/clean/player/src/lib.rs",
         "crates/clean/.clippy.toml",
         "crates/vector_file/src/lib.rs",
         "docs/behaviours/samus-movement.md",
         "scenarios/vectors/samus-movement.toml",
         "docs/cleanroom/DESIGN.md",
-    ]
+    )
 
 
 def test_the_export_lists_the_clean_workspace_and_nothing_of_the_engine() -> (
@@ -143,6 +149,31 @@ def test_the_export_lists_the_clean_workspace_and_nothing_of_the_engine() -> (
     )
 
 
+def is_spec(path: str) -> bool:
+    name = path.removeprefix("docs/behaviours/")
+    return (
+        path.startswith("docs/behaviours/")
+        and path.endswith(".md")
+        and "." not in name.removesuffix(".md")
+        and "/" not in name
+    )
+
+
+def is_vector_file(path: str) -> bool:
+    return path.startswith("scenarios/vectors/") and path.endswith(".toml")
+
+
+def is_carried(
+    path: str, *, specs: Sequence[str], roots: Sequence[str]
+) -> bool:
+    return (
+        path.startswith(("crates/clean/", "crates/vector_file/"))
+        or path in specs
+        or is_vector_file(path)
+        or path in roots
+    )
+
+
 def test_the_export_of_the_trunk_holds_every_clean_crate_spec_and_vector_file() -> (
     None
 ):
@@ -151,33 +182,21 @@ def test_the_export_of_the_trunk_holds_every_clean_crate_spec_and_vector_file() 
     files = carried_files(
         trunk("ls-tree", "-r", "-z", "--name-only", "HEAD", "--", *roots)
     )
-    every = [
+    every = FrozenList(
         path
         for path in trunk("ls-tree", "-r", "-z", "--name-only", "HEAD").split(
             "\0"
         )
         if path
-    ]
-    specs = [
-        path
-        for path in every
-        if path.startswith("docs/behaviours/")
-        and path.endswith(".md")
-        and "." not in path.removeprefix("docs/behaviours/").removesuffix(".md")
-        and "/" not in path.removeprefix("docs/behaviours/")
-    ]
-    wanted = [
-        path
-        for path in every
-        if path.startswith(("crates/clean/", "crates/vector_file/"))
-        or path in specs
-        or (path.startswith("scenarios/vectors/") and path.endswith(".toml"))
-        or path in roots
-    ]
-    assert list(files) == wanted
+    )
+    specs = FrozenList(path for path in every if is_spec(path))
+    wanted = FrozenList(
+        path for path in every if is_carried(path, specs=specs, roots=roots)
+    )
+    assert FrozenList(files) == wanted
     assert len(specs) > MIN_SPECS
     notes = (".decode.md", ".gaps.md", ".survey.md", ".sources.toml")
-    engine = tuple(
+    engine = FrozenList(
         f"crates/{name}/"
         for name in ("game", "verify", "data", "import", "oracle", "app")
     )
@@ -203,16 +222,16 @@ def test_the_implementer_s_export_carries_the_shared_mechanisms() -> None:
 
 
 def test_the_export_arguments_take_a_commit_and_a_review_in_any_order() -> None:
-    assert export_args(["d", "b.md"]) == (
+    assert export_args(("d", "b.md")) == (
         Export("d", "HEAD", Role.IMPLEMENTER),
         "b.md",
     )
-    assert export_args(["--review", "--commit", "c", "d", "b.md"]) == (
+    assert export_args(("--review", "--commit", "c", "d", "b.md")) == (
         Export("d", "c", Role.REVIEWER),
         "b.md",
     )
-    assert export_args(["--commit", "c"]) is None
-    assert export_args(["d"]) is None
+    assert export_args(("--commit", "c")) is None
+    assert export_args(("d",)) is None
 
 
 def test_a_name_is_lowercase_letters_digits_and_inner_dashes() -> None:
@@ -223,24 +242,34 @@ def test_a_name_is_lowercase_letters_digits_and_inner_dashes() -> None:
 
 
 def test_the_exported_manifest_reads_as_cargo_writes_it() -> None:
-    text = toml_text({
-        "workspace": {
-            "dependencies": {
-                "serde": "=1.0.0",
-                "toml": {"version": "=1", "features": ["a"]},
-            },
-            "lints": {
-                "clippy": {
-                    "pedantic": {"level": "deny", "priority": -1},
-                    "panic": "deny",
-                }
-            },
-            "members": ["crates/clean/a", "crates/clean/b"],
-            "package": {"publish": False},
-            "resolver": "3",
-        },
-        "file": [{"path": "a.rs", "head": 'say "hi"\n\x01'}],
-    })
+    text = toml_text(
+        FrozenOrderedDict({
+            "workspace": FrozenOrderedDict({
+                "dependencies": FrozenOrderedDict({
+                    "serde": "=1.0.0",
+                    "toml": FrozenOrderedDict({
+                        "version": "=1",
+                        "features": FrozenList(("a",)),
+                    }),
+                }),
+                "lints": FrozenOrderedDict({
+                    "clippy": FrozenOrderedDict({
+                        "pedantic": FrozenOrderedDict({
+                            "level": "deny",
+                            "priority": -1,
+                        }),
+                        "panic": "deny",
+                    })
+                }),
+                "members": FrozenList(("crates/clean/a", "crates/clean/b")),
+                "package": FrozenOrderedDict({"publish": False}),
+                "resolver": "3",
+            }),
+            "file": FrozenList((
+                FrozenOrderedDict({"path": "a.rs", "head": 'say "hi"\n\x01'}),
+            )),
+        })
+    )
     assert text == (
         "[workspace]\n"
         'members = ["crates/clean/a", "crates/clean/b"]\n'

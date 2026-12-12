@@ -1,13 +1,16 @@
-import base64
-import os
-import shutil
+from base64 import b64encode
 from itertools import starmap
+from os import environ, urandom
 from pathlib import Path
-lazy from collections.abc import Mapping, Sequence
+from shutil import copytree, rmtree
+from typing import Final, final
+lazy from collections.abc import Mapping
 
-import msgspec
 import pytest
-from std.collections import FrozenList, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.decode import decode_toml
+from std.record import record
+from std.result import Err
 
 from sm_tools.cleanroom.core.admission import (
     DENY,
@@ -43,16 +46,16 @@ from sm_tools.cleanroom.shell.lane import (
 from sm_tools.cleanroom.shell.session import manifests
 from sm_tools.repository.core.cargo_deny import deny_rows
 
-REPO = Path(__file__).resolve().parent.parent.parent.parent
-MODEL = "crates/clean/world_haze"
-CRATES = FrozenList(("player", "types", "world_haze"))
-TRAILER = "model: a change\n\nRole: implementer"
-DENY_RULES = (
+REPO: Final = Path(__file__).resolve().parent.parent.parent.parent
+MODEL: Final = "crates/clean/world_haze"
+CRATES: Final = FrozenList(("player", "types", "world_haze"))
+TRAILER: Final = "model: a change\n\nRole: implementer"
+DENY_RULES: Final = (
     '[bans]\ndeny = [\n  { crate = "types", wrappers = ["game", "world_quake"] },\n'
     '  { crate = "world_quake", wrappers = ["game", "verify"] },\n'
     '  { crate = "vector_file", wrappers = ["world_quake"] },\n]\n'
 )
-NOISE_BYTES = 3 << 20
+NOISE_BYTES: Final = 3 << 20
 
 
 def test_a_patch_may_touch_only_the_sources_and_manifests_of_the_clean_crates() -> (
@@ -69,7 +72,7 @@ def test_a_patch_may_touch_only_the_sources_and_manifests_of_the_clean_crates() 
         "crates/clean/player/Cargo.toml",
     ):
         assert refused(path, CRATES) is None, path
-    for path in (
+    for outside in (
         "crates/clean/world_hazel/src/lib.rs",
         "crates/clean/world_hazel/Cargo.toml",
         "crates/clean/.clippy.toml",
@@ -91,7 +94,7 @@ def test_a_patch_may_touch_only_the_sources_and_manifests_of_the_clean_crates() 
         "crates/clean/world_haze/benches/b.rs",
         "crates/clean/world_haze/Cargo.lock",
     ):
-        assert refused(path, CRATES) is not None, path
+        assert refused(outside, CRATES) is not None, outside
 
 
 def write(directory: Path, path: str, text: str) -> None:
@@ -100,6 +103,7 @@ def write(directory: Path, path: str, text: str) -> None:
     _ = target.write_text(text, encoding="utf-8")
 
 
+@final
 class Round:
     def __init__(self, base: Path) -> None:
         self.base: Path = base
@@ -107,8 +111,8 @@ class Round:
         self.repo: Path = base / "repo"
         for directory in (self.lane.export, self.lane.dir, self.repo):
             directory.mkdir(parents=True)
-        for directory in (self.lane.dir, self.repo):
-            _ = git(directory)("init", "-q", "--template=", "-b", "main")
+        for repository in (self.lane.dir, self.repo):
+            _ = git(repository)("init", "-q", "--template=", "-b", "main")
         init(self.lane.export)
         self.lane.record_git()
         for krate in ("types", "world_haze"):
@@ -280,6 +284,16 @@ def test_the_import_refuses_an_export_whose_git_holds_more_than_a_session_leaves
     found.commit(TRAILER)
     exported = found.lane.export / ".git"
     assert git_breaches(found.lane) == FrozenList()
+    refuses_files_a_session_never_writes(found, exported)
+    refuses_a_changed_configuration(found, exported)
+    refuses_a_copied_folder(found, exported)
+    (exported / "refs/link").symlink_to("/etc")
+    assert "is not a file or folder" in found.refusal()
+    (exported / "refs/link").unlink()
+    refuses_a_nested_git(found)
+
+
+def refuses_files_a_session_never_writes(found: Round, exported: Path) -> None:
     for made, said in (
         ("hooks/post-checkout", "is not the empty exported folder"),
         ("info/attributes", "is not the empty exported folder"),
@@ -293,19 +307,25 @@ def test_the_import_refuses_an_export_whose_git_holds_more_than_a_session_leaves
         assert said in found.refusal(), made
         (exported / made).unlink()
     (exported / "hooks/sub").rmdir()
+
+
+def refuses_a_changed_configuration(found: Round, exported: Path) -> None:
     config = (exported / "config").read_bytes()
     write(exported, "config", "[core]\n\tfsmonitor = /bin/true\n")
     assert "is not the exported configuration" in found.refusal()
     _ = (exported / "config").write_bytes(config)
+
+
+def refuses_a_copied_folder(found: Round, exported: Path) -> None:
     moved = found.base / "moved-git"
     _ = exported.rename(moved)
-    _ = shutil.copytree(moved, exported)
+    _ = copytree(moved, exported)
     assert "is not the folder `cleanroom export` made" in found.refusal()
-    shutil.rmtree(exported)
+    rmtree(exported)
     _ = moved.rename(exported)
-    (exported / "refs/link").symlink_to("/etc")
-    assert "is not a file or folder" in found.refusal()
-    (exported / "refs/link").unlink()
+
+
+def refuses_a_nested_git(found: Round) -> None:
     for made, folder in (("target/x/.git", True), ("src/.git", False)):
         path = found.lane.export / MODEL / made
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -318,7 +338,7 @@ def test_the_import_refuses_an_export_whose_git_holds_more_than_a_session_leaves
 
 def test_the_mirror_refuses_objects_over_its_cap(tmp_path: Path) -> None:
     found = Round(tmp_path)
-    noise = base64.b64encode(os.urandom(NOISE_BYTES)).decode()
+    noise = b64encode(urandom(NOISE_BYTES)).decode()
     write(found.lane.export, f"{MODEL}/src/big.rs", noise)
     found.commit(TRAILER)
     with pytest.raises(CleanroomError, match="over CLEANROOM_MIRROR_MAX_MB=1"):
@@ -362,7 +382,7 @@ def test_the_parameter_entries_are_the_headings_whose_switch_is_a_parameter() ->
     None
 ):
     spec = "### Drifts (rule)\n- switch: none\n\n### Thickens\n- switch: **Parameter** depth\n\n### Fades\n- switch: parameter\n- switch: parameter\n### Lone\n"
-    assert list(parameter_entries(spec)) == ["Thickens", "Fades"]
+    assert FrozenList(parameter_entries(spec)) == ("Thickens", "Fades")
 
 
 def trunk(path: str) -> str:
@@ -386,9 +406,9 @@ def test_a_new_dependency_extends_its_target_s_deny_row_and_nothing_else() -> (
     assert missing_rows(deny_rows(after), found) == FrozenList()
     old, new = before.splitlines(), after.splitlines()
     assert len(old) == len(new)
-    changed = [
-        (was, now) for was, now in zip(old, new, strict=True) if was != now
-    ]
+    changed = FrozenList(
+        (was, new[at]) for at, was in enumerate(old) if was != new[at]
+    )
     assert len(changed) == 1
     for was, now in changed:
         assert 'crate = "render"' in was
@@ -400,21 +420,30 @@ def test_a_new_dependency_extends_its_target_s_deny_row_and_nothing_else() -> (
     assert unextended(FrozenList()) is None
 
 
-class ReasonRow(msgspec.Struct, frozen=True):
+@final
+@record
+class ReasonRow:
     crate: str
     reason: str = ""
 
 
-class ReasonBans(msgspec.Struct, frozen=True):
-    deny: Sequence[ReasonRow]
+@final
+@record
+class ReasonBans:
+    deny: tuple[ReasonRow, ...]
 
 
-class ReasonFile(msgspec.Struct, frozen=True):
+@final
+@record
+class ReasonFile:
     bans: ReasonBans
 
 
 def reason(text: str, target: str) -> str:
-    rows = msgspec.toml.decode(text, type=ReasonFile).bans.deny
+    decoded = decode_toml(text, schema=ReasonFile)
+    if isinstance(decoded, Err):
+        pytest.fail(decoded.error.message)
+    rows = decoded.value.bans.deny
     return next((row.reason for row in rows if row.crate == target), "")
 
 
@@ -450,18 +479,7 @@ def test_the_import_commits_the_deny_rows_and_lock_a_round_s_dependencies_need(
     tmp_path: Path,
 ) -> None:
     found = Round(tmp_path)
-    write(
-        found.repo,
-        "Cargo.toml",
-        '[workspace]\nmembers = ["crates/clean/*"]\nresolver = "3"\n\n[workspace.package]\nversion = "0.0.0"\nedition = "2024"\nlicense = "MIT"\npublish = false\n\n[workspace.lints.rust]\nunsafe_code = "forbid"\n',
-    )
-    write(found.repo, DENY, DENY_RULES)
-    for krate in ("types", "world_haze", "../vector_file"):
-        name = krate.removeprefix("../")
-        write(found.repo, f"crates/clean/{krate}/Cargo.toml", manifest(name))
-        write(found.repo, f"crates/clean/{krate}/src/lib.rs", "//! A crate.\n")
-    _ = found.repo_git("add", "-A")
-    _ = found.repo_git("commit", "-q", "-m", "trusted")
+    trust_a_workspace(found)
     imported = found.found()
     _ = follow_manifests(imported)
     trusted = found.head()
@@ -469,12 +487,7 @@ def test_the_import_commits_the_deny_rows_and_lock_a_round_s_dependencies_need(
         found.repo_git("show", "--name-only", "--format=", "HEAD")
         == "Cargo.lock\n"
     )
-    depends = manifest("world_haze").replace(
-        "[lib]",
-        '[dependencies]\ntypes = { path = "../types" }\n\n[dev-dependencies]\nvector_file = { path = "../../vector_file" }\n\n[lib]',
-    )
-    write(found.repo, f"{MODEL}/Cargo.toml", depends)
-    _ = found.repo_git("commit", "-q", "-am", "applied")
+    apply_new_dependencies(found)
     out = follow_manifests(imported)
     assert not found.repo_git("status", "--porcelain")
     assert (
@@ -496,6 +509,30 @@ def test_the_import_commits_the_deny_rows_and_lock_a_round_s_dependencies_need(
     assert found.head() == head
 
 
+def trust_a_workspace(found: Round) -> None:
+    write(
+        found.repo,
+        "Cargo.toml",
+        '[workspace]\nmembers = ["crates/clean/*"]\nresolver = "3"\n\n[workspace.package]\nversion = "0.0.0"\nedition = "2024"\nlicense = "MIT"\npublish = false\n\n[workspace.lints.rust]\nunsafe_code = "forbid"\n',
+    )
+    write(found.repo, DENY, DENY_RULES)
+    for krate in ("types", "world_haze", "../vector_file"):
+        name = krate.removeprefix("../")
+        write(found.repo, f"crates/clean/{krate}/Cargo.toml", manifest(name))
+        write(found.repo, f"crates/clean/{krate}/src/lib.rs", "//! A crate.\n")
+    _ = found.repo_git("add", "-A")
+    _ = found.repo_git("commit", "-q", "-m", "trusted")
+
+
+def apply_new_dependencies(found: Round) -> None:
+    depends = manifest("world_haze").replace(
+        "[lib]",
+        '[dependencies]\ntypes = { path = "../types" }\n\n[dev-dependencies]\nvector_file = { path = "../../vector_file" }\n\n[lib]',
+    )
+    write(found.repo, f"{MODEL}/Cargo.toml", depends)
+    _ = found.repo_git("commit", "-q", "-am", "applied")
+
+
 def trunk_of(repo: Path) -> str:
     return (repo / DENY).read_text(encoding="utf-8")
 
@@ -515,8 +552,8 @@ def applied(found: Round, files: Mapping[str, str]) -> tuple[Import, str]:
     for krate in ("types", "world_haze"):
         write(found.repo, f"crates/clean/{krate}/Cargo.toml", manifest(krate))
         write(found.repo, f"crates/clean/{krate}/src/lib.rs", "//! A crate.\n")
-    for path, text in files.items():
-        write(found.repo, path, text)
+    for written, text in files.items():
+        write(found.repo, written, text)
     _ = found.repo_git("add", "-A")
     _ = found.repo_git("commit", "-q", "-m", "applied")
     return found.found(root=""), before
@@ -531,7 +568,7 @@ def scratch_of(found: Round) -> Path:
 @pytest.mark.slow
 def test_the_import_lints_a_model_in_the_box(tmp_path: Path) -> None:
     found = Round(tmp_path)
-    imported, before = applied(found, {})
+    imported, before = applied(found, FrozenOrderedDict())
     clean, failed = clippy(imported, scratch_of(found), before, 1, "")
     assert not failed, clean
     assert "IMPORT OK 1 commits" in clean
@@ -574,14 +611,14 @@ def test_the_box_lints_crates_whose_tests_include_their_specs(
     found = Round(tmp_path)
     imported, before = applied(
         found,
-        {
+        FrozenOrderedDict({
             "docs/behaviours/world-haze.md": "# World haze\n",
             f"{MODEL}/tests/spec.rs": spec_test("world-haze"),
             "docs/behaviours/world-mist.md": "# World mist\n",
             "crates/clean/world_mist/Cargo.toml": manifest("world_mist"),
             "crates/clean/world_mist/src/lib.rs": "//! A crate.\n",
             "crates/clean/world_mist/tests/spec.rs": spec_test("world-mist"),
-        },
+        }),
     )
     lint, failed = clippy(imported, scratch_of(found), before, 1, "")
     assert not failed, lint
@@ -591,7 +628,7 @@ def test_the_box_lints_crates_whose_tests_include_their_specs(
 @pytest.mark.slow
 @pytest.mark.parametrize(
     ("call", "path"),
-    [
+    FrozenList((
         (
             'std::fs::read("/etc/passwd").map_or(0, |b| b.len())',
             "std::fs::read",
@@ -600,14 +637,16 @@ def test_the_box_lints_crates_whose_tests_include_their_specs(
             'usize::from(std::os::unix::fs::chown("/tmp/x", Some(0), None).is_ok())',
             "std::os::unix::fs::chown",
         ),
-    ],
+    )),
 )
 def test_the_boxed_clippy_refuses_a_model_that_reaches_outside_its_process(
     tmp_path: Path, call: str, path: str
 ) -> None:
     found = Round(tmp_path)
     lib = f"//! A crate.\n\n/// Reaches outside.\n#[must_use]\npub fn reach() -> usize {{\n    {call}\n}}\n"
-    imported, before = applied(found, {f"{MODEL}/src/lib.rs": lib})
+    imported, before = applied(
+        found, FrozenOrderedDict({f"{MODEL}/src/lib.rs": lib})
+    )
     with pytest.raises(CleanroomError) as refused_lint:
         _ = clippy(imported, scratch_of(found), before, 1, "")
     assert "the capability rule refused" in str(refused_lint.value)
@@ -628,7 +667,11 @@ def test_a_build_script_the_rules_miss_runs_in_the_box_and_writes_nothing_on_the
         '"ran");\n    }\n}\n'
     )
     imported, before = applied(
-        found, {f"{MODEL}/build.rs": script, "crates/clean/.clippy.toml": ""}
+        found,
+        FrozenOrderedDict({
+            f"{MODEL}/build.rs": script,
+            "crates/clean/.clippy.toml": "",
+        }),
     )
     out, failed = clippy(imported, scratch_of(found), before, 1, "")
     assert not failed, out
@@ -640,14 +683,16 @@ def test_a_build_script_the_rules_miss_runs_in_the_box_and_writes_nothing_on_the
 
 
 def test_host_git_reads_no_attributes_from_outside_the_repository(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
 ) -> None:
     found = Round(tmp_path)
     write(tmp_path, "xdg/git/attributes", "* export-ignore\n")
-    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg"))
-    seen = host_git(found.repo)(
-        "check-attr", "export-ignore", "--", "README.md"
-    )
+    environment = FrozenOrderedDict({
+        **environ,
+        "XDG_CONFIG_HOME": str(tmp_path / "xdg"),
+    })
+    host = host_git(found.repo, environment=environment)
+    seen = host("check-attr", "export-ignore", "--", "README.md")
     assert seen == "README.md: export-ignore: unspecified\n"
     assert git(found.repo).environment.get("GIT_ATTR_NOSYSTEM") == "1"
-    assert os.environ.get("XDG_CONFIG_HOME") == str(tmp_path / "xdg")
+    assert host.environment.get("XDG_CONFIG_HOME") == str(tmp_path / "xdg")

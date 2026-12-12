@@ -1,27 +1,31 @@
-import shutil
 from pathlib import Path
+from shutil import copytree
+from sys import executable
+from typing import Final
 lazy from collections.abc import Sequence
 
 import pytest
+from std.collections import FrozenList, FrozenOrderedDict
 
-from sm_tools.cleanroom.core import rules
 from sm_tools.cleanroom.core.layering import module_of
+from sm_tools.cleanroom.core.rules import Policy
 from sm_tools.cleanroom.core.source_rules import zero_or_one
 from sm_tools.cleanroom.core.tokens import literal_path
-from sm_tools.cleanroom.shell import rules as shell
-from sm_tools.cleanroom.shell.cleanroom import run
-from sm_tools.repository.core.rust import Kind, typed_tokens
+from sm_tools.cleanroom.shell.rules import UnreadableError, check, load_policy
+from sm_tools.repository.core.rust import Kind, Token, typed_tokens
+from sm_tools.shell.process import run
 
-REPO = Path(__file__).resolve().parent.parent.parent.parent
-FIXTURES = REPO / "tools/cleanroom/rule_fixtures"
-PACKAGE = '[package]\nname = "demo"\nedition.workspace = true\n\n'
-LINTS = "[lints]\nworkspace = true\n\n"
-MIN_FIXTURES = 70
+REPO: Final = Path(__file__).resolve().parent.parent.parent.parent
+FIXTURES: Final = REPO / "tools/cleanroom/rule_fixtures"
+PACKAGE: Final = '[package]\nname = "demo"\nedition.workspace = true\n\n'
+LINTS: Final = "[lints]\nworkspace = true\n\n"
+MIN_FIXTURES: Final = 70
+CLEANROOM: Final = "from sm_tools.cleanroom.shell.cleanroom import main; raise SystemExit(main())"
 
 
-def tags(root: Path, policy: rules.Policy | None = None) -> list[str]:
-    found = shell.check(root, policy or shell.load_policy(REPO))
-    return [finding.text() for finding in found]
+def tags(root: Path, policy: Policy | None = None) -> FrozenList[str]:
+    found = check(root, policy or load_policy(REPO))
+    return FrozenList(finding.text() for finding in found)
 
 
 def refused(found: Sequence[str], tag: str) -> bool:
@@ -29,18 +33,18 @@ def refused(found: Sequence[str], tag: str) -> bool:
 
 
 def test_the_clean_fixture_passes() -> None:
-    assert tags(FIXTURES / "clean") == []
+    assert not tags(FIXTURES / "clean")
 
 
 def test_every_other_fixture_is_refused_by_its_tag() -> None:
-    fixtures = [
+    fixtures = FrozenList(
         path for path in sorted(FIXTURES.iterdir()) if "__" in path.name
-    ]
-    unrefused = [
+    )
+    unrefused = FrozenList(
         path.name for path in fixtures if not refused(tags(path), tag_of(path))
-    ]
+    )
     assert len(fixtures) > MIN_FIXTURES
-    assert unrefused == []
+    assert not unrefused
 
 
 def tag_of(fixture: Path) -> str:
@@ -51,7 +55,7 @@ def tag_of(fixture: Path) -> str:
 @pytest.fixture
 def demo(tmp_path: Path) -> Path:
     root = tmp_path / "root"
-    _ = shutil.copytree(FIXTURES / "clean", root)
+    _ = copytree(FIXTURES / "clean", root)
     return root
 
 
@@ -84,7 +88,7 @@ def test_an_inherited_dependency_takes_the_workspace_version_and_features(
         "dependencies",
         'serde = { workspace = true, features = ["derive"] }',
     )
-    assert tags(demo) == []
+    assert not tags(demo)
     workspace(demo, 'serde = "=0.0.1"')
     assert refused(tags(demo), "dep-registry")
     _, _, version = pinned("serde").partition("= ")
@@ -104,40 +108,64 @@ def test_an_inherited_dependency_takes_the_workspace_version_and_features(
 
 def test_an_unreadable_manifest_fails_the_command(demo: Path) -> None:
     workspace(demo, "toml = {")
-    with pytest.raises(shell.UnreadableError):
+    with pytest.raises(UnreadableError):
         _ = tags(demo)
 
 
 def test_zero_and_one_in_every_spelling() -> None:
-    small = ["0", "1", "0x0", "0b1", "1u8", "0_u16", "1.0", "0.0f32", "00"]
-    large = ["2", "15_i16", "0x7FFF", "0b10", "0.5", "1e5", "10"]
-    assert [text for text in small if not zero_or_one(text)] == []
-    assert [text for text in large if zero_or_one(text)] == []
+    small = FrozenList((
+        "0",
+        "1",
+        "0x0",
+        "0b1",
+        "1u8",
+        "0_u16",
+        "1.0",
+        "0.0f32",
+        "00",
+    ))
+    large = FrozenList(("2", "15_i16", "0x7FFF", "0b10", "0.5", "1e5", "10"))
+    assert not FrozenList(text for text in small if not zero_or_one(text))
+    assert not FrozenList(text for text in large if zero_or_one(text))
 
 
 def test_a_file_is_its_module() -> None:
-    paths = ["lib.rs", "a/mod.rs", "a/b.rs", "library.rs", "domain.rs"]
-    assert [module_of(path) for path in paths] == [
+    paths = FrozenList((
+        "lib.rs",
+        "a/mod.rs",
+        "a/b.rs",
+        "library.rs",
+        "domain.rs",
+    ))
+    assert FrozenList(module_of(path) for path in paths) == (
         "crate",
         "crate::a",
         "crate::a::b",
         "crate::library",
         "crate::domain",
-    ]
+    )
 
 
-def kinds(src: str) -> list[tuple[Kind, str]]:
-    return [(token.kind, token.text) for token in typed_tokens(src)]
+def kinds(src: str) -> FrozenList[tuple[Kind, str]]:
+    return FrozenList((token.kind, token.text) for token in typed_tokens(src))
+
+
+def is_literal(token: Token) -> bool:
+    match token:
+        case Token(kind=Kind.LIT):
+            return True
+        case _:
+            return False
 
 
 def test_comments_strings_and_chars_hide_their_contents() -> None:
     src = "fn a() { /* b */ let s = (\"e // f\", 'g', '\\n', r#\"h\"#); } // i\nfn j() {}"
-    words = [text for kind, text in kinds(src) if kind == Kind.WORD]
-    assert words == ["fn", "a", "let", "s", "fn", "j"]
+    words = FrozenList(text for kind, text in kinds(src) if kind == Kind.WORD)
+    assert words == ("fn", "a", "let", "s", "fn", "j")
 
 
 def test_numbers_fields_and_operators_split_as_rust_does() -> None:
-    assert kinds("fn f() { t.2; 1.5e-3; 0..=15; x >>= 2; std::$m; }")[5:] == [
+    assert kinds("fn f() { t.2; 1.5e-3; 0..=15; x >>= 2; std::$m; }")[5:] == (
         (Kind.WORD, "t"),
         (Kind.PUNCT, "."),
         (Kind.FIELD, "2"),
@@ -158,26 +186,26 @@ def test_numbers_fields_and_operators_split_as_rust_does() -> None:
         (Kind.WORD, "m"),
         (Kind.PUNCT, ";"),
         (Kind.CLOSE, "}"),
-    ]
+    )
 
 
 def test_lifetimes_are_not_chars_and_lines_count() -> None:
     tokens = typed_tokens("fn f<'a>() -> char {\n'b' }")
-    assert any(t.kind == Kind.LIFE and t.text == "'a" for t in tokens)
-    assert any(t.kind == Kind.LIT and t.line == 2 for t in tokens)
+    assert Token(kind=Kind.LIFE, text="'a", line=1) in tokens
+    assert Token(kind=Kind.LIT, text="'b'", line=2) in tokens
 
 
 def test_a_literal_path_is_a_plain_or_raw_string() -> None:
     tokens = typed_tokens(
         'const A: [&str; 4] = ["a/b.toml", r#"c.md"#, "q\\"", b"x"];'
     )
-    literals = [token for token in tokens if token.kind == Kind.LIT]
-    assert [literal_path(token) for token in literals] == [
+    literals = FrozenList(token for token in tokens if is_literal(token))
+    assert FrozenList(literal_path(token) for token in literals) == (
         "a/b.toml",
         "c.md",
         None,
         None,
-    ]
+    )
 
 
 def test_a_crate_reads_the_spec_and_vectors_of_each_domain_it_holds(
@@ -188,24 +216,30 @@ def test_a_crate_reads_the_spec_and_vectors_of_each_domain_it_holds(
     _ = (tests / "other_spec.rs").write_text(
         spec.replace("demo", "other"), encoding="utf-8"
     )
-    policy = shell.load_policy(REPO)
+    policy = load_policy(REPO)
     found = tags(demo, policy)
     assert refused(found, "include-path")
     assert refused(found, "vector-read")
-    both = rules.Policy(
-        policy.denied, policy.approved, {"demo": "demo", "other": "demo"}
+    both = Policy(
+        policy.denied,
+        policy.approved,
+        FrozenOrderedDict({"demo": "demo", "other": "demo"}),
     )
-    assert tags(demo, both) == []
-    other = rules.Policy(policy.denied, policy.approved, {"other": "demo"})
+    assert not tags(demo, both)
+    other = Policy(
+        policy.denied, policy.approved, FrozenOrderedDict({"other": "demo"})
+    )
     assert refused(tags(demo, other), "vector-read")
 
 
-def test_the_command_reports_and_fails_on_findings(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.chdir(REPO)
-    clean, failed_clean = run(["check", str(FIXTURES / "clean")])
-    found, failed = run(["check", str(FIXTURES / "lints-key__missing")])
+def cleanroom(*args: str) -> tuple[str, bool]:
+    ran = run((executable, "-c", CLEANROOM, *args), cwd=REPO)
+    return ran.stdout.decode(), bool(ran.status)
+
+
+def test_the_command_reports_and_fails_on_findings() -> None:
+    clean, failed_clean = cleanroom("check", str(FIXTURES / "clean"))
+    found, failed = cleanroom("check", str(FIXTURES / "lints-key__missing"))
     assert (clean, failed_clean) == ("rules: 0 findings\n", False)
     assert failed
     lints_key = "lints-key: no `[lints] workspace = true`"

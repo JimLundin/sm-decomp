@@ -398,9 +398,11 @@ def passes(
     cwd: Path,
     selection: str | None,
     vector_file: Path | None = None,
+    *,
+    environment: Mapping[str, str] = os.environ,
 ) -> bool:
     chosen = {VECTOR_FILE: str(vector_file)} if vector_file is not None else {}
-    env = {**without_vector_file(os.environ), **chosen}
+    env = {**without_vector_file(environment), **chosen}
     try:
         result = process.run(
             test_command(str(executable), selection), cwd=cwd, environment=env

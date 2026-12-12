@@ -1,7 +1,8 @@
 from pathlib import Path
+from typing import Final
 
 import pytest
-from std.collections import FrozenList, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.cleanroom.core.lexicon import (
     Lexicon,
@@ -19,8 +20,8 @@ from sm_tools.cleanroom.shell.rules import (
     scan_text,
 )
 
-REPO = Path(__file__).resolve().parent.parent.parent.parent
-PLAIN_ROUTES = (
+REPO: Final = Path(__file__).resolve().parent.parent.parent.parent
+PLAIN_ROUTES: Final = (
     "patrickjohnston",
     "bank log",
     "c4a/logs",
@@ -46,13 +47,15 @@ def known(address: str) -> Lexicon:
     )
 
 
-def classes(lex: Lexicon, src: str) -> list[Class]:
-    return [finding.kind for finding in scan(lex, "x.md", src)]
+def classes(lex: Lexicon, src: str) -> FrozenList[Class]:
+    return FrozenList(finding.kind for finding in scan(lex, "x.md", src))
 
 
 def test_the_clean_fixtures_pass(lexicon: Lexicon) -> None:
-    found = list(scan_path(lexicon, REPO / "tools/cleanroom/scan_fixtures"))
-    assert found == []
+    found = FrozenList(
+        scan_path(lexicon, REPO / "tools/cleanroom/scan_fixtures")
+    )
+    assert not found
 
 
 def test_address_forms_are_caught(lexicon: Lexicon) -> None:
@@ -63,32 +66,36 @@ def test_address_forms_are_caught(lexicon: Lexicon) -> None:
 
 
 def test_routes_are_caught(lexicon: Lexicon) -> None:
-    assert classes(lexicon, "read the bank logs") == [Class.ROUTE]
+    assert classes(lexicon, "read the bank logs") == (Class.ROUTE,)
 
 
 def test_every_route_is_found_by_the_lexicons_hash(lexicon: Lexicon) -> None:
-    assert [
+    assert FrozenList(
         Route(len(plain.encode()), salted_hash(lexicon.salt, plain))
         for plain in PLAIN_ROUTES
-    ] == list(lexicon.routes)
-    found = [
-        [
+    ) == FrozenList(lexicon.routes)
+    found = FrozenList(
+        FrozenList(
             (f.kind, f.detail)
             for f in scan(
                 lexicon, "x.md", f"Ünïcode first: see {plain.upper()}."
             )
-        ]
+        )
         for plain in PLAIN_ROUTES
-    ]
-    assert found == [[(Class.ROUTE, plain)] for plain in PLAIN_ROUTES]
+    )
+    assert found == FrozenList(
+        ((Class.ROUTE, plain),) for plain in PLAIN_ROUTES
+    )
 
 
 def test_only_a_hit_the_start_did_not_hold_is_added() -> None:
     lex = known("AB12")
     start = "fn a() {}\n0xAB12\n"
-    assert list(added(lex, "x.rs", start, "fn b() {}\n\n0xAB12\n")) == []
+    assert not added(lex, "x.rs", start, "fn b() {}\n\n0xAB12\n")
     grown = added(lex, "x.rs", start, "0xAB12\n0xAB12\n")
-    assert [finding.kind for finding in grown] == [Class.ADDRESS_KNOWN]
+    assert FrozenList(finding.kind for finding in grown) == (
+        Class.ADDRESS_KNOWN,
+    )
     assert len(added(lex, "x.rs", None, "0xAB12\n")) == 1
 
 
@@ -96,8 +103,8 @@ def test_a_known_address_is_found_in_each_spelling_and_an_unknown_one_is_not() -
     None
 ):
     lex = known("AB12")
-    hits = {
-        src: [(f.line, f.kind) for f in scan(lex, "x.rs", src)]
+    hits = FrozenOrderedDict(
+        (src, FrozenList((f.line, f.kind) for f in scan(lex, "x.rs", src)))
         for src in (
             "0xAB12",
             "0xab12",
@@ -108,17 +115,17 @@ def test_a_known_address_is_found_in_each_spelling_and_an_unknown_one_is_not() -
             "x.AB12",
             "AB120",
         )
-    }
-    assert hits == {
-        "0xAB12": [(1, Class.ADDRESS_KNOWN)],
-        "0xab12": [(1, Class.ADDRESS_KNOWN)],
-        "AB12": [(1, Class.ADDRESS_KNOWN)],
-        "7EAB12": [(1, Class.ADDRESS_KNOWN)],
-        "0xAB13": [],
-        "ab12_x": [],
-        "x.AB12": [],
-        "AB120": [],
-    }
+    )
+    assert hits == FrozenOrderedDict({
+        "0xAB12": ((1, Class.ADDRESS_KNOWN),),
+        "0xab12": ((1, Class.ADDRESS_KNOWN),),
+        "AB12": ((1, Class.ADDRESS_KNOWN),),
+        "7EAB12": ((1, Class.ADDRESS_KNOWN),),
+        "0xAB13": (),
+        "ab12_x": (),
+        "x.AB12": (),
+        "AB120": (),
+    })
 
 
 def test_a_lexicon_with_a_bad_hash_is_unreadable() -> None:
@@ -130,7 +137,9 @@ def test_acquisition_errors_cannot_certify_clean_inputs(
     lexicon: Lexicon, tmp_path: Path
 ) -> None:
     with pytest.raises(UnreadableError):
-        _ = list(scan_path(lexicon, tmp_path / "missing-scanner-input.rs"))
+        _ = FrozenList(
+            scan_path(lexicon, tmp_path / "missing-scanner-input.rs")
+        )
 
 
 def test_binary_exclusion_is_only_for_discovered_non_source_members(
@@ -139,7 +148,7 @@ def test_binary_exclusion_is_only_for_discovered_non_source_members(
     for name in ("asset.bin", "input.rs", "input.Md", "input.ToMl"):
         _ = (tmp_path / name).write_bytes(b"\xff")
     assert scan_text(tmp_path / "asset.bin", explicit=False) is None
-    refused = [
+    refused = FrozenList(
         name
         for name, explicit in (
             ("asset.bin", True),
@@ -148,8 +157,8 @@ def test_binary_exclusion_is_only_for_discovered_non_source_members(
             ("input.ToMl", False),
         )
         if not raises(tmp_path / name, explicit=explicit)
-    ]
-    assert refused == []
+    )
+    assert not refused
 
 
 def raises(path: Path, *, explicit: bool) -> bool:
@@ -160,22 +169,21 @@ def raises(path: Path, *, explicit: bool) -> bool:
     return False
 
 
-def test_the_command_takes_a_lexicon_and_needs_operands(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    monkeypatch.chdir(REPO)
+def test_the_command_takes_a_lexicon_and_needs_operands(tmp_path: Path) -> None:
     clean = tmp_path / "note.md"
     _ = clean.write_text("read the bank logs\n", encoding="utf-8")
-    report, failed = run(["scan", "--lexicon", str(LEXICON), str(clean)])
+    report, failed = run(
+        FrozenList(("scan", "--lexicon", str(REPO / LEXICON), str(clean)))
+    )
     assert failed
     assert report == (
         f"{clean}:1: route: bank log\ncounts: address-form 0, address-known 0, route 1\n"
     )
     for args in (
-        ["scan"],
-        ["scan", "--lexicon"],
-        ["scan", "x.md", "--lexicon"],
-        ["scan", "--allow", "x"],
+        ("scan",),
+        ("scan", "--lexicon"),
+        ("scan", "x.md", "--lexicon"),
+        ("scan", "--allow", "x"),
     ):
         with pytest.raises(ValueError, match="usage"):
             _ = run(args)
