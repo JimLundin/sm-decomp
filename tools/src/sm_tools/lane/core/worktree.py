@@ -1,9 +1,10 @@
-from dataclasses import dataclass
+from typing import Final, final
 lazy from collections.abc import Sequence
 
-from std.collections import FrozenList
+from std.collections import FrozenList, FrozenOrderedSet
+from std.record import record
 
-USAGE = """usage: worktree add <branch> <path> <base> (--issue N... | --no-issue)
+USAGE: Final = """usage: worktree add <branch> <path> <base> (--issue N... | --no-issue)
        | seed | standards | status | usage | prune [--dry-run]
 
 add: a lane worktree on a new branch, its target/ taking the build of the seed, one worktree at
@@ -45,12 +46,16 @@ every pass.
 add refuses a new lane (exit 3) when the free space on its file system, less SM_LANE_RESERVE_GB
 (default 20), is under one lane's build, SM_LANE_BUILD_GB (default 20), or when SM_LANE_MAX
 (default 12) worktrees already hold a target/. It names the largest prunable targets."""
-LOCKS = FrozenList((".cargo-lock", ".cargo-build-lock", ".cargo-artifact-lock"))
-SEEDED = "target/.seeded"
-SEED_FOLDER = "sm-seed"
-FINGERPRINTS = ".fingerprint"
-DEP_INFO = ".d"
-SEED_BUILD = FrozenList((
+LOCKS: Final = FrozenList((
+    ".cargo-lock",
+    ".cargo-build-lock",
+    ".cargo-artifact-lock",
+))
+SEEDED: Final = "target/.seeded"
+SEED_FOLDER: Final = "sm-seed"
+FINGERPRINTS: Final = ".fingerprint"
+DEP_INFO: Final = ".d"
+SEED_BUILD: Final = FrozenList((
     "cargo",
     "test",
     "-p",
@@ -61,7 +66,7 @@ SEED_BUILD = FrozenList((
 ))
 
 
-def rewritten_in_place(parts: Sequence[str], suffix: str) -> bool:
+def rewritten_in_place(parts: Sequence[str], *, suffix: str) -> bool:
     return FINGERPRINTS in parts or suffix == DEP_INFO
 
 
@@ -69,39 +74,41 @@ def cold(seed: str) -> str:
     return f"worktree: no seed at {seed}; the first build is cold"
 
 
-def seeded(how: str, commit: str) -> str:
+def seeded(how: str, *, commit: str) -> str:
     return f"worktree: {how} the build of seed {commit}"
 
 
-def seed_built(commit: str, size: str) -> str:
+def seed_built(commit: str, *, size: str) -> str:
     measured = next(iter(size.split()), "")
     return f"worktree: seed at {commit}, {measured}"
 
 
-GB = 1 << 30
-RESERVE_GB = 20
-LANE_GB = 20
-LANE_MAX = 12
-CHECK_IN = 30
-MINUTE = 60
-GH_SECONDS = 120
-ISSUES_FILE = "sm-issues"
-GATE_PID = "gate.pid"
-ADD_LOCK = "sm-worktree-add.lock"
-HOME_PROJECT = "sm-decomp"
-ACTIVE = "in-progress"
-NO_ISSUE = "--no-issue"
-ISSUE = "--issue"
+GB: Final = 1 << 30
+RESERVE_GB: Final = 20
+LANE_GB: Final = 20
+LANE_MAX: Final = 12
+CHECK_IN: Final = 30
+MINUTE: Final = 60
+GH_SECONDS: Final = 120
+ISSUES_FILE: Final = "sm-issues"
+GATE_PID: Final = "gate.pid"
+ADD_LOCK: Final = "sm-worktree-add.lock"
+HOME_PROJECT: Final = "sm-decomp"
+ACTIVE: Final = "in-progress"
+NO_ISSUE: Final = "--no-issue"
+ISSUE: Final = "--issue"
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Checkout:
     path: str
     branch: str | None
     head: str
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Lane:
     checkout: Checkout
     landed: bool
@@ -119,7 +126,7 @@ def checkouts(listing: str) -> FrozenList[Checkout]:
     )
 
 
-def field_value(fields: Sequence[str], prefix: str) -> str | None:
+def field_value(fields: Sequence[str], *, prefix: str) -> str | None:
     return next(
         (
             field.removeprefix(prefix)
@@ -131,30 +138,42 @@ def field_value(fields: Sequence[str], prefix: str) -> str | None:
 
 
 def listed_checkout(fields: Sequence[str]) -> Checkout | None:
-    path = field_value(fields, "worktree ")
+    path = field_value(fields, prefix="worktree ")
     if not path:
         return None
     return Checkout(
-        path,
-        field_value(fields, "branch refs/heads/"),
-        field_value(fields, "HEAD ") or "",
+        path=path,
+        branch=field_value(fields, prefix="branch refs/heads/"),
+        head=field_value(fields, prefix="HEAD ") or "",
     )
+
+
+def issue_number(pair: Sequence[str]) -> int | None:
+    match pair:
+        case [flag, value] if (
+            flag == ISSUE and value.isascii() and value.isdecimal()
+        ):
+            return int(value)
+        case _:
+            return None
 
 
 def claims_of(flags: Sequence[str]) -> FrozenList[int] | None:
-    if tuple(flags) == (NO_ISSUE,):
+    if FrozenList(flags) == (NO_ISSUE,):
         return FrozenList()
     if not flags or len(flags) % 2:
         return None
-    pairs = FrozenList(zip(flags[::2], flags[1::2], strict=True))
+    pairs = FrozenList(
+        flags[index : index + 2] for index in range(0, len(flags), 2)
+    )
     numbers = FrozenList(
-        int(value)
-        for flag, value in pairs
-        if flag == ISSUE and value.isascii() and value.isdecimal()
+        number
+        for number in (issue_number(pair) for pair in pairs)
+        if number is not None
     )
     if len(numbers) != len(pairs) or not all(numbers):
         return None
-    return FrozenList(dict.fromkeys(numbers))
+    return FrozenList(FrozenOrderedSet(numbers))
 
 
 def recorded(text: str) -> FrozenList[int]:
@@ -182,7 +201,7 @@ def claimed(number: int) -> str:
     )
 
 
-def claim_failed(number: int, reason: str) -> str:
+def claim_failed(number: int, *, reason: str) -> str:
     by_hand = " && ".join(
         " ".join(command) for command in claim_commands(number)
     )
@@ -196,7 +215,8 @@ def gigabytes(size: int) -> str:
     return f"{size / GB:.1f} GB"
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class BuildUsage:
     checkout: Checkout
     landed: bool
@@ -223,18 +243,23 @@ def reclaimable(build: BuildUsage) -> int:
     return build.reclaimable or 0
 
 
-def short_of(
-    free: int, builds: int, limits: tuple[int, int, int]
-) -> str | None:
-    reserve, lane, most = limits
-    if free - reserve * GB < lane * GB:
-        return f"{gigabytes(free)} free, under the {reserve} GB reserve and a {lane} GB build"
-    if builds >= most:
-        return f"{builds} worktrees already hold a target/, the most is {most}"
+@final
+@record
+class Limits:
+    reserve: int
+    lane: int
+    most: int
+
+
+def short_of(free: int, *, builds: int, limits: Limits) -> str | None:
+    if free - limits.reserve * GB < limits.lane * GB:
+        return f"{gigabytes(free)} free, under the {limits.reserve} GB reserve and a {limits.lane} GB build"
+    if builds >= limits.most:
+        return f"{builds} worktrees already hold a target/, the most is {limits.most}"
     return None
 
 
-def refusal(reason: str, builds: Sequence[BuildUsage]) -> str:
+def refusal(reason: str, *, builds: Sequence[BuildUsage]) -> str:
     candidates = sorted(
         (build for build in builds if build.reclaimable is not None),
         key=reclaimable,
@@ -255,7 +280,7 @@ def age(seconds: float) -> str:
     return f"{minutes // MINUTE}h{minutes % MINUTE:02d}m"
 
 
-def status_row(lane: Lane, now: float, check_in: int) -> str:
+def status_row(lane: Lane, *, now: float, check_in: int) -> str:
     branch = branch_name(lane.checkout)
     quiet = now - lane.last if lane.last is not None else None
     seen = age(quiet) if quiet is not None else "never"
@@ -272,6 +297,6 @@ def status_row(lane: Lane, now: float, check_in: int) -> str:
     return "  ".join(part for part in parts if part)
 
 
-def pruned_line(checkout: Checkout, size: int, *, dry_run: bool) -> str:
+def pruned_line(checkout: Checkout, *, size: int, dry_run: bool) -> str:
     verb = "would remove" if dry_run else "removed"
     return f"{verb} {checkout.path}/target ({gigabytes(size)})"

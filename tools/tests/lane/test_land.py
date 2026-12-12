@@ -68,7 +68,7 @@ class FakeGitHub:
     def open_pr(self, branch: str) -> int | None:
         return self.prs.get(branch)
 
-    def create_pr(self, branch: str, title: str, body_file: Path) -> None:
+    def create_pr(self, branch: str, *, title: str, body_file: Path) -> None:
         assert title
         assert body_file.name
         notes = output(self.repo, "ls-remote", "origin", "refs/notes/checks")
@@ -89,12 +89,17 @@ class FakeGitHub:
         branch = next(b for b, n in self.prs.items() if n == pr)
         return output(self.repo, "rev-parse", f"origin/{branch}")
 
-    def ci(self, branch: str, head: str) -> WorkflowRun | None:
+    def ci(self, branch: str, *, head: str) -> WorkflowRun | None:
         if self.listing is not None:
-            return ci_run(self.listing, head)
+            return ci_run(self.listing, head=head)
         pushed = output(self.repo, "rev-parse", f"origin/{branch}")
         return (
-            WorkflowRun(head, "completed", self.state, "pull_request")
+            WorkflowRun(
+                head=head,
+                status="completed",
+                conclusion=self.state,
+                event="pull_request",
+            )
             if pushed == head and self.state != "pending"
             else None
         )
@@ -103,19 +108,9 @@ class FakeGitHub:
         self.milestones.append(number)
         return self.description
 
-    def comment(self, pr: int, body: str) -> None:
+    def comment(self, pr: int, *, body: str) -> None:
         assert body
         self.comments.append(pr)
-
-    def github(self) -> lane_land.GitHub:
-        return lane_land.GitHub(
-            self.open_pr,
-            self.create_pr,
-            self.pr_head,
-            self.ci,
-            self.comment,
-            self.milestone,
-        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -163,22 +158,28 @@ class Fixture:
         title = None if chosen.dry_run else "Title"
         _ = (self.root / "body.md").write_text(chosen.body, encoding="utf-8")
         landing = Landing(
-            self.repo,
-            name,
-            FrozenList(lanes),
-            chosen.after,
-            title,
-            self.root / "body.md",
+            repo=self.repo,
+            name=name,
+            lanes=FrozenList(lanes),
+            after=chosen.after,
+            title=title,
+            body_file=self.root / "body.md",
         )
+
+        def checks(_worktree: Path, *, base: str) -> Proof:
+            assert base
+            return Proof(commands=chosen.checks)
+
+        def volume(_worktree: Path, *, base: str) -> str:
+            return chosen.running if base == START else chosen.volume
+
         try:
             lane_land.land(
                 landing,
-                github.github(),
-                lambda _worktree, _base: Proof(chosen.checks),
-                lambda: None,
-                lambda _worktree, revision: (
-                    chosen.running if revision == START else chosen.volume
-                ),
+                github=github,
+                checks=checks,
+                wait=lambda: None,
+                volume=volume,
             )
         except LandingError as error:
             return error.code, f"{self.capsys.readouterr().out}{error}\n"
@@ -329,7 +330,14 @@ def test_a_red_run_or_a_moved_main_lands_nothing(fixture: Fixture) -> None:
     _ = fixture.lane("lane/b", "main", "b.txt")
     github = FakeGitHub(fixture.repo)
     _ = output(fixture.repo, "fetch", "-q", "origin")
-    pick(Landing(fixture.repo, "moved", FrozenList(("lane/b",)), None))
+    pick(
+        Landing(
+            repo=fixture.repo,
+            name="moved",
+            lanes=FrozenList(("lane/b",)),
+            after=None,
+        )
+    )
     moved = fixture.lane("lane/other", "main", "other.txt")
     _ = output(moved, "push", "-q", "origin", "HEAD:main")
     code, out = fixture.run_land("moved", ("lane/b",), github)
@@ -491,15 +499,15 @@ def test_a_volume_without_its_change_line_stops_the_landing(
 
 
 def test_ci_run_reads_only_the_pull_request_run_on_the_head() -> None:
-    assert ci_run(runs(), "h") is None
+    assert ci_run(runs(), head="h") is None
     listing = runs(
         ("old", "completed", "success", "pull_request"),
         ("h", "completed", "success", "push"),
         ("h", "in_progress", "", "pull_request"),
         ("h", "completed", "success", "pull_request"),
     )
-    assert ci_run(listing, "h") == WorkflowRun(
-        "h", "in_progress", "", "pull_request"
+    assert ci_run(listing, head="h") == WorkflowRun(
+        head="h", status="in_progress", conclusion="", event="pull_request"
     )
 
 
@@ -514,7 +522,7 @@ def test_ci_run_reads_only_the_pull_request_run_on_the_head() -> None:
 )
 def test_malformed_run_listings_are_refused(listing: str) -> None:
     with pytest.raises(RunListingError):
-        _ = ci_run(listing, "h")
+        _ = ci_run(listing, head="h")
 
 
 def test_a_malformed_run_listing_stops_the_wait_at_once(
@@ -553,7 +561,7 @@ def test_waits_through_a_stale_head_and_transient_gh_failures(
     assert output(fixture.origin, "log", "-1", "--format=%s", "main") == "a.txt"
 
 
-def interrupted(landing: Landing, target: str, *, dry_run: bool) -> None:
+def interrupted(landing: Landing, *, target: str, dry_run: bool) -> None:
     message = f"interrupted {landing.name} at {target} dry={dry_run}"
     raise LandingError(message)
 
@@ -649,7 +657,7 @@ def test_landing_runs_then_verifies_the_checks_of_the_pinned_standards(
     _ = (full / "checks/pyproject.toml").write_text("")
     monkeypatch.setenv("STANDARDS", str(full))
 
-    proof = lane_land.checks_in(tmp_path, "origin/main")
+    proof = lane_land.checks_in(tmp_path, base="origin/main")
     pinned = (
         "uv",
         "run",

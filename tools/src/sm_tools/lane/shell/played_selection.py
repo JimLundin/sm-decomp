@@ -1,13 +1,14 @@
-import argparse
 import os
 import re
-import subprocess
 import sys
+from argparse import ArgumentParser
 from pathlib import Path
-lazy from collections.abc import Mapping, Sequence
+from subprocess import PIPE, STDOUT, Popen
+from typing import Final, final
+lazy from collections.abc import Iterable, Iterator, Mapping, Sequence
 lazy from typing import IO
 
-from std.collections import FrozenList
+from std.collections import FrozenList, FrozenOrderedDict
 
 from sm_tools.ci.core.replay_data import LOCK
 from sm_tools.ci.core.witnesses import single_test, verdict_without_output
@@ -17,37 +18,42 @@ from sm_tools.shell.engine_runner import Job, JobResult, workspace_packages
 from sm_tools.shell.process import git
 lazy from sm_tools.core.engine_runner import Receipt
 
-TEST = "replay::played::tests::reviewed_runs_hold"
-RANGE = re.compile(r"([^/\s]+)/([0-9]+)-([0-9]+)")
-REQUIRED = ("SM_CACHE", "SM_ROM")
+TEST: Final = "replay::played::tests::reviewed_runs_hold"
+RANGE: Final = re.compile(r"([^/\s]+)/([0-9]+)-([0-9]+)")
+REQUIRED: Final = ("SM_CACHE", "SM_ROM")
 
 
-class Arguments(argparse.Namespace):
+@final
+class Arguments:
     diagnostic: bool = False
     selectors: Sequence[str] = ()
 
 
+def echoed(lines: Iterable[str]) -> Iterator[str]:
+    for line in lines:
+        _ = sys.stdout.write(line)
+        _ = sys.stdout.flush()
+        yield line
+
+
 def output(
-    command: Sequence[str], checkout: Path, environment: Mapping[str, str]
+    command: Sequence[str], *, checkout: Path, environment: Mapping[str, str]
 ) -> tuple[int, str]:
-    lines: list[str] = []
-    with subprocess.Popen(
+    with Popen(
         command,
         cwd=checkout,
         env=environment,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
+        stdout=PIPE,
+        stderr=STDOUT,
         encoding="utf-8",
         errors="replace",
     ) as child:
         stdout: IO[str] | None = child.stdout
-        for line in stdout or ():
-            print(line, end="", flush=True)
-            lines.append(line)
-    return child.returncode, "".join(lines)
+        text = "".join(echoed(stdout or ()))
+    return child.returncode, text
 
 
-def workspace_package(root: Path, manifest: Path) -> str:
+def workspace_package(root: Path, *, manifest: Path) -> str:
     match workspace_packages(root).get(manifest):
         case None:
             message = f"{manifest} is not a workspace package"
@@ -56,7 +62,9 @@ def workspace_package(root: Path, manifest: Path) -> str:
             return package
 
 
-def artifact(paths: Mapping[BuildRequest, Path], request: BuildRequest) -> str:
+def artifact(
+    paths: Mapping[BuildRequest, Path], *, request: BuildRequest
+) -> str:
     match paths.get(request):
         case None:
             message = f"no artifact for {request.target.name}"
@@ -67,30 +75,33 @@ def artifact(paths: Mapping[BuildRequest, Path], request: BuildRequest) -> str:
 
 def reviewed_job(
     request: BuildRequest,
+    *,
     verify: Path,
     selectors: Sequence[str],
     environment: Mapping[str, str],
 ) -> Job:
-    test_environment = dict(environment) | {"SM_PLAYED": " ".join(selectors)}
+    test_environment = FrozenOrderedDict({
+        **environment,
+        "SM_PLAYED": " ".join(selectors),
+    })
 
     def reviewed(
         paths: Mapping[BuildRequest, Path], _scratch: Path
     ) -> JobResult:
         status, text = output(
             (
-                artifact(paths, request),
+                artifact(paths, request=request),
                 *single_test(TEST, "--ignored"),
                 "--nocapture",
             ),
-            verify,
-            test_environment,
+            checkout=verify,
+            environment=test_environment,
         )
         try:
             result = verdict_without_output(TEST, status, text)
         except ValueError:
-            print(
-                f"played: {TEST} did not complete as the one test",
-                file=sys.stderr,
+            _ = sys.stderr.write(
+                f"played: {TEST} did not complete as the one test\n"
             )
             return JobResult("incomplete")
         return JobResult("passed" if result.passed else "failed")
@@ -100,6 +111,7 @@ def reviewed_job(
 
 def diagnostic_job(
     request: BuildRequest,
+    *,
     root: Path,
     selector: str,
     environment: Mapping[str, str],
@@ -126,7 +138,9 @@ def diagnostic_job(
         paths: Mapping[BuildRequest, Path], _scratch: Path
     ) -> JobResult:
         status, _ = output(
-            (artifact(paths, request), *arguments), root, environment
+            (artifact(paths, request=request), *arguments),
+            checkout=root,
+            environment=environment,
         )
         return JobResult("failed" if status else "passed")
 
@@ -135,13 +149,13 @@ def diagnostic_job(
 
 def played_jobs(
     root: Path,
+    *,
     selectors: Sequence[str],
     environment: Mapping[str, str],
-    *,
     diagnostic: bool,
 ) -> FrozenList[Job]:
     verify = root / "crates/verify"
-    package = workspace_package(root, verify)
+    package = workspace_package(root, manifest=verify)
     context = BuildContext(
         root, root / (environment.get("CARGO_TARGET_DIR") or "target"), "verify"
     )
@@ -150,17 +164,23 @@ def played_jobs(
             context, CargoTarget(package, "replay", "bin", test=False)
         )
         return FrozenList(
-            diagnostic_job(request, root, selector, environment)
+            diagnostic_job(
+                request, root=root, selector=selector, environment=environment
+            )
             for selector in selectors
         )
     request = BuildRequest(
         context, CargoTarget(package, "verify", "lib", test=True)
     )
-    return FrozenList((reviewed_job(request, verify, selectors, environment),))
+    return FrozenList((
+        reviewed_job(
+            request, verify=verify, selectors=selectors, environment=environment
+        ),
+    ))
 
 
 def run(arguments: Sequence[str]) -> int:
-    parser = argparse.ArgumentParser(
+    parser = ArgumentParser(
         prog="run played",
         description="Compare played runs with their declarations or play explicit cuts.",
     )
@@ -178,16 +198,20 @@ def run(arguments: Sequence[str]) -> int:
     if missing := next(
         (name for name in REQUIRED if not os.environ.get(name)), None
     ):
-        print(f"played: set {missing}", file=sys.stderr)
+        _ = sys.stderr.write(f"played: set {missing}\n")
         return 2
     top = git(".", "rev-parse", "--show-toplevel")
     top.check_returncode()
     root = Path(top.stdout.strip())
-    environment = os.environ | {
-        "SM_LOCK": os.environ.get("SM_LOCK") or str(root / LOCK)
-    }
+    environment = FrozenOrderedDict({
+        **os.environ,
+        "SM_LOCK": os.environ.get("SM_LOCK") or str(root / LOCK),
+    })
     jobs = played_jobs(
-        root, args.selectors, environment, diagnostic=args.diagnostic
+        root,
+        selectors=args.selectors,
+        environment=environment,
+        diagnostic=args.diagnostic,
     )
     mode = "diagnostic" if args.diagnostic else "reviewed"
     receipt = run_context.execute(
@@ -195,11 +219,11 @@ def run(arguments: Sequence[str]) -> int:
         jobs,
         root=root,
         environment=environment,
-        inputs={
+        inputs=FrozenOrderedDict({
             **run_context.installed_inputs(root, environment),
             "mode": mode,
             "selectors": " ".join(args.selectors),
-        },
+        }),
     )
     return exit_status(receipt, diagnostic=args.diagnostic)
 

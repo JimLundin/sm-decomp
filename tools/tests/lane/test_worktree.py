@@ -286,10 +286,14 @@ def test_concurrent_adds_share_the_final_build_slot(fixture: Fixture) -> None:
     def add(lane: str) -> int:
         repo = fixture.repo if lane == "first" else fixture.seed
         return worktree.add(
-            lane, fixture.tmp / lane, "main", fixture.seed, repo
+            lane,
+            path=fixture.tmp / lane,
+            base="main",
+            seed=fixture.seed,
+            repo=repo,
         )
 
-    fixture.monkeypatch.setattr(fcntl, "flock", race_for_slot)
+    fixture.monkeypatch.setattr(worktree, "flock", race_for_slot)
     branches = ("first", "second")
     with ThreadPoolExecutor(max_workers=2) as workers:
         results = workers.map(add, branches)
@@ -310,9 +314,10 @@ def test_add_refuses_even_if_a_prune_candidate_cannot_be_inspected(
     fixture.monkeypatch.setenv("SM_LANE_MAX", "1")
 
     def unavailable(
-        _checkout: Checkout, _repo: Path, *, lane: bool
+        _checkout: Checkout, *, repo: Path, lane: bool
     ) -> BuildUsage:
         assert lane
+        assert repo.is_dir()
         raise PermissionError
 
     fixture.monkeypatch.setattr(worktree, "build_usage", unavailable)
@@ -420,7 +425,7 @@ def test_prune_holds_the_gate_lock_while_removing_a_target(
         (target / "debug").rmdir()
         target.rmdir()
 
-    fixture.monkeypatch.setattr("shutil.rmtree", start_gate_during_remove)
+    fixture.monkeypatch.setattr(worktree, "rmtree", start_gate_during_remove)
     assert run(("prune",)) == 0
     assert not (landed / "target").exists()
 
@@ -634,7 +639,11 @@ def test_a_missing_home_stops_add(fixture: Fixture) -> None:
 def test_an_unowned_python_add_still_checks_the_cap(fixture: Fixture) -> None:
     fixture.monkeypatch.setenv("SM_LANE_MAX", "0")
     status = worktree.add(
-        "landing", fixture.tmp / "landing", "main", fixture.seed, fixture.repo
+        "landing",
+        path=fixture.tmp / "landing",
+        base="main",
+        seed=fixture.seed,
+        repo=fixture.repo,
     )
     assert status == 3
     assert_no_lane(fixture, "landing")

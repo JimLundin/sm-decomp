@@ -146,7 +146,12 @@ def run(
         return process.Finished(0, json.dumps(artifact).encode(), b"")
 
     monkeypatch.setattr(process, "run", cargo)
-    jobs = played_jobs(root, selectors, environment, diagnostic=diagnostic)
+    jobs = played_jobs(
+        root,
+        selectors=selectors,
+        environment=environment,
+        diagnostic=diagnostic,
+    )
     logs: list[str] = []
     output = root / "receipt.toml"
     receipt = run_selection(

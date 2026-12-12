@@ -30,7 +30,7 @@ def untracked(root: Path, folders: Sequence[str]) -> FrozenList[str]:
 def added(root: Path, base: str, folders: Sequence[str]) -> FrozenList[Added]:
     diff = git(root, *DIFF, "--no-color", "-U0", base, "--", *folders)
     new = (
-        Added(path, number, line)
+        Added(path=path, number=number, line=line)
         for path in untracked(root, folders)
         for number, line in enumerate(
             (root / path).read_text(encoding="utf-8").splitlines(), start=1

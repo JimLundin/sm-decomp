@@ -1,26 +1,42 @@
 import re
-from dataclasses import dataclass
+from itertools import accumulate
+from re import MULTILINE
+from typing import Final, final
 lazy from collections.abc import Mapping, Sequence
 
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedSet,
+)
+from std.record import record
 
 from sm_tools.repository.core.markdown import link_only, parse
 
-DASHES = FrozenList(("\u2014", "\u2013"))
-MAX_COLUMNS = 100
-HUNK = re.compile(r"@@ -\S+ \+(\d+)")
-SECTION = re.compile(r"^diff --git ", re.MULTILINE)
+DASHES: Final = FrozenList(("\u2014", "\u2013"))
+MAX_COLUMNS: Final = 100
+HUNK: Final = re.compile(r"@@ -\S+ \+(\d+)")
+SECTION: Final = re.compile(r"^diff --git ", MULTILINE)
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Added:
     path: str
     number: int
     line: str
 
 
+@final
+@record
+class Numbered:
+    line: str
+    number: int
+
+
 def line_findings(
-    where: str, line: str, *, prose: bool = True
+    line: str, *, where: str, prose: bool = True
 ) -> FrozenList[str]:
     dash = any(dash in line for dash in DASHES)
     long = (
@@ -39,6 +55,18 @@ def line_findings(
     ))
 
 
+def following(previous: Numbered) -> int:
+    if hunk := HUNK.match(previous.line):
+        return int(hunk.group(1))
+    if previous.line.startswith("+"):
+        return previous.number + 1
+    return previous.number
+
+
+def numbered(previous: Numbered, line: str) -> Numbered:
+    return Numbered(line=line, number=following(previous))
+
+
 def file_lines(section: str) -> FrozenList[Added]:
     header, _, body = section.partition("\n@@")
     path = next(
@@ -49,15 +77,15 @@ def file_lines(section: str) -> FrozenList[Added]:
         ),
         "",
     )
-    added: list[Added] = []
-    number = 0
-    for line in f"@@{body}".splitlines():
-        if hunk := HUNK.match(line):
-            number = int(hunk.group(1))
-        elif line.startswith("+"):
-            added.append(Added(path, number, line[1:]))
-            number += 1
-    return FrozenList(added)
+    return FrozenList(
+        Added(path=path, number=found.number, line=found.line[1:])
+        for found in accumulate(
+            f"@@{body}".splitlines(),
+            numbered,
+            initial=Numbered(line="", number=0),
+        )
+        if found.line.startswith("+")
+    )
 
 
 def added_lines(diff: str) -> FrozenList[Added]:
@@ -67,16 +95,20 @@ def added_lines(diff: str) -> FrozenList[Added]:
 
 
 def changed_numbers(diff: str) -> FrozenOrderedDict[str, FrozenOrderedSet[int]]:
-    changed: dict[str, list[int]] = {}
-    for added in added_lines(diff):
-        changed.setdefault(added.path, []).append(added.number)
+    added = added_lines(diff)
     return FrozenOrderedDict(
-        (path, FrozenOrderedSet(numbers)) for path, numbers in changed.items()
+        (
+            path,
+            FrozenOrderedSet(
+                line.number for line in added if line.path == path
+            ),
+        )
+        for path in FrozenOrderedSet(line.path for line in added)
     )
 
 
 def doc_findings(
-    path: str, text: str, numbers: FrozenOrderedSet[int]
+    text: str, *, path: str, numbers: OrderedSet[int]
 ) -> FrozenList[str]:
     document = parse(text)
     non_prose = document.non_prose_lines()
@@ -85,7 +117,7 @@ def doc_findings(
         for number, line in enumerate(document.lines, 1)
         if number in numbers
         for finding in line_findings(
-            f"{path}:{number}", line, prose=number not in non_prose
+            line, where=f"{path}:{number}", prose=number not in non_prose
         )
     )
 
@@ -99,7 +131,7 @@ def reported(found: Sequence[str]) -> FrozenList[str]:
 
 
 def changed_docs(
-    diff: str, untracked: Mapping[str, str]
+    diff: str, *, untracked: Mapping[str, str]
 ) -> FrozenOrderedDict[str, FrozenOrderedSet[int]]:
     return FrozenOrderedDict({
         **changed_numbers(diff),

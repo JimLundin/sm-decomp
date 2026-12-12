@@ -1,13 +1,15 @@
 import sys
 from pathlib import Path
+from typing import final
 lazy from collections.abc import Sequence
 
-from std.collections import FrozenList
+from std.collections import FrozenList, FrozenOrderedDict
 
 from sm_tools.lane.core.prereview import changed_docs, doc_findings, reported
 from sm_tools.shell.process import git
 
 
+@final
 class GitError(Exception):
     def __init__(self, arguments: Sequence[str], stderr: str) -> None:
         super().__init__(f"git {' '.join(arguments)} failed: {stderr.strip()}")
@@ -20,7 +22,7 @@ def read(*arguments: str, cwd: Path) -> str:
     return done.stdout
 
 
-def findings(root: Path, base: str) -> FrozenList[str]:
+def findings(root: Path, *, base: str) -> FrozenList[str]:
     left = read("merge-base", base, "HEAD", cwd=root).strip()
     diff = read(
         "diff",
@@ -37,12 +39,17 @@ def findings(root: Path, base: str) -> FrozenList[str]:
         "ls-files", "-o", "--exclude-standard", "--", "*.md", cwd=root
     ).splitlines()
     changed = changed_docs(
-        diff, {path: (root / path).read_text() for path in untracked}
+        diff,
+        untracked=FrozenOrderedDict(
+            (path, (root / path).read_text()) for path in untracked
+        ),
     )
     return FrozenList(
         finding
         for path, numbers in changed.items()
-        for finding in doc_findings(path, (root / path).read_text(), numbers)
+        for finding in doc_findings(
+            (root / path).read_text(), path=path, numbers=numbers
+        )
     )
 
 
@@ -52,12 +59,11 @@ def run(arguments: Sequence[str]) -> int:
         root = Path(
             read("rev-parse", "--show-toplevel", cwd=Path.cwd()).strip()
         )
-        found = findings(root, base)
+        found = findings(root, base=base)
     except GitError as error:
-        print(f"prereview: {error}", file=sys.stderr)
+        _ = sys.stderr.write(f"prereview: {error}\n")
         return 2
-    for line in reported(found):
-        print(line)
+    _ = sys.stdout.writelines(f"{line}\n" for line in reported(found))
     return 1 if found else 0
 
 

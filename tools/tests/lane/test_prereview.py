@@ -17,14 +17,14 @@ FIXTURE = FrozenList((
 
 
 def test_a_dash_is_refused() -> None:
-    assert line_findings("a.md:1", "one — two") == ("a.md:1: a dash",)
-    assert line_findings("a.md:1", "1\u20132") == ("a.md:1: a dash",)
-    assert line_findings("a.md:1", "a plain - hyphen") == ()
+    assert line_findings("one — two", where="a.md:1") == ("a.md:1: a dash",)
+    assert line_findings("1\u20132", where="a.md:1") == ("a.md:1: a dash",)
+    assert line_findings("a plain - hyphen", where="a.md:1") == ()
 
 
 def test_a_line_over_100_columns_is_refused() -> None:
-    assert line_findings("a.md:3", "x" * 100) == ()
-    assert line_findings("a.md:3", "x" * 101) == (
+    assert line_findings("x" * 100, where="a.md:3") == ()
+    assert line_findings("x" * 101, where="a.md:3") == (
         "a.md:3: 101 columns, over 100",
     )
 
@@ -39,9 +39,11 @@ def test_table_rows_and_link_only_lines_may_be_long() -> None:
         f"<{url}>",
         f"[ref]: {url}",
     )
-    assert [line for line in lines if line_findings("a.md:1", line)] == []
+    assert [line for line in lines if line_findings(line, where="a.md:1")] == []
     for prefix in ("See ", "# ", "> "):
-        assert len(line_findings("a.md:1", f"{prefix}[{LONG}]({url})")) == 1
+        assert (
+            len(line_findings(f"{prefix}[{LONG}]({url})", where="a.md:1")) == 1
+        )
 
 
 def test_only_added_lines_are_read_with_their_new_numbers() -> None:
@@ -50,9 +52,9 @@ def test_only_added_lines_are_read_with_their_new_numbers() -> None:
         "+four\n+five\n@@ -9 +11 @@\n-old\n+eleven\n"
     )
     assert added_lines(diff) == (
-        Added("d.md", 4, "four"),
-        Added("d.md", 5, "five"),
-        Added("d.md", 11, "eleven"),
+        Added(path="d.md", number=4, line="four"),
+        Added(path="d.md", number=5, line="five"),
+        Added(path="d.md", number=11, line="eleven"),
     )
 
 
@@ -63,8 +65,8 @@ def test_an_added_line_that_looks_like_a_header_is_an_added_line() -> None:
         "--- a/gone.rs\n+++ /dev/null\n@@ -1 +0,0 @@\n-x\n"
     )
     assert added_lines(diff) == (
-        Added("a.rs", 3, "new"),
-        Added("a.rs", 4, "+++ looks like a header"),
+        Added(path="a.rs", number=3, line="new"),
+        Added(path="a.rs", number=4, line="+++ looks like a header"),
     )
 
 
@@ -96,14 +98,14 @@ def append(path: Path, text: str) -> None:
 
 def test_what_main_holds_is_not_the_branch_s_finding(repo: Path) -> None:
     commit(repo, "lane: nothing changes [exact]")
-    assert findings(repo, "main") == ()
+    assert findings(repo, base="main") == ()
 
 
 def test_the_branch_s_changed_lines_are_refused(repo: Path) -> None:
     append(repo / "docs/a.md", f"New {LONG}{LONG}\n")
     commit(repo, "lane: a title [exact]")
     _ = (repo / "docs/new.md").write_text("Untracked \u2013 range.\n")
-    assert sorted(findings(repo, "main")) == sorted((
+    assert sorted(findings(repo, base="main")) == sorted((
         "docs/a.md:3: 254 columns, over 100",
         "docs/new.md:1: a dash",
     ))
@@ -113,7 +115,9 @@ def test_a_renamed_file_counts_only_its_edited_lines(repo: Path) -> None:
     _ = (repo / "docs/a.md").rename(repo / "docs/moved.md")
     append(repo / "docs/moved.md", f"New {LONG}{LONG}\n")
     commit(repo, "lane: a.md moves [exact]")
-    assert findings(repo, "main") == ("docs/moved.md:3: 254 columns, over 100",)
+    assert findings(repo, base="main") == (
+        "docs/moved.md:3: 254 columns, over 100",
+    )
 
 
 def test_long_lines_in_code_blocks_and_front_matter_may_stay(
@@ -123,7 +127,9 @@ def test_long_lines_in_code_blocks_and_front_matter_may_stay(
         f"---\ndescription: {LONG}{LONG}\n---\n```\n{LONG}{LONG}\n```\n{LONG}{LONG}\n"
     )
     commit(repo, "lane: c.md [exact]")
-    assert findings(repo, "main") == ("docs/c.md:7: 250 columns, over 100",)
+    assert findings(repo, base="main") == (
+        "docs/c.md:7: 250 columns, over 100",
+    )
 
 
 def test_a_git_failure_is_a_clear_error(
