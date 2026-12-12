@@ -1,0 +1,1 @@
+python lint tools/src/sm_tools/ci/core/replay_data.py::ASSET
