@@ -1,0 +1,1 @@
+python lint tools/tests/ci/test_engine_size.py::test_built_in_type_methods_count_as_core_and_unmangled_symbols_as_other

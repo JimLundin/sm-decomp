@@ -1,0 +1,1 @@
+python lint tools/tests/faults/test_check_mutants.py::SharedBuild

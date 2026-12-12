@@ -1,0 +1,1 @@
+python lint tools/tests/cleanroom/test_launch.py::test_a_session_without_scans_has_a_quiet_summary
