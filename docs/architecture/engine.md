@@ -9,10 +9,9 @@ work is planned by mechanism.
 Jim approved these designs on 2026-11-30, within the runtime pack rule of
 [§3](#3-looks-and-sounds-load-at-runtime). Their proposals are the design reviews under the
 [#1170](https://github.com/JimLundin/sm-decomp/issues/1170) umbrella. A mechanism marked
-**planned** is approved and not on `main` yet; its issue builds it. Paths marked (planned) don't
-exist yet. The mechanisms on `main` are [MECHANISMS](../cleanroom/MECHANISMS.md), which every
-implementer's export carries; the round that lands a planned one adds its row there, and its
-entry here becomes landed.
+**planned** is approved and not on `main` yet; its issue builds it. The mechanisms on `main` are
+[MECHANISMS](../cleanroom/MECHANISMS.md), which every implementer's export carries; the round
+that lands a planned one adds its row there, and its entry here becomes landed.
 
 ## 1. How a spec and a change use this list
 
@@ -131,12 +130,12 @@ slope cell holds its resolved `TerrainGeometry` and its flag. Checkpoints keep t
   code for the station, and four more slot stores: the blocks' places, the effect slots, the
   colour effects' places and the missile exhaust. About -530 lines.
 - **Open:** whether a new actor takes the lowest free slot or goes after the last one. The
-  observer settles it in docs/behaviours/actor-slots.md (planned) before the first Zebes enemy
+  observer settles it in a new docs/behaviours/actor-slots.md before the first Zebes enemy
   round.
 
 ### Phase tables: `types::phase` (#1175)
 
-- **Lives in** crates/clean/types/src/phase.rs (planned), beside `types::program`. A boss's rows
+- **Will live in** crates/clean/types/src/phase.rs, beside `types::program`. A boss's rows
   are constants in its own crate.
 - **Holds** a `Chain` of `Row<C>`: what each phase plays and its `Exit` (after a count, when a
   condition holds, when its program or motion ends, or at a hand-over to concrete physics).
@@ -146,7 +145,7 @@ slope cell holds its resolved `TerrainGeometry` and its flag. Checkpoints keep t
 
 ### Sound cues: `CueKey` and the cue bank (#1173)
 
-- **Lives in** crates/clean/types/src/cue.rs (planned) for `CueKey`, `Offer` and the registry
+- **Will live in** crates/clean/types/src/cue.rs for `CueKey`, `Offer` and the registry
   of cue names, and `sound::audio` for the bank's `CueRow`: a cue's group, protection and clip.
 - **Holds** one key per cue and one bank row per key. A producer offers a cue with its allowance;
   a cue the bank lacks joins no queue.
@@ -172,9 +171,8 @@ slope cell holds its resolved `TerrainGeometry` and its flag. Checkpoints keep t
 
 ### Her dress and the medium: `Dress` and `Felt` (#1172)
 
-- **Lives in** crates/clean/types/src/dress.rs (planned) and
-  crates/clean/types/src/medium.rs (planned). The observer's entries `HerDress` and
-  `FeltMedium` go in docs/behaviours/samus-dress.md (planned).
+- **Will live in** crates/clean/types/src/dress.rs and crates/clean/types/src/medium.rs. The
+  observer's entries `HerDress` and `FeltMedium` go in a new docs/behaviours/samus-dress.md.
 - **Holds** `Dress::of`, her suit and spin from her items, and `Felt::of`, the medium as her suit
   feels it: air, or a liquid felt bare or shielded.
 - **Replaces** four suit types and five places that work out the suit, the spin kind written four
@@ -240,7 +238,7 @@ trailing bytes, an incomplete value, an unknown tag or boolean byte, and a type'
 
 ### The world state: `World` (#1193)
 
-- **Lives in** `crates/game/src/world.rs` (planned).
+- **Lives in** `crates/game/src/world.rs`.
 - **Holds** every domain's State as one optional field each, the game's mode, and the selection
   of systems a case admits.
 - **Replaces** `Scope`, `ProductionSeed`, `AdvanceInput`, `ProductionOutputs`, `OwnedState`,

@@ -3,18 +3,9 @@ from pathlib import Path
 lazy from collections.abc import Sequence
 
 from checks.runtime.git import git
-from ordered.types import FrozenList, FrozenOrderedSet
+from ordered.types import FrozenList
 
-from sm_tools.lane.core.prereview import (
-    DOCS,
-    backticked_paths,
-    changed_docs,
-    doc_findings,
-    is_doc,
-    path_findings,
-    reported,
-    top_names,
-)
+from sm_tools.lane.core.prereview import changed_docs, doc_findings, reported
 
 
 class GitError(Exception):
@@ -27,24 +18,6 @@ def read(*arguments: str, cwd: Path) -> str:
     if done.returncode != 0:
         raise GitError(arguments, done.stderr)
     return done.stdout
-
-
-def missing(root: Path, paths: Sequence[str]) -> FrozenList[str]:
-    candidates = sorted(
-        path for path in FrozenOrderedSet(paths) if not (root / path).exists()
-    )
-    if not candidates:
-        return FrozenList()
-    ignored = git(
-        str(root), "check-ignore", "--no-index", "--", *candidates
-    ).stdout.split()
-    return FrozenList(path for path in candidates if path not in ignored)
-
-
-def mentions(root: Path, doc: str, top: Sequence[str]) -> FrozenList[str]:
-    found = backticked_paths((root / doc).read_text(), top)
-    absent = missing(root, FrozenList(mention.path for mention in found))
-    return path_findings(doc, found, absent)
 
 
 def findings(root: Path, base: str) -> FrozenList[str]:
@@ -66,30 +39,11 @@ def findings(root: Path, base: str) -> FrozenList[str]:
     changed = changed_docs(
         diff, {path: (root / path).read_text() for path in untracked}
     )
-    top = FrozenList(
-        top_names(
-            read("ls-files", cwd=root),
-            read("ls-tree", "--name-only", left, cwd=root),
-        )
+    return FrozenList(
+        finding
+        for path, numbers in changed.items()
+        for finding in doc_findings(path, (root / path).read_text(), numbers)
     )
-    docs = read(
-        "ls-files", "-co", "--exclude-standard", "--", *DOCS, cwd=root
-    ).splitlines()
-    return FrozenList((
-        *(
-            finding
-            for path, numbers in changed.items()
-            for finding in doc_findings(
-                path, (root / path).read_text(), numbers
-            )
-        ),
-        *(
-            finding
-            for doc in docs
-            if is_doc(doc) and (root / doc).is_file()
-            for finding in mentions(root, doc, top)
-        ),
-    ))
 
 
 def run(arguments: Sequence[str]) -> int:

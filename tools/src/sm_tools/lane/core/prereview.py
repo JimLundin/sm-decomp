@@ -1,6 +1,5 @@
 import re
 from dataclasses import dataclass
-from pathlib import PurePosixPath
 lazy from collections.abc import Mapping, Sequence
 
 from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
@@ -9,27 +8,8 @@ from sm_tools.repository.core.markdown import link_only, parse
 
 DASHES = FrozenList(("\u2014", "\u2013"))
 MAX_COLUMNS = 100
-DOCS = FrozenList(("docs", "AGENTS.md", "README.md", ".agents"))
-EXTENSIONS = FrozenOrderedSet((
-    ".md",
-    ".rs",
-    ".py",
-    ".sh",
-    ".toml",
-    ".yml",
-    ".yaml",
-    ".txt",
-    ".awk",
-    ".lua",
-    ".csv",
-    ".lock",
-))
-NOT_A_PATH = re.compile(r"[$*?<>{}\[\]~]|://")
 HUNK = re.compile(r"@@ -\S+ \+(\d+)")
 SECTION = re.compile(r"^diff --git ", re.MULTILINE)
-HINT = ", or write (planned) after the span when a later task makes it"
-TRAILING = re.compile(r"(?:'s|[.,;)'\"])+$")
-ANCHOR = re.compile(r"[:#]")
 
 
 @dataclass(frozen=True, slots=True)
@@ -37,12 +17,6 @@ class Added:
     path: str
     number: int
     line: str
-
-
-@dataclass(frozen=True, slots=True)
-class Mention:
-    number: int
-    path: str
 
 
 def line_findings(
@@ -92,37 +66,6 @@ def added_lines(diff: str) -> FrozenList[Added]:
     )
 
 
-def span_path(token: str, top: Sequence[str]) -> str | None:
-    stripped = TRAILING.sub("", token.lstrip("'\""))
-    anchored, *_ = ANCHOR.split(stripped, maxsplit=1)
-    path = anchored.rstrip("/")
-    if NOT_A_PATH.search(token) or leading(path) not in top:
-        return None
-    if "/" in path or PurePosixPath(path).suffix in EXTENSIONS:
-        return path
-    return None
-
-
-def backticked_paths(text: str, top: Sequence[str]) -> FrozenList[Mention]:
-    return FrozenList(
-        Mention(span.line, path)
-        for span in parse(text).code_spans()
-        if not span.following.lstrip().startswith("(planned)")
-        for token in span.text.split()
-        if (path := span_path(token, top)) is not None
-    )
-
-
-def path_findings(
-    doc: str, found: Sequence[Mention], absent: Sequence[str]
-) -> FrozenList[str]:
-    return FrozenList(
-        f"{doc}:{mention.number}: `{mention.path}` does not exist{HINT}"
-        for mention in found
-        if mention.path in absent
-    )
-
-
 def changed_numbers(diff: str) -> FrozenOrderedDict[str, FrozenOrderedSet[int]]:
     changed: dict[str, list[int]] = {}
     for added in added_lines(diff):
@@ -147,24 +90,8 @@ def doc_findings(
     )
 
 
-def leading(path: str) -> str:
-    name, _, _ = path.partition("/")
-    return name
-
-
 def all_lines(text: str) -> FrozenOrderedSet[int]:
     return FrozenOrderedSet(range(1, len(text.splitlines()) + 1))
-
-
-def top_names(tracked: str, at_base: str) -> FrozenOrderedSet[str]:
-    return FrozenOrderedSet((
-        *(leading(path) for path in tracked.splitlines()),
-        *at_base.splitlines(),
-    ))
-
-
-def is_doc(path: str) -> bool:
-    return path.endswith(".md")
 
 
 def reported(found: Sequence[str]) -> FrozenList[str]:

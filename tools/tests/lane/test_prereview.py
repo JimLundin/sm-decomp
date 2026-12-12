@@ -4,18 +4,9 @@ import pytest
 from checks.runtime.git import git
 from ordered.types import FrozenList
 
-from sm_tools.lane.core.prereview import (
-    HINT,
-    Added,
-    Mention,
-    added_lines,
-    backticked_paths,
-    line_findings,
-    path_findings,
-)
+from sm_tools.lane.core.prereview import Added, added_lines, line_findings
 from sm_tools.lane.shell.prereview import findings, run
 
-TOP = FrozenList(("docs", "tools", "AGENTS.md"))
 LONG = "word " * 25
 FIXTURE = FrozenList((
     "-c",
@@ -23,10 +14,6 @@ FIXTURE = FrozenList((
     "-c",
     "user.email=fixture@invalid",
 ))
-
-
-def paths(text: str) -> FrozenList[str]:
-    return FrozenList(mention.path for mention in backticked_paths(text, TOP))
 
 
 def test_a_dash_is_refused() -> None:
@@ -81,108 +68,11 @@ def test_an_added_line_that_looks_like_a_header_is_an_added_line() -> None:
     )
 
 
-def test_repository_paths_are_read_from_spans_and_commands() -> None:
-    text = (
-        "Run `bash tools/a.sh --x` and read `docs/b.md#part`, `AGENTS.md`,"
-        " `tools/c.rs:12`, `docs/d/`."
-    )
-    assert paths(text) == (
-        "tools/a.sh",
-        "docs/b.md",
-        "AGENTS.md",
-        "tools/c.rs",
-        "docs/d",
-    )
-
-
-def test_placeholders_globs_temp_and_urls_are_not_paths() -> None:
-    text = (
-        "`$TEMP/docs/x` `docs/*.md` `docs/<name>.md` `docs/{a,b}`"
-        " `https://docs/x` `~/docs/x`"
-    )
-    assert paths(text) == ()
-
-
-def test_words_outside_the_repository_top_are_not_paths() -> None:
-    text = "`origin/main` `gate.sh` `crates/x.rs` `docs` `ridley/flyby`"
-    assert paths(text) == ()
-
-
-def test_fenced_blocks_are_skipped() -> None:
-    assert paths("```sh\necho `tools/x.sh`\n```\n`tools/y.sh`\n") == (
-        "tools/y.sh",
-    )
-
-
-def test_front_matter_and_tilde_fences_are_skipped() -> None:
-    text = (
-        "---\nname: `tools/x.sh`\n---\n~~~\n`tools/y.sh`\n```\n`tools/z.sh`\n"
-        "~~~\n`tools/w.sh`\n"
-    )
-    assert backticked_paths(text, TOP) == (Mention(9, "tools/w.sh"),)
-
-
-def test_markdown_spans_keep_their_source_lines() -> None:
-    text = (
-        r"- A paragraph with an escaped \`tools/literal.sh\`"
-        "\n"
-        "  then ``tools/continued.sh`` and `tools/later.sh` (planned).\n"
-        "\n"
-        "  ````sh\n"
-        "  ```\n"
-        "  echo `tools/example.sh`\n"
-        "  ````\n"
-        "\n"
-        "| Example |\n"
-        "| --- |\n"
-        "| `tools/table.sh` |\n"
-        "\n"
-        "![Example\n"
-        " `tools/alt.sh`](image.png) and [`tools/link.sh`](page.md).\n"
-        "\n"
-        "<details>\n"
-        "<summary>`tools/details.sh`</summary>\n"
-        "</details>\n"
-    )
-    assert backticked_paths(text, TOP) == (
-        Mention(2, "tools/continued.sh"),
-        Mention(11, "tools/table.sh"),
-        Mention(14, "tools/alt.sh"),
-        Mention(14, "tools/link.sh"),
-        Mention(17, "tools/details.sh"),
-    )
-
-
-def test_quotes_and_possessives_are_stripped() -> None:
-    assert paths("`tools/a.sh's` `'tools/b.sh'` `\"docs/c.md\".`") == (
-        "tools/a.sh",
-        "tools/b.sh",
-        "docs/c.md",
-    )
-
-
-def test_a_path_marked_planned_is_not_read() -> None:
-    text = "`tools/later.py` (planned) and `tools/now.py`(planned), `tools/here.py`"
-    assert paths(text) == ("tools/here.py",)
-
-
-def test_a_missing_path_is_refused_with_its_line() -> None:
-    found = backticked_paths("`tools/here.sh`\nsee `tools/gone.sh`\n", TOP)
-    assert path_findings("docs/a.md", found, ("tools/gone.sh",)) == (
-        "docs/a.md:2: `tools/gone.sh` does not exist" + HINT,
-    )
-    alone = backticked_paths("`tools/gone.sh`\n", TOP)
-    assert path_findings("docs/a.md", alone, ()) == ()
-
-
 @pytest.fixture
 def repo(tmp_path: Path) -> Path:
     (tmp_path / "docs").mkdir()
-    (tmp_path / "tools").mkdir()
-    _ = (tmp_path / ".gitignore").write_text("/tools/*.inputs\n")
-    _ = (tmp_path / "tools/run.sh").write_text("")
     _ = (tmp_path / "docs/a.md").write_text(
-        f"Old {LONG}{LONG}line — kept.\nRun `tools/run.sh`.\n"
+        f"Old {LONG}{LONG}line — kept.\nRun it.\n"
     )
     git(str(tmp_path), "init", "-q", "-b", "main").check_returncode()
     commit(tmp_path, "base: an invented tree")
@@ -249,14 +139,3 @@ def test_a_git_failure_is_a_clear_error(
         r"prereview: git merge-base no-such-base HEAD failed: "
     )
     assert "Traceback" not in err
-
-
-def test_a_removed_file_a_doc_names_is_refused_unless_ignored(
-    repo: Path,
-) -> None:
-    (repo / "tools/run.sh").unlink()
-    _ = (repo / "docs/b.md").write_text("Read `tools/any.inputs`.\n")
-    commit(repo, "lane: run.sh is gone [exact]")
-    assert findings(repo, "main") == (
-        "docs/a.md:2: `tools/run.sh` does not exist" + HINT,
-    )
