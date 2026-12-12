@@ -7,11 +7,14 @@ import sys
 import tempfile
 import time
 from collections import Counter
+from functools import partial
 from pathlib import Path
 lazy from collections.abc import Generator, Iterator, Mapping, Sequence
 
 from checks.runtime.git import git
 from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.result import Err, Ok, each, partitioned
+lazy from std.result import Result
 
 from sm_tools.ci.shell.mtimes import date_since
 from sm_tools.lane.core.land import LandingError, gated
@@ -561,11 +564,6 @@ def show_standards(top: Path) -> int:
     return 0
 
 
-class ClaimError(Exception):
-    def __init__(self, message: str) -> None:
-        super().__init__(message)
-
-
 def home_environment() -> dict[str, str] | None:
     if os.environ.get("GH_TOKEN"):
         return None
@@ -583,7 +581,9 @@ def home_environment() -> dict[str, str] | None:
     return {**os.environ, "GH_TOKEN": token} if token else None
 
 
-def home(command: Sequence[str], environment: Mapping[str, str] | None) -> None:
+def home(
+    command: Sequence[str], *, environment: Mapping[str, str] | None
+) -> Result[None, str]:
     named = " ".join(command[:3])
     try:
         done = subprocess.run(
@@ -595,31 +595,33 @@ def home(command: Sequence[str], environment: Mapping[str, str] | None) -> None:
             timeout=GH_SECONDS,
             check=False,
         )
-    except subprocess.TimeoutExpired as error:
-        message = f"{named} timed out after {GH_SECONDS} s"
-        raise ClaimError(message) from error
+    except subprocess.TimeoutExpired:
+        return Err(f"{named} timed out after {GH_SECONDS} s")
     except OSError as error:
-        message = f"{named} could not start: {error}"
-        raise ClaimError(message) from error
+        return Err(f"{named} could not start: {error}")
     if done.returncode:
         said = done.stderr + done.stdout
-        message = f"{named}: {' '.join(said.split())}"
-        raise ClaimError(message)
+        return Err(f"{named}: {' '.join(said.split())}")
+    return Ok(None)
+
+
+def claim(
+    number: int, environment: Mapping[str, str] | None
+) -> Result[int, str]:
+    ran = each(partial(home, environment=environment))(claim_commands(number))
+    match ran:
+        case Ok():
+            print(claimed(number))
+            return Ok(number)
+        case Err(reason):
+            print(claim_failed(number, reason), file=sys.stderr)
+            return Err(reason)
 
 
 def claim_all(issues: Sequence[int]) -> bool:
     environment = home_environment()
-    failed = False
-    for number in issues:
-        try:
-            for command in claim_commands(number):
-                home(command, environment)
-        except ClaimError as error:
-            print(claim_failed(number, str(error)), file=sys.stderr)
-            failed = True
-        else:
-            print(claimed(number))
-    return not failed
+    claims = FrozenList(claim(number, environment) for number in issues)
+    return not partitioned(claims).errors
 
 
 PRUNE_FLAGS = FrozenList(((), ("--dry-run",)))
