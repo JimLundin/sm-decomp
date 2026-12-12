@@ -1,8 +1,9 @@
 from hashlib import sha256
-from typing import Final
+from typing import Final, final
 lazy from collections.abc import Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.record import record
 from std.result import Err, Ok, Result, collected
 
 DESCRIPTION: Final = (
@@ -36,6 +37,13 @@ BK2_STATE_MEMBERS: Final = FrozenOrderedSet(("Core.bin", "SaveRAM.bin"))
 BK2_INPUT: Final = "Input Log.txt"
 BK2_SYSTEM: Final = FrozenOrderedSet(("Reset", "Power"))
 RELEASED: Final = FrozenOrderedSet((".", " "))
+
+
+@final
+@record
+class Slot:
+    value: str
+    name: str
 
 
 def is_lsmv(names: Sequence[str]) -> bool:
@@ -103,11 +111,19 @@ def lsmv_word(line: str, *, number: int) -> Result[int, ValueError]:
                 f"LSMV line {number}: unsupported reset, subframe or controller"
             )
         )
+    slots = FrozenList(
+        map(
+            lambda value, name: Slot(value=value, name=name),
+            pad,
+            LSMV_BUTTONS,
+            strict=True,
+        )
+    )
     invalid = next(
         (
-            pad[index]
-            for index, button in enumerate(LSMV_BUTTONS)
-            if is_invalid_lsmv(pad[index], button=button)
+            each.value
+            for each in slots
+            if is_invalid_lsmv(each.value, button=each.name)
         ),
         None,
     )
@@ -119,8 +135,8 @@ def lsmv_word(line: str, *, number: int) -> Result[int, ValueError]:
         combined(
             FrozenList(
                 0x8000 >> index
-                for index, button in enumerate(LSMV_BUTTONS)
-                if pad[index] == button
+                for index, each in enumerate(slots)
+                if each.value == each.name
             )
         )
     )
@@ -135,8 +151,12 @@ def bk2_word(
 ) -> Result[int, ValueError]:
     return (
         collected(
-            bk2_group(group, field=fields[index])
-            for index, group in enumerate(groups)
+            map(
+                lambda group, field: bk2_group(group, field=field),
+                groups,
+                fields,
+                strict=True,
+            )
         )
         >> combined
     )
@@ -147,9 +167,14 @@ def bk2_group(group: Sequence[str], *, field: str) -> Result[int, ValueError]:
         return Err(ValueError("invalid BK2 button group"))
     return (
         collected(
-            pressed_bit(name)
-            for index, name in enumerate(group)
-            if field[index] not in RELEASED
+            pressed_bit(each.name)
+            for each in map(
+                lambda value, name: Slot(value=value, name=name),
+                field,
+                group,
+                strict=True,
+            )
+            if each.value not in RELEASED
         )
         >> combined
     )

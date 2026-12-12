@@ -65,12 +65,15 @@ class GitHub(Protocol):
     def milestone(self, number: int) -> str: ...
 
 
-class Checks(Protocol):
-    def __call__(self, worktree: Path, /, *, base: str) -> Proof: ...
+@final
+@record
+class Revision:
+    worktree: Path
+    base: str
 
 
-class Volume(Protocol):
-    def __call__(self, worktree: Path, /, *, base: str) -> str: ...
+type Checks = Callable[[Revision], Proof]
+type Volume = Callable[[Revision], str]
 
 
 def say(text: str, *, end: str = "\n") -> None:
@@ -308,10 +311,10 @@ def prove(landing: Landing, *, commands: Sequence[Sequence[str]]) -> str:
     return output(landing.worktree, "rev-parse", "HEAD")
 
 
-def engine_volume(worktree: Path, *, base: str) -> str:
+def engine_volume(revision: Revision) -> str:
     done = subprocess.run(
-        (*VOLUME, base),
-        cwd=worktree,
+        (*VOLUME, revision.base),
+        cwd=revision.worktree,
         capture_output=True,
         text=True,
         check=False,
@@ -333,7 +336,7 @@ def body_text(body_file: Path) -> str:
 def engine_change(
     landing: Landing, *, volume: Volume, revision: str
 ) -> tuple[str, int]:
-    measured = volume(landing.worktree, base=revision)
+    measured = volume(Revision(worktree=landing.worktree, base=revision))
     grown = change(measured)
     if grown is None:
         say(measured, end="")
@@ -606,7 +609,7 @@ def land(
         return
     pick(landing)
     measure(landing, github=github, volume=volume)
-    proof = checks(landing.worktree, base=base(landing))
+    proof = checks(Revision(worktree=landing.worktree, base=base(landing)))
     head = prove(landing, commands=proof.commands)
     say(f"CHECKED {head[:9]} {landing.branch}")
     match landing.body:
@@ -625,10 +628,10 @@ def land(
             clean(landing, target=head, dry_run=False)
 
 
-def checks_in(worktree: Path, *, base: str) -> Proof:
-    match standards(worktree):
+def checks_in(revision: Revision) -> Proof:
+    match standards(revision.worktree):
         case Path() as full:
-            return proving(str(full), base=base)
+            return proving(str(full), base=revision.base)
         case None:
             message = "no standards checkout to run the checks with"
             raise LandingError(message)

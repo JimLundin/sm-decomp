@@ -166,12 +166,12 @@ class Fixture:
             body_file=self.root / "body.md",
         )
 
-        def checks(_worktree: Path, *, base: str) -> Proof:
-            assert base
+        def checks(revision: lane_land.Revision) -> Proof:
+            assert revision.base
             return Proof(commands=chosen.checks)
 
-        def volume(_worktree: Path, *, base: str) -> str:
-            return chosen.running if base == START else chosen.volume
+        def volume(revision: lane_land.Revision) -> str:
+            return chosen.running if revision.base == START else chosen.volume
 
         try:
             lane_land.land(
@@ -657,7 +657,9 @@ def test_landing_runs_then_verifies_the_checks_of_the_pinned_standards(
     _ = (full / "checks/pyproject.toml").write_text("")
     monkeypatch.setenv("STANDARDS", str(full))
 
-    proof = lane_land.checks_in(tmp_path, base="origin/main")
+    proof = lane_land.checks_in(
+        lane_land.Revision(worktree=tmp_path, base="origin/main")
+    )
     pinned = (
         "uv",
         "run",

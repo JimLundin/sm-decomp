@@ -140,7 +140,7 @@ class PlanOrder(NamedTuple):
     rung: int
     frame: int
     capture: str
-    seed_index: int
+    seed: int
     line: str
 
 
@@ -163,7 +163,11 @@ def indexed_seeds(
     keys = FrozenList((seed.capture, seed.index) for seed in seeds)
     first = first_positions(keys)
     match next(
-        (key for position, key in enumerate(keys) if first[key] != position),
+        (
+            key
+            for position, key in enumerate(keys)
+            if first.get(key) != position
+        ),
         None,
     ):
         case (name, index):
@@ -258,7 +262,7 @@ def plan_order(line: str) -> PlanOrder:
                 rung=numeric(rung),
                 frame=numeric(frame),
                 capture=capture,
-                seed_index=numeric(index),
+                seed=numeric(index),
                 line=line,
             )
         case _:
@@ -268,7 +272,7 @@ def plan_order(line: str) -> PlanOrder:
                 rung=0,
                 frame=0,
                 capture="",
-                seed_index=0,
+                seed=0,
                 line=line,
             )
 
@@ -611,8 +615,15 @@ def seed_refusal(
 def differing_bytes(wram: bytes, *, captured: bytes) -> int:
     return sum(
         1
-        for offset in range(min(len(wram), len(captured)))
-        if wram[offset] != captured[offset] and offset not in STACK
+        for offset, differs in enumerate(
+            map(
+                lambda one, other: differ(one, other=other),
+                wram,
+                captured,
+                strict=False,
+            )
+        )
+        if differs and offset not in STACK
     )
 
 
@@ -716,7 +727,7 @@ def recut_lines(plan_text: str) -> FrozenOrderedDict[tuple[str, str], str]:
     return FrozenOrderedDict(
         (key, line)
         for position, (key, line) in enumerate(found)
-        if first[key] == position
+        if first.get(key) == position
     )
 
 
@@ -814,3 +825,7 @@ def phase_steps(phase: str) -> Result[FrozenList[str], ValueError]:
             return Err(ValueError(f"unknown phase {phase}"))
         case steps:
             return Ok(steps)
+
+
+def differ(one: int, *, other: int) -> bool:
+    return one != other

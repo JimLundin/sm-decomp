@@ -1,6 +1,6 @@
 import re
 from hashlib import sha256
-from itertools import accumulate
+from itertools import accumulate, islice
 from json import dumps
 from pathlib import PurePath, PurePosixPath
 from re import MULTILINE, Pattern, escape
@@ -120,6 +120,13 @@ class Replay:
 
 @final
 @record
+class Fenced:
+    line: str
+    fences: int
+
+
+@final
+@record
 class Logged[V]:
     value: V
     lines: FrozenList[str]
@@ -194,20 +201,28 @@ def manifest(
 
 
 def catalogue_entries(spec: str) -> Iterator[str]:
-    lines = FrozenList(line.strip() for line in spec.splitlines())
-    fences = FrozenList(
-        accumulate((int(line.startswith(FENCE)) for line in lines), initial=0)
+    lines = (line.strip() for line in spec.splitlines())
+    fenced = accumulate(
+        lines,
+        lambda seen, line: after_fences(seen, line=line),
+        initial=Fenced(line="", fences=0),
     )
     return (
         entry.group(1)
-        for index, line in enumerate(lines)
-        if outside_fences(line, fences=fences[index])
-        if (entry := CATALOGUE_ENTRY.fullmatch(line))
+        for each in islice(fenced, 1, None)
+        if outside_fences(each)
+        if (entry := CATALOGUE_ENTRY.fullmatch(each.line))
     )
 
 
-def outside_fences(line: str, *, fences: int) -> bool:
-    return not line.startswith(FENCE) and not fences % 2
+def after_fences(seen: Fenced, *, line: str) -> Fenced:
+    return Fenced(
+        line=line, fences=seen.fences + int(seen.line.startswith(FENCE))
+    )
+
+
+def outside_fences(fenced: Fenced) -> bool:
+    return not fenced.line.startswith(FENCE) and not fenced.fences % 2
 
 
 def catalogue_rules(

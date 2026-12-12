@@ -85,9 +85,7 @@ def reviewed_job(
         "SM_PLAYED": " ".join(selectors),
     })
 
-    def reviewed(
-        paths: Mapping[BuildRequest, Path], _scratch: Path
-    ) -> JobResult:
+    def reviewed(paths: Mapping[BuildRequest, Path]) -> JobResult:
         status, text = output(
             (
                 artifact(paths, request=request),
@@ -106,7 +104,11 @@ def reviewed_job(
             return JobResult("incomplete")
         return JobResult("passed" if result.passed else "failed")
 
-    return Job("reviewed", FrozenList((request,)), reviewed)
+    return Job(
+        "reviewed",
+        FrozenList((request,)),
+        lambda paths, _scratch: reviewed(paths),
+    )
 
 
 def diagnostic_job(
@@ -134,9 +136,7 @@ def diagnostic_job(
         environment.get("SM_LOCK", ""),
     )
 
-    def diagnostic(
-        paths: Mapping[BuildRequest, Path], _scratch: Path
-    ) -> JobResult:
+    def diagnostic(paths: Mapping[BuildRequest, Path]) -> JobResult:
         status, _ = output(
             (artifact(paths, request=request), *arguments),
             checkout=root,
@@ -144,7 +144,11 @@ def diagnostic_job(
         )
         return JobResult("failed" if status else "passed")
 
-    return Job(f"diagnostic {selector}", FrozenList((request,)), diagnostic)
+    return Job(
+        f"diagnostic {selector}",
+        FrozenList((request,)),
+        lambda paths, _scratch: diagnostic(paths),
+    )
 
 
 def played_jobs(

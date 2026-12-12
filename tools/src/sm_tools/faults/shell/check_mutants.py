@@ -19,7 +19,7 @@ from pathlib import Path, PurePosixPath
 from signal import SIGABRT, SIGBUS, SIGFPE, SIGILL, SIGSEGV
 from time import perf_counter
 from tomllib import loads
-from typing import Annotated, Final, Literal, NotRequired, TypedDict, final
+from typing import Annotated, Final, Literal, final
 
 import msgspec
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
@@ -104,36 +104,44 @@ class FaultRow(msgspec.Struct, forbid_unknown_fields=True):
     rule: str | None = None
 
 
-class FaultDocument(TypedDict, extra_items=object):
+@final
+@record
+class FaultDocument:
     fault: Annotated[Sequence[FaultRow], msgspec.Meta(min_length=1)]
-    runtime_callers: NotRequired[
-        Mapping[
-            str,
-            Annotated[
-                Sequence[Annotated[str, msgspec.Meta(min_length=1)]],
-                msgspec.Meta(min_length=1),
-            ],
-        ]
-    ]
+    runtime_callers: Mapping[
+        str,
+        Annotated[
+            Sequence[Annotated[str, msgspec.Meta(min_length=1)]],
+            msgspec.Meta(min_length=1),
+        ],
+    ] = FrozenOrderedDict[str, Sequence[str]]()
 
 
-class ReplayOutcome(TypedDict, extra_items=object):
+@final
+@record
+class ReplayOutcome:
     status: str
 
 
-class ReplayCaseRow(TypedDict, extra_items=object):
+@final
+@record
+class ReplayCaseRow:
     id: str
     outcome: ReplayOutcome
 
 
-class ReplayReceipt(TypedDict, extra_items=object):
+@final
+@record
+class ReplayReceipt:
     format: Literal[1]
     cases: Annotated[
         Sequence[ReplayCaseRow], msgspec.Meta(min_length=1, max_length=1)
     ]
 
 
-class RawReceipt(TypedDict, extra_items=object):
+@final
+@record
+class RawReceipt:
     cases: Sequence[Mapping[str, object]]
 
 
@@ -167,13 +175,11 @@ def fault_manifest(source: str) -> Manifest:
                 case=row.case,
                 rule=row.rule,
             )
-            for row in data["fault"]
+            for row in data.fault
         )
         callers = FrozenOrderedDict(
             (path, FrozenList(names))
-            for path, names in data.get(
-                "runtime_callers", FrozenOrderedDict[str, Sequence[str]]()
-            ).items()
+            for path, names in data.runtime_callers.items()
         )
         return settled(manifest(roster, callers=callers))
     except ValueError as error:
@@ -229,15 +235,15 @@ def receipt_at(output: str, *, prefix: str, case: str) -> Receipt | None:
         return None
     try:
         parsed = loads(output[start:].removeprefix("replay: "))
-        [observed] = msgspec.convert(parsed, type=ReplayReceipt, strict=True)[
-            "cases"
-        ]
-        [raw] = msgspec.convert(parsed, type=RawReceipt, strict=True)["cases"]
+        [observed] = msgspec.convert(
+            parsed, type=ReplayReceipt, strict=True
+        ).cases
+        [raw] = msgspec.convert(parsed, type=RawReceipt, strict=True).cases
     except ValueError:
         return None
-    if observed["id"] != case:
+    if observed.id != case:
         return None
-    return receipt_of(raw, status=observed["outcome"]["status"])
+    return receipt_of(raw, status=observed.outcome.status)
 
 
 def receipt(output: str, *, case: str) -> Receipt | None:
@@ -570,11 +576,15 @@ def check_phase(tree: Path, *, frozen: FrozenInputs, phase: str) -> None:
         raise ValueError(message) from error
 
 
-def until_missing(results: Iterable[Receipt | None]) -> Iterator[Receipt]:
-    for result in results:
-        if result is None:
-            return
-        yield result
+def until_missing(
+    results: Iterator[Receipt | None], *, cases: Iterable[str]
+) -> Iterator[tuple[str, Receipt]]:
+    for case in cases:
+        match next(results, None):
+            case Receipt() as result:
+                yield case, result
+            case _:
+                return
 
 
 def replay_selectable(
@@ -585,10 +595,7 @@ def replay_selectable(
         partial(check_baseline, build, case=case) for case in cases
     )
     with closing(in_order(baseline_jobs, workers=workers)) as results:
-        found = FrozenList(until_missing(results))
-    baselines = FrozenOrderedDict(
-        (cases[index], baseline) for index, baseline in enumerate(found)
-    )
+        baselines = FrozenOrderedDict(until_missing(results, cases=cases))
     check_phase(build.tree, frozen=frozen, phase="baseline phase")
     if unchecked := FrozenList(case for case in cases if case not in baselines):
         first, *_ = unchecked

@@ -19,15 +19,20 @@ def ci_run(text: str, *, head: str) -> WorkflowRun | None:
         message = f"gh run list: {error}"
         raise RunListingError(message) from error
     return next(
-        (
-            WorkflowRun(
-                head=head,
-                status=run["status"],
-                conclusion=run["conclusion"],
-                event=run["event"],
-            )
-            for run in runs
-            if run["headSha"] == head and run["event"] == "pull_request"
-        ),
-        None,
+        filter(None, (pull_request_run(run, head=head) for run in runs)), None
     )
+
+
+def pull_request_run(run: Run, *, head: str) -> WorkflowRun | None:
+    match run:
+        case {
+            "headSha": sha,
+            "status": status,
+            "conclusion": conclusion,
+            "event": "pull_request" as event,
+        } if sha == head:
+            return WorkflowRun(
+                head=head, status=status, conclusion=conclusion, event=event
+            )
+        case _:
+            return None

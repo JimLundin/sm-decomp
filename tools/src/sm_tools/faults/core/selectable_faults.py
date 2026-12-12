@@ -1,5 +1,6 @@
 import re
 from functools import reduce
+from itertools import pairwise
 from pathlib import PurePosixPath
 from typing import Final, final
 lazy from collections.abc import Mapping, Sequence
@@ -59,10 +60,20 @@ class Variant:
 
 
 def shared_prefix(left: bytes, *, right: bytes) -> int:
-    shortest = min(len(left), len(right))
     return next(
-        (index for index in range(shortest) if left[index] != right[index]),
-        shortest,
+        (
+            index
+            for index, differs in enumerate(
+                map(
+                    lambda one, other: differ(one, other=other),
+                    left,
+                    right,
+                    strict=False,
+                )
+            )
+            if differs
+        ),
+        min(len(left), len(right)),
     )
 
 
@@ -204,8 +215,10 @@ def applied(
             reverse=True,
         )
     )
-    boundaries = (len(source), *(edit.start for edit in ordered))
-    if any(edit.end > boundaries[index] for index, edit in enumerate(ordered)):
+    past_end = any(edit.end > len(source) for edit in ordered[:1])
+    if past_end or any(
+        later.end > earlier.start for earlier, later in pairwise(ordered)
+    ):
         return Err(
             ValueError("overlapping Rust function bodies or const callers")
         )
@@ -441,3 +454,7 @@ def check_selector_dependencies(
             )
         case _:
             return Ok(None)
+
+
+def differ(one: int, *, other: int) -> bool:
+    return one != other
