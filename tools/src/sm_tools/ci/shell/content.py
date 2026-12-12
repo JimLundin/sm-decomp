@@ -1,11 +1,11 @@
-import argparse
 import os
 import sys
+from argparse import ArgumentParser
 from typing import Final
 lazy from collections.abc import Mapping, Sequence
 lazy from pathlib import Path
 
-from std.collections import FrozenList
+from std.collections import FrozenList, FrozenOrderedDict
 
 from sm_tools.ci.core.replay_data import no_rom
 from sm_tools.ci.shell.replay_data import check_cache
@@ -33,25 +33,28 @@ NEXTEST: Final = (
 )
 
 
-def content_job(root: Path, environment: Mapping[str, str]) -> Job:
-    def tests(_built: Mapping[BuildRequest, Path], _scratch: Path) -> JobResult:
+def content_job(root: Path, *, environment: Mapping[str, str]) -> Job:
+    def tests(
+        _built: Mapping[BuildRequest, Path], /, *, scratch: Path
+    ) -> JobResult:
+        _ = scratch
         done = process.run(
             NEXTEST, cwd=root, environment=environment, capture_stderr=False
         )
-        return JobResult("failed" if done.status else "passed")
+        return JobResult(outcome="failed" if done.status else "passed")
 
-    return Job("nextest data import", FrozenList(), tests)
+    return Job(name="nextest data import", builds=FrozenList(), run=tests)
 
 
 def run(args: Sequence[str]) -> int:
-    parser = argparse.ArgumentParser(
+    parser = ArgumentParser(
         prog="run content",
         description="Run the content tests with pinned replay data.",
     )
     _ = parser.parse_args(args)
-    environment = dict(os.environ)
+    environment = FrozenOrderedDict(os.environ)
     cache = environment.get("SM_CACHE")
-    if status := check_cache(cache, ROOT):
+    if status := check_cache(cache, root=ROOT):
         return status
     rom = ROOT / environment.get("SM_ROM", "")
     if not rom.is_file():
@@ -59,7 +62,7 @@ def run(args: Sequence[str]) -> int:
         return 3
     receipt = execute(
         "content",
-        (content_job(ROOT, environment),),
+        jobs=(content_job(ROOT, environment=environment),),
         root=ROOT,
         environment=environment,
     )

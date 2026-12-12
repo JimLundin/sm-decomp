@@ -183,7 +183,7 @@ with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as listener:
 def test_the_box_asks_the_relay_for_the_name_scan(tmp_path: Path) -> None:
     path, seen = tmp_path / "api.sock", tmp_path / "request"
     server = (sys.executable, "-I", "-c", SERVER, str(path), str(seen))
-    with process.running(server, tmp_path / "relay.log"):
+    with process.running(server, log=tmp_path / "relay.log"):
         wait_for(path, tmp_path / "relay.log")
         reply = post(path, request_body(FrozenList((ScanFile("a.rs", "x"),))))
     assert reply_body(reply) == "a.rs\t2\t3,7\n"

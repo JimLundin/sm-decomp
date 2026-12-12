@@ -2,13 +2,12 @@ import hashlib
 from itertools import starmap
 lazy from collections.abc import Sequence
 
-import pytest
 from std.collections import FrozenList
+from std.result import Err, Ok
 
 from sm_tools.ci.core.check_replay_transition import (
     Disposition,
     HistoricalClaim,
-    InvalidTransitionError,
     PriorClaims,
     Snapshot,
     Transition,
@@ -24,21 +23,21 @@ FLOORS = (("first", 4), ("second", 0))
 
 def prior() -> PriorClaims:
     return PriorClaims(
-        "fixed",
-        FrozenList((
+        source="fixed",
+        snapshots=FrozenList((
             Snapshot(
-                "floors.txt",
-                DIGEST,
-                DIGEST,
-                2,
-                2,
-                FrozenList(
+                path="floors.txt",
+                digest=DIGEST,
+                actual_digest=DIGEST,
+                noncomment_lines=2,
+                actual_lines=2,
+                entries=FrozenList(
                     (f"movement/{name}", FrozenList((count,)))
                     for name, count in FLOORS
                 ),
             ),
         )),
-        FrozenList(),
+        requirements=FrozenList(),
     )
 
 
@@ -49,14 +48,16 @@ def claim(
     lost: Sequence[str] = (),
 ) -> Disposition:
     return Disposition(
-        HistoricalClaim(
-            ("floors.txt", f"movement/{name}"), DIGEST, FrozenList((count,))
+        claim=HistoricalClaim(
+            key=("floors.txt", f"movement/{name}"),
+            digest=DIGEST,
+            counts=FrozenList((count,)),
         ),
-        disposition,
-        "Independent scoped witness.",
-        FrozenList(("movement/case",)),
-        FrozenList(lost),
-        FrozenList(),
+        kind=disposition,
+        reason="Independent scoped witness.",
+        witnesses=FrozenList(("movement/case",)),
+        losses=FrozenList(lost),
+        checks=FrozenList(),
     )
 
 
@@ -65,7 +66,9 @@ def claims() -> list[Disposition]:
 
 
 def transition(entries: Sequence[Disposition]) -> Transition:
-    return Transition("fixed", FrozenList(entries), FrozenList())
+    return Transition(
+        source="fixed", claims=FrozenList(entries), checks=FrozenList()
+    )
 
 
 def baseline(*, boundary: bool = False) -> FrozenList[BaselineCase]:
@@ -78,39 +81,43 @@ def baseline(*, boundary: bool = False) -> FrozenList[BaselineCase]:
     ))
 
 
+def rejected(entries: Sequence[Disposition], *, boundary: bool = False) -> bool:
+    return isinstance(
+        validate(
+            prior(),
+            transition=transition(entries),
+            baseline=baseline(boundary=boundary),
+        ),
+        Err,
+    )
+
+
 def test_zero_floor_still_requires_a_disposition() -> None:
-    assert validate(prior(), transition(claims()), baseline()) == 2
-    with pytest.raises(InvalidTransitionError):
-        _ = validate(prior(), transition(claims()[:1]), baseline())
+    assert validate(
+        prior(), transition=transition(claims()), baseline=baseline()
+    ) == Ok(2)
+    assert rejected(claims()[:1])
 
 
 def test_unsupported_is_not_replacement_behaviour_proof() -> None:
-    with pytest.raises(InvalidTransitionError):
-        _ = validate(prior(), transition(claims()), baseline(boundary=True))
+    assert rejected(claims(), boundary=True)
 
 
 def test_retirement_requires_an_explicit_loss() -> None:
     retired = [claim("first", 4, "retired"), claim("second", 0)]
-    with pytest.raises(InvalidTransitionError):
-        _ = validate(prior(), transition(retired), baseline())
+    assert rejected(retired)
     disclosed = [
         claim("first", 4, "retired", ("former complete-row coverage",)),
         claim("second", 0),
     ]
-    assert validate(prior(), transition(disclosed), baseline()) == 2
+    assert validate(
+        prior(), transition=transition(disclosed), baseline=baseline()
+    ) == Ok(2)
 
 
 def test_duplicate_and_modified_history_are_rejected() -> None:
-    with pytest.raises(InvalidTransitionError):
-        _ = validate(
-            prior(), transition([*claims(), claim("first", 4)]), baseline()
-        )
-    with pytest.raises(InvalidTransitionError):
-        _ = validate(
-            prior(),
-            transition([claim("first", 3), claim("second", 0)]),
-            baseline(),
-        )
+    assert rejected([*claims(), claim("first", 4)])
+    assert rejected([claim("first", 3), claim("second", 0)])
 
 
 def test_ledger_rejects_boolean_as_historical_count() -> None:
@@ -142,22 +149,28 @@ id = "pose"
 status = "pass"
 receipt_sha256 = "{receipt}"
 """.format(review="a" * 64, digest="b" * 64, receipt="c" * 64)
-    assert checked(snapshots, ledger, FrozenList()).status == 0
+    assert checked(snapshots, transition=ledger, cases=FrozenList()).status == 0
     assert (
         checked(
-            snapshots, ledger.replace("c" * 64, "x" * 64), FrozenList()
+            snapshots,
+            transition=ledger.replace("c" * 64, "x" * 64),
+            cases=FrozenList(),
         ).status
         == 1
     )
     assert (
         checked(
             snapshots,
-            ledger.replace('status = "pass"', 'status = "fail"'),
-            FrozenList(),
+            transition=ledger.replace('status = "pass"', 'status = "fail"'),
+            cases=FrozenList(),
         ).status
         == 1
     )
     assert (
-        checked(snapshots, ledger.replace("[1]", "[true]"), FrozenList()).status
+        checked(
+            snapshots,
+            transition=ledger.replace("[1]", "[true]"),
+            cases=FrozenList(),
+        ).status
         == 1
     )

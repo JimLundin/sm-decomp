@@ -153,7 +153,7 @@ def inherited(
         *(definition.table.features or ()),
         *(found.table.features or ()),
     )
-    return with_features(definition, features)
+    return with_features(definition, features=features)
 
 
 def resolve(

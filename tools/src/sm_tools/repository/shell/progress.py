@@ -19,7 +19,7 @@ lazy from sm_tools.repository.core.progress import Owned, Progress, Tagged
 MOVIE_PROGRESS: Final = "scenarios/replay/movie-progress.toml"
 
 
-def _room_index(seed: RoomSeedRow, capture: str) -> int | None:
+def _room_index(seed: RoomSeedRow, *, capture: str) -> int | None:
     captures = seed.get("capture")
     match captures.get(capture):
         case {"room_index": room}:
@@ -28,15 +28,15 @@ def _room_index(seed: RoomSeedRow, capture: str) -> int | None:
             return None
 
 
-def _end_frame(root: Path, milestone: Milestone) -> int:
+def _end_frame(root: Path, *, milestone: Milestone) -> int:
     capture, index = milestone.ends.split(":")
     wanted = int(index)
     path = root / "movies" / f"room-seeds-{milestone.movie}.toml"
     frame = next(
         (
             seed.get("movie_frame")
-            for seed in read(path, MovieSeeds).get("seed")
-            if _room_index(seed, capture) == wanted
+            for seed in read(path, schema=MovieSeeds).get("seed")
+            if _room_index(seed, capture=capture) == wanted
         ),
         None,
     )
@@ -48,24 +48,26 @@ def _end_frame(root: Path, milestone: Milestone) -> int:
 
 def read_progress(root: Path) -> Progress:
     path = root / "docs/architecture/domains.toml"
-    match read(path, Domains):
+    match read(path, schema=Domains):
         case {"milestone": milestone}:
             pass
         case _:
             message = f"{path}: missing milestone"
             raise RepositoryDataError(message)
-    movie = read(root / MOVIE_PROGRESS, MovieProgress)
-    total = _end_frame(root, milestone)
-    gap = stretch_gap(movie.stretch, total)
+    movie = read(root / MOVIE_PROGRESS, schema=MovieProgress)
+    total = _end_frame(root, milestone=milestone)
+    gap = stretch_gap(movie.stretch, total=total)
     if gap is not None:
         message = f"{root / MOVIE_PROGRESS}: {gap}"
         raise RepositoryDataError(message)
-    return measure(milestone, total, movie.stretch, movie.run)
+    return measure(
+        milestone, total=total, stretches=movie.stretch, runs=movie.run
+    )
 
 
 def read_admitted(root: Path) -> Sequence[Admitted]:
     path = root / MOVIE_PROGRESS
-    admitted = read(path, MovieProgress).admitted
+    admitted = read(path, schema=MovieProgress).admitted
     for entry in admitted:
         why = unowned(entry)
         if why is not None:

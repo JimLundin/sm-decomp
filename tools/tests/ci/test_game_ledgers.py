@@ -116,18 +116,45 @@ def test_the_ledger_matches_the_code_and_only_shrinks() -> None:
     base = ledger(played=2)
     added = FrozenOrderedSet(((PLAYED, 12),))
     check = game_boundary.findings
-    assert check(found(played=(3, 9)), NONE, base, base) == ()
-    assert every(check(found(played=(3, 9), fade=()), NONE, base, base), NEW)
-    assert every(
-        check(found(played=(3, 9, 12)), added, base, base), "lines 12."
+    assert (
+        check(found(played=(3, 9)), added=NONE, ledger=base, at_base=base) == ()
     )
-    assert every(check(found(played=(3,)), NONE, base, base), "lower it")
-    assert check(found(played=(3,)), NONE, ledger(played=1), base) == ()
-    assert every(check({}, NONE, base, base), "remove it")
-    raised = check(found(played=(3, 9, 12)), NONE, ledger(played=3), base)
+    assert every(
+        check(
+            found(played=(3, 9), fade=()), added=NONE, ledger=base, at_base=base
+        ),
+        NEW,
+    )
+    assert every(
+        check(found(played=(3, 9, 12)), added=added, ledger=base, at_base=base),
+        "lines 12.",
+    )
+    assert every(
+        check(found(played=(3,)), added=NONE, ledger=base, at_base=base),
+        "lower it",
+    )
+    assert (
+        check(
+            found(played=(3,)),
+            added=NONE,
+            ledger=ledger(played=1),
+            at_base=base,
+        )
+        == ()
+    )
+    assert every(check({}, added=NONE, ledger=base, at_base=base), "remove it")
+    raised = check(
+        found(played=(3, 9, 12)),
+        added=NONE,
+        ledger=ledger(played=3),
+        at_base=base,
+    )
     assert every(raised, "only shrinks")
     adds = check(
-        found(played=(3, 9), fade=()), NONE, ledger(played=2, fade=0), base
+        found(played=(3, 9), fade=()),
+        added=NONE,
+        ledger=ledger(played=2, fade=0),
+        at_base=base,
     )
     assert every(adds, "ledger adds")
 
@@ -148,7 +175,7 @@ def test_each_literal_is_named_by_its_items_and_tests_zero_and_one_are_left_out(
     layout = FrozenList((12, "const LAYOUT", spelling) for spelling in "223456")
     assert FrozenList(
         (seen.line, seen.key.item, seen.key.spelling)
-        for seen in literals.literals("a.rs", NUMBERED)
+        for seen in literals.literals("a.rs", text=NUMBERED)
     ) == (
         (3, "impl Arrival::const MUSIC_WAITS", "20"),
         (4, step, "4"),
@@ -173,11 +200,16 @@ def test_the_literal_scope_includes_outer_bridges_and_leaves_out_encoding_and_st
 
 
 def seen(item: str, spelling: str, *lines: int) -> FrozenList[Sighting]:
-    return FrozenList(Sighting(Key("a.rs", item, spelling), n) for n in lines)
+    return FrozenList(
+        Sighting(key=Key(path="a.rs", item=item, spelling=spelling), line=n)
+        for n in lines
+    )
 
 
 def listed(*rows: tuple[str, str, int]) -> FrozenOrderedDict[Key, int]:
-    return FrozenOrderedDict((Key("a.rs", i, s), n) for i, s, n in rows)
+    return FrozenOrderedDict(
+        (Key(path="a.rs", item=i, spelling=s), n) for i, s, n in rows
+    )
 
 
 def test_a_new_literal_fails_on_its_added_line_and_the_ledger_holds_the_rest() -> (
@@ -190,7 +222,9 @@ def test_a_new_literal_fails_on_its_added_line_and_the_ledger_holds_the_rest() -
         f"literal: a.rs:9: `20` in `fn a` is new behaviour: {MOVE}. If the line"
         f" only moved, {REWRITE}"
     )
-    assert literals.findings(now, added, held, held) == (new,)
+    assert literals.findings(now, added=added, listed=held, at_base=held) == (
+        new,
+    )
 
 
 def test_the_ledger_lowers_with_the_code_and_never_grows() -> None:
@@ -199,8 +233,13 @@ def test_the_ledger_lowers_with_the_code_and_never_grows() -> None:
     at_base = listed(("fn a", "20", 1))
     lower = f"literal ledger: a.rs: `fn c` holds 0 `5` and the ledger lists 1: lower it; {REWRITE}"
     only = f"literal ledger: lists `5` 1 times, 0 at the base: the ledger only shrinks; {MOVE}"
-    assert literals.findings(now, NONE, grown, at_base) == (lower, only)
-    assert literals.findings(now, NONE, at_base, at_base) == ()
+    assert literals.findings(
+        now, added=NONE, listed=grown, at_base=at_base
+    ) == (lower, only)
+    assert (
+        literals.findings(now, added=NONE, listed=at_base, at_base=at_base)
+        == ()
+    )
 
 
 def test_the_written_ledger_reads_back_as_its_counts() -> None:
@@ -239,18 +278,18 @@ def test_an_added_bridge_literal_fails_even_after_rewriting_the_ledger(
     repo: Path,
 ) -> None:
     check = literals_command.check
-    assert check(repo, "HEAD") == 0
+    assert check(repo, commit="HEAD") == 0
     spin = "const BRANCH_SPIN: usize = 0x01;\n"
     _ = (repo / BRIDGE).write_text(
         f"{spin}const BRANCH_SCREW_ATTACK: usize = 0x15;\n"
     )
-    assert check(repo, "HEAD") == 1
+    assert check(repo, commit="HEAD") == 1
     assert literals_command.write(repo) == 0
-    assert check(repo, "HEAD") == 1
+    assert check(repo, commit="HEAD") == 1
     _ = (repo / BRIDGE).write_text("")
-    assert check(repo, "HEAD") == 1
+    assert check(repo, commit="HEAD") == 1
     assert literals_command.write(repo) == 0
-    assert check(repo, "HEAD") == 0
+    assert check(repo, commit="HEAD") == 0
 
 
 PLANTS = (
@@ -266,11 +305,11 @@ def test_game_boundary_fails_on_a_plant_even_after_rewriting_the_ledger(
     plant: tuple[str, str, str, str],
 ) -> None:
     path, text, first, after_write = plant
-    assert boundary_command.check(repo, "HEAD") == 0
+    assert boundary_command.check(repo, commit="HEAD") == 0
     (repo / path).parent.mkdir(parents=True, exist_ok=True)
     _ = (repo / path).write_text(text)
-    assert boundary_command.check(repo, "HEAD") == 1
+    assert boundary_command.check(repo, commit="HEAD") == 1
     assert first in capsys.readouterr().out
     assert boundary_command.write(repo) == 0
-    assert boundary_command.check(repo, "HEAD") == 1
+    assert boundary_command.check(repo, commit="HEAD") == 1
     assert after_write in capsys.readouterr().out

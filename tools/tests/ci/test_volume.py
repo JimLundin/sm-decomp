@@ -8,9 +8,8 @@ from std.collections import FrozenOrderedDict
 
 from sm_tools.ci.core.volume import change, counted, no_app, report
 from sm_tools.ci.shell.volume import binary, counts
-from sm_tools.repository.core.cargo_graph import read_graph
 from sm_tools.repository.core.files import pinned, tagged, wrong_scc
-from sm_tools.repository.shell.inventory import worktree_paths
+from sm_tools.repository.shell.inventory import decoded_graph, worktree_paths
 from sm_tools.shell.process import run
 lazy from sm_tools.repository.core.cargo_graph import Graph
 lazy from sm_tools.repository.core.files import Counts
@@ -43,7 +42,7 @@ def graph(root: str) -> Graph:
         for name, (_, edges) in members.items()
     ]
     serde = {"name": "serde", "id": "serde", "version": "1.0.229"}
-    return read_graph(
+    return decoded_graph(
         json.dumps({
             "workspace_root": root,
             "workspace_members": list(members),
@@ -87,11 +86,11 @@ def test_each_crate_sums_its_own_src_files_only() -> None:
     }
     files = tagged(
         tuple(measurements),
-        measurements,
-        packages,
-        ("crates/game/src/test_target.rs",),
+        measurements=measurements,
+        packages=packages,
+        test_targets=("crates/game/src/test_target.rs",),
     )
-    lines = counted(files, directories)
+    lines = counted(files, directories=directories)
     assert lines == FrozenOrderedDict({
         "crates/app": 0,
         "crates/clean/types": 7,
@@ -102,7 +101,7 @@ def test_each_crate_sums_its_own_src_files_only() -> None:
 def test_the_report_sums_the_binary_and_names_the_change() -> None:
     now = FrozenOrderedDict({"crates/clean/types": 7, "crates/game": 35})
     was = FrozenOrderedDict({"crates/clean/types": 5, "crates/game": 40})
-    text = report(now, ("e439baad5", was))
+    text = report(now, before=("e439baad5", was))
     lines = text.splitlines()
     assert "engine change -3 since e439baad5" in lines
     assert any(
@@ -115,21 +114,27 @@ def test_the_change_is_read_back_from_the_report() -> None:
     now = FrozenOrderedDict({"crates/game": 35})
     assert (
         change(
-            report(now, ("e439baad5", FrozenOrderedDict({"crates/game": 30})))
+            report(
+                now,
+                before=("e439baad5", FrozenOrderedDict({"crates/game": 30})),
+            )
         )
         == 5
     )
     assert (
         change(
-            report(now, ("e439baad5", FrozenOrderedDict({"crates/game": 40})))
+            report(
+                now,
+                before=("e439baad5", FrozenOrderedDict({"crates/game": 40})),
+            )
         )
         == -5
     )
-    assert change(report(now, None)) is None
+    assert change(report(now, before=None)) is None
 
 
 def test_without_a_revision_it_names_the_total_alone() -> None:
-    text = report(FrozenOrderedDict({"crates/game": 61_000}), None)
+    text = report(FrozenOrderedDict({"crates/game": 61_000}), before=None)
     *_, last = text.splitlines()
     assert last == "engine total 61000"
 
@@ -165,7 +170,7 @@ def test_a_checkout_reached_through_a_symlink_finds_its_crates(
     workspace(real)
     link = tmp_path / "link"
     link.symlink_to(real, target_is_directory=True)
-    assert tuple(counts(link, "true")) == ("crates/app", "crates/game")
+    assert tuple(counts(link, scc="true")) == ("crates/app", "crates/game")
 
 
 def test_worktree_paths_include_new_files_and_skip_deleted_and_redirected_files(
@@ -191,15 +196,17 @@ def test_worktree_paths_include_new_files_and_skip_deleted_and_redirected_files(
 
 
 def test_a_set_without_the_app_refuses() -> None:
-    assert no_app(("crates/app", "crates/game"), "/repo") is None
-    assert no_app((), "/repo") is not None
-    assert no_app(binary(graph("/elsewhere")), "/elsewhere") is not None
+    assert no_app(("crates/app", "crates/game"), root="/repo") is None
+    assert no_app((), root="/repo") is not None
+    assert no_app(binary(graph("/elsewhere")), root="/elsewhere") is not None
 
 
 def test_only_the_pinned_scc_runs() -> None:
     pin = pinned("UV=0.13.8\nSCC=4.1.0\nRUFF=0.17.6\n")
     assert pin == "4.1.0"
-    assert wrong_scc("scc version 4.1.0\n", pin) is None
-    assert wrong_scc("scc version 3.5.0\n", pin) is not None
-    assert wrong_scc("", pin) is not None
-    assert wrong_scc("scc version 4.1.0\n", pinned("UV=0.13.8\n")) is not None
+    assert wrong_scc("scc version 4.1.0\n", pin=pin) is None
+    assert wrong_scc("scc version 3.5.0\n", pin=pin) is not None
+    assert wrong_scc("", pin=pin) is not None
+    assert (
+        wrong_scc("scc version 4.1.0\n", pin=pinned("UV=0.13.8\n")) is not None
+    )

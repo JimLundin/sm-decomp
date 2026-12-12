@@ -23,20 +23,20 @@ def declared(root: Path) -> FrozenOrderedSet[str]:
     )
 
 
-def mechanisms(root: Path, base: str) -> FrozenList[str]:
-    base = changes.merge_base(root, base)
+def mechanisms(root: Path, *, base: str) -> FrozenList[str]:
+    merged = changes.merge_base(root, base=base)
     specs = FrozenOrderedDict(
         (path, (root / path).read_text(encoding="utf-8"))
-        for path in changes.changed_paths(root, base, SPECS)
+        for path in changes.changed_paths(root, base=merged, folder=SPECS)
         if is_spec(path)
     )
     return findings(
         declared(root),
-        (root / LIST).read_text(encoding="utf-8"),
-        changes.file_at(root, base, LIST),
-        specs,
+        text=(root / LIST).read_text(encoding="utf-8"),
+        at_base=changes.file_at(root, commit=merged, path=LIST),
+        specs=specs,
     )
 
 
 def main() -> int:
-    return changes.run_check("mechanisms", mechanisms)
+    return changes.run_check("mechanisms", check=mechanisms)

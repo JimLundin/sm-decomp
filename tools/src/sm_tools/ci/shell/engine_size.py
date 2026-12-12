@@ -33,24 +33,24 @@ def read_elf(binary: Path) -> Elf:
     names = "".join(f"{item.name}\n" for item in found).encode()
     shown = checked(DEMANGLE, stdin=names).decode("utf-8", errors="replace")
     return Elf(
-        binary.stat().st_size,
-        readelf_sections(
+        file_size=binary.stat().st_size,
+        sections=readelf_sections(
             listed("readelf", "--section-headers", "--wide", str(binary))
         ),
-        with_rust_names(found, shown.splitlines()),
+        functions=with_rust_names(found, shown=shown.splitlines()),
     )
 
 
-def recorded(baseline: Path, current: Sizes, *, write: bool) -> Sizes:
+def recorded(baseline: Path, *, current: Sizes, write: bool) -> Sizes:
     if write:
         _ = baseline.write_bytes(msgspec.toml.encode(current))
         return current
     return msgspec.toml.decode(baseline.read_bytes(), type=Sizes)
 
 
-def engine_report(binary: Path, baseline: Path, *, write: bool) -> str:
+def engine_report(binary: Path, *, baseline: Path, write: bool) -> str:
     elf = read_elf(binary)
-    return report(recorded(baseline, sizes(elf), write=write), elf)
+    return report(recorded(baseline, current=sizes(elf), write=write), elf=elf)
 
 
 def build_report(*, write: bool) -> int:
@@ -59,7 +59,7 @@ def build_report(*, write: bool) -> int:
 
 def printed(*, write: bool) -> int:
     try:
-        print(engine_report(BINARY, BASELINE, write=write), end="")
+        print(engine_report(BINARY, baseline=BASELINE, write=write), end="")
     except (OSError, ValueError, CommandError, msgspec.MsgspecError) as error:
         print(f"engine-size: {error}", file=sys.stderr)
         return 1

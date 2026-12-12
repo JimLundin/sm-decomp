@@ -1,13 +1,18 @@
 import re
-from dataclasses import dataclass
 from enum import Enum, auto
-from itertools import islice
+from functools import partial
+from itertools import takewhile
+from operator import attrgetter
 from pathlib import PurePosixPath
-from typing import Final, final
-lazy from collections.abc import Iterator, Mapping
+from typing import Final, assert_never, final
+lazy from collections.abc import Iterator, Mapping, Sequence
+lazy from re import Pattern
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.record import record
+from std.result import Err, Ok, collected
 from tree_sitter import Node, Parser
+lazy from std.result import Result
 
 from sm_tools.repository.core.rust import (
     COMMENTS,
@@ -60,7 +65,7 @@ HEX: Final = re.compile(r"0x(?P<digits>[0-9A-Fa-f_]*)")
 
 
 @final
-@dataclass(frozen=True, slots=True, order=True)
+@record
 class Finding:
     path: str
     line: int
@@ -73,12 +78,11 @@ class Finding:
 
 
 def descendants(node: Node) -> Iterator[Node]:
-    pending = [node]
-    while pending:
-        found = pending.pop()
-        if found.type not in COMMENTS:
-            yield found
-            pending.extend(reversed(found.children))
+    if node.type in COMMENTS:
+        return
+    yield node
+    for child in node.children:
+        yield from descendants(child)
 
 
 def code(node: Node) -> FrozenList[Node]:
@@ -100,7 +104,7 @@ def first_line(node: Node) -> str:
     return next(iter(spelling(node).splitlines()), "").strip()
 
 
-def named(pattern: re.Pattern[str], node: Node) -> bool:
+def named(pattern: Pattern[str], *, node: Node) -> bool:
     return node.child_count == 0 and pattern.search(spelling(node)) is not None
 
 
@@ -111,25 +115,30 @@ def hex_width(node: Node) -> int | None:
     return len(found.group("digits").replace("_", "")) if found else None
 
 
+def bank_and_offset(window: Sequence[Node]) -> bool:
+    match window:
+        case [bank, comma, offset]:
+            return (
+                hex_width(bank) == BANK_DIGITS
+                and comma.type == ","
+                and hex_width(offset) == OFFSET_DIGITS
+            )
+        case _:
+            return False
+
+
 def split_pair(node: Node) -> bool:
     items = code(node)
     opening = next(iter(items), None)
     if node.type not in LISTS or (opening is not None and opening.type == "["):
         return False
-    return any(
-        hex_width(bank) == BANK_DIGITS
-        and comma.type == ","
-        and hex_width(offset) == OFFSET_DIGITS
-        for bank, comma, offset in zip(
-            items, islice(items, 1, None), islice(items, 2, None), strict=False
-        )
-    )
+    return any(bank_and_offset(items[at : at + 3]) for at in range(len(items)))
 
 
 def unwrapped(node: Node | None) -> Node | None:
-    while node is not None and node.type == "parenthesized_expression":
-        node = next(iter(code(node)[1:-1]), None)
-    return node
+    if node is None or node.type != "parenthesized_expression":
+        return node
+    return unwrapped(next(iter(code(node)[1:-1]), None))
 
 
 def address_fields(node: Node) -> bool:
@@ -162,10 +171,10 @@ def optional(node: Node | None) -> Node | None:
 
 
 def byte_slice(node: Node | None) -> bool:
-    node = optional(node)
+    held = optional(node)
     inner = (
-        node.child_by_field_name("type")
-        if node is not None and node.type == "reference_type"
+        held.child_by_field_name("type")
+        if held is not None and held.type == "reference_type"
         else None
     )
     return (
@@ -220,7 +229,7 @@ class Kind(Enum):
 
 
 @final
-@dataclass(frozen=True, slots=True)
+@record
 class Rule:
     name: str
     kind: Kind
@@ -235,24 +244,49 @@ class Rule:
 
 NONE: Final = FrozenOrderedSet[str]()
 RULES: Final = FrozenList((
-    Rule("rule 4 (no probe or observer)", Kind.OBSERVER, ENGINE, NONE),
-    Rule("K9 (no routine-label names)", Kind.ROUTINE, ENGINE, NONE),
-    Rule("K8 (no expect)", Kind.EXPECT, ENGINE, NONE),
-    Rule("rule 5 (no SNES address literal)", Kind.ADDRESS, ADDRESSED, NONE),
-    Rule("rule 5 (no split SNES address literal)", Kind.SPLIT, ADDRESSED, NONE),
-    Rule("rule 5 (no raw WRAM slice)", Kind.WRAM, ADDRESSED, NONE),
-    Rule("Colour", Kind.COLOUR, None, COLOUR_OWNERS),
+    Rule(
+        name="rule 4 (no probe or observer)",
+        kind=Kind.OBSERVER,
+        crates=ENGINE,
+        owners=NONE,
+    ),
+    Rule(
+        name="K9 (no routine-label names)",
+        kind=Kind.ROUTINE,
+        crates=ENGINE,
+        owners=NONE,
+    ),
+    Rule(name="K8 (no expect)", kind=Kind.EXPECT, crates=ENGINE, owners=NONE),
+    Rule(
+        name="rule 5 (no SNES address literal)",
+        kind=Kind.ADDRESS,
+        crates=ADDRESSED,
+        owners=NONE,
+    ),
+    Rule(
+        name="rule 5 (no split SNES address literal)",
+        kind=Kind.SPLIT,
+        crates=ADDRESSED,
+        owners=NONE,
+    ),
+    Rule(
+        name="rule 5 (no raw WRAM slice)",
+        kind=Kind.WRAM,
+        crates=ADDRESSED,
+        owners=NONE,
+    ),
+    Rule(name="Colour", kind=Kind.COLOUR, crates=None, owners=COLOUR_OWNERS),
 ))
 
 
-def detail(kind: Kind, node: Node) -> str | None:
+def detail(kind: Kind, *, node: Node) -> str | None:
     match kind:
         case Kind.OBSERVER:
-            found = named(OBSERVER, node)
+            found = named(OBSERVER, node=node)
         case Kind.ROUTINE:
-            found = named(ROUTINE, node)
+            found = named(ROUTINE, node=node)
         case Kind.ADDRESS:
-            found = named(ADDRESS, node)
+            found = named(ADDRESS, node=node)
         case Kind.EXPECT:
             found = expect(node)
         case Kind.SPLIT:
@@ -261,16 +295,23 @@ def detail(kind: Kind, node: Node) -> str | None:
             found = raw_wram(node)
         case Kind.COLOUR:
             return COLOUR_DETAIL if colour(node) else None
+        case _:
+            assert_never(kind)
     return first_line(node) if found else None
 
 
-def rust_findings(path: str, root: Node) -> Iterator[Finding]:
+def rust_findings(path: str, *, root: Node) -> Iterator[Finding]:
     rules = FrozenList(rule for rule in RULES if rule.covers(path))
     return (
-        Finding(path, node.start_point.row + 1, rule.name, found)
+        Finding(
+            path=path,
+            line=node.start_point.row + 1,
+            rule=rule.name,
+            detail=found,
+        )
         for node in descendants(root)
         for rule in rules
-        if (found := detail(rule.kind, node)) is not None
+        if (found := detail(rule.kind, node=node)) is not None
     )
 
 
@@ -280,23 +321,30 @@ def test_attribute(node: Node) -> bool:
 
 def attributes(node: Node) -> Iterator[Node]:
     before = node.prev_named_sibling
-    while before is not None and before.type in {"attribute_item", *COMMENTS}:
-        yield before
-        before = before.prev_named_sibling
+    if before is None or before.type not in {"attribute_item", *COMMENTS}:
+        return
+    yield before
+    yield from attributes(before)
 
 
 def marked_test(node: Node) -> bool:
     return any(test_attribute(before) for before in attributes(node))
 
 
-def test_modules(path: str, root: Node) -> FrozenList[str]:
+def out_of_line_test_module(node: Node) -> bool:
+    return (
+        node.type == "mod_item"
+        and node.child_by_field_name("body") is None
+        and marked_test(node)
+    )
+
+
+def test_modules(path: str, *, root: Node) -> FrozenList[str]:
     directory = path.removesuffix(".rs")
     return FrozenList(
         f"{directory}/{spelling(node.child_by_field_name('name'))}"
         for node in root.named_children
-        if node.type == "mod_item"
-        and node.child_by_field_name("body") is None
-        and marked_test(node)
+        if out_of_line_test_module(node)
     )
 
 
@@ -307,7 +355,7 @@ def skipped(node: Node) -> bool:
     )
 
 
-def debug_text(path: str, node: Node) -> Iterator[Finding]:
+def debug_text(path: str, *, node: Node) -> Iterator[Finding]:
     if skipped(node):
         return
     if node.type in STRINGS and DEBUG.search(spelling(node)):
@@ -317,10 +365,13 @@ def debug_text(path: str, node: Node) -> Iterator[Finding]:
             f" fault with `{FAILURE_TEXT}`"
         )
         yield Finding(
-            path, node.start_point.row + 1, "replay Debug text", detail
+            path=path,
+            line=node.start_point.row + 1,
+            rule="replay Debug text",
+            detail=detail,
         )
     for child in node.children:
-        yield from debug_text(path, child)
+        yield from debug_text(path, node=child)
 
 
 def replay_findings(trees: Mapping[str, Node]) -> Iterator[Finding]:
@@ -332,7 +383,7 @@ def replay_findings(trees: Mapping[str, Node]) -> Iterator[Finding]:
     tested = FrozenList(
         module
         for path, root in replay.items()
-        for module in test_modules(path, root)
+        for module in test_modules(path, root=root)
     )
     for path, root in replay.items():
         module = path.removesuffix(".rs")
@@ -340,7 +391,7 @@ def replay_findings(trees: Mapping[str, Node]) -> Iterator[Finding]:
             module == test or module.startswith(f"{test}/") for test in tested
         ):
             continue
-        yield from debug_text(path, root)
+        yield from debug_text(path, node=root)
 
 
 def source_findings(texts: Mapping[str, str]) -> FrozenList[Finding]:
@@ -350,61 +401,75 @@ def source_findings(texts: Mapping[str, str]) -> FrozenList[Finding]:
         for path, text in texts.items()
     )
     return FrozenList(
-        sorted((
-            *(
-                found
-                for path, root in trees.items()
-                for found in rust_findings(path, root)
+        sorted(
+            (
+                *(
+                    found
+                    for path, root in trees.items()
+                    for found in rust_findings(path, root=root)
+                ),
+                *replay_findings(trees),
             ),
-            *replay_findings(trees),
-        ))
+            key=attrgetter("path", "line", "rule", "detail"),
+        )
     )
 
 
-def table_name(cell: str) -> str:
+def table_name(cell: str) -> Result[str, str]:
     name = cell.strip().removeprefix("`").removesuffix("`")
     if not name or f"`{name}`" != cell.strip() or "`" in name or "|" in name:
-        message = f"{README}: invalid crate name {cell}"
-        raise ValueError(message)
-    return name
+        return Err(f"{README}: invalid crate name {cell}")
+    return Ok(name)
 
 
-def table_row(line: str) -> tuple[str, FrozenOrderedSet[str]]:
+type CrateRow = tuple[str, FrozenOrderedSet[str]]
+type CrateTable = FrozenOrderedDict[str, FrozenOrderedSet[str]]
+
+
+def _listed(dependencies: str) -> Result[FrozenList[str], str]:
+    if dependencies.strip() == "none":
+        return Ok(FrozenList[str]())
+    return collected(map(table_name, dependencies.split(",")))
+
+
+def _named_row(crate: str, *, listed: Sequence[str]) -> CrateRow:
+    return crate, FrozenOrderedSet(listed)
+
+
+def _crate_row(listed: Sequence[str], *, name: str) -> Result[CrateRow, str]:
+    if len(FrozenOrderedSet(listed)) != len(listed):
+        return Err(f"{README}: {name.strip()} lists a dependency twice")
+    return table_name(name) >> partial(_named_row, listed=listed)
+
+
+def table_row(line: str) -> Result[CrateRow, str]:
     match line.removeprefix("|").removesuffix("|").split("|"):
         case [name, _, dependencies]:
-            listed = (
-                FrozenList(table_name(cell) for cell in dependencies.split(","))
-                if dependencies.strip() != "none"
-                else FrozenList[str]()
-            )
-            if len(FrozenOrderedSet(listed)) != len(listed):
-                message = f"{README}: {name.strip()} lists a dependency twice"
-                raise ValueError(message)
-            return table_name(name), FrozenOrderedSet(listed)
+            return _listed(dependencies) >> partial(_crate_row, name=name)
         case _:
-            message = f"{README}: invalid crate row {line}"
-            raise ValueError(message)
+            return Err(f"{README}: invalid crate row {line}")
 
 
-def documented(readme: str) -> FrozenOrderedDict[str, FrozenOrderedSet[str]]:
-    lines = readme.splitlines()
-    if TABLE_HEADER not in lines:
-        message = f"{README}: missing crate table"
-        raise ValueError(message)
-    start = lines.index(TABLE_HEADER) + 1
-    if lines[start : start + 1] != [TABLE_DIVIDER]:
-        message = f"{README}: missing crate table"
-        raise ValueError(message)
-    rows: list[tuple[str, FrozenOrderedSet[str]]] = []
-    for line in lines[start + 1 :]:
-        if not line.startswith("|"):
-            break
-        rows.append(table_row(line))
+def _in_table(line: str) -> bool:
+    return line.startswith("|")
+
+
+def _table(rows: Sequence[CrateRow]) -> Result[CrateTable, str]:
     table = FrozenOrderedDict(rows)
     if len(table) != len(rows):
-        message = f"{README}: duplicate crate row"
-        raise ValueError(message)
-    return table
+        return Err(f"{README}: duplicate crate row")
+    return Ok(table)
+
+
+def documented(readme: str) -> Result[CrateTable, str]:
+    lines = readme.splitlines()
+    if TABLE_HEADER not in lines:
+        return Err(f"{README}: missing crate table")
+    start = lines.index(TABLE_HEADER) + 1
+    if lines[start : start + 1] != [TABLE_DIVIDER]:
+        return Err(f"{README}: missing crate table")
+    rows = collected(map(table_row, takewhile(_in_table, lines[start + 1 :])))
+    return rows >> _table
 
 
 def workspace(graph: Graph) -> FrozenOrderedDict[str, FrozenOrderedSet[str]]:
@@ -427,28 +492,49 @@ def workspace(graph: Graph) -> FrozenOrderedDict[str, FrozenOrderedSet[str]]:
     )
 
 
-def inventory_findings(graph: Graph, readme: str) -> FrozenList[Finding]:
+def inventory_findings(
+    graph: Graph, *, readme: str
+) -> Result[FrozenList[Finding], str]:
     expected = workspace(graph)
-    table = documented(readme)
+    return documented(readme) >> partial(_inventory, expected=expected)
+
+
+def _inventory(
+    table: CrateTable, *, expected: CrateTable
+) -> FrozenList[Finding]:
     path, rule = README, "crate inventory"
     return FrozenList((
         *(
-            Finding(path, 0, rule, f"missing row for {name}")
+            Finding(
+                path=path, line=0, rule=rule, detail=f"missing row for {name}"
+            )
             for name in expected
             if name not in table
         ),
         *(
-            Finding(path, 0, rule, f"{name} is missing {dependency}")
+            Finding(
+                path=path,
+                line=0,
+                rule=rule,
+                detail=f"{name} is missing {dependency}",
+            )
             for name, used in expected.items()
             for dependency in used - table.get(name, used)
         ),
         *(
-            Finding(path, 0, rule, f"{name} has stale dependency {dependency}")
+            Finding(
+                path=path,
+                line=0,
+                rule=rule,
+                detail=f"{name} has stale dependency {dependency}",
+            )
             for name, used in expected.items()
             for dependency in table.get(name, used) - used
         ),
         *(
-            Finding(path, 0, rule, f"stale row for {name}")
+            Finding(
+                path=path, line=0, rule=rule, detail=f"stale row for {name}"
+            )
             for name in table
             if name not in expected
         ),

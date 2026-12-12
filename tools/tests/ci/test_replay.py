@@ -156,28 +156,31 @@ def fakes(
 
     monkeypatch.setattr(check_replay_transition, "check", transition)
 
-    def package(_checkout: Path, _environment: Mapping[str, str]) -> str:
+    def package(_checkout: Path, *, environment: Mapping[str, str]) -> str:
+        _ = environment
         return "verify"
 
     def fake_witness(
         _checkout: Path,
-        _package: str,
-        _target: str,
-        log: Callable[[str], None],
         *,
+        package: str,
+        target: str,
+        log: Callable[[str], None],
         environment: Mapping[str, str],
     ) -> Job:
+        _ = (package, target)
+
         def execute(
-            _artifacts: Mapping[BuildRequest, Path], _scratch: Path
+            _artifacts: Mapping[BuildRequest, Path], **_: Path
         ) -> JobResult:
             result = process.run(
                 ("required-witnesses",), environment=environment
             )
             for line in (result.stdout + result.stderr).decode().splitlines():
                 log(line)
-            return JobResult("failed" if result.status else "passed")
+            return JobResult(outcome="failed" if result.status else "passed")
 
-        return Job("witnesses", FrozenList(), execute)
+        return Job(name="witnesses", builds=FrozenList(), run=execute)
 
     if actual_build:
         monkeypatch.delenv("SM_REPLAY_BIN")
@@ -198,7 +201,7 @@ def test_checks_one_case_after_the_transition_claims(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     log = fakes(tmp_path, monkeypatch)
-    assert run_case(CASE, FrozenList[str]()) == 0
+    assert run_case(CASE, extra=FrozenList[str]()) == 0
     first, check = calls(log)
     assert first == TRANSITION
     assert check[:-1] == (*CHECK, "--case", CASE, *inputs(tmp_path), "--write")
@@ -209,14 +212,14 @@ def test_propagates_the_check_status(
 ) -> None:
     _ = fakes(tmp_path, monkeypatch)
     monkeypatch.setenv("REPLAY_STATUS", "19")
-    assert run_case(CASE, FrozenList[str]()) == 19
+    assert run_case(CASE, extra=FrozenList[str]()) == 19
 
 
 def test_stops_at_a_failed_transition_check(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     log = fakes(tmp_path, monkeypatch, transition_status=23)
-    assert run_case(CASE, FrozenList[str]()) == 23
+    assert run_case(CASE, extra=FrozenList[str]()) == 23
     assert calls(log) == (TRANSITION,)
 
 
@@ -326,7 +329,7 @@ def test_a_failed_transition_check_starts_nothing(
 def test_three_shards_run_unless_chosen_and_never_more_than_the_cases(
     chosen: str, cases: int, expected: int
 ) -> None:
-    assert shards({"SM_REPLAY_SHARDS": chosen}, cases) == expected
+    assert shards({"SM_REPLAY_SHARDS": chosen}, cases=cases) == expected
 
 
 @pytest.mark.parametrize(("chosen", "count"), [("1", 1), ("8", 8), ("300", 77)])
@@ -360,7 +363,7 @@ def test_runner_retains_a_failing_cases_observed_receipt(
     monkeypatch.setenv("REPLAY_STATUS", "19")
     observed = tmp_path / "observed.toml"
     receipt = tmp_path / "run.toml"
-    assert run_case(CASE, FrozenList(("--write", str(observed)))) == 19
+    assert run_case(CASE, extra=FrozenList(("--write", str(observed)))) == 19
     assert observed.read_text() == "observed\n"
     aggregate = saved_receipt(receipt)
     assert not aggregate.passed
@@ -385,7 +388,7 @@ def test_raw_case_uses_explicit_sources_without_the_reviewed_baseline(
         "--bundle",
         "debug-bundle",
     ))
-    assert run_case(CASE, options, raw=True) == 0
+    assert run_case(CASE, extra=options, raw=True) == 0
     (command,) = calls(log)
     *head, flag, _ = command
     assert tuple(head) == ("replay", "run", INDEX, "--case", CASE, *options)
@@ -396,7 +399,7 @@ def test_case_builds_and_uses_the_selected_artifact(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     log = fakes(tmp_path, monkeypatch, actual_build=True)
-    assert run_case(CASE, FrozenList()) == 0
+    assert run_case(CASE, extra=FrozenList()) == 0
     preflight, metadata, build, check = calls(log)
     assert preflight == TRANSITION
     assert metadata[:2] == ("cargo", "metadata")

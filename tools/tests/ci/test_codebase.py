@@ -2,6 +2,7 @@ from collections.abc import Mapping, Sequence
 
 import msgspec
 from std.collections import FrozenList
+from std.result import Ok
 
 from sm_tools.ci.core.codebase import admitted_markdown, embedded_tree
 from sm_tools.repository.core.data import Admitted
@@ -26,11 +27,17 @@ def decoded(encoded: str) -> Report:
 
 def tree(measurements: Mapping[str, tuple[str, Counts]]) -> str:
     paths = (*measurements, "uncounted")
-    return embedded_tree({
-        "files": tagged(paths, measurements, (), ()),
+    match embedded_tree({
+        "files": tagged(
+            paths, measurements=measurements, packages=(), test_targets=()
+        ),
         "revision": "abc",
         "packages": FrozenList(),
-    })
+    }):
+        case Ok(encoded):
+            return encoded
+        case failed:
+            raise AssertionError(failed.error)
 
 
 def test_tree_encodes_directory_boundaries_and_file_metrics() -> None:
@@ -77,8 +84,8 @@ def test_embedding_does_not_let_a_name_end_the_script_element() -> None:
 def test_admitted_items_render_under_their_linked_issue() -> None:
     markdown = admitted_markdown(
         owned([
-            Admitted("borrowed", "lag", [1049]),
-            Admitted("seed-held", "the language", [1153]),
+            Admitted(kind="borrowed", item="lag", issues=[1049]),
+            Admitted(kind="seed-held", item="the language", issues=[1153]),
         ])
     )
 
@@ -92,11 +99,13 @@ def test_admitted_items_render_under_their_linked_issue() -> None:
 
 def test_masked_fields_render_under_their_issue_or_domain_tag() -> None:
     admitted = [
-        Admitted("masked", "OAM: the caret", tags=["E1"]),
-        Admitted("masked", "the random draw during lag", [1049]),
+        Admitted(kind="masked", item="OAM: the caret", tags=["E1"]),
+        Admitted(
+            kind="masked", item="the random draw during lag", issues=[1049]
+        ),
     ]
 
-    markdown = admitted_markdown(owned(admitted), by_tag(admitted))
+    markdown = admitted_markdown(owned(admitted), tags=by_tag(admitted))
 
     assert "- Masked:\n  - the random draw during lag\n" in markdown
     assert "#### Domain E1\n\n- Masked:\n  - OAM: the caret\n" in markdown

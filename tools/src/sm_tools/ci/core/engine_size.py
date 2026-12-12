@@ -1,11 +1,10 @@
 import re
-from collections import Counter
-from dataclasses import dataclass
 from itertools import islice
 from typing import Final, final
 lazy from collections.abc import Sequence
 
 from std.collections import FrozenList, FrozenOrderedSet
+from std.record import record
 
 SECTION_HEADER_BYTES: Final = 64
 LISTED: Final = 10
@@ -39,7 +38,7 @@ OTHER: Final = "(other)"
 
 
 @final
-@dataclass(frozen=True, slots=True)
+@record
 class Section:
     name: str
     kind: str
@@ -51,7 +50,7 @@ class Section:
 
 
 @final
-@dataclass(frozen=True, slots=True)
+@record
 class Function:
     name: str
     size: int
@@ -59,7 +58,7 @@ class Function:
 
 
 @final
-@dataclass(frozen=True, slots=True)
+@record
 class Elf:
     file_size: int
     sections: FrozenList[Section]
@@ -70,7 +69,7 @@ class Elf:
 
 
 @final
-@dataclass(frozen=True, slots=True)
+@record
 class Sizes:
     file: int
     stripped: int
@@ -79,15 +78,25 @@ class Sizes:
     data: int
     bss: int
 
-    def rows(self) -> FrozenList[tuple[str, int]]:
+    def against(self, current: Sizes) -> FrozenList[SizeRow]:
         return FrozenList((
-            ("File", self.file),
-            ("Stripped", self.stripped),
-            (".text", self.text),
-            (".rodata", self.rodata),
-            (".data", self.data),
-            (".bss", self.bss),
+            SizeRow(name="File", before=self.file, after=current.file),
+            SizeRow(
+                name="Stripped", before=self.stripped, after=current.stripped
+            ),
+            SizeRow(name=".text", before=self.text, after=current.text),
+            SizeRow(name=".rodata", before=self.rodata, after=current.rodata),
+            SizeRow(name=".data", before=self.data, after=current.data),
+            SizeRow(name=".bss", before=self.bss, after=current.bss),
         ))
+
+
+@final
+@record
+class SizeRow:
+    name: str
+    before: int
+    after: int
 
 
 def section(line: str) -> Section | None:
@@ -95,7 +104,9 @@ def section(line: str) -> Section | None:
     if found is None:
         return None
     name, kind, size, flags = found.groups()
-    return Section(name, kind, "A" in flags, int(size, 16))
+    return Section(
+        name=name, kind=kind, loaded="A" in flags, size=int(size, 16)
+    )
 
 
 def readelf_sections(listing: str) -> FrozenList[Section]:
@@ -106,7 +117,7 @@ def readelf_sections(listing: str) -> FrozenList[Section]:
 def function(line: str) -> Function | None:
     match line.split(maxsplit=SYMBOL_FIELDS - 1):
         case [_, _, size, "FUNC", _, _, _, name]:
-            found = Function(name, int(size, 0))
+            found = Function(name=name, size=int(size, 0))
             return found if found.size else None
         case _:
             return None
@@ -120,10 +131,14 @@ def readelf_symtab_functions(listing: str) -> FrozenList[Function]:
 
 
 def with_rust_names(
-    found: Sequence[Function], shown: Sequence[str]
+    found: Sequence[Function], *, shown: Sequence[str]
 ) -> FrozenList[Function]:
     return FrozenList(
-        Function(item.name, item.size, text if text != item.name else None)
+        Function(
+            name=item.name,
+            size=item.size,
+            rust=text if text != item.name else None,
+        )
         for item, text in zip(found, shown, strict=True)
     )
 
@@ -135,19 +150,21 @@ def stripped_away(found: Section) -> bool:
 
 def sizes(elf: Elf) -> Sizes:
     removed = FrozenList(item for item in elf.sections if stripped_away(item))
-    dropped = sum(item.file_bytes() for item in removed)
-    dropped += len(removed) * SECTION_HEADER_BYTES
+    dropped = (
+        sum(item.file_bytes() for item in removed)
+        + len(removed) * SECTION_HEADER_BYTES
+    )
     return Sizes(
-        elf.file_size,
-        max(0, elf.file_size - dropped),
-        elf.section_size(".text"),
-        elf.section_size(".rodata"),
-        elf.section_size(".data"),
-        elf.section_size(".bss"),
+        file=elf.file_size,
+        stripped=max(0, elf.file_size - dropped),
+        text=elf.section_size(".text"),
+        rodata=elf.section_size(".rodata"),
+        data=elf.section_size(".data"),
+        bss=elf.section_size(".bss"),
     )
 
 
-def change(before: int, after: int) -> str:
+def change(before: int, *, after: int) -> str:
     return f"+{after - before}" if after >= before else f"-{before - after}"
 
 
@@ -175,7 +192,7 @@ def by_size(row: tuple[str, int]) -> tuple[int, str]:
 
 def by_crate(found: Sequence[Function]) -> FrozenList[tuple[str, int]]:
     owners = FrozenList((crate_of(item), item.size) for item in found)
-    totals = Counter(name for name, _ in owners)
+    totals = FrozenOrderedSet(name for name, _ in owners)
     sized = (
         (name, sum(size for owner, size in owners if owner == name))
         for name in totals
@@ -188,13 +205,10 @@ def largest(found: Sequence[Function]) -> FrozenList[Function]:
     return FrozenList(ranked[:LISTED])
 
 
-def report(baseline: Sizes, elf: Elf) -> str:
-    current = sizes(elf)
+def report(baseline: Sizes, *, elf: Elf) -> str:
     rows = "".join(
-        f"| {name} | {before} | {after} | {change(before, after)} |\n"
-        for (name, before), (_, after) in zip(
-            baseline.rows(), current.rows(), strict=True
-        )
+        f"| {row.name} | {row.before} | {row.after} | {change(row.before, after=row.after)} |\n"
+        for row in baseline.against(sizes(elf))
     )
     crates = "".join(
         f"| {name} | {size} |\n"

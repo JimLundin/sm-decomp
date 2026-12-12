@@ -23,25 +23,50 @@ from sm_tools.shell.repository_data import RepositoryDataError
 def test_progress_counts_overlaps_once_and_preserves_gaps() -> None:
     runs = [
         PlayedRun(
-            "power-on", 0, 12, 4, RunOutcome("unsupported", 5), 0, power_on=True
+            row="power-on",
+            start=0,
+            end=12,
+            held=4,
+            outcome=RunOutcome("unsupported", 5),
+            seed_frame=0,
+            power_on=True,
         ),
-        PlayedRun("overlap", 6, 11, 5, RunOutcome("pass"), 2, power_on=False),
-        PlayedRun("later", 1, 6, 5, RunOutcome("pass"), 8, power_on=False),
         PlayedRun(
-            "holds-nothing",
-            3,
-            5,
-            0,
-            RunOutcome("difference", 4),
-            7,
+            row="overlap",
+            start=6,
+            end=11,
+            held=5,
+            outcome=RunOutcome("pass"),
+            seed_frame=2,
+            power_on=False,
+        ),
+        PlayedRun(
+            row="later",
+            start=1,
+            end=6,
+            held=5,
+            outcome=RunOutcome("pass"),
+            seed_frame=8,
+            power_on=False,
+        ),
+        PlayedRun(
+            row="holds-nothing",
+            start=3,
+            end=5,
+            held=0,
+            outcome=RunOutcome("difference", 4),
+            seed_frame=7,
             power_on=False,
         ),
     ]
     progress = measure(
-        Milestone("Example", "any", "any-example:1"),
-        12,
-        [Stretch("First", (1, 5), 1), Stretch("Second", (6, 12), 2)],
-        runs,
+        Milestone(name="Example", movie="any", ends="any-example:1"),
+        total=12,
+        stretches=[
+            Stretch(name="First", frames=(1, 5), issue=1),
+            Stretch(name="Second", frames=(6, 12), issue=2),
+        ],
+        runs=runs,
     )
 
     assert (progress.total, progress.from_power_on, progress.passing) == (
@@ -110,9 +135,9 @@ issue = 1
 
 def test_admitted_items_are_listed_under_each_owning_issue() -> None:
     owners = owned([
-        Admitted("borrowed", "lag", [1049]),
-        Admitted("borrowed", "lag and audio", [1049, 1050]),
-        Admitted("seed-held", "the language", [1153]),
+        Admitted(kind="borrowed", item="lag", issues=[1049]),
+        Admitted(kind="borrowed", item="lag and audio", issues=[1049, 1050]),
+        Admitted(kind="seed-held", item="the language", issues=[1153]),
     ])
 
     assert [
@@ -154,8 +179,13 @@ def test_every_reviewed_admitted_item_names_an_issue() -> None:
 
 def test_a_masked_item_is_listed_under_its_issues_and_its_tags() -> None:
     admitted = [
-        Admitted("masked", "OAM: the caret", tags=["E1"]),
-        Admitted("masked", "partial writes during lag", [1049], ["E2"]),
+        Admitted(kind="masked", item="OAM: the caret", tags=["E1"]),
+        Admitted(
+            kind="masked",
+            item="partial writes during lag",
+            issues=[1049],
+            tags=["E2"],
+        ),
     ]
 
     assert [(owner.issue, list(owner.masked)) for owner in owned(admitted)] == [

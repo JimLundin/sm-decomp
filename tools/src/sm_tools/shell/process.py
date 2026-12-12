@@ -1,9 +1,11 @@
 import subprocess
 from contextlib import contextmanager
-from dataclasses import dataclass
+from subprocess import DEVNULL, PIPE, CompletedProcess, Popen
 from typing import Final, final
 lazy from collections.abc import Generator, Mapping, Sequence
 lazy from pathlib import Path
+
+from std.record import record
 
 IDENTITY: Final = (
     "-c",
@@ -14,7 +16,7 @@ IDENTITY: Final = (
 
 
 @final
-@dataclass(frozen=True, slots=True)
+@record
 class Finished:
     status: int
     stdout: bytes
@@ -27,7 +29,8 @@ class Finished:
 
 class CommandError(Exception):
     def __init__(self, command: Sequence[str], status: int) -> None:
-        super().__init__(f"command {list(command)} exited {status}")
+        shown = ", ".join(map(repr, command))
+        super().__init__(f"command [{shown}] exited {status}")
 
 
 def run(
@@ -43,11 +46,13 @@ def run(
         cwd=cwd,
         env=environment,
         input=stdin,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE if capture_stderr else None,
+        stdout=PIPE,
+        stderr=PIPE if capture_stderr else None,
         check=False,
     )
-    return Finished(done.returncode, done.stdout, done.stderr or b"")
+    return Finished(
+        status=done.returncode, stdout=done.stdout, stderr=done.stderr or b""
+    )
 
 
 def checked(
@@ -63,7 +68,7 @@ def checked(
     return done.stdout
 
 
-def git(directory: str, *arguments: str) -> subprocess.CompletedProcess[str]:
+def git(directory: str, *arguments: str) -> CompletedProcess[str]:
     return subprocess.run(
         ("git", "-C", directory, *IDENTITY, *arguments),
         capture_output=True,
@@ -72,7 +77,7 @@ def git(directory: str, *arguments: str) -> subprocess.CompletedProcess[str]:
     )
 
 
-def logged(command: Sequence[str], log: Path) -> int:
+def logged(command: Sequence[str], *, log: Path) -> int:
     with log.open("wb") as output:
         return subprocess.run(command, stdout=output, check=False).returncode
 
@@ -82,7 +87,7 @@ def inherited(command: Sequence[str]) -> int:
 
 
 def redirected(
-    command: Sequence[str], stdin: Path, stdout: Path, log: Path
+    command: Sequence[str], *, stdin: Path, stdout: Path, log: Path
 ) -> int:
     with (
         stdin.open("rb") as source,
@@ -95,11 +100,9 @@ def redirected(
 
 
 @contextmanager
-def running(command: Sequence[str], log: Path) -> Generator[None]:
+def running(command: Sequence[str], *, log: Path) -> Generator[None]:
     with log.open("wb") as errors:
-        child = subprocess.Popen(
-            command, stdin=subprocess.DEVNULL, stderr=errors
-        )
+        child = Popen(command, stdin=DEVNULL, stderr=errors)
     try:
         yield
     finally:

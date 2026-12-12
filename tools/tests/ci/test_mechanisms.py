@@ -58,7 +58,7 @@ def check(
     declared: FrozenOrderedSet[str], text: str = LIST, spec: str | None = None
 ) -> list[str]:
     specs = {SPEC_PATH: spec} if spec is not None else {}
-    return list(findings(declared, text, LIST, specs))
+    return list(findings(declared, text=text, at_base=LIST, specs=specs))
 
 
 def test_the_types_root_declares_its_top_level_modules_without_tests() -> None:

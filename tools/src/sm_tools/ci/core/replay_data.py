@@ -1,10 +1,11 @@
-import hashlib
-from dataclasses import dataclass
+from hashlib import sha256
 from pathlib import PurePath, PurePosixPath
 from typing import Final, final
 lazy from collections.abc import Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict
+from std.record import record
+from std.result import Err, Ok, Result
 
 ASSET: Final = "replay-data-48dbc7ccc1f9a605.tar.xz.enc"
 ASSET_SHA256: Final = (
@@ -71,7 +72,7 @@ ROW_INDEX: Final = "lean.txt"
 
 
 @final
-@dataclass(frozen=True, slots=True)
+@record
 class Pins:
     rom: str = ROM_SHA256
     asset: str = ASSET_SHA256
@@ -81,25 +82,26 @@ class Pins:
 PINS: Final = Pins()
 
 
-def passphrase(image: bytes, pin: str) -> str:
-    if hashlib.sha256(image).hexdigest() != pin:
-        raise ValueError
-    return hashlib.sha256(SEED_SALT + image).hexdigest()
+def passphrase(image: bytes, *, pin: str) -> Result[str, str]:
+    digest = sha256(image).hexdigest()
+    if digest != pin:
+        return Err(digest)
+    return Ok(sha256(SEED_SALT + image).hexdigest())
 
 
 def not_the_rom(rom: str) -> str:
     return f"{rom}: not the expected ROM"
 
 
-def encrypting(plain: str, asset: str) -> FrozenList[str]:
+def encrypting(plain: str, *, asset: str) -> FrozenList[str]:
     return FrozenList((*CIPHER, "-salt", "-in", plain, "-out", asset))
 
 
-def decrypting(asset: str, plain: str) -> FrozenList[str]:
+def decrypting(asset: str, *, plain: str) -> FrozenList[str]:
     return FrozenList((*CIPHER, "-d", "-in", asset, "-out", plain))
 
 
-def unsealing(sealed: str, rom: str) -> FrozenList[str]:
+def unsealing(sealed: str, *, rom: str) -> FrozenList[str]:
     return FrozenList((*ROM_CIPHER, "-d", "-in", sealed, "-out", rom))
 
 
@@ -127,7 +129,7 @@ def asset_name(plain_digest: str) -> str:
     return f"replay-data-{plain_digest[:16]}.tar.xz.enc"
 
 
-def packed(name: str, digest: str, size: int, path: str) -> FrozenList[str]:
+def packed(name: str, *, digest: str, size: int, path: str) -> FrozenList[str]:
     return FrozenList((
         f"name   {name}",
         f"sha256 {digest}",
@@ -143,13 +145,13 @@ def unsafe_member(name: str, *, plain: bool) -> str | None:
     return None
 
 
-def asset_refusal(asset: str, digest: str, pin: str) -> str | None:
+def asset_refusal(asset: str, *, digest: str, pin: str) -> str | None:
     if digest != pin:
         return f"{asset}: SHA-256 differs from the pin {pin}"
     return None
 
 
-def other_format(heads: Sequence[str], pin: str) -> str | None:
+def other_format(heads: Sequence[str], *, pin: str) -> str | None:
     if any(head != pin for head in heads):
         return f"the replay data's record cache is not in the format {pin!r}"
     return None
@@ -159,7 +161,7 @@ def stamp(pins: Pins) -> str:
     return f'asset_sha256 = "{pins.asset}"\ncache_format = "{pins.cache}"\n'
 
 
-def stale(destination: str, stamped: str | None, pins: Pins) -> str | None:
+def stale(destination: str, *, stamped: str | None, pins: Pins) -> str | None:
     if stamped == stamp(pins):
         return None
     return (
@@ -170,7 +172,7 @@ def stale(destination: str, stamped: str | None, pins: Pins) -> str | None:
 
 
 def witness(
-    install: PurePath, top: PurePath, receipts: PurePath
+    install: PurePath, *, top: PurePath, receipts: PurePath
 ) -> FrozenOrderedDict[str, str]:
     return FrozenOrderedDict((
         *((name, str(install / part)) for name, part in WITNESS.items()),

@@ -68,11 +68,13 @@ def test_no_receipts_says_so() -> None:
 
 def test_the_section_reads_what_the_runner_writes(tmp_path: Path) -> None:
     written = Receipt(
-        REVISION,
-        "played",
-        FrozenOrderedDict((("rom_sha256", "ab"),)),
-        FrozenList((Result("app", "passed", FrozenList(("cd",))),)),
-        FrozenList((Result("chain", "failed"),)),
+        revision=REVISION,
+        selection="played",
+        inputs=FrozenOrderedDict((("rom_sha256", "ab"),)),
+        builds=FrozenList((
+            Result(name="app", outcome="passed", receipts=FrozenList(("cd",))),
+        )),
+        jobs=FrozenList((Result(name="chain", outcome="failed"),)),
     )
     _ = (tmp_path / "played.toml").write_text(written.toml(), encoding="utf-8")
     (tmp_path / "played.details").mkdir()
@@ -92,9 +94,9 @@ def test_the_section_reads_what_the_runner_writes(tmp_path: Path) -> None:
 def test_the_document_and_the_page_hold_the_same_sections(
     tmp_path: Path,
 ) -> None:
-    markdown = sections(ROOT, None, ())
+    markdown = sections(ROOT, receipts=None, trend=())
 
-    written(tmp_path, markdown, '{"tree":{}}')
+    written(tmp_path, markdown=markdown, tree='{"tree":{}}')
 
     document = (tmp_path / "report.md").read_text(encoding="utf-8")
     page = (tmp_path / "index.html").read_text(encoding="utf-8")

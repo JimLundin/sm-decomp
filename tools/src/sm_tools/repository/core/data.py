@@ -2,9 +2,10 @@ from typing import Annotated, Literal, NotRequired, TypedDict, final
 lazy from collections.abc import Mapping, Sequence
 
 from msgspec import Meta, Struct
+from std.record import record
 
 
-class ExpectedOutcome(TypedDict):
+class ExpectedOutcome(TypedDict, closed=True):
     status: Literal[
         "pass",
         "difference",
@@ -14,18 +15,18 @@ class ExpectedOutcome(TypedDict):
     ]
 
 
-class BaselineCase(TypedDict):
+class BaselineCase(TypedDict, closed=True):
     id: str
     claim: Literal["behaviour", "boundary"]
     expected: ExpectedOutcome
 
 
-class ReplayBaseline(TypedDict):
+class ReplayBaseline(TypedDict, closed=True):
     format: Annotated[int, Meta(ge=0, le=(1 << 16) - 1)]
     case: Sequence[BaselineCase]
 
 
-class IndexCase(TypedDict):
+class IndexCase(TypedDict, closed=True):
     id: Annotated[str, Meta(min_length=1)]
     inputs: str
     responsibilities: Annotated[
@@ -63,14 +64,14 @@ class IndexCase(TypedDict):
     rules: Sequence[str]
 
 
-class ReplayIndex(TypedDict):
+class ReplayIndex(TypedDict, closed=True):
     format: Literal[2]
     engine_api: Literal["production-v1"]
     observation_schema: Literal["semantic-v1"]
     case: Annotated[Sequence[IndexCase], Meta(min_length=1)]
 
 
-class Model(TypedDict):
+class Model(TypedDict, closed=True):
     name: str
     crate: NotRequired[str]
 
@@ -80,19 +81,21 @@ type FrameSpan = tuple[Frame, Frame]
 
 
 @final
-class Milestone(Struct, frozen=True):
+@record
+class Milestone:
     name: str
     movie: str
     ends: Annotated[str, Meta(pattern=r"^[^:]+:[0-9]+\Z")]
 
 
-class Domains(TypedDict):
+class Domains(TypedDict, closed=True):
     model: NotRequired[Sequence[Model]]
     milestone: NotRequired[Milestone]
 
 
 @final
-class Stretch(Struct, frozen=True):
+@record
+class Stretch:
     name: str
     frames: FrameSpan
     issue: int
@@ -107,7 +110,8 @@ class RunOutcome(Struct, frozen=True):
 
 
 @final
-class PlayedRun(Struct, frozen=True):
+@record
+class PlayedRun:
     row: str
     start: Frame
     end: Frame
@@ -122,7 +126,8 @@ type DomainTag = Annotated[str, Meta(pattern=r"^[A-Z][0-9]+\Z")]
 
 
 @final
-class Admitted(Struct, frozen=True):
+@record
+class Admitted:
     kind: Literal["borrowed", "seed-held", "masked"]
     item: Annotated[str, Meta(min_length=1)]
     issues: Sequence[Issue] = ()
@@ -130,7 +135,8 @@ class Admitted(Struct, frozen=True):
 
 
 @final
-class MovieProgress(Struct, frozen=True):
+@record
+class MovieProgress:
     run: Sequence[PlayedRun]
     stretch: Sequence[Stretch]
     admitted: Sequence[Admitted] = ()
@@ -153,26 +159,26 @@ class RunnerReceipt(Struct, frozen=True, forbid_unknown_fields=True):
     job: Sequence[ReceiptResult] = ()
 
 
-class LockRow(TypedDict):
+class LockRow(TypedDict, closed=True):
     id: str
     start: Annotated[str, Meta(pattern=r"^(?:power-on|[^:]+:[0-9]+)\Z")]
 
 
-class ReplayLock(TypedDict):
+class ReplayLock(TypedDict, closed=True):
     format: Literal[2]
     row: NotRequired[Sequence[LockRow]]
 
 
-class CaptureSeedRow(TypedDict):
+class CaptureSeedRow(TypedDict, closed=True):
     room_index: int
     nmi: NotRequired[int]
 
 
-class RoomSeedRow(TypedDict):
+class RoomSeedRow(TypedDict, closed=True):
     room: str
     movie_frame: int
     capture: Mapping[str, CaptureSeedRow]
 
 
-class MovieSeeds(TypedDict):
+class MovieSeeds(TypedDict, closed=True):
     seed: Sequence[RoomSeedRow]

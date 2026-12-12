@@ -15,7 +15,7 @@ FILE = "crates/verify/src/replay/case.rs"
 
 
 def refused(text: str) -> FrozenList[str]:
-    return FrozenList(finding.path for finding in findings(FILE, text))
+    return FrozenList(finding.path for finding in findings(FILE, text=text))
 
 
 @pytest.mark.parametrize(
@@ -66,10 +66,10 @@ def test_any_other_importer_path_is_refused(
 
 def test_a_finding_names_its_file_line_and_path() -> None:
     text = "use import::rom::Rom;\n\nlet art = import::shaft::import(rom);\n"
-    assert findings(FILE, text) == FrozenList((
-        Finding(FILE, 3, "shaft::import"),
+    assert findings(FILE, text=text) == FrozenList((
+        Finding(file=FILE, line=3, path="shaft::import"),
     ))
-    assert Finding(FILE, 3, "shaft::import").text() == (
+    assert Finding(file=FILE, line=3, path="shaft::import").text() == (
         f"{FILE}:3: import::shaft::import is not"
         " import::content or a listed address lookup"
     )

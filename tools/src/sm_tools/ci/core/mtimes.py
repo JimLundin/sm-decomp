@@ -51,14 +51,14 @@ def recorded(text: str) -> str | None:
     return commit if COMMIT.fullmatch(commit) else None
 
 
-def reconfigured(commit: str, config: str) -> str:
+def reconfigured(commit: str, *, config: str) -> str:
     return (
         f"mtimes: {config} changed since the build's {commit[:12]};"
         " touched every tracked file"
     )
 
 
-def restored(commit: str, changed: int) -> str:
+def restored(commit: str, *, changed: int) -> str:
     return (
         f"mtimes: the build comes from {commit[:12]};"
         f" touched the {changed} files changed since"

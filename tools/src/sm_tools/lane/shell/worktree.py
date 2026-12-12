@@ -473,7 +473,7 @@ def add_and_seed(
         print(cold(str(seed)))
         return 0
     how = take_build(seed, path / "target")
-    dated = date_since(path, commit.stdout.strip())
+    dated = date_since(path, built_from=commit.stdout.strip())
     short = git(str(seed), "rev-parse", "--short", "HEAD").stdout.strip()
     print(seeded(how, short))
     print(dated)
@@ -538,7 +538,7 @@ def standards(top: Path) -> Path | None:
 def pinned_standards(top: Path) -> Path | None:
     config = top / "tools/pyproject.toml"
     try:
-        rev = read(config, Pyproject).tool.uv.sources.checks.rev
+        rev = read(config, schema=Pyproject).tool.uv.sources.checks.rev
     except (OSError, RepositoryDataError) as error:
         print(f"could not read the standards pin: {error}. Set {STANDARDS}.")
         return None

@@ -1,12 +1,13 @@
-import argparse
 import tarfile
-import tempfile
+from argparse import ArgumentParser
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Final, cast, final
 lazy from collections.abc import Sequence
 
 from markdown_it import MarkdownIt
-from std.collections import FrozenList
+from std.collections import FrozenList, FrozenOrderedDict
+from std.result import Ok
 
 from sm_tools.ci.core.codebase import (
     admitted_markdown,
@@ -32,7 +33,7 @@ lazy from sm_tools.ci.core.trend import Point
 
 
 @final
-class Arguments(argparse.Namespace):
+class Arguments:
     destination: Path = Path()
     receipts: Path | None = None
 
@@ -41,33 +42,34 @@ def read_receipts(folder: Path | None) -> FrozenList[RunnerReceipt]:
     if folder is None:
         return FrozenList()
     return FrozenList(
-        read(path, RunnerReceipt) for path in sorted(folder.glob("*.toml"))
+        read(path, schema=RunnerReceipt)
+        for path in sorted(folder.glob("*.toml"))
     )
 
 
 def sections(
-    source: Path, receipts: Path | None, trend: Sequence[Point]
+    source: Path, *, receipts: Path | None, trend: Sequence[Point]
 ) -> str:
     progress = read_progress(source)
     admitted = read_admitted(source)
     return "\n".join((
-        frontier_markdown(progress, admitted),
+        frontier_markdown(progress, admitted=admitted),
         trend_markdown(trend),
         progress_markdown(progress),
-        timeline_markdown(progress, admitted),
-        stretch_table(progress, admitted),
-        admitted_markdown(read_owned(source), read_by_tag(source)),
+        timeline_markdown(progress, admitted=admitted),
+        stretch_table(progress, admitted=admitted),
+        admitted_markdown(read_owned(source), tags=read_by_tag(source)),
         receipts_markdown(read_receipts(receipts)),
     ))
 
 
 def archived(
-    root: Path, place: Path, revision: str
+    root: Path, *, place: Path, revision: str
 ) -> tuple[Path, FrozenList[str]]:
     source = place / "source"
     source.mkdir()
     archive = place / "source.tar"
-    _ = output(("git", "archive", "-o", str(archive), revision), root)
+    _ = output(("git", "archive", "-o", str(archive), revision), root=root)
     with tarfile.open(archive) as tree:
         entries = tree.getmembers()
         members = (
@@ -84,8 +86,10 @@ def archived(
 DOCUMENT_HEADING: Final = "# Replay progress and runner receipts\n\n"
 
 
-def written(destination: Path, markdown: str, tree: str) -> None:
-    renderer = MarkdownIt("commonmark", {"html": False}).enable("table")
+def written(destination: Path, *, markdown: str, tree: str) -> None:
+    renderer = MarkdownIt(
+        "commonmark", FrozenOrderedDict({"html": False})
+    ).enable("table")
     progress = cast("str", renderer.render(markdown))
     template = (
         Path(__file__).with_name("report.html").read_text(encoding="utf-8")
@@ -103,7 +107,7 @@ def written(destination: Path, markdown: str, tree: str) -> None:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(
+    parser = ArgumentParser(
         description="Count the files at HEAD and render the codebase report."
     )
     _ = parser.add_argument("destination", type=Path)
@@ -115,15 +119,21 @@ def main(argv: Sequence[str] | None = None) -> int:
     arguments = parser.parse_args(argv, namespace=Arguments())
     destination = arguments.destination
     root = Path(
-        output(("git", "rev-parse", "--show-toplevel"), Path.cwd()).strip()
+        output(("git", "rev-parse", "--show-toplevel"), root=Path.cwd()).strip()
     )
-    revision = output(("git", "rev-parse", "HEAD"), root).strip()
+    revision = output(("git", "rev-parse", "HEAD"), root=root).strip()
     scc = pinned_scc(root)
-    with tempfile.TemporaryDirectory() as place:
-        source, paths = archived(root, Path(place), revision)
-        repository = inventory(source, scc, paths, revision)
+    with TemporaryDirectory() as place:
+        source, paths = archived(root, place=Path(place), revision=revision)
+        repository = inventory(source, scc=scc, paths=paths, revision=revision)
         markdown = sections(
-            source, arguments.receipts, main_history(root, revision)
+            source,
+            receipts=arguments.receipts,
+            trend=main_history(root, revision=revision),
         )
-    written(destination, markdown, embedded_tree(repository))
+    match embedded_tree(repository):
+        case Ok(tree):
+            written(destination, markdown=markdown, tree=tree)
+        case failed:
+            raise TypeError(failed.error)
     return 0

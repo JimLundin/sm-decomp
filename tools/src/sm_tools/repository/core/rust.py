@@ -1,26 +1,27 @@
 import re
-from dataclasses import dataclass
 from enum import Enum, auto
+from itertools import accumulate, dropwhile, pairwise, takewhile
 from pathlib import PurePosixPath
 from typing import Final, final
 lazy from collections.abc import Iterator, Sequence
 
 import tree_sitter_rust
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.record import record
 from tree_sitter import Language, Node, Parser
 
 RUST: Final = Language(tree_sitter_rust.language())
 
 
 @final
-@dataclass(frozen=True, slots=True)
+@record
 class Span:
     start: int
     end: int
 
 
 @final
-@dataclass(frozen=True, slots=True)
+@record
 class RustFunction:
     span: Span
     body: Span | None
@@ -30,23 +31,27 @@ class RustFunction:
 
 
 @final
-@dataclass(frozen=True, slots=True)
+@record
 class RustSyntax:
     has_error: bool
     functions: FrozenList[RustFunction]
 
 
 def span(node: Node | None) -> Span | None:
-    return Span(node.start_byte, node.end_byte) if node is not None else None
+    return (
+        Span(start=node.start_byte, end=node.end_byte)
+        if node is not None
+        else None
+    )
 
 
-def child(node: Node | None, kind: str) -> Node | None:
+def child(node: Node | None, *, kind: str) -> Node | None:
     children = node.children if node is not None else ()
     return next((found for found in children if found.type == kind), None)
 
 
-def opening_comment_line(node: Node, body: Node | None) -> int | None:
-    match child(node, "visibility_modifier"), body:
+def opening_comment_line(node: Node, *, body: Node | None) -> int | None:
+    match child(node, kind="visibility_modifier"), body:
         case Node(), Node(named_children=[first, *_]) if (
             first.type == "line_comment"
         ):
@@ -55,35 +60,39 @@ def opening_comment_line(node: Node, body: Node | None) -> int | None:
             return None
 
 
-def function(source: bytes, node: Node) -> RustFunction:
+def function(node: Node, *, source: bytes) -> RustFunction:
     name = node.child_by_field_name("name")
     body = node.child_by_field_name("body")
     return RustFunction(
-        Span(node.start_byte, node.end_byte),
-        span(body),
-        source[name.start_byte : name.end_byte].decode()
+        span=Span(start=node.start_byte, end=node.end_byte),
+        body=span(body),
+        name=source[name.start_byte : name.end_byte].decode()
         if name is not None
         else "",
-        span(child(child(node, "function_modifiers"), "const")),
-        opening_comment_line(node, body),
+        const=span(child(child(node, kind="function_modifiers"), kind="const")),
+        opening_comment_line=opening_comment_line(node, body=body),
     )
 
 
-def functions(source: bytes, root: Node) -> FrozenList[RustFunction]:
-    found: list[RustFunction] = []
-    pending = [root]
-    while pending:
-        node = pending.pop()
-        if node.type == "function_item":
-            found.append(function(source, node))
-        pending.extend(reversed(node.children))
-    return FrozenList(found)
+def descendants(node: Node) -> Iterator[Node]:
+    yield node
+    for part in node.children:
+        yield from descendants(part)
+
+
+def functions(root: Node, *, source: bytes) -> FrozenList[RustFunction]:
+    return FrozenList(
+        function(node, source=source)
+        for node in descendants(root)
+        if node.type == "function_item"
+    )
 
 
 def parse(source: bytes) -> RustSyntax:
     tree = Parser(RUST).parse(source)
     return RustSyntax(
-        tree.root_node.has_error, functions(source, tree.root_node)
+        has_error=tree.root_node.has_error,
+        functions=functions(tree.root_node, source=source),
     )
 
 
@@ -98,13 +107,20 @@ def top_level_modules(src: str) -> FrozenOrderedSet[str]:
     )
 
 
+type Visible = tuple[int, int | None]
+
+
+def visible_after(state: Visible, function: RustFunction) -> Visible:
+    enclosing_function_end, _ = state
+    line = function.opening_comment_line
+    if line is None or function.span.start < enclosing_function_end:
+        return enclosing_function_end, None
+    return function.span.end, line
+
+
 def visible_opening_comment_lines(syntax: RustSyntax) -> Iterator[int]:
-    enclosing_function_end = 0
-    for function in syntax.functions:
-        line = function.opening_comment_line
-        if line is not None and function.span.start >= enclosing_function_end:
-            enclosing_function_end = function.span.end
-            yield line
+    states = accumulate(syntax.functions, visible_after, initial=(0, None))
+    return (line for _, line in states if line is not None)
 
 
 COMMENTS: Final = FrozenOrderedSet(("line_comment", "block_comment"))
@@ -142,7 +158,7 @@ WORD: Final = re.compile(r"[\w']")
 
 
 @final
-@dataclass(frozen=True, slots=True)
+@record
 class Leaf:
     kind: str
     text: str
@@ -152,104 +168,116 @@ class Leaf:
     span: Span
 
 
-def text_of(source: bytes, node: Node) -> str:
+def text_of(node: Node, *, source: bytes) -> str:
     return source[node.start_byte : node.end_byte].decode()
 
 
-def header_tokens(source: bytes, node: Node) -> FrozenList[str]:
+def header_tokens(node: Node, *, source: bytes) -> FrozenList[str]:
     if node.type in OPAQUE:
         return FrozenList()
     if node.type == "lifetime":
         return FrozenList(("'_",))
     if not node.child_count:
-        return FrozenList((text_of(source, node),))
+        return FrozenList((text_of(node, source=source),))
     return FrozenList(
-        token for part in node.children for token in header_tokens(source, part)
+        token
+        for part in node.children
+        for token in header_tokens(part, source=source)
     )
 
 
 def spoken(tokens: Sequence[str]) -> str:
     return "".join(
         f" {token}" if WORD.match(before) and WORD.match(token) else token
-        for before, token in zip(("", *tokens), tokens, strict=False)
+        for before, token in pairwise(("", *tokens))
     )
 
 
-def impl_name(source: bytes, node: Node) -> str:
-    header: list[Node] = []
-    for part in node.children:
-        if part.type in IMPL_END:
-            break
-        if header or part.type == "impl":
-            header.append(part)
+def impl_name(node: Node, *, source: bytes) -> str:
+    before_end = takewhile(
+        lambda part: part.type not in IMPL_END, node.children
+    )
+    header = FrozenList(dropwhile(lambda part: part.type != "impl", before_end))
     return spoken(
         FrozenList(
-            token for part in header for token in header_tokens(source, part)
+            token
+            for part in header
+            for token in header_tokens(part, source=source)
         )
     )
 
 
-def item_name(source: bytes, node: Node) -> str | None:
+def item_name(node: Node, *, source: bytes) -> str | None:
     if node.type == "impl_item":
-        return impl_name(source, node)
+        return impl_name(node, source=source)
     keyword = ITEM_KEYWORDS.get(node.type)
-    found = child(node, keyword) if keyword else None
+    found = child(node, kind=keyword) if keyword else None
     name = found.next_sibling if found else None
-    return f"{keyword} {text_of(source, name)}" if name else None
+    return f"{keyword} {text_of(name, source=source)}" if name else None
 
 
-def test_attribute(source: bytes, node: Node) -> bool:
-    spelt = "".join(text_of(source, node).split())
+def test_attribute(node: Node, *, source: bytes) -> bool:
+    spelt = "".join(text_of(node, source=source).split())
     return node.type == "attribute_item" and spelt in TEST_ATTRIBUTES
 
 
-def production_children(source: bytes, node: Node) -> FrozenList[Node]:
-    kept: list[Node] = []
-    test_next = False
-    for part in node.children:
-        if test_attribute(source, part):
-            test_next = True
-        elif test_next and part.type not in BESIDE_ITEMS:
-            test_next = False
-        else:
-            kept.append(part)
-    return FrozenList(kept)
+@final
+@record
+class Kept:
+    test_next: bool
+    part: Node | None = None
 
 
-def inside(
-    source: bytes, node: Node, items: FrozenList[str]
-) -> FrozenList[tuple[Node, FrozenList[str]]]:
-    name = item_name(source, node)
-    inner = FrozenList((*items, name)) if name else items
+def kept_after(state: Kept, marked: tuple[Node, bool]) -> Kept:
+    part, attribute = marked
+    if attribute:
+        return Kept(test_next=True)
+    if state.test_next and part.type not in BESIDE_ITEMS:
+        return Kept(test_next=False)
+    return Kept(test_next=state.test_next, part=part)
+
+
+def production_children(node: Node, *, source: bytes) -> FrozenList[Node]:
+    marked = (
+        (part, test_attribute(part, source=source)) for part in node.children
+    )
     return FrozenList(
-        (part, inner) for part in reversed(production_children(source, node))
+        part
+        for kept in accumulate(
+            marked, kept_after, initial=Kept(test_next=False)
+        )
+        if (part := kept.part) is not None
     )
 
 
-def leaf(source: bytes, node: Node, items: FrozenList[str]) -> Leaf:
+def leaf(node: Node, *, source: bytes, items: Sequence[str]) -> Leaf:
     return Leaf(
-        node.type,
-        text_of(source, node),
-        node.parent.type if node.parent else "",
-        "::".join(items),
-        node.start_point.row + 1,
-        Span(node.start_byte, node.end_byte),
+        kind=node.type,
+        text=text_of(node, source=source),
+        parent=node.parent.type if node.parent else "",
+        item="::".join(items),
+        line=node.start_point.row + 1,
+        span=Span(start=node.start_byte, end=node.end_byte),
     )
+
+
+def leaves_under(
+    node: Node, *, source: bytes, items: Sequence[str]
+) -> Iterator[Leaf]:
+    if node.type in OPAQUE:
+        return
+    if not node.child_count:
+        yield leaf(node, source=source, items=items)
+        return
+    name = item_name(node, source=source)
+    inner = FrozenList((*items, name)) if name else items
+    for part in production_children(node, source=source):
+        yield from leaves_under(part, source=source, items=inner)
 
 
 def production_leaves(source: bytes) -> FrozenList[Leaf]:
     root = Parser(RUST).parse(source).root_node
-    pending: list[tuple[Node, FrozenList[str]]] = [(root, FrozenList())]
-    leaves: list[Leaf] = []
-    while pending:
-        node, items = pending.pop()
-        if node.type in OPAQUE:
-            continue
-        if node.child_count:
-            pending.extend(inside(source, node, items))
-        else:
-            leaves.append(leaf(source, node, items))
-    return FrozenList(leaves)
+    return FrozenList(leaves_under(root, source=source, items=FrozenList()))
 
 
 class Kind(Enum):
@@ -264,7 +292,7 @@ class Kind(Enum):
 
 
 @final
-@dataclass(frozen=True, slots=True)
+@record
 class Token:
     kind: Kind
     text: str
@@ -297,51 +325,84 @@ def leaf_kind(text: str) -> Kind:
 
 
 def typed_leaf(
-    kind: str, text: str, line: int, previous: Token | None
+    kind: str, *, text: str, line: int, after_dot: bool
 ) -> FrozenList[Token]:
     match kind:
         case "string_literal" | "raw_string_literal" | "char_literal":
-            return FrozenList((Token(Kind.LIT, text, line),))
+            return FrozenList((Token(kind=Kind.LIT, text=text, line=line),))
         case "lifetime" | "label":
-            return FrozenList((Token(Kind.LIFE, text, line),))
+            return FrozenList((Token(kind=Kind.LIFE, text=text, line=line),))
         case "integer_literal" | "float_literal":
-            field = previous is not None and previous.text == "."
-            number = Kind.FIELD if field else Kind.NUM
-            return FrozenList((Token(number, text, line),))
+            number = Kind.FIELD if after_dot else Kind.NUM
+            return FrozenList((Token(kind=number, text=text, line=line),))
         case "metavariable":
             return FrozenList((
-                Token(Kind.PUNCT, "$", line),
-                Token(Kind.WORD, text.removeprefix("$"), line),
+                Token(kind=Kind.PUNCT, text="$", line=line),
+                Token(kind=Kind.WORD, text=text.removeprefix("$"), line=line),
             ))
         case _ if text.endswith("!") and IDENT.fullmatch(text[:-1]):
             return FrozenList((
-                Token(Kind.WORD, text[:-1], line),
-                Token(Kind.PUNCT, "!", line),
+                Token(kind=Kind.WORD, text=text[:-1], line=line),
+                Token(kind=Kind.PUNCT, text="!", line=line),
             ))
         case _:
             return FrozenList(
-                (Token(leaf_kind(text), text, line),) if text else ()
+                (Token(kind=leaf_kind(text), text=text, line=line),)
+                if text
+                else ()
             )
+
+
+def token_nodes(node: Node) -> Iterator[Node]:
+    if node.type in COMMENTS:
+        return
+    if not node.child_count or node.type in WHOLE:
+        yield node
+        return
+    for part in node.children:
+        yield from token_nodes(part)
+
+
+@final
+@record
+class Typed:
+    before: str
+    found: FrozenList[Token]
+
+
+@final
+@record
+class Piece:
+    kind: str
+    text: str
+    line: int
+
+
+def typed_after(state: Typed, piece: Piece) -> Typed:
+    found = typed_leaf(
+        piece.kind,
+        text=piece.text,
+        line=piece.line,
+        after_dot=state.before == ".",
+    )
+    last = next(reversed(found), None)
+    return Typed(
+        before=last.text if last is not None else state.before, found=found
+    )
 
 
 def typed_tokens(src: str) -> FrozenList[Token]:
     source = src.encode()
-    pending = [Parser(RUST).parse(source).root_node]
-    tokens: list[Token] = []
-    previous: Token | None = None
-    while pending:
-        node = pending.pop()
-        if node.type in COMMENTS:
-            continue
-        if node.child_count and node.type not in WHOLE:
-            pending.extend(reversed(node.children))
-            continue
-        found = typed_leaf(
-            node.type,
-            source[node.start_byte : node.end_byte].decode(),
-            node.start_point.row + 1,
-            previous,
+    root = Parser(RUST).parse(source).root_node
+    pieces = (
+        Piece(
+            kind=node.type,
+            text=source[node.start_byte : node.end_byte].decode(),
+            line=node.start_point.row + 1,
         )
-        tokens.extend(found)
-        previous = next(reversed(found), previous)
-    return FrozenList(tokens)
+        for node in token_nodes(root)
+    )
+    typed = accumulate(
+        pieces, typed_after, initial=Typed(before="", found=FrozenList())
+    )
+    return FrozenList(token for step in typed for token in step.found)

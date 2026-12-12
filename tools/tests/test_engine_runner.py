@@ -5,9 +5,9 @@ lazy from pathlib import Path
 
 import pytest
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.result import Err, Ok
 
 from sm_tools.core.engine_runner import (
-    ArtifactSelectionError,
     BuildContext,
     BuildRequest,
     CargoTarget,
@@ -38,7 +38,9 @@ def artifact(package: str, name: str, file: Path, *, test: bool = True) -> str:
 
 
 def test_uses_the_package_id_target_kind_and_test_mode(tmp_path: Path) -> None:
-    wanted = CargoTarget("example#1", "vectors", "test", test=True)
+    wanted = CargoTarget(
+        package_id="example#1", name="vectors", kind="test", test=True
+    )
     report = messages(
         "\n".join((
             "plain output from a build script",
@@ -51,29 +53,34 @@ def test_uses_the_package_id_target_kind_and_test_mode(tmp_path: Path) -> None:
             artifact("example#1", "vectors", tmp_path / "wanted"),
         ))
     )
-    assert executable(report, wanted) == str(tmp_path / "wanted")
-    with pytest.raises(ArtifactSelectionError):
-        _ = executable(
-            report, CargoTarget("absent", "vectors", "test", test=True)
-        )
+    assert executable(report, target=wanted) == Ok(str(tmp_path / "wanted"))
+    assert isinstance(
+        executable(
+            report,
+            target=CargoTarget(
+                package_id="absent", name="vectors", kind="test", test=True
+            ),
+        ),
+        Err,
+    )
 
 
 def test_builds_compatible_targets_once_and_publishes_a_receipt(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     context = BuildContext(
-        tmp_path,
-        tmp_path / "target",
-        "verify",
+        checkout=tmp_path,
+        target_dir=tmp_path / "target",
+        profile="verify",
         rustflags=FrozenList(("-Copt-level=2",)),
     )
     first, second = (
         BuildRequest(
-            context,
-            CargoTarget(
-                f"path+{(tmp_path / package).as_uri()}#1",
-                "vectors",
-                "test",
+            context=context,
+            target=CargoTarget(
+                package_id=f"path+{(tmp_path / package).as_uri()}#1",
+                name="vectors",
+                kind="test",
                 test=True,
             ),
         )
@@ -93,32 +100,35 @@ def test_builds_compatible_targets_once_and_publishes_a_receipt(
             artifact(request.target.package_id, "vectors", built)
             for request in (first, second)
         )
-        return process.Finished(0, output.encode(), b"")
+        return process.Finished(status=0, stdout=output.encode(), stderr=b"")
 
     scratch_dirs: list[Path] = []
 
-    def run(paths: Mapping[BuildRequest, Path], scratch: Path) -> JobResult:
+    def run(paths: Mapping[BuildRequest, Path], *, scratch: Path) -> JobResult:
         (saved,) = paths.values()
         assert saved != built
         assert saved.read_bytes() == b"executable"
         scratch_dirs.append(scratch)
         output = scratch / "detail.toml"
         _ = output.write_bytes(b"passed = true\n")
-        return JobResult("passed", FrozenList((output,)))
+        return JobResult(outcome="passed", receipts=FrozenList((output,)))
 
     monkeypatch.setattr(process, "run", cargo)
     choice = Selection(
-        "revision",
-        "vectors",
-        FrozenOrderedDict((("bundle", "pinned"),)),
-        FrozenList((
-            Job("first", FrozenList((first,)), run),
-            Job("second", FrozenList((second,)), run),
+        revision="revision",
+        name="vectors",
+        inputs=FrozenOrderedDict((("bundle", "pinned"),)),
+        jobs=FrozenList((
+            Job(name="first", builds=FrozenList((first,)), run=run),
+            Job(name="second", builds=FrozenList((second,)), run=run),
         )),
     )
     output = tmp_path / "aggregate.toml"
     receipt = run_selection(
-        choice, output, lambda _: None, environment=FrozenOrderedDict()
+        choice,
+        output=output,
+        log=lambda _: None,
+        environment=FrozenOrderedDict(),
     )
     assert receipt.passed
     (command,) = commands
@@ -146,9 +156,13 @@ def test_builds_compatible_targets_once_and_publishes_a_receipt(
 def test_failed_build_prevents_its_jobs_and_other_jobs_finish(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    context = BuildContext(tmp_path, tmp_path / "target", "verify")
-    target = CargoTarget("mock#1", "vectors", "test", test=True)
-    request = BuildRequest(context, target)
+    context = BuildContext(
+        checkout=tmp_path, target_dir=tmp_path / "target", profile="verify"
+    )
+    target = CargoTarget(
+        package_id="mock#1", name="vectors", kind="test", test=True
+    )
+    request = BuildRequest(context=context, target=target)
     stale = tmp_path / "stale"
     stale.touch()
 
@@ -156,7 +170,7 @@ def test_failed_build_prevents_its_jobs_and_other_jobs_finish(
         _command: Sequence[str], *, cwd: Path, environment: Mapping[str, str]
     ) -> process.Finished:
         assert cwd == tmp_path
-        assert isinstance(environment, dict)
+        assert isinstance(environment, FrozenOrderedDict)
         diagnostic = json.dumps({
             "reason": "compiler-message",
             "message": {
@@ -177,41 +191,44 @@ def test_failed_build_prevents_its_jobs_and_other_jobs_finish(
             },
         })
         output = artifact("mock#1", "vectors", stale) + "\n" + diagnostic
-        return process.Finished(101, output.encode(), b"raw compiler output")
+        return process.Finished(
+            status=101, stdout=output.encode(), stderr=b"raw compiler output"
+        )
 
-    def dependent(
-        _paths: Mapping[BuildRequest, Path], _scratch: Path
-    ) -> JobResult:
+    def dependent(_paths: Mapping[BuildRequest, Path], **_: Path) -> JobResult:
         pytest.fail("failed builds must prevent their jobs")
 
     def independent(
-        _paths: Mapping[BuildRequest, Path], scratch: Path
+        _paths: Mapping[BuildRequest, Path], *, scratch: Path
     ) -> JobResult:
         detail = scratch / "observed.toml"
         detail.touch()
-        return JobResult("failed", FrozenList((detail,)))
+        return JobResult(outcome="failed", receipts=FrozenList((detail,)))
 
     def interrupted(
-        _paths: Mapping[BuildRequest, Path], _scratch: Path
+        _paths: Mapping[BuildRequest, Path], **_: Path
     ) -> JobResult:
         message = "raw test output"
         raise RuntimeError(message)
 
     monkeypatch.setattr(process, "run", cargo)
     selection = Selection(
-        "revision",
-        "vectors",
-        FrozenOrderedDict(),
-        FrozenList((
-            Job("blocked", FrozenList((request,)), dependent),
-            Job("interrupted", FrozenList(), interrupted),
-            Job("independent", FrozenList(), independent),
+        revision="revision",
+        name="vectors",
+        inputs=FrozenOrderedDict(),
+        jobs=FrozenList((
+            Job(name="blocked", builds=FrozenList((request,)), run=dependent),
+            Job(name="interrupted", builds=FrozenList(), run=interrupted),
+            Job(name="independent", builds=FrozenList(), run=independent),
         )),
     )
     output = tmp_path / "aggregate.toml"
     log: list[str] = []
     receipt = run_selection(
-        selection, output, log.append, environment=FrozenOrderedDict()
+        selection,
+        output=output,
+        log=log.append,
+        environment=FrozenOrderedDict(),
     )
     assert not receipt.passed
     assert [row.outcome for row in receipt.jobs] == [
@@ -236,17 +253,19 @@ def test_failed_build_prevents_its_jobs_and_other_jobs_finish(
 def test_isolates_builds_that_write_the_same_executable(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    target = CargoTarget("mock#1", "vectors", "test", test=True)
+    target = CargoTarget(
+        package_id="mock#1", name="vectors", kind="test", test=True
+    )
     binary = tmp_path / "original"
     requests = FrozenList(
         BuildRequest(
-            BuildContext(
-                tmp_path,
-                tmp_path / "target",
-                "verify",
+            context=BuildContext(
+                checkout=tmp_path,
+                target_dir=tmp_path / "target",
+                profile="verify",
                 features=FrozenList((feature,)),
             ),
-            target,
+            target=target,
         )
         for feature in ("one", "two")
     )
@@ -261,25 +280,25 @@ def test_isolates_builds_that_write_the_same_executable(
         _ = pending.write_text(feature, encoding="utf-8")
         _ = pending.replace(binary)
         report = artifact(target.package_id, target.name, binary)
-        return process.Finished(0, report.encode(), b"")
+        return process.Finished(status=0, stdout=report.encode(), stderr=b"")
 
-    def run(paths: Mapping[BuildRequest, Path], _scratch: Path) -> JobResult:
+    def run(paths: Mapping[BuildRequest, Path], **_unused: Path) -> JobResult:
         for request, path in paths.items():
             feature, *_ = request.context.features
             assert path.read_text(encoding="utf-8") == feature
-        return JobResult("passed")
+        return JobResult(outcome="passed")
 
     monkeypatch.setattr(process, "run", cargo)
     selection = Selection(
-        "revision",
-        "vectors",
-        FrozenOrderedDict(),
-        FrozenList((Job("both", requests, run),)),
+        revision="revision",
+        name="vectors",
+        inputs=FrozenOrderedDict(),
+        jobs=FrozenList((Job(name="both", builds=requests, run=run),)),
     )
     receipt = run_selection(
         selection,
-        tmp_path / "receipt.toml",
-        lambda _: None,
+        output=tmp_path / "receipt.toml",
+        log=lambda _: None,
         environment=FrozenOrderedDict(),
     )
     assert receipt.passed
@@ -291,9 +310,13 @@ def test_isolates_builds_that_write_the_same_executable(
 def test_build_identity_distinguishes_cargo_flag_sources(
     tmp_path: Path,
 ) -> None:
-    context = BuildContext(tmp_path, tmp_path / "target", "verify")
-    target = CargoTarget("mock#1", "replay", "bin", test=False)
-    (group,) = build_groups((BuildRequest(context, target),))
+    context = BuildContext(
+        checkout=tmp_path, target_dir=tmp_path / "target", profile="verify"
+    )
+    target = CargoTarget(
+        package_id="mock#1", name="replay", kind="bin", test=False
+    )
+    (group,) = build_groups((BuildRequest(context=context, target=target),))
     value = "--cfg custom"
     plain = inherited_flags(FrozenOrderedDict((("RUSTFLAGS", value),)))
     encoded = inherited_flags(
@@ -325,13 +348,18 @@ def test_workspace_package_id_comes_from_cargo_metadata(
                 {"manifest_path": str(package / "Cargo.toml"), "id": identity}
             ]
         })
-        return process.Finished(0, output.encode(), b"")
+        return process.Finished(status=0, stdout=output.encode(), stderr=b"")
 
     monkeypatch.setattr(process, "run", metadata)
     packages = workspace_packages(tmp_path)
-    context = BuildContext(tmp_path, tmp_path / "target", "verify")
-    target = CargoTarget(
-        packages.get(package, ""), "different_name", "lib", test=True
+    context = BuildContext(
+        checkout=tmp_path, target_dir=tmp_path / "target", profile="verify"
     )
-    (group,) = build_groups((BuildRequest(context, target),))
+    target = CargoTarget(
+        package_id=packages.get(package, ""),
+        name="different_name",
+        kind="lib",
+        test=True,
+    )
+    (group,) = build_groups((BuildRequest(context=context, target=target),))
     assert identity in group.command()

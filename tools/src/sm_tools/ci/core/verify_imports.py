@@ -1,8 +1,9 @@
 import re
-from dataclasses import dataclass
 from typing import Final, final
+lazy from re import Match
 
 from std.collections import FrozenList, FrozenOrderedSet
+from std.record import record
 
 ENTRY: Final = FrozenOrderedSet(("content", "Places", "rom", "reader"))
 ADDRESS_LOOKUPS: Final = FrozenOrderedSet((
@@ -37,7 +38,7 @@ WHOLE_CRATE: Final = "the whole crate"
 
 
 @final
-@dataclass(frozen=True, slots=True)
+@record
 class Finding:
     file: str
     line: int
@@ -64,7 +65,7 @@ def members(group: str) -> FrozenList[str]:
     )
 
 
-def named(found: re.Match[str] | None) -> FrozenList[str]:
+def named(found: Match[str] | None) -> FrozenList[str]:
     if found is None:
         return FrozenList((UNREADABLE,))
     prefix, last = found[1], found[2]
@@ -84,9 +85,9 @@ def paths(line: str) -> FrozenList[str]:
     ))
 
 
-def findings(file: str, text: str) -> FrozenList[Finding]:
+def findings(file: str, *, text: str) -> FrozenList[Finding]:
     return FrozenList(
-        Finding(file, number, path)
+        Finding(file=file, line=number, path=path)
         for number, line in enumerate(text.splitlines(), start=1)
         for path in paths(line)
         if not allowed(path)

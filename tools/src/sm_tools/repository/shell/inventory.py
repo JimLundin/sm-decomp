@@ -1,8 +1,8 @@
-import csv
-import io
-import shutil
-import tempfile
+from csv import DictReader
+from io import StringIO
 from pathlib import Path
+from shutil import which
+from tempfile import TemporaryDirectory
 from typing import Final, final
 lazy from collections.abc import Sequence
 
@@ -20,10 +20,15 @@ lazy from standards_rust.rules.cargo import CargoMetadata
 
 from sm_tools.lane.shell.worktree import standards
 from sm_tools.repository.core.cargo_graph import read_graph
-from sm_tools.repository.core.files import pinned, tagged, wrong_scc
+from sm_tools.repository.core.files import (
+    Counts,
+    Repository,
+    pinned,
+    tagged,
+    wrong_scc,
+)
 from sm_tools.shell.process import run
 lazy from sm_tools.repository.core.cargo_graph import Graph
-lazy from sm_tools.repository.core.files import Counts, Repository
 
 CARGO_LOCK: Final = "Cargo.lock"
 SCC_OPTIONS: Final = FrozenList((
@@ -50,7 +55,12 @@ class SccRow(msgspec.Struct, frozen=True, rename="pascal"):
     blanks: int
 
 
-def output(command: Sequence[str], root: Path) -> str:
+class IncompleteGraphError(ValueError):
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
+
+
+def output(command: Sequence[str], *, root: Path) -> str:
     done = run(command, cwd=root)
     if done.status:
         program, *_ = command
@@ -59,61 +69,71 @@ def output(command: Sequence[str], root: Path) -> str:
     return done.output()
 
 
+def is_plain_file(path: str, *, root: Path) -> bool:
+    file = root / path
+    return file.parent.resolve() == file.parent and (
+        file.is_symlink() or file.is_file()
+    )
+
+
 def worktree_paths(root: Path) -> FrozenList[str]:
-    root = root.resolve()
+    resolved = root.resolve()
     listing = output(
         ("git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"),
-        root,
+        root=resolved,
     )
     return FrozenList(
         path
         for path in sorted(FrozenOrderedSet(listing.split("\0")))
-        if path
-        and (file := root / path).parent.resolve() == file.parent
-        and (file.is_symlink() or file.is_file())
+        if path and is_plain_file(path, root=resolved)
+    )
+
+
+def measured_row(
+    row: SccRow, *, countable_lockfile: str
+) -> tuple[str, tuple[str, Counts]]:
+    path, language = row.provider, row.language
+    counts = Counts(
+        lines=row.lines, code=row.code, comments=row.comments, blanks=row.blanks
+    )
+    return (
+        CARGO_LOCK if path == countable_lockfile else path,
+        (
+            "Other text"
+            if path == countable_lockfile or language == "Unknown"
+            else language,
+            counts,
+        ),
     )
 
 
 def measured(
-    root: Path, scc: str, paths: Sequence[str]
+    root: Path, *, scc: str, paths: Sequence[str]
 ) -> FrozenOrderedDict[str, tuple[str, Counts]]:
     if not paths:
         return FrozenOrderedDict()
-    with tempfile.TemporaryDirectory(prefix="repository-scc.") as place:
+    with TemporaryDirectory(prefix="repository-scc.") as place:
         countable_lockfile = str(Path(place) / "cargo-lock.txt")
-        arguments = tuple(
+        arguments = FrozenList(
             countable_lockfile if path == CARGO_LOCK else path for path in paths
         )
         if CARGO_LOCK in paths:
             _ = Path(countable_lockfile).write_bytes(
                 (root / CARGO_LOCK).read_bytes()
             )
-        csv_text = output((scc, *SCC_OPTIONS, "--", *arguments), root)
-    rows: list[tuple[str, tuple[str, Counts]]] = []
-    for line in csv.DictReader(io.StringIO(csv_text)):
-        row = msgspec.convert(line, type=SccRow, strict=False)
-        path, language = row.provider, row.language
-        counts: Counts = {
-            "lines": row.lines,
-            "code": row.code,
-            "comments": row.comments,
-            "blanks": row.blanks,
-        }
-        rows.append((
-            CARGO_LOCK if path == countable_lockfile else path,
-            (
-                "Other text"
-                if path == countable_lockfile or language == "Unknown"
-                else language,
-                counts,
-            ),
-        ))
-    return FrozenOrderedDict(rows)
+        csv_text = output((scc, *SCC_OPTIONS, "--", *arguments), root=root)
+    return FrozenOrderedDict(
+        measured_row(
+            msgspec.convert(line, type=SccRow, strict=False),
+            countable_lockfile=countable_lockfile,
+        )
+        for line in DictReader(StringIO(csv_text))
+    )
 
 
 def metadata(root: Path, *options: str) -> CargoMetadata:
     text = output(
-        ("cargo", "metadata", "--format-version", "1", *options), root
+        ("cargo", "metadata", "--format-version", "1", *options), root=root
     )
     found = metadata_of(decode_json(text, schema=MetadataPayload))
     if isinstance(found, Err):
@@ -122,16 +142,25 @@ def metadata(root: Path, *options: str) -> CargoMetadata:
     return found.value
 
 
+def decoded_graph(source: str) -> Graph:
+    found = read_graph(source)
+    if isinstance(found, Err):
+        raise IncompleteGraphError(found.error)
+    return found.value
+
+
 def graph(root: Path, *, locked: bool = True) -> Graph:
-    host = output(("rustc", "--print", "host-tuple"), root).strip()
+    host = output(("rustc", "--print", "host-tuple"), root=root).strip()
     options = (*(("--locked",) if locked else ()), "--filter-platform", host)
-    return read_graph(
-        output(("cargo", "metadata", "--format-version", "1", *options), root)
+    return decoded_graph(
+        output(
+            ("cargo", "metadata", "--format-version", "1", *options), root=root
+        )
     )
 
 
 def inventory(
-    root: Path, scc: str, paths: Sequence[str], revision: str | None = None
+    root: Path, *, scc: str, paths: Sequence[str], revision: str | None = None
 ) -> Repository:
     members = metadata(root, "--locked", "--no-deps")
     packages = workspace(members)
@@ -146,11 +175,16 @@ def inventory(
         for path in paths
         if not (candidate := root / path).is_symlink() and candidate.is_file()
     )
-    return {
-        "revision": revision,
-        "files": tagged(paths, measured(root, scc, regular), packages, tests),
-        "packages": packages,
-    }
+    return Repository(
+        revision=revision,
+        files=tagged(
+            paths,
+            measurements=measured(root, scc=scc, paths=regular),
+            packages=packages,
+            test_targets=tests,
+        ),
+        packages=packages,
+    )
 
 
 def pinned_scc(root: Path) -> str:
@@ -158,8 +192,8 @@ def pinned_scc(root: Path) -> str:
     if place is None:
         raise SystemExit(1)
     pin = pinned((place / "tools.env").read_text(encoding="utf-8"))
-    scc = shutil.which("scc")
-    version = output((scc, "--version"), root) if scc is not None else ""
-    if refused := wrong_scc(version, pin):
+    scc = which("scc")
+    version = output((scc, "--version"), root=root) if scc is not None else ""
+    if refused := wrong_scc(version, pin=pin):
         raise SystemExit(refused)
     return str(scc)

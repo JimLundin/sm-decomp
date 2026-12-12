@@ -81,7 +81,9 @@ def test_a_model_entry_names_its_crate_or_takes_its_own_name(
 ) -> None:
     path = tmp_path / "domains.toml"
     assert repository_data.model_crates(path) == {}
-    assert repository_data.crate_domains(path, "demo_one") == ("demo-one",)
+    assert repository_data.crate_domains(path, crate="demo_one") == (
+        "demo-one",
+    )
     _ = path.write_text(
         """[[model]]
 name = "demo-one"
@@ -105,8 +107,10 @@ crate = "area"
         "demo-two": "area",
         "demo-three": "area",
     }
-    assert repository_data.crate_domains(path, "area") == (
+    assert repository_data.crate_domains(path, crate="area") == (
         "demo-two",
         "demo-three",
     )
-    assert repository_data.crate_domains(path, "demo_one") == ("demo-one",)
+    assert repository_data.crate_domains(path, crate="demo_one") == (
+        "demo-one",
+    )

@@ -2,7 +2,7 @@ lazy from pathlib import Path
 
 import msgspec
 
-from sm_tools.ci.core import literals as core
+from sm_tools.ci.core import literals
 from sm_tools.ci.shell.game_source import (
     added,
     command,
@@ -12,27 +12,31 @@ from sm_tools.ci.shell.game_source import (
 )
 
 
-def check(root: Path, commit: str) -> int:
+def check(root: Path, *, commit: str) -> int:
     ledger = msgspec.toml.decode(
-        (root / core.LEDGER).read_bytes(),
+        (root / literals.LEDGER).read_bytes(),
         type=dict[str, dict[str, dict[str, int]]],
         strict=True,
     )
     return printed(
-        core.findings(
-            core.sightings(working_files(root)),
-            added(root, commit),
-            core.flat(ledger),
-            core.counts(core.sightings(files_at(root, commit))),
+        literals.findings(
+            literals.sightings(working_files(root)),
+            added=added(root, commit=commit),
+            listed=literals.flat(ledger),
+            at_base=literals.counts(
+                literals.sightings(files_at(root, commit=commit))
+            ),
         )
     )
 
 
 def write(root: Path) -> int:
-    found = core.counts(core.sightings(working_files(root)))
-    _ = (root / core.LEDGER).write_text(core.written(found), encoding="utf-8")
+    found = literals.counts(literals.sightings(working_files(root)))
+    _ = (root / literals.LEDGER).write_text(
+        literals.written(found), encoding="utf-8"
+    )
     return 0
 
 
 def main() -> int:
-    return command(core.USAGE, check, write)
+    return command(literals.USAGE, check=check, write=write)

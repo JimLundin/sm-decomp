@@ -1,6 +1,9 @@
 import sys
+from functools import partial
 from pathlib import Path
 from typing import Final
+
+from std.result import Ok
 
 from sm_tools.ci.core.crate_rules import inventory_findings, source_findings
 from sm_tools.repository.core.cargo_graph import read_graph
@@ -20,15 +23,19 @@ METADATA: Final = (
 
 def main() -> int:
     root = Path()
-    texts = rust_sources(root, ("crates",))
+    texts = rust_sources(root, folders=("crates",))
     try:
-        inventory = inventory_findings(
-            read_graph(output(METADATA, root)),
-            README.read_text(encoding="utf-8"),
-        )
+        graph = read_graph(output(METADATA, root=root))
+        readme = README.read_text(encoding="utf-8")
     except ValueError as error:
         _ = sys.stderr.write(f"crate-rules: {error}\n")
         return 2
+    match graph >> partial(inventory_findings, readme=readme):
+        case Ok(inventory):
+            pass
+        case failed:
+            _ = sys.stderr.write(f"crate-rules: {failed.error}\n")
+            return 2
     found = (*inventory, *source_findings(texts))
     _ = sys.stdout.write("".join(f"{finding.text()}\n" for finding in found))
     _ = sys.stdout.write(f"crate-rules: {len(found)} findings\n")

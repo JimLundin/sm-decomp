@@ -314,8 +314,10 @@ def finishing(
                     }
                 ]
             }
-            return process.Finished(0, json.dumps(metadata).encode(), b"")
-        return process.Finished(status, stdout, b"")
+            return process.Finished(
+                status=0, stdout=json.dumps(metadata).encode(), stderr=b""
+            )
+        return process.Finished(status=status, stdout=stdout, stderr=b"")
 
     monkeypatch.setattr(process, "run", finished)
 

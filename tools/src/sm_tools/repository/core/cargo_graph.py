@@ -1,38 +1,50 @@
-from dataclasses import dataclass
 from pathlib import PurePosixPath
 from typing import final
 lazy from collections.abc import Mapping, Sequence
 
 import msgspec
 from standards_rust.rules.cargo import relative
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedSet,
+)
+from std.record import record
+from std.result import Err, Ok
+lazy from std.result import Result
 
 
 @final
-class EdgeKindPayload(msgspec.Struct, frozen=True):
+@record
+class EdgeKindPayload:
     kind: str | None = None
 
 
 @final
-class EdgePayload(msgspec.Struct, frozen=True):
+@record
+class EdgePayload:
     pkg: str
     dep_kinds: Sequence[EdgeKindPayload] = ()
 
 
 @final
-class NodePayload(msgspec.Struct, frozen=True):
+@record
+class NodePayload:
     id: str
     deps: Sequence[EdgePayload] = ()
     features: Sequence[str] = ()
 
 
 @final
-class ResolvePayload(msgspec.Struct, frozen=True):
+@record
+class ResolvePayload:
     nodes: Sequence[NodePayload] = ()
 
 
 @final
-class PackagePayload(msgspec.Struct, frozen=True):
+@record
+class PackagePayload:
     id: str
     name: str
     version: str = ""
@@ -41,7 +53,8 @@ class PackagePayload(msgspec.Struct, frozen=True):
 
 
 @final
-class MetadataPayload(msgspec.Struct, frozen=True):
+@record
+class MetadataPayload:
     workspace_root: str = ""
     packages: Sequence[PackagePayload] = ()
     workspace_members: Sequence[str] = ()
@@ -49,7 +62,7 @@ class MetadataPayload(msgspec.Struct, frozen=True):
 
 
 @final
-@dataclass(frozen=True, slots=True)
+@record
 class Resolved:
     id: str
     name: str
@@ -60,22 +73,17 @@ class Resolved:
 
 
 @final
-@dataclass(frozen=True, slots=True)
+@record
 class Graph:
     members: FrozenOrderedSet[str]
     nodes: FrozenOrderedDict[str, Resolved]
-
-
-class IncompleteGraphError(ValueError):
-    def __init__(self, node: str) -> None:
-        super().__init__(f"Cargo metadata lists no package for {node}")
 
 
 def edge_kinds(edge: EdgePayload) -> FrozenOrderedSet[str]:
     return FrozenOrderedSet(kind.kind or "normal" for kind in edge.dep_kinds)
 
 
-def local_path(package: PackagePayload, root: str) -> str | None:
+def local_path(package: PackagePayload, *, root: str) -> str | None:
     match package:
         case PackagePayload(source=None, manifest_path=str(manifest)):
             return relative(
@@ -85,47 +93,50 @@ def local_path(package: PackagePayload, root: str) -> str | None:
             return None
 
 
-def package_for(
-    packages: Mapping[str, PackagePayload], node: NodePayload
-) -> PackagePayload:
-    match packages.get(node.id):
-        case None:
-            raise IncompleteGraphError(node.id)
-        case package:
-            return package
-
-
 def resolved_of(
-    node: NodePayload, packages: Mapping[str, PackagePayload], root: str
+    node: NodePayload, *, package: PackagePayload, root: str
 ) -> Resolved:
-    package = package_for(packages, node)
     return Resolved(
-        node.id,
-        package.name,
-        package.version,
-        local_path(package, root),
-        FrozenList(node.features),
-        FrozenOrderedDict((edge.pkg, edge_kinds(edge)) for edge in node.deps),
+        id=node.id,
+        name=package.name,
+        version=package.version,
+        path=local_path(package, root=root),
+        features=FrozenList(node.features),
+        edges=FrozenOrderedDict(
+            (edge.pkg, edge_kinds(edge)) for edge in node.deps
+        ),
     )
 
 
-def read_graph(source: str) -> Graph:
+def read_graph(source: str) -> Result[Graph, str]:
     payload = msgspec.json.decode(source, type=MetadataPayload)
     packages = FrozenOrderedDict(
         (package.id, package) for package in payload.packages
     )
     nodes = payload.resolve.nodes if payload.resolve is not None else ()
-    return Graph(
-        FrozenOrderedSet(payload.workspace_members),
-        FrozenOrderedDict(
-            (node.id, resolved_of(node, packages, payload.workspace_root))
-            for node in nodes
-        ),
+    missing = next((node.id for node in nodes if node.id not in packages), None)
+    if missing is not None:
+        return Err(f"Cargo metadata lists no package for {missing}")
+    return Ok(
+        Graph(
+            members=FrozenOrderedSet(payload.workspace_members),
+            nodes=FrozenOrderedDict(
+                (
+                    node.id,
+                    resolved_of(
+                        node,
+                        package=packages[node.id],
+                        root=payload.workspace_root,
+                    ),
+                )
+                for node in nodes
+            ),
+        )
     )
 
 
 def reach(
-    found: FrozenOrderedSet[str], edges: Mapping[str, FrozenList[str]]
+    found: OrderedSet[str], *, edges: Mapping[str, Sequence[str]]
 ) -> FrozenOrderedSet[str]:
     more = FrozenOrderedSet(
         other
@@ -133,11 +144,11 @@ def reach(
         for other in edges.get(identity, FrozenList())
         if other not in found
     )
-    return reach(found | more, edges) if more else found
+    return reach(found | more, edges=edges) if more else FrozenOrderedSet(found)
 
 
 def closure(
-    graph: Graph, names: FrozenOrderedSet[str], kinds: FrozenOrderedSet[str]
+    graph: Graph, *, names: OrderedSet[str], kinds: OrderedSet[str]
 ) -> FrozenList[Resolved]:
     roots = FrozenOrderedSet(
         node.id
@@ -155,6 +166,6 @@ def closure(
     )
     return FrozenList(
         node
-        for identity in reach(roots, edges)
+        for identity in reach(roots, edges=edges)
         if (node := graph.nodes.get(identity)) is not None
     )

@@ -171,7 +171,7 @@ def test_a_fetch_that_hangs_gives_up_and_rebuilds_everything(
     (checkout / "target").mkdir()
     _ = (checkout / "target/.built-from").write_text(origin.built + "\n")
     with ThreadPoolExecutor(1) as pool:
-        found = pool.submit(built_from, checkout, 0.5)
+        found = pool.submit(built_from, checkout, timeout=0.5)
         done, _ = wait((found,), timeout=HANG_LIMIT)
         assert found in done
         assert found.result() is None

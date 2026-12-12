@@ -1,9 +1,10 @@
-from dataclasses import dataclass
+from dataclasses import field
 from typing import Final, Literal, final
 lazy from collections.abc import Iterator, Mapping, Sequence
 
 import msgspec
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.record import record
 
 type RawDependency = str | Mapping[str, object]
 type Dependencies = Mapping[str, RawDependency]
@@ -30,7 +31,8 @@ def no_levels() -> Mapping[str, str | LintLevel]:
 
 
 @final
-class LintLevel(msgspec.Struct, frozen=True):
+@record
+class LintLevel:
     level: str
 
 
@@ -62,7 +64,8 @@ class Scope(msgspec.Struct, frozen=True, rename="kebab"):
 
 
 @final
-class Lints(msgspec.Struct, frozen=True):
+@record
+class Lints:
     workspace: bool | None = None
 
 
@@ -82,28 +85,27 @@ class Manifest(Scope, frozen=True, rename="kebab"):
 
 
 @final
-class LintTables(msgspec.Struct, frozen=True):
-    rust: Mapping[str, str | LintLevel] = msgspec.field(
-        default_factory=no_levels
-    )
-    clippy: Mapping[str, str | LintLevel] = msgspec.field(
-        default_factory=no_levels
-    )
+@record
+class LintTables:
+    rust: Mapping[str, str | LintLevel] = field(default_factory=no_levels)
+    clippy: Mapping[str, str | LintLevel] = field(default_factory=no_levels)
 
 
 @final
-class WorkspaceTable(msgspec.Struct, frozen=True):
-    dependencies: Dependencies = msgspec.field(default_factory=no_dependencies)
-    lints: LintTables = msgspec.field(default_factory=LintTables)
+@record
+class WorkspaceTable:
+    dependencies: Dependencies = field(default_factory=no_dependencies)
+    lints: LintTables = field(default_factory=LintTables)
 
 
 @final
-class WorkspaceManifest(msgspec.Struct, frozen=True):
-    workspace: WorkspaceTable = msgspec.field(default_factory=WorkspaceTable)
+@record
+class WorkspaceManifest:
+    workspace: WorkspaceTable = field(default_factory=WorkspaceTable)
 
 
 @final
-@dataclass(frozen=True, slots=True)
+@record
 class Dependency:
     table: DependencyTable
     extra: FrozenList[str]
@@ -111,16 +113,18 @@ class Dependency:
 
 def dependency(raw: RawDependency) -> Dependency:
     if isinstance(raw, str):
-        return Dependency(DependencyTable(version=raw), FrozenList())
+        return Dependency(
+            table=DependencyTable(version=raw), extra=FrozenList()
+        )
     return Dependency(
-        msgspec.convert(raw, DependencyTable),
-        FrozenList(key for key in raw if key not in TABLE_KEYS),
+        table=msgspec.convert(raw, DependencyTable),
+        extra=FrozenList(key for key in raw if key not in TABLE_KEYS),
     )
 
 
-def with_features(found: Dependency, features: Sequence[str]) -> Dependency:
+def with_features(found: Dependency, *, features: Sequence[str]) -> Dependency:
     table = msgspec.structs.replace(found.table, features=features)
-    return Dependency(table, found.extra)
+    return Dependency(table=table, extra=found.extra)
 
 
 def manifest(text: str) -> Manifest:
@@ -155,13 +159,15 @@ type Level = Literal["allow", "expect", "warn", "deny", "forbid"]
 
 
 @final
-class PrioritisedLint(msgspec.Struct, frozen=True):
+@record
+class PrioritisedLint:
     level: Level
     priority: int | None = None
 
 
 @final
-class ExportedWorkspace(msgspec.Struct, frozen=True):
+@record
+class ExportedWorkspace:
     resolver: str
     package: Package
     dependencies: Mapping[str, str | ExportedDependency]
@@ -169,7 +175,8 @@ class ExportedWorkspace(msgspec.Struct, frozen=True):
 
 
 @final
-class ExportedRoot(msgspec.Struct, frozen=True):
+@record
+class ExportedRoot:
     workspace: ExportedWorkspace
 
 

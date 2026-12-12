@@ -1,39 +1,53 @@
-import hashlib
-import json
-from dataclasses import dataclass, field
-from typing import Final, Literal, final
-lazy from collections.abc import Sequence
+from hashlib import sha256
+from json import dumps
+from typing import Final, Literal, TypeIs, assert_never, final
+lazy from collections.abc import Iterator, Sequence
 lazy from pathlib import PurePath
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.record import record
+from std.result import Err, Ok
 
 SHOWN_FAILURES: Final = 5
 FAILURE_WIDTH: Final = 1200
 
+type CargoKind = Literal["lib", "bin", "test", "example", "bench"]
+CARGO_KINDS: Final = FrozenOrderedSet[CargoKind]((
+    "lib",
+    "bin",
+    "test",
+    "example",
+    "bench",
+))
+
 
 @final
-@dataclass(frozen=True, slots=True)
+@record
 class CargoTarget:
     package_id: str
     name: str
-    kind: str
+    kind: CargoKind
     test: bool
 
 
 @final
-@dataclass(frozen=True, slots=True)
+@record
 class Artifact:
     target: CargoTarget
     executable: str
 
 
 @final
-@dataclass(frozen=True, slots=True)
+@record
 class BuildError:
     message: str
     file: str | None = None
     start: int | None = None
     line: int | None = None
+
+
+def is_cargo_kind(kind: str) -> TypeIs[CargoKind]:
+    return kind in CARGO_KINDS
 
 
 class ArtifactSelectionError(ValueError):
@@ -42,44 +56,42 @@ class ArtifactSelectionError(ValueError):
 
 
 def executable(
-    report: Sequence[Artifact | BuildError], target: CargoTarget
-) -> str:
-    matches = FrozenList(
+    report: Sequence[Artifact | BuildError], *, target: CargoTarget
+) -> Ok[str] | Err[str]:
+    match matches := FrozenList(
         row.executable
         for row in report
         if isinstance(row, Artifact) and target == row.target
-    )
-    match matches:
+    ):
         case (found,):
-            return found
+            return Ok(found)
         case _:
-            message = (
+            return Err(
                 f"cargo reported {len(matches)} executables for {target.name}"
             )
-            raise ArtifactSelectionError(message)
 
 
 @final
-@dataclass(frozen=True, slots=True)
+@record
 class BuildContext:
     checkout: PurePath
     target_dir: PurePath
     profile: str
-    features: FrozenList[str] = field(default_factory=FrozenList)
+    features: FrozenList[str] = FrozenList()
     rustflags: FrozenList[str] | None = None
     cargo: str = "cargo"
-    default_features: bool = field(default=True, kw_only=True)
+    default_features: bool = True
 
 
 @final
-@dataclass(frozen=True, slots=True)
+@record
 class BuildRequest:
     context: BuildContext
     target: CargoTarget
 
 
 @final
-@dataclass(frozen=True, slots=True)
+@record
 class BuildGroup:
     context: BuildContext
     targets: FrozenList[CargoTarget]
@@ -87,8 +99,12 @@ class BuildGroup:
     def command(self) -> FrozenList[str]:
         context = self.context
         test = next(target.test for target in self.targets)
-        packages = dict.fromkeys(target.package_id for target in self.targets)
-        selectors = dict.fromkeys(selector(target) for target in self.targets)
+        packages = FrozenOrderedSet(
+            target.package_id for target in self.targets
+        )
+        selectors = FrozenOrderedSet(
+            selector(target) for target in self.targets
+        )
         return FrozenList((
             context.cargo,
             *(("test", "--no-run") if test else ("build",)),
@@ -108,23 +124,25 @@ class BuildGroup:
             ),
         ))
 
-    def identity(self, inherited_flags: FrozenList[tuple[str, str]]) -> str:
+    def identity(self, inherited_flags: Sequence[tuple[str, str]]) -> str:
         context = self.context
-        fingerprint = json.dumps((
+        fingerprint = dumps((
             str(context.checkout),
             str(context.target_dir),
             context.profile,
-            list(context.features),
+            context.features,
             context.default_features,
-            list(context.rustflags) if context.rustflags is not None else None,
+            context.rustflags,
             context.cargo,
-            None if context.rustflags is not None else list(inherited_flags),
-            [
+            None
+            if context.rustflags is not None
+            else FrozenList(inherited_flags),
+            FrozenList(
                 (target.package_id, target.kind, target.name, target.test)
                 for target in self.targets
-            ],
+            ),
         ))
-        return f"{context.profile}:{hashlib.sha256(fingerprint.encode()).hexdigest()}"
+        return f"{context.profile}:{sha256(fingerprint.encode()).hexdigest()}"
 
 
 def selector(target: CargoTarget) -> FrozenList[str]:
@@ -134,8 +152,7 @@ def selector(target: CargoTarget) -> FrozenList[str]:
         case "bin" | "test" | "example" | "bench":
             return FrozenList((f"--{target.kind}", target.name))
         case _:
-            message = f"unsupported executable kind: {target.kind}"
-            raise ValueError(message)
+            assert_never(target.kind)
 
 
 def build_groups(requests: Sequence[BuildRequest]) -> FrozenList[BuildGroup]:
@@ -144,8 +161,8 @@ def build_groups(requests: Sequence[BuildRequest]) -> FrozenList[BuildGroup]:
     )
     return FrozenList(
         BuildGroup(
-            context,
-            FrozenList(
+            context=context,
+            targets=FrozenList(
                 FrozenOrderedSet(
                     request.target
                     for request in requests
@@ -161,15 +178,15 @@ type Outcome = Literal["passed", "failed", "incomplete"]
 
 
 @final
-@dataclass(frozen=True, slots=True)
+@record
 class Result:
     name: str
     outcome: Outcome
-    receipts: FrozenList[str] = field(default_factory=FrozenList)
+    receipts: FrozenList[str] = FrozenList()
 
 
 @final
-@dataclass(frozen=True, slots=True)
+@record
 class Receipt:
     revision: str
     selection: str
@@ -184,7 +201,7 @@ class Receipt:
         )
 
     def toml(self) -> str:
-        lines = [
+        return "\n".join((
             f"revision = {quote(self.revision)}",
             f"selection = {quote(self.selection)}",
             f"passed = {str(self.passed).lower()}",
@@ -194,18 +211,21 @@ class Receipt:
                 f"{quote(key)} = {quote(value)}"
                 for key, value in self.inputs.items()
             ),
-        ]
+            *self.result_lines(),
+            "",
+        ))
+
+    def result_lines(self) -> Iterator[str]:
         for key, results in (("build", self.builds), ("job", self.jobs)):
             for result in results:
                 digests = ", ".join(quote(value) for value in result.receipts)
-                lines.extend((
+                yield from (
                     "",
                     f"[[{key}]]",
                     f"name = {quote(result.name)}",
                     f"outcome = {quote(result.outcome)}",
                     f"receipts = [{digests}]",
-                ))
-        return "\n".join((*lines, ""))
+                )
 
 
 def failed_line(failures: Sequence[str]) -> str:
@@ -221,4 +241,4 @@ def failed_line(failures: Sequence[str]) -> str:
 
 
 def quote(value: str) -> str:
-    return json.dumps(value, ensure_ascii=False).replace("\x7f", r"\u007f")
+    return dumps(value, ensure_ascii=False).replace("\x7f", r"\u007f")

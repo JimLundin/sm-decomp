@@ -1,13 +1,15 @@
-import argparse
-import hashlib
 import sys
-import tomllib
+from argparse import ArgumentParser
+from hashlib import sha256
 from pathlib import Path
+from tomllib import loads
 from typing import Annotated, Final, Literal, final
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Iterator, Mapping, Sequence
 
-import msgspec
-from std.collections import FrozenList
+from msgspec import Meta, ValidationError, convert
+from std.collections import FrozenList, FrozenOrderedDict
+from std.record import record
+from std.result import Err
 
 from sm_tools.ci.core.check_replay_transition import (
     DESCRIPTION,
@@ -30,39 +32,44 @@ SHA256: Final = r"\A[0-9a-f]{64}\Z"
 
 
 @final
-class Arguments(argparse.Namespace):
+class Arguments:
     root: Path = ROOT
 
 
 @final
-class SnapshotRow(msgspec.Struct, frozen=True):
+@record
+class SnapshotRow:
     path: str
     text: str
-    sha256: Annotated[str, msgspec.Meta(pattern=SHA256)]
+    sha256: Annotated[str, Meta(pattern=SHA256)]
     noncomment_lines: int
 
 
-class HistoricalRow(msgspec.Struct, frozen=True):
+@final
+@record
+class RequirementRow:
     source_path: str
     identity: str
-    source_sha256: Annotated[str, msgspec.Meta(pattern=SHA256)]
+    source_sha256: Annotated[str, Meta(pattern=SHA256)]
     before_values: Sequence[int]
-
-
-@final
-class RequirementRow(HistoricalRow, frozen=True):
     meaning: str
 
 
 @final
-class PriorDocument(msgspec.Struct, frozen=True):
+@record
+class PriorDocument:
     source: str
     snapshot: Sequence[SnapshotRow]
     requirement: Sequence[RequirementRow] = ()
 
 
 @final
-class ClaimRow(HistoricalRow, frozen=True):
+@record
+class ClaimRow:
+    source_path: str
+    identity: str
+    source_sha256: Annotated[str, Meta(pattern=SHA256)]
+    before_values: Sequence[int]
     disposition: str
     reason: str
     witness_case_ids: Sequence[str]
@@ -71,72 +78,78 @@ class ClaimRow(HistoricalRow, frozen=True):
 
 
 @final
-class CheckRow(msgspec.Struct, frozen=True):
+@record
+class CheckRow:
     id: str
     status: str
-    receipt_sha256: Annotated[str, msgspec.Meta(pattern=SHA256)]
+    receipt_sha256: Annotated[str, Meta(pattern=SHA256)]
 
 
 @final
-class TransitionDocument(msgspec.Struct, frozen=True):
+@record
+class TransitionDocument:
     format: Literal[1]
     source: str
     status: Literal["reviewed"]
-    review_sha256: Annotated[str, msgspec.Meta(pattern=SHA256)]
+    review_sha256: Annotated[str, Meta(pattern=SHA256)]
     claim: Sequence[ClaimRow]
     development_check: Sequence[CheckRow] = ()
 
 
-def decoded[T](path: str, source: str, schema: type[T]) -> T:
+def decoded[T](path: str, *, source: str, schema: type[T]) -> T:
     try:
-        return msgspec.convert(tomllib.loads(source), type=schema, strict=True)
+        return convert(loads(source), type=schema, strict=True)
     except (ValueError, TypeError) as error:
         message = f"{path}: {error}"
         raise ValueError(message) from error
 
 
 def snapshot_entries(
-    fields: Mapping[str, object], prefix: str
-) -> FrozenList[Entry]:
-    entries: list[Entry] = []
+    fields: Mapping[str, object], *, prefix: str
+) -> Iterator[Entry]:
     for name, value in fields.items():
         identity = f"{prefix}{name}"
         if isinstance(value, dict):
-            table = msgspec.convert(value, type=dict[str, object], strict=True)
-            entries.extend(snapshot_entries(table, f"{identity}."))
+            table = convert(value, type=dict[str, object], strict=True)
+            yield from snapshot_entries(table, prefix=f"{identity}.")
         else:
-            try:
-                count = msgspec.convert(value, type=int, strict=True)
-            except msgspec.ValidationError as error:
-                message = f"{identity}: {error}"
-                raise ValueError(message) from error
-            entries.append((identity, FrozenList((count,))))
-    return FrozenList(entries)
+            yield (
+                identity,
+                FrozenList((historical_count(identity, value=value),)),
+            )
 
 
-def toml_entries(path: str, source: str) -> FrozenList[Entry]:
-    values = decoded(path, source, dict[str, object])
+def historical_count(identity: str, *, value: object) -> int:
+    try:
+        return convert(value, type=int, strict=True)
+    except ValidationError as error:
+        message = f"{identity}: {error}"
+        raise ValueError(message) from error
+
+
+def toml_entries(path: str, *, source: str) -> FrozenList[Entry]:
+    values = decoded(path, source=source, schema=dict[str, object])
     try:
         listed = values.get("row")
         if listed is not None:
-            rows = msgspec.convert(
-                listed, type=list[dict[str, object]], strict=True
-            )
+            rows = convert(listed, type=list[dict[str, object]], strict=True)
             return FrozenList(
                 entry
                 for row in rows
                 for entry in snapshot_entries(
-                    {key: value for key, value in row.items() if key != "row"},
-                    f"{msgspec.convert(row.get('row'), type=str, strict=True)}/",
+                    FrozenOrderedDict(
+                        (key, value)
+                        for key, value in row.items()
+                        if key != "row"
+                    ),
+                    prefix=f"{convert(row.get('row'), type=str, strict=True)}/",
                 )
             )
-        tables = msgspec.convert(
-            values, type=dict[str, dict[str, object]], strict=True
-        )
+        tables = convert(values, type=dict[str, dict[str, object]], strict=True)
         return FrozenList(
             entry
             for name, fields in tables.items()
-            for entry in snapshot_entries(fields, f"{name}/")
+            for entry in snapshot_entries(fields, prefix=f"{name}/")
         )
     except (ValueError, KeyError) as error:
         message = f"{path}: {error}"
@@ -146,17 +159,17 @@ def toml_entries(path: str, source: str) -> FrozenList[Entry]:
 def coverage_identity(parts: Sequence[str]) -> str | None:
     match parts:
         case (_, "entry", *rest):
-            suffix = tuple(rest[:1])
+            suffix = FrozenList(rest[:1])
         case (_, "field", *_):
-            suffix = (" ".join(parts[4:]),)
+            suffix = FrozenList((" ".join(parts[4:]),))
         case (_, _, *_):
-            suffix = ()
+            suffix = FrozenList[str]()
         case _:
             return None
     return "/".join((*parts[:2], *suffix))
 
 
-def line_identity(path: str, parts: Sequence[str]) -> str | None:
+def line_identity(path: str, *, parts: Sequence[str]) -> str | None:
     if path.endswith("coverage.txt"):
         return coverage_identity(parts)
     if path.endswith("lockstep.ratchet.txt"):
@@ -168,9 +181,9 @@ def line_identity(path: str, parts: Sequence[str]) -> str | None:
     return "/".join(parts[:2])
 
 
-def line_entry(path: str, number: int, line: str) -> Entry:
+def line_entry(path: str, *, number: int, line: str) -> Entry:
     parts = FrozenList(line.split())
-    identity = line_identity(path, parts)
+    identity = line_identity(path, parts=parts)
     if identity is None:
         message = f"{path}:{number}: missing historical row identity"
         raise ValueError(message)
@@ -186,59 +199,59 @@ def snapshot(row: SnapshotRow) -> Snapshot:
         if line.strip() and not line.startswith("#")
     )
     entries = (
-        toml_entries(path, source)
+        toml_entries(path, source=source)
         if path.endswith(".toml")
         else FrozenList(
-            line_entry(path, number, line) for number, line in lines
+            line_entry(path, number=number, line=line) for number, line in lines
         )
     )
     return Snapshot(
-        path,
-        row.sha256,
-        hashlib.sha256(source.encode("utf-8")).hexdigest(),
-        row.noncomment_lines,
-        len(lines),
-        entries,
+        path=path,
+        digest=row.sha256,
+        actual_digest=sha256(source.encode("utf-8")).hexdigest(),
+        noncomment_lines=row.noncomment_lines,
+        actual_lines=len(lines),
+        entries=entries,
     )
 
 
-def historical_claim(row: HistoricalRow) -> HistoricalClaim:
+def historical_claim(row: RequirementRow | ClaimRow) -> HistoricalClaim:
     return HistoricalClaim(
-        (row.source_path, row.identity),
-        row.source_sha256,
-        FrozenList(row.before_values),
+        key=(row.source_path, row.identity),
+        digest=row.source_sha256,
+        counts=FrozenList(row.before_values),
     )
 
 
-def prior_claims(path: str, source: str) -> PriorClaims:
-    values = decoded(path, source, PriorDocument)
+def prior_claims(path: str, *, source: str) -> PriorClaims:
+    values = decoded(path, source=source, schema=PriorDocument)
     return PriorClaims(
-        values.source,
-        FrozenList(snapshot(row) for row in values.snapshot),
-        FrozenList(
-            Requirement(historical_claim(row), row.meaning)
+        source=values.source,
+        snapshots=FrozenList(snapshot(row) for row in values.snapshot),
+        requirements=FrozenList(
+            Requirement(claim=historical_claim(row), meaning=row.meaning)
             for row in values.requirement
         ),
     )
 
 
-def transition_ledger(path: str, source: str) -> Transition:
-    values = decoded(path, source, TransitionDocument)
+def transition_ledger(path: str, *, source: str) -> Transition:
+    values = decoded(path, source=source, schema=TransitionDocument)
     return Transition(
-        values.source,
-        FrozenList(
+        source=values.source,
+        claims=FrozenList(
             Disposition(
-                historical_claim(row),
-                row.disposition,
-                row.reason,
-                FrozenList(row.witness_case_ids),
-                FrozenList(row.lost_observations),
-                FrozenList(row.test_ids),
+                claim=historical_claim(row),
+                kind=row.disposition,
+                reason=row.reason,
+                witnesses=FrozenList(row.witness_case_ids),
+                losses=FrozenList(row.lost_observations),
+                checks=FrozenList(row.test_ids),
             )
             for row in values.claim
         ),
-        FrozenList(
-            DevelopmentCheck(row.id, row.status)
+        checks=FrozenList(
+            DevelopmentCheck(id=row.id, status=row.status)
             for row in values.development_check
         ),
     )
@@ -246,26 +259,30 @@ def transition_ledger(path: str, source: str) -> Transition:
 
 def checked(
     prior: str,
+    *,
     transition: str,
     cases: Sequence[BaselineCase],
     prior_path: str = "prior-claims.toml",
     transition_path: str = "transition.toml",
 ) -> Outcome:
     try:
-        count = validate(
-            prior_claims(prior_path, prior),
-            transition_ledger(transition_path, transition),
-            cases,
+        validated = validate(
+            prior_claims(prior_path, source=prior),
+            transition=transition_ledger(transition_path, source=transition),
+            baseline=cases,
         )
     except (ValueError, KeyError, TypeError, IndexError) as error:
         return failed(error)
+    if isinstance(validated, Err):
+        return failed(validated.error.reason)
     return Outcome(
-        0, f"REPLAY TRANSITION OK: {count} historical claims accounted for"
+        status=0,
+        line=f"REPLAY TRANSITION OK: {validated.value} historical claims accounted for",
     )
 
 
-def failed(error: Exception) -> Outcome:
-    return Outcome(1, f"REPLAY TRANSITION FAIL: {error}")
+def failed(error: object) -> Outcome:
+    return Outcome(status=1, line=f"REPLAY TRANSITION FAIL: {error}")
 
 
 def outcome(root: Path) -> Outcome:
@@ -279,7 +296,11 @@ def outcome(root: Path) -> Outcome:
     except (OSError, ValueError, KeyError, TypeError) as error:
         return failed(error)
     return checked(
-        prior, transition, cases, str(prior_path), str(transition_path)
+        prior,
+        transition=transition,
+        cases=cases,
+        prior_path=str(prior_path),
+        transition_path=str(transition_path),
     )
 
 
@@ -294,6 +315,6 @@ def check(root: Path) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=DESCRIPTION)
+    parser = ArgumentParser(description=DESCRIPTION)
     _ = parser.add_argument("--root", type=Path, default=ROOT)
     return check(parser.parse_args(namespace=Arguments()).root)

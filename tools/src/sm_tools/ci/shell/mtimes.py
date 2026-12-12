@@ -1,7 +1,7 @@
-import os
-import subprocess
 import sys
+from os import utime
 from pathlib import Path
+from subprocess import DEVNULL, TimeoutExpired, run
 
 from std.collections import FrozenList
 
@@ -27,59 +27,61 @@ def tracked(root: Path, *arguments: str) -> FrozenList[str]:
     return names(done.stdout)
 
 
-def date_since(root: Path, built_from: str) -> str:
+def date_since(root: Path, *, built_from: str) -> str:
     changed = tracked(root, "diff", "--name-only", built_from, "HEAD", "--")
     config = next(filter(configures_build, changed), None)
     if config is not None:
         touch_all(root)
-        return reconfigured(built_from, config)
+        return reconfigured(built_from, config=config)
     for name in tracked(root, "ls-files"):
         file = root / name
         if file.is_symlink() or file.exists():
-            os.utime(file, (OLD, OLD), follow_symlinks=False)
-    for name in changed:
-        if (root / name).exists():
-            os.utime(root / name)
-    return restored(built_from, len(changed))
+            utime(file, (OLD, OLD), follow_symlinks=False)
+    for changed_name in changed:
+        if (root / changed_name).exists():
+            utime(root / changed_name)
+    return restored(built_from, changed=len(changed))
 
 
 def touch_all(root: Path) -> None:
     for name in tracked(root, "ls-files"):
         file = root / name
         if file.is_symlink() or file.exists():
-            os.utime(file, follow_symlinks=False)
+            utime(file, follow_symlinks=False)
 
 
-def has_commit(root: Path, commit: str) -> bool:
+def has_commit(root: Path, *, commit: str) -> bool:
     return (
         git(str(root), "cat-file", "-e", f"{commit}^{{commit}}").returncode == 0
     )
 
 
-def fetched(root: Path, commit: str, timeout: float) -> bool:
+def fetched(root: Path, *, commit: str, timeout: float) -> bool:
     try:
-        _ = subprocess.run(
+        _ = run(
             ("git", "fetch", "-q", "--no-tags", "--depth=1", "origin", commit),
             cwd=root,
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
+            stdin=DEVNULL,
+            stdout=DEVNULL,
+            stderr=DEVNULL,
             timeout=timeout,
             check=False,
         )
-    except subprocess.TimeoutExpired:
+    except TimeoutExpired:
         return False
-    return has_commit(root, commit)
+    return has_commit(root, commit=commit)
 
 
-def built_from(root: Path, timeout: float = FETCH_TIMEOUT) -> str | None:
+def built_from(root: Path, *, timeout: float = FETCH_TIMEOUT) -> str | None:
     record = root / RECORD
     commit = recorded(
         record.read_text(encoding="utf-8") if record.is_file() else ""
     )
     if commit is None:
         return None
-    if has_commit(root, commit) or fetched(root, commit, timeout):
+    if has_commit(root, commit=commit) or fetched(
+        root, commit=commit, timeout=timeout
+    ):
         return commit
     return None
 
@@ -90,7 +92,7 @@ def restore(root: Path) -> int:
         touch_all(root)
         print(NO_RECORD)
         return 0
-    print(date_since(root, commit))
+    print(date_since(root, built_from=commit))
     return 0
 
 

@@ -1,9 +1,11 @@
 import sys
+from itertools import accumulate, islice
 from pathlib import Path
-from typing import Final
-lazy from collections.abc import Callable, Sequence
+from typing import Final, Protocol, final
+lazy from collections.abc import Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.record import record
 
 from sm_tools.lane.core.prereview import Added, added_lines
 from sm_tools.shell.process import CommandError, checked
@@ -19,20 +21,22 @@ def git(root: Path, *arguments: str) -> str:
     ).decode()
 
 
-def merge_base(root: Path, base: str) -> str:
+def merge_base(root: Path, *, base: str) -> str:
     return git(root, "merge-base", base, "HEAD").strip()
 
 
-def untracked(root: Path, folders: Sequence[str]) -> FrozenList[str]:
+def untracked(root: Path, *, folders: Sequence[str]) -> FrozenList[str]:
     listed = git(root, *UNTRACKED, *folders)
     return FrozenList(path for path in listed.split("\0") if path)
 
 
-def added(root: Path, base: str, folders: Sequence[str]) -> FrozenList[Added]:
+def added(
+    root: Path, *, base: str, folders: Sequence[str]
+) -> FrozenList[Added]:
     diff = git(root, *DIFF, "--no-color", "-U0", base, "--", *folders)
     new = (
-        Added(path, number, line)
-        for path in untracked(root, folders)
+        Added(path=path, number=number, line=line)
+        for path in untracked(root, folders=folders)
         for number, line in enumerate(
             (root / path).read_text(encoding="utf-8").splitlines(), start=1
         )
@@ -42,28 +46,48 @@ def added(root: Path, base: str, folders: Sequence[str]) -> FrozenList[Added]:
     )
 
 
-def changed_paths(root: Path, base: str, folder: str) -> FrozenOrderedSet[str]:
+def changed_paths(
+    root: Path, *, base: str, folder: str
+) -> FrozenOrderedSet[str]:
     changed = git(
         root, *DIFF, "--name-only", "-z", "--diff-filter=d", base, "--", folder
     )
-    paths = (*changed.split("\0"), *untracked(root, (folder,)))
+    paths = (*changed.split("\0"), *untracked(root, folders=(folder,)))
     return FrozenOrderedSet(sorted(path for path in paths if path))
 
 
-def batch(output: bytes, count: int) -> FrozenList[str]:
-    texts: list[str] = []
-    rest = output
-    for _ in range(count):
-        header, _, rest = rest.partition(b"\n")
-        _, _, length = header.rpartition(b" ")
-        size = int(length)
-        texts.append(rest[:size].decode("utf-8", errors="replace"))
-        rest = rest[size + 1 :]
-    return FrozenList(texts)
+@final
+@record
+class BatchEntry:
+    path: str
+    text: str
+    rest: bytes
+
+
+def next_entry(previous: BatchEntry, path: str) -> BatchEntry:
+    header, _newline, body = previous.rest.partition(b"\n")
+    _object, _space, length = header.rpartition(b" ")
+    size = int(length)
+    return BatchEntry(
+        path=path,
+        text=body[:size].decode("utf-8", errors="replace"),
+        rest=body[size + 1 :],
+    )
+
+
+def batch(
+    output: bytes, *, paths: Sequence[str]
+) -> FrozenOrderedDict[str, str]:
+    entries = accumulate(
+        paths, next_entry, initial=BatchEntry(path="", text="", rest=output)
+    )
+    return FrozenOrderedDict(
+        (entry.path, entry.text) for entry in islice(entries, 1, None)
+    )
 
 
 def files_at(
-    root: Path, commit: str, folders: Sequence[str]
+    root: Path, *, commit: str, folders: Sequence[str]
 ) -> FrozenOrderedDict[str, str]:
     listed = git(
         root, "ls-tree", "-r", "-z", "--name-only", commit, "--", *folders
@@ -73,10 +97,10 @@ def files_at(
     )
     request = "".join(f"{commit}:{path}\n" for path in paths).encode()
     output = checked(("git", "cat-file", "--batch"), cwd=root, stdin=request)
-    return FrozenOrderedDict(zip(paths, batch(output, len(paths)), strict=True))
+    return batch(output, paths=paths)
 
 
-def file_at(root: Path, commit: str, path: str) -> str | None:
+def file_at(root: Path, *, commit: str, path: str) -> str | None:
     if not git(root, "ls-tree", "--name-only", commit, "--", path):
         return None
     return git(root, "show", f"{commit}:{path}")
@@ -90,13 +114,17 @@ def base_argument() -> str | None:
             return None
 
 
-def run_check(name: str, check: Callable[[Path, str], FrozenList[str]]) -> int:
+class Check(Protocol):
+    def __call__(self, root: Path, /, *, base: str) -> FrozenList[str]: ...
+
+
+def run_check(name: str, *, check: Check) -> int:
     base = base_argument()
     if base is None:
         _ = sys.stderr.write(f"usage: {name} BASE\n")
         return 2
     try:
-        found = check(Path(), base)
+        found = check(Path(), base=base)
     except (OSError, UnicodeDecodeError, CommandError) as error:
         _ = sys.stderr.write(f"{name}: {error}\n")
         return 2

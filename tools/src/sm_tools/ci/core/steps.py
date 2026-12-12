@@ -1,8 +1,8 @@
-from dataclasses import dataclass
 from typing import Final, final
 lazy from collections.abc import Sequence
 
 from std.collections import FrozenList, FrozenOrderedSet
+from std.record import record
 
 USAGE: Final = """usage: ci-steps verify | run | summary | receipts | current
        ci-steps prune-caches FAMILY KEY
@@ -29,14 +29,14 @@ MAIN: Final = "main"
 
 
 @final
-@dataclass(frozen=True, slots=True)
+@record
 class Reason:
     text: str = ""
     fix: str | None = None
 
 
 @final
-@dataclass(frozen=True, slots=True)
+@record
 class Unit:
     check: str = ""
     status: str = ""
@@ -56,7 +56,7 @@ class Unit:
 
 
 @final
-@dataclass(frozen=True, slots=True)
+@record
 class Cache:
     id: int
     key: str
@@ -64,7 +64,7 @@ class Cache:
 
 
 @final
-@dataclass(frozen=True, slots=True)
+@record
 class Artifact:
     id: int
     expired: bool
@@ -72,7 +72,7 @@ class Artifact:
 
 
 @final
-@dataclass(frozen=True, slots=True)
+@record
 class Verified:
     missing: int
     rom: bool
@@ -87,10 +87,10 @@ def verified(found: Sequence[Unit]) -> Verified:
         unit.check for unit in found if unit.status == UNPROVEN
     )
     rom = any(check in ROM_CHECKS for check in unproven)
-    return Verified(len(unproven), rom)
+    return Verified(missing=len(unproven), rom=rom)
 
 
-def verify_error(status: int, found: Sequence[Unit]) -> str | None:
+def verify_error(status: int, *, found: Sequence[Unit]) -> str | None:
     if status == 0 or verified(found).missing:
         return None
     return (
@@ -120,7 +120,7 @@ def checks_command(standards: str, *arguments: str) -> FrozenList[str]:
     ))
 
 
-def stale_caches(caches: Sequence[Cache], key: str) -> FrozenList[int]:
+def stale_caches(caches: Sequence[Cache], *, key: str) -> FrozenList[int]:
     saved = next(
         (cache.created_at for cache in caches if cache.key == key), None
     )
@@ -137,5 +137,5 @@ def latest_receipts(artifacts: Sequence[Artifact]) -> int | None:
     return next((found.id for found in artifacts if from_main(found)), None)
 
 
-def reproduce(sha: str, run_id: str) -> str:
+def reproduce(sha: str, *, run_id: str) -> str:
     return f"Reproduce {sha} with gh run rerun {run_id} --failed"

@@ -31,19 +31,21 @@ def test_content_records_the_locked_nextest_selection(
         assert environment == fixtures
         assert not capture_stderr
         calls.append(command)
-        return process.Finished(status, b"", b"")
+        return process.Finished(status=status, stdout=b"", stderr=b"")
 
     monkeypatch.setattr(process, "run", nextest)
     output = tmp_path / "receipt.toml"
     receipt = run_selection(
         Selection(
-            "revision",
-            "content",
-            FrozenOrderedDict(),
-            FrozenList((content.content_job(tmp_path, fixtures),)),
+            revision="revision",
+            name="content",
+            inputs=FrozenOrderedDict(),
+            jobs=FrozenList((
+                content.content_job(tmp_path, environment=fixtures),
+            )),
         ),
-        output,
-        lambda _: None,
+        output=output,
+        log=lambda _: None,
         environment=fixtures,
     )
     assert [tuple(command) for command in calls] == [

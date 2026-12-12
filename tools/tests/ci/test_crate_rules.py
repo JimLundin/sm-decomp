@@ -1,5 +1,8 @@
+from functools import partial
+
 import pytest
 from std.collections import FrozenList, FrozenOrderedDict
+from std.result import Ok
 
 from sm_tools.ci.core.crate_rules import inventory_findings, source_findings
 from sm_tools.repository.core.cargo_graph import read_graph
@@ -200,10 +203,11 @@ After.
 
 
 def inventory(readme: str) -> FrozenList[str]:
-    return FrozenList(
-        found.detail
-        for found in inventory_findings(read_graph(WORKSPACE), readme)
-    )
+    match read_graph(WORKSPACE) >> partial(inventory_findings, readme=readme):
+        case Ok(findings):
+            return FrozenList(found.detail for found in findings)
+        case failed:
+            raise ValueError(failed.error)
 
 
 def test_crate_inventory_matches_workspace_member_edges() -> None:

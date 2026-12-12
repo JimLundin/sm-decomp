@@ -1,4 +1,5 @@
 import sys
+from typing import Protocol, final
 lazy from collections.abc import Callable, Mapping, Sequence
 lazy from pathlib import Path
 
@@ -365,10 +366,15 @@ def test_exact_selection_requires_one_named_nonignored_completed_test() -> None:
             _ = completed_test(output, 0, 101, "direct")
 
 
+@final
+class Builder(Protocol):
+    def __call__(
+        self, group: BuildGroup, /, *, environment: Mapping[str, str]
+    ) -> FrozenOrderedDict[CargoTarget, Path]: ...
+
+
 def patch_runner(
-    monkeypatch: pytest.MonkeyPatch,
-    root: Path,
-    build: Callable[[BuildGroup, Mapping[str, str]], FrozenList[Path]],
+    monkeypatch: pytest.MonkeyPatch, root: Path, build: Builder
 ) -> None:
     def packages(_root: Path) -> Mapping[Path, str]:
         return {root / "crates/clean/demo": "demo"}
@@ -399,13 +405,16 @@ def test_one_build_answers_every_probe_of_its_vectors(
     builds: list[bytes] = []
 
     def build(
-        group: BuildGroup, _environment: Mapping[str, str]
-    ) -> FrozenList[Path]:
+        group: BuildGroup, **_: Mapping[str, str]
+    ) -> FrozenOrderedDict[CargoTarget, Path]:
         assert [target.name for target in group.targets] == ["demo"]
         builds.append(path.read_bytes())
         built = tmp_path / f"build-{len(builds)}"
         built.mkdir()
-        return FrozenList((fake_test(built, path, receipt),))
+        return FrozenOrderedDict(
+            (target, fake_test(built, path, receipt))
+            for target in group.targets
+        )
 
     patch_runner(monkeypatch, tmp_path, build)
     assert check_domains(tmp_path, ("demo",)) == 0
@@ -719,11 +728,14 @@ def test_reference_only_crash_or_launch_failure_cannot_prove_a_parameter(
     receipt = tmp_path / "receipt"
 
     def build(
-        _group: BuildGroup, _environment: Mapping[str, str]
-    ) -> FrozenList[Path]:
+        group: BuildGroup, **_: Mapping[str, str]
+    ) -> FrozenOrderedDict[CargoTarget, Path]:
         built = tmp_path / f"build-{len(list(tmp_path.glob('build-*')))}"
         built.mkdir()
-        return FrozenList((fake_test(built, path, receipt, "crash"),))
+        executable = fake_test(built, path, receipt, "crash")
+        return FrozenOrderedDict(
+            (target, executable) for target in group.targets
+        )
 
     patch_runner(monkeypatch, tmp_path, build)
     with pytest.raises(CannotProbeError):
@@ -738,9 +750,11 @@ def test_reference_only_crash_or_launch_failure_cannot_prove_a_parameter(
     assert not saved_receipt(aggregate).passed
 
     def unlaunchable(
-        _group: BuildGroup, _environment: Mapping[str, str]
-    ) -> FrozenList[Path]:
-        return FrozenList((tmp_path / "missing",))
+        group: BuildGroup, **_: Mapping[str, str]
+    ) -> FrozenOrderedDict[CargoTarget, Path]:
+        return FrozenOrderedDict(
+            (target, tmp_path / "missing") for target in group.targets
+        )
 
     monkeypatch.setattr(engine_runner, "build", unlaunchable)
     with pytest.raises(CannotProbeError):
@@ -754,19 +768,19 @@ def test_linux_selects_dedicated_vectors_or_library_adapter(
     tests = tmp_path / "crates/clean/demo/tests"
     tests.mkdir(parents=True)
     assert target_of("demo", "demo", tmp_path, "demo-id") == CargoTarget(
-        "demo-id", "demo", "lib", test=True
+        package_id="demo-id", name="demo", kind="lib", test=True
     )
     _ = (tests / "other.rs").write_text(
         "// Invented target.\n", encoding="utf-8"
     )
     assert target_of("demo", "demo", tmp_path, "demo-id") == CargoTarget(
-        "demo-id", "demo", "lib", test=True
+        package_id="demo-id", name="demo", kind="lib", test=True
     )
     _ = (tests / "vectors.rs").write_text(
         "// Invented vector adapter.\n", encoding="utf-8"
     )
     assert target_of("demo", "demo", tmp_path, "demo-id") == CargoTarget(
-        "demo-id", "vectors", "test", test=True
+        package_id="demo-id", name="vectors", kind="test", test=True
     )
 
 
@@ -777,7 +791,7 @@ def test_nested_vectors_select_the_integration_target(tmp_path: Path) -> None:
         "// Invented vector adapter.\n", encoding="utf-8"
     )
     assert target_of("demo", "demo", tmp_path, "demo-id") == CargoTarget(
-        "demo-id", "vectors", "test", test=True
+        package_id="demo-id", name="vectors", kind="test", test=True
     )
 
 
@@ -790,20 +804,20 @@ def test_a_domain_in_another_crate_selects_its_own_vector_target(
         "// Invented vector adapter of another domain.\n", encoding="utf-8"
     )
     assert target_of("demo-one", "area", tmp_path, "area-id") == CargoTarget(
-        "area-id", "area", "lib", test=True
+        package_id="area-id", name="area", kind="lib", test=True
     )
     _ = (tests / "demo_one_vectors.rs").write_text(
         "// Invented vector adapter.\n", encoding="utf-8"
     )
     assert target_of("demo-one", "area", tmp_path, "area-id") == CargoTarget(
-        "area-id", "demo_one_vectors", "test", test=True
+        package_id="area-id", name="demo_one_vectors", kind="test", test=True
     )
     (tests / "demo_two_vectors").mkdir()
     _ = (tests / "demo_two_vectors/main.rs").write_text(
         "// Invented vector adapter.\n", encoding="utf-8"
     )
     assert target_of("demo-two", "area", tmp_path, "area-id") == CargoTarget(
-        "area-id", "demo_two_vectors", "test", test=True
+        package_id="area-id", name="demo_two_vectors", kind="test", test=True
     )
 
 

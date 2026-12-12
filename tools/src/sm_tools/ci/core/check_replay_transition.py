@@ -1,8 +1,10 @@
-from dataclasses import dataclass
+from itertools import chain
 from typing import Final, final
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Iterable, Iterator, Mapping, Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.record import record
+from std.result import Err, Ok, Result
 
 lazy from sm_tools.repository.core.data import BaselineCase
 
@@ -22,22 +24,19 @@ LOSSY: Final = FrozenOrderedSet(("retired", "unsupported"))
 type Key = tuple[str, str]
 type Atom = tuple[str, FrozenList[int]]
 type Entry = tuple[str, FrozenList[int]]
-
-
-class InvalidTransitionError(ValueError):
-    def __init__(self, identity: str) -> None:
-        super().__init__(f"transition does not hold: {identity}")
+type Position = tuple[int, int]
+type Check = tuple[str, bool]
 
 
 @final
-@dataclass(frozen=True, slots=True)
+@record
 class Outcome:
     status: int
     line: str
 
 
 @final
-@dataclass(frozen=True, slots=True)
+@record
 class Snapshot:
     path: str
     digest: str
@@ -48,7 +47,7 @@ class Snapshot:
 
 
 @final
-@dataclass(frozen=True, slots=True)
+@record
 class HistoricalClaim:
     key: Key
     digest: str
@@ -56,14 +55,14 @@ class HistoricalClaim:
 
 
 @final
-@dataclass(frozen=True, slots=True)
+@record
 class Requirement:
     claim: HistoricalClaim
     meaning: str
 
 
 @final
-@dataclass(frozen=True, slots=True)
+@record
 class PriorClaims:
     source: str
     snapshots: FrozenList[Snapshot]
@@ -71,7 +70,7 @@ class PriorClaims:
 
 
 @final
-@dataclass(frozen=True, slots=True)
+@record
 class Disposition:
     claim: HistoricalClaim
     kind: str
@@ -82,117 +81,143 @@ class Disposition:
 
 
 @final
-@dataclass(frozen=True, slots=True)
+@record
 class DevelopmentCheck:
     id: str
     status: str
 
 
 @final
-@dataclass(frozen=True, slots=True)
+@record
 class Transition:
     source: str
     claims: FrozenList[Disposition]
     checks: FrozenList[DevelopmentCheck]
 
 
-def require(identity: str, *, holds: bool) -> None:
-    if not holds:
-        raise InvalidTransitionError(identity)
+@final
+@record
+class InvalidTransition:
+    reason: str
 
 
-def prior_atoms(prior: PriorClaims) -> FrozenOrderedDict[Key, Atom]:
-    atoms = FrozenOrderedDict[Key, Atom]()
-    for snapshot in prior.snapshots:
-        path = snapshot.path
-        require(
-            f"snapshot pin: {path}",
-            holds=snapshot.actual_digest == snapshot.digest,
+def held(identity: str, *, holds: bool) -> Check:
+    return (f"transition does not hold: {identity}", holds)
+
+
+def first_positions[K, P](
+    positioned: Iterable[tuple[K, P]],
+) -> FrozenOrderedDict[K, P]:
+    return FrozenOrderedDict(reversed(FrozenList(positioned)))
+
+
+def positioned_keys(prior: PriorClaims) -> Iterator[tuple[Key, Position]]:
+    for number, snapshot in enumerate(prior.snapshots):
+        for entry, (identity, _) in enumerate(snapshot.entries):
+            yield ((snapshot.path, identity), (number, entry))
+    after = len(prior.snapshots)
+    for order, requirement in enumerate(prior.requirements):
+        yield (requirement.claim.key, (after, order))
+
+
+def snapshot_checks(
+    snapshot: Snapshot, *, number: int, first: Mapping[Key, Position]
+) -> Iterator[Check]:
+    path = snapshot.path
+    yield held(
+        f"snapshot pin: {path}", holds=snapshot.actual_digest == snapshot.digest
+    )
+    yield held(
+        f"snapshot count: {path}",
+        holds=snapshot.actual_lines == snapshot.noncomment_lines,
+    )
+    for entry, (identity, _) in enumerate(snapshot.entries):
+        yield held(
+            f"duplicate historical identity: {path}/{identity}",
+            holds=first[path, identity] == (number, entry),
         )
-        require(
-            f"snapshot count: {path}",
-            holds=snapshot.actual_lines == snapshot.noncomment_lines,
-        )
-        for identity, counts in snapshot.entries:
-            key = (path, identity)
-            require(
-                f"duplicate historical identity: {path}/{identity}",
-                holds=key not in atoms,
-            )
-            atoms |= FrozenOrderedDict((
-                (key, (snapshot.actual_digest, counts)),
-            ))
-    for requirement in prior.requirements:
-        claim = requirement.claim
-        key = claim.key
-        require(
+
+
+def prior_checks(prior: PriorClaims) -> Iterator[Check]:
+    first = first_positions(positioned_keys(prior))
+    for number, snapshot in enumerate(prior.snapshots):
+        yield from snapshot_checks(snapshot, number=number, first=first)
+    after = len(prior.snapshots)
+    for order, requirement in enumerate(prior.requirements):
+        key = requirement.claim.key
+        yield held(
             f"duplicate explicit requirement: {'/'.join(key)}",
-            holds=key not in atoms,
+            holds=first[key] == (after, order),
         )
-        require(
+        yield held(
             "explicit requirement meaning",
             holds=bool(requirement.meaning.strip()),
         )
-        atoms |= FrozenOrderedDict(((key, (claim.digest, claim.counts)),))
-    require("empty historical claims", holds=bool(atoms))
-    return atoms
+    yield held("empty historical claims", holds=bool(first))
 
 
-def check_claim(
+def prior_atoms(prior: PriorClaims) -> FrozenOrderedDict[Key, Atom]:
+    snapshots = (
+        ((snapshot.path, identity), (snapshot.actual_digest, counts))
+        for snapshot in prior.snapshots
+        for identity, counts in snapshot.entries
+    )
+    requirements = (
+        (
+            requirement.claim.key,
+            (requirement.claim.digest, requirement.claim.counts),
+        )
+        for requirement in prior.requirements
+    )
+    return FrozenOrderedDict(chain(snapshots, requirements))
+
+
+def claim_checks(
     claim: Disposition,
+    *,
     label: str,
     floors: Mapping[str, BaselineCase],
     internal: Mapping[str, DevelopmentCheck],
-) -> None:
+) -> Iterator[Check]:
     disposition = claim.kind
-    require(
+    yield held(
         f"unresolved disposition: {label}", holds=disposition in DISPOSITIONS
     )
-    require(f"missing reason: {label}", holds=bool(claim.reason.strip()))
+    yield held(f"missing reason: {label}", holds=bool(claim.reason.strip()))
     witnesses = claim.witnesses
-    require(
+    yield held(
         f"duplicate witness: {label}",
         holds=len(FrozenOrderedSet(witnesses)) == len(witnesses),
     )
     for witness in witnesses:
-        require(
+        yield held(
             f"missing replacement case: {label}/{witness}",
             holds=witness in floors,
         )
     lost = bool(claim.losses)
     if disposition in WITNESSED:
-        check_witnessed(witnesses, label, floors)
+        yield from witnessed_checks(witnesses, label=label, floors=floors)
     if disposition in LOSSY:
-        require(f"undisclosed loss: {label}", holds=lost)
+        yield held(f"undisclosed loss: {label}", holds=lost)
     if disposition == "preserved":
-        require(f"preserved claim with loss: {label}", holds=not lost)
+        yield held(f"preserved claim with loss: {label}", holds=not lost)
     if disposition == "internal":
-        check_internal(claim, label, internal)
+        yield from internal_checks(claim, label=label, internal=internal)
 
 
 def passing_behaviour(case: BaselineCase | None) -> bool:
-    match case:
-        case None:
-            return False
-        case {"claim": claim, "expected": {"status": status}}:
-            return claim == "behaviour" and status == "pass"
-        case _:
-            raise KeyError(case)
+    return (
+        case is not None
+        and case["claim"] == "behaviour"
+        and case["expected"]["status"] == "pass"
+    )
 
 
-def baseline_id(case: BaselineCase) -> str:
-    match case:
-        case {"id": identity}:
-            return identity
-        case _:
-            raise KeyError(case)
-
-
-def check_witnessed(
-    witnesses: Sequence[str], label: str, floors: Mapping[str, BaselineCase]
-) -> None:
-    require(f"replacement without witness: {label}", holds=bool(witnesses))
-    require(
+def witnessed_checks(
+    witnesses: Sequence[str], *, label: str, floors: Mapping[str, BaselineCase]
+) -> Iterator[Check]:
+    yield held(f"replacement without witness: {label}", holds=bool(witnesses))
+    yield held(
         f"replacement without passing behaviour: {label}",
         holds=any(
             passing_behaviour(floors.get(witness)) for witness in witnesses
@@ -200,51 +225,79 @@ def check_witnessed(
     )
 
 
-def check_internal(
-    claim: Disposition, label: str, internal: Mapping[str, DevelopmentCheck]
-) -> None:
+def internal_checks(
+    claim: Disposition, *, label: str, internal: Mapping[str, DevelopmentCheck]
+) -> Iterator[Check]:
     _, identity = claim.claim.key
-    require(
+    yield held(
         f"gameplay claim cannot become a content check: {label}",
         holds=identity.startswith("content/") and not claim.witnesses,
     )
     checks = claim.checks
-    require(
+    yield held(
         f"missing content proof: {label}",
         holds=bool(checks) and not claim.losses,
     )
     for check in checks:
         found = internal.get(check)
-        require(
+        yield held(
             f"unmeasured content check: {label}/{check}",
             holds=found is not None and found.status == "pass",
         )
 
 
-def validate(
-    prior: PriorClaims, transition: Transition, baseline: Sequence[BaselineCase]
-) -> int:
-    require("historical source", holds=transition.source == prior.source)
+def transition_checks(
+    prior: PriorClaims,
+    *,
+    transition: Transition,
+    baseline: Sequence[BaselineCase],
+) -> Iterator[Check]:
+    yield held("historical source", holds=transition.source == prior.source)
+    yield from prior_checks(prior)
     atoms = prior_atoms(prior)
-    floors = FrozenOrderedDict((baseline_id(row), row) for row in baseline)
-    require("duplicate replacement case", holds=len(floors) == len(baseline))
+    floors = FrozenOrderedDict((row["id"], row) for row in baseline)
+    yield held("duplicate replacement case", holds=len(floors) == len(baseline))
     internal = FrozenOrderedDict((row.id, row) for row in transition.checks)
-    require(
+    yield held(
         "duplicate content check", holds=len(internal) == len(transition.checks)
     )
-    seen = FrozenOrderedSet[Key]()
-    for claim in transition.claims:
+    first = first_positions(
+        (claim.claim.key, number)
+        for number, claim in enumerate(transition.claims)
+    )
+    for number, claim in enumerate(transition.claims):
         key = claim.claim.key
         label = "/".join(key)
-        require(
+        yield held(
             f"unknown or duplicate claim: {label}",
-            holds=key in atoms and key not in seen,
+            holds=key in atoms and first[key] == number,
         )
-        seen |= FrozenOrderedSet((key,))
-        require(
+        yield held(
             f"changed historical claim: {label}",
             holds=(claim.claim.digest, claim.claim.counts) == atoms.get(key),
         )
-        check_claim(claim, label, floors, internal)
-    require("unclassified historical claims", holds=len(seen) == len(atoms))
-    return len(seen)
+        yield from claim_checks(
+            claim, label=label, floors=floors, internal=internal
+        )
+    yield held("unclassified historical claims", holds=len(first) == len(atoms))
+
+
+def validate(
+    prior: PriorClaims,
+    *,
+    transition: Transition,
+    baseline: Sequence[BaselineCase],
+) -> Result[int, InvalidTransition]:
+    failure = next(
+        (
+            reason
+            for reason, holds in transition_checks(
+                prior, transition=transition, baseline=baseline
+            )
+            if not holds
+        ),
+        None,
+    )
+    if failure is not None:
+        return Err(InvalidTransition(reason=failure))
+    return Ok(len(transition.claims))

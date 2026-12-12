@@ -1,8 +1,12 @@
-import json
-from itertools import starmap
+from json import dumps
 from pathlib import PurePosixPath
-from typing import Final
-lazy from collections.abc import Sequence
+from typing import Final, NamedTuple, final
+lazy from collections.abc import Iterable, Iterator, Sequence
+
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.record import record
+from std.result import Err, Ok
+lazy from std.result import Result
 
 from sm_tools.repository.core.progress import count
 lazy from sm_tools.repository.core.data import (
@@ -12,67 +16,103 @@ lazy from sm_tools.repository.core.data import (
     RunnerReceipt,
     Stretch,
 )
-lazy from sm_tools.repository.core.files import Repository
+lazy from sm_tools.repository.core.files import File, Repository
 lazy from sm_tools.repository.core.progress import (
     Owned,
     Progress,
     RunProgress,
     Stop,
+    StretchProgress,
     Tagged,
 )
 
 COUNT_FIELDS: Final = ("lines", "code", "comments", "blanks")
 
-type Tree = dict[str, Tree | tuple[str | None, int, int, int, int]]
+type Row = FrozenList[str | int | None]
+type Tree = FrozenOrderedDict[str, Tree | Row]
 
 
-def placed(
-    root: Tree, path: str, entry: tuple[str | None, int, int, int, int]
-) -> None:
-    *folders, name = PurePosixPath(path).parts
-    directory = root
-    for part in folders:
-        child = directory.setdefault(part, {})
-        if not isinstance(child, dict):
-            msg = f"file used as a directory in the report: {path}"
-            raise TypeError(msg)
-        directory = child
-    directory |= {name: entry}
+@final
+@record
+class _Placed:
+    parts: Sequence[str]
+    row: Row
 
 
-def embedded_tree(repository: Repository) -> str:
-    match repository:
-        case {"revision": revision, "files": files}:
-            pass
-        case _:
-            raise KeyError(repository)
-    root: Tree = {}
-    for file in files.values():
-        match file:
-            case {"counts": None}:
-                pass
+def _branch(placed: Sequence[_Placed]) -> Tree:
+    leaves = (
+        (entry.parts[0], entry.row) for entry in placed if len(entry.parts) == 1
+    )
+    nested = FrozenList(entry for entry in placed if len(entry.parts) > 1)
+    folders = FrozenOrderedSet(entry.parts[0] for entry in nested)
+    return FrozenOrderedDict((
+        *leaves,
+        *(
+            (folder, _branch(_inside(nested, folder=folder)))
+            for folder in folders
+        ),
+    ))
+
+
+def _inside(placed: Sequence[_Placed], *, folder: str) -> FrozenList[_Placed]:
+    return FrozenList(
+        _Placed(parts=entry.parts[1:], row=entry.row)
+        for entry in placed
+        if entry.parts[0] == folder
+    )
+
+
+def _file_as_folder(placed: Sequence[_Placed]) -> str | None:
+    files = FrozenOrderedSet(PurePosixPath(*entry.parts) for entry in placed)
+    return next(
+        (
+            str(path)
+            for path in files
+            if any(parent in files for parent in path.parents)
+        ),
+        None,
+    )
+
+
+def _counted(files: Iterable[File]) -> Iterator[_Placed]:
+    for file in files:
+        match file["counts"]:
             case {
-                "path": path,
-                "language": language,
-                "counts": {
-                    "lines": lines,
-                    "code": code,
-                    "comments": comments,
-                    "blanks": blanks,
-                },
+                "lines": lines,
+                "code": code,
+                "comments": comments,
+                "blanks": blanks,
             }:
-                placed(root, path, (language, lines, code, comments, blanks))
+                yield _Placed(
+                    parts=PurePosixPath(file["path"]).parts,
+                    row=FrozenList((
+                        file["language"],
+                        lines,
+                        code,
+                        comments,
+                        blanks,
+                    )),
+                )
             case _:
-                raise KeyError(file)
-    return json.dumps(
-        {
-            "revision": revision,
-            "fileFields": ("language", *COUNT_FIELDS),
-            "tree": root,
-        },
-        separators=(",", ":"),
-        sort_keys=True,
-    ).replace("<", "\\u003c")
+                pass
+
+
+def embedded_tree(repository: Repository) -> Result[str, str]:
+    placed = FrozenList(_counted(repository["files"].values()))
+    if clash := _file_as_folder(placed):
+        return Err(f"file used as a directory in the report: {clash}")
+    return Ok(
+        dumps(
+            FrozenOrderedDict({
+                "revision": repository["revision"],
+                "fileFields": ("language", *COUNT_FIELDS),
+                "tree": _branch(placed),
+            }),
+            separators=(",", ":"),
+            sort_keys=True,
+            default=dict,
+        ).replace("<", "\\u003c")
+    )
 
 
 ISSUES: Final = "https://github.com/JimLundin/sm-decomp/issues"
@@ -87,7 +127,7 @@ ADMITTED_HEADING: Final = (
 )
 
 
-def _listed(label: str, items: Sequence[str]) -> str:
+def _listed(label: str, *, items: Sequence[str]) -> str:
     if not items:
         return ""
     lines = "".join(f"  - {item}\n" for item in items)
@@ -95,17 +135,17 @@ def _listed(label: str, items: Sequence[str]) -> str:
 
 
 def admitted_markdown(
-    owners: Sequence[Owned], tags: Sequence[Tagged] = ()
+    owners: Sequence[Owned], *, tags: Sequence[Tagged] = ()
 ) -> str:
     sections = (
         f"\n#### [#{owner.issue}]({ISSUES}/{owner.issue})\n\n"
-        + _listed("Borrowed", owner.borrowed)
-        + _listed("Held by the seed", owner.seed_held)
-        + _listed("Masked", owner.masked)
+        + _listed("Borrowed", items=owner.borrowed)
+        + _listed("Held by the seed", items=owner.seed_held)
+        + _listed("Masked", items=owner.masked)
         for owner in owners
     )
     by_tag = (
-        f"\n#### Domain {group.tag}\n\n" + _listed("Masked", group.masked)
+        f"\n#### Domain {group.tag}\n\n" + _listed("Masked", items=group.masked)
         for group in tags
     )
     return ADMITTED_HEADING + "".join(sections) + "".join(by_tag)
@@ -118,11 +158,11 @@ FROM_POWER_ON: Final = "█"
 FROM_A_SEED: Final = "▓"
 
 
-def cell_frames(cell: int, total: int) -> FrameSpan:
+def cell_frames(cell: int, *, total: int) -> FrameSpan:
     return (cell * total // MOVIE_CELLS + 1, (cell + 1) * total // MOVIE_CELLS)
 
 
-def percent(frames: int, total: int) -> str:
+def percent(frames: int, *, total: int) -> str:
     if frames <= 0 or total <= 0:
         tenths = 0
     elif frames >= total:
@@ -132,7 +172,7 @@ def percent(frames: int, total: int) -> str:
     return f"{tenths // 10}.{tenths % 10}%"
 
 
-def bar(frames: int, total: int, cells: int) -> str:
+def bar(frames: int, *, total: int, cells: int) -> str:
     if frames <= 0 or total <= 0:
         full = 0
     else:
@@ -140,42 +180,63 @@ def bar(frames: int, total: int, cells: int) -> str:
     return FROM_POWER_ON * full + UNHELD * (cells - full)
 
 
-def _cell(frames: int, held: int, from_power_on: int) -> str:
-    if held <= frames - held:
+@final
+@record
+class _CellCount:
+    frames: int
+    held: int
+    from_power_on: int
+
+
+def _cell_count(
+    span: FrameSpan, *, held: Sequence[FrameSpan], from_power_on: int
+) -> _CellCount:
+    first, last = span
+    return _CellCount(
+        frames=last - first + 1,
+        held=count(held, first=first, last=last),
+        from_power_on=max(0, min(from_power_on, last) - first + 1),
+    )
+
+
+def _cell(counted: _CellCount) -> str:
+    if counted.held <= counted.frames - counted.held:
         return UNHELD
-    if from_power_on > held - from_power_on:
+    if counted.from_power_on > counted.held - counted.from_power_on:
         return FROM_POWER_ON
     return FROM_A_SEED
 
 
-def headline(held: Sequence[FrameSpan], total: int, from_power_on: int) -> str:
-    counted = [
-        (
-            last - first + 1,
-            count(held, first, last),
-            max(0, min(from_power_on, last) - first + 1),
+def headline(
+    held: Sequence[FrameSpan], *, total: int, from_power_on: int
+) -> str:
+    counted = FrozenList(
+        _cell_count(
+            cell_frames(cell, total=total),
+            held=held,
+            from_power_on=from_power_on,
         )
-        for first, last in (
-            cell_frames(cell, total) for cell in range(MOVIE_CELLS)
-        )
-    ]
-    cells = "".join(starmap(_cell, counted))
-    if count(held, 1, total) >= total or UNHELD in cells:
+        for cell in range(MOVIE_CELLS)
+    )
+    cells = "".join(map(_cell, counted))
+    if count(held, first=1, last=total) >= total or UNHELD in cells:
         return cells
-    unheld = [frames - frames_held for frames, frames_held, _ in counted]
+    unheld = FrozenList(cell.frames - cell.held for cell in counted)
     emptiest = unheld.index(max(unheld))
     return cells[:emptiest] + UNHELD + cells[emptiest + 1 :]
 
 
-def _overlaps(span: FrameSpan, first: int, last: int) -> bool:
+def _overlaps(span: FrameSpan, *, first: int, last: int) -> bool:
     start, end = span
     return start <= end and start <= last and first <= end
 
 
-def _place(stretch: Stretch, total: int) -> str:
+def _place(stretch: Stretch, *, total: int) -> str:
     first, last = stretch.frames
     return "".join(
-        "━" if _overlaps(cell_frames(cell, total), first, last) else "·"
+        "━"
+        if _overlaps(cell_frames(cell, total=total), first=first, last=last)
+        else "·"
         for cell in range(MOVIE_CELLS)
     )
 
@@ -192,36 +253,56 @@ STRETCH_HEADING: Final = (
 )
 
 
-def share(frames: int, total: int) -> str:
-    return f"{frames:,} / {total:,} ({percent(frames, total)})"
+def share(frames: int, *, total: int) -> str:
+    return f"{frames:,} / {total:,} ({percent(frames, total=total)})"
 
 
-def stretch_table(progress: Progress, admitted: Sequence[Admitted]) -> str:
+def _complete(part: StretchProgress) -> bool:
+    first, last = part.stretch.frames
+    return part.from_power_on == last - first + 1
+
+
+def _stretch_row(
+    part: StretchProgress, *, total: int, borrowing: bool, bold: bool
+) -> str:
+    first, last = part.stretch.frames
+    frames = last - first + 1
+    name = f"**{part.stretch.name}**" if bold else part.stretch.name
+    mark = "&nbsp;✓" if _complete(part) else ""
+    alone = 0 if borrowing else part.passing
+    issue = part.stretch.issue
+    return (
+        f"| {name}<br>{first:,} to {last:,} | "
+        f"`{_place(part.stretch, total=total)}` | "
+        f"`{bar(part.from_power_on, total=frames, cells=STRETCH_CELLS)}`"
+        f"{mark}<br>"
+        f"{share(part.from_power_on, total=frames)} | "
+        f"{share(part.passing, total=frames)} | "
+        f"{share(alone, total=frames)} | "
+        f"{share(part.passing - alone, total=frames)} | "
+        f"[#{issue}]({ISSUES}/{issue}) |\n"
+    )
+
+
+def stretch_table(progress: Progress, *, admitted: Sequence[Admitted]) -> str:
     borrowing = any(entry.kind == "borrowed" for entry in admitted)
-    rows: list[str] = []
-    bolded = False
-    for part in progress.stretches:
-        first, last = part.stretch.frames
-        frames = last - first + 1
-        complete = part.from_power_on == frames
-        name = part.stretch.name
-        if not complete and not bolded:
-            bolded = True
-            name = f"**{name}**"
-        mark = "&nbsp;✓" if complete else ""
-        alone = 0 if borrowing else part.passing
-        issue = part.stretch.issue
-        row = (
-            f"| {name}<br>{first:,} to {last:,} | "
-            f"`{_place(part.stretch, progress.total)}` | "
-            f"`{bar(part.from_power_on, frames, STRETCH_CELLS)}`{mark}<br>"
-            f"{share(part.from_power_on, frames)} | "
-            f"{share(part.passing, frames)} | {share(alone, frames)} | "
-            f"{share(part.passing - alone, frames)} | "
-            f"[#{issue}]({ISSUES}/{issue}) |\n"
+    bolded = next(
+        (
+            index
+            for index, part in enumerate(progress.stretches)
+            if not _complete(part)
+        ),
+        None,
+    )
+    return STRETCH_HEADING + "".join(
+        _stretch_row(
+            part,
+            total=progress.total,
+            borrowing=borrowing,
+            bold=index == bolded,
         )
-        rows.append(row)
-    return STRETCH_HEADING + "".join(rows)
+        for index, part in enumerate(progress.stretches)
+    )
 
 
 def _issue_links(issues: Sequence[int]) -> str:
@@ -232,7 +313,7 @@ NO_POWER_ON: Final = "No run plays from power-on yet.\n\n"
 NO_STOP: Final = "The run from power-on holds every cut it was asked for.\n\n"
 
 
-def _stop_text(stop: Stop | None, total: int, held: int) -> str:
+def _stop_text(stop: Stop | None, *, total: int, held: int) -> str:
     if stop is None:
         return NO_STOP if held else NO_POWER_ON
     why = f"{stop.status}: {stop.reason}" if stop.reason else stop.status
@@ -246,16 +327,20 @@ def _stop_text(stop: Stop | None, total: int, held: int) -> str:
 
 
 def held_alone(
-    progress: Progress, admitted: Sequence[Admitted]
+    progress: Progress, *, admitted: Sequence[Admitted]
 ) -> tuple[int, int]:
     borrowed = any(entry.kind == "borrowed" for entry in admitted)
     held = progress.from_power_on
     return held, 0 if borrowed else held
 
 
-def frontier_markdown(progress: Progress, admitted: Sequence[Admitted]) -> str:
-    borrowed = [entry for entry in admitted if entry.kind == "borrowed"]
-    held, alone = held_alone(progress, admitted)
+def frontier_markdown(
+    progress: Progress, *, admitted: Sequence[Admitted]
+) -> str:
+    borrowed = FrozenList(
+        entry for entry in admitted if entry.kind == "borrowed"
+    )
+    held, alone = held_alone(progress, admitted=admitted)
     total = progress.total
     figures = (
         f"### {progress.name}\n\n"
@@ -263,7 +348,7 @@ def frontier_markdown(progress: Progress, admitted: Sequence[Admitted]) -> str:
         f"- **{alone:,} of {total:,}** cuts held from power-on with nothing "
         "borrowed\n\n"
     )
-    stop = _stop_text(progress.stop, total, held)
+    stop = _stop_text(progress.stop, total=total, held=held)
     if not borrowed:
         return figures + stop + "The run borrows nothing from the records.\n"
     items = "".join(
@@ -293,9 +378,9 @@ BAND: Final = "▀"
 NEXT_BAND: Final = "▄"
 
 
-def _band(stretches: Sequence[Stretch], total: int) -> str:
+def _band(stretches: Sequence[Stretch], *, total: int) -> str:
     def glyph(cell: int) -> str:
-        frame, _ = cell_frames(cell, total)
+        frame, _ = cell_frames(cell, total=total)
         at = next(
             (
                 index
@@ -315,15 +400,16 @@ def stopped_frame(run: RunProgress) -> int | None:
     return None if run.outcome.status == "pass" else run.stop_frame
 
 
-def run_span(run: RunProgress, total: int, *, borrowing: bool) -> str:
+def run_span(run: RunProgress, *, total: int, borrowing: bool) -> str:
     held = PLAYED_BORROWING if borrowing else PLAYED_ALONE
     stop = stopped_frame(run)
-    cells = (cell_frames(cell, total) for cell in range(MOVIE_CELLS))
+    cells = (cell_frames(cell, total=total) for cell in range(MOVIE_CELLS))
     return "".join(
         STOPPED
         if stop is not None and first <= stop <= last
         else held
-        if run.frames is not None and _overlaps(run.frames, first, last)
+        if run.frames is not None
+        and _overlaps(run.frames, first=first, last=last)
         else NOT_PLAYED
         for first, last in cells
     )
@@ -362,7 +448,7 @@ def _title(text: str) -> str:
     )
 
 
-def _hover(run: RunProgress, borrowed: Sequence[str]) -> str:
+def _hover(run: RunProgress, *, borrowed: Sequence[str]) -> str:
     stop = stopped_frame(run)
     stops = (
         f"stops at frame {stop:,}"
@@ -377,7 +463,7 @@ def _hover(run: RunProgress, borrowed: Sequence[str]) -> str:
     return f"{run.row} {_start_text(run)}: frames {_frames_text(run)}, {stops}; {lends}"
 
 
-def _work(run: RunProgress, stretches: Sequence[Stretch]) -> str:
+def _work(run: RunProgress, *, stretches: Sequence[Stretch]) -> str:
     frame = run.seed_frame + 1
     return next(
         (
@@ -391,25 +477,38 @@ def _work(run: RunProgress, stretches: Sequence[Stretch]) -> str:
     )
 
 
-def _timeline_order(run: RunProgress) -> tuple[bool, int, int]:
+@final
+class _TimelineOrder(NamedTuple):
+    seeded: bool
+    seed_frame: int
+    last_reversed: int
+
+
+def _timeline_order(run: RunProgress) -> _TimelineOrder:
     match run.frames:
         case (_, last):
             pass
         case None:
             last = run.seed_frame
-    return (not run.power_on, run.seed_frame, -last)
+    return _TimelineOrder(
+        seeded=not run.power_on, seed_frame=run.seed_frame, last_reversed=-last
+    )
 
 
-def timeline_markdown(progress: Progress, admitted: Sequence[Admitted]) -> str:
-    borrowed = [entry.item for entry in admitted if entry.kind == "borrowed"]
+def timeline_markdown(
+    progress: Progress, *, admitted: Sequence[Admitted]
+) -> str:
+    borrowed = FrozenList(
+        entry.item for entry in admitted if entry.kind == "borrowed"
+    )
     total = progress.total
-    stretches = [part.stretch for part in progress.stretches]
-    band = f"| Stretches | `{_band(stretches, total)}` | 1 to {total:,} | |\n"
+    stretches = FrozenList(part.stretch for part in progress.stretches)
+    band = f"| Stretches | `{_band(stretches, total=total)}` | 1 to {total:,} | |\n"
     rows = (
         (
-            f"| [{_cell_text(run.row)}]({_work(run, stretches)} "
-            f'"{_title(_hover(run, borrowed))}") | '
-            f"`{run_span(run, total, borrowing=bool(borrowed))}` | "
+            f"| [{_cell_text(run.row)}]({_work(run, stretches=stretches)} "
+            f'"{_title(_hover(run, borrowed=borrowed))}") | '
+            f"`{run_span(run, total=total, borrowing=bool(borrowed))}` | "
             f"{_frames_text(run)} | {_cell_text(_stop_cell(run))} |\n"
         )
         for run in sorted(progress.runs, key=_timeline_order)
@@ -419,14 +518,19 @@ def timeline_markdown(progress: Progress, admitted: Sequence[Admitted]) -> str:
 
 def progress_markdown(progress: Progress) -> str:
     total = progress.total
-    drawn = headline(progress.held, total, progress.from_power_on)
+    drawn = headline(
+        progress.held, total=total, from_power_on=progress.from_power_on
+    )
     intro = (
         f"The milestone is **{progress.name}** in the {progress.movie}% "
         "movie. A frame passes when the engine, playing alone from a recorded "
         "seed on the movie's pads, matches every compared field at its "
         "cut.\n\n"
     )
-    shares = f"{percent(progress.from_power_on, total)} · {percent(progress.passing, total)}"
+    shares = (
+        f"{percent(progress.from_power_on, total=total)} · "
+        f"{percent(progress.passing, total=total)}"
+    )
     legend = (
         f"`{FROM_POWER_ON}` held continuously from power-on · `{FROM_A_SEED}` "
         f"passes from a later seed · `{UNHELD}` doesn't pass yet\n\n"

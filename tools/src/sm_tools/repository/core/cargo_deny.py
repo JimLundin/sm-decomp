@@ -2,21 +2,27 @@ from typing import final
 lazy from collections.abc import Sequence
 
 import msgspec
+from std.collections import FrozenOrderedDict
+from std.record import record
 
 
 @final
-class DenyRow(msgspec.Struct, frozen=True, rename={"name": "crate"}):
+class DenyRow(
+    msgspec.Struct, frozen=True, rename=FrozenOrderedDict((("name", "crate"),))
+):
     name: str
     wrappers: Sequence[str] = ()
 
 
 @final
-class Bans(msgspec.Struct, frozen=True):
+@record
+class Bans:
     deny: Sequence[DenyRow] = ()
 
 
 @final
-class DenyFile(msgspec.Struct, frozen=True):
+@record
+class DenyFile:
     bans: Bans
 
 

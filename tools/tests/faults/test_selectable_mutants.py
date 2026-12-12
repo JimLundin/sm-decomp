@@ -302,7 +302,9 @@ def test_a_build_error_names_the_fault_whose_arm_it_is_in() -> None:
     sources = {"test.rs": built}
 
     def named(at: bytes) -> str:
-        error = BuildError("invented", "test.rs", built.index(at), 2)
+        error = BuildError(
+            message="invented", file="test.rs", start=built.index(at), line=2
+        )
         return named_error(error, sources, faults)
 
     assert (
@@ -313,4 +315,7 @@ def test_a_build_error_names_the_fault_whose_arm_it_is_in() -> None:
     )
     for outside in (b"2 + 3", b"{ 4 }", b"{ 1 }"):
         assert named(outside) == "error: invented (test.rs:2)", outside
-    assert named_error(BuildError("bare"), sources, faults) == "error: bare"
+    assert (
+        named_error(BuildError(message="bare"), sources, faults)
+        == "error: bare"
+    )

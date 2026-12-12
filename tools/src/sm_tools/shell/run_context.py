@@ -11,7 +11,7 @@ lazy from sm_tools.core.engine_runner import Receipt
 
 
 def installed_inputs(
-    root: Path, environment: Mapping[str, str]
+    root: Path, *, environment: Mapping[str, str]
 ) -> FrozenOrderedDict[str, str]:
     cache = environment.get("SM_CACHE")
     if not cache:
@@ -42,8 +42,8 @@ def installed_inputs(
 
 def execute(
     name: str,
-    jobs: Sequence[Job],
     *,
+    jobs: Sequence[Job],
     root: Path,
     environment: Mapping[str, str],
     inputs: Mapping[str, str] | None = None,
@@ -54,11 +54,13 @@ def execute(
     head = git(str(root), "rev-parse", "HEAD")
     head.check_returncode()
     selection = Selection(
-        head.stdout.strip(),
-        name,
-        FrozenOrderedDict(inputs)
+        revision=head.stdout.strip(),
+        name=name,
+        inputs=FrozenOrderedDict(inputs)
         if inputs is not None
-        else installed_inputs(root, environment),
-        FrozenList(jobs),
+        else installed_inputs(root, environment=environment),
+        jobs=FrozenList(jobs),
     )
-    return run_selection(selection, output, print, environment=environment)
+    return run_selection(
+        selection, output=output, log=print, environment=environment
+    )

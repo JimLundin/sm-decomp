@@ -1,5 +1,6 @@
 import re
 from pathlib import PurePosixPath
+from re import MULTILINE
 from typing import Final
 lazy from collections.abc import Mapping, Sequence
 
@@ -16,7 +17,7 @@ too, in a temporary worktree, and prints each crate's change and the engine's. A
 exits 0 whatever the change. It refuses an scc other than the standards' SCC pin, a set
 without crates/app and a failed command, naming the cause, and exits 1."""
 APP: Final = "crates/app"
-CHANGE: Final = re.compile(r"^engine change ([+-]\d+) since \S+$", re.MULTILINE)
+CHANGE: Final = re.compile(r"^engine change ([+-]\d+) since \S+$", MULTILINE)
 CLEAN: Final = "crates/clean/"
 WORKTREE: Final = FrozenList(("git", "worktree", "add", "-q", "--detach"))
 
@@ -28,7 +29,7 @@ def crates(paths: Sequence[str | None]) -> FrozenList[str]:
     return FrozenList(sorted(FrozenOrderedSet(found)))
 
 
-def no_app(binary: Sequence[str], root: str) -> str | None:
+def no_app(binary: Sequence[str], *, root: str) -> str | None:
     if APP in binary:
         return None
     return f"volume: Cargo's graph reaches no {APP} under {root}"
@@ -43,14 +44,12 @@ def rust_source_lines(file: File) -> tuple[str, int] | None:
             "counts": {"code": code},
         } if crate is not None:
             return crate.path.as_posix(), code
-        case {"crate": _, "role": _, "language": _, "counts": _}:
-            return None
         case _:
-            raise KeyError(file)
+            return None
 
 
 def counted(
-    files: Mapping[str, File], directories: Sequence[str]
+    files: Mapping[str, File], *, directories: Sequence[str]
 ) -> FrozenOrderedDict[str, int]:
     lines = FrozenList(
         found
@@ -63,14 +62,14 @@ def counted(
     )
 
 
-def signed(now: int, was: int) -> str:
+def signed(now: int, *, was: int) -> str:
     return f"{now - was:+d}"
 
 
-def row(name: str, now: int, was: int | None) -> str:
+def row(name: str, *, now: int, was: int | None) -> str:
     if was is None:
         return f"{name:<37}{now:>9}"
-    return f"{name:<37}{was:>9}{now:>9}{signed(now, was):>9}"
+    return f"{name:<37}{was:>9}{now:>9}{signed(now, was=was):>9}"
 
 
 def heading(label: str | None) -> str:
@@ -81,15 +80,15 @@ def heading(label: str | None) -> str:
 
 
 def section(
-    now: Mapping[str, int], was: Mapping[str, int] | None
+    now: Mapping[str, int], *, was: Mapping[str, int] | None
 ) -> FrozenList[str]:
-    earlier: Mapping[str, int] = was or {}
-    names: list[str] = sorted(FrozenOrderedSet((*now, *earlier)))
+    earlier: Mapping[str, int] = was or FrozenOrderedDict[str, int]()
+    names = FrozenList(sorted(FrozenOrderedSet((*now, *earlier))))
     return FrozenList(
         row(
             name,
-            now.get(name, 0),
-            earlier.get(name, 0) if was is not None else None,
+            now=now.get(name, 0),
+            was=earlier.get(name, 0) if was is not None else None,
         )
         for name in names
     )
@@ -103,29 +102,31 @@ def clean_lines(counts: Mapping[str, int] | None) -> int | None:
 
 
 def clean(counts: Mapping[str, int]) -> tuple[int, int]:
-    mine = [lines for name, lines in counts.items() if name.startswith(CLEAN)]
+    mine = FrozenList(
+        lines for name, lines in counts.items() if name.startswith(CLEAN)
+    )
     return len(mine), sum(mine)
 
 
 def report(
-    binary: Mapping[str, int], before: tuple[str, Mapping[str, int]] | None
+    binary: Mapping[str, int], *, before: tuple[str, Mapping[str, int]] | None
 ) -> str:
     label, was_binary = before or (None, None)
     crates_now, clean_now = clean(binary)
     total = sum(binary.values())
     engine = (
-        f"engine change {signed(total, sum(was_binary.values()))} since {label[:9]}"
+        f"engine change {signed(total, was=sum(was_binary.values()))} since {label[:9]}"
         if label is not None and was_binary is not None
         else f"engine total {total}"
     )
     return (
         "\n".join((
             heading(label),
-            *section(binary, was_binary),
+            *section(binary, was=was_binary),
             row(
                 f"crates/clean ({crates_now} crates)",
-                clean_now,
-                clean_lines(was_binary),
+                now=clean_now,
+                was=clean_lines(was_binary),
             ),
             engine,
         ))

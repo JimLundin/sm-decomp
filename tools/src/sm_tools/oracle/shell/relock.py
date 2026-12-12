@@ -94,7 +94,7 @@ def held_seeds(directory: Path) -> FrozenOrderedSet[Seed]:
 def table_seeds(
     path: Path,
 ) -> FrozenOrderedDict[str, FrozenOrderedDict[int, TableSeed]]:
-    rows = repository_data.read(path, MovieSeeds).get("seed")
+    rows = repository_data.read(path, schema=MovieSeeds).get("seed")
     return indexed_seeds(
         FrozenList(
             (

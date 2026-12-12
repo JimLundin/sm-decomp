@@ -1,10 +1,11 @@
 import re
-from dataclasses import dataclass
-from itertools import dropwhile, starmap
+from itertools import dropwhile
 from typing import Final, final
 lazy from collections.abc import Sequence
+lazy from re import Match
 
 from std.collections import FrozenList
+from std.record import record
 
 FIGURES: Final = "figures"
 LINE: Final = re.compile(r"^figures held=(\d+) alone=(\d+) decisions=(\d+)$")
@@ -19,7 +20,7 @@ NO_FIGURES: Final = (
 
 
 @final
-@dataclass(frozen=True, slots=True)
+@record
 class Figures:
     held: int
     alone: int
@@ -27,7 +28,7 @@ class Figures:
 
 
 @final
-@dataclass(frozen=True, slots=True)
+@record
 class Point:
     commit: str
     figures: Figures | None
@@ -40,9 +41,9 @@ def figures_line(figures: Figures) -> str:
     )
 
 
-def _figures(match: re.Match[str]) -> Figures:
+def _figures(match: Match[str]) -> Figures:
     held, alone, decisions = (int(value) for value in match.groups())
-    return Figures(held, alone, decisions)
+    return Figures(held=held, alone=alone, decisions=decisions)
 
 
 def noted(note: str) -> Figures | None:
@@ -53,7 +54,7 @@ def noted(note: str) -> Figures | None:
 
 def _point(record: str) -> Point:
     commit, _, note = record.partition("\n")
-    return Point(commit.strip(), noted(note))
+    return Point(commit=commit.strip(), figures=noted(note))
 
 
 def history(newest_first_log: str) -> FrozenList[Point]:
@@ -69,7 +70,7 @@ def since_first_measured(points: Sequence[Point]) -> FrozenList[Point]:
     return FrozenList(dropwhile(_unmeasured, points))
 
 
-def _level(value: int, low: int, high: int) -> str:
+def _level(value: int, *, low: int, high: int) -> str:
     top = len(LEVELS) - 1
     step = top // 2 if high == low else (value - low) * top // (high - low)
     return LEVELS[step : step + 1]
@@ -81,7 +82,7 @@ def sparkline(values: Sequence[int | None]) -> str:
         return GAP * len(values)
     low, high = min(known), max(known)
     return "".join(
-        _level(value, low, high) if value is not None else GAP
+        _level(value, low=low, high=high) if value is not None else GAP
         for value in values
     )
 
@@ -98,7 +99,7 @@ def _decisions(figures: Figures | None) -> int | None:
     return figures.decisions if figures is not None else None
 
 
-def _row(name: str, values: Sequence[int | None]) -> str:
+def _row(name: str, *, values: Sequence[int | None]) -> str:
     known = FrozenList(value for value in values if value is not None)
     first = next(iter(known))
     latest = next(reversed(known))
@@ -124,8 +125,13 @@ def trend_markdown(points: Sequence[Point]) -> str:
         "| --- | --- | --- | --- | --- |\n"
     )
     rows = (
-        ("Cuts held from power-on", FrozenList(map(_held, figures))),
-        ("Cuts held with nothing borrowed", FrozenList(map(_alone, figures))),
-        ("Decisions game holds", FrozenList(map(_decisions, figures))),
+        _row("Cuts held from power-on", values=FrozenList(map(_held, figures))),
+        _row(
+            "Cuts held with nothing borrowed",
+            values=FrozenList(map(_alone, figures)),
+        ),
+        _row(
+            "Decisions game holds", values=FrozenList(map(_decisions, figures))
+        ),
     )
-    return lead + "".join(starmap(_row, rows))
+    return lead + "".join(rows)

@@ -1,9 +1,11 @@
 import re
-from dataclasses import dataclass
+from itertools import accumulate, islice, takewhile
 from typing import Final, final
-lazy from collections.abc import Iterator, Mapping
+lazy from collections.abc import Iterator, Mapping, Sequence
 
 from std.collections import FrozenList, FrozenOrderedSet
+from std.record import record
+lazy from std.collections import OrderedSet
 
 LIST: Final = "docs/cleanroom/MECHANISMS.md"
 SPECS: Final = "docs/behaviours/"
@@ -20,7 +22,7 @@ SHORTEST_FENCE: Final = 3
 
 
 @final
-@dataclass(frozen=True, slots=True)
+@record
 class Listed:
     shared: FrozenList[str]
     domain: FrozenList[str]
@@ -28,13 +30,28 @@ class Listed:
 
 
 @final
-@dataclass(frozen=True, slots=True)
+@record
 class Fence:
     mark: str
     width: int
 
 
-def row_module(line: str, crates: FrozenList[str]) -> str | None:
+@final
+@record
+class Sectioned:
+    heading: str | None
+    line: str
+
+
+@final
+@record
+class Fenced:
+    fence: Fence | None
+    line: str
+    outside: bool
+
+
+def row_module(line: str, *, crates: Sequence[str]) -> str | None:
     if not line.startswith("|"):
         return None
     first, _, _ = line.removeprefix("|").partition("|")
@@ -46,26 +63,41 @@ def row_module(line: str, crates: FrozenList[str]) -> str | None:
     return None
 
 
-def sectioned(text: str) -> Iterator[tuple[str | None, str]]:
-    heading: str | None = None
-    for line in text.splitlines():
-        if line.startswith("## "):
-            heading = line.rstrip()
-        else:
-            yield heading, line
+def _sectioned(line: str, *, previous: Sectioned) -> Sectioned:
+    if line.startswith("## "):
+        return Sectioned(heading=line.rstrip(), line=line)
+    return Sectioned(heading=previous.heading, line=line)
 
 
-def rows(text: str, heading: str) -> FrozenList[str]:
+def sectioned(text: str) -> Iterator[Sectioned]:
+    placed = accumulate(
+        text.splitlines(),
+        lambda previous, line: _sectioned(line, previous=previous),
+        initial=Sectioned(heading=None, line=""),
+    )
+    return (
+        line
+        for line in islice(placed, 1, None)
+        if not line.line.startswith("## ")
+    )
+
+
+def rows(text: str, *, heading: str) -> FrozenList[str]:
     crates = AREA_CRATES if heading == AREA else CRATES
     return FrozenList(
         name
-        for section, line in sectioned(text)
-        if section == heading and (name := row_module(line, crates)) is not None
+        for placed in sectioned(text)
+        if placed.heading == heading
+        and (name := row_module(placed.line, crates=crates)) is not None
     )
 
 
 def listed(text: str) -> Listed:
-    return Listed(rows(text, SHARED), rows(text, DOMAIN), rows(text, AREA))
+    return Listed(
+        shared=rows(text, heading=SHARED),
+        domain=rows(text, heading=DOMAIN),
+        area=rows(text, heading=AREA),
+    )
 
 
 def is_spec(path: str) -> bool:
@@ -83,11 +115,11 @@ def fence_marker(line: str) -> Fence | None:
     for mark in FENCES:
         width = len(line) - len(line.lstrip(mark))
         if width >= SHORTEST_FENCE:
-            return Fence(mark, width)
+            return Fence(mark=mark, width=width)
     return None
 
 
-def closes(fence: Fence, marker: Fence | None, trimmed: str) -> bool:
+def closes(fence: Fence, *, marker: Fence | None, trimmed: str) -> bool:
     return (
         marker is not None
         and marker.mark == fence.mark
@@ -96,27 +128,37 @@ def closes(fence: Fence, marker: Fence | None, trimmed: str) -> bool:
     )
 
 
+def _fenced(line: str, *, previous: Fenced) -> Fenced:
+    trimmed = line.strip()
+    marker = fence_marker(trimmed)
+    match previous.fence:
+        case None:
+            return Fenced(fence=marker, line=line, outside=marker is None)
+        case fence if closes(fence, marker=marker, trimmed=trimmed):
+            return Fenced(fence=None, line=line, outside=False)
+        case fence:
+            return Fenced(fence=fence, line=line, outside=False)
+
+
 def outside_fences(spec: str) -> Iterator[str]:
-    fence: Fence | None = None
-    for line in spec.splitlines():
-        trimmed = line.strip()
-        marker = fence_marker(trimmed)
-        if fence is None and marker is None:
-            yield line
-        elif fence is None:
-            fence = marker
-        elif closes(fence, marker, trimmed):
-            fence = None
+    fenced = accumulate(
+        spec.splitlines(),
+        lambda previous, line: _fenced(line, previous=previous),
+        initial=Fenced(fence=None, line="", outside=False),
+    )
+    return (placed.line for placed in fenced if placed.outside)
+
+
+def _in_header(line: str) -> bool:
+    return not line.startswith("##") or line.rstrip() == HEADER
 
 
 def declarations(spec: str) -> FrozenList[str]:
-    found: list[str] = []
-    for line in outside_fences(spec):
-        if line.startswith("##") and line.rstrip() != HEADER:
-            break
-        if line.startswith(LABEL):
-            found.append(line.removeprefix(LABEL).strip())
-    return FrozenList(found)
+    return FrozenList(
+        line.removeprefix(LABEL).strip()
+        for line in takewhile(_in_header, outside_fences(spec))
+        if line.startswith(LABEL)
+    )
 
 
 def quoted(token: str) -> str:
@@ -130,7 +172,7 @@ def unquoted(token: str) -> str:
 
 
 def spec_findings(
-    path: str, spec: str, shared: FrozenOrderedSet[str]
+    path: str, *, spec: str, shared: OrderedSet[str]
 ) -> FrozenList[str]:
     values = declarations(spec)
     if not values:
@@ -151,7 +193,8 @@ def spec_findings(
 
 
 def findings(
-    declared: FrozenOrderedSet[str],
+    declared: OrderedSet[str],
+    *,
     text: str,
     at_base: str | None,
     specs: Mapping[str, str],
@@ -186,6 +229,6 @@ def findings(
         *(
             finding
             for path, spec in specs.items()
-            for finding in spec_findings(path, spec, shared)
+            for finding in spec_findings(path, spec=spec, shared=shared)
         ),
     ))

@@ -28,14 +28,14 @@ def test_a_block_only_the_original_holds_is_named_outside_test_files() -> None:
     start = f"fn a() {{\n    {SCREEN}\n    let samus = Samus::fresh(FACING_THE_SCREEN);\n}}\n"
     known = origins(
         FrozenList((
-            Source("crates/verify/src/start.rs", start, None),
+            Source(path="crates/verify/src/start.rs", text=start, commit=None),
             Source(
-                "crates/import/src/doors.rs",
-                f"{BLOCKS}\n{DOORS}\n{STEP}\n",
-                "0123456789abcdef",
+                path="crates/import/src/doors.rs",
+                text=f"{BLOCKS}\n{DOORS}\n{STEP}\n",
+                commit="0123456789abcdef",
             ),
         )),
-        {
+        forgotten={
             "crates/game/src/shared.rs": f"fn shared() {{\n    {BLOCKS}\n}}\n",
             "crates/game/src/shared_tests.rs": SCREEN,
         },
@@ -57,7 +57,7 @@ def test_a_block_only_the_original_holds_is_named_outside_test_files() -> None:
         Added("crates/game/src/c_tests.rs", 1, DOORS),
         Added("crates/game/src/c_tests.rs", 2, STEP),
     ))
-    assert list(findings(added, known)) == [
+    assert list(findings(added, known=known)) == [
         f"copy: crates/game/src/a.rs:7: this is verify's code (crates/verify/src/start.rs:2); {TAIL}",
         f"copy: crates/game/src/a.rs:10: this is verify's code (crates/verify/src/start.rs:3); {TAIL}",
         f"copy: crates/game/src/c.rs:1: this is import's code (crates/import/src/doors.rs:2 at 012345678); {TAIL}",

@@ -8,6 +8,7 @@ lazy from collections.abc import Mapping, Sequence
 lazy from typing import IO
 
 from std.collections import FrozenList
+from std.result import Err
 
 from sm_tools.ci.core.replay_data import LOCK
 from sm_tools.ci.core.witnesses import single_test, verdict_without_output
@@ -74,28 +75,28 @@ def reviewed_job(
     test_environment = dict(environment) | {"SM_PLAYED": " ".join(selectors)}
 
     def reviewed(
-        paths: Mapping[BuildRequest, Path], _scratch: Path
+        paths: Mapping[BuildRequest, Path], *, scratch: Path
     ) -> JobResult:
+        _ = scratch
         status, text = output(
             (
                 artifact(paths, request),
-                *single_test(TEST, "--ignored"),
+                *single_test(TEST, included="--ignored"),
                 "--nocapture",
             ),
             verify,
             test_environment,
         )
-        try:
-            result = verdict_without_output(TEST, status, text)
-        except ValueError:
+        result = verdict_without_output(TEST, status=status, stdout=text)
+        if isinstance(result, Err):
             print(
                 f"played: {TEST} did not complete as the one test",
                 file=sys.stderr,
             )
-            return JobResult("incomplete")
-        return JobResult("passed" if result.passed else "failed")
+            return JobResult(outcome="incomplete")
+        return JobResult(outcome="passed" if result.value.passed else "failed")
 
-    return Job("reviewed", FrozenList((request,)), reviewed)
+    return Job(name="reviewed", builds=FrozenList((request,)), run=reviewed)
 
 
 def diagnostic_job(
@@ -123,14 +124,19 @@ def diagnostic_job(
     )
 
     def diagnostic(
-        paths: Mapping[BuildRequest, Path], _scratch: Path
+        paths: Mapping[BuildRequest, Path], *, scratch: Path
     ) -> JobResult:
+        _ = scratch
         status, _ = output(
             (artifact(paths, request), *arguments), root, environment
         )
-        return JobResult("failed" if status else "passed")
+        return JobResult(outcome="failed" if status else "passed")
 
-    return Job(f"diagnostic {selector}", FrozenList((request,)), diagnostic)
+    return Job(
+        name=f"diagnostic {selector}",
+        builds=FrozenList((request,)),
+        run=diagnostic,
+    )
 
 
 def played_jobs(
@@ -143,18 +149,26 @@ def played_jobs(
     verify = root / "crates/verify"
     package = workspace_package(root, verify)
     context = BuildContext(
-        root, root / (environment.get("CARGO_TARGET_DIR") or "target"), "verify"
+        checkout=root,
+        target_dir=root / (environment.get("CARGO_TARGET_DIR") or "target"),
+        profile="verify",
     )
     if diagnostic:
         request = BuildRequest(
-            context, CargoTarget(package, "replay", "bin", test=False)
+            context=context,
+            target=CargoTarget(
+                package_id=package, name="replay", kind="bin", test=False
+            ),
         )
         return FrozenList(
             diagnostic_job(request, root, selector, environment)
             for selector in selectors
         )
     request = BuildRequest(
-        context, CargoTarget(package, "verify", "lib", test=True)
+        context=context,
+        target=CargoTarget(
+            package_id=package, name="verify", kind="lib", test=True
+        ),
     )
     return FrozenList((reviewed_job(request, verify, selectors, environment),))
 
@@ -192,11 +206,11 @@ def run(arguments: Sequence[str]) -> int:
     mode = "diagnostic" if args.diagnostic else "reviewed"
     receipt = run_context.execute(
         "played",
-        jobs,
+        jobs=jobs,
         root=root,
         environment=environment,
         inputs={
-            **run_context.installed_inputs(root, environment),
+            **run_context.installed_inputs(root, environment=environment),
             "mode": mode,
             "selectors": " ".join(args.selectors),
         },

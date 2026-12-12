@@ -18,7 +18,7 @@ FIXTURE_GIT = FrozenOrderedDict({
     "GIT_CONFIG_NOSYSTEM": "1",
 })
 NOTES = "refs/notes/checks"
-FIGURES = Figures(12, 9, 340)
+FIGURES = Figures(held=12, alone=9, decisions=340)
 LINE = "figures held=12 alone=9 decisions=340"
 
 
@@ -62,17 +62,17 @@ def pushed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Pushed:
 
 def test_a_pushed_commit_gets_its_figures_once(pushed: Pushed) -> None:
     noted_on_origin(pushed.theirs, "rust lint .")
-    out = record(opened(pushed.ours), pushed.commit, measure)
+    out = record(opened(pushed.ours), commit=pushed.commit, measure=measure)
     assert out == f"recorded {LINE} for {pushed.commit[:9]}"
     assert pushed.on_origin().splitlines() == ["rust lint .", "", LINE]
-    again = record(opened(pushed.theirs), pushed.commit, measure)
+    again = record(opened(pushed.theirs), commit=pushed.commit, measure=measure)
     assert again == f"{pushed.commit[:9]} already records its figures"
     assert pushed.on_origin().count(LINE) == 1
     assert noted(pushed.on_origin()) == FIGURES
 
 
 def test_a_commit_without_a_note_on_origin_gets_one(pushed: Pushed) -> None:
-    _ = record(opened(pushed.ours), pushed.commit, measure)
+    _ = record(opened(pushed.ours), commit=pushed.commit, measure=measure)
     assert pushed.on_origin().splitlines() == [LINE]
 
 
@@ -83,7 +83,7 @@ def test_a_notes_push_that_loses_a_race_merges_and_retries(
         noted_on_origin(pushed.theirs, "python lint tools")
         return measure(root)
 
-    _ = record(opened(pushed.ours), pushed.commit, racing)
+    _ = record(opened(pushed.ours), commit=pushed.commit, measure=racing)
     assert pushed.on_origin().splitlines() == [LINE, "python lint tools"]
 
 
@@ -94,7 +94,7 @@ def test_a_notes_push_origin_keeps_rejecting_fails_by_name(
     _ = hook.write_text("#!/bin/sh\necho busy >&2\nexit 1\n", encoding="utf-8")
     hook.chmod(0o755)
     with pytest.raises(FiguresError, match=f"push {NOTES}: git push failed"):
-        _ = record(opened(pushed.ours), pushed.commit, measure)
+        _ = record(opened(pushed.ours), commit=pushed.commit, measure=measure)
 
 
 def test_an_unknown_revision_fails_by_status(

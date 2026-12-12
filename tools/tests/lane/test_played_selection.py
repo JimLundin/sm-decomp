@@ -129,7 +129,9 @@ def run(
                     {"id": package, "manifest_path": str(verify / "Cargo.toml")}
                 ]
             }
-            return process.Finished(0, json.dumps(metadata).encode(), b"")
+            return process.Finished(
+                status=0, stdout=json.dumps(metadata).encode(), stderr=b""
+            )
         assert environment is not None
         assert verb == ("build" if diagnostic else "test")
         assert ("--bin" if diagnostic else "--lib") in command
@@ -143,16 +145,23 @@ def run(
             "profile": {"test": not diagnostic},
             "executable": str(binary),
         }
-        return process.Finished(0, json.dumps(artifact).encode(), b"")
+        return process.Finished(
+            status=0, stdout=json.dumps(artifact).encode(), stderr=b""
+        )
 
     monkeypatch.setattr(process, "run", cargo)
     jobs = played_jobs(root, selectors, environment, diagnostic=diagnostic)
     logs: list[str] = []
     output = root / "receipt.toml"
     receipt = run_selection(
-        Selection("revision", "played", FrozenOrderedDict(), jobs),
-        output,
-        logs.append,
+        Selection(
+            revision="revision",
+            name="played",
+            inputs=FrozenOrderedDict(),
+            jobs=jobs,
+        ),
+        output=output,
+        log=logs.append,
         environment=environment,
     )
     assert saved_receipt(output).passed == receipt.passed

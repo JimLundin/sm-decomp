@@ -1,9 +1,9 @@
-from dataclasses import dataclass
 from typing import Final, final
 lazy from collections.abc import Sequence
 
 from markdown_it import MarkdownIt
-from std.collections import FrozenList, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.record import record
 lazy from markdown_it.token import Token
 
 FRONT_MATTER: Final = "---"
@@ -13,9 +13,9 @@ LIST_OPENS: Final = FrozenOrderedSet(("bullet_list_open", "ordered_list_open"))
 
 
 def parser() -> MarkdownIt:
-    markdown = MarkdownIt("commonmark", {"inline_definitions": True})
-    _ = markdown.enable("table")
-    return markdown
+    return MarkdownIt(
+        "commonmark", FrozenOrderedDict((("inline_definitions", True),))
+    ).enable("table")
 
 
 PARSER: Final = parser()
@@ -36,8 +36,18 @@ def body_start(lines: Sequence[str]) -> int:
             return 0
 
 
+CODE_BLOCKS: Final = FrozenOrderedSet(("fence", "code_block"))
+
+
+def code_lines(token: Token) -> range:
+    if token.type not in CODE_BLOCKS or not token.map:
+        return range(0)
+    first, last = token.map
+    return range(first + 1, last + 1)
+
+
 @final
-@dataclass(frozen=True, slots=True)
+@record
 class Markdown:
     lines: FrozenList[str]
     tokens: FrozenList[Token]
@@ -46,13 +56,7 @@ class Markdown:
     def non_prose_lines(self) -> FrozenOrderedSet[int]:
         return FrozenOrderedSet((
             *range(1, self.front_matter + 1),
-            *(
-                line
-                for token in self.tokens
-                if token.type in {"fence", "code_block"} and token.map
-                for first, last in (token.map,)
-                for line in range(first + 1, last + 1)
-            ),
+            *(line for token in self.tokens for line in code_lines(token)),
         ))
 
 
@@ -60,7 +64,9 @@ def parse(text: str) -> Markdown:
     lines = FrozenList(text.splitlines())
     start = body_start(lines)
     body = "\n" * start + "\n".join(lines[start:])
-    return Markdown(lines, FrozenList(PARSER.parse(body)), start)
+    return Markdown(
+        lines=lines, tokens=FrozenList(PARSER.parse(body)), front_matter=start
+    )
 
 
 def bare_url(text: str) -> bool:

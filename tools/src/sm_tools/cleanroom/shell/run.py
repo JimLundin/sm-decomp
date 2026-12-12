@@ -140,7 +140,7 @@ def relay(
         str(repo),
         model,
     )
-    with process.running(serve, lane / "relay.log"):
+    with process.running(serve, log=lane / "relay.log"):
         wait_for(socket, lane / "relay.log")
         yield values
 
@@ -164,9 +164,9 @@ def session(lane: Lane, repo: Path, binary: Path, name: str) -> int:
         container = f"cleanroom-{name}-{os.getpid()}"
         return process.redirected(
             cell.command(container, box_argv(model)),
-            lane.brief,
-            lane.dir / "transcript.jsonl",
-            lane.dir / "stderr.txt",
+            stdin=lane.brief,
+            stdout=lane.dir / "transcript.jsonl",
+            log=lane.dir / "stderr.txt",
         )
 
 

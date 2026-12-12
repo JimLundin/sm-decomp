@@ -66,7 +66,7 @@ def checked_brief(repo: Path, brief: Path) -> str:
 
 def area_of(repo: Path, commit: str, domain: str) -> str:
     plan = host_git(repo).bytes("show", f"{commit}:{PLAN}")
-    krate = accepted(housed_area(plan_crates(PLAN, plan), domain))
+    krate = accepted(housed_area(plan_crates(PLAN, data=plan), domain))
     manifest = f"{CLEAN}/{krate}/Cargo.toml"
     listed = host_git(repo)("ls-tree", "--name-only", commit, "--", manifest)
     refuse(absent_area(krate, domain, commit, listed))

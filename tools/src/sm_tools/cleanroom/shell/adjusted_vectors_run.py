@@ -389,8 +389,12 @@ def test_target(
         if (tests / f"{name}.rs").is_file() or (
             tests / name / "main.rs"
         ).is_file():
-            return CargoTarget(package, name, "test", test=True)
-    return CargoTarget(package, crate.replace("-", "_"), "lib", test=True)
+            return CargoTarget(
+                package_id=package, name=name, kind="test", test=True
+            )
+    return CargoTarget(
+        package_id=package, name=crate.replace("-", "_"), kind="lib", test=True
+    )
 
 
 def passes(
@@ -527,13 +531,13 @@ def build_requests(
         or os.environ.get("CARGO_BUILD_TARGET_DIR")
         or "target"
     )
-    context = BuildContext(root, target_dir, "test")
+    context = BuildContext(checkout=root, target_dir=target_dir, profile="test")
     try:
         packages = engine_runner.workspace_packages(root)
         requests = FrozenList(
             BuildRequest(
-                context,
-                test_target(
+                context=context,
+                target=test_target(
                     found.name,
                     found.crate,
                     root,
@@ -574,7 +578,7 @@ def check_domains(root: Path, names: Sequence[str]) -> int:
     results: list[int | CannotProbeError] = []
 
     def verify(
-        available: Mapping[BuildRequest, Path], scratch: Path
+        available: Mapping[BuildRequest, Path], *, scratch: Path
     ) -> JobResult:
         try:
             unproven = run_domains(
@@ -582,14 +586,14 @@ def check_domains(root: Path, names: Sequence[str]) -> int:
             )
         except CannotProbeError as error:
             results.append(error)
-            return JobResult("failed")
+            return JobResult(outcome="failed")
         results.append(unproven)
-        return JobResult("failed" if unproven else "passed")
+        return JobResult(outcome="failed" if unproven else "passed")
 
     try:
         receipt = run_context.execute(
             "vectors",
-            FrozenList((Job(NAME, requests, verify),)),
+            jobs=FrozenList((Job(name=NAME, builds=requests, run=verify),)),
             root=root,
             environment=os.environ,
             inputs={"domains": ",".join(names)},

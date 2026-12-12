@@ -36,7 +36,7 @@ def test_verified_counts_unproven_units_and_needs_the_rom_for_a_rom_suite() -> (
         line("replay", "unproven"),
         "{not json",
     ))
-    assert verified(units(log)) == Verified(2, rom=True)
+    assert verified(units(log)) == Verified(missing=2, rom=True)
     assert verified(units(log)).outputs() == "missing=2\nrom=true\n"
 
 
@@ -50,9 +50,11 @@ def test_scheduled_runs_mark_every_unit_missing() -> None:
 
 
 def test_verify_error_only_when_a_failure_names_no_missing_check() -> None:
-    assert verify_error(0, ()) is None
-    assert verify_error(1, (Unit("lint", "unproven"),)) is None
-    error = verify_error(2, units("Traceback"))
+    assert verify_error(0, found=()) is None
+    assert (
+        verify_error(1, found=(Unit(check="lint", status="unproven"),)) is None
+    )
+    error = verify_error(2, found=units("Traceback"))
     assert error == (
         "::error::checks verify failed without naming a missing check (status 2)"
     )
@@ -102,13 +104,16 @@ def test_stale_caches_are_those_created_before_the_saved_one() -> None:
         (2, "cargo-checks-old", "2026-12-05T10:00:00Z"),
         (1, "cargo-checks-older", "2026-12-04T10:00:00Z"),
     )
-    assert tuple(stale_caches(caches(listing), "cargo-checks-new")) == (2, 1)
-    assert tuple(stale_caches(caches(listing), "cargo-checks-old")) == (1,)
+    assert tuple(stale_caches(caches(listing), key="cargo-checks-new")) == (
+        2,
+        1,
+    )
+    assert tuple(stale_caches(caches(listing), key="cargo-checks-old")) == (1,)
 
 
 def test_no_caches_are_stale_without_the_saved_key() -> None:
     listing = listed((1, "cargo-checks-old", "2026-12-04T10:00:00Z"))
-    assert not stale_caches(caches(listing), "cargo-checks-missing")
+    assert not stale_caches(caches(listing), key="cargo-checks-missing")
 
 
 def artifact(

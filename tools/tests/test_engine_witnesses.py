@@ -5,6 +5,7 @@ lazy from pathlib import Path
 import pytest
 from checks.runtime.process import run as run_process
 from std.collections import FrozenList, FrozenOrderedDict
+from std.result import Ok
 lazy from checks.runtime.process import ProcessResult
 
 from sm_tools.ci.core.witnesses import failures, verdict_without_output
@@ -12,7 +13,7 @@ from sm_tools.ci.shell import witnesses
 from sm_tools.core.engine_runner import FAILURE_WIDTH, failed_line
 from sm_tools.shell import engine_runner, process, run_context
 from tests.receipts import saved_receipt, witness_detail
-lazy from sm_tools.core.engine_runner import BuildGroup
+lazy from sm_tools.core.engine_runner import BuildGroup, CargoTarget
 
 FIRST = "test::first"
 SECOND = "test::second"
@@ -80,16 +81,16 @@ def test_witness_selection_retains_completed_results_and_redacts_output(
     built: list[BuildGroup] = []
 
     def libtest(
-        _binary: Path, _cwd: Path, _environment: Mapping[str, str], *args: str
+        _binary: Path, *args: str, **_unused: object
     ) -> process.Finished:
         commands.append(FrozenList(args))
         first, *_ = args
         if first == "--list":
             listing = "\n".join(f"{name}: test" for name in case.listed)
             return process.Finished(
-                0,
-                f"{listing}\n\n{len(case.listed)} tests, 0 benchmarks\n".encode(),
-                b"",
+                status=0,
+                stdout=f"{listing}\n\n{len(case.listed)} tests, 0 benchmarks\n".encode(),
+                stderr=b"",
             )
         exit_code = case.libtest_status if first == FIRST else 0
         verdict = "FAILED" if exit_code else "ok"
@@ -98,18 +99,18 @@ def test_witness_selection_retains_completed_results_and_redacts_output(
             f"{int(exit_code != 0)} failed; 0 ignored; 0 measured; 0 filtered out;"
         )
         return process.Finished(
-            exit_code,
-            f"test {first} ... {verdict}\nfixture contents\n{summary}\n".encode(),
-            b"fixture contents",
+            status=exit_code,
+            stdout=f"test {first} ... {verdict}\nfixture contents\n{summary}\n".encode(),
+            stderr=b"fixture contents",
         )
 
     def build(
-        group: BuildGroup, _environment: Mapping[str, str]
-    ) -> tuple[Path]:
+        group: BuildGroup, **_: Mapping[str, str]
+    ) -> FrozenOrderedDict[CargoTarget, Path]:
         built.append(group)
-        return (binary,)
+        return FrozenOrderedDict((target, binary) for target in group.targets)
 
-    def metadata(_root: Path, _cargo: str) -> FrozenOrderedDict[Path, str]:
+    def metadata(_root: Path, **_: str) -> FrozenOrderedDict[Path, str]:
         return FrozenOrderedDict(((verify, "verify#1"),))
 
     def revision(directory: str, *_arguments: str) -> ProcessResult:
@@ -173,7 +174,9 @@ test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; 
 
 
 def test_a_failed_witness_names_its_panic_site_but_not_its_output() -> None:
-    done = verdict_without_output(FIRST, 101, LIBTEST_FAILURE)
+    verdict = verdict_without_output(FIRST, status=101, stdout=LIBTEST_FAILURE)
+    assert isinstance(verdict, Ok)
+    done = verdict.value
     named = f"TEST FAILURE {FIRST} at crates/verify/src/replay/first.rs:2:31"
     assert not done.passed
     first, *_ = done.lines

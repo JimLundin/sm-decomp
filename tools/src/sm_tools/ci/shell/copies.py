@@ -11,25 +11,27 @@ GAME: Final = "crates/game"
 ORIGINAL: Final = FrozenList(("crates/verify", "crates/import"))
 
 
-def copies(root: Path, base: str) -> FrozenList[str]:
-    base = changes.merge_base(root, base)
-    added = changes.added(root, base, (GAME,))
+def copies(root: Path, *, base: str) -> FrozenList[str]:
+    merged = changes.merge_base(root, base=base)
+    added = changes.added(root, base=merged, folders=(GAME,))
     if not added:
         return FrozenList()
     learned = FrozenList((
         *(
-            Source(path, text, None)
+            Source(path=path, text=text, commit=None)
             for folder in ORIGINAL
-            for path, text in rust_sources(root, (folder,)).items()
+            for path, text in rust_sources(root, folders=(folder,)).items()
         ),
         *(
-            Source(path, text, base)
-            for path, text in changes.files_at(root, base, ORIGINAL).items()
+            Source(path=path, text=text, commit=merged)
+            for path, text in changes.files_at(
+                root, commit=merged, folders=ORIGINAL
+            ).items()
         ),
     ))
-    game = changes.files_at(root, base, (GAME,))
-    return findings(added, origins(learned, game))
+    game = changes.files_at(root, commit=merged, folders=(GAME,))
+    return findings(added, known=origins(learned, forgotten=game))
 
 
 def main() -> int:
-    return changes.run_check("copies", copies)
+    return changes.run_check("copies", check=copies)

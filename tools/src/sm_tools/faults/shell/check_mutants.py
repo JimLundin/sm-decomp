@@ -307,14 +307,16 @@ def build_executable(
         for error in errors:
             print(named_error(error, sources, faults), file=sys.stderr)
         raise process.CommandError(command, built.status)
-    packages = workspace_packages(root, cargo())
+    packages = workspace_packages(root, cargo=cargo())
     match packages.get(root.resolve() / "crates/verify"):
         case str() as verify:
-            requested = CargoTarget(verify, "replay", "bin", test=False)
+            requested = CargoTarget(
+                package_id=verify, name="replay", kind="bin", test=False
+            )
         case _:
             message = "the workspace has no verify package"
             raise ValueError(message)
-    return reported_executable(root, report, requested)
+    return reported_executable(root, report=report, target=requested)
 
 
 def replay_result(
@@ -344,7 +346,11 @@ def replay_dependencies(tree: Path, *, locked: bool) -> FrozenOrderedSet[str]:
     return FrozenOrderedSet(
         map(
             described,
-            closure(graph(tree, locked=locked), REPLAY_PACKAGES, REPLAY_EDGES),
+            closure(
+                graph(tree, locked=locked),
+                names=REPLAY_PACKAGES,
+                kinds=REPLAY_EDGES,
+            ),
         )
     )
 
@@ -644,7 +650,7 @@ def prepared(root: Path) -> tuple[FrozenInputs, Manifest]:
 
 
 def replay_faults(root: Path) -> int:
-    if status := check_cache(os.environ.get("SM_CACHE"), root):
+    if status := check_cache(os.environ.get("SM_CACHE"), root=root):
         return status
     return run_selectable(root, *prepared(root))
 

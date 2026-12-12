@@ -17,7 +17,7 @@ LISTED: Final = (
 
 
 def rust_sources(
-    root: Path, folders: Sequence[str]
+    root: Path, *, folders: Sequence[str]
 ) -> FrozenOrderedDict[str, str]:
     patterns = (f"{folder.rstrip('/')}/*{RUST}" for folder in folders)
     listed = git(root, *LISTED, *patterns).split("\0")
