@@ -1,0 +1,1 @@
+python lint tools/src/sm_tools/cleanroom/core/scan.py::route_hits
