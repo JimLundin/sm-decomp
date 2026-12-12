@@ -16,9 +16,16 @@ from sm_tools.oracle.core.relock import (
 from sm_tools.oracle.shell.relock import Relock
 
 ROOM = 0xDF45
-CUT = Cut("any", 0, "any-boundary", 1, "DF45", 8538)
-WITH_COUNTER = TableSeed("DF45", 8538, 7839)
-WITHOUT_COUNTER = TableSeed("DF45", 8538, None)
+CUT = Cut(
+    movie="any",
+    rung=0,
+    capture="any-boundary",
+    index=1,
+    room="DF45",
+    frame=8538,
+)
+WITH_COUNTER = TableSeed(room="DF45", movie_frame=8538, nmi=7839)
+WITHOUT_COUNTER = TableSeed(room="DF45", movie_frame=8538, nmi=None)
 
 
 def record(
@@ -39,12 +46,14 @@ def relock(tmp_path: Path, seed: TableSeed = WITH_COUNTER) -> Relock:
     (tmp_path / "out/any-boundary").mkdir(parents=True, exist_ok=True)
     _ = (tmp_path / "out/any-boundary/0001.lss").write_bytes(b"state")
     return Relock(
-        tmp_path / "plan",
-        tmp_path / "out",
-        tmp_path / "logs",
-        FrozenOrderedSet[str](),
-        FrozenOrderedDict({"CAPTURES": str(tmp_path / "captures")}),
-        FrozenOrderedDict({"any-boundary": FrozenOrderedDict({1: seed})}),
+        plan=tmp_path / "plan",
+        out=tmp_path / "out",
+        logs=tmp_path / "logs",
+        windows=FrozenOrderedSet[str](),
+        environment=FrozenOrderedDict({"CAPTURES": str(tmp_path / "captures")}),
+        tables=FrozenOrderedDict({
+            "any-boundary": FrozenOrderedDict({1: seed})
+        }),
     )
 
 
@@ -85,10 +94,10 @@ def test_a_window_holds_its_captures_together_in_frame_order() -> None:
 
 def test_a_capture_starts_from_the_latest_rung_before_its_step() -> None:
     ladder = "# rung\n3000\n9000\n"
-    assert rung_for(ladder, 8999) == 3000
-    assert rung_for(ladder, 9000) == 9000
-    assert rung_for(ladder, 100) == 0
-    assert rung_for(None, 9000) == 0
+    assert rung_for(ladder, step=8999) == 3000
+    assert rung_for(ladder, step=9000) == 9000
+    assert rung_for(ladder, step=100) == 0
+    assert rung_for(None, step=9000) == 0
 
 
 def test_a_seed_needs_its_memories_room_and_frame_counter(

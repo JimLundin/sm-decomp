@@ -10,9 +10,11 @@ USAGE = "usage: oracle {relock,record-caches,movie-inputs} [ARG ...]"
 def dispatch(arguments: Sequence[str]) -> int:
     match arguments:
         case ["relock", *args]:
-            return relock.run(args, os.environ)
+            return relock.run(args, environment=os.environ)
         case ["record-caches", *args]:
-            return record_caches.batch(args, sys.stdin, record_caches.AMBIENT)
+            return record_caches.batch(
+                args, stdin=sys.stdin, environment=record_caches.AMBIENT
+            )
         case ["movie-inputs", *args]:
             return movie_inputs.run(args)
         case ["--help"] | ["-h"]:

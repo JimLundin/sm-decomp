@@ -1,13 +1,15 @@
 import re
-from dataclasses import dataclass
+from typing import Final, NamedTuple, final
 lazy from collections.abc import Mapping, Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.record import record
+from std.result import Err, Ok, Result, collected
 lazy from std.collections import OrderedSet
 
 from sm_tools.oracle.core.scenario_seeds import SCENARIOS, planned_words
 
-USAGE = """usage: oracle relock plan NATIVE LADDERS
+USAGE: Final = """usage: oracle relock plan NATIVE LADDERS
        oracle relock cut PLAN OUT LOGS [cut|realign|derive|check|all] [MOVIE-RUNG...]
        oracle relock ppu-recut OLD PLAN WORK [ROW...]
 
@@ -33,24 +35,24 @@ ppu-recut: re-cuts with the PPU tier the seed records of OLD, a decrypted relock
 PLAN cuts (only those ROWs start from, given ROWs), checks each is the old record and then the PPU
 part alone and that its state equals the old outside rerecord history, then packs and encrypts
 WORK/relock-v2-lsnes with the old states and prints the lock's new `bundles` line."""
-MOVIES = FrozenOrderedDict({
+MOVIES: Final = FrozenOrderedDict({
     "100-": "100",
     "any-": "any",
     "low-": "low",
     "spore-": "spore",
 })
-HEADER = 43
-WRAM = 0x20000
-STACK = range(0x1F00, 0x2000)
-ROOM_WORD = 0x079B
-COUNTER_WORD = 0x05B6
-PPU_PART = 4 + 1 + 58 + 88
-PPU_PART_START = b"OHS1\x04"
-BUNDLE = "relock-v2-lsnes"
-PHASES = FrozenList(("cut", "realign", "derive", "check"))
-ALL_PHASES = "all"
-RERECORD_HISTORY = FrozenOrderedSet(("rrdata", "rerecords"))
-PHASE_STEPS = FrozenOrderedDict({
+HEADER: Final = 43
+WRAM: Final = 0x20000
+STACK: Final = range(0x1F00, 0x2000)
+ROOM_WORD: Final = 0x079B
+COUNTER_WORD: Final = 0x05B6
+PPU_PART: Final = 4 + 1 + 58 + 88
+PPU_PART_START: Final = b"OHS1\x04"
+BUNDLE: Final = "relock-v2-lsnes"
+PHASES: Final = FrozenList(("cut", "realign", "derive", "check"))
+ALL_PHASES: Final = "all"
+RERECORD_HISTORY: Final = FrozenOrderedSet(("rrdata", "rerecords"))
+PHASE_STEPS: Final = FrozenOrderedDict({
     ALL_PHASES: PHASES,
     **{phase: FrozenList((phase,)) for phase in PHASES},
 })
@@ -59,14 +61,24 @@ type Seed = tuple[str, int]
 type Member = tuple[str, bytes]
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class TableSeed:
     room: str
     movie_frame: int
     nmi: int | None
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
+class IndexedSeed:
+    capture: str
+    index: int
+    seed: TableSeed
+
+
+@final
+@record
 class Cut:
     movie: str
     rung: int
@@ -80,7 +92,8 @@ class Cut:
         return f"{self.movie}-{self.rung}"
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Derivation:
     capture: str
     index: int
@@ -89,30 +102,45 @@ class Derivation:
     words: FrozenList[str]
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Window:
     movie: str
     rung: int
     cuts: FrozenList[Cut]
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Player:
     oracle: str
     rom: str
     inputs: str
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Captured:
     path: str
     wram: bytes
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Verdict:
     passed: bool
     compared: bool
+    line: str
+
+
+@final
+class PlanOrder(NamedTuple):
+    kind: str
+    movie: str
+    rung: int
+    frame: int
+    capture: str
+    seed_index: int
     line: str
 
 
@@ -120,36 +148,54 @@ def seed_name(index: int) -> str:
     return f"{index:04d}"
 
 
+def first_positions[Key](keys: Sequence[Key]) -> FrozenOrderedDict[Key, int]:
+    return FrozenOrderedDict(
+        (key, position)
+        for position, key in reversed(FrozenList(enumerate(keys)))
+    )
+
+
 def indexed_seeds(
-    seeds: Sequence[tuple[str, int, TableSeed]],
+    seeds: Sequence[IndexedSeed],
+) -> Result[
+    FrozenOrderedDict[str, FrozenOrderedDict[int, TableSeed]], ValueError
+]:
+    keys = FrozenList((seed.capture, seed.index) for seed in seeds)
+    first = first_positions(keys)
+    match next(
+        (key for position, key in enumerate(keys) if first[key] != position),
+        None,
+    ):
+        case (name, index):
+            return Err(ValueError(f"capture {name}: seed {index} given twice"))
+        case _:
+            return Ok(seeds_by_capture(seeds))
+
+
+def seeds_by_capture(
+    seeds: Sequence[IndexedSeed],
 ) -> FrozenOrderedDict[str, FrozenOrderedDict[int, TableSeed]]:
-    seen: dict[Seed, None] = {}
-    for name, index, _ in seeds:
-        if (name, index) in seen:
-            message = f"capture {name}: seed {index} given twice"
-            raise ValueError(message)
-        _ = seen.setdefault((name, index))
     return FrozenOrderedDict(
         (
             name,
             FrozenOrderedDict(
-                (index, seed)
-                for capture, index, seed in seeds
-                if capture == name
+                (seed.index, seed.seed)
+                for seed in seeds
+                if seed.capture == name
             ),
         )
-        for name in sorted(FrozenOrderedSet(name for name, _, _ in seeds))
+        for name in sorted(FrozenOrderedSet(seed.capture for seed in seeds))
     )
 
 
-def seed_toml(capture: str, index: int, room: str, frame: int) -> str:
+def seed_toml(capture: str, *, index: int, room: str, frame: int) -> str:
     return (
         f'[[seed]]\nroom = "{room}"\nmovie_frame = {frame}\n'
         f'capture."{capture}" = {{ room_index = {index} }}\n\n'
     )
 
 
-def rung_for(ladder: str | None, step: int) -> int:
+def rung_for(ladder: str | None, *, step: int) -> int:
     if ladder is None:
         return 0
     rungs = FrozenList(
@@ -163,20 +209,39 @@ def rung_for(ladder: str | None, step: int) -> int:
     return max((rung for rung in rungs if rung <= step), default=0)
 
 
-def scenario_derivation(capture: str) -> Derivation | None:
+def derivation_of(
+    words: Mapping[int, int], *, capture: str, base: str, index: int
+) -> Derivation:
+    return Derivation(
+        capture=capture,
+        index=index,
+        base=base,
+        base_index=index,
+        words=FrozenList(
+            word
+            for offset, value in sorted(words.items())
+            for word in ("--word", f"{offset:04X}={value:04X}")
+        ),
+    )
+
+
+def scenario_derivation(capture: str) -> Result[Derivation | None, ValueError]:
     if not capture.startswith("scenario-"):
-        return None
+        return Ok(None)
     match SCENARIOS.get(capture.removeprefix("scenario-")):
         case None:
-            return None
+            return Ok(None)
         case scenario:
             base, index = scenario.base.split(":")
-            words = FrozenList(
-                word
-                for offset, value in sorted(planned_words(scenario).items())
-                for word in ("--word", f"{offset:04X}={value:04X}")
-            )
-            return Derivation(capture, int(index), base, int(index), words)
+            match planned_words(scenario):
+                case Ok(words):
+                    return Ok(
+                        derivation_of(
+                            words, capture=capture, base=base, index=int(index)
+                        )
+                    )
+                case refused:
+                    return refused
 
 
 def numeric(text_field: str) -> int:
@@ -184,43 +249,71 @@ def numeric(text_field: str) -> int:
     return int(match.group(1)) if match else 0
 
 
-def plan_order(line: str) -> tuple[str, str, int, int, str, int, str]:
-    match [*line.split(), *[""] * 7]:
-        case [kind, movie, rung, capture, index, _, frame, *_]:
-            return (
-                kind,
-                movie,
-                numeric(rung),
-                numeric(frame),
-                capture,
-                numeric(index),
-                line,
+def plan_order(line: str) -> PlanOrder:
+    match (*line.split(), *("",) * 7):
+        case (kind, movie, rung, capture, index, _, frame, *_):
+            return PlanOrder(
+                kind=kind,
+                movie=movie,
+                rung=numeric(rung),
+                frame=numeric(frame),
+                capture=capture,
+                seed_index=numeric(index),
+                line=line,
             )
         case _:
-            return ("", "", 0, 0, "", 0, line)
+            return PlanOrder(
+                kind="",
+                movie="",
+                rung=0,
+                frame=0,
+                capture="",
+                seed_index=0,
+                line=line,
+            )
+
+
+def derive_line(
+    derivation: Derivation | None, *, capture: str, index: int
+) -> str:
+    if derivation is None:
+        return f"skip {capture} {index} no-scenario-definition"
+    return " ".join((
+        "derive",
+        capture,
+        str(index),
+        derivation.base,
+        str(derivation.base_index),
+        *derivation.words,
+    ))
 
 
 def plan_line(
     start: Seed,
+    *,
     held: OrderedSet[Seed],
     seeds: Mapping[str, Mapping[int, TableSeed]],
     ladders: Mapping[str, str],
-) -> str | None:
+) -> Result[str | None, ValueError]:
     capture, index = start
     if (capture, index) in held:
-        return None
+        return Ok(None)
     if capture.startswith("scenario-"):
-        derivation = scenario_derivation(capture)
-        if derivation is None:
-            return f"skip {capture} {index} no-scenario-definition"
-        return " ".join((
-            "derive",
-            capture,
-            str(index),
-            derivation.base,
-            str(derivation.base_index),
-            *derivation.words,
-        ))
+        match scenario_derivation(capture):
+            case Ok(derivation):
+                return Ok(derive_line(derivation, capture=capture, index=index))
+            case refused:
+                return refused
+    return Ok(cut_line(start, seeds=seeds, ladders=ladders))
+
+
+def cut_line(
+    start: Seed,
+    *,
+    seeds: Mapping[str, Mapping[int, TableSeed]],
+    ladders: Mapping[str, str],
+) -> str:
+    capture, index = start
     movie = next(
         (
             movie
@@ -231,17 +324,17 @@ def plan_line(
     )
     if movie is None:
         return f"skip {capture} {index} no-lsnes-movie"
-    match table_seed(seeds, capture, index):
+    match table_seed(seeds, capture=capture, index=index):
         case None:
             return f"skip {capture} {index} no-table-seed"
         case seed:
             frame = seed.movie_frame
-            rung = rung_for(ladders.get(movie), frame - 1)
+            rung = rung_for(ladders.get(movie), step=frame - 1)
             return f"cut {movie} {rung} {capture} {index} {seed.room} {frame}"
 
 
 def table_seed(
-    seeds: Mapping[str, Mapping[int, TableSeed]], capture: str, index: int
+    seeds: Mapping[str, Mapping[int, TableSeed]], *, capture: str, index: int
 ) -> TableSeed | None:
     match seeds.get(capture):
         case None:
@@ -250,28 +343,48 @@ def table_seed(
             return rows.get(index)
 
 
+def scenario_base(
+    start: Seed, *, held: OrderedSet[Seed]
+) -> Result[Seed | None, ValueError]:
+    capture, _ = start
+    match scenario_derivation(capture):
+        case Ok(Derivation() as derivation) if start not in held:
+            return Ok((derivation.base, derivation.base_index))
+        case Ok():
+            return Ok(None)
+        case refused:
+            return refused
+
+
 def plan(
     starts: Mapping[str, Seed],
+    *,
     held: OrderedSet[Seed],
     seeds: Mapping[str, Mapping[int, TableSeed]],
     ladders: Mapping[str, str],
-) -> FrozenList[str]:
+) -> Result[FrozenList[str], ValueError]:
     seeds_to_plan = FrozenOrderedSet(starts.values())
-    bases = FrozenOrderedSet(
-        (derivation.base, derivation.base_index)
-        for capture, number in seeds_to_plan
-        if (derivation := scenario_derivation(capture))
-        and (capture, number) not in held
-    )
-    lines = FrozenList(
-        line
-        for start in seeds_to_plan | bases
-        if (line := plan_line(start, held, seeds, ladders)) is not None
-    )
-    return FrozenList(sorted(lines, key=plan_order))
+    match collected(scenario_base(start, held=held) for start in seeds_to_plan):
+        case Ok(found):
+            bases = FrozenOrderedSet(base for base in found if base is not None)
+            return (
+                collected(
+                    plan_line(start, held=held, seeds=seeds, ladders=ladders)
+                    for start in seeds_to_plan | bases
+                )
+                >> sorted_lines
+            )
+        case refused:
+            return refused
 
 
-def plan_fields(plan_text: str, kind: str) -> FrozenList[FrozenList[str]]:
+def sorted_lines(lines: Sequence[str | None]) -> FrozenList[str]:
+    return FrozenList(
+        sorted((line for line in lines if line is not None), key=plan_order)
+    )
+
+
+def plan_fields(plan_text: str, *, kind: str) -> FrozenList[FrozenList[str]]:
     return FrozenList(
         FrozenList(fields)
         for fields in (line.split() for line in plan_text.splitlines())
@@ -279,11 +392,18 @@ def plan_fields(plan_text: str, kind: str) -> FrozenList[FrozenList[str]]:
     )
 
 
-def cuts(plan_text: str, windows: OrderedSet[str]) -> FrozenList[Cut]:
+def cuts(plan_text: str, *, windows: OrderedSet[str]) -> FrozenList[Cut]:
     found = FrozenList(
-        Cut(movie, int(rung), capture, int(index), room, int(frame))
+        Cut(
+            movie=movie,
+            rung=int(rung),
+            capture=capture,
+            index=int(index),
+            room=room,
+            frame=int(frame),
+        )
         for _, movie, rung, capture, index, room, frame, *_ in plan_fields(
-            plan_text, "cut"
+            plan_text, kind="cut"
         )
     )
     return FrozenList(
@@ -291,45 +411,65 @@ def cuts(plan_text: str, windows: OrderedSet[str]) -> FrozenList[Cut]:
     )
 
 
+def is_derived_from(
+    derivation: Derivation,
+    *,
+    windows: OrderedSet[str],
+    cut: OrderedSet[Seed],
+    out_held: OrderedSet[Seed],
+) -> bool:
+    return (
+        not windows
+        or (derivation.base, derivation.base_index) in cut
+        or (derivation.base, derivation.base_index) in out_held
+    )
+
+
 def derivations(
-    plan_text: str, windows: OrderedSet[str], out_held: OrderedSet[Seed]
+    plan_text: str, *, windows: OrderedSet[str], out_held: OrderedSet[Seed]
 ) -> FrozenList[Derivation]:
     cut = FrozenOrderedSet(
-        (c.capture, c.index) for c in cuts(plan_text, windows)
+        (c.capture, c.index) for c in cuts(plan_text, windows=windows)
     )
     found = FrozenList(
         Derivation(
-            capture, int(index), base, int(base_index), FrozenList(words)
+            capture=capture,
+            index=int(index),
+            base=base,
+            base_index=int(base_index),
+            words=FrozenList(words),
         )
         for _, capture, index, base, base_index, *words in plan_fields(
-            plan_text, "derive"
+            plan_text, kind="derive"
         )
     )
     return FrozenList(
         d
         for d in found
-        if not windows
-        or (d.base, d.base_index) in cut
-        or (d.base, d.base_index) in out_held
+        if is_derived_from(d, windows=windows, cut=cut, out_held=out_held)
     )
 
 
 def window_order(found: Sequence[Cut]) -> FrozenList[Window]:
-    grouped: dict[tuple[str, int], list[Cut]] = {}
-    for cut in found:
-        grouped.setdefault((cut.movie, cut.rung), []).append(cut)
-    order = sorted(grouped.items(), key=window_reach, reverse=True)
-    return FrozenList(
-        Window(movie, rung, FrozenList(window_cuts))
-        for (movie, rung), window_cuts in order
+    keys = FrozenOrderedSet((cut.movie, cut.rung) for cut in found)
+    windows = FrozenList(
+        Window(
+            movie=movie,
+            rung=rung,
+            cuts=FrozenList(
+                cut for cut in found if (cut.movie, cut.rung) == (movie, rung)
+            ),
+        )
+        for movie, rung in keys
     )
+    return FrozenList(sorted(windows, key=window_reach, reverse=True))
 
 
-def window_reach(
-    window: tuple[tuple[str, int], Sequence[Cut]],
-) -> tuple[int, tuple[str, int]]:
-    key, window_cuts = window
-    return max(cut.frame - cut.rung for cut in window_cuts), key
+def window_reach(window: Window) -> tuple[int, tuple[str, int]]:
+    return max(cut.frame - cut.rung for cut in window.cuts), (
+        window.movie,
+        window.rung,
+    )
 
 
 def window_listing(windows: Sequence[Window]) -> str:
@@ -341,7 +481,7 @@ def window_tables(window: Window) -> FrozenOrderedDict[str, str]:
         (
             capture,
             "".join(
-                seed_toml(c.capture, c.index, c.room, c.frame)
+                seed_toml(c.capture, index=c.index, room=c.room, frame=c.frame)
                 for c in window.cuts
                 if c.capture == capture
             ),
@@ -353,7 +493,7 @@ def window_tables(window: Window) -> FrozenOrderedDict[str, str]:
 
 
 def movie_command(
-    player: Player, frames: int, arguments: Sequence[str]
+    player: Player, *, frames: int, arguments: Sequence[str]
 ) -> FrozenList[str]:
     return FrozenList((
         player.oracle,
@@ -372,36 +512,36 @@ def window_frames(window: Window) -> int:
     return max(cut.frame for cut in window.cuts) + 1
 
 
-def window_log(window: Window, status: int, seconds: int) -> str:
+def window_log(window: Window, *, status: int, seconds: int) -> str:
     return f"relock {window.movie}-{window.rung} exit {status} in {seconds}s\n"
 
 
-def window_done(window: Window, status: int, seconds: int) -> str:
+def window_done(window: Window, *, status: int, seconds: int) -> str:
     return f"window {window.movie}-{window.rung} exit {status} in {seconds}s"
 
 
 def derive_command(
-    oracle: str, rom: str, base: str, seed: str, words: Sequence[str]
+    oracle: str, *, rom: str, base: str, seed: str, words: Sequence[str]
 ) -> FrozenList[str]:
     return FrozenList((oracle, "derive-seed", rom, base, seed, *words))
 
 
-def derived(derivation: Derivation, status: int) -> str:
+def derived(derivation: Derivation, *, status: int) -> str:
     return f"relock derive {derivation.capture} exit {status}"
 
 
-def derive_done(derivation: Derivation, status: int) -> str:
+def derive_done(derivation: Derivation, *, status: int) -> str:
     return f"derive {derivation.capture} exit {status}"
 
 
-def word(record: bytes, offset: int) -> int:
+def word(record: bytes, *, offset: int) -> int:
     return int.from_bytes(
         record[HEADER + offset : HEADER + offset + 2], "little"
     )
 
 
 def expected_counter(
-    seed: TableSeed | None, captured: bytes | None
+    seed: TableSeed | None, *, captured: bytes | None
 ) -> int | None:
     if seed is not None and seed.nmi is not None:
         return seed.nmi
@@ -412,17 +552,17 @@ def expected_counter(
     )
 
 
-def realign_counter(record: bytes, expected: int | None) -> int | None:
+def realign_counter(record: bytes, *, expected: int | None) -> int | None:
     if len(record) < HEADER + WRAM:
         return None
-    counter = word(record, COUNTER_WORD)
+    counter = word(record, offset=COUNTER_WORD)
     if expected is None or (counter + 1) % 0x10000 != expected:
         return None
     return counter
 
 
 def realign_command(
-    player: Player, state: str, cut: Cut, table_path: str, realigned: str
+    player: Player, *, state: str, cut: Cut, table_path: str, realigned: str
 ) -> FrozenList[str]:
     return FrozenList((
         player.oracle,
@@ -442,7 +582,7 @@ def realign_command(
     ))
 
 
-def realign_done(cut: Cut, counter: int, expected: int) -> str:
+def realign_done(cut: Cut, *, counter: int, expected: int) -> str:
     return (
         f"realign {cut.capture}:{cut.index} one step later"
         f" (frame counter {counter}, capture {expected})"
@@ -450,12 +590,12 @@ def realign_done(cut: Cut, counter: int, expected: int) -> str:
 
 
 def seed_refusal(
-    cut: Cut, name: str, record: bytes, expected: int | None
+    cut: Cut, *, name: str, record: bytes, expected: int | None
 ) -> str | None:
     if len(record) < HEADER + WRAM or record[HEADER - 1 : HEADER] == b"\0":
         return f"FAIL {name} record without memories ({len(record)} bytes)"
-    room = f"{word(record, ROOM_WORD):04X}"
-    counter = word(record, COUNTER_WORD)
+    room = f"{word(record, offset=ROOM_WORD):04X}"
+    counter = word(record, offset=COUNTER_WORD)
     if room != cut.room:
         return f"FAIL {name} room {room}, table {cut.room}"
     if expected is None:
@@ -468,8 +608,17 @@ def seed_refusal(
     return None
 
 
+def differing_bytes(wram: bytes, *, captured: bytes) -> int:
+    return sum(
+        1
+        for offset in range(min(len(wram), len(captured)))
+        if wram[offset] != captured[offset] and offset not in STACK
+    )
+
+
 def check_cut(
     cut: Cut,
+    *,
     record: bytes | None,
     expected: int | None,
     captured: Captured | None,
@@ -481,7 +630,9 @@ def check_cut(
             compared=False,
             line=f"FAIL {name} missing ({cut.window})",
         )
-    if refusal := seed_refusal(cut, name, record, expected):
+    if refusal := seed_refusal(
+        cut, name=name, record=record, expected=expected
+    ):
         return Verdict(passed=False, compared=False, line=refusal)
     at = f"{name} room {cut.room} frame {cut.frame}"
     if captured is None:
@@ -490,13 +641,9 @@ def check_cut(
             compared=False,
             line=f"ok   {at}; no lsnes capture to compare",
         )
-    wram = record[HEADER : HEADER + WRAM]
-    differing = sum(
-        1
-        for offset, (a, b) in enumerate(zip(wram, captured.wram, strict=False))
-        if a != b and offset not in STACK
-    )
-    if differing:
+    if differing := differing_bytes(
+        record[HEADER : HEADER + WRAM], captured=captured.wram
+    ):
         return Verdict(
             passed=False,
             compared=True,
@@ -511,7 +658,7 @@ def check_derivation(
     derivation: Derivation, *, seeded: bool, log: str | None
 ) -> Verdict:
     name = f"{derivation.capture}:{derivation.index}"
-    kept = log is not None and derived(derivation, 0) in log.splitlines()
+    kept = log is not None and derived(derivation, status=0) in log.splitlines()
     if seeded and kept:
         return Verdict(
             passed=True,
@@ -523,24 +670,25 @@ def check_derivation(
     )
 
 
-def check_summary(seeds: int, compared: int, failures: int) -> str:
+def check_summary(seeds: int, *, compared: int, failures: int) -> str:
     return (
         f"relock check: {seeds} seeds, {compared} compared with an lsnes"
         f" capture, {failures} failing"
     )
 
 
-def lock_start(starts: Mapping[str, Seed], row: str, lock_path: str) -> Seed:
+def lock_start(
+    starts: Mapping[str, Seed], *, row: str, lock_path: str
+) -> Result[Seed, ValueError]:
     match starts.get(row):
         case None:
-            message = f"{row}: no seed start in {lock_path}"
-            raise ValueError(message)
+            return Err(ValueError(f"{row}: no seed start in {lock_path}"))
         case start:
-            return start
+            return Ok(start)
 
 
 def recut_targets(
-    records: Sequence[tuple[str, str]], wanted: OrderedSet[Seed]
+    records: Sequence[tuple[str, str]], *, wanted: OrderedSet[Seed]
 ) -> FrozenList[tuple[str, str]]:
     names = FrozenOrderedSet(
         (capture, seed_name(index)) for capture, index in wanted
@@ -550,34 +698,50 @@ def recut_targets(
     )
 
 
+def recut_line(line: str) -> tuple[tuple[str, str], str] | None:
+    match line.split():
+        case ["cut", _, _, capture, index, *_]:
+            return (capture, seed_name(int(index))), line
+        case _:
+            return None
+
+
 def recut_lines(plan_text: str) -> FrozenOrderedDict[tuple[str, str], str]:
-    lines: dict[tuple[str, str], str] = {}
-    for line in plan_text.splitlines():
-        match line.split():
-            case ["cut", _, _, capture, index, *_]:
-                _ = lines.setdefault((capture, seed_name(int(index))), line)
-            case _:
-                pass
-    return FrozenOrderedDict(lines)
+    found = FrozenList(
+        cut
+        for line in plan_text.splitlines()
+        if (cut := recut_line(line)) is not None
+    )
+    first = first_positions(FrozenList(key for key, _ in found))
+    return FrozenOrderedDict(
+        (key, line)
+        for position, (key, line) in enumerate(found)
+        if first[key] == position
+    )
 
 
 def recut_plan(
     targets: Sequence[tuple[str, str]],
+    *,
     lines: Mapping[tuple[str, str], str],
     plan_path: str,
-) -> str:
-    missing = FrozenList(
+) -> Result[str, ValueError]:
+    if missing := FrozenList(
         f"{capture} {index}"
         for capture, index in targets
         if (capture, index) not in lines
-    )
-    if missing:
-        message = f"no cut line in {plan_path} for:\n" + "\n".join(missing)
-        raise ValueError(message)
-    return "".join(
-        f"{line}\n"
-        for target in targets
-        if (line := lines.get(target)) is not None
+    ):
+        return Err(
+            ValueError(
+                f"no cut line in {plan_path} for:\n" + "\n".join(missing)
+            )
+        )
+    return Ok(
+        "".join(
+            f"{line}\n"
+            for target in targets
+            if (line := lines.get(target)) is not None
+        )
     )
 
 
@@ -585,7 +749,7 @@ def recut_count(targets: Sequence[tuple[str, str]]) -> str:
     return f"{len(targets)} seed records to re-cut"
 
 
-def record_refusal(name: str, before: bytes, after: bytes) -> str | None:
+def record_refusal(name: str, *, before: bytes, after: bytes) -> str | None:
     if len(after) != len(before) + PPU_PART:
         return f"FAIL {name} record of {len(after)} bytes, old {len(before)} + {PPU_PART}"
     if after[: len(before)] != before:
@@ -607,11 +771,11 @@ def state_verdict(name: str, *, same: bool) -> str:
     return f"FAIL {name} state differs from the old outside rerecord history"
 
 
-def recut_summary(targets: int, failures: int) -> str:
+def recut_summary(targets: int, *, failures: int) -> str:
     return f"ppu re-cut check: {targets} records, {failures} failing"
 
 
-def same_state(old: Sequence[Member], new: Sequence[Member]) -> bool:
+def same_state(old: Sequence[Member], *, new: Sequence[Member]) -> bool:
     old_names = FrozenList(name for name, _ in old)
     new_names = FrozenList(name for name, _ in new)
     old_set = FrozenOrderedSet(old_names)
@@ -633,7 +797,7 @@ def bundle_name(digest: str) -> str:
     return f"{BUNDLE}-{digest[:16]}.tar.gz.enc"
 
 
-def pinned(name: str, digest: str, path: str) -> str:
+def pinned(name: str, *, digest: str, path: str) -> str:
     return (
         f"name   {name}\nsha256 {digest}\npath   {path}\n"
         f'pin    bundles = [{{ name = "{name}", sha256 = "{digest}" }}]'
@@ -644,10 +808,9 @@ def not_decrypted(name: str) -> str:
     return f"{name}: does not decrypt to the tar"
 
 
-def phase_steps(phase: str) -> FrozenList[str]:
+def phase_steps(phase: str) -> Result[FrozenList[str], ValueError]:
     match PHASE_STEPS.get(phase):
         case None:
-            message = f"unknown phase {phase}"
-            raise ValueError(message)
+            return Err(ValueError(f"unknown phase {phase}"))
         case steps:
-            return steps
+            return Ok(steps)

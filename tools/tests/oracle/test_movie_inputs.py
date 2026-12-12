@@ -7,7 +7,7 @@ from sm_tools.oracle.shell import movie_inputs
 from sm_tools.shell import oracle
 
 
-def loaded(*_: object) -> FrozenList[int]:
+def loaded(*_: object, **_options: object) -> FrozenList[int]:
     return FrozenList((0, 0x100, 0xFFFF))
 
 

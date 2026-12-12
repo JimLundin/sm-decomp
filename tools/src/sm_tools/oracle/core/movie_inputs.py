@@ -1,15 +1,15 @@
-import functools
-import hashlib
-from itertools import starmap
+from hashlib import sha256
+from typing import Final
 lazy from collections.abc import Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.result import Err, Ok, Result, collected
 
-DESCRIPTION = (
+DESCRIPTION: Final = (
     "Import a clean-start LSMV or BK2 movie as hexadecimal SNES controller"
     " words."
 )
-BUTTON_BITS = FrozenOrderedDict({
+BUTTON_BITS: Final = FrozenOrderedDict({
     "B": 0x8000,
     "Y": 0x4000,
     "Select": 0x2000,
@@ -23,128 +23,151 @@ BUTTON_BITS = FrozenOrderedDict({
     "L": 0x0020,
     "R": 0x0010,
 })
-LSMV_BUTTONS = "BYsSudlrAXLR"
-LSMV_INPUT = "input"
-LSMV_STATE_MEMBERS = FrozenOrderedSet((
+LSMV_BUTTONS: Final = "BYsSudlrAXLR"
+LSMV_INPUT: Final = "input"
+LSMV_STATE_MEMBERS: Final = FrozenOrderedSet((
     "savestate",
     "savestate.anchor",
     "movie.bin",
 ))
-LSMV_STATE_PREFIXES = ("moviesram.", "ramcontent.", "setting.")
-LSMV_HEADERS = FrozenOrderedSet(("F.", "F. 0 0"))
-BK2_STATE_MEMBERS = FrozenOrderedSet(("Core.bin", "SaveRAM.bin"))
-BK2_INPUT = "Input Log.txt"
-BK2_SYSTEM = FrozenOrderedSet(("Reset", "Power"))
-RELEASED = FrozenOrderedSet((".", " "))
+LSMV_STATE_PREFIXES: Final = ("moviesram.", "ramcontent.", "setting.")
+LSMV_HEADERS: Final = FrozenOrderedSet(("F.", "F. 0 0"))
+BK2_STATE_MEMBERS: Final = FrozenOrderedSet(("Core.bin", "SaveRAM.bin"))
+BK2_INPUT: Final = "Input Log.txt"
+BK2_SYSTEM: Final = FrozenOrderedSet(("Reset", "Power"))
+RELEASED: Final = FrozenOrderedSet((".", " "))
 
 
 def is_lsmv(names: Sequence[str]) -> bool:
     return LSMV_INPUT in names
 
 
-def check_lsmv_members(names: Sequence[str]) -> None:
-    for name in names:
-        if (
-            name in LSMV_STATE_MEMBERS
-            or name.startswith(LSMV_STATE_PREFIXES)
-            or (name.startswith("port") and name[4:].isdigit())
-        ):
-            message = f"unsupported LSMV initialization: {name}"
-            raise ValueError(message)
+def is_lsmv_state(name: str) -> bool:
+    return (
+        name in LSMV_STATE_MEMBERS
+        or name.startswith(LSMV_STATE_PREFIXES)
+        or (name.startswith("port") and name[4:].isdigit())
+    )
 
 
-def check_lsmv_game(gametype: bytes, controls: bytes) -> None:
+def check_lsmv_members(names: Sequence[str]) -> Result[None, ValueError]:
+    match next((name for name in names if is_lsmv_state(name)), None):
+        case None:
+            return Ok(None)
+        case name:
+            return Err(ValueError(f"unsupported LSMV initialization: {name}"))
+
+
+def check_lsmv_game(
+    gametype: bytes, *, controls: bytes
+) -> Result[None, ValueError]:
     if gametype.strip() != b"snes_ntsc" or controls.strip() != b"0":
-        message = "unsupported LSMV game or controls version"
-        raise ValueError(message)
+        return Err(ValueError("unsupported LSMV game or controls version"))
+    return Ok(None)
 
 
-def check_rom(expected: bytes, rom: bytes) -> None:
-    if hashlib.sha256(rom).hexdigest() != expected.decode().strip().lower():
-        message = "movie ROM SHA-256 does not match"
-        raise ValueError(message)
+def check_rom(expected: bytes, *, rom: bytes) -> Result[None, ValueError]:
+    if sha256(rom).hexdigest() != expected.decode().strip().lower():
+        return Err(ValueError("movie ROM SHA-256 does not match"))
+    return Ok(None)
 
 
-def check_bk2_members(names: Sequence[str]) -> None:
+def check_bk2_members(names: Sequence[str]) -> Result[None, ValueError]:
     if BK2_STATE_MEMBERS & FrozenOrderedSet(names):
-        message = "stateful BK2 initialization is unsupported"
-        raise ValueError(message)
+        return Err(ValueError("stateful BK2 initialization is unsupported"))
+    return Ok(None)
 
 
-def check_frames(frames: Sequence[int]) -> None:
+def check_frames(frames: Sequence[int]) -> Result[None, ValueError]:
     if not frames:
-        message = "empty movie"
-        raise ValueError(message)
+        return Err(ValueError("empty movie"))
+    return Ok(None)
 
 
-def parse_lsmv(text: str) -> FrozenList[int]:
-    return FrozenList(starmap(lsmv_word, enumerate(text.splitlines(), 1)))
+def parse_lsmv(text: str) -> Result[FrozenList[int], ValueError]:
+    return collected(
+        lsmv_word(line, number=number)
+        for number, line in enumerate(text.splitlines(), 1)
+    )
 
 
-def lsmv_word(number: int, line: str) -> int:
+def is_invalid_lsmv(value: str, *, button: str) -> bool:
+    return value not in RELEASED and value != button
+
+
+def lsmv_word(line: str, *, number: int) -> Result[int, ValueError]:
     header, pad = line.split("|", 1)
     if header not in LSMV_HEADERS or len(pad) != len(LSMV_BUTTONS):
-        message = (
-            f"LSMV line {number}: unsupported reset, subframe or controller"
+        return Err(
+            ValueError(
+                f"LSMV line {number}: unsupported reset, subframe or controller"
+            )
         )
-        raise ValueError(message)
-    buttons = FrozenList(zip(pad, LSMV_BUTTONS, strict=True))
     invalid = next(
         (
-            value
-            for value, button in buttons
-            if value not in RELEASED and value != button
+            pad[index]
+            for index, button in enumerate(LSMV_BUTTONS)
+            if is_invalid_lsmv(pad[index], button=button)
         ),
         None,
     )
     if invalid is not None:
-        message = f"LSMV line {number}: invalid button {invalid!r}"
-        raise ValueError(message)
-    return functools.reduce(
-        int.__or__,
-        (
-            0x8000 >> index
-            for index, (value, button) in enumerate(buttons)
-            if value == button
-        ),
-        0,
+        return Err(
+            ValueError(f"LSMV line {number}: invalid button {invalid!r}")
+        )
+    return Ok(
+        combined(
+            FrozenList(
+                0x8000 >> index
+                for index, button in enumerate(LSMV_BUTTONS)
+                if pad[index] == button
+            )
+        )
     )
 
 
-def bk2_word(groups: Sequence[Sequence[str]], fields: Sequence[str]) -> int:
-    return functools.reduce(
-        int.__or__, map(bk2_group, groups, fields, strict=True), 0
+def combined(bits: Sequence[int]) -> int:
+    return sum(FrozenOrderedSet(bits))
+
+
+def bk2_word(
+    groups: Sequence[Sequence[str]], *, fields: Sequence[str]
+) -> Result[int, ValueError]:
+    return (
+        collected(
+            bk2_group(group, field=fields[index])
+            for index, group in enumerate(groups)
+        )
+        >> combined
     )
 
 
-def bk2_group(group: Sequence[str], field: str) -> int:
+def bk2_group(group: Sequence[str], *, field: str) -> Result[int, ValueError]:
     if len(group) != len(field):
-        message = "invalid BK2 button group"
-        raise ValueError(message)
-    return functools.reduce(
-        int.__or__,
-        (
+        return Err(ValueError("invalid BK2 button group"))
+    return (
+        collected(
             pressed_bit(name)
-            for name, value in zip(group, field, strict=True)
-            if value not in RELEASED
-        ),
-        0,
+            for index, name in enumerate(group)
+            if field[index] not in RELEASED
+        )
+        >> combined
     )
 
 
-def pressed_bit(name: str) -> int:
+def pressed_bit(name: str) -> Result[int, ValueError]:
     if not name.startswith("P1 "):
-        message = f"active reset, power or extra controller: {name}"
-        raise ValueError(message)
+        return Err(
+            ValueError(f"active reset, power or extra controller: {name}")
+        )
     match BUTTON_BITS.get(name.removeprefix("P1 ")):
         case None:
-            message = f"unknown button: {name}"
-            raise ValueError(message)
+            return Err(ValueError(f"unknown button: {name}"))
         case bit:
-            return bit
+            return Ok(bit)
 
 
-def parse_bk2(text: str) -> FrozenList[int]:
+def parse_bk2(text: str) -> Result[FrozenList[int], ValueError]:
     key = next(
         line[len("LogKey:") :]
         for line in text.splitlines()
@@ -159,18 +182,21 @@ def parse_bk2(text: str) -> FrozenList[int]:
         f"P{port} {name}" for port in (1, 2) for name in BUTTON_BITS
     )
     if any(name not in allowed for group in groups for name in group):
-        message = "unsupported BK2 control"
-        raise ValueError(message)
-    frames: list[int] = []
-    for line in text.splitlines():
-        if not line.startswith("|"):
-            continue
-        fields = line[1:-1].split("|")
-        if not line.endswith("|") or len(fields) != len(groups):
-            message = "invalid BK2 frame groups"
-            raise ValueError(message)
-        frames.append(bk2_word(groups, fields))
-    return FrozenList(frames)
+        return Err(ValueError("unsupported BK2 control"))
+    return collected(
+        bk2_frame(line, groups=groups)
+        for line in text.splitlines()
+        if line.startswith("|")
+    )
+
+
+def bk2_frame(
+    line: str, *, groups: Sequence[Sequence[str]]
+) -> Result[int, ValueError]:
+    fields = line[1:-1].split("|")
+    if not line.endswith("|") or len(fields) != len(groups):
+        return Err(ValueError("invalid BK2 frame groups"))
+    return bk2_word(groups, fields=fields)
 
 
 def inputs_text(frames: Sequence[int]) -> str:

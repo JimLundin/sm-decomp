@@ -30,13 +30,13 @@ def old(tmp_path: Path) -> Path:
 
 def test_identical_members_pass(tmp_path: Path) -> None:
     same = write(tmp_path, "same.lss", MEMBERS)
-    assert same_native_state(old(tmp_path), same)
+    assert same_native_state(old(tmp_path), new=same)
 
 
 def test_rerecord_history_can_differ(tmp_path: Path) -> None:
     changed = MEMBERS | {"rrdata": b"another-load", "rerecords": b"2\n"}
     history = write(tmp_path, "history.lss", changed)
-    assert same_native_state(old(tmp_path), history)
+    assert same_native_state(old(tmp_path), new=history)
 
 
 def test_project_machine_and_input_bytes_stay_exact(tmp_path: Path) -> None:
@@ -44,13 +44,13 @@ def test_project_machine_and_input_bytes_stay_exact(tmp_path: Path) -> None:
     for name in ("projectid", "corestate", "input"):
         changed = MEMBERS | {name: b"different-invented-content"}
         after = write(tmp_path, "changed.lss", changed)
-        assert not same_native_state(before, after), name
+        assert not same_native_state(before, new=after), name
 
 
 def test_added_member_fails(tmp_path: Path) -> None:
     changed = MEMBERS | {"extra": b"extra-invented-member"}
     extra = write(tmp_path, "extra.lss", changed)
-    assert not same_native_state(old(tmp_path), extra)
+    assert not same_native_state(old(tmp_path), new=extra)
 
 
 def test_missing_members_including_history_fail(tmp_path: Path) -> None:
@@ -60,7 +60,7 @@ def test_missing_members_including_history_fail(tmp_path: Path) -> None:
             (key, value) for key, value in MEMBERS.items() if key != name
         )
         after = write(tmp_path, "missing.lss", changed)
-        assert not same_native_state(before, after), name
+        assert not same_native_state(before, new=after), name
 
 
 def test_duplicate_member_fails(tmp_path: Path) -> None:
@@ -70,4 +70,4 @@ def test_duplicate_member_fails(tmp_path: Path) -> None:
         pytest.warns(UserWarning, match="Duplicate name"),
     ):
         archive.writestr("corestate", MEMBERS.get("corestate", b""))
-    assert not same_native_state(old(tmp_path), path)
+    assert not same_native_state(old(tmp_path), new=path)

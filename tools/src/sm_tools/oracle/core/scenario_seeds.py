@@ -1,9 +1,12 @@
-from dataclasses import dataclass, field
+from dataclasses import field
+from typing import Final, final
 lazy from collections.abc import Mapping
 
 from std.collections import FrozenOrderedDict, FrozenOrderedSet
+from std.record import record
+from std.result import Err, Ok, Result, collected
 
-WORK_RAM_WORDS = FrozenOrderedDict({
+WORK_RAM_WORDS: Final = FrozenOrderedDict({
     "energy": 0x09C2,
     "max_energy": 0x09C4,
     "reserve_energy": 0x09D6,
@@ -23,7 +26,7 @@ WORK_RAM_WORDS = FrozenOrderedDict({
     "x": 0x0AF6,
     "y": 0x0AFA,
 })
-ITEM_BITS = FrozenOrderedDict({
+ITEM_BITS: Final = FrozenOrderedDict({
     "varia": 0x0001,
     "spring-ball": 0x0002,
     "morph-ball": 0x0004,
@@ -36,14 +39,14 @@ ITEM_BITS = FrozenOrderedDict({
     "grapple": 0x4000,
     "x-ray": 0x8000,
 })
-BEAM_BITS = FrozenOrderedDict({
+BEAM_BITS: Final = FrozenOrderedDict({
     "wave": 0x0001,
     "ice": 0x0002,
     "spazer": 0x0004,
     "plasma": 0x0008,
     "charge": 0x1000,
 })
-HUD_SELECTION_ORDER = FrozenOrderedDict({
+HUD_SELECTION_ORDER: Final = FrozenOrderedDict({
     "none": 0,
     "missiles": 1,
     "super-missiles": 2,
@@ -51,18 +54,19 @@ HUD_SELECTION_ORDER = FrozenOrderedDict({
     "grapple": 4,
     "x-ray": 5,
 })
-CHECKED_BY_THE_SEED_LOADER = FrozenOrderedSet((
+CHECKED_BY_THE_SEED_LOADER: Final = FrozenOrderedSet((
     0x0998,
     0x079B,
     0x05B6,
     0x05D1,
     *range(0x0087, 0x008B),
 ))
-WORK_RAM_END = 0x1FFFF
-WORD_MAX = 0xFFFF
+WORK_RAM_END: Final = 0x1FFFF
+WORD_MAX: Final = 0xFFFF
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Scenario:
     base: str
     edits: Mapping[str, int | str] = field(
@@ -90,7 +94,7 @@ def special_beam(beam: str) -> Scenario:
     )
 
 
-SCENARIOS = FrozenOrderedDict({
+SCENARIOS: Final = FrozenOrderedDict({
     "coverage-metroid-ice": Scenario(
         base="100-input-phase:317",
         edits=FrozenOrderedDict({
@@ -273,61 +277,88 @@ SCENARIOS = FrozenOrderedDict({
 })
 
 
-def resolve(name: str, value: int | str) -> int:
+def resolve(name: str, *, value: int | str) -> Result[int, ValueError]:
     if isinstance(value, int):
-        return value
+        return Ok(value)
     if name == "selected_item":
-        return looked_up(HUD_SELECTION_ORDER, value, name)
+        return looked_up(HUD_SELECTION_ORDER, key=value, name=name)
     if name.endswith("_items"):
-        return sum(
-            looked_up(ITEM_BITS, item, name) for item in value.split("+")
+        return (
+            collected(
+                looked_up(ITEM_BITS, key=item, name=name)
+                for item in value.split("+")
+            )
+            >> sum
         )
     if name.endswith("_beams"):
-        return sum(
-            looked_up(BEAM_BITS, beam, name) for beam in value.split("+")
+        return (
+            collected(
+                looked_up(BEAM_BITS, key=beam, name=name)
+                for beam in value.split("+")
+            )
+            >> sum
         )
-    message = f"{name} takes a number"
-    raise ValueError(message)
+    return Err(ValueError(f"{name} takes a number"))
 
 
 def looked_up[Key, Value](
-    table: Mapping[Key, Value], key: Key, name: str
-) -> Value:
+    table: Mapping[Key, Value], *, key: Key, name: str
+) -> Result[Value, ValueError]:
     match table.get(key):
         case None:
-            message = f"{name}: unknown {key}"
-            raise ValueError(message)
+            return Err(ValueError(f"{name}: unknown {key}"))
         case found:
-            return found
+            return Ok(found)
 
 
-def planned_words(scenario: Scenario) -> FrozenOrderedDict[int, int]:
-    words = FrozenOrderedDict((
-        *(
-            (word_offset(name), resolve(name, value))
-            for name, value in scenario.edits.items()
-        ),
-        *scenario.work_ram_words.items(),
-    ))
-    for offset, value in words.items():
-        if not 0 <= offset < WORK_RAM_END or not 0 <= value <= WORD_MAX:
-            message = f"edit ${offset:05X} = {value:#x} is out of range"
-            raise ValueError(message)
-        if (
-            offset in CHECKED_BY_THE_SEED_LOADER
-            or offset + 1 in CHECKED_BY_THE_SEED_LOADER
-        ):
-            message = (
-                f"${offset:04X} is checked by the seed loader and cannot change"
+def planned_edit(
+    name: str, *, value: int | str
+) -> Result[tuple[int, int], ValueError]:
+    return word_offset(name) & resolve(name, value=value)
+
+
+def word_refusal(offset: int, *, value: int) -> str | None:
+    if not 0 <= offset < WORK_RAM_END or not 0 <= value <= WORD_MAX:
+        return f"edit ${offset:05X} = {value:#x} is out of range"
+    if (
+        offset in CHECKED_BY_THE_SEED_LOADER
+        or offset + 1 in CHECKED_BY_THE_SEED_LOADER
+    ):
+        return f"${offset:04X} is checked by the seed loader and cannot change"
+    return None
+
+
+def checked_words(
+    words: Mapping[int, int],
+) -> Result[FrozenOrderedDict[int, int], ValueError]:
+    refusals = (
+        word_refusal(offset, value=value) for offset, value in words.items()
+    )
+    match next((refusal for refusal in refusals if refusal is not None), None):
+        case None:
+            return Ok(FrozenOrderedDict(words))
+        case refusal:
+            return Err(ValueError(refusal))
+
+
+def planned_words(
+    scenario: Scenario,
+) -> Result[FrozenOrderedDict[int, int], ValueError]:
+    match collected(
+        planned_edit(name, value=value)
+        for name, value in scenario.edits.items()
+    ):
+        case Ok(edits):
+            return checked_words(
+                FrozenOrderedDict((*edits, *scenario.work_ram_words.items()))
             )
-            raise ValueError(message)
-    return words
+        case refused:
+            return refused
 
 
-def word_offset(name: str) -> int:
+def word_offset(name: str) -> Result[int, ValueError]:
     match WORK_RAM_WORDS.get(name):
         case None:
-            message = f"unknown field {name}"
-            raise ValueError(message)
+            return Err(ValueError(f"unknown field {name}"))
         case offset:
-            return offset
+            return Ok(offset)

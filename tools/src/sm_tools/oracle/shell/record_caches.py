@@ -1,20 +1,22 @@
-import ctypes
-import fcntl
-import functools
 import os
-import shlex
-import shutil
-import subprocess
 import sys
-import tempfile
-import time
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from ctypes import CDLL, c_char_p, c_int, c_uint, get_errno
+from fcntl import LOCK_EX, LOCK_NB, flock
+from functools import partial
+from os import devnull, fsencode, strerror
 from pathlib import Path
+from shlex import split
+from shutil import which
+from subprocess import PIPE, STDOUT, run
+from tempfile import TemporaryDirectory
+from time import monotonic
+from typing import Final, final
 lazy from collections.abc import Mapping, Sequence
 lazy from typing import TextIO
 
 from std.collections import FrozenList
+from std.record import record
 
 from sm_tools.oracle.core.record_caches import (
     BUNDLE_PARTS,
@@ -47,12 +49,13 @@ from sm_tools.oracle.core.record_caches import (
 )
 from sm_tools.shell.checkout import ROOT
 
-RENAME_EXCHANGE = 2
-AT_FDCWD = -100
-AMBIENT = os.environ
+RENAME_EXCHANGE: Final = 2
+AT_FDCWD: Final = -100
+AMBIENT: Final = os.environ
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Batch:
     bundle: Path
     rom: Path
@@ -63,22 +66,33 @@ class Batch:
     environment: Mapping[str, str]
 
     def recording(self) -> Recording:
-        return Recording(str(self.lock), str(self.bundle), str(self.rom))
+        return Recording(
+            lock=str(self.lock), bundle=str(self.bundle), rom=str(self.rom)
+        )
 
     def cache_check(
-        self, cache: Path, row: str, *watches: str, log: Path | None = None
+        self,
+        cache: Path,
+        *,
+        row: str,
+        watches: Sequence[str],
+        log: Path | None = None,
     ) -> str | None:
         command = cache_check_command(
-            self.checker, self.recording(), str(cache), row, watches
+            self.checker,
+            recording=self.recording(),
+            cache=str(cache),
+            row=row,
+            watches=watches,
         )
         with (
             log.open("a", encoding="utf-8")
             if log
-            else Path(os.devnull).open("w", encoding="utf-8")
+            else Path(devnull).open("w", encoding="utf-8")
         ) as errors:
-            done = subprocess.run(
+            done = run(
                 command,
-                stdout=subprocess.PIPE,
+                stdout=PIPE,
                 stderr=errors,
                 text=True,
                 check=False,
@@ -87,115 +101,128 @@ class Batch:
         return done.stdout.strip() if done.returncode == 0 else None
 
 
-def exchange(source: Path, target: Path) -> None:
-    rename = ctypes.CDLL(None, use_errno=True).renameat2
-    rename.argtypes = (
-        ctypes.c_int,
-        ctypes.c_char_p,
-        ctypes.c_int,
-        ctypes.c_char_p,
-        ctypes.c_uint,
-    )
+def exchange(source: Path, *, target: Path) -> None:
+    rename = CDLL(None, use_errno=True).renameat2
     if rename(
-        AT_FDCWD,
-        os.fsencode(source),
-        AT_FDCWD,
-        os.fsencode(target),
-        RENAME_EXCHANGE,
+        c_int(AT_FDCWD),
+        c_char_p(fsencode(source)),
+        c_int(AT_FDCWD),
+        c_char_p(fsencode(target)),
+        c_uint(RENAME_EXCHANGE),
     ):
-        error = ctypes.get_errno()
-        raise OSError(error, os.strerror(error), str(target))
+        error = get_errno()
+        raise OSError(error, strerror(error), str(target))
 
 
-def publish(source: Path, target: Path) -> None:
+def publish(source: Path, *, target: Path) -> None:
     if target.exists() or target.is_symlink():
-        exchange(source, target)
+        exchange(source, target=target)
     else:
         _ = source.rename(target)
 
 
-def record(batch: Batch, row: str) -> bool:
+def said(text: str) -> None:
+    _ = sys.stdout.write(f"{text}\n")
+    _ = sys.stdout.flush()
+
+
+def record_row(row: str, *, batch: Batch) -> bool:
     if ROW.fullmatch(row):
-        return record_valid(batch, row)
-    print(invalid_row(row), file=sys.stderr, flush=True)
+        return record_valid(batch, row=row)
+    _ = sys.stderr.write(f"{invalid_row(row)}\n")
+    _ = sys.stderr.flush()
     return False
 
 
-def record_valid(batch: Batch, row: str) -> bool:
+def wait_for_row(lock: TextIO, *, row: str) -> None:
+    said(waits(row))
+    flock(lock, LOCK_EX)
+
+
+def lock_row(lock: TextIO, *, row: str) -> None:
+    try:
+        flock(lock, LOCK_EX | LOCK_NB)
+    except BlockingIOError:
+        return wait_for_row(lock, row=row)
+
+
+def record_valid(batch: Batch, *, row: str) -> bool:
     with (batch.cache / ".locks" / row).open("a", encoding="utf-8") as lock:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            print(waits(row), flush=True)
-            fcntl.flock(lock, fcntl.LOCK_EX)
-        return record_locked(batch, row)
+        lock_row(lock, row=row)
+        return record_locked(batch, row=row)
 
 
-def record_locked(batch: Batch, row: str) -> bool:
+def record_locked(batch: Batch, *, row: str) -> bool:
     if (batch.bundle / "pads" / f"{row}.pads").is_file():
-        return record_padded(batch, row)
-    print(no_pads(row), flush=True)
+        return record_padded(batch, row=row)
+    said(no_pads(row))
     return False
 
 
-def held_frames(batch: Batch, row: str, requested: str) -> str | None:
+def held_frames(batch: Batch, *, row: str, requested: str) -> str | None:
     if not (batch.cache / row / "lean.txt").is_file():
         return None
-    return batch.cache_check(batch.cache, row, requested)
+    return batch.cache_check(batch.cache, row=row, watches=(requested,))
 
 
-def carried_watches(batch: Batch, row: str, requested: str) -> str:
+def carried_watches(batch: Batch, *, row: str, requested: str) -> str:
     if not (batch.cache / row / "lean.txt").is_file():
         return requested
-    combined = batch.cache_check(batch.cache, row, "--carry-watches", requested)
+    combined = batch.cache_check(
+        batch.cache, row=row, watches=("--carry-watches", requested)
+    )
     return combined if combined is not None else requested
 
 
-def record_padded(batch: Batch, row: str) -> bool:
+def record_padded(batch: Batch, *, row: str) -> bool:
     requested = batch.environment.get("WATCH_PCS", "")
-    match held_frames(batch, row, requested):
+    match held_frames(batch, row=row, requested=requested):
         case None:
             return record_fresh(
-                batch, row, carried_watches(batch, row, requested)
+                batch,
+                row=row,
+                requested=carried_watches(batch, row=row, requested=requested),
             )
         case frames:
-            print(cached(row, frames), flush=True)
+            said(cached(row, frames=frames))
             return True
 
 
-def record_fresh(batch: Batch, row: str, requested: str) -> bool:
+def record_fresh(batch: Batch, *, row: str, requested: str) -> bool:
     target = batch.cache / row
     log = batch.cache / ".logs" / f"{row}.log"
-    started = time.monotonic()
-    with tempfile.TemporaryDirectory(
-        prefix=".record.", dir=batch.cache
-    ) as stage:
+    started = monotonic()
+    with TemporaryDirectory(prefix=".record.", dir=batch.cache) as stage:
         staged = Path(stage) / "cache"
         command = corpus_command(
-            batch.oracle, batch.recording(), str(staged), row, requested
+            batch.oracle,
+            recording=batch.recording(),
+            cache=str(staged),
+            row=row,
+            watches=requested,
         )
         with log.open("w", encoding="utf-8") as output:
-            status = subprocess.run(
+            status = run(
                 command,
                 stdout=output,
-                stderr=subprocess.STDOUT,
+                stderr=STDOUT,
                 check=False,
                 env=batch.environment,
             ).returncode
             if status != 0:
                 _ = output.write(oracle_exit(status))
-        seconds = round(time.monotonic() - started)
+        seconds = round(monotonic() - started)
         frames = (
-            batch.cache_check(staged, row, requested, log=log)
+            batch.cache_check(staged, row=row, watches=(requested,), log=log)
             if status == 0
             else None
         )
         published = frames is not None
         if published:
-            publish(staged / row, target)
-            print(recorded(row, frames, seconds), flush=True)
+            publish(staged / row, target=target)
+            said(recorded(row, frames=frames, seconds=seconds))
     if not published:
-        print(failed(row, seconds, str(log)), flush=True)
+        said(failed(row, seconds=seconds, log=str(log)))
     return published
 
 
@@ -203,15 +230,15 @@ def cache_reader(environment: Mapping[str, str]) -> FrozenList[str]:
     artifacts = Path(environment.get("CARGO_TARGET_DIR") or ROOT / "target")
     if checker := environment.get("SM_TOOLS"):
         return FrozenList((checker, "cache-check"))
-    _ = subprocess.run(
-        build_command(str(ROOT / "Cargo.toml"), str(artifacts)),
+    _ = run(
+        build_command(str(ROOT / "Cargo.toml"), artifacts=str(artifacts)),
         check=True,
         env=environment,
     )
     return FrozenList((str(artifacts / "verify/cache-check"),))
 
 
-def missing_input(bundle: Path, rom: Path) -> str | None:
+def missing_input(bundle: Path, *, rom: Path) -> str | None:
     for part in BUNDLE_PARTS:
         if not (bundle / part).is_dir():
             return missing_bundle_part(str(bundle / part))
@@ -219,25 +246,26 @@ def missing_input(bundle: Path, rom: Path) -> str | None:
 
 
 def reader_refusal(
-    checker: FrozenList[str], lock: Path, environment: Mapping[str, str]
+    checker: Sequence[str], *, lock: Path, environment: Mapping[str, str]
 ) -> str | None:
     executable, *_ = checker
-    if not shutil.which(executable, path=environment.get("PATH")):
+    if not which(executable, path=environment.get("PATH")):
         return reader_unavailable(executable)
-    listed = subprocess.run(
-        lock_rows_command(checker, str(lock)),
-        stdout=subprocess.PIPE,
+    listed = run(
+        lock_rows_command(checker, lock=str(lock)),
+        stdout=PIPE,
         text=True,
         check=False,
         env=environment,
     )
-    if not lists_lock_rows(listed.returncode, listed.stdout):
+    if not lists_lock_rows(listed.returncode, output=listed.stdout):
         return no_lock_rows(executable)
     return None
 
 
 def record_rows(
     arguments: Sequence[str],
+    *,
     rows: Sequence[str],
     environment: Mapping[str, str],
 ) -> int:
@@ -246,34 +274,40 @@ def record_rows(
         environment.get("SM_LOCK") or ROOT / "scenarios/locks/lsnes.toml"
     )
     checker = cache_reader(environment)
-    if refusal := reader_refusal(checker, lock, environment):
-        print(refusal, file=sys.stderr)
+    if refusal := reader_refusal(checker, lock=lock, environment=environment):
+        _ = sys.stderr.write(f"{refusal}\n")
         return 2
     oracle = FrozenList(
-        shlex.split(
-            environment.get("ORACLE") or str(ROOT / "target/verify/oracle")
-        )
+        split(environment.get("ORACLE") or str(ROOT / "target/verify/oracle"))
     )
-    work = Batch(bundle, rom, cache, lock, oracle, checker, environment)
+    work = Batch(
+        bundle=bundle,
+        rom=rom,
+        cache=cache,
+        lock=lock,
+        oracle=oracle,
+        checker=checker,
+        environment=environment,
+    )
     with ThreadPoolExecutor(max_workers=int(jobs_of(arguments))) as workers:
-        done = FrozenList(workers.map(functools.partial(record, work), rows))
+        done = FrozenList(workers.map(partial(record_row, batch=work), rows))
     return 0 if all(done) else 1
 
 
 def batch(
-    arguments: Sequence[str], stdin: TextIO, environment: Mapping[str, str]
+    arguments: Sequence[str], *, stdin: TextIO, environment: Mapping[str, str]
 ) -> int:
     if not usable_arguments(arguments):
-        print(USAGE, file=sys.stderr)
+        _ = sys.stderr.write(f"{USAGE}\n")
         return 2
     jobs = jobs_of(arguments)
     if not POSITIVE.fullmatch(jobs):
-        print(JOBS_REFUSAL, file=sys.stderr)
+        _ = sys.stderr.write(f"{JOBS_REFUSAL}\n")
         return 2
     rows_file, *paths = arguments[:JOBS_ARGUMENT]
     bundle, rom, cache = (Path(path) for path in paths)
-    if missing := missing_input(bundle, rom):
-        print(missing, file=sys.stderr)
+    if missing := missing_input(bundle, rom=rom):
+        _ = sys.stderr.write(f"{missing}\n")
         return 1
     (cache / ".logs").mkdir(parents=True, exist_ok=True)
     (cache / ".locks").mkdir(exist_ok=True)
@@ -285,4 +319,4 @@ def batch(
     rows = rows_of(source)
     if not rows:
         return 0
-    return record_rows(arguments, rows, environment)
+    return record_rows(arguments, rows=rows, environment=environment)
