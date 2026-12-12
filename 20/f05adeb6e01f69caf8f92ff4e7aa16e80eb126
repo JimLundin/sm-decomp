@@ -1,0 +1,1 @@
+python lint tools/tests/faults/test_check_mutants.py::test_only_production_adapters_are_allowed
