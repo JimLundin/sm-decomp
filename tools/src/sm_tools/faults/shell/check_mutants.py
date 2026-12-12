@@ -267,16 +267,20 @@ def capture(root: Path, listing: Listing = tracked_inputs) -> FrozenInputs:
     )
 
 
-def cargo() -> str:
-    return os.environ.get("CARGO", "cargo")
+def cargo(environment: Mapping[str, str] = os.environ) -> str:
+    return environment.get("CARGO", "cargo")
 
 
 def build_executable(
-    root: Path, *, target: Path, faults: Sequence[Fault] = ()
+    root: Path,
+    *,
+    target: Path,
+    faults: Sequence[Fault] = (),
+    environment: Mapping[str, str] = os.environ,
 ) -> Path:
     started = time.perf_counter()
     command = (
-        cargo(),
+        cargo(environment),
         "build",
         "--locked",
         "--profile",
@@ -307,7 +311,7 @@ def build_executable(
         for error in errors:
             print(named_error(error, sources, faults), file=sys.stderr)
         raise process.CommandError(command, built.status)
-    packages = workspace_packages(root, cargo())
+    packages = workspace_packages(root, cargo(environment))
     match packages.get(root.resolve() / "crates/verify"):
         case str() as verify:
             requested = CargoTarget(verify, "replay", "bin", test=False)
@@ -439,6 +443,9 @@ class Build:
     tree: Path
     executable: Path
     environment: Mapping[str, str]
+    replay_case: Callable[[Path, str, Path, Mapping[str, str]], Replay] = (
+        run_case
+    )
 
 
 def in_order[V](
@@ -457,7 +464,9 @@ def in_order[V](
 
 
 def check_baseline(build: Build, case: str) -> Logged[Receipt | None]:
-    replay = run_case(build.tree, case, build.executable, build.environment)
+    replay = build.replay_case(
+        build.tree, case, build.executable, build.environment
+    )
     return baseline_verdict(case, replay)
 
 
@@ -465,8 +474,10 @@ def check_fault(
     build: Build, ordinal: int, entry: Fault, baseline: Receipt
 ) -> Logged[str | None]:
     selected = {**build.environment, "GAMMA_ACTIVE": str(ordinal)}
-    faulty = run_case(build.tree, entry.case, build.executable, selected)
-    restored = run_case(
+    faulty = build.replay_case(
+        build.tree, entry.case, build.executable, selected
+    )
+    restored = build.replay_case(
         build.tree, entry.case, build.executable, build.environment
     )
     return fault_verdict(entry, faulty, restored, baseline, CRASHES)
@@ -551,7 +562,21 @@ def selectable_build[V](
     return used
 
 
-def run_selectable(root: Path, inputs: FrozenInputs, loaded: Manifest) -> int:
+def run_selectable(
+    root: Path,
+    inputs: FrozenInputs,
+    loaded: Manifest,
+    *,
+    builder: Callable[
+        [
+            Path,
+            FrozenInputs,
+            Manifest,
+            Callable[[Build, FrozenInputs], FrozenList[str]],
+        ],
+        FrozenList[str],
+    ] = selectable_build,
+) -> int:
     started = time.perf_counter()
 
     def replay(build: Build, frozen: FrozenInputs) -> FrozenList[str]:
@@ -559,7 +584,7 @@ def run_selectable(root: Path, inputs: FrozenInputs, loaded: Manifest) -> int:
             build, loaded.faults, frozen, len(os.sched_getaffinity(0))
         )
 
-    failures = selectable_build(root, inputs, loaded, replay)
+    failures = builder(root, inputs, loaded, replay)
     elapsed = time.perf_counter() - started
     print(
         timing(f"selectable faults={len(loaded.faults)}", elapsed), flush=True
@@ -643,10 +668,15 @@ def prepared(root: Path) -> tuple[FrozenInputs, Manifest]:
     return inputs, loaded
 
 
-def replay_faults(root: Path) -> int:
-    if status := check_cache(os.environ.get("SM_CACHE"), root):
+def replay_faults(
+    root: Path,
+    *,
+    environment: Mapping[str, str] = os.environ,
+    select: Callable[[Path, FrozenInputs, Manifest], int] = run_selectable,
+) -> int:
+    if status := check_cache(environment.get("SM_CACHE"), root):
         return status
-    return run_selectable(root, *prepared(root))
+    return select(root, *prepared(root))
 
 
 def faults(arguments: Sequence[str], root: Path = ROOT) -> int:

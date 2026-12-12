@@ -1,23 +1,29 @@
-import json
-import os
-import re
+from collections.abc import Mapping
 from dataclasses import replace
+from functools import partial
+from json import dumps
+from os import utime
 from pathlib import Path, PurePosixPath
-lazy from collections.abc import Callable, Iterator, Mapping, Sequence
+from re import escape
+from sys import executable
+from typing import Final, final
+lazy from collections.abc import Callable, Iterator, Sequence
 
 import pytest
+from msgspec.json import decode
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.ci.core.replay_data import INSTALLED, PINS, stamp
 from sm_tools.core.engine_runner import ArtifactSelectionError
 from sm_tools.faults.core.check_mutants import (
+    BASELINE,
+    DOMAINS,
+    INDEX,
     MANIFEST,
     PLAYED_RUNNER,
-    Coverage,
     Fault,
     Manifest,
     Replay,
-    ReplayCase,
     catalogue_rules,
     detected,
     rule_coverage,
@@ -43,7 +49,7 @@ from sm_tools.faults.shell.check_mutants import (
 )
 from sm_tools.shell import process, repository_data, run
 from sm_tools.shell.checkout import ROOT
-from tests.faults.outcomes import outcome
+from tests.faults.outcomes import Log, outcome
 
 
 def roster() -> FrozenList[Fault]:
@@ -122,7 +128,7 @@ def test_rule_credit_requires_its_assigned_fault_and_complete_receipt() -> None:
         "VentPlaced: unknown",
         "Unassigned faults: 1",
     )
-    for label, lines in {
+    for label, lines in FrozenOrderedDict({
         "swapped restoration and resumed case": (
             *contact[:2],
             other_restoration,
@@ -144,7 +150,7 @@ def test_rule_credit_requires_its_assigned_fault_and_complete_receipt() -> None:
         "duplicate restoration": (*contact[:3], *contact[2:]),
         "duplicate resumed replay": (*contact[:6], *contact[5:]),
         "duplicate pass": (*contact, *contact[-1:]),
-    }.items():
+    }).items():
         assert report(("\n".join(lines),)) == expected, label
     assert report(("\n".join(contact[:-1]), contact_pass)) == expected
     assert report(("\n".join((*contact, *kill_block(unassigned))),)) == (
@@ -153,116 +159,128 @@ def test_rule_credit_requires_its_assigned_fault_and_complete_receipt() -> None:
     )
 
 
-def use_current_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def current_cache(tmp_path: Path) -> FrozenOrderedDict[str, str]:
     write(tmp_path / INSTALLED, stamp(PINS))
-    monkeypatch.setenv("SM_CACHE", str(tmp_path / "cache"))
+    return FrozenOrderedDict({"SM_CACHE": str(tmp_path / "cache")})
 
 
 @pytest.mark.parametrize(
     ("cached", "stamped", "status"),
-    [(False, None, 2), (True, None, 3), (True, "asset_sha256 = 'old'\n", 3)],
+    FrozenList((
+        (False, None, 2),
+        (True, None, 3),
+        (True, "asset_sha256 = 'old'\n", 3),
+    )),
 )
 def test_selectable_refuses_missing_or_stale_cache_before_loading_manifest(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    *,
-    cached: bool,
-    stamped: str | None,
-    status: int,
+    tmp_path: Path, *, cached: bool, stamped: str | None, status: int
 ) -> None:
-    monkeypatch.delenv("SM_CACHE", raising=False)
-    if cached:
-        monkeypatch.setenv("SM_CACHE", "cache")
+    environment = (
+        FrozenOrderedDict({"SM_CACHE": "cache"})
+        if cached
+        else FrozenOrderedDict[str, str]()
+    )
     if stamped is not None:
         write(tmp_path / INSTALLED, stamped)
-    assert check_mutants.replay_faults(tmp_path) == status
+    assert (
+        check_mutants.replay_faults(tmp_path, environment=environment) == status
+    )
 
 
-def test_run_faults_uses_the_selectable_runner(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    use_current_cache(tmp_path, monkeypatch)
+def test_run_faults_uses_the_selectable_runner(tmp_path: Path) -> None:
     raw = (ROOT / MANIFEST).read_bytes()
     loaded = fault_manifest(raw.decode())
-    frozen = FrozenInputs(FrozenOrderedDict({ROOT / MANIFEST: raw}))
-    calls: list[tuple[Path, FrozenInputs, Manifest]] = []
-
-    def captured(root: Path) -> FrozenInputs:
-        assert root == ROOT
-        return frozen
+    chosen_status = 17
 
     def selectable(root: Path, inputs: FrozenInputs, chosen: Manifest) -> int:
-        calls.append((root, inputs, chosen))
-        return 1
+        assert (root, inputs.files.get(ROOT / MANIFEST), chosen) == (
+            ROOT,
+            raw,
+            loaded,
+        )
+        return chosen_status
 
-    def never_built(root: Path, *, target: Path) -> Path:
-        raise AssertionError((root, target))
-
-    monkeypatch.setattr(check_mutants, "capture", captured)
-    monkeypatch.setattr(check_mutants, "build_executable", never_built)
-    monkeypatch.setattr(check_mutants, "run_selectable", selectable)
-    assert check_mutants.replay_faults(ROOT) == 1
-    assert calls == [(ROOT, frozen, loaded)]
+    assert (
+        check_mutants.replay_faults(
+            ROOT, environment=current_cache(tmp_path), select=selectable
+        )
+        == chosen_status
+    )
 
 
-def test_build_shares_the_selectable_build_and_replays_nothing(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.delenv("SM_CACHE", raising=False)
-    raw = (ROOT / MANIFEST).read_bytes()
-    frozen = FrozenInputs(FrozenOrderedDict({ROOT / MANIFEST: raw}))
-    made = Build(ROOT, ROOT / "replay", {})
-    builds: list[Path] = []
-    replays: list[int] = []
+@final
+class SharedBuild:
+    def __init__(self, made: Build, frozen: FrozenInputs) -> None:
+        self.made: Final = made
+        self.frozen: Final = frozen
+        self.builds: Final = Log[Path]()
+        self.replays: Final = Log[int]()
 
-    def captured(_root: Path) -> FrozenInputs:
-        return frozen
+    def captured(self, _root: Path) -> FrozenInputs:
+        return self.frozen
 
     def building[V](
+        self,
         root: Path,
         _inputs: FrozenInputs,
         _loaded: Manifest,
         use: Callable[[Build, FrozenInputs], V],
     ) -> V:
-        builds.append(root)
-        return use(made, frozen)
+        self.builds.add(root)
+        return use(self.made, self.frozen)
 
     def replaying(
+        self,
         build: Build,
         _faults: Sequence[Fault],
         _frozen: FrozenInputs,
         workers: int,
     ) -> FrozenList[str]:
-        assert build == made
-        replays.append(workers)
+        assert build == self.made
+        self.replays.add(workers)
         return FrozenList()
 
-    monkeypatch.setattr(check_mutants, "capture", captured)
-    monkeypatch.setattr(check_mutants, "selectable_build", building)
-    monkeypatch.setattr(check_mutants, "replay_selectable", replaying)
+
+def test_build_shares_the_selectable_build_and_replays_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    raw = (ROOT / MANIFEST).read_bytes()
+    shared = SharedBuild(
+        Build(ROOT, ROOT / "replay", FrozenOrderedDict()),
+        FrozenInputs(FrozenOrderedDict({ROOT / MANIFEST: raw})),
+    )
+    monkeypatch.setattr(check_mutants, "capture", shared.captured)
+    monkeypatch.setattr(check_mutants, "selectable_build", shared.building)
+    monkeypatch.setattr(check_mutants, "replay_selectable", shared.replaying)
     assert check_mutants.faults(("build",), ROOT) == 0
-    assert (builds, replays) == ([ROOT], [])
-    use_current_cache(tmp_path, monkeypatch)
-    assert check_mutants.replay_faults(ROOT) == 0
-    assert builds == [ROOT, ROOT]
-    assert len(replays) == 1
+    assert (shared.builds.entries, shared.replays.entries) == ((ROOT,), ())
+    environment = current_cache(tmp_path)
+    select = partial(check_mutants.run_selectable, builder=shared.building)
+    assert (
+        check_mutants.replay_faults(
+            ROOT, environment=environment, select=select
+        )
+        == 0
+    )
+    assert shared.builds.entries == (ROOT, ROOT)
+    assert len(shared.replays.entries) == 1
 
 
 def test_the_runner_supplies_replay_data_to_faults_but_not_to_its_build(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    calls: list[str] = []
+    calls = Log[str]()
 
     def replaying(root: Path) -> int:
-        calls.append(f"replay {root == ROOT}")
+        calls.add(f"replay {root == ROOT}")
         return 0
 
     def building(root: Path, _inputs: FrozenInputs, _loaded: Manifest) -> int:
-        calls.append(f"build {root == ROOT}")
+        calls.add(f"build {root == ROOT}")
         return 0
 
     def supplying(command: Callable[[], int]) -> int:
-        calls.append("supplied")
+        calls.add("supplied")
         return command()
 
     def prepare(_root: Path) -> tuple[FrozenInputs, Manifest]:
@@ -275,9 +293,9 @@ def test_the_runner_supplies_replay_data_to_faults_but_not_to_its_build(
     monkeypatch.setattr(check_mutants, "supplied", supplying)
     monkeypatch.setattr(check_mutants, "prepared", prepare)
     assert run.dispatch(("faults", "build")) == 0
-    assert calls == ["build True"]
+    assert calls.entries == ("build True",)
     assert run.dispatch(("faults",)) == 0
-    assert calls == ["build True", "supplied", "replay True"]
+    assert calls.entries == ("build True", "supplied", "replay True")
 
 
 def test_check_mutants_no_longer_builds_or_replays() -> None:
@@ -286,106 +304,127 @@ def test_check_mutants_no_longer_builds_or_replays() -> None:
             _ = check_mutants.run(arguments, ROOT)
 
 
-def artifact(root: Path, executable: Path) -> Mapping[str, object]:
-    return {
+def artifact(root: Path, built: Path) -> FrozenOrderedDict[str, object]:
+    return FrozenOrderedDict({
         "reason": "compiler-artifact",
         "package_id": f"path+{(root / 'crates/verify').as_uri()}#0.1.0",
-        "profile": {"test": False},
-        "target": {"name": "replay", "kind": ["bin"]},
-        "executable": str(executable),
-    }
+        "profile": FrozenOrderedDict({"test": False}),
+        "target": FrozenOrderedDict({
+            "name": "replay",
+            "kind": FrozenList(("bin",)),
+        }),
+        "executable": str(built),
+    })
+
+
+FAKE_CARGO: Final = """import json, sys
+from pathlib import Path
+status, output = json.loads(Path(sys.argv[0] + ".json").read_text())[sys.argv[1]]
+print(output)
+sys.exit(status)
+"""
 
 
 def finishing(
-    monkeypatch: pytest.MonkeyPatch, status: int, rows: Sequence[object]
-) -> None:
-    stdout = "\n".join(json.dumps(row) for row in rows).encode()
+    root: Path, status: int, rows: Sequence[object]
+) -> FrozenOrderedDict[str, str]:
+    package = root / "crates/verify"
+    metadata = FrozenOrderedDict({
+        "packages": FrozenList((
+            FrozenOrderedDict({
+                "manifest_path": str(package / "Cargo.toml"),
+                "id": f"path+{package.as_uri()}#0.1.0",
+            }),
+        ))
+    })
+    outputs = FrozenOrderedDict({
+        "metadata": (0, dumps(metadata, default=dict)),
+        "build": (status, "\n".join(dumps(row, default=dict) for row in rows)),
+    })
+    cargo = root / "bin/cargo"
+    write(cargo, f"#!{executable}\n{FAKE_CARGO}")
+    cargo.chmod(0o755)
+    write(cargo.with_name("cargo.json"), dumps(outputs, default=dict))
+    return FrozenOrderedDict({"CARGO": str(cargo)})
 
-    def finished(command: Sequence[str], *, cwd: Path) -> process.Finished:
-        assert cwd.is_dir()
-        _, verb, *_ = command
-        if verb == "metadata":
-            package = cwd / "crates/verify"
-            metadata = {
-                "packages": [
-                    {
-                        "manifest_path": str(package / "Cargo.toml"),
-                        "id": f"path+{package.as_uri()}#0.1.0",
-                    }
-                ]
-            }
-            return process.Finished(0, json.dumps(metadata).encode(), b"")
-        return process.Finished(status, stdout, b"")
 
-    monkeypatch.setattr(process, "run", finished)
-
-
-def test_build_failure_cannot_execute_a_stale_artifact(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_build_failure_cannot_execute_a_stale_artifact(tmp_path: Path) -> None:
     stale = tmp_path / "replay"
     _ = stale.write_bytes(b"stale executable")
-    finishing(monkeypatch, 101, (artifact(tmp_path, stale),))
+    environment = finishing(tmp_path, 101, (artifact(tmp_path, stale),))
     with pytest.raises(process.CommandError):
-        _ = build_executable(tmp_path, target=tmp_path / "build")
+        _ = build_executable(
+            tmp_path, target=tmp_path / "build", environment=environment
+        )
 
 
 def test_cargo_reported_artifact_is_required_and_respects_its_location(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
 ) -> None:
-    executable = tmp_path / "custom-target" / "replay"
-    executable.parent.mkdir()
-    _ = executable.write_bytes(b"executable")
-    built = artifact(tmp_path, executable)
+    replay_binary = tmp_path / "custom-target" / "replay"
+    replay_binary.parent.mkdir()
+    _ = replay_binary.write_bytes(b"executable")
+    built = artifact(tmp_path, replay_binary)
     for rows in (
         (),
         (built, built),
-        ({**built, "executable": str(tmp_path / "missing")},),
+        (
+            FrozenOrderedDict({
+                **built,
+                "executable": str(tmp_path / "missing"),
+            }),
+        ),
     ):
-        finishing(monkeypatch, 0, rows)
+        refused = finishing(tmp_path, 0, rows)
         with pytest.raises(ArtifactSelectionError):
-            _ = build_executable(tmp_path, target=tmp_path / "build")
-    finishing(monkeypatch, 0, (built,))
-    found = build_executable(tmp_path, target=tmp_path / "build")
-    assert found == executable.resolve()
+            _ = build_executable(
+                tmp_path, target=tmp_path / "build", environment=refused
+            )
+    environment = finishing(tmp_path, 0, (built,))
+    found = build_executable(
+        tmp_path, target=tmp_path / "build", environment=environment
+    )
+    assert found == replay_binary.resolve()
 
 
 def test_a_failed_build_names_the_fault_each_error_is_in(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     source = b"fn f() { match ::gamma_rt::active() { /* fault 1 */ 1 => { x }, /* original */ _ => { y } } }"
     write(tmp_path / "src/lib.rs", source.decode())
-    error = {
+    error = FrozenOrderedDict({
         "reason": "compiler-message",
-        "message": {
+        "message": FrozenOrderedDict({
             "level": "error",
             "message": "cannot find value `x` in this scope",
-            "spans": [
-                {
+            "spans": FrozenList((
+                FrozenOrderedDict({
                     "file_name": "src/lib.rs",
                     "byte_start": source.index(b"x"),
                     "line_start": 1,
                     "is_primary": True,
-                }
-            ],
-        },
-    }
-    warning = {"reason": "compiler-message", "message": {"level": "warning"}}
-    finishing(monkeypatch, 101, (warning, error))
+                }),
+            )),
+        }),
+    })
+    warning = FrozenOrderedDict({
+        "reason": "compiler-message",
+        "message": FrozenOrderedDict({"level": "warning"}),
+    })
+    environment = finishing(tmp_path, 101, (warning, error))
     fault = Fault("sample", "audio", "src/lib.rs", "y", "x", "audio/case")
     with pytest.raises(process.CommandError):
         _ = build_executable(
-            tmp_path, target=tmp_path / "build", faults=(fault,)
+            tmp_path,
+            target=tmp_path / "build",
+            faults=(fault,),
+            environment=environment,
         )
     named = "fault sample does not compile: cannot find value `x` in this scope"
     assert capsys.readouterr().err.splitlines() == [f"{named} (src/lib.rs:1)"]
 
 
-def test_frozen_inputs_preserve_dirty_missing_and_untracked_file_states(
-    tmp_path: Path,
-) -> None:
+def dirty_repository(tmp_path: Path) -> Path:
     root = tmp_path / "repository"
     _ = process.checked(("git", "init", "-q", str(root)), cwd=tmp_path)
     tracked = root / "tracked.rs"
@@ -395,24 +434,37 @@ def test_frozen_inputs_preserve_dirty_missing_and_untracked_file_states(
     _ = process.checked(("git", "add", "tracked.rs", "absent.rs"), cwd=root)
     _ = tracked.write_bytes(b"dirty\r\n")
     absent.unlink()
+    _ = (root / "config.toml").write_bytes(b"input\n")
+    return root
+
+
+def refuses_then_restores(
+    inputs: FrozenInputs, root: Path, path: Path, changed: bytes
+) -> None:
+    original = path.read_bytes() if path.exists() else None
+    _ = path.write_bytes(changed)
+    with pytest.raises(ValueError, match="worktree inputs changed"):
+        _ = inputs.check(root)
+    if original is None:
+        path.unlink()
+    else:
+        _ = path.write_bytes(original)
+
+
+def test_frozen_inputs_preserve_dirty_missing_and_untracked_file_states(
+    tmp_path: Path,
+) -> None:
+    root = dirty_repository(tmp_path)
     untracked = root / "config.toml"
-    _ = untracked.write_bytes(b"input\n")
     inputs = capture(root)
     _ = inputs.check(root)
     for path, changed in (
-        (tracked, b"initial\n"),
-        (absent, b"appeared\n"),
+        (root / "tracked.rs", b"initial\n"),
+        (root / "absent.rs", b"appeared\n"),
         (untracked, b"changed\n"),
         (root / "new.rs", b"new\n"),
     ):
-        original = path.read_bytes() if path.exists() else None
-        _ = path.write_bytes(changed)
-        with pytest.raises(ValueError, match="worktree inputs changed"):
-            _ = inputs.check(root)
-        if original is None:
-            path.unlink()
-        else:
-            _ = path.write_bytes(original)
+        refuses_then_restores(inputs, root, path, changed)
     untracked.unlink()
     with pytest.raises(ValueError, match="worktree inputs changed"):
         _ = inputs.check(root)
@@ -431,12 +483,20 @@ def test_synced_tree_rewrites_only_changed_files_and_drops_the_rest(
     write(root / patched, "original\n")
     write(root / gone, "gone\n")
     sync_tree(
-        root, tree, {kept: b"kept\n", patched: b"fault 1\n", gone: b"gone\n"}
+        root,
+        tree,
+        FrozenOrderedDict({
+            kept: b"kept\n",
+            patched: b"fault 1\n",
+            gone: b"gone\n",
+        }),
     )
     built = 1_000_000_000
     for path in scratch_files(tree):
-        os.utime(path, ns=(built, built))
-    sync_tree(root, tree, {kept: b"kept\n", patched: b"fault 2\n"})
+        utime(path, ns=(built, built))
+    sync_tree(
+        root, tree, FrozenOrderedDict({kept: b"kept\n", patched: b"fault 2\n"})
+    )
     assert scratch_files(tree) == FrozenOrderedSet((
         tree / kept,
         tree / patched,
@@ -452,7 +512,6 @@ def replay(status: int, output: str, case: str = "audio/example") -> Replay:
 
 
 def failures(
-    monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
     result: Replay,
     restored: Replay | None = None,
@@ -473,75 +532,85 @@ def failures(
     ) -> Replay:
         return next(replays)
 
-    monkeypatch.setattr(check_mutants, "run_case", next_result)
     frozen = capture(tmp_path, scratch_files)
     return replay_selectable(
-        Build(tmp_path, tmp_path / "replay", {}), (fault,), frozen, 1
+        Build(
+            tmp_path,
+            tmp_path / "replay",
+            FrozenOrderedDict(),
+            replay_case=next_result,
+        ),
+        (fault,),
+        frozen,
+        1,
     )
 
 
 def exercise(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-    result: Replay,
-    restored: Replay | None = None,
+    tmp_path: Path, result: Replay, restored: Replay | None = None
 ) -> bool:
-    return not failures(monkeypatch, tmp_path, result, restored)
+    return not failures(tmp_path, result, restored)
 
 
 def test_each_failure_is_named_by_its_fault_or_baseline_case(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    tmp_path: Path,
 ) -> None:
     difference = replay(1, outcome("difference"))
     survived = replay(0, outcome("pass"))
-    assert failures(monkeypatch, tmp_path, survived) == (
+    assert failures(tmp_path, survived) == (
         "SURVIVED zero: audio/example status=pass exit=0",
     )
-    assert failures(monkeypatch, tmp_path, difference, difference) == (
+    assert failures(tmp_path, difference, difference) == (
         "NOT RESTORED zero: audio/example",
     )
-    assert failures(monkeypatch, tmp_path, difference, None, difference) == (
+    assert failures(tmp_path, difference, None, difference) == (
         "BASELINE FAILED audio/example",
     )
 
 
 def test_a_failed_fault_run_ends_with_the_line_naming_its_failures(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    named = FrozenList(f"SURVIVED fault{index}: case" for index in range(7))
-    loaded = Manifest(FrozenList(), FrozenOrderedDict())
+    loaded = Manifest(
+        FrozenList(
+            Fault(f"fault{index}", "audio", "source.rs", "old", "new", "case")
+            for index in range(7)
+        ),
+        FrozenOrderedDict(),
+    )
 
-    def building[V](
+    def survived(
+        _root: Path, case: str, _executable: Path, _env: Mapping[str, str]
+    ) -> Replay:
+        return replay(0, outcome("pass", case), case)
+
+    def building(
         _root: Path,
         _inputs: FrozenInputs,
         _loaded: Manifest,
-        use: Callable[[Build, FrozenInputs], V],
-    ) -> V:
-        return use(
-            Build(ROOT, ROOT / "replay", {}), FrozenInputs(FrozenOrderedDict())
-        )
-
-    def replaying(
-        _build: Build,
-        _faults: Sequence[Fault],
-        _frozen: FrozenInputs,
-        _workers: int,
+        use: Callable[[Build, FrozenInputs], FrozenList[str]],
     ) -> FrozenList[str]:
-        return named
+        build = Build(
+            tmp_path,
+            tmp_path / "replay",
+            FrozenOrderedDict(),
+            replay_case=survived,
+        )
+        return use(build, capture(tmp_path, scratch_files))
 
-    monkeypatch.setattr(check_mutants, "selectable_build", building)
-    monkeypatch.setattr(check_mutants, "replay_selectable", replaying)
     assert (
         check_mutants.run_selectable(
-            ROOT, FrozenInputs(FrozenOrderedDict()), loaded
+            ROOT, FrozenInputs(FrozenOrderedDict()), loaded, builder=building
         )
         == 1
     )
     *_, last = capsys.readouterr().out.splitlines()
     assert last == (
-        "Failed 7: SURVIVED fault0: case; SURVIVED fault1: case; "
-        "SURVIVED fault2: case; SURVIVED fault3: case; "
-        "SURVIVED fault4: case; 2 more"
+        "Failed 7: SURVIVED fault0: case status=pass exit=0; "
+        "SURVIVED fault1: case status=pass exit=0; "
+        "SURVIVED fault2: case status=pass exit=0; "
+        "SURVIVED fault3: case status=pass exit=0; "
+        "SURVIVED fault4: case status=pass exit=0; 2 more"
     )
 
 
@@ -553,7 +622,7 @@ def test_only_production_adapters_are_allowed() -> None:
         "crates/verify/src/replay/played/platform.rs",
     ):
         assert source_path(name) == PurePosixPath(name)
-    for name in (
+    for refused in (
         "crates/clean/types/src/lib.rs",
         "crates/game/src/tick.rs",
         "crates/verify/src/replay/hud.rs",
@@ -561,11 +630,11 @@ def test_only_production_adapters_are_allowed() -> None:
         "crates/game/src/production/../production.rs",
     ):
         with pytest.raises(ValueError, match="fault source"):
-            _ = source_path(name)
+            _ = source_path(refused)
 
 
 def test_any_reported_difference_data_failure_or_crash_kills(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    tmp_path: Path,
 ) -> None:
     for result in (
         replay(1, "replay: " + outcome("difference")),
@@ -575,11 +644,11 @@ def test_any_reported_difference_data_failure_or_crash_kills(
         replay(-11, ""),
         replay(-6, ""),
     ):
-        assert exercise(monkeypatch, tmp_path, result), result
+        assert exercise(tmp_path, result), result
 
 
 def test_a_pass_an_unsupported_case_or_another_case_cannot_kill(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    tmp_path: Path,
 ) -> None:
     for result in (
         replay(0, outcome("pass")),
@@ -589,19 +658,15 @@ def test_a_pass_an_unsupported_case_or_another_case_cannot_kill(
         replay(-9, ""),
         replay(-9, outcome("difference")),
     ):
-        assert not exercise(monkeypatch, tmp_path, result), result
+        assert not exercise(tmp_path, result), result
 
 
-def test_restored_baseline_must_pass(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def test_restored_baseline_must_pass(tmp_path: Path) -> None:
     difference = replay(1, outcome("difference"))
-    assert not exercise(monkeypatch, tmp_path, difference, difference)
+    assert not exercise(tmp_path, difference, difference)
 
 
-def test_restored_pass_must_keep_receipt_identity(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def test_restored_pass_must_keep_receipt_identity(tmp_path: Path) -> None:
     for before, after in (
         ("cuts = 3", "cuts = 4"),
         ("restorations = 2", "restorations = 1"),
@@ -609,7 +674,7 @@ def test_restored_pass_must_keep_receipt_identity(
     ):
         restored = replay(0, outcome("pass").replace(before, after))
         difference = replay(1, outcome("difference"))
-        assert not exercise(monkeypatch, tmp_path, difference, restored), after
+        assert not exercise(tmp_path, difference, restored), after
 
 
 def test_supported_responsibilities_cannot_lose_faults() -> None:
@@ -642,7 +707,7 @@ def test_every_case_rule_is_a_catalogue_entry() -> None:
     missing = min(declared - FrozenOrderedSet(fault.rule for fault in faults))
     published = FrozenList(rule for rule in known.rules if rule != missing)
     with pytest.raises(
-        ValueError, match=rf"names unknown catalogue rule {re.escape(missing)}$"
+        ValueError, match=rf"names unknown catalogue rule {escape(missing)}$"
     ):
         validate_coverage(replace(known, rules=published), faults)
 
@@ -653,8 +718,8 @@ def test_every_anchor_names_one_place_in_its_source() -> None:
         assert source.count(fault.before.encode()) == 1, fault.name
 
 
-def fabricated_repository(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    fabricate_coverage(monkeypatch)
+def fabricated_repository(root: Path) -> None:
+    fabricate_coverage(root)
     write(
         root / MANIFEST,
         "\n".join((
@@ -678,29 +743,33 @@ def fabricated_repository(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     write(root / PLAYED_RUNNER, "let held = pad;\n")
 
 
-def fabricate_coverage(monkeypatch: pytest.MonkeyPatch) -> None:
-    def known(_root: Path) -> Coverage:
-        return Coverage(
-            FrozenOrderedDict({
-                "audio/example": ReplayCase(
-                    FrozenList(("audio",)), FrozenList()
-                )
-            }),
-            FrozenOrderedSet(("audio/example",)),
-            FrozenList(),
-        )
+FABRICATED_INDEX: Final = """format = 2
+engine_api = "production-v1"
+observation_schema = "semantic-v1"
+[[case]]
+id = "audio/example"
+inputs = "unavailable"
+responsibilities = ["audio"]
+rules = []
+"""
+FABRICATED_BASELINE: Final = """format = 1
+[[case]]
+id = "audio/example"
+claim = "behaviour"
+expected = { status = "pass" }
+"""
 
-    monkeypatch.setattr(check_mutants, "coverage_inputs", known)
+
+def fabricate_coverage(root: Path) -> None:
+    write(root / INDEX, FABRICATED_INDEX)
+    write(root / BASELINE, FABRICATED_BASELINE)
+    write(root / DOMAINS, "")
 
 
 def test_manifest_validation_checks_anchors_without_building(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
 ) -> None:
-    def never_built(root: Path, *, target: Path) -> Path:
-        raise AssertionError((root, target))
-
-    monkeypatch.setattr(check_mutants, "build_executable", never_built)
-    fabricated_repository(tmp_path, monkeypatch)
+    fabricated_repository(tmp_path)
     source = tmp_path / "crates/game/src/production.rs"
     for text, unique in (
         ("let elapsed = measured;\n", True),
@@ -716,9 +785,9 @@ def test_manifest_validation_checks_anchors_without_building(
 
 
 def test_a_source_that_resolves_outside_its_owners_is_refused(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
 ) -> None:
-    fabricated_repository(tmp_path, monkeypatch)
+    fabricated_repository(tmp_path)
     outside = tmp_path / "crates/other/src/lib.rs"
     write(outside, "let elapsed = measured;\n")
     adapter = tmp_path / "crates/game/src/production.rs"
@@ -740,10 +809,8 @@ def test_a_source_that_resolves_outside_its_owners_is_refused(
         _ = check_mutants.run(("validate",), tmp_path)
 
 
-def test_a_fault_in_the_exact_encoder_is_owned(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    fabricated_repository(tmp_path, monkeypatch)
+def test_a_fault_in_the_exact_encoder_is_owned(tmp_path: Path) -> None:
+    fabricated_repository(tmp_path)
     manifest = tmp_path / MANIFEST
     write(
         manifest,
@@ -756,10 +823,8 @@ def test_a_fault_in_the_exact_encoder_is_owned(
     assert check_mutants.run(("validate",), tmp_path) == 0
 
 
-def test_a_fault_in_the_content_loader_is_owned(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    fabricated_repository(tmp_path, monkeypatch)
+def test_a_fault_in_the_content_loader_is_owned(tmp_path: Path) -> None:
+    fabricated_repository(tmp_path)
     manifest = tmp_path / MANIFEST
     write(
         manifest,
@@ -794,14 +859,13 @@ def test_a_played_run_kills_on_any_difference_or_data_failure() -> None:
     ended = receipt(played_report("End"), case)
     assert ended is not None
     assert ended.passed
-    assert receipt(stopped, case) == receipt_of(
-        {
-            "id": case,
-            "report": stopped.strip(),
-            "outcome": {"status": "difference"},
-        },
-        "difference",
-    )
+    observed = FrozenOrderedDict({
+        "id": case,
+        "report": stopped.strip(),
+        "outcome": FrozenOrderedDict({"status": "difference"}),
+    })
+    reported = decode(dumps(observed, default=dict), type=Mapping[str, object])
+    assert receipt(stopped, case) == receipt_of(reported, "difference")
     for output in (
         played_report("End", row="row-2"),
         played_report("End") * 2,
