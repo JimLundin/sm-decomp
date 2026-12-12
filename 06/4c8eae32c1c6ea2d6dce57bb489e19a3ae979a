@@ -1,0 +1,1 @@
+python purity tools/tests/faults/test_selectable_mutants.py::test_parallel_faults_report_each_verdict_whole_in_manifest_order

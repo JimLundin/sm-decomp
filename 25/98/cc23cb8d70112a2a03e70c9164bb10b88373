@@ -1,0 +1,1 @@
+python purity tools/tests/faults/test_check_mutants.py::test_every_case_rule_is_a_catalogue_entry

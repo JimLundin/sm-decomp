@@ -1,0 +1,1 @@
+python purity tools/tests/ci/test_check_replay_transition.py::test_unsupported_is_not_replacement_behaviour_proof

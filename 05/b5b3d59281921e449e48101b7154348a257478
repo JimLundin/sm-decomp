@@ -1,0 +1,1 @@
+python purity tools/tests/faults/test_check_mutants.py::test_rule_credit_requires_its_assigned_fault_and_complete_receipt

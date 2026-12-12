@@ -1,0 +1,1 @@
+python purity tools/tests/cleanroom/test_rules.py::test_every_other_fixture_is_refused_by_its_tag

@@ -1,0 +1,1 @@
+python purity tools/tests/receipts.py::saved_receipt

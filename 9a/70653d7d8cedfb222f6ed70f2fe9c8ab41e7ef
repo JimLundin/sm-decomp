@@ -1,0 +1,1 @@
+python purity tools/tests/ci/test_rust_comments.py::test_a_marker_names_an_entry_of_any_spec_its_crate_holds

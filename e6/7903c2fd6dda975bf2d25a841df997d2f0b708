@@ -1,0 +1,1 @@
+python purity tools/tests/ci/test_verify_imports.py::test_any_other_importer_path_is_refused

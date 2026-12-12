@@ -1,0 +1,1 @@
+python purity tools/tests/cleanroom/test_rules.py::test_a_literal_path_is_a_plain_or_raw_string

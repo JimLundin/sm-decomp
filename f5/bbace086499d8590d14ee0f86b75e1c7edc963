@@ -1,0 +1,1 @@
+python purity tools/tests/ci/test_figures.py::FIXTURE_GIT

@@ -1,0 +1,1 @@
+python purity tools/tests/ci/test_mtimes.py::test_a_shallow_checkout_fetches_the_recorded_commit

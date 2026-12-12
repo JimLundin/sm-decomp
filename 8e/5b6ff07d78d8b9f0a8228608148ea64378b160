@@ -1,0 +1,1 @@
+python purity tools/tests/ci/test_figures.py::test_a_commit_without_a_note_on_origin_gets_one

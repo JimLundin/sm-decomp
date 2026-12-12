@@ -1,0 +1,1 @@
+python purity tools/tests/ci/test_replay_data.py::test_the_runner_reads_the_install_it_checked

@@ -1,0 +1,1 @@
+python purity tools/tests/ci/test_mechanisms.py::test_the_types_root_declares_its_top_level_modules_without_tests

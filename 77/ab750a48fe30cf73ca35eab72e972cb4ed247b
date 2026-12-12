@@ -1,0 +1,1 @@
+python purity tools/tests/ci/test_crate_rules.py::CRATE_TABLE

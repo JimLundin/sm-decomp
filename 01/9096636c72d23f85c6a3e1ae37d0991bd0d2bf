@@ -1,0 +1,1 @@
+python purity tools/tests/ci/test_figures.py::test_an_unknown_revision_fails_by_status

@@ -1,0 +1,1 @@
+python purity tools/tests/oracle/test_relock.py::test_a_table_without_a_frame_counter_takes_the_captures

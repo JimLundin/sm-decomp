@@ -1,0 +1,1 @@
+python purity tools/tests/cleanroom/test_adjusted_vectors_run.py::test_dependent_failure_cannot_credit_an_ignored_direct_parameter

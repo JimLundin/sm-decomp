@@ -1,0 +1,1 @@
+python purity tools/tests/oracle/test_record_caches.py::Rig.assert_recorded

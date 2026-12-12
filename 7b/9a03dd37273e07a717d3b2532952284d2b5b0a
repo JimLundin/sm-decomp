@@ -1,0 +1,1 @@
+python purity tools/tests/cleanroom/test_adjusted_vectors_run.py::test_reference_only_crash_or_launch_failure_cannot_prove_a_parameter

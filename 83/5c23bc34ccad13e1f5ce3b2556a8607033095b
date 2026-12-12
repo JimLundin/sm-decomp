@@ -1,0 +1,1 @@
+python purity tools/tests/ci/test_progress_page.py::test_a_bar_fills_its_share_of_the_total
