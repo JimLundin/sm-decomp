@@ -1,0 +1,1 @@
+python types tools/tests/ci/test_trend.py::test_a_note_without_figures_is_unmeasured

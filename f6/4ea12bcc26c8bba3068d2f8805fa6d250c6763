@@ -1,0 +1,1 @@
+python types tools/tests/faults/test_check_mutants.py::test_selectable_refuses_missing_or_stale_cache_before_loading_manifest

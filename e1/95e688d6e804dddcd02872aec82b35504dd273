@@ -1,0 +1,1 @@
+python types tools/tests/cleanroom/test_box_relay.py::test_only_the_cli_lines_enter_the_box

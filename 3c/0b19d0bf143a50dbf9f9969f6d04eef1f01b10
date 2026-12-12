@@ -1,0 +1,1 @@
+python types tools/tests/cleanroom/test_adjusted_vectors_run.py::test_a_shared_rule_owner_is_proven_only_by_separate_entry_witnesses
