@@ -1,0 +1,1 @@
+python types tools/tests/cleanroom/test_import.py::test_the_code_rules_run_again_on_the_applied_branch
