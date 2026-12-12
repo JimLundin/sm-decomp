@@ -1,0 +1,1 @@
+python lint tools/tests/cleanroom/test_box_relay.py::test_the_box_gets_counts_and_lines_and_the_scan_is_logged_not_forwarded
