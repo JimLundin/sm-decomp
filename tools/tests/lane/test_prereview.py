@@ -3,6 +3,7 @@ lazy from pathlib import Path
 import pytest
 from checks.runtime.git import git
 from std.collections import FrozenList
+from std.result import Ok
 
 from sm_tools.lane.core.prereview import Added, added_lines, line_findings
 from sm_tools.lane.shell.prereview import findings, run
@@ -96,24 +97,25 @@ def append(path: Path, text: str) -> None:
 
 def test_what_main_holds_is_not_the_branch_s_finding(repo: Path) -> None:
     commit(repo, "lane: nothing changes [exact]")
-    assert findings(repo, "main") == ()
+    assert findings(repo, "main") == Ok(())
 
 
 def test_the_branch_s_changed_lines_are_refused(repo: Path) -> None:
     append(repo / "docs/a.md", f"New {LONG}{LONG}\n")
     commit(repo, "lane: a title [exact]")
     _ = (repo / "docs/new.md").write_text("Untracked \u2013 range.\n")
-    assert sorted(findings(repo, "main")) == sorted((
-        "docs/a.md:3: 254 columns, over 100",
-        "docs/new.md:1: a dash",
-    ))
+    assert findings(repo, "main") >> sorted == Ok(
+        sorted(("docs/a.md:3: 254 columns, over 100", "docs/new.md:1: a dash"))
+    )
 
 
 def test_a_renamed_file_counts_only_its_edited_lines(repo: Path) -> None:
     _ = (repo / "docs/a.md").rename(repo / "docs/moved.md")
     append(repo / "docs/moved.md", f"New {LONG}{LONG}\n")
     commit(repo, "lane: a.md moves [exact]")
-    assert findings(repo, "main") == ("docs/moved.md:3: 254 columns, over 100",)
+    assert findings(repo, "main") == Ok((
+        "docs/moved.md:3: 254 columns, over 100",
+    ))
 
 
 def test_long_lines_in_code_blocks_and_front_matter_may_stay(
@@ -123,7 +125,7 @@ def test_long_lines_in_code_blocks_and_front_matter_may_stay(
         f"---\ndescription: {LONG}{LONG}\n---\n```\n{LONG}{LONG}\n```\n{LONG}{LONG}\n"
     )
     commit(repo, "lane: c.md [exact]")
-    assert findings(repo, "main") == ("docs/c.md:7: 250 columns, over 100",)
+    assert findings(repo, "main") == Ok(("docs/c.md:7: 250 columns, over 100",))
 
 
 def test_a_git_failure_is_a_clear_error(
