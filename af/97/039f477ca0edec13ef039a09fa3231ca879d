@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/played/indexed/tests.rs::a_played_window_belongs_to_its_provider

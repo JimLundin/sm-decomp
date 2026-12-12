@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/played/tests.rs::alternate_room_from_seed_plays_through_both_airborne_tail_hits

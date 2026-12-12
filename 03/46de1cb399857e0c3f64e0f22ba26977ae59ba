@@ -1,0 +1,1 @@
+rust lint crates/clean/player/tests/samus_appearance_vectors/cannon_vectors.rs::the_delay_is_built_and_restored_only_in_its_range

@@ -1,0 +1,1 @@
+rust lint crates/import/src/compression/tests.rs::the_extended_header_has_a_ten_bit_length

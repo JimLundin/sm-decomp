@@ -1,0 +1,1 @@
+rust lint crates/import/src/level/tests.rs::scroll_tables_give_an_area_a_screen

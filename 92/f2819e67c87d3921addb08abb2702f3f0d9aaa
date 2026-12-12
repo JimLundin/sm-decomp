@@ -1,0 +1,1 @@
+rust lint crates/canonical/tests/codec.rs::a_big_array_is_its_elements_with_no_length

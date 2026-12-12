@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/hud/tests.rs::complete_origin_restore_and_actual_tilemap_preserve_observations

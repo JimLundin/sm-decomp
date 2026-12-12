@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/tests.rs::restore_refuses_other_rules_content_and_incomplete_state

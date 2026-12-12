@@ -1,0 +1,1 @@
+rust lint crates/clean/rooms/src/doors/music.rs::RoomMusic.set_requests

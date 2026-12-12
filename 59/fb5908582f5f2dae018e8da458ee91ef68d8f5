@@ -1,0 +1,1 @@
+rust lint crates/clean/tilemap/tests/world_blocks_spec.rs::each_entry_is_checked_as_the_spec_says

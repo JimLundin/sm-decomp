@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/played/hud/tests.rs::a_frame_with_a_selection_a_drop_could_clear_is_refused

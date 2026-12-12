@@ -1,0 +1,1 @@
+rust lint crates/verify/src/decode.rs::impl Display for DecodeError

@@ -1,0 +1,1 @@
+rust lint crates/game/src/exact/oam/tests.rs::a_spritemap_places_its_pieces_by_their_offsets

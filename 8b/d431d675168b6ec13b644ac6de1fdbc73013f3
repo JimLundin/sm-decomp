@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/played/clock_picture/tests.rs::a_saved_ready_picture_publishes_without_drawing_it_again

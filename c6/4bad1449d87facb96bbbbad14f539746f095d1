@@ -1,0 +1,1 @@
+rust lint crates/canonical/tests/codec.rs::a_constrained_integer_keeps_its_encoding_and_refuses_what_it_cant_hold

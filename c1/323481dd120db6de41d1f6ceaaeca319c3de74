@@ -1,0 +1,1 @@
+rust lint crates/clean/types/src/bounded.rs::NonZeroU16 as Storage.Number

@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/tests/weapons.rs::late_contacts_use_actual_moved_shot_and_keep_complete_events_and_bodies

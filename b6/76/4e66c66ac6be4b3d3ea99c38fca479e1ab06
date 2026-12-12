@@ -1,0 +1,1 @@
+rust lint crates/import/src/spritemap/tests.rs::a_spritemap_drops_a_partial_entry

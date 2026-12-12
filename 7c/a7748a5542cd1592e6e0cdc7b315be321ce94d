@@ -1,0 +1,1 @@
+rust lint crates/import/src/world/tests.rs::arrival_distinguishes_zero_speed_from_the_passages_default

@@ -1,0 +1,1 @@
+rust lint crates/import/src/world/tests.rs::imported_room_lighting_survives_unrelated_header_flags

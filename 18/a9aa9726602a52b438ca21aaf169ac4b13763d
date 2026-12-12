@@ -1,0 +1,1 @@
+rust lint crates/clean/player/tests/samus_intro_turns_vectors.rs::EntryBody as PoseBodies.radius

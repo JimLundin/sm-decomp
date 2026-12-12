@@ -1,0 +1,1 @@
+rust lint crates/import/src/compression/tests.rs::byte_fill_repeats_one_byte

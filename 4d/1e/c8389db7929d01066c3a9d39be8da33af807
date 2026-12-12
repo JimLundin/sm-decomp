@@ -1,0 +1,1 @@
+rust lint crates/clean/effects/tests/world_haze_vectors.rs::impl TryFrom for HazeState

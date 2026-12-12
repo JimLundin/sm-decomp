@@ -1,0 +1,1 @@
+rust lint crates/clean/actors/tests/enemy_interactions_state.rs::restored_clock_advances_and_spends_shake

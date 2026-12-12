@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/played/room_bg1.rs::State.shows_the_old_mode

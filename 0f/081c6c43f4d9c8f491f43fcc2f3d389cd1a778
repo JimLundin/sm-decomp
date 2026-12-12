@@ -1,0 +1,1 @@
+rust lint crates/import/src/map/tests.rs::every_mapped_area_loads_from_the_rom

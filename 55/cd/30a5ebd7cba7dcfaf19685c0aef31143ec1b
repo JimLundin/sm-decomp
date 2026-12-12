@@ -1,0 +1,1 @@
+rust lint crates/oracle_record/src/room_seeds/tests.rs::a_room_of_other_than_four_uppercase_digits_is_refused

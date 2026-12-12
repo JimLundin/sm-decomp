@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/tests/weapons.rs::room_mismatch_and_outside_muzzle_cannot_create_shots_or_requests

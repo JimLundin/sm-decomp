@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/tests.rs::wrong_scope_and_missing_input_leave_movement_and_checkpoint_unchanged

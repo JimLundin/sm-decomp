@@ -1,0 +1,1 @@
+rust lint crates/clean/player/tests/samus_health_vectors.rs::a_frame_spent_without_protection_leaves_none

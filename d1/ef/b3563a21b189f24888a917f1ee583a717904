@@ -1,0 +1,1 @@
+rust lint crates/clean/tilemap/tests/world_blocks_saved.rs::a_wide_door_key_saves_as_its_number

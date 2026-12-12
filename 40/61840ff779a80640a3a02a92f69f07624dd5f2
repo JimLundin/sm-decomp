@@ -1,0 +1,1 @@
+rust lint crates/data/src/level/tests.rs::the_first_authored_shape_does_not_alias_a_cartridge_mark

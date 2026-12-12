@@ -1,0 +1,1 @@
+rust lint crates/canonical/tests/codec.rs::a_state_the_codec_cant_place_is_written_as_no_bytes

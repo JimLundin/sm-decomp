@@ -1,0 +1,1 @@
+rust lint crates/import/src/rom/tests.rs::the_wrong_size_is_rejected_before_hashing

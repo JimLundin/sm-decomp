@@ -1,0 +1,1 @@
+rust lint crates/import/src/samus.rs::tile_uploads_from_tables

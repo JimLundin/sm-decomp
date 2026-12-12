@@ -1,0 +1,1 @@
+rust lint crates/clean/render/src/light/tests.rs::a_fade_count_is_0_to_32768_and_counts_down_to_0

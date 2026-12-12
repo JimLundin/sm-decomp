@@ -1,0 +1,1 @@
+rust lint crates/verify/src/bin/replay/map/tests.rs::unsafe_dangling_and_undeclared_targets_and_invalid_selectors_fail_closed

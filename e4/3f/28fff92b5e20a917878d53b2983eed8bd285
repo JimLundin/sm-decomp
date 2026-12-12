@@ -1,0 +1,1 @@
+rust lint crates/clean/effects/src/haze/bands.rs::impl TryFrom for HazeLevel

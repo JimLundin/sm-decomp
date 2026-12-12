@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/played/shaft_native.rs::shaft_native_cuts_preserve_placement_and_reach

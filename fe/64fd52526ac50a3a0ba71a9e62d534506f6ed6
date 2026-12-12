@@ -1,0 +1,1 @@
+rust lint crates/import/src/samus/rom_tables/animation/tests.rs::the_first_nybble_is_ignored_and_operands_are_read

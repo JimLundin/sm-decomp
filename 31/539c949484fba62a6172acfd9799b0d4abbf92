@@ -1,0 +1,1 @@
+rust lint crates/game/src/frame/front_end.rs::Screen.kind

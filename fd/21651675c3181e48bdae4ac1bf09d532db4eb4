@@ -1,0 +1,1 @@
+rust lint crates/import/src/room_effects.rs::finite_clip

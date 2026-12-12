@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/played/room_video.rs::arrival_stages_enemies_and_initializes_idle_hdma

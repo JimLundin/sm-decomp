@@ -1,0 +1,1 @@
+rust lint crates/clean/rooms/tests/world_intro_rooms_vectors.rs::some_vector_holds_cells_of_different_kinds

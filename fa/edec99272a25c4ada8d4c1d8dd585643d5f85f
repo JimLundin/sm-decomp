@@ -1,0 +1,1 @@
+rust lint crates/clean/scenes/tests/screens_boot_vectors.rs::power_on_begins_before_the_logo

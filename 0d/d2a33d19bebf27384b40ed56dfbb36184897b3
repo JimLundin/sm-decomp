@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/tests.rs::the_rooms_refusal_reaches_the_caller_and_leaves_her_state

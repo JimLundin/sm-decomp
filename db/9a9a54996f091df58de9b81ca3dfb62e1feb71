@@ -1,0 +1,1 @@
+rust lint crates/clean/player/src/movement/getaway/tests.rs::slowdown_uses_the_wrapped_sum_as_unsigned

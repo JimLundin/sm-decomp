@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/played/shaft_restore.rs::shaft_actor_checkpoints_continue_from_the_live_return

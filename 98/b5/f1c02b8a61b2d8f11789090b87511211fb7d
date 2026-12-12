@@ -1,0 +1,1 @@
+rust lint crates/data/src/assets/world/tests.rs::doors_can_share_cells_across_versions_but_footprints_cannot_overlap

@@ -1,0 +1,1 @@
+rust lint crates/clean/types/src/bounded/tests.rs::a_byte_holds_0_to_255

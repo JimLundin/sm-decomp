@@ -1,0 +1,1 @@
+rust lint crates/import/src/audio/music/tests.rs::opening_song_refs_are_bounded_and_unsupported_controls_are_rejected

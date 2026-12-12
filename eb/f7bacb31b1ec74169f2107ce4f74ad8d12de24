@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/borrowed/tests.rs::qualifications_can_change_without_supplying_an_input

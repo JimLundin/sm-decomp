@@ -1,0 +1,1 @@
+rust lint crates/data/src/assets/world/tests.rs::a_world_holds_each_room_once_by_its_id

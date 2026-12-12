@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/connected.rs::impl From for Choices

@@ -1,0 +1,1 @@
+rust lint crates/clean/scenes/src/arrival/state.rs::PauseFrames as TryFrom.try_from

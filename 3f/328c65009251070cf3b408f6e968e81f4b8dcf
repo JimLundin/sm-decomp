@@ -1,0 +1,1 @@
+rust lint crates/clean/render/tests/sprite_budget_state.rs::a_set_count_reads_back_and_a_frame_clears_it

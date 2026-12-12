@@ -1,0 +1,1 @@
+rust lint crates/import/src/tileset/tests.rs::a_tileset_palette_keeps_the_ignored_bits_in_its_exact_words_and_codec

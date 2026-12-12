@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/played/power_on/tests.rs::shaft_carries_completed_hdma_until_the_vblank_reload

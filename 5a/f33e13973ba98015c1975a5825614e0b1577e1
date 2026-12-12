@@ -1,0 +1,1 @@
+rust lint crates/import/src/compression/tests.rs::bytes_after_the_terminator_are_not_read

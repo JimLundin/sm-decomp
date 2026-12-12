@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/tests.rs::indexed_recorded_case_receipt

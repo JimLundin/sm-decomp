@@ -1,0 +1,1 @@
+rust lint crates/clean/player/tests/samus_movement_vectors.rs::caller_memory_preserves_complete_wrapping_values

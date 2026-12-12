@@ -1,0 +1,1 @@
+rust lint crates/game/src/exact/save_files/tests.rs::opaque_payload_and_battery_round_trip

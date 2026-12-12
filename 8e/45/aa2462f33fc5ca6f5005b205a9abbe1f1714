@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/movement_touchdown/tests.rs::graphics_and_contact_obey_separate_permissions

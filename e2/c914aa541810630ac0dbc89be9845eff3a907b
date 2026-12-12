@@ -1,0 +1,1 @@
+rust lint crates/data/src/assets/world/tests.rs::destination_lighting_is_independent_of_source_and_import_order

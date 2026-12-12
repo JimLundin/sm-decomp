@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/appearance/tests.rs::admission_ignores_animation_owned_outputs_but_rejects_producer_changes

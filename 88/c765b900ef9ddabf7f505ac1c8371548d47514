@@ -1,0 +1,1 @@
+rust lint crates/clean/tilemap/tests/world_blocks_saved.rs::a_room_size_in_screens_loads_only_through_its_check

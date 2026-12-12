@@ -1,0 +1,1 @@
+rust lint crates/verify/src/tests.rs::table_and_array_readers_reject_address_wraparound

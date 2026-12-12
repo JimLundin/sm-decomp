@@ -1,0 +1,1 @@
+rust lint crates/import/src/actors/tests.rs::the_beacon_takes_the_first_six_colours_of_each_sixteen_byte_row

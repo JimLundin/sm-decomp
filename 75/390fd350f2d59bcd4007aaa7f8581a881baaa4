@@ -1,0 +1,1 @@
+rust lint crates/game/src/exact/oam/tests.rs::mapped_pieces_write_from_the_count_with_their_high_bits

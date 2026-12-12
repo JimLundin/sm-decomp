@@ -1,0 +1,1 @@
+rust lint crates/clean/tilemap/src/motion.rs::impl World for RoomWorld

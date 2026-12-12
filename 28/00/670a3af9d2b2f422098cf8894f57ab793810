@@ -1,0 +1,1 @@
+rust lint crates/clean/player/src/movement/chart/tests.rs::a_crouch_and_a_morph_lower_her_by_their_distances

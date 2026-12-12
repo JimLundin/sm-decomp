@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/health_tail/tests.rs::equal_energy_preserves_the_stale_gauge

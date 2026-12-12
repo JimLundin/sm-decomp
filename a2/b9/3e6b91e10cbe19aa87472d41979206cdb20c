@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/tests/audio_checkpoint.rs::audio_admits_the_appended_cue_with_its_checked_clip

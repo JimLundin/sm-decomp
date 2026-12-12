@@ -1,0 +1,1 @@
+rust lint crates/verify/src/tests.rs::movement_position_sources_read_independently_placed_words

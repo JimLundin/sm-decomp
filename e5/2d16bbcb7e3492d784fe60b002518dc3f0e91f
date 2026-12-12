@@ -1,0 +1,1 @@
+rust lint crates/clean/player/src/movement/getaway.rs::DeferredMotion.discard_blast_lift

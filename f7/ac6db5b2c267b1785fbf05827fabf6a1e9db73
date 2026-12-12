@@ -1,0 +1,1 @@
+rust lint crates/clean/session/src/progress/places.rs::Remembered.remember

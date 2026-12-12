@@ -1,0 +1,1 @@
+rust lint crates/clean/render/src/light/tests.rs::a_level_is_0_to_15_and_stops_at_either_end

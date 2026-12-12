@@ -1,0 +1,1 @@
+rust lint crates/import/src/room/tests.rs::the_door_list_holds_each_place_a_door_block_names

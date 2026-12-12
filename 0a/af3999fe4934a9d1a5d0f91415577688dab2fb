@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/movement.rs::advance_scoped

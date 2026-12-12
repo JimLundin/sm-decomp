@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/connected/world/tests.rs::current_family_admits_floor_surfaces_and_refuses_other_terrain

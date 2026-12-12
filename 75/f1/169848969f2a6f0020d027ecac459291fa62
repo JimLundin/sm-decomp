@@ -1,0 +1,1 @@
+rust lint crates/clean/tilemap/tests/world_blocks_vectors/main.rs::check_drawing

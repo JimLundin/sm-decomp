@@ -1,0 +1,1 @@
+rust lint crates/clean/rooms/tests/world_room_loader_vectors.rs::a_lay_over_an_owner_with_no_set_lays_nothing

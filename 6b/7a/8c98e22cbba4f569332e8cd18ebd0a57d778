@@ -1,0 +1,1 @@
+rust lint crates/import/src/samus/rom_tables/animation/tests.rs::a_list_decodes_through_the_frame_reached_past_its_end

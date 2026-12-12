@@ -1,0 +1,1 @@
+rust lint crates/clean/sound/tests/support/identity.rs::every_echo_subset_leaves_effect_ownership_alone

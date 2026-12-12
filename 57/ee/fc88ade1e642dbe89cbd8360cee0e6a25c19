@@ -1,0 +1,1 @@
+rust lint crates/clean/collision/tests/contact_vectors.rs::vector_schema_rejects_unknown_keys_and_capabilities

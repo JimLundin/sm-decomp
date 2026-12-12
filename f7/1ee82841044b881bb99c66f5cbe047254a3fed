@@ -1,0 +1,1 @@
+rust lint crates/clean/rooms/src/loader/turn.rs::LoadTurn.with_colours_laid

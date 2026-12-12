@@ -1,0 +1,1 @@
+rust lint crates/clean/player/src/movement/getaway/tests.rs::signed_clamp_keeps_the_fractional_word

@@ -1,0 +1,1 @@
+rust lint crates/game/src/exact/tilemap/exposure/tests.rs::a_column_goes_down_the_tilemap_in_both_halves_and_wraps

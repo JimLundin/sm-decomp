@@ -1,0 +1,1 @@
+rust lint crates/import/src/tileset/tests.rs::tiles_and_palettes_that_end_partway_are_refused

@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/health_tail/tests.rs::constructed_protected_duplicate_preserves_complete_carried_health

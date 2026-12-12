@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/blackout/tests.rs::a_checkpoint_restores_the_scene_and_the_carried_owners

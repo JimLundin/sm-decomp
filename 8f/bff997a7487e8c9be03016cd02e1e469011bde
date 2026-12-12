@@ -1,0 +1,1 @@
+rust lint crates/clean/session/tests/run_progress_vectors/main.rs::percentages_do_not_wrap_at_a_word

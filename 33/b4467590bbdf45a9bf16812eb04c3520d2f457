@@ -1,0 +1,1 @@
+rust lint crates/clean/player/tests/samus_movement_vectors.rs::getaway_release_drops_the_command_when_fit_substitutes_a_pose

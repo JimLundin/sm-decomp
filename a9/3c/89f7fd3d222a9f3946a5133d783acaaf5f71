@@ -1,0 +1,1 @@
+rust lint crates/import/src/samus/rom_tables/spritemaps/tests.rs::a_half_adds_the_frame_to_its_poses_first_index

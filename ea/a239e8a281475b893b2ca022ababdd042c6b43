@@ -1,0 +1,1 @@
+rust lint crates/import/src/world/tests.rs::each_room_holds_what_the_decoder_reads

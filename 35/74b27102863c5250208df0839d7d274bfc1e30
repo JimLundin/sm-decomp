@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/played/station.rs::State.ridley_warning_ready

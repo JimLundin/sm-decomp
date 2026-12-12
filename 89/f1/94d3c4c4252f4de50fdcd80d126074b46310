@@ -1,0 +1,1 @@
+rust lint crates/clean/actors/tests/boss_ceres_ridley_wait.rs::a_saved_zero_wait_does_not_load

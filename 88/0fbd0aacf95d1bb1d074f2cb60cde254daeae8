@@ -1,0 +1,1 @@
+rust lint crates/verify/tests/plane.rs::the_shared_plane_obeys_its_spec

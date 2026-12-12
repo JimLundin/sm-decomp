@@ -1,0 +1,1 @@
+rust lint crates/clean/hud/tests/interface_hud_vectors.rs::an_input_outside_its_step_fails_a_vector

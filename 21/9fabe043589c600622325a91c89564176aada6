@@ -1,0 +1,1 @@
+rust lint crates/clean/scenes/src/options/stage/tests.rs::a_block_size_is_0_to_15

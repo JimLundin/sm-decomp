@@ -1,0 +1,1 @@
+rust lint crates/clean/player/tests/samus_intro_entry_spec.rs::each_entry_is_checked_as_the_spec_says

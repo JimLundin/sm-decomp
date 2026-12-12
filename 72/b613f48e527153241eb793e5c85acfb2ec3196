@@ -1,0 +1,1 @@
+rust lint crates/import/src/plm/tests.rs::each_entry_decodes_to_its_kind_and_a_shared_list_once

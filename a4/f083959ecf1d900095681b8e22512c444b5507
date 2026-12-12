@@ -1,0 +1,1 @@
+rust lint crates/game/src/weapons_projectiles_bridge.rs::impl Eq for PowerContent

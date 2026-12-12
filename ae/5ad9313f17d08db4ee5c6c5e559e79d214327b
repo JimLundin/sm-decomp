@@ -1,0 +1,1 @@
+rust lint crates/clean/scenes/tests/screens_discovery_vectors.rs::failed_last_room_turn_keeps_the_encounter_visible

@@ -1,0 +1,1 @@
+rust lint crates/clean/player/src/movement/rules.rs::Speeds

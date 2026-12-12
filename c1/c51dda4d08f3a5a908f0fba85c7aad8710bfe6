@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/tests/audio_checkpoint.rs::restore_refuses_music_pitch_below_minimum

@@ -1,0 +1,1 @@
+rust lint crates/clean/actors/tests/support/shaft.rs::mounted_vent_keeps_touch_at_its_mount_even_when_hidden_and_projected

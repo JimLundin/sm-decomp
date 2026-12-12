@@ -1,0 +1,1 @@
+rust lint crates/clean/hud/src/countdown.rs::u32 as From.from

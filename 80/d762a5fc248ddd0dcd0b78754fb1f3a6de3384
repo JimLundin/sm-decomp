@@ -1,0 +1,1 @@
+rust lint crates/clean/hud/src/mini_map.rs::HudState.mini_map_turned_on

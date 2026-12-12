@@ -1,0 +1,1 @@
+rust lint crates/game/src/state/video.rs::impl Default for VideoMemory

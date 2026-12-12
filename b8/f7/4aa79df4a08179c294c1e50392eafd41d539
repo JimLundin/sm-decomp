@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/tests.rs::directly_constructed_invalid_recipe_cannot_reach_admission

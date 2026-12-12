@@ -1,0 +1,1 @@
+rust lint crates/canonical/src/encode.rs::Encoder as SerializeTupleStruct.Error

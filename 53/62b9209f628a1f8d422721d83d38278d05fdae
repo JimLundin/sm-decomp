@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/world/tests.rs::a_span_past_a_rows_end_reads_the_next_rows_and_past_the_cells_is_refused

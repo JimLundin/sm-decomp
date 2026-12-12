@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/authored_rooms.rs::played_passage_preserves_sealed_doors_and_samus_placement_across_restore

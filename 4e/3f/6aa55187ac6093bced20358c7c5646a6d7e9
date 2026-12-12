@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/tests.rs::falling_pad_chart_cancels_the_dash_only_on_the_fallback

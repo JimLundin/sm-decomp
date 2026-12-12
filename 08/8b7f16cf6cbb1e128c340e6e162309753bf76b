@@ -1,0 +1,1 @@
+rust lint crates/import/src/samus/tests.rs::a_pose_no_sprite_of_its_own_shows_is_shown_by_its_nearest

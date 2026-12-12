@@ -1,0 +1,1 @@
+rust lint crates/vector_file/src/spec/tests.rs::the_entries_of_every_array_of_tables_are_cited

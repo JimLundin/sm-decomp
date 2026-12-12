@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/played/power_on/tests.rs::discovery_plays_from_page_two_and_resumes_across_interruptions

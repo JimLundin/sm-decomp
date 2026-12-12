@@ -1,0 +1,1 @@
+rust lint crates/clean/player/tests/samus_movement_vectors.rs::lowering_needs_down_pressed_not_merely_held

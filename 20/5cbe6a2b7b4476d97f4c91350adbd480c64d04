@@ -1,0 +1,1 @@
+rust lint crates/verify/tests/bounded_quantities.rs::fade_count_and_protection_frames_use_a_word_and_a_byte

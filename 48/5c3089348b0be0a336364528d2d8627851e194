@@ -1,0 +1,1 @@
+rust lint crates/clean/shared_random/tests/vectors.rs::recorded_vectors_check_advance_random

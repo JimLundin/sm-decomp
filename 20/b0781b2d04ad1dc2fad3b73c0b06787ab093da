@@ -1,0 +1,1 @@
+rust lint crates/clean/player/tests/samus_movement_ordinary.rs::an_active_frame_after_a_passage_counts_against_the_last_draw

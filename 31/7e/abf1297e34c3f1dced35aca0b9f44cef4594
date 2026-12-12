@@ -1,0 +1,1 @@
+rust lint crates/clean/sound/tests/audio_transport_example.rs::restore_effect_pitch_at_saved_boundaries

@@ -1,0 +1,1 @@
+rust lint crates/import/src/samus/tests.rs::every_pose_of_hers_imports_with_its_frames

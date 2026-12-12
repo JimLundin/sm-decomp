@@ -1,0 +1,1 @@
+rust lint crates/clean/hud/src/grid.rs::impl Default for Grid

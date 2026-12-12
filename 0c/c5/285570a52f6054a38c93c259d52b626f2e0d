@@ -1,0 +1,1 @@
+rust lint crates/game/src/exact/tilemap/exposure/tests.rs::a_column_on_the_second_screen_goes_down_it_whole

@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/tests.rs::carried_movement_and_restored_continuation_preserve_accumulated_fall

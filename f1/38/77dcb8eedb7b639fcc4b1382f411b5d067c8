@@ -1,0 +1,1 @@
+rust lint crates/game/src/exact/tilemap/exposure/tests.rs::a_row_runs_to_its_screens_end_and_wraps_to_the_other_screens_start

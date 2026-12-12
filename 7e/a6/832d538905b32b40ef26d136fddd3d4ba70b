@@ -1,0 +1,1 @@
+rust lint crates/data/src/assets/world/tests.rs::a_room_lists_its_conditional_versions_then_its_default

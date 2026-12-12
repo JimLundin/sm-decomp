@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/played/samus/getaway_tests.rs::slowdown_precedes_signed_room_carry_and_the_move_can_reverse

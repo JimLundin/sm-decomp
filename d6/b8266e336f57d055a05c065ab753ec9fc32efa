@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/played/declarations/tests.rs::an_item_without_an_issue_is_refused

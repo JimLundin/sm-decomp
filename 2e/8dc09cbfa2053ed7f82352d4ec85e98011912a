@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/played/warning_drawing.rs::TextColours as Default.default

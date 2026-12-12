@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/played/shaft_native/effect_pool.rs::live_bursts_restore_pending_fade_and_ordinary_room_effects

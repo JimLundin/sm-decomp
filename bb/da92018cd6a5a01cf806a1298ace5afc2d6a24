@@ -1,0 +1,1 @@
+rust lint crates/game/src/exact/oam/tests.rs::a_far_piece_wraps_its_x_at_512

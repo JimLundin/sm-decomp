@@ -1,0 +1,1 @@
+rust lint crates/oracle_record/src/room_seeds/tests.rs::a_seed_reads_its_room_as_hexadecimal

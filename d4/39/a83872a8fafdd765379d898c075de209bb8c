@@ -1,0 +1,1 @@
+rust lint crates/import/src/tileset/tests.rs::an_entry_is_four_little_endian_words_in_reading_order_each_a_cell

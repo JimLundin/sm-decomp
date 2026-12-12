@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/played/power_on/tests.rs::power_on_resumes_after_opening_and_battle_setup

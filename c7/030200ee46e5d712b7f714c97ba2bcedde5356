@@ -1,0 +1,1 @@
+rust lint crates/verify/src/bin/replay/tests.rs::merged_shard_receipts_equal_the_unsharded_check

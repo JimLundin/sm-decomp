@@ -1,0 +1,1 @@
+rust lint crates/import/src/samus/rom_tables/animation.rs::decode_through

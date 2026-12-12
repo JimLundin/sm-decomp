@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/intro_missiles/observe.rs::recorded_flight_and_stock_changes_report_events_even_with_stationary_scene_clocks

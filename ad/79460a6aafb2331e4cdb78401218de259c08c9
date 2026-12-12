@@ -1,0 +1,1 @@
+rust lint crates/clean/player/tests/samus_intro_entry_vectors.rs::the_state_round_trips_through_serde

@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/index/tests.rs::shared_fixtures_have_one_valid_declaration_per_provider

@@ -1,0 +1,1 @@
+rust lint crates/import/src/world/tests.rs::a_room_with_mounted_vents_is_entered_only_by_the_shafts_entry_rule

@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/zebes.rs::assert_checkpoint_holds_the_admitted_picture

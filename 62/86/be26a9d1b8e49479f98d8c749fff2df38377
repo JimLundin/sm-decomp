@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/movement/tests.rs::malformed_or_unterminated_roster_is_a_data_failure

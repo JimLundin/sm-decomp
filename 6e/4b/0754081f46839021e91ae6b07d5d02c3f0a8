@@ -1,0 +1,1 @@
+rust lint crates/import/src/enemy/tests.rs::a_species_header_decodes_each_field_at_its_offset

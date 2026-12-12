@@ -1,0 +1,1 @@
+rust lint crates/clean/hud/tests/interface_hud_persistence.rs::generic_grid_retains_copy_full_extents_and_outside_behavior

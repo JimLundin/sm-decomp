@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/played/ridley_picture.rs::State.write_ordinary_sprites

@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/audio/import_witness.rs::opening_ceres_rom_content_matches_resident_observations

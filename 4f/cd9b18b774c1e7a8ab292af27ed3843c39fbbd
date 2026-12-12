@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/tests/weapons.rs::callback_suppressed_outside_and_oversized_spans_refuse_before_any_publication

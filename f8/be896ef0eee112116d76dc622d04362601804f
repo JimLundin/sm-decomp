@@ -1,0 +1,1 @@
+rust lint crates/clean/player/tests/samus_health_vectors.rs::integration_admission_metadata_is_not_model_coverage

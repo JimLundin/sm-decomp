@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/played/arrival.rs::room_effects_initialized

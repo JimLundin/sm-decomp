@@ -1,0 +1,1 @@
+rust lint crates/import/src/room/tests.rs::the_room_map_gives_dense_ids_in_load_order

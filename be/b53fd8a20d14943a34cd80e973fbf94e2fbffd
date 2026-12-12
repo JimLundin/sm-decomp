@@ -1,0 +1,1 @@
+rust lint crates/verify/src/bin/replay/map/tests.rs::command_queries_round_trip_typed_contracts_and_reviewed_requirements

@@ -1,0 +1,1 @@
+rust lint crates/clean/save_files/tests/vectors/sha256.rs::digest_of_abc_is_the_standard_one

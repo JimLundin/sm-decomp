@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/played/front_end/cartridge.rs::LiveAnswers as SaveMemory.last_chosen

@@ -1,0 +1,1 @@
+rust lint crates/verify/src/tests/content.rs::every_selectable_pose_has_a_unique_valid_clip

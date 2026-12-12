@@ -1,0 +1,1 @@
+rust lint crates/clean/player/tests/samus_movement_vectors.rs::distance_tables_refuse_unknown_or_missing_values

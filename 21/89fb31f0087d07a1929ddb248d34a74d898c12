@@ -1,0 +1,1 @@
+rust lint crates/clean/hud/tests/interface_hud_persistence.rs::a_begun_countdown_round_trips_and_its_parts_keep_their_ranges

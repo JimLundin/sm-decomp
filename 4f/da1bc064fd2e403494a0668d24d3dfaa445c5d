@@ -1,0 +1,1 @@
+rust lint crates/clean/player/tests/samus_movement_vectors.rs::every_firing_direction_is_published_and_checkpointed_unchanged

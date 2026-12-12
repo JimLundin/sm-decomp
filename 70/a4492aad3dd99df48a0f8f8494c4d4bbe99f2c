@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/index/tests.rs::public_recipe_cannot_borrow_undeclared_inputs_or_start_at_its_end

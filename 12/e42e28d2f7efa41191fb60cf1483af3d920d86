@@ -1,0 +1,1 @@
+rust lint crates/verify/src/bin/replay/map/tests.rs::missing_duplicate_unknown_and_conflicting_mappings_fail_closed

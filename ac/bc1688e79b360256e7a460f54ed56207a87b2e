@@ -1,0 +1,1 @@
+rust lint crates/clean/save_files/tests/vectors/main.rs::an_arbitrary_image_round_trips_byte_for_byte

@@ -1,0 +1,1 @@
+rust lint crates/clean/tilemap/tests/world_blocks_vectors/main.rs::imported_timing_uses_frames_with_the_content_bound

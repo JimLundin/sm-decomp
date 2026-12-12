@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/tests/continuation.rs::selected_camera_requires_state_at_admission

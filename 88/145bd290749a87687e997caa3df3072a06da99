@@ -1,0 +1,1 @@
+rust lint crates/game/src/exact/save_files/tests.rs::recognized_and_opaque_supply_words_round_trip

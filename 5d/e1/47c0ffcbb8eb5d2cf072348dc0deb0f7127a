@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/tests/continuation.rs::animation_carries_hold_through_restore_and_missing_clip_refuses_without_advancing

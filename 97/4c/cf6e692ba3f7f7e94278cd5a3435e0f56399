@@ -1,0 +1,1 @@
+rust lint crates/canonical/tests/codec.rs::every_form_of_a_state_encodes_by_the_rules_and_decodes_back

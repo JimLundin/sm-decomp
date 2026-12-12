@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/played/platform/tests.rs::a_lag_nmi_keeps_the_previous_read

@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/sprite_budget.rs::NmiBatch.reaches_the_table_end

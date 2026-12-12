@@ -1,0 +1,1 @@
+rust lint crates/import/src/compression/tests.rs::word_fill_alternates_and_may_end_on_the_first_byte

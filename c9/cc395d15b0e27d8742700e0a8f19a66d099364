@@ -1,0 +1,1 @@
+rust lint crates/clean/effects/tests/world_palette_effects_vectors.rs::content_that_breaks_a_bound_cannot_be_built

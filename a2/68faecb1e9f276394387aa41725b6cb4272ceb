@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/played/arrival/tests.rs::the_preparation_draws_the_random_number_once_and_its_own_waits_count_as_finished_frames

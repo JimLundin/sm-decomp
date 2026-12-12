@@ -1,0 +1,1 @@
+rust lint crates/clean/tilemap/src/rules/tests.rs::each_rule_table_names_every_member_of_its_enum_once

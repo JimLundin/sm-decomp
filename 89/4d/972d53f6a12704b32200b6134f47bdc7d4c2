@@ -1,0 +1,1 @@
+rust lint crates/oracle_record/src/codec/tests.rs::short_and_long_bytes_are_refused

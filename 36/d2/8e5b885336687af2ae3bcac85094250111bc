@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/played/intro/tests.rs::room_play_sees_the_start_and_the_last_visible_frame

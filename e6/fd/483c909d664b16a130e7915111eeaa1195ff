@@ -1,0 +1,1 @@
+rust lint crates/import/src/samus/rom_tables/tests.rs::every_movement_type_round_trips_and_1c_is_an_error

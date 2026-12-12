@@ -1,0 +1,1 @@
+rust lint crates/game/src/exact/save_files/tests.rs::packed_maps_project_selected_cells_in_order_without_ceres

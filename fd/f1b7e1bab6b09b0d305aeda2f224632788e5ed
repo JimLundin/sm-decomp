@@ -1,0 +1,1 @@
+rust lint crates/import/src/spritemap/tests.rs::an_entry_decodes_its_offsets_size_and_attributes

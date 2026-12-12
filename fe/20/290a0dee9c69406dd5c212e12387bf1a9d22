@@ -1,0 +1,1 @@
+rust lint crates/clean/player/tests/samus_appearance_vectors/hurt_vectors.rs::the_drawn_energy_restores_only_in_range

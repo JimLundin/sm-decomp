@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/tests.rs::admitted_screen_pose_still_refuses_a_moving_elevator

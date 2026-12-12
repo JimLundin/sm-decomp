@@ -1,0 +1,1 @@
+rust lint crates/oracle/src/ladder/tests.rs::nearest_is_the_latest_rung_at_or_before

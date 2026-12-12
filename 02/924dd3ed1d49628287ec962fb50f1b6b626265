@@ -1,0 +1,1 @@
+rust lint crates/oracle/src/cli/requests.rs::CorpusRequest.parse

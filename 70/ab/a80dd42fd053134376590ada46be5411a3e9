@@ -1,0 +1,1 @@
+rust lint crates/clean/session/tests/run_progress_checkpoint.rs::the_whole_progress_checkpoints_in_deterministic_order

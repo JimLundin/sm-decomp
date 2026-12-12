@@ -1,0 +1,1 @@
+rust lint crates/data/src/assets/registry/tests.rs::stable_names_resolve_to_unique_dense_keys

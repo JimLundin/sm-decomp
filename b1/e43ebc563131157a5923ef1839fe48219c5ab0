@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/tests.rs::unknown_movement_pose_refuses_without_committing

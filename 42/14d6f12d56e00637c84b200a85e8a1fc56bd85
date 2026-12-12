@@ -1,0 +1,1 @@
+rust lint crates/import/src/rom/tests.rs::long_pointers_round_trip

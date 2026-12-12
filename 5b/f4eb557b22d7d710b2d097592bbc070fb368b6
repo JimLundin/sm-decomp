@@ -1,0 +1,1 @@
+rust lint crates/verify/tests/shaft_effect_oam.rs::first_smoke_picture_matches_the_prepared_and_published_oam_prefix

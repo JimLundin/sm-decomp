@@ -1,0 +1,1 @@
+rust lint crates/game/src/production/sprite_budget/tests.rs::a_draw_at_the_reach_is_refused

@@ -1,0 +1,1 @@
+rust lint crates/verify/src/tests/content.rs::all_room_versions_decode

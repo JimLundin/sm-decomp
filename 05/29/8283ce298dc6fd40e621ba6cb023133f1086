@@ -1,0 +1,1 @@
+rust lint crates/clean/scenes/src/arrival/state.rs::u8 as From.from

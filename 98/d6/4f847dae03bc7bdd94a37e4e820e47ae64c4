@@ -1,0 +1,1 @@
+rust lint crates/clean/tilemap/tests/world_blocks_saved.rs::a_full_pool_reuses_the_ended_scripts_place_on_the_next_frame_after_restore

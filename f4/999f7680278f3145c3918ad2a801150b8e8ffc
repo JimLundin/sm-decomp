@@ -1,0 +1,1 @@
+rust lint crates/verify/src/replay/index/tests.rs::selections_take_every_case_and_refuse_empty_duplicate_or_unknown_ones
