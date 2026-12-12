@@ -22,12 +22,12 @@ from sm_tools.cleanroom.core.box_relay import (
     betas,
 )
 from sm_tools.cleanroom.shell.box_relay import (
+    Server,
     auth_of,
     command,
     orphaned,
     refusal,
     relay_for,
-    Server,
     relay_server,
     scan_files,
 )

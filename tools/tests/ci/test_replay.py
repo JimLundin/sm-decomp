@@ -162,7 +162,7 @@ def fake_transition(
     log: Path, monkeypatch: pytest.MonkeyPatch, transition_status: int
 ) -> None:
     def transition(_root: Path) -> int:
-        with log.open("a") as written:
+        with log.open("a", encoding="utf-8") as written:
             _ = written.write(f"{TRANSITION_CALL}\n")
         return transition_status
 
