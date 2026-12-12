@@ -2,13 +2,13 @@ import hashlib
 from itertools import starmap
 lazy from collections.abc import Sequence
 
-import pytest
 from std.collections import FrozenList
+from std.result import Err, Ok
+from std.runtime import run
 
 from sm_tools.ci.core.check_replay_transition import (
     Disposition,
     HistoricalClaim,
-    InvalidTransitionError,
     PriorClaims,
     Snapshot,
     Transition,
@@ -78,39 +78,38 @@ def baseline(*, boundary: bool = False) -> FrozenList[BaselineCase]:
     ))
 
 
+def refused(
+    claims: PriorClaims, ledger: Transition, cases: Sequence[BaselineCase]
+) -> bool:
+    return isinstance(run(validate(claims, ledger, cases)), Err)
+
+
 def test_zero_floor_still_requires_a_disposition() -> None:
-    assert validate(prior(), transition(claims()), baseline()) == 2
-    with pytest.raises(InvalidTransitionError):
-        _ = validate(prior(), transition(claims()[:1]), baseline())
+    assert run(validate(prior(), transition(claims()), baseline())) == Ok(2)
+    assert refused(prior(), transition(claims()[:1]), baseline())
 
 
 def test_unsupported_is_not_replacement_behaviour_proof() -> None:
-    with pytest.raises(InvalidTransitionError):
-        _ = validate(prior(), transition(claims()), baseline(boundary=True))
+    assert refused(prior(), transition(claims()), baseline(boundary=True))
 
 
 def test_retirement_requires_an_explicit_loss() -> None:
     retired = [claim("first", 4, "retired"), claim("second", 0)]
-    with pytest.raises(InvalidTransitionError):
-        _ = validate(prior(), transition(retired), baseline())
+    assert refused(prior(), transition(retired), baseline())
     disclosed = [
         claim("first", 4, "retired", ("former complete-row coverage",)),
         claim("second", 0),
     ]
-    assert validate(prior(), transition(disclosed), baseline()) == 2
+    assert run(validate(prior(), transition(disclosed), baseline())) == Ok(2)
 
 
 def test_duplicate_and_modified_history_are_rejected() -> None:
-    with pytest.raises(InvalidTransitionError):
-        _ = validate(
-            prior(), transition([*claims(), claim("first", 4)]), baseline()
-        )
-    with pytest.raises(InvalidTransitionError):
-        _ = validate(
-            prior(),
-            transition([claim("first", 3), claim("second", 0)]),
-            baseline(),
-        )
+    assert refused(
+        prior(), transition([*claims(), claim("first", 4)]), baseline()
+    )
+    assert refused(
+        prior(), transition([claim("first", 3), claim("second", 0)]), baseline()
+    )
 
 
 def test_ledger_rejects_boolean_as_historical_count() -> None:
