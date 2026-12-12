@@ -2,7 +2,13 @@ import re
 from dataclasses import dataclass
 lazy from collections.abc import Mapping, Sequence
 
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    grouped,
+    tally,
+)
 lazy from std.collections import OrderedSet
 
 from sm_tools.oracle.core.scenario_seeds import SCENARIOS, planned_words
@@ -120,25 +126,34 @@ def seed_name(index: int) -> str:
     return f"{index:04d}"
 
 
+def seed_of(given: tuple[str, int, TableSeed]) -> Seed:
+    capture, index, _ = given
+    return capture, index
+
+
+def capture_of(given: tuple[str, int, TableSeed]) -> str:
+    capture, _, _ = given
+    return capture
+
+
 def indexed_seeds(
     seeds: Sequence[tuple[str, int, TableSeed]],
 ) -> FrozenOrderedDict[str, FrozenOrderedDict[int, TableSeed]]:
-    seen: dict[Seed, None] = {}
-    for name, index, _ in seeds:
-        if (name, index) in seen:
-            message = f"capture {name}: seed {index} given twice"
-            raise ValueError(message)
-        _ = seen.setdefault((name, index))
+    counts = tally(map(seed_of, seeds))
+    twice = next((seed for seed, count in counts.items() if count > 1), None)
+    if twice is not None:
+        name, index = twice
+        message = f"capture {name}: seed {index} given twice"
+        raise ValueError(message)
+    by_capture = grouped(seeds, by=capture_of)
     return FrozenOrderedDict(
         (
             name,
             FrozenOrderedDict(
-                (index, seed)
-                for capture, index, seed in seeds
-                if capture == name
+                (index, seed) for _, index, seed in by_capture.get(name, ())
             ),
         )
-        for name in sorted(FrozenOrderedSet(name for name, _, _ in seeds))
+        for name in sorted(by_capture)
     )
 
 
@@ -314,14 +329,15 @@ def derivations(
     )
 
 
+def window_of(cut: Cut) -> tuple[str, int]:
+    return cut.movie, cut.rung
+
+
 def window_order(found: Sequence[Cut]) -> FrozenList[Window]:
-    grouped: dict[tuple[str, int], list[Cut]] = {}
-    for cut in found:
-        grouped.setdefault((cut.movie, cut.rung), []).append(cut)
-    order = sorted(grouped.items(), key=window_reach, reverse=True)
+    windows = grouped(found, by=window_of)
+    order = sorted(windows.items(), key=window_reach, reverse=True)
     return FrozenList(
-        Window(movie, rung, FrozenList(window_cuts))
-        for (movie, rung), window_cuts in order
+        Window(movie, rung, window_cuts) for (movie, rung), window_cuts in order
     )
 
 
