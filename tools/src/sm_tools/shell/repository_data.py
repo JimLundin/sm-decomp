@@ -25,12 +25,18 @@ class RepositoryDataError(ValueError):
         super().__init__(message)
 
 
-def read[Document](path: Path, schema: type[Document]) -> Document:
+def decoded[Document](
+    name: object, data: bytes, schema: type[Document]
+) -> Document:
     try:
-        return msgspec.toml.decode(path.read_bytes(), type=schema, strict=True)
+        return msgspec.toml.decode(data, type=schema, strict=True)
     except (UnicodeError, msgspec.DecodeError) as error:
-        message = f"{path}: {error}"
+        message = f"{name}: {error}"
         raise RepositoryDataError(message) from error
+
+
+def read[Document](path: Path, schema: type[Document]) -> Document:
+    return decoded(path, path.read_bytes(), schema)
 
 
 def unique_ids(path: Path, ids: Iterable[str]) -> None:
@@ -118,9 +124,13 @@ def model_crate(model: Model) -> str:
 def model_crates(path: Path) -> FrozenOrderedDict[str, str]:
     if not path.is_file():
         return FrozenOrderedDict()
+    return plan_crates(path, path.read_bytes())
+
+
+def plan_crates(name: object, data: bytes) -> FrozenOrderedDict[str, str]:
     return FrozenOrderedDict(
         (model_name(model), model_crate(model))
-        for model in read(path, Domains).get("model", [])
+        for model in decoded(name, data, Domains).get("model", [])
     )
 
 

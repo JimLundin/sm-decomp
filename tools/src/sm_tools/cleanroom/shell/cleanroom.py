@@ -5,8 +5,13 @@ lazy from collections.abc import Sequence
 
 import msgspec
 
+from sm_tools.cleanroom.core.export import export_args
 from sm_tools.cleanroom.core.lexicon import Plain, lines
 from sm_tools.cleanroom.core.scan import report, scan
+from sm_tools.cleanroom.shell import importing
+from sm_tools.cleanroom.shell import run as run_session
+from sm_tools.cleanroom.shell.export import write
+from sm_tools.cleanroom.shell.launch import launch
 from sm_tools.cleanroom.shell.rules import (
     LEXICON,
     UnreadableError,
@@ -20,7 +25,12 @@ from sm_tools.repository.core import rust
 
 SALT_BYTES = 8
 USAGE = (
-    "usage: cleanroom lexicon LOGS_DIR... -- ROUTES\n"
+    "usage: cleanroom export [--commit COMMIT] [--review] DOMAIN BRIEF\n"
+    "       cleanroom launch [--commit COMMIT] [--review] DOMAIN BRIEF\n"
+    "       cleanroom run NAME [BRIEF]\n"
+    "       cleanroom run --probe NAME\n"
+    "       cleanroom import NAME\n"
+    "       cleanroom lexicon LOGS_DIR... -- ROUTES\n"
     "       cleanroom check [ROOT]\n"
     "       cleanroom scan [--lexicon DIR] PATH..."
 )
@@ -85,8 +95,54 @@ def run_scan(lexicon: Path, paths: Sequence[str]) -> tuple[str, bool]:
     return report(found), bool(found)
 
 
+def run_export(args: Sequence[str]) -> tuple[str, bool]:
+    export, brief = parsed(export_args(args))
+    return write(export, Path(brief)), False
+
+
+def run_launch(args: Sequence[str]) -> tuple[str, bool]:
+    export, brief = parsed(export_args(args))
+    return launch(export, Path(brief))
+
+
+def parsed[Value](found: Value | None) -> Value:
+    if found is None:
+        raise ValueError(USAGE)
+    return found
+
+
+def run_lane(args: Sequence[str]) -> tuple[str, bool]:
+    match list(args):
+        case ["--probe", name]:
+            return run_session.probe(name)
+        case [name, *brief] if len(brief) <= 1 and not name.startswith("--"):
+            return run_session.run(name, next((Path(b) for b in brief), None))
+        case _:
+            raise ValueError(USAGE)
+
+
+def session(args: Sequence[str]) -> tuple[str, bool]:
+    match list(args):
+        case ["export", *rest]:
+            return run_export(rest)
+        case ["launch", *rest]:
+            return run_launch(rest)
+        case ["run", *rest]:
+            return run_lane(rest)
+        case ["import", name]:
+            return importing.run(name)
+        case ["--relay-names", lane]:
+            return run_session.names(
+                sys.stdin.buffer.read(), Path(), Path(lane)
+            )
+        case _:
+            raise ValueError(USAGE)
+
+
 def run(args: Sequence[str], *, salt: str | None = None) -> tuple[str, bool]:
     match list(args):
+        case ["export" | "launch" | "run" | "import" | "--relay-names", *_]:
+            return session(args)
         case ["check"]:
             return run_check(Path())
         case ["check", root] if not root.startswith("--"):

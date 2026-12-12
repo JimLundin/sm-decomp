@@ -1,6 +1,7 @@
 import subprocess
+from contextlib import contextmanager
 from dataclasses import dataclass
-lazy from collections.abc import Mapping, Sequence
+lazy from collections.abc import Generator, Mapping, Sequence
 lazy from pathlib import Path
 
 
@@ -56,3 +57,33 @@ def checked(
 def logged(command: Sequence[str], log: Path) -> int:
     with log.open("wb") as output:
         return subprocess.run(command, stdout=output, check=False).returncode
+
+
+def inherited(command: Sequence[str]) -> int:
+    return subprocess.run(command, check=False).returncode
+
+
+def redirected(
+    command: Sequence[str], stdin: Path, stdout: Path, log: Path
+) -> int:
+    with (
+        stdin.open("rb") as source,
+        stdout.open("wb") as output,
+        log.open("wb") as errors,
+    ):
+        return subprocess.run(
+            command, stdin=source, stdout=output, stderr=errors, check=False
+        ).returncode
+
+
+@contextmanager
+def running(command: Sequence[str], log: Path) -> Generator[None]:
+    with log.open("wb") as errors:
+        child = subprocess.Popen(
+            command, stdin=subprocess.DEVNULL, stderr=errors
+        )
+    try:
+        yield
+    finally:
+        child.kill()
+        _ = child.wait()

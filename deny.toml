@@ -17,17 +17,17 @@ all-features = true
 wildcards = "allow"
 multiple-versions = "allow"
 deny = [
-  { crate = "serde_json", wrappers = ["tools"], reason = "JSON is a tooling boundary" },
+  { crate = "serde_json", wrappers = [], reason = "JSON is a tooling boundary" },
   # The engine.
   { crate = "data", wrappers = ["import", "game", "app", "oracle", "verify"], reason = "crates/README.md: only these crates depend on data" },
   { crate = "game", wrappers = ["app", "verify"], reason = "rule 2: nothing below app or verify depends on game" },
   # Only the importer knows the ROM's layout: game and data never reach it.
-  { crate = "import", wrappers = ["verify", "tools"], reason = "rule 2: game, data and app do not depend on import" },
+  { crate = "import", wrappers = ["verify"], reason = "rule 2: game, data and app do not depend on import" },
   # Verification and the oracle: no engine crate reaches them (rule 1); oracle depends only on
   # data and its record types (rule 3).
-  { crate = "oracle", wrappers = ["tools"], reason = "rule 1: engine crates don't depend on oracle" },
+  { crate = "oracle", wrappers = [], reason = "rule 1: engine crates don't depend on oracle" },
   { crate = "oracle_record", wrappers = ["oracle", "verify"], reason = "rule 3: the record types are the oracle's and the verifier's" },
-  { crate = "verify", wrappers = ["tools"], reason = "rule 1: engine crates don't depend on verify" },
+  { crate = "verify", wrappers = [], reason = "rule 1: engine crates don't depend on verify" },
   { crate = "canonical", wrappers = ["data", "import", "game", "verify"], reason = "crates/README.md: the codec's users" },
   # The clean crates: each model's callers are listed below. A model depends on `types` and on
   # a model whose types it reads; `data` and `import` depend on a model whose content they hold.

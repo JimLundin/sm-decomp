@@ -59,12 +59,6 @@ def is_data(top: str, file: PurePosixPath) -> bool:
     return top in DATA_ROOTS or "vectors" in file.parts
 
 
-def is_tooling(top: str, crate: Package | None) -> bool:
-    return top in TOOLING_ROOTS or (
-        crate is not None and crate.path == "crates/tools"
-    )
-
-
 def is_source(file: PurePosixPath, crate: Package | None) -> bool:
     return (
         crate is not None
@@ -82,7 +76,7 @@ def role(path: str, crate: Package | None, test_targets: Sequence[str]) -> Role:
         return "doc"
     if is_data(top, file):
         return "data"
-    if is_tooling(top, crate):
+    if top in TOOLING_ROOTS:
         return "tooling"
     if is_source(file, crate):
         return "src"
