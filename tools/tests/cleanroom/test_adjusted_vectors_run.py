@@ -7,9 +7,10 @@ from checks.runtime.process import run as run_process
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.decode import decoded_json
 lazy from checks.runtime.process import ProcessResult
+lazy from std.result import Result
 
 from sm_tools.cleanroom.core.adjusted_vectors_run import (
-    CannotProbeError,
+    CannotProbe,
     Owners,
     Proven,
     Unadjusted,
@@ -20,6 +21,7 @@ from sm_tools.cleanroom.core.adjusted_vectors_run import (
 )
 from sm_tools.cleanroom.shell import adjusted_vectors_run as shell
 from sm_tools.cleanroom.shell.adjusted_vectors_run import (
+    CannotProbeError,
     TomlTable,
     candidates,
     check_domain_owners,
@@ -342,8 +344,12 @@ def test_a_failed_baseline_or_a_runner_error_refuses() -> None:
         _ = prove(text, ("Step",), STEP_OWNERS, never_passes)
 
 
+def answer(found: Result[bool, CannotProbe]) -> bool | CannotProbe:
+    return found.merged().value
+
+
 def test_exact_selection_requires_one_named_nonignored_completed_test() -> None:
-    assert completed_test(GOOD, 0, 101, "direct")
+    assert answer(completed_test(GOOD, 0, 101, "direct")) is True
     failed = (
         GOOD
         .replace(b"... ok", b"... FAILED")
@@ -351,7 +357,7 @@ def test_exact_selection_requires_one_named_nonignored_completed_test() -> None:
         .replace(b"1 passed", b"0 passed")
         .replace(b"0 failed", b"1 failed")
     )
-    assert not completed_test(failed, 101, 101, "direct")
+    assert answer(completed_test(failed, 101, 101, "direct")) is False
     for output in (
         GOOD.replace(b"direct", b"wrong"),
         GOOD
@@ -363,8 +369,8 @@ def test_exact_selection_requires_one_named_nonignored_completed_test() -> None:
         ),
         GOOD.replace(b"test direct ... ok\n", b""),
     ):
-        with pytest.raises(CannotProbeError):
-            _ = completed_test(output, 0, 101, "direct")
+        refused = answer(completed_test(output, 0, 101, "direct"))
+        assert isinstance(refused, CannotProbe)
 
 
 def patch_runner(
@@ -683,8 +689,9 @@ def test_ownership_metadata_is_required_only_when_adjusted_candidates_exist() ->
 
 def test_completed_nonempty_test_results_are_the_only_model_answers() -> None:
     for failure_code in (1, 101):
-        assert completed_test(PASSED, 0, failure_code)
-        assert not completed_test(FAILED, failure_code, failure_code)
+        assert answer(completed_test(PASSED, 0, failure_code)) is True
+        failed = completed_test(FAILED, failure_code, failure_code)
+        assert answer(failed) is False
         for code, output in (
             (126, FAILED),
             (2, FAILED),
@@ -707,8 +714,8 @@ def test_completed_nonempty_test_results_are_the_only_model_answers() -> None:
                 ),
             ),
         ):
-            with pytest.raises(CannotProbeError):
-                _ = completed_test(output, code, failure_code)
+            found = answer(completed_test(output, code, failure_code))
+            assert isinstance(found, CannotProbe)
 
 
 def test_reference_only_crash_or_launch_failure_cannot_prove_a_parameter(

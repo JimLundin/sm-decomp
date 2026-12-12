@@ -5,14 +5,26 @@ import re
 import sys
 import tomllib
 from concurrent.futures import ProcessPoolExecutor
+from dataclasses import dataclass
 from datetime import date, datetime, time
+from functools import partial
 from pathlib import Path
 from typing import Annotated, NotRequired, TypedDict, cast
 lazy from collections.abc import Callable, Mapping, Sequence
 
+import std.runtime
 from pydantic import Field
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    tally,
+)
 from std.decode import validated
+from std.effect import threaded
+from std.result import Err, Ok
+lazy from std.effect import Effect
+lazy from std.result import Result
 
 from sm_tools.cleanroom.core.adjusted_vectors_run import (
     CLEAN_CRATES,
@@ -26,10 +38,12 @@ from sm_tools.cleanroom.core.adjusted_vectors_run import (
     USAGE,
     VECTOR_FILE,
     VECTORS,
+    Answer,
     Candidate,
-    CannotProbeError,
+    CannotProbe,
     Domain,
     Owners,
+    Probes,
     RunProbe,
     Verdict,
     Verdicts,
@@ -39,8 +53,8 @@ from sm_tools.cleanroom.core.adjusted_vectors_run import (
     owners_line,
     parameter_entries,
     report,
-    step,
     test_command,
+    verdicts,
     without_vector_file,
 )
 from sm_tools.core.engine_runner import BuildContext, BuildRequest, CargoTarget
@@ -66,6 +80,23 @@ type TomlValue = (
     | list[TomlValue]
 )
 type TomlTable = dict[str, TomlValue]
+
+
+class CannotProbeError(Exception):
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+
+
+def held[T](found: Result[T, CannotProbe]) -> T:
+    match found:
+        case Ok(value):
+            return value
+        case Err(refusal):
+            raise CannotProbeError(refusal.reason)
+
+
+def refusal(error: CannotProbeError) -> CannotProbe:
+    return CannotProbe(str(error))
 
 
 @functools.lru_cache(maxsize=2)
@@ -330,30 +361,39 @@ def probe_test(document: Reviewed | None, domain: str, text: str) -> str | None:
     return selected
 
 
+@dataclass(frozen=True, slots=True)
+class VectorFileProbes:
+    text: str
+    run: Callable[[str], bool]
+
+    def answer(self, request: RunProbe) -> Effect[Answer, CannotProbe]:
+        ran = partial(self.ran, request)
+        return threaded(ran, catch=CannotProbeError).failing_as(refusal)
+
+    def ran(self, request: RunProbe) -> Answer:
+        candidate = request.candidate
+        probed = (
+            probe(
+                self.text,
+                candidate,
+                keep_rules=request.remove_rules is None,
+                remove_rules=request.remove_rules,
+            )
+            if candidate is not None
+            else self.text
+        )
+        return Answer.PASSED if self.run(probed) else Answer.FAILED
+
+
 def prove(
     text: str,
     entries: Sequence[str],
     owners: Owners,
     run: Callable[[str], bool],
 ) -> Verdicts:
-    found_candidates = candidates(text)
-    answers: list[bool] = []
-    while isinstance(
-        found := step(found_candidates, entries, owners, FrozenList(answers)),
-        RunProbe,
-    ):
-        probed = (
-            probe(
-                text,
-                found.candidate,
-                keep_rules=found.remove_rules is None,
-                remove_rules=found.remove_rules,
-            )
-            if found.candidate is not None
-            else text
-        )
-        answers.append(run(probed))
-    return found
+    proof = verdicts(candidates(text), entries, owners)
+    probes = Probes.provides(VectorFileProbes(text, run))
+    return held(std.runtime.run(probes.provide(proof)))
 
 
 def crate_of(root: Path, domain: str) -> str:
@@ -393,8 +433,8 @@ def passes(
     except OSError as error:
         message = "the test runner could not be launched"
         raise CannotProbeError(message) from error
-    return completed_test(
-        result.stdout, result.status, LIBTEST_FAILED, selection
+    return held(
+        completed_test(result.stdout, result.status, LIBTEST_FAILED, selection)
     )
 
 
@@ -473,7 +513,7 @@ def run_domains(
                 message = f"{found.name}: the vector test fails on the committed vectors"
                 raise CannotProbeError(message)
         for found in loaded:
-            check_owners(found.candidates, found.entries, found.owners)
+            held(check_owners(found.candidates, found.entries, found.owners))
         proofs = FrozenList(
             pool.submit(
                 verdicts_of,
@@ -529,8 +569,9 @@ def build_requests(
         )
     except (OSError, TypeError, ValueError, process.CommandError) as error:
         raise CannotProbeError(str(error)) from error
+    counts = tally(requests)
     for found, request in zip(loaded, requests, strict=True):
-        if requests.count(request) > 1:
+        if counts.get(request, 0) > 1:
             message = (
                 f"{found.name}: its vector test shares the target "
                 f"{request.target.name} of {found.crate} with another domain"
@@ -604,12 +645,12 @@ def domains(root: Path) -> FrozenList[str]:
 
 def check_domain_owners(root: Path, name: str) -> None:
     found = load(root, name)
-    try:
-        check_owners(found.candidates, found.entries, found.owners)
-    except CannotProbeError as error:
-        message = f"{name}: {error}"
-        raise CannotProbeError(message) from None
-    print(owners_line(name))
+    match check_owners(found.candidates, found.entries, found.owners):
+        case Err(refused):
+            message = f"{name}: {refused.reason}"
+            raise CannotProbeError(message)
+        case Ok():
+            print(owners_line(name))
 
 
 def missing_in(root: Path, name: str) -> int:
