@@ -14,6 +14,7 @@ from sm_tools.cleanroom.core.export import (
     cleanroom_md,
     entries,
     export_args,
+    review_refusal,
     reviewed_crates,
 )
 from sm_tools.cleanroom.core.lanes import name_refusal
@@ -89,7 +90,11 @@ def test_a_source_that_reads_docs_cannot_be_left_out(tmp_path: Path) -> None:
 def test_the_crates_under_review_are_the_clean_crates_the_brief_names() -> None:
     brief = "Read crates/clean/player/src/movement.rs and crates/clean/types/src/lib.rs,\nthen crates/clean/player/tests/x.rs; not crates/vector_file/src/lib.rs, crates/clean/README or crates/clean/../game/src."
     assert list(reviewed_crates(brief)) == ["player", "types"]
-    assert not reviewed_crates("Review the change.")
+    named = reviewed_crates("Review the change.")
+    assert not named
+    assert review_refusal(Role.REVIEWER, named) is not None
+    assert review_refusal(Role.IMPLEMENTER, named) is None
+    assert review_refusal(Role.REVIEWER, reviewed_crates(brief)) is None
 
 
 def test_the_export_carries_specs_and_vector_files_but_no_note_beside_them() -> (
