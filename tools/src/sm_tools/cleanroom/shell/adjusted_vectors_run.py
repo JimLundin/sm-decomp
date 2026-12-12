@@ -11,7 +11,7 @@ from typing import Annotated, NotRequired, TypedDict, cast
 lazy from collections.abc import Callable, Mapping, Sequence
 
 import msgspec
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.cleanroom.core.adjusted_vectors_run import (
     CLEAN_CRATES,

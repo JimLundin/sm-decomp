@@ -2,7 +2,7 @@ import re
 from dataclasses import dataclass
 lazy from collections.abc import Mapping, Sequence
 
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.repository.core.markdown import link_only, parse
 

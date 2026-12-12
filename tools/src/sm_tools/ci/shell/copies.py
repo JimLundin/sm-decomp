@@ -1,6 +1,6 @@
 lazy from pathlib import Path
 
-from ordered.types import FrozenList
+from std.collections import FrozenList
 
 from sm_tools.ci.core.copies import Source, findings, origins
 from sm_tools.shell import changes

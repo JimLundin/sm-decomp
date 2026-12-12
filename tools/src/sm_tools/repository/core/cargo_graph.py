@@ -3,8 +3,8 @@ from pathlib import PurePosixPath
 lazy from collections.abc import Mapping, Sequence
 
 import msgspec
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from standards_rust.rules.cargo import relative
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 
 class EdgeKindPayload(msgspec.Struct, frozen=True):

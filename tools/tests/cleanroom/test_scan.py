@@ -1,7 +1,7 @@
 from pathlib import Path
 
 import pytest
-from ordered.types import FrozenList, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedSet
 
 from sm_tools.cleanroom.core.lexicon import (
     Lexicon,

@@ -11,7 +11,7 @@ from pathlib import Path
 lazy from collections.abc import Generator, Iterator, Mapping, Sequence
 
 from checks.runtime.git import git
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.ci.shell.mtimes import date_since
 from sm_tools.lane.core.land import LandingError, gated

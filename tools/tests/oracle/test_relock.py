@@ -1,6 +1,6 @@
 lazy from pathlib import Path
 
-from ordered.types import FrozenOrderedDict, FrozenOrderedSet
+from std.collections import FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.oracle.core.relock import (
     COUNTER_WORD,

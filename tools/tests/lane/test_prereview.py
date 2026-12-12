@@ -2,7 +2,7 @@ lazy from pathlib import Path
 
 import pytest
 from checks.runtime.git import git
-from ordered.types import FrozenList
+from std.collections import FrozenList
 
 from sm_tools.lane.core.prereview import Added, added_lines, line_findings
 from sm_tools.lane.shell.prereview import findings, run

@@ -5,7 +5,7 @@ lazy from collections.abc import Callable, Mapping, Sequence
 lazy from pathlib import Path
 
 import pytest
-from ordered.types import FrozenList
+from std.collections import FrozenList
 
 from sm_tools.ci.core.replay_data import INSTALLED, PINS, stamp
 from sm_tools.ci.core.replay_selection import shards

@@ -5,7 +5,7 @@ from enum import StrEnum
 from itertools import pairwise
 lazy from collections.abc import Iterator, Sequence
 
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.cleanroom.core.lexicon import Lexicon, lines
 

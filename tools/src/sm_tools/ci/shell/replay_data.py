@@ -11,7 +11,7 @@ import tempfile
 from pathlib import Path
 lazy from collections.abc import Callable, Mapping, Sequence
 
-from ordered.types import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict
 
 from sm_tools.ci.core.replay_data import (
     ASSET,

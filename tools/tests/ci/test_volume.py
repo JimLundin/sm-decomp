@@ -2,8 +2,8 @@ import json
 lazy from pathlib import Path
 
 import pytest
-from ordered.types import FrozenOrderedDict
 from standards_rust.rules.cargo import Package
+from std.collections import FrozenOrderedDict
 
 from sm_tools.ci.core.volume import change, counted, no_app, report
 from sm_tools.ci.shell.volume import binary, counts

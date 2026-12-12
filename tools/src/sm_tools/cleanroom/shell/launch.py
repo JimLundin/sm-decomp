@@ -3,7 +3,7 @@ from pathlib import Path
 lazy from collections.abc import Sequence
 
 import msgspec
-from ordered.types import FrozenList
+from std.collections import FrozenList
 
 from sm_tools.cleanroom.core.confine import Role, deny_rules
 from sm_tools.lane.shell.worktree import add_lane

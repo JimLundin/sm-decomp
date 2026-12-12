@@ -4,7 +4,7 @@ from itertools import accumulate
 from pathlib import PurePath
 lazy from collections.abc import Sequence
 
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 PR_TRIES = 6
 POLL_SECONDS = 15

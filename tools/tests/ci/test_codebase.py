@@ -1,7 +1,7 @@
 from collections.abc import Mapping, Sequence
 
 import msgspec
-from ordered.types import FrozenList
+from std.collections import FrozenList
 
 from sm_tools.ci.core.codebase import admitted_markdown, embedded_tree
 from sm_tools.repository.core.data import Admitted

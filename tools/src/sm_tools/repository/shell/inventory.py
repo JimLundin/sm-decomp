@@ -6,9 +6,9 @@ from pathlib import Path
 lazy from collections.abc import Sequence
 
 import msgspec
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from standards_rust.gates.rust import read_metadata
 from standards_rust.rules.cargo import relative, workspace
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 lazy from standards_rust.rules.cargo import CargoMetadata
 
 from sm_tools.lane.shell.worktree import standards
@@ -136,7 +136,7 @@ def inventory(
     return {
         "revision": revision,
         "files": tagged(paths, measured(root, scc, regular), packages, tests),
-        "packages": packages,
+        "packages": FrozenList(packages),
     }
 
 

@@ -6,7 +6,7 @@ from pathlib import Path
 lazy from collections.abc import Sequence
 
 import msgspec
-from ordered.types import FrozenList
+from std.collections import FrozenList
 
 from sm_tools.ci.core.steps import (
     LANGUAGES,

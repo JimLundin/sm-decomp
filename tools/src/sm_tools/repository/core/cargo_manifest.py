@@ -2,7 +2,7 @@ from dataclasses import dataclass
 lazy from collections.abc import Iterator, Mapping, Sequence
 
 import msgspec
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 type RawDependency = str | Mapping[str, object]
 type Dependencies = Mapping[str, RawDependency]

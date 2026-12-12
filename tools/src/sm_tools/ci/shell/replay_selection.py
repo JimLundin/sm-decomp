@@ -7,7 +7,7 @@ from pathlib import Path
 lazy from collections.abc import Callable, Mapping, Sequence
 
 from checks.runtime.git import git
-from ordered.types import FrozenList
+from std.collections import FrozenList
 
 from sm_tools.ci.core.replay_selection import (
     INDEX,

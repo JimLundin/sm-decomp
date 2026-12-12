@@ -4,7 +4,7 @@ lazy from pathlib import Path
 
 import pytest
 from checks.runtime.process import run as run_process
-from ordered.types import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict
 lazy from checks.runtime.process import ProcessResult
 
 from sm_tools.ci.core.witnesses import failures, verdict_without_output

@@ -3,7 +3,7 @@ from pathlib import Path
 lazy from collections.abc import Callable, Iterator
 
 import msgspec
-from ordered.types import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict
 
 from sm_tools.cleanroom.core import rules
 from sm_tools.cleanroom.core.lexicon import Lexicon, parse_lexicon
