@@ -1,5 +1,6 @@
-import hashlib
+from hashlib import sha256
 from itertools import starmap
+from typing import Final
 lazy from collections.abc import Sequence
 
 import pytest
@@ -15,11 +16,11 @@ from sm_tools.ci.core.check_replay_transition import (
     validate,
 )
 from sm_tools.ci.shell.check_replay_transition import checked
-lazy from sm_tools.repository.core.data import BaselineCase
+from sm_tools.repository.core.data import BaselineCase, ExpectedOutcome
 
-TEXT = "movement first 4\nmovement second 0\n"
-DIGEST = hashlib.sha256(TEXT.encode()).hexdigest()
-FLOORS = (("first", 4), ("second", 0))
+TEXT: Final = "movement first 4\nmovement second 0\n"
+DIGEST: Final = sha256(TEXT.encode()).hexdigest()
+FLOORS: Final = (("first", 4), ("second", 0))
 
 
 def prior() -> PriorClaims:
@@ -60,8 +61,8 @@ def claim(
     )
 
 
-def claims() -> list[Disposition]:
-    return list(starmap(claim, FLOORS))
+def claims() -> FrozenList[Disposition]:
+    return FrozenList(starmap(claim, FLOORS))
 
 
 def transition(entries: Sequence[Disposition]) -> Transition:
@@ -70,11 +71,13 @@ def transition(entries: Sequence[Disposition]) -> Transition:
 
 def baseline(*, boundary: bool = False) -> FrozenList[BaselineCase]:
     return FrozenList((
-        {
-            "id": "movement/case",
-            "claim": "boundary" if boundary else "behaviour",
-            "expected": {"status": "unsupported" if boundary else "pass"},
-        },
+        BaselineCase(
+            id="movement/case",
+            claim="boundary" if boundary else "behaviour",
+            expected=ExpectedOutcome(
+                status="unsupported" if boundary else "pass"
+            ),
+        ),
     ))
 
 
@@ -90,25 +93,27 @@ def test_unsupported_is_not_replacement_behaviour_proof() -> None:
 
 
 def test_retirement_requires_an_explicit_loss() -> None:
-    retired = [claim("first", 4, "retired"), claim("second", 0)]
+    retired = FrozenList((claim("first", 4, "retired"), claim("second", 0)))
     with pytest.raises(InvalidTransitionError):
         _ = validate(prior(), transition(retired), baseline())
-    disclosed = [
+    disclosed = FrozenList((
         claim("first", 4, "retired", ("former complete-row coverage",)),
         claim("second", 0),
-    ]
+    ))
     assert validate(prior(), transition(disclosed), baseline()) == 2
 
 
 def test_duplicate_and_modified_history_are_rejected() -> None:
     with pytest.raises(InvalidTransitionError):
         _ = validate(
-            prior(), transition([*claims(), claim("first", 4)]), baseline()
+            prior(),
+            transition(FrozenList((*claims(), claim("first", 4)))),
+            baseline(),
         )
     with pytest.raises(InvalidTransitionError):
         _ = validate(
             prior(),
-            transition([claim("first", 3), claim("second", 0)]),
+            transition(FrozenList((claim("first", 3), claim("second", 0)))),
             baseline(),
         )
 

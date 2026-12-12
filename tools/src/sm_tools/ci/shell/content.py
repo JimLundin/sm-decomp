@@ -42,24 +42,29 @@ def content_job(root: Path, environment: Mapping[str, str]) -> Job:
     return Job("nextest data import", FrozenList(), tests)
 
 
-def run(args: Sequence[str]) -> int:
+def run(
+    args: Sequence[str],
+    *,
+    root: Path = ROOT,
+    variables: Mapping[str, str] = os.environ,
+) -> int:
     parser = argparse.ArgumentParser(
         prog="run content",
         description="Run the content tests with pinned replay data.",
     )
     _ = parser.parse_args(args)
-    environment = dict(os.environ)
+    environment = dict(variables)
     cache = environment.get("SM_CACHE")
-    if status := check_cache(cache, ROOT):
+    if status := check_cache(cache, root):
         return status
-    rom = ROOT / environment.get("SM_ROM", "")
+    rom = root / environment.get("SM_ROM", "")
     if not rom.is_file():
-        print(no_rom(str((ROOT / (cache or "")).parent)), file=sys.stderr)
+        print(no_rom(str((root / (cache or "")).parent)), file=sys.stderr)
         return 3
     receipt = execute(
         "content",
-        (content_job(ROOT, environment),),
-        root=ROOT,
+        (content_job(root, environment),),
+        root=root,
         environment=environment,
     )
     return 0 if receipt.passed else 1

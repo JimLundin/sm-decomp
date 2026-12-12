@@ -1,23 +1,25 @@
+from typing import Final, final
 lazy from collections.abc import Sequence
 lazy from pathlib import Path
 
 import pytest
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.record import record
 
+import sm_tools.ci.shell.game_boundary
+import sm_tools.ci.shell.literals
 from sm_tools.ci.core import game_boundary, literals
 from sm_tools.ci.core.literals import MOVE, REWRITE, Key, Sighting
-from sm_tools.ci.shell import game_boundary as boundary_command
-from sm_tools.ci.shell import literals as literals_command
 from sm_tools.repository.core.rust import holds_tests
 from sm_tools.shell.process import git
 
-PRODUCTION = "crates/game/src/production/"
-PLAYED = f"{PRODUCTION}played.rs"
-NEW = f"{PRODUCTION}fade.rs"
-BRIDGE = "crates/game/src/samus_appearance_bridge/import.rs"
-NONE = FrozenOrderedSet[tuple[str, int]]()
+PRODUCTION: Final = "crates/game/src/production/"
+PLAYED: Final = f"{PRODUCTION}played.rs"
+NEW: Final = f"{PRODUCTION}fade.rs"
+BRIDGE: Final = "crates/game/src/samus_appearance_bridge/import.rs"
+NONE: Final = FrozenOrderedSet[tuple[str, int]]()
 
-DECIDING = """
+DECIDING: Final = """
 fn step(x: u8, list: &[u8]) -> u8 {
     let kept: Vec<u8> = list.to_vec();
     if x >= 128 { return 0 }
@@ -52,7 +54,7 @@ fn generic() -> Result<
 }
 """
 
-NUMBERED = """
+NUMBERED: Final = """
 impl Arrival {
     const MUSIC_WAITS: u8 = 20;
     pub const fn step(self, x: &'static str) -> [u8; 4] {
@@ -123,7 +125,7 @@ def test_the_ledger_matches_the_code_and_only_shrinks() -> None:
     )
     assert every(check(found(played=(3,)), NONE, base, base), "lower it")
     assert check(found(played=(3,)), NONE, ledger(played=1), base) == ()
-    assert every(check({}, NONE, base, base), "remove it")
+    assert every(check(FrozenOrderedDict(), NONE, base, base), "remove it")
     raised = check(found(played=(3, 9, 12)), NONE, ledger(played=3), base)
     assert every(raised, "only shrinks")
     adds = check(
@@ -134,9 +136,11 @@ def test_the_ledger_matches_the_code_and_only_shrinks() -> None:
 
 def test_the_written_ledger_counts_each_module_including_zero() -> None:
     text = game_boundary.written(found(played=(3, 9), fade=()))
-    assert boundary_command.parsed(text) == ledger(fade=0, played=2)
+    assert sm_tools.ci.shell.game_boundary.parsed(text) == ledger(
+        fade=0, played=2
+    )
     with pytest.raises(Exception, match="leaks"):
-        _ = boundary_command.parsed(
+        _ = sm_tools.ci.shell.game_boundary.parsed(
             f'["{PLAYED}"]\ndecisions = 2\nleaks = []\n'
         )
 
@@ -176,15 +180,19 @@ def seen(item: str, spelling: str, *lines: int) -> FrozenList[Sighting]:
     return FrozenList(Sighting(Key("a.rs", item, spelling), n) for n in lines)
 
 
-def listed(*rows: tuple[str, str, int]) -> FrozenOrderedDict[Key, int]:
-    return FrozenOrderedDict((Key("a.rs", i, s), n) for i, s, n in rows)
+def counted(item: str, spelling: str, count: int) -> tuple[Key, int]:
+    return Key("a.rs", item, spelling), count
+
+
+def listed(*rows: tuple[Key, int]) -> FrozenOrderedDict[Key, int]:
+    return FrozenOrderedDict(rows)
 
 
 def test_a_new_literal_fails_on_its_added_line_and_the_ledger_holds_the_rest() -> (
     None
 ):
     now = (*seen("fn a", "20", 3, 9), *seen("fn b", "7", 12))
-    held = listed(("fn a", "20", 1), ("fn b", "7", 1))
+    held = listed(counted("fn a", "20", 1), counted("fn b", "7", 1))
     added = FrozenOrderedSet((("a.rs", 9), ("a.rs", 12)))
     new = (
         f"literal: a.rs:9: `20` in `fn a` is new behaviour: {MOVE}. If the line"
@@ -195,8 +203,8 @@ def test_a_new_literal_fails_on_its_added_line_and_the_ledger_holds_the_rest() -
 
 def test_the_ledger_lowers_with_the_code_and_never_grows() -> None:
     now = seen("fn a", "20", 3)
-    grown = listed(("fn a", "20", 1), ("fn c", "5", 1))
-    at_base = listed(("fn a", "20", 1))
+    grown = listed(counted("fn a", "20", 1), counted("fn c", "5", 1))
+    at_base = listed(counted("fn a", "20", 1))
     lower = f"literal ledger: a.rs: `fn c` holds 0 `5` and the ledger lists 1: lower it; {REWRITE}"
     only = f"literal ledger: lists `5` 1 times, 0 at the base: the ledger only shrinks; {MOVE}"
     assert literals.findings(now, NONE, grown, at_base) == (lower, only)
@@ -204,9 +212,18 @@ def test_the_ledger_lowers_with_the_code_and_never_grows() -> None:
 
 
 def test_the_written_ledger_reads_back_as_its_counts() -> None:
-    counts = listed(("fn a", "20", 2), ("fn a", "7", 1), ("fn b", "7", 1))
+    counts = listed(
+        counted("fn a", "20", 2),
+        counted("fn a", "7", 1),
+        counted("fn b", "7", 1),
+    )
     assert '"fn a" = { "20" = 2, "7" = 1 }' in literals.written(counts)
-    rows = {"a.rs": {"fn a": {"20": 2, "7": 1}, "fn b": {"7": 1}}}
+    rows = FrozenOrderedDict({
+        "a.rs": FrozenOrderedDict({
+            "fn a": FrozenOrderedDict({"20": 2, "7": 1}),
+            "fn b": FrozenOrderedDict({"7": 1}),
+        })
+    })
     assert literals.flat(rows) == counts
 
 
@@ -225,8 +242,8 @@ def repo(tmp_path: Path) -> Path:
     _ = (tmp_path / BRIDGE).write_text("const BRANCH_SPIN: usize = 0x01;\n")
     git(str(tmp_path), "init", "-q", "-b", "main").check_returncode()
     assert (
-        literals_command.write(tmp_path)
-        == boundary_command.write(tmp_path)
+        sm_tools.ci.shell.literals.write(tmp_path)
+        == sm_tools.ci.shell.game_boundary.write(tmp_path)
         == 0
     )
     git(str(tmp_path), "add", "-A").check_returncode()
@@ -238,39 +255,56 @@ def repo(tmp_path: Path) -> Path:
 def test_an_added_bridge_literal_fails_even_after_rewriting_the_ledger(
     repo: Path,
 ) -> None:
-    check = literals_command.check
+    check = sm_tools.ci.shell.literals.check
     assert check(repo, "HEAD") == 0
     spin = "const BRANCH_SPIN: usize = 0x01;\n"
     _ = (repo / BRIDGE).write_text(
         f"{spin}const BRANCH_SCREW_ATTACK: usize = 0x15;\n"
     )
     assert check(repo, "HEAD") == 1
-    assert literals_command.write(repo) == 0
+    assert sm_tools.ci.shell.literals.write(repo) == 0
     assert check(repo, "HEAD") == 1
     _ = (repo / BRIDGE).write_text("")
     assert check(repo, "HEAD") == 1
-    assert literals_command.write(repo) == 0
+    assert sm_tools.ci.shell.literals.write(repo) == 0
     assert check(repo, "HEAD") == 0
 
 
-PLANTS = (
-    (BRIDGE, "fn spin(x: u8) -> bool { x == 0 }\n", "lines 1.", "only shrinks"),
-    (NEW, "pub fn fade() {}\n", "outside game's platform", "ledger adds"),
+@final
+@record
+class Plant:
+    path: str
+    text: str
+    first: str
+    after_write: str
+
+
+PLANTS: Final = (
+    Plant(
+        path=BRIDGE,
+        text="fn spin(x: u8) -> bool { x == 0 }\n",
+        first="lines 1.",
+        after_write="only shrinks",
+    ),
+    Plant(
+        path=NEW,
+        text="pub fn fade() {}\n",
+        first="outside game's platform",
+        after_write="ledger adds",
+    ),
 )
 
 
 @pytest.mark.parametrize("plant", PLANTS)
 def test_game_boundary_fails_on_a_plant_even_after_rewriting_the_ledger(
-    repo: Path,
-    capsys: pytest.CaptureFixture[str],
-    plant: tuple[str, str, str, str],
+    repo: Path, capsys: pytest.CaptureFixture[str], plant: Plant
 ) -> None:
-    path, text, first, after_write = plant
-    assert boundary_command.check(repo, "HEAD") == 0
+    path = plant.path
+    assert sm_tools.ci.shell.game_boundary.check(repo, "HEAD") == 0
     (repo / path).parent.mkdir(parents=True, exist_ok=True)
-    _ = (repo / path).write_text(text)
-    assert boundary_command.check(repo, "HEAD") == 1
-    assert first in capsys.readouterr().out
-    assert boundary_command.write(repo) == 0
-    assert boundary_command.check(repo, "HEAD") == 1
-    assert after_write in capsys.readouterr().out
+    _ = (repo / path).write_text(plant.text)
+    assert sm_tools.ci.shell.game_boundary.check(repo, "HEAD") == 1
+    assert plant.first in capsys.readouterr().out
+    assert sm_tools.ci.shell.game_boundary.write(repo) == 0
+    assert sm_tools.ci.shell.game_boundary.check(repo, "HEAD") == 1
+    assert plant.after_write in capsys.readouterr().out

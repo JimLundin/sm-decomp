@@ -1,85 +1,105 @@
-from collections.abc import Mapping, Sequence
+from typing import Annotated, Final, NamedTuple, final
+lazy from collections.abc import Mapping, Sequence
 
-import msgspec
-from std.collections import FrozenList
+from pydantic import Field
+from std.collections import FrozenList, FrozenOrderedDict
+from std.decode import decode_json
+from std.record import record
+from std.result import Ok
 
 from sm_tools.ci.core.codebase import admitted_markdown, embedded_tree
 from sm_tools.repository.core.data import Admitted
-from sm_tools.repository.core.files import tagged
+from sm_tools.repository.core.files import Counts, Repository, tagged
 from sm_tools.repository.core.progress import by_tag, owned
-lazy from sm_tools.repository.core.files import Counts
 
-type File = tuple[str, int, int, int, int]
+
+@final
+class File(NamedTuple):
+    language: str
+    lines: int
+    code: int
+    comments: int
+    blanks: int
+
+
 type Directory = Mapping[str, Mapping[str, File] | File]
-FIELDS = ("language", "lines", "code", "comments", "blanks")
+FIELDS: Final = FrozenList(("language", "lines", "code", "comments", "blanks"))
 
 
-class Report(msgspec.Struct, frozen=True, rename="camel"):
+@final
+@record
+class Report:
     revision: str
-    file_fields: Sequence[str]
+    file_fields: Annotated[Sequence[str], Field(alias="fileFields")]
     tree: Mapping[str, Directory | File]
 
 
 def decoded(encoded: str) -> Report:
-    return msgspec.json.decode(encoded, type=Report)
+    match decode_json(encoded, schema=Report):
+        case Ok(report):
+            return report
+        case failure:
+            raise AssertionError(failure)
 
 
 def tree(measurements: Mapping[str, tuple[str, Counts]]) -> str:
     paths = (*measurements, "uncounted")
-    return embedded_tree({
-        "files": tagged(paths, measurements, (), ()),
-        "revision": "abc",
-        "packages": FrozenList(),
-    })
+    return embedded_tree(
+        Repository(
+            files=tagged(paths, measurements, (), ()),
+            revision="abc",
+            packages=FrozenList(),
+        )
+    )
 
 
 def test_tree_encodes_directory_boundaries_and_file_metrics() -> None:
-    measurements: dict[str, tuple[str, Counts]] = {
+    measurements = FrozenOrderedDict({
         "a/nested/model.rs": (
             "Rust",
-            {"lines": 4, "code": 2, "comments": 1, "blanks": 1},
+            Counts(lines=4, code=2, comments=1, blanks=1),
         ),
-        "a/doc.md": (
-            "Markdown",
-            {"lines": 7, "code": 6, "comments": 0, "blanks": 1},
-        ),
-        "a&b/model.rs": (
-            "Rust",
-            {"lines": 6, "code": 4, "comments": 0, "blanks": 2},
-        ),
-    }
+        "a/doc.md": ("Markdown", Counts(lines=7, code=6, comments=0, blanks=1)),
+        "a&b/model.rs": ("Rust", Counts(lines=6, code=4, comments=0, blanks=2)),
+    })
     encoded = tree(measurements)
     report = decoded(encoded)
-    assert (report.revision, tuple(report.file_fields)) == ("abc", FIELDS)
-    assert report.tree == {
-        "a": {
-            "nested": {"model.rs": ("Rust", 4, 2, 1, 1)},
+    assert (report.revision, FrozenList(report.file_fields)) == ("abc", FIELDS)
+    assert report.tree == FrozenOrderedDict({
+        "a": FrozenOrderedDict({
+            "nested": FrozenOrderedDict({"model.rs": ("Rust", 4, 2, 1, 1)}),
             "doc.md": ("Markdown", 7, 6, 0, 1),
-        },
-        "a&b": {"model.rs": ("Rust", 6, 4, 0, 2)},
-    }
-    assert tree(dict(reversed(measurements.items()))) == encoded
+        }),
+        "a&b": FrozenOrderedDict({"model.rs": ("Rust", 6, 4, 0, 2)}),
+    })
+    assert tree(FrozenOrderedDict(reversed(measurements.items()))) == encoded
 
 
 def test_embedding_does_not_let_a_name_end_the_script_element() -> None:
-    encoded = tree({
-        "name<": (
-            "</script>",
-            {"lines": 0, "code": 0, "comments": 0, "blanks": 0},
-        )
-    })
+    encoded = tree(
+        FrozenOrderedDict({
+            "name<": (
+                "</script>",
+                Counts(lines=0, code=0, comments=0, blanks=0),
+            )
+        })
+    )
     assert "<" not in encoded
     report = decoded(encoded)
-    assert (report.revision, tuple(report.file_fields)) == ("abc", FIELDS)
-    assert report.tree == {"name<": ("</script>", 0, 0, 0, 0)}
+    assert (report.revision, FrozenList(report.file_fields)) == ("abc", FIELDS)
+    assert report.tree == FrozenOrderedDict({
+        "name<": ("</script>", 0, 0, 0, 0)
+    })
 
 
 def test_admitted_items_render_under_their_linked_issue() -> None:
     markdown = admitted_markdown(
-        owned([
-            Admitted("borrowed", "lag", [1049]),
-            Admitted("seed-held", "the language", [1153]),
-        ])
+        owned(
+            FrozenList((
+                Admitted("borrowed", "lag", FrozenList((1049,))),
+                Admitted("seed-held", "the language", FrozenList((1153,))),
+            ))
+        )
     )
 
     assert (
@@ -91,10 +111,10 @@ def test_admitted_items_render_under_their_linked_issue() -> None:
 
 
 def test_masked_fields_render_under_their_issue_or_domain_tag() -> None:
-    admitted = [
-        Admitted("masked", "OAM: the caret", tags=["E1"]),
-        Admitted("masked", "the random draw during lag", [1049]),
-    ]
+    admitted = FrozenList((
+        Admitted("masked", "OAM: the caret", tags=FrozenList(("E1",))),
+        Admitted("masked", "the random draw during lag", FrozenList((1049,))),
+    ))
 
     markdown = admitted_markdown(owned(admitted), by_tag(admitted))
 

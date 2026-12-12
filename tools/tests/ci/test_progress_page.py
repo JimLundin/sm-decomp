@@ -1,6 +1,8 @@
+from typing import Final
 lazy from collections.abc import Sequence
 
 import pytest
+from std.collections import FrozenList
 
 from sm_tools.ci.core.codebase import (
     MOVIE_CELLS,
@@ -27,25 +29,29 @@ from sm_tools.shell.checkout import ROOT
 lazy from sm_tools.repository.core.data import FrameSpan
 
 
-def held(*runs: tuple[int, int]) -> list[FrameSpan]:
-    return [(seed + 1, seed + frames) for seed, frames in runs if frames]
+def held(*runs: tuple[int, int]) -> FrozenList[FrameSpan]:
+    return FrozenList(
+        (seed + 1, seed + frames) for seed, frames in runs if frames
+    )
 
 
 def test_the_movies_cells_draw_each_frame_once_in_order() -> None:
     for total in (15_196, MOVIE_CELLS, 1_000, 7):
-        following = 1
-        for cell in range(MOVIE_CELLS):
-            first, last = cell_frames(cell, total)
-            assert first == following, (total, cell)
-            following = last + 1
-        assert following == total + 1
+        cells = FrozenList(
+            cell_frames(cell, total) for cell in range(MOVIE_CELLS)
+        )
+        firsts = FrozenList(first for first, _ in cells)
+        following = FrozenList((1, *(last + 1 for _, last in cells[:-1])))
+        assert firsts == following, total
+        _, last = cells[-1]
+        assert last == total
     assert cell_frames(0, 15_196) == (1, 379)
     assert cell_frames(39, 15_196) == (14_817, 15_196)
 
 
 @pytest.mark.parametrize(
     ("frames", "total", "shown"),
-    [
+    FrozenList((
         (607, 15_196, "3.9%"),
         (5_252, 15_196, "34.5%"),
         (0, 15_196, "0.0%"),
@@ -53,7 +59,7 @@ def test_the_movies_cells_draw_each_frame_once_in_order() -> None:
         (15_195, 15_196, "99.9%"),
         (1, 15_196, "0.1%"),
         (0, 0, "0.0%"),
-    ],
+    )),
 )
 def test_percentages_round_down_to_a_tenth(
     frames: int, total: int, shown: str
@@ -80,19 +86,19 @@ def test_the_headline_draws_each_cell_as_most_of_its_frames() -> None:
 
 
 def test_the_headline_fills_only_when_the_movie_is_whole() -> None:
-    most = [(cell * 10, 6) for cell in range(40)]
+    most = FrozenList((cell * 10, 6) for cell in range(40))
     assert headline(held(*most), 400, 0) == "░" + "▓" * 39
-    fewer = [(cell * 10, 5 if cell == 3 else 6) for cell in range(40)]
+    fewer = FrozenList((cell * 10, 5 if cell == 3 else 6) for cell in range(40))
     assert headline(held(*fewer), 400, 0) == "▓▓▓░" + "▓" * 36
     assert headline(held((0, 400)), 400, 400) == "█" * 40
 
 
-def three() -> list[Stretch]:
-    return [
+def three() -> FrozenList[Stretch]:
+    return FrozenList((
         Stretch("Boot", (1, 100), 1),
         Stretch("Title", (101, 300), 2),
         Stretch("Ceres", (301, 400), 3),
-    ]
+    ))
 
 
 def from_power_on(frames: int) -> PlayedRun:
@@ -111,7 +117,7 @@ def test_only_continuous_power_on_completion_earns_a_tick() -> None:
     seeded = PlayedRun(
         "later", 0, 10, 400, RunOutcome("pass"), 0, power_on=False
     )
-    partial = table([from_power_on(150), seeded])
+    partial = table(FrozenList((from_power_on(150), seeded)))
     boot = next(row for row in partial.splitlines() if row.startswith("| Boot"))
     assert "`&nbsp;✓<br>100 / 100 (100.0%) |" in boot
     assert boot.endswith(
@@ -119,81 +125,85 @@ def test_only_continuous_power_on_completion_earns_a_tick() -> None:
     )
     assert "| **Title**<br>101 to 300 |" in partial
     assert partial.count("&nbsp;✓") == 1
-    none = table([seeded])
+    none = table(FrozenList((seeded,)))
     assert "| **Boot**<br>1 to 100 |" in none
     assert "&nbsp;✓" not in none
-    whole = table([from_power_on(400)])
+    whole = table(FrozenList((from_power_on(400),)))
     assert "**" not in whole
     assert whole.count("&nbsp;✓") == 3
 
 
 def test_a_stretch_is_drawn_where_it_lies_in_the_movie() -> None:
-    rows = table([]).splitlines()
-    places = [
+    rows = table(FrozenList()).splitlines()
+    places = FrozenList(
         place.strip().strip("`")
         for _, _, place, *_ in (
             row.split("|") for row in rows if "/issues/" in row
         )
-    ]
-    assert places == [
+    )
+    assert places == (
         "━" * 10 + "·" * 30,
         "·" * 10 + "━" * 20 + "·" * 10,
         "·" * 30 + "━" * 10,
-    ]
+    )
 
 
-def _counted(cells: Sequence[str]) -> list[str]:
-    match [cell.strip() for cell in cells]:
+def _counted(cells: Sequence[str]) -> FrozenList[str]:
+    match FrozenList(cell.strip() for cell in cells):
         case [_, _, _, power_on, *held, _, _]:
             _, _, frames = power_on.rpartition("<br>")
-            return [frames, *held]
+            return FrozenList((frames, *held))
         case _:
-            return []
+            return FrozenList()
 
 
 def counts(
     runs: Sequence[PlayedRun], admitted: Sequence[Admitted] = ()
-) -> list[list[str]]:
-    return [
+) -> FrozenList[FrozenList[str]]:
+    return FrozenList(
         _counted(row.split("|"))
         for row in table(runs, admitted).splitlines()
         if "/issues/" in row
-    ]
+    )
 
 
 def test_each_stretch_counts_overlapping_runs_once_from_any_seed() -> None:
-    runs = [
+    runs = FrozenList((
         from_power_on(50),
         PlayedRun("a", 0, 10, 100, RunOutcome("pass"), 120, power_on=False),
         PlayedRun("b", 0, 10, 120, RunOutcome("pass"), 200, power_on=False),
-    ]
-    assert counts(runs) == [
-        [*["50 / 100 (50.0%)"] * 3, "0 / 100 (0.0%)"],
-        ["0 / 200 (0.0%)", *["180 / 200 (90.0%)"] * 2, "0 / 200 (0.0%)"],
-        ["0 / 100 (0.0%)", *["20 / 100 (20.0%)"] * 2, "0 / 100 (0.0%)"],
-    ]
+    ))
+    assert counts(runs) == (
+        (*("50 / 100 (50.0%)",) * 3, "0 / 100 (0.0%)"),
+        ("0 / 200 (0.0%)", *("180 / 200 (90.0%)",) * 2, "0 / 200 (0.0%)"),
+        ("0 / 100 (0.0%)", *("20 / 100 (20.0%)",) * 2, "0 / 100 (0.0%)"),
+    )
 
 
 def test_a_stretch_held_with_borrowed_inputs_is_counted_apart() -> None:
-    runs = [from_power_on(150)]
+    runs = FrozenList((from_power_on(150),))
     none = "0 / 200 (0.0%)"
     half = "50 / 200 (25.0%)"
     _, title, _ = counts(runs)
-    assert title == [half, half, half, none]
-    _, title, _ = counts(runs, [LAG, MASKED])
-    assert title == [half, half, none, half]
-    _, title, _ = counts(runs, [MASKED])
-    assert title == [half, half, half, none]
+    assert title == (half, half, half, none)
+    _, title, _ = counts(runs, FrozenList((LAG, MASKED)))
+    assert title == (half, half, none, half)
+    _, title, _ = counts(runs, FrozenList((MASKED,)))
+    assert title == (half, half, half, none)
 
 
 @pytest.mark.parametrize(
     ("stretches", "total", "why"),
-    [
+    FrozenList((
         (three(), 401, "end at frame 400, not the milestone's 401"),
         (three()[1:], 400, "Title has frames 101 to 300, not from 1"),
-        ([*three()[:1], *three()[2:]], 400, "not from 101"),
-        ([Stretch("Back", (1, 0), 1)], 0, "Back has frames 1 to 0"),
-    ],
+        (FrozenList((*three()[:1], *three()[2:])), 400, "not from 101"),
+        (
+            FrozenList((Stretch("Back", (1, 0), 1),)),
+            0,
+            "Back has frames 1 to 0",
+        ),
+    )),
 )
 def test_the_stretches_cover_the_milestone_back_to_back(
     stretches: Sequence[Stretch], total: int, why: str
@@ -222,13 +232,18 @@ def stopped(cut: int) -> PlayedRun:
     return PlayedRun("any-power-on", 0, cut, cut - 1, outcome, 0, power_on=True)
 
 
-LAG = Admitted("borrowed", "lag", issues=[1049])
-SOUND = Admitted("borrowed", "sound replies", issues=[1049, 1050])
-MASKED = Admitted("masked", "a field", tags=["E1"])
+LAG: Final = Admitted("borrowed", "lag", issues=FrozenList((1049,)))
+SOUND: Final = Admitted(
+    "borrowed", "sound replies", issues=FrozenList((1049, 1050))
+)
+MASKED: Final = Admitted("masked", "a field", tags=FrozenList(("E1",)))
 
 
 def test_the_headline_shows_both_figures_and_each_borrowed_input() -> None:
-    page = frontier([stopped(401), from_power_on(150)], [LAG, SOUND, MASKED])
+    page = frontier(
+        FrozenList((stopped(401), from_power_on(150))),
+        FrozenList((LAG, SOUND, MASKED)),
+    )
     assert page.startswith("### Through Ceres\n\n")
     assert "- **400 of 400** cuts held from power-on\n" in page
     assert (
@@ -247,7 +262,7 @@ def test_the_headline_shows_both_figures_and_each_borrowed_input() -> None:
 
 
 def test_a_run_that_borrows_nothing_shows_the_figures_equal() -> None:
-    page = frontier([stopped(151)], [MASKED])
+    page = frontier(FrozenList((stopped(151),)), FrozenList((MASKED,)))
     assert "- **150 of 400** cuts held from power-on\n" in page
     assert "- **150 of 400** cuts held from power-on with nothing" in page
     assert (
@@ -258,8 +273,10 @@ def test_a_run_that_borrows_nothing_shows_the_figures_equal() -> None:
 
 
 def test_the_headline_without_a_stop() -> None:
-    assert "No run plays from power-on yet." in frontier([], [])
-    whole = frontier([from_power_on(400)], [])
+    assert "No run plays from power-on yet." in frontier(
+        FrozenList(), FrozenList()
+    )
+    whole = frontier(FrozenList((from_power_on(400),)), FrozenList())
     assert "holds every cut it was asked for" in whole
 
 
@@ -272,7 +289,9 @@ def test_the_committed_headline_names_the_milestone_and_its_borrowing() -> None:
     assert (
         f"**{held:,} of {progress.total:,}** cuts held from power-on\n" in page
     )
-    borrowed = [entry for entry in admitted if entry.kind == "borrowed"]
+    borrowed = FrozenList(
+        entry for entry in admitted if entry.kind == "borrowed"
+    )
     alone = 0 if borrowed else held
     assert f"**{alone:,} of {progress.total:,}** cuts held" in page
     assert page.count("\n- ") == 2 + len(borrowed)
@@ -291,50 +310,54 @@ def seeded(seed: int, frames: int) -> PlayedRun:
     )
 
 
-def spans(page: str) -> list[str]:
-    return [
+def spans(page: str) -> FrozenList[str]:
+    return FrozenList(
         span
         for _, span, *_ in (
             row.split("`") for row in page.splitlines() if "/issues/" in row
         )
-    ]
+    )
 
 
 def test_each_run_is_a_span_from_its_seed_with_its_stop_marked() -> None:
-    page = timeline([seeded(300, 50), stopped(151)])
-    assert spans(page) == [
+    page = timeline(FrozenList((seeded(300, 50), stopped(151))))
+    assert spans(page) == (
         "█" * 15 + "┃" + "·" * 24,
         "·" * 30 + "█" * 5 + "·" * 5,
-    ]
+    )
     assert "| 1 to 150 | frame 151 (unsupported: the next room) |" in page
     assert "| 301 to 350 | holds through cut 50 |" in page
 
 
 def test_the_stretches_are_bands_on_the_runs_cells() -> None:
-    band = next(row for row in timeline([]).splitlines() if "Stretches" in row)
+    band = next(
+        row for row in timeline(FrozenList()).splitlines() if "Stretches" in row
+    )
     assert f"`{'▀' * 10}{'▄' * 20}{'▀' * 10}`" in band
 
 
 def test_a_span_held_with_borrowed_inputs_is_drawn_apart_and_lists_them() -> (
     None
 ):
-    quoted = Admitted("borrowed", 'the "next" cut', issues=[1049])
-    page = timeline([seeded(300, 50)], [LAG, quoted, MASKED])
-    assert spans(page) == ["·" * 30 + "▒" * 5 + "·" * 5]
+    quoted = Admitted("borrowed", 'the "next" cut', issues=FrozenList((1049,)))
+    page = timeline(
+        FrozenList((seeded(300, 50),)), FrozenList((LAG, quoted, MASKED))
+    )
+    assert spans(page) == ("·" * 30 + "▒" * 5 + "·" * 5,)
     issues = "https://github.com/JimLundin/sm-decomp/issues"
     hover = (
         "chain from the seed at frame 300: frames 301 to 350, holds every "
         'cut through 50; borrows: lag; the \\"next\\" cut'
     )
     assert f'| [chain]({issues}/3 "{hover}") |' in page
-    alone = timeline([seeded(300, 50)], [MASKED])
+    alone = timeline(FrozenList((seeded(300, 50),)), FrozenList((MASKED,)))
     assert "borrows nothing from the records" in alone
     assert all("▒" not in span for span in spans(alone))
 
 
 def test_a_run_without_held_frames_shows_only_its_stop() -> None:
     progress = measure(
-        Milestone("M", "any", "any:1"), 400, three(), [stopped(1)]
+        Milestone("M", "any", "any:1"), 400, three(), FrozenList((stopped(1),))
     )
     (run,) = progress.runs
     assert run_span(run, 400, borrowing=False) == "┃" + "·" * 39

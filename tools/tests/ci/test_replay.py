@@ -1,11 +1,12 @@
-import hashlib
-import os
-import sys
+from hashlib import sha256
+from os import pathsep
+from sys import executable
+from typing import Final
 lazy from collections.abc import Callable, Mapping, Sequence
 lazy from pathlib import Path
 
 import pytest
-from std.collections import FrozenList
+from std.collections import FrozenList, FrozenOrderedDict
 
 from sm_tools.ci.core.replay_data import INSTALLED, PINS, stamp
 from sm_tools.ci.core.replay_selection import shards
@@ -20,8 +21,8 @@ from sm_tools.shell.engine_runner import Job, JobResult
 from tests.receipts import SavedResult, saved_receipt
 lazy from sm_tools.core.engine_runner import BuildRequest
 
-SEPARATOR = "\x1f"
-FAKE = f"""#!{sys.executable}
+SEPARATOR: Final = "\x1f"
+FAKE: Final = f"""#!{executable}
 import json
 import os
 import sys
@@ -81,11 +82,11 @@ if args[0] == "merge":
     sys.exit(0)
 sys.exit(87)
 """
-TRANSITION_CALL = "transition"
-TRANSITION = FrozenList((TRANSITION_CALL,))
-INDEX = "scenarios/replay/index.toml"
-CHECK = FrozenList(("replay", "check", INDEX))
-MERGE = FrozenList((
+TRANSITION_CALL: Final = "transition"
+TRANSITION: Final = FrozenList((TRANSITION_CALL,))
+INDEX: Final = "scenarios/replay/index.toml"
+CHECK: Final = FrozenList(("replay", "check", INDEX))
+MERGE: Final = FrozenList((
     "replay",
     "merge",
     INDEX,
@@ -93,7 +94,7 @@ MERGE = FrozenList((
     "--baseline",
     "scenarios/replay/baseline.toml",
 ))
-CASE = "blocks/missing-requests"
+CASE: Final = "blocks/missing-requests"
 
 
 def after(words: Sequence[str], flag: str) -> str:
@@ -119,13 +120,30 @@ def inputs(root: Path) -> FrozenList[str]:
     ))
 
 
-def fakes(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    transition_status: int = 0,
+def package(_checkout: Path, _environment: Mapping[str, str]) -> str:
+    return "verify"
+
+
+def fake_witness(
+    _checkout: Path,
+    _package: str,
+    _target: str,
+    log: Callable[[str], None],
     *,
-    actual_build: bool = False,
-) -> Path:
+    environment: Mapping[str, str],
+) -> Job:
+    def execute(
+        _artifacts: Mapping[BuildRequest, Path], _scratch: Path
+    ) -> JobResult:
+        result = process.run(("required-witnesses",), environment=environment)
+        for line in (result.stdout + result.stderr).decode().splitlines():
+            log(line)
+        return JobResult("failed" if result.status else "passed")
+
+    return Job("witnesses", FrozenList(), execute)
+
+
+def installed_fakes(tmp_path: Path) -> Path:
     for role in ("replay", "required-witnesses", "cargo"):
         fake = tmp_path / role
         _ = fake.write_text(FAKE)
@@ -133,52 +151,50 @@ def fakes(
     log = tmp_path / "calls"
     log.touch()
     _ = (tmp_path / INSTALLED).write_text(stamp(PINS), encoding="utf-8")
-    monkeypatch.setenv("PATH", str(tmp_path), prepend=os.pathsep)
-    for name, value in (
-        ("SM_REPLAY_BIN", str(tmp_path / "replay")),
-        ("FAKE_LOG", str(log)),
-        ("SM_CACHE", str(tmp_path / "recorded-cache")),
-        ("SM_ROM", "player-rom"),
-        ("SM_AUDIO_NATIVE", "recorded-native"),
-        ("FAKE_CASES", "77"),
-        ("SM_RUN_RECEIPT", str(tmp_path / "run.toml")),
-        ("FAKE_EXECUTABLE", str(tmp_path / "replay")),
-        ("CARGO", str(tmp_path / "cargo")),
-        ("CARGO_TARGET_DIR", str(tmp_path / "build")),
-    ):
+    return log
+
+
+def fake_environment(tmp_path: Path, log: Path) -> FrozenOrderedDict[str, str]:
+    return FrozenOrderedDict({
+        "SM_REPLAY_BIN": str(tmp_path / "replay"),
+        "FAKE_LOG": str(log),
+        "SM_CACHE": str(tmp_path / "recorded-cache"),
+        "SM_ROM": "player-rom",
+        "SM_AUDIO_NATIVE": "recorded-native",
+        "FAKE_CASES": "77",
+        "SM_RUN_RECEIPT": str(tmp_path / "run.toml"),
+        "FAKE_EXECUTABLE": str(tmp_path / "replay"),
+        "CARGO": str(tmp_path / "cargo"),
+        "CARGO_TARGET_DIR": str(tmp_path / "build"),
+    })
+
+
+def logged_transition(log: Path, status: int) -> Callable[[Path], int]:
+    def transition(_root: Path) -> int:
+        with log.open("a", encoding="utf-8") as written:
+            _ = written.write(f"{TRANSITION_CALL}\n")
+        return status
+
+    return transition
+
+
+def fakes(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    transition_status: int = 0,
+    *,
+    actual_build: bool = False,
+) -> Path:
+    log = installed_fakes(tmp_path)
+    monkeypatch.setenv("PATH", str(tmp_path), prepend=pathsep)
+    for name, value in fake_environment(tmp_path, log).items():
         monkeypatch.setenv(name, value)
     monkeypatch.delenv("SM_BUNDLE", raising=False)
-
-    def transition(_root: Path) -> int:
-        with log.open("a") as written:
-            _ = written.write(f"{TRANSITION_CALL}\n")
-        return transition_status
-
-    monkeypatch.setattr(check_replay_transition, "check", transition)
-
-    def package(_checkout: Path, _environment: Mapping[str, str]) -> str:
-        return "verify"
-
-    def fake_witness(
-        _checkout: Path,
-        _package: str,
-        _target: str,
-        log: Callable[[str], None],
-        *,
-        environment: Mapping[str, str],
-    ) -> Job:
-        def execute(
-            _artifacts: Mapping[BuildRequest, Path], _scratch: Path
-        ) -> JobResult:
-            result = process.run(
-                ("required-witnesses",), environment=environment
-            )
-            for line in (result.stdout + result.stderr).decode().splitlines():
-                log(line)
-            return JobResult("failed" if result.status else "passed")
-
-        return Job("witnesses", FrozenList(), execute)
-
+    monkeypatch.setattr(
+        check_replay_transition,
+        "check",
+        logged_transition(log, transition_status),
+    )
     if actual_build:
         monkeypatch.delenv("SM_REPLAY_BIN")
     else:
@@ -231,7 +247,7 @@ def test_merges_every_shard_after_one_transition_check(
     first, *_ = made
     assert first == TRANSITION
     assert made.count(TRANSITION) == 1
-    checks = [call for call in made if call[:3] == CHECK[:3]]
+    checks = FrozenList(call for call in made if call[:3] == CHECK[:3])
     shards = sorted(after(call, "--shard") for call in checks)
     assert shards == ["0/3", "1/3", "2/3"]
     arguments = inputs(tmp_path)
@@ -241,13 +257,17 @@ def test_merges_every_shard_after_one_transition_check(
             "--all",
             *arguments,
         )
-    (merge,) = [call for call in made if call[:3] == MERGE[:3]]
+    (merge,) = FrozenList(call for call in made if call[:3] == MERGE[:3])
     assert merge[: merge.index("--receipt")] == MERGE
 
 
 @pytest.mark.parametrize(
     ("cached", "stamped", "status"),
-    [(False, None, 2), (True, None, 3), (True, "asset_sha256 = 'old'\n", 3)],
+    FrozenList((
+        (False, None, 2),
+        (True, None, 3),
+        (True, "asset_sha256 = 'old'\n", 3),
+    )),
 )
 def test_baseline_refuses_missing_or_stale_cache_before_running(
     tmp_path: Path,
@@ -321,15 +341,26 @@ def test_a_failed_transition_check_starts_nothing(
 
 @pytest.mark.parametrize(
     ("chosen", "cases", "expected"),
-    [("", 77, 3), ("", 2, 2), ("5", 77, 5), ("0", 77, 3), ("many", 77, 3)],
+    FrozenList((
+        ("", 77, 3),
+        ("", 2, 2),
+        ("5", 77, 5),
+        ("0", 77, 3),
+        ("many", 77, 3),
+    )),
 )
 def test_three_shards_run_unless_chosen_and_never_more_than_the_cases(
     chosen: str, cases: int, expected: int
 ) -> None:
-    assert shards({"SM_REPLAY_SHARDS": chosen}, cases) == expected
+    assert (
+        shards(FrozenOrderedDict({"SM_REPLAY_SHARDS": chosen}), cases)
+        == expected
+    )
 
 
-@pytest.mark.parametrize(("chosen", "count"), [("1", 1), ("8", 8), ("300", 77)])
+@pytest.mark.parametrize(
+    ("chosen", "count"), FrozenList((("1", 1), ("8", 8), ("300", 77)))
+)
 def test_every_shard_is_checked_and_merged_in_order(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, chosen: str, count: int
 ) -> None:
@@ -364,8 +395,10 @@ def test_runner_retains_a_failing_cases_observed_receipt(
     assert observed.read_text() == "observed\n"
     aggregate = saved_receipt(receipt)
     assert not aggregate.passed
-    digest = hashlib.sha256(b"observed\n").hexdigest()
-    assert aggregate.job == [SavedResult(CASE, "failed", [digest])]
+    digest = sha256(b"observed\n").hexdigest()
+    assert aggregate.job == (
+        SavedResult(name=CASE, outcome="failed", receipts=(digest,)),
+    )
     assert (
         tmp_path / "run.toml.details" / f"{digest}.toml"
     ).read_text() == "observed\n"
@@ -388,7 +421,14 @@ def test_raw_case_uses_explicit_sources_without_the_reviewed_baseline(
     assert run_case(CASE, options, raw=True) == 0
     (command,) = calls(log)
     *head, flag, _ = command
-    assert tuple(head) == ("replay", "run", INDEX, "--case", CASE, *options)
+    assert FrozenList(head) == (
+        "replay",
+        "run",
+        INDEX,
+        "--case",
+        CASE,
+        *options,
+    )
     assert flag == "--write"
 
 

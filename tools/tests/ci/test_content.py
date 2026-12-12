@@ -1,4 +1,4 @@
-lazy from collections.abc import Mapping, Sequence
+from os import pathsep
 lazy from pathlib import Path
 
 import pytest
@@ -6,34 +6,33 @@ from std.collections import FrozenList, FrozenOrderedDict
 
 from sm_tools.ci.core.replay_data import INSTALLED, PINS, stamp
 from sm_tools.ci.shell import content
-from sm_tools.shell import process
 from sm_tools.shell.engine_runner import Selection, run_selection
 
 
-@pytest.mark.parametrize("status", [0, 100])
+def fake_cargo(folder: Path, status: int) -> Path:
+    folder.mkdir()
+    cargo = folder / "cargo"
+    _ = cargo.write_text(
+        f"""#!/bin/sh
+printf "%s\\n" "$PWD" "$SM_ROM" "$SM_CACHE" "$@" > "$0.log"
+exit {status}
+""",
+        encoding="utf-8",
+    )
+    cargo.chmod(0o755)
+    return cargo
+
+
+@pytest.mark.parametrize("status", FrozenList((0, 100)))
 def test_content_records_the_locked_nextest_selection(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, status: int
+    tmp_path: Path, status: int
 ) -> None:
+    cargo = fake_cargo(tmp_path / "bin", status)
     fixtures: FrozenOrderedDict[str, str] = FrozenOrderedDict((
+        ("PATH", f"{cargo.parent}{pathsep}"),
         ("SM_ROM", str(tmp_path / "installed/sm.smc")),
         ("SM_CACHE", str(tmp_path / "installed/cache")),
     ))
-    calls: list[Sequence[str]] = []
-
-    def nextest(
-        command: Sequence[str],
-        *,
-        cwd: Path,
-        environment: Mapping[str, str],
-        capture_stderr: bool,
-    ) -> process.Finished:
-        assert cwd == tmp_path
-        assert environment == fixtures
-        assert not capture_stderr
-        calls.append(command)
-        return process.Finished(status, b"", b"")
-
-    monkeypatch.setattr(process, "run", nextest)
     output = tmp_path / "receipt.toml"
     receipt = run_selection(
         Selection(
@@ -46,23 +45,24 @@ def test_content_records_the_locked_nextest_selection(
         lambda _: None,
         environment=fixtures,
     )
-    assert [tuple(command) for command in calls] == [
-        (
-            "cargo",
-            "nextest",
-            "run",
-            "--locked",
-            "--no-fail-fast",
-            "--hide-progress-bar",
-            "--failure-output",
-            "never",
-            "--success-output",
-            "never",
-            "-p",
-            "data",
-            "-p",
-            "import",
-        )
+    logged = cargo.with_name("cargo.log").read_text(encoding="utf-8")
+    assert logged.splitlines() == [
+        str(tmp_path),
+        fixtures["SM_ROM"],
+        fixtures["SM_CACHE"],
+        "nextest",
+        "run",
+        "--locked",
+        "--no-fail-fast",
+        "--hide-progress-bar",
+        "--failure-output",
+        "never",
+        "--success-output",
+        "never",
+        "-p",
+        "data",
+        "-p",
+        "import",
     ]
     assert receipt.passed is (status == 0)
     assert [job.outcome for job in receipt.jobs] == [
@@ -72,13 +72,16 @@ def test_content_records_the_locked_nextest_selection(
 
 
 def test_content_fails_when_the_installed_rom_is_missing(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
 ) -> None:
     install = tmp_path / "install"
     install.mkdir()
     _ = (install / INSTALLED).write_text(stamp(PINS), encoding="utf-8")
-    monkeypatch.setattr(content, "ROOT", tmp_path)
-    monkeypatch.setenv("SM_CACHE", str(install / "cache"))
-    monkeypatch.setenv("SM_ROM", str(install / "sm.smc"))
+    variables = FrozenOrderedDict({
+        "SM_CACHE": str(install / "cache"),
+        "SM_ROM": str(install / "sm.smc"),
+    })
     missing_fixture = 3
-    assert content.run(()) == missing_fixture
+    assert (
+        content.run((), root=tmp_path, variables=variables) == missing_fixture
+    )

@@ -2,7 +2,7 @@ import argparse
 import os
 import sys
 from pathlib import Path
-lazy from collections.abc import Callable, Sequence
+lazy from collections.abc import Callable, Mapping, Sequence
 
 from checks.runtime import notes
 from checks.runtime.git import repository, top
@@ -34,10 +34,14 @@ def opened(root: Path) -> Repository:
 
 
 def record(
-    repo: Repository, commit: str, measure: Callable[[Path], Figures]
+    repo: Repository,
+    commit: str,
+    measure: Callable[[Path], Figures],
+    *,
+    environment: Mapping[str, str] = os.environ,
 ) -> str:
     root = Path(top(repo))
-    _ = notes.fetch(repo, environment=os.environ)
+    _ = notes.fetch(repo, environment=environment)
     if noted(note_of(root, commit)) is not None:
         return f"{commit[:9]} already records its figures"
     line = figures_line(measure(root))
@@ -47,7 +51,7 @@ def record(
     if appended.returncode != 0:
         step = f"append to {commit[:9]}'s note"
         raise FiguresError(step, appended.stderr)
-    failed = notes.push(repo, environment=os.environ)
+    failed = notes.push(repo, environment=environment)
     if failed is not None:
         step = f"push {notes.REF}: {failed.operation} failed"
         raise FiguresError(step, failed.diagnostic)

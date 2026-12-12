@@ -1,11 +1,13 @@
+from typing import Final
+
 import pytest
 from std.collections import FrozenList, FrozenOrderedDict
 
 from sm_tools.ci.core.crate_rules import inventory_findings, source_findings
 from sm_tools.repository.core.cargo_graph import read_graph
 
-GAME = "crates/game/src/state.rs"
-REPLAY = "crates/verify/src/replay.rs"
+GAME: Final = "crates/game/src/state.rs"
+REPLAY: Final = "crates/verify/src/replay.rs"
 
 
 def rules(text: str, path: str = GAME) -> FrozenList[str]:
@@ -24,7 +26,7 @@ def lines(text: str, path: str) -> FrozenList[int]:
 
 @pytest.mark.parametrize(
     ("code", "rule"),
-    [
+    FrozenList((
         ("let probes = 1;", "rule 4 (no probe or observer)"),
         ("struct Observer;", "rule 4 (no probe or observer)"),
         ("const A: u32 = 0x7E_0AF6;", "rule 5 (no SNES address literal)"),
@@ -77,7 +79,7 @@ def lines(text: str, path: str) -> FrozenList[int]:
             "rule 5 (no raw WRAM slice)",
         ),
         ("pub(super) struct r#Colour;", "Colour"),
-    ],
+    )),
 )
 def test_each_rule_finds_its_form(code: str, rule: str) -> None:
     assert rule in rules(code)
@@ -85,7 +87,7 @@ def test_each_rule_finds_its_form(code: str, rule: str) -> None:
 
 @pytest.mark.parametrize(
     "code",
-    [
+    FrozenList((
         "let probed = 1;",
         "let a = 0x7E12345;",
         "let a = 0x4380;",
@@ -99,7 +101,7 @@ def test_each_rule_finds_its_form(code: str, rule: str) -> None:
         "let _: [u16; 2] = [0x7e, 0xffff];",
         "fn publish(source: &[u8], wram: Buffer) {}",
         "use render::Colour;\n// struct Colour;\nstruct Colourful;",
-    ],
+    )),
 )
 def test_the_neighbours_of_each_form_pass(code: str) -> None:
     assert rules(code) == FrozenList()
@@ -120,7 +122,7 @@ def test_colour_is_declared_only_by_its_owners() -> None:
     assert lines(code, "crates/clean/render/src/palette.rs") == FrozenList()
 
 
-DEBUG = r"""
+DEBUG: Final = r"""
 fn observe(pose: Pose) -> Observation {
     part("movement.pose", format!("{pose:?}"))
 }
@@ -174,7 +176,7 @@ def test_replay_debug_text_skips_test_modules_and_files() -> None:
     ) == FrozenList(("crates/verify/src/replay/case.rs",))
 
 
-WORKSPACE = """{
+WORKSPACE: Final = """{
     "packages": [
         {"id": "path+engine", "name": "engine"},
         {"id": "path+types", "name": "types"},
@@ -188,7 +190,7 @@ WORKSPACE = """{
     ]}
 }"""
 
-CRATE_TABLE = """Intro.
+CRATE_TABLE: Final = """Intro.
 
 | Crate | Owns | Workspace dependencies |
 | --- | --- | --- |
@@ -230,7 +232,7 @@ def test_crate_inventory_rejects_missing_and_stale_dependencies() -> None:
 
 @pytest.mark.parametrize(
     "readme",
-    [
+    FrozenList((
         "no table",
         CRATE_TABLE.replace("| --- | --- | --- |", "| - |"),
         CRATE_TABLE.replace("`types` | Shared", "types | Shared"),
@@ -238,7 +240,7 @@ def test_crate_inventory_rejects_missing_and_stale_dependencies() -> None:
         CRATE_TABLE.replace(
             "\n\nAfter", "\n| `types` | Again. | none |\n\nAfter"
         ),
-    ],
+    )),
 )
 def test_an_unreadable_crate_table_is_an_error(readme: str) -> None:
     with pytest.raises(ValueError, match=r"crates/README\.md"):

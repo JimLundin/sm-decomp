@@ -1,59 +1,80 @@
-import json
+from json import dumps
 from pathlib import PurePosixPath
+from shutil import which
+from typing import Final
 lazy from pathlib import Path
 
 import pytest
 from standards_rust.rules.cargo import Package
-from std.collections import FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict
 
 from sm_tools.ci.core.volume import change, counted, no_app, report
 from sm_tools.ci.shell.volume import binary, counts
 from sm_tools.repository.core.cargo_graph import read_graph
-from sm_tools.repository.core.files import pinned, tagged, wrong_scc
+from sm_tools.repository.core.files import Counts, pinned, tagged, wrong_scc
 from sm_tools.repository.shell.inventory import worktree_paths
 from sm_tools.shell.process import run
 lazy from sm_tools.repository.core.cargo_graph import Graph
-lazy from sm_tools.repository.core.files import Counts
 
 
 def graph(root: str) -> Graph:
-    members = {
+    members = FrozenOrderedDict({
         "app": ("crates/app", (("game", None), ("vectors", "dev"))),
         "game": ("crates/game", (("types", None), ("serde", None))),
         "types": ("crates/clean/types", ()),
         "vectors": ("crates/vectors", (("game", None),)),
-    }
-    packages = [
-        {
+    })
+    packages = FrozenList(
+        FrozenOrderedDict({
             "name": name,
             "id": name,
             "version": "0.1.0",
             "manifest_path": f"/repo/{path}/Cargo.toml",
-        }
-        for name, (path, _) in members.items()
-    ]
-    nodes = [
-        {
-            "id": name,
-            "deps": [
-                {"pkg": other, "dep_kinds": [{"kind": kind}]}
-                for other, kind in edges
-            ],
-        }
-        for name, (_, edges) in members.items()
-    ]
-    serde = {"name": "serde", "id": "serde", "version": "1.0.229"}
-    return read_graph(
-        json.dumps({
-            "workspace_root": root,
-            "workspace_members": list(members),
-            "packages": [*packages, {**serde, "source": "registry"}],
-            "resolve": {"nodes": [*nodes, {"id": "serde"}]},
         })
+        for name, (path, _) in members.items()
+    )
+    nodes = FrozenList(
+        FrozenOrderedDict({
+            "id": name,
+            "deps": FrozenList(
+                FrozenOrderedDict({
+                    "pkg": other,
+                    "dep_kinds": FrozenList((
+                        FrozenOrderedDict({"kind": kind}),
+                    )),
+                })
+                for other, kind in edges
+            ),
+        })
+        for name, (_, edges) in members.items()
+    )
+    serde = FrozenOrderedDict({
+        "name": "serde",
+        "id": "serde",
+        "version": "1.0.229",
+    })
+    return read_graph(
+        dumps(
+            FrozenOrderedDict({
+                "workspace_root": root,
+                "workspace_members": FrozenList(members),
+                "packages": FrozenList((
+                    *packages,
+                    FrozenOrderedDict({**serde, "source": "registry"}),
+                )),
+                "resolve": FrozenOrderedDict({
+                    "nodes": FrozenList((
+                        *nodes,
+                        FrozenOrderedDict({"id": "serde"}),
+                    ))
+                }),
+            }),
+            default=dict,
+        )
     )
 
 
-FILES = (
+FILES: Final = (
     ("crates/game/src/lib.rs", 10),
     ("crates/game/src/production.rs", 25),
     ("crates/clean/types/src/lib.rs", 7),
@@ -74,19 +95,16 @@ def test_the_crates_are_the_app_s_normal_and_build_workspace_closure() -> None:
 
 def test_each_crate_sums_its_own_src_files_only() -> None:
     directories = ("crates/app", "crates/clean/types", "crates/game")
-    packages = tuple(
+    packages = FrozenList(
         Package(name=path.rsplit("/", 1).pop(), path=PurePosixPath(path))
         for path in directories
     )
-    measurements: dict[str, tuple[str, Counts]] = {
-        path: (
-            "Rust",
-            {"lines": code, "code": code, "comments": 0, "blanks": 0},
-        )
+    measurements = FrozenOrderedDict(
+        (path, ("Rust", Counts(lines=code, code=code, comments=0, blanks=0)))
         for path, code in FILES
-    }
+    )
     files = tagged(
-        tuple(measurements),
+        FrozenList(measurements),
         measurements,
         packages,
         ("crates/game/src/test_target.rs",),
@@ -135,7 +153,7 @@ def test_without_a_revision_it_names_the_total_alone() -> None:
 
 
 def workspace(root: Path) -> None:
-    files = {
+    files = FrozenOrderedDict({
         "Cargo.toml": '[workspace]\nmembers = ["crates/*"]\nresolver = "2"',
         "crates/app/Cargo.toml": (
             '[package]\nname = "app"\nedition = "2021"\n'
@@ -144,15 +162,14 @@ def workspace(root: Path) -> None:
         "crates/app/src/main.rs": "fn main() {}",
         "crates/game/Cargo.toml": '[package]\nname = "game"\nedition = "2021"',
         "crates/game/src/lib.rs": "",
-    }
+    })
     for name, text in files.items():
         path = root / name
         path.parent.mkdir(parents=True, exist_ok=True)
         _ = path.write_text(text)
-    try:
-        locked = run(("cargo", "generate-lockfile", "--offline"), cwd=root)
-    except FileNotFoundError:
+    if which("cargo") is None:
         pytest.skip("cargo is not installed")
+    locked = run(("cargo", "generate-lockfile", "--offline"), cwd=root)
     assert locked.status == 0, locked.output()
     created = run(("git", "init", "--quiet"), cwd=root)
     assert created.status == 0, created.output()
@@ -165,7 +182,7 @@ def test_a_checkout_reached_through_a_symlink_finds_its_crates(
     workspace(real)
     link = tmp_path / "link"
     link.symlink_to(real, target_is_directory=True)
-    assert tuple(counts(link, "true")) == ("crates/app", "crates/game")
+    assert FrozenList(counts(link, "true")) == ("crates/app", "crates/game")
 
 
 def test_worktree_paths_include_new_files_and_skip_deleted_and_redirected_files(

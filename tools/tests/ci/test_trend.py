@@ -1,10 +1,11 @@
-import os
+from os import devnull, environ
+from typing import Final
 lazy from pathlib import Path
 
 import pytest
-from checks.runtime.notes import REF as NOTES
+from checks.runtime.notes import REF
 from hypothesis import given
-from hypothesis import strategies as st
+from hypothesis.strategies import integers
 from std.collections import FrozenList, FrozenOrderedDict
 
 from sm_tools.ci.core.trend import (
@@ -22,26 +23,29 @@ from sm_tools.ci.core.trend import (
     trend_markdown,
 )
 from sm_tools.ci.shell.trend import main_history, measured
-from sm_tools.lane.shell.land import output
 from sm_tools.shell.checkout import ROOT
+from sm_tools.shell.process import run
 
-FIXTURE_GIT = FrozenOrderedDict({
+FIXTURE_GIT: Final = FrozenOrderedDict({
     "GIT_AUTHOR_NAME": "fixture",
     "GIT_AUTHOR_EMAIL": "fixture@invalid",
     "GIT_COMMITTER_NAME": "fixture",
     "GIT_COMMITTER_EMAIL": "fixture@invalid",
-    "GIT_CONFIG_GLOBAL": os.devnull,
+    "GIT_CONFIG_GLOBAL": devnull,
     "GIT_CONFIG_NOSYSTEM": "1",
 })
+ENVIRONMENT: Final = FrozenOrderedDict({**environ, **FIXTURE_GIT})
 LOW, MIDDLE, HIGH = LEVELS[:1], LEVELS[3:4], LEVELS[-1:]
 
 
+def output(repo: Path, *arguments: str) -> str:
+    done = run(("git", "-C", str(repo), *arguments), environment=ENVIRONMENT)
+    assert done.status == 0, done.output()
+    return done.stdout.decode().strip()
+
+
 @pytest.fixture
-def three_commits(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> tuple[Path, FrozenList[str]]:
-    for name, value in FIXTURE_GIT.items():
-        monkeypatch.setenv(name, value)
+def three_commits(tmp_path: Path) -> tuple[Path, FrozenList[str]]:
     _ = output(tmp_path, "init", "-q", "-b", "main")
     return tmp_path, FrozenList(
         committed(tmp_path, name) for name in ("one", "two", "three")
@@ -53,7 +57,7 @@ def committed(repo: Path, name: str) -> str:
     return output(repo, "rev-parse", "HEAD")
 
 
-@given(st.integers(0, 10**6), st.integers(0, 10**6), st.integers(0, 10**6))
+@given(integers(0, 10**6), integers(0, 10**6), integers(0, 10**6))
 def test_a_figures_line_reads_back_as_its_figures(
     held: int, alone: int, decisions: int
 ) -> None:
@@ -71,21 +75,17 @@ def test_a_planted_note_on_one_of_three_commits_leaves_two_gaps(
 ) -> None:
     repo, (first, second, third) = three_commits
     figures = Figures(5, 3, 40)
-    _ = output(
-        repo, "notes", f"--ref={NOTES}", "add", "-m", "rust lint a", first
-    )
+    _ = output(repo, "notes", f"--ref={REF}", "add", "-m", "rust lint a", first)
     _ = output(
         repo,
         "notes",
-        f"--ref={NOTES}",
+        f"--ref={REF}",
         "append",
         "-m",
         figures_line(figures),
         first,
     )
-    _ = output(
-        repo, "notes", f"--ref={NOTES}", "add", "-m", "rust lint b", third
-    )
+    _ = output(repo, "notes", f"--ref={REF}", "add", "-m", "rust lint b", third)
 
     points = main_history(repo, "HEAD")
 

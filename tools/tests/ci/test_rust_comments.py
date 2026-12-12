@@ -1,18 +1,22 @@
+from sys import executable
+from typing import Final
 lazy from pathlib import Path
 
-lazy import pytest
+from sm_tools.shell.process import Finished, checked, run
 
-from sm_tools.ci.shell.rust_comments import main
-from sm_tools.shell.process import checked
+RUST_COMMENTS: Final = (
+    "from sm_tools.ci.shell.rust_comments import main; raise SystemExit(main())"
+)
+
+
+def rust_comments(root: Path) -> Finished:
+    return run((executable, "-c", RUST_COMMENTS), cwd=root)
 
 
 def test_comment_exception_only_permits_an_opening_spec_marker(
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
 ) -> None:
-    monkeypatch.chdir(tmp_path)
-    _ = checked(("git", "init", "-q"))
+    _ = checked(("git", "init", "-q"), cwd=tmp_path)
     source = tmp_path / "crates/clean/sample/src/lib.rs"
     source.parent.mkdir(parents=True)
     spec = tmp_path / "docs/behaviours/sample.md"
@@ -29,24 +33,20 @@ reason = "TakeStep mirror marker"
 
     marker = "pub(crate) fn step() {\n    // Spec: TakeStep.\n}\n"
     _ = source.write_text(marker, encoding="utf-8")
-    assert main() == 0
-    _ = capsys.readouterr()
+    assert rust_comments(tmp_path).status == 0
     _ = source.write_text(
         marker + "fn unrelated() {\n    // This is an ordinary comment.\n}\n",
         encoding="utf-8",
     )
-    assert main() == 1
-    output = capsys.readouterr().out
-    assert "crates/clean/sample/src/lib.rs:5:" in output
+    done = rust_comments(tmp_path)
+    assert done.status == 1
+    assert "crates/clean/sample/src/lib.rs:5:" in done.stdout.decode()
 
 
 def test_a_marker_names_an_entry_of_any_spec_its_crate_holds(
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
 ) -> None:
-    monkeypatch.chdir(tmp_path)
-    _ = checked(("git", "init", "-q"))
+    _ = checked(("git", "init", "-q"), cwd=tmp_path)
     source = tmp_path / "crates/clean/area/src/second.rs"
     source.parent.mkdir(parents=True)
     specs = tmp_path / "docs/behaviours"
@@ -64,8 +64,9 @@ reason = "TakeTurn mirror marker"
     _ = source.write_text(
         "pub(crate) fn turn() {\n    // Spec: TakeTurn.\n}\n", encoding="utf-8"
     )
-    assert main() == 1
-    _ = capsys.readouterr()
+    unplanned = rust_comments(tmp_path)
+    assert unplanned.status == 1
+    assert "requires a mirror marker" in unplanned.stdout.decode()
     plan = tmp_path / "docs/architecture/domains.toml"
     plan.parent.mkdir(parents=True)
     _ = plan.write_text(
@@ -79,4 +80,4 @@ crate = "area"
 """,
         encoding="utf-8",
     )
-    assert main() == 0
+    assert rust_comments(tmp_path).status == 0

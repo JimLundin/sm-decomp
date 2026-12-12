@@ -229,7 +229,10 @@ def installed() -> Path:
 
 
 def witnessed(
-    receipts: Path, pins: Pins = PINS
+    receipts: Path,
+    pins: Pins = PINS,
+    *,
+    installed: Callable[[], Path] = installed,
 ) -> FrozenOrderedDict[str, str] | str:
     destination = installed()
     resolved = destination.resolve()
@@ -240,9 +243,14 @@ def witnessed(
     return witness(resolved, ROOT, receipts)
 
 
-def supplied(command: Callable[[], int], pins: Pins = PINS) -> int:
+def supplied(
+    command: Callable[[], int],
+    pins: Pins = PINS,
+    *,
+    installed: Callable[[], Path] = installed,
+) -> int:
     with tempfile.TemporaryDirectory(prefix="receipts.") as receipts:
-        match witnessed(Path(receipts), pins):
+        match witnessed(Path(receipts), pins, installed=installed):
             case str() as refusal:
                 print(refusal)
                 return 3
