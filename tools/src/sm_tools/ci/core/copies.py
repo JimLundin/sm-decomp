@@ -3,6 +3,7 @@ lazy from collections.abc import Iterator, Mapping
 
 from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
+from sm_tools.ci.core.game_source import holds_tests
 lazy from sm_tools.lane.core.prereview import Added
 
 SHORTEST = 24
@@ -24,10 +25,6 @@ class Source:
     path: str
     text: str
     commit: str | None
-
-
-def test_file(path: str) -> bool:
-    return path.endswith(("/tests.rs", "_tests.rs")) or "/tests/" in path
 
 
 def unexported(text: str) -> str:
@@ -62,7 +59,7 @@ def origins(
     gone = FrozenOrderedSet(
         key
         for path, text in forgotten.items()
-        if not test_file(path)
+        if not holds_tests(path)
         for line in text.splitlines()
         if (key := normal(line)) is not None
     )
@@ -88,7 +85,7 @@ def findings(
     matched = FrozenList(
         (line, origin)
         for line in added
-        if not test_file(line.path)
+        if not holds_tests(line.path)
         and (key := normal(line.line)) is not None
         and (origin := known.get(key)) is not None
     )

@@ -26,6 +26,7 @@ EXTENSIONS = FrozenOrderedSet((
 ))
 NOT_A_PATH = re.compile(r"[$*?<>{}\[\]~]|://")
 HUNK = re.compile(r"@@ -\S+ \+(\d+)")
+SECTION = re.compile(r"^diff --git ", re.MULTILINE)
 HINT = ", or write (planned) after the span when a later task makes it"
 TRAILING = re.compile(r"(?:'s|[.,;)'\"])+$")
 ANCHOR = re.compile(r"[:#]")
@@ -64,18 +65,31 @@ def line_findings(
     ))
 
 
-def added_lines(diff: str) -> FrozenList[Added]:
+def file_lines(section: str) -> FrozenList[Added]:
+    header, _, body = section.partition("\n@@")
+    path = next(
+        (
+            line.removeprefix("+++ b/")
+            for line in header.splitlines()
+            if line.startswith("+++ ")
+        ),
+        "",
+    )
     added: list[Added] = []
-    path, number = "", 0
-    for line in diff.splitlines():
-        if line.startswith("+++ "):
-            path = line.removeprefix("+++ b/")
-        elif hunk := HUNK.match(line):
+    number = 0
+    for line in f"@@{body}".splitlines():
+        if hunk := HUNK.match(line):
             number = int(hunk.group(1))
         elif line.startswith("+"):
             added.append(Added(path, number, line[1:]))
             number += 1
     return FrozenList(added)
+
+
+def added_lines(diff: str) -> FrozenList[Added]:
+    return FrozenList(
+        line for section in SECTION.split(diff) for line in file_lines(section)
+    )
 
 
 def span_path(token: str, top: Sequence[str]) -> str | None:

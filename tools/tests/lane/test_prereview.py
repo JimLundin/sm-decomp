@@ -69,6 +69,18 @@ def test_only_added_lines_are_read_with_their_new_numbers() -> None:
     )
 
 
+def test_an_added_line_that_looks_like_a_header_is_an_added_line() -> None:
+    diff = (
+        "diff --git a/a.rs b/a.rs\n--- a/a.rs\n+++ b/a.rs\n@@ -3 +3,2 @@ fn a() {\n"
+        "-old\n+new\n++++ looks like a header\ndiff --git a/gone.rs b/gone.rs\n"
+        "--- a/gone.rs\n+++ /dev/null\n@@ -1 +0,0 @@\n-x\n"
+    )
+    assert added_lines(diff) == (
+        Added("a.rs", 3, "new"),
+        Added("a.rs", 4, "+++ looks like a header"),
+    )
+
+
 def test_repository_paths_are_read_from_spans_and_commands() -> None:
     text = (
         "Run `bash tools/a.sh --x` and read `docs/b.md#part`, `AGENTS.md`,"

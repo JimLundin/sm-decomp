@@ -6,7 +6,7 @@ from checks.runtime.git import git
 from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.ci.core import game_boundary, literals
-from sm_tools.ci.core.game_source import added_places, holds_tests
+from sm_tools.ci.core.game_source import holds_tests
 from sm_tools.ci.core.literals import MOVE, REWRITE, Key, Sighting
 from sm_tools.ci.shell import game_boundary as boundary_command
 from sm_tools.ci.shell import literals as literals_command
@@ -208,16 +208,6 @@ def test_the_written_ledger_reads_back_as_its_counts() -> None:
     assert '"fn a" = { "20" = 2, "7" = 1 }' in literals.written(counts)
     rows = {"a.rs": {"fn a": {"20": 2, "7": 1}, "fn b": {"7": 1}}}
     assert literals.flat(rows) == counts
-
-
-def test_a_patch_gives_its_added_lines_numbered_in_the_new_file() -> None:
-    patch = (
-        "diff --git a/a.rs b/a.rs\n--- a/a.rs\n+++ b/a.rs\n@@ -3 +3,2 @@ fn a() {\n"
-        "-old\n+new\n++++ looks like a header\ndiff --git a/gone.rs b/gone.rs\n"
-        "--- a/gone.rs\n+++ /dev/null\n@@ -1 +0,0 @@\n-x\n"
-    )
-    places = added_places(patch, {"b.rs": "first\n"})
-    assert tuple(places) == (("a.rs", 3), ("a.rs", 4), ("b.rs", 1))
 
 
 def test_test_files_are_named_tests_or_end_in_tests_or_sit_under_a_tests_directory() -> (

@@ -1,11 +1,10 @@
 import sys
 from pathlib import Path
 
-from ordered.types import FrozenOrderedDict
-
 from sm_tools.ci.core.crate_rules import inventory_findings, source_findings
 from sm_tools.repository.core.cargo_graph import read_graph
 from sm_tools.repository.shell.inventory import output
+from sm_tools.shell.sources import rust_sources
 
 README = Path("crates/README.md")
 METADATA = (
@@ -16,17 +15,11 @@ METADATA = (
     "--format-version",
     "1",
 )
-FILES = ("git", "ls-files", "-z", "--cached", "--others", "--exclude-standard")
 
 
 def main() -> int:
     root = Path()
-    listed = output((*FILES, "--", "crates/*.rs"), root).split("\0")
-    texts = FrozenOrderedDict(
-        (name, (root / name).read_text(encoding="utf-8"))
-        for name in sorted(listed)
-        if name and (root / name).is_file()
-    )
+    texts = rust_sources(root, ("crates",))
     try:
         inventory = inventory_findings(
             read_graph(output(METADATA, root)),

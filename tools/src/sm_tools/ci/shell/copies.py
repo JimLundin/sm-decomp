@@ -4,17 +4,10 @@ from ordered.types import FrozenList
 
 from sm_tools.ci.core.copies import Source, findings, origins
 from sm_tools.shell import changes
+from sm_tools.shell.sources import rust_sources
 
 GAME = "crates/game"
 ORIGINAL = FrozenList(("crates/verify", "crates/import"))
-
-
-def current(root: Path, folder: str) -> FrozenList[Source]:
-    return FrozenList(
-        Source(file.relative_to(root).as_posix(), file.read_text("utf-8"), None)
-        for file in sorted((root / folder).rglob(f"*{changes.RUST}"))
-        if file.is_file()
-    )
 
 
 def copies(root: Path, base: str) -> FrozenList[str]:
@@ -23,7 +16,11 @@ def copies(root: Path, base: str) -> FrozenList[str]:
     if not added:
         return FrozenList()
     learned = FrozenList((
-        *(source for folder in ORIGINAL for source in current(root, folder)),
+        *(
+            Source(path, text, None)
+            for folder in ORIGINAL
+            for path, text in rust_sources(root, (folder,)).items()
+        ),
         *(
             Source(path, text, base)
             for path, text in changes.files_at(root, base, ORIGINAL).items()
