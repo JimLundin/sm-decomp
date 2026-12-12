@@ -247,8 +247,9 @@ class JobResult:
 
 
 class JobRun(Protocol):
+    @staticmethod
     def __call__(
-        self, artifacts: Mapping[BuildRequest, Path], /, *, scratch: Path
+        artifacts: Mapping[BuildRequest, Path], /, *, scratch: Path
     ) -> JobResult: ...
 
 

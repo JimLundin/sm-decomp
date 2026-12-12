@@ -171,7 +171,10 @@ def measure(
 
 
 def following_frame(before: Stretch | None) -> int:
-    return before.frames[1] + 1 if before is not None else 1
+    if before is None:
+        return 1
+    _, last = before.frames
+    return last + 1
 
 
 def stretch_out_of_line(stretch: Stretch, *, following: int) -> str | None:

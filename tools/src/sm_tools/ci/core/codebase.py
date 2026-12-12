@@ -1,7 +1,7 @@
 from json import dumps
 from pathlib import PurePosixPath
-from typing import Final, NamedTuple, final
-lazy from collections.abc import Iterable, Iterator, Sequence
+from typing import Final, final
+lazy from collections.abc import Iterable, Iterator, Mapping, Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
@@ -39,26 +39,49 @@ class _Placed:
     row: Row
 
 
+def _leaf(entry: _Placed) -> tuple[str, Row] | None:
+    match entry.parts:
+        case (name,):
+            return (name, entry.row)
+        case _:
+            return None
+
+
+def _folder(entry: _Placed) -> str | None:
+    match entry.parts:
+        case (folder, _, *_):
+            return folder
+        case _:
+            return None
+
+
 def _branch(placed: Sequence[_Placed]) -> Tree:
-    leaves = (
-        (entry.parts[0], entry.row) for entry in placed if len(entry.parts) == 1
+    leaves = (leaf for entry in placed if (leaf := _leaf(entry)))
+    folders = FrozenOrderedSet(
+        folder for entry in placed if (folder := _folder(entry))
     )
-    nested = FrozenList(entry for entry in placed if len(entry.parts) > 1)
-    folders = FrozenOrderedSet(entry.parts[0] for entry in nested)
     return FrozenOrderedDict((
         *leaves,
         *(
-            (folder, _branch(_inside(nested, folder=folder)))
+            (folder, _branch(_inside(placed, folder=folder)))
             for folder in folders
         ),
     ))
 
 
+def _within(entry: _Placed, *, folder: str) -> _Placed | None:
+    match entry.parts:
+        case (head, second, *rest) if head == folder:
+            return _Placed(parts=FrozenList((second, *rest)), row=entry.row)
+        case _:
+            return None
+
+
 def _inside(placed: Sequence[_Placed], *, folder: str) -> FrozenList[_Placed]:
     return FrozenList(
-        _Placed(parts=entry.parts[1:], row=entry.row)
+        inner
         for entry in placed
-        if entry.parts[0] == folder
+        if (inner := _within(entry, folder=folder)) is not None
     )
 
 
@@ -76,35 +99,43 @@ def _file_as_folder(placed: Sequence[_Placed]) -> str | None:
 
 def _counted(files: Iterable[File]) -> Iterator[_Placed]:
     for file in files:
-        match file["counts"]:
+        match file:
             case {
-                "lines": lines,
-                "code": code,
-                "comments": comments,
-                "blanks": blanks,
+                "path": path,
+                "language": language,
+                "counts": {
+                    "lines": lines,
+                    "code": code,
+                    "comments": comments,
+                    "blanks": blanks,
+                },
             }:
                 yield _Placed(
-                    parts=PurePosixPath(file["path"]).parts,
-                    row=FrozenList((
-                        file["language"],
-                        lines,
-                        code,
-                        comments,
-                        blanks,
-                    )),
+                    parts=PurePosixPath(path).parts,
+                    row=FrozenList((language, lines, code, comments, blanks)),
                 )
             case _:
                 pass
 
 
 def embedded_tree(repository: Repository) -> Result[str, str]:
-    placed = FrozenList(_counted(repository["files"].values()))
+    match repository:
+        case {"revision": revision, "files": files}:
+            return _embedded(revision, files=files)
+        case _:
+            return Err(f"no revision or files in the report: {repository}")
+
+
+def _embedded(
+    revision: str | None, *, files: Mapping[str, File]
+) -> Result[str, str]:
+    placed = FrozenList(_counted(files.values()))
     if clash := _file_as_folder(placed):
         return Err(f"file used as a directory in the report: {clash}")
     return Ok(
         dumps(
             FrozenOrderedDict({
-                "revision": repository["revision"],
+                "revision": revision,
                 "fileFields": ("language", *COUNT_FIELDS),
                 "tree": _branch(placed),
             }),
@@ -477,22 +508,18 @@ def _work(run: RunProgress, *, stretches: Sequence[Stretch]) -> str:
     )
 
 
-@final
-class _TimelineOrder(NamedTuple):
-    seeded: bool
-    seed_frame: int
-    last_reversed: int
-
-
-def _timeline_order(run: RunProgress) -> _TimelineOrder:
+def _last_frame(run: RunProgress) -> int:
     match run.frames:
         case (_, last):
-            pass
+            return last
         case None:
-            last = run.seed_frame
-    return _TimelineOrder(
-        seeded=not run.power_on, seed_frame=run.seed_frame, last_reversed=-last
-    )
+            return run.seed_frame
+
+
+def _timeline_sorted(runs: Sequence[RunProgress]) -> FrozenList[RunProgress]:
+    latest_first = sorted(runs, key=_last_frame, reverse=True)
+    by_seed = sorted(latest_first, key=lambda run: run.seed_frame)
+    return FrozenList(sorted(by_seed, key=lambda run: not run.power_on))
 
 
 def timeline_markdown(
@@ -511,7 +538,7 @@ def timeline_markdown(
             f"`{run_span(run, total=total, borrowing=bool(borrowed))}` | "
             f"{_frames_text(run)} | {_cell_text(_stop_cell(run))} |\n"
         )
-        for run in sorted(progress.runs, key=_timeline_order)
+        for run in _timeline_sorted(progress.runs)
     )
     return TIMELINE_HEADING + band + "".join(rows)
 

@@ -114,7 +114,10 @@ def read_graph(source: str) -> Result[Graph, str]:
         (package.id, package) for package in payload.packages
     )
     nodes = payload.resolve.nodes if payload.resolve is not None else ()
-    missing = next((node.id for node in nodes if node.id not in packages), None)
+    found = FrozenList((node, packages.get(node.id)) for node in nodes)
+    missing = next(
+        (node.id for node, package in found if package is None), None
+    )
     if missing is not None:
         return Err(f"Cargo metadata lists no package for {missing}")
     return Ok(
@@ -124,12 +127,11 @@ def read_graph(source: str) -> Result[Graph, str]:
                 (
                     node.id,
                     resolved_of(
-                        node,
-                        package=packages[node.id],
-                        root=payload.workspace_root,
+                        node, package=package, root=payload.workspace_root
                     ),
                 )
-                for node in nodes
+                for node, package in found
+                if package is not None
             ),
         )
     )

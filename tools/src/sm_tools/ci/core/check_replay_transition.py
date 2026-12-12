@@ -1,6 +1,6 @@
 from itertools import chain
 from typing import Final, final
-lazy from collections.abc import Iterable, Iterator, Mapping, Sequence
+lazy from collections.abc import Iterator, Mapping, Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
@@ -106,9 +106,9 @@ def held(identity: str, *, holds: bool) -> Check:
 
 
 def first_positions[K, P](
-    positioned: Iterable[tuple[K, P]],
+    positioned: Sequence[tuple[K, P]],
 ) -> FrozenOrderedDict[K, P]:
-    return FrozenOrderedDict(reversed(FrozenList(positioned)))
+    return FrozenOrderedDict(reversed(positioned))
 
 
 def positioned_keys(prior: PriorClaims) -> Iterator[tuple[Key, Position]]:
@@ -134,12 +134,12 @@ def snapshot_checks(
     for entry, (identity, _) in enumerate(snapshot.entries):
         yield held(
             f"duplicate historical identity: {path}/{identity}",
-            holds=first[path, identity] == (number, entry),
+            holds=first.get((path, identity)) == (number, entry),
         )
 
 
 def prior_checks(prior: PriorClaims) -> Iterator[Check]:
-    first = first_positions(positioned_keys(prior))
+    first = first_positions(FrozenList(positioned_keys(prior)))
     for number, snapshot in enumerate(prior.snapshots):
         yield from snapshot_checks(snapshot, number=number, first=first)
     after = len(prior.snapshots)
@@ -147,7 +147,7 @@ def prior_checks(prior: PriorClaims) -> Iterator[Check]:
         key = requirement.claim.key
         yield held(
             f"duplicate explicit requirement: {'/'.join(key)}",
-            holds=first[key] == (after, order),
+            holds=first.get(key) == (after, order),
         )
         yield held(
             "explicit requirement meaning",
@@ -206,11 +206,11 @@ def claim_checks(
 
 
 def passing_behaviour(case: BaselineCase | None) -> bool:
-    return (
-        case is not None
-        and case["claim"] == "behaviour"
-        and case["expected"]["status"] == "pass"
-    )
+    match case:
+        case {"claim": "behaviour", "expected": {"status": "pass"}}:
+            return True
+        case _:
+            return False
 
 
 def witnessed_checks(
@@ -255,22 +255,24 @@ def transition_checks(
     yield held("historical source", holds=transition.source == prior.source)
     yield from prior_checks(prior)
     atoms = prior_atoms(prior)
-    floors = FrozenOrderedDict((row["id"], row) for row in baseline)
+    floors = FrozenOrderedDict((row.get("id"), row) for row in baseline)
     yield held("duplicate replacement case", holds=len(floors) == len(baseline))
     internal = FrozenOrderedDict((row.id, row) for row in transition.checks)
     yield held(
         "duplicate content check", holds=len(internal) == len(transition.checks)
     )
     first = first_positions(
-        (claim.claim.key, number)
-        for number, claim in enumerate(transition.claims)
+        FrozenList(
+            (claim.claim.key, number)
+            for number, claim in enumerate(transition.claims)
+        )
     )
     for number, claim in enumerate(transition.claims):
         key = claim.claim.key
         label = "/".join(key)
         yield held(
             f"unknown or duplicate claim: {label}",
-            holds=key in atoms and first[key] == number,
+            holds=key in atoms and first.get(key) == number,
         )
         yield held(
             f"changed historical claim: {label}",

@@ -50,7 +50,7 @@ def unique_ids(path: Path, *, ids: Iterable[str]) -> None:
         (
             identity
             for index, identity in enumerate(listed)
-            if firsts[identity] != index
+            if firsts.get(identity) != index
         ),
         None,
     )

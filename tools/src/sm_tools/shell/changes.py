@@ -65,8 +65,8 @@ class BatchEntry:
 
 
 def next_entry(previous: BatchEntry, path: str) -> BatchEntry:
-    header, _newline, body = previous.rest.partition(b"\n")
-    _object, _space, length = header.rpartition(b" ")
+    header, _, body = previous.rest.partition(b"\n")
+    *_, length = header.rpartition(b" ")
     size = int(length)
     return BatchEntry(
         path=path,
@@ -115,7 +115,8 @@ def base_argument() -> str | None:
 
 
 class Check(Protocol):
-    def __call__(self, root: Path, /, *, base: str) -> FrozenList[str]: ...
+    @staticmethod
+    def __call__(root: Path, /, *, base: str) -> FrozenList[str]: ...
 
 
 def run_check(name: str, *, check: Check) -> int:
