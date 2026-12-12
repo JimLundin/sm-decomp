@@ -11,6 +11,7 @@ from typing import cast
 lazy from collections.abc import Callable, Mapping, Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict
+from std.result import Err, Ok
 
 from sm_tools.core.engine_runner import (
     Artifact,
@@ -112,28 +113,35 @@ def artifact(row: Mapping[str, object]) -> Artifact | None:
             return None
 
 
+def message(line: str) -> Artifact | BuildError | None:
+    if not line.startswith("{"):
+        return None
+    row = fields(cast("object", json.loads(line)))
+    match row.get("reason"):
+        case "compiler-artifact":
+            return artifact(row)
+        case "compiler-message":
+            return diagnostic(row.get("message"))
+        case _:
+            return None
+
+
 def messages(output: str) -> FrozenList[Artifact | BuildError]:
-    decoded: list[Artifact | BuildError] = []
-    for line in output.splitlines():
-        if not line.startswith("{"):
-            continue
-        row = fields(cast("object", json.loads(line)))
-        match row.get("reason"):
-            case "compiler-artifact":
-                if built := artifact(row):
-                    decoded.append(built)
-            case "compiler-message":
-                if error := diagnostic(row.get("message")):
-                    decoded.append(error)
-            case _:
-                pass
-    return FrozenList(decoded)
+    return FrozenList(
+        found
+        for line in output.splitlines()
+        if (found := message(line)) is not None
+    )
 
 
 def reported_executable(
     checkout: Path, report: Sequence[Artifact | BuildError], target: CargoTarget
 ) -> Path:
-    path = checkout / executable(report, target)
+    match executable(report, target):
+        case Ok(found):
+            path = checkout / found
+        case Err(unselected):
+            raise ArtifactSelectionError(unselected.message)
     if not path.is_file():
         message = f"reported executable for {target.name} is missing"
         raise ArtifactSelectionError(message)
@@ -299,39 +307,53 @@ def report_build_failure(
             )
 
 
+type Built = tuple[Result, FrozenOrderedDict[BuildRequest, Path]]
+
+
+def built_group(
+    group: BuildGroup,
+    name: str,
+    environment: Mapping[str, str],
+    scratch: Path,
+    log: Callable[[str], None],
+) -> Built:
+    started = time.perf_counter()
+    try:
+        built = build_and_pin(group, environment, scratch)
+    except (OSError, ValueError, process.CommandError) as error:
+        log(f"build {name}: {error}")
+        if isinstance(error, BuildFailure):
+            report_build_failure(error, log)
+        return Result(name, "failed"), FrozenOrderedDict()
+    finally:
+        log(
+            f"build {name} checkout={group.context.checkout} target={group.context.target_dir} seconds={time.perf_counter() - started:.3f}"
+        )
+    return Result(name, "passed"), FrozenOrderedDict(
+        (BuildRequest(group.context, target), path)
+        for target, path in zip(group.targets, built, strict=True)
+    )
+
+
 def build_selected(
     selection: Selection,
     scratch: Path,
     environment: Mapping[str, str],
     log: Callable[[str], None],
 ) -> tuple[FrozenOrderedDict[BuildRequest, Path], FrozenList[Result]]:
-    available = FrozenOrderedDict[BuildRequest, Path]()
-    results: list[Result] = []
     groups = build_groups(
         FrozenList(request for job in selection.jobs for request in job.builds)
     )
     flags = inherited_flags(environment)
-    for index, group in enumerate(groups):
-        name = group.identity(flags)
-        started = time.perf_counter()
-        try:
-            built = build_and_pin(group, environment, scratch / str(index))
-        except (OSError, ValueError, process.CommandError) as error:
-            log(f"build {name}: {error}")
-            if isinstance(error, BuildFailure):
-                report_build_failure(error, log)
-            results.append(Result(name, "failed"))
-            continue
-        finally:
-            log(
-                f"build {name} checkout={group.context.checkout} target={group.context.target_dir} seconds={time.perf_counter() - started:.3f}"
-            )
-        available |= FrozenOrderedDict(
-            (BuildRequest(group.context, target), path)
-            for target, path in zip(group.targets, built, strict=True)
+    built = FrozenList(
+        built_group(
+            group, group.identity(flags), environment, scratch / str(index), log
         )
-        results.append(Result(name, "passed"))
-    return available, FrozenList(results)
+        for index, group in enumerate(groups)
+    )
+    return FrozenOrderedDict(
+        item for _, paths in built for item in paths.items()
+    ), FrozenList(result for result, _ in built)
 
 
 def publish(output: Path, data: bytes) -> None:

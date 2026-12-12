@@ -5,12 +5,13 @@ lazy from pathlib import Path
 
 import pytest
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.result import Err, Ok
 
 from sm_tools.core.engine_runner import (
-    ArtifactSelectionError,
     BuildContext,
     BuildRequest,
     CargoTarget,
+    Unselected,
     build_groups,
     executable,
 )
@@ -51,11 +52,10 @@ def test_uses_the_package_id_target_kind_and_test_mode(tmp_path: Path) -> None:
             artifact("example#1", "vectors", tmp_path / "wanted"),
         ))
     )
-    assert executable(report, wanted) == str(tmp_path / "wanted")
-    with pytest.raises(ArtifactSelectionError):
-        _ = executable(
-            report, CargoTarget("absent", "vectors", "test", test=True)
-        )
+    assert executable(report, wanted) == Ok(str(tmp_path / "wanted"))
+    assert executable(
+        report, CargoTarget("absent", "vectors", "test", test=True)
+    ) == Err(Unselected(target="vectors", found=0))
 
 
 def test_builds_compatible_targets_once_and_publishes_a_receipt(
