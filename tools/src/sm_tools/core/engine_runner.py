@@ -5,7 +5,7 @@ from typing import Literal
 lazy from collections.abc import Sequence
 lazy from pathlib import PurePath
 
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 SHOWN_FAILURES = 5
 FAILURE_WIDTH = 1200

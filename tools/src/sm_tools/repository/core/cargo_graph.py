@@ -2,8 +2,8 @@ from dataclasses import dataclass
 from pathlib import PurePosixPath
 lazy from collections.abc import Mapping, Sequence
 
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from standards_rust.rules.cargo import relative
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 
 @dataclass(frozen=True, slots=True)

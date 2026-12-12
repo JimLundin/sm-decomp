@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 lazy from collections.abc import Sequence
 
-from ordered.types import FrozenList
+from std.collections import FrozenList
 from std.decode import closed_record, decoded_toml
 
 from sm_tools.cleanroom.core.confine import Role, deny_rules

@@ -9,7 +9,7 @@ lazy from collections.abc import Mapping, Sequence
 lazy from pathlib import Path
 
 import pytest
-from ordered.types import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict
 
 from sm_tools.oracle.shell.record_caches import AMBIENT, batch, cache_reader
 

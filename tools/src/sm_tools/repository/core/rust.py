@@ -5,7 +5,7 @@ from pathlib import PurePosixPath
 lazy from collections.abc import Iterator, Sequence
 
 import tree_sitter_rust
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from tree_sitter import Language, Node, Parser
 
 RUST = Language(tree_sitter_rust.language())

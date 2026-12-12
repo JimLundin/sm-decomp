@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from pathlib import PurePosixPath
 lazy from collections.abc import Mapping, Sequence
 
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.faults.core.check_mutants import (
     Fault,

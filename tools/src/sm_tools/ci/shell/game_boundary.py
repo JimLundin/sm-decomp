@@ -2,9 +2,9 @@ import sys
 from dataclasses import dataclass
 lazy from pathlib import Path
 
-from ordered.types import FrozenOrderedDict
+from std.collections import FrozenOrderedDict
 from std.decode import closed_record, decoded_toml
-lazy from ordered.types import FrozenList
+lazy from std.collections import FrozenList
 
 from sm_tools.ci.core import game_boundary as core
 from sm_tools.ci.shell.game_source import added, command, printed, working_files

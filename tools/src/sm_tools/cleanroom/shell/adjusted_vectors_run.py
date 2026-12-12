@@ -10,8 +10,8 @@ from pathlib import Path
 from typing import Annotated, NotRequired, TypedDict, cast
 lazy from collections.abc import Callable, Mapping, Sequence
 
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from pydantic import Field
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.decode import validated
 
 from sm_tools.cleanroom.core.adjusted_vectors_run import (

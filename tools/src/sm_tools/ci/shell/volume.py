@@ -3,7 +3,7 @@ import tempfile
 from pathlib import Path
 
 from checks.runtime.git import git
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.ci.core.volume import (
     USAGE,

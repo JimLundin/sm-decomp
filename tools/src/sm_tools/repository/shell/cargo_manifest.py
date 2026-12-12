@@ -1,7 +1,7 @@
 from collections.abc import Mapping, Sequence
 from typing import TypedDict
 
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.decode import decoded_toml
 from std.schema import TomlValue
 lazy from std.result import Result

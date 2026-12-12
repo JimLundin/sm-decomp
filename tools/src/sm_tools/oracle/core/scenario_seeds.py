@@ -1,7 +1,7 @@
 from dataclasses import dataclass, field
 lazy from collections.abc import Mapping
 
-from ordered.types import FrozenOrderedDict, FrozenOrderedSet
+from std.collections import FrozenOrderedDict, FrozenOrderedSet
 
 WORK_RAM_WORDS = FrozenOrderedDict({
     "energy": 0x09C2,

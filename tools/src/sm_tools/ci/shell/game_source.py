@@ -2,7 +2,7 @@ import sys
 from pathlib import Path
 lazy from collections.abc import Callable, Sequence
 
-from ordered.types import FrozenOrderedDict, FrozenOrderedSet
+from std.collections import FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.ci.core.game_source import GAME, Place, report
 from sm_tools.shell import changes

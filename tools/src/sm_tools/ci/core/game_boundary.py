@@ -1,7 +1,7 @@
 from itertools import pairwise
 lazy from collections.abc import Mapping, Sequence
 
-from ordered.types import FrozenList, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedSet
 
 from sm_tools.ci.core.game_source import GAME, Place, quoted
 from sm_tools.repository.core import rust

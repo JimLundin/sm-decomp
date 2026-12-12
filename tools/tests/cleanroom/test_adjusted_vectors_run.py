@@ -4,7 +4,7 @@ lazy from pathlib import Path
 
 import pytest
 from checks.runtime.process import run as run_process
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.decode import decoded_json
 lazy from checks.runtime.process import ProcessResult
 

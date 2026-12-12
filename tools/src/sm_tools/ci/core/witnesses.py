@@ -2,7 +2,7 @@ import re
 from dataclasses import dataclass
 lazy from collections.abc import Sequence
 
-from ordered.types import FrozenList, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedSet
 
 DESCRIPTION = (
     "Run the required ignored witnesses or one exact verification library test."

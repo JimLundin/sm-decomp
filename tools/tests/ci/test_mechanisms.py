@@ -1,5 +1,5 @@
 import pytest
-from ordered.types import FrozenOrderedSet
+from std.collections import FrozenOrderedSet
 
 from sm_tools.ci.core.mechanisms import findings, is_spec, listed
 from sm_tools.repository.core.rust import top_level_modules

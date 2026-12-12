@@ -8,8 +8,8 @@ from pathlib import Path
 from typing import Annotated, cast
 lazy from collections.abc import Callable, Mapping, Sequence
 
-from ordered.types import FrozenList, FrozenOrderedSet
 from pydantic import Field
+from std.collections import FrozenList, FrozenOrderedSet
 
 from sm_tools.ci.core.witnesses import (
     DESCRIPTION,

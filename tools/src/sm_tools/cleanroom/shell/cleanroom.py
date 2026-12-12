@@ -3,7 +3,7 @@ from pathlib import Path
 from random import SystemRandom
 lazy from collections.abc import Sequence
 
-from ordered.types import FrozenList
+from std.collections import FrozenList
 
 from sm_tools.cleanroom.core.confine import Role
 from sm_tools.cleanroom.core.lexicon import Plain, lines

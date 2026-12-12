@@ -11,8 +11,8 @@ from dataclasses import dataclass
 from pathlib import Path
 lazy from collections.abc import Callable, Mapping, Sequence
 
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-lazy from ordered.types import OrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+lazy from std.collections import OrderedSet
 
 from sm_tools.ci.core.replay_data import CIPHER
 from sm_tools.ci.shell.replay_data import cipher_env, normalized, sha256

@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 from checks.runtime.git import git
-from ordered.types import FrozenList
+from std.collections import FrozenList
 
 from sm_tools.ci.core.mtimes import (
     FETCH_TIMEOUT,

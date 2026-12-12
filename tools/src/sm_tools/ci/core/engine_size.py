@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from itertools import islice
 lazy from collections.abc import Sequence
 
-from ordered.types import FrozenList, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedSet
 
 SECTION_HEADER_BYTES = 64
 LISTED = 10

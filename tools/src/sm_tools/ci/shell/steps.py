@@ -6,9 +6,9 @@ from dataclasses import dataclass
 from pathlib import Path
 lazy from collections.abc import Sequence
 
-from ordered.types import FrozenList
 from pydantic import ConfigDict, with_config
 from pydantic.alias_generators import to_camel
+from std.collections import FrozenList
 from std.decode import decoded_json
 from std.result import Err, Ok
 

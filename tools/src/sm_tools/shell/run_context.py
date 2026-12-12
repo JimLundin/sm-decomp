@@ -2,7 +2,7 @@ lazy from collections.abc import Mapping, Sequence
 lazy from pathlib import Path
 
 from checks.runtime.git import git
-from ordered.types import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict
 
 from sm_tools.ci.core.replay_data import PINS, ROM_LINK
 from sm_tools.ci.shell.replay_data import current

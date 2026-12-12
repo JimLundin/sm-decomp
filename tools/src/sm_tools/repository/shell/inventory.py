@@ -7,11 +7,11 @@ from pathlib import Path
 from typing import Annotated
 lazy from collections.abc import Mapping, Sequence
 
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from pydantic import BeforeValidator, ConfigDict, with_config
 from pydantic.alias_generators import to_pascal
 from standards_rust.gates.rust import read_metadata
 from standards_rust.rules.cargo import relative, workspace
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.decode import validated
 lazy from standards_rust.rules.cargo import CargoMetadata
 
@@ -150,7 +150,7 @@ def inventory(
     return {
         "revision": revision,
         "files": tagged(paths, measured(root, scc, regular), packages, tests),
-        "packages": packages,
+        "packages": FrozenList(packages),
     }
 
 

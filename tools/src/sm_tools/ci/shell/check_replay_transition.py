@@ -6,8 +6,8 @@ from pathlib import Path
 from typing import Annotated, Literal
 lazy from collections.abc import Mapping, Sequence
 
-from ordered.types import FrozenList
 from pydantic import Field
+from std.collections import FrozenList
 from std.decode import decoded_toml, validated
 from std.schema import TomlValue
 

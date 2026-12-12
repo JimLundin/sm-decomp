@@ -3,8 +3,8 @@ from typing import Annotated, Literal, NotRequired, TypedDict
 lazy from collections.abc import Iterable, Sequence
 lazy from pathlib import Path
 
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from pydantic import Field
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.decode import closed_record, decoded_toml
 
 from sm_tools.repository.core.data import (

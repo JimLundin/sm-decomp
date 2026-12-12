@@ -1,9 +1,9 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
-from ordered.types import FrozenList
 from pydantic import ConfigDict, with_config
 from pydantic.alias_generators import to_camel
+from std.collections import FrozenList
 from std.decode import decoded_json
 
 from sm_tools.ci.core.codebase import admitted_markdown, embedded_tree

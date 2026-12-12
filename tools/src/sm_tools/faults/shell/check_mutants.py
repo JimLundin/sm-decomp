@@ -21,8 +21,8 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Annotated
 
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from pydantic import Field
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.decode import closed_record, decoded_toml
 from std.result import Ok
 lazy from std.schema import TomlValue

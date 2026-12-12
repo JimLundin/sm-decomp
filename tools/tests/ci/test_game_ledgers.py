@@ -3,7 +3,7 @@ lazy from pathlib import Path
 
 import pytest
 from checks.runtime.git import git
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.ci.core import game_boundary, literals
 from sm_tools.ci.core.literals import MOVE, REWRITE, Key, Sighting

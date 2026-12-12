@@ -2,7 +2,7 @@ import stat
 from pathlib import Path
 lazy from collections.abc import Iterator
 
-from ordered.types import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict
 
 from sm_tools.cleanroom.core import rules
 from sm_tools.cleanroom.core.lexicon import Lexicon, parse_lexicon
