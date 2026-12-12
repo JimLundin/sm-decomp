@@ -1,0 +1,1 @@
+python lint tools/tests/cleanroom/test_rules.py::test_an_inherited_dependency_takes_the_workspace_version_and_features

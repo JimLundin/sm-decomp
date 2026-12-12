@@ -1,0 +1,1 @@
+python lint tools/tests/ci/test_trend.py::test_no_figures_on_main_says_so

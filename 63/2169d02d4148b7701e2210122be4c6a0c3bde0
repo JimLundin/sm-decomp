@@ -1,0 +1,1 @@
+python lint tools/tests/ci/test_engine_size.py::test_sizes_come_from_the_named_sections_and_stripping_drops_symbols_and_debug_info

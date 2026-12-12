@@ -1,0 +1,1 @@
+python lint tools/src/sm_tools/cleanroom/shell/cleanroom.py::run

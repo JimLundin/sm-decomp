@@ -1,0 +1,1 @@
+python lint tools/src/sm_tools/faults/shell/check_mutants.py::catalogue_specs

@@ -1,0 +1,1 @@
+python lint tools/src/sm_tools/lane/shell/worktree.py::GATE_PROJECT
