@@ -1,0 +1,1 @@
+python format tools/tests/oracle/test_relock_seed_state.py
