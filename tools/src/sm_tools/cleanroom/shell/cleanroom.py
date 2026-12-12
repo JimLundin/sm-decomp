@@ -4,6 +4,7 @@ from random import SystemRandom
 lazy from collections.abc import Sequence
 
 import msgspec
+from ordered.types import FrozenList
 
 from sm_tools.cleanroom.core.export import export_args
 from sm_tools.cleanroom.core.lexicon import Plain, lines
@@ -21,7 +22,7 @@ from sm_tools.cleanroom.shell.rules import (
     load_policy,
     scan_path,
 )
-from sm_tools.repository.core import rust
+from sm_tools.repository.core.rust import typed_tokens
 
 SALT_BYTES = 8
 USAGE = (
@@ -58,7 +59,8 @@ def bank_logs(plain: Plain, logs: Sequence[str]) -> None:
 def observe_sources(plain: Plain) -> None:
     for source in sorted(files(Path("crates/verify/src"))):
         if source.suffix == ".rs":
-            plain.observer_rust(rust.rust_tokens(read(source)))
+            tokens = typed_tokens(read(source))
+            plain.observer_rust(FrozenList(token.text for token in tokens))
 
 
 def build_lexicon(logs: Sequence[str], routes: Path, salt: str) -> str:

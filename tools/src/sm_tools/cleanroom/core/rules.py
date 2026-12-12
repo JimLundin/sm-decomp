@@ -17,6 +17,7 @@ from sm_tools.repository.core.cargo_manifest import (
     lint_level,
     with_features,
 )
+from sm_tools.repository.core.rust import in_tests
 
 CLEAN = "crates/clean"
 ALLOWED_DEPS = "tools/cleanroom/allowed_deps.txt"
@@ -236,14 +237,6 @@ def manifest_findings(
             yield from dependency_findings(name, raw, kind, workspace, approved)
 
 
-def is_test_file(path: str) -> bool:
-    return (
-        path.startswith("tests/")
-        or "/tests/" in path
-        or path.endswith("/tests.rs")
-    )
-
-
 def include_allowed(target: str, *, text: bool, domains: Sequence[str]) -> bool:
     spec = any(target == f"docs/behaviours/{domain}.md" for domain in domains)
     rest = target.removeprefix(f"{CLEAN}/")
@@ -307,7 +300,7 @@ def source_findings(
     denied: Container[str],
 ) -> Iterator[Finding]:
     file = f"{rel}/{path}"
-    found = check_source(tokens, test_file=is_test_file(path), denied=denied)
+    found = check_source(tokens, test_file=in_tests(path), denied=denied)
     yield from (Finding(file, hit.tag, hit.detail) for hit in found.hits)
     includes = (include_finding(file, i, domains) for i in found.includes)
     reads = (read_finding(file, read, domains) for read in found.vector_reads)
@@ -322,7 +315,7 @@ def source_path(path: str) -> bool:
 
 def library_path(path: str) -> str | None:
     library = path.removeprefix("src/")
-    test = library == path or is_test_file(f"/{library}")
+    test = library == path or in_tests(library)
     return library if not test else None
 
 

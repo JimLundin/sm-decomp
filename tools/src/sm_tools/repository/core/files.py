@@ -8,6 +8,8 @@ from standards_rust.rules.cargo import owner
 lazy from ordered.types import FrozenList
 lazy from standards_rust.rules.cargo import Package
 
+from sm_tools.repository.core.rust import holds_tests
+
 PIN = re.compile(r"^SCC=(\S+)$", re.MULTILINE)
 
 type Role = Literal["src", "test", "doc", "data", "tooling"]
@@ -47,12 +49,7 @@ DATA_ROOTS = FrozenOrderedSet(("movies", "scenarios"))
 def is_test(
     path: str, file: PurePosixPath, test_targets: Sequence[str]
 ) -> bool:
-    return (
-        path in test_targets
-        or "tests" in file.parts[:-1]
-        or file.name == "tests.rs"
-        or file.name.endswith("_tests.rs")
-    )
+    return path in test_targets or holds_tests(file.as_posix())
 
 
 def is_data(top: str, file: PurePosixPath) -> bool:

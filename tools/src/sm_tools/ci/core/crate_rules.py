@@ -8,8 +8,13 @@ lazy from collections.abc import Iterator, Mapping
 from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from tree_sitter import Node, Parser
 
-from sm_tools.ci.core.game_source import holds_tests
-from sm_tools.repository.core.rust import RUST
+from sm_tools.repository.core.rust import (
+    COMMENTS,
+    RUST,
+    STRINGS,
+    TEST_ATTRIBUTES,
+    holds_tests,
+)
 lazy from sm_tools.repository.core.cargo_graph import Graph
 
 ENGINE = FrozenOrderedSet(("data", "game", "app"))
@@ -23,15 +28,12 @@ FAILURE_TEXT = "failure_text"
 README = "crates/README.md"
 TABLE_HEADER = "| Crate | Owns | Workspace dependencies |"
 TABLE_DIVIDER = "| --- | --- | --- |"
-COMMENTS = FrozenOrderedSet(("line_comment", "block_comment"))
-STRINGS = FrozenOrderedSet(("string_literal", "raw_string_literal"))
 LISTS = FrozenOrderedSet(("arguments", "tuple_expression", "token_tree"))
 TYPED = FrozenOrderedSet(("parameter", "field_declaration", "let_declaration"))
 ITEMS = FrozenOrderedSet(("function_item", "mod_item", "impl_item"))
 ATTRIBUTES = FrozenOrderedSet(("attribute_item", "inner_attribute_item"))
 ADDRESS_TYPES = FrozenOrderedSet(("BusAddress", "RomAddress"))
 ADDRESS_FIELDS = FrozenOrderedSet(("bank", "offset"))
-TEST_ATTRIBUTES = FrozenOrderedSet(("#[test]", "#[cfg(test)]"))
 BANK_DIGITS = 2
 OFFSET_DIGITS = 4
 H = "[0-9A-Fa-f]"
