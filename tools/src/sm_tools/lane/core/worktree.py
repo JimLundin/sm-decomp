@@ -3,7 +3,7 @@ lazy from collections.abc import Sequence
 
 from ordered.types import FrozenList
 
-USAGE = """usage: worktree add <branch> <path> <base> (--issue N... [--unblocked REASON] | --no-issue)
+USAGE = """usage: worktree add <branch> <path> <base> (--issue N... | --no-issue)
        | seed | standards | status | usage | prune [--dry-run]
 
 add: a lane worktree on a new branch, its target/ taking the build of the seed, one worktree at
@@ -13,12 +13,11 @@ are copied. The lane's tracked files are dated 2000-01-01 and those that differ 
 commit are touched, so only what they feed rebuilds. When a build configuration file differs, such
 as a Cargo.toml, Cargo.lock or build.rs, every tracked file is touched, as mtimes restore does.
 It names the pinned standards checkout under $TEMP/sm-standards.
-It claims the issue each --issue names, one per issue the lane works on: it assigns the issue to
-the gh account (@me) and sets its Status on the sm-decomp board to In progress. Before creating
-the worktree, add checks every issue's blocked-by links. An open blocker or a failed check stops
-add. --unblocked REASON allows open blockers and prints the reason for the coordination log.
-A failure to assign the issue or set its Status prints CLAIM FAILED and leaves the worktree in
-place. --no-issue starts a lane no issue owns, such as a landing.
+Before it makes the worktree, it claims the issue each --issue names, one per issue the lane
+works on, through the home CLI run in ~/projects: home issue move sm-decomp N status in-progress,
+whose flow refuses an issue with an open blocker, then home issue assign sm-decomp N. A failed
+claim prints CLAIM FAILED with home's reason and the commands, and stops add.
+--no-issue starts a lane no issue owns, such as a landing.
 
 standards: fetch and print the pinned standards path for the current checkout.
 
@@ -89,14 +88,10 @@ GH_SECONDS = 120
 ISSUES_FILE = "sm-issues"
 GATE_PID = "gate.pid"
 ADD_LOCK = "sm-worktree-add.lock"
-BOARD_OWNER = "JimLundin"
-BOARD_NUMBER = "1"
-BOARD_ID = "PVT_kwHOBXamYs4BtuOi"
-STATUS_FIELD = "PVTSSF_lAHOBXamYs4BtuOizhr2SXA"
-IN_PROGRESS = "c447b4f3"
+HOME_PROJECT = "sm-decomp"
+ACTIVE = "in-progress"
 NO_ISSUE = "--no-issue"
 ISSUE = "--issue"
-UNBLOCKED = "--unblocked"
 
 
 @dataclass(frozen=True, slots=True)
@@ -146,15 +141,9 @@ def listed_checkout(fields: Sequence[str]) -> Checkout | None:
     )
 
 
-@dataclass(frozen=True, slots=True)
-class LaneClaims:
-    issues: FrozenList[int]
-    reason: str | None = None
-
-
-def claims_of(flags: Sequence[str]) -> LaneClaims | None:
+def claims_of(flags: Sequence[str]) -> FrozenList[int] | None:
     if tuple(flags) == (NO_ISSUE,):
-        return LaneClaims(FrozenList())
+        return FrozenList()
     if not flags or len(flags) % 2:
         return None
     pairs = FrozenList(zip(flags[::2], flags[1::2], strict=True))
@@ -163,48 +152,43 @@ def claims_of(flags: Sequence[str]) -> LaneClaims | None:
         for flag, value in pairs
         if flag == ISSUE and value.isascii() and value.isdecimal()
     )
-    reasons = FrozenList(
-        value
-        for flag, value in pairs
-        if flag == UNBLOCKED
-        and value.strip()
-        and value not in {ISSUE, NO_ISSUE, UNBLOCKED}
-    )
-    if not accepted(numbers, reasons, len(pairs)):
+    if len(numbers) != len(pairs) or not all(numbers):
         return None
-    return LaneClaims(
-        FrozenList(dict.fromkeys(numbers)), next(iter(reasons), None)
-    )
-
-
-def accepted(
-    numbers: Sequence[int], reasons: Sequence[str], flags: int
-) -> bool:
-    return (
-        len(numbers) + len(reasons) == flags
-        and len(reasons) <= 1
-        and all(numbers)
-        and bool(numbers)
-    )
+    return FrozenList(dict.fromkeys(numbers))
 
 
 def recorded(text: str) -> FrozenList[int]:
     return FrozenList(int(line) for line in text.split() if line.isdigit())
 
 
-def item_query(number: int) -> str:
-    return f".items[] | select(.content.number == {number}) | .id"
+def claim_commands(number: int) -> FrozenList[FrozenList[str]]:
+    issue = ("home", "issue")
+    return FrozenList((
+        FrozenList((
+            *issue,
+            "move",
+            HOME_PROJECT,
+            str(number),
+            "status",
+            ACTIVE,
+        )),
+        FrozenList((*issue, "assign", HOME_PROJECT, str(number))),
+    ))
 
 
 def claimed(number: int) -> str:
-    return f"worktree: claimed #{number}: assigned to you, In progress on the board"
+    return (
+        f"worktree: claimed #{number}: assigned to you, {ACTIVE} on the board"
+    )
 
 
 def claim_failed(number: int, reason: str) -> str:
+    by_hand = " && ".join(
+        " ".join(command) for command in claim_commands(number)
+    )
     return (
         f"worktree: CLAIM FAILED for #{number}: {reason}. Claim it by hand:"
-        f" gh issue edit {number} --add-assignee @me, then set its board Status"
-        " to In progress (docs/cleanroom/PROCESS.md, the sm-decomp board)"
+        f" cd ~/projects && {by_hand}"
     )
 
 

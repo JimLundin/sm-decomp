@@ -19,10 +19,12 @@ for startup reading. Engineering tasks do not load the round procedure unless th
    uv run --locked --project tools worktree add <branch> <path> <base> --issue N
    ```
 
-   It claims each issue: it assigns the issue to you and sets it In progress on the board
+   Before it makes the worktree, it claims each issue through the `home` CLI: it moves the issue
+   to in-progress on the board and assigns it to you
    ([PROCESS](../../../docs/cleanroom/PROCESS.md#work-items)). A line `CLAIM FAILED` names the
-   issue and the commands to claim it by hand; run them, then carry on in the worktree it made. A
-   landing or other lane no issue owns passes `--no-issue` instead.
+   issue, home's reason and the commands to claim it by hand, and add stops. When home refused
+   because a blocker is still open, report it to the root; otherwise run the commands, then run
+   add again. A landing or other lane no issue owns passes `--no-issue` instead.
 
    It hard-links the build state of the seed, one worktree at $TEMP/sm-seed built at main, so
    your first build compiles only what your base changes since the seed, and your `target/` costs
