@@ -1,0 +1,1 @@
+python guarded-vendor-calls tools/tests/cleanroom/test_scan.py::test_acquisition_errors_cannot_certify_clean_inputs

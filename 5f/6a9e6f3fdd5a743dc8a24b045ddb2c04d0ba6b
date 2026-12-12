@@ -1,0 +1,1 @@
+python guarded-vendor-calls tools/tests/cleanroom/test_rules.py::test_an_unreadable_manifest_fails_the_command

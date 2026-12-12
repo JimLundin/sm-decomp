@@ -1,0 +1,1 @@
+python guarded-vendor-calls tools/tests/ci/test_replay_data.py::test_a_new_pin_or_cache_format_makes_an_install_stale

@@ -1,0 +1,1 @@
+python guarded-vendor-calls tools/tests/test_repository_data.py::test_a_model_entry_names_its_crate_or_takes_its_own_name

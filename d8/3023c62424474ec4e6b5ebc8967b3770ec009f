@@ -1,0 +1,1 @@
+python guarded-vendor-calls tools/tests/ci/test_trend.py::test_the_repository_measures_its_own_figures
