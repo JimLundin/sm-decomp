@@ -82,7 +82,7 @@ workspace crate to all but the crates [the table](../../crates/README.md) lets d
 holds D1 through any path. Only the registry releases listed there can run build scripts. The
 workspace lints forbid `#![feature]`, `allow`, undeclared cfgs such as `cfg(verify)`, unsafe code
 and, with `crates/clean/.clippy.toml`, the clean crates' file, network, process and environment
-access. `cargo checks crate-rules` finds what no tool sees: probe or observer names in the engine,
+access. The `crate-rules` suite finds what no tool sees: probe or observer names in the engine,
 SNES address literals (K1), `expect` in the engine (K8), routine-label names (K9) and Debug
 text in replay observations ([STATUS](../STATUS.md#running-indexed-replay)).
 

@@ -193,7 +193,7 @@ pub fn decisions(text: &str) -> Vec<usize> {
                 }
                 None => false,
             },
-            Token::Number(_) | Token::TupleIndex | Token::Lifetime | Token::Text(_) => false,
+            Token::Number(_) | Token::TupleIndex | Token::Lifetime => false,
         };
         if decided {
             lines.push(*line);
@@ -217,7 +217,7 @@ pub fn decisions(text: &str) -> Vec<usize> {
 
 pub fn scan(root: &Path) -> Result<BTreeMap<String, Vec<usize>>, String> {
     let mut files = Vec::new();
-    crate::crate_rules::rust_files(&root.join(GAME), &mut files)?;
+    changes::rust_files(&root.join(GAME), &mut files)?;
     let mut found = BTreeMap::new();
     for file in files {
         let path = file

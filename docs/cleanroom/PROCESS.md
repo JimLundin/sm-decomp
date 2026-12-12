@@ -156,7 +156,7 @@ rules refuse a path dependency on anything but another clean crate or `vector_fi
 each `deny.toml` row a new dependency between clean crates needs (the import adds them), and
 it runs `cargo checks mechanisms` against the export's first commit. The specs' source
 references have no check yet: the root updates them from the implementer's report (step 7),
-and runs `cargo checks crate-rules`, the `deny` suite and the doc links on the import's branch.
+and runs the `crate-rules` and `deny` suites and the doc links on the import's branch.
 
 **How the tools find the crates.** `cargo cleanroom export DOMAIN` reads the area crate from
 the domain's `[[model]]` entry in [domains.toml](../architecture/domains.toml) at the exported

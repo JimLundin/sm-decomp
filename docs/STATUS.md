@@ -29,7 +29,7 @@ $REPLAY check "$INDEX" --all --baseline scenarios/replay/baseline.toml \
 writes safe TOML receipts containing IDs, counts, field names and hashes, not ROM-derived values.
 An observation holds a value's canonical bytes (`Observation::encoded`), explicit numbers or an
 explicit name, never Debug text, so a type's Debug form is not part of what replay verifies;
-`cargo checks crate-rules` refuses Debug formatting in replay outside `failure_text`, which
+the `crate-rules` suite refuses Debug formatting in replay outside `failure_text`, which
 names an unforeseen fault for the person reading a failure.
 Local case selection is useful diagnosis; required acceptance runs the complete index, with no
 automatic reseed after a failure.
