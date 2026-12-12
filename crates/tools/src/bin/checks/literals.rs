@@ -19,7 +19,6 @@ pub enum Token {
     TupleIndex,
     Lifetime,
     Punct(char),
-    Text(String),
 }
 
 struct Lexer<'a> {
@@ -27,7 +26,6 @@ struct Lexer<'a> {
     text: &'a str,
     line: usize,
     tokens: Vec<(usize, Token)>,
-    strings: bool,
 }
 
 impl Lexer<'_> {
@@ -73,19 +71,16 @@ impl Lexer<'_> {
         }
     }
 
-    fn string(&mut self) -> String {
-        let mut text = String::new();
+    fn string(&mut self) {
         while let Some(c) = self.bump() {
             match c {
                 '\\' => {
-                    text.push(c);
-                    text.extend(self.bump());
+                    self.bump();
                 }
-                '"' => break,
-                _ => text.push(c),
+                '"' => return,
+                _ => {}
             }
         }
-        text
     }
 
     fn block_comment(&mut self) {
@@ -161,20 +156,11 @@ impl Lexer<'_> {
 }
 
 pub fn lex(text: &str) -> Vec<(usize, Token)> {
-    lexed(text, false)
-}
-
-pub fn lex_strings(text: &str) -> Vec<(usize, Token)> {
-    lexed(text, true)
-}
-
-fn lexed(text: &str, strings: bool) -> Vec<(usize, Token)> {
     let mut lexer = Lexer {
         chars: text.char_indices().peekable(),
         text,
         line: 1,
         tokens: Vec::new(),
-        strings,
     };
     while let Some(&(start, c)) = lexer.chars.peek() {
         match c {
@@ -187,12 +173,8 @@ fn lexed(text: &str, strings: bool) -> Vec<(usize, Token)> {
                 lexer.block_comment();
             }
             '"' => {
-                let line = lexer.line;
                 lexer.bump();
-                let text = lexer.string();
-                if lexer.strings {
-                    lexer.tokens.push((line, Token::Text(text)));
-                }
+                lexer.string();
             }
             '\'' => {
                 lexer.bump();
@@ -251,7 +233,7 @@ fn spoken(tokens: &[(usize, Token)]) -> String {
                 continue;
             }
             Token::Lifetime => ("'_", true),
-            Token::TupleIndex | Token::Text(_) => continue,
+            Token::TupleIndex => continue,
         };
         if last_word && word {
             name.push(' ');
@@ -296,9 +278,7 @@ fn test_attribute(tokens: &[(usize, Token)], index: usize) -> bool {
                 .is_some_and(|(_, token)| match token {
                     Token::Word(word) => word == want,
                     Token::Punct(c) => want.len() == 1 && want.starts_with(*c),
-                    Token::Number(_) | Token::TupleIndex | Token::Lifetime | Token::Text(_) => {
-                        false
-                    }
+                    Token::Number(_) | Token::TupleIndex | Token::Lifetime => false,
                 })
         })
     };
@@ -312,8 +292,7 @@ fn literals(text: &str) -> Vec<Literal> {
         | Token::Number(_)
         | Token::TupleIndex
         | Token::Lifetime
-        | Token::Punct(_)
-        | Token::Text(_) => None,
+        | Token::Punct(_) => None,
     })
 }
 
@@ -364,7 +343,6 @@ pub fn outside_tests(
             | Token::Number(_)
             | Token::TupleIndex
             | Token::Lifetime
-            | Token::Text(_)
             | Token::Punct(_) => {}
         }
         if !in_test
@@ -411,7 +389,7 @@ fn collect_file(found: &mut Found, path: &str, text: &str) {
 
 fn scan(root: &Path) -> Result<Found, String> {
     let mut files = Vec::new();
-    crate::crate_rules::rust_files(&root.join(GAME), &mut files)?;
+    changes::rust_files(&root.join(GAME), &mut files)?;
     let mut found: BTreeMap<_, Vec<usize>> = BTreeMap::new();
     for file in files {
         let path = file

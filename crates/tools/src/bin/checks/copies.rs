@@ -102,7 +102,7 @@ pub fn run(root: &Path, base: &str) -> Result<Vec<String>, String> {
     let mut origins = HashMap::new();
     for directory in ORIGINAL {
         let mut files = Vec::new();
-        crate::crate_rules::rust_files(&root.join(directory), &mut files)?;
+        changes::rust_files(&root.join(directory), &mut files)?;
         for file in files {
             let text = fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
             let shown = file

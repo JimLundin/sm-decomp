@@ -43,7 +43,7 @@ keeps its own spec, its own vector file and its own test targets, `tests/<domain
 vector test in a crate that holds one domain under its own name. The shared types are `types`.
 
 The dependency column lists direct workspace dependencies, including optional, build and test
-dependencies. `cargo checks crate-rules` compares the table with Cargo metadata. A separate
+dependencies. The `crate-rules` suite compares the table with Cargo metadata. A separate
 importer will prepare the [startup cache](../docs/architecture/assets.md#6-loading-at-runtime).
 The `tools` binary requires `engine-cli`, which enables `verify` and `oracle` among workspace
 packages. The `oracle` binary dispatches independently through
@@ -61,10 +61,11 @@ set in the root `Cargo.toml` (PRINCIPLES K5, K7, K8); `game` also denies float a
 `deny.toml` sets dependency restrictions. `cargo deny check bans` enforces them so `data`, `game`
 and `app` cannot reach `import`. The source rules of
 [§4.2](../docs/architecture/ARCHITECTURE.md#42-dependency-rules-checked-in-ci) are the workspace
-lints (no `cfg(verify)`, `#![feature]` or `allow`) and `cargo checks crate-rules` (no probe or
+lints (no `cfg(verify)`, `#![feature]` or `allow`) and `crate-rules` (no probe or
 observer in the engine, no SNES address literal in `game` or `app`, no `expect` in
-the engine, and no routine-label names). The Rust runner's lint unit runs the lints, and the
-`crate-rules` suite the crate rules.
+the engine, no routine-label names, and `Colour` declared only by `render` and game's
+video state). The Rust runner's lint unit runs the lints, and the `crate-rules` suite
+the crate rules.
 
 The Rust runner's duplication unit uses jscpd to flag new Rust clones against
 origin/main. The following suites also read what a change adds since that base.

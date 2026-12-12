@@ -68,9 +68,22 @@ paths = [
 
 [[suite]]
 name = "crate-rules"
-command = ["cargo", "checks", "crate-rules"]
+command = ["uv", "run", "-q", "--locked", "--project", "tools", "crate-rules"]
+tools = ["PYTHON"]
 [[suite.when]]
 tier = "commit"
+paths = [
+    "Cargo.toml",
+    "Cargo.lock",
+    "crates/**",
+    "tools/pyproject.toml",
+    "tools/uv.lock",
+    "tools/src/sm_tools/ci/*/crate_rules.py",
+    "tools/src/sm_tools/repository/core/cargo_graph.py",
+    "tools/src/sm_tools/repository/core/rust.py",
+    "tools/src/sm_tools/repository/shell/inventory.py",
+    "tools/src/sm_tools/shell/process.py",
+]
 
 [[suite]]
 name = "copies"
