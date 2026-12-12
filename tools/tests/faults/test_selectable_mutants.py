@@ -211,7 +211,7 @@ def started(ordinal: str | None) -> str:
     return f"TIMING replay case={CASE} seconds={seconds:.6f}"
 
 
-def parallel_lines() -> tuple[str, ...]:
+def parallel_lines() -> FrozenList[str]:
     restored = (started(None), f"RESTORED PASS {CASE}")
     passed = receipt(outcome("pass"), CASE)
     difference = receipt(outcome("difference"), CASE)
@@ -219,7 +219,7 @@ def parallel_lines() -> tuple[str, ...]:
     assert difference is not None
     digest = passed.digest
     crash = crash_receipt(CASE, -11).digest
-    return (
+    return FrozenList((
         started(None),
         f"BASELINE PASS {CASE}",
         started("1"),
@@ -240,7 +240,7 @@ def parallel_lines() -> tuple[str, ...]:
         "SELECTOR OFF fault=crash",
         *restored,
         f"RECEIPTS crash {digest} {crash} {digest}",
-    )
+    ))
 
 
 def test_parallel_faults_report_each_verdict_whole_in_manifest_order(

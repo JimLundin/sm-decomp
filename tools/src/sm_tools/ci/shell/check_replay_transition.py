@@ -88,12 +88,11 @@ def decoded[T](path: str, source: str, schema: type[T]) -> T:
         raise ValueError(message) from error
 
 
-def table_of(value: object, *, identity: str) -> dict[str, object]:
+def table_of(value: object) -> dict[str, object] | None:
     try:
         return msgspec.convert(value, type=dict[str, object], strict=True)
-    except msgspec.ValidationError as error:
-        message = f"{identity}: {error}"
-        raise ValueError(message) from error
+    except msgspec.ValidationError:
+        return None
 
 
 def count_of(value: object, *, identity: str) -> int:
@@ -110,12 +109,12 @@ def snapshot_entries(
     entries: list[Entry] = []
     for name, value in fields.items():
         identity = f"{prefix}{name}"
-        if isinstance(value, dict):
-            table = table_of(value, identity=identity)
-            entries.extend(snapshot_entries(table, f"{identity}."))
-        else:
-            count = count_of(value, identity=identity)
-            entries.append((identity, FrozenList((count,))))
+        match table_of(value):
+            case None:
+                count = count_of(value, identity=identity)
+                entries.append((identity, FrozenList((count,))))
+            case table:
+                entries.extend(snapshot_entries(table, f"{identity}."))
     return FrozenList(entries)
 
 

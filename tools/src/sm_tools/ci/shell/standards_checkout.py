@@ -1,9 +1,9 @@
-import shutil
-import subprocess
 import sys
-import tomllib
 from os import environ
 from pathlib import Path
+from shutil import which
+from subprocess import run
+from tomllib import load
 from typing import Final
 
 USAGE: Final = """usage: standards_checkout.py
@@ -18,12 +18,26 @@ REPOSITORY: Final = "https://github.com/orchestra-dev/standards"
 
 def pinned(pyproject: Path) -> str:
     with pyproject.open("rb") as file:
-        project = tomllib.load(file)
-    return project["tool"]["uv"]["sources"]["checks"]["rev"]
+        project = load(file)
+    match project:
+        case {"tool": {"uv": {"sources": {"checks": {"rev": str(revision)}}}}}:
+            return revision
+        case _:
+            message = f"{pyproject} pins no standards revision for checks"
+            raise SystemExit(message)
+
+
+def variable(name: str) -> str:
+    match environ.get(name):
+        case str(value):
+            return value
+        case _:
+            message = f"standards_checkout.py: {name} is not set"
+            raise SystemExit(message)
 
 
 def git(*arguments: str) -> None:
-    _ = subprocess.run((shutil.which("git") or "git", *arguments), check=True)
+    _ = run((which("git") or "git", *arguments), check=True)
 
 
 def pins(tools_env: str) -> str:
@@ -44,10 +58,10 @@ def main() -> int:
     if sys.argv[1:]:
         _ = sys.stderr.write(f"{USAGE}\n")
         return 2
-    full = Path(environ["RUNNER_TEMP"]) / "standards"
+    full = Path(variable("RUNNER_TEMP")) / "standards"
     checked_out(full, revision=pinned(Path("tools/pyproject.toml")))
     kept = pins((full / "tools.env").read_text(encoding="utf-8"))
-    with Path(environ["GITHUB_ENV"]).open("a", encoding="utf-8") as env:
+    with Path(variable("GITHUB_ENV")).open("a", encoding="utf-8") as env:
         _ = env.write(f"{kept}STANDARDS={full}\n")
     return 0
 
