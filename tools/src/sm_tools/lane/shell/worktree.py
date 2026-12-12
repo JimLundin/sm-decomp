@@ -138,7 +138,9 @@ def uncommitted(path: Path) -> FrozenList[str]:
         "--porcelain",
         "--untracked-files=all",
     )
-    status.check_returncode()
+    if status.returncode:
+        message = f"git status in {path}: {status.stderr.strip()}"
+        raise RuntimeError(message)
     return FrozenList(
         line[3:] for line in status.stdout.splitlines() if line[3:]
     )
