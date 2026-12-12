@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from functools import reduce
 lazy from collections.abc import Sequence
 
 from std.collections import FrozenList, FrozenOrderedSet
@@ -78,10 +79,8 @@ def _merged(spans: Sequence[FrameSpan], span: FrameSpan) -> list[FrameSpan]:
 
 
 def _union(runs: Sequence[RunProgress]) -> list[FrameSpan]:
-    merged: list[FrameSpan] = []
-    for span in sorted(run.frames for run in runs if run.frames is not None):
-        merged = _merged(merged, span)
-    return merged
+    spans = sorted(run.frames for run in runs if run.frames is not None)
+    return reduce(_merged, spans, list[FrameSpan]())
 
 
 def count(spans: Sequence[FrameSpan], first: int, last: int) -> int:
