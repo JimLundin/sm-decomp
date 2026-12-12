@@ -1,6 +1,7 @@
 import json
 from itertools import starmap
 from pathlib import PurePosixPath
+from typing import Final
 lazy from collections.abc import Sequence
 
 from sm_tools.repository.core.progress import count
@@ -20,7 +21,7 @@ lazy from sm_tools.repository.core.progress import (
     Tagged,
 )
 
-COUNT_FIELDS = ("lines", "code", "comments", "blanks")
+COUNT_FIELDS: Final = ("lines", "code", "comments", "blanks")
 
 type Tree = dict[str, Tree | tuple[str | None, int, int, int, int]]
 
@@ -74,10 +75,10 @@ def embedded_tree(repository: Repository) -> str:
     ).replace("<", "\\u003c")
 
 
-ISSUES = "https://github.com/JimLundin/sm-decomp/issues"
-COMMITS = "https://github.com/JimLundin/sm-decomp/commit"
+ISSUES: Final = "https://github.com/JimLundin/sm-decomp/issues"
+COMMITS: Final = "https://github.com/JimLundin/sm-decomp/commit"
 
-ADMITTED_HEADING = (
+ADMITTED_HEADING: Final = (
     "### What the played runs take from the records\n\n"
     "Each input a played run borrows from the records, each fact its seed "
     "holds, and each field its comparison masks, under the issue that owns "
@@ -110,11 +111,11 @@ def admitted_markdown(
     return ADMITTED_HEADING + "".join(sections) + "".join(by_tag)
 
 
-MOVIE_CELLS = 40
-STRETCH_CELLS = 20
-UNHELD = "░"
-FROM_POWER_ON = "█"
-FROM_A_SEED = "▓"
+MOVIE_CELLS: Final = 40
+STRETCH_CELLS: Final = 20
+UNHELD: Final = "░"
+FROM_POWER_ON: Final = "█"
+FROM_A_SEED: Final = "▓"
 
 
 def cell_frames(cell: int, total: int) -> FrameSpan:
@@ -179,7 +180,7 @@ def _place(stretch: Stretch, total: int) -> str:
     )
 
 
-STRETCH_HEADING = (
+STRETCH_HEADING: Final = (
     "### By stretch\n\nEach stretch's frames held from power-on and from any "
     "seed, with overlapping runs counted once. The frames held from any seed "
     "are split into those played alone and those held only with inputs "
@@ -227,8 +228,8 @@ def _issue_links(issues: Sequence[int]) -> str:
     return ", ".join(f"[#{issue}]({ISSUES}/{issue})" for issue in issues)
 
 
-NO_POWER_ON = "No run plays from power-on yet.\n\n"
-NO_STOP = "The run from power-on holds every cut it was asked for.\n\n"
+NO_POWER_ON: Final = "No run plays from power-on yet.\n\n"
+NO_STOP: Final = "The run from power-on holds every cut it was asked for.\n\n"
 
 
 def _stop_text(stop: Stop | None, total: int, held: int) -> str:
@@ -275,10 +276,10 @@ def frontier_markdown(progress: Progress, admitted: Sequence[Admitted]) -> str:
     return figures + stop + lead + items
 
 
-PLAYED_ALONE = "█"
-PLAYED_BORROWING = "▒"
-STOPPED = "┃"
-TIMELINE_HEADING = (
+PLAYED_ALONE: Final = "█"
+PLAYED_BORROWING: Final = "▒"
+STOPPED: Final = "┃"
+TIMELINE_HEADING: Final = (
     "### Movie timeline\n\nEach played run where it lies in the movie, on "
     "the headline's cells: from power-on or from the frame after its seed, "
     f"to the last frame it held. `{PLAYED_ALONE}` held playing alone · "
@@ -287,9 +288,9 @@ TIMELINE_HEADING = (
     "frames, its stop and what it borrows.\n\n"
     "| Run | In the movie | Frames | Stop |\n| --- | --- | --- | --- |\n"
 )
-NOT_PLAYED = "·"
-BAND = "▀"
-NEXT_BAND = "▄"
+NOT_PLAYED: Final = "·"
+BAND: Final = "▀"
+NEXT_BAND: Final = "▄"
 
 
 def _band(stretches: Sequence[Stretch], total: int) -> str:
@@ -433,14 +434,14 @@ def progress_markdown(progress: Progress) -> str:
     return f"{intro}```text\n{drawn}  {shares}\n```\n\n{legend}"
 
 
-RECEIPTS_HEADING = (
+RECEIPTS_HEADING: Final = (
     "### Runner receipts\n\nThe receipts of the last CI run on main that "
     "uploaded them: each selection the runner ran, the revision it ran at "
     "and what passed. A selection that fails names its builds and jobs that "
     "didn't pass.\n\n"
 )
-NO_RECEIPTS = "CI on main has uploaded no runner receipts yet.\n"
-RECEIPTS_TABLE = (
+NO_RECEIPTS: Final = "CI on main has uploaded no runner receipts yet.\n"
+RECEIPTS_TABLE: Final = (
     "| Selection | Revision | Builds | Jobs | Outcome |\n"
     "| --- | --- | --- | --- | --- |\n"
 )

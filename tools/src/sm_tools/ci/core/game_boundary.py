@@ -1,4 +1,5 @@
 from itertools import pairwise
+from typing import Final
 lazy from collections.abc import Mapping, Sequence
 
 from std.collections import FrozenList, FrozenOrderedSet
@@ -7,14 +8,14 @@ from sm_tools.ci.core.game_source import GAME, Place, quoted
 from sm_tools.repository.core import rust
 from sm_tools.repository.core.rust import holds_tests
 
-USAGE = "usage: game-boundary BASE|--write\n"
-LEDGER = "tools/ledgers/game_boundary.toml"
-REWRITE = "`game-boundary --write` rewrites the ledger"
-HEADER = (
+USAGE: Final = "usage: game-boundary BASE|--write\n"
+LEDGER: Final = "tools/ledgers/game_boundary.toml"
+REWRITE: Final = "`game-boundary --write` rewrites the ledger"
+HEADER: Final = (
     "# The decisions of each module of game outside its platform; it only"
     " shrinks.\n# `game-boundary --write` rewrites it from the working tree.\n"
 )
-PLATFORM = FrozenList((
+PLATFORM: Final = FrozenList((
     "lib.rs",
     "content",
     "frame",
@@ -28,14 +29,14 @@ PLATFORM = FrozenList((
     "state/video_flags.rs",
     "state/sram",
 ))
-FIX = (
+FIX: Final = (
     "Game holds only its platform: the content loader, the loop runner, the"
     " encoders and the outputs (`PLATFORM` in"
     " tools/src/sm_tools/ci/core/game_boundary.py). Put an encoder under exact/"
     " and an output under state/; report a decision of the game as a finding"
     " for a clean round (.agents/skills/integrator/SKILL.md, step 2)"
 )
-SETTLED = FrozenOrderedSet((
+SETTLED: Final = FrozenOrderedSet((
     "if",
     "while",
     "loop",
@@ -45,8 +46,8 @@ SETTLED = FrozenOrderedSet((
     "<=",
     ">=",
 ))
-NOT_A_LOOP = FrozenOrderedSet(("impl_item", "for_lifetimes"))
-END = rust.Leaf("", "", "", "", 0, rust.Span(0, 0))
+NOT_A_LOOP: Final = FrozenOrderedSet(("impl_item", "for_lifetimes"))
+END: Final = rust.Leaf("", "", "", "", 0, rust.Span(0, 0))
 
 type Ledger = Mapping[str, int]
 type Found = Mapping[str, Sequence[int]]

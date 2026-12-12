@@ -1,12 +1,13 @@
 import re
 from pathlib import PurePosixPath
+from typing import Final
 lazy from collections.abc import Mapping, Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 lazy from sm_tools.repository.core.files import File
 
-USAGE = """usage: volume [REV]
+USAGE: Final = """usage: volume [REV]
 
 The code lines of all code that ends up in the app binary (MODEL decision 38): crates/app and
 every workspace crate it reaches through normal and build dependencies in Cargo's resolved graph, counted by scc in each crate's src/, test
@@ -14,10 +15,10 @@ files (tests/ folders, tests.rs and <name>_tests.rs) left out. With REV it count
 too, in a temporary worktree, and prints each crate's change and the engine's. A report: it
 exits 0 whatever the change. It refuses an scc other than the standards' SCC pin, a set
 without crates/app and a failed command, naming the cause, and exits 1."""
-APP = "crates/app"
-CHANGE = re.compile(r"^engine change ([+-]\d+) since \S+$", re.MULTILINE)
-CLEAN = "crates/clean/"
-WORKTREE = FrozenList(("git", "worktree", "add", "-q", "--detach"))
+APP: Final = "crates/app"
+CHANGE: Final = re.compile(r"^engine change ([+-]\d+) since \S+$", re.MULTILINE)
+CLEAN: Final = "crates/clean/"
+WORKTREE: Final = FrozenList(("git", "worktree", "add", "-q", "--detach"))
 
 
 def crates(paths: Sequence[str | None]) -> FrozenList[str]:

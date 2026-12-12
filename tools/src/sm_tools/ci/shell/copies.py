@@ -1,3 +1,4 @@
+from typing import Final
 lazy from pathlib import Path
 
 from std.collections import FrozenList
@@ -6,8 +7,8 @@ from sm_tools.ci.core.copies import Source, findings, origins
 from sm_tools.shell import changes
 from sm_tools.shell.sources import rust_sources
 
-GAME = "crates/game"
-ORIGINAL = FrozenList(("crates/verify", "crates/import"))
+GAME: Final = "crates/game"
+ORIGINAL: Final = FrozenList(("crates/verify", "crates/import"))
 
 
 def copies(root: Path, base: str) -> FrozenList[str]:

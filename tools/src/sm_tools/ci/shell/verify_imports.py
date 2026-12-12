@@ -1,7 +1,9 @@
+from typing import Final
+
 from sm_tools.ci.core.verify_imports import findings
 from sm_tools.shell.checkout import ROOT
 
-VERIFY = "crates/verify"
+VERIFY: Final = "crates/verify"
 
 
 def main() -> int:

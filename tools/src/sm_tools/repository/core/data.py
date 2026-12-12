@@ -1,4 +1,4 @@
-from typing import Annotated, Literal, NotRequired, TypedDict
+from typing import Annotated, Literal, NotRequired, TypedDict, final
 lazy from collections.abc import Mapping, Sequence
 
 from msgspec import Meta, Struct
@@ -75,10 +75,11 @@ class Model(TypedDict):
     crate: NotRequired[str]
 
 
-Frame = Annotated[int, Meta(ge=0)]
-FrameSpan = tuple[Frame, Frame]
+type Frame = Annotated[int, Meta(ge=0)]
+type FrameSpan = tuple[Frame, Frame]
 
 
+@final
 class Milestone(Struct, frozen=True):
     name: str
     movie: str
@@ -90,12 +91,14 @@ class Domains(TypedDict):
     milestone: NotRequired[Milestone]
 
 
+@final
 class Stretch(Struct, frozen=True):
     name: str
     frames: FrameSpan
     issue: int
 
 
+@final
 class RunOutcome(Struct, frozen=True):
     status: Literal["pass", "difference", "unsupported"]
     cut: Frame | None = None
@@ -103,6 +106,7 @@ class RunOutcome(Struct, frozen=True):
     dependency: str | None = None
 
 
+@final
 class PlayedRun(Struct, frozen=True):
     row: str
     start: Frame
@@ -113,10 +117,11 @@ class PlayedRun(Struct, frozen=True):
     power_on: bool
 
 
-Issue = Annotated[int, Meta(ge=1)]
-DomainTag = Annotated[str, Meta(pattern=r"^[A-Z][0-9]+\Z")]
+type Issue = Annotated[int, Meta(ge=1)]
+type DomainTag = Annotated[str, Meta(pattern=r"^[A-Z][0-9]+\Z")]
 
 
+@final
 class Admitted(Struct, frozen=True):
     kind: Literal["borrowed", "seed-held", "masked"]
     item: Annotated[str, Meta(min_length=1)]
@@ -124,18 +129,21 @@ class Admitted(Struct, frozen=True):
     tags: Sequence[DomainTag] = ()
 
 
+@final
 class MovieProgress(Struct, frozen=True):
     run: Sequence[PlayedRun]
     stretch: Sequence[Stretch]
     admitted: Sequence[Admitted] = ()
 
 
+@final
 class ReceiptResult(Struct, frozen=True, forbid_unknown_fields=True):
     name: str
     outcome: Literal["passed", "failed", "incomplete"]
     receipts: Sequence[str] = ()
 
 
+@final
 class RunnerReceipt(Struct, frozen=True, forbid_unknown_fields=True):
     revision: Annotated[str, Meta(pattern=r"^[0-9a-f]{40}\Z")]
     selection: str

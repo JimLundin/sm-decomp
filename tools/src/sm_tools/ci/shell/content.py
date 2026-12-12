@@ -1,6 +1,7 @@
 import argparse
 import os
 import sys
+from typing import Final
 lazy from collections.abc import Mapping, Sequence
 lazy from pathlib import Path
 
@@ -14,7 +15,7 @@ from sm_tools.shell.engine_runner import Job, JobResult
 lazy from sm_tools.core.engine_runner import BuildRequest
 lazy from sm_tools.shell.run_context import execute
 
-NEXTEST = (
+NEXTEST: Final = (
     "cargo",
     "nextest",
     "run",

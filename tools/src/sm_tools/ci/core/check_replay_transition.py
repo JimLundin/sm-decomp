@@ -1,22 +1,23 @@
 from dataclasses import dataclass
+from typing import Final, final
 lazy from collections.abc import Mapping, Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 lazy from sm_tools.repository.core.data import BaselineCase
 
-DESCRIPTION = (
+DESCRIPTION: Final = (
     "Check the historical claim ledger, without executing any game or replay."
 )
-DISPOSITIONS = FrozenOrderedSet((
+DISPOSITIONS: Final = FrozenOrderedSet((
     "preserved",
     "replaced",
     "retired",
     "unsupported",
     "internal",
 ))
-WITNESSED = FrozenOrderedSet(("preserved", "replaced"))
-LOSSY = FrozenOrderedSet(("retired", "unsupported"))
+WITNESSED: Final = FrozenOrderedSet(("preserved", "replaced"))
+LOSSY: Final = FrozenOrderedSet(("retired", "unsupported"))
 
 type Key = tuple[str, str]
 type Atom = tuple[str, FrozenList[int]]
@@ -28,12 +29,14 @@ class InvalidTransitionError(ValueError):
         super().__init__(f"transition does not hold: {identity}")
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class Outcome:
     status: int
     line: str
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class Snapshot:
     path: str
@@ -44,6 +47,7 @@ class Snapshot:
     entries: FrozenList[Entry]
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class HistoricalClaim:
     key: Key
@@ -51,12 +55,14 @@ class HistoricalClaim:
     counts: FrozenList[int]
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class Requirement:
     claim: HistoricalClaim
     meaning: str
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class PriorClaims:
     source: str
@@ -64,6 +70,7 @@ class PriorClaims:
     requirements: FrozenList[Requirement]
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class Disposition:
     claim: HistoricalClaim
@@ -74,12 +81,14 @@ class Disposition:
     checks: FrozenList[str]
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class DevelopmentCheck:
     id: str
     status: str
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class Transition:
     source: str

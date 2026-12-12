@@ -1,16 +1,17 @@
 import hashlib
 import json
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import Final, Literal, final
 lazy from collections.abc import Sequence
 lazy from pathlib import PurePath
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
-SHOWN_FAILURES = 5
-FAILURE_WIDTH = 1200
+SHOWN_FAILURES: Final = 5
+FAILURE_WIDTH: Final = 1200
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class CargoTarget:
     package_id: str
@@ -19,12 +20,14 @@ class CargoTarget:
     test: bool
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class Artifact:
     target: CargoTarget
     executable: str
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class BuildError:
     message: str
@@ -56,6 +59,7 @@ def executable(
             raise ArtifactSelectionError(message)
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class BuildContext:
     checkout: PurePath
@@ -67,12 +71,14 @@ class BuildContext:
     default_features: bool = field(default=True, kw_only=True)
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class BuildRequest:
     context: BuildContext
     target: CargoTarget
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class BuildGroup:
     context: BuildContext
@@ -154,6 +160,7 @@ def build_groups(requests: Sequence[BuildRequest]) -> FrozenList[BuildGroup]:
 type Outcome = Literal["passed", "failed", "incomplete"]
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class Result:
     name: str
@@ -161,6 +168,7 @@ class Result:
     receipts: FrozenList[str] = field(default_factory=FrozenList)
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class Receipt:
     revision: str

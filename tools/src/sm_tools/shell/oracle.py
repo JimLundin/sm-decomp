@@ -1,10 +1,11 @@
 import os
 import sys
+from typing import Final
 lazy from collections.abc import Sequence
 
 lazy from sm_tools.oracle.shell import movie_inputs, record_caches, relock
 
-USAGE = "usage: oracle {relock,record-caches,movie-inputs} [ARG ...]"
+USAGE: Final = "usage: oracle {relock,record-caches,movie-inputs} [ARG ...]"
 
 
 def dispatch(arguments: Sequence[str]) -> int:

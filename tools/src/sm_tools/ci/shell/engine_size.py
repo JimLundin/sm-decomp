@@ -1,5 +1,6 @@
 import sys
 from pathlib import Path
+from typing import Final
 
 import msgspec
 
@@ -14,11 +15,11 @@ from sm_tools.ci.core.engine_size import (
 )
 from sm_tools.shell.process import CommandError, checked, run
 
-BUILD = ("cargo", "build", "--locked", "-q", "--release", "-p", "app")
-BINARY = Path("target/release/super-metroid")
-BASELINE = Path("scenarios/engine-size.toml")
-USAGE = "usage: engine-size [--write]"
-DEMANGLE = ("c++filt", "--no-verbose", "--format=rust")
+BUILD: Final = ("cargo", "build", "--locked", "-q", "--release", "-p", "app")
+BINARY: Final = Path("target/release/super-metroid")
+BASELINE: Final = Path("scenarios/engine-size.toml")
+USAGE: Final = "usage: engine-size [--write]"
+DEMANGLE: Final = ("c++filt", "--no-verbose", "--format=rust")
 
 
 def listed(*command: str) -> str:

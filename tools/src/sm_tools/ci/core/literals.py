@@ -2,6 +2,7 @@ import re
 from collections import Counter
 from dataclasses import dataclass
 from itertools import groupby
+from typing import Final, final
 lazy from collections.abc import Mapping, Sequence
 
 from std.collections import FrozenList, FrozenOrderedSet
@@ -10,21 +11,22 @@ from sm_tools.ci.core.game_source import GAME, Place, quoted
 from sm_tools.repository.core import rust
 from sm_tools.repository.core.rust import holds_tests
 
-USAGE = "usage: literals BASE|--write\n"
-LEDGER = "tools/ledgers/literals.toml"
-HEADER = (
+USAGE: Final = "usage: literals BASE|--write\n"
+LEDGER: Final = "tools/ledgers/literals.toml"
+HEADER: Final = (
     "# Game's numeric literals outside exact, state and tests, by file, item"
     " and spelling.\n# `literals --write` rewrites it from the working tree.\n"
 )
-NUMBERS = FrozenOrderedSet(("integer_literal", "float_literal"))
-UNCOUNTED = FrozenOrderedSet(("exact", "exact.rs", "state", "state.rs"))
-ZERO_OR_ONE = re.compile(r"[01]_*(?:[ui].*)?")
-MOVE = "move the value into the clean model's Rules or data through an observer round"
-REWRITE = "`literals --write` rewrites the ledger"
+NUMBERS: Final = FrozenOrderedSet(("integer_literal", "float_literal"))
+UNCOUNTED: Final = FrozenOrderedSet(("exact", "exact.rs", "state", "state.rs"))
+ZERO_OR_ONE: Final = re.compile(r"[01]_*(?:[ui].*)?")
+MOVE: Final = "move the value into the clean model's Rules or data through an observer round"
+REWRITE: Final = "`literals --write` rewrites the ledger"
 
 type Ledger = Mapping[str, Mapping[str, Mapping[str, int]]]
 
 
+@final
 @dataclass(frozen=True, slots=True, order=True)
 class Key:
     path: str
@@ -32,6 +34,7 @@ class Key:
     spelling: str
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class Sighting:
     key: Key

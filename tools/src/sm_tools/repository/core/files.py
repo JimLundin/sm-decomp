@@ -1,6 +1,6 @@
 import re
 from pathlib import PurePosixPath
-from typing import Literal, TypedDict
+from typing import Final, Literal, TypedDict
 lazy from collections.abc import Mapping, Sequence
 
 from standards_rust.rules.cargo import owner
@@ -10,7 +10,7 @@ lazy from std.collections import FrozenList
 
 from sm_tools.repository.core.rust import holds_tests
 
-PIN = re.compile(r"^SCC=(\S+)$", re.MULTILINE)
+PIN: Final = re.compile(r"^SCC=(\S+)$", re.MULTILINE)
 
 type Role = Literal["src", "test", "doc", "data", "tooling"]
 
@@ -36,14 +36,14 @@ class Repository(TypedDict):
     packages: FrozenList[Package]
 
 
-TOOLING_ROOTS = FrozenOrderedSet((
+TOOLING_ROOTS: Final = FrozenOrderedSet((
     ".agents",
     ".cargo",
     ".config",
     ".github",
     "tools",
 ))
-DATA_ROOTS = FrozenOrderedSet(("movies", "scenarios"))
+DATA_ROOTS: Final = FrozenOrderedSet(("movies", "scenarios"))
 
 
 def is_test(

@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from typing import Final, final
 lazy from collections.abc import Iterator, Mapping
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
@@ -6,13 +7,14 @@ from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from sm_tools.repository.core.rust import holds_tests
 lazy from sm_tools.lane.core.prereview import Added
 
-SHORTEST = 24
-BLOCK_GAP = 3
-PLAIN = FrozenOrderedSet("{}()[];, ")
-VISIBILITY = FrozenList(("pub ", "pub(crate) ", "pub(super) "))
-TAIL = "production behaviour comes from a clean round through the observer: ask the observer for a spec"
+SHORTEST: Final = 24
+BLOCK_GAP: Final = 3
+PLAIN: Final = FrozenOrderedSet("{}()[];, ")
+VISIBILITY: Final = FrozenList(("pub ", "pub(crate) ", "pub(super) "))
+TAIL: Final = "production behaviour comes from a clean round through the observer: ask the observer for a spec"
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class Origin:
     path: str
@@ -20,6 +22,7 @@ class Origin:
     commit: str | None
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class Source:
     path: str

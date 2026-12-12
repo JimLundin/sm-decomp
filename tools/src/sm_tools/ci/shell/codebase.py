@@ -2,7 +2,7 @@ import argparse
 import tarfile
 import tempfile
 from pathlib import Path
-from typing import cast
+from typing import Final, cast, final
 lazy from collections.abc import Sequence
 
 from markdown_it import MarkdownIt
@@ -31,6 +31,7 @@ from sm_tools.shell.repository_data import read
 lazy from sm_tools.ci.core.trend import Point
 
 
+@final
 class Arguments(argparse.Namespace):
     destination: Path = Path()
     receipts: Path | None = None
@@ -80,7 +81,7 @@ def archived(
     )
 
 
-DOCUMENT_HEADING = "# Replay progress and runner receipts\n\n"
+DOCUMENT_HEADING: Final = "# Replay progress and runner receipts\n\n"
 
 
 def written(destination: Path, markdown: str, tree: str) -> None:

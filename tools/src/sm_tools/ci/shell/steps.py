@@ -3,6 +3,7 @@ import os
 import sys
 import zipfile
 from pathlib import Path
+from typing import Final, final
 lazy from collections.abc import Sequence
 
 import msgspec
@@ -26,25 +27,29 @@ from sm_tools.ci.core.steps import (
 )
 from sm_tools.shell.process import checked, logged, run
 
-RUN_LOG = "run.jsonl"
+RUN_LOG: Final = "run.jsonl"
 
 
+@final
 class CacheRecord(msgspec.Struct, frozen=True, rename="camel"):
     id: int
     key: str
     created_at: str
 
 
+@final
 class RunRecord(msgspec.Struct, frozen=True):
     head_branch: str | None = None
 
 
+@final
 class ArtifactRecord(msgspec.Struct, frozen=True):
     id: int
     expired: bool = False
     workflow_run: RunRecord = RunRecord()
 
 
+@final
 class ArtifactListing(msgspec.Struct, frozen=True):
     artifacts: Sequence[ArtifactRecord] = ()
 

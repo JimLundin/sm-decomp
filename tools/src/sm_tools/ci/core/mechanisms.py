@@ -1,23 +1,25 @@
 import re
 from dataclasses import dataclass
+from typing import Final, final
 lazy from collections.abc import Iterator, Mapping
 
 from std.collections import FrozenList, FrozenOrderedSet
 
-LIST = "docs/cleanroom/MECHANISMS.md"
-SPECS = "docs/behaviours/"
-LABEL = "Mechanisms:"
-CRATES = FrozenList(("types", "render", "actors", "collision"))
-AREA_CRATES = FrozenList(("actors", "collision"))
-SHARED = "## Shared mechanisms"
-DOMAIN = "## Domain modules"
-AREA = "## Area crate modules"
-HEADER = "## Header"
-NAME = re.compile(r"[A-Za-z0-9_]*")
-FENCES = FrozenList(("`", "~"))
-SHORTEST_FENCE = 3
+LIST: Final = "docs/cleanroom/MECHANISMS.md"
+SPECS: Final = "docs/behaviours/"
+LABEL: Final = "Mechanisms:"
+CRATES: Final = FrozenList(("types", "render", "actors", "collision"))
+AREA_CRATES: Final = FrozenList(("actors", "collision"))
+SHARED: Final = "## Shared mechanisms"
+DOMAIN: Final = "## Domain modules"
+AREA: Final = "## Area crate modules"
+HEADER: Final = "## Header"
+NAME: Final = re.compile(r"[A-Za-z0-9_]*")
+FENCES: Final = FrozenList(("`", "~"))
+SHORTEST_FENCE: Final = 3
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class Listed:
     shared: FrozenList[str]
@@ -25,6 +27,7 @@ class Listed:
     area: FrozenList[str]
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class Fence:
     mark: str

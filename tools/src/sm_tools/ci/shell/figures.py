@@ -2,6 +2,7 @@ import argparse
 import os
 import sys
 from pathlib import Path
+from typing import final
 lazy from collections.abc import Callable, Sequence
 
 from checks.runtime import notes
@@ -62,6 +63,7 @@ def commit_of(root: Path, revision: str) -> str:
     return done.stdout.strip()
 
 
+@final
 class Arguments(argparse.Namespace):
     revision: str = "HEAD"
 

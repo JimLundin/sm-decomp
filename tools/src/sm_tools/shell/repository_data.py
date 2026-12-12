@@ -1,3 +1,4 @@
+from typing import Final
 lazy from collections.abc import Iterable, Sequence
 lazy from pathlib import Path
 
@@ -17,7 +18,7 @@ lazy from sm_tools.repository.core.data import (
     Model,
 )
 
-MAX_SEED_INDEX = 2**32 - 1
+MAX_SEED_INDEX: Final = 2**32 - 1
 
 
 class RepositoryDataError(ValueError):

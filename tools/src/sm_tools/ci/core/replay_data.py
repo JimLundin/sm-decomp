@@ -1,21 +1,26 @@
 import hashlib
 from dataclasses import dataclass
 from pathlib import PurePath, PurePosixPath
+from typing import Final, final
 lazy from collections.abc import Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict
 
-ASSET = "replay-data-48dbc7ccc1f9a605.tar.xz.enc"
-ASSET_SHA256 = (
+ASSET: Final = "replay-data-48dbc7ccc1f9a605.tar.xz.enc"
+ASSET_SHA256: Final = (
     "13ae1c5340eee4f8a68446ae08af78163880dfffff5331353739173e8ecfe828"
 )
-ROM_SHA256 = "12b77c4bc9c1832cee8881244659065ee1d84c70c3d29e6eaf92e6798cc2ca72"
-CACHE_FORMAT = "# sm-decomp record cache lean 2"
-RELEASE = "https://github.com/JimLundin/sm-decomp/releases/download/ci-data/"
-PARTS = FrozenList(("cache", "native"))
-PLAIN = "replay-data.tar.xz"
-SEED_SALT = b"sm-decomp-seeds-v1"
-CIPHER = FrozenList((
+ROM_SHA256: Final = (
+    "12b77c4bc9c1832cee8881244659065ee1d84c70c3d29e6eaf92e6798cc2ca72"
+)
+CACHE_FORMAT: Final = "# sm-decomp record cache lean 2"
+RELEASE: Final = (
+    "https://github.com/JimLundin/sm-decomp/releases/download/ci-data/"
+)
+PARTS: Final = FrozenList(("cache", "native"))
+PLAIN: Final = "replay-data.tar.xz"
+SEED_SALT: Final = b"sm-decomp-seeds-v1"
+CIPHER: Final = FrozenList((
     "openssl",
     "enc",
     "-aes-256-cbc",
@@ -27,7 +32,7 @@ CIPHER = FrozenList((
     "-pass",
     "env:SM_SEED_PASSPHRASE",
 ))
-ROM_CIPHER = FrozenList((
+ROM_CIPHER: Final = FrozenList((
     "openssl",
     "enc",
     "-aes-256-cbc",
@@ -37,19 +42,19 @@ ROM_CIPHER = FrozenList((
     "-pass",
     "env:SM_ROM_KEY",
 ))
-DESCRIPTION = "Fetch or pack the one encrypted asset of the record cache and native fixtures"
-FETCH_HELP = (
+DESCRIPTION: Final = "Fetch or pack the one encrypted asset of the record cache and native fixtures"
+FETCH_HELP: Final = (
     "install the pinned asset beside DEST and point the symlink DEST at it,"
     " so DEST/cache and DEST/native hold it"
 )
-ASSET_HELP = "a local copy instead of the ci-data release's"
-SEALED_HELP = "decrypt this with SM_ROM_KEY into ROM first"
-PACK_HELP = "encrypt SOURCE/cache and SOURCE/native into OUT"
-CHECK_HELP = "exit 0 when DEST holds the pinned replay data, 3 when it is stale or unstamped"
-INSTALLED = "installed.toml"
-ROM_LINK = "sm.smc"
-LOCK = "scenarios/locks/lsnes.toml"
-WITNESS = FrozenOrderedDict({
+ASSET_HELP: Final = "a local copy instead of the ci-data release's"
+SEALED_HELP: Final = "decrypt this with SM_ROM_KEY into ROM first"
+PACK_HELP: Final = "encrypt SOURCE/cache and SOURCE/native into OUT"
+CHECK_HELP: Final = "exit 0 when DEST holds the pinned replay data, 3 when it is stale or unstamped"
+INSTALLED: Final = "installed.toml"
+ROM_LINK: Final = "sm.smc"
+LOCK: Final = "scenarios/locks/lsnes.toml"
+WITNESS: Final = FrozenOrderedDict({
     "SM_ROM": ROM_LINK,
     "SM_CACHE": "cache",
     "SM_AUDIO_NATIVE": "native",
@@ -57,14 +62,15 @@ WITNESS = FrozenOrderedDict({
     "SM_SEARCH_PACKET": "native/native-search-inputs-v1",
     "SM_TOUCH_PACKET": "native/native-search-order-v1",
 })
-RECEIPTS = FrozenList((
+RECEIPTS: Final = FrozenList((
     "SM_SEARCH_RECEIPT",
     "SM_SEARCH_FAULT_RECEIPT",
     "SM_TOUCH_RECEIPT",
 ))
-ROW_INDEX = "lean.txt"
+ROW_INDEX: Final = "lean.txt"
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class Pins:
     rom: str = ROM_SHA256
@@ -72,7 +78,7 @@ class Pins:
     cache: str = CACHE_FORMAT
 
 
-PINS = Pins()
+PINS: Final = Pins()
 
 
 def passphrase(image: bytes, pin: str) -> str:

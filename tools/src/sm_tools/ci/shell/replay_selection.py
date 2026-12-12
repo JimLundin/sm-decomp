@@ -4,6 +4,7 @@ import shlex
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import Final, final
 lazy from collections.abc import Callable, Mapping, Sequence
 
 from std.collections import FrozenList
@@ -37,7 +38,7 @@ from sm_tools.shell.engine_runner import (
 )
 from sm_tools.shell.process import git
 
-VERIFY = Path("crates/verify")
+VERIFY: Final = Path("crates/verify")
 
 
 def transition() -> int:
@@ -304,10 +305,12 @@ def run_baseline(receipt: str) -> int:
     return 0 if result.passed else status or 1
 
 
+@final
 class BaselineArguments(argparse.Namespace):
     receipt: str = ""
 
 
+@final
 class CaseArguments(argparse.Namespace):
     name: str = ""
     raw: bool = False

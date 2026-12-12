@@ -1,10 +1,11 @@
 import subprocess
 from contextlib import contextmanager
 from dataclasses import dataclass
+from typing import Final, final
 lazy from collections.abc import Generator, Mapping, Sequence
 lazy from pathlib import Path
 
-IDENTITY = (
+IDENTITY: Final = (
     "-c",
     "user.name=sm-tools",
     "-c",
@@ -12,6 +13,7 @@ IDENTITY = (
 )
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class Finished:
     status: int

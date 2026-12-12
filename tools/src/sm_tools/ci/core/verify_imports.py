@@ -1,10 +1,11 @@
 import re
 from dataclasses import dataclass
+from typing import Final, final
 
 from std.collections import FrozenList, FrozenOrderedSet
 
-ENTRY = FrozenOrderedSet(("content", "Places", "rom", "reader"))
-ADDRESS_LOOKUPS = FrozenOrderedSet((
+ENTRY: Final = FrozenOrderedSet(("content", "Places", "rom", "reader"))
+ADDRESS_LOOKUPS: Final = FrozenOrderedSet((
     "world::id",
     "world::key",
     "world::doorway",
@@ -17,7 +18,7 @@ ADDRESS_LOOKUPS = FrozenOrderedSet((
     "flight::letter",
     "audio::resident_ceres",
 ))
-PLACES = FrozenOrderedSet((
+PLACES: Final = FrozenOrderedSet((
     "intro::ListPlaces",
     "intro::Places",
     "projectile::Places",
@@ -26,15 +27,16 @@ PLACES = FrozenOrderedSet((
     "samus::clips::figure_of",
     "samus::rom_tables::records",
 ))
-ALLOWED = ENTRY | ADDRESS_LOOKUPS | PLACES
-NAME = r"[A-Za-z_][A-Za-z0-9_]*"
-USE = re.compile(r"\bimport::")
-PATH = re.compile(rf"((?:{NAME}::)*)(\{{[^{{}}]*\}}|{NAME})")
-WHOLE = re.compile(r"\buse\s+import\s*(?:;|as\b)")
-UNREADABLE = "a path this check can't read"
-WHOLE_CRATE = "the whole crate"
+ALLOWED: Final = ENTRY | ADDRESS_LOOKUPS | PLACES
+NAME: Final = r"[A-Za-z_][A-Za-z0-9_]*"
+USE: Final = re.compile(r"\bimport::")
+PATH: Final = re.compile(rf"((?:{NAME}::)*)(\{{[^{{}}]*\}}|{NAME})")
+WHOLE: Final = re.compile(r"\buse\s+import\s*(?:;|as\b)")
+UNREADABLE: Final = "a path this check can't read"
+WHOLE_CRATE: Final = "the whole crate"
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class Finding:
     file: str

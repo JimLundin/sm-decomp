@@ -1,3 +1,4 @@
+from typing import Final
 lazy from collections.abc import Sequence
 lazy from pathlib import Path
 
@@ -15,7 +16,7 @@ from sm_tools.shell.repository_data import RepositoryDataError, read
 lazy from sm_tools.repository.core.data import Admitted, Milestone, RoomSeedRow
 lazy from sm_tools.repository.core.progress import Owned, Progress, Tagged
 
-MOVIE_PROGRESS = "scenarios/replay/movie-progress.toml"
+MOVIE_PROGRESS: Final = "scenarios/replay/movie-progress.toml"
 
 
 def _room_index(seed: RoomSeedRow, capture: str) -> int | None:

@@ -1,5 +1,6 @@
 import sys
 from pathlib import Path
+from typing import Final
 lazy from collections.abc import Callable, Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
@@ -7,9 +8,9 @@ from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from sm_tools.lane.core.prereview import Added, added_lines
 from sm_tools.shell.process import CommandError, checked
 
-RUST = ".rs"
-DIFF = ("diff", "--no-ext-diff", "--no-renames")
-UNTRACKED = ("ls-files", "-z", "--others", "--exclude-standard", "--")
+RUST: Final = ".rs"
+DIFF: Final = ("diff", "--no-ext-diff", "--no-renames")
+UNTRACKED: Final = ("ls-files", "-z", "--others", "--exclude-standard", "--")
 
 
 def git(root: Path, *arguments: str) -> str:

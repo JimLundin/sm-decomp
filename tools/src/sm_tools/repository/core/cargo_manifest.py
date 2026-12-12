@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from typing import Literal
+from typing import Final, Literal, final
 lazy from collections.abc import Iterator, Mapping, Sequence
 
 import msgspec
@@ -8,7 +8,7 @@ from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 type RawDependency = str | Mapping[str, object]
 type Dependencies = Mapping[str, RawDependency]
 
-TABLE_KEYS = FrozenOrderedSet((
+TABLE_KEYS: Final = FrozenOrderedSet((
     "version",
     "features",
     "package",
@@ -29,10 +29,12 @@ def no_levels() -> Mapping[str, str | LintLevel]:
     return FrozenOrderedDict[str, str | LintLevel]()
 
 
+@final
 class LintLevel(msgspec.Struct, frozen=True):
     level: str
 
 
+@final
 class DependencyTable(msgspec.Struct, frozen=True, rename="kebab"):
     version: str | None = None
     features: Sequence[str] | None = None
@@ -59,6 +61,7 @@ class Scope(msgspec.Struct, frozen=True, rename="kebab"):
         yield self.dev_dependencies_underscore, "dev"
 
 
+@final
 class Lints(msgspec.Struct, frozen=True):
     workspace: bool | None = None
 
@@ -67,6 +70,7 @@ def no_targets() -> Mapping[str, Scope]:
     return FrozenOrderedDict[str, Scope]()
 
 
+@final
 class Manifest(Scope, frozen=True, rename="kebab"):
     lints: Lints | None = None
     target: Mapping[str, Scope] = msgspec.field(default_factory=no_targets)
@@ -77,6 +81,7 @@ class Manifest(Scope, frozen=True, rename="kebab"):
             yield from scope.kinds()
 
 
+@final
 class LintTables(msgspec.Struct, frozen=True):
     rust: Mapping[str, str | LintLevel] = msgspec.field(
         default_factory=no_levels
@@ -86,15 +91,18 @@ class LintTables(msgspec.Struct, frozen=True):
     )
 
 
+@final
 class WorkspaceTable(msgspec.Struct, frozen=True):
     dependencies: Dependencies = msgspec.field(default_factory=no_dependencies)
     lints: LintTables = msgspec.field(default_factory=LintTables)
 
 
+@final
 class WorkspaceManifest(msgspec.Struct, frozen=True):
     workspace: WorkspaceTable = msgspec.field(default_factory=WorkspaceTable)
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class Dependency:
     table: DependencyTable
@@ -127,6 +135,7 @@ def lint_level(value: str | LintLevel) -> str:
     return value if isinstance(value, str) else value.level
 
 
+@final
 class Package(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
     edition: str
     license: str
@@ -134,6 +143,7 @@ class Package(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
     version: str
 
 
+@final
 class ExportedDependency(msgspec.Struct, frozen=True, rename="kebab"):
     default_features: bool | None = None
     features: Sequence[str] | None = None
@@ -144,11 +154,13 @@ class ExportedDependency(msgspec.Struct, frozen=True, rename="kebab"):
 type Level = Literal["allow", "expect", "warn", "deny", "forbid"]
 
 
+@final
 class PrioritisedLint(msgspec.Struct, frozen=True):
     level: Level
     priority: int | None = None
 
 
+@final
 class ExportedWorkspace(msgspec.Struct, frozen=True):
     resolver: str
     package: Package
@@ -156,6 +168,7 @@ class ExportedWorkspace(msgspec.Struct, frozen=True):
     lints: Mapping[str, Mapping[str, Level | PrioritisedLint]]
 
 
+@final
 class ExportedRoot(msgspec.Struct, frozen=True):
     workspace: ExportedWorkspace
 

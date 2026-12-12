@@ -1,22 +1,24 @@
 import re
 from dataclasses import dataclass
 from itertools import dropwhile, starmap
+from typing import Final, final
 lazy from collections.abc import Sequence
 
 from std.collections import FrozenList
 
-FIGURES = "figures"
-LINE = re.compile(r"^figures held=(\d+) alone=(\d+) decisions=(\d+)$")
-RECORD = "\x1e"
-TREND_COMMITS = 100
-LEVELS = "▁▂▃▄▅▆▇█"
-GAP = "·"
-NO_FIGURES = (
+FIGURES: Final = "figures"
+LINE: Final = re.compile(r"^figures held=(\d+) alone=(\d+) decisions=(\d+)$")
+RECORD: Final = "\x1e"
+TREND_COMMITS: Final = 100
+LEVELS: Final = "▁▂▃▄▅▆▇█"
+GAP: Final = "·"
+NO_FIGURES: Final = (
     "### Trend over main\n\nNo commit on main records its figures yet. CI "
     "records them in the note of each commit pushed to main.\n"
 )
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class Figures:
     held: int
@@ -24,6 +26,7 @@ class Figures:
     decisions: int
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class Point:
     commit: str

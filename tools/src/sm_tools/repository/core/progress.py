@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from typing import final
 lazy from collections.abc import Sequence
 
 from std.collections import FrozenList, FrozenOrderedSet
@@ -13,6 +14,7 @@ lazy from .data import (
 )
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class StretchProgress:
     stretch: Stretch
@@ -20,6 +22,7 @@ class StretchProgress:
     passing: int
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class RunProgress:
     row: str
@@ -32,6 +35,7 @@ class RunProgress:
     outcome: RunOutcome
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class Stop:
     frame: int
@@ -40,6 +44,7 @@ class Stop:
     issue: int | None
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class Progress:
     name: str
@@ -172,6 +177,7 @@ def stretch_gap(stretches: Sequence[Stretch], total: int) -> str | None:
     return None
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class Owned:
     issue: int
@@ -180,6 +186,7 @@ class Owned:
     masked: Sequence[str] = ()
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class Tagged:
     tag: str

@@ -1,6 +1,7 @@
 import sys
 import tempfile
 from pathlib import Path
+from typing import Final
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
@@ -24,7 +25,7 @@ from sm_tools.shell.process import git
 lazy from sm_tools.repository.core.cargo_graph import Graph
 
 type Counts = FrozenOrderedDict[str, int]
-EDGES = FrozenOrderedSet(("normal", "build"))
+EDGES: Final = FrozenOrderedSet(("normal", "build"))
 
 
 def binary(graph: Graph) -> FrozenList[str]:

@@ -1,4 +1,5 @@
 import sys
+from typing import final
 lazy from pathlib import Path
 
 import msgspec
@@ -10,6 +11,7 @@ from sm_tools.ci.shell.game_source import added, command, printed, working_files
 from sm_tools.shell.changes import file_at
 
 
+@final
 class Module(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
     decisions: int
 

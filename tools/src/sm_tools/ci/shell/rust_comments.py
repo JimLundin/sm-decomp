@@ -1,6 +1,7 @@
 import re
 from dataclasses import replace
 from pathlib import Path
+from typing import Final, final
 lazy from collections.abc import Sequence
 
 import msgspec
@@ -13,12 +14,12 @@ lazy from checks.base.comments import Source
 from sm_tools.repository.core import rust
 from sm_tools.shell.repository_data import crate_domains
 
-CLEAN = Path("crates/clean")
-DOMAINS = Path("docs/architecture/domains.toml")
-EXCEPTIONS = Path("exceptions.toml")
-ENTRY = re.compile(r"^### ([A-Za-z0-9]+)\s*$", re.MULTILINE)
-MARKER = re.compile(r"// Spec: ([A-Za-z0-9]+)\.")
-NO_MARKER = "comment exception requires a mirror marker at the start of a visible function"
+CLEAN: Final = Path("crates/clean")
+DOMAINS: Final = Path("docs/architecture/domains.toml")
+EXCEPTIONS: Final = Path("exceptions.toml")
+ENTRY: Final = re.compile(r"^### ([A-Za-z0-9]+)\s*$", re.MULTILINE)
+MARKER: Final = re.compile(r"// Spec: ([A-Za-z0-9]+)\.")
+NO_MARKER: Final = "comment exception requires a mirror marker at the start of a visible function"
 
 
 def permitted_marker_lines(path: Path, source: Source) -> FrozenOrderedSet[int]:
@@ -74,11 +75,13 @@ def marker_issues(file: str) -> FrozenList[str]:
     return comment_lines(file, ordinary)
 
 
+@final
 class ExceptionEntry(msgspec.Struct, frozen=True):
     path: str
     rule: str
 
 
+@final
 class ExceptionsFile(msgspec.Struct, frozen=True):
     exception: Sequence[ExceptionEntry] = ()
 

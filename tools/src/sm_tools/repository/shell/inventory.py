@@ -3,6 +3,7 @@ import io
 import shutil
 import tempfile
 from pathlib import Path
+from typing import Final, final
 lazy from collections.abc import Sequence
 
 import msgspec
@@ -24,8 +25,8 @@ from sm_tools.shell.process import run
 lazy from sm_tools.repository.core.cargo_graph import Graph
 lazy from sm_tools.repository.core.files import Counts, Repository
 
-CARGO_LOCK = "Cargo.lock"
-SCC_OPTIONS = FrozenList((
+CARGO_LOCK: Final = "Cargo.lock"
+SCC_OPTIONS: Final = FrozenList((
     "--no-cocomo",
     "--by-file",
     "--format",
@@ -39,6 +40,7 @@ SCC_OPTIONS = FrozenList((
 ))
 
 
+@final
 class SccRow(msgspec.Struct, frozen=True, rename="pascal"):
     language: str
     provider: str

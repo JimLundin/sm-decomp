@@ -1,6 +1,7 @@
+from typing import Final
 lazy from collections.abc import Sequence
 
-GAME = "crates/game/src/"
+GAME: Final = "crates/game/src/"
 
 type Place = tuple[str, int]
 

@@ -9,6 +9,7 @@ import sys
 import tarfile
 import tempfile
 from pathlib import Path
+from typing import final
 lazy from collections.abc import Callable, Mapping, Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict
@@ -49,6 +50,7 @@ from sm_tools.lane.shell.scratch import scratch
 from sm_tools.shell.checkout import ROOT
 
 
+@final
 class Arguments(argparse.Namespace):
     command: str = ""
     rom: Path = Path()

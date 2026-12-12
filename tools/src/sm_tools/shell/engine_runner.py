@@ -7,7 +7,7 @@ import tempfile
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import cast
+from typing import cast, final
 lazy from collections.abc import Callable, Mapping, Sequence
 
 from std.collections import FrozenList, FrozenOrderedDict
@@ -212,12 +212,14 @@ def build_and_pin(
         )
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class JobResult:
     outcome: Outcome
     receipts: FrozenList[Path] = field(default_factory=FrozenList)
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class Job:
     name: str
@@ -225,6 +227,7 @@ class Job:
     run: Callable[[Mapping[BuildRequest, Path], Path], JobResult]
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class Selection:
     revision: str

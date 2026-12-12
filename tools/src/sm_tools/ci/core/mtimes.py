@@ -1,9 +1,10 @@
 import re
 from pathlib import PurePosixPath
+from typing import Final
 
 from std.collections import FrozenList, FrozenOrderedSet
 
-USAGE = """usage: mtimes record | restore
+USAGE: Final = """usage: mtimes record | restore
 
 Run at the root of a checkout whose Cargo build is in target/.
 
@@ -14,11 +15,11 @@ fetches the recorded commit. Every tracked file is touched, so everything rebuil
 record, when its commit can't be found within a minute, or when a build configuration file such as a
 Cargo.toml, Cargo.lock, build.rs or .cargo/config.toml changed since it: Cargo doesn't date those, and
 a unit they had left out of the recorded build would otherwise come back with its old artifact."""
-OLD = 946684800
-RECORD = "target/.built-from"
-COMMIT = re.compile(r"[0-9a-f]{40}")
-FETCH_TIMEOUT = 60.0
-BUILD_CONFIG = FrozenOrderedSet((
+OLD: Final = 946684800
+RECORD: Final = "target/.built-from"
+COMMIT: Final = re.compile(r"[0-9a-f]{40}")
+FETCH_TIMEOUT: Final = 60.0
+BUILD_CONFIG: Final = FrozenOrderedSet((
     "Cargo.toml",
     "Cargo.lock",
     "build.rs",
@@ -27,8 +28,8 @@ BUILD_CONFIG = FrozenOrderedSet((
     "clippy.toml",
     ".clippy.toml",
 ))
-CARGO_CONFIG = FrozenOrderedSet(("config", "config.toml"))
-NO_RECORD = (
+CARGO_CONFIG: Final = FrozenOrderedSet(("config", "config.toml"))
+NO_RECORD: Final = (
     "mtimes: the build records no commit this checkout can reach;"
     " touched every tracked file"
 )

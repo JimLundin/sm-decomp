@@ -5,7 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
-from typing import Annotated, cast
+from typing import Annotated, Final, cast, final
 lazy from collections.abc import Callable, Mapping, Sequence
 
 import msgspec
@@ -39,13 +39,16 @@ from sm_tools.shell.engine_runner import Job, JobResult, workspace_packages
 from sm_tools.shell.repository_data import read
 from sm_tools.shell.run_context import execute
 
-MANIFEST = "required-witnesses.toml"
-SEVERITY: FrozenList[Outcome] = FrozenList(("incomplete", "failed"))
-WitnessName = Annotated[str, msgspec.Meta(pattern=rf"\A{NAME.pattern}\Z")]
-WitnessGroup = Annotated[list[WitnessName], msgspec.Meta(min_length=1)]
-WitnessGroups = Annotated[dict[str, WitnessGroup], msgspec.Meta(min_length=1)]
+MANIFEST: Final = "required-witnesses.toml"
+SEVERITY: Final[FrozenList[Outcome]] = FrozenList(("incomplete", "failed"))
+type WitnessName = Annotated[str, msgspec.Meta(pattern=rf"\A{NAME.pattern}\Z")]
+type WitnessGroup = Annotated[list[WitnessName], msgspec.Meta(min_length=1)]
+type WitnessGroups = Annotated[
+    dict[str, WitnessGroup], msgspec.Meta(min_length=1)
+]
 
 
+@final
 class Arguments(argparse.Namespace):
     test: str | None = None
 
@@ -67,6 +70,7 @@ def libtest(
     return process.run((str(binary), *args), cwd=cwd, environment=environment)
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class Witnesses:
     target: str

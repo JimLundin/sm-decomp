@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Final
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
@@ -6,9 +7,9 @@ from sm_tools.ci.core.mechanisms import CRATES, LIST, SPECS, findings, is_spec
 from sm_tools.repository.core.rust import top_level_modules
 from sm_tools.shell import changes
 
-CLEAN = Path("crates/clean")
-LIB = Path("src/lib.rs")
-TESTS = "tests"
+CLEAN: Final = Path("crates/clean")
+LIB: Final = Path("src/lib.rs")
+TESTS: Final = "tests"
 
 
 def declared(root: Path) -> FrozenOrderedSet[str]:

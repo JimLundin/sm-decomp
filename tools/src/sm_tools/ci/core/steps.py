@@ -1,9 +1,10 @@
 from dataclasses import dataclass
+from typing import Final, final
 lazy from collections.abc import Sequence
 
 from std.collections import FrozenList, FrozenOrderedSet
 
-USAGE = """usage: ci-steps verify | run | summary | receipts | current
+USAGE: Final = """usage: ci-steps verify | run | summary | receipts | current
        ci-steps prune-caches FAMILY KEY
 
 The logic of CI's run steps (.github/workflows/ci.yml and its actions), so each step runs one
@@ -18,21 +19,23 @@ summary: names each failed check with its reason and says how to reproduce the r
 receipts: downloads main's newest unexpired runner receipts and names their folder in GITHUB_ENV.
 current: writes current=true to GITHUB_OUTPUT when GITHUB_SHA is still main's head.
 prune-caches: deletes the cache family's caches on main created before the cache KEY."""
-UNPROVEN = "unproven"
-CHECK_RECORD = "check"
-FAILED = FrozenOrderedSet(("failed", "unproven"))
-ROM_CHECKS = FrozenOrderedSet(("replay", "content-tests", "faults"))
-SCHEDULED = "missing=all\nrom=true\n"
-RECEIPTS = "runner-receipts"
-MAIN = "main"
+UNPROVEN: Final = "unproven"
+CHECK_RECORD: Final = "check"
+FAILED: Final = FrozenOrderedSet(("failed", "unproven"))
+ROM_CHECKS: Final = FrozenOrderedSet(("replay", "content-tests", "faults"))
+SCHEDULED: Final = "missing=all\nrom=true\n"
+RECEIPTS: Final = "runner-receipts"
+MAIN: Final = "main"
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class Reason:
     text: str = ""
     fix: str | None = None
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class Unit:
     check: str = ""
@@ -52,6 +55,7 @@ class Unit:
         return f"{self.language} {self.check} {self.scope} {self.status}{told}{fix}"
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class Cache:
     id: int
@@ -59,6 +63,7 @@ class Cache:
     created_at: str
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class Artifact:
     id: int
@@ -66,6 +71,7 @@ class Artifact:
     branch: str | None
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class Verified:
     missing: int

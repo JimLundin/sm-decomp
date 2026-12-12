@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from pathlib import PurePosixPath
+from typing import final
 lazy from collections.abc import Mapping, Sequence
 
 import msgspec
@@ -7,25 +8,30 @@ from standards_rust.rules.cargo import relative
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 
+@final
 class EdgeKindPayload(msgspec.Struct, frozen=True):
     kind: str | None = None
 
 
+@final
 class EdgePayload(msgspec.Struct, frozen=True):
     pkg: str
     dep_kinds: Sequence[EdgeKindPayload] = ()
 
 
+@final
 class NodePayload(msgspec.Struct, frozen=True):
     id: str
     deps: Sequence[EdgePayload] = ()
     features: Sequence[str] = ()
 
 
+@final
 class ResolvePayload(msgspec.Struct, frozen=True):
     nodes: Sequence[NodePayload] = ()
 
 
+@final
 class PackagePayload(msgspec.Struct, frozen=True):
     id: str
     name: str
@@ -34,6 +40,7 @@ class PackagePayload(msgspec.Struct, frozen=True):
     manifest_path: str | None = None
 
 
+@final
 class MetadataPayload(msgspec.Struct, frozen=True):
     workspace_root: str = ""
     packages: Sequence[PackagePayload] = ()
@@ -41,6 +48,7 @@ class MetadataPayload(msgspec.Struct, frozen=True):
     resolve: ResolvePayload | None = None
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class Resolved:
     id: str
@@ -51,6 +59,7 @@ class Resolved:
     edges: FrozenOrderedDict[str, FrozenOrderedSet[str]]
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class Graph:
     members: FrozenOrderedSet[str]

@@ -3,7 +3,7 @@ import hashlib
 import sys
 import tomllib
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, Final, Literal, final
 lazy from collections.abc import Mapping, Sequence
 
 import msgspec
@@ -26,13 +26,15 @@ from sm_tools.shell.checkout import ROOT
 from sm_tools.shell.repository_data import baseline
 lazy from sm_tools.repository.core.data import BaselineCase
 
-SHA256 = r"\A[0-9a-f]{64}\Z"
+SHA256: Final = r"\A[0-9a-f]{64}\Z"
 
 
+@final
 class Arguments(argparse.Namespace):
     root: Path = ROOT
 
 
+@final
 class SnapshotRow(msgspec.Struct, frozen=True):
     path: str
     text: str
@@ -47,16 +49,19 @@ class HistoricalRow(msgspec.Struct, frozen=True):
     before_values: Sequence[int]
 
 
+@final
 class RequirementRow(HistoricalRow, frozen=True):
     meaning: str
 
 
+@final
 class PriorDocument(msgspec.Struct, frozen=True):
     source: str
     snapshot: Sequence[SnapshotRow]
     requirement: Sequence[RequirementRow] = ()
 
 
+@final
 class ClaimRow(HistoricalRow, frozen=True):
     disposition: str
     reason: str
@@ -65,12 +70,14 @@ class ClaimRow(HistoricalRow, frozen=True):
     test_ids: Sequence[str] = ()
 
 
+@final
 class CheckRow(msgspec.Struct, frozen=True):
     id: str
     status: str
     receipt_sha256: Annotated[str, msgspec.Meta(pattern=SHA256)]
 
 
+@final
 class TransitionDocument(msgspec.Struct, frozen=True):
     format: Literal[1]
     source: str

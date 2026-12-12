@@ -2,20 +2,21 @@ import re
 from collections import Counter
 from dataclasses import dataclass
 from itertools import islice
+from typing import Final, final
 lazy from collections.abc import Sequence
 
 from std.collections import FrozenList, FrozenOrderedSet
 
-SECTION_HEADER_BYTES = 64
-LISTED = 10
-NAME_CHARACTERS = 100
-SYMBOL_FIELDS = 8
-SECTION = re.compile(
+SECTION_HEADER_BYTES: Final = 64
+LISTED: Final = 10
+NAME_CHARACTERS: Final = 100
+SYMBOL_FIELDS: Final = 8
+SECTION: Final = re.compile(
     r"\s*\[\s*\d+\]\s+(\S+)\s+(\S+)\s+[0-9a-f]+\s+[0-9a-f]+\s+([0-9a-f]+)\s+[0-9a-f]+\s+([A-Za-z]*)\s+\d+\s+\d+\s+\d+\s*"
 )
-SYMBOL_TABLE = "Symbol table '"
-LEADING = re.compile(r"\w*")
-PRIMITIVES = FrozenOrderedSet((
+SYMBOL_TABLE: Final = "Symbol table '"
+LEADING: Final = re.compile(r"\w*")
+PRIMITIVES: Final = FrozenOrderedSet((
     "bool",
     "char",
     "str",
@@ -34,9 +35,10 @@ PRIMITIVES = FrozenOrderedSet((
     "f32",
     "f64",
 ))
-OTHER = "(other)"
+OTHER: Final = "(other)"
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class Section:
     name: str
@@ -48,6 +50,7 @@ class Section:
         return 0 if self.kind == "NOBITS" else self.size
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class Function:
     name: str
@@ -55,6 +58,7 @@ class Function:
     rust: str | None = None
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class Elf:
     file_size: int
@@ -65,6 +69,7 @@ class Elf:
         return sum(found.size for found in self.sections if found.name == name)
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class Sizes:
     file: int

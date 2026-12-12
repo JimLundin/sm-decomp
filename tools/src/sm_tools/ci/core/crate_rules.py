@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from enum import Enum, auto
 from itertools import islice
 from pathlib import PurePosixPath
+from typing import Final, final
 lazy from collections.abc import Iterator, Mapping
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
@@ -17,29 +18,33 @@ from sm_tools.repository.core.rust import (
 )
 lazy from sm_tools.repository.core.cargo_graph import Graph
 
-ENGINE = FrozenOrderedSet(("data", "game", "app"))
-ADDRESSED = FrozenOrderedSet(("game", "app"))
-COLOUR_OWNERS = FrozenOrderedSet((
+ENGINE: Final = FrozenOrderedSet(("data", "game", "app"))
+ADDRESSED: Final = FrozenOrderedSet(("game", "app"))
+COLOUR_OWNERS: Final = FrozenOrderedSet((
     "crates/clean/render/src/palette.rs",
     "crates/game/src/state/video.rs",
 ))
-REPLAY = "crates/verify/src/replay"
-FAILURE_TEXT = "failure_text"
-README = "crates/README.md"
-TABLE_HEADER = "| Crate | Owns | Workspace dependencies |"
-TABLE_DIVIDER = "| --- | --- | --- |"
-LISTS = FrozenOrderedSet(("arguments", "tuple_expression", "token_tree"))
-TYPED = FrozenOrderedSet(("parameter", "field_declaration", "let_declaration"))
-ITEMS = FrozenOrderedSet(("function_item", "mod_item", "impl_item"))
-ATTRIBUTES = FrozenOrderedSet(("attribute_item", "inner_attribute_item"))
-ADDRESS_TYPES = FrozenOrderedSet(("BusAddress", "RomAddress"))
-ADDRESS_FIELDS = FrozenOrderedSet(("bank", "offset"))
-BANK_DIGITS = 2
-OFFSET_DIGITS = 4
-H = "[0-9A-Fa-f]"
-END = r"(?!\w)"
-OBSERVER = re.compile(rf"(?:[Pp]robes?|[Oo]bservers?){END}")
-ADDRESS_FORMS = "|".join((
+REPLAY: Final = "crates/verify/src/replay"
+FAILURE_TEXT: Final = "failure_text"
+README: Final = "crates/README.md"
+TABLE_HEADER: Final = "| Crate | Owns | Workspace dependencies |"
+TABLE_DIVIDER: Final = "| --- | --- | --- |"
+LISTS: Final = FrozenOrderedSet(("arguments", "tuple_expression", "token_tree"))
+TYPED: Final = FrozenOrderedSet((
+    "parameter",
+    "field_declaration",
+    "let_declaration",
+))
+ITEMS: Final = FrozenOrderedSet(("function_item", "mod_item", "impl_item"))
+ATTRIBUTES: Final = FrozenOrderedSet(("attribute_item", "inner_attribute_item"))
+ADDRESS_TYPES: Final = FrozenOrderedSet(("BusAddress", "RomAddress"))
+ADDRESS_FIELDS: Final = FrozenOrderedSet(("bank", "offset"))
+BANK_DIGITS: Final = 2
+OFFSET_DIGITS: Final = 4
+H: Final = "[0-9A-Fa-f]"
+END: Final = r"(?!\w)"
+OBSERVER: Final = re.compile(rf"(?:[Pp]robes?|[Oo]bservers?){END}")
+ADDRESS_FORMS: Final = "|".join((
     rf"0x7[EeFf]_?{H}{{4}}",
     rf"\${H}{{2}}:?{H}{{4}}",
     rf"0x[89A-Da-d]{H}_?[89A-Fa-f]{H}{{3}}",
@@ -47,13 +52,14 @@ ADDRESS_FORMS = "|".join((
     rf"0x42{H}{{2}}",
     rf"0x43[0-7]{H}",
 ))
-ADDRESS = re.compile(f"(?:{ADDRESS_FORMS}){END}")
-ROUTINE = re.compile(rf"(?<!\w)(?:func|sub|loc)_{H}{{2}}_?{H}{{4}}{END}")
-DEBUG = re.compile(r"(?<!\{)(?:\{\{)*\{[^{}]*:[^{}]*\?\}")
-COLOUR_DETAIL = "use render::Colour for asset colours"
-HEX = re.compile(r"0x(?P<digits>[0-9A-Fa-f_]*)")
+ADDRESS: Final = re.compile(f"(?:{ADDRESS_FORMS}){END}")
+ROUTINE: Final = re.compile(rf"(?<!\w)(?:func|sub|loc)_{H}{{2}}_?{H}{{4}}{END}")
+DEBUG: Final = re.compile(r"(?<!\{)(?:\{\{)*\{[^{}]*:[^{}]*\?\}")
+COLOUR_DETAIL: Final = "use render::Colour for asset colours"
+HEX: Final = re.compile(r"0x(?P<digits>[0-9A-Fa-f_]*)")
 
 
+@final
 @dataclass(frozen=True, slots=True, order=True)
 class Finding:
     path: str
@@ -213,6 +219,7 @@ class Kind(Enum):
     COLOUR = auto()
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class Rule:
     name: str
@@ -226,8 +233,8 @@ class Rule:
         )
 
 
-NONE = FrozenOrderedSet[str]()
-RULES = FrozenList((
+NONE: Final = FrozenOrderedSet[str]()
+RULES: Final = FrozenList((
     Rule("rule 4 (no probe or observer)", Kind.OBSERVER, ENGINE, NONE),
     Rule("K9 (no routine-label names)", Kind.ROUTINE, ENGINE, NONE),
     Rule("K8 (no expect)", Kind.EXPECT, ENGINE, NONE),

@@ -2,21 +2,24 @@ import re
 from dataclasses import dataclass
 from enum import Enum, auto
 from pathlib import PurePosixPath
+from typing import Final, final
 lazy from collections.abc import Iterator, Sequence
 
 import tree_sitter_rust
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from tree_sitter import Language, Node, Parser
 
-RUST = Language(tree_sitter_rust.language())
+RUST: Final = Language(tree_sitter_rust.language())
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class Span:
     start: int
     end: int
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class RustFunction:
     span: Span
@@ -26,6 +29,7 @@ class RustFunction:
     opening_comment_line: int | None
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class RustSyntax:
     has_error: bool
@@ -103,9 +107,9 @@ def visible_opening_comment_lines(syntax: RustSyntax) -> Iterator[int]:
             yield line
 
 
-COMMENTS = FrozenOrderedSet(("line_comment", "block_comment"))
-SKIPPED = COMMENTS | FrozenOrderedSet(("char_literal",))
-STRINGS = FrozenOrderedSet(("string_literal", "raw_string_literal"))
+COMMENTS: Final = FrozenOrderedSet(("line_comment", "block_comment"))
+SKIPPED: Final = COMMENTS | FrozenOrderedSet(("char_literal",))
+STRINGS: Final = FrozenOrderedSet(("string_literal", "raw_string_literal"))
 
 
 def in_tests(path: str) -> bool:
@@ -117,10 +121,10 @@ def holds_tests(path: str) -> bool:
     return in_tests(path) or path.endswith("_tests.rs")
 
 
-TEST_ATTRIBUTES = FrozenOrderedSet(("#[test]", "#[cfg(test)]"))
-OPAQUE = SKIPPED | STRINGS
-BESIDE_ITEMS = COMMENTS | FrozenOrderedSet(("attribute_item",))
-ITEM_KEYWORDS: FrozenOrderedDict[str, str] = FrozenOrderedDict((
+TEST_ATTRIBUTES: Final = FrozenOrderedSet(("#[test]", "#[cfg(test)]"))
+OPAQUE: Final = SKIPPED | STRINGS
+BESIDE_ITEMS: Final = COMMENTS | FrozenOrderedSet(("attribute_item",))
+ITEM_KEYWORDS: Final[FrozenOrderedDict[str, str]] = FrozenOrderedDict((
     ("function_item", "fn"),
     ("function_signature_item", "fn"),
     ("const_item", "const"),
@@ -133,10 +137,11 @@ ITEM_KEYWORDS: FrozenOrderedDict[str, str] = FrozenOrderedDict((
     ("type_item", "type"),
     ("associated_type", "type"),
 ))
-IMPL_END = FrozenOrderedSet(("declaration_list", "where_clause", ";"))
-WORD = re.compile(r"[\w']")
+IMPL_END: Final = FrozenOrderedSet(("declaration_list", "where_clause", ";"))
+WORD: Final = re.compile(r"[\w']")
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class Leaf:
     kind: str
@@ -258,6 +263,7 @@ class Kind(Enum):
     PUNCT = auto()
 
 
+@final
 @dataclass(frozen=True, slots=True)
 class Token:
     kind: Kind
@@ -265,7 +271,7 @@ class Token:
     line: int
 
 
-WHOLE = FrozenOrderedSet((
+WHOLE: Final = FrozenOrderedSet((
     "string_literal",
     "raw_string_literal",
     "char_literal",
@@ -275,7 +281,7 @@ WHOLE = FrozenOrderedSet((
     "float_literal",
     "metavariable",
 ))
-IDENT = re.compile(r"\w+")
+IDENT: Final = re.compile(r"\w+")
 
 
 def leaf_kind(text: str) -> Kind:

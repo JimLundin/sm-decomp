@@ -1,13 +1,14 @@
+from typing import Final
 lazy from collections.abc import Mapping, Sequence
 lazy from pathlib import PurePath
 
 from std.collections import FrozenList
 
-INDEX = "scenarios/replay/index.toml"
-BASELINE = "scenarios/replay/baseline.toml"
-SHARDS = 3
-DEFAULT_ROM = "rom/sm.smc"
-REQUIRED = FrozenList(("SM_CACHE", "SM_ROM", "SM_AUDIO_NATIVE"))
+INDEX: Final = "scenarios/replay/index.toml"
+BASELINE: Final = "scenarios/replay/baseline.toml"
+SHARDS: Final = 3
+DEFAULT_ROM: Final = "rom/sm.smc"
+REQUIRED: Final = FrozenList(("SM_CACHE", "SM_ROM", "SM_AUDIO_NATIVE"))
 
 
 def compare(

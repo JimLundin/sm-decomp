@@ -1,4 +1,5 @@
 import sys
+from typing import Final
 lazy from collections.abc import Sequence
 
 lazy from sm_tools.ci.shell import (
@@ -11,7 +12,7 @@ lazy from sm_tools.cleanroom.shell import adjusted_vectors_run
 lazy from sm_tools.faults.shell import check_mutants
 lazy from sm_tools.lane.shell import played_selection
 
-USAGE = """usage: run baseline RECEIPT | case ID [ARG ...] | played [ROW ...]
+USAGE: Final = """usage: run baseline RECEIPT | case ID [ARG ...] | played [ROW ...]
            | witnesses [TEST] | faults [build] | vectors [DOMAIN ...]
            | content"""
 
