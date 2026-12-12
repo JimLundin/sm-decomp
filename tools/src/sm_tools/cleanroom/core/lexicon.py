@@ -1,9 +1,12 @@
 import re
 from dataclasses import dataclass
+from functools import partial
 from typing import final
 lazy from collections.abc import Iterator, Sequence
 
 from std.collections import FrozenList, FrozenOrderedSet
+from std.result import Err, Ok, collected
+lazy from std.result import Result
 
 ADDRESS_DIGITS = 4
 MAX_U32 = (1 << 32) - 1
@@ -134,28 +137,45 @@ class Lexicon:
         return salted_hash(self.salt, item) in self.addresses
 
 
-def parse_hash(text: str) -> int | str:
-    return int(text, 16) if HEX.fullmatch(text) else f"bad hash {text}"
+@dataclass(frozen=True, slots=True)
+class BadHash:
+    line: str
+
+    def text(self) -> str:
+        return f"bad hash {self.line}"
 
 
-def parse_route(line: str) -> Route | str:
+@dataclass(frozen=True, slots=True)
+class BadRoute:
+    line: str
+
+    def text(self) -> str:
+        return f"bad route {self.line}"
+
+
+def parse_hash(line: str) -> Result[int, BadHash]:
+    return Ok(int(line, 16)) if HEX.fullmatch(line) else Err(BadHash(line))
+
+
+def parse_route(line: str) -> Result[Route, BadRoute]:
     length, separator, digest = line.partition(" ")
-    value = parse_hash(digest)
-    if not separator or not length.isdigit() or isinstance(value, str):
-        return f"bad route {line}"
-    return Route(int(length), value)
+    match parse_hash(digest):
+        case Ok(value) if separator and length.isdigit():
+            return Ok(Route(int(length), value))
+        case _:
+            return Err(BadRoute(line))
 
 
-def parse_lexicon(salt: str, addresses: str, routes: str) -> Lexicon | str:
-    hashes = FrozenList(parse_hash(line) for line in lines(addresses) if line)
-    parsed = FrozenList(parse_route(line) for line in lines(routes) if line)
-    error = next(
-        (found for found in (*hashes, *parsed) if isinstance(found, str)), None
-    )
-    if error is not None:
-        return error
-    return Lexicon(
-        salt.strip(),
-        FrozenOrderedSet(value for value in hashes if isinstance(value, int)),
-        FrozenList(route for route in parsed if isinstance(route, Route)),
-    )
+def parse_lexicon(
+    salt: str, addresses: str, routes: str
+) -> Result[Lexicon, BadHash | BadRoute]:
+    hashes = collected(parse_hash(line) for line in lines(addresses) if line)
+    parsed = collected(parse_route(line) for line in lines(routes) if line)
+    return (hashes & parsed) >> partial(lexicon, salt.strip())
+
+
+def lexicon(
+    salt: str, parts: tuple[FrozenList[int], FrozenList[Route]]
+) -> Lexicon:
+    hashes, routes = parts
+    return Lexicon(salt, FrozenOrderedSet(hashes), routes)

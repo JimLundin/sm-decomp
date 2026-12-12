@@ -2,8 +2,11 @@ from pathlib import Path
 
 import pytest
 from std.collections import FrozenList, FrozenOrderedSet
+from std.result import Err
 
 from sm_tools.cleanroom.core.lexicon import (
+    BadHash,
+    BadRoute,
     Lexicon,
     Route,
     parse_lexicon,
@@ -122,8 +125,12 @@ def test_a_known_address_is_found_in_each_spelling_and_an_unknown_one_is_not() -
 
 
 def test_a_lexicon_with_a_bad_hash_is_unreadable() -> None:
-    assert parse_lexicon("s\n", "zz\n", "") == "bad hash zz"
-    assert parse_lexicon("s\n", "", "x 0a\n") == "bad route x 0a"
+    assert parse_lexicon("s\n", "zz\n", "") == Err(BadHash("zz"))
+    assert parse_lexicon("s\n", "", "x 0a\n") == Err(BadRoute("x 0a"))
+    assert (BadHash("zz").text(), BadRoute("x 0a").text()) == (
+        "bad hash zz",
+        "bad route x 0a",
+    )
 
 
 def test_acquisition_errors_cannot_certify_clean_inputs(
