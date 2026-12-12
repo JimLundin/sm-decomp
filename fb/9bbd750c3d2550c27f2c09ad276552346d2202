@@ -1,0 +1,1 @@
+python lint tools/tests/cleanroom/test_import.py::test_the_import_refuses_a_submodule

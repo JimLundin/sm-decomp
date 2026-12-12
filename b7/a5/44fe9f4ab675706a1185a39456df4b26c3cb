@@ -1,0 +1,1 @@
+python lint tools/src/sm_tools/cleanroom/core/source_rules.py::Parser.starts_path
