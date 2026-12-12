@@ -46,11 +46,11 @@ def findings(root: Path, base: str) -> FrozenList[str]:
     )
 
 
-def run(arguments: Sequence[str]) -> int:
+def run(arguments: Sequence[str], *, cwd: Path | None = None) -> int:
     base = next(iter(arguments), "origin/main")
     try:
         root = Path(
-            read("rev-parse", "--show-toplevel", cwd=Path.cwd()).strip()
+            read("rev-parse", "--show-toplevel", cwd=cwd or Path.cwd()).strip()
         )
         found = findings(root, base)
     except GitError as error:

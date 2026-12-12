@@ -1,3 +1,4 @@
+from typing import Final
 lazy from pathlib import Path
 
 import pytest
@@ -7,8 +8,8 @@ from sm_tools.lane.core.prereview import Added, added_lines, line_findings
 from sm_tools.lane.shell.prereview import findings, run
 from sm_tools.shell.process import git
 
-LONG = "word " * 25
-FIXTURE = FrozenList((
+LONG: Final = "word " * 25
+FIXTURE: Final = FrozenList((
     "-c",
     "user.name=fixture",
     "-c",
@@ -127,12 +128,9 @@ def test_long_lines_in_code_blocks_and_front_matter_may_stay(
 
 
 def test_a_git_failure_is_a_clear_error(
-    repo: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
+    repo: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.chdir(repo)
-    status = run(("no-such-base",))
+    status = run(("no-such-base",), cwd=repo)
     err = capsys.readouterr().err
     assert status == 2
     assert err.startswith(
