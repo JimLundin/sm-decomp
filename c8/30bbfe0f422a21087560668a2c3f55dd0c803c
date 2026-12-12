@@ -1,0 +1,1 @@
+python immutability tools/tests/cleanroom/test_adjusted_vectors_run.py::test_linux_selects_dedicated_vectors_or_library_adapter
