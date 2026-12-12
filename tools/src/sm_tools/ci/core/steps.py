@@ -3,7 +3,7 @@ lazy from collections.abc import Sequence
 
 from std.collections import FrozenList, FrozenOrderedSet
 
-USAGE = """usage: ci-steps verify | summary | receipts | current
+USAGE = """usage: ci-steps verify | run | summary | receipts | current
        ci-steps prune-caches FAMILY KEY
 
 The logic of CI's run steps (.github/workflows/ci.yml and its actions), so each step runs one
@@ -13,8 +13,8 @@ verify: on a scheduled run, marks every check missing and the ROM needed. Otherw
   standards' checks verify, keeps its lines in RUNNER_TEMP/verify.jsonl, and writes how many checks
   lack a pass and whether a ROM check (replay, content-tests or faults) is among them to
   GITHUB_OUTPUT.
-summary: names each failed check in RUNNER_TEMP/run.jsonl, which CI's run step writes, with its
-  reason and says how to reproduce the run.
+run: runs the standards' checks run and keeps its lines in RUNNER_TEMP/run.jsonl.
+summary: names each failed check with its reason and says how to reproduce the run.
 receipts: downloads main's newest unexpired runner receipts and names their folder in GITHUB_ENV.
 current: writes current=true to GITHUB_OUTPUT when GITHUB_SHA is still main's head.
 prune-caches: deletes the cache family's caches on main created before the cache KEY."""

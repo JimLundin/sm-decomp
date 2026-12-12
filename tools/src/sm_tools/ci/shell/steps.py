@@ -24,7 +24,7 @@ from sm_tools.ci.core.steps import (
     verified,
     verify_error,
 )
-from sm_tools.shell.process import checked, run
+from sm_tools.shell.process import checked, logged, run
 
 RUN_LOG = "run.jsonl"
 
@@ -93,6 +93,14 @@ def verify() -> int:
     _ = temp("verify.jsonl").write_text(log, encoding="utf-8")
     appended("GITHUB_OUTPUT", verified(found).outputs())
     return 0
+
+
+def checks_run() -> int:
+    command = checks_command(variable("STANDARDS"), "run")
+    log = temp(RUN_LOG)
+    status = logged(command, log)
+    _ = sys.stdout.write(log.read_text(encoding="utf-8", errors="replace"))
+    return status
 
 
 def summary() -> int:
@@ -187,6 +195,8 @@ def main() -> int:
     match FrozenList(sys.argv[1:]):
         case ["verify"]:
             status = verify()
+        case ["run"]:
+            status = checks_run()
         case ["summary"]:
             status = summary()
         case ["receipts"]:

@@ -75,6 +75,11 @@ def git(directory: str, *arguments: str) -> subprocess.CompletedProcess[str]:
     )
 
 
+def logged(command: Sequence[str], log: Path) -> int:
+    with log.open("wb") as output:
+        return subprocess.run(command, stdout=output, check=False).returncode
+
+
 def inherited(command: Sequence[str]) -> int:
     return subprocess.run(command, check=False).returncode
 
