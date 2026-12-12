@@ -41,7 +41,7 @@ from sm_tools.lane.core.worktree import GH_SECONDS
 from sm_tools.lane.shell.github import ci_run
 from sm_tools.lane.shell.scratch import scratch
 from sm_tools.lane.shell.worktree import add, identity, seed_dir, standards
-from sm_tools.shell.process import git
+from sm_tools.shell.process import git, located
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,7 +57,7 @@ class GitHub:
 def gh(*arguments: str, timeout: int = GH_SECONDS) -> str:
     try:
         done = subprocess.run(
-            ("gh", *arguments),
+            (located("gh"), *arguments),
             capture_output=True,
             text=True,
             timeout=timeout,

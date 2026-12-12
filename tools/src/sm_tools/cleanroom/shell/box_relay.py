@@ -53,6 +53,7 @@ from sm_tools.cleanroom.core.box_relay import (
     upstream,
     with_credential,
 )
+from sm_tools.shell.process import located
 
 MEMBERS = FrozenOrderedSet((
     "model",
@@ -335,8 +336,7 @@ class Credential:
         with self.lock:
             if time.monotonic() - self.at > HELPER_SECONDS or not self.value:
                 self.value = subprocess.run(
-                    helper,
-                    shell=True,
+                    ("/bin/sh", "-c", helper),
                     check=True,
                     text=True,
                     capture_output=True,
@@ -637,7 +637,7 @@ def root_image_matches(inspected: str, layer: str) -> bool:
 def image_ok(name: str, layer: str) -> bool:
     seen = subprocess.run(
         (
-            "docker",
+            located("docker"),
             "image",
             "inspect",
             "--format",
@@ -657,7 +657,7 @@ def image(name: str) -> int:
     if image_ok(name, layer):
         return 0
     made = subprocess.run(
-        ("docker", "import", "-", name),
+        (located("docker"), "import", "-", name),
         input=tar,
         stdout=subprocess.DEVNULL,
         check=False,

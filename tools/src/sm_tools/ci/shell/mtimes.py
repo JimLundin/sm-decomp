@@ -18,7 +18,7 @@ from sm_tools.ci.core.mtimes import (
     recorded_line,
     restored,
 )
-from sm_tools.shell.process import git
+from sm_tools.shell.process import git, located
 
 
 def tracked(root: Path, *arguments: str) -> FrozenList[str]:
@@ -59,7 +59,15 @@ def has_commit(root: Path, commit: str) -> bool:
 def fetched(root: Path, commit: str, timeout: float) -> bool:
     try:
         _ = subprocess.run(
-            ("git", "fetch", "-q", "--no-tags", "--depth=1", "origin", commit),
+            (
+                located("git"),
+                "fetch",
+                "-q",
+                "--no-tags",
+                "--depth=1",
+                "origin",
+                commit,
+            ),
             cwd=root,
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,

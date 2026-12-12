@@ -1,3 +1,4 @@
+import shutil
 import subprocess
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -61,9 +62,13 @@ def checked(
     return done.stdout
 
 
+def located(program: str) -> str:
+    return shutil.which(program) or program
+
+
 def git(directory: str, *arguments: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        ("git", "-C", directory, *IDENTITY, *arguments),
+        (located("git"), "-C", directory, *IDENTITY, *arguments),
         capture_output=True,
         text=True,
         check=False,

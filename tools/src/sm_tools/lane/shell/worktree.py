@@ -49,7 +49,7 @@ from sm_tools.lane.core.worktree import (
     usage_row,
 )
 from sm_tools.lane.shell.scratch import scratch
-from sm_tools.shell.process import git
+from sm_tools.shell.process import git, located
 from sm_tools.shell.repository_data import RepositoryDataError, read
 
 GH = "gh"
@@ -499,7 +499,7 @@ def build_seed(seed: Path) -> int:
     )
     (seed / SEEDED).touch()
     size = subprocess.run(
-        ("du", "-sh", str(seed / "target")),
+        (located("du"), "-sh", str(seed / "target")),
         capture_output=True,
         text=True,
         check=True,
