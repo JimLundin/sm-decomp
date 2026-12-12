@@ -1,0 +1,1 @@
+python types tools/tests/ci/test_replay_data.py::test_the_runner_refuses_a_stale_install_without_running
