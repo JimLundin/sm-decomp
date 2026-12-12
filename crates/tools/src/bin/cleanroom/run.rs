@@ -8,7 +8,6 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
-use crate::export::MECHANISMS;
 use crate::import::{GIT_READ_ONLY, git_breaches};
 use crate::lexicon::Lexicon;
 use crate::process::{Lane, exports_root, git, output, repo};
@@ -31,7 +30,6 @@ const PROXIES: &[&str] = &[
 ];
 const TRUSTED: &[&str] = &["Cargo.toml", "tools/cleanroom/allowed_deps.txt"];
 const SESSION_TRUSTED: &[&str] = &[rules::DENY, rules::PLAN];
-const CHECKS: &str = "checks";
 const BOX: &str = "tools/src/sm_tools/cleanroom/shell/box.py";
 const RELAY: &str = "sm_tools.cleanroom.shell.box_relay";
 const RELAY_ENVIRONMENT: &str = "target/cleanroom-relay";
@@ -63,10 +61,6 @@ impl Sandbox {
         }
         for path in SESSION_TRUSTED {
             cell.mount(&repo.join(path), &Path::new(TOOLS).join(path), false)?;
-        }
-        let checks = checks_tool()?;
-        if checks.is_file() {
-            cell.mount(&checks, &Path::new(TOOLS).join(CHECKS), false)?;
         }
         Ok(cell)
     }
@@ -189,46 +183,6 @@ impl Sandbox {
             .args(["--name", name, IMAGE])
             .args(argv);
         cmd
-    }
-}
-
-fn checks_tool() -> Result<PathBuf, String> {
-    Ok(std::env::current_exe()
-        .map_err(|e| e.to_string())?
-        .with_file_name(CHECKS))
-}
-
-fn build_checks(repo: &Path) -> Result<(), String> {
-    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-    let profile_dir = exe.parent().ok_or("the tool has no folder")?;
-    let target = profile_dir
-        .parent()
-        .ok_or("the tool's folder has no parent")?;
-    let profile = match profile_dir.file_name().and_then(|n| n.to_str()) {
-        Some("debug") => "dev",
-        Some(name) => name,
-        None => return Err(format!("{}: no profile folder", exe.display())),
-    };
-    output(
-        Command::new("cargo")
-            .current_dir(repo)
-            .env("CARGO_TARGET_DIR", target)
-            .args([
-                "build",
-                "-q",
-                "--locked",
-                "--profile",
-                profile,
-                "-p",
-                "tools",
-            ])
-            .args(["--no-default-features", "--bin", CHECKS]),
-    )?;
-    let checks = checks_tool()?;
-    if checks.is_file() {
-        Ok(())
-    } else {
-        Err(format!("the build left no {}", checks.display()))
     }
 }
 
@@ -430,7 +384,6 @@ pub fn run(name: &str, brief: Option<&Path>) -> Result<(String, bool), String> {
         ));
     }
     image(&repo)?;
-    build_checks(&repo)?;
     let plan =
         fs::read_to_string(repo.join(rules::PLAN)).map_err(|e| format!("{}: {e}", rules::PLAN))?;
     let model = format!(
@@ -543,16 +496,6 @@ pub fn test() -> Result<(String, bool), String> {
         let _ = writeln!(out, "{edge}: the import adds it");
     }
     print_now(&std::mem::take(&mut out));
-    if Path::new(MECHANISMS).is_file() {
-        let root = output(Command::new("git").args(["rev-list", "--max-parents=0", "HEAD"]))?;
-        let listed = Command::new(trusted.join(CHECKS))
-            .args(["mechanisms", root.trim()])
-            .status()
-            .is_ok_and(|s| s.success());
-        if !listed {
-            failed.push("mechanisms".to_owned());
-        }
-    }
     for (label, args) in [
         ("fmt", &["fmt", "--check"][..]),
         (

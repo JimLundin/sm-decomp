@@ -44,8 +44,8 @@ the delta, and check each earlier finding as resolved.
    each order or priority is stated as an explicit list (decision 43's names and ranges).
 5. **The brief** asks for what the spec supports and nothing more. It names spec entries and
    shape. Done when each brief item is checked against the spec.
-6. **Design fit.** Run `cargo checks mechanisms BASE` against the spec's base to check the
-   header's declaration. Read the spec against the mechanisms that have landed
+6. **Design fit.** Run `uv run --locked --project tools mechanisms BASE` against the spec's
+   base to check the header's declaration. Read the spec against the mechanisms that have landed
    ([MECHANISMS](../../../docs/cleanroom/MECHANISMS.md)), the planned ones of the
    [engine design doc](../../../docs/architecture/engine.md#2-the-mechanisms), each with the
    shapes a spec has when it needs it, and the specs already landed. Answer
@@ -127,8 +127,8 @@ landing.
 8. **The old code** the model replaces is deleted, and the affected crates' tests and replay
    cases pass.
 9. **Game's boundary.** Run `uv run --locked --project tools game-boundary origin/main` and
-   `cargo checks mechanisms origin/main` on the integration's head. Read each line the
-   integration adds to `crates/game` against the platform
+   `uv run --locked --project tools mechanisms origin/main` on the integration's head. Read
+   each line the integration adds to `crates/game` against the platform
    ([PROCESS](../../../docs/cleanroom/PROCESS.md#game-holds-the-platform)): the content loader,
    the loop runner, the encoders and the outputs. A `match` that converts one clean type into
    another is a finding wherever it sits. A decision in a platform module that says what

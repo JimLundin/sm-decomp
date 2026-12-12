@@ -73,7 +73,8 @@ design doc in `docs/architecture` and the engine's current code for your domain.
    another landed spec already states, an exchange type restated, and a name without its domain. Run
    `cargo cleanroom scan` on the spec and vectors,
    `uv run --frozen -q --project "$STANDARDS/checks" python -I -m checks gate rust commit --checks=doc-links --suites= .`, and
-   `cargo checks mechanisms BASE` against the spec's base. Done when all three pass.
+   `uv run --locked --project tools mechanisms BASE` against the spec's base. Done when all
+   three pass.
 9. **Commit** and push your branch. Report: scope, units, the mechanisms the spec states rows of and
    any mechanism item for the root, the vectors (recorded and constructed), the reference model's
    agreement, the scan, open questions, and the head. Link the receipts and state which assigned

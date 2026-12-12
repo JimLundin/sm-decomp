@@ -152,11 +152,11 @@ rules of [MODEL §4](../architecture/MODEL.md#4-gates-and-lints) on every clean 
 on the files the session changed, `cargo fmt --check`, `cargo clippy --workspace --all-targets
 -- -D warnings` and `cargo test --workspace`, which runs every domain's vector and spec tests.
 It also runs what CI runs on the clean crates short of replay, where a check exists: the code
-rules refuse a path dependency on anything but another clean crate or `vector_file`, it lists
-each `deny.toml` row a new dependency between clean crates needs (the import adds them), and
-it runs `cargo checks mechanisms` against the export's first commit. The specs' source
-references have no check yet: the root updates them from the implementer's report (step 7),
-and runs the `crate-rules` and `deny` suites and the doc links on the import's branch.
+rules refuse a path dependency on anything but another clean crate or `vector_file`, and it
+lists each `deny.toml` row a new dependency between clean crates needs (the import adds them).
+The specs' source references have no check yet: the root updates them from the implementer's
+report (step 7), and runs the `crate-rules`, `mechanisms` and `deny` suites and the doc links on
+the import's branch.
 
 **How the tools find the crates.** `cargo cleanroom export DOMAIN` reads the area crate from
 the domain's `[[model]]` entry in [domains.toml](../architecture/domains.toml) at the exported
@@ -185,7 +185,7 @@ engine's shared parts, so the tenth domain of a shape adds rows, not a tenth cop
   first spec. The mechanism spec names the area crate that owns the mechanism, and the domain's
   spec states its rows. A shape two domains share that no mechanism holds becomes a mechanism
   item: its spec first, then a round in the crate that owns it, or a repair lane when moving the
-  copies together keeps every behaviour. `cargo checks mechanisms` holds the list to the modules
+  copies together keeps every behaviour. The `mechanisms` suite holds the list to the modules
   of `types` and `render`, and the domain modules of `types` only shrink.
 - **An exchange has one type, the receiver's.** A request, offer, report or event one domain
   gives another is the receiving crate's type, and a reply is the type of the crate that receives
@@ -385,14 +385,14 @@ Each step names its owner, what it waits for, and its done-condition.
     5. Duplication is measured on the round's whole diff against its base, and the round may
        not raise it (decision 43). The gate runs the Rust runner's duplication unit
        (`gate rust release --checks=duplication --suites= --duplication-base=origin/main .`,
-       as [BUILDING](../BUILDING.md) shows), which must report no new clone; `cargo checks
-       mechanisms origin/main`, whose domain modules of `types` only shrink; `cargo checks
-       copies origin/main`, which refuses a block game copies from `verify` or `import`; and
-       `uv run --locked --project tools game-boundary origin/main`, whose decisions only shrink. It
-       reads the diff for what no check counts yet: two types with equal fields, a public name
-       defined twice in `crates/clean`, a conversion between two clean types, and a module added
-       to `types` that one area crate reads. Each is a finding, and so is a new rule that copies
-       one a neighbour's mechanism already states.
+       as [BUILDING](../BUILDING.md) shows), which must report no new clone; the `mechanisms`
+       suite, whose domain modules of `types` only shrink; the `copies` suite, which refuses a
+       block game copies from `verify` or `import`; and `uv run --locked --project tools
+       game-boundary origin/main`, whose decisions only shrink. It reads the diff
+       for what no check counts yet: two types with equal fields, a public name defined twice in
+       `crates/clean`, a conversion between two clean types, and a module added to `types` that
+       one area crate reads. Each is a finding, and so is a new rule that copies one a
+       neighbour's mechanism already states.
     6. The gate says whether the next round needs a blind review.
     7. A finding that only corrects wording (stale docs, a gaps line, a ledger record's
        description, a missing limit) is fixed by the root on the landing branch. The adversary

@@ -81,6 +81,17 @@ def parse(source: bytes) -> RustSyntax:
     )
 
 
+def top_level_modules(src: str) -> FrozenOrderedSet[str]:
+    source = src.encode()
+    root = Parser(RUST).parse(source).root_node
+    return FrozenOrderedSet(
+        source[name.start_byte : name.end_byte].decode()
+        for node in root.children
+        if node.type == "mod_item"
+        and (name := node.child_by_field_name("name")) is not None
+    )
+
+
 def visible_opening_comment_lines(syntax: RustSyntax) -> Iterator[int]:
     enclosing_function_end = 0
     for function in syntax.functions:

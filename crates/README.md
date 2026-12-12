@@ -69,7 +69,7 @@ the crate rules.
 
 The Rust runner's duplication unit uses jscpd to flag new Rust clones against
 origin/main. The following suites also read what a change adds since that base.
-[`cargo checks copies BASE`](tools/src/bin/checks/copies.rs) refuses a block of lines added to
+[`copies BASE`](../tools/src/sm_tools/ci/core/copies.py) refuses a block of lines added to
 `game`'s non-test code that `verify` or `import` holds.
 [`literals BASE`](../tools/src/sm_tools/ci/core/literals.py) refuses a numeric literal added
 to `game`'s production code unless [its ledger](../tools/ledgers/literals.toml) lists it.
@@ -79,7 +79,7 @@ added to `game` outside its platform (the content loader, the loop runner, the e
 outputs) and a decision added to a module outside it, against
 [its ledger](../tools/ledgers/game_boundary.toml), which only shrinks. Both run from `tools/`
 (`uv run --locked --project tools game-boundary origin/main`), and `--write` rewrites the ledger.
-[`cargo checks mechanisms BASE`](tools/src/bin/checks/mechanisms.rs) holds
+[`mechanisms BASE`](../tools/src/sm_tools/ci/core/mechanisms.py) holds
 [the shared-mechanism list](../docs/cleanroom/MECHANISMS.md), which every implementer's export
 carries, to the modules of `types`, `render`, `actors` and `collision`; its domain modules only
 shrink.
