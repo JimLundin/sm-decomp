@@ -445,13 +445,7 @@ def ppu_recut(
 ) -> bool:
     logs = work / "logs"
     logs.mkdir(parents=True, exist_ok=True)
-    records = FrozenList(
-        (path.parent.name, path.stem)
-        for path in (old / "seeds").rglob("*.record")
-    )
-    lock = repository_data.seed_starts(ROOT / LOCK)
-    wanted = FrozenOrderedSet(lock_start(lock, row, str(LOCK)) for row in rows)
-    targets = recut_targets(records, wanted)
+    targets = locked_targets(old, rows=rows)
     _ = sys.stdout.write(f"{recut_count(targets)}\n")
     lines = recut_lines(plan_path.read_text(encoding="utf-8"))
     recut = logs / "plan.txt"
@@ -480,6 +474,25 @@ def ppu_recut(
     if failures:
         _ = sys.stderr.write(f"{'\n'.join(failures)}\n")
         return False
+    rebundle(old, work=work, targets=targets, rom=Path(relock.setting("ROM")))
+    return True
+
+
+def locked_targets(
+    old: Path, *, rows: Sequence[str]
+) -> FrozenList[tuple[str, str]]:
+    records = FrozenList(
+        (path.parent.name, path.stem)
+        for path in (old / "seeds").rglob("*.record")
+    )
+    lock = repository_data.seed_starts(ROOT / LOCK)
+    wanted = FrozenOrderedSet(lock_start(lock, row, str(LOCK)) for row in rows)
+    return recut_targets(records, wanted)
+
+
+def rebundle(
+    old: Path, *, work: Path, targets: Sequence[tuple[str, str]], rom: Path
+) -> None:
     tree = work / BUNDLE
     shutil.rmtree(tree, ignore_errors=True)
     _ = shutil.copytree(old, tree)
@@ -488,8 +501,7 @@ def ppu_recut(
             work / "seeds" / capture / f"{index}.record",
             tree / "seeds" / capture / f"{index}.record",
         )
-    pack(tree, Path(relock.setting("ROM")))
-    return True
+    pack(tree, rom)
 
 
 def dispatch(arguments: Sequence[str], environment: Mapping[str, str]) -> int:

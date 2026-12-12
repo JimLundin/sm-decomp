@@ -596,10 +596,13 @@ def check_domains(root: Path, names: Sequence[str]) -> int:
         )
     except (OSError, ValueError, process.CommandError) as error:
         raise CannotProbeError(str(error)) from error
-    result = next(iter(results), 0)
+    return concluded(next(iter(results), 0), passed=receipt.passed)
+
+
+def concluded(result: int | CannotProbeError, *, passed: bool) -> int:
     if isinstance(result, CannotProbeError):
         raise result
-    if not receipt.passed and not result:
+    if not passed and not result:
         message = "the vector tests could not complete"
         raise CannotProbeError(message)
     return result

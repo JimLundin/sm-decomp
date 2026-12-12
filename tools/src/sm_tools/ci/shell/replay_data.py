@@ -168,34 +168,40 @@ def fetch(
             raise SystemExit(refusal)
         plain = Path(scratch) / PLAIN
         run(decrypting(str(asset), str(plain)), env)
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        lock = destination.parent / f".{destination.name}.lock"
-        with lock.open("w") as held:
-            fcntl.flock(held, fcntl.LOCK_EX)
-            replaced = destination.resolve()
-            try:
-                install = Path(
-                    tempfile.mkdtemp(
-                        prefix=f".{destination.name}.", dir=destination.parent
-                    )
-                )
-                with tarfile.open(plain, "r:xz") as archive:
-                    checked(archive).extractall(install, filter="data")
-                heads = FrozenList(
-                    first_line(index.read_text(encoding="utf-8"))
-                    for index in install.glob(f"cache/*/{ROW_INDEX}")
-                )
-                if refusal := other_format(heads, pins.cache):
-                    raise SystemExit(refusal)
-                _ = (install / INSTALLED).write_text(
-                    stamp(pins), encoding="utf-8"
-                )
-                (install / ROM_LINK).symlink_to(rom.resolve())
-                link = install.with_name(f"{install.name}.link")
-                link.symlink_to(install.name)
-                _ = link.replace(destination)
-            finally:
-                sweep(destination, replaced)
+        install_locked(plain, destination=destination, rom=rom, pins=pins)
+
+
+def install_locked(
+    plain: Path, *, destination: Path, rom: Path, pins: Pins
+) -> None:
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    lock = destination.parent / f".{destination.name}.lock"
+    with lock.open("w") as held:
+        fcntl.flock(held, fcntl.LOCK_EX)
+        replaced = destination.resolve()
+        try:
+            install(plain, destination=destination, rom=rom, pins=pins)
+        finally:
+            sweep(destination, replaced)
+
+
+def install(plain: Path, *, destination: Path, rom: Path, pins: Pins) -> None:
+    folder = Path(
+        tempfile.mkdtemp(prefix=f".{destination.name}.", dir=destination.parent)
+    )
+    with tarfile.open(plain, "r:xz") as archive:
+        checked(archive).extractall(folder, filter="data")
+    heads = FrozenList(
+        first_line(index.read_text(encoding="utf-8"))
+        for index in folder.glob(f"cache/*/{ROW_INDEX}")
+    )
+    if refusal := other_format(heads, pins.cache):
+        raise SystemExit(refusal)
+    _ = (folder / INSTALLED).write_text(stamp(pins), encoding="utf-8")
+    (folder / ROM_LINK).symlink_to(rom.resolve())
+    link = folder.with_name(f"{folder.name}.link")
+    link.symlink_to(folder.name)
+    _ = link.replace(destination)
 
 
 def stamped(destination: Path) -> str | None:
