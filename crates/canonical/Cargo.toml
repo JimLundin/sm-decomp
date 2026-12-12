@@ -6,6 +6,10 @@ license.workspace = true
 publish.workspace = true
 description = "The one binary codec of every State type, through serde (K6)"
 
+# Named, so cargo loads the workspace in a confined session, which sees no src/ here.
+[lib]
+path = "src/lib.rs"
+
 [dependencies]
 serde.workspace = true
 

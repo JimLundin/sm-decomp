@@ -6,6 +6,10 @@ license.workspace = true
 publish.workspace = true
 description = "The importers: the player's ROM, read once at the edge, into our own content formats"
 
+# Named, so cargo loads the workspace in a confined session, which sees no src/ here.
+[lib]
+path = "src/lib.rs"
+
 [dependencies]
 data = { path = "../data" }
 player = { path = "../clean/player" }
