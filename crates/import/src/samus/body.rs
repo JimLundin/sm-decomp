@@ -58,16 +58,20 @@ pub(super) fn step_picture(
     frame: &Frame,
 ) -> Option<StepPicture> {
     let map = |id: Option<SpriteId>| {
-        id.map_or(Some(None), |id| {
-            sheet
-                .sprite(id)
-                .map(|map| Some(map.entries.iter().map(body_piece).collect()))
-        })
+        let Some(id) = id else {
+            return Some(None);
+        };
+        let map = sheet.sprite(id)?;
+        Some(Some(map.entries.iter().map(body_piece).collect()))
     };
     Some(StepPicture {
         displacement: ArtDisplacement(i32::from(frame.origin_y)),
         upper: map(frame.top)?,
-        chest: frame.chest.then(|| chest_piece(chest)),
+        chest: if frame.chest {
+            Some(chest_piece(chest))
+        } else {
+            None
+        },
         lower: map(frame.bottom)?,
     })
 }

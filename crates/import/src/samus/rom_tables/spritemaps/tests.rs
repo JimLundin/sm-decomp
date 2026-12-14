@@ -6,10 +6,7 @@ use data::pose::PoseId;
 use data::spritemap::{SpriteAttributes, SpriteSize, Spritemap, SpritemapEntry};
 
 fn rom() -> Option<Rom> {
-    let path = std::env::var_os("SM_ROM").map_or_else(
-        || std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../rom/sm.smc"),
-        std::path::PathBuf::from,
-    );
+    let path = crate::rom::test_rom_path();
     let image = std::fs::read(path).ok()?;
     Some(Rom::new(image).unwrap())
 }
@@ -17,8 +14,10 @@ fn rom() -> Option<Rom> {
 #[test]
 fn a_half_adds_the_frame_to_its_poses_first_index() {
     let maps = SamusSpritemaps::new(
-        vec![SpritemapIndex(1)],
-        vec![SpritemapIndex(0)],
+        PoseHalves {
+            top: vec![SpritemapIndex(1)],
+            bottom: vec![SpritemapIndex(0)],
+        },
         vec![None, Some(0), None],
         vec![Spritemap::default()],
         PositionOffsets::default(),

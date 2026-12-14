@@ -17,8 +17,10 @@ pub(super) fn reached(poses: &Poses, pose: PoseId) -> Option<AnimationFrame> {
         Some(wall_jump_frame(pose))
     } else if FAST_FALLS.contains(&pose) {
         Some(FAST_FALL_FRAME)
+    } else if RISINGS.contains(&pose) {
+        Some(RISING_FRAME)
     } else {
-        RISINGS.contains(&pose).then_some(RISING_FRAME)
+        None
     }
 }
 
@@ -32,7 +34,9 @@ fn decode_delays(bytes: &[u8]) -> Option<DelayList> {
 
 #[must_use]
 fn decode_through(bytes: &[u8], reached: Option<AnimationFrame>) -> Option<DelayList> {
-    let mut reach = reached.map_or(0, |frame| usize::from(frame.0).wrapping_add(1));
+    let mut reach = reached
+        .map(|frame| usize::from(frame.0).wrapping_add(1))
+        .unwrap_or_default();
     let mut at = 0_usize;
     let end = loop {
         if at >= LIST_LIMIT {
