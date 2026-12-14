@@ -388,12 +388,16 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
             (finished || cut == *cuts.start()).then(|| discovery.publication.as_ref().unwrap());
         witness
             .check(
-                &previous,
-                &current,
-                discovery.encounter(),
-                publication,
-                sound,
-                cut,
+                discovery::NativeCut {
+                    previous: &previous,
+                    current: &current,
+                },
+                discovery::WitnessFrame {
+                    state: discovery.encounter(),
+                    publication,
+                    cut,
+                },
+                &sound,
             )
             .unwrap();
         recorded_interruptions += usize::from(!discovery::completed(&previous, &current));

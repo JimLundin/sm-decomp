@@ -9,7 +9,7 @@ use crate::source::{NUM_DEMO_SETS, SAMUS_PROFILE};
 use ::save_files::{BatteryImage, RunSnapshot};
 use front_end::{Cartridge, CartridgeFrame, Content, FrameInput, Rules};
 use game::exact::save_files::{Format, profile_bytes};
-use game::production::played::{flight::Journey, front_end};
+use game::production::played::{discovery::CutEnd, flight::Journey, front_end};
 use game::state::video::{DMA_CHANNELS, DmaChannel, Registers, Video};
 use oracle_record::{ApuAccess, ApuAccessKind, FrameRecord};
 use render::light::ScreenLight;
@@ -620,14 +620,20 @@ impl Run {
         let (expected, actual) = self
             .discovery_observations
             .compared(
-                previous,
-                record,
+                crate::replay::discovery::NativeCut {
+                    previous,
+                    current: record,
+                },
                 intro
                     .actors
                     .discovery
                     .as_ref()
                     .map(front_end::DiscoveryRoom::encounter),
-                finished,
+                if finished {
+                    CutEnd::Finished
+                } else {
+                    CutEnd::Unfinished
+                },
             )
             .map_err(|outcome| super::at(cut, outcome))?;
         pairs.expected.extend(expected);

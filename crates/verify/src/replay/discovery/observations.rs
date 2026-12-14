@@ -1,14 +1,24 @@
 use super::{DiscoveryOrder, DiscoveryState, ExpectedCut, FrameRecord, Observation, Pair, word};
 use game::{intent::SpriteDraw, state::video::NmiBatch};
+use scenes::discovery::DiscoveryReply;
 use scenes::discovery::state::{
     BabyMotion, Coord, DropletStage, Droplets, Egg, FlyingFragment, Fragments, Hatchling, PieceId,
     Pulse, RoomPoint, Slime, SlimeDroplet, Speed,
 };
 
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub(super) struct Native {
     hatch_start: Option<u16>,
-    shed: bool,
+    slime: Slime,
+}
+
+impl Default for Native {
+    fn default() -> Self {
+        Self {
+            hatch_start: None,
+            slime: Slime::Clinging,
+        }
+    }
 }
 
 impl Native {
@@ -25,12 +35,13 @@ impl Native {
         let offers = sounds(prev, r)?;
         let semantics = self.semantic(r, &offers)?;
         let mut fields = semantics.clone();
-        let cue = word(r, 0x1f51) == 0xb370 && word(prev, 0x1f51) != 0xb370;
-        fields.extend(effects(
-            offers.into_iter(),
-            cue,
-            finished && word(prev, 0x1a57) != 0,
-        ));
+        let reply = if word(r, 0x1f51) == 0xb370 && word(prev, 0x1f51) != 0xb370 {
+            DiscoveryReply::ReadyForPageThree
+        } else {
+            DiscoveryReply::Playing
+        };
+        let room = RoomTurn::from(finished && word(prev, 0x1a57) != 0);
+        fields.extend(effects(offers.into_iter(), reply, room));
         fields.push(picture(if finished { Some(native_oam(r)?) } else { None }));
         Some(ExpectedCut {
             semantic_count: semantics.len(),
@@ -43,7 +54,9 @@ impl Native {
 
     fn semantic(&mut self, r: &FrameRecord, offers: &[(u16, u16)]) -> Option<Vec<Observation>> {
         let completed = word(r, 0x05b6);
-        self.shed |= offers.iter().any(|(id, _)| *id == 0x0323);
+        if offers.iter().any(|(id, _)| *id == 0x0323) {
+            self.slime = Slime::Shed;
+        }
         let egg = if word(r, 0x1b39) == 0 {
             Egg::Absent
         } else {
@@ -59,50 +72,7 @@ impl Native {
         let baby = if word(r, 0x1b37) == 0 {
             None
         } else {
-            let speed = |at| {
-                let v = word(r, at).cast_signed();
-                if v % 32 == 0 {
-                    i8::try_from(v / 32).ok().map(Speed)
-                } else {
-                    None
-                }
-            };
-            let motion = match word(r, 0x1b57) {
-                0xba5e => BabyMotion::Inside,
-                0xba73 => BabyMotion::Rising {
-                    vertical: speed(0x1a4f)?,
-                    slime: if self.shed {
-                        Slime::Shed
-                    } else {
-                        Slime::Clinging
-                    },
-                },
-                0xbb0d => BabyMotion::Hovering {
-                    left: u8::try_from(word(r, 0x1a4d)).ok()?,
-                },
-                0xbb24 => BabyMotion::Following {
-                    velocity: Pair {
-                        x: speed(0x1a4d)?,
-                        y: speed(0x1a4f)?,
-                    },
-                    cry: u8::try_from(word(r, 0x1b97)).ok()?,
-                },
-                _ => return None,
-            };
-            let pulse = match word(r, 0x1b37) {
-                0xcc2b => Pulse::Unseen,
-                ptr @ (0xcc2f | 0xcc33 | 0xcc37 | 0xcc3b) => Pulse::Age(
-                    ((ptr.checked_sub(0xcc2f)? / 4).checked_mul(10)?)
-                        .checked_add(10)?
-                        .checked_sub(word(r, 0x1b77))?,
-                ),
-                _ => return None,
-            };
-            Some(Hatchling {
-                place: position(r, 13),
-                motion,
-                pulse,
-            })
+            Some(hatchling(r, self.slime)?)
         };
         let (fragments, droplets) = particles(r)?;
         let order = match word(r, 0x1a57) {
@@ -119,6 +89,49 @@ impl Native {
             order,
         }))
     }
+}
+
+fn hatchling(r: &FrameRecord, slime: Slime) -> Option<Hatchling> {
+    let motion = match word(r, 0x1b57) {
+        0xba5e => BabyMotion::Inside,
+        0xba73 => BabyMotion::Rising {
+            vertical: speed(r, 0x1a4f)?,
+            slime,
+        },
+        0xbb0d => BabyMotion::Hovering {
+            left: u8::try_from(word(r, 0x1a4d)).ok()?,
+        },
+        0xbb24 => BabyMotion::Following {
+            velocity: Pair {
+                x: speed(r, 0x1a4d)?,
+                y: speed(r, 0x1a4f)?,
+            },
+            cry: u8::try_from(word(r, 0x1b97)).ok()?,
+        },
+        _ => return None,
+    };
+    let pulse = match word(r, 0x1b37) {
+        0xcc2b => Pulse::Unseen,
+        ptr @ (0xcc2f | 0xcc33 | 0xcc37 | 0xcc3b) => Pulse::Age(
+            ((ptr.checked_sub(0xcc2f)? / 4).checked_mul(10)?)
+                .checked_add(10)?
+                .checked_sub(word(r, 0x1b77))?,
+        ),
+        _ => return None,
+    };
+    Some(Hatchling {
+        place: position(r, 13),
+        motion,
+        pulse,
+    })
+}
+
+fn speed(record: &FrameRecord, at: usize) -> Option<Speed> {
+    let value = word(record, at).cast_signed();
+    if value % 32 != 0 {
+        return None;
+    }
+    i8::try_from(value / 32).ok().map(Speed)
 }
 
 fn particles(r: &FrameRecord) -> Option<(Fragments, Droplets)> {
@@ -176,22 +189,57 @@ fn position(r: &FrameRecord, slot: usize) -> RoomPoint {
     }
 }
 
+#[derive(Clone, Copy)]
+struct Queue {
+    end: usize,
+    slots: usize,
+    library: u8,
+    code: u8,
+}
+
 fn sounds(prev: &FrameRecord, r: &FrameRecord) -> Option<Vec<(u16, u16)>> {
     let mut events = Vec::new();
-    for (end, queue, library, code) in [(0x647, 0x666_usize, 2, 11), (0x648, 0x676_usize, 3, 35)] {
-        let mut head = *prev.wram.get(end)?;
-        let stop = *r.wram.get(end)?;
-        if head >= 16 || stop >= 16 {
-            return None;
-        }
-        while head != stop {
-            if *r.wram.get(queue.checked_add(usize::from(head))?)? == code {
-                events.push((u16::from_be_bytes([library, code]), 6));
-            }
-            head = head.wrapping_add(1) % 16;
-        }
+    for queue in [
+        Queue {
+            end: 0x647,
+            slots: 0x666,
+            library: 2,
+            code: 11,
+        },
+        Queue {
+            end: 0x648,
+            slots: 0x676,
+            library: 3,
+            code: 35,
+        },
+    ] {
+        collect_queue_sounds(prev, r, queue, &mut events)?;
     }
     Some(events)
+}
+
+fn collect_queue_sounds(
+    previous: &FrameRecord,
+    current: &FrameRecord,
+    queue: Queue,
+    events: &mut Vec<(u16, u16)>,
+) -> Option<()> {
+    let mut head = *previous.wram.get(queue.end)?;
+    let stop = *current.wram.get(queue.end)?;
+    if head >= 16 || stop >= 16 {
+        return None;
+    }
+    while head != stop {
+        if *current
+            .wram
+            .get(queue.slots.checked_add(usize::from(head))?)?
+            == queue.code
+        {
+            events.push((u16::from_be_bytes([queue.library, queue.code]), 6));
+        }
+        head = head.wrapping_add(1) % 16;
+    }
+    Some(())
 }
 
 fn field(name: &str, bytes: Vec<u8>) -> Observation {
@@ -274,10 +322,22 @@ pub(super) fn state(owner: &DiscoveryState) -> Vec<Observation> {
     ]
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum RoomTurn {
+    Held,
+    Ran,
+}
+
+impl From<bool> for RoomTurn {
+    fn from(ran: bool) -> Self {
+        if ran { Self::Ran } else { Self::Held }
+    }
+}
+
 pub(super) fn effects(
     sounds: impl Iterator<Item = (u16, u16)>,
-    cue: bool,
-    room_ran: bool,
+    reply: DiscoveryReply,
+    room: RoomTurn,
 ) -> [Observation; 3] {
     let mut offers = Vec::new();
     for (sound, allowance) in sounds {
@@ -286,8 +346,11 @@ pub(super) fn effects(
     }
     [
         field("sounds", offers),
-        field("page-three", vec![u8::from(cue)]),
-        field("room-turn", vec![u8::from(room_ran)]),
+        field(
+            "page-three",
+            vec![u8::from(reply == DiscoveryReply::ReadyForPageThree)],
+        ),
+        field("room-turn", vec![u8::from(room == RoomTurn::Ran)]),
     ]
 }
 
