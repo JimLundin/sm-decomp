@@ -100,8 +100,9 @@ placement. Unmodelled actor families and effect kinds require their own capabili
   slot, keep its kind and centre and admit either a cursor before the first show with hold
   one, or a cursor on a show with hold one through that show's content hold. Every admitted
   cursor has no repeat count. Refuse the pool if an occupied slot is before another row, on
-  End or past the clip, waiting with a different hold, on a show with an absent or excessive
-  hold, or carrying a repeat count [mixed-slot admission witness].
+  End or past the clip, waiting with a different hold, on a show with an excessive hold, or carrying a repeat
+  count [mixed-slot admission witness]. A missing or zero hold cannot decode as a cursor,
+  because its hold is a required `program::Frames`.
 - checked: oracle and constructed. The mixed-slot admission witness restores a pool with
   waiting, showing and empty slots and checks its continuation against uninterrupted play.
   It also substitutes one malformed cursor at a time into an occupied slot and checks refusal.
