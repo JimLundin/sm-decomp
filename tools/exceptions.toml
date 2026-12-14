@@ -11,3 +11,8 @@ names = [
     "TransitionDocument.review_sha256",
 ]
 reason = "the decoder reads the historical claims and transition ledger through these schema fields"
+
+[[exception]]
+path = "src/sm_tools/shell/engine_runner.py"
+rule = "BLE001"
+reason = "a job callback or receipt write can raise any ordinary exception. The runner records its type and continues the remaining jobs in receipt order"
