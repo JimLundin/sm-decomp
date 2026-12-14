@@ -1,20 +1,20 @@
-import stat
 from pathlib import Path
+from stat import S_ISDIR
+from typing import Final
 lazy from collections.abc import Iterator
 
 from std.collections import FrozenList, FrozenOrderedDict
 
 from sm_tools.cleanroom.core import rules
 from sm_tools.cleanroom.core.lexicon import Lexicon, parse_lexicon
-from sm_tools.cleanroom.core.scan import Finding as ScanFinding
-from sm_tools.cleanroom.core.scan import must_decode, scan, utf8
-from sm_tools.repository.shell import cargo_manifest as cargo_rows
+from sm_tools.cleanroom.core.scan import Finding, must_decode, scan, utf8
+from sm_tools.repository.shell import cargo_manifest
 from sm_tools.shell.decoding import decoded
 from sm_tools.shell.repository_data import RepositoryDataError, model_crates
-lazy from sm_tools.repository.core import cargo_manifest
+lazy from sm_tools.repository.core.cargo_manifest import Manifest, WorkspaceTable
 
-LEXICON = Path("tools/cleanroom/scan_lexicon")
-PLAN = Path("docs/architecture/domains.toml")
+LEXICON: Final = Path("tools/cleanroom/scan_lexicon")
+PLAN: Final = Path("docs/architecture/domains.toml")
 
 
 class UnreadableError(ValueError):
@@ -38,14 +38,14 @@ def read(path: Path) -> str:
     return text
 
 
-def manifest(path: Path) -> cargo_manifest.Manifest:
-    found = cargo_rows.manifest(read(path))
-    return decoded(found, str(path), UnreadableError)
+def manifest(path: Path) -> Manifest:
+    found = cargo_manifest.manifest(read(path))
+    return decoded(found, str(path), refusal=UnreadableError)
 
 
-def workspace(path: Path) -> cargo_manifest.WorkspaceTable:
+def workspace(path: Path) -> WorkspaceTable:
     text = read(path) if path.is_file() else ""
-    return decoded(cargo_rows.workspace(text), str(path), UnreadableError)
+    return decoded(cargo_manifest.workspace(text), str(path), refusal=UnreadableError)
 
 
 def load_policy(trusted: Path) -> rules.Policy:
@@ -55,8 +55,8 @@ def load_policy(trusted: Path) -> rules.Policy:
         raise UnreadableError(str(error)) from error
     found = rules.policy(
         workspace(trusted / "Cargo.toml"),
-        read(trusted / rules.ALLOWED_DEPS),
-        crates,
+        allowed=read(trusted / rules.ALLOWED_DEPS),
+        model_crates=crates,
     )
     if isinstance(found, str):
         raise UnreadableError(found)
@@ -79,9 +79,9 @@ def crate(directory: Path) -> rules.Crate:
     files = FrozenOrderedDict(tree(directory))
     toml = files.get("Cargo.toml")
     return rules.Crate(
-        directory.name,
-        manifest(toml) if toml is not None else None,
-        FrozenList(
+        name=directory.name,
+        manifest=manifest(toml) if toml is not None else None,
+        sources=FrozenList(
             (path, read(file))
             for path, file in files.items()
             if rules.source_path(path)
@@ -98,16 +98,16 @@ def clean_crates(root: Path) -> FrozenList[Path]:
 def check(root: Path, policy: rules.Policy) -> FrozenList[rules.Finding]:
     return rules.check(
         FrozenList(crate(directory) for directory in clean_crates(root)),
-        workspace(root / "Cargo.toml"),
-        policy,
+        workspace=workspace(root / "Cargo.toml"),
+        policy=policy,
     )
 
 
 def load_lexicon(directory: Path) -> Lexicon:
     found = parse_lexicon(
         read(directory / "salt"),
-        read(directory / "addresses"),
-        read(directory / "routes"),
+        addresses=read(directory / "addresses"),
+        routes=read(directory / "routes"),
     )
     if isinstance(found, str):
         raise UnreadableError(found)
@@ -115,7 +115,7 @@ def load_lexicon(directory: Path) -> Lexicon:
 
 
 def files(path: Path) -> Iterator[Path]:
-    if stat.S_ISDIR(path.stat().st_mode):
+    if S_ISDIR(path.stat().st_mode):
         for child in sorted(path.iterdir()):
             yield from files(child)
     else:
@@ -138,7 +138,7 @@ def listed(path: Path) -> FrozenList[Path]:
         raise UnreadableError(message) from error
 
 
-def scan_path(lexicon: Lexicon, path: Path) -> Iterator[ScanFinding]:
+def scan_path(lexicon: Lexicon, path: Path) -> Iterator[Finding]:
     for file in listed(path):
         text = scan_text(file, explicit=file == path)
-        yield from scan(lexicon, str(file), text) if text is not None else ()
+        yield from (scan(lexicon, path=str(file), src=text) if text is not None else ())
