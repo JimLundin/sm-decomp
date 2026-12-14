@@ -1,16 +1,19 @@
 [[exception]]
 path = "crates/clean/actors/tests/boss_ceres_ridley_vectors.rs"
 rule = "clippy::struct_excessive_bools"
+count = 1
 reason = "the vector file's after holds shown, solid, sound and drawn_with_ridley as bools"
 
 [[exception]]
 path = "crates/clean/collision/src/lib.rs"
 rule = "clippy::struct_excessive_bools"
+count = 1
 reason = "the spec declares five independent boolean facts"
 
 [[exception]]
 path = "crates/clean/collision/tests/contact_vectors.rs"
 rule = "clippy::struct_excessive_bools"
+count = 1
 reason = "vector mirrors five independent facts"
 
 [[exception]]
@@ -26,6 +29,7 @@ reason = "tests assert known invented ranges and serialized shapes, and explicit
 [[exception]]
 path = "crates/clean/player/tests/samus_appearance_vectors/colour_vectors.rs"
 rule = "clippy::struct_excessive_bools"
+count = 1
 reason = "the vector format supplies independent owner facts as flags"
 
 [[exception]]
@@ -36,21 +40,25 @@ reason = "report how many vectors each appearance test executed"
 [[exception]]
 path = "crates/clean/player/tests/samus_appearance_vectors/main.rs"
 rule = "clippy::struct_excessive_bools"
+count = 1
 reason = "the vector file gives each of these inputs as a flag of its own"
 
 [[exception]]
 path = "crates/clean/player/src/movement/samus.rs"
 rule = "clippy::struct_excessive_bools"
+count = 1
 reason = "each is one of the spec's yes-or-no outputs (§1, §1.4), read apart by other domains"
 
 [[exception]]
 path = "crates/clean/player/tests/samus_movement_vectors.rs"
 rule = "clippy::struct_excessive_bools"
+count = 2
 reason = "each is one yes-or-no part of her State, compared apart"
 
 [[exception]]
 path = "crates/clean/projectiles/src/domain.rs"
 rule = "clippy::struct_excessive_bools"
+count = 1
 reason = "independent neighbouring actions and muzzle selection are specified inputs"
 
 [[exception]]
@@ -66,11 +74,13 @@ reason = "an item only the crate's other modules use is marked pub(crate), so th
 [[exception]]
 path = "crates/clean/camera/tests/world_camera_vectors.rs"
 rule = "clippy::struct_excessive_bools"
+count = 1
 reason = "the vector file's shape: skid, moonwalk, push, leap, held and rising are each an optional bool key of `samus`"
 
 [[exception]]
 path = "crates/clean/rooms/src/doors/io.rs"
 rule = "clippy::struct_excessive_bools"
+count = 1
 reason = "each is one answer of its own domain, as the spec lists the inputs"
 
 [[exception]]
@@ -81,11 +91,13 @@ reason = "each field's value is built for its one comparison"
 [[exception]]
 path = "crates/clean/rooms/tests/world_landing_load_vectors.rs"
 rule = "clippy::struct_excessive_bools"
+count = 1
 reason = "the vector file's display record names each setting as a bool"
 
 [[exception]]
 path = "tools/cleanroom/rule_fixtures/**/*.rs"
 rule = "clippy::struct_excessive_bools"
+count = 2
 reason = "the clean-room rules tests read these sources as data, including the lint attributes they check"
 
 [[exception]]

@@ -1,38 +1,56 @@
 import re
+import sys
 from dataclasses import replace
 from pathlib import Path
-lazy from collections.abc import Iterator
+from re import MULTILINE
+from typing import Final
+lazy from collections.abc import Collection, Iterator, Mapping, Sequence
 
 from checks.base.exceptions import COMMENT, EXCEPTIONS, Issue
+from checks.base.items import UNNAMED
+from checks.base.stale import Finding, stale_exceptions
 from checks.base.values import any_match, matches
 from checks.languages.judging import exceptions_at
 from checks.rules.repository.comment_rule import file_issues
 from standards_rust.rules.policy import failure, kept
-from standards_rust.rules.sources import rust_source
+from standards_rust.rules.sources import (
+    ATTRIBUTES,
+    attribute_of,
+    named_children,
+    node_text,
+    predicates,
+    rust_source,
+)
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from tree_sitter import Node
 lazy from checks.base.comments import Source
+lazy from checks.base.exceptions import ExceptionEntry, Exceptions
 
 from sm_tools.repository.core import rust
 from sm_tools.shell.git import git
 from sm_tools.shell.repository_data import crate_domains
 
-CLEAN = Path("crates/clean")
-DOMAINS = Path("docs/architecture/domains.toml")
-ENTRY = re.compile(r"^### ([A-Za-z0-9]+)\s*$", re.MULTILINE)
-MARKER = re.compile(r"// Spec: ([A-Za-z0-9]+)\.")
-MARKER_FILES = FrozenOrderedSet(
-    (
-        "crates/clean/actors/src/ceres/flight_tail.rs",
-        "crates/clean/hud/src/status_bar.rs",
-        "crates/clean/session/src/progress/inventory.rs",
-        "crates/clean/player/src/movement/change.rs",
-        "crates/clean/player/src/movement/step.rs",
-        "crates/clean/camera/src/lib.rs",
-    )
+CLEAN: Final = Path("crates/clean")
+DOMAINS: Final = Path("docs/architecture/domains.toml")
+ENTRY: Final = re.compile(r"^### ([A-Za-z0-9]+)\s*$", MULTILINE)
+MARKER: Final = re.compile(r"// Spec: ([A-Za-z0-9]+)\.")
+MARKER_FILES: Final = (
+    "crates/clean/actors/src/ceres/flight_tail.rs",
+    "crates/clean/hud/src/status_bar.rs",
+    "crates/clean/session/src/progress/inventory.rs",
+    "crates/clean/player/src/movement/change.rs",
+    "crates/clean/player/src/movement/step.rs",
+    "crates/clean/camera/src/lib.rs",
 )
-FIXTURES = (
-    "tools/cleanroom/rule_fixtures/**/*.rs",
+RULE_FIXTURES: Final = "tools/cleanroom/rule_fixtures/**/*.rs"
+FIXTURES: Final = (
+    RULE_FIXTURES,
     "tools/cleanroom/scan_fixtures/*.rs",
+)
+EXCESSIVE_BOOLS: Final = "clippy::struct_excessive_bools"
+BOOL_FIXTURES: Final = (
+    "tools/cleanroom/rule_fixtures/clean/crates/clean/demo/src/lib.rs",
+    "tools/cleanroom/rule_fixtures/lints-key__missing/crates/clean/demo/src/lib.rs",
 )
 
 
@@ -47,9 +65,11 @@ def permitted_marker_lines(path: Path, source: Source) -> FrozenOrderedSet[int]:
     )
     if not specs:
         return FrozenOrderedSet()
-    entries = FrozenOrderedSet[str]()
-    for spec in specs:
-        entries |= FrozenOrderedSet(ENTRY.findall(spec.read_text(encoding="utf-8")))
+    entries = FrozenOrderedSet(
+        entry[1]
+        for spec in specs
+        for entry in ENTRY.finditer(spec.read_text(encoding="utf-8"))
+    )
     syntax = rust.parse(source.text.encode())
     lines = FrozenOrderedDict(enumerate(source.text.splitlines(), start=1))
     return FrozenOrderedSet(
@@ -60,13 +80,15 @@ def permitted_marker_lines(path: Path, source: Source) -> FrozenOrderedSet[int]:
     )
 
 
-def source_issues(file: str, *, source: Source) -> Iterator[Issue]:
+def source_issues(
+    file: str, *, source: Source, marker_files: Collection[str]
+) -> Iterator[Issue]:
     markers = (
         permitted_marker_lines(Path(file), source)
-        if file in MARKER_FILES
+        if file in marker_files
         else FrozenOrderedSet()
     )
-    if file in MARKER_FILES and not markers:
+    if file in marker_files and not markers:
         yield Issue(
             location=file,
             message="comment exception requires a mirror marker at the start of a visible function",
@@ -74,7 +96,9 @@ def source_issues(file: str, *, source: Source) -> Iterator[Issue]:
     ordinary = replace(
         source,
         comments=FrozenList(
-            comment for comment in source.comments if comment.line not in markers
+            comment
+            for comment in source.comments
+            if comment.line not in markers
         ),
     )
     yield from file_issues(
@@ -87,7 +111,135 @@ def source_issues(file: str, *, source: Source) -> Iterator[Issue]:
     )
 
 
-def main() -> int:
+def fixture_count_issues(found: Sequence[Finding]) -> Iterator[Issue]:
+    fixture_paths = FrozenList(
+        finding.path
+        for finding in found
+        if matches(finding.path, glob=RULE_FIXTURES)
+    )
+    for file in FrozenOrderedSet((*BOOL_FIXTURES, *fixture_paths)):
+        wanted = int(file in BOOL_FIXTURES)
+        count = fixture_paths.count(file)
+        if count != wanted:
+            yield Issue(
+                location=file,
+                message=f"expected {wanted} `#[expect({EXCESSIVE_BOOLS})]` declarations, found {count}",
+            )
+
+
+def expects_bools(arguments: Node) -> bool:
+    return any(
+        "".join(
+            node_text(token).removeprefix("r#")
+            for token in group
+            if not token.is_extra
+        )
+        == EXCESSIVE_BOOLS
+        for group in predicates(arguments)
+    )
+
+
+def guarded_bools(arguments: Node) -> bool:
+    return any(
+        guarded_group(group)
+        for tree in named_children(arguments)
+        if tree.type == "token_tree"
+        for group in predicates(tree)
+    )
+
+
+def guarded_group(group: Sequence[Node]) -> bool:
+    match FrozenList(token for token in group if not token.is_extra):
+        case [keyword, nested]:
+            return (
+                node_text(keyword).removeprefix("r#") == "expect"
+                and nested.type == "token_tree"
+                and expects_bools(nested)
+            )
+        case _:
+            return False
+
+
+def lint_attribute(file: str, node: Node) -> Finding | Issue | None:
+    match attribute_of(node).named_children:
+        case [name, arguments] if arguments.type == "token_tree":
+            keyword = node_text(name).removeprefix("r#")
+        case _:
+            return None
+    if keyword == "expect" and expects_bools(arguments):
+        return Finding(path=file, rule=EXCESSIVE_BOOLS, item=UNNAMED)
+    if keyword == "cfg_attr" and guarded_bools(arguments):
+        return Issue(
+            location=f"{file}:{node.start_point.row + 1}",
+            message=f"`{EXCESSIVE_BOOLS}` needs a direct `#[expect]` declaration",
+        )
+    return None
+
+
+def lint_attributes(file: str, source: Source) -> Iterator[Finding | Issue]:
+    root = source.syntax
+    if not source.complete or not isinstance(root, Node):
+        yield Issue(
+            location=file, message="cannot parse Rust lint declarations"
+        )
+        return
+    for node in named_children(root):
+        if node.type in ATTRIBUTES and (found := lint_attribute(file, node)):
+            yield found
+
+
+def lint_entry_issues(entry: ExceptionEntry) -> Iterator[Issue]:
+    path = str(entry.path)
+    if entry.count is None:
+        yield Issue(
+            location=path, message=f"{entry.rule} exception needs a count"
+        )
+    if path != RULE_FIXTURES and any(mark in path for mark in "*?["):
+        yield Issue(
+            location=path,
+            message=f"{entry.rule} exception needs an exact path",
+        )
+
+
+def lint_count_issues(
+    sources: Mapping[str, Source], *, exceptions: Exceptions
+) -> Iterator[Issue]:
+    entries = FrozenList(
+        entry for entry in exceptions.entries if entry.rule == EXCESSIVE_BOOLS
+    )
+    declarations = FrozenList(
+        declaration
+        for file, source in sources.items()
+        if Path(file).is_relative_to(CLEAN) or matches(file, glob=RULE_FIXTURES)
+        for declaration in lint_attributes(file, source)
+    )
+    found = FrozenList(
+        result for result in declarations if isinstance(result, Finding)
+    )
+    yield from (result for result in declarations if isinstance(result, Issue))
+    for entry in entries:
+        yield from lint_entry_issues(entry)
+    for finding in found:
+        if not any(
+            entry.covers(finding.rule, path=finding.path, item=finding.item)
+            for entry in entries
+        ):
+            yield Issue(
+                location=finding.path,
+                message=f"`#[expect({finding.rule})]` needs a counted exception",
+            )
+    yield from stale_exceptions(entries, found=found)
+    if any(str(entry.path) == RULE_FIXTURES for entry in entries):
+        yield from fixture_count_issues(found)
+
+
+def main(
+    *,
+    markers: Collection[str] | None = None,
+    fixtures: Sequence[str] | None = None,
+) -> int:
+    marker_files = markers if markers is not None else MARKER_FILES
+    fixture_globs = fixtures if fixtures is not None else FIXTURES
     listed = git(
         ".",
         "ls-files",
@@ -99,44 +251,45 @@ def main() -> int:
         "*.rs",
     )
     listed.check_returncode()
-    files = FrozenOrderedSet(
-        name for name in listed.stdout.split("\0") if name and Path(name).is_file()
+    sources = FrozenOrderedDict(
+        (file, rust_source(path.read_text(encoding="utf-8")))
+        for file in FrozenOrderedSet(listed.stdout.split("\0"))
+        if (path := Path(file)).is_file()
     )
     exceptions = exceptions_at(".")
-    issues = FrozenList(
-        (
-            *exceptions.problems,
-            *(
-                Issue(
-                    location=EXCEPTIONS,
-                    message=f"{entry.path}: Rust comment exceptions belong in the rust-comments checker",
-                )
-                for entry in exceptions.entries
-                if entry.rule == COMMENT
-            ),
-            *(
-                Issue(
-                    location=pattern,
-                    message="comment exception matches no checked Rust file",
-                )
-                for pattern in (*MARKER_FILES, *FIXTURES)
-                if not any(matches(file, glob=pattern) for file in files)
-            ),
-            *(
-                issue
-                for file in files
-                if not any_match(file, globs=FIXTURES)
-                for issue in source_issues(
-                    file,
-                    source=rust_source(Path(file).read_text(encoding="utf-8")),
-                )
-            ),
-        )
-    )
-    if issues:
+    if issues := FrozenList((
+        *exceptions.problems,
+        *lint_count_issues(sources, exceptions=exceptions),
+        *(
+            Issue(
+                location=EXCEPTIONS,
+                message=f"{entry.path}: Rust comment exceptions belong in the rust-comments checker",
+            )
+            for entry in exceptions.entries
+            if entry.rule == COMMENT
+        ),
+        *(
+            Issue(
+                location=pattern,
+                message="comment exception matches no checked Rust file",
+            )
+            for pattern in (*marker_files, *fixture_globs)
+            if not any(matches(file, glob=pattern) for file in sources)
+        ),
+        *(
+            issue
+            for file, source in sources.items()
+            if not any_match(file, globs=fixture_globs)
+            for issue in source_issues(
+                file,
+                source=source,
+                marker_files=marker_files,
+            )
+        ),
+    )):
         for issue in issues:
-            print(f"{issue.location}: {issue.message}")
-        print(f"Found {len(issues)} issues")
+            _ = sys.stdout.write(f"{issue.location}: {issue.message}\n")
+        _ = sys.stdout.write(f"Found {len(issues)} issues\n")
         return 1
-    print("All checks passed")
+    _ = sys.stdout.write("All checks passed\n")
     return 0
