@@ -52,9 +52,13 @@ pub enum Version {
 impl RoomStates<'_> {
     #[must_use]
     pub fn choose(&self, progress: &Progress, room: EnteredRoom) -> Version {
-        self.conditional
+        let first_holding = self
+            .conditional
             .iter()
-            .position(|&condition| condition.holds(progress, room))
-            .map_or(Version::Default, Version::Conditional)
+            .position(|&condition| condition.holds(progress, room));
+        let Some(index) = first_holding else {
+            return Version::Default;
+        };
+        Version::Conditional(index)
     }
 }

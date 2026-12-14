@@ -60,7 +60,7 @@ impl Vector {
             (Some(reports), Some(after), None, None, fill_energy) => Check::Frame {
                 reports: reports.iter().map(|r| r.report(area)).collect(),
                 after: Box::new(after.progress()),
-                asked: fill_energy.map_or(Asked::Nothing, Asked::FillEnergy),
+                asked: asked(fill_energy),
             },
             (None, None, Some(asks), Some(answers), None) => Check::Asks { asks, answers },
             _ => panic!(
@@ -77,18 +77,29 @@ impl Vector {
             divisors,
         } = &self.rules;
         Rules {
-            switches_off: switches_off
-                .as_ref()
-                .map_or(reference.switches_off, |rows| {
-                    per_member(rows, |beams| {
-                        beams.iter().map(|&Named(beam)| beam).collect()
-                    })
-                }),
-            divisors: divisors
-                .as_ref()
-                .map_or(reference.divisors, Divisors::table),
+            switches_off: match switches_off {
+                Some(rows) => switches_off_table(rows),
+                None => reference.switches_off,
+            },
+            divisors: match divisors {
+                Some(divisors) => divisors.table(),
+                None => reference.divisors,
+            },
         }
     }
+}
+
+fn asked(fill_energy: Option<WholeEnergy>) -> Asked {
+    let Some(capacity) = fill_energy else {
+        return Asked::Nothing;
+    };
+    Asked::FillEnergy(capacity)
+}
+
+fn switches_off_table(rows: &BTreeMap<Named<Beam>, Vec<Named<Beam>>>) -> EnumMap<Beam, Vec<Beam>> {
+    per_member(rows, |beams| {
+        beams.iter().map(|&Named(beam)| beam).collect()
+    })
 }
 
 #[derive(Deserialize, Default)]
@@ -467,7 +478,10 @@ fn pickup(taken: Taken, amount: Option<u16>) -> Pickup {
 
 impl ReportRow {
     fn report(&self, frame_area: Area) -> Report {
-        let area = |named: Option<Named<Area>>| named.map_or(frame_area, |Named(area)| area);
+        let area = |named: Option<Named<Area>>| match named {
+            Some(Named(area)) => area,
+            None => frame_area,
+        };
         match *self {
             Self::Happened {
                 event: Named(event),

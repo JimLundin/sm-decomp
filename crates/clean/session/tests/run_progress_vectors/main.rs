@@ -18,9 +18,10 @@ fn read(text: &str) -> Result<VectorFile, toml::de::Error> {
 }
 
 fn vectors() -> Vec<Vector> {
-    read(&vector_file::read("run-progress").unwrap())
-        .unwrap_or_else(|error| panic!("the vector file doesn't read: {error}"))
-        .vector
+    match read(&vector_file::read("run-progress").unwrap()) {
+        Ok(file) => file.vector,
+        Err(error) => panic!("the vector file doesn't read: {error}"),
+    }
 }
 
 fn answer(asks: &Asks, progress: &Progress, area: Area, rules: &Rules) -> Answers {
@@ -39,9 +40,11 @@ fn answer(asks: &Asks, progress: &Progress, area: Area, rules: &Rules) -> Answer
     };
     Answers {
         room_state: asks.room_states().map(room_state),
-        percentage: asks
-            .percentage
-            .then(|| progress.inventory.item_percentage(rules)),
+        percentage: if asks.percentage {
+            Some(progress.inventory.item_percentage(rules))
+        } else {
+            None
+        },
         emptied: asks.emptied().map(|q| {
             q.into_iter()
                 .map(|l| progress.emptied.contains(l))
@@ -55,7 +58,11 @@ fn answer(asks: &Asks, progress: &Progress, area: Area, rules: &Rules) -> Answer
                 .map(|&Named(a)| progress.maps[a].is_known())
                 .collect()
         }),
-        zebetites: asks.zebetites.then_some(progress.zebetites.get()),
+        zebetites: if asks.zebetites {
+            Some(progress.zebetites.get())
+        } else {
+            None
+        },
     }
 }
 

@@ -57,16 +57,18 @@ impl Inventory {
                 self.items[item] = true;
                 self.items_switched_on[item] = true;
             }
-            Pickup::Beam(beam) => {
-                for &other in &switches_off[beam] {
-                    self.beams_switched_on[other] = false;
-                }
-                self.beams[beam] = true;
-                self.beams_switched_on[beam] = true;
-            }
+            Pickup::Beam(beam) => self.take_beam(beam, &switches_off[beam]),
             Pickup::Tank { supply, amount } => return self.take_tank(supply, amount),
         }
         None
+    }
+
+    fn take_beam(&mut self, beam: Beam, switched_off: &[Beam]) {
+        for &other in switched_off {
+            self.beams_switched_on[other] = false;
+        }
+        self.beams[beam] = true;
+        self.beams_switched_on[beam] = true;
     }
 
     fn take_tank(&mut self, supply: Supply, amount: u16) -> Option<WholeEnergy> {
@@ -76,13 +78,7 @@ impl Inventory {
                 supplies.energy_capacity = grow_capacity(supplies.energy_capacity, amount);
                 return Some(supplies.energy_capacity);
             }
-            Supply::Reserve => {
-                let reserve = &mut supplies.reserve;
-                reserve.capacity = grow_capacity(reserve.capacity, amount);
-                if reserve.mode == ReserveMode::NoTank {
-                    reserve.mode = ReserveMode::Automatic;
-                }
-            }
+            Supply::Reserve => take_reserve_tank(&mut supplies.reserve, amount),
             Supply::Ammo(ammo) => {
                 let stock = &mut supplies.ammunition[ammo];
                 stock.capacity = stock.capacity.wrapping_add(amount);
@@ -91,6 +87,14 @@ impl Inventory {
         }
         None
     }
+}
+
+fn take_reserve_tank(reserve: &mut Reserve, amount: u16) {
+    reserve.capacity = grow_capacity(reserve.capacity, amount);
+    reserve.mode = match reserve.mode {
+        ReserveMode::NoTank => ReserveMode::Automatic,
+        mode @ (ReserveMode::Automatic | ReserveMode::Manual) => mode,
+    };
 }
 
 fn grow_capacity(capacity: WholeEnergy, amount: u16) -> WholeEnergy {
