@@ -1,9 +1,10 @@
 from sys import executable
-from typing import final
+from typing import Final, final
 lazy from collections.abc import Mapping, Sequence
 lazy from pathlib import Path
 
 from std.collections import FrozenList, FrozenOrderedDict
+from std.record import record
 
 
 def outcome(status: str, case: str = "audio/example") -> str:
@@ -30,17 +31,33 @@ class Log[Entry]:
         return self._entries
 
 
+def bare_refusal(error: ValueError) -> bool:
+    return type(error) is ValueError
+
+
+@final
+@record
+class ReplayFixture:
+    by_call: Sequence[tuple[int, str]] = ()
+    wait_for_last: bool = False
+    edit: tuple[int, Path] | None = None
+
+
+DEFAULT_FIXTURE: Final = ReplayFixture()
+NO_SELECTORS: Final = FrozenOrderedDict[str, tuple[int, str]]()
+
+
 def replay_bin(
     binary: Path,
     *,
     calls: Path,
     default: tuple[int, str] = (0, ""),
-    by_call: Sequence[tuple[int, str]] = (),
-    by_selector: Mapping[str, tuple[int, str]] = FrozenOrderedDict(),
-    wait_for_last: bool = False,
-    edit: tuple[int, Path] | None = None,
+    by_selector: Mapping[str, tuple[int, str]] = NO_SELECTORS,
+    fixture: ReplayFixture = DEFAULT_FIXTURE,
 ) -> Path:
-    action = fr"""#!{executable}
+    change_at, changed = fixture.edit or (0, Path())
+    file = str(changed) if change_at else ""
+    action = rf"""#!{executable}
 from os import environ, getpid, kill
 from pathlib import Path
 from resource import RLIMIT_CORE, setrlimit
@@ -50,20 +67,20 @@ from time import monotonic, sleep
 assert argv[1] == "run" and "--case" in argv
 calls = Path({str(calls)!r})
 selector = environ.get("GAMMA_ACTIVE", "")
-by_call = ({", ".join(repr(pair) for pair in by_call)}{"," if by_call else ""})
+by_call = ({", ".join(repr(pair) for pair in fixture.by_call)}{"," if fixture.by_call else ""})
 index = len(calls.read_text().splitlines()) if by_call and calls.exists() else 0
 with calls.open("a") as seen:
     _ = seen.write(selector + "\n")
-number, file = {(edit[0], str(edit[1])) if edit else (0, "")!r}
+number, file = {(change_at, file)!r}
 if file and index + 1 == number:
     _ = Path(file).write_text("changed")
 last = calls.with_suffix(".last")
-if {wait_for_last!r} and selector == "1":
+if {fixture.wait_for_last!r} and selector == "1":
     deadline = monotonic() + 5
     while not last.exists() and monotonic() < deadline:
         sleep(0.01)
     assert last.exists()
-if {wait_for_last!r} and selector == "4":
+if {fixture.wait_for_last!r} and selector == "4":
     last.touch()
 by_selector = {{{", ".join(f"{key!r}: {value!r}" for key, value in by_selector.items())}}}
 status, receipt = by_call[index] if by_call else by_selector.get(selector, {default!r})

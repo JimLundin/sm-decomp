@@ -20,6 +20,7 @@ from sm_tools.core.engine_runner import (
     Unselected,
     build_groups,
 )
+from sm_tools.shell.decoding import decoded
 from sm_tools.shell.engine_runner import (
     Job,
     JobResult,
@@ -29,7 +30,6 @@ from sm_tools.shell.engine_runner import (
     run_selection,
     workspace_packages,
 )
-from sm_tools.shell.decoding import decoded
 from tests.receipts import saved_receipt
 
 type JobRun = Callable[[Mapping[BuildRequest, Path], Path], JobResult]
@@ -82,7 +82,14 @@ def cargo_calls(cargo: Path) -> FrozenList[CargoCall]:
     )
 
 
-def artifact(package: str, name: str, file: Path, *, test: bool = True, kind: str = "test") -> str:
+def artifact(
+    package: str,
+    name: str,
+    file: Path,
+    *,
+    test: bool = True,
+    kind: str = "test",
+) -> str:
     return dumps(
         FrozenOrderedDict({
             "reason": "compiler-artifact",
@@ -127,7 +134,9 @@ def written_lines(path: Path) -> FrozenList[str]:
 
 
 def test_uses_the_package_id_target_kind_and_test_mode(tmp_path: Path) -> None:
-    wanted = CargoTarget(package_id="example#1", name="vectors", kind="test", test=True)
+    wanted = CargoTarget(
+        package_id="example#1", name="vectors", kind="test", test=True
+    )
     report = messages(
         "\n".join((
             "plain output from a build script",
@@ -140,9 +149,14 @@ def test_uses_the_package_id_target_kind_and_test_mode(tmp_path: Path) -> None:
             artifact("example#1", "vectors", tmp_path / "wanted"),
         ))
     )
-    assert engine_runner.executable(report, wanted) == Ok(str(tmp_path / "wanted"))
+    assert engine_runner.executable(report, wanted) == Ok(
+        str(tmp_path / "wanted")
+    )
     assert engine_runner.executable(
-        report, CargoTarget(package_id="absent", name="vectors", kind="test", test=True)
+        report,
+        CargoTarget(
+            package_id="absent", name="vectors", kind="test", test=True
+        ),
     ) == Err(Unselected(target="vectors", found=0))
 
 
@@ -184,7 +198,10 @@ def test_builds_compatible_targets_once_and_publishes_a_receipt(
     )
     first, second = (
         BuildRequest(
-            context=context, target=CargoTarget(package_id=package, name="vectors", kind="test", test=True)
+            context=context,
+            target=CargoTarget(
+                package_id=package, name="vectors", kind="test", test=True
+            ),
         )
         for package in packages
     )
@@ -201,7 +218,10 @@ def test_builds_compatible_targets_once_and_publishes_a_receipt(
     )
     output = tmp_path / "aggregate.toml"
     receipt = run_selection(
-        choice, output=output, log=lambda _: None, environment=FrozenOrderedDict()
+        choice,
+        output=output,
+        log=lambda _: None,
+        environment=FrozenOrderedDict(),
     )
     assert receipt.passed
     assert_built_together(cargo, tmp_path)
@@ -232,9 +252,19 @@ def assert_published(
     assert published.passed
     assert published.inputs == FrozenOrderedDict({"bundle": "pinned"})
     (built,) = published.build
-    assert (built.name, built.outcome, FrozenList(built.receipts)) == (build.name, "passed", ())
-    jobs = FrozenList((job.name, job.outcome, FrozenList(job.receipts)) for job in published.job)
-    assert jobs == (("first", "passed", (digest,)), ("second", "passed", (digest,)))
+    assert (built.name, built.outcome, FrozenList(built.receipts)) == (
+        build.name,
+        "passed",
+        (),
+    )
+    jobs = FrozenList(
+        (job.name, job.outcome, FrozenList(job.receipts))
+        for job in published.job
+    )
+    assert jobs == (
+        ("first", "passed", (digest,)),
+        ("second", "passed", (digest,)),
+    )
 
 
 def dependent(_paths: Mapping[BuildRequest, Path], _scratch: Path) -> JobResult:
@@ -272,10 +302,16 @@ def test_failed_build_prevents_its_jobs_and_other_jobs_finish(
 ) -> None:
     cargo = failing_cargo(tmp_path)
     context = BuildContext(
-        checkout=tmp_path, target_dir=tmp_path / "target", profile="verify", cargo=str(cargo)
+        checkout=tmp_path,
+        target_dir=tmp_path / "target",
+        profile="verify",
+        cargo=str(cargo),
     )
     request = BuildRequest(
-        context=context, target=CargoTarget(package_id="mock#1", name="vectors", kind="test", test=True)
+        context=context,
+        target=CargoTarget(
+            package_id="mock#1", name="vectors", kind="test", test=True
+        ),
     )
     selection = Selection(
         revision="revision",
@@ -340,7 +376,9 @@ def overwriting_cargo(tmp_path: Path, binary: Path) -> Path:
 
 
 def test_isolates_builds_that_write_the_same_executable(tmp_path: Path) -> None:
-    target = CargoTarget(package_id="mock#1", name="vectors", kind="test", test=True)
+    target = CargoTarget(
+        package_id="mock#1", name="vectors", kind="test", test=True
+    )
     cargo = overwriting_cargo(tmp_path, tmp_path / "original")
     requests = FrozenList(
         BuildRequest(
@@ -380,8 +418,12 @@ def test_isolates_builds_that_write_the_same_executable(tmp_path: Path) -> None:
 def test_build_identity_distinguishes_cargo_flag_sources(
     tmp_path: Path,
 ) -> None:
-    context = BuildContext(checkout=tmp_path, target_dir=tmp_path / "target", profile="verify")
-    target = CargoTarget(package_id="mock#1", name="replay", kind="bin", test=False)
+    context = BuildContext(
+        checkout=tmp_path, target_dir=tmp_path / "target", profile="verify"
+    )
+    target = CargoTarget(
+        package_id="mock#1", name="replay", kind="bin", test=False
+    )
     (group,) = build_groups((BuildRequest(context=context, target=target),))
     value = "--cfg custom"
     plain = inherited_flags(FrozenOrderedDict((("RUSTFLAGS", value),)))
@@ -415,9 +457,14 @@ def test_workspace_package_id_comes_from_cargo_metadata(tmp_path: Path) -> None:
         "--format-version",
         "1",
     )
-    context = BuildContext(checkout=tmp_path, target_dir=tmp_path / "target", profile="verify")
+    context = BuildContext(
+        checkout=tmp_path, target_dir=tmp_path / "target", profile="verify"
+    )
     target = CargoTarget(
-        package_id=packages.get(package, ""), name="different_name", kind="lib", test=True
+        package_id=packages.get(package, ""),
+        name="different_name",
+        kind="lib",
+        test=True,
     )
     (group,) = build_groups((BuildRequest(context=context, target=target),))
     assert identity in group.command()

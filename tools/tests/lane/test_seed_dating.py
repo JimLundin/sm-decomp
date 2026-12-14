@@ -42,7 +42,7 @@ IDENTITY: Final = FrozenOrderedDict({
     "GIT_COMMITTER_NAME": "seed-dating-check",
     "GIT_COMMITTER_EMAIL": "seed-dating-check@localhost",
 })
-TOOLCHAIN: Final = FrozenOrderedDict(
+TOOLCHAIN: Final[FrozenOrderedDict[str, str]] = FrozenOrderedDict(
     (name, value)
     for name in ("PATH", "HOME", "RUSTUP_HOME", "CARGO_HOME")
     if (value := environ.get(name))
@@ -107,9 +107,14 @@ def origin(tmp_path: Path) -> Origin:
     )
     _ = git_fixture(path, "add", "-A")
     _ = git_fixture(path, "commit", "-q", "-m", "built")
-    made = Origin(scratch=tmp_path, built=git_fixture(path, "rev-parse", "HEAD"))
+    made = Origin(
+        scratch=tmp_path, built=git_fixture(path, "rev-parse", "HEAD")
+    )
     (path / "deleted.rs").unlink()
-    made.commit(FrozenOrderedDict({"leaf.rs": "planted", "added.rs": "added"}), "changed")
+    made.commit(
+        FrozenOrderedDict({"leaf.rs": "planted", "added.rs": "added"}),
+        "changed",
+    )
     return made
 
 
@@ -121,7 +126,10 @@ def test_a_changed_build_configuration_file_rebuilds_everything(
     origin: Origin,
 ) -> None:
     for index, config in enumerate(BUILD_CONFIG):
-        origin.commit(FrozenOrderedDict({config: f"changed {index}"}), f"configure {config}")
+        origin.commit(
+            FrozenOrderedDict({config: f"changed {index}"}),
+            f"configure {config}",
+        )
         checkout = origin.checkout(name=f"config-{index}")
         assert origin.dated(checkout) == EVERYTHING, config
 
@@ -132,7 +140,14 @@ def second_word(line: str) -> str:
 
 
 def compiled(root: Path) -> FrozenOrderedSet[str]:
-    built = run("cargo", "build", "--offline", "--workspace", cwd=str(root), env=TOOLCHAIN)
+    built = run(
+        "cargo",
+        "build",
+        "--offline",
+        "--workspace",
+        cwd=str(root),
+        env=TOOLCHAIN,
+    )
     assert built.returncode == 0, built.stderr
     return FrozenOrderedSet(
         second_word(line)
@@ -141,7 +156,9 @@ def compiled(root: Path) -> FrozenOrderedSet[str]:
     )
 
 
-def test_cargo_rebuilds_only_the_crate_whose_source_changed(tmp_path: Path) -> None:
+def test_cargo_rebuilds_only_the_crate_whose_source_changed(
+    tmp_path: Path,
+) -> None:
     if which("cargo") is None:
         pytest.skip("cargo is not installed")
     write(
