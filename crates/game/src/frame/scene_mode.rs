@@ -17,8 +17,12 @@ pub(super) fn require(active: ModeKind, end: SceneEnd, incoming: ModeKind) -> Op
     hand_on(active, Some(end)).filter(|owner| *owner == incoming)
 }
 
-pub(super) fn title_end(stage: TitleStage) -> Option<SceneEnd> {
-    (stage == TitleStage::FileSelectBegins).then_some(SceneEnd::FileSelectReady)
+pub(super) const fn title_end(stage: TitleStage) -> Option<SceneEnd> {
+    if matches!(stage, TitleStage::FileSelectBegins) {
+        Some(SceneEnd::FileSelectReady)
+    } else {
+        None
+    }
 }
 
 pub(super) const fn file_select_end(stage: FileSelectStage) -> Option<SceneEnd> {
@@ -32,13 +36,16 @@ pub(super) const fn file_select_end(stage: FileSelectStage) -> Option<SceneEnd> 
 }
 
 pub(super) fn intro_end(before: IntroStage, report: Option<&IntroReport>) -> Option<SceneEnd> {
-    (before != IntroStage::Done
-        && report.is_some_and(|report| {
-            report
-                .events
-                .contains(&IntroEvent::EquipmentSet(Equipment::RETURNED))
-        }))
-    .then_some(SceneEnd::IntroFinished)
+    let report = report?;
+    if before != IntroStage::Done
+        && report
+            .events
+            .contains(&IntroEvent::EquipmentSet(Equipment::RETURNED))
+    {
+        Some(SceneEnd::IntroFinished)
+    } else {
+        None
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -112,15 +119,20 @@ pub(super) fn station_work(
 }
 
 pub(super) fn station_handed_on(output: &explosion::Output) -> bool {
-    let end = output
-        .events
-        .contains(&SceneEvent::BeginZebesFlight)
-        .then_some(SceneEnd::ZebesFlightReady);
+    let end = if output.events.contains(&SceneEvent::BeginZebesFlight) {
+        Some(SceneEnd::ZebesFlightReady)
+    } else {
+        None
+    };
     hand_on(ModeKind::Station, end) == Some(ModeKind::FlightToZebes)
 }
 
 pub(super) fn load_ask(landing_requested: bool) -> LoadAsk {
-    let end = landing_requested.then_some(SceneEnd::LandingLoadReady);
+    let end = if landing_requested {
+        Some(SceneEnd::LandingLoadReady)
+    } else {
+        None
+    };
     if hand_on(ModeKind::FlightToZebes, end) == Some(ModeKind::LandingLoad) {
         LoadAsk::Asked
     } else {

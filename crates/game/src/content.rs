@@ -68,10 +68,11 @@ impl Content {
                 .map_err(ImportFault::Loader)?,
             rooms: assets.rooms.clone(),
             hud: intake.hud,
-            opening_hud: intake
-                .preparing
-                .then(|| opening(&assets.screens.opening))
-                .transpose()?,
+            opening_hud: if intake.preparing {
+                Some(opening(&assets.screens.opening)?)
+            } else {
+                None
+            },
             map: intake.map,
             start: arrival::start(
                 &assets.start,
@@ -113,8 +114,12 @@ fn opening(
     }) {
         grid.set(place, tile(cell).ok_or(ImportFault::Hud)?);
     }
-    let preview_cell =
-        |glyph: Option<types::Look>| glyph.map_or(PreviewCell::Empty, PreviewCell::Shows);
+    let preview_cell = |glyph| {
+        let Some(glyph) = glyph else {
+            return PreviewCell::Empty;
+        };
+        PreviewCell::Shows(glyph)
+    };
     Ok((
         OpeningFrame {
             upper_row,

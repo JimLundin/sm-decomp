@@ -117,10 +117,7 @@ pub(super) fn validate(
     {
         movement.validate()?;
         if world.playing.is_some() {
-            if !selection[System::Appearance] {
-                return Err(AdmissionFault::Connected(connected::Fault::Family));
-            }
-            connected::validate(world, content).map_err(AdmissionFault::Connected)?;
+            validate_connected(world, content, selection)?;
         } else if movement.pose(samus.pose).is_none() {
             return Err(AdmissionFault::MissingPose(samus.pose));
         }
@@ -129,6 +126,17 @@ pub(super) fn validate(
         return Err(AdmissionFault::Connected(connected::Fault::Family));
     }
     Ok(())
+}
+
+fn validate_connected(
+    world: &World,
+    content: &Content,
+    selection: Selection,
+) -> Result<(), AdmissionFault> {
+    if !selection[System::Appearance] {
+        return Err(AdmissionFault::Connected(connected::Fault::Family));
+    }
+    connected::validate(world, content).map_err(AdmissionFault::Connected)
 }
 
 pub(super) fn advance(
@@ -149,25 +157,39 @@ pub(super) fn advance(
             .map_err(ProductionFault::Connected)
     } else {
         let mut bus = Bus::default();
+        let work = FrameWork {
+            content,
+            rules,
+            borrowed: input.borrowed,
+        };
         for system in ROOM_ORDER
             .iter()
             .copied()
             .filter(|system| selection[*system])
         {
-            step(system, world, content, rules, input.borrowed, &mut bus)?;
+            step(system, world, &work, &mut bus)?;
         }
         Ok(bus)
     }
 }
 
+struct FrameWork<'a> {
+    content: &'a Content,
+    rules: &'a Rules,
+    borrowed: Borrowed<'a>,
+}
+
 fn step(
     system: System,
     world: &mut World,
-    content: &Content,
-    rules: &Rules,
-    borrowed: Borrowed<'_>,
+    work: &FrameWork<'_>,
     bus: &mut Bus,
 ) -> Result<(), ProductionFault> {
+    let FrameWork {
+        content,
+        rules,
+        borrowed,
+    } = work;
     let missing = ProductionFault::Unsupported(Unsupported::MissingSystemInput(system));
     match system {
         System::Movement => {
