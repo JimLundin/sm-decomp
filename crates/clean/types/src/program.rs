@@ -162,22 +162,30 @@ pub fn run<'p, F: Family>(
 
 impl<'p, F: Family> Walk<'p, F> {
     fn from(mut self, mut at: StepIndex, owner: &mut impl Owner<F>) -> Ran<'p, F> {
-        let after = loop {
+        loop {
             let program = self.program;
             let first_time = self.reached.insert((at, self.counter));
-            let step = program.0.get(at.0).filter(|_| first_time);
-            match step.map_or(Went::Ends, |step| self.take(step, at, owner)) {
+            let Some(step) = program.0.get(at.0).filter(|_| first_time) else {
+                return self.ended(None);
+            };
+            match self.take(step, at, owner) {
                 Went::To(next) => at = next,
-                Went::Holds(stands, hold) => {
-                    break Some(Cursor {
-                        at: stands,
-                        hold,
-                        counter: self.counter,
-                    });
-                }
-                Went::Ends => break None,
+                Went::Holds(stands, hold) => return self.holds(stands, hold),
+                Went::Ends => return self.ended(None),
             }
-        };
+        }
+    }
+
+    fn holds(self, stands: At, hold: Frames) -> Ran<'p, F> {
+        let counter = self.counter;
+        self.ended(Some(Cursor {
+            at: stands,
+            hold,
+            counter,
+        }))
+    }
+
+    fn ended(self, after: Option<Cursor>) -> Ran<'p, F> {
         Ran {
             after,
             handed: self.handed,
