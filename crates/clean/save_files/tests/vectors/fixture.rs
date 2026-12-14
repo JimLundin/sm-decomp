@@ -330,7 +330,9 @@ struct Reader<'a> {
 
 impl<'a> Reader<'a> {
     fn take(&mut self, count: usize) -> &'a [u8] {
-        let (taken, rest) = self.bytes.split_at(count);
+        let Some((taken, rest)) = self.bytes.split_at_checked(count) else {
+            panic!("the image ends before {count} more bytes");
+        };
         self.bytes = rest;
         taken
     }

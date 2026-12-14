@@ -267,9 +267,10 @@ fn area_code(name: &str) -> u16 {
 }
 
 fn button_named(name: &str) -> Binding {
-    Binding::Button(
-        ControllerButton::from_name(name).unwrap_or_else(|| panic!("unknown button {name}")),
-    )
+    let Some(button) = ControllerButton::from_name(name) else {
+        panic!("unknown button {name}");
+    };
+    Binding::Button(button)
 }
 
 fn button_name(binding: Binding) -> String {
@@ -555,8 +556,10 @@ fn observe_run(facts: &mut Facts, run: &RunSnapshot) {
 
 fn trimmed(payload: &EncodedRun) -> Vec<u16> {
     let words = payload.as_slice();
-    let end = words.iter().rposition(|&word| word != 0);
-    end.map_or_else(Vec::new, |last| words[..=last].to_vec())
+    let Some(last) = words.iter().rposition(|&word| word != 0) else {
+        return Vec::new();
+    };
+    words[..=last].to_vec()
 }
 
 fn cleared_slots(before: &Cartridge, after: &Cartridge) -> Vec<String> {
@@ -921,6 +924,13 @@ fn pending_name(pending: PendingAction) -> String {
     .to_owned()
 }
 
+fn active_name(active: Option<Slot>) -> String {
+    let Some(slot) = active else {
+        return "none".to_owned();
+    };
+    slot_name(slot)
+}
+
 fn observe_frame(owner: &SaveFiles<Fixture>, before: &Cartridge, done: &SaveWork) -> FrameFacts {
     let state = &owner.state;
     let after = &state.cartridge;
@@ -928,7 +938,7 @@ fn observe_frame(owner: &SaveFiles<Fixture>, before: &Cartridge, done: &SaveWork
         inspected: Some(state.menu == save_files::MenuInspection::Inspected),
         cleared: Some(cleared_slots(before, after)),
         selection: Some([after.selection.slot_word, after.selection.check_word]),
-        active: Some(state.active.map_or_else(|| "none".to_owned(), slot_name)),
+        active: Some(active_name(state.active)),
         run: Some(if state.run.is_some() { "ready" } else { "none" }.to_owned()),
         pending: Some(pending_name(state.pending)),
         settings: state
