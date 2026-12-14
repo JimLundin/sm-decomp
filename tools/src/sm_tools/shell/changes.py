@@ -75,10 +75,10 @@ def files_at(
     return FrozenOrderedDict(zip(paths, batch(output, len(paths)), strict=True))
 
 
-def file_at(root: Path, commit: str, path: str) -> str | None:
+def file_at(root: Path, commit: str, path: str) -> bytes | None:
     if not git(root, "ls-tree", "--name-only", commit, "--", path):
         return None
-    return git(root, "show", f"{commit}:{path}")
+    return checked(("git", "show", f"{commit}:{path}"), cwd=root)
 
 
 def base_argument() -> str | None:
