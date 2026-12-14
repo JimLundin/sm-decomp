@@ -2,9 +2,9 @@
 
 use core::num::Wrapping;
 use player::movement::{
-    Bounces, Carry, Choices, Dashing, Direction, DirectionalTravels, DrawnJumpHistory, FrameBefore,
-    Getaway, Hit, JumpButton, JumpHeld, Knockback, Met, Moment, MovementFrame, MovementRules,
-    Outcome, Phase, Push, PushFrames, Question, Refused, Run, Samus, Seat, SpeedCap,
+    Bounces, Carry, Choices, Dashing, Direction, DirectionalTravels, DrawnJumpHistory, Effect,
+    FrameBefore, Getaway, Hit, JumpButton, JumpHeld, Knockback, Met, Moment, MovementFrame,
+    MovementRules, Outcome, Phase, Push, PushFrames, Question, Refused, Run, Samus, Seat, SpeedCap,
     TravelDistance, TravelKind, TravelledDistances, Unmoved, Vertical, WallTest,
 };
 use player::pose::{Action, Aim, ClipEnd, Gun, Legs, Pose};
@@ -355,7 +355,26 @@ struct PoseStep {
     speed_x: Option<Signed>,
     in_the_air: Option<bool>,
     met: MetName,
+    ordinary: Option<OrdinaryTable>,
     after: StepAfter,
+}
+
+/// The pad-chart proposal before movement: an empty table is no proposal.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct OrdinaryTable {
+    pose: Option<PoseTable>,
+    effects: Option<Vec<Effect>>,
+    aim_step: Option<bool>,
+}
+
+impl OrdinaryTable {
+    fn expected(&self) -> Option<(Pose, Vec<Effect>, bool)> {
+        let pose = self.pose.as_ref()?.pose();
+        let effects = self.effects.clone().expect("a proposal lists its effects");
+        let aim_step = self.aim_step.expect("a proposal gives its aim step");
+        Some((pose, effects, aim_step))
+    }
 }
 
 impl PoseStep {
@@ -2036,14 +2055,28 @@ fn run_pose_step(step: &PoseStep) -> Option<String> {
         airborne: step.in_the_air(met),
         met,
     };
+    let mut misses = Vec::new();
+    if let Some(ordinary) = &step.ordinary {
+        let proposed = moment
+            .ordinary_proposal(start)
+            .map(|p| p.map(|c| (c.pose, c.effects.to_vec(), c.aim_step)));
+        let expected = Ok(ordinary.expected());
+        if proposed != expected {
+            misses.push(format!(
+                "{id} ({}): ordinary proposal expected {expected:?}, actual {proposed:?}",
+                step.source
+            ));
+        }
+    }
     let chosen = moment.next_pose(start);
     let expected = Ok(step.after.pose.pose());
-    (chosen != expected).then(|| {
-        format!(
+    if chosen != expected {
+        misses.push(format!(
             "{id} ({}): pose expected {expected:?}, actual {chosen:?}",
             step.source
-        )
-    })
+        ));
+    }
+    (!misses.is_empty()).then(|| misses.join("; "))
 }
 
 fn show_cell(cell: Cell) -> String {
@@ -2556,10 +2589,11 @@ pose = { body = "Upright", action = "Still", facing = "Right"%0% }
 pad = []
 jump_pressed = false
 met = "nothing"
+ordinary = { pose = { body = "Upright", action = "Still", facing = "Right"%3% }, effects = ["AsRunning"], aim_step = false%4% }
 after = { pose = { body = "Upright", action = "Still", facing = "Right"%1% }%2% }
 "#;
 
-const STEP_MARKS: usize = 3;
+const STEP_MARKS: usize = 5;
 
 fn with_unknown_key_in(text: &str, marks: usize, n: Option<usize>) -> String {
     (0..marks).fold(text.to_owned(), |text, mark| {
@@ -2687,13 +2721,15 @@ travels = [{ kind = "Walk", direction = "Left", accepted = "-0000.8000"%1% }]
 after = { left = "-0000.8000", right = "+0003.E000", up = "-0002.8000", down = "+0001.2000"%2% }
 "#;
 
+const HISTORY_MARKS: usize = 3;
+
 #[test]
 fn distance_tables_refuse_unknown_or_missing_values() {
     assert!(refuses_every_unknown_key::<DistanceHistory>(
         HISTORY_TABLES,
-        STEP_MARKS
+        HISTORY_MARKS
     ));
-    let known = with_unknown_key_in(HISTORY_TABLES, STEP_MARKS, None);
+    let known = with_unknown_key_in(HISTORY_TABLES, HISTORY_MARKS, None);
     for (from, to) in [
         ("kind = \"Walk\"", "kind = \"Teleport\""),
         ("direction = \"Left\"", "direction = \"West\""),

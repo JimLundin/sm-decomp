@@ -20,6 +20,8 @@ pub struct CannonHistory {
     #[serde(rename = "entries")]
     pub(super) _entries: Vec<String>,
     initial_delay: u8,
+    #[serde(default)]
+    preserve_other_appearance: bool,
     steps: Vec<HistoryStep>,
 }
 
@@ -27,6 +29,7 @@ pub struct CannonHistory {
 #[serde(rename_all = "snake_case")]
 enum Operation {
     Controls,
+    EarlyControls,
     Skip,
     Initialize,
     OutsideSelection,
@@ -106,7 +109,7 @@ impl HistoryStep {
     }
 
     fn validate(&self) {
-        let controls = self.kind == Operation::Controls;
+        let controls = matches!(self.kind, Operation::Controls | Operation::EarlyControls);
         let identities = controls || self.kind == Operation::OutsideSelection;
         let fields = "expected each field only on the operations that give it";
         assert_eq!(self.item_before.is_some(), identities, "{fields}: {self:?}");
@@ -169,7 +172,9 @@ fn frame_of<'a>(
                 set_of([FramePart::Initialization]),
                 ItemControlOutcome::Skipped,
             ),
-            Operation::OutsideSelection | Operation::Draw => return None,
+            Operation::EarlyControls | Operation::OutsideSelection | Operation::Draw => {
+                return None;
+            }
             Operation::Unrelated => match step.event.expect("expected an unrelated event") {
                 UnrelatedEvent::PoseChange => (
                     borrowed(file, "C-start"),
@@ -195,6 +200,30 @@ fn frame_of<'a>(
     Some((played, moving_content("a cannon frame", given, library)))
 }
 
+/// An item-controls opportunity with the rest of her appearance turn absent: a skip is an
+/// opportunity whose controls don't run. Her whole State stays apart from the delay.
+fn alone(appearance: AppearanceState, step: &HistoryStep, at: &str) -> AppearanceState {
+    let outcome = match step.kind {
+        Operation::EarlyControls => ItemControlOutcome::Ran(step.answer()),
+        Operation::Skip => ItemControlOutcome::Skipped,
+        other @ (Operation::Controls
+        | Operation::Initialize
+        | Operation::OutsideSelection
+        | Operation::Unrelated
+        | Operation::Draw) => panic!("{at}: expected early controls or a skip, found {other:?}"),
+    };
+    let after = appearance.after_item_controls(outcome);
+    assert_eq!(
+        after,
+        AppearanceState {
+            cannon: after.cannon,
+            ..appearance
+        },
+        "{at}: expected her appearance State unchanged apart from the delay"
+    );
+    after
+}
+
 fn run_history(history: &CannonHistory, file: &VectorFile, library: &Library) {
     let id = &history.id;
     let mut appearance = AppearanceState {
@@ -207,10 +236,21 @@ fn run_history(history: &CannonHistory, file: &VectorFile, library: &Library) {
         drawn_energy: initialized().drawn_energy,
         dust: None,
     };
+    let fresh = initialized();
+    assert!(
+        appearance.animation != fresh.animation
+            && appearance.colours != fresh.colours
+            && appearance.kept_action != fresh.kept_action,
+        "{id}: expected a clip, palette and kept action other than a fresh Samus's"
+    );
     let mut drawn = appearance.cannon.may_follow();
     for (at, step) in history.steps.iter().enumerate() {
         step.validate();
-        if let Some((frame, content)) = frame_of(step, file, library) {
+        if history.preserve_other_appearance {
+            appearance = alone(appearance, step, &format!("{id} step {at}"));
+        } else if step.kind == Operation::EarlyControls {
+            panic!("{id} step {at}: expected early controls only where other appearance is kept");
+        } else if let Some((frame, content)) = frame_of(step, file, library) {
             let (after, outputs) = play(appearance, &frame, &content, &AppearanceRules::VANILLA);
             let unchanged = if step.kind == Operation::Initialize {
                 assert_eq!(
