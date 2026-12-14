@@ -3,6 +3,7 @@ from typing import Annotated, Literal, NotRequired, TypedDict
 lazy from collections.abc import Iterable, Sequence
 lazy from pathlib import Path
 
+import std.collections
 from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from pydantic import Field
 from std.decode import decoded_toml
@@ -132,12 +133,10 @@ def read[Document](path: Path, schema: type[Document]) -> Document:
 
 
 def unique_ids(path: Path, ids: Iterable[str]) -> None:
-    seen = FrozenOrderedSet[str]()
-    for identity in ids:
-        if identity in seen:
-            message = f"{path}: duplicate id {identity}"
-            raise RepositoryDataError(message)
-        seen |= FrozenOrderedSet((identity,))
+    repeated = next(iter(std.collections.duplicates(ids)), None)
+    if repeated is not None:
+        message = f"{path}: duplicate id {repeated}"
+        raise RepositoryDataError(message)
 
 
 def baseline(path: Path) -> Sequence[BaselineCase]:

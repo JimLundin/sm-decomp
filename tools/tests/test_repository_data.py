@@ -104,6 +104,20 @@ def test_lock_rejects_invalid_consumed_fields(
         _ = repository_data.seed_starts(path)
 
 
+def test_lock_rejects_repeated_ids_even_at_power_on(tmp_path: Path) -> None:
+    path = tmp_path / "lock.toml"
+    rows = ("first", "second", "second", "first")
+    _ = path.write_text(
+        "format = 2\n"
+        + "".join(
+            f'[[row]]\nid = "{identity}"\nstart = "power-on"\n'
+            for identity in rows
+        )
+    )
+    with pytest.raises(repository_data.RepositoryDataError):
+        _ = repository_data.seed_starts(path)
+
+
 @pytest.mark.parametrize("format_number", ["-1", "65536", "true"])
 def test_baseline_format_has_the_rust_integer_width(
     tmp_path: Path, format_number: str
