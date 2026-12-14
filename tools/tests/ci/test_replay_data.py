@@ -11,6 +11,7 @@ from pathlib import Path
 lazy from collections.abc import Mapping, Sequence
 
 import pytest
+from std.result import Err, Ok
 
 from sm_tools.ci.core.replay_data import (
     CACHE_FORMAT,
@@ -310,15 +311,16 @@ def test_the_runner_reads_the_witness_environment_from_the_install(
     receipts = tmp_path / "receipts"
     pins = Pins(PINS.rom, sha256(asset))
     found = replay_data.witnessed(receipts, pins)
-    assert not isinstance(found, str)
-    assert found.get("SM_CACHE") == str(files.destination.resolve() / "cache")
-    assert found.get("SM_LOCK") == str(ROOT / "scenarios/locks/lsnes.toml")
-    assert found.get("SM_TOUCH_RECEIPT") == str(
+    assert isinstance(found, Ok)
+    env = found.value
+    assert env.get("SM_CACHE") == str(files.destination.resolve() / "cache")
+    assert env.get("SM_LOCK") == str(ROOT / "scenarios/locks/lsnes.toml")
+    assert env.get("SM_TOUCH_RECEIPT") == str(
         receipts / "sm_touch_receipt.toml"
     )
-    assert isinstance(replay_data.witnessed(receipts, PINS), str)
+    assert isinstance(replay_data.witnessed(receipts, PINS), Err)
     (files.destination / "sm.smc").unlink()
-    assert isinstance(replay_data.witnessed(receipts, pins), str)
+    assert isinstance(replay_data.witnessed(receipts, pins), Err)
 
 
 def test_the_runner_refuses_a_stale_install_without_running(
@@ -366,8 +368,8 @@ def test_the_runner_reads_the_install_it_checked(
     _ = capfd.readouterr()
     pins = Pins(PINS.rom, sha256(asset))
     found = replay_data.witnessed(tmp_path / "receipts", pins)
-    assert not isinstance(found, str)
-    assert found.get("SM_CACHE") == str(checked / "cache")
+    assert isinstance(found, Ok)
+    assert found.value.get("SM_CACHE") == str(checked / "cache")
     assert files.destination.resolve() == next_install
 
 
