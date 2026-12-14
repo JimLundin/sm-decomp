@@ -1,8 +1,9 @@
 # Radii are whole pixels. Centres are [x, x fraction, y, y fraction], fractions in 65536ths of
 # a pixel. Every input names its operation. Create takes her centre and radii from
-# samus-intro-entry and the pose samus-movement's NewlyCreated makes her in. RoomStart takes
-# its placement and previous centre from world-intro-rooms. Turn starts from before.pose,
-# the actor's pose at entry, and the phase from screens-playback when its step begins.
+# samus-intro-entry and the pose samus-movement's NewlyCreated makes her in. Its before State
+# is empty. RoomStart takes its placement and previous centre from world-intro-rooms.
+# Turn starts from before.pose, the actor's pose at entry, and the phase from screens-playback
+# when its step begins.
 # The phase is Off, Battle, Approach, Watch, BattleLocked or Released. Its timeline place
 # is out of scope. The entry_body belongs to before.pose. The choice is a resolved choice,
 # and a place is the handoff's placement.
@@ -87,7 +88,7 @@ after = { previous = [0, 0, 0, 0], last = "StandFront", older = "StandFront", ra
 id = "C-created-afresh"
 source = "constructed"
 entries = ["IntroSamusCreated"]
-before = { radius = [5, 21], previous = [155, 0, 115, 0], last = "LeftwardRun", older = "StandLeft" }
+before = {}
 inputs = { kind = "Create", creation = { centre = [0, 0, 0, 0], radius = [0, 0] }, made = "StandFront" }
 after = { previous = [0, 0, 0, 0], last = "StandFront", older = "StandFront", radius = [0, 0] }
 
@@ -111,7 +112,7 @@ after = { radius = [5, 21], last = "StandLeft", older = "StandLeft" }
 id = "C-created-left"
 source = "constructed"
 entries = ["IntroSamusCreated"]
-before = { radius = [5, 19], previous = [155, 0, 115, 0], last = "FallLeft", older = "RecoilLeft" }
+before = {}
 inputs = { kind = "Create", creation = { centre = [100, 32768, 40, 16384], radius = [0, 0] }, made = "StandLeft" }
 after = { previous = [100, 32768, 40, 16384], last = "StandLeft", older = "StandLeft", radius = [0, 0] }
 
