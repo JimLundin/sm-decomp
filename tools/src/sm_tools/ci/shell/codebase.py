@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import cast
 lazy from collections.abc import Sequence
 
+from checks.runtime.process import output
 from markdown_it import MarkdownIt
 from std.collections import FrozenList
 
@@ -19,13 +20,14 @@ from sm_tools.ci.core.codebase import (
 )
 from sm_tools.ci.core.trend import trend_markdown
 from sm_tools.ci.shell.trend import main_history
-from sm_tools.repository.shell.inventory import inventory, output, pinned_scc
+from sm_tools.repository.shell.inventory import inventory, pinned_scc
 from sm_tools.repository.shell.progress import (
     read_admitted,
     read_by_tag,
     read_owned,
     read_progress,
 )
+from sm_tools.shell.decoding import command_text
 from sm_tools.shell.repository_data import ReceiptRow, read
 lazy from sm_tools.ci.core.trend import Point
 lazy from sm_tools.repository.core.data import RunnerReceipt
@@ -66,7 +68,8 @@ def archived(
     source = place / "source"
     source.mkdir()
     archive = place / "source.tar"
-    _ = output(("git", "archive", "-o", str(archive), revision), root)
+    archived = output("git", "archive", "-o", str(archive), revision, cwd=root)
+    _ = command_text(archived, "git", root)
     with tarfile.open(archive) as tree:
         entries = tree.getmembers()
         members = (
@@ -113,10 +116,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     arguments = parser.parse_args(argv, namespace=Arguments())
     destination = arguments.destination
-    root = Path(
-        output(("git", "rev-parse", "--show-toplevel"), Path.cwd()).strip()
-    )
-    revision = output(("git", "rev-parse", "HEAD"), root).strip()
+    cwd = Path.cwd()
+    toplevel = output("git", "rev-parse", "--show-toplevel", cwd=cwd)
+    root = Path(command_text(toplevel, "git", cwd).strip())
+    head = output("git", "rev-parse", "HEAD", cwd=root)
+    revision = command_text(head, "git", root).strip()
     scc = pinned_scc(root)
     with tempfile.TemporaryDirectory() as place:
         source, paths = archived(root, Path(place), revision)

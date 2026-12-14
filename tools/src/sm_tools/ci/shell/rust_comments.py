@@ -7,11 +7,11 @@ from checks.base.comments import Source, sources
 from checks.base.exceptions import COMMENT, Exceptions, Issue
 from checks.gates.shared import exceptions_at
 from checks.rules.repository.comment_rule import comment_issues, file_issues
+from checks.runtime.process import output
 from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from standards_rust.rules.catalog import RUST_RULES
 
 from sm_tools.repository.core import rust
-from sm_tools.shell.process import checked
 from sm_tools.shell.repository_data import crate_domains
 
 CLEAN = Path("crates/clean")
@@ -72,20 +72,20 @@ def marker_issues(file: str, source: Source) -> FrozenList[Issue]:
 
 
 def main() -> int:
+    listed = output(
+        "git",
+        "ls-files",
+        "--cached",
+        "--others",
+        "--exclude-standard",
+        "-z",
+        "--",
+        "*.rs",
+        check=True,
+    )
     files = FrozenList(
         name
-        for name in checked((
-            "git",
-            "ls-files",
-            "--cached",
-            "--others",
-            "--exclude-standard",
-            "-z",
-            "--",
-            "*.rs",
-        ))
-        .decode()
-        .split("\0")
+        for name in listed.stdout.decode().split("\0")
         if name and Path(name).is_file()
     )
     loaded = exceptions_at(".")

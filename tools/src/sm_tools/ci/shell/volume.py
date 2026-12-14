@@ -3,6 +3,7 @@ import tempfile
 from pathlib import Path
 
 from checks.runtime.git import git
+from checks.runtime.process import output
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.ci.core.volume import (
@@ -17,10 +18,10 @@ from sm_tools.repository.core.cargo_graph import closure
 from sm_tools.repository.shell.inventory import (
     graph,
     inventory,
-    output,
     pinned_scc,
     worktree_paths,
 )
+from sm_tools.shell.decoding import command_text
 lazy from sm_tools.repository.core.cargo_graph import Graph
 
 type Counts = FrozenOrderedDict[str, int]
@@ -49,19 +50,19 @@ def counts(checkout: Path, scc: str, revision: str | None = None) -> Counts:
 
 
 def at(revision: str, root: Path, scc: str) -> Counts:
-    commit = output(
-        (
-            "git",
-            "rev-parse",
-            "--verify",
-            "--end-of-options",
-            f"{revision}^{{commit}}",
-        ),
-        root,
-    ).strip()
+    resolved = output(
+        "git",
+        "rev-parse",
+        "--verify",
+        "--end-of-options",
+        f"{revision}^{{commit}}",
+        cwd=root,
+    )
+    commit = command_text(resolved, "git", root).strip()
     with tempfile.TemporaryDirectory(prefix="volume.") as place:
         checkout = Path(place) / "tree"
-        _ = output((*WORKTREE, str(checkout), commit), root)
+        added = output(*WORKTREE, str(checkout), commit, cwd=root)
+        _ = command_text(added, "git", root)
         try:
             return counts(checkout, scc, commit)
         finally:

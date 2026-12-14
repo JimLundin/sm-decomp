@@ -61,7 +61,7 @@ wheels = [
 [[package]]
 name = "checks"
 version = "0.1.0"
-source = { git = "https://github.com/JimLundin/standards?subdirectory=checks&rev=7f9233426797c730d0e8922277abb6d7df560340#7f9233426797c730d0e8922277abb6d7df560340" }
+source = { git = "https://github.com/JimLundin/standards?subdirectory=checks&rev=d528c66da9ea78775b5b479ce9578e2ccdeb3ec3#d528c66da9ea78775b5b479ce9578e2ccdeb3ec3" }
 dependencies = [
     { name = "defusedxml" },
     { name = "markdown-it-py" },
@@ -375,7 +375,7 @@ wheels = [
 [[package]]
 name = "ordered"
 version = "0.1.0"
-source = { git = "https://github.com/JimLundin/standards?subdirectory=python%2Fordered&rev=7f9233426797c730d0e8922277abb6d7df560340#7f9233426797c730d0e8922277abb6d7df560340" }
+source = { git = "https://github.com/JimLundin/standards?subdirectory=python%2Fordered&rev=d528c66da9ea78775b5b479ce9578e2ccdeb3ec3#d528c66da9ea78775b5b479ce9578e2ccdeb3ec3" }
 
 [[package]]
 name = "packaging"
@@ -650,10 +650,10 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "checks", git = "https://github.com/JimLundin/standards?subdirectory=checks&rev=7f9233426797c730d0e8922277abb6d7df560340" },
+    { name = "checks", git = "https://github.com/JimLundin/standards?subdirectory=checks&rev=d528c66da9ea78775b5b479ce9578e2ccdeb3ec3" },
     { name = "markdown-it-py", specifier = "==4.3.0" },
     { name = "msgspec", specifier = "==0.23.0" },
-    { name = "ordered", git = "https://github.com/JimLundin/standards?subdirectory=python%2Fordered&rev=7f9233426797c730d0e8922277abb6d7df560340" },
+    { name = "ordered", git = "https://github.com/JimLundin/standards?subdirectory=python%2Fordered&rev=d528c66da9ea78775b5b479ce9578e2ccdeb3ec3" },
     { name = "pydantic" },
     { name = "std", extras = ["shell"], git = "https://github.com/orchestra-dev/std.git?rev=5abb036c35288b33ac47004e92df63e5fd9a7d7f" },
     { name = "tree-sitter", specifier = "==0.27.0" },
@@ -684,7 +684,7 @@ wheels = [
 [[package]]
 name = "standards-python"
 version = "0.1.0"
-source = { git = "https://github.com/JimLundin/standards?subdirectory=packages%2Fpython&rev=7f9233426797c730d0e8922277abb6d7df560340#7f9233426797c730d0e8922277abb6d7df560340" }
+source = { git = "https://github.com/JimLundin/standards?subdirectory=packages%2Fpython&rev=d528c66da9ea78775b5b479ce9578e2ccdeb3ec3#d528c66da9ea78775b5b479ce9578e2ccdeb3ec3" }
 dependencies = [
     { name = "checks" },
     { name = "ordered" },
@@ -694,7 +694,7 @@ dependencies = [
 [[package]]
 name = "standards-rust"
 version = "0.1.0"
-source = { git = "https://github.com/JimLundin/standards?subdirectory=packages%2Frust&rev=7f9233426797c730d0e8922277abb6d7df560340#7f9233426797c730d0e8922277abb6d7df560340" }
+source = { git = "https://github.com/JimLundin/standards?subdirectory=packages%2Frust&rev=d528c66da9ea78775b5b479ce9578e2ccdeb3ec3#d528c66da9ea78775b5b479ce9578e2ccdeb3ec3" }
 dependencies = [
     { name = "checks" },
     { name = "ordered" },
@@ -704,7 +704,7 @@ dependencies = [
 [[package]]
 name = "standards-typescript"
 version = "0.1.0"
-source = { git = "https://github.com/JimLundin/standards?subdirectory=packages%2Ftypescript&rev=7f9233426797c730d0e8922277abb6d7df560340#7f9233426797c730d0e8922277abb6d7df560340" }
+source = { git = "https://github.com/JimLundin/standards?subdirectory=packages%2Ftypescript&rev=d528c66da9ea78775b5b479ce9578e2ccdeb3ec3#d528c66da9ea78775b5b479ce9578e2ccdeb3ec3" }
 dependencies = [
     { name = "checks" },
     { name = "ordered" },

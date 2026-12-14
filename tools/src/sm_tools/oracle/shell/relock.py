@@ -1,7 +1,6 @@
 import functools
 import gzip
 import shutil
-import subprocess
 import sys
 import tarfile
 import time
@@ -11,6 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 lazy from collections.abc import Callable, Mapping, Sequence
 
+from checks.runtime.process import DEVNULL, STDOUT, output, streamed
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 lazy from std.collections import OrderedSet
 
@@ -153,17 +153,6 @@ def run_staggered(
         job.result()
 
 
-def logged(command: Sequence[str], log: Path, *, check: bool = False) -> int:
-    with log.open("w", encoding="utf-8") as output:
-        return subprocess.run(
-            command,
-            stdin=subprocess.DEVNULL,
-            stdout=output,
-            stderr=subprocess.STDOUT,
-            check=check,
-        ).returncode
-
-
 @dataclass(frozen=True, slots=True)
 class Relock:
     plan: Path
@@ -222,9 +211,11 @@ class Relock:
         )
         log = self.logs / f"{window.movie}-{window.rung}.log"
         begun = time.monotonic()
-        status = logged(command, log)
-        seconds = round(time.monotonic() - begun)
-        with log.open("a", encoding="utf-8") as output:
+        with log.open("w", encoding="utf-8") as output:
+            status = streamed(
+                *command, stdin=DEVNULL, stdout=output, stderr=STDOUT
+            )
+            seconds = round(time.monotonic() - begun)
             _ = output.write(window_log(window, status, seconds))
         print(window_done(window, status, seconds), flush=True)
 
@@ -248,8 +239,10 @@ class Relock:
             f"{seed}.lss",
             derivation.words,
         )
-        status = logged(command, log)
-        with log.open("a", encoding="utf-8") as output:
+        with log.open("w", encoding="utf-8") as output:
+            status = streamed(
+                *command, stdin=DEVNULL, stdout=output, stderr=STDOUT
+            )
             _ = output.write(derived(derivation, status) + "\n")
         print(derive_done(derivation, status), flush=True)
 
@@ -298,7 +291,14 @@ class Relock:
             str(realigned),
         )
         log = self.logs / f"realign-{cut.capture}-{cut.index}.log"
-        _ = logged(command, log, check=True)
+        with log.open("wb") as output:
+            _ = streamed(
+                *command,
+                stdin=DEVNULL,
+                stdout=output,
+                stderr=STDOUT,
+                check=True,
+            )
         for suffix in (".lss", ".record"):
             _ = (realigned / f"{seed_name(cut.index)}{suffix}").replace(
                 stem.with_suffix(suffix)
@@ -398,16 +398,18 @@ def pack(tree: Path, rom: Path) -> None:
         archive.add(tree, BUNDLE, filter=normalized)
     name = bundle_name(sha256(plain))
     encrypted = tree.with_name(name)
-    _ = subprocess.run(
-        [*CIPHER, "-salt", "-in", str(plain), "-out", str(encrypted)],
+    _ = streamed(
+        *CIPHER,
+        "-salt",
+        "-in",
+        str(plain),
+        "-out",
+        str(encrypted),
         env=env,
         check=True,
     )
-    decrypted = subprocess.run(
-        [*CIPHER, "-d", "-in", str(encrypted)],
-        env=env,
-        capture_output=True,
-        check=True,
+    decrypted = output(
+        *CIPHER, "-d", "-in", str(encrypted), env=env, check=True
     )
     if decrypted.stdout != plain.read_bytes():
         raise ValueError(not_decrypted(name))

@@ -7,9 +7,11 @@ import tempfile
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import cast
+from typing import cast, override
 lazy from collections.abc import Callable, Mapping, Sequence
 
+from checks.runtime import process
+from checks.runtime.process import CalledProcessError, CompletedProcess
 from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Err, Ok
 
@@ -25,7 +27,6 @@ from sm_tools.core.engine_runner import (
     build_groups,
     executable,
 )
-from sm_tools.shell import process
 
 
 def fields(value: object) -> Mapping[str, object]:
@@ -47,9 +48,7 @@ def workspace_packages(
         "--format-version",
         "1",
     )
-    finished = process.run(command, cwd=checkout)
-    if finished.status:
-        raise process.CommandError(command, finished.status)
+    finished = process.output(*command, cwd=str(checkout), check=True)
     metadata = fields(cast("object", json.loads(finished.stdout)))
     return FrozenOrderedDict(
         package_directory(value) for value in elements(metadata.get("packages"))
@@ -150,15 +149,23 @@ def reported_executable(
     return path.resolve()
 
 
-class BuildFailure(process.CommandError):
+class CargoBuildError(CalledProcessError):
+    cmd: FrozenList[str]
+
     def __init__(
         self,
         command: Sequence[str],
-        status: int,
+        done: CompletedProcess[bytes],
         errors: FrozenList[BuildError],
     ) -> None:
-        super().__init__(command, status)
+        super().__init__(
+            done.returncode, FrozenList(command), done.stdout, done.stderr
+        )
         self.errors: FrozenList[BuildError] = errors
+
+    @override
+    def __str__(self) -> str:
+        return f"command {list(self.cmd)} exited {self.returncode}"
 
 
 def encoded_rustflags(
@@ -175,20 +182,17 @@ def build(
     context = group.context
     checkout = Path(context.checkout)
     command = group.command()
-    done = process.run(
-        command,
-        cwd=checkout,
-        environment=dict((
-            *environment.items(),
-            *encoded_rustflags(context.rustflags),
-        )),
+    done = process.output(
+        *command,
+        cwd=str(checkout),
+        env=dict((*environment.items(), *encoded_rustflags(context.rustflags))),
     )
     report = messages(done.stdout.decode("utf-8", errors="replace"))
-    if done.status:
+    if done.returncode:
         errors = FrozenList(
             row for row in report if isinstance(row, BuildError)
         )
-        raise BuildFailure(command, done.status, errors)
+        raise CargoBuildError(command, done, errors)
     return FrozenList(
         reported_executable(checkout, report, target)
         for target in group.targets
@@ -298,7 +302,7 @@ def inherited_flags(
 
 
 def report_build_failure(
-    error: BuildFailure, log: Callable[[str], None]
+    error: CargoBuildError, log: Callable[[str], None]
 ) -> None:
     for diagnostic in error.errors:
         if diagnostic.file is None:
@@ -326,9 +330,9 @@ def build_selected(
         started = time.perf_counter()
         try:
             built = build_and_pin(group, environment, scratch / str(index))
-        except (OSError, ValueError, process.CommandError) as error:
+        except (OSError, ValueError, CalledProcessError) as error:
             log(f"build {name}: {error}")
-            if isinstance(error, BuildFailure):
+            if isinstance(error, CargoBuildError):
                 report_build_failure(error, log)
             results.append(Result(name, "failed"))
             continue

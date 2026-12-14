@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Annotated, cast
 lazy from collections.abc import Callable, Mapping, Sequence
 
+from checks.runtime import process
 from std.collections import FrozenList, FrozenOrderedSet
 from std.schema import Length, Pattern
 
@@ -33,7 +34,6 @@ from sm_tools.core.engine_runner import (
     Receipt,
     quote,
 )
-from sm_tools.shell import process
 from sm_tools.shell.checkout import ROOT
 from sm_tools.shell.engine_runner import Job, JobResult, workspace_packages
 from sm_tools.shell.repository_data import read
@@ -63,8 +63,8 @@ def witness_names(path: Path) -> FrozenList[str]:
 
 def libtest(
     binary: Path, cwd: Path, environment: Mapping[str, str], *args: str
-) -> process.Finished:
-    return process.run((str(binary), *args), cwd=cwd, environment=environment)
+) -> process.CompletedProcess[bytes]:
+    return process.output(str(binary), *args, cwd=str(cwd), env=environment)
 
 
 @dataclass(frozen=True, slots=True)
@@ -82,8 +82,8 @@ class Witnesses:
             "--list",
             inclusion(selected=bool(self.target)),
         )
-        if listing.status:
-            raise ValueError(discovery_failure(listing.status))
+        if listing.returncode:
+            raise ValueError(discovery_failure(listing.returncode))
         return available(listing.stdout.decode("utf-8", errors="replace"))
 
     def run_one(
@@ -98,7 +98,7 @@ class Witnesses:
             )
             done = verdict_without_output(
                 name,
-                finished.status,
+                finished.returncode,
                 finished.stdout.decode("utf-8", errors="replace"),
             )
         except (OSError, ValueError) as error:
@@ -266,7 +266,7 @@ def run(args: Sequence[str]) -> int:
         TypeError,
         ValueError,
         KeyError,
-        process.CommandError,
+        process.CalledProcessError,
     ) as error:
         print(f"INFRASTRUCTURE FAILURE: {error}", file=sys.stderr)
         return 3

@@ -2,6 +2,7 @@ import os
 lazy from pathlib import Path
 
 import pytest
+from checks.runtime.git import git
 from checks.runtime.notes import REF as NOTES
 from hypothesis import given
 from hypothesis import strategies as st
@@ -22,7 +23,6 @@ from sm_tools.ci.core.trend import (
     trend_markdown,
 )
 from sm_tools.ci.shell.trend import main_history, measured
-from sm_tools.lane.shell.land import output
 from sm_tools.shell.checkout import ROOT
 
 FIXTURE_GIT = FrozenOrderedDict.of({
@@ -42,15 +42,19 @@ def three_commits(
 ) -> tuple[Path, FrozenList[str]]:
     for name, value in FIXTURE_GIT.items():
         monkeypatch.setenv(name, value)
-    _ = output(tmp_path, "init", "-q", "-b", "main")
+    git(str(tmp_path), "init", "-q", "-b", "main").check_returncode()
     return tmp_path, FrozenList(
         committed(tmp_path, name) for name in ("one", "two", "three")
     )
 
 
 def committed(repo: Path, name: str) -> str:
-    _ = output(repo, "commit", "-q", "--allow-empty", "-m", name)
-    return output(repo, "rev-parse", "HEAD")
+    git(
+        str(repo), "commit", "-q", "--allow-empty", "-m", name
+    ).check_returncode()
+    head = git(str(repo), "rev-parse", "HEAD")
+    head.check_returncode()
+    return head.stdout.strip()
 
 
 @given(st.integers(0, 10**6), st.integers(0, 10**6), st.integers(0, 10**6))
@@ -71,21 +75,21 @@ def test_a_planted_note_on_one_of_three_commits_leaves_two_gaps(
 ) -> None:
     repo, (first, second, third) = three_commits
     figures = Figures(5, 3, 40)
-    _ = output(
-        repo, "notes", f"--ref={NOTES}", "add", "-m", "rust lint a", first
-    )
-    _ = output(
-        repo,
+    git(
+        str(repo), "notes", f"--ref={NOTES}", "add", "-m", "rust lint a", first
+    ).check_returncode()
+    git(
+        str(repo),
         "notes",
         f"--ref={NOTES}",
         "append",
         "-m",
         figures_line(figures),
         first,
-    )
-    _ = output(
-        repo, "notes", f"--ref={NOTES}", "add", "-m", "rust lint b", third
-    )
+    ).check_returncode()
+    git(
+        str(repo), "notes", f"--ref={NOTES}", "add", "-m", "rust lint b", third
+    ).check_returncode()
 
     points = main_history(repo, "HEAD")
 

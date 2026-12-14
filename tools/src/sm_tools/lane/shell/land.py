@@ -1,6 +1,5 @@
 import argparse
 import shutil
-import subprocess
 import sys
 import time
 from dataclasses import dataclass
@@ -8,7 +7,7 @@ from pathlib import Path
 lazy from collections.abc import Callable, Sequence
 
 from checks.runtime import notes, process
-from checks.runtime.git import git
+from checks.runtime.git import git, resolved
 from std.collections import FrozenList
 
 from sm_tools.ci.core.volume import change
@@ -133,21 +132,13 @@ class Gh:
         _ = gh("pr", "comment", str(pr), "--body", body)
 
 
-def output(repo: Path, *arguments: str) -> str:
-    done = git(str(repo), *arguments)
-    if done.returncode != 0:
-        message = f"git {' '.join(arguments)}: {done.stderr.strip()}"
-        raise LandingError(message)
-    return done.stdout.strip()
-
-
-def holds(repo: Path, *arguments: str) -> bool:
-    return git(str(repo), *arguments).returncode == 0
-
-
-def tip(repo: Path, ref: str) -> str | None:
-    done = git(str(repo), "rev-parse", "-q", "--verify", f"{ref}^{{commit}}")
-    return done.stdout.strip() if done.returncode == 0 else None
+def required(result: process.ProcessResult) -> str:
+    try:
+        result.check_returncode()
+    except process.CalledProcessError as error:
+        message = f"{error}: {result.stderr.strip()}"
+        raise LandingError(message) from error
+    return result.stdout.strip()
 
 
 @dataclass(frozen=True, slots=True)
@@ -173,11 +164,12 @@ class Landing:
 
 
 def base(landing: Landing) -> str:
-    return output(
-        landing.repo,
+    revision = git(
+        str(landing.repo),
         "rev-parse",
         f"{landing.after or 'origin/main'}^{{commit}}",
     )
+    return required(revision)
 
 
 def start(landing: Landing) -> None:
@@ -191,33 +183,32 @@ def start(landing: Landing) -> None:
                 seed_dir(),
                 landing.repo,
             )
-        except (OSError, subprocess.CalledProcessError) as error:
+        except (OSError, process.CalledProcessError) as error:
             message = f"could not add the landing worktree {worktree}: {error}"
             raise LandingError(message) from error
         if status:
             message = f"could not add the landing worktree {worktree}"
             raise LandingError(message)
-    elif tip(worktree, "CHERRY_PICK_HEAD"):
+    elif resolved(str(worktree), "CHERRY_PICK_HEAD"):
         message = f"finish or abort the cherry-pick in {worktree}, then run this again"
         raise LandingError(message, 2)
 
 
-def picked_as_user(worktree: Path, commit: str) -> bool:
-    command = ("git", "-C", str(worktree), "cherry-pick", "--ff", commit)
-    return process.run(*command).returncode == 0
-
-
 def pick_one(worktree: Path, commit: str, lane: str) -> None:
-    if picked_as_user(worktree, commit):
+    picked = process.run(
+        "git", "cherry-pick", "--ff", commit, cwd=str(worktree)
+    )
+    if picked.returncode == 0:
         print(f"picked {commit[:9]} {lane}", flush=True)
         return
-    files = output(worktree, "diff", "--name-only", "--diff-filter=U").split()
+    unmerged = git(str(worktree), "diff", "--name-only", "--diff-filter=U")
+    files = required(unmerged).split()
     if (
         not files
-        and tip(worktree, "CHERRY_PICK_HEAD")
-        and holds(worktree, "diff", "--cached", "--quiet")
+        and resolved(str(worktree), "CHERRY_PICK_HEAD")
+        and git(str(worktree), "diff", "--cached", "--quiet").returncode == 0
     ):
-        _ = output(worktree, "cherry-pick", "--skip")
+        _ = required(git(str(worktree), "cherry-pick", "--skip"))
         print(
             f"skipped {commit[:9]} {lane}: main already has its change",
             flush=True,
@@ -232,15 +223,15 @@ def pick(landing: Landing) -> None:
     picked = identity(worktree, f"{base(landing)}..HEAD")
     for lane in landing.lanes:
         picked |= identity(worktree, f"origin/{lane}..origin/main")
-        revisions = output(
-            worktree,
+        revisions = git(
+            str(worktree),
             "rev-list",
             "--reverse",
             "--right-only",
             "--cherry-pick",
             f"HEAD...origin/{lane}",
         )
-        for commit in revisions.split():
+        for commit in required(revisions).split():
             if identity(worktree, f"{commit}^!") <= picked:
                 continue
             pick_one(worktree, commit, lane)
@@ -248,20 +239,14 @@ def pick(landing: Landing) -> None:
 
 def prove(landing: Landing, commands: Sequence[Sequence[str]]) -> str:
     for command in commands:
-        done = subprocess.run(command, cwd=landing.worktree, check=False)
-        if done.returncode != 0:
-            raise LandingError(failed_check(command, done.returncode))
-    return output(landing.worktree, "rev-parse", "HEAD")
+        status = process.streamed(*command, cwd=str(landing.worktree))
+        if status != 0:
+            raise LandingError(failed_check(command, status))
+    return required(git(str(landing.worktree), "rev-parse", "HEAD"))
 
 
 def engine_volume(worktree: Path, landing_base: str) -> str:
-    done = subprocess.run(
-        (*VOLUME, landing_base),
-        cwd=worktree,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    done = process.run(*VOLUME, landing_base, cwd=str(worktree))
     if done.returncode != 0:
         message = f"{' '.join(VOLUME)} failed with status {done.returncode}: {done.stderr.strip()}"
         raise LandingError(message)
@@ -337,13 +322,16 @@ def open_pr(
 def ci_now(
     landing: Landing, github: GitHub, pr: int, head: str
 ) -> WorkflowRun | None:
-    _ = output(landing.repo, "fetch", "-q", "origin")
-    if landing.after and not holds(
-        landing.repo,
-        "merge-base",
-        "--is-ancestor",
-        landing.after,
-        "origin/main",
+    _ = required(git(str(landing.repo), "fetch", "-q", "origin"))
+    if (
+        landing.after
+        and git(
+            str(landing.repo),
+            "merge-base",
+            "--is-ancestor",
+            landing.after,
+            "origin/main",
+        ).returncode
     ):
         print(f"#{pr} waits for {landing.after[:9]} to land", flush=True)
         return None
@@ -395,17 +383,18 @@ def wait_for_ci(
 
 def remove_worktree(repo: Path, path: Path) -> None:
     shutil.rmtree(path / "target", ignore_errors=True)
-    _ = output(repo, "worktree", "remove", "--force", str(path))
-    _ = output(repo, "worktree", "prune")
+    _ = required(git(str(repo), "worktree", "remove", "--force", str(path)))
+    _ = required(git(str(repo), "worktree", "prune"))
 
 
 def clean_local(
     repo: Path, branch: str, path: Path | None, target: str, *, dry_run: bool
 ) -> bool:
-    local = tip(repo, f"refs/heads/{branch}")
-    if local and on(output(repo, "cherry", target, local)):
-        return remove_local(repo, branch, path, local, dry_run=dry_run)
+    local = resolved(str(repo), f"refs/heads/{branch}")
     if local:
+        cherry = git(str(repo), "cherry", target, local)
+        if on(required(cherry)):
+            return remove_local(repo, branch, path, local, dry_run=dry_run)
         print(f"kept {branch}: {local[:9]} is not on main", flush=True)
     return True
 
@@ -414,19 +403,16 @@ def remove_local(
     repo: Path, branch: str, path: Path | None, local: str, *, dry_run: bool
 ) -> bool:
     verb = "would remove" if dry_run else "removed"
-    reason = (
-        held(
-            output(
-                path,
-                "status",
-                "--porcelain",
-                "--ignored=matching",
-                "--untracked-files=all",
-            )
+    reason = None
+    if path:
+        status = git(
+            str(path),
+            "status",
+            "--porcelain",
+            "--ignored=matching",
+            "--untracked-files=all",
         )
-        if path
-        else None
-    )
+        reason = held(required(status))
     if reason:
         print(f"kept {path}: {reason}", flush=True)
         return False
@@ -435,7 +421,9 @@ def remove_local(
             remove_worktree(repo, path)
         print(f"{verb} worktree {path}", flush=True)
     if not dry_run:
-        _ = output(repo, "update-ref", "-d", f"refs/heads/{branch}", local)
+        _ = required(
+            git(str(repo), "update-ref", "-d", f"refs/heads/{branch}", local)
+        )
     print(f"{verb} {branch} at {local[:9]}", flush=True)
     return True
 
@@ -444,15 +432,16 @@ def clean_remote(
     repo: Path, branch: str, target: str, *, dry_run: bool
 ) -> None:
     verb = "would remove" if dry_run else "removed"
-    remote = tip(repo, f"refs/remotes/origin/{branch}")
+    remote = resolved(str(repo), f"refs/remotes/origin/{branch}")
     if not remote:
         return
-    if not on(output(repo, "cherry", target, remote)):
+    cherry = git(str(repo), "cherry", target, remote)
+    if not on(required(cherry)):
         print(f"kept origin/{branch}: {remote[:9]} is not on main", flush=True)
         return
     if not dry_run:
-        _ = output(
-            repo,
+        pushed = git(
+            str(repo),
             "push",
             "-q",
             f"--force-with-lease=refs/heads/{branch}:{remote}",
@@ -460,12 +449,14 @@ def clean_remote(
             "--delete",
             branch,
         )
+        _ = required(pushed)
     print(f"{verb} origin/{branch} at {remote[:9]}", flush=True)
 
 
 def clean(landing: Landing, target: str, *, dry_run: bool) -> None:
     repo = landing.repo
-    checkouts = worktrees(output(repo, "worktree", "list", "--porcelain"))
+    listed = git(str(repo), "worktree", "list", "--porcelain")
+    checkouts = worktrees(required(listed))
     for branch in (*landing.lanes, landing.branch):
         path = checkouts.get(branch)
         if clean_local(
@@ -481,16 +472,22 @@ def merge(
     body_file: Path,
     wait: Callable[[], None],
 ) -> None:
-    _ = output(landing.worktree, "push", "-q", "-u", "origin", landing.branch)
+    pushed = git(
+        str(landing.worktree), "push", "-q", "-u", "origin", landing.branch
+    )
+    _ = required(pushed)
     pr = open_pr(github, landing, body_file, wait)
     print(f"#{pr} opened for {landing.branch}", flush=True)
     wait_for_ci(landing, github, pr, head, wait)
-    if not holds(
-        landing.repo, "merge-base", "--is-ancestor", "origin/main", head
-    ):
+    if git(
+        str(landing.repo), "merge-base", "--is-ancestor", "origin/main", head
+    ).returncode:
         message = "main moved; land again under a new name on the new main"
         raise LandingError(message, 3)
-    _ = output(landing.repo, "push", "-q", "origin", f"{head}:refs/heads/main")
+    landed = git(
+        str(landing.repo), "push", "-q", "origin", f"{head}:refs/heads/main"
+    )
+    _ = required(landed)
     print(f"landed #{pr} at {head[:9]}", flush=True)
     try:
         github.comment(pr, landed_comment(notes.REF, head))
@@ -505,10 +502,20 @@ def land(
     wait: Callable[[], None],
     volume: Callable[[Path, str], str],
 ) -> None:
-    _ = output(landing.repo, "fetch", "-q", "origin")
-    pushed = tip(landing.repo, f"refs/remotes/origin/{landing.branch}")
-    if pushed and holds(
-        landing.repo, "merge-base", "--is-ancestor", pushed, "origin/main"
+    _ = required(git(str(landing.repo), "fetch", "-q", "origin"))
+    pushed = resolved(
+        str(landing.repo), f"refs/remotes/origin/{landing.branch}"
+    )
+    if (
+        pushed
+        and git(
+            str(landing.repo),
+            "merge-base",
+            "--is-ancestor",
+            pushed,
+            "origin/main",
+        ).returncode
+        == 0
     ):
         print(f"{landing.branch} at {pushed[:9]} is on main", flush=True)
         clean(landing, "origin/main", dry_run=landing.title is None)
@@ -583,14 +590,13 @@ def run(arguments: Sequence[str]) -> int:
     parsed = parsing.parse_args(arguments, namespace=Arguments())
     if not parsed.dry_run and not (parsed.title and parsed.body_file):
         parsing.error("--title and --body-file are required unless --dry-run")
-    repo = Path(
-        output(
-            Path.cwd(),
-            "rev-parse",
-            "--path-format=absolute",
-            "--git-common-dir",
-        )
-    ).parent
+    common = git(
+        str(Path.cwd()),
+        "rev-parse",
+        "--path-format=absolute",
+        "--git-common-dir",
+    )
+    repo = Path(required(common)).parent
     title = None if parsed.dry_run else parsed.title
     landing = Landing(
         repo,

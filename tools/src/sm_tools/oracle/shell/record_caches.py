@@ -3,17 +3,17 @@ import fcntl
 import functools
 import os
 import shlex
-import shutil
-import subprocess
 import sys
 import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from io import BytesIO, TextIOWrapper
 from pathlib import Path
 lazy from collections.abc import Mapping, Sequence
 lazy from typing import TextIO
 
+from checks.runtime.process import STDOUT, output, present, streamed
 from std.collections import FrozenList
 
 from sm_tools.oracle.core.record_caches import (
@@ -76,15 +76,11 @@ class Batch:
             if log
             else Path(os.devnull).open("w", encoding="utf-8")
         ) as errors:
-            done = subprocess.run(
-                command,
-                stdout=subprocess.PIPE,
-                stderr=errors,
-                text=True,
-                check=False,
-                env=self.environment,
-            )
-        return done.stdout.strip() if done.returncode == 0 else None
+            done = output(*command, stderr=errors, env=self.environment)
+        encoding = "utf-8" if sys.flags.utf8_mode else "locale"
+        with TextIOWrapper(BytesIO(done.stdout), encoding=encoding) as stdout:
+            frames = stdout.read().strip()
+        return frames if done.returncode == 0 else None
 
 
 def exchange(source: Path, target: Path) -> None:
@@ -175,13 +171,9 @@ def record_fresh(batch: Batch, row: str, requested: str) -> bool:
             batch.oracle, batch.recording(), str(staged), row, requested
         )
         with log.open("w", encoding="utf-8") as output:
-            status = subprocess.run(
-                command,
-                stdout=output,
-                stderr=subprocess.STDOUT,
-                check=False,
-                env=batch.environment,
-            ).returncode
+            status = streamed(
+                *command, stdout=output, stderr=STDOUT, env=batch.environment
+            )
             if status != 0:
                 _ = output.write(oracle_exit(status))
         seconds = round(time.monotonic() - started)
@@ -203,8 +195,8 @@ def cache_reader(environment: Mapping[str, str]) -> FrozenList[str]:
     artifacts = Path(environment.get("CARGO_TARGET_DIR") or ROOT / "target")
     if checker := environment.get("SM_TOOLS"):
         return FrozenList((checker, "cache-check"))
-    _ = subprocess.run(
-        build_command(str(ROOT / "Cargo.toml"), str(artifacts)),
+    _ = streamed(
+        *build_command(str(ROOT / "Cargo.toml"), str(artifacts)),
         check=True,
         env=environment,
     )
@@ -222,17 +214,17 @@ def reader_refusal(
     checker: FrozenList[str], lock: Path, environment: Mapping[str, str]
 ) -> str | None:
     executable, *_ = checker
-    if not shutil.which(executable, path=environment.get("PATH")):
+    if not present(executable, environment):
         return reader_unavailable(executable)
-    listed = subprocess.run(
-        lock_rows_command(checker, str(lock)),
-        stdout=subprocess.PIPE,
-        text=True,
-        check=False,
+    listed = output(
+        *lock_rows_command(checker, str(lock)),
         env=environment,
+        capture_stderr=False,
     )
-    if not lists_lock_rows(listed.returncode, listed.stdout):
-        return no_lock_rows(executable)
+    encoding = "utf-8" if sys.flags.utf8_mode else "locale"
+    with TextIOWrapper(BytesIO(listed.stdout), encoding=encoding) as stdout:
+        if not lists_lock_rows(listed.returncode, stdout.read()):
+            return no_lock_rows(executable)
     return None
 
 

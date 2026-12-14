@@ -4,6 +4,8 @@ lazy from collections.abc import Mapping, Sequence
 lazy from pathlib import Path
 
 import pytest
+from checks.runtime import process
+from checks.runtime.process import CompletedProcess
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.result import Err, Ok
 
@@ -15,7 +17,6 @@ from sm_tools.core.engine_runner import (
     build_groups,
     executable,
 )
-from sm_tools.shell import process
 from sm_tools.shell.engine_runner import (
     Job,
     JobResult,
@@ -84,16 +85,16 @@ def test_builds_compatible_targets_once_and_publishes_a_receipt(
     commands: list[Sequence[str]] = []
 
     def cargo(
-        command: Sequence[str], *, cwd: Path, environment: Mapping[str, str]
-    ) -> process.Finished:
-        assert cwd == tmp_path
-        assert "CARGO_ENCODED_RUSTFLAGS" in environment
+        *command: str, cwd: str, env: Mapping[str, str]
+    ) -> CompletedProcess[bytes]:
+        assert cwd == str(tmp_path)
+        assert "CARGO_ENCODED_RUSTFLAGS" in env
         commands.append(command)
         output = "\n".join(
             artifact(request.target.package_id, "vectors", built)
             for request in (first, second)
         )
-        return process.Finished(0, output.encode(), b"")
+        return CompletedProcess(command, 0, output.encode(), b"")
 
     scratch_dirs: list[Path] = []
 
@@ -106,7 +107,7 @@ def test_builds_compatible_targets_once_and_publishes_a_receipt(
         _ = output.write_bytes(b"passed = true\n")
         return JobResult("passed", FrozenList((output,)))
 
-    monkeypatch.setattr(process, "run", cargo)
+    monkeypatch.setattr(process, "output", cargo)
     choice = Selection(
         "revision",
         "vectors",
@@ -153,10 +154,10 @@ def test_failed_build_prevents_its_jobs_and_other_jobs_finish(
     stale.touch()
 
     def cargo(
-        _command: Sequence[str], *, cwd: Path, environment: Mapping[str, str]
-    ) -> process.Finished:
-        assert cwd == tmp_path
-        assert isinstance(environment, dict)
+        *command: str, cwd: str, env: Mapping[str, str]
+    ) -> CompletedProcess[bytes]:
+        assert cwd == str(tmp_path)
+        assert isinstance(env, dict)
         diagnostic = json.dumps({
             "reason": "compiler-message",
             "message": {
@@ -177,7 +178,9 @@ def test_failed_build_prevents_its_jobs_and_other_jobs_finish(
             },
         })
         output = artifact("mock#1", "vectors", stale) + "\n" + diagnostic
-        return process.Finished(101, output.encode(), b"raw compiler output")
+        return CompletedProcess(
+            command, 101, b"\xff\n" + output.encode(), b"raw compiler output"
+        )
 
     def dependent(
         _paths: Mapping[BuildRequest, Path], _scratch: Path
@@ -197,7 +200,7 @@ def test_failed_build_prevents_its_jobs_and_other_jobs_finish(
         message = "raw test output"
         raise RuntimeError(message)
 
-    monkeypatch.setattr(process, "run", cargo)
+    monkeypatch.setattr(process, "output", cargo)
     selection = Selection(
         "revision",
         "vectors",
@@ -252,16 +255,16 @@ def test_isolates_builds_that_write_the_same_executable(
     )
 
     def cargo(
-        command: Sequence[str], *, cwd: Path, environment: Mapping[str, str]
-    ) -> process.Finished:
-        assert cwd == tmp_path
-        assert not environment
+        *command: str, cwd: str, env: Mapping[str, str]
+    ) -> CompletedProcess[bytes]:
+        assert cwd == str(tmp_path)
+        assert not env
         pending = tmp_path / "pending"
         _, feature = command[command.index("--features") :][:2]
         _ = pending.write_text(feature, encoding="utf-8")
         _ = pending.replace(binary)
         report = artifact(target.package_id, target.name, binary)
-        return process.Finished(0, report.encode(), b"")
+        return CompletedProcess(command, 0, report.encode(), b"")
 
     def run(paths: Mapping[BuildRequest, Path], _scratch: Path) -> JobResult:
         for request, path in paths.items():
@@ -269,7 +272,7 @@ def test_isolates_builds_that_write_the_same_executable(
             assert path.read_text(encoding="utf-8") == feature
         return JobResult("passed")
 
-    monkeypatch.setattr(process, "run", cargo)
+    monkeypatch.setattr(process, "output", cargo)
     selection = Selection(
         "revision",
         "vectors",
@@ -310,8 +313,11 @@ def test_workspace_package_id_comes_from_cargo_metadata(
     package = tmp_path / "nested package"
     identity = f"path+{package.as_uri()}#different_name@0.1.0"
 
-    def metadata(command: Sequence[str], *, cwd: Path) -> process.Finished:
-        assert cwd == tmp_path
+    def metadata(
+        *command: str, cwd: str, check: bool
+    ) -> CompletedProcess[bytes]:
+        assert cwd == str(tmp_path)
+        assert check
         assert tuple(command) == (
             "cargo",
             "metadata",
@@ -325,9 +331,9 @@ def test_workspace_package_id_comes_from_cargo_metadata(
                 {"manifest_path": str(package / "Cargo.toml"), "id": identity}
             ]
         })
-        return process.Finished(0, output.encode(), b"")
+        return CompletedProcess(command, 0, output.encode(), b"")
 
-    monkeypatch.setattr(process, "run", metadata)
+    monkeypatch.setattr(process, "output", metadata)
     packages = workspace_packages(tmp_path)
     context = BuildContext(tmp_path, tmp_path / "target", "verify")
     target = CargoTarget(

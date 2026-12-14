@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 lazy from collections.abc import Sequence
 
+from checks.runtime.process import output, streamed
 from std.collections import FrozenList
 from std.decode import decoded_json
 from std.result import Err, Ok
@@ -31,7 +32,6 @@ from sm_tools.ci.core.steps import (
 )
 from sm_tools.ci.shell.replay_data import supplied
 from sm_tools.shell.decoding import decoded, json_bytes
-from sm_tools.shell.process import checked, logged, run
 
 STEP = "step"
 VERIFY = "--verify"
@@ -96,10 +96,10 @@ def verify_log(language: str) -> str:
     command = gate_command(
         variable("STANDARDS"), language, (STEP, VERIFY), project
     )
-    done = run(command)
+    done = output(*command)
     log = (done.stdout + done.stderr).decode("utf-8", errors="replace")
     print(log, end="")
-    error = verify_error(language, done.status, units(log))
+    error = verify_error(language, done.returncode, units(log))
     if error is not None:
         raise SystemExit(error)
     return log
@@ -127,7 +127,8 @@ def gated(language: str) -> int:
     tier = FrozenList(variable("TIER").split())
     command = gate_command(variable("STANDARDS"), language, tier, project)
     log = temp(f"{language}.jsonl")
-    status = logged(command, log)
+    with log.open("wb") as saved:
+        status = streamed(*command, stdout=saved)
     print(log.read_text(encoding="utf-8", errors="replace"), end="")
     return status
 
@@ -139,19 +140,18 @@ def summary() -> int:
             command = checks_command(
                 variable("STANDARDS"), "summary", str(results)
             )
-            done = run(command, capture_stderr=False)
+            done = output(*command, capture_stderr=False)
             print(done.stdout.decode("utf-8", errors="replace"), end="")
     print(reproduce(variable("GITHUB_SHA"), variable("GITHUB_RUN_ID")))
     return 0
 
 
 def api(path: str, *arguments: str) -> bytes:
-    return checked((
-        "gh",
-        "api",
-        f"repos/{variable('GITHUB_REPOSITORY')}/{path}",
-        *arguments,
-    ))
+    response = output(
+        "gh", "api", f"repos/{variable('GITHUB_REPOSITORY')}/{path}", *arguments
+    )
+    response.check_returncode()
+    return response.stdout
 
 
 def artifacts(listing: bytes) -> FrozenList[Artifact]:
@@ -192,7 +192,7 @@ def caches(listing: bytes) -> FrozenList[Cache]:
 
 
 def prune_caches(family: str, key: str) -> int:
-    listing = checked((
+    listing = output(
         "gh",
         "cache",
         "list",
@@ -204,9 +204,10 @@ def prune_caches(family: str, key: str) -> int:
         "100",
         "--json",
         "id,key,createdAt",
-    ))
-    for stale in stale_caches(caches(listing), key):
-        _ = checked(("gh", "cache", "delete", str(stale)))
+        check=True,
+    )
+    for stale in stale_caches(caches(listing.stdout), key):
+        _ = output("gh", "cache", "delete", str(stale), check=True)
     return 0
 
 

@@ -4,6 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 lazy from collections.abc import Sequence
 
+from checks.runtime.process import CalledProcessError, output
 from std.collections import FrozenOrderedSet
 from std.decode import decoded_toml, encoded_toml
 
@@ -21,11 +22,11 @@ from sm_tools.repository.core.report import (
     relative_target,
     validate_mapping,
 )
-from sm_tools.shell import process, repository_data
+from sm_tools.shell import repository_data
 from sm_tools.shell.checkout import ROOT
 from sm_tools.shell.decoding import decoded
 from sm_tools.shell.engine_runner import (
-    BuildFailure,
+    CargoBuildError,
     build_and_pin,
     report_build_failure,
 )
@@ -87,7 +88,7 @@ def read_catalog(index: str, baseline: str) -> Catalog:
             (group,) = build_groups(replay_build(ROOT, package, environment))
             try:
                 (artifact,) = build_and_pin(group, environment, Path(directory))
-            except BuildFailure as error:
+            except CargoBuildError as error:
                 messages = [str(error)]
                 report_build_failure(error, messages.append)
                 raise MapError("\n".join(messages)) from error
@@ -97,11 +98,12 @@ def read_catalog(index: str, baseline: str) -> Catalog:
 
 def query_catalog(binary: str, index: str, baseline: str) -> Catalog:
     command = (binary, "catalog", index, baseline)
-    result = process.run(command)
-    if result.status:
-        detail = result.output().rstrip().removeprefix("replay: ")
+    result = output(*command)
+    if result.returncode:
+        detail = result.stderr.decode(errors="replace").rstrip()
         raise MapError(
-            detail or str(process.CommandError(command, result.status))
+            detail.removeprefix("replay: ")
+            or f"replay catalog exited {result.returncode}"
         )
     return repository_data.decoded("replay catalog", result.stdout, Catalog)
 
@@ -128,7 +130,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
     try:
         text = render(options(arguments))
-    except (ValueError, OSError, KeyError, process.CommandError) as error:
+    except (ValueError, OSError, KeyError, CalledProcessError) as error:
         _ = sys.stderr.write(f"map: {error}\n")
         return 1
     _ = sys.stdout.write(text)

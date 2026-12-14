@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Annotated, Literal
 
+from checks.runtime import process
 from pydantic import Field
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.decode import decoded_toml
@@ -72,7 +73,7 @@ from sm_tools.faults.core.selectable_faults import (
 from sm_tools.repository.core import rust
 from sm_tools.repository.core.cargo_graph import closure
 from sm_tools.repository.shell.inventory import graph
-from sm_tools.shell import process, repository_data
+from sm_tools.shell import repository_data
 from sm_tools.shell.checkout import ROOT
 from sm_tools.shell.decoding import decoded
 from sm_tools.shell.engine_runner import (
@@ -233,12 +234,19 @@ class Arguments(argparse.Namespace):
 
 
 def tracked_inputs(root: Path) -> FrozenOrderedSet[Path]:
-    listed = process.checked(
-        ("git", "ls-files", "--cached", "--others", "--exclude-standard", "-z"),
-        cwd=root,
+    listed = process.output(
+        "git",
+        "-C",
+        str(root),
+        "ls-files",
+        "--cached",
+        "--others",
+        "--exclude-standard",
+        "-z",
     )
+    listed.check_returncode()
     return FrozenOrderedSet(
-        root / os.fsdecode(name) for name in listed.split(b"\0") if name
+        root / os.fsdecode(name) for name in listed.stdout.split(b"\0") if name
     )
 
 
@@ -299,11 +307,11 @@ def build_executable(
         "--target-dir",
         str(target),
     )
-    built = process.run(command, cwd=root)
+    built = process.output(*command, cwd=str(root))
     elapsed = time.perf_counter() - started
     print(timing("compilation", elapsed), flush=True)
     report = messages(built.stdout.decode("utf-8", errors="replace"))
-    if built.status:
+    if built.returncode:
         errors = FrozenList(
             row for row in report if isinstance(row, BuildError)
         )
@@ -314,7 +322,7 @@ def build_executable(
         )
         for error in errors:
             print(named_error(error, sources, faults), file=sys.stderr)
-        raise process.CommandError(command, built.status)
+        built.check_returncode()
     packages = workspace_packages(root, cargo())
     match packages.get(root.resolve() / "crates/verify"):
         case str() as verify:
@@ -336,9 +344,13 @@ def run_case(
 ) -> Replay:
     command = replay_command(case, str(executable), environment)
     started = time.perf_counter()
-    done = process.run(command, cwd=root, environment=environment)
+    done = process.output(*command, cwd=str(root), env=environment)
+    output = done.stderr if done.returncode else done.stdout
     return replay_result(
-        done.status, done.output(), case, time.perf_counter() - started
+        done.returncode,
+        output.decode("utf-8", errors="replace"),
+        case,
+        time.perf_counter() - started,
     )
 
 

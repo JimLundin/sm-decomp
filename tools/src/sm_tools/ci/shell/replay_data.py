@@ -4,13 +4,13 @@ import hashlib
 import lzma
 import os
 import shutil
-import subprocess
 import sys
 import tarfile
 import tempfile
 from pathlib import Path
-lazy from collections.abc import Callable, Mapping, Sequence
+lazy from collections.abc import Callable
 
+from checks.runtime.process import streamed
 from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Err, Ok
 lazy from std.result import Result
@@ -99,10 +99,6 @@ def normalized(info: tarfile.TarInfo) -> tarfile.TarInfo:
     )
 
 
-def run(command: Sequence[str], env: Mapping[str, str]) -> None:
-    _ = subprocess.run(command, env=env, check=True)
-
-
 def pack(source: Path, rom: Path, out: Path, pins: Pins = PINS) -> None:
     env = cipher_env(rom, pins.rom)
     out.mkdir(parents=True, exist_ok=True)
@@ -115,7 +111,7 @@ def pack(source: Path, rom: Path, out: Path, pins: Pins = PINS) -> None:
             for part in PARTS:
                 archive.add(source / part, part, filter=normalized)
         asset = out / asset_name(sha256(plain))
-        run(encrypting(str(plain), str(asset)), env)
+        _ = streamed(*encrypting(str(plain), str(asset)), env=env, check=True)
     lines = packed(asset.name, sha256(asset), asset.stat().st_size, str(asset))
     print("\n".join(lines))
 
@@ -131,7 +127,7 @@ def checked(archive: tarfile.TarFile) -> tarfile.TarFile:
 def unseal(sealed: Path, rom: Path) -> None:
     rom.parent.mkdir(parents=True, exist_ok=True)
     key = {"PATH": required("PATH"), "SM_ROM_KEY": required("SM_ROM_KEY")}
-    run(unsealing(str(sealed), str(rom)), key)
+    _ = streamed(*unsealing(str(sealed), str(rom)), env=key, check=True)
 
 
 def sweep(destination: Path, replaced: Path) -> None:
@@ -162,14 +158,15 @@ def fetch(
     with tempfile.TemporaryDirectory() as scratch:
         asset = local or Path(scratch) / ASSET
         if local is None:
-            run(
-                downloading(str(asset)),
-                {key: value for key, value in env.items() if key == "PATH"},
+            _ = streamed(
+                *downloading(str(asset)),
+                env={key: value for key, value in env.items() if key == "PATH"},
+                check=True,
             )
         if refusal := asset_refusal(str(asset), sha256(asset), pins.asset):
             raise SystemExit(refusal)
         plain = Path(scratch) / PLAIN
-        run(decrypting(str(asset), str(plain)), env)
+        _ = streamed(*decrypting(str(asset), str(plain)), env=env, check=True)
         destination.parent.mkdir(parents=True, exist_ok=True)
         lock = destination.parent / f".{destination.name}.lock"
         with lock.open("w") as held:

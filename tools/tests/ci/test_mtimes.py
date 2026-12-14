@@ -4,10 +4,11 @@ lazy from collections.abc import Mapping
 lazy from pathlib import Path
 
 import pytest
+from checks.runtime.git import git
+from checks.runtime.process import run
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.ci.shell.mtimes import built_from, record, restore, touch_all
-from sm_tools.shell.process import run
 
 BUILT = 1_000_000_000
 SOURCES = FrozenList(("leaf.rs", "added.rs", "root.rs"))
@@ -52,14 +53,10 @@ CARGO_SETTINGS = FrozenList((
 HANG_LIMIT = 10
 
 
-def ran(root: Path, *command: str) -> str:
-    done = run(command, cwd=root)
-    assert done.status == 0, done.output()
-    return done.stdout.decode()
-
-
-def git(root: Path, *arguments: str) -> str:
-    return ran(root, "git", *arguments).strip()
+def git_fixture(root: Path, *arguments: str) -> str:
+    done = git(str(root), *arguments)
+    done.check_returncode()
+    return done.stdout.strip()
 
 
 def write(root: Path, files: Mapping[str, str]) -> None:
@@ -80,12 +77,12 @@ class Origin:
 
     def commit(self, files: Mapping[str, str], message: str) -> None:
         write(self.path, files)
-        _ = git(self.path, "add", "-A")
-        _ = git(self.path, "commit", "-q", "-m", message)
+        _ = git_fixture(self.path, "add", "-A")
+        _ = git_fixture(self.path, "commit", "-q", "-m", message)
 
     def checkout(self, *clone: str, name: str = "checkout") -> Path:
         path = self.scratch / name
-        _ = git(
+        _ = git_fixture(
             self.scratch, "clone", "-q", *clone, self.path.as_uri(), str(path)
         )
         return path
@@ -109,8 +106,8 @@ def origin(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Origin:
         monkeypatch.setenv(name, value)
     path = tmp_path / "origin"
     path.mkdir()
-    _ = git(path, "init", "-q", "-b", "main", ".")
-    _ = git(path, "config", "commit.gpgsign", "false")
+    _ = git_fixture(path, "init", "-q", "-b", "main", ".")
+    _ = git_fixture(path, "config", "commit.gpgsign", "false")
     write(
         path,
         {
@@ -120,9 +117,9 @@ def origin(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Origin:
             "deleted.rs": "gone",
         },
     )
-    _ = git(path, "add", "-A")
-    _ = git(path, "commit", "-q", "-m", "built")
-    made = Origin(tmp_path, git(path, "rev-parse", "HEAD"), monkeypatch)
+    _ = git_fixture(path, "add", "-A")
+    _ = git_fixture(path, "commit", "-q", "-m", "built")
+    made = Origin(tmp_path, git_fixture(path, "rev-parse", "HEAD"), monkeypatch)
     (path / "deleted.rs").unlink()
     made.commit({"leaf.rs": "planted", "added.rs": "added"}, "changed")
     return made
@@ -132,9 +129,9 @@ def test_a_build_recorded_at_its_commit_rebuilds_only_the_changed_sources(
     origin: Origin,
 ) -> None:
     checkout = origin.checkout()
-    _ = git(checkout, "checkout", "-q", origin.built)
+    _ = git_fixture(checkout, "checkout", "-q", origin.built)
     assert record(checkout) == 0
-    _ = git(checkout, "checkout", "-q", "main")
+    _ = git_fixture(checkout, "checkout", "-q", "main")
     assert origin.restored(checkout, None) == CHANGED
 
 
@@ -166,8 +163,8 @@ def test_a_fetch_that_hangs_gives_up_and_rebuilds_everything(
     origin: Origin,
 ) -> None:
     checkout = origin.checkout("--depth=1")
-    _ = git(checkout, "config", "protocol.ext.allow", "always")
-    _ = git(checkout, "remote", "set-url", "origin", "ext::sleep 30")
+    _ = git_fixture(checkout, "config", "protocol.ext.allow", "always")
+    _ = git_fixture(checkout, "remote", "set-url", "origin", "ext::sleep 30")
     (checkout / "target").mkdir()
     _ = (checkout / "target/.built-from").write_text(origin.built + "\n")
     with ThreadPoolExecutor(1) as pool:
@@ -183,11 +180,11 @@ def second_word(line: str) -> str:
 
 
 def compiled(root: Path) -> FrozenOrderedSet[str]:
-    built = run(("cargo", "build", "--offline", "--workspace"), cwd=root)
-    assert built.status == 0, built.output()
+    built = run("cargo", "build", "--offline", "--workspace", cwd=str(root))
+    assert built.returncode == 0, built.stderr
     return FrozenOrderedSet(
         second_word(line)
-        for line in built.stderr.decode().splitlines()
+        for line in built.stderr.splitlines()
         if line.strip().startswith("Compiling")
     )
 
@@ -212,10 +209,10 @@ def test_cargo_rebuilds_only_the_crate_whose_source_changed(
             "edited/src/lib.rs": "pub fn edited() {}",
         },
     )
-    _ = git(tmp_path, "init", "-q", "-b", "main", ".")
-    _ = git(tmp_path, "config", "commit.gpgsign", "false")
-    _ = git(tmp_path, "add", "-A")
-    _ = git(tmp_path, "commit", "-q", "-m", "built")
+    _ = git_fixture(tmp_path, "init", "-q", "-b", "main", ".")
+    _ = git_fixture(tmp_path, "config", "commit.gpgsign", "false")
+    _ = git_fixture(tmp_path, "add", "-A")
+    _ = git_fixture(tmp_path, "commit", "-q", "-m", "built")
     try:
         first = compiled(tmp_path)
     except FileNotFoundError:
@@ -225,7 +222,7 @@ def test_cargo_rebuilds_only_the_crate_whose_source_changed(
     _ = (tmp_path / "edited/src/lib.rs").write_text(
         "pub fn edited() -> u8 { 1 }\n"
     )
-    _ = git(tmp_path, "commit", "-q", "-am", "edited")
+    _ = git_fixture(tmp_path, "commit", "-q", "-am", "edited")
     touch_all(tmp_path)
     assert restore(tmp_path) == 0
     assert sorted(compiled(tmp_path)) == ["edited"]

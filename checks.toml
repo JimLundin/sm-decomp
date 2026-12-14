@@ -42,7 +42,6 @@ paths = [
     "tools/uv.lock",
     "tools/src/sm_tools/ci/shell/rust_comments.py",
     "tools/src/sm_tools/repository/core/rust.py",
-    "tools/src/sm_tools/shell/process.py",
 ]
 
 [[suite]]
@@ -82,7 +81,7 @@ paths = [
     "tools/src/sm_tools/repository/core/cargo_graph.py",
     "tools/src/sm_tools/repository/core/rust.py",
     "tools/src/sm_tools/repository/shell/inventory.py",
-    "tools/src/sm_tools/shell/process.py",
+    "tools/src/sm_tools/shell/decoding.py",
 ]
 
 [[suite]]
@@ -130,7 +129,6 @@ paths = [
     "tools/src/sm_tools/repository/core/data.py",
     "tools/src/sm_tools/shell/repository_data.py",
     "tools/src/sm_tools/shell/engine_runner.py",
-    "tools/src/sm_tools/shell/process.py",
     "tools/pyproject.toml",
     "tools/uv.lock",
     "docs/behaviours/**",
@@ -188,7 +186,13 @@ command = ["uv", "run", "-q", "--locked", "--project", "tools", "engine-size"]
 [[suite.when]]
 tier = "step"
 packages = ["app"]
-paths = ["tools/src/sm_tools/ci/shell/engine_size.py", "tools/src/sm_tools/ci/core/engine_size.py"]
+paths = [
+    "tools/pyproject.toml",
+    "tools/uv.lock",
+    "tools/src/sm_tools/ci/shell/engine_size.py",
+    "tools/src/sm_tools/ci/core/engine_size.py",
+    "tools/src/sm_tools/shell/decoding.py",
+]
 
 [[suite]]
 name = "replay"
@@ -228,7 +232,6 @@ paths = [
     "tools/src/sm_tools/ci/*/replay_data.py",
     "tools/src/sm_tools/core/engine_runner.py",
     "tools/src/sm_tools/shell/engine_runner.py",
-    "tools/src/sm_tools/shell/process.py",
     "tools/src/sm_tools/shell/run_context.py",
     "tools/src/sm_tools/shell/run.py",
     "tools/src/sm_tools/lane/shell/scratch.py",
@@ -255,7 +258,6 @@ paths = [
     "tools/src/sm_tools/repository/core/data.py",
     "tools/src/sm_tools/shell/repository_data.py",
     "tools/src/sm_tools/shell/engine_runner.py",
-    "tools/src/sm_tools/shell/process.py",
     "tools/src/sm_tools/ci/*/replay_data.py",
     "tools/src/sm_tools/shell/run.py",
     "tools/src/sm_tools/lane/shell/scratch.py",

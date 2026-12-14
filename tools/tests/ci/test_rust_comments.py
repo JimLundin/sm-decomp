@@ -1,9 +1,9 @@
 lazy from pathlib import Path
 
+from checks.runtime.git import git
 lazy import pytest
 
 from sm_tools.ci.shell.rust_comments import main
-from sm_tools.shell.process import checked
 
 
 def test_comment_exception_only_permits_an_opening_spec_marker(
@@ -12,7 +12,7 @@ def test_comment_exception_only_permits_an_opening_spec_marker(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     monkeypatch.chdir(tmp_path)
-    _ = checked(("git", "init", "-q"))
+    git(str(tmp_path), "init", "-q").check_returncode()
     source = tmp_path / "crates/clean/sample/src/lib.rs"
     source.parent.mkdir(parents=True)
     spec = tmp_path / "docs/behaviours/sample.md"
@@ -46,7 +46,7 @@ def test_a_marker_names_an_entry_of_any_spec_its_crate_holds(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     monkeypatch.chdir(tmp_path)
-    _ = checked(("git", "init", "-q"))
+    git(str(tmp_path), "init", "-q").check_returncode()
     source = tmp_path / "crates/clean/area/src/second.rs"
     source.parent.mkdir(parents=True)
     specs = tmp_path / "docs/behaviours"

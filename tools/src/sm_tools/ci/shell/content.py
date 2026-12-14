@@ -4,11 +4,11 @@ import sys
 lazy from collections.abc import Mapping, Sequence
 lazy from pathlib import Path
 
+from checks.runtime import process
 from std.collections import FrozenList
 
 from sm_tools.ci.core.replay_data import no_rom
 from sm_tools.ci.shell.replay_data import check_cache
-from sm_tools.shell import process
 from sm_tools.shell.checkout import ROOT
 from sm_tools.shell.engine_runner import Job, JobResult
 lazy from sm_tools.core.engine_runner import BuildRequest
@@ -34,10 +34,10 @@ NEXTEST = (
 
 def content_job(root: Path, environment: Mapping[str, str]) -> Job:
     def tests(_built: Mapping[BuildRequest, Path], _scratch: Path) -> JobResult:
-        done = process.run(
-            NEXTEST, cwd=root, environment=environment, capture_stderr=False
+        done = process.output(
+            *NEXTEST, cwd=str(root), env=environment, capture_stderr=False
         )
-        return JobResult("failed" if done.status else "passed")
+        return JobResult("failed" if done.returncode else "passed")
 
     return Job("nextest data import", FrozenList(), tests)
 

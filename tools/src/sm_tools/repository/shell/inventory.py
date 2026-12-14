@@ -6,6 +6,7 @@ from pathlib import Path
 lazy from collections.abc import Mapping, Sequence
 
 import msgspec
+from checks.runtime.process import output
 from standards_rust.gates.rust import read_metadata
 from standards_rust.rules.cargo import relative, workspace
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
@@ -14,7 +15,7 @@ lazy from standards_rust.rules.cargo import CargoMetadata
 from sm_tools.lane.shell.worktree import standards
 from sm_tools.repository.core.files import pinned, tagged, wrong_scc
 from sm_tools.repository.shell.cargo_graph import read_graph
-from sm_tools.shell.process import run
+from sm_tools.shell.decoding import command_text
 lazy from sm_tools.repository.core.cargo_graph import Graph
 lazy from sm_tools.repository.core.files import Counts, Repository
 
@@ -50,21 +51,18 @@ def scc_row(line: Mapping[str, str]) -> SccRow:
         raise SystemExit(message) from error
 
 
-def output(command: Sequence[str], root: Path) -> str:
-    done = run(command, cwd=root)
-    if done.status:
-        program, *_ = command
-        message = f"{program} in {root}: {done.output()}"
-        raise SystemExit(message)
-    return done.output()
-
-
 def worktree_paths(root: Path) -> FrozenList[str]:
     root = root.resolve()
-    listing = output(
-        ("git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"),
-        root,
+    listed = output(
+        "git",
+        "ls-files",
+        "-z",
+        "--cached",
+        "--others",
+        "--exclude-standard",
+        cwd=str(root),
     )
+    listing = command_text(listed, "git", root)
     return FrozenList(
         path
         for path in sorted(FrozenOrderedSet(listing.split("\0")))
@@ -88,7 +86,8 @@ def measured(
             _ = Path(countable_lockfile).write_bytes(
                 (root / CARGO_LOCK).read_bytes()
             )
-        csv_text = output((scc, *SCC_OPTIONS, "--", *arguments), root)
+        counted = output(scc, *SCC_OPTIONS, "--", *arguments, cwd=str(root))
+        csv_text = command_text(counted, scc, root)
     rows: list[tuple[str, tuple[str, Counts]]] = []
     for line in csv.DictReader(io.StringIO(csv_text)):
         row = scc_row(line)
@@ -111,18 +110,22 @@ def measured(
     return FrozenOrderedDict(rows)
 
 
-def metadata(root: Path, *options: str) -> CargoMetadata:
-    return read_metadata(
-        output(("cargo", "metadata", "--format-version", "1", *options), root)
+def cargo_metadata(root: Path, *options: str) -> str:
+    metadata = output(
+        "cargo", "metadata", "--format-version", "1", *options, cwd=str(root)
     )
+    return command_text(metadata, "cargo", root)
+
+
+def metadata(root: Path, *options: str) -> CargoMetadata:
+    return read_metadata(cargo_metadata(root, *options))
 
 
 def graph(root: Path, *, locked: bool = True) -> Graph:
-    host = output(("rustc", "--print", "host-tuple"), root).strip()
+    target = output("rustc", "--print", "host-tuple", cwd=str(root))
+    host = command_text(target, "rustc", root).strip()
     options = (*(("--locked",) if locked else ()), "--filter-platform", host)
-    return read_graph(
-        output(("cargo", "metadata", "--format-version", "1", *options), root)
-    )
+    return read_graph(cargo_metadata(root, *options))
 
 
 def inventory(
@@ -154,7 +157,10 @@ def pinned_scc(root: Path) -> str:
         raise SystemExit(1)
     pin = pinned((place / "tools.env").read_text(encoding="utf-8"))
     scc = shutil.which("scc")
-    version = output((scc, "--version"), root) if scc is not None else ""
+    version = ""
+    if scc is not None:
+        installed = output(scc, "--version", cwd=str(root))
+        version = command_text(installed, scc, root)
     if refused := wrong_scc(version, pin):
         raise SystemExit(refused)
     return str(scc)
