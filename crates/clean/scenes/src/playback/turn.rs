@@ -102,16 +102,14 @@ fn room_actor_turn(
 }
 
 fn battle_turn(place: TimelinePlace, battle: &[PadHold]) -> Issued {
-    sample_at(battle, place.progress).map_or_else(
-        || finish(place, Handoff::StandLeft, ScenePhase::BattleLocked),
-        |sample| {
-            issue(
-                ScenePhase::Battle,
-                place,
-                sample,
-                place.progress.after_turn(),
-            )
-        },
+    let Some(sample) = sample_at(battle, place.progress) else {
+        return finish(place, Handoff::StandLeft, ScenePhase::BattleLocked);
+    };
+    issue(
+        ScenePhase::Battle,
+        place,
+        sample,
+        place.progress.after_turn(),
     )
 }
 
@@ -140,11 +138,10 @@ fn walk(
     place: TimelinePlace,
     timeline: &[PadHold],
 ) -> Issued {
-    let (sample, progress) = sample_at(timeline, place.progress).map_or_else(
-        || (PadSample::walking_left(), place.progress),
-        |sample| (sample, place.progress.after_turn()),
-    );
-    issue(phase, place, sample, progress)
+    let Some(sample) = sample_at(timeline, place.progress) else {
+        return issue(phase, place, PadSample::walking_left(), place.progress);
+    };
+    issue(phase, place, sample, place.progress.after_turn())
 }
 
 fn issue(

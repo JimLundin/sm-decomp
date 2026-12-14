@@ -234,18 +234,17 @@ const fn handoff(name: HandoffName) -> Handoff {
 }
 
 fn phase(id: &str, record: &StateRecord) -> ScenePhase {
-    let place = || TimelinePlace {
-        progress: TimelineProgress(
-            record
-                .progress
-                .unwrap_or_else(|| panic!("{id}: no progress")),
-        ),
-        last: sample(
-            record
-                .last
-                .as_ref()
-                .unwrap_or_else(|| panic!("{id}: no last pad")),
-        ),
+    let place = || {
+        let Some(progress) = record.progress else {
+            panic!("{id}: no progress");
+        };
+        let Some(last) = record.last.as_ref() else {
+            panic!("{id}: no last pad");
+        };
+        TimelinePlace {
+            progress: TimelineProgress(progress),
+            last: sample(last),
+        }
     };
     match record.phase {
         PhaseName::Off => ScenePhase::Off,
@@ -260,26 +259,29 @@ fn phase(id: &str, record: &StateRecord) -> ScenePhase {
 fn timeline(id: &str, holds: &[HoldRecord]) -> Vec<PadHold> {
     holds
         .iter()
-        .map(|hold| PadHold {
-            turns: hold
-                .turns
-                .try_into()
-                .unwrap_or_else(|_| panic!("{id}: a hold lasts at least one turn")),
-            sample: PadSample {
-                held: set(&hold.held),
-                pressed: set(&hold.pressed),
-            },
+        .map(|hold| {
+            let Ok(turns) = hold.turns.try_into() else {
+                panic!("{id}: a hold lasts at least one turn");
+            };
+            PadHold {
+                turns,
+                sample: PadSample {
+                    held: set(&hold.held),
+                    pressed: set(&hold.pressed),
+                },
+            }
         })
         .collect()
 }
 
 fn scene_pad(vector: &Vector, invented: &HashMap<String, ContentRecord>) -> ScenePad {
     let fallback = &invented["default"];
-    let chosen = vector.content.as_ref().or_else(|| invented.get(&vector.id));
+    let invented_own = invented.get(&vector.id);
+    let chosen = vector.content.as_ref().or(invented_own);
     let pick = |own: Option<&Vec<HoldRecord>>, standard: &Option<Vec<HoldRecord>>| {
-        let holds = own
-            .or(standard.as_ref())
-            .unwrap_or_else(|| panic!("the default invents every timeline"));
+        let Some(holds) = own.or(standard.as_ref()) else {
+            panic!("the default invents every timeline");
+        };
         timeline(&vector.id, holds)
     };
     ScenePad {
@@ -297,19 +299,20 @@ struct VectorReadings<'a> {
 
 impl TurnReadings for VectorReadings<'_> {
     fn samus_x(&self) -> WholeX {
-        WholeX(
-            self.x
-                .unwrap_or_else(|| panic!("{}: read x, which the vector doesn't supply", self.id)),
-        )
+        let Some(x) = self.x else {
+            panic!("{}: read x, which the vector doesn't supply", self.id);
+        };
+        WholeX(x)
     }
 
     fn crossfade(&self) -> CrossfadeCount {
-        CrossfadeCount(self.crossfade.unwrap_or_else(|| {
+        let Some(crossfade) = self.crossfade else {
             panic!(
                 "{}: read crossfade, which the vector doesn't supply",
                 self.id
-            )
-        }))
+            );
+        };
+        CrossfadeCount(crossfade)
     }
 }
 
@@ -343,7 +346,11 @@ fn run(vector: &Vector, invented: &HashMap<String, ContentRecord>) -> Vec<String
         x: vector.input.x,
         crossfade: vector.input.crossfade,
     };
-    let actor_turn: Option<&dyn TurnReadings> = vector.input.actor_turn.then_some(&readings);
+    let actor_turn: Option<&dyn TurnReadings> = if vector.input.actor_turn {
+        Some(&readings)
+    } else {
+        None
+    };
     let report = play_turn(&mut state, &scene_pad, start, actor_turn);
 
     let mut failures = Vec::new();

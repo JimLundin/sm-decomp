@@ -19,13 +19,11 @@ pub fn sample_at(timeline: &[PadHold], progress: TimelineProgress) -> Option<Pad
     let mut first_turn = TimelineProgress::START;
     for hold in timeline {
         let after = TimelineProgress(first_turn.0.checked_add(u32::from(hold.turns.get()))?);
+        if progress == first_turn {
+            return Some(hold.sample);
+        }
         if progress < after {
-            let sample = if progress == first_turn {
-                hold.sample
-            } else {
-                hold.sample.held_on()
-            };
-            return Some(sample);
+            return Some(hold.sample.held_on());
         }
         first_turn = after;
     }

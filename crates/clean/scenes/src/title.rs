@@ -102,13 +102,12 @@ mod end {
             state,
             tunes: Vec::new(),
         };
-        match finished(frame_end) {
-            [] => report.state = still_working(state)?,
-            finished => {
-                for pressed in finished {
-                    finish_frame(&mut report, rules, pressed)?;
-                }
-            }
+        let finished = finished(frame_end);
+        if finished.is_empty() {
+            report.state = still_working(state)?;
+        }
+        for pressed in finished {
+            finish_frame(&mut report, rules, pressed)?;
         }
         Ok(report)
     }
