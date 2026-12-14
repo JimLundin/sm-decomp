@@ -22,18 +22,8 @@ impl Demo {
         let mut controls = Vec::new();
         for entry in 0..DEMO_ENTRIES {
             let address = RomAddress::new(0x91, DEMO_FIRST.wrapping_add(entry.wrapping_mul(6)));
-            let bytes = rom
-                .read(address, 6)
-                .map_err(|_| data_failure(None, "demo controls ROM"))?;
-            let [duration, buttons, presses] = bytes.as_chunks::<2>().0 else {
-                return Err(data_failure(None, "demo control entry"));
-            };
-            let duration = usize::from(u16::from_le_bytes(*duration));
-            if !(1..=256).contains(&duration) {
-                return Err(data_failure(None, "demo control hold"));
-            }
-            let held = u16::from_le_bytes(*buttons);
-            controls.push([held, u16::from_le_bytes(*presses)]);
+            let ([held, fresh], duration) = demo_entry(rom, address)?;
+            controls.push([held, fresh]);
             controls.extend(std::iter::repeat_n([held, 0], duration.saturating_sub(1)));
         }
         Ok(Self(controls))
@@ -42,6 +32,23 @@ impl Demo {
     fn at(&self, beat: usize) -> [u16; 2] {
         self.0.get(beat).copied().unwrap_or([0, 0])
     }
+}
+
+fn demo_entry(rom: Lorom<'_>, address: RomAddress) -> Result<([u16; 2], usize), Outcome> {
+    let bytes = rom
+        .read(address, 6)
+        .map_err(|_| data_failure(None, "demo controls ROM"))?;
+    let [duration, buttons, presses] = bytes.as_chunks::<2>().0 else {
+        return Err(data_failure(None, "demo control entry"));
+    };
+    let duration = usize::from(u16::from_le_bytes(*duration));
+    if !(1..=256).contains(&duration) {
+        return Err(data_failure(None, "demo control hold"));
+    }
+    Ok((
+        [u16::from_le_bytes(*buttons), u16::from_le_bytes(*presses)],
+        duration,
+    ))
 }
 
 pub(super) fn hidden(frame: &FrameRecord) -> Result<bool, Outcome> {
@@ -75,11 +82,23 @@ fn opportunity(
     Ok((turn, drawing))
 }
 
+#[derive(Clone, Copy)]
+enum ShotPermission {
+    Fire,
+    Held,
+}
+
+#[derive(Clone, Copy)]
+enum Target {
+    Enduring,
+    Inactive,
+}
+
 #[derive(Clone)]
 struct Work {
     update: w1::UpdateInput,
-    eligible: bool,
-    endures: bool,
+    eligible: ShotPermission,
+    target: Target,
 }
 
 struct Cut {
@@ -117,22 +136,36 @@ impl Inputs {
         let work = if turn {
             let prior =
                 prior.ok_or_else(|| data_failure(Some(frame.index), "weapon work origin"))?;
-            let [held, fresh] = self.demo.at(self.elapsed);
-            self.elapsed = self.elapsed.saturating_add(1);
-            if [held, fresh] != [word(frame, 0x0a84)?, word(frame, 0x0a86)?] {
-                return Err(data_failure(Some(frame.index), "authored missile controls"));
-            }
-            let (update, eligible) = cannon(prior, held, fresh, content)?;
-            Some(Work {
-                update,
-                eligible,
-                endures: word(prior, 0x1b3d)? == 0xb786,
-            })
+            Some(self.read_work(prior, frame, content)?)
         } else {
             None
         };
         self.tape.values.push(Cut { work, drawing });
         Ok(())
+    }
+
+    fn read_work(
+        &mut self,
+        prior: &FrameRecord,
+        frame: &FrameRecord,
+        content: &Content,
+    ) -> Result<Work, Outcome> {
+        let [held, fresh] = self.demo.at(self.elapsed);
+        self.elapsed = self.elapsed.saturating_add(1);
+        if [held, fresh] != [word(frame, 0x0a84)?, word(frame, 0x0a86)?] {
+            return Err(data_failure(Some(frame.index), "authored missile controls"));
+        }
+        let (update, eligible) = cannon(prior, held, fresh, content)?;
+        let target = if word(prior, 0x1b3d)? == 0xb786 {
+            Target::Enduring
+        } else {
+            Target::Inactive
+        };
+        Ok(Work {
+            update,
+            eligible,
+            target,
+        })
     }
 
     pub(in crate::replay) fn advance(
@@ -143,14 +176,15 @@ impl Inputs {
         let input = self.tape.at(cut)?;
         let contact = |candidates: &[w1::MissileCandidate]| {
             let work = input.work.as_ref()?;
+            let endures = matches!(work.target, Target::Enduring);
             candidates
                 .first()
-                .filter(|shot| work.endures && shot.whole_x.cast_signed() < 84)
+                .filter(|shot| endures && shot.whole_x.cast_signed() < 84)
                 .map(|shot| shot.slot)
         };
         let turn = input.work.as_ref().map(|work| Turn {
             update: &work.update,
-            eligible: work.eligible,
+            eligible: matches!(work.eligible, ShotPermission::Fire),
             world: &self.grid,
             contact: &contact,
         });
@@ -175,7 +209,7 @@ fn cannon(
     held: u16,
     fresh: u16,
     content: &Content,
-) -> Result<(w1::UpdateInput, bool), Outcome> {
+) -> Result<(w1::UpdateInput, ShotPermission), Outcome> {
     let at = |address| word(prior, address);
     let mode = match at(0x0a42)? {
         0xe6c9 => types::weapons::UpdateMode::CannonAndShots,
@@ -233,5 +267,10 @@ fn cannon(
             y: at(0x07ab)?,
         }),
     };
-    Ok((update, movement == 0))
+    let eligible = if movement == 0 {
+        ShotPermission::Fire
+    } else {
+        ShotPermission::Held
+    };
+    Ok((update, eligible))
 }

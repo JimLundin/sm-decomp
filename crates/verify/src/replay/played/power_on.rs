@@ -670,12 +670,12 @@ impl Run {
                 .ok_or_else(|| data_failure(Some(cut), "played battle room"))?;
             let (expected, actual) = self.missile_observations.played(
                 record,
-                &room.actor.shots,
-                (
-                    intro.actors.ammunition(types::supplies::Ammo::Missiles),
-                    room.actor.carry.selection,
-                    intro.actors.cannon_protection(),
-                ),
+                crate::replay::intro_missiles::WeaponState {
+                    shots: &room.actor.shots,
+                    stock: intro.actors.ammunition(types::supplies::Ammo::Missiles),
+                    selection: room.actor.carry.selection,
+                    protection: intro.actors.cannon_protection(),
+                },
                 finished.then_some(&battle.weapon_draws),
             )?;
             pairs.expected.extend(expected);
