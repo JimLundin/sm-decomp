@@ -390,6 +390,15 @@ lanes = 2
 before = ["R1"]
 status = "in-progress"
 
+[[domain]]
+id = "R2a"
+name = "Room-load rules"
+area = "world"
+wave = 2
+rounds = 4
+model = ["world-room-loader", "world-intro-rooms"]
+status = "in-progress"
+
 [[platform]]
 id = "AF3"
 name = "Asset formats: enemies, projectiles and sprite objects"
@@ -687,7 +696,7 @@ ends = "any-opening:7"
 needs = [
     "S1", "S2", "S4", "S5", "CAM", "H1", "H2", "P1", "P2", "W1", "W2", "C1", "B8", "R1", "R3",
     "R4", "F2", "F4", "U1", "E1", "E2", "E3", "E4", "A1", "AF0", "AF1", "AF2", "AF3", "AF4a",
-    "AF5", "R2", "T1", "V2",
+    "AF5", "R2", "R2a", "T1", "V2",
 ]
 
 # The ladder toward the milestone (domains.md §4): shorter stretches of the same movie, each
@@ -702,7 +711,7 @@ name = "Ceres's third room, across its door"
 starts = "any-boundary:3"
 ends = "any-boundary:4"
 needs = [
-    "S1", "W1", "S5", "CAM", "H2", "P1", "C1", "B8", "R1", "R2", "E1", "E2", "A1", "AF0", "AF1", "AF2",
+    "S1", "W1", "S5", "CAM", "H2", "P1", "C1", "B8", "R1", "R2", "R2a", "E1", "E2", "A1", "AF0", "AF1", "AF2",
     "AF3", "AF4a", "V3",
 ]
 
@@ -712,7 +721,7 @@ name = "Ceres's rooms 1 to 5, down to Ridley's door"
 starts = "any-boundary:1"
 ends = "any-boundary:6"
 needs = [
-    "S1", "W1", "S5", "CAM", "H2", "P1", "C1", "B8", "R1", "R2", "R3", "E1", "E2", "E3", "E4", "A1",
+    "S1", "W1", "S5", "CAM", "H2", "P1", "C1", "B8", "R1", "R2", "R2a", "R3", "E1", "E2", "E3", "E4", "A1",
     "AF0", "AF1", "AF2", "AF3", "AF4a", "AF5", "V3",
 ]
 
@@ -722,6 +731,6 @@ name = "Ceres with Ridley and the escape"
 starts = "any-boundary:1"
 ends = "any-boundary:11"
 needs = [
-    "S1", "S2", "S4", "S5", "CAM", "H1", "H2", "P1", "W1", "W2", "C1", "B8", "R1", "R2", "R3",
+    "S1", "S2", "S4", "S5", "CAM", "H1", "H2", "P1", "W1", "W2", "C1", "B8", "R1", "R2", "R2a", "R3",
     "E1", "E2", "E3", "E4", "A1", "AF0", "AF1", "AF2", "AF3", "AF4a", "AF5", "V3",
 ]

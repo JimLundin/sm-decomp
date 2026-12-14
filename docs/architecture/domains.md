@@ -83,7 +83,8 @@ Rounds are pipeline rounds (observer spec + adversary + implementer + integrator
 | # | Domain | Scope | Reads / exports | Rows | Depends | Rounds |
 | --- | --- | --- | --- | --- | --- | ---: |
 | R1 | **Doors and elevators between rooms** | the door's passage (the screen scrolling over, the fade, the new room's placement of Samus and the view, the camera's `ScreensRunOn`), elevators between areas, the room state chosen by events (P1), loading time as a Timing behaviour | reads the door it entered; exports the new room, her and the view's placement, the spawn calls to each family | cached chains (each crosses a door), `door-transition`, `door-loading-lag-nmi`, `elevator-traversal` | E2, P1 | 6 |
-| R2 | **Room loading** | the load sequence over AF1's rooms and AF2's tilesets. Its rule tables (door and PLM rules, the collision table, the palette fetch order) are a clean domain; the VRAM and CGRAM uploads, the work RAM image of the level and each record's load cost stay platform | reads our room and tileset formats; outputs video writes | as R1 | E2, AF1, AF2 | 2 lanes |
+| R2 | **Room loading** | VRAM and CGRAM uploads, the level's memory image and each record's load cost | reads our room and tileset formats; outputs video writes | as R1 | E2, AF1, AF2 | 2 lanes |
+| R2a | **Room-load rules** | room and version choice, door and block placement, collision and palette selection, and the intro room's opening | reads room content and run progress; supplies the loaded room, its view and actor placement | as R1, and `intro-rooms/fight-first-turn`, `intro-rooms/discovery-first-turn` | AF1, AF2 | 4 |
 | R3 | **Liquids and room weather** | the liquid's level, its rise and fall (Tourian acid, lava quakes), rain, fog, heat, the room's quakes and the room code that moves the view (camera's "room rules") | exports the liquid level (S2), the view's shake | cache `area-maridia`, `volcano-room-lavaquake`, `terrain-*-hand`, chains | R1 | 4 |
 | R4 | **Room ambience** | animated tiles, palette cycles (palette FX objects), the sky's scroll, layer 2's own motion, HDMA visuals | output only (tile, palette, line intents) | chains | E2, E3 | 3 |
 
@@ -289,7 +290,7 @@ outside Ceres's three species. 413 frames lag, 141 of them before the intro.
 | B8 | Ceres's own species and projectiles: Ceres Ridley and the getaway, the Ceres doors (and the shaft's platform), steam, the elevator pad, the falling debris, the dust; the shaft's rotation |
 | H1, H2 | her energy as Ridley hurts her; the HUD, the mini-map switched off, the escape's timer |
 | P1, P2 | Ceres's boss defeated and the boss-dead room states; SRAM at boot, the new file, the new game and Ceres's end |
-| R1, R2 | ten door passages and their lag; loading every Ceres room, the shaft at the new game included; no elevator ride |
+| R1, R2, R2a | ten door passages and their lag; loading every Ceres room, the shaft at the new game included; no elevator ride |
 | R3 | quakes (Ridley's room, every escape room); the FX types of the shaft, Ridley's room and the haze |
 | R4 | the palette FX runner, which the title, the intro and both flights use; no animated tiles, and Ceres's rooms have no palette FX |
 | F2 | boot, the title, file select, the start menu and the intro, its demo input included |
@@ -316,7 +317,7 @@ come first, each played alone from its first seed, as `[[rung]]` in
 
 | Rung | Stretch | Adds over the rung before |
 | --- | --- | --- |
-| M0 | Ceres's third room, across its door (any-boundary seeds 3 to 4) | her motion, looks, view, HUD and progress in a room; the Ceres door (B8 with C1, AF3) and the content it runs over in our formats (AF0 to AF4a); a door passage (R1, R2); production replay admission for Ceres witnesses (V3) |
+| M0 | Ceres's third room, across its door (any-boundary seeds 3 to 4) | her motion, looks, view, HUD and progress in a room; the Ceres door (B8 with C1, AF3) and the content it runs over in our formats (AF0 to AF4a); a door passage (R1, R2, R2a); production replay admission for Ceres witnesses (V3) |
 | M1 | Ceres's rooms 1 to 5, down to Ridley's door (seeds 1 to 6) | the shaft's mode 7 and mode switch (E3, E4, with AF5's Mode 7 planes); the haze and FX (R3) |
 | M2 | Ceres with Ridley and the escape (seeds 1 to 11) | Ridley's fight and knockbacks (S4, H1, W1), his push (S2), the escape's PLMs (W2) |
 | the milestone | power-on through Ceres | boot, title, file select and intro (F2), the flights and explosion (F4), the palette FX runner (R4), SRAM (P2), the sound requests and their replies (U1), modelled lag (T1), the whole run (V2) |
@@ -348,8 +349,9 @@ decision 24).
    production execution: indexed whole-movie cases remain unsupported until required boot,
    scene, caller and clock owners are supplied.
 2. Ceres's play, 8,538-13,235 (4,698 frames, 31%): the in-progress Samus, camera, HUD and
-   progress work; then AF0 to AF3, R1 with R2, A1, C1 with its projectile runner, B8 (the Ceres doors
-   first, in every room), H1 with S4, W1's power beam, R3's FX and quakes, E3's mode switch and
+   progress work; then AF0 to AF3, R1 with R2 and R2a, A1, C1 with its projectile runner, B8
+   (the Ceres doors first, in every room), H1 with S4, W1's power beam, R3's FX and quakes,
+   E3's mode switch and
    E4's shaft. Each lands on Ceres's chain rows.
 3. The run as a whole: T1's lag, U1's sound requests and replies, V2's free run with
    checkpoints.
