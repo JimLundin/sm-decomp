@@ -82,6 +82,7 @@ pub struct VersionPlan {
     pub species: Vec<SpeciesRow>,
     pub population: Vec<PopulationEntry>,
     pub setup: VersionSetup,
+    pub places_ceres_haze: bool,
     pub music: RoomMusic,
 }
 

@@ -1,6 +1,7 @@
 use actors::ceres::{Stage, StationProgress};
 use actors::{FamiliesAnswer, Population};
 use camera::ViewPosition;
+use effects::haze::HazeColour;
 use enum_map::Enum;
 use render::{Colour, ColourOwner, OwnerSets, Palette, Palettes};
 use serde::Deserialize;
@@ -11,7 +12,9 @@ use types::{Area, BossKind, DoorwayId, Pair, Position};
 
 use crate::doors::{DoorCell, RoomMusic};
 use crate::landing_load::LoadPhase;
-use crate::loader::content::{LoaderContent, RoomPlan, TilePatchId, TilesetId, VersionSetup};
+use crate::loader::content::{
+    LoaderContent, RoomPlan, TilePatchId, TilesetId, VersionPlan, VersionSetup,
+};
 use crate::loader::request::{RoomLoad, RoomLoadRefusal, RoomVersion};
 use crate::loader::resolve::{Chosen, RoomAndEntrance};
 use crate::shaft_entry::door::{RoomSetup, start_room_setup};
@@ -73,6 +76,7 @@ pub enum RoomLoadEvent {
         patches: Vec<TilePatchId>,
     },
     SetUp(RoomSetup),
+    Haze(HazeColour),
     CapBehindHer(DoorwayId),
     Population(Population),
 }
@@ -118,7 +122,8 @@ impl LoadTurn<'_> {
             .chain([(ColourOwner::Suit, suit.0.as_slice())]);
         let target = self.with_colours_laid(&before_families.target, families_then_suit)?;
 
-        let mut events = room.make_ready(&entering, chosen, self.load);
+        let haze = self.ceres_haze(chosen.plan);
+        let mut events = room.make_ready(&entering, chosen, self.load, haze);
         *room.palettes = Palettes {
             current: before_families.current,
             target,
@@ -137,12 +142,26 @@ impl LoadTurn<'_> {
         random.number
     }
 
-    fn station_progress(&self) -> StationProgress {
+    fn ridley_beaten(&self) -> bool {
         let (area, boss) = CERES_RIDLEY;
+        self.run.defeated[area][boss]
+    }
+
+    fn station_progress(&self) -> StationProgress {
         StationProgress {
             stage: self.stage,
-            ridley_beaten: self.run.defeated[area][boss],
+            ridley_beaten: self.ridley_beaten(),
         }
+    }
+
+    fn ceres_haze(&self, plan: &VersionPlan) -> Option<HazeColour> {
+        plan.places_ceres_haze.then(|| {
+            if self.ridley_beaten() {
+                HazeColour::Red
+            } else {
+                HazeColour::Blue
+            }
+        })
     }
 
     fn colours_before_families(
@@ -196,6 +215,7 @@ impl PlayRoom<'_> {
         entering: &RoomAndEntrance<'_>,
         chosen: Chosen<'_>,
         load: RoomLoad,
+        haze: Option<HazeColour>,
     ) -> Vec<RoomLoadEvent> {
         let mut events = Vec::new();
         if let RoomLoad::Start { .. } = load {
@@ -238,6 +258,7 @@ impl PlayRoom<'_> {
             }
         };
         events.extend(setup.map(RoomLoadEvent::SetUp));
+        events.extend(haze.map(RoomLoadEvent::Haze));
         if let RoomLoad::Passage(doorway) = load {
             events.push(RoomLoadEvent::CapBehindHer(doorway));
         }
