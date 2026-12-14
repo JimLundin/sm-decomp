@@ -93,8 +93,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
     let mut expected = Vec::new();
     let mut native = observations::Native::default();
     intro_sources::visit(
-        rows,
-        seed,
+        intro_sources::RecordedRun { rows, seed },
         segments,
         window.cuts.clone(),
         |cut, previous, current| {

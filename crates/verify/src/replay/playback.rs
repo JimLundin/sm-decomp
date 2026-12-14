@@ -62,8 +62,7 @@ pub(super) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let mut inputs = Vec::new();
     let mut expected = Vec::new();
     intro_sources::visit(
-        rows,
-        prior,
+        intro_sources::RecordedRun { rows, seed: prior },
         segments,
         window.cuts.clone(),
         |_, prior, current| {
@@ -111,12 +110,12 @@ pub(super) fn released_pose_proposal(ram: &[u8]) -> Result<Option<player::pose::
         return Ok(None);
     }
     let pose = word(ram, 0x0a28)?;
-    (pose != u16::MAX)
-        .then(|| {
-            data::assets::samus::map::key_of(data::pose::PoseId(pose))
-                .ok_or_else(|| data_failure(None, "native release pose proposal"))
-        })
-        .transpose()
+    if pose == u16::MAX {
+        return Ok(None);
+    }
+    data::assets::samus::map::key_of(data::pose::PoseId(pose))
+        .map(Some)
+        .ok_or_else(|| data_failure(None, "native release pose proposal"))
 }
 
 fn word(ram: &[u8], at: usize) -> Result<u16, Outcome> {
@@ -291,15 +290,21 @@ impl NativeTimeline {
         }
         self.holds
             .iter()
-            .find_map(|&(after, first, duration)| {
-                (after == pointer && (1..=duration).contains(&remaining)).then(|| {
-                    i64::from(first)
-                        .saturating_add(i64::from(duration.saturating_sub(remaining)))
-                        .saturating_add(1)
-                })
+            .find(|&&(after, _, duration)| after == pointer && (1..=duration).contains(&remaining))
+            .map(|&(_, first, duration)| {
+                i64::from(first)
+                    .saturating_add(i64::from(duration.saturating_sub(remaining)))
+                    .saturating_add(1)
             })
             .ok_or_else(|| data_failure(None, "native playback progress"))
     }
+}
+
+fn require_pose(found: u16, expected: u16, detail: &'static str) -> Result<(), Outcome> {
+    if found != expected {
+        return Err(data_failure(None, detail));
+    }
+    Ok(())
 }
 
 struct NativeTimelines {
@@ -347,16 +352,20 @@ impl NativeTimelines {
                 publication.start = Some(Handoff::StartDiscovery);
             }
             (Phase::Battle, Phase::Locked, _) => {
-                if word(after, 0x0a1c)? != 2 {
-                    return Err(data_failure(None, "native terminal standing-left pose"));
-                }
+                require_pose(
+                    word(after, 0x0a1c)?,
+                    2,
+                    "native terminal standing-left pose",
+                )?;
                 publication.finish = Some(Handoff::StandLeft);
                 publication.authority = Some(Authority::Controlled);
             }
             (Phase::Watch, Phase::Released, _) => {
-                if word(after, 0x0a1c)? != word(before, 0x0a1c)? {
-                    return Err(data_failure(None, "native release pose continuity"));
-                }
+                require_pose(
+                    word(after, 0x0a1c)?,
+                    word(before, 0x0a1c)?,
+                    "native release pose continuity",
+                )?;
                 publication.finish = Some(Handoff::Release);
                 publication.authority = Some(Authority::Releasing);
             }
@@ -422,13 +431,14 @@ impl Publication {
             start: report.start,
             ..Self::EMPTY
         };
-        if let Some(turn) = report.actor {
-            publication.finish = turn.handoff;
-            publication.authority = Some(turn.authority);
-            if let Some(pad) = turn.pad {
-                publication.current = Pad::actual(pad.current);
-                publication.previous = Pad::actual(pad.previous);
-            }
+        let Some(turn) = report.actor else {
+            return publication;
+        };
+        publication.finish = turn.handoff;
+        publication.authority = Some(turn.authority);
+        if let Some(pad) = turn.pad {
+            publication.current = Pad::actual(pad.current);
+            publication.previous = Pad::actual(pad.previous);
         }
         publication
     }
@@ -480,7 +490,7 @@ pub(super) fn actual(
     let OwnedState::Playback(phase) = production.state() else {
         return Err(data_failure(None, "playback owned scope"));
     };
-    let result = match *phase {
+    let (phase, place) = match *phase {
         ScenePhase::Off => (Phase::Off, None),
         ScenePhase::Battle(place) => (Phase::Battle, Some(place)),
         ScenePhase::Approach(place) => (Phase::Approach, Some(place)),
@@ -488,14 +498,17 @@ pub(super) fn actual(
         ScenePhase::BattleLocked => (Phase::Locked, None),
         ScenePhase::Released => (Phase::Released, None),
     };
-    let (progress, last) = result
-        .1
-        .map_or((-1, Pad::NEUTRAL), |TimelinePlace { progress, last }| {
-            (i64::from(progress.0), Pad::actual(last))
-        });
-    let mut fields = state_fields(result.0, progress, last);
+    let (progress, last) = place_fields(place);
+    let mut fields = state_fields(phase, progress, last);
     fields.extend(Publication::actual(report).fields());
     Ok(fields)
+}
+
+fn place_fields(place: Option<TimelinePlace>) -> (i64, Pad) {
+    let Some(TimelinePlace { progress, last }) = place else {
+        return (-1, Pad::NEUTRAL);
+    };
+    (i64::from(progress.0), Pad::actual(last))
 }
 
 pub(super) fn initial(production: &Production) -> Result<Vec<Observation>, Outcome> {
