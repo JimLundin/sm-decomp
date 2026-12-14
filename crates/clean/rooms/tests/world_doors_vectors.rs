@@ -8,7 +8,8 @@ use render::{Colour, PALETTE_SLOTS, Palette, Palettes};
 use rooms::doors::{
     Activity, Arrival, Axis, ColourGroup, ContentsOpportunity, ContentsProgress, Door, DoorCell,
     Doors, Exports, FadeTime, Finishing, FrameOfPlay, HerSound, Inputs, Leads, Passage, Phase,
-    RoomLoadCompletion, RoomMusic, RoomSound, Rules, Scene, SlideScreen, WorkFrames,
+    RoomLoadCompletion, RoomLoadCompletionRefusal, RoomMusic, RoomSound, Rules, Scene, SlideScreen,
+    WorkFrames,
 };
 use serde::Deserialize;
 use sound::{
@@ -815,23 +816,43 @@ impl Vector {
         inputs(&self.inputs, play, groups)
     }
 
-    fn step(&self, (doors, scene): (Doors, Scene)) -> Stepped {
+    fn step_alone(&self, (doors, scene): (Doors, Scene)) -> Exports {
         let play = self.play();
-        let mut exports = doors.step(
+        doors.step(
             scene,
             &self.frame_inputs(&play),
             &rules(self.rules.as_ref()),
-        );
-        let completed_load = self.complete_load.as_deref().map(|requests| {
-            exports.complete_load(RoomLoadCompletion {
-                placement_music: music_requests(requests),
-            })
-        });
+        )
+    }
+
+    fn step(&self, start: (Doors, Scene)) -> Stepped {
+        let mut exports = self.step_alone(start);
+        let completed_load = self
+            .complete_load
+            .as_deref()
+            .map(|requests| complete(&mut exports, requests).is_ok());
         Stepped {
             exports,
             completed_load,
         }
     }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum NotCompleted {
+    NotAsked,
+    Refused(RoomLoadCompletionRefusal),
+}
+
+fn complete(exports: &mut Exports, requests: &[String]) -> Result<(), NotCompleted> {
+    let pending = exports.room_load().ok_or(NotCompleted::NotAsked)?;
+    let completion = RoomLoadCompletion {
+        doorway: pending.doorway(),
+        placement_music: music_requests(requests),
+    };
+    pending
+        .loaded(Some(completion))
+        .map_err(NotCompleted::Refused)
 }
 
 struct Stepped {
@@ -1292,5 +1313,101 @@ fn a_passage_saved_without_contents_progress_starts_before_the_set() {
             pending_music: Vec::new(),
             ..passage
         })
+    );
+}
+
+fn pending_of(exports: &Exports) -> Option<(ContentsProgress, &[MusicRequest])> {
+    progress_of(&exports.doors)
+}
+
+fn texts(requests: &[&str]) -> Vec<String> {
+    requests.iter().map(|&text| text.to_owned()).collect()
+}
+
+fn asked_load_step() -> Exports {
+    let vectors = vectors();
+    let vector = named_vector(&vectors, "building-placement-music");
+    let exports = vector.step_alone(vector.start());
+    assert_eq!(
+        exports.report.load,
+        Some(DoorwayId(5)),
+        "the step asks for the room"
+    );
+    exports
+}
+
+#[test]
+fn the_step_that_asked_takes_its_load_once() {
+    let mut exports = asked_load_step();
+    let first = texts(&["Silence Usual", "Track(Fight) After(8)"]);
+    assert_eq!(complete(&mut exports, &first), Ok(()));
+    assert_eq!(
+        complete(&mut exports, &texts(&["Set(Lair) Usual"])),
+        Err(NotCompleted::NotAsked),
+        "a second completion"
+    );
+    let accepted = music_requests(&first);
+    assert_eq!(
+        pending_of(&exports),
+        Some((ContentsProgress::BeforeSet, accepted.as_slice())),
+        "the first accepted requests survive"
+    );
+}
+
+#[test]
+fn a_load_added_to_the_report_authorizes_nothing() {
+    let vectors = vectors();
+    let vector = named_vector(&vectors, "prepare");
+    let mut exports = vector.step_alone(vector.start());
+    assert_eq!(exports.report.load, None, "the step asks for no room");
+    exports.report.load = Some(DoorwayId(5));
+    let before: Option<(ContentsProgress, Vec<MusicRequest>)> =
+        pending_of(&exports).map(|(held, pending)| (held, pending.to_vec()));
+    assert_eq!(
+        complete(&mut exports, &texts(&["Silence Usual"])),
+        Err(NotCompleted::NotAsked)
+    );
+    assert_eq!(
+        pending_of(&exports).map(|(held, pending)| (held, pending.to_vec())),
+        before,
+        "nothing taken"
+    );
+}
+
+#[test]
+fn a_missing_or_mismatched_reply_is_refused() {
+    let unchanged = (
+        ContentsProgress::Population,
+        music_requests(&texts(&["Set(Lair) Usual"])),
+    );
+    let mut exports = asked_load_step();
+    let pending = exports.room_load().expect("the asked load");
+    assert_eq!(
+        pending.loaded(None),
+        Err(RoomLoadCompletionRefusal::Missing)
+    );
+    assert_eq!(
+        exports.room_load().map(|load| load.doorway()),
+        None,
+        "spent"
+    );
+
+    let mut exports = asked_load_step();
+    let pending = exports.room_load().expect("the asked load");
+    let other = RoomLoadCompletion {
+        doorway: DoorwayId(6),
+        placement_music: music_requests(&texts(&["Silence Usual"])),
+    };
+    assert_eq!(
+        pending.loaded(Some(other)),
+        Err(RoomLoadCompletionRefusal::OtherDoorway {
+            asked: DoorwayId(5),
+            completed: DoorwayId(6),
+        })
+    );
+    assert_eq!(
+        pending_of(&exports).map(|(held, pending)| (held, pending.to_vec())),
+        Some(unchanged),
+        "a refused reply leaves the passage's requests"
     );
 }

@@ -130,8 +130,9 @@ impl LoadTurn<'_> {
         };
         step_random(room.random, reply.draws);
         events.push(RoomLoadEvent::Population(population));
-        if let RoomLoad::Passage { .. } = self.load {
+        if let RoomLoad::Passage { doorway, .. } = self.load {
             events.push(RoomLoadEvent::PassageCompleted(RoomLoadCompletion {
+                doorway,
                 placement_music: reply.music,
             }));
         }

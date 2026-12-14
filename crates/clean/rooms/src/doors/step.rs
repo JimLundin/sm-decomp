@@ -6,6 +6,7 @@ use crate::doors::contents::{ContentsOpportunity, ContentsProgress};
 use crate::doors::io::{
     Activity, Exports, Finishing, HerSound, Inputs, Report, RoomSound, Scene, SlideScreen,
 };
+use crate::doors::load::AskedLoad;
 use crate::doors::passage::{
     Arrival, Door, Doors, LAST_ARRIVING, LAST_BEFORE_THE_SLIDE, LAST_LANDING, Passage, Phase,
     WorkFrames,
@@ -25,6 +26,7 @@ impl Doors {
                     .map_or(Self::Play, |door| Self::Passing(Passage::through(door))),
                 scene,
                 report: Report::play(),
+                asked_load: None,
             },
             Self::Passing(passage) => passage.step(scene, inputs, rules),
         }
@@ -57,6 +59,8 @@ impl Passage {
         } else {
             inputs.turn_ready
         };
+        let asked_load =
+            (turn_ready && self.asks_for_the_room()).then(|| AskedLoad::through(self.door.doorway));
         let doors = if turn_ready {
             self.take_turn(&mut scene, &mut report, inputs, rules)
                 .map_or(Doors::Play, |phase| Doors::Passing(Self { phase, ..self }))
@@ -67,7 +71,12 @@ impl Passage {
             doors,
             scene,
             report,
+            asked_load,
         }
+    }
+
+    fn asks_for_the_room(&self) -> bool {
+        self.phase == Phase::BUILDING
     }
 
     fn contents_work(&mut self, report: &mut Report, inputs: &Inputs) {
@@ -150,7 +159,7 @@ impl Passage {
         rules: &Rules,
     ) -> Phase {
         match n.successor() {
-            Some(next) if Phase::BeforeTheSlide(n) == Phase::BUILDING => {
+            Some(next) if self.asks_for_the_room() => {
                 report.load = Some(self.door.doorway);
                 Phase::BeforeTheSlide(next)
             }
