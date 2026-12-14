@@ -108,7 +108,6 @@ impl Actor {
         decision: ItemControls,
         stock: StockAtStart,
     ) -> ItemControlOutcome {
-        // The intro's recorded controls have no item-select or item-cancel action.
         self.carry
             .selection
             .run_item_controls(

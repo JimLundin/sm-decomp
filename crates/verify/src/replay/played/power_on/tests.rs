@@ -186,6 +186,7 @@ fn checked_discovery_room<'a>(
     let finished = super::super::finished(current);
     let discovery = intro.actors.discovery.as_ref().unwrap();
     let room = intro.actors.rooms.as_ref().unwrap();
+    check_discovery_proposal(&room.actor.samus.movement, current, cut);
     if cut == first {
         assert!(!finished);
         assert!(room.pending());
@@ -255,8 +256,17 @@ fn check_constructed_release(
         1,
         "appearance cannon delay advances once at {cut}"
     );
+    let mut carried = actor.samus.clone();
+    let pending = carried.movement.pending_proposal.take();
+    assert_eq!(
+        pending
+            .and_then(|held| held.proposal().unwrap())
+            .map(|choice| choice.pose),
+        Some(expected.movement.pose),
+        "the running pose proposal stays pending at {cut}"
+    );
     assert!(
-        actor.samus == expected,
+        carried == expected,
         "remaining player state carries at {cut}"
     );
     assert_eq!(
@@ -268,24 +278,16 @@ fn check_constructed_release(
     assert_eq!(actor.carry.selection, selected);
     assert_eq!(actor.carry.demo, DemoPad::default());
     assert_eq!(actors.entry.supplies.ammunition, stock);
-    assert_eq!(
-        actors
-            .discovery
-            .as_ref()
-            .unwrap()
-            .pending_pose()
-            .map(|choice| choice.pose),
-        Some(expected.movement.pose),
-        "the running pose proposal stays pending"
-    );
 }
 
 fn check_discovery_proposal(
-    discovery: &super::front_end::DiscoveryRoom,
+    movement: &player::movement::Samus,
     record: &oracle_record::FrameRecord,
     cut: u64,
 ) {
-    let proposal = discovery.pending_pose();
+    let proposal = movement
+        .pending_proposal
+        .and_then(|held| held.proposal().unwrap());
     assert_eq!(
         proposal.map(|choice| choice.pose),
         crate::replay::playback::released_pose_proposal(&record.wram).unwrap(),
@@ -373,7 +375,6 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
             &previous,
             &current,
         );
-        check_discovery_proposal(discovery, &current, cut);
         let publication =
             (finished || cut == *cuts.start()).then(|| discovery.publication.as_ref().unwrap());
         witness

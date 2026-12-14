@@ -921,5 +921,8 @@ The front end also plays the discovery with the live intro requests and the demo
 Samus. The page-two qualification admits the preceding intro, actor and platform state
 once at `any-intro-2219:1297`. It compares the encounter state, its drawing and offers,
 and Samus's centre and demo controls through the return. It resumes each interrupted
-cut through the end. The power-on run reaches the same scenes with its state carried
+cut through the end. The release checks movement's pending proposal and resumes it
+from the release cut. A constructed release checks that the live HUD outcome carries
+missile stock and one-shot selection while the appearance delay and weapon cooldown
+each advance once. The power-on run reaches the same scenes with its state carried
 across the fight return. [Discovery sources and record mapping](behaviours/screens-discovery.decode.md)

@@ -1,18 +1,17 @@
 use super::super::{discovery, intro::Fault, intro_missiles, intro_rooms as rooms};
 use super::{ActorsContent, intro_actor::TurnOwners};
 use crate::production::playback::{self, Playback};
-use player::movement::{Choice, Moment, UnknownPose};
+use player::movement::UnknownPose;
 use scenes::intro::DiscoveryReply;
 use types::playback::{PadAction, ScenePhase};
 use types::supplies::Ammo;
-use types::{Item, Pair, Parity, Parts, Set};
+use types::{Pair, Parity, Parts};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DiscoveryRoom {
     playback: Playback,
     encounter: discovery::DiscoveryState,
     pub publication: Option<discovery::Publication>,
-    pending_pose: Option<Choice>,
 }
 
 pub(super) struct DiscoveryTurn {
@@ -52,18 +51,12 @@ impl DiscoveryRoom {
             playback,
             encounter,
             publication: Some(publication),
-            pending_pose: None,
         })
     }
 
     #[must_use]
     pub const fn encounter(&self) -> &discovery::DiscoveryState {
         &self.encounter
-    }
-
-    #[must_use]
-    pub const fn pending_pose(&self) -> Option<&Choice> {
-        self.pending_pose.as_ref()
     }
 
     pub(super) fn turn(
@@ -101,9 +94,9 @@ impl DiscoveryRoom {
                     pressed: playback::buttons(sample.current.pressed),
                 };
                 let previous_new_press = sample.previous.pressed[PadAction::Fire];
-                match (turn.authority, turn.handoff, closes) {
-                    (playback::Authority::Releasing, Some(playback::Handoff::Release), true) => {
-                        let (actor, proposal) = release(
+                match (turn.handoff, closes) {
+                    (Some(playback::Handoff::Release), true) => {
+                        room.actor = release(
                             &room.actor,
                             owners,
                             phase,
@@ -112,10 +105,8 @@ impl DiscoveryRoom {
                             motion,
                             content,
                         )?;
-                        room.actor = actor;
-                        self.pending_pose = proposal;
                     }
-                    (playback::Authority::Controlled, None, _) => {
+                    (None, _) => {
                         let control = room
                             .actor
                             .enter_turn(phase, motion.movement)
@@ -183,12 +174,18 @@ fn release(
     previous_new_press: bool,
     motion: &rooms::Motion<'_>,
     content: &ActorsContent,
-) -> Result<(rooms::Actor, Option<Choice>), Fault> {
+) -> Result<rooms::Actor, Fault> {
     let mut actor = before.clone();
     let control = actor
         .enter_turn(phase, motion.movement)
         .map_err(Fault::IntroRoom)?;
-    let proposal = ordinary_proposal(&actor.samus.movement, pad, motion.items)?;
+    actor
+        .samus
+        .movement
+        .hold_ordinary_proposal(pad.held, pad.pressed, motion.items)
+        .map_err(|UnknownPose(pose)| {
+            Fault::IntroRoom(rooms::Fault::Samus(super::super::Fault::Pose(pose)))
+        })?;
     let (input, eligible) = owners.cannon.inputs(
         &actor,
         pad,
@@ -209,25 +206,5 @@ fn release(
         spaced,
     )?;
     actor.carry.demo = pad;
-    Ok((actor, proposal))
-}
-
-fn ordinary_proposal(
-    movement: &player::movement::Samus,
-    pad: rooms::DemoPad,
-    items: Set<Item>,
-) -> Result<Option<Choice>, Fault> {
-    Moment {
-        pad: pad.held,
-        pressed: pad.pressed,
-        items,
-        speed: movement.run.speed,
-        airborne: !movement.vertical.on_ground(),
-        animation_ends: None,
-        met: None,
-    }
-    .ordinary_proposal(movement.pose)
-    .map_err(|UnknownPose(pose)| {
-        Fault::IntroRoom(rooms::Fault::Samus(super::super::Fault::Pose(pose)))
-    })
+    Ok(actor)
 }
