@@ -38,4 +38,6 @@ def test_lexicon_writes_salted_inputs_for_the_scanner(tmp_path: Path) -> None:
         "7ccd69a354fa7cb1",
         "e25c1cc6a1ad7fda",
     )
-    assert (lexicon / "routes").read_text(encoding="utf-8") == "14 3c5a3e06825d1fea\n"
+    assert (lexicon / "routes").read_text(
+        encoding="utf-8"
+    ) == "14 3c5a3e06825d1fea\n"
