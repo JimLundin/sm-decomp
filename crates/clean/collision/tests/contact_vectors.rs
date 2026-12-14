@@ -170,14 +170,15 @@ fn run_vector(vector: &Vector) {
         let returned = (0_i16..)
             .zip(&mut shots)
             .find(|(number, _)| Some(*number) == slot);
-        if let Some((_, body)) = returned {
-            assert!(
-                matches!(body, ContactShot::Power { .. }),
-                "returned slot must hold Power"
-            );
-            if let ContactShot::Power { consumed, .. } = body {
-                *consumed = true;
-            }
+        let Some((_, body)) = returned else {
+            continue;
+        };
+        assert!(
+            matches!(body, ContactShot::Power { .. }),
+            "returned slot must hold Power"
+        );
+        if let ContactShot::Power { consumed, .. } = body {
+            *consumed = true;
         }
     }
     assert!(matches!(vector.source, Source::Constructed));
