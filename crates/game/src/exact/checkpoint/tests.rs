@@ -85,6 +85,11 @@ fn held_clean_states_round_trip() {
                 spawn: None,
             }),
             slide_frames: 4,
+            contents: if phase == rooms::doors::Phase::CONTENTS_WORK {
+                rooms::doors::ContentsProgress::RoomSet
+            } else {
+                rooms::doors::ContentsProgress::Population
+            },
         }));
     }
     round_trips(&rooms::doors::Doors::Play);

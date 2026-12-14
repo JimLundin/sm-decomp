@@ -10,6 +10,7 @@ fn passing(phase: Phase) -> Doors {
         },
         arrival: None,
         slide_frames: 0,
+        contents: rooms::doors::ContentsProgress::BeforeSet,
     })
 }
 

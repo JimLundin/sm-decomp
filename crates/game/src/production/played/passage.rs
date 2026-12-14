@@ -82,6 +82,7 @@ impl Room {
 pub struct Passing {
     pub work_begun: bool,
     pub work_done: bool,
+    pub contents: rooms::doors::ContentsProgress,
     pub publishes: bool,
     pub enemy_tiles: EnemyTileTransfer,
     pub shaft_background: super::room_tiles::ShaftBackground,
@@ -533,6 +534,7 @@ pub(super) const fn doors_inputs<'a>(
     rooms::doors::Inputs {
         play,
         turn_ready: passing.work_done,
+        contents: passing.contents,
         publishes: passing.publishes,
         sounds_sent: passing.audio.sounds_sent,
         timer_running: countdown_begun,

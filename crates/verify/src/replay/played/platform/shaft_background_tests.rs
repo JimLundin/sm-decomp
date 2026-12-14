@@ -27,6 +27,7 @@ fn shaft_background_carries_across_native_fetch_cuts() {
         },
         arrival: None,
         slide_frames: 0,
+        contents: rooms::doors::ContentsProgress::BeforeSet,
     });
     let witnesses = rows.witnesses().unwrap();
     let trace = &witnesses.shaft().unwrap().background;

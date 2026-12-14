@@ -42,6 +42,7 @@ fn prove(sources: &Sources) -> Result<(), Outcome> {
         let inputs = Inputs {
             play: PASSING,
             turn_ready: ready,
+            contents: rooms::doors::ContentsProgress::BeforeSet,
             publishes,
             sounds_sent: super::sounds_sent(&previous.wram)?,
             timer_running: matches!(hud.countdown, hud::Countdown::Begun(_)),

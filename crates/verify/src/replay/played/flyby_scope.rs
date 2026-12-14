@@ -57,6 +57,7 @@ impl Run<'_> {
     ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
         let passing = played::passage::Passing {
             work_begun: true,
+            contents: rooms::doors::ContentsProgress::BeforeSet,
             work_done: true,
             publishes: true,
             enemy_tiles: played::passage::EnemyTileTransfer::Waiting,
