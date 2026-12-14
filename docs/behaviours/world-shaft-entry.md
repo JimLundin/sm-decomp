@@ -10,7 +10,7 @@ the collision cells at the door, and the shaft's first view. It also turns the v
 when she leaves the shaft. It uses the doorway chosen by
 [the passage](world-doors.md) and the destination version selected by progress. [World blocks](world-blocks.md)
 owns the short-lived placement that closes the door. [Ceres haze](world-haze.md)
-owns the haze once the room places it, and chooses its colour.
+owns the haze after the [room setup](world-room-loader.md#roomloadsetsup) gives it a colour.
 [Out of scope](#out-of-scope-and-who-supplies-it) names what other domains supply, including
 the transform the screen shows. The shaft reads and writes the shared
 `types::room_cell::RoomCell` supplied by the live room grid.
