@@ -1,10 +1,11 @@
 import re
-from dataclasses import dataclass
+from typing import Final, final
 lazy from collections.abc import Sequence
 
-from std.collections import FrozenList
+from std.collections import FrozenList, FrozenOrderedSet
+from std.record import record
 
-USAGE = """usage: oracle record-caches ROWS BUNDLE ROM CACHE [JOBS]
+USAGE: Final = """usage: oracle record-caches ROWS BUNDLE ROM CACHE [JOBS]
 
 Records the lockstep record cache (docs/ORACLE.md section 6) of the rows in ROWS, one row id a
 line, `#` starting a comment, `-` for standard input. BUNDLE is the decrypted relock bundle's
@@ -19,13 +20,13 @@ The default cache reader is target/verify/cache-check, built first. SM_TOOLS sup
 command that accepts cache-check as its first argument. ORACLE defaults to target/verify/oracle
 and SM_LOCK defaults to scenarios/locks/lsnes.toml. SM_LSNES selects the lsnes executable.
 WATCH_PCS supplies comma-separated addresses for --watch-pcs to write hits.txt for each row."""
-ROW = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
-POSITIVE = re.compile(r"[1-9][0-9]*")
-DEFAULT_JOBS = "8"
-JOBS_ARGUMENT = 4
-STANDARD_INPUT = "-"
-JOBS_REFUSAL = "jobs must be a positive integer"
-BUNDLE_PARTS = FrozenList(("pads", "seeds"))
+ROW: Final = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+POSITIVE: Final = re.compile(r"[1-9][0-9]*")
+DEFAULT_JOBS: Final = "8"
+JOBS_ARGUMENT: Final = 4
+STANDARD_INPUT: Final = "-"
+JOBS_REFUSAL: Final = "jobs must be a positive integer"
+BUNDLE_PARTS: Final = FrozenList(("pads", "seeds"))
 
 
 def rows_of(text: str) -> FrozenList[str]:
@@ -33,7 +34,7 @@ def rows_of(text: str) -> FrozenList[str]:
         "".join(kept.split())
         for kept, _, _ in (line.partition("#") for line in text.splitlines())
     )
-    return FrozenList(dict.fromkeys(row for row in rows if row))
+    return FrozenList(FrozenOrderedSet(row for row in rows if row))
 
 
 def jobs_of(arguments: Sequence[str]) -> str:
@@ -54,7 +55,7 @@ def missing_rom(rom: str) -> str:
     return f"{rom}: missing"
 
 
-def build_command(manifest: str, artifacts: str) -> FrozenList[str]:
+def build_command(manifest: str, *, artifacts: str) -> FrozenList[str]:
     return FrozenList((
         "cargo",
         "build",
@@ -77,7 +78,7 @@ def reader_unavailable(checker: str) -> str:
     return f"cache reader unavailable: {checker}"
 
 
-def lists_lock_rows(status: int, output: str) -> bool:
+def lists_lock_rows(status: int, *, output: str) -> bool:
     return status == 0 and POSITIVE.fullmatch(output.strip()) is not None
 
 
@@ -85,11 +86,12 @@ def no_lock_rows(checker: str) -> str:
     return f"cache reader returned no lock rows: {checker}"
 
 
-def lock_rows_command(checker: Sequence[str], lock: str) -> FrozenList[str]:
+def lock_rows_command(checker: Sequence[str], *, lock: str) -> FrozenList[str]:
     return FrozenList((*checker, lock))
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Recording:
     lock: str
     bundle: str
@@ -98,6 +100,7 @@ class Recording:
 
 def cache_check_command(
     checker: Sequence[str],
+    *,
     recording: Recording,
     cache: str,
     row: str,
@@ -115,6 +118,7 @@ def cache_check_command(
 
 def corpus_command(
     oracle: Sequence[str],
+    *,
     recording: Recording,
     cache: str,
     row: str,
@@ -147,7 +151,7 @@ def no_pads(row: str) -> str:
     return f"{row} failed: no {row}.pads in the bundle"
 
 
-def cached(row: str, frames: str) -> str:
+def cached(row: str, *, frames: str) -> str:
     return f"{row} cached {frames} frames"
 
 
@@ -155,9 +159,9 @@ def oracle_exit(status: int) -> str:
     return f"oracle exit {status}\n"
 
 
-def recorded(row: str, frames: str, seconds: int) -> str:
+def recorded(row: str, *, frames: str, seconds: int) -> str:
     return f"{row} recorded {frames} frames in {seconds} s"
 
 
-def failed(row: str, seconds: int, log: str) -> str:
+def failed(row: str, *, seconds: int, log: str) -> str:
     return f"{row} failed after {seconds} s, see {log}"
