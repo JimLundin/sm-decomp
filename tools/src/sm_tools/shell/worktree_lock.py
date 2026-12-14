@@ -1,11 +1,13 @@
-from contextlib import ExitStack, contextmanager
+from contextlib import contextmanager
 from fcntl import LOCK_EX, LOCK_NB, LOCK_SH, flock
 from pathlib import Path
+from typing import Final
 lazy from collections.abc import Generator
+lazy from typing import BinaryIO
 
 from sm_tools.shell.git import git
 
-GATE_PID = "gate.pid"
+GATE_PID: Final = "gate.pid"
 
 
 def lock_path(worktree: Path) -> Path:
@@ -27,22 +29,29 @@ def build_lock(worktree: Path) -> Generator[None]:
         yield
 
 
+def opened_gate(place: Path, *, create: bool) -> BinaryIO | None:
+    if create:
+        return place.open("a+b")
+    try:
+        return place.open("rb")
+    except FileNotFoundError:
+        return None
+
+
+def locked(gate: BinaryIO, *, create: bool) -> bool:
+    mode = LOCK_EX if create else LOCK_SH
+    try:
+        flock(gate, mode | LOCK_NB)
+    except BlockingIOError:
+        return False
+    return True
+
+
 @contextmanager
 def gate_available(worktree: Path, *, create: bool) -> Generator[bool]:
-    with ExitStack() as stack:
-        try:
-            lock = stack.enter_context(
-                lock_path(worktree).open("a+b" if create else "rb")
-            )
-        except FileNotFoundError:
-            if create:
-                raise
-            yield True
-            return
-        mode = LOCK_EX if create else LOCK_SH
-        try:
-            flock(lock, mode | LOCK_NB)
-        except BlockingIOError:
-            yield False
-        else:
-            yield True
+    gate = opened_gate(lock_path(worktree), create=create)
+    if gate is None:
+        yield True
+        return
+    with gate:
+        yield locked(gate, create=create)
