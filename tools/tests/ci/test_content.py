@@ -3,12 +3,12 @@ from sys import executable
 lazy from pathlib import Path
 
 import pytest
+from checks.runtime.process import run
 from std.collections import FrozenList, FrozenOrderedDict
 
 from sm_tools.ci.core.replay_data import INSTALLED, PINS, stamp
 from sm_tools.ci.shell import content
 from sm_tools.shell.engine_runner import Selection, run_selection
-from checks.runtime.process import run
 
 
 def fake_cargo(folder: Path, status: int) -> Path:
@@ -32,7 +32,7 @@ def test_content_records_the_locked_nextest_selection(
     cargo = fake_cargo(tmp_path / "bin", status)
     rom = str(tmp_path / "installed/sm.smc")
     cache = str(tmp_path / "installed/cache")
-    fixtures: FrozenOrderedDict[str, str] = FrozenOrderedDict((
+    fixtures = FrozenOrderedDict[str, str]((
         ("PATH", f"{cargo.parent}{pathsep}"),
         ("SM_ROM", rom),
         ("SM_CACHE", cache),
@@ -60,7 +60,6 @@ def test_content_records_the_locked_nextest_selection(
         "--no-fail-fast",
         "--run-ignored",
         "all",
-
         "--hide-progress-bar",
         "--failure-output",
         "never",
@@ -93,7 +92,9 @@ def test_content_fails_when_the_installed_rom_is_missing(
         "-c",
         "from sm_tools.ci.shell.content import run; raise SystemExit(run(()))",
     )
-    done = run(*command, cwd=tmp_path, env=FrozenOrderedDict({
-        **environ, **variables
-    }))
+    done = run(
+        *command,
+        cwd=str(tmp_path),
+        env=FrozenOrderedDict({**environ, **variables}),
+    )
     assert done.returncode == 3

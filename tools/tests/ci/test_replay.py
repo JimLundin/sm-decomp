@@ -1,27 +1,20 @@
-import hashlib
-import os
-import sys
-lazy from collections.abc import Callable, Mapping, Sequence
+from hashlib import sha256
+from os import environ, pathsep
+from sys import executable
+from typing import Final
+lazy from collections.abc import Sequence
 lazy from pathlib import Path
 
 import pytest
-from checks.runtime.process import run as run_process
-from std.collections import FrozenList
+from checks.runtime.process import ProcessResult, run
+from std.collections import FrozenList, FrozenOrderedDict
 
 from sm_tools.ci.core.replay_data import INSTALLED, PINS, stamp
 from sm_tools.ci.core.replay_selection import shards
-from sm_tools.ci.shell import (
-    check_replay_transition,
-    replay_selection,
-    witnesses,
-)
-from sm_tools.ci.shell.replay_selection import run_baseline, run_case
-from sm_tools.shell.engine_runner import Job, JobResult
 from tests.receipts import SavedResult, saved_receipt
-lazy from sm_tools.core.engine_runner import BuildRequest
 
-SEPARATOR = "\x1f"
-FAKE = f"""#!{sys.executable}
+SEPARATOR: Final = "\x1f"
+FAKE: Final = f"""#!{executable}
 import json
 import os
 import sys
@@ -49,20 +42,28 @@ if role == "cargo":
             "id": package,
         }}]}}))
     else:
+        witness = args[0] == "test"
         print(json.dumps({{
             "reason": "compiler-artifact",
             "package_id": package,
-            "executable": os.environ["FAKE_EXECUTABLE"],
-            "target": {{"name": "replay", "kind": ["bin"]}},
-            "profile": {{"test": False}},
+            "executable": str(Path.cwd() / ("required-witnesses" if witness else "replay")),
+            "target": {{"name": "verify" if witness else "replay", "kind": ["lib" if witness else "bin"]}},
+            "profile": {{"test": witness}},
         }}))
     sys.exit(0)
 
 if role == "required-witnesses":
-    print("witness log")
+    if args[0] == "--list":
+        print("test::first: test\\n1 test, 0 benchmarks")
+        sys.exit(0)
     if status("WITNESS_STATUS"):
-        print("TEST FAILURE test::first at crates/verify/src/replay/first.rs:3:5")
-    sys.exit(status("WITNESS_STATUS"))
+        print("thread 'test::first' panicked at crates/verify/src/replay/first.rs:3:5:")
+        print("test test::first ... FAILED")
+        print("test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out;")
+        sys.exit(101)
+    print("test test::first ... ok")
+    print("test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out;")
+    sys.exit(0)
 if args[0] == "list":
     print("\\n".join(f"case-{{n}}" for n in range(int(os.environ["FAKE_CASES"]))))
     sys.exit(status("LIST_STATUS"))
@@ -81,11 +82,43 @@ if args[0] == "merge":
     sys.exit(0)
 sys.exit(87)
 """
-TRANSITION_CALL = "transition"
-TRANSITION = FrozenList((TRANSITION_CALL,))
-INDEX = "scenarios/replay/index.toml"
-CHECK = FrozenList(("replay", "check", INDEX))
-MERGE = FrozenList((
+TRANSITION: Final = "REPLAY TRANSITION OK: 1 historical claims accounted for"
+SOURCE: Final = "fixture"
+DIGEST: Final = "a" * 64
+CLAIM: Final = f"""source_path = "content-tests.rs"
+source_sha256 = "{DIGEST}"
+identity = "content/pose"
+before_values = [1]
+"""
+PRIOR: Final = f"""source = "{SOURCE}"
+snapshot = []
+[[requirement]]
+{CLAIM}meaning = "pose content integrity"
+"""
+LEDGER: Final = f"""format = 1
+source = "{SOURCE}"
+status = "reviewed"
+review_sha256 = "{DIGEST}"
+[[claim]]
+{CLAIM}disposition = "internal"
+reason = "content test retained"
+witness_case_ids = []
+test_ids = ["pose"]
+lost_observations = []
+[[development_check]]
+id = "pose"
+status = "pass"
+receipt_sha256 = "{DIGEST}"
+"""
+CONSOLE: Final = (
+    "from sys import argv; "
+    "from sm_tools.ci.shell.replay_selection import baseline, case; "
+    "action, *arguments = argv[1:]; "
+    "raise SystemExit((case if action == 'case' else baseline)(arguments))"
+)
+INDEX: Final = "scenarios/replay/index.toml"
+CHECK: Final = FrozenList(("replay", "check", INDEX))
+MERGE: Final = FrozenList((
     "replay",
     "merge",
     INDEX,
@@ -93,7 +126,7 @@ MERGE = FrozenList((
     "--baseline",
     "scenarios/replay/baseline.toml",
 ))
-CASE = "blocks/missing-requests"
+CASE: Final = "blocks/missing-requests"
 
 
 def after(words: Sequence[str], flag: str) -> str:
@@ -119,70 +152,98 @@ def inputs(root: Path) -> FrozenList[str]:
     ))
 
 
-def fakes(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    transition_status: int = 0,
-    *,
-    actual_build: bool = False,
-) -> Path:
+def installed_fakes(root: Path, *, reviewed: bool = True) -> Path:
     for role in ("replay", "required-witnesses", "cargo"):
-        fake = tmp_path / role
-        _ = fake.write_text(FAKE)
+        fake = root / role
+        _ = fake.write_text(FAKE, encoding="utf-8")
         fake.chmod(0o755)
-    log = tmp_path / "calls"
+    log = root / "calls"
     log.touch()
-    _ = (tmp_path / INSTALLED).write_text(stamp(PINS), encoding="utf-8")
-    monkeypatch.setenv("PATH", str(tmp_path), prepend=os.pathsep)
-    for name, value in (
-        ("SM_REPLAY_BIN", str(tmp_path / "replay")),
-        ("FAKE_LOG", str(log)),
-        ("SM_CACHE", str(tmp_path / "recorded-cache")),
-        ("SM_ROM", "player-rom"),
-        ("SM_AUDIO_NATIVE", "recorded-native"),
-        ("FAKE_CASES", "77"),
-        ("SM_RUN_RECEIPT", str(tmp_path / "run.toml")),
-        ("FAKE_EXECUTABLE", str(tmp_path / "replay")),
-        ("CARGO", str(tmp_path / "cargo")),
-        ("CARGO_TARGET_DIR", str(tmp_path / "build")),
-    ):
-        monkeypatch.setenv(name, value)
-    monkeypatch.delenv("SM_BUNDLE", raising=False)
-
-    def transition(_root: Path) -> int:
-        with log.open("a") as written:
-            _ = written.write(f"{TRANSITION_CALL}\n")
-        return transition_status
-
-    monkeypatch.setattr(check_replay_transition, "check", transition)
-
-    def package(_checkout: Path, _environment: Mapping[str, str]) -> str:
-        return "verify"
-
-    def fake_witness(
-        _checkout: Path,
-        _package: str,
-        _target: str,
-        log: Callable[[str], None],
-        *,
-        environment: Mapping[str, str],
-    ) -> Job:
-        def execute(
-            _artifacts: Mapping[BuildRequest, Path], _scratch: Path
-        ) -> JobResult:
-            result = run_process("required-witnesses", env=environment)
-            for line in (result.stdout + result.stderr).splitlines():
-                log(line)
-            return JobResult("failed" if result.returncode else "passed")
-
-        return Job("witnesses", FrozenList(), execute)
-
-    if actual_build:
-        monkeypatch.delenv("SM_REPLAY_BIN")
-    else:
-        monkeypatch.setattr(replay_selection, "verify_package", package)
-    monkeypatch.setattr(witnesses, "job", fake_witness)
+    _ = (root / INSTALLED).write_text(stamp(PINS), encoding="utf-8")
+    verify = root / "crates/verify"
+    verify.mkdir(parents=True)
+    _ = (verify / "required-witnesses.toml").write_text(
+        'fixtures = ["test::first"]\n', encoding="utf-8"
+    )
+    scenarios = root / "scenarios/replay"
+    scenarios.mkdir(parents=True)
+    files = FrozenOrderedDict({
+        "prior-claims.toml": PRIOR,
+        "transition.toml": LEDGER
+        if reviewed
+        else LEDGER.replace('status = "reviewed"', 'status = "draft"'),
+        "baseline.toml": "format = 1\ncase = []\n",
+    })
+    for path, text in files.items():
+        _ = (scenarios / path).write_text(text, encoding="utf-8")
+    initialized = run("git", "init", "-q", cwd=str(root))
+    assert initialized.returncode == 0, initialized.stderr
+    committed = run(
+        "git",
+        "-c",
+        "user.name=Fixture",
+        "-c",
+        "user.email=fixture@invalid",
+        "commit",
+        "--allow-empty",
+        "-qm",
+        "fixture",
+        cwd=str(root),
+    )
+    assert committed.returncode == 0, committed.stderr
     return log
+
+
+def replay(
+    root: Path,
+    *arguments: str,
+    collision: str = "",
+    cases: int = 77,
+    shards: str = "",
+    list_status: int = 0,
+    replay_status: int = 0,
+    witness_status: int = 0,
+    actual_build: bool = False,
+    cached: bool = True,
+) -> ProcessResult:
+    removed = (
+        "SM_BUNDLE",
+        *(("SM_REPLAY_BIN",) if actual_build else ()),
+        *(("SM_CACHE",) if not cached else ()),
+    )
+    environment = FrozenOrderedDict({
+        **FrozenOrderedDict(
+            (name, value)
+            for name, value in environ.items()
+            if name not in removed
+        ),
+        "PATH": pathsep.join((str(root), environ.get("PATH", ""))),
+        **(
+            FrozenOrderedDict()
+            if actual_build
+            else FrozenOrderedDict({"SM_REPLAY_BIN": str(root / "replay")})
+        ),
+        **(
+            FrozenOrderedDict({"SM_CACHE": str(root / "recorded-cache")})
+            if cached
+            else FrozenOrderedDict()
+        ),
+        "FAKE_LOG": str(root / "calls"),
+        "SM_ROM": "player-rom",
+        "SM_AUDIO_NATIVE": "recorded-native",
+        "FAKE_CASES": str(cases),
+        "FAILING_SHARD": collision,
+        "LIST_STATUS": str(list_status),
+        "REPLAY_STATUS": str(replay_status),
+        "WITNESS_STATUS": str(witness_status),
+        "SM_REPLAY_SHARDS": shards,
+        "SM_RUN_RECEIPT": str(root / "run.toml"),
+        "CARGO": str(root / "cargo"),
+        "CARGO_TARGET_DIR": str(root / "build"),
+    })
+    return run(
+        executable, "-c", CONSOLE, *arguments, cwd=str(root), env=environment
+    )
 
 
 def calls(log: Path) -> FrozenList[FrozenList[str]]:
@@ -192,46 +253,38 @@ def calls(log: Path) -> FrozenList[FrozenList[str]]:
     )
 
 
-def test_checks_one_case_after_the_transition_claims(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    log = fakes(tmp_path, monkeypatch)
-    assert run_case(CASE, FrozenList[str]()) == 0
-    first, check = calls(log)
-    assert first == TRANSITION
+def test_checks_one_case_after_the_transition_claims(tmp_path: Path) -> None:
+    log = installed_fakes(tmp_path)
+    done = replay(tmp_path, "case", CASE)
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.startswith(TRANSITION + "\n")
+    (check,) = calls(log)
     assert check[:-1] == (*CHECK, "--case", CASE, *inputs(tmp_path), "--write")
 
 
-def test_propagates_the_check_status(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    _ = fakes(tmp_path, monkeypatch)
-    monkeypatch.setenv("REPLAY_STATUS", "19")
-    assert run_case(CASE, FrozenList[str]()) == 19
+def test_propagates_the_check_status(tmp_path: Path) -> None:
+    _ = installed_fakes(tmp_path)
+    assert replay(tmp_path, "case", CASE, replay_status=19).returncode == 19
 
 
-def test_stops_at_a_failed_transition_check(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    log = fakes(tmp_path, monkeypatch, transition_status=23)
-    assert run_case(CASE, FrozenList[str]()) == 23
-    assert calls(log) == (TRANSITION,)
+def test_stops_at_a_failed_transition_check(tmp_path: Path) -> None:
+    log = installed_fakes(tmp_path, reviewed=False)
+    assert replay(tmp_path, "case", CASE).returncode == 1
+    assert not calls(log)
 
 
-def test_merges_every_shard_after_one_transition_check(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    log = fakes(tmp_path, monkeypatch)
+def test_merges_every_shard_after_one_transition_check(tmp_path: Path) -> None:
+    log = installed_fakes(tmp_path)
     receipt = tmp_path / "receipt"
-    assert run_baseline(str(receipt)) == 0
+    done = replay(tmp_path, "baseline", str(receipt))
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.startswith(TRANSITION + "\n")
+    assert done.stdout.count(TRANSITION) == 1
     assert receipt.read_text() == "0/3\n1/3\n2/3\n"
     made = calls(log)
-    first, *_ = made
-    assert first == TRANSITION
-    assert made.count(TRANSITION) == 1
-    checks = [call for call in made if call[:3] == CHECK[:3]]
+    checks = FrozenList(call for call in made if call[:3] == CHECK[:3])
     shards = sorted(after(call, "--shard") for call in checks)
-    assert shards == ["0/3", "1/3", "2/3"]
+    assert FrozenList(shards) == ("0/3", "1/3", "2/3")
     arguments = inputs(tmp_path)
     for call in checks:
         assert call[: len(CHECK) + 1 + len(arguments)] == (
@@ -239,45 +292,47 @@ def test_merges_every_shard_after_one_transition_check(
             "--all",
             *arguments,
         )
-    (merge,) = [call for call in made if call[:3] == MERGE[:3]]
+    (merge,) = FrozenList(call for call in made if call[:3] == MERGE[:3])
     assert merge[: merge.index("--receipt")] == MERGE
 
 
 @pytest.mark.parametrize(
     ("cached", "stamped", "status"),
-    [(False, None, 2), (True, None, 3), (True, "asset_sha256 = 'old'\n", 3)],
+    FrozenList((
+        (False, None, 2),
+        (True, None, 3),
+        (True, "asset_sha256 = 'old'\n", 3),
+    )),
 )
 def test_baseline_refuses_missing_or_stale_cache_before_running(
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
     *,
     cached: bool,
     stamped: str | None,
     status: int,
 ) -> None:
-    log = fakes(tmp_path, monkeypatch)
-    if not cached:
-        monkeypatch.delenv("SM_CACHE")
+    log = installed_fakes(tmp_path)
     if stamped is None:
         (tmp_path / INSTALLED).unlink()
     else:
         _ = (tmp_path / INSTALLED).write_text(stamped, encoding="utf-8")
     receipt = tmp_path / "receipt"
-    assert run_baseline(str(receipt)) == status
+    assert (
+        replay(tmp_path, "baseline", str(receipt), cached=cached).returncode
+        == status
+    )
     assert calls(log) == ()
     assert not receipt.exists()
 
 
 def test_a_failed_shard_fails_before_merging(
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
 ) -> None:
-    _ = fakes(tmp_path, monkeypatch)
-    monkeypatch.setenv("FAILING_SHARD", "1/3")
+    _ = installed_fakes(tmp_path)
     receipt = tmp_path / "receipt"
-    assert run_baseline(str(receipt)) != 0
-    lines = capsys.readouterr().out.splitlines()
+    done = replay(tmp_path, "baseline", str(receipt), collision="1/3")
+    assert done.returncode != 0
+    lines = done.stdout.splitlines()
     assert "::error::shard-1 failed with exit 17" in lines
     assert "shard 1/3 log" in lines
     *_, last = lines
@@ -287,16 +342,14 @@ def test_a_failed_shard_fails_before_merging(
 
 def test_a_failed_witness_fails_with_its_log(
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
 ) -> None:
-    _ = fakes(tmp_path, monkeypatch)
-    monkeypatch.setenv("WITNESS_STATUS", "23")
+    _ = installed_fakes(tmp_path)
     receipt = tmp_path / "receipt"
-    assert run_baseline(str(receipt)) != 0
-    lines = capsys.readouterr().out.splitlines()
+    done = replay(tmp_path, "baseline", str(receipt), witness_status=101)
+    assert done.returncode != 0
+    lines = done.stdout.splitlines()
     assert any(line.startswith("::error::witnesses ") for line in lines)
-    assert "witness log" in lines
+    assert "Required witnesses passed: 0/1" in lines
     *_, last = lines
     assert last == (
         "Failed 1: TEST FAILURE test::first at crates/verify/src/replay/first.rs:3:5"
@@ -306,63 +359,83 @@ def test_a_failed_witness_fails_with_its_log(
 
 def test_a_failed_transition_check_starts_nothing(
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
 ) -> None:
-    log = fakes(tmp_path, monkeypatch, transition_status=24)
+    log = installed_fakes(tmp_path, reviewed=False)
     receipt = tmp_path / "receipt"
-    assert run_baseline(str(receipt)) == 24
-    assert not capsys.readouterr().out
-    assert calls(log) == (TRANSITION,)
+    done = replay(tmp_path, "baseline", str(receipt))
+    assert done.returncode == 1
+    assert not done.stdout
+    assert not calls(log)
     assert not receipt.exists()
 
 
 @pytest.mark.parametrize(
     ("chosen", "cases", "expected"),
-    [("", 77, 3), ("", 2, 2), ("5", 77, 5), ("0", 77, 3), ("many", 77, 3)],
+    FrozenList((
+        ("", 77, 3),
+        ("", 2, 2),
+        ("5", 77, 5),
+        ("0", 77, 3),
+        ("many", 77, 3),
+    )),
 )
 def test_three_shards_run_unless_chosen_and_never_more_than_the_cases(
     chosen: str, cases: int, expected: int
 ) -> None:
-    assert shards({"SM_REPLAY_SHARDS": chosen}, cases) == expected
+    assert (
+        shards(FrozenOrderedDict({"SM_REPLAY_SHARDS": chosen}), cases=cases)
+        == expected
+    )
 
 
-@pytest.mark.parametrize(("chosen", "count"), [("1", 1), ("8", 8), ("300", 77)])
+@pytest.mark.parametrize(
+    ("chosen", "count"), FrozenList((("1", 1), ("8", 8), ("300", 77)))
+)
 def test_every_shard_is_checked_and_merged_in_order(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, chosen: str, count: int
+    tmp_path: Path, chosen: str, count: int
 ) -> None:
-    _ = fakes(tmp_path, monkeypatch)
-    monkeypatch.setenv("SM_REPLAY_SHARDS", chosen)
+    _ = installed_fakes(tmp_path)
     receipt = tmp_path / "receipt"
-    assert run_baseline(str(receipt)) == 0
+    done = replay(tmp_path, "baseline", str(receipt), shards=chosen)
+    assert done.returncode == 0, done.stderr
     assert receipt.read_text() == "".join(
         f"{shard}/{count}\n" for shard in range(count)
     )
 
 
-def test_a_failed_listing_starts_nothing(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    log = fakes(tmp_path, monkeypatch)
-    monkeypatch.setenv("LIST_STATUS", "29")
+def test_a_failed_listing_starts_nothing(tmp_path: Path) -> None:
+    log = installed_fakes(tmp_path)
     receipt = tmp_path / "receipt"
-    assert run_baseline(str(receipt)) == 29
-    assert calls(log) == (TRANSITION, ("replay", "list", INDEX))
+    assert (
+        replay(tmp_path, "baseline", str(receipt), list_status=29).returncode
+        == 29
+    )
+    assert not any(
+        command[:2] != ("cargo", "metadata")
+        and command[:2] != ("cargo", "test")
+        and command != ("replay", "list", INDEX)
+        for command in calls(log)
+    )
+    assert ("replay", "list", INDEX) in calls(log)
     assert not receipt.exists()
 
 
 def test_runner_retains_a_failing_cases_observed_receipt(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
 ) -> None:
-    _ = fakes(tmp_path, monkeypatch)
-    monkeypatch.setenv("REPLAY_STATUS", "19")
+    _ = installed_fakes(tmp_path)
     observed = tmp_path / "observed.toml"
     receipt = tmp_path / "run.toml"
-    assert run_case(CASE, FrozenList(("--write", str(observed)))) == 19
+    assert (
+        replay(
+            tmp_path, "case", CASE, "--write", str(observed), replay_status=19
+        ).returncode
+        == 19
+    )
     assert observed.read_text() == "observed\n"
     aggregate = saved_receipt(receipt)
     assert not aggregate.passed
-    digest = hashlib.sha256(b"observed\n").hexdigest()
+    digest = sha256(b"observed\n").hexdigest()
     assert aggregate.job == [
         SavedResult(name=CASE, outcome="failed", receipts=[digest])
     ]
@@ -372,9 +445,9 @@ def test_runner_retains_a_failing_cases_observed_receipt(
 
 
 def test_raw_case_uses_explicit_sources_without_the_reviewed_baseline(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
 ) -> None:
-    log = fakes(tmp_path, monkeypatch, transition_status=23)
+    log = installed_fakes(tmp_path, reviewed=False)
     options = FrozenList((
         "--cache",
         "debug-cache",
@@ -385,20 +458,27 @@ def test_raw_case_uses_explicit_sources_without_the_reviewed_baseline(
         "--bundle",
         "debug-bundle",
     ))
-    assert run_case(CASE, options, raw=True) == 0
+    done = replay(tmp_path, "case", CASE, "--raw", *options)
+    assert done.returncode == 0, done.stderr
     (command,) = calls(log)
     *head, flag, _ = command
-    assert tuple(head) == ("replay", "run", INDEX, "--case", CASE, *options)
+    assert FrozenList(head) == (
+        "replay",
+        "run",
+        INDEX,
+        "--case",
+        CASE,
+        *options,
+    )
     assert flag == "--write"
 
 
-def test_case_builds_and_uses_the_selected_artifact(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    log = fakes(tmp_path, monkeypatch, actual_build=True)
-    assert run_case(CASE, FrozenList()) == 0
-    preflight, metadata, build, check = calls(log)
-    assert preflight == TRANSITION
+def test_case_builds_and_uses_the_selected_artifact(tmp_path: Path) -> None:
+    log = installed_fakes(tmp_path)
+    done = replay(tmp_path, "case", CASE, actual_build=True)
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.startswith(TRANSITION + "\n")
+    metadata, build, check = calls(log)
     assert metadata[:2] == ("cargo", "metadata")
     assert build[:2] == ("cargo", "build")
     assert after(build, "--profile") == "verify"

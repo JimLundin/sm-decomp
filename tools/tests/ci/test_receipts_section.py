@@ -14,7 +14,6 @@ from sm_tools.ci.shell.codebase import (
 from sm_tools.core.engine_runner import Receipt, Result
 from sm_tools.repository.core.data import ReceiptResult, RunnerReceipt
 from sm_tools.shell.checkout import ROOT
-from sm_tools.shell.repository_data import ReceiptRow, ResultRow
 
 REVISION: Final = "0123456789abcdef0123456789abcdef01234567"
 COMMIT: Final = f"https://github.com/JimLundin/sm-decomp/commit/{REVISION}"
@@ -85,16 +84,23 @@ def test_the_section_reads_what_the_runner_writes(tmp_path: Path) -> None:
     _ = (tmp_path / "played.toml").write_text(written.toml(), encoding="utf-8")
     (tmp_path / "played.details").mkdir()
 
-    assert read_receipts(tmp_path) == FrozenList((
-        ReceiptRow(
-            revision=REVISION,
-            selection="played",
-            passed=False,
-            inputs={"rom_sha256": "ab"},
-            build=[ResultRow(name="app", outcome="passed", receipts=["cd"])],
-            job=[ResultRow(name="chain", outcome="failed", receipts=[])],
-        ),
-    ))
+    (receipt,) = read_receipts(tmp_path)
+    assert receipt.revision == REVISION
+    assert receipt.selection == "played"
+    assert not receipt.passed
+    assert receipt.inputs == FrozenOrderedDict({"rom_sha256": "ab"})
+    (built,) = receipt.build
+    assert (built.name, built.outcome, FrozenList(built.receipts)) == (
+        "app",
+        "passed",
+        ("cd",),
+    )
+    (job,) = receipt.job
+    assert (job.name, job.outcome, FrozenList(job.receipts)) == (
+        "chain",
+        "failed",
+        (),
+    )
 
 
 def test_the_document_and_the_page_hold_the_same_sections(

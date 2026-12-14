@@ -1,9 +1,15 @@
-import json
-from contextlib import nullcontext
+from json import dumps
+from os import environ, pathsep
 from pathlib import Path
+from sys import executable
+from typing import Final
 lazy from collections.abc import Callable, Mapping, Sequence
 
 import pytest
+from checks.runtime.process import ProcessResult, run
+from std.collections import FrozenList, FrozenOrderedDict
+
+from sm_tools.ci.core.replay_data import INSTALLED, Pins, stamp
 from sm_tools.ci.core.steps import (
     GUARDS,
     REPLAY,
@@ -13,33 +19,40 @@ from sm_tools.ci.core.steps import (
     missing_checks,
     stale_caches,
 )
-from sm_tools.ci.shell import steps
+from sm_tools.ci.shell.replay_data import FILE_DIGESTS, file_digests, sha256
 from sm_tools.ci.shell.steps import artifacts, caches, unit_of
+from sm_tools.shell.process import timed
 
 
 def line(check: str, status: str, *, language: str = "python") -> str:
-    return json.dumps({
-        "record": "check",
-        "check": check,
-        "language": language,
-        "scope": ".",
-        "key": None,
-        "findings": [],
-        "status": status,
-    })
+    return dumps(
+        FrozenOrderedDict({
+            "record": "check",
+            "check": check,
+            "language": language,
+            "scope": ".",
+            "key": None,
+            "findings": (),
+            "status": status,
+        }),
+        default=dict,
+    )
 
 
 def terminal(status: str) -> str:
-    return json.dumps({"record": "run", "status": status, "errors": []})
+    return dumps(
+        FrozenOrderedDict({"record": "run", "status": status, "errors": ()}),
+        default=dict,
+    )
 
 
-PASSED = (
+PASSED: Final = (
     line("lint", "recorded"),
     terminal("passed"),
     line("format", "recorded", language="rust"),
     terminal("passed"),
 )
-UNPROVEN = (
+UNPROVEN: Final = (
     line("lint", "unproven"),
     line("format", "unproven"),
     terminal("failed"),
@@ -64,33 +77,59 @@ UNPROVEN = (
     ),
 )
 def test_verify_requires_complete_results_from_both_parts(
-    records: tuple[str, ...], status: int, expected: int | None
+    records: Sequence[str], status: int, expected: int | None
 ) -> None:
-    assert missing_checks(tuple(map(unit_of, records)), status=status) == expected
+    assert (
+        missing_checks(FrozenList(map(unit_of, records)), status=status)
+        == expected
+    )
+
+
+def command(
+    root: Path, instruction: str, variables: Mapping[str, str]
+) -> ProcessResult:
+    return run(
+        executable,
+        "-c",
+        f"""from sm_tools.ci.core.replay_data import Pins
+from sm_tools.ci.shell import steps
+raise SystemExit({instruction})
+""",
+        cwd=str(root),
+        env=FrozenOrderedDict({**environ, **variables}),
+    )
 
 
 def test_verify_does_not_publish_a_missing_count_for_truncated_results(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
 ) -> None:
-    def stream(
-        command: Sequence[str],
-        *,
-        cwd: Path | None = None,
-        env: Mapping[str, str] | None = None,
-        on_line: Callable[[str], None] | None = None,
-    ) -> int:
-        assert tuple(command) == tuple(checks_command("/s", "verify"))
-        assert on_line is not None
-        on_line(PASSED[0])
-        return 0
-
+    initialized = run("git", "init", "-q", cwd=str(tmp_path))
+    assert initialized.returncode == 0, initialized.stderr
     report = tmp_path / "output"
-    monkeypatch.setenv("GITHUB_OUTPUT", str(report))
-    monkeypatch.setenv("STANDARDS", "/s")
-    monkeypatch.setattr(steps, "build_lock", lambda _: nullcontext())
-    monkeypatch.setattr(steps, "check_environment", dict)
-    monkeypatch.setattr(steps, "stream_checks", stream)
-    assert steps.verify() == 2
+    first, *_ = PASSED
+    invoked = tmp_path / "invoked"
+    fake_uv = tmp_path / "uv"
+    _ = fake_uv.write_text(
+        f"""#!/bin/sh
+[ "$*" = 'run --frozen -q --all-packages --project /s/checks python -I -m checks verify' ] || exit 99
+printf '%s\n' '{first}'
+touch '{invoked}'
+""",
+        encoding="utf-8",
+    )
+    fake_uv.chmod(0o755)
+    done = command(
+        tmp_path,
+        "steps.verify()",
+        FrozenOrderedDict({
+            "GITHUB_OUTPUT": str(report),
+            "STANDARDS": "/s",
+            "GH_TOKEN": "fixture",
+            "PATH": pathsep.join((str(tmp_path), environ.get("PATH", ""))),
+        }),
+    )
+    assert done.returncode == 2, done.stderr
+    assert invoked.exists()
     assert not report.exists()
 
 
@@ -108,99 +147,183 @@ def test_commands_use_the_current_standards_cli() -> None:
         "-m",
         "checks",
     )
-    assert tuple(checks_command("/s", "run")) == (*prefix, "run")
-    assert tuple(checks_command("/s", "verify")) == (*prefix, "verify")
+    assert FrozenList(checks_command("/s", "run")) == (*prefix, "run")
+    assert FrozenList(checks_command("/s", "verify")) == (*prefix, "verify")
 
 
-def test_required_checks_repeat_with_verified_inputs(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+def required_environment(
+    root: Path, install: Path
+) -> FrozenOrderedDict[str, str]:
+    return FrozenOrderedDict({
+        "PATH": pathsep.join((str(root), environ.get("PATH", ""))),
+        "SM_REPLAY_DATA": str(install),
+        "SM_REPLAY_BIN": "stale-binary",
+        "DUPLICATION_BASE": "origin/main",
+    })
+
+
+def write_executable(path: Path, text: str) -> None:
+    _ = path.write_text(text, encoding="utf-8")
+    path.chmod(0o755)
+
+
+def test_environment_without_a_ci_token_bounds_the_gh_probe(
+    tmp_path: Path,
 ) -> None:
-    calls: list[tuple[str, ...]] = []
+    called = tmp_path / "called"
+    write_executable(
+        tmp_path / "gh",
+        f"""#!/bin/sh
+[ "$*" = 'auth token' ] || exit 99
+touch '{called}'
+exec sleep 10
+""",
+    )
+    probe = """
+from os import environ
+from sm_tools.ci.shell.steps import check_environment
 
-    def run(*command: str, env: Mapping[str, str] | None = None) -> int:
-        if (
-            command[: len(TOOLS)] == tuple(TOOLS)
-            and command[len(TOOLS)] == "run"
-        ):
-            assert env is not None
-            assert env["SM_REPLAY_DATA"] == str(tmp_path)
-            assert "SM_REPLAY_BIN" not in env
-        calls.append(command)
-        return 0
+environ.pop("GH_TOKEN", None)
+environ.pop("GITHUB_TOKEN", None)
+environment = check_environment(token_timeout=0.1)
+assert "GH_TOKEN" not in environment
+assert "GITHUB_TOKEN" not in environment
+"""
+    done = timed(
+        executable,
+        "-c",
+        probe,
+        timeout=5,
+        env=FrozenOrderedDict({
+            "PATH": pathsep.join((str(tmp_path), environ.get("PATH", "")))
+        }),
+    )
+    assert done.returncode == 0, done.stderr
+    assert called.exists()
 
-    monkeypatch.setenv("SM_REPLAY_DATA", str(tmp_path))
-    monkeypatch.setenv("SM_REPLAY_BIN", "stale-binary")
-    monkeypatch.setattr(steps, "nextest_ready", lambda *_: True)
-    monkeypatch.setattr(steps, "build_lock", lambda _: nullcontext())
-    monkeypatch.setattr(steps, "verified_inputs", lambda _: None)
-    monkeypatch.setattr(steps, "streamed", run)
-    expected = [
-        *((*TOOLS, name, "origin/main") for name in GUARDS),
-        *((*TOOLS, "run", *arguments) for arguments in REPLAY),
-    ]
-    assert steps.required("/s", nightly=False) == 0
-    assert steps.required("/s", nightly=False) == 0
-    assert calls == expected * 2
+
+def toy_install(install: Path) -> Pins:
+    for name in ("cache", "native"):
+        folder = install / name
+        folder.mkdir(parents=True)
+        _ = (folder / "example").write_text("fixture", encoding="utf-8")
+    rom = install / "sm.smc"
+    _ = rom.write_bytes(b"fixture ROM")
+    manifest = install / FILE_DIGESTS
+    _ = manifest.write_text(file_digests(install), encoding="utf-8")
+    pins = Pins(rom=sha256(rom), asset="f" * 64, files=sha256(manifest))
+    _ = (install / INSTALLED).write_text(stamp(pins), encoding="utf-8")
+    return pins
+
+
+def test_required_checks_repeat_with_verified_inputs(tmp_path: Path) -> None:
+    initialized = run("git", "init", "-q", cwd=str(tmp_path))
+    assert initialized.returncode == 0, initialized.stderr
+    _ = (tmp_path / "tools.env").write_text("NEXTEST=1.2.3\n", encoding="utf-8")
+    write_executable(
+        tmp_path / "cargo", "#!/bin/sh\necho 'cargo-nextest 1.2.3'\n"
+    )
+    install = tmp_path / "installed"
+    pins = toy_install(install)
+    log = tmp_path / "calls"
+    write_executable(
+        tmp_path / "uv",
+        f"""#!/bin/sh
+if [ "$5" = run ]; then
+    [ "$SM_REPLAY_DATA" = '{install}' ] || exit 91
+    [ -z "${{SM_REPLAY_BIN+x}}" ] || exit 92
+fi
+printf '%s\n' "uv $*" >> '{log}'
+""",
+    )
+    expected = (
+        *(" ".join((*TOOLS, name, "origin/main")) for name in GUARDS),
+        *(" ".join((*TOOLS, "run", *arguments)) for arguments in REPLAY),
+    )
+    variables = required_environment(tmp_path, install)
+    instruction = (
+        f"steps.required({str(tmp_path)!r}, nightly=False, pins={pins!r})"
+    )
+    for _ in range(2):
+        done = command(tmp_path, instruction, variables)
+        assert done.returncode == 0, done.stderr
+    assert (
+        FrozenList(log.read_text(encoding="utf-8").splitlines()) == expected * 2
+    )
 
 
 def test_required_checks_stop_before_running_with_missing_inputs(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
 ) -> None:
-    monkeypatch.setattr(steps, "verified_inputs", lambda _: "fixture missing")
-    monkeypatch.setattr(
-        steps, "streamed", lambda *_: pytest.fail("ran a check")
+    log = tmp_path / "started"
+    for tool in ("cargo", "uv"):
+        write_executable(tmp_path / tool, f"#!/bin/sh\ntouch '{log}'\n")
+    install = tmp_path / "missing"
+    done = command(
+        tmp_path,
+        f"steps.required({str(tmp_path)!r}, nightly=False)",
+        required_environment(tmp_path, install),
     )
-    assert steps.required("/s", nightly=False) == 3
-    assert "fixture missing" in capsys.readouterr().err
+    assert done.returncode == 3
+    assert not log.exists()
 
 
-def listed(*entries: tuple[int, str, str]) -> bytes:
-    return json.dumps([
-        {"id": number, "key": key, "createdAt": created}
-        for number, key, created in entries
-    ]).encode()
+def cache(
+    number: int, key: str, created: str
+) -> FrozenOrderedDict[str, object]:
+    return FrozenOrderedDict({"id": number, "key": key, "createdAt": created})
+
+
+def listed(*entries: FrozenOrderedDict[str, object]) -> bytes:
+    return dumps(entries, default=dict).encode()
 
 
 def test_stale_caches_are_those_created_before_the_saved_one() -> None:
     listing = listed(
-        (3, "cargo-checks-new", "2026-12-06T10:00:00Z"),
-        (2, "cargo-checks-old", "2026-12-05T10:00:00Z"),
-        (1, "cargo-checks-older", "2026-12-04T10:00:00Z"),
+        cache(3, "cargo-checks-new", "2026-12-06T10:00:00Z"),
+        cache(2, "cargo-checks-old", "2026-12-05T10:00:00Z"),
+        cache(1, "cargo-checks-older", "2026-12-04T10:00:00Z"),
     )
-    assert tuple(stale_caches(caches(listing), "cargo-checks-new")) == (2, 1)
-    assert tuple(stale_caches(caches(listing), "cargo-checks-old")) == (1,)
+    assert FrozenList(stale_caches(caches(listing), "cargo-checks-new")) == (
+        2,
+        1,
+    )
+    assert FrozenList(stale_caches(caches(listing), "cargo-checks-old")) == (1,)
 
 
 def test_no_caches_are_stale_without_the_saved_key() -> None:
-    listing = listed((1, "cargo-checks-old", "2026-12-04T10:00:00Z"))
+    listing = listed(cache(1, "cargo-checks-old", "2026-12-04T10:00:00Z"))
     assert not stale_caches(caches(listing), "cargo-checks-missing")
 
 
 def artifact(
     number: int, branch: str | None, *, expired: bool = False
-) -> dict[str, object]:
-    return {
+) -> FrozenOrderedDict[str, object]:
+    return FrozenOrderedDict({
         "id": number,
         "expired": expired,
-        "workflow_run": {"head_branch": branch},
-    }
+        "workflow_run": FrozenOrderedDict({"head_branch": branch}),
+    })
 
 
 def test_latest_receipts_is_mains_first_unexpired_artifact() -> None:
-    listing = json.dumps({
-        "total_count": 3,
-        "artifacts": [
-            artifact(5, "feature"),
-            artifact(4, "main", expired=True),
-            artifact(3, "main"),
-            artifact(2, "main"),
-        ],
-    }).encode()
+    listing = dumps(
+        FrozenOrderedDict({
+            "total_count": 3,
+            "artifacts": FrozenList((
+                artifact(5, "feature"),
+                artifact(4, "main", expired=True),
+                artifact(3, "main"),
+                artifact(2, "main"),
+            )),
+        }),
+        default=dict,
+    ).encode()
     assert latest_receipts(artifacts(listing)) == 3
     assert latest_receipts(artifacts(b'{"artifacts": []}')) is None
 
 
-@pytest.mark.parametrize("decode", [artifacts, caches])
+@pytest.mark.parametrize("decode", (artifacts, caches))
 def test_malformed_github_listing_exits_cleanly(
     decode: Callable[[bytes], object],
 ) -> None:

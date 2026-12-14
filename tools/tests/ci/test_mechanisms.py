@@ -69,7 +69,9 @@ def check(
         if spec is not None
         else FrozenOrderedDict()
     )
-    return findings(FrozenOrderedSet(declared), text, LIST, specs)
+    return findings(
+        FrozenOrderedSet(declared), text=text, at_base=LIST, specs=specs
+    )
 
 
 def test_the_types_root_declares_its_top_level_modules_without_tests() -> None:

@@ -8,8 +8,8 @@ from hypothesis import given
 from hypothesis.strategies import integers
 from std.collections import FrozenList, FrozenOrderedDict
 
-from sm_tools.ci.core.trend import FIGURES_REF as NOTES
 from sm_tools.ci.core.trend import (
+    FIGURES_REF,
     GAP,
     LEVELS,
     NO_FIGURES,
@@ -77,17 +77,21 @@ def test_a_planted_note_on_one_of_three_commits_leaves_two_gaps(
 ) -> None:
     repo, (first, second, third) = three_commits
     figures = Figures(5, 3, 40)
-    _ = output(repo, "notes", f"--ref={NOTES}", "add", "-m", "rust lint a", first)
+    _ = output(
+        repo, "notes", f"--ref={FIGURES_REF}", "add", "-m", "rust lint a", first
+    )
     _ = output(
         repo,
         "notes",
-        f"--ref={NOTES}",
+        f"--ref={FIGURES_REF}",
         "append",
         "-m",
         figures_line(figures),
         first,
     )
-    _ = output(repo, "notes", f"--ref={NOTES}", "add", "-m", "rust lint b", third)
+    _ = output(
+        repo, "notes", f"--ref={FIGURES_REF}", "add", "-m", "rust lint b", third
+    )
 
     points = main_history(repo, "HEAD")
 
@@ -141,7 +145,7 @@ def test_the_trend_shows_only_the_latest_commits() -> None:
 
 
 def test_an_unknown_value_list_is_all_gaps() -> None:
-    assert sparkline([None, None]) == GAP * 2
+    assert sparkline((None, None)) == GAP * 2
 
 
 def test_the_repository_measures_its_own_figures() -> None:
