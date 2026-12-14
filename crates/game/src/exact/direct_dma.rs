@@ -9,6 +9,17 @@ pub struct PendingWrite {
     pub value: u8,
 }
 
+impl PendingWrite {
+    const fn into_word(self, word: u16) -> u16 {
+        let [lo, hi] = word.to_le_bytes();
+        u16::from_le_bytes(if self.offset & 1 == 0 {
+            [self.value, hi]
+        } else {
+            [lo, self.value]
+        })
+    }
+}
+
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Transfer {
     pub source: BusAddress,
@@ -82,7 +93,11 @@ impl Transfer {
             });
             self.accepted = self.accepted.saturating_add(1);
         }
-        self.selected = selected.then(|| self.source.advanced(self.accepted));
+        self.selected = if selected {
+            Some(self.source.advanced(self.accepted))
+        } else {
+            None
+        };
         Ok(())
     }
 
@@ -105,18 +120,14 @@ impl Transfer {
     }
 
     fn write_pending(&mut self, memory: &mut [u16]) {
-        if let Some(write) = self.pending.take() {
-            let word = usize::from(self.destination.0.wrapping_add(write.offset / 2) & 0x7fff);
-            if let Some(slot) = memory.get_mut(word) {
-                let [lo, hi] = slot.to_le_bytes();
-                *slot = u16::from_le_bytes(if write.offset & 1 == 0 {
-                    [write.value, hi]
-                } else {
-                    [lo, write.value]
-                });
-            }
-            self.committed = self.committed.saturating_add(1);
+        let Some(write) = self.pending.take() else {
+            return;
+        };
+        let word = usize::from(self.destination.0.wrapping_add(write.offset / 2) & 0x7fff);
+        if let Some(slot) = memory.get_mut(word) {
+            *slot = write.into_word(*slot);
         }
+        self.committed = self.committed.saturating_add(1);
     }
 
     #[must_use]
@@ -124,13 +135,17 @@ impl Transfer {
         VramWord(self.destination.0.wrapping_add(self.committed / 2) & 0x7fff)
     }
 
-    pub fn project_channel(&self, channel: &mut DmaChannel) {
+    const fn next_source(&self) -> BusAddress {
+        let Some(read) = self.selected else {
+            return self.source.advanced(self.accepted);
+        };
+        read.advanced(1)
+    }
+
+    pub const fn project_channel(&self, channel: &mut DmaChannel) {
         channel.control = DmaControl::TO_TWO_REGISTERS;
         channel.destination = BBusRegister::VramData;
-        let next = self.selected.map_or_else(
-            || self.source.advanced(self.accepted),
-            |read| read.advanced(1),
-        );
+        let next = self.next_source();
         channel.source = next.offset;
         channel.source_bank = next.bank;
         channel.count = self.length.saturating_sub(self.accepted);

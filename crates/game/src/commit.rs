@@ -90,10 +90,11 @@ impl Video {
         let uploads = transfers
             .into_iter()
             .flat_map(|(to, strips)| to.into_iter().zip(strips));
-        for (to, strip) in uploads.filter_map(|(to, strip)| strip.map(|strip| (to, strip))) {
-            let Some(bytes) = art.uploads.get(&strip) else {
-                continue;
-            };
+        let defined = uploads.filter_map(|(to, strip)| {
+            let strip = strip?;
+            Some((to, strip, art.uploads.get(&strip)?))
+        });
+        for (to, strip, bytes) in defined {
             channel.select_vram();
             write_words(&mut self.memory.vram, to, 1, words(bytes));
             channel.transferred(strip.from.into(), bytes.len());

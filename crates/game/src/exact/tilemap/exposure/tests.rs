@@ -167,13 +167,13 @@ fn look(first: u16) -> BlockLook {
     }
 }
 
-fn exposed(layer: LevelLayer, line: BlockLine, x: u16, y: u16, gap: u16) -> LevelUploads {
+fn exposed(layer: LevelLayer, line: BlockLine, background: BlockPoint, gap: u16) -> LevelUploads {
     let mut uploads = LevelUploads::default();
     let exposure = LayerExposure {
         layer,
         line,
         level: BlockPoint::default(),
-        background: BlockPoint { x, y },
+        background,
     };
     let looks = (0..line.blocks()).map(|step| look(step.wrapping_mul(4)));
     expose(&mut uploads, &exposure, VramWord(gap), looks);
@@ -182,7 +182,12 @@ fn exposed(layer: LevelLayer, line: BlockLine, x: u16, y: u16, gap: u16) -> Leve
 
 #[test]
 fn a_column_on_the_second_screen_goes_down_it_whole() {
-    let uploads = exposed(LevelLayer::One, BlockLine::Column, 17, 0, 0);
+    let uploads = exposed(
+        LevelLayer::One,
+        BlockLine::Column,
+        BlockPoint { x: 17, y: 0 },
+        0,
+    );
     let column = uploads.bg1.column;
     assert_eq!(
         (column.first, column.wrapped),
@@ -206,9 +211,14 @@ fn a_column_on_the_second_screen_goes_down_it_whole() {
 
 #[test]
 fn a_column_below_the_screens_top_wraps_its_last_blocks_to_the_top() {
-    let column = exposed(LevelLayer::One, BlockLine::Column, 4, 3, 0)
-        .bg1
-        .column;
+    let column = exposed(
+        LevelLayer::One,
+        BlockLine::Column,
+        BlockPoint { x: 4, y: 3 },
+        0,
+    )
+    .bg1
+    .column;
     assert_eq!(
         (column.first, column.wrapped),
         (
@@ -226,7 +236,14 @@ fn a_column_below_the_screens_top_wraps_its_last_blocks_to_the_top() {
 
 #[test]
 fn a_row_runs_to_its_screens_end_and_wraps_to_the_other_screens_start() {
-    let row = exposed(LevelLayer::One, BlockLine::Row, 5, 16, 0).bg1.row;
+    let row = exposed(
+        LevelLayer::One,
+        BlockLine::Row,
+        BlockPoint { x: 5, y: 16 },
+        0,
+    )
+    .bg1
+    .row;
     assert_eq!(
         (row.first, row.wrapped),
         (
@@ -247,14 +264,26 @@ fn a_row_runs_to_its_screens_end_and_wraps_to_the_other_screens_start() {
 
 #[test]
 fn a_row_on_the_second_screen_wraps_to_the_first() {
-    let row = exposed(LevelLayer::One, BlockLine::Row, 0x13, 2, 0).bg1.row;
+    let row = exposed(
+        LevelLayer::One,
+        BlockLine::Row,
+        BlockPoint { x: 0x13, y: 2 },
+        0,
+    )
+    .bg1
+    .row;
     assert_eq!(row.first.to, VramWord(0x5400 + 2 * 0x40 + 3 * 2));
     assert_eq!(row.wrapped.to, VramWord(0x5000 + 2 * 0x40));
 }
 
 #[test]
 fn bg2s_lines_land_the_tilemap_gap_before_bg1s() {
-    let uploads = exposed(LevelLayer::Two, BlockLine::Column, 17, 1, 0x0800);
+    let uploads = exposed(
+        LevelLayer::Two,
+        BlockLine::Column,
+        BlockPoint { x: 17, y: 1 },
+        0x0800,
+    );
     assert_eq!(uploads.bg2.column.first.to, VramWord(0x4C00 + 0x40 + 2));
     assert_eq!(uploads.bg2.column.requests, UploadRequests(1));
     assert_eq!(uploads.bg1, LayerUploads::default());
@@ -262,7 +291,12 @@ fn bg2s_lines_land_the_tilemap_gap_before_bg1s() {
 
 #[test]
 fn a_second_line_before_the_nmi_counts_another_request() {
-    let mut uploads = exposed(LevelLayer::One, BlockLine::Row, 0, 0, 0);
+    let mut uploads = exposed(
+        LevelLayer::One,
+        BlockLine::Row,
+        BlockPoint { x: 0, y: 0 },
+        0,
+    );
     let exposure = LayerExposure {
         layer: LevelLayer::One,
         line: BlockLine::Row,

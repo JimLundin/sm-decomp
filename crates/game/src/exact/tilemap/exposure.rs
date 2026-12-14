@@ -189,42 +189,64 @@ impl<'a> Upload<'a> {
         }
     }
 
-    fn execute(&self, vram: &mut [u16], channel: &mut DmaChannel) {
-        channel.control = DmaControl::TO_TWO_REGISTERS;
-        channel.destination = BBusRegister::VramData;
-        self.part(vram, channel, 0, self.first);
-        channel.source = self.buffer.advanced(self.first.bytes).offset;
+    fn execute(&self, vram: &mut VramDma<'_>) {
+        vram.channel.control = DmaControl::TO_TWO_REGISTERS;
+        vram.channel.destination = BBusRegister::VramData;
+        self.part(vram, 0, self.first);
+        vram.channel.source = self.buffer.advanced(self.first.bytes).offset;
         if self.wrapped.bytes != 0 {
-            self.part(vram, channel, self.first.bytes, self.wrapped);
+            self.part(vram, self.first.bytes, self.wrapped);
         }
     }
 
     fn half_bytes(&self) -> u16 {
         let [half, _] = self.halves;
-        u16::try_from(half.len()).map_or(0, |words| words.wrapping_mul(WORD_BYTES))
+        let Ok(words) = u16::try_from(half.len()) else {
+            return 0;
+        };
+        words.wrapping_mul(WORD_BYTES)
     }
 
-    fn part(&self, vram: &mut [u16], channel: &mut DmaChannel, skip: u16, part: TilemapPart) {
+    fn part(&self, vram: &mut VramDma<'_>, skip: u16, part: TilemapPart) {
         let words = |bytes: u16| usize::from(bytes / WORD_BYTES);
-        for (index, half) in self.halves.iter().enumerate() {
-            let to = if index == 0 {
-                part.to
-            } else {
-                self.shape.second_half(part.to)
-            };
+        let halves = [
+            (part.to, self.buffer),
+            (
+                self.shape.second_half(part.to),
+                self.buffer.advanced(self.half_bytes()),
+            ),
+        ];
+        for (half, (to, from)) in self.halves.into_iter().zip(halves) {
             let entries = half
                 .iter()
                 .skip(words(skip))
                 .take(words(part.bytes))
                 .copied()
                 .map(crate::exact::art::cell_word);
-            write_words(vram, to, self.shape.step().words(), entries);
-            let half_start = if index == 0 {
-                self.buffer
-            } else {
-                self.buffer.advanced(self.half_bytes())
-            };
-            channel.transferred(half_start.advanced(skip), usize::from(part.bytes));
+            write_words(vram.words, to, self.shape.step().words(), entries);
+            vram.channel
+                .transferred(from.advanced(skip), usize::from(part.bytes));
+        }
+    }
+}
+
+struct VramDma<'a> {
+    words: &'a mut [u16],
+    channel: &'a mut DmaChannel,
+}
+
+impl VramDma<'_> {
+    fn commit_column(&mut self, column: &mut ColumnUpload, offset: u16) {
+        if column.requests.pending() {
+            column.requests = column.requests.served();
+            Upload::column(column, offset).execute(self);
+        }
+    }
+
+    fn commit_row(&mut self, row: &mut RowUpload, offset: u16) {
+        if row.requests.pending() {
+            row.requests = row.requests.served();
+            Upload::row(row, offset).execute(self);
         }
     }
 }
@@ -233,20 +255,17 @@ pub fn commit_exposures(video: &mut Video) {
     let Some(channel) = video.dma.get_mut(VRAM_CHANNEL) else {
         return;
     };
-    let vram = &mut video.memory.vram;
+    let mut vram = VramDma {
+        words: &mut video.memory.vram,
+        channel,
+    };
     let level = &mut video.batch.level;
     let layers = [0, BG2_BUFFER_OFFSET];
     for (uploads, offset) in [&mut level.bg1, &mut level.bg2].into_iter().zip(layers) {
-        if uploads.column.requests.pending() {
-            uploads.column.requests = uploads.column.requests.served();
-            Upload::column(&uploads.column, offset).execute(vram, channel);
-        }
+        vram.commit_column(&mut uploads.column, offset);
     }
     for (uploads, offset) in [&mut level.bg1, &mut level.bg2].into_iter().zip(layers) {
-        if uploads.row.requests.pending() {
-            uploads.row.requests = uploads.row.requests.served();
-            Upload::row(&uploads.row, offset).execute(vram, channel);
-        }
+        vram.commit_row(&mut uploads.row, offset);
     }
 }
 
