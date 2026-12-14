@@ -1,12 +1,25 @@
 use std::collections::BTreeMap;
 
 use serde::Deserialize;
-use shared_random::{RandomNumber, RandomSequence, advance_random};
+use shared_random::{RandomNumber, RandomSequence, advance_random, work_start_draw};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Vectors {
     vector: Vec<Vector>,
+    passage_work: Vec<PassageWork>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PassageWork {
+    id: String,
+    source: Source,
+    entries: Vec<String>,
+    before: RandomSequence,
+    work_begun: bool,
+    after: RandomSequence,
+    continues: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -28,9 +41,39 @@ enum Source {
     Constructed,
 }
 
+fn all_vectors() -> Result<Vectors, Box<dyn std::error::Error>> {
+    Ok(toml::from_str(&vector_file::read("shared-random")?)?)
+}
+
 fn vectors() -> Result<Vec<Vector>, Box<dyn std::error::Error>> {
-    let vectors: Vectors = toml::from_str(&vector_file::read("shared-random")?)?;
-    Ok(vectors.vector)
+    Ok(all_vectors()?.vector)
+}
+
+#[test]
+fn passage_work_frames() -> Result<(), Box<dyn std::error::Error>> {
+    let mut completed = BTreeMap::<String, RandomSequence>::new();
+    for work in all_vectors()?.passage_work {
+        let id = &work.id;
+        assert!(!work.entries.is_empty(), "{id} has no entries");
+        assert_eq!(work.source, Source::Constructed, "{id}: source");
+        if let Some(previous) = &work.continues {
+            let saved = completed
+                .get(previous)
+                .ok_or_else(|| format!("{id}: continuation {previous} has not completed"))?;
+            assert_eq!(*saved, work.before, "{id}: before continues {previous}");
+        }
+        let mut sequence: RandomSequence = toml::from_str(&toml::to_string(&work.before)?)?;
+        if work.work_begun {
+            let drawn = work_start_draw(&mut sequence);
+            assert_eq!(drawn, sequence.number, "{id}: drawn");
+        }
+        assert_eq!(sequence, work.after, "{id}: after");
+        assert!(
+            completed.insert(work.id, sequence).is_none(),
+            "duplicate vector ID"
+        );
+    }
+    Ok(())
 }
 
 #[test]

@@ -32,3 +32,7 @@ pub fn advance_random(sequence: &mut RandomSequence) -> RandomNumber {
     sequence.number = RandomNumber(u16::from_le_bytes([low, high]));
     sequence.number
 }
+
+pub fn work_start_draw(sequence: &mut RandomSequence) -> RandomNumber {
+    advance_random(sequence)
+}
