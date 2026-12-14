@@ -77,244 +77,200 @@ pub(super) struct CorpusRequest {
     pub lean: bool,
     pub cache: Option<PathBuf>,
 }
+type Options<'a> = std::slice::Iter<'a, String>;
+
+fn required<'a>(options: &mut Options<'a>, usage: &str) -> Result<&'a str, RequestError> {
+    options
+        .next()
+        .map(String::as_str)
+        .ok_or_else(|| RequestError::Invalid(usage.to_owned()))
+}
+
+fn number<T: std::str::FromStr>(options: &mut Options<'_>, usage: &str) -> Result<T, RequestError> {
+    required(options, usage)?
+        .parse()
+        .map_err(|_| RequestError::Invalid(usage.to_owned()))
+}
+
+fn paths(options: &mut Options<'_>, usage: &str) -> Result<(PathBuf, PathBuf), RequestError> {
+    let first = required(options, usage)?;
+    let second = required(options, usage)?;
+    Ok((first.into(), second.into()))
+}
+
+fn movie_start(options: &mut Options<'_>) -> Result<MovieStart, RequestError> {
+    let state = required(options, "--from STATE FRAME")?.into();
+    let frame = number(options, "--from STATE FRAME")?;
+    Ok(MovieStart::Saved { state, frame })
+}
+
+fn ladder_cut(options: &mut Options<'_>) -> Result<(u64, PathBuf), RequestError> {
+    let every = number(options, "--ladder N DIR")?;
+    let directory = required(options, "--ladder N DIR")?.into();
+    if every == 0 {
+        return Err(RequestError::Invalid(
+            "--ladder N DIR: N is at least 1".to_owned(),
+        ));
+    }
+    Ok((every, directory))
+}
+
+fn trace_cut(options: &mut Options<'_>) -> Result<(usize, usize, Vec<u32>), RequestError> {
+    const USAGE: &str = "--trace FROM TO PC,...";
+    let from = number(options, USAGE)?;
+    let to = number(options, USAGE)?;
+    let pcs = required(options, USAGE)?
+        .split(',')
+        .map(|pc| {
+            u32::from_str_radix(pc, 16).map_err(|_| RequestError::Invalid(format!("--trace: {pc}")))
+        })
+        .collect::<Result<_, _>>()?;
+    Ok((from, to, pcs))
+}
+
 impl MovieRequest {
     pub(super) fn parse(arguments: &[String]) -> Result<Self, RequestError> {
         let [rom, inputs, rest @ ..] = arguments else {
-            return Err(RequestError::Invalid("movie ROM INPUTS [--frames N] [--seeds TABLE DIR] [--ranges] [--lag-log LOG] [--watch FROM EVERY] [--trace FROM TO PC,...] [--positions-only] [--streams] [--ppu] [--native-seeds TABLE DIR]... [--no-memories] [--from STATE FRAME] [--ladder N DIR] [--from-ladder DIR]".to_string()));
+            return Err(RequestError::Invalid("movie ROM INPUTS [--frames N] [--seeds TABLE DIR] [--ranges] [--lag-log LOG] [--watch FROM EVERY] [--trace FROM TO PC,...] [--positions-only] [--streams] [--ppu] [--native-seeds TABLE DIR]... [--no-memories] [--from STATE FRAME] [--ladder N DIR] [--from-ladder DIR]".to_owned()));
         };
-        let mut frames = None;
-        let mut seeds: Option<(PathBuf, PathBuf)> = None;
-        let mut streams: Option<Streams> = None;
-        let mut ranges = false;
-        let mut lag_log: Option<PathBuf> = None;
-        let mut watch: Option<(usize, usize)> = None;
-        let mut trace: Option<(usize, usize, Vec<u32>)> = None;
-        let mut positions_only = false;
-        let mut native: Vec<(PathBuf, PathBuf)> = Vec::new();
-        let mut memories = true;
-        let mut start = MovieStart::PowerOn;
-        let mut cutting: Option<(u64, PathBuf)> = None;
-        let mut from_ladder: Option<PathBuf> = None;
-        let mut options = rest.iter();
-        while let Some(option) = options.next() {
-            match option.as_str() {
-                "--frames" => {
-                    frames = Some(
-                        options
-                            .next()
-                            .and_then(|value| value.parse().ok())
-                            .ok_or_else(|| RequestError::Invalid("--frames N".to_string()))?,
-                    );
-                }
-                "--seeds" => {
-                    let (Some(table), Some(directory)) = (options.next(), options.next()) else {
-                        return Err(RequestError::Invalid("--seeds TABLE DIR".to_string()));
-                    };
-                    seeds = Some((PathBuf::from(table), PathBuf::from(directory)));
-                }
-                "--native-seeds" => {
-                    let (Some(table), Some(directory)) = (options.next(), options.next()) else {
-                        return Err(RequestError::Invalid(
-                            "--native-seeds TABLE DIR".to_string(),
-                        ));
-                    };
-                    native.push((PathBuf::from(table), PathBuf::from(directory)));
-                }
-                "--from" => {
-                    let (Some(state), Some(frame)) = (options.next(), options.next()) else {
-                        return Err(RequestError::Invalid("--from STATE FRAME".to_string()));
-                    };
-                    let frame = frame
-                        .parse()
-                        .map_err(|_| RequestError::Invalid("--from STATE FRAME".to_string()))?;
-                    start = MovieStart::Saved {
-                        state: PathBuf::from(state),
-                        frame,
-                    };
-                }
-                "--ladder" => {
-                    let (Some(every), Some(directory)) = (
-                        options.next().and_then(|every| every.parse().ok()),
-                        options.next(),
-                    ) else {
-                        return Err(RequestError::Invalid("--ladder N DIR".to_string()));
-                    };
-                    if every == 0 {
-                        return Err(RequestError::Invalid(
-                            "--ladder N DIR: N is at least 1".to_string(),
-                        ));
-                    }
-                    cutting = Some((every, PathBuf::from(directory)));
-                }
-                "--from-ladder" => {
-                    from_ladder =
-                        Some(PathBuf::from(options.next().ok_or_else(|| {
-                            RequestError::Invalid("--from-ladder DIR".to_string())
-                        })?));
-                }
-                "--streams" => streams = Some(Streams::PpuAndApuLog),
-                "--ppu" => {
-                    streams.get_or_insert(Streams::Ppu);
-                }
-                "--no-memories" => memories = false,
-                "--ranges" => ranges = true,
-                "--positions-only" => positions_only = true,
-                "--watch" => {
-                    let mut number = || {
-                        options
-                            .next()
-                            .and_then(|value| value.parse().ok())
-                            .ok_or_else(|| RequestError::Invalid("--watch FROM EVERY".to_string()))
-                    };
-                    watch = Some((number()?, number()?));
-                }
-                "--trace" => {
-                    let mut number = || {
-                        options
-                            .next()
-                            .and_then(|text| text.parse().ok())
-                            .ok_or_else(|| {
-                                RequestError::Invalid("--trace FROM TO PC,...".to_string())
-                            })
-                    };
-                    let (from, to) = (number()?, number()?);
-                    let pcs = options
-                        .next()
-                        .ok_or_else(|| RequestError::Invalid("--trace FROM TO PC,...".to_string()))?
-                        .split(',')
-                        .map(|pc| {
-                            u32::from_str_radix(pc, 16)
-                                .map_err(|_| RequestError::Invalid(format!("--trace: {pc}")))
-                        })
-                        .collect::<Result<Vec<_>, _>>()?;
-                    trace = Some((from, to, pcs));
-                }
-                "--lag-log" => {
-                    lag_log =
-                        Some(PathBuf::from(options.next().ok_or_else(|| {
-                            RequestError::Invalid("--lag-log LOG".to_string())
-                        })?));
-                }
-                other => return Err(RequestError::Invalid(format!("unknown option {other}"))),
-            }
-        }
-        if from_ladder.is_some() && native.is_empty() {
-            return Err(RequestError::Compatibility);
-        }
-        Ok(Self {
+        let mut request = Self {
             rom: rom.into(),
             inputs: inputs.into(),
-            frames,
-            seeds,
-            streams,
-            ranges,
-            lag_log,
-            watch,
-            trace,
-            positions_only,
-            native,
-            memories,
-            start,
-            cutting,
-            from_ladder,
-        })
+            frames: None,
+            seeds: None,
+            streams: None,
+            ranges: false,
+            lag_log: None,
+            watch: None,
+            trace: None,
+            positions_only: false,
+            native: Vec::new(),
+            memories: true,
+            start: MovieStart::PowerOn,
+            cutting: None,
+            from_ladder: None,
+        };
+        let mut options = rest.iter();
+        while let Some(option) = options.next() {
+            request.option(option, &mut options)?;
+        }
+        if request.from_ladder.is_some() && request.native.is_empty() {
+            return Err(RequestError::Compatibility);
+        }
+        Ok(request)
+    }
+
+    fn option(&mut self, option: &str, options: &mut Options<'_>) -> Result<(), RequestError> {
+        match option {
+            "--frames" => self.frames = Some(number(options, "--frames N")?),
+            "--seeds" => self.seeds = Some(paths(options, "--seeds TABLE DIR")?),
+            "--native-seeds" => self
+                .native
+                .push(paths(options, "--native-seeds TABLE DIR")?),
+            "--from" => self.start = movie_start(options)?,
+            "--ladder" => self.cutting = Some(ladder_cut(options)?),
+            "--from-ladder" => {
+                self.from_ladder = Some(required(options, "--from-ladder DIR")?.into())
+            }
+            "--streams" => self.streams = Some(Streams::PpuAndApuLog),
+            "--ppu" => {
+                self.streams.get_or_insert(Streams::Ppu);
+            }
+            "--no-memories" => self.memories = false,
+            "--ranges" => self.ranges = true,
+            "--positions-only" => self.positions_only = true,
+            "--watch" => {
+                const USAGE: &str = "--watch FROM EVERY";
+                self.watch = Some((number(options, USAGE)?, number(options, USAGE)?));
+            }
+            "--trace" => self.trace = Some(trace_cut(options)?),
+            "--lag-log" => self.lag_log = Some(required(options, "--lag-log LOG")?.into()),
+            other => return Err(RequestError::Invalid(format!("unknown option {other}"))),
+        }
+        Ok(())
     }
 }
+
+fn shard_option(options: &mut Options<'_>) -> Result<Shard, RequestError> {
+    let usage = "--shard I/N";
+    let (index, count) = required(options, usage)?
+        .split_once('/')
+        .ok_or_else(|| RequestError::Invalid(usage.to_owned()))?;
+    Shard::new(
+        index.parse().map_err(|_| RequestError::Shard)?,
+        count.parse().map_err(|_| RequestError::Shard)?,
+    )
+}
+
+fn watched_words(list: &str, watched: &mut Vec<usize>) -> Result<(), RequestError> {
+    for address in list.split(',') {
+        let offset = usize::from_str_radix(address.trim_start_matches('$'), 16)
+            .ok()
+            .filter(|&offset| offset < 0x1_ffff)
+            .ok_or_else(|| RequestError::Invalid(format!("--watch-words: {address}")))?;
+        watched.push(offset);
+    }
+    Ok(())
+}
+
+fn watched_pcs(list: &str, watched: &mut Vec<u32>) -> Result<(), RequestError> {
+    for address in list.split(',') {
+        let pc = u32::from_str_radix(
+            address.trim_start_matches('$').replace(':', "").as_str(),
+            16,
+        )
+        .ok()
+        .filter(|&pc| pc <= 0xff_ffff)
+        .ok_or_else(|| RequestError::Invalid(format!("--watch-pcs: {address}")))?;
+        watched.push(pc);
+    }
+    Ok(())
+}
+
 impl CorpusRequest {
     pub(super) fn parse(arguments: &[String]) -> Result<Self, RequestError> {
         let [rom, lock, bundle, rest @ ..] = arguments else {
-            return Err(RequestError::Invalid("corpus ROM LOCK BUNDLE [--only ID]... [--shard I/N] [--limit N] [--watch-words ADDR,...] [--watch-pcs ADDR,...] [--no-memories] [--cache DIR]".to_string()));
+            return Err(RequestError::Invalid("corpus ROM LOCK BUNDLE [--only ID]... [--shard I/N] [--limit N] [--watch-words ADDR,...] [--watch-pcs ADDR,...] [--no-memories] [--cache DIR]".to_owned()));
         };
-        let mut only = Vec::new();
-        let mut limit = usize::MAX;
-        let mut shard = Shard::default();
-        let mut watched: Vec<usize> = Vec::new();
-        let mut watched_pcs: Vec<u32> = Vec::new();
-        let mut lean = false;
-        let mut cache: Option<PathBuf> = None;
-        let mut options = rest.iter();
-        while let Some(option) = options.next() {
-            match option.as_str() {
-                "--only" => only.push(
-                    options
-                        .next()
-                        .ok_or_else(|| RequestError::Invalid("--only ID".to_string()))?
-                        .clone(),
-                ),
-                "--shard" => {
-                    let text = options
-                        .next()
-                        .ok_or_else(|| RequestError::Invalid("--shard I/N".to_string()))?;
-                    let (index, count) = text
-                        .split_once('/')
-                        .ok_or_else(|| RequestError::Invalid("--shard I/N".to_string()))?;
-                    shard = Shard::new(
-                        index.parse().map_err(|_| RequestError::Shard)?,
-                        count.parse().map_err(|_| RequestError::Shard)?,
-                    )?;
-                }
-                "--watch-words" => {
-                    let list = options.next().ok_or_else(|| {
-                        RequestError::Invalid("--watch-words ADDR,...".to_string())
-                    })?;
-                    for address in list.split(',') {
-                        let offset = usize::from_str_radix(address.trim_start_matches('$'), 16)
-                            .ok()
-                            .filter(|&offset| offset < 0x1_ffff)
-                            .ok_or_else(|| {
-                                RequestError::Invalid(format!("--watch-words: {address}"))
-                            })?;
-                        watched.push(offset);
-                    }
-                }
-                "--watch-pcs" => {
-                    let list = options
-                        .next()
-                        .ok_or_else(|| RequestError::Invalid("--watch-pcs ADDR,...".to_string()))?;
-                    for address in list.split(',') {
-                        watched_pcs.push(
-                            u32::from_str_radix(
-                                address.trim_start_matches('$').replace(':', "").as_str(),
-                                16,
-                            )
-                            .ok()
-                            .filter(|&pc| pc <= 0xff_ffff)
-                            .ok_or_else(|| {
-                                RequestError::Invalid(format!("--watch-pcs: {address}"))
-                            })?,
-                        );
-                    }
-                }
-                "--limit" => {
-                    limit = options
-                        .next()
-                        .and_then(|value| value.parse().ok())
-                        .ok_or_else(|| RequestError::Invalid("--limit N".to_string()))?;
-                }
-                "--no-memories" => lean = true,
-                "--cache" => {
-                    cache =
-                        Some(PathBuf::from(options.next().ok_or_else(|| {
-                            RequestError::Invalid("--cache DIR".to_string())
-                        })?));
-                }
-                other => return Err(RequestError::Invalid(format!("unknown option {other}"))),
-            }
-        }
-        if lean && (cache.is_some() || !watched.is_empty()) {
-            return Err(RequestError::Compatibility);
-        }
-        Ok(Self {
+        let mut request = Self {
             rom: rom.into(),
             lock: lock.into(),
             bundle: bundle.into(),
-            only,
-            limit,
-            shard,
-            watched,
-            watched_pcs,
-            lean,
-            cache,
-        })
+            only: Vec::new(),
+            limit: usize::MAX,
+            shard: Shard::default(),
+            watched: Vec::new(),
+            watched_pcs: Vec::new(),
+            lean: false,
+            cache: None,
+        };
+        let mut options = rest.iter();
+        while let Some(option) = options.next() {
+            request.option(option, &mut options)?;
+        }
+        if request.lean && (request.cache.is_some() || !request.watched.is_empty()) {
+            return Err(RequestError::Compatibility);
+        }
+        Ok(request)
+    }
+
+    fn option(&mut self, option: &str, options: &mut Options<'_>) -> Result<(), RequestError> {
+        match option {
+            "--only" => self.only.push(required(options, "--only ID")?.to_owned()),
+            "--shard" => self.shard = shard_option(options)?,
+            "--watch-words" => watched_words(
+                required(options, "--watch-words ADDR,...")?,
+                &mut self.watched,
+            )?,
+            "--watch-pcs" => watched_pcs(
+                required(options, "--watch-pcs ADDR,...")?,
+                &mut self.watched_pcs,
+            )?,
+            "--limit" => self.limit = number(options, "--limit N")?,
+            "--no-memories" => self.lean = true,
+            "--cache" => self.cache = Some(required(options, "--cache DIR")?.into()),
+            other => return Err(RequestError::Invalid(format!("unknown option {other}"))),
+        }
+        Ok(())
     }
 }
