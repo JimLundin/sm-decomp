@@ -471,7 +471,7 @@ Cells: phase, frames of work, next phase
   [contents-set, contents-placement, contents-repeat, contents-regression, contents-ready].
   The room music reads RoomSet (`ArrivingMusic`); the loader reads Population to publish
   the placements' outputs (`world-room-loader/PassageLoad`).
-- Other passage work reports no contents opportunity.
+- Other passage work reports no contents opportunity [contents-other-work].
 - `Arriving`, `n` 2, the slide not yet ended → it stays [slide-left]
 - `Arriving`, `n` 2, the slide ended this frame → the blocks' run runs once
   (`WhatRuns`); her visor's colour becomes `(0, 31, 14)` (red, green, blue) at once;
