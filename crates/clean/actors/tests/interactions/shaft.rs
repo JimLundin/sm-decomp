@@ -1,5 +1,3 @@
-use core::num;
-
 use actors::actor::{ActorClock, ActorDrawVisit, Participation, ShaftActor};
 use actors::ceres::ActorPosition;
 use actors::ceres::picture::{
@@ -8,10 +6,11 @@ use actors::ceres::picture::{
     ShaftPictureOrder, ShaftRoute,
 };
 use actors::effect::{
-    ActiveEffect, Burst, BurstKind, ClipFrame, EffectClip, EffectClips, EffectPhase, EffectSlots,
+    ActiveEffect, Burst, BurstKind, EffectClip, EffectClips, EffectSlots, WAITING,
 };
 use enum_map::enum_map;
 use serde::Deserialize;
+use types::program::{At, Cursor, Frames, StepIndex};
 
 use crate::{Entry, Source, flag::RecordedFlag};
 
@@ -101,7 +100,7 @@ struct OverlayActor {
     radius: u16,
 }
 
-#[derive(Clone, Copy, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 enum EffectKind {
     Smoke,
     SmallExplosion,
@@ -138,35 +137,81 @@ struct SavedEffect {
     kind: EffectKind,
     centre: [u16; 2],
     frame: Option<usize>,
-    remaining: Option<num::NonZeroU16>,
+    remaining: Option<Frames>,
 }
 
 impl SavedEffect {
+    /// The vector's position is the clip's show index; a slot with no frame waits.
     fn effect(self) -> ActiveEffect {
         assert_eq!(self.frame.is_some(), self.remaining.is_some());
-        let phase = match (self.frame, self.remaining) {
-            (Some(frame), Some(remaining)) => EffectPhase::Showing { frame, remaining },
-            _ => EffectPhase::Waiting,
-        };
+        let cursor = self
+            .frame
+            .zip(self.remaining)
+            .map_or(WAITING, |(frame, hold)| Cursor {
+                at: At::On(StepIndex(frame)),
+                hold,
+                counter: None,
+            });
         ActiveEffect {
             burst: Arrival {
                 kind: self.kind,
                 centre: self.centre,
             }
             .into(),
-            phase,
+            cursor,
         }
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct OccupiedSlot {
     slot: usize,
     kind: EffectKind,
     centre: [u16; 2],
     frame: Option<usize>,
-    remaining: Option<num::NonZeroU16>,
+    remaining: Option<Frames>,
+}
+
+type ProjectedSlot = (usize, BurstKind, RoomPoint, Option<usize>, Option<Frames>);
+
+/// Projects each occupied slot's cursor onto the vector's show position and remaining hold.
+fn projected(pool: &EffectSlots) -> Vec<ProjectedSlot> {
+    pool.0
+        .iter()
+        .enumerate()
+        .filter_map(|(slot, effect)| {
+            let effect = (*effect)?;
+            let shown = match effect.cursor.at {
+                At::Before(_) => None,
+                At::On(step) => Some((step.0, effect.cursor.hold)),
+            };
+            Some((
+                slot,
+                effect.burst.kind,
+                effect.burst.centre,
+                shown.map(|(frame, _)| frame),
+                shown.map(|(_, hold)| hold),
+            ))
+        })
+        .collect()
+}
+
+fn expected_slots(rows: &[OccupiedSlot]) -> Vec<ProjectedSlot> {
+    let mut rows: Vec<_> = rows
+        .iter()
+        .map(|row| {
+            (
+                row.slot,
+                row.kind.into(),
+                point(row.centre),
+                row.frame,
+                row.remaining,
+            )
+        })
+        .collect();
+    rows.sort_by_key(|row| row.0);
+    rows
 }
 
 fn restore(all_slots: Option<SavedEffect>, occupied: &[OccupiedSlot]) -> EffectSlots {
@@ -191,31 +236,16 @@ fn restore(all_slots: Option<SavedEffect>, occupied: &[OccupiedSlot]) -> EffectS
 #[serde(deny_unknown_fields)]
 struct Clips {
     #[serde(rename = "Smoke", default)]
-    smoke: Vec<(u16, num::NonZeroU16)>,
+    smoke: Vec<(u16, Frames)>,
     #[serde(rename = "SmallExplosion", default)]
-    small_explosion: Vec<(u16, num::NonZeroU16)>,
+    small_explosion: Vec<(u16, Frames)>,
 }
 
-fn frames(clip: &[(u16, num::NonZeroU16)]) -> Vec<ClipFrame> {
-    clip.iter()
-        .map(|&(figure, duration)| ClipFrame {
-            figure: FigureId(figure),
-            duration,
-        })
-        .collect()
-}
-
-const fn clip(frames: &[ClipFrame]) -> EffectClip<'_> {
-    let Some((&first, rest)) = frames.split_first() else {
-        return EffectClip {
-            first: ClipFrame {
-                figure: FigureId(u16::MAX),
-                duration: num::NonZeroU16::MIN,
-            },
-            rest: &[],
-        };
-    };
-    EffectClip { first, rest }
+/// A kind the vector gives no content for gets a clip no vector reaches.
+fn clip(shows: &[(u16, Frames)]) -> EffectClip {
+    let mut shows = shows.iter().map(|&(figure, hold)| (FigureId(figure), hold));
+    let first = shows.next().unwrap_or((FigureId(u16::MAX), Frames::ONE));
+    EffectClip::showing(first, shows)
 }
 
 const fn point([x, y]: [u16; 2]) -> RoomPoint {
@@ -348,11 +378,9 @@ fn overlay_visit_survives_scrolling_without_rechecking_the_picture_window() {
 pub fn run(vector: &Vector) {
     assert!(matches!(vector.source, Source::Constructed));
     assert!(!matches!(vector.observation.as_deref(), Some("")));
-    let smoke = frames(&vector.clips.smoke);
-    let small = frames(&vector.clips.small_explosion);
-    let clips: EffectClips<'_> = enum_map! {
-        BurstKind::Smoke => clip(&smoke),
-        BurstKind::SmallExplosion => clip(&small),
+    let clips: EffectClips = enum_map! {
+        BurstKind::Smoke => clip(&vector.clips.smoke),
+        BurstKind::SmallExplosion => clip(&vector.clips.small_explosion),
     };
     let mut pool = restore(vector.all_slots, &vector.effects);
     pool.accept(vector.bursts.iter().copied().map(Burst::from));
@@ -360,7 +388,12 @@ pub fn run(vector: &Vector) {
         pool.advance(PreScrollView(point(view)), &clips);
     }
     if let Some(expected) = &vector.after.effects {
-        assert_eq!(pool, restore(None, expected), "{} effects", vector.id);
+        assert_eq!(
+            projected(&pool),
+            expected_slots(expected),
+            "{} effects",
+            vector.id
+        );
     }
     let mut requests = actor_requests(vector);
     if let Some(view) = vector.draw_view {
