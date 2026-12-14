@@ -1,4 +1,3 @@
-from concurrent.futures import ThreadPoolExecutor, wait
 from dataclasses import dataclass
 lazy from collections.abc import Mapping
 lazy from pathlib import Path
@@ -8,7 +7,7 @@ from checks.runtime.git import git
 from checks.runtime.process import run
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
-from sm_tools.ci.shell.mtimes import built_from, record, restore, touch_all
+from sm_tools.lane.shell.worktree import date_since, date_sources
 
 BUILT = 1_000_000_000
 SOURCES = FrozenList(("leaf.rs", "added.rs", "root.rs"))
@@ -36,10 +35,10 @@ BUILD_CONFIG = FrozenList((
     "crates/leaf/.clippy.toml",
 ))
 IDENTITY = FrozenOrderedDict.of({
-    "GIT_AUTHOR_NAME": "mtimes-check",
-    "GIT_AUTHOR_EMAIL": "mtimes-check@localhost",
-    "GIT_COMMITTER_NAME": "mtimes-check",
-    "GIT_COMMITTER_EMAIL": "mtimes-check@localhost",
+    "GIT_AUTHOR_NAME": "seed-dating-check",
+    "GIT_AUTHOR_EMAIL": "seed-dating-check@localhost",
+    "GIT_COMMITTER_NAME": "seed-dating-check",
+    "GIT_COMMITTER_EMAIL": "seed-dating-check@localhost",
 })
 CARGO_SETTINGS = FrozenList((
     "CARGO",
@@ -50,7 +49,6 @@ CARGO_SETTINGS = FrozenList((
     "CARGO_ENCODED_RUSTFLAGS",
     "RUSTFLAGS",
 ))
-HANG_LIMIT = 10
 
 
 def git_fixture(root: Path, *arguments: str) -> str:
@@ -69,7 +67,6 @@ def write(root: Path, files: Mapping[str, str]) -> None:
 class Origin:
     scratch: Path
     built: str
-    monkeypatch: pytest.MonkeyPatch
 
     @property
     def path(self) -> Path:
@@ -87,14 +84,8 @@ class Origin:
         )
         return path
 
-    def restored(
-        self, root: Path, record_text: str | None
-    ) -> FrozenOrderedDict[str, bool]:
-        (root / "target").mkdir(exist_ok=True)
-        if record_text is not None:
-            _ = (root / "target/.built-from").write_text(record_text + "\n")
-        self.monkeypatch.chdir(root)
-        assert restore(root) == 0
+    def dated(self, root: Path) -> FrozenOrderedDict[str, bool]:
+        _ = date_since(root, self.built)
         return FrozenOrderedDict(
             (name, (root / name).stat().st_mtime > BUILT) for name in SOURCES
         )
@@ -119,35 +110,14 @@ def origin(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Origin:
     )
     _ = git_fixture(path, "add", "-A")
     _ = git_fixture(path, "commit", "-q", "-m", "built")
-    made = Origin(tmp_path, git_fixture(path, "rev-parse", "HEAD"), monkeypatch)
+    made = Origin(tmp_path, git_fixture(path, "rev-parse", "HEAD"))
     (path / "deleted.rs").unlink()
     made.commit({"leaf.rs": "planted", "added.rs": "added"}, "changed")
     return made
 
 
-def test_a_build_recorded_at_its_commit_rebuilds_only_the_changed_sources(
-    origin: Origin,
-) -> None:
-    checkout = origin.checkout()
-    _ = git_fixture(checkout, "checkout", "-q", origin.built)
-    assert record(checkout) == 0
-    _ = git_fixture(checkout, "checkout", "-q", "main")
-    assert origin.restored(checkout, None) == CHANGED
-
-
-def test_a_shallow_checkout_fetches_the_recorded_commit(origin: Origin) -> None:
-    checkout = origin.checkout("--depth=1")
-    assert origin.restored(checkout, origin.built) == CHANGED
-
-
-def test_a_build_without_a_record_rebuilds_everything(origin: Origin) -> None:
-    assert origin.restored(origin.checkout(), None) == EVERYTHING
-
-
-def test_a_build_from_an_unknown_commit_rebuilds_everything(
-    origin: Origin,
-) -> None:
-    assert origin.restored(origin.checkout(), "0" * 40) == EVERYTHING
+def test_a_seed_only_dates_unchanged_sources(origin: Origin) -> None:
+    assert origin.dated(origin.checkout()) == CHANGED
 
 
 def test_a_changed_build_configuration_file_rebuilds_everything(
@@ -156,22 +126,7 @@ def test_a_changed_build_configuration_file_rebuilds_everything(
     for index, config in enumerate(BUILD_CONFIG):
         origin.commit({config: f"changed {index}"}, f"configure {config}")
         checkout = origin.checkout(name=f"config-{index}")
-        assert origin.restored(checkout, origin.built) == EVERYTHING, config
-
-
-def test_a_fetch_that_hangs_gives_up_and_rebuilds_everything(
-    origin: Origin,
-) -> None:
-    checkout = origin.checkout("--depth=1")
-    _ = git_fixture(checkout, "config", "protocol.ext.allow", "always")
-    _ = git_fixture(checkout, "remote", "set-url", "origin", "ext::sleep 30")
-    (checkout / "target").mkdir()
-    _ = (checkout / "target/.built-from").write_text(origin.built + "\n")
-    with ThreadPoolExecutor(1) as pool:
-        found = pool.submit(built_from, checkout, 0.5)
-        done, _ = wait((found,), timeout=HANG_LIMIT)
-        assert found in done
-        assert found.result() is None
+        assert origin.dated(checkout) == EVERYTHING, config
 
 
 def second_word(line: str) -> str:
@@ -218,11 +173,11 @@ def test_cargo_rebuilds_only_the_crate_whose_source_changed(
     except FileNotFoundError:
         pytest.skip("cargo is not installed")
     assert sorted(first) == ["edited", "kept"]
-    assert record(tmp_path) == 0
+    seed = git_fixture(tmp_path, "rev-parse", "HEAD")
     _ = (tmp_path / "edited/src/lib.rs").write_text(
         "pub fn edited() -> u8 { 1 }\n"
     )
     _ = git_fixture(tmp_path, "commit", "-q", "-am", "edited")
-    touch_all(tmp_path)
-    assert restore(tmp_path) == 0
+    date_sources(tmp_path, ("kept/src/lib.rs", "edited/src/lib.rs"))
+    _ = date_since(tmp_path, seed)
     assert sorted(compiled(tmp_path)) == ["edited"]

@@ -79,12 +79,6 @@ rule = "print"
 reason = "the adjusted vectors' shell prints each domain's verdicts and the refusals the core makes"
 
 [[exception]]
-path = "src/sm_tools/ci/shell/mtimes.py"
-rule = "print"
-reason = "the build dating shell prints the line the core makes for what it touched"
-
-
-[[exception]]
 path = "src/sm_tools/repository/core/*.py"
 rule = "PUR001:standards_rust.rules.cargo"
 reason = "the standards' Cargo model is its own bottom layer: frozen package records and pure path functions over them"
@@ -141,6 +135,11 @@ rule = "print"
 reason = "the run command prints its usage"
 
 [[exception]]
+path = "src/sm_tools/shell/lane.py"
+rule = "print"
+reason = "the lane entry point shows the available commands"
+
+[[exception]]
 path = "src/sm_tools/shell/oracle.py"
 rule = "print"
 reason = "the oracle dispatcher prints its help and usage"
@@ -177,11 +176,6 @@ reason = "shell-effect: 1 function here made more than two decisions before the 
 path = "src/sm_tools/ci/shell/figures.py"
 rule = "shell"
 reason = "shell-effect: 1 function here made more than two decisions before the pin move in #1416 brought the shell limit; moving them into the core is follow-up work"
-
-[[exception]]
-path = "src/sm_tools/ci/shell/mtimes.py"
-rule = "shell"
-reason = "shell-effect: 3 functions here made more than two decisions before the pin move in #1416 brought the shell limit; moving them into the core is follow-up work"
 
 [[exception]]
 path = "src/sm_tools/ci/shell/replay_data.py"

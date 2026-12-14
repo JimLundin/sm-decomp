@@ -265,7 +265,7 @@ def test_add_refuses_a_lane_past_the_most_worktrees_with_a_build(
     fixture.monkeypatch.setenv("SM_LANE_MAX", "1")
     message = refused(fixture, "second")
     assert "1 worktrees already hold a target/, the most is 1" in message
-    assert f"worktree prune frees the builds of {landed}" in message
+    assert f"lane worktree prune frees the builds of {landed}" in message
     assert not (fixture.tmp / "second").exists()
     assert not fixture.gh_calls, "a refused lane claimed its issue"
 

@@ -16,7 +16,7 @@ for startup reading. Engineering tasks do not load the round procedure unless th
 
    ```sh
    git fetch -q origin
-   uv run --locked --project tools worktree add <branch> <path> <base> --issue N
+   uv run --locked --project tools lane worktree add <branch> <path> <base> --issue N
    ```
 
    Before it makes the worktree, it claims each issue through the `home` CLI: it moves the issue
@@ -30,8 +30,8 @@ for startup reading. Engineering tasks do not load the round procedure unless th
    your first build compiles only what your base changes since the seed, and your `target/` costs
    disk only for what you rebuild. Without a seed it says so and your first build is cold. It
    dates your tracked files 2000-01-01; that is how unchanged ones stay built.
-2. Done when `git log -1` shows your base, `git status` is clean and `worktree status` shows your
-   branch with its issues.
+2. Done when `git log -1` shows your base, `git status` is clean and `lane worktree status`
+   shows your branch with its issues.
 
 ## Your role
 
@@ -85,7 +85,7 @@ role skill your brief names. For engineering work, follow the task route in AGEN
     `uv run --locked --project tools run witnesses NAME`. The tool takes
     one name, or none for all of them. `--affected` names only the whole replay suite here.
 
-  `worktree add` fetches the checkout for `$STANDARDS`, pinned in `tools/pyproject.toml`.
+  `lane worktree add` fetches the checkout for `$STANDARDS`, pinned in `tools/pyproject.toml`.
   A stacked branch runs prereview against the branch it builds on. A gated lane hands its
   narrow-proved head to the gate, takes the fixes in and runs the checks those fixes touch.
 - The landing runs the full proof: the Rust runner's format, lint and test units of each package,
@@ -129,7 +129,7 @@ under the commit rules above.
   stash` or change the shared git config.
 - Kill only processes you started, by PID. Delete your own build outputs.
 - The root alone uploads to ci-data and posts to issues. Claiming the issue you work on is the
-  one exception, and `worktree add --issue` does it.
+  one exception, and `lane worktree add --issue` does it.
 - `gh` can hang: wrap a short `gh` query in `timeout 120`.
 - Don't block on long work. Run builds, the runners, replays and `gh run watch` in the background
   (the shell tool's background mode): the harness notifies you when the command exits. For "wait
@@ -147,7 +147,7 @@ under the commit rules above.
   set `TEMP` to a folder on the same disk file system as your worktrees
   ([BUILDING](../../../docs/BUILDING.md#setting-up-on-linux)), so the seed's hard links work.
 - The seed is the one shared build state, about one lane's size. The root refreshes it at main
-  with `uv run --locked --project tools worktree seed` when no lane is being set up and
+  with `uv run --locked --project tools lane worktree seed` when no lane is being set up and
   no lane's tests are running. Artifacts a refresh replaces stay on disk while a lane still links
   them, so remove finished lanes. Never point two worktrees at one target directory: cargo judges
   freshness by each worktree's source times, so one lane can run what the other built.

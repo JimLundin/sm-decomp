@@ -39,7 +39,7 @@ work needs his decision.
 
 A brief is the whole of what a fresh session knows. Write it like this:
 - **Goal**, the issue it works on, the input branch and hash, and the skill to load. The lane
-  passes the issue to `worktree add --issue N`, which claims it; a brief for work no issue owns
+  passes the issue to `lane worktree add --issue N`, which claims it; a brief for work no issue owns
   says `--no-issue`.
 - **Pointers** to the files worth reading, rather than retyping them.
 - **The done-condition** of the step, and what to report.
@@ -121,17 +121,17 @@ Delete a confined worktree and its settings file once its branch is landed or ab
 
 ## Lanes in flight
 
-Run `uv run --locked --project tools worktree status` at least every 15 minutes while lanes are in
-flight, and act on each `SILENT` row (a lane quiet past its check-in) and each `DIRTY` one (work
-only its worktree holds: uncommitted files or commits origin lacks). Send a small gate finding back
-to the lane that made the work, resumed briefly; re-read a wording-only fix to a brief or spec
-yourself, and re-gate only a fix that changes a decision, an interface or a vector. A spec gate's
-DESIGN DECISION is yours: rule on it in the coordination log or open a design issue, and the spec
-waits for that before the launch. Give the
+Run `uv run --locked --project tools lane worktree status` at least every 15 minutes while lanes
+are in flight, and act on each `SILENT` row (a lane quiet past its check-in) and each `DIRTY` one
+(work only its worktree holds: uncommitted files or commits origin lacks). Send a small gate
+finding back to the lane that made the work, resumed briefly; re-read a wording-only fix to a
+brief or spec yourself, and re-gate only a fix that changes a decision, an interface or a vector.
+A spec gate's DESIGN DECISION is yours: rule on it in the coordination log or open a design issue.
+The spec waits for that before the launch. Give the
 turnaround (start to hand-off) of each completed step when you relay it. Name each agent by its role
-and branch when you start it. After each landing run `worktree prune`; `worktree add` refuses a lane
-the disk or the lane count can't hold. A group's coordinator (PROCESS, *Roles*) stages its stack;
-land it as one batch, its lanes in order.
+and branch when you start it. After each landing run `lane worktree prune`.
+`lane worktree add` refuses a lane the disk or the lane count can't hold. A group's coordinator
+(PROCESS, *Roles*) stages its stack. Land it as one batch, its lanes in order.
 
 ## Landing
 
@@ -155,13 +155,14 @@ a time, unless a step must go first for another group. Independent groups' batch
 after another, each one re-proof.
 
 Land in the background, from the main checkout, with
-`uv run --locked --project tools land NAME LANE... --title TITLE --body-file BODY`, the lanes in
-landing order and the body giving each change's commits, its review, evidence, ratchet deltas and
-its line change for the model, game and the tests apart (`uv run --locked --project tools volume
-origin/main`), and game's decisions outside the platform before and after (the total
-`uv run --locked --project tools game-boundary origin/main` prints). The body names its milestone
-on a line `Milestone: N`, N the milestone's number, or `Milestone: none` for a landing that
-leaves the engine unchanged, such as tools or docs (MODEL §1 decision 38). It lands on `main`
+`uv run --locked --project tools lane land NAME LANE... --title TITLE --body-file BODY`.
+List the lanes in landing order. The body gives each change's commits, its review, evidence, ratchet
+deltas and its line change for the model, game and the tests apart
+(`uv run --locked --project tools volume origin/main`) and game's decisions outside the platform
+before and after (the total `uv run --locked --project tools game-boundary origin/main` prints).
+The body names its milestone on a line `Milestone: N`, N the milestone's number, or
+`Milestone: none` for a landing that leaves the engine unchanged, such as tools or docs
+(MODEL §1 decision 38). It lands on `main`
 only by fast-forward, onto a head whose recorded passes CI confirmed: CI runs only the units
 without a pass (MODEL §1 decision 39).
 
@@ -205,7 +206,7 @@ When a batch's landing fails, at its checks before any push or in its CI run:
 
 - Find the failing change from the failing unit's log, which the runner's last line or the CI
   run names. When the finding points at no single change, check a shorter prefix of the lanes
-  with `land --dry-run`. The changes before the
+  with `lane land --dry-run`. The changes before the
   failing one are the green prefix; when it is the first, the prefix is empty and nothing lands.
 - Land the prefix's lanes under a new NAME. The old landing branch stays as it was pushed.
 - Send the failing change back to its lane. The changes after it haven't been proved without it:

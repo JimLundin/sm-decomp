@@ -18,8 +18,8 @@ uv run --locked --project tools volume [REV] # the code lines in the app binary,
 
 The [standards](https://github.com/JimLundin/standards)' gate runs every check locally and in
 CI. The `checks` dependency in `tools/pyproject.toml` selects the runner revision.
-`worktree add` and `uv run --locked --project tools worktree standards` fetch and print its
-checkout under `$TEMP/sm-standards/<rev>`. Set `STANDARDS` to that checkout. `gate` above is
+`lane worktree add` and `uv run --locked --project tools lane worktree standards` fetch and print
+its checkout under `$TEMP/sm-standards/<rev>`. Set `STANDARDS` to that checkout. `gate` above is
 `checks gate` run from it, with the language, the tier and the project. The `step` tier runs where
 the owner allows it. On the devbox set `STANDARDS_LOCAL_TIERS=1`. Each Rust runner checks its own version
 of `rust-decisions` when it is on `PATH`. Omit it from the check environment for these
@@ -217,15 +217,16 @@ install throughout, and it refuses an install that `replay-data check` finds sta
 no ROM. The stamp `fetch` writes holds the asset pin and the record cache's format, and `check`
 refuses an install when either differs from the checkout's. One install serves every lane.
 
-**Lanes and disk.** `worktree add` refuses a lane when the free space, less
+**Lanes and disk.** `lane worktree add` refuses a lane when the free space, less
 `SM_LANE_RESERVE_GB` (20), is under one lane's build, `SM_LANE_BUILD_GB` (20), or when
-`SM_LANE_MAX` (12) worktrees already hold a `target/`; `worktree prune` deletes the builds of
-landed lanes, and `worktree status` shows each lane's issues, its last activity and the work only
-it holds. `worktree add --issue N` claims the issue the lane works on
+`SM_LANE_MAX` (12) worktrees already hold a `target/`; `lane worktree prune` deletes the builds of
+landed lanes, and `lane worktree status` shows each lane's issues, its last activity and
+the work only it holds. `lane worktree add --issue N` claims the issue the lane works on
 ([PROCESS](cleanroom/PROCESS.md#work-items)).
 
-**The seed** is the warm build new lanes start from: `uv run --locked --project tools worktree seed`
-once, and again after big landings ([lane](../.agents/skills/lane/SKILL.md#resources)).
+**The seed** is the warm build new lanes start from. Run
+`uv run --locked --project tools lane worktree seed` once, and again after big landings
+([lane](../.agents/skills/lane/SKILL.md#resources)).
 
 **The clean room.** A confined session runs Claude Code with Bash sandboxing, which needs
 bubblewrap and socat (`sudo apt-get install bubblewrap socat`). On Ubuntu 24.04, AppArmor stops
