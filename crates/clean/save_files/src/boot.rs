@@ -16,20 +16,19 @@ impl<F: SaveFormat> SaveFiles<F> {
         self.admit()?;
         self.state.menu = MenuInspection::Uninspected;
         let mut inspected = Vec::new();
-        for &slot in MENU_ORDER {
+        let found = MENU_ORDER.iter().any(|&slot| {
             let receipt = self.read(slot);
-            let found = receipt.is_valid();
+            let valid = receipt.is_valid();
             inspected.push(receipt);
-            if found {
-                let demos = self.demos_by_mark();
-                return Ok(BootReport { inspected, demos });
-            }
-        }
-        self.state.cartridge.mark = self.format.incomplete_mark();
-        Ok(BootReport {
-            inspected,
-            demos: DemoCount::Three,
-        })
+            valid
+        });
+        let demos = if found {
+            self.demos_by_mark()
+        } else {
+            self.state.cartridge.mark = self.format.incomplete_mark();
+            DemoCount::Three
+        };
+        Ok(BootReport { inspected, demos })
     }
 
     /// The demo sets a boot that found a valid save offers: four once the game is completed.
