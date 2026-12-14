@@ -1,4 +1,7 @@
 import json
+lazy from collections.abc import Callable
+
+import pytest
 
 from sm_tools.ci.core.steps import (
     SCHEDULED,
@@ -139,3 +142,11 @@ def test_latest_receipts_is_mains_first_unexpired_artifact() -> None:
     }).encode()
     assert latest_receipts(artifacts(listing)) == 3
     assert latest_receipts(artifacts(b'{"artifacts": []}')) is None
+
+
+@pytest.mark.parametrize("decode", [artifacts, caches])
+def test_malformed_github_listing_exits_cleanly(
+    decode: Callable[[bytes], object],
+) -> None:
+    with pytest.raises(SystemExit):
+        _ = decode(b"null")

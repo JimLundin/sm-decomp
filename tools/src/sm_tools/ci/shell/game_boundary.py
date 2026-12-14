@@ -14,8 +14,14 @@ class Module(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
     decisions: int
 
 
-def parsed(text: str) -> FrozenOrderedDict[str, int]:
-    modules = msgspec.toml.decode(text, type=dict[str, Module], strict=True)
+def parsed(
+    text: str | bytes, *, source: str = core.LEDGER
+) -> FrozenOrderedDict[str, int]:
+    try:
+        modules = msgspec.toml.decode(text, type=dict[str, Module], strict=True)
+    except msgspec.DecodeError as error:
+        message = f"{source}: {error}"
+        raise SystemExit(message) from error
     return FrozenOrderedDict((p, m.decisions) for p, m in modules.items())
 
 
@@ -34,8 +40,10 @@ def check(root: Path, commit: str) -> int:
         core.findings(
             modules,
             added(root, commit),
-            parsed((root / core.LEDGER).read_text(encoding="utf-8")),
-            parsed(landed) if landed is not None else None,
+            parsed((root / core.LEDGER).read_bytes()),
+            parsed(landed, source=f"{commit}:{core.LEDGER}")
+            if landed is not None
+            else None,
         )
     )
     _ = sys.stderr.write(core.summary(modules))
