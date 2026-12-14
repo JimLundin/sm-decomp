@@ -21,14 +21,14 @@ FIXTURE: Final = FrozenList((
 
 
 def test_a_dash_is_refused() -> None:
-    assert line_findings("a.md:1", "one — two") == ("a.md:1: a dash",)
-    assert line_findings("a.md:1", "1\u20132") == ("a.md:1: a dash",)
-    assert line_findings("a.md:1", "a plain - hyphen") == ()
+    assert line_findings("one — two", where="a.md:1") == ("a.md:1: a dash",)
+    assert line_findings("1\u20132", where="a.md:1") == ("a.md:1: a dash",)
+    assert line_findings("a plain - hyphen", where="a.md:1") == ()
 
 
 def test_a_line_over_100_columns_is_refused() -> None:
-    assert line_findings("a.md:3", "x" * 100) == ()
-    assert line_findings("a.md:3", "x" * 101) == (
+    assert line_findings("x" * 100, where="a.md:3") == ()
+    assert line_findings("x" * 101, where="a.md:3") == (
         "a.md:3: 101 columns, over 100",
     )
 
@@ -43,9 +43,9 @@ def test_table_rows_and_link_only_lines_may_be_long() -> None:
         f"<{url}>",
         f"[ref]: {url}",
     )
-    assert not any(line_findings("a.md:1", line) for line in lines)
+    assert not any(line_findings(line, where="a.md:1") for line in lines)
     for prefix in ("See ", "# ", "> "):
-        assert len(line_findings("a.md:1", f"{prefix}[{LONG}]({url})")) == 1
+        assert len(line_findings(f"{prefix}[{LONG}]({url})", where="a.md:1")) == 1
 
 
 def test_only_added_lines_are_read_with_their_new_numbers() -> None:
@@ -54,9 +54,9 @@ def test_only_added_lines_are_read_with_their_new_numbers() -> None:
         "+four\n+five\n@@ -9 +11 @@\n-old\n+eleven\n"
     )
     assert added_lines(diff) == (
-        Added("d.md", 4, "four"),
-        Added("d.md", 5, "five"),
-        Added("d.md", 11, "eleven"),
+        Added(path="d.md", number=4, line="four"),
+        Added(path="d.md", number=5, line="five"),
+        Added(path="d.md", number=11, line="eleven"),
     )
 
 
@@ -67,8 +67,8 @@ def test_an_added_line_that_looks_like_a_header_is_an_added_line() -> None:
         "--- a/gone.rs\n+++ /dev/null\n@@ -1 +0,0 @@\n-x\n"
     )
     assert added_lines(diff) == (
-        Added("a.rs", 3, "new"),
-        Added("a.rs", 4, "+++ looks like a header"),
+        Added(path="a.rs", number=3, line="new"),
+        Added(path="a.rs", number=4, line="+++ looks like a header"),
     )
 
 

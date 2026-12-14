@@ -1,27 +1,29 @@
-from dataclasses import dataclass
+from os import environ
+from shutil import which
+from typing import Final, final
 lazy from collections.abc import Mapping
 lazy from pathlib import Path
 
 import pytest
 from checks.runtime.process import run
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.record import record
 
 from sm_tools.lane.shell.worktree import date_since, date_sources
-from sm_tools.shell.git import git
 
-BUILT = 1_000_000_000
-SOURCES = FrozenList(("leaf.rs", "added.rs", "root.rs"))
-EVERYTHING = FrozenOrderedDict({
+BUILT: Final = 1_000_000_000
+SOURCES: Final = FrozenList(("leaf.rs", "added.rs", "root.rs"))
+EVERYTHING: Final = FrozenOrderedDict({
     "leaf.rs": True,
     "added.rs": True,
     "root.rs": True,
 })
-CHANGED = FrozenOrderedDict({
+CHANGED: Final = FrozenOrderedDict({
     "leaf.rs": True,
     "added.rs": True,
     "root.rs": False,
 })
-BUILD_CONFIG = FrozenList((
+BUILD_CONFIG: Final = FrozenList((
     "Cargo.toml",
     "crates/leaf/Cargo.toml",
     "Cargo.lock",
@@ -34,25 +36,21 @@ BUILD_CONFIG = FrozenList((
     "clippy.toml",
     "crates/leaf/.clippy.toml",
 ))
-IDENTITY = FrozenOrderedDict({
+IDENTITY: Final = FrozenOrderedDict({
     "GIT_AUTHOR_NAME": "seed-dating-check",
     "GIT_AUTHOR_EMAIL": "seed-dating-check@localhost",
     "GIT_COMMITTER_NAME": "seed-dating-check",
     "GIT_COMMITTER_EMAIL": "seed-dating-check@localhost",
 })
-CARGO_SETTINGS = FrozenList((
-    "CARGO",
-    "CARGO_TARGET_DIR",
-    "CARGO_BUILD_TARGET_DIR",
-    "CARGO_INCREMENTAL",
-    "CARGO_BUILD_RUSTFLAGS",
-    "CARGO_ENCODED_RUSTFLAGS",
-    "RUSTFLAGS",
-))
+TOOLCHAIN: Final = FrozenOrderedDict(
+    (name, value)
+    for name in ("PATH", "HOME", "RUSTUP_HOME", "CARGO_HOME")
+    if (value := environ.get(name))
+)
 
 
 def git_fixture(root: Path, *arguments: str) -> str:
-    done = git(str(root), *arguments)
+    done = run("git", "-C", str(root), *arguments, env=TOOLCHAIN | IDENTITY)
     done.check_returncode()
     return done.stdout.strip()
 
@@ -63,7 +61,8 @@ def write(root: Path, files: Mapping[str, str]) -> None:
         _ = (root / name).write_text(text + "\n")
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Origin:
     scratch: Path
     built: str
@@ -92,27 +91,25 @@ class Origin:
 
 
 @pytest.fixture
-def origin(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Origin:
-    for name, value in IDENTITY.items():
-        monkeypatch.setenv(name, value)
+def origin(tmp_path: Path) -> Origin:
     path = tmp_path / "origin"
     path.mkdir()
     _ = git_fixture(path, "init", "-q", "-b", "main", ".")
     _ = git_fixture(path, "config", "commit.gpgsign", "false")
     write(
         path,
-        {
+        FrozenOrderedDict({
             ".gitignore": "target/",
             "leaf.rs": "leaf",
             "root.rs": "root",
             "deleted.rs": "gone",
-        },
+        }),
     )
     _ = git_fixture(path, "add", "-A")
     _ = git_fixture(path, "commit", "-q", "-m", "built")
-    made = Origin(tmp_path, git_fixture(path, "rev-parse", "HEAD"))
+    made = Origin(scratch=tmp_path, built=git_fixture(path, "rev-parse", "HEAD"))
     (path / "deleted.rs").unlink()
-    made.commit({"leaf.rs": "planted", "added.rs": "added"}, "changed")
+    made.commit(FrozenOrderedDict({"leaf.rs": "planted", "added.rs": "added"}), "changed")
     return made
 
 
@@ -124,7 +121,7 @@ def test_a_changed_build_configuration_file_rebuilds_everything(
     origin: Origin,
 ) -> None:
     for index, config in enumerate(BUILD_CONFIG):
-        origin.commit({config: f"changed {index}"}, f"configure {config}")
+        origin.commit(FrozenOrderedDict({config: f"changed {index}"}), f"configure {config}")
         checkout = origin.checkout(name=f"config-{index}")
         assert origin.dated(checkout) == EVERYTHING, config
 
@@ -135,7 +132,7 @@ def second_word(line: str) -> str:
 
 
 def compiled(root: Path) -> FrozenOrderedSet[str]:
-    built = run("cargo", "build", "--offline", "--workspace", cwd=str(root))
+    built = run("cargo", "build", "--offline", "--workspace", cwd=str(root), env=TOOLCHAIN)
     assert built.returncode == 0, built.stderr
     return FrozenOrderedSet(
         second_word(line)
@@ -144,16 +141,12 @@ def compiled(root: Path) -> FrozenOrderedSet[str]:
     )
 
 
-def test_cargo_rebuilds_only_the_crate_whose_source_changed(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    for name, value in IDENTITY.items():
-        monkeypatch.setenv(name, value)
-    for name in CARGO_SETTINGS:
-        monkeypatch.delenv(name, raising=False)
+def test_cargo_rebuilds_only_the_crate_whose_source_changed(tmp_path: Path) -> None:
+    if which("cargo") is None:
+        pytest.skip("cargo is not installed")
     write(
         tmp_path,
-        {
+        FrozenOrderedDict({
             ".gitignore": "target/",
             "Cargo.toml": (
                 '[workspace]\nmembers = ["kept", "edited"]\nresolver = "2"'
@@ -162,17 +155,13 @@ def test_cargo_rebuilds_only_the_crate_whose_source_changed(
             "kept/src/lib.rs": "pub fn kept() {}",
             "edited/Cargo.toml": '[package]\nname = "edited"\nedition = "2021"',
             "edited/src/lib.rs": "pub fn edited() {}",
-        },
+        }),
     )
     _ = git_fixture(tmp_path, "init", "-q", "-b", "main", ".")
     _ = git_fixture(tmp_path, "config", "commit.gpgsign", "false")
     _ = git_fixture(tmp_path, "add", "-A")
     _ = git_fixture(tmp_path, "commit", "-q", "-m", "built")
-    try:
-        first = compiled(tmp_path)
-    except FileNotFoundError:
-        pytest.skip("cargo is not installed")
-    assert sorted(first) == ["edited", "kept"]
+    assert FrozenList(sorted(compiled(tmp_path))) == ("edited", "kept")
     seed = git_fixture(tmp_path, "rev-parse", "HEAD")
     _ = (tmp_path / "edited/src/lib.rs").write_text(
         "pub fn edited() -> u8 { 1 }\n"
@@ -180,4 +169,4 @@ def test_cargo_rebuilds_only_the_crate_whose_source_changed(
     _ = git_fixture(tmp_path, "commit", "-q", "-am", "edited")
     date_sources(tmp_path, ("kept/src/lib.rs", "edited/src/lib.rs"))
     _ = date_since(tmp_path, seed)
-    assert sorted(compiled(tmp_path)) == ["edited"]
+    assert FrozenList(sorted(compiled(tmp_path))) == ("edited",)

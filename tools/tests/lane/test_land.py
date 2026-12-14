@@ -1,23 +1,24 @@
-import json
-import os
-import sys
-from dataclasses import dataclass
+from json import dumps
+from sys import executable
+from typing import Final, final
 lazy from collections.abc import Sequence
 lazy from pathlib import Path
 
 import pytest
+from std.collections import FrozenList, FrozenOrderedDict
+from std.record import record
+
 from sm_tools.lane.core.land import (
     PR_TRIES,
     LandingError,
     Proof,
     RunListingError,
     WorkflowRun,
+    proving,
 )
-from sm_tools.lane.shell import land as lane_land
 from sm_tools.lane.shell.github import ci_run
-from sm_tools.lane.shell.land import Landing, pick
+from sm_tools.lane.shell.land import Landing, Revision, land, pick
 from sm_tools.shell.git import git
-from std.collections import FrozenList, FrozenOrderedDict
 
 
 def output(repo: Path, *arguments: str) -> str:
@@ -26,8 +27,8 @@ def output(repo: Path, *arguments: str) -> str:
     return done.stdout.strip()
 
 
-NOTE = "refs/notes/librarian-outcomes"
-RECORD = FrozenList((
+NOTE: Final = "refs/notes/librarian-outcomes"
+RECORD: Final = FrozenList((
     "git",
     "notes",
     f"--ref={NOTE}",
@@ -36,109 +37,102 @@ RECORD = FrozenList((
     "-m",
     "a pass",
 ))
-RECORDING = FrozenList((
+RECORDING: Final = FrozenList((
     RECORD,
     FrozenList(("git", "push", "-q", "origin", NOTE)),
 ))
-FAIL = FrozenList((sys.executable, "-c", "raise SystemExit(3)"))
-FAILING = FrozenList((FAIL,))
-NO_NOTES = FrozenList((FrozenList((sys.executable, "-c", "pass")),))
-ENVIRONMENT = FrozenOrderedDict({
-    "GIT_AUTHOR_NAME": "fixture",
-    "GIT_AUTHOR_EMAIL": "fixture@invalid",
-    "GIT_COMMITTER_NAME": "fixture",
-    "GIT_COMMITTER_EMAIL": "fixture@invalid",
-    "GIT_CONFIG_GLOBAL": os.devnull,
-    "GIT_CONFIG_NOSYSTEM": "1",
-})
-STALE_HEAD = "0" * 40
-SHRINKS = "engine change -2 since 0123456789\n"
-GROWS = "engine change +2 since 0123456789\n"
-START = "2efa8c8c6"
-DESCRIPTION = (
+FAIL: Final = FrozenList((executable, "-c", "raise SystemExit(3)"))
+FAILING: Final = FrozenList((FAIL,))
+NO_NOTES: Final = FrozenList((FrozenList((executable, "-c", "pass")),))
+STALE_HEAD: Final = "0" * 40
+SHRINKS: Final = "engine change -2 since 0123456789\n"
+GROWS: Final = "engine change +2 since 0123456789\n"
+START: Final = "2efa8c8c6"
+DESCRIPTION: Final = (
     f"Shared mechanisms.\n\nEngine at start: {START} (60282 lines). Closes only"
     " below that (MODEL §1 decision 38).\n"
 )
 
 
+@final
+@record
+class Behaviour:
+    creates_after: int = 0
+    state: str = "success"
+    stale: int = 0
+    failures: int = 0
+    description: str = DESCRIPTION
+    listing: str | None = None
+    interrupts: bool = False
+
+
+PLAIN: Final = Behaviour()
+
+
+@final
 class FakeGitHub:
-    def __init__(
-        self,
-        repo: Path,
-        *,
-        creates_after: int = 0,
-        state: str = "success",
-        stale: int = 0,
-        failures: int = 0,
-    ) -> None:
+    def __init__(self, repo: Path, *, behaviour: Behaviour = PLAIN) -> None:
         self.repo: Path = repo
-        self.creates_after: int = creates_after
-        self.state: str = state
-        self.stale: int = stale
-        self.failures: int = failures
-        self.description: str = DESCRIPTION
-        self.milestones: list[int] = []
-        self.listing: str | None = None
-        self.prs: dict[str, int] = {}
-        self.comments: list[int] = []
-        self.noted_before_pr: list[bool] = []
+        self.creates_after: int = behaviour.creates_after
+        self.state: str = behaviour.state
+        self.stale: int = behaviour.stale
+        self.failures: int = behaviour.failures
+        self.description: str = behaviour.description
+        self.listing: str | None = behaviour.listing
+        self.interrupts: bool = behaviour.interrupts
+        self.milestones: FrozenList[int] = FrozenList()
+        self.prs: FrozenOrderedDict[str, int] = FrozenOrderedDict()
+        self.comments: FrozenList[int] = FrozenList()
+        self.noted_before_pr: FrozenList[bool] = FrozenList()
 
     def open_pr(self, branch: str) -> int | None:
         return self.prs.get(branch)
 
-    def create_pr(self, branch: str, title: str, body_file: Path) -> None:
+    def create_pr(self, branch: str, *, title: str, body_file: Path) -> None:
         assert title
         assert body_file.name
         notes = output(
             self.repo, "ls-remote", "origin", "refs/notes/librarian-outcomes"
         )
-        self.noted_before_pr.append(bool(notes))
+        self.noted_before_pr = FrozenList((*self.noted_before_pr, bool(notes)))
         if self.creates_after:
             self.creates_after -= 1
             return
-        self.prs |= {branch: len(self.prs) + 1}
+        self.prs |= FrozenOrderedDict({branch: len(self.prs) + 1})
 
     def pr_head(self, pr: int) -> str:
         if self.failures:
             self.failures -= 1
             message = "gh pr view: connection reset"
-            raise LandingError(message)
+            raise LandingError(message=message)
         if self.stale:
             self.stale -= 1
             return STALE_HEAD
         branch = next(b for b, n in self.prs.items() if n == pr)
         return output(self.repo, "rev-parse", f"origin/{branch}")
 
-    def ci(self, branch: str, head: str) -> WorkflowRun | None:
+    def ci(self, branch: str, *, head: str) -> WorkflowRun | None:
         if self.listing is not None:
-            return ci_run(self.listing, head)
+            return ci_run(self.listing, head=head)
         pushed = output(self.repo, "rev-parse", f"origin/{branch}")
         return (
-            WorkflowRun(head, "completed", self.state, "pull_request")
+            WorkflowRun(head=head, status="completed", conclusion=self.state, event="pull_request")
             if pushed == head and self.state != "pending"
             else None
         )
 
     def milestone(self, number: int) -> str:
-        self.milestones.append(number)
+        self.milestones = FrozenList((*self.milestones, number))
         return self.description
 
-    def comment(self, pr: int, body: str) -> None:
+    def comment(self, pr: int, *, body: str) -> None:
         assert body
-        self.comments.append(pr)
+        if self.interrupts:
+            raise KeyboardInterrupt
+        self.comments = FrozenList((*self.comments, pr))
 
-    def github(self) -> lane_land.GitHub:
-        return lane_land.GitHub(
-            self.open_pr,
-            self.create_pr,
-            self.pr_head,
-            self.ci,
-            self.comment,
-            self.milestone,
-        )
-
-
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Options:
     after: str | None = None
     dry_run: bool = False
@@ -155,7 +149,8 @@ def commit(path: Path, name: str) -> str:
     return output(path, "rev-parse", "HEAD")
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Fixture:
     root: Path
     origin: Path
@@ -183,24 +178,24 @@ class Fixture:
         title = None if chosen.dry_run else "Title"
         _ = (self.root / "body.md").write_text(chosen.body, encoding="utf-8")
         landing = Landing(
-            self.repo,
-            name,
-            FrozenList(lanes),
-            chosen.after,
-            title,
-            self.root / "body.md",
+            repo=self.repo,
+            name=name,
+            lanes=FrozenList(lanes),
+            after=chosen.after,
+            title=title,
+            body_file=self.root / "body.md",
+            scratch_root=self.root,
         )
+        def checks(revision: Revision) -> Proof:
+            assert revision.base
+            return Proof(commands=NO_NOTES if chosen.dry_run else chosen.checks)
+
+        def volume(revision: Revision) -> str:
+            return chosen.running if revision.base == START else chosen.volume
+
         try:
-            lane_land.land(
-                landing,
-                github.github(),
-                lambda _worktree, _base: Proof(
-                    NO_NOTES if chosen.dry_run else chosen.checks
-                ),
-                lambda: None,
-                lambda _worktree, revision: (
-                    chosen.running if revision == START else chosen.volume
-                ),
+            land(
+                landing, github=github, checks=checks, wait=lambda: None, volume=volume,
             )
         except LandingError as error:
             return error.code, f"{self.capsys.readouterr().out}{error}\n"
@@ -213,20 +208,16 @@ class Fixture:
 @pytest.fixture
 def fixture(
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> Fixture:
-    monkeypatch.setenv("TEMP", str(tmp_path))
-    monkeypatch.setenv("SM_SEED_DIR", str(tmp_path / "no-seed"))
-    monkeypatch.setenv("SM_LANE_RESERVE_GB", "0")
-    monkeypatch.setenv("SM_LANE_BUILD_GB", "0")
-    for name, value in ENVIRONMENT.items():
-        monkeypatch.setenv(name, value)
     origin = tmp_path / "origin.git"
     repo = tmp_path / "repo"
     _ = output(tmp_path, "init", "-q", "--bare", "-b", "main", str(origin))
     _ = output(tmp_path, "init", "-q", "-b", "main", str(repo))
-    made = Fixture(tmp_path, origin, repo, capsys)
+    _ = output(repo, "config", "user.name", "Fixture")
+    _ = output(repo, "config", "user.email", "fixture@invalid")
+    _ = output(repo, "config", "commit.gpgsign", "false")
+    made = Fixture(root=tmp_path, origin=origin, repo=repo, capsys=capsys)
     _ = commit(repo, "base.txt")
     _ = output(repo, "remote", "add", "origin", str(origin))
     _ = output(repo, "push", "-q", "-u", "origin", "main")
@@ -234,13 +225,21 @@ def fixture(
     return made
 
 
-def runs(*rows: tuple[str, str, str, str]) -> str:
-    keys = ("headSha", "status", "conclusion", "event")
-    return json.dumps([dict(zip(keys, row, strict=True)) for row in rows])
+def runs(*rows: WorkflowRun) -> str:
+    listing = FrozenList(
+        FrozenOrderedDict({
+            "headSha": row.head,
+            "status": row.status,
+            "conclusion": row.conclusion,
+            "event": row.event,
+        })
+        for row in rows
+    )
+    return dumps(listing, default=dict)
 
 
 def test_lands_lanes_and_removes_only_landed_ones(
-    fixture: Fixture, monkeypatch: pytest.MonkeyPatch
+    fixture: Fixture
 ) -> None:
     first = fixture.lane("lane/a", "main", "a1.txt", "a2.txt")
     stacked = fixture.lane("lane/b", "lane/a", "b.txt")
@@ -251,19 +250,17 @@ def test_lands_lanes_and_removes_only_landed_ones(
     _ = commit(moved, "unpushed.txt")
     _ = output(fixture.repo, "config", "user.name", "Landing operator")
     _ = output(fixture.repo, "config", "user.email", "operator@invalid")
-    monkeypatch.delenv("GIT_COMMITTER_NAME")
-    monkeypatch.delenv("GIT_COMMITTER_EMAIL")
     code, out = fixture.run_land(
         "batch", ("lane/a", "lane/b", "lane/c", "lane/d"), github
     )
     assert code == 0, out
     landed = output(fixture.origin, "log", "--format=%s", "main").split()
-    assert landed == ["d.txt", "c.txt", "b.txt", "a2.txt", "a1.txt", "base.txt"]
+    assert FrozenList(landed) == ("d.txt", "c.txt", "b.txt", "a2.txt", "a1.txt", "base.txt")
     committers = output(
         fixture.origin, "log", "-2", "--format=%cn <%ce>", "main"
     ).splitlines()
-    assert committers == ["Landing operator <operator@invalid>"] * 2
-    assert github.comments == [1]
+    assert FrozenList(committers) == ("Landing operator <operator@invalid>",) * 2
+    assert github.comments == (1,)
     assert not (first.exists())
     assert not (stacked.exists())
     assert dirty.exists()
@@ -288,9 +285,7 @@ def test_lands_lanes_and_removes_only_landed_ones(
     ]
 
 
-def test_a_conflict_stops_and_a_rerun_continues_after_its_resolution(
-    fixture: Fixture,
-) -> None:
+def conflicting_lanes(fixture: Fixture) -> None:
     one = fixture.lane("lane/one", "main", "same.txt")
     _ = (one / "same.txt").write_text("one\n", encoding="utf-8")
     _ = output(one, "commit", "-qam", "one edits")
@@ -301,6 +296,12 @@ def test_a_conflict_stops_and_a_rerun_continues_after_its_resolution(
     _ = output(two, "commit", "-qm", "two adds")
     _ = commit(two, "after.txt")
     _ = output(two, "push", "-q", "origin", "lane/two")
+
+
+def test_a_conflict_stops_and_a_rerun_continues_after_its_resolution(
+    fixture: Fixture,
+) -> None:
+    conflicting_lanes(fixture)
     github = FakeGitHub(fixture.repo)
     code, out = fixture.run_land("conflict", ("lane/one", "lane/two"), github)
     assert code == 2, out
@@ -309,8 +310,10 @@ def test_a_conflict_stops_and_a_rerun_continues_after_its_resolution(
     _ = (worktree / "same.txt").write_text("both\n", encoding="utf-8")
     _ = output(worktree, "add", "same.txt")
     _ = output(worktree, "-c", "core.editor=true", "cherry-pick", "--continue")
-    code, out = fixture.run_land("conflict", ("lane/one", "lane/two"), github)
-    assert code == 0, out
+    resumed, resumed_out = fixture.run_land(
+        "conflict", ("lane/one", "lane/two"), github
+    )
+    assert resumed == 0, resumed_out
     subjects = output(fixture.origin, "log", "--format=%s", "main").splitlines()
     assert subjects == [
         "after.txt",
@@ -319,7 +322,7 @@ def test_a_conflict_stops_and_a_rerun_continues_after_its_resolution(
         "same.txt",
         "base.txt",
     ]
-    assert "kept lane/two" in out
+    assert "kept lane/two" in resumed_out
 
 
 def test_a_failed_check_names_its_status_and_pushes_nothing(
@@ -338,16 +341,20 @@ def test_a_failed_check_names_its_status_and_pushes_nothing(
 def test_retries_the_pr_and_refuses_when_none_opens(fixture: Fixture) -> None:
     _ = fixture.lane("lane/a", "main", "a.txt")
     code, out = fixture.run_land(
-        "late", ("lane/a",), FakeGitHub(fixture.repo, creates_after=2)
+        "late",
+        ("lane/a",),
+        FakeGitHub(fixture.repo, behaviour=Behaviour(creates_after=2)),
     )
     assert code == 0, out
     before = fixture.main_tip()
     _ = fixture.lane("lane/b", "main", "b.txt")
-    code, out = fixture.run_land(
-        "never", ("lane/b",), FakeGitHub(fixture.repo, creates_after=PR_TRIES)
+    never, never_out = fixture.run_land(
+        "never",
+        ("lane/b",),
+        FakeGitHub(fixture.repo, behaviour=Behaviour(creates_after=PR_TRIES)),
     )
-    assert code == 1, out
-    assert "no PR" in out
+    assert never == 1, never_out
+    assert "no PR" in never_out
     assert fixture.main_tip() == before
 
 
@@ -355,17 +362,19 @@ def test_a_red_run_or_a_moved_main_lands_nothing(fixture: Fixture) -> None:
     _ = fixture.lane("lane/a", "main", "a.txt")
     before = fixture.main_tip()
     code, out = fixture.run_land(
-        "red", ("lane/a",), FakeGitHub(fixture.repo, state="failure")
+        "red",
+        ("lane/a",),
+        FakeGitHub(fixture.repo, behaviour=Behaviour(state="failure")),
     )
     assert (code, fixture.main_tip()) == (4, before), out
     _ = fixture.lane("lane/b", "main", "b.txt")
     github = FakeGitHub(fixture.repo)
     _ = output(fixture.repo, "fetch", "-q", "origin")
-    pick(Landing(fixture.repo, "moved", FrozenList(("lane/b",)), None))
+    pick(Landing(repo=fixture.repo, name="moved", lanes=FrozenList(("lane/b",)), after=None, scratch_root=fixture.root))
     moved = fixture.lane("lane/other", "main", "other.txt")
     _ = output(moved, "push", "-q", "origin", "HEAD:main")
-    code, out = fixture.run_land("moved", ("lane/b",), github)
-    assert code == 3, out
+    moved_code, moved_out = fixture.run_land("moved", ("lane/b",), github)
+    assert moved_code == 3, moved_out
 
 
 def test_after_builds_on_an_earlier_landing_and_waits_for_it(
@@ -382,10 +391,10 @@ def test_after_builds_on_an_earlier_landing_and_waits_for_it(
     assert (code, fixture.main_tip()) == (5, before), out
     assert f"waits for {earlier[:9]}" in out
     _ = output(fixture.repo, "push", "-q", "origin", f"{earlier}:main")
-    code, out = fixture.run_land(
+    landed, landed_out = fixture.run_land(
         "stacked", ("lane/b",), FakeGitHub(fixture.repo), Options(after=earlier)
     )
-    assert code == 0, out
+    assert landed == 0, landed_out
     assert output(fixture.origin, "log", "-1", "--format=%s", "main") == "b.txt"
 
 
@@ -410,7 +419,7 @@ def test_a_landing_prints_its_milestone_running_total(fixture: Fixture) -> None:
         "budget", ("lane/a",), github, Options(volume=GROWS)
     )
     assert code == 0, out
-    assert github.milestones == [5]
+    assert github.milestones == (5,)
     assert (
         f"milestone 5: engine 60282 → 60280 since {START}, running -2; this landing +2"
     ) in out
@@ -448,7 +457,11 @@ def test_a_shrinking_landing_lands_while_its_milestone_is_over(
 
 @pytest.mark.parametrize(
     "body",
-    ["No milestone.\n", "Milestone: five\n", "Milestone: 5\nMilestone: 4\n"],
+    FrozenList((
+        "No milestone.\n",
+        "Milestone: five\n",
+        "Milestone: 5\nMilestone: 4\n",
+    )),
 )
 def test_a_body_without_one_milestone_line_is_refused(
     fixture: Fixture, body: str
@@ -473,19 +486,20 @@ def test_milestone_none_lands_only_an_unchanged_engine(
     )
     assert code == 1, out
     assert "the engine changes by +2 lines under 'Milestone: none'" in out
-    code, out = fixture.run_land(
+    same, same_out = fixture.run_land(
         "docs", ("lane/a",), github, Options(volume=unchanged, body=none)
     )
-    assert code == 0, out
-    assert github.milestones == []
+    assert same == 0, same_out
+    assert github.milestones == ()
 
 
 def test_a_milestone_without_its_start_line_is_refused(
     fixture: Fixture,
 ) -> None:
     _ = fixture.lane("lane/a", "main", "a.txt")
-    github = FakeGitHub(fixture.repo)
-    github.description = "No budget yet.\n"
+    github = FakeGitHub(
+        fixture.repo, behaviour=Behaviour(description="No budget yet.\n")
+    )
     code, out = fixture.run_land("startless", ("lane/a",), github)
     assert code == 1, out
     assert (
@@ -522,36 +536,36 @@ def test_a_volume_without_its_change_line_stops_the_landing(
 
 
 def test_ci_run_reads_only_the_pull_request_run_on_the_head() -> None:
-    assert ci_run(runs(), "h") is None
+    assert ci_run(runs(), head="h") is None
     listing = runs(
-        ("old", "completed", "success", "pull_request"),
-        ("h", "completed", "success", "push"),
-        ("h", "in_progress", "", "pull_request"),
-        ("h", "completed", "success", "pull_request"),
+        WorkflowRun(head="old", status="completed", conclusion="success", event="pull_request"),
+        WorkflowRun(head="h", status="completed", conclusion="success", event="push"),
+        WorkflowRun(head="h", status="in_progress", conclusion="", event="pull_request"),
+        WorkflowRun(head="h", status="completed", conclusion="success", event="pull_request"),
     )
-    assert ci_run(listing, "h") == WorkflowRun(
-        "h", "in_progress", "", "pull_request"
+    assert ci_run(listing, head="h") == WorkflowRun(
+        head="h", status="in_progress", conclusion="", event="pull_request"
     )
 
 
 @pytest.mark.parametrize(
     "listing",
-    [
+    FrozenList((
         "<html>rate limited</html>",
         '{"runs": []}',
         '[{"headSha": "h"}]',
         '[{"headSha": "h", "status": null, "conclusion": "", "event": "push"}]',
-    ],
+    )),
 )
 def test_malformed_run_listings_are_refused(listing: str) -> None:
     with pytest.raises(RunListingError):
-        _ = ci_run(listing, "h")
+        _ = ci_run(listing, head="h")
 
 
 def test_a_bad_head_rejects_the_run_listing() -> None:
     listing = '[{"headSha": 1, "status": "", "conclusion": "", "event": ""}]'
     with pytest.raises(RunListingError):
-        _ = ci_run(listing, "h")
+        _ = ci_run(listing, head="h")
 
 
 def test_a_malformed_run_listing_stops_the_wait_at_once(
@@ -559,8 +573,7 @@ def test_a_malformed_run_listing_stops_the_wait_at_once(
 ) -> None:
     _ = fixture.lane("lane/a", "main", "a.txt")
     before = fixture.main_tip()
-    github = FakeGitHub(fixture.repo)
-    github.listing = "garbled"
+    github = FakeGitHub(fixture.repo, behaviour=Behaviour(listing="garbled"))
     code, out = fixture.run_land("garbled", ("lane/a",), github)
     assert (code, fixture.main_tip()) == (1, before), out
     assert "is not ready" not in out
@@ -582,7 +595,9 @@ def test_waits_through_a_stale_head_and_transient_gh_failures(
 ) -> None:
     _ = fixture.lane("lane/a", "main", "a.txt")
     code, out = fixture.run_land(
-        "slow", ("lane/a",), FakeGitHub(fixture.repo, stale=2, failures=2)
+        "slow",
+        ("lane/a",),
+        FakeGitHub(fixture.repo, behaviour=Behaviour(stale=2, failures=2)),
     )
     assert code == 0, out
     assert "waits for GitHub to show" in out
@@ -590,21 +605,16 @@ def test_waits_through_a_stale_head_and_transient_gh_failures(
     assert output(fixture.origin, "log", "-1", "--format=%s", "main") == "a.txt"
 
 
-def interrupted(landing: Landing, target: str, *, dry_run: bool) -> None:
-    message = f"interrupted {landing.name} at {target} dry={dry_run}"
-    raise LandingError(message)
-
-
 def test_a_rerun_after_landing_goes_straight_to_cleanup(
-    fixture: Fixture, monkeypatch: pytest.MonkeyPatch
+    fixture: Fixture,
 ) -> None:
     path = fixture.lane("lane/a", "main", "a.txt")
-    with monkeypatch.context() as patched:
-        patched.setattr(lane_land, "clean", interrupted)
-        code, out = fixture.run_land(
-            "again", ("lane/a",), FakeGitHub(fixture.repo)
+    with pytest.raises(KeyboardInterrupt):
+        _ = fixture.run_land(
+            "again",
+            ("lane/a",),
+            FakeGitHub(fixture.repo, behaviour=Behaviour(interrupts=True)),
         )
-    assert code == 1, out
     landed = fixture.main_tip()
     code, out = fixture.run_land(
         "again", ("lane/a",), FakeGitHub(fixture.repo), Options(checks=FAILING)
@@ -674,7 +684,7 @@ def test_the_checks_notes_are_pushed_before_the_pr_opens(
     github = FakeGitHub(fixture.repo)
     code, out = fixture.run_land("noted", ("lane/a",), github)
     assert code == 0, out
-    assert github.noted_before_pr == [True]
+    assert github.noted_before_pr == (True,)
     assert f"CHECKED {fixture.main_tip()[:9]} land/noted" in out
 
 
@@ -689,7 +699,7 @@ def test_failed_note_publication_stops_before_pushing_landing_branch(
     assert code == 1, out
     assert "failed with status 3; no landing branch was pushed" in out
     assert not output(fixture.origin, "ls-remote", ".", "land/unpushed")
-    assert github.noted_before_pr == []
+    assert not github.noted_before_pr
 
 
 def test_a_dry_run_pushes_no_notes(fixture: Fixture) -> None:
@@ -705,17 +715,13 @@ def test_a_dry_run_pushes_no_notes(fixture: Fixture) -> None:
     )
 
 
-@pytest.mark.parametrize("dry_run", [False, True])
+@pytest.mark.parametrize("dry_run", (False, True))
 def test_landing_uses_the_same_required_checks_as_ci(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, dry_run: bool
+    tmp_path: Path, *, dry_run: bool
 ) -> None:
     full = tmp_path / "standards"
-    (full / "checks").mkdir(parents=True)
-    _ = (full / "checks/pyproject.toml").write_text("")
-    monkeypatch.setattr(lane_land, "standards", lambda _: full)
-
-    proof = lane_land.checks_in(tmp_path, "origin/main", dry_run=dry_run)
-    assert tuple(tuple(command) for command in proof.commands) == (
+    proof = proving(str(full), "origin/main", dry_run=dry_run)
+    assert FrozenList(FrozenList(command) for command in proof.commands) == (
         (
             "uv",
             "run",
