@@ -2,10 +2,11 @@ from pathlib import Path
 lazy from collections.abc import Sequence
 
 import pytest
+
 from sm_tools.repository.core.report import Report
 from sm_tools.repository.shell import report
 from sm_tools.shell.repository_data import decoded
-lazy from sm_tools.repository.core.report import Catalog, Source
+lazy from sm_tools.repository.core.report import CaseView, Catalog, Source
 
 MAP = """format = 1
 
@@ -141,6 +142,11 @@ def query(
     return decoded("map report", captured.out.encode(), Report)
 
 
+def case_ids(rows: Sequence[CaseView]) -> list[str]:
+    declarations = (row.get("declaration") for row in rows)
+    return [declaration.get("id") for declaration in declarations]
+
+
 def test_inventory_preserves_declarations_floors_and_mapping_order(
     calls: Sequence[tuple[str, str]],
     catalog: Catalog,
@@ -178,13 +184,9 @@ def test_rule_path_and_repeated_case_filters_keep_held_rows_in_index_order(
 ) -> None:
     by_rule = query(capsys, "--rule", TRAVEL).get("case")
     witness, _ = by_rule
-    assert [row.get("declaration").get("id") for row in by_rule] == [
-        WITNESS,
-        HELD,
-    ]
-    assert [
-        row.get("reviewed_requirement").get("expected") for row in by_rule
-    ] == [
+    assert case_ids(by_rule) == [WITNESS, HELD]
+    floors = (row.get("reviewed_requirement") for row in by_rule)
+    assert [floor.get("expected") for floor in floors] == [
         {"status": "pass"},
         {"status": "unsupported", "cut": 1, "dependency": "room"},
     ]
@@ -232,7 +234,8 @@ def test_coordinates_follow_the_declared_start(
     coordinates: str,
 ) -> None:
     first, *_ = catalog.get("case")
-    start = first.get("declaration").get("start")
+    declaration = first.get("declaration")
+    start = declaration.get("start")
     start.update(source=source)
     (row,) = query(capsys, "--case", WITNESS).get("case")
     assert row.get("coordinates") == coordinates
@@ -262,7 +265,7 @@ def test_explicit_paths_resolve_from_working_directory(
         index="replay/custom-index.toml",
     ).get("case")
     assert calls == [("replay/custom-index.toml", "custom-floor.toml")]
-    assert [row.get("declaration").get("id") for row in rows] == [WITNESS]
+    assert case_ids(rows) == [WITNESS]
 
 
 @pytest.mark.usefixtures("calls")
