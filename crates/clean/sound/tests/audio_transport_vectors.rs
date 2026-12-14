@@ -1,11 +1,5 @@
-#![expect(
-    clippy::expect_used,
-    reason = "Malformed invented vectors must fail loudly"
-)]
-#![expect(
-    clippy::indexing_slicing,
-    reason = "Fixture bounds are asserted by vector decoding"
-)]
+#![cfg(test)]
+
 mod support;
 use serde::Deserialize;
 use serde::de::value::{Error as NameError, StrDeserializer};

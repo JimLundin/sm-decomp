@@ -103,16 +103,15 @@ impl WithPlayhead for AppearanceState {
 }
 
 #[test]
-#[expect(
-    clippy::print_stdout,
-    reason = "report the number of supplied recoil vectors executed"
-)]
 fn recoil_restart_vectors() {
     let (file, library) = read_file();
     for vector in &file.recoil_restart {
         vector.run(&library);
     }
-    println!("{} recoil vectors passed", file.recoil_restart.len());
+    super::report(format_args!(
+        "{} recoil vectors passed",
+        file.recoil_restart.len()
+    ));
 }
 
 #[derive(Deserialize)]
@@ -162,10 +161,6 @@ pub struct ReachVector {
 }
 
 #[test]
-#[expect(
-    clippy::print_stdout,
-    reason = "report the number of supplied elevator reach vectors executed"
-)]
 fn elevator_reach_vectors() {
     let (file, library) = read_file();
     for vector in &file.elevator_reach {
@@ -204,10 +199,10 @@ fn elevator_reach_vectors() {
             "{id} ({source}): her State"
         );
     }
-    println!(
+    super::report(format_args!(
         "{} elevator reach vectors passed",
         file.elevator_reach.len()
-    );
+    ));
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -282,10 +277,6 @@ impl PlacementVector {
 }
 
 #[test]
-#[expect(
-    clippy::print_stdout,
-    reason = "report the number of supplied intro placement vectors executed"
-)]
 fn intro_placement_vectors() {
     let (file, library) = read_file();
     assert!(
@@ -295,10 +286,10 @@ fn intro_placement_vectors() {
     for vector in &file.intro_placement {
         vector.run(&library);
     }
-    println!(
+    super::report(format_args!(
         "{} intro placement vectors passed",
         file.intro_placement.len()
-    );
+    ));
 }
 
 #[derive(Deserialize)]
@@ -315,10 +306,6 @@ pub struct DashVector {
 }
 
 #[test]
-#[expect(
-    clippy::print_stdout,
-    reason = "report the number of supplied dash vectors executed"
-)]
 fn dash_from_moves_vectors() {
     let (file, _) = read_file();
     for vector in &file.dash_from_moves {
@@ -335,5 +322,8 @@ fn dash_from_moves_vectors() {
             vector.source
         );
     }
-    println!("{} dash vectors passed", file.dash_from_moves.len());
+    super::report(format_args!(
+        "{} dash vectors passed",
+        file.dash_from_moves.len()
+    ));
 }

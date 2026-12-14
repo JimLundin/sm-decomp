@@ -228,16 +228,15 @@ impl BodyPictureVector {
 }
 
 #[test]
-#[expect(
-    clippy::print_stdout,
-    reason = "report the number of supplied body picture vectors executed"
-)]
 fn body_picture_vectors() {
     let (file, _) = read_file();
     for vector in &file.body_picture {
         vector.run();
     }
-    println!("{} body picture vectors passed", file.body_picture.len());
+    super::report(format_args!(
+        "{} body picture vectors passed",
+        file.body_picture.len()
+    ));
 }
 
 #[derive(Deserialize)]
@@ -253,10 +252,6 @@ pub struct PushVector {
 }
 
 #[test]
-#[expect(
-    clippy::print_stdout,
-    reason = "report the number of supplied push vectors executed"
-)]
 fn push_at_the_draw_vectors() {
     let (file, _) = read_file();
     for vector in &file.push_at_draw {
@@ -268,7 +263,10 @@ fn push_at_the_draw_vectors() {
             vector.source
         );
     }
-    println!("{} push vectors passed", file.push_at_draw.len());
+    super::report(format_args!(
+        "{} push vectors passed",
+        file.push_at_draw.len()
+    ));
 }
 
 #[derive(Deserialize)]
@@ -288,10 +286,6 @@ pub struct PassageVector {
 const HELD_LOOK: &str = "Upright Running Right Forward";
 
 #[test]
-#[expect(
-    clippy::print_stdout,
-    reason = "report the number of supplied passage vectors executed"
-)]
 fn passage_body_vectors() {
     let (file, _) = read_file();
     let look = Look(HELD_LOOK.to_owned(), 1).look();
@@ -349,5 +343,8 @@ fn passage_body_vectors() {
             assert_eq!(ordinary, set, "{id}: the ordinary body is the same picture");
         }
     }
-    println!("{} passage vectors passed", file.passage_body.len());
+    super::report(format_args!(
+        "{} passage vectors passed",
+        file.passage_body.len()
+    ));
 }

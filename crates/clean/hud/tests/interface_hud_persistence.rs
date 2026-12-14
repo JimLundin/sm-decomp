@@ -1,7 +1,5 @@
 #![expect(
     clippy::unwrap_used,
-    clippy::indexing_slicing,
-    clippy::arithmetic_side_effects,
     clippy::drop_non_drop,
     reason = "tests assert known invented ranges and serialized shapes, and explicitly discard the original State"
 )]
@@ -42,10 +40,13 @@ const fn look(index: u16, flip: Flip) -> Look {
 
 fn state() -> HudState {
     let mut grid = HudGrid::filled(Tile::new(look(0, Flip::None), ColourSet::new(0).unwrap()));
-    for y in 0..3 {
+    for y in 0_i32..3 {
         for x in 0..32 {
-            let index = u16::try_from(y * 32 + x).unwrap();
-            let flip = [Flip::None, Flip::Across, Flip::Down, Flip::Both][usize::from(index % 4)];
+            let index = u16::try_from(y.wrapping_mul(32).wrapping_add(x)).unwrap();
+            let flip = [Flip::None, Flip::Across, Flip::Down, Flip::Both]
+                .get(usize::from(index % 4))
+                .copied()
+                .unwrap();
             grid.set(
                 at(x, y),
                 Tile::new(
@@ -60,9 +61,9 @@ fn state() -> HudState {
         Tile::new(look(1023, Flip::Both), ColourSet::new(7).unwrap()),
     );
     let mut explored = MapCellSet::default();
-    for y in 0..32 {
-        for x in 0..64 {
-            explored.set(at(x, y), (x * 3 + y) % 5 == 0);
+    for y in 0_i32..32 {
+        for x in 0_i32..64 {
+            explored.set(at(x, y), x.wrapping_mul(3).wrapping_add(y) % 5 == 0);
         }
     }
     explored.insert(at(31, 30));
@@ -110,7 +111,12 @@ fn complete_state_round_trips_all_selection_and_power_cases() {
 fn pictures() -> HudPictures {
     HudPictures {
         blank: Picture::new(701).unwrap(),
-        digits: std::array::from_fn(|i| look(710 + u16::try_from(i).unwrap(), Flip::Across)),
+        digits: std::array::from_fn(|i| {
+            look(
+                710_u16.wrapping_add(u16::try_from(i).unwrap()),
+                Flip::Across,
+            )
+        }),
         full_tank: look(730, Flip::Both),
         empty_tank: look(731, Flip::Down),
         reserve_sign: [[look(740, Flip::Across); 2]; 3],
@@ -126,22 +132,30 @@ fn pictures() -> HudPictures {
     }
 }
 
+fn fixture_map() -> HerMap {
+    let mut map = HerMap::default();
+    for y in 0_i32..32 {
+        for x in 0_i32..66 {
+            map.pictures.set(
+                at(x, y),
+                look(
+                    u16::try_from(y.wrapping_mul(66).wrapping_add(x) % 1024).unwrap(),
+                    Flip::Both,
+                ),
+            );
+            map.charted.set(at(x, y), x.wrapping_add(y) % 3 == 0);
+        }
+    }
+    map
+}
+
 #[test]
 fn fresh_restoration_continues_with_equal_complete_state_and_events() {
     let mut control = state();
     control.countdown = begun();
     let mut restored = restore(control.clone());
     let pictures = pictures();
-    let mut map = HerMap::default();
-    for y in 0..32 {
-        for x in 0..66 {
-            map.pictures.set(
-                at(x, y),
-                look(u16::try_from((y * 66 + x) % 1024).unwrap(), Flip::Both),
-            );
-            map.charted.set(at(x, y), (x + y) % 3 == 0);
-        }
-    }
+    let map = fixture_map();
     let mut inputs = FrameInputs {
         frame: FrameCount(17),
         stock_at_start: StockAtStart {
@@ -338,9 +352,12 @@ fn colour_sets_and_pictures_keep_their_ranges() {
 #[test]
 fn generic_grid_retains_copy_full_extents_and_outside_behavior() {
     let mut grid = Grid::<u16, 35, 34>::filled(0);
-    for y in 0..34 {
+    for y in 0_i32..34 {
         for x in 0..35 {
-            grid.set(at(x, y), u16::try_from(y * 35 + x).unwrap());
+            grid.set(
+                at(x, y),
+                u16::try_from(y.wrapping_mul(35).wrapping_add(x)).unwrap(),
+            );
         }
     }
     let copied = grid;

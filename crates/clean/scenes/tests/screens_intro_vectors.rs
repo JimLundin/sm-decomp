@@ -41,11 +41,8 @@ struct VectorFile {
 #[serde(deny_unknown_fields)]
 struct Vector {
     id: String,
-    #[expect(
-        dead_code,
-        reason = "read only to refuse a source the format doesn't name"
-    )]
-    source: Source,
+    #[serde(rename = "source")]
+    _source: Source,
     #[serde(rename = "entries")]
     _entries: Vec<String>,
     rules: Option<RulesPart>,
