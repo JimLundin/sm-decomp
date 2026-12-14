@@ -2,7 +2,10 @@ use super::*;
 
 #[test]
 fn the_pool_codec_retains_waiting_and_showing_slots_and_rejects_stale_frames() {
-    use actors::effect::{ActiveEffect, WAITING};
+    use actors::{
+        ceres::picture::RoomPoint,
+        effect::{ActiveEffect, WAITING},
+    };
     use core::num::NonZeroU16;
     use types::program::{At, Cursor, StepIndex, Times};
 
