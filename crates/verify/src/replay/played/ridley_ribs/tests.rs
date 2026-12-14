@@ -119,26 +119,10 @@ fn ordinary_ribs_object_strips_match_native_reveals() {
             );
             assert_eq!(VRAM_WRITE_QUEUE_TAIL.read(&record.wram).unwrap(), 0);
             let strips = selected_art(&art, &native).unwrap();
-            if reveals == 0 {
-                assert_eq!(cut, FIRST_REVEAL);
-                let closed = strips == art.closed;
-                assert!(closed, "the first receipt names the closed art");
-                for start in STRIP_STARTS {
-                    assert!(
-                        video.memory.vram[span(start)] == record.vram[span(start)],
-                        "doorway picture already shows the first reveal at {start:#06x}"
-                    );
-                }
-            }
+            check_first_reveal((cut, reveals), &record, &video, (&strips, &art.closed));
 
             queue(&mut video.batch, &strips);
-            if cut == FIRST_REVEAL {
-                check_publication_controls(&video, &native);
-            }
-            assert!(
-                restored_receipts(&mut video) == native,
-                "ribs upload receipt at fight cut {cut}"
-            );
+            check_reveal_receipt(cut, &mut video, &native);
             reveals += 1;
         }
         for (start, closed) in STRIP_STARTS.into_iter().zip(art.closed) {
@@ -146,9 +130,12 @@ fn ordinary_ribs_object_strips_match_native_reveals() {
                 video.memory.vram[span(start)] == record.vram[span(start)],
                 "ribs strip at fight cut {cut}, VRAM {start:#06x}"
             );
-            if closed.words != record.vram[span(start)] {
-                first_omitted_difference.get_or_insert(cut);
-            }
+            retain_omission(
+                &mut first_omitted_difference,
+                cut,
+                &closed.words,
+                &record.vram[span(start)],
+            );
         }
     }
     assert_eq!(reveals, 30);
@@ -160,6 +147,42 @@ fn ordinary_ribs_object_strips_match_native_reveals() {
              Omitted and shifted receipts differ at c{FIRST_REVEAL}. \
              The omitted picture first differs at c597."
     ));
+}
+
+fn retain_omission(found: &mut Option<u64>, cut: u64, closed: &[u16], current: &[u16]) {
+    if closed != current {
+        found.get_or_insert(cut);
+    }
+}
+
+fn check_first_reveal(
+    (cut, reveals): (u64, usize),
+    record: &FrameRecord,
+    video: &Video,
+    (strips, closed): (&Strips, &Strips),
+) {
+    if reveals != 0 {
+        return;
+    }
+    assert_eq!(cut, FIRST_REVEAL);
+    let closed = strips == closed;
+    assert!(closed, "the first receipt names the closed art");
+    for start in STRIP_STARTS {
+        assert!(
+            video.memory.vram[span(start)] == record.vram[span(start)],
+            "doorway picture already shows the first reveal at {start:#06x}"
+        );
+    }
+}
+
+fn check_reveal_receipt(cut: u64, video: &mut Video, native: &[Receipt]) {
+    if cut == FIRST_REVEAL {
+        check_publication_controls(video, native);
+    }
+    assert!(
+        restored_receipts(video) == native,
+        "ribs upload receipt at fight cut {cut}"
+    );
 }
 
 fn restored_receipts(video: &mut Video) -> Vec<Receipt> {

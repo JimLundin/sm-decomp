@@ -23,15 +23,16 @@ pub(super) fn expected(
 }
 
 pub(super) fn actual(field: &str, hit: Option<Hit>) -> Observation {
+    let Some(hit) = hit else {
+        return impact(field, [0; 3]);
+    };
     impact(
         field,
-        hit.map_or([0; 3], |hit| {
-            [
-                1,
-                i64::from(hit.side == Side::Right),
-                i64::from(hit.push.get()),
-            ]
-        }),
+        [
+            1,
+            i64::from(hit.side == Side::Right),
+            i64::from(hit.push.get()),
+        ],
     )
 }
 

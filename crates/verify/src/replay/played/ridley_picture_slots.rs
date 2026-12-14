@@ -68,18 +68,32 @@ fn ridley_body_and_door_take_the_native_slots() {
         let (_, prepared, physical) = pictures.iter().find(|picture| picture.0 == cut).unwrap();
         let native = landing_site::oam(&record).unwrap();
         let image = &record.wram[0x0370..0x0590];
-        for (slot, our) in (first..first + count).zip(ours..) {
-            if !prepared_matches(image, prepared, slot, our) {
-                wrong.push(format!("{what} prepared cut {cut} slot {slot}"));
-            }
-            if low(physical, our) != low(&native, slot)
-                || high(physical, our) != high(&native, slot)
-            {
-                wrong.push(format!("{what} physical cut {cut} slot {slot}"));
-            }
-        }
+        wrong.extend(slot_differences(
+            (what, cut),
+            image,
+            (prepared, physical, &native),
+            (first..first + count).zip(ours..),
+        ));
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+fn slot_differences(
+    (what, cut): (&str, u64),
+    image: &[u8],
+    (prepared, physical, native): (&Oam, &Oam, &Oam),
+    slots: impl IntoIterator<Item = (usize, usize)>,
+) -> Vec<String> {
+    let mut wrong = Vec::new();
+    for (slot, our) in slots {
+        if !prepared_matches(image, prepared, slot, our) {
+            wrong.push(format!("{what} prepared cut {cut} slot {slot}"));
+        }
+        if low(physical, our) != low(native, slot) || high(physical, our) != high(native, slot) {
+            wrong.push(format!("{what} physical cut {cut} slot {slot}"));
+        }
+    }
+    wrong
 }
 
 fn prepared_matches(image: &[u8], oam: &Oam, slot: usize, ours: usize) -> bool {

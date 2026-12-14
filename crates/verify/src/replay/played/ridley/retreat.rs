@@ -56,20 +56,11 @@ pub(in crate::replay::played) fn expected(
         i64::from(word(wram, 0x783e)?),
     ));
     for (current, physical, range) in PALETTES {
-        let (mut colours, mut cgram) = (Vec::new(), Vec::new());
-        if phase == 0xaa11 {
-            for index in range {
-                let colour = word(wram, 0xc000_usize.saturating_add(index.saturating_mul(2)))?;
-                colours.extend(colour.to_le_bytes());
-                cgram.extend(
-                    record
-                        .cgram
-                        .get(index)
-                        .ok_or_else(|| data_failure(None, "Ridley backdrop CGRAM"))?
-                        .to_le_bytes(),
-                );
-            }
-        }
+        let (colours, cgram) = if phase == 0xaa11 {
+            native_palette(record, range)?
+        } else {
+            (Vec::new(), Vec::new())
+        };
         fields.push(Observation {
             field: current.into(),
             bytes: colours,
@@ -86,7 +77,7 @@ pub(in crate::replay::played) fn actual(
     own: &played::State,
     run: Option<&RidleyRun>,
 ) -> Vec<Observation> {
-    if run.is_some_and(|run| !retreat_phase(run.ridley.phase)) {
+    if matches!(run, Some(run) if !retreat_phase(run.ridley.phase)) {
         return Vec::new();
     }
     let stage = match own.station.stage {
@@ -94,14 +85,7 @@ pub(in crate::replay::played) fn actual(
         Stage::Getaway => 1,
         Stage::Escape => 2,
     };
-    let backdrop = run.map_or_else(
-        || {
-            own.station
-                .ridley
-                .is_some_and(|ridley| matches!(ridley.phase, RidleyPhase::Getaway(_)))
-        },
-        |run| run.backdrop.is_some(),
-    );
+    let backdrop = backdrop(own, run);
     let mut fields = state(stage, u16::from(!backdrop));
     fields.extend(wall_fields(
         &own.station.doors().copied().collect::<Vec<_>>(),
@@ -141,6 +125,35 @@ pub(in crate::replay::played) fn actual(
     fields
 }
 
+const fn backdrop(own: &played::State, run: Option<&RidleyRun>) -> bool {
+    let Some(run) = run else {
+        return matches!(own.station.ridley, Some(ridley) if matches!(ridley.phase, RidleyPhase::Getaway(_)));
+    };
+    run.backdrop.is_some()
+}
+
+fn native_palette(
+    record: &FrameRecord,
+    range: core::ops::Range<usize>,
+) -> Result<(Vec<u8>, Vec<u8>), Outcome> {
+    let (mut colours, mut cgram) = (Vec::new(), Vec::new());
+    for index in range {
+        let colour = word(
+            &record.wram,
+            0xc000_usize.saturating_add(index.saturating_mul(2)),
+        )?;
+        colours.extend(colour.to_le_bytes());
+        cgram.extend(
+            record
+                .cgram
+                .get(index)
+                .ok_or_else(|| data_failure(None, "Ridley backdrop CGRAM"))?
+                .to_le_bytes(),
+        );
+    }
+    Ok((colours, cgram))
+}
+
 fn state(stage: u16, swings: u16) -> Vec<Observation> {
     vec![
         Observation::quantity("ridley.retreat.station-stage", i64::from(stage)),
@@ -154,16 +167,14 @@ fn wall_fields(doors: &[CeresDoor]) -> [Observation; 2] {
         ("ridley.backdrop.right-wall", types::Side::Right),
     ]
     .map(|(field, side)| {
-        let position = doors
-            .iter()
-            .find(|door| {
-                door.kind == DoorKind::GetawayWall
-                    && door.facing == side
-                    && matches!(door.phase, Phase::Placed { .. })
-            })
-            .map_or(-1, |door| {
-                (i64::from(door.position.x.0) << 16) | i64::from(door.position.y.0)
-            });
+        let Some(door) = doors.iter().find(|door| {
+            door.kind == DoorKind::GetawayWall
+                && door.facing == side
+                && matches!(door.phase, Phase::Placed { .. })
+        }) else {
+            return Observation::quantity(field, -1);
+        };
+        let position = (i64::from(door.position.x.0) << 16) | i64::from(door.position.y.0);
         Observation::quantity(field, position)
     })
 }
