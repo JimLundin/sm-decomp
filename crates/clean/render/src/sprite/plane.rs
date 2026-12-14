@@ -57,38 +57,48 @@ fn row_in_block(y: i16) -> i16 {
 }
 
 fn left_out(rows: SpriteSpan, column: u16, y: i16) -> Option<PlaneSpot> {
-    rows.holds(y).then_some(PlaneSpot {
-        column,
-        row: plane_row(y),
-    })
+    if rows.holds(y) {
+        Some(PlaneSpot {
+            column,
+            row: plane_row(y),
+        })
+    } else {
+        None
+    }
 }
 
 fn parks(column: u16, y: i16, dy: i16) -> PlaneSpot {
-    let shown = if PLANE_ROWS.contains(&y) {
+    let (row, accepted) = if PLANE_ROWS.contains(&y) {
         let row = y.wrapping_add(dy);
-        ROWS_SHOWN.contains(&row).then_some(row)
+        (row, ROWS_SHOWN.contains(&row))
     } else {
         let row = row_in_block(y).wrapping_add(dy);
-        (!ROWS_SHOWN.contains(&row)).then_some(row)
+        (row, !ROWS_SHOWN.contains(&row))
     };
-    shown.map_or(PARKED, |row| PlaneSpot {
-        column,
-        row: plane_row(row),
-    })
+    if accepted {
+        PlaneSpot {
+            column,
+            row: plane_row(row),
+        }
+    } else {
+        PARKED
+    }
 }
 
 fn sinks(column: u16, y: i16, dy_and_carry: i16) -> PlaneSpot {
-    let shown = if PLANE_ROWS.contains(&y) {
+    let (row, accepted) = if PLANE_ROWS.contains(&y) {
         let row = y.wrapping_add(dy_and_carry);
-        PLANE_ROWS.contains(&row).then_some(row)
+        (row, PLANE_ROWS.contains(&row))
     } else {
         let row = row_in_block(y).wrapping_add(dy_and_carry);
-        (!PLANE_ROWS.contains(&row)).then_some(row)
+        (row, !PLANE_ROWS.contains(&row))
     };
-    PlaneSpot {
-        column,
-        row: shown.map_or(SINKING_ROW, plane_row),
-    }
+    let row = if accepted {
+        plane_row(row)
+    } else {
+        SINKING_ROW
+    };
+    PlaneSpot { column, row }
 }
 
 const fn carry_from(size: SpriteSize) -> u32 {

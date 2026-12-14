@@ -76,9 +76,10 @@ impl ColourSample {
     }
 
     fn fits_from(&self, first_colour: u8) -> bool {
-        usize::from(first_colour)
-            .checked_add(self.colours.len())
-            .is_some_and(|end| end <= PALETTE_SLOTS)
+        let Some(end) = usize::from(first_colour).checked_add(self.colours.len()) else {
+            return false;
+        };
+        end <= PALETTE_SLOTS
     }
 }
 
@@ -131,7 +132,9 @@ impl ColourEffect {
             return Err(BrokenContent::PastTheLastColour);
         }
         let mut samples = samples.into_iter();
-        let first_sample = samples.next().ok_or(BrokenContent::NoSamples)?;
+        let Some(first_sample) = samples.next() else {
+            return Err(BrokenContent::NoSamples);
+        };
         Ok(Self {
             first_colour,
             first_sample,
@@ -157,11 +160,10 @@ impl ColourEffect {
 
     #[must_use]
     pub fn sample_after(&self, shown: u16) -> Option<&ColourSample> {
-        shown
-            .checked_sub(1)
-            .map_or(Some(&self.first_sample), |later| {
-                self.later_samples.get(usize::from(later))
-            })
+        let Some(later) = shown.checked_sub(1) else {
+            return Some(&self.first_sample);
+        };
+        self.later_samples.get(usize::from(later))
     }
 
     pub fn samples(&self) -> impl Iterator<Item = &ColourSample> {

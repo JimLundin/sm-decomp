@@ -85,13 +85,31 @@ fn vectors() -> Vec<Vector> {
 }
 
 fn rules_of(vector: &Vector) -> Rules {
-    vector.rules.as_ref().map_or(Rules::REFERENCE, |row| Rules {
+    let Some(row) = vector.rules.as_ref() else {
+        return Rules::REFERENCE;
+    };
+    Rules {
         slots: TableSize::new(row.slots).expect("a table size"),
-    })
+    }
 }
 
-fn expected_placements(runs: &[Run]) -> Vec<Placed> {
-    runs.iter()
+fn given_or<T>(given: Option<T>, otherwise: T) -> T {
+    let Some(value) = given else {
+        return otherwise;
+    };
+    value
+}
+
+fn both(from: Option<u16>, to: Option<u16>) -> Option<(u16, u16)> {
+    match (from, to) {
+        (Some(from), Some(to)) => Some((from, to)),
+        _ => None,
+    }
+}
+
+fn expected_placements(runs: Option<&[Run]>) -> Vec<Placed> {
+    runs.into_iter()
+        .flatten()
         .flat_map(|run| match (run.at, run.count, run.beyond) {
             (Some(at), Some(count), None) => (at..at.strict_add(count)).map(Placed::Slot).collect(),
             (None, None, Some(beyond)) => vec![Placed::Beyond(beyond)],
@@ -108,7 +126,7 @@ fn as_placed(placement: Placement) -> Placed {
 }
 
 fn run_draw(rules: Rules, used: &mut SlotsUsed, step: &Step, name: DrawName) -> Result<(), String> {
-    let pieces = Pieces(step.pieces.unwrap_or(0));
+    let pieces = Pieces(given_or(step.pieces, 0));
     let the_draw = match name {
         DrawName::Wrapping => Draw::Wrapping(pieces),
         DrawName::Capped => Draw::Capped(pieces),
@@ -116,19 +134,22 @@ fn run_draw(rules: Rules, used: &mut SlotsUsed, step: &Step, name: DrawName) -> 
     };
     let answer = draw(rules, used, the_draw);
     if step.refused == Some(true) {
-        return answer.map_or(Ok(()), |drawn| {
-            Err(format!("{the_draw:?}: expected refused, got {drawn:?}"))
-        });
+        let Ok(drawn) = answer else {
+            return Ok(());
+        };
+        return Err(format!("{the_draw:?}: expected refused, got {drawn:?}"));
     }
-    let drawn = answer.map_err(|_| format!("{the_draw:?}: refused"))?;
+    let Ok(drawn) = answer else {
+        return Err(format!("{the_draw:?}: refused"));
+    };
     let placed: Vec<Placed> = drawn.placements.into_iter().map(as_placed).collect();
-    let expected = expected_placements(step.placed.as_deref().unwrap_or_default());
+    let expected = expected_placements(step.placed.as_deref());
     if placed != expected {
         return Err(format!(
             "{the_draw:?}: placed {placed:?}, expected {expected:?}"
         ));
     }
-    let unshown = step.unshown.unwrap_or(0);
+    let unshown = given_or(step.unshown, 0);
     if drawn.unshown != Pieces(unshown) {
         return Err(format!(
             "{the_draw:?}: unshown {:?}, expected {unshown}",
@@ -140,7 +161,7 @@ fn run_draw(rules: Rules, used: &mut SlotsUsed, step: &Step, name: DrawName) -> 
 
 fn run_finish(rules: Rules, used: &mut SlotsUsed, hidden: &HiddenRow) -> Result<(), String> {
     let actual = finish_frame(rules, used).map(|slots| (slots.first.get(), slots.last.get()));
-    let expected = hidden.from.zip(hidden.to);
+    let expected = both(hidden.from, hidden.to);
     if actual == expected {
         Ok(())
     } else {
@@ -164,7 +185,9 @@ fn run(vector: &Vector) -> Result<(), String> {
     let rules = rules_of(vector);
     let mut used = SlotsUsed(vector.before.used);
     for (number, step) in vector.steps.iter().enumerate() {
-        run_step(rules, &mut used, step).map_err(|e| format!("step {number}: {e}"))?;
+        if let Err(e) = run_step(rules, &mut used, step) {
+            return Err(format!("step {number}: {e}"));
+        }
     }
     if used == SlotsUsed(vector.after.used) {
         Ok(())
@@ -182,7 +205,10 @@ fn every_vector_passes() {
     assert!(!vectors.is_empty());
     let failures: Vec<String> = vectors
         .iter()
-        .filter_map(|vector| run(vector).err().map(|e| format!("{}: {e}", vector.id)))
+        .filter_map(|vector| match run(vector) {
+            Ok(()) => None,
+            Err(e) => Some(format!("{}: {e}", vector.id)),
+        })
         .collect();
     assert!(failures.is_empty(), "{failures:#?}");
 }

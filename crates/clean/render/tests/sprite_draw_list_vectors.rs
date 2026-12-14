@@ -121,7 +121,17 @@ fn named<T: DeserializeOwned>(word: &str) -> T {
 }
 
 fn flip(word: Option<&String>) -> Flip {
-    word.map_or(Flip::None, |word| named(word))
+    let Some(word) = word else {
+        return Flip::None;
+    };
+    named(word)
+}
+
+fn given_or<T>(given: Option<T>, otherwise: T) -> T {
+    let Some(value) = given else {
+        return otherwise;
+    };
+    value
 }
 
 fn figure(rows: &[PieceRow]) -> SpriteFigure {
@@ -130,13 +140,13 @@ fn figure(rows: &[PieceRow]) -> SpriteFigure {
         .flat_map(|row| {
             let piece = SpritePiece {
                 offset: PieceOffset::new(row.x, row.y).expect("an x offset of -256 to 255"),
-                size: row.size.unwrap_or(SpriteSize::Small),
+                size: given_or(row.size, SpriteSize::Small),
                 picture: row.picture,
-                colour_row: row.row.unwrap_or(SpriteColourRow::FIRST),
-                priority: row.priority.unwrap_or(SpritePriority::BEHIND_ALL),
+                colour_row: given_or(row.row, SpriteColourRow::FIRST),
+                priority: given_or(row.priority, SpritePriority::BEHIND_ALL),
                 flip: flip(row.flip.as_ref()),
             };
-            std::iter::repeat_n(piece, row.count.unwrap_or(1))
+            std::iter::repeat_n(piece, given_or(row.count, 1))
         })
         .collect();
     SpriteFigure::new(pieces).unwrap()
@@ -148,11 +158,11 @@ fn request<'figure>(
 ) -> SpriteDrawRequest<'figure> {
     SpriteDrawRequest {
         layer: row.layer,
-        rank: row.rank.unwrap_or(SpriteRank::of::<0>()),
+        rank: given_or(row.rank, SpriteRank::of::<0>()),
         figure: &figures[&row.figure],
         place: row.place,
-        colours: row.colours.unwrap_or(SpriteColours::Own),
-        art_base: row.base.unwrap_or(SpritePicture::FIRST),
+        colours: given_or(row.colours, SpriteColours::Own),
+        art_base: given_or(row.base, SpritePicture::FIRST),
         placing: named(&row.placing),
         clip: row.clip,
         window: row.window,
@@ -163,7 +173,7 @@ fn expected_sprites(rows: &[SpriteRow]) -> Vec<Shown> {
     let slots = TableSize::REFERENCE.slots();
     rows.iter()
         .flat_map(|row| {
-            (0..row.count.unwrap_or(1)).map(move |ahead| {
+            (0..given_or(row.count, 1)).map(move |ahead| {
                 let placement = match (row.at, row.beyond) {
                     (Some(at), None) => (Some(at.strict_add(ahead).strict_rem(slots)), None),
                     (None, Some(beyond)) => (None, Some(beyond.strict_add(ahead))),
@@ -175,9 +185,9 @@ fn expected_sprites(rows: &[SpriteRow]) -> Vec<Shown> {
                     row.column,
                     row.row,
                     row.picture,
-                    row.colours.unwrap_or(SpriteColourRow::FIRST),
-                    row.size.unwrap_or(SpriteSize::Small),
-                    row.priority.unwrap_or(SpritePriority::BEHIND_ALL),
+                    given_or(row.colours, SpriteColourRow::FIRST),
+                    given_or(row.size, SpriteSize::Small),
+                    given_or(row.priority, SpritePriority::BEHIND_ALL),
                     flip(row.flip.as_ref()),
                 )
             })
@@ -253,7 +263,10 @@ fn differences(vector: &Vector, frame: &SpriteFrame) -> Vec<String> {
             frame.unshown
         ));
     }
-    let hidden = vector.hidden.from.zip(vector.hidden.to);
+    let hidden = match (vector.hidden.from, vector.hidden.to) {
+        (Some(from), Some(to)) => Some((from, to)),
+        _ => None,
+    };
     let got = frame
         .hidden
         .map(|slots| (slots.first.get(), slots.last.get()));
