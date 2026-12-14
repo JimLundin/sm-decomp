@@ -827,7 +827,9 @@ leaves the delay alone.
 - Controls are ineligible or are skipped, or the selection changes outside item controls → the delay stays as it is [C-cannon-disabled, C-cannon-skipped, C-cannon-frozen, C-cannon-external-drop, C-cannon-drop-after-change, R-cannon-lag].
 - The item controls run while the later appearance turn is absent → apply the same cannon
   delay rule to the HUD's outcome. Keep the clip, palette and the rest of her appearance
-  State [C-cannon-item-controls-without-animation].
+  State [C-cannon-item-controls-without-animation]. The constructed case starts with a
+  nondefault clip, palette and retained action, and compares the rest of her State before
+  and after each early opportunity.
 - checked: oracle (the R cases); constructed (the C cases).
 
 ### CannonReadinessReset

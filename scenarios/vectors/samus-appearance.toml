@@ -1724,6 +1724,7 @@ id = "C-cannon-item-controls-without-animation"
 source = "constructed"
 entries = ["CannonItemDelay"]
 initial_delay = 2
+preserve_other_appearance = true
 steps = [
   { kind = "early_controls", item_before = "Missiles", item_after = "Missiles", eligible = true, expected_delay = 1, expected_may_follow = false },
   { kind = "early_controls", item_before = "Missiles", item_after = "Missiles", eligible = false, expected_delay = 1, expected_may_follow = false },
