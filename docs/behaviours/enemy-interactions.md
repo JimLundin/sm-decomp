@@ -31,7 +31,7 @@ placement retain their owners. The effect program replaces the clip countdown in
 | refresh | bool from the post-draw room quake, for this turn's participating actors | ActorShake |
 | effect slots | `EffectSlots`, 18 stable places numbered 0 through 17, each empty or occupied | EffectSlots, EffectClip, ShaftPictureOrder |
 | burst | kind (Smoke or SmallExplosion), with whole-pixel room centre from B8 | EffectSlots |
-| effect clip | a `types::program` program of one or more figure shows with positive whole-turn holds, followed by End | EffectClip |
+| effect clip | a `types::program` program of one or more figure shows with `program::Frames` holds of 1 to 65,535 turns, followed by End | EffectClip |
 | effect cursor | a `program::Cursor` with its show position and positive hold in turns | EffectClip, ShaftPictureOrder |
 | pre-scroll view | `RoomPoint`, whole-pixel top left of the view before scrolling | ShaftActorDraw, EffectClip |
 | draw view and effect shake | whole-pixel top left at draw and the room quake's signed whole-pixel displacement at draw | PictureWindow |
@@ -95,7 +95,7 @@ placement. Unmodelled actor families and effect kinds require their own capabili
 - the effect runner disabled → retain the slot and its cursor
   [C-effects-hold, R-effect-hold].
 - drawing → read the current show without spending its hold. A cursor before the first
-  show supplies no figure [C-effect-waiting, R-effect-first, R-effect-order].
+  show supplies no figure [C-effect-waiting, R-effect-first].
 - restore a saved pool against its mounted clips → keep empty slots empty. For each occupied
   slot, keep its kind and centre and admit either a cursor before the first show with hold
   one, or a cursor on a show with hold one through that show's content hold. Every admitted
