@@ -16,9 +16,7 @@ pub(crate) fn accepts(art: &Art, strips: StandingStrips) -> bool {
     .flatten()
     .all(|strip| {
         (1..=128).contains(&strip.words)
-            && art
-                .uploads
-                .get(&strip)
-                .is_some_and(|bytes| bytes.len() == usize::from(strip.words).wrapping_mul(2))
+            && art.uploads.get(&strip).map(|bytes| bytes.len())
+                == Some(usize::from(strip.words).wrapping_mul(2))
     })
 }
