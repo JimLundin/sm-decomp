@@ -114,8 +114,8 @@ def workspace_of(row: WorkspaceManifestRow) -> WorkspaceTable:
 
 
 def manifest(text: str) -> Result[Manifest, Malformed]:
-    return decoded_toml(text, schema=ManifestRow) >> manifest_of
+    return decoded_toml(text, ManifestRow) >> manifest_of
 
 
 def workspace(text: str) -> Result[WorkspaceTable, Malformed]:
-    return decoded_toml(text, schema=WorkspaceManifestRow) >> workspace_of
+    return decoded_toml(text, WorkspaceManifestRow) >> workspace_of

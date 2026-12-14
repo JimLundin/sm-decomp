@@ -7,10 +7,9 @@ from pathlib import Path
 lazy from collections.abc import Sequence
 
 from ordered.types import FrozenList
-from pydantic import ConfigDict, with_config
-from pydantic.alias_generators import to_camel
 from std.decode import decoded_json
 from std.result import Err, Ok
+from std.schema import camel, keyed
 
 from sm_tools.ci.core.steps import (
     LANGUAGES,
@@ -38,7 +37,7 @@ STEP = "step"
 VERIFY = "--verify"
 
 
-@with_config(ConfigDict(alias_generator=to_camel))
+@keyed(camel)
 @dataclass(frozen=True, slots=True)
 class CacheRecord:
     id: int
@@ -77,7 +76,7 @@ def appended(name: str, text: str) -> None:
 
 
 def unit_of(line: str) -> Unit | None:
-    match decoded_json(line, schema=Unit):
+    match decoded_json(line, Unit):
         case Ok(unit):
             return unit
         case Err():

@@ -23,8 +23,10 @@ from typing import Annotated, Literal
 
 from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from pydantic import Field
-from std.decode import closed_record, decoded_toml
+from std.decode import decoded_toml
+from std.record import record
 from std.result import Ok
+from std.schema import Length
 lazy from std.schema import TomlValue
 
 from sm_tools.ci.shell.replay_data import check_cache, supplied
@@ -99,11 +101,10 @@ REPLAY_SOURCES = ("SM_ROM", "SM_CACHE", "SM_AUDIO_NATIVE")
 type Listing = Callable[[Path], FrozenOrderedSet[Path]]
 
 
-type Named = Annotated[str, Field(min_length=1)]
+type Named = Annotated[str, Length(least=1)]
 
 
-@closed_record
-@dataclass(frozen=True, slots=True)
+@record
 class FaultRow:
     name: Named
     responsibility: str
@@ -149,7 +150,7 @@ WORD_START = re.compile(r"(?<!^)(?=[A-Z])")
 
 
 def fault_manifest(source: str) -> Manifest:
-    data = decoded(decoded_toml(source, schema=FaultDocument), MANIFEST)
+    data = decoded(decoded_toml(source, FaultDocument), MANIFEST)
     try:
         roster = FrozenList(
             Fault(
@@ -213,8 +214,8 @@ def receipt(output: str, case: str) -> Receipt | None:
             continue
         text = output[start:].removeprefix("replay: ")
         match (
-            decoded_toml(text, schema=ReplayReceipt),
-            decoded_toml(text, schema=RawReceipt),
+            decoded_toml(text, ReplayReceipt),
+            decoded_toml(text, RawReceipt),
         ):
             case (
                 Ok(ReplayReceipt(cases=[observed])),

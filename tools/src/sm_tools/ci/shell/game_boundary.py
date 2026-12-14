@@ -1,9 +1,9 @@
 import sys
-from dataclasses import dataclass
 lazy from pathlib import Path
 
 from ordered.types import FrozenOrderedDict
-from std.decode import closed_record, decoded_toml
+from std.decode import decoded_toml
+from std.record import record
 lazy from ordered.types import FrozenList
 
 from sm_tools.ci.core import game_boundary as core
@@ -12,8 +12,7 @@ from sm_tools.shell.changes import file_at
 from sm_tools.shell.decoding import decoded
 
 
-@closed_record
-@dataclass(frozen=True, slots=True)
+@record
 class Module:
     decisions: int
 
@@ -21,7 +20,7 @@ class Module:
 def parsed(
     text: str | bytes, *, source: str = core.LEDGER
 ) -> FrozenOrderedDict[str, int]:
-    found = decoded_toml(text, schema=dict[str, Module])
+    found = decoded_toml(text, dict[str, Module])
     modules = decoded(found, source, SystemExit)
     return FrozenOrderedDict((p, m.decisions) for p, m in modules.items())
 

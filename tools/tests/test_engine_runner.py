@@ -135,9 +135,9 @@ def test_builds_compatible_targets_once_and_publishes_a_receipt(
         selection="vectors",
         passed=True,
         inputs={"bundle": "pinned"},
-        build=[SavedResult(build.name, "passed", [])],
+        build=[SavedResult(name=build.name, outcome="passed", receipts=[])],
         job=[
-            SavedResult(name, "passed", [digest])
+            SavedResult(name=name, outcome="passed", receipts=[digest])
             for name in ("first", "second")
         ],
     )

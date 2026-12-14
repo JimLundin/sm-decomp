@@ -2,9 +2,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from ordered.types import FrozenList
-from pydantic import ConfigDict, with_config
-from pydantic.alias_generators import to_camel
 from std.decode import decoded_json
+from std.schema import camel, keyed
 
 from sm_tools.ci.core.codebase import admitted_markdown, embedded_tree
 from sm_tools.repository.core.data import Admitted
@@ -18,7 +17,7 @@ type Directory = Mapping[str, Mapping[str, File] | File]
 FIELDS = ("language", "lines", "code", "comments", "blanks")
 
 
-@with_config(ConfigDict(alias_generator=to_camel))
+@keyed(camel)
 @dataclass(frozen=True, slots=True)
 class Report:
     revision: str
@@ -27,7 +26,7 @@ class Report:
 
 
 def decoded(encoded: str) -> Report:
-    return decoding.decoded(decoded_json(encoded, schema=Report), "report")
+    return decoding.decoded(decoded_json(encoded, Report), "report")
 
 
 def tree(measurements: Mapping[str, tuple[str, Counts]]) -> str:

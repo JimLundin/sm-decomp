@@ -11,8 +11,8 @@ from typing import Annotated, NotRequired, TypedDict, cast
 lazy from collections.abc import Callable, Mapping, Sequence
 
 from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
-from pydantic import Field
 from std.decode import validated
+from std.schema import Pattern
 
 from sm_tools.cleanroom.core.adjusted_vectors_run import (
     CLEAN_CRATES,
@@ -88,7 +88,7 @@ class VectorDocument(TypedDict):
 
 
 def converted[T](value: object, schema: type[T], origin: str) -> T:
-    return decoded(validated(value, schema=schema), origin, CannotProbeError)
+    return decoded(validated(value, schema), origin, CannotProbeError)
 
 
 def vectors(text: str) -> FrozenList[TomlTable]:
@@ -282,7 +282,7 @@ def probe(
 
 
 class ProbeSelection(TypedDict):
-    test: Annotated[str, Field(pattern=SELECTION)]
+    test: Annotated[str, Pattern(regex=SELECTION)]
 
 
 class Reviewed(TypedDict):

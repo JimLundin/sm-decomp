@@ -631,7 +631,7 @@ dependencies = [
     { name = "msgspec" },
     { name = "ordered" },
     { name = "pydantic" },
-    { name = "std" },
+    { name = "std", extra = ["shell"] },
     { name = "tree-sitter" },
     { name = "tree-sitter-rust" },
 ]
@@ -655,7 +655,7 @@ requires-dist = [
     { name = "msgspec", specifier = "==0.23.0" },
     { name = "ordered", git = "https://github.com/JimLundin/standards?subdirectory=python%2Fordered&rev=3c3260440e76e3d47e0dfdd7efc42a8c65913db1" },
     { name = "pydantic" },
-    { name = "std", git = "https://github.com/orchestra-dev/std.git?rev=2088a532ec575906a8a22dfb3a1baaf997526e39" },
+    { name = "std", extras = ["shell"], git = "https://github.com/orchestra-dev/std.git?rev=5abb036c35288b33ac47004e92df63e5fd9a7d7f" },
     { name = "tree-sitter", specifier = "==0.27.0" },
     { name = "tree-sitter-rust", specifier = "==0.24.2" },
 ]
@@ -713,9 +713,12 @@ dependencies = [
 [[package]]
 name = "std"
 version = "0.1.0"
-source = { git = "https://github.com/orchestra-dev/std.git?rev=2088a532ec575906a8a22dfb3a1baaf997526e39#2088a532ec575906a8a22dfb3a1baaf997526e39" }
-dependencies = [
+source = { git = "https://github.com/orchestra-dev/std.git?rev=5abb036c35288b33ac47004e92df63e5fd9a7d7f#5abb036c35288b33ac47004e92df63e5fd9a7d7f" }
+
+[package.optional-dependencies]
+shell = [
     { name = "pydantic" },
+    { name = "tomli-w" },
 ]
 
 [[package]]

@@ -15,7 +15,7 @@ from sm_tools.shell.decoding import decoded
 
 def check(root: Path, commit: str) -> int:
     text = (root / core.LEDGER).read_bytes()
-    found = decoded_toml(text, schema=dict[str, dict[str, dict[str, int]]])
+    found = decoded_toml(text, dict[str, dict[str, dict[str, int]]])
     ledger = decoded(found, core.LEDGER, SystemExit)
     return printed(
         core.findings(

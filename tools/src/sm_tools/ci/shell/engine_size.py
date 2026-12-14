@@ -45,7 +45,7 @@ def recorded(baseline: Path, current: Sizes, *, write: bool) -> Sizes:
     if write:
         _ = baseline.write_text(current.toml(), encoding="utf-8")
         return current
-    found = decoded_toml(baseline.read_bytes(), schema=Sizes)
+    found = decoded_toml(baseline.read_bytes(), Sizes)
     return decoded(found, str(baseline))
 
 

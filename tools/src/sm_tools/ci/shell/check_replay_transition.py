@@ -7,9 +7,8 @@ from typing import Annotated, Literal
 lazy from collections.abc import Mapping, Sequence
 
 from ordered.types import FrozenList
-from pydantic import Field
 from std.decode import decoded_toml, validated
-from std.schema import TomlValue
+from std.schema import Pattern, TomlValue
 
 from sm_tools.ci.core.check_replay_transition import (
     DESCRIPTION,
@@ -29,7 +28,7 @@ from sm_tools.shell.decoding import decoded
 from sm_tools.shell.repository_data import baseline
 lazy from sm_tools.repository.core.data import BaselineCase
 
-type Sha256 = Annotated[str, Field(pattern=r"\A[0-9a-f]{64}\z")]
+type Sha256 = Annotated[str, Pattern(regex=r"\A[0-9a-f]{64}\z")]
 
 
 class Arguments(argparse.Namespace):
@@ -91,7 +90,7 @@ class TransitionDocument:
 
 
 def document[T](path: str, source: str, schema: type[T]) -> T:
-    return decoded(decoded_toml(source, schema=schema), path)
+    return decoded(decoded_toml(source, schema), path)
 
 
 def snapshot_entries(
@@ -103,7 +102,7 @@ def snapshot_entries(
         if isinstance(value, Mapping):
             entries.extend(snapshot_entries(value, f"{identity}."))
         else:
-            count = decoded(validated(value, schema=int), identity)
+            count = decoded(validated(value, int), identity)
             entries.append((identity, FrozenList((count,))))
     return FrozenList(entries)
 
@@ -113,19 +112,17 @@ def toml_entries(path: str, source: str) -> FrozenList[Entry]:
     try:
         listed = values.get("row")
         if listed is not None:
-            rows = decoded(
-                validated(listed, schema=list[dict[str, TomlValue]]), "row"
-            )
+            rows = decoded(validated(listed, list[dict[str, TomlValue]]), "row")
             return FrozenList(
                 entry
                 for row in rows
                 for entry in snapshot_entries(
                     {key: value for key, value in row.items() if key != "row"},
-                    f"{decoded(validated(row.get('row'), schema=str), 'row')}/",
+                    f"{decoded(validated(row.get('row'), str), 'row')}/",
                 )
             )
         tables = decoded(
-            validated(values, schema=dict[str, dict[str, TomlValue]]), "table"
+            validated(values, dict[str, dict[str, TomlValue]]), "table"
         )
         return FrozenList(
             entry

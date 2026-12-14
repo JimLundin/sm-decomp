@@ -161,7 +161,7 @@ def fake_test(
 def receipts(receipt: Path) -> FrozenList[tuple[FrozenList[str], str]]:
     found: list[tuple[FrozenList[str], str]] = []
     for line in receipt.read_text(encoding="utf-8").splitlines():
-        listed = decoded_json(line, schema=tuple[list[str], str])
+        listed = decoded_json(line, tuple[list[str], str])
         arguments, text = decoded(listed, str(receipt))
         found.append((FrozenList(arguments), text))
     return FrozenList(found)
