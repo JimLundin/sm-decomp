@@ -96,10 +96,17 @@ placement. Unmodelled actor families and effect kinds require their own capabili
   [C-effects-hold, R-effect-hold].
 - drawing → read the current show without spending its hold. A cursor before the first
   show supplies no figure [C-effect-waiting, R-effect-first, R-effect-order].
-- restore an occupied slot → admit a cursor before the first show with hold one, or on a
-  show with hold one through that show's content hold. Both have no repeat count.
-  Keep its kind and centre [C-effect-waiting, C-effect-clip, R-effect-hold].
-- checked: oracle and constructed.
+- restore a saved pool against its mounted clips → keep empty slots empty. For each occupied
+  slot, keep its kind and centre and admit either a cursor before the first show with hold
+  one, or a cursor on a show with hold one through that show's content hold. Every admitted
+  cursor has no repeat count. Refuse the pool if an occupied slot is before another row, on
+  End or past the clip, waiting with a different hold, on a show with an absent or excessive
+  hold, or carrying a repeat count [mixed-slot admission witness].
+- checked: oracle and constructed. The mixed-slot admission witness restores a pool with
+  waiting, showing and empty slots and checks its continuation against uninterrupted play.
+  It also substitutes one malformed cursor at a time into an occupied slot and checks refusal.
+  R-effect-hold projects an observed slot across a held cut without supplying clip content.
+  C-effect-waiting and C-effect-clip exercise drawing and advancing, respectively.
 
 ### PictureWindow
 - kind: mechanic.
