@@ -150,3 +150,49 @@ before = { pose = "StandLeft", radius = [5, 21], old = "StandLeft", older = "Sta
 inputs = { phase = "Released", entry_body = [5, 19], choice = "FallLeft" }
 after = { pose = "FallLeft", radius = [5, 19], old = "FallLeft", older = "StandLeft" }
 output = { item_controls = "Ran", weapons = "CannonAndShots" }
+
+[[vector]]
+id = "R-discovery-release-turn"
+source = "recorded"
+entries = ["SampleIntroBody", "RememberIntroPose", "FinishIntroControlTurn"]
+# The movement-owned running-left proposal stays pending. There is no resolved choice.
+before = { pose = "LeftwardRun", radius = [5, 21], previous = [376, 0, 147, 0], old = "LeftwardRun", older = "StandLeft" }
+inputs = { phase = "Watch", entry_body = [5, 21] }
+after = { pose = "LeftwardRun", radius = [5, 21], previous = [376, 0, 147, 0], old = "LeftwardRun", older = "StandLeft" }
+output = { item_controls = "Ran", weapons = "CannonAndShots" }
+
+[[vector]]
+id = "C-watch-samples-entry"
+source = "constructed"
+entries = ["SampleIntroBody", "FinishIntroControlTurn"]
+before = { pose = "LeftwardRun", radius = [5, 19], old = "LeftwardRun", older = "StandLeft" }
+inputs = { phase = "Watch", entry_body = [5, 21] }
+after = { radius = [5, 21], old = "LeftwardRun", older = "StandLeft" }
+output = { item_controls = "Ran", weapons = "CannonAndShots" }
+
+[[vector]]
+id = "C-off-turn"
+source = "constructed"
+entries = ["SampleIntroBody", "FinishIntroControlTurn"]
+before = { pose = "StandLeft", radius = [5, 21] }
+inputs = { phase = "Off", entry_body = [5, 19] }
+after = { radius = [5, 19] }
+output = { item_controls = "Ran", weapons = "CannonAndShots" }
+
+[[vector]]
+id = "C-locked-missing-body"
+source = "constructed"
+entries = ["SampleIntroBody", "FinishIntroControlTurn"]
+before = { pose = "StandLeft", radius = [5, 21] }
+inputs = { phase = "BattleLocked" }
+after = { radius = [5, 21] }
+output = { item_controls = "Skipped", weapons = "ShotsOnly" }
+
+[[vector]]
+id = "C-unlocked-missing-body"
+source = "constructed"
+entries = ["SampleIntroBody"]
+before = { pose = "StandLeft", radius = [5, 21], old = "StandLeft", older = "LeftwardRun" }
+inputs = { phase = "Watch" }
+after = { radius = [5, 21], old = "StandLeft", older = "LeftwardRun" }
+output = { missing_body = "StandLeft" }
