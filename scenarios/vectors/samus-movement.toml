@@ -3131,7 +3131,62 @@ after = { position = ["0108.0000", "00FC.0000"], speed_x = "+0000.0000", dash = 
 #   ends this frame), "animation_end_unless_jump" (it ends unless a jump, spec `AnimationEnds`),
 #   "floor" (a landing), "no_floor" (walking off a ledge), "nothing", "wall" (a wall stop) or
 #   "wall_kick" (the wall-jump kick).
-# - after.pose: the pose the frame ends in. Only the pose is compared.
+# - after.pose: the pose the frame ends in.
+# - ordinary (optional): the pad-chart proposal before movement and animation. A present
+#   proposal holds pose, effects and aim_step. An empty table means there is no proposal.
+#   A recorded ordinary-proposal case can carry the same pose through a skipped resolver.
+
+[[pose_step]]
+id = "R-discovery-ordinary-pose"
+source = "any-intro-4323:128"
+entries = ["PadChart", "AimingAndShooting"]
+pose = { body = "Upright", action = "Running", facing = "Left", aim = "Forward" }
+pad = []
+jump_pressed = false
+pressed = []
+speed_x = "-0002.C000"
+met = "nothing"
+ordinary = { pose = { body = "Upright", action = "Running", facing = "Left", aim = "Forward" }, effects = ["AsRunning"], aim_step = true }
+after = { pose = { body = "Upright", action = "Running", facing = "Left", aim = "Forward" } }
+
+[[pose_step]]
+id = "C-ordinary-keep-running"
+source = "constructed"
+entries = ["PadChart"]
+pose = { body = "Upright", action = "Running", facing = "Left", aim = "Forward" }
+pad = ["left"]
+jump_pressed = false
+pressed = []
+speed_x = "-0002.C000"
+met = "nothing"
+ordinary = {}
+after = { pose = { body = "Upright", action = "Running", facing = "Left", aim = "Forward" } }
+
+[[pose_step]]
+id = "C-ordinary-stop-running"
+source = "constructed"
+entries = ["PadChart"]
+pose = { body = "Upright", action = "Running", facing = "Left", aim = "Forward" }
+pad = []
+jump_pressed = false
+pressed = []
+speed_x = "+0000.0000"
+met = "nothing"
+ordinary = { pose = { body = "Upright", action = "Still", facing = "Left", aim = "Forward" }, effects = ["AsRunning"], aim_step = false }
+after = { pose = { body = "Upright", action = "Still", facing = "Left", aim = "Forward" } }
+
+[[pose_step]]
+id = "C-ordinary-before-wall"
+source = "constructed"
+entries = ["PadChart", "WhatHerMovesMet", "AimingAndShooting"]
+pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward" }
+pad = []
+jump_pressed = false
+pressed = []
+speed_x = "+0002.C000"
+met = "wall"
+ordinary = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward" }, effects = ["AsRunning"], aim_step = true }
+after = { pose = { body = "Upright", action = "AgainstWall", facing = "Right", aim = "Forward" } }
 
 # An aimed crouched turn let go (PadChart): two records turn to face right and end facing left;
 # the third ends its animation that frame instead.

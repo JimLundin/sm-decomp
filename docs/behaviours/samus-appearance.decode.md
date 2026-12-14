@@ -766,6 +766,10 @@ a frame counter that may cross a lag cut at another point.
   `$90:DCDD..DCED` performs this observation only when her HUD controls run and she does
   not face forward. The normal/demo callers are `$90:E695` and `$90:E6C9`; frozen time is
   checked after the observation, so it is not itself a readiness suppressor.
+  Discovery release at `any-intro-4323:128` runs this opportunity under recorded control.
+  Readiness is already zero delay on both sides of that cut.
+  `C-cannon-item-controls-without-animation` starts with an invented nonzero delay to
+  distinguish advancing it once from skipping it or advancing it twice.
 - `CannonReadinessReset`: `$91:E00D..E027` initializes Samus for starting at Ceres/Zebes or
   loading a demo, clearing `$0A02..0E0B`, including the readiness word. Pose initialization
   at `$91:F433..FB07` is a different operation and supplies no reset of this quantity.

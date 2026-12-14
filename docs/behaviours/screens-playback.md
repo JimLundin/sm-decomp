@@ -75,8 +75,10 @@ choices and new weapon commands. Existing projectiles keep moving and the intro 
 movement, appearance and hit handling. The hit timers keep counting down.
 
 On the discovery's finish turn, complete the controlled pose decision and weapons work already
-underway with the neutral sample. Skip the subsequent movement and appearance update that
-turn. Samus retains her pose. The next scene may choose her pose from the ordinary player
+underway with the neutral sample. Samus-intro-turns owns the
+[release turn's order](samus-intro-turns.md#order-that-matters), including the item controls
+before the weapons. Movement resolution and the later appearance update are skipped. Samus
+retains her pose. The next scene may choose her pose from the ordinary player
 controls. The intro hides the scene later that turn, after counting down existing hit timers.
 
 ### DemoReceivesScene

@@ -38,6 +38,17 @@ on the locked movie path resolves to the already remembered standing pose.
 | R-discovery-room-start | 1,298, movie 3,517 | The discovery start places standing left over a history already standing left; both remembered poses stay standing left and the radii (5, 21) carry. The previous centre goes from (155, 115) px to the placement's (376, 147) px, fractions zero. |
 | R-locked-stands | 397, movie 2,616 | The proposal and radius carry, with standing left still older. Item controls are skipped and only shots update. The clip's hold going 14 → 13 is samus-appearance's ordinary animation; no samus-appearance vector checks this locked turn (its intro vectors are R-place-room-start, R-place-handoff and R-place-discovery-start), so it is on samus-appearance's next round queue. |
 | R-discovery-turn | 1,389, movie 3,608 | Approach, timeline place 91 (screens-playback's R-approach-keeps-left). Holding Left, running left is chosen: prior pose running left, older standing left, radii (5, 21). $0A42 is $E6C9, so item controls run and the cannon and shots update. |
+| R-discovery-release-turn | any-intro-4323:128, movie 4,451 | Watch at entry. The pose, both remembered poses and (5, 21) px radii carry. The previous centre stays at (376, 147) px with zero fractions and the clip holds. Item controls and the cannon run on the neutral current pad. |
+
+At `any-intro-4323:127` the three prospective-pose slots are absent and the ordinary
+command is clear. At 128, $0A28 holds the running-left pose and $0A2E holds its command.
+The animation and special slots stay absent. All three slots and the ordinary command carry
+at 129. The ordinary proposal agrees with the movement owner's
+[PadChart](samus-movement.md#padchart) running let-go row. Positive base speed entering the
+release agrees with its deceleration command. The cached trace has no watch at the chooser
+branch. The movement resolver does not run on the release, so the proposal is no resolved
+choice for this domain. The oracle comparison belongs with the movement publication.
+Compare this domain's cached radius, both pose history entries and previous centre separately.
 
 The scoped reference imports pose radii and reads proposal presence and final pose
 as movement observations. It uses the observed current-update authority at entry.
