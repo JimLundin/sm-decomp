@@ -526,6 +526,13 @@ entries = ["RoomLoadPlacesActors"]
 before = { kind = "Start", room = "Hall", entrance = "FromVault", defeated = ["CeresRidley"], preface = "Ready" }
 after = { version = "Escape", actors = { old = "Gone", placed = ["Vent", "Vent", "Drone", "Lamp"] }, drawn_from = 19, random = 2113, music = { set = "Lair", track = "Fight" } }
 
+[[vector]]
+id = "RL-placement-requests-ordered"
+source = "constructed"
+entries = ["RoomLoadPlacesActors"]
+before = { kind = "Passage", doorway = "IntoShaft", defeated = ["CeresRidley"], family_placement_requests = ["Silence Usual", "Track(Fight) After(8)"] }
+after = { placement_requests = ["Silence Usual", "Track(Fight) After(8)"] }
+
 
 # The "Hazy" room in these cases has one destination version and otherwise
 # uses the valid calm room content. "IntoHazy" enters that room without an

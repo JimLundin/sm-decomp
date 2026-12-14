@@ -441,7 +441,8 @@ Listed alphabetically: the order is §3's and §6's.
 - A family giving a placement music request → hand its `sound::MusicRequest` to the passage
   with the new population, in population order. The passage gives it to the music queue at
   the population's opportunity (world-doors' `ArrivingMusic`), which may be later than the
-  turn that built the room. A start's requests have their own timing (Open question 5).
+  turn that built the room [RL-placement-requests-ordered]. A start's requests have their
+  own timing (Open question 5).
 - A start load → the number the families draw from is the shared random number as the start's
   turn holds it [RL-colours-overlap, RL-start-whole, RL-actors-draw-start].
 - The population's order is the room's actors' own order from then on: the first entry acts
@@ -640,7 +641,7 @@ Each is the receiving crate's type; this spec names it and does not restate it.
 | the haze | a room setup's `effects::haze::HazeColour` when it places a haze; no request otherwise | nothing |
 | the HUD | `hud::Room` and `types::Area` | nothing |
 | the run | `session::progress::EnteredRoom` | `session::progress::Version` |
-| `actors` | the population (`actors::Population`), whole and in order, with the run and the number the families draw from (`RoomLoadPlacesActors`); its giving clears the old room's actors | the families' answer (`actors::FamiliesAnswer`): their reply (`actors::PopulationReply`), their own colours and how many numbers they drew; or `Unsupported` |
+| `actors` | the population (`actors::Population`), whole and in order, with the run and the number the families draw from (`RoomLoadPlacesActors`); its giving clears the old room's actors | the families' answer (`actors::FamiliesAnswer`): their reply (`actors::PopulationReply`), their colours, draw count and placement requests in population order; or `Unsupported` |
 | each belonging's owner | `LetGo(belonging)` | nothing |
 | the platform | the tileset and the starting tile patches to upload | nothing |
 
@@ -657,9 +658,9 @@ module `actors::ceres`.
   the version is chosen); its place, x and y in px; and the family's own parameter. An entry's
   place in the population's order is the actors' order: which acts and draws first
   (`RoomLoadPlacesActors`). With it travel the run as the families read it, and the number the
-  families draw from: at a passage the shared random number stepped three times, for the frames
-  of work up to the one the game places them on; at a start the shared random number as it
-  stands (`RoomLoadPlacesActors`). The run reaches the families as
+  families draw from: at a passage, the shared random number advanced for the passage's
+  `rooms::loader::PopulationWorkStarts`; at a start, the shared random number as it stands
+  (`RoomLoadPlacesActors`). The run reaches the families as
   `actors::ceres::StationProgress` (the station's stage and Ridley beaten), which the loader
   derives from the run at the giving and keeps no copy of: Ridley beaten from
   `session::progress::Progress`'s defeated bosses, the stage from the run's station stage
@@ -672,11 +673,13 @@ module `actors::ceres`.
 - The answer, one for the population, in the load's turn, `actors::FamiliesAnswer`:
   `Reply(actors::PopulationReply)`, the families' own colours, each naming the owner whose set it
   lays over (a `render::palette::ColourOwner`: its species', or one the family names, such as the
-  Ceres doors' shared colours), in the population's order, and how many numbers they drew from the
-  number given, a count; or `Unsupported`, when a family refuses a population it can't show
+  Ceres doors' shared colours), how many numbers the families drew, and their placement
+  `sound::MusicRequest` values in the population's order; or `Unsupported`, when a family
+  refuses a population it can't show
   (boss-ceres-ridley's `PopulationUnsupported`). The loader lays a reply's colours
-  (`RoomLoadColours`) and steps the shared random number once per number drawn; on `Unsupported` it
-  gives `FamilyUnsupported` and the turn changes nothing (`RoomLoadPlacesActors`).
+  (`RoomLoadColours`), steps the shared random number once per number drawn and hands the
+  requests to the passage in order. On `Unsupported` it gives `FamilyUnsupported` and
+  the turn changes nothing (`RoomLoadPlacesActors`).
 - The families' part, a row each: `actors` takes the population, and `actors::population` hands
   each family's entries, in the population's order, to that family's module. That dispatch is a
   row of the actors' population mechanism per family, so another family costs one row. Each
