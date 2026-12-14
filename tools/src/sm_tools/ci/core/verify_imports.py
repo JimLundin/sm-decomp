@@ -1,4 +1,4 @@
-from re import compile
+import re
 from typing import Final, final
 lazy from re import Match
 
@@ -30,9 +30,9 @@ PLACES: Final = FrozenOrderedSet((
 ))
 ALLOWED: Final = ENTRY | ADDRESS_LOOKUPS | PLACES
 NAME: Final = r"[A-Za-z_][A-Za-z0-9_]*"
-USE: Final = compile(r"\bimport::")
-PATH: Final = compile(rf"((?:{NAME}::)*)(\{{[^{{}}]*\}}|{NAME})")
-WHOLE: Final = compile(r"\buse\s+import\s*(?:;|as\b)")
+USE: Final = re.compile(r"\bimport::")
+PATH: Final = re.compile(rf"((?:{NAME}::)*)(\{{[^{{}}]*\}}|{NAME})")
+WHOLE: Final = re.compile(r"\buse\s+import\s*(?:;|as\b)")
 UNREADABLE: Final = "a path this check can't read"
 WHOLE_CRATE: Final = "the whole crate"
 

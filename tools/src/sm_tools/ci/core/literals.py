@@ -1,21 +1,15 @@
-from collections import Counter
-from dataclasses import dataclass
+import re
 from itertools import groupby
-from re import compile
-from typing import Final, final
-lazy from collections.abc import Mapping, Sequence
+from typing import Final, NamedTuple, final
+lazy from collections.abc import Iterator, Mapping, Sequence
 
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    FrozenOrderedSet,
-    tally,
-)
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet, tally
 from std.record import record
+lazy from std.collections import OrderedSet
 
 from sm_tools.ci.core.game_source import GAME, Place, quoted
 from sm_tools.repository.core import rust
-from sm_tools.repository.core.rust import holds_tests, production_leaves
+from sm_tools.repository.core.rust import holds_tests
 
 USAGE: Final = "usage: literals BASE|--write\n"
 LEDGER: Final = "tools/ledgers/literals.toml"
@@ -25,7 +19,7 @@ HEADER: Final = (
 )
 NUMBERS: Final = FrozenOrderedSet(("integer_literal", "float_literal"))
 UNCOUNTED: Final = FrozenOrderedSet(("exact", "exact.rs", "state", "state.rs"))
-ZERO_OR_ONE: Final = compile(r"[01]_*(?:[ui].*)?")
+ZERO_OR_ONE: Final = re.compile(r"[01]_*(?:[ui].*)?")
 MOVE: Final = "move the value into the clean model's Rules or data through an observer round"
 REWRITE: Final = "`literals --write` rewrites the ledger"
 
@@ -33,8 +27,7 @@ type Ledger = Mapping[str, Mapping[str, Mapping[str, int]]]
 
 
 @final
-@dataclass(frozen=True, slots=True, order=True)
-class Key:
+class Key(NamedTuple):
     path: str
     item: str
     spelling: str
@@ -58,7 +51,7 @@ def covered(path: str) -> bool:
     )
 
 
-def counted(source: bytes, leaf: rust.Leaf) -> bool:
+def counted(source: bytes, *, leaf: rust.Leaf) -> bool:
     before = source[: leaf.span.start]
     tuple_index = before.endswith(b".") and not before.endswith(b"..")
     return (
@@ -71,9 +64,12 @@ def counted(source: bytes, leaf: rust.Leaf) -> bool:
 def literals(path: str, text: str) -> FrozenList[Sighting]:
     source = text.encode()
     return FrozenList(
-        Sighting(key=Key(path, leaf.item, leaf.text), line=leaf.line)
-        for leaf in production_leaves(source)
-        if counted(source, leaf)
+        Sighting(
+            key=Key(path=path, item=leaf.item, spelling=leaf.text),
+            line=leaf.line,
+        )
+        for leaf in rust.production_leaves(source)
+        if counted(source, leaf=leaf)
     )
 
 
@@ -82,7 +78,7 @@ def sightings(files: Mapping[str, str]) -> FrozenList[Sighting]:
         sighting
         for path, text in files.items()
         if covered(path)
-        for sighting in literals(path, text)
+        for sighting in literals(path, text=text)
     )
 
 
@@ -90,12 +86,21 @@ def counts(found: Sequence[Sighting]) -> FrozenOrderedDict[Key, int]:
     return tally(sighting.key for sighting in found)
 
 
-def flat(ledger: Ledger) -> FrozenOrderedDict[Key, int]:
-    return FrozenOrderedDict(
-        (Key(path, item, spelling), count)
-        for path, items in ledger.items()
+def _path_counts(
+    path: str, *, items: Mapping[str, Mapping[str, int]]
+) -> Iterator[Row]:
+    return (
+        (Key(path=path, item=item, spelling=spelling), count)
         for item, spellings in items.items()
         for spelling, count in spellings.items()
+    )
+
+
+def flat(ledger: Ledger) -> FrozenOrderedDict[Key, int]:
+    return FrozenOrderedDict(
+        row
+        for path, items in ledger.items()
+        for row in _path_counts(path, items=items)
     )
 
 
@@ -109,36 +114,31 @@ def item_of(row: Row) -> str:
     return key.item
 
 
-def item_row(item: str, rows: Sequence[Row]) -> str:
+def item_row(item: str, *, rows: Sequence[Row]) -> str:
     spelt = ", ".join(f"{quoted(key.spelling)} = {n}" for key, n in rows)
     return f"{quoted(item)} = {{ {spelt} }}\n"
 
 
-def path_section(path: str, rows: Sequence[Row]) -> str:
+def path_section(path: str, *, rows: Sequence[Row]) -> str:
     return f"\n[{quoted(path)}]\n" + "".join(
-        item_row(item, FrozenList(group))
+        item_row(item, rows=FrozenList(group))
         for item, group in groupby(rows, key=item_of)
     )
 
 
 def written(counted: Counts) -> str:
     return HEADER + "".join(
-        path_section(path, FrozenList(group))
+        path_section(path, rows=FrozenList(group))
         for path, group in groupby(sorted(counted.items()), key=path_of)
     )
 
 
 def above(
-    key: Key,
-    found: Sequence[Sighting],
-    *,
-    limit: int,
-    added: FrozenOrderedSet[Place],
+    key: Key, *, found: Sequence[Sighting], limit: int, added: OrderedSet[Place]
 ) -> FrozenList[str]:
     path, item, spelling = key.path, key.item, key.spelling
     held = FrozenList(seen.line for seen in found if seen.key == key)
-    new = FrozenList(line for line in held if (path, line) in added)
-    if new:
+    if new := FrozenList(line for line in held if (path, line) in added):
         return FrozenList(
             f"literal: {path}:{line}: `{spelling}` in `{item}` is new behaviour: {MOVE}. If the line only moved, {REWRITE}"
             for line in new
@@ -148,16 +148,23 @@ def above(
     ))
 
 
-def totals(counted: Counts) -> Counter[str]:
-    return sum(
-        (Counter({key.spelling: n}) for key, n in counted.items()),
-        Counter[str](),
+def _spelling_of(row: Row) -> str:
+    key, _ = row
+    return key.spelling
+
+
+def totals(counted: Counts) -> FrozenOrderedDict[str, int]:
+    return FrozenOrderedDict(
+        (spelling, sum(n for _, n in group))
+        for spelling, group in groupby(
+            sorted(counted.items(), key=_spelling_of), key=_spelling_of
+        )
     )
 
 
 def findings(
     found: Sequence[Sighting],
-    added: FrozenOrderedSet[Place],
+    added: OrderedSet[Place],
     *,
     listed: Counts,
     at_base: Counts,
@@ -170,7 +177,7 @@ def findings(
             for key, count in sorted(held.items())
             if count > listed.get(key, 0)
             for finding in above(
-                key, found, limit=listed.get(key, 0), added=added
+                key, found=found, limit=listed.get(key, 0), added=added
             )
         ),
         *(
