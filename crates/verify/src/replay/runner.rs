@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use super::compare::Observation;
 use super::index::{Case, Checkpoints};
 use super::readers::{
@@ -28,31 +30,14 @@ fn count(counter: &mut usize, amount: usize) -> Result<(), Outcome> {
     Ok(())
 }
 
-#[cfg(test)]
-pub(super) fn execute(
-    case: &Case,
-    inputs: &mut InputReader,
-    expected: &mut ExpectedReader,
-    production: &mut game::production::Production,
-    actual: &mut ActualReader,
-    cut: u64,
-) -> Result<ExpectedCut, Outcome> {
-    CutReader {
-        case,
-        inputs,
-        expected,
-    }
-    .execute(production, actual, cut)
-}
-
-struct CutReader<'a> {
-    case: &'a Case,
-    inputs: &'a mut InputReader,
-    expected: &'a mut ExpectedReader,
+pub(super) struct CutReader<'a> {
+    pub(super) case: &'a Case,
+    pub(super) inputs: &'a mut InputReader,
+    pub(super) expected: &'a mut ExpectedReader,
 }
 
 impl CutReader<'_> {
-    fn execute(
+    pub(super) fn execute(
         &mut self,
         production: &mut Production,
         actual: &mut ActualReader,
@@ -194,22 +179,26 @@ pub(super) fn run(
         expected: mut expectation,
         schedule,
     } = admitted;
-    let mut origin = origin_checkpoint(case, &inputs, &production, &actual)?;
+    let origin = origin_checkpoint(case, &inputs, &production, &actual)?;
     let mut reader = CutReader {
         case,
         inputs: &mut inputs,
         expected: &mut expectation,
     };
-    let mut checkpoints = Vec::new();
+    let mut checkpoints = CheckpointCapture {
+        origin,
+        saved: Vec::new(),
+        limit: schedule.len(),
+    };
     if matches!(actual, ActualReader::StandingBody) {
-        checkpoints.extend(origin.take());
+        checkpoints.saved.extend(checkpoints.origin.take());
     }
     let mut stop = None;
     for cut in &schedule {
         let null = actual.held(&production, *cut)?;
         let expected = match reader.execute(&mut production, &mut actual, *cut) {
             Ok(compared) => compared,
-            Err(outcome @ Outcome::Unsupported { .. }) if !checkpoints.is_empty() => {
+            Err(outcome @ Outcome::Unsupported { .. }) if !checkpoints.saved.is_empty() => {
                 stop = Some((*cut, outcome));
                 break;
             }
@@ -217,16 +206,14 @@ pub(super) fn run(
         };
         result.record(&expected, &null, *cut)?;
         if case.checkpoints == Checkpoints::Required {
-            if pending_write(&production) {
-                result.pending()?;
-            }
-            if checkpoints.len() < schedule.len() {
-                checkpoints.push(
-                    origin
-                        .take()
-                        .map_or_else(|| capture_checkpoint(&production, &actual, *cut), Ok)?,
-                );
-            }
+            checkpoints.record(
+                CheckpointPosition {
+                    production: &production,
+                    actual: &actual,
+                    cut: *cut,
+                },
+                result,
+            )?;
         }
     }
     verify_checkpoints(
@@ -238,7 +225,7 @@ pub(super) fn run(
             actual: &actual,
             schedule: &schedule,
         },
-        &checkpoints,
+        &checkpoints.saved,
         stop.as_ref(),
         result,
     )?;
@@ -246,6 +233,41 @@ pub(super) fn run(
         return Err(outcome);
     }
     Ok(())
+}
+
+struct CheckpointCapture {
+    origin: Option<CutCheckpoint>,
+    saved: Vec<CutCheckpoint>,
+    limit: usize,
+}
+
+#[derive(Clone, Copy)]
+struct CheckpointPosition<'a> {
+    production: &'a Production,
+    actual: &'a ActualReader,
+    cut: u64,
+}
+
+impl CheckpointCapture {
+    fn record(
+        &mut self,
+        position: CheckpointPosition<'_>,
+        result: &mut Receipt,
+    ) -> Result<(), Outcome> {
+        if pending_write(position.production) == SaveWrite::Pending {
+            result.pending()?;
+        }
+        if self.saved.len() >= self.limit {
+            return Ok(());
+        }
+        let checkpoint = if let Some(origin) = self.origin.take() {
+            origin
+        } else {
+            capture_checkpoint(position.production, position.actual, position.cut)?
+        };
+        self.saved.push(checkpoint);
+        Ok(())
+    }
 }
 
 struct CheckpointProof<'a, 'r> {
@@ -257,93 +279,177 @@ struct CheckpointProof<'a, 'r> {
     schedule: &'a [u64],
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum SaveWrite {
+    Settled,
+    Pending,
+}
+
+type JoinedCheckpoints = BTreeMap<usize, SaveWrite>;
+
 fn verify_checkpoints(
     proof: &mut CheckpointProof<'_, '_>,
     checkpoints: &[CutCheckpoint],
     stop: Option<&(u64, Outcome)>,
     result: &mut Receipt,
 ) -> Result<(), Outcome> {
-    let CheckpointProof {
-        ref mut reader,
-        content,
-        rules,
-        production,
-        actual,
-        schedule,
-    } = *proof;
-    let mut joined = std::collections::BTreeMap::new();
-    for (index, (start, saved, projection)) in checkpoints.iter().enumerate() {
-        if let Some(pending) = joined.remove(&index) {
-            credit_restoration(result, pending)?;
-            continue;
-        }
-        let mut restored_actual = projection.clone();
-        let failed = Outcome::CheckpointFailure { cut: *start };
-        let mut restored = Production::restore(saved, content.clone(), rules.clone())
-            .map_err(|_| failed.clone())?;
-        let pending_save = pending_write(&restored);
-        let compared_suffix = schedule
-            .iter()
-            .filter(|cut| *cut > start)
-            .take_while(|cut| stop.is_none_or(|(end, _)| *cut != end));
-        let mut later = checkpoints
-            .iter()
-            .enumerate()
-            .skip(index.saturating_add(1))
-            .peekable();
-        for cut in compared_suffix {
-            let resumed = reader.execute(&mut restored, &mut restored_actual, *cut);
-            if stop.is_some() {
-                resumed.map_err(|_| failed.clone())?;
-            } else {
-                resumed?;
-            }
-            if let Some((ordinal, (_, next_save, next_actual))) =
-                later.next_if(|(_, (at, _, _))| at == cut)
-                && &restored_actual == next_actual
-                && let Ok(next) = Production::restore(next_save, content.clone(), rules.clone())
-                && next == restored
-            {
-                joined.insert(ordinal, pending_write(&next));
-                restored = next;
-                restored_actual = next_actual.clone();
-            }
-        }
-        if let Some((cut, direct_outcome)) = stop {
-            let resumed = reader.execute(&mut restored, &mut restored_actual, *cut);
-            if resumed.as_ref().err() != Some(direct_outcome)
-                || &restored != production
-                || !restored_actual.same_retained_outputs(actual)
-            {
-                return Err(failed);
-            }
-        }
-        if restored.state() != production.state()
-            || !touchdown_outputs_hold(reader.inputs, &restored_actual, actual)
-        {
-            return Err(failed);
-        }
-        credit_restoration(result, pending_save)?;
+    let mut joined = JoinedCheckpoints::new();
+    for (index, saved) in checkpoints.iter().enumerate() {
+        let suffix = CheckpointSuffix {
+            index,
+            checkpoints,
+            stop,
+        };
+        let write = checkpoint_write(proof, &mut joined, suffix, saved)?;
+        credit_restoration(result, write)?;
     }
     Ok(())
 }
 
-fn credit_restoration(result: &mut Receipt, pending: bool) -> Result<(), Outcome> {
-    if pending {
+#[derive(Clone, Copy)]
+struct CheckpointSuffix<'a> {
+    index: usize,
+    checkpoints: &'a [CutCheckpoint],
+    stop: Option<&'a (u64, Outcome)>,
+}
+
+fn checkpoint_write(
+    proof: &mut CheckpointProof<'_, '_>,
+    joined: &mut JoinedCheckpoints,
+    suffix: CheckpointSuffix<'_>,
+    saved: &CutCheckpoint,
+) -> Result<SaveWrite, Outcome> {
+    if let Some(write) = joined.remove(&suffix.index) {
+        return Ok(write);
+    }
+    continue_checkpoint(proof, joined, suffix, saved)
+}
+
+struct Restored {
+    production: Production,
+    actual: ActualReader,
+}
+
+fn continue_checkpoint(
+    proof: &mut CheckpointProof<'_, '_>,
+    joined: &mut JoinedCheckpoints,
+    suffix: CheckpointSuffix<'_>,
+    checkpoint: &CutCheckpoint,
+) -> Result<SaveWrite, Outcome> {
+    let (start, saved, projection) = checkpoint;
+    let failed = Outcome::CheckpointFailure { cut: *start };
+    let mut restored = Restored {
+        production: Production::restore(saved, proof.content.clone(), proof.rules.clone())
+            .map_err(|_| failed.clone())?,
+        actual: projection.clone(),
+    };
+    let write = pending_write(&restored.production);
+    let compared_suffix = proof
+        .schedule
+        .iter()
+        .filter(|cut| *cut > start)
+        .take_while(|cut| !matches!(suffix.stop, Some((end, _)) if *cut == end));
+    let mut later = suffix
+        .checkpoints
+        .iter()
+        .enumerate()
+        .skip(suffix.index.saturating_add(1))
+        .peekable();
+    let boundary_failure = suffix.stop.map(|_| &failed);
+    for cut in compared_suffix {
+        compared_restoration(proof, &mut restored, *cut, boundary_failure)?;
+        if let Some((ordinal, next)) = later.next_if(|(_, (at, _, _))| at == cut)
+            && let Some(write) = joined_checkpoint(proof, &mut restored, next)
+        {
+            joined.insert(ordinal, write);
+        }
+    }
+    check_boundary(proof, &mut restored, suffix.stop, &failed)?;
+    if restored.production.state() != proof.production.state()
+        || !touchdown_outputs_hold(proof.reader.inputs, &restored.actual, proof.actual)
+    {
+        return Err(failed);
+    }
+    Ok(write)
+}
+
+fn compared_restoration(
+    proof: &mut CheckpointProof<'_, '_>,
+    restored: &mut Restored,
+    cut: u64,
+    boundary_failure: Option<&Outcome>,
+) -> Result<(), Outcome> {
+    let resumed = proof
+        .reader
+        .execute(&mut restored.production, &mut restored.actual, cut);
+    if let Some(failed) = boundary_failure {
+        resumed.map_err(|_| failed.clone())?;
+    } else {
+        resumed?;
+    }
+    Ok(())
+}
+
+fn joined_checkpoint(
+    proof: &CheckpointProof<'_, '_>,
+    restored: &mut Restored,
+    checkpoint: &CutCheckpoint,
+) -> Option<SaveWrite> {
+    let (_, next_save, next_actual) = checkpoint;
+    if &restored.actual != next_actual {
+        return None;
+    }
+    let next = Production::restore(next_save, proof.content.clone(), proof.rules.clone()).ok()?;
+    if next != restored.production {
+        return None;
+    }
+    let write = pending_write(&next);
+    restored.production = next;
+    restored.actual = next_actual.clone();
+    Some(write)
+}
+
+fn check_boundary(
+    proof: &mut CheckpointProof<'_, '_>,
+    restored: &mut Restored,
+    stop: Option<&(u64, Outcome)>,
+    failed: &Outcome,
+) -> Result<(), Outcome> {
+    let Some((cut, direct_outcome)) = stop else {
+        return Ok(());
+    };
+    let resumed = proof
+        .reader
+        .execute(&mut restored.production, &mut restored.actual, *cut);
+    if resumed.as_ref().err() != Some(direct_outcome)
+        || &restored.production != proof.production
+        || !restored.actual.same_retained_outputs(proof.actual)
+    {
+        return Err(failed.clone());
+    }
+    Ok(())
+}
+
+fn credit_restoration(result: &mut Receipt, write: SaveWrite) -> Result<(), Outcome> {
+    if write == SaveWrite::Pending {
         result.resumed()?;
     }
     result.restored(1)
 }
 
-fn pending_write(production: &Production) -> bool {
+fn pending_write(production: &Production) -> SaveWrite {
     use game::state::owned::OwnedState;
     let OwnedState::Blackout(state) = production.state() else {
-        return false;
+        return SaveWrite::Settled;
     };
-    matches!(
+    if matches!(
         state.owners.files.cartridge.pending,
         ::save_files::PendingAction::Write { .. }
-    )
+    ) {
+        SaveWrite::Pending
+    } else {
+        SaveWrite::Settled
+    }
 }
 
 type CutCheckpoint = (u64, SavedProduction, ActualReader);

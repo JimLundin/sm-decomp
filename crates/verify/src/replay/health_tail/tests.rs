@@ -152,23 +152,19 @@ fn dormant_off_map_inputs_preserve_the_native_gauge_and_map() {
     }
     let mut dormant_inputs = InputReader::HealthTail(inputs);
     for cut in schedule {
-        runner::execute(
-            &case,
-            &mut native_inputs,
-            &mut expected,
-            &mut direct,
-            &mut direct_actual,
-            cut,
-        )
+        runner::CutReader {
+            case: &case,
+            inputs: &mut native_inputs,
+            expected: &mut expected,
+        }
+        .execute(&mut direct, &mut direct_actual, cut)
         .unwrap();
-        runner::execute(
-            &case,
-            &mut dormant_inputs,
-            &mut expected,
-            &mut production,
-            &mut actual,
-            cut,
-        )
+        runner::CutReader {
+            case: &case,
+            inputs: &mut dormant_inputs,
+            expected: &mut expected,
+        }
+        .execute(&mut production, &mut actual, cut)
         .unwrap();
         assert!(production.eq(&direct));
     }
