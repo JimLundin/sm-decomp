@@ -70,8 +70,6 @@ impl Passage {
         }
     }
 
-    /// A ready turn completes the contents work; a pending cut reaches what the caller observed.
-    /// The room's set is asked for on the cut that first reaches `RoomSet` (`ArrivingMusic`).
     fn contents_work(&mut self, report: &mut Report, inputs: &Inputs) {
         let observed = if inputs.turn_ready {
             ContentsProgress::Population

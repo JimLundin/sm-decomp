@@ -94,9 +94,7 @@ pub const LAST_ARRIVING: u16 = 2;
 pub const LAST_LANDING: u16 = 1;
 
 impl Phase {
-    /// The frame of work that asks for the next room (`Building`).
     pub const BUILDING: Self = Self::BeforeTheSlide(WorkFrames::constant::<BUILDING_FRAME>());
-    /// `Arriving`'s second frame of work, the one whose cuts reach the contents opportunities.
     pub const CONTENTS_WORK: Self = Self::Arriving {
         placed: true,
         n: WorkFrames::constant::<CONTENTS_WORK_FRAME>(),

@@ -1014,7 +1014,6 @@ const CONTENTS_ROOM_SET: &str = "Ridley";
 const CONTENTS_WORK_FRAME: u8 = 1;
 const CONTENTS_WORK_SLIDE: u16 = 10;
 
-/// A passage sliding right in `Arriving` at work frame `n`, its contents at `contents`.
 fn arriving(n: u8, contents: ContentsProgress) -> Passage {
     Passage {
         phase: Phase::Arriving {
@@ -1041,8 +1040,6 @@ impl ContentsStep {
         self.work_frame.unwrap_or(CONTENTS_WORK_FRAME)
     }
 
-    /// The row's starting passage: the previous row's when it left the passage at this row's
-    /// work frame and progress, so consecutive rows walk one passage; a fresh one otherwise.
     fn start(&self, previous: Option<Doors>) -> Doors {
         let fresh = arriving(self.work_frame(), self.before);
         let carried = previous.filter(|&doors| match doors {
