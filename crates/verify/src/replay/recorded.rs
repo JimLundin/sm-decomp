@@ -53,10 +53,7 @@ impl Witness {
     pub(super) fn valid_for(case: &Case) -> bool {
         let declared = case.expectations.provider == ExpectedProvider::WitnessedRecordCache;
         declared == case.ordinary_witness.is_some()
-            && case
-                .ordinary_witness
-                .as_ref()
-                .is_none_or(|witness| witness.binds(case))
+            && !matches!(case.ordinary_witness.as_ref(), Some(witness) if !witness.binds(case))
     }
 
     fn binds(&self, case: &Case) -> bool {
@@ -67,10 +64,7 @@ impl Witness {
                 source.valid(case)
                     && case.expectations.output_cut == Some(source.cut)
                     && !reached.is_empty()
-                    && reached.iter().all(|touch| {
-                        touch.cell.x.checked_mul(16).is_some()
-                            && touch.cell.y.checked_mul(16).is_some()
-                    })
+                    && reached.iter().copied().all(projectable_cell)
             }
             Self::CameraFollow { source } => {
                 source.valid(case)
@@ -84,18 +78,23 @@ impl Witness {
     }
 
     pub(super) fn qualify_origin(&self, cache: &mut Cache) -> Result<(), Outcome> {
-        if let Self::CameraFollow { source } | Self::WallCells { source, .. } = self {
-            let cut = source
-                .cut
-                .checked_sub(1)
-                .ok_or_else(|| data_failure(None, "missing observed predecessor"))?;
-            let prior = record(cache, cut)?;
-            if crate::lock::Sha256::of(&prior.wram).to_string() != source.preceding_wram_sha256 {
-                return Err(data_failure(Some(cut), "observed predecessor WRAM"));
-            }
+        let (Self::CameraFollow { source } | Self::WallCells { source, .. }) = self else {
+            return Ok(());
+        };
+        let cut = source
+            .cut
+            .checked_sub(1)
+            .ok_or_else(|| data_failure(None, "missing observed predecessor"))?;
+        let prior = record(cache, cut)?;
+        if crate::lock::Sha256::of(&prior.wram).to_string() != source.preceding_wram_sha256 {
+            return Err(data_failure(Some(cut), "observed predecessor WRAM"));
         }
         Ok(())
     }
+}
+
+const fn projectable_cell(touch: types::Touch) -> bool {
+    touch.cell.x.checked_mul(16).is_some() && touch.cell.y.checked_mul(16).is_some()
 }
 
 #[derive(Clone)]
@@ -256,21 +255,18 @@ fn weapons_recipe(
     } else {
         let window = case.cache_window()?;
         let first = *window.cuts.start();
-        let visits = match case.ordinary_witness() {
-            Some(Witness::DoorVisits { inputs, actors }) => {
-                let observed =
-                    super::shot_drawing::InputCut::load(case, &sources.native, inputs, actors)?;
-                window
-                    .cuts
-                    .map(|cut| {
-                        observed
-                            .at(cut)?
-                            .ordinary(&preceding(cache, cut)?.wram, &content)
-                    })
-                    .collect::<Result<_, _>>()?
-            }
-            _ => return Err(data_failure(None, "ordinary door visit source")),
+        let Some(Witness::DoorVisits { inputs, actors }) = case.ordinary_witness() else {
+            return Err(data_failure(None, "ordinary door visit source"));
         };
+        let observed = super::shot_drawing::InputCut::load(case, &sources.native, inputs, actors)?;
+        let visits = window
+            .cuts
+            .map(|cut| {
+                observed
+                    .at(cut)?
+                    .ordinary(&preceding(cache, cut)?.wram, &content)
+            })
+            .collect::<Result<_, _>>()?;
         (
             Context::DoorInputs(content, Arc::new(Tape::new(first, visits))),
             Actual::Weapons,
