@@ -6,5 +6,5 @@ lazy from sm_tools.repository.core.cargo_graph import Graph
 
 
 def read_graph(source: str) -> Graph:
-    found = decoded_json(source, schema=MetadataPayload)
+    found = decoded_json(source, MetadataPayload)
     return graph_of(decoded(found, "cargo metadata"))

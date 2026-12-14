@@ -80,12 +80,12 @@ def test_the_section_reads_what_the_runner_writes(tmp_path: Path) -> None:
 
     assert read_receipts(tmp_path) == FrozenList((
         ReceiptRow(
-            REVISION,
-            "played",
+            revision=REVISION,
+            selection="played",
             passed=False,
             inputs={"rom_sha256": "ab"},
-            build=[ResultRow("app", "passed", ["cd"])],
-            job=[ResultRow("chain", "failed", [])],
+            build=[ResultRow(name="app", outcome="passed", receipts=["cd"])],
+            job=[ResultRow(name="chain", outcome="failed", receipts=[])],
         ),
     ))
 

@@ -365,7 +365,9 @@ def test_runner_retains_a_failing_cases_observed_receipt(
     aggregate = saved_receipt(receipt)
     assert not aggregate.passed
     digest = hashlib.sha256(b"observed\n").hexdigest()
-    assert aggregate.job == [SavedResult(CASE, "failed", [digest])]
+    assert aggregate.job == [
+        SavedResult(name=CASE, outcome="failed", receipts=[digest])
+    ]
     assert (
         tmp_path / "run.toml.details" / f"{digest}.toml"
     ).read_text() == "observed\n"

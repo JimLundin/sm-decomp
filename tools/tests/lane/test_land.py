@@ -518,6 +518,13 @@ def test_malformed_run_listings_are_refused(listing: str) -> None:
         _ = ci_run(listing, "h")
 
 
+def test_a_bad_head_names_the_wire_field() -> None:
+    listing = '[{"headSha": 1, "status": "", "conclusion": "", "event": ""}]'
+    with pytest.raises(RunListingError) as error:
+        _ = ci_run(listing, "h")
+    assert "[0].headSha" in str(error.value)
+
+
 def test_a_malformed_run_listing_stops_the_wait_at_once(
     fixture: Fixture,
 ) -> None:

@@ -241,10 +241,11 @@ together. Frozen historical snapshots keep their original bytes and pins.
 The shell decodes TOML with `std.decode.decoded_toml` and JSON with `std.decode.decoded_json`.
 Use `validated` for values the shell already parsed. Put wire schemas in the receiving shell.
 Declare the fields the tool consumes with a `TypedDict` or a frozen dataclass. A projection
-ignores unrelated fields, and `NotRequired` preserves meaningful absence. Use `closed_record`
-for formats such as fault rows and runner receipts that refuse unknown fields. Use constraints
-for required lengths, ranges and patterns. The core receives typed records and applies the
-repository rules.
+ignores unrelated fields, and `NotRequired` preserves meaningful absence. Use `std.record.record`
+for formats such as fault rows and runner receipts that refuse unknown fields. Use
+`std.schema` for wire aliases and constraints on strings, ranges and collection lengths.
+Bounded `Sequence` fields use Pydantic’s `Field` to retain sequence validation and its
+diagnostics. The core receives typed records and applies the repository rules.
 
 The replay index, baseline, domains and lock readers check their own projections of the
 repository documents. The Rust snapshot reader still checks the index pin and floor. The

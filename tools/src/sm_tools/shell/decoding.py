@@ -11,7 +11,7 @@ def json_bytes[T](data: bytes, schema: type[T]) -> Result[T, Malformed]:
         text = data.decode()
     except UnicodeDecodeError as error:
         return Err(Malformed(message=f"Invalid UTF-8 at byte {error.start}"))
-    return decoded_json(text, schema=schema)
+    return decoded_json(text, schema)
 
 
 def decoded[T](

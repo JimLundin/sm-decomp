@@ -9,7 +9,7 @@ from typing import Annotated, cast
 lazy from collections.abc import Callable, Mapping, Sequence
 
 from ordered.types import FrozenList, FrozenOrderedSet
-from pydantic import Field
+from std.schema import Length, Pattern
 
 from sm_tools.ci.core.witnesses import (
     DESCRIPTION,
@@ -41,9 +41,9 @@ from sm_tools.shell.run_context import execute
 
 MANIFEST = "required-witnesses.toml"
 SEVERITY: FrozenList[Outcome] = FrozenList(("incomplete", "failed"))
-WitnessName = Annotated[str, Field(pattern=rf"\A{NAME.pattern}\z")]
-WitnessGroup = Annotated[list[WitnessName], Field(min_length=1)]
-WitnessGroups = Annotated[dict[str, WitnessGroup], Field(min_length=1)]
+WitnessName = Annotated[str, Pattern(regex=rf"\A{NAME.pattern}\z")]
+WitnessGroup = Annotated[list[WitnessName], Length(least=1)]
+WitnessGroups = Annotated[dict[str, WitnessGroup], Length(least=1)]
 
 
 class Arguments(argparse.Namespace):

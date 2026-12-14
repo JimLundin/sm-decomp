@@ -1,11 +1,11 @@
 import json
 import shlex
-from dataclasses import dataclass
 from pathlib import Path
 lazy from collections.abc import Sequence
 
 from ordered.types import FrozenList
-from std.decode import closed_record, decoded_toml
+from std.decode import decoded_toml
+from std.record import record
 
 from sm_tools.cleanroom.core.confine import Role, deny_rules
 from sm_tools.lane.shell.worktree import add_lane
@@ -15,14 +15,12 @@ CONFINED = Path("tools/cleanroom/confined.toml")
 TOOLCHAIN = ("~/.cargo", "~/.rustup")
 
 
-@closed_record
-@dataclass(frozen=True, slots=True)
+@record
 class RoleDenial:
     deny: Sequence[str]
 
 
-@closed_record
-@dataclass(frozen=True, slots=True)
+@record
 class Confined:
     shared: Sequence[str]
     commands: Sequence[str]
@@ -68,7 +66,7 @@ def settings_path(worktree: Path) -> Path:
 
 def write_settings(role: Role, worktree: Path) -> Path:
     text = CONFINED.read_bytes()
-    confined = decoded(decoded_toml(text, schema=Confined), str(CONFINED))
+    confined = decoded(decoded_toml(text, Confined), str(CONFINED))
     written = settings_path(worktree)
     _ = written.write_bytes(settings(confined, role, worktree))
     return written

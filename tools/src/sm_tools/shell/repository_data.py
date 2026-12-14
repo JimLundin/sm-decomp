@@ -5,7 +5,9 @@ lazy from pathlib import Path
 
 from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from pydantic import Field
-from std.decode import closed_record, decoded_toml
+from std.decode import decoded_toml
+from std.record import record
+from std.schema import Length, Pattern, Range
 
 from sm_tools.repository.core.data import (
     Admitted,
@@ -23,14 +25,14 @@ lazy from sm_tools.repository.core.data import BaselineCase, IndexCase
 
 MAX_SEED_INDEX = 2**32 - 1
 
-type Frame = Annotated[int, Field(ge=0)]
-type Issue = Annotated[int, Field(ge=1)]
-type DomainTag = Annotated[str, Field(pattern=r"^[A-Z][0-9]+\z")]
-type Named = Annotated[str, Field(min_length=1)]
+type Frame = Annotated[int, Range(least=0)]
+type Issue = Annotated[int, Range(least=1)]
+type DomainTag = Annotated[str, Pattern(regex=r"^[A-Z][0-9]+\z")]
+type Named = Annotated[str, Length(least=1)]
 
 
 class ReplayBaseline(TypedDict):
-    format: Annotated[int, Field(ge=0, le=(1 << 16) - 1)]
+    format: Annotated[int, Range(least=0, most=(1 << 16) - 1)]
     case: Sequence[BaselineCase]
 
 
@@ -50,7 +52,7 @@ class ReplayIndex(TypedDict):
 
 @dataclass(frozen=True, slots=True)
 class MilestoneRow(Milestone):
-    ends: Annotated[str, Field(pattern=r"^[^:]+:[0-9]+\z")]
+    ends: Annotated[str, Pattern(regex=r"^[^:]+:[0-9]+\z")]
 
 
 class Domains(TypedDict):
@@ -91,23 +93,21 @@ class MovieProgress:
     admitted: Sequence[AdmittedRow] = ()
 
 
-@closed_record
-@dataclass(frozen=True, slots=True)
+@record
 class ResultRow(ReceiptResult):
     pass
 
 
-@closed_record
-@dataclass(frozen=True, slots=True)
+@record
 class ReceiptRow(RunnerReceipt):
-    revision: Annotated[str, Field(pattern=r"^[0-9a-f]{40}\z")]
+    revision: Annotated[str, Pattern(regex=r"^[0-9a-f]{40}\z")]
     build: Sequence[ResultRow] = ()
     job: Sequence[ResultRow] = ()
 
 
 class LockRow(TypedDict):
     id: str
-    start: Annotated[str, Field(pattern=r"^(?:power-on|[^:]+:[0-9]+)\z")]
+    start: Annotated[str, Pattern(regex=r"^(?:power-on|[^:]+:[0-9]+)\z")]
 
 
 class ReplayLock(TypedDict):
@@ -123,7 +123,7 @@ class RepositoryDataError(ValueError):
 def decoded[Document](
     name: object, data: bytes, schema: type[Document]
 ) -> Document:
-    found = decoded_toml(data, schema=schema)
+    found = decoded_toml(data, schema)
     return decoding.decoded(found, str(name), RepositoryDataError)
 
 
