@@ -14,7 +14,7 @@ from sm_tools.ci.core.check_replay_transition import (
     Transition,
     validate,
 )
-from sm_tools.ci.shell.check_replay_transition import checked
+from sm_tools.ci.shell.check_replay_transition import checked, transition_ledger
 lazy from sm_tools.repository.core.data import BaselineCase
 
 TEXT = "movement first 4\nmovement second 0\n"
@@ -110,6 +110,24 @@ def test_duplicate_and_modified_history_are_rejected() -> None:
             prior(),
             transition([claim("first", 3), claim("second", 0)]),
             baseline(),
+        )
+
+
+@pytest.mark.parametrize("format_number", ["true", "1.0", '"1"'])
+def test_transition_ledger_requires_the_integer_format(
+    format_number: str,
+) -> None:
+    text = f"""format = 1
+source = "fixed"
+status = "reviewed"
+review_sha256 = "{"a" * 64}"
+claim = []
+"""
+    assert transition_ledger("transition.toml", text).source == "fixed"
+    with pytest.raises(ValueError, match="format:"):
+        _ = transition_ledger(
+            "transition.toml",
+            text.replace("format = 1", f"format = {format_number}"),
         )
 
 

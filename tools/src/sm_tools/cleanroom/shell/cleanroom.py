@@ -3,7 +3,6 @@ from pathlib import Path
 from random import SystemRandom
 lazy from collections.abc import Sequence
 
-import msgspec
 from ordered.types import FrozenList
 
 from sm_tools.cleanroom.core.confine import Role
@@ -122,12 +121,7 @@ def main() -> int:
         return 0
     try:
         output, failed = run(sys.argv[1:])
-    except (
-        OSError,
-        ValueError,
-        UnreadableError,
-        msgspec.MsgspecError,
-    ) as error:
+    except (OSError, ValueError, UnreadableError) as error:
         print(error, file=sys.stderr)
         return 2
     print(output, end="")

@@ -2,31 +2,35 @@ from dataclasses import dataclass
 from pathlib import PurePosixPath
 lazy from collections.abc import Mapping, Sequence
 
-import msgspec
 from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from standards_rust.rules.cargo import relative
 
 
-class EdgeKindPayload(msgspec.Struct, frozen=True):
+@dataclass(frozen=True, slots=True)
+class EdgeKindPayload:
     kind: str | None = None
 
 
-class EdgePayload(msgspec.Struct, frozen=True):
+@dataclass(frozen=True, slots=True)
+class EdgePayload:
     pkg: str
     dep_kinds: Sequence[EdgeKindPayload] = ()
 
 
-class NodePayload(msgspec.Struct, frozen=True):
+@dataclass(frozen=True, slots=True)
+class NodePayload:
     id: str
     deps: Sequence[EdgePayload] = ()
     features: Sequence[str] = ()
 
 
-class ResolvePayload(msgspec.Struct, frozen=True):
+@dataclass(frozen=True, slots=True)
+class ResolvePayload:
     nodes: Sequence[NodePayload] = ()
 
 
-class PackagePayload(msgspec.Struct, frozen=True):
+@dataclass(frozen=True, slots=True)
+class PackagePayload:
     id: str
     name: str
     version: str = ""
@@ -34,7 +38,8 @@ class PackagePayload(msgspec.Struct, frozen=True):
     manifest_path: str | None = None
 
 
-class MetadataPayload(msgspec.Struct, frozen=True):
+@dataclass(frozen=True, slots=True)
+class MetadataPayload:
     workspace_root: str = ""
     packages: Sequence[PackagePayload] = ()
     workspace_members: Sequence[str] = ()
@@ -98,8 +103,7 @@ def resolved_of(
     )
 
 
-def read_graph(source: str) -> Graph:
-    payload = msgspec.json.decode(source, type=MetadataPayload)
+def graph_of(payload: MetadataPayload) -> Graph:
     packages = FrozenOrderedDict(
         (package.id, package) for package in payload.packages
     )

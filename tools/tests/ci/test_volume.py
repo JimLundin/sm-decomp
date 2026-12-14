@@ -7,8 +7,9 @@ from standards_rust.rules.cargo import Package
 
 from sm_tools.ci.core.volume import change, counted, no_app, report
 from sm_tools.ci.shell.volume import binary, counts
-from sm_tools.repository.core.cargo_graph import read_graph
 from sm_tools.repository.core.files import pinned, tagged, wrong_scc
+from sm_tools.repository.shell import inventory
+from sm_tools.repository.shell.cargo_graph import read_graph
 from sm_tools.repository.shell.inventory import worktree_paths
 from sm_tools.shell.process import run
 lazy from sm_tools.repository.core.cargo_graph import Graph
@@ -201,3 +202,29 @@ def test_only_the_pinned_scc_runs() -> None:
     assert wrong_scc("scc version 3.5.0\n", pin) is not None
     assert wrong_scc("", pin) is not None
     assert wrong_scc("scc version 4.1.0\n", pinned("UV=0.13.8\n")) is not None
+
+
+@pytest.mark.parametrize(("lines", "expected"), [("1e0", 1), ("01", None)])
+def test_scc_count_grammar_and_refusal(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    lines: str,
+    expected: int | None,
+) -> None:
+    def scc_output(*_: object) -> str:
+        return (
+            "Language,Provider,Lines,Code,Comments,Blanks\n"
+            f"Rust,lib.rs,{lines},1,0,0\n"
+        )
+
+    monkeypatch.setattr(inventory, "output", scc_output)
+    if expected is None:
+        with pytest.raises(SystemExit, match="scc"):
+            _ = inventory.measured(tmp_path, "scc", ["lib.rs"])
+    else:
+        assert inventory.measured(tmp_path, "scc", ["lib.rs"]) == {
+            "lib.rs": (
+                "Rust",
+                {"lines": expected, "code": 1, "comments": 0, "blanks": 0},
+            )
+        }

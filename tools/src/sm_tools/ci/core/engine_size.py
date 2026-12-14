@@ -84,6 +84,12 @@ class Sizes:
             (".bss", self.bss),
         ))
 
+    def toml(self) -> str:
+        return "".join(
+            f"{label.lstrip('.').lower()} = {size}\n"
+            for label, size in self.rows()
+        )
+
 
 def section(line: str) -> Section | None:
     found = SECTION.fullmatch(line)

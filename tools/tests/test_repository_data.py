@@ -3,6 +3,7 @@ lazy from pathlib import Path
 import pytest
 
 from sm_tools.shell import repository_data
+from sm_tools.shell.repository_data import ReceiptRow
 
 INDEX = """format = 2
 engine_api = "production-v1"
@@ -41,6 +42,35 @@ def test_index_rejects_invalid_consumed_fields(
     _ = path.write_text(INDEX.replace(field, replacement))
     with pytest.raises(repository_data.RepositoryDataError):
         _ = repository_data.index(path)
+
+
+def test_index_identifies_a_bad_element_in_the_rules_list(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "index.toml"
+    _ = path.write_text(INDEX.replace('rules = ["audio.once"]', "rules = [1]"))
+    with pytest.raises(repository_data.RepositoryDataError) as error:
+        _ = repository_data.index(path)
+    assert str(path) in str(error.value)
+    assert "case[0].rules[0]" in str(error.value)
+
+
+def test_receipt_rejects_an_unknown_field_in_a_job(tmp_path: Path) -> None:
+    path = tmp_path / "played.toml"
+    _ = path.write_text(
+        """revision = "0123456789abcdef0123456789abcdef01234567"
+selection = "played"
+passed = true
+inputs = {}
+[[job]]
+name = "played"
+outcome = "passed"
+receipt = "misspelled"
+"""
+    )
+    with pytest.raises(repository_data.RepositoryDataError) as error:
+        _ = repository_data.read(path, ReceiptRow)
+    assert "job[0].receipt" in str(error.value)
 
 
 @pytest.mark.parametrize(
