@@ -117,6 +117,9 @@ and the colours they head for belong to their domains; the passage reads and set
 can build a passage in any phase this spec allows and read it back: a vector's `before` builds
 it and its `after` reads it.
 
+The passage also keeps the furthest contents opportunity reached. It starts before the
+room set and saves that progress with the passage.
+
 ### 1.3 What it reads (Inputs)
 
 | Input | Type | Read by |
@@ -135,12 +138,14 @@ it and its `after` reads it.
 | the music's reply | `sound::MusicReply`, as this frame of work finds it (U1): whether a request still waits; the current set (`sound::MusicSet`, or none); the current track (`sound::MusicHeard`). The music is ready when no request waits | `Arriving`, `Landing` |
 | the room's music | `rooms::doors::RoomMusic` (to add), the next room's, from its load on: its set (`sound::MusicSet`, or none) and its track (`sound::MusicHeard`, or none) (R2's `RoomLoadAsksMusic`) | `Arriving`, `Landing` |
 | the passage turn ready | `bool`: this frame reaches the passage turn's completed changes, once per turn (borrowed timing until T1) | `PassageTime` |
+| contents progress | `rooms::doors::ContentsProgress`: before the room set, the room set reached, or population placement reached (borrowed timing until T1) | `Arriving` |
 | frame publication | `bool`: this frame publishes the prepared picture, reads the pad and counts outside the slide's forced frames (borrowed timing until T1) | `FinishedFrames` |
 
 ### 1.4 What it reports (Outputs)
 
 | Output | Type | Read by |
 | --- | --- | --- |
+| contents opportunities | ordered `rooms::doors::ContentsOpportunity` values for newly reached room set and population placement | room loader |
 | passing | `bool`: from the frame after the touch to the last frame of `Brightening`; while it holds, her motion, the camera, the blocks' run (world-blocks' `TheScriptsRun` is paused), the HUD and play time don't run | every domain; output |
 | what runs | per frame of work: the enemies, their projectiles, the animated tiles, what is drawn, the escape's timer drawn, each a `bool` (`WhatRuns`) | C1, R4, samus-appearance, B8 |
 | a finished frame | `bool`, per frame (`FinishedFrames`) | the Tick |
@@ -460,6 +465,11 @@ Cells: phase, frames of work, next phase
 - `Arriving`, `n` 0, its turn ready → `n` 1 [place-right]
 - `Arriving`, `n` 1, its turn ready → `n` 2, and the next room's music set is asked for
   (`ArrivingMusic`) [loading-waits, music-set-same, music-set-none]
+- During `Arriving`'s second work turn (`n` 1), report each newly reached contents
+  opportunity once, the room set before population placement. A ready turn reaches both.
+  A cut reporting the held or an earlier stage gives no opportunity. Work can report either
+  opportunity before its turn is ready. Restoring after the room set keeps placement pending.
+- Other passage work reports no contents opportunity.
 - `Arriving`, `n` 2, the slide not yet ended → it stays [slide-left]
 - `Arriving`, `n` 2, the slide ended this frame → the blocks' run runs once
   (`WhatRuns`); her visor's colour becomes `(0, 31, 14)` (red, green, blue) at once;
