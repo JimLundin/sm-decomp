@@ -255,6 +255,8 @@ printf '%s\n' "uv $*" >> '{log}'
 def test_required_checks_stop_before_running_with_missing_inputs(
     tmp_path: Path,
 ) -> None:
+    initialized = run("git", "init", "-q", cwd=str(tmp_path))
+    assert initialized.returncode == 0, initialized.stderr
     log = tmp_path / "started"
     for tool in ("cargo", "uv"):
         write_executable(tmp_path / tool, f"#!/bin/sh\ntouch '{log}'\n")

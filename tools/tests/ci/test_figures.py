@@ -25,7 +25,7 @@ FIXTURE_GIT: Final = FrozenOrderedDict({
 })
 ENVIRONMENT: Final = FrozenOrderedDict({**environ, **FIXTURE_GIT})
 NOTES: Final = "refs/notes/checks"
-FIGURES: Final = Figures(12, 9, 340)
+FIGURES: Final = Figures(held=12, alone=9, decisions=340)
 LINE: Final = "figures held=12 alone=9 decisions=340"
 FIGURES_MAIN: Final = (
     "from sm_tools.ci.shell.figures import main; raise SystemExit(main())"
