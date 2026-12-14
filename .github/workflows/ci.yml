@@ -82,7 +82,7 @@ jobs:
       - if: github.event_name == 'schedule' || inputs.nightly || steps.verify.outputs.missing != '0'
         uses: taiki-e/install-action@v2
         with:
-          tool: cargo-deny@0.22.0
+          tool: cargo-deny@0.22.0,cargo-machete@${{ env.CARGO_MACHETE }}
       - name: Fetch the encrypted ROM
         uses: actions/checkout@v7
         with:
@@ -96,17 +96,14 @@ jobs:
         env:
           SM_ROM_KEY: ${{ secrets.SM_ROM_KEY }}
         run: uv run --project tools --locked replay-data fetch --sealed-rom rom/payload.enc rom/sm.smc "$SM_REPLAY_DATA"
+      - if: github.event_name == 'schedule' || inputs.nightly || steps.verify.outputs.missing != '0'
+        uses: ./.github/actions/scc
       - name: Run and verify the configured checks
         if: github.event_name != 'schedule' && !inputs.nightly && steps.verify.outputs.missing != '0'
         run: uv run --project tools --locked ci-steps checks
       - name: Recheck every configured source unit in a fresh checkout
         if: github.event_name == 'schedule' || inputs.nightly
         run: uv run --project tools --locked ci-steps checks --isolated
-      # The nightly volume check counts the tools' lines with the pinned scc.
-      - if: ${{ !cancelled() && (github.event_name == 'schedule' || inputs.nightly) }}
-        uses: ./.github/actions/scc
-        with:
-          token: ${{ github.token }}
       - name: Run the replay checks and source guards
         run: uv run --project tools --locked ci-steps required ${{ (github.event_name == 'schedule' || inputs.nightly) && '--nightly' || '' }}
       # The Pages job builds the receipt section from main's latest runner receipts (#1336).
@@ -143,7 +140,8 @@ jobs:
         run: rustup toolchain install
       - uses: taiki-e/install-action@v2
         with:
-          tool: cargo-nextest@${{ env.NEXTEST }},cargo-deny@0.22.0
+          tool: cargo-nextest@${{ env.NEXTEST }},cargo-deny@0.22.0,cargo-machete@${{ env.CARGO_MACHETE }},sccache@${{ env.SCCACHE }}
+      - uses: ./.github/actions/scc
       - name: Run the configured source checks with private temporary notes
         run: uv run --project tools --locked ci-steps checks --isolated
       - name: Fixture acceptance requires a trusted landing run
@@ -181,8 +179,6 @@ jobs:
         run: git fetch -q --no-tags origin '+refs/notes/checks:refs/notes/checks'
       - uses: ./.github/actions/tools
       - uses: ./.github/actions/scc
-        with:
-          token: ${{ github.token }}
       # The newest unexpired receipts artifact from main; the section says so when there is none.
       - name: Download main's latest runner receipts
         env:
