@@ -176,9 +176,8 @@ pub struct State {
     pub actor: Actor,
     pub grid: Option<CollisionGrid>,
     phase: Option<Phase>,
-    // The active room and admitted content recover these cells after a restore.
     #[serde(skip)]
-    movement_world: Option<MovementWorld>,
+    movement_world_cache: Option<MovementWorld>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -203,7 +202,7 @@ impl State {
             actor,
             grid,
             phase: None,
-            movement_world: None,
+            movement_world_cache: None,
         }
     }
 
@@ -232,7 +231,7 @@ impl State {
 
         let actor = &mut self.actor;
         let mut placed = actor.room_actor();
-        let movement_world = content.open(start, &mut placed)?;
+        let movement_world_cache = content.open(start, &mut placed)?;
         let selection = placed.selection.map_or(Selection::None, Selection::Item);
         let standing = actor.stand_left(appearance)?;
         actor.samus.movement.position = placed.centre;
@@ -251,7 +250,7 @@ impl State {
                 },
             );
         }
-        self.movement_world = Some(movement_world);
+        self.movement_world_cache = Some(movement_world_cache);
         self.phase = Some(Phase::Pending(start));
         Ok(())
     }
@@ -293,10 +292,14 @@ impl State {
     ) -> Result<FirstTurn, Fault> {
         let active = self.active().ok_or(Fault::Order)?;
         let actor = &mut self.actor;
-        if self.movement_world.is_none() {
-            self.movement_world = Some(content.open(active, &mut actor.room_actor())?);
+        if self.movement_world_cache.is_none() {
+            self.movement_world_cache = Some(content.open(active, &mut actor.room_actor())?);
         }
-        let world = self.movement_world.as_ref().ok_or(Fault::Layout)?.room();
+        let world = self
+            .movement_world_cache
+            .as_ref()
+            .ok_or(Fault::Layout)?
+            .room();
         let mut activities = types::Set::default();
         activities[player::appearance::Activity::Cinematic] = true;
         let energy = actor.health.energy.whole;
