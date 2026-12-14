@@ -32,11 +32,8 @@ struct VectorFile {
 #[serde(deny_unknown_fields)]
 struct Vector {
     id: String,
-    #[expect(
-        dead_code,
-        reason = "read only to refuse a source the header doesn't name"
-    )]
-    source: Source,
+    #[serde(rename = "source")]
+    _source: Source,
     #[serde(rename = "entries")]
     _entries: Vec<String>,
     rules: Option<RulesRecord>,
@@ -214,11 +211,8 @@ struct RoomMusicRecord {
 struct ReachRecord {
     cell: [u16; 2],
     way: ReachWay,
-    #[expect(
-        dead_code,
-        reason = "it only says how she reached the cell: the cell is the one it stands for"
-    )]
-    through: Option<[u16; 2]>,
+    #[serde(rename = "through")]
+    _through: Option<[u16; 2]>,
 }
 
 #[derive(Deserialize, Clone, Copy)]

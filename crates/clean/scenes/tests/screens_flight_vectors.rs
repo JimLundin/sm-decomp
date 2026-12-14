@@ -47,11 +47,8 @@ enum Source {
 #[serde(deny_unknown_fields)]
 struct Vector {
     id: String,
-    #[expect(
-        dead_code,
-        reason = "read so the format is checked; the run is the same for both"
-    )]
-    source: Source,
+    #[serde(rename = "source")]
+    _source: Source,
     #[serde(rename = "entries")]
     _entries: Vec<String>,
     begins: Option<bool>,

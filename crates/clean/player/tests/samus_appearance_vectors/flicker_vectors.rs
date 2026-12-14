@@ -20,10 +20,6 @@ pub struct FlickerVector {
 }
 
 #[test]
-#[expect(
-    clippy::print_stdout,
-    reason = "report the number of supplied protection flicker vectors executed"
-)]
 fn protection_flicker_vectors() {
     let (file, _) = read_file();
     for vector in &file.protection_flicker {
@@ -41,8 +37,8 @@ fn protection_flicker_vectors() {
             vector.source
         );
     }
-    println!(
+    super::report(format_args!(
         "{} protection flicker vectors passed",
         file.protection_flicker.len()
-    );
+    ));
 }

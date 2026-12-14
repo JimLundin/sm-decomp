@@ -28,11 +28,8 @@ struct File {
 #[serde(deny_unknown_fields)]
 struct Vector {
     id: String,
-    #[expect(
-        dead_code,
-        reason = "where the vector came from, not something to check"
-    )]
-    source: String,
+    #[serde(rename = "source")]
+    _source: String,
     #[serde(rename = "entries")]
     _entries: Vec<String>,
     before: Record,
@@ -323,26 +320,23 @@ fn every_vector_passes() {
 #[serde(deny_unknown_fields)]
 struct Observation {
     id: String,
-    #[expect(
-        dead_code,
-        reason = "where the record came from, not something to check"
-    )]
-    source: String,
+    #[serde(rename = "source")]
+    _source: String,
     #[serde(rename = "entries")]
     _entries: Vec<String>,
-    #[expect(dead_code, reason = "the cut's kind is the display's")]
-    cut: String,
+    #[serde(rename = "cut")]
+    _cut: String,
     room_mode: Option<ScreenMode>,
-    #[expect(dead_code, reason = "the screen's mode is the display's")]
-    ppu_mode: ScreenMode,
+    #[serde(rename = "ppu_mode")]
+    _ppu_mode: ScreenMode,
     enabled: bool,
     hud_lines: Lines,
     requested_matrix: [i16; 4],
     requested_pivot: [u16; 2],
-    #[expect(dead_code, reason = "the transform on screen is the display's")]
-    published_matrix: [i16; 4],
-    #[expect(dead_code, reason = "the transform on screen is the display's")]
-    published_pivot: [u16; 2],
+    #[serde(rename = "published_matrix")]
+    _published_matrix: [i16; 4],
+    #[serde(rename = "published_pivot")]
+    _published_pivot: [u16; 2],
     rotation_sample: RotationSample,
     hold: u16,
     sealed_cells: Option<Vec<[u16; 2]>>,

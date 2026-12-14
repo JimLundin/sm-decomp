@@ -556,25 +556,24 @@ const AFTER_LONGEST_FADE: u16 = LONGEST_FADE + 1;
 const LAST_PAUSE_FRAME: u8 = 20;
 const AFTER_LAST_PAUSE_FRAME: u8 = LAST_PAUSE_FRAME + 1;
 
+#[derive(Deserialize)]
+struct Loaded<T> {
+    value: T,
+}
+
 #[test]
 fn fade_count_and_rhythm_load_only_within_the_fade_range() {
     for endpoint in [0, LONGEST_FADE] {
         let count = FadeCount::new(endpoint).unwrap();
-        let loaded: FadeCount = toml::Value::Integer(i64::from(endpoint))
-            .try_into()
-            .unwrap();
+        let loaded: Loaded<FadeCount> = toml::from_str(&format!("value = {endpoint}")).unwrap();
         assert_eq!(count.get(), endpoint);
-        assert_eq!(loaded, count);
+        assert_eq!(loaded.value, count);
         let rule: RulesRow = toml::from_str(&format!("rhythm = {endpoint}")).unwrap();
         assert_eq!(rule.rhythm, count);
     }
     assert_eq!(FadeCount::new(AFTER_LONGEST_FADE), None);
     for outside in [-1, i64::from(AFTER_LONGEST_FADE)] {
-        assert!(
-            toml::Value::Integer(outside)
-                .try_into::<FadeCount>()
-                .is_err()
-        );
+        assert!(toml::from_str::<Loaded<FadeCount>>(&format!("value = {outside}")).is_err());
         assert!(toml::from_str::<RulesRow>(&format!("rhythm = {outside}")).is_err());
     }
 }
@@ -583,19 +582,13 @@ fn fade_count_and_rhythm_load_only_within_the_fade_range() {
 fn pause_frames_construct_and_load_only_from_one_to_twenty() {
     for endpoint in [1, LAST_PAUSE_FRAME] {
         let frames = PauseFrames::new(endpoint).unwrap();
-        let loaded: PauseFrames = toml::Value::Integer(i64::from(endpoint))
-            .try_into()
-            .unwrap();
+        let loaded: Loaded<PauseFrames> = toml::from_str(&format!("value = {endpoint}")).unwrap();
         assert_eq!(frames.get(), endpoint);
-        assert_eq!(loaded, frames);
+        assert_eq!(loaded.value, frames);
     }
     assert_eq!(PauseFrames::new(LAST_PAUSE_FRAME).unwrap().one_more(), None);
     for outside in [0, AFTER_LAST_PAUSE_FRAME] {
         assert_eq!(PauseFrames::new(outside), None);
-        assert!(
-            toml::Value::Integer(i64::from(outside))
-                .try_into::<PauseFrames>()
-                .is_err()
-        );
+        assert!(toml::from_str::<Loaded<PauseFrames>>(&format!("value = {outside}")).is_err());
     }
 }

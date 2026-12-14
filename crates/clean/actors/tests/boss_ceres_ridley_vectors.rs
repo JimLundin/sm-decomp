@@ -3199,13 +3199,10 @@ enum MotionName {
 struct StationVector {
     id: String,
     source: Source,
-    #[expect(dead_code, reason = "the record's row names the cut, for the observer")]
-    row: Option<String>,
-    #[expect(
-        dead_code,
-        reason = "the record's frame names the cut, for the observer"
-    )]
-    frame: Option<u32>,
+    #[serde(rename = "row")]
+    _row: Option<String>,
+    #[serde(rename = "frame")]
+    _frame: Option<u32>,
     entries: Vec<String>,
     stage: Option<StageName>,
     beaten: Option<bool>,
@@ -3333,13 +3330,10 @@ struct FrameHitRow {
 struct RoomsVector {
     id: String,
     source: Source,
-    #[expect(dead_code, reason = "the record's row names the cut, for the observer")]
-    row: Option<String>,
-    #[expect(
-        dead_code,
-        reason = "the record's frame names the cut, for the observer"
-    )]
-    frame: Option<u32>,
+    #[serde(rename = "row")]
+    _row: Option<String>,
+    #[serde(rename = "frame")]
+    _frame: Option<u32>,
     entries: Vec<String>,
     stage: Option<StageName>,
     beaten: Option<bool>,

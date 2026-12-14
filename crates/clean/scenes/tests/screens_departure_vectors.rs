@@ -33,11 +33,8 @@ struct File {
 #[serde(deny_unknown_fields)]
 struct Vector {
     id: String,
-    #[expect(
-        dead_code,
-        reason = "the source documents the vector; the test doesn't read it"
-    )]
-    source: String,
+    #[serde(rename = "source")]
+    _source: String,
     #[serde(rename = "entries")]
     _entries: Vec<String>,
     before: Before,

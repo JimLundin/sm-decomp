@@ -20,8 +20,8 @@ struct VectorFile {
 #[serde(deny_unknown_fields)]
 struct Vector {
     id: String,
-    #[expect(dead_code, reason = "the vector's provenance, read by no check")]
-    source: String,
+    #[serde(rename = "source")]
+    _source: String,
     #[serde(rename = "entries")]
     _entries: Vec<String>,
     before: Fields,

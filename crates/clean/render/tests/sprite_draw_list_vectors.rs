@@ -11,6 +11,7 @@ use render::sprite::{
 };
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
+use serde::de::value::{Error, StrDeserializer};
 use types::{Flip, Pair};
 
 #[derive(Deserialize)]
@@ -116,7 +117,7 @@ fn named<T: DeserializeOwned>(word: &str) -> T {
     let mut letters = word.chars();
     let first = letters.next().expect("a name has letters");
     let name: String = first.to_uppercase().chain(letters).collect();
-    toml::Value::String(name).try_into().unwrap()
+    T::deserialize(StrDeserializer::<Error>::new(&name)).unwrap()
 }
 
 fn flip(word: Option<&String>) -> Flip {

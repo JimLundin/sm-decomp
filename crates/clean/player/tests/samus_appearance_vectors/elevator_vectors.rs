@@ -418,10 +418,6 @@ struct RecordedCut {
 }
 
 #[test]
-#[expect(
-    clippy::print_stdout,
-    reason = "report executable and observation-only elevator vectors"
-)]
 fn elevator_body_vectors() {
     let (file, _) = read_file();
     let art = art(file
@@ -457,7 +453,9 @@ fn elevator_body_vectors() {
         }
         checked += 1;
     }
-    println!("{checked} elevator vectors checked ({observation_only} observation-only)");
+    super::report(format_args!(
+        "{checked} elevator vectors checked ({observation_only} observation-only)"
+    ));
 }
 
 #[test]

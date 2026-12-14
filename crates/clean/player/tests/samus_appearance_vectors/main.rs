@@ -25,8 +25,17 @@ use player::appearance::{
 use player::pose::{Action, ClipEnd, Gun, Legs, Sprite};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
+use serde::de::value::{Error, StrDeserializer};
 use types::{Fixed, Item, Set, WholeEnergy};
 use types::{fixed, set_of};
+
+#[expect(
+    clippy::print_stdout,
+    reason = "report how many vectors each appearance test executed"
+)]
+fn report(message: std::fmt::Arguments<'_>) {
+    println!("{message}");
+}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -335,8 +344,7 @@ struct AppearanceWork {
 }
 
 fn named<T: DeserializeOwned>(name: &str) -> T {
-    toml::Value::String(name.to_owned())
-        .try_into()
+    T::deserialize(StrDeserializer::<Error>::new(name))
         .unwrap_or_else(|_| panic!("expected the name of a member, found {name:?}"))
 }
 
@@ -344,10 +352,11 @@ fn action(name: &str) -> Action {
     let Some((variant, held)) = name.strip_suffix(')').and_then(|rest| rest.split_once('(')) else {
         return named(name);
     };
-    let held = toml::Value::String(held.to_owned());
-    toml::Value::Table(std::iter::once((variant.to_owned(), held)).collect())
-        .try_into()
-        .unwrap_or_else(|_| panic!("expected an action, found {name:?}"))
+    match variant {
+        "Landing" => Action::Landing(named(held)),
+        "Turning" => Action::Turning(named(held)),
+        _ => panic!("expected an action with a payload, found {name:?}"),
+    }
 }
 
 fn figure(text: &str) -> Figure {
@@ -791,10 +800,6 @@ fn run(vector: &Vector, library: &Library) -> Option<String> {
 }
 
 #[test]
-#[expect(
-    clippy::print_stdout,
-    reason = "report the number of supplied vectors executed"
-)]
 fn every_vector_passes() {
     let (file, library) = read_file();
     let failures: Vec<String> = file
@@ -809,7 +814,10 @@ fn every_vector_passes() {
         file.vector.len(),
         failures.join("\n")
     );
-    println!("{} animation vectors passed", file.vector.len());
+    report(format_args!(
+        "{} animation vectors passed",
+        file.vector.len()
+    ));
 }
 
 #[test]
@@ -920,10 +928,6 @@ fn run_opportunity(vector: &OpportunityVector, library: &Library) {
 }
 
 #[test]
-#[expect(
-    clippy::print_stdout,
-    reason = "report the number of supplied opportunity vectors executed"
-)]
 fn every_sound_opportunity_passes() {
     let (file, library) = read_file();
     for vector in &file.opportunity {
@@ -934,10 +938,10 @@ fn every_sound_opportunity_passes() {
         );
         run_opportunity(vector, &library);
     }
-    println!(
+    report(format_args!(
         "{} sound-opportunity vectors passed",
         file.opportunity.len()
-    );
+    ));
 }
 
 const fn frame_part(name: PartName) -> FramePart {
@@ -1024,14 +1028,13 @@ fn her_state_at_initialization_is_the_files() {
 }
 
 #[test]
-#[expect(
-    clippy::print_stdout,
-    reason = "report the number of supplied combined frames executed"
-)]
 fn every_combined_frame_passes() {
     let (file, library) = read_file();
     for work in &file.appearance_work {
         run_work(work, &library);
     }
-    println!("{} combined frames passed", file.appearance_work.len());
+    report(format_args!(
+        "{} combined frames passed",
+        file.appearance_work.len()
+    ));
 }

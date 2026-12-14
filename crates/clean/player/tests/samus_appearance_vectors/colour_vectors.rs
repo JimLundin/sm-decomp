@@ -414,10 +414,6 @@ fn run_history(vectors: &ColourVectors, history: &History, library: &Library) {
 }
 
 #[test]
-#[expect(
-    clippy::print_stdout,
-    reason = "report the number of supplied palette histories"
-)]
 fn every_ordinary_palette_history() {
     let (file, library) = read_file();
     let vectors = &file.ordinary_dry_colours;
@@ -425,17 +421,13 @@ fn every_ordinary_palette_history() {
         assert_ne!(history.source, "", "{}: expected a source", history.id);
         run_history(vectors, history, &library);
     }
-    println!(
+    super::report(format_args!(
         "{} ordinary dry colour histories passed",
         vectors.history.len()
-    );
+    ));
 }
 
 #[test]
-#[expect(
-    clippy::print_stdout,
-    reason = "report the number of independent palette refusals"
-)]
 fn every_refusal_boundary_leaves_everything() {
     let (file, library) = read_file();
     let vectors = &file.ordinary_dry_colours;
@@ -477,10 +469,10 @@ fn every_refusal_boundary_leaves_everything() {
             cases = cases.saturating_add(1);
         }
     }
-    println!(
+    super::report(format_args!(
         "{cases} independent ordinary colour boundary cases passed in {} sets",
         vectors.boundary.len()
-    );
+    ));
 }
 
 #[test]

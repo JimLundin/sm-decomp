@@ -1428,15 +1428,12 @@ mod convert {
         .ok()
     }
 
-    #[expect(
-        clippy::arithmetic_side_effects,
-        reason = "invented grid numbers and palettes have known bounded ranges"
-    )]
     fn countdown_fixture(pictures: &HudPictures) -> Result<HudState, String> {
         let mut hud = state(&BeforeIn::default(), pictures)?;
         for y in 0..HUD_ROWS {
             for x in 0..HUD_COLUMNS {
-                let number = u16::try_from(y * HUD_COLUMNS + x).expect("invented cell");
+                let number = u16::try_from(y.wrapping_mul(HUD_COLUMNS).wrapping_add(x))
+                    .expect("invented cell");
                 hud.grid.set(
                     Pair { x, y },
                     hud::Tile::new(

@@ -1,7 +1,4 @@
-#![expect(
-    clippy::expect_used,
-    reason = "Invented example values and saved state must be valid"
-)]
+#![cfg(test)]
 use sound::frame::{self, EffectCadence, FrameCadence, TurnCount};
 use sound::*;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};

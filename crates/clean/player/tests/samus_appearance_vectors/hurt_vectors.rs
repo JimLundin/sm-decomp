@@ -385,10 +385,6 @@ fn run_drawn(vector: &DrawnEnergyVector, library: &Library) {
 }
 
 #[test]
-#[expect(
-    clippy::print_stdout,
-    reason = "report the number of supplied hurt colours frames executed"
-)]
 fn every_hurt_colours_frame_passes() {
     let (file, library) = read_file();
     assert!(
@@ -399,14 +395,13 @@ fn every_hurt_colours_frame_passes() {
         assert_ne!(vector.source, "", "{}: expected a source", vector.id);
         run(vector, &library);
     }
-    println!("{} hurt colours frames passed", file.hurt_colours.len());
+    super::report(format_args!(
+        "{} hurt colours frames passed",
+        file.hurt_colours.len()
+    ));
 }
 
 #[test]
-#[expect(
-    clippy::print_stdout,
-    reason = "report the number of supplied frames of the energy her drawing keeps"
-)]
 fn every_drawn_energy_frame_passes() {
     let (file, library) = read_file();
     assert!(
@@ -417,7 +412,10 @@ fn every_drawn_energy_frame_passes() {
         assert_ne!(vector.source, "", "{}: expected a source", vector.id);
         run_drawn(vector, &library);
     }
-    println!("{} drawn energy frames passed", file.drawn_energy.len());
+    super::report(format_args!(
+        "{} drawn energy frames passed",
+        file.drawn_energy.len()
+    ));
 }
 
 #[test]

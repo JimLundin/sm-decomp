@@ -260,20 +260,16 @@ fn run_history(history: &CannonHistory, file: &VectorFile, library: &Library) {
 }
 
 #[test]
-#[expect(
-    clippy::print_stdout,
-    reason = "report the number of supplied cannon histories"
-)]
 fn every_cannon_history() {
     let (file, library) = read_file();
     for history in &file.cannon_readiness {
         assert_ne!(history.source, "", "{}: expected a source", history.id);
         run_history(history, &file, &library);
     }
-    println!(
+    super::report(format_args!(
         "{} cannon readiness histories passed",
         file.cannon_readiness.len()
-    );
+    ));
 }
 
 #[test]

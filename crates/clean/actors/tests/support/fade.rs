@@ -34,13 +34,10 @@ pub struct FadeStepsVector {
     pub id: String,
     pub source: Source,
     pub entries: Vec<String>,
-    #[expect(dead_code, reason = "the record's row names the cut, for the observer")]
-    row: Option<String>,
-    #[expect(
-        dead_code,
-        reason = "the record's frame names the cut, for the observer"
-    )]
-    frame: Option<u32>,
+    #[serde(rename = "row")]
+    _row: Option<String>,
+    #[serde(rename = "frame")]
+    _frame: Option<u32>,
     passage: PassageRow,
     after: StepsRow,
 }

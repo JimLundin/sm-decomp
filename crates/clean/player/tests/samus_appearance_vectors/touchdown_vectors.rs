@@ -91,16 +91,15 @@ impl ArrivalVector {
 }
 
 #[test]
-#[expect(
-    clippy::print_stdout,
-    reason = "report the number of supplied dust arrival vectors executed"
-)]
 fn dust_arrival_vectors() {
     let (file, _) = read_file();
     for vector in &file.dust_arrival {
         vector.run();
     }
-    println!("{} dust arrival vectors passed", file.dust_arrival.len());
+    super::report(format_args!(
+        "{} dust arrival vectors passed",
+        file.dust_arrival.len()
+    ));
 }
 
 #[derive(Deserialize)]
@@ -130,10 +129,6 @@ enum AirName {
 }
 
 #[test]
-#[expect(
-    clippy::print_stdout,
-    reason = "report the number of supplied touchdown atmosphere vectors executed"
-)]
 fn touchdown_atmosphere_vectors() {
     let (file, _) = read_file();
     for vector in &file.touchdown_atmosphere {
@@ -159,8 +154,8 @@ fn touchdown_atmosphere_vectors() {
             vector.source
         );
     }
-    println!(
+    super::report(format_args!(
         "{} touchdown atmosphere vectors passed",
         file.touchdown_atmosphere.len()
-    );
+    ));
 }
