@@ -142,6 +142,7 @@ pub enum ProductionOutputs {
 pub enum AdmissionFault {
     Departure(departure::Fault),
     Blackout(blackout::Fault),
+    IntroRooms(intro_rooms::Fault),
     Playback,
     Zebes(zebes::Fault),
     Connected(connected::Fault),
