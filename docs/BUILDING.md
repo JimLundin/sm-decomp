@@ -17,7 +17,7 @@ uv run --locked --project tools volume [REV] # the code lines in the app binary,
 ## The checks
 
 The [standards](https://github.com/JimLundin/standards)' gate runs every check locally and in
-CI. In `tools/pyproject.toml`, the `checks` and `ordered` dependencies pin one standards revision.
+CI. The `checks` dependency in `tools/pyproject.toml` selects the runner revision.
 `worktree add` and `uv run --locked --project tools worktree standards` fetch and print its
 checkout under `$TEMP/sm-standards/<rev>`. Set `STANDARDS` to that checkout. `gate` above is
 `checks gate` run from it, with the language, the tier and the project. The `step` tier runs where

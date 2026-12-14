@@ -651,7 +651,7 @@ def test_standards_uses_the_pinned_checkout(
     config.parent.mkdir()
     _ = config.write_text(
         f"""[tool.uv.sources]
-ordered = {{ rev = "{pin}" }}
+checks = {{ rev = "{pin}" }}
 """
     )
     full = tmp_path / "sm-standards" / pin
