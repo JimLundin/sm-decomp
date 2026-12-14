@@ -75,12 +75,13 @@ fn run(args: &[String]) -> Result<String, String> {
                 16,
             )
             .map_err(|_| format!("invalid watch address: {address}"))?;
-            if !captured.contains(&pc) {
-                if !carry_watches {
-                    return Err(format!("{id}: cache did not watch {pc:06x}"));
-                }
-                captured.push(pc);
+            if captured.contains(&pc) {
+                continue;
             }
+            if !carry_watches {
+                return Err(format!("{id}: cache did not watch {pc:06x}"));
+            }
+            captured.push(pc);
         }
     }
     let mut end = 0;
