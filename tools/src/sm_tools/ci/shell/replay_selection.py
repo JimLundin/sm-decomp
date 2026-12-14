@@ -22,44 +22,15 @@ from sm_tools.ci.core.replay_selection import (
 from sm_tools.ci.core.witnesses import failures
 from sm_tools.ci.shell import check_replay_transition, witnesses
 from sm_tools.ci.shell.replay_data import check_cache
-from sm_tools.core.engine_runner import (
-    BuildContext,
-    BuildRequest,
-    CargoTarget,
-    failed_line,
-)
+from sm_tools.core.engine_runner import BuildRequest, failed_line
 from sm_tools.shell import process, run_context
 from sm_tools.shell.checkout import ROOT
-from sm_tools.shell.engine_runner import (
-    Job,
-    JobResult,
-    publish,
-    workspace_packages,
-)
-
-VERIFY = Path("crates/verify")
+from sm_tools.shell.engine_runner import Job, JobResult, publish
+from sm_tools.shell.replay_binary import replay_build, verify_package
 
 
 def transition() -> int:
     return check_replay_transition.check(ROOT)
-
-
-def replay_build(
-    checkout: Path, package: str, environment: Mapping[str, str]
-) -> FrozenList[BuildRequest]:
-    if environment.get("SM_REPLAY_BIN"):
-        return FrozenList()
-    return FrozenList((
-        BuildRequest(
-            BuildContext(
-                checkout,
-                Path(environment.get("CARGO_TARGET_DIR") or "target"),
-                "verify",
-                cargo=environment.get("CARGO") or "cargo",
-            ),
-            CargoTarget(package, "replay", "bin", test=False),
-        ),
-    ))
 
 
 def extract_write(extra: Sequence[str]) -> tuple[Path | None, FrozenList[str]]:
@@ -72,16 +43,6 @@ def extract_write(extra: Sequence[str]) -> tuple[Path | None, FrozenList[str]]:
         case _:
             message = "--write requires one output path"
             raise ValueError(message)
-
-
-def verify_package(checkout: Path, environment: Mapping[str, str]) -> str:
-    directory = checkout / VERIFY
-    packages = workspace_packages(checkout, environment.get("CARGO") or "cargo")
-    match packages.get(directory):
-        case str() as package:
-            return package
-        case _:
-            raise KeyError(directory)
 
 
 def built_binary(
