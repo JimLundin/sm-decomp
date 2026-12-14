@@ -63,7 +63,7 @@ def committed(repo: Path, name: str) -> str:
 def test_a_figures_line_reads_back_as_its_figures(
     held: int, alone: int, decisions: int
 ) -> None:
-    figures = Figures(held, alone, decisions)
+    figures = Figures(held=held, alone=alone, decisions=decisions)
     assert noted(f"rust lint game\n{figures_line(figures)}\n") == figures
 
 
@@ -76,7 +76,7 @@ def test_a_planted_note_on_one_of_three_commits_leaves_two_gaps(
     three_commits: tuple[Path, FrozenList[str]],
 ) -> None:
     repo, (first, second, third) = three_commits
-    figures = Figures(5, 3, 40)
+    figures = Figures(held=5, alone=3, decisions=40)
     _ = output(
         repo, "notes", f"--ref={FIGURES_REF}", "add", "-m", "rust lint a", first
     )
@@ -96,9 +96,9 @@ def test_a_planted_note_on_one_of_three_commits_leaves_two_gaps(
     points = main_history(repo, "HEAD")
 
     assert points == FrozenList((
-        Point(first, figures),
-        Point(second, None),
-        Point(third, None),
+        Point(commit=first, figures=figures),
+        Point(commit=second, figures=None),
+        Point(commit=third, figures=None),
     ))
     trend = trend_markdown(points)
     assert f"`{first[:9]}` to `{third[:9]}`" in trend
@@ -112,9 +112,9 @@ def test_commits_before_the_first_figures_are_left_out() -> None:
     log = "".join(
         f"{RECORD}{commit}\n{note}\n"
         for commit, note in (
-            ("c3", figures_line(Figures(9, 9, 10))),
+            ("c3", figures_line(Figures(held=9, alone=9, decisions=10))),
             ("c2", ""),
-            ("c1", figures_line(Figures(1, 0, 30))),
+            ("c1", figures_line(Figures(held=1, alone=0, decisions=30))),
             ("c0", "rust lint a"),
         )
     )
@@ -137,7 +137,7 @@ def test_no_figures_on_main_says_so() -> None:
 
 def test_the_trend_shows_only_the_latest_commits() -> None:
     log = "".join(
-        f"{RECORD}c{index}\n{figures_line(Figures(index, 0, 1))}\n"
+        f"{RECORD}c{index}\n{figures_line(Figures(held=index, alone=0, decisions=1))}\n"
         for index in range(TREND_COMMITS + 5)
     )
     trend = trend_markdown(history(log))
