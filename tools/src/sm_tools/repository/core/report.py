@@ -81,7 +81,7 @@ class CaseView:
 @record
 class Report:
     index_lock: str
-    cases: FrozenList[CaseView]
+    cases: Sequence[CaseView]
 
 
 @final
@@ -167,10 +167,13 @@ def mapped_paths(mapping: CodeMap) -> FrozenOrderedSet[str]:
 def invalid_target(rule: Rule, *, valid_paths: Container[str]) -> str | None:
     paths = FrozenList(target.path for target in rule.targets)
     for index, path in enumerate(paths):
-        if path not in valid_paths:
-            return f"InvalidTarget({path!r})"
-        if path in islice(paths, index):
-            return f"DuplicateTarget({path!r})"
+        match path in valid_paths, path in islice(paths, index):
+            case False, _:
+                return f"InvalidTarget({path!r})"
+            case True, True:
+                return f"DuplicateTarget({path!r})"
+            case _:
+                pass
     roles = FrozenOrderedSet(target.role for target in rule.targets)
     if "model" not in roles or "adapter" not in roles:
         return f"MissingRole({rule.id!r})"
@@ -201,11 +204,13 @@ def invalid_mapping(
 def case_id_error(
     identity: str, *, available: Container[str], prior: Sequence[str]
 ) -> str | None:
-    if identity in prior:
-        return f"Index(DuplicateSelection({identity!r}))"
-    if identity not in available:
-        return f"Index(UnknownCase({identity!r}))"
-    return None
+    match identity in prior, identity in available:
+        case True, _:
+            return f"Index(DuplicateSelection({identity!r}))"
+        case False, False:
+            return f"Index(UnknownCase({identity!r}))"
+        case _:
+            return None
 
 
 def invalid_case_ids(
@@ -308,7 +313,7 @@ def map_report(
     floors = FrozenOrderedDict((floor.id, floor) for floor in catalog.floors)
     rules = mapping.rules
 
-    def with_cases(views: FrozenList[CaseView]) -> Report:
+    def with_cases(views: Sequence[CaseView]) -> Report:
         return Report(index_lock=catalog.index_lock, cases=views)
 
     match selected := selected_cases(
@@ -317,8 +322,12 @@ def map_report(
         case Err(reason):
             return Err(reason)
         case Ok(cases):
-            return collected(
-                case_view(case, floors=floors, rules=rules) for case in cases
-            ) >> with_cases
+            return (
+                collected(
+                    case_view(case, floors=floors, rules=rules)
+                    for case in cases
+                )
+                >> with_cases
+            )
         case _:
             assert_never(selected)
