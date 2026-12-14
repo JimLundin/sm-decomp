@@ -1,6 +1,8 @@
 use super::compare::Observation;
-use super::index::Case;
-use super::readers::{ActualReader, AdmittedCase, ExpectedCut, ExpectedReader, InputReader};
+use super::index::{Case, Checkpoints};
+use super::readers::{
+    ActualReader, AdmittedCase, ExpectedCut, ExpectedReader, InputReader, Projection,
+};
 use super::result::Outcome;
 use super::{append_digest, compared, data_failure};
 use game::production::{
@@ -60,7 +62,14 @@ impl CutReader<'_> {
             .inputs
             .advance(production, cut)
             .map_err(|outcome| at_cut(outcome, cut))?;
-        let observed = actual.accept(self.inputs, production, output, cut)?;
+        let observed = actual.accept(
+            self.inputs,
+            Projection {
+                production,
+                outputs: output,
+                cut,
+            },
+        )?;
         let expected = self
             .expected
             .read(self.case, cut)
@@ -207,7 +216,7 @@ pub(super) fn run(
             Err(outcome) => return Err(outcome),
         };
         result.record(&expected, &null, *cut)?;
-        if case.checkpoints {
+        if case.checkpoints == Checkpoints::Required {
             if pending_write(&production) {
                 result.pending()?;
             }
@@ -354,7 +363,7 @@ fn origin_checkpoint(
     actual: &ActualReader,
 ) -> Result<Option<CutCheckpoint>, Outcome> {
     use super::index::{InputProvider, Start};
-    if !case.checkpoints {
+    if case.checkpoints == Checkpoints::Omitted {
         return Ok(None);
     }
     let Start::CacheCut { frame } = &case.start else {

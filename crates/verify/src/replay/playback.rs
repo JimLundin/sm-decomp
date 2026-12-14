@@ -535,9 +535,11 @@ fn holding_a_started_scene_keeps_its_phase_without_reissuing_the_handoff() {
                 first: 1,
                 values: vec![cut],
             }),
-            &production,
-            output,
-            1,
+            super::readers::Projection {
+                production: &production,
+                outputs: output,
+                cut: 1,
+            },
         )
         .unwrap();
     let held = reader.held(&production, 2).unwrap();
