@@ -38,9 +38,10 @@ impl Progress {
     pub fn apply(&mut self, rules: &Rules, reports: &[Report]) -> Asked {
         let mut asked = Asked::Nothing;
         for &report in reports {
-            if let Some(capacity) = self.record(rules, report) {
-                asked = Asked::FillEnergy(capacity);
-            }
+            let Some(capacity) = self.record(rules, report) else {
+                continue;
+            };
+            asked = Asked::FillEnergy(capacity);
         }
         asked
     }
