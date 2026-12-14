@@ -215,8 +215,8 @@ frames = 1
         self.write_inputs(rows)
         return batch(
             self.arguments(jobs),
-            StringIO("\n".join(rows)),
-            self.environment(watches, env),
+            stdin=StringIO("\n".join(rows)),
+            environment=self.environment(watches, env),
         )
 
     def assert_recorded(self, *rows: str, watches: str = "") -> None:
@@ -367,8 +367,8 @@ def test_parallel_requests_keep_both_watch_sets(
         return pool.submit(
             batch,
             rig.arguments(2),
-            StringIO("warm\n"),
-            rig.environment(watches, hold),
+            stdin=StringIO("warm\n"),
+            environment=rig.environment(watches, hold),
         )
 
     with ThreadPoolExecutor(max_workers=2) as pool:
