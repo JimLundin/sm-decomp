@@ -40,11 +40,7 @@ fn supplied_draws() -> Result<(), Box<dyn std::error::Error>> {
         let initial = match &vector.continues {
             None => vector.before,
             Some(previous) => {
-                let Some(&saved) = completed.get(previous) else {
-                    let message =
-                        format!("{}: continuation {previous} has not completed", vector.id);
-                    return Err(message.into());
-                };
+                let saved = completed_continuation(&completed, &vector.id, previous)?;
                 let mut carried = saved;
                 assert_draw(&vector, &mut carried);
                 saved
@@ -58,6 +54,17 @@ fn supplied_draws() -> Result<(), Box<dyn std::error::Error>> {
         );
     }
     Ok(())
+}
+
+fn completed_continuation(
+    completed: &BTreeMap<String, RandomSequence>,
+    id: &str,
+    previous: &str,
+) -> Result<RandomSequence, String> {
+    completed
+        .get(previous)
+        .copied()
+        .ok_or_else(|| format!("{id}: continuation {previous} has not completed"))
 }
 
 fn assert_draw(vector: &Vector, sequence: &mut RandomSequence) {
