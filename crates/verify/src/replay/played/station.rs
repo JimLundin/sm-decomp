@@ -23,8 +23,10 @@ pub(super) fn seed(
     let ridley = ridley::seed(wram)?;
     let head = if ridley.is_some() {
         Some(HeadActor::Ridley)
+    } else if ceres::shaft_overlay(wram)? {
+        Some(HeadActor::Overlay)
     } else {
-        ceres::shaft_overlay(wram)?.then_some(HeadActor::Overlay)
+        None
     };
     let actors = played::station::in_room_order(
         head,

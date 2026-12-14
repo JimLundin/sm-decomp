@@ -69,39 +69,12 @@ impl Drawing {
         }
         let pivot = [transform.pivot.x, transform.pivot.y];
         let scroll = [transform.scroll.x, transform.scroll.y];
-        let active = match effects.view {
-            GetawayView::Flyby {
-                zoom,
-                baby_look,
-                wing_look,
-                ..
-            } => {
-                for (look, table) in [
-                    (baby_look, self.art.baby.as_slice()),
-                    (wing_look, self.art.wings.as_slice()),
-                ] {
-                    if let Some(look) = look {
-                        let uploads = table.get(usize::from(look.index())).ok_or_else(bad)?;
-                        publish_tiles(&mut self.vram, uploads).ok_or_else(bad)?;
-                    }
-                }
-                let shades = room.palette.current.0.get(81..96).ok_or_else(bad)?;
-                fields.push(Observation::quantity(
-                    "ridley.flyby.zoom",
-                    i64::from(zoom.units()),
-                ));
-                for field in ["ridley.flyby.body.current", "ridley.flyby.body.cgram"] {
-                    fields.push(native::words(
-                        field,
-                        shades.iter().map(|colour| colour.bits()),
-                    ));
-                }
-                true
-            }
-            GetawayView::Room => false,
-        };
-        self.plane
-            .publish(active.then_some((matrix, pivot, scroll)));
+        let active = observe_view(effects.view, room, self, &mut fields)?;
+        self.plane.publish(if active {
+            Some((matrix, pivot, scroll))
+        } else {
+            None
+        });
         fields.extend(native::geometry(
             if active { 7 } else { 9 },
             if active { 0x80 } else { 0 },
@@ -140,6 +113,58 @@ impl Drawing {
         }
         Ok(fields)
     }
+}
+
+fn observe_view(
+    view: GetawayView,
+    room: &played::State,
+    drawing: &mut Drawing,
+    fields: &mut Vec<Observation>,
+) -> Result<bool, Outcome> {
+    let GetawayView::Flyby {
+        zoom,
+        baby_look,
+        wing_look,
+        ..
+    } = view
+    else {
+        return Ok(false);
+    };
+    let looks = [
+        (baby_look, drawing.art.baby.as_slice()),
+        (wing_look, drawing.art.wings.as_slice()),
+    ];
+    let batches = looks.into_iter().filter_map(|(look, table)| {
+        look.map(|look| table.get(usize::from(look.index())).map(Vec::as_slice))
+    });
+    publish_batches(&mut drawing.vram, batches)?;
+    let shades = room
+        .palette
+        .current
+        .0
+        .get(81..96)
+        .ok_or_else(|| data_failure(None, "Ridley flyby publication"))?;
+    fields.push(Observation::quantity(
+        "ridley.flyby.zoom",
+        i64::from(zoom.units()),
+    ));
+    fields.extend(
+        ["ridley.flyby.body.current", "ridley.flyby.body.cgram"]
+            .map(|field| native::words(field, shades.iter().map(|colour| colour.bits()))),
+    );
+    Ok(true)
+}
+
+fn publish_batches<'a>(
+    vram: &mut [u16],
+    batches: impl IntoIterator<Item = Option<&'a [data::assets::ridley_flyby::Tiles]>>,
+) -> Result<(), Outcome> {
+    let bad = || data_failure(None, "Ridley flyby publication");
+    for batch in batches {
+        let uploads = batch.ok_or_else(bad)?;
+        publish_tiles(vram, uploads).ok_or_else(bad)?;
+    }
+    Ok(())
 }
 
 const fn packed([aa, bb, cc, dd]: [i16; 4], [pivot_x, pivot_y]: [i16; 2]) -> [i16; 6] {
