@@ -1,6 +1,7 @@
 use enum_map::EnumMap;
 use render::{ActorOwner, ColourOwner, SeenColours};
 use shared_random::{RandomNumber, RandomSequence, advance_random};
+use sound::MusicRequest;
 use types::{Pair, Px, Side};
 
 use crate::ceres::actors::{HeadActor, RoomActor, StationActors, StationProgress};
@@ -102,13 +103,29 @@ pub fn place_population(
         }
     }
     *held = placing.placed.iter().collect();
+    let music = placing
+        .placed
+        .iter()
+        .filter_map(PlacedActor::music)
+        .cloned()
+        .collect();
     CeresPlacing {
         placed: placing.placed,
         station: placing.station,
         answer: FamiliesAnswer::Reply(PopulationReply {
             colours: placing.colours,
             draws: placing.draws,
+            music,
         }),
+    }
+}
+
+impl PlacedActor {
+    const fn music(&self) -> Option<&MusicRequest> {
+        match self {
+            Self::Ridley(placing) => Some(&placing.music),
+            Self::Door(_) | Self::Vent(_) | Self::MountedVent(_) | Self::Overlay(_) => None,
+        }
     }
 }
 
