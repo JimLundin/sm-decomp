@@ -1,7 +1,7 @@
+from collections.abc import Sequence
 from pathlib import Path
 from shlex import join, quote
-from typing import Final, final
-lazy from collections.abc import Sequence
+from typing import Final, TypedDict, assert_never, final
 
 from msgspec.json import encode
 from std.collections import FrozenList
@@ -33,40 +33,51 @@ class Confined:
     reviewer: RoleDenial
 
 
-@final
-@record
-class Permissions:
-    deny: Sequence[str]
-    defaultMode: str = "acceptEdits"
-    blockReadsOutsideWorkingDirectories: bool = True
-    blockWritesOutsideWorkingDirectories: bool = True
+Permissions: Final = TypedDict(
+    "Permissions",
+    {
+        "deny": Sequence[str],
+        "defaultMode": str,
+        "blockReadsOutsideWorkingDirectories": bool,
+        "blockWritesOutsideWorkingDirectories": bool,
+    },
+    closed=True,
+)
+
+Filesystem: Final = TypedDict(
+    "Filesystem",
+    {"allowRead": Sequence[str]},
+    closed=True,
+)
+
+Sandbox: Final = TypedDict(
+    "Sandbox",
+    {
+        "filesystem": Filesystem,
+        "enabled": bool,
+        "failIfUnavailable": bool,
+        "allowUnsandboxedCommands": bool,
+        "autoAllowBashIfSandboxed": bool,
+    },
+    closed=True,
+)
 
 
-@final
-@record
-class Filesystem:
-    allowRead: Sequence[str]
-
-
-@final
-@record
-class Sandbox:
-    filesystem: Filesystem
-    enabled: bool = True
-    failIfUnavailable: bool = True
-    allowUnsandboxedCommands: bool = False
-    autoAllowBashIfSandboxed: bool = True
-
-
-@final
-@record
-class Settings:
-    permissions: Permissions
-    sandbox: Sandbox
+Settings: Final = TypedDict(
+    "Settings",
+    {"permissions": Permissions, "sandbox": Sandbox},
+    closed=True,
+)
 
 
 def denied(confined: Confined, role: Role) -> FrozenList[str]:
-    own = confined.implementer if role is Role.IMPLEMENTER else confined.reviewer
+    match role:
+        case Role.IMPLEMENTER:
+            own = confined.implementer
+        case Role.REVIEWER:
+            own = confined.reviewer
+        case _:
+            assert_never(role)
     return FrozenList((*confined.shared, *own.deny))
 
 
@@ -76,8 +87,19 @@ def settings(confined: Confined, role: Role, *, worktree: Path) -> bytes:
     )
     return encode(
         Settings(
-            permissions=Permissions(deny=rules),
-            sandbox=Sandbox(filesystem=Filesystem(allowRead=TOOLCHAIN)),
+            permissions=Permissions(
+                deny=rules,
+                defaultMode="acceptEdits",
+                blockReadsOutsideWorkingDirectories=True,
+                blockWritesOutsideWorkingDirectories=True,
+            ),
+            sandbox=Sandbox(
+                filesystem=Filesystem(allowRead=TOOLCHAIN),
+                enabled=True,
+                failIfUnavailable=True,
+                allowUnsandboxedCommands=False,
+                autoAllowBashIfSandboxed=True,
+            ),
         ),
     )
 
@@ -100,14 +122,12 @@ def launch(
     absolute = worktree.absolute()
     if add_lane(branch, path=absolute, base=base, issues=()):
         return f"LAUNCH STOPPED: no worktree at {absolute}\n", True
-    command = join(
-        (
-            "claude",
-            "-p",
-            "--settings",
-            str(write_settings(role, absolute)),
-        )
-    )
+    command = join((
+        "claude",
+        "-p",
+        "--settings",
+        str(write_settings(role, absolute)),
+    ))
     brief_path = quote(str(brief.absolute()))
     return (
         f"cd {quote(str(absolute))} && {command} < {brief_path}\n",

@@ -9,7 +9,15 @@ from json import dumps
 from pathlib import Path
 from subprocess import CalledProcessError
 from tomllib import TOMLDecodeError, loads
-from typing import Annotated, Final, NotRequired, TypedDict, assert_never, cast, final
+from typing import (
+    Annotated,
+    Final,
+    NotRequired,
+    TypedDict,
+    assert_never,
+    cast,
+    final,
+)
 lazy from collections.abc import (
     Callable,
     Generator,
@@ -73,7 +81,15 @@ VECTOR_ID: Final = re.compile(r'^(id\s*=\s*)"[^"]*"')
 SELECTION: Final = r"\A[A-Za-z_][A-Za-z_0-9]*(?:::[A-Za-z_][A-Za-z_0-9]*)*\z"
 
 type TomlValue = (
-    str | bool | int | float | datetime | date | time | TomlTable | Sequence[TomlValue]
+    str
+    | bool
+    | int
+    | float
+    | datetime
+    | date
+    | time
+    | TomlTable
+    | Sequence[TomlValue]
 )
 type TomlTable = Mapping[str, TomlValue]
 
@@ -98,24 +114,32 @@ class VectorDocument(TypedDict, extra_items=TomlValue):
 
 
 def converted[T](value: object, schema: type[T], *, origin: str) -> T:
-    return decoded(validated(value, schema=schema), origin, refusal=CannotProbeError)
+    return decoded(
+        validated(value, schema=schema), origin, refusal=CannotProbeError
+    )
 
 
 def vectors(text: str) -> FrozenList[TomlTable]:
     rows = parsed(text, what="the vector file").get("vector", ())
-    return FrozenList(converted(rows, list[TomlTable], origin="the vector file"))
+    return FrozenList(
+        converted(rows, list[TomlTable], origin="the vector file")
+    )
 
 
 def candidates(text: str) -> FrozenList[Candidate]:
     document = converted(
-        parsed(text, what="the vector file"), VectorDocument, origin="the vector file"
+        parsed(text, what="the vector file"),
+        VectorDocument,
+        origin="the vector file",
     )
     return FrozenList(
         Candidate(
             index=index,
             id=row.get("id", ""),
             entries=FrozenOrderedSet(row.get("entries", ())),
-            rules=FrozenOrderedSet(row.get("rules", FrozenOrderedDict[str, object]())),
+            rules=FrozenOrderedSet(
+                row.get("rules", FrozenOrderedDict[str, object]())
+            ),
         )
         for index, row in enumerate(document.get("vector", ()))
         if row.get("rules")
@@ -140,12 +164,10 @@ def block_bounds(text: str, *, index: int) -> tuple[int, int]:
 
 
 def in_rules_table(table: str) -> bool:
-    return table == RULES_TABLE or table.startswith(
-        (
-            "[vector.rules.",
-            "[[vector.rules.",
-        )
-    )
+    return table == RULES_TABLE or table.startswith((
+        "[vector.rules.",
+        "[[vector.rules.",
+    ))
 
 
 def with_table(seen: tuple[str, str], line: str) -> tuple[str, str]:
@@ -176,7 +198,8 @@ def inline_toml(value: TomlValue) -> str:
             return repr(value)
         case Mapping():
             members = ", ".join(
-                dumps(key) + " = " + inline_toml(item) for key, item in value.items()
+                dumps(key) + " = " + inline_toml(item)
+                for key, item in value.items()
             )
             return "{ " + members + " }"
         case Sequence():
@@ -204,7 +227,10 @@ def rules_of(row: TomlTable) -> TomlTable:
 
 
 def remaining_rules(
-    candidate: Candidate, *, row: TomlTable, removed: OrderedCollection[str] | None
+    candidate: Candidate,
+    *,
+    row: TomlTable,
+    removed: OrderedCollection[str] | None,
 ) -> TomlTable:
     rules = rules_of(row)
     dropped = removed if removed is not None else FrozenOrderedSet(rules)
@@ -256,7 +282,8 @@ def same_but_rows(
 ) -> bool:
     found = loaded.get("vector")
     return (
-        FrozenOrderedDict(loaded) == FrozenOrderedDict({**original, "vector": found})
+        FrozenOrderedDict(loaded)
+        == FrozenOrderedDict({**original, "vector": found})
         and isinstance(found, list)
         and FrozenList(cast("list[TomlTable]", found)) == FrozenList(rows)
     )
@@ -282,29 +309,31 @@ def probe(
         if keep_rules
         else remaining_rules(candidate, row=row, removed=remove_rules)
     )
-    lines = block if keep_rules else with_rules(without_rules(block), rules=rules)
+    lines = (
+        block if keep_rules else with_rules(without_rules(block), rules=rules)
+    )
     probed = (
-        "\n".join(
-            (
-                *every_line[:start],
-                *renamed(lines, probe_id=probe_id),
-                *every_line[end:],
-            )
-        )
+        "\n".join((
+            *every_line[:start],
+            *renamed(lines, probe_id=probe_id),
+            *every_line[end:],
+        ))
         + "\n"
     )
     index = candidate.index
-    expected_rows = FrozenList(
-        (
-            *rows[:index],
-            expected_row(row, probe_id=probe_id, rules=rules, keep_rules=keep_rules),
-            *rows[index + 1 :],
-        )
-    )
+    expected_rows = FrozenList((
+        *rows[:index],
+        expected_row(
+            row, probe_id=probe_id, rules=rules, keep_rules=keep_rules
+        ),
+        *rows[index + 1 :],
+    ))
     if not same_but_rows(
         cast("TomlTable", loads(probed)), original=original, rows=expected_rows
     ):
-        message = f"{candidate.id}: replacement changes the case or unrelated content"
+        message = (
+            f"{candidate.id}: replacement changes the case or unrelated content"
+        )
         raise CannotProbeError(message)
     return probed
 
@@ -330,7 +359,9 @@ def reviewed(text: str | None, *, domain: str) -> Reviewed | None:
     )
 
 
-def rule_owners(document: Reviewed | None, *, domain: str, required: bool) -> Owners:
+def rule_owners(
+    document: Reviewed | None, *, domain: str, required: bool
+) -> Owners:
     if document is None:
         if not required:
             return FrozenOrderedDict()
@@ -350,7 +381,9 @@ def linked(text: str) -> bool:
     )
 
 
-def probe_test(document: Reviewed | None, *, domain: str, text: str) -> str | None:
+def probe_test(
+    document: Reviewed | None, *, domain: str, text: str
+) -> str | None:
     probe = document.get("probe") if document is not None else None
     selected = probe.get("test") if probe is not None else None
     if linked(text) and selected is None:
@@ -414,13 +447,19 @@ def crate_of(root: Path, *, domain: str) -> str:
     return crates.get(domain, repository_data.own_crate(domain))
 
 
-def test_target(domain: str, *, crate: str, root: Path, package: str) -> CargoTarget:
+def test_target(
+    domain: str, *, crate: str, root: Path, package: str
+) -> CargoTarget:
     tests = root / CLEAN_CRATES / crate / "tests"
     own = repository_data.own_crate(domain)
     names = (f"{own}_vectors", *(("vectors",) if own == crate else ()))
     for name in names:
-        if (tests / f"{name}.rs").is_file() or (tests / name / "main.rs").is_file():
-            return CargoTarget(package_id=package, name=name, kind="test", test=True)
+        if (tests / f"{name}.rs").is_file() or (
+            tests / name / "main.rs"
+        ).is_file():
+            return CargoTarget(
+                package_id=package, name=name, kind="test", test=True
+            )
     return CargoTarget(
         package_id=package, name=crate.replace("-", "_"), kind="lib", test=True
     )
@@ -449,7 +488,9 @@ def passes(
     env = FrozenOrderedDict({**without_vector_file(os.environ), **chosen})
     try:
         result = output(
-            *test_command(str(executable), selection=selection), cwd=str(cwd), env=env
+            *test_command(str(executable), selection=selection),
+            cwd=str(cwd),
+            env=env,
         )
     except OSError as error:
         message = "the test runner could not be launched"
@@ -471,7 +512,9 @@ def file_runs(
 
     def run(text: str) -> bool:
         _ = vector_file.write_text(text, encoding="utf-8")
-        return passes(executable, cwd=cwd, selection=selection, vector_file=vector_file)
+        return passes(
+            executable, cwd=cwd, selection=selection, vector_file=vector_file
+        )
 
     return run
 
@@ -512,7 +555,9 @@ def load(root: Path, *, name: str) -> Domain:
 
 
 def owners_checked(found: Domain) -> None:
-    match check_owners(found.candidates, entries=found.entries, owners=found.owners):
+    match check_owners(
+        found.candidates, entries=found.entries, owners=found.owners
+    ):
         case Err(message):
             raise CannotProbeError(message)
         case _:
@@ -524,7 +569,9 @@ def verdicts_of(
 ) -> FrozenList[tuple[str, Verdict]]:
     loaded = load(root, name=name)
     scratch.mkdir()
-    run = file_runs(executable, cwd=cwd, selection=loaded.selected, scratch=scratch)
+    run = file_runs(
+        executable, cwd=cwd, selection=loaded.selected, scratch=scratch
+    )
     try:
         found = prove(
             loaded.text, entries=loaded.entries, owners=loaded.owners, run=run
@@ -551,24 +598,27 @@ class Prepared:
 
 
 def shown(done: Report) -> int:
-    print("\n".join(done.lines))
+    output_text = "\n".join(done.lines)
+    _ = sys.stdout.write(f"{output_text}\n")
     return done.unproven
 
 
-def run_domains(prepared: Sequence[Prepared], *, root: Path, scratch: Path) -> int:
+def run_domains(
+    prepared: Sequence[Prepared], *, root: Path, scratch: Path
+) -> int:
     with ProcessPoolExecutor() as pool:
         baselines = FrozenList(
             (
                 item.domain,
-                pool.submit(passes, item.executable, cwd=item.cwd, selection=None),
+                pool.submit(
+                    passes, item.executable, cwd=item.cwd, selection=None
+                ),
             )
             for item in prepared
         )
         for domain, baseline in baselines:
             if not baseline.result():
-                message = (
-                    f"{domain.name}: the vector test fails on the committed vectors"
-                )
+                message = f"{domain.name}: the vector test fails on the committed vectors"
                 raise CannotProbeError(message)
         for item in prepared:
             owners_checked(item.domain)
@@ -587,7 +637,9 @@ def run_domains(prepared: Sequence[Prepared], *, root: Path, scratch: Path) -> i
             for index, item in enumerate(prepared)
         )
         return sum(
-            shown(report(domain.name, verdicts=FrozenOrderedDict(proof.result())))
+            shown(
+                report(domain.name, verdicts=FrozenOrderedDict(proof.result()))
+            )
             for domain, proof in proofs
         )
 
@@ -609,8 +661,12 @@ def target_dir() -> Path:
     )
 
 
-def build_requests(root: Path, *, loaded: Sequence[Domain]) -> FrozenList[Planned]:
-    context = BuildContext(checkout=root, target_dir=target_dir(), profile="test")
+def build_requests(
+    root: Path, *, loaded: Sequence[Domain]
+) -> FrozenList[Planned]:
+    context = BuildContext(
+        checkout=root, target_dir=target_dir(), profile="test"
+    )
     try:
         packages = engine_runner.workspace_packages(root)
         planned = FrozenList(
@@ -667,7 +723,10 @@ def built(
     present = FrozenList(
         filter(
             None,
-            (prepared_of(plan, available=available, root=root) for plan in planned),
+            (
+                prepared_of(plan, available=available, root=root)
+                for plan in planned
+            ),
         )
     )
     if len(present) != len(planned):
@@ -731,15 +790,13 @@ def check_domains(root: Path, *, names: Sequence[str]) -> int:
     try:
         receipt = run_context.execute(
             "vectors",
-            jobs=FrozenList(
-                (
-                    Job(
-                        name=NAME,
-                        builds=FrozenList(plan.request for plan in planned),
-                        run=verification,
-                    ),
-                )
-            ),
+            jobs=FrozenList((
+                Job(
+                    name=NAME,
+                    builds=FrozenList(plan.request for plan in planned),
+                    run=verification,
+                ),
+            )),
             root=resolved,
             environment=os.environ,
             inputs=FrozenOrderedDict((("domains", ",".join(names)),)),
@@ -774,7 +831,7 @@ def check_domain_owners(root: Path, *, name: str) -> None:
     except CannotProbeError as error:
         message = f"{name}: {error}"
         raise CannotProbeError(message) from None
-    print(owners_line(name))
+    _ = sys.stdout.write(f"{owners_line(name)}\n")
 
 
 def missing_in(root: Path, *, name: str) -> int:
@@ -789,12 +846,11 @@ def missing_in(root: Path, *, name: str) -> int:
         spec=spec.read_text(encoding="utf-8"),
         candidates=vector_candidates(text, path=path),
     )
-    print("\n".join(found.lines))
-    return found.unproven
+    return shown(found)
 
 
 def refuse(error: str) -> int:
-    print(f"{NAME}: {error}", file=sys.stderr)
+    _ = sys.stderr.write(f"{NAME}: {error}\n")
     return 2
 
 
@@ -813,7 +869,7 @@ def checked(root: Path, *, mode: str, named: Sequence[str]) -> int:
 
 def run(arguments: Sequence[str], *, root: Path) -> int:
     if FrozenList(arguments) in HELP:
-        print(USAGE)
+        _ = sys.stdout.write(f"{USAGE}\n")
         return 0
     first, *rest = arguments or ("",)
     mode = first if first in {"--missing", "--owners"} else ""

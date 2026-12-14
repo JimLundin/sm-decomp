@@ -17,14 +17,12 @@ from sm_tools.cleanroom.core.lexicon import (
 from sm_tools.cleanroom.core.tokens import Jump
 
 HEX_DIGIT: Final = re.compile(r"[0-9A-Fa-f]")
-MARKERS: Final = FrozenList(
-    (
-        "romaddress::new(",
-        "source::bank(",
-        "lorom::",
-        "lorom(",
-    )
-)
+MARKERS: Final = FrozenList((
+    "romaddress::new(",
+    "source::bank(",
+    "lorom::",
+    "lorom(",
+))
 BANKS: Final = FrozenOrderedSet(("bank", "banks"))
 BANK_DIGITS: Final = 2
 OFFSET_DIGITS: Final = 4
@@ -96,7 +94,9 @@ def marker_hits(lower: str) -> Iterator[Hit]:
 def separators(lower: str) -> Iterator[int]:
     yield -1
     yield from (
-        index for index, char in enumerate(lower) if not (char.isalnum() or char == "$")
+        index
+        for index, char in enumerate(lower)
+        if not (char.isalnum() or char == "$")
     )
     yield len(lower)
 
@@ -120,7 +120,9 @@ def known(lex: Lexicon, *, token: str) -> bool:
     wram = up.removeprefix("7E")
     match len(up):
         case 4:
-            return not up.endswith("000") and (lex.has(f"w:{up}") or lex.has(f"o:{up}"))
+            return not up.endswith("000") and (
+                lex.has(f"w:{up}") or lex.has(f"o:{up}")
+            )
         case 6:
             return lex.has(f"r:{up}") or (wram != up and lex.has(f"w:{wram}"))
         case _:
@@ -142,7 +144,9 @@ def number_at(chars: str, *, index: int) -> Number | None:
         return Number(prefix="$", start=index + 1)
     if char == "0" and hex_prefix:
         return Number(prefix="0x", start=index + 2)
-    return Number(prefix="", start=index) if word_start and is_hex(char) else None
+    return (
+        Number(prefix="", start=index) if word_start and is_hex(char) else None
+    )
 
 
 def split_pair(chars: str, *, end: int) -> bool:
@@ -163,7 +167,9 @@ def letters_and_digits(token: str) -> bool:
     return any(c.isdigit() for c in token) and any(c.isalpha() for c in token)
 
 
-def plain_hit(lex: Lexicon, *, chars: str, number: Number, end: int) -> Hit | None:
+def plain_hit(
+    lex: Lexicon, *, chars: str, number: Number, end: int
+) -> Hit | None:
     token = chars[number.start : end]
     run = end - number.start
     match number.prefix:
@@ -176,7 +182,9 @@ def plain_hit(lex: Lexicon, *, chars: str, number: Number, end: int) -> Hit | No
         case "" if not letters_and_digits(token):
             return None
         case _:
-            hit = Hit(kind=Class.ADDRESS_KNOWN, detail=f"{number.prefix}{token}")
+            hit = Hit(
+                kind=Class.ADDRESS_KNOWN, detail=f"{number.prefix}{token}"
+            )
             return hit if known(lex, token=token) else None
 
 
@@ -184,7 +192,9 @@ def hits_from(hit: Hit | None) -> FrozenList[Hit]:
     return FrozenList((hit,) if hit is not None else ())
 
 
-def scan_number(lex: Lexicon, *, chars: str, index: int, number: Number) -> Jump[Hit]:
+def scan_number(
+    lex: Lexicon, *, chars: str, index: int, number: Number
+) -> Jump[Hit]:
     end = number.start + hex_run(chars, start=number.start)
     after = char_at(chars, index=end)
     resume = max(end, index + 1)
@@ -229,7 +239,9 @@ def boundary(data: bytes, *, index: int) -> bool:
 def window_hashes(
     salted: int, *, data: bytes, start: int, longest: int
 ) -> Iterator[tuple[int, int]]:
-    values = accumulate(data[start : start + longest], hash_step, initial=salted)
+    values = accumulate(
+        data[start : start + longest], hash_step, initial=salted
+    )
     return (
         (offset, value)
         for offset, value in enumerate(islice(values, 1, None), start=1)
@@ -242,7 +254,9 @@ def route_windows(
 ) -> Iterator[tuple[tuple[int, int], str]]:
     salted = reduce(hash_step, f"{lex.salt}\0".encode(), FNV_OFFSET)
     longest = max((route.length for route in lex.routes), default=0)
-    wanted = FrozenOrderedSet((route.length, route.hash) for route in lex.routes)
+    wanted = FrozenOrderedSet(
+        (route.length, route.hash) for route in lex.routes
+    )
     for start, _ in enumerate(data):
         hashes = (
             window_hashes(salted, data=data, start=start, longest=longest)
@@ -284,7 +298,9 @@ def scan(lex: Lexicon, *, path: str, src: str) -> FrozenList[Finding]:
 def added(
     lex: Lexicon, *, path: str, start: str | None, head: str
 ) -> FrozenList[Finding]:
-    before = scan(lex, path=path, src=start) if start is not None else FrozenList()
+    before = (
+        scan(lex, path=path, src=start) if start is not None else FrozenList()
+    )
     seen = FrozenList(finding.key() for finding in before)
     after = scan(lex, path=path, src=head)
     keys = FrozenList(finding.key() for finding in after)
