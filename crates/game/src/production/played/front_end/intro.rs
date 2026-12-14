@@ -355,18 +355,20 @@ pub(super) fn step(
 }
 
 fn sounds(report: Option<(IntroReport, Vec<Sound>)>) -> Vec<Sound> {
-    report.map_or_else(Vec::new, |(report, room_sounds)| {
-        let clicks = report
-            .events
-            .iter()
-            .filter(|&&event| event == IntroEvent::Click)
-            .map(|_| Sound::IntroClick);
-        report
-            .music
-            .into_iter()
-            .map(Sound::Music)
-            .chain(room_sounds)
-            .chain(clicks)
-            .collect()
-    })
+    report
+        .into_iter()
+        .flat_map(|(report, room_sounds)| {
+            let clicks = report
+                .events
+                .into_iter()
+                .filter(|event| *event == IntroEvent::Click)
+                .map(|_| Sound::IntroClick);
+            report
+                .music
+                .into_iter()
+                .map(Sound::Music)
+                .chain(room_sounds)
+                .chain(clicks)
+        })
+        .collect()
 }
