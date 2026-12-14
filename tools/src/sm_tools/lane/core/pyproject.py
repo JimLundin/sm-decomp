@@ -1,26 +1,33 @@
-from dataclasses import dataclass
+from typing import final
+
+from std.record import record
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class DependencyPin:
     rev: str
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class UvSources:
     checks: DependencyPin
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class UvConfig:
     sources: UvSources
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class ToolConfig:
     uv: UvConfig
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Pyproject:
     tool: ToolConfig
