@@ -1,6 +1,7 @@
 use super::lag_log::LagFrame;
 use super::{RoomSeed, differing, word};
 use crate::FrameRecord;
+use std::path::PathBuf;
 use std::{collections::VecDeque, fmt::Write};
 
 pub(super) fn lag_difference(
@@ -11,7 +12,7 @@ pub(super) fn lag_difference(
 ) -> Option<String> {
     let w = |address| word(&record.wram, address);
     let compared = if positions_only { 3 } else { 0 };
-    let lagged = u16::from(record.nmi().is_none_or(|nmi| !nmi.polled));
+    let lagged = u16::from(!matches!(record.nmi(), Some(nmi) if nmi.polled));
     let fields = [
         ("frame counter", w(0x05b6), row.frame_counter),
         ("NMI counter", w(0x05b8), row.nmi_counter),
@@ -24,7 +25,8 @@ pub(super) fn lag_difference(
     let differences: Vec<_> = fields
         .into_iter()
         .skip(compared)
-        .filter_map(|(name, actual, expected)| (actual != expected).then_some(name))
+        .filter(|(_, actual, expected)| actual != expected)
+        .map(|(name, _, _)| name)
         .collect();
     if differences.is_empty() {
         return None;
@@ -36,10 +38,82 @@ pub(super) fn lag_difference(
     ))
 }
 
+pub(super) struct SeedObserver {
+    seeds: Vec<RoomSeed>,
+    directory: PathBuf,
+    history: VecDeque<Box<[u8]>>,
+    next: usize,
+    matched: usize,
+    checked: usize,
+    show_ranges: bool,
+}
+
+impl SeedObserver {
+    pub(super) fn new(seeds: Vec<RoomSeed>, directory: PathBuf, show_ranges: bool) -> Self {
+        Self {
+            seeds,
+            directory,
+            history: VecDeque::new(),
+            next: 0,
+            matched: 0,
+            checked: 0,
+            show_ranges,
+        }
+    }
+
+    pub(super) fn observe(&mut self, frame: u64, record: &FrameRecord) {
+        self.history.push_back(record.wram.clone());
+        if self.history.len() > 7 {
+            self.history.pop_front();
+        }
+        while let Some(seed) = self
+            .seeds
+            .get(self.next)
+            .filter(|seed| seed.movie_frame + 3 <= frame)
+        {
+            self.next += 1;
+            let matched = captured_seed(
+                seed,
+                SeedFrame {
+                    frame,
+                    history: &self.history,
+                },
+                &self.directory,
+                self.show_ranges,
+            );
+            self.checked += usize::from(matched.is_some());
+            self.matched += usize::from(matched == Some(true));
+        }
+    }
+
+    pub(super) fn print_summary(self) {
+        println!(
+            "room seeds in the same room: {} of {}",
+            self.matched, self.checked
+        );
+    }
+}
+
+pub(super) struct SeedFrame<'a> {
+    pub frame: u64,
+    pub history: &'a VecDeque<Box<[u8]>>,
+}
+
+fn captured_seed(
+    seed: &RoomSeed,
+    observed: SeedFrame<'_>,
+    directory: &std::path::Path,
+    show_ranges: bool,
+) -> Option<bool> {
+    let capture = crate::seed::capture_wram(directory, seed.room_index).ok()?;
+    let (matched, report) = seed_comparison(seed, observed, &capture, show_ranges);
+    print!("{report}");
+    Some(matched)
+}
+
 pub(super) fn seed_comparison(
     seed: &RoomSeed,
-    frame: u64,
-    history: &VecDeque<Box<[u8]>>,
+    SeedFrame { frame, history }: SeedFrame<'_>,
     capture: &[u8],
     show_ranges: bool,
 ) -> (bool, String) {
