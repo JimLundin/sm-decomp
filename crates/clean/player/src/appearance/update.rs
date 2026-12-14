@@ -88,8 +88,9 @@ pub fn update(
         AppearanceState::initialized(inputs.energy)
     } else {
         state
-    };
-    let cannon = state.cannon.after(frame.item_controls);
+    }
+    .after_item_controls(frame.item_controls);
+    let cannon = state.cannon;
     let kept_action = if parts[FramePart::Preparation] {
         inputs.figure.pose.action
     } else {

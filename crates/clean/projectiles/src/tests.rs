@@ -1134,6 +1134,14 @@ fn intro_update(r: &IntroUpdateBefore) -> Result<IntroUpdateAfter, String> {
         ..intro_outcome(&s, &outcome, &world, supply, &content.missile)
     })
 }
+fn intro_supply(r: &IntroUpdateBefore) -> MissileSupply {
+    MissileSupply {
+        eligible: r.eligible.unwrap_or(true),
+        selected: r.selected.unwrap_or(true),
+        ammo: r.ammo.unwrap_or(MISSILE_AMMO),
+        cancel_after_shot: r.cancel_on_fire.unwrap_or(false),
+    }
+}
 fn intro_outcome(
     s: &State,
     outcome: &IntroFightUpdate,
@@ -2534,5 +2542,256 @@ fn beam_only_update_holds_a_missile() -> Result<(), String> {
     assert_eq!(s.count, ShotCount(2));
     assert_eq!(events, vec![]);
     assert_eq!(world.points, vec![]);
+    Ok(())
+}
+
+fn suite_case(id: &str) -> Result<Operation, String> {
+    let suite: Suite =
+        toml::from_str(&vector_file::read("weapons-projectiles")?).map_err(|e| e.to_string())?;
+    suite
+        .vector
+        .into_iter()
+        .find(|case| case.id == id)
+        .map(|case| case.operation)
+        .ok_or_else(|| format!("{id}: no such vector"))
+}
+fn cinematic_vector(id: &str) -> Result<(IntroUpdateBefore, IntroUpdateAfter), String> {
+    if let Operation::CinematicMissileUpdate { before, after } = suite_case(id)? {
+        Ok((*before, *after))
+    } else {
+        Err(format!("{id}: not a cinematic missile update"))
+    }
+}
+fn spacing_vector(id: &str) -> Result<(SpacingBefore, SpacingAfter), String> {
+    if let Operation::Spacing { before, after } = suite_case(id)? {
+        Ok((before, after))
+    } else {
+        Err(format!("{id}: not a spacing vector"))
+    }
+}
+#[derive(Clone, Copy, Debug)]
+enum WeaponsRoute {
+    Complete,
+    Discovery { spacings: usize },
+}
+const DISCOVERY: WeaponsRoute = WeaponsRoute::Discovery { spacings: 1 };
+struct RouteOutcome {
+    state: State,
+    update: IntroFightUpdate,
+    contacts: Vec<(ShotSlot, Axes<u16>)>,
+    observed: IntroUpdateAfter,
+    cooldown_after_spacing: Option<FrameWord>,
+}
+fn cinematic_turn(
+    r: &IntroUpdateBefore,
+    route: WeaponsRoute,
+    supply: MissileSupply,
+) -> Result<RouteOutcome, String> {
+    assert!(
+        r.mode.is_none() && r.hit_slot.is_none(),
+        "a time-running cannon-and-shots turn"
+    );
+    let content = arsenal(invented_content(radius(TEST_RADIUS)));
+    let mut state = intro_state(&r.state, &content.missile)?;
+    let input = intro_input(&r.input, UpdateMode::CannonAndShots);
+    let mut world = ScriptedWorld::new(vec![]);
+    world.point_blocks = r.block.unwrap_or(false);
+    let mut cooldown_after_spacing = None;
+    let update = match route {
+        WeaponsRoute::Complete => update_intro_fight(
+            &mut state,
+            &input,
+            supply,
+            &content,
+            Rules::REFERENCE,
+            &mut world,
+        ),
+        WeaponsRoute::Discovery { spacings } => {
+            let mut turn = SpacedWeaponsTurn { spaced: () };
+            for _ in 0..spacings {
+                turn = space_discovery_release(&mut state);
+            }
+            cooldown_after_spacing = Some(state.cooldown);
+            turn.continue_release(
+                &mut state,
+                &input,
+                supply,
+                &content,
+                Rules::REFERENCE,
+                &mut world,
+            )
+        }
+    };
+    assert_eq!(state, roundtrip(&state)?, "complete State serde roundtrip");
+    let observed = intro_outcome(&state, &update, &world, supply, &content.missile);
+    Ok(RouteOutcome {
+        state,
+        update,
+        contacts: world.points,
+        observed,
+        cooldown_after_spacing,
+    })
+}
+fn assert_same_turn(complete: &RouteOutcome, discovery: &RouteOutcome, case: &str) {
+    assert_eq!(complete.state, discovery.state, "{case}: full State");
+    assert_eq!(
+        complete.update.events, discovery.update.events,
+        "{case}: events"
+    );
+    assert_eq!(
+        complete.update.candidates, discovery.update.candidates,
+        "{case}: candidates"
+    );
+    assert_eq!(complete.contacts, discovery.contacts, "{case}: contacts");
+}
+fn both_routes(
+    r: &IntroUpdateBefore,
+    after: &IntroUpdateAfter,
+    case: &str,
+) -> Result<(RouteOutcome, RouteOutcome), String> {
+    let supply = intro_supply(r);
+    let complete = cinematic_turn(r, WeaponsRoute::Complete, supply)?;
+    let discovery = cinematic_turn(r, DISCOVERY, supply)?;
+    after.check(&complete.observed, &format!("{case} complete"))?;
+    after.check(&discovery.observed, &format!("{case} discovery"))?;
+    assert_same_turn(&complete, &discovery, case);
+    Ok((complete, discovery))
+}
+fn idle_cannon(cooldown: u16) -> IntroUpdateBefore {
+    IntroUpdateBefore {
+        mode: None,
+        eligible: None,
+        selected: None,
+        ammo: None,
+        cancel_on_fire: None,
+        block: None,
+        hit_slot: None,
+        state: IntroStateRecord {
+            cooldown: Some(cooldown),
+            ..IntroStateRecord::default()
+        },
+        input: IntroInputRecord::default(),
+    }
+}
+
+#[test]
+fn discovery_release_spaces_once_like_the_complete_turn() -> Result<(), String> {
+    let (spacing_before, spacing_after) = spacing_vector("W-cool-positive")?;
+    assert!(!spacing_before.frozen);
+    spacing_after.check(
+        &spacing(&spacing_before, Rules::REFERENCE)?,
+        "ordinary update",
+    )?;
+    let cooled = spacing_after.cooldown.ok_or("W-cool-positive: cooldown")?;
+    let idle = idle_cannon(spacing_before.cooldown);
+    let idle_after = IntroUpdateAfter {
+        cooldown: Some(cooled),
+        ..IntroUpdateAfter::default()
+    };
+    let (cooling, cooling_after) = cinematic_vector("W-missile-cooling")?;
+    assert_eq!(cooling.state.cooldown, Some(spacing_before.cooldown));
+    for (case, r, after) in [
+        ("W-cool-positive", &idle, &idle_after),
+        ("W-missile-cooling", &cooling, &cooling_after),
+    ] {
+        let (complete, discovery) = both_routes(r, after, case)?;
+        assert_eq!(
+            complete.state.cooldown,
+            FrameWord(cooled),
+            "{case} complete"
+        );
+        assert_eq!(
+            discovery.cooldown_after_spacing,
+            Some(FrameWord(cooled)),
+            "{case}: 2 → 1 before the continuation"
+        );
+        assert_eq!(
+            discovery.state.cooldown,
+            FrameWord(cooled),
+            "{case}: 1 after the continuation"
+        );
+        let supply = intro_supply(r);
+        let skipped = cinematic_turn(r, WeaponsRoute::Discovery { spacings: 0 }, supply)?;
+        let twice = cinematic_turn(r, WeaponsRoute::Discovery { spacings: 2 }, supply)?;
+        assert_eq!(
+            skipped.cooldown_after_spacing,
+            Some(FrameWord(2)),
+            "{case} skipped"
+        );
+        assert_eq!(
+            twice.cooldown_after_spacing,
+            Some(FrameWord(0)),
+            "{case} twice"
+        );
+        assert_eq!(
+            skipped.state.cooldown,
+            FrameWord(2),
+            "{case}: skipping leaves 2"
+        );
+    }
+    let twice = cinematic_turn(
+        &idle,
+        WeaponsRoute::Discovery { spacings: 2 },
+        intro_supply(&idle),
+    )?;
+    assert_eq!(twice.state.cooldown, FrameWord(0), "spacing twice leaves 0");
+    Ok(())
+}
+
+#[test]
+fn discovery_release_fires_like_the_complete_turn() -> Result<(), String> {
+    for case in ["W-missile-press", "W-missile-unselected"] {
+        let (r, after) = cinematic_vector(case)?;
+        both_routes(&r, &after, case)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn discovery_release_fires_with_the_selection_item_controls_leave() -> Result<(), String> {
+    for case in ["W-missile-unselected", "W-missile-press"] {
+        let (r, _) = cinematic_vector(case)?;
+        let at_spacing = intro_supply(&r);
+        let left_by_controls = MissileSupply {
+            selected: !at_spacing.selected,
+            ..at_spacing
+        };
+        let changed = cinematic_turn(&r, DISCOVERY, left_by_controls)?;
+        let kept = cinematic_turn(&r, DISCOVERY, at_spacing)?;
+        let complete = cinematic_turn(&r, WeaponsRoute::Complete, left_by_controls)?;
+        assert_same_turn(&complete, &changed, case);
+        assert_eq!(
+            complete.observed, changed.observed,
+            "{case}: firing outcome"
+        );
+        assert_ne!(
+            changed.observed, kept.observed,
+            "{case}: the new selection decides the shot"
+        );
+        assert_eq!(
+            changed.observed.debit,
+            Some(usize::from(left_by_controls.selected)),
+            "{case}: debit follows the new selection"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn discovery_release_moves_shots_like_the_complete_turn() -> Result<(), String> {
+    let case = "W-missile-candidate-order";
+    let (r, after) = cinematic_vector(case)?;
+    assert_eq!(
+        r.state.shots.as_ref().map(Vec::len),
+        Some(2),
+        "two existing shots"
+    );
+    let (complete, discovery) = both_routes(&r, &after, case)?;
+    let expected = vec![
+        (ShotSlot::Slot4, axes([33, 27])),
+        (ShotSlot::Slot0, axes([18, 27])),
+    ];
+    assert_eq!(complete.contacts, expected, "complete contact sequence");
+    assert_eq!(discovery.contacts, expected, "discovery contact sequence");
     Ok(())
 }

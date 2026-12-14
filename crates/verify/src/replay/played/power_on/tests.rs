@@ -186,6 +186,7 @@ fn checked_discovery_room<'a>(
     let finished = super::super::finished(current);
     let discovery = intro.actors.discovery.as_ref().unwrap();
     let room = intro.actors.rooms.as_ref().unwrap();
+    check_discovery_proposal(&room.actor.samus.movement, current, cut);
     if cut == first {
         assert!(!finished);
         assert!(room.pending());
@@ -213,11 +214,118 @@ fn checked_discovery_room<'a>(
     discovery
 }
 
+fn discovery_actors(state: &mut super::front_end::State) -> &mut super::front_end::Actors {
+    let super::front_end::State::Screens(screens) = state else {
+        panic!("discovery front end");
+    };
+    let super::front_end::Screen::Intro(intro) = &mut screens.screen else {
+        panic!("discovery intro");
+    };
+    &mut intro.actors
+}
+
+fn check_constructed_release(
+    run: &super::Run,
+    cut: u64,
+    advance: impl FnOnce(&mut super::front_end::State, &mut super::Cartridge),
+) {
+    use game::production::played::intro_rooms::DemoPad;
+    use hud::Selection;
+    use player::appearance::CannonDelay;
+    use projectiles::FrameWord;
+    use types::supplies::{Ammo, Selectable};
+
+    let (mut state, mut cartridge) = (run.state.clone(), run.cartridge.clone());
+    let actors = discovery_actors(&mut state);
+    let actor = &mut actors.rooms.as_mut().unwrap().actor;
+    let selected = Selection::OneShot(Selectable::Ammo(Ammo::Missiles));
+    actor.carry.selection = selected;
+    actor.samus.appearance.cannon = CannonDelay::new(2).unwrap();
+    actor.shots.cooldown = FrameWord(2);
+    let mut expected = actor.samus.clone();
+    expected.appearance.cannon = CannonDelay::new(1).unwrap();
+    let poses = actor.turns.poses;
+    let stock = actors.entry.supplies.ammunition;
+
+    advance(&mut state, &mut cartridge);
+
+    let actors = discovery_actors(&mut state);
+    let actor = &actors.rooms.as_ref().unwrap().actor;
+    assert_eq!(
+        actor.samus.appearance.cannon.remaining(),
+        1,
+        "appearance cannon delay advances once at {cut}"
+    );
+    let mut carried = actor.samus.clone();
+    let pending = carried.movement.pending_proposal.take();
+    assert_eq!(
+        pending
+            .and_then(|held| held.proposal().unwrap())
+            .map(|choice| choice.pose),
+        Some(expected.movement.pose),
+        "the running pose proposal stays pending at {cut}"
+    );
+    assert!(
+        carried == expected,
+        "remaining player state carries at {cut}"
+    );
+    assert_eq!(
+        actor.shots.cooldown,
+        FrameWord(1),
+        "weapon spacing advances once at {cut}"
+    );
+    assert_eq!(actor.turns.poses, poses);
+    assert_eq!(actor.carry.selection, selected);
+    assert_eq!(actor.carry.demo, DemoPad::default());
+    assert_eq!(actors.entry.supplies.ammunition, stock);
+}
+
+fn check_discovery_proposal(
+    movement: &player::movement::Samus,
+    record: &oracle_record::FrameRecord,
+    cut: u64,
+) {
+    let proposal = movement
+        .pending_proposal
+        .and_then(|held| held.proposal().unwrap());
+    assert_eq!(
+        proposal.map(|choice| choice.pose),
+        crate::replay::playback::released_pose_proposal(&record.wram).unwrap(),
+        "ordinary pose proposal at {cut}"
+    );
+    if let Some(choice) = proposal {
+        assert_eq!(choice.effects, &[player::movement::Effect::AsRunning]);
+        assert!(choice.aim_step);
+    }
+}
+
+fn discovery_frame<'a>(
+    finished: bool,
+    controller: super::Controller,
+    content: &'a super::Content,
+    answers: &'a super::Borrowed,
+) -> super::CartridgeFrame<'a, super::Borrowed> {
+    let pressed = super::screens::pressed(controller);
+    super::CartridgeFrame {
+        end: super::FrameInput {
+            work: if finished {
+                scenes::menu::FrameEnd::OneFinished(pressed)
+            } else {
+                scenes::menu::FrameEnd::NoneFinished
+            },
+            upload: super::DriverUpload::Continuing,
+        },
+        in_flight: pressed,
+        rules: &super::RULES,
+        content,
+        platform: answers,
+    }
+}
+
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
     use crate::replay::{discovery, index::Index};
-    use std::io::Write as _;
 
     let sources = crate::replay::played::tests::sources();
     let lock = super::super::read_lock(&sources).unwrap();
@@ -241,37 +349,29 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
     let mut controller = super::Controller::seeded(&previous.wram).unwrap();
     let mut witness = discovery::PlayedWitness::default();
     let mut restored = Vec::new();
+    let mut restored_release = None;
     let mut recorded_interruptions = 0;
+    let mut releases = 0;
     for cut in cuts.clone() {
         let current = rows.record(cut).unwrap();
         let finished = super::super::finished(&current);
-        let pressed = super::screens::pressed(controller);
         let answers = super::Borrowed::read(&began, &previous, &current).unwrap();
-        let end = super::FrameInput {
-            work: if finished {
-                scenes::menu::FrameEnd::OneFinished(pressed)
-            } else {
-                scenes::menu::FrameEnd::NoneFinished
-            },
-            upload: super::DriverUpload::Continuing,
-        };
+        let frame = discovery_frame(finished, controller, &run.content, &answers);
         let advance = |state: &mut super::front_end::State, cartridge: &mut super::Cartridge| {
             state
-                .step_with_cartridge(
-                    cartridge,
-                    &run.format,
-                    &super::CartridgeFrame {
-                        end,
-                        in_flight: pressed,
-                        rules: &super::RULES,
-                        content: &run.content,
-                        platform: &answers,
-                    },
-                )
+                .step_with_cartridge(cartridge, &run.format, &frame)
                 .unwrap_or_else(|fault| panic!("discovery production cut {cut}: {fault:?}"))
         };
+        let releases_control =
+            crate::replay::playback::discovery_released(&previous.wram, &current.wram).unwrap();
+        if releases_control {
+            check_constructed_release(&run, cut, |state, cartridge| {
+                advance(state, cartridge);
+            });
+            releases += 1;
+        }
         let sound = advance(&mut run.state, &mut run.cartridge);
-        for (state, cartridge) in &mut restored {
+        for (state, cartridge) in restored.iter_mut().chain(restored_release.iter_mut()) {
             assert!(advance(state, cartridge) == sound, "sound at {cut}");
             assert!(*state == run.state, "front end at {cut}");
             assert!(*cartridge == run.cartridge, "cartridge at {cut}");
@@ -300,6 +400,10 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
         if !finished {
             restored.push((run.state.clone(), run.cartridge.clone()));
         }
+        if releases_control {
+            assert!(cut < *cuts.end(), "release checkpoint has a continuation");
+            restored_release = Some((run.state.clone(), run.cartridge.clone()));
+        }
         controller = controller.read(current.pad.0, super::polled(&current));
         if finished {
             began = current.clone();
@@ -307,14 +411,14 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
         previous = current;
     }
     assert_eq!(restored.len(), recorded_interruptions);
-    writeln!(
-        std::io::stdout().lock(),
-        "DISCOVERY_LOCAL cuts={} interrupted_checkpoints={} end={}",
+    assert_eq!(releases, 1);
+    crate::replay::played::tests::diagnostic(format_args!(
+        "DISCOVERY_LOCAL cuts={} interrupted_checkpoints={} release_checkpoints={} end={}",
         cuts.end().saturating_sub(window.origin),
         restored.len(),
+        usize::from(restored_release.is_some()),
         cuts.end(),
-    )
-    .unwrap();
+    ));
 }
 
 fn write(port: u8, value: u8) -> ApuAccess {

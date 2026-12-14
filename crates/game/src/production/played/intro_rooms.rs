@@ -2,9 +2,9 @@ use super::samus::{self, TurnContent};
 use crate::production::room_loading;
 use crate::production::world::MovementWorld;
 use data::level::{Block, cell};
-use hud::Selection;
+use hud::{CancelButton, Controls, MovedBy, SelectButton, Selection, StockAtStart};
 use player::appearance::Figure;
-use player::intro_turns::{IntroTurnsState, PoseBodies, control_turn};
+use player::intro_turns::{ControlTurn, IntroTurnsState, PoseBodies};
 use player::pose::Pose;
 use rooms::intro_rooms::RoomCue;
 pub use rooms::intro_rooms::state::RoomStart as Start;
@@ -12,8 +12,8 @@ use rooms::intro_rooms::state::{CollisionGrid, IntroActor};
 use rooms::loader::{FlashbackLoad, FlashbackRooms, LoaderContent};
 use serde::{Deserialize, Serialize};
 use tilemap::SlopeShapes;
-use types::item_controls::{ItemControlAnswer, ItemControlOutcome, ItemControls};
-use types::playback::{ScenePhase, TimelinePlace};
+use types::item_controls::{ItemControlOutcome, ItemControls};
+use types::playback::ScenePhase;
 use types::supplies::{self, Selectable};
 use types::{Buttons, Parity};
 
@@ -93,17 +93,34 @@ impl Actor {
         }
     }
 
-    pub(super) fn sample_body(
+    pub(super) fn enter_turn(
         &mut self,
         phase: ScenePhase,
         content: &super::MovementContent,
-    ) -> Result<(), Fault> {
-        let pose = self.samus.movement.pose;
-        let radius = content
-            .radius(pose)
-            .ok_or(Fault::Samus(super::Fault::Body(pose)))?;
-        self.turns.sample_body(phase, pose, &Checked(radius));
-        Ok(())
+    ) -> Result<ControlTurn, Fault> {
+        self.turns
+            .enter_turn(phase, self.samus.movement.pose, content)
+            .map_err(|missing| Fault::Samus(super::Fault::Body(missing.pose)))
+    }
+
+    pub(super) fn recorded_item_controls(
+        &mut self,
+        decision: ItemControls,
+        stock: StockAtStart,
+    ) -> ItemControlOutcome {
+        self.carry
+            .selection
+            .run_item_controls(
+                decision,
+                Controls {
+                    select: SelectButton::NotPressed,
+                    cancel: CancelButton::NotPressed,
+                    facing: self.samus.movement.pose.facing,
+                },
+                MovedBy::Demo,
+                stock,
+            )
+            .0
     }
 
     pub(super) fn stand_left(
@@ -152,11 +169,9 @@ impl Actor {
     }
 }
 
-struct Checked(types::Radius);
-
-impl PoseBodies for Checked {
-    fn radius(&self, _: Pose) -> types::Radius {
-        self.0
+impl PoseBodies for super::MovementContent {
+    fn radius(&self, pose: Pose) -> Option<types::Radius> {
+        Self::radius(self, pose)
     }
 }
 
@@ -272,7 +287,7 @@ impl State {
 
     pub fn first_turn(
         &mut self,
-        pad: DemoPad,
+        input: Opportunity,
         parity: Parity,
         content: &Content,
         motion: &Motion<'_>,
@@ -280,15 +295,11 @@ impl State {
         if !self.pending() {
             return Err(Fault::Order);
         }
-        let phase = ScenePhase::Battle(TimelinePlace::at_start());
-        self.actor.sample_body(phase, motion.movement)?;
-        self.actor_turn(
-            pad,
-            parity,
-            content,
-            motion,
-            control_turn(phase).item_controls,
-        )
+        let control = self.actor.enter_turn(input.phase, motion.movement)?;
+        let controls = self
+            .actor
+            .recorded_item_controls(control.item_controls, input.stock_at_start);
+        self.actor_turn(input.pad, parity, content, motion, controls)
     }
 
     pub(super) fn actor_turn(
@@ -297,7 +308,7 @@ impl State {
         parity: Parity,
         content: &Content,
         motion: &Motion<'_>,
-        item_controls: ItemControls,
+        item_controls: ItemControlOutcome,
     ) -> Result<FirstTurn, Fault> {
         let active = self.active().ok_or(Fault::Order)?;
         if self.movement_world_cache.is_none() {
@@ -312,11 +323,12 @@ impl State {
         let mut activities = types::Set::default();
         activities[player::appearance::Activity::Cinematic] = true;
         let energy = actor.health.energy.whole;
-        let selected @ (None | Some(Selectable::Ammo(supplies::Ammo::Missiles))) =
-            actor.carry.selection.item()
-        else {
+        if !matches!(
+            actor.carry.selection.item(),
+            None | Some(Selectable::Ammo(supplies::Ammo::Missiles))
+        ) {
             return Err(Fault::ActiveEncounter);
-        };
+        }
         let her = actor
             .samus
             .frame(
@@ -330,14 +342,7 @@ impl State {
                     sounds_waiting: motion.sounds_waiting,
                     charge: motion.charge,
                     hurt: motion.hurt,
-                    item_controls: match item_controls {
-                        ItemControls::Ran => ItemControlOutcome::Ran(ItemControlAnswer {
-                            eligible: true,
-                            before: selected,
-                            after: selected,
-                        }),
-                        ItemControls::Skipped => ItemControlOutcome::Skipped,
-                    },
+                    item_controls,
                     view_left: core::num::Wrapping(0),
                     getaway_slowdown: player::movement::GetawaySlowdown::NONE,
                     getaway_carry: types::ZERO,
@@ -353,13 +358,11 @@ impl State {
                 },
             )
             .map_err(|unplayed| outside_room(samus::unplayed(unplayed)))?;
-        if her
-            .outcome
-            .as_ref()
-            .is_some_and(|outcome| outcome.recorded_choice.is_some())
-        {
-            actor.turns.poses.remember(her.samus.pose);
-        }
+        actor.turns.resolve_choice(
+            her.outcome
+                .as_ref()
+                .and_then(|outcome| outcome.recorded_choice),
+        );
         actor
             .samus
             .played(her.samus, &her, player::movement::JumpButton::of(pad.held));
@@ -430,6 +433,8 @@ pub struct Opportunity {
     pub start: Option<Start>,
     pub finished: bool,
     pub pad: DemoPad,
+    pub phase: ScenePhase,
+    pub stock_at_start: StockAtStart,
     pub items: types::Set<types::Item>,
     pub sounds_waiting: player::appearance::SoundsWaiting,
     pub charge: player::appearance::Charge,
@@ -453,7 +458,7 @@ impl Scoped {
             return Ok(None);
         }
         let turn = self.rooms.first_turn(
-            input.pad,
+            input,
             super::frame::parity(self.finished_frames),
             &content.rooms,
             &Motion {

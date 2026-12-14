@@ -2,6 +2,7 @@ use crate::appearance::clip::{BoostStage, Clip, ClipSlowdown, Frames, Hold, Inst
 use crate::pose::Action;
 use serde::{Deserialize, Serialize};
 use types::bounded::Bounded;
+use types::item_controls::ItemControlOutcome;
 use types::{WholeEnergy, bounded_quantity};
 
 use crate::appearance::cannon::CannonDelay;
@@ -122,6 +123,14 @@ impl AppearanceState {
             hurt_count: HurtCount::NONE,
             drawn_energy: energy,
             dust: None,
+        }
+    }
+
+    #[must_use]
+    pub fn after_item_controls(self, outcome: ItemControlOutcome) -> Self {
+        Self {
+            cannon: self.cannon.after(outcome),
+            ..self
         }
     }
 

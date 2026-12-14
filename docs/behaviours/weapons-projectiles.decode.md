@@ -394,6 +394,16 @@ The existing gaps remain until the producer and retained caller consumption are 
 | MissileExhaust | $90:AF75–AF87, $B657–B6A8 and $B5BB/$B609. See $93:81D1 and $9B:A3CC–A4B2 for the offset. During leftward flight the actual offset is (-4, -4) px from the pre-motion whole centre. The left exhaust stream uses $90:B5A1. The right stream points to the empty list at $B4C9, so only one puff draws. |
 | CinematicMissilePictures | $8B:A373–A389, $8E2D–8E51, $90:EB35–EB3E and $93:8254–82FC. EB35 draws Samus then calls the flying producer. The intro calls that producer again immediately after EB35. Each producer draws live missiles then exhaust, with exhaust aged by $90:B6A9–B7F4. $93:834D's impact producer is absent from this scene. |
 
+At the Discovery release (`any-intro-4323:128`), the current demo update still reaches
+$90:E70A. The cooldown step at $90:DCEA precedes the HUD item controls at $90:DCED.
+The selection-dependent work from $90:DCF8 and the shot update from $90:DD00 follow
+the controls. See [intro-turns](samus-intro-turns.decode.md#sources-and-mapping) and
+[HUD](interface-hud.decode.md) for the current update and the selection's handoff.
+The release's neutral pad and ready weapon clock do not distinguish a missed tick from
+a double tick. Reuse the invented cooldown-2 cases W-cool-positive and W-missile-cooling
+for that distinction on both entries. W-missile-press and W-missile-unselected give the
+paired firing outcomes for a supplied post-controls selection.
+
 Use the shared W1 RAM mapping for shot State. A live ordinary missile has $0C18 = $8100
 and its impact has $8800. Decode the leftward clip beginning at $93:9F03 and the impact
 clip beginning at $93:A039. The impact state first points at the beginning of its clip

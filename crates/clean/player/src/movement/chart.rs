@@ -94,6 +94,21 @@ impl Moment {
         Ok(self.choose(pose, classify(pose)?).pose)
     }
 
+    pub fn ordinary_proposal(&self, pose: Pose) -> Result<Option<Choice>, UnknownPose> {
+        let before_movement = Self {
+            met: None,
+            animation_ends: None,
+            ..*self
+        };
+        let proposed = Reading {
+            moment: &before_movement,
+            pose,
+            situation: classify(pose)?,
+        }
+        .pad_chart();
+        Ok(proposed.chooses_anew(pose).then_some(proposed))
+    }
+
     pub(crate) fn choose(&self, pose: Pose, situation: &'static Situation) -> Choice {
         Reading {
             moment: self,

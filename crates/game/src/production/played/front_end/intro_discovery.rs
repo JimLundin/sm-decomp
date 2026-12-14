@@ -1,7 +1,10 @@
-use super::super::{discovery, intro::Fault, intro_rooms as rooms};
-use super::ActorsContent;
+use super::super::{discovery, intro::Fault, intro_missiles, intro_rooms as rooms};
+use super::{ActorsContent, intro_actor::TurnOwners};
 use crate::production::playback::{self, Playback};
+use player::movement::UnknownPose;
 use scenes::intro::DiscoveryReply;
+use types::playback::{PadAction, ScenePhase};
+use types::supplies::Ammo;
 use types::{Pair, Parity, Parts};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -14,6 +17,12 @@ pub struct DiscoveryRoom {
 pub(super) struct DiscoveryTurn {
     pub(super) reply: DiscoveryReply,
     pub(super) sounds: Vec<super::Sound>,
+}
+
+pub(super) struct Frame {
+    pub(super) dissolve: u16,
+    pub(super) closes: bool,
+    pub(super) parity: Parity,
 }
 
 impl DiscoveryRoom {
@@ -53,9 +62,12 @@ impl DiscoveryRoom {
     pub(super) fn turn(
         &mut self,
         room: &mut rooms::State,
-        dissolve: u16,
-        closes: bool,
-        parity: Parity,
+        owners: &mut TurnOwners<'_>,
+        Frame {
+            dissolve,
+            closes,
+            parity,
+        }: Frame,
         motion: &rooms::Motion<'_>,
         content: &ActorsContent,
     ) -> Result<DiscoveryTurn, Fault> {
@@ -76,29 +88,54 @@ impl DiscoveryRoom {
                     playback::WholeX(room.actor.samus.movement.position.x.pixel().0),
                     playback::CrossfadeCount(dissolve),
                 );
-                match (turn.authority, turn.pad, turn.handoff) {
-                    (playback::Authority::Controlled, Some(pad), None) => {
-                        room.actor
-                            .sample_body(phase, motion.movement)
-                            .map_err(Fault::IntroRoom)?;
-                        sounds = room
-                            .actor_turn(
-                                rooms::DemoPad {
-                                    held: playback::buttons(pad.current.held),
-                                    pressed: playback::buttons(pad.current.pressed),
-                                },
-                                parity,
-                                &content.room.rooms,
-                                motion,
-                                player::intro_turns::control_turn(phase).item_controls,
-                            )
-                            .map_err(Fault::IntroRoom)?
-                            .sounds;
+                let sample = turn.pad.ok_or(Fault::IntroControls)?;
+                let pad = rooms::DemoPad {
+                    held: playback::buttons(sample.current.held),
+                    pressed: playback::buttons(sample.current.pressed),
+                };
+                let previous_new_press = sample.previous.pressed[PadAction::Fire];
+                match (turn.handoff, closes) {
+                    (Some(playback::Handoff::Release), true) => {
+                        room.actor = release(
+                            &room.actor,
+                            owners,
+                            phase,
+                            pad,
+                            previous_new_press,
+                            motion,
+                            content,
+                        )?;
                     }
-                    (playback::Authority::Releasing, Some(_), Some(playback::Handoff::Release))
-                        if closes =>
-                    {
-                        room.actor.carry.demo = rooms::DemoPad::default();
+                    (None, _) => {
+                        let control = room
+                            .actor
+                            .enter_turn(phase, motion.movement)
+                            .map_err(Fault::IntroRoom)?;
+                        let item_controls = room.actor.recorded_item_controls(
+                            control.item_controls,
+                            owners.stock_at_start(motion.items),
+                        );
+                        let (input, eligible) = owners.cannon.inputs(
+                            &room.actor,
+                            pad,
+                            previous_new_press,
+                            control.weapons,
+                            &content.missiles,
+                        )?;
+                        owners.cannon.update(
+                            &mut room.actor,
+                            &mut owners.entry.supplies.ammunition[Ammo::Missiles],
+                            &input,
+                            eligible,
+                            &content.missiles,
+                        )?;
+                        let turn = room
+                            .actor_turn(pad, parity, &content.room.rooms, motion, item_controls)
+                            .map_err(Fault::IntroRoom)?;
+                        if let Some(outcome) = &turn.movement {
+                            owners.cannon.moved(outcome);
+                        }
+                        sounds = turn.sounds;
                     }
                     _ => return Err(Fault::IntroControls),
                 }
@@ -127,4 +164,47 @@ impl DiscoveryRoom {
         self.publication = Some(publication);
         Ok(DiscoveryTurn { reply, sounds })
     }
+}
+
+fn release(
+    before: &rooms::Actor,
+    owners: &mut TurnOwners<'_>,
+    phase: ScenePhase,
+    pad: rooms::DemoPad,
+    previous_new_press: bool,
+    motion: &rooms::Motion<'_>,
+    content: &ActorsContent,
+) -> Result<rooms::Actor, Fault> {
+    let mut actor = before.clone();
+    let control = actor
+        .enter_turn(phase, motion.movement)
+        .map_err(Fault::IntroRoom)?;
+    actor
+        .samus
+        .movement
+        .hold_ordinary_proposal(pad.held, pad.pressed, motion.items)
+        .map_err(|UnknownPose(pose)| {
+            Fault::IntroRoom(rooms::Fault::Samus(super::super::Fault::Pose(pose)))
+        })?;
+    let (input, eligible) = owners.cannon.inputs(
+        &actor,
+        pad,
+        previous_new_press,
+        control.weapons,
+        &content.missiles,
+    )?;
+    let spaced = intro_missiles::SpacedRelease::begin(&actor.shots);
+    let item_controls =
+        actor.recorded_item_controls(control.item_controls, owners.stock_at_start(motion.items));
+    actor.samus.appearance = actor.samus.appearance.after_item_controls(item_controls);
+    owners.cannon.continue_release(
+        &mut actor,
+        &mut owners.entry.supplies.ammunition[Ammo::Missiles],
+        &input,
+        eligible,
+        &content.missiles,
+        spaced,
+    )?;
+    actor.carry.demo = pad;
+    Ok(actor)
 }

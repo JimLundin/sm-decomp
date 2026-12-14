@@ -1,5 +1,5 @@
 mod control;
 mod state;
 
-pub use control::{ControlTurn, control_turn};
-pub use state::{IntroTurnsState, PoseBodies, PoseHistory};
+pub use control::ControlTurn;
+pub use state::{IntroTurnsState, MissingBody, PoseBodies, PoseHistory};

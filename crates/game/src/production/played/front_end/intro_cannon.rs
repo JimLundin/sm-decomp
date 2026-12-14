@@ -22,7 +22,7 @@ impl Cannon {
         &self,
         actor: &rooms::Actor,
         pad: rooms::DemoPad,
-        shoot: Binding,
+        previous_new_press: bool,
         mode: types::weapons::UpdateMode,
         content: &missiles::Content,
     ) -> Result<(w1::UpdateInput, bool), Fault> {
@@ -35,9 +35,6 @@ impl Cannon {
                 fraction: w1::PixelFraction(fraction),
             }
         };
-        let Binding::Button(binding) = shoot else {
-            return Err(Fault::IntroControls);
-        };
         Ok((
             w1::UpdateInput {
                 mode,
@@ -45,7 +42,7 @@ impl Cannon {
                 cannon: w1::CannonInput {
                     shoot: pad.held.any(button::SHOOT),
                     new_press: pad.pressed.any(button::SHOOT),
-                    previous_new_press: self.previous_movie[binding],
+                    previous_new_press,
                     muzzle: muzzle(body.pose)?,
                     previous_muzzle: muzzle(actor.turns.poses.older)?.aim,
                     moving_muzzle: body.pose.action == Action::Running,
@@ -87,6 +84,37 @@ impl Cannon {
             w1::Rules::REFERENCE,
             &mut world,
         );
+        self.publish(actor, stock, &world, prepared)
+    }
+
+    pub(super) fn continue_release(
+        &mut self,
+        actor: &mut rooms::Actor,
+        stock: &mut Stock,
+        input: &w1::UpdateInput,
+        eligible: bool,
+        content: &missiles::Content,
+        spaced: missiles::SpacedRelease,
+    ) -> Result<(), Fault> {
+        let mut world = Contacts::default();
+        let prepared = spaced.prepare(
+            input,
+            (*stock, actor.carry.selection),
+            eligible,
+            content,
+            &mut world,
+        );
+        self.publish(actor, stock, &world, prepared)?;
+        Ok(())
+    }
+
+    fn publish(
+        &mut self,
+        actor: &mut rooms::Actor,
+        stock: &mut Stock,
+        world: &Contacts,
+        prepared: missiles::Prepared,
+    ) -> Result<Vec<w1::MissileCandidate>, Fault> {
         if world.requested {
             return Err(Fault::IntroShotContact);
         }
@@ -109,6 +137,13 @@ impl Cannon {
     pub(super) fn moved(&mut self, outcome: &player::movement::Outcome) {
         self.pending = outcome.pending_aim.or(self.pending);
         self.travels = outcome.travelled;
+    }
+
+    pub(super) fn last_movie_press(&self, shoot: Binding) -> Result<bool, Fault> {
+        let Binding::Button(binding) = shoot else {
+            return Err(Fault::IntroControls);
+        };
+        Ok(self.previous_movie[binding])
     }
 
     pub(super) const fn drawn(&mut self, movie: Set<ControllerButton>) {

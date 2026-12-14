@@ -2,9 +2,9 @@
 
 use core::num::Wrapping;
 use player::movement::{
-    Bounces, Carry, Choices, Dashing, Direction, DirectionalTravels, DrawnJumpHistory, FrameBefore,
-    Getaway, Hit, JumpButton, JumpHeld, Knockback, Met, Moment, MovementFrame, MovementRules,
-    Outcome, Phase, Push, PushFrames, Question, Refused, Run, Samus, Seat, SpeedCap,
+    Bounces, Carry, Choices, Dashing, Direction, DirectionalTravels, DrawnJumpHistory, Effect,
+    FrameBefore, Getaway, Hit, JumpButton, JumpHeld, Knockback, Met, Moment, MovementFrame,
+    MovementRules, Outcome, Phase, Push, PushFrames, Question, Refused, Run, Samus, Seat, SpeedCap,
     TravelDistance, TravelKind, TravelledDistances, Unmoved, Vertical, WallTest,
 };
 use player::pose::{Action, Aim, ClipEnd, Gun, Legs, Pose};
@@ -355,7 +355,25 @@ struct PoseStep {
     speed_x: Option<Signed>,
     in_the_air: Option<bool>,
     met: MetName,
+    ordinary: Option<OrdinaryTable>,
     after: StepAfter,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct OrdinaryTable {
+    pose: Option<PoseTable>,
+    effects: Option<Vec<Effect>>,
+    aim_step: Option<bool>,
+}
+
+impl OrdinaryTable {
+    fn expected(&self) -> Option<(Pose, Vec<Effect>, bool)> {
+        let pose = self.pose.as_ref()?.pose();
+        let effects = self.effects.clone().expect("a proposal lists its effects");
+        let aim_step = self.aim_step.expect("a proposal gives its aim step");
+        Some((pose, effects, aim_step))
+    }
 }
 
 impl PoseStep {
@@ -1794,6 +1812,7 @@ fn start(before: &Before, pose: Pose) -> Samus {
         knockback,
         getaway: Getaway::Idle,
         getaway_release_speed: None,
+        pending_proposal: None,
     }
 }
 
@@ -2036,14 +2055,112 @@ fn run_pose_step(step: &PoseStep) -> Option<String> {
         airborne: step.in_the_air(met),
         met,
     };
+    let mut misses = Vec::new();
+    if let Some(ordinary) = &step.ordinary {
+        let formed = moment.ordinary_proposal(start).map(|p| p.map(proposed));
+        let expected = Ok(ordinary.expected());
+        if formed != expected {
+            misses.push(format!(
+                "{id} ({}): ordinary proposal expected {expected:?}, actual {formed:?}",
+                step.source
+            ));
+        }
+    }
     let chosen = moment.next_pose(start);
     let expected = Ok(step.after.pose.pose());
-    (chosen != expected).then(|| {
-        format!(
+    if chosen != expected {
+        misses.push(format!(
             "{id} ({}): pose expected {expected:?}, actual {chosen:?}",
             step.source
-        )
-    })
+        ));
+    }
+    (!misses.is_empty()).then(|| misses.join("; "))
+}
+
+fn proposed(c: player::movement::Choice) -> (Pose, Vec<Effect>, bool) {
+    (c.pose, c.effects.to_vec(), c.aim_step)
+}
+
+#[test]
+fn the_discovery_release_keeps_the_ordinary_proposal_pending() {
+    let steps = file().pose_step;
+    let step = steps
+        .iter()
+        .find(|s| s.id == "R-discovery-ordinary-pose")
+        .expect("the discovery release's pose step");
+    assert!(
+        step.pad.is_empty() && step.pressed.is_empty() && !step.jump_pressed,
+        "the release reads a neutral pad"
+    );
+    let (met, _) = step.met.model();
+    assert!(!step.in_the_air(met), "she is released on the ground");
+    let expected = step.ordinary.as_ref().expect("a proposal").expected();
+    let pose = step.pose.pose();
+    let speed = step.speed_x.expect("her running speed");
+    let fresh = Samus::appears(Position { x: ZERO, y: ZERO }, pose.facing).samus;
+    assert_eq!(
+        fresh.pending_proposal, None,
+        "a new actor holds no proposal"
+    );
+    let mut samus = Samus {
+        pose,
+        run: Run {
+            speed: speed.size,
+            way: if speed.negative {
+                Side::Left
+            } else {
+                Side::Right
+            },
+            ..fresh.run
+        },
+        choices: Choices {
+            latest: pose,
+            before: Some(Pose {
+                action: Action::Still,
+                ..pose
+            }),
+        },
+        ..fresh
+    };
+    let entered = samus;
+    let items: Set<Item> = step.items.iter().map(|i| (i.model(), true)).collect();
+
+    let held = buttons(&step.pad);
+    let pressed = buttons(&step.pressed);
+    let published = samus.hold_ordinary_proposal(held, pressed, items);
+    assert_eq!(
+        published.map(|p| p.map(proposed)),
+        Ok(expected.clone()),
+        "published"
+    );
+    let pending = samus.pending_proposal.expect("the proposal is held");
+    assert_eq!(pending.entry(), entered.pose, "the movement entry");
+    assert_eq!(
+        pending.proposal().map(|p| p.map(proposed)),
+        Ok(expected.clone())
+    );
+    assert_eq!(
+        Samus {
+            pending_proposal: None,
+            ..samus
+        },
+        entered,
+        "pose, motion, choice history and the rest of movement State hold"
+    );
+
+    let restored = restored_samus(&samus);
+    assert_eq!(restored, samus, "the held State restores whole");
+    let kept = restored.pending_proposal.expect("the restored proposal");
+    assert_eq!(kept.entry(), entered.pose);
+    assert_eq!(kept.proposal().map(|p| p.map(proposed)), Ok(expected));
+
+    let earlier = toml::to_string(&entered).unwrap();
+    assert!(!earlier.contains("pending_proposal"), "{earlier}");
+    assert_eq!(
+        restored_samus(&entered),
+        entered,
+        "an old checkpoint has none"
+    );
 }
 
 fn show_cell(cell: Cell) -> String {
@@ -2556,10 +2673,11 @@ pose = { body = "Upright", action = "Still", facing = "Right"%0% }
 pad = []
 jump_pressed = false
 met = "nothing"
+ordinary = { pose = { body = "Upright", action = "Still", facing = "Right"%3% }, effects = ["AsRunning"], aim_step = false%4% }
 after = { pose = { body = "Upright", action = "Still", facing = "Right"%1% }%2% }
 "#;
 
-const STEP_MARKS: usize = 3;
+const STEP_MARKS: usize = 5;
 
 fn with_unknown_key_in(text: &str, marks: usize, n: Option<usize>) -> String {
     (0..marks).fold(text.to_owned(), |text, mark| {
@@ -2687,13 +2805,15 @@ travels = [{ kind = "Walk", direction = "Left", accepted = "-0000.8000"%1% }]
 after = { left = "-0000.8000", right = "+0003.E000", up = "-0002.8000", down = "+0001.2000"%2% }
 "#;
 
+const HISTORY_MARKS: usize = 3;
+
 #[test]
 fn distance_tables_refuse_unknown_or_missing_values() {
     assert!(refuses_every_unknown_key::<DistanceHistory>(
         HISTORY_TABLES,
-        STEP_MARKS
+        HISTORY_MARKS
     ));
-    let known = with_unknown_key_in(HISTORY_TABLES, STEP_MARKS, None);
+    let known = with_unknown_key_in(HISTORY_TABLES, HISTORY_MARKS, None);
     for (from, to) in [
         ("kind = \"Walk\"", "kind = \"Teleport\""),
         ("direction = \"Left\"", "direction = \"West\""),
@@ -3142,6 +3262,7 @@ impl GetawayTable {
             knockback: Knockback::spent(Side::of(pose.facing)),
             getaway,
             getaway_release_speed: self.release_speed.map(|speed| speed.0),
+            pending_proposal: None,
         }
     }
 }
@@ -4045,6 +4166,7 @@ impl WholeState {
             },
             getaway: self.getaway.model(),
             getaway_release_speed: self.release_speed.0,
+            pending_proposal: None,
             choices: Choices {
                 latest: self.choices.latest.0,
                 before: self.choices.before.pose(),

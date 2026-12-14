@@ -9,7 +9,8 @@ ceilings stop her. Written behaviour first, from the oracle's records over time.
 
 ## Header
 
-**Scope (Jim, 2026-11-07).** One domain, because the player sees one thing: Samus moving through
+**Scope (Jim, 2026-11-07).** Area crate `player`, module `player::movement`.
+One domain, because the player sees one thing: Samus moving through
 the world. It covers her speeds and position, how her pose follows from input and the world where
 that changes her speeds, and her collision with blocks, slopes and solid enemies.
 
@@ -1401,6 +1402,10 @@ holds or has just pressed. Vectors: the `[[pose_step]]` entries of the vector fi
 - checked: oracle (the `[[pose_step]]` vectors; NM1, a morph refused crouched); constructed
   (C-morph-no-ball-air, a morph refused in a straight jump).
 
+The [intro release](samus-intro-turns.md#order-that-matters) requests the ordinary
+proposal before movement. The resulting `player::movement::Choice` belongs to the
+outgoing actor's movement State.
+
 ### PadChart
 - kind: mechanic.
 - summary: the pad's rows, by what she is doing, and how a row is chosen.
@@ -1416,6 +1421,23 @@ holds or has just pressed. Vectors: the `[[pose_step]]` entries of the vector fi
   C-chart-c, C-chart-d, G7]
 - No other row of her situation fits → its last row: its pose and its effect are her let-go
   outcome [P3]
+- When scene order asks for the ordinary proposal before movement, read the pose, pad, items
+  and horizontal speed at the start of the turn. Use the pad chart alone and return the proposed
+  pose with its effects. Later movement contact and animation outcomes belong to the resolver
+  [C-ordinary-before-wall].
+- Running with the forward row keeping her pose → there is no ordinary proposal
+  [C-ordinary-keep-running].
+- Running, the let-go row with nonzero horizontal speed → propose the current running pose and
+  its running effect. The proposal carries the forward step from `AimingAndShooting`
+  [R-discovery-ordinary-pose, C-ordinary-before-wall].
+- Running, the let-go row with zero horizontal speed → propose standing in her current facing,
+  with the running row's effect and no forward step [C-ordinary-stop-running].
+- On the discovery release, carry the ordinary proposal in Samus's movement State. Its
+  effects and forward step stay pending. The visible pose, motion and pose history hold
+  [R-discovery-ordinary-pose].
+- The actor has no further movement opportunity before it retires → keep its pending proposal
+  through a held cut and checkpoint restore. The new-file actor starts with no pending
+  proposal [R-discovery-ordinary-pose].
 - Wall jumping, its last row, with the screw attack or space jump switched on → its effect
   doesn't act: she takes the spin, drawn as `HowSheIsDrawn` says, with her horizontal speed, her
   dash and her carrying on kept, and she goes on dashing [R-walljump-letgo,
@@ -2839,6 +2861,9 @@ collision body and speed content come from the existing pose and room inputs.
 
 ## Source references
 
+- [src/movement/chart.rs](../../crates/clean/player/src/movement/chart.rs)
+  - `PadChart` (`Moment::ordinary_proposal`)
+
 - [src/movement/change.rs](../../crates/clean/player/src/movement/change.rs)
   - `WallJump` (`Samus::take_pose`)
 - [src/movement/collide.rs](../../crates/clean/player/src/movement/collide.rs)
@@ -2858,6 +2883,8 @@ collision body and speed content come from the existing pose and room inputs.
   - `TransitionFiringAim`
   - `TravelledDistances`
   - `WallJump`
+- [src/movement/pending.rs](../../crates/clean/player/src/movement/pending.rs)
+  - `PadChart` (`PendingProposal`, `PendingProposal::proposal`)
 - [src/movement/refused.rs](../../crates/clean/player/src/movement/refused.rs)
   - `TheRoomRefuses` (module, `Question`, `Refused`)
 - [src/movement/rules.rs](../../crates/clean/player/src/movement/rules.rs)
@@ -2865,6 +2892,7 @@ collision body and speed content come from the existing pose and room inputs.
 - [src/movement/samus.rs](../../crates/clean/player/src/movement/samus.rs)
   - `AcceptedFloorResponse` (`Outcome::floor_response`)
   - `AimingAndShooting`, `AnimationEnds`, `WallJump` (`Outcome::appearance_moves`)
+  - `PadChart` (`Samus::hold_ordinary_proposal`, `Samus::pending_proposal`)
   - `RingPush` (`Samus::apply_ring_push`)
   - `TouchdownRequests` (`Outcome::touchdown_graphics`, `Outcome::touchdown_requests`)
   - `TransitionFiringAim` (`Outcome::pending_aim`)

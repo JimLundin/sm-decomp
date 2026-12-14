@@ -130,6 +130,50 @@ pub struct Prepared {
     output: w1::IntroFightUpdate,
 }
 
+pub(super) struct SpacedRelease {
+    state: w1::State,
+    turn: w1::SpacedWeaponsTurn,
+}
+
+impl SpacedRelease {
+    pub(super) fn begin(state: &w1::State) -> Self {
+        let mut state = state.clone();
+        let turn = w1::space_discovery_release(&mut state);
+        Self { state, turn }
+    }
+
+    pub(super) fn prepare(
+        mut self,
+        input: &w1::UpdateInput,
+        (stock, selected): (Stock, Selection),
+        eligible: bool,
+        content: &Content,
+        world: &mut impl w1::World,
+    ) -> Prepared {
+        let output = self.turn.continue_release(
+            &mut self.state,
+            input,
+            missile_supply(stock, selected, eligible),
+            &content.model,
+            w1::Rules::REFERENCE,
+            world,
+        );
+        Prepared {
+            state: self.state,
+            output,
+        }
+    }
+}
+
+fn missile_supply(stock: Stock, selection: Selection, eligible: bool) -> w1::MissileSupply {
+    w1::MissileSupply {
+        eligible,
+        selected: selection.item() == Some(ITEM),
+        ammo: stock.count,
+        cancel_after_shot: selection.one_shot().is_some(),
+    }
+}
+
 pub fn prepare(
     state: &w1::State,
     input: &w1::UpdateInput,
@@ -140,13 +184,14 @@ pub fn prepare(
     world: &mut impl w1::World,
 ) -> Prepared {
     let mut state = state.clone();
-    let supply = w1::MissileSupply {
-        eligible,
-        selected: selection.item() == Some(ITEM),
-        ammo: stock.count,
-        cancel_after_shot: selection.one_shot().is_some(),
-    };
-    let output = w1::update_intro_fight(&mut state, input, supply, &content.model, rules, world);
+    let output = w1::update_intro_fight(
+        &mut state,
+        input,
+        missile_supply(stock, selection, eligible),
+        &content.model,
+        rules,
+        world,
+    );
     Prepared { state, output }
 }
 

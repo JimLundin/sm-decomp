@@ -39,6 +39,7 @@ pub(in crate::production) fn samus() -> player::movement::Samus {
         knockback: player::movement::Knockback::spent(types::Side::Right),
         getaway: player::movement::Getaway::Idle,
         getaway_release_speed: None,
+        pending_proposal: None,
     }
 }
 

@@ -13,8 +13,8 @@ These notes cover what Samus does with it.
 | RememberIntroPose | $90:E6CF..E6E1 clears prospective choices on a controlled turn. $91:8000 dispatches pose input, including the running chooser $8066. $91:EB88..EC15 resolves the animation-end, special or ordinary proposal. An admitted proposal reaches $EBF8..EC0D, which moves $0A20/$0A22 into $0A24/$0A26 and remembers the resulting pose and facing/action. A turn without a proposal exits at $EC10. The proposal words are $0A28/$0A2A/$0A2C. |
 | RememberIntroPose, handoff | $91:8739..8773 explicitly remembers the standing-left placement, moving $0A20/$0A22 into $0A24/$0A26. The clip decision at $91:FB5C..FB8D is samus-appearance's PlacedStandingLeft (see [its decode](samus-appearance.decode.md)); it compares against $0A20 before this shift. |
 | RememberIntroPose, room starts | The fight start at $8B:AECF..AEF2 and the discovery start at $8B:AF8F..AFB2 set the standing-left pose and shift the pose history the same way, on a cut with no actor turn ([world-intro-rooms](world-intro-rooms.decode.md) names the same ranges). |
-| FinishIntroControlTurn | The handoff installs $90:E713 for future current updates. The $E6C9 call already underway still returns from $E91D through the neutral sample's ordinary pose chooser and runs $E70A. Future $E713 turns call $AECE for existing projectiles and $EB02 for transient travel and aim reset. $EB02 leaves the three prospective pose words alone. $E833 remains the later call and continues motion, animation, reactions, pose and palette. $8B:8E0D still ticks hit timers. The output's item controls: the $E6C9 path runs $E70A, so they run; the $E713 path never calls it, so they are skipped. That is samus-appearance's `ItemControls` input (`Ran` with interface-hud's answer, or `Skipped`), which game now builds from its own `controlled` flag (played/intro_rooms.rs `State::actor_turn`). The shots' update is weapons-projectiles' `UpdateMode` (`CannonAndShots`, `ShotsOnly`). |
-| Scene phase at entry | The current update word $0A42 projects the turn's authority: $E6C9 under recorded control, $E713 locked. The battle handoff installs $E713 (screens-playback's BattleLocksOnLeft, phase Battle Locked). The discovery start at $8B:AF8F..AFB2 installs $E6C9 again (`any-intro-2219:1298`), and it stays through cut 2,103, across Approach and Watch. After the creation `any-intro-0568:1` holds $E8CD, neither value; no turn reads it before the fight start, which installs $E6C9. The spec reads screens-playback's `ScenePhase` instead of holding this word. Game's discovery turn (front_end/intro_discovery.rs) samples the body and runs a controlled turn in Approach and Watch, and on the release turn (`Authority::Releasing`) runs no turn of this domain's. The spec's release turn begins in Watch and runs under recorded control, as screens-playback's Order says (it completes the controlled pose decision and weapons work and skips movement and appearance), so game's wiring differs from a stated rule there. The body sample before it ($EC22) is not visible in the record, since the radii are (5, 21) across all of discovery. |
+| FinishIntroControlTurn | The handoff installs $90:E713 for future current updates. The $E6C9 call already underway still returns from $E91D through the neutral sample's ordinary pose chooser and runs $E70A. Future $E713 turns call $AECE for existing projectiles and $EB02 for transient travel and aim reset. $EB02 leaves the three prospective pose words alone. $E833 remains the later call and continues motion, animation, reactions, pose and palette. $8B:8E0D still ticks hit timers. The output's item controls: the $E6C9 path runs $E70A, so they run; the $E713 path never calls it, so they are skipped. The resulting run-or-skip decision goes to the HUD. Its shared outcome supplies appearance's cannon delay. The shots' update is weapons-projectiles' `UpdateMode` (`CannonAndShots`, `ShotsOnly`). |
+| Scene phase at entry | The current update word $0A42 projects the turn's authority: $E6C9 under recorded control, $E713 locked. The battle handoff installs $E713 (screens-playback's BattleLocksOnLeft, phase Battle Locked). The discovery start at $8B:AF8F..AFB2 installs $E6C9 again (`any-intro-2219:1298`), and it stays through cut 2,103, across Approach and Watch. After the creation `any-intro-0568:1` holds $E8CD, neither value; no turn reads it before the fight start, which installs $E6C9. The spec reads screens-playback's `ScenePhase` instead of holding this word. The Discovery release begins in Watch and uses recorded controls. It publishes the ordinary movement proposal, keeps it pending, and runs the early HUD, appearance delay and weapons work. The body sample before it ($EC22) is not visible in the record, since the radii are (5, 21) across all of discovery. |
 | Previous centre, room starts | Room entry at $8B:AEF5..AF04 (fight) and $8B:AFB5..AFC4 (discovery) writes the whole words $0B10/$0B14 and leaves the fractions $0B12/$0B16; world-intro-rooms' PlaceSamusInIntroRoom states the value. This domain holds $0B10..0B16 and takes the placement's value in at the start's cut. The handoff at $91:8739..8773 does not write it. The actor path bypasses the camera mirror writer $90:956E..9583. In the witnessed fight and discovery no placement or reaction rewrites $0B10..0B16 between starts. |
 
 [Bank 90](https://patrickjohnston.org/bank/90) · [Bank 91](https://patrickjohnston.org/bank/91) · [Bank 8B](https://patrickjohnston.org/bank/8B)
@@ -23,6 +23,16 @@ The resolved choice is samus-movement's `recorded_choice` output (game reads it 
 turn's outcome in played/intro_rooms.rs `State::actor_turn`). A same-pose choice can advance
 the history, so the history cannot be inferred from two poses. The inherited standing proposal
 on the locked movie path resolves to the already remembered standing pose.
+
+The recorded demo turn calls the HUD and projectile work at $90:E700 → $90:E70A before
+the later movement resolver. Inside $90:DCDD, $90:DCEA advances the weapon cooldown,
+$90:DCED runs HUD switching and supplies the appearance delay outcome, $90:DCF8 handles
+selection-dependent weapons, and $90:DD00 advances shots.
+
+In game's ordinary battle turn, `Battle::actor_turn` prepares cannon inputs before the room's
+movement and full appearance turn. It advances the cannon and shots after the room turn returns.
+The release rule below the spec's turn order applies to Discovery. Moving the wider battle
+sequence out of the adapter needs its own comparison.
 
 ## Witnesses
 
@@ -38,6 +48,17 @@ on the locked movie path resolves to the already remembered standing pose.
 | R-discovery-room-start | 1,298, movie 3,517 | The discovery start places standing left over a history already standing left; both remembered poses stay standing left and the radii (5, 21) carry. The previous centre goes from (155, 115) px to the placement's (376, 147) px, fractions zero. |
 | R-locked-stands | 397, movie 2,616 | The proposal and radius carry, with standing left still older. Item controls are skipped and only shots update. The clip's hold going 14 → 13 is samus-appearance's ordinary animation; no samus-appearance vector checks this locked turn (its intro vectors are R-place-room-start, R-place-handoff and R-place-discovery-start), so it is on samus-appearance's next round queue. |
 | R-discovery-turn | 1,389, movie 3,608 | Approach, timeline place 91 (screens-playback's R-approach-keeps-left). Holding Left, running left is chosen: prior pose running left, older standing left, radii (5, 21). $0A42 is $E6C9, so item controls run and the cannon and shots update. |
+| R-discovery-release-turn | any-intro-4323:128, movie 4,451 | Watch at entry. The pose, both remembered poses and (5, 21) px radii carry. The previous centre stays at (376, 147) px with zero fractions and the clip holds. Item controls and the cannon run on the neutral current pad. |
+
+At `any-intro-4323:127` the three prospective-pose slots are absent and the ordinary
+command is clear. At 128, $0A28 holds the running-left pose and $0A2E holds its command.
+The animation and special slots stay absent. All three slots and the ordinary command carry
+at 129. The ordinary proposal agrees with the movement owner's
+[PadChart](samus-movement.md#padchart) running let-go row. Positive base speed entering the
+release agrees with its deceleration command. The cached trace has no watch at the chooser
+branch. The movement resolver does not run on the release, so the proposal is no resolved
+choice for this domain. The oracle comparison belongs with the movement publication.
+Compare this domain's cached radius, both pose history entries and previous centre separately.
 
 The scoped reference imports pose radii and reads proposal presence and final pose
 as movement observations. It uses the observed current-update authority at entry.

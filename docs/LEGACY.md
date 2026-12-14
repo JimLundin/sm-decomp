@@ -206,15 +206,10 @@ runs before that setup cut, and the witness stops before the station could read 
 
 ## Samus's turns in the intro rooms
 
-Game fetches the current pose's body before the intro-turns model decides whether to sample it.
-A locked turn can therefore refuse missing body content even when it would skip the sample.
-The discovery's release cut skips her turn in game. The intro-turns spec runs that turn under
-recorded control because it begins in Watch.
-
 Game runs her turn, health tick and shots while the fight is visible. It supplies the fight
-model with flipped frame parity and writes the ring hit's protection and push. The intro room
-carries item selection. When interface-hud gives no answer, a turn that runs item controls
-keeps the selection and passes an eligible answer to appearance.
+model with flipped frame parity and writes the ring hit's protection and push. The fight
+adapter prepares cannon inputs before movement and appearance, then updates the cannon
+and shots after the room turn returns.
 
 ## Ceres arrival: the new game's HUD mode
 
