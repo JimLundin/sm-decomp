@@ -43,7 +43,9 @@ def tree(measurements: Mapping[str, tuple[str, Counts]]) -> str:
     paths = (*measurements, "uncounted")
     built = embedded_tree(
         Repository(
-            files=tagged(paths, measurements, (), ()),
+            files=tagged(
+                paths, measurements=measurements, packages=(), test_targets=()
+            ),
             revision="abc",
             packages=FrozenList(),
         )
@@ -95,8 +97,14 @@ def test_admitted_items_render_under_their_linked_issue() -> None:
     markdown = admitted_markdown(
         owned(
             FrozenList((
-                Admitted("borrowed", "lag", FrozenList((1049,))),
-                Admitted("seed-held", "the language", FrozenList((1153,))),
+                Admitted(
+                    kind="borrowed", item="lag", issues=FrozenList((1049,))
+                ),
+                Admitted(
+                    kind="seed-held",
+                    item="the language",
+                    issues=FrozenList((1153,)),
+                ),
             ))
         )
     )
@@ -111,8 +119,14 @@ def test_admitted_items_render_under_their_linked_issue() -> None:
 
 def test_masked_fields_render_under_their_issue_or_domain_tag() -> None:
     admitted = FrozenList((
-        Admitted("masked", "OAM: the caret", tags=FrozenList(("E1",))),
-        Admitted("masked", "the random draw during lag", FrozenList((1049,))),
+        Admitted(
+            kind="masked", item="OAM: the caret", tags=FrozenList(("E1",))
+        ),
+        Admitted(
+            kind="masked",
+            item="the random draw during lag",
+            issues=FrozenList((1049,)),
+        ),
     ))
 
     markdown = admitted_markdown(owned(admitted), tags=by_tag(admitted))

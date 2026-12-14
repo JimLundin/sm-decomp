@@ -20,6 +20,7 @@ from sm_tools.repository.core.data import (
     Admitted,
     Milestone,
     PlayedRun,
+    RunDetails,
     RunOutcome,
     Stretch,
 )
@@ -105,28 +106,45 @@ def test_the_headline_fills_only_when_the_movie_is_whole() -> None:
 
 def three() -> FrozenList[Stretch]:
     return FrozenList((
-        Stretch("Boot", (1, 100), 1),
-        Stretch("Title", (101, 300), 2),
-        Stretch("Ceres", (301, 400), 3),
+        Stretch(name="Boot", frames=(1, 100), issue=1),
+        Stretch(name="Title", frames=(101, 300), issue=2),
+        Stretch(name="Ceres", frames=(301, 400), issue=3),
     ))
 
 
 def from_power_on(frames: int) -> PlayedRun:
     return PlayedRun(
-        "any-power-on", 0, 10, frames, RunOutcome("pass"), 0, power_on=True
+        row="any-power-on",
+        start=0,
+        end=10,
+        held=frames,
+        outcome=RunOutcome(status="pass"),
+        seed_frame=0,
+        power_on=True,
     )
 
 
 def table(runs: Sequence[PlayedRun], admitted: Sequence[Admitted] = ()) -> str:
     return stretch_table(
-        measure(Milestone("M", "any", "any:1"), 400, three(), runs),
+        measure(
+            Milestone(name="M", movie="any", ends="any:1"),
+            total=400,
+            stretches=three(),
+            runs=runs,
+        ),
         admitted=admitted,
     )
 
 
 def test_only_continuous_power_on_completion_earns_a_tick() -> None:
     seeded = PlayedRun(
-        "later", 0, 10, 400, RunOutcome("pass"), 0, power_on=False
+        row="later",
+        start=0,
+        end=10,
+        held=400,
+        outcome=RunOutcome(status="pass"),
+        seed_frame=0,
+        power_on=False,
     )
     partial = table(FrozenList((from_power_on(150), seeded)))
     boot = next(row for row in partial.splitlines() if row.startswith("| Boot"))
@@ -181,8 +199,24 @@ def counts(
 def test_each_stretch_counts_overlapping_runs_once_from_any_seed() -> None:
     runs = FrozenList((
         from_power_on(50),
-        PlayedRun("a", 0, 10, 100, RunOutcome("pass"), 120, power_on=False),
-        PlayedRun("b", 0, 10, 120, RunOutcome("pass"), 200, power_on=False),
+        PlayedRun(
+            row="a",
+            start=0,
+            end=10,
+            held=100,
+            outcome=RunOutcome(status="pass"),
+            seed_frame=120,
+            power_on=False,
+        ),
+        PlayedRun(
+            row="b",
+            start=0,
+            end=10,
+            held=120,
+            outcome=RunOutcome(status="pass"),
+            seed_frame=200,
+            power_on=False,
+        ),
     ))
     assert counts(runs) == (
         (*("50 / 100 (50.0%)",) * 3, "0 / 100 (0.0%)"),
@@ -210,7 +244,7 @@ def test_a_stretch_held_with_borrowed_inputs_is_counted_apart() -> None:
         (three()[1:], 400, "Title has frames 101 to 300, not from 1"),
         (FrozenList((*three()[:1], *three()[2:])), 400, "not from 101"),
         (
-            FrozenList((Stretch("Back", (1, 0), 1),)),
+            FrozenList((Stretch(name="Back", frames=(1, 0), issue=1),)),
             0,
             "Back has frames 1 to 0",
         ),
@@ -219,11 +253,11 @@ def test_a_stretch_held_with_borrowed_inputs_is_counted_apart() -> None:
 def test_the_stretches_cover_the_milestone_back_to_back(
     stretches: Sequence[Stretch], total: int, why: str
 ) -> None:
-    assert why in (stretch_gap(stretches, total) or "")
+    assert why in (stretch_gap(stretches, total=total) or "")
 
 
 def test_the_committed_stretches_render_without_cargo() -> None:
-    assert stretch_gap(three(), 400) is None
+    assert stretch_gap(three(), total=400) is None
     progress = read_progress(ROOT)
     assert progress_markdown(progress).startswith("The milestone is **")
     table = stretch_table(progress, admitted=read_admitted(ROOT))
@@ -233,21 +267,37 @@ def test_the_committed_stretches_render_without_cargo() -> None:
 
 def frontier(runs: Sequence[PlayedRun], admitted: Sequence[Admitted]) -> str:
     progress = measure(
-        Milestone("Through Ceres", "any", "any:1"), 400, three(), runs
+        Milestone(name="Through Ceres", movie="any", ends="any:1"),
+        total=400,
+        stretches=three(),
+        runs=runs,
     )
     return frontier_markdown(progress, admitted=admitted)
 
 
 def stopped(cut: int) -> PlayedRun:
-    outcome = RunOutcome("unsupported", cut, dependency="the next room")
-    return PlayedRun("any-power-on", 0, cut, cut - 1, outcome, 0, power_on=True)
+    outcome = RunOutcome(
+        status="unsupported",
+        details=RunDetails(cut=cut, dependency="the next room"),
+    )
+    return PlayedRun(
+        row="any-power-on",
+        start=0,
+        end=cut,
+        held=cut - 1,
+        outcome=outcome,
+        seed_frame=0,
+        power_on=True,
+    )
 
 
-LAG: Final = Admitted("borrowed", "lag", issues=FrozenList((1049,)))
+LAG: Final = Admitted(kind="borrowed", item="lag", issues=FrozenList((1049,)))
 SOUND: Final = Admitted(
-    "borrowed", "sound replies", issues=FrozenList((1049, 1050))
+    kind="borrowed", item="sound replies", issues=FrozenList((1049, 1050))
 )
-MASKED: Final = Admitted("masked", "a field", tags=FrozenList(("E1",)))
+MASKED: Final = Admitted(
+    kind="masked", item="a field", tags=FrozenList(("E1",))
+)
 
 
 def test_the_headline_shows_both_figures_and_each_borrowed_input() -> None:
@@ -311,13 +361,24 @@ def test_the_committed_headline_names_the_milestone_and_its_borrowing() -> None:
 def timeline(
     runs: Sequence[PlayedRun], admitted: Sequence[Admitted] = ()
 ) -> str:
-    progress = measure(Milestone("M", "any", "any:1"), 400, three(), runs)
+    progress = measure(
+        Milestone(name="M", movie="any", ends="any:1"),
+        total=400,
+        stretches=three(),
+        runs=runs,
+    )
     return timeline_markdown(progress, admitted=admitted)
 
 
 def seeded(seed: int, frames: int) -> PlayedRun:
     return PlayedRun(
-        "chain", 0, frames, frames, RunOutcome("pass"), seed, power_on=False
+        row="chain",
+        start=0,
+        end=frames,
+        held=frames,
+        outcome=RunOutcome(status="pass"),
+        seed_frame=seed,
+        power_on=False,
     )
 
 
@@ -350,7 +411,9 @@ def test_the_stretches_are_bands_on_the_runs_cells() -> None:
 def test_a_span_held_with_borrowed_inputs_is_drawn_apart_and_lists_them() -> (
     None
 ):
-    quoted = Admitted("borrowed", 'the "next" cut', issues=FrozenList((1049,)))
+    quoted = Admitted(
+        kind="borrowed", item='the "next" cut', issues=FrozenList((1049,))
+    )
     page = timeline(
         FrozenList((seeded(300, 50),)), FrozenList((LAG, quoted, MASKED))
     )
@@ -368,7 +431,10 @@ def test_a_span_held_with_borrowed_inputs_is_drawn_apart_and_lists_them() -> (
 
 def test_a_run_without_held_frames_shows_only_its_stop() -> None:
     progress = measure(
-        Milestone("M", "any", "any:1"), 400, three(), FrozenList((stopped(1),))
+        Milestone(name="M", movie="any", ends="any:1"),
+        total=400,
+        stretches=three(),
+        runs=FrozenList((stopped(1),)),
     )
     (run,) = progress.runs
     assert run_span(run, total=400, borrowing=False) == "┃" + "·" * 39

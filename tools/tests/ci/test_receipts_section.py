@@ -17,7 +17,7 @@ from sm_tools.shell.checkout import ROOT
 
 REVISION: Final = "0123456789abcdef0123456789abcdef01234567"
 COMMIT: Final = f"https://github.com/JimLundin/sm-decomp/commit/{REVISION}"
-PASSED: Final = FrozenList((ReceiptResult("all", "passed"),))
+PASSED: Final = FrozenList((ReceiptResult(name="all", outcome="passed"),))
 
 
 def receipt(
@@ -29,7 +29,12 @@ def receipt(
         result.outcome == "passed" for result in (*builds, *jobs)
     )
     return RunnerReceipt(
-        REVISION, selection, passed, FrozenOrderedDict(), builds, jobs
+        revision=REVISION,
+        selection=selection,
+        passed=passed,
+        inputs=FrozenOrderedDict(),
+        build=builds,
+        job=jobs,
     )
 
 
@@ -51,9 +56,9 @@ def test_a_failed_selection_names_what_did_not_pass() -> None:
     failed = receipt(
         "case",
         jobs=FrozenList((
-            ReceiptResult("first|case", "failed"),
-            ReceiptResult("second", "passed"),
-            ReceiptResult("third", "incomplete"),
+            ReceiptResult(name="first|case", outcome="failed"),
+            ReceiptResult(name="second", outcome="passed"),
+            ReceiptResult(name="third", outcome="incomplete"),
         )),
     )
 
@@ -75,11 +80,13 @@ def test_no_receipts_says_so() -> None:
 
 def test_the_section_reads_what_the_runner_writes(tmp_path: Path) -> None:
     written = Receipt(
-        REVISION,
-        "played",
-        FrozenOrderedDict((("rom_sha256", "ab"),)),
-        FrozenList((Result("app", "passed", FrozenList(("cd",))),)),
-        FrozenList((Result("chain", "failed"),)),
+        revision=REVISION,
+        selection="played",
+        inputs=FrozenOrderedDict((("rom_sha256", "ab"),)),
+        builds=FrozenList((
+            Result(name="app", outcome="passed", receipts=FrozenList(("cd",))),
+        )),
+        jobs=FrozenList((Result(name="chain", outcome="failed"),)),
     )
     _ = (tmp_path / "played.toml").write_text(written.toml(), encoding="utf-8")
     (tmp_path / "played.details").mkdir()
