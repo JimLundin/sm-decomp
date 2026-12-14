@@ -76,22 +76,24 @@ impl Clips {
                 boosted: EnumMap::from_array([first?, second?, third?, fourth?, boosting?]),
             },
         };
-        for imported in &clips.poses {
-            if imported.figure.pose.action != player::pose::Action::Running {
-                continue;
-            }
-            for (index, instruction) in imported.clip.instructions.iter().enumerate() {
-                if matches!(instruction, Instruction::Show(_))
-                    && (clips.paces.plain.0.get(index).is_none()
-                        || clips
-                            .paces
-                            .boosted
-                            .values()
-                            .any(|pace| pace.0.get(index).is_none()))
-                {
-                    return Err(Refused::new("Samus running pace", Why::Layout));
-                }
-            }
+        let running = clips
+            .poses
+            .iter()
+            .filter(|pose| pose.figure.pose.action == player::pose::Action::Running);
+        let missing = |(index, instruction): (usize, &Instruction)| {
+            matches!(instruction, Instruction::Show(_))
+                && (clips.paces.plain.0.get(index).is_none()
+                    || clips
+                        .paces
+                        .boosted
+                        .values()
+                        .any(|pace| pace.0.get(index).is_none()))
+        };
+        if running
+            .flat_map(|pose| pose.clip.instructions.iter().enumerate())
+            .any(missing)
+        {
+            return Err(Refused::new("Samus running pace", Why::Layout));
         }
         Ok(clips)
     }
@@ -239,7 +241,13 @@ fn validate_instructions(id: PoseId, instructions: &[Instruction]) -> Result<(),
 }
 
 fn marks(id: PoseId) -> [Option<AnimationFrame>; 3] {
-    let at = |poses: &[PoseId], frame| poses.contains(&id).then_some(frame);
+    let at = |poses: &[PoseId], frame| {
+        if poses.contains(&id) {
+            Some(frame)
+        } else {
+            None
+        }
+    };
     [
         at(&KICKS, wall_jump_frame(id)),
         at(&FAST_FALLS, FAST_FALL_FRAME),

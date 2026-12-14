@@ -33,9 +33,14 @@ impl Default for PositionOffsets {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+pub struct PoseHalves {
+    pub top: Vec<SpritemapIndex>,
+    pub bottom: Vec<SpritemapIndex>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct SamusSpritemaps {
-    top: Vec<SpritemapIndex>,
-    bottom: Vec<SpritemapIndex>,
+    halves: PoseHalves,
     pointers: Vec<Option<usize>>,
     maps: Vec<Spritemap>,
     pub offsets: PositionOffsets,
@@ -44,15 +49,13 @@ pub struct SamusSpritemaps {
 impl SamusSpritemaps {
     #[must_use]
     pub const fn new(
-        top: Vec<SpritemapIndex>,
-        bottom: Vec<SpritemapIndex>,
+        halves: PoseHalves,
         pointers: Vec<Option<usize>>,
         maps: Vec<Spritemap>,
         offsets: PositionOffsets,
     ) -> Self {
         Self {
-            top,
-            bottom,
+            halves,
             pointers,
             maps,
             offsets,
@@ -62,8 +65,8 @@ impl SamusSpritemaps {
     #[must_use]
     pub fn index(&self, half: Half, pose: PoseId, frame: AnimationFrame) -> Option<SpritemapIndex> {
         let table = match half {
-            Half::Top => &self.top,
-            Half::Bottom => &self.bottom,
+            Half::Top => &self.halves.top,
+            Half::Bottom => &self.halves.bottom,
         };
         let first = table.get(usize::from(pose.0))?;
         Some(SpritemapIndex(first.0.wrapping_add(frame.0)))

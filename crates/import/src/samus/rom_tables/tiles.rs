@@ -20,6 +20,17 @@ const DEFINITION_BYTES: usize = 7;
 const NO_BOTTOM: u8 = 0xFF;
 pub const GRAPHICS_BANKS: std::ops::RangeInclusive<u8> = 0x9B..=0x9F;
 
+fn readable_pointers(read: Reader<'_>, first: u16, frame: usize) -> Option<(u16, Option<u16>)> {
+    let (top, bottom) = frame_pointers(read, first, frame).ok()?;
+    read.bytes(RomAddress::new(BANK, top), DEFINITION_BYTES)
+        .ok()?;
+    if let Some(bottom) = bottom {
+        read.bytes(RomAddress::new(BANK, bottom), DEFINITION_BYTES)
+            .ok()?;
+    }
+    Some((top, bottom))
+}
+
 fn frame_pointers(
     read: Reader<'_>,
     first: u16,
@@ -77,19 +88,14 @@ pub(in crate::samus) fn load(
             .word(read.advance(ANIMATION_DEFINITIONS, index.wrapping_mul(2))?)
             .map_err(|error| error.in_record(&format!("pose {index}")))?;
         let pose = PoseId(u16::try_from(index).unwrap_or(u16::MAX));
-        let listed = delays.of(pose).map_or(0, DelayList::len);
-        let count = listed
-            .max(reached(poses, pose).map_or(0, |frame| usize::from(frame.0).wrapping_add(1)));
+        let listed = delays.of(pose).map(DelayList::len).unwrap_or_default();
+        let count = listed.max(
+            reached(poses, pose)
+                .map(|frame| usize::from(frame.0).wrapping_add(1))
+                .unwrap_or_default(),
+        );
         let frames: Vec<(u16, Option<u16>)> = (0..count)
-            .map_while(|frame| {
-                let pointers = frame_pointers(read, first, frame).ok()?;
-                let (top, bottom) = pointers;
-                let readable = |pointer: u16| {
-                    read.bytes(RomAddress::new(BANK, pointer), DEFINITION_BYTES)
-                        .is_ok()
-                };
-                (readable(top) && bottom.is_none_or(readable)).then_some(pointers)
-            })
+            .map_while(|frame| readable_pointers(read, first, frame))
             .collect();
         by_pose.push(frames);
     }

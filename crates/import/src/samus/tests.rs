@@ -7,10 +7,7 @@ use data::assets::samus::key::{
 use data::assets::samus::map::{MAP, id_of, key_of};
 
 fn rom() -> Option<Rom> {
-    let path = std::env::var_os("SM_ROM").map_or_else(
-        || std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../rom/sm.smc"),
-        std::path::PathBuf::from,
-    );
+    let path = crate::rom::test_rom_path();
     let image = std::fs::read(path).ok()?;
     Some(Rom::new(image).unwrap())
 }
@@ -37,9 +34,10 @@ fn every_pose_of_hers_is_one_id_and_back_in_its_dress() {
         for dress in dresses() {
             let id = id_of(entry.key, dress);
             assert!(id.is_some(), "{:?} in {dress:?}", entry.id);
-            if entry.worn.holds(dress) {
-                assert_eq!(id, Some(entry.id), "{dress:?}");
-            }
+            assert!(
+                !entry.worn.holds(dress) || id == Some(entry.id),
+                "{dress:?}"
+            );
         }
     }
     assert_eq!(key_of(PoseId(0xFD)), None);
@@ -73,46 +71,52 @@ fn sheet_uploads_preserve_the_queued_ids_and_tile_bytes() {
     let cartridge = rom().expect("player ROM required");
     let tables = read_tables(cartridge.lorom()).unwrap();
     let body = from_tables(&tables).unwrap();
-    for (entry, pictures) in MAP.iter().zip(&body.clips) {
-        for (index, picture) in pictures.frames.iter().enumerate() {
-            let frame = AnimationFrame(u16::try_from(index).unwrap());
-            let original = tables.tiles.frame(entry.id, frame);
-            let Some(tiles) = picture.tiles else {
-                assert!(original.is_none(), "{:?} {frame:?}", entry.id);
-                continue;
-            };
-            let original = original.unwrap();
-            let source = |id: TileDefinitionId, tiles: TilesId| {
-                assert_eq!(canonical::to_bytes(&id), canonical::to_bytes(&tiles));
-                let definition = tables.tiles.definition(id).unwrap();
-                let upload = body.sheet.upload(tiles).unwrap();
-                assert_eq!(
-                    body.upload_sources[usize::from(tiles.0)],
-                    definition.source.into()
-                );
-                let first = if definition.first == 0 {
-                    0x1_0000
-                } else {
-                    usize::from(definition.first)
-                };
-                let first_matches = tables.graphics.bytes(definition.source, first)
-                    == Some(upload.first.as_slice());
-                assert!(first_matches, "first upload bytes differ for {id:?}");
-                if definition.second == 0 {
-                    assert_eq!(upload.second.len(), 0);
-                } else {
-                    let second = usize::from(definition.second);
-                    let second_matches = tables.graphics.bytes(definition.second_source(), second)
-                        == Some(upload.second.as_slice());
-                    assert!(second_matches, "second upload bytes differ for {id:?}");
-                }
-            };
-            source(original.top, tiles.top);
-            assert_eq!(original.bottom.is_some(), tiles.bottom.is_some());
-            if let Some((id, tiles)) = original.bottom.zip(tiles.bottom) {
-                source(id, tiles);
-            }
+    let frames = MAP.iter().zip(&body.clips).flat_map(|(entry, pictures)| {
+        pictures
+            .frames
+            .iter()
+            .enumerate()
+            .map(move |(index, picture)| (entry.id, index, picture))
+    });
+    for (id, index, picture) in frames {
+        let frame = AnimationFrame(u16::try_from(index).unwrap());
+        let original = tables.tiles.frame(id, frame);
+        let Some(tiles) = picture.tiles else {
+            assert!(original.is_none(), "{id:?} {frame:?}");
+            continue;
+        };
+        let original = original.unwrap();
+        check_upload(&tables, &body, original.top, tiles.top);
+        assert_eq!(original.bottom.is_some(), tiles.bottom.is_some());
+        if let Some((id, tiles)) = original.bottom.zip(tiles.bottom) {
+            check_upload(&tables, &body, id, tiles);
         }
+    }
+}
+
+fn check_upload(tables: &Tables, body: &SamusAssets, id: TileDefinitionId, tiles: TilesId) {
+    assert_eq!(canonical::to_bytes(&id), canonical::to_bytes(&tiles));
+    let definition = tables.tiles.definition(id).unwrap();
+    let upload = body.sheet.upload(tiles).unwrap();
+    assert_eq!(
+        body.upload_sources[usize::from(tiles.0)],
+        definition.source.into()
+    );
+    let first = if definition.first == 0 {
+        0x1_0000
+    } else {
+        usize::from(definition.first)
+    };
+    let first_matches =
+        tables.graphics.bytes(definition.source, first) == Some(upload.first.as_slice());
+    assert!(first_matches, "first upload bytes differ for {id:?}");
+    if definition.second == 0 {
+        assert_eq!(upload.second.len(), 0);
+    } else {
+        let second = usize::from(definition.second);
+        let second_matches = tables.graphics.bytes(definition.second_source(), second)
+            == Some(upload.second.as_slice());
+        assert!(second_matches, "second upload bytes differ for {id:?}");
     }
 }
 
@@ -126,30 +130,34 @@ fn shown_steps_project_the_cartridge_picture_and_strip_rows() {
     let (imported, _) = art(rom).unwrap();
     let appearance = clips::Clips::import(rom, &tables.poses).unwrap();
     let mut shifted = 0_usize;
-    for ((pose, source), target) in appearance
+    let projected = appearance
         .poses()
         .iter()
         .zip(&raw.clips)
-        .zip(&imported.clips)
-    {
-        for (index, original) in source.frames.iter().enumerate() {
-            let Some(step) = pose.step_of(AnimationFrame(u16::try_from(index).unwrap())) else {
-                continue;
-            };
-            if matches!(
-                pose.clip.at(step),
-                Some(player::appearance::Instruction::Show(_))
-            ) {
-                let actual = &target.frames[usize::from(step.0)];
-                let expected = body::step_picture(&raw.sheet, raw.chest, original);
-                let matching_picture = actual.picture == expected;
-                assert!(matching_picture, "{:?} {step:?}", pose.id);
-                assert_eq!(actual.tiles, original.tiles, "{:?} {step:?}", pose.id);
-                if usize::from(step.0) != index {
-                    shifted = shifted.saturating_add(1);
-                }
-            }
+        .zip(&imported.clips);
+    let frames = projected.flat_map(|((pose, source), target)| {
+        source
+            .frames
+            .iter()
+            .enumerate()
+            .map(move |(index, original)| (pose, target, index, original))
+    });
+    for (pose, target, index, original) in frames {
+        let Some(step) = pose.step_of(AnimationFrame(u16::try_from(index).unwrap())) else {
+            continue;
+        };
+        if !matches!(
+            pose.clip.at(step),
+            Some(player::appearance::Instruction::Show(_))
+        ) {
+            continue;
         }
+        let actual = &target.frames[usize::from(step.0)];
+        let expected = body::step_picture(&raw.sheet, raw.chest, original);
+        let matching_picture = actual.picture == expected;
+        assert!(matching_picture, "{:?} {step:?}", pose.id);
+        assert_eq!(actual.tiles, original.tiles, "{:?} {step:?}", pose.id);
+        shifted = shifted.saturating_add(usize::from(usize::from(step.0) != index));
     }
     assert!(
         shifted > 0,

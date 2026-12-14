@@ -12,7 +12,7 @@ use crate::rom::Lorom;
 use crate::samus::rom_tables::records::animation::{AnimationDelays, AnimationFrame};
 use crate::samus::rom_tables::records::spritemap::{Half, PositionOffsets, SamusSpritemaps};
 use crate::samus::rom_tables::records::tiles::{SamusTiles, TileDefinition};
-use crate::samus::rom_tables::records::{MovementType, Poses};
+use crate::samus::rom_tables::records::{MovementType, PoseDefinition, Poses};
 use data::assets::samus::body::{Body, Standing};
 use data::assets::samus::map;
 use data::assets::samus::{
@@ -201,13 +201,7 @@ fn frames(tables: &Tables, id: PoseId, pools: &mut Pools) -> Result<Vec<Frame>, 
                 top,
                 bottom,
                 chest: lower == BottomHalf::WithChest,
-                origin_y: origin_y(
-                    definition.movement,
-                    id,
-                    frame,
-                    definition.y_offset,
-                    &tables.spritemaps.offsets,
-                ),
+                origin_y: origin_y(definition, id, frame, &tables.spritemaps.offsets),
                 tiles,
             })
         })
@@ -219,28 +213,30 @@ const fn signed(frame: AnimationFrame) -> i16 {
 }
 
 fn origin_y(
+    definition: &PoseDefinition,
+    pose: PoseId,
+    frame: AnimationFrame,
+    offsets: &PositionOffsets,
+) -> i16 {
+    let usual = i16::from(definition.y_offset).wrapping_neg();
+    source_y(definition.movement, pose, frame, offsets).unwrap_or(usual)
+}
+
+fn source_y(
     movement: MovementType,
     pose: PoseId,
     frame: AnimationFrame,
-    y_offset: i8,
     offsets: &PositionOffsets,
-) -> i16 {
+) -> Option<i16> {
     let at = usize::from(frame.0);
-    let usual = i16::from(y_offset).wrapping_neg();
     match movement {
-        MovementType::Standing if FACING_SCREEN.contains(&pose.0) => {
-            if signed(frame) >= 2 {
-                -1
-            } else {
-                usual
-            }
-        }
+        MovementType::Standing if FACING_SCREEN.contains(&pose.0) && signed(frame) >= 2 => Some(-1),
         MovementType::Standing if (FIRST_LANDING..FIRST_LANDING + 4).contains(&pose.0) => {
             let row = usize::from(pose.0.wrapping_sub(FIRST_LANDING)) * 4;
             offsets
                 .landing
                 .get(row.wrapping_add(at))
-                .map_or(usual, |&up| i16::from(up).wrapping_neg())
+                .map(|&up| i16::from(up).wrapping_neg())
         }
         MovementType::CrouchingTransition
             if (FIRST_TRANSITION..=FIRST_TRANSITION + 0xB).contains(&pose.0) =>
@@ -249,13 +245,13 @@ fn origin_y(
             offsets
                 .transition
                 .get(row.wrapping_add(at))
-                .map_or(usual, |&down| i16::from(down))
+                .copied()
+                .map(i16::from)
         }
-        MovementType::Shinespark if matches!(pose.0, 0xE8 | 0xE9) => offsets
-            .drained
-            .get(at)
-            .map_or(usual, |&down| i16::from(down)),
-        MovementType::Shinespark if matches!(pose.0, 0xEA | 0xEB) && signed(frame) >= 5 => -3,
+        MovementType::Shinespark if matches!(pose.0, 0xE8 | 0xE9) => {
+            offsets.drained.get(at).copied().map(i16::from)
+        }
+        MovementType::Shinespark if matches!(pose.0, 0xEA | 0xEB) && signed(frame) >= 5 => Some(-3),
         MovementType::Standing
         | MovementType::Running
         | MovementType::NormalJumping
@@ -283,7 +279,7 @@ fn origin_y(
         | MovementType::TurningAroundFalling
         | MovementType::DamageBoost
         | MovementType::GrabbedByDraygon
-        | MovementType::Shinespark => usual,
+        | MovementType::Shinespark => None,
     }
 }
 

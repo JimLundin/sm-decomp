@@ -24,7 +24,7 @@ pub(super) fn from_tables(
             .iter()
             .zip(&body.clips)
             .find(|(entry, _)| {
-                StandingLook::from_pose(entry.key, Step(0)).is_some_and(|look| look.side == side)
+                matches!(StandingLook::from_pose(entry.key, Step(0)), Some(look) if look.side == side)
             })
             .ok_or_else(bad)?;
         let list = tables.delays.of(map.id).ok_or_else(bad)?;

@@ -38,7 +38,10 @@ fn definition(
         facing: PoseFacing::from(facing),
         movement: MovementType::try_from(movement)
             .map_err(|_| super::pose_fault(pose, "movement type", Why::Unknown))?,
-        next: (next != 0xFF).then_some(PoseId(u16::from(next))),
+        next: match next {
+            0xFF => None,
+            next => Some(PoseId(u16::from(next))),
+        },
         shot: Shot::try_from(shot)
             .map_err(|_| super::pose_fault(pose, "shot direction", Why::Unknown))?,
         y_offset: i8::from_le_bytes([y_offset]),
