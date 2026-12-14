@@ -1,7 +1,7 @@
 use super::samus::{self, TurnContent};
 use crate::production::room_loading;
 use crate::production::world::MovementWorld;
-use data::assets::intro::{IntroRoom, RoomCells};
+use data::level::{Block, cell};
 use hud::Selection;
 use player::appearance::Figure;
 use player::intro_turns::{IntroTurnsState, PoseBodies, control_turn};
@@ -9,7 +9,7 @@ use player::pose::Pose;
 use rooms::intro_rooms::RoomCue;
 pub use rooms::intro_rooms::state::RoomStart as Start;
 use rooms::intro_rooms::state::{CollisionGrid, IntroActor};
-use rooms::loader::{FlashbackRooms, LoaderContent};
+use rooms::loader::{FlashbackLoad, FlashbackRooms, LoaderContent};
 use serde::{Deserialize, Serialize};
 use tilemap::SlopeShapes;
 use types::item_controls::{ItemControlAnswer, ItemControlOutcome, ItemControls};
@@ -19,18 +19,19 @@ use types::{Buttons, Parity};
 
 pub const RULE: &str = "world-intro-rooms/ShowIntroRoom";
 
-fn world(content: IntroRoom, slopes: &SlopeShapes) -> Result<MovementWorld, Fault> {
-    let width = u8::try_from(content.size.columns).map_err(|_| Fault::Layout)?;
-    let cells = content
+fn world(opened: CollisionGrid, slopes: &SlopeShapes) -> Result<MovementWorld, Fault> {
+    let width = u8::try_from(opened.size.columns).map_err(|_| Fault::Layout)?;
+    let cells = opened
         .cells
         .into_iter()
-        .map(|block| {
+        .map(|loaded| {
+            let mark = cell::packed_mark(&loaded.mark, None).ok_or(Fault::Layout)?;
+            let block = Block::new(cell::word(loaded.kind, loaded.look), mark);
             let slope =
                 crate::content::loader::resolved_slope(block.kind, slopes).map_err(|fault| {
                     Fault::Samus(super::Fault::Load(room_loading::LoadFault::Content(fault)))
                 })?;
-            data::level::cell::room_cell(block, slope.map(types::room_cell::Mark::Slope))
-                .ok_or(Fault::Layout)
+            cell::room_cell(block, slope.map(types::room_cell::Mark::Slope)).ok_or(Fault::Layout)
         })
         .collect::<Result<Vec<_>, _>>()?;
     let cells = tilemap::RoomCells::new(width, cells).ok_or(Fault::Layout)?;
@@ -41,24 +42,22 @@ fn world(content: IntroRoom, slopes: &SlopeShapes) -> Result<MovementWorld, Faul
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Content {
     pub opened: FlashbackRooms,
-    fight: MovementWorld,
-    discovery: MovementWorld,
+    slopes: SlopeShapes,
 }
 
 impl Content {
-    pub fn new(cells: RoomCells, loader: &LoaderContent) -> Result<Self, Fault> {
-        Ok(Self {
+    pub fn new(loader: &LoaderContent) -> Self {
+        Self {
             opened: loader.flashbacks.clone(),
-            fight: world(cells.fight, &loader.slope_shapes)?,
-            discovery: world(cells.discovery, &loader.slope_shapes)?,
-        })
+            slopes: loader.slope_shapes.clone(),
+        }
     }
 
-    const fn world(&self, start: Start) -> &MovementWorld {
-        match start {
-            Start::Fight => &self.fight,
-            Start::Discovery => &self.discovery,
-        }
+    fn open(&self, start: Start, actor: &mut IntroActor) -> Result<MovementWorld, Fault> {
+        let opened = FlashbackLoad::new(start)
+            .turn(&self.opened, actor)
+            .ok_or(Fault::Order)?;
+        world(opened, &self.slopes)
     }
 }
 
@@ -81,6 +80,18 @@ pub struct Actor {
 }
 
 impl Actor {
+    fn room_actor(&self) -> IntroActor {
+        IntroActor {
+            centre: self.samus.movement.position,
+            previous: self.turns.previous_centre,
+            selection: self.carry.selection.item(),
+            pad: rooms::intro_rooms::state::DemoPad {
+                held: self.carry.demo.held,
+                pressed: self.carry.demo.pressed,
+            },
+        }
+    }
+
     pub(super) fn sample_body(
         &mut self,
         phase: ScenePhase,
@@ -165,6 +176,8 @@ pub struct State {
     pub actor: Actor,
     pub grid: Option<CollisionGrid>,
     phase: Option<Phase>,
+    #[serde(default)]
+    movement_world: Option<MovementWorld>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -189,6 +202,7 @@ impl State {
             actor,
             grid,
             phase: None,
+            movement_world: None,
         }
     }
 
@@ -216,16 +230,8 @@ impl State {
         }
 
         let actor = &mut self.actor;
-        let mut placed = IntroActor {
-            centre: actor.samus.movement.position,
-            previous: actor.turns.previous_centre,
-            selection: actor.carry.selection.item(),
-            pad: rooms::intro_rooms::state::DemoPad {
-                held: actor.carry.demo.held,
-                pressed: actor.carry.demo.pressed,
-            },
-        };
-        rooms::intro_rooms::place_samus_in_intro_room(&mut placed, start);
+        let mut placed = actor.room_actor();
+        let movement_world = content.open(start, &mut placed)?;
         let selection = placed.selection.map_or(Selection::None, Selection::Item);
         let standing = actor.stand_left(appearance)?;
         actor.samus.movement.position = placed.centre;
@@ -244,6 +250,7 @@ impl State {
                 },
             );
         }
+        self.movement_world = Some(movement_world);
         self.phase = Some(Phase::Pending(start));
         Ok(())
     }
@@ -285,7 +292,10 @@ impl State {
     ) -> Result<FirstTurn, Fault> {
         let active = self.active().ok_or(Fault::Order)?;
         let actor = &mut self.actor;
-        let world = content.world(active).room();
+        if self.movement_world.is_none() {
+            self.movement_world = Some(content.open(active, &mut actor.room_actor())?);
+        }
+        let world = self.movement_world.as_ref().ok_or(Fault::Layout)?.room();
         let mut activities = types::Set::default();
         activities[player::appearance::Activity::Cinematic] = true;
         let energy = actor.health.energy.whole;
