@@ -343,6 +343,15 @@ run, shoot or jump held none fits and `$91:81DB` runs the lookup failure: comman
 The air turning poses (2Fh, 30h, 87h, 88h) have empty tables, which return before the failure (R141).
 So "she keeps skidding with a button held" holds in the air; on the ground it needs a record.
 
+The release's pending ordinary pose and command hold from `any-intro-4323:128` to the end
+of that row, across `any-intro-6012` and `any-fly-to-ceres`, and through
+`any-ceres-arrival:2`. Both actor update handlers stay inactive throughout. At
+`any-ceres-arrival:3` the pending pose and command clear. The next actor's initialization
+comes through $82:8057 calling $91:E00D. These rows show a held proposal on the outgoing
+actor and a fresh actor afterwards. They provide no intervening resolution.
+`R-discovery-ordinary-pose` supplies the unchanged release input for the held and
+restored movement-State checks.
+
 ## Gaps v3 (the first implementation's nine)
 
 | Vectors | Answer | Cause |
