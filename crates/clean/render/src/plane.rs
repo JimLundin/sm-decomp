@@ -36,15 +36,12 @@ impl PlaneAngle {
         } else {
             HALF_TURN.wrapping_sub(within_half)
         };
-        let mut rest: &[i16] = &QUARTER_SINE;
-        let mut steps_left = step;
-        while let ([_, tail @ ..], 1..) = (rest, steps_left) {
-            rest = tail;
-            steps_left = steps_left.wrapping_sub(1);
-        }
-        let size = match rest {
-            [first, ..] => *first,
-            [] => 0,
+        let mut index = [0; size_of::<usize>()];
+        let [low, ..] = &mut index;
+        *low = step;
+        let size = match QUARTER_SINE.split_at_checked(usize::from_le_bytes(index)) {
+            Some((_, [first, ..])) => *first,
+            Some((_, [])) | None => 0,
         };
         if self.0 < HALF_TURN {
             size
