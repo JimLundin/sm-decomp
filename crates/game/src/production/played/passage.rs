@@ -354,25 +354,36 @@ impl super::State {
         };
         let ridley_beaten = self.progress.defeated[types::Area::Ceres][types::BossKind::MainBoss];
         let passage = &mut self.passage;
+        let mut enemy_tiles = None;
         let taken = load(
             &turn,
             (&mut passage.room, &mut passage.map_room),
             (palette, random),
             &content.ceres_colours,
             |room, destination, sealing| {
-                let setup = setup(through, destination, ridley_beaten, content)?;
+                let unknown = || Fault::Load(LoadFault::Room(through));
+                let version =
+                    room_loading::version(&content.rooms.world, destination).ok_or_else(unknown)?;
+                let door = content
+                    .loader
+                    .doorways
+                    .get(&through)
+                    .ok_or_else(unknown)?
+                    .rule;
+                let setup = shaft_entry::Setup {
+                    door,
+                    room: version.setup,
+                    ridley_beaten,
+                };
                 room.entry.fetched(setup, sealing).map_err(Fault::Load)?;
                 super::room_video::show_affine(&mut room.entry);
+                enemy_tiles = Some(&version.door_enemy_tiles);
                 Ok(())
             },
         )?;
         passage.room.entered_through = Some(through);
-        let version = taken
-            .version
-            .and_then(|destination| room_loading::version(&content.rooms.world, destination))
-            .ok_or(Fault::Load(LoadFault::Room(through)))?;
-        self.room_video
-            .room_loaded(version.door_enemy_tiles.clone());
+        let enemy_tiles = enemy_tiles.ok_or(Fault::Load(LoadFault::Room(through)))?;
+        self.room_video.room_loaded(enemy_tiles.clone());
         if taken.shaft_placement.is_some() {
             let art = &content.graphics.as_deref().ok_or(Fault::Escape)?.shaft;
             super::room_video::ShaftOverlay::publish(&mut self.room_video.video, art)
@@ -380,27 +391,6 @@ impl super::State {
         }
         Ok(taken)
     }
-}
-
-fn setup(
-    through: types::DoorwayId,
-    destination: RoomVersion,
-    ridley_beaten: bool,
-    content: &Content,
-) -> Result<shaft_entry::Setup, Fault> {
-    let unknown = || Fault::Load(LoadFault::Room(through));
-    let version = room_loading::version(&content.rooms.world, destination).ok_or_else(unknown)?;
-    let door = content
-        .loader
-        .doorways
-        .get(&through)
-        .ok_or_else(unknown)?
-        .rule;
-    Ok(shaft_entry::Setup {
-        door,
-        room: version.setup,
-        ridley_beaten,
-    })
 }
 
 pub fn load(
