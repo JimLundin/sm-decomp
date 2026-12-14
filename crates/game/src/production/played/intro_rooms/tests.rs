@@ -60,7 +60,7 @@ fn movement_uses_the_fight_rooms_opened_marks() {
             fight: room.clone(),
             discovery: room,
         },
-        slopes: tilemap::SlopeShapes(Default::default()),
+        slopes: tilemap::SlopeShapes(std::collections::BTreeMap::new()),
     };
     let position = Pair { x: ZERO, y: ZERO };
     let mut actor = IntroActor {
