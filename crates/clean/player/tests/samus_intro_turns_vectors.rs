@@ -24,33 +24,52 @@ struct Vector {
     source: String,
     #[serde(rename = "entries")]
     _entries: Vec<String>,
-    before: Fields,
-    inputs: Inputs,
-    after: Fields,
+    before: Before,
+    inputs: Operation,
+    after: StateFields,
     output: Option<Output>,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Fields {
+struct Before {
     pose: Option<PoseName>,
     radius: Option<[u16; 2]>,
     previous: Option<[u16; 4]>,
-    old: Option<PoseName>,
+    last: Option<PoseName>,
     older: Option<PoseName>,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Inputs {
-    creation: Option<Creation>,
-    made: Option<PoseName>,
-    phase: Option<Phase>,
+struct StateFields {
+    radius: Option<[u16; 2]>,
+    previous: Option<[u16; 4]>,
+    last: Option<PoseName>,
+    older: Option<PoseName>,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "kind", deny_unknown_fields)]
+enum Operation {
+    Create {
+        creation: Creation,
+        made: PoseName,
+    },
+    RoomStart {
+        place: PoseName,
+        placed_previous: [u16; 4],
+    },
+    Turn(Turn),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Turn {
+    phase: Phase,
     entry_body: Option<[u16; 2]>,
     choice: Option<PoseName>,
     place: Option<PoseName>,
-    placed_previous: Option<[u16; 4]>,
-    turn: Option<bool>,
 }
 
 #[derive(Deserialize)]
@@ -149,41 +168,41 @@ fn centre([x, x_fraction, y, y_fraction]: [u16; 4]) -> Position {
     }
 }
 
-const UNGIVEN_RADIUS: [u16; 2] = [0, 0];
-const UNGIVEN_CENTRE: [u16; 4] = [0, 0, 0, 0];
+const UNPROVIDED_RADIUS: [u16; 2] = [0, 0];
+const UNPROVIDED_CENTRE: [u16; 4] = [0, 0, 0, 0];
+const UNPROVIDED_POSE: Pose = Pose {
+    body: Body::Upright,
+    action: Action::Still,
+    facing: Facing::Right,
+    aim: Aim::Forward,
+    gun: Gun::Stowed,
+    legs: Legs::Together,
+};
 
-fn state_before(before: &Fields, id: &str) -> IntroTurnsState {
-    let pose = before
-        .pose
-        .unwrap_or_else(|| panic!("{id}: no pose before"));
+fn state_before(before: &Before) -> IntroTurnsState {
+    let remembered = |pose: Option<PoseName>| pose.map_or(UNPROVIDED_POSE, PoseName::pose);
     IntroTurnsState {
-        radius: radius(before.radius.unwrap_or(UNGIVEN_RADIUS)),
+        radius: radius(before.radius.unwrap_or(UNPROVIDED_RADIUS)),
         poses: PoseHistory {
-            last: before.old.unwrap_or(pose).pose(),
-            older: before.older.unwrap_or(pose).pose(),
+            last: remembered(before.last),
+            older: remembered(before.older),
         },
-        previous_centre: centre(before.previous.unwrap_or(UNGIVEN_CENTRE)),
+        previous_centre: centre(before.previous.unwrap_or(UNPROVIDED_CENTRE)),
     }
 }
 
-fn start_room(state: &mut IntroTurnsState, inputs: &Inputs, id: &str) {
-    let placed = inputs.place.expect("a room start places her");
-    let previous = inputs
-        .placed_previous
-        .unwrap_or_else(|| panic!("{id}: a room start hands a previous centre"));
-    state.start_room(placed.pose(), centre(previous));
-}
-
-fn turn(state: &mut IntroTurnsState, vector: &Vector) {
-    let inputs = &vector.inputs;
+fn turn(state: &mut IntroTurnsState, operation: &Turn, vector: &Vector) {
     let id = &vector.id;
-    let phase = inputs.phase.expect("a turn has a phase").scene();
-    let entry_pose = vector.before.pose.expect("a turn has her pose at entry");
+    let entry_pose = vector
+        .before
+        .pose
+        .unwrap_or_else(|| panic!("{id}: a turn has her pose at entry"))
+        .pose();
     let body = EntryBody {
-        pose: entry_pose.pose(),
-        radius: inputs.entry_body,
+        pose: entry_pose,
+        radius: operation.entry_body,
     };
-    let entered = state.enter_turn(phase, entry_pose.pose(), &body);
+    let entered = state.enter_turn(operation.phase.scene(), entry_pose, &body);
     let output = vector.output.as_ref();
     let expected_missing = output
         .and_then(|o| o.missing_body)
@@ -192,10 +211,10 @@ fn turn(state: &mut IntroTurnsState, vector: &Vector) {
     let Ok(answer) = entered else {
         return;
     };
-    if let Some(place) = inputs.place {
+    if let Some(place) = operation.place {
         state.place_at_handoff(place.pose());
     }
-    state.resolve_choice(inputs.choice.map(PoseName::pose));
+    state.resolve_choice(operation.choice.map(PoseName::pose));
     if let Some(expected) = output.and_then(|o| o.item_controls) {
         assert_eq!(answer.item_controls, expected, "{id}: item controls");
     }
@@ -205,22 +224,31 @@ fn turn(state: &mut IntroTurnsState, vector: &Vector) {
 }
 
 fn run(vector: &Vector) -> IntroTurnsState {
-    let inputs = &vector.inputs;
-    if let Some(creation) = &inputs.creation {
-        let made = inputs.made.expect("a creation has the pose she is made in");
-        return IntroTurnsState::created(
-            centre(creation.centre),
-            made.pose(),
-            radius(creation.radius),
-        );
+    let id = &vector.id;
+    match &vector.inputs {
+        Operation::Create { creation, made } => {
+            assert!(vector.output.is_none(), "{id}: a creation has no output");
+            IntroTurnsState::created(
+                centre(creation.centre),
+                made.pose(),
+                radius(creation.radius),
+            )
+        }
+        Operation::RoomStart {
+            place,
+            placed_previous,
+        } => {
+            assert!(vector.output.is_none(), "{id}: a room start has no output");
+            let mut state = state_before(&vector.before);
+            state.start_room(place.pose(), centre(*placed_previous));
+            state
+        }
+        Operation::Turn(operation) => {
+            let mut state = state_before(&vector.before);
+            turn(&mut state, operation, vector);
+            state
+        }
     }
-    let mut state = state_before(&vector.before, &vector.id);
-    if inputs.turn == Some(false) {
-        start_room(&mut state, inputs, &vector.id);
-    } else {
-        turn(&mut state, vector);
-    }
-    state
 }
 
 fn check_after(state: &IntroTurnsState, vector: &Vector) {
@@ -232,8 +260,8 @@ fn check_after(state: &IntroTurnsState, vector: &Vector) {
     if let Some(expected) = after.previous {
         assert_eq!(state.previous_centre, centre(expected), "{id}: previous");
     }
-    if let Some(expected) = after.old {
-        assert_eq!(state.poses.last, expected.pose(), "{id}: old");
+    if let Some(expected) = after.last {
+        assert_eq!(state.poses.last, expected.pose(), "{id}: last");
     }
     if let Some(expected) = after.older {
         assert_eq!(state.poses.older, expected.pose(), "{id}: older");

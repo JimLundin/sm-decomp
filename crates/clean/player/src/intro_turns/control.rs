@@ -3,20 +3,19 @@ use types::playback::ScenePhase;
 use types::weapons::UpdateMode;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Authority {
-    Recorded,
+pub(super) enum EntryLock {
+    Unlocked,
     Locked,
 }
 
-impl Authority {
-    #[must_use]
-    pub const fn of(phase: ScenePhase) -> Self {
+impl EntryLock {
+    pub(super) const fn of(phase: ScenePhase) -> Self {
         match phase {
             ScenePhase::Off
             | ScenePhase::Battle(_)
             | ScenePhase::Approach(_)
             | ScenePhase::Watch(_)
-            | ScenePhase::Released => Self::Recorded,
+            | ScenePhase::Released => Self::Unlocked,
             ScenePhase::BattleLocked => Self::Locked,
         }
     }
@@ -29,14 +28,13 @@ pub struct ControlTurn {
 }
 
 impl ControlTurn {
-    #[must_use]
-    pub const fn under(authority: Authority) -> Self {
-        match authority {
-            Authority::Recorded => Self {
+    pub(super) const fn under(lock: EntryLock) -> Self {
+        match lock {
+            EntryLock::Unlocked => Self {
                 item_controls: ItemControls::Ran,
                 weapons: UpdateMode::CannonAndShots,
             },
-            Authority::Locked => Self {
+            EntryLock::Locked => Self {
                 item_controls: ItemControls::Skipped,
                 weapons: UpdateMode::ShotsOnly,
             },
