@@ -16,7 +16,7 @@ from sm_tools.ci.core.check_replay_transition import (
     validate,
 )
 from sm_tools.ci.shell.check_replay_transition import checked, transition_ledger
-from sm_tools.repository.core.data import BaselineCase, ExpectedOutcome
+from sm_tools.repository.core.data import BaselineCase
 
 TEXT: Final = "movement first 4\nmovement second 0\n"
 DIGEST: Final = sha256(TEXT.encode()).hexdigest()
@@ -78,9 +78,7 @@ def baseline(*, boundary: bool = False) -> FrozenList[BaselineCase]:
         BaselineCase(
             id="movement/case",
             claim="boundary" if boundary else "behaviour",
-            expected=ExpectedOutcome(
-                status="unsupported" if boundary else "pass"
-            ),
+            status="unsupported" if boundary else "pass",
         ),
     ))
 

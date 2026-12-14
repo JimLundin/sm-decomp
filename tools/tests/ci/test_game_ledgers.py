@@ -227,7 +227,7 @@ def test_a_new_literal_fails_on_its_added_line_and_the_ledger_holds_the_rest() -
         f"literal: a.rs:9: `20` in `fn a` is new behaviour: {MOVE}. If the line"
         f" only moved, {REWRITE}"
     )
-    assert literals.findings(now, added, held, held) == (new,)
+    assert literals.findings(now, added, listed=held, at_base=held) == (new,)
 
 
 def test_the_ledger_lowers_with_the_code_and_never_grows() -> None:
@@ -236,8 +236,11 @@ def test_the_ledger_lowers_with_the_code_and_never_grows() -> None:
     at_base = listed(counted("fn a", "20", 1))
     lower = f"literal ledger: a.rs: `fn c` holds 0 `5` and the ledger lists 1: lower it; {REWRITE}"
     only = f"literal ledger: lists `5` 1 times, 0 at the base: the ledger only shrinks; {MOVE}"
-    assert literals.findings(now, NONE, grown, at_base) == (lower, only)
-    assert literals.findings(now, NONE, at_base, at_base) == ()
+    assert literals.findings(now, NONE, listed=grown, at_base=at_base) == (
+        lower,
+        only,
+    )
+    assert literals.findings(now, NONE, listed=at_base, at_base=at_base) == ()
 
 
 def test_the_written_ledger_reads_back_as_its_counts() -> None:
