@@ -37,10 +37,10 @@ pub enum Asked {
 impl Progress {
     pub fn apply(&mut self, rules: &Rules, reports: &[Report]) -> Asked {
         let mut asked = Asked::Nothing;
-        for &report in reports {
-            let Some(capacity) = self.record(rules, report) else {
-                continue;
-            };
+        let requested = reports
+            .iter()
+            .filter_map(|&report| self.record(rules, report));
+        for capacity in requested {
             asked = Asked::FillEnergy(capacity);
         }
         asked
