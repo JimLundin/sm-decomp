@@ -162,18 +162,21 @@ pub fn run<'p, F: Family>(
 
 impl<'p, F: Family> Walk<'p, F> {
     fn from(mut self, mut at: StepIndex, owner: &mut impl Owner<F>) -> Ran<'p, F> {
-        loop {
-            let program = self.program;
-            let first_time = self.reached.insert((at, self.counter));
-            let Some(step) = program.0.get(at.0).filter(|_| first_time) else {
-                return self.ended(None);
-            };
+        while let Some(step) = self.visit(at) {
             match self.take(step, at, owner) {
                 Went::To(next) => at = next,
                 Went::Holds(stands, hold) => return self.holds(stands, hold),
-                Went::Ends => return self.ended(None),
+                Went::Ends => break,
             }
         }
+        self.ended(None)
+    }
+
+    /// Records the step and counter pair, and gives the step only when the program has one there
+    /// and the walk has not reached that pair before.
+    fn visit(&mut self, at: StepIndex) -> Option<&'p Step<F>> {
+        let first_time = self.reached.insert((at, self.counter));
+        self.program.0.get(at.0).filter(|_| first_time)
     }
 
     fn holds(self, stands: At, hold: Frames) -> Ran<'p, F> {
