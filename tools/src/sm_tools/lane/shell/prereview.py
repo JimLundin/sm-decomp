@@ -3,7 +3,7 @@ from functools import partial
 from pathlib import Path
 lazy from collections.abc import Sequence
 
-from std.collections import FrozenList
+from std.collections import FrozenList, FrozenOrderedDict
 from std.result import Err, Ok
 lazy from std.result import Result
 
@@ -26,12 +26,16 @@ def read(*arguments: str, cwd: Path) -> Result[str, str]:
 def doc_lines(untracked: str, *, root: Path, diff: str) -> FrozenList[str]:
     changed = changed_docs(
         diff,
-        {path: (root / path).read_text() for path in untracked.splitlines()},
+        untracked=FrozenOrderedDict(
+            (path, (root / path).read_text()) for path in untracked.splitlines()
+        ),
     )
     return FrozenList(
         finding
         for path, numbers in changed.items()
-        for finding in doc_findings(path, (root / path).read_text(), numbers)
+        for finding in doc_findings(
+            (root / path).read_text(), path=path, numbers=numbers
+        )
     )
 
 
@@ -71,14 +75,13 @@ def top(found: str) -> Path:
 def run(arguments: Sequence[str]) -> int:
     base = next(iter(arguments), "origin/main")
     root = read("rev-parse", "--show-toplevel", cwd=Path.cwd()) >> top
-    match root >> partial(findings, base=base):
-        case Err(reason):
-            print(f"prereview: {reason}", file=sys.stderr)
-            return 2
+    match checked := root >> partial(findings, base=base):
         case Ok(found):
-            for line in reported(found):
-                print(line)
+            _ = sys.stdout.writelines(f"{line}\n" for line in reported(found))
             return finding_status(found)
+        case _:
+            _ = sys.stderr.write(f"prereview: {checked.error}\n")
+            return 2
 
 
 def main() -> int:

@@ -1,16 +1,19 @@
-import argparse
-import shutil
 import sys
-import time
-from dataclasses import dataclass
+from argparse import ArgumentParser
 from functools import partial
+from itertools import accumulate, islice
 from pathlib import Path
+from shutil import rmtree
 from subprocess import CalledProcessError, TimeoutExpired
+from time import sleep
+from typing import Protocol, final
 lazy from collections.abc import Callable, Sequence
 
+from checks.runtime import process
 from checks.runtime.git import resolved
-from checks.runtime.process import run as run_process
-from std.collections import FrozenList
+from std.collections import FrozenList, FrozenOrderedSet
+from std.record import record
+from std.result import Ok
 lazy from checks.runtime.process import ProcessResult
 
 from sm_tools.ci.core.volume import change
@@ -23,6 +26,7 @@ from sm_tools.lane.core.land import (
     RUN_FIELDS,
     SUCCESS,
     VOLUME,
+    Budget,
     LandingError,
     Proof,
     RunListingError,
@@ -45,23 +49,45 @@ from sm_tools.lane.core.worktree import GH_SECONDS
 from sm_tools.lane.shell.github import ci_run
 from sm_tools.lane.shell.scratch import scratch
 from sm_tools.lane.shell.worktree import add, identity, seed_dir, standards
-from sm_tools.shell import process
 from sm_tools.shell.git import git
+from sm_tools.shell.process import streamed, timed
 
 
-@dataclass(frozen=True, slots=True)
-class GitHub:
-    open_pr: Callable[[str], int | None]
-    create_pr: Callable[[str, str, Path], None]
-    pr_head: Callable[[int], str]
-    ci: Callable[[str, str], WorkflowRun | None]
-    comment: Callable[[int, str], None]
-    milestone: Callable[[int], str]
+class GitHub(Protocol):
+    def open_pr(self, branch: str) -> int | None: ...
+
+    def create_pr(
+        self, branch: str, *, title: str, body_file: Path
+    ) -> None: ...
+
+    def pr_head(self, pr: int) -> str: ...
+
+    def ci(self, branch: str, *, head: str) -> WorkflowRun | None: ...
+
+    def comment(self, pr: int, *, body: str) -> None: ...
+
+    def milestone(self, number: int) -> str: ...
+
+
+@final
+@record
+class Revision:
+    worktree: Path
+    base: str
+
+
+type Checks = Callable[[Revision], Proof]
+type Volume = Callable[[Revision], str]
+
+
+def say(text: str, *, end: str = "\n") -> None:
+    _ = sys.stdout.write(f"{text}{end}")
+    _ = sys.stdout.flush()
 
 
 def gh(*arguments: str, timeout: int = GH_SECONDS) -> str:
     try:
-        done = process.timed("gh", *arguments, timeout=timeout)
+        done = timed("gh", *arguments, timeout=timeout)
     except TimeoutExpired as error:
         message = f"gh {' '.join(arguments[:2])} timed out"
         raise LandingError(message) from error
@@ -71,6 +97,7 @@ def gh(*arguments: str, timeout: int = GH_SECONDS) -> str:
     return done.stdout
 
 
+@final
 class Gh:
     @staticmethod
     def open_pr(branch: str) -> int | None:
@@ -87,7 +114,7 @@ class Gh:
         return int(number) if number else None
 
     @staticmethod
-    def create_pr(branch: str, title: str, body_file: Path) -> None:
+    def create_pr(branch: str, *, title: str, body_file: Path) -> None:
         try:
             _ = gh(
                 "pr",
@@ -102,7 +129,7 @@ class Gh:
                 str(body_file),
             )
         except LandingError as error:
-            print(error, flush=True)
+            say(str(error))
 
     @staticmethod
     def pr_head(pr: int) -> str:
@@ -111,7 +138,7 @@ class Gh:
         ).strip()
 
     @staticmethod
-    def ci(branch: str, head: str) -> WorkflowRun | None:
+    def ci(branch: str, *, head: str) -> WorkflowRun | None:
         listing = gh(
             "run",
             "list",
@@ -122,7 +149,7 @@ class Gh:
             "--json",
             RUN_FIELDS,
         )
-        return ci_run(listing, head)
+        return ci_run(listing, head=head)
 
     @staticmethod
     def milestone(number: int) -> str:
@@ -134,7 +161,7 @@ class Gh:
         )
 
     @staticmethod
-    def comment(pr: int, body: str) -> None:
+    def comment(pr: int, *, body: str) -> None:
         _ = gh("pr", "comment", str(pr), "--body", body)
 
 
@@ -147,7 +174,20 @@ def required(result: ProcessResult) -> str:
     return result.stdout.strip()
 
 
-@dataclass(frozen=True, slots=True)
+def output(repo: Path, *arguments: str) -> str:
+    return required(git(str(repo), *arguments))
+
+
+def holds(repo: Path, *arguments: str) -> bool:
+    return git(str(repo), *arguments).returncode == 0
+
+
+def tip(repo: Path, *, ref: str) -> str | None:
+    return resolved(str(repo), revision=ref)
+
+
+@final
+@record
 class Landing:
     repo: Path
     name: str
@@ -155,6 +195,7 @@ class Landing:
     after: str | None
     title: str | None = None
     body_file: Path | None = None
+    scratch_root: Path | None = None
 
     @property
     def branch(self) -> str:
@@ -166,7 +207,7 @@ class Landing:
 
     @property
     def worktree(self) -> Path:
-        return scratch() / "collab" / f"land-{self.name}"
+        return (self.scratch_root or scratch()) / "collab" / f"land-{self.name}"
 
 
 def base(landing: Landing) -> str:
@@ -184,10 +225,10 @@ def start(landing: Landing) -> None:
         try:
             status = add(
                 landing.branch,
-                worktree,
-                base(landing),
-                seed_dir(),
-                landing.repo,
+                path=worktree,
+                base=base(landing),
+                seed=seed_dir(),
+                repo=landing.repo,
             )
         except (OSError, CalledProcessError) as error:
             message = f"could not add the landing worktree {worktree}: {error}"
@@ -200,59 +241,80 @@ def start(landing: Landing) -> None:
         raise LandingError(message, 2)
 
 
-def pick_one(worktree: Path, commit: str, lane: str) -> None:
-    picked = run_process(
-        "git", "cherry-pick", "--ff", commit, cwd=str(worktree)
-    )
-    if picked.returncode == 0:
-        print(f"picked {commit[:9]} {lane}", flush=True)
+def picked_as_user(worktree: Path, *, commit: str) -> bool:
+    done = process.run("git", "cherry-pick", "--ff", commit, cwd=str(worktree))
+    return done.returncode == 0
+
+
+def pick_one(worktree: Path, *, commit: str, lane: str) -> None:
+    if picked_as_user(worktree, commit=commit):
+        say(f"picked {commit[:9]} {lane}")
         return
     unmerged = git(str(worktree), "diff", "--name-only", "--diff-filter=U")
     files = required(unmerged).split()
     if (
         not files
-        and resolved(str(worktree), revision="CHERRY_PICK_HEAD")
-        and git(str(worktree), "diff", "--cached", "--quiet").returncode == 0
+        and tip(worktree, ref="CHERRY_PICK_HEAD")
+        and holds(worktree, "diff", "--cached", "--quiet")
     ):
-        _ = required(git(str(worktree), "cherry-pick", "--skip"))
-        print(
-            f"skipped {commit[:9]} {lane}: main already has its change",
-            flush=True,
-        )
+        _ = output(worktree, "cherry-pick", "--skip")
+        say(f"skipped {commit[:9]} {lane}: main already has its change")
         return
-    raise conflict(commit, lane, files, worktree)
+    raise conflict(commit, lane=lane, files=files, worktree=worktree)
+
+
+@final
+@record
+class Picking:
+    lane: str
+    picked: FrozenOrderedSet[str]
 
 
 def pick(landing: Landing) -> None:
     start(landing)
     worktree = landing.worktree
-    picked = identity(worktree, f"{base(landing)}..HEAD")
-    for lane in landing.lanes:
-        picked |= identity(worktree, f"origin/{lane}..origin/main")
-        revisions = git(
-            str(worktree),
-            "rev-list",
-            "--reverse",
-            "--right-only",
-            "--cherry-pick",
-            f"HEAD...origin/{lane}",
+
+    def picking(previous: Picking, lane: str) -> Picking:
+        return Picking(
+            lane=lane,
+            picked=previous.picked
+            | identity(worktree, revisions=f"origin/{lane}..origin/main"),
         )
-        for commit in required(revisions).split():
-            if identity(worktree, f"{commit}^!") <= picked:
-                continue
-            pick_one(worktree, commit, lane)
+
+    first = Picking(
+        lane="", picked=identity(worktree, revisions=f"{base(landing)}..HEAD")
+    )
+    for step in islice(
+        accumulate(landing.lanes, picking, initial=first), 1, None
+    ):
+        pick_lane(worktree, step=step)
 
 
-def prove(landing: Landing, commands: Sequence[Sequence[str]]) -> str:
+def pick_lane(worktree: Path, *, step: Picking) -> None:
+    revisions = output(
+        worktree,
+        "rev-list",
+        "--reverse",
+        "--right-only",
+        "--cherry-pick",
+        f"HEAD...origin/{step.lane}",
+    )
+    for commit in revisions.split():
+        if identity(worktree, revisions=f"{commit}^!") <= step.picked:
+            continue
+        pick_one(worktree, commit=commit, lane=step.lane)
+
+
+def prove(landing: Landing, *, commands: Sequence[Sequence[str]]) -> str:
     for command in commands:
-        status = process.streamed(*command, cwd=str(landing.worktree))
+        status = streamed(*command, cwd=str(landing.worktree))
         if status != 0:
             raise LandingError(failed_check(command, status))
     return required(git(str(landing.worktree), "rev-parse", "HEAD"))
 
 
-def engine_volume(worktree: Path, landing_base: str) -> str:
-    done = run_process(*VOLUME, landing_base, cwd=str(worktree))
+def engine_volume(revision: Revision) -> str:
+    done = process.run(*VOLUME, revision.base, cwd=str(revision.worktree))
     if done.returncode != 0:
         message = f"{' '.join(VOLUME)} failed with status {done.returncode}: {done.stderr.strip()}"
         raise LandingError(message)
@@ -268,65 +330,94 @@ def body_text(body_file: Path) -> str:
 
 
 def engine_change(
-    landing: Landing, volume: Callable[[Path, str], str], revision: str
+    landing: Landing, *, volume: Volume, revision: str
 ) -> tuple[str, int]:
-    measured = volume(landing.worktree, revision)
+    measured = volume(Revision(worktree=landing.worktree, base=revision))
     grown = change(measured)
     if grown is None:
-        print(measured, end="", flush=True)
+        say(measured, end="")
         raise unmeasured(revision)
     return measured, grown
 
 
-def hold_budget(
-    landing: Landing,
-    github: GitHub,
-    volume: Callable[[Path, str], str],
-    own: int,
-) -> None:
+def milestone_budget(number: int, *, github: GitHub) -> Budget:
+    match found := budget(number, description=github.milestone(number)):
+        case Ok(plan):
+            return plan
+        case _:
+            raise found.error
+
+
+def budget_refusal(
+    landing: Landing, *, github: GitHub, volume: Volume, own: int
+) -> LandingError | None:
     if landing.body_file is None:
         message = "no --body-file, so no milestone to measure against"
         raise LandingError(message)
-    match named_milestone(body_text(landing.body_file)):
-        case None:
-            refused = unbudgeted(own)
-        case number:
-            plan = budget(number, github.milestone(number))
-            _, running = engine_change(landing, volume, plan.start)
-            print(standing(plan, running, own), flush=True)
-            refused = over_budget(plan, running, own)
+    match named := named_milestone(body_text(landing.body_file)):
+        case Ok(number) if number is not None:
+            plan = milestone_budget(number, github=github)
+            return running_refusal(landing, plan=plan, volume=volume, own=own)
+        case Ok():
+            return unbudgeted(own)
+        case _:
+            raise named.error
+
+
+def running_refusal(
+    landing: Landing, *, plan: Budget, volume: Volume, own: int
+) -> LandingError | None:
+    _, running = engine_change(landing, volume=volume, revision=plan.start)
+    say(standing(plan, running=running, own=own))
+    return over_budget(plan, running=running, own=own)
+
+
+def hold_budget(
+    landing: Landing, *, github: GitHub, volume: Volume, own: int
+) -> None:
+    refused = budget_refusal(landing, github=github, volume=volume, own=own)
     if refused is not None:
         raise refused
 
 
-def measure(
-    landing: Landing, github: GitHub, volume: Callable[[Path, str], str]
-) -> None:
-    measured, own = engine_change(landing, volume, base(landing))
-    print(measured, end="", flush=True)
+def dry_run_refusal(landing: Landing, *, refused: LandingError) -> None:
+    if landing.body is not None:
+        raise refused
+    say(f"dry run: {refused}")
+
+
+def measure(landing: Landing, *, github: GitHub, volume: Volume) -> None:
+    measured, own = engine_change(
+        landing, volume=volume, revision=base(landing)
+    )
+    say(measured, end="")
     try:
-        hold_budget(landing, github, volume, own)
+        hold_budget(landing, github=github, volume=volume, own=own)
     except LandingError as refused:
-        if landing.body is not None:
-            raise
-        print(f"dry run: {refused}", flush=True)
+        return dry_run_refusal(landing, refused=refused)
 
 
 def open_pr(
-    github: GitHub, landing: Landing, body_file: Path, wait: Callable[[], None]
+    landing: Landing,
+    *,
+    github: GitHub,
+    body_file: Path,
+    wait: Callable[[], None],
 ) -> int:
     for _ in range(PR_TRIES):
         pr = github.open_pr(landing.branch)
         if pr is not None:
             return pr
-        github.create_pr(landing.branch, landing.title or "", body_file)
+        github.create_pr(
+            landing.branch, title=landing.title or "", body_file=body_file
+        )
         wait()
     message = f"no PR for {landing.branch} after {PR_TRIES} tries"
     raise LandingError(message)
 
 
 def ci_now(
-    landing: Landing, github: GitHub, pr: int, head: str
+    landing: Landing, *, github: GitHub, pr: int, head: str
 ) -> WorkflowRun | None:
     _ = required(git(str(landing.repo), "fetch", "-q", "origin"))
     if (
@@ -339,30 +430,30 @@ def ci_now(
             "origin/main",
         ).returncode
     ):
-        print(f"#{pr} waits for {landing.after[:9]} to land", flush=True)
+        say(f"#{pr} waits for {landing.after[:9]} to land")
         return None
     if github.pr_head(pr) != head:
-        print(f"#{pr} waits for GitHub to show {head[:9]}", flush=True)
+        say(f"#{pr} waits for GitHub to show {head[:9]}")
         return None
-    run = github.ci(landing.branch, head)
+    run = github.ci(landing.branch, head=head)
     state = run.conclusion if run and run.status == "completed" else PENDING
-    print(f"#{pr} {head[:9]} ci={state}", flush=True)
+    say(f"#{pr} {head[:9]} ci={state}")
     return run
 
 
 def polled_ci(
-    landing: Landing, github: GitHub, pr: int, head: str
+    landing: Landing, *, github: GitHub, pr: int, head: str
 ) -> WorkflowRun | None:
     try:
-        return ci_now(landing, github, pr, head)
+        return ci_now(landing, github=github, pr=pr, head=head)
     except RunListingError:
         raise
     except LandingError as error:
-        print(f"#{pr} is not ready: {error}", flush=True)
+        say(f"#{pr} is not ready: {error}")
         return None
 
 
-def finished(run: WorkflowRun, head: str) -> None:
+def finished(run: WorkflowRun, *, head: str) -> None:
     if run.conclusion != SUCCESS:
         message = (
             f"the CI run on {head[:9]} ended {run.conclusion}; read its log"
@@ -372,78 +463,79 @@ def finished(run: WorkflowRun, head: str) -> None:
 
 def wait_for_ci(
     landing: Landing,
+    *,
     github: GitHub,
     pr: int,
     head: str,
     wait: Callable[[], None],
 ) -> None:
     for _ in range(POLLS):
-        run = polled_ci(landing, github, pr, head)
+        run = polled_ci(landing, github=github, pr=pr, head=head)
         if run and run.status == "completed" and run.conclusion != PENDING:
-            finished(run, head)
+            finished(run, head=head)
             return
         wait()
     message = f"#{pr} timed out"
     raise LandingError(message, 5)
 
 
-def remove_worktree(repo: Path, path: Path) -> None:
-    shutil.rmtree(path / "target", ignore_errors=True)
-    _ = required(git(str(repo), "worktree", "remove", "--force", str(path)))
-    _ = required(git(str(repo), "worktree", "prune"))
+def remove_worktree(repo: Path, *, path: Path) -> None:
+    rmtree(path / "target", ignore_errors=True)
+    _ = output(repo, "worktree", "remove", "--force", str(path))
+    _ = output(repo, "worktree", "prune")
 
 
 def clean_local(
-    repo: Path, branch: str, path: Path | None, target: str, *, dry_run: bool
+    repo: Path, *, branch: str, path: Path | None, target: str, dry_run: bool
 ) -> bool:
-    local = resolved(str(repo), revision=f"refs/heads/{branch}")
+    local = tip(repo, ref=f"refs/heads/{branch}")
+    if local and on(output(repo, "cherry", target, local)):
+        return remove_local(
+            repo, branch=branch, path=path, local=local, dry_run=dry_run
+        )
     if local:
-        cherry = git(str(repo), "cherry", target, local)
-        if on(required(cherry)):
-            return remove_local(repo, branch, path, local, dry_run=dry_run)
-        print(f"kept {branch}: {local[:9]} is not on main", flush=True)
+        say(f"kept {branch}: {local[:9]} is not on main")
     return True
 
 
 def remove_local(
-    repo: Path, branch: str, path: Path | None, local: str, *, dry_run: bool
+    repo: Path, *, branch: str, path: Path | None, local: str, dry_run: bool
 ) -> bool:
     verb = "would remove" if dry_run else "removed"
-    reason = None
-    if path:
-        status = git(
-            str(path),
-            "status",
-            "--porcelain",
-            "--ignored=matching",
-            "--untracked-files=all",
+    if reason := (
+        held(
+            output(
+                path,
+                "status",
+                "--porcelain",
+                "--ignored=matching",
+                "--untracked-files=all",
+            )
         )
-        reason = held(required(status))
-    if reason:
-        print(f"kept {path}: {reason}", flush=True)
+        if path
+        else None
+    ):
+        say(f"kept {path}: {reason}")
         return False
     if path:
         if not dry_run:
-            remove_worktree(repo, path)
-        print(f"{verb} worktree {path}", flush=True)
+            remove_worktree(repo, path=path)
+        say(f"{verb} worktree {path}")
     if not dry_run:
-        _ = required(
-            git(str(repo), "update-ref", "-d", f"refs/heads/{branch}", local)
-        )
-    print(f"{verb} {branch} at {local[:9]}", flush=True)
+        _ = output(repo, "update-ref", "-d", f"refs/heads/{branch}", local)
+    say(f"{verb} {branch} at {local[:9]}")
     return True
 
 
 def clean_remote(
-    repo: Path, branch: str, target: str, *, dry_run: bool
+    repo: Path, *, branch: str, target: str, dry_run: bool
 ) -> None:
     verb = "would remove" if dry_run else "removed"
-    remote = resolved(str(repo), revision=f"refs/remotes/origin/{branch}")
+    remote = tip(repo, ref=f"refs/remotes/origin/{branch}")
     if not remote:
         return
-    cherry = git(str(repo), "cherry", target, remote)
-    if not on(required(cherry)):
-        print(f"kept origin/{branch}: {remote[:9]} is not on main", flush=True)
+    if not on(output(repo, "cherry", target, remote)):
+        say(f"kept origin/{branch}: {remote[:9]} is not on main")
         return
     if not dry_run:
         pushed = git(
@@ -456,104 +548,98 @@ def clean_remote(
             branch,
         )
         _ = required(pushed)
-    print(f"{verb} origin/{branch} at {remote[:9]}", flush=True)
+    say(f"{verb} origin/{branch} at {remote[:9]}")
 
 
-def clean(landing: Landing, target: str, *, dry_run: bool) -> None:
+def clean(landing: Landing, *, target: str, dry_run: bool) -> None:
     repo = landing.repo
     listed = git(str(repo), "worktree", "list", "--porcelain")
     checkouts = worktrees(required(listed))
     for branch in (*landing.lanes, landing.branch):
         path = checkouts.get(branch)
         if clean_local(
-            repo, branch, Path(path) if path else None, target, dry_run=dry_run
+            repo,
+            branch=branch,
+            path=Path(path) if path else None,
+            target=target,
+            dry_run=dry_run,
         ):
-            clean_remote(repo, branch, target, dry_run=dry_run)
+            clean_remote(repo, branch=branch, target=target, dry_run=dry_run)
 
 
 def merge(
     landing: Landing,
+    *,
     github: GitHub,
     head: str,
     body_file: Path,
     wait: Callable[[], None],
 ) -> None:
-    pushed = git(
-        str(landing.worktree), "push", "-q", "-u", "origin", landing.branch
-    )
-    _ = required(pushed)
-    pr = open_pr(github, landing, body_file, wait)
-    print(f"#{pr} opened for {landing.branch}", flush=True)
-    wait_for_ci(landing, github, pr, head, wait)
-    if git(
-        str(landing.repo), "merge-base", "--is-ancestor", "origin/main", head
-    ).returncode:
+    _ = output(landing.worktree, "push", "-q", "-u", "origin", landing.branch)
+    pr = open_pr(landing, github=github, body_file=body_file, wait=wait)
+    say(f"#{pr} opened for {landing.branch}")
+    wait_for_ci(landing, github=github, pr=pr, head=head, wait=wait)
+    if not holds(
+        landing.repo, "merge-base", "--is-ancestor", "origin/main", head
+    ):
         message = "main moved; land again under a new name on the new main"
         raise LandingError(message, 3)
-    landed = git(
-        str(landing.repo), "push", "-q", "origin", f"{head}:refs/heads/main"
-    )
-    _ = required(landed)
-    print(f"landed #{pr} at {head[:9]}", flush=True)
+    _ = output(landing.repo, "push", "-q", "origin", f"{head}:refs/heads/main")
+    say(f"landed #{pr} at {head[:9]}")
     try:
-        github.comment(pr, landed_comment(LIBRARIAN_OUTCOMES, head))
+        github.comment(pr, body=landed_comment(LIBRARIAN_OUTCOMES, head=head))
     except LandingError as error:
-        print(f"could not comment on #{pr}: {error}", flush=True)
+        say(f"could not comment on #{pr}: {error}")
 
 
 def land(
     landing: Landing,
+    *,
     github: GitHub,
-    checks: Callable[[Path, str], Proof],
+    checks: Checks,
     wait: Callable[[], None],
-    volume: Callable[[Path, str], str],
+    volume: Volume,
 ) -> None:
-    _ = required(git(str(landing.repo), "fetch", "-q", "origin"))
-    pushed = resolved(
-        str(landing.repo), revision=f"refs/remotes/origin/{landing.branch}"
-    )
-    if (
-        pushed
-        and git(
-            str(landing.repo),
-            "merge-base",
-            "--is-ancestor",
-            pushed,
-            "origin/main",
-        ).returncode
-        == 0
+    _ = output(landing.repo, "fetch", "-q", "origin")
+    pushed = tip(landing.repo, ref=f"refs/remotes/origin/{landing.branch}")
+    if pushed and holds(
+        landing.repo, "merge-base", "--is-ancestor", pushed, "origin/main"
     ):
-        print(f"{landing.branch} at {pushed[:9]} is on main", flush=True)
-        clean(landing, "origin/main", dry_run=landing.title is None)
+        say(f"{landing.branch} at {pushed[:9]} is on main")
+        clean(landing, target="origin/main", dry_run=landing.title is None)
         return
     pick(landing)
-    measure(landing, github, volume)
-    proof = checks(landing.worktree, base(landing))
-    head = prove(landing, proof.commands)
-    print(f"CHECKED {head[:9]} {landing.branch}", flush=True)
+    measure(landing, github=github, volume=volume)
+    proof = checks(Revision(worktree=landing.worktree, base=base(landing)))
+    head = prove(landing, commands=proof.commands)
+    say(f"CHECKED {head[:9]} {landing.branch}")
     match landing.body:
         case None:
             planned = f"push {landing.branch} at {head[:9]}"
-            print(
-                f"dry run: would {planned}, open its PR and land it", flush=True
-            )
-            clean(landing, head, dry_run=True)
+            say(f"dry run: would {planned}, open its PR and land it")
+            clean(landing, target=head, dry_run=True)
         case body_file:
-            merge(landing, github, head, body_file, wait)
-            clean(landing, head, dry_run=False)
+            merge(
+                landing,
+                github=github,
+                head=head,
+                body_file=body_file,
+                wait=wait,
+            )
+            clean(landing, target=head, dry_run=False)
 
 
-def checks_in(worktree: Path, landing_base: str, *, dry_run: bool) -> Proof:
-    match standards(worktree):
+def checks_in(revision: Revision, *, dry_run: bool) -> Proof:
+    match standards(revision.worktree):
         case Path() as full:
-            return proving(str(full), landing_base, dry_run=dry_run)
+            return proving(str(full), revision.base, dry_run=dry_run)
         case None:
             message = "no standards checkout to run the checks with"
             raise LandingError(message)
 
 
-def parser() -> argparse.ArgumentParser:
-    parsing = argparse.ArgumentParser(
+def parser() -> ArgumentParser:
+    parsing = ArgumentParser(
         prog="lane land", description="Land reviewed lanes on main."
     )
     _ = parsing.add_argument("name", help="the landing branch is land/NAME")
@@ -578,10 +664,11 @@ def parser() -> argparse.ArgumentParser:
 
 
 def wait_a_poll() -> None:
-    time.sleep(POLL_SECONDS)
+    sleep(POLL_SECONDS)
 
 
-class Arguments(argparse.Namespace):
+@final
+class Arguments:
     name: str = ""
     lanes: Sequence[str] = ()
     after: str | None = None
@@ -604,20 +691,23 @@ def run(arguments: Sequence[str]) -> int:
     repo = Path(required(common)).parent
     title = None if parsed.dry_run else parsed.title
     landing = Landing(
-        repo,
-        parsed.name,
-        FrozenList(parsed.lanes),
-        parsed.after,
-        title,
-        parsed.body_file,
-    )
-    github = GitHub(
-        Gh.open_pr, Gh.create_pr, Gh.pr_head, Gh.ci, Gh.comment, Gh.milestone
+        repo=repo,
+        name=parsed.name,
+        lanes=FrozenList(parsed.lanes),
+        after=parsed.after,
+        title=title,
+        body_file=parsed.body_file,
     )
     try:
         checking = partial(checks_in, dry_run=parsed.dry_run)
-        land(landing, github, checking, wait_a_poll, engine_volume)
+        land(
+            landing,
+            github=Gh(),
+            checks=checking,
+            wait=wait_a_poll,
+            volume=engine_volume,
+        )
     except LandingError as error:
-        print(error, file=sys.stderr)
+        _ = sys.stderr.write(f"{error}\n")
         return error.code
     return 0
