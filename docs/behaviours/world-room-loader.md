@@ -2,8 +2,7 @@
 
 Mechanisms: render::palette, types::room_cell
 
-Vectors: [room loads](../../scenarios/vectors/world-room-loader.toml) and
-[room haze](../../scenarios/vectors/world-room-loader-haze.toml).
+Vectors: [world-room-loader.toml](../../scenarios/vectors/world-room-loader.toml).
 
 ## Header
 
