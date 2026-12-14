@@ -1504,7 +1504,9 @@ before = '''        let control = room
         let (input, eligible) = owners.cannon.inputs(
             &room.actor,
             pad,
-            owners.entry.controls[Control::Shoot],
+            owners
+                .cannon
+                .last_movie_press(owners.entry.controls[Control::Shoot])?,
             mode,
             &content.missiles,
         )?;
@@ -1541,7 +1543,9 @@ after = '''        let control = player::intro_turns::ControlTurn::under(
         let (input, eligible) = owners.cannon.inputs(
             &room.actor,
             pad,
-            owners.entry.controls[Control::Shoot],
+            owners
+                .cannon
+                .last_movie_press(owners.entry.controls[Control::Shoot])?,
             mode,
             &content.missiles,
         )?;

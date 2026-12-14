@@ -146,7 +146,9 @@ impl Battle {
         let (input, eligible) = owners.cannon.inputs(
             &room.actor,
             pad,
-            owners.entry.controls[Control::Shoot],
+            owners
+                .cannon
+                .last_movie_press(owners.entry.controls[Control::Shoot])?,
             mode,
             &content.missiles,
         )?;

@@ -3,8 +3,7 @@ use super::{ActorsContent, intro_actor::TurnOwners};
 use crate::production::playback::{self, Playback};
 use player::movement::{Choice, Moment, UnknownPose};
 use scenes::intro::DiscoveryReply;
-use types::playback::ScenePhase;
-use types::save_files::Control;
+use types::playback::{PadAction, ScenePhase};
 use types::supplies::Ammo;
 use types::{Item, Pair, Parity, Parts, Set};
 
@@ -96,15 +95,23 @@ impl DiscoveryRoom {
                     playback::WholeX(room.actor.samus.movement.position.x.pixel().0),
                     playback::CrossfadeCount(dissolve),
                 );
-                let sample = turn.pad.ok_or(Fault::IntroControls)?.current;
+                let sample = turn.pad.ok_or(Fault::IntroControls)?;
                 let pad = rooms::DemoPad {
-                    held: playback::buttons(sample.held),
-                    pressed: playback::buttons(sample.pressed),
+                    held: playback::buttons(sample.current.held),
+                    pressed: playback::buttons(sample.current.pressed),
                 };
+                let previous_new_press = sample.previous.pressed[PadAction::Fire];
                 match (turn.authority, turn.handoff, closes) {
                     (playback::Authority::Releasing, Some(playback::Handoff::Release), true) => {
-                        let (actor, proposal) =
-                            release(&room.actor, owners, phase, pad, motion, content)?;
+                        let (actor, proposal) = release(
+                            &room.actor,
+                            owners,
+                            phase,
+                            pad,
+                            previous_new_press,
+                            motion,
+                            content,
+                        )?;
                         room.actor = actor;
                         self.pending_pose = proposal;
                     }
@@ -120,7 +127,7 @@ impl DiscoveryRoom {
                         let (input, eligible) = owners.cannon.inputs(
                             &room.actor,
                             pad,
-                            owners.entry.controls[Control::Shoot],
+                            previous_new_press,
                             control.weapons,
                             &content.missiles,
                         )?;
@@ -173,6 +180,7 @@ fn release(
     owners: &mut TurnOwners<'_>,
     phase: ScenePhase,
     pad: rooms::DemoPad,
+    previous_new_press: bool,
     motion: &rooms::Motion<'_>,
     content: &ActorsContent,
 ) -> Result<(rooms::Actor, Option<Choice>), Fault> {
@@ -184,7 +192,7 @@ fn release(
     let (input, eligible) = owners.cannon.inputs(
         &actor,
         pad,
-        owners.entry.controls[Control::Shoot],
+        previous_new_press,
         control.weapons,
         &content.missiles,
     )?;
