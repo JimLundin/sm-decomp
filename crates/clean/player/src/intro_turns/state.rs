@@ -3,7 +3,7 @@ use types::playback::ScenePhase;
 use types::serde::{Deserialize, Serialize};
 use types::{Position, Radius};
 
-use crate::intro_turns::control::{Authority, ControlTurn};
+use crate::intro_turns::control::{ControlTurn, EntryLock};
 
 pub trait PoseBodies {
     fn radius(&self, pose: Pose) -> Option<Radius>;
@@ -55,13 +55,13 @@ impl IntroTurnsState {
         entry_pose: Pose,
         bodies: &impl PoseBodies,
     ) -> Result<ControlTurn, MissingBody> {
-        let authority = Authority::of(phase);
-        if authority == Authority::Recorded {
+        let lock = EntryLock::of(phase);
+        if lock == EntryLock::Unlocked {
             self.radius = bodies
                 .radius(entry_pose)
                 .ok_or(MissingBody { pose: entry_pose })?;
         }
-        Ok(ControlTurn::under(authority))
+        Ok(ControlTurn::under(lock))
     }
 
     pub const fn resolve_choice(&mut self, resolved: Option<Pose>) {
