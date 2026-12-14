@@ -73,10 +73,7 @@ impl TryFrom<Vec<SpriteLayer>> for SpriteFrameOrder {
     type Error = &'static str;
 
     fn try_from(layers: Vec<SpriteLayer>) -> Result<Self, Self::Error> {
-        let Some(order) = Self::new(layers) else {
-            return Err("a frame's order names each layer at most once");
-        };
-        Ok(order)
+        Self::new(layers).ok_or("a frame's order names each layer at most once")
     }
 }
 

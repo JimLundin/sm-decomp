@@ -132,9 +132,7 @@ impl ColourEffect {
             return Err(BrokenContent::PastTheLastColour);
         }
         let mut samples = samples.into_iter();
-        let Some(first_sample) = samples.next() else {
-            return Err(BrokenContent::NoSamples);
-        };
+        let first_sample = samples.next().ok_or(BrokenContent::NoSamples)?;
         Ok(Self {
             first_colour,
             first_sample,

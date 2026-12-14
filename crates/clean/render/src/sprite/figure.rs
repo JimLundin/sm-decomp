@@ -76,10 +76,7 @@ impl TryFrom<Vec<SpritePiece>> for SpriteFigure {
     type Error = &'static str;
 
     fn try_from(pieces: Vec<SpritePiece>) -> Result<Self, Self::Error> {
-        let Some(figure) = Self::new(pieces) else {
-            return Err("a figure holds at most 65,535 pieces");
-        };
-        Ok(figure)
+        Self::new(pieces).ok_or("a figure holds at most 65,535 pieces")
     }
 }
 
