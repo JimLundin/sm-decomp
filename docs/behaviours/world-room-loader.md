@@ -189,9 +189,8 @@ load cues it hands the loader), the new game's
 room start in `crates/game/src/production/played/start.rs` (the station start, through
 `room_loading::start`), and the load choices in `crates/game/src/production/played/room_video.rs`,
 `room_bg1.rs`, `room_tiles.rs` and `room_palette.rs`. Their byte work (uploads, tilemap words,
-scroll registers) stays game's encoder. Production builds no Landing Site room:
-The haze row replaces the room setup's presence and colour selection in
-`crates/game/src/production/shaft_entry.rs` (`State::fetched`).
+scroll registers) stays game's encoder. The haze row replaces the room setup's presence and
+colour selection in `crates/game/src/production/shaft_entry.rs` (`State::fetched`).
 `crates/game/src/production/played/landing_site.rs` runs only the landing load's preface
 (world-landing-load), so the `LandingSite` start replaces no game code.
 
@@ -534,7 +533,7 @@ Listed alphabetically: the order is §3's and §6's.
   place a blue haze [RL-haze-blue, RL-haze-sealed].
 - The same load with Ceres Ridley defeated → place a red haze [RL-haze-red, RL-haze-unsealed].
 - A play load whose version supplies no Ceres haze → place none, regardless of progress
-  [RL-haze-none, RL-haze-none-defeated].
+  [RL-haze-none, RL-haze-none-defeated, RL-haze-seal-only].
 - The room's haze is part of its setup on the load's turn and independent of whether its setup
   seals the door. [Ceres haze](world-haze.md) takes the chosen colour and runs its fade.
 - The shaft's setup run by a passage → its first block-script turn is the blocks' run the
