@@ -348,10 +348,7 @@ fn impact_has_no_trail_selector_and_pose_dress_conflicts_are_refused() {
 }
 
 fn rom() -> Option<Rom> {
-    let path = std::env::var_os("SM_ROM").map_or_else(
-        || std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../rom/sm.smc"),
-        std::path::PathBuf::from,
-    );
+    let path = crate::rom::test_rom_path();
     if !path.exists() {
         return None;
     }
@@ -423,7 +420,10 @@ fn check_clips(rom: Lorom<'_>, imported: &Imported, descriptor: u16) {
                 0,
                 0,
             ];
-            let observed = if places.id == ClipId::Impact { 6 } else { 8 };
+            let observed = match places.id {
+                ClipId::Impact => 6,
+                ClipId::Flight(_) => 8,
+            };
             assert!(
                 source[..observed] == rebuilt[..observed],
                 "clip frame reconstruction"
@@ -434,23 +434,7 @@ fn check_clips(rom: Lorom<'_>, imported: &Imported, descriptor: u16) {
                 places.id,
             );
         }
-        match clip.end {
-            ClipEnd::Remove => assert!(
-                source_word(rom, 0x93, places.end).unwrap() == 0x822f,
-                "remove ending"
-            ),
-            ClipEnd::RepeatFrom(from) => {
-                assert!(
-                    source_word(rom, 0x93, places.end).unwrap() == 0x8239,
-                    "repeat ending"
-                );
-                assert!(
-                    source_word(rom, 0x93, advance(places.end, 2).unwrap()).unwrap()
-                        == places.frames[usize::from(from.0)],
-                    "repeat target"
-                );
-            }
-        }
+        check_clip_end(rom, clip.end, places);
     }
 }
 
@@ -493,6 +477,26 @@ fn check_trail(rom: Lorom<'_>, trail: TrailAppearance, id: ClipId) {
     }
 }
 
+fn check_clip_end(rom: Lorom<'_>, ending: ClipEnd, places: &ClipPlaces) {
+    match ending {
+        ClipEnd::Remove => assert!(
+            source_word(rom, 0x93, places.end).unwrap() == 0x822f,
+            "remove ending"
+        ),
+        ClipEnd::RepeatFrom(from) => {
+            assert!(
+                source_word(rom, 0x93, places.end).unwrap() == 0x8239,
+                "repeat ending"
+            );
+            assert!(
+                source_word(rom, 0x93, advance(places.end, 2).unwrap()).unwrap()
+                    == places.frames[usize::from(from.0)],
+                "repeat target"
+            );
+        }
+    }
+}
+
 fn check_muzzles(rom: Lorom<'_>, content: &Content) {
     for entry in &map::MAP {
         let muzzle = content.muzzle(entry.key).unwrap();
@@ -506,27 +510,34 @@ fn check_muzzles(rom: Lorom<'_>, content: &Content) {
             .unwrap();
         assert!(muzzle.aim == muzzle_aim(source[3]).unwrap(), "pose aim");
         assert!(muzzle.lift == source[4], "unsigned pose lift");
-        for (index, heading) in FLIGHT_HEADINGS.iter().copied().enumerate() {
-            let offset = u16::try_from(index.checked_mul(2).unwrap()).unwrap();
-            for (actual, x, y) in [
-                (muzzle.stationary.get(heading), 0xc204, 0xc218),
-                (muzzle.moving.get(heading), 0xc22c, 0xc240),
-            ] {
-                assert!(
-                    actual.x.to_le_bytes()
-                        == source_word(rom, 0x90, advance(x, offset).unwrap())
-                            .unwrap()
-                            .to_le_bytes(),
-                    "muzzle x"
-                );
-                assert!(
-                    actual.y.to_le_bytes()
-                        == source_word(rom, 0x90, advance(y, offset).unwrap())
-                            .unwrap()
-                            .to_le_bytes(),
-                    "muzzle y"
-                );
-            }
+        let samples = FLIGHT_HEADINGS
+            .iter()
+            .copied()
+            .enumerate()
+            .flat_map(|(index, heading)| {
+                let offset = u16::try_from(index.checked_mul(2).unwrap()).unwrap();
+                [
+                    (muzzle.stationary.get(heading), 0xc204, 0xc218),
+                    (muzzle.moving.get(heading), 0xc22c, 0xc240),
+                ]
+                .into_iter()
+                .map(move |(actual, x, y)| (actual, x, y, offset))
+            });
+        for (actual, x, y, offset) in samples {
+            assert!(
+                actual.x.to_le_bytes()
+                    == source_word(rom, 0x90, advance(x, offset).unwrap())
+                        .unwrap()
+                        .to_le_bytes(),
+                "muzzle x"
+            );
+            assert!(
+                actual.y.to_le_bytes()
+                    == source_word(rom, 0x90, advance(y, offset).unwrap())
+                        .unwrap()
+                        .to_le_bytes(),
+                "muzzle y"
+            );
         }
     }
 }

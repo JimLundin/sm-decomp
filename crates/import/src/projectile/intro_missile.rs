@@ -47,12 +47,10 @@ fn exhaust(read: Reader<'_>) -> Result<Vec<ExhaustFrame>, Refused> {
     let mut frames = Vec::new();
     let mut pointer = Place::new(TRAIL_CODE, EXHAUST);
     for _ in 0..EXHAUST_FRAME_LIMIT {
-        let Some(hold) = NonZeroU16::new(read.word(pointer)?) else {
-            return if frames.is_empty() {
-                Err(read.refused(Why::Layout))
-            } else {
-                Ok(frames)
-            };
+        let hold = match NonZeroU16::new(read.word(pointer)?) {
+            Some(hold) => hold,
+            None if frames.is_empty() => return Err(read.refused(Why::Layout)),
+            None => return Ok(frames),
         };
         if hold.get() > i16::MAX.unsigned_abs() {
             return Err(read.refused(Why::Layout));

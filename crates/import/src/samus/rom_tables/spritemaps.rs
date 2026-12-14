@@ -1,5 +1,5 @@
 use super::POSE_COUNT;
-use super::records::spritemap::{PositionOffsets, SamusSpritemaps, SpritemapIndex};
+use super::records::spritemap::{PoseHalves, PositionOffsets, SamusSpritemaps, SpritemapIndex};
 use crate::reader::{Reader, Refused};
 use crate::rom::{Lorom, RomAddress};
 
@@ -38,9 +38,10 @@ pub(in crate::samus) fn load(rom: Lorom<'_>) -> Result<SamusSpritemaps, Refused>
     let pointers = raw
         .iter()
         .map(|&pointer| {
-            (pointer != 0)
-                .then(|| targets.binary_search(&pointer).ok())
-                .flatten()
+            if pointer == 0 {
+                return None;
+            }
+            targets.binary_search(&pointer).ok()
         })
         .collect();
     let offsets = PositionOffsets {
@@ -56,7 +57,12 @@ pub(in crate::samus) fn load(rom: Lorom<'_>) -> Result<SamusSpritemaps, Refused>
             .array(DRAINED_OFFSETS)?
             .map(|byte: u8| i8::from_le_bytes([byte])),
     };
-    Ok(SamusSpritemaps::new(top, bottom, pointers, maps, offsets))
+    Ok(SamusSpritemaps::new(
+        PoseHalves { top, bottom },
+        pointers,
+        maps,
+        offsets,
+    ))
 }
 
 #[cfg(test)]

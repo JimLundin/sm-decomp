@@ -78,12 +78,10 @@ pub fn import(rom: Lorom<'_>) -> Result<Imported, Refused> {
             stationary: stationary.clone(),
             moving: moving.clone(),
         };
-        if let Some(existing) = muzzles.iter().find(|existing| existing.pose == entry.key) {
-            if existing != &muzzle {
-                return Err(read.refused(Why::Layout));
-            }
-        } else {
-            muzzles.push(muzzle);
+        match muzzles.iter().find(|existing| existing.pose == entry.key) {
+            Some(existing) if existing != &muzzle => return Err(read.refused(Why::Layout)),
+            Some(_) => {}
+            None => muzzles.push(muzzle),
         }
     }
     let (sheet, picture_places) = pools.sheet.finish();
@@ -217,6 +215,17 @@ struct Pools<'a> {
     trails: Vec<TrailAppearance>,
 }
 
+fn repeat_from(read: Reader<'_>, at: Place, starts: &[u16]) -> Result<ClipEnd, Refused> {
+    let target = read.word(read.advance(at, 2)?)?;
+    let index = starts
+        .iter()
+        .position(|&place| place == target)
+        .ok_or_else(|| read.refused(Why::Unknown))?;
+    Ok(ClipEnd::RepeatFrom(FrameNumber(
+        u16::try_from(index).map_err(|_| read.refused(Why::Range))?,
+    )))
+}
+
 impl<'a> Pools<'a> {
     fn new(read: Reader<'a>) -> Self {
         Self {
@@ -234,10 +243,8 @@ impl<'a> Pools<'a> {
     ) -> Result<TrailAppearanceId, Refused> {
         let appearance = match id {
             ClipId::Impact => TrailAppearance::Inactive,
+            ClipId::Flight(_) if selector != 0 => return Err(read.refused(Why::Unknown)),
             ClipId::Flight(heading) => {
-                if selector != 0 {
-                    return Err(read.refused(Why::Unknown));
-                }
                 let table = Place::new(0x9b, read.word(Place::new(0x9b, 0xa4b3))?);
                 let offset = usize::from(direction_code(heading).wrapping_mul(2));
                 let pointer = read.word(read.advance(table, offset)?)?;
@@ -294,16 +301,7 @@ impl<'a> Pools<'a> {
             let at = list.place();
             let frame = match list.entry()? {
                 Entry::Control(0x822f) => break ClipEnd::Remove,
-                Entry::Control(0x8239) => {
-                    let target = read.word(read.advance(at, 2)?)?;
-                    let index = starts
-                        .iter()
-                        .position(|&place| place == target)
-                        .ok_or_else(|| read.refused(Why::Unknown))?;
-                    break ClipEnd::RepeatFrom(FrameNumber(
-                        u16::try_from(index).map_err(|_| read.refused(Why::Range))?,
-                    ));
-                }
+                Entry::Control(0x8239) => break repeat_from(read, at, &starts)?,
                 Entry::Control(_) => return Err(read.refused(Why::Unknown)),
                 Entry::Frame(frame) => frame,
             };

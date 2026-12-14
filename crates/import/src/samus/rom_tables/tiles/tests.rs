@@ -4,10 +4,7 @@ use crate::samus::rom_tables::records::animation::AnimationFrame;
 use data::dma::{Graphics, GraphicsRef};
 
 fn rom() -> Option<Rom> {
-    let path = std::env::var_os("SM_ROM").map_or_else(
-        || std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../rom/sm.smc"),
-        std::path::PathBuf::from,
-    );
+    let path = crate::rom::test_rom_path();
     let image = std::fs::read(path).ok()?;
     Some(Rom::new(image).unwrap())
 }
@@ -139,24 +136,27 @@ fn the_tables_decode_as_the_bank_logs_say() {
     }
     assert!(tiles.definition_count() > 300);
     let graphics = super::graphics(cartridge.lorom(), GRAPHICS_BANKS).unwrap();
-    for pose in 0..u16::try_from(POSE_COUNT).unwrap() {
-        for frame in 0.. {
-            let Some(frame) = tiles.frame(PoseId(pose), AnimationFrame(frame)) else {
-                break;
-            };
-            for id in std::iter::once(frame.top).chain(frame.bottom) {
-                let definition = tiles.definition(id).unwrap();
-                assert!(
-                    graphics
-                        .bytes(definition.source, usize::from(definition.first))
-                        .is_some()
-                );
-                assert!(
-                    graphics
-                        .bytes(definition.second_source(), usize::from(definition.second))
-                        .is_some()
-                );
-            }
-        }
+    let tiles = &tiles;
+    let uploads = (0..u16::try_from(POSE_COUNT).unwrap())
+        .flat_map(|pose| {
+            (0..).map_while(move |frame| {
+                tiles
+                    .frame(PoseId(pose), AnimationFrame(frame))
+                    .map(|found| (found.top, found.bottom))
+            })
+        })
+        .flat_map(|(top, bottom)| std::iter::once(top).chain(bottom));
+    for id in uploads {
+        let definition = tiles.definition(id).unwrap();
+        assert!(
+            graphics
+                .bytes(definition.source, usize::from(definition.first))
+                .is_some()
+        );
+        assert!(
+            graphics
+                .bytes(definition.second_source(), usize::from(definition.second))
+                .is_some()
+        );
     }
 }
