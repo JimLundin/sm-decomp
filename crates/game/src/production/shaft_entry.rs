@@ -139,13 +139,13 @@ impl State {
 
     pub fn accept_setup(
         &mut self,
-        event: rooms::loader::RoomLoadEvent,
+        event: &rooms::loader::RoomLoadEvent,
     ) -> Result<(), super::room_loading::LoadFault> {
         use rooms::loader::RoomLoadEvent;
-        match event {
-            RoomLoadEvent::SetUp(door::RoomSetup::Sealed(pending)) => self.placement = pending,
-            RoomLoadEvent::Haze(colour) => self.haze = colour.try_into()?,
-            _ => {}
+        if let RoomLoadEvent::SetUp(door::RoomSetup::Sealed(pending)) = event {
+            self.placement = *pending;
+        } else if let RoomLoadEvent::Haze(colour) = event {
+            self.haze = (*colour).try_into()?;
         }
         Ok(())
     }

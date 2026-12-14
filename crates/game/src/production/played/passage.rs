@@ -426,7 +426,7 @@ pub fn load(
                 taken.uploads = Some(data::id::TilesetId(tileset.0));
             }
             event @ (RoomLoadEvent::SetUp(_) | RoomLoadEvent::Haze(_)) => {
-                room.entry.accept_setup(event).map_err(Fault::Load)?;
+                room.entry.accept_setup(&event).map_err(Fault::Load)?;
             }
             RoomLoadEvent::LetGo(_)
             | RoomLoadEvent::StartPlaced { .. }
