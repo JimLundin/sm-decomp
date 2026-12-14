@@ -435,11 +435,13 @@ source = Path(rom)
 lock = link.with_name(LOCK_FILE)
 stable = link.resolve()
 attempted = Event()
+allow_lock = Event()
 reader = current_thread()
 
 def observe_lock(event, arguments):
     if current_thread() != reader and event == "open" and arguments[0] == str(lock):
         attempted.set()
+        assert allow_lock.wait(5), "the reader did not check its lease"
 
 addaudithook(observe_lock)
 with ThreadPoolExecutor(1) as pool:
@@ -447,13 +449,16 @@ with ThreadPoolExecutor(1) as pool:
         written = pool.submit(fetch, source, link, local=Path(asset), sealed=Path(sealed),
                               pins=Pins(rom=rom_pin, asset=asset_pin))
         assert attempted.wait(5), "the writer did not attempt to take the lock"
-        with lock.open("a+b") as held:
-            try:
-                flock(held, LOCK_EX | LOCK_NB)
-            except BlockingIOError:
-                pass
-            else:
-                raise AssertionError("the replay reader held no shared lock")
+        try:
+            with lock.open("a+b") as held:
+                try:
+                    flock(held, LOCK_EX | LOCK_NB)
+                except BlockingIOError:
+                    pass
+                else:
+                    raise AssertionError("the replay reader held no shared lock")
+        finally:
+            allow_lock.set()
         assert not written.done()
         assert Path(environ["SM_ROM"]) == stable / "sm.smc"
         assert source.read_bytes() == b"source before publication"
