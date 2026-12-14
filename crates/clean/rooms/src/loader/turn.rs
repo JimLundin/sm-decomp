@@ -6,11 +6,11 @@ use enum_map::Enum;
 use render::{Colour, ColourOwner, OwnerSets, Palette, Palettes};
 use serde::Deserialize;
 use session::progress::Progress;
-use shared_random::{RandomNumber, RandomSequence, advance_random};
+use shared_random::{RandomNumber, RandomSequence, advance_random, work_start_draw};
 use tilemap::{PackedSlopes, Places, RoomContent};
 use types::{Area, BossKind, DoorwayId, Pair, Position};
 
-use crate::doors::{DoorCell, RoomMusic};
+use crate::doors::{DoorCell, RoomLoadCompletion, RoomMusic};
 use crate::landing_load::LoadPhase;
 use crate::loader::content::{
     LoaderContent, RoomPlan, TilePatchId, TilesetId, VersionPlan, VersionSetup,
@@ -79,9 +79,9 @@ pub enum RoomLoadEvent {
     Haze(HazeColour),
     CapBehindHer(DoorwayId),
     Population(Population),
+    PassageCompleted(RoomLoadCompletion),
 }
 
-const PASSAGE_WORK_BEFORE_PLACING: u16 = 3;
 const HUD_MAP_ROW_SHIFT: i32 = 1;
 const BLOCKS_PER_SCREEN: u16 = 16;
 const CERES_RIDLEY: (Area, BossKind) = (Area::Ceres, BossKind::MainBoss);
@@ -93,7 +93,7 @@ impl LoadTurn<'_> {
         families: impl FnOnce(&Population) -> FamiliesAnswer,
     ) -> Result<Vec<RoomLoadEvent>, RoomLoadRefusal> {
         let entering = match self.load {
-            RoomLoad::Passage(doorway) => RoomAndEntrance::through(doorway, self.content)?,
+            RoomLoad::Passage { doorway, .. } => RoomAndEntrance::through(doorway, self.content)?,
             RoomLoad::Start {
                 request,
                 preface: LoadPhase::Ready,
@@ -130,15 +130,20 @@ impl LoadTurn<'_> {
         };
         step_random(room.random, reply.draws);
         events.push(RoomLoadEvent::Population(population));
+        if let RoomLoad::Passage { .. } = self.load {
+            events.push(RoomLoadEvent::PassageCompleted(RoomLoadCompletion {
+                placement_music: reply.music,
+            }));
+        }
         Ok(events)
     }
 
     fn drawn_from(&self, mut random: RandomSequence) -> RandomNumber {
-        let frames_of_work = match self.load {
-            RoomLoad::Passage(_) => PASSAGE_WORK_BEFORE_PLACING,
-            RoomLoad::Start { .. } => 0,
-        };
-        step_random(&mut random, frames_of_work);
+        if let RoomLoad::Passage { work_starts, .. } = self.load {
+            for _ in 0..work_starts.get() {
+                work_start_draw(&mut random);
+            }
+        }
         random.number
     }
 
@@ -259,7 +264,7 @@ impl PlayRoom<'_> {
         };
         events.extend(setup.map(RoomLoadEvent::SetUp));
         events.extend(haze.map(RoomLoadEvent::Haze));
-        if let RoomLoad::Passage(doorway) = load {
+        if let RoomLoad::Passage { doorway, .. } = load {
             events.push(RoomLoadEvent::CapBehindHer(doorway));
         }
         events

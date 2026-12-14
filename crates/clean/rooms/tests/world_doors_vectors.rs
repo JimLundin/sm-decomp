@@ -2,13 +2,13 @@
 
 use core::num::Wrapping;
 use std::borrow::Cow;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use render::{Colour, PALETTE_SLOTS, Palette, Palettes};
 use rooms::doors::{
     Activity, Arrival, Axis, ColourGroup, ContentsOpportunity, ContentsProgress, Door, DoorCell,
     Doors, Exports, FadeTime, Finishing, FrameOfPlay, HerSound, Inputs, Leads, Passage, Phase,
-    RoomMusic, RoomSound, Rules, Scene, SlideScreen, WorkFrames,
+    RoomLoadCompletion, RoomMusic, RoomSound, Rules, Scene, SlideScreen, WorkFrames,
 };
 use serde::Deserialize;
 use sound::{
@@ -40,8 +40,10 @@ struct Vector {
     source: Source,
     #[serde(rename = "entries")]
     _entries: Vec<String>,
+    continues: Option<String>,
     rules: Option<RulesRecord>,
-    before: PhaseRecord,
+    complete_load: Option<Vec<String>>,
+    before: PassageRecord,
     her: [String; 2],
     seen: [String; 2],
     camera: [String; 2],
@@ -60,7 +62,7 @@ enum Source {
 
 #[derive(Deserialize, Debug, PartialEq, Eq, Clone)]
 #[serde(deny_unknown_fields)]
-struct PhaseRecord {
+struct PassageRecord {
     phase: PhaseName,
     asked: Option<bool>,
     t: Option<u16>,
@@ -70,6 +72,24 @@ struct PhaseRecord {
     arrival: Option<ArrivalRecord>,
     slide: Option<u16>,
     door: Option<DoorRecord>,
+    contents: Option<ContentsName>,
+    pending_music: Option<Vec<String>>,
+}
+
+#[derive(Deserialize, Debug, PartialEq, Eq, Clone, Copy)]
+#[serde(rename_all = "kebab-case")]
+enum ContentsName {
+    BeforeSet,
+    RoomSet,
+    Population,
+}
+
+const fn contents(name: ContentsName) -> ContentsProgress {
+    match name {
+        ContentsName::BeforeSet => ContentsProgress::BeforeSet,
+        ContentsName::RoomSet => ContentsProgress::RoomSet,
+        ContentsName::Population => ContentsProgress::Population,
+    }
 }
 
 #[derive(Deserialize, Debug, PartialEq, Eq, Clone, Copy)]
@@ -79,7 +99,7 @@ struct DoorRecord {
     items_dark: bool,
 }
 
-impl PhaseRecord {
+impl PassageRecord {
     const fn named(phase: PhaseName) -> Self {
         Self {
             phase,
@@ -91,10 +111,12 @@ impl PhaseRecord {
             arrival: None,
             slide: None,
             door: None,
+            contents: None,
+            pending_music: None,
         }
     }
 
-    fn with_door(&self) -> Self {
+    fn phase_with_door(&self) -> Self {
         let door = if self.phase == PhaseName::Play {
             self.door
         } else {
@@ -102,8 +124,21 @@ impl PhaseRecord {
         };
         Self {
             door,
+            contents: None,
+            pending_music: None,
             ..self.clone()
         }
+    }
+
+    fn contents(&self) -> ContentsProgress {
+        self.contents.map_or(ContentsProgress::BeforeSet, contents)
+    }
+
+    fn pending_music(&self) -> Vec<MusicRequest> {
+        self.pending_music
+            .as_deref()
+            .map(music_requests)
+            .unwrap_or_default()
     }
 }
 
@@ -193,6 +228,7 @@ struct InputsRecord {
     room_music: Option<RoomMusicRecord>,
     timer: Option<bool>,
     doorway: Option<ArrivalRecord>,
+    contents: Option<ContentsName>,
 }
 
 #[derive(Deserialize)]
@@ -241,17 +277,10 @@ struct DoorCellRecord {
 }
 
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 struct AfterRecord {
-    phase: PhaseName,
-    asked: Option<bool>,
-    t: Option<u16>,
-    n: Option<u8>,
-    started: Option<bool>,
-    placed: Option<bool>,
-    arrival: Option<ArrivalRecord>,
-    slide: Option<u16>,
-    door: Option<DoorRecord>,
+    #[serde(flatten)]
+    passage: PassageRecord,
+    completed_load: Option<bool>,
     her: [String; 2],
     seen: [String; 2],
     camera: [String; 2],
@@ -268,22 +297,8 @@ struct AfterRecord {
     restart: bool,
     screen: Option<ScreenName>,
     minimap_on: Option<bool>,
-}
-
-impl AfterRecord {
-    fn phase_record(&self) -> PhaseRecord {
-        PhaseRecord {
-            phase: self.phase,
-            asked: self.asked,
-            t: self.t,
-            n: self.n,
-            started: self.started,
-            placed: self.placed,
-            arrival: self.arrival.clone(),
-            slide: self.slide,
-            door: self.door,
-        }
-    }
+    #[serde(flatten)]
+    unknown: BTreeMap<String, toml::Value>,
 }
 
 #[derive(Deserialize)]
@@ -401,7 +416,7 @@ fn arrival_record(arrival: Arrival) -> ArrivalRecord {
     }
 }
 
-fn phase(record: &PhaseRecord) -> Option<Phase> {
+fn phase(record: &PassageRecord) -> Option<Phase> {
     let needs = |name: &str| -> ! { panic!("{:?} needs {name}", record.phase) };
     let t = || FadeTime(record.t.unwrap_or_else(|| needs("t")));
     let n = || record.n.unwrap_or_else(|| needs("n"));
@@ -428,22 +443,36 @@ fn phase(record: &PhaseRecord) -> Option<Phase> {
     })
 }
 
-fn doors(record: &PhaseRecord) -> Doors {
+fn doors(record: &PassageRecord) -> Doors {
     let doors = phase(record).map_or(Doors::Play, |phase| {
         Doors::Passing(Passage {
             phase,
             door: record.door.map_or(UNNAMED_DOOR, door),
             arrival: record.arrival.as_ref().map(arrival),
             slide_frames: record.slide.unwrap_or(0),
-            contents: ContentsProgress::BeforeSet,
+            contents: record.contents(),
+            pending_music: record.pending_music(),
         })
     });
     assert_eq!(
-        record_of(doors),
-        record.with_door(),
+        record_of(&doors),
+        record.phase_with_door(),
         "a key its phase doesn't carry"
     );
+    if doors == Doors::Play {
+        assert!(
+            record.contents.is_none() && record.pending_music.is_none(),
+            "play holds no passage progress"
+        );
+    }
     doors
+}
+
+fn progress_of(doors: &Doors) -> Option<(ContentsProgress, &[MusicRequest])> {
+    match doors {
+        Doors::Passing(passage) => Some((passage.contents, &passage.pending_music)),
+        Doors::Play => None,
+    }
 }
 
 const fn door(record: DoorRecord) -> Door {
@@ -460,45 +489,45 @@ const fn door_record(door: Door) -> DoorRecord {
     }
 }
 
-fn phase_record(phase: Phase) -> PhaseRecord {
+fn phase_record(phase: Phase) -> PassageRecord {
     match phase {
-        Phase::Arriving { placed, n } => PhaseRecord {
+        Phase::Arriving { placed, n } => PassageRecord {
             placed: Some(placed),
             n: Some(n.get()),
-            ..PhaseRecord::named(PhaseName::Arriving)
+            ..PassageRecord::named(PhaseName::Arriving)
         },
-        Phase::BeforeTheSlide(n) => PhaseRecord {
+        Phase::BeforeTheSlide(n) => PassageRecord {
             n: Some(n.get()),
-            ..PhaseRecord::named(PhaseName::BeforeTheSlide)
+            ..PassageRecord::named(PhaseName::BeforeTheSlide)
         },
-        Phase::Brightening(t) => PhaseRecord {
+        Phase::Brightening(t) => PassageRecord {
             t: Some(t.0),
-            ..PhaseRecord::named(PhaseName::Brightening)
+            ..PassageRecord::named(PhaseName::Brightening)
         },
-        Phase::Darkening(t) => PhaseRecord {
+        Phase::Darkening(t) => PassageRecord {
             t: Some(t.0),
-            ..PhaseRecord::named(PhaseName::Darkening)
+            ..PassageRecord::named(PhaseName::Darkening)
         },
-        Phase::Landing(n) => PhaseRecord {
+        Phase::Landing(n) => PassageRecord {
             n: Some(n.get()),
-            ..PhaseRecord::named(PhaseName::Landing)
+            ..PassageRecord::named(PhaseName::Landing)
         },
-        Phase::Music { started } => PhaseRecord {
+        Phase::Music { started } => PassageRecord {
             started: Some(started),
-            ..PhaseRecord::named(PhaseName::Music)
+            ..PassageRecord::named(PhaseName::Music)
         },
-        Phase::Quieting { asked } => PhaseRecord {
+        Phase::Quieting { asked } => PassageRecord {
             asked: Some(asked),
-            ..PhaseRecord::named(PhaseName::Quieting)
+            ..PassageRecord::named(PhaseName::Quieting)
         },
-        Phase::Squaring => PhaseRecord::named(PhaseName::Squaring),
+        Phase::Squaring => PassageRecord::named(PhaseName::Squaring),
     }
 }
 
-fn record_of(doors: Doors) -> PhaseRecord {
+fn record_of(doors: &Doors) -> PassageRecord {
     match doors {
-        Doors::Play => PhaseRecord::named(PhaseName::Play),
-        Doors::Passing(passage) => PhaseRecord {
+        Doors::Play => PassageRecord::named(PhaseName::Play),
+        Doors::Passing(passage) => PassageRecord {
             door: Some(door_record(passage.door)),
             arrival: passage.arrival.map(arrival_record),
             slide: (passage.slide_frames > 0).then_some(passage.slide_frames),
@@ -704,7 +733,9 @@ fn inputs<'a>(
         groups,
         music_reply: &play.music_reply,
         room_music: &play.room_music,
-        contents: ContentsProgress::BeforeSet,
+        contents: record
+            .contents
+            .map_or(ContentsProgress::BeforeSet, contents),
     }
 }
 
@@ -784,13 +815,33 @@ impl Vector {
         inputs(&self.inputs, play, groups)
     }
 
-    fn step(&self, (doors, scene): (Doors, Scene)) -> Exports {
+    fn step(&self, (doors, scene): (Doors, Scene)) -> Stepped {
         let play = self.play();
-        doors.step(
+        let mut exports = doors.step(
             scene,
             &self.frame_inputs(&play),
             &rules(self.rules.as_ref()),
-        )
+        );
+        let completed_load = self.complete_load.as_deref().map(|requests| {
+            exports.complete_load(RoomLoadCompletion {
+                placement_music: music_requests(requests),
+            })
+        });
+        Stepped {
+            exports,
+            completed_load,
+        }
+    }
+}
+
+struct Stepped {
+    exports: Exports,
+    completed_load: Option<bool>,
+}
+
+impl Stepped {
+    fn carried(self) -> (Doors, Scene) {
+        (self.exports.doors, self.exports.scene)
     }
 }
 
@@ -798,10 +849,51 @@ fn music_requests(texts: &[String]) -> Vec<MusicRequest> {
     texts.iter().map(|text| music_request(text)).collect()
 }
 
-fn differences(vector: &Vector, doors_before: Doors, exports: &Exports) -> Vec<String> {
+fn progress_differences(vector: &Vector, expected: &Doors, stepped: &Stepped) -> Vec<String> {
     let after = &vector.after;
-    let expected_doors = doors(&after.phase_record());
+    assert!(
+        after.unknown.is_empty(),
+        "unknown after keys: {:?}",
+        after.unknown.keys()
+    );
+    assert_eq!(
+        after.completed_load.is_some(),
+        vector.complete_load.is_some(),
+        "completed_load answers complete_load"
+    );
     let mut found = Vec::new();
+    let (expected, actual) = (progress_of(expected), progress_of(&stepped.exports.doors));
+    let mut check = |field: &str, wanted: bool, expected: String, actual: String| {
+        if wanted && expected != actual {
+            found.push(format!("{field}: expected {expected}, got {actual}"));
+        }
+    };
+    check(
+        "contents",
+        after.passage.contents.is_some(),
+        format!("{:?}", expected.map(|(held, _)| held)),
+        format!("{:?}", actual.map(|(held, _)| held)),
+    );
+    check(
+        "pending_music",
+        after.passage.pending_music.is_some(),
+        format!("{:?}", expected.map(|(_, pending)| pending)),
+        format!("{:?}", actual.map(|(_, pending)| pending)),
+    );
+    check(
+        "completed_load",
+        after.completed_load.is_some(),
+        format!("{:?}", after.completed_load),
+        format!("{:?}", stepped.completed_load),
+    );
+    found
+}
+
+fn differences(vector: &Vector, doors_before: &Doors, stepped: &Stepped) -> Vec<String> {
+    let after = &vector.after;
+    let exports = &stepped.exports;
+    let expected_doors = doors(&after.passage);
+    let mut found = progress_differences(vector, &expected_doors, stepped);
     let mut check = |field: &str, expected: String, actual: String| {
         if expected != actual {
             found.push(format!("{field}: expected {expected}, got {actual}"));
@@ -811,8 +903,8 @@ fn differences(vector: &Vector, doors_before: Doors, exports: &Exports) -> Vec<S
     let report = &exports.report;
     check(
         "phase",
-        format!("{:?}", record_of(expected_doors)),
-        format!("{:?}", record_of(exports.doors)),
+        format!("{:?}", record_of(&expected_doors)),
+        format!("{:?}", record_of(&exports.doors)),
     );
     for (name, expected, actual) in [
         ("her", position(&after.her), scene.her),
@@ -909,6 +1001,7 @@ fn vectors() -> Vec<Vector> {
 fn every_vector_passes() {
     let vectors = vectors();
     let mut ids = BTreeSet::new();
+    let mut carried = BTreeMap::new();
     let mut failures = Vec::new();
     for vector in &vectors {
         assert!(
@@ -917,9 +1010,27 @@ fn every_vector_passes() {
             vector.id
         );
         let start = vector.start();
-        for difference in differences(vector, start.0, &vector.step(start)) {
+        let start = match &vector.continues {
+            Some(previous) => {
+                let (doors, scene): (Doors, Scene) = carried
+                    .remove(previous)
+                    .unwrap_or_else(|| panic!("{}: {previous} has not run", vector.id));
+                assert_eq!(
+                    (&doors, &scene),
+                    (&start.0, &start.1),
+                    "{}: before continues {previous}",
+                    vector.id
+                );
+                (checkpointed(&doors), scene)
+            }
+            None => start,
+        };
+        let doors_before = start.0.clone();
+        let stepped = vector.step(start);
+        for difference in differences(vector, &doors_before, &stepped) {
             failures.push(format!("{}: {difference}", vector.id));
         }
+        carried.insert(vector.id.clone(), stepped.carried());
     }
     assert!(
         failures.is_empty(),
@@ -949,11 +1060,11 @@ fn interrupted_darkening_carries_phase_and_colours_to_publication() {
     let mut start = cuts[0].start();
     for cut in cuts {
         assert_eq!(start, cut.start(), "{}: carried state at start", cut.id);
-        let doors_before = start.0;
-        let result = cut.step(start);
-        let failures = differences(cut, doors_before, &result);
+        let doors_before = start.0.clone();
+        let stepped = cut.step(start);
+        let failures = differences(cut, &doors_before, &stepped);
         assert!(failures.is_empty(), "{}: {failures:?}", cut.id);
-        start = (result.doors, result.scene);
+        start = stepped.carried();
     }
 }
 
@@ -967,13 +1078,15 @@ fn independent_signals_preserve_the_slide_wait_and_restarts() {
     ] {
         let vector = named_vector(&vectors, id);
         let (doors, scene) = vector.start();
-        let expected = vector.step((doors, scene.clone()));
+        let expected = vector.step((doors.clone(), scene.clone())).exports;
         let play = vector.play();
         let mut input = vector.frame_inputs(&play);
         for (ready, publishes) in signals {
             input.turn_ready = ready;
             input.publishes = publishes;
-            let result = doors.step(scene.clone(), &input, &rules(vector.rules.as_ref()));
+            let result = doors
+                .clone()
+                .step(scene.clone(), &input, &rules(vector.rules.as_ref()));
             assert_eq!(
                 result, expected,
                 "{id}: ready={ready}, publishes={publishes}"
@@ -1032,6 +1145,7 @@ fn arriving(n: u8, contents: ContentsProgress) -> Passage {
         }),
         slide_frames: CONTENTS_WORK_SLIDE,
         contents,
+        pending_music: Vec::new(),
     }
 }
 
@@ -1042,7 +1156,7 @@ impl ContentsStep {
 
     fn start(&self, previous: Option<Doors>) -> Doors {
         let fresh = arriving(self.work_frame(), self.before);
-        let carried = previous.filter(|&doors| match doors {
+        let carried = previous.filter(|doors| match doors {
             Doors::Passing(passage) => {
                 (passage.phase, passage.contents) == (fresh.phase, fresh.contents)
             }
@@ -1050,7 +1164,7 @@ impl ContentsStep {
         });
         let doors = carried.unwrap_or(Doors::Passing(fresh));
         if self.restore {
-            checkpointed(doors)
+            checkpointed(&doors)
         } else {
             doors
         }
@@ -1068,8 +1182,8 @@ impl ContentsStep {
     }
 }
 
-fn checkpointed(doors: Doors) -> Doors {
-    let saved = toml::to_string(&doors).expect("a saved passage");
+fn checkpointed(doors: &Doors) -> Doors {
+    let saved = toml::to_string(doors).expect("a saved passage");
     toml::from_str(&saved).expect("a restored passage")
 }
 
@@ -1082,7 +1196,7 @@ fn contents_scene() -> Scene {
     }
 }
 
-const fn held_contents(doors: Doors) -> Option<ContentsProgress> {
+const fn held_contents(doors: &Doors) -> Option<ContentsProgress> {
     match doors {
         Doors::Passing(passage) => Some(passage.contents),
         Doors::Play => None,
@@ -1098,7 +1212,7 @@ fn contents_differences(step: &ContentsStep, exports: &Exports) -> Vec<String> {
             exports.report.contents
         ));
     }
-    let held = held_contents(exports.doors);
+    let held = held_contents(&exports.doors);
     if held != Some(step.after) {
         found.push(format!("held: expected {:?}, got {held:?}", step.after));
     }
@@ -1127,7 +1241,7 @@ fn every_contents_step_offers_each_opportunity_once() {
     for step in &steps {
         let doors = step.start(previous);
         assert_eq!(
-            held_contents(doors),
+            held_contents(&doors),
             Some(step.before),
             "{}: start",
             step.id
@@ -1153,13 +1267,21 @@ fn every_contents_step_offers_each_opportunity_once() {
 
 #[test]
 fn a_passage_saved_without_contents_progress_starts_before_the_set() {
-    let passage = arriving(CONTENTS_WORK_FRAME, ContentsProgress::Population);
-    let mut saved = toml::Table::try_from(Doors::Passing(passage)).expect("a saved passage");
+    let passage = Passage {
+        pending_music: music_requests(&[format!("{SILENCE} Usual")]),
+        ..arriving(CONTENTS_WORK_FRAME, ContentsProgress::Population)
+    };
+    let mut saved =
+        toml::Table::try_from(Doors::Passing(passage.clone())).expect("a saved passage");
     let fields = saved
         .get_mut("Passing")
         .and_then(toml::Value::as_table_mut)
         .expect("a passage's fields");
     assert!(fields.remove("contents").is_some(), "the cursor is saved");
+    assert!(
+        fields.remove("pending_music").is_some(),
+        "the pending requests are saved"
+    );
     let restored: Doors = toml::Value::Table(saved)
         .try_into()
         .expect("a passage saved before the cursor loads");
@@ -1167,6 +1289,7 @@ fn a_passage_saved_without_contents_progress_starts_before_the_set() {
         restored,
         Doors::Passing(Passage {
             contents: ContentsProgress::BeforeSet,
+            pending_music: Vec::new(),
             ..passage
         })
     );
