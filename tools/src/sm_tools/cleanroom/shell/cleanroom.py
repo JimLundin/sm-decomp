@@ -1,6 +1,7 @@
 import sys
 from pathlib import Path
 from random import SystemRandom
+from typing import Final
 lazy from collections.abc import Sequence
 
 from std.collections import FrozenList
@@ -20,8 +21,8 @@ from sm_tools.cleanroom.shell.rules import (
 )
 from sm_tools.repository.core.rust import typed_tokens
 
-SALT_BYTES = 8
-USAGE = (
+SALT_BYTES: Final = 8
+USAGE: Final = (
     "usage: cleanroom launch implementer|reviewer BRANCH PATH BASE BRIEF\n"
     "       cleanroom lexicon LOGS_DIR... -- ROUTES\n"
     "       cleanroom check [ROOT]\n"
@@ -30,15 +31,13 @@ USAGE = (
 
 
 def read(path: Path) -> str:
-    return (
-        sys.stdin.buffer.read() if path == Path("-") else path.read_bytes()
-    ).decode("utf-8")
+    return (sys.stdin.buffer.read() if path == Path("-") else path.read_bytes()).decode(
+        "utf-8"
+    )
 
 
 def add_routes(plain: Plain, routes: str) -> None:
-    plain.routes |= dict.fromkeys(
-        line.lower() for line in lines(routes) if line
-    )
+    plain.routed(FrozenList(line.lower() for line in lines(routes) if line))
 
 
 def bank_logs(plain: Plain, logs: Sequence[str]) -> None:
@@ -50,12 +49,13 @@ def bank_logs(plain: Plain, logs: Sequence[str]) -> None:
 
 def observe_sources(plain: Plain) -> None:
     for source in sorted(files(Path("crates/verify/src"))):
-        if source.suffix == ".rs":
-            tokens = typed_tokens(read(source))
-            plain.observer_rust(FrozenList(token.text for token in tokens))
+        if source.suffix != ".rs":
+            continue
+        tokens = typed_tokens(read(source))
+        plain.observer_rust(FrozenList(token.text for token in tokens))
 
 
-def build_lexicon(logs: Sequence[str], routes: Path, salt: str) -> str:
+def build_lexicon(logs: Sequence[str], *, routes: Path, salt: str) -> str:
     plain = Plain()
     bank_logs(plain, logs)
     observe_sources(plain)
@@ -77,11 +77,11 @@ def run_check(root: Path) -> tuple[str, bool]:
 
 def run_scan(lexicon: Path, paths: Sequence[str]) -> tuple[str, bool]:
     vocabulary = load_lexicon(lexicon)
-    found = tuple(
+    found = FrozenList(
         finding
         for path in paths
         for finding in (
-            scan(vocabulary, "-", read(Path(path)))
+            scan(vocabulary, path="-", src=read(Path(path)))
             if path == "-"
             else scan_path(vocabulary, Path(path))
         )
@@ -90,9 +90,15 @@ def run_scan(lexicon: Path, paths: Sequence[str]) -> tuple[str, bool]:
 
 
 def run(args: Sequence[str], *, salt: str | None = None) -> tuple[str, bool]:
-    match list(args):
+    match args:
         case ["launch", role, branch, path, base, brief]:
-            return launch(Role(role), branch, Path(path), base, Path(brief))
+            return launch(
+                Role(role),
+                branch,
+                worktree=Path(path),
+                base=base,
+                brief=Path(brief),
+            )
         case ["check"]:
             return run_check(Path())
         case ["check", root] if not root.startswith("--"):
@@ -108,15 +114,15 @@ def run(args: Sequence[str], *, salt: str | None = None) -> tuple[str, bool]:
         case ["lexicon", *logs, "--", routes] if "--" not in logs:
             return build_lexicon(
                 logs,
-                Path(routes),
-                salt or SystemRandom().randbytes(SALT_BYTES).hex(),
+                routes=Path(routes),
+                salt=salt or SystemRandom().randbytes(SALT_BYTES).hex(),
             ), False
         case _:
             raise ValueError(USAGE)
 
 
 def main() -> int:
-    if sys.argv[1:] in (["--help"], ["-h"]):
+    if FrozenList(sys.argv[1:]) in (("--help",), ("-h",)):
         print(USAGE)
         return 0
     try:
