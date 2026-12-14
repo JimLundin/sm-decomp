@@ -2,6 +2,7 @@ use render::Palettes;
 use types::{Heading, Position, Set, px, set_of};
 
 use crate::doors::colours::{ColourGroup, FadeTime, fade, head_for_dark, light_visor};
+use crate::doors::contents::{ContentsOpportunity, ContentsProgress};
 use crate::doors::io::{
     Activity, Exports, Finishing, HerSound, Inputs, Report, RoomSound, Scene, SlideScreen,
 };
@@ -47,6 +48,9 @@ impl Passage {
                 self.slide(&mut scene, &mut report, rules);
             }
         }
+        if self.phase == Phase::CONTENTS_WORK {
+            self.contents_work(&mut report, inputs);
+        }
 
         let turn_ready = if self.phase.waits_for_slide() {
             self.slide_ended(rules)
@@ -63,6 +67,22 @@ impl Passage {
             doors,
             scene,
             report,
+        }
+    }
+
+    /// A ready turn completes the contents work; a pending cut reaches what the caller observed.
+    /// The room's set is asked for on the cut that first reaches `RoomSet` (`ArrivingMusic`).
+    fn contents_work(&mut self, report: &mut Report, inputs: &Inputs) {
+        let observed = if inputs.turn_ready {
+            ContentsProgress::Population
+        } else {
+            inputs.contents
+        };
+        let (held, reached) = self.contents.advance(observed);
+        self.contents = held;
+        report.contents = reached;
+        if reached.contains(&ContentsOpportunity::RoomSet) {
+            report.music = inputs.room_music.set_requests(inputs.music_reply);
         }
     }
 
@@ -90,9 +110,7 @@ impl Passage {
             }
             Phase::Squaring => Some(self.square(&mut scene.camera, inputs.doorway, report)),
             Phase::BeforeTheSlide(n) => Some(self.before_the_slide(n, scene, report, rules)),
-            Phase::Arriving { placed, n } => {
-                Some(arrive(placed, n, &mut scene.palettes, inputs, report))
-            }
+            Phase::Arriving { placed, n } => Some(arrive(placed, n, &mut scene.palettes, inputs)),
             Phase::Landing(n) => Some(self.land(n, &mut scene.her)),
             Phase::Music { started } => Some(music(started, &mut scene.her, inputs, report)),
             Phase::Brightening(t) => brighten(t, &mut scene.palettes, report, steps),
@@ -127,17 +145,17 @@ impl Passage {
         rules: &Rules,
     ) -> Phase {
         match n.successor() {
-            Some(next) if n == WorkFrames::LOWEST => {
+            Some(next) if Phase::BeforeTheSlide(n) == Phase::BUILDING => {
+                report.load = Some(self.door.doorway);
+                Phase::BeforeTheSlide(next)
+            }
+            Some(next) => {
                 if self
                     .arrival
                     .is_some_and(|arrival| arrival.way == Heading::Up)
                 {
                     self.slide(scene, report, rules);
                 }
-                Phase::BeforeTheSlide(next)
-            }
-            Some(next) => {
-                report.load = Some(self.door.doorway);
                 Phase::BeforeTheSlide(next)
             }
             None => {
@@ -220,15 +238,11 @@ fn arrive(
     n: WorkFrames<LAST_ARRIVING>,
     palettes: &mut Palettes,
     inputs: &Inputs,
-    report: &mut Report,
 ) -> Phase {
     let Some(next) = n.successor() else {
         light_visor(palettes, &inputs.groups);
         return Phase::Landing(WorkFrames::LOWEST);
     };
-    if n != WorkFrames::LOWEST {
-        report.music = inputs.room_music.set_requests(inputs.music_reply);
-    }
     Phase::Arriving { placed, n: next }
 }
 

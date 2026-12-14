@@ -1,4 +1,5 @@
 mod colours;
+mod contents;
 mod io;
 mod music;
 mod passage;
@@ -8,6 +9,7 @@ mod touch;
 mod view;
 
 pub use colours::{ColourGroup, FadeTime};
+pub use contents::{ContentsOpportunity, ContentsProgress};
 pub use io::{
     Activity, Exports, Finishing, HerSound, Inputs, Report, RoomSound, Scene, SlideScreen,
 };

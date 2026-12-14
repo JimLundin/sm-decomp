@@ -6,9 +6,9 @@ use std::collections::BTreeSet;
 
 use render::{Colour, PALETTE_SLOTS, Palette, Palettes};
 use rooms::doors::{
-    Activity, Arrival, Axis, ColourGroup, Door, DoorCell, Doors, Exports, FadeTime, Finishing,
-    FrameOfPlay, HerSound, Inputs, Leads, Passage, Phase, RoomMusic, RoomSound, Rules, Scene,
-    SlideScreen, WorkFrames,
+    Activity, Arrival, Axis, ColourGroup, ContentsOpportunity, ContentsProgress, Door, DoorCell,
+    Doors, Exports, FadeTime, Finishing, FrameOfPlay, HerSound, Inputs, Leads, Passage, Phase,
+    RoomMusic, RoomSound, Rules, Scene, SlideScreen, WorkFrames,
 };
 use serde::Deserialize;
 use sound::{
@@ -26,6 +26,7 @@ const UNNAMED_DOOR: Door = Door {
 #[serde(deny_unknown_fields)]
 struct VectorFile {
     vector: Vec<Vector>,
+    contents_step: Vec<ContentsStep>,
 }
 
 #[derive(Deserialize)]
@@ -434,6 +435,7 @@ fn doors(record: &PhaseRecord) -> Doors {
             door: record.door.map_or(UNNAMED_DOOR, door),
             arrival: record.arrival.as_ref().map(arrival),
             slide_frames: record.slide.unwrap_or(0),
+            contents: ContentsProgress::BeforeSet,
         })
     });
     assert_eq!(
@@ -702,6 +704,7 @@ fn inputs<'a>(
         groups,
         music_reply: &play.music_reply,
         room_music: &play.room_music,
+        contents: ContentsProgress::BeforeSet,
     }
 }
 
@@ -894,10 +897,12 @@ fn differences(vector: &Vector, doors_before: Doors, exports: &Exports) -> Vec<S
     found
 }
 
+fn vector_file() -> VectorFile {
+    toml::from_str(&vector_file::read("world-doors").unwrap()).expect("the vector file reads")
+}
+
 fn vectors() -> Vec<Vector> {
-    toml::from_str::<VectorFile>(&vector_file::read("world-doors").unwrap())
-        .expect("the vector file reads")
-        .vector
+    vector_file().vector
 }
 
 #[test]
@@ -975,4 +980,197 @@ fn independent_signals_preserve_the_slide_wait_and_restarts() {
             );
         }
     }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ContentsStep {
+    id: String,
+    work_frame: Option<u8>,
+    before: ContentsProgress,
+    #[serde(default)]
+    restore: bool,
+    observed: ContentsProgress,
+    ready: bool,
+    after: ContentsProgress,
+    offers: Vec<OpportunityName>,
+    set_music: bool,
+}
+
+#[derive(Deserialize, Clone, Copy)]
+enum OpportunityName {
+    RoomSet,
+    Population,
+}
+
+const fn opportunity(name: OpportunityName) -> ContentsOpportunity {
+    match name {
+        OpportunityName::RoomSet => ContentsOpportunity::RoomSet,
+        OpportunityName::Population => ContentsOpportunity::Population,
+    }
+}
+
+const CONTENTS_ROOM_SET: &str = "Ridley";
+const CONTENTS_WORK_FRAME: u8 = 1;
+const CONTENTS_WORK_SLIDE: u16 = 10;
+
+/// A passage sliding right in `Arriving` at work frame `n`, its contents at `contents`.
+fn arriving(n: u8, contents: ContentsProgress) -> Passage {
+    Passage {
+        phase: Phase::Arriving {
+            placed: true,
+            n: WorkFrames::new(n).expect("n is 0 to 2"),
+        },
+        door: UNNAMED_DOOR,
+        arrival: Some(Arrival {
+            way: Heading::Right,
+            view: Pair {
+                x: Wrapping(0x0100),
+                y: Wrapping(0),
+            },
+            speed: None,
+            spawn: None,
+        }),
+        slide_frames: CONTENTS_WORK_SLIDE,
+        contents,
+    }
+}
+
+impl ContentsStep {
+    fn work_frame(&self) -> u8 {
+        self.work_frame.unwrap_or(CONTENTS_WORK_FRAME)
+    }
+
+    /// The row's starting passage: the previous row's when it left the passage at this row's
+    /// work frame and progress, so consecutive rows walk one passage; a fresh one otherwise.
+    fn start(&self, previous: Option<Doors>) -> Doors {
+        let fresh = arriving(self.work_frame(), self.before);
+        let carried = previous.filter(|&doors| match doors {
+            Doors::Passing(passage) => {
+                (passage.phase, passage.contents) == (fresh.phase, fresh.contents)
+            }
+            Doors::Play => false,
+        });
+        let doors = carried.unwrap_or(Doors::Passing(fresh));
+        if self.restore {
+            checkpointed(doors)
+        } else {
+            doors
+        }
+    }
+
+    fn inputs_record(&self) -> InputsRecord {
+        InputsRecord {
+            done: Some(self.ready),
+            room_music: Some(RoomMusicRecord {
+                set: Some(CONTENTS_ROOM_SET.to_owned()),
+                track: None,
+            }),
+            ..InputsRecord::default()
+        }
+    }
+}
+
+fn checkpointed(doors: Doors) -> Doors {
+    let saved = toml::to_string(&doors).expect("a saved passage");
+    toml::from_str(&saved).expect("a restored passage")
+}
+
+fn contents_scene() -> Scene {
+    Scene {
+        her: position(&["00F0.C800".to_owned(), "0094.FFFF".to_owned()]),
+        seen: pixels(&["00F0".to_owned(), "0094".to_owned()]),
+        camera: position(&["0004.D900".to_owned(), "0000.A400".to_owned()]),
+        palettes: palettes(&[]),
+    }
+}
+
+const fn held_contents(doors: Doors) -> Option<ContentsProgress> {
+    match doors {
+        Doors::Passing(passage) => Some(passage.contents),
+        Doors::Play => None,
+    }
+}
+
+fn contents_differences(step: &ContentsStep, exports: &Exports) -> Vec<String> {
+    let mut found = Vec::new();
+    let offers: Vec<_> = step.offers.iter().map(|&name| opportunity(name)).collect();
+    if exports.report.contents != offers.as_slice() {
+        found.push(format!(
+            "offers: expected {offers:?}, got {:?}",
+            exports.report.contents
+        ));
+    }
+    let held = held_contents(exports.doors);
+    if held != Some(step.after) {
+        found.push(format!("held: expected {:?}, got {held:?}", step.after));
+    }
+    let set_requests = if step.set_music {
+        music_requests(&[
+            format!("{SILENCE} Usual"),
+            format!("Set({CONTENTS_ROOM_SET}) Usual"),
+        ])
+    } else {
+        Vec::new()
+    };
+    if exports.report.music != set_requests {
+        found.push(format!(
+            "music: expected {set_requests:?}, got {:?}",
+            exports.report.music
+        ));
+    }
+    found
+}
+
+#[test]
+fn every_contents_step_offers_each_opportunity_once() {
+    let steps = vector_file().contents_step;
+    let mut previous = None;
+    let mut failures = Vec::new();
+    for step in &steps {
+        let doors = step.start(previous);
+        assert_eq!(
+            held_contents(doors),
+            Some(step.before),
+            "{}: start",
+            step.id
+        );
+        let record = step.inputs_record();
+        let play = PlayRecords::of(&record);
+        let mut input = inputs(&record, &play, [ColourGroup::Other; PALETTE_SLOTS]);
+        input.contents = step.observed;
+        let exports = doors.step(contents_scene(), &input, &Rules::default());
+        for difference in contents_differences(step, &exports) {
+            failures.push(format!("{}: {difference}", step.id));
+        }
+        previous = Some(exports.doors);
+    }
+    assert!(
+        failures.is_empty(),
+        "{} of {} contents steps differ:\n{}",
+        failures.len(),
+        steps.len(),
+        failures.join("\n")
+    );
+}
+
+#[test]
+fn a_passage_saved_without_contents_progress_starts_before_the_set() {
+    let passage = arriving(CONTENTS_WORK_FRAME, ContentsProgress::Population);
+    let mut saved = toml::Table::try_from(Doors::Passing(passage)).expect("a saved passage");
+    let fields = saved
+        .get_mut("Passing")
+        .and_then(toml::Value::as_table_mut)
+        .expect("a passage's fields");
+    assert!(fields.remove("contents").is_some(), "the cursor is saved");
+    let restored: Doors = toml::Value::Table(saved)
+        .try_into()
+        .expect("a passage saved before the cursor loads");
+    assert_eq!(
+        restored,
+        Doors::Passing(Passage {
+            contents: ContentsProgress::BeforeSet,
+            ..passage
+        })
+    );
 }

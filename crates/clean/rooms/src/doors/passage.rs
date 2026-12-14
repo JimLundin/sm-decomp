@@ -3,6 +3,7 @@ use types::bounded::Bounded;
 use types::{DoorwayId, Fixed, Heading, Pair, Position, Px};
 
 use crate::doors::colours::FadeTime;
+use crate::doors::contents::ContentsProgress;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Doors {
@@ -37,6 +38,8 @@ pub struct Passage {
     pub door: Door,
     pub arrival: Option<Arrival>,
     pub slide_frames: u16,
+    #[serde(default)]
+    pub contents: ContentsProgress,
 }
 
 impl Passage {
@@ -47,6 +50,7 @@ impl Passage {
             door,
             arrival: None,
             slide_frames: 0,
+            contents: ContentsProgress::BeforeSet,
         }
     }
 }
@@ -84,8 +88,20 @@ pub enum Phase {
 }
 
 pub const LAST_BEFORE_THE_SLIDE: u16 = 2;
+const BUILDING_FRAME: u16 = 1;
+const CONTENTS_WORK_FRAME: u16 = 1;
 pub const LAST_ARRIVING: u16 = 2;
 pub const LAST_LANDING: u16 = 1;
+
+impl Phase {
+    /// The frame of work that asks for the next room (`Building`).
+    pub const BUILDING: Self = Self::BeforeTheSlide(WorkFrames::constant::<BUILDING_FRAME>());
+    /// `Arriving`'s second frame of work, the one whose cuts reach the contents opportunities.
+    pub const CONTENTS_WORK: Self = Self::Arriving {
+        placed: true,
+        n: WorkFrames::constant::<CONTENTS_WORK_FRAME>(),
+    };
+}
 
 pub type WorkFrames<const LAST: u16> = Bounded<u8, 0, LAST>;
 

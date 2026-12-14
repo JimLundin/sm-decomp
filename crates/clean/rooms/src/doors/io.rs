@@ -4,6 +4,7 @@ use sound::{MusicReply, MusicRequest};
 use types::{DoorwayId, Fixed, Pair, Position, Px, Set};
 
 use crate::doors::colours::ColourGroup;
+use crate::doors::contents::{ContentsOpportunity, ContentsProgress};
 use crate::doors::music::RoomMusic;
 use crate::doors::passage::{Arrival, Doors};
 use crate::doors::touch::FrameOfPlay;
@@ -31,6 +32,7 @@ pub struct Inputs<'a> {
     pub groups: [ColourGroup; PALETTE_SLOTS],
     pub music_reply: &'a MusicReply,
     pub room_music: &'a RoomMusic,
+    pub contents: ContentsProgress,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
@@ -81,6 +83,7 @@ pub struct Report {
     pub finishing: Finishing,
     pub minimap_on: bool,
     pub layer_2: Option<Pair<Fixed>>,
+    pub contents: &'static [ContentsOpportunity],
 }
 
 impl Report {
@@ -105,6 +108,7 @@ impl Report {
             finishing,
             minimap_on: false,
             layer_2: None,
+            contents: &[],
         }
     }
 }
