@@ -10,6 +10,7 @@ from pydantic import Field
 from std.collections import FrozenList
 from std.decode import decoded_toml, validated
 from std.record import record
+from std.result import Err
 from std.schema import TomlValue
 
 from sm_tools.ci.core.check_replay_transition import (
@@ -262,13 +263,15 @@ def checked(
         )
     except (ValueError, KeyError, TypeError, IndexError) as error:
         return failed(error)
+    if isinstance(count, Err):
+        return failed(count.error.reason)
     return Outcome(
         status=0,
-        line=f"REPLAY TRANSITION OK: {count} historical claims accounted for",
+        line=f"REPLAY TRANSITION OK: {count.value} historical claims accounted for",
     )
 
 
-def failed(error: Exception) -> Outcome:
+def failed(error: Exception | str) -> Outcome:
     return Outcome(status=1, line=f"REPLAY TRANSITION FAIL: {error}")
 
 
