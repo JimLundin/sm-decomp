@@ -1,6 +1,6 @@
 import sys
-import tempfile
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
@@ -32,24 +32,25 @@ def binary(graph: Graph) -> FrozenList[str]:
     return crates(
         FrozenList(
             package.path
-            for package in closure(graph, FrozenOrderedSet(("app",)), EDGES)
+            for package in closure(
+                graph, names=FrozenOrderedSet(("app",)), kinds=EDGES
+            )
         )
     )
 
 
-def counts(checkout: Path, scc: str, revision: str | None = None) -> Counts:
+def counts(checkout: Path, scc: str, *, revision: str | None = None) -> Counts:
     root = checkout.resolve()
     found = binary(graph(root))
-    if refused := no_app(found, str(root)):
+    if refused := no_app(found, root=str(root)):
         raise SystemExit(refused)
-    match inventory(root, scc, worktree_paths(root), revision):
-        case {"files": files}:
-            return counted(files, found)
-        case repository:
-            raise KeyError(repository)
+    repository = inventory(
+        root, scc=scc, paths=worktree_paths(root), revision=revision
+    )
+    return counted(repository.files, directories=found)
 
 
-def at(revision: str, root: Path, scc: str) -> Counts:
+def at(revision: str, root: Path, *, scc: str) -> Counts:
     resolved = output(
         "git",
         "rev-parse",
@@ -58,13 +59,13 @@ def at(revision: str, root: Path, scc: str) -> Counts:
         f"{revision}^{{commit}}",
         cwd=root,
     )
-    commit = command_text(resolved, "git", root).strip()
-    with tempfile.TemporaryDirectory(prefix="volume.") as place:
+    commit = command_text(resolved, "git", root=root).strip()
+    with TemporaryDirectory(prefix="volume.") as place:
         checkout = Path(place) / "tree"
         added = output(*WORKTREE, str(checkout), commit, cwd=root)
-        _ = command_text(added, "git", root)
+        _ = command_text(added, "git", root=root)
         try:
-            return counts(checkout, scc, commit)
+            return counts(checkout, scc, revision=commit)
         finally:
             _ = git(str(root), "worktree", "remove", "--force", str(checkout))
 
@@ -80,6 +81,8 @@ def main() -> int:
             return 2
     root = Path(git(".", "rev-parse", "--show-toplevel").stdout.strip())
     scc = pinned_scc(root)
-    before = (earlier, at(earlier, root, scc)) if earlier is not None else None
-    print(report(counts(root, scc), before), end="")
+    before = (
+        (earlier, at(earlier, root, scc=scc)) if earlier is not None else None
+    )
+    print(report(counts(root, scc), before=before), end="")
     return 0

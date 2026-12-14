@@ -1,4 +1,5 @@
 import sys
+from typing import final
 lazy from pathlib import Path
 
 from std.collections import FrozenOrderedDict
@@ -12,6 +13,7 @@ from sm_tools.shell.changes import file_at
 from sm_tools.shell.decoding import decoded, toml_bytes
 
 
+@final
 @closed_record
 @record
 class Module:
@@ -22,7 +24,7 @@ def parsed(
     text: str | bytes, *, source: str = core.LEDGER
 ) -> FrozenOrderedDict[str, int]:
     found = toml_bytes(text, schema=dict[str, Module])
-    modules = decoded(found, source, SystemExit)
+    modules = decoded(found, source, refusal=SystemExit)
     return FrozenOrderedDict((p, m.decisions) for p, m in modules.items())
 
 
@@ -36,13 +38,13 @@ def found(root: Path) -> FrozenOrderedDict[str, FrozenList[int]]:
 
 def check(root: Path, commit: str) -> int:
     modules = found(root)
-    landed = file_at(root, commit, core.LEDGER)
+    landed = file_at(root, commit, path=core.LEDGER)
     status = printed(
         core.findings(
             modules,
-            added(root, commit),
-            parsed((root / core.LEDGER).read_bytes()),
-            parsed(landed, source=f"{commit}:{core.LEDGER}")
+            added=added(root, commit),
+            ledger=parsed((root / core.LEDGER).read_bytes()),
+            at_base=parsed(landed, source=f"{commit}:{core.LEDGER}")
             if landed is not None
             else None,
         )
@@ -59,4 +61,4 @@ def write(root: Path) -> int:
 
 
 def main() -> int:
-    return command(core.USAGE, check, write)
+    return command(core.USAGE, check, write=write)

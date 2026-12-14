@@ -13,9 +13,9 @@ lazy from sm_tools.ci.core.trend import Point
 
 
 def measured(root: Path) -> Figures:
-    held, alone = held_alone(read_progress(root), read_admitted(root))
+    held, alone = held_alone(read_progress(root), admitted=read_admitted(root))
     modules = parsed((root / LEDGER).read_text(encoding="utf-8"))
-    return Figures(held, alone, sum(modules.values()))
+    return Figures(held=held, alone=alone, decisions=sum(modules.values()))
 
 
 def main_history(root: Path, revision: str) -> FrozenList[Point]:
@@ -28,4 +28,4 @@ def main_history(root: Path, revision: str) -> FrozenList[Point]:
         revision,
         cwd=root,
     )
-    return history(command_text(log, "git", root))
+    return history(command_text(log, "git", root=root))

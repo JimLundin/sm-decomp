@@ -1,9 +1,10 @@
-from dataclasses import dataclass
+from typing import Final, final
 lazy from collections.abc import Sequence
 
 from std.collections import FrozenList
+from std.record import record
 
-USAGE = """usage: ci-steps verify | part .|tools | checks [STANDARDS] | required [STANDARDS] [--nightly] | duplication [BASE] | summary | receipts | current
+USAGE: Final = """usage: ci-steps verify | part .|tools | checks [STANDARDS] | required [STANDARDS] [--nightly] | duplication [BASE] | summary | receipts | current
        ci-steps prune-caches FAMILY KEY
 
 verify: query Librarian for the configured checks and write the missing count to GITHUB_OUTPUT.
@@ -17,18 +18,25 @@ summary: say how to reproduce the run.
 receipts: download main's newest unexpired runner receipts and name their folder in GITHUB_ENV.
 current: write current=true to GITHUB_OUTPUT when GITHUB_SHA is still main's head.
 prune-caches: delete the cache family's caches on main created before the cache KEY."""
-RECEIPTS = "runner-receipts"
-MAIN = "main"
-VERIFY_ERROR = "::error::checks verify returned an incomplete or failed result"
-TOOLS = FrozenList(("uv", "run", "--locked", "--project", "tools"))
-REQUIRED = FrozenList((*TOOLS, "ci-steps", "required"))
-GUARDS = FrozenList(("copies", "literals", "game-boundary", "mechanisms"))
-REPLAY = FrozenList((
+RECEIPTS: Final = "runner-receipts"
+MAIN: Final = "main"
+VERIFY_ERROR: Final = (
+    "::error::checks verify returned an incomplete or failed result"
+)
+TOOLS: Final = FrozenList(("uv", "run", "--locked", "--project", "tools"))
+REQUIRED: Final = FrozenList((*TOOLS, "ci-steps", "required"))
+GUARDS: Final = FrozenList((
+    "copies",
+    "literals",
+    "game-boundary",
+    "mechanisms",
+))
+REPLAY: Final = FrozenList((
     FrozenList(("baseline", "target/replay-receipt.toml")),
     FrozenList(("content",)),
     FrozenList(("faults",)),
 ))
-PROOF_OVERRIDES = FrozenList((
+PROOF_OVERRIDES: Final = FrozenList((
     "CARGO",
     "RUSTUP_TOOLCHAIN",
     "SM_REPLAY_BIN",
@@ -36,7 +44,7 @@ PROOF_OVERRIDES = FrozenList((
     "SM_RUN_RECEIPT",
     "SM_SEARCH_EXPECT_FAULT",
 ))
-NIGHTLY_TESTS = FrozenList((
+NIGHTLY_TESTS: Final = FrozenList((
     "cargo",
     "nextest",
     "run",
@@ -48,7 +56,8 @@ NIGHTLY_TESTS = FrozenList((
 ))
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Unit:
     record: str
     status: str
@@ -57,14 +66,16 @@ class Unit:
     errors: tuple[str, ...] | None = None
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Cache:
     id: int
     key: str
     created_at: str
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Artifact:
     id: int
     expired: bool
@@ -78,7 +89,9 @@ def missing_checks(found: Sequence[Unit | None], *, status: int) -> int | None:
     missing = 0
     for unit in found:
         match unit:
-            case Unit(record="check", status="recorded" | "skipped" | "unproven"):
+            case Unit(
+                record="check", status="recorded" | "skipped" | "unproven"
+            ):
                 if (
                     not unit.check
                     or not unit.language
@@ -98,7 +111,11 @@ def missing_checks(found: Sequence[Unit | None], *, status: int) -> int | None:
                 unproven = 0
             case _:
                 return None
-    if language or completed != {"python", "rust"} or status != int(missing > 0):
+    if (
+        language
+        or completed != {"python", "rust"}
+        or status != int(missing > 0)
+    ):
         return None
     return missing
 
@@ -121,7 +138,7 @@ def checks_command(standards: str, *arguments: str) -> FrozenList[str]:
 
 
 def duplication_command(
-    standards: str, pin: str, base: str | None, *, language: str
+    standards: str, pin: str, *, base: str | None, language: str
 ) -> FrozenList[str]:
     scope = (
         ("--baseline-from-ref", base, "--fail-on-new-clones=0", "--no-tips")

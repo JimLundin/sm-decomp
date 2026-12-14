@@ -1,10 +1,12 @@
-import re
-from dataclasses import dataclass
+from re import compile
+from typing import Final, final
+lazy from re import Match
 
 from std.collections import FrozenList, FrozenOrderedSet
+from std.record import record
 
-ENTRY = FrozenOrderedSet(("content", "Places", "rom", "reader"))
-ADDRESS_LOOKUPS = FrozenOrderedSet((
+ENTRY: Final = FrozenOrderedSet(("content", "Places", "rom", "reader"))
+ADDRESS_LOOKUPS: Final = FrozenOrderedSet((
     "world::id",
     "world::key",
     "world::doorway",
@@ -17,7 +19,7 @@ ADDRESS_LOOKUPS = FrozenOrderedSet((
     "flight::letter",
     "audio::resident_ceres",
 ))
-PLACES = FrozenOrderedSet((
+PLACES: Final = FrozenOrderedSet((
     "intro::ListPlaces",
     "intro::Places",
     "projectile::Places",
@@ -26,16 +28,17 @@ PLACES = FrozenOrderedSet((
     "samus::clips::figure_of",
     "samus::rom_tables::records",
 ))
-ALLOWED = ENTRY | ADDRESS_LOOKUPS | PLACES
-NAME = r"[A-Za-z_][A-Za-z0-9_]*"
-USE = re.compile(r"\bimport::")
-PATH = re.compile(rf"((?:{NAME}::)*)(\{{[^{{}}]*\}}|{NAME})")
-WHOLE = re.compile(r"\buse\s+import\s*(?:;|as\b)")
-UNREADABLE = "a path this check can't read"
-WHOLE_CRATE = "the whole crate"
+ALLOWED: Final = ENTRY | ADDRESS_LOOKUPS | PLACES
+NAME: Final = r"[A-Za-z_][A-Za-z0-9_]*"
+USE: Final = compile(r"\bimport::")
+PATH: Final = compile(rf"((?:{NAME}::)*)(\{{[^{{}}]*\}}|{NAME})")
+WHOLE: Final = compile(r"\buse\s+import\s*(?:;|as\b)")
+UNREADABLE: Final = "a path this check can't read"
+WHOLE_CRATE: Final = "the whole crate"
 
 
-@dataclass(frozen=True, slots=True)
+@final
+@record
 class Finding:
     file: str
     line: int
@@ -62,7 +65,7 @@ def members(group: str) -> FrozenList[str]:
     )
 
 
-def named(found: re.Match[str] | None) -> FrozenList[str]:
+def named(found: Match[str] | None) -> FrozenList[str]:
     if found is None:
         return FrozenList((UNREADABLE,))
     prefix, last = found[1], found[2]
@@ -82,9 +85,9 @@ def paths(line: str) -> FrozenList[str]:
     ))
 
 
-def findings(file: str, text: str) -> FrozenList[Finding]:
+def findings(file: str, *, text: str) -> FrozenList[Finding]:
     return FrozenList(
-        Finding(file, number, path)
+        Finding(file=file, line=number, path=path)
         for number, line in enumerate(text.splitlines(), start=1)
         for path in paths(line)
         if not allowed(path)
