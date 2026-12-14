@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 lazy from collections.abc import Iterator, Mapping
 
-from ordered.types import FrozenList
+from std.collections import FrozenList
 
 from sm_tools.repository.core.rust import Kind, Token, typed_tokens
 

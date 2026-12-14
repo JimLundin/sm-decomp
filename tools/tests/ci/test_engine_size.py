@@ -1,6 +1,6 @@
 from dataclasses import replace
 
-from ordered.types import FrozenList
+from std.collections import FrozenList
 
 from sm_tools.ci.core.engine_size import (
     Elf,

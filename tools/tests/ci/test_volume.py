@@ -2,14 +2,17 @@ import json
 lazy from pathlib import Path
 
 import pytest
-from ordered.types import FrozenOrderedDict
 from standards_rust.rules.cargo import Package
+from std.collections import FrozenOrderedDict
 
 from sm_tools.ci.core.volume import change, counted, no_app, report
 from sm_tools.ci.shell.volume import binary, counts
 from sm_tools.repository.core.files import pinned, tagged, wrong_scc
 from sm_tools.repository.shell import inventory
-from sm_tools.repository.shell.cargo_graph import read_graph
+from sm_tools.repository.shell.cargo_graph import (
+    IncompleteGraphError,
+    read_graph,
+)
 from sm_tools.repository.shell.inventory import worktree_paths
 from sm_tools.shell.process import run
 lazy from sm_tools.repository.core.cargo_graph import Graph
@@ -53,6 +56,16 @@ def graph(root: str) -> Graph:
     )
 
 
+def test_cargo_metadata_names_the_first_node_without_a_package() -> None:
+    source = json.dumps({
+        "packages": [{"id": "app", "name": "app"}],
+        "resolve": {"nodes": [{"id": "app"}, {"id": "z"}, {"id": "a"}]},
+    })
+    with pytest.raises(IncompleteGraphError) as failure:
+        _ = read_graph(source)
+    assert failure.value.node == "z"
+
+
 FILES = (
     ("crates/game/src/lib.rs", 10),
     ("crates/game/src/production.rs", 25),
@@ -91,7 +104,7 @@ def test_each_crate_sums_its_own_src_files_only() -> None:
         ("crates/game/src/test_target.rs",),
     )
     lines = counted(files, directories)
-    assert lines == FrozenOrderedDict({
+    assert lines == FrozenOrderedDict.of({
         "crates/app": 0,
         "crates/clean/types": 7,
         "crates/game": 35,
@@ -99,8 +112,8 @@ def test_each_crate_sums_its_own_src_files_only() -> None:
 
 
 def test_the_report_sums_the_binary_and_names_the_change() -> None:
-    now = FrozenOrderedDict({"crates/clean/types": 7, "crates/game": 35})
-    was = FrozenOrderedDict({"crates/clean/types": 5, "crates/game": 40})
+    now = FrozenOrderedDict.of({"crates/clean/types": 7, "crates/game": 35})
+    was = FrozenOrderedDict.of({"crates/clean/types": 5, "crates/game": 40})
     text = report(now, ("e439baad5", was))
     lines = text.splitlines()
     assert "engine change -3 since e439baad5" in lines
@@ -111,16 +124,20 @@ def test_the_report_sums_the_binary_and_names_the_change() -> None:
 
 
 def test_the_change_is_read_back_from_the_report() -> None:
-    now = FrozenOrderedDict({"crates/game": 35})
+    now = FrozenOrderedDict.of({"crates/game": 35})
     assert (
         change(
-            report(now, ("e439baad5", FrozenOrderedDict({"crates/game": 30})))
+            report(
+                now, ("e439baad5", FrozenOrderedDict.of({"crates/game": 30}))
+            )
         )
         == 5
     )
     assert (
         change(
-            report(now, ("e439baad5", FrozenOrderedDict({"crates/game": 40})))
+            report(
+                now, ("e439baad5", FrozenOrderedDict.of({"crates/game": 40}))
+            )
         )
         == -5
     )
@@ -128,7 +145,7 @@ def test_the_change_is_read_back_from_the_report() -> None:
 
 
 def test_without_a_revision_it_names_the_total_alone() -> None:
-    text = report(FrozenOrderedDict({"crates/game": 61_000}), None)
+    text = report(FrozenOrderedDict.of({"crates/game": 61_000}), None)
     *_, last = text.splitlines()
     assert last == "engine total 61000"
 
@@ -212,10 +229,7 @@ def test_scc_count_grammar_and_refusal(
     expected: int | None,
 ) -> None:
     def scc_output(*_: object) -> str:
-        return (
-            "Language,Provider,Lines,Code,Comments,Blanks\n"
-            f"Rust,lib.rs,{lines},1,0,0\n"
-        )
+        return f"Language,Provider,Lines,Code,Comments,Blanks\nRust,lib.rs,{lines},1,0,0\n"
 
     monkeypatch.setattr(inventory, "output", scc_output)
     if expected is None:

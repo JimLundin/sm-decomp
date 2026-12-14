@@ -8,7 +8,7 @@ lazy from collections.abc import Mapping, Sequence
 lazy from typing import IO
 
 from checks.runtime.git import git
-from ordered.types import FrozenList
+from std.collections import FrozenList
 
 from sm_tools.ci.core.replay_data import LOCK
 from sm_tools.ci.core.witnesses import single_test, verdict_without_output

@@ -4,7 +4,7 @@ import sys
 lazy from collections.abc import Mapping, Sequence
 lazy from pathlib import Path
 
-from ordered.types import FrozenList
+from std.collections import FrozenList
 
 from sm_tools.ci.core.replay_data import no_rom
 from sm_tools.ci.shell.replay_data import check_cache

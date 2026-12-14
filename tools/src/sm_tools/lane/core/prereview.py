@@ -2,7 +2,7 @@ import re
 from dataclasses import dataclass
 lazy from collections.abc import Mapping, Sequence
 
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.repository.core.markdown import link_only, parse
 
@@ -105,7 +105,7 @@ def finding_status(found: Sequence[str]) -> int:
 def changed_docs(
     diff: str, untracked: Mapping[str, str]
 ) -> FrozenOrderedDict[str, FrozenOrderedSet[int]]:
-    return FrozenOrderedDict({
+    return FrozenOrderedDict.of({
         **changed_numbers(diff),
         **{path: all_lines(text) for path, text in untracked.items()},
     })

@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from pathlib import PurePosixPath
 lazy from collections.abc import Container, Iterator, Mapping, Sequence
 
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.cleanroom.core.layering import layering
 from sm_tools.cleanroom.core.source_rules import LiteralInclude, OtherInclude

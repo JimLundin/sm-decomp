@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 lazy from collections.abc import Mapping, Sequence
 
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 lazy from sm_tools.repository.core.data import BaselineCase
 
@@ -124,7 +124,7 @@ def prior_atoms(prior: PriorClaims) -> FrozenOrderedDict[Key, Atom]:
         )
         _ = atoms.setdefault(key, (claim.digest, claim.counts))
     require("empty historical claims", holds=bool(atoms))
-    return FrozenOrderedDict(atoms)
+    return FrozenOrderedDict.of(atoms)
 
 
 def check_claim(

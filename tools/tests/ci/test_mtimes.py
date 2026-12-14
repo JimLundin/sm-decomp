@@ -4,19 +4,19 @@ lazy from collections.abc import Mapping
 lazy from pathlib import Path
 
 import pytest
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.ci.shell.mtimes import built_from, record, restore, touch_all
 from sm_tools.shell.process import run
 
 BUILT = 1_000_000_000
 SOURCES = FrozenList(("leaf.rs", "added.rs", "root.rs"))
-EVERYTHING = FrozenOrderedDict({
+EVERYTHING = FrozenOrderedDict.of({
     "leaf.rs": True,
     "added.rs": True,
     "root.rs": True,
 })
-CHANGED = FrozenOrderedDict({
+CHANGED = FrozenOrderedDict.of({
     "leaf.rs": True,
     "added.rs": True,
     "root.rs": False,
@@ -34,7 +34,7 @@ BUILD_CONFIG = FrozenList((
     "clippy.toml",
     "crates/leaf/.clippy.toml",
 ))
-IDENTITY = FrozenOrderedDict({
+IDENTITY = FrozenOrderedDict.of({
     "GIT_AUTHOR_NAME": "mtimes-check",
     "GIT_AUTHOR_EMAIL": "mtimes-check@localhost",
     "GIT_COMMITTER_NAME": "mtimes-check",

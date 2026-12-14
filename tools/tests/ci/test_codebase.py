@@ -1,7 +1,7 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
-from ordered.types import FrozenList
+from std.collections import FrozenList
 from std.decode import decoded_json
 from std.schema import camel, keyed
 

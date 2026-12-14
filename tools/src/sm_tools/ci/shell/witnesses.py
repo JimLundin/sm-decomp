@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Annotated, cast
 lazy from collections.abc import Callable, Mapping, Sequence
 
-from ordered.types import FrozenList, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedSet
 from std.schema import Length, Pattern
 
 from sm_tools.ci.core.witnesses import (
@@ -121,7 +121,7 @@ class Witnesses:
             self.on_missing()
             for line in absent:
                 self.log(line)
-            results = FrozenList[Outcome](
+            results: FrozenList[Outcome] = FrozenList(
                 "incomplete" if name in listed else "failed" for name in names
             )
         else:

@@ -3,7 +3,7 @@ import tempfile
 from pathlib import Path
 
 from checks.runtime.git import git
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.ci.core.volume import (
     USAGE,
@@ -24,7 +24,7 @@ from sm_tools.repository.shell.inventory import (
 lazy from sm_tools.repository.core.cargo_graph import Graph
 
 type Counts = FrozenOrderedDict[str, int]
-EDGES = FrozenOrderedSet(("normal", "build"))
+EDGES: FrozenOrderedSet[str] = FrozenOrderedSet(("normal", "build"))
 
 
 def binary(graph: Graph) -> FrozenList[str]:

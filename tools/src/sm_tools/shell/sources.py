@@ -1,7 +1,7 @@
 lazy from collections.abc import Sequence
 lazy from pathlib import Path
 
-from ordered.types import FrozenOrderedDict
+from std.collections import FrozenOrderedDict
 
 from sm_tools.shell.changes import RUST, git
 

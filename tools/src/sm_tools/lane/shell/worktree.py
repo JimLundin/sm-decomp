@@ -12,7 +12,7 @@ from pathlib import Path
 lazy from collections.abc import Generator, Iterator, Mapping, Sequence
 
 from checks.runtime.git import git
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.result import Err, Ok, each, partitioned
 lazy from std.result import Result
 

@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 lazy from collections.abc import Iterator, Mapping
 
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 
 from sm_tools.repository.core.rust import holds_tests
 lazy from sm_tools.lane.core.prereview import Added

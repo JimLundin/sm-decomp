@@ -4,7 +4,7 @@ lazy from pathlib import Path
 
 import pytest
 from checks.runtime.process import run as run_process
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.decode import decoded_json
 lazy from checks.runtime.process import ProcessResult
 
@@ -49,9 +49,9 @@ from tests.receipts import saved_receipt
 
 FIXTURES = ROOT / "tools/cleanroom/adjusted_vectors_fixtures"
 NONE: FrozenList[str] = FrozenList()
-STEP = FrozenOrderedSet(("Step",))
-MARGIN = FrozenOrderedSet(("Margin",))
-STEP_OWNERS: Owners = FrozenOrderedDict({"step": STEP})
+STEP = FrozenOrderedSet[str](("Step",))
+MARGIN = FrozenOrderedSet[str](("Margin",))
+STEP_OWNERS: Owners = FrozenOrderedDict.of({"step": STEP})
 
 SPEC = """\
 ### Fixed
@@ -573,8 +573,8 @@ def test_missing_unknown_or_ambiguous_ownership_refuses() -> None:
     text = vector(
         'id = "shared"\nentries = ["Step", "Margin"]\nrules = { step = 3, margin = 9 }\nbefore = 2\nafter = 5\n'
     )
-    unknown = FrozenOrderedSet(("Unknown",))
-    both = FrozenOrderedSet(("Step", "Margin"))
+    unknown: FrozenOrderedSet[str] = FrozenOrderedSet(("Unknown",))
+    both: FrozenOrderedSet[str] = FrozenOrderedSet(("Step", "Margin"))
     owners: FrozenList[Owners] = FrozenList((
         {},
         {"step": STEP, "margin": unknown},

@@ -1,7 +1,7 @@
 lazy from collections.abc import Sequence
 
 import pytest
-from ordered.types import FrozenList
+from std.collections import FrozenList
 
 from sm_tools.ci.core.verify_imports import (
     UNREADABLE,

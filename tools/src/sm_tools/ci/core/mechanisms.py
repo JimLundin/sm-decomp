@@ -2,7 +2,7 @@ import re
 from dataclasses import dataclass
 lazy from collections.abc import Iterator, Mapping
 
-from ordered.types import FrozenList, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedSet
 
 LIST = "docs/cleanroom/MECHANISMS.md"
 SPECS = "docs/behaviours/"

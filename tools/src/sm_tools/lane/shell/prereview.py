@@ -4,7 +4,7 @@ from pathlib import Path
 lazy from collections.abc import Sequence
 
 from checks.runtime.git import git
-from ordered.types import FrozenList
+from std.collections import FrozenList
 from std.result import Err, Ok
 lazy from std.result import Result
 

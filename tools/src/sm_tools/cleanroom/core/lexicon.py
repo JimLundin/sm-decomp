@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from typing import final
 lazy from collections.abc import Iterator, Sequence
 
-from ordered.types import FrozenList, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedSet
 
 ADDRESS_DIGITS = 4
 MAX_U32 = (1 << 32) - 1

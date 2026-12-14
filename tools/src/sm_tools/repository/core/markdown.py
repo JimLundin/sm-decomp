@@ -2,7 +2,7 @@ from dataclasses import dataclass
 lazy from collections.abc import Sequence
 
 from markdown_it import MarkdownIt
-from ordered.types import FrozenList, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedSet
 lazy from markdown_it.token import Token
 
 FRONT_MATTER = "---"

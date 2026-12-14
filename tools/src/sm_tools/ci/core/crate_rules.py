@@ -5,7 +5,7 @@ from itertools import islice
 from pathlib import PurePosixPath
 lazy from collections.abc import Iterator, Mapping
 
-from ordered.types import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from tree_sitter import Node, Parser
 
 from sm_tools.repository.core.rust import (
@@ -17,9 +17,9 @@ from sm_tools.repository.core.rust import (
 )
 lazy from sm_tools.repository.core.cargo_graph import Graph
 
-ENGINE = FrozenOrderedSet(("data", "game", "app"))
-ADDRESSED = FrozenOrderedSet(("game", "app"))
-COLOUR_OWNERS = FrozenOrderedSet((
+ENGINE: FrozenOrderedSet[str] = FrozenOrderedSet(("data", "game", "app"))
+ADDRESSED: FrozenOrderedSet[str] = FrozenOrderedSet(("game", "app"))
+COLOUR_OWNERS: FrozenOrderedSet[str] = FrozenOrderedSet((
     "crates/clean/render/src/palette.rs",
     "crates/game/src/state/video.rs",
 ))
@@ -226,7 +226,7 @@ class Rule:
         )
 
 
-NONE = FrozenOrderedSet[str]()
+NONE: FrozenOrderedSet[str] = FrozenOrderedSet()
 RULES = FrozenList((
     Rule("rule 4 (no probe or observer)", Kind.OBSERVER, ENGINE, NONE),
     Rule("K9 (no routine-label names)", Kind.ROUTINE, ENGINE, NONE),

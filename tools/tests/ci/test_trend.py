@@ -5,7 +5,7 @@ import pytest
 from checks.runtime.notes import REF as NOTES
 from hypothesis import given
 from hypothesis import strategies as st
-from ordered.types import FrozenList, FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict
 
 from sm_tools.ci.core.trend import (
     GAP,
@@ -25,7 +25,7 @@ from sm_tools.ci.shell.trend import main_history, measured
 from sm_tools.lane.shell.land import output
 from sm_tools.shell.checkout import ROOT
 
-FIXTURE_GIT = FrozenOrderedDict({
+FIXTURE_GIT = FrozenOrderedDict.of({
     "GIT_AUTHOR_NAME": "fixture",
     "GIT_AUTHOR_EMAIL": "fixture@invalid",
     "GIT_COMMITTER_NAME": "fixture",
