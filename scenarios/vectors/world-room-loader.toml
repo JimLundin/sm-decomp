@@ -518,3 +518,62 @@ source = "constructed"
 entries = ["RoomLoadPlacesActors"]
 before = { kind = "Start", room = "Hall", entrance = "FromVault", defeated = ["CeresRidley"], preface = "Ready" }
 after = { version = "Escape", actors = { old = "Gone", placed = ["Vent", "Vent", "Drone", "Lamp"] }, drawn_from = 19, random = 2113, music = { set = "Lair", track = "Fight" } }
+
+
+# The "Hazy" room in these cases has one destination version and otherwise
+# uses the valid calm room content. "IntoHazy" enters that room without an
+# entrance rule. Hazy's four cells in a column from [4, 3] through [4, 6]
+# start open and lie away from the entrance. Each case supplies haze_setup:
+# whether the version places the Ceres haze and, when present, the top cell
+# of its independent seal. Read the result before the first block-script turn.
+# In after, haze is the chosen colour or "none"; sealed names the cells
+# that became solid and door_placement is the result of the seal alone.
+
+[[vector]]
+id = "RL-haze-blue"
+source = "recorded"
+entries = ["RoomLoadSetsUp"]
+before = { kind = "Start", room = "Hazy", entrance = { place = 0 }, preface = "Ready", haze_setup = { places_haze = true } }
+after = { haze = "blue", sealed = [], door_placement = "None" }
+
+[[vector]]
+id = "RL-haze-red"
+source = "recorded"
+entries = ["RoomLoadSetsUp"]
+before = { kind = "Passage", doorway = "IntoHazy", defeated = ["CeresRidley"], haze_setup = { places_haze = true, seal_top = [4, 3] } }
+after = { haze = "red", sealed = [[4, 3], [4, 4], [4, 5], [4, 6]], door_placement = "Pending" }
+
+[[vector]]
+id = "RL-haze-unsealed"
+source = "constructed"
+entries = ["RoomLoadSetsUp"]
+before = { kind = "Passage", doorway = "IntoHazy", defeated = ["CeresRidley"], haze_setup = { places_haze = true } }
+after = { haze = "red", sealed = [], door_placement = "None" }
+
+[[vector]]
+id = "RL-haze-sealed"
+source = "constructed"
+entries = ["RoomLoadSetsUp"]
+before = { kind = "Start", room = "Hazy", entrance = { place = 0 }, preface = "Ready", haze_setup = { places_haze = true, seal_top = [4, 3] } }
+after = { haze = "blue", sealed = [[4, 3], [4, 4], [4, 5], [4, 6]], door_placement = "Pending" }
+
+[[vector]]
+id = "RL-haze-none"
+source = "constructed"
+entries = ["RoomLoadSetsUp"]
+before = { kind = "Passage", doorway = "IntoHazy", haze_setup = { places_haze = false } }
+after = { haze = "none", sealed = [], door_placement = "None" }
+
+[[vector]]
+id = "RL-haze-none-defeated"
+source = "constructed"
+entries = ["RoomLoadSetsUp"]
+before = { kind = "Start", room = "Hazy", entrance = { place = 0 }, preface = "Ready", defeated = ["CeresRidley"], haze_setup = { places_haze = false } }
+after = { haze = "none", sealed = [], door_placement = "None" }
+
+[[vector]]
+id = "RL-haze-seal-only"
+source = "constructed"
+entries = ["RoomLoadSetsUp"]
+before = { kind = "Passage", doorway = "IntoHazy", defeated = ["CeresRidley"], haze_setup = { places_haze = false, seal_top = [4, 3] } }
+after = { haze = "none", sealed = [[4, 3], [4, 4], [4, 5], [4, 6]], door_placement = "Pending" }
